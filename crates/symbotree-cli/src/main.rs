@@ -19,8 +19,8 @@ use symbotree_core::{
     SurgeryIntent, SurgeryOp,
 };
 use symbotree_decoder::{
-    decode_locally, find_named_subtree, localize_intents, parse_intent_batch_str, DecodeRequest,
-    NativeCompiler,
+    decode_locally, decode_with_rollback, find_named_subtree, is_stage4_deny, localize_intents,
+    parse_intent_batch_str, DecodeRequest, NativeCompiler,
 };
 use symbotree_engine::{
     run_autonomous_edit_loop, BackendKind, EngineOptions, GateVerdict, NeuralEngine, RouterConfig,
@@ -1330,13 +1330,44 @@ fn run(cli: Cli) -> Result<()> {
                                     gatekeeping = Some(gate);
                                 }
                                 Some(gate) => {
+                                    // DECODER-504: Stage 4 Deny aborts any
+                                    // in-memory workspace transaction with an
+                                    // O(1) H_cached pointer reset — never write.
                                     surgery_failures += 1;
-                                    results.push(serde_json::json!({
+                                    let mut rollback_value = None;
+                                    if is_stage4_deny(&gate) {
+                                        let rollback_req = DecodeRequest {
+                                            path: path.clone(),
+                                            language: parsed.language,
+                                            source: source.clone(),
+                                            intents: intents.clone(),
+                                            require_smt_admission: false,
+                                        };
+                                        if let Ok(decoded) = decode_with_rollback(
+                                            &mut cache,
+                                            &rollback_req,
+                                            Some(&gate),
+                                            Some(Path::new(path)),
+                                            false,
+                                            false,
+                                        ) {
+                                            if let Some(rb) = decoded.rollback {
+                                                rollback_value = Some(
+                                                    serde_json::to_value(rb).unwrap_or_default(),
+                                                );
+                                            }
+                                        }
+                                    }
+                                    let mut payload = serde_json::json!({
                                         "path": path,
                                         "ok": false,
                                         "decoder_admitted": false,
                                         "gatekeeping": gate,
-                                    }));
+                                    });
+                                    if let Some(rb) = rollback_value {
+                                        payload["rollback"] = rb;
+                                    }
+                                    results.push(payload);
                                     continue;
                                 }
                                 None => {
@@ -1374,7 +1405,51 @@ fn run(cli: Cli) -> Result<()> {
                             intents,
                             require_smt_admission: *smt_gate,
                         };
-                        match decode_locally(&request, gatekeeping.as_ref(), compiler) {
+                        // DECODER-504: --write goes through the transactional
+                        // workspace so a terminal failure can never persist
+                        // partial edits. Compile verification still uses the
+                        // non-transactional path (native toolchain probe).
+                        let decoded = if *write {
+                            decode_with_rollback(
+                                &mut cache,
+                                &request,
+                                gatekeeping.as_ref(),
+                                None, // write sibling .decoded file below, not in-place
+                                false,
+                                false,
+                            )
+                            .and_then(|mut report| {
+                                if let Some(kind) = compiler {
+                                    let c = symbotree_decoder::compile_native(
+                                        kind,
+                                        &request.path,
+                                        &report.modified_source,
+                                    )
+                                    .map_err(|err| {
+                                        symbotree_decoder::SurgeryError::CompileFailed {
+                                            detail: err.to_string(),
+                                        }
+                                    })?;
+                                    if !c.success {
+                                        return Err(
+                                            symbotree_decoder::SurgeryError::CompileFailed {
+                                                detail: format!(
+                                                    "native {} failed (status={:?}): {}",
+                                                    c.compiler.as_str(),
+                                                    c.status_code,
+                                                    c.stderr
+                                                ),
+                                            },
+                                        );
+                                    }
+                                    report.compile = Some(c);
+                                }
+                                Ok(report)
+                            })
+                        } else {
+                            decode_locally(&request, gatekeeping.as_ref(), compiler)
+                        };
+                        match decoded {
                             Ok(decoded) => {
                                 if *write {
                                     let out = decoded_output_path(path);
@@ -1468,7 +1543,7 @@ fn run(cli: Cli) -> Result<()> {
                     "asg": "cross-language boundary edges",
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
-                    "decoder": "local-ast-surgery-excision-injection+strict-fidelity",
+                    "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "roadmap": "docs/project-files/01-master-plans/EPIC-000-master-execution-roadmap.docx",

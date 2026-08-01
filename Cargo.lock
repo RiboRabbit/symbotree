@@ -792,6 +792,7 @@ dependencies = [
  "symbotree-core",
  "symbotree-engine",
  "symbotree-parser",
+ "symbotree-stream",
  "tempfile",
  "thiserror",
  "tracing",

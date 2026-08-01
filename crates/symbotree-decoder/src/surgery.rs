@@ -49,6 +49,8 @@ pub enum SurgeryError {
     Fidelity(#[from] FidelityError),
     #[error("topological DAG lock error: {0}")]
     DagLock(#[from] DagLockError),
+    #[error("O(1) AST memory rollback: {0}")]
+    Rollback(String),
     #[error("cache error: {0}")]
     Cache(#[from] anyhow::Error),
 }
@@ -89,14 +91,6 @@ pub struct SurgeryReport {
     /// DECODER-503: present when surgery was driven by a concurrent race gate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub race: Option<RaceReport>,
-}
-
-/// In-memory workspace holding source + optional cache handle for localization.
-pub struct SurgeryWorkspace<'a> {
-    pub path: &'a str,
-    pub source: &'a str,
-    pub language: Language,
-    pub cache: Option<&'a AstCache>,
 }
 
 /// Apply structural intents using an AstCache for \(H_{node}\) localization,

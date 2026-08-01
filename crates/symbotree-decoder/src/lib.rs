@@ -1,4 +1,5 @@
-//! Local AST Surgery Decoder (DECODER-500 / DECODER-501 / DECODER-502 / DECODER-503).
+//! Local AST Surgery Decoder (DECODER-500 / DECODER-501 / DECODER-502 /
+//! DECODER-503 / DECODER-504).
 //!
 //! Translates abstract [`SurgeryIntent`] / [`SurgeryOp`] commands from the
 //! Neuro-Symbolic Engine into targeted AST modifications executed **locally**:
@@ -15,6 +16,11 @@
 //! 6. **DECODER-503:** treat the AST as a DAG during patching; topological
 //!    locking acquires leaf (child) locks before parent structural nodes so
 //!    concurrent parent∩child races cannot corrupt the tree.
+//! 7. **DECODER-504:** transactional workspace with \(O(1)\) AST memory
+//!    rollback — Stage 4 Deny (Z3 timeout / Cascading Constraint Fallback)
+//!    aborts the in-memory transaction by restoring live pointers to the last
+//!    verified \(H_{cached}\) baseline without a full-file re-parse. Terminal
+//!    failure never writes durable disk or SQLite.
 //!
 //! Decoder admission stays behind ENGINE-402/403 SMT approval
 //! ([`admit_approved_intents`]); unapproved batches never mutate source.
@@ -25,6 +31,7 @@ pub mod compile;
 pub mod fidelity;
 pub mod intent;
 pub mod localize;
+pub mod rollback;
 pub mod surgery;
 pub mod topo_lock;
 
@@ -44,10 +51,14 @@ pub use localize::{
     find_all_by_hash, find_by_hash, find_by_hash_under_any, find_named_subtree, localize_intent,
     localize_intents, LocalizationError,
 };
+pub use rollback::{
+    excise_with_stage4_guard, is_stage4_deny, rollback_after_stage4_deny, stage4_deny_reason,
+    CachedSubtreePin, RollbackError, RollbackReport, Stage4DenyReason, Stage4GuardOptions,
+    SurgeryWorkspace, TxnOutcome, TxnState, VerifiedBaseline,
+};
 pub use surgery::{
     apply_surgery, apply_surgery_cached, apply_surgery_concurrent,
     apply_surgery_same_millisecond_race, SurgeryEdit, SurgeryError, SurgeryReport,
-    SurgeryWorkspace,
 };
 pub use topo_lock::{
     find_parameter_under, index_dag, nest_relation, reorder_intents_topologically,
@@ -58,6 +69,7 @@ pub use topo_lock::{
 };
 
 use serde::{Deserialize, Serialize};
+use symbotree_cache::AstCache;
 use symbotree_core::{Language, NodeHash, SurgeryIntent};
 use symbotree_engine::GatekeepingReport;
 
@@ -97,6 +109,9 @@ pub struct DecodeReport {
     /// DECODER-503 concurrent race report when multi-agent locking was used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub race: Option<crate::topo_lock::RaceReport>,
+    /// DECODER-504: present when Stage 4 Deny aborted the workspace transaction.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rollback: Option<RollbackReport>,
 }
 
 /// Apply structural surgery, re-parse for syntactic validity, and optionally
@@ -175,5 +190,164 @@ pub fn decode_locally(
         fidelity: report.fidelity,
         topo_schedule: report.topo_schedule,
         race: report.race,
+        rollback: None,
     })
+}
+
+/// Decode under a DECODER-504 transactional workspace.
+///
+/// When `gatekeeping` is a Stage 4 Deny (Z3 timeout / Cascading Constraint
+/// Fallback), speculative excision is aborted with an \(O(1)\) pointer reset
+/// and the returned [`DecodeReport`] carries a [`RollbackReport`]. Durable
+/// disk / SQLite are never written on that path.
+///
+/// Approved (or ungated) batches commit optionally into `cache` when
+/// `commit_cache` is set; `durable_path` + `commit_durable` gate filesystem
+/// writes the same way.
+pub fn decode_with_rollback(
+    cache: &mut AstCache,
+    request: &DecodeRequest,
+    gatekeeping: Option<&GatekeepingReport>,
+    durable_path: Option<&std::path::Path>,
+    commit_durable: bool,
+    commit_cache: bool,
+) -> Result<DecodeReport, SurgeryError> {
+    // Stage 4 Deny short-circuit: still exercise mid-excision rollback when
+    // caller supplied intents (DoD: timeout during complex subtree excision).
+    if let Some(gate) = gatekeeping {
+        if is_stage4_deny(gate) {
+            if request.require_smt_admission && request.intents.is_empty() {
+                return Err(SurgeryError::AdmissionDenied {
+                    reason: format!("Stage 4 Deny ({:?}): decoder not admitted", gate.verdict),
+                });
+            }
+            let intents = if request.intents.is_empty() {
+                return Err(SurgeryError::AdmissionDenied {
+                    reason: "Stage 4 Deny with empty intent list".into(),
+                });
+            } else {
+                request.intents.clone()
+            };
+            for intent in &intents {
+                validate_structural_intent(intent).map_err(|err| SurgeryError::InvalidIntent {
+                    detail: err.to_string(),
+                })?;
+            }
+            let rollback = rollback_after_stage4_deny(
+                cache,
+                &request.path,
+                &request.source,
+                request.language,
+                &intents,
+                gate,
+                durable_path,
+            )?;
+            return Ok(DecodeReport {
+                path: request.path.clone(),
+                applied: 0,
+                excised: 0,
+                injected: 0,
+                replaced: 0,
+                modified_source: request.source.clone(),
+                target_hashes: intents.iter().map(|i| i.target_hash.clone()).collect(),
+                edits: vec![],
+                reparsed_ok: true,
+                node_count_before: 0,
+                node_count_after: 0,
+                compile: None,
+                llm_syntax_bypassed: true,
+                fidelity: crate::fidelity::FidelityReport {
+                    outside_identical: true,
+                    diff_local_to_targets: true,
+                    spans: vec![],
+                    unified_diff: String::new(),
+                },
+                topo_schedule: None,
+                race: None,
+                rollback: Some(rollback),
+            });
+        }
+    }
+
+    let intents = if request.require_smt_admission {
+        let gate = gatekeeping.ok_or(SurgeryError::AdmissionDenied {
+            reason: "SMT gatekeeping report required for decoder admission".into(),
+        })?;
+        if request.intents.is_empty() {
+            admit_approved_intents(gate).map_err(|err| SurgeryError::AdmissionDenied {
+                reason: err.to_string(),
+            })?
+        } else {
+            let _ = admit_approved_intents(gate).map_err(|err| SurgeryError::AdmissionDenied {
+                reason: err.to_string(),
+            })?;
+            request.intents.clone()
+        }
+    } else {
+        request.intents.clone()
+    };
+
+    for intent in &intents {
+        validate_structural_intent(intent).map_err(|err| SurgeryError::InvalidIntent {
+            detail: err.to_string(),
+        })?;
+    }
+
+    match excise_with_stage4_guard(
+        cache,
+        &request.path,
+        &request.source,
+        request.language,
+        &intents,
+        Stage4GuardOptions {
+            gatekeeping,
+            durable_path,
+            commit_durable,
+            commit_cache,
+        },
+    )? {
+        TxnOutcome::Committed { surgery } => Ok(DecodeReport {
+            path: request.path.clone(),
+            applied: surgery.applied,
+            excised: surgery.excised,
+            injected: surgery.injected,
+            replaced: surgery.replaced,
+            modified_source: surgery.modified_source,
+            target_hashes: surgery.target_hashes,
+            edits: surgery.edits,
+            reparsed_ok: surgery.reparsed_ok,
+            node_count_before: surgery.node_count_before,
+            node_count_after: surgery.node_count_after,
+            compile: None,
+            llm_syntax_bypassed: true,
+            fidelity: surgery.fidelity,
+            topo_schedule: surgery.topo_schedule,
+            race: surgery.race,
+            rollback: None,
+        }),
+        TxnOutcome::RolledBack { rollback, .. } => Ok(DecodeReport {
+            path: request.path.clone(),
+            applied: 0,
+            excised: 0,
+            injected: 0,
+            replaced: 0,
+            modified_source: request.source.clone(),
+            target_hashes: intents.iter().map(|i| i.target_hash.clone()).collect(),
+            edits: vec![],
+            reparsed_ok: true,
+            node_count_before: 0,
+            node_count_after: 0,
+            compile: None,
+            llm_syntax_bypassed: true,
+            fidelity: crate::fidelity::FidelityReport {
+                outside_identical: true,
+                diff_local_to_targets: true,
+                spans: vec![],
+                unified_diff: String::new(),
+            },
+            topo_schedule: None,
+            race: None,
+            rollback: Some(rollback),
+        }),
+    }
 }

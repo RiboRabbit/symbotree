@@ -3,7 +3,7 @@ name = "symbotree-decoder"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Local AST Surgery Decoder: excision, injection, fidelity, and topological DAG locking (DECODER-501/502/503)"
+description = "Local AST Surgery Decoder: excision, injection, fidelity, DAG locking, and O(1) memory rollback (DECODER-501/502/503/504)"
 
 [dependencies]
 anyhow = { workspace = true }
@@ -18,3 +18,4 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+symbotree-stream = { path = "../symbotree-stream" }

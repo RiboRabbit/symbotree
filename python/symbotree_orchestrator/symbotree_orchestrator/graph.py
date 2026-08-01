@@ -18,6 +18,7 @@ from symbotree_orchestrator.asg_map import (
     ASG_NEGATIVE_FIXTURE_FILES,
     map_asg_concurrently,
 )
+from symbotree_orchestrator.ast_rollback import ast_rollback_concurrently
 from symbotree_orchestrator.ast_surgery import SURGERY_FIXTURE_FILES, ast_surgery_concurrently
 from symbotree_orchestrator.bmc_budget import bmc_budget_concurrently
 from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
@@ -108,6 +109,11 @@ FIDELITY_SURGERY_TICKETS = {"DECODER-502"}
 #: Tickets whose apply-mode execution should fan the DECODER-503 topological
 #: DAG locking race suite across concurrent `cargo test` subprocesses.
 DAG_LOCK_TICKETS = {"DECODER-503"}
+
+#: Tickets whose apply-mode execution should fan the DECODER-504 O(1) AST
+#: memory rollback suite (Stage 4 Deny / SMT timeout) across concurrent
+#: `cargo test` subprocesses.
+AST_ROLLBACK_TICKETS = {"DECODER-504"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -870,6 +876,53 @@ async def dag_lock_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def ast_rollback_node(state: OrchestratorState) -> dict[str, Any]:
+    """O(1) AST memory rollback on Stage 4 Deny (DECODER-504).
+
+    Apply-mode verification fans the Z3-timeout / complex-excision rollback
+    suite through concurrently awaited
+    `cargo test -p symbotree-decoder --test ast_memory_rollback` subprocesses
+    without blocking the LangGraph event loop. Asserts durable file + SQLite
+    H_cached match the pre-surgery baseline after an O(1) pointer reset.
+    No-ops for other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in AST_ROLLBACK_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped AST rollback for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await ast_rollback_concurrently(root)
+    execution = dict(state.get("execution") or {})
+    execution["ast_rollback"] = result
+    skipped = bool(result.get("skipped"))
+    rollback_ok = bool(
+        result.get("within_5ms")
+        and result.get("durable_untouched")
+        and result.get("pointer_reset")
+        and result.get("ok")
+    )
+    if not (skipped or rollback_ok):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"AST-rollback {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent chunks: ok={result.get('ok')} "
+                f"within_5ms={result.get('within_5ms')} "
+                f"durable_untouched={result.get('durable_untouched')} "
+                f"pointer_reset={result.get('pointer_reset')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -906,6 +959,7 @@ def build_orchestrator_graph():
     graph.add_node("ast_surgery", ast_surgery_node)
     graph.add_node("fidelity_surgery", fidelity_surgery_node)
     graph.add_node("dag_lock", dag_lock_node)
+    graph.add_node("ast_rollback", ast_rollback_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -931,7 +985,8 @@ def build_orchestrator_graph():
     graph.add_edge("constrained_decode", "ast_surgery")
     graph.add_edge("ast_surgery", "fidelity_surgery")
     graph.add_edge("fidelity_surgery", "dag_lock")
-    graph.add_edge("dag_lock", "verify_ticket")
+    graph.add_edge("dag_lock", "ast_rollback")
+    graph.add_edge("ast_rollback", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -977,10 +1032,11 @@ def run_orchestrator(
     `rank_stream`, STREAM-302; `anchor_stream`, STREAM-303; `intent_route`,
     ENGINE-401; `smt_gatekeep`, ENGINE-402; `bmc_budget`, ENGINE-403;
     `constrained_decode`, ENGINE-404; `ast_surgery`, DECODER-501;
-    `fidelity_surgery`, DECODER-502; `dag_lock`, DECODER-503) that await
-    subprocesses without blocking the event loop, so the graph must be driven
-    via `ainvoke`. This wrapper preserves the existing synchronous call
-    signature for callers (CLI, tests) that don't run their own event loop.
+    `fidelity_surgery`, DECODER-502; `dag_lock`, DECODER-503; `ast_rollback`,
+    DECODER-504) that await subprocesses without blocking the event loop, so
+    the graph must be driven via `ainvoke`. This wrapper preserves the
+    existing synchronous call signature for callers (CLI, tests) that don't
+    run their own event loop.
     """
     return asyncio.run(
         run_orchestrator_async(
