@@ -24,6 +24,7 @@ from symbotree_orchestrator.leak_audit import SECRET_FIXTURE_FILES, audit_files_
 from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_concurrently
 from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
 from symbotree_orchestrator.planner import plan_ticket
+from symbotree_orchestrator.rank_stream import RANK_FIXTURE_FILES, rank_files_concurrently
 from symbotree_orchestrator.symbol_stream import STREAM_FIXTURE_FILES, stream_files_concurrently
 
 #: Tickets whose apply-mode execution should exercise the Rust CPU worker
@@ -51,6 +52,10 @@ ASG_MAP_TICKETS = {"PARSER-104"}
 #: Tickets whose apply-mode execution should flatten cached ASTs into
 #: symbol streams via concurrent `symbotree stream` subprocesses.
 STREAM_TICKETS = {"STREAM-301"}
+
+#: Tickets whose apply-mode execution should PageRank-score and threshold
+#: symbol streams via concurrent `symbotree stream --rank` subprocesses.
+RANK_STREAM_TICKETS = {"STREAM-302"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -409,6 +414,56 @@ async def symbol_stream_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def rank_stream_node(state: OrchestratorState) -> dict[str, Any]:
+    """PageRank-score and threshold symbol streams for STREAM-302 fixtures.
+
+    Apply-mode verification fans the mock application graph (and polyglot
+    companions) across concurrently awaited
+    `symbotree stream --rank --threshold-percentile` subprocesses so the
+    LangGraph event loop stays free while Rust walks the cached AST/ASG
+    graph, scores inbound structural dependencies, and truncates boilerplate.
+    No-ops for other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in RANK_STREAM_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [f"Skipped rank stream for {selected['id']} (apply=False)"]
+        }
+
+    root = Path(state["root"])
+    result = await rank_files_concurrently(root, RANK_FIXTURE_FILES)
+    execution = dict(state.get("execution") or {})
+    execution["rank_stream"] = result
+    skipped = bool(result.get("skipped"))
+    structural_ok = bool(
+        result.get("has_main")
+        and result.get("has_core_util")
+        and result.get("has_control_flow")
+        and not result.get("orphan_above_main")
+        and result.get("truncated")
+    )
+    if not (
+        skipped
+        or (result.get("ok") and not result.get("sugar_leaked") and structural_ok)
+    ):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Rank-streamed {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent chunks: ok={result.get('ok')} "
+                f"symbols={result.get('total_symbols')}/"
+                f"{result.get('total_pre_threshold')} "
+                f"truncated={result.get('truncated')} "
+                f"orphan_above_main={result.get('orphan_above_main')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -436,6 +491,7 @@ def build_orchestrator_graph():
     graph.add_node("mvcc_stress", mvcc_stress_node)
     graph.add_node("asg_map", asg_map_node)
     graph.add_node("symbol_stream", symbol_stream_node)
+    graph.add_node("rank_stream", rank_stream_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -452,7 +508,8 @@ def build_orchestrator_graph():
     graph.add_edge("leak_audit", "mvcc_stress")
     graph.add_edge("mvcc_stress", "asg_map")
     graph.add_edge("asg_map", "symbol_stream")
-    graph.add_edge("symbol_stream", "verify_ticket")
+    graph.add_edge("symbol_stream", "rank_stream")
+    graph.add_edge("rank_stream", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -494,9 +551,9 @@ def run_orchestrator(
 
     The compiled graph contains async nodes (`dispatch_parse`, PARSER-103;
     `differential_scan`, CACHE-202; `leak_audit`, CACHE-203; `mvcc_stress`,
-    CACHE-204; `asg_map`, PARSER-104; `symbol_stream`, STREAM-301) that await
-    subprocesses without blocking the event loop, so the graph must be driven
-    via `ainvoke`.
+    CACHE-204; `asg_map`, PARSER-104; `symbol_stream`, STREAM-301;
+    `rank_stream`, STREAM-302) that await subprocesses without blocking the
+    event loop, so the graph must be driven via `ainvoke`.
     This wrapper preserves the existing synchronous call signature for
     callers (CLI, tests) that don't run their own event loop.
     """

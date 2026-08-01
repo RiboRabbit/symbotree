@@ -14,17 +14,22 @@
 //! 3. Emit a dense [`SymbolStream`] as a standardized JSON array (LLM-facing)
 //!    or a compact length-delimited binary encoding (prefill-friendly).
 //!
-//! PageRank thresholding (STREAM-302) and semantic-anchor exemption
-//! (STREAM-303) are intentionally out of scope here.
+//! PageRank centrality + percentile thresholding live in [`rank`] (STREAM-302).
+//! Semantic-anchor exemption (STREAM-303) remains out of scope here.
 
 mod classify;
 mod encode;
 mod filter;
+mod rank;
 mod serialize;
 
 pub use classify::{classify_kind, IntentOp};
 pub use encode::{decode_dense, encode_dense};
 pub use filter::{is_punctuation_kind, is_syntactic_sugar};
+pub use rank::{
+    pagerank, percentile_cutoff, rank_symbol_stream, serialize_ranked_ast, serialize_ranked_cached,
+    RankError, RankOptions, RankedSymbol, RankedSymbolStream, StructuralGraph,
+};
 pub use serialize::{
     serialize_ast, serialize_cached, serialize_parse, StreamError, StreamOptions, StreamSymbol,
     SymbolStream,
