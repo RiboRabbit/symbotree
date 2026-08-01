@@ -65,6 +65,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Exempt Semantic Anchors (ASG / alloc / risk) from percentile truncation",
         "Retain anchors at 99% threshold while still dropping boilerplate",
     ],
+    "STREAM-304": [
+        "Benchmark raw vs thresholded-stream token counts across 10 enterprise fixtures",
+        "Measure offline-safe TTFT / prefill acceleration on the ENGINE-401 local path",
+        "Track static-prefix prompt-cache utilization (≥90%) without context-loss errors",
+        "Fan suite checks from LangGraph via async symbotree stream --benchmark nodes",
+    ],
     "ENGINE-401": [
         "Ingest STREAM-302/303 thresholded RankedSymbolStream; emit SurgeryIntent only",
         "Route Local vs Cloud LLMs from dynamic capability requirements (mockable offline)",

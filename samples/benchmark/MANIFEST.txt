@@ -1,0 +1,10 @@
+samples/benchmark/r00_payments_ledger/main.cpp
+samples/benchmark/r01_risk_gateway/main.cpp
+samples/benchmark/r02_order_router/main.cpp
+samples/benchmark/r03_inventory_svc/main.py
+samples/benchmark/r04_auth_bff/main.js
+samples/benchmark/r05_settlement_core/SettlementCore.java
+samples/benchmark/r06_market_data/main.rs
+samples/benchmark/r07_compliance_rules/main.kt
+samples/benchmark/r08_reporting_etl/main.py
+samples/benchmark/r09_shared_memory_bridge/main.cpp

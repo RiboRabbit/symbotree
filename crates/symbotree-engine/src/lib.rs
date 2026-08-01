@@ -30,6 +30,8 @@
 //!    SurgeryIntent Protocol Buffer contract; logit masking forces invalid
 //!    structural tokens (Markdown, raw syntax) to absolute zero probability
 //!    even at hallucination-inducing temperatures (`T = 1.5`).
+//! 8. **Prefill / TTFT (STREAM-304)**: offline-safe Time-To-First-Token
+//!    validation when feeding thresholded streams into the local neural path.
 
 pub mod attention;
 pub mod backend;
@@ -37,6 +39,7 @@ pub mod constrained;
 pub mod edit_loop;
 pub mod engine;
 pub mod kv_cache;
+pub mod prefill;
 pub mod router;
 pub mod smt;
 pub mod vram;
@@ -57,6 +60,11 @@ pub use engine::{
     IntentRoutingReport, NeuralEngine,
 };
 pub use kv_cache::{KvCacheError, KvPage, PagedKvCache, DEFAULT_PAGE_BYTES};
+pub use prefill::{
+    aggregate_prefill_suite, measure_prefill_latency, simulate_ttft_us, PrefillError,
+    PrefillLatencyReport, PrefillMeasurementKind, PrefillSuiteReport, SIMULATED_BASE_OVERHEAD_US,
+    SIMULATED_US_PER_TOKEN,
+};
 pub use router::{materialize, route, RoutedBackend, RouterConfig, RoutingDecision};
 pub use smt::{
     emit_stage4_ring_telemetry, gatekeep_intents, gatekeep_intents_parallel,

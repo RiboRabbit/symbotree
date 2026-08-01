@@ -978,7 +978,36 @@ phases:
         title: Token Reduction & Prefill Latency Validation
         epic: STREAM-300
         priority: 37
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-stream/src/benchmark.rs,
+            crates/symbotree-engine/src/prefill.rs,
+            crates/symbotree-cli/src/main.rs,
+            crates/symbotree-cli/tests/cli.rs,
+            samples/benchmark/,
+            python/symbotree_orchestrator/symbotree_orchestrator/benchmark_stream.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_benchmark_stream.py,
+          ]
+        notes: >
+          Automated STREAM-304 suite compares raw source tokens to compact
+          Thresholded Symbol Stream bodies (op[+name] lines; hashes omitted
+          from LLM payload) via a deterministic offline approx_cl100k
+          tokenizer. Static schema prefix enables ≥90% prompt-cache
+          utilization across a 10-repo enterprise fixture stand-in under
+          samples/benchmark/. ENGINE-401 local-path TTFT is simulated
+          offline (token·µs model) and wall-clocked through attention +
+          LocalLlmBackend mock fallback when GPU weights are absent.
+          CLI: `symbotree stream --benchmark` (implies --rank; default
+          threshold 80) emits token_reduction + prefill JSON and fails on
+          missed targets / context-loss. LangGraph benchmark_stream async
+          node fans concurrent CLI subprocesses. DoD: ≥75% token reduction,
+          ≥90% prompt-cache util, measurable prefill acceleration, no
+          context-loss. Prior DECODER/ENGINE/STREAM/PARSER/CACHE/CLI/QA/
+          INSTRUMENT/OBS/CI invariants preserved (additive APIs only).
+          cargo fmt --check / clippy --workspace --all-targets -D warnings /
+          test --workspace pass.
   - id: 5
     name: Self-Hosting & Domain Adaptations
     goal: Bootstrap, security, quant pipelines.

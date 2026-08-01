@@ -690,6 +690,66 @@ fn stream_rank_keeps_semantic_anchors_at_99_percent() {
 }
 
 #[test]
+fn stream_benchmark_meets_token_reduction_and_cache_targets() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("bench.db");
+    let manifest = std::fs::read_to_string(root.join("samples/benchmark/MANIFEST.txt")).unwrap();
+    let files: Vec<&str> = manifest.lines().filter(|l| !l.is_empty()).collect();
+    assert_eq!(
+        files.len(),
+        10,
+        "STREAM-304 requires 10 enterprise fixtures"
+    );
+
+    let mut args = vec![
+        "--cache".to_string(),
+        db.to_str().unwrap().to_string(),
+        "--format".to_string(),
+        "json".to_string(),
+        "stream".to_string(),
+        "--benchmark".to_string(),
+    ];
+    for rel in &files {
+        args.push(root.join(rel).to_str().unwrap().to_string());
+    }
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let output = cmd.args(&args).output().unwrap();
+    assert!(
+        output.status.success(),
+        "stderr={} stdout={}",
+        String::from_utf8_lossy(&output.stderr),
+        String::from_utf8_lossy(&output.stdout)
+    );
+
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["failed"], serde_json::json!(0));
+    assert_eq!(report["benchmark"], serde_json::json!(true));
+    assert_eq!(report["ranked"], serde_json::json!(true));
+
+    let token = &report["token_reduction"];
+    assert_eq!(token["fixture_count"], serde_json::json!(10));
+    assert_eq!(token["meets_reduction_target"], serde_json::json!(true));
+    assert_eq!(token["meets_prompt_cache_target"], serde_json::json!(true));
+    assert_eq!(token["context_loss_errors"], serde_json::json!(0));
+    let reduction = token["reduction_ratio"].as_f64().unwrap();
+    assert!(
+        reduction >= 0.75,
+        "token reduction {reduction} below 75% target"
+    );
+    let cache_util = token["prompt_cache_utilization"].as_f64().unwrap();
+    assert!(
+        cache_util >= 0.90,
+        "prompt-cache utilization {cache_util} below 90% target"
+    );
+
+    let prefill = &report["prefill"];
+    assert_eq!(prefill["all_accelerated"], serde_json::json!(true));
+    assert!(prefill["mean_ttft_speedup"].as_f64().unwrap() > 1.0);
+}
+
+#[test]
 fn doctor_reports_components() {
     let mut cmd = Command::cargo_bin("symbotree").unwrap();
     cmd.arg("doctor")
