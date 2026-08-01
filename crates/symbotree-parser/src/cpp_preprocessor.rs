@@ -3,7 +3,7 @@
 //! Preprocessor text is blanked before Tree-sitter parsing (preserving byte offsets),
 //! then re-inserted as isolated `#MACRO` structural bounds in the AST payload.
 
-use symbotree_core::{AstNode, NodeHash};
+use symbotree_core::{leaf_text, rehash_node, AstNode, NodeHash};
 
 /// Byte range of a preprocessor directive in the original source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,18 +86,27 @@ fn byte_to_point(source: &str, byte: usize) -> (usize, usize) {
     (row, col)
 }
 
-fn structural_hash(kind: &str, start: usize, end: usize, child_hashes: &[&str]) -> NodeHash {
-    let structural = format!("{kind}:{start}:{end}:{}", child_hashes.join(","));
-    NodeHash::from_bytes(structural.as_bytes())
+/// The directive text a `#MACRO` node contributes to its content hash.
+///
+/// A macro bound spans whole source lines (indentation and the trailing
+/// newline included), so the slice is trimmed: re-indenting a directive is a
+/// formatting change and must not alter the node's hash.
+fn macro_token_text(bound: MacroBound, source: &str) -> &str {
+    source
+        .get(bound.start_byte..bound.end_byte)
+        .unwrap_or_default()
+        .trim()
 }
 
 /// Build an isolated `#MACRO` node for a preprocessor span.
-pub fn macro_ast_node(bound: MacroBound, source: &str, id: u64) -> AstNode {
+///
+/// Ids are assigned by the caller's preorder renumbering pass once the tree
+/// is fully assembled, so a placeholder id is used here.
+pub fn macro_ast_node(bound: MacroBound, source: &str) -> AstNode {
     let (start_row, start_column) = byte_to_point(source, bound.start_byte);
     let (end_row, end_column) = byte_to_point(source, bound.end_byte);
-    let hash = structural_hash("#MACRO", bound.start_byte, bound.end_byte, &[]);
-    AstNode {
-        id,
+    let mut node = AstNode {
+        id: 0,
         kind: "#MACRO".to_string(),
         start_byte: bound.start_byte,
         end_byte: bound.end_byte,
@@ -106,9 +115,12 @@ pub fn macro_ast_node(bound: MacroBound, source: &str, id: u64) -> AstNode {
         end_row,
         end_column,
         named: true,
-        hash,
+        hash: NodeHash::default(),
+        content_hash: NodeHash::default(),
         children: Vec::new(),
-    }
+    };
+    rehash_node(&mut node, Some(macro_token_text(bound, source)));
+    node
 }
 
 /// Returns true when `node` is a Tree-sitter preprocessor artifact.
@@ -121,8 +133,9 @@ pub fn is_error_node_kind(kind: &str) -> bool {
     kind == "ERROR" || kind == "MISSING"
 }
 
-/// Drop Tree-sitter preprocessor and error nodes from an AST subtree.
-pub fn strip_preproc_and_error_nodes(mut node: AstNode) -> Option<AstNode> {
+/// Drop Tree-sitter preprocessor and error nodes from an AST subtree,
+/// rehashing every surviving ancestor against `source`.
+pub fn strip_preproc_and_error_nodes(mut node: AstNode, source: &str) -> Option<AstNode> {
     if is_preproc_node_kind(&node.kind) || is_error_node_kind(&node.kind) {
         return None;
     }
@@ -130,51 +143,35 @@ pub fn strip_preproc_and_error_nodes(mut node: AstNode) -> Option<AstNode> {
     node.children = node
         .children
         .into_iter()
-        .filter_map(strip_preproc_and_error_nodes)
+        .filter_map(|child| strip_preproc_and_error_nodes(child, source))
         .collect();
 
-    let child_hashes: Vec<String> = node.children.iter().map(|c| c.hash.0.clone()).collect();
-    let child_refs: Vec<&str> = child_hashes.iter().map(String::as_str).collect();
-    node.hash = structural_hash(&node.kind, node.start_byte, node.end_byte, &child_refs);
+    let text = leaf_text(source, &node);
+    rehash_node(&mut node, text);
 
     Some(node)
 }
 
 /// Insert `#MACRO` nodes into the translation unit in source order.
-pub fn inject_macro_nodes(
-    mut root: AstNode,
-    bounds: &[MacroBound],
-    source: &str,
-    next_id: &mut u64,
-) -> AstNode {
+pub fn inject_macro_nodes(mut root: AstNode, bounds: &[MacroBound], source: &str) -> AstNode {
     if root.kind == "translation_unit" {
         root.start_byte = 0;
         root.end_byte = source.len();
     }
 
-    if bounds.is_empty() {
-        let child_hashes: Vec<String> = root.children.iter().map(|c| c.hash.0.clone()).collect();
-        let child_refs: Vec<&str> = child_hashes.iter().map(String::as_str).collect();
-        root.hash = structural_hash(&root.kind, root.start_byte, root.end_byte, &child_refs);
-        return root;
+    if !bounds.is_empty() {
+        let mut macro_nodes: Vec<AstNode> = bounds
+            .iter()
+            .map(|bound| macro_ast_node(*bound, source))
+            .collect();
+
+        root.children.append(&mut macro_nodes);
+        root.children
+            .sort_by_key(|child| (child.start_byte, child.end_byte));
     }
 
-    let mut macro_nodes: Vec<AstNode> = bounds
-        .iter()
-        .map(|bound| {
-            let node = macro_ast_node(*bound, source, *next_id);
-            *next_id += 1;
-            node
-        })
-        .collect();
-
-    root.children.append(&mut macro_nodes);
-    root.children
-        .sort_by_key(|child| (child.start_byte, child.end_byte));
-
-    let child_hashes: Vec<String> = root.children.iter().map(|c| c.hash.0.clone()).collect();
-    let child_refs: Vec<&str> = child_hashes.iter().map(String::as_str).collect();
-    root.hash = structural_hash(&root.kind, root.start_byte, root.end_byte, &child_refs);
+    let text = leaf_text(source, &root);
+    rehash_node(&mut root, text);
 
     root
 }

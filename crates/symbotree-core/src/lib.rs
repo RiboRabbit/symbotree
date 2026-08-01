@@ -2,11 +2,18 @@
 //!
 //! Architecture baseline: SPEC-SYMBOTREE-2026-V2-MASTER
 
+pub mod hash;
+
+pub use hash::{
+    content_hash, content_hash_of, is_formatting_only_kind, leaf_text, rehash_node, rehash_subtree,
+    structural_hash, structural_hash_of,
+};
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 /// Structural node hash \(H_{node}\) used for granular cache invalidation.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct NodeHash(pub String);
 
 impl NodeHash {
@@ -97,7 +104,15 @@ pub struct AstNode {
     pub end_column: usize,
     pub named: bool,
     pub children: Vec<AstNode>,
+    /// \(H_{node}\): the structural hash (kind + ordered child structural
+    /// hashes), invariant under formatting and renames. See [`hash`].
     pub hash: NodeHash,
+    /// Structural hash refined with leaf token text, so semantically
+    /// meaningful edits that preserve the AST shape are still detected.
+    /// Defaults to empty when deserializing payloads written before
+    /// CACHE-202.
+    #[serde(default)]
+    pub content_hash: NodeHash,
 }
 
 /// Parsed source unit produced by the Tree-sitter frontend.
