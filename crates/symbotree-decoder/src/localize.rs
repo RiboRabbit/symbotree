@@ -1,0 +1,149 @@
+//! Localize surgery targets via SQLite \(H_{node}\) lookups (DECODER-501).
+
+use symbotree_cache::{AstCache, CachedNode};
+use symbotree_core::{AstNode, NodeHash, SurgeryIntent};
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum LocalizationError {
+    #[error("no cached node for path `{path}` with H_node `{hash}`")]
+    NotFound { path: String, hash: String },
+    #[error("cache query failed: {0}")]
+    Cache(#[from] anyhow::Error),
+}
+
+/// Resolve a single intent's target through the AstCache hash index.
+pub fn localize_intent(
+    cache: &AstCache,
+    path: &str,
+    intent: &SurgeryIntent,
+) -> Result<CachedNode, LocalizationError> {
+    let matches = cache.nodes_by_hash(path, &intent.target_hash)?;
+    matches
+        .into_iter()
+        .next()
+        .ok_or_else(|| LocalizationError::NotFound {
+            path: path.to_string(),
+            hash: intent.target_hash.0.clone(),
+        })
+}
+
+/// Localize every intent; fails if any hash is missing from the cache.
+pub fn localize_intents(
+    cache: &AstCache,
+    path: &str,
+    intents: &[SurgeryIntent],
+) -> Result<Vec<(SurgeryIntent, CachedNode)>, LocalizationError> {
+    let mut out = Vec::with_capacity(intents.len());
+    for intent in intents {
+        let node = localize_intent(cache, path, intent)?;
+        out.push((intent.clone(), node));
+    }
+    Ok(out)
+}
+
+/// Walk an in-memory AST to find a named function / call subtree.
+/// Used by fixtures that construct intents before the engine routes them.
+pub fn find_named_subtree<'a>(root: &'a AstNode, source: &str, name: &str) -> Option<&'a AstNode> {
+    find_named_preferring_kind(
+        root,
+        source,
+        name,
+        &["function_definition", "method_declaration"],
+    )
+    .or_else(|| {
+        find_named_preferring_kind(
+            root,
+            source,
+            name,
+            &["call_expression", "method_invocation"],
+        )
+    })
+    .or_else(|| find_by_identifier(root, source, name))
+}
+
+fn find_named_preferring_kind<'a>(
+    node: &'a AstNode,
+    source: &str,
+    name: &str,
+    kinds: &[&str],
+) -> Option<&'a AstNode> {
+    if kinds.iter().any(|k| node.kind == *k)
+        && primary_identifier(node, source).as_deref() == Some(name)
+    {
+        return Some(node);
+    }
+    for child in &node.children {
+        if let Some(hit) = find_named_preferring_kind(child, source, name, kinds) {
+            return Some(hit);
+        }
+    }
+    None
+}
+
+fn find_by_identifier<'a>(node: &'a AstNode, source: &str, name: &str) -> Option<&'a AstNode> {
+    if matches!(
+        node.kind.as_str(),
+        "identifier" | "type_identifier" | "name" | "field_identifier"
+    ) && source.get(node.start_byte..node.end_byte) == Some(name)
+    {
+        return Some(node);
+    }
+    for child in &node.children {
+        if let Some(hit) = find_by_identifier(child, source, name) {
+            return Some(hit);
+        }
+    }
+    None
+}
+
+fn primary_identifier(node: &AstNode, source: &str) -> Option<String> {
+    // For function_definition, Tree-sitter C puts the name under a declarator.
+    for child in &node.children {
+        if matches!(
+            child.kind.as_str(),
+            "identifier" | "type_identifier" | "name" | "field_identifier"
+        ) {
+            return source
+                .get(child.start_byte..child.end_byte)
+                .map(str::to_string);
+        }
+        if let Some(name) = primary_identifier(child, source) {
+            return Some(name);
+        }
+        // Don't dive into the body compound_statement for the "primary" name.
+        if child.kind == "compound_statement" || child.kind == "block" {
+            break;
+        }
+    }
+    None
+}
+
+/// Locate a node in an in-memory tree by structural hash.
+pub fn find_by_hash<'a>(root: &'a AstNode, hash: &NodeHash) -> Option<&'a AstNode> {
+    if &root.hash == hash {
+        return Some(root);
+    }
+    for child in &root.children {
+        if let Some(hit) = find_by_hash(child, hash) {
+            return Some(hit);
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use symbotree_core::Language;
+    use symbotree_parser::parse_source;
+
+    #[test]
+    fn finds_raw_sql_execution_function() {
+        let source = include_str!("../../../samples/intent/raw_sql.c");
+        let parsed = parse_source("samples/intent/raw_sql.c", source, Language::Cpp).unwrap();
+        let node = find_named_subtree(&parsed.root, source, "RawSQLExecution").unwrap();
+        assert_eq!(node.kind, "function_definition");
+        assert!(source[node.start_byte..node.end_byte].contains("snprintf"));
+    }
+}
