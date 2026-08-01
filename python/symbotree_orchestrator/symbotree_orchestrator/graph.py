@@ -14,7 +14,6 @@ from symbotree_orchestrator.anchor_stream import (
     ANCHOR_FIXTURE_FILES,
     anchor_files_concurrently,
 )
-from symbotree_orchestrator.bpftime_probe import verify_bpftime_probe
 from symbotree_orchestrator.asg_map import (
     ASG_FIXTURE_FILES,
     ASG_NEGATIVE_FIXTURE_FILES,
@@ -23,6 +22,7 @@ from symbotree_orchestrator.asg_map import (
 from symbotree_orchestrator.ast_rollback import ast_rollback_concurrently
 from symbotree_orchestrator.ast_surgery import SURGERY_FIXTURE_FILES, ast_surgery_concurrently
 from symbotree_orchestrator.bmc_budget import bmc_budget_concurrently
+from symbotree_orchestrator.bpftime_probe import verify_bpftime_probe
 from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
 from symbotree_orchestrator.cli_framework import verify_cli_framework
 from symbotree_orchestrator.constrained_decode import (
