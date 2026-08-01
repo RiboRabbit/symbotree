@@ -196,6 +196,156 @@ fn diff_reports_only_genuinely_changed_subtrees() {
         .stdout(predicate::str::contains("\"changed_files\": 0"));
 }
 
+// --- CACHE-203: nothing leaves the CLI in plaintext --------------------
+
+/// Synthetic credentials embedded in `samples/secrets/`, plus the fragments
+/// a partial mask would leave behind.
+const FIXTURE_PLAINTEXTS: [&str; 7] = [
+    "AKIAIOSFODNN7EXAMPLE",
+    "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+    "postgresql://ledger_svc:hunter2@db.internal:5432/payments",
+    "hunter2",
+    "db.internal",
+    "P4ssw0rd-Ledger",
+    "sk-live-9f8b7c6d5e4f3a2b1c0d9e8f",
+];
+
+fn assert_scrubbed(label: &str, payload: &str) {
+    for plaintext in FIXTURE_PLAINTEXTS {
+        assert!(
+            !payload.contains(plaintext),
+            "{label} leaked plaintext: {plaintext}"
+        );
+    }
+}
+
+#[test]
+fn parse_json_output_is_scrubbed_of_credentials() {
+    let dir = tempfile::tempdir().unwrap();
+    let fixture = workspace_root().join("samples/secrets/payments_service.py");
+
+    let output = Command::cargo_bin("symbotree")
+        .unwrap()
+        .args([
+            "--vault",
+            dir.path().join("secrets.vault").to_str().unwrap(),
+            "parse",
+            fixture.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert_scrubbed("symbotree parse JSON", &stdout);
+    assert!(stdout.contains("#CRED_"));
+    assert!(stdout.contains("\"redactions\""));
+}
+
+#[test]
+fn hash_masks_the_ast_and_the_database_payload() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("cache.db");
+    let fixture = workspace_root().join("samples/secrets/payments_service.py");
+
+    let output = Command::cargo_bin("symbotree")
+        .unwrap()
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "--vault",
+            dir.path().join("secrets.vault").to_str().unwrap(),
+            "hash",
+            fixture.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert_scrubbed("symbotree hash JSON", &stdout);
+    assert!(stdout.contains("#CRED_"));
+
+    let mut bytes = std::fs::read(&db).unwrap();
+    for suffix in ["-wal", "-shm"] {
+        let sidecar = PathBuf::from(format!("{}{suffix}", db.display()));
+        if sidecar.exists() {
+            bytes.extend(std::fs::read(sidecar).unwrap());
+        }
+    }
+    for plaintext in FIXTURE_PLAINTEXTS {
+        assert!(
+            !bytes
+                .windows(plaintext.len())
+                .any(|w| w == plaintext.as_bytes()),
+            "cache database leaked {plaintext}"
+        );
+    }
+
+    // The vault, not the cache, is where the plaintext lives.
+    assert!(dir.path().join("secrets.vault").exists());
+    assert!(dir.path().join("secrets.key").exists());
+}
+
+#[test]
+fn mask_audits_a_batch_and_reports_deterministic_tokens() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = workspace_root();
+
+    let output = Command::cargo_bin("symbotree")
+        .unwrap()
+        .args([
+            "--vault",
+            dir.path().join("secrets.vault").to_str().unwrap(),
+            "mask",
+            "--audit",
+            root.join("samples/secrets/payments_service.py")
+                .to_str()
+                .unwrap(),
+            root.join("samples/secrets/ledger_client.py")
+                .to_str()
+                .unwrap(),
+            root.join("samples/secrets/clean_settings.py")
+                .to_str()
+                .unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert_scrubbed("symbotree mask report", &stdout);
+
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["leaked"], serde_json::json!(false));
+    assert_eq!(report["total"], serde_json::json!(3));
+
+    let results = report["results"].as_array().unwrap();
+    let mask_of = |index: usize| -> String {
+        results[index]["redactions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["kind"] == "aws_access_key_id")
+            .expect("aws redaction")["mask"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    assert_eq!(
+        mask_of(0),
+        mask_of(1),
+        "the same AWS key must mask identically across files"
+    );
+    assert!(results[2]["redactions"].as_array().unwrap().is_empty());
+    // The vault deduplicates the shared key across the two files.
+    assert_eq!(report["vault_entries"], serde_json::json!(5));
+}
+
 #[test]
 fn doctor_reports_components() {
     let mut cmd = Command::cargo_bin("symbotree").unwrap();

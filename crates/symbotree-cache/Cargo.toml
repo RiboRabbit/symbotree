@@ -10,12 +10,12 @@ anyhow = { workspace = true }
 rusqlite = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-sha2 = { workspace = true }
-hex = { workspace = true }
+# Hashing, masking and the credential detectors themselves live in
+# symbotree-core (the parser boundary needs them too), so this crate no
+# longer pulls in sha2/hex/regex directly.
 symbotree-core = { path = "../symbotree-core" }
 thiserror = { workspace = true }
 tracing = { workspace = true }
-regex = { workspace = true }
 
 [dev-dependencies]
 # CACHE-202's differential tests parse real fixtures rather than synthetic

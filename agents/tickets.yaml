@@ -177,8 +177,64 @@ phases:
         title: Local Secret Masking & Zero-Trust Anonymization
         epic: CACHE-200
         priority: 14
-        status: partial
-        paths: [crates/symbotree-cache/]
+        status: implemented
+        paths:
+          [
+            crates/symbotree-core/src/mask.rs,
+            crates/symbotree-core/src/vault.rs,
+            crates/symbotree-parser/src/lib.rs,
+            crates/symbotree-cache/src/lib.rs,
+            crates/symbotree-cache/tests/secret_masking.rs,
+            samples/secrets/,
+            python/symbotree_orchestrator/symbotree_orchestrator/leak_audit.py,
+          ]
+        notes: >
+          Credentials are intercepted at the local parser boundary:
+          parse_source/parse_file mask before Tree-sitter sees a byte, so
+          node spans, both CACHE-202 hashes, source_hash, CLI JSON and the
+          SQLite cache all describe masked text. Ordering is forced by the
+          content hash, whose preimage is verbatim leaf token text -- hashing
+          first would leak a digest of the secret and make masked and
+          unmasked parses disagree. A mask is `#CRED_` plus the first 6 hex
+          characters of a domain-separated SHA-256 digest of the secret, so
+          the same key yields the same token in every file and every run
+          (a counter would not, and CACHE-202's zero-changed-subtrees
+          invariant depends on it). Only the literal is replaced, never the
+          surrounding syntax, so masked source still parses. Detectors:
+          AWS access key ids, vendor tokens (sk-/gh*_/xox*-/AIza/glpat/npm),
+          bearer tokens, PEM private key blocks, database URIs,
+          ADO.NET/libpq keyword connection strings, and literals assigned to
+          secret-sounding identifiers (prefix/suffix tolerant, so
+          aws_secret_access_key matches); placeholders (${VAR}, changeme,
+          <your-key>, xxxxxxxx) are excluded, since a false positive is
+          recoverable through the vault but costs the engine real context.
+          symbotree_core::vault is the local encrypted lookup table:
+          ChaCha20-Poly1305 per record, random 96-bit nonce, mask token as
+          AAD so a ciphertext cannot be moved between masks; key from
+          SYMBOTREE_MASK_KEY or a 0600 key file created on demand from the
+          OS CSPRNG inside a 0700 directory, with group/world-readable key
+          files refused; nothing is written until a secret is recorded, and
+          colliding 24-bit tokens are widened deterministically rather than
+          overwritten. Cache schema v4 adds a `redactions` table (mask, kind,
+          span, node id) with a CHECK constraint rejecting anything not
+          `#CRED_`-prefixed, making "no plaintext in the cache" a schema
+          guarantee. CLI: parse/hash record through the vault
+          (--vault/--no-vault), diff masks without recording, and
+          `mask --audit` re-scans masked source plus serialized AST and exits
+          non-zero on a survivor. An async LangGraph leak-audit node fans
+          samples/secrets/ across concurrent `symbotree mask --audit`
+          subprocesses and independently re-derives fixture plaintexts in
+          Python to search the CLI's stdout. All pre-existing public API
+          (open/open_in_memory/upsert_parse/root_hash/content_root_hash/
+          node_hashes/mask_secrets/subtree/ancestors/diff_parse/
+          refresh_parse/verify_merkle) is preserved; ParseResult gains one
+          #[serde(default)] `redactions` field. Tests cover the DoD directly:
+          AST payload, CLI JSON and SQLite payload (incl. WAL sidecars)
+          scrubbed of an AWS key and a raw SQL connection string, one key
+          masking identically in two files, vault round-trip restoring the
+          file byte for byte, and a re-parse still reporting zero changed
+          subtrees. cargo fmt --check / clippy --workspace --all-targets
+          -D warnings / test --workspace, ruff and pytest all pass.
       - id: CACHE-204
         title: Multi-Version Concurrency Control (MVCC)
         epic: CACHE-200
