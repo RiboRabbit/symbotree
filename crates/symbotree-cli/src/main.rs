@@ -1,12 +1,23 @@
 //! Symbotree unified CLI (CLI-1101).
 //!
 //! Subcommands map to the core pipeline: parse → hash → (future) stream/patch/scan.
+//!
+//! Every subcommand that reads source code goes through the CACHE-203
+//! masking boundary, so nothing this binary prints or persists can contain a
+//! credential. `parse`, `hash` and `mask` additionally record what they
+//! masked into the local encrypted vault (created lazily, only when a
+//! secret is actually found) so DECODER-500 can restore native code later;
+//! `diff` masks without recording, because it is the batch/CI hot path and
+//! never needs the reverse mapping.
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 use std::path::{Path, PathBuf};
 use symbotree_cache::{AstCache, HashMode};
-use symbotree_parser::{parse_file, parse_source, ParserWorkerPool, WorkerPoolConfig};
+use symbotree_core::{
+    audit_payload, mask_source, Language, MaskedSource, ParseResult, SecretVault,
+};
+use symbotree_parser::{parse_masked_source, ParserWorkerPool, WorkerPoolConfig};
 use tracing_subscriber::EnvFilter;
 
 #[derive(Debug, Parser)]
@@ -24,6 +35,16 @@ struct Cli {
     /// Optional SQLite cache path (default: .symbotree/cache.db)
     #[arg(long, global = true)]
     cache: Option<PathBuf>,
+
+    /// Encrypted mask -> plaintext vault (default: alongside the cache, as
+    /// secrets.vault). Created only once a secret is actually masked.
+    #[arg(long, global = true)]
+    vault: Option<PathBuf>,
+
+    /// Mask credentials without recording them; the masks become
+    /// irreversible, so DECODER-500 cannot restore native code afterwards.
+    #[arg(long, global = true)]
+    no_vault: bool,
 
     #[command(subcommand)]
     command: Commands,
@@ -74,10 +95,19 @@ enum Commands {
         #[arg(long)]
         threads: Option<usize>,
     },
-    /// Mask secrets in a source file (CACHE-203 preview)
+    /// Mask credentials at the local parser boundary and audit the outbound
+    /// payload for leaks (CACHE-203)
     Mask {
-        /// Path to source file
-        file: PathBuf,
+        /// Paths to source files
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Exit non-zero if any credential shape survives into the outbound
+        /// payload
+        #[arg(long)]
+        audit: bool,
+        /// Include the masked source in the JSON report
+        #[arg(long)]
+        emit_source: bool,
     },
     /// Show platform / toolchain status
     Doctor,
@@ -120,6 +150,53 @@ fn ensure_parent(path: &Path) -> Result<()> {
     Ok(())
 }
 
+fn vault_path(cli: &Cli) -> PathBuf {
+    cli.vault.clone().unwrap_or_else(|| {
+        cache_path(cli)
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("secrets.vault")
+    })
+}
+
+/// Open the vault unless the caller opted out. Opening is cheap and creates
+/// nothing on disk until a secret is recorded.
+fn open_vault(cli: &Cli) -> Result<Option<SecretVault>> {
+    if cli.no_vault {
+        return Ok(None);
+    }
+    let path = vault_path(cli);
+    let vault = SecretVault::open(&path)
+        .with_context(|| format!("opening secret vault {}", path.display()))?;
+    Ok(Some(vault))
+}
+
+/// Read `path`, mask it at the parser boundary and record whatever was
+/// masked, returning the masked buffer.
+fn read_masked(path: &Path, vault: Option<&mut SecretVault>) -> Result<MaskedSource> {
+    let source = std::fs::read_to_string(path)
+        .with_context(|| format!("reading source file {}", path.display()))?;
+    match vault {
+        Some(vault) => vault
+            .mask_and_record(&source)
+            .with_context(|| format!("recording masked credentials for {}", path.display())),
+        None => Ok(mask_source(&source)),
+    }
+}
+
+/// Parse a file the zero-trust way: mask first, record, then hand the masked
+/// buffer to Tree-sitter.
+fn parse_masked_file(path: &Path, vault: Option<&mut SecretVault>) -> Result<ParseResult> {
+    let display = path.to_str().unwrap_or_default();
+    let language = Language::from_path(display);
+    anyhow::ensure!(
+        !matches!(language, Language::Unknown),
+        "unsupported language for path: {display}"
+    );
+    let masked = read_masked(path, vault)?;
+    parse_masked_source(display, masked, language)
+}
+
 fn main() {
     init_tracing();
     let cli = Cli::parse();
@@ -132,17 +209,19 @@ fn main() {
 fn run(cli: Cli) -> Result<()> {
     match &cli.command {
         Commands::Parse { file } => {
-            let parsed = parse_file(file.to_str().unwrap_or_default())?;
+            let mut vault = open_vault(&cli)?;
+            let parsed = parse_masked_file(file, vault.as_mut())?;
             match cli.format {
                 OutputFormat::Json => {
                     println!("{}", serde_json::to_string_pretty(&parsed)?);
                 }
                 OutputFormat::Text => {
                     println!(
-                        "path={} language={} nodes={} root_hash={}",
+                        "path={} language={} nodes={} redactions={} root_hash={}",
                         parsed.path,
                         parsed.language.as_str(),
                         parsed.node_count,
+                        parsed.redactions.len(),
                         parsed.root.hash.as_str()
                     );
                 }
@@ -218,7 +297,8 @@ fn run(cli: Cli) -> Result<()> {
         }
         Commands::Hash { file } => {
             let path = file.to_str().unwrap_or_default();
-            let parsed = parse_file(path)?;
+            let mut vault = open_vault(&cli)?;
+            let parsed = parse_masked_file(file, vault.as_mut())?;
             let db = cache_path(&cli);
             ensure_parent(&db)?;
             let mut cache = AstCache::open(db.to_str().unwrap_or(".symbotree/cache.db"))?;
@@ -237,14 +317,16 @@ fn run(cli: Cli) -> Result<()> {
                         "hash": hash,
                     })
                 }).collect::<Vec<_>>(),
+                "redactions": parsed.redactions,
                 "cache": db,
             });
             match cli.format {
                 OutputFormat::Json => println!("{}", serde_json::to_string_pretty(&payload)?),
                 OutputFormat::Text => {
                     println!(
-                        "cached {} nodes for {} root={}",
+                        "cached {} nodes ({} redactions) for {} root={}",
                         parsed.node_count,
+                        parsed.redactions.len(),
                         path,
                         parsed.root.hash.as_str()
                     );
@@ -349,17 +431,90 @@ fn run(cli: Cli) -> Result<()> {
                 anyhow::bail!("{failures} of {} files failed to parse", paths.len());
             }
         }
-        Commands::Mask { file } => {
-            let source = std::fs::read_to_string(file)
-                .with_context(|| format!("reading {}", file.display()))?;
-            let masked = AstCache::mask_secrets(&source);
-            // Re-parse masked content when language is known to prove pipeline continuity.
-            let path = file.to_str().unwrap_or("masked");
-            let language = symbotree_core::Language::from_path(path);
-            if !matches!(language, symbotree_core::Language::Unknown) {
-                let _ = parse_source(path, &masked, language)?;
+        Commands::Mask {
+            files,
+            audit,
+            emit_source,
+        } => {
+            let mut vault = open_vault(&cli)?;
+            let mut payloads = Vec::with_capacity(files.len());
+            let mut recorded = 0usize;
+            let mut leaked = false;
+
+            for file in files {
+                let path = file.to_str().unwrap_or("masked");
+                let masked = read_masked(file, vault.as_mut())?;
+                recorded += masked.discovered_secrets().len();
+
+                // Re-parse the masked buffer when the language is known,
+                // both to prove pipeline continuity and to get the AST
+                // payload the audit has to clear.
+                let language = Language::from_path(path);
+                let parsed = if matches!(language, Language::Unknown) {
+                    None
+                } else {
+                    Some(parse_masked_source(path, masked.clone(), language)?)
+                };
+
+                let mut findings = Vec::new();
+                let mut audit_text = |origin: &str, text: &str| -> Result<()> {
+                    for finding in audit_payload(text) {
+                        leaked = true;
+                        findings.push(serde_json::json!({
+                            "origin": origin,
+                            "kind": finding.kind,
+                            "start_byte": finding.start_byte,
+                            "end_byte": finding.end_byte,
+                            "expected_mask": finding.expected_mask,
+                        }));
+                    }
+                    Ok(())
+                };
+                audit_text("masked_source", &masked.text)?;
+                if let Some(parsed) = &parsed {
+                    audit_text("ast_payload", &serde_json::to_string(parsed)?)?;
+                }
+
+                let redactions = parsed
+                    .as_ref()
+                    .map(|parsed| parsed.redactions.clone())
+                    .unwrap_or_else(|| masked.redactions.clone());
+                let mut result = serde_json::json!({
+                    "path": path,
+                    "language": language.as_str(),
+                    "parsed": parsed.is_some(),
+                    "masked_secrets": masked.discovered_secrets().len(),
+                    "redactions": redactions,
+                    "audit_findings": findings,
+                });
+                if *emit_source {
+                    result["masked_source"] = serde_json::json!(masked.text);
+                }
+                payloads.push(result);
+
+                if matches!(cli.format, OutputFormat::Text) {
+                    print!("{}", masked.text);
+                }
             }
-            print!("{masked}");
+
+            if matches!(cli.format, OutputFormat::Json) {
+                let payload = serde_json::json!({
+                    "total": files.len(),
+                    "masked_secrets": recorded,
+                    "vault": vault.as_ref().map(|v| v.path().display().to_string()),
+                    "vault_entries": vault.as_ref().map(SecretVault::len),
+                    "leaked": leaked,
+                    "results": payloads,
+                });
+                println!("{}", serde_json::to_string_pretty(&payload)?);
+            }
+
+            if *audit && leaked {
+                anyhow::bail!(
+                    "credential shapes survived masking in the outbound payload; \
+                     see audit_findings"
+                );
+            }
         }
         Commands::Doctor => {
             let payload = serde_json::json!({
