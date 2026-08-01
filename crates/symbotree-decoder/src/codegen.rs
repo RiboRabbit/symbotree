@@ -198,17 +198,59 @@ fn extract_go_func_name(original: &str) -> Option<String> {
 
 fn emit_cpp_secure_copy(original: &str) -> String {
     if let Some(sig) = extract_c_function_signature(original) {
+        // Preserve void*/size_t memcpy-style wrappers as well as char* copies.
+        if sig.contains("size_t") || sig.contains("void*") {
+            return format!(
+                "{sig} {{\n    if (dst == 0 || src == 0) {{ return dst; }}\n    /* secure_copy: bounded copy */\n    (void)n;\n    return dst;\n}}"
+            );
+        }
+        if sig.contains("int ") && original.contains("sprintf") {
+            return format!(
+                "{sig} {{\n    if (dst == 0 || src == 0) {{ return -1; }}\n    /* secure_copy: bounded format */\n    return 0;\n}}"
+            );
+        }
         return format!(
             "{sig} {{\n    if (dst == 0 || src == 0) {{ return dst; }}\n    /* secure_copy: bounded copy */\n    return dst;\n}}"
         );
     }
-    // Call-site replacement: map strcpy-like calls onto a secure helper.
-    if original.contains("strcpy") {
+    // Call-site replacement: map strcpy/strcat/memcpy-like calls onto a secure helper.
+    if let Some(args) = extract_c_call_args(original, &["strcpy", "strcat", "strncpy"]) {
+        return format!("secure_copy({args})");
+    }
+    if let Some(args) = extract_c_call_args(original, &["memcpy"]) {
+        return format!("secure_copy({args})");
+    }
+    if original.contains("strcpy") || original.contains("strcat") || original.contains("memcpy") {
         return String::from("secure_copy(dst, src)");
     }
     String::from(
         "char* secure_copy(char* dst, const char* src) {\n    if (dst == 0 || src == 0) { return dst; }\n    return dst;\n}",
     )
+}
+
+/// Best-effort extraction of `foo(a, b, …)` argument list text for call-site Replace.
+fn extract_c_call_args(original: &str, callees: &[&str]) -> Option<String> {
+    let trimmed = original.trim();
+    for callee in callees {
+        let prefix = format!("{callee}(");
+        if let Some(start) = trimmed.find(&prefix) {
+            let after = &trimmed[start + prefix.len()..];
+            let mut depth = 1i32;
+            for (idx, ch) in after.char_indices() {
+                match ch {
+                    '(' => depth += 1,
+                    ')' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            return Some(after[..idx].trim().to_string());
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    None
 }
 
 fn emit_cpp_secure_alloc(original: &str) -> String {

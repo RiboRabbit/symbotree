@@ -1,5 +1,6 @@
-//! Incremental differential AST SAST (CI-1003) and supply-chain zero-trust
-//! auditing (SECURITY-801).
+//! Incremental differential AST SAST (CI-1003), supply-chain zero-trust
+//! auditing (SECURITY-801), and surgical vulnerability remediation
+//! (SECURITY-802).
 //!
 //! Runs Static Application Security Testing pattern queries over the
 //! subtrees isolated by CACHE-202 (`H_current ≠ H_cached`) and nowhere
@@ -10,12 +11,22 @@
 //! third-party dependency version bumps against a known-safe baseline AST
 //! hash cache, blocking install/merge when unexpected shell/network/disk/SQL
 //! sinks appear without documented benign capability changes.
+//!
+//! SECURITY-802 maps those findings onto Protocol Buffer–shaped
+//! [`symbotree_core::SurgeryIntent`] values (NodeHash targets only) so the
+//! Local AST Surgery Decoder can excise vulnerable subtrees and inject
+//! secure symbolic nodes (`parameterized_query`, `secure_copy`, …).
 
+mod remediate;
 mod rules;
 mod sarif;
 mod scan;
 mod supply_chain;
 
+pub use remediate::{
+    plan_remediations, remediation_kind_for_rule, scan_all_vulnerabilities,
+    vulnerability_scan_cleared, RemediationPlan, VulnPatchPlan,
+};
 pub use rules::{
     default_rules, is_supply_chain_rule, match_rule, supply_chain_rule_ids, supply_chain_rules,
     SastRule, Severity,

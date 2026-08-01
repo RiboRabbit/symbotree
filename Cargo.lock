@@ -1497,6 +1497,7 @@ dependencies = [
  "serde_json",
  "symbotree-cache",
  "symbotree-core",
+ "symbotree-decoder",
  "symbotree-parser",
  "symbotree-stream",
  "tempfile",

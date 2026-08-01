@@ -61,6 +61,7 @@ from symbotree_orchestrator.smt_gatekeep import smt_gatekeep_concurrently
 from symbotree_orchestrator.supply_chain_audit import verify_supply_chain_audit
 from symbotree_orchestrator.symbol_stream import STREAM_FIXTURE_FILES, stream_files_concurrently
 from symbotree_orchestrator.usdt_jit_probe import verify_usdt_jit_probe
+from symbotree_orchestrator.vuln_patch import verify_vuln_patch
 
 #: Tickets whose apply-mode execution should exercise the Rust CPU worker
 #: pool (PARSER-103) via a non-blocking async dispatch node, rather than
@@ -173,6 +174,10 @@ SAST_SCAN_TICKETS = {"CI-1003"}
 #: Tickets whose apply-mode execution should fan SECURITY-801 supply-chain
 #: zero-trust baseline-vs-update dependency fixture checks concurrently.
 SUPPLY_CHAIN_AUDIT_TICKETS = {"SECURITY-801"}
+
+#: Tickets whose apply-mode execution should fan SECURITY-802 surgical
+#: vulnerability-patch fixture checks concurrently.
+VULN_PATCH_TICKETS = {"SECURITY-802"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -1391,6 +1396,41 @@ async def supply_chain_audit_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def vuln_patch_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan SECURITY-802 surgical vulnerability-patch checks asynchronously.
+
+    Apply-mode verification concurrently awaits SQL-injection + buffer
+    overflow fixture patches plus the vuln_patch suite without blocking the
+    LangGraph event loop. No-ops for other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in VULN_PATCH_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped vuln-patch verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_vuln_patch(root)
+    execution = dict(state.get("execution") or {})
+    execution["vuln_patch"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Vuln-patch {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent checks: ok={result.get('ok')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -1439,6 +1479,7 @@ def build_orchestrator_graph():
     graph.add_node("otel_profiling", otel_profiling_node)
     graph.add_node("sast_scan", sast_scan_node)
     graph.add_node("supply_chain_audit", supply_chain_audit_node)
+    graph.add_node("vuln_patch", vuln_patch_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -1476,7 +1517,8 @@ def build_orchestrator_graph():
     graph.add_edge("ring_buffer_telemetry", "otel_profiling")
     graph.add_edge("otel_profiling", "sast_scan")
     graph.add_edge("sast_scan", "supply_chain_audit")
-    graph.add_edge("supply_chain_audit", "verify_ticket")
+    graph.add_edge("supply_chain_audit", "vuln_patch")
+    graph.add_edge("vuln_patch", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -1527,10 +1569,11 @@ def run_orchestrator(
     `agentic_eval`, QA-1202; `bpftime_probe`, INSTRUMENT-601; `usdt_jit_probe`,
     INSTRUMENT-603; `object_staleness`, INSTRUMENT-602; `ring_buffer_telemetry`,
     INSTRUMENT-604; `otel_profiling`, OBS-1301; `sast_scan`, CI-1003;
-    `supply_chain_audit`, SECURITY-801) that await subprocesses without
-    blocking the event loop, so the graph must be driven via `ainvoke`. This
-    wrapper preserves the existing synchronous call signature for callers
-    (CLI, tests) that don't run their own event loop.
+    `supply_chain_audit`, SECURITY-801; `vuln_patch`, SECURITY-802) that
+    await subprocesses without blocking the event loop, so the graph must be
+    driven via `ainvoke`. This wrapper preserves the existing synchronous
+    call signature for callers (CLI, tests) that don't run their own event
+    loop.
     """
     return asyncio.run(
         run_orchestrator_async(

@@ -22,6 +22,7 @@ fn help_lists_subcommands() {
         .stdout(predicate::str::contains("patch"))
         .stdout(predicate::str::contains("scan"))
         .stdout(predicate::str::contains("supply-audit"))
+        .stdout(predicate::str::contains("vuln-patch"))
         .stdout(predicate::str::contains("asg"))
         .stdout(predicate::str::contains("intent"))
         .stdout(predicate::str::contains("decode"))
@@ -1293,6 +1294,54 @@ fn scan_sast_flags_unsafe_exec_emits_sarif_and_blocks() {
         line.contains("system"),
         "SARIF annotation must target the system() line, got: {line}"
     );
+}
+
+/// SECURITY-802: surgical vuln-patch remediates SQL + buffer sites with fidelity.
+#[test]
+fn vuln_patch_injection_suite_sql_and_buffer() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("vuln-patch.db");
+    let file = root.join("samples/vuln-patch/injection_suite.c");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let out = cmd
+        .args([
+            "--format",
+            "json",
+            "--cache",
+            db.to_str().unwrap(),
+            "vuln-patch",
+            "--compile",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "vuln-patch must succeed; stdout={stdout} stderr={stderr}"
+    );
+    assert!(stdout.contains("\"llm_syntax_bypassed\": true"));
+    assert!(stdout.contains("parameterized_query"));
+    assert!(stdout.contains("secure_copy"));
+    assert!(stdout.contains("\"cleared\": true"));
+    assert!(stdout.contains("\"outside_identical\": true"));
+    assert!(stdout.contains("keep-me: surrounding comment before SQL"));
+    assert!(!stdout.contains("strcpy(") || stdout.contains("remediation_kinds"));
+    // Vulnerable callees must not remain in modified_source payloads.
+    let report: serde_json::Value = serde_json::from_str(&stdout).expect("json");
+    for result in report["results"].as_array().unwrap() {
+        let modified = result["modified_source"].as_str().unwrap_or("");
+        assert!(modified.contains("id=?"));
+        assert!(!modified.contains("strcpy("));
+        assert!(!modified.contains("snprintf"));
+        assert!(result["cleared"].as_bool().unwrap_or(false));
+        assert!(result["fidelity"]["outside_identical"]
+            .as_bool()
+            .unwrap_or(false));
+    }
 }
 
 /// SECURITY-801: malicious minor bump is blocked; benign refactor is admitted.

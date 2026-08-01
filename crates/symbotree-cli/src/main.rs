@@ -41,8 +41,8 @@ use symbotree_parser::{
     ParserWorkerPool, WorkerPoolConfig,
 };
 use symbotree_sast::{
-    audit_package_update, findings_to_sarif, scan_changed_subtrees, AdmissionDecision, SastFinding,
-    SupplyChainAuditOptions,
+    audit_package_update, findings_to_sarif, plan_remediations, scan_changed_subtrees,
+    vulnerability_scan_cleared, AdmissionDecision, SastFinding, SupplyChainAuditOptions,
 };
 use symbotree_stream::{
     aggregate_suite, benchmark_cached_file, encode_dense, serialize_cached,
@@ -191,6 +191,29 @@ enum Commands {
         /// Exit with code 1 when admission is blocked (default: true)
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         fail_on_attack: bool,
+    },
+    /// Surgical AST vulnerability patching (SECURITY-802): scan SAST /
+    /// supply-chain sink findings and drive Local AST Surgery via structural
+    /// SurgeryIntents (NodeHash targets only — never raw LLM syntax).
+    VulnPatch {
+        /// Paths to source files containing known vulnerabilities
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Verify the surgically rewritten source with gcc / javac
+        #[arg(long)]
+        compile: bool,
+        /// Write modified source next to the input as `<stem>.decoded.<ext>`
+        #[arg(long)]
+        write: bool,
+        /// Require ENGINE-402/403 SMT gatekeeping before decoder admission
+        #[arg(long)]
+        smt_gate: bool,
+        /// PageRank percentile cutoff when --smt-gate routes intents
+        #[arg(long, default_value = "40")]
+        threshold_percentile: f64,
+        /// Worker pool thread count
+        #[arg(long)]
+        threads: Option<usize>,
     },
     /// Mask credentials at the local parser boundary and audit the outbound
     /// payload for leaks (CACHE-203)
@@ -507,6 +530,7 @@ fn command_name(command: &Commands) -> &'static str {
         Commands::Diff { .. } => "diff",
         Commands::Scan { .. } => "scan",
         Commands::SupplyAudit { .. } => "supply-audit",
+        Commands::VulnPatch { .. } => "vuln-patch",
         Commands::Mask { .. } => "mask",
         Commands::Asg { .. } => "asg",
         Commands::Stream { .. } => "stream",
@@ -622,6 +646,302 @@ fn seed_baseline_file(cache: &mut AstCache, baseline_file: &Path, scan_path: &st
     let parsed = parse_source(scan_path, &source, language)?;
     cache.upsert_parse(&parsed)?;
     Ok(true)
+}
+
+/// SECURITY-802: scan SAST findings → structural SurgeryIntents → local decode.
+#[allow(clippy::too_many_arguments)]
+fn run_vuln_patch(
+    cli: &Cli,
+    files: &[PathBuf],
+    compile: bool,
+    write: bool,
+    smt_gate: bool,
+    threshold_percentile: f64,
+    threads: Option<usize>,
+) -> Result<()> {
+    let config = match threads {
+        Some(n) => WorkerPoolConfig::with_threads(n),
+        None => WorkerPoolConfig::from_env(),
+    };
+    let pool =
+        ParserWorkerPool::new(config).context("failed to initialize the CPU parse worker pool")?;
+    let paths: Vec<String> = files
+        .iter()
+        .map(|f| f.to_str().unwrap_or_default().to_string())
+        .collect();
+    let parsed_batch = pool.parse_files_blocking(paths.clone());
+
+    let db = cache_path(cli);
+    ensure_parent(&db)?;
+    let mut cache = AstCache::open(db.to_str().unwrap_or(".symbotree/cache.db"))?;
+
+    let mut results = Vec::new();
+    let mut failures = 0usize;
+    let mut surgery_failures = 0usize;
+    let mut total_findings = 0usize;
+    let mut total_patched = 0usize;
+
+    for (path, result) in paths.iter().zip(parsed_batch) {
+        match result {
+            Ok(parsed) => {
+                let source = std::fs::read_to_string(path)
+                    .with_context(|| format!("reading source file {path}"))?;
+                cache.upsert_parse(&parsed)?;
+
+                let plan = plan_remediations(&parsed, &source);
+                total_findings += plan.findings_before.len();
+                if plan.intents.is_empty() {
+                    results.push(serde_json::json!({
+                        "path": path,
+                        "ok": true,
+                        "findings_before": plan.findings_before.len(),
+                        "patched": 0,
+                        "intents": [],
+                        "llm_syntax_bypassed": true,
+                        "cleared": true,
+                        "message": "no patchable vulnerabilities",
+                    }));
+                    continue;
+                }
+
+                let intents = plan.intents.clone();
+                let mut gatekeeping = None;
+                if smt_gate {
+                    let stream_options = StreamOptions::default();
+                    let rank_options = RankOptions {
+                        threshold_percentile: Some(threshold_percentile),
+                        ..RankOptions::default()
+                    };
+                    let ranked = serialize_ranked_cached(
+                        &cache,
+                        path,
+                        Some(source.as_str()),
+                        stream_options,
+                        rank_options,
+                    )?;
+                    let mut engine = NeuralEngine::new(EngineOptions {
+                        smt_gate: true,
+                        ..EngineOptions::default()
+                    });
+                    let report = engine.route_intents(&ranked, &[])?;
+                    match report.gatekeeping {
+                        Some(gate)
+                            if gate.verdict == GateVerdict::Approved && gate.decoder_admitted =>
+                        {
+                            // Keep SECURITY-802 remediation intents (SAST-driven);
+                            // SMT only admits the batch — never substitute LLM syntax.
+                            gatekeeping = Some(gate);
+                        }
+                        Some(gate) => {
+                            surgery_failures += 1;
+                            let mut rollback_value = None;
+                            if is_stage4_deny(&gate) {
+                                let rollback_req = DecodeRequest {
+                                    path: path.clone(),
+                                    language: parsed.language,
+                                    source: source.clone(),
+                                    intents: intents.clone(),
+                                    require_smt_admission: false,
+                                };
+                                if let Ok(decoded) = decode_with_rollback(
+                                    &mut cache,
+                                    &rollback_req,
+                                    Some(&gate),
+                                    Some(Path::new(path)),
+                                    false,
+                                    false,
+                                ) {
+                                    if let Some(rb) = decoded.rollback {
+                                        rollback_value =
+                                            Some(serde_json::to_value(rb).unwrap_or_default());
+                                    }
+                                }
+                            }
+                            let mut payload = serde_json::json!({
+                                "path": path,
+                                "ok": false,
+                                "decoder_admitted": false,
+                                "findings_before": plan.findings_before.len(),
+                                "gatekeeping": gate,
+                            });
+                            if let Some(rb) = rollback_value {
+                                payload["rollback"] = rb;
+                            }
+                            results.push(payload);
+                            continue;
+                        }
+                        None => {
+                            surgery_failures += 1;
+                            results.push(serde_json::json!({
+                                "path": path,
+                                "ok": false,
+                                "error": "SMT gate enabled but no gatekeeping report",
+                            }));
+                            continue;
+                        }
+                    }
+                }
+
+                if let Err(err) = localize_intents(&cache, path, &intents) {
+                    surgery_failures += 1;
+                    results.push(serde_json::json!({
+                        "path": path,
+                        "ok": false,
+                        "error": err.to_string(),
+                        "findings_before": plan.findings_before.len(),
+                    }));
+                    continue;
+                }
+
+                let compiler = if compile {
+                    NativeCompiler::from_path(path)
+                } else {
+                    None
+                };
+                let request = DecodeRequest {
+                    path: path.clone(),
+                    language: parsed.language,
+                    source: source.clone(),
+                    intents: intents.clone(),
+                    require_smt_admission: smt_gate,
+                };
+                let decoded = if write {
+                    decode_with_rollback(
+                        &mut cache,
+                        &request,
+                        gatekeeping.as_ref(),
+                        None,
+                        false,
+                        false,
+                    )
+                    .and_then(|mut report| {
+                        if let Some(kind) = compiler {
+                            let c = symbotree_decoder::compile_native(
+                                kind,
+                                &request.path,
+                                &report.modified_source,
+                            )
+                            .map_err(|err| {
+                                symbotree_decoder::SurgeryError::CompileFailed {
+                                    detail: err.to_string(),
+                                }
+                            })?;
+                            if !c.success {
+                                return Err(symbotree_decoder::SurgeryError::CompileFailed {
+                                    detail: format!(
+                                        "native {} failed (status={:?}): {}",
+                                        c.compiler.as_str(),
+                                        c.status_code,
+                                        c.stderr
+                                    ),
+                                });
+                            }
+                            report.compile = Some(c);
+                        }
+                        Ok(report)
+                    })
+                } else {
+                    decode_locally(&request, gatekeeping.as_ref(), compiler)
+                };
+
+                match decoded {
+                    Ok(decoded) => {
+                        if write {
+                            let out = decoded_output_path(path);
+                            std::fs::write(&out, &decoded.modified_source)
+                                .with_context(|| format!("writing {}", out.display()))?;
+                        }
+                        let reparsed =
+                            parse_source(path, &decoded.modified_source, parsed.language)
+                                .with_context(|| format!("re-parse after vuln-patch {path}"))?;
+                        let cleared =
+                            vulnerability_scan_cleared(&reparsed, &decoded.modified_source);
+                        total_patched += decoded.replaced + decoded.excised + decoded.injected;
+                        let mut value = serde_json::to_value(&decoded)?;
+                        if let Some(obj) = value.as_object_mut() {
+                            obj.insert(
+                                "findings_before".into(),
+                                serde_json::json!(plan.findings_before.len()),
+                            );
+                            obj.insert(
+                                "remediation_kinds".into(),
+                                serde_json::json!(plan
+                                    .plans
+                                    .iter()
+                                    .map(|p| &p.replacement_kind)
+                                    .collect::<Vec<_>>()),
+                            );
+                            obj.insert("cleared".into(), serde_json::json!(cleared));
+                            obj.insert("llm_syntax_bypassed".into(), serde_json::json!(true));
+                            obj.insert(
+                                "intents".into(),
+                                serde_json::to_value(&intents).unwrap_or_default(),
+                            );
+                        }
+                        if !cleared || !decoded.fidelity.outside_identical {
+                            surgery_failures += 1;
+                            if let Some(obj) = value.as_object_mut() {
+                                obj.insert("ok".into(), serde_json::json!(false));
+                            }
+                        }
+                        results.push(value);
+                    }
+                    Err(err) => {
+                        surgery_failures += 1;
+                        results.push(serde_json::json!({
+                            "path": path,
+                            "ok": false,
+                            "error": err.to_string(),
+                            "findings_before": plan.findings_before.len(),
+                        }));
+                    }
+                }
+            }
+            Err(err) => {
+                failures += 1;
+                tracing::error!(path = %path, error = %err, "vuln-patch parse failed");
+            }
+        }
+    }
+
+    match cli.format {
+        OutputFormat::Json => {
+            let payload = serde_json::json!({
+                "files": paths.len(),
+                "failed": failures,
+                "surgery_failed": surgery_failures,
+                "findings_before": total_findings,
+                "patched_ops": total_patched,
+                "smt_gate": smt_gate,
+                "compile": compile,
+                "llm_syntax_bypassed": true,
+                "results": results,
+            });
+            println!("{}", serde_json::to_string_pretty(&payload)?);
+        }
+        OutputFormat::Text => {
+            println!(
+                "vuln-patch {} files (findings_before={total_findings}, patched_ops={total_patched}, surgery_failed={surgery_failures})",
+                paths.len()
+            );
+            for result in &results {
+                if let Some(path) = result.get("path").and_then(|v| v.as_str()) {
+                    println!("# {path}");
+                }
+                if let Some(cleared) = result.get("cleared") {
+                    println!("  cleared={cleared}");
+                }
+                if let Some(err) = result.get("error").and_then(|v| v.as_str()) {
+                    println!("  error={err}");
+                }
+            }
+        }
+    }
+
+    if failures != 0 || surgery_failures != 0 {
+        std::process::exit(ExitCode::SurgeryError as i32);
+    }
+    Ok(())
 }
 
 /// SECURITY-801 supply-chain zero-trust audit against a known-safe baseline.
@@ -1109,6 +1429,24 @@ fn run_command(cli: Cli) -> Result<()> {
                 update_version.as_deref(),
                 *structural,
                 *fail_on_attack,
+            )?;
+        }
+        Commands::VulnPatch {
+            files,
+            compile,
+            write,
+            smt_gate,
+            threshold_percentile,
+            threads,
+        } => {
+            run_vuln_patch(
+                &cli,
+                files,
+                *compile,
+                *write,
+                *smt_gate,
+                *threshold_percentile,
+                *threads,
             )?;
         }
         Commands::Mask {
@@ -2175,7 +2513,7 @@ fn run_command(cli: Cli) -> Result<()> {
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
-                    "cli": "parse+hash+stream+patch+scan+supply-audit (CLI-1101/SECURITY-801)",
+                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch (CLI-1101/SECURITY-801/802)",
                     "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102)",
                     "sast": "incremental differential SAST + SARIF (CI-1003)",
                     "supply_chain": "zero-trust dependency AST baseline + differential audit (SECURITY-801)",
