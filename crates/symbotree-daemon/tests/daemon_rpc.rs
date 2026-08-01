@@ -218,6 +218,8 @@ fn mcp_initialize_and_tools_list() {
     assert!(names.contains(&"attach_bpftime_probes"));
     assert!(names.contains(&"list_probe_targets"));
     assert!(names.contains(&"detach_bpftime_probes"));
+    assert!(names.contains(&"trace_object_staleness"));
+    assert!(names.contains(&"list_stale_objects"));
     assert!(names.contains(&"inject_usdt_markers"));
     assert!(names.contains(&"attach_usdt_probes"));
 }
@@ -297,6 +299,59 @@ fn attach_bpftime_probes_rootless_via_mcp() {
         json!({}),
     );
     assert_eq!(detached["result"]["ok"], true, "detached={detached}");
+}
+
+#[test]
+fn trace_object_staleness_via_mcp() {
+    let daemon = spawn_daemon();
+    let root = workspace_root();
+    let fixture = root.join("samples/instrument/exception_leak.cpp");
+    let cache_dir = TempDir::new().unwrap();
+    let cache = cache_dir.path().join("staleness-cache.db");
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let response = rpc_call(
+        &mut stream,
+        &daemon.token,
+        30,
+        "tools/call",
+        json!({
+            "name": "trace_object_staleness",
+            "arguments": {
+                "path": fixture.to_str().unwrap(),
+                "cache": cache.to_str().unwrap(),
+            }
+        }),
+    );
+    let content = structured_content(&response);
+    assert_eq!(content["ok"], true, "response={response}");
+    assert_eq!(content["tool"], "trace_object_staleness");
+    assert!(
+        content["orphan_count"].as_u64().unwrap_or(0) >= 1,
+        "expected orphaned objects: {content}"
+    );
+    let orphaned = content["orphaned"].as_array().expect("orphaned array");
+    let hit = orphaned.iter().any(|o| {
+        o.get("object_id").and_then(|v| v.as_str()) == Some("#OBJ_SessionContext")
+            && o.get("ast_path")
+                .and_then(|v| v.as_str())
+                .is_some_and(|p| p.contains("catch_clause"))
+    });
+    assert!(
+        hit,
+        "expected #OBJ_SessionContext with catch_clause AST path: {content}"
+    );
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let listed = rpc_call(
+        &mut stream,
+        &daemon.token,
+        31,
+        "list_stale_objects",
+        json!({}),
+    );
+    assert_eq!(listed["result"]["ok"], true, "listed={listed}");
+    assert!(listed["result"]["orphan_count"].as_u64().unwrap_or(0) >= 1);
 }
 
 #[test]

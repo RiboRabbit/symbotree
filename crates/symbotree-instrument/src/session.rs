@@ -5,6 +5,8 @@ use crate::engine::{
     UserspaceBpftimeEngine,
 };
 use crate::ip_map::{IpHashMap, IpLookup};
+use crate::object::{HeapObject, ObjectTraceStore};
+use crate::staleness::{trace_object_staleness_from_path, OrphanedObjectReport, StalenessReport};
 use crate::target::{discover_high_risk_targets_from_cache, ProbeTarget, TargetDiscovery};
 use crate::usdt::{attach_usdt_markers, AttachMode, UsdtAttachTarget};
 use serde::{Deserialize, Serialize};
@@ -13,10 +15,11 @@ use std::sync::Arc;
 use symbotree_cache::AstCache;
 use symbotree_core::NodeHash;
 
-/// Shared probe manager held by `DaemonState` (INSTRUMENT-601 / INSTRUMENT-603).
+/// Shared probe manager held by `DaemonState` (INSTRUMENT-601 / 602 / 603).
 #[derive(Clone)]
 pub struct ProbeManager {
     engine: Arc<UserspaceBpftimeEngine>,
+    objects: ObjectTraceStore,
 }
 
 impl Default for ProbeManager {
@@ -37,6 +40,7 @@ impl ProbeManager {
         };
         Self {
             engine: Arc::new(engine),
+            objects: ObjectTraceStore::new(),
         }
     }
 
@@ -46,6 +50,11 @@ impl ProbeManager {
 
     pub fn ip_map(&self) -> &IpHashMap {
         self.engine.ip_map()
+    }
+
+    /// INSTRUMENT-602 heap → AST object lifecycle store.
+    pub fn objects(&self) -> &ObjectTraceStore {
+        &self.objects
     }
 
     pub fn backend_kind(&self) -> BackendKind {
@@ -113,8 +122,36 @@ impl ProbeManager {
         attach_usdt_markers(&self.engine, markers, binary, pid).map_err(|err| err.to_string())
     }
 
+    /// INSTRUMENT-602: map heap activity onto AST identities and extract
+    /// exception paths for orphaned objects.
+    pub fn trace_object_staleness(
+        &self,
+        cache: &mut AstCache,
+        source: &Path,
+    ) -> Result<StalenessReport, String> {
+        trace_object_staleness_from_path(cache, source, Some(self.ip_map()), &self.objects)
+            .map_err(|err| err.to_string())
+    }
+
+    /// INSTRUMENT-602: list currently orphaned heap objects from the session.
+    pub fn list_stale_objects(&self) -> Vec<HeapObject> {
+        self.objects.orphaned()
+    }
+
+    /// INSTRUMENT-602: orphaned objects with the last computed AST paths when
+    /// available via a fresh trace of `source`.
+    pub fn stale_object_reports(
+        &self,
+        cache: &mut AstCache,
+        source: &Path,
+    ) -> Result<Vec<OrphanedObjectReport>, String> {
+        Ok(self.trace_object_staleness(cache, source)?.orphaned)
+    }
+
     pub fn detach_all(&self) -> Result<DetachResult, String> {
-        self.engine.detach_all().map_err(|err| err.to_string())
+        let result = self.engine.detach_all().map_err(|err| err.to_string())?;
+        self.objects.clear();
+        Ok(result)
     }
 
     pub fn attachments(&self) -> Vec<ProbeAttachment> {
@@ -129,12 +166,17 @@ impl ProbeManager {
         self.ip_map().by_node_hash(hash)
     }
 
+    pub fn lookup_heap(&self, heap_addr: u64) -> Option<HeapObject> {
+        self.objects.lookup(heap_addr)
+    }
+
     pub fn snapshot(&self) -> ProbeSessionSnapshot {
         let attachments = self.attachments();
         let usdt_attachment_count = attachments
             .iter()
             .filter(|a| a.attach_mode == AttachMode::UsdtMarker)
             .count();
+        let orphaned = self.objects.orphaned();
         ProbeSessionSnapshot {
             backend: self.backend_kind(),
             bpftime_available: self.bpftime_available(),
@@ -144,6 +186,9 @@ impl ProbeManager {
             attachments,
             ip_entries: self.ip_map().entries(),
             usdt_attachment_count,
+            orphaned_object_count: orphaned.len(),
+            orphaned_objects: orphaned,
+            tracked_object_count: self.objects.len(),
         }
     }
 
@@ -165,4 +210,11 @@ pub struct ProbeSessionSnapshot {
     /// Count of INSTRUMENT-603 USDT-marker attachments in the live session.
     #[serde(default)]
     pub usdt_attachment_count: usize,
+    /// INSTRUMENT-602: orphaned heap objects in the session store.
+    #[serde(default)]
+    pub orphaned_object_count: usize,
+    #[serde(default)]
+    pub orphaned_objects: Vec<HeapObject>,
+    #[serde(default)]
+    pub tracked_object_count: usize,
 }

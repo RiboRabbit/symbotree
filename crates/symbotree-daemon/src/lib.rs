@@ -10,6 +10,9 @@
 //! [`DaemonState::probes`] so agents can attach selective high-risk AST
 //! probes without root / kernel uprobes.
 //!
+//! INSTRUMENT-602 extends the surface with heap→AST object staleness and
+//! exception-path telemetry (`trace_object_staleness` / `list_stale_objects`).
+//!
 //! INSTRUMENT-603 extends the surface with USDT NOP injection and marker
 //! attach for JIT / GC languages.
 
@@ -22,10 +25,11 @@ pub use auth::{generate_token, resolve_token, AuthError, AuthToken};
 pub use mcp::{mcp_tools, McpTool, MCP_PROTOCOL_VERSION};
 pub use platform::{
     attach_bpftime_probes, attach_usdt_probes, detach_bpftime_probes, execute_ast_surgery,
-    inject_usdt_markers, list_probe_targets, query_ast_node, run_sast_scan,
-    AttachBpftimeProbesRequest, AttachUsdtProbesRequest, DetachBpftimeProbesRequest,
-    ExecuteAstSurgeryRequest, InjectUsdtMarkersRequest, ListProbeTargetsRequest, PlatformError,
-    QueryAstNodeRequest, RunSastScanRequest,
+    inject_usdt_markers, list_probe_targets, list_stale_objects, query_ast_node, run_sast_scan,
+    trace_object_staleness, AttachBpftimeProbesRequest, AttachUsdtProbesRequest,
+    DetachBpftimeProbesRequest, ExecuteAstSurgeryRequest, InjectUsdtMarkersRequest,
+    ListProbeTargetsRequest, ListStaleObjectsRequest, PlatformError, QueryAstNodeRequest,
+    RunSastScanRequest, TraceObjectStalenessRequest,
 };
 pub use server::{default_socket_path, serve_unix, DaemonConfig, DaemonState};
 pub use symbotree_instrument::ProbeManager;

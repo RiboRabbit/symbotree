@@ -845,7 +845,36 @@ phases:
         title: Object Staleness & Exception Path Tracing
         epic: INSTRUMENT-600
         priority: 33
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-instrument/src/object.rs,
+            crates/symbotree-instrument/src/exception.rs,
+            crates/symbotree-instrument/src/staleness.rs,
+            crates/symbotree-instrument/src/session.rs,
+            crates/symbotree-instrument/tests/object_staleness.rs,
+            crates/symbotree-daemon/,
+            samples/instrument/exception_leak.cpp,
+            python/symbotree_orchestrator/symbotree_orchestrator/object_staleness.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_object_staleness.py,
+          ]
+        notes: >
+          Heap→AST object staleness tracing on top of INSTRUMENT-601's
+          bpftime ProbeManager / IP→H_node map: ObjectTraceStore maps raw
+          heap addresses onto structural #OBJ_* identities (e.g.
+          #OBJ_SessionContext) and H_node allocation sites; when an object
+          remains live past its try_statement lifecycle the tracer extracts
+          the AST path of the unhandled catch_clause (not a raw address).
+          MCP tools: trace_object_staleness / list_stale_objects. Fixture:
+          samples/instrument/exception_leak.cpp (deliberate leak behind an
+          unhandled catch). LangGraph object_staleness async node fans
+          leak-fixture / exception-path / daemon MCP checks without blocking
+          the event loop. DECODER-501..504 / ENGINE-401..404 /
+          STREAM-301..303 / PARSER-101..104 / CACHE-201..204 / CLI-1101 /
+          CLI-1102 / QA-1202 / INSTRUMENT-601 / INSTRUMENT-603 invariants
+          preserved. cargo fmt --check / clippy --workspace --all-targets
+          -D warnings / test --workspace, and orchestrator pytest all pass.
       - id: INSTRUMENT-604
         title: Lock-Free eBPF Ring Buffer Telemetry
         epic: INSTRUMENT-600

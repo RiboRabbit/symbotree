@@ -8,6 +8,9 @@
 //! INSTRUMENT-601 adds userspace bpftime probe tools:
 //! - `attach_bpftime_probes` / `list_probe_targets` / `detach_bpftime_probes`
 //!
+//! INSTRUMENT-602 adds object staleness / exception-path tools:
+//! - `trace_object_staleness` / `list_stale_objects`
+//!
 //! INSTRUMENT-603 adds JIT/GC USDT tools:
 //! - `inject_usdt_markers` / `attach_usdt_probes`
 
@@ -220,6 +223,50 @@ pub fn mcp_tools() -> Vec<McpTool> {
             }),
         },
         McpTool {
+            name: "trace_object_staleness".into(),
+            description: "INSTRUMENT-602: map dynamic heap allocations onto \
+                structural AST identities (#OBJ_* / H_node), detect objects \
+                orphaned past their structural lifecycle, and extract the \
+                exact exception path / unhandled catch branch that caused the \
+                leak (not just a raw memory address)."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Source file to analyze for heap→AST staleness / exception leaks"
+                    },
+                    "cache": {
+                        "type": "string",
+                        "description": "Optional SQLite AST cache path"
+                    }
+                },
+                "required": ["path"]
+            }),
+        },
+        McpTool {
+            name: "list_stale_objects".into(),
+            description: "INSTRUMENT-602: list currently orphaned heap objects \
+                from the live probe session (structural #OBJ_* identities and \
+                allocation H_node hashes)."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Optional source file; when set, refresh staleness tracing first"
+                    },
+                    "cache": {
+                        "type": "string",
+                        "description": "Optional SQLite AST cache path"
+                    }
+                },
+                "required": []
+            }),
+        },
+        McpTool {
             name: "inject_usdt_markers".into(),
             description: "INSTRUMENT-603: identify high-risk AST nodes in a \
                 JIT/GC language (Java / JavaScript) and inject USDT NOP \
@@ -297,6 +344,7 @@ pub fn initialize_result() -> Value {
         "instructions": "Symbotree MCP daemon. Authenticate with Bearer token. \
             Tools: execute_ast_surgery, query_ast_node, run_sast_scan, \
             attach_bpftime_probes, list_probe_targets, detach_bpftime_probes, \
+            trace_object_staleness, list_stale_objects, \
             inject_usdt_markers, attach_usdt_probes."
     })
 }
@@ -314,6 +362,8 @@ mod tests {
         assert!(names.contains(&"attach_bpftime_probes".into()));
         assert!(names.contains(&"list_probe_targets".into()));
         assert!(names.contains(&"detach_bpftime_probes".into()));
+        assert!(names.contains(&"trace_object_staleness".into()));
+        assert!(names.contains(&"list_stale_objects".into()));
         assert!(names.contains(&"inject_usdt_markers".into()));
         assert!(names.contains(&"attach_usdt_probes".into()));
     }

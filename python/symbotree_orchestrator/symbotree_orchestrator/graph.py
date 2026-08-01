@@ -45,6 +45,7 @@ from symbotree_orchestrator.intent_route import (
 )
 from symbotree_orchestrator.leak_audit import SECRET_FIXTURE_FILES, audit_files_concurrently
 from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_concurrently
+from symbotree_orchestrator.object_staleness import verify_object_staleness
 from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
 from symbotree_orchestrator.planner import plan_ticket
 from symbotree_orchestrator.rank_stream import RANK_FIXTURE_FILES, rank_files_concurrently
@@ -140,6 +141,10 @@ BPFTIME_PROBE_TICKETS = {"INSTRUMENT-601"}
 #: Tickets whose apply-mode execution should fan INSTRUMENT-603 USDT JIT
 #: inject + GC-stability attach checks across concurrent async checks.
 USDT_JIT_PROBE_TICKETS = {"INSTRUMENT-603"}
+
+#: Tickets whose apply-mode execution should fan INSTRUMENT-602 object
+#: staleness / exception-path leak checks across concurrent async checks.
+OBJECT_STALENESS_TICKETS = {"INSTRUMENT-602"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -1134,6 +1139,42 @@ async def usdt_jit_probe_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def object_staleness_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan INSTRUMENT-602 object-staleness / exception-path checks asynchronously.
+
+    Apply-mode verification concurrently awaits the leak-fixture suite,
+    exception-path unit tests, and the daemon MCP trace_object_staleness e2e
+    test without blocking the LangGraph event loop. No-ops for other tickets
+    / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in OBJECT_STALENESS_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped object-staleness verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_object_staleness(root)
+    execution = dict(state.get("execution") or {})
+    execution["object_staleness"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Object-staleness {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent checks: ok={result.get('ok')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -1176,6 +1217,7 @@ def build_orchestrator_graph():
     graph.add_node("agentic_eval", agentic_eval_node)
     graph.add_node("bpftime_probe", bpftime_probe_node)
     graph.add_node("usdt_jit_probe", usdt_jit_probe_node)
+    graph.add_node("object_staleness", object_staleness_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -1207,7 +1249,8 @@ def build_orchestrator_graph():
     graph.add_edge("rpc_daemon", "agentic_eval")
     graph.add_edge("agentic_eval", "bpftime_probe")
     graph.add_edge("bpftime_probe", "usdt_jit_probe")
-    graph.add_edge("usdt_jit_probe", "verify_ticket")
+    graph.add_edge("usdt_jit_probe", "object_staleness")
+    graph.add_edge("object_staleness", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -1256,7 +1299,7 @@ def run_orchestrator(
     `fidelity_surgery`, DECODER-502; `dag_lock`, DECODER-503; `ast_rollback`,
     DECODER-504; `cli_framework`, CLI-1101; `rpc_daemon`, CLI-1102;
     `agentic_eval`, QA-1202; `bpftime_probe`, INSTRUMENT-601; `usdt_jit_probe`,
-    INSTRUMENT-603) that await
+    INSTRUMENT-603; `object_staleness`, INSTRUMENT-602) that await
     subprocesses without blocking the event loop, so the graph must be
     driven via `ainvoke`. This wrapper preserves the existing synchronous
     call signature for callers (CLI, tests) that don't run their own event
