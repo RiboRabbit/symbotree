@@ -108,8 +108,30 @@ phases:
         title: Embedded SQLite Schema & Merkle Tree Mapping
         epic: CACHE-200
         priority: 12
-        status: partial
+        status: implemented
         paths: [crates/symbotree-cache/]
+        notes: >
+          Hardened WAL (busy_timeout + foreign_keys=ON on top of the existing
+          journal_mode=WAL/synchronous=NORMAL baseline); added an explicit
+          directed-graph `edges` table (parent_id/child_id/ordinal,
+          edge_type='ast_child') kept in sync with `nodes.parent_node_id` by
+          upsert_parse, plus a generic `metadata` key/value table recording
+          schema_version. nodes.parent_node_id remains the source of truth
+          for tree queries (see lib.rs module docs for the edges-vs-column
+          tradeoff). Added recursive-CTE `AstCache::subtree` (top-down,
+          parent->children) and `AstCache::ancestors` (bottom-up,
+          child->root) queries, with a dedicated (parent_node_id, path) index
+          and INDEXED BY hints so the planner doesn't fall back to a
+          quadratic scan without ANALYZE statistics. All pre-existing public
+          API (open/open_in_memory/upsert_parse/root_hash/node_hashes/
+          mask_secrets) is preserved. Tests cover in-memory + on-disk schema
+          instantiation with zero `integrity_check`/`foreign_key_check`
+          issues, WAL journal_mode on disk, edges staying in sync across
+          reparse, top-down/bottom-up referential integrity via the new
+          CTEs, and a 10,000+ node synthetic AST insert + full-tree
+          retrieval (well under the 50ms budget in both debug and release).
+          cargo fmt --check / clippy --workspace --all-targets -D warnings /
+          test --workspace all pass.
       - id: CACHE-202
         title: Structural Hashing & Granular Cache Invalidation
         epic: CACHE-200
