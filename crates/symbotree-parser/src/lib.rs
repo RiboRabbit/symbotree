@@ -2,6 +2,21 @@
 //!
 //! Retains byte offsets for deterministic AST surgery and hashing.
 //! C/C++ sources use preprocessor extras handling (PARSER-102).
+//!
+//! # The local parser boundary (CACHE-203)
+//!
+//! This module *is* the boundary CACHE-203 talks about: [`parse_source`] and
+//! [`parse_file`] mask credentials before handing a single byte to
+//! Tree-sitter, so every artifact downstream of a parse -- node spans, both
+//! CACHE-202 hashes, `source_hash`, the CLI's JSON, the SQLite cache -- is
+//! derived from masked text. Masking cannot be skipped by accident: it is
+//! the default policy, and opting out requires passing
+//! [`symbotree_core::MaskPolicy::disabled`] explicitly.
+//!
+//! Byte offsets therefore address the **masked** buffer rather than the file
+//! on disk. That is the point: the whole pipeline reasons over masked code,
+//! and DECODER-500 restores native credentials from the local encrypted
+//! vault ([`symbotree_core::vault`]) at the moment it writes code back out.
 
 mod cpp_preprocessor;
 mod worker_pool;
@@ -12,7 +27,8 @@ use cpp_preprocessor::{
     strip_preproc_and_error_nodes,
 };
 use symbotree_core::{
-    content_hash_of, structural_hash_of, AstNode, Language, NodeHash, ParseResult,
+    content_hash_of, structural_hash_of, AstNode, Language, MaskPolicy, MaskedSource, NodeHash,
+    ParseResult, Redaction,
 };
 use tracing::debug;
 use tree_sitter::{Node, Parser};
@@ -118,6 +134,8 @@ fn parse_tree_sitter_root(source: &str, language: Language) -> Result<AstNode> {
 }
 
 /// Parse C/C++ with preprocessor directives treated as extras (`#MACRO` bounds).
+///
+/// `source` is already masked; see [`parse_source`].
 fn parse_cpp_with_extras(path: &str, source: &str) -> Result<ParseResult> {
     let macro_bounds = scan_preprocessor_directives(source);
     let sanitized = sanitize_source(source, &macro_bounds);
@@ -151,6 +169,7 @@ fn parse_cpp_with_extras(path: &str, source: &str) -> Result<ParseResult> {
         node_count,
         source_hash: NodeHash::from_bytes(source.as_bytes()),
         root,
+        redactions: Vec::new(),
     })
 }
 
@@ -165,43 +184,100 @@ pub(crate) fn parse_cpp_without_extras(path: &str, source: &str) -> Result<Parse
         node_count,
         source_hash: NodeHash::from_bytes(source.as_bytes()),
         root,
+        redactions: Vec::new(),
     })
 }
 
-/// Parse source text for an explicitly selected language.
+/// Parse source text for an explicitly selected language, masking
+/// credentials first (CACHE-203).
 pub fn parse_source(path: &str, source: &str, language: Language) -> Result<ParseResult> {
-    if matches!(language, Language::Cpp) {
-        return parse_cpp_with_extras(path, source);
+    parse_source_with(path, source, language, MaskPolicy::default())
+}
+
+/// [`parse_source`] with an explicit masking policy.
+pub fn parse_source_with(
+    path: &str,
+    source: &str,
+    language: Language,
+    policy: MaskPolicy,
+) -> Result<ParseResult> {
+    parse_masked_source(path, policy.apply(source), language)
+}
+
+/// Parse a buffer that has *already* been masked.
+///
+/// Callers that own a vault ([`symbotree_core::SecretVault::mask_and_record`])
+/// mask once, persist the plaintexts, and hand the result here, so the
+/// vault's token assignment -- which can widen a mask to break a digest
+/// collision -- is the one that ends up in the AST.
+pub fn parse_masked_source(
+    path: &str,
+    masked: MaskedSource,
+    language: Language,
+) -> Result<ParseResult> {
+    let mut parsed = if matches!(language, Language::Cpp) {
+        parse_cpp_with_extras(path, &masked.text)?
+    } else {
+        let root = parse_tree_sitter_root(&masked.text, language)?;
+        let node_count = count_nodes(&root);
+        debug!(
+            path,
+            language = language.as_str(),
+            node_count,
+            "parsed source"
+        );
+        ParseResult {
+            path: path.to_string(),
+            language,
+            node_count,
+            source_hash: NodeHash::from_bytes(masked.text.as_bytes()),
+            root,
+            redactions: Vec::new(),
+        }
+    };
+
+    let mut redactions = masked.redactions;
+    attach_node_ids(&parsed.root, &mut redactions);
+    if !redactions.is_empty() {
+        debug!(path, redactions = redactions.len(), "masked credentials");
     }
+    parsed.redactions = redactions;
+    Ok(parsed)
+}
 
-    let root = parse_tree_sitter_root(source, language)?;
-    let node_count = count_nodes(&root);
+/// Resolve each mask to the innermost AST node that contains it, so the
+/// cache (and later DECODER-500) can address a redaction by node instead of
+/// by byte range.
+fn attach_node_ids(root: &AstNode, redactions: &mut [Redaction]) {
+    for redaction in redactions {
+        redaction.node_id = innermost_node_id(root, redaction.start_byte, redaction.end_byte);
+    }
+}
 
-    debug!(
-        path,
-        language = language.as_str(),
-        node_count,
-        "parsed source"
-    );
-
-    Ok(ParseResult {
-        path: path.to_string(),
-        language,
-        node_count,
-        source_hash: NodeHash::from_bytes(source.as_bytes()),
-        root,
-    })
+fn innermost_node_id(node: &AstNode, start_byte: usize, end_byte: usize) -> Option<u64> {
+    if node.start_byte > start_byte || node.end_byte < end_byte {
+        return None;
+    }
+    node.children
+        .iter()
+        .find_map(|child| innermost_node_id(child, start_byte, end_byte))
+        .or(Some(node.id))
 }
 
 /// Parse a file from disk, inferring language from extension.
 pub fn parse_file(path: &str) -> Result<ParseResult> {
+    parse_file_with(path, MaskPolicy::default())
+}
+
+/// [`parse_file`] with an explicit masking policy.
+pub fn parse_file_with(path: &str, policy: MaskPolicy) -> Result<ParseResult> {
     let language = Language::from_path(path);
     if matches!(language, Language::Unknown) {
         return Err(ParseError::UnsupportedLanguage(path.to_string()).into());
     }
     let source =
         std::fs::read_to_string(path).with_context(|| format!("reading source file {path}"))?;
-    parse_source(path, &source, language)
+    parse_source_with(path, &source, language, policy)
 }
 
 #[cfg(test)]
@@ -552,6 +628,149 @@ int main() {\n    return add(1, 2);\n}\n";
         sorted.sort_unstable();
         assert_eq!(sorted, (0..ids.len() as u64).collect::<Vec<_>>());
         assert_eq!(ids, sorted, "ids must ascend in preorder/source order");
+    }
+
+    // --- CACHE-203: masking at the parser boundary ------------------------
+
+    /// AWS's documented example access key id, plus a connection string
+    /// pointing at an obviously fictional host.
+    const AWS_KEY: &str = "AKIAIOSFODNN7EXAMPLE";
+    const DB_URI: &str = "postgresql://ledger_svc:hunter2@db.internal:5432/payments";
+
+    fn leaky_python() -> String {
+        format!(
+            "AWS_ACCESS_KEY_ID = \"{AWS_KEY}\"\n\
+             DATABASE_URL = \"{DB_URI}\"\n\
+             def connect():\n    return DATABASE_URL\n"
+        )
+    }
+
+    #[test]
+    fn secrets_never_reach_the_ast_payload() {
+        let source = leaky_python();
+        let parsed = parse_source("service.py", &source, Language::Python).unwrap();
+
+        let payload = serde_json::to_string(&parsed).unwrap();
+        for plaintext in [AWS_KEY, DB_URI, "hunter2", "db.internal"] {
+            assert!(
+                !payload.contains(plaintext),
+                "outbound AST payload leaked {plaintext}"
+            );
+        }
+        assert_eq!(parsed.redactions.len(), 2);
+        assert!(parsed
+            .redactions
+            .iter()
+            .all(|r| r.mask.starts_with(symbotree_core::MASK_PREFIX)));
+        assert!(payload.contains(symbotree_core::MASK_PREFIX));
+    }
+
+    #[test]
+    fn masking_happens_before_hashing() {
+        // Parsing the raw file and parsing a pre-masked copy of it must
+        // agree bit for bit -- which is only possible if the hash preimage
+        // was the masked text.
+        let source = leaky_python();
+        let pre_masked = symbotree_core::mask_source(&source).text;
+
+        let from_raw = parse_source("service.py", &source, Language::Python).unwrap();
+        let from_masked = parse_source("service.py", &pre_masked, Language::Python).unwrap();
+
+        assert_eq!(from_raw.root.hash, from_masked.root.hash);
+        assert_eq!(from_raw.root.content_hash, from_masked.root.content_hash);
+        assert_eq!(from_raw.source_hash, from_masked.source_hash);
+        assert_eq!(from_raw.node_count, from_masked.node_count);
+
+        // The unmasked text hashes differently, so the equality above is not
+        // vacuous.
+        let unmasked = parse_source_with(
+            "service.py",
+            &source,
+            Language::Python,
+            MaskPolicy::disabled(),
+        )
+        .unwrap();
+        assert_ne!(from_raw.root.content_hash, unmasked.root.content_hash);
+        assert!(serde_json::to_string(&unmasked)
+            .unwrap()
+            .contains(symbotree_core::MASK_PREFIX)
+            .eq(&false));
+    }
+
+    #[test]
+    fn the_same_secret_masks_identically_across_files() {
+        let first =
+            parse_source("a.py", &format!("KEY = \"{AWS_KEY}\"\n"), Language::Python).unwrap();
+        let second = parse_source(
+            "b.js",
+            &format!("const awsKey = \"{AWS_KEY}\";\n"),
+            Language::Javascript,
+        )
+        .unwrap();
+
+        assert_eq!(first.redactions[0].mask, second.redactions[0].mask);
+    }
+
+    #[test]
+    fn masking_keeps_syntax_intact_and_is_reparse_stable() {
+        let source = leaky_python();
+        let first = parse_source("service.py", &source, Language::Python).unwrap();
+        let second = parse_source("service.py", &source, Language::Python).unwrap();
+
+        // CACHE-202 invariant: an unchanged file re-parses to the same tree.
+        assert_eq!(first.root.hash, second.root.hash);
+        assert_eq!(first.root.content_hash, second.root.content_hash);
+        // Masking replaces the literal, not the statement, so the module
+        // still parses as assignments rather than as comments or errors.
+        assert!(!collect_kinds(&first.root).contains(&"ERROR"));
+        assert!(collect_kinds(&first.root).contains(&"assignment"));
+        assert!(collect_kinds(&first.root).contains(&"string"));
+    }
+
+    #[test]
+    fn redactions_are_anchored_to_the_nodes_that_contain_them() {
+        let parsed = parse_source("service.py", &leaky_python(), Language::Python).unwrap();
+        for redaction in &parsed.redactions {
+            let node_id = redaction.node_id.expect("redaction anchored to a node");
+            let node = descendants(&parsed.root)
+                .into_iter()
+                .find(|n| n.id == node_id)
+                .expect("anchor node exists");
+            assert!(node.start_byte <= redaction.start_byte);
+            assert!(node.end_byte >= redaction.end_byte);
+            assert!(
+                node.children.is_empty(),
+                "expected the innermost node, got {} with {} children",
+                node.kind,
+                node.children.len()
+            );
+        }
+    }
+
+    #[test]
+    fn cpp_sources_are_masked_through_the_preprocessor_path() {
+        let source = format!(
+            "#define DB_TIMEOUT 30\n\
+             const char* kDsn = \"{DB_URI}\";\n\
+             int main() {{ return 0; }}\n"
+        );
+        let parsed = parse_source("service.cpp", &source, Language::Cpp).unwrap();
+        let payload = serde_json::to_string(&parsed).unwrap();
+        assert!(!payload.contains("hunter2"));
+        assert_eq!(parsed.redactions.len(), 1);
+        assert!(macro_node_count(&parsed) >= 1);
+        assert_no_error_or_missing(&parsed);
+    }
+
+    #[test]
+    fn clean_sources_are_untouched_by_masking() {
+        let source = "def add(a, b):\n    return a + b\n";
+        let masked = parse_source("add.py", source, Language::Python).unwrap();
+        let raw =
+            parse_source_with("add.py", source, Language::Python, MaskPolicy::disabled()).unwrap();
+        assert!(masked.redactions.is_empty());
+        assert_eq!(masked.root.content_hash, raw.root.content_hash);
+        assert_eq!(masked.source_hash, raw.source_hash);
     }
 
     #[test]
