@@ -69,14 +69,33 @@
 //! ([`diff::CacheDiff`]); [`AstCache::refresh_parse`] pairs that scan with
 //! the write-back, skipping the write entirely when the source is
 //! byte-identical to what is already cached.
+//!
+//! # Zero-trust anonymization (CACHE-203)
+//!
+//! Credentials are intercepted upstream of this crate, at the parser
+//! boundary (see [`symbotree_core::mask`]), so a [`ParseResult`] reaching
+//! [`AstCache::upsert_parse`] already describes masked text and there is no
+//! plaintext for the cache to write. What the cache adds is the record of
+//! *where* the masks are: a `redactions` table (schema v4) holding one row
+//! per mask -- token, credential kind, byte span and the innermost node id
+//! containing it -- so DECODER-500 can address a redaction by node and
+//! restore the original string from the local encrypted vault
+//! ([`symbotree_core::vault`]).
+//!
+//! The table stores tokens only, and a `CHECK` constraint rejects any value
+//! that is not `#CRED_`-prefixed, so "the cache never holds a plaintext
+//! credential" is enforced by the schema rather than by convention. The
+//! vault, which does hold plaintext, is a separate encrypted file and is
+//! never opened by this crate.
 
 pub mod diff;
 
 use anyhow::{Context, Result};
-use regex::Regex;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::HashMap;
-use symbotree_core::{is_formatting_only_kind, structural_hash, AstNode, NodeHash, ParseResult};
+use symbotree_core::{
+    is_formatting_only_kind, structural_hash, AstNode, NodeHash, ParseResult, MASK_PREFIX,
+};
 use tracing::debug;
 
 pub use diff::{
@@ -84,11 +103,12 @@ pub use diff::{
 };
 
 /// Current schema version, recorded in the `metadata` table so future
-/// migrations (CACHE-203/204) can detect and upgrade older databases.
+/// migrations (CACHE-204) can detect and upgrade older databases.
 ///
 /// * v2 -- CACHE-201 (`edges`, `metadata`).
 /// * v3 -- CACHE-202 (`nodes.content_hash`, `files.content_root_hash`).
-pub const SCHEMA_VERSION: i64 = 3;
+/// * v4 -- CACHE-203 (`redactions`).
+pub const SCHEMA_VERSION: i64 = 4;
 
 /// Busy timeout (milliseconds) SQLite waits on a lock before returning
 /// `SQLITE_BUSY`, giving concurrent readers/writers a chance to retry
@@ -162,6 +182,24 @@ CREATE TABLE IF NOT EXISTS edges (
 CREATE INDEX IF NOT EXISTS idx_edges_path ON edges(path);
 CREATE INDEX IF NOT EXISTS idx_edges_parent ON edges(parent_id);
 CREATE INDEX IF NOT EXISTS idx_edges_child ON edges(child_id);
+
+-- Masked credentials (CACHE-203): one row per `#CRED_*` token in the file's
+-- masked source. The CHECK constraint is the schema-level guarantee that a
+-- plaintext credential cannot be written here even by mistake; the reverse
+-- mapping lives only in the local encrypted vault.
+CREATE TABLE IF NOT EXISTS redactions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    path TEXT NOT NULL,
+    node_id INTEGER,
+    mask TEXT NOT NULL CHECK (substr(mask, 1, 6) = '#CRED_'),
+    kind TEXT NOT NULL,
+    start_byte INTEGER NOT NULL,
+    end_byte INTEGER NOT NULL,
+    FOREIGN KEY(path) REFERENCES files(path) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_redactions_path ON redactions(path);
+CREATE INDEX IF NOT EXISTS idx_redactions_mask ON redactions(mask);
 
 -- Generic schema-level metadata (CACHE-201), independent of any one file.
 CREATE TABLE IF NOT EXISTS metadata (
@@ -270,7 +308,23 @@ impl AstCache {
     }
 
     pub fn upsert_parse(&mut self, parsed: &ParseResult) -> Result<()> {
+        for redaction in &parsed.redactions {
+            if !redaction.mask.starts_with(MASK_PREFIX) {
+                anyhow::bail!(
+                    "refusing to cache a redaction whose token is not a {MASK_PREFIX} mask \
+                     (path {}, span {}..{})",
+                    parsed.path,
+                    redaction.start_byte,
+                    redaction.end_byte
+                );
+            }
+        }
+
         let tx = self.conn.transaction()?;
+        tx.execute(
+            "DELETE FROM redactions WHERE path = ?1",
+            params![parsed.path],
+        )?;
         tx.execute("DELETE FROM edges WHERE path = ?1", params![parsed.path])?;
         tx.execute("DELETE FROM nodes WHERE path = ?1", params![parsed.path])?;
         tx.execute("DELETE FROM files WHERE path = ?1", params![parsed.path])?;
@@ -308,8 +362,31 @@ impl AstCache {
                 0,
             )?;
         }
+
+        {
+            let mut insert_redaction_stmt = tx.prepare(
+                "INSERT INTO redactions (path, node_id, mask, kind, start_byte, end_byte)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            )?;
+            for redaction in &parsed.redactions {
+                insert_redaction_stmt.execute(params![
+                    parsed.path,
+                    redaction.node_id.map(|id| id as i64),
+                    redaction.mask,
+                    redaction.kind,
+                    redaction.start_byte as i64,
+                    redaction.end_byte as i64,
+                ])?;
+            }
+        }
+
         tx.commit()?;
-        debug!(path = %parsed.path, nodes = parsed.node_count, "cache upsert complete");
+        debug!(
+            path = %parsed.path,
+            nodes = parsed.node_count,
+            redactions = parsed.redactions.len(),
+            "cache upsert complete"
+        );
         Ok(())
     }
 
@@ -565,14 +642,54 @@ impl AstCache {
         })
     }
 
-    /// Mask obvious credential-like literals with deterministic `#CRED_*` tokens.
-    pub fn mask_secrets(source: &str) -> String {
-        let re = credential_regex();
-        re.replace_all(source, |caps: &regex::Captures| {
-            format!("#CRED_{}", short_hash(&caps[0]))
-        })
-        .into_owned()
+    /// Masks recorded for `path`, in source order (CACHE-203).
+    ///
+    /// Tokens only -- restoring the plaintext behind one is
+    /// [`symbotree_core::SecretVault::restore`]'s job, and requires the
+    /// local key this crate never sees.
+    pub fn redactions(&self, path: &str) -> Result<Vec<CachedRedaction>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT node_id, mask, kind, start_byte, end_byte FROM redactions
+             WHERE path = ?1 ORDER BY start_byte ASC",
+        )?;
+        let rows = stmt.query_map(params![path], |row| {
+            Ok(CachedRedaction {
+                node_id: row.get::<_, Option<i64>>(0)?.map(|v| v as u64),
+                mask: row.get(1)?,
+                kind: row.get(2)?,
+                start_byte: row.get::<_, i64>(3)? as usize,
+                end_byte: row.get::<_, i64>(4)? as usize,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
     }
+
+    /// Replace credential-like literals with deterministic `#CRED_*` tokens.
+    ///
+    /// Kept as an inherent function for the CLI and for callers predating
+    /// CACHE-203; the detection and masking logic itself now lives in
+    /// [`symbotree_core::mask`], where the parser boundary can reach it.
+    pub fn mask_secrets(source: &str) -> String {
+        symbotree_core::mask_source(source).text
+    }
+}
+
+/// A mask recorded for a cached file (CACHE-203).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CachedRedaction {
+    /// Innermost AST node containing the mask, when one was resolved.
+    pub node_id: Option<u64>,
+    /// Structural mask, e.g. `#CRED_a7f9b2`.
+    pub mask: String,
+    /// [`symbotree_core::SecretKind`] that matched, as a stable string.
+    pub kind: String,
+    /// Byte span in the masked source.
+    pub start_byte: usize,
+    pub end_byte: usize,
 }
 
 /// Outcome of [`AstCache::refresh_parse`].
@@ -745,18 +862,6 @@ fn insert_node(
     Ok(())
 }
 
-fn short_hash(value: &str) -> String {
-    use sha2::{Digest, Sha256};
-    let digest = Sha256::digest(value.as_bytes());
-    hex::encode(&digest[..3])
-}
-
-fn credential_regex() -> Regex {
-    // Common cloud/API key shapes intercepted at the parser boundary (CACHE-203).
-    Regex::new(r#"(?i)(?:api[_-]?key|secret|token|password)\s*[:=]\s*['"][^'"]{8,}['"]"#)
-        .expect("valid credential regex")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -800,6 +905,7 @@ mod tests {
             root,
             node_count: 2,
             source_hash: NodeHash::from_bytes(b"source"),
+            redactions: Vec::new(),
         }
     }
 
@@ -856,6 +962,68 @@ mod tests {
         let masked = AstCache::mask_secrets(src);
         assert!(masked.contains("#CRED_"));
         assert!(!masked.contains("sk-live-"));
+        // Only the literal is replaced, so the statement still parses.
+        assert!(masked.starts_with("api_key = \""));
+    }
+
+    // --- CACHE-203: redaction bookkeeping ---------------------------------
+
+    fn redacted_parse() -> ParseResult {
+        let mut parsed = sample_parse();
+        parsed.redactions = vec![symbotree_core::Redaction {
+            mask: "#CRED_a7f9b2".into(),
+            kind: "aws_access_key_id".into(),
+            start_byte: 4,
+            end_byte: 16,
+            node_id: Some(1),
+        }];
+        parsed
+    }
+
+    #[test]
+    fn redactions_are_persisted_against_their_node() {
+        let mut cache = AstCache::open_in_memory().unwrap();
+        cache.upsert_parse(&redacted_parse()).unwrap();
+
+        let stored = cache.redactions("sample.py").unwrap();
+        assert_eq!(stored.len(), 1);
+        assert_eq!(stored[0].mask, "#CRED_a7f9b2");
+        assert_eq!(stored[0].kind, "aws_access_key_id");
+        assert_eq!(stored[0].node_id, Some(1));
+        cache.validate_schema().unwrap();
+    }
+
+    #[test]
+    fn reparsing_replaces_stale_redactions() {
+        let mut cache = AstCache::open_in_memory().unwrap();
+        cache.upsert_parse(&redacted_parse()).unwrap();
+        cache.upsert_parse(&sample_parse()).unwrap();
+        assert!(cache.redactions("sample.py").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_non_mask_token_is_refused_before_it_reaches_the_database() {
+        let mut cache = AstCache::open_in_memory().unwrap();
+        let mut parsed = redacted_parse();
+        parsed.redactions[0].mask = "AKIAIOSFODNN7EXAMPLE".into();
+
+        let err = cache.upsert_parse(&parsed).unwrap_err();
+        assert!(
+            format!("{err:#}").contains("#CRED_"),
+            "unexpected error: {err:#}"
+        );
+        assert!(cache.redactions("sample.py").unwrap().is_empty());
+
+        // The schema itself is the backstop if that guard is ever bypassed.
+        let direct = cache.conn.execute(
+            "INSERT INTO redactions (path, node_id, mask, kind, start_byte, end_byte)
+             VALUES ('sample.py', 1, 'AKIAIOSFODNN7EXAMPLE', 'aws_access_key_id', 0, 20)",
+            [],
+        );
+        assert!(
+            direct.is_err(),
+            "the CHECK constraint must reject plaintext"
+        );
     }
 
     // --- CACHE-201: schema instantiation -----------------------------------
@@ -936,6 +1104,7 @@ mod tests {
             root: ast,
             node_count,
             source_hash: NodeHash::from_bytes(b"mock-source"),
+            redactions: Vec::new(),
         };
         cache.upsert_parse(&parsed).unwrap();
 
@@ -1003,6 +1172,7 @@ mod tests {
             root: ast,
             node_count,
             source_hash: NodeHash::from_bytes(b"big-source"),
+            redactions: Vec::new(),
         };
 
         let insert_start = Instant::now();
@@ -1199,6 +1369,7 @@ mod tests {
             root: ast,
             node_count,
             source_hash: NodeHash::from_bytes(b"big-source"),
+            redactions: Vec::new(),
         };
         cache.upsert_parse(&parsed).unwrap();
         cache.validate_schema().unwrap();
