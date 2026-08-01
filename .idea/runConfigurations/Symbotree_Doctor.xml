@@ -1,0 +1,13 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Symbotree Doctor" type="CargoCommandRunConfiguration" factoryName="Cargo Command">
+    <option name="command" value="run -p symbotree-cli -- doctor" />
+    <option name="workingDirectory" value="file://$PROJECT_DIR$" />
+    <option name="channel" value="DEFAULT" />
+    <option name="requiredFeatures" value="true" />
+    <option name="allFeatures" value="false" />
+    <option name="emulateTerminal" value="true" />
+    <method v="2">
+      <option name="CARGO.BUILD_TASK" enabled="true" />
+    </method>
+  </configuration>
+</component>

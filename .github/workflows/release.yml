@@ -1,0 +1,34 @@
+# CI-1004 scaffold: release artifacts on semver tags
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release binary
+        run: cargo build --release -p symbotree-cli
+      - name: Package
+        run: |
+          stage=dist
+          mkdir -p "$stage"
+          cp target/release/symbotree "$stage/"
+          tar -czf "symbotree-${GITHUB_REF_NAME}-x86_64-unknown-linux-gnu.tar.gz" -C "$stage" symbotree
+          sha256sum "symbotree-${GITHUB_REF_NAME}-x86_64-unknown-linux-gnu.tar.gz" > checksums.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            symbotree-*.tar.gz
+            checksums.txt
+          generate_release_notes: true

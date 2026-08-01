@@ -1,0 +1,156 @@
+//! Shared contracts for the Symbotree neuro-symbolic AST pipeline.
+//!
+//! Architecture baseline: SPEC-SYMBOTREE-2026-V2-MASTER
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+/// Structural node hash \(H_{node}\) used for granular cache invalidation.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct NodeHash(pub String);
+
+impl NodeHash {
+    pub fn from_bytes(bytes: &[u8]) -> Self {
+        let digest = Sha256::digest(bytes);
+        Self(hex::encode(digest))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Language identifiers supported by the multi-grammar frontend.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Language {
+    Python,
+    Rust,
+    Javascript,
+    Cpp,
+    Go,
+    Java,
+    Kotlin,
+    Xml,
+    Sql,
+    Unknown,
+}
+
+impl Language {
+    pub fn from_path(path: &str) -> Self {
+        let lower = path.to_ascii_lowercase();
+        if lower.ends_with(".py") {
+            Self::Python
+        } else if lower.ends_with(".rs") {
+            Self::Rust
+        } else if lower.ends_with(".js") || lower.ends_with(".mjs") || lower.ends_with(".cjs") {
+            Self::Javascript
+        } else if lower.ends_with(".cpp")
+            || lower.ends_with(".cc")
+            || lower.ends_with(".cxx")
+            || lower.ends_with(".hpp")
+            || lower.ends_with(".h")
+            || lower.ends_with(".c")
+        {
+            Self::Cpp
+        } else if lower.ends_with(".go") {
+            Self::Go
+        } else if lower.ends_with(".java") {
+            Self::Java
+        } else if lower.ends_with(".kt") || lower.ends_with(".kts") {
+            Self::Kotlin
+        } else if lower.ends_with(".xml") {
+            Self::Xml
+        } else if lower.ends_with(".sql") {
+            Self::Sql
+        } else {
+            Self::Unknown
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Python => "python",
+            Self::Rust => "rust",
+            Self::Javascript => "javascript",
+            Self::Cpp => "cpp",
+            Self::Go => "go",
+            Self::Java => "java",
+            Self::Kotlin => "kotlin",
+            Self::Xml => "xml",
+            Self::Sql => "sql",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+/// Serialized AST node retained with byte offsets for surgery fidelity.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AstNode {
+    pub id: u64,
+    pub kind: String,
+    pub start_byte: usize,
+    pub end_byte: usize,
+    pub start_row: usize,
+    pub start_column: usize,
+    pub end_row: usize,
+    pub end_column: usize,
+    pub named: bool,
+    pub children: Vec<AstNode>,
+    pub hash: NodeHash,
+}
+
+/// Parsed source unit produced by the Tree-sitter frontend.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ParseResult {
+    pub path: String,
+    pub language: Language,
+    pub root: AstNode,
+    pub node_count: usize,
+    pub source_hash: NodeHash,
+}
+
+/// Structural surgery intent emitted by the neuro-symbolic engine.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SurgeryIntent {
+    pub target_hash: NodeHash,
+    pub operation: SurgeryOp,
+    pub rationale: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SurgeryOp {
+    Excise,
+    Inject { replacement_kind: String },
+    Replace { replacement_kind: String },
+}
+
+/// Process exit codes defined by CLI-1101.
+#[repr(i32)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExitCode {
+    Success = 0,
+    SurgeryError = 1,
+    SmtValidationFailure = 2,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn language_from_path_detects_common_extensions() {
+        assert_eq!(Language::from_path("main.py"), Language::Python);
+        assert_eq!(Language::from_path("lib.rs"), Language::Rust);
+        assert_eq!(Language::from_path("mod.cpp"), Language::Cpp);
+    }
+
+    #[test]
+    fn node_hash_is_stable() {
+        let a = NodeHash::from_bytes(b"function_definition");
+        let b = NodeHash::from_bytes(b"function_definition");
+        assert_eq!(a, b);
+        assert_eq!(a.as_str().len(), 64);
+    }
+}

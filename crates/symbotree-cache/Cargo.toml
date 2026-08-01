@@ -1,0 +1,21 @@
+[package]
+name = "symbotree-cache"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Deterministic SQLite AST node hash cache (CACHE-200)"
+
+[dependencies]
+anyhow = { workspace = true }
+rusqlite = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+symbotree-core = { path = "../symbotree-core" }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+regex = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

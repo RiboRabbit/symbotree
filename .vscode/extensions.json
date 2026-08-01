@@ -1,0 +1,11 @@
+{
+  "recommendations": [
+    "rust-lang.rust-analyzer",
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "ms-vscode.cpptools",
+    "ms-vscode.cmake-tools",
+    "tamasfe.even-better-toml",
+    "EditorConfig.EditorConfig"
+  ]
+}

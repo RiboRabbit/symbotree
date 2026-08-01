@@ -1,0 +1,37 @@
+{
+  "name": "Symbotree",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "symbotree",
+  "workspaceFolder": "/workspaces/symbotree",
+  "shutdownAction": "stopCompose",
+  "features": {},
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "rust-lang.rust-analyzer",
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-vscode.cpptools",
+        "ms-vscode.cmake-tools",
+        "tamasfe.even-better-toml",
+        "EditorConfig.EditorConfig"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "rust-analyzer.check.command": "clippy",
+        "python.defaultInterpreterPath": "/usr/bin/python3",
+        "[python]": {
+          "editor.defaultFormatter": "ms-python.black-formatter"
+        },
+        "[rust]": {
+          "editor.defaultFormatter": "rust-lang.rust-analyzer"
+        }
+      }
+    }
+  },
+  "postCreateCommand": "bash scripts/bootstrap.sh",
+  "remoteUser": "vscode",
+  "containerEnv": {
+    "SYMBOTREE_ROOT": "/workspaces/symbotree"
+  }
+}

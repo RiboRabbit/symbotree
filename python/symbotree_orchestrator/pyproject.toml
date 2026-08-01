@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "symbotree-orchestrator"
+version = "0.1.0"
+description = "LangGraph planner/executor for Symbotree epic tickets (EPIC-000)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary" }
+authors = [{ name = "Symbotree Systems" }]
+dependencies = [
+  "langgraph>=0.2.0",
+  "langchain-core>=0.3.0",
+  "pyyaml>=6.0",
+  "rich>=13.0",
+  "typer>=0.12",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+llm = ["langchain-openai>=0.2.0"]
+
+[project.scripts]
+symbotree-orchestrator = "symbotree_orchestrator.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["symbotree_orchestrator*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

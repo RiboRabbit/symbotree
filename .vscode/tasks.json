@@ -1,0 +1,40 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "cargo build",
+      "type": "shell",
+      "command": "cargo build --workspace",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "cargo test",
+      "type": "shell",
+      "command": "cargo test --workspace",
+      "group": "test",
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      "label": "orchestrator plan",
+      "type": "shell",
+      "command": "python3 -m symbotree_orchestrator plan --phase 1",
+      "options": {
+        "cwd": "${workspaceFolder}/python/symbotree_orchestrator",
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/python/symbotree_orchestrator"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "bootstrap",
+      "type": "shell",
+      "command": "bash scripts/bootstrap.sh",
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="LangGraph Orchestrator Plan" type="PythonConfigurationType" factoryName="Python">
+    <module name="symbotree" />
+    <option name="SCRIPT_NAME" value="$PROJECT_DIR$/python/symbotree_orchestrator/symbotree_orchestrator/__main__.py" />
+    <option name="PARAMETERS" value="plan --phase 1" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/python/symbotree_orchestrator" />
+    <option name="EMULATE_TERMINAL" value="true" />
+    <envs>
+      <env name="PYTHONPATH" value="$PROJECT_DIR$/python/symbotree_orchestrator" />
+    </envs>
+    <method v="2" />
+  </configuration>
+</component>

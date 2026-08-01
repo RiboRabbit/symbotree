@@ -1,0 +1,54 @@
+# CI-1002: Dev Container CI action & multilayer caching
+name: Dev Container CI
+
+on:
+  pull_request:
+    paths:
+      - ".devcontainer/**"
+      - "scripts/bootstrap.sh"
+      - "scripts/smoke_compile.sh"
+      - ".github/workflows/devcontainer-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - ".devcontainer/**"
+      - "scripts/bootstrap.sh"
+      - "scripts/smoke_compile.sh"
+      - ".github/workflows/devcontainer-ci.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: devcontainer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-devcontainer-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-devcontainer-
+
+      - name: Build and run smoke in Dev Container
+        uses: devcontainers/ci@v0.3
+        with:
+          imageName: ghcr.io/${{ github.repository }}/symbotree-dev
+          cacheFrom: ghcr.io/${{ github.repository }}/symbotree-dev
+          push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+          runCmd: |
+            rustc --version
+            python3 --version
+            clang --version
+            bash scripts/bootstrap.sh
+            bash scripts/smoke_compile.sh

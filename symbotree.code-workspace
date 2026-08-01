@@ -1,0 +1,14 @@
+{
+  "folders": [
+    { "path": ".", "name": "symbotree" },
+    { "path": "crates", "name": "crates" },
+    { "path": "python", "name": "python" },
+    { "path": "docs/project-files", "name": "project-files" }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/target": true,
+      "**/.symbotree": true
+    }
+  }
+}
