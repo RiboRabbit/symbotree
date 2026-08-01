@@ -1,0 +1,24 @@
+[package]
+name = "symbotree-benchmarks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "QA-1202 Agentic Evaluation Benchmark & Regression Testbed"
+
+[dependencies]
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+symbotree-cache = { path = "../../crates/symbotree-cache" }
+symbotree-core = { path = "../../crates/symbotree-core" }
+symbotree-decoder = { path = "../../crates/symbotree-decoder" }
+symbotree-parser = { path = "../../crates/symbotree-parser" }
+tempfile = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[[bench]]
+name = "agentic_eval"
+harness = false

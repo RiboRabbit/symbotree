@@ -45,11 +45,19 @@ pub fn localize_intents(
 /// Walk an in-memory AST to find a named function / call subtree.
 /// Used by fixtures that construct intents before the engine routes them.
 pub fn find_named_subtree<'a>(root: &'a AstNode, source: &str, name: &str) -> Option<&'a AstNode> {
+    // Prefer whole function/method spans so Replace surgery rewrites the
+    // definition rather than a bare identifier. Include Go's
+    // `function_declaration` (QA-1202 polyglot benchmarks).
     find_named_preferring_kind(
         root,
         source,
         name,
-        &["function_definition", "method_declaration"],
+        &[
+            "function_definition",
+            "function_declaration",
+            "method_declaration",
+            "method_definition",
+        ],
     )
     .or_else(|| {
         find_named_preferring_kind(
