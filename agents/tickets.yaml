@@ -1132,7 +1132,34 @@ phases:
         title: Low-Latency C++ Execution Module Generation
         epic: QUANT-900
         priority: 41
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-quant/,
+            crates/symbotree-decoder/src/codegen.rs,
+            crates/symbotree-decoder/src/compile.rs,
+            crates/symbotree-cache/src/lib.rs,
+            crates/symbotree-cli/,
+            samples/quant/,
+            python/symbotree_orchestrator/symbotree_orchestrator/quant_module.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_quant_module.py,
+          ]
+        notes: >
+          Local AST Surgery Decoder gained `quant_execution_module` codegen
+          (prefix-sum rolling windows, contiguous SoA buffers, branchless
+          crossover signals) and `compile_cpp_binary` / NativeCompiler::Gpp
+          for deterministic g++ -O3 module linking. Cache schema v6 adds
+          `execution_modules` (module AST root hashes + optional binary path).
+          symbotree-quant `generate_execution_module` consumes QUANT-901
+          TranslateReport, applies Decoder Replace surgery, compiles, and
+          benchmarks Python vs C++ (DoD ≥10× on MA crossover). CLI:
+          `symbotree generate-module [--benchmark] [--write]`. LangGraph
+          quant_module async node fans concurrent compile/benchmark fixture
+          checks. Prior DECODER-501..504 / ENGINE-401..404 / STREAM-301..304 /
+          PARSER-101..104 / CACHE-201..204 / CLI-1101 / CLI-1102 / QA-1202 /
+          INSTRUMENT-601..604 / OBS-1301 / CI-1003 / SECURITY-801..802 /
+          QUANT-901 invariants preserved (additive APIs only).
       - id: QUANT-903
         title: Z3 Structural Risk Gatekeeping
         epic: QUANT-900

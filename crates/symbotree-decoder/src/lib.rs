@@ -40,8 +40,13 @@ pub mod topo_lock;
 pub mod usdt;
 
 pub use admit::{admit_approved_intents, AdmissionError, AdmissionGate};
-pub use codegen::{emit_replacement, CodegenError, ALLOWED_SURGERY_KINDS};
-pub use compile::{compile_native, CompileError, CompileReport, NativeCompiler};
+pub use codegen::{
+    emit_cpp_quant_execution_module, emit_replacement, CodegenError, ALLOWED_SURGERY_KINDS,
+};
+pub use compile::{
+    compile_cpp_binary, compile_native, cpp_toolchain_available, CompileError, CompileReport,
+    NativeCompiler,
+};
 pub use fidelity::{
     assert_diff_local_to_spans, assert_outside_byte_identity, byte_to_point, evaluate_fidelity,
     interpolate_fragment, leading_indent_at, prepare_injection_fragment, unified_diff,

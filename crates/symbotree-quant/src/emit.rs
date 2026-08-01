@@ -1,8 +1,8 @@
 //! Deterministic Python→C++ emission for QUANT-901.
 //!
-//! The Local AST Surgery Decoder path is reused later by QUANT-902 for
-//! binary generation; here we emit a strictly typed C++ translation unit
-//! whose AST is cached alongside the Python source.
+//! QUANT-902 reuses this translation unit as the Decoder surgery input:
+//! `quant_execution_module` Replace intents rewrite kernels into
+//! locality-/branch-optimized native forms before `g++ -O3` linking.
 
 use crate::ops::{QuantOp, QuantOpKind};
 

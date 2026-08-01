@@ -24,6 +24,7 @@ fn help_lists_subcommands() {
         .stdout(predicate::str::contains("supply-audit"))
         .stdout(predicate::str::contains("vuln-patch"))
         .stdout(predicate::str::contains("translate"))
+        .stdout(predicate::str::contains("generate-module"))
         .stdout(predicate::str::contains("asg"))
         .stdout(predicate::str::contains("intent"))
         .stdout(predicate::str::contains("decode"))
@@ -1336,6 +1337,53 @@ fn translate_ma_crossover_records_h_node_pairs() {
         .as_array()
         .unwrap()
         .is_empty());
+}
+
+/// QUANT-902: Decoder emits a native module that compiles and beats Python ≥10×.
+#[test]
+fn generate_module_ma_crossover_beats_python() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("quant-module.db");
+    let bin_dir = cache.path().join("bins");
+    let file = root.join("samples/quant/ma_crossover.py");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let out = cmd
+        .args([
+            "--format",
+            "json",
+            "--cache",
+            db.to_str().unwrap(),
+            "generate-module",
+            "--benchmark",
+            "true",
+            "--binary-dir",
+            bin_dir.to_str().unwrap(),
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "generate-module must succeed; stdout={stdout} stderr={stderr}"
+    );
+    let report: serde_json::Value = serde_json::from_str(&stdout).expect("json");
+    let results = report["results"].as_array().expect("results");
+    assert!(results[0]["ok"].as_bool().unwrap_or(false));
+    assert!(results[0]["llm_syntax_bypassed"].as_bool().unwrap_or(false));
+    assert!(results[0]["module_source"]
+        .as_str()
+        .unwrap_or("")
+        .contains("prefix"));
+    let bench = results[0].get("bench").expect("bench report");
+    let speedup = bench["speedup"].as_f64().unwrap_or(0.0);
+    assert!(
+        bench["passed"].as_bool().unwrap_or(false) && speedup >= 10.0,
+        "expected ≥10x speedup, got {speedup}; bench={bench}"
+    );
 }
 
 /// QUANT-901: Black-Scholes C++ AST mathematically matches Python logic.

@@ -25,6 +25,8 @@
 //!   `ffi_call` / `imports` / `shared_memory`; QUANT-901 uses `translates_to`).
 //! - `translations` -- QUANT-901 Python→C++ provenance pairs
 //!   (`h_node_py` alongside `h_node_cpp`) for translated quant kernels.
+//! - `execution_modules` -- QUANT-902 Decoder-emitted native C++ module AST
+//!   hashes (and optional linked binary paths) keyed by Python provenance.
 //! - `metadata` -- a generic key/value table for schema-level bookkeeping
 //!   (currently just `schema_version`), independent of any single file.
 //!
@@ -150,10 +152,11 @@ impl Drop for LifecycleTiming {
 /// * v3 -- CACHE-202 (`nodes.content_hash`, `files.content_root_hash`).
 /// * v4 -- CACHE-203 (`redactions`).
 /// * v5 -- QUANT-901 (`translations`: \(H_{node\_py}\) ↔ \(H_{node\_cpp}\)).
+/// * v6 -- QUANT-902 (`execution_modules`: generated native module AST hashes).
 ///
 /// CACHE-204 (MVCC) adds no schema columns: replicas and CAS live in the
 /// [`mvcc`] layer above this version.
-pub const SCHEMA_VERSION: i64 = 5;
+pub const SCHEMA_VERSION: i64 = 6;
 
 /// Busy timeout (milliseconds) SQLite waits on a lock before returning
 /// `SQLITE_BUSY`, giving concurrent readers/writers a chance to retry
@@ -265,6 +268,24 @@ CREATE TABLE IF NOT EXISTS translations (
 
 CREATE INDEX IF NOT EXISTS idx_translations_py ON translations(py_path, h_node_py);
 CREATE INDEX IF NOT EXISTS idx_translations_cpp ON translations(cpp_path, h_node_cpp);
+
+-- QUANT-902: low-latency C++ execution modules produced by the Local AST
+-- Surgery Decoder from QUANT-901 translations. Records the module AST root
+-- hash (and optional linked binary path) beside the Python provenance path.
+CREATE TABLE IF NOT EXISTS execution_modules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    py_path TEXT NOT NULL,
+    module_path TEXT NOT NULL,
+    module_root_hash TEXT NOT NULL,
+    binary_path TEXT,
+    op_kind TEXT NOT NULL,
+    UNIQUE(py_path, module_path),
+    FOREIGN KEY(py_path) REFERENCES files(path) ON DELETE CASCADE,
+    FOREIGN KEY(module_path) REFERENCES files(path) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_execution_modules_py ON execution_modules(py_path);
+CREATE INDEX IF NOT EXISTS idx_execution_modules_hash ON execution_modules(module_root_hash);
 
 -- Generic schema-level metadata (CACHE-201), independent of any one file.
 CREATE TABLE IF NOT EXISTS metadata (
@@ -862,6 +883,120 @@ impl AstCache {
         Ok(out)
     }
 
+    /// QUANT-902: replace execution-module provenance rows for the given
+    /// Python paths. The module file must already be cached via
+    /// [`AstCache::upsert_parse`].
+    pub fn replace_execution_modules(
+        &mut self,
+        py_paths: &[String],
+        modules: &[ExecutionModuleRecord],
+    ) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        for path in py_paths {
+            tx.execute(
+                "DELETE FROM execution_modules WHERE py_path = ?1",
+                params![path],
+            )?;
+        }
+        {
+            let mut insert = tx.prepare(
+                "INSERT INTO execution_modules
+                    (py_path, module_path, module_root_hash, binary_path, op_kind)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?;
+            for module in modules {
+                let _: String = tx
+                    .query_row(
+                        "SELECT path FROM files WHERE path = ?1",
+                        params![module.py_path],
+                        |row| row.get(0),
+                    )
+                    .with_context(|| {
+                        format!(
+                            "execution module py_path {} missing from cache",
+                            module.py_path
+                        )
+                    })?;
+                let _: String = tx
+                    .query_row(
+                        "SELECT path FROM files WHERE path = ?1",
+                        params![module.module_path],
+                        |row| row.get(0),
+                    )
+                    .with_context(|| {
+                        format!(
+                            "execution module_path {} missing from cache",
+                            module.module_path
+                        )
+                    })?;
+                insert.execute(params![
+                    module.py_path,
+                    module.module_path,
+                    module.module_root_hash.as_str(),
+                    module.binary_path,
+                    module.op_kind,
+                ])?;
+            }
+        }
+        tx.commit()?;
+        debug!(
+            count = modules.len(),
+            "QUANT-902 execution module records replaced"
+        );
+        Ok(())
+    }
+
+    /// QUANT-902: all recorded execution modules.
+    pub fn execution_modules(&self) -> Result<Vec<ExecutionModuleRecord>> {
+        let mut stmt = self.conn.prepare(
+            r#"
+            SELECT py_path, module_path, module_root_hash, binary_path, op_kind
+            FROM execution_modules
+            ORDER BY id ASC
+            "#,
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(ExecutionModuleRecord {
+                py_path: row.get(0)?,
+                module_path: row.get(1)?,
+                module_root_hash: NodeHash(row.get(2)?),
+                binary_path: row.get(3)?,
+                op_kind: row.get(4)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// QUANT-902: execution modules whose Python path matches `py_path`.
+    pub fn execution_modules_for_py(&self, py_path: &str) -> Result<Vec<ExecutionModuleRecord>> {
+        let mut stmt = self.conn.prepare(
+            r#"
+            SELECT py_path, module_path, module_root_hash, binary_path, op_kind
+            FROM execution_modules
+            WHERE py_path = ?1
+            ORDER BY id ASC
+            "#,
+        )?;
+        let rows = stmt.query_map(params![py_path], |row| {
+            Ok(ExecutionModuleRecord {
+                py_path: row.get(0)?,
+                module_path: row.get(1)?,
+                module_root_hash: NodeHash(row.get(2)?),
+                binary_path: row.get(3)?,
+                op_kind: row.get(4)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
     /// The content root hash recorded for `path` (CACHE-202), or `None`
     /// when the file has never been cached.
     pub fn content_root_hash(&self, path: &str) -> Result<Option<NodeHash>> {
@@ -1408,6 +1543,19 @@ pub struct TranslationPair {
     /// Structural hash of the generated C++ node (\(H_{node\_cpp}\)).
     pub h_node_cpp: NodeHash,
     /// Quant semantic op kind that drove the mapping (e.g. `rolling_mean`).
+    pub op_kind: String,
+}
+
+/// QUANT-902 native execution module provenance stored in `execution_modules`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ExecutionModuleRecord {
+    pub py_path: String,
+    pub module_path: String,
+    /// Structural root hash of the Decoder-emitted C++ module AST.
+    pub module_root_hash: NodeHash,
+    /// Optional path to the linked native binary (`g++ -O3` output).
+    pub binary_path: Option<String>,
+    /// Primary quant op kind materialized in the module.
     pub op_kind: String,
 }
 

@@ -3,7 +3,7 @@ name = "symbotree-quant"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Python-to-C++ quant translation pipeline (QUANT-901)"
+description = "Python-to-C++ quant translation + low-latency execution modules (QUANT-901/902)"
 
 [dependencies]
 anyhow = { workspace = true }
@@ -11,6 +11,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 symbotree-cache = { path = "../symbotree-cache" }
 symbotree-core = { path = "../symbotree-core" }
+symbotree-decoder = { path = "../symbotree-decoder" }
 symbotree-parser = { path = "../symbotree-parser" }
 tempfile = { workspace = true }
 thiserror = { workspace = true }
