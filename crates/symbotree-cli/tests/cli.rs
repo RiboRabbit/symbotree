@@ -1157,6 +1157,83 @@ fn scan_reports_differential_invalidations() {
     .stdout(predicate::str::contains("\"unchanged\": true"));
 }
 
+/// CI-1003: PR-style unsafe string-execution delta fails SAST + emits SARIF.
+#[test]
+fn scan_sast_flags_unsafe_exec_emits_sarif_and_blocks() {
+    let root = workspace_root();
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("sast.db");
+    let baseline_dir = dir.path().join("baseline");
+    let rel = "samples/sast/unsafe_exec.c";
+    let staged = dir.path().join(rel);
+    std::fs::create_dir_all(staged.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(baseline_dir.join("samples/sast")).unwrap();
+    std::fs::copy(
+        root.join("samples/sast/safe_baseline.c"),
+        baseline_dir.join(rel),
+    )
+    .unwrap();
+    std::fs::copy(root.join("samples/sast/unsafe_exec.c"), &staged).unwrap();
+    let sarif = dir.path().join("results.sarif");
+
+    // Run from the temp dir so the scan path key matches the baseline key.
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let output = cmd
+        .current_dir(dir.path())
+        .args([
+            "--format",
+            "json",
+            "--cache",
+            db.to_str().unwrap(),
+            "scan",
+            "--baseline-dir",
+            baseline_dir.to_str().unwrap(),
+            "--sarif",
+            sarif.to_str().unwrap(),
+            "--fail-on-findings",
+            rel,
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        !output.status.success(),
+        "vulnerable PR delta must fail the SAST check; stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("\"matched_name\": \"system\"")
+            || stdout.contains("\"matched_name\":\"system\""),
+        "stdout must report the system() finding: {stdout}"
+    );
+    assert!(
+        stdout.contains("skipped_unchanged_node_estimate"),
+        "stdout must prove unmodified siblings were skipped: {stdout}"
+    );
+    assert!(sarif.is_file(), "SARIF file must be written");
+    let sarif_doc: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&sarif).unwrap()).unwrap();
+    assert_eq!(sarif_doc["version"], "2.1.0");
+    assert_eq!(
+        sarif_doc["runs"][0]["results"][0]["ruleId"],
+        "cmd-injection"
+    );
+    let start_line = sarif_doc["runs"][0]["results"][0]["locations"][0]["physicalLocation"]
+        ["region"]["startLine"]
+        .as_u64()
+        .unwrap();
+    let src = std::fs::read_to_string(&staged).unwrap();
+    let line = src
+        .lines()
+        .nth((start_line as usize).saturating_sub(1))
+        .unwrap_or("");
+    assert!(
+        line.contains("system"),
+        "SARIF annotation must target the system() line, got: {line}"
+    );
+}
+
 /// OBS-1301: `SYMBOTREE_LOG=json` emits structured JSON spans with span IDs
 /// and microsecond timing for the parse → cache → SMT → decode lifecycle.
 #[test]

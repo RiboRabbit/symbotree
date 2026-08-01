@@ -1,0 +1,130 @@
+# CI-1003: Incremental AST Differential Scan & SAST Pipeline
+name: SAST Scan
+
+on:
+  pull_request:
+
+concurrency:
+  group: sast-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+  security-events: write
+  actions: read
+
+jobs:
+  sast:
+    name: Incremental AST SAST
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: sast-scan
+
+      - name: Build Symbotree CLI
+        run: cargo build -p symbotree-cli --release
+
+      - name: Detect changed source files
+        id: changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          HEAD_SHA="${{ github.event.pull_request.head.sha }}"
+          mapfile -t FILES < <(
+            git diff --name-only --diff-filter=ACMR "${BASE_SHA}...${HEAD_SHA}" \
+              | grep -E '\.(c|cc|cpp|cxx|h|hpp|py|js|mjs|cjs|go|rs|java|kt|kts|sql)$' \
+              || true
+          )
+          if [[ ${#FILES[@]} -eq 0 ]]; then
+            echo "has_files=false" >> "$GITHUB_OUTPUT"
+            echo "No supported source files changed; skipping SAST pattern scan."
+            exit 0
+          fi
+          echo "has_files=true" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "${FILES[@]}" | tee /tmp/sast-files.txt
+          echo "base_sha=${BASE_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Stage baseline revisions for cache seeding
+        if: steps.changes.outputs.has_files == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_SHA="${{ steps.changes.outputs.base_sha }}"
+          BASELINE_DIR=".symbotree/baseline"
+          mkdir -p "${BASELINE_DIR}"
+          while IFS= read -r file; do
+            [[ -z "${file}" ]] && continue
+            mkdir -p "${BASELINE_DIR}/$(dirname "${file}")"
+            if git cat-file -e "${BASE_SHA}:${file}" 2>/dev/null; then
+              git show "${BASE_SHA}:${file}" > "${BASELINE_DIR}/${file}"
+            fi
+          done < /tmp/sast-files.txt
+
+      - name: Differential SAST scan (modified subtrees only)
+        id: scan
+        if: steps.changes.outputs.has_files == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t FILES < /tmp/sast-files.txt
+          mkdir -p .symbotree
+          # Emit SARIF for every changed file (including intentional fixtures).
+          ./target/release/symbotree \
+            --format json \
+            --cache .symbotree/sast-cache.db \
+            scan \
+            --baseline-dir .symbotree/baseline \
+            --sarif .symbotree/sast-results.sarif \
+            "${FILES[@]}" | tee .symbotree/sast-report.json
+
+          if [[ ! -f .symbotree/sast-results.sarif ]]; then
+            echo '{"$schema":"https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json","version":"2.1.0","runs":[{"tool":{"driver":{"name":"symbotree-sast","rules":[]}},"results":[]}]}' \
+              > .symbotree/sast-results.sarif
+          fi
+
+          # Merge-blocking DoD: fail when any finding targets non-fixture code.
+          # samples/sast/* is the deliberate unsafe-exec fixture used by tests;
+          # cargo/CLI --fail-on-findings covers the hard-fail path for that case.
+          BLOCKING=$(python3 - <<'PY'
+          import json, sys
+          report = json.load(open(".symbotree/sast-report.json"))
+          findings = report.get("findings") or []
+          blocking = [
+              f for f in findings
+              if not str(f.get("path", "")).startswith("samples/")
+          ]
+          print(len(blocking))
+          if blocking:
+              for f in blocking:
+                  print(f"{f.get('path')}:{f.get('start_row', 0)+1}:{f.get('matched_name')}:{f.get('rule_id')}", file=sys.stderr)
+          PY
+          )
+          echo "blocking_findings=${BLOCKING}" >> "$GITHUB_OUTPUT"
+          echo "finding_count=$(python3 -c 'import json; print(len(json.load(open(".symbotree/sast-report.json")).get("findings") or []))')" >> "$GITHUB_OUTPUT"
+
+      - name: Upload SARIF
+        if: steps.changes.outputs.has_files == 'true' && always()
+        uses: github/codeql-action/upload-sarif@v3
+        continue-on-error: true
+        with:
+          sarif_file: .symbotree/sast-results.sarif
+          category: symbotree-sast
+
+      - name: Fail job when SAST findings block merge
+        if: steps.changes.outputs.has_files == 'true' && steps.scan.outputs.blocking_findings != '0'
+        run: |
+          echo "SAST differential scan reported ${{ steps.scan.outputs.blocking_findings }} non-fixture finding(s); merge blocked."
+          echo "Total findings (incl. samples fixtures): ${{ steps.scan.outputs.finding_count }}"
+          exit 1
