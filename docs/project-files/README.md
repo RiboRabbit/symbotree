@@ -1,0 +1,102 @@
+# Symbotree Project Files
+
+Organized planning and specification documents for the **Symbotree** platform
+(neuro-symbolic AST engineering engine). Source files were chat-exported `.docx`
+artifacts; they are grouped here by role and epic ID.
+
+## How to read these
+
+| Order | Folder | Purpose |
+|------:|--------|---------|
+| 1 | [`00-architecture/`](00-architecture/) | Master technical specification |
+| 2 | [`01-master-plans/`](01-master-plans/) | Prioritized roadmap + full ticket matrix |
+| 3 | [`02-foundation-devx/`](02-foundation-devx/) | Monorepo setup, CI/CD, CLI/QA/OBS, oversight |
+| 4 | [`03-core-components/`](03-core-components/) | Components 1–6 implementation tickets |
+| 5 | [`04-domain-and-bootstrap/`](04-domain-and-bootstrap/) | Self-hosting, security, quant domain |
+| — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
+
+**Canonical sources of truth**
+
+1. Architecture: `00-architecture/SPEC-SYMBOTREE-2026-V2-MASTER.docx` (`SPEC-SYMBOTREE-2026-V2-MASTER`)
+2. Execution order: `01-master-plans/EPIC-000-master-execution-roadmap.docx` (`EPIC-000`)
+3. Full ticket catalog: `01-master-plans/master-sprint-plan-all-tickets.docx`
+
+---
+
+## 00 — Architecture
+
+| File | Content |
+|------|---------|
+| `SPEC-SYMBOTREE-2026-V2-MASTER.docx` | Systems architecture & technical master specification |
+
+## 01 — Master plans
+
+| File | Content |
+|------|---------|
+| `EPIC-000-master-execution-roadmap.docx` | Phased priority roadmap (Phases 1–5) across all tickets |
+| `master-sprint-plan-all-tickets.docx` | Consolidated epic/ticket matrix for agentic execution |
+
+### Roadmap phases (from EPIC-000)
+
+1. **Foundation, DevX & quality gates** — Dev Container, IDE, pre-commit, CI
+2. **Core deterministic data pipeline** — Parser + SQLite AST hash cache
+3. **Neuro-symbolic integration & execution** — Stream, Engine, Decoder, CLI
+4. **Dynamic instrumentation, observability & CI** — eBPF, OBS, SAST/release
+5. **Self-hosting & domain adaptations** — Bootstrap, security, quant
+
+## 02 — Foundation & DevX
+
+| File | Epics | Content |
+|------|-------|---------|
+| `SETUP-000-monorepo-initialization-devx.docx` | `SETUP-000` | Dev Container, VS Code, IntelliJ, bpftime, Tree-sitter/SQLite bootstrap |
+| `CI-1000-github-actions-cicd.docx` | `CI-1000` | Matrix CI, Dev Container CI, SAST, release/GHCR |
+| `CLI-1100-QA-1200-OBS-1300-operational-gap-tickets.docx` | `CLI-1100`, `QA-1200`, `OBS-1300` | CLI/RPC/MCP, pre-commit & benchmarks, observability glue |
+| `OVERSEER-1400-architecture-oversight.docx` | `OVERSEER-1400` | Architect/QA AI continuous compliance tickets |
+
+## 03 — Core components
+
+| File | Epic | Component |
+|------|------|-----------|
+| `01-PARSER-100-multi-grammar-tree-sitter.docx` | `PARSER-100` | Multi-grammar Tree-sitter ingestion & ASG |
+| `02-CACHE-200-sqlite-ast-hash-cache.docx` | `CACHE-200` | Deterministic SQLite AST node hash cache |
+| `03-STREAM-300-thresholded-symbol-ranking.docx` | `STREAM-300` | Thresholded symbol ranking / compression stream |
+| `04-ENGINE-400-neuro-symbolic-reasoning.docx` | `ENGINE-400` | LLM + Z3 neuro-symbolic reasoning engine |
+| `05-DECODER-500-local-ast-surgery.docx` | `DECODER-500` | Local AST surgery decoder & deterministic patching |
+| `06-INSTRUMENT-600-ebpf-instrumentation.docx` | `INSTRUMENT-600` | AST-driven eBPF / bpftime instrumentation |
+
+## 04 — Domain & bootstrap
+
+| File | Epics | Content |
+|------|-------|---------|
+| `BOOTSTRAP-700-and-SECURITY-800.docx` | `BOOTSTRAP-700`, `SECURITY-800` | Self-hosting compiler stages + zero-trust security |
+| `QUANT-900-algorithmic-options-trading.docx` | `QUANT-900` | Python→C++ quant / options trading pipeline |
+
+## Epic index
+
+| Epic ID | Name | Location |
+|---------|------|----------|
+| `EPIC-000` | Master execution plan & roadmap | `01-master-plans/` |
+| `OVERSEER-1400` | Autonomous architecture oversight & QA | `02-foundation-devx/` |
+| `SETUP-000` | Monorepo initialization & DevX | `02-foundation-devx/` |
+| `CI-1000` | GitHub Actions CI/CD & security pipelines | `02-foundation-devx/` |
+| `QA-1200` | Local quality gates & benchmarks | `02-foundation-devx/` |
+| `CLI-1100` | Core agentic orchestrator & CLI | `02-foundation-devx/` |
+| `OBS-1300` | Structured observability | `02-foundation-devx/` |
+| `PARSER-100` | Multi-grammar ingestion & ASG | `03-core-components/` |
+| `CACHE-200` | Deterministic AST state management | `03-core-components/` |
+| `STREAM-300` | Thresholded symbol ranking stream | `03-core-components/` |
+| `ENGINE-400` | Neuro-symbolic reasoning engine | `03-core-components/` |
+| `DECODER-500` | Local AST surgery decoder | `03-core-components/` |
+| `INSTRUMENT-600` | AST-driven eBPF instrumentation | `03-core-components/` |
+| `BOOTSTRAP-700` | Self-hosting & compiler bootstrapping | `04-domain-and-bootstrap/` |
+| `SECURITY-800` | Cybersecurity zero trust | `04-domain-and-bootstrap/` |
+| `QUANT-900` | Algorithmic execution & risk gatekeeping | `04-domain-and-bootstrap/` |
+
+## Archive
+
+Duplicates kept for provenance only; prefer the canonical files above.
+
+| Archive file | Notes |
+|--------------|-------|
+| `SPEC-SYMBOTREE-2026-V2-MASTER.duplicate.docx` | Identical content to architecture spec |
+| `master-sprint-plan-all-tickets.duplicate.docx` | Identical document text to master sprint plan |
