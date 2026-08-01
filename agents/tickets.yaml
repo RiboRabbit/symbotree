@@ -74,7 +74,13 @@ phases:
         title: C/C++ Preprocessor Macro Handling via extras
         epic: PARSER-100
         priority: 10
-        status: pending
+        status: implemented
+        paths: [crates/symbotree-parser/, samples/cpp-macros/]
+        notes: >
+          C/C++ preprocessor directives are blanked for Tree-sitter parsing and
+          re-inserted as isolated #MACRO structural bounds. Macro-heavy fixtures
+          under samples/cpp-macros/ parse without ERROR/MISSING nodes via
+          symbotree parse CLI.
       - id: PARSER-103
         title: Multithreaded Asynchronous CPU Worker Pool
         epic: PARSER-100

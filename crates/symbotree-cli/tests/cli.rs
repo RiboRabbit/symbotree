@@ -46,6 +46,9 @@ fn parse_polyglot_sample_fixtures() {
         ("samples/hello/hello.kt", "source_file"),
         ("samples/hello/hello.xml", "document"),
         ("samples/hello/query.sql", "program"),
+        ("samples/cpp-macros/nested_ifdef.hpp", "translation_unit"),
+        ("samples/cpp-macros/header_guard.h", "translation_unit"),
+        ("samples/cpp-macros/defines_and_if.cpp", "translation_unit"),
     ];
 
     for (relative, expected_root) in fixtures {
