@@ -1,11 +1,12 @@
-//! Embedded SQLite AST hash cache (CACHE-201: schema & Merkle tree mapping).
+//! Embedded SQLite AST hash cache (CACHE-201: schema & Merkle tree mapping,
+//! CACHE-202: structural hashing & granular invalidation).
 //!
 //! # Schema design (CACHE-201)
 //!
 //! The cache stores the multi-grammar AST as a directed graph capable of
 //! acting as a Merkle tree: every [`symbotree_core::AstNode`] carries a
 //! structural [`NodeHash`], and a parent's hash is computed (by the parser,
-//! see `symbotree-core`/`symbotree-parser`) from the concatenation of its
+//! see [`symbotree_core::hash`]) from its kind plus the ordered list of its
 //! children's hashes, so a leaf-level structural change propagates upward to
 //! the file's `root_hash`.
 //!
@@ -51,16 +52,43 @@
 //! actually enforced rather than merely declared), and a `busy_timeout` so
 //! concurrent writers block-and-retry instead of failing immediately with
 //! `SQLITE_BUSY`.
+//!
+//! # Hashing and granular invalidation (CACHE-202)
+//!
+//! Both hashes defined by [`symbotree_core::hash`] are persisted:
+//! `nodes.hash`/`files.root_hash` hold \(H_{node}\) (shape only) and
+//! `nodes.content_hash`/`files.content_root_hash` hold the text-sensitive
+//! refinement. Because \(H_{node}\) is a pure function of kind and child
+//! hashes, the entire structural Merkle tree can be *recomputed from the
+//! cache alone* -- [`AstCache::verify_merkle`] does exactly that. The
+//! content hashes cannot be recomputed from the database, by design: no
+//! token text is ever stored (CACHE-203 zero-trust).
+//!
+//! [`AstCache::diff_parse`] compares a fresh parse against the cached tree
+//! and reports only the subtrees whose hash actually changed
+//! ([`diff::CacheDiff`]); [`AstCache::refresh_parse`] pairs that scan with
+//! the write-back, skipping the write entirely when the source is
+//! byte-identical to what is already cached.
+
+pub mod diff;
 
 use anyhow::{Context, Result};
 use regex::Regex;
 use rusqlite::{params, Connection, OptionalExtension};
-use symbotree_core::{AstNode, NodeHash, ParseResult};
+use std::collections::HashMap;
+use symbotree_core::{is_formatting_only_kind, structural_hash, AstNode, NodeHash, ParseResult};
 use tracing::debug;
 
+pub use diff::{
+    diff_parse_results, diff_trees, CacheDiff, ChangeKind, ChangedSubtree, HashMode, HashedNode,
+};
+
 /// Current schema version, recorded in the `metadata` table so future
-/// migrations (CACHE-202/203/204) can detect and upgrade older databases.
-pub const SCHEMA_VERSION: i64 = 2;
+/// migrations (CACHE-203/204) can detect and upgrade older databases.
+///
+/// * v2 -- CACHE-201 (`edges`, `metadata`).
+/// * v3 -- CACHE-202 (`nodes.content_hash`, `files.content_root_hash`).
+pub const SCHEMA_VERSION: i64 = 3;
 
 /// Busy timeout (milliseconds) SQLite waits on a lock before returning
 /// `SQLITE_BUSY`, giving concurrent readers/writers a chance to retry
@@ -77,6 +105,7 @@ CREATE TABLE IF NOT EXISTS files (
     language TEXT NOT NULL,
     source_hash TEXT NOT NULL,
     root_hash TEXT NOT NULL,
+    content_root_hash TEXT NOT NULL DEFAULT '',
     node_count INTEGER NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -90,6 +119,7 @@ CREATE TABLE IF NOT EXISTS nodes (
     start_byte INTEGER NOT NULL,
     end_byte INTEGER NOT NULL,
     hash TEXT NOT NULL,
+    content_hash TEXT NOT NULL DEFAULT '',
     named INTEGER NOT NULL,
     FOREIGN KEY(path) REFERENCES files(path) ON DELETE CASCADE
 );
@@ -141,6 +171,28 @@ CREATE TABLE IF NOT EXISTS metadata (
 );
 "#;
 
+/// Add the CACHE-202 hash columns to databases created against the v2
+/// schema. `CREATE TABLE IF NOT EXISTS` leaves pre-existing tables alone, so
+/// an older cache file has to be widened explicitly rather than rebuilt --
+/// existing rows keep their structural hashes and get an empty content hash,
+/// which [`AstCache::diff_parse`] treats as a miss and refreshes.
+fn migrate_content_hash_columns(conn: &Connection) -> Result<()> {
+    for (table, column) in [("files", "content_root_hash"), ("nodes", "content_hash")] {
+        let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+        let has_column = stmt
+            .query_map([], |row| row.get::<_, String>(1))?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+            .iter()
+            .any(|name| name == column);
+        if !has_column {
+            conn.execute_batch(&format!(
+                "ALTER TABLE {table} ADD COLUMN {column} TEXT NOT NULL DEFAULT ''"
+            ))?;
+        }
+    }
+    Ok(())
+}
+
 pub struct AstCache {
     conn: Connection,
 }
@@ -161,6 +213,8 @@ impl AstCache {
             .context("setting sqlite busy_timeout")?;
         conn.execute_batch(SCHEMA)
             .context("instantiating symbotree-cache schema")?;
+        migrate_content_hash_columns(&conn)
+            .context("migrating symbotree-cache schema to v3 (CACHE-202)")?;
         conn.execute(
             "INSERT INTO metadata (key, value) VALUES ('schema_version', ?1)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')",
@@ -222,21 +276,22 @@ impl AstCache {
         tx.execute("DELETE FROM files WHERE path = ?1", params![parsed.path])?;
 
         tx.execute(
-            "INSERT INTO files (path, language, source_hash, root_hash, node_count)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO files (path, language, source_hash, root_hash, content_root_hash, node_count)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
                 parsed.path,
                 parsed.language.as_str(),
                 parsed.source_hash.as_str(),
                 parsed.root.hash.as_str(),
+                parsed.root.content_hash.as_str(),
                 parsed.node_count as i64
             ],
         )?;
 
         {
             let mut insert_node_stmt = tx.prepare(
-                "INSERT INTO nodes (path, node_id, parent_node_id, kind, start_byte, end_byte, hash, named)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                "INSERT INTO nodes (path, node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             )?;
             let mut insert_edge_stmt = tx.prepare(
                 "INSERT INTO edges (path, parent_id, child_id, ordinal, edge_type)
@@ -298,19 +353,19 @@ impl AstCache {
     pub fn subtree(&self, path: &str, node_id: u64) -> Result<Vec<CachedNode>> {
         let mut stmt = self.conn.prepare(
             r#"
-            WITH RECURSIVE subtree(node_id, parent_node_id, kind, start_byte, end_byte, hash, named, depth) AS (
-                SELECT node_id, parent_node_id, kind, start_byte, end_byte, hash, named, 0
+            WITH RECURSIVE subtree(node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named, depth) AS (
+                SELECT node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named, 0
                 FROM nodes INDEXED BY idx_nodes_path_node_id
                 WHERE path = ?1 AND node_id = ?2
 
                 UNION ALL
 
-                SELECT n.node_id, n.parent_node_id, n.kind, n.start_byte, n.end_byte, n.hash, n.named, s.depth + 1
+                SELECT n.node_id, n.parent_node_id, n.kind, n.start_byte, n.end_byte, n.hash, n.content_hash, n.named, s.depth + 1
                 FROM nodes n INDEXED BY idx_nodes_parent_path
                 JOIN subtree s ON n.parent_node_id = s.node_id
                 WHERE n.path = ?1
             )
-            SELECT node_id, parent_node_id, kind, start_byte, end_byte, hash, named, depth
+            SELECT node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named, depth
             FROM subtree
             ORDER BY depth ASC, node_id ASC
             "#,
@@ -333,19 +388,19 @@ impl AstCache {
     pub fn ancestors(&self, path: &str, node_id: u64) -> Result<Vec<CachedNode>> {
         let mut stmt = self.conn.prepare(
             r#"
-            WITH RECURSIVE ancestors(node_id, parent_node_id, kind, start_byte, end_byte, hash, named, depth) AS (
-                SELECT node_id, parent_node_id, kind, start_byte, end_byte, hash, named, 0
+            WITH RECURSIVE ancestors(node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named, depth) AS (
+                SELECT node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named, 0
                 FROM nodes INDEXED BY idx_nodes_path_node_id
                 WHERE path = ?1 AND node_id = ?2
 
                 UNION ALL
 
-                SELECT n.node_id, n.parent_node_id, n.kind, n.start_byte, n.end_byte, n.hash, n.named, a.depth + 1
+                SELECT n.node_id, n.parent_node_id, n.kind, n.start_byte, n.end_byte, n.hash, n.content_hash, n.named, a.depth + 1
                 FROM nodes n INDEXED BY idx_nodes_path_node_id
                 JOIN ancestors a ON n.node_id = a.parent_node_id
                 WHERE n.path = ?1
             )
-            SELECT node_id, parent_node_id, kind, start_byte, end_byte, hash, named, depth
+            SELECT node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named, depth
             FROM ancestors
             ORDER BY depth ASC
             "#,
@@ -387,6 +442,129 @@ impl AstCache {
         Ok(out)
     }
 
+    /// The content root hash recorded for `path` (CACHE-202), or `None`
+    /// when the file has never been cached.
+    pub fn content_root_hash(&self, path: &str) -> Result<Option<NodeHash>> {
+        let hash: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT content_root_hash FROM files WHERE path = ?1",
+                params![path],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(hash.map(NodeHash))
+    }
+
+    /// The hash of the raw source text last cached for `path`.
+    pub fn source_hash(&self, path: &str) -> Result<Option<NodeHash>> {
+        let hash: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT source_hash FROM files WHERE path = ?1",
+                params![path],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(hash.map(NodeHash))
+    }
+
+    /// Rebuild the cached AST for `path` as a hash-only tree, using the
+    /// CACHE-201 recursive subtree CTE. Returns `None` for an uncached file.
+    pub fn cached_tree(&self, path: &str) -> Result<Option<HashedNode>> {
+        let Some(root_id) = self.root_node_id(path)? else {
+            return Ok(None);
+        };
+        let rows = self.subtree(path, root_id)?;
+        Ok(assemble_tree(rows, root_id))
+    }
+
+    /// The `node_id` of the file's root node (the only node without a parent).
+    fn root_node_id(&self, path: &str) -> Result<Option<u64>> {
+        let id: Option<i64> = self
+            .conn
+            .query_row(
+                "SELECT node_id FROM nodes WHERE path = ?1 AND parent_node_id IS NULL
+                 ORDER BY node_id ASC LIMIT 1",
+                params![path],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(id.map(|v| v as u64))
+    }
+
+    /// Incremental differential scan: compare a fresh parse against the
+    /// cached tree for the same path and report only the subtrees where
+    /// \(H_{current} \ne H_{cached}\).
+    ///
+    /// Defaults to [`HashMode::Content`]; use [`AstCache::diff_parse_with`]
+    /// to compare pure structure instead. Read-only -- the cache is not
+    /// modified (see [`AstCache::refresh_parse`] for scan + write-back).
+    pub fn diff_parse(&self, parsed: &ParseResult) -> Result<CacheDiff> {
+        self.diff_parse_with(parsed, HashMode::default())
+    }
+
+    /// [`AstCache::diff_parse`] with an explicit comparison mode.
+    pub fn diff_parse_with(&self, parsed: &ParseResult, mode: HashMode) -> Result<CacheDiff> {
+        let cached = self.cached_tree(&parsed.path)?;
+        let current = HashedNode::from_ast(&parsed.root);
+        Ok(diff_trees(&parsed.path, cached.as_ref(), &current, mode))
+    }
+
+    /// Differential scan followed by write-back.
+    ///
+    /// The stored rows are refreshed whenever the source text changed, so
+    /// byte offsets stay accurate for formatting-only edits, while the
+    /// returned [`CacheDiff`] still reports zero changed subtrees for such
+    /// edits -- nothing downstream needs re-analysis. A re-parse of
+    /// byte-identical source writes nothing at all.
+    pub fn refresh_parse(&mut self, parsed: &ParseResult) -> Result<RefreshReport> {
+        self.refresh_parse_with(parsed, HashMode::default())
+    }
+
+    /// [`AstCache::refresh_parse`] with an explicit comparison mode.
+    pub fn refresh_parse_with(
+        &mut self,
+        parsed: &ParseResult,
+        mode: HashMode,
+    ) -> Result<RefreshReport> {
+        let diff = self.diff_parse_with(parsed, mode)?;
+        let rewrote_rows = self.source_hash(&parsed.path)?.as_ref() != Some(&parsed.source_hash);
+        if rewrote_rows {
+            self.upsert_parse(parsed)?;
+        }
+        debug!(
+            path = %parsed.path,
+            changed = diff.changes.len(),
+            rewrote_rows,
+            "differential scan complete"
+        );
+        Ok(RefreshReport { diff, rewrote_rows })
+    }
+
+    /// Recompute the structural Merkle tree for `path` straight from the
+    /// cached rows and compare it against what is stored.
+    ///
+    /// \(H_{node}\) depends only on node kinds and child hashes, both of
+    /// which the cache holds, so the whole roll-up -- including
+    /// `files.root_hash` -- is verifiable without re-reading the source.
+    pub fn verify_merkle(&self, path: &str) -> Result<MerkleReport> {
+        let tree = self.cached_tree(path)?;
+        let stored_root_hash = self.root_hash(path)?;
+        let mut mismatched_node_ids = Vec::new();
+        let recomputed_root_hash = tree
+            .as_ref()
+            .map(|root| recompute_structural(root, &mut mismatched_node_ids));
+        mismatched_node_ids.sort_unstable();
+        Ok(MerkleReport {
+            path: path.to_string(),
+            node_count: tree.as_ref().map(HashedNode::node_count).unwrap_or(0),
+            stored_root_hash,
+            recomputed_root_hash,
+            mismatched_node_ids,
+        })
+    }
+
     /// Mask obvious credential-like literals with deterministic `#CRED_*` tokens.
     pub fn mask_secrets(source: &str) -> String {
         let re = credential_regex();
@@ -397,6 +575,102 @@ impl AstCache {
     }
 }
 
+/// Outcome of [`AstCache::refresh_parse`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RefreshReport {
+    /// The subtrees that must be re-analyzed.
+    pub diff: CacheDiff,
+    /// Whether the cached rows were rewritten (i.e. the source text changed).
+    pub rewrote_rows: bool,
+}
+
+/// Outcome of [`AstCache::verify_merkle`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MerkleReport {
+    pub path: String,
+    pub node_count: usize,
+    pub stored_root_hash: Option<NodeHash>,
+    /// The root hash recomputed bottom-up from the cached rows.
+    pub recomputed_root_hash: Option<NodeHash>,
+    /// Nodes whose stored hash disagrees with the recomputed one.
+    pub mismatched_node_ids: Vec<u64>,
+}
+
+impl MerkleReport {
+    /// True when every stored hash, including the file root hash, matches
+    /// the value recomputed from the cached tree.
+    pub fn is_consistent(&self) -> bool {
+        self.mismatched_node_ids.is_empty()
+            && self.recomputed_root_hash.is_some()
+            && self.recomputed_root_hash == self.stored_root_hash
+    }
+}
+
+/// Recompute a subtree's structural hashes bottom-up, recording every node
+/// whose stored hash disagrees with the recomputed value.
+fn recompute_structural(node: &HashedNode, mismatched: &mut Vec<u64>) -> NodeHash {
+    let mut child_hashes = Vec::with_capacity(node.children.len());
+    for child in &node.children {
+        let hash = recompute_structural(child, mismatched);
+        if !is_formatting_only_kind(&child.kind) {
+            child_hashes.push(hash);
+        }
+    }
+    let refs: Vec<&NodeHash> = child_hashes.iter().collect();
+    let recomputed = structural_hash(&node.kind, &refs);
+    if recomputed != node.hash {
+        mismatched.push(node.node_id);
+    }
+    recomputed
+}
+
+/// Rebuild a tree from flat [`CachedNode`] rows.
+///
+/// Node ids are assigned in preorder by the parser, so sorting each child
+/// list by `node_id` restores source order.
+fn assemble_tree(rows: Vec<CachedNode>, root_id: u64) -> Option<HashedNode> {
+    let mut children_by_parent: HashMap<u64, Vec<u64>> = HashMap::new();
+    let mut by_id: HashMap<u64, CachedNode> = HashMap::with_capacity(rows.len());
+    for row in rows {
+        if let Some(parent) = row.parent_node_id {
+            children_by_parent
+                .entry(parent)
+                .or_default()
+                .push(row.node_id);
+        }
+        by_id.insert(row.node_id, row);
+    }
+    for children in children_by_parent.values_mut() {
+        children.sort_unstable();
+    }
+    build_hashed_node(root_id, &by_id, &children_by_parent)
+}
+
+fn build_hashed_node(
+    node_id: u64,
+    by_id: &HashMap<u64, CachedNode>,
+    children_by_parent: &HashMap<u64, Vec<u64>>,
+) -> Option<HashedNode> {
+    let row = by_id.get(&node_id)?;
+    let children = children_by_parent
+        .get(&node_id)
+        .map(|ids| {
+            ids.iter()
+                .filter_map(|id| build_hashed_node(*id, by_id, children_by_parent))
+                .collect()
+        })
+        .unwrap_or_default();
+    Some(HashedNode {
+        node_id: row.node_id,
+        kind: row.kind.clone(),
+        start_byte: row.start_byte,
+        end_byte: row.end_byte,
+        hash: row.hash.clone(),
+        content_hash: row.content_hash.clone(),
+        children,
+    })
+}
+
 /// A single AST node row as returned by [`AstCache::subtree`] / [`AstCache::ancestors`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CachedNode {
@@ -405,7 +679,10 @@ pub struct CachedNode {
     pub kind: String,
     pub start_byte: usize,
     pub end_byte: usize,
+    /// Structural hash \(H_{node}\).
     pub hash: NodeHash,
+    /// Structural hash refined with leaf token text (CACHE-202).
+    pub content_hash: NodeHash,
     pub named: bool,
     /// Distance from the query's anchor node (0 = the anchor itself).
     pub depth: i64,
@@ -419,8 +696,9 @@ fn row_to_cached_node(row: &rusqlite::Row<'_>) -> rusqlite::Result<CachedNode> {
         start_byte: row.get::<_, i64>(3)? as usize,
         end_byte: row.get::<_, i64>(4)? as usize,
         hash: NodeHash(row.get(5)?),
-        named: row.get::<_, i64>(6)? != 0,
-        depth: row.get(7)?,
+        content_hash: NodeHash(row.get(6)?),
+        named: row.get::<_, i64>(7)? != 0,
+        depth: row.get(8)?,
     })
 }
 
@@ -443,6 +721,7 @@ fn insert_node(
         node.start_byte as i64,
         node.end_byte as i64,
         node.hash.as_str(),
+        node.content_hash.as_str(),
         node.named as i64
     ])?;
     let surrogate_id = tx.last_insert_rowid();
@@ -484,33 +763,37 @@ mod tests {
     use std::time::Instant;
     use symbotree_core::{Language, NodeHash};
 
+    /// Build a node with genuinely Merkle-consistent hashes, exactly as the
+    /// parser would produce them (`text` is the leaf token text, `None` for
+    /// interior nodes).
+    fn node(
+        id: u64,
+        kind: &str,
+        span: (usize, usize),
+        text: Option<&str>,
+        children: Vec<AstNode>,
+    ) -> AstNode {
+        let mut node = AstNode {
+            id,
+            kind: kind.into(),
+            start_byte: span.0,
+            end_byte: span.1,
+            start_row: 0,
+            start_column: span.0,
+            end_row: 0,
+            end_column: span.1,
+            named: true,
+            children,
+            hash: NodeHash::default(),
+            content_hash: NodeHash::default(),
+        };
+        symbotree_core::rehash_node(&mut node, text);
+        node
+    }
+
     fn sample_parse() -> ParseResult {
-        let child = AstNode {
-            id: 1,
-            kind: "identifier".into(),
-            start_byte: 4,
-            end_byte: 7,
-            start_row: 0,
-            start_column: 4,
-            end_row: 0,
-            end_column: 7,
-            named: true,
-            children: vec![],
-            hash: NodeHash::from_bytes(b"identifier"),
-        };
-        let root = AstNode {
-            id: 0,
-            kind: "module".into(),
-            start_byte: 0,
-            end_byte: 10,
-            start_row: 0,
-            start_column: 0,
-            end_row: 0,
-            end_column: 10,
-            named: true,
-            children: vec![child],
-            hash: NodeHash::from_bytes(b"module"),
-        };
+        let child = node(1, "identifier", (4, 7), Some("abc"), vec![]);
+        let root = node(0, "module", (0, 10), None, vec![child]);
         ParseResult {
             path: "sample.py".into(),
             language: Language::Python,
@@ -527,56 +810,29 @@ mod tests {
     fn synthetic_ast(target_count: usize) -> AstNode {
         let width = (target_count as f64).sqrt().ceil() as u64;
         let mut next_id = 1u64;
-        let mut root = AstNode {
-            id: 0,
-            kind: "module".into(),
-            start_byte: 0,
-            end_byte: 0,
-            start_row: 0,
-            start_column: 0,
-            end_row: 0,
-            end_column: 0,
-            named: true,
-            children: Vec::new(),
-            hash: NodeHash::from_bytes(b"synthetic_root"),
-        };
+        let mut root = node(0, "module", (0, 0), None, Vec::new());
         'outer: for _ in 0..width {
-            let mut mid = AstNode {
-                id: next_id,
-                kind: "block".into(),
-                start_byte: 0,
-                end_byte: 0,
-                start_row: 0,
-                start_column: 0,
-                end_row: 0,
-                end_column: 0,
-                named: true,
-                children: Vec::new(),
-                hash: NodeHash::from_bytes(format!("mid-{next_id}").as_bytes()),
-            };
+            let mut mid = node(next_id, "block", (0, 0), None, Vec::new());
             next_id += 1;
             for _ in 0..width {
-                mid.children.push(AstNode {
-                    id: next_id,
-                    kind: "identifier".into(),
-                    start_byte: next_id as usize,
-                    end_byte: next_id as usize + 1,
-                    start_row: 0,
-                    start_column: 0,
-                    end_row: 0,
-                    end_column: 0,
-                    named: true,
-                    children: Vec::new(),
-                    hash: NodeHash::from_bytes(format!("leaf-{next_id}").as_bytes()),
-                });
+                mid.children.push(node(
+                    next_id,
+                    "identifier",
+                    (next_id as usize, next_id as usize + 1),
+                    Some(&format!("leaf-{next_id}")),
+                    Vec::new(),
+                ));
                 next_id += 1;
                 if (next_id as usize) > target_count {
+                    symbotree_core::rehash_node(&mut mid, None);
                     root.children.push(mid);
                     break 'outer;
                 }
             }
+            symbotree_core::rehash_node(&mut mid, None);
             root.children.push(mid);
         }
+        symbotree_core::rehash_node(&mut root, None);
         root
     }
 
@@ -781,6 +1037,155 @@ mod tests {
             "10k-node insert took {insert_elapsed:?} (budget: {INSERT_BUDGET:?}, generous CI slack; \
              insertion is not the timed operation in the DoD)"
         );
+    }
+
+    // --- CACHE-202: hash persistence, migration, Merkle verification ------
+
+    /// The pre-CACHE-202 shape of the two tables that gained hash columns.
+    const V2_TABLES: &str = r#"
+    CREATE TABLE files (
+        path TEXT PRIMARY KEY,
+        language TEXT NOT NULL,
+        source_hash TEXT NOT NULL,
+        root_hash TEXT NOT NULL,
+        node_count INTEGER NOT NULL,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE nodes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        path TEXT NOT NULL,
+        node_id INTEGER NOT NULL,
+        parent_node_id INTEGER,
+        kind TEXT NOT NULL,
+        start_byte INTEGER NOT NULL,
+        end_byte INTEGER NOT NULL,
+        hash TEXT NOT NULL,
+        named INTEGER NOT NULL,
+        FOREIGN KEY(path) REFERENCES files(path) ON DELETE CASCADE
+    );
+    "#;
+
+    #[test]
+    fn opening_a_v2_database_adds_the_content_hash_columns_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("legacy.db");
+        {
+            let conn = Connection::open(&db_path).unwrap();
+            conn.execute_batch(V2_TABLES).unwrap();
+            conn.execute(
+                "INSERT INTO files (path, language, source_hash, root_hash, node_count)
+                 VALUES ('legacy.py', 'python', 'src', 'root', 1)",
+                [],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO nodes (path, node_id, parent_node_id, kind, start_byte, end_byte, hash, named)
+                 VALUES ('legacy.py', 0, NULL, 'module', 0, 1, 'root', 1)",
+                [],
+            )
+            .unwrap();
+        }
+
+        let cache = AstCache::open(db_path.to_str().unwrap()).unwrap();
+        cache.validate_schema().unwrap();
+        assert_eq!(cache.schema_version().unwrap(), Some(SCHEMA_VERSION));
+        // Pre-existing rows keep their structural hash and get an empty
+        // content hash, which never matches a fresh parse -- so the first
+        // scan after an upgrade simply refreshes the file.
+        assert_eq!(cache.root_hash("legacy.py").unwrap().unwrap().0, "root");
+        assert_eq!(cache.content_root_hash("legacy.py").unwrap().unwrap().0, "");
+        let tree = cache.cached_tree("legacy.py").unwrap().unwrap();
+        assert_eq!(tree.kind, "module");
+        assert_eq!(tree.content_hash.0, "");
+    }
+
+    #[test]
+    fn merkle_tree_is_recomputable_from_cached_rows_and_detects_tampering() {
+        let mut cache = AstCache::open_in_memory().unwrap();
+        let parsed = sample_parse();
+        cache.upsert_parse(&parsed).unwrap();
+
+        let report = cache.verify_merkle("sample.py").unwrap();
+        assert!(report.is_consistent(), "{report:?}");
+        assert_eq!(report.recomputed_root_hash.unwrap(), parsed.root.hash);
+
+        // Corrupt a single leaf hash. Recomputation is bottom-up from node
+        // kinds, so it pinpoints exactly the corrupted row rather than
+        // smearing the mismatch over its ancestors.
+        cache
+            .conn
+            .execute(
+                "UPDATE nodes SET hash = 'deadbeef' WHERE path = 'sample.py' AND node_id = 1",
+                [],
+            )
+            .unwrap();
+        let report = cache.verify_merkle("sample.py").unwrap();
+        assert!(!report.is_consistent());
+        assert_eq!(report.mismatched_node_ids, vec![1]);
+
+        // A stale file-level root hash is caught as well.
+        cache
+            .conn
+            .execute(
+                "UPDATE files SET root_hash = 'deadbeef' WHERE path = 'sample.py'",
+                [],
+            )
+            .unwrap();
+        let report = cache.verify_merkle("sample.py").unwrap();
+        assert!(!report.is_consistent());
+        assert_ne!(report.recomputed_root_hash, report.stored_root_hash);
+    }
+
+    #[test]
+    fn verify_merkle_on_an_unknown_path_is_not_consistent() {
+        let cache = AstCache::open_in_memory().unwrap();
+        let report = cache.verify_merkle("never-seen.py").unwrap();
+        assert!(!report.is_consistent());
+        assert_eq!(report.node_count, 0);
+    }
+
+    #[test]
+    fn diff_against_a_reordered_sibling_leaves_the_untouched_branch_cached() {
+        let mut cache = AstCache::open_in_memory().unwrap();
+        let mut parsed = sample_parse();
+        parsed.root = node(
+            0,
+            "module",
+            (0, 20),
+            None,
+            vec![
+                node(1, "expression_statement", (0, 5), Some("alpha"), vec![]),
+                node(2, "expression_statement", (6, 11), Some("beta"), vec![]),
+            ],
+        );
+        parsed.node_count = 3;
+        cache.upsert_parse(&parsed).unwrap();
+
+        // Insert a new statement between the two existing ones.
+        let mut edited = parsed.clone();
+        edited.root = node(
+            0,
+            "module",
+            (0, 30),
+            None,
+            vec![
+                node(1, "expression_statement", (0, 5), Some("alpha"), vec![]),
+                node(2, "expression_statement", (6, 12), Some("gamma"), vec![]),
+                node(3, "expression_statement", (13, 18), Some("beta"), vec![]),
+            ],
+        );
+        edited.node_count = 4;
+        edited.source_hash = NodeHash::from_bytes(b"edited-source");
+
+        let diff = cache.diff_parse(&edited).unwrap();
+        assert_eq!(diff.changes.len(), 1);
+        assert_eq!(diff.changes[0].change, ChangeKind::Added);
+        assert_eq!(diff.changes[0].node_id, Some(2));
+        // Both pre-existing statements are still reusable from cache.
+        assert!(diff.unchanged_subtree_roots.contains(&1));
+        assert!(diff.unchanged_subtree_roots.contains(&3));
+        // Only the root's hash has to be recomputed.
+        assert_eq!(diff.invalidated_node_ids, vec![0]);
     }
 
     #[test]

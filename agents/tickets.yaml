@@ -136,8 +136,43 @@ phases:
         title: Structural Hashing & Granular Cache Invalidation
         epic: CACHE-200
         priority: 13
-        status: partial
-        paths: [crates/symbotree-cache/]
+        status: implemented
+        paths:
+          [
+            crates/symbotree-core/src/hash.rs,
+            crates/symbotree-cache/src/diff.rs,
+            crates/symbotree-cache/tests/differential_scan.rs,
+            samples/diff/,
+            python/symbotree_orchestrator/symbotree_orchestrator/differential_scan.py,
+          ]
+        notes: >
+          H_node is now a pure function of node kind plus the ordered child
+          hashes: byte offsets, positions and token text are excluded, and
+          comment nodes are dropped from their parent's roll-up, so
+          reformatting, comment edits and renames leave the hash untouched.
+          A second content hash (same recursion plus verbatim leaf-token
+          text) is a strict refinement used as the default invalidation key,
+          because a shape-only key would silently treat every rename and
+          literal edit as a cache hit. Both are persisted (schema v3:
+          nodes.content_hash, files.content_root_hash, with an in-place
+          ALTER TABLE migration from v2). AstCache::diff_parse rebuilds the
+          cached tree through CACHE-201's recursive subtree CTE and reports
+          only subtrees where H_current != H_cached, anchoring child
+          alignment on hash-equal siblings so insertions/deletions never
+          drag untouched siblings into the report; refresh_parse adds
+          write-back (skipped for byte-identical source) and verify_merkle
+          recomputes the structural roll-up from cached rows alone. Exposed
+          via `symbotree diff [--refresh] [--structural]` and an async
+          LangGraph differential-scan node that fans batches out across
+          concurrent subprocesses. Fixed a latent PARSER-102 bug where
+          injected #MACRO nodes reused Tree-sitter node ids, colliding with
+          the cache's UNIQUE(path, node_id) index. Tests cover the docx
+          differential test (samples/diff/file_A.cpp vs a formatting-only
+          variant -> identical root H_node), comment/rename edits leaving
+          sibling subtrees cached, and a leaf change propagating to
+          root_hash while sibling hashes hold. cargo fmt --check / clippy
+          --workspace --all-targets -D warnings / test --workspace, ruff and
+          pytest all pass.
       - id: CACHE-203
         title: Local Secret Masking & Zero-Trust Anonymization
         epic: CACHE-200

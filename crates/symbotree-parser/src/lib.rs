@@ -11,7 +11,9 @@ use cpp_preprocessor::{
     contains_error_or_missing, inject_macro_nodes, sanitize_source, scan_preprocessor_directives,
     strip_preproc_and_error_nodes,
 };
-use symbotree_core::{AstNode, Language, NodeHash, ParseResult};
+use symbotree_core::{
+    content_hash_of, structural_hash_of, AstNode, Language, NodeHash, ParseResult,
+};
 use tracing::debug;
 use tree_sitter::{Node, Parser};
 
@@ -41,31 +43,33 @@ fn language_grammar(language: Language) -> Result<tree_sitter::Language> {
     }
 }
 
-fn convert_node(node: Node<'_>, next_id: &mut u64) -> AstNode {
+/// Convert a Tree-sitter node into an [`AstNode`], computing its CACHE-202
+/// hashes bottom-up.
+///
+/// Byte offsets and positions are retained on the node (decoder surgery
+/// needs them) but deliberately kept *out* of both hashes, so reformatting a
+/// file shifts offsets without busting the cache. Leaf tokens contribute
+/// their verbatim text to the content hash only; see [`symbotree_core::hash`].
+fn convert_node(node: Node<'_>, source: &str, next_id: &mut u64) -> AstNode {
     let id = *next_id;
     *next_id += 1;
 
     let mut children = Vec::new();
     let mut cursor = node.walk();
     for child in node.children(&mut cursor) {
-        children.push(convert_node(child, next_id));
+        children.push(convert_node(child, source, next_id));
     }
 
-    let structural = format!(
-        "{}:{}:{}:{}",
-        node.kind(),
-        node.start_byte(),
-        node.end_byte(),
-        children
-            .iter()
-            .map(|c| c.hash.as_str())
-            .collect::<Vec<_>>()
-            .join(",")
-    );
+    let kind = node.kind();
+    let token_text = if children.is_empty() {
+        source.get(node.start_byte()..node.end_byte())
+    } else {
+        None
+    };
 
     AstNode {
         id,
-        kind: node.kind().to_string(),
+        kind: kind.to_string(),
         start_byte: node.start_byte(),
         end_byte: node.end_byte(),
         start_row: node.start_position().row,
@@ -73,8 +77,24 @@ fn convert_node(node: Node<'_>, next_id: &mut u64) -> AstNode {
         end_row: node.end_position().row,
         end_column: node.end_position().column,
         named: node.is_named(),
-        hash: NodeHash::from_bytes(structural.as_bytes()),
+        hash: structural_hash_of(kind, &children),
+        content_hash: content_hash_of(kind, token_text, &children),
         children,
+    }
+}
+
+/// Renumber a tree's node ids in preorder starting at 0.
+///
+/// Every consumer (notably the SQLite cache's `UNIQUE(path, node_id)`
+/// index and its recursive CTEs) assumes ids are unique per file and
+/// ascending in source order. Trees assembled from more than one pass -- the
+/// C/C++ preprocessor path splices `#MACRO` nodes into a tree Tree-sitter
+/// already numbered -- must be renumbered before they are published.
+fn assign_preorder_ids(node: &mut AstNode, next_id: &mut u64) {
+    node.id = *next_id;
+    *next_id += 1;
+    for child in &mut node.children {
+        assign_preorder_ids(child, next_id);
     }
 }
 
@@ -94,19 +114,19 @@ fn parse_tree_sitter_root(source: &str, language: Language) -> Result<AstNode> {
     let tree = parser.parse(source, None).ok_or(ParseError::EmptyTree)?;
 
     let mut next_id = 0u64;
-    Ok(convert_node(tree.root_node(), &mut next_id))
+    Ok(convert_node(tree.root_node(), source, &mut next_id))
 }
 
 /// Parse C/C++ with preprocessor directives treated as extras (`#MACRO` bounds).
 fn parse_cpp_with_extras(path: &str, source: &str) -> Result<ParseResult> {
     let macro_bounds = scan_preprocessor_directives(source);
     let sanitized = sanitize_source(source, &macro_bounds);
-    let mut next_id = 0u64;
 
     let raw_root = parse_tree_sitter_root(&sanitized, Language::Cpp)?;
-    let mut root = strip_preproc_and_error_nodes(raw_root)
+    let mut root = strip_preproc_and_error_nodes(raw_root, source)
         .ok_or_else(|| anyhow!("C/C++ parse produced only preprocessor/error nodes"))?;
-    root = inject_macro_nodes(root, &macro_bounds, source, &mut next_id);
+    root = inject_macro_nodes(root, &macro_bounds, source);
+    assign_preorder_ids(&mut root, &mut 0);
 
     if contains_error_or_missing(&root) {
         tracing::warn!(
@@ -378,6 +398,160 @@ mod tests {
         let after = nodes_after_byte(&with.root, last_macro_end);
         assert!(after.iter().any(|kind| kind == "function_definition"));
         assert!(macro_node_count(&with) >= 1);
+    }
+
+    // --- CACHE-202: structural hashing invariants -------------------------
+
+    /// A C++ translation unit and a reformatted variant of it: only
+    /// whitespace, indentation and line breaks differ.
+    const CPP_ORIGINAL: &str = "#include <cstdio>\n\
+int add(int a, int b) {\n    return a + b;\n}\n\
+int main() {\n    return add(1, 2);\n}\n";
+    const CPP_REFORMATTED: &str = "#include <cstdio>\n\n\n\
+int   add(int a,\n        int b)\n{\n\n        return a   +   b;\n\n}\n\n\
+int main()\n{\n\treturn add(1,\t2);\n}\n";
+
+    fn collect_hashes(node: &AstNode, out: &mut Vec<(String, NodeHash)>) {
+        out.push((node.kind.clone(), node.hash.clone()));
+        for child in &node.children {
+            collect_hashes(child, out);
+        }
+    }
+
+    fn node_ids(node: &AstNode, out: &mut Vec<u64>) {
+        out.push(node.id);
+        for child in &node.children {
+            node_ids(child, out);
+        }
+    }
+
+    #[test]
+    fn whitespace_only_changes_preserve_every_hash() {
+        let original = parse_source("file_a.cpp", CPP_ORIGINAL, Language::Cpp).unwrap();
+        let reformatted = parse_source("file_a.cpp", CPP_REFORMATTED, Language::Cpp).unwrap();
+
+        assert_ne!(
+            original.source_hash, reformatted.source_hash,
+            "the two sources must genuinely differ byte-wise"
+        );
+        assert_eq!(original.root.hash, reformatted.root.hash);
+        assert_eq!(original.root.content_hash, reformatted.root.content_hash);
+        assert_eq!(original.node_count, reformatted.node_count);
+
+        let (mut before, mut after) = (Vec::new(), Vec::new());
+        collect_hashes(&original.root, &mut before);
+        collect_hashes(&reformatted.root, &mut after);
+        assert_eq!(before, after);
+    }
+
+    #[test]
+    fn comment_only_changes_preserve_enclosing_hashes() {
+        let with_comments = "#include <cstdio>\n\
+// a leading explanation\n\
+int add(int a, int b) {\n    /* inline note */\n    return a + b;\n}\n\
+int main() {\n    return add(1, 2);\n}\n";
+        let original = parse_source("file_a.cpp", CPP_ORIGINAL, Language::Cpp).unwrap();
+        let commented = parse_source("file_a.cpp", with_comments, Language::Cpp).unwrap();
+
+        assert!(commented.node_count > original.node_count);
+        assert_eq!(original.root.hash, commented.root.hash);
+        assert_eq!(original.root.content_hash, commented.root.content_hash);
+    }
+
+    #[test]
+    fn variable_rename_preserves_structural_hash_but_not_content_hash() {
+        let renamed = CPP_ORIGINAL
+            .replace("int b", "int renamed")
+            .replace("return a + b;", "return a + renamed;");
+        let original = parse_source("file_a.cpp", CPP_ORIGINAL, Language::Cpp).unwrap();
+        let renamed = parse_source("file_a.cpp", &renamed, Language::Cpp).unwrap();
+
+        assert_eq!(
+            original.root.hash, renamed.root.hash,
+            "a rename does not change the AST shape"
+        );
+        assert_ne!(
+            original.root.content_hash, renamed.root.content_hash,
+            "a rename must still be detectable for invalidation purposes"
+        );
+    }
+
+    #[test]
+    fn structural_leaf_change_propagates_to_the_root_only_through_its_ancestors() {
+        // `return a + b;` -> `return a + b * 2;`: a strictly local change
+        // inside `add`, leaving `main` untouched.
+        let modified = CPP_ORIGINAL.replace("return a + b;", "return a + b * 2;");
+        let original = parse_source("file_a.cpp", CPP_ORIGINAL, Language::Cpp).unwrap();
+        let modified = parse_source("file_a.cpp", &modified, Language::Cpp).unwrap();
+
+        assert_ne!(original.root.hash, modified.root.hash);
+
+        let functions = |result: &ParseResult| -> Vec<AstNode> {
+            result
+                .root
+                .children
+                .iter()
+                .filter(|c| c.kind == "function_definition")
+                .cloned()
+                .collect()
+        };
+        let before = functions(&original);
+        let after = functions(&modified);
+        assert_eq!(before.len(), 2, "expected `add` and `main`");
+        assert_ne!(before[0].hash, after[0].hash, "`add` changed shape");
+        assert_eq!(
+            before[1].hash, after[1].hash,
+            "the sibling `main` subtree must keep its hash"
+        );
+        assert_eq!(before[1].content_hash, after[1].content_hash);
+    }
+
+    #[test]
+    fn hashes_exclude_byte_offsets_across_identical_subtrees() {
+        // Two identical statements at different offsets must hash the same:
+        // proof that positions are not part of H_node.
+        let src = "int main() { int x = 1; int x2 = 1; }\n";
+        let result = parse_source("dup.cpp", src, Language::Cpp).unwrap();
+        let numbers: Vec<&AstNode> = descendants(&result.root)
+            .into_iter()
+            .filter(|n| n.kind == "number_literal")
+            .collect();
+        assert_eq!(numbers.len(), 2);
+        assert_ne!(numbers[0].start_byte, numbers[1].start_byte);
+        assert_eq!(numbers[0].hash, numbers[1].hash);
+        assert_eq!(numbers[0].content_hash, numbers[1].content_hash);
+    }
+
+    fn descendants(node: &AstNode) -> Vec<&AstNode> {
+        let mut out = vec![node];
+        for child in &node.children {
+            out.extend(descendants(child));
+        }
+        out
+    }
+
+    #[test]
+    fn cpp_macro_injection_yields_unique_preorder_ids() {
+        let result = parse_source(
+            "nested.hpp",
+            "#ifndef FOO_H\n#define FOO_H\nint x = 1;\n#endif\n",
+            Language::Cpp,
+        )
+        .unwrap();
+
+        let mut ids = Vec::new();
+        node_ids(&result.root, &mut ids);
+        assert_eq!(ids.len(), result.node_count);
+        let unique: std::collections::HashSet<u64> = ids.iter().copied().collect();
+        assert_eq!(
+            unique.len(),
+            ids.len(),
+            "injected #MACRO nodes must not reuse Tree-sitter node ids"
+        );
+        let mut sorted = ids.clone();
+        sorted.sort_unstable();
+        assert_eq!(sorted, (0..ids.len() as u64).collect::<Vec<_>>());
+        assert_eq!(ids, sorted, "ids must ascend in preorder/source order");
     }
 
     #[test]

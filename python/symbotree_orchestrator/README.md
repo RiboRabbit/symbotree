@@ -6,7 +6,8 @@ Plans and executes Symbotree engineering tickets from `agents/tickets.yaml`
 ## Graph
 
 ```
-load_catalog → select_next → plan_ticket → execute_ticket → dispatch_parse → verify_ticket
+load_catalog → select_next → plan_ticket → execute_ticket → dispatch_parse →
+    differential_scan → verify_ticket
                      ↑                                                            │
                      └───────────────────────── (more work) ←─────────────────────┘
                                    │
@@ -16,10 +17,18 @@ load_catalog → select_next → plan_ticket → execute_ticket → dispatch_par
 `dispatch_parse` is an async node (PARSER-103): for `PARSER-10x` tickets run
 with `--apply`, it awaits the `symbotree parse-batch` subprocess -- backed by
 the Rust `ParserWorkerPool` (`crates/symbotree-parser/src/worker_pool.rs`) --
-without blocking the graph's event loop. It is a no-op for other tickets and
-for dry runs. Because the graph now contains an async node, `run_orchestrator`
-drives it via `run_orchestrator_async`/`app.ainvoke` under the hood while
-keeping its existing synchronous call signature.
+without blocking the graph's event loop.
+
+`differential_scan` is an async node (CACHE-202): for `CACHE-20x` tickets run
+with `--apply`, it fans a fixture batch out across concurrently awaited
+`symbotree diff` subprocesses and collects the AST subtrees whose structural
+hash changed against the SQLite cache. Concurrent scans share one cache file
+safely thanks to CACHE-201's WAL + busy-timeout configuration.
+
+Both nodes are no-ops for other tickets and for dry runs. Because the graph
+contains async nodes, `run_orchestrator` drives it via
+`run_orchestrator_async`/`app.ainvoke` under the hood while keeping its
+existing synchronous call signature.
 
 ## Usage
 

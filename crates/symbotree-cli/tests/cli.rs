@@ -125,6 +125,77 @@ fn parse_batch_reports_failures_without_aborting_siblings() {
     .stdout(predicate::str::contains("\"ok\": true"));
 }
 
+/// CACHE-202: `hash` populates the cache, then `diff` reports nothing for a
+/// formatting-only rewrite of the same file and pinpoints a real edit.
+#[test]
+fn diff_reports_only_genuinely_changed_subtrees() {
+    let root = workspace_root();
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("cache.db");
+    let file = dir.path().join("file_A.cpp");
+    std::fs::copy(root.join("samples/diff/file_A.cpp"), &file).unwrap();
+
+    let mut hash = Command::cargo_bin("symbotree").unwrap();
+    hash.args([
+        "--cache",
+        db.to_str().unwrap(),
+        "hash",
+        file.to_str().unwrap(),
+    ])
+    .assert()
+    .success()
+    .stdout(predicate::str::contains("\"content_root_hash\""));
+
+    // Formatting-only rewrite: zero changed subtrees.
+    std::fs::copy(root.join("samples/diff/file_A_modified.cpp"), &file).unwrap();
+    let mut clean = Command::cargo_bin("symbotree").unwrap();
+    clean
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "diff",
+            "--refresh",
+            file.to_str().unwrap(),
+        ])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("\"changed_files\": 0"))
+        .stdout(predicate::str::contains("\"unchanged\": true"));
+
+    // Real edit: exactly one changed subtree.
+    let edited = std::fs::read_to_string(&file)
+        .unwrap()
+        .replace("return 1;", "return 7;");
+    std::fs::write(&file, edited).unwrap();
+    let mut dirty = Command::cargo_bin("symbotree").unwrap();
+    dirty
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "diff",
+            file.to_str().unwrap(),
+        ])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("\"changed_files\": 1"))
+        .stdout(predicate::str::contains("\"changed_subtrees\": 1"))
+        .stdout(predicate::str::contains("\"change\": \"modified\""));
+
+    // The same edit is invisible to a structure-only comparison.
+    let mut structural = Command::cargo_bin("symbotree").unwrap();
+    structural
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "diff",
+            "--structural",
+            file.to_str().unwrap(),
+        ])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("\"changed_files\": 0"));
+}
+
 #[test]
 fn doctor_reports_components() {
     let mut cmd = Command::cargo_bin("symbotree").unwrap();
