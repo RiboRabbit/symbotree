@@ -20,10 +20,13 @@ fn language_grammar(language: Language) -> Result<tree_sitter::Language> {
         Language::Python => Ok(tree_sitter_python::LANGUAGE.into()),
         Language::Rust => Ok(tree_sitter_rust::LANGUAGE.into()),
         Language::Javascript => Ok(tree_sitter_javascript::LANGUAGE.into()),
-        other => Err(anyhow!(
-            "grammar not bootstrapped yet for {}",
-            other.as_str()
-        )),
+        Language::Cpp => Ok(tree_sitter_cpp::LANGUAGE.into()),
+        Language::Go => Ok(tree_sitter_go::LANGUAGE.into()),
+        Language::Java => Ok(tree_sitter_java::LANGUAGE.into()),
+        Language::Kotlin => Ok(tree_sitter_kotlin_ng::LANGUAGE.into()),
+        Language::Xml => Ok(tree_sitter_xml::LANGUAGE_XML.into()),
+        Language::Sql => Ok(tree_sitter_sequel::LANGUAGE.into()),
+        Language::Unknown => Err(anyhow!("cannot load grammar for unknown language")),
     }
 }
 
@@ -114,6 +117,34 @@ pub fn parse_file(path: &str) -> Result<ParseResult> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
+
+    fn workspace_root() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .canonicalize()
+            .expect("workspace root")
+    }
+
+    fn assert_parse_fixture(relative: &str, expected_root: &str) {
+        let path = workspace_root().join(relative);
+        let path_str = path.to_str().expect("utf-8 path");
+        let result = parse_file(path_str).unwrap_or_else(|e| {
+            panic!("failed to parse fixture {path_str}: {e:#}");
+        });
+        assert!(
+            result.node_count > 1,
+            "expected multiple nodes for {path_str}, got {}",
+            result.node_count
+        );
+        assert_eq!(
+            result.root.kind, expected_root,
+            "unexpected root kind for {path_str}"
+        );
+        assert_eq!(result.root.start_byte, 0);
+        assert!(result.root.end_byte > 0);
+        assert_eq!(result.path, path_str);
+    }
 
     #[test]
     fn parses_python_function() {
@@ -130,5 +161,123 @@ mod tests {
         let result = parse_source("main.rs", src, Language::Rust).unwrap();
         assert_eq!(result.root.kind, "source_file");
         assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_javascript_function() {
+        let src = "function add(a, b) { return a + b; }\n";
+        let result = parse_source("add.js", src, Language::Javascript).unwrap();
+        assert_eq!(result.root.kind, "program");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_cpp_main() {
+        let src = "#include <iostream>\nint main() { return 0; }\n";
+        let result = parse_source("main.cpp", src, Language::Cpp).unwrap();
+        assert_eq!(result.root.kind, "translation_unit");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_go_package() {
+        let src = "package main\n\nfunc main() {}\n";
+        let result = parse_source("main.go", src, Language::Go).unwrap();
+        assert_eq!(result.root.kind, "source_file");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_java_class() {
+        let src = "public class Hello { public static void main(String[] args) {} }\n";
+        let result = parse_source("Hello.java", src, Language::Java).unwrap();
+        assert_eq!(result.root.kind, "program");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_kotlin_main() {
+        let src = "fun main() { println(\"hi\") }\n";
+        let result = parse_source("main.kt", src, Language::Kotlin).unwrap();
+        assert_eq!(result.root.kind, "source_file");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_xml_document() {
+        let src = r#"<?xml version="1.0"?><root><item/></root>"#;
+        let result = parse_source("doc.xml", src, Language::Xml).unwrap();
+        assert_eq!(result.root.kind, "document");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_sql_select() {
+        let src = "SELECT id FROM users WHERE active = true;\n";
+        let result = parse_source("query.sql", src, Language::Sql).unwrap();
+        assert_eq!(result.root.kind, "program");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn fixture_python() {
+        assert_parse_fixture("samples/hello/hello.py", "module");
+    }
+
+    #[test]
+    fn fixture_rust() {
+        assert_parse_fixture("samples/hello/hello.rs", "source_file");
+    }
+
+    #[test]
+    fn fixture_javascript() {
+        assert_parse_fixture("samples/hello/hello.js", "program");
+    }
+
+    #[test]
+    fn fixture_cpp() {
+        assert_parse_fixture("samples/hello/hello.cpp", "translation_unit");
+    }
+
+    #[test]
+    fn fixture_go() {
+        assert_parse_fixture("samples/hello/hello.go", "source_file");
+    }
+
+    #[test]
+    fn fixture_java() {
+        assert_parse_fixture("samples/hello/Hello.java", "program");
+    }
+
+    #[test]
+    fn fixture_kotlin() {
+        assert_parse_fixture("samples/hello/hello.kt", "source_file");
+    }
+
+    #[test]
+    fn fixture_xml() {
+        assert_parse_fixture("samples/hello/hello.xml", "document");
+    }
+
+    #[test]
+    fn fixture_sql() {
+        assert_parse_fixture("samples/hello/query.sql", "program");
+    }
+
+    #[test]
+    fn language_from_path_matches_fixture_extensions() {
+        let root = workspace_root();
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.py").to_str().unwrap()),
+            Language::Python
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.go").to_str().unwrap()),
+            Language::Go
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/query.sql").to_str().unwrap()),
+            Language::Sql
+        );
     }
 }

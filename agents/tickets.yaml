@@ -64,7 +64,12 @@ phases:
         epic: PARSER-100
         priority: 9
         status: partial
-        paths: [crates/symbotree-parser/]
+        paths: [crates/symbotree-parser/, samples/hello/]
+        notes: >
+          All nine target languages parse via maintained grammar crates.
+          Kotlin uses tree-sitter-kotlin-ng (fwcd tree-sitter-kotlin incompatible
+          with tree-sitter 0.24). SQL uses tree-sitter-sequel (tree-sitter-sql
+          0.0.2 unmaintained). Go pinned to tree-sitter-go 0.23 for 0.24 ABI.
       - id: PARSER-102
         title: C/C++ Preprocessor Macro Handling via extras
         epic: PARSER-100
