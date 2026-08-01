@@ -40,7 +40,9 @@ use symbotree_parser::{
     map_cross_language_boundaries, parse_masked_source, parse_source, AsgParseUnit,
     ParserWorkerPool, WorkerPoolConfig,
 };
-use symbotree_quant::{translate_python_to_cpp, TranslateOptions};
+use symbotree_quant::{
+    generate_execution_module_from_python, translate_python_to_cpp, ModuleOptions, TranslateOptions,
+};
 use symbotree_sast::{
     audit_package_update, findings_to_sarif, plan_remediations, scan_changed_subtrees,
     vulnerability_scan_cleared, AdmissionDecision, SastFinding, SupplyChainAuditOptions,
@@ -233,6 +235,27 @@ enum Commands {
         /// Run Black-Scholes (or equivalent) mathematical equivalence checks
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         validate_math: bool,
+    },
+    /// Low-latency C++ execution module generation (QUANT-902): drive the
+    /// Local AST Surgery Decoder over a QUANT-901 translation, emit
+    /// locality-/branch-optimized native kernels, compile with g++ -O3, and
+    /// optionally benchmark ≥10× vs the Python baseline.
+    GenerateModule {
+        /// Paths to Python quant research scripts
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Persist module AST hashes into the SQLite `execution_modules` table
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        cache_write: bool,
+        /// Write generated module C++ next to each input as `<stem>.module.cpp`
+        #[arg(long)]
+        write: bool,
+        /// Run Python-vs-C++ latency benchmark (DoD ≥10×)
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        benchmark: bool,
+        /// Directory for linked native binaries (defaults to a temp path)
+        #[arg(long)]
+        binary_dir: Option<PathBuf>,
     },
     /// Mask credentials at the local parser boundary and audit the outbound
     /// payload for leaks (CACHE-203)
@@ -551,6 +574,7 @@ fn command_name(command: &Commands) -> &'static str {
         Commands::SupplyAudit { .. } => "supply-audit",
         Commands::VulnPatch { .. } => "vuln-patch",
         Commands::Translate { .. } => "translate",
+        Commands::GenerateModule { .. } => "generate-module",
         Commands::Mask { .. } => "mask",
         Commands::Asg { .. } => "asg",
         Commands::Stream { .. } => "stream",
@@ -959,6 +983,137 @@ fn run_vuln_patch(
     }
 
     if failures != 0 || surgery_failures != 0 {
+        std::process::exit(ExitCode::SurgeryError as i32);
+    }
+    Ok(())
+}
+
+/// QUANT-902: Decoder-emitted low-latency C++ execution modules.
+fn run_generate_module(
+    cli: &Cli,
+    files: &[PathBuf],
+    cache_write: bool,
+    write: bool,
+    benchmark: bool,
+    binary_dir: Option<PathBuf>,
+) -> Result<()> {
+    let db = cache_path(cli);
+    ensure_parent(&db)?;
+    let mut cache = AstCache::open(db.to_str().unwrap_or(".symbotree/cache.db"))?;
+
+    let mut results = Vec::new();
+    let mut failures = 0usize;
+
+    for file in files {
+        let path = file.to_str().unwrap_or_default().to_string();
+        if !path.ends_with(".py") {
+            failures += 1;
+            results.push(serde_json::json!({
+                "path": path,
+                "ok": false,
+                "error": "QUANT-902 generate-module expects a Python (.py) research script",
+            }));
+            continue;
+        }
+        let source = match std::fs::read_to_string(file) {
+            Ok(s) => s,
+            Err(err) => {
+                failures += 1;
+                results.push(serde_json::json!({
+                    "path": path,
+                    "ok": false,
+                    "error": format!("read failed: {err}"),
+                }));
+                continue;
+            }
+        };
+
+        let translate_options = TranslateOptions {
+            cache_write,
+            validate_math: false,
+            cpp_path: None,
+        };
+        let module_options = ModuleOptions {
+            cache_write,
+            benchmark,
+            binary_dir: binary_dir.clone(),
+            ..ModuleOptions::default()
+        };
+
+        match generate_execution_module_from_python(
+            &path,
+            &source,
+            &mut cache,
+            &translate_options,
+            &module_options,
+        ) {
+            Ok(report) => {
+                if write {
+                    let out = PathBuf::from(&report.module_path);
+                    if let Some(parent) = out.parent() {
+                        std::fs::create_dir_all(parent).ok();
+                    }
+                    std::fs::write(&out, &report.module_source)
+                        .with_context(|| format!("writing {}", out.display()))?;
+                }
+                if !report.ok {
+                    failures += 1;
+                }
+                results.push(serde_json::to_value(&report)?);
+            }
+            Err(err) => {
+                failures += 1;
+                tracing::error!(path = %path, error = %err, "generate-module failed");
+                results.push(serde_json::json!({
+                    "path": path,
+                    "ok": false,
+                    "error": err.to_string(),
+                }));
+            }
+        }
+    }
+
+    match cli.format {
+        OutputFormat::Json => {
+            let payload = serde_json::json!({
+                "files": files.len(),
+                "failed": failures,
+                "cache_write": cache_write,
+                "benchmark": benchmark,
+                "results": results,
+            });
+            println!("{}", serde_json::to_string_pretty(&payload)?);
+        }
+        OutputFormat::Text => {
+            println!(
+                "generate-module {} files (failed={failures}, benchmark={benchmark})",
+                files.len()
+            );
+            for result in &results {
+                if let Some(path) = result.get("py_path").and_then(|v| v.as_str()) {
+                    println!("# {path}");
+                } else if let Some(path) = result.get("path").and_then(|v| v.as_str()) {
+                    println!("# {path}");
+                }
+                if let Some(module) = result.get("module_path").and_then(|v| v.as_str()) {
+                    println!("  module={module}");
+                }
+                if let Some(bin) = result.get("binary_path").and_then(|v| v.as_str()) {
+                    println!("  binary={bin}");
+                }
+                if let Some(bench) = result.get("bench") {
+                    if let Some(speedup) = bench.get("speedup").and_then(|v| v.as_f64()) {
+                        println!("  speedup={speedup:.2}x");
+                    }
+                }
+                if let Some(err) = result.get("error").and_then(|v| v.as_str()) {
+                    println!("  error={err}");
+                }
+            }
+        }
+    }
+
+    if failures != 0 {
         std::process::exit(ExitCode::SurgeryError as i32);
     }
     Ok(())
@@ -1588,6 +1743,22 @@ fn run_command(cli: Cli) -> Result<()> {
             validate_math,
         } => {
             run_translate(&cli, files, *cache_write, *write, *validate_math)?;
+        }
+        Commands::GenerateModule {
+            files,
+            cache_write,
+            write,
+            benchmark,
+            binary_dir,
+        } => {
+            run_generate_module(
+                &cli,
+                files,
+                *cache_write,
+                *write,
+                *benchmark,
+                binary_dir.clone(),
+            )?;
         }
         Commands::Mask {
             files,
@@ -2653,11 +2824,11 @@ fn run_command(cli: Cli) -> Result<()> {
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
-                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate (CLI-1101/SECURITY-801/802/QUANT-901)",
+                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module (CLI-1101/SECURITY-801/802/QUANT-901/902)",
                     "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102)",
                     "sast": "incremental differential SAST + SARIF (CI-1003)",
                     "supply_chain": "zero-trust dependency AST baseline + differential audit (SECURITY-801)",
-                    "quant": "python-to-cpp translation pipeline (QUANT-901)",
+                    "quant": "python-to-cpp translation (QUANT-901) + low-latency C++ execution modules (QUANT-902)",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "exit_codes": {

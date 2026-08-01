@@ -1,7 +1,9 @@
-//! Native compilation checks for surgically rewritten source (DECODER-501).
+//! Native compilation checks for surgically rewritten source (DECODER-501)
+//! and QUANT-902 low-latency C++ execution module binaries.
 
 use serde::{Deserialize, Serialize};
 use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use tempfile::Builder;
 use thiserror::Error;
@@ -10,6 +12,8 @@ use thiserror::Error;
 #[serde(rename_all = "snake_case")]
 pub enum NativeCompiler {
     Gcc,
+    /// GNU g++ driver used for QUANT-902 execution-module binaries.
+    Gpp,
     Javac,
 }
 
@@ -17,13 +21,21 @@ impl NativeCompiler {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Gcc => "gcc",
+            Self::Gpp => "g++",
             Self::Javac => "javac",
         }
     }
 
     pub fn from_path(path: &str) -> Option<Self> {
         let lower = path.to_ascii_lowercase();
-        if lower.ends_with(".c") || lower.ends_with(".cpp") || lower.ends_with(".cc") {
+        if lower.ends_with(".cpp") || lower.ends_with(".cc") || lower.ends_with(".cxx") {
+            // Prefer g++ when available for C++ TUs; fall back to gcc.
+            if which("g++").is_some() {
+                Some(Self::Gpp)
+            } else {
+                Some(Self::Gcc)
+            }
+        } else if lower.ends_with(".c") {
             Some(Self::Gcc)
         } else if lower.ends_with(".java") {
             Some(Self::Javac)
@@ -51,10 +63,13 @@ pub struct CompileReport {
     pub stdout: String,
     pub stderr: String,
     pub source_path: String,
+    /// Present when [`compile_cpp_binary`] linked an executable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub binary_path: Option<String>,
 }
 
-/// Compile `source` with `gcc` or `javac` without linking a full project —
-/// syntax / type-check only (`gcc -fsyntax-only`, `javac`).
+/// Compile `source` with `gcc` / `g++` / `javac` without linking a full
+/// project — syntax / type-check only (`-fsyntax-only`, `javac`).
 pub fn compile_native(
     compiler: NativeCompiler,
     logical_path: &str,
@@ -73,6 +88,7 @@ pub fn compile_native(
                 ".c"
             }
         }
+        NativeCompiler::Gpp => ".cpp",
         NativeCompiler::Javac => ".java",
     };
 
@@ -88,8 +104,16 @@ pub fn compile_native(
     let path = temp.path().to_path_buf();
 
     let output = match compiler {
-        NativeCompiler::Gcc => Command::new("gcc")
-            .args(["-fsyntax-only", "-Wall", "-Wextra"])
+        NativeCompiler::Gcc => {
+            let mut cmd = Command::new("gcc");
+            cmd.args(["-fsyntax-only", "-Wall", "-Wextra"]);
+            if suffix == ".cpp" {
+                cmd.arg("-std=c++17");
+            }
+            cmd.arg(&path).output()
+        }
+        NativeCompiler::Gpp => Command::new("g++")
+            .args(["-fsyntax-only", "-Wall", "-Wextra", "-std=c++17"])
             .arg(&path)
             .output(),
         NativeCompiler::Javac => {
@@ -110,10 +134,80 @@ pub fn compile_native(
         stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
         stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
         source_path: logical_path.to_string(),
+        binary_path: None,
     })
 }
 
-fn which(bin: &str) -> Option<std::path::PathBuf> {
+/// QUANT-902: compile a C++ execution module to a native binary with
+/// latency-oriented flags (`-O3`, contiguous codegen, C++17).
+///
+/// Uses `g++` when available, otherwise `gcc` with `-x c++`. Deterministic:
+/// no LTO randomness beyond the toolchain's fixed `-O3` pipeline.
+pub fn compile_cpp_binary(
+    logical_path: &str,
+    source: &str,
+    output_binary: &Path,
+) -> Result<CompileReport, CompileError> {
+    let use_gpp = which("g++").is_some();
+    let compiler = if use_gpp {
+        NativeCompiler::Gpp
+    } else if which("gcc").is_some() {
+        NativeCompiler::Gcc
+    } else {
+        return Err(CompileError::MissingToolchain("g++".into()));
+    };
+
+    let mut temp = Builder::new()
+        .prefix("symbotree-quant-mod-")
+        .suffix(".cpp")
+        .tempfile()
+        .map_err(|err| CompileError::Temp(err.to_string()))?;
+    temp.write_all(source.as_bytes())
+        .map_err(|err| CompileError::Temp(err.to_string()))?;
+    temp.flush()
+        .map_err(|err| CompileError::Temp(err.to_string()))?;
+    let src_path = temp.path().to_path_buf();
+
+    if let Some(parent) = output_binary.parent() {
+        std::fs::create_dir_all(parent).map_err(|err| CompileError::Temp(err.to_string()))?;
+    }
+
+    let mut cmd = if use_gpp {
+        Command::new("g++")
+    } else {
+        let mut c = Command::new("gcc");
+        c.args(["-x", "c++"]);
+        c
+    };
+    // Latency-oriented but deterministic flags (QUANT-902). Avoid
+    // `-march=native` so CI hosts stay reproducible across microarch.
+    let output = cmd
+        .args(["-O3", "-std=c++17", "-Wall", "-Wextra", "-o"])
+        .arg(output_binary)
+        .arg(&src_path)
+        .output()
+        .map_err(|err| CompileError::Spawn {
+            compiler: compiler.as_str().into(),
+            detail: err.to_string(),
+        })?;
+
+    Ok(CompileReport {
+        compiler,
+        success: output.status.success(),
+        status_code: output.status.code(),
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        source_path: logical_path.to_string(),
+        binary_path: Some(output_binary.display().to_string()),
+    })
+}
+
+/// True when a C++ toolchain capable of linking QUANT-902 modules is on PATH.
+pub fn cpp_toolchain_available() -> bool {
+    which("g++").is_some() || which("gcc").is_some()
+}
+
+pub(crate) fn which(bin: &str) -> Option<PathBuf> {
     std::env::var_os("PATH").and_then(|paths| {
         for dir in std::env::split_paths(&paths) {
             let candidate = dir.join(bin);
