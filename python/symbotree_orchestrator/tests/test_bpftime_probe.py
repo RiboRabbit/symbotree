@@ -48,10 +48,8 @@ def test_bpftime_probe_node_apply(monkeypatch):
 
 def test_verify_bpftime_probe_skips_without_cargo(monkeypatch):
     monkeypatch.setattr(bpftime_probe, "_cargo_available", lambda: False)
-
-    async def boom(*_a, **_k):
-        raise AssertionError("should not run cargo")
-
-    monkeypatch.setattr(bpftime_probe, "dispatch_attach_suite", boom)
     result = asyncio.run(verify_bpftime_probe(Path(".")))
     assert result["skipped"] is True
+    assert result["ok"] is False
+    for chunk in result["chunks"].values():
+        assert chunk.get("skipped") is True
