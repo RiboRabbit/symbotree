@@ -549,11 +549,7 @@ fn parse_masked_file(path: &Path, vault: Option<&mut SecretVault>) -> Result<Par
 
 /// Seed the SQLite cache with a baseline revision of `scan_path` so the
 /// subsequent differential scan isolates only PR deltas (CI-1003).
-fn seed_baseline_parse(
-    cache: &mut AstCache,
-    baseline_dir: &Path,
-    scan_path: &str,
-) -> Result<bool> {
+fn seed_baseline_parse(cache: &mut AstCache, baseline_dir: &Path, scan_path: &str) -> Result<bool> {
     let baseline_file = baseline_dir.join(scan_path);
     if !baseline_file.is_file() {
         // Also try the basename when the workflow stages flat baseline files.

@@ -947,7 +947,33 @@ phases:
         title: Incremental AST Differential Scan & SAST Pipeline
         epic: CI-1000
         priority: 36
-        status: pending
+        status: implemented
+        paths:
+          [
+            .github/workflows/sast-scan.yml,
+            crates/symbotree-sast/,
+            crates/symbotree-cli/,
+            samples/sast/,
+            python/symbotree_orchestrator/symbotree_orchestrator/sast_scan.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_sast_scan.py,
+          ]
+        notes: >
+          Incremental differential SAST on CACHE-202 changed subtrees only:
+          new symbotree-sast crate pattern-queries modified AST sinks
+          (lifting leaf callee renames to enclosing call/func), emits SARIF
+          2.1.0, and skips unmodified sibling roots. CLI `scan` gains
+          --baseline-dir / --sarif / --fail-on-findings. Workflow
+          .github/workflows/sast-scan.yml seeds the SQLite cache from the PR
+          base revision, scans HEAD deltas, uploads SARIF via
+          github/codeql-action/upload-sarif, and fails on findings.
+          Fixture samples/sast/safe_baseline.c → unsafe_exec.c (system()).
+          LangGraph sast_scan async node fans concurrent fixture + unit
+          checks. DECODER-501..504 / ENGINE-401..404 / STREAM-301..303 /
+          PARSER-101..104 / CACHE-201..204 / CLI-1101 / CLI-1102 / QA-1202 /
+          INSTRUMENT-601..604 / OBS-1301 invariants preserved.
+          cargo fmt --check / clippy --workspace --all-targets -D warnings /
+          test --workspace, ruff and pytest all pass.
       - id: STREAM-304
         title: Token Reduction & Prefill Latency Validation
         epic: STREAM-300

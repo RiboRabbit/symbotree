@@ -124,9 +124,6 @@ mod tests {
         let region = &doc["runs"][0]["results"][0]["locations"][0]["physicalLocation"]["region"];
         assert_eq!(region["startLine"], 12);
         assert_eq!(region["startColumn"], 5);
-        assert_eq!(
-            doc["runs"][0]["results"][0]["ruleId"],
-            "cmd-injection"
-        );
+        assert_eq!(doc["runs"][0]["results"][0]["ruleId"], "cmd-injection");
     }
 }

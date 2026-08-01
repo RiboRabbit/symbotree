@@ -30,7 +30,10 @@ fn pr_style_unsafe_exec_flags_system_and_skips_sibling() {
     cache.upsert_parse(&base).unwrap();
     let diff = cache.diff_parse_with(&head, HashMode::Content).unwrap();
 
-    assert!(!diff.is_unchanged(), "PR delta must invalidate some subtrees");
+    assert!(
+        !diff.is_unchanged(),
+        "PR delta must invalidate some subtrees"
+    );
     assert!(
         !diff.unchanged_subtree_roots.is_empty(),
         "helper_safe sibling must remain an unchanged subtree root"

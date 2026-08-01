@@ -127,11 +127,7 @@ pub fn scan_changed_subtrees(
 }
 
 /// Convenience wrapper used by unit tests that already hold a [`CacheDiff`].
-pub fn scan_parse_diff(
-    parsed: &ParseResult,
-    source: &str,
-    diff: &CacheDiff,
-) -> SastScanReport {
+pub fn scan_parse_diff(parsed: &ParseResult, source: &str, diff: &CacheDiff) -> SastScanReport {
     scan_changed_subtrees(parsed, source, diff)
 }
 
@@ -160,10 +156,7 @@ fn maybe_emit(
     let op = classify_kind(&node.kind);
     // Prefer call sites for classic sink APIs; function/decl names are only
     // consulted for raw-SQL helper identities (e.g. RawSQLExecution).
-    if !matches!(
-        op,
-        Some(IntentOp::Call | IntentOp::Func | IntentOp::Decl)
-    ) {
+    if !matches!(op, Some(IntentOp::Call | IntentOp::Func | IntentOp::Decl)) {
         return;
     }
     let Some(name) = first_identifier_name(node, source) else {
@@ -176,7 +169,10 @@ fn maybe_emit(
         return;
     }
 
-    if out.iter().any(|f| f.node_id == node.id && f.rule_id == rule.id) {
+    if out
+        .iter()
+        .any(|f| f.node_id == node.id && f.rule_id == rule.id)
+    {
         return;
     }
 
@@ -207,7 +203,7 @@ fn change_kind_str(kind: ChangeKind) -> &'static str {
     }
 }
 
-fn find_node_by_id<'a>(node: &'a AstNode, id: u64) -> Option<&'a AstNode> {
+fn find_node_by_id(node: &AstNode, id: u64) -> Option<&AstNode> {
     if node.id == id {
         return Some(node);
     }
@@ -220,7 +216,7 @@ fn find_node_by_id<'a>(node: &'a AstNode, id: u64) -> Option<&'a AstNode> {
 }
 
 /// Climb from `node` to the nearest enclosing call / function / decl sink.
-fn enclosing_sink_node<'a>(root: &'a AstNode, node: &'a AstNode) -> Option<&'a AstNode> {
+fn enclosing_sink_node<'a>(root: &'a AstNode, node: &AstNode) -> Option<&'a AstNode> {
     let mut best: Option<&AstNode> = None;
     let mut stack: Vec<&AstNode> = vec![root];
     while let Some(current) = stack.pop() {

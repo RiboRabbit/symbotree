@@ -1224,7 +1224,10 @@ fn scan_sast_flags_unsafe_exec_emits_sarif_and_blocks() {
         .as_u64()
         .unwrap();
     let src = std::fs::read_to_string(&staged).unwrap();
-    let line = src.lines().nth((start_line as usize).saturating_sub(1)).unwrap_or("");
+    let line = src
+        .lines()
+        .nth((start_line as usize).saturating_sub(1))
+        .unwrap_or("");
     assert!(
         line.contains("system"),
         "SARIF annotation must target the system() line, got: {line}"

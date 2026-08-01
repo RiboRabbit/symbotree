@@ -9,7 +9,7 @@ mod rules;
 mod sarif;
 mod scan;
 
-pub use rules::{match_rule, default_rules, SastRule, Severity};
+pub use rules::{default_rules, match_rule, SastRule, Severity};
 pub use sarif::{findings_to_sarif, SARIF_SCHEMA_URI, SARIF_VERSION};
 pub use scan::{
     scan_changed_subtrees, scan_parse_diff, SastFinding, SastScanReport, SastScanStats,
