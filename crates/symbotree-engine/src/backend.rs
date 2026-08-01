@@ -188,6 +188,17 @@ fn intent_for_hit(hit: &AttentionHit) -> Option<SurgeryIntent> {
             rationale: format!("replace insecure node `{name}` with secure node secure_copy"),
         });
     }
+    // ENGINE-402: risk-check Semantic Anchors must not be rewritten to
+    // secure_alloc — that would excise the Boolean RiskCheckPassed boundary.
+    if lower.contains("risk") {
+        return Some(SurgeryIntent {
+            target_hash: hit.hash.clone(),
+            operation: SurgeryOp::Inject {
+                replacement_kind: "risk_guard".into(),
+            },
+            rationale: format!("inject risk_guard beside risk-bearing node `{name}`"),
+        });
+    }
     if is_alloc_name(&lower) || hit.is_anchor {
         return Some(SurgeryIntent {
             target_hash: hit.hash.clone(),
@@ -217,12 +228,25 @@ fn intent_for_symbol(ranked: &RankedSymbol, hash: &NodeHash) -> Option<SurgeryIn
         });
     }
 
+    // Prefer risk_guard injection over generic anchor→secure_alloc so the
+    // ENGINE-402 RiskCheckPassed boundary stays intact for sound proposals.
+    if lower.contains("risk") && matches!(ranked.symbol.op, IntentOp::Func | IntentOp::Call) {
+        return Some(SurgeryIntent {
+            target_hash: hash.clone(),
+            operation: SurgeryOp::Inject {
+                replacement_kind: "risk_guard".into(),
+            },
+            rationale: format!("inject risk_guard beside risk-bearing node `{name}`"),
+        });
+    }
+
     if (matches!(ranked.symbol.op, IntentOp::Call | IntentOp::Func) && is_alloc_name(&lower))
         || ranked.is_anchor
             && matches!(
                 ranked.symbol.op,
                 IntentOp::Call | IntentOp::Func | IntentOp::Anchor
             )
+            && !lower.contains("risk")
     {
         return Some(SurgeryIntent {
             target_hash: hash.clone(),
@@ -233,16 +257,6 @@ fn intent_for_symbol(ranked: &RankedSymbol, hash: &NodeHash) -> Option<SurgeryIn
                 "replace node {} (`{name}`) with secure node secure_alloc",
                 hash.as_str()
             ),
-        });
-    }
-
-    if lower.contains("risk") && matches!(ranked.symbol.op, IntentOp::Func | IntentOp::Call) {
-        return Some(SurgeryIntent {
-            target_hash: hash.clone(),
-            operation: SurgeryOp::Inject {
-                replacement_kind: "risk_guard".into(),
-            },
-            rationale: format!("inject risk_guard beside risk-bearing node `{name}`"),
         });
     }
 

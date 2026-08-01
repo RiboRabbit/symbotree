@@ -624,6 +624,93 @@ fn intent_routes_vuln_fixture_to_surgery_intents() {
 }
 
 #[test]
+fn intent_smt_gate_approves_sound_trade_fixture() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("smt-ok.db");
+    let file = root.join("samples/intent/trade.cpp");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let output = cmd
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "--format",
+            "json",
+            "intent",
+            "--backend",
+            "mock",
+            "--smt-gate",
+            "--threshold-percentile",
+            "40",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["smt_gate"], serde_json::json!(true));
+    assert_eq!(report["smt_rejected"], serde_json::json!(0));
+    let gate = &report["results"][0]["gatekeeping"];
+    assert_eq!(gate["verdict"], serde_json::json!("approved"));
+    assert_eq!(gate["decoder_admitted"], serde_json::json!(true));
+    assert_eq!(gate["cpu_threaded"], serde_json::json!(true));
+}
+
+#[test]
+fn intent_inject_risk_bypass_is_smt_rejected() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("smt-bypass.db");
+    let file = root.join("samples/intent/trade.cpp");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let output = cmd
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "--format",
+            "json",
+            "intent",
+            "--backend",
+            "mock",
+            "--smt-gate",
+            "--inject-risk-bypass",
+            "--threshold-percentile",
+            "40",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    // ExitCode::SmtValidationFailure = 2
+    assert_eq!(
+        output.status.code(),
+        Some(2),
+        "stderr={}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(report["smt_rejected"].as_u64().unwrap() >= 1);
+    assert_eq!(report["decoder_admitted_intents"], serde_json::json!(0));
+    let gate = &report["results"][0]["gatekeeping"];
+    assert_eq!(gate["verdict"], serde_json::json!("rejected"));
+    assert_eq!(gate["decoder_admitted"], serde_json::json!(false));
+    let violations = gate["violations"].as_array().unwrap();
+    assert!(
+        violations.iter().any(|v| {
+            v.as_str()
+                .map(|s| s.contains("risk_check") || s.contains("bypass"))
+                .unwrap_or(false)
+        }),
+        "expected risk bypass violation, got {violations:?}"
+    );
+}
+
+#[test]
 fn asg_maps_go_handler_to_cpp_memory_pointer() {
     let root = workspace_root();
     let cache = tempfile::tempdir().unwrap();

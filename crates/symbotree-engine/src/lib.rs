@@ -1,4 +1,5 @@
-//! Neuro-symbolic LLM engine: structural intent routing & attention (ENGINE-401).
+//! Neuro-symbolic LLM engine: structural intent routing, attention (ENGINE-401),
+//! and Z3 SMT structural gatekeeping (ENGINE-402).
 //!
 //! # Contract
 //!
@@ -13,6 +14,10 @@
 //! 4. **Routing**: Local (Llama-3/Mistral class) ↔ Cloud (GPT-4o/Claude class)
 //!    toggled by dynamic capability requirements; defaults to a deterministic
 //!    mock backend when hardware/credentials are absent.
+//! 5. **SMT gatekeeping (ENGINE-402)**: before any intent is admitted to the
+//!    Local AST Surgery Decoder, a CPU-bound Z3-compatible solver verifies
+//!    Boolean control-flow boundaries (e.g. OrderExecution ⇒ RiskCheckPassed),
+//!    asynchronous to the GPU attention path.
 
 pub mod attention;
 pub mod backend;
@@ -20,6 +25,7 @@ pub mod edit_loop;
 pub mod engine;
 pub mod kv_cache;
 pub mod router;
+pub mod smt;
 pub mod vram;
 
 pub use attention::{symbolic_attention, AttentionHit, AttentionPass};
@@ -29,10 +35,17 @@ pub use backend::{
 };
 pub use edit_loop::{run_autonomous_edit_loop, EditLoopReport, AUTONOMOUS_LOOP_ITERATIONS};
 pub use engine::{
-    route_structural_intents, EngineError, EngineOptions, IntentRoutingReport, NeuralEngine,
+    route_and_gatekeep, route_structural_intents, EngineError, EngineOptions, GatedIntentReport,
+    IntentRoutingReport, NeuralEngine,
 };
 pub use kv_cache::{KvCacheError, KvPage, PagedKvCache, DEFAULT_PAGE_BYTES};
 pub use router::{materialize, route, RoutedBackend, RouterConfig, RoutingDecision};
+pub use smt::{
+    gatekeep_intents, gatekeep_intents_parallel, gatekeep_offline, inject_risk_bypass_intent,
+    inject_risk_bypass_intents, GateDecision, GateVerdict, GatekeepingReport, OfflineSmtBackend,
+    SatResult, SmtBackend, SmtBackendKind, SmtPoolConfig, SmtWorkerPool, StructuralWorld,
+    SMT_THREADS_ENV_VAR,
+};
 pub use vram::{
     VramBudget, VramOom, VramSnapshot, VRAM_HARD_CEILING_BYTES, VRAM_SOFT_TARGET_BYTES,
 };
