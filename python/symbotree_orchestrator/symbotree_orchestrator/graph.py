@@ -19,6 +19,10 @@ from symbotree_orchestrator.asg_map import (
     map_asg_concurrently,
 )
 from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
+from symbotree_orchestrator.constrained_decode import (
+    CONSTRAINED_FIXTURE_FILES,
+    constrained_decode_concurrently,
+)
 from symbotree_orchestrator.differential_scan import (
     CACHE_SCAN_FIXTURE_FILES,
     scan_files_concurrently,
@@ -33,10 +37,6 @@ from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_co
 from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
 from symbotree_orchestrator.planner import plan_ticket
 from symbotree_orchestrator.rank_stream import RANK_FIXTURE_FILES, rank_files_concurrently
-from symbotree_orchestrator.constrained_decode import (
-    CONSTRAINED_FIXTURE_FILES,
-    constrained_decode_concurrently,
-)
 from symbotree_orchestrator.smt_gatekeep import smt_gatekeep_concurrently
 from symbotree_orchestrator.symbol_stream import STREAM_FIXTURE_FILES, stream_files_concurrently
 
