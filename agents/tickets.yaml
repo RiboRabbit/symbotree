@@ -538,7 +538,34 @@ phases:
         title: Subtree Excision & Node Injection Logic
         epic: DECODER-500
         priority: 24
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-decoder/,
+            crates/symbotree-cache/src/lib.rs,
+            crates/symbotree-cli/,
+            samples/intent/raw_sql.c,
+            python/symbotree_orchestrator/symbotree_orchestrator/ast_surgery.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_ast_surgery.py,
+          ]
+        notes: >
+          New symbotree-decoder crate implements Local AST Surgery: parses the
+          Protocol Buffer–shaped SurgeryIntent contract (Excise / Inject /
+          Replace against NodeHash only — never raw LLM syntax), localizes
+          targets via AstCache::nodes_by_hash (CACHE-201 idx_nodes_hash), and
+          performs in-memory byte-span splices against Tree-sitter AST bounds.
+          Deterministic local codegen materializes symbolic replacement_kind
+          values (including parameterized_query) so the LLM never writes
+          syntax. Decoder admission stays behind ENGINE-402/403
+          (admit_approved_intents). DoD: samples/intent/raw_sql.c Replace of
+          RawSQLExecution → parameterized_query re-parses cleanly and passes
+          gcc -fsyntax-only. CLI: `symbotree decode [--compile]
+          [--intent-json] [--smt-gate]`. LangGraph ast_surgery async node fans
+          fixtures without blocking the event loop. ENGINE-401/402/403/404,
+          STREAM-301..303, PARSER-101..104, CACHE-201..204 invariants
+          preserved. cargo fmt --check / clippy --workspace --all-targets
+          -D warnings / test --workspace, ruff and pytest all pass.
       - id: DECODER-502
         title: Strict Fidelity & Formatting Preservation
         epic: DECODER-500
