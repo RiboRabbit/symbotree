@@ -1,0 +1,410 @@
+//! CLI-1102 DoD: concurrent MCP/JSON-RPC over a token-authenticated UNIX socket.
+
+use assert_cmd::cargo::cargo_bin;
+use assert_cmd::Command;
+use predicates::prelude::*;
+use serde_json::{json, Value};
+use std::io::{Read, Write};
+use std::os::unix::net::UnixStream;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command as StdCommand, Stdio};
+use std::sync::{Arc, Barrier};
+use std::thread;
+use std::time::{Duration, Instant};
+use tempfile::TempDir;
+
+fn workspace_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("workspace root")
+}
+
+struct DaemonGuard {
+    child: Child,
+    socket: PathBuf,
+    token: String,
+    _dir: TempDir,
+}
+
+impl Drop for DaemonGuard {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let _ = std::fs::remove_file(&self.socket);
+    }
+}
+
+fn spawn_daemon() -> DaemonGuard {
+    let dir = TempDir::new().expect("tempdir");
+    let socket = dir.path().join("symbotree.sock");
+    let token_file = dir.path().join("symbotree.token");
+    let token = "cli-1102-test-token".to_string();
+    std::fs::write(&token_file, format!("{token}\n")).unwrap();
+
+    let bin = cargo_bin("symbotreed");
+    let mut child = StdCommand::new(&bin)
+        .args([
+            "--socket",
+            socket.to_str().unwrap(),
+            "--token",
+            &token,
+            "--token-file",
+            token_file.to_str().unwrap(),
+            "--max-concurrent",
+            "64",
+        ])
+        .current_dir(workspace_root())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn symbotreed");
+
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let ready = loop {
+        if socket.exists() {
+            if let Ok(mut stream) = UnixStream::connect(&socket) {
+                let _ = rpc_call(&mut stream, &token, 0, "ping", json!({}));
+                break true;
+            }
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                panic!("symbotreed exited early: {status}");
+            }
+            Ok(None) => {}
+            Err(err) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("failed to poll symbotreed: {err}");
+            }
+        }
+        if Instant::now() >= deadline {
+            break false;
+        }
+        thread::sleep(Duration::from_millis(50));
+    };
+
+    if !ready {
+        let _ = child.kill();
+        let _ = child.wait();
+        panic!(
+            "timed out waiting for symbotreed socket {}",
+            socket.display()
+        );
+    }
+
+    DaemonGuard {
+        child,
+        socket,
+        token,
+        _dir: dir,
+    }
+}
+
+fn http_exchange(stream: &mut UnixStream, request: &str) -> String {
+    stream
+        .set_read_timeout(Some(Duration::from_secs(60)))
+        .unwrap();
+    stream
+        .set_write_timeout(Some(Duration::from_secs(60)))
+        .unwrap();
+    stream.write_all(request.as_bytes()).unwrap();
+    stream.flush().unwrap();
+
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 4096];
+    let header_end;
+    loop {
+        let n = stream.read(&mut chunk).expect("read unix response");
+        if n == 0 {
+            break;
+        }
+        buf.extend_from_slice(&chunk[..n]);
+        if let Some(pos) = find_header_end(&buf) {
+            header_end = pos;
+            let headers = std::str::from_utf8(&buf[..header_end]).unwrap_or("");
+            let content_length = parse_content_length(headers).unwrap_or(0);
+            while buf.len() < header_end + content_length {
+                let n = stream.read(&mut chunk).expect("read body");
+                if n == 0 {
+                    break;
+                }
+                buf.extend_from_slice(&chunk[..n]);
+            }
+            let body = &buf[header_end..header_end + content_length.min(buf.len() - header_end)];
+            return String::from_utf8_lossy(body).into_owned();
+        }
+        if buf.len() > 1024 * 1024 {
+            panic!("response too large without header terminator");
+        }
+    }
+    String::from_utf8_lossy(&buf).into_owned()
+}
+
+fn find_header_end(buf: &[u8]) -> Option<usize> {
+    buf.windows(4).position(|w| w == b"\r\n\r\n").map(|p| p + 4)
+}
+
+fn parse_content_length(headers: &str) -> Option<usize> {
+    for line in headers.lines() {
+        let lower = line.to_ascii_lowercase();
+        if let Some(rest) = lower.strip_prefix("content-length:") {
+            return rest.trim().parse().ok();
+        }
+    }
+    None
+}
+
+fn rpc_call(stream: &mut UnixStream, token: &str, id: u64, method: &str, params: Value) -> Value {
+    let payload = json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "method": method,
+        "params": params,
+    });
+    let body = payload.to_string();
+    let request = format!(
+        "POST /rpc HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {token}\r\n\
+         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let response_body = http_exchange(stream, &request);
+    serde_json::from_str(&response_body)
+        .unwrap_or_else(|err| panic!("invalid JSON-RPC body: {err}; body={response_body}"))
+}
+
+fn structured_content(response: &Value) -> &Value {
+    response
+        .pointer("/result/structuredContent")
+        .or_else(|| response.get("result"))
+        .expect("missing result")
+}
+
+#[test]
+fn help_mentions_daemon() {
+    let mut cmd = Command::cargo_bin("symbotreed").unwrap();
+    cmd.arg("--help")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("socket"))
+        .stdout(predicate::str::contains("token"));
+}
+
+#[test]
+fn mcp_initialize_and_tools_list() {
+    let daemon = spawn_daemon();
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let init = rpc_call(
+        &mut stream,
+        &daemon.token,
+        1,
+        "initialize",
+        json!({ "protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"} }),
+    );
+    assert_eq!(init["result"]["serverInfo"]["name"], "symbotreed");
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let tools = rpc_call(&mut stream, &daemon.token, 2, "tools/list", json!({}));
+    let names: Vec<&str> = tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t.get("name").and_then(|n| n.as_str()))
+        .collect();
+    assert!(names.contains(&"execute_ast_surgery"));
+    assert!(names.contains(&"query_ast_node"));
+    assert!(names.contains(&"run_sast_scan"));
+}
+
+#[test]
+fn rejects_missing_token() {
+    let daemon = spawn_daemon();
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let body = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#;
+    let request = format!(
+        "POST /rpc HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n\
+         Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let response = http_exchange(&mut stream, &request);
+    assert!(
+        response.contains("unauthorized") || response.contains("-32001"),
+        "expected auth failure, got {response}"
+    );
+}
+
+#[test]
+fn execute_ast_surgery_via_mcp() {
+    let daemon = spawn_daemon();
+    let root = workspace_root();
+    let fixture = root.join("samples/intent/raw_sql.c");
+    let cache_dir = TempDir::new().unwrap();
+    let cache = cache_dir.path().join("cache.db");
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let response = rpc_call(
+        &mut stream,
+        &daemon.token,
+        3,
+        "tools/call",
+        json!({
+            "name": "execute_ast_surgery",
+            "arguments": {
+                "path": fixture.to_str().unwrap(),
+                "target_name": "RawSQLExecution",
+                "replacement_kind": "parameterized_query",
+                "compile": true,
+                "cache": cache.to_str().unwrap(),
+            }
+        }),
+    );
+    let content = structured_content(&response);
+    assert_eq!(content["ok"], true, "response={response}");
+    assert_eq!(content["tool"], "execute_ast_surgery");
+    assert_eq!(content["llm_syntax_bypassed"], true);
+    assert!(content["reparsed_ok"].as_bool().unwrap_or(false));
+    assert!(content["replaced"].as_u64().unwrap_or(0) >= 1);
+}
+
+#[test]
+fn query_ast_node_and_sast_scan() {
+    let daemon = spawn_daemon();
+    let root = workspace_root();
+    let fixture = root.join("samples/hello/hello.py");
+    let cache_dir = TempDir::new().unwrap();
+    let cache = cache_dir.path().join("cache.db");
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let query = rpc_call(
+        &mut stream,
+        &daemon.token,
+        4,
+        "query_ast_node",
+        json!({
+            "path": fixture.to_str().unwrap(),
+            "cache": cache.to_str().unwrap(),
+        }),
+    );
+    assert_eq!(query["result"]["ok"], true, "query={query}");
+    assert!(query["result"]["node_count"].as_u64().unwrap() > 0);
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let scan = rpc_call(
+        &mut stream,
+        &daemon.token,
+        5,
+        "tools/call",
+        json!({
+            "name": "run_sast_scan",
+            "arguments": {
+                "path": fixture.to_str().unwrap(),
+                "cache": cache.to_str().unwrap(),
+                "refresh": true,
+            }
+        }),
+    );
+    let content = structured_content(&scan);
+    assert_eq!(content["ok"], true, "scan={scan}");
+    assert_eq!(content["tool"], "run_sast_scan");
+    assert_eq!(content["scanned"], 1);
+}
+
+#[test]
+fn concurrent_rpc_requests_do_not_drop_connections() {
+    let daemon = spawn_daemon();
+    let root = workspace_root();
+    let fixture = root.join("samples/hello/hello.py");
+    let cache_dir = TempDir::new().unwrap();
+    let cache = cache_dir.path().join("cache.db");
+
+    // Seed the cache once so concurrent scans hit a warm path.
+    {
+        let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+        let _ = rpc_call(
+            &mut stream,
+            &daemon.token,
+            1,
+            "query_ast_node",
+            json!({
+                "path": fixture.to_str().unwrap(),
+                "cache": cache.to_str().unwrap(),
+            }),
+        );
+    }
+
+    const N: usize = 16;
+    let barrier = Arc::new(Barrier::new(N));
+    let socket = Arc::new(daemon.socket.clone());
+    let token = Arc::new(daemon.token.clone());
+    let fixture = Arc::new(fixture);
+    let cache = Arc::new(cache);
+
+    let mut handles = Vec::with_capacity(N);
+    for i in 0..N {
+        let barrier = Arc::clone(&barrier);
+        let socket = Arc::clone(&socket);
+        let token = Arc::clone(&token);
+        let fixture = Arc::clone(&fixture);
+        let cache = Arc::clone(&cache);
+        handles.push(thread::spawn(move || {
+            barrier.wait();
+            let mut stream = UnixStream::connect(socket.as_path())
+                .unwrap_or_else(|err| panic!("connect {i}: {err}"));
+            let response = rpc_call(
+                &mut stream,
+                token.as_str(),
+                100 + i as u64,
+                "tools/call",
+                json!({
+                    "name": "run_sast_scan",
+                    "arguments": {
+                        "path": fixture.to_str().unwrap(),
+                        "cache": cache.to_str().unwrap(),
+                    }
+                }),
+            );
+            let content = structured_content(&response);
+            assert_eq!(
+                content.get("ok").and_then(|v| v.as_bool()),
+                Some(true),
+                "worker {i} failed: {response}"
+            );
+            true
+        }));
+    }
+
+    let mut ok = 0usize;
+    for handle in handles {
+        if handle.join().expect("worker panicked") {
+            ok += 1;
+        }
+    }
+    assert_eq!(ok, N, "expected {N} concurrent successes without drops");
+}
+
+#[test]
+fn print_endpoints_emits_socket_and_token() {
+    let dir = TempDir::new().unwrap();
+    let socket = dir.path().join("ep.sock");
+    let mut cmd = Command::cargo_bin("symbotreed").unwrap();
+    let assert = cmd
+        .args([
+            "--print-endpoints",
+            "--socket",
+            socket.to_str().unwrap(),
+            "--token",
+            "endpoint-token",
+        ])
+        .assert()
+        .success();
+    let stdout = String::from_utf8_lossy(&assert.get_output().stdout);
+    let payload: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(payload["token"], "endpoint-token");
+    assert!(payload["socket"].as_str().unwrap().contains("ep.sock"));
+}
+
+#[allow(dead_code)]
+fn assert_path_exists(path: &Path) {
+    assert!(path.exists(), "missing {}", path.display());
+}

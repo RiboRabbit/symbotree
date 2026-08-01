@@ -1,0 +1,526 @@
+//! Platform tool handlers mapping MCP calls onto CLI-1101 crate surfaces.
+//!
+//! These functions mirror `symbotree patch` / `hash` / `scan` without reworking
+//! the clap binary: they call decoder / cache / parser / stream / engine
+//! directly so DECODER admission + O(1) rollback and ENGINE gatekeeping stay
+//! intact.
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use symbotree_cache::{AstCache, HashMode};
+use symbotree_core::{mask_source, Language, NodeHash, SurgeryIntent, SurgeryOp};
+use symbotree_decoder::{
+    decode_with_rollback, find_named_subtree, is_stage4_deny, localize_intents,
+    parse_intent_batch_str, DecodeRequest, NativeCompiler,
+};
+use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
+use symbotree_parser::{parse_masked_source, ParserWorkerPool, WorkerPoolConfig};
+use symbotree_stream::{serialize_ranked_cached, RankOptions, StreamOptions};
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum PlatformError {
+    #[error("{0}")]
+    Message(String),
+    #[error(transparent)]
+    Anyhow(#[from] anyhow::Error),
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+}
+
+impl PlatformError {
+    fn msg(msg: impl Into<String>) -> Self {
+        Self::Message(msg.into())
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ExecuteAstSurgeryRequest {
+    pub path: String,
+    #[serde(default)]
+    pub intent_json: Option<String>,
+    #[serde(default = "default_target_name")]
+    pub target_name: String,
+    #[serde(default = "default_replacement_kind")]
+    pub replacement_kind: String,
+    #[serde(default)]
+    pub smt_gate: bool,
+    #[serde(default)]
+    pub compile: bool,
+    #[serde(default)]
+    pub cache: Option<String>,
+}
+
+fn default_target_name() -> String {
+    "RawSQLExecution".into()
+}
+
+fn default_replacement_kind() -> String {
+    "parameterized_query".into()
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct QueryAstNodeRequest {
+    pub path: String,
+    #[serde(default)]
+    pub hash: Option<String>,
+    #[serde(default)]
+    pub node_id: Option<u64>,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub cache: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct RunSastScanRequest {
+    #[serde(default)]
+    pub paths: Vec<String>,
+    #[serde(default)]
+    pub path: Option<String>,
+    #[serde(default)]
+    pub refresh: bool,
+    #[serde(default)]
+    pub structural: bool,
+    #[serde(default)]
+    pub cache: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct QueryHit {
+    node_id: u64,
+    kind: String,
+    hash: String,
+    content_hash: String,
+    start_byte: usize,
+    end_byte: usize,
+    name: Option<String>,
+}
+
+fn resolve_cache_path(explicit: Option<&str>) -> PathBuf {
+    if let Some(path) = explicit {
+        return PathBuf::from(path);
+    }
+    if let Ok(path) = std::env::var("SYMBOTREE_CACHE") {
+        if !path.trim().is_empty() {
+            return PathBuf::from(path);
+        }
+    }
+    PathBuf::from(".symbotree/cache.db")
+}
+
+fn ensure_parent(path: &Path) -> Result<(), PlatformError> {
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent)
+                .map_err(|err| PlatformError::msg(format!("create {}: {err}", parent.display())))?;
+        }
+    }
+    Ok(())
+}
+
+fn open_cache(explicit: Option<&str>) -> Result<AstCache, PlatformError> {
+    let path = resolve_cache_path(explicit);
+    ensure_parent(&path)?;
+    let path_str = path
+        .to_str()
+        .ok_or_else(|| PlatformError::msg("cache path is not valid UTF-8"))?;
+    AstCache::open(path_str).map_err(|err| PlatformError::msg(err.to_string()))
+}
+
+fn load_intent_payload(spec: &str) -> Result<Vec<SurgeryIntent>, PlatformError> {
+    let trimmed = spec.trim();
+    if trimmed.starts_with('[') || trimmed.starts_with('{') {
+        return parse_intent_batch_str(trimmed).map_err(|err| PlatformError::msg(err.to_string()));
+    }
+    let text = std::fs::read_to_string(trimmed)
+        .map_err(|err| PlatformError::msg(format!("read intent file {trimmed}: {err}")))?;
+    parse_intent_batch_str(&text).map_err(|err| PlatformError::msg(err.to_string()))
+}
+
+fn parse_source_file(
+    path: &str,
+) -> Result<(Language, String, symbotree_core::ParseResult), PlatformError> {
+    let source = std::fs::read_to_string(path)
+        .map_err(|err| PlatformError::msg(format!("reading source file {path}: {err}")))?;
+    let language = Language::from_path(path);
+    if matches!(language, Language::Unknown) {
+        return Err(PlatformError::msg(format!(
+            "unsupported language for path: {path}"
+        )));
+    }
+    let masked = mask_source(&source);
+    let parsed = parse_masked_source(path, masked, language)
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    Ok((language, source, parsed))
+}
+
+/// MCP `execute_ast_surgery` — Local AST Surgery behind optional SMT admission.
+pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, PlatformError> {
+    let path = req.path;
+    let (language, source, parsed) = parse_source_file(&path)?;
+    let mut cache = open_cache(req.cache.as_deref())?;
+    cache
+        .upsert_parse(&parsed)
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+
+    let provided_intents = match req.intent_json.as_deref() {
+        Some(spec) => Some(load_intent_payload(spec)?),
+        None => None,
+    };
+
+    let mut intents = if let Some(batch) = provided_intents.as_ref() {
+        batch.clone()
+    } else {
+        let target =
+            find_named_subtree(&parsed.root, &source, &req.target_name).ok_or_else(|| {
+                PlatformError::msg(format!(
+                    "no AST subtree named `{}` in {path}",
+                    req.target_name
+                ))
+            })?;
+        vec![SurgeryIntent {
+            target_hash: target.hash.clone(),
+            operation: SurgeryOp::Replace {
+                replacement_kind: req.replacement_kind.clone(),
+            },
+            rationale: format!(
+                "replace `{}` with `{}`",
+                req.target_name, req.replacement_kind
+            ),
+        }]
+    };
+
+    let mut gatekeeping = None;
+    if req.smt_gate {
+        let stream_options = StreamOptions::default();
+        let rank_options = RankOptions {
+            threshold_percentile: Some(40.0),
+            ..RankOptions::default()
+        };
+        let ranked = serialize_ranked_cached(
+            &cache,
+            &path,
+            Some(source.as_str()),
+            stream_options,
+            rank_options,
+        )
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+        let mut engine = NeuralEngine::new(EngineOptions {
+            smt_gate: true,
+            ..EngineOptions::default()
+        });
+        let report = engine
+            .route_intents(&ranked, &[])
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+        match report.gatekeeping {
+            Some(gate) if gate.verdict == GateVerdict::Approved && gate.decoder_admitted => {
+                if provided_intents.is_none() {
+                    intents = gate.approved_intents.clone();
+                }
+                gatekeeping = Some(gate);
+            }
+            Some(gate) => {
+                let mut rollback_value = None;
+                if is_stage4_deny(&gate) {
+                    let rollback_req = DecodeRequest {
+                        path: path.clone(),
+                        language,
+                        source: source.clone(),
+                        intents: intents.clone(),
+                        require_smt_admission: false,
+                    };
+                    if let Ok(decoded) = decode_with_rollback(
+                        &mut cache,
+                        &rollback_req,
+                        Some(&gate),
+                        Some(Path::new(&path)),
+                        false,
+                        false,
+                    ) {
+                        if let Some(rb) = decoded.rollback {
+                            rollback_value = Some(serde_json::to_value(rb)?);
+                        }
+                    }
+                }
+                let mut payload = json!({
+                    "ok": false,
+                    "tool": "execute_ast_surgery",
+                    "path": path,
+                    "decoder_admitted": false,
+                    "gatekeeping": gate,
+                });
+                if let Some(rb) = rollback_value {
+                    payload["rollback"] = rb;
+                }
+                return Ok(payload);
+            }
+            None => {
+                return Ok(json!({
+                    "ok": false,
+                    "tool": "execute_ast_surgery",
+                    "path": path,
+                    "error": "SMT gate enabled but no gatekeeping report",
+                }));
+            }
+        }
+    }
+
+    localize_intents(&cache, &path, &intents).map_err(|err| PlatformError::msg(err.to_string()))?;
+
+    let compiler = if req.compile {
+        NativeCompiler::from_path(&path)
+    } else {
+        None
+    };
+    let request = DecodeRequest {
+        path: path.clone(),
+        language,
+        source,
+        intents,
+        require_smt_admission: req.smt_gate,
+    };
+    // Prefer the transactional path so Stage 4 Deny / terminal failure never
+    // persist partial edits (DECODER-504 O(1) rollback remains intact).
+    let decoded = decode_with_rollback(
+        &mut cache,
+        &request,
+        gatekeeping.as_ref(),
+        None,
+        false,
+        false,
+    )
+    .and_then(|mut report| {
+        if let Some(kind) = compiler {
+            let c = symbotree_decoder::compile_native(kind, &request.path, &report.modified_source)
+                .map_err(|err| symbotree_decoder::SurgeryError::CompileFailed {
+                    detail: err.to_string(),
+                })?;
+            if !c.success {
+                return Err(symbotree_decoder::SurgeryError::CompileFailed {
+                    detail: format!(
+                        "native {} failed (status={:?}): {}",
+                        c.compiler.as_str(),
+                        c.status_code,
+                        c.stderr
+                    ),
+                });
+            }
+            report.compile = Some(c);
+        }
+        Ok(report)
+    });
+
+    match decoded {
+        Ok(decoded) => {
+            let mut value = serde_json::to_value(&decoded)?;
+            if let Some(obj) = value.as_object_mut() {
+                obj.insert("ok".into(), json!(true));
+                obj.insert("tool".into(), json!("execute_ast_surgery"));
+                obj.insert("llm_syntax_bypassed".into(), json!(true));
+            }
+            Ok(value)
+        }
+        Err(err) => Ok(json!({
+            "ok": false,
+            "tool": "execute_ast_surgery",
+            "path": path,
+            "error": err.to_string(),
+        })),
+    }
+}
+
+/// MCP `query_ast_node` — parse + hash + CACHE-201 lookup.
+pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> {
+    let path = req.path;
+    let (_language, source, parsed) = parse_source_file(&path)?;
+    let mut cache = open_cache(req.cache.as_deref())?;
+    cache
+        .upsert_parse(&parsed)
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+
+    let root_hash = cache
+        .root_hash(&path)
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    let content_root = parsed.root.content_hash.clone();
+
+    let mut matches = Vec::new();
+    if let Some(hash) = req.hash.as_deref() {
+        let key = NodeHash(hash.to_string());
+        for node in cache
+            .nodes_by_hash(&path, &key)
+            .map_err(|err| PlatformError::msg(err.to_string()))?
+        {
+            matches.push(QueryHit {
+                node_id: node.node_id,
+                kind: node.kind,
+                hash: node.hash.0,
+                content_hash: node.content_hash.0,
+                start_byte: node.start_byte,
+                end_byte: node.end_byte,
+                name: None,
+            });
+        }
+    } else if let Some(node_id) = req.node_id {
+        let nodes = cache
+            .subtree(&path, node_id)
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+        if let Some(node) = nodes.into_iter().find(|n| n.node_id == node_id) {
+            matches.push(QueryHit {
+                node_id: node.node_id,
+                kind: node.kind,
+                hash: node.hash.0,
+                content_hash: node.content_hash.0,
+                start_byte: node.start_byte,
+                end_byte: node.end_byte,
+                name: None,
+            });
+        }
+    } else if let Some(name) = req.name.as_deref() {
+        if let Some(target) = find_named_subtree(&parsed.root, &source, name) {
+            matches.push(QueryHit {
+                node_id: target.id,
+                kind: target.kind.clone(),
+                hash: target.hash.0.clone(),
+                content_hash: target.content_hash.0.clone(),
+                start_byte: target.start_byte,
+                end_byte: target.end_byte,
+                name: Some(name.to_string()),
+            });
+        }
+    } else {
+        // Default: return root + a compact node hash index (hash surface).
+        let hashes = cache
+            .node_hashes(&path)
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+        return Ok(json!({
+            "ok": true,
+            "tool": "query_ast_node",
+            "path": path,
+            "language": format!("{:?}", parsed.language).to_ascii_lowercase(),
+            "root_hash": root_hash.map(|h| h.0),
+            "content_root_hash": content_root.0,
+            "source_hash": parsed.source_hash,
+            "node_count": parsed.node_count,
+            "nodes": hashes.into_iter().map(|(id, kind, hash)| {
+                json!({
+                    "node_id": id,
+                    "kind": kind,
+                    "hash": hash.0,
+                })
+            }).collect::<Vec<_>>(),
+        }));
+    }
+
+    Ok(json!({
+        "ok": true,
+        "tool": "query_ast_node",
+        "path": path,
+        "language": format!("{:?}", parsed.language).to_ascii_lowercase(),
+        "root_hash": root_hash.map(|h| h.0),
+        "content_root_hash": content_root.0,
+        "match_count": matches.len(),
+        "matches": matches,
+    }))
+}
+
+/// MCP `run_sast_scan` — CACHE-202 differential invalidation scan.
+pub fn run_sast_scan(req: RunSastScanRequest) -> Result<Value, PlatformError> {
+    let mut paths = req.paths;
+    if let Some(path) = req.path {
+        if !path.is_empty() && !paths.iter().any(|p| p == &path) {
+            paths.push(path);
+        }
+    }
+    if paths.is_empty() {
+        return Err(PlatformError::msg(
+            "run_sast_scan requires `path` or non-empty `paths`",
+        ));
+    }
+
+    let config = WorkerPoolConfig::from_env();
+    let pool = ParserWorkerPool::new(config)
+        .map_err(|err| PlatformError::msg(format!("parser pool: {err}")))?;
+    let parsed_batch = pool.parse_files_blocking(paths.clone());
+
+    let mut cache = open_cache(req.cache.as_deref())?;
+    let mode = if req.structural {
+        HashMode::Structural
+    } else {
+        HashMode::Content
+    };
+
+    let mut results = Vec::new();
+    let mut changed_files = 0usize;
+    let mut failures = 0usize;
+
+    for (path, result) in paths.iter().zip(parsed_batch) {
+        match result {
+            Ok(parsed) => {
+                let diff = cache
+                    .diff_parse_with(&parsed, mode)
+                    .map_err(|err| PlatformError::msg(err.to_string()))?;
+                let changed = !diff.is_unchanged();
+                if changed {
+                    changed_files += 1;
+                }
+                if req.refresh {
+                    cache
+                        .upsert_parse(&parsed)
+                        .map_err(|err| PlatformError::msg(err.to_string()))?;
+                }
+                results.push(json!({
+                    "path": path,
+                    "ok": true,
+                    "changed": changed,
+                    "was_cached": diff.was_cached,
+                    "changed_subtrees": diff.changes.len(),
+                    "changed_node_ids": diff.changed_node_ids(),
+                    "changed_node_count": diff.changed_node_count(),
+                    "root_hash": diff.current_root_hash,
+                    "cached_root_hash": diff.cached_root_hash,
+                    "invalidated_node_ids": diff.invalidated_node_ids,
+                }));
+            }
+            Err(err) => {
+                failures += 1;
+                results.push(json!({
+                    "path": path,
+                    "ok": false,
+                    "error": err.to_string(),
+                }));
+            }
+        }
+    }
+
+    Ok(json!({
+        "ok": failures == 0,
+        "tool": "run_sast_scan",
+        "scanned": paths.len(),
+        "changed_files": changed_files,
+        "failures": failures,
+        "structural": req.structural,
+        "refresh": req.refresh,
+        "results": results,
+    }))
+}
+
+/// Dispatch an MCP tool name + JSON arguments.
+pub fn dispatch_tool(name: &str, arguments: Value) -> Result<Value, PlatformError> {
+    match name {
+        "execute_ast_surgery" => {
+            let req: ExecuteAstSurgeryRequest = serde_json::from_value(arguments)?;
+            execute_ast_surgery(req)
+        }
+        "query_ast_node" => {
+            let req: QueryAstNodeRequest = serde_json::from_value(arguments)?;
+            query_ast_node(req)
+        }
+        "run_sast_scan" => {
+            let req: RunSastScanRequest = serde_json::from_value(arguments)?;
+            run_sast_scan(req)
+        }
+        other => Err(PlatformError::msg(format!("unknown tool: {other}"))),
+    }
+}

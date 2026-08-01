@@ -8,6 +8,7 @@ members = [
     "crates/symbotree-engine",
     "crates/symbotree-decoder",
     "crates/symbotree-cli",
+    "crates/symbotree-daemon",
 ]
 default-members = ["crates/symbotree-cli"]
 
