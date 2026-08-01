@@ -36,9 +36,10 @@ use symbotree_engine::{
     run_autonomous_edit_loop, BackendKind, EngineOptions, GateVerdict, NeuralEngine, RouterConfig,
 };
 use symbotree_parser::{
-    map_cross_language_boundaries, parse_masked_source, AsgParseUnit, ParserWorkerPool,
-    WorkerPoolConfig,
+    map_cross_language_boundaries, parse_masked_source, parse_source, AsgParseUnit,
+    ParserWorkerPool, WorkerPoolConfig,
 };
+use symbotree_sast::{findings_to_sarif, scan_changed_subtrees, SastFinding};
 use symbotree_stream::{
     encode_dense, serialize_cached, serialize_ranked_cached, RankOptions, StreamOptions,
 };
@@ -127,8 +128,9 @@ enum Commands {
         #[arg(long)]
         threads: Option<usize>,
     },
-    /// Differential / SAST-oriented AST scan (CLI-1101): report cached
-    /// subtrees invalidated by a re-parse (CACHE-202). Same surface as `diff`.
+    /// Differential / SAST-oriented AST scan (CLI-1101 / CI-1003): report
+    /// cached subtrees invalidated by a re-parse (CACHE-202), run SAST AST
+    /// pattern queries over modified subtrees only, and optionally emit SARIF.
     Scan {
         /// Paths to source files
         #[arg(required = true)]
@@ -143,6 +145,17 @@ enum Commands {
         /// env var, then available CPU parallelism)
         #[arg(long)]
         threads: Option<usize>,
+        /// Write SARIF 2.1.0 findings for GitHub code-scanning annotations
+        #[arg(long)]
+        sarif: Option<PathBuf>,
+        /// Exit with code 1 when SAST findings are present (block merge)
+        #[arg(long)]
+        fail_on_findings: bool,
+        /// Directory of baseline file contents keyed by the same relative
+        /// paths as `files`. Seeded into the SQLite cache before the
+        /// differential scan so only PR deltas are pattern-queried.
+        #[arg(long)]
+        baseline_dir: Option<PathBuf>,
     },
     /// Mask credentials at the local parser boundary and audit the outbound
     /// payload for leaks (CACHE-203)
@@ -534,6 +547,200 @@ fn parse_masked_file(path: &Path, vault: Option<&mut SecretVault>) -> Result<Par
     parse_masked_source(display, masked, language)
 }
 
+/// Seed the SQLite cache with a baseline revision of `scan_path` so the
+/// subsequent differential scan isolates only PR deltas (CI-1003).
+fn seed_baseline_parse(
+    cache: &mut AstCache,
+    baseline_dir: &Path,
+    scan_path: &str,
+) -> Result<bool> {
+    let baseline_file = baseline_dir.join(scan_path);
+    if !baseline_file.is_file() {
+        // Also try the basename when the workflow stages flat baseline files.
+        let alt = baseline_dir.join(
+            Path::new(scan_path)
+                .file_name()
+                .unwrap_or_else(|| std::ffi::OsStr::new(scan_path)),
+        );
+        if !alt.is_file() {
+            return Ok(false);
+        }
+        return seed_baseline_file(cache, &alt, scan_path);
+    }
+    seed_baseline_file(cache, &baseline_file, scan_path)
+}
+
+fn seed_baseline_file(cache: &mut AstCache, baseline_file: &Path, scan_path: &str) -> Result<bool> {
+    let language = Language::from_path(scan_path);
+    anyhow::ensure!(
+        !matches!(language, Language::Unknown),
+        "unsupported language for baseline path: {scan_path}"
+    );
+    let source = std::fs::read_to_string(baseline_file).with_context(|| {
+        format!(
+            "reading baseline file {} for cache key {scan_path}",
+            baseline_file.display()
+        )
+    })?;
+    let parsed = parse_source(scan_path, &source, language)?;
+    cache.upsert_parse(&parsed)?;
+    Ok(true)
+}
+
+/// Shared CACHE-202 differential scan used by `diff` and CI-1003 `scan`.
+#[allow(clippy::too_many_arguments)]
+fn run_differential_scan(
+    cli: &Cli,
+    files: &[PathBuf],
+    refresh: bool,
+    structural: bool,
+    threads: Option<usize>,
+    sast: bool,
+    sarif_path: Option<&PathBuf>,
+    fail_on_findings: bool,
+    baseline_dir: Option<&PathBuf>,
+) -> Result<()> {
+    let mode = if structural {
+        HashMode::Structural
+    } else {
+        HashMode::Content
+    };
+    let config = match threads {
+        Some(n) => WorkerPoolConfig::with_threads(n),
+        None => WorkerPoolConfig::from_env(),
+    };
+    let pool =
+        ParserWorkerPool::new(config).context("failed to initialize the CPU parse worker pool")?;
+    let paths: Vec<String> = files
+        .iter()
+        .map(|f| f.to_str().unwrap_or_default().to_string())
+        .collect();
+    let parsed_batch = pool.parse_files_blocking(paths.clone());
+
+    let db = cache_path(cli);
+    ensure_parent(&db)?;
+    let mut cache = AstCache::open(db.to_str().unwrap_or(".symbotree/cache.db"))?;
+
+    if let Some(baseline) = baseline_dir {
+        for path in &paths {
+            seed_baseline_parse(&mut cache, baseline, path)?;
+        }
+    }
+
+    let mut failures = 0usize;
+    let mut changed_files = 0usize;
+    let mut payloads = Vec::with_capacity(parsed_batch.len());
+    let mut all_findings: Vec<SastFinding> = Vec::new();
+    let mut total_scanned_nodes = 0usize;
+    let mut total_skipped_nodes = 0usize;
+
+    for (path, result) in paths.iter().zip(parsed_batch) {
+        let parsed = match result {
+            Ok(parsed) => parsed,
+            Err(err) => {
+                failures += 1;
+                payloads.push(serde_json::json!({
+                    "path": path,
+                    "ok": false,
+                    "error": format!("{err:#}"),
+                }));
+                continue;
+            }
+        };
+
+        let (diff, rewrote_rows) = if refresh {
+            let report = cache.refresh_parse_with(&parsed, mode)?;
+            (report.diff, report.rewrote_rows)
+        } else {
+            (cache.diff_parse_with(&parsed, mode)?, false)
+        };
+        if !diff.is_unchanged() {
+            changed_files += 1;
+        }
+
+        let mut file_payload = serde_json::json!({
+            "path": path,
+            "ok": true,
+            "was_cached": diff.was_cached,
+            "unchanged": diff.is_unchanged(),
+            "root_hash": diff.current_root_hash,
+            "cached_root_hash": diff.cached_root_hash,
+            "changed_subtrees": diff.changes.len(),
+            "changed_node_ids": diff.changed_node_ids(),
+            "changed_node_count": diff.changed_node_count(),
+            "invalidated_node_ids": diff.invalidated_node_ids,
+            "unchanged_subtree_roots": diff.unchanged_subtree_roots.len(),
+            "rewrote_rows": rewrote_rows,
+            "changes": diff.changes,
+        });
+
+        if sast {
+            // Recover masked source for identifier spelling (CACHE-203).
+            let masked = read_masked(Path::new(path), None)?;
+            let report = scan_changed_subtrees(&parsed, &masked.text, &diff);
+            total_scanned_nodes += report.stats.scanned_node_count;
+            total_skipped_nodes += report.stats.skipped_unchanged_node_estimate;
+            all_findings.extend(report.findings.iter().cloned());
+            file_payload["sast"] = serde_json::json!({
+                "findings": report.findings,
+                "finding_count": report.findings.len(),
+                "stats": report.stats,
+            });
+        }
+
+        payloads.push(file_payload);
+    }
+
+    if let Some(sarif_out) = sarif_path {
+        let doc = findings_to_sarif(&all_findings);
+        ensure_parent(sarif_out)?;
+        std::fs::write(sarif_out, serde_json::to_string_pretty(&doc)?)
+            .with_context(|| format!("writing SARIF to {}", sarif_out.display()))?;
+    }
+
+    match cli.format {
+        OutputFormat::Json => {
+            let payload = serde_json::json!({
+                "mode": mode,
+                "cache": db,
+                "refresh": refresh,
+                "sast": sast,
+                "total": paths.len(),
+                "changed_files": changed_files,
+                "failed": failures,
+                "finding_count": all_findings.len(),
+                "findings": all_findings,
+                "scanned_node_count": total_scanned_nodes,
+                "skipped_unchanged_node_estimate": total_skipped_nodes,
+                "sarif": sarif_path.map(|p| p.display().to_string()),
+                "results": payloads,
+            });
+            println!("{}", serde_json::to_string_pretty(&payload)?);
+        }
+        OutputFormat::Text => {
+            println!(
+                "scanned {} files: {changed_files} changed, {failures} failed, {} findings",
+                paths.len(),
+                all_findings.len()
+            );
+            for payload in &payloads {
+                println!("{payload}");
+            }
+        }
+    }
+
+    if failures != 0 {
+        anyhow::bail!("{failures} of {} files failed to parse", paths.len());
+    }
+    if sast && fail_on_findings && !all_findings.is_empty() {
+        anyhow::bail!(
+            "SAST found {} vulnerable pattern(s); failing CI check",
+            all_findings.len()
+        );
+    }
+    Ok(())
+}
+
 /// Load a SurgeryIntent batch from an inline JSON payload or a filesystem path
 /// (CLI-1101 `patch --intent` / `decode --intent-json`).
 fn load_intent_payload(spec: &str) -> Result<Vec<SurgeryIntent>> {
@@ -736,104 +943,39 @@ fn run_command(cli: Cli) -> Result<()> {
             refresh,
             structural,
             threads,
+        } => {
+            run_differential_scan(
+                &cli,
+                files,
+                *refresh,
+                *structural,
+                *threads,
+                /* sast */ false,
+                None,
+                false,
+                None,
+            )?;
         }
-        | Commands::Scan {
+        Commands::Scan {
             files,
             refresh,
             structural,
             threads,
+            sarif,
+            fail_on_findings,
+            baseline_dir,
         } => {
-            let mode = if *structural {
-                HashMode::Structural
-            } else {
-                HashMode::Content
-            };
-            let config = match threads {
-                Some(n) => WorkerPoolConfig::with_threads(*n),
-                None => WorkerPoolConfig::from_env(),
-            };
-            let pool = ParserWorkerPool::new(config)
-                .context("failed to initialize the CPU parse worker pool")?;
-            let paths: Vec<String> = files
-                .iter()
-                .map(|f| f.to_str().unwrap_or_default().to_string())
-                .collect();
-            let parsed = pool.parse_files_blocking(paths.clone());
-
-            let db = cache_path(&cli);
-            ensure_parent(&db)?;
-            let mut cache = AstCache::open(db.to_str().unwrap_or(".symbotree/cache.db"))?;
-
-            let mut failures = 0usize;
-            let mut changed_files = 0usize;
-            let mut payloads = Vec::with_capacity(parsed.len());
-            for (path, result) in paths.iter().zip(parsed) {
-                let parsed = match result {
-                    Ok(parsed) => parsed,
-                    Err(err) => {
-                        failures += 1;
-                        payloads.push(serde_json::json!({
-                            "path": path,
-                            "ok": false,
-                            "error": format!("{err:#}"),
-                        }));
-                        continue;
-                    }
-                };
-
-                let (diff, rewrote_rows) = if *refresh {
-                    let report = cache.refresh_parse_with(&parsed, mode)?;
-                    (report.diff, report.rewrote_rows)
-                } else {
-                    (cache.diff_parse_with(&parsed, mode)?, false)
-                };
-                if !diff.is_unchanged() {
-                    changed_files += 1;
-                }
-                payloads.push(serde_json::json!({
-                    "path": path,
-                    "ok": true,
-                    "was_cached": diff.was_cached,
-                    "unchanged": diff.is_unchanged(),
-                    "root_hash": diff.current_root_hash,
-                    "cached_root_hash": diff.cached_root_hash,
-                    "changed_subtrees": diff.changes.len(),
-                    "changed_node_ids": diff.changed_node_ids(),
-                    "changed_node_count": diff.changed_node_count(),
-                    "invalidated_node_ids": diff.invalidated_node_ids,
-                    "unchanged_subtree_roots": diff.unchanged_subtree_roots.len(),
-                    "rewrote_rows": rewrote_rows,
-                    "changes": diff.changes,
-                }));
-            }
-
-            match cli.format {
-                OutputFormat::Json => {
-                    let payload = serde_json::json!({
-                        "mode": mode,
-                        "cache": db,
-                        "refresh": refresh,
-                        "total": paths.len(),
-                        "changed_files": changed_files,
-                        "failed": failures,
-                        "results": payloads,
-                    });
-                    println!("{}", serde_json::to_string_pretty(&payload)?);
-                }
-                OutputFormat::Text => {
-                    println!(
-                        "scanned {} files: {changed_files} changed, {failures} failed",
-                        paths.len()
-                    );
-                    for payload in &payloads {
-                        println!("{payload}");
-                    }
-                }
-            }
-
-            if failures != 0 {
-                anyhow::bail!("{failures} of {} files failed to parse", paths.len());
-            }
+            run_differential_scan(
+                &cli,
+                files,
+                *refresh,
+                *structural,
+                *threads,
+                /* sast */ true,
+                sarif.as_ref(),
+                *fail_on_findings,
+                baseline_dir.as_ref(),
+            )?;
         }
         Commands::Mask {
             files,
