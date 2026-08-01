@@ -40,13 +40,14 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-devcontainer-
 
-      - name: Build and run smoke in Dev Container
+      - name: Lowercase image name
+        id: image
+        run: echo "name=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')/symbotree-dev" >> "$GITHUB_OUTPUT"
+
+      - name: Build and run smoke in Dev Container (PR)
+        if: github.event_name == 'pull_request'
         uses: devcontainers/ci@v0.3
         with:
-          # Skip GHCR push on PRs; push only from main after merge.
-          imageName: ghcr.io/${{ github.repository }}/symbotree-dev
-          cacheFrom: ghcr.io/${{ github.repository }}/symbotree-dev
-          push: never
           runCmd: |
             rustc --version
             python3 --version
@@ -54,11 +55,16 @@ jobs:
             bash scripts/bootstrap.sh
             bash scripts/smoke_compile.sh
 
-      - name: Push Dev Container image (main only)
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: Build, test, and publish Dev Container (main)
+        if: github.event_name != 'pull_request'
         uses: devcontainers/ci@v0.3
         with:
-          imageName: ghcr.io/${{ github.repository }}/symbotree-dev
-          cacheFrom: ghcr.io/${{ github.repository }}/symbotree-dev
+          imageName: ${{ steps.image.outputs.name }}
+          cacheFrom: ${{ steps.image.outputs.name }}
           push: always
-          runCmd: echo "image published"
+          runCmd: |
+            rustc --version
+            python3 --version
+            clang --version
+            bash scripts/bootstrap.sh
+            bash scripts/smoke_compile.sh
