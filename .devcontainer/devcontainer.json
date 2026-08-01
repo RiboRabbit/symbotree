@@ -1,9 +1,10 @@
 {
   "name": "Symbotree",
-  "dockerComposeFile": "docker-compose.yml",
-  "service": "symbotree",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
   "workspaceFolder": "/workspaces/symbotree",
-  "shutdownAction": "stopCompose",
   "features": {},
   "customizations": {
     "vscode": {
@@ -33,5 +34,9 @@
   "remoteUser": "vscode",
   "containerEnv": {
     "SYMBOTREE_ROOT": "/workspaces/symbotree"
-  }
+  },
+  "mounts": [
+    "source=symbotree-cargo-registry,target=/usr/local/cargo/registry,type=volume",
+    "source=symbotree-cargo-git,target=/usr/local/cargo/git,type=volume"
+  ]
 }

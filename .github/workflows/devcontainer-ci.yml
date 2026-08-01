@@ -43,12 +43,22 @@ jobs:
       - name: Build and run smoke in Dev Container
         uses: devcontainers/ci@v0.3
         with:
+          # Skip GHCR push on PRs; push only from main after merge.
           imageName: ghcr.io/${{ github.repository }}/symbotree-dev
           cacheFrom: ghcr.io/${{ github.repository }}/symbotree-dev
-          push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+          push: never
           runCmd: |
             rustc --version
             python3 --version
             clang --version
             bash scripts/bootstrap.sh
             bash scripts/smoke_compile.sh
+
+      - name: Push Dev Container image (main only)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: devcontainers/ci@v0.3
+        with:
+          imageName: ghcr.io/${{ github.repository }}/symbotree-dev
+          cacheFrom: ghcr.io/${{ github.repository }}/symbotree-dev
+          push: always
+          runCmd: echo "image published"
