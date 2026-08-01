@@ -336,7 +336,35 @@ phases:
         title: PageRank Graph Centrality Scoring
         epic: STREAM-300
         priority: 18
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-stream/src/rank.rs,
+            crates/symbotree-stream/src/lib.rs,
+            crates/symbotree-cli/src/main.rs,
+            crates/symbotree-cli/tests/cli.rs,
+            samples/rank/,
+            python/symbotree_orchestrator/symbotree_orchestrator/rank_stream.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_rank_stream.py,
+          ]
+        notes: >
+          PageRank centrality over the cached AST/ASG structural graph scores
+          STREAM-301 symbol streams before LLM handoff. StructuralGraph walks
+          CACHE-201 subtree_as_ast (child→parent inbound mass), resolves
+          intra-file call_site→callee edges so heavily referenced utilities
+          outrank isolated helpers, and optionally folds PARSER-104 ASG
+          non-ast_child edges. RankOptions expose damping / iterations /
+          percentile cutoff; serialize_ranked_cached attaches scores and
+          truncates below the dynamic percentile without re-serializing.
+          CLI: `symbotree stream --rank [--threshold-percentile N]`.
+          DoD covered by mock samples/rank/app.cpp (orphan_helper < main,
+          core_util load-bearing) plus thresholding that drops boilerplate
+          while retaining main/core_util/control-flow and STREAM-301
+          punctuation omission. LangGraph rank_stream async node fans
+          fixtures across concurrent CLI subprocesses. cargo fmt --check /
+          clippy --workspace --all-targets -D warnings / test --workspace,
+          ruff and pytest all pass.
       - id: STREAM-303
         title: Semantic Anchor Exemption
         epic: STREAM-300

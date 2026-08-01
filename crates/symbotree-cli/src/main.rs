@@ -21,7 +21,9 @@ use symbotree_parser::{
     map_cross_language_boundaries, parse_masked_source, AsgParseUnit, ParserWorkerPool,
     WorkerPoolConfig,
 };
-use symbotree_stream::{encode_dense, serialize_cached, StreamOptions};
+use symbotree_stream::{
+    encode_dense, serialize_cached, serialize_ranked_cached, RankOptions, StreamOptions,
+};
 use tracing_subscriber::EnvFilter;
 
 #[derive(Debug, Parser)]
@@ -126,7 +128,8 @@ enum Commands {
         #[arg(long)]
         threads: Option<usize>,
     },
-    /// Flatten cached ASTs into an LLM-readable symbol stream (STREAM-301)
+    /// Flatten cached ASTs into an LLM-readable symbol stream (STREAM-301),
+    /// optionally scored / thresholded via PageRank (STREAM-302)
     Stream {
         /// Paths to source files
         #[arg(required = true)]
@@ -137,6 +140,15 @@ enum Commands {
         /// Emit the dense binary encoding as hex instead of the JSON array
         #[arg(long)]
         dense: bool,
+        /// Attach PageRank centrality scores to each symbol (STREAM-302)
+        #[arg(long)]
+        rank: bool,
+        /// Drop symbols scoring below this percentile (0..=100); implies --rank
+        #[arg(long, value_name = "PERCENTILE")]
+        threshold_percentile: Option<f64>,
+        /// PageRank damping factor (default 0.85)
+        #[arg(long, default_value = "0.85")]
+        damping: f64,
         /// Worker pool thread count (defaults to SYMBOTREE_PARSER_THREADS
         /// env var, then available CPU parallelism)
         #[arg(long)]
@@ -641,11 +653,16 @@ fn run(cli: Cli) -> Result<()> {
             files,
             literals,
             dense,
+            rank,
+            threshold_percentile,
+            damping,
             threads,
         } => {
             // Parse once via the PARSER-103 pool, upsert into the SQLite AST
             // cache, then serialize from the cached tree (STREAM-301: traverse
-            // cache, do not re-walk a separate ad-hoc parser).
+            // cache, do not re-walk a separate ad-hoc parser). STREAM-302
+            // optionally scores the same stream with PageRank and truncates
+            // below a percentile cutoff.
             let config = match threads {
                 Some(n) => WorkerPoolConfig::with_threads(*n),
                 None => WorkerPoolConfig::from_env(),
@@ -666,10 +683,20 @@ fn run(cli: Cli) -> Result<()> {
                 include_literals: *literals,
                 ..StreamOptions::default()
             };
+            let apply_rank = *rank || threshold_percentile.is_some();
+            let rank_options = RankOptions {
+                damping: *damping,
+                threshold_percentile: *threshold_percentile,
+                ..RankOptions::default()
+            };
+            rank_options
+                .validate()
+                .map_err(|err| anyhow::anyhow!("{err}"))?;
 
             let mut failures = 0usize;
             let mut payloads = Vec::with_capacity(paths.len());
             let mut total_symbols = 0usize;
+            let mut total_pre_threshold = 0usize;
 
             for (path, result) in paths.iter().zip(parsed_batch) {
                 let parsed = match result {
@@ -692,28 +719,71 @@ fn run(cli: Cli) -> Result<()> {
                 let masked = mask_source(&source);
 
                 cache.upsert_parse(&parsed)?;
-                let stream = serialize_cached(&cache, path, Some(&masked.text), options.clone())?;
-                total_symbols += stream.symbols.len();
 
-                if *dense {
-                    let bytes = encode_dense(&stream);
-                    payloads.push(serde_json::json!({
-                        "path": path,
-                        "ok": true,
-                        "language": stream.language.as_str(),
-                        "source_node_count": stream.source_node_count,
-                        "symbol_count": stream.symbols.len(),
-                        "dense_hex": hex::encode(bytes),
-                    }));
+                if apply_rank {
+                    let ranked = serialize_ranked_cached(
+                        &cache,
+                        path,
+                        Some(&masked.text),
+                        options.clone(),
+                        rank_options.clone(),
+                    )?;
+                    total_symbols += ranked.symbols.len();
+                    total_pre_threshold += ranked.pre_threshold_count;
+
+                    if *dense {
+                        let stream = ranked.clone().into_symbol_stream();
+                        let bytes = encode_dense(&stream);
+                        payloads.push(serde_json::json!({
+                            "path": path,
+                            "ok": true,
+                            "language": ranked.language.as_str(),
+                            "source_node_count": ranked.source_node_count,
+                            "symbol_count": ranked.symbols.len(),
+                            "pre_threshold_count": ranked.pre_threshold_count,
+                            "threshold_percentile": ranked.threshold_percentile,
+                            "cutoff_score": ranked.cutoff_score,
+                            "dense_hex": hex::encode(bytes),
+                        }));
+                    } else {
+                        payloads.push(serde_json::json!({
+                            "path": path,
+                            "ok": true,
+                            "language": ranked.language.as_str(),
+                            "source_node_count": ranked.source_node_count,
+                            "symbol_count": ranked.symbols.len(),
+                            "pre_threshold_count": ranked.pre_threshold_count,
+                            "threshold_percentile": ranked.threshold_percentile,
+                            "cutoff_score": ranked.cutoff_score,
+                            "symbols": ranked.symbols,
+                        }));
+                    }
                 } else {
-                    payloads.push(serde_json::json!({
-                        "path": path,
-                        "ok": true,
-                        "language": stream.language.as_str(),
-                        "source_node_count": stream.source_node_count,
-                        "symbol_count": stream.symbols.len(),
-                        "symbols": stream.symbols,
-                    }));
+                    let stream =
+                        serialize_cached(&cache, path, Some(&masked.text), options.clone())?;
+                    total_symbols += stream.symbols.len();
+                    total_pre_threshold += stream.symbols.len();
+
+                    if *dense {
+                        let bytes = encode_dense(&stream);
+                        payloads.push(serde_json::json!({
+                            "path": path,
+                            "ok": true,
+                            "language": stream.language.as_str(),
+                            "source_node_count": stream.source_node_count,
+                            "symbol_count": stream.symbols.len(),
+                            "dense_hex": hex::encode(bytes),
+                        }));
+                    } else {
+                        payloads.push(serde_json::json!({
+                            "path": path,
+                            "ok": true,
+                            "language": stream.language.as_str(),
+                            "source_node_count": stream.source_node_count,
+                            "symbol_count": stream.symbols.len(),
+                            "symbols": stream.symbols,
+                        }));
+                    }
                 }
             }
 
@@ -724,6 +794,9 @@ fn run(cli: Cli) -> Result<()> {
                         "total": paths.len(),
                         "failed": failures,
                         "total_symbols": total_symbols,
+                        "total_pre_threshold": total_pre_threshold,
+                        "ranked": apply_rank,
+                        "threshold_percentile": threshold_percentile,
                         "dense": dense,
                         "results": payloads,
                     });
@@ -731,8 +804,13 @@ fn run(cli: Cli) -> Result<()> {
                 }
                 OutputFormat::Text => {
                     println!(
-                        "streamed {} files into {total_symbols} symbols ({failures} failed)",
-                        paths.len()
+                        "streamed {} files into {total_symbols} symbols ({failures} failed{})",
+                        paths.len(),
+                        if apply_rank {
+                            format!(", ranked; pre-threshold {total_pre_threshold}")
+                        } else {
+                            String::new()
+                        }
                     );
                     for payload in &payloads {
                         if let Some(symbols) = payload.get("symbols").and_then(|v| v.as_array()) {
@@ -744,10 +822,15 @@ fn run(cli: Cli) -> Result<()> {
                                 let op = symbol.get("op").and_then(|v| v.as_str()).unwrap_or("?");
                                 let name =
                                     symbol.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                                let score = symbol
+                                    .get("score")
+                                    .and_then(|v| v.as_f64())
+                                    .map(|s| format!(" score={s:.6}"))
+                                    .unwrap_or_default();
                                 if name.is_empty() {
-                                    println!("  {op}");
+                                    println!("  {op}{score}");
                                 } else {
-                                    println!("  {op} {name}");
+                                    println!("  {op} {name}{score}");
                                 }
                             }
                         }

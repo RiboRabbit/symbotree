@@ -3,7 +3,7 @@ name = "symbotree-stream"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "AST to symbol-stream serialization (STREAM-301)"
+description = "AST to symbol-stream serialization + PageRank thresholding (STREAM-301/302)"
 
 [dependencies]
 anyhow = { workspace = true }

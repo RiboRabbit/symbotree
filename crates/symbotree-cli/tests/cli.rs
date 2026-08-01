@@ -412,6 +412,83 @@ fn stream_cpp_fixture_omits_punctuation() {
 }
 
 #[test]
+fn stream_rank_thresholds_mock_app_graph() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("rank.db");
+    let file = root.join("samples/rank/app.cpp");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let output = cmd
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "--format",
+            "json",
+            "stream",
+            "--rank",
+            "--threshold-percentile",
+            "40",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["failed"], serde_json::json!(0));
+    assert_eq!(report["ranked"], serde_json::json!(true));
+    let pre = report["total_pre_threshold"].as_u64().unwrap();
+    let post = report["total_symbols"].as_u64().unwrap();
+    assert!(
+        post < pre,
+        "thresholding should drop symbols ({post} vs {pre})"
+    );
+
+    let symbols = report["results"][0]["symbols"].as_array().unwrap();
+    let mut scores = std::collections::HashMap::new();
+    let mut has_control_flow = false;
+    for symbol in symbols {
+        let kind = symbol["kind"].as_str().unwrap_or("");
+        assert!(
+            !matches!(kind, "{" | "}" | ";" | "(" | ")" | ","),
+            "punctuation leaked after rank: {kind}"
+        );
+        assert!(symbol.get("score").and_then(|v| v.as_f64()).is_some());
+        if matches!(symbol["op"].as_str(), Some("if" | "return" | "loop")) {
+            has_control_flow = true;
+        }
+        if symbol["op"].as_str() == Some("func") {
+            if let (Some(name), Some(score)) = (symbol["name"].as_str(), symbol["score"].as_f64()) {
+                scores.insert(name.to_string(), score);
+            }
+        }
+    }
+    assert!(
+        has_control_flow,
+        "retained stream lost control-flow markers"
+    );
+    assert!(
+        scores.contains_key("main"),
+        "main must survive thresholding"
+    );
+    assert!(
+        scores.contains_key("core_util"),
+        "load-bearing util must survive thresholding"
+    );
+    if let Some(orphan) = scores.get("orphan_helper") {
+        assert!(
+            orphan <= &scores["main"],
+            "orphan_helper must not outrank main"
+        );
+    }
+}
+
+#[test]
 fn doctor_reports_components() {
     let mut cmd = Command::cargo_bin("symbotree").unwrap();
     cmd.arg("doctor")
