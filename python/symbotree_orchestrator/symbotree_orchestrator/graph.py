@@ -22,6 +22,7 @@ from symbotree_orchestrator.ast_rollback import ast_rollback_concurrently
 from symbotree_orchestrator.ast_surgery import SURGERY_FIXTURE_FILES, ast_surgery_concurrently
 from symbotree_orchestrator.bmc_budget import bmc_budget_concurrently
 from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
+from symbotree_orchestrator.cli_framework import verify_cli_framework
 from symbotree_orchestrator.constrained_decode import (
     CONSTRAINED_FIXTURE_FILES,
     constrained_decode_concurrently,
@@ -114,6 +115,11 @@ DAG_LOCK_TICKETS = {"DECODER-503"}
 #: memory rollback suite (Stage 4 Deny / SMT timeout) across concurrent
 #: `cargo test` subprocesses.
 AST_ROLLBACK_TICKETS = {"DECODER-504"}
+
+#: Tickets whose apply-mode execution should verify the CLI-1101 unified
+#: clap surface (help subcommands, parse latency < 50ms, invalid args)
+#: via concurrent async subprocesses.
+CLI_FRAMEWORK_TICKETS = {"CLI-1101"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -923,6 +929,43 @@ async def ast_rollback_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def cli_framework_node(state: OrchestratorState) -> dict[str, Any]:
+    """Verify the CLI-1101 unified clap surface without blocking the event loop.
+
+    Apply-mode verification fans `--help`, parse-latency, and invalid-argument
+    fixtures across concurrently awaited `symbotree` subprocesses. No-ops for
+    other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in CLI_FRAMEWORK_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped CLI framework verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_cli_framework(root)
+    execution = dict(state.get("execution") or {})
+    execution["cli_framework"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    parse_ms = (result.get("parse_latency") or {}).get("elapsed_ms")
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"CLI-framework {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent checks: ok={result.get('ok')} "
+                f"parse_elapsed_ms={parse_ms}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -960,6 +1003,7 @@ def build_orchestrator_graph():
     graph.add_node("fidelity_surgery", fidelity_surgery_node)
     graph.add_node("dag_lock", dag_lock_node)
     graph.add_node("ast_rollback", ast_rollback_node)
+    graph.add_node("cli_framework", cli_framework_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -986,7 +1030,8 @@ def build_orchestrator_graph():
     graph.add_edge("ast_surgery", "fidelity_surgery")
     graph.add_edge("fidelity_surgery", "dag_lock")
     graph.add_edge("dag_lock", "ast_rollback")
-    graph.add_edge("ast_rollback", "verify_ticket")
+    graph.add_edge("ast_rollback", "cli_framework")
+    graph.add_edge("cli_framework", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -1033,10 +1078,10 @@ def run_orchestrator(
     ENGINE-401; `smt_gatekeep`, ENGINE-402; `bmc_budget`, ENGINE-403;
     `constrained_decode`, ENGINE-404; `ast_surgery`, DECODER-501;
     `fidelity_surgery`, DECODER-502; `dag_lock`, DECODER-503; `ast_rollback`,
-    DECODER-504) that await subprocesses without blocking the event loop, so
-    the graph must be driven via `ainvoke`. This wrapper preserves the
-    existing synchronous call signature for callers (CLI, tests) that don't
-    run their own event loop.
+    DECODER-504; `cli_framework`, CLI-1101) that await subprocesses without
+    blocking the event loop, so the graph must be driven via `ainvoke`. This
+    wrapper preserves the existing synchronous call signature for callers
+    (CLI, tests) that don't run their own event loop.
     """
     return asyncio.run(
         run_orchestrator_async(

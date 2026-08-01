@@ -1,18 +1,24 @@
 //! Symbotree unified CLI (CLI-1101).
 //!
-//! Subcommands map to the core pipeline: parse → hash → stream → (future) patch/scan.
+//! Subcommands map to the core pipeline: parse → hash → stream → patch/scan,
+//! plus the Phase-3 intent/decode/doctor surface built by ENGINE/DECODER tickets.
 //!
 //! Every subcommand that reads source code goes through the CACHE-203
 //! masking boundary, so nothing this binary prints or persists can contain a
 //! credential. `parse`, `hash` and `mask` additionally record what they
 //! masked into the local encrypted vault (created lazily, only when a
 //! secret is actually found) so DECODER-500 can restore native code later;
-//! `diff` masks without recording, because it is the batch/CI hot path and
-//! never needs the reverse mapping.
+//! `diff`/`scan` mask without recording, because they are the batch/CI hot
+//! path and never need the reverse mapping.
+//!
+//! Exit codes (CLI-1101): 0 success, 1 surgery/application error, 2 SMT
+//! validation failure. Clap usage errors also exit non-zero with a
+//! descriptive message on stderr.
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{
     audit_payload, mask_source, ExitCode, Language, MaskedSource, ParseResult, SecretVault,
@@ -39,7 +45,7 @@ use tracing_subscriber::EnvFilter;
     name = "symbotree",
     version,
     about = "Neuro-symbolic AST engineering CLI",
-    long_about = "Parse, hash, and (eventually) surgically patch source code via deterministic AST operations."
+    long_about = "Unified Symbotree CLI (CLI-1101): parse, hash, stream, patch, and scan source code via deterministic AST operations, with structured JSON/text output and standard exit codes (0 success, 1 surgery error, 2 SMT validation failure)."
 )]
 struct Cli {
     /// Output format
@@ -93,8 +99,25 @@ enum Commands {
         file: PathBuf,
     },
     /// Differential scan: report the cached subtrees invalidated by a
-    /// re-parse (CACHE-202)
+    /// re-parse (CACHE-202). Prefer `scan` for the CLI-1101 public name.
     Diff {
+        /// Paths to source files
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Persist the fresh parse after scanning (write-back)
+        #[arg(long)]
+        refresh: bool,
+        /// Compare structure only (H_node), ignoring token text
+        #[arg(long)]
+        structural: bool,
+        /// Worker pool thread count (defaults to SYMBOTREE_PARSER_THREADS
+        /// env var, then available CPU parallelism)
+        #[arg(long)]
+        threads: Option<usize>,
+    },
+    /// Differential / SAST-oriented AST scan (CLI-1101): report cached
+    /// subtrees invalidated by a re-parse (CACHE-202). Same surface as `diff`.
+    Scan {
         /// Paths to source files
         #[arg(required = true)]
         files: Vec<PathBuf>,
@@ -229,15 +252,17 @@ enum Commands {
     /// Apply SMT-admissible SurgeryIntent locally (DECODER-501/502): excise /
     /// inject / replace AST subtrees via H_node localization and local codegen,
     /// preserving surrounding formatting with strict outside-span fidelity.
+    /// Prefer `patch --intent` for the CLI-1101 public surgery entry point.
     Decode {
         /// Paths to source files
         #[arg(required = true)]
         files: Vec<PathBuf>,
-        /// JSON file containing a SurgeryIntent batch (Protocol Buffer–shaped).
-        /// When omitted, constructs a RawSQLExecution → parameterized_query
-        /// Replace intent for DECODER-501 fixtures.
-        #[arg(long, value_name = "PATH")]
-        intent_json: Option<PathBuf>,
+        /// JSON file or inline JSON payload containing a SurgeryIntent batch
+        /// (Protocol Buffer–shaped). When omitted, constructs a
+        /// RawSQLExecution → parameterized_query Replace intent for
+        /// DECODER-501 fixtures.
+        #[arg(long = "intent-json", visible_alias = "intent", value_name = "JSON")]
+        intent_json: Option<String>,
         /// Symbolic name of the AST subtree to replace when --intent-json is
         /// omitted (default: RawSQLExecution).
         #[arg(long, default_value = "RawSQLExecution")]
@@ -245,6 +270,33 @@ enum Commands {
         /// replacement_kind for the constructed Replace intent
         #[arg(long, default_value = "parameterized_query")]
         replacement_kind: String,
+        /// Verify the surgically rewritten source with gcc / javac
+        #[arg(long)]
+        compile: bool,
+        /// Write modified source next to the input as `<stem>.decoded.<ext>`
+        #[arg(long)]
+        write: bool,
+        /// Require ENGINE-402/403 SMT gatekeeping before applying intents
+        #[arg(long)]
+        smt_gate: bool,
+        /// PageRank percentile cutoff when --smt-gate routes intents
+        #[arg(long, default_value = "40")]
+        threshold_percentile: f64,
+        /// Worker pool thread count
+        #[arg(long)]
+        threads: Option<usize>,
+    },
+    /// Invoke the Local Surgery Decoder with a SurgeryIntent JSON payload
+    /// (CLI-1101 `patch --intent`). Admission stays behind SMT-approved
+    /// intents when `--smt-gate` is set; DECODER-504 O(1) rollback remains
+    /// intact on Stage 4 Deny.
+    Patch {
+        /// Paths to source files
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// SurgeryIntent JSON payload (inline) or path to a JSON file
+        #[arg(long, value_name = "JSON")]
+        intent: String,
         /// Verify the surgically rewritten source with gcc / javac
         #[arg(long)]
         compile: bool,
@@ -376,27 +428,66 @@ fn parse_masked_file(path: &Path, vault: Option<&mut SecretVault>) -> Result<Par
     parse_masked_source(display, masked, language)
 }
 
+/// Load a SurgeryIntent batch from an inline JSON payload or a filesystem path
+/// (CLI-1101 `patch --intent` / `decode --intent-json`).
+fn load_intent_payload(spec: &str) -> Result<Vec<SurgeryIntent>> {
+    let trimmed = spec.trim();
+    anyhow::ensure!(
+        !trimmed.is_empty(),
+        "intent payload is empty; pass inline JSON or a path to a JSON file"
+    );
+    let raw = if trimmed.starts_with('{') || trimmed.starts_with('[') {
+        trimmed.to_string()
+    } else {
+        std::fs::read_to_string(trimmed)
+            .with_context(|| format!("reading intent JSON from path `{trimmed}`"))?
+    };
+    parse_intent_batch_str(&raw).map_err(|err| anyhow::anyhow!("invalid SurgeryIntent JSON: {err}"))
+}
+
+fn emit_error(format: &OutputFormat, err: &anyhow::Error) {
+    match format {
+        OutputFormat::Json => {
+            let payload = serde_json::json!({
+                "ok": false,
+                "error": format!("{err:#}"),
+            });
+            eprintln!("{payload}");
+        }
+        OutputFormat::Text => {
+            eprintln!("error: {err:#}");
+        }
+    }
+}
+
 fn main() {
     init_tracing();
     let cli = Cli::parse();
+    let format = cli.format.clone();
     if let Err(err) = run(cli) {
-        eprintln!("error: {err:#}");
-        std::process::exit(1);
+        emit_error(&format, &err);
+        std::process::exit(ExitCode::SurgeryError as i32);
     }
 }
 
 fn run(cli: Cli) -> Result<()> {
     match &cli.command {
         Commands::Parse { file } => {
+            let started = Instant::now();
             let mut vault = open_vault(&cli)?;
             let parsed = parse_masked_file(file, vault.as_mut())?;
+            let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
             match cli.format {
                 OutputFormat::Json => {
-                    println!("{}", serde_json::to_string_pretty(&parsed)?);
+                    let mut value = serde_json::to_value(&parsed)?;
+                    if let Some(obj) = value.as_object_mut() {
+                        obj.insert("elapsed_ms".into(), serde_json::json!(elapsed_ms));
+                    }
+                    println!("{}", serde_json::to_string_pretty(&value)?);
                 }
                 OutputFormat::Text => {
                     println!(
-                        "path={} language={} nodes={} redactions={} root_hash={}",
+                        "path={} language={} nodes={} redactions={} root_hash={} elapsed_ms={elapsed_ms:.3}",
                         parsed.path,
                         parsed.language.as_str(),
                         parsed.node_count,
@@ -513,6 +604,12 @@ fn run(cli: Cli) -> Result<()> {
             }
         }
         Commands::Diff {
+            files,
+            refresh,
+            structural,
+            threads,
+        }
+        | Commands::Scan {
             files,
             refresh,
             structural,
@@ -1231,21 +1328,68 @@ fn run(cli: Cli) -> Result<()> {
                 std::process::exit(ExitCode::SmtValidationFailure as i32);
             }
         }
-        Commands::Decode {
-            files,
-            intent_json,
-            target_name,
-            replacement_kind,
-            compile,
-            write,
-            smt_gate,
-            threshold_percentile,
-            threads,
-        } => {
+        Commands::Decode { .. } | Commands::Patch { .. } => {
+            // Normalize Patch (required `--intent`) and Decode onto one surgery
+            // path. Patch always supplies a payload; Decode may construct a
+            // default RawSQLExecution → parameterized_query Replace.
+            let (
+                files,
+                intent_spec,
+                target_name,
+                replacement_kind,
+                compile,
+                write,
+                smt_gate,
+                threshold_percentile,
+                threads,
+            ) = match &cli.command {
+                Commands::Decode {
+                    files,
+                    intent_json,
+                    target_name,
+                    replacement_kind,
+                    compile,
+                    write,
+                    smt_gate,
+                    threshold_percentile,
+                    threads,
+                } => (
+                    files,
+                    intent_json.as_deref(),
+                    target_name.as_str(),
+                    replacement_kind.as_str(),
+                    *compile,
+                    *write,
+                    *smt_gate,
+                    *threshold_percentile,
+                    *threads,
+                ),
+                Commands::Patch {
+                    files,
+                    intent,
+                    compile,
+                    write,
+                    smt_gate,
+                    threshold_percentile,
+                    threads,
+                } => (
+                    files,
+                    Some(intent.as_str()),
+                    "RawSQLExecution",
+                    "parameterized_query",
+                    *compile,
+                    *write,
+                    *smt_gate,
+                    *threshold_percentile,
+                    *threads,
+                ),
+                _ => unreachable!("decode/patch arm"),
+            };
+
             // DECODER-501: local AST surgery. When --smt-gate is set, intents
             // must be decoder-admitted by ENGINE-402/403 before any splice.
             let config = match threads {
-                Some(n) => WorkerPoolConfig::with_threads(*n),
+                Some(n) => WorkerPoolConfig::with_threads(n),
                 None => WorkerPoolConfig::from_env(),
             };
             let pool = ParserWorkerPool::new(config)
@@ -1260,12 +1404,9 @@ fn run(cli: Cli) -> Result<()> {
             ensure_parent(&db)?;
             let mut cache = AstCache::open(db.to_str().unwrap_or(".symbotree/cache.db"))?;
 
-            let provided_intents = if let Some(path) = intent_json {
-                let raw = std::fs::read_to_string(path)
-                    .with_context(|| format!("reading intent JSON {}", path.display()))?;
-                Some(parse_intent_batch_str(&raw).map_err(|err| anyhow::anyhow!("{err}"))?)
-            } else {
-                None
+            let provided_intents = match intent_spec {
+                Some(spec) => Some(load_intent_payload(spec)?),
+                None => None,
             };
 
             let mut results = Vec::new();
@@ -1291,7 +1432,7 @@ fn run(cli: Cli) -> Result<()> {
                             vec![SurgeryIntent {
                                 target_hash: target.hash.clone(),
                                 operation: SurgeryOp::Replace {
-                                    replacement_kind: replacement_kind.clone(),
+                                    replacement_kind: replacement_kind.to_string(),
                                 },
                                 rationale: format!(
                                     "replace `{target_name}` with `{replacement_kind}`"
@@ -1301,10 +1442,10 @@ fn run(cli: Cli) -> Result<()> {
 
                         let mut gatekeeping = None;
                         let mut intents = intents;
-                        if *smt_gate {
+                        if smt_gate {
                             let stream_options = StreamOptions::default();
                             let rank_options = RankOptions {
-                                threshold_percentile: Some(*threshold_percentile),
+                                threshold_percentile: Some(threshold_percentile),
                                 ..RankOptions::default()
                             };
                             let ranked = serialize_ranked_cached(
@@ -1393,7 +1534,7 @@ fn run(cli: Cli) -> Result<()> {
                             continue;
                         }
 
-                        let compiler = if *compile {
+                        let compiler = if compile {
                             NativeCompiler::from_path(path)
                         } else {
                             None
@@ -1403,13 +1544,13 @@ fn run(cli: Cli) -> Result<()> {
                             language: parsed.language,
                             source: source.clone(),
                             intents,
-                            require_smt_admission: *smt_gate,
+                            require_smt_admission: smt_gate,
                         };
                         // DECODER-504: --write goes through the transactional
                         // workspace so a terminal failure can never persist
                         // partial edits. Compile verification still uses the
                         // non-transactional path (native toolchain probe).
-                        let decoded = if *write {
+                        let decoded = if write {
                             decode_with_rollback(
                                 &mut cache,
                                 &request,
@@ -1451,7 +1592,7 @@ fn run(cli: Cli) -> Result<()> {
                         };
                         match decoded {
                             Ok(decoded) => {
-                                if *write {
+                                if write {
                                     let out = decoded_output_path(path);
                                     std::fs::write(&out, &decoded.modified_source)
                                         .with_context(|| format!("writing {}", out.display()))?;
@@ -1526,7 +1667,7 @@ fn run(cli: Cli) -> Result<()> {
             let payload = serde_json::json!({
                 "name": "symbotree",
                 "version": env!("CARGO_PKG_VERSION"),
-                "phase": "1-foundation + 2-pipeline + 3-stream + 3-engine + 3-decoder",
+                "phase": "1-foundation + 2-pipeline + 3-stream + 3-engine + 3-decoder + 3-cli",
                 "components": {
                     "parser": [
                         "python",
@@ -1544,7 +1685,13 @@ fn run(cli: Cli) -> Result<()> {
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
+                    "cli": "parse+hash+stream+patch+scan (CLI-1101)",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
+                },
+                "exit_codes": {
+                    "success": 0,
+                    "surgery_error": 1,
+                    "smt_validation_failure": 2
                 },
                 "roadmap": "docs/project-files/01-master-plans/EPIC-000-master-execution-roadmap.docx",
             });
