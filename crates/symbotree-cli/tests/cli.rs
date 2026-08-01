@@ -20,7 +20,8 @@ fn help_lists_subcommands() {
         .stdout(predicate::str::contains("hash"))
         .stdout(predicate::str::contains("asg"))
         .stdout(predicate::str::contains("stream"))
-        .stdout(predicate::str::contains("intent"));
+        .stdout(predicate::str::contains("intent"))
+        .stdout(predicate::str::contains("decode"));
 }
 
 #[test]
@@ -877,4 +878,46 @@ fn asg_maps_go_handler_to_cpp_memory_pointer() {
     );
     assert!(report["cached_asg_edges"].as_u64().unwrap() >= 1);
     assert!(db.exists());
+}
+
+#[test]
+fn decode_raw_sql_to_parameterized_query_compiles() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("decode.db");
+    let file = root.join("samples/intent/raw_sql.c");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let output = cmd
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "--format",
+            "json",
+            "decode",
+            "--target-name",
+            "RawSQLExecution",
+            "--replacement-kind",
+            "parameterized_query",
+            "--compile",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["llm_syntax_bypassed"], serde_json::json!(true));
+    assert_eq!(report["surgery_failed"], serde_json::json!(0));
+    let result = &report["results"][0];
+    assert!(result["replaced"].as_u64().unwrap() >= 1);
+    assert!(result["reparsed_ok"].as_bool().unwrap());
+    let modified = result["modified_source"].as_str().unwrap();
+    assert!(modified.contains("id=?"));
+    assert!(!modified.contains("snprintf"));
+    assert_eq!(result["compile"]["success"], serde_json::json!(true));
 }

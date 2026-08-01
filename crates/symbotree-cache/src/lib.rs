@@ -442,6 +442,35 @@ impl AstCache {
         Ok(out)
     }
 
+    /// Localize surgery targets by structural \(H_{node}\) (DECODER-501).
+    ///
+    /// Uses the CACHE-201 `idx_nodes_hash` index so the Local AST Surgery
+    /// Decoder can resolve a Protocol Buffer [`NodeHash`] target without a
+    /// full table scan. Multiple rows may share a hash when structurally
+    /// identical subtrees appear more than once; callers should pick the
+    /// intended span (typically the deepest / named match).
+    pub fn nodes_by_hash(&self, path: &str, hash: &NodeHash) -> Result<Vec<CachedNode>> {
+        let mut stmt = self.conn.prepare(
+            r#"
+            SELECT node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named, 0
+            FROM nodes INDEXED BY idx_nodes_hash
+            WHERE path = ?1 AND hash = ?2
+            ORDER BY node_id ASC
+            "#,
+        )?;
+        let rows = stmt.query_map(params![path, hash.as_str()], row_to_cached_node)?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// Resolve the first cached node for `hash` on `path`, if any.
+    pub fn node_by_hash(&self, path: &str, hash: &NodeHash) -> Result<Option<CachedNode>> {
+        Ok(self.nodes_by_hash(path, hash)?.into_iter().next())
+    }
+
     /// Fetch an entire subtree rooted at `node_id` (inclusive) for `path`
     /// using a recursive Common Table Expression, without scanning the
     /// whole `nodes` table.

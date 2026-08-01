@@ -16,6 +16,11 @@ use std::path::{Path, PathBuf};
 use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{
     audit_payload, mask_source, ExitCode, Language, MaskedSource, ParseResult, SecretVault,
+    SurgeryIntent, SurgeryOp,
+};
+use symbotree_decoder::{
+    decode_locally, find_named_subtree, localize_intents, parse_intent_batch_str, DecodeRequest,
+    NativeCompiler,
 };
 use symbotree_engine::{
     run_autonomous_edit_loop, BackendKind, EngineOptions, GateVerdict, NeuralEngine, RouterConfig,
@@ -221,6 +226,40 @@ enum Commands {
         #[arg(long, default_value = "1.5")]
         temperature: f64,
     },
+    /// Apply SMT-admissible SurgeryIntent locally (DECODER-501): excise /
+    /// inject / replace AST subtrees via H_node localization and local codegen.
+    Decode {
+        /// Paths to source files
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// JSON file containing a SurgeryIntent batch (Protocol Buffer–shaped).
+        /// When omitted, constructs a RawSQLExecution → parameterized_query
+        /// Replace intent for DECODER-501 fixtures.
+        #[arg(long, value_name = "PATH")]
+        intent_json: Option<PathBuf>,
+        /// Symbolic name of the AST subtree to replace when --intent-json is
+        /// omitted (default: RawSQLExecution).
+        #[arg(long, default_value = "RawSQLExecution")]
+        target_name: String,
+        /// replacement_kind for the constructed Replace intent
+        #[arg(long, default_value = "parameterized_query")]
+        replacement_kind: String,
+        /// Verify the surgically rewritten source with gcc / javac
+        #[arg(long)]
+        compile: bool,
+        /// Write modified source next to the input as `<stem>.decoded.<ext>`
+        #[arg(long)]
+        write: bool,
+        /// Require ENGINE-402/403 SMT gatekeeping before applying intents
+        #[arg(long)]
+        smt_gate: bool,
+        /// PageRank percentile cutoff when --smt-gate routes intents
+        #[arg(long, default_value = "40")]
+        threshold_percentile: f64,
+        /// Worker pool thread count
+        #[arg(long)]
+        threads: Option<usize>,
+    },
     /// Show platform / toolchain status
     Doctor,
 }
@@ -277,6 +316,16 @@ fn ensure_parent(path: &Path) -> Result<()> {
             .with_context(|| format!("creating cache directory {}", parent.display()))?;
     }
     Ok(())
+}
+
+fn decoded_output_path(input: &str) -> PathBuf {
+    let path = PathBuf::from(input);
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("decoded");
+    let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("out");
+    path.with_file_name(format!("{stem}.decoded.{ext}"))
 }
 
 fn vault_path(cli: &Cli) -> PathBuf {
@@ -1181,11 +1230,216 @@ fn run(cli: Cli) -> Result<()> {
                 std::process::exit(ExitCode::SmtValidationFailure as i32);
             }
         }
+        Commands::Decode {
+            files,
+            intent_json,
+            target_name,
+            replacement_kind,
+            compile,
+            write,
+            smt_gate,
+            threshold_percentile,
+            threads,
+        } => {
+            // DECODER-501: local AST surgery. When --smt-gate is set, intents
+            // must be decoder-admitted by ENGINE-402/403 before any splice.
+            let config = match threads {
+                Some(n) => WorkerPoolConfig::with_threads(*n),
+                None => WorkerPoolConfig::from_env(),
+            };
+            let pool = ParserWorkerPool::new(config)
+                .context("failed to initialize the CPU parse worker pool")?;
+            let paths: Vec<String> = files
+                .iter()
+                .map(|f| f.to_str().unwrap_or_default().to_string())
+                .collect();
+            let parsed_batch = pool.parse_files_blocking(paths.clone());
+
+            let db = cache_path(&cli);
+            ensure_parent(&db)?;
+            let mut cache = AstCache::open(db.to_str().unwrap_or(".symbotree/cache.db"))?;
+
+            let provided_intents = if let Some(path) = intent_json {
+                let raw = std::fs::read_to_string(path)
+                    .with_context(|| format!("reading intent JSON {}", path.display()))?;
+                Some(parse_intent_batch_str(&raw).map_err(|err| anyhow::anyhow!("{err}"))?)
+            } else {
+                None
+            };
+
+            let mut results = Vec::new();
+            let mut failures = 0usize;
+            let mut surgery_failures = 0usize;
+
+            for (path, result) in paths.iter().zip(parsed_batch) {
+                match result {
+                    Ok(parsed) => {
+                        let source = std::fs::read_to_string(path)
+                            .with_context(|| format!("reading source file {path}"))?;
+                        cache.upsert_parse(&parsed)?;
+
+                        let intents = if let Some(batch) = provided_intents.as_ref() {
+                            batch.clone()
+                        } else {
+                            let target = find_named_subtree(&parsed.root, &source, target_name)
+                                .ok_or_else(|| {
+                                    anyhow::anyhow!(
+                                        "no AST subtree named `{target_name}` in {path}"
+                                    )
+                                })?;
+                            vec![SurgeryIntent {
+                                target_hash: target.hash.clone(),
+                                operation: SurgeryOp::Replace {
+                                    replacement_kind: replacement_kind.clone(),
+                                },
+                                rationale: format!(
+                                    "replace `{target_name}` with `{replacement_kind}`"
+                                ),
+                            }]
+                        };
+
+                        let mut gatekeeping = None;
+                        let mut intents = intents;
+                        if *smt_gate {
+                            let stream_options = StreamOptions::default();
+                            let rank_options = RankOptions {
+                                threshold_percentile: Some(*threshold_percentile),
+                                ..RankOptions::default()
+                            };
+                            let ranked = serialize_ranked_cached(
+                                &cache,
+                                path,
+                                Some(source.as_str()),
+                                stream_options,
+                                rank_options,
+                            )?;
+                            let mut engine = NeuralEngine::new(EngineOptions {
+                                smt_gate: true,
+                                ..EngineOptions::default()
+                            });
+                            let report = engine.route_intents(&ranked, &[])?;
+                            match report.gatekeeping {
+                                Some(gate)
+                                    if gate.verdict == GateVerdict::Approved
+                                        && gate.decoder_admitted =>
+                                {
+                                    if provided_intents.is_none() {
+                                        intents = gate.approved_intents.clone();
+                                    }
+                                    gatekeeping = Some(gate);
+                                }
+                                Some(gate) => {
+                                    surgery_failures += 1;
+                                    results.push(serde_json::json!({
+                                        "path": path,
+                                        "ok": false,
+                                        "decoder_admitted": false,
+                                        "gatekeeping": gate,
+                                    }));
+                                    continue;
+                                }
+                                None => {
+                                    surgery_failures += 1;
+                                    results.push(serde_json::json!({
+                                        "path": path,
+                                        "ok": false,
+                                        "error": "SMT gate enabled but no gatekeeping report",
+                                    }));
+                                    continue;
+                                }
+                            }
+                        }
+
+                        // DoD: query AstCache for precise H_node before surgery.
+                        if let Err(err) = localize_intents(&cache, path, &intents) {
+                            surgery_failures += 1;
+                            results.push(serde_json::json!({
+                                "path": path,
+                                "ok": false,
+                                "error": err.to_string(),
+                            }));
+                            continue;
+                        }
+
+                        let compiler = if *compile {
+                            NativeCompiler::from_path(path)
+                        } else {
+                            None
+                        };
+                        let request = DecodeRequest {
+                            path: path.clone(),
+                            language: parsed.language,
+                            source: source.clone(),
+                            intents,
+                            require_smt_admission: *smt_gate,
+                        };
+                        match decode_locally(&request, gatekeeping.as_ref(), compiler) {
+                            Ok(decoded) => {
+                                if *write {
+                                    let out = decoded_output_path(path);
+                                    std::fs::write(&out, &decoded.modified_source)
+                                        .with_context(|| format!("writing {}", out.display()))?;
+                                }
+                                results.push(serde_json::to_value(decoded)?);
+                            }
+                            Err(err) => {
+                                surgery_failures += 1;
+                                results.push(serde_json::json!({
+                                    "path": path,
+                                    "ok": false,
+                                    "error": err.to_string(),
+                                }));
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        failures += 1;
+                        tracing::error!(path = %path, error = %err, "decode parse failed");
+                    }
+                }
+            }
+
+            match cli.format {
+                OutputFormat::Json => {
+                    let payload = serde_json::json!({
+                        "files": paths.len(),
+                        "failed": failures,
+                        "surgery_failed": surgery_failures,
+                        "smt_gate": smt_gate,
+                        "compile": compile,
+                        "llm_syntax_bypassed": true,
+                        "results": results,
+                    });
+                    println!("{}", serde_json::to_string_pretty(&payload)?);
+                }
+                OutputFormat::Text => {
+                    println!(
+                        "decoded {} files (surgery_failed={surgery_failures}, compile={compile})",
+                        paths.len()
+                    );
+                    for result in &results {
+                        if let Some(path) = result.get("path").and_then(|v| v.as_str()) {
+                            println!("# {path}");
+                        }
+                        if let Some(applied) = result.get("applied") {
+                            println!("  applied={applied}");
+                        }
+                        if let Some(err) = result.get("error").and_then(|v| v.as_str()) {
+                            println!("  error={err}");
+                        }
+                    }
+                }
+            }
+
+            if failures != 0 || surgery_failures != 0 {
+                std::process::exit(ExitCode::SurgeryError as i32);
+            }
+        }
         Commands::Doctor => {
             let payload = serde_json::json!({
                 "name": "symbotree",
                 "version": env!("CARGO_PKG_VERSION"),
-                "phase": "1-foundation + 2-pipeline + 3-stream + 3-engine",
+                "phase": "1-foundation + 2-pipeline + 3-stream + 3-engine + 3-decoder",
                 "components": {
                     "parser": [
                         "python",
@@ -1202,6 +1456,7 @@ fn run(cli: Cli) -> Result<()> {
                     "asg": "cross-language boundary edges",
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
+                    "decoder": "local-ast-surgery-excision-injection",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "roadmap": "docs/project-files/01-master-plans/EPIC-000-master-execution-roadmap.docx",

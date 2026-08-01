@@ -84,8 +84,10 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Fan high-temperature fixtures from the LangGraph orchestrator via async constrained_decode nodes",
     ],
     "DECODER-501": [
-        "Implement subtree excision/injection against cached H_node",
-        "Guarantee Tree-sitter round-trip compilation",
+        "Parse Protocol Buffer–shaped SurgeryIntent (Excise/Inject/Replace @ NodeHash)",
+        "Localize targets via AstCache H_node queries; splice AST in-memory",
+        "Local codegen bypasses the LLM; assert gcc/javac accepts rewritten source",
+        "Fan RawSQLExecution→parameterized_query fixtures via async ast_surgery nodes",
     ],
     "CLI-1102": [
         "Expose MCP/gRPC daemon (symbotreed) over UNIX socket",

@@ -18,6 +18,7 @@ from symbotree_orchestrator.asg_map import (
     ASG_NEGATIVE_FIXTURE_FILES,
     map_asg_concurrently,
 )
+from symbotree_orchestrator.ast_surgery import SURGERY_FIXTURE_FILES, ast_surgery_concurrently
 from symbotree_orchestrator.bmc_budget import bmc_budget_concurrently
 from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
 from symbotree_orchestrator.constrained_decode import (
@@ -90,6 +91,10 @@ BMC_BUDGET_TICKETS = {"ENGINE-403"}
 #: Tickets whose apply-mode execution should stress constrained decoding +
 #: logit masking at T=1.5 (ENGINE-404).
 CONSTRAINED_DECODE_TICKETS = {"ENGINE-404"}
+
+#: Tickets whose apply-mode execution should excise/inject AST subtrees via
+#: the Local AST Surgery Decoder (DECODER-501) and native-compile the result.
+AST_SURGERY_TICKETS = {"DECODER-501"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -722,6 +727,50 @@ async def constrained_decode_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def ast_surgery_node(state: OrchestratorState) -> dict[str, Any]:
+    """Local AST surgery: excision / injection + native compile (DECODER-501).
+
+    Apply-mode verification fans RawSQLExecution fixtures through concurrently
+    awaited `symbotree decode --compile` subprocesses. The LangGraph event loop
+    stays free while Rust localizes H_node targets, splices parameterized_query
+    nodes via local codegen (LLM bypassed), and verifies gcc acceptance.
+    No-ops for other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in AST_SURGERY_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [f"Skipped AST surgery for {selected['id']} (apply=False)"]
+        }
+
+    root = Path(state["root"])
+    result = await ast_surgery_concurrently(root, SURGERY_FIXTURE_FILES)
+    execution = dict(state.get("execution") or {})
+    execution["ast_surgery"] = result
+    skipped = bool(result.get("skipped"))
+    structural_ok = bool(
+        result.get("excised_or_replaced")
+        and result.get("parameterized")
+        and result.get("compile_ok")
+        and result.get("llm_syntax_bypassed")
+    )
+    if not (skipped or (result.get("ok") and structural_ok)):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"AST-surgery {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent chunks: ok={result.get('ok')} "
+                f"parameterized={result.get('parameterized')} "
+                f"compile_ok={result.get('compile_ok')} "
+                f"llm_bypassed={result.get('llm_syntax_bypassed')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -755,6 +804,7 @@ def build_orchestrator_graph():
     graph.add_node("smt_gatekeep", smt_gatekeep_node)
     graph.add_node("bmc_budget", bmc_budget_node)
     graph.add_node("constrained_decode", constrained_decode_node)
+    graph.add_node("ast_surgery", ast_surgery_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -777,7 +827,8 @@ def build_orchestrator_graph():
     graph.add_edge("intent_route", "smt_gatekeep")
     graph.add_edge("smt_gatekeep", "bmc_budget")
     graph.add_edge("bmc_budget", "constrained_decode")
-    graph.add_edge("constrained_decode", "verify_ticket")
+    graph.add_edge("constrained_decode", "ast_surgery")
+    graph.add_edge("ast_surgery", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -822,10 +873,10 @@ def run_orchestrator(
     CACHE-204; `asg_map`, PARSER-104; `symbol_stream`, STREAM-301;
     `rank_stream`, STREAM-302; `anchor_stream`, STREAM-303; `intent_route`,
     ENGINE-401; `smt_gatekeep`, ENGINE-402; `bmc_budget`, ENGINE-403;
-    `constrained_decode`, ENGINE-404) that await subprocesses without blocking
-    the event loop, so the graph must be driven via `ainvoke`. This wrapper
-    preserves the existing synchronous call signature for callers (CLI, tests)
-    that don't run their own event loop.
+    `constrained_decode`, ENGINE-404; `ast_surgery`, DECODER-501) that await
+    subprocesses without blocking the event loop, so the graph must be driven
+    via `ainvoke`. This wrapper preserves the existing synchronous call
+    signature for callers (CLI, tests) that don't run their own event loop.
     """
     return asyncio.run(
         run_orchestrator_async(
