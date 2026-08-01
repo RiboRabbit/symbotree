@@ -1097,7 +1097,37 @@ phases:
         title: Python-to-C++ Translation Pipeline
         epic: QUANT-900
         priority: 40
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-quant/,
+            crates/symbotree-cache/src/lib.rs,
+            crates/symbotree-core/src/asg.rs,
+            crates/symbotree-cli/,
+            samples/quant/,
+            python/symbotree_orchestrator/symbotree_orchestrator/quant_translate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_quant_translate.py,
+          ]
+        notes: >
+          New symbotree-quant crate parses Pandas/NumPy-style Python research
+          scripts into the Symbotree AST, maps structural ops (DataFrame,
+          rolling_mean, crossover_signal, Black-Scholes math) into the unified
+          ASG, and emits strictly typed C++ translation units. Cache schema v5
+          adds a `translations` table recording H_node_py alongside H_node_cpp;
+          AsgEdgeType::TranslatesTo links Python(@QuantKernel) →
+          C++(@NativeKernel). CLI: `symbotree translate [--validate-math]
+          [--write]`. DoD: samples/quant/ma_crossover.py parses into unified
+          AST/ASG; samples/quant/black_scholes.py asserts generated C++
+          mathematically matches the Python reference (g++ harness when
+          available). LangGraph quant_translate async node fans concurrent
+          fixture checks without blocking the event loop. Prior
+          DECODER-501..504 / ENGINE-401..404 / STREAM-301..304 /
+          PARSER-101..104 / CACHE-201..204 / CLI-1101 / CLI-1102 / QA-1202 /
+          INSTRUMENT-601..604 / OBS-1301 / CI-1003 / SECURITY-801..802
+          invariants preserved (additive APIs only). cargo fmt --check /
+          clippy --workspace --all-targets -D warnings / test --workspace,
+          and orchestrator pytest for the new node all pass.
       - id: QUANT-902
         title: Low-Latency C++ Execution Module Generation
         epic: QUANT-900

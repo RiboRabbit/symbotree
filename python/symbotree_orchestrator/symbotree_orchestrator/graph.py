@@ -53,6 +53,7 @@ from symbotree_orchestrator.object_staleness import verify_object_staleness
 from symbotree_orchestrator.otel_profiling import verify_otel_profiling
 from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
 from symbotree_orchestrator.planner import plan_ticket
+from symbotree_orchestrator.quant_translate import verify_quant_translate
 from symbotree_orchestrator.rank_stream import RANK_FIXTURE_FILES, rank_files_concurrently
 from symbotree_orchestrator.ring_buffer_telemetry import verify_ring_buffer_telemetry
 from symbotree_orchestrator.rpc_daemon import verify_rpc_daemon
@@ -61,7 +62,6 @@ from symbotree_orchestrator.smt_gatekeep import smt_gatekeep_concurrently
 from symbotree_orchestrator.supply_chain_audit import verify_supply_chain_audit
 from symbotree_orchestrator.symbol_stream import STREAM_FIXTURE_FILES, stream_files_concurrently
 from symbotree_orchestrator.usdt_jit_probe import verify_usdt_jit_probe
-from symbotree_orchestrator.quant_translate import verify_quant_translate
 from symbotree_orchestrator.vuln_patch import verify_vuln_patch
 
 #: Tickets whose apply-mode execution should exercise the Rust CPU worker
