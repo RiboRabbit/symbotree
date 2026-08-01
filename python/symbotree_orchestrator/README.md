@@ -7,7 +7,7 @@ Plans and executes Symbotree engineering tickets from `agents/tickets.yaml`
 
 ```
 load_catalog → select_next → plan_ticket → execute_ticket → dispatch_parse →
-    differential_scan → verify_ticket
+    differential_scan → leak_audit → verify_ticket
                      ↑                                                            │
                      └───────────────────────── (more work) ←─────────────────────┘
                                    │
@@ -25,7 +25,16 @@ with `--apply`, it fans a fixture batch out across concurrently awaited
 hash changed against the SQLite cache. Concurrent scans share one cache file
 safely thanks to CACHE-201's WAL + busy-timeout configuration.
 
-Both nodes are no-ops for other tickets and for dry runs. Because the graph
+`leak_audit` is an async node (CACHE-203): for `CACHE-203` run with
+`--apply`, it fans `samples/secrets/` out across concurrently awaited
+`symbotree mask --audit` subprocesses and fails the ticket if any credential
+shape survives into the outbound payload. It checks twice -- the CLI's own
+audit verdict, plus a Python-side pass that re-derives candidate plaintexts
+from the fixtures and searches the CLI's stdout for them -- and never
+records anything (`--no-vault`), so an audit leaves no key or vault file
+behind.
+
+All three nodes are no-ops for other tickets and for dry runs. Because the graph
 contains async nodes, `run_orchestrator` drives it via
 `run_orchestrator_async`/`app.ainvoke` under the hood while keeping its
 existing synchronous call signature.

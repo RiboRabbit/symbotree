@@ -15,6 +15,7 @@ from symbotree_orchestrator.differential_scan import (
     scan_files_concurrently,
 )
 from symbotree_orchestrator.executor import execute_ticket
+from symbotree_orchestrator.leak_audit import SECRET_FIXTURE_FILES, audit_files_concurrently
 from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
 from symbotree_orchestrator.planner import plan_ticket
 
@@ -27,6 +28,10 @@ PARSER_DISPATCH_TICKETS = {"PARSER-101", "PARSER-102", "PARSER-103"}
 #: differential scan (structural hashing + granular invalidation) across a
 #: batch of fixtures.
 CACHE_SCAN_TICKETS = {"CACHE-201", "CACHE-202"}
+
+#: Tickets whose apply-mode execution should scan a batch of fixtures for
+#: plaintext credentials surviving the CACHE-203 masking boundary.
+MASKING_AUDIT_TICKETS = {"CACHE-203"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -231,6 +236,42 @@ async def differential_scan_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def leak_audit_node(state: OrchestratorState) -> dict[str, Any]:
+    """Scan a fixture batch for credentials surviving the masking boundary.
+
+    CACHE-203's guarantee is negative -- *no* plaintext leaves the process --
+    and a negative guarantee is only worth what you scan for, so masking
+    tickets are verified by auditing real fixtures rather than by `cargo
+    test` alone. Chunks are dispatched to concurrently awaited `symbotree
+    mask --audit` subprocesses, keeping the graph event loop free while the
+    Rust side masks, re-parses and re-scans. No-ops for other tickets and
+    for dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in MASKING_AUDIT_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {"messages": [f"Skipped leak audit for {selected['id']} (apply=False)"]}
+
+    root = Path(state["root"])
+    result = await audit_files_concurrently(root, SECRET_FIXTURE_FILES)
+    execution = dict(state.get("execution") or {})
+    execution["leak_audit"] = result
+    if not result.get("ok") and not result.get("skipped"):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Leak-audited {len(SECRET_FIXTURE_FILES)} fixtures for "
+                f"{selected['id']} across {result.get('chunk_count')} concurrent chunks: "
+                f"leaked={result.get('leaked')} "
+                f"masks={len(result.get('distinct_masks') or [])}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -254,6 +295,7 @@ def build_orchestrator_graph():
     graph.add_node("execute_ticket", execute_node)
     graph.add_node("dispatch_parse", dispatch_parse_node)
     graph.add_node("differential_scan", differential_scan_node)
+    graph.add_node("leak_audit", leak_audit_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -266,7 +308,8 @@ def build_orchestrator_graph():
     graph.add_edge("plan_ticket", "execute_ticket")
     graph.add_edge("execute_ticket", "dispatch_parse")
     graph.add_edge("dispatch_parse", "differential_scan")
-    graph.add_edge("differential_scan", "verify_ticket")
+    graph.add_edge("differential_scan", "leak_audit")
+    graph.add_edge("leak_audit", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -307,7 +350,8 @@ def run_orchestrator(
     """Synchronous convenience wrapper around `run_orchestrator_async`.
 
     The compiled graph contains async nodes (`dispatch_parse`, PARSER-103;
-    `differential_scan`, CACHE-202) that await subprocesses without blocking
+    `differential_scan`, CACHE-202; `leak_audit`, CACHE-203) that await
+    subprocesses without blocking
     the event loop, so the graph must be driven via `ainvoke`. This wrapper preserves
     the existing synchronous call signature for callers (CLI, tests) that
     don't run their own event loop.

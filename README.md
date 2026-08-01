@@ -25,6 +25,10 @@ cargo run -p symbotree-cli -- hash samples/hello/hello.py
 # Differential scan: which cached AST subtrees does a re-parse invalidate?
 cargo run -p symbotree-cli -- diff --refresh samples/diff/file_A.cpp
 
+# Zero-trust masking: credentials are replaced with deterministic #CRED_*
+# tokens at the parser boundary, and the audit fails if any shape survives.
+cargo run -p symbotree-cli -- mask --audit samples/secrets/payments_service.py
+
 # LangGraph orchestrator (EPIC-000 planner)
 pip install -e python/symbotree_orchestrator
 python -m symbotree_orchestrator status
