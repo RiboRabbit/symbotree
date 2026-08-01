@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from symbotree_orchestrator.catalog import Catalog, Ticket, load_catalog, repo_root_from
+from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
 from symbotree_orchestrator.executor import execute_ticket
 from symbotree_orchestrator.planner import plan_ticket
 
@@ -54,8 +54,10 @@ def load_catalog_node(state: OrchestratorState) -> dict[str, Any]:
         "architecture": catalog.architecture,
         "status_summary": summary,
         "messages": [
-            f"Loaded catalog v{catalog.version} ({catalog.architecture}) "
-            f"summary={summary}"
+            (
+                f"Loaded catalog v{catalog.version} ({catalog.architecture}) "
+                f"summary={summary}"
+            )
         ],
     }
 

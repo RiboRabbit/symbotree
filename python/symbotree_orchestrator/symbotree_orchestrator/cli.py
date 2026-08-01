@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Optional
 
 import typer
 from rich.console import Console
@@ -21,14 +20,14 @@ app = typer.Typer(
 console = Console()
 
 
-def _root_opt(root: Optional[Path]) -> Path:
+def _root_opt(root: Path | None) -> Path:
     return root or repo_root_from()
 
 
 @app.command("status")
 def status(
-    phase: Optional[int] = typer.Option(None, "--phase", help="Filter by roadmap phase"),
-    root: Optional[Path] = typer.Option(None, "--root", help="Repository root"),
+    phase: int | None = typer.Option(None, "--phase", help="Filter by roadmap phase"),
+    root: Path | None = typer.Option(None, "--root", help="Repository root"),
 ) -> None:
     """Show ticket completion summary."""
     catalog = load_catalog(_root_opt(root))
@@ -59,7 +58,7 @@ def status(
 @app.command("plan")
 def plan(
     phase: int = typer.Option(1, "--phase", help="Roadmap phase to plan"),
-    root: Optional[Path] = typer.Option(None, "--root", help="Repository root"),
+    root: Path | None = typer.Option(None, "--root", help="Repository root"),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON"),
 ) -> None:
     """Plan all tickets in a phase via the LangGraph planner."""
@@ -76,8 +75,8 @@ def plan(
 
 @app.command("next")
 def next_ticket(
-    phase: Optional[int] = typer.Option(None, "--phase", help="Restrict to phase"),
-    root: Optional[Path] = typer.Option(None, "--root", help="Repository root"),
+    phase: int | None = typer.Option(None, "--phase", help="Restrict to phase"),
+    root: Path | None = typer.Option(None, "--root", help="Repository root"),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON"),
 ) -> None:
     """Select and plan the next open ticket."""
@@ -106,9 +105,9 @@ def next_ticket(
 
 @app.command("execute")
 def execute(
-    ticket: Optional[str] = typer.Option(None, "--ticket", help="Ticket ID to execute"),
-    phase: Optional[int] = typer.Option(None, "--phase", help="Phase filter when selecting next"),
-    root: Optional[Path] = typer.Option(None, "--root", help="Repository root"),
+    ticket: str | None = typer.Option(None, "--ticket", help="Ticket ID to execute"),
+    phase: int | None = typer.Option(None, "--phase", help="Phase filter when selecting next"),
+    root: Path | None = typer.Option(None, "--root", help="Repository root"),
     dry_run: bool = typer.Option(True, "--dry-run/--no-dry-run", help="Plan + path checks only"),
     apply: bool = typer.Option(False, "--apply", help="Run verification commands"),
     as_json: bool = typer.Option(False, "--json", help="Emit JSON"),

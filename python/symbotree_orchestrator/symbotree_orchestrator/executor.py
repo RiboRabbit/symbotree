@@ -72,11 +72,14 @@ def execute_ticket(
         actions.append(_run(["bash", "scripts/bootstrap.sh"], root))
     if ticket.id == "SETUP-001":
         actions.append(_run(["bash", "scripts/smoke_compile.sh"], root))
-    if ticket.id in {"PARSER-101", "CACHE-201", "CACHE-202", "CLI-1101"} or ticket.id.startswith(
-        "QA-"
-    ):
-        if (root / "Cargo.toml").exists():
-            actions.append(_run(["cargo", "test", "--workspace"], root))
+    needs_cargo = ticket.id in {
+        "PARSER-101",
+        "CACHE-201",
+        "CACHE-202",
+        "CLI-1101",
+    } or ticket.id.startswith("QA-")
+    if needs_cargo and (root / "Cargo.toml").exists():
+        actions.append(_run(["cargo", "test", "--workspace"], root))
     if ticket.id in {"CI-1001", "CI-1002"}:
         actions.append(
             {
