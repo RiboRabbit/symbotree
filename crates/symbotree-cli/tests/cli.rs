@@ -1277,7 +1277,7 @@ fn obs_1301_json_spans_track_parse_patch_parent_child() {
                 .filter_map(|s| s["name"].as_str())
                 .collect();
             assert!(
-                parents.iter().any(|p| *p == "cli_request"),
+                parents.contains(&"cli_request"),
                 "{name} must be nested under cli_request; parents={parents:?}"
             );
         }
