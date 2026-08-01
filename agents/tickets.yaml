@@ -699,7 +699,32 @@ phases:
         title: Agentic Function-Calling Schema & RPC Daemon
         epic: CLI-1100
         priority: 29
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-daemon/,
+            crates/symbotree-cli/src/main.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/rpc_daemon.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_rpc_daemon.py,
+            scripts/agent_mcp_client.py,
+          ]
+        notes: >
+          New symbotree-daemon crate ships the `symbotreed` binary: an axum
+          JSON-RPC / MCP server over a token-authenticated UNIX domain socket.
+          MCP tools execute_ast_surgery, query_ast_node, and run_sast_scan map
+          onto the CLI-1101 patch/hash/scan platform surfaces (decoder + cache
+          + parser + stream + engine) without reworking the clap CLI.
+          Auth uses Bearer / X-Symbotree-Token with constant-time digests;
+          socket defaults to /var/run/symbotree.sock when writable, else
+          $XDG_RUNTIME_DIR or $TMPDIR for CI/dev. Concurrent accept loop +
+          spawn_blocking tool dispatch keeps connections open under load.
+          Decoder admission stays behind ENGINE-402/403 when smt_gate is set;
+          DECODER-504 O(1) rollback remains on Stage 4 Deny. Python agent
+          simulator (scripts/agent_mcp_client.py) and LangGraph rpc_daemon
+          async node fan concurrent MCP client fixtures without blocking the
+          event loop. cargo fmt --check / clippy --workspace --all-targets
+          -D warnings / test --workspace, and orchestrator pytest all pass.
       - id: QA-1202
         title: Agentic Evaluation Benchmark & Regression Testbed
         epic: QA-1200

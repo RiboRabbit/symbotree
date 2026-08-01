@@ -132,8 +132,7 @@ fn open_cache(explicit: Option<&str>) -> Result<AstCache, PlatformError> {
 fn load_intent_payload(spec: &str) -> Result<Vec<SurgeryIntent>, PlatformError> {
     let trimmed = spec.trim();
     if trimmed.starts_with('[') || trimmed.starts_with('{') {
-        return parse_intent_batch_str(trimmed)
-            .map_err(|err| PlatformError::msg(err.to_string()));
+        return parse_intent_batch_str(trimmed).map_err(|err| PlatformError::msg(err.to_string()));
     }
     let text = std::fs::read_to_string(trimmed)
         .map_err(|err| PlatformError::msg(format!("read intent file {trimmed}: {err}")))?;
@@ -174,12 +173,13 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
     let mut intents = if let Some(batch) = provided_intents.as_ref() {
         batch.clone()
     } else {
-        let target = find_named_subtree(&parsed.root, &source, &req.target_name).ok_or_else(|| {
-            PlatformError::msg(format!(
-                "no AST subtree named `{}` in {path}",
-                req.target_name
-            ))
-        })?;
+        let target =
+            find_named_subtree(&parsed.root, &source, &req.target_name).ok_or_else(|| {
+                PlatformError::msg(format!(
+                    "no AST subtree named `{}` in {path}",
+                    req.target_name
+                ))
+            })?;
         vec![SurgeryIntent {
             target_hash: target.hash.clone(),
             operation: SurgeryOp::Replace {
@@ -267,8 +267,7 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
         }
     }
 
-    localize_intents(&cache, &path, &intents)
-        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    localize_intents(&cache, &path, &intents).map_err(|err| PlatformError::msg(err.to_string()))?;
 
     let compiler = if req.compile {
         NativeCompiler::from_path(&path)

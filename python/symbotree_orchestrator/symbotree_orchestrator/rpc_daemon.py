@@ -124,8 +124,9 @@ async def _http_over_uds(
         writer.close()
         try:
             await writer.wait_closed()
-        except Exception:  # noqa: BLE001 — best-effort close
-            pass
+        except (OSError, RuntimeError):
+            # Best-effort close on a Connection: close exchange.
+            _ = None
 
 
 async def rpc_call(
@@ -371,8 +372,8 @@ async def verify_rpc_daemon(
                 stderr = b""
                 try:
                     stderr = await asyncio.wait_for(proc.stderr.read(), timeout=1.0)  # type: ignore[union-attr]
-                except Exception:  # noqa: BLE001
-                    pass
+                except (OSError, TimeoutError, asyncio.IncompleteReadError):
+                    stderr = b""
                 return {
                     "ok": False,
                     "skipped": False,

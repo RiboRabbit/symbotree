@@ -41,7 +41,10 @@ def test_rpc_daemon_node_apply(monkeypatch):
             "concurrent": {"successes": 8, "dropped_connections": 0},
         }
 
-    monkeypatch.setattr(rpc_daemon, "verify_rpc_daemon", fake_verify)
+    # graph.py binds the symbol at import time; patch the graph module binding.
+    import symbotree_orchestrator.graph as graph_mod
+
+    monkeypatch.setattr(graph_mod, "verify_rpc_daemon", fake_verify)
     state = {
         "root": ".",
         "selected": {"id": "CLI-1102"},

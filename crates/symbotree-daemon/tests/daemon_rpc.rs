@@ -61,31 +61,45 @@ fn spawn_daemon() -> DaemonGuard {
         .expect("spawn symbotreed");
 
     let deadline = Instant::now() + Duration::from_secs(30);
-    while Instant::now() < deadline {
+    let ready = loop {
         if socket.exists() {
             if let Ok(mut stream) = UnixStream::connect(&socket) {
-                let _ = rpc_call(
-                    &mut stream,
-                    &token,
-                    0,
-                    "ping",
-                    json!({}),
-                );
-                return DaemonGuard {
-                    child,
-                    socket,
-                    token,
-                    _dir: dir,
-                };
+                let _ = rpc_call(&mut stream, &token, 0, "ping", json!({}));
+                break true;
             }
         }
-        if let Ok(Some(status)) = child.try_wait() {
-            panic!("symbotreed exited early: {status}");
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                panic!("symbotreed exited early: {status}");
+            }
+            Ok(None) => {}
+            Err(err) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("failed to poll symbotreed: {err}");
+            }
+        }
+        if Instant::now() >= deadline {
+            break false;
         }
         thread::sleep(Duration::from_millis(50));
+    };
+
+    if !ready {
+        let _ = child.kill();
+        let _ = child.wait();
+        panic!(
+            "timed out waiting for symbotreed socket {}",
+            socket.display()
+        );
     }
-    let _ = child.kill();
-    panic!("timed out waiting for symbotreed socket {}", socket.display());
+
+    DaemonGuard {
+        child,
+        socket,
+        token,
+        _dir: dir,
+    }
 }
 
 fn http_exchange(stream: &mut UnixStream, request: &str) -> String {

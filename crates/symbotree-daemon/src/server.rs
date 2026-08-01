@@ -287,12 +287,9 @@ fn handle_rpc_method(method: &str, params: Value) -> Result<Value, Value> {
         "notifications/initialized" | "ping" => Ok(json!({ "ok": true })),
         "tools/list" | "mcp/tools/list" => Ok(json!({ "tools": mcp_tools() })),
         "tools/call" | "mcp/tools/call" => {
-            let name = params
-                .get("name")
-                .and_then(|v| v.as_str())
-                .ok_or_else(|| {
-                    json!({ "code": -32602, "message": "invalid params: missing tool name" })
-                })?;
+            let name = params.get("name").and_then(|v| v.as_str()).ok_or_else(
+                || json!({ "code": -32602, "message": "invalid params: missing tool name" }),
+            )?;
             let arguments = params
                 .get("arguments")
                 .cloned()
@@ -363,11 +360,10 @@ pub async fn serve_unix(config: DaemonConfig) -> anyhow::Result<()> {
         let tower_service = router.clone();
         tokio::spawn(async move {
             let io = TokioIo::new(stream);
-            let hyper_service =
-                hyper::service::service_fn(move |request: Request<Incoming>| {
-                    let mut tower_service = tower_service.clone();
-                    async move { tower_service.call(request).await }
-                });
+            let hyper_service = hyper::service::service_fn(move |request: Request<Incoming>| {
+                let mut tower_service = tower_service.clone();
+                async move { tower_service.call(request).await }
+            });
             if let Err(err) = hyper::server::conn::http1::Builder::new()
                 .serve_connection(io, hyper_service)
                 .await

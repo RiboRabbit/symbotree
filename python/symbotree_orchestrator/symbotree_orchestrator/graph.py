@@ -27,7 +27,6 @@ from symbotree_orchestrator.constrained_decode import (
     CONSTRAINED_FIXTURE_FILES,
     constrained_decode_concurrently,
 )
-from symbotree_orchestrator.rpc_daemon import verify_rpc_daemon
 from symbotree_orchestrator.dag_lock import dag_lock_concurrently
 from symbotree_orchestrator.differential_scan import (
     CACHE_SCAN_FIXTURE_FILES,
@@ -47,6 +46,7 @@ from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_co
 from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
 from symbotree_orchestrator.planner import plan_ticket
 from symbotree_orchestrator.rank_stream import RANK_FIXTURE_FILES, rank_files_concurrently
+from symbotree_orchestrator.rpc_daemon import verify_rpc_daemon
 from symbotree_orchestrator.smt_gatekeep import smt_gatekeep_concurrently
 from symbotree_orchestrator.symbol_stream import STREAM_FIXTURE_FILES, stream_files_concurrently
 

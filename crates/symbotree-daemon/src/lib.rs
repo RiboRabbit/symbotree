@@ -14,7 +14,7 @@ pub mod server;
 pub use auth::{generate_token, resolve_token, AuthError, AuthToken};
 pub use mcp::{mcp_tools, McpTool, MCP_PROTOCOL_VERSION};
 pub use platform::{
-    execute_ast_surgery, query_ast_node, run_sast_scan, ExecuteAstSurgeryRequest,
-    PlatformError, QueryAstNodeRequest, RunSastScanRequest,
+    execute_ast_surgery, query_ast_node, run_sast_scan, ExecuteAstSurgeryRequest, PlatformError,
+    QueryAstNodeRequest, RunSastScanRequest,
 };
 pub use server::{default_socket_path, serve_unix, DaemonConfig, DaemonState};

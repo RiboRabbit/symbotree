@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python" / "symbotree_orchestrator"))
 
-from symbotree_orchestrator.rpc_daemon import (  # noqa: E402
+from symbotree_orchestrator.rpc_daemon import (
     dispatch_concurrent_scans,
     dispatch_execute_ast_surgery,
     dispatch_mcp_tools_list,
