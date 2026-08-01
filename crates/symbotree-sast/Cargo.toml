@@ -6,6 +6,7 @@ license.workspace = true
 description = "Incremental differential AST SAST scanning + SARIF (CI-1003)"
 
 [dependencies]
+anyhow = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 symbotree-cache = { path = "../symbotree-cache" }
