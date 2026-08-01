@@ -27,12 +27,39 @@ use cpp_preprocessor::{
     inject_macro_nodes, sanitize_source, scan_preprocessor_directives,
     strip_preproc_and_error_nodes,
 };
+use std::time::Instant;
 use symbotree_core::{
     content_hash_of, structural_hash_of, AstNode, Language, MaskPolicy, MaskedSource, NodeHash,
     ParseResult, Redaction,
 };
-use tracing::debug;
+use tracing::{debug, info_span};
 use tree_sitter::{Node, Parser};
+
+/// OBS-1301: RAII helper that stamps `elapsed_us` + `span_id` on span exit.
+struct LifecycleTiming {
+    started: Instant,
+    span: tracing::Span,
+}
+
+impl LifecycleTiming {
+    fn new(span: tracing::Span) -> Self {
+        Self {
+            started: Instant::now(),
+            span,
+        }
+    }
+}
+
+impl Drop for LifecycleTiming {
+    fn drop(&mut self) {
+        if let Some(id) = self.span.id() {
+            self.span
+                .record("span_id", tracing::field::display(format_args!("{id:?}")));
+        }
+        self.span
+            .record("elapsed_us", self.started.elapsed().as_micros() as u64);
+    }
+}
 
 pub use asg::{map_cross_language_boundaries, AsgParseUnit};
 pub use cpp_preprocessor::{
@@ -214,11 +241,23 @@ pub fn parse_source_with(
 /// mask once, persist the plaintexts, and hand the result here, so the
 /// vault's token assignment -- which can widen a mask to break a digest
 /// collision -- is the one that ends up in the AST.
+///
+/// OBS-1301: emits the `ast_parse_time` lifecycle span (µs precision).
 pub fn parse_masked_source(
     path: &str,
     masked: MaskedSource,
     language: Language,
 ) -> Result<ParseResult> {
+    let span = info_span!(
+        "ast_parse_time",
+        path = %path,
+        language = language.as_str(),
+        elapsed_us = tracing::field::Empty,
+        span_id = tracing::field::Empty,
+    );
+    let _guard = span.enter();
+    let _timing = LifecycleTiming::new(span.clone());
+
     let mut parsed = if matches!(language, Language::Cpp) {
         parse_cpp_with_extras(path, &masked.text)?
     } else {

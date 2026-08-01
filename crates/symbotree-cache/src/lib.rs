@@ -103,17 +103,43 @@ pub mod mvcc;
 use anyhow::{Context, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::{HashMap, HashSet};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use symbotree_core::{
     content_hash, is_formatting_only_kind, structural_hash, AsgEdge, AsgEdgeType, AstNode,
     Language, NodeHash, ParseResult, Redaction, MASK_PREFIX,
 };
-use tracing::debug;
+use tracing::{debug, info_span};
 
 pub use diff::{
     diff_parse_results, diff_trees, CacheDiff, ChangeKind, ChangedSubtree, HashMode, HashedNode,
 };
 pub use mvcc::{AgentReplica, CasConflict, MergeOutcome, SharedAstCache};
+
+/// OBS-1301: RAII helper that stamps `elapsed_us` + `span_id` on span exit.
+struct LifecycleTiming {
+    started: Instant,
+    span: tracing::Span,
+}
+
+impl LifecycleTiming {
+    fn new(span: tracing::Span) -> Self {
+        Self {
+            started: Instant::now(),
+            span,
+        }
+    }
+}
+
+impl Drop for LifecycleTiming {
+    fn drop(&mut self) {
+        if let Some(id) = self.span.id() {
+            self.span
+                .record("span_id", tracing::field::display(format_args!("{id:?}")));
+        }
+        self.span
+            .record("elapsed_us", self.started.elapsed().as_micros() as u64);
+    }
+}
 
 /// Current schema version, recorded in the `metadata` table so future
 /// migrations can detect and upgrade older databases.
@@ -323,7 +349,20 @@ impl AstCache {
             .query_row("PRAGMA journal_mode", [], |row| row.get::<_, String>(0))?)
     }
 
+    /// Persist a parse result into SQLite (files/nodes/edges/redactions).
+    ///
+    /// OBS-1301: emits the `sqlite_hash_time` lifecycle span (µs precision).
     pub fn upsert_parse(&mut self, parsed: &ParseResult) -> Result<()> {
+        let span = info_span!(
+            "sqlite_hash_time",
+            path = %parsed.path,
+            nodes = parsed.node_count,
+            elapsed_us = tracing::field::Empty,
+            span_id = tracing::field::Empty,
+        );
+        let _guard = span.enter();
+        let _timing = LifecycleTiming::new(span.clone());
+
         for redaction in &parsed.redactions {
             if !redaction.mask.starts_with(MASK_PREFIX) {
                 anyhow::bail!(

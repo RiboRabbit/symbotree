@@ -15,10 +15,11 @@ use crate::smt::budget::{smt_budget_from_env, SmtDeadline, SMT_TIME_BUDGET};
 use crate::smt::encode::{encode_structural_constraints, CnfFormula, StructuralWorld};
 use crate::smt::solver::{OfflineSmtBackend, SatResult, SmtBackend, SmtBackendKind, SolverStats};
 use serde::{Deserialize, Serialize};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use symbotree_core::telemetry::{try_emit_telemetry, TelemetryEvent, TelemetryKind};
 use symbotree_core::{SurgeryIntent, SurgeryOp};
 use symbotree_stream::RankedSymbolStream;
+use tracing::info_span;
 
 /// High-level gatekeeping verdict for a candidate intent batch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -150,12 +151,27 @@ pub fn gatekeep_intents(
 }
 
 /// Gatekeeping with explicit BMC / budget options.
+///
+/// OBS-1301: emits the `z3_proof_time` lifecycle span around the ENGINE-402/403
+/// SMT proof (µs precision). Parent `cli_request` context is preserved when
+/// callers (including the SMT worker pool) re-enter the tracing span.
 pub fn gatekeep_intents_with(
     stream: &RankedSymbolStream,
     intents: &[SurgeryIntent],
     backend: &dyn SmtBackend,
     options: &GatekeepOptions,
 ) -> GatekeepingReport {
+    let span = info_span!(
+        "z3_proof_time",
+        intent_count = intents.len(),
+        budget_ms = options.budget.as_millis() as u64,
+        elapsed_us = tracing::field::Empty,
+        span_id = tracing::field::Empty,
+    );
+    let _guard = span.enter();
+    // Drop records elapsed_us/span_id on every return path (approve/reject/timeout).
+    let _timing = LifecycleTiming::new(span.clone());
+
     let scope = if options.bmc {
         localize_bmc_scope(stream, intents)
     } else {
@@ -326,6 +342,33 @@ pub fn gatekeep_intents_with(
             fallback: None,
             np_hard_injected: options.inject_np_hard,
         }),
+    }
+}
+
+/// OBS-1301: RAII helper that stamps `elapsed_us` + `span_id` when a lifecycle
+/// span exits (including early `return` paths inside SMT gatekeeping).
+struct LifecycleTiming {
+    started: Instant,
+    span: tracing::Span,
+}
+
+impl LifecycleTiming {
+    fn new(span: tracing::Span) -> Self {
+        Self {
+            started: Instant::now(),
+            span,
+        }
+    }
+}
+
+impl Drop for LifecycleTiming {
+    fn drop(&mut self) {
+        if let Some(id) = self.span.id() {
+            self.span
+                .record("span_id", tracing::field::display(format_args!("{id:?}")));
+        }
+        self.span
+            .record("elapsed_us", self.started.elapsed().as_micros() as u64);
     }
 }
 

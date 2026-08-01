@@ -169,9 +169,16 @@ impl ParserWorkerPool {
 
     /// Submit a single parse job without blocking the calling thread; the
     /// returned future resolves once a worker thread completes the parse.
+    ///
+    /// OBS-1301: propagates the caller's tracing span into the blocking
+    /// worker so `ast_parse_time` remains a child of `cli_request`.
     pub async fn submit(&self, job: ParseJob) -> Result<ParseResult> {
+        let parent = tracing::Span::current();
         self.runtime()
-            .spawn_blocking(move || run_job(job))
+            .spawn_blocking(move || {
+                let _guard = parent.enter();
+                run_job(job)
+            })
             .await
             .map_err(|join_err| anyhow!("parse worker task panicked: {join_err}"))?
     }
@@ -180,10 +187,20 @@ impl ParserWorkerPool {
     /// worker threads and awaiting all results concurrently. Results are
     /// returned in the same order as the input jobs regardless of completion
     /// order, and a single job failure never aborts sibling jobs.
+    ///
+    /// OBS-1301: each blocking worker re-enters the caller's tracing span so
+    /// parent→child relationships survive the thread hop.
     pub async fn parse_batch(&self, jobs: Vec<ParseJob>) -> Vec<Result<ParseResult>> {
+        let parent = tracing::Span::current();
         let handles: Vec<_> = jobs
             .into_iter()
-            .map(|job| self.runtime().spawn_blocking(move || run_job(job)))
+            .map(|job| {
+                let parent = parent.clone();
+                self.runtime().spawn_blocking(move || {
+                    let _guard = parent.enter();
+                    run_job(job)
+                })
+            })
             .collect();
 
         let mut results = Vec::with_capacity(handles.len());

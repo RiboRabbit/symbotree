@@ -25,11 +25,12 @@ use crate::topo_lock::{
     ConcurrentIntent, ConflictPolicy, DagLockError, RaceReport, TopoSchedule,
 };
 use serde::{Deserialize, Serialize};
+use std::time::Instant;
 use symbotree_cache::AstCache;
 use symbotree_core::{Language, NodeHash, SurgeryIntent, SurgeryOp};
 use symbotree_parser::parse_source;
 use thiserror::Error;
-use tracing::debug;
+use tracing::{debug, info_span};
 
 #[derive(Debug, Error)]
 pub enum SurgeryError {
@@ -174,6 +175,33 @@ pub fn apply_surgery_same_millisecond_race(
     apply_surgery_with_race(path, source, language, &ordered, Some(race))
 }
 
+/// OBS-1301: RAII helper that stamps `elapsed_us` + `span_id` on span exit.
+struct LifecycleTiming {
+    started: Instant,
+    span: tracing::Span,
+}
+
+impl LifecycleTiming {
+    fn new(span: tracing::Span) -> Self {
+        Self {
+            started: Instant::now(),
+            span,
+        }
+    }
+}
+
+impl Drop for LifecycleTiming {
+    fn drop(&mut self) {
+        if let Some(id) = self.span.id() {
+            self.span
+                .record("span_id", tracing::field::display(format_args!("{id:?}")));
+        }
+        self.span
+            .record("elapsed_us", self.started.elapsed().as_micros() as u64);
+    }
+}
+
+/// OBS-1301: core surgery path emits `surgery_decode_time` (µs precision).
 fn apply_surgery_with_race(
     path: &str,
     source: &str,
@@ -181,6 +209,17 @@ fn apply_surgery_with_race(
     intents: &[SurgeryIntent],
     race: Option<RaceReport>,
 ) -> Result<SurgeryReport, SurgeryError> {
+    let span = info_span!(
+        "surgery_decode_time",
+        path = %path,
+        language = language.as_str(),
+        intent_count = intents.len(),
+        elapsed_us = tracing::field::Empty,
+        span_id = tracing::field::Empty,
+    );
+    let _guard = span.enter();
+    let _timing = LifecycleTiming::new(span.clone());
+
     for intent in intents {
         validate_structural_intent(intent).map_err(|err| SurgeryError::InvalidIntent {
             detail: err.to_string(),

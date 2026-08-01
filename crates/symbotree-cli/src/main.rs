@@ -17,7 +17,11 @@
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
+use opentelemetry::trace::TracerProvider as _;
+use opentelemetry_otlp::WithExportConfig;
+use opentelemetry_sdk::trace::{SdkTracer, SdkTracerProvider};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::Instant;
 use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{
@@ -38,7 +42,15 @@ use symbotree_parser::{
 use symbotree_stream::{
     encode_dense, serialize_cached, serialize_ranked_cached, RankOptions, StreamOptions,
 };
+use tracing::info_span;
+use tracing_subscriber::fmt::format::FmtSpan;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::EnvFilter;
+
+/// Process-wide OTLP tracer provider (OBS-1301). Kept alive for the CLI
+/// lifetime and shut down on exit when `SYMBOTREE_LOG=trace` exports spans.
+static OTEL_PROVIDER: OnceLock<SdkTracerProvider> = OnceLock::new();
 
 #[derive(Debug, Parser)]
 #[command(
@@ -334,26 +346,120 @@ impl From<&IntentBackendCli> for BackendKind {
     }
 }
 
+/// OBS-1301 logging / OpenTelemetry bootstrap.
+///
+/// - `SYMBOTREE_LOG=json` → structured JSON span events on stderr (µs timing)
+/// - `SYMBOTREE_LOG=trace` → TRACE filter + JSON spans; when
+///   `SYMBOTREE_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_ENDPOINT` is set, also
+///   export to Jaeger/OTLP via `tracing-opentelemetry`
+/// - otherwise → human-readable fmt on stderr (EnvFilter from SYMBOTREE_LOG
+///   when valid, else `info`)
 fn init_tracing() {
-    let filter = EnvFilter::try_from_env("SYMBOTREE_LOG")
-        .or_else(|_| EnvFilter::try_new("info"))
-        .unwrap_or_else(|_| EnvFilter::new("info"));
+    let raw = std::env::var("SYMBOTREE_LOG").unwrap_or_default();
+    let raw_lower = raw.to_ascii_lowercase();
+    let mode_json = raw_lower == "json" || raw_lower.split(',').any(|p| p.trim() == "json");
+    let mode_trace = raw_lower == "trace" || raw_lower.split(',').any(|p| p.trim() == "trace");
+    let use_json = mode_json || mode_trace;
 
-    let use_json = std::env::var("SYMBOTREE_LOG")
-        .map(|v| v.eq_ignore_ascii_case("json") || v.contains("json"))
-        .unwrap_or(false);
-
-    if use_json {
-        tracing_subscriber::fmt()
-            .json()
-            .with_env_filter(filter)
-            .with_target(false)
-            .init();
+    let filter = if raw_lower == "json" {
+        // Bare `json` is not a valid EnvFilter directive.
+        EnvFilter::new("info")
     } else {
-        tracing_subscriber::fmt()
-            .with_env_filter(filter)
+        EnvFilter::try_from_env("SYMBOTREE_LOG")
+            .or_else(|_| EnvFilter::try_new(if mode_trace { "trace" } else { "info" }))
+            .unwrap_or_else(|_| EnvFilter::new("info"))
+    };
+
+    let otel_tracer = if mode_trace {
+        install_otlp_tracer()
+    } else {
+        None
+    };
+
+    // Spans go to stderr so CLI `--format json` stdout stays a pure contract.
+    if use_json {
+        let fmt_layer = tracing_subscriber::fmt::layer()
+            .json()
+            .with_writer(std::io::stderr)
+            .with_span_events(FmtSpan::NEW | FmtSpan::CLOSE)
             .with_target(false)
-            .init();
+            .with_current_span(true)
+            .with_span_list(true);
+        if let Some(tracer) = otel_tracer {
+            tracing_subscriber::registry()
+                .with(filter)
+                .with(fmt_layer)
+                .with(tracing_opentelemetry::layer().with_tracer(tracer))
+                .init();
+        } else {
+            tracing_subscriber::registry()
+                .with(filter)
+                .with(fmt_layer)
+                .init();
+        }
+    } else {
+        let fmt_layer = tracing_subscriber::fmt::layer()
+            .with_writer(std::io::stderr)
+            .with_span_events(FmtSpan::CLOSE)
+            .with_target(false);
+        if let Some(tracer) = otel_tracer {
+            tracing_subscriber::registry()
+                .with(filter)
+                .with(fmt_layer)
+                .with(tracing_opentelemetry::layer().with_tracer(tracer))
+                .init();
+        } else {
+            tracing_subscriber::registry()
+                .with(filter)
+                .with(fmt_layer)
+                .init();
+        }
+    }
+}
+
+/// Build an OpenTelemetry tracer when an OTLP endpoint is configured.
+///
+/// Endpoint resolution (first match wins):
+/// `SYMBOTREE_OTLP_ENDPOINT`, then `OTEL_EXPORTER_OTLP_ENDPOINT`.
+fn install_otlp_tracer() -> Option<SdkTracer> {
+    let endpoint = std::env::var("SYMBOTREE_OTLP_ENDPOINT")
+        .or_else(|_| std::env::var("OTEL_EXPORTER_OTLP_ENDPOINT"))
+        .ok()?;
+
+    let exporter = opentelemetry_otlp::SpanExporter::builder()
+        .with_tonic()
+        .with_endpoint(endpoint)
+        .build()
+        .ok()?;
+
+    let provider = SdkTracerProvider::builder()
+        .with_simple_exporter(exporter)
+        .build();
+    let tracer = provider.tracer("symbotree");
+    let _ = OTEL_PROVIDER.set(provider);
+    Some(tracer)
+}
+
+fn shutdown_tracing() {
+    if let Some(provider) = OTEL_PROVIDER.get() {
+        let _ = provider.shutdown();
+    }
+}
+
+fn command_name(command: &Commands) -> &'static str {
+    match command {
+        Commands::Parse { .. } => "parse",
+        Commands::ParseBatch { .. } => "parse-batch",
+        Commands::Hash { .. } => "hash",
+        Commands::Diff { .. } => "diff",
+        Commands::Scan { .. } => "scan",
+        Commands::Mask { .. } => "mask",
+        Commands::Asg { .. } => "asg",
+        Commands::Stream { .. } => "stream",
+        Commands::Intent { .. } => "intent",
+        Commands::Decode { .. } => "decode",
+        Commands::Patch { .. } => "patch",
+        Commands::Doctor => "doctor",
     }
 }
 
@@ -464,13 +570,35 @@ fn main() {
     init_tracing();
     let cli = Cli::parse();
     let format = cli.format.clone();
-    if let Err(err) = run(cli) {
+    let result = run(cli);
+    shutdown_tracing();
+    if let Err(err) = result {
         emit_error(&format, &err);
         std::process::exit(ExitCode::SurgeryError as i32);
     }
 }
 
 fn run(cli: Cli) -> Result<()> {
+    // OBS-1301: root span for CLI → Parser → SQLite → (SMT) → Decoder.
+    let command = command_name(&cli.command);
+    let span = info_span!(
+        "cli_request",
+        command = command,
+        elapsed_us = tracing::field::Empty,
+        span_id = tracing::field::Empty,
+    );
+    let _guard = span.enter();
+    let started = std::time::Instant::now();
+    if let Some(id) = tracing::Span::current().id() {
+        span.record("span_id", tracing::field::display(format_args!("{id:?}")));
+    }
+
+    let result = run_command(cli);
+    span.record("elapsed_us", started.elapsed().as_micros() as u64);
+    result
+}
+
+fn run_command(cli: Cli) -> Result<()> {
     match &cli.command {
         Commands::Parse { file } => {
             let started = Instant::now();
