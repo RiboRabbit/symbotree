@@ -25,6 +25,7 @@ from symbotree_orchestrator.constrained_decode import (
     CONSTRAINED_FIXTURE_FILES,
     constrained_decode_concurrently,
 )
+from symbotree_orchestrator.dag_lock import dag_lock_concurrently
 from symbotree_orchestrator.differential_scan import (
     CACHE_SCAN_FIXTURE_FILES,
     scan_files_concurrently,
@@ -103,6 +104,10 @@ AST_SURGERY_TICKETS = {"DECODER-501"}
 #: Tickets whose apply-mode execution should assert DECODER-502 strict
 #: fidelity (outside-span identity) on poorly-formatted legacy fixtures.
 FIDELITY_SURGERY_TICKETS = {"DECODER-502"}
+
+#: Tickets whose apply-mode execution should fan the DECODER-503 topological
+#: DAG locking race suite across concurrent `cargo test` subprocesses.
+DAG_LOCK_TICKETS = {"DECODER-503"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -823,6 +828,48 @@ async def fidelity_surgery_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def dag_lock_node(state: OrchestratorState) -> dict[str, Any]:
+    """Topological DAG locking for concurrent parent∩child edits (DECODER-503).
+
+    Apply-mode verification fans the same-millisecond race suite through
+    concurrently awaited `cargo test -p symbotree-decoder --test topo_dag_lock`
+    subprocesses without blocking the LangGraph event loop. Asserts children
+    lock before parents and the tree stays syntactically valid.
+    No-ops for other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in DAG_LOCK_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [f"Skipped DAG locking for {selected['id']} (apply=False)"]
+        }
+
+    root = Path(state["root"])
+    result = await dag_lock_concurrently(root)
+    execution = dict(state.get("execution") or {})
+    execution["dag_lock"] = result
+    skipped = bool(result.get("skipped"))
+    lock_ok = bool(
+        result.get("child_before_parent")
+        and not result.get("corruption")
+        and result.get("ok")
+    )
+    if not (skipped or lock_ok):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"DAG-lock {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent chunks: ok={result.get('ok')} "
+                f"child_before_parent={result.get('child_before_parent')} "
+                f"corruption={result.get('corruption')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -858,6 +905,7 @@ def build_orchestrator_graph():
     graph.add_node("constrained_decode", constrained_decode_node)
     graph.add_node("ast_surgery", ast_surgery_node)
     graph.add_node("fidelity_surgery", fidelity_surgery_node)
+    graph.add_node("dag_lock", dag_lock_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -882,7 +930,8 @@ def build_orchestrator_graph():
     graph.add_edge("bmc_budget", "constrained_decode")
     graph.add_edge("constrained_decode", "ast_surgery")
     graph.add_edge("ast_surgery", "fidelity_surgery")
-    graph.add_edge("fidelity_surgery", "verify_ticket")
+    graph.add_edge("fidelity_surgery", "dag_lock")
+    graph.add_edge("dag_lock", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -928,10 +977,10 @@ def run_orchestrator(
     `rank_stream`, STREAM-302; `anchor_stream`, STREAM-303; `intent_route`,
     ENGINE-401; `smt_gatekeep`, ENGINE-402; `bmc_budget`, ENGINE-403;
     `constrained_decode`, ENGINE-404; `ast_surgery`, DECODER-501;
-    `fidelity_surgery`, DECODER-502) that await subprocesses without blocking
-    the event loop, so the graph must be driven via `ainvoke`. This wrapper
-    preserves the existing synchronous call signature for callers (CLI, tests)
-    that don't run their own event loop.
+    `fidelity_surgery`, DECODER-502; `dag_lock`, DECODER-503) that await
+    subprocesses without blocking the event loop, so the graph must be driven
+    via `ainvoke`. This wrapper preserves the existing synchronous call
+    signature for callers (CLI, tests) that don't run their own event loop.
     """
     return asyncio.run(
         run_orchestrator_async(

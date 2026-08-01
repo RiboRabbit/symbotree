@@ -3,7 +3,7 @@ name = "symbotree-decoder"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Local AST Surgery Decoder: excision, injection, and strict fidelity (DECODER-501/502)"
+description = "Local AST Surgery Decoder: excision, injection, fidelity, and topological DAG locking (DECODER-501/502/503)"
 
 [dependencies]
 anyhow = { workspace = true }
