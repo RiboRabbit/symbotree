@@ -24,6 +24,7 @@ from symbotree_orchestrator.leak_audit import SECRET_FIXTURE_FILES, audit_files_
 from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_concurrently
 from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
 from symbotree_orchestrator.planner import plan_ticket
+from symbotree_orchestrator.symbol_stream import STREAM_FIXTURE_FILES, stream_files_concurrently
 
 #: Tickets whose apply-mode execution should exercise the Rust CPU worker
 #: pool (PARSER-103) via a non-blocking async dispatch node, rather than
@@ -46,6 +47,10 @@ MVCC_STRESS_TICKETS = {"CACHE-204"}
 #: Tickets whose apply-mode execution should map cross-language ASG
 #: boundaries via concurrent `symbotree asg` subprocesses.
 ASG_MAP_TICKETS = {"PARSER-104"}
+
+#: Tickets whose apply-mode execution should flatten cached ASTs into
+#: symbol streams via concurrent `symbotree stream` subprocesses.
+STREAM_TICKETS = {"STREAM-301"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -362,6 +367,48 @@ async def asg_map_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def symbol_stream_node(state: OrchestratorState) -> dict[str, Any]:
+    """Flatten cached ASTs into symbol streams for STREAM-301 fixtures.
+
+    Apply-mode verification fans polyglot/diff fixtures across concurrently
+    awaited `symbotree stream` subprocesses so the LangGraph event loop stays
+    free while the Rust side upserts into SQLite and serializes structural
+    intent markers (no punctuation sugar). No-ops for other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in STREAM_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [f"Skipped symbol stream for {selected['id']} (apply=False)"]
+        }
+
+    root = Path(state["root"])
+    result = await stream_files_concurrently(root, STREAM_FIXTURE_FILES)
+    execution = dict(state.get("execution") or {})
+    execution["symbol_stream"] = result
+    skipped = bool(result.get("skipped"))
+    structural_ok = bool(
+        result.get("has_func") and result.get("has_if") and result.get("has_return")
+    )
+    if not (
+        skipped
+        or (result.get("ok") and not result.get("sugar_leaked") and structural_ok)
+    ):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Symbol-streamed {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent chunks: ok={result.get('ok')} "
+                f"symbols={result.get('total_symbols')} "
+                f"sugar_leaked={result.get('sugar_leaked')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -388,6 +435,7 @@ def build_orchestrator_graph():
     graph.add_node("leak_audit", leak_audit_node)
     graph.add_node("mvcc_stress", mvcc_stress_node)
     graph.add_node("asg_map", asg_map_node)
+    graph.add_node("symbol_stream", symbol_stream_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -403,7 +451,8 @@ def build_orchestrator_graph():
     graph.add_edge("differential_scan", "leak_audit")
     graph.add_edge("leak_audit", "mvcc_stress")
     graph.add_edge("mvcc_stress", "asg_map")
-    graph.add_edge("asg_map", "verify_ticket")
+    graph.add_edge("asg_map", "symbol_stream")
+    graph.add_edge("symbol_stream", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -445,8 +494,9 @@ def run_orchestrator(
 
     The compiled graph contains async nodes (`dispatch_parse`, PARSER-103;
     `differential_scan`, CACHE-202; `leak_audit`, CACHE-203; `mvcc_stress`,
-    CACHE-204; `asg_map`, PARSER-104) that await subprocesses without
-    blocking the event loop, so the graph must be driven via `ainvoke`.
+    CACHE-204; `asg_map`, PARSER-104; `symbol_stream`, STREAM-301) that await
+    subprocesses without blocking the event loop, so the graph must be driven
+    via `ainvoke`.
     This wrapper preserves the existing synchronous call signature for
     callers (CLI, tests) that don't run their own event loop.
     """

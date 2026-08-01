@@ -1,0 +1,18 @@
+[package]
+name = "symbotree-stream"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "AST to symbol-stream serialization (STREAM-301)"
+
+[dependencies]
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+symbotree-cache = { path = "../symbotree-cache" }
+symbotree-core = { path = "../symbotree-core" }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+symbotree-parser = { path = "../symbotree-parser" }
+tempfile = { workspace = true }

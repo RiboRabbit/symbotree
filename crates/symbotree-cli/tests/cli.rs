@@ -18,7 +18,8 @@ fn help_lists_subcommands() {
         .success()
         .stdout(predicate::str::contains("parse"))
         .stdout(predicate::str::contains("hash"))
-        .stdout(predicate::str::contains("asg"));
+        .stdout(predicate::str::contains("asg"))
+        .stdout(predicate::str::contains("stream"));
 }
 
 #[test]
@@ -345,6 +346,69 @@ fn mask_audits_a_batch_and_reports_deterministic_tokens() {
     assert!(results[2]["redactions"].as_array().unwrap().is_empty());
     // The vault deduplicates the shared key across the two files.
     assert_eq!(report["vault_entries"], serde_json::json!(5));
+}
+
+#[test]
+fn stream_cpp_fixture_omits_punctuation() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("stream.db");
+    let file = root.join("samples/diff/file_A.cpp");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let output = cmd
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "--format",
+            "json",
+            "stream",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["failed"], serde_json::json!(0));
+    let results = report["results"].as_array().unwrap();
+    assert_eq!(results.len(), 1);
+    let symbols = results[0]["symbols"].as_array().unwrap();
+    assert!(!symbols.is_empty());
+
+    let mut has_func = false;
+    let mut has_if = false;
+    let mut has_return = false;
+    let mut func_names = Vec::new();
+    for symbol in symbols {
+        let kind = symbol["kind"].as_str().unwrap_or("");
+        assert!(
+            !matches!(kind, "{" | "}" | ";" | "(" | ")" | "," | "if" | "return"),
+            "punctuation leaked: {kind}"
+        );
+        match symbol["op"].as_str() {
+            Some("func") => {
+                has_func = true;
+                if let Some(name) = symbol["name"].as_str() {
+                    func_names.push(name.to_string());
+                }
+            }
+            Some("if") => has_if = true,
+            Some("return") => has_return = true,
+            _ => {}
+        }
+    }
+    assert!(has_func && has_if && has_return);
+    for expected in ["accumulate", "describe", "main"] {
+        assert!(
+            func_names.iter().any(|n| n == expected),
+            "missing {expected} in {func_names:?}"
+        );
+    }
 }
 
 #[test]
