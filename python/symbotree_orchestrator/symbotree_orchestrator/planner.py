@@ -47,6 +47,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Serialize master commits on one writer mutex so SQLITE_BUSY/LOCKED never reach callers",
         "Fan the mvcc_concurrency suite from the LangGraph orchestrator via async cargo-test nodes",
     ],
+    "PARSER-104": [
+        "Elevate per-language ASTs into a unified Abstract Semantic Graph (ASG)",
+        "Store cross-language FFI/import/shared-memory links in edges.edge_type (never ast_child)",
+        "Map Symbol Go(@Handler) -> Symbol C++(@MemoryPointer) for the samples/asg fixture pair",
+        "Fan ASG fixture groups from the LangGraph orchestrator via async symbotree asg nodes",
+    ],
     "STREAM-301": [
         "Flatten SQLite AST into symbol stream without punctuation noise",
         "Emit structural intent markers for ENGINE-401",

@@ -9,6 +9,11 @@ from typing import Annotated, Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+from symbotree_orchestrator.asg_map import (
+    ASG_FIXTURE_FILES,
+    ASG_NEGATIVE_FIXTURE_FILES,
+    map_asg_concurrently,
+)
 from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
 from symbotree_orchestrator.differential_scan import (
     CACHE_SCAN_FIXTURE_FILES,
@@ -37,6 +42,10 @@ MASKING_AUDIT_TICKETS = {"CACHE-203"}
 #: Tickets whose apply-mode execution should fan the CACHE-204 MVCC
 #: concurrency suite across concurrent `cargo test` subprocesses.
 MVCC_STRESS_TICKETS = {"CACHE-204"}
+
+#: Tickets whose apply-mode execution should map cross-language ASG
+#: boundaries via concurrent `symbotree asg` subprocesses.
+ASG_MAP_TICKETS = {"PARSER-104"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -310,6 +319,49 @@ async def mvcc_stress_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def asg_map_node(state: OrchestratorState) -> dict[str, Any]:
+    """Map cross-language ASG boundaries for PARSER-104 fixture pairs.
+
+    The DoD requires a directed Go(@Handler) -> C++(@MemoryPointer) edge in
+    the unified graph. Apply-mode verification fans the ASG fixture pair
+    (and a negative polyglot chunk) across concurrently awaited
+    `symbotree asg` subprocesses so the LangGraph event loop stays free
+    while the Rust worker pool parses and the cache records non-tree edges.
+    No-ops for other tickets and for dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in ASG_MAP_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {"messages": [f"Skipped ASG mapping for {selected['id']} (apply=False)"]}
+
+    root = Path(state["root"])
+    result = await map_asg_concurrently(
+        root,
+        [ASG_FIXTURE_FILES, ASG_NEGATIVE_FIXTURE_FILES],
+        cache_write=True,
+    )
+    execution = dict(state.get("execution") or {})
+    execution["asg_map"] = result
+    if not result.get("ok") and not result.get("skipped"):
+        execution["ok"] = False
+    if result.get("ok") and not result.get("skipped") and not result.get(
+        "has_handler_memory_link"
+    ):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"ASG-mapped {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent fixture groups: ok={result.get('ok')} "
+                f"edges={result.get('edge_count')} "
+                f"handler_link={result.get('has_handler_memory_link')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -335,6 +387,7 @@ def build_orchestrator_graph():
     graph.add_node("differential_scan", differential_scan_node)
     graph.add_node("leak_audit", leak_audit_node)
     graph.add_node("mvcc_stress", mvcc_stress_node)
+    graph.add_node("asg_map", asg_map_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -349,7 +402,8 @@ def build_orchestrator_graph():
     graph.add_edge("dispatch_parse", "differential_scan")
     graph.add_edge("differential_scan", "leak_audit")
     graph.add_edge("leak_audit", "mvcc_stress")
-    graph.add_edge("mvcc_stress", "verify_ticket")
+    graph.add_edge("mvcc_stress", "asg_map")
+    graph.add_edge("asg_map", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -391,10 +445,10 @@ def run_orchestrator(
 
     The compiled graph contains async nodes (`dispatch_parse`, PARSER-103;
     `differential_scan`, CACHE-202; `leak_audit`, CACHE-203; `mvcc_stress`,
-    CACHE-204) that await subprocesses without blocking the event loop, so
-    the graph must be driven via `ainvoke`. This wrapper preserves the
-    existing synchronous call signature for callers (CLI, tests) that don't
-    run their own event loop.
+    CACHE-204; `asg_map`, PARSER-104) that await subprocesses without
+    blocking the event loop, so the graph must be driven via `ainvoke`.
+    This wrapper preserves the existing synchronous call signature for
+    callers (CLI, tests) that don't run their own event loop.
     """
     return asyncio.run(
         run_orchestrator_async(
