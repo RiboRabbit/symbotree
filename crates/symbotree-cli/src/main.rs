@@ -236,10 +236,11 @@ enum Commands {
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         validate_math: bool,
     },
-    /// Low-latency C++ execution module generation (QUANT-902): drive the
-    /// Local AST Surgery Decoder over a QUANT-901 translation, emit
-    /// locality-/branch-optimized native kernels, compile with g++ -O3, and
-    /// optionally benchmark ≥10× vs the Python baseline.
+    /// Low-latency C++ execution module generation (QUANT-902) with optional
+    /// QUANT-903 Z3 structural risk gatekeeping: drive the Local AST Surgery
+    /// Decoder over a QUANT-901 translation, emit locality-/branch-optimized
+    /// native kernels, compile with g++ -O3, optionally benchmark ≥10× vs the
+    /// Python baseline, and prove OrderExecution ⇒ RiskCheckPassed before admit.
     GenerateModule {
         /// Paths to Python quant research scripts
         #[arg(required = true)]
@@ -256,6 +257,12 @@ enum Commands {
         /// Directory for linked native binaries (defaults to a temp path)
         #[arg(long)]
         binary_dir: Option<PathBuf>,
+        /// QUANT-903: Z3/OfflineSmt BMC structural risk gate before admit
+        #[arg(long, default_value_t = false)]
+        smt_gate: bool,
+        /// QUANT-903 DoD: inject exception-branch risk bypass (expect SMT reject)
+        #[arg(long, default_value_t = false)]
+        inject_risk_bypass: bool,
     },
     /// Mask credentials at the local parser boundary and audit the outbound
     /// payload for leaks (CACHE-203)
@@ -988,7 +995,8 @@ fn run_vuln_patch(
     Ok(())
 }
 
-/// QUANT-902: Decoder-emitted low-latency C++ execution modules.
+/// QUANT-902/903: Decoder-emitted low-latency C++ execution modules with
+/// optional Z3 structural risk gatekeeping.
 fn run_generate_module(
     cli: &Cli,
     files: &[PathBuf],
@@ -996,6 +1004,8 @@ fn run_generate_module(
     write: bool,
     benchmark: bool,
     binary_dir: Option<PathBuf>,
+    smt_gate: bool,
+    inject_risk_bypass: bool,
 ) -> Result<()> {
     let db = cache_path(cli);
     ensure_parent(&db)?;
@@ -1003,6 +1013,8 @@ fn run_generate_module(
 
     let mut results = Vec::new();
     let mut failures = 0usize;
+    let mut smt_rejected = 0usize;
+    let smt_gate = smt_gate || inject_risk_bypass;
 
     for file in files {
         let path = file.to_str().unwrap_or_default().to_string();
@@ -1035,8 +1047,10 @@ fn run_generate_module(
         };
         let module_options = ModuleOptions {
             cache_write,
-            benchmark,
+            benchmark: benchmark && !inject_risk_bypass,
             binary_dir: binary_dir.clone(),
+            smt_gate,
+            inject_risk_bypass,
             ..ModuleOptions::default()
         };
 
@@ -1048,7 +1062,7 @@ fn run_generate_module(
             &module_options,
         ) {
             Ok(report) => {
-                if write {
+                if write && !report.module_blocked {
                     let out = PathBuf::from(&report.module_path);
                     if let Some(parent) = out.parent() {
                         std::fs::create_dir_all(parent).ok();
@@ -1056,7 +1070,14 @@ fn run_generate_module(
                     std::fs::write(&out, &report.module_source)
                         .with_context(|| format!("writing {}", out.display()))?;
                 }
-                if !report.ok {
+                if report.module_blocked
+                    || report
+                        .risk_gate
+                        .as_ref()
+                        .is_some_and(|g| !g.module_admitted)
+                {
+                    smt_rejected += 1;
+                } else if !report.ok {
                     failures += 1;
                 }
                 results.push(serde_json::to_value(&report)?);
@@ -1078,15 +1099,19 @@ fn run_generate_module(
             let payload = serde_json::json!({
                 "files": files.len(),
                 "failed": failures,
+                "smt_rejected": smt_rejected,
                 "cache_write": cache_write,
                 "benchmark": benchmark,
+                "smt_gate": smt_gate,
+                "inject_risk_bypass": inject_risk_bypass,
                 "results": results,
             });
             println!("{}", serde_json::to_string_pretty(&payload)?);
         }
         OutputFormat::Text => {
             println!(
-                "generate-module {} files (failed={failures}, benchmark={benchmark})",
+                "generate-module {} files (failed={failures}, smt_rejected={smt_rejected}, \
+                 benchmark={benchmark}, smt_gate={smt_gate})",
                 files.len()
             );
             for result in &results {
@@ -1106,6 +1131,15 @@ fn run_generate_module(
                         println!("  speedup={speedup:.2}x");
                     }
                 }
+                if let Some(gate) = result.get("risk_gate") {
+                    if let Some(verdict) = gate
+                        .get("gatekeeping")
+                        .and_then(|g| g.get("verdict"))
+                        .and_then(|v| v.as_str())
+                    {
+                        println!("  risk_gate={verdict}");
+                    }
+                }
                 if let Some(err) = result.get("error").and_then(|v| v.as_str()) {
                     println!("  error={err}");
                 }
@@ -1113,6 +1147,9 @@ fn run_generate_module(
         }
     }
 
+    if smt_rejected != 0 {
+        std::process::exit(ExitCode::SmtValidationFailure as i32);
+    }
     if failures != 0 {
         std::process::exit(ExitCode::SurgeryError as i32);
     }
@@ -1750,6 +1787,8 @@ fn run_command(cli: Cli) -> Result<()> {
             write,
             benchmark,
             binary_dir,
+            smt_gate,
+            inject_risk_bypass,
         } => {
             run_generate_module(
                 &cli,
@@ -1758,6 +1797,8 @@ fn run_command(cli: Cli) -> Result<()> {
                 *write,
                 *benchmark,
                 binary_dir.clone(),
+                *smt_gate,
+                *inject_risk_bypass,
             )?;
         }
         Commands::Mask {
@@ -2824,7 +2865,7 @@ fn run_command(cli: Cli) -> Result<()> {
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
-                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module (CLI-1101/SECURITY-801/802/QUANT-901/902)",
+                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module (CLI-1101/SECURITY-801/802/QUANT-901/902/903)",
                     "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102)",
                     "sast": "incremental differential SAST + SARIF (CI-1003)",
                     "supply_chain": "zero-trust dependency AST baseline + differential audit (SECURITY-801)",

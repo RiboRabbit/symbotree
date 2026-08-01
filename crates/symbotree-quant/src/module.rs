@@ -5,6 +5,10 @@
 //! (`quant_execution_module`), compiles the resulting TU with `g++ -O3`,
 //! persists the module AST hash, and benchmarks against the original Python
 //! strategy (DoD: ≥10× latency improvement).
+//!
+//! QUANT-903 optionally gates the emitted module with Z3/OfflineSmt BMC so
+//! every order-execution path is structurally dependent on a pre-trade risk
+//! check before the module is admitted (compile / cache / bench).
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -26,6 +30,7 @@ use tracing::info;
 
 use crate::ops::QuantOpKind;
 use crate::pipeline::{translate_python_to_cpp, TranslateOptions, TranslateReport};
+use crate::risk_gate::{gate_execution_module, RiskGateOptions, RiskGateReport};
 use crate::validate::fixture_prices;
 
 /// Minimum C++-vs-Python speedup required by QUANT-902 DoD.
@@ -51,6 +56,10 @@ pub struct ModuleOptions {
     pub bench_n: usize,
     /// Iteration count for the benchmark.
     pub bench_iters: usize,
+    /// QUANT-903: run Z3/OfflineSmt structural risk gatekeeping before admit.
+    pub smt_gate: bool,
+    /// QUANT-903 DoD: inject an exception-branch risk bypass (expect reject).
+    pub inject_risk_bypass: bool,
 }
 
 impl Default for ModuleOptions {
@@ -62,6 +71,8 @@ impl Default for ModuleOptions {
             benchmark: true,
             bench_n: BENCH_N,
             bench_iters: BENCH_ITERS,
+            smt_gate: false,
+            inject_risk_bypass: false,
         }
     }
 }
@@ -92,6 +103,12 @@ pub struct ModuleReport {
     pub llm_syntax_bypassed: bool,
     pub op_kind: String,
     pub bench: Option<LatencyBenchReport>,
+    /// QUANT-903 Z3 structural risk gatekeeping (present when `smt_gate`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub risk_gate: Option<RiskGateReport>,
+    /// True when QUANT-903 blocked emission (SMT reject / bypass).
+    #[serde(default)]
+    pub module_blocked: bool,
     pub ok: bool,
 }
 
@@ -161,6 +178,53 @@ pub fn generate_execution_module(
         module_source = format!(
             "// QUANT-902 low-latency execution module (Decoder quant_execution_module).\n{module_source}"
         );
+    }
+
+    // QUANT-903: Z3 structural risk gatekeeping before compile / cache admit.
+    let mut risk_gate = None;
+    let mut module_blocked = false;
+    if options.smt_gate || options.inject_risk_bypass {
+        let gate_opts = RiskGateOptions {
+            inject_exception_bypass: options.inject_risk_bypass,
+            inject_intent_bypass: options.inject_risk_bypass,
+            inject_risk_scaffold: true,
+            ..RiskGateOptions::default()
+        };
+        let gate = gate_execution_module(cache, &module_path, &module_source, &gate_opts)
+            .context("QUANT-903 Z3 structural risk gatekeeping")?;
+        module_source = gate.gated_source.clone();
+        module_blocked = !gate.module_admitted;
+        risk_gate = Some(gate);
+
+        if module_blocked {
+            info!(
+                py_path = %translate.py_path,
+                module_path = %module_path,
+                inject_risk_bypass = options.inject_risk_bypass,
+                "QUANT-903 blocked execution module generation"
+            );
+            let root_hash = parse_source(&module_path, &module_source, Language::Cpp)
+                .map(|p| p.root.hash)
+                .unwrap_or_else(|_| NodeHash::from_bytes(module_source.as_bytes()));
+            return Ok(ModuleReport {
+                py_path: translate.py_path.clone(),
+                module_path,
+                module_root_hash: root_hash,
+                module_source,
+                binary_path: None,
+                compiled: false,
+                syntax_ok: false,
+                decoder_applied: decode.applied,
+                llm_syntax_bypassed: decode.llm_syntax_bypassed,
+                op_kind,
+                bench: None,
+                risk_gate,
+                module_blocked: true,
+                // Accept-path reject ⇒ not ok. Intentional bypass DoD still
+                // reports ok=false at the module layer; CLI maps SMT reject → exit 2.
+                ok: false,
+            });
+        }
     }
 
     let syntax = if cpp_toolchain_available() {
@@ -235,12 +299,18 @@ pub fn generate_execution_module(
 
     let compiled = binary_path.is_some();
     let bench_ok = bench.as_ref().map(|b| b.passed).unwrap_or(true);
+    let gate_ok = risk_gate
+        .as_ref()
+        .map(|g| g.module_admitted)
+        .unwrap_or(true);
     // Offline (no g++): Decoder surgery + reparse is sufficient. Online: need
     // a syntax-clean and/or linked module, plus the ≥10× bench when requested.
     let ok = decode.reparsed_ok
         && decode.llm_syntax_bypassed
         && decode.applied > 0
         && bench_ok
+        && gate_ok
+        && !module_blocked
         && (compiled || syntax_ok || !cpp_toolchain_available());
 
     info!(
@@ -263,6 +333,8 @@ pub fn generate_execution_module(
         llm_syntax_bypassed: decode.llm_syntax_bypassed,
         op_kind,
         bench,
+        risk_gate,
+        module_blocked,
         ok,
     })
 }

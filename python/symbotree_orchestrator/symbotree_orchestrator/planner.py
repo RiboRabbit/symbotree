@@ -145,6 +145,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Preserve parent-child span relationships CLI → Parser → SQLite → Decoder",
         "Fan concurrent parse-and-patch tracing checks via async LangGraph otel_profiling nodes",
     ],
+    "QUANT-903": [
+        "Validate generated C++ execution-module ASTs with ENGINE-402/403 Z3/OfflineSmt BMC",
+        "Enforce P(OrderExecution)|P(RiskCheckPassed)=1; reject exception-branch risk bypasses",
+        "Block module generation (no execution_modules row) when SMT verdict is Rejected",
+        "Fan accept+reject fixtures via async LangGraph quant_risk_gate nodes",
+    ],
 }
 
 
