@@ -1380,6 +1380,48 @@ fn generate_module_smt_gate_accepts_sound_strategy() {
     assert_eq!(gate["axiom_holds"], serde_json::json!(true));
 }
 
+/// QUANT-904: bpftime latency profile maps signal→order latency to H_node.
+#[test]
+fn generate_module_latency_profile_maps_h_node() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("quant-904-latency.db");
+    let file = root.join("samples/quant/ma_crossover.py");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let out = cmd
+        .args([
+            "--format",
+            "json",
+            "--cache",
+            db.to_str().unwrap(),
+            "generate-module",
+            "--benchmark",
+            "false",
+            "--latency-profile",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "latency-profile must succeed; stdout={stdout} stderr={stderr}"
+    );
+    let report: serde_json::Value = serde_json::from_str(&stdout).expect("json");
+    assert_eq!(report["latency_profile"], serde_json::json!(true));
+    let profile = &report["results"][0]["latency_profile"];
+    assert_eq!(profile["hashes_correlated"], serde_json::json!(true));
+    assert_eq!(profile["overhead_insignificant"], serde_json::json!(true));
+    assert_eq!(
+        profile["pgo"]["ready_for_bootstrap_pgo"],
+        serde_json::json!(true)
+    );
+    assert!(profile["signal_to_order_median_ns"].as_u64().unwrap() > 0);
+    assert!(!profile["designated_hashes"].as_array().unwrap().is_empty());
+}
+
 /// QUANT-903: exception-branch risk bypass is rejected (exit 2) and blocks emission.
 #[test]
 fn generate_module_inject_risk_bypass_exits_smt_failure() {

@@ -151,6 +151,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Block module generation (no execution_modules row) when SMT verdict is Rejected",
         "Fan accept+reject fixtures via async LangGraph quant_risk_gate nodes",
     ],
+    "QUANT-904": [
+        "Attach bpftime userspace probes to QUANT-902/903 risk_check and order_execute AST nodes",
+        "Measure TTFT-equivalent signal→order latency without measurable system overhead",
+        "Map latency spikes strictly to static H_node hashes; feed additive PGO hook",
+        "Fan probe-attach / HF-sim / H_node checks via async LangGraph quant_latency_profile nodes",
+    ],
 }
 
 

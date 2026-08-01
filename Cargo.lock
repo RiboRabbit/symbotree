@@ -1500,6 +1500,7 @@ dependencies = [
  "symbotree-core",
  "symbotree-decoder",
  "symbotree-engine",
+ "symbotree-instrument",
  "symbotree-parser",
  "symbotree-stream",
  "tempfile",
