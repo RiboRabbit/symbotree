@@ -320,6 +320,8 @@ fn handle_rpc_method(method: &str, params: Value, probes: &ProbeManager) -> Resu
         | "attach_bpftime_probes"
         | "list_probe_targets"
         | "detach_bpftime_probes"
+        | "trace_object_staleness"
+        | "list_stale_objects"
         | "inject_usdt_markers"
         | "attach_usdt_probes" => {
             // Convenience aliases: method name == tool name.

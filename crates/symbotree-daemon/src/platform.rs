@@ -8,6 +8,9 @@
 //! INSTRUMENT-601 handlers attach selective bpftime userspace probes through
 //! the shared [`ProbeManager`] embedded in the daemon.
 //!
+//! INSTRUMENT-602 handlers expose heap→AST object staleness and exception-path
+//! telemetry through the same [`ProbeManager`].
+//!
 //! INSTRUMENT-603 adds JIT/GC USDT NOP injection + marker attach handlers.
 
 use serde::{Deserialize, Serialize};
@@ -122,6 +125,21 @@ fn default_true() -> bool {
 
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct DetachBpftimeProbesRequest {}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct TraceObjectStalenessRequest {
+    pub path: String,
+    #[serde(default)]
+    pub cache: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct ListStaleObjectsRequest {
+    #[serde(default)]
+    pub path: Option<String>,
+    #[serde(default)]
+    pub cache: Option<String>,
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct InjectUsdtMarkersRequest {
@@ -658,6 +676,58 @@ pub fn detach_bpftime_probes(
     }))
 }
 
+/// INSTRUMENT-602: map heap activity onto AST identities and extract leak paths.
+pub fn trace_object_staleness(
+    probes: &ProbeManager,
+    req: TraceObjectStalenessRequest,
+) -> Result<Value, PlatformError> {
+    if req.path.trim().is_empty() {
+        return Err(PlatformError::msg(
+            "trace_object_staleness requires a non-empty `path`",
+        ));
+    }
+    let mut cache = open_cache(req.cache.as_deref())?;
+    let report = probes
+        .trace_object_staleness(&mut cache, Path::new(&req.path))
+        .map_err(PlatformError::msg)?;
+
+    Ok(json!({
+        "ok": report.ok,
+        "tool": "trace_object_staleness",
+        "path": report.path,
+        "orphan_count": report.orphan_count,
+        "orphaned": report.orphaned,
+        "exception_sites": report.exception_sites,
+        "alloc_targets": report.alloc_targets,
+        "message": report.message,
+        "tracked_object_count": probes.objects().len(),
+    }))
+}
+
+/// INSTRUMENT-602: list orphaned heap objects from the live session.
+pub fn list_stale_objects(
+    probes: &ProbeManager,
+    req: ListStaleObjectsRequest,
+) -> Result<Value, PlatformError> {
+    let mut refreshed = None;
+    if let Some(path) = req.path.as_deref().filter(|p| !p.is_empty()) {
+        let mut cache = open_cache(req.cache.as_deref())?;
+        let report = probes
+            .trace_object_staleness(&mut cache, Path::new(path))
+            .map_err(PlatformError::msg)?;
+        refreshed = Some(report);
+    }
+    let orphaned = probes.list_stale_objects();
+    Ok(json!({
+        "ok": true,
+        "tool": "list_stale_objects",
+        "orphan_count": orphaned.len(),
+        "orphaned": orphaned,
+        "tracked_object_count": probes.objects().len(),
+        "refreshed": refreshed,
+    }))
+}
+
 /// INSTRUMENT-603: inject USDT NOP markers into JIT high-risk AST nodes.
 pub fn inject_usdt_markers(req: InjectUsdtMarkersRequest) -> Result<Value, PlatformError> {
     let language = Language::from_path(&req.path);
@@ -812,6 +882,20 @@ pub fn dispatch_tool_with_probes(
             })?;
             let req: DetachBpftimeProbesRequest = serde_json::from_value(arguments)?;
             detach_bpftime_probes(probes, req)
+        }
+        "trace_object_staleness" => {
+            let probes = probes.ok_or_else(|| {
+                PlatformError::msg("trace_object_staleness requires daemon ProbeManager")
+            })?;
+            let req: TraceObjectStalenessRequest = serde_json::from_value(arguments)?;
+            trace_object_staleness(probes, req)
+        }
+        "list_stale_objects" => {
+            let probes = probes.ok_or_else(|| {
+                PlatformError::msg("list_stale_objects requires daemon ProbeManager")
+            })?;
+            let req: ListStaleObjectsRequest = serde_json::from_value(arguments)?;
+            list_stale_objects(probes, req)
         }
         "inject_usdt_markers" => {
             let req: InjectUsdtMarkersRequest = serde_json::from_value(arguments)?;
