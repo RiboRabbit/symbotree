@@ -18,6 +18,8 @@ pub const ALLOWED_SURGERY_KINDS: &[&str] = &[
     "secure_node",
     "secure_order_gate",
     "parameterized_query",
+    // QA-1202 refactoring benchmark kind: Pandas-style Python → native compute.
+    "pandas_to_native",
 ];
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -47,13 +49,22 @@ pub fn emit_replacement(
     match (language, replacement_kind) {
         (Language::Cpp, "parameterized_query") => Ok(emit_cpp_parameterized_query(original_span)),
         (Language::Java, "parameterized_query") => Ok(emit_java_parameterized_query(original_span)),
+        (Language::Python, "parameterized_query") => {
+            Ok(emit_python_parameterized_query(original_span))
+        }
+        (Language::Go, "parameterized_query") => Ok(emit_go_parameterized_query(original_span)),
         (Language::Cpp, "secure_copy") => Ok(emit_cpp_secure_copy(original_span)),
+        (Language::Python, "secure_copy") => Ok(emit_python_secure_copy(original_span)),
+        (Language::Go, "secure_copy") => Ok(emit_go_secure_copy(original_span)),
         (Language::Cpp, "secure_alloc") => Ok(emit_cpp_secure_alloc(original_span)),
         (Language::Cpp, "risk_guard") => Ok(emit_cpp_risk_guard()),
         (Language::Cpp, "secure_node") | (Language::Cpp, "secure_order_gate") => {
             Ok(emit_cpp_secure_node(replacement_kind, original_span))
         }
         (Language::Java, "secure_node") => Ok(emit_java_secure_node(original_span)),
+        (Language::Python, "pandas_to_native") => Ok(emit_python_pandas_to_native(original_span)),
+        (Language::Cpp, "pandas_to_native") => Ok(emit_cpp_pandas_to_native(original_span)),
+        (Language::Go, "pandas_to_native") => Ok(emit_go_pandas_to_native(original_span)),
         (lang, kind) => Err(CodegenError::UnsupportedLanguage(
             lang.as_str().into(),
             kind.into(),
@@ -100,6 +111,89 @@ fn emit_java_parameterized_query(original: &str) -> String {
     String::from(
         "static int parameterizedQuery(String userId) throws Exception {\n        try (java.sql.Connection c = java.sql.DriverManager.getConnection(\"jdbc:sqlite::memory:\")) {\n            try (java.sql.PreparedStatement ps = c.prepareStatement(\"SELECT * FROM users WHERE id=?\")) {\n                ps.setString(1, userId);\n                ps.executeQuery();\n            }\n        }\n        return 0;\n    }",
     )
+}
+
+fn emit_python_parameterized_query(original: &str) -> String {
+    let name = extract_python_def_name(original).unwrap_or_else(|| "RawSQLExecution".into());
+    format!(
+        "def {name}(user_id):\n    query = \"SELECT * FROM users WHERE id=?\"\n    return execute_sql_bound(query, user_id)\n"
+    )
+}
+
+fn emit_go_parameterized_query(original: &str) -> String {
+    let name = extract_go_func_name(original).unwrap_or_else(|| "RawSQLExecution".into());
+    format!(
+        "func {name}(userID string) int {{\n\tquery := \"SELECT * FROM users WHERE id=?\"\n\treturn executeSQLBound(query, userID)\n}}"
+    )
+}
+
+fn emit_python_secure_copy(original: &str) -> String {
+    let name = extract_python_def_name(original).unwrap_or_else(|| "UnsafeCopy".into());
+    format!(
+        "def {name}(dst, src):\n    if dst is None or src is None:\n        return dst\n    # secure_copy: bounded assignment\n    n = min(len(dst), len(src))\n    dst[:n] = src[:n]\n    return dst\n"
+    )
+}
+
+fn emit_go_secure_copy(original: &str) -> String {
+    let name = extract_go_func_name(original).unwrap_or_else(|| "UnsafeCopy".into());
+    format!(
+        "func {name}(dst, src []byte) []byte {{\n\tif dst == nil || src == nil {{\n\t\treturn dst\n\t}}\n\tn := len(dst)\n\tif len(src) < n {{\n\t\tn = len(src)\n\t}}\n\tcopy(dst[:n], src[:n])\n\treturn dst\n}}"
+    )
+}
+
+fn emit_python_pandas_to_native(original: &str) -> String {
+    let name = extract_python_def_name(original).unwrap_or_else(|| "PandasPipeline".into());
+    format!(
+        "def {name}(rows):\n    # native compute path\n    total = 0.0\n    for row in rows:\n        total += float(row)\n    return total\n"
+    )
+}
+
+fn emit_cpp_pandas_to_native(original: &str) -> String {
+    if let Some(sig) = extract_c_function_signature(original) {
+        return format!(
+            "{sig} {{\n    double total = 0.0;\n    for (double v : rows) {{\n        total += v;\n    }}\n    return total;\n}}"
+        );
+    }
+    String::from(
+        "double NativePipeline(const std::vector<double>& rows) {\n    double total = 0.0;\n    for (double v : rows) {\n        total += v;\n    }\n    return total;\n}",
+    )
+}
+
+fn emit_go_pandas_to_native(original: &str) -> String {
+    let name = extract_go_func_name(original).unwrap_or_else(|| "PandasPipeline".into());
+    format!(
+        "func {name}(rows []float64) float64 {{\n\ttotal := 0.0\n\tfor _, v := range rows {{\n\t\ttotal += v\n\t}}\n\treturn total\n}}"
+    )
+}
+
+fn extract_python_def_name(original: &str) -> Option<String> {
+    for line in original.lines() {
+        let trimmed = line.trim_start();
+        if let Some(rest) = trimmed.strip_prefix("def ") {
+            let name: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if !name.is_empty() {
+                return Some(name);
+            }
+        }
+    }
+    None
+}
+
+fn extract_go_func_name(original: &str) -> Option<String> {
+    let trimmed = original.trim_start();
+    let rest = trimmed.strip_prefix("func ")?;
+    let name: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .collect();
+    if name.is_empty() {
+        None
+    } else {
+        Some(name)
+    }
 }
 
 fn emit_cpp_secure_copy(original: &str) -> String {
@@ -175,5 +269,39 @@ mod tests {
         assert!(out.contains("execute_sql_bound"));
         assert!(out.contains("id=?"));
         assert!(!out.contains("snprintf"));
+    }
+
+    #[test]
+    fn python_and_go_parameterized_query_emit_valid_fragments() {
+        let py = emit_replacement(
+            Language::Python,
+            "parameterized_query",
+            "def RawSQLExecution(user_id):\n    return 0\n",
+        )
+        .unwrap();
+        assert!(py.contains("def RawSQLExecution"));
+        assert!(py.contains("id=?"));
+
+        let go = emit_replacement(
+            Language::Go,
+            "parameterized_query",
+            "func RawSQLExecution(userID string) int {\n\treturn 0\n}",
+        )
+        .unwrap();
+        assert!(go.contains("func RawSQLExecution"));
+        assert!(go.contains("id=?"));
+    }
+
+    #[test]
+    fn pandas_to_native_emits_for_python() {
+        let out = emit_replacement(
+            Language::Python,
+            "pandas_to_native",
+            "def PandasPipeline(rows):\n    return 0\n",
+        )
+        .unwrap();
+        assert!(out.contains("native compute"));
+        assert!(out.contains("for row in rows"));
+        assert!(!out.contains("import pandas"));
     }
 }

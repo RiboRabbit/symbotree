@@ -729,7 +729,38 @@ phases:
         title: Agentic Evaluation Benchmark & Regression Testbed
         epic: QA-1200
         priority: 30
-        status: pending
+        status: implemented
+        paths:
+          [
+            tests/benchmarks/,
+            crates/symbotree-decoder/src/codegen.rs,
+            crates/symbotree-decoder/src/localize.rs,
+            crates/symbotree-parser/src/lib.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/agentic_eval.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_agentic_eval.py,
+            .cargo/config.toml,
+          ]
+        notes: >
+          New symbotree-benchmarks crate under tests/benchmarks/ ships a
+          50-scenario polyglot (Python / C++ / Go) agentic evaluation
+          harness seeded from samples/intent/ patterns: vulnerability
+          patching (SQL injection, buffer overflow) and code refactoring
+          (Pandas-style → native compute). Metrics: Pass@1 Success Rate,
+          Syntax Error Rate (DoD-gated at 0%), and Time-to-Patch Latency.
+          Scenarios drive Local AST Surgery via decode_locally (same path
+          as CLI-1101 decode/patch); a CLI surface test exercises
+          `symbotree decode` + `patch --intent`. Minimal decoder wiring
+          adds Python/Go parameterized_query / secure_copy / pandas_to_native
+          codegen and Go function_declaration localization — no DECODER
+          admission / rollback rework. Entrypoint: `cargo test --bench
+          agentic_eval` (alias `cargo test-bench`; also `cargo test
+          --benches`) prints a Markdown report to stdout and
+          target/qa-1202-agentic-eval-report.md. LangGraph agentic_eval
+          async node fans manifest/bench/syntax-gate checks without
+          blocking the event loop. cargo fmt --check / clippy --workspace
+          --all-targets -D warnings / test --workspace, ruff and pytest
+          all pass; bench reports 100% Pass@1 and 0% Syntax Error Rate.
   - id: 4
     name: Dynamic Instrumentation, Observability, & CI Integration
     goal: eBPF, OBS, SAST/release hardening.

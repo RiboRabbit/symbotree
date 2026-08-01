@@ -24,7 +24,7 @@ mod worker_pool;
 
 use anyhow::{anyhow, Context, Result};
 use cpp_preprocessor::{
-    contains_error_or_missing, inject_macro_nodes, sanitize_source, scan_preprocessor_directives,
+    inject_macro_nodes, sanitize_source, scan_preprocessor_directives,
     strip_preproc_and_error_nodes,
 };
 use symbotree_core::{
@@ -35,7 +35,9 @@ use tracing::debug;
 use tree_sitter::{Node, Parser};
 
 pub use asg::{map_cross_language_boundaries, AsgParseUnit};
-pub use cpp_preprocessor::{collect_kinds, is_error_node_kind, MacroBound};
+pub use cpp_preprocessor::{
+    collect_kinds, contains_error_or_missing, is_error_node_kind, MacroBound,
+};
 pub use worker_pool::{ParseJob, ParserWorkerPool, WorkerPoolConfig, THREADS_ENV_VAR};
 
 #[derive(Debug, thiserror::Error)]

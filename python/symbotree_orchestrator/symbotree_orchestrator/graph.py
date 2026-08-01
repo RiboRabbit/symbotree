@@ -9,6 +9,7 @@ from typing import Annotated, Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+from symbotree_orchestrator.agentic_eval import verify_agentic_eval
 from symbotree_orchestrator.anchor_stream import (
     ANCHOR_FIXTURE_FILES,
     anchor_files_concurrently,
@@ -125,6 +126,10 @@ CLI_FRAMEWORK_TICKETS = {"CLI-1101"}
 #: Tickets whose apply-mode execution should verify the CLI-1102 MCP/RPC
 #: daemon (`symbotreed`) via concurrent async UNIX-socket client fixtures.
 RPC_DAEMON_TICKETS = {"CLI-1102"}
+
+#: Tickets whose apply-mode execution should fan the QA-1202 agentic
+#: evaluation benchmark suite across concurrent async checks.
+AGENTIC_EVAL_TICKETS = {"QA-1202"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -1010,6 +1015,43 @@ async def rpc_daemon_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def agentic_eval_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan the QA-1202 agentic evaluation suite without blocking the event loop.
+
+    Apply-mode verification loads the 50-scenario manifest, awaits
+    `cargo test --bench agentic_eval`, and asserts the Markdown report's
+    0% Syntax Error Rate gate. No-ops for other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in AGENTIC_EVAL_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped agentic evaluation for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_agentic_eval(root)
+    execution = dict(state.get("execution") or {})
+    execution["agentic_eval"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    syntax = result.get("syntax_gate") or {}
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Agentic-eval {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent checks: ok={result.get('ok')} "
+                f"syntax_error_rate_zero={syntax.get('syntax_error_rate_zero')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -1049,6 +1091,7 @@ def build_orchestrator_graph():
     graph.add_node("ast_rollback", ast_rollback_node)
     graph.add_node("cli_framework", cli_framework_node)
     graph.add_node("rpc_daemon", rpc_daemon_node)
+    graph.add_node("agentic_eval", agentic_eval_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -1077,7 +1120,8 @@ def build_orchestrator_graph():
     graph.add_edge("dag_lock", "ast_rollback")
     graph.add_edge("ast_rollback", "cli_framework")
     graph.add_edge("cli_framework", "rpc_daemon")
-    graph.add_edge("rpc_daemon", "verify_ticket")
+    graph.add_edge("rpc_daemon", "agentic_eval")
+    graph.add_edge("agentic_eval", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -1124,10 +1168,11 @@ def run_orchestrator(
     ENGINE-401; `smt_gatekeep`, ENGINE-402; `bmc_budget`, ENGINE-403;
     `constrained_decode`, ENGINE-404; `ast_surgery`, DECODER-501;
     `fidelity_surgery`, DECODER-502; `dag_lock`, DECODER-503; `ast_rollback`,
-    DECODER-504; `cli_framework`, CLI-1101; `rpc_daemon`, CLI-1102) that await
-    subprocesses without blocking the event loop, so the graph must be driven
-    via `ainvoke`. This wrapper preserves the existing synchronous call
-    signature for callers (CLI, tests) that don't run their own event loop.
+    DECODER-504; `cli_framework`, CLI-1101; `rpc_daemon`, CLI-1102;
+    `agentic_eval`, QA-1202) that await subprocesses without blocking the
+    event loop, so the graph must be driven via `ainvoke`. This wrapper
+    preserves the existing synchronous call signature for callers (CLI,
+    tests) that don't run their own event loop.
     """
     return asyncio.run(
         run_orchestrator_async(

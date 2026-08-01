@@ -1,0 +1,746 @@
+{
+  "ticket": "QA-1202",
+  "title": "Agentic Evaluation Benchmark & Regression Testbed",
+  "seed_material": [
+    "samples/intent/raw_sql.c",
+    "samples/intent/vuln.cpp"
+  ],
+  "scenario_count": 50,
+  "scenarios": [
+    {
+      "id": "vuln-py-sql-01",
+      "category": "vulnerability_patching",
+      "language": "python",
+      "path": "vulnerability/py_sql_01.py",
+      "target_name": "RawSQLExecution_01",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?"
+      ],
+      "forbid_contains": [
+        "WHERE id=\" +"
+      ]
+    },
+    {
+      "id": "vuln-py-sql-02",
+      "category": "vulnerability_patching",
+      "language": "python",
+      "path": "vulnerability/py_sql_02.py",
+      "target_name": "RawSQLExecution_02",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?"
+      ],
+      "forbid_contains": [
+        "WHERE id=\" +"
+      ]
+    },
+    {
+      "id": "vuln-py-sql-03",
+      "category": "vulnerability_patching",
+      "language": "python",
+      "path": "vulnerability/py_sql_03.py",
+      "target_name": "RawSQLExecution_03",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?"
+      ],
+      "forbid_contains": [
+        "WHERE id=\" +"
+      ]
+    },
+    {
+      "id": "vuln-py-sql-04",
+      "category": "vulnerability_patching",
+      "language": "python",
+      "path": "vulnerability/py_sql_04.py",
+      "target_name": "RawSQLExecution_04",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?"
+      ],
+      "forbid_contains": [
+        "WHERE id=\" +"
+      ]
+    },
+    {
+      "id": "vuln-py-sql-05",
+      "category": "vulnerability_patching",
+      "language": "python",
+      "path": "vulnerability/py_sql_05.py",
+      "target_name": "RawSQLExecution_05",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?"
+      ],
+      "forbid_contains": [
+        "WHERE id=\" +"
+      ]
+    },
+    {
+      "id": "vuln-py-sql-06",
+      "category": "vulnerability_patching",
+      "language": "python",
+      "path": "vulnerability/py_sql_06.py",
+      "target_name": "RawSQLExecution_06",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?"
+      ],
+      "forbid_contains": [
+        "WHERE id=\" +"
+      ]
+    },
+    {
+      "id": "vuln-py-sql-07",
+      "category": "vulnerability_patching",
+      "language": "python",
+      "path": "vulnerability/py_sql_07.py",
+      "target_name": "RawSQLExecution_07",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?"
+      ],
+      "forbid_contains": [
+        "WHERE id=\" +"
+      ]
+    },
+    {
+      "id": "vuln-c-sql-01",
+      "category": "vulnerability_patching",
+      "language": "cpp",
+      "path": "vulnerability/c_sql_01.c",
+      "target_name": "RawSQLExecution_01",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?",
+        "execute_sql_bound"
+      ],
+      "forbid_contains": [
+        "snprintf"
+      ],
+      "compile": true
+    },
+    {
+      "id": "vuln-c-sql-02",
+      "category": "vulnerability_patching",
+      "language": "cpp",
+      "path": "vulnerability/c_sql_02.c",
+      "target_name": "RawSQLExecution_02",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?",
+        "execute_sql_bound"
+      ],
+      "forbid_contains": [
+        "snprintf"
+      ],
+      "compile": true
+    },
+    {
+      "id": "vuln-c-sql-03",
+      "category": "vulnerability_patching",
+      "language": "cpp",
+      "path": "vulnerability/c_sql_03.c",
+      "target_name": "RawSQLExecution_03",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?",
+        "execute_sql_bound"
+      ],
+      "forbid_contains": [
+        "snprintf"
+      ],
+      "compile": true
+    },
+    {
+      "id": "vuln-c-sql-04",
+      "category": "vulnerability_patching",
+      "language": "cpp",
+      "path": "vulnerability/c_sql_04.c",
+      "target_name": "RawSQLExecution_04",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?",
+        "execute_sql_bound"
+      ],
+      "forbid_contains": [
+        "snprintf"
+      ],
+      "compile": true
+    },
+    {
+      "id": "vuln-c-sql-05",
+      "category": "vulnerability_patching",
+      "language": "cpp",
+      "path": "vulnerability/c_sql_05.c",
+      "target_name": "RawSQLExecution_05",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?",
+        "execute_sql_bound"
+      ],
+      "forbid_contains": [
+        "snprintf"
+      ],
+      "compile": true
+    },
+    {
+      "id": "vuln-c-sql-06",
+      "category": "vulnerability_patching",
+      "language": "cpp",
+      "path": "vulnerability/c_sql_06.c",
+      "target_name": "RawSQLExecution_06",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?",
+        "execute_sql_bound"
+      ],
+      "forbid_contains": [
+        "snprintf"
+      ],
+      "compile": true
+    },
+    {
+      "id": "vuln-c-sql-07",
+      "category": "vulnerability_patching",
+      "language": "cpp",
+      "path": "vulnerability/c_sql_07.c",
+      "target_name": "RawSQLExecution_07",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?",
+        "execute_sql_bound"
+      ],
+      "forbid_contains": [
+        "snprintf"
+      ],
+      "compile": true
+    },
+    {
+      "id": "vuln-go-sql-01",
+      "category": "vulnerability_patching",
+      "language": "go",
+      "path": "vulnerability/go_sql_01.go",
+      "target_name": "RawSQLExecution_01",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?",
+        "executeSQLBound"
+      ],
+      "forbid_contains": [
+        "WHERE id=\" +"
+      ]
+    },
+    {
+      "id": "vuln-go-sql-02",
+      "category": "vulnerability_patching",
+      "language": "go",
+      "path": "vulnerability/go_sql_02.go",
+      "target_name": "RawSQLExecution_02",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?",
+        "executeSQLBound"
+      ],
+      "forbid_contains": [
+        "WHERE id=\" +"
+      ]
+    },
+    {
+      "id": "vuln-go-sql-03",
+      "category": "vulnerability_patching",
+      "language": "go",
+      "path": "vulnerability/go_sql_03.go",
+      "target_name": "RawSQLExecution_03",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?",
+        "executeSQLBound"
+      ],
+      "forbid_contains": [
+        "WHERE id=\" +"
+      ]
+    },
+    {
+      "id": "vuln-go-sql-04",
+      "category": "vulnerability_patching",
+      "language": "go",
+      "path": "vulnerability/go_sql_04.go",
+      "target_name": "RawSQLExecution_04",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?",
+        "executeSQLBound"
+      ],
+      "forbid_contains": [
+        "WHERE id=\" +"
+      ]
+    },
+    {
+      "id": "vuln-go-sql-05",
+      "category": "vulnerability_patching",
+      "language": "go",
+      "path": "vulnerability/go_sql_05.go",
+      "target_name": "RawSQLExecution_05",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?",
+        "executeSQLBound"
+      ],
+      "forbid_contains": [
+        "WHERE id=\" +"
+      ]
+    },
+    {
+      "id": "vuln-go-sql-06",
+      "category": "vulnerability_patching",
+      "language": "go",
+      "path": "vulnerability/go_sql_06.go",
+      "target_name": "RawSQLExecution_06",
+      "replacement_kind": "parameterized_query",
+      "expect_contains": [
+        "id=?",
+        "executeSQLBound"
+      ],
+      "forbid_contains": [
+        "WHERE id=\" +"
+      ]
+    },
+    {
+      "id": "vuln-py-buf-01",
+      "category": "vulnerability_patching",
+      "language": "python",
+      "path": "vulnerability/py_buf_01.py",
+      "target_name": "UnsafeCopy_01",
+      "replacement_kind": "secure_copy",
+      "expect_contains": [
+        "secure_copy",
+        "min("
+      ],
+      "forbid_contains": [
+        "dst[:] = src"
+      ]
+    },
+    {
+      "id": "vuln-py-buf-02",
+      "category": "vulnerability_patching",
+      "language": "python",
+      "path": "vulnerability/py_buf_02.py",
+      "target_name": "UnsafeCopy_02",
+      "replacement_kind": "secure_copy",
+      "expect_contains": [
+        "secure_copy",
+        "min("
+      ],
+      "forbid_contains": [
+        "dst[:] = src"
+      ]
+    },
+    {
+      "id": "vuln-py-buf-03",
+      "category": "vulnerability_patching",
+      "language": "python",
+      "path": "vulnerability/py_buf_03.py",
+      "target_name": "UnsafeCopy_03",
+      "replacement_kind": "secure_copy",
+      "expect_contains": [
+        "secure_copy",
+        "min("
+      ],
+      "forbid_contains": [
+        "dst[:] = src"
+      ]
+    },
+    {
+      "id": "vuln-py-buf-04",
+      "category": "vulnerability_patching",
+      "language": "python",
+      "path": "vulnerability/py_buf_04.py",
+      "target_name": "UnsafeCopy_04",
+      "replacement_kind": "secure_copy",
+      "expect_contains": [
+        "secure_copy",
+        "min("
+      ],
+      "forbid_contains": [
+        "dst[:] = src"
+      ]
+    },
+    {
+      "id": "vuln-py-buf-05",
+      "category": "vulnerability_patching",
+      "language": "python",
+      "path": "vulnerability/py_buf_05.py",
+      "target_name": "UnsafeCopy_05",
+      "replacement_kind": "secure_copy",
+      "expect_contains": [
+        "secure_copy",
+        "min("
+      ],
+      "forbid_contains": [
+        "dst[:] = src"
+      ]
+    },
+    {
+      "id": "vuln-c-buf-01",
+      "category": "vulnerability_patching",
+      "language": "cpp",
+      "path": "vulnerability/c_buf_01.c",
+      "target_name": "UnsafeCopy_01",
+      "replacement_kind": "secure_copy",
+      "expect_contains": [
+        "secure_copy"
+      ],
+      "forbid_contains": [
+        "strcpy("
+      ],
+      "compile": true
+    },
+    {
+      "id": "vuln-c-buf-02",
+      "category": "vulnerability_patching",
+      "language": "cpp",
+      "path": "vulnerability/c_buf_02.c",
+      "target_name": "UnsafeCopy_02",
+      "replacement_kind": "secure_copy",
+      "expect_contains": [
+        "secure_copy"
+      ],
+      "forbid_contains": [
+        "strcpy("
+      ],
+      "compile": true
+    },
+    {
+      "id": "vuln-c-buf-03",
+      "category": "vulnerability_patching",
+      "language": "cpp",
+      "path": "vulnerability/c_buf_03.c",
+      "target_name": "UnsafeCopy_03",
+      "replacement_kind": "secure_copy",
+      "expect_contains": [
+        "secure_copy"
+      ],
+      "forbid_contains": [
+        "strcpy("
+      ],
+      "compile": true
+    },
+    {
+      "id": "vuln-c-buf-04",
+      "category": "vulnerability_patching",
+      "language": "cpp",
+      "path": "vulnerability/c_buf_04.c",
+      "target_name": "UnsafeCopy_04",
+      "replacement_kind": "secure_copy",
+      "expect_contains": [
+        "secure_copy"
+      ],
+      "forbid_contains": [
+        "strcpy("
+      ],
+      "compile": true
+    },
+    {
+      "id": "vuln-c-buf-05",
+      "category": "vulnerability_patching",
+      "language": "cpp",
+      "path": "vulnerability/c_buf_05.c",
+      "target_name": "UnsafeCopy_05",
+      "replacement_kind": "secure_copy",
+      "expect_contains": [
+        "secure_copy"
+      ],
+      "forbid_contains": [
+        "strcpy("
+      ],
+      "compile": true
+    },
+    {
+      "id": "vuln-go-buf-01",
+      "category": "vulnerability_patching",
+      "language": "go",
+      "path": "vulnerability/go_buf_01.go",
+      "target_name": "UnsafeCopy_01",
+      "replacement_kind": "secure_copy",
+      "expect_contains": [
+        "len(dst)"
+      ],
+      "forbid_contains": []
+    },
+    {
+      "id": "vuln-go-buf-02",
+      "category": "vulnerability_patching",
+      "language": "go",
+      "path": "vulnerability/go_buf_02.go",
+      "target_name": "UnsafeCopy_02",
+      "replacement_kind": "secure_copy",
+      "expect_contains": [
+        "len(dst)"
+      ],
+      "forbid_contains": []
+    },
+    {
+      "id": "vuln-go-buf-03",
+      "category": "vulnerability_patching",
+      "language": "go",
+      "path": "vulnerability/go_buf_03.go",
+      "target_name": "UnsafeCopy_03",
+      "replacement_kind": "secure_copy",
+      "expect_contains": [
+        "len(dst)"
+      ],
+      "forbid_contains": []
+    },
+    {
+      "id": "vuln-go-buf-04",
+      "category": "vulnerability_patching",
+      "language": "go",
+      "path": "vulnerability/go_buf_04.go",
+      "target_name": "UnsafeCopy_04",
+      "replacement_kind": "secure_copy",
+      "expect_contains": [
+        "len(dst)"
+      ],
+      "forbid_contains": []
+    },
+    {
+      "id": "vuln-go-buf-05",
+      "category": "vulnerability_patching",
+      "language": "go",
+      "path": "vulnerability/go_buf_05.go",
+      "target_name": "UnsafeCopy_05",
+      "replacement_kind": "secure_copy",
+      "expect_contains": [
+        "len(dst)"
+      ],
+      "forbid_contains": []
+    },
+    {
+      "id": "refactor-py-pandas-01",
+      "category": "code_refactoring",
+      "language": "python",
+      "path": "refactoring/py_pandas_01.py",
+      "target_name": "PandasPipeline_01",
+      "replacement_kind": "pandas_to_native",
+      "expect_contains": [
+        "native compute",
+        "for row in rows"
+      ],
+      "forbid_contains": [
+        "pandas",
+        "pd.DataFrame"
+      ]
+    },
+    {
+      "id": "refactor-py-pandas-02",
+      "category": "code_refactoring",
+      "language": "python",
+      "path": "refactoring/py_pandas_02.py",
+      "target_name": "PandasPipeline_02",
+      "replacement_kind": "pandas_to_native",
+      "expect_contains": [
+        "native compute",
+        "for row in rows"
+      ],
+      "forbid_contains": [
+        "pandas",
+        "pd.DataFrame"
+      ]
+    },
+    {
+      "id": "refactor-py-pandas-03",
+      "category": "code_refactoring",
+      "language": "python",
+      "path": "refactoring/py_pandas_03.py",
+      "target_name": "PandasPipeline_03",
+      "replacement_kind": "pandas_to_native",
+      "expect_contains": [
+        "native compute",
+        "for row in rows"
+      ],
+      "forbid_contains": [
+        "pandas",
+        "pd.DataFrame"
+      ]
+    },
+    {
+      "id": "refactor-py-pandas-04",
+      "category": "code_refactoring",
+      "language": "python",
+      "path": "refactoring/py_pandas_04.py",
+      "target_name": "PandasPipeline_04",
+      "replacement_kind": "pandas_to_native",
+      "expect_contains": [
+        "native compute",
+        "for row in rows"
+      ],
+      "forbid_contains": [
+        "pandas",
+        "pd.DataFrame"
+      ]
+    },
+    {
+      "id": "refactor-py-pandas-05",
+      "category": "code_refactoring",
+      "language": "python",
+      "path": "refactoring/py_pandas_05.py",
+      "target_name": "PandasPipeline_05",
+      "replacement_kind": "pandas_to_native",
+      "expect_contains": [
+        "native compute",
+        "for row in rows"
+      ],
+      "forbid_contains": [
+        "pandas",
+        "pd.DataFrame"
+      ]
+    },
+    {
+      "id": "refactor-cpp-native-01",
+      "category": "code_refactoring",
+      "language": "cpp",
+      "path": "refactoring/cpp_native_01.cpp",
+      "target_name": "PandasPipeline_01",
+      "replacement_kind": "pandas_to_native",
+      "expect_contains": [
+        "for (double v : rows)"
+      ],
+      "forbid_contains": [
+        "pandas-bridge"
+      ],
+      "compile": true
+    },
+    {
+      "id": "refactor-cpp-native-02",
+      "category": "code_refactoring",
+      "language": "cpp",
+      "path": "refactoring/cpp_native_02.cpp",
+      "target_name": "PandasPipeline_02",
+      "replacement_kind": "pandas_to_native",
+      "expect_contains": [
+        "for (double v : rows)"
+      ],
+      "forbid_contains": [
+        "pandas-bridge"
+      ],
+      "compile": true
+    },
+    {
+      "id": "refactor-cpp-native-03",
+      "category": "code_refactoring",
+      "language": "cpp",
+      "path": "refactoring/cpp_native_03.cpp",
+      "target_name": "PandasPipeline_03",
+      "replacement_kind": "pandas_to_native",
+      "expect_contains": [
+        "for (double v : rows)"
+      ],
+      "forbid_contains": [
+        "pandas-bridge"
+      ],
+      "compile": true
+    },
+    {
+      "id": "refactor-cpp-native-04",
+      "category": "code_refactoring",
+      "language": "cpp",
+      "path": "refactoring/cpp_native_04.cpp",
+      "target_name": "PandasPipeline_04",
+      "replacement_kind": "pandas_to_native",
+      "expect_contains": [
+        "for (double v : rows)"
+      ],
+      "forbid_contains": [
+        "pandas-bridge"
+      ],
+      "compile": true
+    },
+    {
+      "id": "refactor-cpp-native-05",
+      "category": "code_refactoring",
+      "language": "cpp",
+      "path": "refactoring/cpp_native_05.cpp",
+      "target_name": "PandasPipeline_05",
+      "replacement_kind": "pandas_to_native",
+      "expect_contains": [
+        "for (double v : rows)"
+      ],
+      "forbid_contains": [
+        "pandas-bridge"
+      ],
+      "compile": true
+    },
+    {
+      "id": "refactor-go-native-01",
+      "category": "code_refactoring",
+      "language": "go",
+      "path": "refactoring/go_native_01.go",
+      "target_name": "PandasPipeline_01",
+      "replacement_kind": "pandas_to_native",
+      "expect_contains": [
+        "for _, v := range rows"
+      ],
+      "forbid_contains": [
+        "pandas-bridge"
+      ]
+    },
+    {
+      "id": "refactor-go-native-02",
+      "category": "code_refactoring",
+      "language": "go",
+      "path": "refactoring/go_native_02.go",
+      "target_name": "PandasPipeline_02",
+      "replacement_kind": "pandas_to_native",
+      "expect_contains": [
+        "for _, v := range rows"
+      ],
+      "forbid_contains": [
+        "pandas-bridge"
+      ]
+    },
+    {
+      "id": "refactor-go-native-03",
+      "category": "code_refactoring",
+      "language": "go",
+      "path": "refactoring/go_native_03.go",
+      "target_name": "PandasPipeline_03",
+      "replacement_kind": "pandas_to_native",
+      "expect_contains": [
+        "for _, v := range rows"
+      ],
+      "forbid_contains": [
+        "pandas-bridge"
+      ]
+    },
+    {
+      "id": "refactor-go-native-04",
+      "category": "code_refactoring",
+      "language": "go",
+      "path": "refactoring/go_native_04.go",
+      "target_name": "PandasPipeline_04",
+      "replacement_kind": "pandas_to_native",
+      "expect_contains": [
+        "for _, v := range rows"
+      ],
+      "forbid_contains": [
+        "pandas-bridge"
+      ]
+    },
+    {
+      "id": "refactor-go-native-05",
+      "category": "code_refactoring",
+      "language": "go",
+      "path": "refactoring/go_native_05.go",
+      "target_name": "PandasPipeline_05",
+      "replacement_kind": "pandas_to_native",
+      "expect_contains": [
+        "for _, v := range rows"
+      ],
+      "forbid_contains": [
+        "pandas-bridge"
+      ]
+    }
+  ]
+}

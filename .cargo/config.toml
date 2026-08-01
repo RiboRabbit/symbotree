@@ -1,0 +1,8 @@
+# Workspace cargo configuration.
+#
+# QA-1202: Cargo 1.97's `--bench` flag requires a target name, so the DoD
+# entrypoint is `cargo test --bench agentic_eval` (alias: `cargo test-bench`).
+# `cargo test --benches` also runs the evaluation suite.
+
+[alias]
+test-bench = "test --bench agentic_eval"

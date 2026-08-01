@@ -9,8 +9,11 @@ members = [
     "crates/symbotree-decoder",
     "crates/symbotree-cli",
     "crates/symbotree-daemon",
+    "tests/benchmarks",
 ]
-default-members = ["crates/symbotree-cli"]
+# Include the QA-1202 bench crate so `cargo test --bench` from the workspace
+# root runs the agentic evaluation suite (and still builds the CLI by default).
+default-members = ["crates/symbotree-cli", "tests/benchmarks"]
 
 [workspace.package]
 version = "0.1.0"
