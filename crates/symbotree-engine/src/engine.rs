@@ -17,10 +17,12 @@ use crate::constrained::{
 use crate::kv_cache::{PagedKvCache, DEFAULT_MAX_RESIDENT_PAGES, DEFAULT_PAGE_BYTES};
 use crate::router::{materialize, route, RoutedBackend, RouterConfig, RoutingDecision};
 use crate::smt::{
-    gatekeep_intents_parallel, inject_risk_bypass_intents, GateVerdict, GatekeepingReport,
+    gatekeep_intents_parallel_with, inject_risk_bypass_intents, smt_budget_from_env, GateVerdict,
+    GatekeepOptions, GatekeepingReport, SMT_TIME_BUDGET,
 };
 use crate::vram::{VramBudget, VramSnapshot, VRAM_HARD_CEILING_BYTES};
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 use symbotree_core::{NodeHash, SurgeryIntent, SurgeryOp};
 use symbotree_stream::RankedSymbolStream;
 use thiserror::Error;
@@ -42,6 +44,14 @@ pub struct EngineOptions {
     /// Testing strategy: after routing, inject a malformed Excise of the
     /// pre-trade risk-check node so Z3 must reject the batch.
     pub inject_risk_bypass: bool,
+    /// ENGINE-403: restrict SMT validation to the localized BMC subtree
+    /// (modified node + immediate parent + children). Default `true`.
+    pub bmc: bool,
+    /// ENGINE-403 hard SMT wall/CPU budget (default 50ms).
+    pub smt_budget: Duration,
+    /// Testing strategy: inject an NP-hard CNF fragment so the 50ms budget
+    /// must fire and Cascading Constraint Fallback rejects the command.
+    pub inject_np_hard: bool,
     /// ENGINE-404: re-emit backend intents through constrained decoding with
     /// logit masking (Outlines/Guidance-style schema enforcement).
     pub constrained_decoding: bool,
@@ -68,6 +78,9 @@ impl Default for EngineOptions {
             smt_gate: false,
             smt_threads: None,
             inject_risk_bypass: false,
+            bmc: true,
+            smt_budget: smt_budget_from_env(),
+            inject_np_hard: false,
             constrained_decoding: false,
             temperature: HALLUCINATION_STRESS_TEMPERATURE,
             constrained_seed: 0xE404_C0DE,
@@ -162,7 +175,7 @@ impl NeuralEngine {
         modified: &[NodeHash],
     ) -> Result<IntentRoutingReport, EngineError> {
         let mut report = self.route_intents_ungated(stream, modified)?;
-        if self.options.smt_gate || self.options.inject_risk_bypass {
+        if self.options.smt_gate || self.options.inject_risk_bypass || self.options.inject_np_hard {
             let mut candidates = report.intents.clone();
             if self.options.inject_risk_bypass {
                 // Drop any sound risk_guard injections so the malformed Excise
@@ -177,7 +190,21 @@ impl NeuralEngine {
                 });
                 candidates.extend(inject_risk_bypass_intents(stream));
             }
-            let gate = gatekeep_intents_parallel(stream, &candidates, self.options.smt_threads);
+            let gate_opts = GatekeepOptions {
+                budget: if self.options.smt_budget == Duration::ZERO {
+                    SMT_TIME_BUDGET
+                } else {
+                    self.options.smt_budget
+                },
+                inject_np_hard: self.options.inject_np_hard,
+                bmc: self.options.bmc,
+            };
+            let gate = gatekeep_intents_parallel_with(
+                stream,
+                &candidates,
+                self.options.smt_threads,
+                gate_opts,
+            );
             report.intents = candidates;
             report.decoder_intents = Some(gate.approved_intents.clone());
             report.gatekeeping = Some(gate);

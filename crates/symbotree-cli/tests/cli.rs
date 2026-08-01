@@ -711,6 +711,74 @@ fn intent_inject_risk_bypass_is_smt_rejected() {
 }
 
 #[test]
+fn intent_inject_np_hard_times_out_with_cascading_fallback() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("smt-nphard.db");
+    let file = root.join("samples/intent/np_hard.cpp");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let output = cmd
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "--format",
+            "json",
+            "intent",
+            "--backend",
+            "mock",
+            "--smt-gate",
+            "--inject-np-hard",
+            "--smt-budget-ms",
+            "50",
+            "--threshold-percentile",
+            "40",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    // ExitCode::SmtValidationFailure = 2 (timeout denial / fallback)
+    assert_eq!(
+        output.status.code(),
+        Some(2),
+        "stderr={}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["inject_np_hard"], serde_json::json!(true));
+    assert_eq!(report["bmc"], serde_json::json!(true));
+    assert_eq!(report["smt_budget_ms"], serde_json::json!(50));
+    assert!(report["smt_rejected"].as_u64().unwrap() >= 1);
+    assert_eq!(report["decoder_admitted_intents"], serde_json::json!(0));
+    let gate = &report["results"][0]["gatekeeping"];
+    assert_eq!(gate["verdict"], serde_json::json!("timed_out"));
+    assert_eq!(gate["decoder_admitted"], serde_json::json!(false));
+    assert_eq!(gate["sat"], serde_json::json!("timeout"));
+    let bmc = &gate["bmc"];
+    assert_eq!(bmc["np_hard_injected"], serde_json::json!(true));
+    assert_eq!(bmc["budget"]["timed_out"], serde_json::json!(true));
+    assert!(bmc["budget"]["elapsed_ms"].as_u64().unwrap() >= 50);
+    assert_eq!(bmc["scope"]["evaluated_global"], serde_json::json!(false));
+    assert!(bmc["scope"]["excluded_global_symbols"].as_u64().unwrap() >= 1);
+    assert!(bmc["fallback"].is_object());
+    assert_eq!(
+        bmc["fallback"]["decoder_admitted"],
+        serde_json::json!(false)
+    );
+    let violations = gate["violations"].as_array().unwrap();
+    assert!(
+        violations.iter().any(|v| v.as_str() == Some("smt_timeout")),
+        "expected smt_timeout, got {violations:?}"
+    );
+    assert!(
+        violations
+            .iter()
+            .any(|v| v.as_str() == Some("cascading_constraint_fallback")),
+        "expected cascading_constraint_fallback, got {violations:?}"
+    );
+}
+
+#[test]
 fn intent_constrained_decoding_at_high_temperature_is_schema_compliant() {
     let root = workspace_root();
     let cache = tempfile::tempdir().unwrap();

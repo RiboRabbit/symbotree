@@ -1,12 +1,21 @@
 //! Structural risk gatekeeping: approve or reject SurgeryIntent batches.
 //!
 //! The Local AST Surgery Decoder (DECODER-*) must only receive intents that
-//! the SMT backend has mathematically approved. Rejected batches set
-//! [`GatekeepingReport::decoder_admitted`] to `false`.
+//! the SMT backend has mathematically approved. Rejected / timed-out batches
+//! set [`GatekeepingReport::decoder_admitted`] to `false`.
+//!
+//! ENGINE-403 wraps every check in Bounded Model Checking (localized
+//! parent+children scope) plus a hard 50ms time budget. Timeouts trigger the
+//! Cascading Constraint Fallback Protocol.
 
+use crate::smt::bmc::{
+    inject_np_hard_constraints, localize_bmc_scope, localize_stream, BmcReport, CascadingFallback,
+};
+use crate::smt::budget::{smt_budget_from_env, SmtDeadline, SMT_TIME_BUDGET};
 use crate::smt::encode::{encode_structural_constraints, CnfFormula, StructuralWorld};
 use crate::smt::solver::{OfflineSmtBackend, SatResult, SmtBackend, SmtBackendKind, SolverStats};
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 use symbotree_core::{SurgeryIntent, SurgeryOp};
 use symbotree_stream::RankedSymbolStream;
 
@@ -18,6 +27,8 @@ pub enum GateVerdict {
     Approved,
     /// CNF is UNSAT — a Boolean control-flow boundary was violated.
     Rejected,
+    /// ENGINE-403: proof aborted at the time-budget boundary (fallback).
+    TimedOut,
     /// Solver backend failed (should not admit to decoder).
     Error,
 }
@@ -35,9 +46,31 @@ pub struct IntentGateResult {
 pub enum GateDecision {
     Approved,
     Rejected,
+    TimedOut,
 }
 
-/// Full ENGINE-402 gatekeeping report (CLI / LangGraph facing).
+/// Options for ENGINE-403 BMC + time budgeting (extends ENGINE-402).
+#[derive(Debug, Clone)]
+pub struct GatekeepOptions {
+    /// Hard SMT wall/CPU budget (default 50ms).
+    pub budget: Duration,
+    /// When true, inject an NP-hard CNF fragment (DoD timeout path).
+    pub inject_np_hard: bool,
+    /// Restrict validation to the localized BMC subtree (default true).
+    pub bmc: bool,
+}
+
+impl Default for GatekeepOptions {
+    fn default() -> Self {
+        Self {
+            budget: smt_budget_from_env(),
+            inject_np_hard: false,
+            bmc: true,
+        }
+    }
+}
+
+/// Full ENGINE-402/403 gatekeeping report (CLI / LangGraph facing).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GatekeepingReport {
     pub verdict: GateVerdict,
@@ -56,6 +89,9 @@ pub struct GatekeepingReport {
     /// Violation codes for orchestrator assertions (e.g. `risk_check_bypass`).
     pub violations: Vec<String>,
     pub cpu_threaded: bool,
+    /// ENGINE-403 Bounded Model Checking telemetry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bmc: Option<BmcReport>,
 }
 
 impl GatekeepingReport {
@@ -89,29 +125,72 @@ impl GatekeepingReport {
                 decisions: 0,
                 unit_props: 0,
                 backend: SmtBackendKind::OfflineZ3Compatible,
+                budget: None,
             },
             approved_intents: vec![],
             rejected_intents: vec![],
             per_intent: vec![],
             violations: vec!["smt_worker_poisoned".into()],
             cpu_threaded: true,
+            bmc: None,
         }
     }
 }
 
 /// Gate a batch of SurgeryIntents against structural Boolean boundaries.
+///
+/// Always applies ENGINE-403 BMC localization + the hard 50ms budget.
 pub fn gatekeep_intents(
     stream: &RankedSymbolStream,
     intents: &[SurgeryIntent],
     backend: &dyn SmtBackend,
 ) -> GatekeepingReport {
-    let world_before = StructuralWorld::from_stream(stream);
-    let world_after = world_before.apply_intents(intents);
-    let formula = encode_structural_constraints(&world_after);
+    gatekeep_intents_with(stream, intents, backend, &GatekeepOptions::default())
+}
 
-    let (sat, solver) = match backend.check_sat(&formula) {
+/// Gatekeeping with explicit BMC / budget options.
+pub fn gatekeep_intents_with(
+    stream: &RankedSymbolStream,
+    intents: &[SurgeryIntent],
+    backend: &dyn SmtBackend,
+    options: &GatekeepOptions,
+) -> GatekeepingReport {
+    let scope = if options.bmc {
+        localize_bmc_scope(stream, intents)
+    } else {
+        // Escape hatch: still mark evaluated_global=false is forbidden for
+        // production paths; tests may disable BMC only for contrast.
+        let mut scope = localize_bmc_scope(stream, intents);
+        scope.evaluated_global = true;
+        scope.excluded_global_symbols = 0;
+        scope.scope_hashes = stream
+            .symbols
+            .iter()
+            .filter_map(|s| s.symbol.hash.clone())
+            .collect();
+        scope
+    };
+
+    let local_stream = if options.bmc {
+        localize_stream(stream, &scope)
+    } else {
+        stream.clone()
+    };
+
+    // Worlds are derived from the localized stream so OfflineSmtBackend never
+    // evaluates global application state during a local subtree modification.
+    let world_before = StructuralWorld::from_stream(&local_stream);
+    let world_after = world_before.apply_intents(intents);
+    let mut formula = encode_structural_constraints(&world_after);
+    if options.inject_np_hard {
+        inject_np_hard_constraints(&mut formula);
+    }
+
+    let deadline = SmtDeadline::new(options.budget);
+    let (sat, solver) = match backend.check_sat_with_deadline(&formula, &deadline) {
         Ok(pair) => pair,
         Err(err) => {
+            let fallback = CascadingFallback::timeout();
             return GatekeepingReport {
                 verdict: GateVerdict::Error,
                 decoder_admitted: false,
@@ -125,6 +204,7 @@ pub fn gatekeep_intents(
                     decisions: 0,
                     unit_props: 0,
                     backend: backend.kind(),
+                    budget: None,
                 },
                 approved_intents: vec![],
                 rejected_intents: intents.to_vec(),
@@ -136,11 +216,37 @@ pub fn gatekeep_intents(
                         reason: format!("SMT backend error: {err}"),
                     })
                     .collect(),
-                violations: vec![format!("smt_error:{err}")],
+                violations: vec![
+                    format!("smt_error:{err}"),
+                    "cascading_constraint_fallback".into(),
+                ],
                 cpu_threaded: false,
+                bmc: Some(BmcReport {
+                    scope,
+                    budget: crate::smt::budget::BudgetStats {
+                        budget_ms: deadline.budget_ms(),
+                        elapsed_ms: deadline.elapsed_ms(),
+                        timed_out: false,
+                    },
+                    fallback: Some(fallback),
+                    np_hard_injected: options.inject_np_hard,
+                }),
             };
         }
     };
+
+    if matches!(sat, SatResult::Timeout) {
+        return cascading_timeout_report(CascadingTimeoutInput {
+            intents,
+            backend: backend.kind(),
+            formula,
+            world_before,
+            world_after,
+            solver,
+            scope,
+            np_hard_injected: options.inject_np_hard,
+        });
+    }
 
     let mut violations = Vec::new();
     if world_after.order_execution_present && !world_after.risk_check_present {
@@ -161,7 +267,8 @@ pub fn gatekeep_intents(
     };
 
     let reason = if approved {
-        "structural constraints SAT; OrderExecution => RiskCheckPassed holds".to_string()
+        "structural constraints SAT; OrderExecution => RiskCheckPassed holds (BMC-localized)"
+            .to_string()
     } else {
         "structural constraints UNSAT; OrderExecution without RiskCheckPassed (Boolean boundary violation)".to_string()
     };
@@ -187,9 +294,14 @@ pub fn gatekeep_intents(
         (Vec::new(), intents.to_vec())
     };
 
+    let budget = solver
+        .budget
+        .clone()
+        .unwrap_or_else(|| crate::smt::budget::BudgetStats::from_deadline(&deadline, false));
+
     GatekeepingReport {
         verdict,
-        // Hard gate: decoder must never see a rejected / errored batch.
+        // Hard gate: decoder must never see a rejected / errored / timed-out batch.
         decoder_admitted: approved,
         backend: backend.kind(),
         axioms: formula.axioms.clone(),
@@ -203,6 +315,68 @@ pub fn gatekeep_intents(
         per_intent,
         violations,
         cpu_threaded: false,
+        bmc: Some(BmcReport {
+            scope,
+            budget,
+            fallback: None,
+            np_hard_injected: options.inject_np_hard,
+        }),
+    }
+}
+
+struct CascadingTimeoutInput<'a> {
+    intents: &'a [SurgeryIntent],
+    backend: SmtBackendKind,
+    formula: CnfFormula,
+    world_before: StructuralWorld,
+    world_after: StructuralWorld,
+    solver: SolverStats,
+    scope: crate::smt::bmc::BmcScope,
+    np_hard_injected: bool,
+}
+
+fn cascading_timeout_report(input: CascadingTimeoutInput<'_>) -> GatekeepingReport {
+    let fallback = CascadingFallback::timeout();
+    let budget = input
+        .solver
+        .budget
+        .clone()
+        .unwrap_or(crate::smt::budget::BudgetStats {
+            budget_ms: u64::try_from(SMT_TIME_BUDGET.as_millis()).unwrap_or(50),
+            elapsed_ms: u64::try_from(SMT_TIME_BUDGET.as_millis()).unwrap_or(50),
+            timed_out: true,
+        });
+    let reason =
+        "SMT time budget exceeded; Cascading Constraint Fallback rejected the command".to_string();
+    GatekeepingReport {
+        verdict: GateVerdict::TimedOut,
+        decoder_admitted: false,
+        backend: input.backend,
+        axioms: input.formula.axioms.clone(),
+        world_before: input.world_before,
+        world_after: input.world_after,
+        formula: input.formula,
+        sat: SatResult::Timeout,
+        solver: input.solver,
+        approved_intents: vec![],
+        rejected_intents: input.intents.to_vec(),
+        per_intent: input
+            .intents
+            .iter()
+            .map(|intent| IntentGateResult {
+                intent: intent.clone(),
+                decision: GateDecision::TimedOut,
+                reason: reason.clone(),
+            })
+            .collect(),
+        violations: vec!["smt_timeout".into(), "cascading_constraint_fallback".into()],
+        cpu_threaded: false,
+        bmc: Some(BmcReport {
+            scope: input.scope,
+            budget,
+            fallback: Some(fallback),
+            np_hard_injected: input.np_hard_injected,
+        }),
     }
 }
 
@@ -236,6 +410,15 @@ pub fn gatekeep_offline(
     gatekeep_intents(stream, intents, &OfflineSmtBackend)
 }
 
+/// Offline gatekeeping with explicit BMC options (timeout / NP-hard tests).
+pub fn gatekeep_offline_with(
+    stream: &RankedSymbolStream,
+    intents: &[SurgeryIntent],
+    options: &GatekeepOptions,
+) -> GatekeepingReport {
+    gatekeep_intents_with(stream, intents, &OfflineSmtBackend, options)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -243,32 +426,39 @@ mod tests {
     use symbotree_stream::{IntentOp, RankedSymbol, StreamSymbol};
 
     fn trade_stream() -> RankedSymbolStream {
-        let symbols = ["risk_check", "order_execute"]
-            .into_iter()
-            .enumerate()
-            .map(|(i, name)| RankedSymbol {
-                symbol: StreamSymbol {
-                    op: IntentOp::Func,
-                    kind: "function_definition".into(),
-                    node_id: i as u64,
-                    depth: 1,
-                    named: true,
-                    name: Some(name.into()),
-                    hash: Some(NodeHash::from_bytes(name.as_bytes())),
-                },
-                score: 1.0,
-                is_anchor: true,
-                anchor_kind: None,
-            })
-            .collect();
+        let symbols = [
+            ("translation_unit", 0u32, false),
+            ("risk_check", 1, true),
+            ("risk_body", 2, false),
+            ("order_execute", 1, true),
+            ("main", 1, false),
+            ("helper_global", 1, false),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, (name, depth, anchor))| RankedSymbol {
+            symbol: StreamSymbol {
+                op: IntentOp::Func,
+                kind: "function_definition".into(),
+                node_id: i as u64,
+                depth,
+                named: true,
+                name: Some(name.into()),
+                hash: Some(NodeHash::from_bytes(name.as_bytes())),
+            },
+            score: 1.0,
+            is_anchor: anchor,
+            anchor_kind: None,
+        })
+        .collect();
         RankedSymbolStream {
             path: "t.cpp".into(),
             language: Language::Cpp,
             symbols,
-            source_node_count: 2,
+            source_node_count: 6,
             threshold_percentile: None,
             cutoff_score: None,
-            pre_threshold_count: 2,
+            pre_threshold_count: 6,
             anchor_count: 2,
         }
     }
@@ -276,9 +466,7 @@ mod tests {
     #[test]
     fn sound_secure_replace_is_approved() {
         let stream = trade_stream();
-        let order = stream.symbols[1].symbol.hash.clone().unwrap();
-        // Replacing order_execute with a non-order secure node removes OrderExecution
-        // while risk remains — still SAT (axiom holds vacuously on ¬Order).
+        let order = stream.symbols[3].symbol.hash.clone().unwrap();
         let intents = vec![SurgeryIntent {
             target_hash: order,
             operation: SurgeryOp::Replace {
@@ -290,19 +478,62 @@ mod tests {
         assert_eq!(report.verdict, GateVerdict::Approved);
         assert!(report.decoder_admitted);
         assert!(report.violations.is_empty());
+        let bmc = report.bmc.expect("bmc report");
+        assert!(!bmc.scope.evaluated_global);
+        assert!(bmc.scope.excluded_global_symbols >= 1);
+        assert!(!bmc.budget.timed_out);
     }
 
     #[test]
     fn malformed_risk_bypass_is_rejected_and_blocks_decoder() {
         let stream = trade_stream();
         let bypass = inject_risk_bypass_intents(&stream);
-        assert_eq!(bypass.len(), 1);
+        assert!(!bypass.is_empty());
         let report = gatekeep_offline(&stream, &bypass);
         assert_eq!(report.verdict, GateVerdict::Rejected);
         assert!(!report.decoder_admitted);
         assert!(report.violations.iter().any(|v| v.contains("risk_check")));
         assert!(matches!(report.sat, SatResult::Unsat));
         assert!(report.approved_intents.is_empty());
-        assert_eq!(report.rejected_intents.len(), 1);
+        assert!(!report.rejected_intents.is_empty());
+        let bmc = report.bmc.expect("bmc");
+        assert!(!bmc.scope.evaluated_global);
+        // Global helpers must not be in the localized world.
+        assert!(bmc.scope.excluded_global_symbols >= 1);
+    }
+
+    #[test]
+    fn np_hard_triggers_cascading_fallback_without_decoder_admission() {
+        let stream = trade_stream();
+        let order = stream.symbols[3].symbol.hash.clone().unwrap();
+        let intents = vec![SurgeryIntent {
+            target_hash: order,
+            operation: SurgeryOp::Replace {
+                replacement_kind: "secure_order_gate".into(),
+            },
+            rationale: "would be sound if solvable".into(),
+        }];
+        let report = gatekeep_offline_with(
+            &stream,
+            &intents,
+            &GatekeepOptions {
+                budget: Duration::from_millis(50),
+                inject_np_hard: true,
+                bmc: true,
+            },
+        );
+        assert_eq!(report.verdict, GateVerdict::TimedOut);
+        assert!(!report.decoder_admitted);
+        assert!(matches!(report.sat, SatResult::Timeout));
+        assert!(report
+            .violations
+            .iter()
+            .any(|v| v == "smt_timeout" || v == "cascading_constraint_fallback"));
+        let bmc = report.bmc.expect("bmc");
+        assert!(bmc.np_hard_injected);
+        assert!(bmc.budget.timed_out);
+        assert!(bmc.budget.elapsed_ms >= 50);
+        assert!(bmc.fallback.is_some());
+        assert!(!bmc.fallback.unwrap().decoder_admitted);
     }
 }

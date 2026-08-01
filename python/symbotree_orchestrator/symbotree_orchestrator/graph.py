@@ -18,6 +18,7 @@ from symbotree_orchestrator.asg_map import (
     ASG_NEGATIVE_FIXTURE_FILES,
     map_asg_concurrently,
 )
+from symbotree_orchestrator.bmc_budget import bmc_budget_concurrently
 from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
 from symbotree_orchestrator.constrained_decode import (
     CONSTRAINED_FIXTURE_FILES,
@@ -81,6 +82,10 @@ INTENT_ROUTE_TICKETS = {"ENGINE-401"}
 #: Tickets whose apply-mode execution should Z3-gate SurgeryIntents on CPU
 #: threads (ENGINE-402), covering accept + risk-bypass reject paths.
 SMT_GATEKEEP_TICKETS = {"ENGINE-402"}
+
+#: Tickets whose apply-mode execution should exercise ENGINE-403 BMC
+#: localization + 50ms SMT budget / Cascading Constraint Fallback.
+BMC_BUDGET_TICKETS = {"ENGINE-403"}
 
 #: Tickets whose apply-mode execution should stress constrained decoding +
 #: logit masking at T=1.5 (ENGINE-404).
@@ -625,6 +630,52 @@ async def smt_gatekeep_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def bmc_budget_node(state: OrchestratorState) -> dict[str, Any]:
+    """BMC-localize SMT + enforce the 50ms budget (ENGINE-403).
+
+    Apply-mode verification fans the NP-hard fixture through concurrently
+    awaited `symbotree intent --smt-gate --inject-np-hard` subprocesses (timeout
+    + Cascading Constraint Fallback) and the same fixture without NP-hard
+    injection (localized accept path that excludes global helpers). The
+    LangGraph event loop stays free while Rust CPU SMT workers abort at 50ms.
+    No-ops for other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in BMC_BUDGET_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [f"Skipped BMC budgeting for {selected['id']} (apply=False)"]
+        }
+
+    root = Path(state["root"])
+    result = await bmc_budget_concurrently(root)
+    execution = dict(state.get("execution") or {})
+    execution["bmc_budget"] = result
+    skipped = bool(result.get("skipped"))
+    structural_ok = bool(
+        result.get("timeout_ok")
+        and result.get("localize_ok")
+        and result.get("has_timeout")
+        and result.get("has_fallback")
+        and result.get("has_localized")
+    )
+    if not (skipped or (result.get("ok") and structural_ok)):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"BMC-budgeted {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent chunks: ok={result.get('ok')} "
+                f"timeout={result.get('has_timeout')} "
+                f"fallback={result.get('has_fallback')} "
+                f"localized={result.get('has_localized')}"
+            )
+        ],
+    }
+
+
 async def constrained_decode_node(state: OrchestratorState) -> dict[str, Any]:
     """Constrained decoding + logit masking at T=1.5 (ENGINE-404).
 
@@ -702,6 +753,7 @@ def build_orchestrator_graph():
     graph.add_node("anchor_stream", anchor_stream_node)
     graph.add_node("intent_route", intent_route_node)
     graph.add_node("smt_gatekeep", smt_gatekeep_node)
+    graph.add_node("bmc_budget", bmc_budget_node)
     graph.add_node("constrained_decode", constrained_decode_node)
     graph.add_node("verify_ticket", verify_node)
 
@@ -723,7 +775,8 @@ def build_orchestrator_graph():
     graph.add_edge("rank_stream", "anchor_stream")
     graph.add_edge("anchor_stream", "intent_route")
     graph.add_edge("intent_route", "smt_gatekeep")
-    graph.add_edge("smt_gatekeep", "constrained_decode")
+    graph.add_edge("smt_gatekeep", "bmc_budget")
+    graph.add_edge("bmc_budget", "constrained_decode")
     graph.add_edge("constrained_decode", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
@@ -768,11 +821,11 @@ def run_orchestrator(
     `differential_scan`, CACHE-202; `leak_audit`, CACHE-203; `mvcc_stress`,
     CACHE-204; `asg_map`, PARSER-104; `symbol_stream`, STREAM-301;
     `rank_stream`, STREAM-302; `anchor_stream`, STREAM-303; `intent_route`,
-    ENGINE-401; `smt_gatekeep`, ENGINE-402; `constrained_decode`, ENGINE-404)
-    that await subprocesses without blocking the event loop, so the graph
-    must be driven via `ainvoke`. This wrapper preserves the existing
-    synchronous call signature for callers (CLI, tests) that don't run
-    their own event loop.
+    ENGINE-401; `smt_gatekeep`, ENGINE-402; `bmc_budget`, ENGINE-403;
+    `constrained_decode`, ENGINE-404) that await subprocesses without blocking
+    the event loop, so the graph must be driven via `ainvoke`. This wrapper
+    preserves the existing synchronous call signature for callers (CLI, tests)
+    that don't run their own event loop.
     """
     return asyncio.run(
         run_orchestrator_async(

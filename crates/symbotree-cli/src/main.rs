@@ -164,8 +164,9 @@ enum Commands {
     },
     /// Route a thresholded symbol stream into abstract SurgeryIntent values
     /// (ENGINE-401). Never regenerates raw syntax. Optional `--smt-gate`
-    /// enables ENGINE-402 Z3 structural gatekeeping on CPU threads. Optional
-    /// `--constrained-decoding` enables ENGINE-404 logit masking.
+    /// enables ENGINE-402/403 Z3 structural gatekeeping with BMC localization
+    /// and a hard 50ms budget on CPU threads. Optional `--constrained-decoding`
+    /// enables ENGINE-404 logit masking.
     Intent {
         /// Paths to source files
         #[arg(required = true)]
@@ -189,18 +190,28 @@ enum Commands {
         /// env var, then available CPU parallelism)
         #[arg(long)]
         threads: Option<usize>,
-        /// ENGINE-402: mathematically verify SurgeryIntents with the offline
-        /// Z3-compatible SMT backend on multithreaded CPU cores before any
-        /// decoder admission.
+        /// ENGINE-402/403: mathematically verify SurgeryIntents with the
+        /// offline Z3-compatible SMT backend on multithreaded CPU cores
+        /// (BMC-localized + 50ms budget) before any decoder admission.
         #[arg(long)]
         smt_gate: bool,
         /// Override SYMBOTREE_SMT_THREADS for the CPU SMT worker pool.
         #[arg(long, value_name = "N")]
         smt_threads: Option<usize>,
+        /// Override SYMBOTREE_SMT_BUDGET_MS (ENGINE-403 hard ceiling; default 50).
+        #[arg(long, value_name = "MS")]
+        smt_budget_ms: Option<u64>,
+        /// Disable ENGINE-403 BMC subtree localization (not recommended).
+        #[arg(long)]
+        no_bmc: bool,
         /// Testing strategy: inject a malformed Excise of the pre-trade
         /// risk_check node after routing so Z3 must reject the batch.
         #[arg(long)]
         inject_risk_bypass: bool,
+        /// Testing strategy (ENGINE-403): inject an NP-hard CNF fragment so
+        /// the 50ms budget fires and Cascading Constraint Fallback rejects.
+        #[arg(long)]
+        inject_np_hard: bool,
         /// ENGINE-404: force SurgeryIntent schema compliance via constrained
         /// decoding and logit masking (Outlines/Guidance-style).
         #[arg(long)]
@@ -955,14 +966,18 @@ fn run(cli: Cli) -> Result<()> {
             threads,
             smt_gate,
             smt_threads,
+            smt_budget_ms,
+            no_bmc,
             inject_risk_bypass,
+            inject_np_hard,
             constrained_decoding,
             temperature,
         } => {
             // ENGINE-401: parse → rank/threshold (STREAM-302/303) → structural
             // SurgeryIntent routing. Optional ENGINE-404 constrained decoding
             // applies logit masking at the generation layer. Optional
-            // ENGINE-402 SMT gatekeeping runs on CPU threads after routing.
+            // ENGINE-402/403 SMT gatekeeping (BMC + 50ms budget) runs on CPU
+            // threads after routing.
             let config = match threads {
                 Some(n) => WorkerPoolConfig::with_threads(*n),
                 None => WorkerPoolConfig::from_env(),
@@ -1030,9 +1045,14 @@ fn run(cli: Cli) -> Result<()> {
                     force: Some(forced),
                     ..RouterConfig::default()
                 },
-                smt_gate: *smt_gate || *inject_risk_bypass,
+                smt_gate: *smt_gate || *inject_risk_bypass || *inject_np_hard,
                 smt_threads: *smt_threads,
                 inject_risk_bypass: *inject_risk_bypass,
+                bmc: !*no_bmc,
+                smt_budget: smt_budget_ms
+                    .map(std::time::Duration::from_millis)
+                    .unwrap_or(symbotree_engine::SMT_TIME_BUDGET),
+                inject_np_hard: *inject_np_hard,
                 constrained_decoding: *constrained_decoding,
                 temperature: *temperature,
                 ..EngineOptions::default()
@@ -1102,8 +1122,11 @@ fn run(cli: Cli) -> Result<()> {
                         "total_intents": total_intents,
                         "peak_vram_bytes": peak_vram,
                         "emitted_syntax": any_emitted_syntax,
-                        "smt_gate": *smt_gate || *inject_risk_bypass,
+                        "smt_gate": *smt_gate || *inject_risk_bypass || *inject_np_hard,
                         "inject_risk_bypass": *inject_risk_bypass,
+                        "inject_np_hard": *inject_np_hard,
+                        "bmc": !*no_bmc,
+                        "smt_budget_ms": engine_options.smt_budget.as_millis() as u64,
                         "smt_rejected": smt_rejected,
                         "decoder_admitted_intents": decoder_admitted_total,
                         "constrained_decoding": *constrained_decoding,
@@ -1178,7 +1201,7 @@ fn run(cli: Cli) -> Result<()> {
                     "cache": "sqlite-wal",
                     "asg": "cross-language boundary edges",
                     "stream": "ast-to-symbol-stream",
-                    "engine": "structural-intent-routing+z3-smt-gatekeeping+constrained-decoding",
+                    "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "roadmap": "docs/project-files/01-master-plans/EPIC-000-master-execution-roadmap.docx",
