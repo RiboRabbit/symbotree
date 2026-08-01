@@ -1276,12 +1276,8 @@ fn run_command(cli: Cli) -> Result<()> {
                     total_anchors += ranked.anchor_count;
 
                     if *benchmark {
-                        let token_report = benchmark_cached_file(
-                            &cache,
-                            path,
-                            &masked.text,
-                            &bench_options,
-                        )?;
+                        let token_report =
+                            benchmark_cached_file(&cache, path, &masked.text, &bench_options)?;
                         let prefill = measure_prefill_latency(
                             &ranked,
                             token_report.source_tokens,

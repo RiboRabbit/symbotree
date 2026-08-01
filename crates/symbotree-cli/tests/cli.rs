@@ -696,7 +696,11 @@ fn stream_benchmark_meets_token_reduction_and_cache_targets() {
     let db = cache.path().join("bench.db");
     let manifest = std::fs::read_to_string(root.join("samples/benchmark/MANIFEST.txt")).unwrap();
     let files: Vec<&str> = manifest.lines().filter(|l| !l.is_empty()).collect();
-    assert_eq!(files.len(), 10, "STREAM-304 requires 10 enterprise fixtures");
+    assert_eq!(
+        files.len(),
+        10,
+        "STREAM-304 requires 10 enterprise fixtures"
+    );
 
     let mut args = vec![
         "--cache".to_string(),

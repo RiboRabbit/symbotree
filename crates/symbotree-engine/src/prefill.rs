@@ -244,12 +244,9 @@ mod tests {
         )
         .unwrap();
         let tokens = benchmark_cached_file(&cache, "ent.cpp", &source, &options).unwrap();
-        let report = measure_prefill_latency(
-            &ranked,
-            tokens.source_tokens,
-            tokens.ranked_stream_tokens,
-        )
-        .unwrap();
+        let report =
+            measure_prefill_latency(&ranked, tokens.source_tokens, tokens.ranked_stream_tokens)
+                .unwrap();
 
         assert!(report.prefill_accelerated);
         assert!(report.ttft_speedup > 2.0);
