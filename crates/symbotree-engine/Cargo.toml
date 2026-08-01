@@ -3,7 +3,7 @@ name = "symbotree-engine"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "LLM structural intent routing, symbolic attention (ENGINE-401), Z3 SMT gatekeeping (ENGINE-402), and constrained decoding / logit masking (ENGINE-404)"
+description = "LLM structural intent routing, symbolic attention (ENGINE-401), Z3 SMT gatekeeping (ENGINE-402), BMC & time budgeting (ENGINE-403), and constrained decoding / logit masking (ENGINE-404)"
 
 [dependencies]
 anyhow = { workspace = true }

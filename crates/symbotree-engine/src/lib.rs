@@ -1,6 +1,7 @@
 //! Neuro-symbolic LLM engine: structural intent routing, attention (ENGINE-401),
-//! Z3 SMT structural gatekeeping (ENGINE-402), and constrained decoding with
-//! logit masking (ENGINE-404).
+//! Z3 SMT structural gatekeeping (ENGINE-402), Bounded Model Checking & time
+//! budgeting (ENGINE-403), and constrained decoding with logit masking
+//! (ENGINE-404).
 //!
 //! # Contract
 //!
@@ -19,7 +20,11 @@
 //!    Local AST Surgery Decoder, a CPU-bound Z3-compatible solver verifies
 //!    Boolean control-flow boundaries (e.g. OrderExecution ⇒ RiskCheckPassed),
 //!    asynchronous to the GPU attention path.
-//! 6. **Constrained decoding (ENGINE-404)**: at the generation/routing layer,
+//! 6. **BMC & time budgeting (ENGINE-403)**: SMT validation is restricted to
+//!    the localized AST subtree (modified node + immediate parent + children)
+//!    with a hard 50ms budget; timeouts trigger Cascading Constraint Fallback
+//!    and never admit the decoder.
+//! 7. **Constrained decoding (ENGINE-404)**: at the generation/routing layer,
 //!    Outlines-style schema masking maps the LLM token distribution onto the
 //!    SurgeryIntent Protocol Buffer contract; logit masking forces invalid
 //!    structural tokens (Markdown, raw syntax) to absolute zero probability
@@ -53,10 +58,13 @@ pub use engine::{
 pub use kv_cache::{KvCacheError, KvPage, PagedKvCache, DEFAULT_PAGE_BYTES};
 pub use router::{materialize, route, RoutedBackend, RouterConfig, RoutingDecision};
 pub use smt::{
-    gatekeep_intents, gatekeep_intents_parallel, gatekeep_offline, inject_risk_bypass_intent,
-    inject_risk_bypass_intents, GateDecision, GateVerdict, GatekeepingReport, OfflineSmtBackend,
-    SatResult, SmtBackend, SmtBackendKind, SmtPoolConfig, SmtWorkerPool, StructuralWorld,
-    SMT_THREADS_ENV_VAR,
+    gatekeep_intents, gatekeep_intents_parallel, gatekeep_intents_parallel_with, gatekeep_offline,
+    gatekeep_offline_with, inject_np_hard_constraints, inject_risk_bypass_intent,
+    inject_risk_bypass_intents, localize_bmc_scope, localize_stream, BmcReport, BmcScope,
+    CascadingFallback, CascadingFallbackReason, GateDecision, GateVerdict, GatekeepOptions,
+    GatekeepingReport, OfflineSmtBackend, SatResult, SmtBackend, SmtBackendKind, SmtDeadline,
+    SmtPoolConfig, SmtWorkerPool, StructuralWorld, BMC_TIME_BUDGET, SMT_BUDGET_MS_ENV_VAR,
+    SMT_THREADS_ENV_VAR, SMT_TIME_BUDGET,
 };
 pub use vram::{
     VramBudget, VramOom, VramSnapshot, VRAM_HARD_CEILING_BYTES, VRAM_SOFT_TARGET_BYTES,
