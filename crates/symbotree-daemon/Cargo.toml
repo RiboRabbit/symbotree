@@ -25,6 +25,7 @@ symbotree-cache = { path = "../symbotree-cache" }
 symbotree-core = { path = "../symbotree-core" }
 symbotree-decoder = { path = "../symbotree-decoder" }
 symbotree-engine = { path = "../symbotree-engine" }
+symbotree-instrument = { path = "../symbotree-instrument" }
 symbotree-parser = { path = "../symbotree-parser" }
 symbotree-stream = { path = "../symbotree-stream" }
 thiserror = { workspace = true }

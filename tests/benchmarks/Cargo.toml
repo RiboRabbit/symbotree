@@ -13,6 +13,7 @@ serde_json = { workspace = true }
 symbotree-cache = { path = "../../crates/symbotree-cache" }
 symbotree-core = { path = "../../crates/symbotree-core" }
 symbotree-decoder = { path = "../../crates/symbotree-decoder" }
+symbotree-instrument = { path = "../../crates/symbotree-instrument" }
 symbotree-parser = { path = "../../crates/symbotree-parser" }
 tempfile = { workspace = true }
 
@@ -21,4 +22,8 @@ tempfile = { workspace = true }
 
 [[bench]]
 name = "agentic_eval"
+harness = false
+
+[[bench]]
+name = "bpftime_overhead"
 harness = false

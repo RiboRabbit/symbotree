@@ -111,6 +111,13 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Expose MCP/gRPC daemon (symbotreed) over UNIX socket",
         "Tools: execute_ast_surgery, query_ast_node, run_sast_scan",
     ],
+    "INSTRUMENT-601": [
+        "Embed bpftime userspace probe engine into symbotreed (ProbeManager)",
+        "Attach probes only to high-risk AST hashes (alloc / DB / crypto)",
+        "Build IP→H_node map linking binary VAs back to SQLite cache hashes",
+        "Benchmark selective bpftime vs baseline vs kernel uprobe model; assert insignificant degradation",
+        "Fan attach + overhead checks via async LangGraph bpftime_probe nodes",
+    ],
 }
 
 

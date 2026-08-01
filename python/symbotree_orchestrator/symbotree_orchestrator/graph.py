@@ -14,6 +14,7 @@ from symbotree_orchestrator.anchor_stream import (
     ANCHOR_FIXTURE_FILES,
     anchor_files_concurrently,
 )
+from symbotree_orchestrator.bpftime_probe import verify_bpftime_probe
 from symbotree_orchestrator.asg_map import (
     ASG_FIXTURE_FILES,
     ASG_NEGATIVE_FIXTURE_FILES,
@@ -130,6 +131,10 @@ RPC_DAEMON_TICKETS = {"CLI-1102"}
 #: Tickets whose apply-mode execution should fan the QA-1202 agentic
 #: evaluation benchmark suite across concurrent async checks.
 AGENTIC_EVAL_TICKETS = {"QA-1202"}
+
+#: Tickets whose apply-mode execution should fan INSTRUMENT-601 bpftime
+#: userspace probe attach + overhead benchmarks across concurrent async checks.
+BPFTIME_PROBE_TICKETS = {"INSTRUMENT-601"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -1052,6 +1057,42 @@ async def agentic_eval_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def bpftime_probe_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan INSTRUMENT-601 bpftime probe attach/benchmark checks asynchronously.
+
+    Apply-mode verification concurrently awaits the instrument attach suite,
+    the bpftime_overhead bench, and the daemon MCP attach_bpftime_probes e2e
+    test without blocking the LangGraph event loop. No-ops for other tickets
+    / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in BPFTIME_PROBE_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped bpftime probe verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_bpftime_probe(root)
+    execution = dict(state.get("execution") or {})
+    execution["bpftime_probe"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Bpftime-probe {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent checks: ok={result.get('ok')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -1092,6 +1133,7 @@ def build_orchestrator_graph():
     graph.add_node("cli_framework", cli_framework_node)
     graph.add_node("rpc_daemon", rpc_daemon_node)
     graph.add_node("agentic_eval", agentic_eval_node)
+    graph.add_node("bpftime_probe", bpftime_probe_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -1121,7 +1163,8 @@ def build_orchestrator_graph():
     graph.add_edge("ast_rollback", "cli_framework")
     graph.add_edge("cli_framework", "rpc_daemon")
     graph.add_edge("rpc_daemon", "agentic_eval")
-    graph.add_edge("agentic_eval", "verify_ticket")
+    graph.add_edge("agentic_eval", "bpftime_probe")
+    graph.add_edge("bpftime_probe", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -1169,10 +1212,11 @@ def run_orchestrator(
     `constrained_decode`, ENGINE-404; `ast_surgery`, DECODER-501;
     `fidelity_surgery`, DECODER-502; `dag_lock`, DECODER-503; `ast_rollback`,
     DECODER-504; `cli_framework`, CLI-1101; `rpc_daemon`, CLI-1102;
-    `agentic_eval`, QA-1202) that await subprocesses without blocking the
-    event loop, so the graph must be driven via `ainvoke`. This wrapper
-    preserves the existing synchronous call signature for callers (CLI,
-    tests) that don't run their own event loop.
+    `agentic_eval`, QA-1202; `bpftime_probe`, INSTRUMENT-601) that await
+    subprocesses without blocking the event loop, so the graph must be
+    driven via `ainvoke`. This wrapper preserves the existing synchronous
+    call signature for callers (CLI, tests) that don't run their own event
+    loop.
     """
     return asyncio.run(
         run_orchestrator_async(

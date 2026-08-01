@@ -215,6 +215,86 @@ fn mcp_initialize_and_tools_list() {
     assert!(names.contains(&"execute_ast_surgery"));
     assert!(names.contains(&"query_ast_node"));
     assert!(names.contains(&"run_sast_scan"));
+    assert!(names.contains(&"attach_bpftime_probes"));
+    assert!(names.contains(&"list_probe_targets"));
+    assert!(names.contains(&"detach_bpftime_probes"));
+}
+
+#[test]
+fn attach_bpftime_probes_rootless_via_mcp() {
+    let daemon = spawn_daemon();
+    let root = workspace_root();
+    let fixture = root.join("samples/instrument/risk_sites.cpp");
+    let dir = TempDir::new().unwrap();
+    let bin = dir.path().join("risk_sites.bin");
+    let status = StdCommand::new("g++")
+        .args([
+            "-O0",
+            "-g",
+            fixture.to_str().unwrap(),
+            "-o",
+            bin.to_str().unwrap(),
+        ])
+        .status()
+        .expect("g++");
+    assert!(status.success(), "g++ failed to compile risk fixture");
+
+    let cache_dir = TempDir::new().unwrap();
+    let cache = cache_dir.path().join("cache.db");
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let response = rpc_call(
+        &mut stream,
+        &daemon.token,
+        10,
+        "tools/call",
+        json!({
+            "name": "attach_bpftime_probes",
+            "arguments": {
+                "binary": bin.to_str().unwrap(),
+                "path": fixture.to_str().unwrap(),
+                "cache": cache.to_str().unwrap(),
+            }
+        }),
+    );
+    let content = structured_content(&response);
+    assert_eq!(content["ok"], true, "response={response}");
+    assert_eq!(content["tool"], "attach_bpftime_probes");
+    assert_eq!(content["rootless"], true);
+    assert_eq!(content["full_binary_avoided"], true);
+    assert!(content["attachment_count"].as_u64().unwrap_or(0) >= 1);
+    assert!(content["ip_map_size"].as_u64().unwrap_or(0) >= 1);
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let listed = rpc_call(
+        &mut stream,
+        &daemon.token,
+        11,
+        "list_probe_targets",
+        json!({
+            "path": fixture.to_str().unwrap(),
+            "include_session": true,
+            "cache": cache.to_str().unwrap(),
+        }),
+    );
+    assert_eq!(listed["result"]["ok"], true, "listed={listed}");
+    assert!(listed["result"]["selective"].as_bool().unwrap_or(false));
+    assert!(
+        listed["result"]["session"]["attachment_count"]
+            .as_u64()
+            .unwrap_or(0)
+            >= 1
+    );
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let detached = rpc_call(
+        &mut stream,
+        &daemon.token,
+        12,
+        "detach_bpftime_probes",
+        json!({}),
+    );
+    assert_eq!(detached["result"]["ok"], true, "detached={detached}");
 }
 
 #[test]

@@ -2,7 +2,9 @@
 //!
 //! Lightweight JSON-RPC / MCP server over a token-authenticated UNIX domain
 //! socket. External LLM agents (Claude Desktop, Cursor, AutoGPT, …) connect
-//! and invoke `execute_ast_surgery`, `query_ast_node`, and `run_sast_scan`.
+//! and invoke `execute_ast_surgery`, `query_ast_node`, `run_sast_scan`, plus
+//! INSTRUMENT-601 `attach_bpftime_probes` / `list_probe_targets` /
+//! `detach_bpftime_probes`.
 
 use anyhow::Context;
 use clap::Parser;
@@ -14,11 +16,12 @@ use tracing_subscriber::EnvFilter;
 #[derive(Debug, Parser)]
 #[command(
     name = "symbotreed",
-    about = "Symbotree MCP/JSON-RPC daemon (CLI-1102)",
+    about = "Symbotree MCP/JSON-RPC daemon (CLI-1102 / INSTRUMENT-601)",
     long_about = "Expose MCP-compliant tools (execute_ast_surgery, query_ast_node, \
-run_sast_scan) over a token-authenticated UNIX domain socket. Default socket is \
+run_sast_scan, attach_bpftime_probes, list_probe_targets, detach_bpftime_probes) \
+over a token-authenticated UNIX domain socket. Default socket is \
 /var/run/symbotree.sock when writable; otherwise a CI/dev path under \
-$XDG_RUNTIME_DIR or $TMPDIR is used."
+$XDG_RUNTIME_DIR or $TMPDIR is used. bpftime userspace probes attach without root."
 )]
 struct Cli {
     /// UNIX domain socket path (overrides SYMBOTREE_SOCK)
