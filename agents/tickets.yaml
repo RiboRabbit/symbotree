@@ -85,7 +85,25 @@ phases:
         title: Multithreaded Asynchronous CPU Worker Pool
         epic: PARSER-100
         priority: 11
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-parser/src/worker_pool.rs,
+            crates/symbotree-cli/src/main.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/parser_pool.py,
+          ]
+        notes: >
+          ParserWorkerPool wraps a dedicated tokio multi-thread runtime whose
+          blocking-thread budget is the configured CPU worker count; parse_file
+          and parse_source jobs are offloaded via spawn_blocking so callers
+          (including the CLI's `parse-batch` subcommand) never block on
+          Tree-sitter parsing. Thread count defaults to available CPU
+          parallelism and is overridable via SYMBOTREE_PARSER_THREADS or
+          `--threads`. The LangGraph orchestrator gained an async
+          `dispatch_parse` node that awaits the CLI subprocess without
+          blocking the graph event loop. Pooled results are verified against
+          the PARSER-101/102 single-threaded baseline (byte offsets, node
+          counts, structural hashes) for all polyglot + cpp-macros fixtures.
       - id: CACHE-201
         title: Embedded SQLite Schema & Merkle Tree Mapping
         epic: CACHE-200
