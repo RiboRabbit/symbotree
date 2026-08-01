@@ -1339,6 +1339,93 @@ fn translate_ma_crossover_records_h_node_pairs() {
         .is_empty());
 }
 
+/// QUANT-903: Z3 risk gate admits a sound scaffolded module.
+#[test]
+fn generate_module_smt_gate_accepts_sound_strategy() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("quant-903-accept.db");
+    let file = root.join("samples/quant/ma_crossover.py");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let out = cmd
+        .args([
+            "--format",
+            "json",
+            "--cache",
+            db.to_str().unwrap(),
+            "generate-module",
+            "--benchmark",
+            "false",
+            "--smt-gate",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "smt-gate accept must succeed; stdout={stdout} stderr={stderr}"
+    );
+    let report: serde_json::Value = serde_json::from_str(&stdout).expect("json");
+    assert_eq!(report["smt_gate"], serde_json::json!(true));
+    assert_eq!(report["smt_rejected"], serde_json::json!(0));
+    let gate = &report["results"][0]["risk_gate"];
+    assert_eq!(
+        gate["gatekeeping"]["verdict"],
+        serde_json::json!("approved")
+    );
+    assert_eq!(gate["module_admitted"], serde_json::json!(true));
+    assert_eq!(gate["axiom_holds"], serde_json::json!(true));
+}
+
+/// QUANT-903: exception-branch risk bypass is rejected (exit 2) and blocks emission.
+#[test]
+fn generate_module_inject_risk_bypass_exits_smt_failure() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("quant-903-reject.db");
+    let file = root.join("samples/quant/ma_crossover.py");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let out = cmd
+        .args([
+            "--format",
+            "json",
+            "--cache",
+            db.to_str().unwrap(),
+            "generate-module",
+            "--benchmark",
+            "false",
+            "--smt-gate",
+            "--inject-risk-bypass",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(
+        out.status.code(),
+        Some(2),
+        "expected SMT validation failure; stdout={stdout} stderr={stderr}"
+    );
+    let report: serde_json::Value = serde_json::from_str(&stdout).expect("json");
+    assert_eq!(report["inject_risk_bypass"], serde_json::json!(true));
+    assert!(report["smt_rejected"].as_u64().unwrap() >= 1);
+    let result = &report["results"][0];
+    assert_eq!(result["module_blocked"], serde_json::json!(true));
+    assert_eq!(result["ok"], serde_json::json!(false));
+    let gate = &result["risk_gate"];
+    assert_eq!(
+        gate["gatekeeping"]["verdict"],
+        serde_json::json!("rejected")
+    );
+    assert_eq!(gate["module_admitted"], serde_json::json!(false));
+    assert_eq!(gate["exception_bypass_injected"], serde_json::json!(true));
+}
+
 /// QUANT-902: Decoder emits a native module that compiles and beats Python ≥10×.
 #[test]
 fn generate_module_ma_crossover_beats_python() {

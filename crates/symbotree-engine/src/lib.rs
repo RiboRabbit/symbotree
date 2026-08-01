@@ -67,11 +67,12 @@ pub use prefill::{
 };
 pub use router::{materialize, route, RoutedBackend, RouterConfig, RoutingDecision};
 pub use smt::{
-    emit_stage4_ring_telemetry, gatekeep_intents, gatekeep_intents_parallel,
-    gatekeep_intents_parallel_with, gatekeep_offline, gatekeep_offline_with,
-    inject_np_hard_constraints, inject_risk_bypass_intent, inject_risk_bypass_intents,
-    localize_bmc_scope, localize_stream, BmcReport, BmcScope, CascadingFallback,
-    CascadingFallbackReason, GateDecision, GateVerdict, GatekeepOptions, GatekeepingReport,
+    emit_stage4_ring_telemetry, encode_structural_constraints, gatekeep_intents,
+    gatekeep_intents_parallel, gatekeep_intents_parallel_with, gatekeep_offline,
+    gatekeep_offline_with, inject_np_hard_constraints, inject_risk_bypass_intent,
+    inject_risk_bypass_intents, is_order_execution_name, is_risk_boundary_name, localize_bmc_scope,
+    localize_stream, Atom, BmcReport, BmcScope, CascadingFallback, CascadingFallbackReason, Clause,
+    CnfFormula, GateDecision, GateVerdict, GatekeepOptions, GatekeepingReport, Literal,
     OfflineSmtBackend, SatResult, SmtBackend, SmtBackendKind, SmtDeadline, SmtPoolConfig,
     SmtWorkerPool, StructuralWorld, BMC_TIME_BUDGET, SMT_BUDGET_MS_ENV_VAR, SMT_THREADS_ENV_VAR,
     SMT_TIME_BUDGET,
