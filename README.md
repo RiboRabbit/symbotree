@@ -22,6 +22,9 @@ cargo test --workspace
 cargo run -p symbotree-cli -- parse samples/hello/hello.py
 cargo run -p symbotree-cli -- hash samples/hello/hello.py
 
+# Differential scan: which cached AST subtrees does a re-parse invalidate?
+cargo run -p symbotree-cli -- diff --refresh samples/diff/file_A.cpp
+
 # LangGraph orchestrator (EPIC-000 planner)
 pip install -e python/symbotree_orchestrator
 python -m symbotree_orchestrator status

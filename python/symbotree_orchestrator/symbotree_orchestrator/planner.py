@@ -35,6 +35,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Extend Merkle mapping with recursive CTEs for subtree queries",
         "Benchmark 10k-node insert/retrieve < 50ms",
     ],
+    "CACHE-202": [
+        "Hash nodes from kind + ordered child hashes only, excluding offsets and comments",
+        "Persist H_node and the content hash in nodes/files, migrating older schemas in place",
+        "Diff a fresh parse against the cached tree, reporting only subtrees where the hash moved",
+        "Scan fixture batches from the LangGraph orchestrator via concurrent symbotree diff runs",
+    ],
     "CACHE-204": [
         "Introduce actor-model replicas + CAS on root hash",
         "Reject conflicting merges when H_cached changes",

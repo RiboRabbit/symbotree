@@ -10,6 +10,10 @@ from typing import Annotated, Any, Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
+from symbotree_orchestrator.differential_scan import (
+    CACHE_SCAN_FIXTURE_FILES,
+    scan_files_concurrently,
+)
 from symbotree_orchestrator.executor import execute_ticket
 from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
 from symbotree_orchestrator.planner import plan_ticket
@@ -18,6 +22,11 @@ from symbotree_orchestrator.planner import plan_ticket
 #: pool (PARSER-103) via a non-blocking async dispatch node, rather than
 #: relying solely on `cargo test` inside execute_ticket.
 PARSER_DISPATCH_TICKETS = {"PARSER-101", "PARSER-102", "PARSER-103"}
+
+#: Tickets whose apply-mode execution should exercise the CACHE-202
+#: differential scan (structural hashing + granular invalidation) across a
+#: batch of fixtures.
+CACHE_SCAN_TICKETS = {"CACHE-201", "CACHE-202"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -188,6 +197,40 @@ async def dispatch_parse_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def differential_scan_node(state: OrchestratorState) -> dict[str, Any]:
+    """Run the CACHE-202 differential scan over a fixture batch.
+
+    Structural hashing only pays off if re-parsing a file reports the
+    subtrees that actually changed, so cache tickets are verified by
+    scanning real fixtures rather than by `cargo test` alone. The scan is
+    fanned out across concurrently awaited `symbotree diff` subprocesses,
+    keeping the graph event loop free while the Rust side parses and hashes.
+    No-ops for non-cache tickets and for dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in CACHE_SCAN_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [f"Skipped differential scan for {selected['id']} (apply=False)"]
+        }
+
+    root = Path(state["root"])
+    result = await scan_files_concurrently(root, CACHE_SCAN_FIXTURE_FILES)
+    execution = dict(state.get("execution") or {})
+    execution["differential_scan"] = result
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Differentially scanned {len(CACHE_SCAN_FIXTURE_FILES)} fixtures for "
+                f"{selected['id']} across {result.get('chunk_count')} concurrent chunks: "
+                f"ok={result.get('ok')} changed_files={result.get('changed_files')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -210,6 +253,7 @@ def build_orchestrator_graph():
     graph.add_node("plan_ticket", plan_node)
     graph.add_node("execute_ticket", execute_node)
     graph.add_node("dispatch_parse", dispatch_parse_node)
+    graph.add_node("differential_scan", differential_scan_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -221,7 +265,8 @@ def build_orchestrator_graph():
     )
     graph.add_edge("plan_ticket", "execute_ticket")
     graph.add_edge("execute_ticket", "dispatch_parse")
-    graph.add_edge("dispatch_parse", "verify_ticket")
+    graph.add_edge("dispatch_parse", "differential_scan")
+    graph.add_edge("differential_scan", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -261,9 +306,9 @@ def run_orchestrator(
 ) -> OrchestratorState:
     """Synchronous convenience wrapper around `run_orchestrator_async`.
 
-    The compiled graph now contains an async node (`dispatch_parse`, PARSER-103)
-    that awaits the CPU worker pool subprocess without blocking the event
-    loop, so the graph must be driven via `ainvoke`. This wrapper preserves
+    The compiled graph contains async nodes (`dispatch_parse`, PARSER-103;
+    `differential_scan`, CACHE-202) that await subprocesses without blocking
+    the event loop, so the graph must be driven via `ainvoke`. This wrapper preserves
     the existing synchronous call signature for callers (CLI, tests) that
     don't run their own event loop.
     """
