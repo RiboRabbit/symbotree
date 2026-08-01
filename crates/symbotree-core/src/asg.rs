@@ -118,6 +118,8 @@ pub enum AsgEdgeType {
     Imports,
     /// Shared-memory or pointer hand-off across a language boundary.
     SharedMemory,
+    /// QUANT-901: Python quant kernel maps onto a generated C++ equivalent.
+    TranslatesTo,
 }
 
 impl AsgEdgeType {
@@ -128,6 +130,7 @@ impl AsgEdgeType {
             Self::FfiCall => "ffi_call",
             Self::Imports => "imports",
             Self::SharedMemory => "shared_memory",
+            Self::TranslatesTo => "translates_to",
         }
     }
 
@@ -136,6 +139,7 @@ impl AsgEdgeType {
             "ffi_call" => Some(Self::FfiCall),
             "imports" => Some(Self::Imports),
             "shared_memory" => Some(Self::SharedMemory),
+            "translates_to" => Some(Self::TranslatesTo),
             _ => None,
         }
     }

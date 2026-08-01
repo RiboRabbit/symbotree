@@ -22,7 +22,9 @@
 //!   with a per-parent `ordinal` preserving child order) mirroring the same
 //!   parent/child relationships as `nodes.parent_node_id`, plus an
 //!   `edge_type` column (`ast_child` for tree edges; PARSER-104 ASG edges use
-//!   `ffi_call` / `imports` / `shared_memory`).
+//!   `ffi_call` / `imports` / `shared_memory`; QUANT-901 uses `translates_to`).
+//! - `translations` -- QUANT-901 Python→C++ provenance pairs
+//!   (`h_node_py` alongside `h_node_cpp`) for translated quant kernels.
 //! - `metadata` -- a generic key/value table for schema-level bookkeeping
 //!   (currently just `schema_version`), independent of any single file.
 //!
@@ -147,10 +149,11 @@ impl Drop for LifecycleTiming {
 /// * v2 -- CACHE-201 (`edges`, `metadata`).
 /// * v3 -- CACHE-202 (`nodes.content_hash`, `files.content_root_hash`).
 /// * v4 -- CACHE-203 (`redactions`).
+/// * v5 -- QUANT-901 (`translations`: \(H_{node\_py}\) ↔ \(H_{node\_cpp}\)).
 ///
 /// CACHE-204 (MVCC) adds no schema columns: replicas and CAS live in the
 /// [`mvcc`] layer above this version.
-pub const SCHEMA_VERSION: i64 = 4;
+pub const SCHEMA_VERSION: i64 = 5;
 
 /// Busy timeout (milliseconds) SQLite waits on a lock before returning
 /// `SQLITE_BUSY`, giving concurrent readers/writers a chance to retry
@@ -242,6 +245,26 @@ CREATE TABLE IF NOT EXISTS redactions (
 
 CREATE INDEX IF NOT EXISTS idx_redactions_path ON redactions(path);
 CREATE INDEX IF NOT EXISTS idx_redactions_mask ON redactions(mask);
+
+-- QUANT-901: Python→C++ translation provenance. Records structural hashes for
+-- the Python source node (H_node_py) alongside its generated C++ equivalent
+-- (H_node_cpp) without altering per-file Merkle roots.
+CREATE TABLE IF NOT EXISTS translations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    py_path TEXT NOT NULL,
+    py_node_id INTEGER NOT NULL,
+    h_node_py TEXT NOT NULL,
+    cpp_path TEXT NOT NULL,
+    cpp_node_id INTEGER NOT NULL,
+    h_node_cpp TEXT NOT NULL,
+    op_kind TEXT NOT NULL,
+    UNIQUE(py_path, py_node_id, cpp_path, cpp_node_id, op_kind),
+    FOREIGN KEY(py_path) REFERENCES files(path) ON DELETE CASCADE,
+    FOREIGN KEY(cpp_path) REFERENCES files(path) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_translations_py ON translations(py_path, h_node_py);
+CREATE INDEX IF NOT EXISTS idx_translations_cpp ON translations(cpp_path, h_node_cpp);
 
 -- Generic schema-level metadata (CACHE-201), independent of any one file.
 CREATE TABLE IF NOT EXISTS metadata (
@@ -721,6 +744,115 @@ impl AstCache {
                 to_node_id: row.get::<_, i64>(5)? as u64,
                 to_language: language_from_cached(&row.get::<_, String>(6)?),
                 ordinal: row.get(7)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// QUANT-901: replace Python→C++ translation provenance pairs whose
+    /// Python path is in `py_paths`. Both endpoint files must already be
+    /// cached via [`AstCache::upsert_parse`].
+    pub fn replace_translations(
+        &mut self,
+        py_paths: &[String],
+        pairs: &[TranslationPair],
+    ) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        for path in py_paths {
+            tx.execute("DELETE FROM translations WHERE py_path = ?1", params![path])?;
+        }
+        {
+            let mut insert = tx.prepare(
+                "INSERT INTO translations
+                    (py_path, py_node_id, h_node_py, cpp_path, cpp_node_id, h_node_cpp, op_kind)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            )?;
+            for pair in pairs {
+                // Ensure both files exist so FK constraints hold.
+                let _: String = tx
+                    .query_row(
+                        "SELECT path FROM files WHERE path = ?1",
+                        params![pair.py_path],
+                        |row| row.get(0),
+                    )
+                    .with_context(|| {
+                        format!("translation py_path {} missing from cache", pair.py_path)
+                    })?;
+                let _: String = tx
+                    .query_row(
+                        "SELECT path FROM files WHERE path = ?1",
+                        params![pair.cpp_path],
+                        |row| row.get(0),
+                    )
+                    .with_context(|| {
+                        format!("translation cpp_path {} missing from cache", pair.cpp_path)
+                    })?;
+                insert.execute(params![
+                    pair.py_path,
+                    pair.py_node_id as i64,
+                    pair.h_node_py.as_str(),
+                    pair.cpp_path,
+                    pair.cpp_node_id as i64,
+                    pair.h_node_cpp.as_str(),
+                    pair.op_kind,
+                ])?;
+            }
+        }
+        tx.commit()?;
+        debug!(count = pairs.len(), "QUANT-901 translation pairs replaced");
+        Ok(())
+    }
+
+    /// QUANT-901: all recorded \(H_{node\_py}\) ↔ \(H_{node\_cpp}\) pairs.
+    pub fn translations(&self) -> Result<Vec<TranslationPair>> {
+        let mut stmt = self.conn.prepare(
+            r#"
+            SELECT py_path, py_node_id, h_node_py, cpp_path, cpp_node_id, h_node_cpp, op_kind
+            FROM translations
+            ORDER BY id ASC
+            "#,
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(TranslationPair {
+                py_path: row.get(0)?,
+                py_node_id: row.get::<_, i64>(1)? as u64,
+                h_node_py: NodeHash(row.get(2)?),
+                cpp_path: row.get(3)?,
+                cpp_node_id: row.get::<_, i64>(4)? as u64,
+                h_node_cpp: NodeHash(row.get(5)?),
+                op_kind: row.get(6)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// QUANT-901: translation pairs whose Python path matches `py_path`.
+    pub fn translations_for_py(&self, py_path: &str) -> Result<Vec<TranslationPair>> {
+        let mut stmt = self.conn.prepare(
+            r#"
+            SELECT py_path, py_node_id, h_node_py, cpp_path, cpp_node_id, h_node_cpp, op_kind
+            FROM translations
+            WHERE py_path = ?1
+            ORDER BY id ASC
+            "#,
+        )?;
+        let rows = stmt.query_map(params![py_path], |row| {
+            Ok(TranslationPair {
+                py_path: row.get(0)?,
+                py_node_id: row.get::<_, i64>(1)? as u64,
+                h_node_py: NodeHash(row.get(2)?),
+                cpp_path: row.get(3)?,
+                cpp_node_id: row.get::<_, i64>(4)? as u64,
+                h_node_cpp: NodeHash(row.get(5)?),
+                op_kind: row.get(6)?,
             })
         })?;
         let mut out = Vec::new();
@@ -1262,6 +1394,21 @@ pub struct CachedAsgEdge {
     pub to_node_id: u64,
     pub to_language: Language,
     pub ordinal: i64,
+}
+
+/// QUANT-901 Python→C++ translation provenance pair stored in `translations`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct TranslationPair {
+    pub py_path: String,
+    pub py_node_id: u64,
+    /// Structural hash of the Python source node (\(H_{node\_py}\)).
+    pub h_node_py: NodeHash,
+    pub cpp_path: String,
+    pub cpp_node_id: u64,
+    /// Structural hash of the generated C++ node (\(H_{node\_cpp}\)).
+    pub h_node_cpp: NodeHash,
+    /// Quant semantic op kind that drove the mapping (e.g. `rolling_mean`).
+    pub op_kind: String,
 }
 
 /// A single AST node row as returned by [`AstCache::subtree`] / [`AstCache::ancestors`].
