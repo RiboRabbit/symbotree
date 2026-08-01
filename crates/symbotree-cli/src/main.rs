@@ -457,7 +457,7 @@ fn run(cli: Cli) -> Result<()> {
                 };
 
                 let mut findings = Vec::new();
-                let mut audit_text = |origin: &str, text: &str| -> Result<()> {
+                let mut audit_text = |origin: &str, text: &str| {
                     for finding in audit_payload(text) {
                         leaked = true;
                         findings.push(serde_json::json!({
@@ -468,11 +468,10 @@ fn run(cli: Cli) -> Result<()> {
                             "expected_mask": finding.expected_mask,
                         }));
                     }
-                    Ok(())
                 };
-                audit_text("masked_source", &masked.text)?;
+                audit_text("masked_source", &masked.text);
                 if let Some(parsed) = &parsed {
-                    audit_text("ast_payload", &serde_json::to_string(parsed)?)?;
+                    audit_text("ast_payload", &serde_json::to_string(parsed)?);
                 }
 
                 let redactions = parsed
