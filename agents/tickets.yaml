@@ -671,8 +671,30 @@ phases:
         title: Symbotree Unified CLI Framework
         epic: CLI-1100
         priority: 28
-        status: partial
-        paths: [crates/symbotree-cli/]
+        status: implemented
+        paths:
+          [
+            crates/symbotree-cli/,
+            python/symbotree_orchestrator/symbotree_orchestrator/cli_framework.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_cli_framework.py,
+          ]
+        notes: >
+          Completed the unified clap CLI surface for CLI-1101: first-class
+          `parse`, `hash`, `stream`, `patch --intent`, and `scan` subcommands
+          (plus the existing parse-batch/diff/mask/asg/intent/decode/doctor
+          Phase-3 wiring). Structured JSON/text stdout with JSON stderr on
+          application errors; exit codes 0 success / 1 surgery error / 2 SMT
+          validation failure preserved for intent/decode. `parse` reports
+          `elapsed_ms`; assert_cmd e2e covers --help subcommand listing,
+          release-binary parse latency < 50ms, invalid-arg descriptive
+          failures, patch --intent surgery, and scan differential invalidation.
+          stream --rank, intent --smt-gate/--inject-np-hard/--constrained-decoding,
+          decode --compile, and DECODER-504 rollback telemetry remain intact.
+          LangGraph `cli_framework` async node fans help/parse-latency/invalid-arg
+          checks without blocking the event loop. cargo fmt --check / clippy
+          --workspace --all-targets -D warnings / test --workspace, and
+          orchestrator pytest all pass.
       - id: CLI-1102
         title: Agentic Function-Calling Schema & RPC Daemon
         epic: CLI-1100
