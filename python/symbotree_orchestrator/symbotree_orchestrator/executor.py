@@ -78,6 +78,7 @@ def execute_ticket(
         "CACHE-201",
         "CACHE-202",
         "CACHE-203",
+        "CACHE-204",
         "CLI-1101",
     } or ticket.id.startswith("QA-")
     if needs_cargo and (root / "Cargo.toml").exists():

@@ -87,27 +87,43 @@
 //! credential" is enforced by the schema rather than by convention. The
 //! vault, which does hold plaintext, is a separate encrypted file and is
 //! never opened by this crate.
+//!
+//! # Multi-version concurrency (CACHE-204)
+//!
+//! Agent workflows do not contend on this connection directly. See [`mvcc`]:
+//! each agent receives an in-memory replica and publishes edits through an
+//! atomic Compare-And-Swap merge on the master, serialized by a single
+//! writer mutex so callers never observe `SQLITE_BUSY` / `SQLITE_LOCKED`
+//! from the MVCC path. WAL + `busy_timeout` remain configured here as
+//! defence-in-depth for non-MVCC callers (CLI) that open the same file.
 
 pub mod diff;
+pub mod mvcc;
 
 use anyhow::{Context, Result};
 use rusqlite::{params, Connection, OptionalExtension};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::time::Duration;
 use symbotree_core::{
-    is_formatting_only_kind, structural_hash, AstNode, NodeHash, ParseResult, MASK_PREFIX,
+    content_hash, is_formatting_only_kind, structural_hash, AstNode, Language, NodeHash,
+    ParseResult, Redaction, MASK_PREFIX,
 };
 use tracing::debug;
 
 pub use diff::{
     diff_parse_results, diff_trees, CacheDiff, ChangeKind, ChangedSubtree, HashMode, HashedNode,
 };
+pub use mvcc::{AgentReplica, CasConflict, MergeOutcome, SharedAstCache};
 
 /// Current schema version, recorded in the `metadata` table so future
-/// migrations (CACHE-204) can detect and upgrade older databases.
+/// migrations can detect and upgrade older databases.
 ///
 /// * v2 -- CACHE-201 (`edges`, `metadata`).
 /// * v3 -- CACHE-202 (`nodes.content_hash`, `files.content_root_hash`).
 /// * v4 -- CACHE-203 (`redactions`).
+///
+/// CACHE-204 (MVCC) adds no schema columns: replicas and CAS live in the
+/// [`mvcc`] layer above this version.
 pub const SCHEMA_VERSION: i64 = 4;
 
 /// Busy timeout (milliseconds) SQLite waits on a lock before returning
@@ -557,7 +573,7 @@ impl AstCache {
     }
 
     /// The `node_id` of the file's root node (the only node without a parent).
-    fn root_node_id(&self, path: &str) -> Result<Option<u64>> {
+    pub fn root_node_id(&self, path: &str) -> Result<Option<u64>> {
         let id: Option<i64> = self
             .conn
             .query_row(
@@ -568,6 +584,257 @@ impl AstCache {
             )
             .optional()?;
         Ok(id.map(|v| v as u64))
+    }
+
+    /// Language recorded for `path`, when the file is cached.
+    pub fn file_language(&self, path: &str) -> Result<Option<Language>> {
+        let language: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT language FROM files WHERE path = ?1",
+                params![path],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(language.map(|lang| language_from_cached(&lang)))
+    }
+
+    /// Content hash stored for a single node, if present.
+    pub fn node_content_hash(&self, path: &str, node_id: u64) -> Result<Option<NodeHash>> {
+        let hash: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT content_hash FROM nodes INDEXED BY idx_nodes_path_node_id
+                 WHERE path = ?1 AND node_id = ?2",
+                params![path, node_id as i64],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(hash.map(NodeHash))
+    }
+
+    /// Structural hash stored for a single node, if present.
+    pub fn node_structural_hash(&self, path: &str, node_id: u64) -> Result<Option<NodeHash>> {
+        let hash: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT hash FROM nodes INDEXED BY idx_nodes_path_node_id
+                 WHERE path = ?1 AND node_id = ?2",
+                params![path, node_id as i64],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(hash.map(NodeHash))
+    }
+
+    /// Consistent in-memory snapshot of this database (CACHE-204 branching).
+    ///
+    /// Uses SQLite's online backup API so the copy is transactionally
+    /// consistent even when taken from a live WAL-mode master.
+    pub fn snapshot_in_memory(&self) -> Result<Self> {
+        let mut dst =
+            Connection::open_in_memory().context("opening in-memory replica connection")?;
+        {
+            let backup = rusqlite::backup::Backup::new(&self.conn, &mut dst)
+                .context("starting sqlite online backup into replica")?;
+            backup
+                .run_to_completion(64, Duration::from_millis(0), None)
+                .context("copying master pages into in-memory replica")?;
+        }
+        // Re-apply connection pragmas the backup does not transfer as
+        // connection-level state (busy_timeout is per-connection).
+        dst.busy_timeout(Duration::from_millis(BUSY_TIMEOUT_MS as u64))
+            .context("setting replica busy_timeout")?;
+        dst.execute_batch("PRAGMA foreign_keys = ON;")
+            .context("enabling foreign_keys on replica")?;
+        Ok(Self { conn: dst })
+    }
+
+    /// Rebuild a minimal [`AstNode`] tree for the subtree at `node_id`.
+    ///
+    /// Row/column positions are not persisted by the cache, so they are
+    /// zeroed; structural fields, byte spans and both hashes are preserved.
+    pub fn subtree_as_ast(&self, path: &str, node_id: u64) -> Result<Option<AstNode>> {
+        let rows = self.subtree(path, node_id)?;
+        if rows.is_empty() {
+            return Ok(None);
+        }
+        Ok(assemble_ast(rows, node_id))
+    }
+
+    /// Replace the cached subtree at `node_id` with `subtree`, recompute
+    /// ancestor Merkle hashes, and refresh redactions that belong to the
+    /// replaced span. Used by replicas for local edits and by the master
+    /// CAS path after the hash check succeeds.
+    pub fn install_subtree(
+        &mut self,
+        path: &str,
+        node_id: u64,
+        subtree: &AstNode,
+        redactions: &[Redaction],
+    ) -> Result<()> {
+        for redaction in redactions {
+            if !redaction.mask.starts_with(MASK_PREFIX) {
+                anyhow::bail!(
+                    "refusing to install a redaction whose token is not a {MASK_PREFIX} mask \
+                     (path {path}, span {}..{})",
+                    redaction.start_byte,
+                    redaction.end_byte
+                );
+            }
+        }
+        if subtree.id != node_id {
+            anyhow::bail!(
+                "install_subtree root id {} does not match node_id {node_id}",
+                subtree.id
+            );
+        }
+
+        let parent_node_id: Option<u64> = self
+            .conn
+            .query_row(
+                "SELECT parent_node_id FROM nodes INDEXED BY idx_nodes_path_node_id
+                 WHERE path = ?1 AND node_id = ?2",
+                params![path, node_id as i64],
+                |row| row.get::<_, Option<i64>>(0),
+            )
+            .optional()?
+            .flatten()
+            .map(|v| v as u64);
+
+        // Preserve the replaced root's sibling ordinal so edges stay ordered.
+        let ordinal: i64 = if let Some(parent) = parent_node_id {
+            self.conn
+                .query_row(
+                    r#"
+                    SELECT e.ordinal
+                    FROM edges e
+                    JOIN nodes c ON c.id = e.child_id
+                    JOIN nodes p ON p.id = e.parent_id
+                    WHERE e.path = ?1 AND p.node_id = ?2 AND c.node_id = ?3
+                    "#,
+                    params![path, parent as i64, node_id as i64],
+                    |row| row.get(0),
+                )
+                .optional()?
+                .unwrap_or(0)
+        } else {
+            0
+        };
+
+        let old_rows = self.subtree(path, node_id)?;
+        let old_ids: HashSet<u64> = old_rows.iter().map(|n| n.node_id).collect();
+
+        let tx = self.conn.transaction()?;
+        if !old_ids.is_empty() {
+            let id_list = old_ids
+                .iter()
+                .map(|id| id.to_string())
+                .collect::<Vec<_>>()
+                .join(",");
+            // Redactions reference node_id loosely (no FK); clear any that
+            // pointed at the old subtree before the nodes disappear.
+            tx.execute(
+                &format!("DELETE FROM redactions WHERE path = ?1 AND node_id IN ({id_list})"),
+                params![path],
+            )?;
+            // Edges CASCADE from nodes.id, but delete explicitly first so a
+            // partial unique index never collides during re-insert.
+            tx.execute(
+                &format!(
+                    "DELETE FROM edges WHERE path = ?1 AND (
+                        parent_id IN (SELECT id FROM nodes WHERE path = ?1 AND node_id IN ({id_list}))
+                     OR child_id  IN (SELECT id FROM nodes WHERE path = ?1 AND node_id IN ({id_list}))
+                    )"
+                ),
+                params![path],
+            )?;
+            tx.execute(
+                &format!("DELETE FROM nodes WHERE path = ?1 AND node_id IN ({id_list})"),
+                params![path],
+            )?;
+        }
+
+        let parent_surrogate: Option<i64> = if let Some(parent) = parent_node_id {
+            Some(tx.query_row(
+                "SELECT id FROM nodes INDEXED BY idx_nodes_path_node_id
+                 WHERE path = ?1 AND node_id = ?2",
+                params![path, parent as i64],
+                |row| row.get(0),
+            )?)
+        } else {
+            None
+        };
+
+        {
+            let mut insert_node_stmt = tx.prepare(
+                "INSERT INTO nodes (path, node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            )?;
+            let mut insert_edge_stmt = tx.prepare(
+                "INSERT INTO edges (path, parent_id, child_id, ordinal, edge_type)
+                 VALUES (?1, ?2, ?3, ?4, 'ast_child')",
+            )?;
+            insert_node(
+                &tx,
+                &mut insert_node_stmt,
+                &mut insert_edge_stmt,
+                path,
+                subtree,
+                parent_node_id,
+                parent_surrogate,
+                ordinal,
+            )?;
+        }
+
+        {
+            let mut insert_redaction_stmt = tx.prepare(
+                "INSERT INTO redactions (path, node_id, mask, kind, start_byte, end_byte)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            )?;
+            for redaction in redactions {
+                insert_redaction_stmt.execute(params![
+                    path,
+                    redaction.node_id.map(|id| id as i64),
+                    redaction.mask,
+                    redaction.kind,
+                    redaction.start_byte as i64,
+                    redaction.end_byte as i64,
+                ])?;
+            }
+        }
+
+        // Recompute ancestor hashes bottom-up so the file Merkle root stays
+        // consistent after a surgical subtree swap. The installed subtree's
+        // own hashes are trusted (agent/parser computed them).
+        if let Some(parent) = parent_node_id {
+            recompute_ancestor_hashes(&tx, path, parent)?;
+        } else {
+            tx.execute(
+                "UPDATE files SET root_hash = ?1, content_root_hash = ?2, updated_at = datetime('now')
+                 WHERE path = ?3",
+                params![
+                    subtree.hash.as_str(),
+                    subtree.content_hash.as_str(),
+                    path
+                ],
+            )?;
+        }
+
+        // Keep files.node_count accurate after a size-changing subtree edit.
+        let node_count: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM nodes WHERE path = ?1",
+            params![path],
+            |row| row.get(0),
+        )?;
+        tx.execute(
+            "UPDATE files SET node_count = ?1, updated_at = datetime('now') WHERE path = ?2",
+            params![node_count, path],
+        )?;
+
+        tx.commit()?;
+        debug!(%path, node_id, "subtree installed");
+        Ok(())
     }
 
     /// Incremental differential scan: compare a fresh parse against the
@@ -817,6 +1084,151 @@ fn row_to_cached_node(row: &rusqlite::Row<'_>) -> rusqlite::Result<CachedNode> {
         named: row.get::<_, i64>(7)? != 0,
         depth: row.get(8)?,
     })
+}
+
+fn language_from_cached(lang: &str) -> Language {
+    match lang {
+        "python" => Language::Python,
+        "rust" => Language::Rust,
+        "javascript" => Language::Javascript,
+        "cpp" => Language::Cpp,
+        "go" => Language::Go,
+        "java" => Language::Java,
+        "kotlin" => Language::Kotlin,
+        "xml" => Language::Xml,
+        "sql" => Language::Sql,
+        _ => Language::Unknown,
+    }
+}
+
+/// Rebuild an [`AstNode`] tree from flat cache rows (positions zeroed).
+fn assemble_ast(rows: Vec<CachedNode>, root_id: u64) -> Option<AstNode> {
+    let mut children_by_parent: HashMap<u64, Vec<u64>> = HashMap::new();
+    let mut by_id: HashMap<u64, CachedNode> = HashMap::with_capacity(rows.len());
+    for row in rows {
+        if let Some(parent) = row.parent_node_id {
+            children_by_parent
+                .entry(parent)
+                .or_default()
+                .push(row.node_id);
+        }
+        by_id.insert(row.node_id, row);
+    }
+    for children in children_by_parent.values_mut() {
+        children.sort_unstable();
+    }
+    build_ast_node(root_id, &by_id, &children_by_parent)
+}
+
+fn build_ast_node(
+    node_id: u64,
+    by_id: &HashMap<u64, CachedNode>,
+    children_by_parent: &HashMap<u64, Vec<u64>>,
+) -> Option<AstNode> {
+    let row = by_id.get(&node_id)?;
+    let children = children_by_parent
+        .get(&node_id)
+        .map(|ids| {
+            ids.iter()
+                .filter_map(|id| build_ast_node(*id, by_id, children_by_parent))
+                .collect()
+        })
+        .unwrap_or_default();
+    Some(AstNode {
+        id: row.node_id,
+        kind: row.kind.clone(),
+        start_byte: row.start_byte,
+        end_byte: row.end_byte,
+        start_row: 0,
+        start_column: 0,
+        end_row: 0,
+        end_column: 0,
+        named: row.named,
+        children,
+        hash: row.hash.clone(),
+        content_hash: row.content_hash.clone(),
+    })
+}
+
+/// Walk from `start_node_id` to the file root, rewriting each ancestor's
+/// structural and content hashes from its children's stored hashes, then
+/// publish the root hashes onto `files`.
+fn recompute_ancestor_hashes(
+    tx: &rusqlite::Transaction<'_>,
+    path: &str,
+    start_node_id: u64,
+) -> Result<()> {
+    let mut current = Some(start_node_id);
+    let mut root_hashes: Option<(NodeHash, NodeHash)> = None;
+
+    while let Some(node_id) = current {
+        let (kind, parent): (String, Option<i64>) = tx.query_row(
+            "SELECT kind, parent_node_id FROM nodes INDEXED BY idx_nodes_path_node_id
+             WHERE path = ?1 AND node_id = ?2",
+            params![path, node_id as i64],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+
+        let mut child_stmt = tx.prepare(
+            r#"
+            SELECT kind, hash, content_hash
+            FROM nodes INDEXED BY idx_nodes_parent_path
+            WHERE path = ?1 AND parent_node_id = ?2
+            ORDER BY node_id ASC
+            "#,
+        )?;
+        let children = child_stmt
+            .query_map(params![path, node_id as i64], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    NodeHash(row.get(1)?),
+                    NodeHash(row.get(2)?),
+                ))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+
+        let structural_children: Vec<&NodeHash> = children
+            .iter()
+            .filter(|(kind, _, _)| !is_formatting_only_kind(kind))
+            .map(|(_, hash, _)| hash)
+            .collect();
+        let content_children: Vec<&NodeHash> = children
+            .iter()
+            .filter(|(kind, _, _)| !is_formatting_only_kind(kind))
+            .map(|(_, _, hash)| hash)
+            .collect();
+
+        // Ancestors are always interior nodes here; leaf token text is not
+        // available from the cache (CACHE-203), so content_hash rolls up
+        // with token_text = None -- matching how the parser hashes interiors.
+        let new_structural = structural_hash(&kind, &structural_children);
+        let new_content = content_hash(&kind, None, &content_children);
+
+        tx.execute(
+            "UPDATE nodes SET hash = ?1, content_hash = ?2
+             WHERE path = ?3 AND node_id = ?4",
+            params![
+                new_structural.as_str(),
+                new_content.as_str(),
+                path,
+                node_id as i64
+            ],
+        )?;
+
+        if parent.is_none() {
+            root_hashes = Some((new_structural, new_content));
+        }
+        current = parent.map(|p| p as u64);
+    }
+
+    if let Some((root_hash, content_root_hash)) = root_hashes {
+        tx.execute(
+            "UPDATE files SET root_hash = ?1, content_root_hash = ?2, updated_at = datetime('now')
+             WHERE path = ?3",
+            params![root_hash.as_str(), content_root_hash.as_str(), path],
+        )?;
+    }
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -22,3 +22,6 @@ tracing = { workspace = true }
 # trees, so the invalidation guarantees are proven against Tree-sitter output.
 symbotree-parser = { path = "../symbotree-parser" }
 tempfile = { workspace = true }
+# CACHE-204 concurrency tests assert rusqlite ErrorCode::DatabaseBusy /
+# DatabaseLocked never surfaces through the MVCC API.
+rusqlite = { workspace = true }
