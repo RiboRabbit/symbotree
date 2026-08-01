@@ -7,6 +7,8 @@
 //!
 //! INSTRUMENT-601 handlers attach selective bpftime userspace probes through
 //! the shared [`ProbeManager`] embedded in the daemon.
+//!
+//! INSTRUMENT-603 adds JIT/GC USDT NOP injection + marker attach handlers.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -14,11 +16,11 @@ use std::path::{Path, PathBuf};
 use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{mask_source, Language, NodeHash, SurgeryIntent, SurgeryOp};
 use symbotree_decoder::{
-    decode_with_rollback, find_named_subtree, is_stage4_deny, localize_intents,
-    parse_intent_batch_str, DecodeRequest, NativeCompiler,
+    decode_with_rollback, find_named_subtree, inject_usdt_nops_for_jit_source, is_jit_language,
+    is_stage4_deny, localize_intents, parse_intent_batch_str, DecodeRequest, NativeCompiler,
 };
 use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
-use symbotree_instrument::ProbeManager;
+use symbotree_instrument::{ProbeManager, UsdtAttachTarget};
 use symbotree_parser::{parse_masked_source, ParserWorkerPool, WorkerPoolConfig};
 use symbotree_stream::{serialize_ranked_cached, RankOptions, StreamOptions};
 use thiserror::Error;
@@ -120,6 +122,31 @@ fn default_true() -> bool {
 
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct DetachBpftimeProbesRequest {}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct InjectUsdtMarkersRequest {
+    pub path: String,
+    #[serde(default)]
+    pub cache: Option<String>,
+    /// When true, write the modified source back to `path`.
+    #[serde(default)]
+    pub write: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct AttachUsdtProbesRequest {
+    /// Source file whose USDT markers were (or will be) injected.
+    pub path: String,
+    #[serde(default)]
+    pub binary: Option<String>,
+    #[serde(default)]
+    pub pid: Option<u32>,
+    #[serde(default)]
+    pub cache: Option<String>,
+    /// When true (default), run decoder USDT injection before attach.
+    #[serde(default = "default_true")]
+    pub inject: bool,
+}
 
 #[derive(Debug, Clone, Serialize)]
 struct QueryHit {
@@ -631,6 +658,116 @@ pub fn detach_bpftime_probes(
     }))
 }
 
+/// INSTRUMENT-603: inject USDT NOP markers into JIT high-risk AST nodes.
+pub fn inject_usdt_markers(req: InjectUsdtMarkersRequest) -> Result<Value, PlatformError> {
+    let language = Language::from_path(&req.path);
+    if !is_jit_language(language) {
+        return Err(PlatformError::msg(format!(
+            "inject_usdt_markers requires a JIT language (java/javascript); got {}",
+            language.as_str()
+        )));
+    }
+    let source = std::fs::read_to_string(&req.path)
+        .map_err(|err| PlatformError::msg(format!("read {}: {err}", req.path)))?;
+    let mut cache = open_cache(req.cache.as_deref())?;
+    let report = inject_usdt_nops_for_jit_source(&mut cache, &req.path, &source, language)
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    if req.write {
+        std::fs::write(&req.path, &report.modified_source)
+            .map_err(|err| PlatformError::msg(format!("write {}: {err}", req.path)))?;
+    }
+    Ok(json!({
+        "ok": true,
+        "tool": "inject_usdt_markers",
+        "path": report.path,
+        "language": report.language,
+        "marker_count": report.markers.len(),
+        "markers": report.markers,
+        "zero_logic_change": report.zero_logic_change,
+        "reparsed_ok": report.reparsed_ok,
+        "node_count_before": report.node_count_before,
+        "node_count_after": report.node_count_after,
+        "modified_source": report.modified_source,
+        "wrote": req.write,
+    }))
+}
+
+/// INSTRUMENT-603: attach bpftime probes to static USDT markers (not VAs).
+pub fn attach_usdt_probes(
+    probes: &ProbeManager,
+    req: AttachUsdtProbesRequest,
+) -> Result<Value, PlatformError> {
+    let language = Language::from_path(&req.path);
+    if !is_jit_language(language) {
+        return Err(PlatformError::msg(format!(
+            "attach_usdt_probes requires a JIT language (java/javascript); got {}",
+            language.as_str()
+        )));
+    }
+    let source = std::fs::read_to_string(&req.path)
+        .map_err(|err| PlatformError::msg(format!("read {}: {err}", req.path)))?;
+    let mut cache = open_cache(req.cache.as_deref())?;
+
+    let (markers, modified_source, zero_logic) = if req.inject {
+        let report = inject_usdt_nops_for_jit_source(&mut cache, &req.path, &source, language)
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+        let attach_targets: Vec<UsdtAttachTarget> = report
+            .markers
+            .iter()
+            .map(|m| UsdtAttachTarget {
+                provider: m.provider.clone(),
+                name: m.name.clone(),
+                attach_key: m.attach_key.clone(),
+                node_hash: m.node_hash.clone(),
+                path: m.path.clone(),
+                node_id: m.node_id,
+                risk_kind: m.risk_kind.clone(),
+                volatile_runtime_address: None,
+            })
+            .collect();
+        (
+            attach_targets,
+            Some(report.modified_source),
+            report.zero_logic_change,
+        )
+    } else {
+        // Discover high-risk sites and synthesize marker names without rewrite.
+        let discovery = probes
+            .discover(&mut cache, Path::new(&req.path))
+            .map_err(PlatformError::msg)?;
+        let markers = symbotree_instrument::usdt_targets_from_probe_targets(
+            symbotree_decoder::USDT_PROVIDER,
+            &discovery.targets,
+        );
+        (markers, None, true)
+    };
+
+    if markers.is_empty() {
+        return Err(PlatformError::msg("no USDT markers available for attach"));
+    }
+
+    let binary = req.binary.as_deref().map(Path::new);
+    let result = probes
+        .attach_usdt(&markers, binary, req.pid)
+        .map_err(PlatformError::msg)?;
+
+    Ok(json!({
+        "ok": result.ok,
+        "tool": "attach_usdt_probes",
+        "attach_mode": result.attach_mode,
+        "rootless": result.rootless,
+        "attachment_count": result.attachments.len(),
+        "designated_hashes": result.designated_hashes,
+        "ip_map_size": result.ip_map_size,
+        "markers": markers,
+        "zero_logic_change": zero_logic,
+        "injected": req.inject,
+        "modified_source": modified_source,
+        "attachments": result.attachments,
+        "message": result.message,
+    }))
+}
+
 /// Dispatch an MCP tool name + JSON arguments (stateless CLI-1101 tools).
 pub fn dispatch_tool(name: &str, arguments: Value) -> Result<Value, PlatformError> {
     dispatch_tool_with_probes(name, arguments, None)
@@ -675,6 +812,17 @@ pub fn dispatch_tool_with_probes(
             })?;
             let req: DetachBpftimeProbesRequest = serde_json::from_value(arguments)?;
             detach_bpftime_probes(probes, req)
+        }
+        "inject_usdt_markers" => {
+            let req: InjectUsdtMarkersRequest = serde_json::from_value(arguments)?;
+            inject_usdt_markers(req)
+        }
+        "attach_usdt_probes" => {
+            let probes = probes.ok_or_else(|| {
+                PlatformError::msg("attach_usdt_probes requires daemon ProbeManager")
+            })?;
+            let req: AttachUsdtProbesRequest = serde_json::from_value(arguments)?;
+            attach_usdt_probes(probes, req)
         }
         other => Err(PlatformError::msg(format!("unknown tool: {other}"))),
     }

@@ -6,13 +6,14 @@ use crate::engine::{
 };
 use crate::ip_map::{IpHashMap, IpLookup};
 use crate::target::{discover_high_risk_targets_from_cache, ProbeTarget, TargetDiscovery};
+use crate::usdt::{attach_usdt_markers, AttachMode, UsdtAttachTarget};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use symbotree_cache::AstCache;
 use symbotree_core::NodeHash;
 
-/// Shared probe manager held by `DaemonState` (INSTRUMENT-601).
+/// Shared probe manager held by `DaemonState` (INSTRUMENT-601 / INSTRUMENT-603).
 #[derive(Clone)]
 pub struct ProbeManager {
     engine: Arc<UserspaceBpftimeEngine>,
@@ -101,6 +102,17 @@ impl ProbeManager {
             .map_err(|err| err.to_string())
     }
 
+    /// INSTRUMENT-603: attach bpftime probes to static USDT markers (JIT/GC
+    /// stable) rather than physical instruction pointers.
+    pub fn attach_usdt(
+        &self,
+        markers: &[UsdtAttachTarget],
+        binary: Option<&Path>,
+        pid: Option<u32>,
+    ) -> Result<AttachResult, String> {
+        attach_usdt_markers(&self.engine, markers, binary, pid).map_err(|err| err.to_string())
+    }
+
     pub fn detach_all(&self) -> Result<DetachResult, String> {
         self.engine.detach_all().map_err(|err| err.to_string())
     }
@@ -118,14 +130,20 @@ impl ProbeManager {
     }
 
     pub fn snapshot(&self) -> ProbeSessionSnapshot {
+        let attachments = self.attachments();
+        let usdt_attachment_count = attachments
+            .iter()
+            .filter(|a| a.attach_mode == AttachMode::UsdtMarker)
+            .count();
         ProbeSessionSnapshot {
             backend: self.backend_kind(),
             bpftime_available: self.bpftime_available(),
             rootless: true,
-            attachment_count: self.attachments().len(),
+            attachment_count: attachments.len(),
             ip_map_size: self.ip_map().len(),
-            attachments: self.attachments(),
+            attachments,
             ip_entries: self.ip_map().entries(),
+            usdt_attachment_count,
         }
     }
 
@@ -144,4 +162,7 @@ pub struct ProbeSessionSnapshot {
     pub ip_map_size: usize,
     pub attachments: Vec<ProbeAttachment>,
     pub ip_entries: Vec<crate::ip_map::IpMapEntry>,
+    /// Count of INSTRUMENT-603 USDT-marker attachments in the live session.
+    #[serde(default)]
+    pub usdt_attachment_count: usize,
 }

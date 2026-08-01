@@ -12,6 +12,7 @@ serde_json = { workspace = true }
 symbotree-cache = { path = "../symbotree-cache" }
 symbotree-core = { path = "../symbotree-core" }
 symbotree-engine = { path = "../symbotree-engine" }
+symbotree-instrument = { path = "../symbotree-instrument" }
 symbotree-parser = { path = "../symbotree-parser" }
 tempfile = { workspace = true }
 thiserror = { workspace = true }

@@ -118,6 +118,13 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Benchmark selective bpftime vs baseline vs kernel uprobe model; assert insignificant degradation",
         "Fan attach + overhead checks via async LangGraph bpftime_probe nodes",
     ],
+    "INSTRUMENT-603": [
+        "Identify high-risk AST nodes in JIT/GC languages (Java / Node.js)",
+        "Inject USDT NOP markers into those nodes prior to local compilation (zero logic change)",
+        "Attach bpftime probes to static USDT markers rather than shifting physical addresses",
+        "Assert continuous attachment across high-frequency GC pauses",
+        "Fan inject + GC-stability checks via async LangGraph usdt_jit_probe nodes",
+    ],
 }
 
 

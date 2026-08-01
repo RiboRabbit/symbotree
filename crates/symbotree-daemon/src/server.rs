@@ -319,7 +319,9 @@ fn handle_rpc_method(method: &str, params: Value, probes: &ProbeManager) -> Resu
         | "run_sast_scan"
         | "attach_bpftime_probes"
         | "list_probe_targets"
-        | "detach_bpftime_probes" => {
+        | "detach_bpftime_probes"
+        | "inject_usdt_markers"
+        | "attach_usdt_probes" => {
             // Convenience aliases: method name == tool name.
             match dispatch_tool_with_probes(method, params, Some(probes)) {
                 Ok(result) => Ok(result),

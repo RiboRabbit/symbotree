@@ -1089,6 +1089,7 @@ dependencies = [
  "symbotree-cache",
  "symbotree-core",
  "symbotree-engine",
+ "symbotree-instrument",
  "symbotree-parser",
  "symbotree-stream",
  "tempfile",

@@ -805,7 +805,42 @@ phases:
         title: Automated USDT Probe Injection for JIT Runtimes
         epic: INSTRUMENT-600
         priority: 32
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-decoder/src/usdt.rs,
+            crates/symbotree-instrument/src/usdt.rs,
+            crates/symbotree-instrument/src/risk.rs,
+            crates/symbotree-instrument/src/engine.rs,
+            crates/symbotree-instrument/src/session.rs,
+            crates/symbotree-daemon/,
+            samples/instrument/GcHeavyApp.java,
+            samples/instrument/gc_heavy_app.js,
+            crates/symbotree-decoder/tests/usdt_jit_injection.rs,
+            crates/symbotree-decoder/tests/usdt_gc_e2e.rs,
+            crates/symbotree-instrument/tests/usdt_gc_stability.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/usdt_jit_probe.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_usdt_jit_probe.py,
+          ]
+        notes: >
+          Local AST Surgery Decoder identifies high-risk nodes in JIT/GC
+          languages (Java / JavaScript) and injects USDT NOP statements into
+          those AST sites prior to local compilation. Markers call an empty
+          SymbotreeUsdt.nop helper (Java) or a short-circuit no-op (Node) and
+          embed stable provider:name anchors — zero structural logic change.
+          bpftime ProbeManager attaches to these static USDT markers via a
+          stable synthetic id (not shifting physical JIT addresses); GC
+          volatility simulation asserts continuous H_node linkage across
+          64–128 address-shift cycles. Fixtures: samples/instrument/GcHeavyApp.java
+          (Spring Boot-style GC pressure) and gc_heavy_app.js. MCP tools:
+          inject_usdt_markers / attach_usdt_probes. LangGraph usdt_jit_probe
+          async node fans inject + GC-stability + daemon MCP checks without
+          blocking the event loop. DECODER-501..504 / ENGINE-401..404 /
+          STREAM-301..303 / PARSER-101..104 / CACHE-201..204 / CLI-1101 /
+          CLI-1102 / QA-1202 / INSTRUMENT-601 invariants preserved.
+          cargo fmt --check / clippy --workspace --all-targets -D warnings /
+          test --workspace, and orchestrator pytest all pass.
       - id: INSTRUMENT-602
         title: Object Staleness & Exception Path Tracing
         epic: INSTRUMENT-600
