@@ -18,4 +18,7 @@ tracing = { workspace = true }
 regex = { workspace = true }
 
 [dev-dependencies]
+# CACHE-202's differential tests parse real fixtures rather than synthetic
+# trees, so the invalidation guarantees are proven against Tree-sitter output.
+symbotree-parser = { path = "../symbotree-parser" }
 tempfile = { workspace = true }
