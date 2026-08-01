@@ -502,7 +502,38 @@ phases:
         title: Bounded Model Checking (BMC) & Time Budgeting
         epic: ENGINE-400
         priority: 23
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-engine/src/smt/bmc.rs,
+            crates/symbotree-engine/src/smt/budget.rs,
+            crates/symbotree-engine/src/smt/,
+            crates/symbotree-engine/tests/bmc_time_budget.rs,
+            crates/symbotree-cli/,
+            samples/intent/np_hard.cpp,
+            python/symbotree_orchestrator/symbotree_orchestrator/bmc_budget.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_bmc_budget.py,
+          ]
+        notes: >
+          Bounded Model Checking localizes OfflineSmtBackend / Z3 validation
+          to the modified AST node's immediate parent + children (STREAM
+          depth parent/child walk), plus Semantic Anchor boundary companions
+          for the ENGINE-402 risk/order axiom — never global application
+          state (helper_global_* excluded; evaluated_global=false). Hard
+          50ms wall/CPU budget (SMT_TIME_BUDGET / SYMBOTREE_SMT_BUDGET_MS)
+          is enforced by cooperative DPLL polls plus an OS-thread watchdog
+          on the CPU SMT worker pool so proofs abort without blocking the
+          main async / LangGraph event loop. Timeout triggers Cascading
+          Constraint Fallback (GateVerdict::TimedOut, decoder_admitted=
+          false, violations smt_timeout + cascading_constraint_fallback).
+          NP-hard stress via --inject-np-hard / samples/intent/np_hard.cpp
+          asserts termination at the 50ms boundary. CLI: `symbotree intent
+          --smt-gate [--inject-np-hard] [--smt-budget-ms 50]`. LangGraph
+          bmc_budget async node fans timeout + localization fixtures.
+          ENGINE-401/402/404 and STREAM-301..303 invariants preserved.
+          cargo fmt --check / clippy --workspace --all-targets -D warnings /
+          test --workspace, ruff and pytest all pass.
       - id: DECODER-501
         title: Subtree Excision & Node Injection Logic
         epic: DECODER-500
