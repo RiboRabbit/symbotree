@@ -489,6 +489,75 @@ fn stream_rank_thresholds_mock_app_graph() {
 }
 
 #[test]
+fn stream_rank_keeps_semantic_anchors_at_99_percent() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("anchors.db");
+    let go = root.join("samples/anchors/handler.go");
+    let cpp = root.join("samples/anchors/memory.cpp");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let output = cmd
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "--format",
+            "json",
+            "stream",
+            "--rank",
+            "--threshold-percentile",
+            "99",
+            go.to_str().unwrap(),
+            cpp.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["failed"], serde_json::json!(0));
+    assert_eq!(report["semantic_anchors"], serde_json::json!(true));
+    assert!(report["asg_edge_count"].as_u64().unwrap() >= 1);
+    assert!(report["total_anchors"].as_u64().unwrap() >= 1);
+    let pre = report["total_pre_threshold"].as_u64().unwrap();
+    let post = report["total_symbols"].as_u64().unwrap();
+    assert!(
+        post < pre,
+        "p99 must still truncate non-anchors ({post} vs {pre})"
+    );
+
+    let mut saw_memory_pointer = false;
+    let mut saw_handler = false;
+    let mut saw_risk = false;
+    for result in report["results"].as_array().unwrap() {
+        for symbol in result["symbols"].as_array().unwrap() {
+            let is_anchor = symbol["is_anchor"].as_bool().unwrap_or(false);
+            let name = symbol["name"].as_str().unwrap_or("");
+            let op = symbol["op"].as_str().unwrap_or("");
+            if is_anchor && name == "AllocateSharedMemory" {
+                saw_memory_pointer = true;
+            }
+            if is_anchor && (name == "Handler" || op == "anchor") {
+                saw_handler = true;
+            }
+            if is_anchor && name == "risk_check" {
+                saw_risk = true;
+            }
+        }
+    }
+    assert!(
+        saw_memory_pointer,
+        "AllocateSharedMemory Semantic Anchor missing after p99"
+    );
+    assert!(saw_handler, "Go @Handler Semantic Anchor missing after p99");
+    assert!(saw_risk, "risk_check Semantic Anchor missing after p99");
+}
+
+#[test]
 fn doctor_reports_components() {
     let mut cmd = Command::cargo_bin("symbotree").unwrap();
     cmd.arg("doctor")

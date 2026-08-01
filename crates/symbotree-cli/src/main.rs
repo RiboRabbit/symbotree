@@ -129,7 +129,8 @@ enum Commands {
         threads: Option<usize>,
     },
     /// Flatten cached ASTs into an LLM-readable symbol stream (STREAM-301),
-    /// optionally scored / thresholded via PageRank (STREAM-302)
+    /// optionally scored / thresholded via PageRank (STREAM-302) with
+    /// Semantic Anchor exemption (STREAM-303)
     Stream {
         /// Paths to source files
         #[arg(required = true)]
@@ -149,6 +150,10 @@ enum Commands {
         /// PageRank damping factor (default 0.85)
         #[arg(long, default_value = "0.85")]
         damping: f64,
+        /// Disable STREAM-303 Semantic Anchor exemption (anchors drop like
+        /// ordinary low-rank symbols when thresholding)
+        #[arg(long)]
+        no_semantic_anchors: bool,
         /// Worker pool thread count (defaults to SYMBOTREE_PARSER_THREADS
         /// env var, then available CPU parallelism)
         #[arg(long)]
@@ -656,13 +661,16 @@ fn run(cli: Cli) -> Result<()> {
             rank,
             threshold_percentile,
             damping,
+            no_semantic_anchors,
             threads,
         } => {
             // Parse once via the PARSER-103 pool, upsert into the SQLite AST
             // cache, then serialize from the cached tree (STREAM-301: traverse
             // cache, do not re-walk a separate ad-hoc parser). STREAM-302
             // optionally scores the same stream with PageRank and truncates
-            // below a percentile cutoff.
+            // below a percentile cutoff. STREAM-303 discovers PARSER-104 ASG
+            // boundaries across the batch first so cross-language endpoints
+            // are tagged as Semantic Anchors and bypass truncation.
             let config = match threads {
                 Some(n) => WorkerPoolConfig::with_threads(*n),
                 None => WorkerPoolConfig::from_env(),
@@ -687,20 +695,28 @@ fn run(cli: Cli) -> Result<()> {
             let rank_options = RankOptions {
                 damping: *damping,
                 threshold_percentile: *threshold_percentile,
+                exempt_semantic_anchors: !*no_semantic_anchors,
                 ..RankOptions::default()
             };
             rank_options
                 .validate()
                 .map_err(|err| anyhow::anyhow!("{err}"))?;
 
+            // Collect successful parses + masked sources so we can upsert,
+            // map ASG boundaries (when ranking), then stream/rank per file.
+            let mut units: Vec<(String, ParseResult, MaskedSource)> =
+                Vec::with_capacity(paths.len());
             let mut failures = 0usize;
             let mut payloads = Vec::with_capacity(paths.len());
-            let mut total_symbols = 0usize;
-            let mut total_pre_threshold = 0usize;
-
             for (path, result) in paths.iter().zip(parsed_batch) {
-                let parsed = match result {
-                    Ok(parsed) => parsed,
+                match result {
+                    Ok(parsed) => {
+                        let source = std::fs::read_to_string(path)
+                            .with_context(|| format!("reading source file {path}"))?;
+                        let masked = mask_source(&source);
+                        cache.upsert_parse(&parsed)?;
+                        units.push((path.clone(), parsed, masked));
+                    }
                     Err(err) => {
                         failures += 1;
                         payloads.push(serde_json::json!({
@@ -708,18 +724,31 @@ fn run(cli: Cli) -> Result<()> {
                             "ok": false,
                             "error": format!("{err:#}"),
                         }));
-                        continue;
                     }
-                };
+                }
+            }
 
-                // Masked source text enriches Func/Param names without
-                // leaking credentials (CACHE-203 already applied upstream).
-                let source = std::fs::read_to_string(path)
-                    .with_context(|| format!("reading source file {path}"))?;
-                let masked = mask_source(&source);
+            let mut asg_edge_count = 0usize;
+            if apply_rank && rank_options.exempt_semantic_anchors && units.len() >= 2 {
+                let asg_units: Vec<AsgParseUnit> = units
+                    .iter()
+                    .map(|(_, parsed, masked)| AsgParseUnit {
+                        parsed: parsed.clone(),
+                        source: masked.text.clone(),
+                    })
+                    .collect();
+                let mapping = map_cross_language_boundaries(&asg_units);
+                let unit_paths: Vec<String> =
+                    units.iter().map(|(path, _, _)| path.clone()).collect();
+                cache.replace_asg_edges(&unit_paths, &mapping.edges)?;
+                asg_edge_count = cache.asg_edges()?.len();
+            }
 
-                cache.upsert_parse(&parsed)?;
+            let mut total_symbols = 0usize;
+            let mut total_pre_threshold = 0usize;
+            let mut total_anchors = 0usize;
 
+            for (path, _parsed, masked) in &units {
                 if apply_rank {
                     let ranked = serialize_ranked_cached(
                         &cache,
@@ -730,6 +759,7 @@ fn run(cli: Cli) -> Result<()> {
                     )?;
                     total_symbols += ranked.symbols.len();
                     total_pre_threshold += ranked.pre_threshold_count;
+                    total_anchors += ranked.anchor_count;
 
                     if *dense {
                         let stream = ranked.clone().into_symbol_stream();
@@ -743,6 +773,7 @@ fn run(cli: Cli) -> Result<()> {
                             "pre_threshold_count": ranked.pre_threshold_count,
                             "threshold_percentile": ranked.threshold_percentile,
                             "cutoff_score": ranked.cutoff_score,
+                            "anchor_count": ranked.anchor_count,
                             "dense_hex": hex::encode(bytes),
                         }));
                     } else {
@@ -755,6 +786,7 @@ fn run(cli: Cli) -> Result<()> {
                             "pre_threshold_count": ranked.pre_threshold_count,
                             "threshold_percentile": ranked.threshold_percentile,
                             "cutoff_score": ranked.cutoff_score,
+                            "anchor_count": ranked.anchor_count,
                             "symbols": ranked.symbols,
                         }));
                     }
@@ -795,7 +827,10 @@ fn run(cli: Cli) -> Result<()> {
                         "failed": failures,
                         "total_symbols": total_symbols,
                         "total_pre_threshold": total_pre_threshold,
+                        "total_anchors": total_anchors,
+                        "asg_edge_count": asg_edge_count,
                         "ranked": apply_rank,
+                        "semantic_anchors": apply_rank && !*no_semantic_anchors,
                         "threshold_percentile": threshold_percentile,
                         "dense": dense,
                         "results": payloads,
