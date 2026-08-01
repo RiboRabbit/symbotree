@@ -1,6 +1,6 @@
 //! Symbotree unified CLI (CLI-1101).
 //!
-//! Subcommands map to the core pipeline: parse → hash → (future) stream/patch/scan.
+//! Subcommands map to the core pipeline: parse → hash → stream → (future) patch/scan.
 //!
 //! Every subcommand that reads source code goes through the CACHE-203
 //! masking boundary, so nothing this binary prints or persists can contain a
@@ -21,6 +21,7 @@ use symbotree_parser::{
     map_cross_language_boundaries, parse_masked_source, AsgParseUnit, ParserWorkerPool,
     WorkerPoolConfig,
 };
+use symbotree_stream::{encode_dense, serialize_cached, StreamOptions};
 use tracing_subscriber::EnvFilter;
 
 #[derive(Debug, Parser)]
@@ -120,6 +121,22 @@ enum Commands {
         /// Persist ASTs + ASG edges into the SQLite cache
         #[arg(long)]
         cache_write: bool,
+        /// Worker pool thread count (defaults to SYMBOTREE_PARSER_THREADS
+        /// env var, then available CPU parallelism)
+        #[arg(long)]
+        threads: Option<usize>,
+    },
+    /// Flatten cached ASTs into an LLM-readable symbol stream (STREAM-301)
+    Stream {
+        /// Paths to source files
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Include literal markers (still without echoing literal text)
+        #[arg(long)]
+        literals: bool,
+        /// Emit the dense binary encoding as hex instead of the JSON array
+        #[arg(long)]
+        dense: bool,
         /// Worker pool thread count (defaults to SYMBOTREE_PARSER_THREADS
         /// env var, then available CPU parallelism)
         #[arg(long)]
@@ -620,11 +637,133 @@ fn run(cli: Cli) -> Result<()> {
                 anyhow::bail!("{failures} of {} files failed to parse", paths.len());
             }
         }
+        Commands::Stream {
+            files,
+            literals,
+            dense,
+            threads,
+        } => {
+            // Parse once via the PARSER-103 pool, upsert into the SQLite AST
+            // cache, then serialize from the cached tree (STREAM-301: traverse
+            // cache, do not re-walk a separate ad-hoc parser).
+            let config = match threads {
+                Some(n) => WorkerPoolConfig::with_threads(*n),
+                None => WorkerPoolConfig::from_env(),
+            };
+            let pool = ParserWorkerPool::new(config)
+                .context("failed to initialize the CPU parse worker pool")?;
+            let paths: Vec<String> = files
+                .iter()
+                .map(|f| f.to_str().unwrap_or_default().to_string())
+                .collect();
+            let parsed_batch = pool.parse_files_blocking(paths.clone());
+
+            let db = cache_path(&cli);
+            ensure_parent(&db)?;
+            let mut cache = AstCache::open(db.to_str().unwrap_or(".symbotree/cache.db"))?;
+
+            let options = StreamOptions {
+                include_literals: *literals,
+                ..StreamOptions::default()
+            };
+
+            let mut failures = 0usize;
+            let mut payloads = Vec::with_capacity(paths.len());
+            let mut total_symbols = 0usize;
+
+            for (path, result) in paths.iter().zip(parsed_batch) {
+                let parsed = match result {
+                    Ok(parsed) => parsed,
+                    Err(err) => {
+                        failures += 1;
+                        payloads.push(serde_json::json!({
+                            "path": path,
+                            "ok": false,
+                            "error": format!("{err:#}"),
+                        }));
+                        continue;
+                    }
+                };
+
+                // Masked source text enriches Func/Param names without
+                // leaking credentials (CACHE-203 already applied upstream).
+                let source = std::fs::read_to_string(path)
+                    .with_context(|| format!("reading source file {path}"))?;
+                let masked = mask_source(&source);
+
+                cache.upsert_parse(&parsed)?;
+                let stream = serialize_cached(&cache, path, Some(&masked.text), options.clone())?;
+                total_symbols += stream.symbols.len();
+
+                if *dense {
+                    let bytes = encode_dense(&stream);
+                    payloads.push(serde_json::json!({
+                        "path": path,
+                        "ok": true,
+                        "language": stream.language.as_str(),
+                        "source_node_count": stream.source_node_count,
+                        "symbol_count": stream.symbols.len(),
+                        "dense_hex": hex::encode(bytes),
+                    }));
+                } else {
+                    payloads.push(serde_json::json!({
+                        "path": path,
+                        "ok": true,
+                        "language": stream.language.as_str(),
+                        "source_node_count": stream.source_node_count,
+                        "symbol_count": stream.symbols.len(),
+                        "symbols": stream.symbols,
+                    }));
+                }
+            }
+
+            match cli.format {
+                OutputFormat::Json => {
+                    let payload = serde_json::json!({
+                        "cache": db,
+                        "total": paths.len(),
+                        "failed": failures,
+                        "total_symbols": total_symbols,
+                        "dense": dense,
+                        "results": payloads,
+                    });
+                    println!("{}", serde_json::to_string_pretty(&payload)?);
+                }
+                OutputFormat::Text => {
+                    println!(
+                        "streamed {} files into {total_symbols} symbols ({failures} failed)",
+                        paths.len()
+                    );
+                    for payload in &payloads {
+                        if let Some(symbols) = payload.get("symbols").and_then(|v| v.as_array()) {
+                            println!(
+                                "# {}",
+                                payload.get("path").and_then(|v| v.as_str()).unwrap_or("?")
+                            );
+                            for symbol in symbols {
+                                let op = symbol.get("op").and_then(|v| v.as_str()).unwrap_or("?");
+                                let name =
+                                    symbol.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                                if name.is_empty() {
+                                    println!("  {op}");
+                                } else {
+                                    println!("  {op} {name}");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if failures != 0 {
+                anyhow::bail!("{failures} of {} files failed to parse", paths.len());
+            }
+        }
         Commands::Doctor => {
             let payload = serde_json::json!({
                 "name": "symbotree",
                 "version": env!("CARGO_PKG_VERSION"),
-                "phase": "1-foundation + 2-pipeline-baseline",
+                "phase": "1-foundation + 2-pipeline + 3-stream",
                 "components": {
                     "parser": [
                         "python",
@@ -639,6 +778,7 @@ fn run(cli: Cli) -> Result<()> {
                     ],
                     "cache": "sqlite-wal",
                     "asg": "cross-language boundary edges",
+                    "stream": "ast-to-symbol-stream",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "roadmap": "docs/project-files/01-master-plans/EPIC-000-master-execution-roadmap.docx",

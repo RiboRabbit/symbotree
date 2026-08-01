@@ -751,12 +751,14 @@ dependencies = [
  "anyhow",
  "assert_cmd",
  "clap",
+ "hex",
  "predicates",
  "serde",
  "serde_json",
  "symbotree-cache",
  "symbotree-core",
  "symbotree-parser",
+ "symbotree-stream",
  "tempfile",
  "tracing",
  "tracing-subscriber",
@@ -799,6 +801,20 @@ dependencies = [
  "tree-sitter-rust",
  "tree-sitter-sequel",
  "tree-sitter-xml",
+]
+
+[[package]]
+name = "symbotree-stream"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+ "symbotree-cache",
+ "symbotree-core",
+ "symbotree-parser",
+ "tempfile",
+ "thiserror",
 ]
 
 [[package]]
