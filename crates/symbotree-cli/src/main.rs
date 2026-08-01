@@ -226,8 +226,9 @@ enum Commands {
         #[arg(long, default_value = "1.5")]
         temperature: f64,
     },
-    /// Apply SMT-admissible SurgeryIntent locally (DECODER-501): excise /
-    /// inject / replace AST subtrees via H_node localization and local codegen.
+    /// Apply SMT-admissible SurgeryIntent locally (DECODER-501/502): excise /
+    /// inject / replace AST subtrees via H_node localization and local codegen,
+    /// preserving surrounding formatting with strict outside-span fidelity.
     Decode {
         /// Paths to source files
         #[arg(required = true)]
@@ -1424,6 +1425,17 @@ fn run(cli: Cli) -> Result<()> {
                         if let Some(applied) = result.get("applied") {
                             println!("  applied={applied}");
                         }
+                        if let Some(fidelity) = result.get("fidelity") {
+                            let outside = fidelity
+                                .get("outside_identical")
+                                .and_then(|v| v.as_bool())
+                                .unwrap_or(false);
+                            let local = fidelity
+                                .get("diff_local_to_targets")
+                                .and_then(|v| v.as_bool())
+                                .unwrap_or(false);
+                            println!("  fidelity outside_identical={outside} diff_local={local}");
+                        }
                         if let Some(err) = result.get("error").and_then(|v| v.as_str()) {
                             println!("  error={err}");
                         }
@@ -1456,7 +1468,7 @@ fn run(cli: Cli) -> Result<()> {
                     "asg": "cross-language boundary edges",
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
-                    "decoder": "local-ast-surgery-excision-injection",
+                    "decoder": "local-ast-surgery-excision-injection+strict-fidelity",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "roadmap": "docs/project-files/01-master-plans/EPIC-000-master-execution-roadmap.docx",

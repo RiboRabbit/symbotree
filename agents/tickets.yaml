@@ -570,7 +570,35 @@ phases:
         title: Strict Fidelity & Formatting Preservation
         epic: DECODER-500
         priority: 25
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-decoder/src/fidelity.rs,
+            crates/symbotree-decoder/src/surgery.rs,
+            crates/symbotree-decoder/tests/strict_fidelity.rs,
+            crates/symbotree-cli/,
+            samples/intent/legacy_messy.c,
+            python/symbotree_orchestrator/symbotree_orchestrator/fidelity_surgery.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_fidelity_surgery.py,
+          ]
+        notes: >
+          Surgical AST patches now map byte-range + line/column offsets
+          (SourceSpan on SurgeryEdit), interpolate Inject fragments into the
+          original text buffer with indent-aware seamless placement, and
+          assert outside-span identity so surrounding indentation, spacing,
+          and comments stay byte-identical. FidelityReport is attached to
+          SurgeryReport / DecodeReport; unified-diff locality checks ensure
+          only structural-command target lines change. DoD covered by
+          samples/intent/legacy_messy.c (irregular tabs/spaces/block comments):
+          Replace of RawSQLExecution leaves sibling_keep / sibling_also
+          formatting 100% identical via strict string comparison.
+          LangGraph fidelity_surgery async node fans the fixture through
+          concurrent `symbotree decode` subprocesses without blocking the
+          event loop. DECODER-501 excision/injection and ENGINE-401..404 /
+          STREAM-301..303 / PARSER-101..104 / CACHE-201..204 invariants
+          preserved. cargo fmt --check / clippy --workspace --all-targets
+          -D warnings / test --workspace, ruff and pytest all pass.
       - id: DECODER-503
         title: Topological DAG Locking for Concurrent Edits
         epic: DECODER-500

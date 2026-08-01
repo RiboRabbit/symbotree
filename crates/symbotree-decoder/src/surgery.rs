@@ -4,8 +4,15 @@
 //! source buffer, localized by Tree-sitter AST / AstCache \(H_{node}\)
 //! targets. After splicing, the modified buffer is re-parsed to guarantee a
 //! syntactically valid AST — the LLM never authors the replacement text.
+//!
+//! DECODER-502 extends this path with strict fidelity: every splice maps
+//! byte-range + line/column offsets, interpolates fragments without touching
+//! surrounding indentation/comments, and asserts outside-span identity.
 
 use crate::codegen::{emit_injection, emit_replacement};
+use crate::fidelity::{
+    evaluate_fidelity, prepare_injection_fragment, FidelityError, FidelityReport, SourceSpan,
+};
 use crate::intent::validate_structural_intent;
 use crate::localize::{find_by_hash, localize_intents};
 use serde::{Deserialize, Serialize};
@@ -29,6 +36,8 @@ pub enum SurgeryError {
     AdmissionDenied { reason: String },
     #[error("native compile failed: {detail}")]
     CompileFailed { detail: String },
+    #[error("strict fidelity violation: {0}")]
+    Fidelity(#[from] FidelityError),
     #[error("cache error: {0}")]
     Cache(#[from] anyhow::Error),
 }
@@ -40,6 +49,10 @@ pub struct SurgeryEdit {
     pub replacement_kind: Option<String>,
     pub start_byte: usize,
     pub end_byte: usize,
+    pub start_row: usize,
+    pub start_column: usize,
+    pub end_row: usize,
+    pub end_column: usize,
     pub excised_len: usize,
     pub injected_len: usize,
 }
@@ -57,6 +70,8 @@ pub struct SurgeryReport {
     pub reparsed_ok: bool,
     pub node_count_before: usize,
     pub node_count_after: usize,
+    /// DECODER-502: outside-span identity + diff locality verdict.
+    pub fidelity: FidelityReport,
 }
 
 /// In-memory workspace holding source + optional cache handle for localization.
@@ -88,6 +103,9 @@ pub fn apply_surgery_cached(
 }
 
 /// Core in-memory surgery: localize by NodeHash, splice source, re-parse.
+///
+/// Surrounding raw text layout outside each target's byte-range is insulated
+/// (DECODER-502); a fidelity violation aborts before the report is returned.
 pub fn apply_surgery(
     path: &str,
     source: &str,
@@ -104,7 +122,7 @@ pub fn apply_surgery(
         .map_err(|err| SurgeryError::Reparse(err.to_string()))?;
     let node_count_before = parsed.node_count;
 
-    // Build splice plan from current tree hashes.
+    // Build splice plan from current tree hashes + mapped spans.
     let mut plan: Vec<PlannedSplice> = Vec::with_capacity(intents.len());
     for intent in intents {
         let node = find_by_hash(&parsed.root, &intent.target_hash).ok_or_else(|| {
@@ -113,16 +131,15 @@ pub fn apply_surgery(
                 hash: intent.target_hash.0.clone(),
             }
         })?;
-        let start = node.start_byte;
-        let end = node.end_byte;
-        if end < start || end > source.len() {
+        let span = SourceSpan::from_node(node);
+        if span.end_byte < span.start_byte || span.end_byte > source.len() {
             return Err(SurgeryError::TargetMissing {
                 path: path.to_string(),
                 hash: intent.target_hash.0.clone(),
             });
         }
-        let original = &source[start..end];
-        let (op_name, kind, replacement) = match &intent.operation {
+        let original = &source[span.start_byte..span.end_byte];
+        let (op_name, kind, raw_replacement) = match &intent.operation {
             SurgeryOp::Excise => ("excise", None, String::new()),
             SurgeryOp::Inject { replacement_kind } => {
                 let frag = emit_injection(language, replacement_kind)
@@ -135,30 +152,35 @@ pub fn apply_surgery(
                 ("replace", Some(replacement_kind.clone()), frag)
             }
         };
+
+        // DECODER-502: interpolate Inject fragments into the original layout
+        // (indent-aware). Replace/Excise write exactly into the mapped span.
+        let text = match &intent.operation {
+            SurgeryOp::Inject { .. } => {
+                prepare_injection_fragment(source, span.end_byte, &raw_replacement)
+            }
+            _ => raw_replacement,
+        };
+
         plan.push(PlannedSplice {
             target_hash: intent.target_hash.clone(),
             operation: op_name.into(),
             replacement_kind: kind,
-            start_byte: start,
-            end_byte: match &intent.operation {
-                // Inject inserts *after* the target span without removing it.
-                SurgeryOp::Inject { .. } => start, // replaced below
-                _ => end,
-            },
-            // For Inject we keep the original span and append after end.
+            span: span.clone(),
+            // Inject inserts after the target span without removing it.
             insert_at: match &intent.operation {
-                SurgeryOp::Inject { .. } => end,
-                _ => start,
+                SurgeryOp::Inject { .. } => span.end_byte,
+                _ => span.start_byte,
             },
             remove_end: match &intent.operation {
-                SurgeryOp::Inject { .. } => end, // no removal; see apply
-                _ => end,
+                SurgeryOp::Inject { .. } => span.end_byte, // no removal; see apply
+                _ => span.end_byte,
             },
             is_inject: matches!(intent.operation, SurgeryOp::Inject { .. }),
-            text: replacement,
+            text,
             excised_len: match &intent.operation {
                 SurgeryOp::Inject { .. } => 0,
-                _ => end - start,
+                _ => span.len(),
             },
         });
     }
@@ -167,7 +189,7 @@ pub fn apply_surgery(
     plan.sort_by(|a, b| {
         b.insert_at
             .cmp(&a.insert_at)
-            .then(b.start_byte.cmp(&a.start_byte))
+            .then(b.span.start_byte.cmp(&a.span.start_byte))
     });
 
     let mut bytes = source.as_bytes().to_vec();
@@ -175,15 +197,29 @@ pub fn apply_surgery(
     let mut excised = 0usize;
     let mut injected = 0usize;
     let mut replaced = 0usize;
+    // Original-coordinate fidelity records (pre-apply spans).
+    let mut fidelity_edits: Vec<(SourceSpan, usize)> = Vec::with_capacity(plan.len());
 
     for splice in &plan {
         if splice.is_inject {
             let at = splice.insert_at;
             bytes.splice(at..at, splice.text.as_bytes().iter().copied());
             injected += 1;
+            // Inject: outside identity treats the hole as zero-width at end_byte.
+            fidelity_edits.push((
+                SourceSpan {
+                    start_byte: splice.span.end_byte,
+                    end_byte: splice.span.end_byte,
+                    start_row: splice.span.end_row,
+                    start_column: splice.span.end_column,
+                    end_row: splice.span.end_row,
+                    end_column: splice.span.end_column,
+                },
+                splice.text.len(),
+            ));
         } else {
             bytes.splice(
-                splice.start_byte..splice.remove_end,
+                splice.span.start_byte..splice.remove_end,
                 splice.text.as_bytes().iter().copied(),
             );
             if splice.text.is_empty() {
@@ -191,25 +227,39 @@ pub fn apply_surgery(
             } else {
                 replaced += 1;
             }
+            fidelity_edits.push((splice.span.clone(), splice.text.len()));
         }
         edits.push(SurgeryEdit {
             target_hash: splice.target_hash.clone(),
             operation: splice.operation.clone(),
             replacement_kind: splice.replacement_kind.clone(),
-            start_byte: splice.start_byte,
-            end_byte: splice.remove_end,
+            start_byte: splice.span.start_byte,
+            end_byte: splice.span.end_byte,
+            start_row: splice.span.start_row,
+            start_column: splice.span.start_column,
+            end_row: splice.span.end_row,
+            end_column: splice.span.end_column,
             excised_len: splice.excised_len,
             injected_len: splice.text.len(),
         });
         debug!(
             target_hash = %splice.target_hash.as_str(),
             op = %splice.operation,
-            "applied surgical splice"
+            start_byte = splice.span.start_byte,
+            end_byte = splice.span.end_byte,
+            start_row = splice.span.start_row,
+            end_row = splice.span.end_row,
+            "applied surgical splice with mapped span"
         );
     }
 
     let modified_source =
         String::from_utf8(bytes).map_err(|err| SurgeryError::Reparse(err.to_string()))?;
+
+    // DECODER-502 DoD: surrounding formatting must remain 100% identical.
+    // Sort fidelity edits into ascending original order for the checker.
+    fidelity_edits.sort_by_key(|(span, _)| span.start_byte);
+    let fidelity = evaluate_fidelity(path, source, &modified_source, &fidelity_edits)?;
 
     let reparsed = parse_source(path, &modified_source, language)
         .map_err(|err| SurgeryError::Reparse(err.to_string()))?;
@@ -226,6 +276,7 @@ pub fn apply_surgery(
         reparsed_ok: true,
         node_count_before,
         node_count_after: reparsed.node_count,
+        fidelity,
     })
 }
 
@@ -233,9 +284,7 @@ struct PlannedSplice {
     target_hash: NodeHash,
     operation: String,
     replacement_kind: Option<String>,
-    start_byte: usize,
-    #[allow(dead_code)]
-    end_byte: usize,
+    span: SourceSpan,
     insert_at: usize,
     remove_end: usize,
     is_inject: bool,

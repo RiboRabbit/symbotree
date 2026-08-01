@@ -89,6 +89,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Local codegen bypasses the LLM; assert gcc/javac accepts rewritten source",
         "Fan RawSQLExecution→parameterized_query fixtures via async ast_surgery nodes",
     ],
+    "DECODER-502": [
+        "Map excised-node byte-range + line/column offsets; splice only that span",
+        "Interpolate injected nodes into the original text buffer without sibling reformatting",
+        "Assert irregular tabs/spaces/block comments outside the target span stay byte-identical",
+        "Fan poorly-formatted legacy fixtures via async fidelity_surgery LangGraph nodes",
+    ],
     "CLI-1102": [
         "Expose MCP/gRPC daemon (symbotreed) over UNIX socket",
         "Tools: execute_ast_surgery, query_ast_node, run_sast_scan",
