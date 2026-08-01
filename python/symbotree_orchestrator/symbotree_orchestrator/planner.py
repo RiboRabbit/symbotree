@@ -101,6 +101,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Same-ms parent-delete + child-parameter race must not corrupt the tree",
         "Fan concurrent race fixtures via async dag_lock LangGraph nodes",
     ],
+    "DECODER-504": [
+        "Begin an in-memory workspace transaction pinning H_cached AST Arc pointers",
+        "On Stage 4 Deny (Z3 timeout / Cascading Constraint Fallback) abort with O(1) pointer reset",
+        "Never write corrupted / partial edits to durable disk or the SQLite cache",
+        "Fan Stage-4-Deny rollback fixtures via async ast_rollback LangGraph nodes",
+    ],
     "CLI-1102": [
         "Expose MCP/gRPC daemon (symbotreed) over UNIX socket",
         "Tools: execute_ast_surgery, query_ast_node, run_sast_scan",

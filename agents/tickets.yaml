@@ -635,7 +635,38 @@ phases:
         title: O(1) AST Memory Rollback Protocol
         epic: DECODER-500
         priority: 27
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-decoder/src/rollback.rs,
+            crates/symbotree-decoder/src/lib.rs,
+            crates/symbotree-decoder/src/surgery.rs,
+            crates/symbotree-decoder/tests/ast_memory_rollback.rs,
+            crates/symbotree-cli/src/main.rs,
+            samples/intent/rollback_cascade.c,
+            python/symbotree_orchestrator/symbotree_orchestrator/ast_rollback.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_ast_rollback.py,
+          ]
+        notes: >
+          Transactional SurgeryWorkspace pins verified baseline source/AST
+          Arc pointers and per-target H_cached subtree pins from AstCache.
+          Speculative Excise/Inject/Replace mutates only the in-memory working
+          buffer. Stage 4 Deny (ENGINE-403 TimedOut / Cascading Constraint
+          Fallback / smt_timeout) aborts via O(1) Arc pointer reset — no
+          full-file re-parse. Commit is the sole path that may write durable
+          disk or refresh SQLite; Drop of an uncommitted workspace also
+          rolls back. DoD: Z3/OfflineSmt timeout during complex CascadeTarget
+          excision on samples/intent/rollback_cascade.c restores file bytes
+          and SQLite root/content hashes to the pre-surgery baseline in under
+          5ms (pointer_reset=true, reparsed=false). CLI decode --smt-gate
+          attaches rollback telemetry on Stage 4 Deny and gates --write
+          through the transactional path. LangGraph ast_rollback async node
+          fans the ast_memory_rollback suite without blocking the event loop.
+          DECODER-501/502/503 and ENGINE-401..404 / STREAM-301..303 /
+          PARSER-101..104 / CACHE-201..204 invariants preserved.
+          cargo fmt --check / clippy --workspace --all-targets -D warnings /
+          test --workspace, and orchestrator pytest all pass.
       - id: CLI-1101
         title: Symbotree Unified CLI Framework
         epic: CLI-1100
