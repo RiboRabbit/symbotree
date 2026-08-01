@@ -9,6 +9,7 @@ members = [
     "crates/symbotree-decoder",
     "crates/symbotree-cli",
     "crates/symbotree-daemon",
+    "crates/symbotree-instrument",
     "tests/benchmarks",
 ]
 # Include the QA-1202 bench crate so `cargo test --bench` from the workspace

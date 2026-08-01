@@ -4,6 +4,9 @@
 //! - `execute_ast_surgery` → `symbotree patch --intent` / Local AST Surgery
 //! - `query_ast_node` → `symbotree hash` / CACHE-201 node lookup
 //! - `run_sast_scan` → `symbotree scan` / CACHE-202 differential invalidation
+//!
+//! INSTRUMENT-601 adds userspace bpftime probe tools:
+//! - `attach_bpftime_probes` / `list_probe_targets` / `detach_bpftime_probes`
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -140,6 +143,79 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 "required": []
             }),
         },
+        McpTool {
+            name: "attach_bpftime_probes".into(),
+            description: "INSTRUMENT-601: attach rootless bpftime userspace \
+                probes solely to high-risk AST hashes (memory allocation, \
+                database queries, crypto operations). Builds an IP→H_node map \
+                linking binary instruction pointers back to the SQLite AST \
+                cache. Never performs full-binary instrumentation."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "binary": {
+                        "type": "string",
+                        "description": "Compiled binary path to instrument"
+                    },
+                    "sources": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "Source files whose high-risk AST nodes become probe targets"
+                    },
+                    "path": {
+                        "type": "string",
+                        "description": "Single source file (alias for sources=[path])"
+                    },
+                    "pid": {
+                        "type": "integer",
+                        "description": "Optional running PID for bpftime attach"
+                    },
+                    "cache": {
+                        "type": "string",
+                        "description": "Optional SQLite AST cache path"
+                    }
+                },
+                "required": ["binary"]
+            }),
+        },
+        McpTool {
+            name: "list_probe_targets".into(),
+            description: "INSTRUMENT-601: discover high-risk AST probe targets \
+                (and optionally report the live IP→H_node map / attachments) \
+                without attaching probes."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Source file to scan for high-risk AST sites"
+                    },
+                    "include_session": {
+                        "type": "boolean",
+                        "description": "Include live probe session / IP map snapshot",
+                        "default": true
+                    },
+                    "cache": {
+                        "type": "string",
+                        "description": "Optional SQLite AST cache path"
+                    }
+                },
+                "required": []
+            }),
+        },
+        McpTool {
+            name: "detach_bpftime_probes".into(),
+            description: "INSTRUMENT-601: detach all userspace bpftime probes \
+                and clear the IP→H_node map."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {},
+                "required": []
+            }),
+        },
     ]
 }
 
@@ -155,7 +231,8 @@ pub fn initialize_result() -> Value {
             "version": env!("CARGO_PKG_VERSION")
         },
         "instructions": "Symbotree MCP daemon. Authenticate with Bearer token. \
-            Tools: execute_ast_surgery, query_ast_node, run_sast_scan."
+            Tools: execute_ast_surgery, query_ast_node, run_sast_scan, \
+            attach_bpftime_probes, list_probe_targets, detach_bpftime_probes."
     })
 }
 
@@ -169,5 +246,8 @@ mod tests {
         assert!(names.contains(&"execute_ast_surgery".into()));
         assert!(names.contains(&"query_ast_node".into()));
         assert!(names.contains(&"run_sast_scan".into()));
+        assert!(names.contains(&"attach_bpftime_probes".into()));
+        assert!(names.contains(&"list_probe_targets".into()));
+        assert!(names.contains(&"detach_bpftime_probes".into()));
     }
 }

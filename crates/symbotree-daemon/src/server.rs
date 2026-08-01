@@ -6,7 +6,7 @@
 
 use crate::auth::AuthToken;
 use crate::mcp::{initialize_result, mcp_tools};
-use crate::platform::dispatch_tool;
+use crate::platform::dispatch_tool_with_probes;
 use axum::body::Body;
 use axum::extract::State;
 use axum::http::{header, Request, StatusCode};
@@ -20,6 +20,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use symbotree_instrument::ProbeManager;
 use tokio::net::UnixListener;
 use tokio::sync::Semaphore;
 use tower::Service;
@@ -32,6 +33,8 @@ pub struct DaemonState {
     pub active_requests: Arc<AtomicU64>,
     /// Caps in-flight CPU-bound tool handlers so the accept loop never starves.
     pub concurrency: Arc<Semaphore>,
+    /// INSTRUMENT-601: embedded bpftime userspace probe engine + IP→H_node map.
+    pub probes: ProbeManager,
 }
 
 #[derive(Debug, Clone)]
@@ -242,7 +245,9 @@ async fn rpc_handler(State(state): State<DaemonState>, request: Request<Body>) -
 
     let method = rpc.method.clone();
     let params = rpc.params.clone();
-    let result = tokio::task::spawn_blocking(move || handle_rpc_method(&method, params)).await;
+    let probes = state.probes.clone();
+    let result =
+        tokio::task::spawn_blocking(move || handle_rpc_method(&method, params, &probes)).await;
     drop(permit);
     state.active_requests.fetch_sub(1, Ordering::Relaxed);
 
@@ -281,7 +286,7 @@ fn authorize(state: &DaemonState, headers: &axum::http::HeaderMap) -> bool {
     }
 }
 
-fn handle_rpc_method(method: &str, params: Value) -> Result<Value, Value> {
+fn handle_rpc_method(method: &str, params: Value, probes: &ProbeManager) -> Result<Value, Value> {
     match method {
         "initialize" | "mcp/initialize" => Ok(initialize_result()),
         "notifications/initialized" | "ping" => Ok(json!({ "ok": true })),
@@ -294,7 +299,7 @@ fn handle_rpc_method(method: &str, params: Value) -> Result<Value, Value> {
                 .get("arguments")
                 .cloned()
                 .unwrap_or_else(|| json!({}));
-            match dispatch_tool(name, arguments) {
+            match dispatch_tool_with_probes(name, arguments, Some(probes)) {
                 Ok(result) => Ok(json!({
                     "content": [{
                         "type": "text",
@@ -309,9 +314,14 @@ fn handle_rpc_method(method: &str, params: Value) -> Result<Value, Value> {
                 })),
             }
         }
-        "execute_ast_surgery" | "query_ast_node" | "run_sast_scan" => {
+        "execute_ast_surgery"
+        | "query_ast_node"
+        | "run_sast_scan"
+        | "attach_bpftime_probes"
+        | "list_probe_targets"
+        | "detach_bpftime_probes" => {
             // Convenience aliases: method name == tool name.
-            match dispatch_tool(method, params) {
+            match dispatch_tool_with_probes(method, params, Some(probes)) {
                 Ok(result) => Ok(result),
                 Err(err) => Err(json!({
                     "code": -32000,
@@ -351,6 +361,7 @@ pub async fn serve_unix(config: DaemonConfig) -> anyhow::Result<()> {
         socket_path: config.socket_path.clone(),
         active_requests: Arc::new(AtomicU64::new(0)),
         concurrency: Arc::new(Semaphore::new(config.max_concurrent.max(1))),
+        probes: ProbeManager::new(),
     };
     let router = app(state);
     tracing::info!(socket = %config.socket_path.display(), "symbotreed listening");
@@ -398,6 +409,7 @@ mod tests {
             socket_path: PathBuf::from("/tmp/unused.sock"),
             active_requests: Arc::new(AtomicU64::new(0)),
             concurrency: Arc::new(Semaphore::new(4)),
+            probes: ProbeManager::new(),
         };
         let app = app(state);
         let response = app

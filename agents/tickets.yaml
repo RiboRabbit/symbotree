@@ -769,7 +769,38 @@ phases:
         title: bpftime User-Space Probe Integration
         epic: INSTRUMENT-600
         priority: 31
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-instrument/,
+            crates/symbotree-daemon/,
+            samples/instrument/,
+            tests/benchmarks/benches/bpftime_overhead.rs,
+            tests/benchmarks/tests/bpftime_smoke.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/bpftime_probe.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_bpftime_probe.py,
+            third_party/README.md,
+          ]
+        notes: >
+          New symbotree-instrument crate embeds a rootless userspace
+          bpftime-compatible probe engine in symbotreed (ProbeManager).
+          High-risk AST discovery targets memory allocation, database
+          query, and crypto sites only; full-binary instrumentation is
+          refused. An IP→H_node map links resolved ELF/PLT addresses back
+          to CACHE-201 SQLite structural hashes. MCP tools:
+          attach_bpftime_probes / list_probe_targets / detach_bpftime_probes.
+          When SETUP-004 bpftime CLI is absent the in-process userspace
+          backend still attaches without sudo. Benchmark suite
+          (cargo test --bench bpftime_overhead) compares baseline vs
+          selective bpftime vs simulated kernel uprobes and asserts
+          insignificant degradation. Fixture: samples/instrument/risk_sites.cpp.
+          LangGraph bpftime_probe async node fans attach/bench/daemon MCP
+          checks without blocking the event loop. DECODER-501..504 /
+          ENGINE-401..404 / STREAM-301..303 / PARSER-101..104 /
+          CACHE-201..204 / CLI-1101 / CLI-1102 / QA-1202 invariants
+          preserved. cargo fmt --check / clippy --workspace --all-targets
+          -D warnings / test --workspace, and orchestrator pytest all pass.
       - id: INSTRUMENT-603
         title: Automated USDT Probe Injection for JIT Runtimes
         epic: INSTRUMENT-600

@@ -990,6 +990,7 @@ dependencies = [
  "symbotree-cache",
  "symbotree-core",
  "symbotree-decoder",
+ "symbotree-instrument",
  "symbotree-parser",
  "tempfile",
 ]
@@ -1067,6 +1068,7 @@ dependencies = [
  "symbotree-core",
  "symbotree-decoder",
  "symbotree-engine",
+ "symbotree-instrument",
  "symbotree-parser",
  "symbotree-stream",
  "tempfile",
@@ -1107,6 +1109,26 @@ dependencies = [
  "symbotree-stream",
  "tempfile",
  "thiserror",
+]
+
+[[package]]
+name = "symbotree-instrument"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "assert_cmd",
+ "hex",
+ "predicates",
+ "serde",
+ "serde_json",
+ "sha2",
+ "symbotree-cache",
+ "symbotree-core",
+ "symbotree-parser",
+ "symbotree-stream",
+ "tempfile",
+ "thiserror",
+ "tracing",
 ]
 
 [[package]]

@@ -4,6 +4,9 @@
 //! the clap binary: they call decoder / cache / parser / stream / engine
 //! directly so DECODER admission + O(1) rollback and ENGINE gatekeeping stay
 //! intact.
+//!
+//! INSTRUMENT-601 handlers attach selective bpftime userspace probes through
+//! the shared [`ProbeManager`] embedded in the daemon.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -15,6 +18,7 @@ use symbotree_decoder::{
     parse_intent_batch_str, DecodeRequest, NativeCompiler,
 };
 use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
+use symbotree_instrument::ProbeManager;
 use symbotree_parser::{parse_masked_source, ParserWorkerPool, WorkerPoolConfig};
 use symbotree_stream::{serialize_ranked_cached, RankOptions, StreamOptions};
 use thiserror::Error;
@@ -86,6 +90,36 @@ pub struct RunSastScanRequest {
     #[serde(default)]
     pub cache: Option<String>,
 }
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct AttachBpftimeProbesRequest {
+    pub binary: String,
+    #[serde(default)]
+    pub sources: Vec<String>,
+    #[serde(default)]
+    pub path: Option<String>,
+    #[serde(default)]
+    pub pid: Option<u32>,
+    #[serde(default)]
+    pub cache: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ListProbeTargetsRequest {
+    #[serde(default)]
+    pub path: Option<String>,
+    #[serde(default = "default_true")]
+    pub include_session: bool,
+    #[serde(default)]
+    pub cache: Option<String>,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct DetachBpftimeProbesRequest {}
 
 #[derive(Debug, Clone, Serialize)]
 struct QueryHit {
@@ -506,8 +540,108 @@ pub fn run_sast_scan(req: RunSastScanRequest) -> Result<Value, PlatformError> {
     }))
 }
 
-/// Dispatch an MCP tool name + JSON arguments.
+/// INSTRUMENT-601: attach selective bpftime userspace probes.
+pub fn attach_bpftime_probes(
+    probes: &ProbeManager,
+    req: AttachBpftimeProbesRequest,
+) -> Result<Value, PlatformError> {
+    let mut sources = req.sources;
+    if let Some(path) = req.path {
+        if !path.is_empty() && !sources.iter().any(|p| p == &path) {
+            sources.push(path);
+        }
+    }
+    if sources.is_empty() {
+        return Err(PlatformError::msg(
+            "attach_bpftime_probes requires `path` or non-empty `sources`",
+        ));
+    }
+    let binary = PathBuf::from(&req.binary);
+    if !binary.is_file() {
+        return Err(PlatformError::msg(format!(
+            "binary not found: {}",
+            binary.display()
+        )));
+    }
+
+    let mut cache = open_cache(req.cache.as_deref())?;
+    let source_paths: Vec<PathBuf> = sources.iter().map(PathBuf::from).collect();
+    let result = probes
+        .attach_for_sources(&mut cache, &source_paths, &binary, req.pid)
+        .map_err(PlatformError::msg)?;
+
+    Ok(json!({
+        "ok": result.ok,
+        "tool": "attach_bpftime_probes",
+        "backend": result.backend,
+        "rootless": result.rootless,
+        "attachment_count": result.attachments.len(),
+        "designated_hashes": result.designated_hashes,
+        "ip_map_size": result.ip_map_size,
+        "skipped_symbol_count": result.skipped_symbol_count,
+        "attachments": result.attachments,
+        "message": result.message,
+        "full_binary_avoided": result.skipped_symbol_count > 0,
+    }))
+}
+
+/// INSTRUMENT-601: list high-risk AST targets and/or the live probe session.
+pub fn list_probe_targets(
+    probes: &ProbeManager,
+    req: ListProbeTargetsRequest,
+) -> Result<Value, PlatformError> {
+    let mut body = json!({
+        "ok": true,
+        "tool": "list_probe_targets",
+    });
+
+    if let Some(path) = req.path.as_deref().filter(|p| !p.is_empty()) {
+        let mut cache = open_cache(req.cache.as_deref())?;
+        let discovery = probes
+            .discover(&mut cache, Path::new(path))
+            .map_err(PlatformError::msg)?;
+        body["path"] = json!(path);
+        body["nodes_inspected"] = json!(discovery.nodes_inspected);
+        body["target_count"] = json!(discovery.targets.len());
+        body["selective"] = json!(discovery.is_selective());
+        body["designated_hashes"] = json!(discovery.designated_hashes);
+        body["targets"] = serde_json::to_value(&discovery.targets)?;
+    }
+
+    if req.include_session {
+        let snap = probes.snapshot();
+        body["session"] = serde_json::to_value(&snap)?;
+    }
+
+    Ok(body)
+}
+
+/// INSTRUMENT-601: detach all userspace probes.
+pub fn detach_bpftime_probes(
+    probes: &ProbeManager,
+    _req: DetachBpftimeProbesRequest,
+) -> Result<Value, PlatformError> {
+    let result = probes.detach_all().map_err(PlatformError::msg)?;
+    Ok(json!({
+        "ok": result.ok,
+        "tool": "detach_bpftime_probes",
+        "detached": result.detached,
+        "remaining": result.remaining,
+        "ip_map_size": probes.ip_map().len(),
+    }))
+}
+
+/// Dispatch an MCP tool name + JSON arguments (stateless CLI-1101 tools).
 pub fn dispatch_tool(name: &str, arguments: Value) -> Result<Value, PlatformError> {
+    dispatch_tool_with_probes(name, arguments, None)
+}
+
+/// Dispatch with an optional shared [`ProbeManager`] for INSTRUMENT-601 tools.
+pub fn dispatch_tool_with_probes(
+    name: &str,
+    arguments: Value,
+    probes: Option<&ProbeManager>,
+) -> Result<Value, PlatformError> {
     match name {
         "execute_ast_surgery" => {
             let req: ExecuteAstSurgeryRequest = serde_json::from_value(arguments)?;
@@ -520,6 +654,27 @@ pub fn dispatch_tool(name: &str, arguments: Value) -> Result<Value, PlatformErro
         "run_sast_scan" => {
             let req: RunSastScanRequest = serde_json::from_value(arguments)?;
             run_sast_scan(req)
+        }
+        "attach_bpftime_probes" => {
+            let probes = probes.ok_or_else(|| {
+                PlatformError::msg("attach_bpftime_probes requires daemon ProbeManager")
+            })?;
+            let req: AttachBpftimeProbesRequest = serde_json::from_value(arguments)?;
+            attach_bpftime_probes(probes, req)
+        }
+        "list_probe_targets" => {
+            let probes = probes.ok_or_else(|| {
+                PlatformError::msg("list_probe_targets requires daemon ProbeManager")
+            })?;
+            let req: ListProbeTargetsRequest = serde_json::from_value(arguments)?;
+            list_probe_targets(probes, req)
+        }
+        "detach_bpftime_probes" => {
+            let probes = probes.ok_or_else(|| {
+                PlatformError::msg("detach_bpftime_probes requires daemon ProbeManager")
+            })?;
+            let req: DetachBpftimeProbesRequest = serde_json::from_value(arguments)?;
+            detach_bpftime_probes(probes, req)
         }
         other => Err(PlatformError::msg(format!("unknown tool: {other}"))),
     }

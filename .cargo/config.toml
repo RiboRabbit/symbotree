@@ -3,6 +3,10 @@
 # QA-1202: Cargo 1.97's `--bench` flag requires a target name, so the DoD
 # entrypoint is `cargo test --bench agentic_eval` (alias: `cargo test-bench`).
 # `cargo test --benches` also runs the evaluation suite.
+#
+# INSTRUMENT-601: `cargo test --bench bpftime_overhead` (alias:
+# `cargo test-bpftime`).
 
 [alias]
 test-bench = "test --bench agentic_eval"
+test-bpftime = "test --bench bpftime_overhead"
