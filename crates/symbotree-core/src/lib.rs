@@ -3,11 +3,18 @@
 //! Architecture baseline: SPEC-SYMBOTREE-2026-V2-MASTER
 
 pub mod hash;
+pub mod mask;
+pub mod vault;
 
 pub use hash::{
     content_hash, content_hash_of, is_formatting_only_kind, leaf_text, rehash_node, rehash_subtree,
     structural_hash, structural_hash_of,
 };
+pub use mask::{
+    audit_payload, mask_source, mask_token, AuditFinding, MaskPolicy, MaskedSource, SecretKind,
+    MASK_PREFIX,
+};
+pub use vault::{SecretVault, VaultError};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -115,7 +122,31 @@ pub struct AstNode {
     pub content_hash: NodeHash,
 }
 
+/// A credential that was replaced by a structural mask at the parser
+/// boundary (CACHE-203).
+///
+/// Carries the mask, the *kind* of credential it stood for, and where it
+/// sits in the masked source -- never the plaintext, which lives only in
+/// the local encrypted [`vault`]. Downstream stages (the SQLite
+/// `redactions` table, DECODER-500's surgery pass) key on the mask.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Redaction {
+    /// Structural mask, e.g. `#CRED_a7f9b2`.
+    pub mask: String,
+    /// [`mask::SecretKind`] that matched, as a stable string.
+    pub kind: String,
+    /// Byte span of the mask **in the masked source**.
+    pub start_byte: usize,
+    pub end_byte: usize,
+    /// Innermost AST node containing the mask, once the tree is built.
+    pub node_id: Option<u64>,
+}
+
 /// Parsed source unit produced by the Tree-sitter frontend.
+///
+/// Everything here is derived from *masked* source: `root`'s spans and
+/// hashes, and `source_hash`, all describe the text after CACHE-203
+/// masking, so no field can carry a credential out of the process.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ParseResult {
     pub path: String,
@@ -123,6 +154,10 @@ pub struct ParseResult {
     pub root: AstNode,
     pub node_count: usize,
     pub source_hash: NodeHash,
+    /// Masks applied to this file, in source order. Empty for payloads
+    /// written before CACHE-203.
+    #[serde(default)]
+    pub redactions: Vec<Redaction>,
 }
 
 /// Structural surgery intent emitted by the neuro-symbolic engine.
