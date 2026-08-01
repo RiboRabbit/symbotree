@@ -164,7 +164,8 @@ enum Commands {
     },
     /// Route a thresholded symbol stream into abstract SurgeryIntent values
     /// (ENGINE-401). Never regenerates raw syntax. Optional `--smt-gate`
-    /// enables ENGINE-402 Z3 structural gatekeeping on CPU threads.
+    /// enables ENGINE-402 Z3 structural gatekeeping on CPU threads. Optional
+    /// `--constrained-decoding` enables ENGINE-404 logit masking.
     Intent {
         /// Paths to source files
         #[arg(required = true)]
@@ -200,6 +201,14 @@ enum Commands {
         /// risk_check node after routing so Z3 must reject the batch.
         #[arg(long)]
         inject_risk_bypass: bool,
+        /// ENGINE-404: force SurgeryIntent schema compliance via constrained
+        /// decoding and logit masking (Outlines/Guidance-style).
+        #[arg(long)]
+        constrained_decoding: bool,
+        /// Inference temperature for constrained decoding (default 1.5 —
+        /// hallucination-inducing stress temperature for ENGINE-404 DoD).
+        #[arg(long, default_value = "1.5")]
+        temperature: f64,
     },
     /// Show platform / toolchain status
     Doctor,
@@ -947,10 +956,13 @@ fn run(cli: Cli) -> Result<()> {
             smt_gate,
             smt_threads,
             inject_risk_bypass,
+            constrained_decoding,
+            temperature,
         } => {
             // ENGINE-401: parse → rank/threshold (STREAM-302/303) → structural
-            // SurgeryIntent routing. Optional ENGINE-402 SMT gatekeeping runs
-            // on CPU threads after routing (asynchronous to GPU attention).
+            // SurgeryIntent routing. Optional ENGINE-404 constrained decoding
+            // applies logit masking at the generation layer. Optional
+            // ENGINE-402 SMT gatekeeping runs on CPU threads after routing.
             let config = match threads {
                 Some(n) => WorkerPoolConfig::with_threads(*n),
                 None => WorkerPoolConfig::from_env(),
@@ -1021,6 +1033,8 @@ fn run(cli: Cli) -> Result<()> {
                 smt_gate: *smt_gate || *inject_risk_bypass,
                 smt_threads: *smt_threads,
                 inject_risk_bypass: *inject_risk_bypass,
+                constrained_decoding: *constrained_decoding,
+                temperature: *temperature,
                 ..EngineOptions::default()
             };
 
@@ -1029,6 +1043,9 @@ fn run(cli: Cli) -> Result<()> {
             let mut peak_vram = 0u64;
             let mut smt_rejected = 0usize;
             let mut decoder_admitted_total = 0usize;
+            let mut schema_compliant_total = 0usize;
+            let mut constrained_runs = 0usize;
+            let mut any_emitted_syntax = false;
 
             for (path, _parsed, masked) in &units {
                 let ranked = serialize_ranked_cached(
@@ -1052,6 +1069,14 @@ fn run(cli: Cli) -> Result<()> {
                     let report = engine.route_intents(&ranked, &[])?;
                     peak_vram = peak_vram.max(report.vram.peak_bytes);
                     total_intents += report.intents.len();
+                    any_emitted_syntax = any_emitted_syntax || report.emitted_syntax;
+                    if let Some(cd) = report.constrained.as_ref() {
+                        constrained_runs = constrained_runs.saturating_add(1);
+                        if cd.schema_compliant && !cd.emitted_syntax {
+                            schema_compliant_total =
+                                schema_compliant_total.saturating_add(cd.intents.len());
+                        }
+                    }
                     if let Some(gate) = report.gatekeeping.as_ref() {
                         if gate.verdict != GateVerdict::Approved || !gate.decoder_admitted {
                             smt_rejected = smt_rejected.saturating_add(1);
@@ -1076,11 +1101,15 @@ fn run(cli: Cli) -> Result<()> {
                         "threshold_percentile": threshold_percentile,
                         "total_intents": total_intents,
                         "peak_vram_bytes": peak_vram,
-                        "emitted_syntax": false,
+                        "emitted_syntax": any_emitted_syntax,
                         "smt_gate": *smt_gate || *inject_risk_bypass,
                         "inject_risk_bypass": *inject_risk_bypass,
                         "smt_rejected": smt_rejected,
                         "decoder_admitted_intents": decoder_admitted_total,
+                        "constrained_decoding": *constrained_decoding,
+                        "temperature": temperature,
+                        "constrained_runs": constrained_runs,
+                        "schema_compliant_intents": schema_compliant_total,
                         "results": reports,
                     });
                     println!("{}", serde_json::to_string_pretty(&payload)?);
@@ -1149,7 +1178,7 @@ fn run(cli: Cli) -> Result<()> {
                     "cache": "sqlite-wal",
                     "asg": "cross-language boundary edges",
                     "stream": "ast-to-symbol-stream",
-                    "engine": "structural-intent-routing+z3-smt-gatekeeping",
+                    "engine": "structural-intent-routing+z3-smt-gatekeeping+constrained-decoding",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "roadmap": "docs/project-files/01-master-plans/EPIC-000-master-execution-roadmap.docx",

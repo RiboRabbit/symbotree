@@ -468,7 +468,36 @@ phases:
         title: Constrained Decoding & Logit Masking
         epic: ENGINE-400
         priority: 22
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-engine/src/constrained/,
+            crates/symbotree-engine/tests/constrained_decoding.rs,
+            crates/symbotree-cli/,
+            samples/intent/,
+            python/symbotree_orchestrator/symbotree_orchestrator/constrained_decode.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_constrained_decode.py,
+          ]
+        notes: >
+          Outlines/Guidance-style constrained decoding sits at the ENGINE-401
+          generation/routing layer before SurgeryIntent emission. A schema
+          automaton maps the LLM token distribution onto the Protocol Buffer /
+          structural SurgeryIntent contract (Excise / Inject / Replace against
+          NodeHash only). Logit masking forces invalid structural tokens
+          (Markdown fences, raw C/C++ syntax, prose) to absolute zero
+          probability during the neural attention/generation pass. The
+          mockable HallucinatingSampler intentionally biases raw logits toward
+          hallucinations so CI can stress-test the mask offline at T = 1.5
+          without a GPU runtime. DoD: 64-seed high-temperature stress on
+          samples/intent/hallucinate.cpp yields 100% schema-compliant
+          structural commands with zero malformed JSON / Markdown / syntax
+          artifacts. CLI: `symbotree intent --constrained-decoding
+          [--temperature 1.5]`. LangGraph constrained_decode async node fans
+          fixtures without blocking the event loop. ENGINE-401/402/STREAM-*
+          invariants preserved. cargo fmt --check / clippy --workspace
+          --all-targets -D warnings / test --workspace, and orchestrator
+          pytest all pass.
       - id: ENGINE-403
         title: Bounded Model Checking (BMC) & Time Budgeting
         epic: ENGINE-400

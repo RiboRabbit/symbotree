@@ -19,6 +19,10 @@ from symbotree_orchestrator.asg_map import (
     map_asg_concurrently,
 )
 from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
+from symbotree_orchestrator.constrained_decode import (
+    CONSTRAINED_FIXTURE_FILES,
+    constrained_decode_concurrently,
+)
 from symbotree_orchestrator.differential_scan import (
     CACHE_SCAN_FIXTURE_FILES,
     scan_files_concurrently,
@@ -77,6 +81,10 @@ INTENT_ROUTE_TICKETS = {"ENGINE-401"}
 #: Tickets whose apply-mode execution should Z3-gate SurgeryIntents on CPU
 #: threads (ENGINE-402), covering accept + risk-bypass reject paths.
 SMT_GATEKEEP_TICKETS = {"ENGINE-402"}
+
+#: Tickets whose apply-mode execution should stress constrained decoding +
+#: logit masking at T=1.5 (ENGINE-404).
+CONSTRAINED_DECODE_TICKETS = {"ENGINE-404"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -617,6 +625,52 @@ async def smt_gatekeep_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def constrained_decode_node(state: OrchestratorState) -> dict[str, Any]:
+    """Constrained decoding + logit masking at T=1.5 (ENGINE-404).
+
+    Apply-mode verification fans high-temperature hallucination fixtures
+    through concurrently awaited
+    `symbotree intent --constrained-decoding --temperature 1.5` subprocesses.
+    The LangGraph event loop stays free while the Rust engine masks invalid
+    structural tokens to absolute zero probability. No-ops for other tickets
+    / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in CONSTRAINED_DECODE_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped constrained decoding for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await constrained_decode_concurrently(root, CONSTRAINED_FIXTURE_FILES)
+    execution = dict(state.get("execution") or {})
+    execution["constrained_decode"] = result
+    skipped = bool(result.get("skipped"))
+    structural_ok = bool(
+        result.get("schema_ok")
+        and not result.get("syntax_leaked")
+        and result.get("hallucination_logits_present")
+    )
+    if not (skipped or (result.get("ok") and structural_ok)):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Constrained-decoded {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent chunks: ok={result.get('ok')} "
+                f"schema_ok={result.get('schema_ok')} "
+                f"T={result.get('temperature')} "
+                f"compliant={result.get('schema_compliant_intents')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -648,6 +702,7 @@ def build_orchestrator_graph():
     graph.add_node("anchor_stream", anchor_stream_node)
     graph.add_node("intent_route", intent_route_node)
     graph.add_node("smt_gatekeep", smt_gatekeep_node)
+    graph.add_node("constrained_decode", constrained_decode_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -668,7 +723,8 @@ def build_orchestrator_graph():
     graph.add_edge("rank_stream", "anchor_stream")
     graph.add_edge("anchor_stream", "intent_route")
     graph.add_edge("intent_route", "smt_gatekeep")
-    graph.add_edge("smt_gatekeep", "verify_ticket")
+    graph.add_edge("smt_gatekeep", "constrained_decode")
+    graph.add_edge("constrained_decode", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -712,10 +768,11 @@ def run_orchestrator(
     `differential_scan`, CACHE-202; `leak_audit`, CACHE-203; `mvcc_stress`,
     CACHE-204; `asg_map`, PARSER-104; `symbol_stream`, STREAM-301;
     `rank_stream`, STREAM-302; `anchor_stream`, STREAM-303; `intent_route`,
-    ENGINE-401; `smt_gatekeep`, ENGINE-402) that await subprocesses without
-    blocking the event loop, so the graph must be driven via `ainvoke`.
-    This wrapper preserves the existing synchronous call signature for
-    callers (CLI, tests) that don't run their own event loop.
+    ENGINE-401; `smt_gatekeep`, ENGINE-402; `constrained_decode`, ENGINE-404)
+    that await subprocesses without blocking the event loop, so the graph
+    must be driven via `ainvoke`. This wrapper preserves the existing
+    synchronous call signature for callers (CLI, tests) that don't run
+    their own event loop.
     """
     return asyncio.run(
         run_orchestrator_async(

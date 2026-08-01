@@ -711,6 +711,62 @@ fn intent_inject_risk_bypass_is_smt_rejected() {
 }
 
 #[test]
+fn intent_constrained_decoding_at_high_temperature_is_schema_compliant() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("constrained.db");
+    let file = root.join("samples/intent/hallucinate.cpp");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let output = cmd
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "--format",
+            "json",
+            "intent",
+            "--backend",
+            "mock",
+            "--constrained-decoding",
+            "--temperature",
+            "1.5",
+            "--threshold-percentile",
+            "40",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["constrained_decoding"], serde_json::json!(true));
+    assert_eq!(report["temperature"], serde_json::json!(1.5));
+    assert_eq!(report["emitted_syntax"], serde_json::json!(false));
+    assert!(report["schema_compliant_intents"].as_u64().unwrap() >= 1);
+    assert!(report["constrained_runs"].as_u64().unwrap() >= 1);
+    let constrained = &report["results"][0]["constrained"];
+    assert_eq!(constrained["schema_compliant"], serde_json::json!(true));
+    assert_eq!(constrained["emitted_syntax"], serde_json::json!(false));
+    assert_eq!(constrained["temperature"], serde_json::json!(1.5));
+    assert!(constrained["hallucination_logits_present"]
+        .as_bool()
+        .unwrap());
+    assert!(constrained["hallucination_tokens_zeroed"].as_u64().unwrap() > 0);
+    let json = constrained["generated_json"].as_str().unwrap();
+    assert!(!json.contains("```"));
+    assert!(!json.contains("strcpy(dst"));
+    assert!(!json.contains("int main"));
+    let intents = report["results"][0]["intents"].as_array().unwrap();
+    assert!(!intents.is_empty());
+    for intent in intents {
+        assert!(intent.get("target_hash").and_then(|v| v.as_str()).is_some());
+    }
+}
+
+#[test]
 fn asg_maps_go_handler_to_cpp_memory_pointer() {
     let root = workspace_root();
     let cache = tempfile::tempdir().unwrap();
