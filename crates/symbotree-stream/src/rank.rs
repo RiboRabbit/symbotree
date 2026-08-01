@@ -1,4 +1,5 @@
-//! PageRank graph centrality scoring + dynamic thresholding (STREAM-302).
+//! PageRank graph centrality scoring + dynamic thresholding (STREAM-302)
+//! with Semantic Anchor exemption (STREAM-303).
 //!
 //! Structural load-bearing nodes are identified by running PageRank over a
 //! directed dependency graph built from:
@@ -11,10 +12,15 @@
 //!
 //! Scores attach to STREAM-301 [`StreamSymbol`]s by `node_id`. A percentile
 //! cutoff then truncates low-rank symbols before the payload reaches the LLM.
+//! STREAM-303 **Semantic Anchors** (cross-language boundaries, memory
+//! allocations, risk checks) receive an infinite-equivalent weight and bypass
+//! truncation regardless of their raw PageRank score.
+//!
 //! Punctuation omission and signature / control-flow retention remain the
 //! responsibility of STREAM-301 serialization; this module only scores and
 //! filters an already-dense stream.
 
+use crate::anchor::{SemanticAnchorKind, SemanticAnchorSet, SEMANTIC_ANCHOR_SCORE};
 use crate::classify::{classify_kind, IntentOp};
 use crate::serialize::{
     serialize_ast, serialize_cached, StreamError, StreamOptions, StreamSymbol, SymbolStream,
@@ -42,7 +48,12 @@ pub struct RankOptions {
     pub include_asg_edges: bool,
     /// Drop symbols whose score is strictly below this percentile (0..=100).
     /// `None` keeps every symbol and only attaches scores.
+    /// Semantic Anchors (STREAM-303) bypass this cutoff when
+    /// [`Self::exempt_semantic_anchors`] is set.
     pub threshold_percentile: Option<f64>,
+    /// Tag cross-language / memory / risk nodes as Semantic Anchors and keep
+    /// them through thresholding (STREAM-303). Default: enabled.
+    pub exempt_semantic_anchors: bool,
 }
 
 impl Default for RankOptions {
@@ -55,6 +66,7 @@ impl Default for RankOptions {
             include_call_edges: true,
             include_asg_edges: true,
             threshold_percentile: None,
+            exempt_semantic_anchors: true,
         }
     }
 }
@@ -64,13 +76,23 @@ impl Default for RankOptions {
 pub struct RankedSymbol {
     #[serde(flatten)]
     pub symbol: StreamSymbol,
-    /// PageRank score in `[0, 1]` (normalized over the graph).
+    /// PageRank score in `[0, 1]` (normalized over the graph), or
+    /// [`SEMANTIC_ANCHOR_SCORE`] when the symbol is a Semantic Anchor.
     pub score: f64,
+    /// STREAM-303: node is immune to percentile truncation.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_anchor: bool,
+    /// Why this symbol was tagged as a Semantic Anchor, when applicable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchor_kind: Option<SemanticAnchorKind>,
 }
 
 impl PartialEq for RankedSymbol {
     fn eq(&self, other: &Self) -> bool {
-        self.symbol == other.symbol && (self.score - other.score).abs() < 1e-12
+        self.symbol == other.symbol
+            && self.is_anchor == other.is_anchor
+            && self.anchor_kind == other.anchor_kind
+            && (self.score - other.score).abs() < 1e-12
     }
 }
 
@@ -89,6 +111,9 @@ pub struct RankedSymbolStream {
     pub cutoff_score: Option<f64>,
     /// Symbol count before thresholding (density / compression metric).
     pub pre_threshold_count: usize,
+    /// Count of STREAM-303 Semantic Anchors retained in [`Self::symbols`].
+    #[serde(default)]
+    pub anchor_count: usize,
 }
 
 impl RankedSymbolStream {
@@ -377,10 +402,26 @@ pub fn percentile_cutoff(scores: &[f64], percentile: f64) -> f64 {
 }
 
 /// Attach PageRank scores to an existing STREAM-301 stream and optionally threshold.
+///
+/// When `asg_edges` is `None`, Semantic Anchor discovery still runs over stream
+/// heuristics (memory / risk / ASG markers) but cannot see cross-language
+/// endpoints. Prefer [`rank_symbol_stream_with_asg`] / the cached helpers when
+/// PARSER-104 edges are available.
 pub fn rank_symbol_stream(
     stream: &SymbolStream,
     graph: &StructuralGraph,
     options: &RankOptions,
+) -> RankedSymbolStream {
+    rank_symbol_stream_with_asg(stream, graph, options, &[])
+}
+
+/// Like [`rank_symbol_stream`], but tags cross-language ASG endpoints as
+/// Semantic Anchors (STREAM-303) before applying the percentile cutoff.
+pub fn rank_symbol_stream_with_asg(
+    stream: &SymbolStream,
+    graph: &StructuralGraph,
+    options: &RankOptions,
+    asg_edges: &[CachedAsgEdge],
 ) -> RankedSymbolStream {
     let scores = pagerank(graph, options);
     // Missing graph nodes (e.g. synthetic ASG anchors) get the teleport floor.
@@ -390,24 +431,55 @@ pub fn rank_symbol_stream(
         (1.0 - options.damping.clamp(0.0, 1.0)) / graph.node_count() as f64
     };
 
+    let anchors = if options.exempt_semantic_anchors {
+        SemanticAnchorSet::discover(&stream.path, &stream.symbols, asg_edges)
+    } else {
+        SemanticAnchorSet::new()
+    };
+
     let mut ranked: Vec<RankedSymbol> = stream
         .symbols
         .iter()
-        .map(|symbol| RankedSymbol {
-            symbol: symbol.clone(),
-            score: scores.get(&symbol.node_id).copied().unwrap_or(floor),
+        .map(|symbol| {
+            let raw = scores.get(&symbol.node_id).copied().unwrap_or(floor);
+            let kind = anchors.kind_of(symbol.node_id);
+            let is_anchor = kind.is_some();
+            RankedSymbol {
+                symbol: symbol.clone(),
+                // Infinite-equivalent weight so anchors dominate percentile
+                // math if ever mixed in, and remain obviously critical in JSON.
+                score: if is_anchor {
+                    SEMANTIC_ANCHOR_SCORE
+                } else {
+                    raw
+                },
+                is_anchor,
+                anchor_kind: kind,
+            }
         })
         .collect();
 
     let pre_threshold_count = ranked.len();
     let (cutoff_score, threshold_percentile) = if let Some(pct) = options.threshold_percentile {
-        let values: Vec<f64> = ranked.iter().map(|s| s.score).collect();
-        let cutoff = percentile_cutoff(&values, pct);
-        ranked.retain(|s| s.score + f64::EPSILON >= cutoff);
+        // Percentile is computed over non-anchor scores only so infinite
+        // anchor weights never push the cutoff above every ordinary node.
+        let values: Vec<f64> = ranked
+            .iter()
+            .filter(|s| !s.is_anchor)
+            .map(|s| s.score)
+            .collect();
+        let cutoff = if values.is_empty() {
+            0.0
+        } else {
+            percentile_cutoff(&values, pct)
+        };
+        ranked.retain(|s| s.is_anchor || s.score + f64::EPSILON >= cutoff);
         (Some(cutoff), Some(pct))
     } else {
         (None, None)
     };
+
+    let anchor_count = ranked.iter().filter(|s| s.is_anchor).count();
 
     RankedSymbolStream {
         path: stream.path.clone(),
@@ -417,6 +489,7 @@ pub fn rank_symbol_stream(
         threshold_percentile,
         cutoff_score,
         pre_threshold_count,
+        anchor_count,
     }
 }
 
@@ -429,8 +502,18 @@ pub fn serialize_ranked_cached(
     rank_options: RankOptions,
 ) -> Result<RankedSymbolStream, StreamError> {
     let stream = serialize_cached(cache, path, source, stream_options)?;
+    let asg = if rank_options.include_asg_edges || rank_options.exempt_semantic_anchors {
+        cache.asg_edges().unwrap_or_default()
+    } else {
+        Vec::new()
+    };
     let graph = StructuralGraph::from_cache(cache, path, source, &rank_options)?;
-    Ok(rank_symbol_stream(&stream, &graph, &rank_options))
+    Ok(rank_symbol_stream_with_asg(
+        &stream,
+        &graph,
+        &rank_options,
+        &asg,
+    ))
 }
 
 /// Serialize an in-memory AST, score with PageRank, and optionally threshold.
@@ -445,7 +528,7 @@ pub fn serialize_ranked_ast(
 ) -> RankedSymbolStream {
     let stream = serialize_ast(root, path, language, source, stream_options);
     let graph = StructuralGraph::from_ast(root, path, source, &rank_options, asg_edges);
-    rank_symbol_stream(&stream, &graph, &rank_options)
+    rank_symbol_stream_with_asg(&stream, &graph, &rank_options, asg_edges)
 }
 
 #[derive(Debug, Error)]
@@ -638,5 +721,206 @@ int main() {
         let cut = percentile_cutoff(&scores, 40.0);
         assert!((cut - 0.26).abs() < 1e-9 || (cut - 0.2).abs() < 0.15);
         assert!(percentile_cutoff(&scores, 0.0) <= percentile_cutoff(&scores, 100.0));
+    }
+
+    /// STREAM-303 DoD: structurally isolated cross-language pointer survives
+    /// maximum (99%) truncation when tagged as a Semantic Anchor.
+    #[test]
+    fn semantic_anchor_survives_99_percent_truncation() {
+        use symbotree_parser::{map_cross_language_boundaries, AsgParseUnit};
+
+        let go_src = include_str!("../../../samples/anchors/handler.go");
+        let cpp_src = include_str!("../../../samples/anchors/memory.cpp");
+
+        let go = parse_source("samples/anchors/handler.go", go_src, Language::Go).unwrap();
+        let cpp = parse_source("samples/anchors/memory.cpp", cpp_src, Language::Cpp).unwrap();
+
+        let units = [
+            AsgParseUnit {
+                parsed: go.clone(),
+                source: go_src.to_string(),
+            },
+            AsgParseUnit {
+                parsed: cpp.clone(),
+                source: cpp_src.to_string(),
+            },
+        ];
+        let mapping = map_cross_language_boundaries(&units);
+        assert!(
+            mapping
+                .connection_labels()
+                .iter()
+                .any(|l| l == "Symbol Go(@Handler) -> Symbol C++(@MemoryPointer)"),
+            "fixture must produce the PARSER-104 Handler→MemoryPointer edge: {:?}",
+            mapping.connection_labels()
+        );
+
+        let mut cache = AstCache::open_in_memory().unwrap();
+        cache.upsert_parse(&go).unwrap();
+        cache.upsert_parse(&cpp).unwrap();
+        let paths = vec![go.path.clone(), cpp.path.clone()];
+        cache.replace_asg_edges(&paths, &mapping.edges).unwrap();
+
+        // Without exemption the isolated pointer must be droppable at p99.
+        let dropped = serialize_ranked_cached(
+            &cache,
+            "samples/anchors/memory.cpp",
+            Some(cpp_src),
+            StreamOptions::default(),
+            RankOptions {
+                threshold_percentile: Some(99.0),
+                exempt_semantic_anchors: false,
+                ..RankOptions::default()
+            },
+        )
+        .unwrap();
+        let dropped_names: Vec<_> = dropped
+            .symbols
+            .iter()
+            .filter(|s| s.symbol.op == IntentOp::Func)
+            .filter_map(|s| s.symbol.name.as_deref())
+            .collect();
+        assert!(
+            !dropped_names.contains(&"AllocateSharedMemory"),
+            "control: isolated pointer must fall below p99 without anchors: kept {dropped_names:?}"
+        );
+
+        // With STREAM-303 exemption the Semantic Anchor survives p99.
+        let anchored = serialize_ranked_cached(
+            &cache,
+            "samples/anchors/memory.cpp",
+            Some(cpp_src),
+            StreamOptions::default(),
+            RankOptions {
+                threshold_percentile: Some(99.0),
+                exempt_semantic_anchors: true,
+                ..RankOptions::default()
+            },
+        )
+        .unwrap();
+
+        assert!(
+            anchored.symbols.len() < anchored.pre_threshold_count,
+            "p99 must still truncate non-anchors ({} vs {})",
+            anchored.symbols.len(),
+            anchored.pre_threshold_count
+        );
+        assert!(anchored.anchor_count >= 1);
+
+        let anchor_funcs: Vec<_> = anchored
+            .symbols
+            .iter()
+            .filter(|s| s.is_anchor && s.symbol.op == IntentOp::Func)
+            .filter_map(|s| s.symbol.name.as_deref())
+            .collect();
+        assert!(
+            anchor_funcs.contains(&"AllocateSharedMemory"),
+            "Semantic Anchor AllocateSharedMemory must survive 99% truncation: {anchor_funcs:?}"
+        );
+        assert!(
+            anchor_funcs.contains(&"risk_check"),
+            "risk_check Semantic Anchor must survive 99% truncation: {anchor_funcs:?}"
+        );
+
+        for ranked in &anchored.symbols {
+            if ranked.symbol.name.as_deref() == Some("AllocateSharedMemory") {
+                assert!(ranked.is_anchor);
+                assert!(ranked.score >= SEMANTIC_ANCHOR_SCORE * 0.5);
+                assert!(matches!(
+                    ranked.anchor_kind,
+                    Some(
+                        SemanticAnchorKind::CrossLanguage
+                            | SemanticAnchorKind::MemoryAllocation
+                            | SemanticAnchorKind::AsgMarker
+                    )
+                ));
+            }
+        }
+
+        // Go-side Handler boundary endpoint also survives p99.
+        let go_ranked = serialize_ranked_cached(
+            &cache,
+            "samples/anchors/handler.go",
+            Some(go_src),
+            StreamOptions::default(),
+            RankOptions {
+                threshold_percentile: Some(99.0),
+                ..RankOptions::default()
+            },
+        )
+        .unwrap();
+        let go_anchors: Vec<_> = go_ranked
+            .symbols
+            .iter()
+            .filter(|s| s.is_anchor)
+            .filter_map(|s| s.symbol.name.as_deref())
+            .collect();
+        assert!(
+            go_ranked.symbols.iter().any(|s| s.is_anchor
+                && (s.symbol.name.as_deref() == Some("Handler")
+                    || s.symbol.op == IntentOp::Anchor)),
+            "Go @Handler boundary must remain after p99: anchors={go_anchors:?}"
+        );
+    }
+
+    #[test]
+    fn memory_allocation_call_is_never_dropped() {
+        const SRC: &str = r#"
+int fluff_a(int x) { return x + 1; }
+int fluff_b(int x) { return fluff_a(x); }
+int fluff_c(int x) { return fluff_b(x); }
+int fluff_d(int x) { return fluff_c(x); }
+int fluff_e(int x) { return fluff_d(x); }
+int fluff_f(int x) { return fluff_e(x); }
+int fluff_g(int x) { return fluff_f(x); }
+int fluff_h(int x) { return fluff_g(x); }
+int fluff_i(int x) { return fluff_h(x); }
+int fluff_j(int x) { return fluff_i(x); }
+
+int main() {
+    int v = fluff_j(1);
+    v = fluff_i(v);
+    v = fluff_h(v);
+    return fluff_a(v);
+}
+
+void *isolated_alloc(unsigned long n) {
+    return malloc(n);
+}
+"#;
+        let parsed = parse_source("alloc.cpp", SRC, Language::Cpp).unwrap();
+        let mut cache = AstCache::open_in_memory().unwrap();
+        cache.upsert_parse(&parsed).unwrap();
+
+        let ranked = serialize_ranked_cached(
+            &cache,
+            "alloc.cpp",
+            Some(SRC),
+            StreamOptions::default(),
+            RankOptions {
+                threshold_percentile: Some(99.0),
+                ..RankOptions::default()
+            },
+        )
+        .unwrap();
+
+        assert!(
+            ranked.symbols.iter().any(|s| {
+                s.is_anchor
+                    && (s.symbol.name.as_deref() == Some("malloc")
+                        || s.anchor_kind == Some(SemanticAnchorKind::MemoryAllocation))
+            }),
+            "malloc / memory-allocation sites must never be dropped at p99: {:?}",
+            ranked
+                .symbols
+                .iter()
+                .map(|s| (
+                    s.symbol.op,
+                    s.symbol.name.clone(),
+                    s.is_anchor,
+                    s.anchor_kind
+                ))
+                .collect::<Vec<_>>()
+        );
     }
 }

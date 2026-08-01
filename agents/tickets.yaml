@@ -369,7 +369,34 @@ phases:
         title: Semantic Anchor Exemption
         epic: STREAM-300
         priority: 19
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-stream/src/anchor.rs,
+            crates/symbotree-stream/src/rank.rs,
+            crates/symbotree-stream/src/lib.rs,
+            crates/symbotree-cli/src/main.rs,
+            crates/symbotree-cli/tests/cli.rs,
+            samples/anchors/,
+            python/symbotree_orchestrator/symbotree_orchestrator/anchor_stream.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_anchor_stream.py,
+          ]
+        notes: >
+          STREAM-302 percentile thresholding now exempts Semantic Anchors:
+          cross-language ASG endpoints (PARSER-104), memory-allocation sites
+          (malloc/AllocateSharedMemory/…), risk-check nodes, and explicit
+          STREAM-301 ASG Anchor markers. Anchors receive an infinite-equivalent
+          weight (SEMANTIC_ANCHOR_SCORE), are excluded from percentile cutoff
+          math, and always survive truncation via is_anchor on RankedSymbol.
+          Ranked multi-file `symbotree stream --rank` discovers ASG edges
+          before scoring; `--no-semantic-anchors` disables the exemption.
+          DoD: samples/anchors Go(@Handler)→C++(@MemoryPointer) fixture at
+          99% truncation retains AllocateSharedMemory / Handler / risk_check
+          while still dropping ordinary boilerplate. LangGraph anchor_stream
+          async node fans the fixture without blocking the event loop.
+          cargo fmt --check / clippy --workspace --all-targets -D warnings /
+          test --workspace, and orchestrator pytest all pass.
       - id: ENGINE-401
         title: LLM Structural Intent Routing & Attention
         epic: ENGINE-400

@@ -9,6 +9,10 @@ from typing import Annotated, Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+from symbotree_orchestrator.anchor_stream import (
+    ANCHOR_FIXTURE_FILES,
+    anchor_files_concurrently,
+)
 from symbotree_orchestrator.asg_map import (
     ASG_FIXTURE_FILES,
     ASG_NEGATIVE_FIXTURE_FILES,
@@ -56,6 +60,10 @@ STREAM_TICKETS = {"STREAM-301"}
 #: Tickets whose apply-mode execution should PageRank-score and threshold
 #: symbol streams via concurrent `symbotree stream --rank` subprocesses.
 RANK_STREAM_TICKETS = {"STREAM-302"}
+
+#: Tickets whose apply-mode execution should exercise STREAM-303 Semantic
+#: Anchor exemption at maximum (99%) truncation across ASG fixtures.
+ANCHOR_STREAM_TICKETS = {"STREAM-303"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -464,6 +472,51 @@ async def rank_stream_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def anchor_stream_node(state: OrchestratorState) -> dict[str, Any]:
+    """Verify STREAM-303 Semantic Anchors survive 99% truncation.
+
+    Apply-mode verification fans the isolated Go→C++ pointer fixture through
+    concurrently awaited `symbotree stream --rank --threshold-percentile 99`
+    subprocesses. Cross-language / memory / risk anchors must remain in the
+    final stream while ordinary boilerplate is still truncated. No-ops for
+    other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in ANCHOR_STREAM_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [f"Skipped anchor stream for {selected['id']} (apply=False)"]
+        }
+
+    root = Path(state["root"])
+    result = await anchor_files_concurrently(root, ANCHOR_FIXTURE_FILES)
+    execution = dict(state.get("execution") or {})
+    execution["anchor_stream"] = result
+    skipped = bool(result.get("skipped"))
+    structural_ok = bool(
+        result.get("anchors_retained")
+        and result.get("truncated")
+        and not result.get("sugar_leaked")
+    )
+    if not (skipped or (result.get("ok") and structural_ok)):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Anchor-streamed {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent chunks: ok={result.get('ok')} "
+                f"symbols={result.get('total_symbols')}/"
+                f"{result.get('total_pre_threshold')} "
+                f"anchors={result.get('total_anchors')} "
+                f"retained={result.get('anchors_retained')} "
+                f"truncated={result.get('truncated')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -492,6 +545,7 @@ def build_orchestrator_graph():
     graph.add_node("asg_map", asg_map_node)
     graph.add_node("symbol_stream", symbol_stream_node)
     graph.add_node("rank_stream", rank_stream_node)
+    graph.add_node("anchor_stream", anchor_stream_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -509,7 +563,8 @@ def build_orchestrator_graph():
     graph.add_edge("mvcc_stress", "asg_map")
     graph.add_edge("asg_map", "symbol_stream")
     graph.add_edge("symbol_stream", "rank_stream")
-    graph.add_edge("rank_stream", "verify_ticket")
+    graph.add_edge("rank_stream", "anchor_stream")
+    graph.add_edge("anchor_stream", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -552,8 +607,9 @@ def run_orchestrator(
     The compiled graph contains async nodes (`dispatch_parse`, PARSER-103;
     `differential_scan`, CACHE-202; `leak_audit`, CACHE-203; `mvcc_stress`,
     CACHE-204; `asg_map`, PARSER-104; `symbol_stream`, STREAM-301;
-    `rank_stream`, STREAM-302) that await subprocesses without blocking the
-    event loop, so the graph must be driven via `ainvoke`.
+    `rank_stream`, STREAM-302; `anchor_stream`, STREAM-303) that await
+    subprocesses without blocking the event loop, so the graph must be
+    driven via `ainvoke`.
     This wrapper preserves the existing synchronous call signature for
     callers (CLI, tests) that don't run their own event loop.
     """
