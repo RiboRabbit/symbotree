@@ -239,7 +239,35 @@ phases:
         title: Multi-Version Concurrency Control (MVCC)
         epic: CACHE-200
         priority: 15
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-cache/src/mvcc.rs,
+            crates/symbotree-cache/tests/mvcc_concurrency.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mvcc_stress.py,
+          ]
+        notes: >
+          Actor-model MVCC on top of the CACHE-201 SQLite AST cache: each
+          agent workflow branches a private in-memory replica via SQLite's
+          online backup API, reads/writes only that replica, then publishes
+          a modified subtree through an atomic Compare-And-Swap keyed on the
+          content hash observed at branch time. Conflicts return
+          MergeOutcome::Rejected(CasConflict) carrying expected vs. actual
+          hashes -- never a panic and never a silent overwrite. Master
+          commits are serialized on a single writer Mutex so the MVCC path
+          never surfaces SQLITE_BUSY/SQLITE_LOCKED to callers; WAL +
+          busy_timeout remain configured as defence-in-depth for non-MVCC
+          CLI openers. install_subtree surgically replaces nodes/edges,
+          recomputes ancestor Merkle hashes, and refuses non-#CRED_
+          redactions so CACHE-202/203 invariants hold under concurrent
+          commits. All pre-existing AstCache public API is preserved.
+          Tests: two-agent same-subtree race (one commit + one typed
+          rejection), 50-agent distinct-subtree stress with zero lock
+          errors inside the ticket's 60s window, and a LangGraph
+          mvcc_stress async node that fans the suite across concurrent
+          cargo-test subprocesses. cargo fmt --check / clippy
+          --workspace --all-targets -D warnings / test --workspace, ruff
+          and pytest all pass.
       - id: PARSER-104
         title: Cross-Language Boundary Mapping (ASG)
         epic: PARSER-100

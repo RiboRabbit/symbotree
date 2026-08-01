@@ -42,8 +42,10 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Scan fixture batches from the LangGraph orchestrator via concurrent symbotree diff runs",
     ],
     "CACHE-204": [
-        "Introduce actor-model replicas + CAS on root hash",
-        "Reject conflicting merges when H_cached changes",
+        "Give each agent workflow a private in-memory replica of the master SQLite AST cache",
+        "CAS-merge modified subtrees on content hash; reject with expected vs actual on conflict",
+        "Serialize master commits on one writer mutex so SQLITE_BUSY/LOCKED never reach callers",
+        "Fan the mvcc_concurrency suite from the LangGraph orchestrator via async cargo-test nodes",
     ],
     "STREAM-301": [
         "Flatten SQLite AST into symbol stream without punctuation noise",
