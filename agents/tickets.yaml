@@ -432,7 +432,38 @@ phases:
         title: Z3 SMT Solver Integration & Structural Gatekeeping
         epic: ENGINE-400
         priority: 21
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-engine/src/smt/,
+            crates/symbotree-engine/tests/smt_gatekeeping.rs,
+            crates/symbotree-cli/,
+            samples/intent/,
+            python/symbotree_orchestrator/symbotree_orchestrator/smt_gatekeep.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_smt_gatekeep.py,
+          ]
+        notes: >
+          CPU-bound Z3-compatible SMT gatekeeping sits after ENGINE-401
+          SurgeryIntent routing and before any Local AST Surgery Decoder
+          admission. StructuralWorld projects STREAM-302/303 risk_check /
+          order_execute Semantic Anchors into Boolean atoms; CNF encodes the
+          axiom OrderExecution => RiskCheckPassed
+          (P(OrderExecution)|P(RiskCheckPassed)=1). OfflineSmtBackend is a
+          deterministic DPLL solver over that CNF so CI never needs libz3,
+          while still exercising real accept + reject paths. SmtWorkerPool
+          validates on multithreaded OS workers asynchronous to the GPU
+          attention path. MockBackend now injects risk_guard for risk-check
+          anchors instead of rewriting them to secure_alloc (preserves the
+          Boolean boundary). CLI: `symbotree intent --smt-gate
+          [--inject-risk-bypass] [--smt-threads N]` exits with
+          ExitCode::SmtValidationFailure (2) when Z3 rejects. DoD covered by
+          samples/intent/trade.cpp (sound SAT) plus malformed Excise of every
+          risk_check hash while order_execute remains (UNSAT, decoder_admitted
+          = false). LangGraph smt_gatekeep async node fans accept+reject
+          fixtures without blocking the event loop. cargo fmt --check /
+          clippy --workspace --all-targets -D warnings / test --workspace,
+          and orchestrator pytest all pass.
       - id: ENGINE-404
         title: Constrained Decoding & Logit Masking
         epic: ENGINE-400

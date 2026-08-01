@@ -1,0 +1,9 @@
+{
+  "description": "ENGINE-402 DoD: malformed LLM SurgeryIntent that excises the pre-trade risk_check node while order_execute remains — Z3 must UNSAT and block decoder admission.",
+  "fixture": "samples/intent/trade.cpp",
+  "operation": "excise",
+  "target_name": "risk_check",
+  "expected_verdict": "rejected",
+  "expected_violations": ["risk_check_bypass", "pre_trade_risk_check_excised"],
+  "decoder_admitted": false
+}

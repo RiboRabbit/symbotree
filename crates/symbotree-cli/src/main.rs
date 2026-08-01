@@ -15,10 +15,10 @@ use clap::{Parser, Subcommand, ValueEnum};
 use std::path::{Path, PathBuf};
 use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{
-    audit_payload, mask_source, Language, MaskedSource, ParseResult, SecretVault,
+    audit_payload, mask_source, ExitCode, Language, MaskedSource, ParseResult, SecretVault,
 };
 use symbotree_engine::{
-    run_autonomous_edit_loop, BackendKind, EngineOptions, NeuralEngine, RouterConfig,
+    run_autonomous_edit_loop, BackendKind, EngineOptions, GateVerdict, NeuralEngine, RouterConfig,
 };
 use symbotree_parser::{
     map_cross_language_boundaries, parse_masked_source, AsgParseUnit, ParserWorkerPool,
@@ -163,7 +163,8 @@ enum Commands {
         threads: Option<usize>,
     },
     /// Route a thresholded symbol stream into abstract SurgeryIntent values
-    /// (ENGINE-401). Never regenerates raw syntax.
+    /// (ENGINE-401). Never regenerates raw syntax. Optional `--smt-gate`
+    /// enables ENGINE-402 Z3 structural gatekeeping on CPU threads.
     Intent {
         /// Paths to source files
         #[arg(required = true)]
@@ -187,6 +188,18 @@ enum Commands {
         /// env var, then available CPU parallelism)
         #[arg(long)]
         threads: Option<usize>,
+        /// ENGINE-402: mathematically verify SurgeryIntents with the offline
+        /// Z3-compatible SMT backend on multithreaded CPU cores before any
+        /// decoder admission.
+        #[arg(long)]
+        smt_gate: bool,
+        /// Override SYMBOTREE_SMT_THREADS for the CPU SMT worker pool.
+        #[arg(long, value_name = "N")]
+        smt_threads: Option<usize>,
+        /// Testing strategy: inject a malformed Excise of the pre-trade
+        /// risk_check node after routing so Z3 must reject the batch.
+        #[arg(long)]
+        inject_risk_bypass: bool,
     },
     /// Show platform / toolchain status
     Doctor,
@@ -931,9 +944,13 @@ fn run(cli: Cli) -> Result<()> {
             backend,
             loop_iterations,
             threads,
+            smt_gate,
+            smt_threads,
+            inject_risk_bypass,
         } => {
             // ENGINE-401: parse → rank/threshold (STREAM-302/303) → structural
-            // SurgeryIntent routing. The engine never regenerates syntax.
+            // SurgeryIntent routing. Optional ENGINE-402 SMT gatekeeping runs
+            // on CPU threads after routing (asynchronous to GPU attention).
             let config = match threads {
                 Some(n) => WorkerPoolConfig::with_threads(*n),
                 None => WorkerPoolConfig::from_env(),
@@ -1001,12 +1018,17 @@ fn run(cli: Cli) -> Result<()> {
                     force: Some(forced),
                     ..RouterConfig::default()
                 },
+                smt_gate: *smt_gate || *inject_risk_bypass,
+                smt_threads: *smt_threads,
+                inject_risk_bypass: *inject_risk_bypass,
                 ..EngineOptions::default()
             };
 
             let mut reports = Vec::new();
             let mut total_intents = 0usize;
             let mut peak_vram = 0u64;
+            let mut smt_rejected = 0usize;
+            let mut decoder_admitted_total = 0usize;
 
             for (path, _parsed, masked) in &units {
                 let ranked = serialize_ranked_cached(
@@ -1030,6 +1052,17 @@ fn run(cli: Cli) -> Result<()> {
                     let report = engine.route_intents(&ranked, &[])?;
                     peak_vram = peak_vram.max(report.vram.peak_bytes);
                     total_intents += report.intents.len();
+                    if let Some(gate) = report.gatekeeping.as_ref() {
+                        if gate.verdict != GateVerdict::Approved || !gate.decoder_admitted {
+                            smt_rejected = smt_rejected.saturating_add(1);
+                        } else {
+                            decoder_admitted_total =
+                                decoder_admitted_total.saturating_add(gate.approved_intents.len());
+                        }
+                    } else {
+                        decoder_admitted_total =
+                            decoder_admitted_total.saturating_add(report.intents.len());
+                    }
                     reports.push(serde_json::to_value(report)?);
                 }
             }
@@ -1044,13 +1077,17 @@ fn run(cli: Cli) -> Result<()> {
                         "total_intents": total_intents,
                         "peak_vram_bytes": peak_vram,
                         "emitted_syntax": false,
+                        "smt_gate": *smt_gate || *inject_risk_bypass,
+                        "inject_risk_bypass": *inject_risk_bypass,
+                        "smt_rejected": smt_rejected,
+                        "decoder_admitted_intents": decoder_admitted_total,
                         "results": reports,
                     });
                     println!("{}", serde_json::to_string_pretty(&payload)?);
                 }
                 OutputFormat::Text => {
                     println!(
-                        "intent-routed {} files into {total_intents} structural intents (peak_vram={peak_vram})",
+                        "intent-routed {} files into {total_intents} structural intents (peak_vram={peak_vram}, smt_rejected={smt_rejected})",
                         units.len()
                     );
                     for report in &reports {
@@ -1070,12 +1107,26 @@ fn run(cli: Cli) -> Result<()> {
                                 println!("  {op} @ {target}");
                             }
                         }
+                        if let Some(gate) = report.get("gatekeeping") {
+                            let verdict =
+                                gate.get("verdict").and_then(|v| v.as_str()).unwrap_or("?");
+                            let admitted = gate
+                                .get("decoder_admitted")
+                                .and_then(|v| v.as_bool())
+                                .unwrap_or(false);
+                            println!("  smt={verdict} decoder_admitted={admitted}");
+                        }
                     }
                 }
             }
 
             if failures != 0 {
                 anyhow::bail!("{failures} of {} files failed to parse", paths.len());
+            }
+            if smt_rejected != 0 {
+                // ENGINE-402: exit with the reserved SMT validation failure code
+                // so orchestrators can distinguish gatekeeping blocks from IO errors.
+                std::process::exit(ExitCode::SmtValidationFailure as i32);
             }
         }
         Commands::Doctor => {
@@ -1098,7 +1149,7 @@ fn run(cli: Cli) -> Result<()> {
                     "cache": "sqlite-wal",
                     "asg": "cross-language boundary edges",
                     "stream": "ast-to-symbol-stream",
-                    "engine": "structural-intent-routing",
+                    "engine": "structural-intent-routing+z3-smt-gatekeeping",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "roadmap": "docs/project-files/01-master-plans/EPIC-000-master-execution-roadmap.docx",

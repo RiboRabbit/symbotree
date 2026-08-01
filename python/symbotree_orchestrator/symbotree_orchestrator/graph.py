@@ -33,6 +33,7 @@ from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_co
 from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
 from symbotree_orchestrator.planner import plan_ticket
 from symbotree_orchestrator.rank_stream import RANK_FIXTURE_FILES, rank_files_concurrently
+from symbotree_orchestrator.smt_gatekeep import smt_gatekeep_concurrently
 from symbotree_orchestrator.symbol_stream import STREAM_FIXTURE_FILES, stream_files_concurrently
 
 #: Tickets whose apply-mode execution should exercise the Rust CPU worker
@@ -72,6 +73,10 @@ ANCHOR_STREAM_TICKETS = {"STREAM-303"}
 #: Tickets whose apply-mode execution should route thresholded symbol streams
 #: into abstract SurgeryIntent values (ENGINE-401).
 INTENT_ROUTE_TICKETS = {"ENGINE-401"}
+
+#: Tickets whose apply-mode execution should Z3-gate SurgeryIntents on CPU
+#: threads (ENGINE-402), covering accept + risk-bypass reject paths.
+SMT_GATEKEEP_TICKETS = {"ENGINE-402"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -568,6 +573,50 @@ async def intent_route_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def smt_gatekeep_node(state: OrchestratorState) -> dict[str, Any]:
+    """Z3-gate SurgeryIntents on CPU threads (ENGINE-402).
+
+    Apply-mode verification fans the trade fixture through concurrently
+    awaited `symbotree intent --smt-gate` subprocesses (sound accept path)
+    and `--inject-risk-bypass` (malformed LLM Excise of risk_check). The
+    LangGraph event loop stays free while the Rust CPU SMT pool decides
+    SAT/UNSAT; rejected batches must not be decoder-admitted. No-ops for
+    other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in SMT_GATEKEEP_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [f"Skipped SMT gatekeeping for {selected['id']} (apply=False)"]
+        }
+
+    root = Path(state["root"])
+    result = await smt_gatekeep_concurrently(root)
+    execution = dict(state.get("execution") or {})
+    execution["smt_gatekeep"] = result
+    skipped = bool(result.get("skipped"))
+    structural_ok = bool(
+        result.get("accept_ok")
+        and result.get("reject_ok")
+        and result.get("has_accept")
+        and result.get("has_reject")
+    )
+    if not (skipped or (result.get("ok") and structural_ok)):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"SMT-gated {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent chunks: ok={result.get('ok')} "
+                f"accept={result.get('has_accept')} "
+                f"reject={result.get('has_reject')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -598,6 +647,7 @@ def build_orchestrator_graph():
     graph.add_node("rank_stream", rank_stream_node)
     graph.add_node("anchor_stream", anchor_stream_node)
     graph.add_node("intent_route", intent_route_node)
+    graph.add_node("smt_gatekeep", smt_gatekeep_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -617,7 +667,8 @@ def build_orchestrator_graph():
     graph.add_edge("symbol_stream", "rank_stream")
     graph.add_edge("rank_stream", "anchor_stream")
     graph.add_edge("anchor_stream", "intent_route")
-    graph.add_edge("intent_route", "verify_ticket")
+    graph.add_edge("intent_route", "smt_gatekeep")
+    graph.add_edge("smt_gatekeep", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -661,8 +712,8 @@ def run_orchestrator(
     `differential_scan`, CACHE-202; `leak_audit`, CACHE-203; `mvcc_stress`,
     CACHE-204; `asg_map`, PARSER-104; `symbol_stream`, STREAM-301;
     `rank_stream`, STREAM-302; `anchor_stream`, STREAM-303; `intent_route`,
-    ENGINE-401) that await subprocesses without blocking the event loop, so
-    the graph must be driven via `ainvoke`.
+    ENGINE-401; `smt_gatekeep`, ENGINE-402) that await subprocesses without
+    blocking the event loop, so the graph must be driven via `ainvoke`.
     This wrapper preserves the existing synchronous call signature for
     callers (CLI, tests) that don't run their own event loop.
     """

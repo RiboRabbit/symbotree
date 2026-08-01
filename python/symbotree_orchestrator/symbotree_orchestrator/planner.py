@@ -72,8 +72,10 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Fan intent fixtures from the LangGraph orchestrator via async symbotree intent nodes",
     ],
     "ENGINE-402": [
-        "Validate SurgeryIntent with Z3 on CPU threads",
-        "Enforce 50ms BMC budget (ENGINE-403)",
+        "Validate SurgeryIntent with a Z3-compatible SMT backend on CPU threads",
+        "Enforce OrderExecution => RiskCheckPassed Boolean control-flow boundary",
+        "Reject malformed LLM intents that excise pre-trade risk_check; block decoder admission",
+        "Fan accept+reject fixtures from the LangGraph orchestrator via async smt_gatekeep nodes",
     ],
     "DECODER-501": [
         "Implement subtree excision/injection against cached H_node",

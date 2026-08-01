@@ -53,7 +53,10 @@ pub fn run_autonomous_edit_loop(
         max_resident_pages: 64,
         vram_ceiling_bytes: VRAM_HARD_CEILING_BYTES,
         max_attention_hits: 8,
-        capabilities: None,
+        // ENGINE-401 VRAM loop stays ungated; SMT is ENGINE-402's concern.
+        smt_gate: false,
+        inject_risk_bypass: false,
+        ..EngineOptions::default()
     };
     let mut engine = NeuralEngine::new(options);
     let mut modified: Vec<NodeHash> = Vec::new();
