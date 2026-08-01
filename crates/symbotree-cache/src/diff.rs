@@ -450,7 +450,7 @@ mod tests {
 
     fn branch(node_id: u64, kind: &str, children: Vec<HashedNode>) -> HashedNode {
         let structural: Vec<&NodeHash> = children.iter().map(|c| &c.hash).collect();
-        let hash = crate::structural_hash(kind, &structural);
+        let hash = symbotree_core::structural_hash(kind, &structural);
         let content: Vec<&NodeHash> = children.iter().map(|c| &c.content_hash).collect();
         let content_hash = symbotree_core::content_hash(kind, None, &content);
         HashedNode {
