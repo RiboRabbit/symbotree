@@ -309,7 +309,29 @@ phases:
         title: AST to Symbol Stream Serialization
         epic: STREAM-300
         priority: 17
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-stream/,
+            crates/symbotree-cli/,
+            python/symbotree_orchestrator/symbotree_orchestrator/symbol_stream.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+          ]
+        notes: >
+          New symbotree-stream crate flattens CACHE-201 SQLite AST graphs into
+          dense structural intent markers (IntentOp: func/if/return/call/param/…).
+          Punctuation, unnamed keyword tokens, comments and string-delimiter
+          noise are filtered; function signatures and control-flow structure
+          are retained. Serialization prefers AstCache::subtree_as_ast (no
+          re-parse). JSON array is the LLM-facing contract; a compact
+          length-delimited binary encoding is also provided. Exposed via
+          `symbotree stream` (PARSER-103 worker pool + cache upsert) and an
+          async LangGraph symbol_stream node that fans fixtures across
+          concurrent CLI subprocesses. Tests: C++ fixture omits raw
+          punctuation while keeping accumulate/describe/main + if/return;
+          ~5k-line synthetic Python AST flattens to intent-only markers.
+          cargo fmt --check / clippy --workspace --all-targets -D warnings /
+          test --workspace, ruff and pytest all pass.
       - id: STREAM-302
         title: PageRank Graph Centrality Scoring
         epic: STREAM-300

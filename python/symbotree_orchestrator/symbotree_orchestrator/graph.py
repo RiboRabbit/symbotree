@@ -387,13 +387,15 @@ async def symbol_stream_node(state: OrchestratorState) -> dict[str, Any]:
     result = await stream_files_concurrently(root, STREAM_FIXTURE_FILES)
     execution = dict(state.get("execution") or {})
     execution["symbol_stream"] = result
-    if not result.get("ok") and not result.get("skipped"):
+    skipped = bool(result.get("skipped"))
+    structural_ok = bool(
+        result.get("has_func") and result.get("has_if") and result.get("has_return")
+    )
+    if not (
+        skipped
+        or (result.get("ok") and not result.get("sugar_leaked") and structural_ok)
+    ):
         execution["ok"] = False
-    if result.get("ok") and not result.get("skipped"):
-        if result.get("sugar_leaked") or not (
-            result.get("has_func") and result.get("has_if") and result.get("has_return")
-        ):
-            execution["ok"] = False
     return {
         "execution": execution,
         "messages": [
