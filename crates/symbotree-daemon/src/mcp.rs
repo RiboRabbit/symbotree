@@ -1,0 +1,173 @@
+//! MCP-compliant tool definitions for the Symbotree RPC daemon (CLI-1102).
+//!
+//! Tools map onto the CLI-1101 platform surface:
+//! - `execute_ast_surgery` → `symbotree patch --intent` / Local AST Surgery
+//! - `query_ast_node` → `symbotree hash` / CACHE-201 node lookup
+//! - `run_sast_scan` → `symbotree scan` / CACHE-202 differential invalidation
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+/// MCP protocol version advertised by `initialize`.
+pub const MCP_PROTOCOL_VERSION: &str = "2024-11-05";
+
+/// MCP tool descriptor (`tools/list` payload element).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct McpTool {
+    pub name: String,
+    pub description: String,
+    #[serde(rename = "inputSchema")]
+    pub input_schema: Value,
+}
+
+/// Canonical MCP tool catalog for Symbotree agents.
+pub fn mcp_tools() -> Vec<McpTool> {
+    vec![
+        McpTool {
+            name: "execute_ast_surgery".into(),
+            description: "Apply Local AST Surgery (DECODER-501..504) against \
+                NodeHash targets via SMT-approved SurgeryIntent payloads. Maps \
+                to `symbotree patch --intent`. Admission stays behind \
+                ENGINE-402/403 when smt_gate is true; Stage 4 Deny triggers \
+                O(1) rollback."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Source file path to surgically rewrite"
+                    },
+                    "intent_json": {
+                        "type": "string",
+                        "description": "SurgeryIntent JSON (object, array, or file path). \
+                            When omitted, constructs RawSQLExecution → parameterized_query."
+                    },
+                    "target_name": {
+                        "type": "string",
+                        "description": "Named AST subtree when intent_json is omitted",
+                        "default": "RawSQLExecution"
+                    },
+                    "replacement_kind": {
+                        "type": "string",
+                        "description": "replacement_kind for constructed Replace intents",
+                        "default": "parameterized_query"
+                    },
+                    "smt_gate": {
+                        "type": "boolean",
+                        "description": "Require ENGINE-402/403 SMT admission before splicing",
+                        "default": false
+                    },
+                    "compile": {
+                        "type": "boolean",
+                        "description": "Verify rewritten source with gcc/javac",
+                        "default": false
+                    },
+                    "cache": {
+                        "type": "string",
+                        "description": "Optional SQLite AST cache path"
+                    }
+                },
+                "required": ["path"]
+            }),
+        },
+        McpTool {
+            name: "query_ast_node".into(),
+            description: "Parse a source file, persist H_node hashes into the \
+                SQLite AST cache, and query a node by structural hash, node id, \
+                or display name. Maps to `symbotree hash` / CACHE-201 lookups."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Source file path"
+                    },
+                    "hash": {
+                        "type": "string",
+                        "description": "Structural H_node hex digest to look up"
+                    },
+                    "node_id": {
+                        "type": "integer",
+                        "description": "Cached Tree-sitter node id"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Named subtree identifier (function / type name)"
+                    },
+                    "cache": {
+                        "type": "string",
+                        "description": "Optional SQLite AST cache path"
+                    }
+                },
+                "required": ["path"]
+            }),
+        },
+        McpTool {
+            name: "run_sast_scan".into(),
+            description: "Differential / SAST-oriented AST scan: report cached \
+                subtrees invalidated by a re-parse (CACHE-202). Maps to \
+                `symbotree scan`."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "paths": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "Source files to scan"
+                    },
+                    "path": {
+                        "type": "string",
+                        "description": "Single source file (alias for paths=[path])"
+                    },
+                    "refresh": {
+                        "type": "boolean",
+                        "description": "Persist the fresh parse after scanning",
+                        "default": false
+                    },
+                    "structural": {
+                        "type": "boolean",
+                        "description": "Compare structure only (H_node), ignoring token text",
+                        "default": false
+                    },
+                    "cache": {
+                        "type": "string",
+                        "description": "Optional SQLite AST cache path"
+                    }
+                },
+                "required": []
+            }),
+        },
+    ]
+}
+
+/// JSON-RPC / MCP initialize result payload.
+pub fn initialize_result() -> Value {
+    json!({
+        "protocolVersion": MCP_PROTOCOL_VERSION,
+        "capabilities": {
+            "tools": { "listChanged": false }
+        },
+        "serverInfo": {
+            "name": "symbotreed",
+            "version": env!("CARGO_PKG_VERSION")
+        },
+        "instructions": "Symbotree MCP daemon. Authenticate with Bearer token. \
+            Tools: execute_ast_surgery, query_ast_node, run_sast_scan."
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn catalog_includes_required_tools() {
+        let names: Vec<_> = mcp_tools().into_iter().map(|t| t.name).collect();
+        assert!(names.contains(&"execute_ast_surgery".into()));
+        assert!(names.contains(&"query_ast_node".into()));
+        assert!(names.contains(&"run_sast_scan".into()));
+    }
+}

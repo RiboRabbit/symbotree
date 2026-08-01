@@ -1686,6 +1686,7 @@ fn run(cli: Cli) -> Result<()> {
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
                     "cli": "parse+hash+stream+patch+scan (CLI-1101)",
+                    "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102)",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "exit_codes": {

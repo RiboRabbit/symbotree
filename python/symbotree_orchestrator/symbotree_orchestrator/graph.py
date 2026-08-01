@@ -27,6 +27,7 @@ from symbotree_orchestrator.constrained_decode import (
     CONSTRAINED_FIXTURE_FILES,
     constrained_decode_concurrently,
 )
+from symbotree_orchestrator.rpc_daemon import verify_rpc_daemon
 from symbotree_orchestrator.dag_lock import dag_lock_concurrently
 from symbotree_orchestrator.differential_scan import (
     CACHE_SCAN_FIXTURE_FILES,
@@ -120,6 +121,10 @@ AST_ROLLBACK_TICKETS = {"DECODER-504"}
 #: clap surface (help subcommands, parse latency < 50ms, invalid args)
 #: via concurrent async subprocesses.
 CLI_FRAMEWORK_TICKETS = {"CLI-1101"}
+
+#: Tickets whose apply-mode execution should verify the CLI-1102 MCP/RPC
+#: daemon (`symbotreed`) via concurrent async UNIX-socket client fixtures.
+RPC_DAEMON_TICKETS = {"CLI-1102"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -966,6 +971,45 @@ async def cli_framework_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def rpc_daemon_node(state: OrchestratorState) -> dict[str, Any]:
+    """Verify the CLI-1102 MCP/RPC daemon without blocking the event loop.
+
+    Apply-mode verification starts `symbotreed` on a private UNIX socket and
+    fans concurrent MCP client fixtures (tools/list, query_ast_node,
+    execute_ast_surgery, concurrent run_sast_scan). No-ops for other tickets
+    / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in RPC_DAEMON_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped RPC daemon verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_rpc_daemon(root)
+    execution = dict(state.get("execution") or {})
+    execution["rpc_daemon"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    concurrent = result.get("concurrent") or {}
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"RPC-daemon {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent checks: ok={result.get('ok')} "
+                f"concurrent_successes={concurrent.get('successes')} "
+                f"dropped={concurrent.get('dropped_connections')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -1004,6 +1048,7 @@ def build_orchestrator_graph():
     graph.add_node("dag_lock", dag_lock_node)
     graph.add_node("ast_rollback", ast_rollback_node)
     graph.add_node("cli_framework", cli_framework_node)
+    graph.add_node("rpc_daemon", rpc_daemon_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -1031,7 +1076,8 @@ def build_orchestrator_graph():
     graph.add_edge("fidelity_surgery", "dag_lock")
     graph.add_edge("dag_lock", "ast_rollback")
     graph.add_edge("ast_rollback", "cli_framework")
-    graph.add_edge("cli_framework", "verify_ticket")
+    graph.add_edge("cli_framework", "rpc_daemon")
+    graph.add_edge("rpc_daemon", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -1078,10 +1124,10 @@ def run_orchestrator(
     ENGINE-401; `smt_gatekeep`, ENGINE-402; `bmc_budget`, ENGINE-403;
     `constrained_decode`, ENGINE-404; `ast_surgery`, DECODER-501;
     `fidelity_surgery`, DECODER-502; `dag_lock`, DECODER-503; `ast_rollback`,
-    DECODER-504; `cli_framework`, CLI-1101) that await subprocesses without
-    blocking the event loop, so the graph must be driven via `ainvoke`. This
-    wrapper preserves the existing synchronous call signature for callers
-    (CLI, tests) that don't run their own event loop.
+    DECODER-504; `cli_framework`, CLI-1101; `rpc_daemon`, CLI-1102) that await
+    subprocesses without blocking the event loop, so the graph must be driven
+    via `ainvoke`. This wrapper preserves the existing synchronous call
+    signature for callers (CLI, tests) that don't run their own event loop.
     """
     return asyncio.run(
         run_orchestrator_async(
