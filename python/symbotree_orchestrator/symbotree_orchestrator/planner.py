@@ -25,6 +25,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Treat C/C++ preprocessor directives via extras / #MACRO bounds",
         "Ensure macro-heavy headers do not emit ERROR roots",
     ],
+    "PARSER-103": [
+        "Build a dedicated tokio multi-thread runtime as a native CPU worker pool",
+        "Offload parse_file/parse_source jobs via spawn_blocking across configurable threads",
+        "Expose thread sizing via SYMBOTREE_PARSER_THREADS env and symbotree parse-batch --threads",
+        "Dispatch parse batches from the LangGraph orchestrator asynchronously without blocking the graph",
+    ],
     "CACHE-201": [
         "Extend Merkle mapping with recursive CTEs for subtree queries",
         "Benchmark 10k-node insert/retrieve < 50ms",

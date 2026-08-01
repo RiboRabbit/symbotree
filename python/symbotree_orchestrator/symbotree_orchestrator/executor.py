@@ -74,6 +74,7 @@ def execute_ticket(
         actions.append(_run(["bash", "scripts/smoke_compile.sh"], root))
     needs_cargo = ticket.id in {
         "PARSER-101",
+        "PARSER-103",
         "CACHE-201",
         "CACHE-202",
         "CLI-1101",
