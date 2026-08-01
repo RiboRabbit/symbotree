@@ -77,6 +77,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Reject malformed LLM intents that excise pre-trade risk_check; block decoder admission",
         "Fan accept+reject fixtures from the LangGraph orchestrator via async smt_gatekeep nodes",
     ],
+    "ENGINE-404": [
+        "Enforce Outlines/Guidance-style constrained decoding on SurgeryIntent generation",
+        "Apply logit masking so invalid structural tokens have absolute zero probability",
+        "Stress at T=1.5: 100% schema-compliant abstract commands, no Markdown/raw syntax",
+        "Fan high-temperature fixtures from the LangGraph orchestrator via async constrained_decode nodes",
+    ],
     "DECODER-501": [
         "Implement subtree excision/injection against cached H_node",
         "Guarantee Tree-sitter round-trip compilation",

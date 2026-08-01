@@ -1,5 +1,6 @@
 //! Neuro-symbolic LLM engine: structural intent routing, attention (ENGINE-401),
-//! and Z3 SMT structural gatekeeping (ENGINE-402).
+//! Z3 SMT structural gatekeeping (ENGINE-402), and constrained decoding with
+//! logit masking (ENGINE-404).
 //!
 //! # Contract
 //!
@@ -18,9 +19,15 @@
 //!    Local AST Surgery Decoder, a CPU-bound Z3-compatible solver verifies
 //!    Boolean control-flow boundaries (e.g. OrderExecution ⇒ RiskCheckPassed),
 //!    asynchronous to the GPU attention path.
+//! 6. **Constrained decoding (ENGINE-404)**: at the generation/routing layer,
+//!    Outlines-style schema masking maps the LLM token distribution onto the
+//!    SurgeryIntent Protocol Buffer contract; logit masking forces invalid
+//!    structural tokens (Markdown, raw syntax) to absolute zero probability
+//!    even at hallucination-inducing temperatures (`T = 1.5`).
 
 pub mod attention;
 pub mod backend;
+pub mod constrained;
 pub mod edit_loop;
 pub mod engine;
 pub mod kv_cache;
@@ -32,6 +39,11 @@ pub use attention::{symbolic_attention, AttentionHit, AttentionPass};
 pub use backend::{
     assert_structural_only, BackendError, BackendKind, CapabilityRequirements, CloudLlmBackend,
     IntentBackend, LocalLlmBackend, MockBackend,
+};
+pub use constrained::{
+    constrained_interpret, constrained_interpret_with, schema_compliant, validate_intent_batch,
+    ConstrainedDecodeReport, ConstrainedDecoder, DecodeState, LogitMask, MaskStats,
+    SurgeryIntentSchema, HALLUCINATION_STRESS_TEMPERATURE, HALLUCINATION_TOKENS,
 };
 pub use edit_loop::{run_autonomous_edit_loop, EditLoopReport, AUTONOMOUS_LOOP_ITERATIONS};
 pub use engine::{

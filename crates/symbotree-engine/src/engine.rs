@@ -1,14 +1,19 @@
 //! Neural engine entry point: ranked stream → structural intents (ENGINE-401)
-//! with optional Z3 SMT gatekeeping (ENGINE-402).
+//! with optional constrained decoding (ENGINE-404) and Z3 SMT gatekeeping
+//! (ENGINE-402).
 //!
 //! The engine is deliberately stripped of syntax generation. It ingests a
 //! STREAM-302/303 thresholded [`RankedSymbolStream`], runs compact symbolic
-//! attention (paged KV), routes to a Local/Cloud/Mock LLM backend, and emits
-//! [`SurgeryIntent`] values only. ENGINE-402 then verifies those intents on
-//! CPU SMT worker threads before any decoder admission.
+//! attention (paged KV), routes to a Local/Cloud/Mock LLM backend, optionally
+//! re-emits intents through Outlines-style constrained decoding + logit
+//! masking, and emits [`SurgeryIntent`] values only. ENGINE-402 then verifies
+//! those intents on CPU SMT worker threads before any decoder admission.
 
 use crate::attention::{symbolic_attention, AttentionPass};
 use crate::backend::{assert_structural_only, BackendError, BackendKind, CapabilityRequirements};
+use crate::constrained::{
+    ConstrainedDecodeReport, ConstrainedDecoder, HALLUCINATION_STRESS_TEMPERATURE,
+};
 use crate::kv_cache::{PagedKvCache, DEFAULT_MAX_RESIDENT_PAGES, DEFAULT_PAGE_BYTES};
 use crate::router::{materialize, route, RoutedBackend, RouterConfig, RoutingDecision};
 use crate::smt::{
@@ -37,6 +42,14 @@ pub struct EngineOptions {
     /// Testing strategy: after routing, inject a malformed Excise of the
     /// pre-trade risk-check node so Z3 must reject the batch.
     pub inject_risk_bypass: bool,
+    /// ENGINE-404: re-emit backend intents through constrained decoding with
+    /// logit masking (Outlines/Guidance-style schema enforcement).
+    pub constrained_decoding: bool,
+    /// Inference temperature for constrained decoding. DoD stress default is
+    /// [`HALLUCINATION_STRESS_TEMPERATURE`] (`1.5`).
+    pub temperature: f64,
+    /// Optional RNG seed for the mockable constrained sampler.
+    pub constrained_seed: u64,
 }
 
 impl Default for EngineOptions {
@@ -55,6 +68,9 @@ impl Default for EngineOptions {
             smt_gate: false,
             smt_threads: None,
             inject_risk_bypass: false,
+            constrained_decoding: false,
+            temperature: HALLUCINATION_STRESS_TEMPERATURE,
+            constrained_seed: 0xE404_C0DE,
         }
     }
 }
@@ -80,6 +96,9 @@ pub struct IntentRoutingReport {
     /// Intents approved for decoder admission after SMT (subset of `intents`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decoder_intents: Option<Vec<SurgeryIntent>>,
+    /// ENGINE-404 constrained-decoding report when enabled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub constrained: Option<ConstrainedDecodeReport>,
 }
 
 /// Routing + SMT gatekeeping composite report.
@@ -133,6 +152,8 @@ impl NeuralEngine {
 
     /// Ingest a thresholded ranked symbol stream and emit structural intents.
     ///
+    /// When [`EngineOptions::constrained_decoding`] is set, ENGINE-404 logit
+    /// masking re-emits backend candidates under the SurgeryIntent schema.
     /// When [`EngineOptions::smt_gate`] is set, ENGINE-402 SMT validation runs
     /// on the CPU worker pool after routing (asynchronous to GPU attention).
     pub fn route_intents(
@@ -164,8 +185,7 @@ impl NeuralEngine {
         Ok(report)
     }
 
-    /// ENGINE-401 routing only (no SMT). Used by the autonomous edit loop so
-    /// VRAM iteration stays independent of gatekeeping.
+    /// ENGINE-401 routing (+ optional ENGINE-404 constrained decoding); no SMT.
     pub fn route_intents_ungated(
         &mut self,
         stream: &RankedSymbolStream,
@@ -191,8 +211,27 @@ impl NeuralEngine {
             self.options.max_attention_hits,
         )?;
 
-        let intents = self.interpret_with(&backend, stream, &attention.hits)?;
+        let (intents, constrained) = if self.options.constrained_decoding {
+            let decoder = ConstrainedDecoder::default()
+                .with_temperature(self.options.temperature)
+                .with_seed(self.options.constrained_seed);
+            let (intents, report) = crate::constrained::constrained_interpret_with(
+                backend.as_intent_backend(),
+                stream,
+                &attention.hits,
+                &decoder,
+            )?;
+            (intents, Some(report))
+        } else {
+            let intents = self.interpret_with(&backend, stream, &attention.hits)?;
+            (intents, None)
+        };
         assert_structural_only(&intents)?;
+
+        let emitted_syntax = constrained
+            .as_ref()
+            .map(|c| c.emitted_syntax)
+            .unwrap_or(false);
 
         Ok(IntentRoutingReport {
             path: stream.path.clone(),
@@ -205,9 +244,10 @@ impl NeuralEngine {
             symbol_count: stream.symbols.len(),
             pre_threshold_count: stream.pre_threshold_count,
             anchor_count: stream.anchor_count,
-            emitted_syntax: false,
+            emitted_syntax,
             gatekeeping: None,
             decoder_intents: None,
+            constrained,
         })
     }
 

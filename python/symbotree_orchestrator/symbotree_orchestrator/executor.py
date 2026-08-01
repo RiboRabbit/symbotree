@@ -85,6 +85,7 @@ def execute_ticket(
         "STREAM-303",
         "ENGINE-401",
         "ENGINE-402",
+        "ENGINE-404",
         "CLI-1101",
     } or ticket.id.startswith("QA-")
     if needs_cargo and (root / "Cargo.toml").exists():
