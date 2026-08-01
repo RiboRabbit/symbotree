@@ -1164,7 +1164,37 @@ phases:
         title: Z3 Structural Risk Gatekeeping
         epic: QUANT-900
         priority: 42
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-quant/src/risk_gate.rs,
+            crates/symbotree-quant/src/module.rs,
+            crates/symbotree-quant/tests/risk_gate.rs,
+            crates/symbotree-engine/src/lib.rs,
+            crates/symbotree-cli/,
+            samples/quant/trade_sound.cpp,
+            samples/quant/trade_bypass.cpp,
+            python/symbotree_orchestrator/symbotree_orchestrator/quant_risk_gate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_quant_risk_gate.py,
+          ]
+        notes: >
+          QUANT-903 gates Decoder-emitted C++ execution modules with
+          ENGINE-402/403 OfflineSmt/BMC so P(OrderExecution)|P(RiskCheckPassed)=1.
+          Path analysis detects catch/exception-branch order_execute calls that
+          bypass risk_check; UNSAT rejects and blocks module generation (no
+          execution_modules row). Sound scaffolds (risk_check → order_execute)
+          are admitted. CLI: `symbotree generate-module --smt-gate
+          [--inject-risk-bypass]` exits ExitCode::SmtValidationFailure (2) on
+          reject. Fixtures: samples/quant/trade_sound.cpp + trade_bypass.cpp.
+          LangGraph quant_risk_gate async node fans accept+reject+unit checks
+          without blocking the event loop. Prior DECODER-501..504 /
+          ENGINE-401..404 / STREAM-301..304 / PARSER-101..104 / CACHE-201..204 /
+          CLI-1101 / CLI-1102 / QA-1202 / INSTRUMENT-601..604 / OBS-1301 /
+          CI-1003 / SECURITY-801..802 / QUANT-901 / QUANT-902 invariants
+          preserved (additive APIs only). cargo fmt --check / clippy
+          --workspace --all-targets -D warnings / test --workspace, and
+          orchestrator pytest for the new node all pass.
       - id: QUANT-904
         title: eBPF Latency Profiling for Trade Execution
         epic: QUANT-900

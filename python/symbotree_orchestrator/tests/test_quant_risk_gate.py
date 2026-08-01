@@ -5,8 +5,8 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from symbotree_orchestrator import quant_risk_gate
 from symbotree_orchestrator import graph as graph_mod
+from symbotree_orchestrator import quant_risk_gate
 from symbotree_orchestrator.graph import quant_risk_gate_node
 from symbotree_orchestrator.quant_risk_gate import verify_quant_risk_gate
 

@@ -995,18 +995,28 @@ fn run_vuln_patch(
     Ok(())
 }
 
-/// QUANT-902/903: Decoder-emitted low-latency C++ execution modules with
-/// optional Z3 structural risk gatekeeping.
-fn run_generate_module(
-    cli: &Cli,
-    files: &[PathBuf],
+struct GenerateModuleArgs<'a> {
+    files: &'a [PathBuf],
     cache_write: bool,
     write: bool,
     benchmark: bool,
     binary_dir: Option<PathBuf>,
     smt_gate: bool,
     inject_risk_bypass: bool,
-) -> Result<()> {
+}
+
+/// QUANT-902/903: Decoder-emitted low-latency C++ execution modules with
+/// optional Z3 structural risk gatekeeping.
+fn run_generate_module(cli: &Cli, args: GenerateModuleArgs<'_>) -> Result<()> {
+    let GenerateModuleArgs {
+        files,
+        cache_write,
+        write,
+        benchmark,
+        binary_dir,
+        smt_gate,
+        inject_risk_bypass,
+    } = args;
     let db = cache_path(cli);
     ensure_parent(&db)?;
     let mut cache = AstCache::open(db.to_str().unwrap_or(".symbotree/cache.db"))?;
@@ -1792,13 +1802,15 @@ fn run_command(cli: Cli) -> Result<()> {
         } => {
             run_generate_module(
                 &cli,
-                files,
-                *cache_write,
-                *write,
-                *benchmark,
-                binary_dir.clone(),
-                *smt_gate,
-                *inject_risk_bypass,
+                GenerateModuleArgs {
+                    files,
+                    cache_write: *cache_write,
+                    write: *write,
+                    benchmark: *benchmark,
+                    binary_dir: binary_dir.clone(),
+                    smt_gate: *smt_gate,
+                    inject_risk_bypass: *inject_risk_bypass,
+                },
             )?;
         }
         Commands::Mask {
