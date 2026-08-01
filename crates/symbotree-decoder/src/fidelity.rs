@@ -225,15 +225,12 @@ pub fn prepare_injection_fragment(source: &str, insert_at: usize, fragment: &str
         format!("\n{body}")
     } else if insert_at > 0
         && source.as_bytes().get(insert_at.saturating_sub(1)).copied() == Some(b'\n')
+        && !indent.is_empty()
+        && !body.is_empty()
+        && !body.starts_with(&indent)
     {
-        // Already on a fresh line — keep fragment as-is (optionally indented).
-        if indent.is_empty() {
-            body
-        } else if body.starts_with(&indent) || body.is_empty() {
-            body
-        } else {
-            format!("{indent}{body}")
-        }
+        // Already on a fresh line — apply indent when the fragment lacks it.
+        format!("{indent}{body}")
     } else {
         body
     }

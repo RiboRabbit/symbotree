@@ -27,7 +27,7 @@ fn legacy_messy_fixture() -> (String, String) {
 }
 
 /// Extract the exact outside regions (prefix + suffix) around a byte span.
-fn outside_regions<'a>(source: &'a str, start: usize, end: usize) -> (&'a str, &'a str) {
+fn outside_regions(source: &str, start: usize, end: usize) -> (&str, &str) {
     (&source[..start], &source[end..])
 }
 
@@ -185,7 +185,12 @@ fn unified_diff_only_touches_targeted_lines() {
     )
     .unwrap();
 
-    assert_diff_local_to_spans(&source, &report.modified_source, &[span.clone()]).unwrap();
+    assert_diff_local_to_spans(
+        &source,
+        &report.modified_source,
+        std::slice::from_ref(&span),
+    )
+    .unwrap();
     let diff = unified_diff(&path, &source, &report.modified_source);
     assert!(!diff.is_empty());
     assert_eq!(report.fidelity.unified_diff, diff);

@@ -75,11 +75,9 @@ def _outside_regions_identical(original: str, modified: str, edit: dict[str, Any
     expected_len = len(original) - (end - start) + injected_len
     if len(modified) != expected_len:
         return False
-    if original[:start] != modified[:start]:
-        return False
-    if original[end:] != modified[start + injected_len :]:
-        return False
-    return True
+    prefix_ok = original[:start] == modified[:start]
+    suffix_ok = original[end:] == modified[start + injected_len :]
+    return prefix_ok and suffix_ok
 
 
 async def dispatch_fidelity_surgery(
