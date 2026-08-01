@@ -63,6 +63,69 @@ fn parse_polyglot_sample_fixtures() {
 }
 
 #[test]
+fn parse_batch_reports_worker_pool_results() {
+    let root = workspace_root();
+    let files = [
+        "samples/hello/hello.py",
+        "samples/hello/hello.rs",
+        "samples/hello/hello.cpp",
+        "samples/cpp-macros/nested_ifdef.hpp",
+    ]
+    .map(|relative| root.join(relative));
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    cmd.arg("parse-batch")
+        .arg("--threads")
+        .arg("4")
+        .args(files.iter().map(|p| p.to_str().unwrap()))
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("\"succeeded\": 4"))
+        .stdout(predicate::str::contains("\"threads\": 4"))
+        .stdout(predicate::str::contains("\"language\": \"python\""))
+        .stdout(predicate::str::contains("\"language\": \"cpp\""));
+}
+
+#[test]
+fn parse_batch_matches_single_file_parse_hashes() {
+    let root = workspace_root();
+    let file = root.join("samples/hello/hello.py");
+
+    let mut single = Command::cargo_bin("symbotree").unwrap();
+    let single_output = single
+        .args(["parse", file.to_str().unwrap()])
+        .output()
+        .unwrap();
+    let single_json: serde_json::Value = serde_json::from_slice(&single_output.stdout).unwrap();
+    let expected_hash = single_json["root"]["hash"].as_str().unwrap();
+
+    let mut batch = Command::cargo_bin("symbotree").unwrap();
+    batch
+        .args(["parse-batch", file.to_str().unwrap()])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(expected_hash));
+}
+
+#[test]
+fn parse_batch_reports_failures_without_aborting_siblings() {
+    let root = workspace_root();
+    let good = root.join("samples/hello/hello.py");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    cmd.args([
+        "parse-batch",
+        "/nonexistent/does-not-exist.py",
+        good.to_str().unwrap(),
+    ])
+    .assert()
+    .failure()
+    .stdout(predicate::str::contains("\"succeeded\": 1"))
+    .stdout(predicate::str::contains("\"ok\": false"))
+    .stdout(predicate::str::contains("\"ok\": true"));
+}
+
+#[test]
 fn doctor_reports_components() {
     let mut cmd = Command::cargo_bin("symbotree").unwrap();
     cmd.arg("doctor")

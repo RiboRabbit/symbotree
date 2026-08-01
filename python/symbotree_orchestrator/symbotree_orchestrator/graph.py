@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import operator
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
@@ -10,7 +11,13 @@ from langgraph.graph import END, START, StateGraph
 
 from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
 from symbotree_orchestrator.executor import execute_ticket
+from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
 from symbotree_orchestrator.planner import plan_ticket
+
+#: Tickets whose apply-mode execution should exercise the Rust CPU worker
+#: pool (PARSER-103) via a non-blocking async dispatch node, rather than
+#: relying solely on `cargo test` inside execute_ticket.
+PARSER_DISPATCH_TICKETS = {"PARSER-101", "PARSER-102", "PARSER-103"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -146,6 +153,41 @@ def execute_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def dispatch_parse_node(state: OrchestratorState) -> dict[str, Any]:
+    """Dispatch parser tickets' fixtures to the CPU worker pool asynchronously.
+
+    This is the orchestration hook for PARSER-103: instead of the graph's
+    event loop blocking on Tree-sitter parsing itself, this async node
+    awaits the `symbotree parse-batch` subprocess (backed by
+    `ParserWorkerPool`) so the graph runtime remains free while CPU worker
+    threads do the actual AST generation. No-ops for non-parser tickets and
+    for dry runs, since there is nothing to verify yet.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in PARSER_DISPATCH_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped CPU worker pool dispatch for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await dispatch_parse_batch(root, PARSER_FIXTURE_FILES)
+    execution = dict(state.get("execution") or {})
+    execution["parse_dispatch"] = result
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Dispatched {len(PARSER_FIXTURE_FILES)} fixture files to the CPU "
+                f"worker pool for {selected['id']}: ok={result.get('ok')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -167,6 +209,7 @@ def build_orchestrator_graph():
     graph.add_node("select_next", select_next_node)
     graph.add_node("plan_ticket", plan_node)
     graph.add_node("execute_ticket", execute_node)
+    graph.add_node("dispatch_parse", dispatch_parse_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -177,12 +220,13 @@ def build_orchestrator_graph():
         {"plan_ticket": "plan_ticket", "done": END},
     )
     graph.add_edge("plan_ticket", "execute_ticket")
-    graph.add_edge("execute_ticket", "verify_ticket")
+    graph.add_edge("execute_ticket", "dispatch_parse")
+    graph.add_edge("dispatch_parse", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
 
-def run_orchestrator(
+async def run_orchestrator_async(
     *,
     root: Path | None = None,
     phase: int | None = None,
@@ -203,7 +247,36 @@ def run_orchestrator(
         "messages": [],
         "done": False,
     }
-    return app.invoke(initial)
+    return await app.ainvoke(initial)
+
+
+def run_orchestrator(
+    *,
+    root: Path | None = None,
+    phase: int | None = None,
+    ticket_id: str | None = None,
+    dry_run: bool = True,
+    apply: bool = False,
+    max_tickets: int = 1,
+) -> OrchestratorState:
+    """Synchronous convenience wrapper around `run_orchestrator_async`.
+
+    The compiled graph now contains an async node (`dispatch_parse`, PARSER-103)
+    that awaits the CPU worker pool subprocess without blocking the event
+    loop, so the graph must be driven via `ainvoke`. This wrapper preserves
+    the existing synchronous call signature for callers (CLI, tests) that
+    don't run their own event loop.
+    """
+    return asyncio.run(
+        run_orchestrator_async(
+            root=root,
+            phase=phase,
+            ticket_id=ticket_id,
+            dry_run=dry_run,
+            apply=apply,
+            max_tickets=max_tickets,
+        )
+    )
 
 
 def plan_phase(phase: int, root: Path | None = None) -> dict[str, Any]:

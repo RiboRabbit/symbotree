@@ -6,7 +6,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 use std::path::{Path, PathBuf};
 use symbotree_cache::AstCache;
-use symbotree_parser::{parse_file, parse_source};
+use symbotree_parser::{parse_file, parse_source, ParserWorkerPool, WorkerPoolConfig};
 use tracing_subscriber::EnvFilter;
 
 #[derive(Debug, Parser)]
@@ -41,6 +41,16 @@ enum Commands {
     Parse {
         /// Path to source file
         file: PathBuf,
+    },
+    /// Parse multiple source files concurrently via the CPU worker pool (PARSER-103)
+    ParseBatch {
+        /// Paths to source files
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Worker pool thread count (defaults to SYMBOTREE_PARSER_THREADS env
+        /// var, then available CPU parallelism)
+        #[arg(long)]
+        threads: Option<usize>,
     },
     /// Compute and persist \(H_{node}\) structural hashes
     Hash {
@@ -119,6 +129,74 @@ fn run(cli: Cli) -> Result<()> {
                         parsed.root.hash.as_str()
                     );
                 }
+            }
+        }
+        Commands::ParseBatch { files, threads } => {
+            let config = match threads {
+                Some(n) => WorkerPoolConfig::with_threads(*n),
+                None => WorkerPoolConfig::from_env(),
+            };
+            let pool = ParserWorkerPool::new(config)
+                .context("failed to initialize the CPU parse worker pool")?;
+            let paths: Vec<String> = files
+                .iter()
+                .map(|f| f.to_str().unwrap_or_default().to_string())
+                .collect();
+            let results = pool.parse_files_blocking(paths.clone());
+
+            let mut ok_count = 0usize;
+            let mut payloads = Vec::with_capacity(results.len());
+            for (path, result) in paths.iter().zip(results) {
+                match result {
+                    Ok(parsed) => {
+                        ok_count += 1;
+                        payloads.push(serde_json::json!({
+                            "path": path,
+                            "ok": true,
+                            "language": parsed.language.as_str(),
+                            "node_count": parsed.node_count,
+                            "root_hash": parsed.root.hash,
+                            "source_hash": parsed.source_hash,
+                        }));
+                    }
+                    Err(err) => {
+                        payloads.push(serde_json::json!({
+                            "path": path,
+                            "ok": false,
+                            "error": format!("{err:#}"),
+                        }));
+                    }
+                }
+            }
+
+            match cli.format {
+                OutputFormat::Json => {
+                    let payload = serde_json::json!({
+                        "threads": pool.config().threads,
+                        "total": paths.len(),
+                        "succeeded": ok_count,
+                        "results": payloads,
+                    });
+                    println!("{}", serde_json::to_string_pretty(&payload)?);
+                }
+                OutputFormat::Text => {
+                    println!(
+                        "parsed {ok_count}/{} files using {} worker threads",
+                        paths.len(),
+                        pool.config().threads
+                    );
+                    for payload in &payloads {
+                        println!("{payload}");
+                    }
+                }
+            }
+
+            if ok_count != paths.len() {
+                anyhow::bail!(
+                    "{} of {} files failed to parse",
+                    paths.len() - ok_count,
+                    paths.len()
+                );
             }
         }
         Commands::Hash { file } => {

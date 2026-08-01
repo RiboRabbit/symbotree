@@ -4,6 +4,7 @@
 //! C/C++ sources use preprocessor extras handling (PARSER-102).
 
 mod cpp_preprocessor;
+mod worker_pool;
 
 use anyhow::{anyhow, Context, Result};
 use cpp_preprocessor::{
@@ -15,6 +16,7 @@ use tracing::debug;
 use tree_sitter::{Node, Parser};
 
 pub use cpp_preprocessor::{collect_kinds, is_error_node_kind, MacroBound};
+pub use worker_pool::{ParseJob, ParserWorkerPool, WorkerPoolConfig, THREADS_ENV_VAR};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ParseError {
