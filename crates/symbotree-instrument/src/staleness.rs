@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use symbotree_cache::AstCache;
+use symbotree_core::telemetry::{try_emit_telemetry, TelemetryEvent};
 use symbotree_core::{Language, NodeHash, ParseResult};
 use symbotree_parser::parse_source;
 use thiserror::Error;
@@ -225,7 +226,7 @@ pub fn trace_object_staleness(
         format!("detected {orphan_count} orphaned object(s) with structural AST exception paths")
     };
 
-    Ok(StalenessReport {
+    let report = StalenessReport {
         ok: true,
         path: parsed.path.clone(),
         orphaned,
@@ -233,7 +234,34 @@ pub fn trace_object_staleness(
         alloc_targets,
         orphan_count,
         message,
-    })
+    };
+    // INSTRUMENT-604: route staleness traces into the async ring (no-op when
+    // no sink is installed; never blocks the monitored path).
+    emit_staleness_telemetry(&report);
+    Ok(report)
+}
+
+/// Emit INSTRUMENT-602 orphan traces into the process-wide lock-free ring.
+///
+/// Wait-free: each `try_emit_telemetry` call never parks the caller.
+pub fn emit_staleness_telemetry(report: &StalenessReport) {
+    for orphan in &report.orphaned {
+        let _ = try_emit_telemetry(TelemetryEvent::staleness_orphan(
+            orphan.object_id.clone(),
+            orphan.alloc_node_hash.clone(),
+            orphan.path.clone(),
+            orphan.ast_path.clone(),
+            orphan.heap_addr,
+        ));
+        // Also record the structural H_node failure state for post-mortem.
+        let _ = try_emit_telemetry(TelemetryEvent::h_node_failure(
+            orphan.alloc_node_hash.clone(),
+            format!(
+                "staleness orphan {} via {}",
+                orphan.object_id, orphan.ast_path
+            ),
+        ));
+    }
 }
 
 /// Parse `source_path`, upsert into `cache`, and run staleness tracing.

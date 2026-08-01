@@ -5,6 +5,7 @@
 pub mod asg;
 pub mod hash;
 pub mod mask;
+pub mod telemetry;
 pub mod vault;
 
 pub use asg::{AsgEdge, AsgEdgeType, AsgEndpoint, AsgMapping, AsgSymbol, LspSymbolKind};
@@ -15,6 +16,10 @@ pub use hash::{
 pub use mask::{
     audit_payload, mask_source, mask_token, AuditFinding, MaskPolicy, MaskedSource, SecretKind,
     MASK_PREFIX,
+};
+pub use telemetry::{
+    install_telemetry_sink, telemetry_sink, telemetry_sink_installed, try_emit_telemetry,
+    EmitResult, TelemetryEvent, TelemetryKind, TelemetrySink,
 };
 pub use vault::{SecretVault, VaultError};
 

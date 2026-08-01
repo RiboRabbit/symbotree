@@ -15,6 +15,10 @@
 //!
 //! INSTRUMENT-603 extends the surface with USDT NOP injection and marker
 //! attach for JIT / GC languages.
+//!
+//! INSTRUMENT-604 adds lock-free eBPF ring-buffer drain
+//! (`drain_probe_telemetry` / `list_telemetry_events`) for Stage 4 Deny and
+//! staleness post-mortem telemetry.
 
 pub mod auth;
 pub mod mcp;
@@ -24,12 +28,13 @@ pub mod server;
 pub use auth::{generate_token, resolve_token, AuthError, AuthToken};
 pub use mcp::{mcp_tools, McpTool, MCP_PROTOCOL_VERSION};
 pub use platform::{
-    attach_bpftime_probes, attach_usdt_probes, detach_bpftime_probes, execute_ast_surgery,
-    inject_usdt_markers, list_probe_targets, list_stale_objects, query_ast_node, run_sast_scan,
-    trace_object_staleness, AttachBpftimeProbesRequest, AttachUsdtProbesRequest,
-    DetachBpftimeProbesRequest, ExecuteAstSurgeryRequest, InjectUsdtMarkersRequest,
-    ListProbeTargetsRequest, ListStaleObjectsRequest, PlatformError, QueryAstNodeRequest,
-    RunSastScanRequest, TraceObjectStalenessRequest,
+    attach_bpftime_probes, attach_usdt_probes, detach_bpftime_probes, drain_probe_telemetry,
+    execute_ast_surgery, inject_usdt_markers, list_probe_targets, list_stale_objects,
+    list_telemetry_events, query_ast_node, run_sast_scan, trace_object_staleness,
+    AttachBpftimeProbesRequest, AttachUsdtProbesRequest, DetachBpftimeProbesRequest,
+    DrainProbeTelemetryRequest, ExecuteAstSurgeryRequest, InjectUsdtMarkersRequest,
+    ListProbeTargetsRequest, ListStaleObjectsRequest, ListTelemetryEventsRequest, PlatformError,
+    QueryAstNodeRequest, RunSastScanRequest, TraceObjectStalenessRequest,
 };
 pub use server::{default_socket_path, serve_unix, DaemonConfig, DaemonState};
 pub use symbotree_instrument::ProbeManager;

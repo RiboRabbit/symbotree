@@ -16,6 +16,7 @@ use crate::smt::encode::{encode_structural_constraints, CnfFormula, StructuralWo
 use crate::smt::solver::{OfflineSmtBackend, SatResult, SmtBackend, SmtBackendKind, SolverStats};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
+use symbotree_core::telemetry::{try_emit_telemetry, TelemetryEvent, TelemetryKind};
 use symbotree_core::{SurgeryIntent, SurgeryOp};
 use symbotree_stream::RankedSymbolStream;
 
@@ -191,7 +192,7 @@ pub fn gatekeep_intents_with(
         Ok(pair) => pair,
         Err(err) => {
             let fallback = CascadingFallback::timeout();
-            return GatekeepingReport {
+            let report = GatekeepingReport {
                 verdict: GateVerdict::Error,
                 decoder_admitted: false,
                 backend: backend.kind(),
@@ -232,6 +233,10 @@ pub fn gatekeep_intents_with(
                     np_hard_injected: options.inject_np_hard,
                 }),
             };
+            // INSTRUMENT-604: route Stage 4 Deny into the lock-free ring
+            // without blocking GPU / async paths (CPU worker only).
+            emit_stage4_ring_telemetry(&report);
+            return report;
         }
     };
 
@@ -348,7 +353,7 @@ fn cascading_timeout_report(input: CascadingTimeoutInput<'_>) -> GatekeepingRepo
         });
     let reason =
         "SMT time budget exceeded; Cascading Constraint Fallback rejected the command".to_string();
-    GatekeepingReport {
+    let report = GatekeepingReport {
         verdict: GateVerdict::TimedOut,
         decoder_admitted: false,
         backend: input.backend,
@@ -377,7 +382,79 @@ fn cascading_timeout_report(input: CascadingTimeoutInput<'_>) -> GatekeepingRepo
             fallback: Some(fallback),
             np_hard_injected: input.np_hard_injected,
         }),
+    };
+    // INSTRUMENT-604: async ring-buffer emit (wait-free; never blocks GPU).
+    emit_stage4_ring_telemetry(&report);
+    report
+}
+
+/// Route Stage 4 Z3 / OfflineSmt failure telemetry into the process-wide
+/// lock-free eBPF ring buffer (INSTRUMENT-604).
+///
+/// Emits one event per rejected intent (tagged `FROZEN_UNOPTIMIZABLE`) plus a
+/// summary cascading-fallback record. All emits are non-blocking no-ops when
+/// no sink is installed.
+pub fn emit_stage4_ring_telemetry(report: &GatekeepingReport) {
+    let (kind, detail) = match report.verdict {
+        GateVerdict::TimedOut => (
+            TelemetryKind::SmtTimeout,
+            "SMT time budget exceeded; Cascading Constraint Fallback",
+        ),
+        GateVerdict::Error => (
+            TelemetryKind::CascadingConstraintFallback,
+            "SMT backend error; Cascading Constraint Fallback",
+        ),
+        GateVerdict::Rejected => (
+            TelemetryKind::Stage4Deny,
+            "structural constraints UNSAT; Stage 4 Deny",
+        ),
+        GateVerdict::Approved => return,
+    };
+
+    let (budget_ms, elapsed_ms) = report
+        .bmc
+        .as_ref()
+        .map(|b| (Some(b.budget.budget_ms), Some(b.budget.elapsed_ms)))
+        .unwrap_or((None, None));
+
+    if report.rejected_intents.is_empty() {
+        let _ = try_emit_telemetry(TelemetryEvent::stage4_deny(
+            kind,
+            None,
+            report.violations.clone(),
+            budget_ms,
+            elapsed_ms,
+            detail,
+        ));
+        return;
     }
+
+    for intent in &report.rejected_intents {
+        let _ = try_emit_telemetry(TelemetryEvent::stage4_deny(
+            kind,
+            Some(intent.target_hash.clone()),
+            report.violations.clone(),
+            budget_ms,
+            elapsed_ms,
+            format!("{detail}; target={}", intent.target_hash.as_str()),
+        ));
+        let _ = try_emit_telemetry(TelemetryEvent::h_node_failure(
+            intent.target_hash.clone(),
+            format!("FROZEN_UNOPTIMIZABLE after Stage 4 Deny ({kind:?})"),
+        ));
+    }
+
+    let _ = try_emit_telemetry(TelemetryEvent::stage4_deny(
+        TelemetryKind::CascadingConstraintFallback,
+        report
+            .rejected_intents
+            .first()
+            .map(|i| i.target_hash.clone()),
+        report.violations.clone(),
+        budget_ms,
+        elapsed_ms,
+        "cascading_constraint_fallback summary",
+    ));
 }
 
 /// Construct malformed LLM intents that attempt to bypass pre-trade risk-check

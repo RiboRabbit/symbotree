@@ -23,7 +23,8 @@
 //! 6. **BMC & time budgeting (ENGINE-403)**: SMT validation is restricted to
 //!    the localized AST subtree (modified node + immediate parent + children)
 //!    with a hard 50ms budget; timeouts trigger Cascading Constraint Fallback
-//!    and never admit the decoder.
+//!    and never admit the decoder. Stage 4 Deny telemetry is routed into the
+//!    INSTRUMENT-604 lock-free eBPF ring buffer without blocking GPU/async paths.
 //! 7. **Constrained decoding (ENGINE-404)**: at the generation/routing layer,
 //!    Outlines-style schema masking maps the LLM token distribution onto the
 //!    SurgeryIntent Protocol Buffer contract; logit masking forces invalid
@@ -58,13 +59,14 @@ pub use engine::{
 pub use kv_cache::{KvCacheError, KvPage, PagedKvCache, DEFAULT_PAGE_BYTES};
 pub use router::{materialize, route, RoutedBackend, RouterConfig, RoutingDecision};
 pub use smt::{
-    gatekeep_intents, gatekeep_intents_parallel, gatekeep_intents_parallel_with, gatekeep_offline,
-    gatekeep_offline_with, inject_np_hard_constraints, inject_risk_bypass_intent,
-    inject_risk_bypass_intents, localize_bmc_scope, localize_stream, BmcReport, BmcScope,
-    CascadingFallback, CascadingFallbackReason, GateDecision, GateVerdict, GatekeepOptions,
-    GatekeepingReport, OfflineSmtBackend, SatResult, SmtBackend, SmtBackendKind, SmtDeadline,
-    SmtPoolConfig, SmtWorkerPool, StructuralWorld, BMC_TIME_BUDGET, SMT_BUDGET_MS_ENV_VAR,
-    SMT_THREADS_ENV_VAR, SMT_TIME_BUDGET,
+    emit_stage4_ring_telemetry, gatekeep_intents, gatekeep_intents_parallel,
+    gatekeep_intents_parallel_with, gatekeep_offline, gatekeep_offline_with,
+    inject_np_hard_constraints, inject_risk_bypass_intent, inject_risk_bypass_intents,
+    localize_bmc_scope, localize_stream, BmcReport, BmcScope, CascadingFallback,
+    CascadingFallbackReason, GateDecision, GateVerdict, GatekeepOptions, GatekeepingReport,
+    OfflineSmtBackend, SatResult, SmtBackend, SmtBackendKind, SmtDeadline, SmtPoolConfig,
+    SmtWorkerPool, StructuralWorld, BMC_TIME_BUDGET, SMT_BUDGET_MS_ENV_VAR, SMT_THREADS_ENV_VAR,
+    SMT_TIME_BUDGET,
 };
 pub use vram::{
     VramBudget, VramOom, VramSnapshot, VRAM_HARD_CEILING_BYTES, VRAM_SOFT_TARGET_BYTES,

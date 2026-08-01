@@ -27,7 +27,9 @@ fn bpftime_overhead_suite_passes_dod_gates() {
         {
             let baseline = measure_binary(&bin, &[], 8, ProbeMode::Baseline, 0);
             let bpftime = measure_binary(&bin, &[], 8, ProbeMode::BpftimeSelective, 0);
-            let kernel = measure_binary(&bin, &[], 8, ProbeMode::KernelUprobeFull, 50_000);
+            // Match run_benchmark_suite's kernel tax so CI spawn jitter cannot
+            // collapse the selective-vs-kernel gap (INSTRUMENT-601 DoD).
+            let kernel = measure_binary(&bin, &[], 8, ProbeMode::KernelUprobeFull, 200_000);
             let cmp = compare_overhead(&baseline, &bpftime, &kernel, true);
             assert!(cmp.bpftime_median_ns < cmp.kernel_uprobe_median_ns);
             return;

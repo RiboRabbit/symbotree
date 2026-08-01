@@ -47,9 +47,9 @@ pub use encode::{
     encode_structural_constraints, Atom, AtomId, Clause, CnfFormula, Literal, StructuralWorld,
 };
 pub use gatekeep::{
-    gatekeep_intents, gatekeep_intents_with, gatekeep_offline, gatekeep_offline_with,
-    inject_risk_bypass_intent, inject_risk_bypass_intents, GateDecision, GateVerdict,
-    GatekeepOptions, GatekeepingReport, IntentGateResult,
+    emit_stage4_ring_telemetry, gatekeep_intents, gatekeep_intents_with, gatekeep_offline,
+    gatekeep_offline_with, inject_risk_bypass_intent, inject_risk_bypass_intents, GateDecision,
+    GateVerdict, GatekeepOptions, GatekeepingReport, IntentGateResult,
 };
 pub use names::{is_order_execution_name, is_risk_boundary_name};
 pub use pool::{

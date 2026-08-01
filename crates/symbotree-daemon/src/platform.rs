@@ -12,6 +12,9 @@
 //! telemetry through the same [`ProbeManager`].
 //!
 //! INSTRUMENT-603 adds JIT/GC USDT NOP injection + marker attach handlers.
+//!
+//! INSTRUMENT-604 exposes lock-free eBPF ring-buffer drain /
+//! `list_telemetry_events` for Stage 4 Deny + staleness post-mortem.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -149,6 +152,26 @@ pub struct InjectUsdtMarkersRequest {
     /// When true, write the modified source back to `path`.
     #[serde(default)]
     pub write: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct DrainProbeTelemetryRequest {
+    /// Maximum events to drain; 0 / omitted means drain all pending.
+    #[serde(default)]
+    pub max: Option<usize>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct ListTelemetryEventsRequest {
+    /// When true, drain a bounded batch in addition to returning stats.
+    #[serde(default)]
+    pub drain: bool,
+    #[serde(default = "default_telemetry_max")]
+    pub max: usize,
+}
+
+fn default_telemetry_max() -> usize {
+    1024
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -728,6 +751,50 @@ pub fn list_stale_objects(
     }))
 }
 
+/// INSTRUMENT-604: drain the lock-free eBPF ring buffer asynchronously.
+pub fn drain_probe_telemetry(
+    probes: &ProbeManager,
+    req: DrainProbeTelemetryRequest,
+) -> Result<Value, PlatformError> {
+    let stats_before = probes.ring_stats();
+    let max = match req.max {
+        Some(0) | None => usize::MAX,
+        Some(n) => n,
+    };
+    let events = probes.drain_telemetry(max);
+    let stats_after = probes.ring_stats();
+    Ok(json!({
+        "ok": true,
+        "tool": "drain_probe_telemetry",
+        "drained": events.len(),
+        "events": events,
+        "stats_before": stats_before,
+        "stats_after": stats_after,
+        "lock_free": true,
+    }))
+}
+
+/// INSTRUMENT-604: list ring-buffer stats and optionally drain a batch.
+pub fn list_telemetry_events(
+    probes: &ProbeManager,
+    req: ListTelemetryEventsRequest,
+) -> Result<Value, PlatformError> {
+    let stats = probes.ring_stats();
+    let events = if req.drain {
+        probes.drain_telemetry(req.max)
+    } else {
+        Vec::new()
+    };
+    Ok(json!({
+        "ok": true,
+        "tool": "list_telemetry_events",
+        "stats": stats,
+        "drained": events.len(),
+        "events": events,
+        "lock_free": true,
+    }))
+}
+
 /// INSTRUMENT-603: inject USDT NOP markers into JIT high-risk AST nodes.
 pub fn inject_usdt_markers(req: InjectUsdtMarkersRequest) -> Result<Value, PlatformError> {
     let language = Language::from_path(&req.path);
@@ -907,6 +974,20 @@ pub fn dispatch_tool_with_probes(
             })?;
             let req: AttachUsdtProbesRequest = serde_json::from_value(arguments)?;
             attach_usdt_probes(probes, req)
+        }
+        "drain_probe_telemetry" => {
+            let probes = probes.ok_or_else(|| {
+                PlatformError::msg("drain_probe_telemetry requires daemon ProbeManager")
+            })?;
+            let req: DrainProbeTelemetryRequest = serde_json::from_value(arguments)?;
+            drain_probe_telemetry(probes, req)
+        }
+        "list_telemetry_events" => {
+            let probes = probes.ok_or_else(|| {
+                PlatformError::msg("list_telemetry_events requires daemon ProbeManager")
+            })?;
+            let req: ListTelemetryEventsRequest = serde_json::from_value(arguments)?;
+            list_telemetry_events(probes, req)
         }
         other => Err(PlatformError::msg(format!("unknown tool: {other}"))),
     }

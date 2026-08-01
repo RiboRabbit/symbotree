@@ -6,6 +6,9 @@ use crate::engine::{
 };
 use crate::ip_map::{IpHashMap, IpLookup};
 use crate::object::{HeapObject, ObjectTraceStore};
+use crate::ringbuf::{
+    ensure_global_telemetry_sink, EbpfRingBuffer, RingBufferStats, SharedRingBuffer,
+};
 use crate::staleness::{trace_object_staleness_from_path, OrphanedObjectReport, StalenessReport};
 use crate::target::{discover_high_risk_targets_from_cache, ProbeTarget, TargetDiscovery};
 use crate::usdt::{attach_usdt_markers, AttachMode, UsdtAttachTarget};
@@ -13,13 +16,16 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use symbotree_cache::AstCache;
+use symbotree_core::telemetry::TelemetryEvent;
 use symbotree_core::NodeHash;
 
-/// Shared probe manager held by `DaemonState` (INSTRUMENT-601 / 602 / 603).
+/// Shared probe manager held by `DaemonState` (INSTRUMENT-601 / 602 / 603 / 604).
 #[derive(Clone)]
 pub struct ProbeManager {
     engine: Arc<UserspaceBpftimeEngine>,
     objects: ObjectTraceStore,
+    /// INSTRUMENT-604 lock-free eBPF ring buffer for async telemetry drain.
+    ring: SharedRingBuffer,
 }
 
 impl Default for ProbeManager {
@@ -38,9 +44,24 @@ impl ProbeManager {
         } else {
             UserspaceBpftimeEngine::new().with_forced_userspace()
         };
+        // Install the process-wide sink so ENGINE-403 Stage 4 Deny emits land
+        // in the same ring the daemon drains via MCP.
+        let ring = ensure_global_telemetry_sink();
         Self {
             engine: Arc::new(engine),
             objects: ObjectTraceStore::new(),
+            ring,
+        }
+    }
+
+    /// Construct with an explicit ring (tests / custom capacities).
+    pub fn with_ring(ring: SharedRingBuffer) -> Self {
+        let _ = symbotree_core::install_telemetry_sink(ring.clone());
+        let engine = UserspaceBpftimeEngine::new().with_forced_userspace();
+        Self {
+            engine: Arc::new(engine),
+            objects: ObjectTraceStore::new(),
+            ring,
         }
     }
 
@@ -55,6 +76,30 @@ impl ProbeManager {
     /// INSTRUMENT-602 heap → AST object lifecycle store.
     pub fn objects(&self) -> &ObjectTraceStore {
         &self.objects
+    }
+
+    /// INSTRUMENT-604 lock-free telemetry ring.
+    pub fn ring_buffer(&self) -> &EbpfRingBuffer {
+        &self.ring
+    }
+
+    pub fn ring_stats(&self) -> RingBufferStats {
+        self.ring.stats()
+    }
+
+    /// Non-blocking emit into the session ring (never parks the caller).
+    pub fn emit_telemetry(&self, event: TelemetryEvent) -> bool {
+        self.ring.try_push(event)
+    }
+
+    /// Drain up to `max` telemetry events for offline post-mortem analysis.
+    pub fn drain_telemetry(&self, max: usize) -> Vec<TelemetryEvent> {
+        self.ring.drain(max)
+    }
+
+    /// Drain all currently buffered telemetry events.
+    pub fn drain_telemetry_all(&self) -> Vec<TelemetryEvent> {
+        self.ring.drain_all()
     }
 
     pub fn backend_kind(&self) -> BackendKind {
@@ -124,6 +169,9 @@ impl ProbeManager {
 
     /// INSTRUMENT-602: map heap activity onto AST identities and extract
     /// exception paths for orphaned objects.
+    ///
+    /// INSTRUMENT-604: `trace_object_staleness_from_path` routes orphan traces
+    /// into the lock-free ring buffer asynchronously.
     pub fn trace_object_staleness(
         &self,
         cache: &mut AstCache,
@@ -177,6 +225,7 @@ impl ProbeManager {
             .filter(|a| a.attach_mode == AttachMode::UsdtMarker)
             .count();
         let orphaned = self.objects.orphaned();
+        let ring = self.ring.stats();
         ProbeSessionSnapshot {
             backend: self.backend_kind(),
             bpftime_available: self.bpftime_available(),
@@ -189,6 +238,10 @@ impl ProbeManager {
             orphaned_object_count: orphaned.len(),
             orphaned_objects: orphaned,
             tracked_object_count: self.objects.len(),
+            telemetry_pending: ring.pending,
+            telemetry_emitted: ring.emitted,
+            telemetry_dropped: ring.dropped,
+            telemetry_capacity: ring.capacity,
         }
     }
 
@@ -217,4 +270,13 @@ pub struct ProbeSessionSnapshot {
     pub orphaned_objects: Vec<HeapObject>,
     #[serde(default)]
     pub tracked_object_count: usize,
+    /// INSTRUMENT-604: events waiting in the lock-free ring buffer.
+    #[serde(default)]
+    pub telemetry_pending: u64,
+    #[serde(default)]
+    pub telemetry_emitted: u64,
+    #[serde(default)]
+    pub telemetry_dropped: u64,
+    #[serde(default)]
+    pub telemetry_capacity: usize,
 }

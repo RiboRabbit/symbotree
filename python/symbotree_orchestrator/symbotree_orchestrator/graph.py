@@ -49,6 +49,7 @@ from symbotree_orchestrator.object_staleness import verify_object_staleness
 from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
 from symbotree_orchestrator.planner import plan_ticket
 from symbotree_orchestrator.rank_stream import RANK_FIXTURE_FILES, rank_files_concurrently
+from symbotree_orchestrator.ring_buffer_telemetry import verify_ring_buffer_telemetry
 from symbotree_orchestrator.rpc_daemon import verify_rpc_daemon
 from symbotree_orchestrator.smt_gatekeep import smt_gatekeep_concurrently
 from symbotree_orchestrator.symbol_stream import STREAM_FIXTURE_FILES, stream_files_concurrently
@@ -145,6 +146,10 @@ USDT_JIT_PROBE_TICKETS = {"INSTRUMENT-603"}
 #: Tickets whose apply-mode execution should fan INSTRUMENT-602 object
 #: staleness / exception-path leak checks across concurrent async checks.
 OBJECT_STALENESS_TICKETS = {"INSTRUMENT-602"}
+
+#: Tickets whose apply-mode execution should fan INSTRUMENT-604 lock-free
+#: eBPF ring-buffer stress / drain checks across concurrent async checks.
+RING_BUFFER_TELEMETRY_TICKETS = {"INSTRUMENT-604"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -1175,6 +1180,42 @@ async def object_staleness_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def ring_buffer_telemetry_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan INSTRUMENT-604 lock-free ring-buffer telemetry checks asynchronously.
+
+    Apply-mode verification concurrently awaits the 100k leaks/sec stress
+    test, Stage4/staleness wiring suite, and the daemon MCP
+    drain_probe_telemetry e2e without blocking the LangGraph event loop.
+    No-ops for other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in RING_BUFFER_TELEMETRY_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped ring-buffer telemetry verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_ring_buffer_telemetry(root)
+    execution = dict(state.get("execution") or {})
+    execution["ring_buffer_telemetry"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Ring-buffer-telemetry {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent checks: ok={result.get('ok')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -1218,6 +1259,7 @@ def build_orchestrator_graph():
     graph.add_node("bpftime_probe", bpftime_probe_node)
     graph.add_node("usdt_jit_probe", usdt_jit_probe_node)
     graph.add_node("object_staleness", object_staleness_node)
+    graph.add_node("ring_buffer_telemetry", ring_buffer_telemetry_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -1250,7 +1292,8 @@ def build_orchestrator_graph():
     graph.add_edge("agentic_eval", "bpftime_probe")
     graph.add_edge("bpftime_probe", "usdt_jit_probe")
     graph.add_edge("usdt_jit_probe", "object_staleness")
-    graph.add_edge("object_staleness", "verify_ticket")
+    graph.add_edge("object_staleness", "ring_buffer_telemetry")
+    graph.add_edge("ring_buffer_telemetry", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -1299,11 +1342,11 @@ def run_orchestrator(
     `fidelity_surgery`, DECODER-502; `dag_lock`, DECODER-503; `ast_rollback`,
     DECODER-504; `cli_framework`, CLI-1101; `rpc_daemon`, CLI-1102;
     `agentic_eval`, QA-1202; `bpftime_probe`, INSTRUMENT-601; `usdt_jit_probe`,
-    INSTRUMENT-603; `object_staleness`, INSTRUMENT-602) that await
-    subprocesses without blocking the event loop, so the graph must be
-    driven via `ainvoke`. This wrapper preserves the existing synchronous
-    call signature for callers (CLI, tests) that don't run their own event
-    loop.
+    INSTRUMENT-603; `object_staleness`, INSTRUMENT-602; `ring_buffer_telemetry`,
+    INSTRUMENT-604) that await subprocesses without blocking the event loop,
+    so the graph must be driven via `ainvoke`. This wrapper preserves the
+    existing synchronous call signature for callers (CLI, tests) that don't
+    run their own event loop.
     """
     return asyncio.run(
         run_orchestrator_async(

@@ -879,7 +879,37 @@ phases:
         title: Lock-Free eBPF Ring Buffer Telemetry
         epic: INSTRUMENT-600
         priority: 34
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-core/src/telemetry.rs,
+            crates/symbotree-instrument/src/ringbuf.rs,
+            crates/symbotree-instrument/src/session.rs,
+            crates/symbotree-instrument/src/staleness.rs,
+            crates/symbotree-instrument/tests/ring_buffer_telemetry.rs,
+            crates/symbotree-engine/src/smt/gatekeep.rs,
+            crates/symbotree-daemon/,
+            python/symbotree_orchestrator/symbotree_orchestrator/ring_buffer_telemetry.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_ring_buffer_telemetry.py,
+          ]
+        notes: >
+          Lock-free eBPF-style ring buffer (MPSC slot array with atomic
+          head/tail + per-slot sequences) drains all outgoing probe telemetry
+          without Mutex contention against CPU parsing or GPU reasoning.
+          Stage 4 Z3/OfflineSmt TimedOut + Cascading Constraint Fallback
+          emits FROZEN_UNOPTIMIZABLE H_node failure events via a process-wide
+          TelemetrySink installed by ProbeManager; INSTRUMENT-602 staleness
+          orphan traces share the same async queue. MCP tools:
+          drain_probe_telemetry / list_telemetry_events. DoD stress:
+          100,000 simulated leaks/sec with concurrent async drain asserts
+          host CPU latency unaffected. LangGraph ring_buffer_telemetry async
+          node fans stress / unit / daemon MCP checks without blocking the
+          event loop. DECODER-501..504 / ENGINE-401..404 / STREAM-301..303 /
+          PARSER-101..104 / CACHE-201..204 / CLI-1101 / CLI-1102 / QA-1202 /
+          INSTRUMENT-601 / INSTRUMENT-602 / INSTRUMENT-603 invariants
+          preserved. cargo fmt --check / clippy --workspace --all-targets
+          -D warnings / test --workspace, and orchestrator pytest all pass.
       - id: OBS-1301
         title: Unified OpenTelemetry & Performance Profiling
         epic: OBS-1300
