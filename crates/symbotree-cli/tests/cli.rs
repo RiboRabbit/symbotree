@@ -23,6 +23,7 @@ fn help_lists_subcommands() {
         .stdout(predicate::str::contains("scan"))
         .stdout(predicate::str::contains("supply-audit"))
         .stdout(predicate::str::contains("vuln-patch"))
+        .stdout(predicate::str::contains("translate"))
         .stdout(predicate::str::contains("asg"))
         .stdout(predicate::str::contains("intent"))
         .stdout(predicate::str::contains("decode"))
@@ -1294,6 +1295,81 @@ fn scan_sast_flags_unsafe_exec_emits_sarif_and_blocks() {
         line.contains("system"),
         "SARIF annotation must target the system() line, got: {line}"
     );
+}
+
+/// QUANT-901: Python→C++ translation maps MA crossover into ASG + cache pairs.
+#[test]
+fn translate_ma_crossover_records_h_node_pairs() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("quant-translate.db");
+    let file = root.join("samples/quant/ma_crossover.py");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let out = cmd
+        .args([
+            "--format",
+            "json",
+            "--cache",
+            db.to_str().unwrap(),
+            "translate",
+            "--validate-math",
+            "false",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "translate must succeed; stdout={stdout} stderr={stderr}"
+    );
+    assert!(stdout.contains("moving_average_crossover") || stdout.contains("rolling_mean"));
+    assert!(stdout.contains("translates_to") || stdout.contains("translation_pairs"));
+    assert!(stdout.contains("h_node_py") || stdout.contains("\"ok\": true"));
+    let report: serde_json::Value = serde_json::from_str(&stdout).expect("json");
+    let results = report["results"].as_array().expect("results");
+    assert!(!results.is_empty());
+    assert!(results[0]["ok"].as_bool().unwrap_or(false));
+    assert!(!results[0]["translation_pairs"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+}
+
+/// QUANT-901: Black-Scholes C++ AST mathematically matches Python logic.
+#[test]
+fn translate_black_scholes_math_match() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("quant-bs.db");
+    let file = root.join("samples/quant/black_scholes.py");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let out = cmd
+        .args([
+            "--format",
+            "json",
+            "--cache",
+            db.to_str().unwrap(),
+            "translate",
+            "--validate-math",
+            "true",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "translate Black-Scholes must succeed; stdout={stdout} stderr={stderr}"
+    );
+    let report: serde_json::Value = serde_json::from_str(&stdout).expect("json");
+    let results = report["results"].as_array().expect("results");
+    assert!(results[0]["ok"].as_bool().unwrap_or(false));
+    assert!(results[0]["math"]["matched"].as_bool().unwrap_or(false));
 }
 
 /// SECURITY-802: surgical vuln-patch remediates SQL + buffer sites with fidelity.

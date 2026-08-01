@@ -40,6 +40,7 @@ use symbotree_parser::{
     map_cross_language_boundaries, parse_masked_source, parse_source, AsgParseUnit,
     ParserWorkerPool, WorkerPoolConfig,
 };
+use symbotree_quant::{translate_python_to_cpp, TranslateOptions};
 use symbotree_sast::{
     audit_package_update, findings_to_sarif, plan_remediations, scan_changed_subtrees,
     vulnerability_scan_cleared, AdmissionDecision, SastFinding, SupplyChainAuditOptions,
@@ -214,6 +215,24 @@ enum Commands {
         /// Worker pool thread count
         #[arg(long)]
         threads: Option<usize>,
+    },
+    /// Python→C++ quant translation pipeline (QUANT-901): parse Pandas /
+    /// NumPy research scripts into the unified ASG, emit strictly typed C++,
+    /// and record H_node_py alongside H_node_cpp in the SQLite AST cache.
+    Translate {
+        /// Paths to Python quant research scripts
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Persist Python + C++ ASTs, translates_to ASG edges, and
+        /// H_node_py / H_node_cpp pairs into the SQLite cache (default: true)
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        cache_write: bool,
+        /// Write generated C++ next to each input as `<stem>.translated.cpp`
+        #[arg(long)]
+        write: bool,
+        /// Run Black-Scholes (or equivalent) mathematical equivalence checks
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        validate_math: bool,
     },
     /// Mask credentials at the local parser boundary and audit the outbound
     /// payload for leaks (CACHE-203)
@@ -531,6 +550,7 @@ fn command_name(command: &Commands) -> &'static str {
         Commands::Scan { .. } => "scan",
         Commands::SupplyAudit { .. } => "supply-audit",
         Commands::VulnPatch { .. } => "vuln-patch",
+        Commands::Translate { .. } => "translate",
         Commands::Mask { .. } => "mask",
         Commands::Asg { .. } => "asg",
         Commands::Stream { .. } => "stream",
@@ -939,6 +959,118 @@ fn run_vuln_patch(
     }
 
     if failures != 0 || surgery_failures != 0 {
+        std::process::exit(ExitCode::SurgeryError as i32);
+    }
+    Ok(())
+}
+
+/// QUANT-901: Python→C++ quant translation with H_node_py / H_node_cpp cache.
+fn run_translate(
+    cli: &Cli,
+    files: &[PathBuf],
+    cache_write: bool,
+    write: bool,
+    validate_math: bool,
+) -> Result<()> {
+    let db = cache_path(cli);
+    ensure_parent(&db)?;
+    let mut cache = AstCache::open(db.to_str().unwrap_or(".symbotree/cache.db"))?;
+
+    let mut results = Vec::new();
+    let mut failures = 0usize;
+
+    for file in files {
+        let path = file.to_str().unwrap_or_default().to_string();
+        if !path.ends_with(".py") {
+            failures += 1;
+            results.push(serde_json::json!({
+                "path": path,
+                "ok": false,
+                "error": "QUANT-901 translate expects a Python (.py) research script",
+            }));
+            continue;
+        }
+        let source = match std::fs::read_to_string(file) {
+            Ok(s) => s,
+            Err(err) => {
+                failures += 1;
+                results.push(serde_json::json!({
+                    "path": path,
+                    "ok": false,
+                    "error": format!("read failed: {err}"),
+                }));
+                continue;
+            }
+        };
+
+        let options = TranslateOptions {
+            cache_write,
+            validate_math,
+            cpp_path: None,
+        };
+        match translate_python_to_cpp(&path, &source, &mut cache, &options) {
+            Ok(report) => {
+                if write {
+                    let out = PathBuf::from(&report.cpp_path);
+                    if let Some(parent) = out.parent() {
+                        std::fs::create_dir_all(parent).ok();
+                    }
+                    std::fs::write(&out, &report.cpp_source)
+                        .with_context(|| format!("writing {}", out.display()))?;
+                }
+                if !report.ok {
+                    failures += 1;
+                }
+                results.push(serde_json::to_value(&report)?);
+            }
+            Err(err) => {
+                failures += 1;
+                tracing::error!(path = %path, error = %err, "translate failed");
+                results.push(serde_json::json!({
+                    "path": path,
+                    "ok": false,
+                    "error": err.to_string(),
+                }));
+            }
+        }
+    }
+
+    match cli.format {
+        OutputFormat::Json => {
+            let payload = serde_json::json!({
+                "files": files.len(),
+                "failed": failures,
+                "cache_write": cache_write,
+                "validate_math": validate_math,
+                "results": results,
+            });
+            println!("{}", serde_json::to_string_pretty(&payload)?);
+        }
+        OutputFormat::Text => {
+            println!(
+                "translate {} files (failed={failures}, cache_write={cache_write})",
+                files.len()
+            );
+            for result in &results {
+                if let Some(path) = result.get("py_path").and_then(|v| v.as_str()) {
+                    println!("# {path}");
+                } else if let Some(path) = result.get("path").and_then(|v| v.as_str()) {
+                    println!("# {path}");
+                }
+                if let Some(cpp) = result.get("cpp_path").and_then(|v| v.as_str()) {
+                    println!("  cpp={cpp}");
+                }
+                if let Some(kinds) = result.get("mapped_op_kinds") {
+                    println!("  ops={kinds}");
+                }
+                if let Some(err) = result.get("error").and_then(|v| v.as_str()) {
+                    println!("  error={err}");
+                }
+            }
+        }
+    }
+
+    if failures != 0 {
         std::process::exit(ExitCode::SurgeryError as i32);
     }
     Ok(())
@@ -1448,6 +1580,14 @@ fn run_command(cli: Cli) -> Result<()> {
                 *threshold_percentile,
                 *threads,
             )?;
+        }
+        Commands::Translate {
+            files,
+            cache_write,
+            write,
+            validate_math,
+        } => {
+            run_translate(&cli, files, *cache_write, *write, *validate_math)?;
         }
         Commands::Mask {
             files,
@@ -2513,10 +2653,11 @@ fn run_command(cli: Cli) -> Result<()> {
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
-                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch (CLI-1101/SECURITY-801/802)",
+                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate (CLI-1101/SECURITY-801/802/QUANT-901)",
                     "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102)",
                     "sast": "incremental differential SAST + SARIF (CI-1003)",
                     "supply_chain": "zero-trust dependency AST baseline + differential audit (SECURITY-801)",
+                    "quant": "python-to-cpp translation pipeline (QUANT-901)",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "exit_codes": {

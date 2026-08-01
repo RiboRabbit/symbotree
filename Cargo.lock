@@ -1354,6 +1354,7 @@ dependencies = [
  "symbotree-decoder",
  "symbotree-engine",
  "symbotree-parser",
+ "symbotree-quant",
  "symbotree-sast",
  "symbotree-stream",
  "tempfile",
@@ -1486,6 +1487,21 @@ dependencies = [
  "tree-sitter-rust",
  "tree-sitter-sequel",
  "tree-sitter-xml",
+]
+
+[[package]]
+name = "symbotree-quant"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+ "symbotree-cache",
+ "symbotree-core",
+ "symbotree-parser",
+ "tempfile",
+ "thiserror 1.0.69",
+ "tracing",
 ]
 
 [[package]]

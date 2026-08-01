@@ -53,6 +53,7 @@ from symbotree_orchestrator.object_staleness import verify_object_staleness
 from symbotree_orchestrator.otel_profiling import verify_otel_profiling
 from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
 from symbotree_orchestrator.planner import plan_ticket
+from symbotree_orchestrator.quant_translate import verify_quant_translate
 from symbotree_orchestrator.rank_stream import RANK_FIXTURE_FILES, rank_files_concurrently
 from symbotree_orchestrator.ring_buffer_telemetry import verify_ring_buffer_telemetry
 from symbotree_orchestrator.rpc_daemon import verify_rpc_daemon
@@ -178,6 +179,10 @@ SUPPLY_CHAIN_AUDIT_TICKETS = {"SECURITY-801"}
 #: Tickets whose apply-mode execution should fan SECURITY-802 surgical
 #: vulnerability-patch fixture checks concurrently.
 VULN_PATCH_TICKETS = {"SECURITY-802"}
+
+#: Tickets whose apply-mode execution should fan QUANT-901 Python→C++
+#: translation fixture checks concurrently.
+QUANT_TRANSLATE_TICKETS = {"QUANT-901"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -1431,6 +1436,41 @@ async def vuln_patch_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def quant_translate_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan QUANT-901 Python→C++ translation checks asynchronously.
+
+    Apply-mode verification concurrently awaits MA-crossover + Black-Scholes
+    fixture translations plus the symbotree-quant suite without blocking the
+    LangGraph event loop. No-ops for other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in QUANT_TRANSLATE_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped quant-translate verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_quant_translate(root)
+    execution = dict(state.get("execution") or {})
+    execution["quant_translate"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Quant-translate {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent checks: ok={result.get('ok')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -1480,6 +1520,7 @@ def build_orchestrator_graph():
     graph.add_node("sast_scan", sast_scan_node)
     graph.add_node("supply_chain_audit", supply_chain_audit_node)
     graph.add_node("vuln_patch", vuln_patch_node)
+    graph.add_node("quant_translate", quant_translate_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -1518,7 +1559,8 @@ def build_orchestrator_graph():
     graph.add_edge("otel_profiling", "sast_scan")
     graph.add_edge("sast_scan", "supply_chain_audit")
     graph.add_edge("supply_chain_audit", "vuln_patch")
-    graph.add_edge("vuln_patch", "verify_ticket")
+    graph.add_edge("vuln_patch", "quant_translate")
+    graph.add_edge("quant_translate", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -1569,11 +1611,11 @@ def run_orchestrator(
     `agentic_eval`, QA-1202; `bpftime_probe`, INSTRUMENT-601; `usdt_jit_probe`,
     INSTRUMENT-603; `object_staleness`, INSTRUMENT-602; `ring_buffer_telemetry`,
     INSTRUMENT-604; `otel_profiling`, OBS-1301; `sast_scan`, CI-1003;
-    `supply_chain_audit`, SECURITY-801; `vuln_patch`, SECURITY-802) that
-    await subprocesses without blocking the event loop, so the graph must be
-    driven via `ainvoke`. This wrapper preserves the existing synchronous
-    call signature for callers (CLI, tests) that don't run their own event
-    loop.
+    `supply_chain_audit`, SECURITY-801; `vuln_patch`, SECURITY-802;
+    `quant_translate`, QUANT-901) that await subprocesses without blocking the
+    event loop, so the graph must be driven via `ainvoke`. This wrapper
+    preserves the existing synchronous call signature for callers (CLI, tests)
+    that don't run their own event loop.
     """
     return asyncio.run(
         run_orchestrator_async(
