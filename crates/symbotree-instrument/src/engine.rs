@@ -3,6 +3,7 @@
 use crate::elf::{resolve_symbol, resolve_symbols, ElfError};
 use crate::ip_map::{IpHashMap, IpMapEntry};
 use crate::target::{attach_symbol_for, ProbeTarget};
+use crate::usdt::AttachMode;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -45,6 +46,12 @@ pub struct ProbeAttachment {
     pub backend: BackendKind,
     /// True when attachment did not require elevated privileges.
     pub rootless: bool,
+    /// INSTRUMENT-603: physical IP vs static USDT marker attach.
+    #[serde(default)]
+    pub attach_mode: AttachMode,
+    /// Present when [`attach_mode`](AttachMode::UsdtMarker).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usdt_key: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -69,6 +76,9 @@ pub struct AttachResult {
     /// Symbols that were intentionally **not** instrumented (full-binary avoided).
     pub skipped_symbol_count: usize,
     pub message: String,
+    /// INSTRUMENT-603: defaults to physical-IP attach for INSTRUMENT-601 paths.
+    #[serde(default)]
+    pub attach_mode: AttachMode,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -122,6 +132,13 @@ impl UserspaceBpftimeEngine {
     pub fn with_forced_userspace(mut self) -> Self {
         self.force_userspace = true;
         self
+    }
+
+    /// Record a pre-built attachment (USDT marker path / tests).
+    pub fn record_raw_attachment(&self, attachment: ProbeAttachment) {
+        if let Ok(mut guard) = self.attachments.lock() {
+            guard.insert(attachment.id.clone(), attachment);
+        }
     }
 
     fn prefer_bpftime_cli(&self) -> bool {
@@ -191,6 +208,8 @@ impl UserspaceBpftimeEngine {
                 risk_kind: target.risk_kind.as_str().to_string(),
                 backend,
                 rootless: true,
+                attach_mode: AttachMode::PhysicalIp,
+                usdt_key: None,
             };
             if let Ok(mut guard) = self.attachments.lock() {
                 guard.insert(id, attachment.clone());
@@ -223,6 +242,7 @@ impl UserspaceBpftimeEngine {
                 backend,
                 true
             ),
+            attach_mode: AttachMode::PhysicalIp,
         }
     }
 }

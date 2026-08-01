@@ -218,6 +218,8 @@ fn mcp_initialize_and_tools_list() {
     assert!(names.contains(&"attach_bpftime_probes"));
     assert!(names.contains(&"list_probe_targets"));
     assert!(names.contains(&"detach_bpftime_probes"));
+    assert!(names.contains(&"inject_usdt_markers"));
+    assert!(names.contains(&"attach_usdt_probes"));
 }
 
 #[test]
@@ -295,6 +297,42 @@ fn attach_bpftime_probes_rootless_via_mcp() {
         json!({}),
     );
     assert_eq!(detached["result"]["ok"], true, "detached={detached}");
+}
+
+#[test]
+fn attach_usdt_probes_for_java_jit_via_mcp() {
+    let daemon = spawn_daemon();
+    let root = workspace_root();
+    let fixture = root.join("samples/instrument/GcHeavyApp.java");
+    let cache_dir = TempDir::new().unwrap();
+    let cache = cache_dir.path().join("usdt-cache.db");
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let response = rpc_call(
+        &mut stream,
+        &daemon.token,
+        20,
+        "tools/call",
+        json!({
+            "name": "attach_usdt_probes",
+            "arguments": {
+                "path": fixture.to_str().unwrap(),
+                "inject": true,
+                "cache": cache.to_str().unwrap(),
+            }
+        }),
+    );
+    let content = structured_content(&response);
+    assert_eq!(content["ok"], true, "response={response}");
+    assert_eq!(content["tool"], "attach_usdt_probes");
+    assert_eq!(content["attach_mode"], "usdt_marker");
+    assert_eq!(content["rootless"], true);
+    assert_eq!(content["zero_logic_change"], true);
+    assert!(content["attachment_count"].as_u64().unwrap_or(0) >= 1);
+    assert!(content["markers"]
+        .as_array()
+        .map(|a| !a.is_empty())
+        .unwrap_or(false));
 }
 
 #[test]

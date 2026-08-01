@@ -1,5 +1,5 @@
 //! Local AST Surgery Decoder (DECODER-500 / DECODER-501 / DECODER-502 /
-//! DECODER-503 / DECODER-504).
+//! DECODER-503 / DECODER-504 / INSTRUMENT-603 USDT NOP injection).
 //!
 //! Translates abstract [`SurgeryIntent`] / [`SurgeryOp`] commands from the
 //! Neuro-Symbolic Engine into targeted AST modifications executed **locally**:
@@ -21,6 +21,9 @@
 //!    aborts the in-memory transaction by restoring live pointers to the last
 //!    verified \(H_{cached}\) baseline without a full-file re-parse. Terminal
 //!    failure never writes durable disk or SQLite.
+//! 8. **INSTRUMENT-603:** identify high-risk nodes in JIT/GC languages and
+//!    inject USDT NOP anchors prior to local compilation so bpftime can
+//!    attach by static marker rather than shifting physical addresses.
 //!
 //! Decoder admission stays behind ENGINE-402/403 SMT approval
 //! ([`admit_approved_intents`]); unapproved batches never mutate source.
@@ -34,6 +37,7 @@ pub mod localize;
 pub mod rollback;
 pub mod surgery;
 pub mod topo_lock;
+pub mod usdt;
 
 pub use admit::{admit_approved_intents, AdmissionError, AdmissionGate};
 pub use codegen::{emit_replacement, CodegenError, ALLOWED_SURGERY_KINDS};
@@ -66,6 +70,12 @@ pub use topo_lock::{
     schedule_topological, simulate_same_millisecond_race, ConcurrentIntent, ConflictPolicy,
     DagLockError, DagLockManager, DagNodeRef, NestRelation, RaceReport, RejectedIntent,
     SharedTopoGate, TopoSchedule,
+};
+pub use usdt::{
+    emit_usdt_nop, extract_usdt_markers_from_source, identify_jit_high_risk_from_source,
+    identify_jit_high_risk_targets, inject_usdt_nops, inject_usdt_nops_for_jit_source,
+    is_jit_language, java_usdt_helper_source, usdt_attach_key, usdt_probe_name, UsdtInjectReport,
+    UsdtMarker, USDT_MARKER_PREFIX, USDT_PROVIDER,
 };
 
 use serde::{Deserialize, Serialize};

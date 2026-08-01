@@ -7,6 +7,9 @@
 //!
 //! INSTRUMENT-601 adds userspace bpftime probe tools:
 //! - `attach_bpftime_probes` / `list_probe_targets` / `detach_bpftime_probes`
+//!
+//! INSTRUMENT-603 adds JIT/GC USDT tools:
+//! - `inject_usdt_markers` / `attach_usdt_probes`
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -216,6 +219,67 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 "required": []
             }),
         },
+        McpTool {
+            name: "inject_usdt_markers".into(),
+            description: "INSTRUMENT-603: identify high-risk AST nodes in a \
+                JIT/GC language (Java / JavaScript) and inject USDT NOP \
+                markers into the AST prior to local compilation. Markers add \
+                zero structural logic and provide static attach anchors."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "JIT source file (Java / JavaScript)"
+                    },
+                    "write": {
+                        "type": "boolean",
+                        "description": "Persist modified source to path",
+                        "default": false
+                    },
+                    "cache": {
+                        "type": "string",
+                        "description": "Optional SQLite AST cache path"
+                    }
+                },
+                "required": ["path"]
+            }),
+        },
+        McpTool {
+            name: "attach_usdt_probes".into(),
+            description: "INSTRUMENT-603: inject USDT NOPs (optional) and attach \
+                bpftime probes to static USDT markers rather than physical \
+                memory addresses so GC/JIT address shifts cannot break linkage."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "JIT source file (Java / JavaScript)"
+                    },
+                    "binary": {
+                        "type": "string",
+                        "description": "Optional compiled artifact path for session metadata"
+                    },
+                    "pid": {
+                        "type": "integer",
+                        "description": "Optional running PID"
+                    },
+                    "inject": {
+                        "type": "boolean",
+                        "description": "Run USDT NOP injection before attach",
+                        "default": true
+                    },
+                    "cache": {
+                        "type": "string",
+                        "description": "Optional SQLite AST cache path"
+                    }
+                },
+                "required": ["path"]
+            }),
+        },
     ]
 }
 
@@ -232,7 +296,8 @@ pub fn initialize_result() -> Value {
         },
         "instructions": "Symbotree MCP daemon. Authenticate with Bearer token. \
             Tools: execute_ast_surgery, query_ast_node, run_sast_scan, \
-            attach_bpftime_probes, list_probe_targets, detach_bpftime_probes."
+            attach_bpftime_probes, list_probe_targets, detach_bpftime_probes, \
+            inject_usdt_markers, attach_usdt_probes."
     })
 }
 
@@ -249,5 +314,7 @@ mod tests {
         assert!(names.contains(&"attach_bpftime_probes".into()));
         assert!(names.contains(&"list_probe_targets".into()));
         assert!(names.contains(&"detach_bpftime_probes".into()));
+        assert!(names.contains(&"inject_usdt_markers".into()));
+        assert!(names.contains(&"attach_usdt_probes".into()));
     }
 }
