@@ -75,6 +75,7 @@ def execute_ticket(
     needs_cargo = ticket.id in {
         "PARSER-101",
         "PARSER-103",
+        "PARSER-104",
         "CACHE-201",
         "CACHE-202",
         "CACHE-203",

@@ -21,7 +21,8 @@
 //! - `edges` -- an explicit directed-edge table (`parent_id -> child_id`,
 //!   with a per-parent `ordinal` preserving child order) mirroring the same
 //!   parent/child relationships as `nodes.parent_node_id`, plus an
-//!   `edge_type` column (currently always `ast_child`).
+//!   `edge_type` column (`ast_child` for tree edges; PARSER-104 ASG edges use
+//!   `ffi_call` / `imports` / `shared_memory`).
 //! - `metadata` -- a generic key/value table for schema-level bookkeeping
 //!   (currently just `schema_version`), independent of any single file.
 //!
@@ -35,16 +36,15 @@
 //! built against.
 //!
 //! However, the ticket calls for the schema to "represent the AST as a
-//! directed graph" -- and upcoming work (PARSER-104 cross-language boundary
-//! mapping / ASG, DECODER-503 topological DAG locking) needs edges that are
+//! directed graph" -- and PARSER-104 cross-language boundary mapping / ASG
+//! (plus later DECODER-503 topological DAG locking) needs edges that are
 //! *not* simple AST parent/child pairs (e.g. cross-file or cross-grammar
 //! references, making the structure a DAG rather than a strict tree). Rather
 //! than overload `parent_node_id` with multiple meanings, `edges` is kept as
-//! a separate, explicit adjacency table today (populated 1:1 with the AST
-//! parent/child structure, tagged `edge_type = 'ast_child'`) so later tickets
-//! can add non-tree edges without a breaking schema migration. Both are kept
-//! in sync by `upsert_parse`; `nodes.parent_node_id` remains the source of
-//! truth for the recursive tree queries used by this ticket.
+//! a separate, explicit adjacency table (AST parent/child rows tagged
+//! `edge_type = 'ast_child'`, plus ASG rows via [`AstCache::replace_asg_edges`]).
+//! Both tree views stay in sync by `upsert_parse`; `nodes.parent_node_id`
+//! remains the source of truth for the recursive tree queries.
 //!
 //! WAL (Write-Ahead Logging) journal mode is enabled for on-disk databases
 //! for high concurrent read throughput, alongside `synchronous = NORMAL`
@@ -105,8 +105,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 use symbotree_core::{
-    content_hash, is_formatting_only_kind, structural_hash, AstNode, Language, NodeHash,
-    ParseResult, Redaction, MASK_PREFIX,
+    content_hash, is_formatting_only_kind, structural_hash, AsgEdge, AsgEdgeType, AstNode,
+    Language, NodeHash, ParseResult, Redaction, MASK_PREFIX,
 };
 use tracing::debug;
 
@@ -341,7 +341,13 @@ impl AstCache {
             "DELETE FROM redactions WHERE path = ?1",
             params![parsed.path],
         )?;
-        tx.execute("DELETE FROM edges WHERE path = ?1", params![parsed.path])?;
+        // Only wipe tree edges. PARSER-104 ASG edges (non-ast_child) that
+        // reference this file's nodes are removed by the nodes FK CASCADE
+        // below and must be remapped by `replace_asg_edges` afterwards.
+        tx.execute(
+            "DELETE FROM edges WHERE path = ?1 AND edge_type = ?2",
+            params![parsed.path, AsgEdgeType::AST_CHILD],
+        )?;
         tx.execute("DELETE FROM nodes WHERE path = ?1", params![parsed.path])?;
         tx.execute("DELETE FROM files WHERE path = ?1", params![parsed.path])?;
 
@@ -506,10 +512,13 @@ impl AstCache {
         Ok(out)
     }
 
-    /// Directed edges recorded for `path`, as `(parent_node_id, child_node_id, ordinal)`
-    /// triples (looked up by the surrogate `nodes.id` join back to the
-    /// caller-facing `node_id`). Exposed primarily for tests verifying the
-    /// `edges` table stays in sync with `nodes.parent_node_id`.
+    /// Directed **AST** edges recorded for `path`, as
+    /// `(parent_node_id, child_node_id, ordinal)` triples (looked up by the
+    /// surrogate `nodes.id` join back to the caller-facing `node_id`).
+    ///
+    /// Only `edge_type = 'ast_child'` rows are returned so CACHE-201 tests
+    /// and tree tooling stay insulated from PARSER-104 ASG edges. Use
+    /// [`AstCache::asg_edges`] for the non-tree boundary graph.
     pub fn edges(&self, path: &str) -> Result<Vec<(u64, u64, i64)>> {
         let mut stmt = self.conn.prepare(
             r#"
@@ -517,16 +526,134 @@ impl AstCache {
             FROM edges e
             JOIN nodes p ON p.id = e.parent_id
             JOIN nodes c ON c.id = e.child_id
-            WHERE e.path = ?1
+            WHERE e.path = ?1 AND e.edge_type = ?2
             ORDER BY p.node_id ASC, e.ordinal ASC
             "#,
         )?;
-        let rows = stmt.query_map(params![path], |row| {
+        let rows = stmt.query_map(params![path, AsgEdgeType::AST_CHILD], |row| {
             Ok((
                 row.get::<_, i64>(0)? as u64,
                 row.get::<_, i64>(1)? as u64,
                 row.get::<_, i64>(2)?,
             ))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// Replace non-`ast_child` ASG edges whose endpoints touch `paths`.
+    ///
+    /// Each edge's `from`/`to` endpoints must already be cached (`upsert_parse`
+    /// first). The owning `edges.path` is the caller's (`from.path`) file so
+    /// CASCADE cleanup tracks the invoking translation unit; endpoints may
+    /// still live in different files. Passing an empty `edges` slice clears
+    /// ASG rows for `paths` without inserting replacements.
+    pub fn replace_asg_edges(&mut self, paths: &[String], edges: &[AsgEdge]) -> Result<()> {
+        let mut scope: HashSet<&str> = paths.iter().map(String::as_str).collect();
+        for edge in edges {
+            scope.insert(edge.from.path.as_str());
+            scope.insert(edge.to.path.as_str());
+        }
+
+        let tx = self.conn.transaction()?;
+        for path in &scope {
+            tx.execute(
+                "DELETE FROM edges WHERE edge_type != ?1 AND (
+                    path = ?2
+                    OR parent_id IN (SELECT id FROM nodes WHERE path = ?2)
+                    OR child_id  IN (SELECT id FROM nodes WHERE path = ?2)
+                )",
+                params![AsgEdgeType::AST_CHILD, path],
+            )?;
+        }
+
+        {
+            let mut insert = tx.prepare(
+                "INSERT INTO edges (path, parent_id, child_id, ordinal, edge_type)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?;
+            for edge in edges {
+                let edge_type = edge.edge_type.as_str();
+                if edge_type == AsgEdgeType::AST_CHILD {
+                    anyhow::bail!("refusing to store ast_child via replace_asg_edges");
+                }
+                let parent_id: i64 = tx
+                    .query_row(
+                        "SELECT id FROM nodes INDEXED BY idx_nodes_path_node_id
+                         WHERE path = ?1 AND node_id = ?2",
+                        params![edge.from.path, edge.from.node_id as i64],
+                        |row| row.get(0),
+                    )
+                    .with_context(|| {
+                        format!(
+                            "ASG edge from {}.{} missing from cache",
+                            edge.from.path, edge.from.node_id
+                        )
+                    })?;
+                let child_id: i64 = tx
+                    .query_row(
+                        "SELECT id FROM nodes INDEXED BY idx_nodes_path_node_id
+                         WHERE path = ?1 AND node_id = ?2",
+                        params![edge.to.path, edge.to.node_id as i64],
+                        |row| row.get(0),
+                    )
+                    .with_context(|| {
+                        format!(
+                            "ASG edge to {}.{} missing from cache",
+                            edge.to.path, edge.to.node_id
+                        )
+                    })?;
+                insert.execute(params![
+                    edge.from.path,
+                    parent_id,
+                    child_id,
+                    edge.ordinal,
+                    edge_type
+                ])?;
+            }
+        }
+
+        tx.commit()?;
+        debug!(
+            count = edges.len(),
+            scope = scope.len(),
+            "ASG edges replaced"
+        );
+        Ok(())
+    }
+
+    /// All PARSER-104 ASG edges currently stored in the cache (every
+    /// `edge_type` other than `ast_child`).
+    pub fn asg_edges(&self) -> Result<Vec<CachedAsgEdge>> {
+        let mut stmt = self.conn.prepare(
+            r#"
+            SELECT e.edge_type,
+                   p.path, p.node_id, pf.language,
+                   c.path, c.node_id, cf.language,
+                   e.ordinal
+            FROM edges e
+            JOIN nodes p ON p.id = e.parent_id
+            JOIN nodes c ON c.id = e.child_id
+            JOIN files pf ON pf.path = p.path
+            JOIN files cf ON cf.path = c.path
+            WHERE e.edge_type != ?1
+            ORDER BY e.ordinal ASC, e.id ASC
+            "#,
+        )?;
+        let rows = stmt.query_map(params![AsgEdgeType::AST_CHILD], |row| {
+            Ok(CachedAsgEdge {
+                edge_type: row.get(0)?,
+                from_path: row.get(1)?,
+                from_node_id: row.get::<_, i64>(2)? as u64,
+                from_language: language_from_cached(&row.get::<_, String>(3)?),
+                to_path: row.get(4)?,
+                to_node_id: row.get::<_, i64>(5)? as u64,
+                to_language: language_from_cached(&row.get::<_, String>(6)?),
+                ordinal: row.get(7)?,
+            })
         })?;
         let mut out = Vec::new();
         for row in rows {
@@ -712,8 +839,9 @@ impl AstCache {
                     JOIN nodes c ON c.id = e.child_id
                     JOIN nodes p ON p.id = e.parent_id
                     WHERE e.path = ?1 AND p.node_id = ?2 AND c.node_id = ?3
+                      AND e.edge_type = ?4
                     "#,
-                    params![path, parent as i64, node_id as i64],
+                    params![path, parent as i64, node_id as i64, AsgEdgeType::AST_CHILD],
                     |row| row.get(0),
                 )
                 .optional()?
@@ -1053,6 +1181,19 @@ fn build_hashed_node(
         content_hash: row.content_hash.clone(),
         children,
     })
+}
+
+/// A directed PARSER-104 ASG edge as stored in the `edges` table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CachedAsgEdge {
+    pub edge_type: String,
+    pub from_path: String,
+    pub from_node_id: u64,
+    pub from_language: Language,
+    pub to_path: String,
+    pub to_node_id: u64,
+    pub to_language: Language,
+    pub ordinal: i64,
 }
 
 /// A single AST node row as returned by [`AstCache::subtree`] / [`AstCache::ancestors`].

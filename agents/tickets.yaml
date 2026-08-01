@@ -272,7 +272,35 @@ phases:
         title: Cross-Language Boundary Mapping (ASG)
         epic: PARSER-100
         priority: 16
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-core/src/asg.rs,
+            crates/symbotree-parser/src/asg.rs,
+            crates/symbotree-cache/src/lib.rs,
+            crates/symbotree-cache/tests/asg_boundary.rs,
+            crates/symbotree-cli/src/main.rs,
+            samples/asg/,
+            python/symbotree_orchestrator/symbotree_orchestrator/asg_map.py,
+          ]
+        notes: >
+          Per-file Tree-sitter ASTs are elevated into a unified Abstract
+          Semantic Graph: an LSP-style symbol table plus directed non-tree
+          edges (ffi_call / imports / shared_memory) stored in the existing
+          CACHE-201 `edges` table without overloading nodes.parent_node_id.
+          Discovery walks @Anchor comments, function symbols and foreign
+          calls (Go cgo `C.Foo`, ctypes-style attributes) across a parse
+          batch; the samples/asg Go web-handler + C++ shared-memory fixture
+          produces the DoD connection
+          `Symbol Go(@Handler) -> Symbol C++(@MemoryPointer)`.
+          AstCache::edges remains ast_child-only; replace_asg_edges /
+          asg_edges are path-scoped so concurrent remaps and tree CTEs /
+          Merkle / zero-diff / MVCC invariants hold. Exposed via
+          `symbotree asg [--cache-write]` (PARSER-103 worker pool) and an
+          async LangGraph asg_map node that fans fixture groups without
+          blocking the event loop. cargo fmt --check / clippy --workspace
+          --all-targets -D warnings / test --workspace, and orchestrator
+          pytest all pass.
   - id: 3
     name: Neuro-Symbolic Integration & Execution
     goal: Stream, Engine, Decoder, CLI.

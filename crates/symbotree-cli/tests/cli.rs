@@ -17,7 +17,8 @@ fn help_lists_subcommands() {
         .assert()
         .success()
         .stdout(predicate::str::contains("parse"))
-        .stdout(predicate::str::contains("hash"));
+        .stdout(predicate::str::contains("hash"))
+        .stdout(predicate::str::contains("asg"));
 }
 
 #[test]
@@ -356,4 +357,49 @@ fn doctor_reports_components() {
         .stdout(predicate::str::contains("langgraph"))
         .stdout(predicate::str::contains("kotlin"))
         .stdout(predicate::str::contains("sql"));
+}
+
+#[test]
+fn asg_maps_go_handler_to_cpp_memory_pointer() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("asg.db");
+    let files = [
+        "samples/asg/handler.go",
+        "samples/asg/memory.cpp",
+        "samples/asg/memory.h",
+    ]
+    .map(|relative| root.join(relative));
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let output = cmd
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "asg",
+            "--cache-write",
+            "--threads",
+            "2",
+        ])
+        .args(files.iter().map(|p| p.to_str().unwrap()))
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["failed"], serde_json::json!(0));
+    assert!(report["edge_count"].as_u64().unwrap() >= 1);
+    let connections = report["connections"].as_array().unwrap();
+    assert!(
+        connections
+            .iter()
+            .any(|c| { c.as_str() == Some("Symbol Go(@Handler) -> Symbol C++(@MemoryPointer)") }),
+        "connections={connections:?}"
+    );
+    assert!(report["cached_asg_edges"].as_u64().unwrap() >= 1);
+    assert!(db.exists());
 }

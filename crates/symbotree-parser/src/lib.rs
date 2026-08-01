@@ -18,6 +18,7 @@
 //! and DECODER-500 restores native credentials from the local encrypted
 //! vault ([`symbotree_core::vault`]) at the moment it writes code back out.
 
+mod asg;
 mod cpp_preprocessor;
 mod worker_pool;
 
@@ -33,6 +34,7 @@ use symbotree_core::{
 use tracing::debug;
 use tree_sitter::{Node, Parser};
 
+pub use asg::{map_cross_language_boundaries, AsgParseUnit};
 pub use cpp_preprocessor::{collect_kinds, is_error_node_kind, MacroBound};
 pub use worker_pool::{ParseJob, ParserWorkerPool, WorkerPoolConfig, THREADS_ENV_VAR};
 

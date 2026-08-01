@@ -17,7 +17,10 @@ use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{
     audit_payload, mask_source, Language, MaskedSource, ParseResult, SecretVault,
 };
-use symbotree_parser::{parse_masked_source, ParserWorkerPool, WorkerPoolConfig};
+use symbotree_parser::{
+    map_cross_language_boundaries, parse_masked_source, AsgParseUnit, ParserWorkerPool,
+    WorkerPoolConfig,
+};
 use tracing_subscriber::EnvFilter;
 
 #[derive(Debug, Parser)]
@@ -108,6 +111,19 @@ enum Commands {
         /// Include the masked source in the JSON report
         #[arg(long)]
         emit_source: bool,
+    },
+    /// Map cross-language FFI / import boundaries into the ASG (PARSER-104)
+    Asg {
+        /// Paths to source files spanning the language boundary
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Persist ASTs + ASG edges into the SQLite cache
+        #[arg(long)]
+        cache_write: bool,
+        /// Worker pool thread count (defaults to SYMBOTREE_PARSER_THREADS
+        /// env var, then available CPU parallelism)
+        #[arg(long)]
+        threads: Option<usize>,
     },
     /// Show platform / toolchain status
     Doctor,
@@ -515,6 +531,95 @@ fn run(cli: Cli) -> Result<()> {
                 );
             }
         }
+        Commands::Asg {
+            files,
+            cache_write,
+            threads,
+        } => {
+            let config = match threads {
+                Some(n) => WorkerPoolConfig::with_threads(*n),
+                None => WorkerPoolConfig::from_env(),
+            };
+            let pool = ParserWorkerPool::new(config)
+                .context("failed to initialize the CPU parse worker pool")?;
+            let paths: Vec<String> = files
+                .iter()
+                .map(|f| f.to_str().unwrap_or_default().to_string())
+                .collect();
+
+            // Parse on the PARSER-103 worker pool, then re-derive the same
+            // deterministic CACHE-203 masked text so ASG walks see comment /
+            // identifier leaves that match the ParseResult spans.
+            let parsed_batch = pool.parse_files_blocking(paths.clone());
+            let mut units = Vec::with_capacity(paths.len());
+            let mut failures = 0usize;
+            for (path, result) in paths.iter().zip(parsed_batch) {
+                match result {
+                    Ok(parsed) => {
+                        let source = std::fs::read_to_string(path)
+                            .with_context(|| format!("reading source file {path}"))?;
+                        let masked = mask_source(&source);
+                        units.push(AsgParseUnit {
+                            parsed,
+                            source: masked.text,
+                        });
+                    }
+                    Err(_) => failures += 1,
+                }
+            }
+
+            let mapping = map_cross_language_boundaries(&units);
+            let connections = mapping.connection_labels();
+
+            let mut cache_path_out: Option<PathBuf> = None;
+            let mut cached_edges = 0usize;
+            if *cache_write {
+                let db = cache_path(&cli);
+                ensure_parent(&db)?;
+                let mut cache = AstCache::open(db.to_str().unwrap_or(".symbotree/cache.db"))?;
+                let unit_paths: Vec<String> =
+                    units.iter().map(|unit| unit.parsed.path.clone()).collect();
+                for unit in &units {
+                    cache.upsert_parse(&unit.parsed)?;
+                }
+                cache.replace_asg_edges(&unit_paths, &mapping.edges)?;
+                cached_edges = cache.asg_edges()?.len();
+                cache_path_out = Some(db);
+            }
+
+            match cli.format {
+                OutputFormat::Json => {
+                    let payload = serde_json::json!({
+                        "total_files": paths.len(),
+                        "parsed": units.len(),
+                        "failed": failures,
+                        "symbol_count": mapping.symbols.len(),
+                        "edge_count": mapping.edges.len(),
+                        "connections": connections,
+                        "symbols": mapping.symbols,
+                        "edges": mapping.edges,
+                        "cache": cache_path_out,
+                        "cached_asg_edges": cached_edges,
+                    });
+                    println!("{}", serde_json::to_string_pretty(&payload)?);
+                }
+                OutputFormat::Text => {
+                    println!(
+                        "mapped {} ASG edges across {} files ({} symbols)",
+                        mapping.edges.len(),
+                        units.len(),
+                        mapping.symbols.len()
+                    );
+                    for label in &connections {
+                        println!("{label}");
+                    }
+                }
+            }
+
+            if failures != 0 {
+                anyhow::bail!("{failures} of {} files failed to parse", paths.len());
+            }
+        }
         Commands::Doctor => {
             let payload = serde_json::json!({
                 "name": "symbotree",
@@ -533,6 +638,7 @@ fn run(cli: Cli) -> Result<()> {
                         "sql"
                     ],
                     "cache": "sqlite-wal",
+                    "asg": "cross-language boundary edges",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "roadmap": "docs/project-files/01-master-plans/EPIC-000-master-execution-roadmap.docx",
