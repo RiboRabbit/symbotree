@@ -57,9 +57,19 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Flatten SQLite AST into symbol stream without punctuation noise",
         "Emit structural intent markers for ENGINE-401",
     ],
+    "STREAM-302": [
+        "PageRank-score STREAM-301 symbols over AST/ASG structural edges",
+        "Threshold by percentile before LLM handoff; keep stream --rank working",
+    ],
+    "STREAM-303": [
+        "Exempt Semantic Anchors (ASG / alloc / risk) from percentile truncation",
+        "Retain anchors at 99% threshold while still dropping boilerplate",
+    ],
     "ENGINE-401": [
-        "Route LLM calls to emit SurgeryIntent only (no raw syntax)",
-        "Integrate with LangGraph orchestrator as a reasoning node",
+        "Ingest STREAM-302/303 thresholded RankedSymbolStream; emit SurgeryIntent only",
+        "Route Local vs Cloud LLMs from dynamic capability requirements (mockable offline)",
+        "Run compact symbolic attention + PagedAttention KV pages under the 24GiB VRAM ceiling",
+        "Fan intent fixtures from the LangGraph orchestrator via async symbotree intent nodes",
     ],
     "ENGINE-402": [
         "Validate SurgeryIntent with Z3 on CPU threads",
