@@ -16,5 +16,6 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+symbotree-decoder = { path = "../symbotree-decoder" }
 symbotree-parser = { path = "../symbotree-parser" }
 tempfile = { workspace = true }

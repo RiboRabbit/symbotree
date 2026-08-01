@@ -1057,7 +1057,42 @@ phases:
         title: Surgical AST Patching for Vulnerabilities
         epic: SECURITY-800
         priority: 39
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-sast/src/remediate.rs,
+            crates/symbotree-sast/src/lib.rs,
+            crates/symbotree-sast/tests/vuln_patch.rs,
+            crates/symbotree-decoder/src/codegen.rs,
+            crates/symbotree-cli/src/main.rs,
+            crates/symbotree-cli/tests/cli.rs,
+            samples/vuln-patch/,
+            python/symbotree_orchestrator/symbotree_orchestrator/vuln_patch.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_vuln_patch.py,
+          ]
+        notes: >
+          Surgical AST vulnerability remediation on top of CI-1003 SAST /
+          SECURITY-801 sink categories: scan_all_vulnerabilities walks the
+          full AST with default_rules, plan_remediations maps findings to
+          Protocol Buffer–shaped SurgeryIntents against NodeHash targets
+          only (raw-sql → parameterized_query; unsafe-strcpy /
+          unsanitized-copy / unsafe-sprintf → secure_copy; Call sites lift
+          to enclosing wrappers, never into main). Local codegen materializes
+          secure fragments so the LLM never writes syntax. CLI:
+          `symbotree vuln-patch [--compile] [--smt-gate] [--write]` — SMT
+          admission gates decoder when requested; DECODER-504 O(1) rollback
+          remains on Stage 4 Deny. Fixture samples/vuln-patch/injection_suite.c
+          has ≥5 SQL-injection + buffer/overflow sites; after patch, content-
+          aware re-scan clears, outside-span fidelity holds, and gcc
+          -fsyntax-only accepts. LangGraph vuln_patch async node fans
+          sql_and_buffer_patch + safe_sibling_noop + vuln_unit without
+          blocking the event loop. DECODER-501..504 / ENGINE-401..404 /
+          STREAM-301..304 / PARSER-101..104 / CACHE-201..204 / CLI-1101 /
+          CLI-1102 / QA-1202 / INSTRUMENT-601..604 / OBS-1301 / CI-1003 /
+          SECURITY-801 invariants preserved (additive APIs only). cargo fmt
+          --check / clippy --workspace --all-targets -D warnings / test
+          --workspace, and orchestrator pytest for the new node all pass.
       - id: QUANT-901
         title: Python-to-C++ Translation Pipeline
         epic: QUANT-900
