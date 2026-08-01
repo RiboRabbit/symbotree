@@ -1,4 +1,4 @@
-//! Local AST Surgery Decoder (DECODER-500 / DECODER-501).
+//! Local AST Surgery Decoder (DECODER-500 / DECODER-501 / DECODER-502).
 //!
 //! Translates abstract [`SurgeryIntent`] / [`SurgeryOp`] commands from the
 //! Neuro-Symbolic Engine into targeted AST modifications executed **locally**:
@@ -9,6 +9,9 @@
 //! 3. Perform in-memory subtree excision / node injection against the
 //!    Tree-sitter AST byte spans.
 //! 4. Emit native source via deterministic local codegen (LLM bypassed for syntax).
+//! 5. **DECODER-502:** map byte-range + line/column offsets, interpolate the
+//!    new node into the original text buffer, and assert surrounding
+//!    indentation / formatting / comments remain byte-identical.
 //!
 //! Decoder admission stays behind ENGINE-402/403 SMT approval
 //! ([`admit_approved_intents`]); unapproved batches never mutate source.
@@ -16,6 +19,7 @@
 pub mod admit;
 pub mod codegen;
 pub mod compile;
+pub mod fidelity;
 pub mod intent;
 pub mod localize;
 pub mod surgery;
@@ -23,6 +27,11 @@ pub mod surgery;
 pub use admit::{admit_approved_intents, AdmissionError, AdmissionGate};
 pub use codegen::{emit_replacement, CodegenError, ALLOWED_SURGERY_KINDS};
 pub use compile::{compile_native, CompileError, CompileReport, NativeCompiler};
+pub use fidelity::{
+    assert_diff_local_to_spans, assert_outside_byte_identity, byte_to_point, evaluate_fidelity,
+    interpolate_fragment, leading_indent_at, prepare_injection_fragment, unified_diff,
+    FidelityError, FidelityReport, SourceSpan, SpanFidelity,
+};
 pub use intent::{
     parse_intent_batch, parse_intent_batch_str, parse_surgery_intent, validate_structural_intent,
     IntentParseError,
@@ -66,6 +75,8 @@ pub struct DecodeReport {
     pub node_count_after: usize,
     pub compile: Option<CompileReport>,
     pub llm_syntax_bypassed: bool,
+    /// DECODER-502 strict fidelity verdict (outside-span identity + diff locality).
+    pub fidelity: crate::fidelity::FidelityReport,
 }
 
 /// Apply structural surgery, re-parse for syntactic validity, and optionally
@@ -141,5 +152,6 @@ pub fn decode_locally(
         node_count_after: report.node_count_after,
         compile,
         llm_syntax_bypassed: true,
+        fidelity: report.fidelity,
     })
 }
