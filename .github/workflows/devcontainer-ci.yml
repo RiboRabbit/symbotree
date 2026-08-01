@@ -44,6 +44,14 @@ jobs:
         id: image
         run: echo "name=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')/symbotree-dev" >> "$GITHUB_OUTPUT"
 
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Build and run smoke in Dev Container (PR)
         if: github.event_name == 'pull_request'
         uses: devcontainers/ci@v0.3
@@ -58,6 +66,8 @@ jobs:
       - name: Build, test, and publish Dev Container (main)
         if: github.event_name != 'pull_request'
         uses: devcontainers/ci@v0.3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           imageName: ${{ steps.image.outputs.name }}
           cacheFrom: ${{ steps.image.outputs.name }}
