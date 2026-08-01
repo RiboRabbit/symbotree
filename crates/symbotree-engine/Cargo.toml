@@ -1,0 +1,19 @@
+[package]
+name = "symbotree-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "LLM structural intent routing & symbolic attention (ENGINE-401)"
+
+[dependencies]
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+symbotree-core = { path = "../symbotree-core" }
+symbotree-stream = { path = "../symbotree-stream" }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+symbotree-cache = { path = "../symbotree-cache" }
+symbotree-parser = { path = "../symbotree-parser" }
+tempfile = { workspace = true }

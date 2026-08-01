@@ -24,6 +24,10 @@ from symbotree_orchestrator.differential_scan import (
     scan_files_concurrently,
 )
 from symbotree_orchestrator.executor import execute_ticket
+from symbotree_orchestrator.intent_route import (
+    INTENT_FIXTURE_FILES,
+    intent_files_concurrently,
+)
 from symbotree_orchestrator.leak_audit import SECRET_FIXTURE_FILES, audit_files_concurrently
 from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_concurrently
 from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
@@ -64,6 +68,10 @@ RANK_STREAM_TICKETS = {"STREAM-302"}
 #: Tickets whose apply-mode execution should exercise STREAM-303 Semantic
 #: Anchor exemption at maximum (99%) truncation across ASG fixtures.
 ANCHOR_STREAM_TICKETS = {"STREAM-303"}
+
+#: Tickets whose apply-mode execution should route thresholded symbol streams
+#: into abstract SurgeryIntent values (ENGINE-401).
+INTENT_ROUTE_TICKETS = {"ENGINE-401"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -517,6 +525,49 @@ async def anchor_stream_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def intent_route_node(state: OrchestratorState) -> dict[str, Any]:
+    """Route thresholded symbol streams into SurgeryIntent (ENGINE-401).
+
+    Apply-mode verification fans the insecure-call fixture through concurrently
+    awaited `symbotree intent --backend mock` subprocesses so the LangGraph
+    event loop stays free while Rust ranks the stream, runs compact symbolic
+    attention, and emits abstract structural intents (never raw syntax).
+    No-ops for other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in INTENT_ROUTE_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [f"Skipped intent routing for {selected['id']} (apply=False)"]
+        }
+
+    root = Path(state["root"])
+    result = await intent_files_concurrently(root, INTENT_FIXTURE_FILES)
+    execution = dict(state.get("execution") or {})
+    execution["intent_route"] = result
+    skipped = bool(result.get("skipped"))
+    structural_ok = bool(
+        result.get("has_structural_intent")
+        and not result.get("syntax_leaked")
+        and result.get("within_vram_ceiling")
+    )
+    if not (skipped or (result.get("ok") and structural_ok)):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Intent-routed {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent chunks: ok={result.get('ok')} "
+                f"intents={result.get('total_intents')} "
+                f"peak_vram={result.get('peak_vram_bytes')} "
+                f"syntax_leaked={result.get('syntax_leaked')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -546,6 +597,7 @@ def build_orchestrator_graph():
     graph.add_node("symbol_stream", symbol_stream_node)
     graph.add_node("rank_stream", rank_stream_node)
     graph.add_node("anchor_stream", anchor_stream_node)
+    graph.add_node("intent_route", intent_route_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -564,7 +616,8 @@ def build_orchestrator_graph():
     graph.add_edge("asg_map", "symbol_stream")
     graph.add_edge("symbol_stream", "rank_stream")
     graph.add_edge("rank_stream", "anchor_stream")
-    graph.add_edge("anchor_stream", "verify_ticket")
+    graph.add_edge("anchor_stream", "intent_route")
+    graph.add_edge("intent_route", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -607,9 +660,9 @@ def run_orchestrator(
     The compiled graph contains async nodes (`dispatch_parse`, PARSER-103;
     `differential_scan`, CACHE-202; `leak_audit`, CACHE-203; `mvcc_stress`,
     CACHE-204; `asg_map`, PARSER-104; `symbol_stream`, STREAM-301;
-    `rank_stream`, STREAM-302; `anchor_stream`, STREAM-303) that await
-    subprocesses without blocking the event loop, so the graph must be
-    driven via `ainvoke`.
+    `rank_stream`, STREAM-302; `anchor_stream`, STREAM-303; `intent_route`,
+    ENGINE-401) that await subprocesses without blocking the event loop, so
+    the graph must be driven via `ainvoke`.
     This wrapper preserves the existing synchronous call signature for
     callers (CLI, tests) that don't run their own event loop.
     """

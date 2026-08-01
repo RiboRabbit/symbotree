@@ -5,6 +5,7 @@ members = [
     "crates/symbotree-parser",
     "crates/symbotree-cache",
     "crates/symbotree-stream",
+    "crates/symbotree-engine",
     "crates/symbotree-cli",
 ]
 default-members = ["crates/symbotree-cli"]

@@ -17,6 +17,9 @@ use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{
     audit_payload, mask_source, Language, MaskedSource, ParseResult, SecretVault,
 };
+use symbotree_engine::{
+    run_autonomous_edit_loop, BackendKind, EngineOptions, NeuralEngine, RouterConfig,
+};
 use symbotree_parser::{
     map_cross_language_boundaries, parse_masked_source, AsgParseUnit, ParserWorkerPool,
     WorkerPoolConfig,
@@ -159,8 +162,51 @@ enum Commands {
         #[arg(long)]
         threads: Option<usize>,
     },
+    /// Route a thresholded symbol stream into abstract SurgeryIntent values
+    /// (ENGINE-401). Never regenerates raw syntax.
+    Intent {
+        /// Paths to source files
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// PageRank percentile cutoff before intent routing (default 40)
+        #[arg(long, default_value = "40")]
+        threshold_percentile: f64,
+        /// PageRank damping factor (default 0.85)
+        #[arg(long, default_value = "0.85")]
+        damping: f64,
+        /// Disable STREAM-303 Semantic Anchor exemption
+        #[arg(long)]
+        no_semantic_anchors: bool,
+        /// Force a backend: mock (CI default), local, or cloud
+        #[arg(long, value_enum, default_value = "mock")]
+        backend: IntentBackendCli,
+        /// Run N autonomous edit-loop iterations and report VRAM/KV stats
+        #[arg(long, value_name = "N")]
+        loop_iterations: Option<usize>,
+        /// Worker pool thread count (defaults to SYMBOTREE_PARSER_THREADS
+        /// env var, then available CPU parallelism)
+        #[arg(long)]
+        threads: Option<usize>,
+    },
     /// Show platform / toolchain status
     Doctor,
+}
+
+#[derive(Debug, Clone, ValueEnum)]
+enum IntentBackendCli {
+    Mock,
+    Local,
+    Cloud,
+}
+
+impl From<&IntentBackendCli> for BackendKind {
+    fn from(value: &IntentBackendCli) -> Self {
+        match value {
+            IntentBackendCli::Mock => BackendKind::Mock,
+            IntentBackendCli::Local => BackendKind::Local,
+            IntentBackendCli::Cloud => BackendKind::Cloud,
+        }
+    }
 }
 
 fn init_tracing() {
@@ -877,11 +923,166 @@ fn run(cli: Cli) -> Result<()> {
                 anyhow::bail!("{failures} of {} files failed to parse", paths.len());
             }
         }
+        Commands::Intent {
+            files,
+            threshold_percentile,
+            damping,
+            no_semantic_anchors,
+            backend,
+            loop_iterations,
+            threads,
+        } => {
+            // ENGINE-401: parse → rank/threshold (STREAM-302/303) → structural
+            // SurgeryIntent routing. The engine never regenerates syntax.
+            let config = match threads {
+                Some(n) => WorkerPoolConfig::with_threads(*n),
+                None => WorkerPoolConfig::from_env(),
+            };
+            let pool = ParserWorkerPool::new(config)
+                .context("failed to initialize the CPU parse worker pool")?;
+            let paths: Vec<String> = files
+                .iter()
+                .map(|f| f.to_str().unwrap_or_default().to_string())
+                .collect();
+            let parsed_batch = pool.parse_files_blocking(paths.clone());
+
+            let db = cache_path(&cli);
+            ensure_parent(&db)?;
+            let mut cache = AstCache::open(db.to_str().unwrap_or(".symbotree/cache.db"))?;
+
+            let stream_options = StreamOptions::default();
+            let rank_options = RankOptions {
+                damping: *damping,
+                threshold_percentile: Some(*threshold_percentile),
+                exempt_semantic_anchors: !*no_semantic_anchors,
+                ..RankOptions::default()
+            };
+            rank_options
+                .validate()
+                .map_err(|err| anyhow::anyhow!("{err}"))?;
+
+            let mut units: Vec<(String, ParseResult, MaskedSource)> =
+                Vec::with_capacity(paths.len());
+            let mut failures = 0usize;
+            for (path, result) in paths.iter().zip(parsed_batch) {
+                match result {
+                    Ok(parsed) => {
+                        let source = std::fs::read_to_string(path)
+                            .with_context(|| format!("reading source file {path}"))?;
+                        let masked = mask_source(&source);
+                        cache.upsert_parse(&parsed)?;
+                        units.push((path.clone(), parsed, masked));
+                    }
+                    Err(err) => {
+                        failures += 1;
+                        tracing::error!(path = %path, error = %err, "intent parse failed");
+                    }
+                }
+            }
+
+            // Discover ASG edges for Semantic Anchor exemption when multi-file.
+            if rank_options.exempt_semantic_anchors && units.len() >= 2 {
+                let asg_units: Vec<AsgParseUnit> = units
+                    .iter()
+                    .map(|(_, parsed, masked)| AsgParseUnit {
+                        parsed: parsed.clone(),
+                        source: masked.text.clone(),
+                    })
+                    .collect();
+                let mapping = map_cross_language_boundaries(&asg_units);
+                let unit_paths: Vec<String> =
+                    units.iter().map(|(path, _, _)| path.clone()).collect();
+                cache.replace_asg_edges(&unit_paths, &mapping.edges)?;
+            }
+
+            let forced: BackendKind = backend.into();
+            let engine_options = EngineOptions {
+                router: RouterConfig {
+                    force: Some(forced),
+                    ..RouterConfig::default()
+                },
+                ..EngineOptions::default()
+            };
+
+            let mut reports = Vec::new();
+            let mut total_intents = 0usize;
+            let mut peak_vram = 0u64;
+
+            for (path, _parsed, masked) in &units {
+                let ranked = serialize_ranked_cached(
+                    &cache,
+                    path,
+                    Some(masked.text.as_str()),
+                    stream_options.clone(),
+                    rank_options.clone(),
+                )?;
+
+                if let Some(iters) = loop_iterations {
+                    let loop_report = run_autonomous_edit_loop(&ranked, *iters)?;
+                    peak_vram = peak_vram.max(loop_report.peak_vram_bytes);
+                    total_intents += loop_report.intents_emitted;
+                    reports.push(serde_json::json!({
+                        "path": path,
+                        "loop": loop_report,
+                    }));
+                } else {
+                    let mut engine = NeuralEngine::new(engine_options.clone());
+                    let report = engine.route_intents(&ranked, &[])?;
+                    peak_vram = peak_vram.max(report.vram.peak_bytes);
+                    total_intents += report.intents.len();
+                    reports.push(serde_json::to_value(report)?);
+                }
+            }
+
+            match cli.format {
+                OutputFormat::Json => {
+                    let payload = serde_json::json!({
+                        "files": units.len(),
+                        "failed": failures,
+                        "backend": forced,
+                        "threshold_percentile": threshold_percentile,
+                        "total_intents": total_intents,
+                        "peak_vram_bytes": peak_vram,
+                        "emitted_syntax": false,
+                        "results": reports,
+                    });
+                    println!("{}", serde_json::to_string_pretty(&payload)?);
+                }
+                OutputFormat::Text => {
+                    println!(
+                        "intent-routed {} files into {total_intents} structural intents (peak_vram={peak_vram})",
+                        units.len()
+                    );
+                    for report in &reports {
+                        if let Some(path) = report.get("path").and_then(|v| v.as_str()) {
+                            println!("# {path}");
+                        }
+                        if let Some(intents) = report.get("intents").and_then(|v| v.as_array()) {
+                            for intent in intents {
+                                let op = intent
+                                    .get("operation")
+                                    .map(|v| v.to_string())
+                                    .unwrap_or_else(|| "?".into());
+                                let target = intent
+                                    .get("target_hash")
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("?");
+                                println!("  {op} @ {target}");
+                            }
+                        }
+                    }
+                }
+            }
+
+            if failures != 0 {
+                anyhow::bail!("{failures} of {} files failed to parse", paths.len());
+            }
+        }
         Commands::Doctor => {
             let payload = serde_json::json!({
                 "name": "symbotree",
                 "version": env!("CARGO_PKG_VERSION"),
-                "phase": "1-foundation + 2-pipeline + 3-stream",
+                "phase": "1-foundation + 2-pipeline + 3-stream + 3-engine",
                 "components": {
                     "parser": [
                         "python",
@@ -897,6 +1098,7 @@ fn run(cli: Cli) -> Result<()> {
                     "cache": "sqlite-wal",
                     "asg": "cross-language boundary edges",
                     "stream": "ast-to-symbol-stream",
+                    "engine": "structural-intent-routing",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "roadmap": "docs/project-files/01-master-plans/EPIC-000-master-execution-roadmap.docx",

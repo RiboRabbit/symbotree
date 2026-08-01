@@ -757,6 +757,7 @@ dependencies = [
  "serde_json",
  "symbotree-cache",
  "symbotree-core",
+ "symbotree-engine",
  "symbotree-parser",
  "symbotree-stream",
  "tempfile",
@@ -775,6 +776,21 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "symbotree-engine"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+ "symbotree-cache",
+ "symbotree-core",
+ "symbotree-parser",
+ "symbotree-stream",
  "tempfile",
  "thiserror",
 ]

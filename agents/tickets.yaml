@@ -401,7 +401,33 @@ phases:
         title: LLM Structural Intent Routing & Attention
         epic: ENGINE-400
         priority: 20
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-engine/,
+            crates/symbotree-cli/,
+            samples/intent/,
+            python/symbotree_orchestrator/symbotree_orchestrator/intent_route.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_intent_route.py,
+          ]
+        notes: >
+          New symbotree-engine crate ingests STREAM-302/303 thresholded
+          RankedSymbolStream and emits abstract SurgeryIntent / SurgeryOp
+          against NodeHash targets only — never raw syntax. Capability-based
+          router toggles Mock / Local (Llama-3/Mistral class) / Cloud
+          (GPT-4o/Claude class); Local/Cloud fall back to the deterministic
+          MockBackend when GPU/credentials are absent so CI stays offline.
+          Compact symbolic attention pins modified AST nodes into a
+          PagedAttention-style KV cache with mockable VRAM accounting under
+          a 24 GiB hard ceiling. DoD covered by samples/intent/vuln.cpp
+          (strcpy/malloc/risk_check → secure_copy/secure_alloc/risk_guard)
+          plus a 1,000-iteration autonomous edit loop asserting no KV/VRAM
+          OOM. CLI: `symbotree intent [--backend mock|local|cloud]
+          [--loop-iterations N]`. LangGraph intent_route async node fans
+          fixtures across concurrent CLI subprocesses. cargo fmt --check /
+          clippy --workspace --all-targets -D warnings / test --workspace,
+          and orchestrator pytest all pass.
       - id: ENGINE-402
         title: Z3 SMT Solver Integration & Structural Gatekeeping
         epic: ENGINE-400

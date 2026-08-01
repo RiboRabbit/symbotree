@@ -19,7 +19,8 @@ fn help_lists_subcommands() {
         .stdout(predicate::str::contains("parse"))
         .stdout(predicate::str::contains("hash"))
         .stdout(predicate::str::contains("asg"))
-        .stdout(predicate::str::contains("stream"));
+        .stdout(predicate::str::contains("stream"))
+        .stdout(predicate::str::contains("intent"));
 }
 
 #[test]
@@ -566,7 +567,60 @@ fn doctor_reports_components() {
         .stdout(predicate::str::contains("symbotree"))
         .stdout(predicate::str::contains("langgraph"))
         .stdout(predicate::str::contains("kotlin"))
-        .stdout(predicate::str::contains("sql"));
+        .stdout(predicate::str::contains("sql"))
+        .stdout(predicate::str::contains("structural-intent-routing"));
+}
+
+#[test]
+fn intent_routes_vuln_fixture_to_surgery_intents() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("intent.db");
+    let file = root.join("samples/intent/vuln.cpp");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let output = cmd
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "--format",
+            "json",
+            "intent",
+            "--backend",
+            "mock",
+            "--threshold-percentile",
+            "40",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["failed"], serde_json::json!(0));
+    assert_eq!(report["emitted_syntax"], serde_json::json!(false));
+    assert!(report["total_intents"].as_u64().unwrap() >= 1);
+    let intents = report["results"][0]["intents"].as_array().unwrap();
+    assert!(!intents.is_empty());
+    let ops = serde_json::to_string(&intents).unwrap();
+    assert!(
+        ops.contains("secure_copy")
+            || ops.contains("secure_alloc")
+            || ops.contains("risk_guard")
+            || ops.contains("secure_node"),
+        "expected structural replace/inject intents, got {ops}"
+    );
+    for intent in intents {
+        assert!(intent.get("target_hash").and_then(|v| v.as_str()).is_some());
+        let op = intent.get("operation").unwrap();
+        let blob = op.to_string();
+        assert!(!blob.contains('{') || blob.contains("replacement_kind"));
+        assert!(!blob.contains("strcpy(dst"));
+    }
 }
 
 #[test]
