@@ -46,6 +46,7 @@ from symbotree_orchestrator.intent_route import (
 from symbotree_orchestrator.leak_audit import SECRET_FIXTURE_FILES, audit_files_concurrently
 from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_concurrently
 from symbotree_orchestrator.object_staleness import verify_object_staleness
+from symbotree_orchestrator.otel_profiling import verify_otel_profiling
 from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
 from symbotree_orchestrator.planner import plan_ticket
 from symbotree_orchestrator.rank_stream import RANK_FIXTURE_FILES, rank_files_concurrently
@@ -150,6 +151,10 @@ OBJECT_STALENESS_TICKETS = {"INSTRUMENT-602"}
 #: Tickets whose apply-mode execution should fan INSTRUMENT-604 lock-free
 #: eBPF ring-buffer stress / drain checks across concurrent async checks.
 RING_BUFFER_TELEMETRY_TICKETS = {"INSTRUMENT-604"}
+
+#: Tickets whose apply-mode execution should fan OBS-1301 OpenTelemetry /
+#: performance-profiling parse-and-patch tracing checks concurrently.
+OTEL_PROFILING_TICKETS = {"OBS-1301"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -1216,6 +1221,41 @@ async def ring_buffer_telemetry_node(state: OrchestratorState) -> dict[str, Any]
     }
 
 
+async def otel_profiling_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan OBS-1301 OpenTelemetry / performance-profiling checks asynchronously.
+
+    Apply-mode verification concurrently awaits the parse-and-patch JSON span
+    parent/child e2e plus the CLI suite without blocking the LangGraph event
+    loop. No-ops for other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in OTEL_PROFILING_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped OpenTelemetry profiling verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_otel_profiling(root)
+    execution = dict(state.get("execution") or {})
+    execution["otel_profiling"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"OTel-profiling {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent checks: ok={result.get('ok')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -1260,6 +1300,7 @@ def build_orchestrator_graph():
     graph.add_node("usdt_jit_probe", usdt_jit_probe_node)
     graph.add_node("object_staleness", object_staleness_node)
     graph.add_node("ring_buffer_telemetry", ring_buffer_telemetry_node)
+    graph.add_node("otel_profiling", otel_profiling_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -1293,7 +1334,8 @@ def build_orchestrator_graph():
     graph.add_edge("bpftime_probe", "usdt_jit_probe")
     graph.add_edge("usdt_jit_probe", "object_staleness")
     graph.add_edge("object_staleness", "ring_buffer_telemetry")
-    graph.add_edge("ring_buffer_telemetry", "verify_ticket")
+    graph.add_edge("ring_buffer_telemetry", "otel_profiling")
+    graph.add_edge("otel_profiling", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -1343,10 +1385,10 @@ def run_orchestrator(
     DECODER-504; `cli_framework`, CLI-1101; `rpc_daemon`, CLI-1102;
     `agentic_eval`, QA-1202; `bpftime_probe`, INSTRUMENT-601; `usdt_jit_probe`,
     INSTRUMENT-603; `object_staleness`, INSTRUMENT-602; `ring_buffer_telemetry`,
-    INSTRUMENT-604) that await subprocesses without blocking the event loop,
-    so the graph must be driven via `ainvoke`. This wrapper preserves the
-    existing synchronous call signature for callers (CLI, tests) that don't
-    run their own event loop.
+    INSTRUMENT-604; `otel_profiling`, OBS-1301) that await subprocesses without
+    blocking the event loop, so the graph must be driven via `ainvoke`. This
+    wrapper preserves the existing synchronous call signature for callers
+    (CLI, tests) that don't run their own event loop.
     """
     return asyncio.run(
         run_orchestrator_async(

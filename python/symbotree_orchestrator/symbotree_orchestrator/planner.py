@@ -132,6 +132,13 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Stress 100k simulated leaks/sec; assert async capture + unaffected host latency",
         "Fan concurrent ring stress / drain checks via async LangGraph ring_buffer_telemetry nodes",
     ],
+    "OBS-1301": [
+        "Integrate tracing + tracing-opentelemetry across parse → cache → SMT → decode",
+        "Span ast_parse_time, sqlite_hash_time, z3_proof_time, surgery_decode_time",
+        "Emit structured JSON spans (µs) for SYMBOTREE_LOG=json; OTLP when SYMBOTREE_LOG=trace",
+        "Preserve parent-child span relationships CLI → Parser → SQLite → Decoder",
+        "Fan concurrent parse-and-patch tracing checks via async LangGraph otel_profiling nodes",
+    ],
 }
 
 

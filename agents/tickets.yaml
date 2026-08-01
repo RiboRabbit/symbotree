@@ -914,7 +914,35 @@ phases:
         title: Unified OpenTelemetry & Performance Profiling
         epic: OBS-1300
         priority: 35
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-cli/,
+            crates/symbotree-parser/,
+            crates/symbotree-cache/,
+            crates/symbotree-engine/,
+            crates/symbotree-decoder/,
+            python/symbotree_orchestrator/symbotree_orchestrator/otel_profiling.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_otel_profiling.py,
+          ]
+        notes: >
+          Integrated tracing + tracing-opentelemetry across the parse → cache →
+          SMT → decode path. Lifecycle spans ast_parse_time, sqlite_hash_time,
+          z3_proof_time, and surgery_decode_time record span_id + elapsed_us
+          (microsecond precision). CLI root span cli_request preserves
+          parent-child relationships across PARSER-103 / SMT worker pools.
+          SYMBOTREE_LOG=json emits structured JSON span events on stderr;
+          SYMBOTREE_LOG=trace enables OTLP/Jaeger export when
+          SYMBOTREE_OTLP_ENDPOINT or OTEL_EXPORTER_OTLP_ENDPOINT is set.
+          assert_cmd e2e covers patch --intent --smt-gate with JSON span
+          assertions. LangGraph otel_profiling async node fans concurrent
+          parse-and-patch tracing checks without blocking the event loop.
+          DECODER-501..504 / ENGINE-401..404 / STREAM-301..303 /
+          PARSER-101..104 / CACHE-201..204 / CLI-1101 / CLI-1102 / QA-1202 /
+          INSTRUMENT-601..604 invariants preserved. cargo fmt --check /
+          clippy --workspace --all-targets -D warnings / test --workspace,
+          and orchestrator pytest all pass.
       - id: CI-1003
         title: Incremental AST Differential Scan & SAST Pipeline
         epic: CI-1000

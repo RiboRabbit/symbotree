@@ -1156,3 +1156,156 @@ fn scan_reports_differential_invalidations() {
     .stdout(predicate::str::contains("\"changed_files\": 0"))
     .stdout(predicate::str::contains("\"unchanged\": true"));
 }
+
+/// OBS-1301: `SYMBOTREE_LOG=json` emits structured JSON spans with span IDs
+/// and microsecond timing for the parse → cache → SMT → decode lifecycle.
+#[test]
+fn obs_1301_json_spans_track_parse_patch_parent_child() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("obs.db");
+    let file = root.join("samples/intent/raw_sql.c");
+
+    // Probe the target hash via decode (logs ignored).
+    let mut probe = Command::cargo_bin("symbotree").unwrap();
+    let probe_out = probe
+        .env("SYMBOTREE_LOG", "off")
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "--format",
+            "json",
+            "decode",
+            "--target-name",
+            "RawSQLExecution",
+            "--replacement-kind",
+            "parameterized_query",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        probe_out.status.success(),
+        "stderr={}",
+        String::from_utf8_lossy(&probe_out.stderr)
+    );
+    let probe_report: serde_json::Value = serde_json::from_slice(&probe_out.stdout).unwrap();
+    let target_hash = probe_report["results"][0]["edits"][0]["target_hash"]
+        .as_str()
+        .expect("decode probe must expose target_hash")
+        .to_string();
+
+    let intent_path = cache.path().join("intent.json");
+    let intent = serde_json::json!([{
+        "target_hash": target_hash,
+        "operation": {"replace": {"replacement_kind": "parameterized_query"}},
+        "rationale": "OBS-1301 parse-and-patch tracing e2e"
+    }]);
+    std::fs::write(&intent_path, serde_json::to_string_pretty(&intent).unwrap()).unwrap();
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let output = cmd
+        .env("SYMBOTREE_LOG", "json")
+        .args([
+            "--cache",
+            db.to_str().unwrap(),
+            "--format",
+            "json",
+            "patch",
+            "--intent",
+            intent_path.to_str().unwrap(),
+            "--smt-gate",
+            file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["surgery_failed"], serde_json::json!(0));
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let mut closed: Vec<serde_json::Value> = Vec::new();
+    for line in stderr.lines() {
+        let Ok(event) = serde_json::from_str::<serde_json::Value>(line) else {
+            continue;
+        };
+        if event["fields"]["message"] == "close" {
+            closed.push(event);
+        }
+    }
+    assert!(
+        !closed.is_empty(),
+        "expected JSON span close events on stderr, got:\n{stderr}"
+    );
+
+    let mut saw = std::collections::HashSet::new();
+    for event in &closed {
+        let span = &event["span"];
+        let name = span["name"].as_str().unwrap_or_default();
+        if !matches!(
+            name,
+            "cli_request"
+                | "ast_parse_time"
+                | "sqlite_hash_time"
+                | "z3_proof_time"
+                | "surgery_decode_time"
+        ) {
+            continue;
+        }
+        saw.insert(name.to_string());
+        let span_id = span["span_id"].as_str().unwrap_or_default();
+        assert!(
+            span_id.starts_with("Id(") && span_id.ends_with(')'),
+            "{name} missing complete span_id: {span}"
+        );
+        let elapsed_us = span["elapsed_us"].as_u64().unwrap_or_else(|| {
+            panic!("{name} must record elapsed_us microseconds; span={span}");
+        });
+        assert!(elapsed_us > 0, "{name} elapsed_us must be > 0");
+
+        if name != "cli_request" {
+            let parents: Vec<&str> = event["spans"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|s| s["name"].as_str())
+                .collect();
+            assert!(
+                parents.contains(&"cli_request"),
+                "{name} must be nested under cli_request; parents={parents:?}"
+            );
+        }
+    }
+
+    for required in [
+        "cli_request",
+        "ast_parse_time",
+        "sqlite_hash_time",
+        "z3_proof_time",
+        "surgery_decode_time",
+    ] {
+        assert!(
+            saw.contains(required),
+            "missing lifecycle span {required}; saw={saw:?}\nstderr=\n{stderr}"
+        );
+    }
+
+    // Decoder span must sit under cli_request (CLI → Parser → SQLite → Decoder).
+    let surgery = closed
+        .iter()
+        .find(|e| e["span"]["name"] == "surgery_decode_time")
+        .expect("surgery_decode_time close event");
+    let parents: Vec<&str> = surgery["spans"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|s| s["name"].as_str())
+        .collect();
+    assert_eq!(parents, vec!["cli_request"]);
+}

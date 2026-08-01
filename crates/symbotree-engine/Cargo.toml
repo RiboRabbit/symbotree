@@ -12,6 +12,7 @@ serde_json = { workspace = true }
 symbotree-core = { path = "../symbotree-core" }
 symbotree-stream = { path = "../symbotree-stream" }
 thiserror = { workspace = true }
+tracing = { workspace = true }
 
 [dev-dependencies]
 symbotree-cache = { path = "../symbotree-cache" }

@@ -102,6 +102,9 @@ impl SmtWorkerPool {
     }
 
     /// Validate with explicit BMC / budget options on a CPU worker thread.
+    ///
+    /// OBS-1301: re-enters the caller's tracing span on the SMT worker so
+    /// `z3_proof_time` stays nested under `cli_request`.
     pub fn gatekeep_one_with(
         &self,
         stream: &RankedSymbolStream,
@@ -112,21 +115,28 @@ impl SmtWorkerPool {
         let intents = intents.to_vec();
         let options = options.clone();
         let backend = Arc::clone(&self.backend);
+        let parent = tracing::Span::current();
         thread::scope(|scope| {
             scope
-                .spawn(move || gatekeep_intents_with(&stream, &intents, backend.as_ref(), &options))
+                .spawn(move || {
+                    let _guard = parent.enter();
+                    gatekeep_intents_with(&stream, &intents, backend.as_ref(), &options)
+                })
                 .join()
                 .unwrap_or_else(|_| GatekeepingReport::poisoned())
         })
     }
 
     /// Fan a batch of SMT jobs across up to `threads` CPU workers.
+    ///
+    /// OBS-1301: each SMT worker re-enters the caller's tracing span.
     pub fn gatekeep_batch(&self, jobs: Vec<SmtJob>) -> Vec<GatekeepingReport> {
         if jobs.is_empty() {
             return Vec::new();
         }
         let threads = self.config.threads.min(jobs.len()).max(1);
         let backend = Arc::clone(&self.backend);
+        let parent = tracing::Span::current();
         let mut results = Vec::with_capacity(jobs.len());
         // Chunk so we never spawn more OS threads than configured.
         for chunk in jobs.chunks(threads) {
@@ -138,7 +148,9 @@ impl SmtWorkerPool {
                         let intents = job.intents.clone();
                         let options = job.options.clone();
                         let backend = Arc::clone(&backend);
+                        let parent = parent.clone();
                         scope.spawn(move || {
+                            let _guard = parent.enter();
                             gatekeep_intents_with(&stream, &intents, backend.as_ref(), &options)
                         })
                     })
