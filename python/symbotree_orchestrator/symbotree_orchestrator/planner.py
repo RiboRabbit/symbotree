@@ -95,6 +95,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Assert irregular tabs/spaces/block comments outside the target span stay byte-identical",
         "Fan poorly-formatted legacy fixtures via async fidelity_surgery LangGraph nodes",
     ],
+    "DECODER-503": [
+        "Treat the AST as a DAG during patching; topo-sort before excision",
+        "Acquire leaf (child) locks before parent structural nodes; queue/reject out-of-sequence parents",
+        "Same-ms parent-delete + child-parameter race must not corrupt the tree",
+        "Fan concurrent race fixtures via async dag_lock LangGraph nodes",
+    ],
     "CLI-1102": [
         "Expose MCP/gRPC daemon (symbotreed) over UNIX socket",
         "Tools: execute_ast_surgery, query_ast_node, run_sast_scan",

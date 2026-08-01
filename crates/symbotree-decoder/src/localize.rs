@@ -121,15 +121,55 @@ fn primary_identifier(node: &AstNode, source: &str) -> Option<String> {
 
 /// Locate a node in an in-memory tree by structural hash.
 pub fn find_by_hash<'a>(root: &'a AstNode, hash: &NodeHash) -> Option<&'a AstNode> {
-    if &root.hash == hash {
-        return Some(root);
-    }
-    for child in &root.children {
-        if let Some(hit) = find_by_hash(child, hash) {
-            return Some(hit);
+    find_all_by_hash(root, hash).into_iter().next()
+}
+
+/// Collect every node whose structural \(H_{node}\) equals `hash` (DFS order).
+///
+/// Identically-shaped subtrees (e.g. multiple `const char *x` parameters) share
+/// a structural hash; callers that need a specific occurrence must disambiguate
+/// by span or ancestor (see DECODER-503 topo locking).
+pub fn find_all_by_hash<'a>(root: &'a AstNode, hash: &NodeHash) -> Vec<&'a AstNode> {
+    let mut out = Vec::new();
+    fn walk<'a>(node: &'a AstNode, hash: &NodeHash, out: &mut Vec<&'a AstNode>) {
+        if &node.hash == hash {
+            out.push(node);
+        }
+        for child in &node.children {
+            walk(child, hash, out);
         }
     }
-    None
+    walk(root, hash, &mut out);
+    out
+}
+
+/// Prefer a hash match nested under one of `ancestor_hashes` when structural
+/// hashes collide across identically-shaped nodes.
+pub fn find_by_hash_under_any<'a>(
+    root: &'a AstNode,
+    hash: &NodeHash,
+    ancestor_hashes: &[NodeHash],
+) -> Option<&'a AstNode> {
+    let matches = find_all_by_hash(root, hash);
+    if matches.is_empty() {
+        return None;
+    }
+    if matches.len() == 1 || ancestor_hashes.is_empty() {
+        return matches.into_iter().next();
+    }
+    for ancestor_hash in ancestor_hashes {
+        if let Some(ancestor) = find_by_hash(root, ancestor_hash) {
+            for candidate in &matches {
+                if candidate.start_byte >= ancestor.start_byte
+                    && candidate.end_byte <= ancestor.end_byte
+                    && candidate.hash != ancestor.hash
+                {
+                    return Some(*candidate);
+                }
+            }
+        }
+    }
+    matches.into_iter().next()
 }
 
 #[cfg(test)]

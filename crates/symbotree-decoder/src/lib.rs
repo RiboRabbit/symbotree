@@ -1,4 +1,4 @@
-//! Local AST Surgery Decoder (DECODER-500 / DECODER-501 / DECODER-502).
+//! Local AST Surgery Decoder (DECODER-500 / DECODER-501 / DECODER-502 / DECODER-503).
 //!
 //! Translates abstract [`SurgeryIntent`] / [`SurgeryOp`] commands from the
 //! Neuro-Symbolic Engine into targeted AST modifications executed **locally**:
@@ -12,6 +12,9 @@
 //! 5. **DECODER-502:** map byte-range + line/column offsets, interpolate the
 //!    new node into the original text buffer, and assert surrounding
 //!    indentation / formatting / comments remain byte-identical.
+//! 6. **DECODER-503:** treat the AST as a DAG during patching; topological
+//!    locking acquires leaf (child) locks before parent structural nodes so
+//!    concurrent parent∩child races cannot corrupt the tree.
 //!
 //! Decoder admission stays behind ENGINE-402/403 SMT approval
 //! ([`admit_approved_intents`]); unapproved batches never mutate source.
@@ -23,6 +26,7 @@ pub mod fidelity;
 pub mod intent;
 pub mod localize;
 pub mod surgery;
+pub mod topo_lock;
 
 pub use admit::{admit_approved_intents, AdmissionError, AdmissionGate};
 pub use codegen::{emit_replacement, CodegenError, ALLOWED_SURGERY_KINDS};
@@ -37,10 +41,20 @@ pub use intent::{
     IntentParseError,
 };
 pub use localize::{
-    find_by_hash, find_named_subtree, localize_intent, localize_intents, LocalizationError,
+    find_all_by_hash, find_by_hash, find_by_hash_under_any, find_named_subtree, localize_intent,
+    localize_intents, LocalizationError,
 };
 pub use surgery::{
-    apply_surgery, apply_surgery_cached, SurgeryEdit, SurgeryError, SurgeryReport, SurgeryWorkspace,
+    apply_surgery, apply_surgery_cached, apply_surgery_concurrent,
+    apply_surgery_same_millisecond_race, SurgeryEdit, SurgeryError, SurgeryReport,
+    SurgeryWorkspace,
+};
+pub use topo_lock::{
+    find_parameter_under, index_dag, nest_relation, reorder_intents_topologically,
+    resolve_batch_dag_refs, resolve_concurrent_race, resolve_dag_ref, resolve_dag_ref_under,
+    schedule_topological, simulate_same_millisecond_race, ConcurrentIntent, ConflictPolicy,
+    DagLockError, DagLockManager, DagNodeRef, NestRelation, RaceReport, RejectedIntent,
+    SharedTopoGate, TopoSchedule,
 };
 
 use serde::{Deserialize, Serialize};
@@ -77,6 +91,12 @@ pub struct DecodeReport {
     pub llm_syntax_bypassed: bool,
     /// DECODER-502 strict fidelity verdict (outside-span identity + diff locality).
     pub fidelity: crate::fidelity::FidelityReport,
+    /// DECODER-503 topological schedule (children-before-parents).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub topo_schedule: Option<crate::topo_lock::TopoSchedule>,
+    /// DECODER-503 concurrent race report when multi-agent locking was used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub race: Option<crate::topo_lock::RaceReport>,
 }
 
 /// Apply structural surgery, re-parse for syntactic validity, and optionally
@@ -153,5 +173,7 @@ pub fn decode_locally(
         compile,
         llm_syntax_bypassed: true,
         fidelity: report.fidelity,
+        topo_schedule: report.topo_schedule,
+        race: report.race,
     })
 }

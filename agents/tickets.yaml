@@ -603,7 +603,34 @@ phases:
         title: Topological DAG Locking for Concurrent Edits
         epic: DECODER-500
         priority: 26
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-decoder/src/topo_lock.rs,
+            crates/symbotree-decoder/src/surgery.rs,
+            crates/symbotree-decoder/src/localize.rs,
+            crates/symbotree-decoder/tests/topo_dag_lock.rs,
+            samples/intent/concurrent_race.c,
+            python/symbotree_orchestrator/symbotree_orchestrator/dag_lock.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_dag_lock.py,
+          ]
+        notes: >
+          Topological DAG locking during the patching phase: intents are
+          scheduled children-before-parents (Kahn topo-sort on span-nesting
+          edges), DagLockManager acquires leaf locks before parent structural
+          nodes, and out-of-sequence parent locks are queued (default) or
+          rejected. Structural-hash collisions among identically-shaped
+          parameters are disambiguated by preferring occurrences nested under
+          unique ancestor targets in the same batch. DoD race on
+          samples/intent/concurrent_race.c: same-millisecond Excise of
+          RaceTarget (parent) + Excise of its user_id parameter (child) forces
+          sequential child-then-parent processing; tree re-parses cleanly with
+          no corruption. LangGraph dag_lock async node fans the topo_dag_lock
+          suite without blocking the event loop. DECODER-501/502 and
+          ENGINE-401..404 / STREAM-301..303 / PARSER-101..104 / CACHE-201..204
+          invariants preserved. cargo fmt --check / clippy --workspace
+          --all-targets -D warnings / test --workspace, ruff and pytest pass.
       - id: DECODER-504
         title: O(1) AST Memory Rollback Protocol
         epic: DECODER-500
