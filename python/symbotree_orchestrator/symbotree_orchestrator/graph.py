@@ -21,6 +21,10 @@ from symbotree_orchestrator.asg_map import (
 )
 from symbotree_orchestrator.ast_rollback import ast_rollback_concurrently
 from symbotree_orchestrator.ast_surgery import SURGERY_FIXTURE_FILES, ast_surgery_concurrently
+from symbotree_orchestrator.benchmark_stream import (
+    BENCHMARK_FIXTURE_FILES,
+    benchmark_files_concurrently,
+)
 from symbotree_orchestrator.bmc_budget import bmc_budget_concurrently
 from symbotree_orchestrator.bpftime_probe import verify_bpftime_probe
 from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
@@ -90,6 +94,10 @@ RANK_STREAM_TICKETS = {"STREAM-302"}
 #: Tickets whose apply-mode execution should exercise STREAM-303 Semantic
 #: Anchor exemption at maximum (99%) truncation across ASG fixtures.
 ANCHOR_STREAM_TICKETS = {"STREAM-303"}
+
+#: Tickets whose apply-mode execution should run STREAM-304 token-reduction /
+#: TTFT / prompt-cache benchmarking across the 10-repo fixture suite.
+BENCHMARK_STREAM_TICKETS = {"STREAM-304"}
 
 #: Tickets whose apply-mode execution should route thresholded symbol streams
 #: into abstract SurgeryIntent values (ENGINE-401).
@@ -608,6 +616,52 @@ async def anchor_stream_node(state: OrchestratorState) -> dict[str, Any]:
                 f"anchors={result.get('total_anchors')} "
                 f"retained={result.get('anchors_retained')} "
                 f"truncated={result.get('truncated')}"
+            )
+        ],
+    }
+
+
+async def benchmark_stream_node(state: OrchestratorState) -> dict[str, Any]:
+    """Validate STREAM-304 token reduction, TTFT, and prompt-cache targets.
+
+    Apply-mode verification fans the 10-repo enterprise fixture suite through
+    concurrently awaited `symbotree stream --benchmark` subprocesses so the
+    LangGraph event loop stays free while Rust measures compact-stream tokens
+    vs raw source, simulated/local TTFT, and static-prefix cache utilization.
+    No-ops for other tickets / dry runs.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in BENCHMARK_STREAM_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [f"Skipped benchmark stream for {selected['id']} (apply=False)"]
+        }
+
+    root = Path(state["root"])
+    result = await benchmark_files_concurrently(root, BENCHMARK_FIXTURE_FILES)
+    execution = dict(state.get("execution") or {})
+    execution["benchmark_stream"] = result
+    skipped = bool(result.get("skipped"))
+    structural_ok = bool(
+        result.get("meets_reduction_target")
+        and result.get("meets_prompt_cache_target")
+        and result.get("all_accelerated")
+        and int(result.get("context_loss_errors") or 0) == 0
+        and int(result.get("fixture_count") or 0) >= 10
+    )
+    if not (skipped or (result.get("ok") and structural_ok)):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Benchmark-streamed {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent chunks: ok={result.get('ok')} "
+                f"reduction={result.get('reduction_ratio')} "
+                f"cache_util={result.get('prompt_cache_utilization')} "
+                f"ttft_speedup={result.get('mean_ttft_speedup')} "
+                f"accelerated={result.get('all_accelerated')}"
             )
         ],
     }
@@ -1325,6 +1379,7 @@ def build_orchestrator_graph():
     graph.add_node("symbol_stream", symbol_stream_node)
     graph.add_node("rank_stream", rank_stream_node)
     graph.add_node("anchor_stream", anchor_stream_node)
+    graph.add_node("benchmark_stream", benchmark_stream_node)
     graph.add_node("intent_route", intent_route_node)
     graph.add_node("smt_gatekeep", smt_gatekeep_node)
     graph.add_node("bmc_budget", bmc_budget_node)
@@ -1360,7 +1415,8 @@ def build_orchestrator_graph():
     graph.add_edge("asg_map", "symbol_stream")
     graph.add_edge("symbol_stream", "rank_stream")
     graph.add_edge("rank_stream", "anchor_stream")
-    graph.add_edge("anchor_stream", "intent_route")
+    graph.add_edge("anchor_stream", "benchmark_stream")
+    graph.add_edge("benchmark_stream", "intent_route")
     graph.add_edge("intent_route", "smt_gatekeep")
     graph.add_edge("smt_gatekeep", "bmc_budget")
     graph.add_edge("bmc_budget", "constrained_decode")

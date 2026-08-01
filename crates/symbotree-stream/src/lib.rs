@@ -16,8 +16,10 @@
 //!
 //! PageRank centrality + percentile thresholding live in [`rank`] (STREAM-302).
 //! Semantic-anchor exemption lives in [`anchor`] / [`rank`] (STREAM-303).
+//! Token-reduction / prompt-cache benchmarking lives in [`benchmark`] (STREAM-304).
 
 mod anchor;
+mod benchmark;
 mod classify;
 mod encode;
 mod filter;
@@ -27,6 +29,13 @@ mod serialize;
 pub use anchor::{
     is_memory_allocation_name, is_risk_check_name, SemanticAnchorKind, SemanticAnchorSet,
     SEMANTIC_ANCHOR_SCORE,
+};
+pub use benchmark::{
+    aggregate_suite, benchmark_cached_file, detect_context_loss, render_compact_stream_body,
+    render_compact_symbol_body, render_llm_prompt, synthetic_enterprise_source,
+    ApproxCl100kTokenizer, BenchmarkError, BenchmarkOptions, TokenReductionReport,
+    TokenReductionSuiteReport, PROMPT_CACHE_TARGET, STATIC_STREAM_SCHEMA_PREFIX,
+    TOKEN_REDUCTION_TARGET,
 };
 pub use classify::{classify_kind, IntentOp};
 pub use encode::{decode_dense, encode_dense};

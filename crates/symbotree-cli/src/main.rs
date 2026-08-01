@@ -33,7 +33,8 @@ use symbotree_decoder::{
     parse_intent_batch_str, DecodeRequest, NativeCompiler,
 };
 use symbotree_engine::{
-    run_autonomous_edit_loop, BackendKind, EngineOptions, GateVerdict, NeuralEngine, RouterConfig,
+    aggregate_prefill_suite, measure_prefill_latency, run_autonomous_edit_loop, BackendKind,
+    EngineOptions, GateVerdict, NeuralEngine, PrefillLatencyReport, RouterConfig,
 };
 use symbotree_parser::{
     map_cross_language_boundaries, parse_masked_source, parse_source, AsgParseUnit,
@@ -41,7 +42,8 @@ use symbotree_parser::{
 };
 use symbotree_sast::{findings_to_sarif, scan_changed_subtrees, SastFinding};
 use symbotree_stream::{
-    encode_dense, serialize_cached, serialize_ranked_cached, RankOptions, StreamOptions,
+    aggregate_suite, benchmark_cached_file, encode_dense, serialize_cached,
+    serialize_ranked_cached, BenchmarkOptions, RankOptions, StreamOptions, TokenReductionReport,
 };
 use tracing::info_span;
 use tracing_subscriber::fmt::format::FmtSpan;
@@ -186,7 +188,8 @@ enum Commands {
     },
     /// Flatten cached ASTs into an LLM-readable symbol stream (STREAM-301),
     /// optionally scored / thresholded via PageRank (STREAM-302) with
-    /// Semantic Anchor exemption (STREAM-303)
+    /// Semantic Anchor exemption (STREAM-303). With `--benchmark`, also
+    /// report STREAM-304 token-reduction / TTFT / prompt-cache metrics.
     Stream {
         /// Paths to source files
         #[arg(required = true)]
@@ -210,6 +213,10 @@ enum Commands {
         /// ordinary low-rank symbols when thresholding)
         #[arg(long)]
         no_semantic_anchors: bool,
+        /// STREAM-304: compute token reduction, simulated/local TTFT, and
+        /// prompt-cache utilization (implies --rank; default threshold 80)
+        #[arg(long)]
+        benchmark: bool,
         /// Worker pool thread count (defaults to SYMBOTREE_PARSER_THREADS
         /// env var, then available CPU parallelism)
         #[arg(long)]
@@ -1154,6 +1161,7 @@ fn run_command(cli: Cli) -> Result<()> {
             threshold_percentile,
             damping,
             no_semantic_anchors,
+            benchmark,
             threads,
         } => {
             // Parse once via the PARSER-103 pool, upsert into the SQLite AST
@@ -1163,6 +1171,8 @@ fn run_command(cli: Cli) -> Result<()> {
             // below a percentile cutoff. STREAM-303 discovers PARSER-104 ASG
             // boundaries across the batch first so cross-language endpoints
             // are tagged as Semantic Anchors and bypass truncation.
+            // STREAM-304 `--benchmark` implies ranking and defaults the
+            // threshold to 80% when the caller did not set one.
             let config = match threads {
                 Some(n) => WorkerPoolConfig::with_threads(*n),
                 None => WorkerPoolConfig::from_env(),
@@ -1183,16 +1193,26 @@ fn run_command(cli: Cli) -> Result<()> {
                 include_literals: *literals,
                 ..StreamOptions::default()
             };
-            let apply_rank = *rank || threshold_percentile.is_some();
+            let effective_threshold = if *benchmark && threshold_percentile.is_none() {
+                Some(80.0)
+            } else {
+                *threshold_percentile
+            };
+            let apply_rank = *rank || effective_threshold.is_some() || *benchmark;
             let rank_options = RankOptions {
                 damping: *damping,
-                threshold_percentile: *threshold_percentile,
+                threshold_percentile: effective_threshold,
                 exempt_semantic_anchors: !*no_semantic_anchors,
                 ..RankOptions::default()
             };
             rank_options
                 .validate()
                 .map_err(|err| anyhow::anyhow!("{err}"))?;
+            let bench_options = BenchmarkOptions {
+                stream: options.clone(),
+                rank: rank_options.clone(),
+                ..BenchmarkOptions::default()
+            };
 
             // Collect successful parses + masked sources so we can upsert,
             // map ASG boundaries (when ranking), then stream/rank per file.
@@ -1239,6 +1259,8 @@ fn run_command(cli: Cli) -> Result<()> {
             let mut total_symbols = 0usize;
             let mut total_pre_threshold = 0usize;
             let mut total_anchors = 0usize;
+            let mut token_reports: Vec<TokenReductionReport> = Vec::new();
+            let mut prefill_reports: Vec<PrefillLatencyReport> = Vec::new();
 
             for (path, _parsed, masked) in &units {
                 if apply_rank {
@@ -1252,6 +1274,22 @@ fn run_command(cli: Cli) -> Result<()> {
                     total_symbols += ranked.symbols.len();
                     total_pre_threshold += ranked.pre_threshold_count;
                     total_anchors += ranked.anchor_count;
+
+                    if *benchmark {
+                        let token_report = benchmark_cached_file(
+                            &cache,
+                            path,
+                            &masked.text,
+                            &bench_options,
+                        )?;
+                        let prefill = measure_prefill_latency(
+                            &ranked,
+                            token_report.source_tokens,
+                            token_report.ranked_stream_tokens,
+                        )?;
+                        token_reports.push(token_report);
+                        prefill_reports.push(prefill);
+                    }
 
                     if *dense {
                         let stream = ranked.clone().into_symbol_stream();
@@ -1311,9 +1349,20 @@ fn run_command(cli: Cli) -> Result<()> {
                 }
             }
 
+            let token_suite = if *benchmark {
+                Some(aggregate_suite(token_reports, &bench_options))
+            } else {
+                None
+            };
+            let prefill_suite = if *benchmark {
+                Some(aggregate_prefill_suite(prefill_reports))
+            } else {
+                None
+            };
+
             match cli.format {
                 OutputFormat::Json => {
-                    let payload = serde_json::json!({
+                    let mut payload = serde_json::json!({
                         "cache": db,
                         "total": paths.len(),
                         "failed": failures,
@@ -1323,10 +1372,17 @@ fn run_command(cli: Cli) -> Result<()> {
                         "asg_edge_count": asg_edge_count,
                         "ranked": apply_rank,
                         "semantic_anchors": apply_rank && !*no_semantic_anchors,
-                        "threshold_percentile": threshold_percentile,
+                        "threshold_percentile": effective_threshold,
                         "dense": dense,
+                        "benchmark": benchmark,
                         "results": payloads,
                     });
+                    if let Some(suite) = &token_suite {
+                        payload["token_reduction"] = serde_json::to_value(suite)?;
+                    }
+                    if let Some(suite) = &prefill_suite {
+                        payload["prefill"] = serde_json::to_value(suite)?;
+                    }
                     println!("{}", serde_json::to_string_pretty(&payload)?);
                 }
                 OutputFormat::Text => {
@@ -1362,11 +1418,52 @@ fn run_command(cli: Cli) -> Result<()> {
                             }
                         }
                     }
+                    if let Some(suite) = &token_suite {
+                        println!(
+                            "STREAM-304 token reduction: {:.2}% (target 75%), prompt-cache util {:.2}% (target 90%), context_loss={}",
+                            suite.reduction_percent,
+                            suite.prompt_cache_utilization * 100.0,
+                            suite.context_loss_errors
+                        );
+                    }
+                    if let Some(suite) = &prefill_suite {
+                        println!(
+                            "STREAM-304 prefill: mean TTFT speedup {:.2}x, thermal reduction {:.2}%, all_accelerated={}",
+                            suite.mean_ttft_speedup,
+                            suite.mean_thermal_reduction * 100.0,
+                            suite.all_accelerated
+                        );
+                    }
                 }
             }
 
             if failures != 0 {
                 anyhow::bail!("{failures} of {} files failed to parse", paths.len());
+            }
+            if let Some(suite) = &token_suite {
+                if suite.context_loss_errors > 0 {
+                    anyhow::bail!(
+                        "STREAM-304 context-loss errors on {} fixture(s)",
+                        suite.context_loss_errors
+                    );
+                }
+                if !suite.meets_reduction_target {
+                    anyhow::bail!(
+                        "STREAM-304 token reduction {:.2}% below 75% target",
+                        suite.reduction_percent
+                    );
+                }
+                if !suite.meets_prompt_cache_target {
+                    anyhow::bail!(
+                        "STREAM-304 prompt-cache utilization {:.2}% below 90% target",
+                        suite.prompt_cache_utilization * 100.0
+                    );
+                }
+            }
+            if let Some(suite) = &prefill_suite {
+                if !suite.all_accelerated {
+                    anyhow::bail!("STREAM-304 prefill was not accelerated on every fixture");
+                }
             }
         }
         Commands::Intent {
