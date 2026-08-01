@@ -1016,7 +1016,43 @@ phases:
         title: Supply-Chain Zero Trust Auditing
         epic: SECURITY-800
         priority: 38
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-sast/src/supply_chain.rs,
+            crates/symbotree-sast/src/rules.rs,
+            crates/symbotree-sast/tests/supply_chain_audit.rs,
+            crates/symbotree-cli/src/main.rs,
+            crates/symbotree-cli/tests/cli.rs,
+            samples/supply-chain/,
+            python/symbotree_orchestrator/symbotree_orchestrator/supply_chain_audit.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_supply_chain_audit.py,
+          ]
+        notes: >
+          Supply-chain zero-trust auditing on top of CACHE-202 differential
+          scan + CI-1003 SAST patterns: ingest a known-safe third-party
+          package into Tree-Sitter / SQLite as an H_node baseline, then on a
+          version bump generate the update AST graph and run an incremental
+          differential audit. Newly introduced shell/exec, network egress,
+          disk-access, or RawSQLExecution sinks without a documented benign
+          capability change block install/merge admission
+          (AdmissionDecision::Blocked). Pure structural refactors that add
+          no such sinks are admitted (benign_structural_changes=true).
+          Network/disk rules live in supply_chain_rules() so CI-1003
+          default_rules stay unchanged. CLI: `symbotree supply-audit
+          --baseline-dir … --update-dir …` (fail-on-attack default true).
+          Fixtures under samples/supply-chain/vendor_helpers cover
+          v1.0.0 baseline, v1.0.1-benign refactor, v1.0.1-malicious hidden
+          system() RCE, and documented-shell acknowledgement. LangGraph
+          supply_chain_audit async node fans malicious-blocked +
+          benign-admitted + unit checks without blocking the event loop.
+          DECODER-501..504 / ENGINE-401..404 / STREAM-301..304 /
+          PARSER-101..104 / CACHE-201..204 / CLI-1101 / CLI-1102 /
+          QA-1202 / INSTRUMENT-601..604 / OBS-1301 / CI-1003 invariants
+          preserved (additive APIs only). cargo fmt --check / clippy
+          --workspace --all-targets -D warnings / test --workspace, and
+          orchestrator pytest for the new node all pass.
       - id: SECURITY-802
         title: Surgical AST Patching for Vulnerabilities
         epic: SECURITY-800

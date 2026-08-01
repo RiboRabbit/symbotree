@@ -21,6 +21,7 @@ fn help_lists_subcommands() {
         .stdout(predicate::str::contains("stream"))
         .stdout(predicate::str::contains("patch"))
         .stdout(predicate::str::contains("scan"))
+        .stdout(predicate::str::contains("supply-audit"))
         .stdout(predicate::str::contains("asg"))
         .stdout(predicate::str::contains("intent"))
         .stdout(predicate::str::contains("decode"))
@@ -1292,6 +1293,63 @@ fn scan_sast_flags_unsafe_exec_emits_sarif_and_blocks() {
         line.contains("system"),
         "SARIF annotation must target the system() line, got: {line}"
     );
+}
+
+/// SECURITY-801: malicious minor bump is blocked; benign refactor is admitted.
+#[test]
+fn supply_audit_blocks_malicious_and_admits_benign() {
+    let root = workspace_root();
+    let baseline = root.join("samples/supply-chain/vendor_helpers/v1.0.0");
+    let malicious = root.join("samples/supply-chain/vendor_helpers/v1.0.1-malicious");
+    let benign = root.join("samples/supply-chain/vendor_helpers/v1.0.1-benign");
+
+    let mut evil = Command::cargo_bin("symbotree").unwrap();
+    let evil_out = evil
+        .args([
+            "--format",
+            "json",
+            "supply-audit",
+            "--baseline-dir",
+            baseline.to_str().unwrap(),
+            "--update-dir",
+            malicious.to_str().unwrap(),
+            "--fail-on-attack",
+            "true",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        !evil_out.status.success(),
+        "malicious bump must block install; stdout={} stderr={}",
+        String::from_utf8_lossy(&evil_out.stdout),
+        String::from_utf8_lossy(&evil_out.stderr)
+    );
+    let evil_stdout = String::from_utf8_lossy(&evil_out.stdout);
+    assert!(
+        evil_stdout.contains("\"blocked\": true") || evil_stdout.contains("\"blocked\":true"),
+        "stdout must report blocked=true: {evil_stdout}"
+    );
+    assert!(
+        evil_stdout.contains("system"),
+        "stdout must mention the hidden system() sink: {evil_stdout}"
+    );
+
+    let mut safe = Command::cargo_bin("symbotree").unwrap();
+    safe.args([
+        "--format",
+        "json",
+        "supply-audit",
+        "--baseline-dir",
+        baseline.to_str().unwrap(),
+        "--update-dir",
+        benign.to_str().unwrap(),
+    ])
+    .assert()
+    .success()
+    .stdout(predicate::str::contains("\"admission\": \"admitted\""))
+    .stdout(predicate::str::contains(
+        "\"benign_structural_changes\": true",
+    ));
 }
 
 /// OBS-1301: `SYMBOTREE_LOG=json` emits structured JSON spans with span IDs

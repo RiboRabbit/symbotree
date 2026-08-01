@@ -40,7 +40,10 @@ use symbotree_parser::{
     map_cross_language_boundaries, parse_masked_source, parse_source, AsgParseUnit,
     ParserWorkerPool, WorkerPoolConfig,
 };
-use symbotree_sast::{findings_to_sarif, scan_changed_subtrees, SastFinding};
+use symbotree_sast::{
+    audit_package_update, findings_to_sarif, scan_changed_subtrees, AdmissionDecision, SastFinding,
+    SupplyChainAuditOptions,
+};
 use symbotree_stream::{
     aggregate_suite, benchmark_cached_file, encode_dense, serialize_cached,
     serialize_ranked_cached, BenchmarkOptions, RankOptions, StreamOptions, TokenReductionReport,
@@ -158,6 +161,36 @@ enum Commands {
         /// differential scan so only PR deltas are pattern-queried.
         #[arg(long)]
         baseline_dir: Option<PathBuf>,
+    },
+    /// Supply-chain zero-trust audit (SECURITY-801): ingest a known-safe
+    /// third-party package baseline, differentially scan a version bump, and
+    /// block install/merge when unexpected shell/network/disk/SQL sinks appear
+    /// without a documented benign capability change.
+    SupplyAudit {
+        /// Known-safe baseline package directory (cached \(H_{node}\) baseline)
+        #[arg(long)]
+        baseline_dir: PathBuf,
+        /// Candidate package directory (version bump / dependency update)
+        #[arg(long)]
+        update_dir: PathBuf,
+        /// Optional changelog / README path acknowledging new capabilities
+        #[arg(long)]
+        docs: Option<PathBuf>,
+        /// Package name override (defaults to package.name / directory name)
+        #[arg(long)]
+        package_name: Option<String>,
+        /// Baseline version override (defaults to VERSION file)
+        #[arg(long)]
+        baseline_version: Option<String>,
+        /// Update version override (defaults to VERSION file)
+        #[arg(long)]
+        update_version: Option<String>,
+        /// Compare structure only (H_node), ignoring token text
+        #[arg(long)]
+        structural: bool,
+        /// Exit with code 1 when admission is blocked (default: true)
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        fail_on_attack: bool,
     },
     /// Mask credentials at the local parser boundary and audit the outbound
     /// payload for leaks (CACHE-203)
@@ -473,6 +506,7 @@ fn command_name(command: &Commands) -> &'static str {
         Commands::Hash { .. } => "hash",
         Commands::Diff { .. } => "diff",
         Commands::Scan { .. } => "scan",
+        Commands::SupplyAudit { .. } => "supply-audit",
         Commands::Mask { .. } => "mask",
         Commands::Asg { .. } => "asg",
         Commands::Stream { .. } => "stream",
@@ -588,6 +622,81 @@ fn seed_baseline_file(cache: &mut AstCache, baseline_file: &Path, scan_path: &st
     let parsed = parse_source(scan_path, &source, language)?;
     cache.upsert_parse(&parsed)?;
     Ok(true)
+}
+
+/// SECURITY-801 supply-chain zero-trust audit against a known-safe baseline.
+#[allow(clippy::too_many_arguments)]
+fn run_supply_chain_audit(
+    cli: &Cli,
+    baseline_dir: &Path,
+    update_dir: &Path,
+    docs: Option<&PathBuf>,
+    package_name: Option<&str>,
+    baseline_version: Option<&str>,
+    update_version: Option<&str>,
+    structural: bool,
+    fail_on_attack: bool,
+) -> Result<()> {
+    let documentation = match docs {
+        Some(path) => Some(
+            std::fs::read_to_string(path)
+                .with_context(|| format!("reading supply-chain docs {}", path.display()))?,
+        ),
+        None => None,
+    };
+    let options = SupplyChainAuditOptions {
+        package_name: package_name.map(str::to_owned),
+        baseline_version: baseline_version.map(str::to_owned),
+        update_version: update_version.map(str::to_owned),
+        documentation,
+        hash_mode: Some(if structural {
+            HashMode::Structural
+        } else {
+            HashMode::Content
+        }),
+    };
+    let report = audit_package_update(baseline_dir, update_dir, &options, |path, source, lang| {
+        parse_source(path, source, lang).map_err(|e| format!("{e:#}"))
+    })
+    .with_context(|| {
+        format!(
+            "supply-chain audit baseline={} update={}",
+            baseline_dir.display(),
+            update_dir.display()
+        )
+    })?;
+
+    match cli.format {
+        OutputFormat::Json => {
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        OutputFormat::Text => {
+            println!(
+                "supply-audit {} {}→{}: admission={} blocked={} unexpected={} benign_structural={}",
+                report.package_name,
+                report.baseline_version,
+                report.update_version,
+                report.admission.as_str(),
+                report.blocked,
+                report.unexpected_findings.len(),
+                report.benign_structural_changes
+            );
+            for finding in &report.unexpected_findings {
+                println!(
+                    "  [{}] {} {} (documented={})",
+                    finding.rule_id, finding.path, finding.matched_name, finding.documented
+                );
+            }
+        }
+    }
+
+    if fail_on_attack && matches!(report.admission, AdmissionDecision::Blocked) {
+        anyhow::bail!(
+            "supply-chain attack detected: {} unexpected sink(s); blocking install/merge admission",
+            report.unexpected_findings.len()
+        );
+    }
+    Ok(())
 }
 
 /// Shared CACHE-202 differential scan used by `diff` and CI-1003 `scan`.
@@ -978,6 +1087,28 @@ fn run_command(cli: Cli) -> Result<()> {
                 sarif.as_ref(),
                 *fail_on_findings,
                 baseline_dir.as_ref(),
+            )?;
+        }
+        Commands::SupplyAudit {
+            baseline_dir,
+            update_dir,
+            docs,
+            package_name,
+            baseline_version,
+            update_version,
+            structural,
+            fail_on_attack,
+        } => {
+            run_supply_chain_audit(
+                &cli,
+                baseline_dir,
+                update_dir,
+                docs.as_ref(),
+                package_name.as_deref(),
+                baseline_version.as_deref(),
+                update_version.as_deref(),
+                *structural,
+                *fail_on_attack,
             )?;
         }
         Commands::Mask {
@@ -2044,8 +2175,10 @@ fn run_command(cli: Cli) -> Result<()> {
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
-                    "cli": "parse+hash+stream+patch+scan (CLI-1101)",
+                    "cli": "parse+hash+stream+patch+scan+supply-audit (CLI-1101/SECURITY-801)",
                     "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102)",
+                    "sast": "incremental differential SAST + SARIF (CI-1003)",
+                    "supply_chain": "zero-trust dependency AST baseline + differential audit (SECURITY-801)",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "exit_codes": {
