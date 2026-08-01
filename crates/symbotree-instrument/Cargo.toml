@@ -3,7 +3,7 @@ name = "symbotree-instrument"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "bpftime user-space probe integration (INSTRUMENT-601 / 602 staleness / 603 USDT)"
+description = "bpftime user-space probe integration (INSTRUMENT-601 / 602 staleness / 603 USDT / 604 ring buffer)"
 
 [dependencies]
 anyhow = { workspace = true }
@@ -21,4 +21,5 @@ tracing = { workspace = true }
 [dev-dependencies]
 assert_cmd = { workspace = true }
 predicates = { workspace = true }
+symbotree-engine = { path = "../symbotree-engine" }
 tempfile = { workspace = true }

@@ -5,8 +5,9 @@
 //! and invoke `execute_ast_surgery`, `query_ast_node`, `run_sast_scan`, plus
 //! INSTRUMENT-601 `attach_bpftime_probes` / `list_probe_targets` /
 //! `detach_bpftime_probes`, INSTRUMENT-602 `trace_object_staleness` /
-//! `list_stale_objects`, and INSTRUMENT-603 `inject_usdt_markers` /
-//! `attach_usdt_probes`.
+//! `list_stale_objects`, INSTRUMENT-603 `inject_usdt_markers` /
+//! `attach_usdt_probes`, and INSTRUMENT-604 `drain_probe_telemetry` /
+//! `list_telemetry_events`.
 
 use anyhow::Context;
 use clap::Parser;
@@ -18,15 +19,17 @@ use tracing_subscriber::EnvFilter;
 #[derive(Debug, Parser)]
 #[command(
     name = "symbotreed",
-    about = "Symbotree MCP/JSON-RPC daemon (CLI-1102 / INSTRUMENT-601/602/603)",
+    about = "Symbotree MCP/JSON-RPC daemon (CLI-1102 / INSTRUMENT-601..604)",
     long_about = "Expose MCP-compliant tools (execute_ast_surgery, query_ast_node, \
 run_sast_scan, attach_bpftime_probes, list_probe_targets, detach_bpftime_probes, \
-trace_object_staleness, list_stale_objects, inject_usdt_markers, attach_usdt_probes) \
+trace_object_staleness, list_stale_objects, inject_usdt_markers, attach_usdt_probes, \
+drain_probe_telemetry, list_telemetry_events) \
 over a token-authenticated UNIX domain socket. Default socket is \
 /var/run/symbotree.sock when writable; otherwise a CI/dev path under \
 $XDG_RUNTIME_DIR or $TMPDIR is used. bpftime userspace probes attach without root; \
 object-staleness tracing maps heap addresses onto AST exception paths; JIT/GC \
-targets use static USDT markers."
+targets use static USDT markers; Stage 4 / leak telemetry drains via a lock-free \
+eBPF ring buffer."
 )]
 struct Cli {
     /// UNIX domain socket path (overrides SYMBOTREE_SOCK)

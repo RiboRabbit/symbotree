@@ -1125,6 +1125,7 @@ dependencies = [
  "sha2",
  "symbotree-cache",
  "symbotree-core",
+ "symbotree-engine",
  "symbotree-parser",
  "symbotree-stream",
  "tempfile",

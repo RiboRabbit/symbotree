@@ -355,6 +355,81 @@ fn trace_object_staleness_via_mcp() {
 }
 
 #[test]
+fn drain_probe_telemetry_via_mcp() {
+    let daemon = spawn_daemon();
+    let root = workspace_root();
+    let fixture = root.join("samples/instrument/exception_leak.cpp");
+    let cache_dir = TempDir::new().unwrap();
+    let cache = cache_dir.path().join("ring-cache.db");
+
+    // Produce INSTRUMENT-602 staleness traces into the lock-free ring.
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let traced = rpc_call(
+        &mut stream,
+        &daemon.token,
+        40,
+        "tools/call",
+        json!({
+            "name": "trace_object_staleness",
+            "arguments": {
+                "path": fixture.to_str().unwrap(),
+                "cache": cache.to_str().unwrap(),
+            }
+        }),
+    );
+    let traced_content = structured_content(&traced);
+    assert_eq!(traced_content["ok"], true, "traced={traced}");
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let listed = rpc_call(
+        &mut stream,
+        &daemon.token,
+        41,
+        "tools/call",
+        json!({
+            "name": "list_telemetry_events",
+            "arguments": { "drain": false }
+        }),
+    );
+    let listed_content = structured_content(&listed);
+    assert_eq!(listed_content["ok"], true, "listed={listed}");
+    assert_eq!(listed_content["lock_free"], true);
+    assert!(
+        listed_content["stats"]["pending"].as_u64().unwrap_or(0)
+            + listed_content["stats"]["emitted"].as_u64().unwrap_or(0)
+            >= 1,
+        "expected ring activity after staleness: {listed_content}"
+    );
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let drained = rpc_call(
+        &mut stream,
+        &daemon.token,
+        42,
+        "drain_probe_telemetry",
+        json!({}),
+    );
+    assert_eq!(drained["result"]["ok"], true, "drained={drained}");
+    assert_eq!(drained["result"]["tool"], "drain_probe_telemetry");
+    assert_eq!(drained["result"]["lock_free"], true);
+    assert!(
+        drained["result"]["drained"].as_u64().unwrap_or(0) >= 1,
+        "expected drained H_node / staleness events: {drained}"
+    );
+    let events = drained["result"]["events"].as_array().expect("events");
+    let hit = events.iter().any(|e| {
+        matches!(
+            e.get("kind").and_then(|v| v.as_str()),
+            Some("staleness_orphan") | Some("h_node_failure")
+        )
+    });
+    assert!(
+        hit,
+        "expected staleness_orphan or h_node_failure in drain: {drained}"
+    );
+}
+
+#[test]
 fn attach_usdt_probes_for_java_jit_via_mcp() {
     let daemon = spawn_daemon();
     let root = workspace_root();

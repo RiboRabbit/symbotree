@@ -1,5 +1,5 @@
 //! bpftime User-Space Probe Integration (INSTRUMENT-601 / INSTRUMENT-602 /
-//! INSTRUMENT-603).
+//! INSTRUMENT-603 / INSTRUMENT-604).
 //!
 //! Embeds a userspace eBPF / bpftime-compatible execution engine that attaches
 //! lightweight probes **only** to high-risk AST nodes (memory allocation,
@@ -15,6 +15,10 @@
 //! markers injected by the Local AST Surgery Decoder rather than shifting
 //! physical addresses.
 //!
+//! **INSTRUMENT-604:** lock-free eBPF ring buffer drains Stage 4 Z3 failures
+//! and staleness traces asynchronously with zero lock contention against CPU
+//! parsing / GPU reasoning threads.
+//!
 //! Attachments never require root / `CAP_SYS_ADMIN` / kernel uprobes: when the
 //! SETUP-004 bpftime CLI is present the engine shells out to it; otherwise a
 //! pure-userspace probe session resolves ELF symbols and records selective
@@ -26,6 +30,7 @@ mod engine;
 mod exception;
 mod ip_map;
 mod object;
+mod ringbuf;
 mod risk;
 mod session;
 mod staleness;
@@ -50,14 +55,18 @@ pub use object::{
     object_id_for, prefer_typed_object_id, HeapObject, ObjectEvent, ObjectEventKind, ObjectState,
     ObjectTraceStore,
 };
+pub use ringbuf::{
+    ensure_global_telemetry_sink, global_ring_buffer, new_shared_ring, stress_ring_buffer_leaks,
+    EbpfRingBuffer, RingBufferStats, RingStressReport, SharedRingBuffer, DEFAULT_RING_CAPACITY,
+};
 pub use risk::{
     classify_risk_name, is_crypto_operation_name, is_database_query_name, is_jit_allocation_name,
     HighRiskKind,
 };
 pub use session::{ProbeManager, ProbeSessionSnapshot};
 pub use staleness::{
-    analyze_exception_leak_fixture, trace_object_staleness, trace_object_staleness_from_path,
-    OrphanedObjectReport, StalenessError, StalenessReport,
+    analyze_exception_leak_fixture, emit_staleness_telemetry, trace_object_staleness,
+    trace_object_staleness_from_path, OrphanedObjectReport, StalenessError, StalenessReport,
 };
 pub use target::{
     attach_symbol_for, designated_attach_symbols, discover_from_source_file,

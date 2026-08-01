@@ -323,7 +323,9 @@ fn handle_rpc_method(method: &str, params: Value, probes: &ProbeManager) -> Resu
         | "trace_object_staleness"
         | "list_stale_objects"
         | "inject_usdt_markers"
-        | "attach_usdt_probes" => {
+        | "attach_usdt_probes"
+        | "drain_probe_telemetry"
+        | "list_telemetry_events" => {
             // Convenience aliases: method name == tool name.
             match dispatch_tool_with_probes(method, params, Some(probes)) {
                 Ok(result) => Ok(result),

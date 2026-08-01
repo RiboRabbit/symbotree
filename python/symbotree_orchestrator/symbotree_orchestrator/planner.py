@@ -125,6 +125,13 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Assert continuous attachment across high-frequency GC pauses",
         "Fan inject + GC-stability checks via async LangGraph usdt_jit_probe nodes",
     ],
+    "INSTRUMENT-604": [
+        "Implement lock-free eBPF ring buffer for all outgoing probe telemetry",
+        "Route Stage 4 Z3 failures and INSTRUMENT-602 staleness traces into the async queue",
+        "Ensure zero lock contention against CPU parsing / GPU reasoning threads",
+        "Stress 100k simulated leaks/sec; assert async capture + unaffected host latency",
+        "Fan concurrent ring stress / drain checks via async LangGraph ring_buffer_telemetry nodes",
+    ],
 }
 
 

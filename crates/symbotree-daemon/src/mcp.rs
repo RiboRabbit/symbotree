@@ -10,6 +10,7 @@
 //!
 //! INSTRUMENT-602 adds object staleness / exception-path tools:
 //! - `trace_object_staleness` / `list_stale_objects`
+//! - `drain_probe_telemetry` / `list_telemetry_events` (INSTRUMENT-604)
 //!
 //! INSTRUMENT-603 adds JIT/GC USDT tools:
 //! - `inject_usdt_markers` / `attach_usdt_probes`
@@ -327,6 +328,48 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 "required": ["path"]
             }),
         },
+        McpTool {
+            name: "drain_probe_telemetry".into(),
+            description: "INSTRUMENT-604: asynchronously drain the lock-free eBPF \
+                ring buffer of Stage 4 Z3 failures and staleness / H_node failure \
+                traces for offline post-mortem analysis. Never blocks probe emit \
+                paths."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "max": {
+                        "type": "integer",
+                        "description": "Maximum events to drain (default: all pending)",
+                        "default": 0
+                    }
+                },
+                "required": []
+            }),
+        },
+        McpTool {
+            name: "list_telemetry_events".into(),
+            description: "INSTRUMENT-604: peek ring-buffer stats and optionally \
+                drain a bounded batch of pending telemetry events (same async \
+                queue as drain_probe_telemetry)."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "drain": {
+                        "type": "boolean",
+                        "description": "When true, drain events in addition to returning stats",
+                        "default": false
+                    },
+                    "max": {
+                        "type": "integer",
+                        "description": "Maximum events to drain when drain=true",
+                        "default": 1024
+                    }
+                },
+                "required": []
+            }),
+        },
     ]
 }
 
@@ -345,7 +388,8 @@ pub fn initialize_result() -> Value {
             Tools: execute_ast_surgery, query_ast_node, run_sast_scan, \
             attach_bpftime_probes, list_probe_targets, detach_bpftime_probes, \
             trace_object_staleness, list_stale_objects, \
-            inject_usdt_markers, attach_usdt_probes."
+            inject_usdt_markers, attach_usdt_probes, \
+            drain_probe_telemetry, list_telemetry_events."
     })
 }
 
@@ -366,5 +410,7 @@ mod tests {
         assert!(names.contains(&"list_stale_objects".into()));
         assert!(names.contains(&"inject_usdt_markers".into()));
         assert!(names.contains(&"attach_usdt_probes".into()));
+        assert!(names.contains(&"drain_probe_telemetry".into()));
+        assert!(names.contains(&"list_telemetry_events".into()));
     }
 }
