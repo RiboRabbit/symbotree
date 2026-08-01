@@ -1,0 +1,36 @@
+# Build / caches
+/target/
+**/*.rs.bk
+.symbotree/
+build/
+dist/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+*.egg-info/
+.eggs/
+
+# IDE / OS
+.DS_Store
+.idea/**/workspace.xml
+.idea/**/tasks.xml
+.idea/**/usage.statistics.xml
+.idea/**/shelf/
+*.swp
+
+# Tooling
+.pre-commit-cache/
+.ccache/
+
+# Optional vendored builds
+third_party/bpftime/

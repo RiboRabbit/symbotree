@@ -1,0 +1,26 @@
+{
+  "files.exclude": {
+    "**/target": true,
+    "**/.symbotree": true,
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "**/build/grammars": true,
+    "third_party/bpftime/.git": true
+  },
+  "search.exclude": {
+    "**/target": true,
+    "**/build": true,
+    "third_party/**": true
+  },
+  "editor.formatOnSave": true,
+  "rust-analyzer.cargo.features": "all",
+  "rust-analyzer.check.command": "clippy",
+  "python.analysis.extraPaths": [
+    "${workspaceFolder}/python/symbotree_orchestrator"
+  ],
+  "python.testing.pytestEnabled": true,
+  "python.testing.pytestArgs": [
+    "python/symbotree_orchestrator/tests"
+  ],
+  "cmake.configureOnOpen": false
+}

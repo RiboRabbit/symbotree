@@ -1,0 +1,83 @@
+"""Deterministic ticket planners (LLM-optional)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from symbotree_orchestrator.catalog import Ticket
+
+IMPLEMENTATION_HINTS: dict[str, list[str]] = {
+    "SETUP-001": [
+        "Ensure .devcontainer/{Dockerfile,docker-compose.yml,devcontainer.json} exist",
+        "Verify rustc/python3/clang in container via scripts/smoke_compile.sh",
+    ],
+    "SETUP-004": [
+        "Set SYMBOTREE_BOOTSTRAP_BPFTIME=1 and run scripts/bootstrap.sh",
+        "Confirm bpftime CLI on PATH (~/.bpftime)",
+        "Compile a mock malloc probe and attach without sudo",
+    ],
+    "PARSER-101": [
+        "Expand crates/symbotree-parser grammars: C++, Go, Java, Kotlin, XML, SQL",
+        "Keep byte-offset fidelity on AstNode for decoder surgery",
+        "Add fixture corpus under samples/ for each language",
+    ],
+    "PARSER-102": [
+        "Treat C/C++ preprocessor directives via extras / #MACRO bounds",
+        "Ensure macro-heavy headers do not emit ERROR roots",
+    ],
+    "CACHE-201": [
+        "Extend Merkle mapping with recursive CTEs for subtree queries",
+        "Benchmark 10k-node insert/retrieve < 50ms",
+    ],
+    "CACHE-204": [
+        "Introduce actor-model replicas + CAS on root hash",
+        "Reject conflicting merges when H_cached changes",
+    ],
+    "STREAM-301": [
+        "Flatten SQLite AST into symbol stream without punctuation noise",
+        "Emit structural intent markers for ENGINE-401",
+    ],
+    "ENGINE-401": [
+        "Route LLM calls to emit SurgeryIntent only (no raw syntax)",
+        "Integrate with LangGraph orchestrator as a reasoning node",
+    ],
+    "ENGINE-402": [
+        "Validate SurgeryIntent with Z3 on CPU threads",
+        "Enforce 50ms BMC budget (ENGINE-403)",
+    ],
+    "DECODER-501": [
+        "Implement subtree excision/injection against cached H_node",
+        "Guarantee Tree-sitter round-trip compilation",
+    ],
+    "CLI-1102": [
+        "Expose MCP/gRPC daemon (symbotreed) over UNIX socket",
+        "Tools: execute_ast_surgery, query_ast_node, run_sast_scan",
+    ],
+}
+
+
+def plan_ticket(ticket: Ticket) -> dict[str, Any]:
+    hints = IMPLEMENTATION_HINTS.get(
+        ticket.id,
+        [
+            f"Implement {ticket.id}: {ticket.title}",
+            f"Follow epic {ticket.epic} requirements in docs/project-files/",
+            "Add tests covering acceptance criteria before marking implemented",
+        ],
+    )
+    return {
+        "ticket_id": ticket.id,
+        "title": ticket.title,
+        "epic": ticket.epic,
+        "phase": ticket.phase_id,
+        "phase_name": ticket.phase_name,
+        "status": ticket.status,
+        "priority": ticket.priority,
+        "paths": ticket.paths,
+        "steps": hints,
+        "acceptance": [
+            "Matches technical requirements in the epic docx",
+            "Unit/integration tests cover DoD",
+            "Update agents/tickets.yaml status when complete",
+        ],
+    }
