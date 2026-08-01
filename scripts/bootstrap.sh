@@ -36,10 +36,12 @@ Primary grammar consumption is via Rust crates:
 - `tree-sitter-python`
 - `tree-sitter-rust`
 - `tree-sitter-javascript`
-
-Additional grammars (C++, Go, Java, Kotlin, XML, SQL) are staged here for
-PARSER-101 expansion. Shared objects may be produced by language-specific
-build steps once those crates/bindings are enabled.
+- `tree-sitter-cpp`
+- `tree-sitter-go`
+- `tree-sitter-java`
+- `tree-sitter-kotlin-ng` (Kotlin; fwcd `tree-sitter-kotlin` pins tree-sitter <0.23)
+- `tree-sitter-xml`
+- `tree-sitter-sequel` (SQL; `tree-sitter-sql` 0.0.2 is unmaintained)
 EOF
 
 GRAMMARS=(python rust javascript cpp go java kotlin xml sql)

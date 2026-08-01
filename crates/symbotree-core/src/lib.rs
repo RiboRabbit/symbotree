@@ -144,6 +144,13 @@ mod tests {
         assert_eq!(Language::from_path("main.py"), Language::Python);
         assert_eq!(Language::from_path("lib.rs"), Language::Rust);
         assert_eq!(Language::from_path("mod.cpp"), Language::Cpp);
+        assert_eq!(Language::from_path("main.go"), Language::Go);
+        assert_eq!(Language::from_path("App.java"), Language::Java);
+        assert_eq!(Language::from_path("Main.kt"), Language::Kotlin);
+        assert_eq!(Language::from_path("build.gradle.kts"), Language::Kotlin);
+        assert_eq!(Language::from_path("pom.xml"), Language::Xml);
+        assert_eq!(Language::from_path("schema.sql"), Language::Sql);
+        assert_eq!(Language::from_path("README"), Language::Unknown);
     }
 
     #[test]

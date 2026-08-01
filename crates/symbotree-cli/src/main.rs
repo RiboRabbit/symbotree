@@ -173,7 +173,17 @@ fn run(cli: Cli) -> Result<()> {
                 "version": env!("CARGO_PKG_VERSION"),
                 "phase": "1-foundation + 2-pipeline-baseline",
                 "components": {
-                    "parser": ["python", "rust", "javascript"],
+                    "parser": [
+                        "python",
+                        "rust",
+                        "javascript",
+                        "cpp",
+                        "go",
+                        "java",
+                        "kotlin",
+                        "xml",
+                        "sql"
+                    ],
                     "cache": "sqlite-wal",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
