@@ -2107,32 +2107,65 @@ phases:
         title: pack_context MCP Tool & Response Budget Clamp
         epic: CTXPACK-1800
         priority: 66
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-1800-session-context-packing.md,
             crates/symbotree-daemon/src/mcp.rs,
             crates/symbotree-daemon/src/platform.rs,
             crates/symbotree-daemon/src/allowlist.rs,
+            crates/symbotree-daemon/src/server.rs,
+            crates/symbotree-daemon/src/lib.rs,
+            crates/symbotree-daemon/tests/daemon_rpc.rs,
             crates/symbotree-stream/,
             crates/symbotree-cache/,
             samples/benchmark/,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          One read-only MCP tool pack_context in symbotreed with
-          comprehend/edit modes: comprehend returns STREAM-301..304
-          thresholded symbol stream + token metrics (raw_tokens,
-          stream_tokens, reduction_ratio, context_loss=false); edit
-          requires exactly one H_node hash and returns verbatim bytes for
-          that subtree only (no whole-file dumps). Secret masking (CACHE)
-          before egress. Response budget clamp at the platform.rs dispatch
-          point for all tool replies (clamped=true marker), static schema
-          prefix once per session. Allowlist: autonomy + local default;
-          public Cloud Run autonomy-edge unchanged. Tests on
-          samples/benchmark: >=75% file-body reduction preserved,
-          edit-mode byte-exactness, clamp behavior, secret-mask retention.
-          Reuse STREAM/ENGINE/CACHE — no new server, no second tool, no
-          tokenizer rework. Z3/BMC/decoder gates untouched.
+          Implemented CTXPACK-1801: one read-only MCP tool pack_context in
+          symbotreed with comprehend/edit modes. comprehend (default)
+          returns STREAM-301..304 thresholded symbol stream (op[+name]
+          lines; hashes/token text excluded from the LLM payload) + metrics
+          {raw_tokens, stream_tokens, reduction_ratio, context_loss}; edit
+          requires exactly one H_node hash and returns verbatim (masked)
+          bytes for that subtree only from the CACHE-201 cached span, plus
+          a depth-bounded packed neighborhood stream; refuses multi-file
+          and whole-file-span H_node requests. CACHE-203 secret masking
+          (mask_source) runs on every packed field before egress, on top
+          of the already-masked parse boundary. Response budget clamp
+          lives at the single platform::dispatch_tool_with_probes dispatch
+          point and applies to every tool reply (execute_ast_surgery /
+          run_closed_loop / pack_context alike): replies whose
+          approx_cl100k token count exceeds budget_tokens (per-call
+          override, else the documented DEFAULT_RESPONSE_BUDGET_TOKENS =
+          8000) come back as a compact {clamped: true, budget_tokens,
+          original_tokens, preview} payload. Static STREAM-304 schema
+          prefix is emitted once per session (first pack_context reply,
+          tracked by session_id, default one shared session) and
+          referenced by PACK_SCHEMA_PREFIX_REF afterwards — never resent.
+          Allowlist: pack_context added to AUTONOMY_READONLY_TOOLS
+          (autonomy preset + unrestricted local default); public Cloud Run
+          AUTONOMY_EDGE_TOOLS is byte-for-byte unchanged (asserted by a
+          dedicated allowlist test) — no edge entry shipped. Tests against
+          samples/benchmark/ (all 10 STREAM-304 fixtures): >=75%
+          comprehend reduction_ratio with context_loss=false, edit-mode
+          byte-exactness against the raw file, response-budget clamp
+          marker behavior end-to-end over MCP, and secret-mask retention
+          on both comprehend and edit payloads. Reuse only: no new
+          server/gateway, no second MCP tool, no tokenizer rework;
+          Z3/BMC/decoder gates untouched. LangGraph pack_context_validate
+          async node fans tool-catalog contract / dispatch+clamp wiring /
+          secret-hygiene / public-edge-invariant / catalog-status checks
+          without requiring a live daemon. Catalog next-open advances to
+          CTXPACK-1802. Prior EPIC-000 + AUTONOMY-1501..1506 +
+          CLOUD-1601..1606 + SELFOPT-1701..1706 invariants preserved (no
+          post-1801 feature work; heal/promote/release paths and the
+          public Cloud Run allowlist untouched).
         depends_on: [STREAM-304, CLI-1102]
       - id: CTXPACK-1802
         title: Cursor Default-On Integration & Session Token Accounting
