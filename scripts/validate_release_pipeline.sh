@@ -60,7 +60,8 @@ ARCHIVE="dist/symbotree-${TAG}-${TARGET}.tar.gz"
 CHECKSUM="dist/symbotree-${TAG}-${TARGET}.sha256"
 test -f "${ARCHIVE}"
 test -f "${CHECKSUM}"
-sha256sum -c "${CHECKSUM}"
+# Digests record bare filenames; verify from the archive directory.
+(cd dist && sha256sum -c "$(basename "${CHECKSUM}")")
 
 echo "==> unpack + execute smoke"
 UNPACK="$(mktemp -d "${TMPDIR:-/tmp}/symbotree-release-XXXXXX")"
