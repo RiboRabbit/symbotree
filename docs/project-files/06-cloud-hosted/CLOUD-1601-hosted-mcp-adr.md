@@ -176,7 +176,7 @@ Mandatory on `/mcp/tools` and `/rpc` (also `/`):
 
 | Ticket | Work |
 |--------|------|
-| **CLOUD-1602** | Multi-registry publish (optional Docker Hub mirror via Actions secrets; dry-run) |
+| **CLOUD-1602** | Multi-registry publish (optional Docker Hub mirror via Actions secrets; dry-run) — see [`CLOUD-1602-multi-registry-publish.md`](./CLOUD-1602-multi-registry-publish.md) |
 | **CLOUD-1603** | Cloud Run service (`symbotreed` on `$PORT`, health, Terraform/gcloud skeleton) |
 | **CLOUD-1604** | Secret Manager wiring + `autonomy-edge` allowlist enforcement |
 | **CLOUD-1605** | Cursor HTTPS MCP pack + bridge cold-start/401 retries |

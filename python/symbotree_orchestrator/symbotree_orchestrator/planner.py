@@ -228,6 +228,8 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
     "CLOUD-1602": [
         "Optionally mirror release images to Docker Hub private repo via Actions secrets (never interactive docker login)",
         "Keep GHCR as primary; Hub failure must not break release; dry-run validates tags/names",
+        "Document optional Hub mirror under docs/project-files/06-cloud-hosted/ aligned with CLOUD-1601 ADR",
+        "Fan Hub workflow schema / tag-name / secret-hygiene checks via async LangGraph multi_registry without blocking the event loop",
     ],
     "CLOUD-1603": [
         "Package symbotreed Cloud Run entrypoint on 0.0.0.0:$PORT with /health + token-gated /mcp/tools+/rpc",
