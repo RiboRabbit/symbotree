@@ -53,6 +53,14 @@ pub use host_parse::{
     host_parse_repo, FileParity, HostParseOptions, HostParseReport, MappedEntity, MappedEntityKind,
     DEFAULT_HOST_SKIP_DIRS, HOST_SOURCE_EXTENSIONS,
 };
+pub use self_heal::{
+    assert_self_heal_dod, build_self_heal_dod_queue, contains_poisoned_off_by_one,
+    inject_micro_opt_fixture, inject_poisoned_bug_fixture, is_poisoned_bug_healed,
+    run_self_heal_item, run_self_heal_queue, GateSummary, RollbackSummary, SelfHealItemReport,
+    SelfHealOptions, SelfHealReport, ShadowHealReport, DEFAULT_SELF_HEAL_ARTIFACT_DIR,
+    HEAL_OFF_BY_ONE_KIND, MICRO_OPT_LOGICAL_PATH, POISONED_BUG_FIXTURE_PATH, POISONED_BUG_MARKER,
+    POISONED_BUG_TARGET, SELF_HEAL_TICKET,
+};
 pub use self_host::{
     assert_self_host_dod, emit_core_module_source, emit_self_hosted_encoder_module,
     emit_self_hosted_parser_module, emit_self_hosted_patcher_module, encode_h_node_ref,
@@ -61,14 +69,6 @@ pub use self_host::{
     HotSwapReport, MultipassEditPass, SelfHostOptions, SelfHostReport, ACTIVE_ENCODER_NAME,
     ACTIVE_PARSER_NAME, ACTIVE_PATCHER_NAME, ACTIVE_PROCESS_NAME, DEFAULT_MULTIPASS_EDITS,
     SELF_HOSTED_ENCODER_KIND, SELF_HOSTED_PARSER_KIND, SELF_HOSTED_PATCHER_KIND,
-};
-pub use self_heal::{
-    assert_self_heal_dod, build_self_heal_dod_queue, contains_poisoned_off_by_one,
-    inject_micro_opt_fixture, inject_poisoned_bug_fixture, is_poisoned_bug_healed,
-    run_self_heal_item, run_self_heal_queue, GateSummary, RollbackSummary, SelfHealItemReport,
-    SelfHealOptions, SelfHealReport, ShadowHealReport, DEFAULT_SELF_HEAL_ARTIFACT_DIR,
-    HEAL_OFF_BY_ONE_KIND, MICRO_OPT_LOGICAL_PATH, POISONED_BUG_FIXTURE_PATH, POISONED_BUG_MARKER,
-    POISONED_BUG_TARGET, SELF_HEAL_TICKET,
 };
 pub use self_optimize::{
     assert_self_optimize_dod, contains_inefficient_sort, emit_optimized_native_sort_module,

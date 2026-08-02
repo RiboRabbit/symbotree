@@ -48,7 +48,6 @@ from symbotree_orchestrator.fidelity_surgery import (
 )
 from symbotree_orchestrator.heal_queue import verify_heal_queue
 from symbotree_orchestrator.host_parse import verify_host_parse
-from symbotree_orchestrator.self_heal import verify_self_heal
 from symbotree_orchestrator.intent_route import (
     INTENT_FIXTURE_FILES,
     intent_files_concurrently,
@@ -73,6 +72,7 @@ from symbotree_orchestrator.remote_mcp import verify_remote_mcp
 from symbotree_orchestrator.ring_buffer_telemetry import verify_ring_buffer_telemetry
 from symbotree_orchestrator.rpc_daemon import verify_rpc_daemon
 from symbotree_orchestrator.sast_scan import verify_sast_scan
+from symbotree_orchestrator.self_heal import verify_self_heal
 from symbotree_orchestrator.self_host import verify_self_host
 from symbotree_orchestrator.self_optimize import verify_self_optimize
 from symbotree_orchestrator.smt_gatekeep import smt_gatekeep_concurrently

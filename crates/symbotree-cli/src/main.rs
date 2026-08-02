@@ -24,13 +24,14 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Instant;
 use symbotree_bootstrap::{
-    assert_architect_inventory_dod, assert_heal_queue_dod, assert_host_parity, assert_self_heal_dod,
-    assert_self_host_dod, assert_self_optimize_dod, build_architect_inventory,
-    build_self_heal_dod_queue, default_queue_path, host_parse_repo, inject_inefficient_sorting_loop,
-    inject_self_host_fixture, load_heal_queue, run_heal_queue_ingest, run_self_heal_queue,
-    run_self_host, run_self_host_file, run_self_optimize, run_self_optimize_file,
-    ArchitectInventoryOptions, HealClass, HealIngestPaths, HealQueueOptions, HostParseOptions,
-    SelfHealOptions, SelfHostOptions, SelfOptimizeOptions, DEFAULT_SELF_HEAL_ARTIFACT_DIR,
+    assert_architect_inventory_dod, assert_heal_queue_dod, assert_host_parity,
+    assert_self_heal_dod, assert_self_host_dod, assert_self_optimize_dod,
+    build_architect_inventory, build_self_heal_dod_queue, default_queue_path, host_parse_repo,
+    inject_inefficient_sorting_loop, inject_self_host_fixture, load_heal_queue,
+    run_heal_queue_ingest, run_self_heal_queue, run_self_host, run_self_host_file,
+    run_self_optimize, run_self_optimize_file, ArchitectInventoryOptions, HealClass,
+    HealIngestPaths, HealQueueOptions, HostParseOptions, SelfHealOptions, SelfHostOptions,
+    SelfOptimizeOptions, DEFAULT_SELF_HEAL_ARTIFACT_DIR,
 };
 use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{
@@ -1447,7 +1448,8 @@ fn run_self_heal_cmd(cli: &Cli, args: SelfHealArgs) -> Result<()> {
         .canonicalize()
         .unwrap_or_else(|_| PathBuf::from("."));
     let queue_path = queue.unwrap_or_else(|| default_queue_path(&repo_root));
-    let artifact_dir = artifact_dir.unwrap_or_else(|| repo_root.join(DEFAULT_SELF_HEAL_ARTIFACT_DIR));
+    let artifact_dir =
+        artifact_dir.unwrap_or_else(|| repo_root.join(DEFAULT_SELF_HEAL_ARTIFACT_DIR));
 
     if demo || require_dod || !queue_path.exists() {
         build_self_heal_dod_queue(&repo_root, &queue_path)?;

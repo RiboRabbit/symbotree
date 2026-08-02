@@ -381,10 +381,7 @@ pub fn run_self_heal_queue(
     let live_ok = item_reports.iter().all(|r| r.shadow.live_untouched);
 
     let bug_healed = item_reports.iter().any(|r| {
-        r.healed
-            && r.classification == HealClass::BugFix
-            && r.fidelity_outside_identical
-            && r.ok
+        r.healed && r.classification == HealClass::BugFix && r.fidelity_outside_identical && r.ok
     });
     let opt_ok = item_reports.iter().any(|r| {
         r.classification == HealClass::PerformanceOptimize
@@ -821,7 +818,8 @@ fn heal_bug_item(
             || healed_source.contains("saturating_sub(1)")
             || healed_source.contains("len - 1"));
 
-    let ok = healed && fidelity_outside && live_untouched && durable_untouched && options.shadow_only;
+    let ok =
+        healed && fidelity_outside && live_untouched && durable_untouched && options.shadow_only;
 
     Ok(SelfHealItemReport {
         item_id: item.id.clone(),
@@ -946,8 +944,7 @@ fn heal_optimize_item(
                 ..GatekeepOptions::default()
             },
         );
-        let mut shadow =
-            AstCache::open_in_memory().context("opening optimize rollback shadow")?;
+        let mut shadow = AstCache::open_in_memory().context("opening optimize rollback shadow")?;
         let decode = decode_with_rollback(
             &mut shadow,
             &DecodeRequest {
@@ -1190,10 +1187,7 @@ fn rewrite_off_by_one_in_source(
                 .or_else(|| source.find(target_name))
                 .context("unable to locate C heal target for fallback rewrite")?;
             // Prefer the function definition start.
-            let fn_start = source[..start]
-                .rfind('\n')
-                .map(|i| i + 1)
-                .unwrap_or(start);
+            let fn_start = source[..start].rfind('\n').map(|i| i + 1).unwrap_or(start);
             let brace = source[fn_start..]
                 .find('{')
                 .map(|i| fn_start + i)
@@ -1254,6 +1248,7 @@ fn fidelity_outside_heuristic(original: &str, modified: &str, target_name: &str)
     strip(original) == strip(modified)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn make_heal_item(
     source: HealSource,
     component: impl Into<String>,
@@ -1328,7 +1323,9 @@ int last_index(int len) {
     fn emit_healed_sample() -> String {
         format!(
             "#define {POISONED_BUG_MARKER} 1\n{}",
-            symbotree_decoder::emit_cpp_heal_off_by_one("int last_index(int len) {\n    return len;\n}")
+            symbotree_decoder::emit_cpp_heal_off_by_one(
+                "int last_index(int len) {\n    return len;\n}"
+            )
         )
     }
 }
