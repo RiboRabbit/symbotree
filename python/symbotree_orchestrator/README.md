@@ -6,13 +6,16 @@ Plans and executes Symbotree engineering tickets from `agents/tickets.yaml`
 ## Graph
 
 ```
-load_catalog → select_next → plan_ticket → execute_ticket → dispatch_parse →
-    differential_scan → leak_audit → verify_ticket
-                     ↑                                                            │
-                     └───────────────────────── (more work) ←─────────────────────┘
-                                   │
-                                   └→ done
+load_catalog → select_next → plan_ticket → execute_ticket → … → verify_ticket
+                     │
+                     └→ catalog_closure → done   (no open tickets / EPIC-000 closed)
 ```
+
+When `select_next` finds no ACTIVE ticket, the async `catalog_closure` node
+confirms `catalog.next_open() is None`, EPIC-000 priority order (47 tickets),
+and critical invariant path presence. Apply-mode additionally fans a
+representative CI-1004 / SETUP-004 dispatch smoke batch without blocking the
+event loop.
 
 `dispatch_parse` is an async node (PARSER-103): for `PARSER-10x` tickets run
 with `--apply`, it awaits the `symbotree parse-batch` subprocess -- backed by
