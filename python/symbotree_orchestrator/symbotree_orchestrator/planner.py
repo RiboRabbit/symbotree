@@ -258,8 +258,11 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
     ],
     "SELFOPT-1701": [
         "Stand up private Cursor MCP control plane (soak/GCE/tunnel) with autonomy; operator-gated all only",
-        "Configure Cursor Web stdio MCP bridge; never widen public Cloud Run autonomy-edge",
-        "Document token handling and tools/list smoke vs edge denylist",
+        "Configure Cursor Web Command stdio MCP bridge with SPLIT args (--url separate); token via env only",
+        "Document token handling and tools/list smoke vs edge denylist (ingest_heal_queue + run_closed_loop private-only)",
+        "Ship structural --dry-run / validate when private host absent; optional live smoke via SYMBOTREE_REMOTE_URL",
+        "Never set SYMBOTREE_ALLOW_TOOLS=all on public Cloud Run; keep autonomy-edge invariants",
+        "Fan private-plane docs / stdio-split / allowlist / validate checks via async LangGraph private_mcp_plane without blocking the event loop",
     ],
     "SELFOPT-1702": [
         "Mount repo + heal/bootstrap fixtures on private plane for real MCP paths",

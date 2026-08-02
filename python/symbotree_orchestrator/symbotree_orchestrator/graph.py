@@ -68,6 +68,7 @@ from symbotree_orchestrator.parser_pool import (
     dispatch_polyglot_corpus,
 )
 from symbotree_orchestrator.planner import plan_ticket
+from symbotree_orchestrator.private_mcp_plane import verify_private_mcp_plane
 from symbotree_orchestrator.quant_latency_profile import verify_quant_latency_profile
 from symbotree_orchestrator.quant_module import verify_quant_module
 from symbotree_orchestrator.quant_risk_gate import verify_quant_risk_gate
@@ -288,6 +289,10 @@ CURSOR_HTTPS_PACK_TICKETS = {"CLOUD-1605"}
 #: Tickets whose apply-mode execution should fan CLOUD-1606 live dress
 #: rehearsal runbook / smoke contract / free-tier ops checks concurrently.
 LIVE_DRESS_REHEARSAL_TICKETS = {"CLOUD-1606"}
+
+#: Tickets whose apply-mode execution should fan SELFOPT-1701 private
+#: Cursor MCP control plane docs / stdio split / allowlist / validate checks.
+PRIVATE_MCP_PLANE_TICKETS = {"SELFOPT-1701"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -2231,6 +2236,47 @@ async def live_dress_rehearsal_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def private_mcp_plane_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan SELFOPT-1701 private Cursor MCP control plane checks asynchronously.
+
+    Apply-mode verification fans private-plane runbook markers (edge vs
+    private, Cursor Web stdio split-args, gated all), allowlist autonomy vs
+    autonomy-edge contract, and the offline validate/--dry-run mock without
+    blocking the LangGraph event loop. Never requires a live private host
+    and never widens public Cloud Run.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in PRIVATE_MCP_PLANE_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped private MCP plane verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_private_mcp_plane(root)
+    execution = dict(state.get("execution") or {})
+    execution["private_mcp_plane"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Private MCP plane {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"private={result.get('private_plane')} "
+                f"edge={result.get('public_edge_allow_tools')} "
+                f"widens_edge={result.get('widens_public_cloud_run')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -2332,6 +2378,7 @@ def build_orchestrator_graph():
     graph.add_node("secrets_edge", secrets_edge_node)
     graph.add_node("cursor_https_pack", cursor_https_pack_node)
     graph.add_node("live_dress_rehearsal", live_dress_rehearsal_node)
+    graph.add_node("private_mcp_plane", private_mcp_plane_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2393,7 +2440,8 @@ def build_orchestrator_graph():
     graph.add_edge("cloud_run_service", "secrets_edge")
     graph.add_edge("secrets_edge", "cursor_https_pack")
     graph.add_edge("cursor_https_pack", "live_dress_rehearsal")
-    graph.add_edge("live_dress_rehearsal", "verify_ticket")
+    graph.add_edge("live_dress_rehearsal", "private_mcp_plane")
+    graph.add_edge("private_mcp_plane", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 

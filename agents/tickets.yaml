@@ -1835,18 +1835,45 @@ phases:
         title: Private Cursor MCP Control Plane (Soak / autonomy|all)
         epic: SELFOPT-1700
         priority: 60
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/07-selfopt/,
-            docs/project-files/05-autonomy-ops/,
+            docs/project-files/07-selfopt/SELFOPT-1701-private-cursor-mcp-plane.md,
+            docs/project-files/07-selfopt/cursor-mcp-private-plane.json.example,
+            docs/project-files/05-autonomy-ops/cursor-remote-mcp.md,
+            scripts/start_private_mcp_plane.sh,
+            scripts/smoke_private_mcp_plane.py,
+            scripts/validate_private_mcp_plane.sh,
             scripts/cursor_remote_mcp.py,
-            deploy/,
+            scripts/soak_runtime.sh,
+            deploy/private-plane/,
+            crates/symbotree-daemon/src/allowlist.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/private_mcp_plane.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_private_mcp_plane.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          Stand up private soak host + Cursor Web stdio MCP bridge with
-          autonomy (operator-gated all). Public Cloud Run stays
-          autonomy-edge. Token via env only.
+          Implemented SELFOPT-1701 private Cursor MCP control plane.
+          Documented/scripted symbotreed --listen with default --allow-tools
+          autonomy; operator-gated all via --i-accept-private-all (never on
+          public Cloud Run). Cursor Web Command MCP config uses split argv
+          [scripts/cursor_remote_mcp.py, --url, http://HOST:8741] + env
+          SYMBOTREE_RPC_TOKEN only. Operator runbook covers GCE / Cloud Shell
+          SSH tunnel, local laptop, and optional Actions soak tunnel.
+          Structural dry-run (smoke_private_mcp_plane.py --dry-run +
+          validate_private_mcp_plane.sh) passes without a live private host;
+          optional live smoke when SYMBOTREE_REMOTE_URL + SYMBOTREE_RPC_TOKEN
+          point at the private plane. Contract: private autonomy tools/list
+          includes ingest_heal_queue + run_closed_loop; public autonomy-edge
+          still denies them (-32003) via EDGE_MUTATOR_DENYLIST. LangGraph
+          private_mcp_plane async node fans docs / stdio-split / allowlist /
+          validate checks without requiring a live host. Reuses AUTONOMY-1502
+          bridge + soak listen patterns; no Cloud Run allowlist widening.
+          No plaintext tokens. Prior EPIC-000 + AUTONOMY-1501..1506 +
+          CLOUD-1601..1606 invariants preserved (no post-1701 feature work).
+          Catalog next-open advances to SELFOPT-1702.
         depends_on: [CLOUD-1606, AUTONOMY-1506]
       - id: SELFOPT-1702
         title: Platform Source Mount & Fixture Pack

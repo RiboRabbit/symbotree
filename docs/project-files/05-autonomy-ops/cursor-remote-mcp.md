@@ -100,6 +100,24 @@ retries cold-start / scale-to-zero failures (connect timeouts + HTTP
 python3 scripts/smoke_cursor_https_mcp.py --mock
 ```
 
+### Private Cursor MCP control plane — SELFOPT-1701
+
+For platform self-optimize / heal, Cursor Web must target a **private**
+`symbotreed --listen` host with `--allow-tools autonomy` (operator-gated
+`all` only on private hosts). Public Cloud Run stays `autonomy-edge`.
+
+See [`../07-selfopt/SELFOPT-1701-private-cursor-mcp-plane.md`](../07-selfopt/SELFOPT-1701-private-cursor-mcp-plane.md)
+and [`../07-selfopt/cursor-mcp-private-plane.json.example`](../07-selfopt/cursor-mcp-private-plane.json.example).
+
+Cursor Web **Command** transport args must be **split argv**
+(`scripts/cursor_remote_mcp.py`, `--url`, `http://HOST:8741`) with
+`SYMBOTREE_RPC_TOKEN` in env only. Structural dry-run:
+
+```bash
+python3 scripts/smoke_private_mcp_plane.py --dry-run
+bash scripts/validate_private_mcp_plane.sh
+```
+
 ### DoD smoke from Cursor
 
 1. Connect the `symbotree-soak` MCP server.
