@@ -1,25 +1,31 @@
 #!/usr/bin/env python3
-"""Cursor stdio MCP bridge to the AUTONOMY-1502 remote HTTP gateway.
+"""Cursor stdio MCP bridge to the AUTONOMY-1502 remote HTTP(S) gateway.
 
-Cursor speaks MCP over stdio; soak deployments expose CLI-1102 tools over
-authenticated TCP HTTP JSON-RPC (`symbotreed --listen`). This bridge adapts
-stdio MCP (`initialize`, `tools/list`, `tools/call`, `ping`) onto the remote
-gateway while forwarding the Bearer token.
+Cursor speaks MCP over stdio; soak / Cloud Run deployments expose CLI-1102
+tools over authenticated HTTP JSON-RPC (`symbotreed --listen`). This bridge
+adapts stdio MCP (`initialize`, `tools/list`, `tools/call`, `ping`) onto the
+remote gateway while forwarding the Bearer token.
 
-Usage (see docs/project-files/05-autonomy-ops/cursor-remote-mcp.md):
+CLOUD-1605: HTTPS/TLS to Cloud Run, distinguish 401 (bad/missing token — no
+retry) from cold-start retries/timeouts (scale-to-zero 502/503/504 + connect
+errors).
+
+Usage (see docs/project-files/05-autonomy-ops/cursor-remote-mcp.md and
+docs/project-files/06-cloud-hosted/CLOUD-1605-cursor-https-pack.md):
 
   export SYMBOTREE_RPC_TOKEN=...
   python3 scripts/cursor_remote_mcp.py --url http://127.0.0.1:8741
+  python3 scripts/cursor_remote_mcp.py --url https://<cloud-run-url>
 
-Cursor mcp.json snippet:
+Cursor mcp.json snippet (Cloud Run):
 
   {
     "mcpServers": {
-      "symbotree-soak": {
+      "symbotree-cloud-run": {
         "command": "python3",
         "args": [
           "/path/to/symbotree/scripts/cursor_remote_mcp.py",
-          "--url", "http://SOAK_HOST:8741"
+          "--url", "https://<cloud-run-url>"
         ],
         "env": { "SYMBOTREE_RPC_TOKEN": "<token>" }
       }
@@ -33,32 +39,104 @@ import argparse
 import asyncio
 import json
 import os
+import ssl
 import sys
+import time
 from typing import Any
 from urllib.parse import urlparse
 
+# Transient statuses typical of Cloud Run scale-to-zero cold starts.
+COLD_START_HTTP_STATUSES = frozenset({502, 503, 504})
 
-async def _http(
+# Default cold-start retry envelope (ADR D4: multi-second first call).
+DEFAULT_CONNECT_TIMEOUT_S = 15.0
+DEFAULT_READ_TIMEOUT_S = 60.0
+DEFAULT_MAX_RETRIES = 4
+DEFAULT_RETRY_BACKOFF_S = 1.5
+
+
+class AuthError(Exception):
+    """HTTP 401 — bad or missing bearer; do not retry."""
+
+    def __init__(self, status: int = 401, body: bytes = b"") -> None:
+        super().__init__("unauthorized")
+        self.status = status
+        self.body = body
+
+
+class TransientRemoteError(Exception):
+    """Cold-start / connectivity failure eligible for retry."""
+
+    def __init__(self, message: str, *, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+def is_cold_start_status(status: int) -> bool:
+    return status in COLD_START_HTTP_STATUSES
+
+
+def classify_http_status(status: int) -> str:
+    """Return 'auth', 'cold_start', or 'ok_or_other' for a response status."""
+    if status == 401:
+        return "auth"
+    if is_cold_start_status(status):
+        return "cold_start"
+    return "ok_or_other"
+
+
+def _ssl_context_for(url: str, *, insecure: bool = False) -> ssl.SSLContext | None:
+    parsed = urlparse(url)
+    if parsed.scheme != "https":
+        return None
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def _host_header(parsed: Any) -> str:
+    host = parsed.hostname or "127.0.0.1"
+    default_port = 443 if parsed.scheme == "https" else 80
+    if parsed.port and parsed.port != default_port:
+        return f"{host}:{parsed.port}"
+    return host
+
+
+async def _http_once(
     base: str,
     method: str,
     path: str,
     *,
     token: str,
     body: bytes | None = None,
-    timeout_s: float = 120.0,
+    connect_timeout_s: float = DEFAULT_CONNECT_TIMEOUT_S,
+    read_timeout_s: float = DEFAULT_READ_TIMEOUT_S,
+    insecure_tls: bool = False,
 ) -> tuple[int, bytes]:
     parsed = urlparse(base)
     host = parsed.hostname or "127.0.0.1"
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
-    if parsed.scheme == "https":
-        raise SystemExit("HTTPS remote gateway is not implemented in this bridge; use HTTP")
-    reader, writer = await asyncio.wait_for(
-        asyncio.open_connection(host, port), timeout=timeout_s
-    )
+    use_tls = parsed.scheme == "https"
+    port = parsed.port or (443 if use_tls else 80)
+    ssl_ctx = _ssl_context_for(base, insecure=insecure_tls)
+
+    try:
+        open_kwargs: dict[str, Any] = {}
+        if ssl_ctx is not None:
+            open_kwargs["ssl"] = ssl_ctx
+            open_kwargs["server_hostname"] = host
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(host, port, **open_kwargs),
+            timeout=connect_timeout_s,
+        )
+    except (TimeoutError, asyncio.TimeoutError, OSError, ssl.SSLError) as exc:
+        raise TransientRemoteError(f"connect failed: {exc}") from exc
+
     try:
         headers = [
             f"{method} {path} HTTP/1.1",
-            f"Host: {host}",
+            f"Host: {_host_header(parsed)}",
             f"Authorization: Bearer {token}",
             "Connection: close",
         ]
@@ -70,7 +148,12 @@ async def _http(
             request += body
         writer.write(request)
         await writer.drain()
-        header_bytes = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), timeout=timeout_s)
+        try:
+            header_bytes = await asyncio.wait_for(
+                reader.readuntil(b"\r\n\r\n"), timeout=read_timeout_s
+            )
+        except (TimeoutError, asyncio.TimeoutError, asyncio.IncompleteReadError) as exc:
+            raise TransientRemoteError(f"read headers failed: {exc}") from exc
         header_text = header_bytes.decode("iso-8859-1", "replace")
         status = int(header_text.split(" ", 2)[1])
         content_length = 0
@@ -79,8 +162,18 @@ async def _http(
                 content_length = int(line.split(":", 1)[1].strip() or "0")
         body_bytes = b""
         if content_length > 0:
-            body_bytes = await asyncio.wait_for(
-                reader.readexactly(content_length), timeout=timeout_s
+            try:
+                body_bytes = await asyncio.wait_for(
+                    reader.readexactly(content_length), timeout=read_timeout_s
+                )
+            except (TimeoutError, asyncio.TimeoutError, asyncio.IncompleteReadError) as exc:
+                raise TransientRemoteError(f"read body failed: {exc}") from exc
+        kind = classify_http_status(status)
+        if kind == "auth":
+            raise AuthError(status=status, body=body_bytes)
+        if kind == "cold_start":
+            raise TransientRemoteError(
+                f"cold-start HTTP {status}", status=status
             )
         return status, body_bytes
     finally:
@@ -91,8 +184,58 @@ async def _http(
             pass
 
 
+async def _http(
+    base: str,
+    method: str,
+    path: str,
+    *,
+    token: str,
+    body: bytes | None = None,
+    connect_timeout_s: float = DEFAULT_CONNECT_TIMEOUT_S,
+    read_timeout_s: float = DEFAULT_READ_TIMEOUT_S,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    retry_backoff_s: float = DEFAULT_RETRY_BACKOFF_S,
+    insecure_tls: bool = False,
+) -> tuple[int, bytes]:
+    """HTTP(S) request with cold-start retries; never retries HTTP 401."""
+    attempts = max(1, max_retries + 1)
+    last_exc: BaseException | None = None
+    for attempt in range(attempts):
+        try:
+            return await _http_once(
+                base,
+                method,
+                path,
+                token=token,
+                body=body,
+                connect_timeout_s=connect_timeout_s,
+                read_timeout_s=read_timeout_s,
+                insecure_tls=insecure_tls,
+            )
+        except AuthError:
+            raise
+        except TransientRemoteError as exc:
+            last_exc = exc
+            if attempt + 1 >= attempts:
+                break
+            delay = retry_backoff_s * (2**attempt)
+            await asyncio.sleep(delay)
+    assert last_exc is not None
+    raise last_exc
+
+
 async def remote_rpc(
-    base: str, token: str, method: str, params: dict[str, Any] | None, rpc_id: Any
+    base: str,
+    token: str,
+    method: str,
+    params: dict[str, Any] | None,
+    rpc_id: Any,
+    *,
+    connect_timeout_s: float = DEFAULT_CONNECT_TIMEOUT_S,
+    read_timeout_s: float = DEFAULT_READ_TIMEOUT_S,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    retry_backoff_s: float = DEFAULT_RETRY_BACKOFF_S,
+    insecure_tls: bool = False,
 ) -> dict[str, Any]:
     payload = {
         "jsonrpc": "2.0",
@@ -100,14 +243,33 @@ async def remote_rpc(
         "method": method,
         "params": params or {},
     }
-    status, body = await _http(
-        base, "POST", "/rpc", token=token, body=json.dumps(payload).encode("utf-8")
-    )
-    if status == 401:
+    try:
+        status, body = await _http(
+            base,
+            "POST",
+            "/rpc",
+            token=token,
+            body=json.dumps(payload).encode("utf-8"),
+            connect_timeout_s=connect_timeout_s,
+            read_timeout_s=read_timeout_s,
+            max_retries=max_retries,
+            retry_backoff_s=retry_backoff_s,
+            insecure_tls=insecure_tls,
+        )
+    except AuthError:
         return {
             "jsonrpc": "2.0",
             "id": rpc_id,
             "error": {"code": -32001, "message": "unauthorized"},
+        }
+    except TransientRemoteError as exc:
+        return {
+            "jsonrpc": "2.0",
+            "id": rpc_id,
+            "error": {
+                "code": -32002,
+                "message": f"remote unavailable (cold-start/timeout): {exc}",
+            },
         }
     try:
         return json.loads(body.decode("utf-8"))
@@ -124,7 +286,17 @@ def _write(msg: dict[str, Any]) -> None:
     sys.stdout.flush()
 
 
-async def handle_line(base: str, token: str, line: str) -> None:
+async def handle_line(
+    base: str,
+    token: str,
+    line: str,
+    *,
+    connect_timeout_s: float = DEFAULT_CONNECT_TIMEOUT_S,
+    read_timeout_s: float = DEFAULT_READ_TIMEOUT_S,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    retry_backoff_s: float = DEFAULT_RETRY_BACKOFF_S,
+    insecure_tls: bool = False,
+) -> None:
     line = line.strip()
     if not line:
         return
@@ -148,8 +320,16 @@ async def handle_line(base: str, token: str, line: str) -> None:
     if rpc_id is None and method in ("notifications/initialized", "initialized"):
         return
 
+    rpc_kwargs = {
+        "connect_timeout_s": connect_timeout_s,
+        "read_timeout_s": read_timeout_s,
+        "max_retries": max_retries,
+        "retry_backoff_s": retry_backoff_s,
+        "insecure_tls": insecure_tls,
+    }
+
     if method in ("initialize", "mcp/initialize"):
-        remote = await remote_rpc(base, token, "initialize", params, rpc_id)
+        remote = await remote_rpc(base, token, "initialize", params, rpc_id, **rpc_kwargs)
         _write(remote)
         return
 
@@ -158,46 +338,115 @@ async def handle_line(base: str, token: str, line: str) -> None:
         return
 
     if method in ("tools/list", "mcp/tools/list"):
-        remote = await remote_rpc(base, token, "tools/list", params or {}, rpc_id)
+        remote = await remote_rpc(base, token, "tools/list", params or {}, rpc_id, **rpc_kwargs)
         _write(remote)
         return
 
     if method in ("tools/call", "mcp/tools/call"):
-        remote = await remote_rpc(base, token, "tools/call", params or {}, rpc_id)
+        remote = await remote_rpc(base, token, "tools/call", params or {}, rpc_id, **rpc_kwargs)
         _write(remote)
         return
 
     # Pass through other methods to the remote gateway.
-    remote = await remote_rpc(base, token, method, params or {}, rpc_id)
+    remote = await remote_rpc(base, token, method, params or {}, rpc_id, **rpc_kwargs)
     _write(remote)
 
 
-async def amain(base: str, token: str) -> int:
+async def amain(
+    base: str,
+    token: str,
+    *,
+    connect_timeout_s: float = DEFAULT_CONNECT_TIMEOUT_S,
+    read_timeout_s: float = DEFAULT_READ_TIMEOUT_S,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    retry_backoff_s: float = DEFAULT_RETRY_BACKOFF_S,
+    insecure_tls: bool = False,
+) -> int:
     loop = asyncio.get_running_loop()
     while True:
         line = await loop.run_in_executor(None, sys.stdin.readline)
         if line == "":
             return 0
-        await handle_line(base, token, line)
+        await handle_line(
+            base,
+            token,
+            line,
+            connect_timeout_s=connect_timeout_s,
+            read_timeout_s=read_timeout_s,
+            max_retries=max_retries,
+            retry_backoff_s=retry_backoff_s,
+            insecure_tls=insecure_tls,
+        )
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--url",
         default=os.environ.get("SYMBOTREE_REMOTE_URL", "http://127.0.0.1:8741"),
-        help="Remote gateway base URL (default SYMBOTREE_REMOTE_URL or http://127.0.0.1:8741)",
+        help="Remote gateway base URL (HTTP soak or HTTPS Cloud Run)",
     )
     parser.add_argument(
         "--token",
         default=os.environ.get("SYMBOTREE_RPC_TOKEN", ""),
         help="Bearer token (default SYMBOTREE_RPC_TOKEN)",
     )
-    args = parser.parse_args()
+    parser.add_argument(
+        "--connect-timeout",
+        type=float,
+        default=float(
+            os.environ.get("SYMBOTREE_MCP_CONNECT_TIMEOUT_S", DEFAULT_CONNECT_TIMEOUT_S)
+        ),
+        help="TCP/TLS connect timeout seconds (cold-start sensitive)",
+    )
+    parser.add_argument(
+        "--read-timeout",
+        type=float,
+        default=float(os.environ.get("SYMBOTREE_MCP_READ_TIMEOUT_S", DEFAULT_READ_TIMEOUT_S)),
+        help="Per-request read timeout seconds",
+    )
+    parser.add_argument(
+        "--max-retries",
+        type=int,
+        default=int(os.environ.get("SYMBOTREE_MCP_MAX_RETRIES", DEFAULT_MAX_RETRIES)),
+        help="Retries for cold-start / transient errors (never retries 401)",
+    )
+    parser.add_argument(
+        "--retry-backoff",
+        type=float,
+        default=float(
+            os.environ.get("SYMBOTREE_MCP_RETRY_BACKOFF_S", DEFAULT_RETRY_BACKOFF_S)
+        ),
+        help="Base backoff seconds (doubles each attempt)",
+    )
+    parser.add_argument(
+        "--insecure-tls",
+        action="store_true",
+        default=os.environ.get("SYMBOTREE_MCP_INSECURE_TLS", "").lower()
+        in ("1", "true", "yes"),
+        help="Disable TLS cert verification (local mock smoke only)",
+    )
+    args = parser.parse_args(argv)
     if not args.token:
         print("SYMBOTREE_RPC_TOKEN / --token is required", file=sys.stderr)
         return 2
-    return asyncio.run(amain(args.url.rstrip("/"), args.token))
+    scheme = urlparse(args.url).scheme.lower()
+    if scheme not in ("http", "https"):
+        print(f"unsupported URL scheme: {scheme!r} (need http or https)", file=sys.stderr)
+        return 2
+    # Touch time for cold-start diagnostics without logging secrets.
+    _ = time.monotonic()
+    return asyncio.run(
+        amain(
+            args.url.rstrip("/"),
+            args.token,
+            connect_timeout_s=args.connect_timeout,
+            read_timeout_s=args.read_timeout,
+            max_retries=args.max_retries,
+            retry_backoff_s=args.retry_backoff,
+            insecure_tls=args.insecure_tls,
+        )
+    )
 
 
 if __name__ == "__main__":

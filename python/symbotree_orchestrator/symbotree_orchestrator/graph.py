@@ -38,6 +38,7 @@ from symbotree_orchestrator.constrained_decode import (
     CONSTRAINED_FIXTURE_FILES,
     constrained_decode_concurrently,
 )
+from symbotree_orchestrator.cursor_https_pack import verify_cursor_https_pack
 from symbotree_orchestrator.dag_lock import dag_lock_concurrently
 from symbotree_orchestrator.differential_scan import (
     CACHE_SCAN_FIXTURE_FILES,
@@ -278,6 +279,10 @@ CLOUD_RUN_SERVICE_TICKETS = {"CLOUD-1603"}
 #: Tickets whose apply-mode execution should fan CLOUD-1604 Secret Manager
 #: wiring + autonomy-edge allowlist / mutator denylist checks concurrently.
 SECRETS_EDGE_TICKETS = {"CLOUD-1604"}
+
+#: Tickets whose apply-mode execution should fan CLOUD-1605 Cursor HTTPS
+#: MCP config / bridge TLS+retry / secret-hygiene checks concurrently.
+CURSOR_HTTPS_PACK_TICKETS = {"CLOUD-1605"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -2143,6 +2148,45 @@ async def secrets_edge_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def cursor_https_pack_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan CLOUD-1605 Cursor HTTPS MCP pack checks asynchronously.
+
+    Apply-mode verification fans HTTPS example config presence, bridge
+    TLS + 401 vs cold-start retry markers, docs/secret hygiene, and the
+    offline validate/smoke script without blocking the LangGraph event
+    loop. Never requires GCP credentials or a live Cloud Run URL.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in CURSOR_HTTPS_PACK_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped Cursor HTTPS pack verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_cursor_https_pack(root)
+    execution = dict(state.get("execution") or {})
+    execution["cursor_https_pack"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Cursor HTTPS pack {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"bridge_tls={result.get('bridge_tls')} "
+                f"live_url={result.get('requires_live_cloud_run')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -2242,6 +2286,7 @@ def build_orchestrator_graph():
     graph.add_node("multi_registry", multi_registry_node)
     graph.add_node("cloud_run_service", cloud_run_service_node)
     graph.add_node("secrets_edge", secrets_edge_node)
+    graph.add_node("cursor_https_pack", cursor_https_pack_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2301,7 +2346,8 @@ def build_orchestrator_graph():
     graph.add_edge("hosted_mcp", "multi_registry")
     graph.add_edge("multi_registry", "cloud_run_service")
     graph.add_edge("cloud_run_service", "secrets_edge")
-    graph.add_edge("secrets_edge", "verify_ticket")
+    graph.add_edge("secrets_edge", "cursor_https_pack")
+    graph.add_edge("cursor_https_pack", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2362,6 +2408,7 @@ def run_orchestrator(
     `self_heal`, AUTONOMY-1505; `closed_loop`, AUTONOMY-1506;
     `hosted_mcp`, CLOUD-1601; `multi_registry`, CLOUD-1602;
     `cloud_run_service`, CLOUD-1603; `secrets_edge`, CLOUD-1604;
+    `cursor_https_pack`, CLOUD-1605;
     `catalog_closure`, EPIC-000 empty-catalog
     regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the

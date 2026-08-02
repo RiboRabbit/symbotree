@@ -1757,18 +1757,33 @@ phases:
         title: Cursor Connectivity Pack (HTTPS MCP Bridge + Docs)
         epic: CLOUD-1600
         priority: 58
-        status: pending
+        status: implemented
         paths:
           [
             scripts/cursor_remote_mcp.py,
-            docs/project-files/06-cloud-hosted/,
-            docs/project-files/05-autonomy-ops/,
+            scripts/smoke_cursor_https_mcp.py,
+            scripts/validate_cursor_https_pack.sh,
+            docs/project-files/06-cloud-hosted/CLOUD-1605-cursor-https-pack.md,
+            docs/project-files/06-cloud-hosted/cursor-mcp-cloud-run.json.example,
+            docs/project-files/05-autonomy-ops/cursor-remote-mcp.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/cursor_https_pack.py,
+            agents/,
           ]
         notes: >
-          Production Cursor MCP config against the Cloud Run HTTPS URL;
-          harden stdio bridge for TLS, 401 vs cold-start retries/timeouts.
-          Local smoke client against staged URL. Builds on
-          AUTONOMY-1502 cursor-remote-mcp docs/examples.
+          Implemented CLOUD-1605 Cursor HTTPS connectivity pack. Example
+          mcp.json points at https://<cloud-run-url> (placeholder; no live
+          tokens). Stdio bridge (scripts/cursor_remote_mcp.py) speaks TLS,
+          maps HTTP 401 → AuthError / JSON-RPC -32001 without retry, and
+          retries cold-start / scale-to-zero failures (connect timeouts +
+          HTTP 502/503/504 → TransientRemoteError). Local smoke via
+          scripts/smoke_cursor_https_mcp.py --mock (or operator staged
+          URL + env token). Docs at CLOUD-1605-cursor-https-pack.md aligned
+          with CLOUD-1601 ADR D2/D4/D7; autonomy-ops cursor-remote-mcp.md
+          cross-links the HTTPS pack. LangGraph cursor_https_pack async
+          node fans HTTPS config / bridge TLS+retry / docs hygiene /
+          validate-script checks without GCP credentials or a live Cloud
+          Run URL. No CLOUD-1606 live dress rehearsal. Prior EPIC-000 +
+          AUTONOMY-1501..1506 + CLOUD-1601..1604 invariants preserved.
         depends_on: [CLOUD-1604]
       - id: CLOUD-1606
         title: Live Dress Rehearsal & Free-Tier Ops Runbook

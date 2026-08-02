@@ -246,6 +246,8 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
     "CLOUD-1605": [
         "Ship Cursor HTTPS MCP config + harden stdio bridge for TLS / 401 / cold-start retries",
         "Provide local smoke against staged Cloud Run URL (reuse AUTONOMY-1502 bridge patterns)",
+        "Document under docs/project-files/06-cloud-hosted/ aligned with CLOUD-1601 ADR D2/D4/D7",
+        "Fan HTTPS MCP config / bridge retry-TLS / secret-hygiene checks via async LangGraph cursor_https_pack without blocking the event loop",
     ],
     "CLOUD-1606": [
         "Live dress rehearsal: tools/list + query_ast_node + run_sast_scan against Cloud Run",

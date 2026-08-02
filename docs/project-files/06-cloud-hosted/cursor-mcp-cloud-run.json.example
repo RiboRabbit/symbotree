@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "symbotree-cloud-run": {
+      "command": "python3",
+      "args": [
+        "/absolute/path/to/symbotree/scripts/cursor_remote_mcp.py",
+        "--url",
+        "https://<cloud-run-url>"
+      ],
+      "env": {
+        "SYMBOTREE_RPC_TOKEN": "replace-with-mcp-bearer"
+      }
+    }
+  }
+}
