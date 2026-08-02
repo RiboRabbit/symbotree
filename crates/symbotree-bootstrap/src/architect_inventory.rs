@@ -139,7 +139,10 @@ fn catalog_for(component: &str) -> ComponentCatalog {
                 "PARSER-104 cross-language ASG boundary mapping",
             ],
             hot_paths: &[
-                ("crates/symbotree-parser/src/worker_pool.rs", "concurrent parse dispatch"),
+                (
+                    "crates/symbotree-parser/src/worker_pool.rs",
+                    "concurrent parse dispatch",
+                ),
                 ("crates/symbotree-parser/src/asg.rs", "ASG edge discovery"),
             ],
             footguns: &[(
@@ -163,7 +166,10 @@ fn catalog_for(component: &str) -> ComponentCatalog {
                 "secret masking boundary (CACHE-203)",
                 "MVCC concurrent readers (CACHE-204)",
             ],
-            hot_paths: &[("crates/symbotree-cache/src/lib.rs", "upsert_parse / root_hash")],
+            hot_paths: &[(
+                "crates/symbotree-cache/src/lib.rs",
+                "upsert_parse / root_hash",
+            )],
             footguns: &[(
                 "crates/symbotree-cache/src/lib.rs",
                 "content vs structural HashMode mix-ups invalidate wrong subtrees",
@@ -186,7 +192,10 @@ fn catalog_for(component: &str) -> ComponentCatalog {
                 "token-reduction / TTFT benchmarks (STREAM-304)",
             ],
             hot_paths: &[
-                ("crates/symbotree-stream/src/serialize.rs", "serialize_ranked_cached"),
+                (
+                    "crates/symbotree-stream/src/serialize.rs",
+                    "serialize_ranked_cached",
+                ),
                 ("crates/symbotree-stream/src/encode.rs", "encode_dense"),
             ],
             footguns: &[(
@@ -211,7 +220,10 @@ fn catalog_for(component: &str) -> ComponentCatalog {
                 "constrained decoding (ENGINE-404)",
             ],
             hot_paths: &[
-                ("crates/symbotree-engine/src/smt/mod.rs", "Z3 / BMC gate path"),
+                (
+                    "crates/symbotree-engine/src/smt/mod.rs",
+                    "Z3 / BMC gate path",
+                ),
                 ("crates/symbotree-engine/src/router.rs", "intent router"),
             ],
             footguns: &[(
@@ -236,7 +248,10 @@ fn catalog_for(component: &str) -> ComponentCatalog {
                 "O(1) Stage-4 rollback (DECODER-504)",
             ],
             hot_paths: &[
-                ("crates/symbotree-decoder/src/surgery.rs", "localize + splice"),
+                (
+                    "crates/symbotree-decoder/src/surgery.rs",
+                    "localize + splice",
+                ),
                 ("crates/symbotree-decoder/src/rollback.rs", "O(1) rollback"),
             ],
             footguns: &[(
@@ -261,8 +276,14 @@ fn catalog_for(component: &str) -> ComponentCatalog {
                 "ring-buffer telemetry (INSTRUMENT-604)",
             ],
             hot_paths: &[
-                ("crates/symbotree-instrument/src/engine.rs", "probe attach + IP→H_node"),
-                ("crates/symbotree-instrument/src/ringbuf.rs", "telemetry drain"),
+                (
+                    "crates/symbotree-instrument/src/engine.rs",
+                    "probe attach + IP→H_node",
+                ),
+                (
+                    "crates/symbotree-instrument/src/ringbuf.rs",
+                    "telemetry drain",
+                ),
             ],
             footguns: &[(
                 "crates/symbotree-instrument/src/engine.rs",
@@ -286,7 +307,10 @@ fn catalog_for(component: &str) -> ComponentCatalog {
                 "AUTONOMY-1503 architect inventory",
             ],
             hot_paths: &[
-                ("crates/symbotree-bootstrap/src/host_parse.rs", "self-ingest + parity"),
+                (
+                    "crates/symbotree-bootstrap/src/host_parse.rs",
+                    "self-ingest + parity",
+                ),
                 (
                     "crates/symbotree-bootstrap/src/architect_inventory.rs",
                     "capability inventory emit",
@@ -335,8 +359,14 @@ fn catalog_for(component: &str) -> ComponentCatalog {
                 "eBPF latency profiling → H_node (QUANT-904)",
             ],
             hot_paths: &[
-                ("crates/symbotree-quant/src/module.rs", "module compile/benchmark"),
-                ("crates/symbotree-quant/src/latency_profile.rs", "spike→H_node map"),
+                (
+                    "crates/symbotree-quant/src/module.rs",
+                    "module compile/benchmark",
+                ),
+                (
+                    "crates/symbotree-quant/src/latency_profile.rs",
+                    "spike→H_node map",
+                ),
             ],
             footguns: &[(
                 "crates/symbotree-quant/src/risk_gate.rs",
@@ -381,7 +411,10 @@ fn catalog_for(component: &str) -> ComponentCatalog {
             ],
             hot_paths: &[
                 ("crates/symbotree-daemon/src/server.rs", "request fan-out"),
-                ("crates/symbotree-daemon/src/mcp.rs", "tools/list + tools/call"),
+                (
+                    "crates/symbotree-daemon/src/mcp.rs",
+                    "tools/list + tools/call",
+                ),
             ],
             footguns: &[(
                 "crates/symbotree-daemon/src/allowlist.rs",
@@ -462,25 +495,27 @@ fn rel_string(repo_root: &Path, path: &Path) -> String {
         .into_owned()
 }
 
-fn finding(
+struct FindingDraft<'a> {
     category: FindingCategory,
-    component: &str,
-    path: &str,
-    detail: &str,
-    severity: &str,
+    component: &'a str,
+    path: &'a str,
+    detail: &'a str,
+    severity: &'a str,
     h_node: Option<String>,
     node_id: Option<u64>,
     name: Option<String>,
-) -> InventoryFinding {
+}
+
+fn finding(draft: FindingDraft<'_>) -> InventoryFinding {
     InventoryFinding {
-        category,
-        component: component.to_string(),
-        path: path.to_string(),
-        h_node,
-        node_id,
-        name,
-        detail: detail.to_string(),
-        severity: severity.to_string(),
+        category: draft.category,
+        component: draft.component.to_string(),
+        path: draft.path.to_string(),
+        h_node: draft.h_node,
+        node_id: draft.node_id,
+        name: draft.name,
+        detail: draft.detail.to_string(),
+        severity: draft.severity.to_string(),
     }
 }
 
@@ -490,22 +525,14 @@ fn link_from_map(
 ) -> (Option<String>, Option<u64>, Option<String>) {
     if let Some(entries) = path_index.get(path) {
         if let Some((name, node_id, hash)) = entries.first() {
-            return (
-                Some(hash.clone()),
-                Some(*node_id),
-                Some(name.clone()),
-            );
+            return (Some(hash.clone()), Some(*node_id), Some(name.clone()));
         }
     }
     // Prefix match: catalog may point at a directory / module path.
     for (mapped_path, entries) in path_index {
         if mapped_path.starts_with(path) || path.starts_with(mapped_path) {
             if let Some((name, node_id, hash)) = entries.first() {
-                return (
-                    Some(hash.clone()),
-                    Some(*node_id),
-                    Some(name.clone()),
-                );
+                return (Some(hash.clone()), Some(*node_id), Some(name.clone()));
             }
         }
     }
@@ -573,14 +600,11 @@ pub fn build_architect_inventory(
     // Index mapped entities by relative path for H_node linking.
     let mut path_index: BTreeMap<String, Vec<(String, u64, String)>> = BTreeMap::new();
     for entity in &report.mapped {
-        path_index
-            .entry(entity.path.clone())
-            .or_default()
-            .push((
-                entity.name.clone(),
-                entity.node_id,
-                entity.node_hash.as_str().to_string(),
-            ));
+        path_index.entry(entity.path.clone()).or_default().push((
+            entity.name.clone(),
+            entity.node_id,
+            entity.node_hash.as_str().to_string(),
+        ));
     }
     for entries in path_index.values_mut() {
         entries.sort();
@@ -613,16 +637,16 @@ pub fn build_architect_inventory(
         let mut hot_paths = Vec::new();
         for (path, detail) in cat.hot_paths {
             let (h_node, node_id, name) = link_from_map(&path_index, path);
-            let f = finding(
-                FindingCategory::HotPath,
+            let f = finding(FindingDraft {
+                category: FindingCategory::HotPath,
                 component,
                 path,
                 detail,
-                "medium",
+                severity: "medium",
                 h_node,
                 node_id,
                 name,
-            );
+            });
             hot_paths.push(f.clone());
             all_findings.push(f);
         }
@@ -630,16 +654,16 @@ pub fn build_architect_inventory(
         let mut footguns = Vec::new();
         for (path, detail) in cat.footguns {
             let (h_node, node_id, name) = link_from_map(&path_index, path);
-            let f = finding(
-                FindingCategory::Footgun,
+            let f = finding(FindingDraft {
+                category: FindingCategory::Footgun,
                 component,
                 path,
                 detail,
-                "high",
+                severity: "high",
                 h_node,
                 node_id,
                 name,
-            );
+            });
             footguns.push(f.clone());
             all_findings.push(f);
         }
@@ -647,16 +671,16 @@ pub fn build_architect_inventory(
         let mut error_prone_surfaces = Vec::new();
         for (path, detail) in cat.error_prone {
             let (h_node, node_id, name) = link_from_map(&path_index, path);
-            let f = finding(
-                FindingCategory::ErrorProne,
+            let f = finding(FindingDraft {
+                category: FindingCategory::ErrorProne,
                 component,
                 path,
                 detail,
-                "high",
+                severity: "high",
                 h_node,
                 node_id,
                 name,
-            );
+            });
             error_prone_surfaces.push(f.clone());
             all_findings.push(f);
         }
@@ -666,16 +690,16 @@ pub fn build_architect_inventory(
             if let Ok(source) = fs::read_to_string(repo_root.join(ep)) {
                 for detail in scan_error_prone_patterns(&source) {
                     let (h_node, node_id, name) = link_from_map(&path_index, ep);
-                    let f = finding(
-                        FindingCategory::ErrorProne,
+                    let f = finding(FindingDraft {
+                        category: FindingCategory::ErrorProne,
                         component,
-                        ep,
+                        path: ep,
                         detail,
-                        "medium",
+                        severity: "medium",
                         h_node,
                         node_id,
                         name,
-                    );
+                    });
                     error_prone_surfaces.push(f.clone());
                     all_findings.push(f);
                 }
@@ -685,16 +709,16 @@ pub fn build_architect_inventory(
         let mut optimization_candidates = Vec::new();
         for (path, detail) in cat.optimization {
             let (h_node, node_id, name) = link_from_map(&path_index, path);
-            let f = finding(
-                FindingCategory::OptimizationCandidate,
+            let f = finding(FindingDraft {
+                category: FindingCategory::OptimizationCandidate,
                 component,
                 path,
                 detail,
-                "low",
+                severity: "low",
                 h_node,
                 node_id,
                 name,
-            );
+            });
             optimization_candidates.push(f.clone());
             all_findings.push(f);
         }
@@ -712,36 +736,34 @@ pub fn build_architect_inventory(
             if !matches!(entity.kind, MappedEntityKind::Function) {
                 continue;
             }
-            let f = finding(
-                FindingCategory::Capability,
+            let f = finding(FindingDraft {
+                category: FindingCategory::Capability,
                 component,
-                &entity.path,
-                "host-parse mapped function with durable H_node",
-                "info",
-                Some(entity.node_hash.as_str().to_string()),
-                Some(entity.node_id),
-                Some(entity.name.clone()),
-            );
+                path: &entity.path,
+                detail: "host-parse mapped function with durable H_node",
+                severity: "info",
+                h_node: Some(entity.node_hash.as_str().to_string()),
+                node_id: Some(entity.node_id),
+                name: Some(entity.name.clone()),
+            });
             all_findings.push(f);
             entity_cap += 1;
         }
 
         let capabilities: Vec<String> = cat.capabilities.iter().map(|s| (*s).to_string()).collect();
         for cap in &capabilities {
-            let path = entrypoint
-                .clone()
-                .unwrap_or_else(|| crate_path.clone());
+            let path = entrypoint.clone().unwrap_or_else(|| crate_path.clone());
             let (h_node, node_id, name) = link_from_map(&path_index, &path);
-            all_findings.push(finding(
-                FindingCategory::Capability,
+            all_findings.push(finding(FindingDraft {
+                category: FindingCategory::Capability,
                 component,
-                &path,
-                cap,
-                "info",
-                h_node.or_else(|| root_h_node.clone()),
+                path: &path,
+                detail: cap,
+                severity: "info",
+                h_node: h_node.or_else(|| root_h_node.clone()),
                 node_id,
                 name,
-            ));
+            }));
         }
 
         components.push(ComponentInventory {
@@ -822,11 +844,7 @@ pub fn build_architect_inventory_at(
         fs::create_dir_all(parent)
             .with_context(|| format!("creating cache dir {}", parent.display()))?;
     }
-    let mut cache = AstCache::open(
-        cache_path
-            .to_str()
-            .context("cache path is not UTF-8")?,
-    )?;
+    let mut cache = AstCache::open(cache_path.to_str().context("cache path is not UTF-8")?)?;
     build_architect_inventory(repo_root, &mut cache, options)
 }
 
@@ -846,7 +864,11 @@ pub fn assert_architect_inventory_dod(inventory: &ArchitectInventory) -> Result<
         );
     }
     for (component, _) in REQUIRED_COMPONENTS {
-        if !inventory.components.iter().any(|c| c.component == *component) {
+        if !inventory
+            .components
+            .iter()
+            .any(|c| c.component == *component)
+        {
             bail!("component `{component}` missing from inventory");
         }
     }

@@ -85,7 +85,10 @@ fn inventory_covers_all_first_party_crates_with_h_node_links() {
     assert_eq!(inventory.fixture_subset, again.fixture_subset);
     let json1 = serde_json::to_string(&inventory.findings).unwrap();
     let json2 = serde_json::to_string(&again.findings).unwrap();
-    assert_eq!(json1, json2, "fixture subset must produce stable inventory JSON");
+    assert_eq!(
+        json1, json2,
+        "fixture subset must produce stable inventory JSON"
+    );
 }
 
 #[test]
@@ -118,7 +121,11 @@ fn missing_crate_detection_fails_ticket() {
 fn fixture_subset_includes_crate_entrypoints() {
     let root = workspace_root();
     let subset = fixture_subset_paths(&root);
-    assert!(subset.iter().any(|p| p.ends_with("symbotree-parser/src/lib.rs")));
-    assert!(subset.iter().any(|p| p.ends_with("symbotree-cli/src/main.rs")));
+    assert!(subset
+        .iter()
+        .any(|p| p.ends_with("symbotree-parser/src/lib.rs")));
+    assert!(subset
+        .iter()
+        .any(|p| p.ends_with("symbotree-cli/src/main.rs")));
     assert!(subset.iter().any(|p| p.contains("samples/")));
 }
