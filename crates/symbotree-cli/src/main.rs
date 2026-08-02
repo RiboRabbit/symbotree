@@ -24,10 +24,11 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Instant;
 use symbotree_bootstrap::{
-    assert_host_parity, assert_self_host_dod, assert_self_optimize_dod, host_parse_repo,
+    assert_architect_inventory_dod, assert_host_parity, assert_self_host_dod,
+    assert_self_optimize_dod, build_architect_inventory, host_parse_repo,
     inject_inefficient_sorting_loop, inject_self_host_fixture, run_self_host, run_self_host_file,
-    run_self_optimize, run_self_optimize_file, HostParseOptions, SelfHostOptions,
-    SelfOptimizeOptions,
+    run_self_optimize, run_self_optimize_file, ArchitectInventoryOptions, HostParseOptions,
+    SelfHostOptions, SelfOptimizeOptions,
 };
 use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{
@@ -528,6 +529,22 @@ enum Commands {
         #[arg(long, default_value_t = false)]
         exec_replace: bool,
     },
+    /// AUTONOMY-1503 Principal-Architect capability + risk inventory over
+    /// first-party crates (host-parse fixture subset; analysis only).
+    ArchitectInventory {
+        /// Repository root to analyze (defaults to the current directory)
+        #[arg(long)]
+        root: Option<PathBuf>,
+        /// Persist ASTs into the SQLite cache (default: true)
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        cache_write: bool,
+        /// Worker pool thread count for the fixture-subset host-parse
+        #[arg(long)]
+        threads: Option<usize>,
+        /// Fail the process when the inventory DoD is not met (missing crates)
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        require_dod: bool,
+    },
     /// Show platform / toolchain status
     Doctor,
 }
@@ -669,6 +686,7 @@ fn command_name(command: &Commands) -> &'static str {
         Commands::HostParse { .. } => "host-parse",
         Commands::SelfOptimize { .. } => "self-optimize",
         Commands::SelfHost { .. } => "self-host",
+        Commands::ArchitectInventory { .. } => "architect-inventory",
         Commands::Doctor => "doctor",
     }
 }
@@ -1094,6 +1112,13 @@ struct HostParseArgs {
     threads: Option<usize>,
 }
 
+struct ArchitectInventoryArgs {
+    root: Option<PathBuf>,
+    cache_write: bool,
+    threads: Option<usize>,
+    require_dod: bool,
+}
+
 struct SelfOptimizeArgs {
     path: Option<PathBuf>,
     inject_inefficient_sort: bool,
@@ -1261,6 +1286,70 @@ fn run_self_optimize_cmd(cli: &Cli, args: SelfOptimizeArgs) -> Result<()> {
 }
 
 /// BOOTSTRAP-701: ingest the host Rust/C++ repository into the SQLite AST graph.
+fn run_architect_inventory(cli: &Cli, args: ArchitectInventoryArgs) -> Result<()> {
+    let ArchitectInventoryArgs {
+        root,
+        cache_write,
+        threads,
+        require_dod,
+    } = args;
+    let repo_root = root
+        .unwrap_or_else(|| PathBuf::from("."))
+        .canonicalize()
+        .unwrap_or_else(|_| PathBuf::from("."));
+    let db = cache_path(cli);
+    ensure_parent(&db)?;
+    let mut cache = AstCache::open(db.to_str().context("cache path is not UTF-8")?)?;
+
+    let options = ArchitectInventoryOptions {
+        threads,
+        cache_write,
+        ..ArchitectInventoryOptions::default()
+    };
+    let inventory = build_architect_inventory(&repo_root, &mut cache, &options)?;
+    if require_dod {
+        assert_architect_inventory_dod(&inventory).with_context(|| inventory.detail.clone())?;
+    }
+
+    match cli.format {
+        OutputFormat::Json => {
+            let payload = serde_json::json!({
+                "command": "architect-inventory",
+                "cache": db.display().to_string(),
+                "inventory": inventory,
+            });
+            println!("{}", serde_json::to_string_pretty(&payload)?);
+        }
+        OutputFormat::Text => {
+            println!(
+                "architect-inventory root={} components={} findings={} missing={} \
+                 host_parse_files={} host_parse_mapped={} ok={}",
+                inventory.root,
+                inventory.components.len(),
+                inventory.findings.len(),
+                inventory.missing_crates.len(),
+                inventory.host_parse_files,
+                inventory.host_parse_mapped,
+                inventory.ok
+            );
+            for component in &inventory.components {
+                println!(
+                    "  {} present={} entrypoint={} mapped={} root_h_node={}",
+                    component.component,
+                    component.present,
+                    component.entrypoint.as_deref().unwrap_or("-"),
+                    component.mapped_entities,
+                    component.root_h_node.as_deref().unwrap_or("-")
+                );
+            }
+        }
+    }
+    if require_dod && !inventory.ok {
+        std::process::exit(ExitCode::SurgeryError as i32);
+    }
+    Ok(())
+}
+
 fn run_host_parse(cli: &Cli, args: HostParseArgs) -> Result<()> {
     let HostParseArgs {
         root,
@@ -3253,11 +3342,27 @@ fn run_command(cli: Cli) -> Result<()> {
                 },
             )?;
         }
+        Commands::ArchitectInventory {
+            root,
+            cache_write,
+            threads,
+            require_dod,
+        } => {
+            run_architect_inventory(
+                &cli,
+                ArchitectInventoryArgs {
+                    root: root.clone(),
+                    cache_write: *cache_write,
+                    threads: *threads,
+                    require_dod: *require_dod,
+                },
+            )?;
+        }
         Commands::Doctor => {
             let payload = serde_json::json!({
                 "name": "symbotree",
                 "version": env!("CARGO_PKG_VERSION"),
-                "phase": "1-foundation + 2-pipeline + 3-stream + 3-engine + 3-decoder + 3-cli + 5-bootstrap",
+                "phase": "1-foundation + 2-pipeline + 3-stream + 3-engine + 3-decoder + 3-cli + 5-bootstrap + 6-autonomy",
                 "components": {
                     "parser": [
                         "python",
@@ -3275,12 +3380,12 @@ fn run_command(cli: Cli) -> Result<()> {
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
-                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module+host-parse+self-optimize+self-host (CLI-1101/SECURITY-801/802/QUANT-901/902/903/904/BOOTSTRAP-701/702/703)",
-                    "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102)",
+                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module+host-parse+self-optimize+self-host+architect-inventory (CLI-1101/SECURITY-801/802/QUANT-901/902/903/904/BOOTSTRAP-701/702/703/AUTONOMY-1503)",
+                    "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102) + remote TCP gateway (AUTONOMY-1502)",
                     "sast": "incremental differential SAST + SARIF (CI-1003)",
                     "supply_chain": "zero-trust dependency AST baseline + differential audit (SECURITY-801)",
                     "quant": "python-to-cpp (QUANT-901) + execution modules (QUANT-902) + Z3 risk gate (QUANT-903) + eBPF latency profiling (QUANT-904)",
-                    "bootstrap": "stage-1 host-parse (BOOTSTRAP-701) + stage-2 PGO/Pareto self-optimize (BOOTSTRAP-702) + stage-3 full self-hosting (BOOTSTRAP-703)",
+                    "bootstrap": "stage-1 host-parse (BOOTSTRAP-701) + stage-2 PGO/Pareto self-optimize (BOOTSTRAP-702) + stage-3 full self-hosting (BOOTSTRAP-703) + architect inventory (AUTONOMY-1503)",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "exit_codes": {

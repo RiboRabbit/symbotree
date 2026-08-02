@@ -55,6 +55,9 @@ pub struct HostParseOptions {
     pub skip_dirs: Vec<String>,
     /// Relative roots under the repo to scan (`crates`, `samples`, …).
     pub roots: Vec<String>,
+    /// When non-empty, parse exactly these repo-relative paths instead of
+    /// walking [`Self::roots`] (AUTONOMY-1503 fixture subset).
+    pub explicit_files: Vec<PathBuf>,
 }
 
 impl Default for HostParseOptions {
@@ -72,6 +75,7 @@ impl Default for HostParseOptions {
                 .iter()
                 .map(|s| (*s).to_string())
                 .collect(),
+            explicit_files: Vec::new(),
         }
     }
 }
@@ -140,6 +144,33 @@ pub struct HostParseReport {
 pub fn discover_host_sources(root: &Path, options: &HostParseOptions) -> Result<Vec<PathBuf>> {
     if !root.is_dir() {
         bail!("host repository root not found: {}", root.display());
+    }
+    if !options.explicit_files.is_empty() {
+        let mut out = Vec::new();
+        for rel in &options.explicit_files {
+            let abs = if rel.is_absolute() {
+                rel.clone()
+            } else {
+                root.join(rel)
+            };
+            if !abs.is_file() {
+                continue;
+            }
+            let rel = abs
+                .strip_prefix(root)
+                .unwrap_or(abs.as_path())
+                .to_path_buf();
+            let language = Language::from_path(rel.to_string_lossy().as_ref());
+            // Fixture subsets may include non-Rust/C++ samples (e.g. Go ASG);
+            // host-parse only ingests Rust/C++ for H_node fidelity.
+            if !matches!(language, Language::Rust | Language::Cpp) {
+                continue;
+            }
+            out.push(rel);
+        }
+        out.sort();
+        out.dedup();
+        return Ok(out);
     }
     let skip: HashSet<&str> = options.skip_dirs.iter().map(String::as_str).collect();
     let mut out = Vec::new();

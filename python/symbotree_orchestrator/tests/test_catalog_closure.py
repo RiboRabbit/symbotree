@@ -40,7 +40,7 @@ def test_catalog_empty_and_next_open_none():
     assert result["active"] == []
     assert result["summary"]["implemented"] == result["summary"]["total"] == 47
     # Full catalog may still have post-EPIC open tickets (AUTONOMY-1500).
-    assert result.get("catalog_next_open") in (None, "AUTONOMY-1503")
+    assert result.get("catalog_next_open") in (None, "AUTONOMY-1504")
 
 
 def test_critical_invariant_paths_present():

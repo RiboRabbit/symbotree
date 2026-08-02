@@ -14,6 +14,7 @@ from symbotree_orchestrator.anchor_stream import (
     ANCHOR_FIXTURE_FILES,
     anchor_files_concurrently,
 )
+from symbotree_orchestrator.architect_inventory import verify_architect_inventory
 from symbotree_orchestrator.asg_map import (
     ASG_FIXTURE_FILES,
     ASG_NEGATIVE_FIXTURE_FILES,
@@ -238,6 +239,10 @@ SOAK_RUNTIME_TICKETS = {"AUTONOMY-1501"}
 #: Tickets whose apply-mode execution should fan AUTONOMY-1502 authenticated
 #: remote MCP/API gateway contract checks concurrently.
 REMOTE_MCP_TICKETS = {"AUTONOMY-1502"}
+
+#: Tickets whose apply-mode execution should fan AUTONOMY-1503 architect
+#: capability + risk inventory analysis concurrently.
+ARCHITECT_INVENTORY_TICKETS = {"AUTONOMY-1503"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -1900,6 +1905,48 @@ async def remote_mcp_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def architect_inventory_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan AUTONOMY-1503 architect capability inventory asynchronously.
+
+    Apply-mode verification fans crate-coverage / host-parse inventory /
+    ASG / SAST / benchmark analysis without blocking the LangGraph event
+    loop. Analysis only — no source mutation.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in ARCHITECT_INVENTORY_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                (
+                    f"Skipped architect-inventory verification for "
+                    f"{selected['id']} (apply=False)"
+                )
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_architect_inventory(root)
+    execution = dict(state.get("execution") or {})
+    execution["architect_inventory"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Architect inventory {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"components={result.get('component_count')} "
+                f"findings={result.get('finding_count')} "
+                f"h_node_linked={result.get('h_node_linked_findings')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -1991,6 +2038,7 @@ def build_orchestrator_graph():
     graph.add_node("release_artifacts", release_artifacts_node)
     graph.add_node("soak_runtime", soak_runtime_node)
     graph.add_node("remote_mcp", remote_mcp_node)
+    graph.add_node("architect_inventory", architect_inventory_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2042,7 +2090,8 @@ def build_orchestrator_graph():
     graph.add_edge("self_host", "release_artifacts")
     graph.add_edge("release_artifacts", "soak_runtime")
     graph.add_edge("soak_runtime", "remote_mcp")
-    graph.add_edge("remote_mcp", "verify_ticket")
+    graph.add_edge("remote_mcp", "architect_inventory")
+    graph.add_edge("architect_inventory", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2099,8 +2148,9 @@ def run_orchestrator(
     `host_parse`, BOOTSTRAP-701; `self_optimize`, BOOTSTRAP-702;
     `self_host`, BOOTSTRAP-703; `release_artifacts`, CI-1004;
     `soak_runtime`, AUTONOMY-1501; `remote_mcp`, AUTONOMY-1502;
-    `catalog_closure`, EPIC-000 empty-catalog
-    regression) that await subprocesses without blocking the event loop, so
+    `architect_inventory`, AUTONOMY-1503; `catalog_closure`, EPIC-000
+    empty-catalog regression) that await subprocesses without blocking the
+    event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the
     existing synchronous call signature for callers (CLI, tests) that don't
     run their own event loop.

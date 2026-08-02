@@ -28,8 +28,8 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # Full catalog next open is AUTONOMY-1503 (1502 remote MCP implemented).
+    # Full catalog next open is AUTONOMY-1504 (1503 architect inventory done).
     state = run_orchestrator(root=root, dry_run=True)
     assert state.get("selected") is not None
-    assert state["selected"]["id"] == "AUTONOMY-1503"
+    assert state["selected"]["id"] == "AUTONOMY-1504"
     assert state.get("plan") is not None
