@@ -39,8 +39,8 @@ def test_catalog_empty_and_next_open_none():
     assert result["next_open"] is None  # EPIC-000 subset has no open work
     assert result["active"] == []
     assert result["summary"]["implemented"] == result["summary"]["total"] == 47
-    # Full catalog: hosted MCP ADR done → next open is CLOUD-1602.
-    assert result.get("catalog_next_open") == "CLOUD-1602"
+    # Full catalog: multi-registry done → next open is CLOUD-1603.
+    assert result.get("catalog_next_open") == "CLOUD-1603"
 
 
 def test_critical_invariant_paths_present():

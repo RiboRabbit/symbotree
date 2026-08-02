@@ -1,9 +1,14 @@
-# CI-1004: Release Artifacts & GHCR Self-Hosting Image Registry
+# CI-1004 + CLOUD-1602: Release Artifacts & Multi-Registry Image Publish
 #
 # Triggers on semantic version tags (v1.0.0, v0.0.1-rc1, …), compiles Stage 3
 # self-hosted Symbotree binaries for Linux x86_64 + ARM64, publishes a GitHub
 # Release (archives + SHA-256 checksums + generated notes), and pushes the
 # production runtime image to ghcr.io with :latest and :vX.Y.Z tags.
+#
+# CLOUD-1602: optionally mirrors the same tags to Docker Hub
+# (docker.io/<DOCKERHUB_USERNAME>/symbotree) when both DOCKERHUB_USERNAME and
+# DOCKERHUB_TOKEN Actions secrets exist. GHCR remains primary; Hub steps use
+# continue-on-error so Hub failure never breaks a successful GHCR release.
 #
 # Dry-run / validation without publishing:
 #   gh workflow run release.yml -f dry_run=true -f tag=v0.0.1-rc1
@@ -19,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Build/package/validate only — skip GitHub Release + GHCR push"
+        description: "Build/package/validate only — skip GitHub Release + GHCR/Hub push"
         type: boolean
         default: true
       tag:
@@ -224,7 +229,7 @@ jobs:
           ls -la dist/*.tar.gz dist/*.sha256 dist/checksums.txt
 
   docker:
-    name: GHCR runtime image
+    name: GHCR runtime image (+ optional Hub mirror)
     needs: [meta, build-binaries]
     runs-on: ubuntu-latest
     steps:
@@ -235,6 +240,39 @@ jobs:
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
+
+      - name: Detect optional Docker Hub mirror secrets
+        id: hub
+        env:
+          # Presence check only — values are never echoed.
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # CLOUD-1602: Hub mirror is optional. Empty/missing secrets → GHCR-only.
+          if [[ -n "${DOCKERHUB_USERNAME}" && -n "${DOCKERHUB_TOKEN}" ]]; then
+            HUB_USER="$(echo "${DOCKERHUB_USERNAME}" | tr '[:upper:]' '[:lower:]')"
+            # Basic namespace sanity (no slash / whitespace) without leaking the value.
+            if [[ ! "${HUB_USER}" =~ ^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$ ]]; then
+              echo "DOCKERHUB_USERNAME failed namespace sanity check; skipping Hub mirror" >&2
+              echo "enabled=false" >> "$GITHUB_OUTPUT"
+              echo "image_name=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            HUB_IMAGE="docker.io/${HUB_USER}/symbotree"
+            {
+              echo "enabled=true"
+              echo "image_name=${HUB_IMAGE}"
+            } >> "$GITHUB_OUTPUT"
+            echo "Docker Hub mirror enabled → ${HUB_IMAGE}:{version,latest}"
+          else
+            {
+              echo "enabled=false"
+              echo "image_name="
+            } >> "$GITHUB_OUTPUT"
+            echo "Docker Hub mirror skipped (DOCKERHUB_USERNAME / DOCKERHUB_TOKEN unset)"
+          fi
 
       - name: Log in to GHCR
         if: needs.meta.outputs.is_release == 'true'
@@ -268,6 +306,47 @@ jobs:
           cache-to: type=gha,mode=max,scope=symbotree-runtime
           provenance: false
 
+      - name: Log in to Docker Hub (optional mirror)
+        # continue-on-error: Hub outage must not fail GHCR release (CLOUD-1601 D1).
+        if: needs.meta.outputs.is_release == 'true' && steps.hub.outputs.enabled == 'true'
+        continue-on-error: true
+        id: hub-login
+        uses: docker/login-action@v3
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Mirror image tags to Docker Hub (optional)
+        # Manifest copy from GHCR → Hub; no second full multi-arch build.
+        # continue-on-error: Hub failure must not break GHCR release.
+        if: >
+          needs.meta.outputs.is_release == 'true' &&
+          steps.hub.outputs.enabled == 'true' &&
+          steps.hub-login.outcome == 'success'
+        continue-on-error: true
+        id: hub-mirror
+        env:
+          GHCR_IMAGE: ${{ needs.meta.outputs.image_name }}
+          HUB_IMAGE: ${{ steps.hub.outputs.image_name }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Mirroring ${GHCR_IMAGE}:${VERSION} → ${HUB_IMAGE}:${VERSION}"
+          docker buildx imagetools create \
+            --tag "${HUB_IMAGE}:${VERSION}" \
+            "${GHCR_IMAGE}:${VERSION}"
+          if [[ "${VERSION}" != *-* ]]; then
+            echo "Mirroring ${GHCR_IMAGE}:latest → ${HUB_IMAGE}:latest"
+            docker buildx imagetools create \
+              --tag "${HUB_IMAGE}:latest" \
+              "${GHCR_IMAGE}:latest"
+          else
+            echo "Pre-release tag: skipping :latest Hub mirror"
+          fi
+          echo "Docker Hub mirror complete for ${HUB_IMAGE}"
+
       - name: Dry-run amd64 image build (no push)
         if: needs.meta.outputs.is_release != 'true'
         uses: docker/build-push-action@v6
@@ -282,15 +361,33 @@ jobs:
           cache-to: type=gha,mode=max,scope=symbotree-runtime
           provenance: false
 
-      - name: Dry-run container smoke
+      - name: Dry-run container smoke + multi-registry tag names
         if: needs.meta.outputs.is_release != 'true'
+        env:
+          # Optional: when set in the runner env, dry-run names use this user.
+          # Otherwise fall back to ADR example namespace for naming validation only.
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
         run: |
           set -euo pipefail
           docker run --rm "symbotree-release-local:${{ needs.meta.outputs.version }}" --help >/dev/null
-          echo "Dry-run image tags that a live semver push would publish:"
-          echo "  ${{ needs.meta.outputs.image_name }}:${{ needs.meta.outputs.version }}"
-          if [[ "${{ needs.meta.outputs.version }}" != *-* ]]; then
+          VERSION="${{ needs.meta.outputs.version }}"
+          echo "Dry-run GHCR image tags that a live semver push would publish:"
+          echo "  ${{ needs.meta.outputs.image_name }}:${VERSION}"
+          if [[ "${VERSION}" != *-* ]]; then
             echo "  ${{ needs.meta.outputs.image_name }}:latest"
+          fi
+          # CLOUD-1602: validate Hub names/tags without login or push.
+          HUB_USER="$(echo "${DOCKERHUB_USERNAME:-riborabbit}" | tr '[:upper:]' '[:lower:]')"
+          HUB_IMAGE="docker.io/${HUB_USER}/symbotree"
+          echo "Dry-run Docker Hub mirror tags (no publish; secrets may be absent):"
+          echo "  ${HUB_IMAGE}:${VERSION}"
+          if [[ "${VERSION}" != *-* ]]; then
+            echo "  ${HUB_IMAGE}:latest"
+          fi
+          if [[ "${{ steps.hub.outputs.enabled }}" == "true" ]]; then
+            echo "Hub secrets present on this runner → live release would attempt mirror"
+          else
+            echo "Hub secrets absent → live release remains GHCR-only (expected / OK)"
           fi
 
       - name: Configure GHCR package visibility (private)

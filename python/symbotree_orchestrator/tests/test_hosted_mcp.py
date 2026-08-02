@@ -22,7 +22,7 @@ from symbotree_orchestrator.hosted_mcp import (
 
 def test_hosted_mcp_node_noop_for_other_tickets():
     state = {
-        "selected": {"id": "CLOUD-1602"},
+        "selected": {"id": "CLOUD-1603"},
         "apply": True,
         "root": ".",
         "execution": {},

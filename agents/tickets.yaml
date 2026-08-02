@@ -1642,20 +1642,36 @@ phases:
         title: Multi-Registry Publish (GHCR Primary + Docker Hub Private Mirror)
         epic: CLOUD-1600
         priority: 55
-        status: pending
+        status: implemented
         paths:
           [
             .github/workflows/release.yml,
-            scripts/,
+            scripts/validate_release_pipeline.sh,
             Dockerfile,
-            docs/project-files/06-cloud-hosted/,
+            docs/project-files/06-cloud-hosted/CLOUD-1602-multi-registry-publish.md,
+            docs/project-files/06-cloud-hosted/CLOUD-1601-hosted-mcp-adr.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/multi_registry.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_multi_registry.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          Extend CI-1004 release publish to optionally mirror
-          docker.io/<user>/symbotree:{tag,latest} when DOCKERHUB_USERNAME +
-          DOCKERHUB_TOKEN GitHub Actions secrets exist. Dry-run validates
-          names/tags without publishing. Hub failures must not break GHCR.
-          No interactive docker login in agents; never store PATs in repo.
+          Extended CI-1004 release.yml with optional Docker Hub private
+          mirror: when DOCKERHUB_USERNAME + DOCKERHUB_TOKEN Actions secrets
+          exist, live releases mirror ghcr.io/<owner>/symbotree:{tag,latest}
+          to docker.io/<user>/symbotree via buildx imagetools create after
+          GHCR push. Hub login/mirror steps use continue-on-error so Hub
+          failure never breaks GHCR. Dry-run (workflow_dispatch +
+          scripts/validate_release_pipeline.sh) validates Hub image
+          names/tags without docker login or Hub publish; GHCR path still
+          works when Hub secrets are absent. Docs at
+          docs/project-files/06-cloud-hosted/CLOUD-1602-multi-registry-publish.md
+          align with CLOUD-1601 ADR D1/D8. LangGraph multi_registry async
+          node fans workflow Hub schema / tag-name / secret-hygiene / docs
+          checks without blocking the event loop. No interactive docker
+          login; no PATs in repo. Prior EPIC-000 + AUTONOMY-1501..1506 +
+          CLOUD-1601 invariants preserved (no CLOUD-1603+ feature work).
         depends_on: [CLOUD-1601]
       - id: CLOUD-1603
         title: Cloud Run MCP Service (Daemon Entrypoint, Health, PORT Binding)
