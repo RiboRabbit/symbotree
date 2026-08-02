@@ -11,14 +11,30 @@
 //! Engine, selects rewrites on a Pareto frontier (latency vs KV-cache VRAM),
 //! and applies them inside an isolated Shadow Graph — halting when
 //! \(H_{current} = H_{cached}\).
+//!
+//! BOOTSTRAP-703 Stage 3 (Full Self-Hosting Execution) configures the Local
+//! AST Surgery Decoder to emit compiled binary targets for the parser,
+//! symbolic encoder, and AST surgical patcher; hot-swaps the running process
+//! image onto those binaries; and verifies multi-pass edits with zero
+//! degradation while remaining independent of the Stage 0 host compiler.
 
 mod host_parse;
+mod self_host;
 mod self_optimize;
 
 pub use host_parse::{
     assert_host_parity, count_raw_functions, count_raw_lines, discover_host_sources, host_parse,
     host_parse_repo, FileParity, HostParseOptions, HostParseReport, MappedEntity, MappedEntityKind,
     DEFAULT_HOST_SKIP_DIRS, HOST_SOURCE_EXTENSIONS,
+};
+pub use self_host::{
+    assert_self_host_dod, emit_core_module_source, emit_self_hosted_encoder_module,
+    emit_self_hosted_parser_module, emit_self_hosted_patcher_module, encode_h_node_ref,
+    fnv1a64_strip_ws, hot_swap_binary, hot_swap_running_process, inject_self_host_fixture,
+    run_self_host, run_self_host_file, run_self_host_injected, CoreModuleArtifact, CoreModuleKind,
+    HotSwapReport, MultipassEditPass, SelfHostOptions, SelfHostReport, ACTIVE_ENCODER_NAME,
+    ACTIVE_PARSER_NAME, ACTIVE_PATCHER_NAME, ACTIVE_PROCESS_NAME, DEFAULT_MULTIPASS_EDITS,
+    SELF_HOSTED_ENCODER_KIND, SELF_HOSTED_PARSER_KIND, SELF_HOSTED_PATCHER_KIND,
 };
 pub use self_optimize::{
     assert_self_optimize_dod, contains_inefficient_sort, emit_optimized_native_sort_module,

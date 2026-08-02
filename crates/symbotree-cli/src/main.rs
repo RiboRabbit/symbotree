@@ -24,8 +24,10 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Instant;
 use symbotree_bootstrap::{
-    assert_host_parity, assert_self_optimize_dod, host_parse_repo, inject_inefficient_sorting_loop,
-    run_self_optimize, run_self_optimize_file, HostParseOptions, SelfOptimizeOptions,
+    assert_host_parity, assert_self_host_dod, assert_self_optimize_dod, host_parse_repo,
+    inject_inefficient_sorting_loop, inject_self_host_fixture, run_self_host, run_self_host_file,
+    run_self_optimize, run_self_optimize_file, HostParseOptions, SelfHostOptions,
+    SelfOptimizeOptions,
 };
 use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{
@@ -502,6 +504,30 @@ enum Commands {
         #[arg(long)]
         binary_dir: Option<PathBuf>,
     },
+    /// Stage 3 full self-hosting (BOOTSTRAP-703): Local AST Surgery Decoder
+    /// emits compiled binary targets for parser / symbolic encoder / AST
+    /// surgical patcher, hot-swaps the active process binaries, and runs a
+    /// multi-pass edit exclusively on the self-hosted runtime.
+    SelfHost {
+        /// Multipass fixture (defaults to samples/bootstrap/self_host_multipass.cpp)
+        #[arg(long)]
+        path: Option<PathBuf>,
+        /// Inject the DoD multipass fixture instead of reading --path
+        #[arg(long, default_value_t = false)]
+        inject_fixture: bool,
+        /// Persist ASTs into the SQLite cache (default: true)
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        cache_write: bool,
+        /// Number of surgical edit passes in the e2e harness
+        #[arg(long, default_value_t = 3)]
+        multipass_edits: usize,
+        /// Directory for self-hosted staging / active binaries
+        #[arg(long)]
+        binary_dir: Option<PathBuf>,
+        /// Replace the current process image via execve after hot-swap
+        #[arg(long, default_value_t = false)]
+        exec_replace: bool,
+    },
     /// Show platform / toolchain status
     Doctor,
 }
@@ -642,6 +668,7 @@ fn command_name(command: &Commands) -> &'static str {
         Commands::Patch { .. } => "patch",
         Commands::HostParse { .. } => "host-parse",
         Commands::SelfOptimize { .. } => "self-optimize",
+        Commands::SelfHost { .. } => "self-host",
         Commands::Doctor => "doctor",
     }
 }
@@ -1074,6 +1101,90 @@ struct SelfOptimizeArgs {
     bench_n: usize,
     bench_iters: usize,
     binary_dir: Option<PathBuf>,
+}
+
+struct SelfHostArgs {
+    path: Option<PathBuf>,
+    inject_fixture: bool,
+    cache_write: bool,
+    multipass_edits: usize,
+    binary_dir: Option<PathBuf>,
+    exec_replace: bool,
+}
+
+/// BOOTSTRAP-703: Stage 3 full self-hosting execution.
+fn run_self_host_cmd(cli: &Cli, args: SelfHostArgs) -> Result<()> {
+    let SelfHostArgs {
+        path,
+        inject_fixture,
+        cache_write,
+        multipass_edits,
+        binary_dir,
+        exec_replace,
+    } = args;
+    let db = cache_path(cli);
+    ensure_parent(&db)?;
+    let mut cache = AstCache::open(db.to_str().context("cache path is not UTF-8")?)?;
+
+    let options = SelfHostOptions {
+        cache_write,
+        binary_dir,
+        multipass_edits,
+        exec_replace,
+        ..SelfHostOptions::default()
+    };
+
+    let report = if inject_fixture {
+        let source = inject_self_host_fixture();
+        let logical = path
+            .as_ref()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| "samples/bootstrap/injected_self_host.cpp".into());
+        run_self_host(&mut cache, &source, &logical, &options)?
+    } else {
+        let fixture =
+            path.unwrap_or_else(|| PathBuf::from("samples/bootstrap/self_host_multipass.cpp"));
+        let fixture = if fixture.is_absolute() {
+            fixture
+        } else {
+            std::env::current_dir()
+                .unwrap_or_else(|_| PathBuf::from("."))
+                .join(fixture)
+        };
+        run_self_host_file(&mut cache, &fixture, &options)?
+    };
+
+    match cli.format {
+        OutputFormat::Json => {
+            let payload = serde_json::json!({
+                "command": "self-host",
+                "cache": db.display().to_string(),
+                "report": report,
+            });
+            println!("{}", serde_json::to_string_pretty(&payload)?);
+        }
+        OutputFormat::Text => {
+            println!(
+                "self-host modules={} hot_swaps={} multipass={} host_independent={} \
+                 deterministic={} zero_degradation={} accuracy={} ok={}",
+                report.modules.len(),
+                report.hot_swaps.len(),
+                report.multipass.len(),
+                report.host_independent,
+                report.deterministic_match,
+                report.zero_degradation,
+                report.parsing_accuracy_ok,
+                report.ok
+            );
+            println!("  {}", report.detail);
+        }
+    }
+
+    assert_self_host_dod(&report).with_context(|| report.detail.clone())?;
+    if !report.ok {
+        std::process::exit(ExitCode::SurgeryError as i32);
+    }
+    Ok(())
 }
 
 /// BOOTSTRAP-702: PGO / Pareto / Shadow Graph self-optimization loop.
@@ -3122,6 +3233,26 @@ fn run_command(cli: Cli) -> Result<()> {
                 },
             )?;
         }
+        Commands::SelfHost {
+            path,
+            inject_fixture,
+            cache_write,
+            multipass_edits,
+            binary_dir,
+            exec_replace,
+        } => {
+            run_self_host_cmd(
+                &cli,
+                SelfHostArgs {
+                    path: path.clone(),
+                    inject_fixture: *inject_fixture,
+                    cache_write: *cache_write,
+                    multipass_edits: *multipass_edits,
+                    binary_dir: binary_dir.clone(),
+                    exec_replace: *exec_replace,
+                },
+            )?;
+        }
         Commands::Doctor => {
             let payload = serde_json::json!({
                 "name": "symbotree",
@@ -3144,12 +3275,12 @@ fn run_command(cli: Cli) -> Result<()> {
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
-                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module+host-parse+self-optimize (CLI-1101/SECURITY-801/802/QUANT-901/902/903/904/BOOTSTRAP-701/702)",
+                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module+host-parse+self-optimize+self-host (CLI-1101/SECURITY-801/802/QUANT-901/902/903/904/BOOTSTRAP-701/702/703)",
                     "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102)",
                     "sast": "incremental differential SAST + SARIF (CI-1003)",
                     "supply_chain": "zero-trust dependency AST baseline + differential audit (SECURITY-801)",
                     "quant": "python-to-cpp (QUANT-901) + execution modules (QUANT-902) + Z3 risk gate (QUANT-903) + eBPF latency profiling (QUANT-904)",
-                    "bootstrap": "stage-1 host-parse (BOOTSTRAP-701) + stage-2 PGO/Pareto self-optimize (BOOTSTRAP-702)",
+                    "bootstrap": "stage-1 host-parse (BOOTSTRAP-701) + stage-2 PGO/Pareto self-optimize (BOOTSTRAP-702) + stage-3 full self-hosting (BOOTSTRAP-703)",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "exit_codes": {

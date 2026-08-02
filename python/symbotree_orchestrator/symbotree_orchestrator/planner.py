@@ -169,6 +169,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Execute rewrites in an isolated Shadow Graph; halt safely when H_current = H_cached",
         "Fan bottleneck-detect / shadow-rewrite / Pareto checks via async LangGraph self_optimize nodes",
     ],
+    "BOOTSTRAP-703": [
+        "Configure Local AST Surgery Decoder to emit compiled binary targets for parser / symbolic encoder / AST surgical patcher",
+        "Hot-swap the running process onto newly compiled self-hosted binaries (atomic rename + optional execve)",
+        "Operate independently of the Stage 0 host compiler after activation; preserve deterministic execution parity",
+        "Fan self-host build / hot-swap / e2e multi-pass checks via async LangGraph self_host nodes",
+    ],
 }
 
 
