@@ -36,7 +36,11 @@ jobs:
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'crates/**'
+              - 'Dockerfile'
+              - 'scripts/package_release.sh'
+              - 'scripts/validate_release_pipeline.sh'
               - '.github/workflows/ci.yml'
+              - '.github/workflows/release.yml'
             python:
               - 'python/**'
               - 'agents/**'

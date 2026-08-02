@@ -1,34 +1,324 @@
-# CI-1004 scaffold: release artifacts on semver tags
+# CI-1004: Release Artifacts & GHCR Self-Hosting Image Registry
+#
+# Triggers on semantic version tags (v1.0.0, v0.0.1-rc1, …), compiles Stage 3
+# self-hosted Symbotree binaries for Linux x86_64 + ARM64, publishes a GitHub
+# Release (archives + SHA-256 checksums + generated notes), and pushes the
+# production runtime image to ghcr.io with :latest and :vX.Y.Z tags.
+#
+# Dry-run / validation without publishing:
+#   gh workflow run release.yml -f dry_run=true -f tag=v0.0.1-rc1
+#   # or locally:
+#   bash scripts/validate_release_pipeline.sh
 name: Release
 
 on:
   push:
     tags:
-      - "v*.*.*"
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build/package/validate only — skip GitHub Release + GHCR push"
+        type: boolean
+        default: true
+      tag:
+        description: "Synthetic version tag used for archive/image naming in dry-run"
+        type: string
+        default: "v0.0.1-rc1"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
   packages: write
 
+env:
+  CARGO_TERM_COLOR: always
+  REGISTRY: ghcr.io
+
 jobs:
-  release:
+  meta:
+    name: Resolve version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      dry_run: ${{ steps.meta.outputs.dry_run }}
+      is_release: ${{ steps.meta.outputs.is_release }}
+      image_name: ${{ steps.meta.outputs.image_name }}
+      image_owner: ${{ steps.meta.outputs.image_owner }}
+    steps:
+      - name: Compute release metadata
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            VERSION="${{ inputs.tag }}"
+            DRY_RUN="${{ inputs.dry_run }}"
+          else
+            VERSION="${GITHUB_REF_NAME}"
+            DRY_RUN="false"
+          fi
+          if [[ ! "${VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
+            echo "Ref/tag must be a semver-like vX.Y.Z optional pre-release (got: ${VERSION})" >&2
+            exit 1
+          fi
+          OWNER="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          IMAGE="${{ env.REGISTRY }}/${OWNER}/symbotree"
+          {
+            echo "version=${VERSION}"
+            echo "dry_run=${DRY_RUN}"
+            echo "image_owner=${OWNER}"
+            echo "image_name=${IMAGE}"
+            if [[ "${DRY_RUN}" == "true" ]]; then
+              echo "is_release=false"
+            else
+              echo "is_release=true"
+            fi
+          } >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION} dry_run=${DRY_RUN} image=${IMAGE}"
+
+  build-binaries:
+    name: Build ${{ matrix.target }}
+    needs: meta
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            cross: false
+          - target: aarch64-unknown-linux-gnu
+            cross: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cross toolchain (aarch64)
+        if: matrix.cross
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-aarch64-linux-gnu \
+            g++-aarch64-linux-gnu \
+            qemu-user-static
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-${{ matrix.target }}
+
+      - name: Build release binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ matrix.cross }}" == "true" ]]; then
+            export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc
+            export CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc
+            export CXX_aarch64_unknown_linux_gnu=aarch64-linux-gnu-g++
+            cargo build --release --target "${{ matrix.target }}" \
+              -p symbotree-cli -p symbotree-daemon
+            BIN_DIR="target/${{ matrix.target }}/release"
+          else
+            cargo build --release -p symbotree-cli -p symbotree-daemon
+            BIN_DIR="target/release"
+          fi
+          strip "${BIN_DIR}/symbotree" "${BIN_DIR}/symbotreed" || true
+          echo "BIN_DIR=${BIN_DIR}" >> "$GITHUB_ENV"
+
+      - name: Package archives + SHA-256 + dynamic-lib check
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x scripts/package_release.sh
+          bash scripts/package_release.sh \
+            --version "${{ needs.meta.outputs.version }}" \
+            --target "${{ matrix.target }}" \
+            --bin-dir "${BIN_DIR}" \
+            --out-dir dist
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: |
+            dist/symbotree-*.tar.gz
+            dist/symbotree-*.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  github-release:
+    name: GitHub Release
+    needs: [meta, build-binaries]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Build release binary
-        run: cargo build --release -p symbotree-cli
-      - name: Package
-        run: |
-          stage=dist
-          mkdir -p "$stage"
-          cp target/release/symbotree "$stage/"
-          tar -czf "symbotree-${GITHUB_REF_NAME}-x86_64-unknown-linux-gnu.tar.gz" -C "$stage" symbotree
-          sha256sum "symbotree-${GITHUB_REF_NAME}-x86_64-unknown-linux-gnu.tar.gz" > checksums.txt
-      - uses: softprops/action-gh-release@v2
         with:
-          files: |
-            symbotree-*.tar.gz
-            checksums.txt
+          fetch-depth: 0
+
+      - name: Download binary artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Aggregate checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -la dist
+          cat dist/*.sha256 | sort > dist/checksums.txt
+          echo "--- checksums.txt ---"
+          cat dist/checksums.txt
+          # Verify every archive matches its recorded digest.
+          while IFS= read -r line; do
+            digest="${line%% *}"
+            file="${line##* }"
+            echo "${digest}  dist/${file}" | sha256sum -c -
+          done < dist/checksums.txt
+
+      - name: Create GitHub Release
+        if: needs.meta.outputs.is_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.meta.outputs.version }}
+          name: Symbotree ${{ needs.meta.outputs.version }}
+          draft: false
+          prerelease: ${{ contains(needs.meta.outputs.version, '-') }}
           generate_release_notes: true
+          body: |
+            ## Symbotree ${{ needs.meta.outputs.version }}
+
+            Stage 3 self-hosted release artifacts (CI-1004).
+
+            ### Assets
+            - Linux x86_64 (`x86_64-unknown-linux-gnu`) and ARM64 (`aarch64-unknown-linux-gnu`) archives
+            - Each archive contains `symbotree` + `symbotreed`
+            - SHA-256 digests in `checksums.txt` and per-archive `.sha256` files
+
+            ### Container
+            ```
+            docker pull ${{ needs.meta.outputs.image_name }}:${{ needs.meta.outputs.version }}
+            docker pull ${{ needs.meta.outputs.image_name }}:latest
+            ```
+
+            GHCR package visibility matches this private repository (authenticated pull for readers).
+          files: |
+            dist/*.tar.gz
+            dist/*.sha256
+            dist/checksums.txt
+
+      - name: Dry-run summary (no GitHub Release publish)
+        if: needs.meta.outputs.is_release != 'true'
+        run: |
+          set -euo pipefail
+          echo "Dry-run: skipping softprops/action-gh-release publish"
+          echo "Would attach:"
+          ls -la dist/*.tar.gz dist/*.sha256 dist/checksums.txt
+
+  docker:
+    name: GHCR runtime image
+    needs: [meta, build-binaries]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: needs.meta.outputs.is_release == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker metadata (live publish)
+        if: needs.meta.outputs.is_release == 'true'
+        id: meta-docker
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ needs.meta.outputs.image_name }}
+          tags: |
+            type=raw,value=${{ needs.meta.outputs.version }}
+            type=raw,value=latest,enable=${{ !contains(needs.meta.outputs.version, '-') }}
+
+      - name: Build and push multi-arch runtime image
+        if: needs.meta.outputs.is_release == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta-docker.outputs.tags }}
+          labels: ${{ steps.meta-docker.outputs.labels }}
+          cache-from: type=gha,scope=symbotree-runtime
+          cache-to: type=gha,mode=max,scope=symbotree-runtime
+          provenance: false
+
+      - name: Dry-run amd64 image build (no push)
+        if: needs.meta.outputs.is_release != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: symbotree-release-local:${{ needs.meta.outputs.version }}
+          cache-from: type=gha,scope=symbotree-runtime
+          cache-to: type=gha,mode=max,scope=symbotree-runtime
+          provenance: false
+
+      - name: Dry-run container smoke
+        if: needs.meta.outputs.is_release != 'true'
+        run: |
+          set -euo pipefail
+          docker run --rm "symbotree-release-local:${{ needs.meta.outputs.version }}" --help >/dev/null
+          echo "Dry-run image tags that a live semver push would publish:"
+          echo "  ${{ needs.meta.outputs.image_name }}:${{ needs.meta.outputs.version }}"
+          if [[ "${{ needs.meta.outputs.version }}" != *-* ]]; then
+            echo "  ${{ needs.meta.outputs.image_name }}:latest"
+          fi
+
+      - name: Configure GHCR package visibility (private)
+        if: needs.meta.outputs.is_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE: symbotree
+          OWNER: ${{ needs.meta.outputs.image_owner }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Private repository → keep the runtime package private so only
+          # collaborators with package/repo read can pull. Attempt both the
+          # user-owned and org-owned package APIs; first publish races are OK.
+          set_visibility() {
+            local api_path="$1"
+            if gh api -X GET "${api_path}" >/dev/null 2>&1; then
+              gh api -X PATCH "${api_path}" -f visibility=private \
+                && echo "Set ${api_path} visibility=private" \
+                && return 0
+            fi
+            return 1
+          }
+          if set_visibility "/user/packages/container/${PACKAGE}"; then
+            exit 0
+          fi
+          if set_visibility "/orgs/${OWNER}/packages/container/${PACKAGE}"; then
+            exit 0
+          fi
+          echo "Package visibility API unavailable yet (first push race) or lacks admin scope."
+          echo "GHCR package inherits private-repo pull permissions for collaborators."
