@@ -19,6 +19,7 @@ from symbotree_orchestrator.graph import cli_framework_node
 
 def test_verify_cli_framework_skips_without_binary(monkeypatch):
     monkeypatch.setattr(cli_framework, "locate_symbotree_binary", lambda _root: None)
+    monkeypatch.setattr(cli_framework, "_prefer_release_binary", lambda _root: None)
     monkeypatch.setattr(cli_framework.shutil, "which", lambda _name: None)
     result = asyncio.run(verify_cli_framework(Path(".")))
     assert result["skipped"] is True
