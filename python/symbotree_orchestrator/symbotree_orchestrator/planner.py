@@ -304,6 +304,21 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Catalog marks SELFOPT-1700 complete; no pending SELFOPT tickets remain (next-open none)",
         "Fan rc3 cut docs / release.yml contracts / package-validate / catalog-closure / dry-run validate via async LangGraph rc3_cut without blocking the event loop",
     ],
+    "CTXPACK-1801": [
+        "Add ONE read-only MCP tool pack_context to symbotreed (comprehend/edit modes; args paths|hash, threshold, depth, budget_tokens)",
+        "comprehend: STREAM-301..304 thresholded stream + metrics (raw_tokens, stream_tokens, reduction_ratio, context_loss=false)",
+        "edit: require exactly one H_node hash; return verbatim bytes for that subtree only — never whole-file dumps",
+        "Apply CACHE secret masking before egress; add response budget clamp at the platform.rs dispatch point for ALL tool replies",
+        "Static schema prefix once per session; allowlist autonomy + local default; public Cloud Run autonomy-edge unchanged",
+        "Test on samples/benchmark: >=75% file-body reduction, edit byte-exactness, clamp marker, secret-mask retention; reuse — no new server / second tool / tokenizer rework",
+    ],
+    "CTXPACK-1802": [
+        "Ship .cursor/mcp.json example + agent rules: default pack_context comprehend for code reads; edit only with a single H_node; never raw-cat when available",
+        "Session accounting harness reusing STREAM-304 approx_cl100k: per-session totals packed vs raw baseline over documented benchmark task list",
+        "DoD: >=40% total-session reduction, context_loss=false, reproducible offline (no GPU / live host)",
+        "Scope sentinel: reduces LLM session tokens only — never touches heal/promote/release paths or Cloud Run allowlist",
+        "Optional async LangGraph validation node for pack contracts / metrics / secret hygiene / edge invariants",
+    ],
 }
 
 

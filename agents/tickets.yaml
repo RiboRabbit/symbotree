@@ -2093,3 +2093,70 @@ phases:
           AUTONOMY-1501..1506 + CLOUD-1601..1606 + SELFOPT-1701..1705
           invariants preserved (no post-1706 feature work).
         depends_on: [SELFOPT-1705]
+  - id: 9
+    name: Session Context Packing (LLM Token Optimization)
+    goal: >
+      Deliver Symbotree token optimization to end clients: Cursor/agent
+      sessions consume compact Thresholded Symbol Stream context by default
+      (one read-only pack_context MCP tool + response budget clamp in
+      symbotreed), with measured session-level token reduction and no
+      context loss. Reduces LLM session tokens only — never touches
+      heal/promote/release paths or the public Cloud Run allowlist.
+    tickets:
+      - id: CTXPACK-1801
+        title: pack_context MCP Tool & Response Budget Clamp
+        epic: CTXPACK-1800
+        priority: 66
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-1800-session-context-packing.md,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
+            crates/symbotree-stream/,
+            crates/symbotree-cache/,
+            samples/benchmark/,
+          ]
+        notes: >
+          One read-only MCP tool pack_context in symbotreed with
+          comprehend/edit modes: comprehend returns STREAM-301..304
+          thresholded symbol stream + token metrics (raw_tokens,
+          stream_tokens, reduction_ratio, context_loss=false); edit
+          requires exactly one H_node hash and returns verbatim bytes for
+          that subtree only (no whole-file dumps). Secret masking (CACHE)
+          before egress. Response budget clamp at the platform.rs dispatch
+          point for all tool replies (clamped=true marker), static schema
+          prefix once per session. Allowlist: autonomy + local default;
+          public Cloud Run autonomy-edge unchanged. Tests on
+          samples/benchmark: >=75% file-body reduction preserved,
+          edit-mode byte-exactness, clamp behavior, secret-mask retention.
+          Reuse STREAM/ENGINE/CACHE — no new server, no second tool, no
+          tokenizer rework. Z3/BMC/decoder gates untouched.
+        depends_on: [STREAM-304, CLI-1102]
+      - id: CTXPACK-1802
+        title: Cursor Default-On Integration & Session Token Accounting
+        epic: CTXPACK-1800
+        priority: 67
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/,
+            scripts/,
+            samples/benchmark/,
+            python/symbotree_orchestrator/,
+          ]
+        notes: >
+          Make packing seamless for the end client: .cursor/mcp.json /
+          dashboard config example pointing at workspace symbotreed
+          (stdio; no tunnel for local), agent rules + prompt pack
+          (default pack_context comprehend for code reads; edit mode only
+          with a single H_node; never raw-cat when the tool is available).
+          Session accounting harness reusing the STREAM-304 approx_cl100k
+          tokenizer: per-session totals (system prompt + tool schemas +
+          history + tool replies) packed vs raw-read baseline over a
+          documented benchmark task list. DoD: >=40% total-session
+          reduction, context_loss=false, reproducible offline (no GPU /
+          live host). Optional LangGraph async validation node for pack
+          contracts / metrics / secret hygiene / edge invariants.
+        depends_on: [CTXPACK-1801]
