@@ -1,7 +1,7 @@
 # CLOUD-1600 | Hosted Cursor MCP Runtime (Docker Hub + Cloud Run)
 
 **Type:** Epic (post–AUTONOMY-1500)  
-**Status:** In progress (CLOUD-1601..1605 implemented; CLOUD-1606 pending)  
+**Status:** Complete (CLOUD-1601..1606 implemented; next-open = none)  
 **Owner role:** Principal Architect  
 **Depends on:** CI-1004 (GHCR image), AUTONOMY-1501 (soak deploy patterns), AUTONOMY-1502 (remote MCP/API + Cursor bridge), AUTONOMY-1506 (closed-loop promote discipline)
 
@@ -125,10 +125,12 @@ CI-1004 + AUTONOMY-1502 are hard prerequisites (already implemented).
 - Bridge handles TLS + 401 vs cold-start retries.
 - Local smoke script against staged URL.
 
-### CLOUD-1606 — Live dress rehearsal
+### CLOUD-1606 — Live dress rehearsal (implemented)
 - From a clean Cursor / client: `tools/list` → `query_ast_node` → `run_sast_scan` against live service.
 - Cost/ops notes: expected cold start, monthly free-tier headroom, how to disable the service.
 - Rollback = redeploy previous image revision / traffic split to 0.
+- Delivered in [`CLOUD-1606-live-dress-rehearsal.md`](./CLOUD-1606-live-dress-rehearsal.md) +
+  `scripts/smoke_live_dress_rehearsal.py` (operator live gate + `--dry-run` when credentials absent).
 
 ---
 
@@ -167,3 +169,5 @@ CI-1004 + AUTONOMY-1502 are hard prerequisites (already implemented).
 ## 9. Success definition for the epic
 
 Cursor (local) can list Symbotree MCP tools and invoke at least `query_ast_node` + one read-only analysis tool against a **live Cloud Run** deployment of `symbotreed`, pulling a private image published via CI, with auth enforced and free-tier knobs documented — without silent main mutations or secret leakage.
+
+**Epic closed:** CLOUD-1601..1606 are implemented. Catalog `next_open` advances to **none**. No post-1606 feature work on CLOUD-1600; AUTONOMY-1501 soak remains on Actions.

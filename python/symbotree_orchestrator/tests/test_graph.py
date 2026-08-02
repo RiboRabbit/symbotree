@@ -28,8 +28,8 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # Full catalog next open is CLOUD-1606 (live dress rehearsal after HTTPS pack).
+    # Full catalog: CLOUD-1600 complete → empty selection → catalog_closure.
     state = run_orchestrator(root=root, dry_run=True)
-    assert state.get("selected") is not None
-    assert state["selected"]["id"] == "CLOUD-1606"
-    assert state.get("plan") is not None
+    assert state.get("selected") is None
+    assert state.get("done") is True
+    assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True

@@ -57,6 +57,7 @@ from symbotree_orchestrator.intent_route import (
     intent_files_concurrently,
 )
 from symbotree_orchestrator.leak_audit import SECRET_FIXTURE_FILES, audit_files_concurrently
+from symbotree_orchestrator.live_dress_rehearsal import verify_live_dress_rehearsal
 from symbotree_orchestrator.multi_registry import verify_multi_registry
 from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_concurrently
 from symbotree_orchestrator.object_staleness import verify_object_staleness
@@ -283,6 +284,10 @@ SECRETS_EDGE_TICKETS = {"CLOUD-1604"}
 #: Tickets whose apply-mode execution should fan CLOUD-1605 Cursor HTTPS
 #: MCP config / bridge TLS+retry / secret-hygiene checks concurrently.
 CURSOR_HTTPS_PACK_TICKETS = {"CLOUD-1605"}
+
+#: Tickets whose apply-mode execution should fan CLOUD-1606 live dress
+#: rehearsal runbook / smoke contract / free-tier ops checks concurrently.
+LIVE_DRESS_REHEARSAL_TICKETS = {"CLOUD-1606"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -2187,6 +2192,45 @@ async def cursor_https_pack_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def live_dress_rehearsal_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan CLOUD-1606 live dress rehearsal / free-tier ops checks asynchronously.
+
+    Apply-mode verification fans ops runbook markers (cold-start, free-tier
+    headroom, disable/rollback), smoke script contract, Dockerfile fixture,
+    and the offline validate/--dry-run mock without blocking the LangGraph
+    event loop. Never requires GCP credentials or a live Cloud Run URL.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in LIVE_DRESS_REHEARSAL_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped live dress rehearsal verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_live_dress_rehearsal(root)
+    execution = dict(state.get("execution") or {})
+    execution["live_dress_rehearsal"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Live dress rehearsal {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"short_smoke={result.get('short_hosted_smoke')} "
+                f"replaces_soak={result.get('replaces_autonomy_1501_soak')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -2287,6 +2331,7 @@ def build_orchestrator_graph():
     graph.add_node("cloud_run_service", cloud_run_service_node)
     graph.add_node("secrets_edge", secrets_edge_node)
     graph.add_node("cursor_https_pack", cursor_https_pack_node)
+    graph.add_node("live_dress_rehearsal", live_dress_rehearsal_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2347,7 +2392,8 @@ def build_orchestrator_graph():
     graph.add_edge("multi_registry", "cloud_run_service")
     graph.add_edge("cloud_run_service", "secrets_edge")
     graph.add_edge("secrets_edge", "cursor_https_pack")
-    graph.add_edge("cursor_https_pack", "verify_ticket")
+    graph.add_edge("cursor_https_pack", "live_dress_rehearsal")
+    graph.add_edge("live_dress_rehearsal", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2408,7 +2454,7 @@ def run_orchestrator(
     `self_heal`, AUTONOMY-1505; `closed_loop`, AUTONOMY-1506;
     `hosted_mcp`, CLOUD-1601; `multi_registry`, CLOUD-1602;
     `cloud_run_service`, CLOUD-1603; `secrets_edge`, CLOUD-1604;
-    `cursor_https_pack`, CLOUD-1605;
+    `cursor_https_pack`, CLOUD-1605; `live_dress_rehearsal`, CLOUD-1606;
     `catalog_closure`, EPIC-000 empty-catalog
     regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the
