@@ -1,0 +1,92 @@
+{
+  "ticket": "SELFOPT-1704",
+  "description": "One full Cursor-driven self-heal iteration: ingest_heal_queue → run_closed_loop dry-run → apply sandbox → list_promote_status (main_untouched). Private plane is the mutation surface; public Cloud Run remains autonomy-edge.",
+  "iteration_mode": "cursor_agent_prompt_pack",
+  "mcp_surface_growth": "none",
+  "sandbox_dir": ".symbotree/closed-loop-sandbox",
+  "force_push_main": false,
+  "main_untouched_required": true,
+  "iteration_steps": [
+    {
+      "order": 1,
+      "tool": "ingest_heal_queue",
+      "role": "seed known-bug / sample findings into durable heal queue",
+      "surface": "mcp_private_autonomy",
+      "example_arguments": {
+        "root": ".",
+        "ingest_samples": true,
+        "inject_bug": true,
+        "persist": true
+      }
+    },
+    {
+      "order": 2,
+      "tool": "run_closed_loop",
+      "role": "dry-run plan only (no branches materialization)",
+      "surface": "mcp_private_autonomy",
+      "example_arguments": {
+        "demo": true,
+        "dry_run": true,
+        "apply": false
+      },
+      "expect": {
+        "mode": "dry-run",
+        "main_untouched": true,
+        "force_push_main": false
+      }
+    },
+    {
+      "order": 3,
+      "tool": "run_closed_loop",
+      "role": "apply sandbox PR artifacts",
+      "surface": "mcp_private_autonomy",
+      "example_arguments": {
+        "demo": true,
+        "apply": true,
+        "dry_run": false
+      },
+      "expect": {
+        "mode": "apply",
+        "main_untouched": true,
+        "force_push_main": false,
+        "sandbox_under": ".symbotree/closed-loop-sandbox"
+      }
+    },
+    {
+      "order": 4,
+      "tool": "list_promote_status",
+      "role": "confirm sandbox branch / main_untouched",
+      "surface": "mcp_private_autonomy",
+      "example_arguments": {},
+      "expect": {
+        "main_untouched": true,
+        "force_push_main": false
+      }
+    }
+  ],
+  "mcp_tools": [
+    "query_ast_node",
+    "run_sast_scan",
+    "list_heal_queue",
+    "ingest_heal_queue",
+    "run_closed_loop",
+    "list_promote_status"
+  ],
+  "optional_cli_bridge": [
+    "architect-inventory",
+    "host-parse",
+    "self-optimize"
+  ],
+  "durable_fixtures": [
+    "samples/heal-queue/poisoned_bug.c",
+    "samples/heal-queue/known_bug.rs"
+  ],
+  "public_cloud_run": {
+    "allow_tools": "autonomy-edge",
+    "denies_mutators": ["ingest_heal_queue", "run_closed_loop"]
+  },
+  "never_set_all_on_cloud_run": true,
+  "never_force_push_main": true,
+  "private_plane_mutation_surface": true,
+  "prompt_pack": "docs/project-files/07-selfopt/SELFOPT-1704-agent-prompt-pack.md"
+}

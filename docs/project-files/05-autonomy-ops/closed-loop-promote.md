@@ -87,6 +87,20 @@ closed-loop dress rehearsal uses a short soak window (or skips live soak with
 - `samples/heal-queue/poisoned_bug.c` (and peer fixtures) stay byte-identical
 - `force_push_main` is always `false`
 
+## SELFOPT-1704 Cursor iteration (private plane)
+
+One full Cursor Web drive of this loop lives under the SELFOPT-1700 private
+plane (not public Cloud Run):
+
+- Runbook: [`../07-selfopt/SELFOPT-1704-one-full-cursor-self-heal-iteration.md`](../07-selfopt/SELFOPT-1704-one-full-cursor-self-heal-iteration.md)
+- Agent prompt pack: [`../07-selfopt/SELFOPT-1704-agent-prompt-pack.md`](../07-selfopt/SELFOPT-1704-agent-prompt-pack.md)
+- Structural smoke: `python3 scripts/smoke_full_heal_iteration.py --dry-run`
+- Scripted CLI rehearsal: `bash scripts/run_full_heal_iteration.sh --with-cli`
+
+Path: `ingest_heal_queue` → `run_closed_loop` (dry-run then apply sandbox) →
+`list_promote_status` with `main_untouched`. Sandbox artifacts remain under
+`.symbotree/closed-loop-sandbox/`; durable fixtures stay byte-identical.
+
 ## Out of scope
 
 - BOOTSTRAP-702 runtime PGO rework

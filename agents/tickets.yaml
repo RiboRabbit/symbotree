@@ -1963,17 +1963,44 @@ phases:
         title: One Full Cursor Self-Heal Iteration
         epic: SELFOPT-1700
         priority: 63
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/07-selfopt/,
+            docs/project-files/07-selfopt/SELFOPT-1704-one-full-cursor-self-heal-iteration.md,
+            docs/project-files/07-selfopt/SELFOPT-1704-agent-prompt-pack.md,
             docs/project-files/05-autonomy-ops/closed-loop-promote.md,
-            scripts/,
-            .symbotree/,
+            deploy/private-plane/full-heal-iteration.manifest.json,
+            scripts/smoke_full_heal_iteration.py,
+            scripts/validate_full_heal_iteration.sh,
+            scripts/run_full_heal_iteration.sh,
+            crates/symbotree-bootstrap/src/closed_loop.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/full_heal_iteration.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_full_heal_iteration.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          Cursor Web drives ingest_heal_queue → run_closed_loop apply
-          sandbox → list_promote_status. One iteration DoD; main untouched.
+          Implemented SELFOPT-1704 one full Cursor self-heal iteration path.
+          Documented/scripted ingest_heal_queue → run_closed_loop dry-run →
+          apply sandbox → list_promote_status with main_untouched; sandbox
+          artifacts under .symbotree/closed-loop-sandbox/; durable heal
+          fixtures remain byte-identical. Shipped Cursor-agent prompt pack
+          (SELFOPT-1704-agent-prompt-pack.md) plus machine-readable contracts
+          at deploy/private-plane/full-heal-iteration.manifest.json.
+          Structural dry-run (smoke_full_heal_iteration.py --dry-run +
+          validate_full_heal_iteration.sh) passes without a live private
+          host; optional CLI rehearsal via run_full_heal_iteration.sh
+          --with-cli. Private plane remains the mutation/heal surface;
+          public Cloud Run stays autonomy-edge; never
+          SYMBOTREE_ALLOW_TOOLS=all on Cloud Run; never force-push main.
+          LangGraph full_heal_iteration async node fans iteration docs /
+          sandbox contracts / promote-status / validate checks. Prior
+          EPIC-000 + AUTONOMY-1501..1506 + CLOUD-1601..1606 +
+          SELFOPT-1701..1703 invariants preserved (no post-1704 feature
+          work). Catalog next-open advances to SELFOPT-1705.
         depends_on: [SELFOPT-1702, SELFOPT-1703, AUTONOMY-1506]
       - id: SELFOPT-1705
         title: Gate Evidence & Promote Discipline

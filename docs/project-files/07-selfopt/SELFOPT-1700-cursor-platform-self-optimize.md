@@ -151,6 +151,7 @@ SELFOPT-1701 (private MCP plane)
 - Artifacts under `.symbotree/closed-loop-sandbox/`; durable fixtures byte-identical.
 - `list_promote_status` shows sandbox branch / `main_untouched`.
 - Documented prompt pack for the agent.
+- **Implemented:** see [`SELFOPT-1704-one-full-cursor-self-heal-iteration.md`](./SELFOPT-1704-one-full-cursor-self-heal-iteration.md) + [`SELFOPT-1704-agent-prompt-pack.md`](./SELFOPT-1704-agent-prompt-pack.md).
 
 ### SELFOPT-1705 — Gate evidence & promote discipline
 - CI evidence: fmt / clippy / test / SAST on heal PR path.
