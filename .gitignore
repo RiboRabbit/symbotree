@@ -32,5 +32,7 @@ venv/
 .pre-commit-cache/
 .ccache/
 
-# Optional vendored builds
-third_party/bpftime/
+# Vendored bpftime build trees (source is a git submodule at third_party/bpftime)
+third_party/bpftime/build/
+samples/bpftime/.output/
+samples/bpftime/victim

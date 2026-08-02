@@ -39,6 +39,10 @@ jobs:
               - 'Dockerfile'
               - 'scripts/package_release.sh'
               - 'scripts/validate_release_pipeline.sh'
+              - 'scripts/bootstrap_bpftime.sh'
+              - '.gitmodules'
+              - 'third_party/Makefile'
+              - 'third_party/README.md'
               - '.github/workflows/ci.yml'
               - '.github/workflows/release.yml'
             python:

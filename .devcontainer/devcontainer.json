@@ -30,10 +30,15 @@
       }
     }
   },
-  "postCreateCommand": "bash scripts/bootstrap.sh",
+  "onCreateCommand": "git submodule update --init --depth 1 third_party/bpftime || true",
+  "postCreateCommand": "SYMBOTREE_BOOTSTRAP_BPFTIME=1 bash scripts/bootstrap.sh",
   "remoteUser": "vscode",
   "containerEnv": {
-    "SYMBOTREE_ROOT": "/workspaces/symbotree"
+    "SYMBOTREE_ROOT": "/workspaces/symbotree",
+    "SYMBOTREE_BPFTIME_HOME": "/home/vscode/.bpftime"
+  },
+  "remoteEnv": {
+    "PATH": "/home/vscode/.bpftime:/usr/local/cargo/bin:${containerEnv:PATH}"
   },
   "mounts": [
     "source=symbotree-cargo-registry,target=/usr/local/cargo/registry,type=volume",

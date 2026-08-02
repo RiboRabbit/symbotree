@@ -11,7 +11,8 @@ services:
     command: sleep infinity
     environment:
       - SYMBOTREE_ROOT=/workspaces/symbotree
-      - PATH=/usr/local/cargo/bin:/home/vscode/.bpftime:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      - SYMBOTREE_BPFTIME_HOME=/home/vscode/.bpftime
+      - PATH=/home/vscode/.bpftime:/usr/local/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 volumes:
   symbotree-cargo-registry:

@@ -53,8 +53,39 @@ phases:
         title: bpftime Userspace eBPF Build Environment
         epic: SETUP-000
         priority: 8
-        status: scaffolded
-        paths: [third_party/, scripts/bootstrap.sh]
+        status: implemented
+        paths:
+          [
+            third_party/,
+            third_party/bpftime,
+            .gitmodules,
+            scripts/bootstrap.sh,
+            scripts/bootstrap_bpftime.sh,
+            scripts/verify_bpftime_env.sh,
+            samples/bpftime/,
+            .devcontainer/,
+            python/symbotree_orchestrator/symbotree_orchestrator/bpftime_env.py,
+          ]
+        notes: >
+          Registered eunomia-bpf/bpftime as a shallow git submodule at
+          third_party/bpftime (upstream publishes no installable release
+          binaries). scripts/bootstrap_bpftime.sh inits the submodule + nested
+          deps, prefers `make release`, and falls back to targeted cmake
+          targets bpftime-cli-cpp + bpftime-agent so libbpftime-agent.so and
+          the bpftime CLI always land in ~/.bpftime even when optional
+          daemon/syscall-server targets fail on tip. Compiles
+          samples/bpftime mock malloc (clang -target bpf) and runs rootless
+          `bpftime --dry-run attach <pid>` (live attach without sudo also
+          verified). Dev Container: onCreateCommand inits the submodule;
+          postCreateCommand runs SYMBOTREE_BOOTSTRAP_BPFTIME=1 bash
+          scripts/bootstrap.sh; PATH prepends ~/.bpftime via Dockerfile,
+          compose, remoteEnv, and /etc/profile.d. SETUP-005 bootstrap stays
+          idempotent and still honours the bpftime flag on re-runs.
+          LangGraph bpftime_env async node fans cli_help / mock_malloc /
+          attach_dry_run without blocking the event loop. INSTRUMENT-601..604
+          consume the CLI when present and keep the in-process userspace
+          backend otherwise — no probe feature rework. Orchestrator
+          ruff/pytest cover the new node.
   - id: 2
     name: Core Deterministic Data Pipeline
     goal: Parser + SQLite AST hash cache.
