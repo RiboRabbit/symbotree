@@ -65,6 +65,7 @@ from symbotree_orchestrator.multi_registry import verify_multi_registry
 from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_concurrently
 from symbotree_orchestrator.object_staleness import verify_object_staleness
 from symbotree_orchestrator.otel_profiling import verify_otel_profiling
+from symbotree_orchestrator.pack_context_validate import verify_pack_context
 from symbotree_orchestrator.parser_pool import (
     PARSER_FIXTURE_FILES,
     dispatch_parse_batch,
@@ -318,6 +319,10 @@ GATE_EVIDENCE_PROMOTE_TICKETS = {"SELFOPT-1705"}
 #: Tickets whose apply-mode execution should fan SELFOPT-1706 rc3 cut
 #: / release.yml / package-validate / catalog-closure / edge redeploy checks.
 RC3_CUT_TICKETS = {"SELFOPT-1706"}
+
+#: Tickets whose apply-mode execution should fan CTXPACK-1801 pack_context
+#: tool contract / dispatch-clamp / secret-hygiene / edge-invariant checks.
+PACK_CONTEXT_TICKETS = {"CTXPACK-1801"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -2515,6 +2520,48 @@ async def rc3_cut_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def pack_context_validate_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan CTXPACK-1801 `pack_context` structural checks asynchronously.
+
+    Apply-mode verification fans tool-catalog contract, dispatch-point
+    budget-clamp, secret-hygiene, and public Cloud Run edge-invariant checks
+    concurrently without blocking the event loop. Every check is a static
+    source/text inspection, so it never requires a live `symbotreed`
+    process, a private host, or GPU/model weights.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in PACK_CONTEXT_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped pack_context verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_pack_context(root)
+    execution = dict(state.get("execution") or {})
+    execution["pack_context"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"pack_context {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"tool={result.get('tool_name')} "
+                f"edge={result.get('public_edge_allow_tools')} "
+                f"widens_edge={result.get('widens_public_cloud_run')} "
+                f"next_open={result.get('catalog_next_open')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -2622,6 +2669,7 @@ def build_orchestrator_graph():
     graph.add_node("full_heal_iteration", full_heal_iteration_node)
     graph.add_node("gate_evidence_promote", gate_evidence_promote_node)
     graph.add_node("rc3_cut", rc3_cut_node)
+    graph.add_node("pack_context_validate", pack_context_validate_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2689,7 +2737,8 @@ def build_orchestrator_graph():
     graph.add_edge("mcp_gap_bridge", "full_heal_iteration")
     graph.add_edge("full_heal_iteration", "gate_evidence_promote")
     graph.add_edge("gate_evidence_promote", "rc3_cut")
-    graph.add_edge("rc3_cut", "verify_ticket")
+    graph.add_edge("rc3_cut", "pack_context_validate")
+    graph.add_edge("pack_context_validate", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2754,7 +2803,7 @@ def run_orchestrator(
     `private_mcp_plane`, SELFOPT-1701; `source_mount`, SELFOPT-1702;
     `mcp_gap_bridge`, SELFOPT-1703; `full_heal_iteration`, SELFOPT-1704;
     `gate_evidence_promote`, SELFOPT-1705; `rc3_cut`, SELFOPT-1706;
-    `catalog_closure`, EPIC-000 empty-catalog
+    `pack_context_validate`, CTXPACK-1801; `catalog_closure`, EPIC-000 empty-catalog
     regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the
     existing synchronous call signature for callers (CLI, tests) that don't
