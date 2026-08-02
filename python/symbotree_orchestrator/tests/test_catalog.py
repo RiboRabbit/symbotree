@@ -21,11 +21,13 @@ def test_catalog_loads_phases():
     assert catalog.get("SETUP-004").status == "implemented"
     assert catalog.get("PARSER-101") is not None
     assert catalog.get("PARSER-101").status == "implemented"
-    # EPIC-000 phases 1–5 are fully implemented; AUTONOMY-1501 done → next is 1502.
+    # EPIC-000 phases 1–5 are fully implemented; AUTONOMY-1502 done → next is 1503.
     assert catalog.next_open(5) is None
     assert catalog.get("AUTONOMY-1501") is not None
     assert catalog.get("AUTONOMY-1501").status == "implemented"
+    assert catalog.get("AUTONOMY-1502") is not None
+    assert catalog.get("AUTONOMY-1502").status == "implemented"
     nxt = catalog.next_open()
     assert nxt is not None
-    assert nxt.id == "AUTONOMY-1502"
+    assert nxt.id == "AUTONOMY-1503"
     assert nxt.status == "pending"

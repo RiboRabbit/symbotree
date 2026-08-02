@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # AUTONOMY-1501: Long-lived soak runtime for symbotree + symbotreed.
+# AUTONOMY-1502: also binds an authenticated TCP remote MCP/API gateway
+# (--listen, default 127.0.0.1:8741) with the autonomy tool allowlist so
+# Cursor can reach CLI-1102 tools against the soak deployment.
 #
 # Starts a local soak environment (native binaries or an optional CI-1004
 # GHCR/runtime image), health-probes the daemon over its UNIX socket, detects
@@ -7,16 +10,20 @@
 #   - daemon.log / supervisor.log
 #   - telemetry.jsonl  (OBS-1301 / INSTRUMENT-604 compatible shape)
 #   - summary.json     (restart_count, exit_reason, probe stats, durations)
+#   - remote_mcp.url / cursor-mcp.json  (AUTONOMY-1502 Cursor attach)
 #
 # Usage:
 #   bash scripts/soak_runtime.sh --duration-seconds 300 --artifact-dir artifacts/soak
 #   bash scripts/soak_runtime.sh --duration-seconds 18000   # 5 hours
 #   bash scripts/soak_runtime.sh --duration-seconds 120 --inject-crash
 #   bash scripts/soak_runtime.sh --duration-seconds 300 --image ghcr.io/owner/symbotree:latest
+#   bash scripts/soak_runtime.sh --listen 0.0.0.0:8741 --allow-tools autonomy
+#   bash scripts/soak_runtime.sh --no-remote   # UNIX socket only (CLI-1102)
 #
 # Env overrides:
 #   SOAK_DURATION_SECONDS, SOAK_ARTIFACT_DIR, SOAK_PROBE_INTERVAL_SECONDS,
-#   SOAK_MAX_RESTARTS, SYMBOTREE_BIN, SYMBOTREED_BIN, SOAK_IMAGE
+#   SOAK_MAX_RESTARTS, SYMBOTREE_BIN, SYMBOTREED_BIN, SOAK_IMAGE,
+#   SOAK_LISTEN, SOAK_ALLOW_TOOLS
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -31,6 +38,11 @@ SYMBOTREED_BIN="${SYMBOTREED_BIN:-}"
 IMAGE="${SOAK_IMAGE:-}"
 INJECT_CRASH=0
 TOKEN="soak-autonomy-1501-token"
+# AUTONOMY-1502: authenticated TCP remote MCP/API gateway (Cursor-reachable).
+# Defaults to loopback; override with SOAK_LISTEN / --listen for runner tunnels.
+LISTEN="${SOAK_LISTEN:-127.0.0.1:8741}"
+ALLOW_TOOLS="${SOAK_ALLOW_TOOLS:-autonomy}"
+ENABLE_REMOTE=1
 
 usage() {
   sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
@@ -45,6 +57,9 @@ while [[ $# -gt 0 ]]; do
     --symbotree) SYMBOTREE_BIN="$2"; shift 2 ;;
     --symbotreed) SYMBOTREED_BIN="$2"; shift 2 ;;
     --image) IMAGE="$2"; shift 2 ;;
+    --listen) LISTEN="$2"; shift 2 ;;
+    --allow-tools) ALLOW_TOOLS="$2"; shift 2 ;;
+    --no-remote) ENABLE_REMOTE=0; shift ;;
     --inject-crash) INJECT_CRASH=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *)
@@ -97,6 +112,8 @@ TELEMETRY_JSONL="${ARTIFACT_DIR}/telemetry.jsonl"
 SUMMARY_JSON="${ARTIFACT_DIR}/summary.json"
 PID_FILE="${ARTIFACT_DIR}/daemon.pid"
 CONTAINER_ID_FILE="${ARTIFACT_DIR}/container.id"
+REMOTE_URL_FILE="${ARTIFACT_DIR}/remote_mcp.url"
+CURSOR_MCP_SNIPPET="${ARTIFACT_DIR}/cursor-mcp.json"
 
 : >"${DAEMON_LOG}"
 : >"${SUPERVISOR_LOG}"
@@ -177,6 +194,9 @@ write_summary() {
   SOAK_STARTED="${STARTED_EPOCH}" \
   SOAK_ENDED="${ended_epoch}" \
   SOAK_SOCKET="${SOCKET}" \
+  SOAK_LISTEN="${LISTEN}" \
+  SOAK_REMOTE_GATEWAY="${ENABLE_REMOTE}" \
+  SOAK_ALLOW_TOOLS="${ALLOW_TOOLS}" \
   SOAK_ARTIFACT_DIR="${ARTIFACT_DIR}" \
   SOAK_SUMMARY_PATH="${SUMMARY_JSON}" \
   python3 - <<'PY'
@@ -204,12 +224,17 @@ summary = {
     "started_at_unix": int(os.environ["SOAK_STARTED"]),
     "ended_at_unix": int(os.environ["SOAK_ENDED"]),
     "socket": os.environ["SOAK_SOCKET"],
+    "listen": os.environ.get("SOAK_LISTEN") or None,
+    "remote_gateway": os.environ.get("SOAK_REMOTE_GATEWAY") == "1",
+    "allow_tools": os.environ.get("SOAK_ALLOW_TOOLS") or None,
     "artifact_dir": os.environ["SOAK_ARTIFACT_DIR"],
     "artifacts": {
         "daemon_log": "daemon.log",
         "supervisor_log": "supervisor.log",
         "telemetry_jsonl": "telemetry.jsonl",
         "summary_json": "summary.json",
+        "remote_mcp_url": "remote_mcp.url",
+        "cursor_mcp_json": "cursor-mcp.json",
     },
 }
 path = Path(os.environ["SOAK_SUMMARY_PATH"])
@@ -316,8 +341,44 @@ daemon_alive() {
   kill -0 "${DAEMON_PID}" 2>/dev/null
 }
 
+write_remote_cursor_artifacts() {
+  if [[ "${ENABLE_REMOTE}" != "1" ]]; then
+    rm -f "${REMOTE_URL_FILE}" "${CURSOR_MCP_SNIPPET}"
+    return 0
+  fi
+  local url="http://${LISTEN}"
+  printf '%s\n' "${url}" >"${REMOTE_URL_FILE}"
+  LISTEN_URL="${url}" TOKEN_VALUE="${TOKEN}" python3 - "${CURSOR_MCP_SNIPPET}" <<'PY'
+import json, os, sys
+path = sys.argv[1]
+snippet = {
+    "mcpServers": {
+        "symbotree-soak": {
+            "command": "python3",
+            "args": [
+                "scripts/cursor_remote_mcp.py",
+                "--url",
+                os.environ["LISTEN_URL"],
+            ],
+            "env": {
+                "SYMBOTREE_RPC_TOKEN": os.environ["TOKEN_VALUE"],
+            },
+        }
+    }
+}
+with open(path, "w", encoding="utf-8") as fh:
+    json.dump(snippet, fh, indent=2)
+    fh.write("\n")
+PY
+  log "remote MCP gateway url=${url} allow_tools=${ALLOW_TOOLS}"
+}
+
 start_daemon() {
   rm -f "${SOCKET}"
+  local remote_args=()
+  if [[ "${ENABLE_REMOTE}" == "1" ]]; then
+    remote_args+=(--listen "${LISTEN}" --allow-tools "${ALLOW_TOOLS}")
+  fi
   if [[ -n "${IMAGE}" ]]; then
     MODE="docker"
     if ! command -v docker >/dev/null 2>&1; then
@@ -326,15 +387,24 @@ start_daemon() {
       return 1
     fi
     # CI-1004 runtime image ENTRYPOINT is symbotree; override for soak daemon.
+    # Publish the AUTONOMY-1502 remote gateway port when enabled.
+    local docker_publish=()
+    if [[ "${ENABLE_REMOTE}" == "1" ]]; then
+      local host_port="${LISTEN##*:}"
+      docker_publish+=(-p "${host_port}:${host_port}")
+      remote_args=(--listen "0.0.0.0:${host_port}" --allow-tools "${ALLOW_TOOLS}")
+    fi
     CONTAINER_ID="$(docker run -d \
       --name "symbotree-soak-$$" \
       -v "${ARTIFACT_DIR}:/soak" \
       --user "$(id -u):$(id -g)" \
+      "${docker_publish[@]}" \
       --entrypoint symbotreed \
       "${IMAGE}" \
       --socket /soak/symbotree.sock \
       --token-file /soak/rpc.token \
-      --max-concurrent 32)"
+      --max-concurrent 32 \
+      "${remote_args[@]}")"
     echo "${CONTAINER_ID}" >"${CONTAINER_ID_FILE}"
     docker logs -f "${CONTAINER_ID}" >>"${DAEMON_LOG}" 2>&1 &
     log "started docker soak container ${CONTAINER_ID} from ${IMAGE}"
@@ -354,11 +424,13 @@ start_daemon() {
       --socket "${SOCKET}" \
       --token-file "${TOKEN_FILE}" \
       --max-concurrent 32 \
+      "${remote_args[@]}" \
       >>"${DAEMON_LOG}" 2>&1 &
     DAEMON_PID=$!
     echo "${DAEMON_PID}" >"${PID_FILE}"
     log "started native symbotreed pid=${DAEMON_PID} bin=${SYMBOTREED_BIN}"
   fi
+  write_remote_cursor_artifacts
 
   # Wait for socket + healthy /health.
   local deadline=$(( $(date +%s) + 30 ))

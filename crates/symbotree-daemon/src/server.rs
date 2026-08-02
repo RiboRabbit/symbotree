@@ -1,11 +1,14 @@
-//! Token-authenticated JSON-RPC / MCP HTTP server over a UNIX domain socket.
+//! Token-authenticated JSON-RPC / MCP HTTP server.
 //!
-//! Default production path is `/var/run/symbotree.sock`. When that directory
-//! is not writable (CI / unprivileged dev), the daemon falls back to
-//! `$XDG_RUNTIME_DIR/symbotree.sock` or `$TMPDIR/symbotree-<pid>.sock`.
+//! CLI-1102 serves over a UNIX domain socket (default `/var/run/symbotree.sock`,
+//! with XDG/TMP fallbacks). AUTONOMY-1502 optionally binds an authenticated
+//! TCP remote gateway (`--listen HOST:PORT`) so Cursor can reach the same MCP
+//! surface after Actions soak deploy — never without a Bearer token, and with
+//! a least-privilege autonomy tool allowlist by default on the remote path.
 
+use crate::allowlist::ToolAllowlist;
 use crate::auth::AuthToken;
-use crate::mcp::{initialize_result, mcp_tools};
+use crate::mcp::initialize_result;
 use crate::platform::dispatch_tool_with_probes;
 use axum::body::Body;
 use axum::extract::State;
@@ -17,11 +20,12 @@ use hyper::body::Incoming;
 use hyper_util::rt::TokioIo;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use symbotree_instrument::ProbeManager;
-use tokio::net::UnixListener;
+use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::Semaphore;
 use tower::Service;
 
@@ -30,6 +34,8 @@ use tower::Service;
 pub struct DaemonState {
     pub token: AuthToken,
     pub socket_path: PathBuf,
+    pub listen_addr: Option<SocketAddr>,
+    pub allowlist: ToolAllowlist,
     pub active_requests: Arc<AtomicU64>,
     /// Caps in-flight CPU-bound tool handlers so the accept loop never starves.
     pub concurrency: Arc<Semaphore>,
@@ -40,8 +46,11 @@ pub struct DaemonState {
 #[derive(Debug, Clone)]
 pub struct DaemonConfig {
     pub socket_path: PathBuf,
+    /// Optional TCP bind address for the AUTONOMY-1502 remote MCP/API gateway.
+    pub listen_addr: Option<SocketAddr>,
     pub token: AuthToken,
     pub max_concurrent: usize,
+    pub allowlist: ToolAllowlist,
 }
 
 /// Resolve the listen path: explicit → env → `/var/run/symbotree.sock` when
@@ -162,8 +171,13 @@ async fn health(State(state): State<DaemonState>) -> impl IntoResponse {
         "ok": true,
         "service": "symbotreed",
         "socket": state.socket_path,
+        "listen": state.listen_addr.map(|a| a.to_string()),
+        "remote_gateway": state.listen_addr.is_some(),
+        "allowlist": state.allowlist.names(),
+        "allowlist_restricted": state.allowlist.is_restricted(),
         "active_requests": state.active_requests.load(Ordering::Relaxed),
         "protocol": crate::mcp::MCP_PROTOCOL_VERSION,
+        "auth_required": true,
     }))
 }
 
@@ -171,7 +185,7 @@ async fn tools_list(State(state): State<DaemonState>, request: Request<Body>) ->
     if !authorize(&state, request.headers()) {
         return unauthorized();
     }
-    Json(json!({ "tools": mcp_tools() })).into_response()
+    Json(json!({ "tools": state.allowlist.filter_tools() })).into_response()
 }
 
 async fn rpc_handler(State(state): State<DaemonState>, request: Request<Body>) -> Response {
@@ -246,8 +260,11 @@ async fn rpc_handler(State(state): State<DaemonState>, request: Request<Body>) -
     let method = rpc.method.clone();
     let params = rpc.params.clone();
     let probes = state.probes.clone();
-    let result =
-        tokio::task::spawn_blocking(move || handle_rpc_method(&method, params, &probes)).await;
+    let allowlist = state.allowlist.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        handle_rpc_method(&method, params, &probes, &allowlist)
+    })
+    .await;
     drop(permit);
     state.active_requests.fetch_sub(1, Ordering::Relaxed);
 
@@ -286,15 +303,32 @@ fn authorize(state: &DaemonState, headers: &axum::http::HeaderMap) -> bool {
     }
 }
 
-fn handle_rpc_method(method: &str, params: Value, probes: &ProbeManager) -> Result<Value, Value> {
+fn tool_forbidden(name: &str) -> Value {
+    json!({
+        "code": -32003,
+        "message": format!(
+            "tool not permitted by autonomy allowlist: {name}"
+        )
+    })
+}
+
+fn handle_rpc_method(
+    method: &str,
+    params: Value,
+    probes: &ProbeManager,
+    allowlist: &ToolAllowlist,
+) -> Result<Value, Value> {
     match method {
         "initialize" | "mcp/initialize" => Ok(initialize_result()),
         "notifications/initialized" | "ping" => Ok(json!({ "ok": true })),
-        "tools/list" | "mcp/tools/list" => Ok(json!({ "tools": mcp_tools() })),
+        "tools/list" | "mcp/tools/list" => Ok(json!({ "tools": allowlist.filter_tools() })),
         "tools/call" | "mcp/tools/call" => {
             let name = params.get("name").and_then(|v| v.as_str()).ok_or_else(
                 || json!({ "code": -32602, "message": "invalid params: missing tool name" }),
             )?;
+            if !allowlist.allows(name) {
+                return Err(tool_forbidden(name));
+            }
             let arguments = params
                 .get("arguments")
                 .cloned()
@@ -327,6 +361,9 @@ fn handle_rpc_method(method: &str, params: Value, probes: &ProbeManager) -> Resu
         | "drain_probe_telemetry"
         | "list_telemetry_events" => {
             // Convenience aliases: method name == tool name.
+            if !allowlist.allows(method) {
+                return Err(tool_forbidden(method));
+            }
             match dispatch_tool_with_probes(method, params, Some(probes)) {
                 Ok(result) => Ok(result),
                 Err(err) => Err(json!({
@@ -351,29 +388,27 @@ fn app(state: DaemonState) -> Router {
         .with_state(state)
 }
 
-/// Bind a UNIX domain socket and serve MCP/JSON-RPC until cancelled.
-pub async fn serve_unix(config: DaemonConfig) -> anyhow::Result<()> {
-    prepare_socket_path(&config.socket_path)?;
-    let listener = UnixListener::bind(&config.socket_path)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let perms = std::fs::Permissions::from_mode(0o660);
-        let _ = std::fs::set_permissions(&config.socket_path, perms);
-    }
-
-    let state = DaemonState {
-        token: config.token,
+fn build_state(config: &DaemonConfig) -> DaemonState {
+    DaemonState {
+        token: config.token.clone(),
         socket_path: config.socket_path.clone(),
+        listen_addr: config.listen_addr,
+        allowlist: config.allowlist.clone(),
         active_requests: Arc::new(AtomicU64::new(0)),
         concurrency: Arc::new(Semaphore::new(config.max_concurrent.max(1))),
         probes: ProbeManager::new(),
-    };
-    let router = app(state);
-    tracing::info!(socket = %config.socket_path.display(), "symbotreed listening");
+    }
+}
 
+async fn serve_unix_loop(listener: UnixListener, router: Router) {
     loop {
-        let (stream, _addr) = listener.accept().await?;
+        let (stream, _addr) = match listener.accept().await {
+            Ok(v) => v,
+            Err(err) => {
+                tracing::warn!(error = %err, "unix accept failed");
+                continue;
+            }
+        };
         let tower_service = router.clone();
         tokio::spawn(async move {
             let io = TokioIo::new(stream);
@@ -390,6 +425,84 @@ pub async fn serve_unix(config: DaemonConfig) -> anyhow::Result<()> {
             }
         });
     }
+}
+
+async fn serve_tcp_loop(listener: TcpListener, router: Router) {
+    loop {
+        let (stream, peer) = match listener.accept().await {
+            Ok(v) => v,
+            Err(err) => {
+                tracing::warn!(error = %err, "tcp accept failed");
+                continue;
+            }
+        };
+        let tower_service = router.clone();
+        tokio::spawn(async move {
+            let io = TokioIo::new(stream);
+            let hyper_service = hyper::service::service_fn(move |request: Request<Incoming>| {
+                let mut tower_service = tower_service.clone();
+                async move { tower_service.call(request).await }
+            });
+            if let Err(err) = hyper::server::conn::http1::Builder::new()
+                .serve_connection(io, hyper_service)
+                .await
+            {
+                tracing::debug!(error = %err, peer = %peer, "tcp connection closed");
+            }
+        });
+    }
+}
+
+/// Bind the UNIX domain socket (and optional TCP remote gateway) and serve
+/// MCP/JSON-RPC until cancelled.
+pub async fn serve_unix(config: DaemonConfig) -> anyhow::Result<()> {
+    prepare_socket_path(&config.socket_path)?;
+    let unix_listener = UnixListener::bind(&config.socket_path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let perms = std::fs::Permissions::from_mode(0o660);
+        let _ = std::fs::set_permissions(&config.socket_path, perms);
+    }
+
+    let tcp_listener = if let Some(addr) = config.listen_addr {
+        Some(TcpListener::bind(addr).await?)
+    } else {
+        None
+    };
+
+    let state = build_state(&config);
+    let router = app(state);
+    tracing::info!(
+        socket = %config.socket_path.display(),
+        listen = ?config.listen_addr.map(|a| a.to_string()),
+        allowlist_restricted = config.allowlist.is_restricted(),
+        "symbotreed listening"
+    );
+
+    match tcp_listener {
+        Some(tcp) => {
+            tokio::select! {
+                _ = serve_unix_loop(unix_listener, router.clone()) => {}
+                _ = serve_tcp_loop(tcp, router) => {}
+            }
+        }
+        None => {
+            serve_unix_loop(unix_listener, router).await;
+        }
+    }
+    Ok(())
+}
+
+/// Parse `HOST:PORT` for `--listen` / `SYMBOTREE_LISTEN`.
+pub fn parse_listen_addr(spec: &str) -> Result<SocketAddr, String> {
+    let trimmed = spec.trim();
+    if trimmed.is_empty() {
+        return Err("listen address must not be empty".into());
+    }
+    trimmed
+        .parse::<SocketAddr>()
+        .map_err(|err| format!("invalid listen address '{trimmed}': {err}"))
 }
 
 #[cfg(test)]
@@ -413,6 +526,8 @@ mod tests {
         let state = DaemonState {
             token: AuthToken::new("test-token"),
             socket_path: PathBuf::from("/tmp/unused.sock"),
+            listen_addr: None,
+            allowlist: ToolAllowlist::all(),
             active_requests: Arc::new(AtomicU64::new(0)),
             concurrency: Arc::new(Semaphore::new(4)),
             probes: ProbeManager::new(),
@@ -432,5 +547,47 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn allowlist_hides_mutating_tools() {
+        let state = DaemonState {
+            token: AuthToken::new("test-token"),
+            socket_path: PathBuf::from("/tmp/unused.sock"),
+            listen_addr: Some("127.0.0.1:0".parse().unwrap()),
+            allowlist: ToolAllowlist::autonomy(),
+            active_requests: Arc::new(AtomicU64::new(0)),
+            concurrency: Arc::new(Semaphore::new(4)),
+            probes: ProbeManager::new(),
+        };
+        let app = app(state);
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/rpc")
+                    .header("content-type", "application/json")
+                    .header("authorization", "Bearer test-token")
+                    .body(Body::from(
+                        r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#,
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), 1024 * 1024)
+            .await
+            .unwrap();
+        let parsed: Value = serde_json::from_slice(&body).unwrap();
+        let names: Vec<&str> = parsed["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|t| t.get("name").and_then(|n| n.as_str()))
+            .collect();
+        assert!(names.contains(&"query_ast_node"));
+        assert!(names.contains(&"run_sast_scan"));
+        assert!(!names.contains(&"execute_ast_surgery"));
     }
 }

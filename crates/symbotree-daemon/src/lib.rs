@@ -6,6 +6,10 @@
 //! (`symbotree`), preserving DECODER-501..504 admission + O(1) rollback and
 //! ENGINE-401..404 gatekeeping invariants.
 //!
+//! AUTONOMY-1502 adds an authenticated TCP remote MCP/API gateway
+//! (`--listen HOST:PORT`) with a least-privilege autonomy tool allowlist so
+//! Cursor can reach soak deployments without unauthenticated public exposure.
+//!
 //! INSTRUMENT-601 embeds the bpftime userspace probe engine in
 //! [`DaemonState::probes`] so agents can attach selective high-risk AST
 //! probes without root / kernel uprobes.
@@ -20,11 +24,13 @@
 //! (`drain_probe_telemetry` / `list_telemetry_events`) for Stage 4 Deny and
 //! staleness post-mortem telemetry.
 
+pub mod allowlist;
 pub mod auth;
 pub mod mcp;
 pub mod platform;
 pub mod server;
 
+pub use allowlist::{ToolAllowlist, ALL_PRESET, AUTONOMY_PRESET, AUTONOMY_READONLY_TOOLS};
 pub use auth::{generate_token, resolve_token, AuthError, AuthToken};
 pub use mcp::{mcp_tools, McpTool, MCP_PROTOCOL_VERSION};
 pub use platform::{
@@ -36,5 +42,5 @@ pub use platform::{
     ListProbeTargetsRequest, ListStaleObjectsRequest, ListTelemetryEventsRequest, PlatformError,
     QueryAstNodeRequest, RunSastScanRequest, TraceObjectStalenessRequest,
 };
-pub use server::{default_socket_path, serve_unix, DaemonConfig, DaemonState};
+pub use server::{default_socket_path, parse_listen_addr, serve_unix, DaemonConfig, DaemonState};
 pub use symbotree_instrument::ProbeManager;

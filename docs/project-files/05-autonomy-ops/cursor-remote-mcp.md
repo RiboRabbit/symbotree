@@ -1,0 +1,117 @@
+# AUTONOMY-1502 — Cursor-Reachable Remote MCP/API Gateway
+
+Expose the CLI-1102 `symbotreed` MCP tool surface beyond the local UNIX socket
+so Cursor (and other agents) can call Symbotree against an Actions soak
+deployment.
+
+## Surface
+
+| Path | Auth | Purpose |
+|------|------|---------|
+| `GET /health` | none (liveness only) | Soak probe + gateway metadata |
+| `GET /mcp/tools` | Bearer required | Filtered tool catalog |
+| `POST /rpc` (also `/`) | Bearer required | JSON-RPC / MCP methods |
+
+**Unauthenticated public exposure is refused.** Missing or invalid tokens
+return HTTP `401` with JSON-RPC error code `-32001`.
+
+## Start the remote gateway
+
+```bash
+# Alongside the soak UNIX socket (AUTONOMY-1501):
+symbotreed \
+  --socket "$SOAK_ARTIFACT_DIR/symbotree.sock" \
+  --listen 0.0.0.0:8741 \
+  --token-file "$SOAK_ARTIFACT_DIR/rpc.token" \
+  --allow-tools autonomy
+```
+
+Environment equivalents:
+
+- `SYMBOTREE_LISTEN=0.0.0.0:8741`
+- `SYMBOTREE_RPC_TOKEN` / `SYMBOTREE_RPC_TOKEN_FILE`
+- `SYMBOTREE_ALLOW_TOOLS=autonomy` (default when `--listen` is set)
+
+`scripts/soak_runtime.sh` enables `--listen 127.0.0.1:8741` with the autonomy
+allowlist so the soak deployment is Cursor-reachable on the runner host.
+
+## Least-privilege autonomy allowlist
+
+When `--listen` is set and `--allow-tools` is omitted, the daemon defaults to
+the **autonomy** preset (read-only analysis):
+
+- `query_ast_node`
+- `run_sast_scan`
+- `list_probe_targets`
+- `list_stale_objects`
+- `list_telemetry_events`
+- `drain_probe_telemetry`
+
+Mutating tools (`execute_ast_surgery`, probe attach/detach, USDT inject) are
+hidden from `tools/list` and rejected on call with JSON-RPC `-32003`.
+
+Widen only with an explicit grant, e.g. `--allow-tools all` or a CSV list.
+
+## Cursor MCP configuration
+
+Cursor speaks MCP over stdio. Use the stdio bridge that forwards to the
+authenticated remote HTTP gateway:
+
+Copy [`cursor-mcp.json.example`](./cursor-mcp.json.example) into your Cursor
+MCP settings (or merge the `mcpServers` block), then set:
+
+- `SOAK_HOST` / URL to the soak runner (or tunnel) address
+- `SYMBOTREE_RPC_TOKEN` to the soak token (`rpc.token` artifact)
+
+Minimal snippet:
+
+```json
+{
+  "mcpServers": {
+    "symbotree-soak": {
+      "command": "python3",
+      "args": [
+        "/absolute/path/to/symbotree/scripts/cursor_remote_mcp.py",
+        "--url",
+        "http://SOAK_HOST:8741"
+      ],
+      "env": {
+        "SYMBOTREE_RPC_TOKEN": "<token from soak rpc.token>"
+      }
+    }
+  }
+}
+```
+
+### DoD smoke from Cursor
+
+1. Connect the `symbotree-soak` MCP server.
+2. List tools — expect `query_ast_node` and `run_sast_scan` (not surgery/attach).
+3. Call `query_ast_node` with a soak-visible source path.
+4. Call `run_sast_scan` (read-only analysis) on the same path.
+
+CLI equivalent (mocked remote client):
+
+```bash
+python3 scripts/agent_remote_mcp_client.py \
+  --url http://127.0.0.1:8741 \
+  --token "$SYMBOTREE_RPC_TOKEN" \
+  --query samples/hello/hello.py
+```
+
+## Auth headers
+
+Present either:
+
+- `Authorization: Bearer <token>`
+- `X-Symbotree-Token: <token>`
+
+Tokens are compared via constant-time domain-separated digests (CLI-1102).
+
+## Out of scope
+
+- AUTONOMY-1503 architect inventory
+- AUTONOMY-1504 heal queue
+- AUTONOMY-1505 surgical heal/optimize loop
+- AUTONOMY-1506 closed-loop Cursor promote
+- Public unauthenticated exposure
