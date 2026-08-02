@@ -9,7 +9,8 @@
 use crate::allowlist::ToolAllowlist;
 use crate::auth::AuthToken;
 use crate::mcp::initialize_result;
-use crate::platform::dispatch_tool_with_probes;
+use crate::pack::PackSession;
+use crate::platform::dispatch_tool_with_session;
 use axum::body::Body;
 use axum::extract::State;
 use axum::http::{header, Request, StatusCode};
@@ -41,6 +42,8 @@ pub struct DaemonState {
     pub concurrency: Arc<Semaphore>,
     /// INSTRUMENT-601: embedded bpftime userspace probe engine + IP→H_node map.
     pub probes: ProbeManager,
+    /// CTXPACK-1801: once-per-session static schema prefix emission state.
+    pub pack_session: Arc<PackSession>,
 }
 
 #[derive(Debug, Clone)]
@@ -261,8 +264,9 @@ async fn rpc_handler(State(state): State<DaemonState>, request: Request<Body>) -
     let params = rpc.params.clone();
     let probes = state.probes.clone();
     let allowlist = state.allowlist.clone();
+    let pack_session = state.pack_session.clone();
     let result = tokio::task::spawn_blocking(move || {
-        handle_rpc_method(&method, params, &probes, &allowlist)
+        handle_rpc_method(&method, params, &probes, &allowlist, &pack_session)
     })
     .await;
     drop(permit);
@@ -317,6 +321,7 @@ fn handle_rpc_method(
     params: Value,
     probes: &ProbeManager,
     allowlist: &ToolAllowlist,
+    pack_session: &PackSession,
 ) -> Result<Value, Value> {
     match method {
         "initialize" | "mcp/initialize" => Ok(initialize_result()),
@@ -333,7 +338,7 @@ fn handle_rpc_method(
                 .get("arguments")
                 .cloned()
                 .unwrap_or_else(|| json!({}));
-            match dispatch_tool_with_probes(name, arguments, Some(probes)) {
+            match dispatch_tool_with_session(name, arguments, Some(probes), Some(pack_session)) {
                 Ok(result) => Ok(json!({
                     "content": [{
                         "type": "text",
@@ -363,12 +368,13 @@ fn handle_rpc_method(
         | "list_heal_queue"
         | "ingest_heal_queue"
         | "run_closed_loop"
-        | "list_promote_status" => {
+        | "list_promote_status"
+        | "pack_context" => {
             // Convenience aliases: method name == tool name.
             if !allowlist.allows(method) {
                 return Err(tool_forbidden(method));
             }
-            match dispatch_tool_with_probes(method, params, Some(probes)) {
+            match dispatch_tool_with_session(method, params, Some(probes), Some(pack_session)) {
                 Ok(result) => Ok(result),
                 Err(err) => Err(json!({
                     "code": -32000,
@@ -401,6 +407,7 @@ fn build_state(config: &DaemonConfig) -> DaemonState {
         active_requests: Arc::new(AtomicU64::new(0)),
         concurrency: Arc::new(Semaphore::new(config.max_concurrent.max(1))),
         probes: ProbeManager::new(),
+        pack_session: Arc::new(PackSession::new()),
     }
 }
 
@@ -588,6 +595,7 @@ mod tests {
             active_requests: Arc::new(AtomicU64::new(0)),
             concurrency: Arc::new(Semaphore::new(4)),
             probes: ProbeManager::new(),
+            pack_session: Arc::new(PackSession::new()),
         };
         let app = app(state);
         let response = app
@@ -616,6 +624,7 @@ mod tests {
             active_requests: Arc::new(AtomicU64::new(0)),
             concurrency: Arc::new(Semaphore::new(4)),
             probes: ProbeManager::new(),
+            pack_session: Arc::new(PackSession::new()),
         };
         let app = app(state);
         let response = app

@@ -222,6 +222,7 @@ fn mcp_initialize_and_tools_list() {
     assert!(names.contains(&"list_stale_objects"));
     assert!(names.contains(&"inject_usdt_markers"));
     assert!(names.contains(&"attach_usdt_probes"));
+    assert!(names.contains(&"pack_context"));
 }
 
 #[test]

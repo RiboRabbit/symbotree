@@ -557,6 +557,65 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 "required": []
             }),
         },
+        McpTool {
+            name: "pack_context".into(),
+            description: "CTXPACK-1801: read-only context packing for LLM \
+                sessions. mode=comprehend (default) returns a STREAM-301..304 \
+                thresholded symbol stream (op[+name] lines; hashes/token text \
+                excluded) plus metrics {raw_tokens, stream_tokens, \
+                reduction_ratio, context_loss:false}. mode=edit requires \
+                exactly one H_node hash and one path; returns verbatim masked \
+                bytes for that subtree only + packed neighborhood (refuses \
+                multi-file / whole-file dumps). Secret masking applied before \
+                egress. Static STREAM schema prefix emitted once per session. \
+                All tool replies (including this one) are clamped at the \
+                dispatch point to budget_tokens (default 8192 \
+                approx_cl100k tokens; override via budget_tokens or \
+                SYMBOTREE_RESPONSE_BUDGET_TOKENS)."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "paths": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "Source file paths to pack (comprehend)"
+                    },
+                    "path": {
+                        "type": "string",
+                        "description": "Single source path (alias / required for edit)"
+                    },
+                    "hash": {
+                        "type": "string",
+                        "description": "H_node hex digest (required for edit mode)"
+                    },
+                    "mode": {
+                        "type": "string",
+                        "description": "comprehend (default) | edit",
+                        "default": "comprehend"
+                    },
+                    "threshold": {
+                        "type": "number",
+                        "description": "PageRank threshold percentile (STREAM-302/304)",
+                        "default": 80.0
+                    },
+                    "depth": {
+                        "type": "integer",
+                        "description": "Optional max symbol depth for stream / neighborhood"
+                    },
+                    "budget_tokens": {
+                        "type": "integer",
+                        "description": "Per-call response budget override (default 8192)",
+                        "default": 8192
+                    },
+                    "cache": {
+                        "type": "string",
+                        "description": "Optional SQLite AST cache path"
+                    }
+                },
+                "required": []
+            }),
+        },
     ]
 }
 
@@ -578,7 +637,9 @@ pub fn initialize_result() -> Value {
             inject_usdt_markers, attach_usdt_probes, \
             drain_probe_telemetry, list_telemetry_events, \
             list_heal_queue, ingest_heal_queue, \
-            run_closed_loop, list_promote_status."
+            run_closed_loop, list_promote_status, pack_context. \
+            Response budget default: 8192 approx_cl100k tokens \
+            (SYMBOTREE_RESPONSE_BUDGET_TOKENS / pack_context.budget_tokens)."
     })
 }
 
@@ -605,5 +666,6 @@ mod tests {
         assert!(names.contains(&"ingest_heal_queue".into()));
         assert!(names.contains(&"run_closed_loop".into()));
         assert!(names.contains(&"list_promote_status".into()));
+        assert!(names.contains(&"pack_context".into()));
     }
 }

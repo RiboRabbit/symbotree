@@ -44,6 +44,9 @@ pub const AUTONOMY_READONLY_TOOLS: &[&str] = &[
     // PR artifacts only — never force-pushes main / mutates durable sources).
     "run_closed_loop",
     "list_promote_status",
+    // CTXPACK-1801: read-only context packing (comprehend/edit). Not on
+    // public Cloud Run autonomy-edge (no workspace mount — pointless there).
+    "pack_context",
 ];
 
 /// Hosted Cloud Run edge tools (CLOUD-1601 ADR D6 / CLOUD-1604).
@@ -182,12 +185,14 @@ mod tests {
         assert!(list.allows("ingest_heal_queue"));
         assert!(list.allows("run_closed_loop"));
         assert!(list.allows("list_promote_status"));
+        assert!(list.allows("pack_context"));
         assert!(!list.allows("execute_ast_surgery"));
         assert!(!list.allows("attach_bpftime_probes"));
         let names = list.names().unwrap();
         assert!(names.contains(&"query_ast_node".into()));
         assert!(names.contains(&"list_heal_queue".into()));
         assert!(names.contains(&"run_closed_loop".into()));
+        assert!(names.contains(&"pack_context".into()));
         assert!(!names.iter().any(|n| n == "execute_ast_surgery"));
     }
 
@@ -201,6 +206,8 @@ mod tests {
         assert!(list.allows("list_probe_targets"));
         assert!(list.allows("list_telemetry_events"));
         assert!(list.allows("drain_probe_telemetry"));
+        // CTXPACK-1801: pack_context stays off the public edge allowlist.
+        assert!(!list.allows("pack_context"));
         for denied in EDGE_MUTATOR_DENYLIST {
             assert!(
                 !list.allows(denied),
@@ -215,6 +222,7 @@ mod tests {
         assert!(!names.iter().any(|n| n == "ingest_heal_queue"));
         assert!(!names.iter().any(|n| n == "attach_bpftime_probes"));
         assert!(!names.iter().any(|n| n == "inject_usdt_markers"));
+        assert!(!names.iter().any(|n| n == "pack_context"));
     }
 
     #[test]

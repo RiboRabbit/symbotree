@@ -311,6 +311,7 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Apply CACHE secret masking before egress; add response budget clamp at the platform.rs dispatch point for ALL tool replies",
         "Static schema prefix once per session; allowlist autonomy + local default; public Cloud Run autonomy-edge unchanged",
         "Test on samples/benchmark: >=75% file-body reduction, edit byte-exactness, clamp marker, secret-mask retention; reuse — no new server / second tool / tokenizer rework",
+        "Fan pack contracts / budget-clamp / allowlist / secret-hygiene checks via async LangGraph pack_context without blocking the event loop",
     ],
     "CTXPACK-1802": [
         "Ship .cursor/mcp.json example + agent rules: default pack_context comprehend for code reads; edit only with a single H_node; never raw-cat when available",

@@ -60,12 +60,12 @@ def test_catalog_loads_phases():
     assert catalog.get("SELFOPT-1705").status == "implemented"
     assert catalog.get("SELFOPT-1706") is not None
     assert catalog.get("SELFOPT-1706").status == "implemented"
-    # CTXPACK-1800 (phase 9) opens session context packing → next is 1801.
+    # CTXPACK-1801 complete → next open is CTXPACK-1802 (Cursor default-on).
     assert catalog.get("CTXPACK-1801") is not None
-    assert catalog.get("CTXPACK-1801").status == "pending"
+    assert catalog.get("CTXPACK-1801").status == "implemented"
     assert catalog.get("CTXPACK-1802") is not None
     assert catalog.get("CTXPACK-1802").status == "pending"
     nxt = catalog.next_open()
     assert nxt is not None
-    assert nxt.id == "CTXPACK-1801"
+    assert nxt.id == "CTXPACK-1802"
     assert nxt.status == "pending"

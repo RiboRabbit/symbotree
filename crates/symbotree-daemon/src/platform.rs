@@ -21,7 +21,14 @@
 //!
 //! AUTONOMY-1506 exposes closed-loop promote
 //! (`run_closed_loop` / `list_promote_status`).
+//!
+//! CTXPACK-1801 adds read-only `pack_context` (comprehend/edit) and applies a
+//! response budget clamp at the single tool-dispatch point for all replies.
 
+use crate::pack::{
+    clamp_tool_reply, pack_context, resolve_pack_session, resolve_response_budget,
+    PackContextRequest, PackSession,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -52,7 +59,7 @@ pub enum PlatformError {
 }
 
 impl PlatformError {
-    fn msg(msg: impl Into<String>) -> Self {
+    pub(crate) fn msg(msg: impl Into<String>) -> Self {
         Self::Message(msg.into())
     }
 }
@@ -1196,8 +1203,12 @@ pub fn list_promote_status(req: ListPromoteStatusRequest) -> Result<Value, Platf
 }
 
 /// Dispatch an MCP tool name + JSON arguments (stateless CLI-1101 tools).
+///
+/// CTXPACK-1801: every successful reply is budget-clamped
+/// (`DEFAULT_RESPONSE_BUDGET_TOKENS` = 8192 by default) with an explicit
+/// `clamped` marker.
 pub fn dispatch_tool(name: &str, arguments: Value) -> Result<Value, PlatformError> {
-    dispatch_tool_with_probes(name, arguments, None)
+    dispatch_tool_with_session(name, arguments, None, None)
 }
 
 /// Dispatch with an optional shared [`ProbeManager`] for INSTRUMENT-601 tools.
@@ -1205,6 +1216,27 @@ pub fn dispatch_tool_with_probes(
     name: &str,
     arguments: Value,
     probes: Option<&ProbeManager>,
+) -> Result<Value, PlatformError> {
+    dispatch_tool_with_session(name, arguments, probes, None)
+}
+
+/// Dispatch with optional probe manager + pack session (schema-prefix state).
+pub fn dispatch_tool_with_session(
+    name: &str,
+    arguments: Value,
+    probes: Option<&ProbeManager>,
+    session: Option<&PackSession>,
+) -> Result<Value, PlatformError> {
+    let budget = resolve_response_budget(name, &arguments);
+    let result = dispatch_tool_inner(name, arguments, probes, session)?;
+    Ok(clamp_tool_reply(result, budget))
+}
+
+fn dispatch_tool_inner(
+    name: &str,
+    arguments: Value,
+    probes: Option<&ProbeManager>,
+    session: Option<&PackSession>,
 ) -> Result<Value, PlatformError> {
     match name {
         "execute_ast_surgery" => {
@@ -1294,6 +1326,11 @@ pub fn dispatch_tool_with_probes(
         "list_promote_status" => {
             let req: ListPromoteStatusRequest = serde_json::from_value(arguments)?;
             list_promote_status(req)
+        }
+        "pack_context" => {
+            let req: PackContextRequest = serde_json::from_value(arguments)?;
+            let session = resolve_pack_session(session);
+            pack_context(req, session)
         }
         other => Err(PlatformError::msg(format!("unknown tool: {other}"))),
     }
