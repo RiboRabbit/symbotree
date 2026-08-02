@@ -47,6 +47,8 @@ def test_catalog_loads_phases():
     assert catalog.get("CLOUD-1605").status == "implemented"
     assert catalog.get("CLOUD-1606") is not None
     assert catalog.get("CLOUD-1606").status == "implemented"
-    # CLOUD-1600 complete — no open tickets remain in the catalog.
+    # CLOUD-1600 complete → next open is SELFOPT-1701 (phase 8).
     nxt = catalog.next_open()
-    assert nxt is None
+    assert nxt is not None
+    assert nxt.id == "SELFOPT-1701"
+    assert nxt.status == "pending"

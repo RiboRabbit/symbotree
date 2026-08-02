@@ -256,6 +256,30 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Keep short hosted smoke distinct from AUTONOMY-1501 5h soak; no plaintext tokens in git",
         "Fan runbook / smoke-contract / fixture / validate checks via async LangGraph live_dress_rehearsal without blocking the event loop",
     ],
+    "SELFOPT-1701": [
+        "Stand up private Cursor MCP control plane (soak/GCE/tunnel) with autonomy; operator-gated all only",
+        "Configure Cursor Web stdio MCP bridge; never widen public Cloud Run autonomy-edge",
+        "Document token handling and tools/list smoke vs edge denylist",
+    ],
+    "SELFOPT-1702": [
+        "Mount repo + heal/bootstrap fixtures on private plane for real MCP paths",
+        "Prove query_ast_node / run_sast_scan on heal fixture and at least one crate path",
+    ],
+    "SELFOPT-1703": [
+        "Bridge architect-inventory / host-parse / self-optimize via MCP tools or Cursor playbooks",
+        "Do not disable Z3/BMC/decoder gates; prefer minimal MCP surface growth",
+    ],
+    "SELFOPT-1704": [
+        "One Cursor-driven iteration: ingest_heal_queue → run_closed_loop apply sandbox → list_promote_status",
+        "Assert main untouched; ship agent prompt pack",
+    ],
+    "SELFOPT-1705": [
+        "Capture CI/QA/OVERSEER gate evidence for heal PR; document rollback without force-push main",
+    ],
+    "SELFOPT-1706": [
+        "Cut v0.0.1-rc3 via CI-1004 after iteration merges; keep Cloud Run on autonomy-edge",
+        "Mark SELFOPT-1700 complete in catalog when DoD met",
+    ],
 }
 
 

@@ -1820,5 +1820,112 @@ phases:
           GCP credentials. No plaintext tokens; no Secret Manager /
           allowlist / bridge rework beyond rehearsal needs. Prior
           EPIC-000 + AUTONOMY-1501..1506 + CLOUD-1601..1605 invariants
-          preserved (no post-1606 feature work). Catalog next-open = none.
+          preserved (no post-1606 feature work). Catalog next-open advances
+          to SELFOPT-1701 (phase 8).
         depends_on: [CLOUD-1605]
+  - id: 8
+    name: Cursor-Driven Platform Self-Optimize & Heal Iteration
+    goal: >
+      Drive one full Symbotree platform self-heal/optimize iteration from
+      Cursor Web via a private MCP control plane (autonomy or gated all),
+      then cut pre-release v0.0.1-rc3 — without widening the public Cloud
+      Run autonomy-edge allowlist.
+    tickets:
+      - id: SELFOPT-1701
+        title: Private Cursor MCP Control Plane (Soak / autonomy|all)
+        epic: SELFOPT-1700
+        priority: 60
+        status: pending
+        paths:
+          [
+            docs/project-files/07-selfopt/,
+            docs/project-files/05-autonomy-ops/,
+            scripts/cursor_remote_mcp.py,
+            deploy/,
+          ]
+        notes: >
+          Stand up private soak host + Cursor Web stdio MCP bridge with
+          autonomy (operator-gated all). Public Cloud Run stays
+          autonomy-edge. Token via env only.
+        depends_on: [CLOUD-1606, AUTONOMY-1506]
+      - id: SELFOPT-1702
+        title: Platform Source Mount & Fixture Pack
+        epic: SELFOPT-1700
+        priority: 61
+        status: pending
+        paths:
+          [
+            docs/project-files/07-selfopt/,
+            samples/heal-queue/,
+            samples/bootstrap/,
+            Dockerfile,
+          ]
+        notes: >
+          Private plane mounts repo + heal/bootstrap fixtures so
+          query_ast_node / run_sast_scan / closed-loop see real paths.
+          Do not require full tree on public Cloud Run image.
+        depends_on: [SELFOPT-1701]
+      - id: SELFOPT-1703
+        title: MCP Gap Bridge (Inventory / Self-Optimize / Host-Parse)
+        epic: SELFOPT-1700
+        priority: 62
+        status: pending
+        paths:
+          [
+            docs/project-files/07-selfopt/,
+            crates/symbotree-daemon/,
+            crates/symbotree-bootstrap/,
+            scripts/,
+          ]
+        notes: >
+          Bridge CLI-only architect-inventory / host-parse / self-optimize
+          into MCP tools or documented Cursor agent playbooks. Do not
+          disable Z3/BMC/decoder gates. Prefer minimal surface growth.
+        depends_on: [SELFOPT-1701]
+      - id: SELFOPT-1704
+        title: One Full Cursor Self-Heal Iteration
+        epic: SELFOPT-1700
+        priority: 63
+        status: pending
+        paths:
+          [
+            docs/project-files/07-selfopt/,
+            docs/project-files/05-autonomy-ops/closed-loop-promote.md,
+            scripts/,
+            .symbotree/,
+          ]
+        notes: >
+          Cursor Web drives ingest_heal_queue → run_closed_loop apply
+          sandbox → list_promote_status. One iteration DoD; main untouched.
+        depends_on: [SELFOPT-1702, SELFOPT-1703, AUTONOMY-1506]
+      - id: SELFOPT-1705
+        title: Gate Evidence & Promote Discipline
+        epic: SELFOPT-1700
+        priority: 64
+        status: pending
+        paths:
+          [
+            docs/project-files/07-selfopt/,
+            .github/workflows/,
+            docs/project-files/05-autonomy-ops/,
+          ]
+        notes: >
+          CI fmt/clippy/test/SAST evidence on heal PR; optional OVERSEER
+          hook artifact; rollback without force-push main.
+        depends_on: [SELFOPT-1704]
+      - id: SELFOPT-1706
+        title: Pre-Release Cut v0.0.1-rc3
+        epic: SELFOPT-1700
+        priority: 65
+        status: pending
+        paths:
+          [
+            docs/project-files/07-selfopt/,
+            .github/workflows/release.yml,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          After iteration merges, cut v0.0.1-rc3 via CI-1004. Optional
+          Cloud Run edge redeploy remains autonomy-edge. Mark epic
+          complete when DoD met.
+        depends_on: [SELFOPT-1705]

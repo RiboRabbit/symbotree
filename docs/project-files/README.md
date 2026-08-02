@@ -15,6 +15,7 @@ artifacts; they are grouped here by role and epic ID.
 | 5 | [`04-domain-and-bootstrap/`](04-domain-and-bootstrap/) | Self-hosting, security, quant domain |
 | 6 | [`05-autonomy-ops/`](05-autonomy-ops/) | Post–EPIC-000 deploy soak, Cursor MCP, self-heal |
 | 7 | [`06-cloud-hosted/`](06-cloud-hosted/) | Hosted Cursor MCP on Docker Hub + Cloud Run |
+| 8 | [`07-selfopt/`](07-selfopt/) | Cursor-driven platform self-optimize / heal iteration + rc cut |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
@@ -50,6 +51,7 @@ artifacts; they are grouped here by role and epic ID.
 
 6. **Autonomous source self-optimization & healing** — Actions soak deploy, Cursor MCP/API, component-wise analyze / heal / optimize (including bugs)
 7. **Hosted Cursor MCP runtime** — Private image publish + Google Cloud Run edge for Cursor over HTTPS (free-tier guardrails)
+8. **Cursor-driven platform self-optimize** — Private MCP control plane, one full heal iteration, pre-release `v0.0.1-rc3`
 
 ## 02 — Foundation & DevX
 
@@ -93,6 +95,12 @@ artifacts; they are grouped here by role and epic ID.
 | `CLOUD-1602-multi-registry-publish.md` | `CLOUD-1602` | Optional Docker Hub private mirror via Actions secrets; GHCR remains primary |
 | `CLOUD-1603-cloud-run-mcp-service.md` | `CLOUD-1603` | Cloud Run entrypoint on `$PORT`, `/health`, gcloud/Terraform free-tier skeleton |
 
+## 07 — Self-optimize (Cursor-driven)
+
+| File | Epics | Content |
+|------|-------|---------|
+| `SELFOPT-1700-cursor-platform-self-optimize.md` | `SELFOPT-1700` | Private Cursor MCP control plane, one full heal/optimize iteration, cut `v0.0.1-rc3` |
+
 ## Epic index
 
 | Epic ID | Name | Location |
@@ -115,6 +123,7 @@ artifacts; they are grouped here by role and epic ID.
 | `QUANT-900` | Algorithmic execution & risk gatekeeping | `04-domain-and-bootstrap/` |
 | `AUTONOMY-1500` | Autonomous source self-optimization & healing | `05-autonomy-ops/` |
 | `CLOUD-1600` | Hosted Cursor MCP runtime (Docker Hub + Cloud Run) | `06-cloud-hosted/` |
+| `SELFOPT-1700` | Cursor-driven platform self-optimize & heal iteration | `07-selfopt/` |
 
 ## Archive
 
