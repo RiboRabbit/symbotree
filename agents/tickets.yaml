@@ -1333,5 +1333,31 @@ phases:
         title: Release Artifacts & GHCR Self-Hosting Image Registry
         epic: CI-1000
         priority: 47
-        status: scaffolded
-        paths: [.github/workflows/release.yml]
+        status: implemented
+        paths:
+          [
+            .github/workflows/release.yml,
+            Dockerfile,
+            scripts/package_release.sh,
+            scripts/validate_release_pipeline.sh,
+            python/symbotree_orchestrator/symbotree_orchestrator/release_artifacts.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_release_artifacts.py,
+          ]
+        notes: >
+          Stage 3 self-hosted release pipeline on semver tags (vX.Y.Z and
+          pre-release v0.0.1-rc1): .github/workflows/release.yml compiles
+          Linux x86_64 (native) + aarch64 (cross) symbotree/symbotreed
+          binaries, packages tar.gz archives with SHA-256 digests via
+          scripts/package_release.sh (ldd/missing-lib assertion on native
+          targets), publishes a GitHub Release with softprops/action-gh-release
+          (assets + checksums.txt + generated notes), and buildx-pushes the
+          production multi-arch runtime image from Dockerfile to
+          ghcr.io/<owner>/symbotree:{version,latest} with private package
+          visibility matching the private repo. workflow_dispatch dry_run +
+          scripts/validate_release_pipeline.sh cover DoD testing when live
+          tag/GHCR secrets block a publish. LangGraph release_artifacts async
+          node fans workflow_schema + package_checksum + image_tags without
+          blocking the event loop. Prior PARSER/CACHE/STREAM/ENGINE/DECODER/
+          CLI/QA/INSTRUMENT/OBS/CI-1001..1003/SECURITY-801..802/QUANT-901..904/
+          BOOTSTRAP-701..703 invariants preserved (additive APIs only).

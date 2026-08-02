@@ -59,6 +59,7 @@ from symbotree_orchestrator.quant_module import verify_quant_module
 from symbotree_orchestrator.quant_risk_gate import verify_quant_risk_gate
 from symbotree_orchestrator.quant_translate import verify_quant_translate
 from symbotree_orchestrator.rank_stream import RANK_FIXTURE_FILES, rank_files_concurrently
+from symbotree_orchestrator.release_artifacts import verify_release_artifacts
 from symbotree_orchestrator.ring_buffer_telemetry import verify_ring_buffer_telemetry
 from symbotree_orchestrator.rpc_daemon import verify_rpc_daemon
 from symbotree_orchestrator.sast_scan import verify_sast_scan
@@ -213,6 +214,10 @@ SELF_OPTIMIZE_TICKETS = {"BOOTSTRAP-702"}
 #: Tickets whose apply-mode execution should fan BOOTSTRAP-703 Stage 3
 #: full self-hosting (binary emit / hot-swap / multipass e2e) concurrently.
 SELF_HOST_TICKETS = {"BOOTSTRAP-703"}
+
+#: Tickets whose apply-mode execution should fan CI-1004 release-artifact /
+#: checksum / GHCR image-tag checks concurrently.
+RELEASE_ARTIFACTS_TICKETS = {"CI-1004"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -1714,6 +1719,43 @@ async def self_host_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def release_artifacts_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan CI-1004 release-build / checksum / image-tag checks asynchronously.
+
+    Apply-mode verification concurrently awaits workflow schema, packaging
+    dry-run (`scripts/validate_release_pipeline.sh` with TAG=v0.0.1-rc1), and
+    Dockerfile/GHCR tag wiring without blocking the LangGraph event loop.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in RELEASE_ARTIFACTS_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped release-artifacts verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_release_artifacts(root)
+    execution = dict(state.get("execution") or {})
+    execution["release_artifacts"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Release artifacts {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent checks: ok={result.get('ok')} "
+                f"structural_ok={result.get('structural_ok')} "
+                f"tag={result.get('test_tag')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -1770,6 +1812,7 @@ def build_orchestrator_graph():
     graph.add_node("host_parse", host_parse_node)
     graph.add_node("self_optimize", self_optimize_node)
     graph.add_node("self_host", self_host_node)
+    graph.add_node("release_artifacts", release_artifacts_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -1815,7 +1858,8 @@ def build_orchestrator_graph():
     graph.add_edge("quant_latency_profile", "host_parse")
     graph.add_edge("host_parse", "self_optimize")
     graph.add_edge("self_optimize", "self_host")
-    graph.add_edge("self_host", "verify_ticket")
+    graph.add_edge("self_host", "release_artifacts")
+    graph.add_edge("release_artifacts", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -1870,10 +1914,10 @@ def run_orchestrator(
     `quant_translate`, QUANT-901; `quant_module`, QUANT-902;
     `quant_risk_gate`, QUANT-903; `quant_latency_profile`, QUANT-904;
     `host_parse`, BOOTSTRAP-701; `self_optimize`, BOOTSTRAP-702;
-    `self_host`, BOOTSTRAP-703) that await subprocesses without blocking the
-    event loop, so the graph must be driven via `ainvoke`. This wrapper
-    preserves the existing synchronous call signature for callers (CLI, tests)
-    that don't run their own event loop.
+    `self_host`, BOOTSTRAP-703; `release_artifacts`, CI-1004) that await
+    subprocesses without blocking the event loop, so the graph must be driven
+    via `ainvoke`. This wrapper preserves the existing synchronous call
+    signature for callers (CLI, tests) that don't run their own event loop.
     """
     return asyncio.run(
         run_orchestrator_async(

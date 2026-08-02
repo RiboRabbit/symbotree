@@ -175,6 +175,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Operate independently of the Stage 0 host compiler after activation; preserve deterministic execution parity",
         "Fan self-host build / hot-swap / e2e multi-pass checks via async LangGraph self_host nodes",
     ],
+    "CI-1004": [
+        "Complete .github/workflows/release.yml on semver tags (vX.Y.Z / v0.0.1-rc1) for Stage 3 self-hosted releases",
+        "Compile Linux x86_64 + ARM64 binaries; package archives with SHA-256; publish via softprops/action-gh-release",
+        "Build/push production Docker runtime images to ghcr.io with :latest and :vX.Y.Z; keep private-repo pull permissions",
+        "Fan release-build / checksum / image-tag checks via async LangGraph release_artifacts nodes",
+    ],
 }
 
 
