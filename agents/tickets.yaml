@@ -1452,19 +1452,37 @@ phases:
         title: Cursor-Reachable Remote MCP/API Gateway
         epic: AUTONOMY-1500
         priority: 49
-        status: pending
+        status: implemented
         paths:
           [
             crates/symbotree-daemon/,
-            scripts/,
-            docs/,
-            python/symbotree_orchestrator/symbotree_orchestrator/,
+            crates/symbotree-daemon/tests/remote_mcp.rs,
+            scripts/cursor_remote_mcp.py,
+            scripts/agent_remote_mcp_client.py,
+            scripts/soak_runtime.sh,
+            docs/project-files/05-autonomy-ops/cursor-remote-mcp.md,
+            docs/project-files/05-autonomy-ops/cursor-mcp.json.example,
+            python/symbotree_orchestrator/symbotree_orchestrator/remote_mcp.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_remote_mcp.py,
           ]
         notes: >
-          Expose CLI-1102 MCP tools beyond local UNIX socket so Cursor can
-          call Symbotree capabilities against the Actions-deployed soak
-          instance. Authenticated remote gateway, Cursor MCP config, least-
-          privilege allowlist. Depends on AUTONOMY-1501 deploy/soak.
+          AUTONOMY-1502 extends symbotreed with an authenticated TCP remote
+          MCP/API gateway (--listen HOST:PORT / SYMBOTREE_LISTEN) so Cursor
+          can reach CLI-1102 tools against the AUTONOMY-1501 soak deployment.
+          Remote sessions default to the least-privilege autonomy allowlist
+          (query_ast_node, run_sast_scan, list_* / drain telemetry); mutating
+          tools are hidden and rejected (-32003). Bearer /
+          X-Symbotree-Token auth is mandatory — unauthenticated /mcp/tools
+          and /rpc return 401. Cursor stdio bridge
+          (scripts/cursor_remote_mcp.py) + docs/example mcp.json ship the
+          configuration snippet. soak_runtime.sh attaches --listen
+          127.0.0.1:8741 and writes remote_mcp.url / cursor-mcp.json
+          artifacts. Contract tests cover auth failure, tools/list, and a
+          mocked remote client invoking query_ast_node + run_sast_scan.
+          LangGraph remote_mcp async node fans those checks without
+          blocking the event loop. Prior EPIC-000 + AUTONOMY-1501
+          invariants preserved (no AUTONOMY-1503..1506 feature work).
       - id: AUTONOMY-1503
         title: Architect Component Analysis & Capability Inventory
         epic: AUTONOMY-1500

@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "symbotree-soak": {
+      "command": "python3",
+      "args": [
+        "/absolute/path/to/symbotree/scripts/cursor_remote_mcp.py",
+        "--url",
+        "http://SOAK_HOST:8741"
+      ],
+      "env": {
+        "SYMBOTREE_RPC_TOKEN": "replace-with-soak-rpc-token"
+      }
+    }
+  }
+}

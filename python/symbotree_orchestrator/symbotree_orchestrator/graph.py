@@ -66,6 +66,7 @@ from symbotree_orchestrator.quant_risk_gate import verify_quant_risk_gate
 from symbotree_orchestrator.quant_translate import verify_quant_translate
 from symbotree_orchestrator.rank_stream import RANK_FIXTURE_FILES, rank_files_concurrently
 from symbotree_orchestrator.release_artifacts import verify_release_artifacts
+from symbotree_orchestrator.remote_mcp import verify_remote_mcp
 from symbotree_orchestrator.ring_buffer_telemetry import verify_ring_buffer_telemetry
 from symbotree_orchestrator.rpc_daemon import verify_rpc_daemon
 from symbotree_orchestrator.sast_scan import verify_sast_scan
@@ -233,6 +234,10 @@ RELEASE_ARTIFACTS_TICKETS = {"CI-1004"}
 #: Tickets whose apply-mode execution should fan AUTONOMY-1501 soak-deploy /
 #: health-probe / restart smoke checks concurrently.
 SOAK_RUNTIME_TICKETS = {"AUTONOMY-1501"}
+
+#: Tickets whose apply-mode execution should fan AUTONOMY-1502 authenticated
+#: remote MCP/API gateway contract checks concurrently.
+REMOTE_MCP_TICKETS = {"AUTONOMY-1502"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -1858,6 +1863,43 @@ async def soak_runtime_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def remote_mcp_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan AUTONOMY-1502 remote MCP/API gateway checks asynchronously.
+
+    Apply-mode verification starts `symbotreed --listen` with the autonomy
+    allowlist and fans auth-failure / tools-list / query+scan / Cursor-config
+    checks without blocking the LangGraph event loop.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in REMOTE_MCP_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped remote MCP verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_remote_mcp(root)
+    execution = dict(state.get("execution") or {})
+    execution["remote_mcp"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Remote MCP {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent checks: ok={result.get('ok')} "
+                f"listen={result.get('listen')} "
+                f"allowlist={result.get('allowlist')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -1948,6 +1990,7 @@ def build_orchestrator_graph():
     graph.add_node("self_host", self_host_node)
     graph.add_node("release_artifacts", release_artifacts_node)
     graph.add_node("soak_runtime", soak_runtime_node)
+    graph.add_node("remote_mcp", remote_mcp_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -1998,7 +2041,8 @@ def build_orchestrator_graph():
     graph.add_edge("self_optimize", "self_host")
     graph.add_edge("self_host", "release_artifacts")
     graph.add_edge("release_artifacts", "soak_runtime")
-    graph.add_edge("soak_runtime", "verify_ticket")
+    graph.add_edge("soak_runtime", "remote_mcp")
+    graph.add_edge("remote_mcp", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2054,7 +2098,8 @@ def run_orchestrator(
     `quant_risk_gate`, QUANT-903; `quant_latency_profile`, QUANT-904;
     `host_parse`, BOOTSTRAP-701; `self_optimize`, BOOTSTRAP-702;
     `self_host`, BOOTSTRAP-703; `release_artifacts`, CI-1004;
-    `soak_runtime`, AUTONOMY-1501; `catalog_closure`, EPIC-000 empty-catalog
+    `soak_runtime`, AUTONOMY-1501; `remote_mcp`, AUTONOMY-1502;
+    `catalog_closure`, EPIC-000 empty-catalog
     regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the
     existing synchronous call signature for callers (CLI, tests) that don't

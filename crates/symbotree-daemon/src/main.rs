@@ -1,40 +1,40 @@
-//! `symbotreed` — Agentic Function-Calling Schema & RPC Daemon (CLI-1102).
+//! `symbotreed` — Agentic Function-Calling Schema & RPC Daemon (CLI-1102 /
+//! AUTONOMY-1502 remote gateway).
 //!
 //! Lightweight JSON-RPC / MCP server over a token-authenticated UNIX domain
-//! socket. External LLM agents (Claude Desktop, Cursor, AutoGPT, …) connect
-//! and invoke `execute_ast_surgery`, `query_ast_node`, `run_sast_scan`, plus
-//! INSTRUMENT-601 `attach_bpftime_probes` / `list_probe_targets` /
-//! `detach_bpftime_probes`, INSTRUMENT-602 `trace_object_staleness` /
-//! `list_stale_objects`, INSTRUMENT-603 `inject_usdt_markers` /
-//! `attach_usdt_probes`, and INSTRUMENT-604 `drain_probe_telemetry` /
-//! `list_telemetry_events`.
+//! socket, with an optional authenticated TCP remote gateway for Cursor after
+//! Actions soak deploy. External LLM agents connect and invoke MCP tools
+//! under a least-privilege autonomy allowlist on the remote path.
 
 use anyhow::Context;
 use clap::Parser;
 use std::path::PathBuf;
+use symbotree_daemon::allowlist::ToolAllowlist;
 use symbotree_daemon::auth::resolve_token;
-use symbotree_daemon::server::{default_socket_path, serve_unix, DaemonConfig};
+use symbotree_daemon::server::{default_socket_path, parse_listen_addr, serve_unix, DaemonConfig};
 use tracing_subscriber::EnvFilter;
 
 #[derive(Debug, Parser)]
 #[command(
     name = "symbotreed",
-    about = "Symbotree MCP/JSON-RPC daemon (CLI-1102 / INSTRUMENT-601..604)",
-    long_about = "Expose MCP-compliant tools (execute_ast_surgery, query_ast_node, \
-run_sast_scan, attach_bpftime_probes, list_probe_targets, detach_bpftime_probes, \
-trace_object_staleness, list_stale_objects, inject_usdt_markers, attach_usdt_probes, \
-drain_probe_telemetry, list_telemetry_events) \
-over a token-authenticated UNIX domain socket. Default socket is \
-/var/run/symbotree.sock when writable; otherwise a CI/dev path under \
-$XDG_RUNTIME_DIR or $TMPDIR is used. bpftime userspace probes attach without root; \
-object-staleness tracing maps heap addresses onto AST exception paths; JIT/GC \
-targets use static USDT markers; Stage 4 / leak telemetry drains via a lock-free \
-eBPF ring buffer."
+    about = "Symbotree MCP/JSON-RPC daemon (CLI-1102 / AUTONOMY-1502)",
+    long_about = "Expose MCP-compliant tools over a token-authenticated UNIX \
+domain socket, and optionally over an authenticated TCP remote gateway \
+(--listen HOST:PORT) for Cursor against soak deployments. Remote sessions \
+default to the autonomy read-only tool allowlist (query_ast_node, \
+run_sast_scan, …). Auth uses Authorization: Bearer <token> or \
+X-Symbotree-Token; unauthenticated public exposure is refused."
 )]
 struct Cli {
     /// UNIX domain socket path (overrides SYMBOTREE_SOCK)
     #[arg(long)]
     socket: Option<PathBuf>,
+
+    /// Authenticated TCP remote gateway bind address (HOST:PORT).
+    /// Overrides SYMBOTREE_LISTEN. When set, defaults --allow-tools to
+    /// `autonomy` unless explicitly overridden.
+    #[arg(long)]
+    listen: Option<String>,
 
     /// Bearer token securing RPC access (overrides SYMBOTREE_RPC_TOKEN)
     #[arg(long)]
@@ -44,11 +44,16 @@ struct Cli {
     #[arg(long)]
     token_file: Option<PathBuf>,
 
+    /// Tool allowlist: `all`, `autonomy`, or comma-separated tool names.
+    /// Overrides SYMBOTREE_ALLOW_TOOLS. Remote listen defaults to `autonomy`.
+    #[arg(long)]
+    allow_tools: Option<String>,
+
     /// Maximum concurrent in-flight tool handlers
     #[arg(long, default_value_t = 32)]
     max_concurrent: usize,
 
-    /// Print the resolved socket path and token file, then exit
+    /// Print the resolved socket / listen / token / allowlist, then exit
     #[arg(long)]
     print_endpoints: bool,
 }
@@ -59,6 +64,40 @@ fn init_tracing() {
         .with_env_filter(filter)
         .with_target(false)
         .try_init();
+}
+
+fn resolve_listen(cli_listen: Option<String>) -> anyhow::Result<Option<std::net::SocketAddr>> {
+    let spec = cli_listen.or_else(|| {
+        std::env::var("SYMBOTREE_LISTEN")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+    });
+    match spec {
+        // Avoid `&raw`: tree-sitter-rust 0.23 misparses it as a Rust-2024
+        // raw-pointer introducer (BOOTSTRAP-701 ERROR-free host-parse).
+        Some(listen_spec) => Ok(Some(
+            parse_listen_addr(&listen_spec).map_err(anyhow::Error::msg)?,
+        )),
+        None => Ok(None),
+    }
+}
+
+fn resolve_allowlist(
+    cli_spec: Option<String>,
+    remote_enabled: bool,
+) -> anyhow::Result<ToolAllowlist> {
+    let spec = cli_spec.or_else(|| {
+        std::env::var("SYMBOTREE_ALLOW_TOOLS")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+    });
+    match spec {
+        Some(allow_spec) => ToolAllowlist::parse(&allow_spec).map_err(anyhow::Error::msg),
+        None if remote_enabled => Ok(ToolAllowlist::autonomy()),
+        None => Ok(ToolAllowlist::all()),
+    }
 }
 
 #[tokio::main]
@@ -76,6 +115,9 @@ async fn main() -> anyhow::Result<()> {
                 .map(PathBuf::from)
         })
         .unwrap_or_else(default_socket_path);
+    let listen_addr = resolve_listen(cli.listen)?;
+    let allowlist = resolve_allowlist(cli.allow_tools, listen_addr.is_some())?;
+
     let token_arg = cli.token.or_else(|| {
         std::env::var("SYMBOTREE_RPC_TOKEN")
             .ok()
@@ -97,9 +139,15 @@ async fn main() -> anyhow::Result<()> {
             "{}",
             serde_json::json!({
                 "socket": socket,
+                "listen": listen_addr.map(|a| a.to_string()),
                 "token_file": token_path,
                 "token": token.raw(),
                 "auth": "Authorization: Bearer <token>",
+                "allowlist": allowlist.names(),
+                "allowlist_restricted": allowlist.is_restricted(),
+                "rpc_path": "/rpc",
+                "tools_path": "/mcp/tools",
+                "health_path": "/health",
             })
         );
         return Ok(());
@@ -107,14 +155,18 @@ async fn main() -> anyhow::Result<()> {
 
     tracing::info!(
         socket = %socket.display(),
+        listen = ?listen_addr.map(|a| a.to_string()),
         token_file = ?token_path.as_ref().map(|p| p.display().to_string()),
+        allowlist_restricted = allowlist.is_restricted(),
         "starting symbotreed"
     );
 
     let config = DaemonConfig {
         socket_path: socket,
+        listen_addr,
         token,
         max_concurrent: cli.max_concurrent,
+        allowlist,
     };
     serve_unix(config).await
 }
