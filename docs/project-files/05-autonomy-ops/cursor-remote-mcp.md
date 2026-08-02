@@ -38,7 +38,7 @@ allowlist so the soak deployment is Cursor-reachable on the runner host.
 ## Least-privilege autonomy allowlist
 
 When `--listen` is set and `--allow-tools` is omitted, the daemon defaults to
-the **autonomy** preset (read-only analysis):
+the **autonomy** preset (analysis + queue + closed-loop sandbox promote):
 
 - `query_ast_node`
 - `run_sast_scan`
@@ -46,6 +46,9 @@ the **autonomy** preset (read-only analysis):
 - `list_stale_objects`
 - `list_telemetry_events`
 - `drain_probe_telemetry`
+- `list_heal_queue` / `ingest_heal_queue` (AUTONOMY-1504; queue JSON only)
+- `run_closed_loop` / `list_promote_status` (AUTONOMY-1506; dry-run default;
+  apply writes sandbox PR artifacts only — never force-pushes `main`)
 
 Mutating tools (`execute_ast_surgery`, probe attach/detach, USDT inject) are
 hidden from `tools/list` and rejected on call with JSON-RPC `-32003`.
@@ -108,12 +111,18 @@ Present either:
 
 Tokens are compared via constant-time domain-separated digests (CLI-1102).
 
+## Closed-loop promote (AUTONOMY-1506)
+
+See [`closed-loop-promote.md`](./closed-loop-promote.md) for the dress
+rehearsal: Cursor drives analyze → queue → heal via this gateway, then
+`run_closed_loop` promotes through branch/PR/CI only (dry-run plan or apply
+sandbox; rollback on regression; never silent `main` mutation).
+
 ## Out of scope
 
-- AUTONOMY-1504 heal queue
-- AUTONOMY-1505 surgical heal/optimize loop
-- AUTONOMY-1506 closed-loop Cursor promote
 - Public unauthenticated exposure
+- Unattended force-push to `main`
+- Disabling Z3/BMC/decoder gates
 
 See also: `symbotree architect-inventory` (AUTONOMY-1503) for the
 machine-readable capability + risk inventory over first-party crates.

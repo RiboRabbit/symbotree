@@ -18,13 +18,16 @@
 //!
 //! AUTONOMY-1504 exposes durable self-heal queue query / ingest
 //! (`list_heal_queue` / `ingest_heal_queue`).
+//!
+//! AUTONOMY-1506 exposes closed-loop promote
+//! (`run_closed_loop` / `list_promote_status`).
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use symbotree_bootstrap::{
-    default_queue_path, load_heal_queue, run_heal_queue_ingest, HealClass, HealIngestPaths,
-    HealQueueOptions,
+    default_queue_path, load_heal_queue, load_promote_status, run_closed_loop,
+    run_heal_queue_ingest, ClosedLoopOptions, HealClass, HealIngestPaths, HealQueueOptions,
 };
 use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{mask_source, Language, NodeHash, SurgeryIntent, SurgeryOp};
@@ -219,6 +222,46 @@ pub struct IngestHealQueueRequest {
     pub test_report: Option<String>,
     #[serde(default = "default_true")]
     pub persist: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct RunClosedLoopRequest {
+    #[serde(default = "default_root")]
+    pub root: String,
+    #[serde(default)]
+    pub queue: Option<String>,
+    #[serde(default)]
+    pub demo: bool,
+    #[serde(default = "default_true")]
+    pub dry_run: bool,
+    #[serde(default)]
+    pub apply: bool,
+    #[serde(default)]
+    pub skip_heal: bool,
+    #[serde(default)]
+    pub force_regression: bool,
+    #[serde(default = "default_true")]
+    pub overseer_hooks: bool,
+    #[serde(default)]
+    pub artifact_dir: Option<String>,
+    #[serde(default)]
+    pub sandbox_dir: Option<String>,
+    #[serde(default = "default_branch_prefix")]
+    pub branch_prefix: String,
+    #[serde(default = "default_true")]
+    pub persist_status: bool,
+}
+
+fn default_branch_prefix() -> String {
+    "autonomy/heal".into()
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct ListPromoteStatusRequest {
+    #[serde(default = "default_root")]
+    pub root: String,
+    #[serde(default)]
+    pub status: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1079,6 +1122,79 @@ pub fn ingest_heal_queue(req: IngestHealQueueRequest) -> Result<Value, PlatformE
     }))
 }
 
+/// AUTONOMY-1506: Cursor-driven closed-loop analyze→queue→heal→verify→promote.
+pub fn run_closed_loop_tool(req: RunClosedLoopRequest) -> Result<Value, PlatformError> {
+    let root = PathBuf::from(if req.root.trim().is_empty() {
+        "."
+    } else {
+        req.root.trim()
+    })
+    .canonicalize()
+    .unwrap_or_else(|_| {
+        PathBuf::from(if req.root.trim().is_empty() {
+            "."
+        } else {
+            req.root.trim()
+        })
+    });
+    let apply = req.apply;
+    let options = ClosedLoopOptions {
+        dry_run: if apply { false } else { req.dry_run },
+        apply,
+        demo: req.demo,
+        queue: req.queue.map(PathBuf::from),
+        artifact_dir: req.artifact_dir.map(PathBuf::from),
+        sandbox_dir: req.sandbox_dir.map(PathBuf::from),
+        branch_prefix: if req.branch_prefix.trim().is_empty() {
+            "autonomy/heal".into()
+        } else {
+            req.branch_prefix
+        },
+        skip_heal: req.skip_heal,
+        force_regression: req.force_regression,
+        overseer_hooks: req.overseer_hooks,
+        persist_status: req.persist_status,
+    };
+    let mut cache = AstCache::open_in_memory()?;
+    let report = run_closed_loop(&root, &mut cache, &options)?;
+    Ok(json!({
+        "ok": report.ok,
+        "tool": "run_closed_loop",
+        "mode": report.mode,
+        "rolled_back": report.rolled_back,
+        "main_untouched": report.main_untouched,
+        "force_push_main": report.force_push_main,
+        "branch": report.plan.branch,
+        "pr_artifact_path": report.pr_artifact_path,
+        "sandbox_path": report.sandbox_path,
+        "status_path": report.status_path,
+        "overseer_artifact": report.overseer_artifact,
+        "detail": report.detail,
+        "report": report,
+    }))
+}
+
+/// AUTONOMY-1506: query durable promote status (read-only).
+pub fn list_promote_status(req: ListPromoteStatusRequest) -> Result<Value, PlatformError> {
+    let root = PathBuf::from(if req.root.trim().is_empty() {
+        "."
+    } else {
+        req.root.trim()
+    });
+    let status_path = req
+        .status
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    let status = load_promote_status(&root, status_path.as_deref())?;
+    Ok(json!({
+        "ok": true,
+        "tool": "list_promote_status",
+        "status": status,
+    }))
+}
+
 /// Dispatch an MCP tool name + JSON arguments (stateless CLI-1101 tools).
 pub fn dispatch_tool(name: &str, arguments: Value) -> Result<Value, PlatformError> {
     dispatch_tool_with_probes(name, arguments, None)
@@ -1170,6 +1286,14 @@ pub fn dispatch_tool_with_probes(
         "ingest_heal_queue" => {
             let req: IngestHealQueueRequest = serde_json::from_value(arguments)?;
             ingest_heal_queue(req)
+        }
+        "run_closed_loop" => {
+            let req: RunClosedLoopRequest = serde_json::from_value(arguments)?;
+            run_closed_loop_tool(req)
+        }
+        "list_promote_status" => {
+            let req: ListPromoteStatusRequest = serde_json::from_value(arguments)?;
+            list_promote_status(req)
         }
         other => Err(PlatformError::msg(format!("unknown tool: {other}"))),
     }

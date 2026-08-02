@@ -1,0 +1,920 @@
+//! AUTONOMY-1506: Closed-Loop Autonomy — Cursor Agent, Verify & Promote.
+//!
+//! Wires AUTONOMY-1502 remote MCP / Cursor drive of analysis → queue → heal
+//! against the AUTONOMY-1501 soak deployment, then promotes healed Shadow Graph
+//! artifacts via branch + PR + CI gates only. Never silently mutates `main`.
+//! Dry-run emits a plan only; apply mode writes PR artifacts into a sandbox
+//! fork/branch directory without force-pushing `main`. Regression rolls back
+//! the sandbox cleanly. Optional OVERSEER-style compliance hooks emit
+//! consumable artifacts without replacing OVERSEER-1401/1402.
+
+use crate::heal_queue::{default_queue_path, load_heal_queue, HealQueue};
+use crate::self_heal::{
+    assert_self_heal_dod, build_self_heal_dod_queue, run_self_heal_queue, SelfHealOptions,
+    SelfHealReport, DEFAULT_SELF_HEAL_ARTIFACT_DIR,
+};
+use anyhow::{bail, Context, Result};
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+use symbotree_cache::AstCache;
+
+/// Ticket identifier stamped into closed-loop reports.
+pub const CLOSED_LOOP_TICKET: &str = "AUTONOMY-1506";
+
+/// Default sandbox directory for promote PR artifacts (never the live tree).
+pub const DEFAULT_SANDBOX_DIR: &str = ".symbotree/closed-loop-sandbox";
+
+/// Durable promote-status JSON consulted by MCP `list_promote_status`.
+pub const DEFAULT_PROMOTE_STATUS_PATH: &str = ".symbotree/promote-status.json";
+
+/// Required CI gate names that must block merge on regression.
+pub const REQUIRED_CI_GATES: &[&str] = &["fmt", "clippy", "test", "sast"];
+
+/// Closed-loop mode / promotion controls.
+#[derive(Debug, Clone)]
+pub struct ClosedLoopOptions {
+    /// Plan-only: no sandbox branch materialization (default true).
+    pub dry_run: bool,
+    /// Materialize PR artifacts in a sandbox fork/branch (default false).
+    pub apply: bool,
+    /// Build the AUTONOMY-1505 DoD queue and run shadow heal as part of the loop.
+    pub demo: bool,
+    /// Durable heal-queue JSON path.
+    pub queue: Option<PathBuf>,
+    /// Self-heal artifact directory (Shadow Graph outputs).
+    pub artifact_dir: Option<PathBuf>,
+    /// Sandbox directory for promote artifacts (never `main`).
+    pub sandbox_dir: Option<PathBuf>,
+    /// Branch name prefix for heal PRs (`autonomy/heal-<item>`).
+    pub branch_prefix: String,
+    /// Skip the heal stage and reuse existing queue / artifacts.
+    pub skip_heal: bool,
+    /// Simulate a CI regression so apply-mode exercises clean rollback.
+    pub force_regression: bool,
+    /// Emit optional OVERSEER-style compliance hook artifacts.
+    pub overseer_hooks: bool,
+    /// Persist promote-status JSON after the run.
+    pub persist_status: bool,
+}
+
+impl Default for ClosedLoopOptions {
+    fn default() -> Self {
+        Self {
+            dry_run: true,
+            apply: false,
+            demo: false,
+            queue: None,
+            artifact_dir: None,
+            sandbox_dir: None,
+            branch_prefix: "autonomy/heal".into(),
+            skip_heal: false,
+            force_regression: false,
+            overseer_hooks: true,
+            persist_status: true,
+        }
+    }
+}
+
+/// Mapping from a Shadow Graph heal artifact onto a relative source path.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ArtifactMapping {
+    pub item_id: String,
+    pub source_path: String,
+    pub artifact_path: String,
+}
+
+/// Promotion plan produced in both dry-run and apply modes.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct PromotePlan {
+    pub branch: String,
+    pub base: String,
+    pub pr_title: String,
+    pub pr_body: String,
+    pub artifact_mappings: Vec<ArtifactMapping>,
+    pub ci_gates: Vec<String>,
+    /// Always false — unattended force-push to main is out of scope.
+    pub force_push_main: bool,
+}
+
+/// Per-stage report for analyze → queue → heal → verify → promote [/rollback].
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ClosedLoopStageReport {
+    pub name: String,
+    pub ok: bool,
+    pub skipped: bool,
+    pub detail: String,
+}
+
+/// Aggregate AUTONOMY-1506 closed-loop report.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ClosedLoopReport {
+    pub ticket: String,
+    pub mode: String,
+    pub stages: Vec<ClosedLoopStageReport>,
+    pub plan: PromotePlan,
+    pub heal: Option<SelfHealReport>,
+    pub sandbox_path: Option<String>,
+    pub pr_artifact_path: Option<String>,
+    pub status_path: Option<String>,
+    pub overseer_artifact: Option<String>,
+    pub rolled_back: bool,
+    pub main_untouched: bool,
+    pub force_push_main: bool,
+    pub ok: bool,
+    pub detail: String,
+}
+
+/// Persistable promote status for MCP `list_promote_status`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PromoteStatus {
+    pub ticket: String,
+    pub mode: String,
+    pub branch: String,
+    pub ok: bool,
+    pub rolled_back: bool,
+    pub main_untouched: bool,
+    pub force_push_main: bool,
+    pub pr_artifact_path: Option<String>,
+    pub sandbox_path: Option<String>,
+    pub detail: String,
+}
+
+fn default_sandbox_dir(root: &Path) -> PathBuf {
+    root.join(DEFAULT_SANDBOX_DIR)
+}
+
+fn default_status_path(root: &Path) -> PathBuf {
+    root.join(DEFAULT_PROMOTE_STATUS_PATH)
+}
+
+fn resolve_queue(root: &Path, options: &ClosedLoopOptions) -> PathBuf {
+    options
+        .queue
+        .clone()
+        .unwrap_or_else(|| default_queue_path(root))
+}
+
+fn resolve_artifact_dir(root: &Path, options: &ClosedLoopOptions) -> PathBuf {
+    options
+        .artifact_dir
+        .clone()
+        .unwrap_or_else(|| root.join(DEFAULT_SELF_HEAL_ARTIFACT_DIR))
+}
+
+fn resolve_sandbox_dir(root: &Path, options: &ClosedLoopOptions) -> PathBuf {
+    options
+        .sandbox_dir
+        .clone()
+        .unwrap_or_else(|| default_sandbox_dir(root))
+}
+
+/// Structural check that CI / SAST / soak promotion gates exist.
+pub fn check_ci_gate_surface(root: &Path) -> Result<Vec<String>> {
+    let ci = root.join(".github/workflows/ci.yml");
+    let sast = root.join(".github/workflows/sast-scan.yml");
+    let soak = root.join(".github/workflows/soak-deploy.yml");
+    if !ci.is_file() {
+        bail!("missing CI workflow: {}", ci.display());
+    }
+    if !sast.is_file() {
+        bail!("missing SAST workflow: {}", sast.display());
+    }
+    if !soak.is_file() {
+        bail!("missing soak-deploy workflow: {}", soak.display());
+    }
+    let ci_text = fs::read_to_string(&ci).with_context(|| format!("reading {}", ci.display()))?;
+    let sast_text =
+        fs::read_to_string(&sast).with_context(|| format!("reading {}", sast.display()))?;
+    let mut present = Vec::new();
+    for gate in REQUIRED_CI_GATES {
+        let ok = match *gate {
+            "fmt" => ci_text.contains("cargo fmt") || ci_text.contains("Format"),
+            "clippy" => ci_text.contains("clippy"),
+            "test" => ci_text.contains("cargo test"),
+            "sast" => {
+                sast_text.contains("SAST")
+                    || sast_text.contains("sast")
+                    || sast_text.contains("SARIF")
+            }
+            _ => false,
+        };
+        if !ok {
+            bail!("CI gate surface missing required gate: {gate}");
+        }
+        present.push((*gate).to_string());
+    }
+    Ok(present)
+}
+
+fn stage(name: &str, ok: bool, skipped: bool, detail: impl Into<String>) -> ClosedLoopStageReport {
+    ClosedLoopStageReport {
+        name: name.into(),
+        ok,
+        skipped,
+        detail: detail.into(),
+    }
+}
+
+fn branch_for(prefix: &str, item_id: &str) -> String {
+    let safe: String = item_id
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    format!("{prefix}-{safe}")
+}
+
+fn build_plan(
+    options: &ClosedLoopOptions,
+    mappings: &[ArtifactMapping],
+    ci_gates: &[String],
+) -> PromotePlan {
+    let primary = mappings
+        .first()
+        .map(|m| m.item_id.as_str())
+        .unwrap_or("none");
+    let branch = branch_for(&options.branch_prefix, primary);
+    let paths: Vec<&str> = mappings.iter().map(|m| m.source_path.as_str()).collect();
+    let pr_title = format!("fix(AUTONOMY-1506): heal {primary}");
+    let pr_body = format!(
+        "## Closed-loop heal promotion (AUTONOMY-1506)\n\n\
+         Cursor-driven analyze → queue → heal against the soak deployment.\n\n\
+         ### Artifacts\n{}\n\n\
+         ### CI gates (must pass; block merge on regression)\n{}\n\n\
+         ### Safety\n\
+         - No silent `main` mutations\n\
+         - No force-push to `main`\n\
+         - Rollback on regression\n\
+         - Optional OVERSEER compliance hooks emit side artifacts only\n",
+        if paths.is_empty() {
+            "- _(none)_".into()
+        } else {
+            paths
+                .iter()
+                .map(|p| format!("- `{p}`"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        },
+        ci_gates
+            .iter()
+            .map(|g| format!("- [ ] `{g}`"))
+            .collect::<Vec<_>>()
+            .join("\n"),
+    );
+    PromotePlan {
+        branch,
+        base: "main".into(),
+        pr_title,
+        pr_body,
+        artifact_mappings: mappings.to_vec(),
+        ci_gates: ci_gates.to_vec(),
+        force_push_main: false,
+    }
+}
+
+fn mappings_from_heal(heal: &SelfHealReport) -> Vec<ArtifactMapping> {
+    heal.items
+        .iter()
+        .filter_map(|item| {
+            let artifact = item.artifact_path.as_ref()?;
+            let source = item.path.as_ref()?;
+            if !(item.healed || item.optimized) {
+                return None;
+            }
+            Some(ArtifactMapping {
+                item_id: item.item_id.clone(),
+                source_path: source.clone(),
+                artifact_path: artifact.clone(),
+            })
+        })
+        .collect()
+}
+
+/// Assert durable main / fixture sources remain byte-identical to `before`.
+fn assert_main_untouched(root: &Path, watched: &[(PathBuf, Vec<u8>)]) -> Result<bool> {
+    for (path, before) in watched {
+        if !path.is_file() {
+            continue;
+        }
+        let after = fs::read(path).with_context(|| format!("re-reading {}", path.display()))?;
+        if after != *before {
+            bail!(
+                "durable path mutated outside sandbox: {} (repo root {})",
+                path.display(),
+                root.display()
+            );
+        }
+    }
+    Ok(true)
+}
+
+fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .with_context(|| format!("creating parent {}", parent.display()))?;
+    }
+    let body = serde_json::to_string_pretty(value).context("serializing JSON")?;
+    fs::write(path, format!("{body}\n")).with_context(|| format!("writing {}", path.display()))?;
+    Ok(())
+}
+
+/// Materialize sandbox PR artifacts from healed Shadow Graph outputs.
+///
+/// Copies heal artifacts into `sandbox/branches/<branch>/` under their relative
+/// source paths, writes `PR_METADATA.json`, and never touches the live tree.
+fn materialize_sandbox(
+    root: &Path,
+    sandbox: &Path,
+    plan: &PromotePlan,
+    force_regression: bool,
+) -> Result<(PathBuf, PathBuf, bool)> {
+    let branch_dir = sandbox.join("branches").join(&plan.branch);
+    if branch_dir.exists() {
+        fs::remove_dir_all(&branch_dir)
+            .with_context(|| format!("clearing prior sandbox {}", branch_dir.display()))?;
+    }
+    fs::create_dir_all(&branch_dir)
+        .with_context(|| format!("creating sandbox branch {}", branch_dir.display()))?;
+
+    for mapping in &plan.artifact_mappings {
+        let src = PathBuf::from(&mapping.artifact_path);
+        let src = if src.is_absolute() {
+            src
+        } else {
+            root.join(&src)
+        };
+        if !src.is_file() {
+            bail!("heal artifact missing for promote: {}", src.display());
+        }
+        let dest = branch_dir.join(&mapping.source_path);
+        if let Some(parent) = dest.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::copy(&src, &dest).with_context(|| {
+            format!(
+                "copying heal artifact {} → {}",
+                src.display(),
+                dest.display()
+            )
+        })?;
+    }
+
+    let pr_meta = branch_dir.join("PR_METADATA.json");
+    let meta = serde_json::json!({
+        "ticket": CLOSED_LOOP_TICKET,
+        "branch": plan.branch,
+        "base": plan.base,
+        "title": plan.pr_title,
+        "body": plan.pr_body,
+        "ci_gates": plan.ci_gates,
+        "force_push_main": false,
+        "artifact_mappings": plan.artifact_mappings,
+        "merge_blocked_on_regression": true,
+    });
+    write_json(&pr_meta, &meta)?;
+
+    // Simulated CI gate results for the sandbox dress rehearsal.
+    let mut gate_results = serde_json::Map::new();
+    let mut all_green = true;
+    for gate in &plan.ci_gates {
+        let pass = !(force_regression && (gate == "test" || gate == "sast"));
+        if !pass {
+            all_green = false;
+        }
+        gate_results.insert(gate.clone(), serde_json::json!(pass));
+    }
+    let ci_path = branch_dir.join("CI_GATES.json");
+    write_json(
+        &ci_path,
+        &serde_json::json!({
+            "ok": all_green,
+            "gates": gate_results,
+            "force_regression": force_regression,
+            "block_merge_on_regression": true,
+        }),
+    )?;
+
+    Ok((branch_dir, pr_meta, all_green))
+}
+
+/// Roll back a sandbox branch after CI regression (delete branch dir cleanly).
+fn rollback_sandbox(branch_dir: &Path) -> Result<()> {
+    if branch_dir.exists() {
+        fs::remove_dir_all(branch_dir)
+            .with_context(|| format!("rollback remove {}", branch_dir.display()))?;
+    }
+    Ok(())
+}
+
+fn emit_overseer_hook(sandbox: &Path, plan: &PromotePlan, report_ok: bool) -> Result<PathBuf> {
+    let path = sandbox.join("overseer").join("compliance-hook.json");
+    write_json(
+        &path,
+        &serde_json::json!({
+            "ticket": CLOSED_LOOP_TICKET,
+            "kind": "OVERSEER_COMPLIANCE_HOOK",
+            "consumes": [
+                "architect_inventory",
+                "sast_sarif",
+                "heal_queue",
+                "closed_loop_promote"
+            ],
+            "branch": plan.branch,
+            "ci_gates": plan.ci_gates,
+            "promote_ok": report_ok,
+            "note": "Optional AUTONOMY-1506 hook for OVERSEER-1401/1402 consumers; \
+                     does not replace OVERSEER audit tickets."
+        }),
+    )?;
+    Ok(path)
+}
+
+/// Run the AUTONOMY-1506 closed loop (analyze → queue → heal → verify → promote).
+pub fn run_closed_loop(
+    root: &Path,
+    cache: &mut AstCache,
+    options: &ClosedLoopOptions,
+) -> Result<ClosedLoopReport> {
+    if options.apply && options.dry_run {
+        // Explicit apply wins: caller asked for sandbox materialization.
+    }
+    let mode = if options.apply {
+        "apply-sandbox"
+    } else {
+        "dry-run"
+    };
+
+    let queue_path = resolve_queue(root, options);
+    let artifact_dir = resolve_artifact_dir(root, options);
+    let sandbox_dir = resolve_sandbox_dir(root, options);
+    let status_path = default_status_path(root);
+
+    let watched_paths = [
+        root.join("samples/heal-queue/poisoned_bug.c"),
+        root.join("samples/heal-queue/known_bug.rs"),
+        root.join("samples/bootstrap/inefficient_sort_parser.cpp"),
+    ];
+    let watched: Vec<(PathBuf, Vec<u8>)> = watched_paths
+        .iter()
+        .filter(|p| p.is_file())
+        .map(|p| (p.clone(), fs::read(p).unwrap_or_default()))
+        .collect();
+
+    let mut stages = Vec::new();
+
+    // --- analyze ---
+    let ci_gates = match check_ci_gate_surface(root) {
+        Ok(gates) => {
+            stages.push(stage(
+                "analyze",
+                true,
+                false,
+                format!(
+                    "CI/SAST/soak gate surface present ({}); Cursor MCP drives analyze→queue→heal",
+                    gates.join(",")
+                ),
+            ));
+            gates
+        }
+        Err(err) => {
+            stages.push(stage("analyze", false, false, err.to_string()));
+            let report = ClosedLoopReport {
+                ticket: CLOSED_LOOP_TICKET.into(),
+                mode: mode.into(),
+                stages,
+                plan: PromotePlan {
+                    branch: format!("{}-blocked", options.branch_prefix),
+                    base: "main".into(),
+                    pr_title: "blocked".into(),
+                    pr_body: String::new(),
+                    artifact_mappings: vec![],
+                    ci_gates: vec![],
+                    force_push_main: false,
+                },
+                heal: None,
+                sandbox_path: None,
+                pr_artifact_path: None,
+                status_path: None,
+                overseer_artifact: None,
+                rolled_back: false,
+                main_untouched: true,
+                force_push_main: false,
+                ok: false,
+                detail: err.to_string(),
+            };
+            return Ok(report);
+        }
+    };
+
+    // --- queue ---
+    let queue: HealQueue = if options.demo {
+        match build_self_heal_dod_queue(root, &queue_path) {
+            Ok(q) => {
+                stages.push(stage(
+                    "queue",
+                    true,
+                    false,
+                    format!(
+                        "demo DoD queue built ({} items) at {}",
+                        q.items.len(),
+                        queue_path.display()
+                    ),
+                ));
+                q
+            }
+            Err(err) => {
+                stages.push(stage("queue", false, false, err.to_string()));
+                return Ok(fail_report(
+                    mode,
+                    stages,
+                    options,
+                    &ci_gates,
+                    None,
+                    err.to_string(),
+                ));
+            }
+        }
+    } else {
+        match load_heal_queue(&queue_path) {
+            Ok(q) if !q.items.is_empty() => {
+                stages.push(stage(
+                    "queue",
+                    true,
+                    false,
+                    format!(
+                        "loaded heal queue ({} items) from {}",
+                        q.items.len(),
+                        queue_path.display()
+                    ),
+                ));
+                q
+            }
+            Ok(_) => {
+                let detail = format!("heal queue empty: {}", queue_path.display());
+                stages.push(stage("queue", false, false, detail.clone()));
+                return Ok(fail_report(mode, stages, options, &ci_gates, None, detail));
+            }
+            Err(err) => {
+                stages.push(stage("queue", false, false, err.to_string()));
+                return Ok(fail_report(
+                    mode,
+                    stages,
+                    options,
+                    &ci_gates,
+                    None,
+                    err.to_string(),
+                ));
+            }
+        }
+    };
+    let _ = queue;
+
+    // --- heal ---
+    let heal_report = if options.skip_heal {
+        stages.push(stage(
+            "heal",
+            true,
+            true,
+            "skip_heal=true; using existing heal artifacts / mappings",
+        ));
+        None
+    } else {
+        let heal_opts = SelfHealOptions {
+            shadow_only: true,
+            commit_durable: false,
+            commit_cache: false,
+            artifact_dir: Some(artifact_dir.clone()),
+            persist_queue: true,
+            ..SelfHealOptions::default()
+        };
+        match run_self_heal_queue(root, &queue_path, cache, &heal_opts) {
+            Ok(report) => {
+                let ok = report.ok && report.durable_main_untouched && report.shadow_only;
+                stages.push(stage(
+                    "heal",
+                    ok,
+                    false,
+                    format!(
+                        "shadow heal healed={} optimized={} rolled_back={} durable_untouched={}",
+                        report.healed,
+                        report.optimized,
+                        report.rolled_back,
+                        report.durable_main_untouched
+                    ),
+                ));
+                if !ok {
+                    return Ok(fail_report(
+                        mode,
+                        stages,
+                        options,
+                        &ci_gates,
+                        Some(report),
+                        "shadow heal failed or touched durable main".into(),
+                    ));
+                }
+                Some(report)
+            }
+            Err(err) => {
+                stages.push(stage("heal", false, false, err.to_string()));
+                return Ok(fail_report(
+                    mode,
+                    stages,
+                    options,
+                    &ci_gates,
+                    None,
+                    err.to_string(),
+                ));
+            }
+        }
+    };
+
+    let mappings = heal_report
+        .as_ref()
+        .map(mappings_from_heal)
+        .unwrap_or_default();
+    let plan = build_plan(options, &mappings, &ci_gates);
+
+    // --- verify ---
+    let verify_ok = !mappings.is_empty()
+        || options.skip_heal
+        || heal_report
+            .as_ref()
+            .map(|h| h.healed + h.optimized + h.noop_halt > 0)
+            .unwrap_or(false);
+    if verify_ok {
+        stages.push(stage(
+            "verify",
+            true,
+            false,
+            format!(
+                "promotion candidate ready; CI gates {:?}; mappings={}",
+                ci_gates,
+                mappings.len()
+            ),
+        ));
+    } else {
+        stages.push(stage(
+            "verify",
+            false,
+            false,
+            "no heal/optimize artifacts available for promotion",
+        ));
+        return Ok(fail_report(
+            mode,
+            stages,
+            options,
+            &ci_gates,
+            heal_report,
+            "verify failed: nothing to promote".into(),
+        ));
+    }
+
+    // --- promote / rollback ---
+    fs::create_dir_all(&sandbox_dir)
+        .with_context(|| format!("creating sandbox {}", sandbox_dir.display()))?;
+
+    let mut rolled_back = false;
+    let mut sandbox_path = Some(sandbox_dir.display().to_string());
+    let mut pr_artifact_path = None;
+    let mut promote_ok = true;
+    let promote_detail;
+
+    if options.apply {
+        match materialize_sandbox(root, &sandbox_dir, &plan, options.force_regression) {
+            Ok((branch_dir, pr_meta, ci_green)) => {
+                if ci_green {
+                    promote_detail = format!(
+                        "sandbox PR artifacts at {} (branch={}, base=main, force_push_main=false)",
+                        pr_meta.display(),
+                        plan.branch
+                    );
+                    pr_artifact_path = Some(pr_meta.display().to_string());
+                    sandbox_path = Some(branch_dir.display().to_string());
+                    stages.push(stage("promote", true, false, promote_detail.clone()));
+                } else {
+                    rollback_sandbox(&branch_dir)?;
+                    rolled_back = true;
+                    promote_ok = false;
+                    promote_detail = format!(
+                        "CI regression on sandbox branch {}; rolled back cleanly (main untouched)",
+                        plan.branch
+                    );
+                    stages.push(stage(
+                        "promote",
+                        false,
+                        false,
+                        "CI regression blocked merge",
+                    ));
+                    stages.push(stage("rollback", true, false, promote_detail.clone()));
+                    pr_artifact_path = None;
+                    sandbox_path = Some(sandbox_dir.display().to_string());
+                }
+            }
+            Err(err) => {
+                promote_ok = false;
+                promote_detail = err.to_string();
+                stages.push(stage("promote", false, false, promote_detail.clone()));
+            }
+        }
+    } else {
+        // Dry-run: write plan-only artifact; do not materialize branch copies.
+        let plan_path = sandbox_dir.join("plan.json");
+        write_json(
+            &plan_path,
+            &serde_json::json!({
+                "ticket": CLOSED_LOOP_TICKET,
+                "mode": "dry-run",
+                "plan": plan,
+                "force_push_main": false,
+                "note": "Plan only — no sandbox branch materialization; no main mutation.",
+            }),
+        )?;
+        pr_artifact_path = Some(plan_path.display().to_string());
+        promote_detail = format!(
+            "dry-run plan written to {} (branch={}, no PR materialization)",
+            plan_path.display(),
+            plan.branch
+        );
+        stages.push(stage("promote", true, false, promote_detail.clone()));
+    }
+
+    let main_untouched = assert_main_untouched(root, &watched)?;
+
+    let overseer_artifact = if options.overseer_hooks {
+        match emit_overseer_hook(&sandbox_dir, &plan, promote_ok && main_untouched) {
+            Ok(path) => Some(path.display().to_string()),
+            Err(err) => {
+                stages.push(stage(
+                    "overseer_hook",
+                    false,
+                    false,
+                    format!("optional OVERSEER hook failed: {err}"),
+                ));
+                None
+            }
+        }
+    } else {
+        None
+    };
+
+    let ok = stages.iter().all(|s| s.skipped || s.ok)
+        && promote_ok
+        && main_untouched
+        && !plan.force_push_main
+        && (!options.force_regression || rolled_back);
+
+    // When force_regression is requested, success means rollback succeeded.
+    let ok = if options.apply && options.force_regression {
+        rolled_back && main_untouched && !plan.force_push_main
+    } else {
+        ok
+    };
+
+    let detail = if ok {
+        format!(
+            "AUTONOMY-1506 {mode} ok; main_untouched={main_untouched}; \
+             force_push_main=false; rolled_back={rolled_back}; {promote_detail}"
+        )
+    } else {
+        format!("AUTONOMY-1506 {mode} failed; rolled_back={rolled_back}; {promote_detail}")
+    };
+
+    let report = ClosedLoopReport {
+        ticket: CLOSED_LOOP_TICKET.into(),
+        mode: mode.into(),
+        stages,
+        plan: plan.clone(),
+        heal: heal_report,
+        sandbox_path,
+        pr_artifact_path,
+        status_path: Some(status_path.display().to_string()),
+        overseer_artifact,
+        rolled_back,
+        main_untouched,
+        force_push_main: false,
+        ok,
+        detail,
+    };
+
+    if options.persist_status {
+        let status = PromoteStatus {
+            ticket: CLOSED_LOOP_TICKET.into(),
+            mode: report.mode.clone(),
+            branch: report.plan.branch.clone(),
+            ok: report.ok,
+            rolled_back: report.rolled_back,
+            main_untouched: report.main_untouched,
+            force_push_main: false,
+            pr_artifact_path: report.pr_artifact_path.clone(),
+            sandbox_path: report.sandbox_path.clone(),
+            detail: report.detail.clone(),
+        };
+        write_json(&status_path, &status)?;
+    }
+
+    Ok(report)
+}
+
+fn fail_report(
+    mode: &str,
+    stages: Vec<ClosedLoopStageReport>,
+    options: &ClosedLoopOptions,
+    ci_gates: &[String],
+    heal: Option<SelfHealReport>,
+    detail: String,
+) -> ClosedLoopReport {
+    let mappings = heal.as_ref().map(mappings_from_heal).unwrap_or_default();
+    let plan = build_plan(options, &mappings, ci_gates);
+    ClosedLoopReport {
+        ticket: CLOSED_LOOP_TICKET.into(),
+        mode: mode.into(),
+        stages,
+        plan,
+        heal,
+        sandbox_path: None,
+        pr_artifact_path: None,
+        status_path: None,
+        overseer_artifact: None,
+        rolled_back: false,
+        main_untouched: true,
+        force_push_main: false,
+        ok: false,
+        detail,
+    }
+}
+
+/// Load the durable promote-status JSON (MCP `list_promote_status`).
+pub fn load_promote_status(root: &Path, path: Option<&Path>) -> Result<PromoteStatus> {
+    let status_path = path
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| default_status_path(root));
+    if !status_path.is_file() {
+        bail!("promote status not found: {}", status_path.display());
+    }
+    let text = fs::read_to_string(&status_path)
+        .with_context(|| format!("reading {}", status_path.display()))?;
+    let status: PromoteStatus = serde_json::from_str(&text)
+        .with_context(|| format!("parsing {}", status_path.display()))?;
+    Ok(status)
+}
+
+/// Assert AUTONOMY-1506 DoD for a closed-loop report.
+pub fn assert_closed_loop_dod(report: &ClosedLoopReport) -> Result<()> {
+    if report.ticket != CLOSED_LOOP_TICKET {
+        bail!("unexpected ticket stamp: {}", report.ticket);
+    }
+    if report.force_push_main {
+        bail!("force_push_main must always be false");
+    }
+    if !report.main_untouched {
+        bail!("durable main must remain untouched");
+    }
+    if !report.ok {
+        bail!("closed-loop report not ok: {}", report.detail);
+    }
+    let names: Vec<&str> = report.stages.iter().map(|s| s.name.as_str()).collect();
+    for required in ["analyze", "queue", "heal", "verify", "promote"] {
+        if !names.contains(&required) {
+            bail!("missing closed-loop stage: {required}");
+        }
+    }
+    if report.mode == "dry-run" {
+        if report.pr_artifact_path.is_none() {
+            bail!("dry-run must emit a plan artifact");
+        }
+        if report.rolled_back {
+            bail!("dry-run must not roll back");
+        }
+    }
+    if report.mode == "apply-sandbox" {
+        if report.rolled_back {
+            // Regression dress rehearsal: rollback path is the success case.
+            if !names.contains(&"rollback") {
+                bail!("apply regression path must record a rollback stage");
+            }
+        } else if report.pr_artifact_path.is_none() {
+            bail!("apply mode must emit PR_METADATA.json when CI is green");
+        }
+    }
+    if let Some(heal) = &report.heal {
+        // When heal ran as part of the demo loop, enforce 1505 DoD too.
+        if heal.item_count > 0 && !heal.shadow_only {
+            bail!("heal stage must remain shadow_only during closed-loop");
+        }
+        if heal.healed + heal.optimized > 0 {
+            assert_self_heal_dod(heal).context("embedded self-heal DoD")?;
+        }
+    }
+    for gate in REQUIRED_CI_GATES {
+        if !report.plan.ci_gates.iter().any(|g| g == gate) {
+            bail!("promote plan missing CI gate: {gate}");
+        }
+    }
+    Ok(())
+}

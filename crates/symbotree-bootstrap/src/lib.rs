@@ -26,8 +26,13 @@
 //!
 //! AUTONOMY-1505 runs ENGINE→Z3/BMC→DECODER surgical self-heal / optimize
 //! per heal-queue item under Shadow Graph with DECODER-504 rollback.
+//!
+//! AUTONOMY-1506 closes the loop: Cursor (via remote MCP) drives
+//! analyze → queue → heal against the soak deployment, then promotes via
+//! branch/PR/CI only (dry-run plan or apply sandbox; never silent main).
 
 mod architect_inventory;
+mod closed_loop;
 mod heal_queue;
 mod host_parse;
 mod self_heal;
@@ -39,6 +44,12 @@ pub use architect_inventory::{
     crate_entrypoint, detect_missing_crates, fixture_subset_paths, ArchitectInventory,
     ArchitectInventoryOptions, ComponentInventory, FindingCategory, InventoryFinding,
     INVENTORY_SCHEMA_VERSION, INVENTORY_TICKET, REQUIRED_COMPONENTS,
+};
+pub use closed_loop::{
+    assert_closed_loop_dod, check_ci_gate_surface, load_promote_status, run_closed_loop,
+    ArtifactMapping, ClosedLoopOptions, ClosedLoopReport, ClosedLoopStageReport, PromotePlan,
+    PromoteStatus, CLOSED_LOOP_TICKET, DEFAULT_PROMOTE_STATUS_PATH, DEFAULT_SANDBOX_DIR,
+    REQUIRED_CI_GATES,
 };
 pub use heal_queue::{
     assert_heal_queue_dod, build_heal_queue_dod_demo, default_queue_path, enqueue_unique,

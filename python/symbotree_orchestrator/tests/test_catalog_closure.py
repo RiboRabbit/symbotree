@@ -39,8 +39,8 @@ def test_catalog_empty_and_next_open_none():
     assert result["next_open"] is None  # EPIC-000 subset has no open work
     assert result["active"] == []
     assert result["summary"]["implemented"] == result["summary"]["total"] == 47
-    # Full catalog may still have post-EPIC open tickets (AUTONOMY-1500).
-    assert result.get("catalog_next_open") in (None, "AUTONOMY-1506")
+    # Full catalog: AUTONOMY-1500 closed after 1506; no open tickets remain.
+    assert result.get("catalog_next_open") is None
 
 
 def test_critical_invariant_paths_present():
