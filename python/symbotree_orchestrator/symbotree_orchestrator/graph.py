@@ -49,6 +49,7 @@ from symbotree_orchestrator.fidelity_surgery import (
 )
 from symbotree_orchestrator.heal_queue import verify_heal_queue
 from symbotree_orchestrator.host_parse import verify_host_parse
+from symbotree_orchestrator.hosted_mcp import verify_hosted_mcp
 from symbotree_orchestrator.intent_route import (
     INTENT_FIXTURE_FILES,
     intent_files_concurrently,
@@ -258,6 +259,10 @@ SELF_HEAL_TICKETS = {"AUTONOMY-1505"}
 #: Tickets whose apply-mode execution should fan AUTONOMY-1506 closed-loop
 #: analyze→queue→heal→verify→promote (dry-run / apply sandbox / rollback).
 CLOSED_LOOP_TICKETS = {"AUTONOMY-1506"}
+
+#: Tickets whose apply-mode execution should fan CLOUD-1601 hosted MCP ADR
+#: presence / required-section / secret-hygiene checks concurrently.
+HOSTED_MCP_TICKETS = {"CLOUD-1601"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -2077,6 +2082,44 @@ async def closed_loop_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def hosted_mcp_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan CLOUD-1601 hosted MCP ADR structural checks asynchronously.
+
+    Apply-mode verification fans ADR presence / required sections / secret
+    hygiene / epic-brief checks without blocking the LangGraph event loop.
+    Docs-only — no registry login or Cloud Run deploy.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in HOSTED_MCP_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped hosted MCP ADR verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_hosted_mcp(root)
+    execution = dict(state.get("execution") or {})
+    execution["hosted_mcp"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Hosted MCP ADR {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"adr={result.get('adr_path')} "
+                f"ghcr_primary={result.get('ghcr_primary')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -2172,6 +2215,7 @@ def build_orchestrator_graph():
     graph.add_node("heal_queue", heal_queue_node)
     graph.add_node("self_heal", self_heal_node)
     graph.add_node("closed_loop", closed_loop_node)
+    graph.add_node("hosted_mcp", hosted_mcp_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2227,7 +2271,8 @@ def build_orchestrator_graph():
     graph.add_edge("architect_inventory", "heal_queue")
     graph.add_edge("heal_queue", "self_heal")
     graph.add_edge("self_heal", "closed_loop")
-    graph.add_edge("closed_loop", "verify_ticket")
+    graph.add_edge("closed_loop", "hosted_mcp")
+    graph.add_edge("hosted_mcp", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2286,8 +2331,8 @@ def run_orchestrator(
     `soak_runtime`, AUTONOMY-1501; `remote_mcp`, AUTONOMY-1502;
     `architect_inventory`, AUTONOMY-1503; `heal_queue`, AUTONOMY-1504;
     `self_heal`, AUTONOMY-1505; `closed_loop`, AUTONOMY-1506;
-    `catalog_closure`, EPIC-000 empty-catalog regression) that await
-    subprocesses without blocking the event loop, so
+    `hosted_mcp`, CLOUD-1601; `catalog_closure`, EPIC-000 empty-catalog
+    regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the
     existing synchronous call signature for callers (CLI, tests) that don't
     run their own event loop.

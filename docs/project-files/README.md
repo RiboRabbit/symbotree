@@ -89,6 +89,7 @@ artifacts; they are grouped here by role and epic ID.
 | File | Epics | Content |
 |------|-------|---------|
 | `CLOUD-1600-dockerhub-cloud-run-cursor-mcp.md` | `CLOUD-1600` | Docker Hub private mirror + Cloud Run hosted MCP for Cursor (post–AUTONOMY-1500) |
+| `CLOUD-1601-hosted-mcp-adr.md` | `CLOUD-1601` | ADR: GHCR primary, Cloud Run edge topology, free-tier envelope, threat model, secrets |
 
 ## Epic index
 

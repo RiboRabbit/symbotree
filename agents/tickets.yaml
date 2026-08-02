@@ -1613,20 +1613,31 @@ phases:
         title: Hosted MCP Architecture, Threat Model & Free-Tier Decision Record
         epic: CLOUD-1600
         priority: 54
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/06-cloud-hosted/,
-            agents/,
+            docs/project-files/06-cloud-hosted/CLOUD-1601-hosted-mcp-adr.md,
+            docs/project-files/06-cloud-hosted/CLOUD-1600-dockerhub-cloud-run-cursor-mcp.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/hosted_mcp.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_hosted_mcp.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          Architect ADR for CLOUD-1600: GHCR remains primary (CI-1004);
-          Docker Hub private repo is an optional pull mirror; Cloud Run
-          hosts the Cursor-facing MCP edge (not the 5h soak). Document
-          free-tier constraints (cold start, CPU/mem, no eBPF attach),
-          edge allowlist vs mutators, and secret-handling rules (no PATs
-          in git/chat). Epic brief:
-          docs/project-files/06-cloud-hosted/CLOUD-1600-dockerhub-cloud-run-cursor-mcp.md.
+          Implemented ADR for CLOUD-1600 hosted Cursor MCP: GHCR remains
+          primary (CI-1004); Docker Hub private repo is an optional pull
+          mirror; Cloud Run hosts the Cursor-facing MCP/API edge only
+          (AUTONOMY-1501 5h soak stays on Actions). Free-tier envelope
+          (cold start, 1 vCPU, 512Mi–2Gi, ≤60s timeout, no eBPF/bpftime
+          on Cloud Run), threat model (mandatory Bearer, autonomy-edge
+          allowlist, mutators denied, no secrets in git/chat), Secret
+          Manager / Actions-secrets rules, and operator checklist are in
+          docs/project-files/06-cloud-hosted/CLOUD-1601-hosted-mcp-adr.md.
+          LangGraph hosted_mcp async node fans ADR presence / required
+          sections / secret-hygiene / epic-brief checks. No Docker Hub
+          login, GCP deploy, or CLOUD-1602+ feature work. Prior EPIC-000
+          + AUTONOMY-1501..1506 + CLOUD-1600 epic invariants preserved.
       - id: CLOUD-1602
         title: Multi-Registry Publish (GHCR Primary + Docker Hub Private Mirror)
         epic: CLOUD-1600
