@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "symbotree-private-plane": {
+      "command": "python3",
+      "args": [
+        "/absolute/path/to/symbotree/scripts/cursor_remote_mcp.py",
+        "--url",
+        "http://HOST:8741"
+      ],
+      "env": {
+        "SYMBOTREE_RPC_TOKEN": "replace-with-private-plane-rpc-token"
+      }
+    }
+  }
+}
