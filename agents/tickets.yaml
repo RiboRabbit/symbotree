@@ -1601,3 +1601,123 @@ phases:
           gate-surface / dry-run / apply / rollback without blocking the
           event loop. Prior EPIC-000 + AUTONOMY-1501..1505 invariants
           preserved (no post-1506 feature work).
+  - id: 7
+    name: Hosted Cursor MCP Runtime (Docker Hub + Cloud Run)
+    goal: >
+      Publish the Symbotree runtime image to a private registry mirror and
+      host the AUTONOMY-1502 remote MCP/API gateway on Google Cloud Run so
+      Cursor can use Symbotree capabilities over HTTPS with free-tier
+      guardrails — without replacing Actions soak or weakening auth.
+    tickets:
+      - id: CLOUD-1601
+        title: Hosted MCP Architecture, Threat Model & Free-Tier Decision Record
+        epic: CLOUD-1600
+        priority: 54
+        status: pending
+        paths:
+          [
+            docs/project-files/06-cloud-hosted/,
+            agents/,
+          ]
+        notes: >
+          Architect ADR for CLOUD-1600: GHCR remains primary (CI-1004);
+          Docker Hub private repo is an optional pull mirror; Cloud Run
+          hosts the Cursor-facing MCP edge (not the 5h soak). Document
+          free-tier constraints (cold start, CPU/mem, no eBPF attach),
+          edge allowlist vs mutators, and secret-handling rules (no PATs
+          in git/chat). Epic brief:
+          docs/project-files/06-cloud-hosted/CLOUD-1600-dockerhub-cloud-run-cursor-mcp.md.
+      - id: CLOUD-1602
+        title: Multi-Registry Publish (GHCR Primary + Docker Hub Private Mirror)
+        epic: CLOUD-1600
+        priority: 55
+        status: pending
+        paths:
+          [
+            .github/workflows/release.yml,
+            scripts/,
+            Dockerfile,
+            docs/project-files/06-cloud-hosted/,
+          ]
+        notes: >
+          Extend CI-1004 release publish to optionally mirror
+          docker.io/<user>/symbotree:{tag,latest} when DOCKERHUB_USERNAME +
+          DOCKERHUB_TOKEN GitHub Actions secrets exist. Dry-run validates
+          names/tags without publishing. Hub failures must not break GHCR.
+          No interactive docker login in agents; never store PATs in repo.
+        depends_on: [CLOUD-1601]
+      - id: CLOUD-1603
+        title: Cloud Run MCP Service (Daemon Entrypoint, Health, PORT Binding)
+        epic: CLOUD-1600
+        priority: 56
+        status: pending
+        paths:
+          [
+            Dockerfile,
+            .github/workflows/,
+            docs/project-files/06-cloud-hosted/,
+            scripts/,
+            crates/symbotree-daemon/,
+          ]
+        notes: >
+          Cloud Run-ready command/image variant that starts symbotreed
+          listening on 0.0.0.0:$PORT with /health unauthenticated and
+          /mcp/tools+/rpc token-gated (AUTONOMY-1502 contract). Provide
+          gcloud/Terraform service skeleton with free-tier knobs
+          (min-instances=0, concurrency, timeout, memory). Reuse existing
+          remote MCP surfaces; do not rework autonomy allowlist semantics
+          beyond PORT/entrypoint packaging.
+        depends_on: [CLOUD-1601, CLOUD-1602]
+      - id: CLOUD-1604
+        title: Secrets, Auth Hardening & Edge Allowlist
+        epic: CLOUD-1600
+        priority: 57
+        status: pending
+        paths:
+          [
+            crates/symbotree-daemon/,
+            docs/project-files/06-cloud-hosted/,
+            scripts/,
+          ]
+        notes: >
+          MCP bearer token via Secret Manager / env injection; document
+          rotation. Hosted edge allowlist (autonomy-edge) keeps mutators
+          (execute_ast_surgery, probe attach/USDT inject) denied on the
+          public Cloud Run URL; closed-loop apply remains gated/off-edge
+          until explicitly approved. No plaintext secrets in repo.
+        depends_on: [CLOUD-1603]
+      - id: CLOUD-1605
+        title: Cursor Connectivity Pack (HTTPS MCP Bridge + Docs)
+        epic: CLOUD-1600
+        priority: 58
+        status: pending
+        paths:
+          [
+            scripts/cursor_remote_mcp.py,
+            docs/project-files/06-cloud-hosted/,
+            docs/project-files/05-autonomy-ops/,
+          ]
+        notes: >
+          Production Cursor MCP config against the Cloud Run HTTPS URL;
+          harden stdio bridge for TLS, 401 vs cold-start retries/timeouts.
+          Local smoke client against staged URL. Builds on
+          AUTONOMY-1502 cursor-remote-mcp docs/examples.
+        depends_on: [CLOUD-1604]
+      - id: CLOUD-1606
+        title: Live Dress Rehearsal & Free-Tier Ops Runbook
+        epic: CLOUD-1600
+        priority: 59
+        status: pending
+        paths:
+          [
+            docs/project-files/06-cloud-hosted/,
+            scripts/,
+            .github/workflows/,
+          ]
+        notes: >
+          End-to-end DoD: from Cursor/client, tools/list + query_ast_node +
+          run_sast_scan against live Cloud Run. Document cold-start
+          expectations, free-tier budget headroom, disable/rollback
+          (previous revision / traffic to 0). Distinct from AUTONOMY-1501
+          5h soak — short hosted smoke only.
+        depends_on: [CLOUD-1605]

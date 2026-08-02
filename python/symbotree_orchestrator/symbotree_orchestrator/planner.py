@@ -219,6 +219,31 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Dress-rehearsal: dry-run plan-only; apply sandbox PR artifacts without force-pushing main; rollback on regression",
         "Fan analyze/queue/heal/verify/promote via async LangGraph closed_loop without blocking the event loop",
     ],
+    "CLOUD-1601": [
+        "Author ADR for hosted MCP: GHCR primary + optional Docker Hub private mirror + Cloud Run edge topology",
+        "Document free-tier constraints, threat model, edge allowlist, and secret-handling (no PATs in git/chat)",
+        "Keep AUTONOMY-1501 soak on Actions; Cloud Run is Cursor-facing MCP only",
+    ],
+    "CLOUD-1602": [
+        "Optionally mirror release images to Docker Hub private repo via Actions secrets (never interactive docker login)",
+        "Keep GHCR as primary; Hub failure must not break release; dry-run validates tags/names",
+    ],
+    "CLOUD-1603": [
+        "Package symbotreed Cloud Run entrypoint on 0.0.0.0:$PORT with /health + token-gated /mcp/tools+/rpc",
+        "Ship gcloud/Terraform service skeleton with free-tier knobs (min-instances=0, concurrency, timeout)",
+    ],
+    "CLOUD-1604": [
+        "Wire Secret Manager / env MCP token injection and hosted edge allowlist denying mutators",
+        "Document token rotation; keep closed-loop apply off the public edge until explicitly approved",
+    ],
+    "CLOUD-1605": [
+        "Ship Cursor HTTPS MCP config + harden stdio bridge for TLS / 401 / cold-start retries",
+        "Provide local smoke against staged Cloud Run URL (reuse AUTONOMY-1502 bridge patterns)",
+    ],
+    "CLOUD-1606": [
+        "Live dress rehearsal: tools/list + query_ast_node + run_sast_scan against Cloud Run",
+        "Ops runbook: cold-start expectations, free-tier budget, disable/rollback previous revision",
+    ],
 }
 
 
