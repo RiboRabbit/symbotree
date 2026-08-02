@@ -210,6 +210,8 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
     "AUTONOMY-1505": [
         "Run ENGINE→Z3/BMC→DECODER surgery on own source per heal-queue item under Shadow Graph",
         "Cover bugs + micro-opts; DECODER-504 O(1) rollback on Stage-4 deny; no ungated main mutation",
+        "Heal poisoned fixture with fidelity; opt yields measurable improvement or H_current=H_cached halt",
+        "Fan bug-heal / micro-opt / Stage-4 rollback via async LangGraph self_heal without blocking the event loop",
     ],
     "AUTONOMY-1506": [
         "Wire Cursor via remote MCP to drive analysis→queue→heal against the live soak deployment",

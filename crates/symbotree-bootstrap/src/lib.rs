@@ -23,10 +23,14 @@
 //!
 //! AUTONOMY-1504 aggregates soak / CI / SAST / ring-buffer / failing-test
 //! regressions into a durable self-heal queue (bugs are first-class).
+//!
+//! AUTONOMY-1505 runs ENGINE→Z3/BMC→DECODER surgical self-heal / optimize
+//! per heal-queue item under Shadow Graph with DECODER-504 rollback.
 
 mod architect_inventory;
 mod heal_queue;
 mod host_parse;
+mod self_heal;
 mod self_host;
 mod self_optimize;
 
@@ -48,6 +52,14 @@ pub use host_parse::{
     assert_host_parity, count_raw_functions, count_raw_lines, discover_host_sources, host_parse,
     host_parse_repo, FileParity, HostParseOptions, HostParseReport, MappedEntity, MappedEntityKind,
     DEFAULT_HOST_SKIP_DIRS, HOST_SOURCE_EXTENSIONS,
+};
+pub use self_heal::{
+    assert_self_heal_dod, build_self_heal_dod_queue, contains_poisoned_off_by_one,
+    inject_micro_opt_fixture, inject_poisoned_bug_fixture, is_poisoned_bug_healed,
+    run_self_heal_item, run_self_heal_queue, GateSummary, RollbackSummary, SelfHealItemReport,
+    SelfHealOptions, SelfHealReport, ShadowHealReport, DEFAULT_SELF_HEAL_ARTIFACT_DIR,
+    HEAL_OFF_BY_ONE_KIND, MICRO_OPT_LOGICAL_PATH, POISONED_BUG_FIXTURE_PATH, POISONED_BUG_MARKER,
+    POISONED_BUG_TARGET, SELF_HEAL_TICKET,
 };
 pub use self_host::{
     assert_self_host_dod, emit_core_module_source, emit_self_hosted_encoder_module,

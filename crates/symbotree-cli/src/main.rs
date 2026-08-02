@@ -25,11 +25,13 @@ use std::sync::OnceLock;
 use std::time::Instant;
 use symbotree_bootstrap::{
     assert_architect_inventory_dod, assert_heal_queue_dod, assert_host_parity,
-    assert_self_host_dod, assert_self_optimize_dod, build_architect_inventory, default_queue_path,
-    host_parse_repo, inject_inefficient_sorting_loop, inject_self_host_fixture, load_heal_queue,
-    run_heal_queue_ingest, run_self_host, run_self_host_file, run_self_optimize,
-    run_self_optimize_file, ArchitectInventoryOptions, HealIngestPaths, HealQueueOptions,
-    HostParseOptions, SelfHostOptions, SelfOptimizeOptions,
+    assert_self_heal_dod, assert_self_host_dod, assert_self_optimize_dod,
+    build_architect_inventory, build_self_heal_dod_queue, default_queue_path, host_parse_repo,
+    inject_inefficient_sorting_loop, inject_self_host_fixture, load_heal_queue,
+    run_heal_queue_ingest, run_self_heal_queue, run_self_host, run_self_host_file,
+    run_self_optimize, run_self_optimize_file, ArchitectInventoryOptions, HealClass,
+    HealIngestPaths, HealQueueOptions, HostParseOptions, SelfHealOptions, SelfHostOptions,
+    SelfOptimizeOptions, DEFAULT_SELF_HEAL_ARTIFACT_DIR,
 };
 use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{
@@ -546,6 +548,52 @@ enum Commands {
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         require_dod: bool,
     },
+    /// AUTONOMY-1505 surgical self-heal / optimize loop (ENGINE→Z3/BMC→DECODER
+    /// under Shadow Graph; DECODER-504 rollback on Stage-4 deny).
+    SelfHeal {
+        /// Repository root (defaults to the current directory)
+        #[arg(long)]
+        root: Option<PathBuf>,
+        /// Durable AUTONOMY-1504 heal-queue JSON path
+        #[arg(long)]
+        queue: Option<PathBuf>,
+        /// Build the AUTONOMY-1505 DoD queue (poisoned bug + micro-opt + known bug)
+        #[arg(long, default_value_t = false)]
+        demo: bool,
+        /// Process only this heal item id
+        #[arg(long)]
+        item_id: Option<String>,
+        /// Filter by classification
+        #[arg(long, value_enum)]
+        classification: Option<HealClassCli>,
+        /// Filter by owning component
+        #[arg(long)]
+        component: Option<String>,
+        /// Maximum items to process (0 = all)
+        #[arg(long, default_value_t = 0)]
+        max_items: usize,
+        /// Keep surgery inside Shadow Graph only (default: true)
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        shadow_only: bool,
+        /// Run ENGINE Z3/BMC gatekeeping before decoder admission (default: true)
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        smt_gate: bool,
+        /// Enable BMC localization inside gatekeeping (default: true)
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        bmc: bool,
+        /// Force Stage-4 deny to exercise DECODER-504 O(1) rollback
+        #[arg(long, default_value_t = false)]
+        force_stage4_deny: bool,
+        /// Artifact directory for healed/optimized source (not main tree)
+        #[arg(long)]
+        artifact_dir: Option<PathBuf>,
+        /// Persist queue item status updates after the loop
+        #[arg(long, default_value_t = false)]
+        persist_queue: bool,
+        /// Fail when the AUTONOMY-1505 DoD is not met
+        #[arg(long, default_value_t = false)]
+        require_dod: bool,
+    },
     /// AUTONOMY-1504 durable self-heal queue: aggregate soak/CI/SAST/
     /// ring-buffer/test bugs & regressions (queryable via MCP/API).
     HealQueue {
@@ -603,6 +651,23 @@ impl From<&IntentBackendCli> for BackendKind {
             IntentBackendCli::Mock => BackendKind::Mock,
             IntentBackendCli::Local => BackendKind::Local,
             IntentBackendCli::Cloud => BackendKind::Cloud,
+        }
+    }
+}
+
+#[derive(Debug, Clone, ValueEnum)]
+enum HealClassCli {
+    BugFix,
+    PerformanceOptimize,
+    ArchitecturalDebt,
+}
+
+impl From<HealClassCli> for HealClass {
+    fn from(value: HealClassCli) -> Self {
+        match value {
+            HealClassCli::BugFix => HealClass::BugFix,
+            HealClassCli::PerformanceOptimize => HealClass::PerformanceOptimize,
+            HealClassCli::ArchitecturalDebt => HealClass::ArchitecturalDebt,
         }
     }
 }
@@ -729,6 +794,7 @@ fn command_name(command: &Commands) -> &'static str {
         Commands::SelfHost { .. } => "self-host",
         Commands::ArchitectInventory { .. } => "architect-inventory",
         Commands::HealQueue { .. } => "heal-queue",
+        Commands::SelfHeal { .. } => "self-heal",
         Commands::Doctor => "doctor",
     }
 }
@@ -1176,6 +1242,23 @@ struct HealQueueArgs {
     require_dod: bool,
 }
 
+struct SelfHealArgs {
+    root: Option<PathBuf>,
+    queue: Option<PathBuf>,
+    demo: bool,
+    item_id: Option<String>,
+    classification: Option<HealClassCli>,
+    component: Option<String>,
+    max_items: usize,
+    shadow_only: bool,
+    smt_gate: bool,
+    bmc: bool,
+    force_stage4_deny: bool,
+    artifact_dir: Option<PathBuf>,
+    persist_queue: bool,
+    require_dod: bool,
+}
+
 struct SelfOptimizeArgs {
     path: Option<PathBuf>,
     inject_inefficient_sort: bool,
@@ -1342,7 +1425,107 @@ fn run_self_optimize_cmd(cli: &Cli, args: SelfOptimizeArgs) -> Result<()> {
     Ok(())
 }
 
-/// BOOTSTRAP-701: ingest the host Rust/C++ repository into the SQLite AST graph.
+/// AUTONOMY-1505: ENGINE→Z3/BMC→DECODER surgical self-heal / optimize loop.
+fn run_self_heal_cmd(cli: &Cli, args: SelfHealArgs) -> Result<()> {
+    let SelfHealArgs {
+        root,
+        queue,
+        demo,
+        item_id,
+        classification,
+        component,
+        max_items,
+        shadow_only,
+        smt_gate,
+        bmc,
+        force_stage4_deny,
+        artifact_dir,
+        persist_queue,
+        require_dod,
+    } = args;
+    let repo_root = root
+        .unwrap_or_else(|| PathBuf::from("."))
+        .canonicalize()
+        .unwrap_or_else(|_| PathBuf::from("."));
+    let queue_path = queue.unwrap_or_else(|| default_queue_path(&repo_root));
+    let artifact_dir =
+        artifact_dir.unwrap_or_else(|| repo_root.join(DEFAULT_SELF_HEAL_ARTIFACT_DIR));
+
+    if demo || require_dod || !queue_path.exists() {
+        build_self_heal_dod_queue(&repo_root, &queue_path)?;
+    }
+
+    let db = cache_path(cli);
+    ensure_parent(&db)?;
+    let mut cache = AstCache::open(db.to_str().context("cache path is not UTF-8")?)?;
+
+    let options = SelfHealOptions {
+        shadow_only,
+        commit_durable: false,
+        commit_cache: false,
+        smt_gate,
+        bmc,
+        max_items,
+        item_id,
+        classification: classification.map(HealClass::from),
+        component,
+        artifact_dir: Some(artifact_dir.clone()),
+        force_stage4_deny,
+        persist_queue,
+    };
+
+    let report = run_self_heal_queue(&repo_root, &queue_path, &mut cache, &options)?;
+
+    if require_dod && !force_stage4_deny {
+        assert_self_heal_dod(&report).with_context(|| report.detail.clone())?;
+    }
+
+    match cli.format {
+        OutputFormat::Json => {
+            let payload = serde_json::json!({
+                "command": "self-heal",
+                "queue_path": queue_path.display().to_string(),
+                "artifact_dir": artifact_dir.display().to_string(),
+                "report": report,
+            });
+            println!("{}", serde_json::to_string_pretty(&payload)?);
+        }
+        OutputFormat::Text => {
+            println!(
+                "self-heal items={} healed={} optimized={} rolled_back={} noop_halt={} \
+                 durable_main_untouched={} shadow_only={} ok={} detail={}",
+                report.item_count,
+                report.healed,
+                report.optimized,
+                report.rolled_back,
+                report.noop_halt,
+                report.durable_main_untouched,
+                report.shadow_only,
+                report.ok,
+                report.detail
+            );
+            for item in &report.items {
+                println!(
+                    "  - [{}] {} status={} healed={} optimized={} rollback={} path={}",
+                    item.classification.as_str(),
+                    item.item_id,
+                    item.status,
+                    item.healed,
+                    item.optimized,
+                    item.rollback.is_some(),
+                    item.path.as_deref().unwrap_or("-"),
+                );
+            }
+        }
+    }
+
+    if !report.ok && require_dod && !force_stage4_deny {
+        std::process::exit(ExitCode::SurgeryError as i32);
+    }
+    Ok(())
+}
+
+/// AUTONOMY-1504: durable self-heal queue ingest / list.
 fn run_heal_queue(cli: &Cli, args: HealQueueArgs) -> Result<()> {
     let HealQueueArgs {
         root,
@@ -3531,6 +3714,42 @@ fn run_command(cli: Cli) -> Result<()> {
                 },
             )?;
         }
+        Commands::SelfHeal {
+            root,
+            queue,
+            demo,
+            item_id,
+            classification,
+            component,
+            max_items,
+            shadow_only,
+            smt_gate,
+            bmc,
+            force_stage4_deny,
+            artifact_dir,
+            persist_queue,
+            require_dod,
+        } => {
+            run_self_heal_cmd(
+                &cli,
+                SelfHealArgs {
+                    root: root.clone(),
+                    queue: queue.clone(),
+                    demo: *demo,
+                    item_id: item_id.clone(),
+                    classification: classification.clone(),
+                    component: component.clone(),
+                    max_items: *max_items,
+                    shadow_only: *shadow_only,
+                    smt_gate: *smt_gate,
+                    bmc: *bmc,
+                    force_stage4_deny: *force_stage4_deny,
+                    artifact_dir: artifact_dir.clone(),
+                    persist_queue: *persist_queue,
+                    require_dod: *require_dod,
+                },
+            )?;
+        }
         Commands::Doctor => {
             let payload = serde_json::json!({
                 "name": "symbotree",
@@ -3553,12 +3772,12 @@ fn run_command(cli: Cli) -> Result<()> {
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
-                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module+host-parse+self-optimize+self-host+architect-inventory+heal-queue (CLI-1101/SECURITY-801/802/QUANT-901/902/903/904/BOOTSTRAP-701/702/703/AUTONOMY-1503/1504)",
+                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module+host-parse+self-optimize+self-host+architect-inventory+heal-queue+self-heal (CLI-1101/SECURITY-801/802/QUANT-901/902/903/904/BOOTSTRAP-701/702/703/AUTONOMY-1503/1504/1505)",
                     "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102) + remote TCP gateway (AUTONOMY-1502) + list_heal_queue (AUTONOMY-1504)",
                     "sast": "incremental differential SAST + SARIF (CI-1003)",
                     "supply_chain": "zero-trust dependency AST baseline + differential audit (SECURITY-801)",
                     "quant": "python-to-cpp (QUANT-901) + execution modules (QUANT-902) + Z3 risk gate (QUANT-903) + eBPF latency profiling (QUANT-904)",
-                    "bootstrap": "stage-1 host-parse (BOOTSTRAP-701) + stage-2 PGO/Pareto self-optimize (BOOTSTRAP-702) + stage-3 full self-hosting (BOOTSTRAP-703) + architect inventory (AUTONOMY-1503) + heal queue (AUTONOMY-1504)",
+                    "bootstrap": "stage-1 host-parse (BOOTSTRAP-701) + stage-2 PGO/Pareto self-optimize (BOOTSTRAP-702) + stage-3 full self-hosting (BOOTSTRAP-703) + architect inventory (AUTONOMY-1503) + heal queue (AUTONOMY-1504) + surgical self-heal (AUTONOMY-1505)",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "exit_codes": {
