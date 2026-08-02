@@ -75,9 +75,7 @@ def check_entrypoint_port_health(root: Path) -> dict[str, Any]:
         df = dockerfile.read_text(encoding="utf-8")
         required["dockerfile_copies_entrypoint"] = "cloud_run_entrypoint.sh" in df
         required["dockerfile_health_label"] = "/health" in df
-        required["dockerfile_keeps_symbotree_entrypoint"] = (
-            'ENTRYPOINT ["symbotree"]' in df
-        )
+        required["dockerfile_keeps_symbotree_entrypoint"] = 'ENTRYPOINT ["symbotree"]' in df
     if daemon_main.is_file():
         main_txt = daemon_main.read_text(encoding="utf-8")
         required["daemon_port_fallback"] = "listen_spec_from_port_env" in main_txt

@@ -482,21 +482,9 @@ fn cloud_run_port_env_binds_and_gates_mcp() {
     }
     // /rpc token-gated.
     {
-        let (status, _) = rpc_call(
-            listen,
-            None,
-            1,
-            "tools/list",
-            json!({}),
-        );
+        let (status, _) = rpc_call(listen, None, 1, "tools/list", json!({}));
         assert_eq!(status, 401);
-        let (status, body) = rpc_call(
-            listen,
-            Some(&token),
-            2,
-            "tools/list",
-            json!({}),
-        );
+        let (status, body) = rpc_call(listen, Some(&token), 2, "tools/list", json!({}));
         assert_eq!(status, 200, "body={body}");
     }
 
