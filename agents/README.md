@@ -4,7 +4,7 @@ This directory holds machine-readable inputs for autonomous builders.
 
 | File | Purpose |
 |------|---------|
-| `tickets.yaml` | EPIC-000 ticket catalog with statuses and paths |
+| `tickets.yaml` | Ticket catalog (EPIC-000 closed + AUTONOMY-1500 Phase 6) with statuses and paths |
 | `../python/symbotree_orchestrator` | LangGraph planner/executor |
 
 ## Quick start

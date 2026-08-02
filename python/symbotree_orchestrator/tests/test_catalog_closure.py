@@ -24,18 +24,23 @@ def test_epic_000_order_matches_catalog():
     assert result["ok"] is True, result
     assert result["expected_count"] == 47
     assert result["actual_count"] == 47
+    assert result["catalog_total"] >= 47
     assert len(EPIC_000_TICKET_ORDER) == 47
     assert EPIC_000_TICKET_ORDER[0] == "SETUP-001"
     assert EPIC_000_TICKET_ORDER[-1] == "CI-1004"
+    # Post–EPIC-000 AUTONOMY tickets may follow the closed prefix.
+    assert "AUTONOMY-1501" in result.get("extras", []) or result["catalog_total"] == 47
 
 
 def test_catalog_empty_and_next_open_none():
     root = repo_root_from(Path(__file__))
     result = check_catalog_empty(root)
     assert result["ok"] is True, result
-    assert result["next_open"] is None
+    assert result["next_open"] is None  # EPIC-000 subset has no open work
     assert result["active"] == []
-    assert result["summary"]["implemented"] == result["summary"]["total"]
+    assert result["summary"]["implemented"] == result["summary"]["total"] == 47
+    # Full catalog may still have post-EPIC open tickets (AUTONOMY-1500).
+    assert result.get("catalog_next_open") in (None, "AUTONOMY-1501")
 
 
 def test_critical_invariant_paths_present():
@@ -119,7 +124,9 @@ def test_catalog_closure_node_on_empty_selection(monkeypatch):
 
 def test_async_dry_run_reports_done_with_closure():
     root = repo_root_from(Path(__file__))
-    state = asyncio.run(run_orchestrator_async(root=root, dry_run=True))
+    # Restrict to an EPIC-000 phase so empty selection still hits catalog_closure
+    # even when post-EPIC AUTONOMY tickets are pending in the full catalog.
+    state = asyncio.run(run_orchestrator_async(root=root, phase=5, dry_run=True))
     assert state.get("selected") is None
     assert state.get("done") is True
     closure = (state.get("execution") or {}).get("catalog_closure")

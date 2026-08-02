@@ -1409,3 +1409,115 @@ phases:
           blocking the event loop. Prior PARSER/CACHE/STREAM/ENGINE/DECODER/
           CLI/QA/INSTRUMENT/OBS/CI-1001..1003/SECURITY-801..802/QUANT-901..904/
           BOOTSTRAP-701..703 invariants preserved (additive APIs only).
+  - id: 6
+    name: Autonomous Source Self-Optimization & Healing
+    goal: >
+      Deploy Symbotree via GitHub Actions, soak for multi-hour seamless
+      operation, expose Cursor-reachable MCP/API, then component-wise
+      analyze / self-heal / self-optimize own source (including bugs).
+    tickets:
+      - id: AUTONOMY-1501
+        title: GH Actions Long-Lived Deploy & 5-Hour Soak Runtime
+        epic: AUTONOMY-1500
+        priority: 48
+        status: pending
+        paths:
+          [
+            .github/workflows/,
+            scripts/,
+            Dockerfile,
+            python/symbotree_orchestrator/symbotree_orchestrator/,
+          ]
+        notes: >
+          First AUTONOMY-1500 ticket. Deploy symbotree/symbotreed via GitHub
+          Actions (reuse CI-1004 GHCR surfaces) and keep a soak instance
+          running seamlessly for a configurable window (default 5 hours;
+          shorter smoke for CI). Health probes, crash restart/recover, and
+          durable soak telemetry. Does not implement Cursor remote MCP
+          (AUTONOMY-1502) or heal loops (AUTONOMY-1505). Differentiated from
+          BOOTSTRAP-702 runtime PGO and CI-1004 one-shot release publish.
+      - id: AUTONOMY-1502
+        title: Cursor-Reachable Remote MCP/API Gateway
+        epic: AUTONOMY-1500
+        priority: 49
+        status: pending
+        paths:
+          [
+            crates/symbotree-daemon/,
+            scripts/,
+            docs/,
+            python/symbotree_orchestrator/symbotree_orchestrator/,
+          ]
+        notes: >
+          Expose CLI-1102 MCP tools beyond local UNIX socket so Cursor can
+          call Symbotree capabilities against the Actions-deployed soak
+          instance. Authenticated remote gateway, Cursor MCP config, least-
+          privilege allowlist. Depends on AUTONOMY-1501 deploy/soak.
+      - id: AUTONOMY-1503
+        title: Architect Component Analysis & Capability Inventory
+        epic: AUTONOMY-1500
+        priority: 50
+        status: pending
+        paths:
+          [
+            crates/,
+            python/symbotree_orchestrator/symbotree_orchestrator/,
+            agents/,
+          ]
+        notes: >
+          Principal-Architect analysis of first-party components (parser,
+          cache, stream, engine, decoder, instrument, bootstrap, sast, quant,
+          cli, daemon) via host-parse / ASG / SAST / benchmarks. Emit
+          machine-readable capability + risk inventory with H_node / path
+          links. Analysis only — no source mutation.
+      - id: AUTONOMY-1504
+        title: Bug & Regression Discovery for Self-Heal Queue
+        epic: AUTONOMY-1500
+        priority: 51
+        status: pending
+        paths:
+          [
+            crates/,
+            python/symbotree_orchestrator/symbotree_orchestrator/,
+            agents/,
+          ]
+        notes: >
+          Aggregate bugs/regressions from soak failures, CI flakes, SAST,
+          ring-buffer anomalies, and failing tests into a durable self-heal
+          queue. Classify bug-fix vs optimize vs architectural-debt with
+          repro steps and owning component. Bugs are first-class heal
+          candidates.
+      - id: AUTONOMY-1505
+        title: Component-Wise Surgical Self-Heal & Optimize Loop
+        epic: AUTONOMY-1500
+        priority: 52
+        status: pending
+        paths:
+          [
+            crates/symbotree-decoder/,
+            crates/symbotree-engine/,
+            crates/symbotree-bootstrap/,
+            python/symbotree_orchestrator/symbotree_orchestrator/,
+          ]
+        notes: >
+          For each heal-queue item, run ENGINE→Z3/BMC→DECODER AST surgery on
+          Symbotree's own source under Shadow Graph. Covers bugs and micro-
+          opts; DECODER-504 O(1) rollback on Stage-4 deny. Not BOOTSTRAP-702
+          runtime PGO — this is source-level heal/optimize of the repo.
+      - id: AUTONOMY-1506
+        title: "Closed-Loop Autonomy: Cursor Agent, Verify & Promote"
+        epic: AUTONOMY-1500
+        priority: 53
+        status: pending
+        paths:
+          [
+            .github/workflows/,
+            python/symbotree_orchestrator/symbotree_orchestrator/,
+            agents/,
+            docs/,
+          ]
+        notes: >
+          End-to-end: Cursor (via AUTONOMY-1502 MCP/API) drives analysis →
+          queue → heal against the live AUTONOMY-1501 soak deployment;
+          promote via branch/PR/CI only; rollback on regression; no silent
+          main mutations. Dress-rehearsal dry-run + apply sandbox.

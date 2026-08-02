@@ -1,10 +1,11 @@
 """EPIC-000 catalog closure & regression-spot verification (LangGraph node).
 
-When the ticket catalog has no ACTIVE work left, the orchestrator routes here
-instead of ending immediately. Concurrent async checks confirm:
+When selection finds no open ticket (scoped phase empty, or whole catalog
+empty), the orchestrator routes here instead of ending immediately.
+Concurrent async checks confirm:
 
-1. EPIC-000 priority order matches ``agents/tickets.yaml`` (47 tickets).
-2. ``catalog.next_open()`` is ``None`` (zero pending/scaffolded/partial).
+1. EPIC-000 priority order occupies IDs 1..47 (post-EPIC tickets may follow).
+2. The EPIC-000 subset is fully implemented (AUTONOMY/OVERSEER may still be open).
 3. Critical paths claimed by prior tickets still exist (no feature rework).
 4. Optional apply-mode smoke fans a representative dispatch-node batch
    (structural / dry surfaces only) without blocking the event loop.
@@ -132,47 +133,71 @@ def _path_exists(root: Path, rel: str) -> bool:
     return target.is_file() or target.is_dir()
 
 
+#: Set form of EPIC-000 IDs for O(1) membership checks.
+EPIC_000_TICKET_IDS: frozenset[str] = frozenset(EPIC_000_TICKET_ORDER)
+
+
 def check_catalog_empty(root: Path) -> dict[str, Any]:
-    """Confirm zero ACTIVE tickets and ``next_open() is None``."""
+    """Confirm EPIC-000 subset is fully implemented (post-EPIC work allowed).
+
+    Post–EPIC-000 phases (e.g. AUTONOMY-1500) may still have ACTIVE tickets;
+    closure only asserts the original roadmap IDs are done.
+    """
     catalog = load_catalog(root)
-    summary = catalog.summary()
-    active = [t.id for t in catalog.tickets if t.status.lower() in ACTIVE or t.needs_work]
-    next_open = catalog.next_open()
+    epic000 = [t for t in catalog.by_phase() if t.id in EPIC_000_TICKET_IDS]
+    summary = {
+        "total": len(epic000),
+        "implemented": sum(1 for t in epic000 if t.status == "implemented"),
+        "partial": sum(1 for t in epic000 if t.status == "partial"),
+        "scaffolded": sum(1 for t in epic000 if t.status == "scaffolded"),
+        "pending": sum(1 for t in epic000 if t.status == "pending"),
+    }
+    active = [t.id for t in epic000 if t.status.lower() in ACTIVE or t.needs_work]
+    next_open_epic000 = next((t for t in epic000 if t.needs_work), None)
+    catalog_next = catalog.next_open()
     return {
-        "ok": next_open is None
+        "ok": next_open_epic000 is None
         and not active
         and summary["pending"] == 0
         and summary["scaffolded"] == 0
         and summary["partial"] == 0
-        and summary["implemented"] == summary["total"],
+        and summary["implemented"] == summary["total"]
+        and summary["total"] == len(EPIC_000_TICKET_ORDER),
         "skipped": False,
-        "next_open": None if next_open is None else next_open.id,
+        "next_open": None if next_open_epic000 is None else next_open_epic000.id,
+        "catalog_next_open": None if catalog_next is None else catalog_next.id,
         "active": active,
         "summary": summary,
         "total": summary["total"],
+        "catalog_total": len(catalog.tickets),
     }
 
 
 def check_epic_order(root: Path) -> dict[str, Any]:
-    """Confirm catalog IDs/priorities match the EPIC-000 roadmap order."""
+    """Confirm EPIC-000 IDs occupy priorities 1..47; post-EPIC tickets may follow."""
     catalog = load_catalog(root)
     ordered = catalog.by_phase()
     ids = [t.id for t in ordered]
-    priorities = [t.priority for t in ordered]
     expected = list(EPIC_000_TICKET_ORDER)
     missing = [tid for tid in expected if tid not in ids]
-    unexpected = [tid for tid in ids if tid not in expected]
-    order_ok = ids == expected
-    priority_ok = priorities == list(range(1, len(expected) + 1))
+    # Post-EPIC IDs (AUTONOMY-*, OVERSEER-*, …) are allowed after the prefix.
+    prefix = ids[: len(expected)]
+    order_ok = prefix == expected and not missing
+    epic000 = [t for t in ordered if t.id in EPIC_000_TICKET_IDS]
+    priority_ok = [t.priority for t in epic000] == list(range(1, len(expected) + 1))
+    extras = [tid for tid in ids if tid not in EPIC_000_TICKET_IDS]
+    extras_ok = all(t.priority > len(expected) for t in ordered if t.id not in EPIC_000_TICKET_IDS)
     return {
-        "ok": order_ok and priority_ok and not missing and not unexpected,
+        "ok": order_ok and priority_ok and extras_ok and not missing,
         "skipped": False,
         "expected_count": len(expected),
-        "actual_count": len(ids),
+        "actual_count": len(epic000),
+        "catalog_total": len(ids),
         "order_ok": order_ok,
         "priority_ok": priority_ok,
+        "extras_ok": extras_ok,
         "missing": missing,
-        "unexpected": unexpected,
+        "extras": extras,
     }
 
 
