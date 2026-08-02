@@ -1266,7 +1266,35 @@ phases:
         title: Stage 2 Self-Optimization (PGO & Pareto Balancing)
         epic: BOOTSTRAP-700
         priority: 45
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-bootstrap/src/self_optimize.rs,
+            crates/symbotree-bootstrap/tests/self_optimize.rs,
+            crates/symbotree-decoder/src/codegen.rs,
+            crates/symbotree-cli/,
+            samples/bootstrap/inefficient_sort_parser.cpp,
+            python/symbotree_orchestrator/symbotree_orchestrator/self_optimize.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_self_optimize.py,
+          ]
+        notes: >
+          Stage 2 PGO / Pareto self-optimization: consumes QUANT-904
+          PgoLatencyHook latency samples to detect parser/cache sorting
+          bottlenecks, routes hot NodeHashes through the Neuro-Symbolic Engine,
+          scores candidate rewrites on a Pareto frontier balancing CPU/GPU
+          latency vs KV-cache VRAM (24 GiB hard ceiling), and applies the
+          winner inside an isolated Shadow Graph so the live cache stays
+          untouched until promote. Halts safely when H_current = H_cached.
+          Additive decoder kind `pgo_optimized_sort` rewrites the injected
+          quadratic bubble-sort into std::sort. CLI: `symbotree self-optimize
+          [--inject-inefficient-sort]`. Fixture:
+          samples/bootstrap/inefficient_sort_parser.cpp. LangGraph
+          self_optimize async node fans CLI + unit + fixture checks without
+          blocking the event loop. DoD: bottleneck detected, ≥15% improvement,
+          hash-match halt. Prior PARSER/CACHE/STREAM/ENGINE/DECODER/CLI/QA/
+          INSTRUMENT/OBS/CI-1003/SECURITY-801..802/QUANT-901..904/
+          BOOTSTRAP-701 invariants preserved (additive APIs only).
       - id: BOOTSTRAP-703
         title: Stage 3 Full Self-Hosting Execution
         epic: BOOTSTRAP-700

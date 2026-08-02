@@ -163,6 +163,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Assert zero ERROR/MISSING nodes and map every internal function + memory pointer",
         "Run scripts/host_parse_parity.sh (raw line/function counts vs AST) via async LangGraph host_parse nodes",
     ],
+    "BOOTSTRAP-702": [
+        "Consume QUANT-904 PgoLatencyHook / eBPF latency samples as the PGO signal",
+        "Feed parser/cache bottlenecks to the Neuro-Symbolic Engine; score rewrites on a Pareto frontier (latency vs KV-cache VRAM)",
+        "Execute rewrites in an isolated Shadow Graph; halt safely when H_current = H_cached",
+        "Fan bottleneck-detect / shadow-rewrite / Pareto checks via async LangGraph self_optimize nodes",
+    ],
 }
 
 

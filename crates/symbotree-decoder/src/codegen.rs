@@ -22,6 +22,8 @@ pub const ALLOWED_SURGERY_KINDS: &[&str] = &[
     "pandas_to_native",
     // QUANT-902: locality-/branch-optimized native quant execution kernels.
     "quant_execution_module",
+    // BOOTSTRAP-702: PGO rewrite of inefficient parser/cache sorting loops.
+    "pgo_optimized_sort",
 ];
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -70,11 +72,25 @@ pub fn emit_replacement(
         (Language::Cpp, "quant_execution_module") => {
             Ok(emit_cpp_quant_execution_module(original_span))
         }
+        (Language::Cpp, "pgo_optimized_sort") => Ok(emit_cpp_pgo_optimized_sort(original_span)),
         (lang, kind) => Err(CodegenError::UnsupportedLanguage(
             lang.as_str().into(),
             kind.into(),
         )),
     }
+}
+
+/// BOOTSTRAP-702: replace a quadratic parser sorting loop with `std::sort`.
+pub fn emit_cpp_pgo_optimized_sort(original: &str) -> String {
+    let name = extract_c_function_signature(original)
+        .and_then(|sig| cpp_declarator_name(&sig))
+        .unwrap_or_else(|| "parse_sort_node_offsets".into());
+    format!(
+        r#"// @NativeKernel pgo_optimized_sort (BOOTSTRAP-702)
+void {name}(std::vector<std::uint32_t>& offsets) {{
+    std::sort(offsets.begin(), offsets.end());
+}}"#
+    )
 }
 
 /// Fragment inserted beside a target for [`SurgeryOp::Inject`].
