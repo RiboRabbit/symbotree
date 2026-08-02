@@ -251,7 +251,10 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
     ],
     "CLOUD-1606": [
         "Live dress rehearsal: tools/list + query_ast_node + run_sast_scan against Cloud Run",
-        "Ops runbook: cold-start expectations, free-tier budget, disable/rollback previous revision",
+        "Ops runbook: cold-start expectations, free-tier budget/credit headroom, disable/rollback previous revision",
+        "Ship operator-gated live smoke + structural --dry-run when SYMBOTREE_REMOTE_URL/SYMBOTREE_RPC_TOKEN absent",
+        "Keep short hosted smoke distinct from AUTONOMY-1501 5h soak; no plaintext tokens in git",
+        "Fan runbook / smoke-contract / fixture / validate checks via async LangGraph live_dress_rehearsal without blocking the event loop",
     ],
 }
 

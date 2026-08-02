@@ -42,8 +42,13 @@ COPY --from=builder /src/target/release/symbotreed /usr/local/bin/symbotreed
 COPY scripts/cloud_run_entrypoint.sh /usr/local/bin/cloud_run_entrypoint.sh
 RUN chmod 0755 /usr/local/bin/cloud_run_entrypoint.sh
 
-USER symbotree
+# CLOUD-1606: ship a tiny parse/SAST fixture so hosted dress rehearsal can
+# invoke query_ast_node + run_sast_scan without mounting volumes. Path used by
+# scripts/smoke_live_dress_rehearsal.py defaults to /work/samples/hello/hello.py.
 WORKDIR /work
+COPY --from=builder --chown=10001:10001 /src/samples/hello/hello.py /work/samples/hello/hello.py
+
+USER symbotree
 ENTRYPOINT ["symbotree"]
 CMD ["--help"]
 
@@ -51,4 +56,5 @@ LABEL org.opencontainers.image.title="Symbotree" \
       org.opencontainers.image.description="Neuro-symbolic AST platform (Stage 3 self-hosted runtime)" \
       org.opencontainers.image.source="https://github.com/RiboRabbit/symbotree" \
       org.symbotree.cloud-run.entrypoint="cloud_run_entrypoint.sh" \
-      org.symbotree.cloud-run.health="/health"
+      org.symbotree.cloud-run.health="/health" \
+      org.symbotree.cloud-run.dress_rehearsal_fixture="/work/samples/hello/hello.py"
