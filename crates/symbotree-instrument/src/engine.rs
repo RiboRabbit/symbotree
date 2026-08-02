@@ -355,15 +355,30 @@ fn locate_bpftime() -> Option<PathBuf> {
     if let Ok(path) = which("bpftime") {
         return Some(path);
     }
-    let home = std::env::var_os("HOME")?;
-    let candidate = PathBuf::from(home).join(".bpftime/bpftime");
-    if candidate.is_file() {
-        return Some(candidate);
+    // SETUP-004 bootstrap installs the CLI under ~/.bpftime (on Dev Container PATH).
+    if let Some(home) = std::env::var_os("HOME") {
+        let candidate = PathBuf::from(home).join(".bpftime/bpftime");
+        if candidate.is_file() {
+            return Some(candidate);
+        }
     }
-    let third_party = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../third_party/bpftime/build/bin/bpftime");
-    if third_party.is_file() {
-        return Some(third_party);
+    if let Some(home) = std::env::var_os("SYMBOTREE_BPFTIME_HOME") {
+        let candidate = PathBuf::from(home).join("bpftime");
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    // Prefer the cmake CLI output from the third_party/bpftime submodule build
+    // tree; keep the legacy build/bin path as a fallback for older layouts.
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    for rel in [
+        "../../third_party/bpftime/build/tools/cli/bpftime",
+        "../../third_party/bpftime/build/bin/bpftime",
+    ] {
+        let candidate = manifest.join(rel);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
     }
     None
 }
