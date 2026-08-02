@@ -157,6 +157,7 @@ SELFOPT-1701 (private MCP plane)
 - CI evidence: fmt / clippy / test / SAST on heal PR path.
 - Optional OVERSEER compliance hook artifact (does not implement OVERSEER-1401/1402).
 - Rollback = close PR / revert sandbox branch; never force-push `main`.
+- **Implemented:** see [`SELFOPT-1705-gate-evidence-promote.md`](./SELFOPT-1705-gate-evidence-promote.md) + [`SELFOPT-1705-agent-prompt-pack.md`](./SELFOPT-1705-agent-prompt-pack.md).
 
 ### SELFOPT-1706 — Pre-release `v0.0.1-rc3`
 - After iteration PR(s) merge: cut `v0.0.1-rc3` via CI-1004 `release.yml`.

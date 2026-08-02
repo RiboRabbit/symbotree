@@ -47,7 +47,7 @@ def test_catalog_loads_phases():
     assert catalog.get("CLOUD-1605").status == "implemented"
     assert catalog.get("CLOUD-1606") is not None
     assert catalog.get("CLOUD-1606").status == "implemented"
-    # SELFOPT-1704 complete → next open is SELFOPT-1705 (gate evidence).
+    # SELFOPT-1705 complete → next open is SELFOPT-1706 (rc3 cut).
     assert catalog.get("SELFOPT-1701") is not None
     assert catalog.get("SELFOPT-1701").status == "implemented"
     assert catalog.get("SELFOPT-1702") is not None
@@ -56,7 +56,9 @@ def test_catalog_loads_phases():
     assert catalog.get("SELFOPT-1703").status == "implemented"
     assert catalog.get("SELFOPT-1704") is not None
     assert catalog.get("SELFOPT-1704").status == "implemented"
+    assert catalog.get("SELFOPT-1705") is not None
+    assert catalog.get("SELFOPT-1705").status == "implemented"
     nxt = catalog.next_open()
     assert nxt is not None
-    assert nxt.id == "SELFOPT-1705"
+    assert nxt.id == "SELFOPT-1706"
     assert nxt.status == "pending"
