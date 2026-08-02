@@ -19,9 +19,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-DOCS_REL_PATH = (
-    "docs/project-files/06-cloud-hosted/CLOUD-1602-multi-registry-publish.md"
-)
+DOCS_REL_PATH = "docs/project-files/06-cloud-hosted/CLOUD-1602-multi-registry-publish.md"
 ADR_REL_PATH = "docs/project-files/06-cloud-hosted/CLOUD-1601-hosted-mcp-adr.md"
 WORKFLOW_REL_PATH = ".github/workflows/release.yml"
 
@@ -29,9 +27,7 @@ WORKFLOW_REL_PATH = ".github/workflows/release.yml"
 TEST_TAG = "v0.0.1-rc1"
 SEMVER_TAG_RE = re.compile(r"^v\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?$")
 HUB_USER_RE = re.compile(r"^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$")
-HUB_IMAGE_RE = re.compile(
-    r"^docker\.io/[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?/symbotree$"
-)
+HUB_IMAGE_RE = re.compile(r"^docker\.io/[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?/symbotree$")
 
 #: ADR example namespace used when DOCKERHUB_USERNAME is unset (naming only).
 DEFAULT_HUB_USER = "riborabbit"
@@ -39,9 +35,7 @@ DEFAULT_HUB_USER = "riborabbit"
 FORBIDDEN_SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         "dockerhub_token_assignment",
-        re.compile(
-            r"(?i)DOCKERHUB_TOKEN\s*=\s*['\"][^'\"]{8,}"
-        ),
+        re.compile(r"(?i)DOCKERHUB_TOKEN\s*=\s*['\"][^'\"]{8,}"),
     ),
     (
         "private_key_block",
@@ -212,9 +206,7 @@ async def verify_multi_registry(root: Path) -> dict[str, Any]:
     tags_t = asyncio.create_task(dispatch_hub_tag_names(root))
     secrets_t = asyncio.create_task(dispatch_secret_hygiene(root))
     docs_t = asyncio.create_task(dispatch_docs_presence(root))
-    schema, tags, secrets, docs = await asyncio.gather(
-        schema_t, tags_t, secrets_t, docs_t
-    )
+    schema, tags, secrets, docs = await asyncio.gather(schema_t, tags_t, secrets_t, docs_t)
     chunks = {
         "workflow_hub_schema": schema,
         "hub_tag_names": tags,
