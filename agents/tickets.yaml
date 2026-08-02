@@ -1420,22 +1420,34 @@ phases:
         title: GH Actions Long-Lived Deploy & 5-Hour Soak Runtime
         epic: AUTONOMY-1500
         priority: 48
-        status: pending
+        status: implemented
         paths:
           [
-            .github/workflows/,
-            scripts/,
+            .github/workflows/soak-deploy.yml,
+            scripts/soak_runtime.sh,
+            scripts/validate_soak_pipeline.sh,
             Dockerfile,
-            python/symbotree_orchestrator/symbotree_orchestrator/,
+            python/symbotree_orchestrator/symbotree_orchestrator/soak_runtime.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_soak_runtime.py,
           ]
         notes: >
-          First AUTONOMY-1500 ticket. Deploy symbotree/symbotreed via GitHub
-          Actions (reuse CI-1004 GHCR surfaces) and keep a soak instance
-          running seamlessly for a configurable window (default 5 hours;
-          shorter smoke for CI). Health probes, crash restart/recover, and
-          durable soak telemetry. Does not implement Cursor remote MCP
+          AUTONOMY-1501 deploys symbotree/symbotreed via
+          .github/workflows/soak-deploy.yml (workflow_dispatch + reusable
+          workflow_call + path-filtered PR smoke), reusing CI-1004 GHCR
+          image_ref / package_release surfaces. Default soak window is 300
+          minutes (5h); soak_minutes override enables short CI smoke
+          (5–10m). scripts/soak_runtime.sh health-probes /health over the
+          UNIX socket, detects crashes, auto-restarts, and writes durable
+          artifacts (summary.json, telemetry.jsonl, daemon/supervisor logs)
+          shaped for OBS-1301 / INSTRUMENT-604. scripts/validate_soak_pipeline.sh
+          covers structural + crash-inject smoke when a live 5h run is
+          impractical. LangGraph soak_runtime async node fans
+          workflow_schema + validate_script + smoke_soak without blocking
+          the event loop. Does not implement Cursor remote MCP
           (AUTONOMY-1502) or heal loops (AUTONOMY-1505). Differentiated from
           BOOTSTRAP-702 runtime PGO and CI-1004 one-shot release publish.
+          Prior EPIC-000 invariants preserved (additive APIs only).
       - id: AUTONOMY-1502
         title: Cursor-Reachable Remote MCP/API Gateway
         epic: AUTONOMY-1500

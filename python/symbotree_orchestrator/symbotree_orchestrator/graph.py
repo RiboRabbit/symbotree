@@ -72,6 +72,7 @@ from symbotree_orchestrator.sast_scan import verify_sast_scan
 from symbotree_orchestrator.self_host import verify_self_host
 from symbotree_orchestrator.self_optimize import verify_self_optimize
 from symbotree_orchestrator.smt_gatekeep import smt_gatekeep_concurrently
+from symbotree_orchestrator.soak_runtime import verify_soak_runtime
 from symbotree_orchestrator.supply_chain_audit import verify_supply_chain_audit
 from symbotree_orchestrator.symbol_stream import STREAM_FIXTURE_FILES, stream_files_concurrently
 from symbotree_orchestrator.usdt_jit_probe import verify_usdt_jit_probe
@@ -228,6 +229,10 @@ SELF_HOST_TICKETS = {"BOOTSTRAP-703"}
 #: Tickets whose apply-mode execution should fan CI-1004 release-artifact /
 #: checksum / GHCR image-tag checks concurrently.
 RELEASE_ARTIFACTS_TICKETS = {"CI-1004"}
+
+#: Tickets whose apply-mode execution should fan AUTONOMY-1501 soak-deploy /
+#: health-probe / restart smoke checks concurrently.
+SOAK_RUNTIME_TICKETS = {"AUTONOMY-1501"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -1815,6 +1820,44 @@ async def release_artifacts_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def soak_runtime_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan AUTONOMY-1501 soak-deploy / smoke checks asynchronously.
+
+    Apply-mode verification concurrently awaits soak workflow schema,
+    `scripts/validate_soak_pipeline.sh` invariants, and a short crash-inject
+    soak smoke without blocking the LangGraph event loop. Full 5-hour soaks
+    remain in `.github/workflows/soak-deploy.yml`.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in SOAK_RUNTIME_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped soak-runtime verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_soak_runtime(root)
+    execution = dict(state.get("execution") or {})
+    execution["soak_runtime"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Soak runtime {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent checks: ok={result.get('ok')} "
+                f"structural_ok={result.get('structural_ok')} "
+                f"default_minutes={result.get('default_soak_minutes')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -1904,6 +1947,7 @@ def build_orchestrator_graph():
     graph.add_node("self_optimize", self_optimize_node)
     graph.add_node("self_host", self_host_node)
     graph.add_node("release_artifacts", release_artifacts_node)
+    graph.add_node("soak_runtime", soak_runtime_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -1953,7 +1997,8 @@ def build_orchestrator_graph():
     graph.add_edge("host_parse", "self_optimize")
     graph.add_edge("self_optimize", "self_host")
     graph.add_edge("self_host", "release_artifacts")
-    graph.add_edge("release_artifacts", "verify_ticket")
+    graph.add_edge("release_artifacts", "soak_runtime")
+    graph.add_edge("soak_runtime", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2009,10 +2054,11 @@ def run_orchestrator(
     `quant_risk_gate`, QUANT-903; `quant_latency_profile`, QUANT-904;
     `host_parse`, BOOTSTRAP-701; `self_optimize`, BOOTSTRAP-702;
     `self_host`, BOOTSTRAP-703; `release_artifacts`, CI-1004;
-    `catalog_closure`, EPIC-000 empty-catalog regression) that await
-    subprocesses without blocking the event loop, so the graph must be driven
-    via `ainvoke`. This wrapper preserves the existing synchronous call
-    signature for callers (CLI, tests) that don't run their own event loop.
+    `soak_runtime`, AUTONOMY-1501; `catalog_closure`, EPIC-000 empty-catalog
+    regression) that await subprocesses without blocking the event loop, so
+    the graph must be driven via `ainvoke`. This wrapper preserves the
+    existing synchronous call signature for callers (CLI, tests) that don't
+    run their own event loop.
     """
     return asyncio.run(
         run_orchestrator_async(
