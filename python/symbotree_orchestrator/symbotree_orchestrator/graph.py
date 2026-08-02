@@ -49,6 +49,7 @@ from symbotree_orchestrator.fidelity_surgery import (
     FIDELITY_FIXTURE_FILES,
     fidelity_surgery_concurrently,
 )
+from symbotree_orchestrator.full_heal_iteration import verify_full_heal_iteration
 from symbotree_orchestrator.heal_queue import verify_heal_queue
 from symbotree_orchestrator.host_parse import verify_host_parse
 from symbotree_orchestrator.hosted_mcp import verify_hosted_mcp
@@ -58,7 +59,6 @@ from symbotree_orchestrator.intent_route import (
 )
 from symbotree_orchestrator.leak_audit import SECRET_FIXTURE_FILES, audit_files_concurrently
 from symbotree_orchestrator.live_dress_rehearsal import verify_live_dress_rehearsal
-from symbotree_orchestrator.full_heal_iteration import verify_full_heal_iteration
 from symbotree_orchestrator.mcp_gap_bridge import verify_mcp_gap_bridge
 from symbotree_orchestrator.multi_registry import verify_multi_registry
 from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_concurrently
