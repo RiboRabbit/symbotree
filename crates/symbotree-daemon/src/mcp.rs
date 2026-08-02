@@ -14,6 +14,9 @@
 //!
 //! INSTRUMENT-603 adds JIT/GC USDT tools:
 //! - `inject_usdt_markers` / `attach_usdt_probes`
+//!
+//! AUTONOMY-1504 adds durable self-heal queue tools:
+//! - `list_heal_queue` / `ingest_heal_queue`
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -370,6 +373,96 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 "required": []
             }),
         },
+        McpTool {
+            name: "list_heal_queue".into(),
+            description: "AUTONOMY-1504: query the durable self-heal queue \
+                (bugs/regressions from soak, CI, SAST, ring-buffer, failing \
+                tests). Returns classified items with owning component and \
+                reproduction steps. Read-only against source."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "queue": {
+                        "type": "string",
+                        "description": "Optional durable queue JSON path \
+                            (default: SYMBOTREE_HEAL_QUEUE or .symbotree/heal-queue.json)"
+                    },
+                    "root": {
+                        "type": "string",
+                        "description": "Repository root used to resolve the default queue path",
+                        "default": "."
+                    },
+                    "classification": {
+                        "type": "string",
+                        "description": "Optional filter: bug_fix | performance_optimize | architectural_debt"
+                    },
+                    "component": {
+                        "type": "string",
+                        "description": "Optional owning-component filter"
+                    }
+                },
+                "required": []
+            }),
+        },
+        McpTool {
+            name: "ingest_heal_queue".into(),
+            description: "AUTONOMY-1504: ingest soak/CI/SAST/telemetry/test \
+                failure artifacts into the durable self-heal queue. Optionally \
+                inject the known-bug fixture. Does not mutate source; queue \
+                JSON only."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "queue": {
+                        "type": "string",
+                        "description": "Optional durable queue JSON path"
+                    },
+                    "root": {
+                        "type": "string",
+                        "description": "Repository root",
+                        "default": "."
+                    },
+                    "inject_bug": {
+                        "type": "boolean",
+                        "description": "Inject samples/heal-queue/known_bug.rs fixture",
+                        "default": false
+                    },
+                    "ingest_samples": {
+                        "type": "boolean",
+                        "description": "Ingest samples/heal-queue synthetic failure suite",
+                        "default": false
+                    },
+                    "soak_summary": {
+                        "type": "string",
+                        "description": "Path to soak summary.json"
+                    },
+                    "ci_report": {
+                        "type": "string",
+                        "description": "Path to CI flake/failure report JSON"
+                    },
+                    "sast": {
+                        "type": "string",
+                        "description": "Path to SAST SARIF / findings JSON"
+                    },
+                    "telemetry": {
+                        "type": "string",
+                        "description": "Path to telemetry JSON / JSONL"
+                    },
+                    "test_report": {
+                        "type": "string",
+                        "description": "Path to failing-test report JSON"
+                    },
+                    "persist": {
+                        "type": "boolean",
+                        "description": "Persist queue to disk",
+                        "default": true
+                    }
+                },
+                "required": []
+            }),
+        },
     ]
 }
 
@@ -389,7 +482,8 @@ pub fn initialize_result() -> Value {
             attach_bpftime_probes, list_probe_targets, detach_bpftime_probes, \
             trace_object_staleness, list_stale_objects, \
             inject_usdt_markers, attach_usdt_probes, \
-            drain_probe_telemetry, list_telemetry_events."
+            drain_probe_telemetry, list_telemetry_events, \
+            list_heal_queue, ingest_heal_queue."
     })
 }
 
@@ -412,5 +506,7 @@ mod tests {
         assert!(names.contains(&"attach_usdt_probes".into()));
         assert!(names.contains(&"drain_probe_telemetry".into()));
         assert!(names.contains(&"list_telemetry_events".into()));
+        assert!(names.contains(&"list_heal_queue".into()));
+        assert!(names.contains(&"ingest_heal_queue".into()));
     }
 }

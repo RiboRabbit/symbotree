@@ -20,8 +20,12 @@
 //!
 //! AUTONOMY-1503 emits a machine-readable architect capability + risk
 //! inventory over the first-party crates (analysis only).
+//!
+//! AUTONOMY-1504 aggregates soak / CI / SAST / ring-buffer / failing-test
+//! regressions into a durable self-heal queue (bugs are first-class).
 
 mod architect_inventory;
+mod heal_queue;
 mod host_parse;
 mod self_host;
 mod self_optimize;
@@ -31,6 +35,14 @@ pub use architect_inventory::{
     crate_entrypoint, detect_missing_crates, fixture_subset_paths, ArchitectInventory,
     ArchitectInventoryOptions, ComponentInventory, FindingCategory, InventoryFinding,
     INVENTORY_SCHEMA_VERSION, INVENTORY_TICKET, REQUIRED_COMPONENTS,
+};
+pub use heal_queue::{
+    assert_heal_queue_dod, build_heal_queue_dod_demo, default_queue_path, enqueue_unique,
+    infer_component, ingest_ci_report, ingest_sast_findings, ingest_soak_summary,
+    ingest_telemetry_events, ingest_test_report, inject_known_bug_fixture, load_heal_queue,
+    run_heal_queue_ingest, save_heal_queue, HealClass, HealIngestPaths, HealItem, HealQueue,
+    HealQueueOptions, HealSource, DEFAULT_HEAL_QUEUE_PATH, HEAL_QUEUE_SCHEMA_VERSION,
+    HEAL_QUEUE_TICKET, KNOWN_BUG_FIXTURE_PATH, KNOWN_BUG_MARKER,
 };
 pub use host_parse::{
     assert_host_parity, count_raw_functions, count_raw_lines, discover_host_sources, host_parse,

@@ -202,8 +202,10 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Missing-crate detection fails the ticket; fixture subset yields stable inventory JSON",
     ],
     "AUTONOMY-1504": [
-        "Aggregate soak/CI/SAST/telemetry failures into a durable self-heal queue (bugs first-class)",
-        "Classify bug-fix vs optimize vs debt with repro steps and owning component; expose via MCP/API",
+        "Aggregate soak/CI/SAST/telemetry/test failures into a durable self-heal queue (bugs first-class)",
+        "Classify bug_fix vs performance_optimize vs architectural_debt with repro + owning component",
+        "Inject known-bug fixture → enqueue; query via MCP list_heal_queue; benign noise must not duplicate",
+        "Fan inject/ingest/dedupe/MCP list via async LangGraph heal_queue without blocking the event loop",
     ],
     "AUTONOMY-1505": [
         "Run ENGINE→Z3/BMC→DECODER surgery on own source per heal-queue item under Shadow Graph",

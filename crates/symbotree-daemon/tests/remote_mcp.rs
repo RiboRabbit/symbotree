@@ -261,6 +261,8 @@ fn remote_tools_list_respects_autonomy_allowlist() {
         .collect();
     assert!(names.contains(&"query_ast_node"), "names={names:?}");
     assert!(names.contains(&"run_sast_scan"), "names={names:?}");
+    assert!(names.contains(&"list_heal_queue"), "names={names:?}");
+    assert!(names.contains(&"ingest_heal_queue"), "names={names:?}");
     assert!(
         !names.contains(&"execute_ast_surgery"),
         "mutating tool leaked: {names:?}"
@@ -423,4 +425,65 @@ fn no_unauthenticated_tool_surface() {
             path_method
         );
     }
+}
+
+/// AUTONOMY-1504: ingest known-bug fixture then query via list_heal_queue MCP/API.
+#[test]
+fn remote_heal_queue_ingest_and_list() {
+    let daemon = spawn_remote_daemon();
+    let root = workspace_root();
+    let tmp = TempDir::new().unwrap();
+    let queue = tmp.path().join("heal-queue.json");
+
+    let (status, ingest) = rpc_call(
+        daemon.listen,
+        Some(&daemon.token),
+        40,
+        "tools/call",
+        json!({
+            "name": "ingest_heal_queue",
+            "arguments": {
+                "root": root.to_str().unwrap(),
+                "queue": queue.to_str().unwrap(),
+                "ingest_samples": true,
+                "inject_bug": true,
+                "persist": true
+            }
+        }),
+    );
+    assert_eq!(status, 200, "ingest={ingest}");
+    let structured = &ingest["result"]["structuredContent"];
+    assert_eq!(structured["ok"], true, "ingest={ingest}");
+    assert!(
+        structured["item_count"].as_u64().unwrap_or(0) >= 5,
+        "ingest={ingest}"
+    );
+
+    let (status, listed) = rpc_call(
+        daemon.listen,
+        Some(&daemon.token),
+        41,
+        "tools/call",
+        json!({
+            "name": "list_heal_queue",
+            "arguments": {
+                "root": root.to_str().unwrap(),
+                "queue": queue.to_str().unwrap(),
+                "classification": "bug_fix"
+            }
+        }),
+    );
+    assert_eq!(status, 200, "list={listed}");
+    let structured = &listed["result"]["structuredContent"];
+    assert_eq!(structured["ok"], true, "list={listed}");
+    let items = structured["items"].as_array().unwrap();
+    assert!(!items.is_empty());
+    assert!(items.iter().any(|i| {
+        i["source"] == "bug_fixture"
+            && i["component"] == "bootstrap"
+            && i["reproduction"]
+                .as_array()
+                .map(|a| !a.is_empty())
+                .unwrap_or(false)
+    }));
 }

@@ -1,0 +1,9 @@
+{
+  "ok": false,
+  "exit_reason": "crash",
+  "restart_count": 3,
+  "inject_crash": true,
+  "component": "daemon",
+  "duration_seconds": 60,
+  "probe_failures": 2
+}

@@ -1,0 +1,12 @@
+{
+  "flakes": [
+    {
+      "job": "ci.yml",
+      "test": "crates/symbotree-parser/tests/polyglot.rs",
+      "component": "parser",
+      "flaky": true,
+      "passed": false,
+      "detail": "intermittent parse worker timeout under CI load"
+    }
+  ]
+}

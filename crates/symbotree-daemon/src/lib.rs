@@ -23,6 +23,9 @@
 //! INSTRUMENT-604 adds lock-free eBPF ring-buffer drain
 //! (`drain_probe_telemetry` / `list_telemetry_events`) for Stage 4 Deny and
 //! staleness post-mortem telemetry.
+//!
+//! AUTONOMY-1504 adds durable self-heal queue tools
+//! (`list_heal_queue` / `ingest_heal_queue`).
 
 pub mod allowlist;
 pub mod auth;
@@ -35,10 +38,11 @@ pub use auth::{generate_token, resolve_token, AuthError, AuthToken};
 pub use mcp::{mcp_tools, McpTool, MCP_PROTOCOL_VERSION};
 pub use platform::{
     attach_bpftime_probes, attach_usdt_probes, detach_bpftime_probes, drain_probe_telemetry,
-    execute_ast_surgery, inject_usdt_markers, list_probe_targets, list_stale_objects,
-    list_telemetry_events, query_ast_node, run_sast_scan, trace_object_staleness,
-    AttachBpftimeProbesRequest, AttachUsdtProbesRequest, DetachBpftimeProbesRequest,
-    DrainProbeTelemetryRequest, ExecuteAstSurgeryRequest, InjectUsdtMarkersRequest,
+    execute_ast_surgery, ingest_heal_queue, inject_usdt_markers, list_heal_queue,
+    list_probe_targets, list_stale_objects, list_telemetry_events, query_ast_node, run_sast_scan,
+    trace_object_staleness, AttachBpftimeProbesRequest, AttachUsdtProbesRequest,
+    DetachBpftimeProbesRequest, DrainProbeTelemetryRequest, ExecuteAstSurgeryRequest,
+    IngestHealQueueRequest, InjectUsdtMarkersRequest, ListHealQueueRequest,
     ListProbeTargetsRequest, ListStaleObjectsRequest, ListTelemetryEventsRequest, PlatformError,
     QueryAstNodeRequest, RunSastScanRequest, TraceObjectStalenessRequest,
 };

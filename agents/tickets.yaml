@@ -1515,19 +1515,32 @@ phases:
         title: Bug & Regression Discovery for Self-Heal Queue
         epic: AUTONOMY-1500
         priority: 51
-        status: pending
+        status: implemented
         paths:
           [
-            crates/,
-            python/symbotree_orchestrator/symbotree_orchestrator/,
+            crates/symbotree-bootstrap/,
+            crates/symbotree-cli/,
+            crates/symbotree-daemon/,
+            samples/heal-queue/,
+            python/symbotree_orchestrator/symbotree_orchestrator/heal_queue.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_heal_queue.py,
             agents/,
           ]
         notes: >
-          Aggregate bugs/regressions from soak failures, CI flakes, SAST,
-          ring-buffer anomalies, and failing tests into a durable self-heal
-          queue. Classify bug-fix vs optimize vs architectural-debt with
-          repro steps and owning component. Bugs are first-class heal
-          candidates.
+          AUTONOMY-1504 durable self-heal queue aggregates soak failures,
+          CI flakes, SAST findings, ring-buffer anomalies, and failing tests
+          via symbotree-bootstrap heal_queue + `symbotree heal-queue` CLI.
+          Items classify as bug_fix / performance_optimize /
+          architectural_debt with reproduction steps and owning component;
+          fingerprint dedupe rejects benign noise duplicates. Known-bug
+          fixture (samples/heal-queue/known_bug.rs) enqueues a bootstrap
+          bug-fix heal item. Queue is queryable via MCP/API
+          list_heal_queue / ingest_heal_queue on the AUTONOMY-1502 autonomy
+          allowlist. LangGraph heal_queue async node fans inject + synthetic
+          ingest + benign dedupe + MCP list without blocking the event loop.
+          Prior EPIC-000 + AUTONOMY-1501/1502/1503 invariants preserved (no
+          AUTONOMY-1505..1506 feature work).
       - id: AUTONOMY-1505
         title: Component-Wise Surgical Self-Heal & Optimize Loop
         epic: AUTONOMY-1500
