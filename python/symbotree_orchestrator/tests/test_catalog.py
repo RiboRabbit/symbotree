@@ -15,6 +15,11 @@ def test_catalog_loads_phases():
     assert catalog.get("PARSER-101") is not None
     summary = catalog.summary(1)
     assert summary["total"] >= 8
-    nxt = catalog.next_open(1)
-    # Phase 1 should still have scaffolded/partial/pending work (e.g. SETUP-004)
+    # Phase 1 foundation tickets (SETUP-001..005, QA-1201, CI-1001..1002) are done.
+    assert catalog.next_open(1) is None
+    assert catalog.get("SETUP-004") is not None
+    assert catalog.get("SETUP-004").status == "implemented"
+    # Next open work lives in later phases (e.g. PARSER-101 partial).
+    nxt = catalog.next_open()
     assert nxt is not None
+    assert nxt.id == "PARSER-101"

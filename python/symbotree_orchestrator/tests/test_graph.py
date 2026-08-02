@@ -23,6 +23,11 @@ def test_run_orchestrator_setup_001_dry_run():
 
 def test_next_open_ticket_graph():
     root = repo_root_from(Path(__file__))
+    # Phase 1 foundation tickets are implemented; next open work is PARSER-101.
     state = run_orchestrator(root=root, phase=1, dry_run=True)
+    assert state.get("selected") is None
+    assert state.get("done") is True
+    state = run_orchestrator(root=root, dry_run=True)
     assert state.get("selected") is not None
+    assert state["selected"]["id"] == "PARSER-101"
     assert state["plan"] is not None

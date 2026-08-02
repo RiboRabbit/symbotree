@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SETUP-005: Tree-sitter grammars & SQLite bootstrap (+ optional bpftime)
+# SETUP-005: Tree-sitter grammars & SQLite bootstrap (+ optional SETUP-004 bpftime)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -11,10 +11,21 @@ mkdir -p "${BUILD_DIR}" "${THIRD_PARTY}" "${ROOT}/.symbotree"
 
 log() { printf '[bootstrap] %s\n' "$*"; }
 
+ensure_bpftime() {
+  # SETUP-004: always honour the flag, even on SETUP-005 idempotent re-runs.
+  if [[ "${SYMBOTREE_BOOTSTRAP_BPFTIME:-0}" == "1" ]]; then
+    log "running SETUP-004 bpftime bootstrap"
+    bash "${ROOT}/scripts/bootstrap_bpftime.sh"
+  else
+    log "bpftime bootstrap skipped (set SYMBOTREE_BOOTSTRAP_BPFTIME=1 to enable)"
+  fi
+}
+
 if [[ -f "${MARKER}" ]]; then
-  # Idempotency: skip heavy work when marker + expected artifacts exist.
+  # Idempotency: skip heavy grammar work when marker + expected artifacts exist.
   if [[ -f "${BUILD_DIR}/README.md" ]]; then
-    log "already complete — skipping downloads (idempotent)"
+    log "already complete — skipping grammar downloads (idempotent)"
+    ensure_bpftime
     exit 0
   fi
 fi
@@ -53,22 +64,8 @@ for g in "${GRAMMARS[@]}"; do
   fi
 done
 
-# Optional bpftime fetch (SETUP-004). Disabled by default for CI speed.
-if [[ "${SYMBOTREE_BOOTSTRAP_BPFTIME:-0}" == "1" ]]; then
-  if [[ ! -d "${THIRD_PARTY}/bpftime/.git" ]]; then
-    log "cloning bpftime into third_party/bpftime"
-    git clone --depth 1 https://github.com/eunomia-bpf/bpftime.git "${THIRD_PARTY}/bpftime"
-  else
-    log "bpftime already present"
-  fi
-  if [[ -f "${THIRD_PARTY}/bpftime/Makefile" ]]; then
-    log "building bpftime (best-effort)"
-    (cd "${THIRD_PARTY}/bpftime" && make build || log "warn: bpftime build failed — install deps and retry")
-  fi
-  mkdir -p "${HOME}/.bpftime"
-  log "ensure ~/.bpftime is on PATH for bpftime CLI"
-else
-  log "bpftime bootstrap skipped (set SYMBOTREE_BOOTSTRAP_BPFTIME=1 to enable)"
+# Keep a stable third_party README (SETUP-004 docs live there permanently).
+if [[ ! -f "${THIRD_PARTY}/README.md" ]]; then
   cat > "${THIRD_PARTY}/README.md" <<'EOF'
 # third_party
 
@@ -80,9 +77,12 @@ Place vendored dependencies here.
 SYMBOTREE_BOOTSTRAP_BPFTIME=1 bash scripts/bootstrap.sh
 ```
 
-This clones `eunomia-bpf/bpftime` and attempts `make build`.
+Fetches the `third_party/bpftime` submodule (or shallow-clones upstream) and
+runs `make release` so `bpftime` + `libbpftime-agent.so` land in `~/.bpftime`.
 EOF
 fi
+
+ensure_bpftime
 
 # Python orchestrator editable install when possible
 if [[ -f "${ROOT}/python/symbotree_orchestrator/pyproject.toml" ]]; then

@@ -12,9 +12,11 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Verify rustc/python3/clang in container via scripts/smoke_compile.sh",
     ],
     "SETUP-004": [
-        "Set SYMBOTREE_BOOTSTRAP_BPFTIME=1 and run scripts/bootstrap.sh",
-        "Confirm bpftime CLI on PATH (~/.bpftime)",
-        "Compile a mock malloc probe and attach without sudo",
+        "Init third_party/bpftime submodule (or let scripts/bootstrap_bpftime.sh clone)",
+        "Run SYMBOTREE_BOOTSTRAP_BPFTIME=1 bash scripts/bootstrap.sh (Dev Container postCreate)",
+        "Confirm ~/.bpftime on PATH and `bpftime --help` resolves load/attach",
+        "make -C samples/bpftime all && bash scripts/verify_bpftime_env.sh (attach dry-run OK)",
+        "Fan cli_help / mock_malloc / attach checks via async LangGraph bpftime_env node",
     ],
     "PARSER-101": [
         "Expand crates/symbotree-parser grammars: C++, Go, Java, Kotlin, XML, SQL",

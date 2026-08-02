@@ -26,6 +26,7 @@ from symbotree_orchestrator.benchmark_stream import (
     benchmark_files_concurrently,
 )
 from symbotree_orchestrator.bmc_budget import bmc_budget_concurrently
+from symbotree_orchestrator.bpftime_env import verify_bpftime_env
 from symbotree_orchestrator.bpftime_probe import verify_bpftime_probe
 from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
 from symbotree_orchestrator.cli_framework import verify_cli_framework
@@ -154,6 +155,10 @@ RPC_DAEMON_TICKETS = {"CLI-1102"}
 #: Tickets whose apply-mode execution should fan the QA-1202 agentic
 #: evaluation benchmark suite across concurrent async checks.
 AGENTIC_EVAL_TICKETS = {"QA-1202"}
+
+#: Tickets whose apply-mode execution should fan SETUP-004 bpftime toolchain
+#: (CLI help / mock-malloc compile / attach dry-run) across concurrent async checks.
+BPFTIME_ENV_TICKETS = {"SETUP-004"}
 
 #: Tickets whose apply-mode execution should fan INSTRUMENT-601 bpftime
 #: userspace probe attach + overhead benchmarks across concurrent async checks.
@@ -349,6 +354,42 @@ def execute_node(state: OrchestratorState) -> dict[str, Any]:
         "completed": completed,
         "messages": [
             f"Executed {ticket.id} mode={result.get('mode')} ok={result.get('ok')}"
+        ],
+    }
+
+
+async def bpftime_env_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan SETUP-004 bpftime toolchain checks without blocking the event loop.
+
+    Concurrently awaits CLI help, mock-malloc compile, and rootless attach
+    dry-run (plus structural Dev Container / submodule wiring) so apply-mode
+    SETUP-004 verification stays async-friendly for LangGraph.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in BPFTIME_ENV_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped bpftime env verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_bpftime_env(root)
+    execution = dict(state.get("execution") or {})
+    execution["bpftime_env"] = result
+    if not result.get("ok"):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"bpftime env {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent checks: ok={result.get('ok')} "
+                f"cli_present={result.get('cli_present')} "
+                f"structural_ok={result.get('structural_ok')}"
+            )
         ],
     }
 
@@ -1777,6 +1818,7 @@ def build_orchestrator_graph():
     graph.add_node("select_next", select_next_node)
     graph.add_node("plan_ticket", plan_node)
     graph.add_node("execute_ticket", execute_node)
+    graph.add_node("bpftime_env", bpftime_env_node)
     graph.add_node("dispatch_parse", dispatch_parse_node)
     graph.add_node("differential_scan", differential_scan_node)
     graph.add_node("leak_audit", leak_audit_node)
@@ -1823,7 +1865,8 @@ def build_orchestrator_graph():
         {"plan_ticket": "plan_ticket", "done": END},
     )
     graph.add_edge("plan_ticket", "execute_ticket")
-    graph.add_edge("execute_ticket", "dispatch_parse")
+    graph.add_edge("execute_ticket", "bpftime_env")
+    graph.add_edge("bpftime_env", "dispatch_parse")
     graph.add_edge("dispatch_parse", "differential_scan")
     graph.add_edge("differential_scan", "leak_audit")
     graph.add_edge("leak_audit", "mvcc_stress")
@@ -1899,19 +1942,19 @@ def run_orchestrator(
 ) -> OrchestratorState:
     """Synchronous convenience wrapper around `run_orchestrator_async`.
 
-    The compiled graph contains async nodes (`dispatch_parse`, PARSER-103;
-    `differential_scan`, CACHE-202; `leak_audit`, CACHE-203; `mvcc_stress`,
-    CACHE-204; `asg_map`, PARSER-104; `symbol_stream`, STREAM-301;
-    `rank_stream`, STREAM-302; `anchor_stream`, STREAM-303; `intent_route`,
-    ENGINE-401; `smt_gatekeep`, ENGINE-402; `bmc_budget`, ENGINE-403;
-    `constrained_decode`, ENGINE-404; `ast_surgery`, DECODER-501;
-    `fidelity_surgery`, DECODER-502; `dag_lock`, DECODER-503; `ast_rollback`,
-    DECODER-504; `cli_framework`, CLI-1101; `rpc_daemon`, CLI-1102;
-    `agentic_eval`, QA-1202; `bpftime_probe`, INSTRUMENT-601; `usdt_jit_probe`,
-    INSTRUMENT-603; `object_staleness`, INSTRUMENT-602; `ring_buffer_telemetry`,
-    INSTRUMENT-604; `otel_profiling`, OBS-1301; `sast_scan`, CI-1003;
-    `supply_chain_audit`, SECURITY-801; `vuln_patch`, SECURITY-802;
-    `quant_translate`, QUANT-901; `quant_module`, QUANT-902;
+    The compiled graph contains async nodes (`bpftime_env`, SETUP-004;
+    `dispatch_parse`, PARSER-103; `differential_scan`, CACHE-202; `leak_audit`,
+    CACHE-203; `mvcc_stress`, CACHE-204; `asg_map`, PARSER-104;
+    `symbol_stream`, STREAM-301; `rank_stream`, STREAM-302; `anchor_stream`,
+    STREAM-303; `intent_route`, ENGINE-401; `smt_gatekeep`, ENGINE-402;
+    `bmc_budget`, ENGINE-403; `constrained_decode`, ENGINE-404; `ast_surgery`,
+    DECODER-501; `fidelity_surgery`, DECODER-502; `dag_lock`, DECODER-503;
+    `ast_rollback`, DECODER-504; `cli_framework`, CLI-1101; `rpc_daemon`,
+    CLI-1102; `agentic_eval`, QA-1202; `bpftime_probe`, INSTRUMENT-601;
+    `usdt_jit_probe`, INSTRUMENT-603; `object_staleness`, INSTRUMENT-602;
+    `ring_buffer_telemetry`, INSTRUMENT-604; `otel_profiling`, OBS-1301;
+    `sast_scan`, CI-1003; `supply_chain_audit`, SECURITY-801; `vuln_patch`,
+    SECURITY-802; `quant_translate`, QUANT-901; `quant_module`, QUANT-902;
     `quant_risk_gate`, QUANT-903; `quant_latency_profile`, QUANT-904;
     `host_parse`, BOOTSTRAP-701; `self_optimize`, BOOTSTRAP-702;
     `self_host`, BOOTSTRAP-703; `release_artifacts`, CI-1004) that await
