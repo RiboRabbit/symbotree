@@ -1,0 +1,21 @@
+[package]
+name = "symbotree-bootstrap"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Self-hosting bootstrap: Stage 1 host parse / inception (BOOTSTRAP-701)"
+
+[dependencies]
+anyhow = { workspace = true }
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+symbotree-cache = { path = "../symbotree-cache" }
+symbotree-core = { path = "../symbotree-core" }
+symbotree-parser = { path = "../symbotree-parser" }
+symbotree-stream = { path = "../symbotree-stream" }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

@@ -397,14 +397,17 @@ impl SecretVault {
     }
 
     fn load(&mut self) -> Result<()> {
-        let raw = fs::read_to_string(&self.path).map_err(|source| VaultError::Io {
+        // Avoid `&raw`: tree-sitter-rust 0.23 misparses it as a Rust-2024
+        // raw-pointer introducer (BOOTSTRAP-701 ERROR-free host-parse).
+        let contents = fs::read_to_string(&self.path).map_err(|source| VaultError::Io {
             path: self.path.clone(),
             source,
         })?;
-        let file: VaultFile = serde_json::from_str(&raw).map_err(|source| VaultError::Corrupt {
-            path: self.path.clone(),
-            source,
-        })?;
+        let file: VaultFile =
+            serde_json::from_str(&contents).map_err(|source| VaultError::Corrupt {
+                path: self.path.clone(),
+                source,
+            })?;
         if file.version != VAULT_FORMAT_VERSION {
             return Err(VaultError::UnsupportedVersion {
                 found: file.version,
@@ -664,14 +667,14 @@ mod tests {
             ))
             .unwrap();
 
-        let raw = fs::read(&path).unwrap();
+        let bytes = fs::read(&path).unwrap();
         for needle in [AWS_KEY, "hunter2", "db.internal"] {
             assert!(
-                !contains(&raw, needle.as_bytes()),
+                !contains(&bytes, needle.as_bytes()),
                 "vault file leaked {needle}"
             );
         }
-        assert!(contains(&raw, b"#CRED_"));
+        assert!(contains(&bytes, b"#CRED_"));
     }
 
     #[test]

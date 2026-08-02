@@ -45,9 +45,11 @@ pub struct AuthToken {
 
 impl AuthToken {
     pub fn new(raw: impl Into<String>) -> Self {
-        let raw = raw.into();
-        let digest = digest_token(&raw);
-        Self { raw, digest }
+        // Avoid `&raw`: tree-sitter-rust 0.23 misparses it as a Rust-2024
+        // raw-pointer introducer (BOOTSTRAP-701 ERROR-free host-parse).
+        let token = raw.into();
+        let digest = digest_token(&token);
+        Self { raw: token, digest }
     }
 
     pub fn raw(&self) -> &str {

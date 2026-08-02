@@ -23,6 +23,7 @@ use opentelemetry_sdk::trace::{SdkTracer, SdkTracerProvider};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Instant;
+use symbotree_bootstrap::{assert_host_parity, host_parse_repo, HostParseOptions};
 use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{
     audit_payload, mask_source, ExitCode, Language, MaskedSource, ParseResult, SecretVault,
@@ -455,6 +456,25 @@ enum Commands {
         #[arg(long)]
         threads: Option<usize>,
     },
+    /// Stage 1 inception host parse (BOOTSTRAP-701): ingest the active
+    /// Symbotree Rust/C++ repository into the SQLite AST graph, map every
+    /// internal function and memory pointer to \(H_{node}\), and optionally
+    /// assert raw↔AST line/function parity (zero ERROR nodes required).
+    HostParse {
+        /// Repository root to ingest (defaults to the current directory)
+        #[arg(long)]
+        root: Option<PathBuf>,
+        /// Persist ASTs into the SQLite cache (default: true)
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        cache_write: bool,
+        /// Assert BOOTSTRAP-701 line/function/AST parity after ingest
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        parity: bool,
+        /// Worker pool thread count (defaults to SYMBOTREE_PARSER_THREADS
+        /// env var, then available CPU parallelism)
+        #[arg(long)]
+        threads: Option<usize>,
+    },
     /// Show platform / toolchain status
     Doctor,
 }
@@ -593,6 +613,7 @@ fn command_name(command: &Commands) -> &'static str {
         Commands::Intent { .. } => "intent",
         Commands::Decode { .. } => "decode",
         Commands::Patch { .. } => "patch",
+        Commands::HostParse { .. } => "host-parse",
         Commands::Doctor => "doctor",
     }
 }
@@ -1009,6 +1030,81 @@ struct GenerateModuleArgs<'a> {
     smt_gate: bool,
     inject_risk_bypass: bool,
     latency_profile: bool,
+}
+
+struct HostParseArgs {
+    root: Option<PathBuf>,
+    cache_write: bool,
+    parity: bool,
+    threads: Option<usize>,
+}
+
+/// BOOTSTRAP-701: ingest the host Rust/C++ repository into the SQLite AST graph.
+fn run_host_parse(cli: &Cli, args: HostParseArgs) -> Result<()> {
+    let HostParseArgs {
+        root,
+        cache_write,
+        parity,
+        threads,
+    } = args;
+    let repo_root = root
+        .unwrap_or_else(|| PathBuf::from("."))
+        .canonicalize()
+        .unwrap_or_else(|_| PathBuf::from("."));
+    let db = cache_path(cli);
+    ensure_parent(&db)?;
+
+    let options = HostParseOptions {
+        threads,
+        cache_write,
+        require_error_free: true,
+        require_parity: parity,
+        ..HostParseOptions::default()
+    };
+
+    let report = host_parse_repo(&repo_root, &db, &options)?;
+    if parity {
+        assert_host_parity(&report).with_context(|| report.detail.clone())?;
+    }
+
+    match cli.format {
+        OutputFormat::Json => {
+            let payload = serde_json::json!({
+                "command": "host-parse",
+                "cache": db.display().to_string(),
+                "parity": parity,
+                "cache_write": cache_write,
+                "report": report,
+            });
+            println!("{}", serde_json::to_string_pretty(&payload)?);
+        }
+        OutputFormat::Text => {
+            println!(
+                "host-parse root={} files={}/{} ast_nodes={} functions={} memory_pointers={} \
+                 raw_lines={} ast_lines={} raw_functions={} ast_functions={} \
+                 error_free={} parity_ok={} ok={}",
+                report.root,
+                report.files_parsed,
+                report.files_discovered,
+                report.total_ast_nodes,
+                report.functions_mapped,
+                report.memory_pointers_mapped,
+                report.total_raw_lines,
+                report.total_ast_lines,
+                report.total_raw_functions,
+                report.total_ast_functions,
+                report.error_free,
+                report.parity_ok,
+                report.ok
+            );
+            println!("  {}", report.detail);
+        }
+    }
+
+    if !report.ok {
+        std::process::exit(ExitCode::SurgeryError as i32);
+    }
+    Ok(())
 }
 
 /// QUANT-902/903/904: Decoder-emitted low-latency C++ execution modules with
@@ -1534,13 +1630,17 @@ fn load_intent_payload(spec: &str) -> Result<Vec<SurgeryIntent>> {
         !trimmed.is_empty(),
         "intent payload is empty; pass inline JSON or a path to a JSON file"
     );
-    let raw = if trimmed.starts_with('{') || trimmed.starts_with('[') {
+    // Avoid naming the binding `raw`: tree-sitter-rust 0.23 treats `&raw` as
+    // the start of a Rust-2024 raw-pointer expression and emits ERROR nodes,
+    // which breaks BOOTSTRAP-701's ERROR-free host-parse DoD.
+    let payload = if trimmed.starts_with('{') || trimmed.starts_with('[') {
         trimmed.to_string()
     } else {
         std::fs::read_to_string(trimmed)
             .with_context(|| format!("reading intent JSON from path `{trimmed}`"))?
     };
-    parse_intent_batch_str(&raw).map_err(|err| anyhow::anyhow!("invalid SurgeryIntent JSON: {err}"))
+    parse_intent_batch_str(&payload)
+        .map_err(|err| anyhow::anyhow!("invalid SurgeryIntent JSON: {err}"))
 }
 
 fn emit_error(format: &OutputFormat, err: &anyhow::Error) {
@@ -2876,11 +2976,27 @@ fn run_command(cli: Cli) -> Result<()> {
                 std::process::exit(ExitCode::SurgeryError as i32);
             }
         }
+        Commands::HostParse {
+            root,
+            cache_write,
+            parity,
+            threads,
+        } => {
+            run_host_parse(
+                &cli,
+                HostParseArgs {
+                    root: root.clone(),
+                    cache_write: *cache_write,
+                    parity: *parity,
+                    threads: *threads,
+                },
+            )?;
+        }
         Commands::Doctor => {
             let payload = serde_json::json!({
                 "name": "symbotree",
                 "version": env!("CARGO_PKG_VERSION"),
-                "phase": "1-foundation + 2-pipeline + 3-stream + 3-engine + 3-decoder + 3-cli",
+                "phase": "1-foundation + 2-pipeline + 3-stream + 3-engine + 3-decoder + 3-cli + 5-bootstrap",
                 "components": {
                     "parser": [
                         "python",
@@ -2898,11 +3014,12 @@ fn run_command(cli: Cli) -> Result<()> {
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
-                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module (CLI-1101/SECURITY-801/802/QUANT-901/902/903/904)",
+                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module+host-parse (CLI-1101/SECURITY-801/802/QUANT-901/902/903/904/BOOTSTRAP-701)",
                     "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102)",
                     "sast": "incremental differential SAST + SARIF (CI-1003)",
                     "supply_chain": "zero-trust dependency AST baseline + differential audit (SECURITY-801)",
                     "quant": "python-to-cpp (QUANT-901) + execution modules (QUANT-902) + Z3 risk gate (QUANT-903) + eBPF latency profiling (QUANT-904)",
+                    "bootstrap": "stage-1 host-parse self-ingest (BOOTSTRAP-701)",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "exit_codes": {
