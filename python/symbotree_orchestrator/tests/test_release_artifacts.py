@@ -11,9 +11,9 @@ from symbotree_orchestrator.catalog import repo_root_from
 from symbotree_orchestrator.graph import release_artifacts_node
 from symbotree_orchestrator.release_artifacts import (
     TEST_TAG,
-    verify_release_artifacts,
     _check_image_tags,
     _check_workflow_schema,
+    verify_release_artifacts,
 )
 
 
