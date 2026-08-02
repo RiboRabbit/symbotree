@@ -3,7 +3,7 @@ name = "symbotree-bootstrap"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Self-hosting bootstrap: Stage 1 host parse / inception (BOOTSTRAP-701)"
+description = "Self-hosting bootstrap: Stage 1 host parse + Stage 2 PGO/Pareto self-optimization (BOOTSTRAP-701/702)"
 
 [dependencies]
 anyhow = { workspace = true }
@@ -12,8 +12,12 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 symbotree-cache = { path = "../symbotree-cache" }
 symbotree-core = { path = "../symbotree-core" }
+symbotree-decoder = { path = "../symbotree-decoder" }
+symbotree-engine = { path = "../symbotree-engine" }
 symbotree-parser = { path = "../symbotree-parser" }
+symbotree-quant = { path = "../symbotree-quant" }
 symbotree-stream = { path = "../symbotree-stream" }
+tempfile = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 

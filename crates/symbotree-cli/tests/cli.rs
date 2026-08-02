@@ -26,6 +26,7 @@ fn help_lists_subcommands() {
         .stdout(predicate::str::contains("translate"))
         .stdout(predicate::str::contains("generate-module"))
         .stdout(predicate::str::contains("host-parse"))
+        .stdout(predicate::str::contains("self-optimize"))
         .stdout(predicate::str::contains("asg"))
         .stdout(predicate::str::contains("intent"))
         .stdout(predicate::str::contains("decode"))
@@ -1379,6 +1380,56 @@ fn generate_module_smt_gate_accepts_sound_strategy() {
     );
     assert_eq!(gate["module_admitted"], serde_json::json!(true));
     assert_eq!(gate["axiom_holds"], serde_json::json!(true));
+}
+
+/// BOOTSTRAP-702: self-optimize detects an inefficient parser sort, rewrites
+/// it via PGO/Pareto/Shadow Graph, improves ≥15%, and halts on hash match.
+#[test]
+fn self_optimize_rewrites_inefficient_parser_sort() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("bootstrap-702-pgo.db");
+    let out_dir = tempfile::tempdir().unwrap();
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let out = cmd
+        .current_dir(&root)
+        .args([
+            "--format",
+            "json",
+            "--cache",
+            db.to_str().unwrap(),
+            "--no-vault",
+            "self-optimize",
+            "--inject-inefficient-sort",
+            "--bench-n",
+            "2048",
+            "--bench-iters",
+            "8",
+            "--binary-dir",
+            out_dir.path().to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "self-optimize must succeed; stdout={stdout} stderr={stderr}"
+    );
+    let doc: serde_json::Value = serde_json::from_str(&stdout).expect("json");
+    let report = &doc["report"];
+    assert_eq!(report["bottleneck_detected"], serde_json::json!(true));
+    assert_eq!(report["rewritten"], serde_json::json!(true));
+    assert_eq!(report["halted_on_hash_match"], serde_json::json!(true));
+    assert_eq!(report["ok"], serde_json::json!(true));
+    let improvement = report["improvement_ratio"].as_f64().unwrap();
+    assert!(
+        improvement >= 0.15,
+        "improvement {improvement} < 0.15; report={report}"
+    );
+    assert!(report["shadow"]["live_untouched"].as_bool().unwrap());
+    assert!(report["pgo"]["ready_for_bootstrap_pgo"].as_bool().unwrap());
 }
 
 /// BOOTSTRAP-701: host-parse self-ingests Rust/C++ without ERROR nodes and

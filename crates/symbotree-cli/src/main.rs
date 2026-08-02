@@ -23,7 +23,10 @@ use opentelemetry_sdk::trace::{SdkTracer, SdkTracerProvider};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Instant;
-use symbotree_bootstrap::{assert_host_parity, host_parse_repo, HostParseOptions};
+use symbotree_bootstrap::{
+    assert_host_parity, assert_self_optimize_dod, host_parse_repo, inject_inefficient_sorting_loop,
+    run_self_optimize, run_self_optimize_file, HostParseOptions, SelfOptimizeOptions,
+};
 use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{
     audit_payload, mask_source, ExitCode, Language, MaskedSource, ParseResult, SecretVault,
@@ -475,6 +478,30 @@ enum Commands {
         #[arg(long)]
         threads: Option<usize>,
     },
+    /// Stage 2 self-optimization (BOOTSTRAP-702): PGO latency signals →
+    /// Neuro-Symbolic Engine → Pareto (latency vs KV-cache VRAM) → Shadow
+    /// Graph rewrite of parser/cache hot paths. Halts when
+    /// \(H_{current} = H_{cached}\).
+    SelfOptimize {
+        /// Hot-path source file (defaults to samples/bootstrap/inefficient_sort_parser.cpp)
+        #[arg(long)]
+        path: Option<PathBuf>,
+        /// Inject the DoD inefficient sorting loop instead of reading --path
+        #[arg(long, default_value_t = false)]
+        inject_inefficient_sort: bool,
+        /// Persist ASTs into the SQLite cache (default: true)
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        cache_write: bool,
+        /// Sort-benchmark element count
+        #[arg(long, default_value_t = 4096)]
+        bench_n: usize,
+        /// Sort-benchmark iteration count
+        #[arg(long, default_value_t = 24)]
+        bench_iters: usize,
+        /// Directory for optimized native module / binary artifacts
+        #[arg(long)]
+        binary_dir: Option<PathBuf>,
+    },
     /// Show platform / toolchain status
     Doctor,
 }
@@ -614,6 +641,7 @@ fn command_name(command: &Commands) -> &'static str {
         Commands::Decode { .. } => "decode",
         Commands::Patch { .. } => "patch",
         Commands::HostParse { .. } => "host-parse",
+        Commands::SelfOptimize { .. } => "self-optimize",
         Commands::Doctor => "doctor",
     }
 }
@@ -1037,6 +1065,88 @@ struct HostParseArgs {
     cache_write: bool,
     parity: bool,
     threads: Option<usize>,
+}
+
+struct SelfOptimizeArgs {
+    path: Option<PathBuf>,
+    inject_inefficient_sort: bool,
+    cache_write: bool,
+    bench_n: usize,
+    bench_iters: usize,
+    binary_dir: Option<PathBuf>,
+}
+
+/// BOOTSTRAP-702: PGO / Pareto / Shadow Graph self-optimization loop.
+fn run_self_optimize_cmd(cli: &Cli, args: SelfOptimizeArgs) -> Result<()> {
+    let SelfOptimizeArgs {
+        path,
+        inject_inefficient_sort,
+        cache_write,
+        bench_n,
+        bench_iters,
+        binary_dir,
+    } = args;
+    let db = cache_path(cli);
+    ensure_parent(&db)?;
+    let mut cache = AstCache::open(db.to_str().context("cache path is not UTF-8")?)?;
+
+    let options = SelfOptimizeOptions {
+        cache_write,
+        bench_n,
+        bench_iters,
+        binary_dir,
+        ..SelfOptimizeOptions::default()
+    };
+
+    let report = if inject_inefficient_sort {
+        let source = inject_inefficient_sorting_loop();
+        let logical = path
+            .as_ref()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| "samples/bootstrap/injected_sort.cpp".into());
+        run_self_optimize(&mut cache, &logical, &source, &options)?
+    } else {
+        let fixture =
+            path.unwrap_or_else(|| PathBuf::from("samples/bootstrap/inefficient_sort_parser.cpp"));
+        let fixture = if fixture.is_absolute() {
+            fixture
+        } else {
+            std::env::current_dir()
+                .unwrap_or_else(|_| PathBuf::from("."))
+                .join(fixture)
+        };
+        run_self_optimize_file(&mut cache, &fixture, &options)?
+    };
+
+    match cli.format {
+        OutputFormat::Json => {
+            let payload = serde_json::json!({
+                "command": "self-optimize",
+                "cache": db.display().to_string(),
+                "report": report,
+            });
+            println!("{}", serde_json::to_string_pretty(&payload)?);
+        }
+        OutputFormat::Text => {
+            println!(
+                "self-optimize path={} bottleneck={} rewritten={} improvement={:.1}% \
+                 halted_on_hash_match={} ok={}",
+                report.path,
+                report.bottleneck_detected,
+                report.rewritten,
+                report.improvement_pct,
+                report.halted_on_hash_match,
+                report.ok
+            );
+            println!("  {}", report.detail);
+        }
+    }
+
+    assert_self_optimize_dod(&report).with_context(|| report.detail.clone())?;
+    if !report.ok {
+        std::process::exit(ExitCode::SurgeryError as i32);
+    }
+    Ok(())
 }
 
 /// BOOTSTRAP-701: ingest the host Rust/C++ repository into the SQLite AST graph.
@@ -2992,6 +3102,26 @@ fn run_command(cli: Cli) -> Result<()> {
                 },
             )?;
         }
+        Commands::SelfOptimize {
+            path,
+            inject_inefficient_sort,
+            cache_write,
+            bench_n,
+            bench_iters,
+            binary_dir,
+        } => {
+            run_self_optimize_cmd(
+                &cli,
+                SelfOptimizeArgs {
+                    path: path.clone(),
+                    inject_inefficient_sort: *inject_inefficient_sort,
+                    cache_write: *cache_write,
+                    bench_n: *bench_n,
+                    bench_iters: *bench_iters,
+                    binary_dir: binary_dir.clone(),
+                },
+            )?;
+        }
         Commands::Doctor => {
             let payload = serde_json::json!({
                 "name": "symbotree",
@@ -3014,12 +3144,12 @@ fn run_command(cli: Cli) -> Result<()> {
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
-                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module+host-parse (CLI-1101/SECURITY-801/802/QUANT-901/902/903/904/BOOTSTRAP-701)",
+                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module+host-parse+self-optimize (CLI-1101/SECURITY-801/802/QUANT-901/902/903/904/BOOTSTRAP-701/702)",
                     "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102)",
                     "sast": "incremental differential SAST + SARIF (CI-1003)",
                     "supply_chain": "zero-trust dependency AST baseline + differential audit (SECURITY-801)",
                     "quant": "python-to-cpp (QUANT-901) + execution modules (QUANT-902) + Z3 risk gate (QUANT-903) + eBPF latency profiling (QUANT-904)",
-                    "bootstrap": "stage-1 host-parse self-ingest (BOOTSTRAP-701)",
+                    "bootstrap": "stage-1 host-parse (BOOTSTRAP-701) + stage-2 PGO/Pareto self-optimize (BOOTSTRAP-702)",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "exit_codes": {

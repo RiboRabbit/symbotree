@@ -62,6 +62,7 @@ from symbotree_orchestrator.rank_stream import RANK_FIXTURE_FILES, rank_files_co
 from symbotree_orchestrator.ring_buffer_telemetry import verify_ring_buffer_telemetry
 from symbotree_orchestrator.rpc_daemon import verify_rpc_daemon
 from symbotree_orchestrator.sast_scan import verify_sast_scan
+from symbotree_orchestrator.self_optimize import verify_self_optimize
 from symbotree_orchestrator.smt_gatekeep import smt_gatekeep_concurrently
 from symbotree_orchestrator.supply_chain_audit import verify_supply_chain_audit
 from symbotree_orchestrator.symbol_stream import STREAM_FIXTURE_FILES, stream_files_concurrently
@@ -203,6 +204,10 @@ QUANT_LATENCY_PROFILE_TICKETS = {"QUANT-904"}
 #: Tickets whose apply-mode execution should fan BOOTSTRAP-701 Stage 1
 #: host-parse self-ingest / parity checks concurrently.
 HOST_PARSE_TICKETS = {"BOOTSTRAP-701"}
+
+#: Tickets whose apply-mode execution should fan BOOTSTRAP-702 Stage 2
+#: PGO / Pareto / Shadow Graph self-optimization checks concurrently.
+SELF_OPTIMIZE_TICKETS = {"BOOTSTRAP-702"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -1632,6 +1637,42 @@ async def host_parse_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def self_optimize_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan BOOTSTRAP-702 Stage 2 PGO/Pareto/shadow checks asynchronously.
+
+    Apply-mode verification concurrently awaits CLI `self-optimize`, the
+    symbotree-bootstrap self_optimize suite, and the inefficient-sort fixture
+    without blocking the LangGraph event loop.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in SELF_OPTIMIZE_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped self-optimize verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_self_optimize(root)
+    execution = dict(state.get("execution") or {})
+    execution["self_optimize"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Self-optimize {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent checks: ok={result.get('ok')} "
+                f"improvement={result.get('improvement_ratio')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -1686,6 +1727,7 @@ def build_orchestrator_graph():
     graph.add_node("quant_risk_gate", quant_risk_gate_node)
     graph.add_node("quant_latency_profile", quant_latency_profile_node)
     graph.add_node("host_parse", host_parse_node)
+    graph.add_node("self_optimize", self_optimize_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -1729,7 +1771,8 @@ def build_orchestrator_graph():
     graph.add_edge("quant_module", "quant_risk_gate")
     graph.add_edge("quant_risk_gate", "quant_latency_profile")
     graph.add_edge("quant_latency_profile", "host_parse")
-    graph.add_edge("host_parse", "verify_ticket")
+    graph.add_edge("host_parse", "self_optimize")
+    graph.add_edge("self_optimize", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -1783,7 +1826,7 @@ def run_orchestrator(
     `supply_chain_audit`, SECURITY-801; `vuln_patch`, SECURITY-802;
     `quant_translate`, QUANT-901; `quant_module`, QUANT-902;
     `quant_risk_gate`, QUANT-903; `quant_latency_profile`, QUANT-904;
-    `host_parse`, BOOTSTRAP-701) that
+    `host_parse`, BOOTSTRAP-701; `self_optimize`, BOOTSTRAP-702) that
     await subprocesses without blocking the event loop, so the graph must be
     driven via `ainvoke`. This wrapper preserves the existing synchronous call
     signature for callers (CLI, tests) that don't run their own event loop.
