@@ -361,7 +361,9 @@ fn handle_rpc_method(
         | "drain_probe_telemetry"
         | "list_telemetry_events"
         | "list_heal_queue"
-        | "ingest_heal_queue" => {
+        | "ingest_heal_queue"
+        | "run_closed_loop"
+        | "list_promote_status" => {
             // Convenience aliases: method name == tool name.
             if !allowlist.allows(method) {
                 return Err(tool_forbidden(method));

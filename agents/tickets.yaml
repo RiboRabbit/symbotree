@@ -1574,16 +1574,30 @@ phases:
         title: "Closed-Loop Autonomy: Cursor Agent, Verify & Promote"
         epic: AUTONOMY-1500
         priority: 53
-        status: pending
+        status: implemented
         paths:
           [
-            .github/workflows/,
-            python/symbotree_orchestrator/symbotree_orchestrator/,
+            .github/workflows/closed-loop-promote.yml,
+            scripts/validate_closed_loop_pipeline.sh,
+            crates/symbotree-bootstrap/src/closed_loop.rs,
+            crates/symbotree-cli/src/main.rs,
+            crates/symbotree-daemon/,
+            python/symbotree_orchestrator/symbotree_orchestrator/closed_loop.py,
+            docs/project-files/05-autonomy-ops/closed-loop-promote.md,
             agents/,
-            docs/,
           ]
         notes: >
-          End-to-end: Cursor (via AUTONOMY-1502 MCP/API) drives analysis →
-          queue → heal against the live AUTONOMY-1501 soak deployment;
-          promote via branch/PR/CI only; rollback on regression; no silent
-          main mutations. Dress-rehearsal dry-run + apply sandbox.
+          AUTONOMY-1506 closes the Cursor-driven loop against the
+          AUTONOMY-1501 soak deployment: analyze → queue → heal → verify →
+          promote via branch/PR/CI (fmt/clippy/test/SAST) only. MCP tools
+          run_closed_loop + list_promote_status join the AUTONOMY-1502
+          autonomy allowlist (dry-run default; apply writes sandbox PR
+          artifacts under .symbotree/closed-loop-sandbox — never force-pushes
+          main). CLI `symbotree closed-loop` covers dry-run plan-only, apply
+          sandbox, and --force-regression clean rollback. Optional OVERSEER
+          compliance hooks emit side artifacts. Dress rehearsal documented in
+          closed-loop-promote.md + validate_closed_loop_pipeline.sh /
+          closed-loop-promote.yml. LangGraph closed_loop async node fans
+          gate-surface / dry-run / apply / rollback without blocking the
+          event loop. Prior EPIC-000 + AUTONOMY-1501..1505 invariants
+          preserved (no post-1506 feature work).

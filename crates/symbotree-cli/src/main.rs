@@ -24,14 +24,14 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Instant;
 use symbotree_bootstrap::{
-    assert_architect_inventory_dod, assert_heal_queue_dod, assert_host_parity,
-    assert_self_heal_dod, assert_self_host_dod, assert_self_optimize_dod,
+    assert_architect_inventory_dod, assert_closed_loop_dod, assert_heal_queue_dod,
+    assert_host_parity, assert_self_heal_dod, assert_self_host_dod, assert_self_optimize_dod,
     build_architect_inventory, build_self_heal_dod_queue, default_queue_path, host_parse_repo,
-    inject_inefficient_sorting_loop, inject_self_host_fixture, load_heal_queue,
+    inject_inefficient_sorting_loop, inject_self_host_fixture, load_heal_queue, run_closed_loop,
     run_heal_queue_ingest, run_self_heal_queue, run_self_host, run_self_host_file,
-    run_self_optimize, run_self_optimize_file, ArchitectInventoryOptions, HealClass,
-    HealIngestPaths, HealQueueOptions, HostParseOptions, SelfHealOptions, SelfHostOptions,
-    SelfOptimizeOptions, DEFAULT_SELF_HEAL_ARTIFACT_DIR,
+    run_self_optimize, run_self_optimize_file, ArchitectInventoryOptions, ClosedLoopOptions,
+    HealClass, HealIngestPaths, HealQueueOptions, HostParseOptions, SelfHealOptions,
+    SelfHostOptions, SelfOptimizeOptions, DEFAULT_SANDBOX_DIR, DEFAULT_SELF_HEAL_ARTIFACT_DIR,
 };
 use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{
@@ -548,6 +548,49 @@ enum Commands {
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         require_dod: bool,
     },
+    /// AUTONOMY-1506 closed-loop: Cursor-driven analyze→queue→heal→verify→promote
+    /// (dry-run plan or apply sandbox PR; never silent main / force-push).
+    ClosedLoop {
+        /// Repository root (defaults to the current directory)
+        #[arg(long)]
+        root: Option<PathBuf>,
+        /// Durable AUTONOMY-1504 heal-queue JSON path
+        #[arg(long)]
+        queue: Option<PathBuf>,
+        /// Build the DoD heal queue and run shadow self-heal as part of the loop
+        #[arg(long, default_value_t = false)]
+        demo: bool,
+        /// Plan-only (default true). Mutually exclusive with successful apply semantics.
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        dry_run: bool,
+        /// Materialize PR artifacts in a sandbox fork/branch (never force-pushes main)
+        #[arg(long, default_value_t = false)]
+        apply: bool,
+        /// Skip the heal stage (reuse existing queue / artifacts)
+        #[arg(long, default_value_t = false)]
+        skip_heal: bool,
+        /// Simulate CI regression so apply-mode exercises clean rollback
+        #[arg(long, default_value_t = false)]
+        force_regression: bool,
+        /// Emit optional OVERSEER-style compliance hook artifacts (default true)
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        overseer_hooks: bool,
+        /// Shadow heal artifact directory
+        #[arg(long)]
+        artifact_dir: Option<PathBuf>,
+        /// Sandbox directory for promote PR artifacts (default: .symbotree/closed-loop-sandbox)
+        #[arg(long)]
+        sandbox_dir: Option<PathBuf>,
+        /// Branch name prefix for heal PRs
+        #[arg(long, default_value = "autonomy/heal")]
+        branch_prefix: String,
+        /// Persist promote-status JSON for MCP list_promote_status
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        persist_status: bool,
+        /// Fail when the AUTONOMY-1506 DoD is not met
+        #[arg(long, default_value_t = false)]
+        require_dod: bool,
+    },
     /// AUTONOMY-1505 surgical self-heal / optimize loop (ENGINE→Z3/BMC→DECODER
     /// under Shadow Graph; DECODER-504 rollback on Stage-4 deny).
     SelfHeal {
@@ -795,6 +838,7 @@ fn command_name(command: &Commands) -> &'static str {
         Commands::ArchitectInventory { .. } => "architect-inventory",
         Commands::HealQueue { .. } => "heal-queue",
         Commands::SelfHeal { .. } => "self-heal",
+        Commands::ClosedLoop { .. } => "closed-loop",
         Commands::Doctor => "doctor",
     }
 }
@@ -1259,6 +1303,22 @@ struct SelfHealArgs {
     require_dod: bool,
 }
 
+struct ClosedLoopArgs {
+    root: Option<PathBuf>,
+    queue: Option<PathBuf>,
+    demo: bool,
+    dry_run: bool,
+    apply: bool,
+    skip_heal: bool,
+    force_regression: bool,
+    overseer_hooks: bool,
+    artifact_dir: Option<PathBuf>,
+    sandbox_dir: Option<PathBuf>,
+    branch_prefix: String,
+    persist_status: bool,
+    require_dod: bool,
+}
+
 struct SelfOptimizeArgs {
     path: Option<PathBuf>,
     inject_inefficient_sort: bool,
@@ -1419,6 +1479,86 @@ fn run_self_optimize_cmd(cli: &Cli, args: SelfOptimizeArgs) -> Result<()> {
     }
 
     assert_self_optimize_dod(&report).with_context(|| report.detail.clone())?;
+    if !report.ok {
+        std::process::exit(ExitCode::SurgeryError as i32);
+    }
+    Ok(())
+}
+
+/// AUTONOMY-1506: Cursor-driven closed-loop analyze→queue→heal→verify→promote.
+fn run_closed_loop_cmd(cli: &Cli, args: ClosedLoopArgs) -> Result<()> {
+    let ClosedLoopArgs {
+        root,
+        queue,
+        demo,
+        dry_run,
+        apply,
+        skip_heal,
+        force_regression,
+        overseer_hooks,
+        artifact_dir,
+        sandbox_dir,
+        branch_prefix,
+        persist_status,
+        require_dod,
+    } = args;
+
+    let repo_root = root
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+        .canonicalize()
+        .unwrap_or_else(|_| PathBuf::from("."));
+    let queue_path = queue.unwrap_or_else(|| default_queue_path(&repo_root));
+    let artifact_dir =
+        artifact_dir.unwrap_or_else(|| repo_root.join(DEFAULT_SELF_HEAL_ARTIFACT_DIR));
+    let sandbox_dir = sandbox_dir.unwrap_or_else(|| repo_root.join(DEFAULT_SANDBOX_DIR));
+
+    let db = cache_path(cli);
+    ensure_parent(&db)?;
+    let mut cache = AstCache::open(db.to_str().context("cache path is not UTF-8")?)?;
+
+    let options = ClosedLoopOptions {
+        // Apply wins over dry-run when both are set.
+        dry_run: if apply { false } else { dry_run },
+        apply,
+        demo,
+        queue: Some(queue_path),
+        artifact_dir: Some(artifact_dir),
+        sandbox_dir: Some(sandbox_dir),
+        branch_prefix,
+        skip_heal,
+        force_regression,
+        overseer_hooks,
+        persist_status,
+    };
+
+    let report = run_closed_loop(&repo_root, &mut cache, &options)?;
+    if require_dod {
+        assert_closed_loop_dod(&report).with_context(|| report.detail.clone())?;
+    }
+
+    match cli.format {
+        OutputFormat::Json => {
+            let payload = serde_json::json!({
+                "command": "closed-loop",
+                "report": report,
+            });
+            println!("{}", serde_json::to_string_pretty(&payload)?);
+        }
+        OutputFormat::Text => {
+            println!(
+                "closed-loop mode={} ok={} rolled_back={} main_untouched={} \
+                 force_push_main={} branch={} pr_artifact={:?} detail={}",
+                report.mode,
+                report.ok,
+                report.rolled_back,
+                report.main_untouched,
+                report.force_push_main,
+                report.plan.branch,
+                report.pr_artifact_path,
+                report.detail
+            );
+        }
+    }
     if !report.ok {
         std::process::exit(ExitCode::SurgeryError as i32);
     }
@@ -3750,6 +3890,40 @@ fn run_command(cli: Cli) -> Result<()> {
                 },
             )?;
         }
+        Commands::ClosedLoop {
+            root,
+            queue,
+            demo,
+            dry_run,
+            apply,
+            skip_heal,
+            force_regression,
+            overseer_hooks,
+            artifact_dir,
+            sandbox_dir,
+            branch_prefix,
+            persist_status,
+            require_dod,
+        } => {
+            run_closed_loop_cmd(
+                &cli,
+                ClosedLoopArgs {
+                    root: root.clone(),
+                    queue: queue.clone(),
+                    demo: *demo,
+                    dry_run: *dry_run,
+                    apply: *apply,
+                    skip_heal: *skip_heal,
+                    force_regression: *force_regression,
+                    overseer_hooks: *overseer_hooks,
+                    artifact_dir: artifact_dir.clone(),
+                    sandbox_dir: sandbox_dir.clone(),
+                    branch_prefix: branch_prefix.clone(),
+                    persist_status: *persist_status,
+                    require_dod: *require_dod,
+                },
+            )?;
+        }
         Commands::Doctor => {
             let payload = serde_json::json!({
                 "name": "symbotree",
@@ -3772,12 +3946,12 @@ fn run_command(cli: Cli) -> Result<()> {
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
-                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module+host-parse+self-optimize+self-host+architect-inventory+heal-queue+self-heal (CLI-1101/SECURITY-801/802/QUANT-901/902/903/904/BOOTSTRAP-701/702/703/AUTONOMY-1503/1504/1505)",
-                    "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102) + remote TCP gateway (AUTONOMY-1502) + list_heal_queue (AUTONOMY-1504)",
+                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module+host-parse+self-optimize+self-host+architect-inventory+heal-queue+self-heal+closed-loop (CLI-1101/SECURITY-801/802/QUANT-901/902/903/904/BOOTSTRAP-701/702/703/AUTONOMY-1503/1504/1505/1506)",
+                    "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102) + remote TCP gateway (AUTONOMY-1502) + list_heal_queue (AUTONOMY-1504) + run_closed_loop (AUTONOMY-1506)",
                     "sast": "incremental differential SAST + SARIF (CI-1003)",
                     "supply_chain": "zero-trust dependency AST baseline + differential audit (SECURITY-801)",
                     "quant": "python-to-cpp (QUANT-901) + execution modules (QUANT-902) + Z3 risk gate (QUANT-903) + eBPF latency profiling (QUANT-904)",
-                    "bootstrap": "stage-1 host-parse (BOOTSTRAP-701) + stage-2 PGO/Pareto self-optimize (BOOTSTRAP-702) + stage-3 full self-hosting (BOOTSTRAP-703) + architect inventory (AUTONOMY-1503) + heal queue (AUTONOMY-1504) + surgical self-heal (AUTONOMY-1505)",
+                    "bootstrap": "stage-1 host-parse (BOOTSTRAP-701) + stage-2 PGO/Pareto self-optimize (BOOTSTRAP-702) + stage-3 full self-hosting (BOOTSTRAP-703) + architect inventory (AUTONOMY-1503) + heal queue (AUTONOMY-1504) + surgical self-heal (AUTONOMY-1505) + closed-loop promote (AUTONOMY-1506)",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "exit_codes": {

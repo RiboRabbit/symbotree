@@ -29,6 +29,10 @@ pub const AUTONOMY_READONLY_TOOLS: &[&str] = &[
     // AUTONOMY-1504: durable self-heal queue query + ingest (no source mutation).
     "list_heal_queue",
     "ingest_heal_queue",
+    // AUTONOMY-1506: closed-loop promote (dry-run default; apply writes sandbox
+    // PR artifacts only — never force-pushes main / mutates durable sources).
+    "run_closed_loop",
+    "list_promote_status",
 ];
 
 /// Optional least-privilege filter applied to `tools/list` and tool dispatch.
@@ -128,11 +132,14 @@ mod tests {
         assert!(list.allows("run_sast_scan"));
         assert!(list.allows("list_heal_queue"));
         assert!(list.allows("ingest_heal_queue"));
+        assert!(list.allows("run_closed_loop"));
+        assert!(list.allows("list_promote_status"));
         assert!(!list.allows("execute_ast_surgery"));
         assert!(!list.allows("attach_bpftime_probes"));
         let names = list.names().unwrap();
         assert!(names.contains(&"query_ast_node".into()));
         assert!(names.contains(&"list_heal_queue".into()));
+        assert!(names.contains(&"run_closed_loop".into()));
         assert!(!names.iter().any(|n| n == "execute_ast_surgery"));
     }
 

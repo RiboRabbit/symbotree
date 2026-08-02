@@ -463,6 +463,100 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 "required": []
             }),
         },
+        McpTool {
+            name: "run_closed_loop".into(),
+            description: "AUTONOMY-1506: Cursor-driven closed-loop \
+                analyze→queue→heal→verify→promote against the soak deployment. \
+                dry_run (default) emits a plan only; apply=true materializes \
+                PR artifacts in a sandbox fork/branch without force-pushing \
+                main. Regression rolls back the sandbox cleanly."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "root": {
+                        "type": "string",
+                        "description": "Repository root",
+                        "default": "."
+                    },
+                    "queue": {
+                        "type": "string",
+                        "description": "Optional durable heal-queue JSON path"
+                    },
+                    "demo": {
+                        "type": "boolean",
+                        "description": "Build DoD heal queue and run shadow self-heal",
+                        "default": false
+                    },
+                    "dry_run": {
+                        "type": "boolean",
+                        "description": "Plan-only mode (default true)",
+                        "default": true
+                    },
+                    "apply": {
+                        "type": "boolean",
+                        "description": "Materialize sandbox PR artifacts (never mutates main)",
+                        "default": false
+                    },
+                    "skip_heal": {
+                        "type": "boolean",
+                        "description": "Skip heal stage",
+                        "default": false
+                    },
+                    "force_regression": {
+                        "type": "boolean",
+                        "description": "Simulate CI regression to exercise rollback",
+                        "default": false
+                    },
+                    "overseer_hooks": {
+                        "type": "boolean",
+                        "description": "Emit optional OVERSEER compliance hook artifacts",
+                        "default": true
+                    },
+                    "artifact_dir": {
+                        "type": "string",
+                        "description": "Shadow heal artifact directory"
+                    },
+                    "sandbox_dir": {
+                        "type": "string",
+                        "description": "Sandbox directory for promote PR artifacts"
+                    },
+                    "branch_prefix": {
+                        "type": "string",
+                        "description": "Branch name prefix for heal PRs",
+                        "default": "autonomy/heal"
+                    },
+                    "persist_status": {
+                        "type": "boolean",
+                        "description": "Persist promote-status JSON",
+                        "default": true
+                    }
+                },
+                "required": []
+            }),
+        },
+        McpTool {
+            name: "list_promote_status".into(),
+            description: "AUTONOMY-1506: query the durable closed-loop promote \
+                status (branch, mode, rollback, main_untouched). Read-only."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "root": {
+                        "type": "string",
+                        "description": "Repository root used to resolve the default status path",
+                        "default": "."
+                    },
+                    "status": {
+                        "type": "string",
+                        "description": "Optional promote-status JSON path \
+                            (default: .symbotree/promote-status.json)"
+                    }
+                },
+                "required": []
+            }),
+        },
     ]
 }
 
@@ -483,7 +577,8 @@ pub fn initialize_result() -> Value {
             trace_object_staleness, list_stale_objects, \
             inject_usdt_markers, attach_usdt_probes, \
             drain_probe_telemetry, list_telemetry_events, \
-            list_heal_queue, ingest_heal_queue."
+            list_heal_queue, ingest_heal_queue, \
+            run_closed_loop, list_promote_status."
     })
 }
 
@@ -508,5 +603,7 @@ mod tests {
         assert!(names.contains(&"list_telemetry_events".into()));
         assert!(names.contains(&"list_heal_queue".into()));
         assert!(names.contains(&"ingest_heal_queue".into()));
+        assert!(names.contains(&"run_closed_loop".into()));
+        assert!(names.contains(&"list_promote_status".into()));
     }
 }

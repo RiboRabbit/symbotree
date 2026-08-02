@@ -263,6 +263,8 @@ fn remote_tools_list_respects_autonomy_allowlist() {
     assert!(names.contains(&"run_sast_scan"), "names={names:?}");
     assert!(names.contains(&"list_heal_queue"), "names={names:?}");
     assert!(names.contains(&"ingest_heal_queue"), "names={names:?}");
+    assert!(names.contains(&"run_closed_loop"), "names={names:?}");
+    assert!(names.contains(&"list_promote_status"), "names={names:?}");
     assert!(
         !names.contains(&"execute_ast_surgery"),
         "mutating tool leaked: {names:?}"

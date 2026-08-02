@@ -214,8 +214,10 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Fan bug-heal / micro-opt / Stage-4 rollback via async LangGraph self_heal without blocking the event loop",
     ],
     "AUTONOMY-1506": [
-        "Wire Cursor via remote MCP to drive analysis→queue→heal against the live soak deployment",
-        "Promote only via branch/PR/CI; dress-rehearsal dry-run + apply sandbox; rollback on regression",
+        "Wire Cursor via remote MCP (run_closed_loop / list_promote_status) to drive analyze→queue→heal against the live soak deployment",
+        "Promote only via branch/PR/CI (fmt/clippy/test/SAST); block merge on regression; optional OVERSEER compliance hooks",
+        "Dress-rehearsal: dry-run plan-only; apply sandbox PR artifacts without force-pushing main; rollback on regression",
+        "Fan analyze/queue/heal/verify/promote via async LangGraph closed_loop without blocking the event loop",
     ],
 }
 

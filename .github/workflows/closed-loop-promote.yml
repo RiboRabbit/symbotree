@@ -1,0 +1,89 @@
+# AUTONOMY-1506: Closed-Loop Autonomy dress rehearsal
+#
+# Short soak + Cursor-driven closed-loop promote path:
+#   dry-run plan → apply sandbox PR artifacts → regression rollback
+# Never force-pushes main. Full 5-hour soak remains soak-deploy.yml.
+#
+#   gh workflow run closed-loop-promote.yml
+#   gh workflow run closed-loop-promote.yml -f skip_soak=true
+name: Closed-Loop Promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip_soak:
+        description: "Skip the short soak smoke (structural + CLI only)"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      skip_soak:
+        description: "Skip the short soak smoke"
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - ".github/workflows/closed-loop-promote.yml"
+      - "scripts/validate_closed_loop_pipeline.sh"
+      - "crates/symbotree-bootstrap/src/closed_loop.rs"
+      - "crates/symbotree-cli/src/main.rs"
+      - "crates/symbotree-daemon/**"
+      - "python/symbotree_orchestrator/symbotree_orchestrator/closed_loop.py"
+      - "docs/project-files/05-autonomy-ops/closed-loop-promote.md"
+
+concurrency:
+  group: closed-loop-promote-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  closed-loop:
+    name: Dress rehearsal (${{ github.event_name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Resolve parameters
+        id: params
+        shell: bash
+        run: |
+          set -euo pipefail
+          SKIP_SOAK=0
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            SKIP_SOAK=1
+          elif [[ "${{ inputs.skip_soak }}" == "true" ]]; then
+            SKIP_SOAK=1
+          fi
+          echo "skip_soak=${SKIP_SOAK}" >> "$GITHUB_OUTPUT"
+
+      - name: Validate closed-loop pipeline (AUTONOMY-1506)
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x scripts/validate_closed_loop_pipeline.sh
+          ARGS=()
+          if [[ "${{ steps.params.outputs.skip_soak }}" == "1" ]]; then
+            ARGS+=(--skip-soak)
+          fi
+          bash scripts/validate_closed_loop_pipeline.sh "${ARGS[@]}"
+
+      - name: Upload closed-loop artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: closed-loop-promote-${{ github.run_id }}
+          path: artifacts/closed-loop-validate/
+          if-no-files-found: warn
+          retention-days: 14

@@ -32,6 +32,7 @@ from symbotree_orchestrator.bpftime_probe import verify_bpftime_probe
 from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
 from symbotree_orchestrator.catalog_closure import verify_catalog_closure
 from symbotree_orchestrator.cli_framework import verify_cli_framework
+from symbotree_orchestrator.closed_loop import verify_closed_loop
 from symbotree_orchestrator.constrained_decode import (
     CONSTRAINED_FIXTURE_FILES,
     constrained_decode_concurrently,
@@ -253,6 +254,10 @@ HEAL_QUEUE_TICKETS = {"AUTONOMY-1504"}
 #: Tickets whose apply-mode execution should fan AUTONOMY-1505 surgical
 #: self-heal / optimize Shadow Graph checks concurrently.
 SELF_HEAL_TICKETS = {"AUTONOMY-1505"}
+
+#: Tickets whose apply-mode execution should fan AUTONOMY-1506 closed-loop
+#: analyze→queue→heal→verify→promote (dry-run / apply sandbox / rollback).
+CLOSED_LOOP_TICKETS = {"AUTONOMY-1506"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -2034,6 +2039,44 @@ async def self_heal_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def closed_loop_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan AUTONOMY-1506 closed-loop promote asynchronously.
+
+    Apply-mode verification fans CI gate surface / dry-run plan / apply sandbox
+    PR artifacts / regression rollback without blocking the LangGraph event
+    loop. Never force-pushes main; durable sources stay untouched.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in CLOSED_LOOP_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped closed-loop verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_closed_loop(root)
+    execution = dict(state.get("execution") or {})
+    execution["closed_loop"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Closed-loop {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"main_untouched={result.get('main_untouched')} "
+                f"force_push_main={result.get('force_push_main')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -2128,6 +2171,7 @@ def build_orchestrator_graph():
     graph.add_node("architect_inventory", architect_inventory_node)
     graph.add_node("heal_queue", heal_queue_node)
     graph.add_node("self_heal", self_heal_node)
+    graph.add_node("closed_loop", closed_loop_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2182,7 +2226,8 @@ def build_orchestrator_graph():
     graph.add_edge("remote_mcp", "architect_inventory")
     graph.add_edge("architect_inventory", "heal_queue")
     graph.add_edge("heal_queue", "self_heal")
-    graph.add_edge("self_heal", "verify_ticket")
+    graph.add_edge("self_heal", "closed_loop")
+    graph.add_edge("closed_loop", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2240,7 +2285,7 @@ def run_orchestrator(
     `self_host`, BOOTSTRAP-703; `release_artifacts`, CI-1004;
     `soak_runtime`, AUTONOMY-1501; `remote_mcp`, AUTONOMY-1502;
     `architect_inventory`, AUTONOMY-1503; `heal_queue`, AUTONOMY-1504;
-    `self_heal`, AUTONOMY-1505;
+    `self_heal`, AUTONOMY-1505; `closed_loop`, AUTONOMY-1506;
     `catalog_closure`, EPIC-000 empty-catalog regression) that await
     subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the
