@@ -4,6 +4,7 @@
 .symbotree/
 build/
 dist/
+artifacts/
 *.db
 *.db-journal
 *.db-wal

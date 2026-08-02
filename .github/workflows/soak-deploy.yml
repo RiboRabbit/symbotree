@@ -1,0 +1,244 @@
+# AUTONOMY-1501: GH Actions Long-Lived Deploy & 5-Hour Soak Runtime
+#
+# Deploys symbotree + symbotreed for a soak environment, reusing CI-1004
+# GHCR / package surfaces. Default soak window is 5 hours (300 minutes).
+# Override soak_minutes for a short CI smoke (e.g. 5–10 minutes).
+#
+# Full 5-hour run:
+#   gh workflow run soak-deploy.yml -f soak_minutes=300
+#
+# Short smoke:
+#   gh workflow run soak-deploy.yml -f soak_minutes=5 -f inject_crash=true
+#
+# Optional GHCR image (CI-1004):
+#   gh workflow run soak-deploy.yml -f image_ref=ghcr.io/<owner>/symbotree:latest
+#
+# Reusable from other workflows:
+#   jobs:
+#     soak:
+#       uses: ./.github/workflows/soak-deploy.yml
+#       with:
+#         soak_minutes: 5
+#         inject_crash: true
+name: Soak Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      soak_minutes:
+        description: "Soak window in minutes (default 300 = 5 hours; use 5–10 for CI smoke)"
+        type: number
+        default: 300
+      image_ref:
+        description: "Optional CI-1004 GHCR image (empty = build local release binaries)"
+        type: string
+        default: ""
+      inject_crash:
+        description: "Inject a mid-soak crash to exercise automatic restart/recover"
+        type: boolean
+        default: false
+      probe_interval_seconds:
+        description: "Health probe interval in seconds"
+        type: number
+        default: 30
+  workflow_call:
+    inputs:
+      soak_minutes:
+        description: "Soak window in minutes"
+        type: number
+        default: 5
+      image_ref:
+        description: "Optional CI-1004 GHCR image"
+        type: string
+        default: ""
+        required: false
+      inject_crash:
+        description: "Inject mid-soak crash for restart coverage"
+        type: boolean
+        default: true
+      probe_interval_seconds:
+        description: "Health probe interval in seconds"
+        type: number
+        default: 5
+  # Path-filtered PR smoke keeps CI unattended and short.
+  pull_request:
+    paths:
+      - ".github/workflows/soak-deploy.yml"
+      - "scripts/soak_runtime.sh"
+      - "scripts/validate_soak_pipeline.sh"
+      - "Dockerfile"
+      - "crates/symbotree-daemon/**"
+      - "crates/symbotree-cli/**"
+
+concurrency:
+  group: soak-deploy-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  CARGO_TERM_COLOR: always
+  REGISTRY: ghcr.io
+
+jobs:
+  soak:
+    name: Deploy + soak (${{ github.event_name }})
+    runs-on: ubuntu-latest
+    # 5h soak + setup margin; GitHub-hosted max is 6h.
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve soak parameters
+        id: params
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            MINUTES=5
+            INJECT=true
+            PROBE=5
+            IMAGE_REF=""
+          elif [[ "${{ github.event_name }}" == "workflow_call" ]]; then
+            MINUTES="${{ inputs.soak_minutes }}"
+            INJECT="${{ inputs.inject_crash }}"
+            PROBE="${{ inputs.probe_interval_seconds }}"
+            IMAGE_REF="${{ inputs.image_ref }}"
+          else
+            MINUTES="${{ inputs.soak_minutes }}"
+            INJECT="${{ inputs.inject_crash }}"
+            PROBE="${{ inputs.probe_interval_seconds }}"
+            IMAGE_REF="${{ inputs.image_ref }}"
+          fi
+          # Guard empty / non-numeric defaults from some call sites.
+          MINUTES="${MINUTES:-300}"
+          PROBE="${PROBE:-30}"
+          INJECT="${INJECT:-false}"
+          if ! [[ "${MINUTES}" =~ ^[0-9]+$ ]] || [[ "${MINUTES}" -lt 1 ]]; then
+            echo "soak_minutes must be a positive integer (got: ${MINUTES})" >&2
+            exit 1
+          fi
+          SECONDS=$(( MINUTES * 60 ))
+          {
+            echo "soak_minutes=${MINUTES}"
+            echo "soak_seconds=${SECONDS}"
+            echo "inject_crash=${INJECT}"
+            echo "probe_interval_seconds=${PROBE}"
+            echo "image_ref=${IMAGE_REF}"
+          } >> "$GITHUB_OUTPUT"
+          echo "soak_minutes=${MINUTES} soak_seconds=${SECONDS} inject=${INJECT} image_ref=${IMAGE_REF:-<native build>}"
+
+      - name: Log in to GHCR
+        if: steps.params.outputs.image_ref != ''
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull CI-1004 GHCR image
+        if: steps.params.outputs.image_ref != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull "${{ steps.params.outputs.image_ref }}"
+          docker run --rm --entrypoint symbotree "${{ steps.params.outputs.image_ref }}" --help >/dev/null
+          docker run --rm --entrypoint symbotreed "${{ steps.params.outputs.image_ref }}" --help >/dev/null
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.params.outputs.image_ref == ''
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.params.outputs.image_ref == ''
+        with:
+          shared-key: soak-deploy-native
+
+      - name: Build release binaries (CI-1004 package surface)
+        if: steps.params.outputs.image_ref == ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --release -p symbotree-cli -p symbotree-daemon
+          ./target/release/symbotree --help >/dev/null
+          ./target/release/symbotreed --help >/dev/null
+          # Optional packaging checksum reuse (native target only).
+          chmod +x scripts/package_release.sh
+          mkdir -p dist
+          HOST_ARCH="$(uname -m)"
+          case "${HOST_ARCH}" in
+            x86_64|amd64) TARGET="x86_64-unknown-linux-gnu" ;;
+            aarch64|arm64) TARGET="aarch64-unknown-linux-gnu" ;;
+            *) TARGET="unknown-linux-gnu" ;;
+          esac
+          bash scripts/package_release.sh \
+            --version "v0.0.0-soak" \
+            --target "${TARGET}" \
+            --bin-dir target/release \
+            --out-dir dist || true
+
+      - name: Run soak runtime
+        id: soak
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x scripts/soak_runtime.sh
+          mkdir -p artifacts/soak
+          ARGS=(
+            --duration-seconds "${{ steps.params.outputs.soak_seconds }}"
+            --artifact-dir artifacts/soak
+            --probe-interval-seconds "${{ steps.params.outputs.probe_interval_seconds }}"
+          )
+          if [[ "${{ steps.params.outputs.inject_crash }}" == "true" ]]; then
+            ARGS+=(--inject-crash)
+          fi
+          if [[ -n "${{ steps.params.outputs.image_ref }}" ]]; then
+            ARGS+=(--image "${{ steps.params.outputs.image_ref }}")
+          else
+            ARGS+=(--symbotree target/release/symbotree --symbotreed target/release/symbotreed)
+          fi
+          bash scripts/soak_runtime.sh "${ARGS[@]}"
+
+      - name: Upload durable soak artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soak-artifacts-${{ github.run_id }}
+          path: |
+            artifacts/soak/summary.json
+            artifacts/soak/telemetry.jsonl
+            artifacts/soak/daemon.log
+            artifacts/soak/supervisor.log
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Assert soak summary
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f artifacts/soak/summary.json
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          summary = json.loads(Path("artifacts/soak/summary.json").read_text(encoding="utf-8"))
+          print(json.dumps(summary, indent=2))
+          expected_inject = os.environ.get("SOAK_EXPECT_INJECT", "false") == "true"
+          ok = summary.get("ok") is True and summary.get("exit_reason") == "completed"
+          if expected_inject and int(summary.get("restart_count", 0)) < 1:
+              ok = False
+              print("expected restart_count >= 1 after inject_crash", file=sys.stderr)
+          if int(summary.get("health_ok", 0)) < 1:
+              ok = False
+              print("expected health_ok >= 1", file=sys.stderr)
+          if not (Path("artifacts/soak/telemetry.jsonl").is_file() and Path("artifacts/soak/telemetry.jsonl").stat().st_size > 0):
+              ok = False
+              print("missing telemetry.jsonl", file=sys.stderr)
+          sys.exit(0 if ok else 1)
+          PY
+        env:
+          SOAK_EXPECT_INJECT: ${{ steps.params.outputs.inject_crash }}

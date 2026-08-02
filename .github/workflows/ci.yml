@@ -39,6 +39,8 @@ jobs:
               - 'Dockerfile'
               - 'scripts/package_release.sh'
               - 'scripts/validate_release_pipeline.sh'
+              - 'scripts/soak_runtime.sh'
+              - 'scripts/validate_soak_pipeline.sh'
               - 'scripts/bootstrap_bpftime.sh'
               - '.gitmodules'
               - 'third_party/Makefile'
@@ -46,11 +48,13 @@ jobs:
               - 'agents/tickets.yaml'
               - '.github/workflows/ci.yml'
               - '.github/workflows/release.yml'
+              - '.github/workflows/soak-deploy.yml'
             python:
               - 'python/**'
               - 'agents/**'
               - 'scripts/**'
               - '.github/workflows/ci.yml'
+              - '.github/workflows/soak-deploy.yml'
             cpp:
               - 'samples/**/*.cpp'
               - 'samples/**/CMakeLists.txt'
