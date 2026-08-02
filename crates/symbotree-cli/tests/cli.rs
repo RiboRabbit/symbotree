@@ -27,6 +27,7 @@ fn help_lists_subcommands() {
         .stdout(predicate::str::contains("generate-module"))
         .stdout(predicate::str::contains("host-parse"))
         .stdout(predicate::str::contains("self-optimize"))
+        .stdout(predicate::str::contains("self-host"))
         .stdout(predicate::str::contains("asg"))
         .stdout(predicate::str::contains("intent"))
         .stdout(predicate::str::contains("decode"))
@@ -1380,6 +1381,54 @@ fn generate_module_smt_gate_accepts_sound_strategy() {
     );
     assert_eq!(gate["module_admitted"], serde_json::json!(true));
     assert_eq!(gate["axiom_holds"], serde_json::json!(true));
+}
+
+/// BOOTSTRAP-703: self-host emits decoder binary targets, hot-swaps them, and
+/// runs a multi-pass edit with host-compiler independence + zero degradation.
+#[test]
+fn self_host_emits_binaries_and_multipass_edits() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("bootstrap-703-selfhost.db");
+    let out_dir = tempfile::tempdir().unwrap();
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let out = cmd
+        .current_dir(&root)
+        .args([
+            "--format",
+            "json",
+            "--cache",
+            db.to_str().unwrap(),
+            "--no-vault",
+            "self-host",
+            "--inject-fixture",
+            "--multipass-edits",
+            "3",
+            "--binary-dir",
+            out_dir.path().to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "self-host must succeed; stdout={stdout} stderr={stderr}"
+    );
+    let doc: serde_json::Value = serde_json::from_str(&stdout).expect("json");
+    let report = &doc["report"];
+    assert_eq!(report["ok"], serde_json::json!(true));
+    assert_eq!(report["host_independent"], serde_json::json!(true));
+    assert_eq!(report["deterministic_match"], serde_json::json!(true));
+    assert_eq!(report["zero_degradation"], serde_json::json!(true));
+    assert_eq!(report["parsing_accuracy_ok"], serde_json::json!(true));
+    assert_eq!(
+        report["host_compiler_used_after_activation"],
+        serde_json::json!(false)
+    );
+    assert_eq!(report["modules"].as_array().unwrap().len(), 3);
+    assert_eq!(report["multipass"].as_array().unwrap().len(), 3);
 }
 
 /// BOOTSTRAP-702: self-optimize detects an inefficient parser sort, rewrites

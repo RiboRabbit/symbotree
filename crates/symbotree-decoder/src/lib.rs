@@ -41,7 +41,8 @@ pub mod usdt;
 
 pub use admit::{admit_approved_intents, AdmissionError, AdmissionGate};
 pub use codegen::{
-    emit_cpp_pgo_optimized_sort, emit_cpp_quant_execution_module, emit_replacement, CodegenError,
+    emit_cpp_pgo_optimized_sort, emit_cpp_quant_execution_module, emit_cpp_self_hosted_encoder,
+    emit_cpp_self_hosted_parser, emit_cpp_self_hosted_patcher, emit_replacement, CodegenError,
     ALLOWED_SURGERY_KINDS,
 };
 pub use compile::{

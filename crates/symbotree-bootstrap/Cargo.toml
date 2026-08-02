@@ -3,7 +3,7 @@ name = "symbotree-bootstrap"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Self-hosting bootstrap: Stage 1 host parse + Stage 2 PGO/Pareto self-optimization (BOOTSTRAP-701/702)"
+description = "Self-hosting bootstrap: Stage 1 host parse + Stage 2 PGO/Pareto + Stage 3 full self-hosting (BOOTSTRAP-701/702/703)"
 
 [dependencies]
 anyhow = { workspace = true }
