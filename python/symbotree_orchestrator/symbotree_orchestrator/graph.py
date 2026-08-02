@@ -43,6 +43,7 @@ from symbotree_orchestrator.fidelity_surgery import (
     FIDELITY_FIXTURE_FILES,
     fidelity_surgery_concurrently,
 )
+from symbotree_orchestrator.host_parse import verify_host_parse
 from symbotree_orchestrator.intent_route import (
     INTENT_FIXTURE_FILES,
     intent_files_concurrently,
@@ -53,7 +54,6 @@ from symbotree_orchestrator.object_staleness import verify_object_staleness
 from symbotree_orchestrator.otel_profiling import verify_otel_profiling
 from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
 from symbotree_orchestrator.planner import plan_ticket
-from symbotree_orchestrator.host_parse import verify_host_parse
 from symbotree_orchestrator.quant_latency_profile import verify_quant_latency_profile
 from symbotree_orchestrator.quant_module import verify_quant_module
 from symbotree_orchestrator.quant_risk_gate import verify_quant_risk_gate
