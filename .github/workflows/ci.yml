@@ -43,6 +43,7 @@ jobs:
               - '.gitmodules'
               - 'third_party/Makefile'
               - 'third_party/README.md'
+              - 'agents/tickets.yaml'
               - '.github/workflows/ci.yml'
               - '.github/workflows/release.yml'
             python:
