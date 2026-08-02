@@ -184,6 +184,33 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Build/push production Docker runtime images to ghcr.io with :latest and :vX.Y.Z; keep private-repo pull permissions",
         "Fan release-build / checksum / image-tag checks via async LangGraph release_artifacts nodes",
     ],
+    "AUTONOMY-1501": [
+        "Add a GitHub Actions soak-deploy workflow reusing CI-1004 GHCR / package surfaces for symbotree + symbotreed",
+        "Run a seamless soak window (default 5h; short smoke override for CI) with health probes and crash restart",
+        "Emit durable soak telemetry/artifacts (logs, restart count, exit reason) compatible with OBS/INSTRUMENT",
+        "Fan soak workflow schema + smoke checks via an async LangGraph node without blocking the event loop",
+    ],
+    "AUTONOMY-1502": [
+        "Expose CLI-1102 MCP beyond local UNIX socket as an authenticated Cursor-reachable remote gateway",
+        "Ship Cursor MCP config + token auth + least-privilege tool allowlist against the soak deployment",
+        "Prove tools/list + query_ast_node (read-only) from a remote client; reject unauthenticated access",
+    ],
+    "AUTONOMY-1503": [
+        "Component-wise architect analysis of first-party crates via host-parse / ASG / SAST / benchmarks",
+        "Emit machine-readable capability + risk inventory with H_node / path links (analysis only)",
+    ],
+    "AUTONOMY-1504": [
+        "Aggregate soak/CI/SAST/telemetry failures into a durable self-heal queue (bugs first-class)",
+        "Classify bug-fix vs optimize vs debt with repro steps and owning component; expose via MCP/API",
+    ],
+    "AUTONOMY-1505": [
+        "Run ENGINE→Z3/BMC→DECODER surgery on own source per heal-queue item under Shadow Graph",
+        "Cover bugs + micro-opts; DECODER-504 O(1) rollback on Stage-4 deny; no ungated main mutation",
+    ],
+    "AUTONOMY-1506": [
+        "Wire Cursor via remote MCP to drive analysis→queue→heal against the live soak deployment",
+        "Promote only via branch/PR/CI; dress-rehearsal dry-run + apply sandbox; rollback on regression",
+    ],
 }
 
 

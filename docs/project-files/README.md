@@ -13,6 +13,7 @@ artifacts; they are grouped here by role and epic ID.
 | 3 | [`02-foundation-devx/`](02-foundation-devx/) | Monorepo setup, CI/CD, CLI/QA/OBS, oversight |
 | 4 | [`03-core-components/`](03-core-components/) | Components 1–6 implementation tickets |
 | 5 | [`04-domain-and-bootstrap/`](04-domain-and-bootstrap/) | Self-hosting, security, quant domain |
+| 6 | [`05-autonomy-ops/`](05-autonomy-ops/) | Post–EPIC-000 deploy soak, Cursor MCP, self-heal |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
@@ -44,6 +45,10 @@ artifacts; they are grouped here by role and epic ID.
 4. **Dynamic instrumentation, observability & CI** — eBPF, OBS, SAST/release
 5. **Self-hosting & domain adaptations** — Bootstrap, security, quant
 
+### Post–EPIC-000 (Phase 6+)
+
+6. **Autonomous source self-optimization & healing** — Actions soak deploy, Cursor MCP/API, component-wise analyze / heal / optimize (including bugs)
+
 ## 02 — Foundation & DevX
 
 | File | Epics | Content |
@@ -71,6 +76,12 @@ artifacts; they are grouped here by role and epic ID.
 | `BOOTSTRAP-700-and-SECURITY-800.docx` | `BOOTSTRAP-700`, `SECURITY-800` | Self-hosting compiler stages + zero-trust security |
 | `QUANT-900-algorithmic-options-trading.docx` | `QUANT-900` | Python→C++ quant / options trading pipeline |
 
+## 05 — Autonomy ops
+
+| File | Epics | Content |
+|------|-------|---------|
+| `AUTONOMY-1500-source-self-optimize-heal.docx` | `AUTONOMY-1500` | Actions soak deploy, Cursor MCP/API, component-wise self-heal/optimize (incl. bugs) |
+
 ## Epic index
 
 | Epic ID | Name | Location |
@@ -91,6 +102,7 @@ artifacts; they are grouped here by role and epic ID.
 | `BOOTSTRAP-700` | Self-hosting & compiler bootstrapping | `04-domain-and-bootstrap/` |
 | `SECURITY-800` | Cybersecurity zero trust | `04-domain-and-bootstrap/` |
 | `QUANT-900` | Algorithmic execution & risk gatekeeping | `04-domain-and-bootstrap/` |
+| `AUTONOMY-1500` | Autonomous source self-optimization & healing | `05-autonomy-ops/` |
 
 ## Archive
 

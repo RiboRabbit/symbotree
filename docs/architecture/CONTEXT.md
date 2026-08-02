@@ -1,7 +1,7 @@
 # Symbotree architecture context
 
 **Document:** SPEC-SYMBOTREE-2026-V2-MASTER  
-**Execution order:** EPIC-000 (Phases 1–5)
+**Execution order:** EPIC-000 (Phases 1–5, complete) → AUTONOMY-1500 (Phase 6)
 
 ## Pipeline
 
@@ -36,4 +36,4 @@ RAW SOURCE
 
 ## Universal restore prompt
 
-Load the Symbotree master architectural context: multi-grammar Tree-sitter frontend, SQLite AST caching, thresholded symbol ranking, eBPF dynamic analysis, autonomous multi-pass editing, domain adaptations (quant, security), and neuro-symbolic SMT integration. Continue from EPIC-000 phase order.
+Load the Symbotree master architectural context: multi-grammar Tree-sitter frontend, SQLite AST caching, thresholded symbol ranking, eBPF dynamic analysis, autonomous multi-pass editing, domain adaptations (quant, security), and neuro-symbolic SMT integration. EPIC-000 Phases 1–5 are complete; continue from AUTONOMY-1500 (deploy soak → Cursor MCP/API → component-wise self-heal/optimize, including bugs).

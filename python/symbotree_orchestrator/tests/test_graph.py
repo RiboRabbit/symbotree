@@ -23,13 +23,13 @@ def test_run_orchestrator_setup_001_dry_run():
 
 def test_next_open_ticket_graph():
     root = repo_root_from(Path(__file__))
-    # Phase 1 foundation tickets are implemented; catalog has no open work.
-    # Empty selection routes to catalog_closure (EPIC-000 closure regression).
+    # Phase 1 foundation tickets are implemented; empty selection → catalog_closure.
     state = run_orchestrator(root=root, phase=1, dry_run=True)
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
+    # Full catalog next open is AUTONOMY-1501 (post–EPIC-000 Phase 6).
     state = run_orchestrator(root=root, dry_run=True)
-    assert state.get("selected") is None
-    assert state.get("done") is True
-    assert (state.get("execution") or {}).get("catalog_closure", {}).get("closed") is True
+    assert state.get("selected") is not None
+    assert state["selected"]["id"] == "AUTONOMY-1501"
+    assert state.get("plan") is not None
