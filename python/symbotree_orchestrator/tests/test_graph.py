@@ -28,8 +28,8 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # Full catalog: CLOUD-1600 complete → empty selection → catalog_closure.
+    # Full catalog next open is SELFOPT-1701 (private Cursor self-opt plane).
     state = run_orchestrator(root=root, dry_run=True)
-    assert state.get("selected") is None
-    assert state.get("done") is True
-    assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
+    assert state.get("selected") is not None
+    assert state["selected"]["id"] == "SELFOPT-1701"
+    assert state.get("plan") is not None
