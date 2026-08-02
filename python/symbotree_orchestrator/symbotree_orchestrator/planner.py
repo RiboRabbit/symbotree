@@ -223,6 +223,7 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Author ADR for hosted MCP: GHCR primary + optional Docker Hub private mirror + Cloud Run edge topology",
         "Document free-tier constraints, threat model, edge allowlist, and secret-handling (no PATs in git/chat)",
         "Keep AUTONOMY-1501 soak on Actions; Cloud Run is Cursor-facing MCP only",
+        "Fan ADR presence / required-section / secret-hygiene checks via async LangGraph hosted_mcp without blocking the event loop",
     ],
     "CLOUD-1602": [
         "Optionally mirror release images to Docker Hub private repo via Actions secrets (never interactive docker login)",
