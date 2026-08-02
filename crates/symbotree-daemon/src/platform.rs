@@ -15,10 +15,17 @@
 //!
 //! INSTRUMENT-604 exposes lock-free eBPF ring-buffer drain /
 //! `list_telemetry_events` for Stage 4 Deny + staleness post-mortem.
+//!
+//! AUTONOMY-1504 exposes durable self-heal queue query / ingest
+//! (`list_heal_queue` / `ingest_heal_queue`).
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
+use symbotree_bootstrap::{
+    default_queue_path, load_heal_queue, run_heal_queue_ingest, HealClass, HealIngestPaths,
+    HealQueueOptions,
+};
 use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{mask_source, Language, NodeHash, SurgeryIntent, SurgeryOp};
 use symbotree_decoder::{
@@ -172,6 +179,46 @@ pub struct ListTelemetryEventsRequest {
 
 fn default_telemetry_max() -> usize {
     1024
+}
+
+fn default_root() -> String {
+    ".".into()
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct ListHealQueueRequest {
+    #[serde(default)]
+    pub queue: Option<String>,
+    #[serde(default = "default_root")]
+    pub root: String,
+    #[serde(default)]
+    pub classification: Option<String>,
+    #[serde(default)]
+    pub component: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct IngestHealQueueRequest {
+    #[serde(default)]
+    pub queue: Option<String>,
+    #[serde(default = "default_root")]
+    pub root: String,
+    #[serde(default)]
+    pub inject_bug: bool,
+    #[serde(default)]
+    pub ingest_samples: bool,
+    #[serde(default)]
+    pub soak_summary: Option<String>,
+    #[serde(default)]
+    pub ci_report: Option<String>,
+    #[serde(default)]
+    pub sast: Option<String>,
+    #[serde(default)]
+    pub telemetry: Option<String>,
+    #[serde(default)]
+    pub test_report: Option<String>,
+    #[serde(default = "default_true")]
+    pub persist: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -905,6 +952,133 @@ pub fn attach_usdt_probes(
     }))
 }
 
+/// AUTONOMY-1504: query the durable self-heal queue (MCP/API).
+pub fn list_heal_queue(req: ListHealQueueRequest) -> Result<Value, PlatformError> {
+    let root = PathBuf::from(if req.root.trim().is_empty() {
+        "."
+    } else {
+        req.root.trim()
+    });
+    let queue_path = match req
+        .queue
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(p) => PathBuf::from(p),
+        None => default_queue_path(&root),
+    };
+    let queue = load_heal_queue(&queue_path)?;
+    let mut items = queue.items.clone();
+    if let Some(class) = req
+        .classification
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let wanted = match class {
+            "bug_fix" => Some(HealClass::BugFix),
+            "performance_optimize" => Some(HealClass::PerformanceOptimize),
+            "architectural_debt" => Some(HealClass::ArchitecturalDebt),
+            other => {
+                return Err(PlatformError::msg(format!(
+                    "unknown classification filter: {other}"
+                )))
+            }
+        };
+        if let Some(wanted) = wanted {
+            items.retain(|i| i.classification == wanted);
+        }
+    }
+    if let Some(component) = req
+        .component
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        items.retain(|i| i.component == component);
+    }
+    Ok(json!({
+        "ok": true,
+        "tool": "list_heal_queue",
+        "queue_path": queue_path.display().to_string(),
+        "ticket": queue.ticket,
+        "schema_version": queue.schema_version,
+        "item_count": items.len(),
+        "total_in_queue": queue.items.len(),
+        "rejected_noise": queue.rejected_noise,
+        "items": items,
+    }))
+}
+
+/// AUTONOMY-1504: ingest failure artifacts / known-bug fixture into the queue.
+pub fn ingest_heal_queue(req: IngestHealQueueRequest) -> Result<Value, PlatformError> {
+    let root = PathBuf::from(if req.root.trim().is_empty() {
+        "."
+    } else {
+        req.root.trim()
+    })
+    .canonicalize()
+    .unwrap_or_else(|_| {
+        PathBuf::from(if req.root.trim().is_empty() {
+            "."
+        } else {
+            req.root.trim()
+        })
+    });
+    let queue_path = match req
+        .queue
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(p) => PathBuf::from(p),
+        None => default_queue_path(&root),
+    };
+    let samples = root.join("samples/heal-queue");
+    let paths = HealIngestPaths {
+        soak_summary: req.soak_summary.map(PathBuf::from).or_else(|| {
+            req.ingest_samples
+                .then(|| samples.join("soak_failure_summary.json"))
+        }),
+        ci_report: req.ci_report.map(PathBuf::from).or_else(|| {
+            req.ingest_samples
+                .then(|| samples.join("ci_flake_report.json"))
+        }),
+        sast_doc: req.sast.map(PathBuf::from).or_else(|| {
+            req.ingest_samples
+                .then(|| samples.join("sast_findings.json"))
+        }),
+        telemetry: req.telemetry.map(PathBuf::from).or_else(|| {
+            req.ingest_samples
+                .then(|| samples.join("telemetry_anomalies.jsonl"))
+        }),
+        test_report: req.test_report.map(PathBuf::from).or_else(|| {
+            req.ingest_samples
+                .then(|| samples.join("failing_tests.json"))
+        }),
+    };
+    let inject = req.inject_bug || req.ingest_samples;
+    let queue = run_heal_queue_ingest(
+        &root,
+        &queue_path,
+        &paths,
+        inject,
+        &HealQueueOptions {
+            persist: req.persist,
+        },
+    )?;
+    Ok(json!({
+        "ok": true,
+        "tool": "ingest_heal_queue",
+        "queue_path": queue_path.display().to_string(),
+        "item_count": queue.items.len(),
+        "rejected_noise": queue.rejected_noise,
+        "detail": queue.detail,
+        "queue": queue,
+    }))
+}
+
 /// Dispatch an MCP tool name + JSON arguments (stateless CLI-1101 tools).
 pub fn dispatch_tool(name: &str, arguments: Value) -> Result<Value, PlatformError> {
     dispatch_tool_with_probes(name, arguments, None)
@@ -988,6 +1162,14 @@ pub fn dispatch_tool_with_probes(
             })?;
             let req: ListTelemetryEventsRequest = serde_json::from_value(arguments)?;
             list_telemetry_events(probes, req)
+        }
+        "list_heal_queue" => {
+            let req: ListHealQueueRequest = serde_json::from_value(arguments)?;
+            list_heal_queue(req)
+        }
+        "ingest_heal_queue" => {
+            let req: IngestHealQueueRequest = serde_json::from_value(arguments)?;
+            ingest_heal_queue(req)
         }
         other => Err(PlatformError::msg(format!("unknown tool: {other}"))),
     }

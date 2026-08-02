@@ -29,6 +29,7 @@ fn help_lists_subcommands() {
         .stdout(predicate::str::contains("self-optimize"))
         .stdout(predicate::str::contains("self-host"))
         .stdout(predicate::str::contains("architect-inventory"))
+        .stdout(predicate::str::contains("heal-queue"))
         .stdout(predicate::str::contains("asg"))
         .stdout(predicate::str::contains("intent"))
         .stdout(predicate::str::contains("decode"))
@@ -2032,4 +2033,76 @@ fn architect_inventory_covers_first_party_crates() {
         doc["inventory"]["findings"].as_array().unwrap().len(),
         doc2["inventory"]["findings"].as_array().unwrap().len()
     );
+}
+
+/// AUTONOMY-1504: heal-queue injects known-bug fixture with component + repro
+/// and is durable / deduped against benign noise.
+#[test]
+fn heal_queue_injects_known_bug_and_dedupes() {
+    let root = workspace_root();
+    let tmp = tempfile::tempdir().unwrap();
+    let queue = tmp.path().join("heal-queue.json");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let out = cmd
+        .current_dir(&root)
+        .args([
+            "--format",
+            "json",
+            "--no-vault",
+            "heal-queue",
+            "--root",
+            root.to_str().unwrap(),
+            "--queue",
+            queue.to_str().unwrap(),
+            "--ingest-samples",
+            "--require-dod",
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "heal-queue must succeed; stdout={stdout} stderr={stderr}"
+    );
+    let doc: serde_json::Value = serde_json::from_str(&stdout).expect("json");
+    assert_eq!(doc["command"], "heal-queue");
+    let q = &doc["queue"];
+    assert_eq!(q["ticket"], "AUTONOMY-1504");
+    assert!(q["ok"].as_bool().unwrap());
+    let items = q["items"].as_array().unwrap();
+    assert!(items.len() >= 5, "items={items:?}");
+    let bug = items
+        .iter()
+        .find(|i| i["source"] == "bug_fixture")
+        .expect("known-bug item");
+    assert_eq!(bug["component"], "bootstrap");
+    assert_eq!(bug["classification"], "bug_fix");
+    assert!(bug["reproduction"].as_array().unwrap().len() >= 2);
+    assert!(queue.is_file());
+
+    // Re-run must not grow the queue (dedupe + benign noise ignored).
+    let before = items.len();
+    let mut cmd2 = Command::cargo_bin("symbotree").unwrap();
+    let out2 = cmd2
+        .current_dir(&root)
+        .args([
+            "--format",
+            "json",
+            "--no-vault",
+            "heal-queue",
+            "--root",
+            root.to_str().unwrap(),
+            "--queue",
+            queue.to_str().unwrap(),
+            "--ingest-samples",
+            "--require-dod",
+        ])
+        .output()
+        .unwrap();
+    assert!(out2.status.success());
+    let doc2: serde_json::Value =
+        serde_json::from_str(&String::from_utf8_lossy(&out2.stdout)).expect("json");
+    assert_eq!(doc2["queue"]["items"].as_array().unwrap().len(), before);
 }

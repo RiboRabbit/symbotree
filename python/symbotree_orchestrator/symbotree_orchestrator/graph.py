@@ -46,6 +46,7 @@ from symbotree_orchestrator.fidelity_surgery import (
     FIDELITY_FIXTURE_FILES,
     fidelity_surgery_concurrently,
 )
+from symbotree_orchestrator.heal_queue import verify_heal_queue
 from symbotree_orchestrator.host_parse import verify_host_parse
 from symbotree_orchestrator.intent_route import (
     INTENT_FIXTURE_FILES,
@@ -243,6 +244,10 @@ REMOTE_MCP_TICKETS = {"AUTONOMY-1502"}
 #: Tickets whose apply-mode execution should fan AUTONOMY-1503 architect
 #: capability + risk inventory analysis concurrently.
 ARCHITECT_INVENTORY_TICKETS = {"AUTONOMY-1503"}
+
+#: Tickets whose apply-mode execution should fan AUTONOMY-1504 durable
+#: self-heal queue ingest / query checks concurrently.
+HEAL_QUEUE_TICKETS = {"AUTONOMY-1504"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -1947,6 +1952,44 @@ async def architect_inventory_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def heal_queue_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan AUTONOMY-1504 self-heal queue ingest/query asynchronously.
+
+    Apply-mode verification fans known-bug inject / synthetic soak-CI ingest /
+    benign dedupe / MCP list_heal_queue without blocking the LangGraph event
+    loop. Discovery only — no surgical heal (AUTONOMY-1505).
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in HEAL_QUEUE_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped heal-queue verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_heal_queue(root)
+    execution = dict(state.get("execution") or {})
+    execution["heal_queue"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Heal queue {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"items={result.get('item_count')} "
+                f"bug_component={result.get('bug_component')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -2039,6 +2082,7 @@ def build_orchestrator_graph():
     graph.add_node("soak_runtime", soak_runtime_node)
     graph.add_node("remote_mcp", remote_mcp_node)
     graph.add_node("architect_inventory", architect_inventory_node)
+    graph.add_node("heal_queue", heal_queue_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2091,7 +2135,8 @@ def build_orchestrator_graph():
     graph.add_edge("release_artifacts", "soak_runtime")
     graph.add_edge("soak_runtime", "remote_mcp")
     graph.add_edge("remote_mcp", "architect_inventory")
-    graph.add_edge("architect_inventory", "verify_ticket")
+    graph.add_edge("architect_inventory", "heal_queue")
+    graph.add_edge("heal_queue", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2148,9 +2193,9 @@ def run_orchestrator(
     `host_parse`, BOOTSTRAP-701; `self_optimize`, BOOTSTRAP-702;
     `self_host`, BOOTSTRAP-703; `release_artifacts`, CI-1004;
     `soak_runtime`, AUTONOMY-1501; `remote_mcp`, AUTONOMY-1502;
-    `architect_inventory`, AUTONOMY-1503; `catalog_closure`, EPIC-000
-    empty-catalog regression) that await subprocesses without blocking the
-    event loop, so
+    `architect_inventory`, AUTONOMY-1503; `heal_queue`, AUTONOMY-1504;
+    `catalog_closure`, EPIC-000 empty-catalog regression) that await
+    subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the
     existing synchronous call signature for callers (CLI, tests) that don't
     run their own event loop.

@@ -1,0 +1,2 @@
+{"kind":"h_node_failure","node_hash":"deadbeef","detail":"structural H_node failure under soak","frozen_unoptimizable":true,"path":"crates/symbotree-engine/src/lib.rs"}
+{"kind":"staleness_orphan","object_id":"obj-1","node_hash":"cafebabe","path":"samples/instrument/exception_leak.cpp","ast_path":"catch_block","detail":"orphaned heap object past structural lifecycle"}

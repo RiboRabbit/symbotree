@@ -1,0 +1,35 @@
+{
+  "ok": true,
+  "exit_reason": "completed",
+  "restart_count": 0,
+  "inject_crash": false,
+  "flakes": [
+    {
+      "job": "ci.yml",
+      "test": "harmless_unit",
+      "component": "cli",
+      "flaky": false,
+      "passed": true,
+      "benign": true,
+      "detail": "green CI noise"
+    }
+  ],
+  "events": [
+    {
+      "kind": "execution_latency",
+      "spike": false,
+      "elapsed_ns": 1200,
+      "detail": "benign latency sample",
+      "path": "crates/symbotree-quant/src/lib.rs"
+    }
+  ],
+  "tests": [
+    {
+      "name": "always_passes",
+      "passed": true,
+      "benign": true,
+      "component": "cli",
+      "detail": "noise"
+    }
+  ]
+}

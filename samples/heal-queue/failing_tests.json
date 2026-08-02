@@ -1,0 +1,11 @@
+{
+  "tests": [
+    {
+      "name": "daemon_rpc::query_ast_node_and_sast_scan",
+      "passed": false,
+      "component": "daemon",
+      "path": "crates/symbotree-daemon/tests/daemon_rpc.rs",
+      "detail": "assertion failed: content[\"ok\"] == true"
+    }
+  ]
+}

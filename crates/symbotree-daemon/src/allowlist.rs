@@ -26,6 +26,9 @@ pub const AUTONOMY_READONLY_TOOLS: &[&str] = &[
     "list_stale_objects",
     "list_telemetry_events",
     "drain_probe_telemetry",
+    // AUTONOMY-1504: durable self-heal queue query + ingest (no source mutation).
+    "list_heal_queue",
+    "ingest_heal_queue",
 ];
 
 /// Optional least-privilege filter applied to `tools/list` and tool dispatch.
@@ -123,10 +126,13 @@ mod tests {
         let list = ToolAllowlist::autonomy();
         assert!(list.allows("query_ast_node"));
         assert!(list.allows("run_sast_scan"));
+        assert!(list.allows("list_heal_queue"));
+        assert!(list.allows("ingest_heal_queue"));
         assert!(!list.allows("execute_ast_surgery"));
         assert!(!list.allows("attach_bpftime_probes"));
         let names = list.names().unwrap();
         assert!(names.contains(&"query_ast_node".into()));
+        assert!(names.contains(&"list_heal_queue".into()));
         assert!(!names.iter().any(|n| n == "execute_ast_surgery"));
     }
 

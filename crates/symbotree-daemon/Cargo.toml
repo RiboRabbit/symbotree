@@ -21,6 +21,7 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
+symbotree-bootstrap = { path = "../symbotree-bootstrap" }
 symbotree-cache = { path = "../symbotree-cache" }
 symbotree-core = { path = "../symbotree-core" }
 symbotree-decoder = { path = "../symbotree-decoder" }

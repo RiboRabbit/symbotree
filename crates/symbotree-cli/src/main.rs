@@ -24,11 +24,12 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Instant;
 use symbotree_bootstrap::{
-    assert_architect_inventory_dod, assert_host_parity, assert_self_host_dod,
-    assert_self_optimize_dod, build_architect_inventory, host_parse_repo,
-    inject_inefficient_sorting_loop, inject_self_host_fixture, run_self_host, run_self_host_file,
-    run_self_optimize, run_self_optimize_file, ArchitectInventoryOptions, HostParseOptions,
-    SelfHostOptions, SelfOptimizeOptions,
+    assert_architect_inventory_dod, assert_heal_queue_dod, assert_host_parity,
+    assert_self_host_dod, assert_self_optimize_dod, build_architect_inventory, default_queue_path,
+    host_parse_repo, inject_inefficient_sorting_loop, inject_self_host_fixture, load_heal_queue,
+    run_heal_queue_ingest, run_self_host, run_self_host_file, run_self_optimize,
+    run_self_optimize_file, ArchitectInventoryOptions, HealIngestPaths, HealQueueOptions,
+    HostParseOptions, SelfHostOptions, SelfOptimizeOptions,
 };
 use symbotree_cache::{AstCache, HashMode};
 use symbotree_core::{
@@ -545,6 +546,46 @@ enum Commands {
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         require_dod: bool,
     },
+    /// AUTONOMY-1504 durable self-heal queue: aggregate soak/CI/SAST/
+    /// ring-buffer/test bugs & regressions (queryable via MCP/API).
+    HealQueue {
+        /// Repository root (defaults to the current directory)
+        #[arg(long)]
+        root: Option<PathBuf>,
+        /// Durable queue JSON path (default: .symbotree/heal-queue.json)
+        #[arg(long)]
+        queue: Option<PathBuf>,
+        /// Inject the known-bug fixture as a heal candidate
+        #[arg(long, default_value_t = false)]
+        inject_bug: bool,
+        /// AUTONOMY-1501 soak summary.json to ingest
+        #[arg(long)]
+        soak_summary: Option<PathBuf>,
+        /// CI flake / failure report JSON
+        #[arg(long)]
+        ci_report: Option<PathBuf>,
+        /// SAST SARIF or findings JSON
+        #[arg(long)]
+        sast: Option<PathBuf>,
+        /// INSTRUMENT-604 telemetry JSON / JSONL
+        #[arg(long)]
+        telemetry: Option<PathBuf>,
+        /// Failing-test report JSON
+        #[arg(long)]
+        test_report: Option<PathBuf>,
+        /// Ingest the samples/heal-queue synthetic failure suite
+        #[arg(long, default_value_t = false)]
+        ingest_samples: bool,
+        /// List the durable queue without ingesting (still writes nothing new)
+        #[arg(long, default_value_t = false)]
+        list_only: bool,
+        /// Persist queue mutations (default: true)
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        persist: bool,
+        /// Fail when the AUTONOMY-1504 DoD is not met
+        #[arg(long, default_value_t = false)]
+        require_dod: bool,
+    },
     /// Show platform / toolchain status
     Doctor,
 }
@@ -687,6 +728,7 @@ fn command_name(command: &Commands) -> &'static str {
         Commands::SelfOptimize { .. } => "self-optimize",
         Commands::SelfHost { .. } => "self-host",
         Commands::ArchitectInventory { .. } => "architect-inventory",
+        Commands::HealQueue { .. } => "heal-queue",
         Commands::Doctor => "doctor",
     }
 }
@@ -1119,6 +1161,21 @@ struct ArchitectInventoryArgs {
     require_dod: bool,
 }
 
+struct HealQueueArgs {
+    root: Option<PathBuf>,
+    queue: Option<PathBuf>,
+    inject_bug: bool,
+    soak_summary: Option<PathBuf>,
+    ci_report: Option<PathBuf>,
+    sast: Option<PathBuf>,
+    telemetry: Option<PathBuf>,
+    test_report: Option<PathBuf>,
+    ingest_samples: bool,
+    list_only: bool,
+    persist: bool,
+    require_dod: bool,
+}
+
 struct SelfOptimizeArgs {
     path: Option<PathBuf>,
     inject_inefficient_sort: bool,
@@ -1286,6 +1343,90 @@ fn run_self_optimize_cmd(cli: &Cli, args: SelfOptimizeArgs) -> Result<()> {
 }
 
 /// BOOTSTRAP-701: ingest the host Rust/C++ repository into the SQLite AST graph.
+fn run_heal_queue(cli: &Cli, args: HealQueueArgs) -> Result<()> {
+    let HealQueueArgs {
+        root,
+        queue,
+        inject_bug,
+        soak_summary,
+        ci_report,
+        sast,
+        telemetry,
+        test_report,
+        ingest_samples,
+        list_only,
+        persist,
+        require_dod,
+    } = args;
+    let repo_root = root
+        .unwrap_or_else(|| PathBuf::from("."))
+        .canonicalize()
+        .unwrap_or_else(|_| PathBuf::from("."));
+    let queue_path = queue.unwrap_or_else(|| default_queue_path(&repo_root));
+
+    let heal_queue = if list_only {
+        load_heal_queue(&queue_path)?
+    } else {
+        let samples = repo_root.join("samples/heal-queue");
+        let paths = HealIngestPaths {
+            soak_summary: soak_summary
+                .or_else(|| ingest_samples.then(|| samples.join("soak_failure_summary.json"))),
+            ci_report: ci_report
+                .or_else(|| ingest_samples.then(|| samples.join("ci_flake_report.json"))),
+            sast_doc: sast.or_else(|| ingest_samples.then(|| samples.join("sast_findings.json"))),
+            telemetry: telemetry
+                .or_else(|| ingest_samples.then(|| samples.join("telemetry_anomalies.jsonl"))),
+            test_report: test_report
+                .or_else(|| ingest_samples.then(|| samples.join("failing_tests.json"))),
+        };
+        let inject = inject_bug || ingest_samples || require_dod;
+        run_heal_queue_ingest(
+            &repo_root,
+            &queue_path,
+            &paths,
+            inject,
+            &HealQueueOptions { persist },
+        )?
+    };
+
+    if require_dod {
+        assert_heal_queue_dod(&heal_queue).with_context(|| heal_queue.detail.clone())?;
+    }
+
+    match cli.format {
+        OutputFormat::Json => {
+            let payload = serde_json::json!({
+                "command": "heal-queue",
+                "queue_path": queue_path.display().to_string(),
+                "queue": heal_queue,
+            });
+            println!("{}", serde_json::to_string_pretty(&payload)?);
+        }
+        OutputFormat::Text => {
+            println!(
+                "heal-queue path={} items={} rejected_noise={} ok={} detail={}",
+                queue_path.display(),
+                heal_queue.items.len(),
+                heal_queue.rejected_noise,
+                heal_queue.ok,
+                heal_queue.detail
+            );
+            for item in &heal_queue.items {
+                println!(
+                    "  - [{}] {} component={} class={} path={} repro_steps={}",
+                    item.source.as_str(),
+                    item.title,
+                    item.component,
+                    item.classification.as_str(),
+                    item.path.as_deref().unwrap_or("-"),
+                    item.reproduction.len()
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 fn run_architect_inventory(cli: &Cli, args: ArchitectInventoryArgs) -> Result<()> {
     let ArchitectInventoryArgs {
         root,
@@ -3358,6 +3499,38 @@ fn run_command(cli: Cli) -> Result<()> {
                 },
             )?;
         }
+        Commands::HealQueue {
+            root,
+            queue,
+            inject_bug,
+            soak_summary,
+            ci_report,
+            sast,
+            telemetry,
+            test_report,
+            ingest_samples,
+            list_only,
+            persist,
+            require_dod,
+        } => {
+            run_heal_queue(
+                &cli,
+                HealQueueArgs {
+                    root: root.clone(),
+                    queue: queue.clone(),
+                    inject_bug: *inject_bug,
+                    soak_summary: soak_summary.clone(),
+                    ci_report: ci_report.clone(),
+                    sast: sast.clone(),
+                    telemetry: telemetry.clone(),
+                    test_report: test_report.clone(),
+                    ingest_samples: *ingest_samples,
+                    list_only: *list_only,
+                    persist: *persist,
+                    require_dod: *require_dod,
+                },
+            )?;
+        }
         Commands::Doctor => {
             let payload = serde_json::json!({
                 "name": "symbotree",
@@ -3380,12 +3553,12 @@ fn run_command(cli: Cli) -> Result<()> {
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
-                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module+host-parse+self-optimize+self-host+architect-inventory (CLI-1101/SECURITY-801/802/QUANT-901/902/903/904/BOOTSTRAP-701/702/703/AUTONOMY-1503)",
-                    "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102) + remote TCP gateway (AUTONOMY-1502)",
+                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module+host-parse+self-optimize+self-host+architect-inventory+heal-queue (CLI-1101/SECURITY-801/802/QUANT-901/902/903/904/BOOTSTRAP-701/702/703/AUTONOMY-1503/1504)",
+                    "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102) + remote TCP gateway (AUTONOMY-1502) + list_heal_queue (AUTONOMY-1504)",
                     "sast": "incremental differential SAST + SARIF (CI-1003)",
                     "supply_chain": "zero-trust dependency AST baseline + differential audit (SECURITY-801)",
                     "quant": "python-to-cpp (QUANT-901) + execution modules (QUANT-902) + Z3 risk gate (QUANT-903) + eBPF latency profiling (QUANT-904)",
-                    "bootstrap": "stage-1 host-parse (BOOTSTRAP-701) + stage-2 PGO/Pareto self-optimize (BOOTSTRAP-702) + stage-3 full self-hosting (BOOTSTRAP-703) + architect inventory (AUTONOMY-1503)",
+                    "bootstrap": "stage-1 host-parse (BOOTSTRAP-701) + stage-2 PGO/Pareto self-optimize (BOOTSTRAP-702) + stage-3 full self-hosting (BOOTSTRAP-703) + architect inventory (AUTONOMY-1503) + heal queue (AUTONOMY-1504)",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "exit_codes": {

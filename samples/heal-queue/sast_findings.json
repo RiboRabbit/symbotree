@@ -1,0 +1,13 @@
+{
+  "findings": [
+    {
+      "rule_id": "cmd-injection",
+      "severity": "error",
+      "message": "command injection via system(): `system`",
+      "path": "samples/sast/unsafe_exec.c",
+      "component": "sast",
+      "matched_name": "system",
+      "node_id": 42
+    }
+  ]
+}
