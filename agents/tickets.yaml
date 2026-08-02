@@ -1879,18 +1879,45 @@ phases:
         title: Platform Source Mount & Fixture Pack
         epic: SELFOPT-1700
         priority: 61
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/07-selfopt/,
+            docs/project-files/07-selfopt/SELFOPT-1702-platform-source-mount.md,
+            deploy/private-plane/source-mount.manifest.json,
+            deploy/private-plane/README.md,
+            scripts/prepare_private_plane_source_mount.sh,
+            scripts/smoke_source_mount.py,
+            scripts/validate_source_mount.sh,
             samples/heal-queue/,
             samples/bootstrap/,
             Dockerfile,
+            python/symbotree_orchestrator/symbotree_orchestrator/source_mount.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_source_mount.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          Private plane mounts repo + heal/bootstrap fixtures so
-          query_ast_node / run_sast_scan / closed-loop see real paths.
-          Do not require full tree on public Cloud Run image.
+          Implemented SELFOPT-1702 platform source mount + fixture pack on
+          the private Cursor MCP plane. Documented GCE / local / soak
+          workspace layout (SYMBOTREE_WORKSPACE) with required
+          samples/heal-queue/, samples/bootstrap/, and crates/ path
+          contracts; machine-readable manifest at
+          deploy/private-plane/source-mount.manifest.json. Prepare script
+          writes source-mount.json; smoke_source_mount.py proves
+          query_ast_node / run_sast_scan on heal fixture
+          (samples/heal-queue/known_bug.rs) + platform crate
+          (crates/symbotree-daemon/src/allowlist.rs) via structural
+          --dry-run mock when private host absent and optional live when
+          SYMBOTREE_REMOTE_URL + SYMBOTREE_RPC_TOKEN point at the private
+          plane. Public Cloud Run remains autonomy-edge with slim
+          /work/samples/hello/hello.py only (no full-tree image bloat).
+          LangGraph source_mount async node fans mount docs / fixture
+          presence / path contracts / validate checks without a live host.
+          No plaintext tokens; no SYMBOTREE_ALLOW_TOOLS=all on Cloud Run.
+          Prior EPIC-000 + AUTONOMY-1501..1506 + CLOUD-1601..1606 +
+          SELFOPT-1701 invariants preserved (no post-1702 feature work).
+          Catalog next-open advances to SELFOPT-1703.
         depends_on: [SELFOPT-1701]
       - id: SELFOPT-1703
         title: MCP Gap Bridge (Inventory / Self-Optimize / Host-Parse)

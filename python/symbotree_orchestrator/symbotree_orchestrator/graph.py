@@ -85,6 +85,7 @@ from symbotree_orchestrator.self_host import verify_self_host
 from symbotree_orchestrator.self_optimize import verify_self_optimize
 from symbotree_orchestrator.smt_gatekeep import smt_gatekeep_concurrently
 from symbotree_orchestrator.soak_runtime import verify_soak_runtime
+from symbotree_orchestrator.source_mount import verify_source_mount
 from symbotree_orchestrator.supply_chain_audit import verify_supply_chain_audit
 from symbotree_orchestrator.symbol_stream import STREAM_FIXTURE_FILES, stream_files_concurrently
 from symbotree_orchestrator.usdt_jit_probe import verify_usdt_jit_probe
@@ -293,6 +294,10 @@ LIVE_DRESS_REHEARSAL_TICKETS = {"CLOUD-1606"}
 #: Tickets whose apply-mode execution should fan SELFOPT-1701 private
 #: Cursor MCP control plane docs / stdio split / allowlist / validate checks.
 PRIVATE_MCP_PLANE_TICKETS = {"SELFOPT-1701"}
+
+#: Tickets whose apply-mode execution should fan SELFOPT-1702 platform
+#: source mount / fixture-pack / slim-edge path-contract checks.
+SOURCE_MOUNT_TICKETS = {"SELFOPT-1702"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -2277,6 +2282,47 @@ async def private_mcp_plane_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def source_mount_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan SELFOPT-1702 platform source mount checks asynchronously.
+
+    Apply-mode verification fans mount runbook markers (GCE/local/soak),
+    heal/bootstrap/crate path contracts, Dockerfile slim-edge invariants,
+    and the offline validate/--dry-run mock without blocking the LangGraph
+    event loop. Never requires a live private host and never bloats public
+    Cloud Run with the full tree.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in SOURCE_MOUNT_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped source mount verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_source_mount(root)
+    execution = dict(state.get("execution") or {})
+    execution["source_mount"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Source mount {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"mount={result.get('source_mount')} "
+                f"edge={result.get('public_edge_allow_tools')} "
+                f"full_tree_edge={result.get('ships_full_tree_on_public_cloud_run')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -2379,6 +2425,7 @@ def build_orchestrator_graph():
     graph.add_node("cursor_https_pack", cursor_https_pack_node)
     graph.add_node("live_dress_rehearsal", live_dress_rehearsal_node)
     graph.add_node("private_mcp_plane", private_mcp_plane_node)
+    graph.add_node("source_mount", source_mount_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2441,7 +2488,8 @@ def build_orchestrator_graph():
     graph.add_edge("secrets_edge", "cursor_https_pack")
     graph.add_edge("cursor_https_pack", "live_dress_rehearsal")
     graph.add_edge("live_dress_rehearsal", "private_mcp_plane")
-    graph.add_edge("private_mcp_plane", "verify_ticket")
+    graph.add_edge("private_mcp_plane", "source_mount")
+    graph.add_edge("source_mount", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 

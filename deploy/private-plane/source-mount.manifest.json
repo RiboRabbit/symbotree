@@ -1,0 +1,29 @@
+{
+  "ticket": "SELFOPT-1702",
+  "description": "Private-plane workspace path contracts for MCP query_ast_node / run_sast_scan (and later closed-loop). Public Cloud Run edge stays slim.",
+  "workspace_env": "SYMBOTREE_WORKSPACE",
+  "required_directories": [
+    "samples/heal-queue",
+    "samples/bootstrap",
+    "crates"
+  ],
+  "required_files": [
+    "samples/heal-queue/known_bug.rs",
+    "samples/heal-queue/poisoned_bug.c",
+    "samples/bootstrap/inefficient_sort_parser.cpp",
+    "crates/symbotree-daemon/src/allowlist.rs",
+    "crates/symbotree-core/src/lib.rs"
+  ],
+  "probe_paths": {
+    "heal_fixture": "samples/heal-queue/known_bug.rs",
+    "platform_crate": "crates/symbotree-daemon/src/allowlist.rs"
+  },
+  "mcp_tools": ["query_ast_node", "run_sast_scan"],
+  "public_cloud_run": {
+    "allow_tools": "autonomy-edge",
+    "fixture_only": "/work/samples/hello/hello.py",
+    "ships_full_crates": false,
+    "ships_heal_queue_pack": false
+  },
+  "never_set_all_on_cloud_run": true
+}
