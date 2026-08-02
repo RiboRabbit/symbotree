@@ -28,6 +28,7 @@ fn help_lists_subcommands() {
         .stdout(predicate::str::contains("host-parse"))
         .stdout(predicate::str::contains("self-optimize"))
         .stdout(predicate::str::contains("self-host"))
+        .stdout(predicate::str::contains("architect-inventory"))
         .stdout(predicate::str::contains("asg"))
         .stdout(predicate::str::contains("intent"))
         .stdout(predicate::str::contains("decode"))
@@ -1950,4 +1951,85 @@ fn obs_1301_json_spans_track_parse_patch_parent_child() {
         .filter_map(|s| s["name"].as_str())
         .collect();
     assert_eq!(parents, vec!["cli_request"]);
+}
+
+/// AUTONOMY-1503: architect-inventory covers every first-party crate with
+/// path / H_node linked findings from a fixture-subset host-parse.
+#[test]
+fn architect_inventory_covers_first_party_crates() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("autonomy-1503-inventory.db");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let out = cmd
+        .current_dir(&root)
+        .args([
+            "--format",
+            "json",
+            "--cache",
+            db.to_str().unwrap(),
+            "--no-vault",
+            "architect-inventory",
+            "--root",
+            root.to_str().unwrap(),
+            "--threads",
+            "2",
+            "--require-dod",
+            "true",
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "architect-inventory must succeed; stdout={stdout} stderr={stderr}"
+    );
+    let doc: serde_json::Value = serde_json::from_str(&stdout).expect("json");
+    assert_eq!(doc["command"], "architect-inventory");
+    let inventory = &doc["inventory"];
+    assert_eq!(inventory["ticket"], "AUTONOMY-1503");
+    assert_eq!(inventory["ok"], serde_json::json!(true));
+    assert_eq!(inventory["missing_crates"].as_array().unwrap().len(), 0);
+    let components = inventory["components"].as_array().unwrap();
+    assert_eq!(components.len(), 11);
+    for component in components {
+        assert_eq!(component["present"], serde_json::json!(true));
+        assert!(component["entrypoint"].as_str().is_some());
+        assert!(component["root_h_node"].as_str().is_some());
+    }
+    let findings = inventory["findings"].as_array().unwrap();
+    assert!(!findings.is_empty());
+    assert!(findings.iter().all(|f| f["path"].as_str().is_some()));
+    assert!(findings.iter().any(|f| f["h_node"].as_str().is_some()));
+    // Stable re-run: same component set / finding count shape.
+    let mut cmd2 = Command::cargo_bin("symbotree").unwrap();
+    let out2 = cmd2
+        .current_dir(&root)
+        .args([
+            "--format",
+            "json",
+            "--cache",
+            db.to_str().unwrap(),
+            "--no-vault",
+            "architect-inventory",
+            "--root",
+            root.to_str().unwrap(),
+            "--threads",
+            "2",
+        ])
+        .output()
+        .unwrap();
+    assert!(out2.status.success());
+    let doc2: serde_json::Value =
+        serde_json::from_str(&String::from_utf8_lossy(&out2.stdout)).expect("json");
+    assert_eq!(
+        doc["inventory"]["components"].as_array().unwrap().len(),
+        doc2["inventory"]["components"].as_array().unwrap().len()
+    );
+    assert_eq!(
+        doc["inventory"]["findings"].as_array().unwrap().len(),
+        doc2["inventory"]["findings"].as_array().unwrap().len()
+    );
 }

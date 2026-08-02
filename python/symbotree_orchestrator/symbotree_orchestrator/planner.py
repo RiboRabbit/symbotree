@@ -198,6 +198,8 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
     "AUTONOMY-1503": [
         "Component-wise architect analysis of first-party crates via host-parse / ASG / SAST / benchmarks",
         "Emit machine-readable capability + risk inventory with H_node / path links (analysis only)",
+        "Fan crate coverage + inventory emit via async LangGraph architect_inventory without blocking the event loop",
+        "Missing-crate detection fails the ticket; fixture subset yields stable inventory JSON",
     ],
     "AUTONOMY-1504": [
         "Aggregate soak/CI/SAST/telemetry failures into a durable self-heal queue (bugs first-class)",

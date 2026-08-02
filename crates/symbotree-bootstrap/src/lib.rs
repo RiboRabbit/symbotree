@@ -17,11 +17,21 @@
 //! symbolic encoder, and AST surgical patcher; hot-swaps the running process
 //! image onto those binaries; and verifies multi-pass edits with zero
 //! degradation while remaining independent of the Stage 0 host compiler.
+//!
+//! AUTONOMY-1503 emits a machine-readable architect capability + risk
+//! inventory over the first-party crates (analysis only).
 
+mod architect_inventory;
 mod host_parse;
 mod self_host;
 mod self_optimize;
 
+pub use architect_inventory::{
+    assert_architect_inventory_dod, build_architect_inventory, build_architect_inventory_at,
+    crate_entrypoint, detect_missing_crates, fixture_subset_paths, ArchitectInventory,
+    ArchitectInventoryOptions, ComponentInventory, FindingCategory, InventoryFinding,
+    INVENTORY_SCHEMA_VERSION, INVENTORY_TICKET, REQUIRED_COMPONENTS,
+};
 pub use host_parse::{
     assert_host_parity, count_raw_functions, count_raw_lines, discover_host_sources, host_parse,
     host_parse_repo, FileParity, HostParseOptions, HostParseReport, MappedEntity, MappedEntityKind,

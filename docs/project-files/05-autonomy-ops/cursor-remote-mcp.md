@@ -110,8 +110,10 @@ Tokens are compared via constant-time domain-separated digests (CLI-1102).
 
 ## Out of scope
 
-- AUTONOMY-1503 architect inventory
 - AUTONOMY-1504 heal queue
 - AUTONOMY-1505 surgical heal/optimize loop
 - AUTONOMY-1506 closed-loop Cursor promote
 - Public unauthenticated exposure
+
+See also: `symbotree architect-inventory` (AUTONOMY-1503) for the
+machine-readable capability + risk inventory over first-party crates.

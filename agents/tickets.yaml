@@ -1487,19 +1487,30 @@ phases:
         title: Architect Component Analysis & Capability Inventory
         epic: AUTONOMY-1500
         priority: 50
-        status: pending
+        status: implemented
         paths:
           [
-            crates/,
-            python/symbotree_orchestrator/symbotree_orchestrator/,
+            crates/symbotree-bootstrap/,
+            crates/symbotree-cli/,
+            python/symbotree_orchestrator/symbotree_orchestrator/architect_inventory.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_architect_inventory.py,
             agents/,
           ]
         notes: >
-          Principal-Architect analysis of first-party components (parser,
-          cache, stream, engine, decoder, instrument, bootstrap, sast, quant,
-          cli, daemon) via host-parse / ASG / SAST / benchmarks. Emit
-          machine-readable capability + risk inventory with H_node / path
-          links. Analysis only — no source mutation.
+          AUTONOMY-1503 Principal-Architect analysis of first-party crates
+          (parser, cache, stream, engine, decoder, instrument, bootstrap,
+          sast, quant, cli, daemon) via host-parse fixture subset, ASG, SAST,
+          and STREAM-304 benchmark smoke. Emits machine-readable capability +
+          risk inventory (hot paths, footguns, ERROR-prone surfaces,
+          optimization candidates) with H_node / path links through
+          `symbotree architect-inventory` (symbotree-bootstrap) and LangGraph
+          architect_inventory async node that fans crate_coverage +
+          host_parse_inventory + asg/sast/benchmark surfaces without blocking
+          the event loop. Missing-crate detection fails the ticket; fixture
+          subset produces stable inventory JSON. Analysis only — no source
+          mutation. Prior EPIC-000 + AUTONOMY-1501/1502 invariants preserved
+          (no AUTONOMY-1504..1506 feature work).
       - id: AUTONOMY-1504
         title: Bug & Regression Discovery for Self-Heal Queue
         epic: AUTONOMY-1500
