@@ -2006,16 +2006,46 @@ phases:
         title: Gate Evidence & Promote Discipline
         epic: SELFOPT-1700
         priority: 64
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/07-selfopt/,
-            .github/workflows/,
-            docs/project-files/05-autonomy-ops/,
+            docs/project-files/07-selfopt/SELFOPT-1705-gate-evidence-promote.md,
+            docs/project-files/07-selfopt/SELFOPT-1705-agent-prompt-pack.md,
+            docs/project-files/05-autonomy-ops/closed-loop-promote.md,
+            deploy/private-plane/gate-evidence-promote.manifest.json,
+            scripts/smoke_gate_evidence_promote.py,
+            scripts/validate_gate_evidence_promote.sh,
+            .github/workflows/ci.yml,
+            .github/workflows/sast-scan.yml,
+            .github/workflows/closed-loop-promote.yml,
+            crates/symbotree-bootstrap/src/closed_loop.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/gate_evidence_promote.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_gate_evidence_promote.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          CI fmt/clippy/test/SAST evidence on heal PR; optional OVERSEER
-          hook artifact; rollback without force-push main.
+          Implemented SELFOPT-1705 gate evidence & promote discipline pack.
+          Documented/scripted CI evidence path for heal PR (fmt / clippy /
+          test / SAST via ci.yml + sast-scan.yml); optional OVERSEER
+          compliance-hook.json artifact contract (does not implement
+          OVERSEER-1401/1402); rollback = close PR / revert sandbox branch
+          with never force-push main. Shipped Cursor-agent prompt pack plus
+          machine-readable contracts at
+          deploy/private-plane/gate-evidence-promote.manifest.json.
+          Structural dry-run (smoke_gate_evidence_promote.py --dry-run +
+          validate_gate_evidence_promote.sh) passes without a live private
+          host; optional --with-closed-loop cross-checks AUTONOMY-1506
+          validate_closed_loop_pipeline.sh. list_promote_status / sandbox
+          contracts remain main_untouched; private plane stays mutation
+          surface; public Cloud Run stays autonomy-edge; never
+          SYMBOTREE_ALLOW_TOOLS=all on Cloud Run. LangGraph
+          gate_evidence_promote async node fans gate-evidence docs / CI
+          workflow contracts / overseer-hook / promote-status / validate
+          checks. Prior EPIC-000 + AUTONOMY-1501..1506 + CLOUD-1601..1606 +
+          SELFOPT-1701..1704 invariants preserved (no post-1705 feature
+          work). Catalog next-open advances to SELFOPT-1706.
         depends_on: [SELFOPT-1704]
       - id: SELFOPT-1706
         title: Pre-Release Cut v0.0.1-rc3

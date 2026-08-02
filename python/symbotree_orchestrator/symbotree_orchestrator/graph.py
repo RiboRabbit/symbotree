@@ -50,6 +50,7 @@ from symbotree_orchestrator.fidelity_surgery import (
     fidelity_surgery_concurrently,
 )
 from symbotree_orchestrator.full_heal_iteration import verify_full_heal_iteration
+from symbotree_orchestrator.gate_evidence_promote import verify_gate_evidence_promote
 from symbotree_orchestrator.heal_queue import verify_heal_queue
 from symbotree_orchestrator.host_parse import verify_host_parse
 from symbotree_orchestrator.hosted_mcp import verify_hosted_mcp
@@ -308,6 +309,10 @@ MCP_GAP_BRIDGE_TICKETS = {"SELFOPT-1703"}
 #: Tickets whose apply-mode execution should fan SELFOPT-1704 one full
 #: Cursor self-heal iteration docs / sandbox / promote-status / validate.
 FULL_HEAL_ITERATION_TICKETS = {"SELFOPT-1704"}
+
+#: Tickets whose apply-mode execution should fan SELFOPT-1705 gate evidence
+#: / CI workflow / OVERSEER-hook / promote-discipline / validate checks.
+GATE_EVIDENCE_PROMOTE_TICKETS = {"SELFOPT-1705"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -2418,6 +2423,49 @@ async def full_heal_iteration_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def gate_evidence_promote_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan SELFOPT-1705 gate evidence & promote discipline checks asynchronously.
+
+    Apply-mode verification fans gate-evidence docs / agent prompt pack, CI
+    workflow + OVERSEER-hook + rollback contracts, autonomy-edge /
+    never-force-push-main markers, and the offline validate/--dry-run mock
+    without blocking the LangGraph event loop. Never requires a live private
+    host and never widens public Cloud Run.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in GATE_EVIDENCE_PROMOTE_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped gate evidence promote verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_gate_evidence_promote(root)
+    execution = dict(state.get("execution") or {})
+    execution["gate_evidence_promote"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Gate evidence promote {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"mode={result.get('discipline_mode')} "
+                f"gates={result.get('required_ci_gates')} "
+                f"main_untouched={result.get('main_untouched_required')} "
+                f"edge={result.get('public_edge_allow_tools')} "
+                f"widens_edge={result.get('widens_public_cloud_run')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -2523,6 +2571,7 @@ def build_orchestrator_graph():
     graph.add_node("source_mount", source_mount_node)
     graph.add_node("mcp_gap_bridge", mcp_gap_bridge_node)
     graph.add_node("full_heal_iteration", full_heal_iteration_node)
+    graph.add_node("gate_evidence_promote", gate_evidence_promote_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2588,7 +2637,8 @@ def build_orchestrator_graph():
     graph.add_edge("private_mcp_plane", "source_mount")
     graph.add_edge("source_mount", "mcp_gap_bridge")
     graph.add_edge("mcp_gap_bridge", "full_heal_iteration")
-    graph.add_edge("full_heal_iteration", "verify_ticket")
+    graph.add_edge("full_heal_iteration", "gate_evidence_promote")
+    graph.add_edge("gate_evidence_promote", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2652,6 +2702,7 @@ def run_orchestrator(
     `cursor_https_pack`, CLOUD-1605; `live_dress_rehearsal`, CLOUD-1606;
     `private_mcp_plane`, SELFOPT-1701; `source_mount`, SELFOPT-1702;
     `mcp_gap_bridge`, SELFOPT-1703; `full_heal_iteration`, SELFOPT-1704;
+    `gate_evidence_promote`, SELFOPT-1705;
     `catalog_closure`, EPIC-000 empty-catalog
     regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the

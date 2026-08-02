@@ -1,0 +1,81 @@
+{
+  "ticket": "SELFOPT-1705",
+  "description": "Gate evidence & promote discipline for heal PR path: CI fmt/clippy/test/SAST evidence, optional OVERSEER compliance-hook artifact, rollback via close PR / revert sandbox branch — never force-push main. Private plane remains mutation surface; public Cloud Run remains autonomy-edge.",
+  "discipline_mode": "cursor_agent_prompt_pack",
+  "mcp_surface_growth": "none",
+  "sandbox_dir": ".symbotree/closed-loop-sandbox",
+  "force_push_main": false,
+  "main_untouched_required": true,
+  "required_ci_gates": ["fmt", "clippy", "test", "sast"],
+  "ci_workflows": {
+    "fmt": ".github/workflows/ci.yml",
+    "clippy": ".github/workflows/ci.yml",
+    "test": ".github/workflows/ci.yml",
+    "sast": ".github/workflows/sast-scan.yml"
+  },
+  "sandbox_artifacts": [
+    "PR_METADATA.json",
+    "CI_GATES.json"
+  ],
+  "overseer_hook": {
+    "optional": true,
+    "path": ".symbotree/closed-loop-sandbox/overseer/compliance-hook.json",
+    "kind": "OVERSEER_COMPLIANCE_HOOK",
+    "implements_overseer_1401_1402": false
+  },
+  "rollback": {
+    "pre_merge": ["close_pr", "revert_or_remove_sandbox_branch"],
+    "post_merge": ["normal_revert_pr"],
+    "never_force_push_main": true
+  },
+  "promote_status_tool": "list_promote_status",
+  "evidence_steps": [
+    {
+      "order": 1,
+      "role": "inspect sandbox PR_METADATA + CI_GATES",
+      "artifacts": ["PR_METADATA.json", "CI_GATES.json"],
+      "expect": {
+        "ci_gates": ["fmt", "clippy", "test", "sast"],
+        "force_push_main": false
+      }
+    },
+    {
+      "order": 2,
+      "role": "require live CI/SAST green on heal PR",
+      "workflows": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/sast-scan.yml"
+      ]
+    },
+    {
+      "order": 3,
+      "role": "optional OVERSEER compliance-hook artifact",
+      "artifact": ".symbotree/closed-loop-sandbox/overseer/compliance-hook.json",
+      "implements_full_overseer": false
+    },
+    {
+      "order": 4,
+      "tool": "list_promote_status",
+      "role": "confirm main_untouched / force_push_main=false",
+      "surface": "mcp_private_autonomy",
+      "example_arguments": {},
+      "expect": {
+        "main_untouched": true,
+        "force_push_main": false
+      }
+    },
+    {
+      "order": 5,
+      "role": "human merge when green; rollback = close PR / revert sandbox",
+      "never_force_push_main": true
+    }
+  ],
+  "public_cloud_run": {
+    "allow_tools": "autonomy-edge",
+    "denies_mutators": ["ingest_heal_queue", "run_closed_loop"]
+  },
+  "never_set_all_on_cloud_run": true,
+  "never_force_push_main": true,
+  "private_plane_mutation_surface": true,
+  "prompt_pack": "docs/project-files/07-selfopt/SELFOPT-1705-agent-prompt-pack.md"
+}

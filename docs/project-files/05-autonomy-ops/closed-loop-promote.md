@@ -101,6 +101,28 @@ Path: `ingest_heal_queue` → `run_closed_loop` (dry-run then apply sandbox) →
 `list_promote_status` with `main_untouched`. Sandbox artifacts remain under
 `.symbotree/closed-loop-sandbox/`; durable fixtures stay byte-identical.
 
+## SELFOPT-1705 Gate evidence & promote discipline
+
+After the SELFOPT-1704 sandbox heal PR exists, capture CI/QA evidence and
+enforce promote discipline (still never force-push `main`):
+
+| Gate | Workflow |
+|------|----------|
+| `fmt` / `clippy` / `test` | `.github/workflows/ci.yml` |
+| `sast` | `.github/workflows/sast-scan.yml` |
+
+Sandbox artifacts already include `PR_METADATA.json`, `CI_GATES.json`, and
+optional `overseer/compliance-hook.json`. Rollback = close the PR and/or
+revert/remove the sandbox branch — never force-push `main`.
+
+- Runbook: [`../07-selfopt/SELFOPT-1705-gate-evidence-promote.md`](../07-selfopt/SELFOPT-1705-gate-evidence-promote.md)
+- Agent prompt pack: [`../07-selfopt/SELFOPT-1705-agent-prompt-pack.md`](../07-selfopt/SELFOPT-1705-agent-prompt-pack.md)
+- Structural smoke: `python3 scripts/smoke_gate_evidence_promote.py --dry-run`
+- Validate: `bash scripts/validate_gate_evidence_promote.sh`
+
+Public Cloud Run remains `autonomy-edge`. SELFOPT-1706 (`v0.0.1-rc3`) is
+out of scope for this ticket.
+
 ## Out of scope
 
 - BOOTSTRAP-702 runtime PGO rework

@@ -288,7 +288,13 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Fan iteration docs / sandbox contracts / promote-status / dry-run validate via async LangGraph full_heal_iteration without blocking the event loop",
     ],
     "SELFOPT-1705": [
-        "Capture CI/QA/OVERSEER gate evidence for heal PR; document rollback without force-push main",
+        "Capture CI evidence for heal PR path: fmt / clippy / test / SAST (ci.yml + sast-scan.yml)",
+        "Document optional OVERSEER compliance-hook.json artifact contract (no OVERSEER-1401/1402)",
+        "Document rollback = close PR / revert sandbox branch; never force-push main",
+        "Ship Cursor-agent promote-discipline / gate-evidence prompt pack; private plane stays mutation surface",
+        "Keep list_promote_status / sandbox contracts main_untouched; public Cloud Run stays autonomy-edge",
+        "Ship structural --dry-run / validate when private host absent; optional --with-closed-loop",
+        "Fan gate evidence docs / CI workflow contracts / overseer-hook / promote-status / dry-run validate via async LangGraph gate_evidence_promote without blocking the event loop",
     ],
     "SELFOPT-1706": [
         "Cut v0.0.1-rc3 via CI-1004 after iteration merges; keep Cloud Run on autonomy-edge",
