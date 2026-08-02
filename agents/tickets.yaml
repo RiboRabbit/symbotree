@@ -1301,7 +1301,34 @@ phases:
         title: Stage 3 Full Self-Hosting Execution
         epic: BOOTSTRAP-700
         priority: 46
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-bootstrap/src/self_host.rs,
+            crates/symbotree-bootstrap/tests/self_host.rs,
+            crates/symbotree-decoder/src/codegen.rs,
+            crates/symbotree-cli/,
+            samples/bootstrap/self_host_multipass.cpp,
+            python/symbotree_orchestrator/symbotree_orchestrator/self_host.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_self_host.py,
+          ]
+        notes: >
+          Stage 3 full self-hosting: Local AST Surgery Decoder emits compiled
+          binary targets for parser / symbolic encoder / AST surgical patcher
+          (`self_hosted_*` kinds via compile_cpp_binary); hot-swap atomically
+          replaces active runtime binaries (optional process execve plan);
+          e2e multi-pass edits run exclusively on self-hosted binaries with
+          host-compiler independence after activation, deterministic
+          fingerprint/h_node parity, ERROR-free Tree-sitter accuracy, and zero
+          performance degradation. CLI: `symbotree self-host [--inject-fixture]`.
+          Fixture: samples/bootstrap/self_host_multipass.cpp. LangGraph
+          self_host async node fans CLI + unit + fixture checks without
+          blocking the event loop. Prior PARSER/CACHE/STREAM/ENGINE/DECODER/
+          CLI/QA/INSTRUMENT/OBS/CI-1003/SECURITY-801..802/QUANT-901..904/
+          BOOTSTRAP-701/702 invariants preserved (additive APIs only). cargo
+          fmt --check / clippy --workspace --all-targets -D warnings / test
+          --workspace, and orchestrator pytest for the new node all pass.
       - id: CI-1004
         title: Release Artifacts & GHCR Self-Hosting Image Registry
         epic: CI-1000
