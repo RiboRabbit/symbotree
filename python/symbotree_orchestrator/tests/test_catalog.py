@@ -47,10 +47,12 @@ def test_catalog_loads_phases():
     assert catalog.get("CLOUD-1605").status == "implemented"
     assert catalog.get("CLOUD-1606") is not None
     assert catalog.get("CLOUD-1606").status == "implemented"
-    # SELFOPT-1701 complete → next open is SELFOPT-1702 (source mount).
+    # SELFOPT-1702 complete → next open is SELFOPT-1703 (MCP gap bridge).
     assert catalog.get("SELFOPT-1701") is not None
     assert catalog.get("SELFOPT-1701").status == "implemented"
+    assert catalog.get("SELFOPT-1702") is not None
+    assert catalog.get("SELFOPT-1702").status == "implemented"
     nxt = catalog.next_open()
     assert nxt is not None
-    assert nxt.id == "SELFOPT-1702"
+    assert nxt.id == "SELFOPT-1703"
     assert nxt.status == "pending"

@@ -132,6 +132,21 @@ echo "==> private plane url=${URL} allow_tools=${ALLOW_TOOLS}"
 echo "==> token file=${TOKEN_FILE} (not printed)"
 echo "==> cursor mcp snippet=${CURSOR_MCP}"
 
+# SELFOPT-1702: verify workspace source mount when prepare script is present.
+# Non-fatal if prepare is absent on older checkouts; operators may run it
+# explicitly. Never required for --print-only Cursor snippet emission.
+PREPARE_MOUNT="${ROOT}/scripts/prepare_private_plane_source_mount.sh"
+if [[ -x "${PREPARE_MOUNT}" ]]; then
+  if bash "${PREPARE_MOUNT}" \
+    --workspace "${ROOT}" \
+    --artifact-dir "${ARTIFACT_DIR}" >/dev/null; then
+    echo "==> source mount ok (SELFOPT-1702) workspace=${ROOT}"
+  else
+    echo "==> warning: source mount prepare reported missing paths under ${ROOT}" >&2
+    echo "==> see docs/project-files/07-selfopt/SELFOPT-1702-platform-source-mount.md" >&2
+  fi
+fi
+
 if [[ "${PRINT_ONLY}" -eq 1 ]]; then
   echo "==> --print-only: daemon not started"
   exit 0

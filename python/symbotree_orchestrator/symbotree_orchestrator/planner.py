@@ -267,6 +267,9 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
     "SELFOPT-1702": [
         "Mount repo + heal/bootstrap fixtures on private plane for real MCP paths",
         "Prove query_ast_node / run_sast_scan on heal fixture and at least one crate path",
+        "Document GCE / local / soak mount layout; keep public Cloud Run slim (hello.py only)",
+        "Ship structural --dry-run / validate when private host absent; optional live via SYMBOTREE_REMOTE_URL",
+        "Fan mount docs / fixture presence / path contracts / validate checks via async LangGraph source_mount without blocking the event loop",
     ],
     "SELFOPT-1703": [
         "Bridge architect-inventory / host-parse / self-optimize via MCP tools or Cursor playbooks",

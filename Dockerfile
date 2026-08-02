@@ -45,6 +45,8 @@ RUN chmod 0755 /usr/local/bin/cloud_run_entrypoint.sh
 # CLOUD-1606: ship a tiny parse/SAST fixture so hosted dress rehearsal can
 # invoke query_ast_node + run_sast_scan without mounting volumes. Path used by
 # scripts/smoke_live_dress_rehearsal.py defaults to /work/samples/hello/hello.py.
+# SELFOPT-1702: public edge stays slim (hello fixture only); full platform
+# source mount (crates + heal/bootstrap fixtures) is private-plane only.
 WORKDIR /work
 COPY --from=builder --chown=10001:10001 /src/samples/hello/hello.py /work/samples/hello/hello.py
 
