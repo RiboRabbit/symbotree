@@ -435,11 +435,9 @@ async def dispatch_parse_node(state: OrchestratorState) -> dict[str, Any]:
         corpus = await dispatch_polyglot_corpus(root)
         execution["polyglot_corpus"] = corpus
         messages.append(
-            (
-                f"Fanned polyglot corpus across {len(corpus.get('languages') or [])} "
-                f"languages ({corpus.get('succeeded')}/{corpus.get('total')} files): "
-                f"ok={corpus.get('ok')}"
-            )
+            f"Fanned polyglot corpus across {len(corpus.get('languages') or [])} "
+            f"languages ({corpus.get('succeeded')}/{corpus.get('total')} files): "
+            f"ok={corpus.get('ok')}"
         )
 
     return {

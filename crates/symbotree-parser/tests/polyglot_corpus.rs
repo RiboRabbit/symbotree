@@ -260,7 +260,7 @@ fn unified_api_accepts_source_plus_language_id() {
     assert!(json["root"]["end_byte"].as_u64().is_some());
     assert!(json["root"]["start_row"].as_u64().is_some());
     assert!(json["root"]["start_column"].as_u64().is_some());
-    assert!(json["root"]["children"].as_array().unwrap().len() >= 1);
+    assert!(!json["root"]["children"].as_array().unwrap().is_empty());
 
     let kinds = {
         let mut out = Vec::new();
