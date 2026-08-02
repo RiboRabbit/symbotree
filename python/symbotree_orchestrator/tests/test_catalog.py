@@ -19,7 +19,7 @@ def test_catalog_loads_phases():
     assert catalog.next_open(1) is None
     assert catalog.get("SETUP-004") is not None
     assert catalog.get("SETUP-004").status == "implemented"
-    # Next open work lives in later phases (e.g. PARSER-101 partial).
-    nxt = catalog.next_open()
-    assert nxt is not None
-    assert nxt.id == "PARSER-101"
+    assert catalog.get("PARSER-101") is not None
+    assert catalog.get("PARSER-101").status == "implemented"
+    # EPIC-000 catalog is fully implemented; no open tickets remain.
+    assert catalog.next_open() is None

@@ -94,13 +94,30 @@ phases:
         title: Core Polyglot Tree-Sitter Integration
         epic: PARSER-100
         priority: 9
-        status: partial
-        paths: [crates/symbotree-parser/, samples/hello/]
+        status: implemented
+        paths:
+          [
+            crates/symbotree-parser/,
+            samples/hello/,
+            samples/hello/corpus/,
+            python/symbotree_orchestrator/symbotree_orchestrator/parser_pool.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+          ]
         notes: >
-          All nine target languages parse via maintained grammar crates.
-          Kotlin uses tree-sitter-kotlin-ng (fwcd tree-sitter-kotlin incompatible
-          with tree-sitter 0.24). SQL uses tree-sitter-sequel (tree-sitter-sql
+          All nine languages (Python, C++, Go, Kotlin, Java, Rust, XML, SQL,
+          plus JavaScript) parse via maintained grammar crates through the
+          unified parse_source/parse_file API, returning JSON-serializable
+          ASTs with byte offsets and line/column on every node. Kotlin uses
+          tree-sitter-kotlin-ng (fwcd tree-sitter-kotlin incompatible with
+          tree-sitter 0.24). SQL uses tree-sitter-sequel (tree-sitter-sql
           0.0.2 unmaintained). Go pinned to tree-sitter-go 0.23 for 0.24 ABI.
+          samples/hello/corpus provides ≥10 open-source-style fixtures per
+          language; integration tests assert root/child graph sizes, position
+          fidelity, and comment/whitespace recoverability for CACHE/DECODER.
+          C++ translation_unit roots realign start_row/column after PARSER-102
+          extras injection. LangGraph dispatch_parse fans smoke fixtures plus
+          concurrent per-language corpus parse-batch jobs without blocking
+          the event loop.
       - id: PARSER-102
         title: C/C++ Preprocessor Macro Handling via extras
         epic: PARSER-100
