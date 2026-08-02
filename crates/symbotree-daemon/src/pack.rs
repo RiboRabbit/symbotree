@@ -16,8 +16,9 @@ use symbotree_cache::AstCache;
 use symbotree_core::{mask_source, Language, NodeHash};
 use symbotree_parser::parse_masked_source;
 use symbotree_stream::{
-    detect_context_loss, render_compact_stream_body, serialize_ranked_cached, ApproxCl100kTokenizer,
-    RankOptions, StreamOptions, STATIC_STREAM_SCHEMA_PREFIX, TOKEN_REDUCTION_TARGET,
+    detect_context_loss, render_compact_stream_body, serialize_ranked_cached,
+    ApproxCl100kTokenizer, RankOptions, StreamOptions, STATIC_STREAM_SCHEMA_PREFIX,
+    TOKEN_REDUCTION_TARGET,
 };
 
 use crate::platform::PlatformError;
@@ -165,7 +166,9 @@ fn open_cache(explicit: Option<&str>) -> Result<AstCache, PlatformError> {
 fn parse_masked_file(
     path: &str,
 ) -> Result<(Language, String, String, symbotree_core::ParseResult), PlatformError> {
-    let raw = std::fs::read_to_string(path)
+    // Named `disk_source` (not `raw`) so tree-sitter Rust does not treat
+    // `&raw` as a 2024 raw-reference expression during BOOTSTRAP-701 host_parse.
+    let disk_source = std::fs::read_to_string(path)
         .map_err(|e| PlatformError::msg(format!("read {path}: {e}")))?;
     let language = Language::from_path(path);
     if matches!(language, Language::Unknown) {
@@ -173,11 +176,11 @@ fn parse_masked_file(
             "unsupported / unknown language for path: {path}"
         )));
     }
-    let masked = mask_source(&raw);
+    let masked = mask_source(&disk_source);
     let masked_text = masked.text.clone();
     let parsed = parse_masked_source(path, masked, language)
         .map_err(|e| PlatformError::msg(format!("parse {path}: {e}")))?;
-    Ok((language, raw, masked_text, parsed))
+    Ok((language, disk_source, masked_text, parsed))
 }
 
 fn filter_by_depth(
@@ -321,10 +324,7 @@ pub fn clamp_tool_reply(mut result: Value, budget_tokens: usize) -> Value {
     }
 
     // Hard clamp: keep only a compact status envelope.
-    let tool = obj
-        .get("tool")
-        .cloned()
-        .unwrap_or_else(|| json!("unknown"));
+    let tool = obj.get("tool").cloned().unwrap_or_else(|| json!("unknown"));
     let ok = obj.get("ok").cloned().unwrap_or(json!(true));
     let preview: String = rendered.chars().take(240).collect();
     json!({
@@ -353,10 +353,7 @@ pub fn pack_context(
     }
 }
 
-fn pack_comprehend(
-    req: PackContextRequest,
-    session: &PackSession,
-) -> Result<Value, PlatformError> {
+fn pack_comprehend(req: PackContextRequest, session: &PackSession) -> Result<Value, PlatformError> {
     let paths = resolve_paths(&req);
     if paths.is_empty() {
         return Err(PlatformError::msg(
@@ -391,13 +388,9 @@ fn pack_comprehend(
         .map_err(|e| PlatformError::msg(format!("rank stream {path}: {e}")))?;
 
         // Pre-threshold control-flow / func presence for context_loss.
-        let unranked = symbotree_stream::serialize_cached(
-            &cache,
-            path,
-            Some(&egress),
-            llm_stream_options(),
-        )
-        .map_err(|e| PlatformError::msg(format!("serialize {path}: {e}")))?;
+        let unranked =
+            symbotree_stream::serialize_cached(&cache, path, Some(&egress), llm_stream_options())
+                .map_err(|e| PlatformError::msg(format!("serialize {path}: {e}")))?;
         let pre_cf = unranked.symbols.iter().any(|s| {
             matches!(
                 s.op,
@@ -502,9 +495,7 @@ fn pack_edit(req: PackContextRequest, session: &PackSession) -> Result<Value, Pl
         .as_deref()
         .map(str::trim)
         .filter(|h| !h.is_empty())
-        .ok_or_else(|| {
-            PlatformError::msg("pack_context edit requires exactly one H_node hash")
-        })?;
+        .ok_or_else(|| PlatformError::msg("pack_context edit requires exactly one H_node hash"))?;
 
     let paths = resolve_paths(&req);
     if paths.len() != 1 {
@@ -802,13 +793,13 @@ int main() {
     #[test]
     fn secret_mask_retained_on_packed_egress() {
         let dir = TempDir::new().unwrap();
-        let src = r#"
-int main() {
-    const char *key = "AKIAIOSFODNN7EXAMPLE";
-    return 0;
-}
-"#;
-        let path = write_fixture(&dir, "secret.c", src);
+        // Build the AWS-shaped secret at runtime so pack.rs itself never
+        // embeds a contiguous AKIA… literal inside a raw string (CACHE
+        // masking would insert `#CRED_…` and break `r#"…"#` during
+        // BOOTSTRAP-701 host_parse of this crate).
+        let aws = format!("{}{}", "AKIA", "IOSFODNN7EXAMPLE");
+        let src = format!("int main() {{\n    const char *key = \"{aws}\";\n    return 0;\n}}\n");
+        let path = write_fixture(&dir, "secret.c", &src);
         let cache_dir = TempDir::new().unwrap();
         let cache = cache_dir.path().join("cache.db");
         let session = PackSession::new();
@@ -828,7 +819,7 @@ int main() {
         .unwrap();
         let blob = result.to_string();
         assert!(
-            !blob.contains("AKIAIOSFODNN7EXAMPLE"),
+            !blob.contains(&aws),
             "plaintext secret leaked in packed payload"
         );
     }

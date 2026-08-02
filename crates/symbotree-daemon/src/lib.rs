@@ -49,12 +49,12 @@ pub use allowlist::{
 pub use auth::{generate_token, resolve_token, AuthError, AuthToken};
 pub use mcp::{mcp_tools, McpTool, MCP_PROTOCOL_VERSION};
 pub use pack::{
-    clamp_tool_reply, pack_context, resolve_pack_session, resolve_response_budget, PackContextRequest,
-    PackSession, DEFAULT_RESPONSE_BUDGET_TOKENS, RESPONSE_BUDGET_ENV_KEY,
+    clamp_tool_reply, pack_context, resolve_pack_session, resolve_response_budget,
+    PackContextRequest, PackSession, DEFAULT_RESPONSE_BUDGET_TOKENS, RESPONSE_BUDGET_ENV_KEY,
 };
 pub use platform::{
-    attach_bpftime_probes, attach_usdt_probes, detach_bpftime_probes, drain_probe_telemetry,
-    dispatch_tool, dispatch_tool_with_probes, execute_ast_surgery, ingest_heal_queue,
+    attach_bpftime_probes, attach_usdt_probes, detach_bpftime_probes, dispatch_tool,
+    dispatch_tool_with_probes, drain_probe_telemetry, execute_ast_surgery, ingest_heal_queue,
     inject_usdt_markers, list_heal_queue, list_probe_targets, list_promote_status,
     list_stale_objects, list_telemetry_events, query_ast_node, run_closed_loop_tool, run_sast_scan,
     trace_object_staleness, AttachBpftimeProbesRequest, AttachUsdtProbesRequest,
