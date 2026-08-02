@@ -14,9 +14,9 @@
 //! the pool only changes *where* (which thread) the work executes, never
 //! *how* the source is parsed.
 
-use crate::{parse_file, parse_source};
+use crate::{parse_file_with, parse_source_with};
 use anyhow::{anyhow, Context, Result};
-use symbotree_core::{Language, ParseResult};
+use symbotree_core::{Language, MaskPolicy, ParseResult};
 use tokio::runtime::{Builder, Runtime};
 
 /// Environment variable used to override the default worker pool thread
@@ -75,18 +75,36 @@ fn default_thread_count() -> usize {
 #[derive(Debug, Clone)]
 pub enum ParseJob {
     /// Parse a source file from disk, inferring language from its extension.
-    File { path: String },
+    File {
+        path: String,
+        /// CACHE-203 masking policy. Defaults to enabled for outbound paths;
+        /// BOOTSTRAP-701 host-parse uses [`MaskPolicy::disabled`] so \(H_{node}\)
+        /// matches the physical on-disk structure.
+        policy: MaskPolicy,
+    },
     /// Parse an in-memory source buffer for an explicit language.
     Source {
         path: String,
         source: String,
         language: Language,
+        policy: MaskPolicy,
     },
 }
 
 impl ParseJob {
     pub fn file(path: impl Into<String>) -> Self {
-        Self::File { path: path.into() }
+        Self::File {
+            path: path.into(),
+            policy: MaskPolicy::default(),
+        }
+    }
+
+    /// Like [`Self::file`] with an explicit CACHE-203 masking policy.
+    pub fn file_with_policy(path: impl Into<String>, policy: MaskPolicy) -> Self {
+        Self::File {
+            path: path.into(),
+            policy,
+        }
     }
 
     pub fn source(path: impl Into<String>, source: impl Into<String>, language: Language) -> Self {
@@ -94,6 +112,22 @@ impl ParseJob {
             path: path.into(),
             source: source.into(),
             language,
+            policy: MaskPolicy::default(),
+        }
+    }
+
+    /// Like [`Self::source`] with an explicit CACHE-203 masking policy.
+    pub fn source_with_policy(
+        path: impl Into<String>,
+        source: impl Into<String>,
+        language: Language,
+        policy: MaskPolicy,
+    ) -> Self {
+        Self::Source {
+            path: path.into(),
+            source: source.into(),
+            language,
+            policy,
         }
     }
 
@@ -101,7 +135,7 @@ impl ParseJob {
     /// and error reporting).
     pub fn path(&self) -> &str {
         match self {
-            Self::File { path } => path,
+            Self::File { path, .. } => path,
             Self::Source { path, .. } => path,
         }
     }
@@ -109,12 +143,13 @@ impl ParseJob {
 
 fn run_job(job: ParseJob) -> Result<ParseResult> {
     match job {
-        ParseJob::File { path } => parse_file(&path),
+        ParseJob::File { path, policy } => parse_file_with(&path, policy),
         ParseJob::Source {
             path,
             source,
             language,
-        } => parse_source(&path, &source, language),
+            policy,
+        } => parse_source_with(&path, &source, language, policy),
     }
 }
 
@@ -247,6 +282,7 @@ impl Drop for ParserWorkerPool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{parse_file, parse_source};
     use std::path::PathBuf;
     use std::time::{Duration, Instant};
 
@@ -356,7 +392,8 @@ mod tests {
                     path,
                     source,
                     language,
-                } => parse_source(path, source, *language).unwrap(),
+                    policy,
+                } => parse_source_with(path, source, *language, *policy).unwrap(),
                 ParseJob::File { .. } => unreachable!(),
             })
             .collect();

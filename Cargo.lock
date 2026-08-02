@@ -1321,6 +1321,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "symbotree-bootstrap"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "regex",
+ "serde",
+ "serde_json",
+ "symbotree-cache",
+ "symbotree-core",
+ "symbotree-parser",
+ "symbotree-stream",
+ "tempfile",
+ "thiserror 1.0.69",
+ "tracing",
+]
+
+[[package]]
 name = "symbotree-cache"
 version = "0.1.0"
 dependencies = [
@@ -1349,6 +1366,7 @@ dependencies = [
  "predicates",
  "serde",
  "serde_json",
+ "symbotree-bootstrap",
  "symbotree-cache",
  "symbotree-core",
  "symbotree-decoder",

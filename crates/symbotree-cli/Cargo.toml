@@ -21,6 +21,7 @@ symbotree-core = { path = "../symbotree-core" }
 symbotree-decoder = { path = "../symbotree-decoder" }
 symbotree-engine = { path = "../symbotree-engine" }
 symbotree-parser = { path = "../symbotree-parser" }
+symbotree-bootstrap = { path = "../symbotree-bootstrap" }
 symbotree-quant = { path = "../symbotree-quant" }
 symbotree-sast = { path = "../symbotree-sast" }
 symbotree-stream = { path = "../symbotree-stream" }

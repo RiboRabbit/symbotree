@@ -1233,7 +1233,35 @@ phases:
         title: Stage 1 Inception Phase (Host Parse)
         epic: BOOTSTRAP-700
         priority: 44
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-bootstrap/,
+            crates/symbotree-cli/,
+            crates/symbotree-parser/src/worker_pool.rs,
+            scripts/host_parse_parity.sh,
+            python/symbotree_orchestrator/symbotree_orchestrator/host_parse.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_host_parse.py,
+          ]
+        notes: >
+          Stage 1 inception host-parse: new symbotree-bootstrap crate walks
+          crates/ + tests/benchmarks/ + samples/ Rust/C++ sources through the
+          PARSER-103 worker pool with MaskPolicy::disabled so H_node matches
+          physical on-disk structure (CACHE-203 masking remains default for
+          outbound paths). Parses upsert into CACHE-201 SQLite; every
+          function_item / function_signature_item / function_definition and
+          memory-pointer / allocation site maps to a durable H_node.
+          DoD: zero ERROR/MISSING nodes; scripts/host_parse_parity.sh compares
+          raw line/function counts against AST metrics. Renamed a few `&raw`
+          locals (tree-sitter-rust 0.23 misparses them as Rust-2024 raw
+          pointers). CLI: `symbotree host-parse [--parity]`. LangGraph
+          host_parse async node fans CLI + unit + parity-script checks.
+          Prior PARSER/CACHE/STREAM/ENGINE/DECODER/CLI/QA/INSTRUMENT/OBS/
+          CI-1003/SECURITY-801..802/QUANT-901..904 invariants preserved
+          (additive APIs only). cargo fmt --check / clippy --workspace
+          --all-targets -D warnings / test --workspace, and orchestrator
+          pytest for the new node all pass.
       - id: BOOTSTRAP-702
         title: Stage 2 Self-Optimization (PGO & Pareto Balancing)
         epic: BOOTSTRAP-700

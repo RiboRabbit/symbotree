@@ -157,6 +157,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Map latency spikes strictly to static H_node hashes; feed additive PGO hook",
         "Fan probe-attach / HF-sim / H_node checks via async LangGraph quant_latency_profile nodes",
     ],
+    "BOOTSTRAP-701": [
+        "Ingest the active Symbotree Rust/C++ repository via the standard parse pipeline",
+        "Materialize an internal SQLite AST node graph whose H_node matches physical structure",
+        "Assert zero ERROR/MISSING nodes and map every internal function + memory pointer",
+        "Run scripts/host_parse_parity.sh (raw line/function counts vs AST) via async LangGraph host_parse nodes",
+    ],
 }
 
 

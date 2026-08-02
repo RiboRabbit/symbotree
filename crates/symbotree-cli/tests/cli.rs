@@ -25,6 +25,7 @@ fn help_lists_subcommands() {
         .stdout(predicate::str::contains("vuln-patch"))
         .stdout(predicate::str::contains("translate"))
         .stdout(predicate::str::contains("generate-module"))
+        .stdout(predicate::str::contains("host-parse"))
         .stdout(predicate::str::contains("asg"))
         .stdout(predicate::str::contains("intent"))
         .stdout(predicate::str::contains("decode"))
@@ -1378,6 +1379,50 @@ fn generate_module_smt_gate_accepts_sound_strategy() {
     );
     assert_eq!(gate["module_admitted"], serde_json::json!(true));
     assert_eq!(gate["axiom_holds"], serde_json::json!(true));
+}
+
+/// BOOTSTRAP-701: host-parse self-ingests Rust/C++ without ERROR nodes and
+/// reports raw↔AST line/function parity.
+#[test]
+fn host_parse_self_ingests_with_parity() {
+    let root = workspace_root();
+    let cache = tempfile::tempdir().unwrap();
+    let db = cache.path().join("bootstrap-701-host.db");
+
+    let mut cmd = Command::cargo_bin("symbotree").unwrap();
+    let out = cmd
+        .current_dir(&root)
+        .args([
+            "--format",
+            "json",
+            "--cache",
+            db.to_str().unwrap(),
+            "--no-vault",
+            "host-parse",
+            "--root",
+            root.to_str().unwrap(),
+            "--parity",
+            "true",
+            "--threads",
+            "4",
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success(),
+        "host-parse must succeed; stdout={stdout} stderr={stderr}"
+    );
+    let doc: serde_json::Value = serde_json::from_str(&stdout).expect("json");
+    let report = &doc["report"];
+    assert_eq!(report["error_free"], serde_json::json!(true));
+    assert_eq!(report["parity_ok"], serde_json::json!(true));
+    assert_eq!(report["ok"], serde_json::json!(true));
+    assert!(report["total_ast_nodes"].as_u64().unwrap() > 0);
+    assert!(report["functions_mapped"].as_u64().unwrap() > 0);
+    assert!(report["total_raw_lines"].as_u64().unwrap() > 0);
+    assert!(db.is_file(), "SQLite host-parse cache must be created");
 }
 
 /// QUANT-904: bpftime latency profile maps signal→order latency to H_node.
