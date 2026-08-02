@@ -28,8 +28,8 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # Full catalog next open is None (AUTONOMY-1500 closed; 1506 done).
+    # Full catalog next open is CLOUD-1601 (hosted MCP epic after AUTONOMY-1500).
     state = run_orchestrator(root=root, dry_run=True)
-    assert state.get("selected") is None
-    assert state.get("done") is True
-    assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
+    assert state.get("selected") is not None
+    assert state["selected"]["id"] == "CLOUD-1601"
+    assert state.get("plan") is not None
