@@ -29,6 +29,7 @@ from symbotree_orchestrator.bmc_budget import bmc_budget_concurrently
 from symbotree_orchestrator.bpftime_env import verify_bpftime_env
 from symbotree_orchestrator.bpftime_probe import verify_bpftime_probe
 from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
+from symbotree_orchestrator.catalog_closure import verify_catalog_closure
 from symbotree_orchestrator.cli_framework import verify_cli_framework
 from symbotree_orchestrator.constrained_decode import (
     CONSTRAINED_FIXTURE_FILES,
@@ -1823,9 +1824,40 @@ def verify_node(state: OrchestratorState) -> dict[str, Any]:
     return {"messages": [msg], "done": True}
 
 
-def route_after_select(state: OrchestratorState) -> Literal["plan_ticket", "done"]:
+async def catalog_closure_node(state: OrchestratorState) -> dict[str, Any]:
+    """EPIC-000 catalog closure: verify empty catalog + invariant spot-checks.
+
+    Routed when ``select_next`` finds no open ticket. Dry-run confirms
+    ``next_open() is None`` and EPIC-000 order/path invariants; apply-mode
+    additionally fans a representative async dispatch-node smoke batch
+    (CI-1004 schema + SETUP-004 bpftime_env) without blocking the event loop.
+    """
+    root = Path(state.get("root") or repo_root_from())
+    apply = bool(state.get("apply"))
+    result = await verify_catalog_closure(root, apply=apply)
+    execution = dict(state.get("execution") or {})
+    execution["catalog_closure"] = result
+    execution["ok"] = bool(result.get("ok"))
+    execution["mode"] = "apply" if apply else "dry-run"
+    return {
+        "execution": execution,
+        "done": True,
+        "messages": [
+            (
+                f"Catalog closure: ok={result.get('ok')} "
+                f"closed={result.get('closed')} "
+                f"tickets={result.get('epic_ticket_count')} "
+                f"apply={apply}"
+            )
+        ],
+    }
+
+
+def route_after_select(
+    state: OrchestratorState,
+) -> Literal["plan_ticket", "catalog_closure"]:
     if state.get("done") or not state.get("selected"):
-        return "done"
+        return "catalog_closure"
     return "plan_ticket"
 
 
@@ -1873,14 +1905,16 @@ def build_orchestrator_graph():
     graph.add_node("self_host", self_host_node)
     graph.add_node("release_artifacts", release_artifacts_node)
     graph.add_node("verify_ticket", verify_node)
+    graph.add_node("catalog_closure", catalog_closure_node)
 
     graph.add_edge(START, "load_catalog")
     graph.add_edge("load_catalog", "select_next")
     graph.add_conditional_edges(
         "select_next",
         route_after_select,
-        {"plan_ticket": "plan_ticket", "done": END},
+        {"plan_ticket": "plan_ticket", "catalog_closure": "catalog_closure"},
     )
+    graph.add_edge("catalog_closure", END)
     graph.add_edge("plan_ticket", "execute_ticket")
     graph.add_edge("execute_ticket", "bpftime_env")
     graph.add_edge("bpftime_env", "dispatch_parse")
@@ -1974,7 +2008,8 @@ def run_orchestrator(
     SECURITY-802; `quant_translate`, QUANT-901; `quant_module`, QUANT-902;
     `quant_risk_gate`, QUANT-903; `quant_latency_profile`, QUANT-904;
     `host_parse`, BOOTSTRAP-701; `self_optimize`, BOOTSTRAP-702;
-    `self_host`, BOOTSTRAP-703; `release_artifacts`, CI-1004) that await
+    `self_host`, BOOTSTRAP-703; `release_artifacts`, CI-1004;
+    `catalog_closure`, EPIC-000 empty-catalog regression) that await
     subprocesses without blocking the event loop, so the graph must be driven
     via `ainvoke`. This wrapper preserves the existing synchronous call
     signature for callers (CLI, tests) that don't run their own event loop.
