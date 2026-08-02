@@ -272,8 +272,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Fan mount docs / fixture presence / path contracts / validate checks via async LangGraph source_mount without blocking the event loop",
     ],
     "SELFOPT-1703": [
-        "Bridge architect-inventory / host-parse / self-optimize via MCP tools or Cursor playbooks",
-        "Do not disable Z3/BMC/decoder gates; prefer minimal MCP surface growth",
+        "Bridge architect-inventory / host-parse / self-optimize via Cursor-agent playbook with clear JSON contracts",
+        "Document how Cursor Web uses CLI bridge alongside MCP ingest_heal_queue / run_closed_loop on private plane",
+        "Prefer minimal MCP surface growth (no new edge tools); keep public Cloud Run autonomy-edge unchanged",
+        "Do not disable Z3/BMC/decoder gates; never set SYMBOTREE_ALLOW_TOOLS=all on Cloud Run",
+        "Ship structural --dry-run / validate when private host absent; optional --with-cli probe",
+        "Fan playbook / CLI-MCP contracts / edge-gate / validate checks via async LangGraph mcp_gap_bridge without blocking the event loop",
     ],
     "SELFOPT-1704": [
         "One Cursor-driven iteration: ingest_heal_queue → run_closed_loop apply sandbox → list_promote_status",
