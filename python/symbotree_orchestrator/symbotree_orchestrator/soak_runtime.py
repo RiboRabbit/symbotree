@@ -221,9 +221,7 @@ async def verify_soak_runtime(root: Path) -> dict[str, Any]:
     workflow_task = asyncio.create_task(dispatch_workflow_schema(root))
     validate_task = asyncio.create_task(dispatch_validate_script(root))
     smoke_task = asyncio.create_task(dispatch_smoke_soak(root))
-    workflow, validate, smoke = await asyncio.gather(
-        workflow_task, validate_task, smoke_task
-    )
+    workflow, validate, smoke = await asyncio.gather(workflow_task, validate_task, smoke_task)
 
     chunks = {
         "workflow_schema": workflow,

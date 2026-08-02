@@ -92,9 +92,7 @@ async def dispatch_staleness_suite(root: Path, *, timeout_s: float = 300.0) -> d
     stdout = result.get("stdout") or ""
     stderr = result.get("stderr") or ""
     combined = stdout + "\n" + stderr
-    result["mentions_session_context"] = (
-        "#OBJ_SessionContext" in combined or bool(result.get("ok"))
-    )
+    result["mentions_session_context"] = "#OBJ_SessionContext" in combined or bool(result.get("ok"))
     result["ok"] = bool(result.get("ok"))
     return result
 
@@ -127,9 +125,7 @@ async def dispatch_exception_unit(root: Path, *, timeout_s: float = 300.0) -> di
     return result
 
 
-async def dispatch_daemon_staleness_mcp(
-    root: Path, *, timeout_s: float = 300.0
-) -> dict[str, Any]:
+async def dispatch_daemon_staleness_mcp(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Await the daemon MCP trace_object_staleness e2e test."""
     if not _cargo_available():
         return {
@@ -163,9 +159,7 @@ async def verify_object_staleness(
     """Fan leak-fixture / exception-path / daemon MCP checks concurrently (async)."""
     suite_task = asyncio.create_task(dispatch_staleness_suite(root, timeout_s=timeout_s))
     unit_task = asyncio.create_task(dispatch_exception_unit(root, timeout_s=timeout_s))
-    daemon_task = asyncio.create_task(
-        dispatch_daemon_staleness_mcp(root, timeout_s=timeout_s)
-    )
+    daemon_task = asyncio.create_task(dispatch_daemon_staleness_mcp(root, timeout_s=timeout_s))
     suite, unit, daemon = await asyncio.gather(suite_task, unit_task, daemon_task)
 
     chunks = {

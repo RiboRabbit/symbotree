@@ -175,9 +175,7 @@ async def verify_sast_scan(
     timeout_s: float = 600.0,
 ) -> dict[str, Any]:
     """Fan CI-1003 SAST fixture + unit checks concurrently (async)."""
-    fixture_task = asyncio.create_task(
-        dispatch_unsafe_exec_sarif(root, timeout_s=timeout_s)
-    )
+    fixture_task = asyncio.create_task(dispatch_unsafe_exec_sarif(root, timeout_s=timeout_s))
     unit_task = asyncio.create_task(dispatch_sast_unit(root, timeout_s=timeout_s))
     fixture, unit = await asyncio.gather(fixture_task, unit_task)
     chunks = {

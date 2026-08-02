@@ -37,9 +37,7 @@ def test_ast_rollback_concurrently_aggregates(monkeypatch):
         }
 
     monkeypatch.setattr(ast_rollback, "dispatch_ast_rollback", fake_dispatch)
-    result = asyncio.run(
-        ast_rollback_concurrently(Path("."), filters=ROLLBACK_TEST_FILTERS[:2])
-    )
+    result = asyncio.run(ast_rollback_concurrently(Path("."), filters=ROLLBACK_TEST_FILTERS[:2]))
     assert result["ok"] is True
     assert result["chunk_count"] == 2
     assert result["within_5ms"] is True

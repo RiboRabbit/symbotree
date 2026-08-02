@@ -236,8 +236,16 @@ async def smt_gatekeep_concurrently(
         asyncio.gather(*reject_coros) if reject_coros else asyncio.sleep(0, result=[]),
     )
 
-    accept_ok = all(bool(r.get("ok") or r.get("skipped")) for r in accept_results) if accept_results else True
-    reject_ok = all(bool(r.get("ok") or r.get("skipped")) for r in reject_results) if reject_results else True
+    accept_ok = (
+        all(bool(r.get("ok") or r.get("skipped")) for r in accept_results)
+        if accept_results
+        else True
+    )
+    reject_ok = (
+        all(bool(r.get("ok") or r.get("skipped")) for r in reject_results)
+        if reject_results
+        else True
+    )
     skipped = (not accept_results and not reject_results) or (
         all(bool(r.get("skipped")) for r in accept_results + reject_results)
     )
@@ -245,7 +253,10 @@ async def smt_gatekeep_concurrently(
     has_reject = any(bool(r.get("risk_bypass_flagged")) for r in reject_results)
 
     return {
-        "ok": (skipped or (accept_ok and reject_ok and (has_accept or skipped) and (has_reject or skipped))),
+        "ok": (
+            skipped
+            or (accept_ok and reject_ok and (has_accept or skipped) and (has_reject or skipped))
+        ),
         "skipped": skipped,
         "chunk_count": len(accept_coros) + len(reject_coros),
         "accept_ok": accept_ok,

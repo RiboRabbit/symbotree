@@ -79,14 +79,10 @@ def test_gate_surface_present():
 def test_verify_closed_loop_skips_without_binary(monkeypatch):
     root = repo_root_from(Path(__file__))
 
-    async def skipped_cli(
-        _root: Path, *, apply: bool, force_regression: bool = False
-    ) -> dict:
+    async def skipped_cli(_root: Path, *, apply: bool, force_regression: bool = False) -> dict:
         del apply, force_regression
         return {"ok": False, "skipped": True, "reason": "no binary"}
 
-    monkeypatch.setattr(
-        "symbotree_orchestrator.closed_loop.dispatch_closed_loop_cli", skipped_cli
-    )
+    monkeypatch.setattr("symbotree_orchestrator.closed_loop.dispatch_closed_loop_cli", skipped_cli)
     result = asyncio.run(verify_closed_loop(root))
     assert result["skipped"] is True

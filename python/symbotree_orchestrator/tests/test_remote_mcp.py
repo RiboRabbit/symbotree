@@ -89,6 +89,4 @@ def test_remote_mcp_live_contract():
     assert result["chunks"]["tools_list"]["ok"] is True
     assert result["chunks"]["remote_query_scan"]["ok"] is True
     assert result["chunks"]["cursor_config"]["ok"] is True
-    assert "execute_ast_surgery" not in (
-        result["chunks"]["tools_list"].get("tool_names") or []
-    )
+    assert "execute_ast_surgery" not in (result["chunks"]["tools_list"].get("tool_names") or [])

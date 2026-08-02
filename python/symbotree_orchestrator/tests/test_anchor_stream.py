@@ -45,9 +45,7 @@ def test_anchor_files_concurrently_aggregates(monkeypatch):
         }
 
     monkeypatch.setattr(anchor_stream, "dispatch_anchor_stream", fake_dispatch)
-    result = asyncio.run(
-        anchor_files_concurrently(Path("."), ANCHOR_FIXTURE_FILES, chunk_size=2)
-    )
+    result = asyncio.run(anchor_files_concurrently(Path("."), ANCHOR_FIXTURE_FILES, chunk_size=2))
     assert result["ok"] is True
     assert result["chunk_count"] == 1
     assert result["anchors_retained"] is True

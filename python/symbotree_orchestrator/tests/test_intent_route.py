@@ -42,9 +42,7 @@ def test_intent_files_concurrently_aggregates(monkeypatch):
         }
 
     monkeypatch.setattr(intent_route, "dispatch_intent_route", fake_dispatch)
-    result = asyncio.run(
-        intent_files_concurrently(Path("."), INTENT_FIXTURE_FILES, chunk_size=1)
-    )
+    result = asyncio.run(intent_files_concurrently(Path("."), INTENT_FIXTURE_FILES, chunk_size=1))
     assert result["ok"] is True
     assert result["chunk_count"] == 1
     assert result["has_structural_intent"] is True

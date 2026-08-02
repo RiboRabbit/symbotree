@@ -167,9 +167,7 @@ async def dispatch_black_scholes(
             math = item.get("math") or {}
             if math.get("matched"):
                 math_ok = True
-            if item.get("ok") and "black_scholes_call" in (
-                item.get("mapped_op_kinds") or []
-            ):
+            if item.get("ok") and "black_scholes_call" in (item.get("mapped_op_kinds") or []):
                 math_ok = math_ok or bool(math.get("matched"))
     except json.JSONDecodeError:
         pass

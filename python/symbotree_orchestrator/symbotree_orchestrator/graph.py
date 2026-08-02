@@ -321,10 +321,7 @@ def load_catalog_node(state: OrchestratorState) -> dict[str, Any]:
         "architecture": catalog.architecture,
         "status_summary": summary,
         "messages": [
-            (
-                f"Loaded catalog v{catalog.version} ({catalog.architecture}) "
-                f"summary={summary}"
-            )
+            (f"Loaded catalog v{catalog.version} ({catalog.architecture}) summary={summary}")
         ],
     }
 
@@ -407,9 +404,7 @@ def execute_node(state: OrchestratorState) -> dict[str, Any]:
     return {
         "execution": result,
         "completed": completed,
-        "messages": [
-            f"Executed {ticket.id} mode={result.get('mode')} ok={result.get('ok')}"
-        ],
+        "messages": [f"Executed {ticket.id} mode={result.get('mode')} ok={result.get('ok')}"],
     }
 
 
@@ -425,9 +420,7 @@ async def bpftime_env_node(state: OrchestratorState) -> dict[str, Any]:
         return {}
     if not state.get("apply"):
         return {
-            "messages": [
-                f"Skipped bpftime env verification for {selected['id']} (apply=False)"
-            ]
+            "messages": [f"Skipped bpftime env verification for {selected['id']} (apply=False)"]
         }
 
     root = Path(state["root"])
@@ -466,9 +459,7 @@ async def dispatch_parse_node(state: OrchestratorState) -> dict[str, Any]:
         return {}
     if not state.get("apply"):
         return {
-            "messages": [
-                f"Skipped CPU worker pool dispatch for {selected['id']} (apply=False)"
-            ]
+            "messages": [f"Skipped CPU worker pool dispatch for {selected['id']} (apply=False)"]
         }
 
     root = Path(state["root"])
@@ -511,9 +502,7 @@ async def differential_scan_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in CACHE_SCAN_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [f"Skipped differential scan for {selected['id']} (apply=False)"]
-        }
+        return {"messages": [f"Skipped differential scan for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await scan_files_concurrently(root, CACHE_SCAN_FIXTURE_FILES)
@@ -626,9 +615,7 @@ async def asg_map_node(state: OrchestratorState) -> dict[str, Any]:
     execution["asg_map"] = result
     if not result.get("ok") and not result.get("skipped"):
         execution["ok"] = False
-    if result.get("ok") and not result.get("skipped") and not result.get(
-        "has_handler_memory_link"
-    ):
+    if result.get("ok") and not result.get("skipped") and not result.get("has_handler_memory_link"):
         execution["ok"] = False
     return {
         "execution": execution,
@@ -655,9 +642,7 @@ async def symbol_stream_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in STREAM_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [f"Skipped symbol stream for {selected['id']} (apply=False)"]
-        }
+        return {"messages": [f"Skipped symbol stream for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await stream_files_concurrently(root, STREAM_FIXTURE_FILES)
@@ -667,10 +652,7 @@ async def symbol_stream_node(state: OrchestratorState) -> dict[str, Any]:
     structural_ok = bool(
         result.get("has_func") and result.get("has_if") and result.get("has_return")
     )
-    if not (
-        skipped
-        or (result.get("ok") and not result.get("sugar_leaked") and structural_ok)
-    ):
+    if not (skipped or (result.get("ok") and not result.get("sugar_leaked") and structural_ok)):
         execution["ok"] = False
     return {
         "execution": execution,
@@ -699,9 +681,7 @@ async def rank_stream_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in RANK_STREAM_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [f"Skipped rank stream for {selected['id']} (apply=False)"]
-        }
+        return {"messages": [f"Skipped rank stream for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await rank_files_concurrently(root, RANK_FIXTURE_FILES)
@@ -715,10 +695,7 @@ async def rank_stream_node(state: OrchestratorState) -> dict[str, Any]:
         and not result.get("orphan_above_main")
         and result.get("truncated")
     )
-    if not (
-        skipped
-        or (result.get("ok") and not result.get("sugar_leaked") and structural_ok)
-    ):
+    if not (skipped or (result.get("ok") and not result.get("sugar_leaked") and structural_ok)):
         execution["ok"] = False
     return {
         "execution": execution,
@@ -748,9 +725,7 @@ async def anchor_stream_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in ANCHOR_STREAM_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [f"Skipped anchor stream for {selected['id']} (apply=False)"]
-        }
+        return {"messages": [f"Skipped anchor stream for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await anchor_files_concurrently(root, ANCHOR_FIXTURE_FILES)
@@ -793,9 +768,7 @@ async def benchmark_stream_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in BENCHMARK_STREAM_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [f"Skipped benchmark stream for {selected['id']} (apply=False)"]
-        }
+        return {"messages": [f"Skipped benchmark stream for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await benchmark_files_concurrently(root, BENCHMARK_FIXTURE_FILES)
@@ -839,9 +812,7 @@ async def intent_route_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in INTENT_ROUTE_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [f"Skipped intent routing for {selected['id']} (apply=False)"]
-        }
+        return {"messages": [f"Skipped intent routing for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await intent_files_concurrently(root, INTENT_FIXTURE_FILES)
@@ -883,9 +854,7 @@ async def smt_gatekeep_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in SMT_GATEKEEP_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [f"Skipped SMT gatekeeping for {selected['id']} (apply=False)"]
-        }
+        return {"messages": [f"Skipped SMT gatekeeping for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await smt_gatekeep_concurrently(root)
@@ -927,9 +896,7 @@ async def bmc_budget_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in BMC_BUDGET_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [f"Skipped BMC budgeting for {selected['id']} (apply=False)"]
-        }
+        return {"messages": [f"Skipped BMC budgeting for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await bmc_budget_concurrently(root)
@@ -973,11 +940,7 @@ async def constrained_decode_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in CONSTRAINED_DECODE_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [
-                f"Skipped constrained decoding for {selected['id']} (apply=False)"
-            ]
-        }
+        return {"messages": [f"Skipped constrained decoding for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await constrained_decode_concurrently(root, CONSTRAINED_FIXTURE_FILES)
@@ -1018,9 +981,7 @@ async def ast_surgery_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in AST_SURGERY_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [f"Skipped AST surgery for {selected['id']} (apply=False)"]
-        }
+        return {"messages": [f"Skipped AST surgery for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await ast_surgery_concurrently(root, SURGERY_FIXTURE_FILES)
@@ -1061,9 +1022,7 @@ async def fidelity_surgery_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in FIDELITY_SURGERY_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [f"Skipped fidelity surgery for {selected['id']} (apply=False)"]
-        }
+        return {"messages": [f"Skipped fidelity surgery for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await fidelity_surgery_concurrently(root, FIDELITY_FIXTURE_FILES)
@@ -1106,9 +1065,7 @@ async def dag_lock_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in DAG_LOCK_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [f"Skipped DAG locking for {selected['id']} (apply=False)"]
-        }
+        return {"messages": [f"Skipped DAG locking for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await dag_lock_concurrently(root)
@@ -1116,9 +1073,7 @@ async def dag_lock_node(state: OrchestratorState) -> dict[str, Any]:
     execution["dag_lock"] = result
     skipped = bool(result.get("skipped"))
     lock_ok = bool(
-        result.get("child_before_parent")
-        and not result.get("corruption")
-        and result.get("ok")
+        result.get("child_before_parent") and not result.get("corruption") and result.get("ok")
     )
     if not (skipped or lock_ok):
         execution["ok"] = False
@@ -1149,11 +1104,7 @@ async def ast_rollback_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in AST_ROLLBACK_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [
-                f"Skipped AST rollback for {selected['id']} (apply=False)"
-            ]
-        }
+        return {"messages": [f"Skipped AST rollback for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await ast_rollback_concurrently(root)
@@ -1194,9 +1145,7 @@ async def cli_framework_node(state: OrchestratorState) -> dict[str, Any]:
         return {}
     if not state.get("apply"):
         return {
-            "messages": [
-                f"Skipped CLI framework verification for {selected['id']} (apply=False)"
-            ]
+            "messages": [f"Skipped CLI framework verification for {selected['id']} (apply=False)"]
         }
 
     root = Path(state["root"])
@@ -1231,11 +1180,7 @@ async def rpc_daemon_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in RPC_DAEMON_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [
-                f"Skipped RPC daemon verification for {selected['id']} (apply=False)"
-            ]
-        }
+        return {"messages": [f"Skipped RPC daemon verification for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await verify_rpc_daemon(root)
@@ -1269,11 +1214,7 @@ async def agentic_eval_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in AGENTIC_EVAL_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [
-                f"Skipped agentic evaluation for {selected['id']} (apply=False)"
-            ]
-        }
+        return {"messages": [f"Skipped agentic evaluation for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await verify_agentic_eval(root)
@@ -1308,9 +1249,7 @@ async def bpftime_probe_node(state: OrchestratorState) -> dict[str, Any]:
         return {}
     if not state.get("apply"):
         return {
-            "messages": [
-                f"Skipped bpftime probe verification for {selected['id']} (apply=False)"
-            ]
+            "messages": [f"Skipped bpftime probe verification for {selected['id']} (apply=False)"]
         }
 
     root = Path(state["root"])
@@ -1344,9 +1283,7 @@ async def usdt_jit_probe_node(state: OrchestratorState) -> dict[str, Any]:
         return {}
     if not state.get("apply"):
         return {
-            "messages": [
-                f"Skipped USDT JIT probe verification for {selected['id']} (apply=False)"
-            ]
+            "messages": [f"Skipped USDT JIT probe verification for {selected['id']} (apply=False)"]
         }
 
     root = Path(state["root"])
@@ -1556,11 +1493,7 @@ async def vuln_patch_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in VULN_PATCH_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [
-                f"Skipped vuln-patch verification for {selected['id']} (apply=False)"
-            ]
-        }
+        return {"messages": [f"Skipped vuln-patch verification for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await verify_vuln_patch(root)
@@ -1592,9 +1525,7 @@ async def quant_translate_node(state: OrchestratorState) -> dict[str, Any]:
         return {}
     if not state.get("apply"):
         return {
-            "messages": [
-                f"Skipped quant-translate verification for {selected['id']} (apply=False)"
-            ]
+            "messages": [f"Skipped quant-translate verification for {selected['id']} (apply=False)"]
         }
 
     root = Path(state["root"])
@@ -1627,9 +1558,7 @@ async def quant_module_node(state: OrchestratorState) -> dict[str, Any]:
         return {}
     if not state.get("apply"):
         return {
-            "messages": [
-                f"Skipped quant-module verification for {selected['id']} (apply=False)"
-            ]
+            "messages": [f"Skipped quant-module verification for {selected['id']} (apply=False)"]
         }
 
     root = Path(state["root"])
@@ -1662,9 +1591,7 @@ async def quant_risk_gate_node(state: OrchestratorState) -> dict[str, Any]:
         return {}
     if not state.get("apply"):
         return {
-            "messages": [
-                f"Skipped quant-risk-gate verification for {selected['id']} (apply=False)"
-            ]
+            "messages": [f"Skipped quant-risk-gate verification for {selected['id']} (apply=False)"]
         }
 
     root = Path(state["root"])
@@ -1732,11 +1659,7 @@ async def host_parse_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in HOST_PARSE_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [
-                f"Skipped host-parse verification for {selected['id']} (apply=False)"
-            ]
-        }
+        return {"messages": [f"Skipped host-parse verification for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await verify_host_parse(root)
@@ -1768,9 +1691,7 @@ async def self_optimize_node(state: OrchestratorState) -> dict[str, Any]:
         return {}
     if not state.get("apply"):
         return {
-            "messages": [
-                f"Skipped self-optimize verification for {selected['id']} (apply=False)"
-            ]
+            "messages": [f"Skipped self-optimize verification for {selected['id']} (apply=False)"]
         }
 
     root = Path(state["root"])
@@ -1803,11 +1724,7 @@ async def self_host_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in SELF_HOST_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [
-                f"Skipped self-host verification for {selected['id']} (apply=False)"
-            ]
-        }
+        return {"messages": [f"Skipped self-host verification for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await verify_self_host(root)
@@ -1878,9 +1795,7 @@ async def soak_runtime_node(state: OrchestratorState) -> dict[str, Any]:
         return {}
     if not state.get("apply"):
         return {
-            "messages": [
-                f"Skipped soak-runtime verification for {selected['id']} (apply=False)"
-            ]
+            "messages": [f"Skipped soak-runtime verification for {selected['id']} (apply=False)"]
         }
 
     root = Path(state["root"])
@@ -1914,11 +1829,7 @@ async def remote_mcp_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in REMOTE_MCP_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [
-                f"Skipped remote MCP verification for {selected['id']} (apply=False)"
-            ]
-        }
+        return {"messages": [f"Skipped remote MCP verification for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await verify_remote_mcp(root)
@@ -1953,10 +1864,7 @@ async def architect_inventory_node(state: OrchestratorState) -> dict[str, Any]:
     if not state.get("apply"):
         return {
             "messages": [
-                (
-                    f"Skipped architect-inventory verification for "
-                    f"{selected['id']} (apply=False)"
-                )
+                (f"Skipped architect-inventory verification for {selected['id']} (apply=False)")
             ]
         }
 
@@ -1993,11 +1901,7 @@ async def heal_queue_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in HEAL_QUEUE_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [
-                f"Skipped heal-queue verification for {selected['id']} (apply=False)"
-            ]
-        }
+        return {"messages": [f"Skipped heal-queue verification for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await verify_heal_queue(root)
@@ -2031,11 +1935,7 @@ async def self_heal_node(state: OrchestratorState) -> dict[str, Any]:
     if not selected or selected["id"] not in SELF_HEAL_TICKETS:
         return {}
     if not state.get("apply"):
-        return {
-            "messages": [
-                f"Skipped self-heal verification for {selected['id']} (apply=False)"
-            ]
-        }
+        return {"messages": [f"Skipped self-heal verification for {selected['id']} (apply=False)"]}
 
     root = Path(state["root"])
     result = await verify_self_heal(root)
@@ -2071,9 +1971,7 @@ async def closed_loop_node(state: OrchestratorState) -> dict[str, Any]:
         return {}
     if not state.get("apply"):
         return {
-            "messages": [
-                f"Skipped closed-loop verification for {selected['id']} (apply=False)"
-            ]
+            "messages": [f"Skipped closed-loop verification for {selected['id']} (apply=False)"]
         }
 
     root = Path(state["root"])
@@ -2109,9 +2007,7 @@ async def hosted_mcp_node(state: OrchestratorState) -> dict[str, Any]:
         return {}
     if not state.get("apply"):
         return {
-            "messages": [
-                f"Skipped hosted MCP ADR verification for {selected['id']} (apply=False)"
-            ]
+            "messages": [f"Skipped hosted MCP ADR verification for {selected['id']} (apply=False)"]
         }
 
     root = Path(state["root"])
@@ -2147,9 +2043,7 @@ async def multi_registry_node(state: OrchestratorState) -> dict[str, Any]:
         return {}
     if not state.get("apply"):
         return {
-            "messages": [
-                f"Skipped multi-registry verification for {selected['id']} (apply=False)"
-            ]
+            "messages": [f"Skipped multi-registry verification for {selected['id']} (apply=False)"]
         }
 
     root = Path(state["root"])
@@ -2225,9 +2119,7 @@ async def secrets_edge_node(state: OrchestratorState) -> dict[str, Any]:
         return {}
     if not state.get("apply"):
         return {
-            "messages": [
-                f"Skipped secrets/edge verification for {selected['id']} (apply=False)"
-            ]
+            "messages": [f"Skipped secrets/edge verification for {selected['id']} (apply=False)"]
         }
 
     root = Path(state["root"])

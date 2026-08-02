@@ -162,9 +162,7 @@ async def dispatch_rank_stream(
         payload["has_control_flow"] = has_control_flow
         pre = int(payload.get("total_pre_threshold") or 0)
         post = int(payload.get("total_symbols") or 0)
-        payload["truncated"] = bool(
-            threshold_percentile is not None and pre > 0 and post < pre
-        )
+        payload["truncated"] = bool(threshold_percentile is not None and pre > 0 and post < pre)
     except (json.JSONDecodeError, UnicodeDecodeError):
         payload["stdout"] = stdout.decode("utf-8", "replace")[-4000:]
     return payload

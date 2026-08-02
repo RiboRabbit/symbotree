@@ -87,12 +87,8 @@ def test_verify_self_heal_skips_without_binary(monkeypatch):
     async def skipped_cargo(_root: Path) -> dict:
         return {"ok": False, "skipped": True, "reason": "no cargo"}
 
-    monkeypatch.setattr(
-        "symbotree_orchestrator.self_heal.dispatch_self_heal_dod", skipped_dod
-    )
-    monkeypatch.setattr(
-        "symbotree_orchestrator.self_heal.dispatch_self_heal_rollback", skipped_rb
-    )
+    monkeypatch.setattr("symbotree_orchestrator.self_heal.dispatch_self_heal_dod", skipped_dod)
+    monkeypatch.setattr("symbotree_orchestrator.self_heal.dispatch_self_heal_rollback", skipped_rb)
     monkeypatch.setattr(
         "symbotree_orchestrator.self_heal.dispatch_self_heal_cargo_tests",
         skipped_cargo,

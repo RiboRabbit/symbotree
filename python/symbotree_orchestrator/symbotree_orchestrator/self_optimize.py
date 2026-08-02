@@ -124,13 +124,7 @@ async def dispatch_self_optimize_cli(
     except (json.JSONDecodeError, TypeError, ValueError):
         pass
 
-    ok = (
-        bool(result.get("ok"))
-        and bottleneck
-        and rewritten
-        and halted
-        and improvement >= 0.15
-    )
+    ok = bool(result.get("ok")) and bottleneck and rewritten and halted and improvement >= 0.15
     result["ok"] = ok
     result["bottleneck_detected"] = bottleneck
     result["rewritten"] = rewritten

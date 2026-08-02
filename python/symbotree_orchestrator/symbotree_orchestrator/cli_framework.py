@@ -175,9 +175,7 @@ async def dispatch_cli_parse_latency(
     return result
 
 
-async def dispatch_cli_invalid_args(
-    root: Path, *, timeout_s: float = 60.0
-) -> dict[str, Any]:
+async def dispatch_cli_invalid_args(root: Path, *, timeout_s: float = 60.0) -> dict[str, Any]:
     """Await an invalid invocation and assert a descriptive non-zero exit."""
     result = await _run_cli(root, ["not-a-real-command"], timeout_s=timeout_s)
     if result.get("skipped"):
@@ -185,9 +183,7 @@ async def dispatch_cli_invalid_args(
 
     stderr = (result.get("stderr") or "").lower()
     descriptive = (
-        "unrecognized subcommand" in stderr
-        or "unexpected argument" in stderr
-        or "error" in stderr
+        "unrecognized subcommand" in stderr or "unexpected argument" in stderr or "error" in stderr
     )
     result["descriptive"] = descriptive
     result["ok"] = (result.get("returncode") not in (None, 0)) and descriptive
@@ -201,19 +197,11 @@ async def verify_cli_framework(
 ) -> dict[str, Any]:
     """Fan CLI-1101 help / parse-latency / invalid-arg checks concurrently."""
     help_task = asyncio.create_task(dispatch_cli_help(root, timeout_s=timeout_s))
-    parse_task = asyncio.create_task(
-        dispatch_cli_parse_latency(root, timeout_s=timeout_s)
-    )
-    invalid_task = asyncio.create_task(
-        dispatch_cli_invalid_args(root, timeout_s=timeout_s)
-    )
-    help_r, parse_r, invalid_r = await asyncio.gather(
-        help_task, parse_task, invalid_task
-    )
+    parse_task = asyncio.create_task(dispatch_cli_parse_latency(root, timeout_s=timeout_s))
+    invalid_task = asyncio.create_task(dispatch_cli_invalid_args(root, timeout_s=timeout_s))
+    help_r, parse_r, invalid_r = await asyncio.gather(help_task, parse_task, invalid_task)
 
-    skipped = all(
-        bool(r.get("skipped")) for r in (help_r, parse_r, invalid_r) if r is not None
-    )
+    skipped = all(bool(r.get("skipped")) for r in (help_r, parse_r, invalid_r) if r is not None)
     ok = all(bool(r.get("ok") or r.get("skipped")) for r in (help_r, parse_r, invalid_r))
     return {
         "ok": ok,

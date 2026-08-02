@@ -168,9 +168,7 @@ async def verify_release_artifacts(root: Path) -> dict[str, Any]:
     workflow_task = asyncio.create_task(dispatch_workflow_schema(root))
     package_task = asyncio.create_task(dispatch_package_checksum(root))
     image_task = asyncio.create_task(dispatch_image_tags(root))
-    workflow, package, image = await asyncio.gather(
-        workflow_task, package_task, image_task
-    )
+    workflow, package, image = await asyncio.gather(workflow_task, package_task, image_task)
 
     chunks = {
         "workflow_schema": workflow,

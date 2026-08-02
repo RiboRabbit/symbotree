@@ -196,13 +196,9 @@ async def benchmark_files_concurrently(
             ok = False
 
     reduction_ratio = (
-        0.0
-        if total_source_tokens == 0
-        else 1.0 - (total_stream_tokens / total_source_tokens)
+        0.0 if total_source_tokens == 0 else 1.0 - (total_stream_tokens / total_source_tokens)
     )
-    prompt_cache_utilization = (
-        sum(cache_utils) / len(cache_utils) if cache_utils else 0.0
-    )
+    prompt_cache_utilization = sum(cache_utils) / len(cache_utils) if cache_utils else 0.0
     mean_ttft_speedup = sum(speedups) / len(speedups) if speedups else 1.0
 
     return {
@@ -222,7 +218,6 @@ async def benchmark_files_concurrently(
         "all_accelerated": all_accelerated,
         "mean_ttft_speedup": mean_ttft_speedup,
         "meets_reduction_target": reduction_ratio + 1e-12 >= TOKEN_REDUCTION_TARGET,
-        "meets_prompt_cache_target": prompt_cache_utilization + 1e-12
-        >= PROMPT_CACHE_TARGET,
+        "meets_prompt_cache_target": prompt_cache_utilization + 1e-12 >= PROMPT_CACHE_TARGET,
         "results": results,
     }
