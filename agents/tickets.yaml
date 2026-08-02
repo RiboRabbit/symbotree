@@ -1294,7 +1294,9 @@ phases:
           blocking the event loop. DoD: bottleneck detected, ≥15% improvement,
           hash-match halt. Prior PARSER/CACHE/STREAM/ENGINE/DECODER/CLI/QA/
           INSTRUMENT/OBS/CI-1003/SECURITY-801..802/QUANT-901..904/
-          BOOTSTRAP-701 invariants preserved (additive APIs only).
+          BOOTSTRAP-701 invariants preserved (additive APIs only). cargo fmt
+          --check / clippy --workspace --all-targets -D warnings / test
+          --workspace, and orchestrator pytest for the new node all pass.
       - id: BOOTSTRAP-703
         title: Stage 3 Full Self-Hosting Execution
         epic: BOOTSTRAP-700
