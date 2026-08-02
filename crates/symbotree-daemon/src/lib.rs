@@ -51,12 +51,14 @@ pub use platform::{
     attach_bpftime_probes, attach_usdt_probes, detach_bpftime_probes, drain_probe_telemetry,
     execute_ast_surgery, ingest_heal_queue, inject_usdt_markers, list_heal_queue,
     list_probe_targets, list_promote_status, list_stale_objects, list_telemetry_events,
-    query_ast_node, run_closed_loop_tool, run_sast_scan, trace_object_staleness,
+    pack_context, query_ast_node, run_closed_loop_tool, run_sast_scan, trace_object_staleness,
     AttachBpftimeProbesRequest, AttachUsdtProbesRequest, DetachBpftimeProbesRequest,
     DrainProbeTelemetryRequest, ExecuteAstSurgeryRequest, IngestHealQueueRequest,
     InjectUsdtMarkersRequest, ListHealQueueRequest, ListProbeTargetsRequest,
-    ListPromoteStatusRequest, ListStaleObjectsRequest, ListTelemetryEventsRequest, PlatformError,
-    QueryAstNodeRequest, RunClosedLoopRequest, RunSastScanRequest, TraceObjectStalenessRequest,
+    ListPromoteStatusRequest, ListStaleObjectsRequest, ListTelemetryEventsRequest,
+    PackContextRequest, PlatformError, QueryAstNodeRequest, RunClosedLoopRequest,
+    RunSastScanRequest, TraceObjectStalenessRequest, DEFAULT_PACK_EDIT_DEPTH,
+    DEFAULT_PACK_THRESHOLD_PERCENTILE, DEFAULT_RESPONSE_BUDGET_TOKENS, PACK_SCHEMA_PREFIX_REF,
 };
 pub use server::{
     default_socket_path, listen_spec_from_port, listen_spec_from_port_env, parse_listen_addr,

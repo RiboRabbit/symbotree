@@ -363,7 +363,8 @@ fn handle_rpc_method(
         | "list_heal_queue"
         | "ingest_heal_queue"
         | "run_closed_loop"
-        | "list_promote_status" => {
+        | "list_promote_status"
+        | "pack_context" => {
             // Convenience aliases: method name == tool name.
             if !allowlist.allows(method) {
                 return Err(tool_forbidden(method));
@@ -645,6 +646,7 @@ mod tests {
             .collect();
         assert!(names.contains(&"query_ast_node"));
         assert!(names.contains(&"run_sast_scan"));
+        assert!(names.contains(&"pack_context"));
         assert!(!names.contains(&"execute_ast_surgery"));
     }
 }
