@@ -1677,23 +1677,41 @@ phases:
         title: Cloud Run MCP Service (Daemon Entrypoint, Health, PORT Binding)
         epic: CLOUD-1600
         priority: 56
-        status: pending
+        status: implemented
         paths:
           [
+            scripts/cloud_run_entrypoint.sh,
             Dockerfile,
-            .github/workflows/,
-            docs/project-files/06-cloud-hosted/,
-            scripts/,
+            deploy/cloud-run/gcloud_deploy.sh,
+            deploy/cloud-run/terraform/,
+            scripts/validate_cloud_run_service.sh,
             crates/symbotree-daemon/,
+            docs/project-files/06-cloud-hosted/CLOUD-1603-cloud-run-mcp-service.md,
+            docs/project-files/06-cloud-hosted/CLOUD-1601-hosted-mcp-adr.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/cloud_run_service.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_cloud_run_service.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          Cloud Run-ready command/image variant that starts symbotreed
-          listening on 0.0.0.0:$PORT with /health unauthenticated and
-          /mcp/tools+/rpc token-gated (AUTONOMY-1502 contract). Provide
-          gcloud/Terraform service skeleton with free-tier knobs
-          (min-instances=0, concurrency, timeout, memory). Reuse existing
-          remote MCP surfaces; do not rework autonomy allowlist semantics
-          beyond PORT/entrypoint packaging.
+          Implemented Cloud Run-ready symbotreed packaging: daemon maps
+          Cloud Run PORT → 0.0.0.0:$PORT (after --listen /
+          SYMBOTREE_LISTEN); scripts/cloud_run_entrypoint.sh + Dockerfile
+          copy keep CI-1004 ENTRYPOINT=symbotree while Cloud Run command
+          overrides to the entrypoint. /health stays unauthenticated;
+          /mcp/tools+/rpc remain Bearer / X-Symbotree-Token gated
+          (AUTONOMY-1502). gcloud + Terraform skeletons under
+          deploy/cloud-run/ document ADR free-tier knobs (us-central1,
+          1 vCPU, 512Mi, min-instances=0, concurrency=20, timeout=60s)
+          with GHCR-primary image pull (Hub optional). Docs at
+          docs/project-files/06-cloud-hosted/CLOUD-1603-cloud-run-mcp-service.md.
+          LangGraph cloud_run_service async node fans
+          entrypoint/$PORT/health + gcloud/Terraform skeleton +
+          secret-hygiene checks without GCP credentials. No Secret
+          Manager, Cursor HTTPS pack, or live dress rehearsal. Prior
+          EPIC-000 + AUTONOMY-1501..1506 + CLOUD-1601/1602 invariants
+          preserved (no CLOUD-1604+ feature work).
         depends_on: [CLOUD-1601, CLOUD-1602]
       - id: CLOUD-1604
         title: Secrets, Auth Hardening & Edge Allowlist

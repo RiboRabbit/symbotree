@@ -509,6 +509,32 @@ pub fn parse_listen_addr(spec: &str) -> Result<SocketAddr, String> {
         .map_err(|err| format!("invalid listen address '{trimmed}': {err}"))
 }
 
+/// Cloud Run contract (CLOUD-1603): map `PORT` → `0.0.0.0:$PORT`.
+///
+/// Returns `None` when `PORT` is unset/empty. Rejects non-numeric or
+/// out-of-range values so a misconfigured revision fails fast at startup.
+pub fn listen_spec_from_port(port: &str) -> Result<Option<String>, String> {
+    let trimmed = port.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    let parsed: u16 = trimmed
+        .parse()
+        .map_err(|_| format!("invalid Cloud Run PORT '{trimmed}': expected 1-65535"))?;
+    if parsed == 0 {
+        return Err("invalid Cloud Run PORT '0': expected 1-65535".into());
+    }
+    Ok(Some(format!("0.0.0.0:{parsed}")))
+}
+
+/// Read the Cloud Run `PORT` environment variable into a listen spec.
+pub fn listen_spec_from_port_env() -> Result<Option<String>, String> {
+    match std::env::var("PORT") {
+        Ok(port) => listen_spec_from_port(&port),
+        Err(_) => Ok(None),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -523,6 +549,33 @@ mod tests {
             path.to_string_lossy().contains("symbotree"),
             "unexpected socket path {path:?}"
         );
+    }
+
+    #[test]
+    fn cloud_run_port_maps_to_all_interfaces() {
+        assert_eq!(
+            listen_spec_from_port("8080").unwrap(),
+            Some("0.0.0.0:8080".into())
+        );
+        assert_eq!(
+            listen_spec_from_port(" 8741 ").unwrap(),
+            Some("0.0.0.0:8741".into())
+        );
+        assert_eq!(listen_spec_from_port("").unwrap(), None);
+        assert_eq!(listen_spec_from_port("   ").unwrap(), None);
+        assert!(listen_spec_from_port("0").unwrap_err().contains("1-65535"));
+        assert!(listen_spec_from_port("not-a-port")
+            .unwrap_err()
+            .contains("invalid Cloud Run PORT"));
+        assert!(listen_spec_from_port("70000")
+            .unwrap_err()
+            .contains("invalid Cloud Run PORT"));
+    }
+
+    #[test]
+    fn parse_listen_accepts_cloud_run_bind() {
+        let addr = parse_listen_addr("0.0.0.0:8080").expect("parse");
+        assert_eq!(addr, "0.0.0.0:8080".parse::<SocketAddr>().unwrap());
     }
 
     #[tokio::test]

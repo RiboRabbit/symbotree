@@ -33,6 +33,7 @@ from symbotree_orchestrator.catalog import Ticket, load_catalog, repo_root_from
 from symbotree_orchestrator.catalog_closure import verify_catalog_closure
 from symbotree_orchestrator.cli_framework import verify_cli_framework
 from symbotree_orchestrator.closed_loop import verify_closed_loop
+from symbotree_orchestrator.cloud_run_service import verify_cloud_run_service
 from symbotree_orchestrator.constrained_decode import (
     CONSTRAINED_FIXTURE_FILES,
     constrained_decode_concurrently,
@@ -268,6 +269,10 @@ HOSTED_MCP_TICKETS = {"CLOUD-1601"}
 #: Tickets whose apply-mode execution should fan CLOUD-1602 multi-registry
 #: Hub mirror dry-run / secret-presence / docs checks concurrently.
 MULTI_REGISTRY_TICKETS = {"CLOUD-1602"}
+
+#: Tickets whose apply-mode execution should fan CLOUD-1603 Cloud Run
+#: entrypoint/$PORT/health + Terraform/gcloud skeleton checks concurrently.
+CLOUD_RUN_SERVICE_TICKETS = {"CLOUD-1603"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -2163,6 +2168,45 @@ async def multi_registry_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def cloud_run_service_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan CLOUD-1603 Cloud Run MCP service packaging checks asynchronously.
+
+    Apply-mode verification fans entrypoint/$PORT/health wiring, gcloud +
+    Terraform free-tier skeleton knobs, docs presence, and secret hygiene
+    without blocking the LangGraph event loop. Never requires GCP credentials
+    and never deploys.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in CLOUD_RUN_SERVICE_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped Cloud Run service verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_cloud_run_service(root)
+    execution = dict(state.get("execution") or {})
+    execution["cloud_run_service"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Cloud Run service {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"entrypoint={result.get('entrypoint')} "
+                f"region={result.get('region_default')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -2260,6 +2304,7 @@ def build_orchestrator_graph():
     graph.add_node("closed_loop", closed_loop_node)
     graph.add_node("hosted_mcp", hosted_mcp_node)
     graph.add_node("multi_registry", multi_registry_node)
+    graph.add_node("cloud_run_service", cloud_run_service_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2317,7 +2362,8 @@ def build_orchestrator_graph():
     graph.add_edge("self_heal", "closed_loop")
     graph.add_edge("closed_loop", "hosted_mcp")
     graph.add_edge("hosted_mcp", "multi_registry")
-    graph.add_edge("multi_registry", "verify_ticket")
+    graph.add_edge("multi_registry", "cloud_run_service")
+    graph.add_edge("cloud_run_service", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2377,6 +2423,7 @@ def run_orchestrator(
     `architect_inventory`, AUTONOMY-1503; `heal_queue`, AUTONOMY-1504;
     `self_heal`, AUTONOMY-1505; `closed_loop`, AUTONOMY-1506;
     `hosted_mcp`, CLOUD-1601; `multi_registry`, CLOUD-1602;
+    `cloud_run_service`, CLOUD-1603;
     `catalog_closure`, EPIC-000 empty-catalog
     regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the

@@ -11,7 +11,9 @@ use clap::Parser;
 use std::path::PathBuf;
 use symbotree_daemon::allowlist::ToolAllowlist;
 use symbotree_daemon::auth::resolve_token;
-use symbotree_daemon::server::{default_socket_path, parse_listen_addr, serve_unix, DaemonConfig};
+use symbotree_daemon::server::{
+    default_socket_path, listen_spec_from_port_env, parse_listen_addr, serve_unix, DaemonConfig,
+};
 use tracing_subscriber::EnvFilter;
 
 #[derive(Debug, Parser)]
@@ -67,12 +69,18 @@ fn init_tracing() {
 }
 
 fn resolve_listen(cli_listen: Option<String>) -> anyhow::Result<Option<std::net::SocketAddr>> {
-    let spec = cli_listen.or_else(|| {
+    // Precedence: --listen → SYMBOTREE_LISTEN → Cloud Run PORT → none.
+    // Evaluate PORT only when higher-precedence specs are absent so a stale
+    // invalid PORT cannot break an explicit --listen / SYMBOTREE_LISTEN.
+    let spec = match cli_listen.or_else(|| {
         std::env::var("SYMBOTREE_LISTEN")
             .ok()
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
-    });
+    }) {
+        Some(listen_spec) => Some(listen_spec),
+        None => listen_spec_from_port_env().map_err(anyhow::Error::msg)?,
+    };
     match spec {
         // Avoid `&raw`: tree-sitter-rust 0.23 misparses it as a Rust-2024
         // raw-pointer introducer (BOOTSTRAP-701 ERROR-free host-parse).
