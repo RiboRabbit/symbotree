@@ -14,6 +14,12 @@ pub enum HighRiskKind {
     MemoryAllocation,
     DatabaseQuery,
     CryptoOperation,
+    /// QUANT-904: pre-trade / structural risk-check AST node.
+    RiskCheck,
+    /// QUANT-904: order / trade execution AST node.
+    OrderExecution,
+    /// QUANT-904: signal-generation kernel (TTFT-equivalent start).
+    SignalGeneration,
 }
 
 impl HighRiskKind {
@@ -22,7 +28,18 @@ impl HighRiskKind {
             Self::MemoryAllocation => "memory_allocation",
             Self::DatabaseQuery => "database_query",
             Self::CryptoOperation => "crypto_operation",
+            Self::RiskCheck => "risk_check",
+            Self::OrderExecution => "order_execution",
+            Self::SignalGeneration => "signal_generation",
         }
+    }
+
+    /// True for QUANT-904 trade-execution latency probe sites.
+    pub fn is_quant_latency(self) -> bool {
+        matches!(
+            self,
+            Self::RiskCheck | Self::OrderExecution | Self::SignalGeneration
+        )
     }
 }
 
@@ -118,6 +135,11 @@ pub fn is_crypto_operation_name(name: &str) -> bool {
 /// Precedence: memory allocation (STREAM-303 + JIT helpers) → database →
 /// crypto. A name that matches none of the heuristics returns `None`, so
 /// ordinary helpers never receive probes.
+///
+/// QUANT-904 trade-execution sites (`risk_check` / `order_execute` /
+/// signal kernels) are classified separately via
+/// [`classify_quant_latency_name`] so INSTRUMENT-601 selective attach
+/// remains unchanged for memory/db/crypto fixtures.
 pub fn classify_risk_name(name: &str) -> Option<HighRiskKind> {
     if is_memory_allocation_name(name) || is_jit_allocation_name(name) {
         return Some(HighRiskKind::MemoryAllocation);
@@ -127,6 +149,73 @@ pub fn classify_risk_name(name: &str) -> Option<HighRiskKind> {
     }
     if is_crypto_operation_name(name) {
         return Some(HighRiskKind::CryptoOperation);
+    }
+    None
+}
+
+/// True when `name` denotes a quant signal-generation kernel (TTFT start).
+pub fn is_signal_generation_name(name: &str) -> bool {
+    let base = callee_basename(name);
+    let lower = base.to_ascii_lowercase();
+    matches!(
+        base,
+        "moving_average_crossover"
+            | "black_scholes_call"
+            | "black_scholes_put"
+            | "generate_signal"
+            | "signal_generate"
+            | "compute_signal"
+            | "quant_signal"
+    ) || lower.contains("moving_average_crossover")
+        || lower.starts_with("black_scholes_")
+        || lower.ends_with("_signal")
+        || lower == "generate_signal"
+}
+
+/// True when `name` denotes a pre-trade risk-check boundary (QUANT-904).
+pub fn is_quant_risk_check_name(name: &str) -> bool {
+    let base = callee_basename(name);
+    let lower = base.to_ascii_lowercase();
+    matches!(
+        base,
+        "risk_check" | "RiskCheck" | "validate_risk" | "pre_trade_risk" | "RiskCheckPassed"
+    ) || lower.contains("risk_check")
+        || lower == "validate_risk"
+        || lower == "pre_trade_risk"
+}
+
+/// True when `name` denotes an order / trade execution site (QUANT-904).
+pub fn is_quant_order_execution_name(name: &str) -> bool {
+    let base = callee_basename(name);
+    let lower = base.to_ascii_lowercase();
+    matches!(
+        base,
+        "order_execute"
+            | "OrderExecute"
+            | "execute_order"
+            | "place_order"
+            | "trade_execute"
+            | "submit_order"
+            | "send_order"
+            | "OrderExecution"
+    ) || lower.contains("order_execute")
+        || lower.contains("execute_order")
+        || lower.contains("trade_execute")
+}
+
+/// Classify QUANT-904 latency probe sites (signal → risk → order).
+///
+/// Precedence: risk check → order execution → signal generation. Returns
+/// `None` for ordinary helpers so probes stay selective.
+pub fn classify_quant_latency_name(name: &str) -> Option<HighRiskKind> {
+    if is_quant_risk_check_name(name) {
+        return Some(HighRiskKind::RiskCheck);
+    }
+    if is_quant_order_execution_name(name) {
+        return Some(HighRiskKind::OrderExecution);
+    }
+    if is_signal_generation_name(name) {
+        return Some(HighRiskKind::SignalGeneration);
     }
     None
 }
@@ -167,5 +256,21 @@ mod tests {
         );
         assert_eq!(classify_risk_name("util_helper"), None);
         assert_eq!(classify_risk_name("main"), None);
+        // QUANT-904 sites are opt-in via classify_quant_latency_name.
+        assert_eq!(classify_risk_name("risk_check"), None);
+        assert_eq!(classify_risk_name("order_execute"), None);
+        assert_eq!(
+            classify_quant_latency_name("risk_check"),
+            Some(HighRiskKind::RiskCheck)
+        );
+        assert_eq!(
+            classify_quant_latency_name("order_execute"),
+            Some(HighRiskKind::OrderExecution)
+        );
+        assert_eq!(
+            classify_quant_latency_name("moving_average_crossover"),
+            Some(HighRiskKind::SignalGeneration)
+        );
+        assert_eq!(classify_quant_latency_name("util_helper"), None);
     }
 }

@@ -60,8 +60,9 @@ pub use ringbuf::{
     EbpfRingBuffer, RingBufferStats, RingStressReport, SharedRingBuffer, DEFAULT_RING_CAPACITY,
 };
 pub use risk::{
-    classify_risk_name, is_crypto_operation_name, is_database_query_name, is_jit_allocation_name,
-    HighRiskKind,
+    classify_quant_latency_name, classify_risk_name, is_crypto_operation_name,
+    is_database_query_name, is_jit_allocation_name, is_quant_order_execution_name,
+    is_quant_risk_check_name, is_signal_generation_name, HighRiskKind,
 };
 pub use session::{ProbeManager, ProbeSessionSnapshot};
 pub use staleness::{

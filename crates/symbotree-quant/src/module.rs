@@ -9,6 +9,10 @@
 //! QUANT-903 optionally gates the emitted module with Z3/OfflineSmt BMC so
 //! every order-execution path is structurally dependent on a pre-trade risk
 //! check before the module is admitted (compile / cache / bench).
+//!
+//! QUANT-904 optionally attaches bpftime userspace probes to high-risk
+//! execution / risk-check AST nodes after admission, measuring
+//! signal→order latency mapped to static \(H_{node}\) hashes.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -28,6 +32,9 @@ use symbotree_parser::parse_source;
 use tempfile::{Builder, NamedTempFile};
 use tracing::info;
 
+use crate::latency_profile::{
+    profile_execution_latency, LatencyProfileOptions, LatencyProfileReport,
+};
 use crate::ops::QuantOpKind;
 use crate::pipeline::{translate_python_to_cpp, TranslateOptions, TranslateReport};
 use crate::risk_gate::{gate_execution_module, RiskGateOptions, RiskGateReport};
@@ -60,6 +67,8 @@ pub struct ModuleOptions {
     pub smt_gate: bool,
     /// QUANT-903 DoD: inject an exception-branch risk bypass (expect reject).
     pub inject_risk_bypass: bool,
+    /// QUANT-904: attach bpftime probes and profile signal→order latency.
+    pub latency_profile: bool,
 }
 
 impl Default for ModuleOptions {
@@ -73,6 +82,7 @@ impl Default for ModuleOptions {
             bench_iters: BENCH_ITERS,
             smt_gate: false,
             inject_risk_bypass: false,
+            latency_profile: false,
         }
     }
 }
@@ -106,6 +116,9 @@ pub struct ModuleReport {
     /// QUANT-903 Z3 structural risk gatekeeping (present when `smt_gate`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub risk_gate: Option<RiskGateReport>,
+    /// QUANT-904 eBPF / bpftime latency profile (present when `latency_profile`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latency_profile: Option<LatencyProfileReport>,
     /// True when QUANT-903 blocked emission (SMT reject / bypass).
     #[serde(default)]
     pub module_blocked: bool,
@@ -219,6 +232,7 @@ pub fn generate_execution_module(
                 op_kind,
                 bench: None,
                 risk_gate,
+                latency_profile: None,
                 module_blocked: true,
                 // Accept-path reject ⇒ not ok. Intentional bypass DoD still
                 // reports ok=false at the module layer; CLI maps SMT reject → exit 2.
@@ -297,12 +311,31 @@ pub fn generate_execution_module(
         None
     };
 
+    // QUANT-904: bpftime latency profiling on admitted modules. When the
+    // risk scaffold was not already injected by QUANT-903, profiling ensures
+    // it so risk_check / order_execute AST nodes exist for probe attach.
+    let latency_profile = if options.latency_profile && !module_blocked {
+        let profile_opts = LatencyProfileOptions {
+            ensure_risk_scaffold: true,
+            binary_dir: options.binary_dir.clone(),
+            ..LatencyProfileOptions::default()
+        };
+        let bin = binary_path.as_deref().map(Path::new);
+        Some(
+            profile_execution_latency(cache, &module_path, &module_source, bin, &profile_opts)
+                .context("QUANT-904 eBPF latency profiling")?,
+        )
+    } else {
+        None
+    };
+
     let compiled = binary_path.is_some();
     let bench_ok = bench.as_ref().map(|b| b.passed).unwrap_or(true);
     let gate_ok = risk_gate
         .as_ref()
         .map(|g| g.module_admitted)
         .unwrap_or(true);
+    let latency_ok = latency_profile.as_ref().map(|p| p.ok).unwrap_or(true);
     // Offline (no g++): Decoder surgery + reparse is sufficient. Online: need
     // a syntax-clean and/or linked module, plus the ≥10× bench when requested.
     let ok = decode.reparsed_ok
@@ -310,6 +343,7 @@ pub fn generate_execution_module(
         && decode.applied > 0
         && bench_ok
         && gate_ok
+        && latency_ok
         && !module_blocked
         && (compiled || syntax_ok || !cpp_toolchain_available());
 
@@ -334,6 +368,7 @@ pub fn generate_execution_module(
         op_kind,
         bench,
         risk_gate,
+        latency_profile,
         module_blocked,
         ok,
     })

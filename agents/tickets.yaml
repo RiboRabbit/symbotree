@@ -1199,7 +1199,36 @@ phases:
         title: eBPF Latency Profiling for Trade Execution
         epic: QUANT-900
         priority: 43
-        status: pending
+        status: implemented
+        paths:
+          [
+            crates/symbotree-quant/src/latency_profile.rs,
+            crates/symbotree-quant/src/module.rs,
+            crates/symbotree-quant/src/lib.rs,
+            crates/symbotree-quant/tests/latency_profile.rs,
+            crates/symbotree-instrument/src/risk.rs,
+            crates/symbotree-core/src/telemetry.rs,
+            crates/symbotree-cli/,
+            samples/quant/hf_latency_sim.cpp,
+            python/symbotree_orchestrator/symbotree_orchestrator/quant_latency_profile.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_quant_latency_profile.py,
+          ]
+        notes: >
+          QUANT-904 deploys INSTRUMENT-601 bpftime userspace probes onto
+          QUANT-902/903 risk_check, order_execute, and signal-generation AST
+          nodes; measures TTFT-equivalent signal→order latency in an HF
+          simulation; maps spikes strictly to static H_node hashes via
+          TelemetryKind::ExecutionLatency; and feeds an additive PgoLatencyHook
+          for future BOOTSTRAP-702 self-optimization (not full PGO). CLI:
+          `symbotree generate-module --latency-profile`. Fixture:
+          samples/quant/hf_latency_sim.cpp. LangGraph quant_latency_profile
+          async node fans CLI + unit + HF checks without blocking the event
+          loop. Prior PARSER/CACHE/STREAM/ENGINE/DECODER/CLI/QA/INSTRUMENT/
+          OBS-1301/CI-1003/SECURITY-801..802/QUANT-901..903 invariants
+          preserved (additive APIs only). cargo fmt --check / clippy
+          --workspace --all-targets -D warnings / test --workspace, and
+          orchestrator pytest for the new node all pass.
       - id: BOOTSTRAP-701
         title: Stage 1 Inception Phase (Host Parse)
         epic: BOOTSTRAP-700

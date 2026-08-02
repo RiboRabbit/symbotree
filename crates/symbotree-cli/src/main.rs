@@ -237,10 +237,12 @@ enum Commands {
         validate_math: bool,
     },
     /// Low-latency C++ execution module generation (QUANT-902) with optional
-    /// QUANT-903 Z3 structural risk gatekeeping: drive the Local AST Surgery
-    /// Decoder over a QUANT-901 translation, emit locality-/branch-optimized
-    /// native kernels, compile with g++ -O3, optionally benchmark ≥10× vs the
-    /// Python baseline, and prove OrderExecution ⇒ RiskCheckPassed before admit.
+    /// QUANT-903 Z3 structural risk gatekeeping and QUANT-904 eBPF latency
+    /// profiling: drive the Local AST Surgery Decoder over a QUANT-901
+    /// translation, emit locality-/branch-optimized native kernels, compile
+    /// with g++ -O3, optionally benchmark ≥10× vs the Python baseline, prove
+    /// OrderExecution ⇒ RiskCheckPassed before admit, and attach bpftime
+    /// probes that map signal→order latency to static H_node hashes.
     GenerateModule {
         /// Paths to Python quant research scripts
         #[arg(required = true)]
@@ -263,6 +265,9 @@ enum Commands {
         /// QUANT-903 DoD: inject exception-branch risk bypass (expect SMT reject)
         #[arg(long, default_value_t = false)]
         inject_risk_bypass: bool,
+        /// QUANT-904: attach bpftime probes and profile signal→order latency
+        #[arg(long, default_value_t = false)]
+        latency_profile: bool,
     },
     /// Mask credentials at the local parser boundary and audit the outbound
     /// payload for leaks (CACHE-203)
@@ -1003,10 +1008,11 @@ struct GenerateModuleArgs<'a> {
     binary_dir: Option<PathBuf>,
     smt_gate: bool,
     inject_risk_bypass: bool,
+    latency_profile: bool,
 }
 
-/// QUANT-902/903: Decoder-emitted low-latency C++ execution modules with
-/// optional Z3 structural risk gatekeeping.
+/// QUANT-902/903/904: Decoder-emitted low-latency C++ execution modules with
+/// optional Z3 structural risk gatekeeping and bpftime latency profiling.
 fn run_generate_module(cli: &Cli, args: GenerateModuleArgs<'_>) -> Result<()> {
     let GenerateModuleArgs {
         files,
@@ -1016,6 +1022,7 @@ fn run_generate_module(cli: &Cli, args: GenerateModuleArgs<'_>) -> Result<()> {
         binary_dir,
         smt_gate,
         inject_risk_bypass,
+        latency_profile,
     } = args;
     let db = cache_path(cli);
     ensure_parent(&db)?;
@@ -1024,7 +1031,9 @@ fn run_generate_module(cli: &Cli, args: GenerateModuleArgs<'_>) -> Result<()> {
     let mut results = Vec::new();
     let mut failures = 0usize;
     let mut smt_rejected = 0usize;
-    let smt_gate = smt_gate || inject_risk_bypass;
+    // Latency profiling needs risk_check / order_execute AST nodes; enable
+    // the QUANT-903 scaffold path when profiling without an explicit gate.
+    let smt_gate = smt_gate || inject_risk_bypass || latency_profile;
 
     for file in files {
         let path = file.to_str().unwrap_or_default().to_string();
@@ -1061,6 +1070,7 @@ fn run_generate_module(cli: &Cli, args: GenerateModuleArgs<'_>) -> Result<()> {
             binary_dir: binary_dir.clone(),
             smt_gate,
             inject_risk_bypass,
+            latency_profile: latency_profile && !inject_risk_bypass,
             ..ModuleOptions::default()
         };
 
@@ -1114,6 +1124,7 @@ fn run_generate_module(cli: &Cli, args: GenerateModuleArgs<'_>) -> Result<()> {
                 "benchmark": benchmark,
                 "smt_gate": smt_gate,
                 "inject_risk_bypass": inject_risk_bypass,
+                "latency_profile": latency_profile,
                 "results": results,
             });
             println!("{}", serde_json::to_string_pretty(&payload)?);
@@ -1121,7 +1132,7 @@ fn run_generate_module(cli: &Cli, args: GenerateModuleArgs<'_>) -> Result<()> {
         OutputFormat::Text => {
             println!(
                 "generate-module {} files (failed={failures}, smt_rejected={smt_rejected}, \
-                 benchmark={benchmark}, smt_gate={smt_gate})",
+                 benchmark={benchmark}, smt_gate={smt_gate}, latency_profile={latency_profile})",
                 files.len()
             );
             for result in &results {
@@ -1148,6 +1159,14 @@ fn run_generate_module(cli: &Cli, args: GenerateModuleArgs<'_>) -> Result<()> {
                         .and_then(|v| v.as_str())
                     {
                         println!("  risk_gate={verdict}");
+                    }
+                }
+                if let Some(profile) = result.get("latency_profile") {
+                    if let Some(median) = profile
+                        .get("signal_to_order_median_ns")
+                        .and_then(|v| v.as_u64())
+                    {
+                        println!("  latency_profile signal→order_median_ns={median}");
                     }
                 }
                 if let Some(err) = result.get("error").and_then(|v| v.as_str()) {
@@ -1799,6 +1818,7 @@ fn run_command(cli: Cli) -> Result<()> {
             binary_dir,
             smt_gate,
             inject_risk_bypass,
+            latency_profile,
         } => {
             run_generate_module(
                 &cli,
@@ -1810,6 +1830,7 @@ fn run_command(cli: Cli) -> Result<()> {
                     binary_dir: binary_dir.clone(),
                     smt_gate: *smt_gate,
                     inject_risk_bypass: *inject_risk_bypass,
+                    latency_profile: *latency_profile,
                 },
             )?;
         }
@@ -2877,11 +2898,11 @@ fn run_command(cli: Cli) -> Result<()> {
                     "stream": "ast-to-symbol-stream",
                     "engine": "structural-intent-routing+z3-smt-gatekeeping+bmc-time-budget+constrained-decoding",
                     "decoder": "local-ast-surgery-excision-injection+strict-fidelity+topo-dag-lock+o1-rollback",
-                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module (CLI-1101/SECURITY-801/802/QUANT-901/902/903)",
+                    "cli": "parse+hash+stream+patch+scan+supply-audit+vuln-patch+translate+generate-module (CLI-1101/SECURITY-801/802/QUANT-901/902/903/904)",
                     "daemon": "symbotreed MCP/JSON-RPC over token-auth UNIX socket (CLI-1102)",
                     "sast": "incremental differential SAST + SARIF (CI-1003)",
                     "supply_chain": "zero-trust dependency AST baseline + differential audit (SECURITY-801)",
-                    "quant": "python-to-cpp translation (QUANT-901) + low-latency C++ execution modules (QUANT-902)",
+                    "quant": "python-to-cpp (QUANT-901) + execution modules (QUANT-902) + Z3 risk gate (QUANT-903) + eBPF latency profiling (QUANT-904)",
                     "orchestrator": "python/symbotree_orchestrator (langgraph)",
                 },
                 "exit_codes": {

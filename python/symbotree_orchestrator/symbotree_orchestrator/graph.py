@@ -53,6 +53,7 @@ from symbotree_orchestrator.object_staleness import verify_object_staleness
 from symbotree_orchestrator.otel_profiling import verify_otel_profiling
 from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
 from symbotree_orchestrator.planner import plan_ticket
+from symbotree_orchestrator.quant_latency_profile import verify_quant_latency_profile
 from symbotree_orchestrator.quant_module import verify_quant_module
 from symbotree_orchestrator.quant_risk_gate import verify_quant_risk_gate
 from symbotree_orchestrator.quant_translate import verify_quant_translate
@@ -193,6 +194,10 @@ QUANT_MODULE_TICKETS = {"QUANT-902"}
 #: Tickets whose apply-mode execution should fan QUANT-903 Z3 structural
 #: risk-gate accept + reject fixture checks concurrently.
 QUANT_RISK_GATE_TICKETS = {"QUANT-903"}
+
+#: Tickets whose apply-mode execution should fan QUANT-904 eBPF latency
+#: profiling / H_node correlation checks concurrently.
+QUANT_LATENCY_PROFILE_TICKETS = {"QUANT-904"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -1551,6 +1556,42 @@ async def quant_risk_gate_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def quant_latency_profile_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan QUANT-904 eBPF latency-profiling checks asynchronously.
+
+    Apply-mode verification concurrently awaits CLI `--latency-profile`
+    H_node correlation, the symbotree-quant latency_profile suite, and the
+    high-frequency simulation fixture without blocking the LangGraph event
+    loop.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in QUANT_LATENCY_PROFILE_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped quant-latency-profile verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_quant_latency_profile(root)
+    execution = dict(state.get("execution") or {})
+    execution["quant_latency_profile"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Quant-latency-profile {selected['id']} across {result.get('chunk_count')} "
+                f"concurrent checks: ok={result.get('ok')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -1603,6 +1644,7 @@ def build_orchestrator_graph():
     graph.add_node("quant_translate", quant_translate_node)
     graph.add_node("quant_module", quant_module_node)
     graph.add_node("quant_risk_gate", quant_risk_gate_node)
+    graph.add_node("quant_latency_profile", quant_latency_profile_node)
     graph.add_node("verify_ticket", verify_node)
 
     graph.add_edge(START, "load_catalog")
@@ -1644,7 +1686,8 @@ def build_orchestrator_graph():
     graph.add_edge("vuln_patch", "quant_translate")
     graph.add_edge("quant_translate", "quant_module")
     graph.add_edge("quant_module", "quant_risk_gate")
-    graph.add_edge("quant_risk_gate", "verify_ticket")
+    graph.add_edge("quant_risk_gate", "quant_latency_profile")
+    graph.add_edge("quant_latency_profile", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -1697,10 +1740,10 @@ def run_orchestrator(
     INSTRUMENT-604; `otel_profiling`, OBS-1301; `sast_scan`, CI-1003;
     `supply_chain_audit`, SECURITY-801; `vuln_patch`, SECURITY-802;
     `quant_translate`, QUANT-901; `quant_module`, QUANT-902;
-    `quant_risk_gate`, QUANT-903) that await subprocesses without blocking the
-    event loop, so the graph must be driven via `ainvoke`. This wrapper
-    preserves the existing synchronous call signature for callers (CLI, tests)
-    that don't run their own event loop.
+    `quant_risk_gate`, QUANT-903; `quant_latency_profile`, QUANT-904) that
+    await subprocesses without blocking the event loop, so the graph must be
+    driven via `ainvoke`. This wrapper preserves the existing synchronous call
+    signature for callers (CLI, tests) that don't run their own event loop.
     """
     return asyncio.run(
         run_orchestrator_async(

@@ -27,6 +27,9 @@ pub enum TelemetryKind {
     StalenessOrphan,
     /// Structural \(H_{node}\) failure state for offline post-mortem.
     HNodeFailure,
+    /// QUANT-904: eBPF / bpftime trade-execution latency sample or spike
+    /// mapped strictly to a static AST node hash (\(H_{node}\)).
+    ExecutionLatency,
 }
 
 /// One telemetry record destined for the lock-free eBPF ring buffer.
@@ -50,6 +53,9 @@ pub struct TelemetryEvent {
     pub budget_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub elapsed_ms: Option<u64>,
+    /// QUANT-904: nanosecond-precision latency for execution profiling.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elapsed_ns: Option<u64>,
     #[serde(default)]
     pub violations: Vec<String>,
     /// SPEC: Stage 4 Deny marks the node `FROZEN_UNOPTIMIZABLE`.
@@ -78,6 +84,7 @@ impl TelemetryEvent {
             heap_addr: None,
             budget_ms,
             elapsed_ms,
+            elapsed_ns: None,
             violations,
             frozen_unoptimizable: true,
             detail: detail.into(),
@@ -101,6 +108,7 @@ impl TelemetryEvent {
             heap_addr: Some(heap_addr),
             budget_ms: None,
             elapsed_ms: None,
+            elapsed_ns: None,
             violations: vec!["object_staleness".into()],
             frozen_unoptimizable: false,
             detail: "orphaned heap object past structural lifecycle".into(),
@@ -118,8 +126,38 @@ impl TelemetryEvent {
             heap_addr: None,
             budget_ms: None,
             elapsed_ms: None,
+            elapsed_ns: None,
             violations: vec!["h_node_failure".into()],
             frozen_unoptimizable: true,
+            detail: detail.into(),
+        }
+    }
+
+    /// QUANT-904: latency sample / spike tied to a static \(H_{node}\).
+    pub fn execution_latency(
+        node_hash: NodeHash,
+        path: impl Into<String>,
+        elapsed_ns: u64,
+        spike: bool,
+        detail: impl Into<String>,
+    ) -> Self {
+        Self {
+            seq: 0,
+            kind: TelemetryKind::ExecutionLatency,
+            node_hash: Some(node_hash),
+            object_id: None,
+            path: Some(path.into()),
+            ast_path: None,
+            heap_addr: None,
+            budget_ms: None,
+            elapsed_ms: Some(elapsed_ns / 1_000_000),
+            elapsed_ns: Some(elapsed_ns),
+            violations: if spike {
+                vec!["latency_spike".into()]
+            } else {
+                vec!["execution_latency".into()]
+            },
+            frozen_unoptimizable: false,
             detail: detail.into(),
         }
     }
@@ -229,6 +267,7 @@ mod tests {
                 heap_addr: None,
                 budget_ms: Some(50),
                 elapsed_ms: Some(51),
+                elapsed_ns: None,
                 violations: vec!["smt_timeout".into()],
                 frozen_unoptimizable: true,
                 detail: "test".into(),
