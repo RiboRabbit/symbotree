@@ -19,9 +19,10 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Fan cli_help / mock_malloc / attach checks via async LangGraph bpftime_env node",
     ],
     "PARSER-101": [
-        "Expand crates/symbotree-parser grammars: C++, Go, Java, Kotlin, XML, SQL",
-        "Keep byte-offset fidelity on AstNode for decoder surgery",
-        "Add fixture corpus under samples/ for each language",
+        "Keep maintained Tree-sitter grammars for Python/C++/Go/Kotlin/Java/Rust/XML/SQL (+ JS)",
+        "Unified parse API: source + language id → JSON AST with byte offsets and line/column",
+        "Ensure samples/hello/corpus has ≥10 fixtures per target language",
+        "Fan corpus parses via LangGraph dispatch_parse / dispatch_polyglot_corpus",
     ],
     "PARSER-102": [
         "Treat C/C++ preprocessor directives via extras / #MACRO bounds",

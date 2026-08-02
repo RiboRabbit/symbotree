@@ -155,8 +155,17 @@ pub fn strip_preproc_and_error_nodes(mut node: AstNode, source: &str) -> Option<
 /// Insert `#MACRO` nodes into the translation unit in source order.
 pub fn inject_macro_nodes(mut root: AstNode, bounds: &[MacroBound], source: &str) -> AstNode {
     if root.kind == "translation_unit" {
+        // PARSER-101: keep the root span aligned with the full source buffer
+        // (byte offsets *and* line/column) after preprocessor extras rewrite
+        // the child list. Leading #include lines are re-inserted as #MACRO
+        // children, so the root must again cover [0, source.len()).
         root.start_byte = 0;
         root.end_byte = source.len();
+        root.start_row = 0;
+        root.start_column = 0;
+        let (end_row, end_column) = byte_to_point(source, source.len());
+        root.end_row = end_row;
+        root.end_column = end_column;
     }
 
     if !bounds.is_empty() {

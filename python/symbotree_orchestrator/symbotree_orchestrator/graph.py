@@ -53,7 +53,11 @@ from symbotree_orchestrator.leak_audit import SECRET_FIXTURE_FILES, audit_files_
 from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_concurrently
 from symbotree_orchestrator.object_staleness import verify_object_staleness
 from symbotree_orchestrator.otel_profiling import verify_otel_profiling
-from symbotree_orchestrator.parser_pool import PARSER_FIXTURE_FILES, dispatch_parse_batch
+from symbotree_orchestrator.parser_pool import (
+    PARSER_FIXTURE_FILES,
+    dispatch_parse_batch,
+    dispatch_polyglot_corpus,
+)
 from symbotree_orchestrator.planner import plan_ticket
 from symbotree_orchestrator.quant_latency_profile import verify_quant_latency_profile
 from symbotree_orchestrator.quant_module import verify_quant_module
@@ -401,8 +405,10 @@ async def dispatch_parse_node(state: OrchestratorState) -> dict[str, Any]:
     event loop blocking on Tree-sitter parsing itself, this async node
     awaits the `symbotree parse-batch` subprocess (backed by
     `ParserWorkerPool`) so the graph runtime remains free while CPU worker
-    threads do the actual AST generation. No-ops for non-parser tickets and
-    for dry runs, since there is nothing to verify yet.
+    threads do the actual AST generation. For PARSER-101 it also fans the
+    polyglot corpus (≥10 files per language) across concurrent per-language
+    batches via LangGraph-friendly asyncio gather. No-ops for non-parser
+    tickets and for dry runs, since there is nothing to verify yet.
     """
     selected = state.get("selected")
     if not selected or selected["id"] not in PARSER_DISPATCH_TICKETS:
@@ -418,14 +424,27 @@ async def dispatch_parse_node(state: OrchestratorState) -> dict[str, Any]:
     result = await dispatch_parse_batch(root, PARSER_FIXTURE_FILES)
     execution = dict(state.get("execution") or {})
     execution["parse_dispatch"] = result
+    messages = [
+        (
+            f"Dispatched {len(PARSER_FIXTURE_FILES)} fixture files to the CPU "
+            f"worker pool for {selected['id']}: ok={result.get('ok')}"
+        )
+    ]
+
+    if selected["id"] == "PARSER-101":
+        corpus = await dispatch_polyglot_corpus(root)
+        execution["polyglot_corpus"] = corpus
+        messages.append(
+            (
+                f"Fanned polyglot corpus across {len(corpus.get('languages') or [])} "
+                f"languages ({corpus.get('succeeded')}/{corpus.get('total')} files): "
+                f"ok={corpus.get('ok')}"
+            )
+        )
+
     return {
         "execution": execution,
-        "messages": [
-            (
-                f"Dispatched {len(PARSER_FIXTURE_FILES)} fixture files to the CPU "
-                f"worker pool for {selected['id']}: ok={result.get('ok')}"
-            )
-        ],
+        "messages": messages,
     }
 
 
