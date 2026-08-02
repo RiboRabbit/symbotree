@@ -233,8 +233,10 @@ def check_release_catalog_contracts(root: Path) -> dict[str, Any]:
         required["tickets_1706_implemented"] = bool(
             m and m.group(1) == "implemented"
         )
+        # Block-scoped: stop at the next `- id:` so a later epic's pending
+        # ticket (e.g. CTXPACK-1801) is never attributed to a SELFOPT block.
         pending = re.findall(
-            r"- id: (SELFOPT-\d+)\n(?:.*\n)*?        status: pending",
+            r"- id: (SELFOPT-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: pending",
             tt,
         )
         required["tickets_no_pending_selfopt"] = len(pending) == 0

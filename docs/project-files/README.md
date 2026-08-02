@@ -16,6 +16,7 @@ artifacts; they are grouped here by role and epic ID.
 | 6 | [`05-autonomy-ops/`](05-autonomy-ops/) | Post–EPIC-000 deploy soak, Cursor MCP, self-heal |
 | 7 | [`06-cloud-hosted/`](06-cloud-hosted/) | Hosted Cursor MCP on Docker Hub + Cloud Run |
 | 8 | [`07-selfopt/`](07-selfopt/) | Cursor-driven platform self-optimize / heal iteration + rc cut |
+| 9 | [`08-ctxpack/`](08-ctxpack/) | Session context packing — LLM token optimization for end clients |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
@@ -52,6 +53,7 @@ artifacts; they are grouped here by role and epic ID.
 6. **Autonomous source self-optimization & healing** — Actions soak deploy, Cursor MCP/API, component-wise analyze / heal / optimize (including bugs)
 7. **Hosted Cursor MCP runtime** — Private image publish + Google Cloud Run edge for Cursor over HTTPS (free-tier guardrails)
 8. **Cursor-driven platform self-optimize** — Private MCP control plane, one full heal iteration, pre-release `v0.0.1-rc3`
+9. **Session context packing** — `pack_context` MCP tool + budget clamp; Cursor sessions consume compact symbol streams by default (measured session-token reduction)
 
 ## 02 — Foundation & DevX
 
@@ -111,6 +113,12 @@ artifacts; they are grouped here by role and epic ID.
 | `SELFOPT-1706-pre-release-cut-rc3.md` | `SELFOPT-1706` | Pre-release cut `v0.0.1-rc3` via CI-1004; optional autonomy-edge redeploy |
 | `SELFOPT-1706-agent-prompt-pack.md` | `SELFOPT-1706` | Ready-to-copy Cursor-operator rc3 cut prompt |
 
+## 08 — Session context packing (token optimization)
+
+| File | Epics | Content |
+|------|-------|---------|
+| `CTXPACK-1800-session-context-packing.md` | `CTXPACK-1800` | One `pack_context` MCP tool (comprehend/edit) + response budget clamp in symbotreed; Cursor default-on packing; session-level token accounting |
+
 ## Epic index
 
 | Epic ID | Name | Location |
@@ -134,6 +142,7 @@ artifacts; they are grouped here by role and epic ID.
 | `AUTONOMY-1500` | Autonomous source self-optimization & healing | `05-autonomy-ops/` |
 | `CLOUD-1600` | Hosted Cursor MCP runtime (Docker Hub + Cloud Run) | `06-cloud-hosted/` |
 | `SELFOPT-1700` | Cursor-driven platform self-optimize & heal iteration | `07-selfopt/` |
+| `CTXPACK-1800` | Session context packing (LLM token optimization) | `08-ctxpack/` |
 
 ## Archive
 

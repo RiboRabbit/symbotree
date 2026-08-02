@@ -174,8 +174,10 @@ m = re.search(
 )
 if not m or m.group(1) != "implemented":
     sys.exit(1)
+# Block-scoped: stop at the next `- id:` so later epics' pending tickets
+# (e.g. CTXPACK-1801) are never attributed to a SELFOPT block.
 pending = re.findall(
-    r"- id: (SELFOPT-\d+)\n(?:.*\n)*?        status: pending",
+    r"- id: (SELFOPT-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: pending",
     text,
 )
 sys.exit(0 if not pending else 1)
