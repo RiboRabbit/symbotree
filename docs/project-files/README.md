@@ -104,6 +104,12 @@ artifacts; they are grouped here by role and epic ID.
 | `cursor-mcp-private-plane.json.example` | `SELFOPT-1701` | Cursor Command/stdio MCP snippet for private plane URL + env token |
 | `SELFOPT-1702-platform-source-mount.md` | `SELFOPT-1702` | Private-plane repo/fixture mount; slim public Cloud Run hello.py only |
 | `SELFOPT-1703-mcp-gap-bridge.md` | `SELFOPT-1703` | Cursor playbook bridging architect-inventory / host-parse / self-optimize CLIs alongside MCP closed-loop |
+| `SELFOPT-1704-one-full-cursor-self-heal-iteration.md` | `SELFOPT-1704` | One full Cursor self-heal iteration path + sandbox promote |
+| `SELFOPT-1704-agent-prompt-pack.md` | `SELFOPT-1704` | Ready-to-copy agent prompt for the one-iteration loop |
+| `SELFOPT-1705-gate-evidence-promote.md` | `SELFOPT-1705` | CI gate evidence + promote discipline (never force-push main) |
+| `SELFOPT-1705-agent-prompt-pack.md` | `SELFOPT-1705` | Ready-to-copy promote-discipline / gate-evidence prompt |
+| `SELFOPT-1706-pre-release-cut-rc3.md` | `SELFOPT-1706` | Pre-release cut `v0.0.1-rc3` via CI-1004; optional autonomy-edge redeploy |
+| `SELFOPT-1706-agent-prompt-pack.md` | `SELFOPT-1706` | Ready-to-copy Cursor-operator rc3 cut prompt |
 
 ## Epic index
 

@@ -1,7 +1,7 @@
 # SELFOPT-1700 | Cursor-Driven Platform Self-Optimize & Heal Iteration
 
 **Type:** Epic (post–CLOUD-1600)  
-**Status:** Proposed / pending  
+**Status:** Implemented (SELFOPT-1701..1706 complete; cut pack for `v0.0.1-rc3`)  
 **Owner role:** Principal Architect  
 **Depends on:** AUTONOMY-1501..1506 (soak + closed-loop), BOOTSTRAP-701..703 (host-parse / PGO / self-host), CLOUD-1601 ADR (edge vs soak split), CI-1004 (pre-release publish)  
 **Outcomes:** One full Cursor-driven analyze → queue → heal → verify → sandbox-promote iteration against a **private** Symbotree MCP control plane; then cut pre-release **`v0.0.1-rc3`** (rc1/rc2 already shipped).
@@ -164,6 +164,7 @@ SELFOPT-1701 (private MCP plane)
 - Optionally mirror + redeploy Cloud Run edge (still `autonomy-edge`).
 - Catalog marks SELFOPT-1700 complete / next-open advances appropriately.
 - Notes: rc1 = initial runtime; rc2 = dress-rehearsal fixture; rc3 = first Cursor-driven heal iteration release.
+- **Implemented:** see [`SELFOPT-1706-pre-release-cut-rc3.md`](./SELFOPT-1706-pre-release-cut-rc3.md) + [`SELFOPT-1706-agent-prompt-pack.md`](./SELFOPT-1706-agent-prompt-pack.md).
 
 ---
 
