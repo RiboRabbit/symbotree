@@ -86,8 +86,7 @@ def _check_structural(root: Path) -> dict[str, Any]:
             ]
         )
         checks["devcontainer_post_create_bpftime"] = (
-            "SYMBOTREE_BOOTSTRAP_BPFTIME=1" in post
-            or "bootstrap_bpftime" in post
+            "SYMBOTREE_BOOTSTRAP_BPFTIME=1" in post or "bootstrap_bpftime" in post
         )
         checks["devcontainer_path_bpftime"] = ".bpftime" in path_vals
 
@@ -96,9 +95,7 @@ def _check_structural(root: Path) -> dict[str, Any]:
         checks["dockerfile_path_bpftime"] = ".bpftime" in df
 
     if compose.is_file():
-        checks["compose_path_bpftime"] = ".bpftime" in compose.read_text(
-            encoding="utf-8"
-        )
+        checks["compose_path_bpftime"] = ".bpftime" in compose.read_text(encoding="utf-8")
     else:
         checks["compose_path_bpftime"] = False
 
@@ -175,7 +172,11 @@ async def dispatch_cli_help(
             timeout_s=timeout_s,
         )
         combined = (bare.get("stdout") or "") + "\n" + (bare.get("stderr") or "")
-        if "attach" in combined.lower() or "load" in combined.lower() or "usage" in combined.lower():
+        if (
+            "attach" in combined.lower()
+            or "load" in combined.lower()
+            or "usage" in combined.lower()
+        ):
             bare["ok"] = True
             bare["cli"] = str(bin_path)
             bare["skipped"] = False

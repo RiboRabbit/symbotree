@@ -135,7 +135,9 @@ async def dispatch_sql_and_buffer_patch(
         result["ok"] = False
         result["parse_error"] = True
 
-    result["ok"] = bool(result.get("ok")) and sql_ok and buffer_ok and fidelity_ok and cleared and llm_bypassed
+    result["ok"] = (
+        bool(result.get("ok")) and sql_ok and buffer_ok and fidelity_ok and cleared and llm_bypassed
+    )
     result["sql_ok"] = sql_ok
     result["buffer_ok"] = buffer_ok
     result["fidelity_ok"] = fidelity_ok
@@ -216,12 +218,8 @@ async def verify_vuln_patch(
     timeout_s: float = 600.0,
 ) -> dict[str, Any]:
     """Fan SECURITY-802 vulnerability-patch fixture checks concurrently (async)."""
-    patch_task = asyncio.create_task(
-        dispatch_sql_and_buffer_patch(root, timeout_s=timeout_s)
-    )
-    sibling_task = asyncio.create_task(
-        dispatch_safe_sibling_noop(root, timeout_s=timeout_s)
-    )
+    patch_task = asyncio.create_task(dispatch_sql_and_buffer_patch(root, timeout_s=timeout_s))
+    sibling_task = asyncio.create_task(dispatch_safe_sibling_noop(root, timeout_s=timeout_s))
     unit_task = asyncio.create_task(dispatch_vuln_unit(root, timeout_s=timeout_s))
     patch, sibling, unit = await asyncio.gather(patch_task, sibling_task, unit_task)
     chunks = {

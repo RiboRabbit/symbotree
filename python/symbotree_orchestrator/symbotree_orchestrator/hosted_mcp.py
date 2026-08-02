@@ -17,13 +17,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-ADR_REL_PATH = (
-    "docs/project-files/06-cloud-hosted/CLOUD-1601-hosted-mcp-adr.md"
-)
-EPIC_REL_PATH = (
-    "docs/project-files/06-cloud-hosted/"
-    "CLOUD-1600-dockerhub-cloud-run-cursor-mcp.md"
-)
+ADR_REL_PATH = "docs/project-files/06-cloud-hosted/CLOUD-1601-hosted-mcp-adr.md"
+EPIC_REL_PATH = "docs/project-files/06-cloud-hosted/CLOUD-1600-dockerhub-cloud-run-cursor-mcp.md"
 
 #: Heading / keyword markers that must appear in the ADR body.
 REQUIRED_SECTION_MARKERS: list[tuple[str, str]] = [
@@ -47,9 +42,7 @@ REQUIRED_SECTION_MARKERS: list[tuple[str, str]] = [
 FORBIDDEN_SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         "dockerhub_pat_assignment",
-        re.compile(
-            r"(?i)(DOCKERHUB_TOKEN|GCP_SA_KEY|SYMBOTREE_RPC_TOKEN)\s*=\s*['\"][^'\"]{8,}"
-        ),
+        re.compile(r"(?i)(DOCKERHUB_TOKEN|GCP_SA_KEY|SYMBOTREE_RPC_TOKEN)\s*=\s*['\"][^'\"]{8,}"),
     ),
     (
         "bearer_literal",
@@ -90,9 +83,7 @@ def check_required_sections(root: Path) -> dict[str, Any]:
             "reason": "ADR missing",
         }
     text = adr.read_text(encoding="utf-8")
-    missing = [
-        name for name, marker in REQUIRED_SECTION_MARKERS if marker not in text
-    ]
+    missing = [name for name, marker in REQUIRED_SECTION_MARKERS if marker not in text]
     return {
         "ok": not missing,
         "skipped": False,
@@ -110,9 +101,7 @@ def check_secret_hygiene(root: Path) -> dict[str, Any]:
             "hits": ["ADR missing"],
         }
     text = adr.read_text(encoding="utf-8")
-    hits = [
-        name for name, pattern in FORBIDDEN_SECRET_PATTERNS if pattern.search(text)
-    ]
+    hits = [name for name, pattern in FORBIDDEN_SECRET_PATTERNS if pattern.search(text)]
     return {
         "ok": not hits,
         "skipped": False,

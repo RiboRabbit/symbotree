@@ -223,9 +223,7 @@ async def dispatch_asg_surfaces(
         return result
     connections = result.get("connections") or []
     edge_count = int(result.get("edge_count") or 0)
-    has_handler_link = any(
-        "Handler" in str(c) and "MemoryPointer" in str(c) for c in connections
-    )
+    has_handler_link = any("Handler" in str(c) and "MemoryPointer" in str(c) for c in connections)
     result["ok"] = bool(result.get("ok")) and (edge_count > 0 or has_handler_link)
     result["has_handler_memory_link"] = has_handler_link
     result["component"] = "parser"
@@ -287,22 +285,16 @@ async def verify_architect_inventory(root: Path) -> dict[str, Any]:
     structural_ok = bool(coverage.get("ok"))
     inventory_skipped = bool(inventory.get("skipped"))
     optional = [asg, sast, bench]
-    optional_ok = all(
-        bool(c.get("ok")) for c in optional if not c.get("skipped")
-    ) or all(bool(c.get("skipped")) for c in optional)
+    optional_ok = all(bool(c.get("ok")) for c in optional if not c.get("skipped")) or all(
+        bool(c.get("skipped")) for c in optional
+    )
 
     if inventory_skipped:
         ok = structural_ok and optional_ok
     else:
-        ok = (
-            structural_ok
-            and bool(inventory.get("ok"))
-            and optional_ok
-        )
+        ok = structural_ok and bool(inventory.get("ok")) and optional_ok
 
-    skipped = inventory_skipped and all(
-        bool(c.get("skipped")) for c in (asg, sast, bench)
-    )
+    skipped = inventory_skipped and all(bool(c.get("skipped")) for c in (asg, sast, bench))
 
     return {
         "ok": ok,
@@ -311,9 +303,7 @@ async def verify_architect_inventory(root: Path) -> dict[str, Any]:
         "chunks": chunks,
         "structural_ok": structural_ok,
         "missing_crates": coverage.get("missing") or [],
-        "component_count": inventory.get("component_count")
-        or coverage.get("present_count")
-        or 0,
+        "component_count": inventory.get("component_count") or coverage.get("present_count") or 0,
         "finding_count": inventory.get("finding_count") or 0,
         "h_node_linked_findings": inventory.get("h_node_linked_findings") or 0,
         "inventory": inventory.get("inventory"),

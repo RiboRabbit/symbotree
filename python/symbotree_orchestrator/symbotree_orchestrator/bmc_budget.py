@@ -170,9 +170,7 @@ async def dispatch_bmc_budget(
             scope = bmc.get("scope") or {}
             if scope.get("evaluated_global"):
                 evaluated_global = True
-            excluded_global = max(
-                excluded_global, int(scope.get("excluded_global_symbols") or 0)
-            )
+            excluded_global = max(excluded_global, int(scope.get("excluded_global_symbols") or 0))
             budget = bmc.get("budget") or {}
             elapsed_ms = max(elapsed_ms, int(budget.get("elapsed_ms") or 0))
             if bmc.get("fallback"):
@@ -225,12 +223,10 @@ async def bmc_budget_concurrently(
     localize_files = list(localize_files or BMC_LOCALIZE_FIXTURE_FILES)
 
     timeout_chunks = [
-        timeout_files[i : i + chunk_size]
-        for i in range(0, len(timeout_files), chunk_size)
+        timeout_files[i : i + chunk_size] for i in range(0, len(timeout_files), chunk_size)
     ] or [[]]
     localize_chunks = [
-        localize_files[i : i + chunk_size]
-        for i in range(0, len(localize_files), chunk_size)
+        localize_files[i : i + chunk_size] for i in range(0, len(localize_files), chunk_size)
     ] or [[]]
 
     timeout_coros = [
@@ -264,9 +260,7 @@ async def bmc_budget_concurrently(
 
     timeout_results, localize_results = await asyncio.gather(
         asyncio.gather(*timeout_coros) if timeout_coros else asyncio.sleep(0, result=[]),
-        asyncio.gather(*localize_coros)
-        if localize_coros
-        else asyncio.sleep(0, result=[]),
+        asyncio.gather(*localize_coros) if localize_coros else asyncio.sleep(0, result=[]),
     )
 
     timeout_ok = (

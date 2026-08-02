@@ -208,14 +208,10 @@ async def verify_supply_chain_audit(
     timeout_s: float = 600.0,
 ) -> dict[str, Any]:
     """Fan SECURITY-801 baseline-vs-update checks concurrently (async)."""
-    malicious_task = asyncio.create_task(
-        dispatch_malicious_blocked(root, timeout_s=timeout_s)
-    )
+    malicious_task = asyncio.create_task(dispatch_malicious_blocked(root, timeout_s=timeout_s))
     benign_task = asyncio.create_task(dispatch_benign_admitted(root, timeout_s=timeout_s))
     unit_task = asyncio.create_task(dispatch_supply_unit(root, timeout_s=timeout_s))
-    malicious, benign, unit = await asyncio.gather(
-        malicious_task, benign_task, unit_task
-    )
+    malicious, benign, unit = await asyncio.gather(malicious_task, benign_task, unit_task)
     chunks = {
         "malicious_blocked": malicious,
         "benign_admitted": benign,

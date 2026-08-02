@@ -100,9 +100,7 @@ async def _http_tcp(
     timeout_s: float = 60.0,
 ) -> tuple[int, dict[str, str], bytes]:
     """Minimal HTTP/1.1 client over TCP (mocked remote Cursor client)."""
-    reader, writer = await asyncio.wait_for(
-        asyncio.open_connection(host, port), timeout=timeout_s
-    )
+    reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=timeout_s)
     try:
         headers = [
             f"{method} {path} HTTP/1.1",
@@ -195,15 +193,11 @@ def _structured(result: dict[str, Any]) -> dict[str, Any] | None:
     return payload if isinstance(payload, dict) else None
 
 
-async def wait_for_remote(
-    host: str, port: int, *, timeout_s: float = 30.0
-) -> bool:
+async def wait_for_remote(host: str, port: int, *, timeout_s: float = 30.0) -> bool:
     deadline = asyncio.get_running_loop().time() + timeout_s
     while asyncio.get_running_loop().time() < deadline:
         try:
-            status, _headers, body = await _http_tcp(
-                host, port, "GET", "/health", timeout_s=2.0
-            )
+            status, _headers, body = await _http_tcp(host, port, "GET", "/health", timeout_s=2.0)
             if status == 200:
                 payload = json.loads(body.decode("utf-8"))
                 if payload.get("ok") is True and payload.get("remote_gateway") is True:
@@ -214,9 +208,7 @@ async def wait_for_remote(
     return False
 
 
-async def dispatch_auth_failure(
-    host: str, port: int, *, timeout_s: float = 30.0
-) -> dict[str, Any]:
+async def dispatch_auth_failure(host: str, port: int, *, timeout_s: float = 30.0) -> dict[str, Any]:
     missing = await remote_rpc_call(
         host, port, None, rpc_id=1, method="tools/list", timeout_s=timeout_s
     )
@@ -361,9 +353,7 @@ def _check_cursor_config(root: Path) -> dict[str, Any]:
     }
 
 
-async def dispatch_cursor_config(
-    root: Path, *, timeout_s: float = 30.0
-) -> dict[str, Any]:
+async def dispatch_cursor_config(root: Path, *, timeout_s: float = 30.0) -> dict[str, Any]:
     del timeout_s
     return await asyncio.to_thread(_check_cursor_config, root)
 
@@ -439,9 +429,7 @@ async def verify_remote_mcp(
                     "chunk_count": len(REMOTE_MCP_CHUNKS),
                 }
 
-            auth_task = asyncio.create_task(
-                dispatch_auth_failure(host, port, timeout_s=timeout_s)
-            )
+            auth_task = asyncio.create_task(dispatch_auth_failure(host, port, timeout_s=timeout_s))
             tools_task = asyncio.create_task(
                 dispatch_tools_list(host, port, token, timeout_s=timeout_s)
             )

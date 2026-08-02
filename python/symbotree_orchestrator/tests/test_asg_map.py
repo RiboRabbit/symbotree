@@ -71,9 +71,7 @@ def test_dispatch_asg_map_go_cpp_fixtures():
         return
     result = asyncio.run(dispatch_asg_map(root, ASG_FIXTURE_FILES, cache_write=True))
     assert result["ok"] is True
-    assert "Symbol Go(@Handler) -> Symbol C++(@MemoryPointer)" in (
-        result.get("connections") or []
-    )
+    assert "Symbol Go(@Handler) -> Symbol C++(@MemoryPointer)" in (result.get("connections") or [])
 
 
 def test_orchestrator_skips_asg_map_on_dry_run():

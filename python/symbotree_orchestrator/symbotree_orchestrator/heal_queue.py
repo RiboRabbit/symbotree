@@ -243,17 +243,13 @@ async def dispatch_benign_dedupe(
         }
 
     # Establish baseline count.
-    first = await dispatch_synthetic_ingest(
-        root, queue_path=queue_path, timeout_s=timeout_s
-    )
+    first = await dispatch_synthetic_ingest(root, queue_path=queue_path, timeout_s=timeout_s)
     if first.get("skipped"):
         return first
     before = int(first.get("item_count") or 0)
 
     # Second ingest of identical sources.
-    second = await dispatch_synthetic_ingest(
-        root, queue_path=queue_path, timeout_s=timeout_s
-    )
+    second = await dispatch_synthetic_ingest(root, queue_path=queue_path, timeout_s=timeout_s)
     after = int(second.get("item_count") or 0)
 
     # Explicitly ingest benign noise artifact (should not add items).
@@ -450,16 +446,10 @@ async def dispatch_mcp_list_queue(
             )
             parsed = wrapped.get("response") or {}
             structured = (
-                parsed.get("result", {}).get("structuredContent")
-                or parsed.get("result")
-                or {}
+                parsed.get("result", {}).get("structuredContent") or parsed.get("result") or {}
             )
             item_count = int(structured.get("item_count") or 0)
-            ok = (
-                bool(wrapped.get("ok"))
-                and bool(structured.get("ok"))
-                and item_count > 0
-            )
+            ok = bool(wrapped.get("ok")) and bool(structured.get("ok")) and item_count > 0
             return {
                 "ok": ok,
                 "skipped": False,
@@ -497,16 +487,10 @@ async def verify_heal_queue(root: Path) -> dict[str, Any]:
         inject_task = asyncio.create_task(
             dispatch_inject_bug_fixture(root, queue_path=inject_queue)
         )
-        ingest_task = asyncio.create_task(
-            dispatch_synthetic_ingest(root, queue_path=ingest_queue)
-        )
-        dedupe_task = asyncio.create_task(
-            dispatch_benign_dedupe(root, queue_path=dedupe_queue)
-        )
+        ingest_task = asyncio.create_task(dispatch_synthetic_ingest(root, queue_path=ingest_queue))
+        dedupe_task = asyncio.create_task(dispatch_benign_dedupe(root, queue_path=dedupe_queue))
 
-        inject, ingest, dedupe = await asyncio.gather(
-            inject_task, ingest_task, dedupe_task
-        )
+        inject, ingest, dedupe = await asyncio.gather(inject_task, ingest_task, dedupe_task)
 
         # MCP list against the ingest queue (after it has items).
         mcp = await dispatch_mcp_list_queue(root, queue_path=ingest_queue)
@@ -519,9 +503,7 @@ async def verify_heal_queue(root: Path) -> dict[str, Any]:
     }
 
     skipped = all(bool(c.get("skipped")) for c in chunks.values())
-    ok = fixtures["ok"] and all(
-        bool(c.get("ok")) for c in chunks.values() if not c.get("skipped")
-    )
+    ok = fixtures["ok"] and all(bool(c.get("ok")) for c in chunks.values() if not c.get("skipped"))
 
     return {
         "ok": ok,

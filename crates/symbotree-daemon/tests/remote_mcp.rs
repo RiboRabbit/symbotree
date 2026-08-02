@@ -42,6 +42,10 @@ fn free_listen_addr() -> SocketAddr {
 }
 
 fn spawn_remote_daemon() -> RemoteDaemon {
+    spawn_remote_daemon_with_allowlist("autonomy")
+}
+
+fn spawn_remote_daemon_with_allowlist(allow_tools: &str) -> RemoteDaemon {
     let dir = TempDir::new().expect("tempdir");
     let socket = dir.path().join("symbotree.sock");
     let token_file = dir.path().join("symbotree.token");
@@ -61,7 +65,7 @@ fn spawn_remote_daemon() -> RemoteDaemon {
             "--token-file",
             token_file.to_str().unwrap(),
             "--allow-tools",
-            "autonomy",
+            allow_tools,
             "--max-concurrent",
             "32",
         ])
@@ -273,6 +277,82 @@ fn remote_tools_list_respects_autonomy_allowlist() {
         !names.contains(&"attach_bpftime_probes"),
         "mutating tool leaked: {names:?}"
     );
+}
+
+/// CLOUD-1604: hosted public edge uses `autonomy-edge` — stricter than soak
+/// `autonomy`. Mutators + closed-loop apply are hidden and denied (-32003).
+#[test]
+fn remote_tools_list_respects_autonomy_edge_allowlist() {
+    let daemon = spawn_remote_daemon_with_allowlist("autonomy-edge");
+    let (status, body) = rpc_call(
+        daemon.listen,
+        Some(&daemon.token),
+        3,
+        "tools/list",
+        json!({}),
+    );
+    assert_eq!(status, 200, "body={body}");
+    let names: Vec<&str> = body["result"]["tools"]
+        .as_array()
+        .expect("tools array")
+        .iter()
+        .filter_map(|t| t.get("name").and_then(|n| n.as_str()))
+        .collect();
+    assert!(names.contains(&"query_ast_node"), "names={names:?}");
+    assert!(names.contains(&"run_sast_scan"), "names={names:?}");
+    assert!(names.contains(&"list_heal_queue"), "names={names:?}");
+    assert!(names.contains(&"list_promote_status"), "names={names:?}");
+    assert!(
+        !names.contains(&"execute_ast_surgery"),
+        "mutating tool leaked on edge: {names:?}"
+    );
+    assert!(
+        !names.contains(&"attach_bpftime_probes"),
+        "probe attach leaked on edge: {names:?}"
+    );
+    assert!(
+        !names.contains(&"inject_usdt_markers"),
+        "USDT inject leaked on edge: {names:?}"
+    );
+    assert!(
+        !names.contains(&"run_closed_loop"),
+        "closed-loop must stay off public edge: {names:?}"
+    );
+    assert!(
+        !names.contains(&"ingest_heal_queue"),
+        "queue ingest must stay off public edge: {names:?}"
+    );
+}
+
+#[test]
+fn autonomy_edge_denies_mutators_and_closed_loop_with_32003() {
+    let daemon = spawn_remote_daemon_with_allowlist("autonomy-edge");
+    let root = workspace_root();
+    let fixture = root.join("samples/hello/hello.py");
+    assert!(fixture.is_file(), "missing fixture {}", fixture.display());
+
+    for (id, tool) in [
+        (20, "execute_ast_surgery"),
+        (21, "attach_bpftime_probes"),
+        (22, "run_closed_loop"),
+        (23, "ingest_heal_queue"),
+    ] {
+        let (status, denied) = rpc_call(
+            daemon.listen,
+            Some(&daemon.token),
+            id,
+            "tools/call",
+            json!({
+                "name": tool,
+                "arguments": { "path": fixture.to_str().unwrap() }
+            }),
+        );
+        assert_eq!(status, 200, "tool={tool} denied={denied}");
+        assert_eq!(
+            denied["error"]["code"], -32003,
+            "tool={tool} expected -32003, got {denied}"
+        );
+    }
 }
 
 #[test]

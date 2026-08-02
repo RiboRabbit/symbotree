@@ -71,9 +71,7 @@ def test_dispatch_symbol_stream_cpp_fixture():
     root = repo_root_from(Path(__file__))
     if locate_symbotree_binary(root) is None:
         return
-    result = asyncio.run(
-        dispatch_symbol_stream(root, ["samples/diff/file_A.cpp"])
-    )
+    result = asyncio.run(dispatch_symbol_stream(root, ["samples/diff/file_A.cpp"]))
     assert result["ok"] is True
     assert result.get("sugar_leaked") is False
     assert result.get("has_func") is True

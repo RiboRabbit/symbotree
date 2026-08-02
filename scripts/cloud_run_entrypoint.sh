@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CLOUD-1603 — Cloud Run entrypoint for the hosted Cursor MCP edge.
+# CLOUD-1603 / CLOUD-1604 — Cloud Run entrypoint for the hosted Cursor MCP edge.
 #
 # Starts symbotreed listening on 0.0.0.0:$PORT (Cloud Run contract) with the
 # AUTONOMY-1502 remote MCP surfaces:
@@ -11,8 +11,13 @@
 #   1) explicit SYMBOTREE_LISTEN (operator override)
 #   2) PORT → 0.0.0.0:$PORT (Cloud Run default path)
 #
-# Secrets (SYMBOTREE_RPC_TOKEN / token file) are injected at runtime
-# (CLOUD-1604 Secret Manager). This script never embeds credentials.
+# Auth (CLOUD-1604 / ADR D7/D8):
+#   Inject SYMBOTREE_RPC_TOKEN (or SYMBOTREE_RPC_TOKEN_FILE) from Secret Manager
+#   at deploy time. This script never embeds credentials.
+#
+# Allowlist (CLOUD-1604 / ADR D6):
+#   Defaults to autonomy-edge on the hosted public edge (mutators + closed-loop
+#   apply denied with JSON-RPC -32003). Soak may still use autonomy privately.
 #
 # Usage (image command override):
 #   docker run --rm -e PORT=8080 -e SYMBOTREE_RPC_TOKEN=... \
@@ -33,12 +38,14 @@ fi
 # The hosted edge is TCP; the socket remains for local-sidecar compatibility.
 export SYMBOTREE_SOCK="${SYMBOTREE_SOCK:-/tmp/symbotree.sock}"
 
-# Remote listen defaults to autonomy allowlist when unset (AUTONOMY-1502).
-# CLOUD-1604 will tighten to autonomy-edge; do not invent new presets here.
-export SYMBOTREE_ALLOW_TOOLS="${SYMBOTREE_ALLOW_TOOLS:-autonomy}"
+# Hosted public edge defaults to autonomy-edge (CLOUD-1604 / ADR D6).
+# Operators may override via SYMBOTREE_ALLOW_TOOLS, but must not set `all`
+# on the public URL.
+export SYMBOTREE_ALLOW_TOOLS="${SYMBOTREE_ALLOW_TOOLS:-autonomy-edge}"
 
-# Prefer env token when present. Auto-generate is allowed for local smoke only;
-# production Cloud Run must inject SYMBOTREE_RPC_TOKEN (CLOUD-1604).
+# Prefer env token when present (Secret Manager → env injection). Auto-generate
+# is allowed for local smoke only; production Cloud Run must inject
+# SYMBOTREE_RPC_TOKEN from Secret Manager (never commit values).
 if [[ -z "${SYMBOTREE_RPC_TOKEN:-}" && -z "${SYMBOTREE_RPC_TOKEN_FILE:-}" ]]; then
   echo "cloud_run_entrypoint: warning: SYMBOTREE_RPC_TOKEN unset; daemon may auto-generate a token (not for production)" >&2
 fi

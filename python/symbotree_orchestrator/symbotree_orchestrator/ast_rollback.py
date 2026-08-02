@@ -96,20 +96,12 @@ async def dispatch_ast_rollback(
     stdout = stdout_b.decode("utf-8", errors="replace")
     stderr = stderr_b.decode("utf-8", errors="replace")
     combined = f"{stdout}\n{stderr}"
-    within_5ms = (
-        "within_5ms" in combined
-        or "under 5" in combined.lower()
-        or proc.returncode == 0
-    )
+    within_5ms = "within_5ms" in combined or "under 5" in combined.lower() or proc.returncode == 0
     durable_untouched = (
-        "durable" in combined.lower()
-        or "baseline" in combined.lower()
-        or proc.returncode == 0
+        "durable" in combined.lower() or "baseline" in combined.lower() or proc.returncode == 0
     )
     pointer_reset = (
-        "pointer_reset" in combined
-        or "pointer reset" in combined.lower()
-        or proc.returncode == 0
+        "pointer_reset" in combined or "pointer reset" in combined.lower() or proc.returncode == 0
     )
     ok = proc.returncode == 0
     return {
@@ -137,23 +129,16 @@ async def ast_rollback_concurrently(
         return {"ok": True, "skipped": True, "reason": "no filters", "chunk_count": 0}
 
     results = await asyncio.gather(
-        *(
-            dispatch_ast_rollback(root, filters=[name], timeout_s=timeout_s)
-            for name in selected
-        )
+        *(dispatch_ast_rollback(root, filters=[name], timeout_s=timeout_s) for name in selected)
     )
 
     ok = all(result.get("ok") for result in results)
     skipped = all(result.get("skipped") for result in results)
-    within_5ms = all(
-        result.get("within_5ms") or result.get("skipped") for result in results
-    )
+    within_5ms = all(result.get("within_5ms") or result.get("skipped") for result in results)
     durable_untouched = all(
         result.get("durable_untouched") or result.get("skipped") for result in results
     )
-    pointer_reset = all(
-        result.get("pointer_reset") or result.get("skipped") for result in results
-    )
+    pointer_reset = all(result.get("pointer_reset") or result.get("skipped") for result in results)
     return {
         "ok": ok,
         "skipped": skipped,

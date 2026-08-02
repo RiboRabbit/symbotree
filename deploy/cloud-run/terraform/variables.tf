@@ -1,5 +1,5 @@
-# CLOUD-1603 — Cloud Run free-tier knobs (CLOUD-1601 ADR D4/D5).
-# No secrets are stored here; MCP token wiring is CLOUD-1604.
+# CLOUD-1603 / CLOUD-1604 — Cloud Run free-tier knobs + Secret Manager refs
+# (CLOUD-1601 ADR D4/D5/D7/D8). No secret *values* are stored here.
 
 variable "project_id" {
   description = "GCP project ID (operator-provided; never commit credentials)."
@@ -68,9 +68,27 @@ variable "container_port" {
 }
 
 variable "allow_tools" {
-  description = "SYMBOTREE_ALLOW_TOOLS preset. CLOUD-1604 will tighten to autonomy-edge."
+  description = "SYMBOTREE_ALLOW_TOOLS preset for the hosted edge (CLOUD-1604: autonomy-edge)."
   type        = string
-  default     = "autonomy"
+  default     = "autonomy-edge"
+}
+
+variable "mcp_token_secret_id" {
+  description = "Secret Manager secret id for the MCP bearer (name only; never the value)."
+  type        = string
+  default     = "symbotree-mcp-rpc-token"
+}
+
+variable "mcp_token_secret_version" {
+  description = "Secret Manager version to inject as SYMBOTREE_RPC_TOKEN (usually latest)."
+  type        = string
+  default     = "latest"
+}
+
+variable "create_mcp_token_secret" {
+  description = "When true, create an empty Secret Manager secret shell (operator adds versions offline)."
+  type        = bool
+  default     = true
 }
 
 variable "ingress" {

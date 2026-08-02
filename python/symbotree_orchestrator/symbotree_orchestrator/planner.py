@@ -240,6 +240,8 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
     "CLOUD-1604": [
         "Wire Secret Manager / env MCP token injection and hosted edge allowlist denying mutators",
         "Document token rotation; keep closed-loop apply off the public edge until explicitly approved",
+        "Ship autonomy-edge preset (query/SAST/list_* only; deny surgery/probes/USDT/closed-loop apply with -32003)",
+        "Fan autonomy-edge / Secret Manager wiring / rotation-runbook / secret-hygiene checks via async LangGraph secrets_edge without blocking the event loop",
     ],
     "CLOUD-1605": [
         "Ship Cursor HTTPS MCP config + harden stdio bridge for TLS / 401 / cold-start retries",

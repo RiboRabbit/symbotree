@@ -146,11 +146,7 @@ async def dispatch_self_heal_dod(
     report = doc.get("report") or {}
     items = report.get("items") or []
     bug = next(
-        (
-            i
-            for i in items
-            if i.get("classification") == "bug_fix" and i.get("healed")
-        ),
+        (i for i in items if i.get("classification") == "bug_fix" and i.get("healed")),
         None,
     )
     opt = next(
@@ -301,14 +297,10 @@ async def verify_self_heal(root: Path) -> dict[str, Any]:
         rb_artifacts = tmp_path / "rb-artifacts"
 
         dod_task = asyncio.create_task(
-            dispatch_self_heal_dod(
-                root, queue_path=dod_queue, artifact_dir=dod_artifacts
-            )
+            dispatch_self_heal_dod(root, queue_path=dod_queue, artifact_dir=dod_artifacts)
         )
         rb_task = asyncio.create_task(
-            dispatch_self_heal_rollback(
-                root, queue_path=rb_queue, artifact_dir=rb_artifacts
-            )
+            dispatch_self_heal_rollback(root, queue_path=rb_queue, artifact_dir=rb_artifacts)
         )
         cargo_task = asyncio.create_task(dispatch_self_heal_cargo_tests(root))
         dod, rollback, cargo = await asyncio.gather(dod_task, rb_task, cargo_task)
@@ -336,9 +328,12 @@ async def verify_self_heal(root: Path) -> dict[str, Any]:
     }
 
     skipped = all(bool(c.get("skipped")) for c in (dod, rollback, cargo))
-    ok = (not skipped) and all(
-        bool(c.get("skipped")) or bool(c.get("ok")) for c in chunks.values()
-    ) and bool(dod.get("ok")) and bool(rollback.get("ok"))
+    ok = (
+        (not skipped)
+        and all(bool(c.get("skipped")) or bool(c.get("ok")) for c in chunks.values())
+        and bool(dod.get("ok"))
+        and bool(rollback.get("ok"))
+    )
 
     return {
         "ok": ok,

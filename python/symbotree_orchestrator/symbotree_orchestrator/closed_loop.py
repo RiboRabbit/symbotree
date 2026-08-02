@@ -67,12 +67,16 @@ def check_gate_surface(root: Path) -> dict[str, Any]:
     missing_wf = [p for p in REQUIRED_WORKFLOWS if not (root / p).is_file()]
     missing_docs = [p for p in REQUIRED_DOCS if not (root / p).is_file()]
     script = root / "scripts" / "validate_closed_loop_pipeline.sh"
-    ci = (root / ".github/workflows/ci.yml").read_text(encoding="utf-8") if (
-        root / ".github/workflows/ci.yml"
-    ).is_file() else ""
-    sast = (root / ".github/workflows/sast-scan.yml").read_text(encoding="utf-8") if (
-        root / ".github/workflows/sast-scan.yml"
-    ).is_file() else ""
+    ci = (
+        (root / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        if (root / ".github/workflows/ci.yml").is_file()
+        else ""
+    )
+    sast = (
+        (root / ".github/workflows/sast-scan.yml").read_text(encoding="utf-8")
+        if (root / ".github/workflows/sast-scan.yml").is_file()
+        else ""
+    )
     checks = {
         "ci_fmt": "cargo fmt" in ci or "Format" in ci,
         "ci_clippy": "clippy" in ci,
@@ -80,9 +84,7 @@ def check_gate_surface(root: Path) -> dict[str, Any]:
         "sast_workflow": "sast" in sast.lower() or "SARIF" in sast,
         "validate_script": script.is_file(),
         "dress_rehearsal_doc": not missing_docs,
-        "closed_loop_workflow": (
-            root / ".github/workflows/closed-loop-promote.yml"
-        ).is_file(),
+        "closed_loop_workflow": (root / ".github/workflows/closed-loop-promote.yml").is_file(),
     }
     missing = [name for name, ok in checks.items() if not ok]
     return {
@@ -202,9 +204,7 @@ async def dispatch_closed_loop_cli(
         if apply and force_regression:
             ok = ok and bool(report.get("rolled_back"))
         elif apply:
-            ok = ok and not bool(report.get("rolled_back")) and bool(
-                report.get("pr_artifact_path")
-            )
+            ok = ok and not bool(report.get("rolled_back")) and bool(report.get("pr_artifact_path"))
         else:
             ok = ok and bool(report.get("pr_artifact_path"))
 
@@ -233,12 +233,8 @@ async def verify_closed_loop(root: Path) -> dict[str, Any]:
     apply_task = asyncio.create_task(
         dispatch_closed_loop_cli(root, apply=True, force_regression=False)
     )
-    rb_task = asyncio.create_task(
-        dispatch_closed_loop_cli(root, apply=True, force_regression=True)
-    )
-    gate, dry, apply, rollback = await asyncio.gather(
-        gate_task, dry_task, apply_task, rb_task
-    )
+    rb_task = asyncio.create_task(dispatch_closed_loop_cli(root, apply=True, force_regression=True))
+    gate, dry, apply, rollback = await asyncio.gather(gate_task, dry_task, apply_task, rb_task)
 
     chunks = {
         "gate_surface": {
@@ -266,9 +262,14 @@ async def verify_closed_loop(root: Path) -> dict[str, Any]:
     cli_chunks = (dry, apply, rollback)
     cli_skipped = all(bool(c.get("skipped")) for c in cli_chunks)
     skipped = cli_skipped
-    ok = bool(gate.get("ok")) and (not skipped) and all(
-        bool(c.get("skipped")) or bool(c.get("ok")) for c in chunks.values()
-    ) and bool(dry.get("ok")) and bool(apply.get("ok")) and bool(rollback.get("ok"))
+    ok = (
+        bool(gate.get("ok"))
+        and (not skipped)
+        and all(bool(c.get("skipped")) or bool(c.get("ok")) for c in chunks.values())
+        and bool(dry.get("ok"))
+        and bool(apply.get("ok"))
+        and bool(rollback.get("ok"))
+    )
 
     return {
         "ok": ok,

@@ -10,7 +10,7 @@
 
 ## 1. Verdict
 
-The Symbotree runtime image can host the AUTONOMY-1502 remote MCP/API gateway on Google Cloud Run by binding `symbotreed` to **`0.0.0.0:$PORT`** via a dedicated entrypoint. Free-tier knobs from CLOUD-1601 ADR (D4/D5) are documented in both `gcloud` and Terraform skeletons. **No live GCP deploy, Secret Manager wiring, or Cursor HTTPS pack** is included here (CLOUD-1604..1606).
+The Symbotree runtime image can host the AUTONOMY-1502 remote MCP/API gateway on Google Cloud Run by binding `symbotreed` to **`0.0.0.0:$PORT`** via a dedicated entrypoint. Free-tier knobs from CLOUD-1601 ADR (D4/D5) are documented in both `gcloud` and Terraform skeletons. Secret Manager token injection and `autonomy-edge` are delivered in **CLOUD-1604** (this ticket only established the PORT/entrypoint skeleton).
 
 | Surface | Auth | Notes |
 |---------|------|-------|
@@ -92,7 +92,7 @@ terraform plan \
   -var="image=ghcr.io/<owner>/symbotree:<tag>"
 ```
 
-Probes use `GET /health`. MCP token env/Secret Manager is **not** wired (CLOUD-1604).
+Probes use `GET /health`. MCP token env/Secret Manager + `autonomy-edge` are wired in CLOUD-1604.
 
 ---
 
@@ -112,7 +112,7 @@ No interactive `docker login` in agents. Registry pull credentials for Cloud Run
 Aligned with CLOUD-1601 **D8**:
 
 - Never commit `SYMBOTREE_RPC_TOKEN`, Docker Hub PATs, or GCP keys.
-- Skeleton deploy scripts omit token injection; CLOUD-1604 adds Secret Manager.
+- CLOUD-1604 wires Secret Manager → `SYMBOTREE_RPC_TOKEN` (see that ticket).
 - Docs may name secret **keys**; they must not contain secret **values**.
 
 ---

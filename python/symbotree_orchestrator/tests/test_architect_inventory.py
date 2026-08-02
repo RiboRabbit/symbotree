@@ -104,14 +104,10 @@ def test_verify_architect_inventory_skips_without_binary(monkeypatch):
     async def skipped_bench(_root: Path) -> dict:
         return {"ok": False, "skipped": True, "reason": "no binary"}
 
-    monkeypatch.setattr(
-        architect_inventory, "dispatch_host_parse_inventory", skipped_inventory
-    )
+    monkeypatch.setattr(architect_inventory, "dispatch_host_parse_inventory", skipped_inventory)
     monkeypatch.setattr(architect_inventory, "dispatch_asg_surfaces", skipped_asg)
     monkeypatch.setattr(architect_inventory, "dispatch_sast_surfaces", skipped_sast)
-    monkeypatch.setattr(
-        architect_inventory, "dispatch_benchmark_surfaces", skipped_bench
-    )
+    monkeypatch.setattr(architect_inventory, "dispatch_benchmark_surfaces", skipped_bench)
     result = asyncio.run(verify_architect_inventory(root))
     assert result["structural_ok"] is True
     assert result["ok"] is True

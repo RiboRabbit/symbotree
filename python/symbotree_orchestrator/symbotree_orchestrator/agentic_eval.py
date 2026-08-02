@@ -121,8 +121,7 @@ async def dispatch_bench_suite(root: Path, *, timeout_s: float = 600.0) -> dict[
     combined = stdout + "\n" + stderr
     result["has_markdown_report"] = "# QA-1202 Agentic Evaluation Benchmark Report" in combined
     result["syntax_error_rate_zero"] = (
-        "Syntax Error Rate | 0.00%" in combined
-        or "0% Syntax Error Rate" in combined
+        "Syntax Error Rate | 0.00%" in combined or "0% Syntax Error Rate" in combined
     )
     result["ok"] = (
         bool(result.get("ok"))
@@ -149,10 +148,7 @@ async def dispatch_syntax_gate(root: Path, *, timeout_s: float = 300.0) -> dict[
             }
 
     text = report.read_text(encoding="utf-8", errors="replace")
-    zero = (
-        "| Syntax Error Rate | 0.00%" in text
-        and "PASS — 0% Syntax Error Rate" in text
-    )
+    zero = "| Syntax Error Rate | 0.00%" in text and "PASS — 0% Syntax Error Rate" in text
     pass_rate = "Pass@1 Success Rate | 100.00%" in text
     return {
         "ok": zero and pass_rate,

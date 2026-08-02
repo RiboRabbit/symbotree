@@ -118,7 +118,9 @@ async def _http_over_uds(
         content_length = int(header_map.get("content-length", "0") or "0")
         body_bytes = b""
         if content_length > 0:
-            body_bytes = await asyncio.wait_for(reader.readexactly(content_length), timeout=timeout_s)
+            body_bytes = await asyncio.wait_for(
+                reader.readexactly(content_length), timeout=timeout_s
+            )
         return status, header_map, body_bytes
     finally:
         writer.close()
@@ -182,9 +184,7 @@ async def wait_for_daemon(socket_path: str, token: str, *, timeout_s: float = 30
     while asyncio.get_running_loop().time() < deadline:
         if Path(socket_path).exists():
             try:
-                ping = await rpc_call(
-                    socket_path, token, rpc_id=0, method="ping", timeout_s=2.0
-                )
+                ping = await rpc_call(socket_path, token, rpc_id=0, method="ping", timeout_s=2.0)
                 if ping.get("ok"):
                     return True
             except (OSError, TimeoutError, asyncio.IncompleteReadError):
@@ -196,9 +196,7 @@ async def wait_for_daemon(socket_path: str, token: str, *, timeout_s: float = 30
 async def dispatch_mcp_tools_list(
     socket_path: str, token: str, *, timeout_s: float = 60.0
 ) -> dict[str, Any]:
-    result = await rpc_call(
-        socket_path, token, rpc_id=1, method="tools/list", timeout_s=timeout_s
-    )
+    result = await rpc_call(socket_path, token, rpc_id=1, method="tools/list", timeout_s=timeout_s)
     if not result.get("ok"):
         return result
     tools = ((result.get("response") or {}).get("result") or {}).get("tools") or []
@@ -348,9 +346,7 @@ async def verify_rpc_daemon(
         cache_path = str(tmp_path / "cache.db")
         token = "cli-1102-orchestrator-token"
 
-        cmd = _daemon_command(
-            binary, socket=socket_path, token=token, token_file=token_file
-        )
+        cmd = _daemon_command(binary, socket=socket_path, token=token, token_file=token_file)
         if cmd is None:
             return {
                 "ok": False,
@@ -402,9 +398,7 @@ async def verify_rpc_daemon(
                     timeout_s=timeout_s,
                 )
             )
-            tools_r, query_r, surgery_r = await asyncio.gather(
-                tools_task, query_task, surgery_task
-            )
+            tools_r, query_r, surgery_r = await asyncio.gather(tools_task, query_task, surgery_task)
 
             concurrent_r = await dispatch_concurrent_scans(
                 socket_path,
@@ -414,10 +408,7 @@ async def verify_rpc_daemon(
                 timeout_s=timeout_s,
             )
 
-            ok = all(
-                bool(r.get("ok"))
-                for r in (tools_r, query_r, surgery_r, concurrent_r)
-            )
+            ok = all(bool(r.get("ok")) for r in (tools_r, query_r, surgery_r, concurrent_r))
             return {
                 "ok": ok,
                 "skipped": False,

@@ -1,15 +1,26 @@
-//! Least-privilege MCP tool allowlists for AUTONOMY-1502 remote sessions.
+//! Least-privilege MCP tool allowlists for AUTONOMY-1502 remote sessions
+//! and CLOUD-1604 hosted Cloud Run edge.
 //!
 //! Local UNIX-socket daemons (CLI-1102) expose the full tool catalog by default.
 //! When the authenticated TCP remote gateway is enabled, autonomy sessions
 //! default to a read-only analysis allowlist so Cursor cannot mutate source
 //! or attach probes without an explicit broader grant.
+//!
+//! The hosted public Cloud Run edge uses the stricter `autonomy-edge` preset
+//! (CLOUD-1601 ADR D6 / CLOUD-1604): mutators and closed-loop apply stay off
+//! the public URL (JSON-RPC `-32003`).
 
 use crate::mcp::mcp_tools;
 use std::collections::BTreeSet;
 
 /// Preset name accepted by `--allow-tools autonomy`.
 pub const AUTONOMY_PRESET: &str = "autonomy";
+
+/// Hosted public Cloud Run edge preset (`--allow-tools autonomy-edge`).
+///
+/// Stricter than soak `autonomy`: allows query/SAST + read-only `list_*`
+/// surfaces only. Denies mutators and closed-loop apply on the public edge.
+pub const AUTONOMY_EDGE_PRESET: &str = "autonomy-edge";
 
 /// Preset name that disables filtering (`--allow-tools all`).
 pub const ALL_PRESET: &str = "all";
@@ -35,6 +46,35 @@ pub const AUTONOMY_READONLY_TOOLS: &[&str] = &[
     "list_promote_status",
 ];
 
+/// Hosted Cloud Run edge tools (CLOUD-1601 ADR D6 / CLOUD-1604).
+///
+/// Allows Cursor inspection against the public HTTPS edge. Excludes queue
+/// ingest and closed-loop apply/promote until explicitly approved off-edge.
+pub const AUTONOMY_EDGE_TOOLS: &[&str] = &[
+    "query_ast_node",
+    "run_sast_scan",
+    "list_probe_targets",
+    "list_stale_objects",
+    "list_telemetry_events",
+    "drain_probe_telemetry",
+    "list_heal_queue",
+    "list_promote_status",
+];
+
+/// Tools that must never appear on the public hosted edge allowlist.
+///
+/// Used by unit tests and structural validation; the allowlist itself is
+/// an allow-set (anything not listed is denied with `-32003`).
+pub const EDGE_MUTATOR_DENYLIST: &[&str] = &[
+    "execute_ast_surgery",
+    "attach_bpftime_probes",
+    "detach_bpftime_probes",
+    "inject_usdt_markers",
+    "attach_usdt_probes",
+    "ingest_heal_queue",
+    "run_closed_loop",
+];
+
 /// Optional least-privilege filter applied to `tools/list` and tool dispatch.
 #[derive(Debug, Clone, Default)]
 pub struct ToolAllowlist {
@@ -48,9 +88,14 @@ impl ToolAllowlist {
         Self { allowed: None }
     }
 
-    /// Autonomy read-only preset.
+    /// Autonomy read-only preset (soak / private Actions remote).
     pub fn autonomy() -> Self {
         Self::from_names(AUTONOMY_READONLY_TOOLS.iter().copied())
+    }
+
+    /// Hosted public Cloud Run edge preset (CLOUD-1604).
+    pub fn autonomy_edge() -> Self {
+        Self::from_names(AUTONOMY_EDGE_TOOLS.iter().copied())
     }
 
     pub fn from_names<I, S>(names: I) -> Self
@@ -62,7 +107,7 @@ impl ToolAllowlist {
         Self { allowed: Some(set) }
     }
 
-    /// Parse CLI / env value: `all`, `autonomy`, or comma-separated tool names.
+    /// Parse CLI / env value: `all`, `autonomy`, `autonomy-edge`, or CSV names.
     pub fn parse(spec: &str) -> Result<Self, String> {
         let trimmed = spec.trim();
         if trimmed.is_empty() || trimmed.eq_ignore_ascii_case(ALL_PRESET) {
@@ -70,6 +115,9 @@ impl ToolAllowlist {
         }
         if trimmed.eq_ignore_ascii_case(AUTONOMY_PRESET) {
             return Ok(Self::autonomy());
+        }
+        if trimmed.eq_ignore_ascii_case(AUTONOMY_EDGE_PRESET) {
+            return Ok(Self::autonomy_edge());
         }
         let names: Vec<String> = trimmed
             .split(',')
@@ -144,9 +192,41 @@ mod tests {
     }
 
     #[test]
+    fn autonomy_edge_preset_denies_mutators_and_closed_loop() {
+        let list = ToolAllowlist::autonomy_edge();
+        assert!(list.allows("query_ast_node"));
+        assert!(list.allows("run_sast_scan"));
+        assert!(list.allows("list_heal_queue"));
+        assert!(list.allows("list_promote_status"));
+        assert!(list.allows("list_probe_targets"));
+        assert!(list.allows("list_telemetry_events"));
+        assert!(list.allows("drain_probe_telemetry"));
+        for denied in EDGE_MUTATOR_DENYLIST {
+            assert!(
+                !list.allows(denied),
+                "autonomy-edge must deny mutator/off-edge tool {denied}"
+            );
+        }
+        let names = list.names().unwrap();
+        assert!(names.contains(&"query_ast_node".into()));
+        assert!(names.contains(&"run_sast_scan".into()));
+        assert!(!names.iter().any(|n| n == "execute_ast_surgery"));
+        assert!(!names.iter().any(|n| n == "run_closed_loop"));
+        assert!(!names.iter().any(|n| n == "ingest_heal_queue"));
+        assert!(!names.iter().any(|n| n == "attach_bpftime_probes"));
+        assert!(!names.iter().any(|n| n == "inject_usdt_markers"));
+    }
+
+    #[test]
     fn parse_csv_and_presets() {
         assert!(!ToolAllowlist::parse("all").unwrap().is_restricted());
         assert!(ToolAllowlist::parse("autonomy").unwrap().is_restricted());
+        assert!(ToolAllowlist::parse("autonomy-edge")
+            .unwrap()
+            .is_restricted());
+        let edge = ToolAllowlist::parse("autonomy-edge").unwrap();
+        assert!(edge.allows("query_ast_node"));
+        assert!(!edge.allows("run_closed_loop"));
         let custom = ToolAllowlist::parse("query_ast_node,run_sast_scan").unwrap();
         assert!(custom.allows("query_ast_node"));
         assert!(!custom.allows("list_probe_targets"));

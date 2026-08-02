@@ -160,9 +160,7 @@ async def dispatch_anchor_stream(
         pre = int(payload.get("total_pre_threshold") or 0)
         post = int(payload.get("total_symbols") or 0)
         payload["truncated"] = bool(pre > 0 and post < pre)
-        payload["anchors_retained"] = bool(
-            has_memory_pointer and has_handler and has_risk_check
-        )
+        payload["anchors_retained"] = bool(has_memory_pointer and has_handler and has_risk_check)
     except (json.JSONDecodeError, UnicodeDecodeError):
         payload["stdout"] = stdout.decode("utf-8", "replace")[-4000:]
     return payload

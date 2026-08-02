@@ -186,9 +186,7 @@ async def dispatch_polyglot_corpus(
 
     missing = [lang for lang in POLYGLOT_CORPUS_LANGUAGES if lang not in by_lang]
     undersized = {
-        lang: len(files)
-        for lang, files in by_lang.items()
-        if len(files) < FILES_PER_LANGUAGE
+        lang: len(files) for lang, files in by_lang.items() if len(files) < FILES_PER_LANGUAGE
     }
     if missing or undersized:
         return {
@@ -212,9 +210,7 @@ async def dispatch_polyglot_corpus(
         ]
     )
 
-    per_language = {
-        language: result for language, result in zip(languages, results, strict=True)
-    }
+    per_language = {language: result for language, result in zip(languages, results, strict=True)}
     succeeded = sum(int(result.get("succeeded") or 0) for result in results)
     total = sum(len(by_lang[language]) for language in languages)
     ok = all(result.get("ok") for result in results) and succeeded == total
