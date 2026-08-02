@@ -400,6 +400,110 @@ fn print_endpoints_includes_listen() {
     assert!(parsed["rpc_path"].as_str().unwrap() == "/rpc");
 }
 
+/// CLOUD-1603: Cloud Run injects `PORT`; daemon binds `0.0.0.0:$PORT` with
+/// AUTONOMY-1502 auth contract intact (/health open, /mcp/tools+/rpc gated).
+#[test]
+fn cloud_run_port_env_binds_and_gates_mcp() {
+    let dir = TempDir::new().expect("tempdir");
+    let socket = dir.path().join("symbotree.sock");
+    let token_file = dir.path().join("symbotree.token");
+    let token = "cloud-1603-port-token".to_string();
+    std::fs::write(&token_file, format!("{token}\n")).unwrap();
+    let probe = free_listen_addr();
+    let port = probe.port();
+
+    let bin = cargo_bin("symbotreed");
+    let mut child = StdCommand::new(&bin)
+        .args([
+            "--socket",
+            socket.to_str().unwrap(),
+            "--token",
+            &token,
+            "--token-file",
+            token_file.to_str().unwrap(),
+            "--allow-tools",
+            "autonomy",
+        ])
+        .env("PORT", port.to_string())
+        // Ensure SYMBOTREE_LISTEN does not shadow the Cloud Run PORT path.
+        .env_remove("SYMBOTREE_LISTEN")
+        .current_dir(workspace_root())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn symbotreed with PORT");
+
+    let listen = SocketAddr::from(([127, 0, 0, 1], port));
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let ready = loop {
+        if let Ok(mut stream) = TcpStream::connect(listen) {
+            let (status, _) = http_get(&mut stream, "/health", None);
+            if status == 200 {
+                break true;
+            }
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => panic!("symbotreed exited early: {status}"),
+            Ok(None) => {}
+            Err(err) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("failed to poll symbotreed: {err}");
+            }
+        }
+        if Instant::now() >= deadline {
+            break false;
+        }
+        thread::sleep(Duration::from_millis(50));
+    };
+    if !ready {
+        let _ = child.kill();
+        let _ = child.wait();
+        panic!("timed out waiting for PORT-bound gateway on {listen}");
+    }
+
+    // /health unauthenticated.
+    {
+        let mut stream = TcpStream::connect(listen).unwrap();
+        let (status, body) = http_get(&mut stream, "/health", None);
+        assert_eq!(status, 200);
+        let parsed: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(parsed["ok"], true);
+        assert_eq!(parsed["remote_gateway"], true);
+    }
+    // /mcp/tools token-gated.
+    {
+        let mut stream = TcpStream::connect(listen).unwrap();
+        let (status, _) = http_get(&mut stream, "/mcp/tools", None);
+        assert_eq!(status, 401);
+        let mut stream = TcpStream::connect(listen).unwrap();
+        let (status, body) = http_get(&mut stream, "/mcp/tools", Some(&token));
+        assert_eq!(status, 200, "body={body}");
+    }
+    // /rpc token-gated.
+    {
+        let (status, _) = rpc_call(
+            listen,
+            None,
+            1,
+            "tools/list",
+            json!({}),
+        );
+        assert_eq!(status, 401);
+        let (status, body) = rpc_call(
+            listen,
+            Some(&token),
+            2,
+            "tools/list",
+            json!({}),
+        );
+        assert_eq!(status, 200, "body={body}");
+    }
+
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 #[test]
 fn no_unauthenticated_tool_surface() {
     // Guardrail: even /mcp/tools and /rpc refuse anonymous callers.

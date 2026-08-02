@@ -36,6 +36,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY --from=builder /src/target/release/symbotree /usr/local/bin/symbotree
 COPY --from=builder /src/target/release/symbotreed /usr/local/bin/symbotreed
+# CLOUD-1603: Cloud Run MCP edge entrypoint (binds 0.0.0.0:$PORT).
+# Default ENTRYPOINT remains `symbotree` for CI-1004 / soak overrides;
+# Cloud Run sets command to cloud_run_entrypoint.sh (see deploy/cloud-run/).
+COPY scripts/cloud_run_entrypoint.sh /usr/local/bin/cloud_run_entrypoint.sh
+RUN chmod 0755 /usr/local/bin/cloud_run_entrypoint.sh
 
 USER symbotree
 WORKDIR /work
@@ -44,4 +49,6 @@ CMD ["--help"]
 
 LABEL org.opencontainers.image.title="Symbotree" \
       org.opencontainers.image.description="Neuro-symbolic AST platform (Stage 3 self-hosted runtime)" \
-      org.opencontainers.image.source="https://github.com/RiboRabbit/symbotree"
+      org.opencontainers.image.source="https://github.com/RiboRabbit/symbotree" \
+      org.symbotree.cloud-run.entrypoint="cloud_run_entrypoint.sh" \
+      org.symbotree.cloud-run.health="/health"

@@ -234,6 +234,8 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
     "CLOUD-1603": [
         "Package symbotreed Cloud Run entrypoint on 0.0.0.0:$PORT with /health + token-gated /mcp/tools+/rpc",
         "Ship gcloud/Terraform service skeleton with free-tier knobs (min-instances=0, concurrency, timeout)",
+        "Prefer GHCR image pull; document under docs/project-files/06-cloud-hosted/ aligned with CLOUD-1601 ADR",
+        "Fan entrypoint/$PORT/health + Terraform/gcloud skeleton checks via async LangGraph cloud_run_service without blocking the event loop",
     ],
     "CLOUD-1604": [
         "Wire Secret Manager / env MCP token injection and hosted edge allowlist denying mutators",

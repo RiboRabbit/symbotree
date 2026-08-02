@@ -39,7 +39,9 @@ def test_catalog_loads_phases():
     assert catalog.get("CLOUD-1601").status == "implemented"
     assert catalog.get("CLOUD-1602") is not None
     assert catalog.get("CLOUD-1602").status == "implemented"
+    assert catalog.get("CLOUD-1603") is not None
+    assert catalog.get("CLOUD-1603").status == "implemented"
     nxt = catalog.next_open()
     assert nxt is not None
-    assert nxt.id == "CLOUD-1603"
+    assert nxt.id == "CLOUD-1604"
     assert nxt.status == "pending"

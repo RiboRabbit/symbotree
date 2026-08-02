@@ -10,6 +10,10 @@
 //! (`--listen HOST:PORT`) with a least-privilege autonomy tool allowlist so
 //! Cursor can reach soak deployments without unauthenticated public exposure.
 //!
+//! CLOUD-1603 maps the Cloud Run `PORT` env to `0.0.0.0:$PORT` when neither
+//! `--listen` nor `SYMBOTREE_LISTEN` is set, so the same image can serve the
+//! hosted Cursor MCP edge without reworking allowlist semantics.
+//!
 //! INSTRUMENT-601 embeds the bpftime userspace probe engine in
 //! [`DaemonState::probes`] so agents can attach selective high-risk AST
 //! probes without root / kernel uprobes.
@@ -47,5 +51,8 @@ pub use platform::{
     ListPromoteStatusRequest, ListStaleObjectsRequest, ListTelemetryEventsRequest, PlatformError,
     QueryAstNodeRequest, RunClosedLoopRequest, RunSastScanRequest, TraceObjectStalenessRequest,
 };
-pub use server::{default_socket_path, parse_listen_addr, serve_unix, DaemonConfig, DaemonState};
+pub use server::{
+    default_socket_path, listen_spec_from_port, listen_spec_from_port_env, parse_listen_addr,
+    serve_unix, DaemonConfig, DaemonState,
+};
 pub use symbotree_instrument::ProbeManager;
