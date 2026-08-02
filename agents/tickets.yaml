@@ -1260,7 +1260,8 @@ phases:
           Prior PARSER/CACHE/STREAM/ENGINE/DECODER/CLI/QA/INSTRUMENT/OBS/
           CI-1003/SECURITY-801..802/QUANT-901..904 invariants preserved
           (additive APIs only). cargo fmt --check / clippy --workspace
-          --all-targets -D warnings / test --workspace required to pass.
+          --all-targets -D warnings / test --workspace, and orchestrator
+          pytest for the new node all pass.
       - id: BOOTSTRAP-702
         title: Stage 2 Self-Optimization (PGO & Pareto Balancing)
         epic: BOOTSTRAP-700
