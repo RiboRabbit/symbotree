@@ -163,7 +163,8 @@ def check_terraform_skeleton(root: Path) -> dict[str, Any]:
         "health_probe": "/health" in text,
         "entrypoint": "cloud_run_entrypoint" in text,
         "ghcr_prefer": "ghcr.io" in text,
-        "no_secret_manager_yet": "CLOUD-1604" in text or "Secret Manager" in text,
+        # CLOUD-1604 wires Secret Manager; CLOUD-1603 only required a forward ref.
+        "secret_manager_refs": "CLOUD-1604" in text or "Secret Manager" in text,
     }
     missing = [
         name

@@ -14,6 +14,10 @@
 //! `--listen` nor `SYMBOTREE_LISTEN` is set, so the same image can serve the
 //! hosted Cursor MCP edge without reworking allowlist semantics.
 //!
+//! CLOUD-1604 adds the `autonomy-edge` allowlist preset (stricter than soak
+//! `autonomy`) and documents Secret Manager → `SYMBOTREE_RPC_TOKEN` injection
+//! for the public Cloud Run URL.
+//!
 //! INSTRUMENT-601 embeds the bpftime userspace probe engine in
 //! [`DaemonState::probes`] so agents can attach selective high-risk AST
 //! probes without root / kernel uprobes.
@@ -37,7 +41,10 @@ pub mod mcp;
 pub mod platform;
 pub mod server;
 
-pub use allowlist::{ToolAllowlist, ALL_PRESET, AUTONOMY_PRESET, AUTONOMY_READONLY_TOOLS};
+pub use allowlist::{
+    ToolAllowlist, ALL_PRESET, AUTONOMY_EDGE_PRESET, AUTONOMY_EDGE_TOOLS, AUTONOMY_PRESET,
+    AUTONOMY_READONLY_TOOLS, EDGE_MUTATOR_DENYLIST,
+};
 pub use auth::{generate_token, resolve_token, AuthError, AuthToken};
 pub use mcp::{mcp_tools, McpTool, MCP_PROTOCOL_VERSION};
 pub use platform::{

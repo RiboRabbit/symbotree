@@ -39,8 +39,8 @@ def test_catalog_empty_and_next_open_none():
     assert result["next_open"] is None  # EPIC-000 subset has no open work
     assert result["active"] == []
     assert result["summary"]["implemented"] == result["summary"]["total"] == 47
-    # Full catalog: Cloud Run service done → next open is CLOUD-1604.
-    assert result.get("catalog_next_open") == "CLOUD-1604"
+    # Full catalog: secrets/edge done → next open is CLOUD-1605.
+    assert result.get("catalog_next_open") == "CLOUD-1605"
 
 
 def test_critical_invariant_paths_present():

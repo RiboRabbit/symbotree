@@ -1717,19 +1717,41 @@ phases:
         title: Secrets, Auth Hardening & Edge Allowlist
         epic: CLOUD-1600
         priority: 57
-        status: pending
+        status: implemented
         paths:
           [
-            crates/symbotree-daemon/,
-            docs/project-files/06-cloud-hosted/,
-            scripts/,
+            crates/symbotree-daemon/src/allowlist.rs,
+            crates/symbotree-daemon/tests/remote_mcp.rs,
+            scripts/cloud_run_entrypoint.sh,
+            scripts/validate_secrets_edge.sh,
+            deploy/cloud-run/gcloud_deploy.sh,
+            deploy/cloud-run/terraform/,
+            docs/project-files/06-cloud-hosted/CLOUD-1604-secrets-edge-allowlist.md,
+            docs/project-files/06-cloud-hosted/CLOUD-1601-hosted-mcp-adr.md,
+            docs/project-files/06-cloud-hosted/CLOUD-1600-dockerhub-cloud-run-cursor-mcp.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/secrets_edge.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_secrets_edge.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          MCP bearer token via Secret Manager / env injection; document
-          rotation. Hosted edge allowlist (autonomy-edge) keeps mutators
-          (execute_ast_surgery, probe attach/USDT inject) denied on the
-          public Cloud Run URL; closed-loop apply remains gated/off-edge
-          until explicitly approved. No plaintext secrets in repo.
+          Implemented CLOUD-1604 secrets/auth hardening for the hosted
+          Cursor MCP edge: MCP bearer injected via Secret Manager →
+          SYMBOTREE_RPC_TOKEN (gcloud --set-secrets + Terraform
+          secret_key_ref; secret id symbotree-mcp-rpc-token; never
+          plaintext in repo). Hosted default allowlist autonomy-edge
+          allows query_ast_node / run_sast_scan / read-only list_* and
+          denies execute_ast_surgery, probe attach/detach, USDT inject,
+          ingest_heal_queue, and run_closed_loop on the public URL
+          (JSON-RPC -32003). Token rotation runbook documents keys/names
+          only. Docs at CLOUD-1604-secrets-edge-allowlist.md aligned with
+          CLOUD-1601 ADR D6/D7/D8. LangGraph secrets_edge async node fans
+          autonomy-edge / Secret Manager wiring / rotation-runbook /
+          secret-hygiene checks without GCP credentials. No Cursor HTTPS
+          pack or live dress rehearsal. Prior EPIC-000 + AUTONOMY-1501..1506
+          + CLOUD-1601..1603 invariants preserved (no CLOUD-1605+ feature
+          work).
         depends_on: [CLOUD-1603]
       - id: CLOUD-1605
         title: Cursor Connectivity Pack (HTTPS MCP Bridge + Docs)

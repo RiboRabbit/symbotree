@@ -76,6 +76,7 @@ from symbotree_orchestrator.remote_mcp import verify_remote_mcp
 from symbotree_orchestrator.ring_buffer_telemetry import verify_ring_buffer_telemetry
 from symbotree_orchestrator.rpc_daemon import verify_rpc_daemon
 from symbotree_orchestrator.sast_scan import verify_sast_scan
+from symbotree_orchestrator.secrets_edge import verify_secrets_edge
 from symbotree_orchestrator.self_heal import verify_self_heal
 from symbotree_orchestrator.self_host import verify_self_host
 from symbotree_orchestrator.self_optimize import verify_self_optimize
@@ -273,6 +274,10 @@ MULTI_REGISTRY_TICKETS = {"CLOUD-1602"}
 #: Tickets whose apply-mode execution should fan CLOUD-1603 Cloud Run
 #: entrypoint/$PORT/health + Terraform/gcloud skeleton checks concurrently.
 CLOUD_RUN_SERVICE_TICKETS = {"CLOUD-1603"}
+
+#: Tickets whose apply-mode execution should fan CLOUD-1604 Secret Manager
+#: wiring + autonomy-edge allowlist / mutator denylist checks concurrently.
+SECRETS_EDGE_TICKETS = {"CLOUD-1604"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -2207,6 +2212,45 @@ async def cloud_run_service_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def secrets_edge_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan CLOUD-1604 Secret Manager + autonomy-edge checks asynchronously.
+
+    Apply-mode verification fans autonomy-edge preset / mutator denylist,
+    Secret Manager wiring in gcloud+Terraform, rotation runbook docs, and
+    secret hygiene without blocking the LangGraph event loop. Never requires
+    GCP credentials and never reads secret values.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in SECRETS_EDGE_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped secrets/edge verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_secrets_edge(root)
+    execution = dict(state.get("execution") or {})
+    execution["secrets_edge"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Secrets/edge {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"allowlist={result.get('allowlist')} "
+                f"secret_id={result.get('secret_id')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -2305,6 +2349,7 @@ def build_orchestrator_graph():
     graph.add_node("hosted_mcp", hosted_mcp_node)
     graph.add_node("multi_registry", multi_registry_node)
     graph.add_node("cloud_run_service", cloud_run_service_node)
+    graph.add_node("secrets_edge", secrets_edge_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2363,7 +2408,8 @@ def build_orchestrator_graph():
     graph.add_edge("closed_loop", "hosted_mcp")
     graph.add_edge("hosted_mcp", "multi_registry")
     graph.add_edge("multi_registry", "cloud_run_service")
-    graph.add_edge("cloud_run_service", "verify_ticket")
+    graph.add_edge("cloud_run_service", "secrets_edge")
+    graph.add_edge("secrets_edge", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2423,7 +2469,7 @@ def run_orchestrator(
     `architect_inventory`, AUTONOMY-1503; `heal_queue`, AUTONOMY-1504;
     `self_heal`, AUTONOMY-1505; `closed_loop`, AUTONOMY-1506;
     `hosted_mcp`, CLOUD-1601; `multi_registry`, CLOUD-1602;
-    `cloud_run_service`, CLOUD-1603;
+    `cloud_run_service`, CLOUD-1603; `secrets_edge`, CLOUD-1604;
     `catalog_closure`, EPIC-000 empty-catalog
     regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the
