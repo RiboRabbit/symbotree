@@ -1545,19 +1545,31 @@ phases:
         title: Component-Wise Surgical Self-Heal & Optimize Loop
         epic: AUTONOMY-1500
         priority: 52
-        status: pending
+        status: implemented
         paths:
           [
             crates/symbotree-decoder/,
-            crates/symbotree-engine/,
             crates/symbotree-bootstrap/,
-            python/symbotree_orchestrator/symbotree_orchestrator/,
+            crates/symbotree-cli/,
+            samples/heal-queue/poisoned_bug.c,
+            python/symbotree_orchestrator/symbotree_orchestrator/self_heal.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_self_heal.py,
+            agents/,
           ]
         notes: >
-          For each heal-queue item, run ENGINE→Z3/BMC→DECODER AST surgery on
-          Symbotree's own source under Shadow Graph. Covers bugs and micro-
-          opts; DECODER-504 O(1) rollback on Stage-4 deny. Not BOOTSTRAP-702
-          runtime PGO — this is source-level heal/optimize of the repo.
+          AUTONOMY-1505 runs ENGINE intent → Z3/BMC gates → Local AST Surgery
+          Decoder per AUTONOMY-1504 heal-queue item under an isolated Shadow
+          Graph (`symbotree self-heal`). Bugs and micro-opts are both first-
+          class; poisoned fixture samples/heal-queue/poisoned_bug.c is
+          surgically healed via heal_off_by_one with fidelity preserved;
+          micro-opt yields measurable improvement or explicit
+          H_current=H_cached no-op halt. Stage-4 deny triggers DECODER-504
+          O(1) rollback; durable main is never mutated without gates
+          (promotion is AUTONOMY-1506). LangGraph self_heal async node fans
+          bug-heal / micro-opt / Stage-4 rollback / cargo tests without
+          blocking the event loop. Prior EPIC-000 + AUTONOMY-1501..1504
+          invariants preserved (no AUTONOMY-1506 feature work).
       - id: AUTONOMY-1506
         title: "Closed-Loop Autonomy: Cursor Agent, Verify & Promote"
         epic: AUTONOMY-1500

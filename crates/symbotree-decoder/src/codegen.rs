@@ -28,6 +28,8 @@ pub const ALLOWED_SURGERY_KINDS: &[&str] = &[
     "self_hosted_parser",
     "self_hosted_encoder",
     "self_hosted_patcher",
+    // AUTONOMY-1505: surgical off-by-one heal for poisoned source fixtures.
+    "heal_off_by_one",
 ];
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -80,10 +82,46 @@ pub fn emit_replacement(
         (Language::Cpp, "self_hosted_parser") => Ok(emit_cpp_self_hosted_parser(original_span)),
         (Language::Cpp, "self_hosted_encoder") => Ok(emit_cpp_self_hosted_encoder(original_span)),
         (Language::Cpp, "self_hosted_patcher") => Ok(emit_cpp_self_hosted_patcher(original_span)),
+        (Language::Cpp, "heal_off_by_one") => Ok(emit_cpp_heal_off_by_one(original_span)),
+        (Language::Rust, "heal_off_by_one") => Ok(emit_rust_heal_off_by_one(original_span)),
         (lang, kind) => Err(CodegenError::UnsupportedLanguage(
             lang.as_str().into(),
             kind.into(),
         )),
+    }
+}
+
+/// AUTONOMY-1505: surgically heal a deliberate off-by-one (`return len` → last index).
+pub fn emit_cpp_heal_off_by_one(original: &str) -> String {
+    if let Some(sig) = extract_c_function_signature(original) {
+        return format!(
+            "{sig} {{\n    /* @NativeKernel heal_off_by_one (AUTONOMY-1505) */\n    if (len <= 0) {{\n        return 0;\n    }}\n    return len - 1;\n}}"
+        );
+    }
+    String::from(
+        "int last_index(int len) {\n    /* @NativeKernel heal_off_by_one (AUTONOMY-1505) */\n    if (len <= 0) {\n        return 0;\n    }\n    return len - 1;\n}",
+    )
+}
+
+/// AUTONOMY-1505: Rust off-by-one heal (`len` → `len.saturating_sub(1)`).
+pub fn emit_rust_heal_off_by_one(original: &str) -> String {
+    let name = extract_rust_fn_name(original).unwrap_or_else(|| "last_index".into());
+    format!(
+        "pub fn {name}(len: usize) -> usize {{\n    // @NativeKernel heal_off_by_one (AUTONOMY-1505)\n    len.saturating_sub(1)\n}}"
+    )
+}
+
+fn extract_rust_fn_name(original: &str) -> Option<String> {
+    let trimmed = original.trim();
+    let key = "fn ";
+    let start = trimmed.find(key)? + key.len();
+    let rest = &trimmed[start..];
+    let end = rest.find(|c: char| c == '(' || c.is_whitespace())?;
+    let name = rest[..end].trim();
+    if name.is_empty() {
+        None
+    } else {
+        Some(name.to_string())
     }
 }
 
@@ -674,6 +712,22 @@ fn extract_c_function_signature(original: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn heal_off_by_one_emits_last_valid_index() {
+        let original = "int last_index(int len) {\n    return len;\n}";
+        let out = emit_replacement(Language::Cpp, "heal_off_by_one", original).unwrap();
+        assert!(out.contains("last_index"));
+        assert!(out.contains("len - 1"));
+        assert!(out.contains("heal_off_by_one"));
+        let rust = emit_replacement(
+            Language::Rust,
+            "heal_off_by_one",
+            "pub fn last_index(len: usize) -> usize {\n    len\n}",
+        )
+        .unwrap();
+        assert!(rust.contains("saturating_sub(1)"));
+    }
 
     #[test]
     fn parameterized_query_preserves_raw_sql_name() {

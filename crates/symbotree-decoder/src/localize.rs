@@ -55,6 +55,7 @@ pub fn find_named_subtree<'a>(root: &'a AstNode, source: &str, name: &str) -> Op
         &[
             "function_definition",
             "function_declaration",
+            "function_item",
             "method_declaration",
             "method_definition",
         ],

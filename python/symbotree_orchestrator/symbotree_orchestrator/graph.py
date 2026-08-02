@@ -48,6 +48,7 @@ from symbotree_orchestrator.fidelity_surgery import (
 )
 from symbotree_orchestrator.heal_queue import verify_heal_queue
 from symbotree_orchestrator.host_parse import verify_host_parse
+from symbotree_orchestrator.self_heal import verify_self_heal
 from symbotree_orchestrator.intent_route import (
     INTENT_FIXTURE_FILES,
     intent_files_concurrently,
@@ -248,6 +249,10 @@ ARCHITECT_INVENTORY_TICKETS = {"AUTONOMY-1503"}
 #: Tickets whose apply-mode execution should fan AUTONOMY-1504 durable
 #: self-heal queue ingest / query checks concurrently.
 HEAL_QUEUE_TICKETS = {"AUTONOMY-1504"}
+
+#: Tickets whose apply-mode execution should fan AUTONOMY-1505 surgical
+#: self-heal / optimize Shadow Graph checks concurrently.
+SELF_HEAL_TICKETS = {"AUTONOMY-1505"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -1990,6 +1995,45 @@ async def heal_queue_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def self_heal_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan AUTONOMY-1505 surgical self-heal / optimize asynchronously.
+
+    Apply-mode verification fans poisoned-bug Shadow Graph surgery / micro-opt
+    (measurable improvement or H_current=H_cached halt) / Stage-4 O(1) rollback
+    without blocking the LangGraph event loop. Never mutates main without gates.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in SELF_HEAL_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped self-heal verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_self_heal(root)
+    execution = dict(state.get("execution") or {})
+    execution["self_heal"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Self-heal {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"healed={result.get('healed')} "
+                f"optimized={result.get('optimized')} "
+                f"rolled_back={result.get('rolled_back')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -2083,6 +2127,7 @@ def build_orchestrator_graph():
     graph.add_node("remote_mcp", remote_mcp_node)
     graph.add_node("architect_inventory", architect_inventory_node)
     graph.add_node("heal_queue", heal_queue_node)
+    graph.add_node("self_heal", self_heal_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2136,7 +2181,8 @@ def build_orchestrator_graph():
     graph.add_edge("soak_runtime", "remote_mcp")
     graph.add_edge("remote_mcp", "architect_inventory")
     graph.add_edge("architect_inventory", "heal_queue")
-    graph.add_edge("heal_queue", "verify_ticket")
+    graph.add_edge("heal_queue", "self_heal")
+    graph.add_edge("self_heal", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2194,6 +2240,7 @@ def run_orchestrator(
     `self_host`, BOOTSTRAP-703; `release_artifacts`, CI-1004;
     `soak_runtime`, AUTONOMY-1501; `remote_mcp`, AUTONOMY-1502;
     `architect_inventory`, AUTONOMY-1503; `heal_queue`, AUTONOMY-1504;
+    `self_heal`, AUTONOMY-1505;
     `catalog_closure`, EPIC-000 empty-catalog regression) that await
     subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the
