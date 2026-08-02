@@ -2051,15 +2051,45 @@ phases:
         title: Pre-Release Cut v0.0.1-rc3
         epic: SELFOPT-1700
         priority: 65
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/07-selfopt/,
+            docs/project-files/07-selfopt/SELFOPT-1706-pre-release-cut-rc3.md,
+            docs/project-files/07-selfopt/SELFOPT-1706-agent-prompt-pack.md,
+            docs/project-files/07-selfopt/SELFOPT-1700-cursor-platform-self-optimize.md,
+            deploy/private-plane/rc3-cut.manifest.json,
+            scripts/smoke_rc3_cut.py,
+            scripts/validate_rc3_cut.sh,
+            scripts/package_release.sh,
+            scripts/validate_release_pipeline.sh,
+            deploy/cloud-run/gcloud_deploy.sh,
             .github/workflows/release.yml,
+            python/symbotree_orchestrator/symbotree_orchestrator/rc3_cut.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_rc3_cut.py,
             agents/tickets.yaml,
           ]
         notes: >
-          After iteration merges, cut v0.0.1-rc3 via CI-1004. Optional
-          Cloud Run edge redeploy remains autonomy-edge. Mark epic
-          complete when DoD met.
+          Implemented SELFOPT-1706 pre-release cut v0.0.1-rc3 pack.
+          Documented/scripted CI-1004 release.yml cut path (tag
+          v0.0.1-rc3 → GitHub Release prerelease + GHCR; omit :latest for
+          pre-release). Release lineage notes: rc1 = initial runtime;
+          rc2 = dress-rehearsal fixture; rc3 = first Cursor-driven heal
+          iteration release. Optional Cloud Run edge redeploy via
+          gcloud_deploy.sh remains autonomy-edge (secret id
+          symbotree-mcp-rpc-token → SYMBOTREE_RPC_TOKEN; never
+          SYMBOTREE_ALLOW_TOOLS=all). Shipped Cursor-operator prompt pack
+          plus machine-readable contracts at
+          deploy/private-plane/rc3-cut.manifest.json. Structural dry-run
+          (smoke_rc3_cut.py --dry-run + validate_rc3_cut.sh) passes without
+          a live tag push or private host; optional --with-release runs
+          TAG=v0.0.1-rc3 validate_release_pipeline.sh. Catalog marks
+          SELFOPT-1700 complete — no pending SELFOPT tickets remain
+          (next-open none). Private plane remains mutation/heal surface;
+          public Cloud Run stays autonomy-edge. LangGraph rc3_cut async
+          node fans rc3 cut docs / release.yml contracts / package-validate
+          / catalog-closure / dry-run validate checks. Prior EPIC-000 +
+          AUTONOMY-1501..1506 + CLOUD-1601..1606 + SELFOPT-1701..1705
+          invariants preserved (no post-1706 feature work).
         depends_on: [SELFOPT-1705]

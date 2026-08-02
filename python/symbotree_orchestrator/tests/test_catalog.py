@@ -47,7 +47,7 @@ def test_catalog_loads_phases():
     assert catalog.get("CLOUD-1605").status == "implemented"
     assert catalog.get("CLOUD-1606") is not None
     assert catalog.get("CLOUD-1606").status == "implemented"
-    # SELFOPT-1705 complete → next open is SELFOPT-1706 (rc3 cut).
+    # SELFOPT-1706 complete → SELFOPT-1700 closed; no pending SELFOPT tickets.
     assert catalog.get("SELFOPT-1701") is not None
     assert catalog.get("SELFOPT-1701").status == "implemented"
     assert catalog.get("SELFOPT-1702") is not None
@@ -58,7 +58,7 @@ def test_catalog_loads_phases():
     assert catalog.get("SELFOPT-1704").status == "implemented"
     assert catalog.get("SELFOPT-1705") is not None
     assert catalog.get("SELFOPT-1705").status == "implemented"
+    assert catalog.get("SELFOPT-1706") is not None
+    assert catalog.get("SELFOPT-1706").status == "implemented"
     nxt = catalog.next_open()
-    assert nxt is not None
-    assert nxt.id == "SELFOPT-1706"
-    assert nxt.status == "pending"
+    assert nxt is None

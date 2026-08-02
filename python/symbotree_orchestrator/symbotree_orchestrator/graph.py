@@ -77,6 +77,7 @@ from symbotree_orchestrator.quant_module import verify_quant_module
 from symbotree_orchestrator.quant_risk_gate import verify_quant_risk_gate
 from symbotree_orchestrator.quant_translate import verify_quant_translate
 from symbotree_orchestrator.rank_stream import RANK_FIXTURE_FILES, rank_files_concurrently
+from symbotree_orchestrator.rc3_cut import verify_rc3_cut
 from symbotree_orchestrator.release_artifacts import verify_release_artifacts
 from symbotree_orchestrator.remote_mcp import verify_remote_mcp
 from symbotree_orchestrator.ring_buffer_telemetry import verify_ring_buffer_telemetry
@@ -313,6 +314,10 @@ FULL_HEAL_ITERATION_TICKETS = {"SELFOPT-1704"}
 #: Tickets whose apply-mode execution should fan SELFOPT-1705 gate evidence
 #: / CI workflow / OVERSEER-hook / promote-discipline / validate checks.
 GATE_EVIDENCE_PROMOTE_TICKETS = {"SELFOPT-1705"}
+
+#: Tickets whose apply-mode execution should fan SELFOPT-1706 rc3 cut
+#: / release.yml / package-validate / catalog-closure / edge redeploy checks.
+RC3_CUT_TICKETS = {"SELFOPT-1706"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -2466,6 +2471,50 @@ async def gate_evidence_promote_node(state: OrchestratorState) -> dict[str, Any]
     }
 
 
+async def rc3_cut_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan SELFOPT-1706 rc3 cut / catalog-closure checks asynchronously.
+
+    Apply-mode verification fans rc3 cut docs / agent prompt pack, release.yml
+    + package-validate + lineage contracts, catalog-closure (no pending
+    SELFOPT) + autonomy-edge redeploy notes, and the offline validate/--dry-run
+    mock without blocking the LangGraph event loop. Never requires a live tag
+    push or private host and never widens public Cloud Run.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in RC3_CUT_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped rc3 cut verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_rc3_cut(root)
+    execution = dict(state.get("execution") or {})
+    execution["rc3_cut"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"RC3 cut {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"mode={result.get('cut_mode')} "
+                f"tag={result.get('release_tag')} "
+                f"edge={result.get('public_edge_allow_tools')} "
+                f"epic={result.get('catalog_epic_complete')} "
+                f"next_open={result.get('catalog_next_open')} "
+                f"widens_edge={result.get('widens_public_cloud_run')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -2572,6 +2621,7 @@ def build_orchestrator_graph():
     graph.add_node("mcp_gap_bridge", mcp_gap_bridge_node)
     graph.add_node("full_heal_iteration", full_heal_iteration_node)
     graph.add_node("gate_evidence_promote", gate_evidence_promote_node)
+    graph.add_node("rc3_cut", rc3_cut_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2638,7 +2688,8 @@ def build_orchestrator_graph():
     graph.add_edge("source_mount", "mcp_gap_bridge")
     graph.add_edge("mcp_gap_bridge", "full_heal_iteration")
     graph.add_edge("full_heal_iteration", "gate_evidence_promote")
-    graph.add_edge("gate_evidence_promote", "verify_ticket")
+    graph.add_edge("gate_evidence_promote", "rc3_cut")
+    graph.add_edge("rc3_cut", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2702,7 +2753,7 @@ def run_orchestrator(
     `cursor_https_pack`, CLOUD-1605; `live_dress_rehearsal`, CLOUD-1606;
     `private_mcp_plane`, SELFOPT-1701; `source_mount`, SELFOPT-1702;
     `mcp_gap_bridge`, SELFOPT-1703; `full_heal_iteration`, SELFOPT-1704;
-    `gate_evidence_promote`, SELFOPT-1705;
+    `gate_evidence_promote`, SELFOPT-1705; `rc3_cut`, SELFOPT-1706;
     `catalog_closure`, EPIC-000 empty-catalog
     regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the

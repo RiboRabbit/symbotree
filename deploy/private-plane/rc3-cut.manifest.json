@@ -1,0 +1,88 @@
+{
+  "ticket": "SELFOPT-1706",
+  "description": "Pre-release cut v0.0.1-rc3 via CI-1004 release.yml after SELFOPT-1701..1705 merges. Structural dry-run/validate when live tag push absent. Optional Cloud Run edge redeploy remains autonomy-edge. Catalog marks SELFOPT-1700 complete with no pending SELFOPT tickets.",
+  "cut_mode": "cursor_operator_prompt_pack",
+  "mcp_surface_growth": "none",
+  "release_tag": "v0.0.1-rc3",
+  "release_lineage": {
+    "v0.0.1-rc1": "initial runtime",
+    "v0.0.1-rc2": "dress-rehearsal fixture",
+    "v0.0.1-rc3": "first Cursor-driven heal iteration release"
+  },
+  "ci_1004": {
+    "workflow": ".github/workflows/release.yml",
+    "package_script": "scripts/package_release.sh",
+    "validate_script": "scripts/validate_release_pipeline.sh",
+    "prerelease": true,
+    "omit_latest_for_prerelease": true
+  },
+  "structural_dry_run": {
+    "smoke": "scripts/smoke_rc3_cut.py",
+    "validate": "scripts/validate_rc3_cut.sh",
+    "requires_live_tag_push": false,
+    "requires_live_private_host": false
+  },
+  "optional_cloud_run_redeploy": {
+    "enabled": true,
+    "script": "deploy/cloud-run/gcloud_deploy.sh",
+    "allow_tools": "autonomy-edge",
+    "secret_id": "symbotree-mcp-rpc-token",
+    "secret_env": "SYMBOTREE_RPC_TOKEN",
+    "url": "https://symbotreed-mcp-54204228771.us-central1.run.app",
+    "never_set_all": true,
+    "widens_allowlist": false
+  },
+  "catalog_closure": {
+    "epic": "SELFOPT-1700",
+    "mark_ticket_implemented": "SELFOPT-1706",
+    "pending_selfopt_tickets_remain": false,
+    "next_open": null
+  },
+  "cut_steps": [
+    {
+      "order": 1,
+      "role": "structural dry-run smoke + validate",
+      "commands": [
+        "python3 scripts/smoke_rc3_cut.py --dry-run",
+        "bash scripts/validate_rc3_cut.sh"
+      ]
+    },
+    {
+      "order": 2,
+      "role": "optional local package dry-run (no tag push)",
+      "commands": [
+        "TAG=v0.0.1-rc3 bash scripts/validate_release_pipeline.sh"
+      ],
+      "optional": true
+    },
+    {
+      "order": 3,
+      "role": "live tag cut when operator ready",
+      "commands": [
+        "git tag -a v0.0.1-rc3 -m \"Symbotree v0.0.1-rc3\"",
+        "git push origin v0.0.1-rc3"
+      ],
+      "optional_when_credentials_absent": true
+    },
+    {
+      "order": 4,
+      "role": "optional Cloud Run edge redeploy remains autonomy-edge",
+      "commands": [
+        "IMAGE=ghcr.io/<owner>/symbotree:v0.0.1-rc3 bash deploy/cloud-run/gcloud_deploy.sh --dry-run"
+      ],
+      "optional": true
+    },
+    {
+      "order": 5,
+      "role": "catalog marks SELFOPT-1700 complete / next-open none"
+    }
+  ],
+  "public_cloud_run": {
+    "allow_tools": "autonomy-edge",
+    "denies_mutators": ["ingest_heal_queue", "run_closed_loop"]
+  },
+  "never_set_all_on_cloud_run": true,
+  "never_force_push_main": true,
+  "private_plane_mutation_surface": true,
+  "prompt_pack": "docs/project-files/07-selfopt/SELFOPT-1706-agent-prompt-pack.md"
+}

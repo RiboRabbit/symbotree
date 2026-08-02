@@ -297,8 +297,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Fan gate evidence docs / CI workflow contracts / overseer-hook / promote-status / dry-run validate via async LangGraph gate_evidence_promote without blocking the event loop",
     ],
     "SELFOPT-1706": [
-        "Cut v0.0.1-rc3 via CI-1004 after iteration merges; keep Cloud Run on autonomy-edge",
-        "Mark SELFOPT-1700 complete in catalog when DoD met",
+        "Cut v0.0.1-rc3 via CI-1004 release.yml after SELFOPT-1701..1705 merges",
+        "Ship Cursor-operator rc3 cut pack + structural dry-run/validate (no live tag / private host required)",
+        "Document release lineage: rc1=initial runtime; rc2=dress-rehearsal; rc3=first Cursor-driven heal iteration",
+        "Optional Cloud Run edge redeploy remains autonomy-edge; never SYMBOTREE_ALLOW_TOOLS=all",
+        "Catalog marks SELFOPT-1700 complete; no pending SELFOPT tickets remain (next-open none)",
+        "Fan rc3 cut docs / release.yml contracts / package-validate / catalog-closure / dry-run validate via async LangGraph rc3_cut without blocking the event loop",
     ],
 }
 
