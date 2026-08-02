@@ -59,7 +59,6 @@ from symbotree_orchestrator.intent_route import (
 from symbotree_orchestrator.leak_audit import SECRET_FIXTURE_FILES, audit_files_concurrently
 from symbotree_orchestrator.live_dress_rehearsal import verify_live_dress_rehearsal
 from symbotree_orchestrator.multi_registry import verify_multi_registry
-from symbotree_orchestrator.private_mcp_plane import verify_private_mcp_plane
 from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_concurrently
 from symbotree_orchestrator.object_staleness import verify_object_staleness
 from symbotree_orchestrator.otel_profiling import verify_otel_profiling
@@ -69,6 +68,7 @@ from symbotree_orchestrator.parser_pool import (
     dispatch_polyglot_corpus,
 )
 from symbotree_orchestrator.planner import plan_ticket
+from symbotree_orchestrator.private_mcp_plane import verify_private_mcp_plane
 from symbotree_orchestrator.quant_latency_profile import verify_quant_latency_profile
 from symbotree_orchestrator.quant_module import verify_quant_module
 from symbotree_orchestrator.quant_risk_gate import verify_quant_risk_gate
