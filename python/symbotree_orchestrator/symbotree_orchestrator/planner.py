@@ -280,8 +280,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Fan playbook / CLI-MCP contracts / edge-gate / validate checks via async LangGraph mcp_gap_bridge without blocking the event loop",
     ],
     "SELFOPT-1704": [
-        "One Cursor-driven iteration: ingest_heal_queue → run_closed_loop apply sandbox → list_promote_status",
-        "Assert main untouched; ship agent prompt pack",
+        "One Cursor-driven iteration: ingest_heal_queue → run_closed_loop dry-run → apply sandbox → list_promote_status",
+        "Sandbox artifacts under .symbotree/closed-loop-sandbox/; durable fixtures byte-identical; main_untouched",
+        "Ship documented agent prompt pack for the one-iteration loop; private plane stays mutation surface",
+        "Document Cursor Web MCP drive (+ optional SELFOPT-1703 CLI bridge); never widen public Cloud Run",
+        "Ship structural --dry-run / validate when private host absent; optional --with-cli rehearsal",
+        "Fan iteration docs / sandbox contracts / promote-status / dry-run validate via async LangGraph full_heal_iteration without blocking the event loop",
     ],
     "SELFOPT-1705": [
         "Capture CI/QA/OVERSEER gate evidence for heal PR; document rollback without force-push main",
