@@ -47,12 +47,14 @@ def test_catalog_loads_phases():
     assert catalog.get("CLOUD-1605").status == "implemented"
     assert catalog.get("CLOUD-1606") is not None
     assert catalog.get("CLOUD-1606").status == "implemented"
-    # SELFOPT-1702 complete → next open is SELFOPT-1703 (MCP gap bridge).
+    # SELFOPT-1703 complete → next open is SELFOPT-1704 (full heal iteration).
     assert catalog.get("SELFOPT-1701") is not None
     assert catalog.get("SELFOPT-1701").status == "implemented"
     assert catalog.get("SELFOPT-1702") is not None
     assert catalog.get("SELFOPT-1702").status == "implemented"
+    assert catalog.get("SELFOPT-1703") is not None
+    assert catalog.get("SELFOPT-1703").status == "implemented"
     nxt = catalog.next_open()
     assert nxt is not None
-    assert nxt.id == "SELFOPT-1703"
+    assert nxt.id == "SELFOPT-1704"
     assert nxt.status == "pending"

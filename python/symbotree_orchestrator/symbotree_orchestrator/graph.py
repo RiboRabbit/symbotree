@@ -58,6 +58,7 @@ from symbotree_orchestrator.intent_route import (
 )
 from symbotree_orchestrator.leak_audit import SECRET_FIXTURE_FILES, audit_files_concurrently
 from symbotree_orchestrator.live_dress_rehearsal import verify_live_dress_rehearsal
+from symbotree_orchestrator.mcp_gap_bridge import verify_mcp_gap_bridge
 from symbotree_orchestrator.multi_registry import verify_multi_registry
 from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_concurrently
 from symbotree_orchestrator.object_staleness import verify_object_staleness
@@ -298,6 +299,10 @@ PRIVATE_MCP_PLANE_TICKETS = {"SELFOPT-1701"}
 #: Tickets whose apply-mode execution should fan SELFOPT-1702 platform
 #: source mount / fixture-pack / slim-edge path-contract checks.
 SOURCE_MOUNT_TICKETS = {"SELFOPT-1702"}
+
+#: Tickets whose apply-mode execution should fan SELFOPT-1703 MCP gap
+#: bridge playbook / CLI contracts / edge-gate / validate checks.
+MCP_GAP_BRIDGE_TICKETS = {"SELFOPT-1703"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -2323,6 +2328,48 @@ async def source_mount_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def mcp_gap_bridge_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan SELFOPT-1703 MCP gap bridge checks asynchronously.
+
+    Apply-mode verification fans playbook docs (CLI contracts + MCP
+    closed-loop alongside), minimal MCP catalog / CLI source contracts,
+    autonomy-edge + Z3/BMC/decoder gate markers, and the offline
+    validate/--dry-run mock without blocking the LangGraph event loop.
+    Never requires a live private host and never widens public Cloud Run.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in MCP_GAP_BRIDGE_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped MCP gap bridge verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_mcp_gap_bridge(root)
+    execution = dict(state.get("execution") or {})
+    execution["mcp_gap_bridge"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"MCP gap bridge {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"bridge={result.get('bridge_mode')} "
+                f"surface={result.get('mcp_surface_growth')} "
+                f"edge={result.get('public_edge_allow_tools')} "
+                f"widens_edge={result.get('widens_public_cloud_run')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -2426,6 +2473,7 @@ def build_orchestrator_graph():
     graph.add_node("live_dress_rehearsal", live_dress_rehearsal_node)
     graph.add_node("private_mcp_plane", private_mcp_plane_node)
     graph.add_node("source_mount", source_mount_node)
+    graph.add_node("mcp_gap_bridge", mcp_gap_bridge_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2489,7 +2537,8 @@ def build_orchestrator_graph():
     graph.add_edge("cursor_https_pack", "live_dress_rehearsal")
     graph.add_edge("live_dress_rehearsal", "private_mcp_plane")
     graph.add_edge("private_mcp_plane", "source_mount")
-    graph.add_edge("source_mount", "verify_ticket")
+    graph.add_edge("source_mount", "mcp_gap_bridge")
+    graph.add_edge("mcp_gap_bridge", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 

@@ -102,6 +102,8 @@ artifacts; they are grouped here by role and epic ID.
 | `SELFOPT-1700-cursor-platform-self-optimize.md` | `SELFOPT-1700` | Private Cursor MCP control plane, one full heal/optimize iteration, cut `v0.0.1-rc3` |
 | `SELFOPT-1701-private-cursor-mcp-plane.md` | `SELFOPT-1701` | Private soak control plane (`autonomy`\|gated `all`), Cursor Web stdio split-args, edge vs private |
 | `cursor-mcp-private-plane.json.example` | `SELFOPT-1701` | Cursor Command/stdio MCP snippet for private plane URL + env token |
+| `SELFOPT-1702-platform-source-mount.md` | `SELFOPT-1702` | Private-plane repo/fixture mount; slim public Cloud Run hello.py only |
+| `SELFOPT-1703-mcp-gap-bridge.md` | `SELFOPT-1703` | Cursor playbook bridging architect-inventory / host-parse / self-optimize CLIs alongside MCP closed-loop |
 
 ## Epic index
 

@@ -1,0 +1,115 @@
+{
+  "ticket": "SELFOPT-1703",
+  "description": "CLI gap bridge for architect-inventory / host-parse / self-optimize via Cursor-agent playbook (minimal MCP surface). Private plane stays mutation/heal; public Cloud Run remains autonomy-edge.",
+  "bridge_mode": "cursor_agent_playbook",
+  "mcp_surface_growth": "none",
+  "cli_bridges": [
+    {
+      "command": "architect-inventory",
+      "ticket": "AUTONOMY-1503",
+      "role": "platform-wide hot-path inventory",
+      "json_envelope_command": "architect-inventory",
+      "example_argv": [
+        "symbotree",
+        "--format",
+        "json",
+        "--cache",
+        ".symbotree/architect-inventory.db",
+        "--no-vault",
+        "architect-inventory",
+        "--root",
+        ".",
+        "--require-dod",
+        "true"
+      ],
+      "response_keys": ["command", "cache", "inventory"],
+      "inventory_keys": [
+        "ticket",
+        "schema_version",
+        "components",
+        "findings",
+        "missing_crates",
+        "ok"
+      ],
+      "expected_ticket": "AUTONOMY-1503",
+      "expected_schema_version": 1
+    },
+    {
+      "command": "host-parse",
+      "ticket": "BOOTSTRAP-701",
+      "role": "self host-parse / ERROR-free parity",
+      "json_envelope_command": "host-parse",
+      "example_argv": [
+        "symbotree",
+        "--format",
+        "json",
+        "--cache",
+        ".symbotree/host-parse.db",
+        "--no-vault",
+        "host-parse",
+        "--root",
+        ".",
+        "--parity",
+        "true",
+        "--cache-write",
+        "true"
+      ],
+      "response_keys": ["command", "cache", "report"],
+      "report_keys": [
+        "error_free",
+        "parity_ok",
+        "ok",
+        "files",
+        "mapped"
+      ]
+    },
+    {
+      "command": "self-optimize",
+      "ticket": "BOOTSTRAP-702",
+      "role": "PGO / Pareto / Shadow Graph self-optimize",
+      "json_envelope_command": "self-optimize",
+      "example_argv": [
+        "symbotree",
+        "--format",
+        "json",
+        "--cache",
+        ".symbotree/self-optimize.db",
+        "--no-vault",
+        "self-optimize",
+        "--inject-inefficient-sort"
+      ],
+      "response_keys": ["command", "cache", "report"],
+      "report_keys": [
+        "bottleneck_detected",
+        "rewritten",
+        "improvement_ratio",
+        "improvement_pct",
+        "ok"
+      ],
+      "gates_remain_enabled": ["Z3", "BMC", "decoder"]
+    }
+  ],
+  "mcp_closed_loop_alongside": [
+    "query_ast_node",
+    "run_sast_scan",
+    "ingest_heal_queue",
+    "list_heal_queue",
+    "run_closed_loop",
+    "list_promote_status"
+  ],
+  "not_mcp_tools": [
+    "architect-inventory",
+    "host-parse",
+    "self-optimize",
+    "run_architect_inventory",
+    "run_host_parse",
+    "run_self_optimize"
+  ],
+  "public_cloud_run": {
+    "allow_tools": "autonomy-edge",
+    "ships_gap_bridge_cli_as_mcp": false
+  },
+  "never_set_all_on_cloud_run": true,
+  "never_disable_z3_bmc_decoder": true,
+  "private_plane_mutation_surface": true
+}

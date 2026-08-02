@@ -1923,18 +1923,41 @@ phases:
         title: MCP Gap Bridge (Inventory / Self-Optimize / Host-Parse)
         epic: SELFOPT-1700
         priority: 62
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/07-selfopt/,
-            crates/symbotree-daemon/,
+            docs/project-files/07-selfopt/SELFOPT-1703-mcp-gap-bridge.md,
+            deploy/private-plane/mcp-gap-bridge.manifest.json,
+            scripts/smoke_mcp_gap_bridge.py,
+            scripts/validate_mcp_gap_bridge.sh,
+            crates/symbotree-cli/,
             crates/symbotree-bootstrap/,
-            scripts/,
+            crates/symbotree-daemon/src/allowlist.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mcp_gap_bridge.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_mcp_gap_bridge.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          Bridge CLI-only architect-inventory / host-parse / self-optimize
-          into MCP tools or documented Cursor agent playbooks. Do not
-          disable Z3/BMC/decoder gates. Prefer minimal surface growth.
+          Implemented SELFOPT-1703 MCP gap bridge via Cursor-agent playbook
+          (minimal MCP surface growth — no new daemon tools / no edge
+          widening). Documented JSON contracts for architect-inventory /
+          host-parse / self-optimize and how Cursor Web uses those CLIs
+          alongside private-plane MCP ingest_heal_queue / run_closed_loop /
+          list_promote_status. Machine-readable contracts at
+          deploy/private-plane/mcp-gap-bridge.manifest.json. Structural
+          dry-run (smoke_mcp_gap_bridge.py --dry-run +
+          validate_mcp_gap_bridge.sh) passes without a live private host;
+          optional --with-cli when symbotree binary available. Z3/BMC/
+          decoder gates remain enabled; public Cloud Run stays
+          autonomy-edge; never SYMBOTREE_ALLOW_TOOLS=all on Cloud Run.
+          LangGraph mcp_gap_bridge async node fans playbook / CLI-MCP
+          contracts / edge-gate / validate checks. Prior EPIC-000 +
+          AUTONOMY-1501..1506 + CLOUD-1601..1606 + SELFOPT-1701..1702
+          invariants preserved (no post-1703 feature work). Catalog
+          next-open advances to SELFOPT-1704.
         depends_on: [SELFOPT-1701]
       - id: SELFOPT-1704
         title: One Full Cursor Self-Heal Iteration
