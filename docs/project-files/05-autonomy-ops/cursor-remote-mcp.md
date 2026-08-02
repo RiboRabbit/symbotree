@@ -58,7 +58,7 @@ Widen only with an explicit grant, e.g. `--allow-tools all` or a CSV list.
 ## Cursor MCP configuration
 
 Cursor speaks MCP over stdio. Use the stdio bridge that forwards to the
-authenticated remote HTTP gateway:
+authenticated remote HTTP(S) gateway:
 
 Copy [`cursor-mcp.json.example`](./cursor-mcp.json.example) into your Cursor
 MCP settings (or merge the `mcpServers` block), then set:
@@ -66,7 +66,7 @@ MCP settings (or merge the `mcpServers` block), then set:
 - `SOAK_HOST` / URL to the soak runner (or tunnel) address
 - `SYMBOTREE_RPC_TOKEN` to the soak token (`rpc.token` artifact)
 
-Minimal snippet:
+Minimal snippet (Actions soak — HTTP):
 
 ```json
 {
@@ -84,6 +84,20 @@ Minimal snippet:
     }
   }
 }
+```
+
+### Hosted Cloud Run (HTTPS) — CLOUD-1605
+
+For the Google Cloud Run edge, point the same bridge at an `https://` URL.
+See [`../06-cloud-hosted/CLOUD-1605-cursor-https-pack.md`](../06-cloud-hosted/CLOUD-1605-cursor-https-pack.md)
+and [`../06-cloud-hosted/cursor-mcp-cloud-run.json.example`](../06-cloud-hosted/cursor-mcp-cloud-run.json.example).
+
+The bridge uses TLS, does **not** retry HTTP `401` (bad/missing Bearer), and
+retries cold-start / scale-to-zero failures (connect timeouts + HTTP
+502/503/504). Local smoke without a live deploy:
+
+```bash
+python3 scripts/smoke_cursor_https_mcp.py --mock
 ```
 
 ### DoD smoke from Cursor

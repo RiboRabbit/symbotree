@@ -1,7 +1,7 @@
 # CLOUD-1600 | Hosted Cursor MCP Runtime (Docker Hub + Cloud Run)
 
 **Type:** Epic (post–AUTONOMY-1500)  
-**Status:** In progress (CLOUD-1601..1604 implemented; CLOUD-1605+ pending)  
+**Status:** In progress (CLOUD-1601..1605 implemented; CLOUD-1606 pending)  
 **Owner role:** Principal Architect  
 **Depends on:** CI-1004 (GHCR image), AUTONOMY-1501 (soak deploy patterns), AUTONOMY-1502 (remote MCP/API + Cursor bridge), AUTONOMY-1506 (closed-loop promote discipline)
 
