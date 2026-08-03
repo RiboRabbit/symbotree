@@ -52,8 +52,8 @@ use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
 use symbotree_instrument::{ProbeManager, UsdtAttachTarget};
 use symbotree_parser::{parse_masked_source, ParserWorkerPool, WorkerPoolConfig};
 use symbotree_stream::{
-    detect_context_loss, render_compact_stream_body, serialize_cached, serialize_ranked_ast,
-    serialize_ranked_cached, ApproxCl100kTokenizer, IntentOp, RankOptions, StreamOptions,
+    detect_context_loss, render_compact_stream_body, serialize_ranked_ast,
+    serialize_ranked_cached, ApproxCl100kTokenizer, RankOptions, StreamOptions,
     MIN_THRESHOLD_PRE_SYMBOLS, STATIC_STREAM_SCHEMA_PREFIX,
 };
 use thiserror::Error;
@@ -471,21 +471,10 @@ fn pack_file_at_threshold(
     threshold: f64,
     tokenizer: &ApproxCl100kTokenizer,
 ) -> Result<PackedFile, PlatformError> {
-    let unranked = serialize_cached(cache, path, Some(raw_source), StreamOptions::default())
-        .map_err(|err| PlatformError::msg(err.to_string()))?;
-    let pre_had_control_flow = unranked.symbols.iter().any(|s| {
-        matches!(
-            s.op,
-            IntentOp::If
-                | IntentOp::Else
-                | IntentOp::Loop
-                | IntentOp::Return
-                | IntentOp::Match
-                | IntentOp::Try
-        )
-    });
-    let pre_had_func = unranked.symbols.iter().any(|s| s.op == IntentOp::Func);
-
+    // CTXPACK-2101: one ranked serialize only. `serialize_ranked_cached` already
+    // walks the stream internally; the previous extra unranked pass existed
+    // only to probe control-flow/`func` before cutoff. Those probes now live
+    // on `RankedSymbolStream::pre_had_*` (recorded before percentile retain).
     let ranked = serialize_ranked_cached(
         cache,
         path,
@@ -498,7 +487,11 @@ fn pack_file_at_threshold(
     )
     .map_err(|err| PlatformError::msg(err.to_string()))?;
 
-    let context_loss = detect_context_loss(&ranked, pre_had_control_flow, pre_had_func);
+    let context_loss = detect_context_loss(
+        &ranked,
+        ranked.pre_had_control_flow,
+        ranked.pre_had_func,
+    );
     let body = secret_guard(&render_compact_stream_body(&ranked));
     Ok(PackedFile {
         language: ranked.language.as_str().to_string(),

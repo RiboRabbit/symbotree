@@ -157,6 +157,12 @@ pub struct RankedSymbolStream {
     /// discipline as CTXPACK-1904's `effective_threshold_percentile`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub threshold_floor_applied: bool,
+    /// Whether the pre-threshold stream contained a control-flow marker.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pre_had_control_flow: bool,
+    /// Whether the pre-threshold stream contained a function marker.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pre_had_func: bool,
 }
 
 impl RankedSymbolStream {
@@ -508,6 +514,8 @@ pub fn rank_symbol_stream_with_asg(
         .collect();
 
     let pre_threshold_count = ranked.len();
+    let pre_had_control_flow = ranked.iter().any(|s| is_control_flow_op(s.symbol.op));
+    let pre_had_func = ranked.iter().any(|s| s.symbol.op == IntentOp::Func);
     // CTXPACK-2003: an absolute floor beneath the percentile. A percentile
     // removes a proportion, so on a stream this small it is coarse by
     // construction and takes structure the stream needs with it; skipping it
@@ -548,7 +556,16 @@ pub fn rank_symbol_stream_with_asg(
         pre_threshold_count,
         anchor_count,
         threshold_floor_applied,
+        pre_had_control_flow,
+        pre_had_func,
     }
+}
+
+fn is_control_flow_op(op: IntentOp) -> bool {
+    matches!(
+        op,
+        IntentOp::If | IntentOp::Else | IntentOp::Loop | IntentOp::Return | IntentOp::Match | IntentOp::Try
+    )
 }
 
 /// Serialize from cache, score with PageRank, and optionally threshold.
@@ -831,6 +848,39 @@ int main() {
         assert_eq!(thresholded.threshold_percentile, Some(80.0));
         assert!(thresholded.cutoff_score.is_some());
         assert!(thresholded.symbols.len() < thresholded.pre_threshold_count);
+    }
+
+    /// CTXPACK-2101: pre-threshold probes are recorded before retain, and false
+    /// values stay off the wire (same skip discipline as `threshold_floor_applied`).
+    #[test]
+    fn pre_had_probes_precede_retain_and_skip_when_false() {
+        let parsed = parse_source("app.cpp", MOCK_APP, Language::Cpp).unwrap();
+        let mut cache = AstCache::open_in_memory().unwrap();
+        cache.upsert_parse(&parsed).unwrap();
+        let ranked = serialize_ranked_cached(
+            &cache,
+            "app.cpp",
+            Some(MOCK_APP),
+            StreamOptions::default(),
+            RankOptions {
+                threshold_percentile: Some(80.0),
+                ..RankOptions::default()
+            },
+        )
+        .unwrap();
+        assert!(
+            ranked.pre_had_control_flow || ranked.pre_had_func,
+            "fixture should carry at least one pre-threshold probe"
+        );
+        // When a probe is false it must not appear in the JSON object.
+        let mut bare = ranked.clone();
+        bare.pre_had_control_flow = false;
+        bare.pre_had_func = false;
+        bare.threshold_floor_applied = false;
+        let value = serde_json::to_value(&bare).unwrap();
+        assert!(value.get("pre_had_control_flow").is_none());
+        assert!(value.get("pre_had_func").is_none());
+        assert!(value.get("threshold_floor_applied").is_none());
     }
 
     /// CTXPACK-2003: the floor is sized by measurement, and the two populations

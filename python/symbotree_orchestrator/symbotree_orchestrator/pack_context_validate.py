@@ -80,6 +80,8 @@ POLYGLOT_TEST_REL_PATH = "crates/symbotree-parser/tests/polyglot_corpus.rs"
 CLASSIFY_REL_PATH = "crates/symbotree-stream/src/classify.rs"
 ANCHOR_REL_PATH = "crates/symbotree-stream/src/anchor.rs"
 RANK_REL_PATH = "crates/symbotree-stream/src/rank.rs"
+STREAM_BENCHMARK_REL_PATH = "crates/symbotree-stream/src/benchmark.rs"
+CACHE_LIB_REL_PATH = "crates/symbotree-cache/src/lib.rs"
 CORPUS_MANIFEST_REL_PATH = "samples/hello/corpus/MANIFEST.txt"
 BENCHMARK_MANIFEST_REL_PATH = "samples/benchmark/MANIFEST.txt"
 SESSION_TASKS_REL_PATH = "samples/benchmark/session/session-tasks.json"
@@ -143,6 +145,7 @@ PACK_CONTEXT_CHUNKS: list[str] = [
     "edit_mode_resolution",
     "language_coverage",
     "multi_client_delivery",
+    "pack_path_hotpath",
     "secret_hygiene",
     "edge_invariant",
     "catalog_status",
@@ -893,6 +896,114 @@ def check_multi_client_delivery(root: Path) -> dict[str, Any]:
     }
 
 
+def check_pack_path_hotpath(root: Path) -> dict[str, Any]:
+    """CTXPACK-2101..2103: pack/cache hot-path cleanup contracts (static).
+
+    No live daemon. Asserts the three measured cleanups without requiring the
+    later tickets' code to be present yet — missing warm-skip / prepare-hoist
+    flags stay False until those tickets land; catalog_status tracks next_open.
+    """
+    platform = _read_source(root, PLATFORM_REL_PATH)
+    rank = _read_source(root, RANK_REL_PATH)
+    stream_bench = _read_source(root, STREAM_BENCHMARK_REL_PATH)
+    cache = _read_source(root, CACHE_LIB_REL_PATH)
+
+    # Isolate pack_file_at_threshold body for the "no serialize_cached" assert.
+    pack_fn = ""
+    if "fn pack_file_at_threshold" in platform:
+        start = platform.index("fn pack_file_at_threshold")
+        # Next top-level fn after pack_file_at_threshold.
+        rest = platform[start + 1 :]
+        end_rel = rest.find("\nfn ")
+        pack_fn = platform[start : start + 1 + end_rel] if end_rel != -1 else platform[start:]
+
+    comprehend = ""
+    if "fn pack_context_comprehend" in platform:
+        start = platform.index("fn pack_context_comprehend")
+        rest = platform[start + 1 :]
+        end_rel = rest.find("\nfn ")
+        comprehend = platform[start : start + 1 + end_rel] if end_rel != -1 else platform[start:]
+
+    recompute = ""
+    if "fn recompute_ancestor_hashes" in cache:
+        start = cache.index("fn recompute_ancestor_hashes")
+        rest = cache[start + 1 :]
+        end_rel = rest.find("\nfn ")
+        recompute = cache[start : start + 1 + end_rel] if end_rel != -1 else cache[start:]
+
+    required = {
+        "pre_had_control_flow_field": "pre_had_control_flow" in rank,
+        "pre_had_func_field": "pre_had_func" in rank,
+        "pre_had_serde_skip": (
+            'skip_serializing_if = "std::ops::Not::not"' in rank
+            and "pre_had_control_flow" in rank
+        ),
+        "pre_had_recorded_before_retain": (
+            "pre_had_control_flow" in rank and "ranked.retain" in rank
+        ),
+        "pack_file_no_extra_serialize_cached": (
+            "fn pack_file_at_threshold" in platform
+            and "serialize_cached(" not in pack_fn
+            and "serialize_ranked_cached" in pack_fn
+        ),
+        "pack_uses_ranked_pre_had": "ranked.pre_had_control_flow" in pack_fn,
+        "benchmark_keeps_unranked_serialize": (
+            "serialize_cached" in stream_bench
+            and "unranked_stream_tokens" in stream_bench
+        ),
+        "benchmark_uses_ranked_pre_had": "ranked.pre_had_control_flow" in stream_bench,
+        # CTXPACK-2102 (optional until implemented)
+        "warm_skip_masked_source_hash": (
+            "mask_source(&raw_source)" in comprehend
+            and "source_hash" in comprehend
+            and "masked_digest" in comprehend
+        ),
+        "warm_hit_cred_test": "secret_bearing_file_warm_hits_on_second_comprehend" in platform,
+        "one_cache_outside_loop": (
+            "let mut cache = open_cache" in comprehend
+            and "for path in" in comprehend
+            and comprehend.find("let mut cache = open_cache")
+            < comprehend.find("for path in")
+        ),
+        # CTXPACK-2103 (optional until implemented)
+        "ancestor_prepare_hoisted": (
+            "let mut parent_stmt = tx.prepare" in recompute
+            and recompute.find("let mut parent_stmt") < recompute.find("while let Some(node_id)")
+        ),
+    }
+    # Soft-require only 2101 contracts for chunk ok; 2102/2103 reported separately.
+    hard = {
+        k: v
+        for k, v in required.items()
+        if k
+        not in {
+            "warm_skip_masked_source_hash",
+            "warm_hit_cred_test",
+            "one_cache_outside_loop",
+            "ancestor_prepare_hoisted",
+        }
+    }
+    missing = [name for name, ok in hard.items() if not ok]
+    return {
+        "ok": not missing,
+        "skipped": False,
+        "required": required,
+        "missing": missing,
+        "ctxpack_2101_ok": not missing,
+        "ctxpack_2102_ok": all(
+            required[k]
+            for k in (
+                "warm_skip_masked_source_hash",
+                "warm_hit_cred_test",
+                "one_cache_outside_loop",
+            )
+        ),
+        "ctxpack_2103_ok": required["ancestor_prepare_hoisted"],
+        "requires_live_daemon": False,
+        "path": PLATFORM_REL_PATH,
+    }
+
+
 def check_secret_hygiene(root: Path) -> dict[str, Any]:
     platform_path = root / PLATFORM_REL_PATH
     required = {
@@ -986,6 +1097,10 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "ctxpack_2001_implemented": False,
         "ctxpack_2002_implemented": False,
         "ctxpack_2003_implemented": False,
+        "ctxpack_2100_epic_present": False,
+        "ctxpack_2101_implemented": False,
+        "ctxpack_2102_implemented": False,
+        "ctxpack_2103_implemented": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
     }
@@ -1013,6 +1128,11 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         required["ctxpack_2001_implemented"] = status_of("CTXPACK-2001") == "implemented"
         required["ctxpack_2002_implemented"] = status_of("CTXPACK-2002") == "implemented"
         required["ctxpack_2003_implemented"] = status_of("CTXPACK-2003") == "implemented"
+        # CTXPACK-2100 continues pack/cache hot-path cleanup.
+        required["ctxpack_2100_epic_present"] = "epic: CTXPACK-2100" in text
+        required["ctxpack_2101_implemented"] = status_of("CTXPACK-2101") == "implemented"
+        required["ctxpack_2102_implemented"] = status_of("CTXPACK-2102") == "implemented"
+        required["ctxpack_2103_implemented"] = status_of("CTXPACK-2103") == "implemented"
         pending_ctxpack = re.findall(
             r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
             text,
@@ -1027,14 +1147,20 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
             prior_missing.extend(pending)
         required["epic_prior_tickets_implemented"] = not prior_missing
     missing = [name for name, ok in required.items() if not ok]
+    # Soft-fail: 2102/2103 may still be pending while phase 12 is open.
+    soft = {
+        "ctxpack_2102_implemented",
+        "ctxpack_2103_implemented",
+    }
+    hard_missing = [m for m in missing if m not in soft]
     return {
-        "ok": not missing,
+        "ok": not hard_missing,
         "skipped": False,
         "required": required,
-        "missing": missing,
+        "missing": hard_missing,
         "next_open": next_open,
-        "epic": "CTXPACK-2000",
-        "closed_epic": "CTXPACK-1900",
+        "epic": "CTXPACK-2100" if required.get("ctxpack_2100_epic_present") else "CTXPACK-2000",
+        "closed_epic": "CTXPACK-2000",
         "epic_complete": next_open is None,
         "path": TICKETS_REL_PATH,
     }
@@ -1060,6 +1186,10 @@ async def dispatch_multi_client_delivery(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_multi_client_delivery, root)
 
 
+async def dispatch_pack_path_hotpath(root: Path) -> dict[str, Any]:
+    return await asyncio.to_thread(check_pack_path_hotpath, root)
+
+
 async def dispatch_secret_hygiene(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_secret_hygiene, root)
 
@@ -1083,6 +1213,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
     edit_t = asyncio.create_task(dispatch_edit_mode_resolution(root))
     language_t = asyncio.create_task(dispatch_language_coverage(root))
     delivery_t = asyncio.create_task(dispatch_multi_client_delivery(root))
+    hotpath_t = asyncio.create_task(dispatch_pack_path_hotpath(root))
     secret_t = asyncio.create_task(dispatch_secret_hygiene(root))
     edge_t = asyncio.create_task(dispatch_edge_invariant(root))
     catalog_status_t = asyncio.create_task(dispatch_catalog_status(root))
@@ -1092,6 +1223,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         edit,
         language,
         delivery,
+        hotpath,
         secret,
         edge,
         catalog_status,
@@ -1101,6 +1233,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         edit_t,
         language_t,
         delivery_t,
+        hotpath_t,
         secret_t,
         edge_t,
         catalog_status_t,
@@ -1111,6 +1244,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "edit_mode_resolution": edit,
         "language_coverage": language,
         "multi_client_delivery": delivery,
+        "pack_path_hotpath": hotpath,
         "secret_hygiene": secret,
         "edge_invariant": edge,
         "catalog_status": catalog_status,
@@ -1122,7 +1256,15 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "chunk_count": len(PACK_CONTEXT_CHUNKS),
         "chunks": chunks,
         "ticket": "CTXPACK-1801",
-        "tickets": ["CTXPACK-1801", "CTXPACK-1803", "CTXPACK-1901", "CTXPACK-2001"],
+        "tickets": [
+            "CTXPACK-1801",
+            "CTXPACK-1803",
+            "CTXPACK-1901",
+            "CTXPACK-2001",
+            "CTXPACK-2101",
+            "CTXPACK-2102",
+            "CTXPACK-2103",
+        ],
         "tool_name": "pack_context",
         "edit_mode_resolution_ok": edit.get("ok"),
         "language_coverage_ok": language.get("ok"),
@@ -1133,6 +1275,11 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "delivery_clients": delivery.get("clients"),
         "delivery_channel_tokens": delivery.get("channel_tokens"),
         "delivery_billed_channel": delivery.get("billed_channel"),
+        # CTXPACK-2101..2103 pack/cache hot-path cleanup.
+        "pack_path_hotpath_ok": hotpath.get("ok"),
+        "ctxpack_2101_ok": hotpath.get("ctxpack_2101_ok"),
+        "ctxpack_2102_ok": hotpath.get("ctxpack_2102_ok"),
+        "ctxpack_2103_ok": hotpath.get("ctxpack_2103_ok"),
         "expands_benchmark_suite": False,
         "adds_mcp_tool": False,
         "migrates_mcp_protocol": False,
@@ -1142,8 +1289,8 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "secret_id": SECRET_ID,
         "widens_public_cloud_run": False,
         "requires_live_daemon": False,
-        "catalog_epic": "CTXPACK-2000",
-        "catalog_closed_epic": "CTXPACK-1900",
+        "catalog_epic": catalog_status.get("epic"),
+        "catalog_closed_epic": catalog_status.get("closed_epic"),
         "catalog_epic_complete": catalog_status.get("epic_complete"),
         "catalog_next_open": catalog_status.get("next_open"),
     }

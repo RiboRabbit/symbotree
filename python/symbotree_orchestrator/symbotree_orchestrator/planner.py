@@ -406,6 +406,24 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Assert 04_point.kt by name: context_loss=false, its control-flow marker restored, reduction still >= 0.75",
         "Do NOT change the percentile math, SEMANTIC_ANCHOR_SCORE, the anchor exemption, detect_context_loss, or the tokenizer",
     ],
+    "CTXPACK-2101": [
+        "Drop the EXTRA serialize_cached in pack_file_at_threshold — serialize_ranked_cached already walks once; record pre_had_control_flow/pre_had_func BEFORE percentile retain",
+        "Serde-skip new RankedSymbolStream fields when false (same discipline as threshold_floor_applied); do NOT change detect_context_loss's signature — pass ranked.pre_had_*",
+        "benchmark_cached_file MUST keep its unranked serialize_cached for unranked_stream_tokens; only switch context_loss probes to ranked.pre_had_*",
+        "Do NOT fuse StructuralGraph into serialize; do NOT touch STREAM-302 math",
+        "Extend LangGraph pack_context_validate with pack_path_hotpath chunk asserting the single-ranked-serialize contract",
+    ],
+    "CTXPACK-2102": [
+        "One AstCache per pack_context_comprehend; warm skip when NodeHash::from_bytes(mask_source(&raw).text.as_bytes()) matches cache.source_hash",
+        "Pack still passes RAW source (same buffer flavor as the miss path); never refresh_parse_with as the pack fast path",
+        "Pin secret_bearing_file_warm_hits_on_second_comprehend with a #CRED_ fixture proving warm-hit not false-miss",
+        "Upsert+pack stay sequential on &mut AstCache",
+    ],
+    "CTXPACK-2103": [
+        "Hoist parent/child SELECT and node/files UPDATE prepares OUTSIDE the recompute_ancestor_hashes while loop only",
+        "Respect rusqlite borrow rules (collect query_map before reuse); do NOT rewrite merkle into an in-memory HashMap algorithm",
+        "Merkle/install tests must hold; STREAM-302 and pack_context logic untouched",
+    ],
 }
 
 

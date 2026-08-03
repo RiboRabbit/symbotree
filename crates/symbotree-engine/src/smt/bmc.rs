@@ -274,6 +274,8 @@ pub fn localize_stream(stream: &RankedSymbolStream, scope: &BmcScope) -> RankedS
         pre_threshold_count: stream.pre_threshold_count,
         anchor_count,
         threshold_floor_applied: stream.threshold_floor_applied,
+        pre_had_control_flow: stream.pre_had_control_flow,
+        pre_had_func: stream.pre_had_func,
     }
 }
 
@@ -379,6 +381,8 @@ mod tests {
             pre_threshold_count: 6,
             anchor_count: 2,
             threshold_floor_applied: false,
+            pre_had_control_flow: true,
+            pre_had_func: true,
         }
     }
 

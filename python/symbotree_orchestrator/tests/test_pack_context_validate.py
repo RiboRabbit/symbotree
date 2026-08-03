@@ -202,7 +202,8 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_1803_implemented"] is True
     assert result["required"]["ctxpack_1804_implemented"] is True
     # CTXPACK-1800 closed with CTXPACK-1804, CTXPACK-1900 with CTXPACK-1905 and
-    # CTXPACK-2000 with CTXPACK-2003, so nothing is open.
+    # CTXPACK-2000 with CTXPACK-2003; CTXPACK-2100 opens with 2101 implemented
+    # and next_open = CTXPACK-2102 until 2102/2103 land.
     assert result["required"]["ctxpack_1900_epic_present"] is True
     assert result["required"]["ctxpack_1901_implemented"] is True
     assert result["required"]["ctxpack_1905_implemented"] is True
@@ -210,10 +211,12 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_2001_implemented"] is True
     assert result["required"]["ctxpack_2002_implemented"] is True
     assert result["required"]["ctxpack_2003_implemented"] is True
-    assert result["epic"] == "CTXPACK-2000"
-    assert result["closed_epic"] == "CTXPACK-1900"
-    assert result["epic_complete"] is True
-    assert result["next_open"] is None
+    assert result["required"]["ctxpack_2100_epic_present"] is True
+    assert result["required"]["ctxpack_2101_implemented"] is True
+    assert result["epic"] == "CTXPACK-2100"
+    assert result["closed_epic"] == "CTXPACK-2000"
+    assert result["next_open"] == "CTXPACK-2102"
+    assert result["epic_complete"] is False
 
 
 def test_verify_pack_context_ok():
@@ -226,12 +229,17 @@ def test_verify_pack_context_ok():
         "CTXPACK-1803",
         "CTXPACK-1901",
         "CTXPACK-2001",
+        "CTXPACK-2101",
+        "CTXPACK-2102",
+        "CTXPACK-2103",
     ]
     assert result["tool_name"] == "pack_context"
     assert result["edit_mode_resolution_ok"] is True
     assert result["language_coverage_ok"] is True
     assert result["packed_languages"] == ["typescript", "tsx"]
     assert result["multi_client_delivery_ok"] is True
+    assert result["pack_path_hotpath_ok"] is True
+    assert result["ctxpack_2101_ok"] is True
     assert result["delivery_clients"] == list(CONFIG_CLIENTS)
     assert result["delivery_billed_channel"] in DELIVERY_CHANNELS
     assert result["expands_benchmark_suite"] is False
@@ -240,10 +248,10 @@ def test_verify_pack_context_ok():
     assert result["public_edge_allow_tools"] == "autonomy-edge"
     assert result["widens_public_cloud_run"] is False
     assert result["requires_live_daemon"] is False
-    assert result["catalog_epic"] == "CTXPACK-2000"
-    assert result["catalog_closed_epic"] == "CTXPACK-1900"
-    assert result["catalog_epic_complete"] is True
-    assert result["catalog_next_open"] is None
+    assert result["catalog_epic"] == "CTXPACK-2100"
+    assert result["catalog_closed_epic"] == "CTXPACK-2000"
+    assert result["catalog_epic_complete"] is False
+    assert result["catalog_next_open"] == "CTXPACK-2102"
 
 
 def test_threshold_floor_contract_is_present_and_sized_by_measurement():

@@ -3262,3 +3262,101 @@ phases:
           CLOUD-1601..1606 + SELFOPT-1701..1706 + CTXPACK-1801..1804 +
           CTXPACK-1901..1905 + CTXPACK-2001..2002 invariants preserved.
         depends_on: [CTXPACK-1904, CTXPACK-2002]
+  - id: 12
+    name: Pack-path hot-path cleanup / honest latency
+    goal: >
+      Close the three avoidable costs CTXPACK-2000 left on the pack/cache
+      rollup path: pack_file_at_threshold double-walked the stream (extra
+      serialize_cached solely to probe control-flow/func before cutoff, while
+      serialize_ranked_cached already walks once); every comprehend path
+      reopened SQLite and always upserted even when files.source_hash already
+      matched the masked source; and recompute_ancestor_hashes re-prepared the
+      same child SELECT on every ancestor level. Pack/cache rollup only —
+      STREAM-302 PageRank/percentile math untouched; no surgery/decoder change;
+      no graph-fuse; no refresh_parse_with pack fast path; no new MCP tool,
+      server or gateway; never widen the public Cloud Run autonomy-edge
+      allowlist; never SYMBOTREE_ALLOW_TOOLS=all.
+    tickets:
+      - id: CTXPACK-2101
+        title: pre_had_* on RankedSymbolStream + single ranked serialize
+        epic: CTXPACK-2100
+        priority: 78
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2100-pack-path-hotpath-cleanup.md,
+            docs/project-files/08-ctxpack/CTXPACK-2101-pre-had-single-ranked.md,
+            crates/symbotree-stream/src/rank.rs,
+            crates/symbotree-stream/src/benchmark.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-engine/src/backend.rs,
+            crates/symbotree-engine/src/smt/bmc.rs,
+            crates/symbotree-engine/src/smt/encode.rs,
+            crates/symbotree-engine/src/smt/gatekeep.rs,
+            crates/symbotree-engine/src/smt/pool.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/session_accounting.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
+            python/symbotree_orchestrator/tests/test_session_accounting.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented CTXPACK-2101. pack_file_at_threshold called serialize_cached
+          only to probe control-flow/func, then serialize_ranked_cached which
+          walks again — two stream walks per threshold attempt (up to six under
+          the CTXPACK-1904 ladder). Fix: RankedSymbolStream.pre_had_control_flow
+          / pre_had_func recorded before percentile retain with the same serde
+          skip-if-false discipline as threshold_floor_applied; platform drops the
+          extra serialize_cached and passes ranked.pre_had_* into the unchanged
+          detect_context_loss signature; benchmark_cached_file KEEPS its unranked
+          serialize_cached for unranked_stream_tokens and only switches its
+          context_loss probes to ranked.pre_had_*. Graph-fuse, PageRank dense
+          rewrite, warm skip, and prepare hoist are out of scope. Measured:
+          stream walks per pack_file_at_threshold attempt 2→1. LangGraph
+          pack_path_hotpath chunk asserts pre_had fields, no serialize_cached in
+          pack_file_at_threshold, and benchmark still calls serialize_cached.
+          Catalog: phase 12 / CTXPACK-2100 opens with CTXPACK-2101 implemented;
+          next-open is CTXPACK-2102. Prior CTXPACK-1801..1804 + 1901..1905 +
+          2001..2003 invariants preserved.
+        depends_on: [CTXPACK-2003]
+      - id: CTXPACK-2102
+        title: Masked source_hash warm skip (design A)
+        epic: CTXPACK-2100
+        priority: 79
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2100-pack-path-hotpath-cleanup.md,
+            docs/project-files/08-ctxpack/CTXPACK-2102-masked-warm-skip.md,
+            crates/symbotree-daemon/src/platform.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending CTXPACK-2102. One AstCache per comprehend; warm skip when
+          NodeHash::from_bytes(mask_source(&raw).text.as_bytes()) matches
+          cache.source_hash; pack still uses raw; secret_bearing_file_warm_hits
+          pins #CRED_ warm-hit. Never refresh_parse_with as pack fast path.
+        depends_on: [CTXPACK-2101]
+      - id: CTXPACK-2103
+        title: Hoist prepares in recompute_ancestor_hashes
+        epic: CTXPACK-2100
+        priority: 80
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2100-pack-path-hotpath-cleanup.md,
+            docs/project-files/08-ctxpack/CTXPACK-2103-ancestor-prepare-hoist.md,
+            crates/symbotree-cache/src/lib.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending CTXPACK-2103. Prepare parent/child/UPDATE stmts once outside
+          the ancestor loop; no in-memory merkle rewrite; merkle tests must hold.
+        depends_on: [CTXPACK-2102]
