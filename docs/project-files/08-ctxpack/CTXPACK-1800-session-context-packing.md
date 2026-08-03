@@ -1,7 +1,7 @@
 # CTXPACK-1800 | Session Context Packing (LLM Token Optimization)
 
 **Type:** Epic (post–SELFOPT-1700)  
-**Status:** Proposed / pending  
+**Status:** Implemented (CTXPACK-1801 + CTXPACK-1802)  
 **Owner role:** Principal Architect  
 **Depends on:** STREAM-301..304 (thresholded symbol stream + token benchmark), ENGINE-401 (prefill/TTFT), CACHE-201..204 (H_node cache + secret masking), CLI-1102 (symbotreed MCP daemon), SELFOPT-1701 (private plane patterns — reused, not modified)  
 **Outcomes:** Cursor/agent sessions consume Symbotree-packed compact context by default instead of raw source, with measured **session-level** token reduction and no context loss.

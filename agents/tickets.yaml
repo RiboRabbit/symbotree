@@ -2171,25 +2171,60 @@ phases:
         title: Cursor Default-On Integration & Session Token Accounting
         epic: CTXPACK-1800
         priority: 67
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/08-ctxpack/,
-            scripts/,
+            docs/project-files/08-ctxpack/CTXPACK-1802-session-accounting.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-agent-prompt-pack.md,
+            docs/project-files/08-ctxpack/benchmark-task-list.md,
+            docs/project-files/08-ctxpack/cursor-mcp-local.json.example,
+            docs/project-files/08-ctxpack/cursor-dashboard-mcp.snippet.md,
+            .cursor/mcp.json,
+            .cursor/rules/ctxpack-pack-context.mdc,
+            scripts/session_token_account.py,
+            scripts/validate_ctxpack_session_accounting.sh,
+            scripts/smoke_ctxpack_session_accounting.py,
+            crates/symbotree-stream/src/session_account.rs,
             samples/benchmark/,
-            python/symbotree_orchestrator/,
+            python/symbotree_orchestrator/symbotree_orchestrator/session_account_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_session_account_validate.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          Make packing seamless for the end client: .cursor/mcp.json /
-          dashboard config example pointing at workspace symbotreed
-          (stdio; no tunnel for local), agent rules + prompt pack
-          (default pack_context comprehend for code reads; edit mode only
-          with a single H_node; never raw-cat when the tool is available).
-          Session accounting harness reusing the STREAM-304 approx_cl100k
-          tokenizer: per-session totals (system prompt + tool schemas +
-          history + tool replies) packed vs raw-read baseline over a
-          documented benchmark task list. DoD: >=40% total-session
-          reduction, context_loss=false, reproducible offline (no GPU /
-          live host). Optional LangGraph async validation node for pack
-          contracts / metrics / secret hygiene / edge invariants.
+          Implemented CTXPACK-1802: Cursor default-on local MCP config
+          (.cursor/mcp.json + cursor-mcp-local.json.example + dashboard
+          snippet) points at workspace symbotreed over the existing
+          AUTONOMY-1502 stdio bridge (http://127.0.0.1:8741; no tunnel,
+          no new server/gateway). Agent rules
+          (.cursor/rules/ctxpack-pack-context.mdc) + ready-to-copy prompt
+          pack default to pack_context mode=comprehend for ANY code
+          reading; edit mode only with a single H_node hash; never
+          raw-cat/Read whole files when pack_context is available;
+          once-per-session static schema prefix referenced via
+          schema_ref=symbotree-stream-schema-v1 afterwards. Offline
+          session accounting harness
+          (scripts/session_token_account.py + stream session_account.rs)
+          reuses STREAM-304 ApproxCl100kTokenizer / approx_cl100k port
+          with zero tokenizer-math rework: per-session totals over
+          system prompt + MCP tool schemas + conversation history +
+          tool replies for packed vs raw-read baseline across the
+          documented 10-task samples/benchmark/ suite
+          (benchmark-task-list.md). Reports session_reduction_ratio
+          (>=0.40 DoD) plus per-file STREAM-304 reduction_ratio
+          (>=0.75) with context_loss=false; reproducible offline (no
+          GPU / live private host / live Cloud Run). Public Cloud Run
+          autonomy-edge invariants unchanged (edge tools list
+          identical; pack_context still absent from the edge; never
+          SYMBOTREE_ALLOW_TOOLS=all). LangGraph session_account_validate
+          async node fans config / prompt-pack / session-metrics /
+          secret-hygiene / edge-invariant / catalog-status checks
+          (optional harness dispatch when cargo/binary present) without
+          requiring a live daemon. Catalog: CTXPACK-1800 complete — no
+          pending CTXPACK tickets; catalog next-open none. Prior
+          EPIC-000 + AUTONOMY-1501..1506 + CLOUD-1601..1606 +
+          SELFOPT-1701..1706 + CTXPACK-1801 invariants preserved (no
+          post-1802 feature work; heal/promote/release paths and the
+          public Cloud Run allowlist untouched).
         depends_on: [CTXPACK-1801]

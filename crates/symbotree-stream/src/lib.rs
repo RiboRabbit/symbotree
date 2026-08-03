@@ -25,6 +25,7 @@ mod encode;
 mod filter;
 mod rank;
 mod serialize;
+mod session_account;
 
 pub use anchor::{
     is_memory_allocation_name, is_risk_check_name, SemanticAnchorKind, SemanticAnchorSet,
@@ -48,6 +49,11 @@ pub use rank::{
 pub use serialize::{
     serialize_ast, serialize_cached, serialize_parse, StreamError, StreamOptions, StreamSymbol,
     SymbolStream,
+};
+pub use session_account::{
+    account_session, account_session_with_options, repo_root_from_manifest_dir, BenchmarkTask,
+    SessionAccountError, SessionAccountReport, TaskAccount, BENCHMARK_TASKS,
+    PACK_SCHEMA_PREFIX_REF, SESSION_REDUCTION_TARGET, SESSION_SYSTEM_PROMPT, SESSION_TOOL_SCHEMAS,
 };
 
 #[cfg(test)]

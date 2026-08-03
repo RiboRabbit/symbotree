@@ -1,0 +1,55 @@
+---
+description: CTXPACK-1802 — default-on pack_context for any code reading
+globs:
+alwaysApply: true
+---
+
+# Symbotree context packing (CTXPACK-1802)
+
+When the Symbotree MCP tool `pack_context` is available, **never** raw-read
+whole source files (`Read` / `cat` / open entire buffers) for comprehension.
+
+## Default: comprehend
+
+For **any** code reading, navigation, ranking, or understanding call:
+
+```text
+pack_context({ "paths": ["<file>"], "mode": "comprehend", "session_id": "<stable>" })
+```
+
+- Prefer `mode=comprehend` (default).
+- Expect a thresholded symbol stream (`op[+name]` lines) plus
+  `{raw_tokens, stream_tokens, reduction_ratio, context_loss}`.
+- Hashes and raw token text are intentionally omitted from comprehend payloads.
+
+## Edit: single H_node only
+
+Use `mode=edit` **only** when you need verbatim bytes for exactly one subtree:
+
+```text
+pack_context({
+  "path": "<file>",
+  "mode": "edit",
+  "hash": "<exactly-one-H_node>",
+  "session_id": "<stable>"
+})
+```
+
+- Exactly one `hash`. No multi-file dumps. No whole-file H_node spans.
+- Prefer AST surgery (DECODER) against the packed stream when possible so the
+  edit fetch can be skipped entirely.
+
+## Once-per-session schema prefix
+
+- The first `pack_context` reply in a session may include the static STREAM-304
+  schema prefix (`schema_emitted: true`).
+- Later replies reference `schema_ref: "symbotree-stream-schema-v1"` —
+  **do not** ask the model/session to re-send or re-paste that prefix.
+- Pass a stable `session_id` for the Cursor connection.
+
+## Out of scope for this rule
+
+- Do not widen public Cloud Run (`autonomy-edge`); `pack_context` stays local /
+  autonomy-preset only.
+- Do not disable Z3 / BMC / decoder gates.
+- Do not treat "optimize" as platform self-heal — packing only.

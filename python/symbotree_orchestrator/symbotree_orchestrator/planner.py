@@ -317,7 +317,7 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Session accounting harness reusing STREAM-304 approx_cl100k: per-session totals packed vs raw baseline over documented benchmark task list",
         "DoD: >=40% total-session reduction, context_loss=false, reproducible offline (no GPU / live host)",
         "Scope sentinel: reduces LLM session tokens only — never touches heal/promote/release paths or Cloud Run allowlist",
-        "Optional async LangGraph validation node for pack contracts / metrics / secret hygiene / edge invariants",
+        "Fan Cursor config / prompt-pack / session-metrics / secret-hygiene / edge-invariant / catalog checks via async LangGraph session_account_validate without requiring a live daemon",
     ],
 }
 

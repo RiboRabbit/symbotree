@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "symbotree-local": {
+      "command": "python3",
+      "args": [
+        "${workspaceFolder}/scripts/cursor_remote_mcp.py",
+        "--url",
+        "http://127.0.0.1:8741"
+      ],
+      "env": {
+        "SYMBOTREE_RPC_TOKEN": "${env:SYMBOTREE_RPC_TOKEN}"
+      }
+    }
+  }
+}

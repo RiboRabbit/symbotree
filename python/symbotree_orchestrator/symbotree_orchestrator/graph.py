@@ -66,6 +66,7 @@ from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_co
 from symbotree_orchestrator.object_staleness import verify_object_staleness
 from symbotree_orchestrator.otel_profiling import verify_otel_profiling
 from symbotree_orchestrator.pack_context_validate import verify_pack_context
+from symbotree_orchestrator.session_account_validate import verify_session_account
 from symbotree_orchestrator.parser_pool import (
     PARSER_FIXTURE_FILES,
     dispatch_parse_batch,
@@ -323,6 +324,10 @@ RC3_CUT_TICKETS = {"SELFOPT-1706"}
 #: Tickets whose apply-mode execution should fan CTXPACK-1801 pack_context
 #: tool contract / dispatch-clamp / secret-hygiene / edge-invariant checks.
 PACK_CONTEXT_TICKETS = {"CTXPACK-1801"}
+
+#: Tickets whose apply-mode execution should fan CTXPACK-1802 Cursor
+#: default-on / session-accounting / prompt-pack / edge-invariant checks.
+SESSION_ACCOUNT_TICKETS = {"CTXPACK-1802"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -2562,6 +2567,48 @@ async def pack_context_validate_node(state: OrchestratorState) -> dict[str, Any]
     }
 
 
+async def session_account_validate_node(state: OrchestratorState) -> dict[str, Any]:
+    """Fan CTXPACK-1802 default-on / session-accounting checks asynchronously.
+
+    Apply-mode verification fans Cursor MCP config, prompt-pack contracts,
+    session-metrics surface, secret-hygiene, edge-invariant, and catalog
+    checks concurrently. When cargo or a built `symbotree` binary is
+    present, also dispatches the offline session harness; otherwise the
+    harness chunk is skipped without failing the structural path.
+    """
+    selected = state.get("selected")
+    if not selected or selected["id"] not in SESSION_ACCOUNT_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped session_account verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_session_account(root, run_harness=True)
+    execution = dict(state.get("execution") or {})
+    execution["session_account"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"session_account {selected['id']} across "
+                f"{result.get('chunk_count')} concurrent checks: "
+                f"ok={result.get('ok')} "
+                f"edge={result.get('public_edge_allow_tools')} "
+                f"widens_edge={result.get('widens_public_cloud_run')} "
+                f"epic={result.get('catalog_epic_complete')} "
+                f"next_open={result.get('catalog_next_open')}"
+            )
+        ],
+    }
+
+
 def verify_node(state: OrchestratorState) -> dict[str, Any]:
     execution = state.get("execution") or {}
     selected = state.get("selected") or {}
@@ -2670,6 +2717,7 @@ def build_orchestrator_graph():
     graph.add_node("gate_evidence_promote", gate_evidence_promote_node)
     graph.add_node("rc3_cut", rc3_cut_node)
     graph.add_node("pack_context_validate", pack_context_validate_node)
+    graph.add_node("session_account_validate", session_account_validate_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2738,7 +2786,8 @@ def build_orchestrator_graph():
     graph.add_edge("full_heal_iteration", "gate_evidence_promote")
     graph.add_edge("gate_evidence_promote", "rc3_cut")
     graph.add_edge("rc3_cut", "pack_context_validate")
-    graph.add_edge("pack_context_validate", "verify_ticket")
+    graph.add_edge("pack_context_validate", "session_account_validate")
+    graph.add_edge("session_account_validate", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2803,7 +2852,8 @@ def run_orchestrator(
     `private_mcp_plane`, SELFOPT-1701; `source_mount`, SELFOPT-1702;
     `mcp_gap_bridge`, SELFOPT-1703; `full_heal_iteration`, SELFOPT-1704;
     `gate_evidence_promote`, SELFOPT-1705; `rc3_cut`, SELFOPT-1706;
-    `pack_context_validate`, CTXPACK-1801; `catalog_closure`, EPIC-000 empty-catalog
+    `pack_context_validate`, CTXPACK-1801; `session_account_validate`,
+    CTXPACK-1802; `catalog_closure`, EPIC-000 empty-catalog
     regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the
     existing synchronous call signature for callers (CLI, tests) that don't

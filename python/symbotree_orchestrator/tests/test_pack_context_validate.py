@@ -54,7 +54,7 @@ def test_pack_context_validate_node_apply(monkeypatch):
             "public_edge_allow_tools": "autonomy-edge",
             "widens_public_cloud_run": False,
             "requires_live_daemon": False,
-            "catalog_next_open": "CTXPACK-1802",
+            "catalog_next_open": None,
         }
 
     monkeypatch.setattr(graph_mod, "verify_pack_context", fake_verify)
@@ -67,7 +67,7 @@ def test_pack_context_validate_node_apply(monkeypatch):
     result = asyncio.run(pack_context_validate_node(state))
     assert result["execution"]["pack_context"]["ok"] is True
     assert "pack_context CTXPACK-1801" in result["messages"][0]
-    assert "next_open=CTXPACK-1802" in result["messages"][0]
+    assert "next_open=None" in result["messages"][0]
 
 
 def test_tool_catalog_contract_ok():
@@ -97,12 +97,12 @@ def test_edge_invariant_unchanged():
     assert len(PRE_CTXPACK_1801_EDGE_TOOLS) == 8
 
 
-def test_catalog_status_marks_1801_implemented_and_1802_pending():
+def test_catalog_status_marks_1801_and_1802_implemented():
     root = repo_root_from(Path(__file__))
     result = check_catalog_status(root)
     assert result["ok"] is True, result.get("missing")
     assert result["required"]["ctxpack_1801_implemented"] is True
-    assert result["required"]["ctxpack_1802_pending"] is True
+    assert result["required"]["ctxpack_1802_implemented"] is True
 
 
 def test_verify_pack_context_ok():
@@ -114,4 +114,4 @@ def test_verify_pack_context_ok():
     assert result["public_edge_allow_tools"] == "autonomy-edge"
     assert result["widens_public_cloud_run"] is False
     assert result["requires_live_daemon"] is False
-    assert result["catalog_next_open"] == "CTXPACK-1802"
+    assert result["catalog_next_open"] is None
