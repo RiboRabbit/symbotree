@@ -14,7 +14,8 @@ never widen public Cloud Run.
 2. Local daemon (no tunnel):
 
 ```bash
-export SYMBOTREE_RPC_TOKEN="$(openssl rand -hex 24)"   # never commit
+# Export SYMBOTREE_RPC_TOKEN from a local `openssl rand -hex 24` value
+# (never commit or paste the token).
 symbotreed --listen 127.0.0.1:8741 --allow-tools autonomy --token "$SYMBOTREE_RPC_TOKEN"
 ```
 

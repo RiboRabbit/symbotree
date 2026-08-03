@@ -66,7 +66,6 @@ from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_co
 from symbotree_orchestrator.object_staleness import verify_object_staleness
 from symbotree_orchestrator.otel_profiling import verify_otel_profiling
 from symbotree_orchestrator.pack_context_validate import verify_pack_context
-from symbotree_orchestrator.session_account_validate import verify_session_account
 from symbotree_orchestrator.parser_pool import (
     PARSER_FIXTURE_FILES,
     dispatch_parse_batch,
@@ -89,6 +88,7 @@ from symbotree_orchestrator.secrets_edge import verify_secrets_edge
 from symbotree_orchestrator.self_heal import verify_self_heal
 from symbotree_orchestrator.self_host import verify_self_host
 from symbotree_orchestrator.self_optimize import verify_self_optimize
+from symbotree_orchestrator.session_account_validate import verify_session_account
 from symbotree_orchestrator.smt_gatekeep import smt_gatekeep_concurrently
 from symbotree_orchestrator.soak_runtime import verify_soak_runtime
 from symbotree_orchestrator.source_mount import verify_source_mount

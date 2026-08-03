@@ -23,7 +23,8 @@
 Start local daemon (existing binary; no new gateway; no tunnel):
 
 ```bash
-export SYMBOTREE_RPC_TOKEN="$(openssl rand -hex 24)"   # never commit
+# Generate a local token with `openssl rand -hex 24` and export it as
+# SYMBOTREE_RPC_TOKEN (never commit or paste the value).
 symbotreed --listen 127.0.0.1:8741 --allow-tools autonomy --token "$SYMBOTREE_RPC_TOKEN"
 ```
 

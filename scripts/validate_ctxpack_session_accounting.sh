@@ -87,7 +87,7 @@ ALLOW="crates/symbotree-daemon/src/allowlist.rs"
 if python3 - <<'PY'
 from pathlib import Path
 text = Path("crates/symbotree-daemon/src/allowlist.rs").read_text()
-block = text.split("AUTONOMY_EDGE_TOOLS", 1)[1].split(";", 1)[0]
+block = text.split("pub const AUTONOMY_EDGE_TOOLS", 1)[1].split(";", 1)[0]
 raise SystemExit(0 if "pack_context" not in block else 1)
 PY
 then

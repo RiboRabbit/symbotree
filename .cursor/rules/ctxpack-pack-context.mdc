@@ -6,8 +6,8 @@ alwaysApply: true
 
 # Symbotree context packing (CTXPACK-1802)
 
-When the Symbotree MCP tool `pack_context` is available, **never** raw-read
-whole source files (`Read` / `cat` / open entire buffers) for comprehension.
+When the Symbotree MCP tool `pack_context` is available, never raw-cat /
+`Read` whole source files (or open entire buffers) for comprehension.
 
 ## Default: comprehend
 

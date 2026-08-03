@@ -192,8 +192,9 @@ def check_edge_invariant(root: Path) -> dict[str, Any]:
     allow = root / ALLOWLIST_REL
     text = allow.read_text(encoding="utf-8") if allow.is_file() else ""
     edge_block = ""
-    if "AUTONOMY_EDGE_TOOLS" in text:
-        edge_block = text.split("AUTONOMY_EDGE_TOOLS", 1)[1].split(";", 1)[0]
+    marker = "pub const AUTONOMY_EDGE_TOOLS"
+    if marker in text:
+        edge_block = text.split(marker, 1)[1].split(";", 1)[0]
     present = tuple(
         name
         for name in PRE_CTXPACK_EDGE_TOOLS

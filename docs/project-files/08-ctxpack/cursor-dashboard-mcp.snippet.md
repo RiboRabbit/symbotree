@@ -12,7 +12,8 @@ reuse the existing CLI-1102 daemon + AUTONOMY-1502 /
    `pack_context`; never `SYMBOTREE_ALLOW_TOOLS=all` on public Cloud Run):
 
 ```bash
-export SYMBOTREE_RPC_TOKEN="$(openssl rand -hex 24)"   # local only; never commit
+# Export SYMBOTREE_RPC_TOKEN from a local `openssl rand -hex 24` value
+# (local only; never commit or paste the token).
 symbotreed \
   --listen 127.0.0.1:8741 \
   --allow-tools autonomy \

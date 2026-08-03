@@ -112,16 +112,14 @@ def check_pack_context_contract(root: Path) -> dict[str, Any]:
         "schema_prefix_ref": "PACK_SCHEMA_PREFIX_REF" in platform,
         "session_id": "session_id" in platform and "session_id" in mcp,
         "pack_in_autonomy": "pack_context" in allow,
-        "not_in_edge": '"pack_context"' not in allow.split("AUTONOMY_EDGE_TOOLS")[1].split(
-            "]"
-        )[0]
-        if "AUTONOMY_EDGE_TOOLS" in allow
-        else False,
+        "not_in_edge": False,
     }
-    # Stronger edge check: pack_context must not appear inside AUTONOMY_EDGE_TOOLS array.
+    # Stronger edge check: pack_context must not appear inside the
+    # `pub const AUTONOMY_EDGE_TOOLS` array (ignore comment mentions).
     edge_block = ""
-    if "AUTONOMY_EDGE_TOOLS" in allow:
-        edge_block = allow.split("AUTONOMY_EDGE_TOOLS", 1)[1].split(";", 1)[0]
+    marker = "pub const AUTONOMY_EDGE_TOOLS"
+    if marker in allow:
+        edge_block = allow.split(marker, 1)[1].split(";", 1)[0]
     required["not_in_edge"] = "pack_context" not in edge_block
     missing = [name for name, ok in required.items() if not ok]
     return {"ok": not missing, "required": required, "missing": missing}

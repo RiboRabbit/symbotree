@@ -117,7 +117,7 @@ pub enum SessionAccountError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
-    Cache(#[from] symbotree_cache::CacheError),
+    Other(#[from] anyhow::Error),
     #[error(transparent)]
     Benchmark(#[from] crate::benchmark::BenchmarkError),
     #[error("parse failed for {path}: {message}")]
@@ -333,35 +333,36 @@ fn benchmark_one_file(
     Ok(benchmark_cached_file(cache, path, source, options)?)
 }
 
+#[cfg(test)]
 fn parse_and_upsert(
     cache: &mut AstCache,
     path: &str,
     source: &str,
     language: Language,
 ) -> Result<(), SessionAccountError> {
-    // Re-export path used only from `cfg(test)` binaries / integration tests
-    // of this crate (dev-dependency on symbotree-parser).
-    #[cfg(test)]
-    {
-        use symbotree_parser::parse_source;
-        let parsed =
-            parse_source(path, source, language).map_err(|err| SessionAccountError::Parse {
-                path: path.to_string(),
-                message: err.to_string(),
-            })?;
-        cache.upsert_parse(&parsed)?;
-        return Ok(());
-    }
-    #[cfg(not(test))]
-    {
-        let _ = (cache, source, language);
-        Err(SessionAccountError::Parse {
+    use symbotree_parser::parse_source;
+    let parsed =
+        parse_source(path, source, language).map_err(|err| SessionAccountError::Parse {
             path: path.to_string(),
-            message: "session accounting parse is available under cargo test; \
-                      use scripts/session_token_account.py for offline harness JSON"
-                .into(),
-        })
-    }
+            message: err.to_string(),
+        })?;
+    cache.upsert_parse(&parsed)?;
+    Ok(())
+}
+
+#[cfg(not(test))]
+fn parse_and_upsert(
+    _cache: &mut AstCache,
+    path: &str,
+    _source: &str,
+    _language: Language,
+) -> Result<(), SessionAccountError> {
+    Err(SessionAccountError::Parse {
+        path: path.to_string(),
+        message: "session accounting parse is available under cargo test; \
+                  use scripts/session_token_account.py for offline harness JSON"
+            .into(),
+    })
 }
 
 #[cfg(test)]
