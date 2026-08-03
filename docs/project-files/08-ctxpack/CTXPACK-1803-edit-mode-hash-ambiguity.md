@@ -1,7 +1,7 @@
 # CTXPACK-1803 | Bug: `pack_context` edit mode resolves an ambiguous H_node silently
 
 **Type:** Bug (epic CTXPACK-1800)
-**Status:** Pending
+**Status:** Fixed (implemented as proposed in §4; see §8)
 **Severity:** High — silently returns the wrong span; an agent that edits from
 it corrupts a different site than the one it located
 **Found:** CTXPACK-1802 acceptance run against merged `main` (`0320501`), using
@@ -133,3 +133,34 @@ Keep one tool and keep the refusal-first style edit mode already uses.
   the unchanged whole-file / multi-file refusals.
 - `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo test --workspace`, orchestrator `ruff` + `pytest` all pass.
+
+## 8. Resolution (as shipped)
+
+`platform::resolve_edit_target` now enumerates every node sharing the requested
+H_node with `AstCache::nodes_by_hash`, applies the optional `node_id` /
+`content_hash` filters from the same `pack_context` schema, and either resolves
+exactly one node or refuses:
+
+- ambiguous set → refusal naming up to `MAX_EDIT_CANDIDATES_REPORTED`
+  candidates (`node_id`, `kind`, `start_byte`, `end_byte`, `content_hash`) and
+  summarizing any remainder as a count, so the refusal itself stays small;
+- empty set after filtering → error reporting the disambiguators that matched
+  nothing plus the nodes that do share the hash (no fallback to a near miss);
+- single match → the previous reply plus `node_id`, `content_hash`, and
+  `hash_match_count`.
+
+The `allowlist.rs` repro is now a test
+(`edit_mode_returns_the_span_query_ast_node_located_for_the_report_repro`): the
+bare hash is refused, and `hash` + `node_id` returns span 3892..3927 with the
+text `AUTONOMY_EDGE_TOOLS.iter().copied()`. A second test drives a fixture with
+repeated structure (identical statements that share both hashes) through
+refusal, `node_id` and `content_hash` disambiguation, byte-exactness, the
+unchanged single-match path, the whole-file / multi-file refusals, and masked
+credential retention.
+
+Delivery-path follow-through: rule R3 and prompt-pack prompts A/C now pass
+`node_id` and state that an ambiguity refusal is answered by narrowing. The
+session report was regenerated — session reduction 50.41% (from 51.22%, since
+the rules file grew 973 → 1,106 tokens and the tool schema block 4,080 → 4,237)
+with `context_loss=false` and per-file STREAM-304 reduction unchanged at 89.33%
+aggregate / 86.90% worst file.
