@@ -407,6 +407,8 @@ mod tests {
             pre_threshold_count: 20,
             anchor_count: 0,
             threshold_floor_applied: false,
+            pre_had_control_flow: false,
+            pre_had_func: false,
         }
     }
 

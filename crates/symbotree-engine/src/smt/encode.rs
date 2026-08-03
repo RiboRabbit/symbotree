@@ -298,6 +298,8 @@ mod tests {
                 .filter(|(n, _)| is_risk_boundary_name(n) || is_order_execution_name(n))
                 .count(),
             threshold_floor_applied: false,
+            pre_had_control_flow: false,
+            pre_had_func: true,
         }
     }
 

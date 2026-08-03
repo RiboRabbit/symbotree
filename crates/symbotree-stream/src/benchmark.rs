@@ -422,21 +422,8 @@ pub fn benchmark_cached_file(
         options.rank.clone(),
     )?;
 
-    let pre_had_cf = unranked.symbols.iter().any(|s| {
-        matches!(
-            s.op,
-            crate::IntentOp::If
-                | crate::IntentOp::Else
-                | crate::IntentOp::Loop
-                | crate::IntentOp::Return
-                | crate::IntentOp::Match
-                | crate::IntentOp::Try
-        )
-    });
-    let pre_had_func = unranked
-        .symbols
-        .iter()
-        .any(|s| s.op == crate::IntentOp::Func);
+    let pre_had_cf = ranked.pre_had_control_flow;
+    let pre_had_func = ranked.pre_had_func;
     let context_loss = detect_context_loss(&ranked, pre_had_cf, pre_had_func);
 
     let body = render_compact_stream_body(&ranked);

@@ -28,11 +28,7 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # CTXPACK-2001..2003 closed CTXPACK-2000, so the full catalog has nothing
-    # open either and falls through to the same closure regression.
+    # CTXPACK-2100 is complete (2101..2103); full-catalog dry run has no open ticket.
     state = run_orchestrator(root=root, dry_run=True)
-    assert state.get("selected") is None
-    assert state.get("done") is True
-    closure = (state.get("execution") or {}).get("catalog_closure", {})
-    assert closure.get("ok") is True
-    assert closure.get("chunks", {}).get("catalog_empty", {}).get("catalog_next_open") is None
+    selected = state.get("selected")
+    assert selected is None

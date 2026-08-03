@@ -39,9 +39,7 @@ def test_catalog_empty_and_next_open_none():
     assert result["next_open"] is None  # EPIC-000 subset has no open work
     assert result["active"] == []
     assert result["summary"]["implemented"] == result["summary"]["total"] == 47
-    # CTXPACK-1801..1804 closed CTXPACK-1800, CTXPACK-1901..1905 closed
-    # CTXPACK-1900, and CTXPACK-2001..2003 closed CTXPACK-2000, so the whole
-    # catalog has no open ticket left.
+    # CTXPACK-1800/1900/2000/2100 are closed.
     assert result.get("catalog_next_open") is None
 
 

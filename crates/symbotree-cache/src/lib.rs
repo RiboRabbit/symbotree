@@ -1667,22 +1667,34 @@ fn recompute_ancestor_hashes(
     let mut current = Some(start_node_id);
     let mut root_hashes: Option<(NodeHash, NodeHash)> = None;
 
-    while let Some(node_id) = current {
-        let (kind, parent): (String, Option<i64>) = tx.query_row(
-            "SELECT kind, parent_node_id FROM nodes INDEXED BY idx_nodes_path_node_id
-             WHERE path = ?1 AND node_id = ?2",
-            params![path, node_id as i64],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )?;
+    // CTXPACK-2103: prepare once outside the climb; merkle order/filter unchanged.
+    let mut parent_stmt = tx.prepare(
+        "SELECT kind, parent_node_id FROM nodes INDEXED BY idx_nodes_path_node_id
+         WHERE path = ?1 AND node_id = ?2",
+    )?;
+    let mut child_stmt = tx.prepare(
+        r#"
+        SELECT kind, hash, content_hash
+        FROM nodes INDEXED BY idx_nodes_parent_path
+        WHERE path = ?1 AND parent_node_id = ?2
+        ORDER BY node_id ASC
+        "#,
+    )?;
+    let mut node_update_stmt = tx.prepare(
+        "UPDATE nodes SET hash = ?1, content_hash = ?2
+         WHERE path = ?3 AND node_id = ?4",
+    )?;
+    let mut files_update_stmt = tx.prepare(
+        "UPDATE files SET root_hash = ?1, content_root_hash = ?2, updated_at = datetime('now')
+         WHERE path = ?3",
+    )?;
 
-        let mut child_stmt = tx.prepare(
-            r#"
-            SELECT kind, hash, content_hash
-            FROM nodes INDEXED BY idx_nodes_parent_path
-            WHERE path = ?1 AND parent_node_id = ?2
-            ORDER BY node_id ASC
-            "#,
-        )?;
+    while let Some(node_id) = current {
+        let (kind, parent): (String, Option<i64>) = parent_stmt
+            .query_row(params![path, node_id as i64], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })?;
+
         let children = child_stmt
             .query_map(params![path, node_id as i64], |row| {
                 Ok((
@@ -1710,16 +1722,12 @@ fn recompute_ancestor_hashes(
         let new_structural = structural_hash(&kind, &structural_children);
         let new_content = content_hash(&kind, None, &content_children);
 
-        tx.execute(
-            "UPDATE nodes SET hash = ?1, content_hash = ?2
-             WHERE path = ?3 AND node_id = ?4",
-            params![
-                new_structural.as_str(),
-                new_content.as_str(),
-                path,
-                node_id as i64
-            ],
-        )?;
+        node_update_stmt.execute(params![
+            new_structural.as_str(),
+            new_content.as_str(),
+            path,
+            node_id as i64
+        ])?;
 
         if parent.is_none() {
             root_hashes = Some((new_structural, new_content));
@@ -1728,11 +1736,11 @@ fn recompute_ancestor_hashes(
     }
 
     if let Some((root_hash, content_root_hash)) = root_hashes {
-        tx.execute(
-            "UPDATE files SET root_hash = ?1, content_root_hash = ?2, updated_at = datetime('now')
-             WHERE path = ?3",
-            params![root_hash.as_str(), content_root_hash.as_str(), path],
-        )?;
+        files_update_stmt.execute(params![
+            root_hash.as_str(),
+            content_root_hash.as_str(),
+            path
+        ])?;
     }
     Ok(())
 }

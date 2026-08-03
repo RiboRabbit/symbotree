@@ -52,9 +52,9 @@ use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
 use symbotree_instrument::{ProbeManager, UsdtAttachTarget};
 use symbotree_parser::{parse_masked_source, ParserWorkerPool, WorkerPoolConfig};
 use symbotree_stream::{
-    detect_context_loss, render_compact_stream_body, serialize_cached, serialize_ranked_ast,
-    serialize_ranked_cached, ApproxCl100kTokenizer, IntentOp, RankOptions, StreamOptions,
-    MIN_THRESHOLD_PRE_SYMBOLS, STATIC_STREAM_SCHEMA_PREFIX,
+    detect_context_loss, render_compact_stream_body, serialize_ranked_ast, serialize_ranked_cached,
+    ApproxCl100kTokenizer, RankOptions, StreamOptions, MIN_THRESHOLD_PRE_SYMBOLS,
+    STATIC_STREAM_SCHEMA_PREFIX,
 };
 use thiserror::Error;
 
@@ -471,21 +471,10 @@ fn pack_file_at_threshold(
     threshold: f64,
     tokenizer: &ApproxCl100kTokenizer,
 ) -> Result<PackedFile, PlatformError> {
-    let unranked = serialize_cached(cache, path, Some(raw_source), StreamOptions::default())
-        .map_err(|err| PlatformError::msg(err.to_string()))?;
-    let pre_had_control_flow = unranked.symbols.iter().any(|s| {
-        matches!(
-            s.op,
-            IntentOp::If
-                | IntentOp::Else
-                | IntentOp::Loop
-                | IntentOp::Return
-                | IntentOp::Match
-                | IntentOp::Try
-        )
-    });
-    let pre_had_func = unranked.symbols.iter().any(|s| s.op == IntentOp::Func);
-
+    // CTXPACK-2101: one ranked serialize only. `serialize_ranked_cached` already
+    // walks the stream internally; the previous extra unranked pass existed
+    // only to probe control-flow/`func` before cutoff. Those probes now live
+    // on `RankedSymbolStream::pre_had_*` (recorded before percentile retain).
     let ranked = serialize_ranked_cached(
         cache,
         path,
@@ -498,7 +487,8 @@ fn pack_file_at_threshold(
     )
     .map_err(|err| PlatformError::msg(err.to_string()))?;
 
-    let context_loss = detect_context_loss(&ranked, pre_had_control_flow, pre_had_func);
+    let context_loss =
+        detect_context_loss(&ranked, ranked.pre_had_control_flow, ranked.pre_had_func);
     let body = secret_guard(&render_compact_stream_body(&ranked));
     Ok(PackedFile {
         language: ranked.language.as_str().to_string(),
@@ -537,12 +527,30 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
     let mut escalated_paths = 0usize;
     let mut floored_paths = 0usize;
 
+    // CTXPACK-2102: one AstCache per request; warm-skip parse/upsert when the
+    // masked source_hash already matches. Compare masked digests only — raw
+    // digests false-miss on secret-bearing files. Pack still uses raw.
+    let mut cache = open_cache(req.cache.as_deref())?;
+
     for path in &paths {
-        let (_language, raw_source, parsed) = parse_source_file(path)?;
-        let mut cache = open_cache(req.cache.as_deref())?;
-        cache
-            .upsert_parse(&parsed)
-            .map_err(|err| PlatformError::msg(err.to_string()))?;
+        let raw_source = std::fs::read_to_string(path)
+            .map_err(|err| PlatformError::msg(format!("reading source file {path}: {err}")))?;
+        let language = Language::from_path(path);
+        if matches!(language, Language::Unknown) {
+            return Err(PlatformError::msg(format!(
+                "unsupported language for path: {path}"
+            )));
+        }
+
+        let masked = mask_source(&raw_source);
+        let masked_digest = NodeHash::from_bytes(masked.text.as_bytes());
+        if cache.source_hash(path)?.as_ref() != Some(&masked_digest) {
+            let parsed = parse_masked_source(path, masked, language)
+                .map_err(|err| PlatformError::msg(err.to_string()))?;
+            cache
+                .upsert_parse(&parsed)
+                .map_err(|err| PlatformError::msg(err.to_string()))?;
+        }
 
         // CTXPACK-1904: percentile thresholding is relative, so on a
         // snippet-sized file the requested cutoff can take the last
@@ -2541,6 +2549,97 @@ mod pack_context_tests {
             "plaintext credential leaked into pack_context edit payload: {payload}"
         );
         assert!(edit["bytes"].as_str().unwrap().contains("#CRED_"));
+    }
+
+    #[test]
+    fn secret_bearing_file_warm_hits_on_second_comprehend() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("secret.py");
+        std::fs::write(
+            &file,
+            "def risk_check(exposure):\n    if exposure > 0:\n        return True\n    return False\n\n\
+             aws_secret_access_key = \"AKIAIOSFODNN7EXAMPLE\"\n",
+        )
+        .unwrap();
+        let path = file.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache_path = cache_dir.path().join("cache.db");
+
+        let raw_source = std::fs::read_to_string(&file).unwrap();
+        let masked_digest = NodeHash::from_bytes(mask_source(&raw_source).text.as_bytes());
+
+        let cold = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache_path,
+            "test-session-secret-warm-cold",
+        ))
+        .expect("cold comprehend pack");
+
+        {
+            let cache = open_cache(Some(cache_path.to_str().unwrap())).unwrap();
+            assert_eq!(
+                cache.source_hash(&path).unwrap().as_ref(),
+                Some(&masked_digest),
+                "source_hash must be the masked digest after cold pack"
+            );
+            let redactions = cache.redactions(&path).unwrap();
+            assert!(
+                !redactions.is_empty(),
+                "cold pack must persist credential redactions in cache"
+            );
+            assert!(
+                redactions.iter().any(|r| r.mask.starts_with("#CRED_")),
+                "expected #CRED_ redaction rows: {redactions:?}"
+            );
+        }
+
+        let cold_body = cold["files"][0]["body"].as_str().unwrap();
+        assert!(
+            !cold_body.contains("AKIAIOSFODNN7EXAMPLE"),
+            "cold pack leaked plaintext credential"
+        );
+
+        // Warm path: source_hash already matches masked digest — skip re-parse.
+        {
+            let cache = open_cache(Some(cache_path.to_str().unwrap())).unwrap();
+            assert_eq!(
+                cache.source_hash(&path).unwrap().as_ref(),
+                Some(&masked_digest),
+                "warm path requires masked source_hash hit, not a raw-text false miss"
+            );
+        }
+
+        let warm = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache_path,
+            "test-session-secret-warm-warm",
+        ))
+        .expect("warm comprehend pack");
+
+        let warm_body = warm["files"][0]["body"].as_str().unwrap();
+        assert_eq!(
+            warm_body, cold_body,
+            "warm hit must produce identical packed body"
+        );
+        assert!(
+            !warm.to_string().contains("AKIAIOSFODNN7EXAMPLE"),
+            "warm pack leaked plaintext credential"
+        );
+
+        {
+            let cache = open_cache(Some(cache_path.to_str().unwrap())).unwrap();
+            assert_eq!(
+                cache.source_hash(&path).unwrap().as_ref(),
+                Some(&masked_digest),
+                "source_hash must remain the masked digest after warm hit"
+            );
+            assert!(
+                !cache.redactions(&path).unwrap().is_empty(),
+                "redactions must survive warm hit"
+            );
+        }
     }
 
     /// CTXPACK-1803 fixture: repeated structure inside one file.

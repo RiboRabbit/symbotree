@@ -86,9 +86,8 @@ def test_catalog_loads_phases():
     assert catalog.get("CTXPACK-1904").epic == "CTXPACK-1900"
     assert catalog.get("CTXPACK-1905") is not None
     assert catalog.get("CTXPACK-1905").status == "implemented"
-    # CTXPACK-2000 (phase 11) is complete too: CTXPACK-2001 shipped multi-client
-    # delivery, CTXPACK-2002 the real-repository baseline + ratchet, and
-    # CTXPACK-2003 the STREAM-302 symbol-count floor measured against it.
+    # CTXPACK-2000 (phase 11) and CTXPACK-2100 (phase 12) are complete;
+    # next_open is None.
     assert catalog.get("CTXPACK-2001") is not None
     assert catalog.get("CTXPACK-2001").status == "implemented"
     assert catalog.get("CTXPACK-2001").epic == "CTXPACK-2000"
@@ -98,4 +97,10 @@ def test_catalog_loads_phases():
     assert catalog.get("CTXPACK-2003") is not None
     assert catalog.get("CTXPACK-2003").status == "implemented"
     assert catalog.get("CTXPACK-2003").epic == "CTXPACK-2000"
+    assert catalog.get("CTXPACK-2101") is not None
+    assert catalog.get("CTXPACK-2101").status == "implemented"
+    assert catalog.get("CTXPACK-2101").epic == "CTXPACK-2100"
+    assert catalog.get("CTXPACK-2102") is not None
+    assert catalog.get("CTXPACK-2102").status == "implemented"
+    assert catalog.get("CTXPACK-2103").status == "implemented"
     assert catalog.next_open() is None
