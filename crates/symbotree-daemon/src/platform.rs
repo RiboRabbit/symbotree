@@ -852,6 +852,39 @@ struct QueryHit {
     name: Option<String>,
 }
 
+/// CTXPACK-1903: how many index rows the default (whole-file) `query_ast_node`
+/// reply carries.
+///
+/// The reply used to enumerate *every* cached node, so its size scaled with the
+/// file: `crates/symbotree-daemon/src/platform.rs` (29,985 nodes) produced a
+/// reply far past the [`DEFAULT_RESPONSE_BUDGET_TOKENS`] clamp, which replaced
+/// it with a `clamped: true` preview carrying no structured rows at all. The
+/// index is an orientation surface, so it is now bounded by construction and
+/// says so; a caller that wants a specific span narrows with `name` / `hash` /
+/// `node_id` (rule R3) instead of paging a dump.
+const MAX_INDEXED_NODES_REPORTED: usize = 100;
+
+/// CTXPACK-1903: how many rows a `hash` lookup enumerates.
+///
+/// A structural H_node legitimately matches hundreds of sites — 279 in one
+/// benchmark C++ fixture, 3,925 in `platform.rs` — and each row carries two
+/// 64-character hashes, so the unbounded reply blew the same clamp on the very
+/// call rule R3 tells a client to make after an ambiguity refusal. Matches the
+/// posture (and roughly the size) of [`MAX_EDIT_CANDIDATES_REPORTED`].
+const MAX_HASH_MATCHES_REPORTED: usize = 40;
+
+/// Hints returned with a truncated `query_ast_node` reply: the narrowing
+/// arguments that already exist on the tool schema, in the order rule R3 uses
+/// them.
+fn query_narrowing_hints() -> Value {
+    json!([
+        "name: locate one span by identifier (the rule-R3 flow)",
+        "hash: enumerate the sites sharing one structural H_node",
+        "node_id: address exactly one cached node",
+        "pack_context mode=comprehend: read the whole file as a symbol stream",
+    ])
+}
+
 fn resolve_cache_path(explicit: Option<&str>) -> PathBuf {
     if let Some(path) = explicit {
         return PathBuf::from(path);
@@ -1100,12 +1133,16 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
     let content_root = parsed.root.content_hash.clone();
 
     let mut matches = Vec::new();
+    // CTXPACK-1903: the true total, which stays reported even when the rows are
+    // bounded, so a caller can tell "40 sites" from "40 of 279 sites".
+    let mut match_total = 0usize;
     if let Some(hash) = req.hash.as_deref() {
         let key = NodeHash(hash.to_string());
-        for node in cache
+        let hits = cache
             .nodes_by_hash(&path, &key)
-            .map_err(|err| PlatformError::msg(err.to_string()))?
-        {
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+        match_total = hits.len();
+        for node in hits.into_iter().take(MAX_HASH_MATCHES_REPORTED) {
             matches.push(QueryHit {
                 node_id: node.node_id,
                 kind: node.kind,
@@ -1144,11 +1181,24 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             });
         }
     } else {
-        // Default: return root + a compact node hash index (hash surface).
+        // Default: root identity + a *bounded* node hash index (CTXPACK-1903).
         let hashes = cache
             .node_hashes(&path)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
-        return Ok(json!({
+        let total = hashes.len();
+        let nodes: Vec<Value> = hashes
+            .into_iter()
+            .take(MAX_INDEXED_NODES_REPORTED)
+            .map(|(id, kind, hash)| {
+                json!({
+                    "node_id": id,
+                    "kind": kind,
+                    "hash": hash.0,
+                })
+            })
+            .collect();
+        let index_truncated = total > nodes.len();
+        let mut payload = json!({
             "ok": true,
             "tool": "query_ast_node",
             "path": path,
@@ -1157,26 +1207,38 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             "content_root_hash": content_root.0,
             "source_hash": parsed.source_hash,
             "node_count": parsed.node_count,
-            "nodes": hashes.into_iter().map(|(id, kind, hash)| {
-                json!({
-                    "node_id": id,
-                    "kind": kind,
-                    "hash": hash.0,
-                })
-            }).collect::<Vec<_>>(),
-        }));
+            "indexed_node_count": total,
+            "returned_node_count": nodes.len(),
+            "index_truncated": index_truncated,
+            "nodes": nodes,
+        });
+        if index_truncated {
+            payload["index_limit"] = json!(MAX_INDEXED_NODES_REPORTED);
+            payload["narrow_with"] = query_narrowing_hints();
+        }
+        return Ok(payload);
     }
 
-    Ok(json!({
+    let matches_truncated = match_total > matches.len();
+    let mut payload = json!({
         "ok": true,
         "tool": "query_ast_node",
         "path": path,
         "language": format!("{:?}", parsed.language).to_ascii_lowercase(),
         "root_hash": root_hash.map(|h| h.0),
         "content_root_hash": content_root.0,
-        "match_count": matches.len(),
+        // `match_count` stays the number of sites that matched, so it never
+        // shrinks just because the rows were bounded (CTXPACK-1903).
+        "match_count": match_total.max(matches.len()),
+        "returned_match_count": matches.len(),
+        "matches_truncated": matches_truncated,
         "matches": matches,
-    }))
+    });
+    if matches_truncated {
+        payload["match_limit"] = json!(MAX_HASH_MATCHES_REPORTED);
+        payload["narrow_with"] = query_narrowing_hints();
+    }
+    Ok(payload)
 }
 
 /// MCP `run_sast_scan` — CACHE-202 differential invalidation scan.
@@ -3134,6 +3196,147 @@ mod pack_context_tests {
             "plaintext credential leaked into a TS edit payload: {payload}"
         );
         assert!(edit["bytes"].as_str().unwrap().contains("#CRED_"));
+    }
+
+    /// CTXPACK-1903: both `query_ast_node` shapes whose size scaled with the
+    /// file must now fit the default response budget, so the reply carries
+    /// structured rows instead of a `clamped: true` preview.
+    #[test]
+    fn query_ast_node_replies_fit_the_default_budget_on_the_largest_first_party_file() {
+        let root = workspace_root();
+        // 29,985 cached nodes: the largest first-party source file in the repo,
+        // and the one whose unbounded index measured ~196k tokens.
+        let fixture = root.join("crates/symbotree-daemon/src/platform.rs");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+        let tokenizer = ApproxCl100kTokenizer;
+
+        let index = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: None,
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("the default index");
+
+        let index_tokens = tokenizer.count(&index.to_string());
+        assert!(
+            index_tokens < DEFAULT_RESPONSE_BUDGET_TOKENS,
+            "the default index still exceeds the budget it is clamped by: \
+             {index_tokens} >= {DEFAULT_RESPONSE_BUDGET_TOKENS}"
+        );
+        assert_eq!(index["index_truncated"], true);
+        assert_eq!(
+            index["returned_node_count"].as_u64().unwrap() as usize,
+            MAX_INDEXED_NODES_REPORTED
+        );
+        // The total is still reported, so a caller knows what it is not seeing,
+        // and is told which arguments narrow the request.
+        assert!(index["indexed_node_count"].as_u64().unwrap() > 20_000);
+        assert_eq!(index["node_count"], index["indexed_node_count"]);
+        assert!(index["narrow_with"].as_array().unwrap().len() >= 3);
+        assert!(index["root_hash"].as_str().is_some());
+        // Passing through the real dispatch point leaves it unclamped.
+        let dispatched = dispatch_tool(
+            "query_ast_node",
+            json!({ "path": path, "cache": cache.to_string_lossy() }),
+        )
+        .unwrap();
+        assert!(
+            dispatched.get("clamped").is_none(),
+            "the default index must survive the dispatch-point clamp: {dispatched}"
+        );
+
+        // The `hash` enumeration is the rule-R3 answer to an ambiguity refusal,
+        // so it has to survive the clamp too.
+        let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        {
+            let mut cache_handle = open_cache(Some(cache.to_str().unwrap())).unwrap();
+            let (_language, _source, parsed) = parse_source_file(&path).unwrap();
+            cache_handle.upsert_parse(&parsed).unwrap();
+            for (_, _, hash) in cache_handle.node_hashes(&path).unwrap() {
+                *counts.entry(hash.0).or_default() += 1;
+            }
+        }
+        let (shared_hash, shared_count) = counts
+            .into_iter()
+            .max_by_key(|(_, count)| *count)
+            .expect("a most-shared hash");
+        assert!(
+            shared_count > MAX_HASH_MATCHES_REPORTED,
+            "fixture should share one hash across more sites than the cap"
+        );
+
+        let matches = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: Some(shared_hash),
+            node_id: None,
+            name: None,
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("the hash enumeration");
+        let match_tokens = tokenizer.count(&matches.to_string());
+        assert!(
+            match_tokens < DEFAULT_RESPONSE_BUDGET_TOKENS,
+            "the hash enumeration still exceeds its clamp: \
+             {match_tokens} >= {DEFAULT_RESPONSE_BUDGET_TOKENS}"
+        );
+        assert_eq!(matches["matches_truncated"], true);
+        assert_eq!(
+            matches["returned_match_count"].as_u64().unwrap() as usize,
+            MAX_HASH_MATCHES_REPORTED
+        );
+        // `match_count` remains the number of sites, not the number of rows.
+        assert_eq!(
+            matches["match_count"].as_u64().unwrap() as usize,
+            shared_count
+        );
+        assert!(matches["narrow_with"].as_array().is_some());
+    }
+
+    /// CTXPACK-1903 must not change the shape of a reply that already fit:
+    /// small files keep a complete index, and a unique hash keeps a complete
+    /// match set, both with the truncation flags off.
+    #[test]
+    fn query_ast_node_still_returns_complete_replies_when_they_fit() {
+        let root = workspace_root();
+        let fixture = root.join("samples/hello/hello.py");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+
+        let index = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: None,
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("the default index");
+        let returned = index["returned_node_count"].as_u64().unwrap() as usize;
+        let total = index["indexed_node_count"].as_u64().unwrap() as usize;
+        assert!(total <= MAX_INDEXED_NODES_REPORTED);
+        assert_eq!(returned, total);
+        assert_eq!(index["index_truncated"], false);
+        assert_eq!(index["nodes"].as_array().unwrap().len(), total);
+        assert!(
+            index.get("narrow_with").is_none(),
+            "a complete reply needs no narrowing hint: {index}"
+        );
+
+        // A named lookup is unaffected, and its single match is complete.
+        let named = query_ast_node(QueryAstNodeRequest {
+            path,
+            hash: None,
+            node_id: None,
+            name: Some("main".into()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("a named lookup");
+        assert_eq!(named["match_count"], named["returned_match_count"]);
+        assert_eq!(named["matches_truncated"], false);
     }
 
     #[test]

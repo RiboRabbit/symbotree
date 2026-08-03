@@ -8,7 +8,10 @@ Fans concurrent *structural* checks against the Rust MCP daemon source and
   budget_tokens).
 * Dispatch + budget clamp: `platform.rs` defines the `pack_context` request
   type and applies the response budget clamp (`clamped: true` marker) at the
-  single MCP dispatch point, for every tool reply.
+  single MCP dispatch point, for every tool reply — and no reply is *built* to
+  outgrow that clamp: `query_ast_node`'s whole-file index and `hash` enumeration
+  are bounded, report their true totals, and name the narrowing arguments
+  (CTXPACK-1903).
 * Secret hygiene: `pack_context`'s handlers route packed payloads through the
   CACHE-203 secret-masking guard before egress, and no plaintext token/secret
   literal is embedded in the Rust source itself.
@@ -188,6 +191,15 @@ def check_tool_catalog_contract(root: Path) -> dict[str, Any]:
 
 
 def check_dispatch_and_budget_clamp(root: Path) -> dict[str, Any]:
+    """CTXPACK-1801 clamp wiring, plus CTXPACK-1903 bounded replies.
+
+    The clamp is only a safety net if no reply is *designed* to exceed it:
+    `query_ast_node`'s whole-file index and its `hash` enumeration both used to
+    scale with the file, so they came back as `clamped: true` previews with no
+    structured rows on an ordinary source file — on the very call rule R3 tells
+    a client to make. Both are now bounded, report their true totals, and name
+    the narrowing arguments.
+    """
     path = root / PLATFORM_REL_PATH
     required = {
         "platform_exists": path.is_file(),
@@ -204,6 +216,13 @@ def check_dispatch_and_budget_clamp(root: Path) -> dict[str, Any]:
         "clamp_applies_to_every_reply": False,
         "default_budget_documented": False,
         "schema_prefix_once_per_session": False,
+        # CTXPACK-1903: no reply may be built to outgrow the clamp.
+        "index_reply_bounded": False,
+        "hash_matches_bounded": False,
+        "bounded_replies_report_totals": False,
+        "bounded_replies_name_the_narrowing": False,
+        "budget_fit_test_present": False,
+        "complete_reply_test_present": False,
         "secret_hygiene": True,
     }
     secret_hits: list[str] = []
@@ -224,6 +243,34 @@ def check_dispatch_and_budget_clamp(root: Path) -> dict[str, Any]:
         )
         required["default_budget_documented"] = "DEFAULT_RESPONSE_BUDGET_TOKENS" in text
         required["schema_prefix_once_per_session"] = "claim_schema_prefix" in text
+        required["index_reply_bounded"] = (
+            "MAX_INDEXED_NODES_REPORTED" in text
+            and ".take(MAX_INDEXED_NODES_REPORTED)" in text
+        )
+        required["hash_matches_bounded"] = (
+            "MAX_HASH_MATCHES_REPORTED" in text
+            and ".take(MAX_HASH_MATCHES_REPORTED)" in text
+        )
+        required["bounded_replies_report_totals"] = all(
+            field in text
+            for field in (
+                '"indexed_node_count"',
+                '"returned_node_count"',
+                '"index_truncated"',
+                '"returned_match_count"',
+                '"matches_truncated"',
+            )
+        )
+        required["bounded_replies_name_the_narrowing"] = (
+            "fn query_narrowing_hints(" in text and '"narrow_with"' in text
+        )
+        required["budget_fit_test_present"] = (
+            "query_ast_node_replies_fit_the_default_budget_on_the_largest_first_party_file"
+            in text
+        )
+        required["complete_reply_test_present"] = (
+            "query_ast_node_still_returns_complete_replies_when_they_fit" in text
+        )
         for name, pattern in FORBIDDEN_SECRET_PATTERNS:
             if pattern.search(text):
                 secret_hits.append(f"{PLATFORM_REL_PATH}:{name}")

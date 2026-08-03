@@ -96,6 +96,15 @@ def test_dispatch_and_budget_clamp_ok():
     root = repo_root_from(Path(__file__))
     result = check_dispatch_and_budget_clamp(root)
     assert result["ok"] is True, (result.get("missing"), result.get("secret_hits"))
+    required = result["required"]
+    # CTXPACK-1903: no reply may be built to outgrow the clamp, and a bounded
+    # one has to say what it is not showing plus how to narrow.
+    assert required["index_reply_bounded"] is True
+    assert required["hash_matches_bounded"] is True
+    assert required["bounded_replies_report_totals"] is True
+    assert required["bounded_replies_name_the_narrowing"] is True
+    assert required["budget_fit_test_present"] is True
+    assert required["complete_reply_test_present"] is True
 
 
 def test_edit_mode_resolution_contract_ok():
@@ -174,14 +183,14 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_1802_present"] is True
     assert result["required"]["ctxpack_1803_implemented"] is True
     assert result["required"]["ctxpack_1804_implemented"] is True
-    # CTXPACK-1800 closed with CTXPACK-1804; CTXPACK-1900 continued the epic
-    # and closed with CTXPACK-1902, so nothing is open.
+    # CTXPACK-1800 closed with CTXPACK-1804; CTXPACK-1900 continues the epic
+    # and is still open on the CTXPACK-1904 snippet-threshold bug.
     assert result["required"]["ctxpack_1900_epic_present"] is True
     assert result["required"]["ctxpack_1901_implemented"] is True
     assert result["epic"] == "CTXPACK-1900"
     assert result["closed_epic"] == "CTXPACK-1800"
-    assert result["epic_complete"] is True
-    assert result["next_open"] is None
+    assert result["epic_complete"] is False
+    assert result["next_open"] == "CTXPACK-1904"
 
 
 def test_verify_pack_context_ok():
@@ -201,5 +210,5 @@ def test_verify_pack_context_ok():
     assert result["requires_live_daemon"] is False
     assert result["catalog_epic"] == "CTXPACK-1900"
     assert result["catalog_closed_epic"] == "CTXPACK-1800"
-    assert result["catalog_epic_complete"] is True
-    assert result["catalog_next_open"] is None
+    assert result["catalog_epic_complete"] is False
+    assert result["catalog_next_open"] == "CTXPACK-1904"

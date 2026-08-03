@@ -2631,3 +2631,104 @@ phases:
           AUTONOMY-1501..1506 + CLOUD-1601..1606 + SELFOPT-1701..1706 +
           CTXPACK-1801..1804 + CTXPACK-1901 invariants preserved.
         depends_on: [CTXPACK-1802, CTXPACK-1901]
+      - id: CTXPACK-1903
+        title: Bug — query_ast_node replies outgrow the budget that clamps them
+        epic: CTXPACK-1900
+        priority: 72
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-1903-query-ast-node-index-budget.md,
+            crates/symbotree-daemon/src/platform.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Fixed CTXPACK-1903, found during the client-readiness review after
+          CTXPACK-1901/1902 by driving scripts/cursor_local_mcp.py as a stdio
+          MCP client against the workspace daemon. Two query_ast_node reply
+          shapes had a size that scaled with the file while the CTXPACK-1801
+          response budget clamp sits at a fixed 8000 approx_cl100k tokens: the
+          default whole-file index enumerated EVERY cached node, and the `hash`
+          lookup enumerated EVERY node sharing a structural H_node with two
+          64-char hashes per row. Past the budget the clamp replaced the whole
+          payload with a {clamped:true, preview} object carrying no nodes, no
+          matches and no root_hash — correct by design, but it dead-ended rule
+          R3's documented query_ast_node -> pack_context edit flow, and rule R5
+          told the client to narrow a call with no narrowing argument left. The
+          `hash` shape was the sharper edge because it is exactly what
+          CTXPACK-1803 tells a client to do after an ambiguity refusal
+          ("re-issue with node_id from query_ast_node"). Measured live at the
+          default budget before the fix: platform.rs (29985 nodes) and
+          samples/typescript/ledger_panel.tsx (1637 nodes) both clamped
+          (original_tokens 39454 for the tsx file), and the shipped STREAM-304
+          fixture samples/benchmark/r00_payments_ledger/main.cpp clamped on a
+          hash shared by 279 sites (original_tokens 14020) — so a fixture from
+          our own benchmark suite triggers it, not just unusually large files.
+          The workaround was already visible in our own suite:
+          crates/symbotree-daemon/tests/daemon_rpc.rs resolves by name with the
+          comment "not the full-file node dump, which the same budget clamp
+          would rightly clip for a file this size". Fix: bound both shapes by
+          construction (MAX_INDEXED_NODES_REPORTED = 100,
+          MAX_HASH_MATCHES_REPORTED = 40 — the same posture and roughly the same
+          size as CTXPACK-1803's MAX_EDIT_CANDIDATES_REPORTED), keep the true
+          totals so a caller can tell "40 sites" from "40 of 279"
+          (indexed_node_count / returned_node_count / index_truncated, and
+          match_count keeping its meaning beside returned_match_count /
+          matches_truncated), and carry a narrow_with hint on a truncated reply
+          naming the narrowing arguments that already exist (name, hash,
+          node_id, pack_context mode=comprehend) so the clamp's "narrow, do not
+          retry" posture has something to point at. Replies that already fit are
+          unchanged apart from the counters, with truncation flags false and no
+          hint. Deliberately NOT done: adding limit/offset/kind arguments, which
+          would grow the query_ast_node schema that BOTH accounting arms pay for
+          on every request, to page a dump no client flow needs — pack_context
+          comprehend is the whole-file reading surface and name/hash/node_id are
+          the addressing ones. Reuse only: no tool-schema change, no agent-rules
+          change (rule R3 already resolves "by name or node id"), no cache API
+          change (node_hashes / nodes_by_hash are correct and untouched), no
+          STREAM-301..304 / tokenizer / CACHE hashing change, so
+          docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json is
+          byte-identical and still reproduced by
+          scripts/validate_session_accounting.sh (session_reduction_ratio
+          0.4961). Verified live at the default budget after the fix: the
+          platform.rs index returns clamped=false with node_count 31875,
+          returned 100, truncated true, root_hash present and 4 narrowing hints;
+          the main.cpp hash enumeration returns clamped=false with match_count
+          279, returned 40, truncated true. Two unit tests assert the property
+          rather than the constant — the largest first-party file's index and
+          hash replies are tokenized and required to sit below
+          DEFAULT_RESPONSE_BUDGET_TOKENS (and to survive the real dispatch
+          point unclamped), while small-file replies stay complete. Note
+          query_ast_node IS on the public Cloud Run autonomy-edge allowlist, so
+          this also stops the public endpoint from building an unbounded reply,
+          without changing which tools it exposes: the edge tool list is
+          byte-for-byte unchanged and pack_context stays absent from it. Never
+          SYMBOTREE_ALLOW_TOOLS=all; no plaintext tokens in repo or PR;
+          Z3/BMC/decoder gates and heal/promote/release surfaces untouched.
+          LangGraph pack_context_validate dispatch_and_budget_clamp chunk
+          extended with the bounded-reply contract (bounds present, totals
+          reported, narrowing named, both tests present), no live daemon needed.
+          Catalog: next-open advances to CTXPACK-1904. Prior EPIC-000 +
+          AUTONOMY-1501..1506 + CLOUD-1601..1606 + SELFOPT-1701..1706 +
+          CTXPACK-1801..1804 + CTXPACK-1901..1902 invariants preserved.
+        depends_on: [CTXPACK-1801, CTXPACK-1803]
+      - id: CTXPACK-1904
+        title: Bug — the default threshold reports context loss on snippet-sized files
+        epic: CTXPACK-1900
+        priority: 73
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-1904-snippet-threshold-context-loss.md,
+            crates/symbotree-daemon/src/platform.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            agents/tickets.yaml,
+          ]
+        depends_on: [CTXPACK-1801, CTXPACK-1901]
