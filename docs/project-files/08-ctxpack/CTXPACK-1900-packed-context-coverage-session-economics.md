@@ -51,15 +51,25 @@ new tool, a new server, or a change to how ranking or tokenizing works.
 
 | **CTXPACK-1903** | Bug — `query_ast_node` replies outgrow the budget that clamps them | 72 | Implemented | The whole-file index and the `hash` enumeration both scaled with the file, so rule R3's own call came back as a `clamped: true` preview with no rows; both are bounded now, report their totals, and name the narrowing arguments |
 | **CTXPACK-1904** | Bug — the default threshold reports context loss on snippet-sized files | 73 | Implemented | A percentile cutoff takes a snippet's last control-flow marker with it; `comprehend` now applies rule R4b's own remedy (re-pack at 60, then 40) instead of charging the client a round trip |
+| **CTXPACK-1905** | Bug — `run_sast_scan` replies outgrow the budget in two directions | 74 | Implemented | The same defect class as CTXPACK-1903 in another handler: unbounded rows *and* unbounded node-id arrays; both bounded, with the aggregates still covering every path and a dispatch-point guard added |
 
-All four tickets are implemented, so the epic has no open work.
+All five tickets are implemented, so the epic has no open work.
 
-Two bugs were found against the shipped surface during a client-readiness review
-and fixed in the same epic — both by driving `scripts/cursor_local_mcp.py` as a
-stdio MCP client against the workspace daemon rather than by reading code. See
-`CTXPACK-1903-query-ast-node-index-budget.md` and
-`CTXPACK-1904-snippet-threshold-context-loss.md`. Neither touched a billed
-surface, so the committed session report is unchanged by either.
+Three bugs were found against the shipped surface during a client-readiness review
+and fixed in the same epic — all three by driving `scripts/cursor_local_mcp.py` as
+a stdio MCP client against the workspace daemon rather than by reading code or
+running the suite. See `CTXPACK-1903-query-ast-node-index-budget.md`,
+`CTXPACK-1904-snippet-threshold-context-loss.md` and
+`CTXPACK-1905-sast-scan-reply-bound.md`. None touched a billed surface, so the
+committed session report is unchanged by all three.
+
+CTXPACK-1903 and CTXPACK-1905 are the same defect twice — an MCP reply built
+without regard for the budget that clamps it — and both were invisible for the
+same reason: the unit tests called the handlers directly and never crossed
+`dispatch_tool`. CTXPACK-1905 therefore also adds the missing regression net, a
+test that drives the read-only tools *through* the dispatch point on realistic
+workspace input and fails naming the handler to bound. Any future tool whose reply
+scales with its input is caught there rather than in a client session.
 
 **CTXPACK-1901 measured:** `pack_context` comprehend on the TypeScript /
 TSX quality fixtures reports the right language with **91.86%** / **93.12%**

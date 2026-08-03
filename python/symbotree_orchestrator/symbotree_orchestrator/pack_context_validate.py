@@ -236,6 +236,14 @@ def check_dispatch_and_budget_clamp(root: Path) -> dict[str, Any]:
         "escalation_is_reported": False,
         "escalation_only_when_it_happened": False,
         "escalation_test_present": False,
+        # CTXPACK-1905: the same defect class in run_sast_scan, plus the
+        # dispatch-point guard both bounded-reply bugs were missing.
+        "scan_results_bounded": False,
+        "scan_node_ids_bounded": False,
+        "scan_aggregates_cover_every_path": False,
+        "scan_truncation_reported": False,
+        "scan_budget_test_present": False,
+        "dispatch_point_guard_present": False,
         "secret_hygiene": True,
     }
     secret_hits: list[str] = []
@@ -311,6 +319,32 @@ def check_dispatch_and_budget_clamp(root: Path) -> dict[str, Any]:
         )
         required["escalation_test_present"] = (
             "comprehend_recovers_snippet_context_loss_at_a_lower_cutoff" in text
+        )
+        required["scan_results_bounded"] = "MAX_SCAN_RESULTS_REPORTED" in text
+        required["scan_node_ids_bounded"] = (
+            "MAX_SCAN_NODE_IDS_REPORTED" in text and "fn sample_node_ids(" in text
+        )
+        # The verdict must not depend on the bound: `scanned` / `changed_files` /
+        # `failures` are still accumulated over every requested path.
+        required["scan_aggregates_cover_every_path"] = (
+            '"scanned": paths.len()' in text and '"changed_files": changed_files' in text
+        )
+        required["scan_truncation_reported"] = all(
+            field in text
+            for field in (
+                '"returned_result_count"',
+                '"results_truncated"',
+                '"invalidated_node_count"',
+                "fn scan_narrowing_hints(",
+            )
+        )
+        required["scan_budget_test_present"] = (
+            "run_sast_scan_reply_fits_the_default_budget_for_a_large_changed_batch" in text
+        )
+        # The guard the bounded-reply bugs were missing: exercise the tools
+        # *through* the single dispatch point, where the clamp actually lives.
+        required["dispatch_point_guard_present"] = (
+            "read_only_tool_replies_survive_the_dispatch_point_on_realistic_input" in text
         )
         for name, pattern in FORBIDDEN_SECRET_PATTERNS:
             if pattern.search(text):
