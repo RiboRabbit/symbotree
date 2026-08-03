@@ -86,4 +86,14 @@ def test_catalog_loads_phases():
     assert catalog.get("CTXPACK-1904").epic == "CTXPACK-1900"
     assert catalog.get("CTXPACK-1905") is not None
     assert catalog.get("CTXPACK-1905").status == "implemented"
-    assert catalog.next_open() is None
+    # CTXPACK-2000 (phase 11) opens the next epic: CTXPACK-2001 shipped
+    # multi-client delivery, so the next open ticket is the real-repository
+    # baseline, then the STREAM-302 symbol-count floor.
+    assert catalog.get("CTXPACK-2001") is not None
+    assert catalog.get("CTXPACK-2001").status == "implemented"
+    assert catalog.get("CTXPACK-2001").epic == "CTXPACK-2000"
+    assert catalog.get("CTXPACK-2002").epic == "CTXPACK-2000"
+    assert catalog.get("CTXPACK-2003").epic == "CTXPACK-2000"
+    next_open = catalog.next_open()
+    assert next_open is not None
+    assert next_open.id == "CTXPACK-2002"

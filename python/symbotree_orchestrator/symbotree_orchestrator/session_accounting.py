@@ -25,11 +25,16 @@ call.
   prompt pack to carry that break-even guidance.
 * Secret hygiene: no plaintext token / private-key literal in any CTXPACK-1802
   surface, and no unrestricted `SYMBOTREE_ALLOW_TOOLS=all` grant.
+* CTXPACK-2001 delivery channels: the packed arm is billed for the *most
+  expensive* way the rules reach a client (Cursor `.mdc`, the MCP
+  `instructions` string, or a portable memory file), all generated from one
+  source, so guidance cannot be moved to an unbilled client to improve the
+  headline ratio.
 * Edge invariants + catalog: `pack_context` stays in the `autonomy` preset and
   out of `AUTONOMY_EDGE_TOOLS`, the public edge tool list is unchanged, and the
   catalog marks CTXPACK-1801..1804 implemented. Later CTXPACK tickets may be
-  open — CTXPACK-1900 continues the epic — so the node reports the next open
-  ticket rather than requiring an empty catalog.
+  open — CTXPACK-1900 and CTXPACK-2000 continue the epic — so the node reports
+  the next open ticket rather than requiring an empty catalog.
 """
 
 from __future__ import annotations
@@ -73,6 +78,10 @@ BENCHMARK_FIXTURE_COUNT = 10
 #: CTXPACK-1902: an always-applied rule that tells clients to pack is only
 #: honest if packing pays for itself within the first few turns.
 MAX_BREAK_EVEN_TURN = 4
+
+#: CTXPACK-2001: delivery channels the rules premium is billed across.
+#: `packed_rules_tokens` is their maximum, so no client is a free ride.
+DELIVERY_CHANNELS: tuple[str, ...] = ("mdc", "instructions", "memory_file")
 
 #: The public Cloud Run `autonomy-edge` tool set, unchanged since CLOUD-1604.
 PUBLIC_EDGE_TOOLS: tuple[str, ...] = (
@@ -231,6 +240,14 @@ def check_session_metrics(root: Path) -> dict[str, Any]:
     short = economics.get("short_session") or {}
     first_call = economics.get("first_call_break_even") or {}
     break_even = economics.get("break_even_turn")
+
+    # CTXPACK-2001: the rules premium is max(delivery channels), not one
+    # client's cost.
+    channels = report.get("delivery_channels") or {}
+    channel_tokens = {
+        name: channels.get(f"{name}_tokens") for name in DELIVERY_CHANNELS
+    }
+    channels_measured = all(isinstance(v, int) and v > 0 for v in channel_tokens.values())
     turn_reports = report.get("tasks") or []
     rules = _read(root, AGENT_RULES_REL_PATH)
     pack = _read(root, PROMPT_PACK_REL_PATH)
@@ -316,6 +333,17 @@ def check_session_metrics(root: Path) -> dict[str, Any]:
         in pack.lower(),
         "doc_documents_economics": "break_even_turn" in doc
         and "short-session arm" in doc.lower(),
+        # CTXPACK-2001: every delivery channel is measured, and the worst one is
+        # what the DoD is gated on.
+        "harness_bills_every_delivery_channel": "struct DeliveryChannels" in harness
+        and "delivery_channel_tokens()" in harness,
+        "delivery_channels_measured": channels_measured,
+        "packed_rules_tokens_is_channel_max": channels_measured
+        and report.get("packed_rules_tokens") == max(channel_tokens.values()),
+        "billed_channel_named": channels.get("billed_channel") in DELIVERY_CHANNELS,
+        "rules_quote_the_measured_break_even": isinstance(break_even, int)
+        and f"break-even is **turn {break_even}**" in rules,
+        "doc_documents_delivery_channels": "delivery channel" in doc.lower(),
         "offline_reproducible": report.get("requires_live_daemon") is False
         and report.get("requires_gpu") is False
         and report.get("requires_network") is False,
@@ -339,6 +367,9 @@ def check_session_metrics(root: Path) -> dict[str, Any]:
             "first_call_break_even_raw_tokens"
         ),
         "short_session_reduction_ratio": short.get("session_reduction_ratio"),
+        "delivery_channel_tokens": channel_tokens,
+        "billed_channel": channels.get("billed_channel"),
+        "packed_rules_tokens": report.get("packed_rules_tokens"),
         "path": REPORT_REL_PATH,
     }
 
@@ -511,13 +542,17 @@ async def verify_session_accounting(root: Path) -> dict[str, Any]:
             "first_call_break_even_raw_tokens"
         ),
         "short_session_reduction_ratio": metrics.get("short_session_reduction_ratio"),
+        # CTXPACK-2001: which delivery channel the rules premium was billed on.
+        "delivery_channel_tokens": metrics.get("delivery_channel_tokens"),
+        "billed_channel": metrics.get("billed_channel"),
+        "packed_rules_tokens": metrics.get("packed_rules_tokens"),
         "public_edge_allow_tools": "autonomy-edge",
         "public_edge_url": PUBLIC_EDGE_URL,
         "secret_id": SECRET_ID,
         "widens_public_cloud_run": False,
         "requires_live_daemon": False,
         "requires_gpu": False,
-        "catalog_epic": "CTXPACK-1800",
+        "catalog_epic": "CTXPACK-2000",
         "catalog_epic_complete": edge.get("next_open") is None,
         "catalog_next_open": edge.get("next_open"),
     }

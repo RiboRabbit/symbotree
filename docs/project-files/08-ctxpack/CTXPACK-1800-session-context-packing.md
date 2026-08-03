@@ -96,7 +96,7 @@ chatter. CTXPACK therefore:
 | **CTXPACK-1804** | Bug — shared daemon cites a schema prefix the client never received | 69 | Implemented | The once-per-session prefix keyed on a shared default scope, so the second client of a long-lived daemon got `schema_ref` for a schema it never saw; both stdio bridges now scope `pack_context` per process |
 
 All four tickets are implemented, so the epic has no open work. Measured
-session reduction is **49.61%** against the ≥40% DoD with
+session reduction is **49.31%** against the ≥40% DoD with
 `context_loss=false`, and STREAM-304 per-file reduction stays at 89.33%
 aggregate / 86.90% worst file. See
 `CTXPACK-1802-cursor-default-on-session-accounting.md` and the committed
@@ -104,9 +104,9 @@ aggregate / 86.90% worst file. See
 
 That headline is honest for sustained multi-file work and would be misleading on
 its own for a one-question session, so the harness also measures the crossover
-(CTXPACK-1902): the packed arm is **2,149 tokens behind after turn 1**, reaches
-**break-even on turn 3**, and ends the 12-turn suite **13,073 tokens ahead**. A
-one-turn / one-file session is a measured row of the report at **−35.50%** —
+(CTXPACK-1902): the packed arm is **2,228 tokens behind after turn 1**, reaches
+**break-even on turn 4**, and ends the 12-turn suite **12,994 tokens ahead**. A
+one-turn / one-file session is a measured row of the report at **−36.80%** —
 packing loses there — and a *first* pack call only stops costing more above
 **2,263 raw tokens (~8 KB of source)**. Rule R1b carries that carve-out to
 clients.
@@ -115,8 +115,10 @@ Two correctness bugs were found against the shipped surface and fixed.
 `CTXPACK-1803-edit-mode-hash-ambiguity.md` affected `edit` mode only, so the
 comprehend-path per-file numbers above are unchanged; the session total moved
 from 51.22% to 50.41% because the rules file and the tool schema both grew
-slightly to carry the disambiguation contract (and from 50.41% to 49.61% again
-under CTXPACK-1902, when rule R1b added the break-even guidance).
+slightly to carry the disambiguation contract (then to 49.61% under CTXPACK-1902,
+when rule R1b added the break-even guidance, and to 49.31% under CTXPACK-2001,
+when the rules premium became the *most expensive* delivery channel instead of
+the Cursor `.mdc` alone).
 `CTXPACK-1804-shared-daemon-session-scope.md` affected the once-per-session
 prefix when several clients share one daemon, and was fixed in the stdio
 bridges without touching the daemon, the schema, or the rules — so the measured

@@ -33,6 +33,20 @@
 //! history to each request, which is how providers actually bill a session.
 //! Both are asserted against the target so neither can be cherry-picked.
 //!
+//! # CTXPACK-2001: bill the worst-case client
+//!
+//! Until CTXPACK-2001 this harness modelled exactly one client:
+//! `packed_rules_tokens` was the Cursor `.mdc` alone. Cursor paid for its
+//! guidance while Gemini CLI (which receives it through
+//! `InitializeResult.instructions`) and Claude Code (which receives it through a
+//! memory file) did not — so any guidance that migrated to an unbilled channel
+//! would have improved the headline ratio for free. That is a measurement
+//! defect, not a review problem, so it is fixed structurally:
+//! [`SessionAccountingReport::delivery_channels`] reports the token cost of
+//! *every* channel and `packed_rules_tokens` is the **maximum** across them.
+//! Shrinking one channel now buys nothing; only shrinking the most expensive
+//! delivery path moves the number.
+//!
 //! # CTXPACK-1902: where packing *loses*
 //!
 //! A headline ratio over a 12-turn suite hides the shape of the curve. Packing
@@ -51,6 +65,7 @@
 //! `pack_context` is a local/`autonomy` tool and this harness never contacts a
 //! remote endpoint.
 
+use crate::delivery::{delivery_channel_tokens, rule_ids, MIN_CHANNEL_TOKEN_SHARE};
 use crate::mcp::mcp_tools;
 use crate::platform::{dispatch_tool, DEFAULT_RESPONSE_BUDGET_TOKENS};
 use anyhow::{anyhow, Context, Result};
@@ -77,10 +92,14 @@ pub const SESSION_TASKS_JSON: &str =
 pub const BASELINE_SYSTEM_PROMPT: &str =
     include_str!("../../../samples/benchmark/session/baseline-system-prompt.md");
 
-/// The shipped Cursor default-on rules, billed to the packed arm verbatim so
-/// the measurement can never drift from the rules users actually install.
-pub const PACKED_AGENT_RULES: &str =
-    include_str!("../../../.cursor/rules/symbotree-pack-context.mdc");
+/// The shipped default-on rules, billed to the packed arm verbatim so the
+/// measurement can never drift from the rules users actually install.
+///
+/// CTXPACK-2001 made this the *canonical* channel rather than the only one: the
+/// same rules are generated into `InitializeResult.instructions` and a portable
+/// memory file, and the packed arm is billed for whichever channel costs most
+/// (see [`crate::delivery`] and [`DeliveryChannels`]).
+pub use crate::delivery::PACKED_AGENT_RULES;
 
 /// Per-turn assistant answer allowance, identical in both arms.
 ///
@@ -272,6 +291,36 @@ pub struct SessionEconomics {
     pub short_session: ShortSessionArm,
 }
 
+/// CTXPACK-2001: what the packed-context discipline costs on each delivery
+/// channel, and which one the report is billed for.
+///
+/// Every channel is generated from the one canonical rules file, so they carry
+/// the same rule ids by construction. [`Self::billed_tokens`] is the maximum, and
+/// it *is* [`SessionAccountingReport::packed_rules_tokens`] — the DoD is gated on
+/// the most expensive client, so moving guidance between channels cannot flatter
+/// the headline ratio.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeliveryChannels {
+    /// `.cursor/rules/symbotree-pack-context.mdc` — Cursor Desktop / CLI /
+    /// Cloud Agents, always applied.
+    pub mdc_tokens: usize,
+    /// `InitializeResult.instructions` — Gemini CLI appends it to the system
+    /// prompt unconditionally; the only automatic channel for that client.
+    pub instructions_tokens: usize,
+    /// The portable memory-file artifact for `CLAUDE.md` / `GEMINI.md` / any
+    /// client without a rules file.
+    pub memory_file_tokens: usize,
+    /// Name of the channel [`Self::billed_tokens`] came from.
+    pub billed_channel: String,
+    /// `max(channels)`: what the packed arm actually pays.
+    pub billed_tokens: usize,
+    /// Rule ids every channel carries (asserted by the drift tests).
+    pub rule_ids: Vec<String>,
+    /// Documented floor below which a generated channel counts as a summary
+    /// rather than a delivery of the same rules.
+    pub min_channel_token_share: f64,
+}
+
 /// STREAM-304 per-file numbers reported alongside the session ratio.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileReductionSummary {
@@ -300,7 +349,12 @@ pub struct SessionAccountingReport {
     pub response_budget_tokens: usize,
     pub schema_prefix_tokens: usize,
     pub schema_prefix_emissions: usize,
+    /// System-prompt tokens the packed arm pays for the always-applied rules.
+    /// Since CTXPACK-2001 this is `delivery_channels.billed_tokens`, i.e. the
+    /// most expensive delivery channel rather than the Cursor `.mdc` alone.
     pub packed_rules_tokens: usize,
+    /// CTXPACK-2001: per-channel breakdown behind `packed_rules_tokens`.
+    pub delivery_channels: DeliveryChannels,
     pub baseline: SessionTotals,
     pub packed: SessionTotals,
     /// `1 - packed.session_tokens / baseline.session_tokens` — the
@@ -868,7 +922,20 @@ pub fn run_session_accounting(
     let schema_block = serde_json::to_string(&mcp_tools())?;
     let tool_schema_tokens = tokens(&schema_block);
     let baseline_system_tokens = tokens(BASELINE_SYSTEM_PROMPT);
-    let packed_rules_tokens = tokens(PACKED_AGENT_RULES);
+    // CTXPACK-2001: bill the worst-case client. The rules reach Cursor as the
+    // `.mdc`, Gemini CLI as `InitializeResult.instructions`, and Claude Code as
+    // a memory file; charging the maximum means no channel is a free ride.
+    let channels = delivery_channel_tokens();
+    let packed_rules_tokens = channels.billed_tokens;
+    let delivery_channels = DeliveryChannels {
+        mdc_tokens: channels.mdc,
+        instructions_tokens: channels.instructions,
+        memory_file_tokens: channels.memory_file,
+        billed_channel: channels.billed_channel.to_string(),
+        billed_tokens: channels.billed_tokens,
+        rule_ids: rule_ids(),
+        min_channel_token_share: MIN_CHANNEL_TOKEN_SHARE,
+    };
 
     let replay = replay_session(
         &tasks,
@@ -936,6 +1003,7 @@ pub fn run_session_accounting(
         schema_prefix_tokens,
         schema_prefix_emissions,
         packed_rules_tokens,
+        delivery_channels,
         session_reduction_ratio,
         session_reduction_percent: session_reduction_ratio * 100.0,
         cached_prefix_billed_reduction_ratio,
@@ -1181,6 +1249,69 @@ mod tests {
             "rule R1b must ship in the rules the packed arm pays for"
         );
         assert!(PACKED_AGENT_RULES.contains("break-even"));
+
+        // CTXPACK-2001: R1b quotes a measured number, so the rules and the
+        // measurement must not be able to drift apart — every delivery channel
+        // is generated from this file, so a stale figure would reach every
+        // client at once.
+        let break_even = report.economics.break_even_turn.expect("break-even");
+        assert!(
+            PACKED_AGENT_RULES.contains(&format!("break-even is **turn {break_even}**")),
+            "rule R1b must quote the measured break-even turn ({break_even})"
+        );
+    }
+
+    /// CTXPACK-2001: the report bills the most expensive delivery channel, and
+    /// reports the breakdown beside it, so guidance cannot be moved to an
+    /// unbilled client to improve the ratio.
+    #[test]
+    fn delivery_channels_bill_the_worst_case_client() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let report = run_session_accounting(&options(&dir)).expect("session accounting runs");
+        let channels = &report.delivery_channels;
+
+        let max_channel = channels
+            .mdc_tokens
+            .max(channels.instructions_tokens)
+            .max(channels.memory_file_tokens);
+        assert_eq!(channels.billed_tokens, max_channel);
+        assert_eq!(
+            report.packed_rules_tokens, channels.billed_tokens,
+            "packed_rules_tokens must be max(channels), not one client's cost"
+        );
+        assert_eq!(
+            report.economics.packed_rules_premium_tokens,
+            channels.billed_tokens
+        );
+        assert!(crate::delivery::DELIVERY_CHANNEL_NAMES.contains(&channels.billed_channel.as_str()));
+
+        // Every channel is a delivery of the same rules, not a summary of them.
+        let floor = (channels.mdc_tokens as f64 * channels.min_channel_token_share) as usize;
+        for (name, count) in [
+            ("instructions", channels.instructions_tokens),
+            ("memory_file", channels.memory_file_tokens),
+        ] {
+            assert!(
+                count >= floor,
+                "{name} channel is materially cheaper than the rules: {count} < {floor}"
+            );
+        }
+        assert_eq!(channels.rule_ids, crate::delivery::rule_ids());
+        for id in ["R1", "R1b", "R2", "R3", "R4", "R4b", "R5", "R6", "R7"] {
+            assert!(
+                channels.rule_ids.iter().any(|got| got == id),
+                "delivery channels must cover rule {id}"
+            );
+        }
+
+        // The packed arm still pays more system prompt than the baseline, and
+        // the DoD still holds against the worst-case client.
+        assert_eq!(
+            report.packed.system_prompt_tokens,
+            report.baseline.system_prompt_tokens + channels.billed_tokens
+        );
+        assert!(report.session_reduction_ratio >= SESSION_REDUCTION_TARGET);
+        assert!(report.ok);
     }
 
     #[test]

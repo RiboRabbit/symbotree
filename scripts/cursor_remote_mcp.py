@@ -15,6 +15,12 @@ serving several clients never tells one to cite a static schema prefix it was
 not sent. (`pack_context` is allowlisted on the private `autonomy` preset only;
 it is deliberately absent from the public Cloud Run `autonomy-edge` set.)
 
+CTXPACK-2001: despite the `cursor_` filename (kept because `.cursor/mcp.json`
+and four shipped docs reference it), this is a **generic stdio MCP server usable
+by any spec-compliant client** — Cursor CLI, Gemini CLI, Claude Code CLI or your
+own; see `docs/project-files/08-ctxpack/CTXPACK-2001-multi-client-mcp.md` for
+each client's config shape.
+
 Usage (see docs/project-files/05-autonomy-ops/cursor-remote-mcp.md and
 docs/project-files/06-cloud-hosted/CLOUD-1605-cursor-https-pack.md):
 
@@ -379,8 +385,16 @@ async def handle_line(
         _write(remote)
         return
 
-    if method in ("ping", "notifications/cancelled"):
-        _write({"jsonrpc": "2.0", "id": rpc_id, "result": {"ok": True}})
+    if method == "notifications/cancelled":
+        # A notification: the spec forbids a response, and a client that
+        # validates strictly rejects one.
+        return
+
+    if method == "ping":
+        # CTXPACK-2001: MCP `ping` MUST return an *empty* result. `{"ok": true}`
+        # was tolerated by Cursor but rejected by Gemini CLI, which validates
+        # every reply against the schema.
+        _write({"jsonrpc": "2.0", "id": rpc_id, "result": {}})
         return
 
     if method in ("tools/list", "mcp/tools/list"):

@@ -21,11 +21,21 @@ CTXPACK-1804: the bridge also scopes `pack_context` to its own session, so a
 daemon shared by two clients never tells the second one to cite a static schema
 prefix it was not sent.
 
+CTXPACK-2001: despite the `cursor_` filename (kept because `.cursor/mcp.json`,
+both validation scripts, the orchestrator nodes and four shipped docs reference
+it), this is a **generic stdio MCP server usable by any spec-compliant client** —
+Cursor CLI, Gemini CLI, Claude Code CLI or your own. `--print-config` emits the
+config shape each one expects; no client-side auth wiring is needed because the
+bridge reads the 0600 workspace token itself.
+
 Usage:
 
   python3 scripts/cursor_local_mcp.py --workspace /path/to/symbotree
   python3 scripts/cursor_local_mcp.py --socket .symbotree/mcp.sock --no-autostart
-  python3 scripts/cursor_local_mcp.py --print-config   # .cursor/mcp.json snippet
+  python3 scripts/cursor_local_mcp.py --print-config           # .cursor/mcp.json
+  python3 scripts/cursor_local_mcp.py --print-config gemini    # ~/.gemini/settings.json
+  python3 scripts/cursor_local_mcp.py --print-config claude    # .mcp.json ("type": "stdio")
+  python3 scripts/cursor_local_mcp.py --print-config generic   # transport facts
 """
 
 from __future__ import annotations
@@ -336,8 +346,16 @@ async def handle_line(socket_path: str, token: str, line: str, session_id: str) 
 
     if rpc_id is None and method in ("notifications/initialized", "initialized"):
         return
-    if method in ("ping", "notifications/cancelled"):
-        write_message({"jsonrpc": "2.0", "id": rpc_id, "result": {"ok": True}})
+    if method == "notifications/cancelled":
+        # A notification: the spec forbids a response, and a client that
+        # validates strictly rejects one.
+        return
+    if method == "ping":
+        # CTXPACK-2001: MCP `ping` MUST return an *empty* result. Returning
+        # `{"ok": true}` here was tolerated by Cursor but rejected by Gemini
+        # CLI ("unrecognized_keys: ok"), which validates every reply against
+        # the schema — found by connecting a real second client.
+        write_message({"jsonrpc": "2.0", "id": rpc_id, "result": {}})
         return
 
     canonical = {
@@ -358,23 +376,78 @@ async def amain(socket_path: str, token: str, session_id: str) -> int:
         await handle_line(socket_path, token, line, session_id)
 
 
-def config_snippet(root: Path) -> str:
-    """`.cursor/mcp.json` entry for the local workspace daemon (no secrets)."""
-    return json.dumps(
-        {
-            "mcpServers": {
-                "symbotree-local": {
-                    "command": "python3",
-                    "args": [
-                        "${workspaceFolder}/scripts/cursor_local_mcp.py",
-                        "--workspace",
-                        "${workspaceFolder}",
-                    ],
-                }
-            }
-        },
-        indent=2,
-    )
+#: Client config shapes `--print-config` can emit (CTXPACK-2001).
+CONFIG_CLIENTS = ("cursor", "gemini", "claude", "generic")
+
+#: Server name every client registers the bridge under.
+SERVER_NAME = "symbotree-local"
+
+#: Gemini CLI request timeout, in milliseconds. A cold `cargo run` fallback pays
+#: a full debug build on the first tool call, so the default 600s stays.
+GEMINI_TIMEOUT_MS = 600_000
+
+
+def config_snippet(root: Path, client: str = "cursor") -> str:
+    """Ready-to-paste MCP config for `client`, without secrets (CTXPACK-2001).
+
+    The bridge is one generic stdio MCP server; only the *config shape* differs
+    per client, and only in ways the clients actually require:
+
+    * `cursor` — `.cursor/mcp.json`, shared verbatim by Cursor Desktop and
+      Cursor CLI, using `${workspaceFolder}` interpolation. Byte-for-byte what
+      CTXPACK-1802 shipped, so the docs and both validation scripts keep passing.
+    * `gemini` — `mcpServers` in `~/.gemini/settings.json` or
+      `.gemini/settings.json`. No `type` key, and no `${workspaceFolder}`
+      interpolation exists there, so absolute paths.
+    * `claude` — `.mcp.json` (or `claude mcp add-json`), which *requires* an
+      explicit `"type": "stdio"`.
+    * `generic` — the transport facts any other spec-compliant client needs.
+
+    No client needs auth wiring: the bridge reads the gitignored 0600
+    `.symbotree/rpc-token` itself, so no token ever reaches a config file.
+    """
+    script = str((root / "scripts" / "cursor_local_mcp.py").resolve())
+    workspace = str(root.resolve())
+    if client == "cursor":
+        entry: dict[str, Any] = {
+            "command": "python3",
+            "args": [
+                "${workspaceFolder}/scripts/cursor_local_mcp.py",
+                "--workspace",
+                "${workspaceFolder}",
+            ],
+        }
+    elif client == "gemini":
+        entry = {
+            "command": "python3",
+            "args": [script, "--workspace", workspace],
+            "cwd": workspace,
+            "timeout": GEMINI_TIMEOUT_MS,
+            "trust": False,
+        }
+    elif client == "claude":
+        entry = {
+            "type": "stdio",
+            "command": "python3",
+            "args": [script, "--workspace", workspace],
+        }
+    elif client == "generic":
+        return json.dumps(
+            {
+                "name": SERVER_NAME,
+                "transport": "stdio",
+                "command": "python3",
+                "args": [script, "--workspace", workspace],
+                "protocol_version": "2024-11-05",
+                "auth": "none required; the bridge reads the gitignored 0600 "
+                ".symbotree/rpc-token itself",
+                "tools": "pack_context (read-only) plus the CLI-1102 catalog",
+            },
+            indent=2,
+        )
+    else:  # pragma: no cover - argparse restricts the choices
+        raise ValueError(f"unknown config client: {client}")
+    return json.dumps({"mcpServers": {SERVER_NAME: entry}}, indent=2)
 
 
 async def run(args: argparse.Namespace) -> int:
@@ -443,12 +516,19 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--print-config",
-        action="store_true",
-        help="Print the .cursor/mcp.json snippet and exit",
+        nargs="?",
+        const="cursor",
+        default=None,
+        choices=CONFIG_CLIENTS,
+        metavar="CLIENT",
+        help=(
+            "Print the MCP config snippet for a client and exit "
+            f"({'|'.join(CONFIG_CLIENTS)}; default: cursor)"
+        ),
     )
     args = parser.parse_args(argv)
     if args.print_config:
-        print(config_snippet(workspace_root(args.workspace)))
+        print(config_snippet(workspace_root(args.workspace), args.print_config))
         return 0
     return asyncio.run(run(args))
 

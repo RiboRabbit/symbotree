@@ -5,6 +5,13 @@ Symbotree workspace after CTXPACK-1801/1802 merge. Cursor Desktop picks up
 `.cursor/rules/symbotree-pack-context.mdc` automatically; the prompts below are
 for dashboard configs, chat-level pinning, and clients without a rules file.
 
+> **CTXPACK-2001:** Prompt A is a *human* copy path. For a client that can load a
+> file or read `InitializeResult.instructions`, prefer the **generated** channels —
+> `docs/project-files/08-ctxpack/CTXPACK-2001-packed-context-memory.md` and the
+> daemon's `instructions` string — because they are produced from the same `.mdc`
+> and a test fails if they drift from it. See
+> "[Multi-client delivery](#multi-client-delivery-ctxpack-2001)" below.
+
 ---
 
 ## Prerequisites (operator)
@@ -49,13 +56,13 @@ R1 COMPREHEND BY DEFAULT. For any code reading — navigation, "how does X
 
 R1b KNOW WHEN PACKING COSTS MORE. Packing starts behind: the first reply also
    carries the ~1.9k-token static schema prefix. Measured on the benchmark
-   suite — a one-question, one-file session costs ~36% MORE tokens packed than
-   raw, break-even is turn 3, and by turn 12 packing is ~13k tokens ahead. So
+   suite — a one-question, one-file session costs ~37% MORE tokens packed than
+   raw, break-even is turn 4, and by turn 12 packing is ~13k tokens ahead. So
    R2 has one bounded carve-out: if this session will read a SINGLE file under
    ~2,300 approx_cl100k tokens (~8 KB of source) and then answer without
    reading anything else, a raw read is cheaper — take it. Anything else (a
    second file, a second look at the same file, any follow-up) is a pack call
-   per R1. When unsure, pack: break-even is two turns away.
+   per R1. When unsure, pack: break-even is a few turns away.
 
 R2 NEVER RAW-READ WHEN pack_context IS AVAILABLE. No cat / head / tail /
    sed -n / whole-file read_file on parseable source. Raw reads are only for
@@ -118,7 +125,7 @@ Do not raw-read any source file.
 
 Exception (R1b, measured): if this is a one-question turn over exactly ONE file
 under ~2,300 approx_cl100k tokens (~8 KB) and you will not read anything else,
-read it raw — packing a single small file for a one-shot question costs ~36%
+read it raw — packing a single small file for a one-shot question costs ~37%
 more, because the first packed reply carries the ~1.9k-token schema prefix.
 Two files, or any follow-up, and packing is already cheaper.
 
@@ -181,6 +188,11 @@ Run offline (no GPU, no live private host, no Cloud Run call):
    first_call_break_even_raw_tokens, and the short_session arm's negative
    session_reduction_ratio. Confirm rule R1b quotes the same numbers.
 
+6) Report the CTXPACK-2001 delivery_channels block: the per-channel token
+   counts (mdc / instructions / memory_file), which channel is billed, and that
+   packed_rules_tokens equals max(channels). Confirm every channel carries every
+   rule id and that the committed memory-file artifact is not stale.
+
 Invariants to confirm unchanged:
 - pack_context is the ONE CTXPACK tool (comprehend/edit, budget clamp,
   once-per-session prefix).
@@ -194,12 +206,51 @@ Invariants to confirm unchanged:
 
 ---
 
+## Multi-client delivery (CTXPACK-2001)
+
+`scripts/cursor_local_mcp.py` is a generic stdio MCP server — the `cursor_` name
+is historical. Print the config each client expects; nothing below contains a
+secret, because the bridge reads the gitignored 0600 `.symbotree/rpc-token`
+itself:
+
+```bash
+python3 scripts/cursor_local_mcp.py --print-config            # cursor (default)
+python3 scripts/cursor_local_mcp.py --print-config gemini     # ~/.gemini/settings.json
+python3 scripts/cursor_local_mcp.py --print-config claude      # .mcp.json ("type": "stdio")
+python3 scripts/cursor_local_mcp.py --print-config generic     # transport facts
+```
+
+| Client | Config | How the rules reach it |
+|---|---|---|
+| Cursor Desktop / **Cursor CLI** | the shipped `.cursor/mcp.json`; nothing new needed | repo rules (`.mdc`), always applied |
+| Cursor Web / Cloud Agents | dashboard stdio entry, absolute path (repo MCP config is not loaded) | repo rules **are** loaded |
+| **Gemini CLI** | `mcpServers` in `~/.gemini/settings.json` or `.gemini/settings.json` — absolute paths, no `type` key; the folder must be trusted | `InitializeResult.instructions`, appended to the system prompt automatically |
+| **Claude Code CLI** | `claude mcp add-json`, or the committed `.mcp.json` (needs `"type": "stdio"`) | the generated memory file — it *does* read `instructions` but truncates them at 2,048 chars |
+| Any other MCP client | `--print-config generic` | memory file, or `instructions` if it reads them |
+
+For any client that can load a file, include the **generated** artifact rather
+than pasting Prompt A:
+
+```markdown
+@docs/project-files/08-ctxpack/CTXPACK-2001-packed-context-memory.md
+```
+
+It is produced from `.cursor/rules/symbotree-pack-context.mdc` by
+`cargo run -p symbotree-daemon --bin symbotree-delivery-channels -- --write`, and
+`cargo test -p symbotree-daemon --lib delivery` fails if the committed copy
+drifts, if a channel omits a rule id, or if a channel becomes materially cheaper
+than the source. Full configuration reference:
+`docs/project-files/08-ctxpack/CTXPACK-2001-multi-client-mcp.md`.
+
+---
+
 ## Anti-patterns (reject these in review)
 
 | Anti-pattern | Why it is wrong | Do instead |
 |---|---|---|
 | `cat src/foo.rs` when the tool is connected | pays full raw tokens; the packing never reaches context | `pack_context` comprehend |
-| Packed a single small file for a one-shot question | the first reply pays the ~1.9k-token prefix, so a one-file session measures ~36% *more* than raw | under ~2,300 raw tokens (~8 KB) with no follow-up, read it raw (R1b); otherwise pack |
+| Packed a single small file for a one-shot question | the first reply pays the ~1.9k-token prefix, so a one-file session measures ~37% *more* than raw | under ~2,300 raw tokens (~8 KB) with no follow-up, read it raw (R1b); otherwise pack |
+| Hand-copying the rules into a second client's memory file | it becomes a fourth channel nobody regenerates, and it drifts | include the generated `CTXPACK-2001-packed-context-memory.md` (CTXPACK-2001) |
 | `mode: edit` without a hash, or with several paths | the tool refuses by design; a whole-file fetch is not an edit | resolve one H_node first |
 | Retrying an ambiguity refusal unchanged, or trusting a span you did not name | one structural hash matches several sites; the refusal already lists them | re-issue with the `node_id` from `query_ast_node` |
 | Re-sending the schema prefix each call | busts the STREAM-304 prompt-cache prefix and re-pays ~1.9k tokens | cite `schema_ref` |

@@ -1,4 +1,4 @@
-"""Tests for the CTXPACK-1802/1902 LangGraph session-accounting node."""
+"""Tests for the CTXPACK-1802/1902/2001 LangGraph session-accounting node."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from symbotree_orchestrator.catalog import repo_root_from
 from symbotree_orchestrator.graph import session_accounting_validate_node
 from symbotree_orchestrator.session_accounting import (
     BENCHMARK_FIXTURE_COUNT,
+    DELIVERY_CHANNELS,
     FILE_REDUCTION_TARGET,
     MAX_BREAK_EVEN_TURN,
     PUBLIC_EDGE_TOOLS,
@@ -171,10 +172,11 @@ def test_edge_invariants_and_catalog_closure():
     assert result["edge_tools"] == sorted(PUBLIC_EDGE_TOOLS)
     assert "pack_context" not in result["edge_tools"]
     assert result["required"]["ctxpack_1804_implemented"] is True
-    # CTXPACK-1800 and its CTXPACK-1900 successor are both closed; the node
-    # reports closure rather than requiring it.
-    assert result["pending_ctxpack"] == []
-    assert result["next_open"] is None
+    # CTXPACK-1800 and CTXPACK-1900 are closed, but CTXPACK-2000 is open past
+    # CTXPACK-2001; the node reports the next open ticket rather than requiring
+    # an empty catalog.
+    assert result["pending_ctxpack"] == ["CTXPACK-2002", "CTXPACK-2003"]
+    assert result["next_open"] == "CTXPACK-2002"
     assert result["widens_public_cloud_run"] is False
 
 
@@ -192,6 +194,30 @@ def test_verify_session_accounting_ok():
     assert result["requires_gpu"] is False
     assert result["context_loss"] is False
     assert result["session_reduction_ratio"] >= SESSION_REDUCTION_TARGET
-    assert result["catalog_epic"] == "CTXPACK-1800"
-    assert result["catalog_epic_complete"] is True
-    assert result["catalog_next_open"] is None
+    assert result["catalog_epic"] == "CTXPACK-2000"
+    assert result["catalog_epic_complete"] is False
+    assert result["catalog_next_open"] == "CTXPACK-2002"
+    # CTXPACK-2001: the rules premium is billed on its costliest delivery path.
+    tokens = result["delivery_channel_tokens"]
+    assert set(tokens) == set(DELIVERY_CHANNELS)
+    assert result["packed_rules_tokens"] == max(tokens.values())
+    assert result["billed_channel"] in DELIVERY_CHANNELS
+
+
+def test_session_metrics_bill_every_delivery_channel():
+    """CTXPACK-2001: one client's guidance is no longer the whole measurement."""
+    root = repo_root_from(Path(__file__))
+    result = check_session_metrics(root)
+    assert result["ok"] is True, result.get("missing")
+    required = result["required"]
+    assert required["harness_bills_every_delivery_channel"] is True
+    assert required["delivery_channels_measured"] is True
+    assert required["packed_rules_tokens_is_channel_max"] is True
+    assert required["billed_channel_named"] is True
+    # A rule that quotes a measured number must quote the measured number.
+    assert required["rules_quote_the_measured_break_even"] is True
+    assert required["doc_documents_delivery_channels"] is True
+    tokens = result["delivery_channel_tokens"]
+    assert set(tokens) == set(DELIVERY_CHANNELS)
+    assert all(isinstance(count, int) and count > 0 for count in tokens.values())
+    assert result["packed_rules_tokens"] == max(tokens.values())

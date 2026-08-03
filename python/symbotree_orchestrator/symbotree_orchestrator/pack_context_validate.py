@@ -32,6 +32,13 @@ Fans concurrent *structural* checks against the Rust MCP daemon source and
   grammars are loaded, TS-only declaration kinds classify, TS type contracts
   are anchored, the polyglot corpus carries both variants, and the STREAM-304
   benchmark suite is still exactly 10 fixtures.
+* CTXPACK-2001 multi-client delivery: the packed-context discipline reaches
+  clients that do not read `.cursor/rules/*.mdc`. One source of truth (the
+  `.mdc`) generates the `InitializeResult.instructions` string and a portable
+  memory-file artifact; every client's config shape is documented and printable;
+  the `instructions` channel carries R1b's measured carve-out and R4's
+  once-per-session prefix rule; and the accounting harness bills
+  `max(channels)` so no client is a free ride. No snippet carries a secret.
 * Catalog: `agents/tickets.yaml` marks CTXPACK-1801..1804 `implemented`; later
   CTXPACK tickets may be open, and the node reports the next open one rather
   than requiring an empty catalog.
@@ -43,11 +50,15 @@ embeds or asserts against a plaintext secret value.
 from __future__ import annotations
 
 import asyncio
+import json
 import re
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
 MCP_REL_PATH = "crates/symbotree-daemon/src/mcp.rs"
+HARNESS_REL_PATH = "crates/symbotree-daemon/src/session_accounting.rs"
 PLATFORM_REL_PATH = "crates/symbotree-daemon/src/platform.rs"
 ALLOWLIST_REL_PATH = "crates/symbotree-daemon/src/allowlist.rs"
 STREAM_LIB_REL_PATH = "crates/symbotree-stream/src/lib.rs"
@@ -131,15 +142,60 @@ PACK_CONTEXT_CHUNKS: list[str] = [
     "dispatch_and_budget_clamp",
     "edit_mode_resolution",
     "language_coverage",
+    "multi_client_delivery",
     "secret_hygiene",
     "edge_invariant",
     "catalog_status",
 ]
 
+# CTXPACK-2001 multi-client delivery surfaces.
+DELIVERY_REL_PATH = "crates/symbotree-daemon/src/delivery.rs"
+DELIVERY_BIN_REL_PATH = "crates/symbotree-daemon/src/bin/delivery_channels.rs"
+MEMORY_FILE_REL_PATH = "docs/project-files/08-ctxpack/CTXPACK-2001-packed-context-memory.md"
+MULTI_CLIENT_DOC_REL_PATH = "docs/project-files/08-ctxpack/CTXPACK-2001-multi-client-mcp.md"
+LOCAL_BRIDGE_REL_PATH = "scripts/cursor_local_mcp.py"
+REMOTE_BRIDGE_REL_PATH = "scripts/cursor_remote_mcp.py"
+CLAUDE_CONFIG_REL_PATH = ".mcp.json"
+SESSION_REPORT_REL_PATH = "docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json"
+
+#: Client config shapes `--print-config` must be able to emit.
+CONFIG_CLIENTS: tuple[str, ...] = ("cursor", "gemini", "claude", "generic")
+
+#: Delivery channels the report must bill; `packed_rules_tokens` is their max.
+DELIVERY_CHANNELS: tuple[str, ...] = ("mdc", "instructions", "memory_file")
+
+#: Rule ids every channel must carry.
+DELIVERY_RULE_IDS: tuple[str, ...] = (
+    "R1",
+    "R1b",
+    "R2",
+    "R3",
+    "R4",
+    "R4b",
+    "R5",
+    "R6",
+    "R7",
+)
+
 
 def _read_source(root: Path, rel: str) -> str:
     path = root / rel
     return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
+def _load_json(root: Path, rel: str) -> dict[str, Any]:
+    text = _read_source(root, rel)
+    if not text:
+        return {}
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _load_report(root: Path) -> dict[str, Any]:
+    return _load_json(root, SESSION_REPORT_REL_PATH)
 
 
 def check_tool_catalog_contract(root: Path) -> dict[str, Any]:
@@ -561,6 +617,234 @@ def check_language_coverage(root: Path) -> dict[str, Any]:
     }
 
 
+def _mdc_rule_bodies(rules: str) -> dict[str, str]:
+    """Rule id -> whitespace-normalized body, parsed from the canonical `.mdc`."""
+    bodies: dict[str, str] = {}
+    current: str | None = None
+    buffer: list[str] = []
+    for line in rules.splitlines():
+        if line.startswith("## "):
+            if current:
+                bodies[current] = " ".join(" ".join(buffer).split())
+            heading = line[3:]
+            current = heading.split(" — ", 1)[0].strip()
+            buffer = []
+            continue
+        if current:
+            buffer.append(line)
+    if current:
+        bodies[current] = " ".join(" ".join(buffer).split())
+    return bodies
+
+
+def _print_config(root: Path, client: str) -> tuple[bool, dict[str, Any] | None, str]:
+    """Run the bridge's `--print-config <client>` and parse the snippet."""
+    try:
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(root / LOCAL_BRIDGE_REL_PATH),
+                "--workspace",
+                str(root),
+                "--print-config",
+                client,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, None, f"{client}: {exc}"
+    if proc.returncode != 0:
+        return False, None, f"{client}: exit {proc.returncode}"
+    try:
+        return True, json.loads(proc.stdout), proc.stdout
+    except json.JSONDecodeError as exc:
+        return False, None, f"{client}: {exc}"
+
+
+def check_multi_client_delivery(root: Path) -> dict[str, Any]:
+    """CTXPACK-2001: the discipline travels, is generated, and is billed.
+
+    `pack_context` was always protocol-portable; the rules were not. This chunk
+    guards the delivery *contract* rather than any client's behaviour: one
+    canonical source generates the other channels, every client's config shape is
+    printable and valid for that client, the `instructions` channel carries the
+    two facts a bare client cannot infer (R1b's measured carve-out, R4's
+    once-per-session prefix), the committed memory file has not drifted from the
+    `.mdc`, the report bills every channel, and no snippet leaks a secret.
+    """
+    delivery = _read_source(root, DELIVERY_REL_PATH)
+    mcp = _read_source(root, MCP_REL_PATH)
+    harness = _read_source(root, HARNESS_REL_PATH)
+    rules = _read_source(root, AGENT_RULES_REL_PATH)
+    memory = _read_source(root, MEMORY_FILE_REL_PATH)
+    doc = _read_source(root, MULTI_CLIENT_DOC_REL_PATH)
+    pack = _read_source(root, PROMPT_PACK_REL_PATH)
+    local_bridge = _read_source(root, LOCAL_BRIDGE_REL_PATH)
+    remote_bridge = _read_source(root, REMOTE_BRIDGE_REL_PATH)
+
+    snippets: dict[str, Any] = {}
+    snippet_texts: dict[str, str] = {}
+    config_errors: list[str] = []
+    for client in CONFIG_CLIENTS:
+        ok, parsed, text = _print_config(root, client)
+        if ok and parsed is not None:
+            snippets[client] = parsed
+            snippet_texts[client] = text
+        else:
+            config_errors.append(text)
+
+    def entry(client: str) -> dict[str, Any]:
+        servers = (snippets.get(client) or {}).get("mcpServers") or {}
+        return servers.get("symbotree-local") or {}
+
+    cursor_entry = entry("cursor")
+    gemini_entry = entry("gemini")
+    claude_entry = entry("claude")
+    generic = snippets.get("generic") or {}
+
+    report = _load_report(root)
+    channels = report.get("delivery_channels") or {}
+    channel_tokens = {
+        name: channels.get(f"{name}_tokens")
+        for name in DELIVERY_CHANNELS
+    }
+    billed = report.get("packed_rules_tokens")
+
+    # Drift: every rule body in the canonical `.mdc` must appear verbatim in the
+    # generated memory file. Cheaper than re-implementing the generator here, and
+    # it fails for the reason that matters — the copy stopped matching.
+    mdc_bodies = _mdc_rule_bodies(rules)
+    memory_normalized = " ".join(memory.split())
+    drifted_rules = [
+        rule_id
+        for rule_id, body in mdc_bodies.items()
+        if body and body not in memory_normalized
+    ]
+
+    secret_hits: list[str] = []
+    for client, text in snippet_texts.items():
+        for name, pattern in FORBIDDEN_SECRET_PATTERNS:
+            if pattern.search(text):
+                secret_hits.append(f"--print-config {client}:{name}")
+
+    required = {
+        # One source of truth, generated channels.
+        "generator_exists": bool(delivery),
+        "generator_reads_the_canonical_rules": 'include_str!("../../../.cursor/rules/'
+        in delivery,
+        "generator_emits_instructions": "pub fn mcp_instructions(" in delivery,
+        "generator_emits_memory_file": "pub fn memory_file(" in delivery,
+        "generator_bin_exists": (root / DELIVERY_BIN_REL_PATH).is_file(),
+        "instructions_channel_wired": "crate::delivery::mcp_instructions()" in mcp,
+        "memory_file_committed": bool(memory),
+        "memory_file_is_generated": "generated channel: do not edit" in memory,
+        "memory_file_not_drifted": not drifted_rules,
+        "channels_cover_every_rule_id": all(
+            rule_id in memory for rule_id in DELIVERY_RULE_IDS
+        ),
+        # Drift guards, by test name.
+        "drift_test_present": (
+            "fn every_channel_carries_every_rule_and_is_not_materially_cheaper("
+            in delivery
+        ),
+        "cheaper_channel_guarded": "MIN_CHANNEL_TOKEN_SHARE" in delivery,
+        "instructions_carry_r1b_and_r4_test": (
+            "fn instructions_carry_the_measured_carve_out_and_the_prefix_rule(" in delivery
+        ),
+        "stale_artifact_test": (
+            "fn committed_memory_file_artifact_is_not_stale(" in delivery
+        ),
+        "truncation_test": (
+            "fn instructions_survive_the_shortest_client_truncation(" in delivery
+        ),
+        # Bill the worst-case client.
+        "harness_reports_channels": "pub struct DeliveryChannels" in harness
+        and "delivery_channel_tokens()" in harness,
+        "harness_bills_the_max": "channels.billed_tokens" in harness,
+        "report_reports_every_channel": all(
+            isinstance(value, int) for value in channel_tokens.values()
+        ),
+        "report_bills_the_max": isinstance(billed, int)
+        and billed == max(v for v in channel_tokens.values() if isinstance(v, int))
+        if all(isinstance(v, int) for v in channel_tokens.values())
+        else False,
+        "report_names_the_billed_channel": channels.get("billed_channel")
+        in DELIVERY_CHANNELS,
+        "report_lists_rule_ids": list(channels.get("rule_ids") or [])
+        == list(DELIVERY_RULE_IDS),
+        "billing_test_present": (
+            "fn delivery_channels_bill_the_worst_case_client(" in harness
+        ),
+        # Every client's config shape, emitted and valid for that client.
+        "print_config_all_clients": not config_errors,
+        "cursor_shape_unchanged": cursor_entry.get("command") in ("python3", "python")
+        and any("${workspaceFolder}" in str(a) for a in cursor_entry.get("args") or []),
+        # Gemini CLI has no `type` key and does not interpolate ${workspaceFolder}.
+        "gemini_shape_valid": bool(gemini_entry)
+        and "type" not in gemini_entry
+        and all(
+            "${workspaceFolder}" not in str(a) for a in gemini_entry.get("args") or []
+        )
+        and any(str(a).startswith("/") for a in gemini_entry.get("args") or []),
+        # Claude Code requires an explicit stdio type.
+        "claude_shape_requires_stdio_type": claude_entry.get("type") == "stdio",
+        "generic_shape_states_transport": generic.get("transport") == "stdio"
+        and "auth" in generic,
+        "committed_claude_config": (
+            ((_load_json(root, CLAUDE_CONFIG_REL_PATH).get("mcpServers") or {}).get(
+                "symbotree-local"
+            )
+            or {}).get("type")
+            == "stdio"
+        ),
+        # The bridges are generic, and say so.
+        "local_bridge_documents_any_client": "generic stdio MCP server" in local_bridge,
+        "remote_bridge_documents_any_client": "generic stdio MCP server"
+        in remote_bridge,
+        "bridges_not_renamed": (root / LOCAL_BRIDGE_REL_PATH).is_file()
+        and (root / REMOTE_BRIDGE_REL_PATH).is_file(),
+        # Documented, copy-pasteable, per client.
+        "doc_covers_every_client": bool(doc)
+        and all(
+            marker in doc
+            for marker in ("Cursor CLI", "Gemini CLI", "Claude Code CLI", "other MCP client")
+        ),
+        "doc_states_no_auth_wiring": "no client-side auth wiring" in doc
+        or "auth wiring" in doc,
+        "prompt_pack_has_multi_client_section": "Multi-client delivery" in pack,
+        # Secret hygiene across every emitted snippet.
+        "no_secret_in_snippets": not secret_hits,
+        "no_allow_tools_all": all(
+            "SYMBOTREE_ALLOW_TOOLS=all" not in text for text in snippet_texts.values()
+        ),
+        # Untouched surfaces this ticket must not have grown.
+        "no_new_mcp_tool": mcp.count('name: "') == 17,
+        "threshold_fallbacks_unchanged": "PACK_THRESHOLD_FALLBACKS: [f64; 2] = [60.0, 40.0]"
+        in _read_source(root, PLATFORM_REL_PATH),
+    }
+    missing = [name for name, ok in required.items() if not ok]
+    return {
+        "ok": not missing,
+        "skipped": False,
+        "required": required,
+        "missing": missing,
+        "config_errors": config_errors,
+        "drifted_rules": drifted_rules,
+        "secret_hits": secret_hits,
+        "channel_tokens": channel_tokens,
+        "billed_channel": channels.get("billed_channel"),
+        "packed_rules_tokens": billed,
+        "clients": list(CONFIG_CLIENTS),
+        "requires_live_daemon": False,
+        "adds_mcp_tool": False,
+        "migrates_mcp_protocol": False,
+        "path": DELIVERY_REL_PATH,
+    }
+
+
 def check_secret_hygiene(root: Path) -> dict[str, Any]:
     platform_path = root / PLATFORM_REL_PATH
     required = {
@@ -649,6 +933,9 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "ctxpack_1804_implemented": False,
         "ctxpack_1900_epic_present": False,
         "ctxpack_1901_implemented": False,
+        "ctxpack_1905_implemented": False,
+        "ctxpack_2000_epic_present": False,
+        "ctxpack_2001_implemented": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
     }
@@ -670,6 +957,10 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         # CTXPACK-1900 continues the epic; its tickets carry the new epic id.
         required["ctxpack_1900_epic_present"] = "epic: CTXPACK-1900" in text
         required["ctxpack_1901_implemented"] = status_of("CTXPACK-1901") == "implemented"
+        required["ctxpack_1905_implemented"] = status_of("CTXPACK-1905") == "implemented"
+        # CTXPACK-2000 continues it again; CTXPACK-2002/2003 may still be open.
+        required["ctxpack_2000_epic_present"] = "epic: CTXPACK-2000" in text
+        required["ctxpack_2001_implemented"] = status_of("CTXPACK-2001") == "implemented"
         pending_ctxpack = re.findall(
             r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
             text,
@@ -690,8 +981,8 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "required": required,
         "missing": missing,
         "next_open": next_open,
-        "epic": "CTXPACK-1900",
-        "closed_epic": "CTXPACK-1800",
+        "epic": "CTXPACK-2000",
+        "closed_epic": "CTXPACK-1900",
         "epic_complete": next_open is None,
         "path": TICKETS_REL_PATH,
     }
@@ -711,6 +1002,10 @@ async def dispatch_edit_mode_resolution(root: Path) -> dict[str, Any]:
 
 async def dispatch_language_coverage(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_language_coverage, root)
+
+
+async def dispatch_multi_client_delivery(root: Path) -> dict[str, Any]:
+    return await asyncio.to_thread(check_multi_client_delivery, root)
 
 
 async def dispatch_secret_hygiene(root: Path) -> dict[str, Any]:
@@ -735,6 +1030,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
     dispatch_t = asyncio.create_task(dispatch_dispatch_and_budget_clamp(root))
     edit_t = asyncio.create_task(dispatch_edit_mode_resolution(root))
     language_t = asyncio.create_task(dispatch_language_coverage(root))
+    delivery_t = asyncio.create_task(dispatch_multi_client_delivery(root))
     secret_t = asyncio.create_task(dispatch_secret_hygiene(root))
     edge_t = asyncio.create_task(dispatch_edge_invariant(root))
     catalog_status_t = asyncio.create_task(dispatch_catalog_status(root))
@@ -743,6 +1039,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         dispatch,
         edit,
         language,
+        delivery,
         secret,
         edge,
         catalog_status,
@@ -751,6 +1048,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         dispatch_t,
         edit_t,
         language_t,
+        delivery_t,
         secret_t,
         edge_t,
         catalog_status_t,
@@ -760,6 +1058,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "dispatch_and_budget_clamp": dispatch,
         "edit_mode_resolution": edit,
         "language_coverage": language,
+        "multi_client_delivery": delivery,
         "secret_hygiene": secret,
         "edge_invariant": edge,
         "catalog_status": catalog_status,
@@ -771,21 +1070,28 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "chunk_count": len(PACK_CONTEXT_CHUNKS),
         "chunks": chunks,
         "ticket": "CTXPACK-1801",
-        "tickets": ["CTXPACK-1801", "CTXPACK-1803", "CTXPACK-1901"],
+        "tickets": ["CTXPACK-1801", "CTXPACK-1803", "CTXPACK-1901", "CTXPACK-2001"],
         "tool_name": "pack_context",
         "edit_mode_resolution_ok": edit.get("ok"),
         "language_coverage_ok": language.get("ok"),
         "packed_languages": language.get("languages"),
+        # CTXPACK-2001: the discipline now travels beyond Cursor, and every
+        # channel it travels on is billed.
+        "multi_client_delivery_ok": delivery.get("ok"),
+        "delivery_clients": delivery.get("clients"),
+        "delivery_channel_tokens": delivery.get("channel_tokens"),
+        "delivery_billed_channel": delivery.get("billed_channel"),
         "expands_benchmark_suite": False,
         "adds_mcp_tool": False,
+        "migrates_mcp_protocol": False,
         "changes_cache_hashing": False,
         "public_edge_allow_tools": "autonomy-edge",
         "public_edge_url": PUBLIC_EDGE_URL,
         "secret_id": SECRET_ID,
         "widens_public_cloud_run": False,
         "requires_live_daemon": False,
-        "catalog_epic": "CTXPACK-1900",
-        "catalog_closed_epic": "CTXPACK-1800",
+        "catalog_epic": "CTXPACK-2000",
+        "catalog_closed_epic": "CTXPACK-1900",
         "catalog_epic_complete": catalog_status.get("epic_complete"),
         "catalog_next_open": catalog_status.get("next_open"),
     }

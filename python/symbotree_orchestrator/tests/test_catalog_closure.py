@@ -39,9 +39,10 @@ def test_catalog_empty_and_next_open_none():
     assert result["next_open"] is None  # EPIC-000 subset has no open work
     assert result["active"] == []
     assert result["summary"]["implemented"] == result["summary"]["total"] == 47
-    # CTXPACK-1801..1804 closed CTXPACK-1800 and CTXPACK-1901..1904 closed
-    # CTXPACK-1900, so the whole catalog has no open ticket left.
-    assert result.get("catalog_next_open") is None
+    # CTXPACK-1801..1804 closed CTXPACK-1800 and CTXPACK-1901..1905 closed
+    # CTXPACK-1900, but CTXPACK-2000 (phase 11) is open past CTXPACK-2001, so
+    # the wider catalog still reports a next ticket while EPIC-000 stays closed.
+    assert result.get("catalog_next_open") == "CTXPACK-2002"
 
 
 def test_critical_invariant_paths_present():
