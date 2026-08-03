@@ -61,7 +61,7 @@ and nothing else in this tree; both are named in the artifact with their sizes.
 ## 2. Measured (reproducible offline)
 
 ```bash
-# The committed baseline: 262 files, ~45 s in a release build, offline
+# The committed baseline: 264 files, ~45 s in a release build, offline
 cargo run --release -p symbotree-daemon --bin symbotree-real-repo-baseline -- --write
 
 # Ratchet only
@@ -77,12 +77,12 @@ Committed artifact: `CTXPACK-2002-real-repo-report.json`. It reuses STREAM-304's
 `pack_context` path, so the dispatch-point budget clamp is inside the
 measurement exactly as a client would receive it.
 
-### Overall (262 files, 688,979 source tokens → 24,560 stream tokens)
+### Overall (264 files, 700,253 source tokens → 24,897 stream tokens)
 
 | | Value |
 |---|---:|
 | Aggregate reduction | **0.9644** |
-| min / p25 / median / p75 / max | 0.8948 / 0.9607 / 0.9690 / 0.9746 / 0.9994 |
+| min / p25 / median / p75 / max | 0.8948 / 0.9608 / 0.9690 / 0.9747 / 0.9994 |
 | Files below `TOKEN_REDUCTION_TARGET` (0.75) | **0** |
 | `context_loss` | **0** |
 | CTXPACK-1904 escalations | **4** (all to cutoff 60) |
@@ -92,7 +92,7 @@ measurement exactly as a client would receive it.
 
 | Language | Files | Aggregate | min | p25 | median | p75 | max | Escalated | Clamped |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `rust` | 138 | 0.9609 | 0.9015 | 0.9560 | 0.9636 | 0.9712 | 0.9973 | 1 | 0 |
+| `rust` | 140 | 0.9611 | 0.9015 | 0.9561 | 0.9638 | 0.9713 | 0.9973 | 1 | 0 |
 | `python` | 124 | 0.9730 | 0.8948 | 0.9683 | 0.9712 | 0.9752 | 0.9994 | 3 | 0 |
 
 Named worst files (the ratchet's most useful rows, because an aggregate cannot
@@ -119,7 +119,7 @@ code**, and they are the reason to read this artifact rather than the aggregate:
   `python/.../tests/test_otel_profiling.py` (33, 0.9456). None needed the second
   rung (40), and every escalated file still lands far above the per-file target.
   Before this artifact, that fix had only ever been measured on snippet fixtures.
-- **CTXPACK-1903/1905 clamps never fire.** Zero clamped replies over 262 real
+- **CTXPACK-1903/1905 clamps never fire.** Zero clamped replies over 264 real
   files at the default 8,000-token budget, including the largest first-party
   sources. That is the property those tickets were fixing for: a `pack_context`
   reply scales with the *stream*, not the file.
@@ -162,8 +162,8 @@ improvement passes, and jitter inside the tolerance passes.
 
 | Path | Files | Time |
 |---|---:|---:|
-| Release binary, full corpus | 262 | ~45 s |
-| Debug test profile, full corpus (default in `cargo test --workspace` and CI) | 262 | ~135 s |
+| Release binary, full corpus | 264 | ~45 s |
+| Debug test profile, full corpus (default in `cargo test --workspace` and CI) | 264 | ~135 s |
 | `SYMBOTREE_REAL_REPO_MAX_FILES_PER_LANGUAGE=6` | 12 | ~13 s |
 
 Setting `SYMBOTREE_REAL_REPO_MAX_FILES_PER_LANGUAGE` opts a developer loop out.

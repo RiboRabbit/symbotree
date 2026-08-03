@@ -75,7 +75,7 @@ scales with its input is caught there rather than in a client session.
 
 Every number in this epic is measured on the ten synthetic STREAM-304 fixtures,
 which CTXPACK-2002 later showed to be a **lower** bound for this repository's own
-code — real first-party sources reduced 96.44% aggregate over 262 files, above the
+code — real first-party sources reduced 96.44% aggregate over 264 files, above the
 suite's 89.33% — and neither corpus is evidence about a third-party repository.
 
 **CTXPACK-1901 measured:** `pack_context` comprehend on the TypeScript /

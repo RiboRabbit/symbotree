@@ -303,7 +303,7 @@ the amortization the once-per-session rule exists to produce.
 `samples/benchmark/`, ten synthetic fixtures built from repeated near-identical
 blocks, and for this repository's own code that suite is a **lower** bound: real
 first-party sources under `crates/` and `python/symbotree_orchestrator/` measured
-higher (0.9644 aggregate over 262 files), because the fixtures are already dense
+higher (0.9644 aggregate over 264 files), because the fixtures are already dense
 with control flow while real files carry imports, derives and test modules that
 strip cleanly. Neither corpus is evidence about a third-party repository. See
 `CTXPACK-2002-real-repo-baseline.md` and its committed

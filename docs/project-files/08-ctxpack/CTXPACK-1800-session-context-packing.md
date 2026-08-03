@@ -104,7 +104,7 @@ aggregate / 86.90% worst file. See
 
 Those per-file numbers come from the ten synthetic STREAM-304 fixtures, which
 CTXPACK-2002 measured to be a **lower** bound for this repository's own code —
-real first-party sources reduced 96.44% aggregate over 262 files — and neither
+real first-party sources reduced 96.44% aggregate over 264 files — and neither
 corpus is evidence about a third-party repository.
 
 That headline is honest for sustained multi-file work and would be misleading on

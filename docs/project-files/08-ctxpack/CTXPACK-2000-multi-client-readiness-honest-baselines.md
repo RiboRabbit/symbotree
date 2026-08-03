@@ -42,7 +42,7 @@ room it was measured in.**
    so.** `samples/benchmark/` is built from repeated near-identical blocks
    (`orphan_helper_N` / `core_util_N` / `risk_check_N` / `order_execute_N`). The
    surprise on measuring real first-party code is that it compresses **better**
-   (0.9637 aggregate over 99 Rust files, 0.9756 over the orchestrator's Python)
+   (0.9644 aggregate over 264 first-party files)
    than the synthetic suite's 0.8933 — because the fixtures are already dense
    with control flow, while real files carry imports, derives, error enums and
    test modules that strip cleanly. So the honest problem is not an inflated
@@ -148,9 +148,9 @@ to survive the cut and the memory file is the recommended channel there. See
   first-party code measured higher, and that neither is evidence about a
   third-party repository. Never "upper bound" — the measurement contradicts it.
 
-**CTXPACK-2002 measured.** 262 files (138 Rust, 124 Python), 688,979 source
-tokens → 24,560 stream tokens: aggregate **0.9644**, min 0.8948, p25 0.9607,
-median 0.9690, p75 0.9746, max 0.9994; **zero** files below
+**CTXPACK-2002 measured.** 264 files (140 Rust, 124 Python), 700,253 source
+tokens → 24,897 stream tokens: aggregate **0.9644**, min 0.8948, p25 0.9608,
+median 0.9690, p75 0.9747, max 0.9994; **zero** files below
 `TOKEN_REDUCTION_TARGET`, **zero** `context_loss`, **zero** clamped replies, and
 **four** CTXPACK-1904 escalations all recovering at cutoff 60. Those last two
 counts are the point: the escalation ladder fires and works on real files, and

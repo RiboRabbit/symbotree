@@ -12,14 +12,14 @@
   "file_reduction_target": 0.75,
   "ratchet_tolerance": 0.01,
   "overall": {
-    "file_count": 262,
-    "source_tokens": 691259,
-    "stream_tokens": 24627,
-    "aggregate_reduction_ratio": 0.9643737007402435,
+    "file_count": 264,
+    "source_tokens": 700253,
+    "stream_tokens": 24897,
+    "aggregate_reduction_ratio": 0.9644457074800108,
     "min_reduction_ratio": 0.8947730398899587,
-    "p25_reduction_ratio": 0.9607360216341864,
+    "p25_reduction_ratio": 0.960751035875809,
     "median_reduction_ratio": 0.9689963912677795,
-    "p75_reduction_ratio": 0.9745787142755533,
+    "p75_reduction_ratio": 0.9746949378346936,
     "max_reduction_ratio": 0.9993681283963098,
     "worst_files": [
       [
@@ -93,14 +93,14 @@
       "clamped_count": 0
     },
     "rust": {
-      "file_count": 138,
-      "source_tokens": 493612,
-      "stream_tokens": 19289,
-      "aggregate_reduction_ratio": 0.9609227490417575,
+      "file_count": 140,
+      "source_tokens": 502606,
+      "stream_tokens": 19559,
+      "aggregate_reduction_ratio": 0.9610848258874745,
       "min_reduction_ratio": 0.9014962593516209,
-      "p25_reduction_ratio": 0.9559930501332541,
-      "median_reduction_ratio": 0.963600361233017,
-      "p75_reduction_ratio": 0.9712154701153125,
+      "p25_reduction_ratio": 0.9560581177498004,
+      "median_reduction_ratio": 0.9637999791422949,
+      "p75_reduction_ratio": 0.9713234567734292,
       "max_reduction_ratio": 0.9972881355932204,
       "worst_files": [
         [
@@ -614,6 +614,18 @@
       "clamped": false
     },
     {
+      "path": "crates/symbotree-daemon/src/bin/real_repo_baseline.rs",
+      "language": "rust",
+      "source_bytes": 5588,
+      "source_tokens": 1346,
+      "stream_tokens": 26,
+      "reduction_ratio": 0.9806835066864784,
+      "context_loss": false,
+      "retained_symbols": 21,
+      "pre_threshold_symbols": 102,
+      "clamped": false
+    },
+    {
       "path": "crates/symbotree-daemon/src/bin/session_accounting.rs",
       "language": "rust",
       "source_bytes": 3882,
@@ -683,6 +695,18 @@
       "context_loss": false,
       "retained_symbols": 690,
       "pre_threshold_symbols": 3450,
+      "clamped": false
+    },
+    {
+      "path": "crates/symbotree-daemon/src/real_repo_baseline.rs",
+      "language": "rust",
+      "source_bytes": 35637,
+      "source_tokens": 7648,
+      "stream_tokens": 244,
+      "reduction_ratio": 0.9680962343096234,
+      "context_loss": false,
+      "retained_symbols": 153,
+      "pre_threshold_symbols": 764,
       "clamped": false
     },
     {
