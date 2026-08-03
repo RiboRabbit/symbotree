@@ -87,6 +87,50 @@ under `.symbotree/`, or supplied via `SYMBOTREE_RPC_TOKEN`. It is never
 logged, echoed, or committed; the public edge token stays in Secret Manager
 (`symbotree-mcp-rpc-token` → `SYMBOTREE_RPC_TOKEN`).
 
+### 2a. Cursor Web / Cloud Agents
+
+Cloud Agents load **repo rules** (`.cursor/rules/*.mdc`) but **not** repo MCP
+config: per
+[Cloud Agent capabilities](https://cursor.com/docs/cloud-agent/capabilities),
+their MCP servers come from the MCP dropdown on
+[cursor.com/agents](https://cursor.com/agents) (personal) or **Dashboard →
+Integrations & MCP** (team). stdio servers are supported and run inside the
+agent VM; config interpolation such as `${workspaceFolder}` is not available
+there, so the dashboard entry must use an absolute path.
+
+Register one personal stdio server:
+
+| Field | Value |
+|-------|-------|
+| Name | `symbotree-local` |
+| Type | stdio |
+| Command | `python3` |
+| Args | `/workspace/scripts/cursor_local_mcp.py` |
+
+The bridge derives the workspace root from its own location (or
+`SYMBOTREE_WORKSPACE`), so no `--workspace` argument is needed and the working
+directory does not matter. If your cloud environment checks the repo out
+somewhere other than `/workspace`, use that path instead.
+
+The bridge starts `symbotreed` on demand, so the agent VM needs either a built
+binary or `cargo` on `PATH`. Cold start is ~1s with a built binary; a
+`cargo run` fallback pays a full debug build on the first tool call. To avoid
+that, build the daemon in your cloud environment's install command:
+
+```bash
+cargo build --release -p symbotree-daemon --bin symbotreed
+```
+
+Put it in your **saved environment** install command rather than committing a
+`.cursor/environment.json`: a repo-level `environment.json` takes precedence
+over personal and team environments and would override whatever setup the
+repository's agents already use.
+
+Because Cloud Agents never prompt for tool approval, an enabled MCP server is
+callable unattended — which is exactly why `pack_context` is read-only. Rule R2
+carries an explicit fallback for sessions where the tool is absent, so an agent
+in a cloud run without the dashboard entry reads normally instead of stalling.
+
 ---
 
 ## 3. Agent rules (why the compression reaches the model)
@@ -137,7 +181,7 @@ order.
 
 1. The tokenizer is STREAM-304's `approx_cl100k` verbatim — no tokenizer
    rework, no second token model.
-2. The packed arm pays *more* system-prompt tokens (1,086 vs 287) and pays the
+2. The packed arm pays *more* system-prompt tokens (1,260 vs 287) and pays the
    1,941-token static prefix; the reduction never comes from a cheaper
    preamble.
 3. Both arms bill the identical 4,080-token tool-schema block on every
@@ -179,22 +223,22 @@ No GPU, no network, no live daemon, no Cloud Run call. Committed artifact:
 
 | Metric | Baseline | Packed | Reduction |
 |--------|---------:|-------:|----------:|
-| Session total (DoD) | 26,197 | 12,606 | **51.88%** |
-| Turn-billed, prompt cache | 226,459 | 66,376 | 70.69% |
-| Turn-billed, no cache (floor) | 326,900 | 227,896 | 30.29% |
+| Session total (DoD) | 26,197 | 12,780 | **51.22%** |
+| Turn-billed, prompt cache | 226,459 | 66,550 | 70.61% |
+| Turn-billed, no cache (floor) | 326,900 | 232,072 | 29.01% |
 | Tool replies only | 19,952 | 5,358 | 73.15% |
 
 Component breakdown (tokens, counted once):
 
 | Component | Baseline | Packed |
 |-----------|---------:|-------:|
-| System prompt | 287 | 1,086 |
+| System prompt | 287 | 1,260 |
 | MCP tool schemas | 4,080 | 4,080 |
 | User messages | 219 | 219 |
 | Assistant answers | 1,440 | 1,440 |
 | Tool call arguments | 219 | 423 |
 | Tool replies | 19,952 | 5,358 |
-| **Session total** | **26,197** | **12,606** |
+| **Session total** | **26,197** | **12,780** |
 
 STREAM-304 per-file numbers over the same 10 fixtures (unchanged by this
 ticket):
@@ -215,7 +259,7 @@ Turn T01 is the only turn where packing *costs* tokens (−59%): it carries the
 one-time static prefix. Every later turn lands between 79% and 85%, which is
 the amortization the once-per-session rule exists to produce.
 
-**DoD verdict:** 51.88% ≥ 40% session reduction with `context_loss=false`, and
+**DoD verdict:** 51.22% ≥ 40% session reduction with `context_loss=false`, and
 86.90% ≥ 75% worst-case per-file reduction. `ok: true`.
 
 ---

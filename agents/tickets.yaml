@@ -2222,14 +2222,14 @@ phases:
           approx_cl100k tokenizer (no tokenizer rework) and taking packed
           replies from the real platform::dispatch_tool point so the
           response budget clamp is inside the measurement. Fairness: the
-          packed arm pays the extra rules in its system prompt (1086 vs 287
+          packed arm pays the extra rules in its system prompt (1260 vs 287
           tokens) and the 1941-token static prefix; both arms bill the
           identical 4080-token schema block; replies are counted as rendered
           transcript text so JSON escaping cannot flatter packing. Measured
           offline (no GPU, no live daemon, no Cloud Run call):
-          session_reduction_ratio = 0.5188 (>= 0.40 DoD) with
-          context_loss=false, cache-aware turn-billed 0.7069, no-cache
-          turn-billed floor 0.3029, tool replies alone 0.7315; STREAM-304
+          session_reduction_ratio = 0.5122 (>= 0.40 DoD) with
+          context_loss=false, cache-aware turn-billed 0.7061, no-cache
+          turn-billed floor 0.2901, tool replies alone 0.7315; STREAM-304
           per-file reduction preserved at 0.8933 aggregate / 0.8690 worst
           file (>= 0.75) with zero context-loss errors,
           schema_prefix_emissions=1 and clamped_replies=0. Committed

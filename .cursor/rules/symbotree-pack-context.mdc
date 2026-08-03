@@ -32,7 +32,12 @@ that `pack_context` can pack. Raw reads are permitted only for:
 
 - non-code text the tool does not parse (Markdown, JSON, YAML, lockfiles),
 - files whose language `pack_context` reports as unsupported,
-- an explicit user instruction to show verbatim file contents.
+- an explicit user instruction to show verbatim file contents,
+- **sessions where `pack_context` is not in your tool list** — read normally and
+  say once that packed context is unavailable. Never stall waiting for a tool
+  the session does not have. (Cloud Agents load repo rules but not repo MCP
+  config, so this case is real; see
+  `docs/project-files/08-ctxpack/CTXPACK-1802-cursor-default-on-session-accounting.md`.)
 
 Grep/search for *locating* files is fine; read what you found with
 `pack_context`.
@@ -56,6 +61,14 @@ immutable STREAM-304 schema, ~1.9k tokens) and `schema_emitted: true`. Later
 replies carry only `schema_ref: "symbotree-stream-schema-v1"`. Never ask for
 the prefix again, never paste it back into a prompt, and never re-explain the
 marker vocabulary — reference the id instead.
+
+## R4b — honour `context_loss`
+
+A reply with `context_loss: true` means thresholding dropped structure that the
+stream needs to stay faithful (common in files that are mostly data literals).
+Re-pack that path with a lower `threshold` (e.g. 60, then 40) until
+`context_loss` is `false`; the reduction barely moves. Never reason from a
+stream that reported `context_loss: true`.
 
 ## R5 — respect the response budget
 

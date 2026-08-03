@@ -94,7 +94,7 @@ chatter. CTXPACK therefore:
 | **CTXPACK-1802** | Cursor Default-On Integration & Session Token Accounting | 67 | Implemented | MCP config example + agent rules ("never raw-read when pack_context is available"), prompt pack, session-level accounting harness reusing STREAM-304 |
 
 Epic status: **complete** — no CTXPACK tickets remain open. Measured session
-reduction is **51.88%** against the ≥40% DoD with `context_loss=false`, and the
+reduction is **51.22%** against the ≥40% DoD with `context_loss=false`, and the
 STREAM-304 per-file reduction stays at 89.33% aggregate / 86.90% worst file.
 See `CTXPACK-1802-cursor-default-on-session-accounting.md` and the committed
 `CTXPACK-1802-session-report.json`.

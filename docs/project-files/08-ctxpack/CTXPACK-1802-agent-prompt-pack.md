@@ -9,9 +9,13 @@ for dashboard configs, chat-level pinning, and clients without a rules file.
 
 ## Prerequisites (operator)
 
-1. `.cursor/mcp.json` contains the `symbotree-local` entry (stdio →
-   `scripts/cursor_local_mcp.py` → workspace `symbotreed`). Print it with
-   `python3 scripts/cursor_local_mcp.py --print-config`.
+1. **Cursor Desktop:** `.cursor/mcp.json` contains the `symbotree-local` entry
+   (stdio → `scripts/cursor_local_mcp.py` → workspace `symbotreed`). Print it
+   with `python3 scripts/cursor_local_mcp.py --print-config`.
+   **Cursor Web / Cloud Agents:** repo MCP config is not loaded — register a
+   personal stdio server in the MCP dropdown at cursor.com/agents with command
+   `python3` and arg `/workspace/scripts/cursor_local_mcp.py` (absolute path;
+   `${workspaceFolder}` does not interpolate there). Repo rules *are* loaded.
 2. A `symbotreed` binary exists (`cargo build -p symbotree-daemon --bin
    symbotreed`) or `cargo` is on `PATH`; the bridge starts it on demand.
 3. `pack_context` appears in `tools/list` for the local session. It is absent
@@ -41,7 +45,9 @@ R1 COMPREHEND BY DEFAULT. For any code reading — navigation, "how does X
 R2 NEVER RAW-READ WHEN pack_context IS AVAILABLE. No cat / head / tail /
    sed -n / whole-file read_file on parseable source. Raw reads are only for
    non-code text (Markdown, JSON, YAML, lockfiles), languages pack_context
-   reports as unsupported, or an explicit user request for verbatim contents.
+   reports as unsupported, an explicit user request for verbatim contents, or
+   a session where pack_context is not in your tool list at all — then read
+   normally, say so once, and never stall waiting for a missing tool.
    Grep/search to LOCATE files; pack_context to READ them.
 
 R3 EDIT MODE NEEDS EXACTLY ONE H_node HASH. To touch a span:
@@ -56,6 +62,12 @@ R4 THE STATIC SCHEMA PREFIX IS EMITTED ONCE PER SESSION. The first reply
    carries schema_prefix + schema_emitted:true; later replies carry only
    schema_ref:"symbotree-stream-schema-v1". Never request it again, never
    paste it back, never re-explain the marker vocabulary — cite the id.
+
+R4b HONOUR context_loss. A reply with context_loss:true means thresholding
+   dropped structure the stream needs (common in files that are mostly data
+   literals). Re-pack that path with a lower threshold (60, then 40) until
+   context_loss is false; the reduction barely moves. Never reason from a
+   stream that reported context_loss:true.
 
 R5 RESPECT THE RESPONSE BUDGET. Every tool reply is capped (default 8000
    approx_cl100k tokens). A reply with clamped:true was truncated: narrow the
