@@ -112,6 +112,12 @@ prefix when several clients share one daemon, and was fixed in the stdio
 bridges without touching the daemon, the schema, or the rules — so the measured
 numbers are unaffected.
 
+A readiness review after CTXPACK-1804 found two gaps that this epic's surfaces
+cannot close on their own — `.ts` / `.tsx` files were not a supported language
+at all, and the always-applied rules told a client to pack even where the
+committed report shows raw reading is cheaper. Both are addressed by the
+successor epic, `CTXPACK-1900-packed-context-coverage-session-economics.md`.
+
 ### Dependencies
 
 ```text

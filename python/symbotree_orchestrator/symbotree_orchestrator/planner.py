@@ -330,6 +330,26 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Extend the async LangGraph pack_context_validate node with an edit-mode-resolution check (refusal contract, node_id disambiguation, echoed fields, rules/prompt-pack follow-through) that needs no live daemon",
         "Catalog: CTXPACK-1800 closes with this ticket — no pending CTXPACK tickets remain (next-open none)",
     ],
+    "CTXPACK-1901": [
+        "Wire tree-sitter-typescript (compatible with the pinned tree-sitter 0.24) into [workspace.dependencies] and symbotree-parser; support BOTH LANGUAGE_TYPESCRIPT and LANGUAGE_TSX",
+        "Add Language::Typescript (.ts/.mts/.cts) and Language::Tsx (.tsx) as two variants — .tsx is a distinct grammar, never an alias — plus as_str / display-name coverage",
+        "Handle every exhaustive Language match deliberately (parser grammar map + ASG symbol kinds, cached-language round trip, polyglot root kinds, DECODER-502 codegen refusal); no catch-all may silently degrade a language",
+        "Classify the TS-only kinds in STREAM-301 (interface / type alias / enum / abstract class / method+property+function signature / ambient) and anchor TS type contracts in STREAM-303 so type shape survives thresholding",
+        "Add samples/hello/corpus/typescript/ + .../tsx/ with FILES_PER_LANGUAGE fixtures each, append them to the corpus manifest, and add both variants to the polyglot_corpus required list",
+        "FREEZE samples/benchmark at 10 fixtures (platform.rs assertion, session-tasks coverage, orchestrator fixture_count) — prove TS quality on dedicated fixtures instead, and keep CTXPACK-1802-session-report.json byte-identical",
+        "Prove comprehend >=0.75 with context_loss=false on TS and TSX, edit-mode byte-exactness plus the CTXPACK-1803 refusal / node_id disambiguation / echoed-identity contract, and CACHE-203 masking on .ts",
+        "Extend the async LangGraph pack_context_validate node with a language-coverage chunk (variants, extensions, grammars, classified kinds, corpus fixtures, frozen benchmark suite) that needs no live daemon",
+    ],
+    "CTXPACK-1902": [
+        "Measure the session economics in crates/symbotree-daemon/src/session_accounting.rs: first_turn_premium, break_even_turn, a 1-turn/1-file short_session arm, and first_call_break_even_raw_tokens",
+        "Reuse the STREAM-304 approx_cl100k tokenizer and the real platform::dispatch_tool path — no tokenizer rework, no second token model",
+        "Keep every existing report field and all three billing views intact (task_count 12, fixture_count 10); this is an addition, not a restructuring",
+        "Add ONE tight rule (R1b) to .cursor/rules/symbotree-pack-context.mdc stating the measured break-even as an explicit quantified carve-out from R2 — never a contradiction of it; every token added is billed to the packed arm",
+        "Mirror the guidance in the prompt pack (Prompt A R1b, Prompt B, anti-patterns row for packing a single small file for a one-shot question)",
+        "Regenerate CTXPACK-1802-session-report.json and update every quoted number that moves (CTXPACK-1802 tables + DoD verdict, CTXPACK-1800 measured paragraph, tickets.yaml notes)",
+        "DoD: session_reduction_ratio >=0.40 with context_loss=false, per-file >=0.75, prefix emissions 1, clamped replies 0; validate_session_accounting.sh + smoke_cursor_default_on.py --dry-run pass",
+        "Extend the async LangGraph session_accounting_validate session_metrics chunk with the new fields plus a rules/prompt-pack follow-through check that the break-even guidance shipped",
+    ],
 }
 
 

@@ -48,6 +48,11 @@ pub enum Language {
     Python,
     Rust,
     Javascript,
+    /// `.ts` / `.mts` / `.cts` (CTXPACK-1901).
+    Typescript,
+    /// `.tsx` — a distinct Tree-sitter grammar, not an alias of
+    /// [`Language::Typescript`], because JSX changes the expression grammar.
+    Tsx,
     Cpp,
     Go,
     Java,
@@ -66,6 +71,10 @@ impl Language {
             Self::Rust
         } else if lower.ends_with(".js") || lower.ends_with(".mjs") || lower.ends_with(".cjs") {
             Self::Javascript
+        } else if lower.ends_with(".tsx") {
+            Self::Tsx
+        } else if lower.ends_with(".ts") || lower.ends_with(".mts") || lower.ends_with(".cts") {
+            Self::Typescript
         } else if lower.ends_with(".cpp")
             || lower.ends_with(".cc")
             || lower.ends_with(".cxx")
@@ -94,6 +103,8 @@ impl Language {
             Self::Python => "python",
             Self::Rust => "rust",
             Self::Javascript => "javascript",
+            Self::Typescript => "typescript",
+            Self::Tsx => "tsx",
             Self::Cpp => "cpp",
             Self::Go => "go",
             Self::Java => "java",
@@ -208,6 +219,20 @@ mod tests {
         assert_eq!(Language::from_path("pom.xml"), Language::Xml);
         assert_eq!(Language::from_path("schema.sql"), Language::Sql);
         assert_eq!(Language::from_path("README"), Language::Unknown);
+    }
+
+    #[test]
+    fn language_from_path_separates_typescript_from_tsx() {
+        assert_eq!(Language::from_path("service.ts"), Language::Typescript);
+        assert_eq!(Language::from_path("loader.mts"), Language::Typescript);
+        assert_eq!(Language::from_path("legacy.cts"), Language::Typescript);
+        assert_eq!(Language::from_path("Widget.tsx"), Language::Tsx);
+        // `.tsx` is a distinct grammar, so it must never fold into Typescript.
+        assert_ne!(Language::from_path("Widget.tsx"), Language::Typescript);
+        // Neighbouring JavaScript extensions keep their own grammar.
+        assert_eq!(Language::from_path("bundle.js"), Language::Javascript);
+        assert_eq!(Language::as_str(Language::Typescript), "typescript");
+        assert_eq!(Language::as_str(Language::Tsx), "tsx");
     }
 
     #[test]
