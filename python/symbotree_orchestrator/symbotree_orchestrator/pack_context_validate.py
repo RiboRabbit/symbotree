@@ -936,6 +936,7 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "ctxpack_1905_implemented": False,
         "ctxpack_2000_epic_present": False,
         "ctxpack_2001_implemented": False,
+        "ctxpack_2002_implemented": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
     }
@@ -958,9 +959,10 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         required["ctxpack_1900_epic_present"] = "epic: CTXPACK-1900" in text
         required["ctxpack_1901_implemented"] = status_of("CTXPACK-1901") == "implemented"
         required["ctxpack_1905_implemented"] = status_of("CTXPACK-1905") == "implemented"
-        # CTXPACK-2000 continues it again; CTXPACK-2002/2003 may still be open.
+        # CTXPACK-2000 continues it again; CTXPACK-2003 may still be open.
         required["ctxpack_2000_epic_present"] = "epic: CTXPACK-2000" in text
         required["ctxpack_2001_implemented"] = status_of("CTXPACK-2001") == "implemented"
+        required["ctxpack_2002_implemented"] = status_of("CTXPACK-2002") == "implemented"
         pending_ctxpack = re.findall(
             r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
             text,

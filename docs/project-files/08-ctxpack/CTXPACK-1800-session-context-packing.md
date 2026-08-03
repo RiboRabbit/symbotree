@@ -102,6 +102,11 @@ aggregate / 86.90% worst file. See
 `CTXPACK-1802-cursor-default-on-session-accounting.md` and the committed
 `CTXPACK-1802-session-report.json`.
 
+Those per-file numbers come from the ten synthetic STREAM-304 fixtures, which
+CTXPACK-2002 measured to be a **lower** bound for this repository's own code —
+real first-party sources reduced 96.44% aggregate over 264 files — and neither
+corpus is evidence about a third-party repository.
+
 That headline is honest for sustained multi-file work and would be misleading on
 its own for a one-question session, so the harness also measures the crossover
 (CTXPACK-1902): the packed arm is **2,228 tokens behind after turn 1**, reaches

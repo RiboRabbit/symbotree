@@ -1,4 +1,4 @@
-"""Tests for the CTXPACK-1802/1902/2001 LangGraph session-accounting node."""
+"""Tests for the CTXPACK-1802/1902/2001/2002 LangGraph session-accounting node."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from symbotree_orchestrator.session_accounting import (
     check_cursor_config_contract,
     check_edge_and_catalog,
     check_prompt_pack_contract,
+    check_real_repo_baseline,
     check_secret_hygiene,
     check_session_metrics,
     verify_session_accounting,
@@ -157,6 +158,50 @@ def test_session_metrics_measure_the_ctxpack_1902_economics():
     assert required["doc_documents_economics"] is True
 
 
+def test_real_repo_baseline_sits_beside_the_frozen_synthetic_suite():
+    """CTXPACK-2002: an addition, defined by rule, ratcheted, and scoped."""
+    root = repo_root_from(Path(__file__))
+    result = check_real_repo_baseline(root)
+    assert result["ok"] is True, result.get("missing")
+    required = result["required"]
+
+    # A second artifact, not a replacement.
+    assert required["synthetic_suite_still_ten_fixtures"] is True
+    assert required["synthetic_suite_still_twelve_turns"] is True
+    assert required["no_corpus_file_from_the_frozen_suite"] is True
+    assert result["replaces_synthetic_suite"] is False
+
+    # Corpus by rule, with every exclusion justified inside the artifact.
+    assert required["corpus_defined_by_rule"] is True
+    assert required["exclusions_justified"] is True
+    assert result["excluded_count"] > 0
+
+    # Distribution rather than an aggregate, per language and overall.
+    assert required["reports_the_distribution"] is True
+    assert required["names_the_worst_files"] is True
+    assert len(result["languages"]) > 1
+    assert result["file_count"] >= 100
+
+    # The headline: the first escalation and clamp counts on real code.
+    assert required["records_escalation_counts"] is True
+    assert required["records_clamp_count"] is True
+    assert result["clamped_count"] == 0
+    assert isinstance(result["escalated_count"], int)
+    assert all(cutoff in {"60", "40"} for cutoff in result["escalation_cutoffs"])
+
+    # Ratchet, not target.
+    assert required["ratchet_assertion_exists"] is True
+    assert required["ratchet_is_proven_to_fail"] is True
+    assert required["existing_target_not_weakened"] is True
+    assert required["fast_path_documented"] is True
+    assert result["ratchet_tolerance"] > 0.0
+
+    # Scope, stated where the numbers are quoted, and never as an upper bound.
+    assert required["evidence_scope_in_artifact"] is True
+    assert result["missing_scope_docs"] == []
+    assert result["upper_bound_claims"] == []
+
+
 def test_secret_hygiene_ok():
     root = repo_root_from(Path(__file__))
     result = check_secret_hygiene(root)
@@ -175,8 +220,8 @@ def test_edge_invariants_and_catalog_closure():
     # CTXPACK-1800 and CTXPACK-1900 are closed, but CTXPACK-2000 is open past
     # CTXPACK-2001; the node reports the next open ticket rather than requiring
     # an empty catalog.
-    assert result["pending_ctxpack"] == ["CTXPACK-2002", "CTXPACK-2003"]
-    assert result["next_open"] == "CTXPACK-2002"
+    assert result["pending_ctxpack"] == ["CTXPACK-2003"]
+    assert result["next_open"] == "CTXPACK-2003"
     assert result["widens_public_cloud_run"] is False
 
 
@@ -196,7 +241,13 @@ def test_verify_session_accounting_ok():
     assert result["session_reduction_ratio"] >= SESSION_REDUCTION_TARGET
     assert result["catalog_epic"] == "CTXPACK-2000"
     assert result["catalog_epic_complete"] is False
-    assert result["catalog_next_open"] == "CTXPACK-2002"
+    assert result["catalog_next_open"] == "CTXPACK-2003"
+    # CTXPACK-2002: the real-code baseline is reported beside the synthetic one.
+    assert result["real_repo_baseline_ok"] is True
+    assert result["real_repo_file_count"] >= 100
+    assert len(result["real_repo_languages"]) > 1
+    assert result["real_repo_clamped_count"] == 0
+    assert result["replaces_synthetic_suite"] is False
     # CTXPACK-2001: the rules premium is billed on its costliest delivery path.
     tokens = result["delivery_channel_tokens"]
     assert set(tokens) == set(DELIVERY_CHANNELS)

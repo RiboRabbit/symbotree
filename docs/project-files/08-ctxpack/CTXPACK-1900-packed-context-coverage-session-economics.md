@@ -73,6 +73,11 @@ test that drives the read-only tools *through* the dispatch point on realistic
 workspace input and fails naming the handler to bound. Any future tool whose reply
 scales with its input is caught there rather than in a client session.
 
+Every number in this epic is measured on the ten synthetic STREAM-304 fixtures,
+which CTXPACK-2002 later showed to be a **lower** bound for this repository's own
+code — real first-party sources reduced 96.44% aggregate over 264 files, above the
+suite's 89.33% — and neither corpus is evidence about a third-party repository.
+
 **CTXPACK-1901 measured:** `pack_context` comprehend on the TypeScript /
 TSX quality fixtures reports the right language with **91.86%** / **93.12%**
 per-file reduction and `context_loss=false`; edit mode is byte-exact and keeps

@@ -19,6 +19,11 @@ path = "src/bin/session_accounting.rs"
 name = "symbotree-delivery-channels"
 path = "src/bin/delivery_channels.rs"
 
+# CTXPACK-2002 real-repository measurement baseline + ratchet (offline).
+[[bin]]
+name = "symbotree-real-repo-baseline"
+path = "src/bin/real_repo_baseline.rs"
+
 [dependencies]
 anyhow = { workspace = true }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "macros"] }
