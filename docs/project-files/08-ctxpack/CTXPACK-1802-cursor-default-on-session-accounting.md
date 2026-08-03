@@ -135,23 +135,30 @@ in a cloud run without the dashboard entry reads normally instead of stalling.
 
 ## 3. Agent rules (why the compression reaches the model)
 
-`.cursor/rules/symbotree-pack-context.mdc` is `alwaysApply: true` and states
-seven rules; the prompt pack repeats them verbatim for clients without rules
-files. In short:
+`.cursor/rules/symbotree-pack-context.mdc` is `alwaysApply: true`; the prompt
+pack repeats its rules verbatim for clients without rules files. In short:
 
 1. **R1 comprehend by default** — any code reading is a `pack_context`
    `mode: comprehend` call, batching one task's files into one call.
-2. **R2 never raw-read when the tool is available** — no `cat`/`head`/whole
-   file `read_file` on parseable source; grep to *locate*, pack to *read*.
-3. **R3 `edit` needs exactly one H_node hash** — resolve it with
+2. **R1b know when packing costs more** (CTXPACK-1902) — the one measured,
+   quantified carve-out from R2: a session that reads a single file under
+   ~2,300 `approx_cl100k` tokens (~8 KB) and then answers is cheaper raw,
+   because the first packed reply carries the ~1.9k-token schema prefix. See
+   §5a.
+3. **R2 never raw-read when the tool is available** — outside R1b's carve-out,
+   no `cat`/`head`/whole file `read_file` on parseable source; grep to
+   *locate*, pack to *read*.
+4. **R3 `edit` needs exactly one H_node hash** — resolve it with
    `query_ast_node`; the tool refuses multi-file and whole-file spans.
-4. **R4 the static schema prefix is emitted once per session** — later replies
+5. **R4 the static schema prefix is emitted once per session** — later replies
    carry `schema_ref: "symbotree-stream-schema-v1"`; never re-send the prefix.
-5. **R5 respect the response budget** — a `clamped: true` reply means narrow
+6. **R4b honour `context_loss`** — re-pack at a lower `threshold` rather than
+   reasoning from a stream that reported loss.
+7. **R5 respect the response budget** — a `clamped: true` reply means narrow
    the request, not repeat it.
-6. **R6 reason structurally** — propose SurgeryIntents against NodeHash values;
+8. **R6 reason structurally** — propose SurgeryIntents against NodeHash values;
    never regenerate source from markers.
-7. **R7 scope** — read-only, local/`autonomy` only, never widen the public edge.
+9. **R7 scope** — read-only, local/`autonomy` only, never widen the public edge.
 
 ---
 
@@ -181,7 +188,7 @@ order.
 
 1. The tokenizer is STREAM-304's `approx_cl100k` verbatim — no tokenizer
    rework, no second token model.
-2. The packed arm pays *more* system-prompt tokens (1,393 vs 287) and pays the
+2. The packed arm pays *more* system-prompt tokens (1,604 vs 287) and pays the
    1,941-token static prefix; the reduction never comes from a cheaper
    preamble.
 3. Both arms bill the identical 4,237-token tool-schema block on every
@@ -208,6 +215,9 @@ order.
   later requests, which is exactly the gap between this number and the one
   above.
 
+CTXPACK-1902 adds a fourth thing the harness reports: **when** packing pays for
+itself, including the case where it does not. See §5a.
+
 ---
 
 ## 5. Measured results (reproducible offline)
@@ -223,27 +233,31 @@ No GPU, no network, no live daemon, no Cloud Run call. Committed artifact:
 
 | Metric | Baseline | Packed | Reduction |
 |--------|---------:|-------:|----------:|
-| Session total (DoD) | 26,354 | 13,070 | **50.41%** |
-| Turn-billed, prompt cache | 226,616 | 66,840 | 70.51% |
-| Turn-billed, no cache (floor) | 330,668 | 239,032 | 27.71% |
+| Session total (DoD) | 26,354 | 13,281 | **49.61%** |
+| Turn-billed, prompt cache | 226,616 | 67,051 | 70.41% |
+| Turn-billed, no cache (floor) | 330,668 | 244,096 | 26.18% |
 | Tool replies only | 19,952 | 5,358 | 73.15% |
 
 Component breakdown (tokens, counted once):
 
 | Component | Baseline | Packed |
 |-----------|---------:|-------:|
-| System prompt | 287 | 1,393 |
+| System prompt | 287 | 1,604 |
 | MCP tool schemas | 4,237 | 4,237 |
 | User messages | 219 | 219 |
 | Assistant answers | 1,440 | 1,440 |
 | Tool call arguments | 219 | 423 |
 | Tool replies | 19,952 | 5,358 |
-| **Session total** | **26,354** | **13,070** |
+| **Session total** | **26,354** | **13,281** |
 
-The numbers moved slightly with CTXPACK-1803: the rules file that the packed
-arm is billed for grew (973 → 1,106 tokens) when rule R3 started requiring a
-`node_id`, and the `pack_context` schema grew with its two disambiguator
-fields (4,080 → 4,237 tokens for the whole tool block, billed to *both* arms).
+The headline has moved twice, both times because the packed arm's *own* billed
+surfaces grew. CTXPACK-1803 took it from 51.22% to 50.41%: the rules file grew
+973 → 1,106 tokens when rule R3 started requiring a `node_id`, and the
+`pack_context` schema grew with its two disambiguator fields (4,080 → 4,237
+tokens for the whole tool block, billed to *both* arms). CTXPACK-1902 took it
+from 50.41% to 49.61%: rule R1b added the break-even guidance below
+(1,106 → 1,317 tokens), with no schema change. Both moves are the cost of
+telling the client the truth, charged to the arm that benefits from it.
 
 STREAM-304 per-file numbers over the same 10 fixtures (unchanged by this
 ticket):
@@ -264,8 +278,63 @@ Turn T01 is the only turn where packing *costs* tokens (−59%): it carries the
 one-time static prefix. Every later turn lands between 79% and 85%, which is
 the amortization the once-per-session rule exists to produce.
 
-**DoD verdict:** 50.41% ≥ 40% session reduction with `context_loss=false`, and
+**DoD verdict:** 49.61% ≥ 40% session reduction with `context_loss=false`, and
 86.90% ≥ 75% worst-case per-file reduction. `ok: true`.
+
+---
+
+## 5a. Session economics: when packing pays for itself (CTXPACK-1902)
+
+A single headline over a 12-turn suite hides the shape of the curve, and the
+shape is the part a client has to act on. The harness therefore measures the
+crossover instead of describing it (`economics` in the report artifact):
+
+| Measured | Value |
+|---|---:|
+| `packed_rules_premium_tokens` (always-applied rules, sunk per session) | 1,317 |
+| `schema_prefix_tokens` (first packed reply only) | 1,941 |
+| `first_turn_premium_tokens` (packed − baseline after T01) | **+2,149** |
+| `break_even_turn` | **3** (`T03`) |
+| `cumulative_net_tokens_at_end` (baseline − packed after T12) | **+13,073** |
+| `first_call_break_even_raw_tokens` | **2,263** (~7,951 source bytes) |
+
+Cumulative session-view totals, turn by turn (same components as the DoD
+metric, accumulated):
+
+| Turn | Baseline | Packed | Net (baseline − packed) |
+|---|---:|---:|---:|
+| T01 | 6,054 | 8,203 | −2,149 |
+| T02 | 7,583 | 8,621 | −1,038 |
+| **T03** | 9,110 | **9,037** | **+73** |
+| T06 | 13,525 | 10,216 | +3,309 |
+| T12 | 26,354 | 13,281 | +13,073 |
+
+**The short-session arm** replays the same accounting over a one-turn,
+one-file session (`T01` alone), so the losing case is a measured row rather
+than a caveat:
+
+| | Baseline | Packed |
+|---|---:|---:|
+| Session total | 6,054 | 8,203 |
+| `session_reduction_ratio` | — | **−35.50%** |
+| `packed_premium_tokens` | — | **+2,149** |
+
+**The first-call threshold** is the marginal question, and it is *not* the same
+as the break-even turn. The rules are always applied, so their 1,317 tokens are
+sunk whatever the agent does; the only thing a first code read decides is "raw
+file body, or static prefix plus packed stream?". Both sides are measured on
+T01, and the crossover follows:
+
+```text
+baseline_reply(R) = R + 19                        # measured envelope
+packed_reply(R)   = 1,941 + 98 + 0.1071 * R       # prefix + envelope + body share
+R* = (1,941 + 98 − 19) / (1 − 0.1071) = 2,263 raw tokens ≈ 7,951 bytes
+```
+
+So: **one small file and done → read it raw. Anything else → pack.** That is
+exactly what rule R1b says, with these numbers, and it is a bounded carve-out
+from R2 rather than a softening of it — R2's default still holds for every
+other case.
 
 ---
 

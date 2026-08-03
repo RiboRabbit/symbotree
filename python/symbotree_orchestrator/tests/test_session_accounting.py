@@ -1,4 +1,4 @@
-"""Tests for the CTXPACK-1802 LangGraph session-accounting validation node."""
+"""Tests for the CTXPACK-1802/1902 LangGraph session-accounting node."""
 
 from __future__ import annotations
 
@@ -9,10 +9,13 @@ from symbotree_orchestrator import graph as graph_mod
 from symbotree_orchestrator.catalog import repo_root_from
 from symbotree_orchestrator.graph import session_accounting_validate_node
 from symbotree_orchestrator.session_accounting import (
+    BENCHMARK_FIXTURE_COUNT,
     FILE_REDUCTION_TARGET,
+    MAX_BREAK_EVEN_TURN,
     PUBLIC_EDGE_TOOLS,
     SESSION_ACCOUNTING_CHUNKS,
     SESSION_REDUCTION_TARGET,
+    SESSION_TASK_COUNT,
     check_cursor_config_contract,
     check_edge_and_catalog,
     check_prompt_pack_contract,
@@ -20,6 +23,20 @@ from symbotree_orchestrator.session_accounting import (
     check_session_metrics,
     verify_session_accounting,
 )
+
+
+def test_session_accounting_node_also_covers_the_1902_economics():
+    state = {
+        "selected": {"id": "CTXPACK-1902"},
+        "apply": False,
+        "root": ".",
+        "execution": {},
+    }
+    result = asyncio.run(session_accounting_validate_node(state))
+    assert (
+        "Skipped session accounting verification for CTXPACK-1902"
+        in result["messages"][0]
+    )
 
 
 def test_session_accounting_node_noop_for_other_tickets():
@@ -60,6 +77,9 @@ def test_session_accounting_node_apply(monkeypatch):
             "catalog_epic": "CTXPACK-1800",
             "catalog_epic_complete": True,
             "catalog_next_open": None,
+            "break_even_turn": 3,
+            "first_turn_premium_tokens": 2149,
+            "short_session_reduction_ratio": -0.355,
         }
 
     monkeypatch.setattr(graph_mod, "verify_session_accounting", fake_verify)
@@ -72,6 +92,7 @@ def test_session_accounting_node_apply(monkeypatch):
     result = asyncio.run(session_accounting_validate_node(state))
     assert result["execution"]["session_accounting"]["ok"] is True
     assert "session accounting CTXPACK-1802" in result["messages"][0]
+    assert "break_even_turn=3" in result["messages"][0]
     assert "epic=CTXPACK-1800" in result["messages"][0]
     assert "epic_complete=True" in result["messages"][0]
     assert "next_open=None" in result["messages"][0]
@@ -97,8 +118,42 @@ def test_session_metrics_meet_the_dod():
     assert result["ok"] is True, result.get("missing")
     assert result["session_reduction_ratio"] >= SESSION_REDUCTION_TARGET
     assert result["min_file_reduction_ratio"] >= FILE_REDUCTION_TARGET
-    assert result["fixture_count"] == 10
-    assert result["task_count"] >= 10
+    assert result["fixture_count"] == BENCHMARK_FIXTURE_COUNT
+    assert result["task_count"] == SESSION_TASK_COUNT
+
+
+def test_session_metrics_measure_the_ctxpack_1902_economics():
+    root = repo_root_from(Path(__file__))
+    result = check_session_metrics(root)
+    assert result["ok"] is True, result.get("missing")
+    required = result["required"]
+    # The harness measures the crossover instead of describing it.
+    assert required["harness_measures_economics"] is True
+    assert required["harness_replays_short_session"] is True
+    assert required["first_turn_premium_measured"] is True
+    assert required["break_even_turn_measured"] is True
+    assert required["break_even_turn_named"] is True
+    assert required["cumulative_totals_reconcile"] is True
+    assert required["short_session_arm_reported"] is True
+    assert required["first_call_threshold_measured"] is True
+    assert required["first_call_threshold_auditable"] is True
+    # Packing starts behind and catches up early enough to justify default-on.
+    assert result["first_turn_premium_tokens"] > 0
+    assert 1 <= result["break_even_turn"] <= MAX_BREAK_EVEN_TURN
+    assert result["cumulative_net_tokens_at_end"] > 0
+    # The losing case is a measured row, not a caveat.
+    assert result["short_session_reduction_ratio"] < 0.0
+    assert result["first_call_break_even_raw_tokens"] > 0
+    # The suite shape is frozen; this ticket added fields, not turns.
+    assert required["task_count_frozen"] is True
+    assert required["fixture_count_frozen"] is True
+    assert required["three_billing_views"] is True
+    # And the guidance actually reaches a client, as a carve-out from R2.
+    assert required["rules_state_break_even"] is True
+    assert required["rules_keep_r2_default"] is True
+    assert required["prompt_pack_states_break_even"] is True
+    assert required["prompt_pack_flags_the_anti_pattern"] is True
+    assert required["doc_documents_economics"] is True
 
 
 def test_secret_hygiene_ok():
@@ -116,10 +171,10 @@ def test_edge_invariants_and_catalog_closure():
     assert result["edge_tools"] == sorted(PUBLIC_EDGE_TOOLS)
     assert "pack_context" not in result["edge_tools"]
     assert result["required"]["ctxpack_1804_implemented"] is True
-    # CTXPACK-1800 is closed, but CTXPACK-1900 continues the epic: the node
-    # reports the next open ticket rather than requiring an empty catalog.
-    assert result["pending_ctxpack"] == ["CTXPACK-1902"]
-    assert result["next_open"] == "CTXPACK-1902"
+    # CTXPACK-1800 and its CTXPACK-1900 successor are both closed; the node
+    # reports closure rather than requiring it.
+    assert result["pending_ctxpack"] == []
+    assert result["next_open"] is None
     assert result["widens_public_cloud_run"] is False
 
 
@@ -138,5 +193,5 @@ def test_verify_session_accounting_ok():
     assert result["context_loss"] is False
     assert result["session_reduction_ratio"] >= SESSION_REDUCTION_TARGET
     assert result["catalog_epic"] == "CTXPACK-1800"
-    assert result["catalog_epic_complete"] is False
-    assert result["catalog_next_open"] == "CTXPACK-1902"
+    assert result["catalog_epic_complete"] is True
+    assert result["catalog_next_open"] is None

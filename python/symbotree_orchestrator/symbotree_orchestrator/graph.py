@@ -329,8 +329,9 @@ PACK_CONTEXT_TICKETS = {"CTXPACK-1801", "CTXPACK-1803", "CTXPACK-1901"}
 
 #: Tickets whose apply-mode execution should fan CTXPACK-1802 Cursor
 #: default-on config / prompt-pack / session-metric / secret-hygiene /
-#: edge-invariant + catalog-closure checks.
-SESSION_ACCOUNTING_TICKETS = {"CTXPACK-1802"}
+#: edge-invariant + catalog-closure checks, plus the CTXPACK-1902 measured
+#: session economics and their break-even follow-through.
+SESSION_ACCOUNTING_TICKETS = {"CTXPACK-1802", "CTXPACK-1902"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -2578,11 +2579,14 @@ async def pack_context_validate_node(state: OrchestratorState) -> dict[str, Any]
 
 
 async def session_accounting_validate_node(state: OrchestratorState) -> dict[str, Any]:
-    """Fan CTXPACK-1802 default-on / session-accounting checks asynchronously.
+    """Fan CTXPACK-1802/1902 session-accounting checks asynchronously.
 
     Apply-mode verification fans the Cursor config contract, the agent rules +
     prompt pack contract, the session metrics of the committed accounting
-    report, secret hygiene, and the public Cloud Run edge invariants plus
+    report — including the CTXPACK-1902 measured economics (first-turn premium,
+    break-even turn, the losing one-turn/one-file arm, the first-call raw-token
+    threshold) and the rules/prompt-pack follow-through that carries them to a
+    client — secret hygiene, and the public Cloud Run edge invariants plus
     catalog closure concurrently. Every check reads committed artifacts, so it
     never requires a live `symbotreed`, a private host, or a GPU.
     """
@@ -2612,6 +2616,9 @@ async def session_accounting_validate_node(state: OrchestratorState) -> dict[str
                 f"ok={result.get('ok')} "
                 f"session_reduction={result.get('session_reduction_ratio')} "
                 f"target={result.get('session_target')} "
+                f"break_even_turn={result.get('break_even_turn')} "
+                f"first_turn_premium={result.get('first_turn_premium_tokens')} "
+                f"short_session={result.get('short_session_reduction_ratio')} "
                 f"edge={result.get('public_edge_allow_tools')} "
                 f"widens_edge={result.get('widens_public_cloud_run')} "
                 f"epic={result.get('catalog_epic')} "
@@ -2866,7 +2873,7 @@ def run_orchestrator(
     `mcp_gap_bridge`, SELFOPT-1703; `full_heal_iteration`, SELFOPT-1704;
     `gate_evidence_promote`, SELFOPT-1705; `rc3_cut`, SELFOPT-1706;
     `pack_context_validate`, CTXPACK-1801/1803/1901;
-    `session_accounting_validate`, CTXPACK-1802;
+    `session_accounting_validate`, CTXPACK-1802/1902;
     `catalog_closure`, EPIC-000 empty-catalog
     regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the

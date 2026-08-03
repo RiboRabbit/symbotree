@@ -47,12 +47,23 @@ R1 COMPREHEND BY DEFAULT. For any code reading — navigation, "how does X
    symbol stream (op[ name] lines) plus
    {raw_tokens, stream_tokens, reduction_ratio, context_loss}.
 
+R1b KNOW WHEN PACKING COSTS MORE. Packing starts behind: the first reply also
+   carries the ~1.9k-token static schema prefix. Measured on the benchmark
+   suite — a one-question, one-file session costs ~36% MORE tokens packed than
+   raw, break-even is turn 3, and by turn 12 packing is ~13k tokens ahead. So
+   R2 has one bounded carve-out: if this session will read a SINGLE file under
+   ~2,300 approx_cl100k tokens (~8 KB of source) and then answer without
+   reading anything else, a raw read is cheaper — take it. Anything else (a
+   second file, a second look at the same file, any follow-up) is a pack call
+   per R1. When unsure, pack: break-even is two turns away.
+
 R2 NEVER RAW-READ WHEN pack_context IS AVAILABLE. No cat / head / tail /
    sed -n / whole-file read_file on parseable source. Raw reads are only for
-   non-code text (Markdown, JSON, YAML, lockfiles), languages pack_context
-   reports as unsupported, an explicit user request for verbatim contents, or
-   a session where pack_context is not in your tool list at all — then read
-   normally, say so once, and never stall waiting for a missing tool.
+   the measured single-small-file carve-out in R1b, non-code text (Markdown,
+   JSON, YAML, lockfiles), languages pack_context reports as unsupported, an
+   explicit user request for verbatim contents, or a session where
+   pack_context is not in your tool list at all — then read normally, say so
+   once, and never stall waiting for a missing tool.
    Grep/search to LOCATE files; pack_context to READ them.
 
 R3 EDIT MODE NEEDS EXACTLY ONE H_node HASH, NAMED BY ITS node_id. To touch a
@@ -104,6 +115,12 @@ R7 SCOPE. pack_context is read-only and never mutates source. It is available
 ```text
 Use pack_context (mode=comprehend) to read the files you need, then answer.
 Do not raw-read any source file.
+
+Exception (R1b, measured): if this is a one-question turn over exactly ONE file
+under ~2,300 approx_cl100k tokens (~8 KB) and you will not read anything else,
+read it raw — packing a single small file for a one-shot question costs ~36%
+more, because the first packed reply carries the ~1.9k-token schema prefix.
+Two files, or any follow-up, and packing is already cheaper.
 
 Task: <question about the codebase>
 Candidate files: <paths, or "locate them with search first">
@@ -159,6 +176,11 @@ Run offline (no GPU, no live private host, no Cloud Run call):
    no-cache floor, the worst per-file reduction, and confirm
    schema_prefix_emissions == 1 and clamped_replies == 0.
 
+5) Report the CTXPACK-1902 economics from the same artifact:
+   first_turn_premium_tokens, break_even_turn, cumulative_net_tokens_at_end,
+   first_call_break_even_raw_tokens, and the short_session arm's negative
+   session_reduction_ratio. Confirm rule R1b quotes the same numbers.
+
 Invariants to confirm unchanged:
 - pack_context is the ONE CTXPACK tool (comprehend/edit, budget clamp,
   once-per-session prefix).
@@ -177,6 +199,7 @@ Invariants to confirm unchanged:
 | Anti-pattern | Why it is wrong | Do instead |
 |---|---|---|
 | `cat src/foo.rs` when the tool is connected | pays full raw tokens; the packing never reaches context | `pack_context` comprehend |
+| Packed a single small file for a one-shot question | the first reply pays the ~1.9k-token prefix, so a one-file session measures ~36% *more* than raw | under ~2,300 raw tokens (~8 KB) with no follow-up, read it raw (R1b); otherwise pack |
 | `mode: edit` without a hash, or with several paths | the tool refuses by design; a whole-file fetch is not an edit | resolve one H_node first |
 | Retrying an ambiguity refusal unchanged, or trusting a span you did not name | one structural hash matches several sites; the refusal already lists them | re-issue with the `node_id` from `query_ast_node` |
 | Re-sending the schema prefix each call | busts the STREAM-304 prompt-cache prefix and re-pays ~1.9k tokens | cite `schema_ref` |

@@ -33,6 +33,19 @@
 //! history to each request, which is how providers actually bill a session.
 //! Both are asserted against the target so neither can be cherry-picked.
 //!
+//! # CTXPACK-1902: where packing *loses*
+//!
+//! A headline ratio over a 12-turn suite hides the shape of the curve. Packing
+//! starts behind — the packed arm pays the always-applied rules once and the
+//! static schema prefix on its first reply — and only overtakes the raw-read
+//! baseline after a few turns. That crossover is measured rather than
+//! described: [`SessionEconomics`] reports the first-turn premium, the
+//! break-even turn, the raw-token size at which a *first* pack call is already
+//! cheaper than reading the file, and a [`ShortSessionArm`] that replays a
+//! one-turn / one-file session so the losing case is a row in the report
+//! instead of a caveat in prose. Rule R1b in the shipped agent rules quotes
+//! these numbers.
+//!
 //! Everything runs offline: no GPU, no network, no live daemon, no Cloud Run
 //! call. Public Cloud Run `autonomy-edge` invariants are untouched —
 //! `pack_context` is a local/`autonomy` tool and this harness never contacts a
@@ -174,6 +187,89 @@ pub struct SessionTaskReport {
     pub context_loss: bool,
     pub clamped: bool,
     pub schema_prefix_emitted: bool,
+    /// CTXPACK-1902: session-view total after this turn, per arm — the same
+    /// components [`SessionTotals::session_tokens`] counts, accumulated turn by
+    /// turn, so the crossover is visible instead of inferred.
+    pub cumulative_baseline_tokens: usize,
+    pub cumulative_packed_tokens: usize,
+    /// `cumulative_baseline_tokens - cumulative_packed_tokens`: negative while
+    /// packing is still behind, positive once it has paid for itself.
+    pub cumulative_net_tokens: i64,
+}
+
+/// CTXPACK-1902: the measured inputs behind
+/// [`SessionEconomics::first_call_break_even_raw_tokens`].
+///
+/// The always-applied rules premium is sunk for *any* session, so the marginal
+/// question on the very first code read is "raw file body, or static prefix
+/// plus packed stream?". Both sides are measured on the first turn of the
+/// suite, and the crossover follows from them:
+///
+/// ```text
+/// baseline_reply(R) = R + baseline_envelope
+/// packed_reply(R)   = prefix + packed_envelope + stream_body_share * R
+/// R* = (prefix + packed_envelope - baseline_envelope) / (1 - stream_body_share)
+/// ```
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FirstCallBreakEven {
+    /// `R*`: raw source tokens at which a first packed call stops costing more.
+    pub raw_tokens: usize,
+    /// Same threshold expressed in source bytes, at the measured
+    /// bytes-per-token of the first turn's file.
+    pub approx_source_bytes: usize,
+    pub schema_prefix_tokens: usize,
+    /// Packed reply tokens that are neither the prefix nor the stream body
+    /// (metrics, paths, JSON field names).
+    pub packed_envelope_tokens: usize,
+    /// Baseline reply tokens that are not the file body itself.
+    pub baseline_envelope_tokens: usize,
+    /// Measured `stream_tokens / raw_tokens` over every packed file of the run.
+    pub stream_body_share: f64,
+}
+
+/// CTXPACK-1902: the losing case, measured — the same harness over a one-turn,
+/// one-file session.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ShortSessionArm {
+    pub task_id: String,
+    pub task_count: usize,
+    pub file_read_count: usize,
+    pub baseline: SessionTotals,
+    pub packed: SessionTotals,
+    /// Negative: on a one-question session, packing costs more.
+    pub session_reduction_ratio: f64,
+    pub packed_costs_more: bool,
+    /// `packed.session_tokens - baseline.session_tokens`.
+    pub packed_premium_tokens: i64,
+    pub schema_prefix_emissions: usize,
+    pub context_loss: bool,
+}
+
+/// CTXPACK-1902: session economics — when packing pays for itself, and when it
+/// does not.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SessionEconomics {
+    /// Extra system-prompt tokens the packed arm carries for the always-applied
+    /// rules. Sunk for any session, which is why it is not part of the
+    /// first-call marginal decision.
+    pub packed_rules_premium_tokens: usize,
+    /// Static STREAM-304 prefix, billed on the first packed reply only.
+    pub schema_prefix_tokens: usize,
+    /// Packed minus baseline session-view total after turn 1. Positive means
+    /// packing is behind.
+    pub first_turn_premium_tokens: i64,
+    /// First 1-based turn index whose cumulative packed total is at or below
+    /// the cumulative baseline, charging the packed arm its rules premium.
+    /// `None` would mean packing never pays for itself on this suite.
+    pub break_even_turn: Option<usize>,
+    pub break_even_turn_id: Option<String>,
+    /// `baseline - packed` session-view total after the final turn.
+    pub cumulative_net_tokens_at_end: i64,
+    /// Raw source tokens above which a *first* pack call is already cheaper
+    /// than reading the file; see [`FirstCallBreakEven`].
+    pub first_call_break_even_raw_tokens: usize,
+    pub first_call_break_even: FirstCallBreakEven,
+    pub short_session: ShortSessionArm,
 }
 
 /// STREAM-304 per-file numbers reported alongside the session ratio.
@@ -222,6 +318,9 @@ pub struct SessionAccountingReport {
     pub meets_session_target: bool,
     pub context_loss: bool,
     pub clamped_replies: usize,
+    /// CTXPACK-1902: measured break-even / first-turn premium / short-session
+    /// arm, so the rules can quote a number for the case where packing loses.
+    pub economics: SessionEconomics,
     pub stream_304: FileReductionSummary,
     pub tasks: Vec<SessionTaskReport>,
     pub requires_live_daemon: bool,
@@ -449,33 +548,71 @@ impl ArmAccumulator {
         self.history += user_tokens + call_tokens + reply_tokens + ASSISTANT_TURN_TOKENS;
     }
 
+    /// CTXPACK-1902: the session-view total *so far* — the same components
+    /// [`SessionTotals::session_tokens`] sums, evaluated mid-session so the
+    /// break-even turn is measured on the identical accounting the DoD uses.
+    fn session_tokens_so_far(&self) -> usize {
+        let mut snapshot = self.totals.clone();
+        snapshot.finish();
+        snapshot.session_tokens
+    }
+
     fn finish(mut self) -> SessionTotals {
         self.totals.finish();
         self.totals
     }
 }
 
-/// Replay the documented task list in both arms and report session totals.
-pub fn run_session_accounting(
-    options: &SessionAccountingOptions,
-) -> Result<SessionAccountingReport> {
-    let (suite, tasks) = session_tasks()?;
-    let root = options.root.as_path();
+/// One replay of a task list in both arms.
+#[derive(Debug)]
+struct SessionReplay {
+    baseline: SessionTotals,
+    packed: SessionTotals,
+    tasks: Vec<SessionTaskReport>,
+    context_loss: bool,
+    clamped_replies: usize,
+    schema_prefix_emissions: usize,
+    schema_prefix_tokens: usize,
+    file_read_count: usize,
+    /// Anatomy of the first turn, kept for the CTXPACK-1902 first-call
+    /// break-even math (all measured, none assumed).
+    first_turn_baseline_reply_tokens: usize,
+    first_turn_packed_reply_tokens: usize,
+    first_turn_raw_tokens: usize,
+    first_turn_stream_tokens: usize,
+    first_turn_source_bytes: usize,
+    /// Suite-wide measured `stream_tokens / raw_tokens` over packed files.
+    packed_raw_tokens: usize,
+    packed_stream_tokens: usize,
+}
 
-    let mut unique_paths: Vec<String> = Vec::new();
-    for task in &tasks {
-        for path in &task.paths {
-            if !unique_paths.iter().any(|p| p == path) {
-                unique_paths.push(path.clone());
-            }
+impl SessionReplay {
+    fn session_reduction_ratio(&self) -> f64 {
+        if self.baseline.session_tokens == 0 {
+            0.0
+        } else {
+            1.0 - (self.packed.session_tokens as f64 / self.baseline.session_tokens as f64)
         }
     }
 
-    let schema_block = serde_json::to_string(&mcp_tools())?;
-    let tool_schema_tokens = tokens(&schema_block);
-    let baseline_system_tokens = tokens(BASELINE_SYSTEM_PROMPT);
-    let packed_rules_tokens = tokens(PACKED_AGENT_RULES);
+    fn stream_body_share(&self) -> f64 {
+        if self.packed_raw_tokens == 0 {
+            0.0
+        } else {
+            self.packed_stream_tokens as f64 / self.packed_raw_tokens as f64
+        }
+    }
+}
 
+/// Replay `tasks` in both arms, billing each turn as a real client would.
+fn replay_session(
+    tasks: &[SessionTask],
+    options: &SessionAccountingOptions,
+    baseline_system_tokens: usize,
+    packed_rules_tokens: usize,
+    tool_schema_tokens: usize,
+) -> Result<SessionReplay> {
+    let root = options.root.as_path();
     let mut baseline = ArmAccumulator::new(baseline_system_tokens, tool_schema_tokens);
     let mut packed = ArmAccumulator::new(
         baseline_system_tokens + packed_rules_tokens,
@@ -484,21 +621,35 @@ pub fn run_session_accounting(
 
     let session_id = fresh_session_id();
     let mut task_reports = Vec::with_capacity(tasks.len());
-    let mut context_loss = false;
-    let mut clamped_replies = 0usize;
-    let mut schema_prefix_emissions = 0usize;
-    let mut schema_prefix_tokens = 0usize;
-    let mut file_read_count = 0usize;
+    let mut replay = SessionReplay {
+        baseline: SessionTotals::default(),
+        packed: SessionTotals::default(),
+        tasks: Vec::new(),
+        context_loss: false,
+        clamped_replies: 0,
+        schema_prefix_emissions: 0,
+        schema_prefix_tokens: 0,
+        file_read_count: 0,
+        first_turn_baseline_reply_tokens: 0,
+        first_turn_packed_reply_tokens: 0,
+        first_turn_raw_tokens: 0,
+        first_turn_stream_tokens: 0,
+        first_turn_source_bytes: 0,
+        packed_raw_tokens: 0,
+        packed_stream_tokens: 0,
+    };
 
-    for task in &tasks {
+    for (index, task) in tasks.iter().enumerate() {
         let abs_paths: Vec<String> = task.paths.iter().map(|p| resolve_path(root, p)).collect();
-        file_read_count += task.paths.len();
+        replay.file_read_count += task.paths.len();
         let user_tokens = tokens(&task.user_message);
 
         // Baseline arm: one whole-file body per path.
         let mut baseline_reply_tokens = 0usize;
+        let mut source_bytes = 0usize;
         for (rel, abs) in task.paths.iter().zip(&abs_paths) {
             let source = std::fs::read_to_string(abs).with_context(|| format!("reading {rel}"))?;
+            source_bytes += source.len();
             baseline_reply_tokens += payload_tokens(&baseline_reply(rel, &source));
         }
         let baseline_call_tokens = payload_tokens(&baseline_call_args(&task.paths));
@@ -537,29 +688,52 @@ pub fn run_session_accounting(
             reply_prefix_tokens,
         );
 
+        let (reply_raw_tokens, reply_stream_tokens) = reply
+            .get("files")
+            .and_then(Value::as_array)
+            .map(|files| {
+                files.iter().fold((0usize, 0usize), |(raw, stream), file| {
+                    (
+                        raw + file.get("raw_tokens").and_then(Value::as_u64).unwrap_or(0) as usize,
+                        stream
+                            + file
+                                .get("stream_tokens")
+                                .and_then(Value::as_u64)
+                                .unwrap_or(0) as usize,
+                    )
+                })
+            })
+            .unwrap_or((0, 0));
+        replay.packed_raw_tokens += reply_raw_tokens;
+        replay.packed_stream_tokens += reply_stream_tokens;
+
         let reply_context_loss = reply
             .get("context_loss")
             .and_then(Value::as_bool)
             .unwrap_or(false);
-        context_loss = context_loss || reply_context_loss;
+        replay.context_loss = replay.context_loss || reply_context_loss;
         let clamped = reply
             .get("clamped")
             .and_then(Value::as_bool)
             .unwrap_or(false);
         if clamped {
-            clamped_replies += 1;
+            replay.clamped_replies += 1;
         }
         let prefix_emitted = reply
             .get("schema_emitted")
             .and_then(Value::as_bool)
             .unwrap_or(false);
         if prefix_emitted {
-            schema_prefix_emissions += 1;
-            schema_prefix_tokens = reply
-                .get("schema_prefix")
-                .and_then(Value::as_str)
-                .map(tokens)
-                .unwrap_or(0);
+            replay.schema_prefix_emissions += 1;
+            replay.schema_prefix_tokens = reply_prefix_tokens;
+        }
+
+        if index == 0 {
+            replay.first_turn_baseline_reply_tokens = baseline_reply_tokens;
+            replay.first_turn_packed_reply_tokens = packed_reply_tokens;
+            replay.first_turn_raw_tokens = reply_raw_tokens;
+            replay.first_turn_stream_tokens = reply_stream_tokens;
+            replay.first_turn_source_bytes = source_bytes;
         }
 
         let reduction_ratio = if baseline_reply_tokens == 0 {
@@ -567,6 +741,8 @@ pub fn run_session_accounting(
         } else {
             1.0 - (packed_reply_tokens as f64 / baseline_reply_tokens as f64)
         };
+        let cumulative_baseline_tokens = baseline.session_tokens_so_far();
+        let cumulative_packed_tokens = packed.session_tokens_so_far();
         task_reports.push(SessionTaskReport {
             id: task.id.clone(),
             title: task.title.clone(),
@@ -577,11 +753,154 @@ pub fn run_session_accounting(
             context_loss: reply_context_loss,
             clamped,
             schema_prefix_emitted: prefix_emitted,
+            cumulative_baseline_tokens,
+            cumulative_packed_tokens,
+            cumulative_net_tokens: cumulative_baseline_tokens as i64
+                - cumulative_packed_tokens as i64,
         });
     }
 
-    let baseline = baseline.finish();
-    let packed = packed.finish();
+    replay.baseline = baseline.finish();
+    replay.packed = packed.finish();
+    replay.tasks = task_reports;
+    Ok(replay)
+}
+
+/// Derive the CTXPACK-1902 economics from one full replay plus a one-turn
+/// replay of the same suite's first task.
+fn session_economics(
+    full: &SessionReplay,
+    short: SessionReplay,
+    packed_rules_tokens: usize,
+) -> SessionEconomics {
+    let first_turn_premium_tokens = full
+        .tasks
+        .first()
+        .map(|task| -task.cumulative_net_tokens)
+        .unwrap_or(0);
+    let break_even = full
+        .tasks
+        .iter()
+        .position(|task| task.cumulative_net_tokens >= 0);
+
+    // Marginal first-call decision: the rules premium is sunk for any session
+    // (the rules are always applied), so it is deliberately excluded here.
+    let packed_envelope_tokens = full
+        .first_turn_packed_reply_tokens
+        .saturating_sub(full.schema_prefix_tokens)
+        .saturating_sub(full.first_turn_stream_tokens);
+    let baseline_envelope_tokens = full
+        .first_turn_baseline_reply_tokens
+        .saturating_sub(full.first_turn_raw_tokens);
+    let stream_body_share = full.stream_body_share();
+    let numerator = (full.schema_prefix_tokens + packed_envelope_tokens) as f64
+        - baseline_envelope_tokens as f64;
+    let denominator = 1.0 - stream_body_share;
+    let break_even_raw_tokens = if denominator <= f64::EPSILON || numerator <= 0.0 {
+        0
+    } else {
+        (numerator / denominator).ceil() as usize
+    };
+    let bytes_per_token = if full.first_turn_raw_tokens == 0 {
+        0.0
+    } else {
+        full.first_turn_source_bytes as f64 / full.first_turn_raw_tokens as f64
+    };
+
+    let short_premium = short.packed.session_tokens as i64 - short.baseline.session_tokens as i64;
+    let short_session = ShortSessionArm {
+        task_id: short
+            .tasks
+            .first()
+            .map(|task| task.id.clone())
+            .unwrap_or_default(),
+        task_count: short.tasks.len(),
+        file_read_count: short.file_read_count,
+        session_reduction_ratio: short.session_reduction_ratio(),
+        packed_costs_more: short_premium > 0,
+        packed_premium_tokens: short_premium,
+        schema_prefix_emissions: short.schema_prefix_emissions,
+        context_loss: short.context_loss,
+        baseline: short.baseline,
+        packed: short.packed,
+    };
+
+    SessionEconomics {
+        packed_rules_premium_tokens: packed_rules_tokens,
+        schema_prefix_tokens: full.schema_prefix_tokens,
+        first_turn_premium_tokens,
+        break_even_turn: break_even.map(|index| index + 1),
+        break_even_turn_id: break_even.map(|index| full.tasks[index].id.clone()),
+        cumulative_net_tokens_at_end: full
+            .tasks
+            .last()
+            .map(|task| task.cumulative_net_tokens)
+            .unwrap_or(0),
+        first_call_break_even_raw_tokens: break_even_raw_tokens,
+        first_call_break_even: FirstCallBreakEven {
+            raw_tokens: break_even_raw_tokens,
+            approx_source_bytes: (break_even_raw_tokens as f64 * bytes_per_token).round() as usize,
+            schema_prefix_tokens: full.schema_prefix_tokens,
+            packed_envelope_tokens,
+            baseline_envelope_tokens,
+            stream_body_share,
+        },
+        short_session,
+    }
+}
+
+/// Replay the documented task list in both arms and report session totals.
+pub fn run_session_accounting(
+    options: &SessionAccountingOptions,
+) -> Result<SessionAccountingReport> {
+    let (suite, tasks) = session_tasks()?;
+    let root = options.root.as_path();
+
+    let mut unique_paths: Vec<String> = Vec::new();
+    for task in &tasks {
+        for path in &task.paths {
+            if !unique_paths.iter().any(|p| p == path) {
+                unique_paths.push(path.clone());
+            }
+        }
+    }
+
+    let schema_block = serde_json::to_string(&mcp_tools())?;
+    let tool_schema_tokens = tokens(&schema_block);
+    let baseline_system_tokens = tokens(BASELINE_SYSTEM_PROMPT);
+    let packed_rules_tokens = tokens(PACKED_AGENT_RULES);
+
+    let replay = replay_session(
+        &tasks,
+        options,
+        baseline_system_tokens,
+        packed_rules_tokens,
+        tool_schema_tokens,
+    )?;
+
+    // CTXPACK-1902: the losing case as a measured row — the same harness over a
+    // one-turn, one-file session, with its own session scope so the static
+    // prefix is charged exactly as a fresh client would receive it.
+    let short_replay = replay_session(
+        &tasks[..1],
+        options,
+        baseline_system_tokens,
+        packed_rules_tokens,
+        tool_schema_tokens,
+    )?;
+    let economics = session_economics(&replay, short_replay, packed_rules_tokens);
+
+    let SessionReplay {
+        baseline,
+        packed,
+        tasks: task_reports,
+        context_loss,
+        clamped_replies,
+        schema_prefix_emissions,
+        schema_prefix_tokens,
+        file_read_count,
+        ..
+    } = replay;
     let session_reduction_ratio = if baseline.session_tokens == 0 {
         0.0
     } else {
@@ -629,7 +948,11 @@ pub fn run_session_accounting(
             && !context_loss
             && stream_304.meets_file_target
             && stream_304.context_loss_errors == 0
-            && schema_prefix_emissions == 1,
+            && schema_prefix_emissions == 1
+            // CTXPACK-1902: a suite where packing never pays for itself would
+            // make the headline ratio a coincidence, not a property.
+            && economics.break_even_turn.is_some(),
+        economics,
         stream_304,
         tasks: task_reports,
         baseline,
@@ -724,6 +1047,140 @@ mod tests {
             report.clamped_replies, 0,
             "benchmark replies must fit the budget"
         );
+    }
+
+    /// CTXPACK-1902: the crossover is measured, and the losing case is a row.
+    #[test]
+    fn economics_measure_the_break_even_and_the_short_session_arm() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let report = run_session_accounting(&options(&dir)).expect("session accounting runs");
+        let economics = &report.economics;
+
+        // Packing starts behind: the packed arm carries the always-applied
+        // rules plus the static prefix on its first reply.
+        assert!(
+            economics.first_turn_premium_tokens > 0,
+            "turn 1 must be measurably more expensive packed, got {}",
+            economics.first_turn_premium_tokens
+        );
+        assert_eq!(
+            economics.packed_rules_premium_tokens,
+            report.packed_rules_tokens
+        );
+        assert_eq!(economics.schema_prefix_tokens, report.schema_prefix_tokens);
+        // The premium decomposes into the rules the packed arm carries, the
+        // costlier first reply (it holds the static prefix), and a few tokens of
+        // richer tool-call arguments. Nothing else may leak into it.
+        let reply_delta = report.tasks[0].packed_reply_tokens as i64
+            - report.tasks[0].baseline_reply_tokens as i64;
+        let call_delta = economics.first_turn_premium_tokens
+            - economics.packed_rules_premium_tokens as i64
+            - reply_delta;
+        assert!(
+            (0..100).contains(&call_delta),
+            "unexplained {call_delta} tokens in the first-turn premium \
+             (premium={} rules={} reply_delta={reply_delta})",
+            economics.first_turn_premium_tokens,
+            economics.packed_rules_premium_tokens,
+        );
+
+        // …and catches up early enough for an always-applied rule to be honest.
+        let break_even = economics.break_even_turn.expect("packing must pay off");
+        assert!(
+            (2..=4).contains(&break_even),
+            "break-even turn {break_even} is not early enough to justify default-on packing"
+        );
+        assert_eq!(
+            economics.break_even_turn_id.as_deref(),
+            Some(report.tasks[break_even - 1].id.as_str())
+        );
+        assert!(economics.cumulative_net_tokens_at_end > 0);
+
+        // Cumulative totals reconcile with the DoD metric, and the sign flips
+        // exactly once, at the break-even turn.
+        let last = report.tasks.last().expect("turns");
+        assert_eq!(
+            last.cumulative_baseline_tokens,
+            report.baseline.session_tokens
+        );
+        assert_eq!(last.cumulative_packed_tokens, report.packed.session_tokens);
+        assert_eq!(
+            last.cumulative_net_tokens,
+            economics.cumulative_net_tokens_at_end
+        );
+        for (index, task) in report.tasks.iter().enumerate() {
+            let expected_negative = index + 1 < break_even;
+            assert_eq!(
+                task.cumulative_net_tokens < 0,
+                expected_negative,
+                "turn {} sits on the wrong side of break-even {break_even}",
+                task.id
+            );
+        }
+
+        // The short-session arm is the same accounting over one turn / one file,
+        // and it loses.
+        let short = &economics.short_session;
+        assert_eq!(short.task_count, 1);
+        assert_eq!(short.file_read_count, 1);
+        assert_eq!(short.task_id, report.tasks[0].id);
+        assert!(short.packed_costs_more);
+        assert!(
+            short.session_reduction_ratio < 0.0,
+            "a one-file session must measure worse packed, got {}",
+            short.session_reduction_ratio
+        );
+        assert_eq!(
+            short.packed_premium_tokens,
+            economics.first_turn_premium_tokens
+        );
+        assert_eq!(short.schema_prefix_emissions, 1);
+        assert!(!short.context_loss);
+
+        // The first-call threshold is derived from measured quantities only.
+        let break_even_raw = economics.first_call_break_even_raw_tokens;
+        assert!(
+            break_even_raw > economics.schema_prefix_tokens,
+            "the threshold must exceed the prefix it amortizes: {break_even_raw}"
+        );
+        let inputs = &economics.first_call_break_even;
+        assert_eq!(inputs.raw_tokens, break_even_raw);
+        assert!(inputs.approx_source_bytes > break_even_raw);
+        assert!(inputs.stream_body_share > 0.0 && inputs.stream_body_share < 0.25);
+        let recomputed = ((inputs.schema_prefix_tokens + inputs.packed_envelope_tokens) as f64
+            - inputs.baseline_envelope_tokens as f64)
+            / (1.0 - inputs.stream_body_share);
+        assert_eq!(recomputed.ceil() as usize, break_even_raw);
+
+        // The DoD verdict now includes "packing demonstrably pays off".
+        assert!(report.ok);
+    }
+
+    /// CTXPACK-1902 is an addition: every pre-existing field and all three
+    /// billing views stay intact, and the suite stays frozen.
+    #[test]
+    fn economics_do_not_restructure_the_existing_report() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let report = run_session_accounting(&options(&dir)).expect("session accounting runs");
+        assert_eq!(report.ticket, "CTXPACK-1802");
+        assert_eq!(report.task_count, 12);
+        assert_eq!(report.stream_304.file_count, 10);
+        assert_eq!(report.file_read_count, 15);
+        assert_eq!(report.unique_file_count, 10);
+        assert!(report.session_reduction_ratio >= SESSION_REDUCTION_TARGET);
+        assert!(report.cached_prefix_billed_reduction_ratio > 0.0);
+        assert!(report.billed_prompt_reduction_ratio > 0.0);
+        assert_eq!(report.schema_prefix_emissions, 1);
+        assert_eq!(report.clamped_replies, 0);
+        assert!(!report.context_loss);
+
+        // The shipped rules file is what the packed arm is billed for, so the
+        // break-even guidance has to actually be in it.
+        assert!(
+            PACKED_AGENT_RULES.contains("R1b"),
+            "rule R1b must ship in the rules the packed arm pays for"
+        );
+        assert!(PACKED_AGENT_RULES.contains("break-even"));
     }
 
     #[test]

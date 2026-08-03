@@ -25,11 +25,27 @@ review, ranking, locating a change site — call:
 `{raw_tokens, stream_tokens, reduction_ratio, context_loss}`. Batch the files
 of one task into a single call — one reply is cheaper than N replies.
 
+## R1b — know when packing costs more
+
+Packing starts behind: the first reply of a session also carries the ~1.9k-token
+static schema prefix. Measured on the benchmark suite
+(`CTXPACK-1802-session-report.json`): a one-question, one-file session costs
+**~36% more** tokens packed than raw, break-even is **turn 3**, and by turn 12
+packing is ~13k tokens ahead.
+
+So R2 has one bounded, quantified carve-out: if this session will read a
+**single** file under **~2,300** `approx_cl100k` tokens (~8 KB of source) and
+then answer without reading anything else, a raw read is cheaper — take it.
+Anything else (a second file, a second look at the same file, any follow-up
+question) is a pack call per R1. When unsure, pack: break-even is two turns
+away.
+
 ## R2 — never raw-read when pack_context is available
 
 Do not `cat`, `head`, `tail`, `sed -n`, or whole-file `read_file` a source file
 that `pack_context` can pack. Raw reads are permitted only for:
 
+- the measured single-small-file carve-out in R1b,
 - non-code text the tool does not parse (Markdown, JSON, YAML, lockfiles),
 - files whose language `pack_context` reports as unsupported,
 - an explicit user instruction to show verbatim file contents,
