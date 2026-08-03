@@ -56,6 +56,41 @@ pub struct RankOptions {
     pub exempt_semantic_anchors: bool,
 }
 
+/// CTXPACK-2003: below this many pre-threshold symbols, percentile thresholding
+/// is skipped entirely.
+///
+/// A percentile cutoff removes a *proportion* of the stream, and the proportion
+/// does not shrink because the file is small — so on a very small stream the
+/// cutoff is coarse by construction. The repro is
+/// `samples/hello/corpus/kotlin/04_point.kt`: four pre-threshold symbols, two
+/// retained at cutoff 40 (`module`, `class Point`), still reporting
+/// `context_loss`, and no value in CTXPACK-1904's `[60, 40]` ladder can help —
+/// only 0 would. Its reduction is already 0.9091, so thresholding it buys
+/// ~nothing and costs the file its faithfulness. The remedy is therefore not a
+/// lower percentile but an absolute floor.
+///
+/// # Sized by measurement, not taste
+///
+/// Pre-threshold symbol counts, measured with `stream --benchmark` at the default
+/// cutoff:
+///
+/// | Corpus | Pre-threshold symbols |
+/// |---|---|
+/// | PARSER-101 polyglot corpus (110 files) | 1 – 38; the repro is **4** |
+/// | STREAM-304 benchmark fixtures (10 files) | **271 – 435** |
+///
+/// The two populations are two orders of magnitude apart, so any floor in
+/// `5..=270` separates them. `5` is the **largest** value that keeps every
+/// polyglot-corpus file at or above [`crate::TOKEN_REDUCTION_TARGET`] once
+/// thresholding is skipped: the un-thresholded reductions of the files a floor of
+/// 5 admits are 0.7619 – 0.9839 (`kotlin/01_greet.kt` is the tightest at 0.7619,
+/// the repro itself lands at 0.7879), while a floor of 6 would additionally admit
+/// `kotlin/06_service.kt` at **0.6667**, below the target. So 5 is a measured
+/// boundary rather than a round number, and it is 54× below the smallest
+/// STREAM-304 fixture — which is why `CTXPACK-1802-session-report.json` comes back
+/// byte-identical.
+pub const MIN_THRESHOLD_PRE_SYMBOLS: usize = 5;
+
 impl Default for RankOptions {
     fn default() -> Self {
         Self {
@@ -114,6 +149,14 @@ pub struct RankedSymbolStream {
     /// Count of STREAM-303 Semantic Anchors retained in [`Self::symbols`].
     #[serde(default)]
     pub anchor_count: usize,
+    /// CTXPACK-2003: a threshold was requested but skipped because the stream
+    /// had fewer than [`MIN_THRESHOLD_PRE_SYMBOLS`] symbols.
+    ///
+    /// Serialized only when it happened, so a stream that was thresholded
+    /// normally is byte-for-byte what CTXPACK-1802 measured — the same
+    /// discipline as CTXPACK-1904's `effective_threshold_percentile`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub threshold_floor_applied: bool,
 }
 
 impl RankedSymbolStream {
@@ -465,23 +508,32 @@ pub fn rank_symbol_stream_with_asg(
         .collect();
 
     let pre_threshold_count = ranked.len();
-    let (cutoff_score, threshold_percentile) = if let Some(pct) = options.threshold_percentile {
-        // Percentile is computed over non-anchor scores only so infinite
-        // anchor weights never push the cutoff above every ordinary node.
-        let values: Vec<f64> = ranked
-            .iter()
-            .filter(|s| !s.is_anchor)
-            .map(|s| s.score)
-            .collect();
-        let cutoff = if values.is_empty() {
-            0.0
-        } else {
-            percentile_cutoff(&values, pct)
-        };
-        ranked.retain(|s| s.is_anchor || s.score + f64::EPSILON >= cutoff);
-        (Some(cutoff), Some(pct))
-    } else {
-        (None, None)
+    // CTXPACK-2003: an absolute floor beneath the percentile. A percentile
+    // removes a proportion, so on a stream this small it is coarse by
+    // construction and takes structure the stream needs with it; skipping it
+    // costs ~nothing in reduction and keeps the stream faithful. Applied here,
+    // where the cutoff is applied, so `pack_context`, the CLI
+    // `stream --threshold-percentile` and the STREAM-304 benchmark path all agree.
+    let threshold_floor_applied =
+        options.threshold_percentile.is_some() && pre_threshold_count < MIN_THRESHOLD_PRE_SYMBOLS;
+    let (cutoff_score, threshold_percentile) = match options.threshold_percentile {
+        Some(pct) if !threshold_floor_applied => {
+            // Percentile is computed over non-anchor scores only so infinite
+            // anchor weights never push the cutoff above every ordinary node.
+            let values: Vec<f64> = ranked
+                .iter()
+                .filter(|s| !s.is_anchor)
+                .map(|s| s.score)
+                .collect();
+            let cutoff = if values.is_empty() {
+                0.0
+            } else {
+                percentile_cutoff(&values, pct)
+            };
+            ranked.retain(|s| s.is_anchor || s.score + f64::EPSILON >= cutoff);
+            (Some(cutoff), Some(pct))
+        }
+        _ => (None, None),
     };
 
     let anchor_count = ranked.iter().filter(|s| s.is_anchor).count();
@@ -495,6 +547,7 @@ pub fn rank_symbol_stream_with_asg(
         cutoff_score,
         pre_threshold_count,
         anchor_count,
+        threshold_floor_applied,
     }
 }
 
@@ -705,6 +758,124 @@ int main() {
                 "surviving orphan must not outrank main"
             );
         }
+    }
+
+    /// CTXPACK-2003: below [`MIN_THRESHOLD_PRE_SYMBOLS`] the percentile is
+    /// skipped, and the fact is reported; at or above it nothing changes.
+    #[test]
+    fn threshold_floor_skips_the_percentile_only_on_a_tiny_stream() {
+        // Four symbols: the shape of the `04_point.kt` repro.
+        const TINY: &str = "data class Point(val x: Double, val y: Double) {\n    \
+                            fun length(): Double = kotlin.math.hypot(x, y)\n}\n";
+        let parsed = parse_source("point.kt", TINY, Language::Kotlin).unwrap();
+        let mut cache = AstCache::open_in_memory().unwrap();
+        cache.upsert_parse(&parsed).unwrap();
+
+        let floored = serialize_ranked_cached(
+            &cache,
+            "point.kt",
+            Some(TINY),
+            StreamOptions::default(),
+            RankOptions {
+                threshold_percentile: Some(80.0),
+                ..RankOptions::default()
+            },
+        )
+        .unwrap();
+        assert!(
+            floored.pre_threshold_count < MIN_THRESHOLD_PRE_SYMBOLS,
+            "fixture must sit below the floor, got {}",
+            floored.pre_threshold_count
+        );
+        assert!(floored.threshold_floor_applied);
+        assert_eq!(
+            floored.symbols.len(),
+            floored.pre_threshold_count,
+            "a floored stream keeps every symbol"
+        );
+        // The reply stays honest about what was *not* applied.
+        assert!(floored.threshold_percentile.is_none());
+        assert!(floored.cutoff_score.is_none());
+
+        // The same file with no threshold requested is byte-identical in shape,
+        // and does not claim the floor was applied.
+        let unthresholded = serialize_ranked_cached(
+            &cache,
+            "point.kt",
+            Some(TINY),
+            StreamOptions::default(),
+            RankOptions::default(),
+        )
+        .unwrap();
+        assert!(!unthresholded.threshold_floor_applied);
+        assert_eq!(unthresholded.symbols.len(), floored.symbols.len());
+
+        // A module-scale stream is thresholded exactly as before: the floor is a
+        // guard on tiny streams, not a change to the percentile math.
+        let parsed = parse_source("app.cpp", MOCK_APP, Language::Cpp).unwrap();
+        let mut cache = AstCache::open_in_memory().unwrap();
+        cache.upsert_parse(&parsed).unwrap();
+        let thresholded = serialize_ranked_cached(
+            &cache,
+            "app.cpp",
+            Some(MOCK_APP),
+            StreamOptions::default(),
+            RankOptions {
+                threshold_percentile: Some(80.0),
+                ..RankOptions::default()
+            },
+        )
+        .unwrap();
+        assert!(thresholded.pre_threshold_count >= MIN_THRESHOLD_PRE_SYMBOLS);
+        assert!(!thresholded.threshold_floor_applied);
+        assert_eq!(thresholded.threshold_percentile, Some(80.0));
+        assert!(thresholded.cutoff_score.is_some());
+        assert!(thresholded.symbols.len() < thresholded.pre_threshold_count);
+    }
+
+    /// CTXPACK-2003: the floor is sized by measurement, and the two populations
+    /// it separates are two orders of magnitude apart — which is why the frozen
+    /// STREAM-304 numbers cannot move.
+    #[test]
+    fn threshold_floor_sits_far_below_every_stream_304_fixture() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(std::path::Path::parent)
+            .expect("workspace root")
+            .to_path_buf();
+        let manifest = std::fs::read_to_string(root.join("samples/benchmark/MANIFEST.txt"))
+            .expect("STREAM-304 manifest");
+        let mut smallest = usize::MAX;
+        for rel in manifest.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            let abs = root.join(rel);
+            let path = abs.to_string_lossy().into_owned();
+            let source = std::fs::read_to_string(&abs).expect("fixture");
+            let language = Language::from_path(&path);
+            let parsed = symbotree_parser::parse_source(&path, &source, language).unwrap();
+            let mut cache = AstCache::open_in_memory().unwrap();
+            cache.upsert_parse(&parsed).unwrap();
+            let ranked = serialize_ranked_cached(
+                &cache,
+                &path,
+                Some(&source),
+                StreamOptions::default(),
+                RankOptions {
+                    threshold_percentile: Some(80.0),
+                    ..RankOptions::default()
+                },
+            )
+            .unwrap();
+            assert!(
+                !ranked.threshold_floor_applied,
+                "{rel} tripped the floor, so the frozen session report would move"
+            );
+            smallest = smallest.min(ranked.pre_threshold_count);
+        }
+        // Measured 271..=435 across the ten fixtures; the floor is 5.
+        assert!(
+            smallest >= MIN_THRESHOLD_PRE_SYMBOLS * 50,
+            "the floor is no longer far below the frozen suite: smallest={smallest}"
+        );
     }
 
     #[test]

@@ -3147,50 +3147,112 @@ phases:
         title: Absolute symbol-count floor for STREAM-302 thresholding
         epic: CTXPACK-2000
         priority: 77
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-2000-multi-client-readiness-honest-baselines.md,
             docs/project-files/08-ctxpack/CTXPACK-2003-threshold-symbol-floor.md,
             docs/project-files/08-ctxpack/CTXPACK-2002-real-repo-report.json,
+            crates/symbotree-stream/src/lib.rs,
             crates/symbotree-stream/src/rank.rs,
+            crates/symbotree-engine/src/smt/bmc.rs,
             crates/symbotree-daemon/src/platform.rs,
             python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
             python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
+            python/symbotree_orchestrator/tests/test_session_accounting.py,
             agents/tickets.yaml,
           ]
         notes: >
-          CTXPACK-1904 re-packs a lossy file at [60, 40], but a percentile cutoff
-          on a very small stream is coarse by construction.
-          samples/hello/corpus/kotlin/04_point.kt has a FOUR-symbol pre-threshold
-          stream; measured live over MCP at the default cutoff it escalates to
-          40, retains two symbols ("module | class Point"), still reports
-          context_loss, and reduction is already 0.9091 — so thresholding buys
-          nothing and costs the file its faithfulness, and no value in the ladder
-          can help because only 0 would. The right fix is not a lower percentile
-          but an ABSOLUTE FLOOR: below N pre-threshold symbols, skip thresholding
-          entirely. Implemented in crates/symbotree-stream/src/rank.rs where
-          threshold_percentile is applied, so pack_context, the CLI
-          stream --threshold-percentile and the STREAM-304 benchmark path behave
-          consistently — never special-cased inside pack_context. This
-          deliberately touches STREAM-302, which CTXPACK-1900 put out of scope;
-          the measurement above is the justification and the change is bounded to
-          a single guard on an existing path. N is sized BY MEASUREMENT as
-          CTXPACK-1905 sized its caps: the doc comment records the pre-threshold
-          counts observed across the polyglot corpus (04_point.kt is 4; snippets
-          range 1-38) and the STREAM-304 fixtures (271-435) and shows N separates
-          them. CTXPACK-1802-session-report.json must come back BYTE-IDENTICAL
-          and scripts/validate_session_accounting.sh must still reproduce it; if
-          it moves, N is wrong and the report is not regenerated to accommodate
-          it. The CTXPACK-2002 ratchet is re-run and shown to hold — this is the
-          first change measured against it, which is why the ticket order is
-          load-bearing. Floor and CTXPACK-1904 escalation must never both apply
-          to one file, asserted explicitly. Reported only when it applies, so
-          unfloored replies stay byte-for-byte what CTXPACK-1802 measured.
-          04_point.kt returns context_loss=false with its control-flow marker
-          restored and reduction >= 0.75, asserted by name over MCP as well as in
-          a unit test. Never changes the percentile math, SEMANTIC_ANCHOR_SCORE,
-          the anchor exemption, detect_context_loss or the tokenizer. LangGraph
-          pack_context_validate dispatch_and_budget_clamp chunk carries the floor
-          contract.
+          Implemented CTXPACK-2003. CTXPACK-1904 re-packs a lossy file at
+          [60, 40], but a percentile cutoff removes a PROPORTION of the stream and
+          the proportion does not shrink because the file is small, so on a very
+          small stream the cutoff is coarse by construction. Measured live over
+          MCP before the fix, samples/hello/corpus/kotlin/04_point.kt had a
+          FOUR-symbol pre-threshold stream, escalated to 40, retained two
+          ("module | class Point"), still reported context_loss, and its reduction
+          was already 0.9091 — so thresholding bought ~nothing and cost the file
+          its faithfulness, and no rung of the ladder could help because only 0
+          would. Fix: an ABSOLUTE FLOOR, not a lower percentile.
+          MIN_THRESHOLD_PRE_SYMBOLS = 5 in crates/symbotree-stream/src/rank.rs,
+          applied where threshold_percentile is applied so pack_context, the CLI
+          stream --threshold-percentile and the STREAM-304 benchmark path all
+          agree — never special-cased inside pack_context. This deliberately
+          touches STREAM-302, which CTXPACK-1900 put out of scope; the measurement
+          is the justification and the change is a single guard on an existing
+          path, with the percentile math, SEMANTIC_ANCHOR_SCORE, the anchor
+          exemption, detect_context_loss and the tokenizer all untouched. N SIZED
+          BY MEASUREMENT as CTXPACK-1905 sized its caps, recorded in the doc
+          comment: the polyglot corpus spans 1-38 pre-threshold symbols (the repro
+          is 4) while the STREAM-304 fixtures span 271-435, two orders of
+          magnitude apart, so any floor in 5..=270 separates them — and 5 is the
+          LARGEST value that keeps every corpus file at or above
+          TOKEN_REDUCTION_TARGET once thresholding is skipped (un-thresholded
+          reductions are 0.7742-0.8571 at 4 symbols, the repro itself 0.7879,
+          while a floor of 6 would admit kotlin/06_service.kt at 0.6667, below the
+          target). threshold_floor_sits_far_below_every_stream_304_fixture asserts
+          that separation over all ten fixtures so the constant cannot be raised
+          into the frozen suite by accident. PROVEN NOT TO MOVE THE FROZEN
+          NUMBERS: docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json
+          is BYTE-IDENTICAL (diff clean) and
+          scripts/validate_session_accounting.sh still reproduces it at
+          session_reduction_ratio 0.4931; the report was not regenerated to
+          accommodate the change. The CTXPACK-2002 ratchet was re-run and HOLDS —
+          overall aggregate 0.9644 -> 0.9645 with min, median, below-target,
+          context_loss, clamp and escalation counts all unchanged — which is the
+          reason for the ticket ordering. Reported only when it applies:
+          RankedSymbolStream::threshold_floor_applied is skip_serializing_if
+          false, and the reply carries threshold_floor_applied per file plus
+          threshold_floor_files / threshold_floor_min_symbols only when the floor
+          engaged, so unfloored replies stay byte-for-byte what CTXPACK-1802
+          measured (same discipline as CTXPACK-1904's
+          effective_threshold_percentile). Floor and ladder never both apply,
+          asserted three ways: a debug_assert at the pack_context site, the named
+          repro test, and
+          threshold_floor_and_escalation_never_both_apply_across_the_corpus, which
+          walks all 110 polyglot-corpus files and checks no file is both floored
+          and escalated, every floored file has fewer than 5 pre-threshold symbols
+          and came back faithful, and every escalated file has at least 5.
+          04_point.kt now returns context_loss=false with its func length marker
+          restored ("module | class Point | func length | call kotlin"),
+          reduction 0.7879 >= 0.75, threshold_floor_applied true,
+          threshold_floor_files 1, threshold_floor_min_symbols 5, the requested
+          cutoff still reported as 80, and NO escalation fields — asserted by name
+          in comprehend_skips_thresholding_below_the_symbol_floor_on_04_point_kt
+          and verified live over MCP, not only in a unit test. The corpus sweep
+          also surfaced a PRE-EXISTING rough edge this ticket does not fix and
+          does not widen: CTXPACK-1904 escalation trades reduction for
+          faithfulness, and four corpus files recover at cutoff 40 BELOW the
+          per-file target (cpp/04_struct.cpp 0.6667, java/09_Lookup.java 0.6792,
+          kotlin/08_counter.kt 0.7200, java/06_Service.java 0.7241). All have
+          7..=17 pre-threshold symbols so the floor never touches them, and
+          raising the floor to cover them would be wrong because at 6+ symbols the
+          un-thresholded reduction is itself below the target — both paths lose,
+          so the honest choice is to keep faithfulness and record the cost. The
+          set is pinned by name in the test so the floor cannot quietly add to it
+          and a future ticket has a list to work from; it also qualifies the
+          CTXPACK-1904 claim that recovery must not cost the per-file target,
+          which had only ever been asserted on one TypeScript snippet.
+          CTXPACK-1903/1905 bounded replies preserved: the new fields are bounded
+          scalars and
+          read_only_tool_replies_survive_the_dispatch_point_on_realistic_input was
+          extended to drive a floored file THROUGH the dispatch point, since a new
+          tool-facing reply field is exactly what that guard exists to catch.
+          symbotree-engine's BMC scope-narrowing helper propagates the new field
+          rather than dropping it; no Z3/BMC/decoder gate behaviour changed and no
+          CACHE hashing changed. No tool-schema change so both accounting arms
+          bill the same block; samples/benchmark still 10 fixtures and
+          session-tasks.json still 12 turns. Public Cloud Run autonomy-edge tool
+          list byte-for-byte unchanged and pack_context still absent; never
+          SYMBOTREE_ALLOW_TOOLS=all; no plaintext tokens; heal/promote/release and
+          SELFOPT surfaces untouched. LangGraph pack_context_validate
+          dispatch_and_budget_clamp chunk carries the floor contract (floor in
+          rank.rs with the sizing evidence recorded, reported only when applied,
+          the 1904 interaction asserted, the named repro test, and the frozen-suite
+          guard). Catalog: phase 11 / CTXPACK-2000 is COMPLETE with CTXPACK-2003
+          implemented — next-open is None. Prior EPIC-000 + AUTONOMY-1501..1506 +
+          CLOUD-1601..1606 + SELFOPT-1701..1706 + CTXPACK-1801..1804 +
+          CTXPACK-1901..1905 + CTXPACK-2001..2002 invariants preserved.
         depends_on: [CTXPACK-1904, CTXPACK-2002]

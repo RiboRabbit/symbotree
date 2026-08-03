@@ -273,6 +273,7 @@ pub fn localize_stream(stream: &RankedSymbolStream, scope: &BmcScope) -> RankedS
         cutoff_score: stream.cutoff_score,
         pre_threshold_count: stream.pre_threshold_count,
         anchor_count,
+        threshold_floor_applied: stream.threshold_floor_applied,
     }
 }
 
