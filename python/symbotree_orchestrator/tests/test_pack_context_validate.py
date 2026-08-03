@@ -201,18 +201,19 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_1802_present"] is True
     assert result["required"]["ctxpack_1803_implemented"] is True
     assert result["required"]["ctxpack_1804_implemented"] is True
-    # CTXPACK-1800 closed with CTXPACK-1804 and CTXPACK-1900 with CTXPACK-1905;
-    # CTXPACK-2000 continues the epic and is open past CTXPACK-2002.
+    # CTXPACK-1800 closed with CTXPACK-1804, CTXPACK-1900 with CTXPACK-1905 and
+    # CTXPACK-2000 with CTXPACK-2003, so nothing is open.
     assert result["required"]["ctxpack_1900_epic_present"] is True
     assert result["required"]["ctxpack_1901_implemented"] is True
     assert result["required"]["ctxpack_1905_implemented"] is True
     assert result["required"]["ctxpack_2000_epic_present"] is True
     assert result["required"]["ctxpack_2001_implemented"] is True
     assert result["required"]["ctxpack_2002_implemented"] is True
+    assert result["required"]["ctxpack_2003_implemented"] is True
     assert result["epic"] == "CTXPACK-2000"
     assert result["closed_epic"] == "CTXPACK-1900"
-    assert result["epic_complete"] is False
-    assert result["next_open"] == "CTXPACK-2003"
+    assert result["epic_complete"] is True
+    assert result["next_open"] is None
 
 
 def test_verify_pack_context_ok():
@@ -241,8 +242,30 @@ def test_verify_pack_context_ok():
     assert result["requires_live_daemon"] is False
     assert result["catalog_epic"] == "CTXPACK-2000"
     assert result["catalog_closed_epic"] == "CTXPACK-1900"
-    assert result["catalog_epic_complete"] is False
-    assert result["catalog_next_open"] == "CTXPACK-2003"
+    assert result["catalog_epic_complete"] is True
+    assert result["catalog_next_open"] is None
+
+
+def test_threshold_floor_contract_is_present_and_sized_by_measurement():
+    """CTXPACK-2003: a single guard under CTXPACK-1904's ladder."""
+    root = repo_root_from(Path(__file__))
+    result = check_dispatch_and_budget_clamp(root)
+    assert result["ok"] is True, result.get("missing")
+    required = result["required"]
+    # The floor lives where the cutoff is applied, so every caller agrees.
+    assert required["threshold_floor_in_rank"] is True
+    # N is justified by recorded measurements, not taste.
+    assert required["threshold_floor_sized_by_measurement"] is True
+    # Reported only when it applied, so unfloored replies stay byte-for-byte.
+    assert required["threshold_floor_reported_only_when_applied"] is True
+    # The floor and the CTXPACK-1904 ladder never both apply to one file.
+    assert required["threshold_floor_and_ladder_never_fight"] is True
+    # And the named repro plus the frozen-suite guard are both present.
+    assert required["threshold_floor_repro_test_present"] is True
+    assert required["threshold_floor_frozen_suite_guard"] is True
+    # CTXPACK-1904's ladder itself is untouched.
+    assert required["threshold_fallbacks_match_r4b"] is True
+    assert required["escalation_only_when_it_happened"] is True
 
 
 def test_multi_client_delivery_generates_and_bills_every_channel():

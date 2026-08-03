@@ -1,7 +1,7 @@
 # CTXPACK-2000 | Multi-Client Readiness & Honest Baselines
 
 **Type:** Epic (post–CTXPACK-1900)
-**Status:** In progress (CTXPACK-2001 + CTXPACK-2002 implemented; CTXPACK-2003 open)
+**Status:** Complete (CTXPACK-2001 + CTXPACK-2002 + CTXPACK-2003 delivered)
 **Owner role:** Principal Architect
 **Depends on:** CTXPACK-1801 (`pack_context` + dispatch-point clamp), CTXPACK-1802 (default-on rules, prompt pack, accounting harness), CTXPACK-1803 (edit-mode disambiguation), CTXPACK-1804 (per-client session scope), CTXPACK-1901 (TS/TSX coverage), CTXPACK-1902 (measured economics), CTXPACK-1903/1905 (bounded replies), CTXPACK-1904 (threshold escalation), STREAM-301..304, CACHE-201..203
 **Outcomes:** the packed-context discipline travels to clients other than Cursor, the numbers the repository publishes say what corpus they were measured on, and the one measured ranking limitation left by CTXPACK-1904 is fixed.
@@ -66,11 +66,17 @@ works.
 |----|-------|----------|--------|--------|
 | **CTXPACK-2001** | Multi-client MCP delivery beyond Cursor | 75 | Implemented | One source of truth (the `.mdc`) with *generated* `instructions` and memory-file channels, drift tests, verified Cursor CLI / Gemini CLI / Claude Code CLI / generic config, and a harness that bills `max(channels)` so no client is a free ride |
 | **CTXPACK-2002** | Real-repository measurement baseline + ratchet | 76 | Implemented | A second, real-code baseline *beside* the frozen STREAM-304 artifact: corpus defined by rule, distribution rather than an aggregate, escalation and clamp counts on non-synthetic code, and a ratchet test against regression |
-| **CTXPACK-2003** | Absolute symbol-count floor for STREAM-302 thresholding | 77 | Open | Below N pre-threshold symbols, skip thresholding entirely — N sized by measurement, reported only when it applies, and proven not to move the frozen numbers |
+| **CTXPACK-2003** | Absolute symbol-count floor for STREAM-302 thresholding | 77 | Implemented | Below N pre-threshold symbols, skip thresholding entirely — N sized by measurement, reported only when it applies, and proven not to move the frozen numbers |
 
-**The order is load-bearing.** CTXPACK-2002 creates the ratchet, and
-CTXPACK-2003 is the first change measured against it. Reordering them would
-leave the first STREAM-302 change in the epic unmeasured on real code.
+All three tickets are implemented, so the epic has no open work.
+
+**The order was load-bearing.** CTXPACK-2002 created the ratchet, and
+CTXPACK-2003 is the first change measured against it — the re-run reported
+`ratchet holds`, and, more usefully, that the floor never engages on real
+first-party code at all: the smallest pre-threshold symbol count across the
+264-file corpus is 9 against a floor of 5. Reordering them would have left the
+epic's only STREAM-302 change unmeasured on real code, and that "9 against 5"
+would have been an assertion rather than a measurement.
 
 ### Dependencies
 
@@ -186,6 +192,18 @@ and the committed `CTXPACK-2002-real-repo-report.json`.
 - The percentile math itself, `SEMANTIC_ANCHOR_SCORE`, the anchor exemption,
   `detect_context_loss` and the tokenizer are unchanged.
 
+**CTXPACK-2003 measured.** `MIN_THRESHOLD_PRE_SYMBOLS = 5` — the *largest* floor
+that keeps every polyglot-corpus file at or above `TOKEN_REDUCTION_TARGET` once
+thresholding is skipped, and 54× below the smallest STREAM-304 fixture (271).
+`04_point.kt` comes back `context_loss=false` with its `func length` marker
+restored and reduction **0.7879**; `CTXPACK-1802-session-report.json` is
+byte-identical; the CTXPACK-2002 ratchet holds, with zero real first-party files
+below the floor. The corpus sweep also pinned a
+pre-existing CTXPACK-1904 rough edge this ticket deliberately does not widen: four
+corpus files recover at cutoff 40 *below* the per-file target (0.6667 – 0.7241),
+all with 7..=17 pre-threshold symbols, so the floor never touches them and raising
+it would make both paths lose. See `CTXPACK-2003-threshold-symbol-floor.md`.
+
 ---
 
 ## 4. Invariants (must remain intact)
@@ -229,7 +247,7 @@ and the committed `CTXPACK-2002-real-repo-report.json`.
 
 ## 6. Success definition
 
-A developer on Gemini CLI or Claude Code gets the same packed-context discipline
+Achieved. A developer on Gemini CLI or Claude Code gets the same packed-context discipline
 a Cursor developer already had, delivered from one source and billed as the
 worst-case client rather than the cheapest; the repository states which corpus
 each published number came from and fails a test if real-code compression

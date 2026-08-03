@@ -43,7 +43,7 @@ pub use filter::{is_punctuation_kind, is_syntactic_sugar};
 pub use rank::{
     pagerank, percentile_cutoff, rank_symbol_stream, rank_symbol_stream_with_asg,
     serialize_ranked_ast, serialize_ranked_cached, RankError, RankOptions, RankedSymbol,
-    RankedSymbolStream, StructuralGraph,
+    RankedSymbolStream, StructuralGraph, MIN_THRESHOLD_PRE_SYMBOLS,
 };
 pub use serialize::{
     serialize_ast, serialize_cached, serialize_parse, StreamError, StreamOptions, StreamSymbol,

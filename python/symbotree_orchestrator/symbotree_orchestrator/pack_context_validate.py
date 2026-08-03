@@ -262,6 +262,13 @@ def check_dispatch_and_budget_clamp(root: Path) -> dict[str, Any]:
     reply budget: a snippet-sized file loses its last control-flow marker to the
     percentile cutoff, so `comprehend` now re-packs it at the cutoffs rule R4b
     names instead of handing the client a stream it declared unfaithful.
+
+    CTXPACK-2003 puts a floor under that ladder. A percentile cutoff on a
+    four-symbol stream is coarse by construction, so no rung of `[60, 40]` can
+    save `samples/hello/corpus/kotlin/04_point.kt` — only 0 would. Below
+    `MIN_THRESHOLD_PRE_SYMBOLS` thresholding is skipped entirely, in `rank.rs`
+    where the cutoff is applied so every caller agrees, reported only when it
+    applied, and provably unable to engage on the frozen STREAM-304 suite.
     """
     path = root / PLATFORM_REL_PATH
     required = {
@@ -292,6 +299,14 @@ def check_dispatch_and_budget_clamp(root: Path) -> dict[str, Any]:
         "escalation_is_reported": False,
         "escalation_only_when_it_happened": False,
         "escalation_test_present": False,
+        # CTXPACK-2003: an absolute floor beneath the percentile, because a
+        # percentile on a four-symbol stream is coarse by construction.
+        "threshold_floor_in_rank": False,
+        "threshold_floor_sized_by_measurement": False,
+        "threshold_floor_reported_only_when_applied": False,
+        "threshold_floor_and_ladder_never_fight": False,
+        "threshold_floor_repro_test_present": False,
+        "threshold_floor_frozen_suite_guard": False,
         # CTXPACK-1905: the same defect class in run_sast_scan, plus the
         # dispatch-point guard both bounded-reply bugs were missing.
         "scan_results_bounded": False,
@@ -375,6 +390,39 @@ def check_dispatch_and_budget_clamp(root: Path) -> dict[str, Any]:
         )
         required["escalation_test_present"] = (
             "comprehend_recovers_snippet_context_loss_at_a_lower_cutoff" in text
+        )
+        # The floor lives where the cutoff is applied, so every caller — the MCP
+        # tool, the CLI, the STREAM-304 benchmark path — behaves the same way.
+        rank = _read_source(root, RANK_REL_PATH)
+        required["threshold_floor_in_rank"] = (
+            "pub const MIN_THRESHOLD_PRE_SYMBOLS: usize = 5;" in rank
+            and "pre_threshold_count < MIN_THRESHOLD_PRE_SYMBOLS" in rank
+        )
+        # Sized by measurement, with the evidence recorded beside the constant.
+        required["threshold_floor_sized_by_measurement"] = all(
+            marker in rank
+            for marker in ("04_point.kt", "271", "435", "0.6667", "TOKEN_REDUCTION_TARGET")
+        )
+        # Reported only when it applied, so unfloored replies stay byte-for-byte
+        # what CTXPACK-1802 measured.
+        required["threshold_floor_reported_only_when_applied"] = (
+            'skip_serializing_if = "std::ops::Not::not"' in rank
+            and "packed.threshold_floor_applied.then_some(true)" in text
+            and "if floored_paths > 0 {" in text
+        )
+        # The floor and the CTXPACK-1904 ladder must never both apply to a file.
+        required["threshold_floor_and_ladder_never_fight"] = (
+            "threshold floor and escalation must be mutually exclusive" in text
+            and "fn threshold_floor_and_escalation_never_both_apply_across_the_corpus("
+            in text
+        )
+        required["threshold_floor_repro_test_present"] = (
+            "fn comprehend_skips_thresholding_below_the_symbol_floor_on_04_point_kt("
+            in text
+        )
+        # And it must be provably unable to engage on the frozen suite.
+        required["threshold_floor_frozen_suite_guard"] = (
+            "fn threshold_floor_sits_far_below_every_stream_304_fixture(" in rank
         )
         required["scan_results_bounded"] = "MAX_SCAN_RESULTS_REPORTED" in text
         required["scan_node_ids_bounded"] = (
@@ -937,6 +985,7 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "ctxpack_2000_epic_present": False,
         "ctxpack_2001_implemented": False,
         "ctxpack_2002_implemented": False,
+        "ctxpack_2003_implemented": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
     }
@@ -959,10 +1008,11 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         required["ctxpack_1900_epic_present"] = "epic: CTXPACK-1900" in text
         required["ctxpack_1901_implemented"] = status_of("CTXPACK-1901") == "implemented"
         required["ctxpack_1905_implemented"] = status_of("CTXPACK-1905") == "implemented"
-        # CTXPACK-2000 continues it again; CTXPACK-2003 may still be open.
+        # CTXPACK-2000 continues it again, and closes with CTXPACK-2003.
         required["ctxpack_2000_epic_present"] = "epic: CTXPACK-2000" in text
         required["ctxpack_2001_implemented"] = status_of("CTXPACK-2001") == "implemented"
         required["ctxpack_2002_implemented"] = status_of("CTXPACK-2002") == "implemented"
+        required["ctxpack_2003_implemented"] = status_of("CTXPACK-2003") == "implemented"
         pending_ctxpack = re.findall(
             r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
             text,

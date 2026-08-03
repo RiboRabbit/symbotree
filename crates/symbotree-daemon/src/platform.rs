@@ -54,7 +54,7 @@ use symbotree_parser::{parse_masked_source, ParserWorkerPool, WorkerPoolConfig};
 use symbotree_stream::{
     detect_context_loss, render_compact_stream_body, serialize_cached, serialize_ranked_ast,
     serialize_ranked_cached, ApproxCl100kTokenizer, IntentOp, RankOptions, StreamOptions,
-    STATIC_STREAM_SCHEMA_PREFIX,
+    MIN_THRESHOLD_PRE_SYMBOLS, STATIC_STREAM_SCHEMA_PREFIX,
 };
 use thiserror::Error;
 
@@ -440,6 +440,13 @@ struct PackFileReport {
     /// reported.
     #[serde(skip_serializing_if = "Option::is_none")]
     context_loss_recovered: Option<bool>,
+    /// CTXPACK-2003: `true` when the stream had fewer than
+    /// [`symbotree_stream::MIN_THRESHOLD_PRE_SYMBOLS`] pre-threshold symbols, so
+    /// the percentile cutoff was skipped as inherently too coarse. Emitted only
+    /// when it applied, so an ordinary reply is byte-for-byte what CTXPACK-1802
+    /// measured — the same discipline as `effective_threshold_percentile`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    threshold_floor_applied: Option<bool>,
 }
 
 /// One `comprehend` pass over a single file at one threshold.
@@ -448,6 +455,9 @@ struct PackedFile {
     body: String,
     stream_tokens: usize,
     context_loss: bool,
+    /// CTXPACK-2003: the stream was too small for a percentile cutoff to be
+    /// meaningful, so thresholding was skipped.
+    threshold_floor_applied: bool,
     retained_symbols: usize,
     pre_threshold_symbols: usize,
     anchor_count: usize,
@@ -495,6 +505,7 @@ fn pack_file_at_threshold(
         stream_tokens: tokenizer.count(&body),
         body,
         context_loss,
+        threshold_floor_applied: ranked.threshold_floor_applied,
         retained_symbols: ranked.symbols.len(),
         pre_threshold_symbols: ranked.pre_threshold_count,
         anchor_count: ranked.anchor_count,
@@ -524,6 +535,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
     let mut stream_tokens_total = 0usize;
     let mut context_loss_any = false;
     let mut escalated_paths = 0usize;
+    let mut floored_paths = 0usize;
 
     for path in &paths {
         let (_language, raw_source, parsed) = parse_source_file(path)?;
@@ -564,6 +576,16 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
         if escalated {
             escalated_paths += 1;
         }
+        // CTXPACK-2003: the floor and the CTXPACK-1904 ladder cannot both apply.
+        // A floored file is never thresholded, so thresholding cannot have taken
+        // its control flow, so `detect_context_loss` has nothing to recover from.
+        debug_assert!(
+            !(packed.threshold_floor_applied && escalated),
+            "threshold floor and escalation must be mutually exclusive for {path}"
+        );
+        if packed.threshold_floor_applied {
+            floored_paths += 1;
+        }
         context_loss_any = context_loss_any || packed.context_loss;
 
         let raw_tokens = tokenizer.count(&raw_source);
@@ -589,6 +611,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
             anchor_count: packed.anchor_count,
             effective_threshold_percentile: escalated.then_some(effective_threshold),
             context_loss_recovered: escalated.then_some(!packed.context_loss),
+            threshold_floor_applied: packed.threshold_floor_applied.then_some(true),
         });
     }
 
@@ -620,6 +643,11 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
     if escalated_paths > 0 {
         payload["threshold_escalated_files"] = json!(escalated_paths);
         payload["threshold_fallbacks"] = json!(PACK_THRESHOLD_FALLBACKS);
+    }
+    // CTXPACK-2003: likewise announced only when the floor engaged.
+    if floored_paths > 0 {
+        payload["threshold_floor_files"] = json!(floored_paths);
+        payload["threshold_floor_min_symbols"] = json!(MIN_THRESHOLD_PRE_SYMBOLS);
     }
     if schema_emitted {
         payload["schema_prefix"] = json!(STATIC_STREAM_SCHEMA_PREFIX);
@@ -3212,12 +3240,14 @@ mod pack_context_tests {
         assert_eq!(file["context_loss"], false);
         assert!(
             file.get("effective_threshold_percentile").is_none()
-                && file.get("context_loss_recovered").is_none(),
+                && file.get("context_loss_recovered").is_none()
+                && file.get("threshold_floor_applied").is_none(),
             "an unescalated file must not grow the reply: {file}"
         );
         assert!(
             unescalated.get("threshold_escalated_files").is_none()
-                && unescalated.get("threshold_fallbacks").is_none(),
+                && unescalated.get("threshold_fallbacks").is_none()
+                && unescalated.get("threshold_floor_files").is_none(),
             "an unescalated reply must not grow: {unescalated}"
         );
 
@@ -3236,6 +3266,193 @@ mod pack_context_tests {
         assert!(
             already_low.get("threshold_escalated_files").is_none(),
             "a request already at the floor must not escalate: {already_low}"
+        );
+    }
+
+    /// CTXPACK-2003: the named repro — the one file CTXPACK-1904's ladder could
+    /// not save, because a percentile cutoff on four symbols is coarse by
+    /// construction.
+    ///
+    /// Before the floor, `04_point.kt` came back at cutoff 40 with two symbols
+    /// (`module`, `class Point`), `context_loss: true`, and reduction 0.9091 —
+    /// honest, but useless: thresholding bought ~nothing and cost the file its
+    /// faithfulness.
+    #[test]
+    fn comprehend_skips_thresholding_below_the_symbol_floor_on_04_point_kt() {
+        let root = workspace_root();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+        let repro = root
+            .join("samples/hello/corpus/kotlin/04_point.kt")
+            .to_string_lossy()
+            .into_owned();
+
+        let packed = pack_context(base_request(
+            vec![repro],
+            "comprehend",
+            &cache,
+            "test-session-2003-repro",
+        ))
+        .expect("comprehend on the repro");
+        let file = &packed["files"][0];
+
+        // The repro is faithful again, and the structure the cutoff took is back.
+        assert_eq!(packed["context_loss"], false, "packed={packed}");
+        assert_eq!(file["context_loss"], false);
+        assert_eq!(
+            file["pre_threshold_symbols"], 4,
+            "the repro's shape changed; re-derive the floor before adjusting it: {file}"
+        );
+        assert_eq!(
+            file["retained_symbols"], file["pre_threshold_symbols"],
+            "a floored file keeps every symbol: {file}"
+        );
+        let body = file["body"].as_str().unwrap();
+        assert!(
+            body.contains("func length"),
+            "the marker `detect_context_loss` found missing must be back: {body}"
+        );
+
+        // Reduction still clears the STREAM-304 per-file target: skipping the
+        // cutoff on a four-symbol stream costs very little.
+        let reduction = file["reduction_ratio"].as_f64().unwrap();
+        assert!(
+            reduction >= symbotree_stream::TOKEN_REDUCTION_TARGET,
+            "floored reduction {reduction:.4} < {}: {file}",
+            symbotree_stream::TOKEN_REDUCTION_TARGET
+        );
+
+        // Reported when it applies — and only then.
+        assert_eq!(file["threshold_floor_applied"], true);
+        assert_eq!(packed["threshold_floor_files"], 1);
+        assert_eq!(
+            packed["threshold_floor_min_symbols"],
+            json!(MIN_THRESHOLD_PRE_SYMBOLS)
+        );
+        // The requested cutoff is still reported, so the reply stays auditable.
+        assert_eq!(
+            packed["threshold_percentile"].as_f64().unwrap(),
+            DEFAULT_PACK_THRESHOLD_PERCENTILE
+        );
+
+        // The floor and the CTXPACK-1904 ladder must not fight: a floored file is
+        // never thresholded, so it can never also be escalated.
+        assert!(
+            file.get("effective_threshold_percentile").is_none()
+                && file.get("context_loss_recovered").is_none(),
+            "a floored file must not also be escalated: {file}"
+        );
+        assert!(
+            packed.get("threshold_escalated_files").is_none(),
+            "a floored reply must not report an escalation: {packed}"
+        );
+    }
+
+    /// CTXPACK-2003: the floor and the CTXPACK-1904 ladder are mutually
+    /// exclusive over the whole polyglot corpus, not just the repro — and the
+    /// floor never costs a corpus file the STREAM-304 per-file target.
+    #[test]
+    fn threshold_floor_and_escalation_never_both_apply_across_the_corpus() {
+        let root = workspace_root();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+        let manifest = std::fs::read_to_string(root.join("samples/hello/corpus/MANIFEST.txt"))
+            .expect("polyglot corpus manifest");
+        let paths: Vec<String> = manifest
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .map(|rel| {
+                root.join("samples/hello/corpus")
+                    .join(rel)
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        assert!(paths.len() >= 100, "corpus too small: {}", paths.len());
+
+        let mut floored = 0usize;
+        let mut escalated = 0usize;
+        let mut escalated_below_target: Vec<(String, f64)> = Vec::new();
+        for path in paths {
+            let packed = pack_context(base_request(
+                vec![path.clone()],
+                "comprehend",
+                &cache,
+                "test-session-2003-corpus",
+            ))
+            .unwrap_or_else(|err| panic!("comprehend on {path} failed: {err}"));
+            let file = &packed["files"][0];
+            let is_floored = file["threshold_floor_applied"].as_bool().unwrap_or(false);
+            let is_escalated = file.get("effective_threshold_percentile").is_some();
+            assert!(
+                !(is_floored && is_escalated),
+                "{path} both tripped the floor and escalated: {file}"
+            );
+            if is_floored {
+                floored += 1;
+                let pre = file["pre_threshold_symbols"].as_u64().unwrap() as usize;
+                assert!(
+                    pre < MIN_THRESHOLD_PRE_SYMBOLS,
+                    "{path} was floored with {pre} symbols, at or above the floor"
+                );
+                assert_eq!(file["retained_symbols"], file["pre_threshold_symbols"]);
+                assert_eq!(
+                    file["context_loss"], false,
+                    "{path} floored but still lossy"
+                );
+            }
+            if is_escalated {
+                escalated += 1;
+                let pre = file["pre_threshold_symbols"].as_u64().unwrap() as usize;
+                assert!(
+                    pre >= MIN_THRESHOLD_PRE_SYMBOLS,
+                    "{path} escalated below the floor, so the two fixes are fighting"
+                );
+            }
+            let reduction = file["reduction_ratio"].as_f64().unwrap();
+            if is_escalated {
+                // CTXPACK-1904 trades reduction for faithfulness, and on a very
+                // small file that trade can cross the per-file target: measured,
+                // `cpp/04_struct.cpp` recovers at cutoff 40 at 0.6667. That is a
+                // pre-existing property of the ladder, not of this floor (the
+                // floor only ever touches streams below MIN_THRESHOLD_PRE_SYMBOLS,
+                // and this file has 10), so it is recorded rather than asserted
+                // away here.
+                if reduction < symbotree_stream::TOKEN_REDUCTION_TARGET {
+                    escalated_below_target.push((path.clone(), reduction));
+                }
+            } else {
+                assert!(
+                    reduction >= symbotree_stream::TOKEN_REDUCTION_TARGET,
+                    "{path} reduction {reduction:.4} < {}: {file}",
+                    symbotree_stream::TOKEN_REDUCTION_TARGET
+                );
+            }
+        }
+        assert!(floored > 0, "the corpus must exercise the floor");
+        assert!(escalated > 0, "the corpus must still exercise the ladder");
+        // The floor must not make the escalation ladder's known rough edge worse.
+        // Measured over the corpus: exactly four files recover at cutoff 40 below
+        // the per-file target (0.6667 – 0.7241). Every one has 7..=17
+        // pre-threshold symbols, so the floor never touches them — pinning the set
+        // by name means the floor cannot quietly add to it, and a future ticket
+        // that narrows the ladder's trade has a list to work from.
+        let mut names: Vec<&str> = escalated_below_target
+            .iter()
+            .map(|(path, _)| path.rsplit("corpus/").next().expect("corpus-relative path"))
+            .collect();
+        names.sort_unstable();
+        assert_eq!(
+            names,
+            [
+                "cpp/04_struct.cpp",
+                "java/06_Service.java",
+                "java/09_Lookup.java",
+                "kotlin/08_counter.kt",
+            ],
+            "escalation dropped a different set of corpus files below the per-file \
+             target than CTXPACK-2003 measured: {escalated_below_target:?}"
         );
     }
 
@@ -3758,6 +3975,14 @@ mod pack_context_tests {
             .collect();
         batch.sort();
 
+        // CTXPACK-2003 added a tool-facing reply field (`threshold_floor_*`), so
+        // the guard also drives a file that trips the floor through the dispatch
+        // point — a new reply field is exactly what this test exists to catch.
+        let floored = root
+            .join("samples/hello/corpus/kotlin/04_point.kt")
+            .to_string_lossy()
+            .into_owned();
+
         let calls: Vec<(&str, Value)> = vec![
             ("query_ast_node", json!({ "path": big, "cache": cache_arg })),
             (
@@ -3771,6 +3996,15 @@ mod pack_context_tests {
                     "mode": "comprehend",
                     "cache": cache_arg,
                     "session_id": "test-session-1905-guard",
+                }),
+            ),
+            (
+                "pack_context",
+                json!({
+                    "paths": [floored],
+                    "mode": "comprehend",
+                    "cache": cache_arg,
+                    "session_id": "test-session-2003-floor-guard",
                 }),
             ),
             ("list_heal_queue", json!({ "root": "." })),
