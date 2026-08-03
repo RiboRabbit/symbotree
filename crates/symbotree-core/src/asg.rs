@@ -216,6 +216,8 @@ fn display_language(language: Language) -> &'static str {
         Language::Python => "Python",
         Language::Rust => "Rust",
         Language::Javascript => "JavaScript",
+        Language::Typescript => "TypeScript",
+        Language::Tsx => "TSX",
         Language::Cpp => "C++",
         Language::Go => "Go",
         Language::Java => "Java",

@@ -27,8 +27,8 @@ mod rank;
 mod serialize;
 
 pub use anchor::{
-    is_memory_allocation_name, is_risk_check_name, SemanticAnchorKind, SemanticAnchorSet,
-    SEMANTIC_ANCHOR_SCORE,
+    is_memory_allocation_name, is_risk_check_name, is_type_contract_kind, SemanticAnchorKind,
+    SemanticAnchorSet, SEMANTIC_ANCHOR_SCORE,
 };
 pub use benchmark::{
     aggregate_suite, benchmark_cached_file, detect_context_loss, render_compact_stream_body,

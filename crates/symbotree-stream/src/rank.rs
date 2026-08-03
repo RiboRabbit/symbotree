@@ -432,7 +432,12 @@ pub fn rank_symbol_stream_with_asg(
     };
 
     let anchors = if options.exempt_semantic_anchors {
-        SemanticAnchorSet::discover(&stream.path, &stream.symbols, asg_edges)
+        SemanticAnchorSet::discover_in_language(
+            stream.language,
+            &stream.path,
+            &stream.symbols,
+            asg_edges,
+        )
     } else {
         SemanticAnchorSet::new()
     };

@@ -2619,6 +2619,523 @@ mod pack_context_tests {
         );
     }
 
+    /// CTXPACK-1901 fixture with repeated TypeScript structure.
+    ///
+    /// `alpha` / `beta` / `gamma` are structurally identical methods (so one
+    /// H_node covers all three), the two `LedgerRow` / `AuditRow` interfaces
+    /// repeat one shape, and `delta` is structurally unique. TS files are full
+    /// of exactly this kind of repetition, which is why the CTXPACK-1803
+    /// refusal contract matters most here.
+    const REPEATED_TS_FIXTURE: &str = concat!(
+        "export interface LedgerRow {\n  id: string;\n  amountMinor: number;\n}\n\n",
+        "export interface AuditRow {\n  id: string;\n  amountMinor: number;\n}\n\n",
+        "export class Ledger {\n",
+        "  alpha(value: number): number {\n    return value + 1;\n  }\n\n",
+        "  beta(value: number): number {\n    return value + 1;\n  }\n\n",
+        "  gamma(other: number): number {\n    return other + 1;\n  }\n\n",
+        "  delta(value: number): boolean {\n    if (value > 0) {\n      return true;\n    }\n    return false;\n  }\n",
+        "}\n",
+    );
+
+    /// CTXPACK-1901 packing-quality fixtures: module-scale TypeScript / TSX,
+    /// deliberately *not* added to the frozen 10-fixture STREAM-304 benchmark
+    /// suite (`samples/benchmark/`), which stays exactly as CTXPACK-1802
+    /// measured it.
+    const TS_QUALITY_FIXTURES: [(&str, &str); 2] = [
+        ("samples/typescript/ledger_service.ts", "typescript"),
+        ("samples/typescript/ledger_panel.tsx", "tsx"),
+    ];
+
+    /// CTXPACK-1901: `pack_context` comprehend must actually pay off on
+    /// TypeScript, not merely stop erroring — the STREAM-304 per-file target
+    /// with `context_loss == false`, and type shape retained.
+    #[test]
+    fn comprehend_meets_stream_304_target_on_typescript_and_tsx_fixtures() {
+        let root = workspace_root();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+        let paths: Vec<String> = TS_QUALITY_FIXTURES
+            .iter()
+            .map(|(rel, _)| root.join(rel).to_string_lossy().into_owned())
+            .collect();
+
+        let value = pack_context(base_request(
+            paths,
+            "comprehend",
+            &cache,
+            "test-session-1901-ts-quality",
+        ))
+        .expect("pack_context comprehend over the TS/TSX quality fixtures");
+
+        assert_eq!(value["ok"], true);
+        assert_eq!(value["context_loss"], false, "value={value}");
+        let files = value["files"].as_array().unwrap();
+        assert_eq!(files.len(), TS_QUALITY_FIXTURES.len());
+
+        for (file, (rel, expected_language)) in files.iter().zip(TS_QUALITY_FIXTURES) {
+            assert!(file["path"].as_str().unwrap().ends_with(rel));
+            assert_eq!(file["language"], expected_language, "wrong language: {rel}");
+            assert_eq!(file["context_loss"], false, "context loss on {rel}");
+            let ratio = file["reduction_ratio"].as_f64().unwrap();
+            assert!(
+                ratio >= 0.75,
+                "reduction_ratio {ratio} for {rel} below the STREAM-304 75% target"
+            );
+            let body = file["body"].as_str().unwrap();
+            assert!(!body.contains('{'), "raw syntax leaked for {rel}: {body}");
+            assert!(!body.contains("hash"), "hash leaked for {rel}: {body}");
+            // Declared type contracts are STREAM-303 anchors, so they survive
+            // thresholding by exemption rather than by luck.
+            assert!(
+                file["anchor_count"].as_u64().unwrap() >= 1,
+                "no STREAM-303 anchor retained for {rel}"
+            );
+        }
+
+        // Type shape has to reach the model: an agent that cannot see the
+        // interfaces / type aliases / enums cannot navigate a TS codebase.
+        let service_body = files[0]["body"].as_str().unwrap();
+        for retained in [
+            "class LedgerEntry",
+            "class RiskLimits",
+            "class Desk",
+            "class SettlementState",
+            "class Venue",
+            "decl Result",
+            "decl EntryFilter",
+            "decl ExposureByCurrency",
+        ] {
+            assert!(
+                service_body.contains(retained),
+                "`{retained}` dropped by thresholding: {service_body}"
+            );
+        }
+        let panel_body = files[1]["body"].as_str().unwrap();
+        for retained in [
+            "class Tone",
+            "class Row",
+            "class ColumnSpec",
+            "class TableProps",
+            "decl ViewState",
+            "decl Formatter",
+        ] {
+            assert!(
+                panel_body.contains(retained),
+                "`{retained}` dropped by thresholding: {panel_body}"
+            );
+        }
+    }
+
+    /// CTXPACK-1901: the whole TS corpus packs above the STREAM-304 target
+    /// with the language the extension implies.
+    ///
+    /// The PARSER-101 corpus fixtures are snippet-sized, and at the default
+    /// 80th-percentile cutoff a snippet of *any* language loses its last
+    /// control-flow marker and reports `context_loss: true` — which is exactly
+    /// what rule R4b tells a client to answer with a lower `threshold`. Both
+    /// halves of that are asserted here so the behavior is documented rather
+    /// than discovered.
+    #[test]
+    fn comprehend_packs_the_whole_typescript_corpus_and_honours_r4b() {
+        let root = workspace_root();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+
+        let mut paths: Vec<String> = Vec::new();
+        for (dir, ext) in [("typescript", "ts"), ("tsx", "tsx")] {
+            let mut found: Vec<String> =
+                std::fs::read_dir(root.join("samples/hello/corpus").join(dir))
+                    .expect("TS corpus directory")
+                    .filter_map(|entry| entry.ok().map(|e| e.path()))
+                    .filter(|p| p.extension().and_then(|e| e.to_str()) == Some(ext))
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .collect();
+            found.sort();
+            assert_eq!(found.len(), 10, "expected 10 {dir} corpus fixtures");
+            paths.append(&mut found);
+        }
+
+        let value = pack_context(base_request(
+            paths.clone(),
+            "comprehend",
+            &cache,
+            "test-session-1901-ts-corpus",
+        ))
+        .expect("pack_context comprehend over the TS/TSX corpus");
+        let files = value["files"].as_array().unwrap();
+        assert_eq!(files.len(), 20);
+        for file in files {
+            let path = file["path"].as_str().unwrap();
+            let expected_language = if path.ends_with(".tsx") {
+                "tsx"
+            } else {
+                "typescript"
+            };
+            assert_eq!(
+                file["language"], expected_language,
+                "wrong language for {path}"
+            );
+            let ratio = file["reduction_ratio"].as_f64().unwrap();
+            assert!(
+                ratio >= 0.75,
+                "reduction_ratio {ratio} for {path} below the STREAM-304 75% target"
+            );
+        }
+
+        // Type contracts survive even at snippet scale, because they are
+        // anchors: every corpus fixture that declares one keeps it.
+        let body_for = |suffix: &str| -> String {
+            files
+                .iter()
+                .find(|f| f["path"].as_str().unwrap().ends_with(suffix))
+                .unwrap_or_else(|| panic!("fixture {suffix} in the reply"))["body"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        };
+        let interfaces = body_for("typescript/02_interface.ts");
+        assert!(
+            interfaces.contains("class LedgerEntry") && interfaces.contains("class AuditedEntry"),
+            "interfaces dropped by thresholding: {interfaces}"
+        );
+        let aliases = body_for("typescript/07_type_alias.ts");
+        assert!(
+            aliases.contains("decl Result") && aliases.contains("decl Nullable"),
+            "type aliases dropped by thresholding: {aliases}"
+        );
+        let enums = body_for("typescript/04_enum.ts");
+        assert!(
+            enums.contains("class SettlementState") && enums.contains("class RetryBudget"),
+            "enums dropped by thresholding: {enums}"
+        );
+        let abstract_class = body_for("typescript/08_abstract_class.ts");
+        assert!(
+            abstract_class.contains("class Router"),
+            "abstract class dropped by thresholding: {abstract_class}"
+        );
+        let tsx_props = body_for("tsx/02_props_interface.tsx");
+        assert!(
+            tsx_props.contains("class BadgeProps"),
+            "TSX props interface dropped by thresholding: {tsx_props}"
+        );
+
+        // R4b: the snippet-scale context_loss is a threshold artifact shared by
+        // every language, and a lower cutoff clears it.
+        let mut relaxed = base_request(
+            paths.clone(),
+            "comprehend",
+            &cache,
+            "test-session-1901-ts-corpus-r4b",
+        );
+        relaxed.threshold = Some(40.0);
+        let relaxed = pack_context(relaxed).expect("re-pack at a lower threshold");
+        assert_eq!(
+            relaxed["context_loss"], false,
+            "R4b remedy must clear snippet-scale context loss: {relaxed}"
+        );
+        assert!(relaxed["reduction_ratio"].as_f64().unwrap() >= 0.75);
+
+        // Control: a JavaScript snippet of the same size behaves identically,
+        // so this is not a TypeScript regression.
+        let js_snippets: Vec<String> = ["01_greet.js", "05_async.js"]
+            .iter()
+            .map(|name| {
+                root.join("samples/hello/corpus/javascript")
+                    .join(name)
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        let js = pack_context(base_request(
+            js_snippets,
+            "comprehend",
+            &cache,
+            "test-session-1901-js-control",
+        ))
+        .expect("pack_context comprehend over JS snippets");
+        assert_eq!(
+            js["context_loss"], true,
+            "control: JS snippets trip the same threshold artifact: {js}"
+        );
+    }
+
+    /// CTXPACK-1901: every TypeScript extension `Language::from_path` claims
+    /// must actually pack in both modes, `.tsx` included.
+    #[test]
+    fn comprehend_and_edit_cover_every_typescript_extension() {
+        let root = workspace_root();
+        let dir = TempDir::new().unwrap();
+        let cache_dir = TempDir::new().unwrap();
+        let cache_path = cache_dir.path().join("cache.db");
+        let ts_source =
+            std::fs::read_to_string(root.join(TS_QUALITY_FIXTURES[0].0)).expect("TS fixture");
+        let tsx_source =
+            std::fs::read_to_string(root.join(TS_QUALITY_FIXTURES[1].0)).expect("TSX fixture");
+
+        for (name, expected_language) in [
+            ("service.ts", "typescript"),
+            ("loader.mts", "typescript"),
+            ("legacy.cts", "typescript"),
+            ("Panel.tsx", "tsx"),
+        ] {
+            let file = dir.path().join(name);
+            let source = if name.ends_with(".tsx") {
+                tsx_source.as_str()
+            } else {
+                ts_source.as_str()
+            };
+            std::fs::write(&file, source).unwrap();
+            let path = file.to_string_lossy().into_owned();
+
+            let comprehend = pack_context(base_request(
+                vec![path.clone()],
+                "comprehend",
+                &cache_path,
+                &format!("test-session-1901-ext-{name}"),
+            ))
+            .unwrap_or_else(|err| panic!("comprehend failed for {name}: {err}"));
+            assert_eq!(comprehend["files"][0]["language"], expected_language);
+            assert_eq!(comprehend["context_loss"], false, "{name}");
+            assert!(comprehend["files"][0]["reduction_ratio"].as_f64().unwrap() >= 0.75);
+
+            // `edit` on a declared function: verbatim, byte-exact bytes.
+            let (node_id, hash, start, end) = {
+                let (_language, _raw, parsed) = parse_source_file(&path).unwrap();
+                let mut cache = open_cache(Some(cache_path.to_str().unwrap())).unwrap();
+                cache.upsert_parse(&parsed).unwrap();
+                first_node_by_kind(&cache, &path, "function_declaration")
+            };
+            let edit = pack_context(edit_request(
+                &path,
+                &hash,
+                Some(node_id),
+                None,
+                Some(1),
+                &cache_path,
+                &format!("test-session-1901-edit-{name}"),
+            ))
+            .unwrap_or_else(|err| panic!("edit failed for {name}: {err}"));
+            assert_eq!(edit["bytes"].as_str().unwrap(), &source[start..end]);
+            assert_eq!(edit["context_loss"], false);
+        }
+    }
+
+    /// CTXPACK-1901: the CTXPACK-1803 edit-mode contract (ambiguity refusal,
+    /// `node_id` disambiguation, echoed identity, byte-exactness) must hold on
+    /// TypeScript, where repeated structure is the norm.
+    #[test]
+    fn edit_mode_keeps_the_1803_contract_on_repeated_typescript_structure() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("ledger.ts");
+        std::fs::write(&file, REPEATED_TS_FIXTURE).unwrap();
+        let path = file.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache_path = cache_dir.path().join("cache.db");
+
+        let (_language, raw_source, parsed) = parse_source_file(&path).unwrap();
+        let (nodes, root_hash) = {
+            let mut cache = open_cache(Some(cache_path.to_str().unwrap())).unwrap();
+            cache.upsert_parse(&parsed).unwrap();
+            let nodes = all_cached_nodes(&cache, &path);
+            let root_hash = cache.root_hash(&path).unwrap().unwrap().0;
+            (nodes, root_hash)
+        };
+        let method = |name: &str| -> CachedNode {
+            nodes
+                .iter()
+                .find(|node| {
+                    node.kind == "method_definition"
+                        && raw_source[node.start_byte..node.end_byte].starts_with(name)
+                })
+                .cloned()
+                .unwrap_or_else(|| panic!("fixture method `{name}` cached"))
+        };
+        let alpha = method("alpha");
+        let beta = method("beta");
+        let gamma = method("gamma");
+        let delta = method("delta");
+
+        // The premise: TS structural twins share one H_node.
+        assert_eq!(alpha.hash, beta.hash);
+        assert_eq!(alpha.hash, gamma.hash);
+        assert_ne!(alpha.content_hash, gamma.content_hash);
+        assert_ne!(alpha.hash, delta.hash);
+
+        // 1. Ambiguous hash is refused with its candidate spans, never bytes.
+        let refused = pack_context(edit_request(
+            &path,
+            &alpha.hash.0,
+            None,
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-1901-ts-ambiguous",
+        ));
+        let message = match refused {
+            Err(PlatformError::Message(message)) => message,
+            other => panic!("ambiguous TS H_node must be refused, got {other:?}"),
+        };
+        assert!(message.contains("ambiguous"), "message={message}");
+        assert!(message.contains("node_id"), "message={message}");
+        for candidate in [&alpha, &beta, &gamma] {
+            assert!(
+                message.contains(&candidate.node_id.to_string())
+                    && message.contains(candidate.content_hash.as_str()),
+                "refusal must name candidate {}: {message}",
+                candidate.node_id
+            );
+        }
+        assert!(
+            !message.contains("return value + 1"),
+            "a refusal must never carry bytes: {message}"
+        );
+
+        // 2. `node_id` names exactly one span; the reply echoes its identity.
+        for expected in [&alpha, &beta] {
+            let edit = pack_context(edit_request(
+                &path,
+                &expected.hash.0,
+                Some(expected.node_id),
+                None,
+                Some(1),
+                &cache_path,
+                &format!("test-session-1901-ts-node-{}", expected.node_id),
+            ))
+            .expect("node_id disambiguates the TS edit target");
+            assert_eq!(edit["node_id"].as_u64().unwrap(), expected.node_id);
+            assert_eq!(edit["content_hash"], expected.content_hash.0);
+            assert_eq!(edit["hash_match_count"], 3);
+            assert_eq!(
+                edit["bytes"].as_str().unwrap(),
+                &raw_source[expected.start_byte..expected.end_byte],
+                "TS edit mode must stay byte-exact for the named node"
+            );
+            assert!(!edit["neighborhood"].as_str().unwrap().is_empty());
+        }
+
+        // 3. Repeated interfaces are ambiguous too, and resolve by node_id.
+        let interfaces: Vec<CachedNode> = nodes
+            .iter()
+            .filter(|node| node.kind == "interface_declaration")
+            .cloned()
+            .collect();
+        assert_eq!(interfaces.len(), 2, "fixture repeats one interface shape");
+        assert_eq!(interfaces[0].hash, interfaces[1].hash);
+        assert!(pack_context(edit_request(
+            &path,
+            &interfaces[0].hash.0,
+            None,
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-1901-ts-interface-ambiguous",
+        ))
+        .is_err());
+        let named_interface = pack_context(edit_request(
+            &path,
+            &interfaces[1].hash.0,
+            Some(interfaces[1].node_id),
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-1901-ts-interface-named",
+        ))
+        .expect("node_id resolves the repeated interface");
+        assert_eq!(
+            named_interface["bytes"].as_str().unwrap(),
+            &raw_source[interfaces[1].start_byte..interfaces[1].end_byte]
+        );
+
+        // 4. A unique hash still resolves bare, and the whole-file / multi-file
+        //    refusals are unchanged for TS.
+        let unique = pack_context(edit_request(
+            &path,
+            &delta.hash.0,
+            None,
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-1901-ts-unique",
+        ))
+        .expect("a unique TS hash resolves without disambiguators");
+        assert_eq!(unique["hash_match_count"], 1);
+        assert_eq!(
+            unique["bytes"].as_str().unwrap(),
+            &raw_source[delta.start_byte..delta.end_byte]
+        );
+        assert!(pack_context(edit_request(
+            &path,
+            &root_hash,
+            None,
+            None,
+            None,
+            &cache_path,
+            "test-session-1901-ts-whole-file",
+        ))
+        .is_err());
+    }
+
+    /// CTXPACK-1901: CACHE-203 masking applies to `.ts` exactly as it does to
+    /// the languages that shipped with CTXPACK-1801 — in both modes.
+    #[test]
+    fn secret_masking_survives_typescript_comprehend_and_edit() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("config.ts");
+        std::fs::write(
+            &file,
+            "export interface Credentials {\n  awsAccessKeyId: string;\n}\n\n\
+             export const CREDENTIALS: Credentials = {\n  \
+             awsAccessKeyId: \"AKIAIOSFODNN7EXAMPLE\",\n};\n\n\
+             export function loadKey(): string {\n  \
+             if (CREDENTIALS.awsAccessKeyId.length === 0) {\n    \
+             return \"\";\n  }\n  return CREDENTIALS.awsAccessKeyId;\n}\n",
+        )
+        .unwrap();
+        let path = file.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache_path = cache_dir.path().join("cache.db");
+
+        let comprehend = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache_path,
+            "test-session-1901-ts-mask-comprehend",
+        ))
+        .expect("comprehend on a leaky TS fixture");
+        assert!(
+            !comprehend.to_string().contains("AKIAIOSFODNN7EXAMPLE"),
+            "plaintext credential leaked into a TS comprehend payload: {comprehend}"
+        );
+
+        let (_language, raw_source, parsed) = parse_source_file(&path).unwrap();
+        let masked_text = mask_source(&raw_source).text;
+        assert!(
+            masked_text.contains("#CRED_"),
+            "TS fixture must actually get masked: {masked_text}"
+        );
+        let (node_id, hash, _start, _end) = {
+            let mut cache = open_cache(Some(cache_path.to_str().unwrap())).unwrap();
+            cache.upsert_parse(&parsed).unwrap();
+            find_smallest_node_containing_mask(&cache, &path, &masked_text)
+        };
+        let edit = pack_context(edit_request(
+            &path,
+            &hash,
+            Some(node_id),
+            None,
+            Some(2),
+            &cache_path,
+            "test-session-1901-ts-mask-edit",
+        ))
+        .expect("edit on the masked TS credential span");
+        let payload = edit.to_string();
+        assert!(
+            !payload.contains("AKIAIOSFODNN7EXAMPLE"),
+            "plaintext credential leaked into a TS edit payload: {payload}"
+        );
+        assert!(edit["bytes"].as_str().unwrap().contains("#CRED_"));
+    }
+
     #[test]
     fn response_budget_clamp_marks_oversized_replies_and_passes_small_ones_through() {
         let small = json!({ "ok": true, "tool": "query_ast_node", "value": 1 });

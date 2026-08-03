@@ -10,6 +10,8 @@
 //! - Memory-allocation call / function sites
 //! - Risk-check call / function sites
 //! - Explicit STREAM-301 `IntentOp::Anchor` markers attached from ASG edges
+//! - TypeScript/TSX type contracts (CTXPACK-1901): `interface` / `type` /
+//!   `enum` declarations, which carry the shape every caller must honour
 
 use crate::classify::IntentOp;
 use crate::serialize::StreamSymbol;
@@ -35,6 +37,8 @@ pub enum SemanticAnchorKind {
     RiskCheck,
     /// Synthetic STREAM-301 ASG `Anchor` marker already present in the stream.
     AsgMarker,
+    /// TypeScript/TSX declared type contract (`interface`, `type`, `enum`).
+    TypeContract,
 }
 
 impl SemanticAnchorKind {
@@ -44,8 +48,38 @@ impl SemanticAnchorKind {
             Self::MemoryAllocation => "memory_allocation",
             Self::RiskCheck => "risk_check",
             Self::AsgMarker => "asg_marker",
+            Self::TypeContract => "type_contract",
         }
     }
+}
+
+/// CTXPACK-1901: TypeScript/TSX kinds that declare a type contract rather than
+/// executable code.
+///
+/// These nodes are structurally isolated — nothing calls an `interface`, so
+/// PageRank gives them no inbound call mass and aggressive STREAM-302
+/// thresholding can delete them even though every consumer of the file depends
+/// on their shape. That is the same failure mode STREAM-303 already exempts
+/// cross-language pointers from, so they get the same treatment.
+pub fn is_type_contract_kind(kind: &str) -> bool {
+    matches!(
+        kind,
+        "interface_declaration"
+            | "type_alias_declaration"
+            | "enum_declaration"
+            | "abstract_class_declaration"
+            | "ambient_declaration"
+    )
+}
+
+/// True for the languages whose declared type contracts are anchored.
+///
+/// Deliberately scoped to TypeScript/TSX: `interface_declaration` and
+/// `enum_declaration` also exist in Java, and anchoring them there would
+/// change already-measured STREAM-304 numbers for a language this ticket does
+/// not cover.
+fn anchors_type_contracts(language: Language) -> bool {
+    matches!(language, Language::Typescript | Language::Tsx)
 }
 
 /// Set of node ids that must bypass STREAM-302 truncation for `path`.
@@ -95,7 +129,22 @@ impl SemanticAnchorSet {
 
     /// Discover Semantic Anchors for one file from its STREAM-301 symbols and
     /// the (optional) PARSER-104 ASG edge table.
+    ///
+    /// Language-agnostic entry point: equivalent to
+    /// [`Self::discover_in_language`] with [`Language::Unknown`], so no
+    /// language-scoped anchor rule applies.
     pub fn discover(path: &str, symbols: &[StreamSymbol], asg_edges: &[CachedAsgEdge]) -> Self {
+        Self::discover_in_language(Language::Unknown, path, symbols, asg_edges)
+    }
+
+    /// [`Self::discover`] plus the anchor rules that only hold for a specific
+    /// language — currently the CTXPACK-1901 TypeScript/TSX type contracts.
+    pub fn discover_in_language(
+        language: Language,
+        path: &str,
+        symbols: &[StreamSymbol],
+        asg_edges: &[CachedAsgEdge],
+    ) -> Self {
         let mut set = Self::new();
 
         // 1. Cross-language ASG endpoints scoped to this file.
@@ -136,6 +185,11 @@ impl SemanticAnchorSet {
             // callees that ride on Call markers without a clean identifier leaf.
             if symbol.op == IntentOp::Call && is_memory_allocation_name(name) {
                 set.insert(symbol.node_id, SemanticAnchorKind::MemoryAllocation);
+            }
+
+            // 3. Declared type contracts (CTXPACK-1901).
+            if anchors_type_contracts(language) && is_type_contract_kind(&symbol.kind) {
+                set.insert(symbol.node_id, SemanticAnchorKind::TypeContract);
             }
         }
 
@@ -236,5 +290,71 @@ mod tests {
         assert_eq!(go.kind_of(10), Some(SemanticAnchorKind::CrossLanguage));
         assert_eq!(cpp.kind_of(20), Some(SemanticAnchorKind::CrossLanguage));
         assert!(SemanticAnchorSet::discover("other.rs", &[], &edges).is_empty());
+    }
+
+    fn type_symbol(node_id: u64, kind: &str, name: &str) -> StreamSymbol {
+        StreamSymbol {
+            op: crate::classify::classify_kind(kind).expect("classified kind"),
+            kind: kind.to_string(),
+            node_id,
+            depth: 1,
+            named: true,
+            name: Some(name.to_string()),
+            hash: None,
+        }
+    }
+
+    /// CTXPACK-1901: TypeScript type contracts are anchored, and only for the
+    /// TypeScript grammars — Java also spells `interface_declaration` /
+    /// `enum_declaration`, and anchoring those would move already-measured
+    /// STREAM-304 numbers for a language this ticket does not cover.
+    #[test]
+    fn typescript_type_contracts_are_anchored_and_scoped_to_typescript() {
+        let symbols = [
+            type_symbol(1, "interface_declaration", "LedgerEntry"),
+            type_symbol(2, "type_alias_declaration", "Result"),
+            type_symbol(3, "enum_declaration", "SettlementState"),
+            type_symbol(4, "abstract_class_declaration", "BaseDesk"),
+            type_symbol(5, "class_declaration", "PrimaryDesk"),
+        ];
+
+        for language in [Language::Typescript, Language::Tsx] {
+            let set = SemanticAnchorSet::discover_in_language(language, "svc.ts", &symbols, &[]);
+            for node_id in 1..=4 {
+                assert_eq!(
+                    set.kind_of(node_id),
+                    Some(SemanticAnchorKind::TypeContract),
+                    "node {node_id} must anchor for {}",
+                    language.as_str()
+                );
+            }
+            // A plain class is ordinary code and stays droppable.
+            assert!(!set.contains(5));
+        }
+
+        for language in [Language::Java, Language::Javascript, Language::Unknown] {
+            assert!(
+                SemanticAnchorSet::discover_in_language(language, "Svc.java", &symbols, &[])
+                    .is_empty(),
+                "type-contract anchoring must not leak into {}",
+                language.as_str()
+            );
+        }
+        assert!(SemanticAnchorSet::discover("Svc.java", &symbols, &[]).is_empty());
+    }
+
+    #[test]
+    fn type_contract_kinds_cover_the_typescript_declaration_forms() {
+        for kind in [
+            "interface_declaration",
+            "type_alias_declaration",
+            "enum_declaration",
+            "abstract_class_declaration",
+            "ambient_declaration",
+        ] {
+            assert!(is_type_contract_kind(kind), "{kind} must be a contract");
+        }
+        assert!(!is_type_contract_kind("class_declaration"));
+        assert!(!is_type_contract_kind("function_declaration"));
     }
 }

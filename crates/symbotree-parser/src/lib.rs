@@ -80,6 +80,8 @@ fn language_grammar(language: Language) -> Result<tree_sitter::Language> {
         Language::Python => Ok(tree_sitter_python::LANGUAGE.into()),
         Language::Rust => Ok(tree_sitter_rust::LANGUAGE.into()),
         Language::Javascript => Ok(tree_sitter_javascript::LANGUAGE.into()),
+        Language::Typescript => Ok(tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()),
+        Language::Tsx => Ok(tree_sitter_typescript::LANGUAGE_TSX.into()),
         Language::Cpp => Ok(tree_sitter_cpp::LANGUAGE.into()),
         Language::Go => Ok(tree_sitter_go::LANGUAGE.into()),
         Language::Java => Ok(tree_sitter_java::LANGUAGE.into()),

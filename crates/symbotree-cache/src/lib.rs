@@ -1595,6 +1595,8 @@ fn language_from_cached(lang: &str) -> Language {
         "python" => Language::Python,
         "rust" => Language::Rust,
         "javascript" => Language::Javascript,
+        "typescript" => Language::Typescript,
+        "tsx" => Language::Tsx,
         "cpp" => Language::Cpp,
         "go" => Language::Go,
         "java" => Language::Java,

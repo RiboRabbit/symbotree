@@ -99,6 +99,13 @@ pub fn classify_kind(kind: &str) -> Option<IntentOp> {
         | "function_declaration"
         | "method_declaration"
         | "method_definition"
+        // TypeScript declares callables without bodies in interfaces, abstract
+        // classes and `.d.ts` ambient blocks; those signatures *are* the API
+        // surface, so they must reach the stream as functions.
+        | "method_signature"
+        | "function_signature"
+        | "abstract_method_signature"
+        | "construct_signature"
         | "constructor_declaration"
         | "destructor_declaration"
         | "arrow_function"
@@ -158,6 +165,13 @@ pub fn classify_kind(kind: &str) -> Option<IntentOp> {
         | "let_statement"
         | "field_declaration"
         | "property_declaration"
+        // TypeScript interface / type-literal members and `.d.ts` ambient
+        // blocks: the declared shape a caller has to honour.
+        | "property_signature"
+        | "index_signature"
+        | "public_field_definition"
+        | "ambient_declaration"
+        | "internal_module"
         | "type_alias_declaration"
         | "type_item"
         | "using_declaration"
@@ -192,6 +206,7 @@ pub fn classify_kind(kind: &str) -> Option<IntentOp> {
         | "enum_item"
         | "enum_declaration"
         | "interface_declaration"
+        | "abstract_class_declaration"
         | "trait_item"
         | "impl_item"
         | "object_declaration"
@@ -246,5 +261,33 @@ mod tests {
         assert_eq!(classify_kind("return_statement"), Some(IntentOp::Return));
         assert_eq!(classify_kind("call_expression"), Some(IntentOp::Call));
         assert_eq!(classify_kind("#MACRO"), Some(IntentOp::Macro));
+    }
+
+    /// CTXPACK-1901: TypeScript inherits the JavaScript kinds for free, but a
+    /// TS agent that cannot see type shape cannot navigate the code, so the
+    /// TS-only declaration kinds must classify too.
+    #[test]
+    fn classifies_typescript_declarations() {
+        assert_eq!(
+            classify_kind("interface_declaration"),
+            Some(IntentOp::Class)
+        );
+        assert_eq!(
+            classify_kind("abstract_class_declaration"),
+            Some(IntentOp::Class)
+        );
+        assert_eq!(classify_kind("enum_declaration"), Some(IntentOp::Class));
+        assert_eq!(
+            classify_kind("type_alias_declaration"),
+            Some(IntentOp::Decl)
+        );
+        assert_eq!(classify_kind("property_signature"), Some(IntentOp::Decl));
+        assert_eq!(classify_kind("ambient_declaration"), Some(IntentOp::Decl));
+        assert_eq!(classify_kind("method_signature"), Some(IntentOp::Func));
+        assert_eq!(classify_kind("function_signature"), Some(IntentOp::Func));
+        assert_eq!(
+            classify_kind("abstract_method_signature"),
+            Some(IntentOp::Func)
+        );
     }
 }

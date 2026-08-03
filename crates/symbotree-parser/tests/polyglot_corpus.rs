@@ -23,7 +23,13 @@ fn expected_root_kind(language: Language) -> &'static str {
     match language {
         Language::Python => "module",
         Language::Rust | Language::Go | Language::Kotlin => "source_file",
-        Language::Javascript | Language::Java | Language::Sql => "program",
+        // tree-sitter-typescript keeps the JavaScript root rule for both the
+        // TypeScript and TSX grammars.
+        Language::Javascript
+        | Language::Typescript
+        | Language::Tsx
+        | Language::Java
+        | Language::Sql => "program",
         Language::Cpp => "translation_unit",
         Language::Xml => "document",
         Language::Unknown => "unknown",
@@ -189,6 +195,8 @@ fn polyglot_corpus_has_ten_files_per_target_language() {
         Language::Xml,
         Language::Sql,
         Language::Javascript,
+        Language::Typescript,
+        Language::Tsx,
     ];
     for language in required {
         let (_, files) = by_lang

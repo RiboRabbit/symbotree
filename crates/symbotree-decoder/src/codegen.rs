@@ -48,6 +48,13 @@ pub fn is_allowed_surgery_kind(kind: &str) -> bool {
 ///
 /// `original_span` is the excised text (used only to preserve call signatures
 /// when the template needs a drop-in function replacement).
+///
+/// Languages without a template for the requested kind — including
+/// TypeScript/TSX, which CTXPACK-1901 added for *reading* only — return
+/// [`CodegenError::UnsupportedLanguage`] rather than borrowing another
+/// language's fragment. Emitting a JavaScript body into a `.ts` span would
+/// violate DECODER-502 strict outside-span fidelity in the one place it is
+/// hardest to notice, so the refusal is the deliberate behavior.
 pub fn emit_replacement(
     language: Language,
     replacement_kind: &str,
