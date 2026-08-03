@@ -2799,3 +2799,92 @@ phases:
           AUTONOMY-1501..1506 + CLOUD-1601..1606 + SELFOPT-1701..1706 +
           CTXPACK-1801..1804 + CTXPACK-1901..1903 invariants preserved.
         depends_on: [CTXPACK-1801, CTXPACK-1901]
+      - id: CTXPACK-1905
+        title: Bug — run_sast_scan replies outgrow the budget in two directions
+        epic: CTXPACK-1900
+        priority: 74
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-1905-sast-scan-reply-bound.md,
+            crates/symbotree-daemon/src/platform.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Fixed CTXPACK-1905, found by probing for further instances of the
+          CTXPACK-1903 defect class rather than by reading code — the readiness
+          question "is that bug a one-off?" answered live over MCP. It is not:
+          run_sast_scan built one result row per requested path with no cap, and
+          each row embedded two unbounded node-id arrays, so its reply grew in
+          TWO independent directions — batch width (one row per path) and edit
+          depth (changed_node_ids / invalidated_node_ids scale with how much of a
+          file changed, independently of the batch). Both crossed the fixed 8000
+          token DEFAULT_RESPONSE_BUDGET_TOKENS clamp, and past it the clamp
+          replaces the payload with a clamped:true preview, so a scan reported
+          nothing about any file. run_sast_scan is on the public Cloud Run
+          autonomy-edge allowlist, so this was reachable from the public endpoint
+          too. Measured live at the default budget before the fix: 40 repo .rs
+          files 3333 tokens ok, 99 files 10487 CLAMPED, 120 mid-size files
+          CLAMPED, 60 mid-size files rescanned with edits 8284 CLAMPED, and — the
+          telling one — a SINGLE 3000-line file rescanned after a wide edit cost
+          3198 tokens for one row (499 changed_node_ids, 1036
+          invalidated_node_ids), so batch width alone did not explain it and
+          roughly three such files would clamp a three-path scan. Root cause is
+          the CTXPACK-1903 shape in a different handler: an MCP reply is a
+          BUDGETED surface and this one was assembled with unbounded Vec pushes;
+          the CACHE-202 diff APIs are correct and untouched, only the transport
+          was wrong. Fix: bound both directions with caps sized by measurement,
+          not taste — the dimensions MULTIPLY, so 50 rows at 64 ids measured
+          17946 tokens and 50 rows at 16 ids still measured 8343 (over budget),
+          while MAX_SCAN_RESULTS_REPORTED = 30 at MAX_SCAN_NODE_IDS_REPORTED = 16
+          lands near 5000 and leaves headroom for a caller passing a smaller
+          budget_tokens. The aggregates (scanned, changed_files, failures) are
+          computed over EVERY path regardless, so a bounded reply narrows the
+          detail and never the finding; exact counts survive in full beside the
+          sampled arrays (changed_subtrees, changed_node_count, and a new
+          invalidated_node_count) and a row whose arrays were cut says so
+          (changed_node_ids_truncated / invalidated_node_ids_truncated /
+          changed_node_ids_total). returned_result_count / results_truncated
+          mirror the CTXPACK-1903 index fields, and a truncated reply carries
+          result_limit, node_id_limit and a narrow_with hint. Which rows survive
+          is chosen, not arbitrary: failed and changed rows are kept ahead of
+          unchanged ones ("nothing happened here" is the row a caller can most
+          afford to lose, a parse failure the one it can least afford to) with
+          input order preserved among survivors. The ids-versus-rows trade was
+          decided by which finding is primary — for a differential scan it is
+          WHICH FILES changed, and the counts are exact regardless, so the ids
+          are an orientation sample and the narrow_with hint says exactly that
+          instead of promising a drill-down the tool does not offer.
+          Verified live at the default budget after the fix: 120 files first scan
+          2663 tokens unclamped (scanned 120, changed 120, returned 30,
+          truncated), 120 files rescanned all-changed 5093 unclamped, 99 repo .rs
+          files 2785 unclamped, and the widely-edited single file down from 3198
+          to 300 tokens while keeping changed_node_count 7058 /
+          invalidated_node_count 1139 exact. Also closes the guard that both
+          bounded-reply bugs were missing: they were invisible because the unit
+          tests called the handlers directly and never crossed dispatch_tool
+          where the clamp lives, so
+          read_only_tool_replies_survive_the_dispatch_point_on_realistic_input
+          now drives the read-only tools THROUGH the dispatch point on realistic
+          workspace input (the largest first-party file, a whole crate of
+          sources) and fails naming the handler to bound if any reply comes back
+          clamped. Reuse only: no tool-schema change, no agent-rules change, no
+          CACHE-202 diff API change, no STREAM-301..304 / tokenizer change, so
+          docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json is
+          byte-identical (session_reduction_ratio 0.4961, break_even_turn 3).
+          Public Cloud Run autonomy-edge tool list byte-for-byte unchanged —
+          run_sast_scan stays on it, now with a bounded reply — and pack_context
+          stays absent from the edge; never SYMBOTREE_ALLOW_TOOLS=all; no
+          plaintext tokens in repo or PR; Z3/BMC/decoder gates and
+          heal/promote/release surfaces untouched. LangGraph
+          pack_context_validate dispatch_and_budget_clamp chunk extended with the
+          scan-reply bound plus the dispatch-point guard test. Catalog: phase 10
+          / CTXPACK-1900 remains complete with no pending tickets (next-open
+          none). Prior EPIC-000 + AUTONOMY-1501..1506 + CLOUD-1601..1606 +
+          SELFOPT-1701..1706 + CTXPACK-1801..1804 + CTXPACK-1901..1904
+          invariants preserved.
+        depends_on: [CTXPACK-1801, CTXPACK-1903]

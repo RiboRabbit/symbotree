@@ -112,6 +112,14 @@ def test_dispatch_and_budget_clamp_ok():
     assert required["escalation_is_reported"] is True
     assert required["escalation_only_when_it_happened"] is True
     assert required["escalation_test_present"] is True
+    # CTXPACK-1905: the same defect class in run_sast_scan, bounded in both
+    # directions without changing the verdict, plus the dispatch-point guard.
+    assert required["scan_results_bounded"] is True
+    assert required["scan_node_ids_bounded"] is True
+    assert required["scan_aggregates_cover_every_path"] is True
+    assert required["scan_truncation_reported"] is True
+    assert required["scan_budget_test_present"] is True
+    assert required["dispatch_point_guard_present"] is True
 
 
 def test_edit_mode_resolution_contract_ok():

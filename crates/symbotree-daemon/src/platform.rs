@@ -969,6 +969,58 @@ fn query_narrowing_hints() -> Value {
     ])
 }
 
+/// CTXPACK-1905: how many per-file rows a `run_sast_scan` reply carries.
+///
+/// The reply used to hold one row per requested path with no bound, so its size
+/// scaled with the batch: 60 mid-size files with pending edits measured 8,284
+/// `approx_cl100k` tokens and lost the whole payload to the
+/// [`DEFAULT_RESPONSE_BUDGET_TOKENS`] clamp, and a first scan of ~100 files did
+/// the same. Aggregates (`scanned`, `changed_files`, `failures`) are computed
+/// over *every* path regardless, so bounding the rows never changes the verdict —
+/// only how much detail travels with it.
+///
+/// Sized by measurement rather than by taste: a fully-changed row costs ~165
+/// tokens at [`MAX_SCAN_NODE_IDS_REPORTED`] ids per array, so 50 rows measured
+/// 8,343 tokens — still over budget — while 30 lands near 5,000 and leaves the
+/// headroom a caller needs when it passes a smaller `budget_tokens` of its own.
+const MAX_SCAN_RESULTS_REPORTED: usize = 30;
+
+/// CTXPACK-1905: how many node ids one scan row lists per array.
+///
+/// `changed_node_ids` / `invalidated_node_ids` scale with the size of the *edit*,
+/// not the size of the batch: one heavily edited 3,000-line file reported 499
+/// changed and 1,036 invalidated ids — 3,198 tokens for a single row. The two
+/// dimensions also multiply, so this cap is deliberately tight: at
+/// [`MAX_SCAN_RESULTS_REPORTED`] rows, 64 ids per array measured 17,946 tokens,
+/// still more than twice the budget.
+///
+/// Which finding is primary decides the trade: for a differential scan it is
+/// *which files changed*, and the exact counts (`changed_subtrees`,
+/// `changed_node_count`, `invalidated_node_count`) are reported in full
+/// regardless. The ids are a sample for orientation; `query_ast_node` and
+/// `pack_context` are the surfaces that address individual spans.
+const MAX_SCAN_NODE_IDS_REPORTED: usize = 16;
+
+/// Hints returned with a truncated `run_sast_scan` reply.
+fn scan_narrowing_hints() -> Value {
+    json!([
+        "paths: scan fewer files per call (aggregates already cover the batch)",
+        "structural: compare H_node shape only, ignoring token-text changes",
+        "node ids are a bounded sample; the *_count fields are exact",
+        "query_ast_node / pack_context: address the changed spans of one file",
+    ])
+}
+
+/// Truncate a node-id list to [`MAX_SCAN_NODE_IDS_REPORTED`], reporting whether
+/// it was cut. Returns `(sample, total, truncated)`.
+fn sample_node_ids(ids: Vec<u64>) -> (Vec<u64>, usize, bool) {
+    let total = ids.len();
+    let truncated = total > MAX_SCAN_NODE_IDS_REPORTED;
+    let mut sample = ids;
+    sample.truncate(MAX_SCAN_NODE_IDS_REPORTED);
+    (sample, total, truncated)
+}
+
 fn resolve_cache_path(explicit: Option<&str>) -> PathBuf {
     if let Some(path) = explicit {
         return PathBuf::from(path);
@@ -1351,9 +1403,16 @@ pub fn run_sast_scan(req: RunSastScanRequest) -> Result<Value, PlatformError> {
         HashMode::Content
     };
 
-    let mut results = Vec::new();
+    /// One scan row plus the flag that decides whether a bounded reply keeps it.
+    struct ScanRow {
+        changed: bool,
+        row: Value,
+    }
+
+    let mut results: Vec<ScanRow> = Vec::new();
     let mut changed_files = 0usize;
     let mut failures = 0usize;
+    let mut node_ids_truncated = false;
 
     for (path, result) in paths.iter().zip(parsed_batch) {
         match result {
@@ -1370,31 +1429,84 @@ pub fn run_sast_scan(req: RunSastScanRequest) -> Result<Value, PlatformError> {
                         .upsert_parse(&parsed)
                         .map_err(|err| PlatformError::msg(err.to_string()))?;
                 }
-                results.push(json!({
+                // CTXPACK-1905: the id arrays scale with the size of the edit,
+                // so they travel as a bounded sample beside their full counts.
+                let (changed_ids, changed_ids_total, changed_ids_truncated) =
+                    sample_node_ids(diff.changed_node_ids());
+                let (invalidated_ids, invalidated_ids_total, invalidated_ids_truncated) =
+                    sample_node_ids(diff.invalidated_node_ids.clone());
+                let mut row = json!({
                     "path": path,
                     "ok": true,
                     "changed": changed,
                     "was_cached": diff.was_cached,
                     "changed_subtrees": diff.changes.len(),
-                    "changed_node_ids": diff.changed_node_ids(),
+                    "changed_node_ids": changed_ids,
                     "changed_node_count": diff.changed_node_count(),
                     "root_hash": diff.current_root_hash,
                     "cached_root_hash": diff.cached_root_hash,
-                    "invalidated_node_ids": diff.invalidated_node_ids,
-                }));
+                    "invalidated_node_ids": invalidated_ids,
+                    "invalidated_node_count": invalidated_ids_total,
+                });
+                if changed_ids_truncated {
+                    row["changed_node_ids_truncated"] = json!(true);
+                    row["changed_node_ids_total"] = json!(changed_ids_total);
+                }
+                if invalidated_ids_truncated {
+                    row["invalidated_node_ids_truncated"] = json!(true);
+                }
+                node_ids_truncated =
+                    node_ids_truncated || changed_ids_truncated || invalidated_ids_truncated;
+                results.push(ScanRow { changed, row });
             }
             Err(err) => {
                 failures += 1;
-                results.push(json!({
-                    "path": path,
-                    "ok": false,
-                    "error": err.to_string(),
-                }));
+                results.push(ScanRow {
+                    // A failure is the most interesting row there is, so it is
+                    // never the first thing a bounded reply drops.
+                    changed: true,
+                    row: json!({
+                        "path": path,
+                        "ok": false,
+                        "error": err.to_string(),
+                    }),
+                });
             }
         }
     }
 
-    Ok(json!({
+    // CTXPACK-1905: bound the rows too. Aggregates above already cover every
+    // path, so dropping rows narrows the detail, never the verdict. Unchanged
+    // files go first, since "nothing happened here" is the row a caller can
+    // most afford to lose; input order is preserved within what survives.
+    let result_total = results.len();
+    let results_truncated = result_total > MAX_SCAN_RESULTS_REPORTED;
+    let rows: Vec<Value> = if results_truncated {
+        let mut kept: Vec<(usize, Value)> = results
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| row.changed)
+            .map(|(index, row)| (index, row.row.clone()))
+            .take(MAX_SCAN_RESULTS_REPORTED)
+            .collect();
+        if kept.len() < MAX_SCAN_RESULTS_REPORTED {
+            let room = MAX_SCAN_RESULTS_REPORTED - kept.len();
+            kept.extend(
+                results
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, row)| !row.changed)
+                    .map(|(index, row)| (index, row.row.clone()))
+                    .take(room),
+            );
+        }
+        kept.sort_by_key(|(index, _)| *index);
+        kept.into_iter().map(|(_, row)| row).collect()
+    } else {
+        results.into_iter().map(|row| row.row).collect()
+    };
+
+    let mut payload = json!({
         "ok": failures == 0,
         "tool": "run_sast_scan",
         "scanned": paths.len(),
@@ -1402,8 +1514,18 @@ pub fn run_sast_scan(req: RunSastScanRequest) -> Result<Value, PlatformError> {
         "failures": failures,
         "structural": req.structural,
         "refresh": req.refresh,
-        "results": results,
-    }))
+        "returned_result_count": rows.len(),
+        "results_truncated": results_truncated,
+        "results": rows,
+    });
+    if results_truncated {
+        payload["result_limit"] = json!(MAX_SCAN_RESULTS_REPORTED);
+    }
+    if results_truncated || node_ids_truncated {
+        payload["node_id_limit"] = json!(MAX_SCAN_NODE_IDS_REPORTED);
+        payload["narrow_with"] = scan_narrowing_hints();
+    }
+    Ok(payload)
 }
 
 /// INSTRUMENT-601: attach selective bpftime userspace probes.
@@ -3490,6 +3612,181 @@ mod pack_context_tests {
             shared_count
         );
         assert!(matches["narrow_with"].as_array().is_some());
+    }
+
+    /// CTXPACK-1905: `run_sast_scan` is a public edge tool whose reply used to
+    /// scale in two directions at once — one row per requested path, and one
+    /// node id per changed node. Both are bounded now, and the aggregates that
+    /// carry the verdict are computed over every path regardless.
+    #[test]
+    fn run_sast_scan_reply_fits_the_default_budget_for_a_large_changed_batch() {
+        let root = workspace_root();
+        let dir = TempDir::new().unwrap();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+        let tokenizer = ApproxCl100kTokenizer;
+
+        // A batch well past the row cap, every file with a pending edit: the
+        // shape that measured 8,284 tokens and lost its payload to the clamp.
+        let source =
+            std::fs::read_to_string(root.join("samples/benchmark/r03_inventory_svc/main.py"))
+                .expect("benchmark fixture");
+        let batch = MAX_SCAN_RESULTS_REPORTED + 20;
+        let paths: Vec<String> = (0..batch)
+            .map(|index| {
+                let path = dir.path().join(format!("svc_{index}.py"));
+                std::fs::write(&path, &source).unwrap();
+                path.to_string_lossy().into_owned()
+            })
+            .collect();
+
+        let request = |paths: Vec<String>, refresh: bool| RunSastScanRequest {
+            paths,
+            path: None,
+            refresh,
+            structural: false,
+            cache: Some(cache.to_string_lossy().into_owned()),
+        };
+
+        // Populate the cache, then edit every file so every row is `changed`.
+        run_sast_scan(request(paths.clone(), true)).expect("first scan");
+        for path in &paths {
+            let edited = source.replace("total", "total_renamed");
+            std::fs::write(path, edited).unwrap();
+        }
+        let scan = run_sast_scan(request(paths.clone(), false)).expect("rescan");
+
+        let tokens = tokenizer.count(&scan.to_string());
+        assert!(
+            tokens < DEFAULT_RESPONSE_BUDGET_TOKENS,
+            "run_sast_scan still exceeds the budget it is clamped by: \
+             {tokens} >= {DEFAULT_RESPONSE_BUDGET_TOKENS}"
+        );
+        // The verdict is computed over every path, not just the reported rows.
+        assert_eq!(scan["scanned"].as_u64().unwrap() as usize, batch);
+        assert_eq!(scan["changed_files"].as_u64().unwrap() as usize, batch);
+        assert_eq!(scan["failures"], 0);
+        assert_eq!(scan["results_truncated"], true);
+        assert_eq!(
+            scan["returned_result_count"].as_u64().unwrap() as usize,
+            MAX_SCAN_RESULTS_REPORTED
+        );
+        assert_eq!(
+            scan["results"].as_array().unwrap().len(),
+            MAX_SCAN_RESULTS_REPORTED
+        );
+        assert!(scan["narrow_with"].as_array().unwrap().len() >= 3);
+        // Rows keep input order, and every retained row is a changed one.
+        let rows = scan["results"].as_array().unwrap();
+        for row in rows {
+            assert_eq!(
+                row["changed"], true,
+                "an unchanged row displaced a changed one"
+            );
+        }
+        // Passing through the real dispatch point leaves it unclamped.
+        let dispatched = dispatch_tool(
+            "run_sast_scan",
+            json!({ "paths": paths, "cache": cache.to_string_lossy() }),
+        )
+        .unwrap();
+        assert!(
+            dispatched.get("clamped").is_none(),
+            "run_sast_scan must survive the dispatch-point clamp: \
+             scanned={:?}",
+            dispatched.get("scanned")
+        );
+
+        // Second dimension: one heavily edited large file, where the node-id
+        // arrays rather than the row count are what blew the budget.
+        let big = dir.path().join("big.rs");
+        let big_source =
+            std::fs::read_to_string(root.join("crates/symbotree-daemon/src/platform.rs")).unwrap();
+        std::fs::write(&big, &big_source).unwrap();
+        let big_path = big.to_string_lossy().into_owned();
+        run_sast_scan(request(vec![big_path.clone()], true)).expect("cache the big file");
+        std::fs::write(&big, big_source.replace("let ", "let renamed_")).unwrap();
+        let wide = run_sast_scan(request(vec![big_path], false)).expect("rescan the big file");
+
+        let wide_tokens = tokenizer.count(&wide.to_string());
+        assert!(
+            wide_tokens < DEFAULT_RESPONSE_BUDGET_TOKENS,
+            "a single widely-edited file still exceeds the budget: {wide_tokens}"
+        );
+        let row = &wide["results"][0];
+        assert_eq!(row["changed"], true);
+        // The counts survive in full even though the id arrays are a sample.
+        assert!(row["changed_node_count"].as_u64().unwrap() > 1_000);
+        assert!(row["changed_node_ids"].as_array().unwrap().len() <= MAX_SCAN_NODE_IDS_REPORTED);
+        assert!(
+            row["invalidated_node_ids"].as_array().unwrap().len() <= MAX_SCAN_NODE_IDS_REPORTED
+        );
+        assert_eq!(row["invalidated_node_ids_truncated"], true);
+        assert!(
+            row["invalidated_node_count"].as_u64().unwrap() > MAX_SCAN_NODE_IDS_REPORTED as u64
+        );
+        assert_eq!(
+            wide["results_truncated"], false,
+            "one file is not a truncated batch"
+        );
+        assert!(wide["narrow_with"].as_array().is_some());
+    }
+
+    /// CTXPACK-1905: the general guard the two bounded-reply bugs were missing.
+    ///
+    /// CTXPACK-1903 and CTXPACK-1905 were both "a reply outgrew the budget that
+    /// clamps it", and both were invisible because the unit tests called the
+    /// handlers directly and never crossed the dispatch point. This walks the
+    /// read-only tools over a realistic workspace input *through*
+    /// `dispatch_tool` and asserts none of them clamps.
+    #[test]
+    fn read_only_tool_replies_survive_the_dispatch_point_on_realistic_input() {
+        let root = workspace_root();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+        let cache_arg = cache.to_string_lossy().into_owned();
+        // The largest first-party source file, and a whole crate's worth of them.
+        let big = root
+            .join("crates/symbotree-daemon/src/platform.rs")
+            .to_string_lossy()
+            .into_owned();
+        let mut batch: Vec<String> = std::fs::read_dir(root.join("crates/symbotree-daemon/src"))
+            .expect("daemon src")
+            .filter_map(|entry| entry.ok().map(|e| e.path()))
+            .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("rs"))
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect();
+        batch.sort();
+
+        let calls: Vec<(&str, Value)> = vec![
+            ("query_ast_node", json!({ "path": big, "cache": cache_arg })),
+            (
+                "run_sast_scan",
+                json!({ "paths": batch, "cache": cache_arg, "refresh": true }),
+            ),
+            (
+                "pack_context",
+                json!({
+                    "paths": [big],
+                    "mode": "comprehend",
+                    "cache": cache_arg,
+                    "session_id": "test-session-1905-guard",
+                }),
+            ),
+            ("list_heal_queue", json!({ "root": "." })),
+        ];
+
+        for (tool, arguments) in calls {
+            let reply = dispatch_tool(tool, arguments)
+                .unwrap_or_else(|err| panic!("{tool} dispatch failed: {err}"));
+            assert!(
+                reply.get("clamped").is_none(),
+                "{tool} reply was clamped away on realistic input — bound it at the \
+                 handler like CTXPACK-1903/1905 did: original_tokens={:?}",
+                reply.get("original_tokens")
+            );
+            assert_eq!(reply["ok"], true, "{tool} reply not ok: {reply}");
+        }
     }
 
     /// CTXPACK-1903 must not change the shape of a reply that already fit:

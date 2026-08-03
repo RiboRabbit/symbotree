@@ -368,6 +368,14 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Do NOT change STREAM-301..304 ranking or tokenizer math, the tool schema, or the agent rules — R4b still describes the semantics and the beyond-40 fallback",
         "Assert the whole contract in one test: recovery, the effective cutoff among the documented fallbacks, the recovered control flow, the per-file target, no extra fields on an enterprise fixture, and no escalation when already at the floor",
     ],
+    "CTXPACK-1905": [
+        "Fix run_sast_scan replies outgrowing the response budget in TWO directions: one unbounded row per requested path, and unbounded changed/invalidated node-id arrays per row that scale with the edit rather than the batch",
+        "Size the caps by measurement, not taste — the dimensions multiply, so 50 rows at 64 ids measured 17946 tokens and 50 rows at 16 ids still measured 8343; 30 rows at 16 ids lands near 5000 with headroom",
+        "Keep the verdict independent of the bound: scanned / changed_files / failures stay accumulated over EVERY path, and the exact counts (changed_subtrees, changed_node_count, invalidated_node_count) survive beside the sampled arrays",
+        "Choose which rows survive: failed and changed rows ahead of unchanged ones, input order preserved among survivors, with returned_result_count / results_truncated / result_limit / node_id_limit / narrow_with reported",
+        "Do NOT grow the tool schema or change the agent rules or the CACHE-202 diff APIs, so CTXPACK-1802-session-report.json stays byte-identical",
+        "Close the guard both bounded-reply bugs were missing: drive the read-only tools THROUGH dispatch_tool on realistic workspace input and fail, naming the handler, if any reply comes back clamped",
+    ],
 }
 
 

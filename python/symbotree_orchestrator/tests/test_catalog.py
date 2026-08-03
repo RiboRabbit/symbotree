@@ -63,8 +63,8 @@ def test_catalog_loads_phases():
     # CTXPACK-1801..1804 complete → CTXPACK-1800 closed. CTXPACK-1900
     # continued the epic and is complete too: TypeScript/TSX coverage
     # (CTXPACK-1901), measured session economics (CTXPACK-1902) and the two
-    # readiness bugs (CTXPACK-1903 bounded replies, CTXPACK-1904 snippet
-    # thresholds), so nothing is open.
+    # readiness bugs (CTXPACK-1903 / CTXPACK-1905 bounded replies,
+    # CTXPACK-1904 snippet thresholds), so nothing is open.
     assert catalog.get("CTXPACK-1801") is not None
     assert catalog.get("CTXPACK-1801").status == "implemented"
     assert catalog.get("CTXPACK-1802") is not None
@@ -84,4 +84,6 @@ def test_catalog_loads_phases():
     assert catalog.get("CTXPACK-1904") is not None
     assert catalog.get("CTXPACK-1904").status == "implemented"
     assert catalog.get("CTXPACK-1904").epic == "CTXPACK-1900"
+    assert catalog.get("CTXPACK-1905") is not None
+    assert catalog.get("CTXPACK-1905").status == "implemented"
     assert catalog.next_open() is None
