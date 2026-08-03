@@ -52,9 +52,9 @@ use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
 use symbotree_instrument::{ProbeManager, UsdtAttachTarget};
 use symbotree_parser::{parse_masked_source, ParserWorkerPool, WorkerPoolConfig};
 use symbotree_stream::{
-    detect_context_loss, render_compact_stream_body, serialize_ranked_ast,
-    serialize_ranked_cached, ApproxCl100kTokenizer, RankOptions, StreamOptions,
-    MIN_THRESHOLD_PRE_SYMBOLS, STATIC_STREAM_SCHEMA_PREFIX,
+    detect_context_loss, render_compact_stream_body, serialize_ranked_ast, serialize_ranked_cached,
+    ApproxCl100kTokenizer, RankOptions, StreamOptions, MIN_THRESHOLD_PRE_SYMBOLS,
+    STATIC_STREAM_SCHEMA_PREFIX,
 };
 use thiserror::Error;
 
@@ -487,11 +487,8 @@ fn pack_file_at_threshold(
     )
     .map_err(|err| PlatformError::msg(err.to_string()))?;
 
-    let context_loss = detect_context_loss(
-        &ranked,
-        ranked.pre_had_control_flow,
-        ranked.pre_had_func,
-    );
+    let context_loss =
+        detect_context_loss(&ranked, ranked.pre_had_control_flow, ranked.pre_had_func);
     let body = secret_guard(&render_compact_stream_body(&ranked));
     Ok(PackedFile {
         language: ranked.language.as_str().to_string(),

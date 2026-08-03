@@ -564,7 +564,12 @@ pub fn rank_symbol_stream_with_asg(
 fn is_control_flow_op(op: IntentOp) -> bool {
     matches!(
         op,
-        IntentOp::If | IntentOp::Else | IntentOp::Loop | IntentOp::Return | IntentOp::Match | IntentOp::Try
+        IntentOp::If
+            | IntentOp::Else
+            | IntentOp::Loop
+            | IntentOp::Return
+            | IntentOp::Match
+            | IntentOp::Try
     )
 }
 
