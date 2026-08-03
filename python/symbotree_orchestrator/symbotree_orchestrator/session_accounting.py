@@ -9,7 +9,9 @@ call.
 * Cursor config contract: `.cursor/mcp.json` carries the `symbotree-local`
   stdio entry pointing at `scripts/cursor_local_mcp.py`, which bridges stdio
   MCP onto the workspace daemon socket (no tunnel, no new server, no plaintext
-  token) while leaving the Cloud Run entry intact.
+  token) while leaving the Cloud Run entry intact, and scopes `pack_context` to
+  its own session so a shared daemon never references a schema prefix a client
+  was not sent (CTXPACK-1804).
 * Prompt-pack contract: the always-applied agent rules and the ready-to-copy
   prompt pack state the default-on discipline (comprehend by default, never
   raw-read, `edit` needs one H_node, schema prefix once per session, budget
@@ -149,6 +151,10 @@ def check_cursor_config_contract(root: Path) -> dict[str, Any]:
         "bridge_reuses_symbotreed": "symbotreed" in bridge,
         "bridge_speaks_mcp": "tools/call" in bridge and "tools/list" in bridge,
         "bridge_adds_no_server": "asyncio.start_server" not in bridge,
+        # CTXPACK-1804: the once-per-session prefix is only honest if each
+        # client owns a session scope the daemon cannot infer for itself.
+        "bridge_scopes_pack_session": "scope_pack_session" in bridge
+        and "default_session_id" in bridge,
     }
     missing = [name for name, ok in required.items() if not ok]
     return {

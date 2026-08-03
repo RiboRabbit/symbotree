@@ -71,6 +71,8 @@ if [[ -f "${BRIDGE}" && -x "${BRIDGE}" ]] \
   && grep -q 'symbotreed' "${BRIDGE}" \
   && grep -q 'tools/call' "${BRIDGE}" \
   && grep -q -- '--print-config' "${BRIDGE}" \
+  && grep -q 'scope_pack_session' "${BRIDGE}" \
+  && grep -q 'default_session_id' "${BRIDGE}" \
   && ! grep -q 'asyncio.start_server' "${BRIDGE}"; then
   ok "${BRIDGE} bridges stdio MCP onto the workspace daemon socket"
 else

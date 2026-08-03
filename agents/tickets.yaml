@@ -2335,3 +2335,65 @@ phases:
           CTXPACK-1801..1802 invariants preserved (no post-1803 feature work;
           heal/promote/release and SELFOPT surfaces untouched).
         depends_on: [CTXPACK-1801, CTXPACK-1802]
+      - id: CTXPACK-1804
+        title: Bug — shared daemon cites a schema prefix the client never received
+        epic: CTXPACK-1800
+        priority: 69
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-1804-shared-daemon-session-scope.md,
+            docs/project-files/08-ctxpack/CTXPACK-1800-session-context-packing.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-agent-prompt-pack.md,
+            scripts/cursor_local_mcp.py,
+            scripts/cursor_remote_mcp.py,
+            scripts/validate_session_accounting.sh,
+            scripts/smoke_cursor_default_on.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/session_accounting.py,
+            python/symbotree_orchestrator/tests/test_cursor_bridge_session_scope.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Fixed CTXPACK-1804, found during a readiness review of the shipped
+          CTXPACK-1802 delivery path. pack_context emits the ~1941-token static
+          STREAM-304 schema prefix once per session_id and afterwards sends
+          only schema_ref, and rule R4 forbids a client from asking for it
+          again. The daemon serves one short-lived request per call
+          (Connection: close) so it cannot tell callers apart, and a caller
+          that omits session_id lands in the shared "default" scope for the
+          process lifetime. Neither stdio bridge set an id, so with a
+          long-lived shared symbotreed only the FIRST client ever received the
+          prefix: measured on one hand-started daemon, chat 1 got
+          schema_emitted=true with the prefix and chat 2 got
+          schema_emitted=false with no prefix, leaving it to read op[ name]
+          marker lines without the vocabulary defining them. Invisible on the
+          shipped happy path because the local bridge autostarts a daemon and
+          terminates it on exit (one process per client); it appears as soon as
+          an operator runs a persistent daemon or points several clients at one
+          gateway. Fix: both scripts/cursor_local_mcp.py and
+          scripts/cursor_remote_mcp.py generate one opaque scope per process
+          (default_session_id -> cursor-local-/cursor-remote-<12 hex>) and
+          default it into pack_context arguments (scope_pack_session); a
+          caller-supplied session_id always wins, other tools pass through
+          untouched, blank/malformed arguments count as absent, and
+          --session-id / SYMBOTREE_PACK_SESSION_ID pins the scope for
+          operators and tests. Rejected alternative: always emitting the
+          prefix when session_id is missing would re-pay ~1941 tokens per call,
+          the exact regression this epic prevents. Verified on a shared
+          long-lived daemon: every chat now gets the prefix exactly once
+          (amortization preserved within a session, correctness restored
+          across sessions) and an explicitly-scoped host keeps its own
+          continuity. Reuse only: no daemon change, no tool-schema or agent-rule
+          change (so the committed CTXPACK-1802-session-report.json numbers are
+          unaffected), no new server/gateway, no STREAM-301..304 / tokenizer /
+          CACHE changes. The scope is a random opaque id, never a token or
+          path. Public Cloud Run autonomy-edge tool list unchanged and
+          pack_context still absent from the edge (the remote-bridge fix serves
+          the private autonomy preset); heal/promote/release and SELFOPT
+          surfaces untouched. Contract asserted by
+          tests/test_cursor_bridge_session_scope.py,
+          scripts/validate_session_accounting.sh,
+          scripts/smoke_cursor_default_on.py, and the LangGraph
+          session_accounting_validate node. Catalog: CTXPACK-1800 remains
+          complete with no pending tickets (next-open none).
+        depends_on: [CTXPACK-1802, CTXPACK-1803]

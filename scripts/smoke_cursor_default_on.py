@@ -142,6 +142,9 @@ def check_local_bridge() -> dict[str, Any]:
         "no_new_server": "asyncio.start_server" not in text and "--listen" not in text,
         "token_file_not_literal": "SYMBOTREE_RPC_TOKEN" in text and "rpc-token" in text,
         "print_config_helper": "--print-config" in text,
+        # CTXPACK-1804: one pack_context session scope per bridge process, so a
+        # shared daemon never cites a schema prefix this client never received.
+        "scopes_pack_session": "scope_pack_session" in text and "default_session_id" in text,
     }
     missing = [name for name, ok in required.items() if not ok]
     return {

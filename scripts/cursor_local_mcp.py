@@ -17,6 +17,10 @@ Secret hygiene: the bearer token is read from `SYMBOTREE_RPC_TOKEN` or a
 daemon generates it on first start). The token is never logged, echoed, or
 written to stdout.
 
+CTXPACK-1804: the bridge also scopes `pack_context` to its own session, so a
+daemon shared by two clients never tells the second one to cite a static schema
+prefix it was not sent.
+
 Usage:
 
   python3 scripts/cursor_local_mcp.py --workspace /path/to/symbotree
@@ -33,6 +37,7 @@ import os
 import shutil
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +52,9 @@ DEFAULT_LOG_NAME = "symbotreed-local.log"
 #: Readiness envelope for an autostarted daemon (cold parse of nothing; fast).
 DEFAULT_STARTUP_TIMEOUT_S = 30.0
 DEFAULT_REQUEST_TIMEOUT_S = 180.0
+
+#: Prefix of the per-bridge `pack_context` session scope (CTXPACK-1804).
+SESSION_ID_PREFIX = "cursor-local"
 
 
 class BridgeError(Exception):
@@ -264,12 +272,49 @@ async def ensure_daemon(
     raise BridgeError(f"symbotreed did not become ready in {startup_timeout_s:.0f}s")
 
 
+def default_session_id() -> str:
+    """A fresh `pack_context` session scope for this bridge process.
+
+    `pack_context` sends the ~1.9k-token static schema prefix once per
+    `session_id` and only references it (`schema_ref`) afterwards. The daemon
+    speaks one short-lived HTTP request per call over the socket, so it cannot
+    tell two clients apart and falls back to one shared default scope: with a
+    long-lived daemon serving a second client, that client is told to cite a
+    schema it never received. The client side is where the identity exists, and
+    an MCP host starts one bridge process per server per session.
+    """
+    return f"{SESSION_ID_PREFIX}-{uuid.uuid4().hex[:12]}"
+
+
+def scope_pack_session(
+    method: str, params: dict[str, Any], session_id: str
+) -> dict[str, Any]:
+    """Default `pack_context`'s `session_id` to this bridge's own scope.
+
+    A caller-supplied `session_id` always wins (a host that tracks its own chat
+    ids should keep them), and every other tool is passed through untouched.
+    """
+    if method == "tools/call":
+        if (params.get("name") or "") != "pack_context":
+            return params
+        arguments = params.get("arguments")
+        arguments = arguments if isinstance(arguments, dict) else {}
+        if str(arguments.get("session_id") or "").strip():
+            return params
+        return {**params, "arguments": {**arguments, "session_id": session_id}}
+    if method == "pack_context":
+        if str(params.get("session_id") or "").strip():
+            return params
+        return {**params, "session_id": session_id}
+    return params
+
+
 def write_message(msg: dict[str, Any]) -> None:
     sys.stdout.write(json.dumps(msg, separators=(",", ":")) + "\n")
     sys.stdout.flush()
 
 
-async def handle_line(socket_path: str, token: str, line: str) -> None:
+async def handle_line(socket_path: str, token: str, line: str, session_id: str) -> None:
     line = line.strip()
     if not line:
         return
@@ -300,16 +345,17 @@ async def handle_line(socket_path: str, token: str, line: str) -> None:
         "mcp/tools/list": "tools/list",
         "mcp/tools/call": "tools/call",
     }.get(method, method)
-    write_message(await local_rpc(socket_path, token, canonical, params or {}, rpc_id))
+    scoped = scope_pack_session(canonical, params or {}, session_id)
+    write_message(await local_rpc(socket_path, token, canonical, scoped, rpc_id))
 
 
-async def amain(socket_path: str, token: str) -> int:
+async def amain(socket_path: str, token: str, session_id: str) -> int:
     loop = asyncio.get_running_loop()
     while True:
         line = await loop.run_in_executor(None, sys.stdin.readline)
         if line == "":
             return 0
-        await handle_line(socket_path, token, line)
+        await handle_line(socket_path, token, line, session_id)
 
 
 def config_snippet(root: Path) -> str:
@@ -356,7 +402,9 @@ async def run(args: argparse.Namespace) -> int:
         print(f"symbotree-local bridge: {exc}", file=sys.stderr)
         return 2
     try:
-        return await amain(str(socket_path), token)
+        return await amain(
+            str(socket_path), token, args.session_id or default_session_id()
+        )
     finally:
         if started is not None and started.poll() is None:
             started.terminate()
@@ -387,6 +435,11 @@ def main(argv: list[str] | None = None) -> int:
         type=float,
         default=DEFAULT_STARTUP_TIMEOUT_S,
         help="Seconds to wait for an autostarted daemon",
+    )
+    parser.add_argument(
+        "--session-id",
+        default=os.environ.get("SYMBOTREE_PACK_SESSION_ID", "").strip() or None,
+        help="pack_context session scope for this bridge (default: one per process)",
     )
     parser.add_argument(
         "--print-config",

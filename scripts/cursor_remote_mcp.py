@@ -10,6 +10,11 @@ CLOUD-1605: HTTPS/TLS to Cloud Run, distinguish 401 (bad/missing token — no
 retry) from cold-start retries/timeouts (scale-to-zero 502/503/504 + connect
 errors).
 
+CTXPACK-1804: scope `pack_context` to this bridge's own session, so a gateway
+serving several clients never tells one to cite a static schema prefix it was
+not sent. (`pack_context` is allowlisted on the private `autonomy` preset only;
+it is deliberately absent from the public Cloud Run `autonomy-edge` set.)
+
 Usage (see docs/project-files/05-autonomy-ops/cursor-remote-mcp.md and
 docs/project-files/06-cloud-hosted/CLOUD-1605-cursor-https-pack.md):
 
@@ -42,11 +47,15 @@ import os
 import ssl
 import sys
 import time
+import uuid
 from typing import Any
 from urllib.parse import urlparse
 
 # Transient statuses typical of Cloud Run scale-to-zero cold starts.
 COLD_START_HTTP_STATUSES = frozenset({502, 503, 504})
+
+#: Prefix of the per-bridge `pack_context` session scope (CTXPACK-1804).
+SESSION_ID_PREFIX = "cursor-remote"
 
 # Default cold-start retry envelope (ADR D4: multi-second first call).
 DEFAULT_CONNECT_TIMEOUT_S = 15.0
@@ -286,11 +295,48 @@ def _write(msg: dict[str, Any]) -> None:
     sys.stdout.flush()
 
 
+def default_session_id() -> str:
+    """A fresh `pack_context` session scope for this bridge process.
+
+    `pack_context` sends the ~1.9k-token static schema prefix once per
+    `session_id` and only references it (`schema_ref`) afterwards. A gateway
+    handles one stateless request per call and so cannot tell its clients
+    apart, falling back to one shared default scope — under which the second
+    client is told to cite a schema it never received. An MCP host starts one
+    bridge process per server per session, so this is where the identity is.
+    """
+    return f"{SESSION_ID_PREFIX}-{uuid.uuid4().hex[:12]}"
+
+
+def scope_pack_session(
+    method: str, params: dict[str, Any], session_id: str
+) -> dict[str, Any]:
+    """Default `pack_context`'s `session_id` to this bridge's own scope.
+
+    A caller-supplied `session_id` always wins, and every other tool is passed
+    through untouched.
+    """
+    if method in ("tools/call", "mcp/tools/call"):
+        if (params.get("name") or "") != "pack_context":
+            return params
+        arguments = params.get("arguments")
+        arguments = arguments if isinstance(arguments, dict) else {}
+        if str(arguments.get("session_id") or "").strip():
+            return params
+        return {**params, "arguments": {**arguments, "session_id": session_id}}
+    if method in ("pack_context", "mcp/pack_context"):
+        if str(params.get("session_id") or "").strip():
+            return params
+        return {**params, "session_id": session_id}
+    return params
+
+
 async def handle_line(
     base: str,
     token: str,
     line: str,
     *,
+    session_id: str,
     connect_timeout_s: float = DEFAULT_CONNECT_TIMEOUT_S,
     read_timeout_s: float = DEFAULT_READ_TIMEOUT_S,
     max_retries: int = DEFAULT_MAX_RETRIES,
@@ -343,12 +389,14 @@ async def handle_line(
         return
 
     if method in ("tools/call", "mcp/tools/call"):
-        remote = await remote_rpc(base, token, "tools/call", params or {}, rpc_id, **rpc_kwargs)
+        scoped = scope_pack_session(method, params or {}, session_id)
+        remote = await remote_rpc(base, token, "tools/call", scoped, rpc_id, **rpc_kwargs)
         _write(remote)
         return
 
     # Pass through other methods to the remote gateway.
-    remote = await remote_rpc(base, token, method, params or {}, rpc_id, **rpc_kwargs)
+    scoped = scope_pack_session(method, params or {}, session_id)
+    remote = await remote_rpc(base, token, method, scoped, rpc_id, **rpc_kwargs)
     _write(remote)
 
 
@@ -356,12 +404,14 @@ async def amain(
     base: str,
     token: str,
     *,
+    session_id: str | None = None,
     connect_timeout_s: float = DEFAULT_CONNECT_TIMEOUT_S,
     read_timeout_s: float = DEFAULT_READ_TIMEOUT_S,
     max_retries: int = DEFAULT_MAX_RETRIES,
     retry_backoff_s: float = DEFAULT_RETRY_BACKOFF_S,
     insecure_tls: bool = False,
 ) -> int:
+    scope = session_id or default_session_id()
     loop = asyncio.get_running_loop()
     while True:
         line = await loop.run_in_executor(None, sys.stdin.readline)
@@ -371,6 +421,7 @@ async def amain(
             base,
             token,
             line,
+            session_id=scope,
             connect_timeout_s=connect_timeout_s,
             read_timeout_s=read_timeout_s,
             max_retries=max_retries,
@@ -426,6 +477,11 @@ def main(argv: list[str] | None = None) -> int:
         in ("1", "true", "yes"),
         help="Disable TLS cert verification (local mock smoke only)",
     )
+    parser.add_argument(
+        "--session-id",
+        default=os.environ.get("SYMBOTREE_PACK_SESSION_ID", "").strip() or None,
+        help="pack_context session scope for this bridge (default: one per process)",
+    )
     args = parser.parse_args(argv)
     if not args.token:
         print("SYMBOTREE_RPC_TOKEN / --token is required", file=sys.stderr)
@@ -440,6 +496,7 @@ def main(argv: list[str] | None = None) -> int:
         amain(
             args.url.rstrip("/"),
             args.token,
+            session_id=args.session_id,
             connect_timeout_s=args.connect_timeout,
             read_timeout_s=args.read_timeout,
             max_retries=args.max_retries,
