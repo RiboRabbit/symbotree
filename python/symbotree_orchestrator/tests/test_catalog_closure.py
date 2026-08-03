@@ -39,9 +39,8 @@ def test_catalog_empty_and_next_open_none():
     assert result["next_open"] is None  # EPIC-000 subset has no open work
     assert result["active"] == []
     assert result["summary"]["implemented"] == result["summary"]["total"] == 47
-    # CTXPACK-1800/1900/2000 are closed; CTXPACK-2100 is open with next_open
-    # CTXPACK-2103 until 2103 lands.
-    assert result.get("catalog_next_open") == "CTXPACK-2103"
+    # CTXPACK-1800/1900/2000/2100 are closed.
+    assert result.get("catalog_next_open") is None
 
 
 def test_critical_invariant_paths_present():

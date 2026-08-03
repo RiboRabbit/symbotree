@@ -1,7 +1,7 @@
 # CTXPACK-2100 | Pack-path hot-path cleanup / honest latency
 
 **Type:** Epic (post–CTXPACK-2000)
-**Status:** In progress (CTXPACK-2101 → CTXPACK-2102 → CTXPACK-2103)
+**Status:** Complete (CTXPACK-2101 → CTXPACK-2102 → CTXPACK-2103)
 **Owner role:** Principal Architect
 **Depends on:** CTXPACK-2000 complete (CTXPACK-2001 multi-client delivery, CTXPACK-2002 real-repo baseline + ratchet, CTXPACK-2003 STREAM-302 symbol-count floor), CTXPACK-1801 (`pack_context` + dispatch-point clamp), CTXPACK-1904 (threshold escalation), STREAM-301..304, CACHE-201..203
 **Outcomes:** the pack_context comprehend hot path stops paying for work it already did, warm multi-file packs skip redundant parse/upsert when masked content is unchanged, and ancestor hash rollup stops re-preparing the same SQL every level — without touching STREAM-302 math, MCP surface area, or public allowlists.
@@ -46,7 +46,7 @@ None of the three needs a new tool, a ranking rewrite, or a surgery change.
 |----|-------|----------|--------|--------|
 | **CTXPACK-2101** | `pre_had_*` + single ranked serialize on pack | 78 | Implemented on its PR | Record faithfulness probes before retain; drop the *extra* `serialize_cached` in platform; keep benchmark unranked for metrics |
 | **CTXPACK-2102** | Masked `source_hash` warm skip (design A) | 79 | Implemented on its PR | One `AstCache` per request; warm hit skips parse/upsert; pack still uses raw |
-| **CTXPACK-2103** | Hoist prepares in `recompute_ancestor_hashes` | 80 | Follows 2102 | Prepare parent/child/UPDATE stmts once; no merkle algorithm change |
+| **CTXPACK-2103** | Hoist prepares in `recompute_ancestor_hashes` | 80 | Implemented on its PR | Prepare parent/child/UPDATE stmts once; no merkle algorithm change |
 
 ### Dependencies
 

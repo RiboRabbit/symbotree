@@ -202,8 +202,7 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_1803_implemented"] is True
     assert result["required"]["ctxpack_1804_implemented"] is True
     # CTXPACK-1800 closed with CTXPACK-1804, CTXPACK-1900 with CTXPACK-1905 and
-    # CTXPACK-2000 with CTXPACK-2003; CTXPACK-2100 opens with 2101 implemented
-    # and next_open = CTXPACK-2103 until 2103 lands.
+    # CTXPACK-2000 with CTXPACK-2003; CTXPACK-2100 closed with 2101..2103.
     assert result["required"]["ctxpack_1900_epic_present"] is True
     assert result["required"]["ctxpack_1901_implemented"] is True
     assert result["required"]["ctxpack_1905_implemented"] is True
@@ -214,10 +213,11 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_2100_epic_present"] is True
     assert result["required"]["ctxpack_2101_implemented"] is True
     assert result["required"]["ctxpack_2102_implemented"] is True
+    assert result["required"]["ctxpack_2103_implemented"] is True
     assert result["epic"] == "CTXPACK-2100"
     assert result["closed_epic"] == "CTXPACK-2000"
-    assert result["next_open"] == "CTXPACK-2103"
-    assert result["epic_complete"] is False
+    assert result["next_open"] is None
+    assert result["epic_complete"] is True
 
 
 def test_verify_pack_context_ok():
@@ -251,9 +251,10 @@ def test_verify_pack_context_ok():
     assert result["requires_live_daemon"] is False
     assert result["catalog_epic"] == "CTXPACK-2100"
     assert result["catalog_closed_epic"] == "CTXPACK-2000"
-    assert result["catalog_epic_complete"] is False
-    assert result["catalog_next_open"] == "CTXPACK-2103"
+    assert result["catalog_epic_complete"] is True
+    assert result["catalog_next_open"] is None
     assert result["ctxpack_2102_ok"] is True
+    assert result["ctxpack_2103_ok"] is True
 
 
 def test_threshold_floor_contract_is_present_and_sized_by_measurement():

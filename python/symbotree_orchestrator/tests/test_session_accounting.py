@@ -217,11 +217,9 @@ def test_edge_invariants_and_catalog_closure():
     assert result["edge_tools"] == sorted(PUBLIC_EDGE_TOOLS)
     assert "pack_context" not in result["edge_tools"]
     assert result["required"]["ctxpack_1804_implemented"] is True
-    # CTXPACK-1800/1900/2000 are closed; CTXPACK-2100 is open with next_open
-    # CTXPACK-2103 until 2103 lands. This node reports pending rather than
-    # requiring an empty catalog.
-    assert result["pending_ctxpack"] == ["CTXPACK-2103"]
-    assert result["next_open"] == "CTXPACK-2103"
+    # CTXPACK-1800/1900/2000/2100 are closed; the node reports closure.
+    assert result["pending_ctxpack"] == []
+    assert result["next_open"] is None
     assert result["widens_public_cloud_run"] is False
 
 
@@ -240,8 +238,8 @@ def test_verify_session_accounting_ok():
     assert result["context_loss"] is False
     assert result["session_reduction_ratio"] >= SESSION_REDUCTION_TARGET
     assert result["catalog_epic"] == "CTXPACK-2100"
-    assert result["catalog_epic_complete"] is False
-    assert result["catalog_next_open"] == "CTXPACK-2103"
+    assert result["catalog_epic_complete"] is True
+    assert result["catalog_next_open"] is None
     # CTXPACK-2002: the real-code baseline is reported beside the synthetic one.
     assert result["real_repo_baseline_ok"] is True
     assert result["real_repo_file_count"] >= 100

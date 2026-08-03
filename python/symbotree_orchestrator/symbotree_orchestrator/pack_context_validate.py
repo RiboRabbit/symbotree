@@ -971,15 +971,8 @@ def check_pack_path_hotpath(root: Path) -> dict[str, Any]:
             and recompute.find("let mut parent_stmt") < recompute.find("while let Some(node_id)")
         ),
     }
-    # Soft-require 2101+2102 contracts for chunk ok; 2103 reported separately until it lands.
-    hard = {
-        k: v
-        for k, v in required.items()
-        if k
-        not in {
-            "ancestor_prepare_hoisted",
-        }
-    }
+    # Soft-require every hot-path contract once CTXPACK-2103 lands.
+    hard = {k: v for k, v in required.items()}
     missing = [name for name, ok in hard.items() if not ok]
     return {
         "ok": not missing,
@@ -1144,16 +1137,12 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
             prior_missing.extend(pending)
         required["epic_prior_tickets_implemented"] = not prior_missing
     missing = [name for name, ok in required.items() if not ok]
-    # Soft-fail: 2103 may still be pending while phase 12 is open.
-    soft = {
-        "ctxpack_2103_implemented",
-    }
-    hard_missing = [m for m in missing if m not in soft]
+    # CTXPACK-2100 closed: every phase-12 ticket must be implemented.
     return {
-        "ok": not hard_missing,
+        "ok": not missing,
         "skipped": False,
         "required": required,
-        "missing": hard_missing,
+        "missing": missing,
         "next_open": next_open,
         "epic": "CTXPACK-2100" if required.get("ctxpack_2100_epic_present") else "CTXPACK-2000",
         "closed_epic": "CTXPACK-2000",

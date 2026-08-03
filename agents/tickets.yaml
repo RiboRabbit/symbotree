@@ -3354,16 +3354,23 @@ phases:
         title: Hoist prepares in recompute_ancestor_hashes
         epic: CTXPACK-2100
         priority: 80
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-2100-pack-path-hotpath-cleanup.md,
             docs/project-files/08-ctxpack/CTXPACK-2103-ancestor-prepare-hoist.md,
             crates/symbotree-cache/src/lib.rs,
             python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
+            python/symbotree_orchestrator/tests/test_session_accounting.py,
             agents/tickets.yaml,
           ]
         notes: >
-          Pending CTXPACK-2103. Prepare parent/child/UPDATE stmts once outside
+          Implemented CTXPACK-2103. Prepare parent/child/UPDATE stmts once outside
           the ancestor loop; no in-memory merkle rewrite; merkle tests must hold.
+          Measured: prepare churn D→4 (once). Catalog next_open is None; CTXPACK-2100
+          complete. STREAM-302 math untouched.
         depends_on: [CTXPACK-2102]

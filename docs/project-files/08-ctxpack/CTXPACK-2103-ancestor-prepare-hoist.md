@@ -1,7 +1,7 @@
 # CTXPACK-2103 | Hoist SQL prepares in `recompute_ancestor_hashes`
 
 **Type:** Ticket (epic CTXPACK-2100)
-**Status:** Pending (lands after CTXPACK-2102)
+**Status:** Implemented
 **Severity of the defect it closes:** Low–medium SQL prepare churn on every ancestor climb during surgery/`install_subtree`
 **Depends on:** CTXPACK-2102 (catalog order), CACHE-201 merkle rollup
 
@@ -36,10 +36,10 @@ Reuse inside the loop. Collect `query_map` results before the next statement use
 
 ## 3. Acceptance
 
-- [ ] Four statements prepared outside the ancestor loop
-- [ ] Child order and formatting-only filter unchanged
-- [ ] Existing merkle / install tests still pass
-- [ ] No algorithm change to hash rollup
+- [x] Four statements prepared outside the ancestor loop
+- [x] Child order and formatting-only filter unchanged
+- [x] Existing merkle / install tests still pass
+- [x] No algorithm change to hash rollup
 
 ## 4. Out of scope
 
