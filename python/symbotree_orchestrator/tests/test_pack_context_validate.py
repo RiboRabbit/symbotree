@@ -103,8 +103,8 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["ok"] is True, result.get("missing")
     assert result["required"]["ctxpack_1801_implemented"] is True
     assert result["required"]["ctxpack_1802_present"] is True
-    # CTXPACK-1802 closed the epic, so no CTXPACK ticket is open any more.
-    assert result["next_open"] is None
+    # CTXPACK-1803 (edit-mode ambiguity bug) is the open CTXPACK ticket.
+    assert result["next_open"] == "CTXPACK-1803"
 
 
 def test_verify_pack_context_ok():
@@ -116,4 +116,4 @@ def test_verify_pack_context_ok():
     assert result["public_edge_allow_tools"] == "autonomy-edge"
     assert result["widens_public_cloud_run"] is False
     assert result["requires_live_daemon"] is False
-    assert result["catalog_next_open"] is None
+    assert result["catalog_next_open"] == "CTXPACK-1803"

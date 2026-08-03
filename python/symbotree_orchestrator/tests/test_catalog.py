@@ -61,10 +61,13 @@ def test_catalog_loads_phases():
     assert catalog.get("SELFOPT-1706") is not None
     assert catalog.get("SELFOPT-1706").status == "implemented"
     # CTXPACK-1801 (pack_context tool + budget clamp) and CTXPACK-1802 (Cursor
-    # default-on + session accounting) complete → CTXPACK-1800 is closed and no
-    # ticket remains open.
+    # default-on + session accounting) complete → next open is the CTXPACK-1803
+    # edit-mode ambiguity bug.
     assert catalog.get("CTXPACK-1801") is not None
     assert catalog.get("CTXPACK-1801").status == "implemented"
     assert catalog.get("CTXPACK-1802") is not None
     assert catalog.get("CTXPACK-1802").status == "implemented"
-    assert catalog.next_open() is None
+    nxt = catalog.next_open()
+    assert nxt is not None
+    assert nxt.id == "CTXPACK-1803"
+    assert nxt.status == "pending"

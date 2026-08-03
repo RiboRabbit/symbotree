@@ -1,7 +1,7 @@
 # CTXPACK-1800 | Session Context Packing (LLM Token Optimization)
 
 **Type:** Epic (post–SELFOPT-1700)  
-**Status:** Complete (CTXPACK-1801 + CTXPACK-1802 implemented)  
+**Status:** Delivered (CTXPACK-1801 + CTXPACK-1802 implemented; CTXPACK-1803 bug open)  
 **Owner role:** Principal Architect  
 **Depends on:** STREAM-301..304 (thresholded symbol stream + token benchmark), ENGINE-401 (prefill/TTFT), CACHE-201..204 (H_node cache + secret masking), CLI-1102 (symbotreed MCP daemon), SELFOPT-1701 (private plane patterns — reused, not modified)  
 **Outcomes:** Cursor/agent sessions consume Symbotree-packed compact context by default instead of raw source, with measured **session-level** token reduction and no context loss.
@@ -92,12 +92,17 @@ chatter. CTXPACK therefore:
 |----|-------|----------|--------|--------|
 | **CTXPACK-1801** | `pack_context` MCP Tool & Response Budget Clamp | 66 | Implemented | One read-only tool (comprehend/edit modes) in symbotreed + dispatch-point budget clamp; STREAM/CACHE reuse; allowlist entries; fixture tests |
 | **CTXPACK-1802** | Cursor Default-On Integration & Session Token Accounting | 67 | Implemented | MCP config example + agent rules ("never raw-read when pack_context is available"), prompt pack, session-level accounting harness reusing STREAM-304 |
+| **CTXPACK-1803** | Bug — `pack_context` edit mode resolves an ambiguous H_node silently | 68 | Pending | Structural hashes match several sites per file; edit mode returns the first without saying so. Refuse or disambiguate by `node_id` |
 
-Epic status: **complete** — no CTXPACK tickets remain open. Measured session
-reduction is **51.22%** against the ≥40% DoD with `context_loss=false`, and the
-STREAM-304 per-file reduction stays at 89.33% aggregate / 86.90% worst file.
-See `CTXPACK-1802-cursor-default-on-session-accounting.md` and the committed
+Both delivery tickets are implemented: measured session reduction is **51.22%**
+against the ≥40% DoD with `context_loss=false`, and STREAM-304 per-file
+reduction stays at 89.33% aggregate / 86.90% worst file. See
+`CTXPACK-1802-cursor-default-on-session-accounting.md` and the committed
 `CTXPACK-1802-session-report.json`.
+
+One correctness bug remains open against the shipped surface,
+`CTXPACK-1803-edit-mode-hash-ambiguity.md`: it affects `edit` mode only and
+does not change the comprehend-path measurements above.
 
 ### Dependencies
 

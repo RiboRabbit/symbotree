@@ -57,8 +57,9 @@ def test_session_accounting_node_apply(monkeypatch):
             "public_edge_allow_tools": "autonomy-edge",
             "widens_public_cloud_run": False,
             "requires_live_daemon": False,
-            "catalog_epic_complete": "CTXPACK-1800",
-            "catalog_next_open": None,
+            "catalog_epic": "CTXPACK-1800",
+            "catalog_epic_complete": False,
+            "catalog_next_open": "CTXPACK-1803",
         }
 
     monkeypatch.setattr(graph_mod, "verify_session_accounting", fake_verify)
@@ -72,7 +73,7 @@ def test_session_accounting_node_apply(monkeypatch):
     assert result["execution"]["session_accounting"]["ok"] is True
     assert "session accounting CTXPACK-1802" in result["messages"][0]
     assert "epic=CTXPACK-1800" in result["messages"][0]
-    assert "next_open=None" in result["messages"][0]
+    assert "next_open=CTXPACK-1803" in result["messages"][0]
 
 
 def test_cursor_config_contract_ok():
@@ -113,7 +114,9 @@ def test_edge_invariants_and_catalog_closure():
     assert result["ok"] is True, result.get("missing")
     assert result["edge_tools"] == sorted(PUBLIC_EDGE_TOOLS)
     assert "pack_context" not in result["edge_tools"]
-    assert result["pending_ctxpack"] == []
+    # CTXPACK-1803 (edit-mode ambiguity bug) may stay open without failing the
+    # CTXPACK-1802 contract checks.
+    assert result["next_open"] == "CTXPACK-1803"
     assert result["widens_public_cloud_run"] is False
 
 
@@ -131,5 +134,5 @@ def test_verify_session_accounting_ok():
     assert result["requires_gpu"] is False
     assert result["context_loss"] is False
     assert result["session_reduction_ratio"] >= SESSION_REDUCTION_TARGET
-    assert result["catalog_epic_complete"] == "CTXPACK-1800"
-    assert result["catalog_next_open"] is None
+    assert result["catalog_epic"] == "CTXPACK-1800"
+    assert result["catalog_next_open"] == "CTXPACK-1803"

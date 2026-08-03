@@ -2253,3 +2253,51 @@ phases:
           CTXPACK-1801 invariants preserved (no post-1802 feature work;
           heal/promote/release paths untouched).
         depends_on: [CTXPACK-1801]
+      - id: CTXPACK-1803
+        title: Bug — pack_context edit mode resolves an ambiguous H_node silently
+        epic: CTXPACK-1800
+        priority: 68
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-1803-edit-mode-hash-ambiguity.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-cursor-default-on-session-accounting.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-agent-prompt-pack.md,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/tests/daemon_rpc.rs,
+            crates/symbotree-cache/,
+            .cursor/rules/symbotree-pack-context.mdc,
+            python/symbotree_orchestrator/,
+          ]
+        notes: >
+          Bug found during the CTXPACK-1802 acceptance run on merged main:
+          pack_context mode=edit promises verbatim bytes for exactly the
+          requested H_node, but H_node is a structural hash (token text
+          excluded by design), so one hash matches several sites per file.
+          platform::pack_context_edit resolves via AstCache::node_by_hash,
+          documented as returning the FIRST cached node for that hash, and
+          returns those bytes with no signal that the hash was ambiguous.
+          Repro on crates/symbotree-daemon/src/allowlist.rs: query_ast_node
+          name=AUTONOMY_EDGE_TOOLS yields node_id 567 span 3892..3927 (hash
+          341ede02…), but pack_context edit with that hash returns node_id
+          526 span 3724..3763 ("AUTONOMY_READONLY_TOOLS.iter().copied()").
+          The same hash enumerates 5 nodes; two of them share a content_hash,
+          so node_id is the only unique disambiguator. Byte offsets and
+          masking are correct — only the resolution step is wrong. Fix:
+          resolve with the existing nodes_by_hash (already used by
+          query_ast_node), accept optional node_id / content_hash
+          disambiguators on the existing schema, refuse ambiguous requests
+          with candidate spans (same posture as the existing multi-file /
+          whole-file refusals), and echo node_id / content_hash /
+          hash_match_count on success; unique-hash calls stay byte-for-byte
+          back-compatible. Follow through on the CTXPACK-1802 delivery path
+          (rule R3 + prompt pack pass node_id; regenerate the session report,
+          which must stay >=0.40 session reduction with context_loss=false
+          and >=0.75 per-file STREAM-304 reduction). Reuse only: no second
+          MCP tool, no new server/gateway, no STREAM-301..304 or tokenizer
+          changes, CACHE hashing semantics unchanged (structural collisions
+          are correct H_node behavior). Public Cloud Run autonomy-edge tool
+          list unchanged; pack_context stays off the edge; heal/promote/
+          release and SELFOPT surfaces untouched.
+        depends_on: [CTXPACK-1801, CTXPACK-1802]

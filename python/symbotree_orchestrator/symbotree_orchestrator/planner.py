@@ -320,6 +320,14 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Scope sentinel: reduces LLM session tokens only — never touches heal/promote/release paths or the public Cloud Run allowlist (pack_context stays off autonomy-edge)",
         "Fan Cursor config / prompt-pack / session-metric / secret-hygiene / edge+catalog checks via the async LangGraph session_accounting_validate node without a live daemon",
     ],
+    "CTXPACK-1803": [
+        "Fix pack_context mode=edit resolving an ambiguous H_node silently: structural hashes match several sites per file, and node_by_hash returns the first",
+        "Resolve with the existing AstCache::nodes_by_hash (already used by query_ast_node); accept optional node_id / content_hash disambiguators on the existing tool schema",
+        "Refuse ambiguous requests with candidate spans (node_id, kind, start_byte, end_byte, content_hash) — same posture as the multi-file / whole-file refusals",
+        "Echo node_id / content_hash / hash_match_count on success; unique-hash edit calls stay byte-for-byte back-compatible",
+        "Follow through on the CTXPACK-1802 delivery path: rule R3 + prompt pack pass node_id, regenerate the session report (>=0.40 session reduction, context_loss=false, >=0.75 per-file)",
+        "Reuse only: no second MCP tool, no new server, no STREAM-301..304 / tokenizer / CACHE hashing changes; public Cloud Run autonomy-edge unchanged",
+    ],
 }
 
 

@@ -2605,7 +2605,8 @@ async def session_accounting_validate_node(state: OrchestratorState) -> dict[str
                 f"target={result.get('session_target')} "
                 f"edge={result.get('public_edge_allow_tools')} "
                 f"widens_edge={result.get('widens_public_cloud_run')} "
-                f"epic={result.get('catalog_epic_complete')} "
+                f"epic={result.get('catalog_epic')} "
+                f"epic_complete={result.get('catalog_epic_complete')} "
                 f"next_open={result.get('catalog_next_open')}"
             )
         ],

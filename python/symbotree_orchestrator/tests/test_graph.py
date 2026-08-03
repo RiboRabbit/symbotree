@@ -28,9 +28,9 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # CTXPACK-1802 (Cursor default-on integration + session accounting) closes
-    # CTXPACK-1800, so the full catalog has no open ticket either.
+    # CTXPACK-1801/1802 shipped, so the full catalog selects the open
+    # CTXPACK-1803 edit-mode ambiguity bug.
     state = run_orchestrator(root=root, dry_run=True)
-    assert state.get("selected") is None
-    assert state.get("done") is True
-    assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
+    assert state.get("selected") is not None
+    assert state["selected"]["id"] == "CTXPACK-1803"
+    assert state.get("plan") is not None
