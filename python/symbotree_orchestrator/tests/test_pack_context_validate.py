@@ -97,12 +97,14 @@ def test_edge_invariant_unchanged():
     assert len(PRE_CTXPACK_1801_EDGE_TOOLS) == 8
 
 
-def test_catalog_status_marks_1801_implemented_and_1802_pending():
+def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     root = repo_root_from(Path(__file__))
     result = check_catalog_status(root)
     assert result["ok"] is True, result.get("missing")
     assert result["required"]["ctxpack_1801_implemented"] is True
-    assert result["required"]["ctxpack_1802_pending"] is True
+    assert result["required"]["ctxpack_1802_present"] is True
+    # CTXPACK-1802 closed the epic, so no CTXPACK ticket is open any more.
+    assert result["next_open"] is None
 
 
 def test_verify_pack_context_ok():
@@ -114,4 +116,4 @@ def test_verify_pack_context_ok():
     assert result["public_edge_allow_tools"] == "autonomy-edge"
     assert result["widens_public_cloud_run"] is False
     assert result["requires_live_daemon"] is False
-    assert result["catalog_next_open"] == "CTXPACK-1802"
+    assert result["catalog_next_open"] is None

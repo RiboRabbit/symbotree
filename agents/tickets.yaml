@@ -2171,25 +2171,85 @@ phases:
         title: Cursor Default-On Integration & Session Token Accounting
         epic: CTXPACK-1800
         priority: 67
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/08-ctxpack/,
-            scripts/,
-            samples/benchmark/,
-            python/symbotree_orchestrator/,
+            docs/project-files/08-ctxpack/CTXPACK-1802-cursor-default-on-session-accounting.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-agent-prompt-pack.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json,
+            docs/project-files/08-ctxpack/CTXPACK-1800-session-context-packing.md,
+            .cursor/mcp.json,
+            .cursor/rules/symbotree-pack-context.mdc,
+            scripts/cursor_local_mcp.py,
+            scripts/smoke_cursor_default_on.py,
+            scripts/validate_session_accounting.sh,
+            samples/benchmark/session/session-tasks.json,
+            samples/benchmark/session/baseline-system-prompt.md,
+            samples/benchmark/MANIFEST.txt,
+            crates/symbotree-daemon/src/session_accounting.rs,
+            crates/symbotree-daemon/src/bin/session_accounting.rs,
+            crates/symbotree-daemon/src/lib.rs,
+            crates/symbotree-daemon/Cargo.toml,
+            crates/symbotree-daemon/tests/session_accounting.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/session_accounting.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_session_accounting.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          Make packing seamless for the end client: .cursor/mcp.json /
-          dashboard config example pointing at workspace symbotreed
-          (stdio; no tunnel for local), agent rules + prompt pack
-          (default pack_context comprehend for code reads; edit mode only
-          with a single H_node; never raw-cat when the tool is available).
-          Session accounting harness reusing the STREAM-304 approx_cl100k
-          tokenizer: per-session totals (system prompt + tool schemas +
-          history + tool replies) packed vs raw-read baseline over a
-          documented benchmark task list. DoD: >=40% total-session
-          reduction, context_loss=false, reproducible offline (no GPU /
-          live host). Optional LangGraph async validation node for pack
-          contracts / metrics / secret hygiene / edge invariants.
+          Implemented CTXPACK-1802: the delivery path for CTXPACK-1801
+          packing plus its session-level measurement. Cursor default-on
+          config ships a .cursor/mcp.json `symbotree-local` stdio entry
+          driving scripts/cursor_local_mcp.py, a stdio-MCP bridge onto the
+          workspace symbotreed UNIX socket that starts the existing daemon
+          binary when the socket is cold — no tunnel for the local case, no
+          new server/gateway, no plaintext token (0600 token file under the
+          gitignored .symbotree/, or SYMBOTREE_RPC_TOKEN). Agent rules
+          (.cursor/rules/symbotree-pack-context.mdc, alwaysApply) plus a
+          ready-to-copy prompt pack encode the discipline: pack_context
+          mode=comprehend for ANY code read, edit mode only with a single
+          H_node hash, never raw-cat/read whole files when the tool is
+          available, reference the once-per-session static schema prefix
+          (symbotree-stream-schema-v1) instead of re-sending it, and narrow
+          rather than repeat a clamped reply. Session accounting harness
+          (crates/symbotree-daemon/src/session_accounting.rs +
+          symbotree-session-accounting bin) replays a documented 12-turn
+          task list (samples/benchmark/session/session-tasks.json, 15 file
+          reads over the STREAM-304 10-repo suite) twice — raw-read baseline
+          vs packed — totalling system prompt + MCP tool schemas +
+          conversation history + tool replies with the STREAM-304
+          approx_cl100k tokenizer (no tokenizer rework) and taking packed
+          replies from the real platform::dispatch_tool point so the
+          response budget clamp is inside the measurement. Fairness: the
+          packed arm pays the extra rules in its system prompt (1086 vs 287
+          tokens) and the 1941-token static prefix; both arms bill the
+          identical 4080-token schema block; replies are counted as rendered
+          transcript text so JSON escaping cannot flatter packing. Measured
+          offline (no GPU, no live daemon, no Cloud Run call):
+          session_reduction_ratio = 0.5188 (>= 0.40 DoD) with
+          context_loss=false, cache-aware turn-billed 0.7069, no-cache
+          turn-billed floor 0.3029, tool replies alone 0.7315; STREAM-304
+          per-file reduction preserved at 0.8933 aggregate / 0.8690 worst
+          file (>= 0.75) with zero context-loss errors,
+          schema_prefix_emissions=1 and clamped_replies=0. Committed
+          artifact: docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json,
+          reproduced by scripts/validate_session_accounting.sh (with
+          scripts/smoke_cursor_default_on.py --dry-run for the structural
+          path). Reuse only: no new MCP tool (pack_context remains the one
+          tool with its comprehend/edit + clamp + once-per-session prefix
+          contract unchanged), no new server/gateway, no STREAM-301..304 or
+          tokenizer changes, Z3/BMC/decoder gates untouched. Public Cloud
+          Run autonomy-edge tool list is byte-for-byte unchanged and
+          pack_context is still absent from the edge (asserted in
+          allowlist.rs and crates/symbotree-daemon/tests/session_accounting.rs);
+          never SYMBOTREE_ALLOW_TOOLS=all; no plaintext tokens in repo or PR.
+          LangGraph session_accounting_validate async node fans Cursor
+          config contract / prompt-pack contract / session metrics /
+          secret hygiene / edge-invariant + catalog-closure checks without
+          requiring a live daemon. Catalog: CTXPACK-1800 has no pending
+          tickets remaining (next-open none). Prior EPIC-000 +
+          AUTONOMY-1501..1506 + CLOUD-1601..1606 + SELFOPT-1701..1706 +
+          CTXPACK-1801 invariants preserved (no post-1802 feature work;
+          heal/promote/release paths untouched).
         depends_on: [CTXPACK-1801]

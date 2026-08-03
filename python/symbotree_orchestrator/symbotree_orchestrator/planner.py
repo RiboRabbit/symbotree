@@ -313,11 +313,12 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Test on samples/benchmark: >=75% file-body reduction, edit byte-exactness, clamp marker, secret-mask retention; reuse — no new server / second tool / tokenizer rework",
     ],
     "CTXPACK-1802": [
-        "Ship .cursor/mcp.json example + agent rules: default pack_context comprehend for code reads; edit only with a single H_node; never raw-cat when available",
-        "Session accounting harness reusing STREAM-304 approx_cl100k: per-session totals packed vs raw baseline over documented benchmark task list",
-        "DoD: >=40% total-session reduction, context_loss=false, reproducible offline (no GPU / live host)",
-        "Scope sentinel: reduces LLM session tokens only — never touches heal/promote/release paths or Cloud Run allowlist",
-        "Optional async LangGraph validation node for pack contracts / metrics / secret hygiene / edge invariants",
+        "Ship .cursor/mcp.json symbotree-local stdio entry + scripts/cursor_local_mcp.py bridge onto the workspace symbotreed (no tunnel, no new server)",
+        "Ship agent rules (.cursor/rules/symbotree-pack-context.mdc) + prompt pack: comprehend by default, never raw-cat, edit only with a single H_node, schema prefix once per session",
+        "Session accounting harness reusing STREAM-304 approx_cl100k: per-session totals (system prompt + tool schemas + history + tool replies) packed vs raw baseline over the documented benchmark task list",
+        "DoD: >=40% total-session reduction, context_loss=false, per-file STREAM-304 reduction still >=75%, reproducible offline (no GPU / live host / Cloud Run call)",
+        "Scope sentinel: reduces LLM session tokens only — never touches heal/promote/release paths or the public Cloud Run allowlist (pack_context stays off autonomy-edge)",
+        "Fan Cursor config / prompt-pack / session-metric / secret-hygiene / edge+catalog checks via the async LangGraph session_accounting_validate node without a live daemon",
     ],
 }
 

@@ -15,8 +15,9 @@ Fans concurrent *structural* checks against the Rust MCP daemon source and
 * Public Cloud Run edge invariant: `pack_context` ships in the `autonomy`
   preset (and the unrestricted local default) but is absent from
   `AUTONOMY_EDGE_TOOLS`, so the public edge tool set is unchanged.
-* Catalog: `agents/tickets.yaml` marks CTXPACK-1801 `implemented` and
-  CTXPACK-1802 stays the next open ticket.
+* Catalog: `agents/tickets.yaml` marks CTXPACK-1801 `implemented` and carries
+  its CTXPACK-1802 successor (whose own status is owned by the CTXPACK-1802
+  node, so this node stays valid once the epic closes).
 
 Never requires a live daemon, a private host, or GPU/model weights, and never
 embeds or asserts against a plaintext secret value.
@@ -258,10 +259,11 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
     required = {
         "tickets_exist": tickets_path.is_file(),
         "ctxpack_1801_implemented": False,
-        "ctxpack_1802_pending": False,
+        "ctxpack_1802_present": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
     }
+    next_open: str | None = None
     if tickets_path.is_file():
         text = tickets_path.read_text(encoding="utf-8")
         m_1801 = re.search(
@@ -275,7 +277,12 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
             r"- id: CTXPACK-1802\n(?:(?!\s*- id: ).*\n)*?        status: (\w+)",
             text,
         )
-        required["ctxpack_1802_pending"] = bool(m_1802 and m_1802.group(1) == "pending")
+        required["ctxpack_1802_present"] = bool(m_1802)
+        pending_ctxpack = re.findall(
+            r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
+            text,
+        )
+        next_open = pending_ctxpack[0] if pending_ctxpack else None
         prior_missing = []
         for prefix in ("AUTONOMY-15", "CLOUD-16", "SELFOPT-17"):
             pending = re.findall(
@@ -290,6 +297,7 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "skipped": False,
         "required": required,
         "missing": missing,
+        "next_open": next_open,
         "path": TICKETS_REL_PATH,
     }
 
@@ -348,5 +356,5 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "secret_id": SECRET_ID,
         "widens_public_cloud_run": False,
         "requires_live_daemon": False,
-        "catalog_next_open": "CTXPACK-1802",
+        "catalog_next_open": catalog_status.get("next_open"),
     }

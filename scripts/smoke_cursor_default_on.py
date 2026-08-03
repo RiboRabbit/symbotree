@@ -73,6 +73,10 @@ EDGE_TOOLS: tuple[str, ...] = (
     "list_promote_status",
 )
 
+#: A mention of the unrestricted grant is expected in prohibitions ("never set
+#: SYMBOTREE_ALLOW_TOOLS=all"); only an actual grant is a finding.
+NEGATION_WORDS = ("never", "not ", "no ", "avoid", "forbid", "without")
+
 SECRET_PATTERNS = (
     re.compile(r"(?i)SYMBOTREE_RPC_TOKEN\s*[=:]\s*['\"][^'\"$}{]{8,}"),
     re.compile(r"-----BEGIN (?:RSA |EC )?PRIVATE KEY-----"),
@@ -271,7 +275,7 @@ def check_edge_invariants() -> dict[str, Any]:
             # A prohibition can wrap across the preceding line, so look back one
             # line before treating the mention as an actual grant.
             window = " ".join(lines[max(0, index - 1) : index + 1]).lower()
-            if "never" not in window and "not " not in window:
+            if not any(word in window for word in NEGATION_WORDS):
                 allow_all.append(f"{path.relative_to(ROOT)}:{index + 1}")
     required = {
         "allowlist_exists": ALLOWLIST_RS.is_file(),
