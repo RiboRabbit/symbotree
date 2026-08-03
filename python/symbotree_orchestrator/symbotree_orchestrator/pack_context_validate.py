@@ -1,4 +1,4 @@
-"""Async CTXPACK-1801/1803 `pack_context` tool / budget-clamp validation (LangGraph).
+"""Async CTXPACK-1801/1803/1901 `pack_context` validation (LangGraph).
 
 Fans concurrent *structural* checks against the Rust MCP daemon source and
 `agents/tickets.yaml` without requiring a live `symbotreed` process:
@@ -22,9 +22,14 @@ Fans concurrent *structural* checks against the Rust MCP daemon source and
   candidate spans, echoes the resolved identity, and is followed through on the
   CTXPACK-1802 delivery surfaces (rule R3 + prompt pack pass `node_id` and say
   a refusal is answered by narrowing).
-* Catalog: `agents/tickets.yaml` marks CTXPACK-1801 and CTXPACK-1803
-  `implemented` alongside CTXPACK-1802, which closes CTXPACK-1800 (no pending
-  CTXPACK ticket, so `next_open` is `None`).
+* CTXPACK-1901 language coverage: `Language::Typescript` / `Language::Tsx`
+  exist with their extensions wired through `from_path`, both tree-sitter
+  grammars are loaded, TS-only declaration kinds classify, TS type contracts
+  are anchored, the polyglot corpus carries both variants, and the STREAM-304
+  benchmark suite is still exactly 10 fixtures.
+* Catalog: `agents/tickets.yaml` marks CTXPACK-1801..1804 `implemented`; later
+  CTXPACK tickets may be open, and the node reports the next open one rather
+  than requiring an empty catalog.
 
 Never requires a live daemon, a private host, or GPU/model weights, and never
 embeds or asserts against a plaintext secret value.
@@ -47,6 +52,46 @@ AGENT_RULES_REL_PATH = ".cursor/rules/symbotree-pack-context.mdc"
 PROMPT_PACK_REL_PATH = "docs/project-files/08-ctxpack/CTXPACK-1802-agent-prompt-pack.md"
 BENCHMARK_REL_PATH = "samples/benchmark"
 TICKETS_REL_PATH = "agents/tickets.yaml"
+
+# CTXPACK-1901 language-coverage surfaces.
+WORKSPACE_MANIFEST_REL_PATH = "Cargo.toml"
+PARSER_MANIFEST_REL_PATH = "crates/symbotree-parser/Cargo.toml"
+CORE_LIB_REL_PATH = "crates/symbotree-core/src/lib.rs"
+CORE_ASG_REL_PATH = "crates/symbotree-core/src/asg.rs"
+PARSER_LIB_REL_PATH = "crates/symbotree-parser/src/lib.rs"
+PARSER_ASG_REL_PATH = "crates/symbotree-parser/src/asg.rs"
+POLYGLOT_TEST_REL_PATH = "crates/symbotree-parser/tests/polyglot_corpus.rs"
+CLASSIFY_REL_PATH = "crates/symbotree-stream/src/classify.rs"
+ANCHOR_REL_PATH = "crates/symbotree-stream/src/anchor.rs"
+RANK_REL_PATH = "crates/symbotree-stream/src/rank.rs"
+CORPUS_MANIFEST_REL_PATH = "samples/hello/corpus/MANIFEST.txt"
+BENCHMARK_MANIFEST_REL_PATH = "samples/benchmark/MANIFEST.txt"
+SESSION_TASKS_REL_PATH = "samples/benchmark/session/session-tasks.json"
+
+#: PARSER-101 corpus size, per language directory.
+FILES_PER_LANGUAGE = 10
+
+#: STREAM-304 benchmark suite size. CTXPACK-1901 must leave this frozen: the
+#: committed CTXPACK-1802 session report is measured over exactly these
+#: fixtures, and expanding the suite is a separate ticket.
+BENCHMARK_FIXTURE_COUNT = 10
+
+#: `Language::from_path` extensions CTXPACK-1901 adds, per variant.
+TYPESCRIPT_EXTENSIONS: tuple[str, ...] = (".ts", ".mts", ".cts")
+TSX_EXTENSIONS: tuple[str, ...] = (".tsx",)
+
+#: TypeScript-only Tree-sitter kinds that STREAM-301 must classify; without
+#: them a TS agent cannot see the type shape it has to navigate by.
+TYPESCRIPT_STREAM_KINDS: tuple[str, ...] = (
+    "interface_declaration",
+    "type_alias_declaration",
+    "enum_declaration",
+    "abstract_class_declaration",
+    "method_signature",
+    "property_signature",
+    "function_signature",
+    "ambient_declaration",
+)
 
 PUBLIC_EDGE_URL = "https://symbotreed-mcp-54204228771.us-central1.run.app"
 SECRET_ID = "symbotree-mcp-rpc-token"
@@ -80,6 +125,7 @@ PACK_CONTEXT_CHUNKS: list[str] = [
     "tool_catalog_contract",
     "dispatch_and_budget_clamp",
     "edit_mode_resolution",
+    "language_coverage",
     "secret_hygiene",
     "edge_invariant",
     "catalog_status",
@@ -266,6 +312,133 @@ def check_edit_mode_resolution(root: Path) -> dict[str, Any]:
     }
 
 
+def check_language_coverage(root: Path) -> dict[str, Any]:
+    """CTXPACK-1901: `pack_context` actually covers TypeScript and TSX.
+
+    Static inspection only — the Rust fixture tests own the measured reduction
+    and byte-exactness. This node guards the *coverage contract*: both grammars
+    reach `Language`, every extension resolves, the TS-only declaration kinds
+    classify, TS type contracts are anchored, the polyglot corpus carries both
+    variants, and the frozen STREAM-304 benchmark suite is left alone.
+    """
+    workspace_manifest = _read_source(root, WORKSPACE_MANIFEST_REL_PATH)
+    parser_manifest = _read_source(root, PARSER_MANIFEST_REL_PATH)
+    core = _read_source(root, CORE_LIB_REL_PATH)
+    core_asg = _read_source(root, CORE_ASG_REL_PATH)
+    parser = _read_source(root, PARSER_LIB_REL_PATH)
+    parser_asg = _read_source(root, PARSER_ASG_REL_PATH)
+    cache = _read_source(root, CACHE_LIB_REL_PATH)
+    classify = _read_source(root, CLASSIFY_REL_PATH)
+    anchor = _read_source(root, ANCHOR_REL_PATH)
+    rank = _read_source(root, RANK_REL_PATH)
+    polyglot = _read_source(root, POLYGLOT_TEST_REL_PATH)
+    platform = _read_source(root, PLATFORM_REL_PATH)
+    corpus_manifest = [
+        line.strip()
+        for line in _read_source(root, CORPUS_MANIFEST_REL_PATH).splitlines()
+        if line.strip()
+    ]
+    benchmark_fixtures = [
+        line.strip()
+        for line in _read_source(root, BENCHMARK_MANIFEST_REL_PATH).splitlines()
+        if line.strip()
+    ]
+
+    corpus_counts: dict[str, int] = {}
+    for name, suffix in (("typescript", ".ts"), ("tsx", ".tsx")):
+        directory = root / "samples/hello/corpus" / name
+        corpus_counts[name] = (
+            len([p for p in directory.iterdir() if p.suffix == suffix])
+            if directory.is_dir()
+            else 0
+        )
+
+    session_tasks = _read_source(root, SESSION_TASKS_REL_PATH)
+    unclassified_kinds = [
+        kind for kind in TYPESCRIPT_STREAM_KINDS if f'"{kind}"' not in classify
+    ]
+
+    required = {
+        # Dependency: one crate, both grammars, at the sibling grammars' series.
+        "workspace_dependency": "tree-sitter-typescript" in workspace_manifest,
+        "parser_dependency": "tree-sitter-typescript" in parser_manifest,
+        "typescript_grammar_wired": "tree_sitter_typescript::LANGUAGE_TYPESCRIPT" in parser,
+        "tsx_grammar_wired": "tree_sitter_typescript::LANGUAGE_TSX" in parser,
+        # Two variants: `.tsx` is a distinct grammar, never an alias.
+        "typescript_variant": "Typescript," in core,
+        "tsx_variant": "Tsx," in core,
+        "as_str_typescript": '"typescript"' in core,
+        "as_str_tsx": '"tsx"' in core,
+        "display_name_typescript": '"TypeScript"' in core_asg,
+        "display_name_tsx": '"TSX"' in core_asg,
+        "from_path_extensions": all(
+            f'.ends_with("{ext}")' in core
+            for ext in TYPESCRIPT_EXTENSIONS + TSX_EXTENSIONS
+        ),
+        # No catch-all may silently degrade a language: a cached TS file must
+        # round-trip to Typescript/Tsx rather than Unknown, and the ASG symbol
+        # table must name TS declarations.
+        "cached_language_round_trip": '"typescript" => Language::Typescript' in cache
+        and '"tsx" => Language::Tsx' in cache,
+        "asg_symbol_kinds": "Language::Typescript | Language::Tsx" in parser_asg,
+        # STREAM-301 classification + STREAM-303 anchoring of type contracts.
+        "typescript_kinds_classified": not unclassified_kinds,
+        "type_contracts_anchored": "fn is_type_contract_kind(" in anchor
+        and "TypeContract" in anchor,
+        "anchors_scoped_to_typescript": "fn anchors_type_contracts(" in anchor,
+        "rank_passes_language": "discover_in_language(" in rank,
+        # Polyglot corpus: both variants, full fixture sets, in the required list.
+        "corpus_typescript_fixtures": corpus_counts["typescript"] == FILES_PER_LANGUAGE,
+        "corpus_tsx_fixtures": corpus_counts["tsx"] == FILES_PER_LANGUAGE,
+        "corpus_manifest_lists_typescript": sum(
+            1 for entry in corpus_manifest if entry.startswith("typescript/")
+        )
+        == FILES_PER_LANGUAGE,
+        "corpus_manifest_lists_tsx": sum(
+            1 for entry in corpus_manifest if entry.startswith("tsx/")
+        )
+        == FILES_PER_LANGUAGE,
+        "polyglot_required_typescript": "Language::Typescript," in polyglot,
+        "polyglot_required_tsx": "Language::Tsx," in polyglot,
+        # The STREAM-304 benchmark suite stays frozen at 10 fixtures, and the
+        # session task list still covers every one of them.
+        "benchmark_suite_frozen": len(benchmark_fixtures) == BENCHMARK_FIXTURE_COUNT,
+        "benchmark_count_asserted": "STREAM-304 requires 10 enterprise fixtures" in platform,
+        "benchmark_fixtures_all_tasked": bool(benchmark_fixtures)
+        and all(fixture in session_tasks for fixture in benchmark_fixtures),
+        "no_typescript_benchmark_fixture": not any(
+            fixture.endswith((".ts", ".tsx")) for fixture in benchmark_fixtures
+        ),
+        # Quality is proven on dedicated TS fixtures instead.
+        "typescript_quality_test": (
+            "comprehend_meets_stream_304_target_on_typescript_and_tsx_fixtures" in platform
+        ),
+        "typescript_edit_contract_test": (
+            "edit_mode_keeps_the_1803_contract_on_repeated_typescript_structure" in platform
+        ),
+        "typescript_masking_test": (
+            "secret_masking_survives_typescript_comprehend_and_edit" in platform
+        ),
+        "typescript_extension_test": (
+            "comprehend_and_edit_cover_every_typescript_extension" in platform
+        ),
+    }
+    missing = [name for name, ok in required.items() if not ok]
+    return {
+        "ok": not missing,
+        "skipped": False,
+        "required": required,
+        "missing": missing,
+        "unclassified_kinds": unclassified_kinds,
+        "corpus_counts": corpus_counts,
+        "benchmark_fixture_count": len(benchmark_fixtures),
+        "languages": ["typescript", "tsx"],
+        "requires_live_daemon": False,
+        "expands_benchmark_suite": False,
+        "path": CORE_LIB_REL_PATH,
+    }
+
+
 def check_secret_hygiene(root: Path) -> dict[str, Any]:
     platform_path = root / PLATFORM_REL_PATH
     required = {
@@ -351,31 +524,28 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "ctxpack_1801_implemented": False,
         "ctxpack_1802_present": False,
         "ctxpack_1803_implemented": False,
+        "ctxpack_1804_implemented": False,
+        "ctxpack_1900_epic_present": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
     }
     next_open: str | None = None
     if tickets_path.is_file():
         text = tickets_path.read_text(encoding="utf-8")
-        m_1801 = re.search(
-            r"- id: CTXPACK-1801\n(?:(?!\s*- id: ).*\n)*?        status: (\w+)",
-            text,
-        )
-        required["ctxpack_1801_implemented"] = bool(
-            m_1801 and m_1801.group(1) == "implemented"
-        )
-        m_1802 = re.search(
-            r"- id: CTXPACK-1802\n(?:(?!\s*- id: ).*\n)*?        status: (\w+)",
-            text,
-        )
-        required["ctxpack_1802_present"] = bool(m_1802)
-        m_1803 = re.search(
-            r"- id: CTXPACK-1803\n(?:(?!\s*- id: ).*\n)*?        status: (\w+)",
-            text,
-        )
-        required["ctxpack_1803_implemented"] = bool(
-            m_1803 and m_1803.group(1) == "implemented"
-        )
+
+        def status_of(ticket_id: str) -> str | None:
+            match = re.search(
+                rf"- id: {re.escape(ticket_id)}\n(?:(?!\s*- id: ).*\n)*?        status: (\w+)",
+                text,
+            )
+            return match.group(1) if match else None
+
+        required["ctxpack_1801_implemented"] = status_of("CTXPACK-1801") == "implemented"
+        required["ctxpack_1802_present"] = status_of("CTXPACK-1802") is not None
+        required["ctxpack_1803_implemented"] = status_of("CTXPACK-1803") == "implemented"
+        required["ctxpack_1804_implemented"] = status_of("CTXPACK-1804") == "implemented"
+        # CTXPACK-1900 continues the epic; its tickets carry the new epic id.
+        required["ctxpack_1900_epic_present"] = "epic: CTXPACK-1900" in text
         pending_ctxpack = re.findall(
             r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
             text,
@@ -396,7 +566,8 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "required": required,
         "missing": missing,
         "next_open": next_open,
-        "epic": "CTXPACK-1800",
+        "epic": "CTXPACK-1900",
+        "closed_epic": "CTXPACK-1800",
         "epic_complete": next_open is None,
         "path": TICKETS_REL_PATH,
     }
@@ -414,6 +585,10 @@ async def dispatch_edit_mode_resolution(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_edit_mode_resolution, root)
 
 
+async def dispatch_language_coverage(root: Path) -> dict[str, Any]:
+    return await asyncio.to_thread(check_language_coverage, root)
+
+
 async def dispatch_secret_hygiene(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_secret_hygiene, root)
 
@@ -427,7 +602,7 @@ async def dispatch_catalog_status(root: Path) -> dict[str, Any]:
 
 
 async def verify_pack_context(root: Path) -> dict[str, Any]:
-    """Fan CTXPACK-1801/1803 `pack_context` structural checks concurrently.
+    """Fan CTXPACK-1801/1803/1901 `pack_context` structural checks concurrently.
 
     Every check is a static source/text inspection — no live `symbotreed`
     process, private host, or GPU is required.
@@ -435,16 +610,32 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
     catalog_t = asyncio.create_task(dispatch_tool_catalog_contract(root))
     dispatch_t = asyncio.create_task(dispatch_dispatch_and_budget_clamp(root))
     edit_t = asyncio.create_task(dispatch_edit_mode_resolution(root))
+    language_t = asyncio.create_task(dispatch_language_coverage(root))
     secret_t = asyncio.create_task(dispatch_secret_hygiene(root))
     edge_t = asyncio.create_task(dispatch_edge_invariant(root))
     catalog_status_t = asyncio.create_task(dispatch_catalog_status(root))
-    catalog, dispatch, edit, secret, edge, catalog_status = await asyncio.gather(
-        catalog_t, dispatch_t, edit_t, secret_t, edge_t, catalog_status_t
+    (
+        catalog,
+        dispatch,
+        edit,
+        language,
+        secret,
+        edge,
+        catalog_status,
+    ) = await asyncio.gather(
+        catalog_t,
+        dispatch_t,
+        edit_t,
+        language_t,
+        secret_t,
+        edge_t,
+        catalog_status_t,
     )
     chunks = {
         "tool_catalog_contract": catalog,
         "dispatch_and_budget_clamp": dispatch,
         "edit_mode_resolution": edit,
+        "language_coverage": language,
         "secret_hygiene": secret,
         "edge_invariant": edge,
         "catalog_status": catalog_status,
@@ -456,9 +647,12 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "chunk_count": len(PACK_CONTEXT_CHUNKS),
         "chunks": chunks,
         "ticket": "CTXPACK-1801",
-        "tickets": ["CTXPACK-1801", "CTXPACK-1803"],
+        "tickets": ["CTXPACK-1801", "CTXPACK-1803", "CTXPACK-1901"],
         "tool_name": "pack_context",
         "edit_mode_resolution_ok": edit.get("ok"),
+        "language_coverage_ok": language.get("ok"),
+        "packed_languages": language.get("languages"),
+        "expands_benchmark_suite": False,
         "adds_mcp_tool": False,
         "changes_cache_hashing": False,
         "public_edge_allow_tools": "autonomy-edge",
@@ -466,7 +660,8 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "secret_id": SECRET_ID,
         "widens_public_cloud_run": False,
         "requires_live_daemon": False,
-        "catalog_epic": "CTXPACK-1800",
+        "catalog_epic": "CTXPACK-1900",
+        "catalog_closed_epic": "CTXPACK-1800",
         "catalog_epic_complete": catalog_status.get("epic_complete"),
         "catalog_next_open": catalog_status.get("next_open"),
     }

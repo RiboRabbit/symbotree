@@ -2397,3 +2397,154 @@ phases:
           session_accounting_validate node. Catalog: CTXPACK-1800 remains
           complete with no pending tickets (next-open none).
         depends_on: [CTXPACK-1802, CTXPACK-1803]
+  - id: 10
+    name: Packed Context Coverage & Session Economics
+    goal: >
+      Close the two readiness gaps left after CTXPACK-1804: pack_context
+      helped almost nothing on a TypeScript codebase (.ts/.tsx resolved to
+      Language::Unknown, so both modes failed and rule R2 sent the client
+      to raw reads), and the shipped rules told a client to pack
+      unconditionally even where the committed report already shows raw
+      reading is cheaper. Widens language coverage and makes the cost model
+      honest — never touches heal/promote/release paths, SELFOPT surfaces,
+      or the public Cloud Run allowlist, and never adds a second MCP tool,
+      server or gateway.
+    tickets:
+      - id: CTXPACK-1901
+        title: TypeScript/TSX coverage for pack_context
+        epic: CTXPACK-1900
+        priority: 70
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-1900-packed-context-coverage-session-economics.md,
+            Cargo.toml,
+            crates/symbotree-core/src/lib.rs,
+            crates/symbotree-core/src/asg.rs,
+            crates/symbotree-parser/Cargo.toml,
+            crates/symbotree-parser/src/lib.rs,
+            crates/symbotree-parser/src/asg.rs,
+            crates/symbotree-parser/tests/polyglot_corpus.rs,
+            crates/symbotree-cache/src/lib.rs,
+            crates/symbotree-decoder/src/codegen.rs,
+            crates/symbotree-stream/src/classify.rs,
+            crates/symbotree-stream/src/anchor.rs,
+            crates/symbotree-stream/src/rank.rs,
+            crates/symbotree-stream/src/lib.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            samples/hello/corpus/typescript/,
+            samples/hello/corpus/tsx/,
+            samples/hello/corpus/MANIFEST.txt,
+            samples/typescript/,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented CTXPACK-1901, the first readiness gap found after
+          CTXPACK-1804: Language::from_path recognised only
+          .py .rs .js .mjs .cjs .cpp .cc .cxx .hpp .h .c .go .java .kt .kts
+          .xml .sql, so a .ts/.tsx file resolved to Language::Unknown,
+          parse_source_file returned "unsupported language for path",
+          pack_context failed for BOTH modes, and rule R2's
+          unsupported-language carve-out sent the client to raw reads — the
+          whole token-optimization epic delivered ~zero benefit on a
+          TypeScript or React codebase. Fix: tree-sitter-typescript 0.23
+          (the sibling grammars' series, compatible with the pinned
+          tree-sitter 0.24) added to [workspace.dependencies] and
+          symbotree-parser, with BOTH LANGUAGE_TYPESCRIPT and LANGUAGE_TSX
+          wired; Language gains two variants — Typescript (.ts/.mts/.cts)
+          and Tsx (.tsx), kept distinct because JSX changes the expression
+          grammar — plus as_str and the asg.rs display-name table. Every
+          exhaustive Language match handled deliberately, with no catch-all
+          hiding a degraded language: symbotree-cache's language_from_cached
+          round-trips "typescript"/"tsx" (otherwise a cached TS file streams
+          as Unknown), symbotree-parser's ASG symbol table names TS
+          function_declaration / method_definition and resolves
+          property_identifier for class members, polyglot_corpus knows both
+          roots are `program`, and symbotree-decoder's DECODER-502 codegen
+          keeps refusing TS with UnsupportedLanguage rather than emitting a
+          JavaScript fragment into a .ts span. STREAM-301: classify_kind is
+          kind-name based, so TS inherits the JS kinds, and the TS-only ones
+          were added — interface_declaration, type_alias_declaration,
+          enum_declaration, abstract_class_declaration, method_signature,
+          property_signature, function_signature, abstract_method_signature,
+          construct_signature, index_signature, public_field_definition,
+          ambient_declaration, internal_module. STREAM-303: TS type
+          contracts (interface / type alias / enum / abstract class /
+          ambient) are Semantic Anchors via the new
+          SemanticAnchorKind::TypeContract and
+          SemanticAnchorSet::discover_in_language, so an interface survives
+          thresholding despite having no inbound PageRank call mass;
+          deliberately scoped to Typescript/Tsx because Java also spells
+          interface_declaration / enum_declaration and anchoring those would
+          move already-measured STREAM-304 numbers. Corpus:
+          samples/hello/corpus/typescript/ and .../tsx/ carry 10 fixtures
+          each exercising TS-specific structure (interfaces, generics,
+          enums, decorators, abstract classes, namespaces + ambient
+          declarations, async, JSX/fragments/generic components for .tsx),
+          appended to samples/hello/corpus/MANIFEST.txt with both variants in
+          the polyglot_corpus required list; all 20 parse with zero
+          ERROR/MISSING nodes. samples/benchmark is FROZEN at 10 fixtures —
+          no TS fixture was added there, so
+          docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json is
+          byte-identical and still reproduced by
+          scripts/validate_session_accounting.sh
+          (session_reduction_ratio 0.5041, cache-aware 0.7051, no-cache floor
+          0.2771, per-file 0.8933 aggregate / 0.8690 worst). TS quality is
+          proven on dedicated module-scale fixtures
+          (samples/typescript/ledger_service.ts + ledger_panel.tsx):
+          comprehend reports language typescript/tsx with reduction_ratio
+          0.9186 / 0.9312 (>= the 0.75 STREAM-304 per-file target) and
+          context_loss=false, and interfaces / type aliases / enums / props
+          contracts are retained symbols. The whole 20-file corpus also packs
+          >= 0.75 per file; at snippet scale the default p80 cutoff drops the
+          last control-flow marker and reports context_loss=true for TS
+          exactly as it already does for JavaScript and Python snippets
+          (asserted as a control), which is the rule-R4b case, and the
+          documented lower-threshold remedy clears it. Edit mode on TS is
+          byte-exact and keeps the CTXPACK-1803 contract: structural twins
+          (repeated methods, repeated interfaces) are refused with candidate
+          spans, node_id disambiguates, and node_id / content_hash /
+          hash_match_count are echoed; .mts/.cts/.tsx all pack and edit.
+          CACHE-203 masking holds on .ts for both comprehend and edit. Reuse
+          only: no second MCP tool, no new server/gateway, no change to the
+          pack_context tool schema or the agent rules (both billed by the
+          accounting harness), no STREAM-301..304 ranking or tokenizer math
+          change, no CACHE hashing change; Z3/BMC/decoder gates untouched.
+          Public Cloud Run autonomy-edge tool list byte-for-byte unchanged
+          and pack_context still absent from the edge; never
+          SYMBOTREE_ALLOW_TOOLS=all; no plaintext tokens in repo or PR.
+          LangGraph pack_context_validate node extended with a
+          language-coverage chunk (Language variants + from_path extensions,
+          grammars wired, TS kinds classified, type contracts anchored and
+          scoped, corpus fixtures + required-list entries, benchmark suite
+          still 10 fixtures) requiring no live daemon. Catalog: phase 10 /
+          CTXPACK-1900 opens with this ticket; next-open advances to
+          CTXPACK-1902. Prior EPIC-000 + AUTONOMY-1501..1506 +
+          CLOUD-1601..1606 + SELFOPT-1701..1706 + CTXPACK-1801..1804
+          invariants preserved (heal/promote/release and SELFOPT surfaces
+          untouched).
+        depends_on: [PARSER-101, STREAM-304, CTXPACK-1801, CTXPACK-1804]
+      - id: CTXPACK-1902
+        title: Measured session economics + break-even guidance
+        epic: CTXPACK-1900
+        priority: 71
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-1900-packed-context-coverage-session-economics.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-cursor-default-on-session-accounting.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-agent-prompt-pack.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json,
+            docs/project-files/08-ctxpack/CTXPACK-1800-session-context-packing.md,
+            .cursor/rules/symbotree-pack-context.mdc,
+            crates/symbotree-daemon/src/session_accounting.rs,
+            scripts/validate_session_accounting.sh,
+            python/symbotree_orchestrator/symbotree_orchestrator/session_accounting.py,
+            python/symbotree_orchestrator/tests/test_session_accounting.py,
+            agents/tickets.yaml,
+          ]
+        depends_on: [CTXPACK-1802, CTXPACK-1901]

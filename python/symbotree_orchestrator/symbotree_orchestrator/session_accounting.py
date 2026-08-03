@@ -24,10 +24,9 @@ call.
   surface, and no unrestricted `SYMBOTREE_ALLOW_TOOLS=all` grant.
 * Edge invariants + catalog: `pack_context` stays in the `autonomy` preset and
   out of `AUTONOMY_EDGE_TOOLS`, the public edge tool list is unchanged, and the
-  catalog marks CTXPACK-1801 + CTXPACK-1802 implemented. Later CTXPACK tickets
-  may be open; the node reports the next open ticket rather than requiring the
-  epic to be empty, so it stayed valid while the CTXPACK-1803 edit-mode bug was
-  open and still holds now that it is fixed and `next_open` is `None`.
+  catalog marks CTXPACK-1801..1804 implemented. Later CTXPACK tickets may be
+  open — CTXPACK-1900 continues the epic — so the node reports the next open
+  ticket rather than requiring an empty catalog.
 """
 
 from __future__ import annotations
@@ -311,6 +310,9 @@ def check_edge_and_catalog(root: Path) -> dict[str, Any]:
     status_1801 = re.search(
         r"- id: CTXPACK-1801\n(?:(?!\s*- id: ).*\n)*?        status: (\w+)", tickets
     )
+    status_1804 = re.search(
+        r"- id: CTXPACK-1804\n(?:(?!\s*- id: ).*\n)*?        status: (\w+)", tickets
+    )
     pending_ctxpack = re.findall(
         r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
         tickets,
@@ -334,6 +336,11 @@ def check_edge_and_catalog(root: Path) -> dict[str, Any]:
         ),
         "ctxpack_1802_implemented": bool(
             status_1802 and status_1802.group(1) == "implemented"
+        ),
+        # CTXPACK-1804 scoped the once-per-session prefix per client; the
+        # session numbers this node reads are only honest while that holds.
+        "ctxpack_1804_implemented": bool(
+            status_1804 and status_1804.group(1) == "implemented"
         ),
         "prior_epics_implemented": not prior_pending,
     }

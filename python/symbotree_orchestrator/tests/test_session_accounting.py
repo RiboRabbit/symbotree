@@ -115,10 +115,11 @@ def test_edge_invariants_and_catalog_closure():
     assert result["ok"] is True, result.get("missing")
     assert result["edge_tools"] == sorted(PUBLIC_EDGE_TOOLS)
     assert "pack_context" not in result["edge_tools"]
-    # CTXPACK-1803 (edit-mode ambiguity bug) is fixed, so the epic has no
-    # pending ticket left; the node reports closure rather than requiring it.
-    assert result["pending_ctxpack"] == []
-    assert result["next_open"] is None
+    assert result["required"]["ctxpack_1804_implemented"] is True
+    # CTXPACK-1800 is closed, but CTXPACK-1900 continues the epic: the node
+    # reports the next open ticket rather than requiring an empty catalog.
+    assert result["pending_ctxpack"] == ["CTXPACK-1902"]
+    assert result["next_open"] == "CTXPACK-1902"
     assert result["widens_public_cloud_run"] is False
 
 
@@ -137,5 +138,5 @@ def test_verify_session_accounting_ok():
     assert result["context_loss"] is False
     assert result["session_reduction_ratio"] >= SESSION_REDUCTION_TARGET
     assert result["catalog_epic"] == "CTXPACK-1800"
-    assert result["catalog_epic_complete"] is True
-    assert result["catalog_next_open"] is None
+    assert result["catalog_epic_complete"] is False
+    assert result["catalog_next_open"] == "CTXPACK-1902"

@@ -60,13 +60,23 @@ def test_catalog_loads_phases():
     assert catalog.get("SELFOPT-1705").status == "implemented"
     assert catalog.get("SELFOPT-1706") is not None
     assert catalog.get("SELFOPT-1706").status == "implemented"
-    # CTXPACK-1801 (pack_context tool + budget clamp), CTXPACK-1802 (Cursor
-    # default-on + session accounting) and CTXPACK-1803 (edit-mode H_node
-    # ambiguity bug) complete → CTXPACK-1800 closed, nothing open.
+    # CTXPACK-1801..1804 complete → CTXPACK-1800 closed. CTXPACK-1900
+    # (packed-context coverage + session economics) continues the epic, and
+    # CTXPACK-1901 shipped TypeScript/TSX coverage, so next open is the
+    # session-economics ticket.
     assert catalog.get("CTXPACK-1801") is not None
     assert catalog.get("CTXPACK-1801").status == "implemented"
     assert catalog.get("CTXPACK-1802") is not None
     assert catalog.get("CTXPACK-1802").status == "implemented"
     assert catalog.get("CTXPACK-1803") is not None
     assert catalog.get("CTXPACK-1803").status == "implemented"
-    assert catalog.next_open() is None
+    assert catalog.get("CTXPACK-1804") is not None
+    assert catalog.get("CTXPACK-1804").status == "implemented"
+    assert catalog.get("CTXPACK-1901") is not None
+    assert catalog.get("CTXPACK-1901").status == "implemented"
+    assert catalog.get("CTXPACK-1901").epic == "CTXPACK-1900"
+    nxt = catalog.next_open()
+    assert nxt is not None
+    assert nxt.id == "CTXPACK-1902"
+    assert nxt.epic == "CTXPACK-1900"
+    assert nxt.status == "pending"
