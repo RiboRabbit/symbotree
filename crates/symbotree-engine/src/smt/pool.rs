@@ -256,6 +256,7 @@ mod tests {
             cutoff_score: Some(0.0),
             pre_threshold_count: 3,
             anchor_count: 2,
+            threshold_floor_applied: false,
         }
     }
 

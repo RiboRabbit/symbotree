@@ -137,19 +137,27 @@ wrong — the report was not regenerated to accommodate it.
 ### The CTXPACK-2002 ratchet holds
 
 This is the first change measured against the baseline CTXPACK-2002 created, which
-is why the ticket order is load-bearing:
+is why the ticket order is load-bearing. `symbotree-real-repo-baseline --check`
+reports `ratchet holds`:
 
-| | Baseline | With the floor |
+| | Baseline (264 files) | With the floor |
 |---|---:|---:|
 | Overall aggregate | 0.9644 | **0.9645** |
-| Overall min | 0.8948 | 0.8948 |
+| Overall min | 0.8948 | 0.8934 |
 | Overall median | 0.9690 | 0.9690 |
 | Below target / `context_loss` / clamped | 0 / 0 / 0 | 0 / 0 / 0 |
 | CTXPACK-1904 escalations | 4 | 4 |
 
-`symbotree-real-repo-baseline --check` reports `ratchet holds`. Real first-party
-files are all far above the floor, so it never engages there — the ratchet
-confirms it, rather than the change asserting it.
+The re-run also says something stronger than "no regression": **the floor never
+engages on real first-party code at all.** The smallest pre-threshold symbol count
+across the whole 264-file corpus is **9**, against a floor of 5 — zero files below
+it. And the only ten files whose reduction moved at all are exactly the ten this
+ticket edited (`rank.rs` 0.9622 → 0.9660, `platform.rs` 0.9529 → 0.9537, the
+orchestrator tests, and so on): this baseline measures the repository's own
+sources, so editing them *is* editing the corpus. That is the churn
+`RATCHET_TOLERANCE` exists for, and it accounts for the whole movement in the min
+(`tests/test_catalog.py`, which is the corpus minimum, went 0.8948 → 0.8934
+because this ticket rewrote its catalog assertions).
 
 ### The floor and the ladder never both apply
 

@@ -3199,10 +3199,16 @@ phases:
           is BYTE-IDENTICAL (diff clean) and
           scripts/validate_session_accounting.sh still reproduces it at
           session_reduction_ratio 0.4931; the report was not regenerated to
-          accommodate the change. The CTXPACK-2002 ratchet was re-run and HOLDS —
-          overall aggregate 0.9644 -> 0.9645 with min, median, below-target,
-          context_loss, clamp and escalation counts all unchanged — which is the
-          reason for the ticket ordering. Reported only when it applies:
+          accommodate the change. The CTXPACK-2002 ratchet was re-run and HOLDS
+          (overall aggregate 0.9644 -> 0.9645, median unchanged, below-target /
+          context_loss / clamp / escalation counts unchanged), and says something
+          stronger than "no regression": the floor never engages on real
+          first-party code at all, because the smallest pre-threshold symbol count
+          across the 264-file corpus is 9 against a floor of 5, and the only ten
+          files whose reduction moved are exactly the ten this ticket edited
+          (test_catalog.py, the corpus minimum, 0.8948 -> 0.8934) — the corpus
+          churn RATCHET_TOLERANCE exists for. That is the reason for the ticket
+          ordering. Reported only when it applies:
           RankedSymbolStream::threshold_floor_applied is skip_serializing_if
           false, and the reply carries threshold_floor_applied per file plus
           threshold_floor_files / threshold_floor_min_symbols only when the floor

@@ -72,9 +72,11 @@ All three tickets are implemented, so the epic has no open work.
 
 **The order was load-bearing.** CTXPACK-2002 created the ratchet, and
 CTXPACK-2003 is the first change measured against it — the re-run reported
-`ratchet holds` with the overall aggregate moving 0.9644 → 0.9645 and every count
-unchanged. Reordering them would have left the epic's only STREAM-302 change
-unmeasured on real code.
+`ratchet holds`, and, more usefully, that the floor never engages on real
+first-party code at all: the smallest pre-threshold symbol count across the
+264-file corpus is 9 against a floor of 5. Reordering them would have left the
+epic's only STREAM-302 change unmeasured on real code, and that "9 against 5"
+would have been an assertion rather than a measurement.
 
 ### Dependencies
 
@@ -195,7 +197,8 @@ that keeps every polyglot-corpus file at or above `TOKEN_REDUCTION_TARGET` once
 thresholding is skipped, and 54× below the smallest STREAM-304 fixture (271).
 `04_point.kt` comes back `context_loss=false` with its `func length` marker
 restored and reduction **0.7879**; `CTXPACK-1802-session-report.json` is
-byte-identical; the CTXPACK-2002 ratchet holds. The corpus sweep also pinned a
+byte-identical; the CTXPACK-2002 ratchet holds, with zero real first-party files
+below the floor. The corpus sweep also pinned a
 pre-existing CTXPACK-1904 rough edge this ticket deliberately does not widen: four
 corpus files recover at cutoff 40 *below* the per-file target (0.6667 – 0.7241),
 all with 7..=17 pre-threshold symbols, so the floor never touches them and raising

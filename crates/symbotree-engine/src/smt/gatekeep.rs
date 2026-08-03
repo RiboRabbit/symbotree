@@ -580,6 +580,7 @@ mod tests {
             cutoff_score: None,
             pre_threshold_count: 6,
             anchor_count: 2,
+            threshold_floor_applied: false,
         }
     }
 
