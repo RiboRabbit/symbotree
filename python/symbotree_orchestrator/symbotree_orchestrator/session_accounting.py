@@ -30,6 +30,11 @@ call.
   `instructions` string, or a portable memory file), all generated from one
   source, so guidance cannot be moved to an unbilled client to improve the
   headline ratio.
+* CTXPACK-2002 real-repository baseline: a second measurement artifact *beside*
+  the frozen synthetic one, with the corpus defined by rule (every exclusion
+  justified inside the artifact), the distribution rather than an aggregate, the
+  first escalation and clamp counts on non-synthetic code, and a ratchet test
+  guarding against regression without introducing a new target.
 * Edge invariants + catalog: `pack_context` stays in the `autonomy` preset and
   out of `AUTONOMY_EDGE_TOOLS`, the public edge tool list is unchanged, and the
   catalog marks CTXPACK-1801..1804 implemented. Later CTXPACK tickets may be
@@ -114,9 +119,42 @@ SESSION_ACCOUNTING_CHUNKS: list[str] = [
     "cursor_config_contract",
     "prompt_pack_contract",
     "session_metrics",
+    "real_repo_baseline",
     "secret_hygiene",
     "edge_and_catalog",
 ]
+
+# CTXPACK-2002 real-repository baseline surfaces.
+REAL_REPO_REPORT_REL_PATH = (
+    "docs/project-files/08-ctxpack/CTXPACK-2002-real-repo-report.json"
+)
+REAL_REPO_HARNESS_REL_PATH = "crates/symbotree-daemon/src/real_repo_baseline.rs"
+REAL_REPO_BIN_REL_PATH = "crates/symbotree-daemon/src/bin/real_repo_baseline.rs"
+REAL_REPO_DOC_REL_PATH = "docs/project-files/08-ctxpack/CTXPACK-2002-real-repo-baseline.md"
+CTXPACK_1800_DOC_REL_PATH = "docs/project-files/08-ctxpack/CTXPACK-1800-session-context-packing.md"
+CTXPACK_1900_DOC_REL_PATH = (
+    "docs/project-files/08-ctxpack/CTXPACK-1900-packed-context-coverage-session-economics.md"
+)
+
+#: Distribution fields the real-repo artifact must report per language and
+#: overall. An aggregate alone cannot say *which* file regressed.
+REAL_REPO_DISTRIBUTION_FIELDS: tuple[str, ...] = (
+    "file_count",
+    "source_tokens",
+    "stream_tokens",
+    "aggregate_reduction_ratio",
+    "min_reduction_ratio",
+    "p25_reduction_ratio",
+    "median_reduction_ratio",
+    "p75_reduction_ratio",
+    "max_reduction_ratio",
+    "worst_files",
+    "below_target_count",
+    "context_loss_count",
+    "escalated_count",
+    "escalation_cutoffs",
+    "clamped_count",
+)
 
 #: Surfaces scanned for secret hygiene / allowlist grants.
 SCANNED_SURFACES: tuple[str, ...] = (
@@ -374,6 +412,133 @@ def check_session_metrics(root: Path) -> dict[str, Any]:
     }
 
 
+def check_real_repo_baseline(root: Path) -> dict[str, Any]:
+    """CTXPACK-2002: a real-code baseline beside the frozen synthetic one.
+
+    Static inspection of committed artifacts — the Rust ratchet test owns the
+    measurement itself. This chunk guards the *contract*: the artifact exists and
+    spans more than one language, the corpus is a rule with every exclusion
+    justified inside it, the distribution (not just an aggregate) is recorded
+    together with the escalation and clamp counts that are the first measurement
+    of CTXPACK-1903/1904/1905 on non-synthetic code, a ratchet assertion exists,
+    the synthetic suite is still 10 fixtures over 12 turns, and all three docs say
+    what each corpus does and does not evidence.
+    """
+    report = _load_json(root, REAL_REPO_REPORT_REL_PATH)
+    harness = _read(root, REAL_REPO_HARNESS_REL_PATH)
+    doc = _read(root, REAL_REPO_DOC_REL_PATH)
+    overall = report.get("overall") or {}
+    by_language = report.get("by_language") or {}
+    excluded = report.get("excluded") or []
+    fixtures = [
+        line.strip() for line in _read(root, MANIFEST_REL_PATH).splitlines() if line.strip()
+    ]
+    tasks = _load_json(root, TASK_LIST_REL_PATH)
+
+    # The scope sentences, in all three docs. "Upper bound" is forbidden: the
+    # measurement contradicts it.
+    scope_docs = {
+        DOCS_REL_PATH: _read(root, DOCS_REL_PATH),
+        CTXPACK_1800_DOC_REL_PATH: _read(root, CTXPACK_1800_DOC_REL_PATH),
+        CTXPACK_1900_DOC_REL_PATH: _read(root, CTXPACK_1900_DOC_REL_PATH),
+    }
+    missing_scope = [
+        rel
+        for rel, text in scope_docs.items()
+        if "lower" not in text.lower() or "third-party repository" not in text
+    ]
+    wrong_direction = [
+        rel for rel, text in scope_docs.items() if "upper bound" in text.lower()
+    ]
+
+    required = {
+        "artifact_exists": bool(report),
+        "artifact_ticket": report.get("ticket") == "CTXPACK-2002",
+        "reuses_stream_304_tokenizer": report.get("tokenizer") == "approx_cl100k_offline",
+        "uses_the_real_dispatch_point": 'dispatch_tool("pack_context"' in harness,
+        "covers_more_than_one_language": len(by_language) > 1,
+        # Corpus by rule, with every exclusion justified inside the artifact.
+        "corpus_defined_by_rule": "git-tracked" in str(report.get("corpus_rule") or ""),
+        "corpus_roots_recorded": bool(report.get("corpus_roots")),
+        "minimum_size_documented": isinstance(report.get("min_source_bytes"), int),
+        "exclusions_justified": bool(excluded)
+        and all(str(entry.get("reason") or "").strip() for entry in excluded),
+        # Distribution, not just an aggregate — per language and overall.
+        "reports_the_distribution": all(
+            field in overall for field in REAL_REPO_DISTRIBUTION_FIELDS
+        )
+        and all(
+            field in group
+            for group in by_language.values()
+            for field in REAL_REPO_DISTRIBUTION_FIELDS
+        ),
+        "names_the_worst_files": bool(overall.get("worst_files")),
+        # The headline: escalation and clamp counts on real code.
+        "records_escalation_counts": isinstance(overall.get("escalated_count"), int)
+        and isinstance(overall.get("escalation_cutoffs"), dict),
+        "records_clamp_count": isinstance(overall.get("clamped_count"), int),
+        "no_clamped_reply_on_real_code": overall.get("clamped_count") == 0,
+        "records_context_loss_count": isinstance(overall.get("context_loss_count"), int),
+        # Any sub-target file is named and characterised, never averaged away.
+        "sub_target_files_characterised": all(
+            entry.get("cause_class") and entry.get("path")
+            for entry in (report.get("sub_target_files") or [])
+        ),
+        # Ratchet, not target.
+        "ratchet_tolerance_documented": isinstance(report.get("ratchet_tolerance"), float),
+        "ratchet_assertion_exists": "fn compare_to_baseline(" in harness
+        and "fn fresh_run_does_not_regress_against_the_committed_baseline(" in harness,
+        "ratchet_is_proven_to_fail": (
+            "fn ratchet_fails_on_a_regression_and_passes_on_an_improvement(" in harness
+        ),
+        "no_new_threshold_for_real_code": "TOKEN_REDUCTION_TARGET" in harness
+        and "ratchet" in harness.lower(),
+        "existing_target_not_weakened": FILE_REDUCTION_TARGET
+        == float(report.get("file_reduction_target") or 0.0),
+        "fast_path_documented": "SYMBOTREE_REAL_REPO_MAX_FILES_PER_LANGUAGE" in harness
+        and "SYMBOTREE_REAL_REPO_MAX_FILES_PER_LANGUAGE" in doc,
+        "runtime_documented": "45 s" in doc or "~45 s" in doc,
+        "offline": report.get("requires_live_daemon") is False
+        and report.get("requires_gpu") is False
+        and report.get("requires_network") is False,
+        # Addition, never a replacement.
+        "synthetic_suite_still_ten_fixtures": len(fixtures) == BENCHMARK_FIXTURE_COUNT,
+        "synthetic_suite_still_twelve_turns": len(tasks.get("tasks", []))
+        == SESSION_TASK_COUNT,
+        "no_corpus_file_from_the_frozen_suite": all(
+            not str(entry.get("path", "")).startswith("samples/")
+            for entry in (report.get("files") or [])
+        ),
+        # Scope, stated where the numbers are quoted.
+        "evidence_scope_in_artifact": len(report.get("evidence_scope") or []) >= 3,
+        "scope_stated_in_all_three_docs": not missing_scope,
+        "never_claims_an_upper_bound": not wrong_direction,
+        "verdict": report.get("ok") is True,
+    }
+    missing = [name for name, ok in required.items() if not ok]
+    return {
+        "ok": not missing,
+        "skipped": False,
+        "required": required,
+        "missing": missing,
+        "missing_scope_docs": missing_scope,
+        "upper_bound_claims": wrong_direction,
+        "file_count": overall.get("file_count"),
+        "languages": sorted(by_language),
+        "aggregate_reduction_ratio": overall.get("aggregate_reduction_ratio"),
+        "min_reduction_ratio": overall.get("min_reduction_ratio"),
+        "below_target_count": overall.get("below_target_count"),
+        "escalated_count": overall.get("escalated_count"),
+        "escalation_cutoffs": overall.get("escalation_cutoffs"),
+        "clamped_count": overall.get("clamped_count"),
+        "excluded_count": len(excluded),
+        "ratchet_tolerance": report.get("ratchet_tolerance"),
+        "replaces_synthetic_suite": False,
+        "requires_live_daemon": False,
+        "path": REAL_REPO_REPORT_REL_PATH,
+    }
+
+
 def check_secret_hygiene(root: Path) -> dict[str, Any]:
     secret_hits: list[str] = []
     allow_all_grants: list[str] = []
@@ -492,6 +657,10 @@ async def dispatch_session_metrics(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_session_metrics, root)
 
 
+async def dispatch_real_repo_baseline(root: Path) -> dict[str, Any]:
+    return await asyncio.to_thread(check_real_repo_baseline, root)
+
+
 async def dispatch_secret_hygiene(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_secret_hygiene, root)
 
@@ -509,15 +678,17 @@ async def verify_session_accounting(root: Path) -> dict[str, Any]:
     config_t = asyncio.create_task(dispatch_cursor_config_contract(root))
     pack_t = asyncio.create_task(dispatch_prompt_pack_contract(root))
     metrics_t = asyncio.create_task(dispatch_session_metrics(root))
+    real_repo_t = asyncio.create_task(dispatch_real_repo_baseline(root))
     secret_t = asyncio.create_task(dispatch_secret_hygiene(root))
     edge_t = asyncio.create_task(dispatch_edge_and_catalog(root))
-    config, prompt_pack, metrics, secret, edge = await asyncio.gather(
-        config_t, pack_t, metrics_t, secret_t, edge_t
+    config, prompt_pack, metrics, real_repo, secret, edge = await asyncio.gather(
+        config_t, pack_t, metrics_t, real_repo_t, secret_t, edge_t
     )
     chunks = {
         "cursor_config_contract": config,
         "prompt_pack_contract": prompt_pack,
         "session_metrics": metrics,
+        "real_repo_baseline": real_repo,
         "secret_hygiene": secret,
         "edge_and_catalog": edge,
     }
@@ -546,6 +717,15 @@ async def verify_session_accounting(root: Path) -> dict[str, Any]:
         "delivery_channel_tokens": metrics.get("delivery_channel_tokens"),
         "billed_channel": metrics.get("billed_channel"),
         "packed_rules_tokens": metrics.get("packed_rules_tokens"),
+        # CTXPACK-2002: the real-code baseline beside the synthetic one.
+        "real_repo_baseline_ok": real_repo.get("ok"),
+        "real_repo_file_count": real_repo.get("file_count"),
+        "real_repo_languages": real_repo.get("languages"),
+        "real_repo_aggregate_reduction_ratio": real_repo.get("aggregate_reduction_ratio"),
+        "real_repo_min_reduction_ratio": real_repo.get("min_reduction_ratio"),
+        "real_repo_escalated_count": real_repo.get("escalated_count"),
+        "real_repo_clamped_count": real_repo.get("clamped_count"),
+        "replaces_synthetic_suite": False,
         "public_edge_allow_tools": "autonomy-edge",
         "public_edge_url": PUBLIC_EDGE_URL,
         "secret_id": SECRET_ID,

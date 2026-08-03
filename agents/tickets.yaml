@@ -3043,7 +3043,7 @@ phases:
         title: Real-repository measurement baseline + ratchet
         epic: CTXPACK-2000
         priority: 76
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-2000-multi-client-readiness-honest-baselines.md,
@@ -3052,53 +3052,96 @@ phases:
             docs/project-files/08-ctxpack/CTXPACK-1802-cursor-default-on-session-accounting.md,
             docs/project-files/08-ctxpack/CTXPACK-1800-session-context-packing.md,
             docs/project-files/08-ctxpack/CTXPACK-1900-packed-context-coverage-session-economics.md,
+            crates/symbotree-daemon/Cargo.toml,
+            crates/symbotree-daemon/src/lib.rs,
             crates/symbotree-daemon/src/real_repo_baseline.rs,
             crates/symbotree-daemon/src/bin/real_repo_baseline.rs,
             python/symbotree_orchestrator/symbotree_orchestrator/session_accounting.py,
             python/symbotree_orchestrator/tests/test_session_accounting.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
             agents/tickets.yaml,
           ]
         notes: >
-          Every shipped number is measured on samples/benchmark/, ten synthetic
-          fixtures built from repeated near-identical blocks
-          (orphan_helper_N / core_util_N / risk_check_N / order_execute_N), and
-          nothing in the repo says what that corpus does and does not evidence.
-          Measured on this tree, real first-party code reduces BETTER (0.9637
-          aggregate over 99 crates/*/src Rust files, min 0.9349; 0.9756 over the
-          orchestrator's Python, min 0.9412; zero files below 0.75) than the
-          synthetic suite's 0.8933, because the fixtures are already dense with
-          control flow while real files carry imports, derives, error enums and
-          test modules that strip cleanly. So the honest problem is an UNSTATED
-          SCOPE, not an inflated headline — and there is no guard against
-          regression on real code. Freeze what exists (samples/benchmark at
-          exactly 10 fixtures, session-tasks.json at 12 turns,
-          CTXPACK-1802-session-report.json as the STREAM-304 artifact) and add a
-          real-repo baseline BESIDE it. Pre-register the corpus BY RULE, not by
-          list, so it cannot be cherry-picked: every git-tracked first-party
-          source file under crates/ and python/symbotree_orchestrator/ above a
-          documented minimum size in a language Language::from_path recognises,
-          with every exclusion justified INSIDE the report artifact. Emit
-          docs/project-files/08-ctxpack/CTXPACK-2002-real-repo-report.json
-          reusing the STREAM-304 approx_cl100k tokenizer and the real
-          platform::dispatch_tool path (no tokenizer rework, no second token
-          model). Report the DISTRIBUTION per language and overall — file count,
-          source and stream tokens, aggregate, min/p25/median/p75/max, named
-          worst files, count below TOKEN_REDUCTION_TARGET, context_loss count,
-          how many files needed CTXPACK-1904 escalation and to which cutoff, and
-          how many replies clamped; the escalation and clamp counts are the first
-          measurement of those two fixes on non-synthetic code and are a
-          headline, not a footnote. RATCHET, NOT TARGET: the recorded
-          distribution is the baseline and a test asserts a fresh run is no worse
-          than it minus a documented tolerance; no new hard threshold for real
-          code and TOKEN_REDUCTION_TARGET is not weakened. Any real file below
-          0.75 is reported, named, its cause class characterised
-          (data-literal-heavy / generated / very small) and a deliberate call
-          made. Docs state in ONE sentence each what the corpus evidences — the
-          synthetic suite is a LOWER bound for this repository's own code, real
-          first-party code measured higher, and neither is evidence about a
-          third-party repository; never "upper bound". Run completes offline in a
-          bounded, documented time and is skippable in a fast path. LangGraph
-          session_accounting_validate gains a real_repo_baseline chunk.
+          Implemented CTXPACK-2002. Every shipped number was measured on
+          samples/benchmark/, ten synthetic fixtures built from repeated
+          near-identical blocks, and nothing in the repo said so. Measured over
+          the repository's OWN git-tracked sources through the real
+          platform::dispatch_tool pack_context path and the STREAM-304
+          approx_cl100k tokenizer: 262 files, 688979 source tokens -> 24560
+          stream tokens, aggregate 0.9644, min 0.8948, p25 0.9607, median 0.9690,
+          p75 0.9746, max 0.9994; rust 138 files aggregate 0.9609 min 0.9015;
+          python 124 files aggregate 0.9730 min 0.8948; ZERO files below
+          TOKEN_REDUCTION_TARGET, ZERO context_loss, ZERO clamped replies, FOUR
+          CTXPACK-1904 escalations all recovering at cutoff 60
+          (symbotree-stream/src/filter.rs, tests/test_mvcc_stress.py,
+          tests/test_rpc_daemon.py, tests/test_otel_profiling.py). So real code
+          compresses BETTER than the synthetic suite's 0.8933 — the fixtures are
+          already dense with control flow while real files carry imports,
+          derives, error enums and test modules that strip cleanly — and the
+          honest problem was an UNSTATED SCOPE, not an inflated headline. The
+          escalation and clamp counts are the headline: they are the first
+          measurement of CTXPACK-1903/1904/1905 on non-synthetic code, and they
+          say the escalation ladder fires and works on real files while the reply
+          bounds never clamp at the default 8000-token budget over 262 files.
+          Corpus is PRE-REGISTERED BY RULE, not by list: every git-tracked file
+          under crates/ or python/symbotree_orchestrator/ whose language
+          Language::from_path recognises and whose size is >= MIN_SOURCE_BYTES
+          512, which deliberately includes crates/*/tests and the orchestrator
+          test suite (tests are first-party source, and excluding them would be
+          the cherry-picking the rule exists to prevent). All 16 exclusions are
+          enumerated IN THE ARTIFACT with a reason and a size: 14 unrecognised
+          extensions (.toml/.md) and the two module shims __init__.py 97 B and
+          __main__.py 81 B, below the minimum because a reply that small measures
+          its own envelope rather than the compression. RATCHET, NOT TARGET: the
+          recorded distribution is the baseline and
+          fresh_run_does_not_regress_against_the_committed_baseline fails when a
+          fresh run drops more than RATCHET_TOLERANCE 0.01 on the overall
+          aggregate/min/median or any per-language aggregate/min, and at ANY
+          magnitude on a new clamped reply, a new context_loss, a new sub-target
+          file, or a vanished language; ratchet_fails_on_a_regression_and_passes_on_an_improvement
+          proves the ratchet is a ratchet. No new hard threshold for real code
+          and TOKEN_REDUCTION_TARGET is untouched; sub_target_files is empty
+          today but the machinery names and characterises such a file
+          (data-literal-heavy / generated / very-small / unclassified) so it
+          would be a recorded decision. Runtime is bounded and documented: ~45 s
+          release, ~135 s in the debug test profile (the default for
+          cargo test --workspace and CI), and
+          SYMBOTREE_REAL_REPO_MAX_FILES_PER_LANGUAGE opts a developer loop out in
+          ~13 s, reporting that the comparison was SKIPPED rather than comparing
+          a sample against a full-corpus baseline where a sampled min can only
+          improve. Docs state in one sentence each what the corpus evidences —
+          the synthetic suite is a LOWER bound for this repository's own code,
+          real first-party code measured higher, and neither is evidence about a
+          third-party repository — in the CTXPACK-1802 measured-results section,
+          the CTXPACK-1800 measured paragraph and the CTXPACK-1900 epic doc, with
+          the same three sentences in the artifact's own evidence_scope field;
+          "upper bound" is never written and the LangGraph chunk fails if it is.
+          Addition, never replacement: samples/benchmark still 10 fixtures,
+          session-tasks.json still 12 turns,
+          CTXPACK-1802-session-report.json byte-identical and still reproduced by
+          scripts/validate_session_accounting.sh at session_reduction_ratio
+          0.4931, and no corpus file comes from samples/. Reuse only: no
+          tokenizer rework, no second token model, no pack_context schema or
+          reply-field change, no change to the four reply bounds or
+          PACK_THRESHOLD_FALLBACKS, no STREAM-301..304 or CACHE hashing change,
+          no third-party code vendored. Public Cloud Run autonomy-edge tool list
+          byte-for-byte unchanged and pack_context still absent; never
+          SYMBOTREE_ALLOW_TOOLS=all; no plaintext tokens; Z3/BMC/decoder gates
+          and heal/promote/release surfaces untouched. LangGraph
+          session_accounting_validate gains a real_repo_baseline chunk (artifact
+          exists and spans more than one language, corpus by rule with every
+          exclusion justified, distribution plus escalation and clamp counts
+          recorded, ratchet assertion and tolerance present, synthetic suite
+          still 10/12, scope sentences in all three docs, never an upper-bound
+          claim). Catalog: phase 11 / CTXPACK-2000 continues with CTXPACK-2002
+          implemented; next-open is CTXPACK-2003. Prior EPIC-000 +
+          AUTONOMY-1501..1506 + CLOUD-1601..1606 + SELFOPT-1701..1706 +
+          CTXPACK-1801..1804 + CTXPACK-1901..1905 + CTXPACK-2001 invariants
+          preserved.
         depends_on: [CTXPACK-1802, CTXPACK-2001]
       - id: CTXPACK-2003
         title: Absolute symbol-count floor for STREAM-302 thresholding

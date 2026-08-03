@@ -202,16 +202,17 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_1803_implemented"] is True
     assert result["required"]["ctxpack_1804_implemented"] is True
     # CTXPACK-1800 closed with CTXPACK-1804 and CTXPACK-1900 with CTXPACK-1905;
-    # CTXPACK-2000 continues the epic and is open past CTXPACK-2001.
+    # CTXPACK-2000 continues the epic and is open past CTXPACK-2002.
     assert result["required"]["ctxpack_1900_epic_present"] is True
     assert result["required"]["ctxpack_1901_implemented"] is True
     assert result["required"]["ctxpack_1905_implemented"] is True
     assert result["required"]["ctxpack_2000_epic_present"] is True
     assert result["required"]["ctxpack_2001_implemented"] is True
+    assert result["required"]["ctxpack_2002_implemented"] is True
     assert result["epic"] == "CTXPACK-2000"
     assert result["closed_epic"] == "CTXPACK-1900"
     assert result["epic_complete"] is False
-    assert result["next_open"] == "CTXPACK-2002"
+    assert result["next_open"] == "CTXPACK-2003"
 
 
 def test_verify_pack_context_ok():
@@ -241,7 +242,7 @@ def test_verify_pack_context_ok():
     assert result["catalog_epic"] == "CTXPACK-2000"
     assert result["catalog_closed_epic"] == "CTXPACK-1900"
     assert result["catalog_epic_complete"] is False
-    assert result["catalog_next_open"] == "CTXPACK-2002"
+    assert result["catalog_next_open"] == "CTXPACK-2003"
 
 
 def test_multi_client_delivery_generates_and_bills_every_channel():

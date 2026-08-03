@@ -44,12 +44,18 @@
 //! channels for the packed-context discipline (`InitializeResult.instructions`
 //! and a portable memory file) from the one canonical rules file, so a
 //! Gemini CLI or Claude Code session gets the rules and not just the tool.
+//!
+//! CTXPACK-2002 adds [`real_repo_baseline`], a second measurement artifact
+//! *beside* the frozen synthetic STREAM-304 one: it measures `pack_context` over
+//! the repository's own git-tracked sources and ratchets against regression, so
+//! the published numbers say which corpus they came from.
 
 pub mod allowlist;
 pub mod auth;
 pub mod delivery;
 pub mod mcp;
 pub mod platform;
+pub mod real_repo_baseline;
 pub mod server;
 pub mod session_accounting;
 
@@ -76,6 +82,11 @@ pub use platform::{
     PackContextRequest, PlatformError, QueryAstNodeRequest, RunClosedLoopRequest,
     RunSastScanRequest, TraceObjectStalenessRequest, DEFAULT_PACK_EDIT_DEPTH,
     DEFAULT_PACK_THRESHOLD_PERCENTILE, DEFAULT_RESPONSE_BUDGET_TOKENS, PACK_SCHEMA_PREFIX_REF,
+};
+pub use real_repo_baseline::{
+    compare_to_baseline, load_baseline, run_real_repo_baseline, Distribution, FileMeasurement,
+    RealRepoBaselineOptions, RealRepoBaselineReport, CORPUS_ROOTS, MIN_SOURCE_BYTES,
+    RATCHET_TOLERANCE,
 };
 pub use server::{
     default_socket_path, listen_spec_from_port, listen_spec_from_port_env, parse_listen_addr,

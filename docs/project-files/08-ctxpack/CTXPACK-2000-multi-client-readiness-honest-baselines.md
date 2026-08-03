@@ -1,7 +1,7 @@
 # CTXPACK-2000 | Multi-Client Readiness & Honest Baselines
 
 **Type:** Epic (post–CTXPACK-1900)
-**Status:** In progress (CTXPACK-2001 implemented; CTXPACK-2002 + CTXPACK-2003 open)
+**Status:** In progress (CTXPACK-2001 + CTXPACK-2002 implemented; CTXPACK-2003 open)
 **Owner role:** Principal Architect
 **Depends on:** CTXPACK-1801 (`pack_context` + dispatch-point clamp), CTXPACK-1802 (default-on rules, prompt pack, accounting harness), CTXPACK-1803 (edit-mode disambiguation), CTXPACK-1804 (per-client session scope), CTXPACK-1901 (TS/TSX coverage), CTXPACK-1902 (measured economics), CTXPACK-1903/1905 (bounded replies), CTXPACK-1904 (threshold escalation), STREAM-301..304, CACHE-201..203
 **Outcomes:** the packed-context discipline travels to clients other than Cursor, the numbers the repository publishes say what corpus they were measured on, and the one measured ranking limitation left by CTXPACK-1904 is fixed.
@@ -65,7 +65,7 @@ works.
 | ID | Title | Priority | Status | Intent |
 |----|-------|----------|--------|--------|
 | **CTXPACK-2001** | Multi-client MCP delivery beyond Cursor | 75 | Implemented | One source of truth (the `.mdc`) with *generated* `instructions` and memory-file channels, drift tests, verified Cursor CLI / Gemini CLI / Claude Code CLI / generic config, and a harness that bills `max(channels)` so no client is a free ride |
-| **CTXPACK-2002** | Real-repository measurement baseline + ratchet | 76 | Open | A second, real-code baseline *beside* the frozen STREAM-304 artifact: corpus defined by rule, distribution rather than an aggregate, escalation and clamp counts on non-synthetic code, and a ratchet test against regression |
+| **CTXPACK-2002** | Real-repository measurement baseline + ratchet | 76 | Implemented | A second, real-code baseline *beside* the frozen STREAM-304 artifact: corpus defined by rule, distribution rather than an aggregate, escalation and clamp counts on non-synthetic code, and a ratchet test against regression |
 | **CTXPACK-2003** | Absolute symbol-count floor for STREAM-302 thresholding | 77 | Open | Below N pre-threshold symbols, skip thresholding entirely — N sized by measurement, reported only when it applies, and proven not to move the frozen numbers |
 
 **The order is load-bearing.** CTXPACK-2002 creates the ratchet, and
@@ -147,6 +147,19 @@ to survive the cut and the memory file is the recommended channel there. See
   synthetic suite is a *lower* bound for this repository's own code, that real
   first-party code measured higher, and that neither is evidence about a
   third-party repository. Never "upper bound" — the measurement contradicts it.
+
+**CTXPACK-2002 measured.** 262 files (138 Rust, 124 Python), 688,979 source
+tokens → 24,560 stream tokens: aggregate **0.9644**, min 0.8948, p25 0.9607,
+median 0.9690, p75 0.9746, max 0.9994; **zero** files below
+`TOKEN_REDUCTION_TARGET`, **zero** `context_loss`, **zero** clamped replies, and
+**four** CTXPACK-1904 escalations all recovering at cutoff 60. Those last two
+counts are the point: the escalation ladder fires and works on real files, and
+the CTXPACK-1903/1905 reply bounds never clamp at the default 8,000-token budget
+over the whole first-party corpus. Real code therefore compresses *above* the
+synthetic suite's 0.8933, so the synthetic suite is a lower bound for this
+repository — not an upper one. Runtime ~45 s release / ~135 s in the debug test
+profile, with a documented fast path. See `CTXPACK-2002-real-repo-baseline.md`
+and the committed `CTXPACK-2002-real-repo-report.json`.
 
 ### CTXPACK-2003 — absolute symbol-count floor for STREAM-302
 
