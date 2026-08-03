@@ -61,9 +61,10 @@ def test_catalog_loads_phases():
     assert catalog.get("SELFOPT-1706") is not None
     assert catalog.get("SELFOPT-1706").status == "implemented"
     # CTXPACK-1801..1804 complete → CTXPACK-1800 closed. CTXPACK-1900
-    # continues the epic: CTXPACK-1901 shipped TypeScript/TSX coverage,
-    # CTXPACK-1902 the measured session economics and CTXPACK-1903 the bounded
-    # query_ast_node replies, so next open is the snippet-threshold bug.
+    # continued the epic and is complete too: TypeScript/TSX coverage
+    # (CTXPACK-1901), measured session economics (CTXPACK-1902) and the two
+    # readiness bugs (CTXPACK-1903 bounded replies, CTXPACK-1904 snippet
+    # thresholds), so nothing is open.
     assert catalog.get("CTXPACK-1801") is not None
     assert catalog.get("CTXPACK-1801").status == "implemented"
     assert catalog.get("CTXPACK-1802") is not None
@@ -80,8 +81,7 @@ def test_catalog_loads_phases():
     assert catalog.get("CTXPACK-1902").epic == "CTXPACK-1900"
     assert catalog.get("CTXPACK-1903") is not None
     assert catalog.get("CTXPACK-1903").status == "implemented"
-    nxt = catalog.next_open()
-    assert nxt is not None
-    assert nxt.id == "CTXPACK-1904"
-    assert nxt.epic == "CTXPACK-1900"
-    assert nxt.status == "pending"
+    assert catalog.get("CTXPACK-1904") is not None
+    assert catalog.get("CTXPACK-1904").status == "implemented"
+    assert catalog.get("CTXPACK-1904").epic == "CTXPACK-1900"
+    assert catalog.next_open() is None

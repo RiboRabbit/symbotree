@@ -1,7 +1,8 @@
 # CTXPACK-1900 | Packed Context Coverage & Session Economics
 
 **Type:** Epic (post–CTXPACK-1800)
-**Status:** Complete (CTXPACK-1901 + CTXPACK-1902 delivered)
+**Status:** Complete (CTXPACK-1901 + CTXPACK-1902 delivered; CTXPACK-1903 +
+CTXPACK-1904 fixed)
 **Owner role:** Principal Architect
 **Depends on:** PARSER-101 (polyglot tree-sitter frontend), STREAM-301..304 (thresholded symbol stream + `approx_cl100k` tokenizer), CACHE-201..203 (H_node cache + secret masking), CTXPACK-1801 (`pack_context`), CTXPACK-1802 (default-on rules + session accounting harness), CTXPACK-1803 (edit-mode disambiguation), CTXPACK-1804 (per-client pack session scope)
 **Outcomes:** `pack_context` helps on the languages clients actually bring to it, and the cost model it ships with is measured rather than asserted — including the case where packing loses.
@@ -48,7 +49,17 @@ new tool, a new server, or a change to how ranking or tokenizing works.
 | **CTXPACK-1901** | TypeScript/TSX coverage for `pack_context` | 70 | Implemented | Wire `tree-sitter-typescript` (both `LANGUAGE_TYPESCRIPT` and `LANGUAGE_TSX`), add `Language::Typescript` / `Language::Tsx`, classify the TS-only declaration kinds, anchor TS type contracts, and prove comprehend/edit quality on dedicated TS fixtures without touching the frozen STREAM-304 suite |
 | **CTXPACK-1902** | Measured session economics + break-even guidance | 71 | Implemented | The harness emits `first_turn_premium`, `break_even_turn`, a losing short-session arm and a first-call raw-token threshold; rule R1b states the measured carve-out from R2 |
 
-Both tickets are implemented, so the epic has no open work.
+| **CTXPACK-1903** | Bug — `query_ast_node` replies outgrow the budget that clamps them | 72 | Implemented | The whole-file index and the `hash` enumeration both scaled with the file, so rule R3's own call came back as a `clamped: true` preview with no rows; both are bounded now, report their totals, and name the narrowing arguments |
+| **CTXPACK-1904** | Bug — the default threshold reports context loss on snippet-sized files | 73 | Implemented | A percentile cutoff takes a snippet's last control-flow marker with it; `comprehend` now applies rule R4b's own remedy (re-pack at 60, then 40) instead of charging the client a round trip |
+
+All four tickets are implemented, so the epic has no open work.
+
+Two bugs were found against the shipped surface during a client-readiness review
+and fixed in the same epic — both by driving `scripts/cursor_local_mcp.py` as a
+stdio MCP client against the workspace daemon rather than by reading code. See
+`CTXPACK-1903-query-ast-node-index-budget.md` and
+`CTXPACK-1904-snippet-threshold-context-loss.md`. Neither touched a billed
+surface, so the committed session report is unchanged by either.
 
 **CTXPACK-1901 measured:** `pack_context` comprehend on the TypeScript /
 TSX quality fixtures reports the right language with **91.86%** / **93.12%**

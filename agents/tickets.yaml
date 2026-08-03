@@ -2720,7 +2720,7 @@ phases:
         title: Bug — the default threshold reports context loss on snippet-sized files
         epic: CTXPACK-1900
         priority: 73
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-1904-snippet-threshold-context-loss.md,
@@ -2731,4 +2731,71 @@ phases:
             python/symbotree_orchestrator/tests/test_pack_context_validate.py,
             agents/tickets.yaml,
           ]
+        notes: >
+          Fixed CTXPACK-1904, the second bug from the client-readiness review
+          after CTXPACK-1901/1902. STREAM-302 thresholding is a PERCENTILE
+          cutoff, so it removes a proportion of the stream and that proportion
+          does not shrink because the file is small: on a snippet the default
+          80th-percentile cutoff keeps only the top two or three symbols and the
+          single `return` marker goes with the rest, so detect_context_loss
+          correctly reported context_loss=true. The tool was honest and rule R4b
+          had the answer ("re-pack that path with a lower threshold (e.g. 60,
+          then 40)"), but the cost of that honesty landed on every client on
+          every small file as an extra round trip — and the failure mode when an
+          agent skips R4b is the worst kind, reasoning from a stream the tool
+          already declared unfaithful. Measured before the fix over the
+          PARSER-101 corpus: typescript/01_greet.ts (11 pre-threshold symbols ->
+          3 retained: module, func, decl), javascript/01_greet.js (6 -> 2) and
+          tsx/01_greet.tsx (9 -> 3) all reported context_loss=true, while
+          module-scale files (samples/typescript/ledger_service.ts, 279 -> 65)
+          were unaffected — which is why the STREAM-304 benchmark suite never
+          showed it. Not language-specific: it surfaced on the CTXPACK-1901 TS
+          corpus but JavaScript and Python snippets behave identically, which is
+          why CTXPACK-1901 shipped a JavaScript control assertion. Fix:
+          pack_context performs the documented remedy itself. The per-file pass
+          was factored into platform::pack_file_at_threshold, and a file that
+          reports context_loss is re-packed at PACK_THRESHOLD_FALLBACKS =
+          [60.0, 40.0] — exactly the cutoffs rule R4b names — stopping at the
+          first that clears the loss. Fallbacks at or above the requested cutoff
+          are skipped, so an explicitly low request is never escalated upward;
+          the ladder stops at 40 rather than dropping thresholding altogether so
+          the STREAM-304 per-file reduction target keeps holding, and a file
+          still lossy at 40 is reported as lossy rather than silently
+          un-thresholded (R4b remains the client's fallback there). The reply
+          stays auditable: threshold_percentile is still the REQUESTED cutoff,
+          while the file carries effective_threshold_percentile and
+          context_loss_recovered and the reply carries threshold_escalated_files
+          plus the threshold_fallbacks ladder. Those fields are emitted ONLY
+          when an escalation happened (serde skip_serializing_if +
+          escalated.then_some), so a reply that needed none is byte-for-byte what
+          CTXPACK-1802 measured — which matters because every packed reply is
+          billed by the accounting harness. Verified: the corpus now returns
+          context_loss=false throughout with the escalation announced per file
+          (javascript/01_greet.js recovered at 40 with reduction 0.8235,
+          javascript/05_async.js at 60 with 0.8710), and
+          docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json is
+          byte-identical and still reproduced by
+          scripts/validate_session_accounting.sh (session_reduction_ratio
+          0.4961, break_even_turn 3). Reuse only: no STREAM-301..304 ranking or
+          tokenizer change (the fix re-runs the existing ranking pass at an
+          existing documented cutoff), no CACHE change, no tool-schema change,
+          no agent-rules change (R4b still describes the semantics and the
+          beyond-40 fallback). comprehend_recovers_snippet_context_loss_at_a_
+          lower_cutoff asserts the whole contract: recovery, the effective cutoff
+          being one of the documented fallbacks and below the requested one, the
+          requested cutoff still reported, the recovered stream actually carrying
+          the control flow that was lost, the per-file target still met, an
+          enterprise fixture gaining NO extra fields, and a request already at 40
+          not escalating; the CTXPACK-1901 corpus test and its JavaScript control
+          now assert recovery rather than loss. LangGraph pack_context_validate
+          dispatch_and_budget_clamp chunk extended with the escalation contract
+          (ladder matches R4b in both the code and the rules file, escalation
+          reported, emitted only when it happened, test present). Public Cloud
+          Run autonomy-edge tool list unchanged and pack_context still absent
+          from the edge; never SYMBOTREE_ALLOW_TOOLS=all; no plaintext tokens in
+          repo or PR; Z3/BMC/decoder gates and heal/promote/release surfaces
+          untouched. Catalog: phase 10 / CTXPACK-1900 is complete again — no
+          pending CTXPACK tickets remain (next-open none). Prior EPIC-000 +
+          AUTONOMY-1501..1506 + CLOUD-1601..1606 + SELFOPT-1701..1706 +
+          CTXPACK-1801..1804 + CTXPACK-1901..1903 invariants preserved.
         depends_on: [CTXPACK-1801, CTXPACK-1901]

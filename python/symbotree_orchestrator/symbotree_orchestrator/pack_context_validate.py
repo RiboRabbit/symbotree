@@ -8,10 +8,12 @@ Fans concurrent *structural* checks against the Rust MCP daemon source and
   budget_tokens).
 * Dispatch + budget clamp: `platform.rs` defines the `pack_context` request
   type and applies the response budget clamp (`clamped: true` marker) at the
-  single MCP dispatch point, for every tool reply — and no reply is *built* to
+    single MCP dispatch point, for every tool reply — and no reply is *built* to
   outgrow that clamp: `query_ast_node`'s whole-file index and `hash` enumeration
   are bounded, report their true totals, and name the narrowing arguments
-  (CTXPACK-1903).
+  (CTXPACK-1903). `comprehend` applies rule R4b's own remedy when a snippet-sized
+  file reports `context_loss`, re-packing at the cutoffs the rule names and
+  announcing the escalation only when it happened (CTXPACK-1904).
 * Secret hygiene: `pack_context`'s handlers route packed payloads through the
   CACHE-203 secret-masking guard before egress, and no plaintext token/secret
   literal is embedded in the Rust source itself.
@@ -199,6 +201,11 @@ def check_dispatch_and_budget_clamp(root: Path) -> dict[str, Any]:
     structured rows on an ordinary source file — on the very call rule R3 tells
     a client to make. Both are now bounded, report their true totals, and name
     the narrowing arguments.
+
+    CTXPACK-1904 covers the mirror-image problem on the other side of the same
+    reply budget: a snippet-sized file loses its last control-flow marker to the
+    percentile cutoff, so `comprehend` now re-packs it at the cutoffs rule R4b
+    names instead of handing the client a stream it declared unfaithful.
     """
     path = root / PLATFORM_REL_PATH
     required = {
@@ -223,6 +230,12 @@ def check_dispatch_and_budget_clamp(root: Path) -> dict[str, Any]:
         "bounded_replies_name_the_narrowing": False,
         "budget_fit_test_present": False,
         "complete_reply_test_present": False,
+        # CTXPACK-1904: the daemon applies rule R4b's own remedy.
+        "threshold_fallbacks_match_r4b": False,
+        "escalates_on_context_loss": False,
+        "escalation_is_reported": False,
+        "escalation_only_when_it_happened": False,
+        "escalation_test_present": False,
         "secret_hygiene": True,
     }
     secret_hits: list[str] = []
@@ -270,6 +283,34 @@ def check_dispatch_and_budget_clamp(root: Path) -> dict[str, Any]:
         )
         required["complete_reply_test_present"] = (
             "query_ast_node_still_returns_complete_replies_when_they_fit" in text
+        )
+        # The ladder has to be the cutoffs rule R4b names, or the shipped
+        # guidance and the shipped behavior drift apart.
+        required["threshold_fallbacks_match_r4b"] = (
+            "PACK_THRESHOLD_FALLBACKS: [f64; 2] = [60.0, 40.0]" in text
+            and "60, then 40" in _read_source(root, AGENT_RULES_REL_PATH)
+        )
+        required["escalates_on_context_loss"] = (
+            "fn pack_file_at_threshold(" in text
+            and "for fallback in PACK_THRESHOLD_FALLBACKS" in text
+        )
+        required["escalation_is_reported"] = all(
+            field in text
+            for field in (
+                "effective_threshold_percentile",
+                "context_loss_recovered",
+                '"threshold_escalated_files"',
+            )
+        )
+        # Emitted only when it happened, so an unescalated reply stays exactly
+        # what the CTXPACK-1802 harness measured.
+        required["escalation_only_when_it_happened"] = (
+            'skip_serializing_if = "Option::is_none"' in text
+            and "escalated.then_some(" in text
+            and "if escalated_paths > 0 {" in text
+        )
+        required["escalation_test_present"] = (
+            "comprehend_recovers_snippet_context_loss_at_a_lower_cutoff" in text
         )
         for name, pattern in FORBIDDEN_SECRET_PATTERNS:
             if pattern.search(text):
