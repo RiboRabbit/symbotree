@@ -350,6 +350,15 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "DoD: session_reduction_ratio >=0.40 with context_loss=false, per-file >=0.75, prefix emissions 1, clamped replies 0; validate_session_accounting.sh + smoke_cursor_default_on.py --dry-run pass",
         "Extend the async LangGraph session_accounting_validate session_metrics chunk with the new fields plus a rules/prompt-pack follow-through check that the break-even guidance shipped",
     ],
+    "CTXPACK-1903": [
+        "Fix query_ast_node replies that outgrow the CTXPACK-1801 response budget: the whole-file index and the `hash` enumeration both scaled with the file, so they came back as clamped previews with no structured rows",
+        "Bound both shapes by construction (MAX_INDEXED_NODES_REPORTED / MAX_HASH_MATCHES_REPORTED), matching the CTXPACK-1803 MAX_EDIT_CANDIDATES_REPORTED posture",
+        "Keep the true totals in the reply (indexed_node_count / match_count) beside returned counts and truncation flags, so a caller can tell 40 sites from 40 of 279",
+        "Carry a narrow_with hint on a truncated reply, naming the narrowing arguments that already exist (name, hash, node_id, pack_context comprehend) — the clamp's 'narrow, do not retry' posture needs something to point at",
+        "Do NOT grow the query_ast_node tool schema (both accounting arms pay for it per request) and do NOT change the agent rules: rule R3 already resolves by name or node id, so CTXPACK-1802-session-report.json stays byte-identical",
+        "Assert the property, not the constant: tokenize both replies for the largest first-party file and require them under DEFAULT_RESPONSE_BUDGET_TOKENS, and keep small-file replies complete with truncation flags off",
+        "Extend the async LangGraph pack_context_validate dispatch_and_budget_clamp chunk with the bounded-reply contract (no live daemon required)",
+    ],
 }
 
 
