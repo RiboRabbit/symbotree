@@ -179,7 +179,7 @@ order.
 
 | | Baseline (control) | Packed |
 |---|---|---|
-| System prompt | `baseline-system-prompt.md` | the same prompt **plus** the shipped `.mdc` rules |
+| System prompt | `baseline-system-prompt.md` | the same prompt **plus** the shipped rules, billed on their **most expensive delivery channel** (CTXPACK-2001) |
 | Code reads | whole file bodies | one `pack_context` `comprehend` reply per turn |
 | Tool schemas | full MCP catalog, every request | identical |
 | Static schema prefix | — | billed once, on the first packed reply |
@@ -188,9 +188,15 @@ order.
 
 1. The tokenizer is STREAM-304's `approx_cl100k` verbatim — no tokenizer
    rework, no second token model.
-2. The packed arm pays *more* system-prompt tokens (1,604 vs 287) and pays the
+2. The packed arm pays *more* system-prompt tokens (1,683 vs 287) and pays the
    1,941-token static prefix; the reduction never comes from a cheaper
    preamble.
+2a. **CTXPACK-2001:** the rules premium is `max(delivery channels)`, not the
+   Cursor `.mdc` alone. The same rules reach Cursor as the `.mdc` (1,318
+   tokens), Gemini CLI as `InitializeResult.instructions` (1,220) and Claude Code
+   as a memory file (1,396), all generated from the one source; the packed arm is
+   billed 1,396. Moving guidance to a client that was not being billed can
+   therefore no longer improve the headline ratio.
 3. Both arms bill the identical 4,237-token tool-schema block on every
    request. Schema-count savings are never claimed, even though the epic
    allows for them.
@@ -233,31 +239,43 @@ No GPU, no network, no live daemon, no Cloud Run call. Committed artifact:
 
 | Metric | Baseline | Packed | Reduction |
 |--------|---------:|-------:|----------:|
-| Session total (DoD) | 26,354 | 13,281 | **49.61%** |
-| Turn-billed, prompt cache | 226,616 | 67,051 | 70.41% |
-| Turn-billed, no cache (floor) | 330,668 | 244,096 | 26.18% |
+| Session total (DoD) | 26,354 | 13,360 | **49.31%** |
+| Turn-billed, prompt cache | 226,616 | 67,130 | 70.38% |
+| Turn-billed, no cache (floor) | 330,668 | 245,992 | 25.61% |
 | Tool replies only | 19,952 | 5,358 | 73.15% |
 
 Component breakdown (tokens, counted once):
 
 | Component | Baseline | Packed |
 |-----------|---------:|-------:|
-| System prompt | 287 | 1,604 |
+| System prompt | 287 | 1,683 |
 | MCP tool schemas | 4,237 | 4,237 |
 | User messages | 219 | 219 |
 | Assistant answers | 1,440 | 1,440 |
 | Tool call arguments | 219 | 423 |
 | Tool replies | 19,952 | 5,358 |
-| **Session total** | **26,354** | **13,281** |
+| **Session total** | **26,354** | **13,360** |
 
-The headline has moved twice, both times because the packed arm's *own* billed
-surfaces grew. CTXPACK-1803 took it from 51.22% to 50.41%: the rules file grew
-973 → 1,106 tokens when rule R3 started requiring a `node_id`, and the
+Delivery channels behind that 1,396-token rules premium (CTXPACK-2001; every
+channel generated from `.cursor/rules/symbotree-pack-context.mdc`):
+
+| Channel | Consumer | Tokens |
+|---|---|---:|
+| `mdc` | Cursor Desktop / CLI / Cloud Agents | 1,318 |
+| `instructions` | Gemini CLI and any client reading `InitializeResult.instructions` | 1,220 |
+| `memory_file` | Claude Code / any client with a memory file | **1,396** (billed) |
+
+The headline has moved three times, every time because the packed arm's *own*
+billed surfaces grew. CTXPACK-1803 took it from 51.22% to 50.41%: the rules file
+grew 973 → 1,106 tokens when rule R3 started requiring a `node_id`, and the
 `pack_context` schema grew with its two disambiguator fields (4,080 → 4,237
 tokens for the whole tool block, billed to *both* arms). CTXPACK-1902 took it
 from 50.41% to 49.61%: rule R1b added the break-even guidance below
-(1,106 → 1,317 tokens), with no schema change. Both moves are the cost of
-telling the client the truth, charged to the arm that benefits from it.
+(1,106 → 1,317 tokens), with no schema change. CTXPACK-2001 took it from 49.61%
+to 49.31%: the premium became `max(delivery channels)` (1,318 → 1,396) so the
+number is gated on the most expensive client rather than the only one that used
+to be measured. All three moves are the cost of telling the client the truth,
+charged to the arm that benefits from it.
 
 STREAM-304 per-file numbers over the same 10 fixtures (unchanged by this
 ticket):
@@ -278,7 +296,7 @@ Turn T01 is the only turn where packing *costs* tokens (−59%): it carries the
 one-time static prefix. Every later turn lands between 79% and 85%, which is
 the amortization the once-per-session rule exists to produce.
 
-**DoD verdict:** 49.61% ≥ 40% session reduction with `context_loss=false`, and
+**DoD verdict:** 49.31% ≥ 40% session reduction with `context_loss=false`, and
 86.90% ≥ 75% worst-case per-file reduction. `ok: true`.
 
 ---
@@ -291,11 +309,11 @@ crossover instead of describing it (`economics` in the report artifact):
 
 | Measured | Value |
 |---|---:|
-| `packed_rules_premium_tokens` (always-applied rules, sunk per session) | 1,317 |
+| `packed_rules_premium_tokens` (always-applied rules on their costliest channel, sunk per session) | 1,396 |
 | `schema_prefix_tokens` (first packed reply only) | 1,941 |
-| `first_turn_premium_tokens` (packed − baseline after T01) | **+2,149** |
-| `break_even_turn` | **3** (`T03`) |
-| `cumulative_net_tokens_at_end` (baseline − packed after T12) | **+13,073** |
+| `first_turn_premium_tokens` (packed − baseline after T01) | **+2,228** |
+| `break_even_turn` | **4** (`T04`) |
+| `cumulative_net_tokens_at_end` (baseline − packed after T12) | **+12,994** |
 | `first_call_break_even_raw_tokens` | **2,263** (~7,951 source bytes) |
 
 Cumulative session-view totals, turn by turn (same components as the DoD
@@ -303,11 +321,17 @@ metric, accumulated):
 
 | Turn | Baseline | Packed | Net (baseline − packed) |
 |---|---:|---:|---:|
-| T01 | 6,054 | 8,203 | −2,149 |
-| T02 | 7,583 | 8,621 | −1,038 |
-| **T03** | 9,110 | **9,037** | **+73** |
-| T06 | 13,525 | 10,216 | +3,309 |
-| T12 | 26,354 | 13,281 | +13,073 |
+| T01 | 6,054 | 8,282 | −2,228 |
+| T02 | 7,583 | 8,700 | −1,117 |
+| T03 | 9,110 | 9,116 | −6 |
+| **T04** | 10,448 | **9,533** | **+915** |
+| T06 | 13,525 | 10,295 | +3,230 |
+| T12 | 26,354 | 13,360 | +12,994 |
+
+CTXPACK-2001 moved break-even from turn 3 to turn 4 by billing the worst-case
+delivery channel instead of the cheapest one; T03 now lands 6 tokens short. That
+is a real (if narrow) shift in the guidance rule R1b gives, which is why R1b
+quotes turn 4 and a harness assertion fails if the two ever disagree.
 
 **The short-session arm** replays the same accounting over a one-turn,
 one-file session (`T01` alone), so the losing case is a measured row rather
@@ -315,12 +339,12 @@ than a caveat:
 
 | | Baseline | Packed |
 |---|---:|---:|
-| Session total | 6,054 | 8,203 |
-| `session_reduction_ratio` | — | **−35.50%** |
-| `packed_premium_tokens` | — | **+2,149** |
+| Session total | 6,054 | 8,282 |
+| `session_reduction_ratio` | — | **−36.80%** |
+| `packed_premium_tokens` | — | **+2,228** |
 
 **The first-call threshold** is the marginal question, and it is *not* the same
-as the break-even turn. The rules are always applied, so their 1,317 tokens are
+as the break-even turn. The rules are always applied, so their 1,396 tokens are
 sunk whatever the agent does; the only thing a first code read decides is "raw
 file body, or static prefix plus packed stream?". Both sides are measured on
 T01, and the crossover follows:

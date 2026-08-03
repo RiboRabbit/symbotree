@@ -21,7 +21,9 @@ CTXPACK-1904 fixed)
 **CTXPACK-1800 is complete and still not ready for a real client.** The epic
 shipped one read-only tool, default-on rules, a measured 50.41% session
 reduction and two bug fixes — and a readiness review found two gaps that no
-amount of further polish inside CTXPACK-1800 would close:
+amount of further polish inside CTXPACK-1800 would close (the headline is
+**49.31%** today, after CTXPACK-1902's rule R1b and CTXPACK-2001's re-billing to
+the worst-case delivery channel):
 
 1. **Coverage.** `Language::from_path` recognised
    `.py .rs .js .mjs .cjs .cpp .cc .cxx .hpp .h .c .go .java .kt .kts .xml
@@ -77,14 +79,16 @@ per-file reduction and `context_loss=false`; edit mode is byte-exact and keeps
 the CTXPACK-1803 refusal + `node_id` disambiguation + echoed-identity contract;
 `samples/benchmark` and the committed session report were untouched.
 
-**CTXPACK-1902 measured:** packing is **2,149 tokens behind after turn 1**,
-reaches **break-even on turn 3**, and ends the 12-turn suite **13,073 tokens
-ahead**. The one-turn / one-file arm is a measured **−35.50%** — packing loses
+**CTXPACK-1902 measured:** packing is **2,228 tokens behind after turn 1**,
+reaches **break-even on turn 4**, and ends the 12-turn suite **12,994 tokens
+ahead**. The one-turn / one-file arm is a measured **−36.80%** — packing loses
 there — and a *first* pack call only stops costing more above **2,263 raw
 tokens (~8 KB of source)**. Adding rule R1b to carry that guidance cost the
-packed arm 211 tokens, moving the headline from 50.41% to **49.61%** (still
-≥40%). See `CTXPACK-1802-cursor-default-on-session-accounting.md` §5a and the
-committed `CTXPACK-1802-session-report.json`.
+packed arm 211 tokens, moving the headline from 50.41% to 49.61%; CTXPACK-2001
+then re-billed the rules premium to the most expensive delivery channel, moving
+it to **49.31%** and break-even from turn 3 to turn 4 (still ≥40%). See
+`CTXPACK-1802-cursor-default-on-session-accounting.md` §5a and the committed
+`CTXPACK-1802-session-report.json`.
 
 ### Dependencies
 

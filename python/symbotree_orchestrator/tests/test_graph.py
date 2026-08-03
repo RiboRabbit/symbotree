@@ -28,11 +28,14 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # CTXPACK-1801..1804 and CTXPACK-1901..1904 shipped, so the full catalog has
-    # nothing open either and falls through to the same closure regression.
+    # CTXPACK-2000 (phase 11) is open past CTXPACK-2001, so the full catalog
+    # selects again instead of falling through to the closure regression.
     state = run_orchestrator(root=root, dry_run=True)
-    assert state.get("selected") is None
-    assert state.get("done") is True
-    closure = (state.get("execution") or {}).get("catalog_closure", {})
-    assert closure.get("ok") is True
-    assert closure.get("chunks", {}).get("catalog_empty", {}).get("catalog_next_open") is None
+    assert state["selected"]["id"] == "CTXPACK-2002"
+    assert state["plan"]["ticket_id"] == "CTXPACK-2002"
+    assert state["plan"]["epic"] == "CTXPACK-2000"
+    # A pending ticket declares the artifacts it will create, so the dry run
+    # reports not-ok and names exactly those as missing.
+    missing = [c["path"] for c in state["execution"]["path_checks"] if not c["exists"]]
+    assert state["execution"]["ok"] is False
+    assert missing and all("2002" in path or "real_repo_baseline" in path for path in missing)

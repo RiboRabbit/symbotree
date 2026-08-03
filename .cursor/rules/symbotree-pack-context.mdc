@@ -30,14 +30,14 @@ of one task into a single call — one reply is cheaper than N replies.
 Packing starts behind: the first reply of a session also carries the ~1.9k-token
 static schema prefix. Measured on the benchmark suite
 (`CTXPACK-1802-session-report.json`): a one-question, one-file session costs
-**~36% more** tokens packed than raw, break-even is **turn 3**, and by turn 12
+**~37% more** tokens packed than raw, break-even is **turn 4**, and by turn 12
 packing is ~13k tokens ahead.
 
 So R2 has one bounded, quantified carve-out: if this session will read a
 **single** file under **~2,300** `approx_cl100k` tokens (~8 KB of source) and
 then answer without reading anything else, a raw read is cheaper — take it.
 Anything else (a second file, a second look at the same file, any follow-up
-question) is a pack call per R1. When unsure, pack: break-even is two turns
+question) is a pack call per R1. When unsure, pack: break-even is a few turns
 away.
 
 ## R2 — never raw-read when pack_context is available

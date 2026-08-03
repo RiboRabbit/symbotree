@@ -1,4 +1,4 @@
-"""Tests for the CTXPACK-1801/1803/1901 LangGraph `pack_context` node."""
+"""Tests for the CTXPACK-1801/1803/1901/2001 LangGraph `pack_context` node."""
 
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ from symbotree_orchestrator.catalog import repo_root_from
 from symbotree_orchestrator.graph import pack_context_validate_node
 from symbotree_orchestrator.pack_context_validate import (
     BENCHMARK_FIXTURE_COUNT,
+    CONFIG_CLIENTS,
+    DELIVERY_CHANNELS,
     FILES_PER_LANGUAGE,
     PACK_CONTEXT_CHUNKS,
     PRE_CTXPACK_1801_EDGE_TOOLS,
@@ -19,6 +21,7 @@ from symbotree_orchestrator.pack_context_validate import (
     check_edge_invariant,
     check_edit_mode_resolution,
     check_language_coverage,
+    check_multi_client_delivery,
     check_secret_hygiene,
     check_tool_catalog_contract,
     verify_pack_context,
@@ -198,14 +201,17 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_1802_present"] is True
     assert result["required"]["ctxpack_1803_implemented"] is True
     assert result["required"]["ctxpack_1804_implemented"] is True
-    # CTXPACK-1800 closed with CTXPACK-1804; CTXPACK-1900 continued the epic
-    # and closed with CTXPACK-1904, so nothing is open.
+    # CTXPACK-1800 closed with CTXPACK-1804 and CTXPACK-1900 with CTXPACK-1905;
+    # CTXPACK-2000 continues the epic and is open past CTXPACK-2001.
     assert result["required"]["ctxpack_1900_epic_present"] is True
     assert result["required"]["ctxpack_1901_implemented"] is True
-    assert result["epic"] == "CTXPACK-1900"
-    assert result["closed_epic"] == "CTXPACK-1800"
-    assert result["epic_complete"] is True
-    assert result["next_open"] is None
+    assert result["required"]["ctxpack_1905_implemented"] is True
+    assert result["required"]["ctxpack_2000_epic_present"] is True
+    assert result["required"]["ctxpack_2001_implemented"] is True
+    assert result["epic"] == "CTXPACK-2000"
+    assert result["closed_epic"] == "CTXPACK-1900"
+    assert result["epic_complete"] is False
+    assert result["next_open"] == "CTXPACK-2002"
 
 
 def test_verify_pack_context_ok():
@@ -213,17 +219,58 @@ def test_verify_pack_context_ok():
     result = asyncio.run(verify_pack_context(root))
     assert result["ok"] is True, result
     assert result["chunk_count"] == len(PACK_CONTEXT_CHUNKS)
-    assert result["tickets"] == ["CTXPACK-1801", "CTXPACK-1803", "CTXPACK-1901"]
+    assert result["tickets"] == [
+        "CTXPACK-1801",
+        "CTXPACK-1803",
+        "CTXPACK-1901",
+        "CTXPACK-2001",
+    ]
     assert result["tool_name"] == "pack_context"
     assert result["edit_mode_resolution_ok"] is True
     assert result["language_coverage_ok"] is True
     assert result["packed_languages"] == ["typescript", "tsx"]
+    assert result["multi_client_delivery_ok"] is True
+    assert result["delivery_clients"] == list(CONFIG_CLIENTS)
+    assert result["delivery_billed_channel"] in DELIVERY_CHANNELS
     assert result["expands_benchmark_suite"] is False
     assert result["adds_mcp_tool"] is False
+    assert result["migrates_mcp_protocol"] is False
     assert result["public_edge_allow_tools"] == "autonomy-edge"
     assert result["widens_public_cloud_run"] is False
     assert result["requires_live_daemon"] is False
-    assert result["catalog_epic"] == "CTXPACK-1900"
-    assert result["catalog_closed_epic"] == "CTXPACK-1800"
-    assert result["catalog_epic_complete"] is True
-    assert result["catalog_next_open"] is None
+    assert result["catalog_epic"] == "CTXPACK-2000"
+    assert result["catalog_closed_epic"] == "CTXPACK-1900"
+    assert result["catalog_epic_complete"] is False
+    assert result["catalog_next_open"] == "CTXPACK-2002"
+
+
+def test_multi_client_delivery_generates_and_bills_every_channel():
+    """CTXPACK-2001: the discipline travels, generated from one source."""
+    root = repo_root_from(Path(__file__))
+    result = check_multi_client_delivery(root)
+    assert result["ok"] is True, result.get("missing")
+    assert result["config_errors"] == []
+    assert result["drifted_rules"] == []
+    assert result["secret_hits"] == []
+    assert result["clients"] == list(CONFIG_CLIENTS)
+    assert result["requires_live_daemon"] is False
+    assert result["adds_mcp_tool"] is False
+    assert result["migrates_mcp_protocol"] is False
+
+    # Every channel is measured, and the report bills the most expensive one.
+    tokens = result["channel_tokens"]
+    assert set(tokens) == set(DELIVERY_CHANNELS)
+    assert all(isinstance(count, int) and count > 0 for count in tokens.values())
+    assert result["packed_rules_tokens"] == max(tokens.values())
+    assert result["billed_channel"] in DELIVERY_CHANNELS
+    assert tokens[result["billed_channel"]] == result["packed_rules_tokens"]
+
+    # Each client's config shape is valid for that client, not merely present.
+    required = result["required"]
+    assert required["cursor_shape_unchanged"] is True
+    assert required["gemini_shape_valid"] is True
+    assert required["claude_shape_requires_stdio_type"] is True
+    assert required["generic_shape_states_transport"] is True
+    assert required["committed_claude_config"] is True
+    assert required["memory_file_not_drifted"] is True
+    assert required["no_secret_in_snippets"] is True

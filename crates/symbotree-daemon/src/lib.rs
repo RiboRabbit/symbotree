@@ -39,9 +39,15 @@
 //! measures session-level token totals for a packed run against a raw-read
 //! baseline over the documented benchmark task list. It is a measurement
 //! surface only: no socket, no network, no GPU.
+//!
+//! CTXPACK-2001 adds [`delivery`], which generates the non-Cursor delivery
+//! channels for the packed-context discipline (`InitializeResult.instructions`
+//! and a portable memory file) from the one canonical rules file, so a
+//! Gemini CLI or Claude Code session gets the rules and not just the tool.
 
 pub mod allowlist;
 pub mod auth;
+pub mod delivery;
 pub mod mcp;
 pub mod platform;
 pub mod server;
@@ -52,6 +58,11 @@ pub use allowlist::{
     AUTONOMY_READONLY_TOOLS, EDGE_MUTATOR_DENYLIST,
 };
 pub use auth::{generate_token, resolve_token, AuthError, AuthToken};
+pub use delivery::{
+    delivery_channel_tokens, mcp_instructions, memory_file, rule_ids, rule_sections,
+    DeliveryChannelTokens, RuleSection, DELIVERY_CHANNEL_NAMES, MEMORY_FILE_REL_PATH,
+    MIN_CHANNEL_TOKEN_SHARE, PACKED_AGENT_RULES, RULES_REL_PATH,
+};
 pub use mcp::{mcp_tools, McpTool, MCP_PROTOCOL_VERSION};
 pub use platform::{
     attach_bpftime_probes, attach_usdt_probes, detach_bpftime_probes, drain_probe_telemetry,

@@ -376,6 +376,36 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Do NOT grow the tool schema or change the agent rules or the CACHE-202 diff APIs, so CTXPACK-1802-session-report.json stays byte-identical",
         "Close the guard both bounded-reply bugs were missing: drive the read-only tools THROUGH dispatch_tool on realistic workspace input and fail, naming the handler, if any reply comes back clamped",
     ],
+    "CTXPACK-2001": [
+        "Carry the packed-context discipline to clients that do not read .cursor/rules/*.mdc: pack_context is protocol-portable but R1/R1b/R2..R7 were Cursor-only, so a Gemini CLI or Claude Code session got the tool and kept raw-reading",
+        "ONE SOURCE OF TRUTH, GENERATED CHANNELS: the .mdc stays canonical and a generator emits both the InitializeResult.instructions string and a portable memory-file artifact from it; a test must fail if a channel omits a rule id or is materially cheaper than the source",
+        "BILL THE WORST-CASE CLIENT: add a delivery_channels block and make packed_rules_tokens = max(channels), keeping the field name so existing consumers keep working; regenerate the report and update EVERY quoted number that moves",
+        "The instructions channel must carry R1b's quantified carve-out and R4's once-per-session prefix rule, since for Gemini CLI it is the only automatic channel — and keep it tight, because it is now billed",
+        "Ship verified, copy-pasteable config for Cursor CLI (nothing new needed), Gemini CLI (absolute paths, no type key), Claude Code CLI (claude mcp add-json plus a committed .mcp.json with \"type\": \"stdio\") and generic clients; no secrets in any snippet",
+        "Extend --print-config to [cursor|gemini|claude|generic] defaulting to cursor so the docs and both validation scripts keep passing byte-for-byte, and do NOT rename either bridge",
+        "Do NOT change the pack_context tool schema (billed to BOTH arms per request), the four reply bounds, PACK_THRESHOLD_FALLBACKS, or the MCP protocol version",
+        "Extend the async LangGraph pack_context_validate node with a multi_client_delivery chunk (per-client snippets, --print-config modes, instructions carrying R1b + R4, memory file not drifted, every channel billed, no plaintext secret) needing no live daemon",
+    ],
+    "CTXPACK-2002": [
+        "Add a real-repository baseline BESIDE the frozen STREAM-304 artifact: every shipped number came from ten synthetic fixtures and nothing said so — real first-party code measured BETTER (0.9637 Rust / 0.9756 Python vs 0.8933), so the problem is unstated scope, not an inflated headline",
+        "FREEZE what exists: samples/benchmark stays at exactly 10 fixtures, session-tasks.json at 12 turns, and CTXPACK-1802-session-report.json remains the STREAM-304 artifact",
+        "PRE-REGISTER THE CORPUS BY RULE, NOT BY LIST: every git-tracked first-party source file under crates/ and python/symbotree_orchestrator/ above a documented minimum size in a language Language::from_path recognises, with every exclusion justified INSIDE the artifact",
+        "Report the DISTRIBUTION per language and overall — count, tokens, aggregate, min/p25/median/p75/max, named worst files, count below TOKEN_REDUCTION_TARGET, context_loss, CTXPACK-1904 escalations and their cutoffs, and clamped replies (the last two are the first measurement of those fixes on real code)",
+        "RATCHET, NOT TARGET: assert a fresh run is no worse than the committed baseline minus a documented tolerance; introduce no new hard threshold for real code and weaken no existing assertion",
+        "Reuse the STREAM-304 approx_cl100k tokenizer and the real platform::dispatch_tool path — no tokenizer rework and no second token model — and keep the run offline, bounded, documented and skippable in a fast path",
+        "State in ONE sentence per doc what each corpus evidences: the synthetic suite is a LOWER bound for this repository's own code, real first-party code measured higher, and neither is evidence about a third-party repository — never write \"upper bound\"",
+        "Extend the async LangGraph session_accounting_validate node with a real_repo_baseline chunk (artifact exists, more than one language, escalation/clamp counts and the distribution recorded, ratchet assertion present, synthetic suite still 10/12, scope sentences in all three docs)",
+    ],
+    "CTXPACK-2003": [
+        "Fix the one file the CTXPACK-1904 ladder provably cannot save: samples/hello/corpus/kotlin/04_point.kt has a FOUR-symbol pre-threshold stream, so a percentile cutoff is coarse by construction and no value in [60, 40] helps — only 0 would",
+        "Implement an ABSOLUTE FLOOR in crates/symbotree-stream/src/rank.rs where threshold_percentile is applied, so pack_context, the CLI stream --threshold-percentile and the STREAM-304 benchmark path behave consistently; never special-case it inside pack_context",
+        "SIZE N BY MEASUREMENT, NOT TASTE, as CTXPACK-1905 sized its caps: record the pre-threshold counts observed across the polyglot corpus and the STREAM-304 fixtures in the doc comment and show N separates them",
+        "PROVE THE FROZEN NUMBERS DO NOT MOVE: CTXPACK-1802-session-report.json must come back BYTE-IDENTICAL and validate_session_accounting.sh must still reproduce it — if it moves, N is wrong; do not regenerate the report to accommodate it",
+        "Re-run the CTXPACK-2002 baseline and show the ratchet holds — this is the first change measured against it, which is why the ticket order is load-bearing",
+        "Floor and CTXPACK-1904 escalation must never both apply to one file; assert the interaction explicitly, and report the floor only when it applies so unfloored replies stay byte-for-byte what CTXPACK-1802 measured",
+        "Assert 04_point.kt by name: context_loss=false, its control-flow marker restored, reduction still >= 0.75",
+        "Do NOT change the percentile math, SEMANTIC_ANCHOR_SCORE, the anchor exemption, detect_context_loss, or the tokenizer",
+    ],
 }
 
 

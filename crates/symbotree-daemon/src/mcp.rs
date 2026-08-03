@@ -653,6 +653,13 @@ pub fn mcp_tools() -> Vec<McpTool> {
 }
 
 /// JSON-RPC / MCP initialize result payload.
+///
+/// CTXPACK-2001: `instructions` is a *generated* delivery channel for the
+/// packed-context discipline (see [`crate::delivery`]), not a hand-written
+/// summary. Gemini CLI appends this string to its system prompt
+/// unconditionally, so for that client it is the only automatic channel — the
+/// `.cursor/rules/*.mdc` file Cursor reads does not travel. It is billed by the
+/// session-accounting harness alongside every other channel.
 pub fn initialize_result() -> Value {
     json!({
         "protocolVersion": MCP_PROTOCOL_VERSION,
@@ -663,20 +670,7 @@ pub fn initialize_result() -> Value {
             "name": "symbotreed",
             "version": env!("CARGO_PKG_VERSION")
         },
-        "instructions": "Symbotree MCP daemon. Authenticate with Bearer token. \
-            Tools: execute_ast_surgery, query_ast_node, run_sast_scan, \
-            attach_bpftime_probes, list_probe_targets, detach_bpftime_probes, \
-            trace_object_staleness, list_stale_objects, \
-            inject_usdt_markers, attach_usdt_probes, \
-            drain_probe_telemetry, list_telemetry_events, \
-            list_heal_queue, ingest_heal_queue, \
-            run_closed_loop, list_promote_status, pack_context. \
-            pack_context is the default way to read code: prefer \
-            mode=comprehend over raw file reads, and mode=edit (single \
-            H_node, named by node_id when the hash is ambiguous) over \
-            whole-file text edits. All tool replies are capped \
-            by a response token budget; oversized replies return \
-            clamped: true."
+        "instructions": crate::delivery::mcp_instructions()
     })
 }
 
@@ -736,5 +730,27 @@ mod tests {
         // contract, since the tool schema is what the client model reads.
         assert!(tool.description.contains("node_id"));
         assert!(tool.description.contains("hash_match_count"));
+    }
+
+    /// CTXPACK-2001: the `instructions` channel a non-rules client receives is
+    /// generated from the canonical rules file, carries every rule id, and
+    /// still states the server facts a bare client needs.
+    #[test]
+    fn initialize_instructions_deliver_the_generated_rules() {
+        let result = initialize_result();
+        let instructions = result["instructions"]
+            .as_str()
+            .expect("instructions is a string");
+        assert_eq!(instructions, crate::delivery::mcp_instructions());
+        for id in crate::delivery::rule_ids() {
+            assert!(
+                instructions.contains(&id),
+                "instructions channel omits rule {id}"
+            );
+        }
+        assert!(instructions.contains("pack_context"));
+        assert!(instructions.contains("Bearer token"));
+        assert!(instructions.contains("clamped: true"));
+        assert_eq!(result["protocolVersion"], MCP_PROTOCOL_VERSION);
     }
 }
