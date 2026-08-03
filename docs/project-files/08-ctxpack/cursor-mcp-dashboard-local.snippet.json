@@ -1,0 +1,13 @@
+{
+  "symbotree-local-pack": {
+    "command": "python3",
+    "args": [
+      "/absolute/path/to/symbotree/scripts/cursor_remote_mcp.py",
+      "--url",
+      "http://127.0.0.1:8741"
+    ],
+    "env": {
+      "SYMBOTREE_RPC_TOKEN": "replace-with-local-symbotreed-rpc-token"
+    }
+  }
+}

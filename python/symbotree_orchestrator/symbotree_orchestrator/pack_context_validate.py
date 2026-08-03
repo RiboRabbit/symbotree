@@ -15,8 +15,9 @@ Fans concurrent *structural* checks against the Rust MCP daemon source and
 * Public Cloud Run edge invariant: `pack_context` ships in the `autonomy`
   preset (and the unrestricted local default) but is absent from
   `AUTONOMY_EDGE_TOOLS`, so the public edge tool set is unchanged.
-* Catalog: `agents/tickets.yaml` marks CTXPACK-1801 `implemented` and
-  CTXPACK-1802 stays the next open ticket.
+* Catalog: `agents/tickets.yaml` marks CTXPACK-1801 `implemented`.
+  CTXPACK-1802 may be `pending` (transitional) or `implemented` (epic
+  closed); ``catalog_next_open`` is derived from the live catalog.
 
 Never requires a live daemon, a private host, or GPU/model weights, and never
 embeds or asserts against a plaintext secret value.
@@ -233,9 +234,7 @@ def check_edge_invariant(root: Path) -> dict[str, Any]:
         required["pack_context_in_autonomy"] = '"pack_context"' in autonomy_block
         required["pack_context_absent_from_edge"] = '"pack_context"' not in edge_block
         edge_tools = sorted(re.findall(r'"([a-z_]+)"', edge_block))
-        required["edge_tool_list_unchanged"] = edge_tools == sorted(
-            PRE_CTXPACK_1801_EDGE_TOOLS
-        )
+        required["edge_tool_list_unchanged"] = edge_tools == sorted(PRE_CTXPACK_1801_EDGE_TOOLS)
         required["edge_test_present"] = (
             "ctxpack_1801_leaves_the_public_edge_tool_list_unchanged" in text
         )
@@ -258,24 +257,25 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
     required = {
         "tickets_exist": tickets_path.is_file(),
         "ctxpack_1801_implemented": False,
-        "ctxpack_1802_pending": False,
+        "ctxpack_1802_tracked": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
     }
+    next_open: str | None = "CTXPACK-1802"
     if tickets_path.is_file():
         text = tickets_path.read_text(encoding="utf-8")
         m_1801 = re.search(
             r"- id: CTXPACK-1801\n(?:(?!\s*- id: ).*\n)*?        status: (\w+)",
             text,
         )
-        required["ctxpack_1801_implemented"] = bool(
-            m_1801 and m_1801.group(1) == "implemented"
-        )
+        required["ctxpack_1801_implemented"] = bool(m_1801 and m_1801.group(1) == "implemented")
         m_1802 = re.search(
             r"- id: CTXPACK-1802\n(?:(?!\s*- id: ).*\n)*?        status: (\w+)",
             text,
         )
-        required["ctxpack_1802_pending"] = bool(m_1802 and m_1802.group(1) == "pending")
+        required["ctxpack_1802_tracked"] = bool(
+            m_1802 and m_1802.group(1) in {"pending", "implemented"}
+        )
         prior_missing = []
         for prefix in ("AUTONOMY-15", "CLOUD-16", "SELFOPT-17"):
             pending = re.findall(
@@ -284,6 +284,17 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
             )
             prior_missing.extend(pending)
         required["epic_prior_tickets_implemented"] = not prior_missing
+        try:
+            from symbotree_orchestrator.catalog import load_catalog
+
+            catalog = load_catalog(tickets_path)
+            nxt = catalog.next_open()
+            next_open = None if nxt is None else nxt.id
+        except Exception:  # noqa: BLE001
+            if m_1802 and m_1802.group(1) == "implemented":
+                next_open = None
+            else:
+                next_open = "CTXPACK-1802"
     missing = [name for name, ok in required.items() if not ok]
     return {
         "ok": not missing,
@@ -291,6 +302,7 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "required": required,
         "missing": missing,
         "path": TICKETS_REL_PATH,
+        "catalog_next_open": next_open,
     }
 
 
@@ -348,5 +360,5 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "secret_id": SECRET_ID,
         "widens_public_cloud_run": False,
         "requires_live_daemon": False,
-        "catalog_next_open": "CTXPACK-1802",
+        "catalog_next_open": catalog_status.get("catalog_next_open"),
     }

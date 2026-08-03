@@ -1,0 +1,35 @@
+---
+description: CTXPACK-1802 default-on context packing — prefer pack_context over raw file reads
+globs:
+alwaysApply: true
+---
+
+# Symbotree context packing (CTXPACK-1802)
+
+When the `pack_context` MCP tool is available (local `symbotreed` via
+`symbotree-local-pack`), **never** raw-`cat` / Read whole source files for
+comprehension.
+
+## Rules
+
+1. **Default mode = `comprehend`** for ANY code reading / navigation /
+   ranking / understanding. Call `pack_context` with `paths` (or `path`)
+   and `mode: "comprehend"`. Do not fetch raw bytes.
+2. **`edit` mode only with a single `H_node` `hash`**. Never multi-file or
+   whole-file dumps. Edit returns verbatim bytes for that subtree only
+   plus a packed neighborhood.
+3. **Once-per-session schema prefix.** The first `pack_context` reply may
+   include `schema_prefix` (STREAM-304 static prefix). Later replies carry
+   `schema_ref: "symbotree-stream-schema-v1"` — reference that prefix; do
+   **not** ask the tool to re-send it and do not paste the full prefix into
+   follow-up prompts.
+4. Prefer AST surgery / decoder intents against the packed stream over
+   text edits when available.
+5. Public Cloud Run (`autonomy-edge`) does **not** expose `pack_context`.
+   Packing is local / autonomy preset only. Never set
+   `SYMBOTREE_ALLOW_TOOLS=all` on Cloud Run. Never commit plaintext tokens.
+
+## Out of scope
+
+Do not use packing as a pretext to touch heal / promote / release paths or
+SELFOPT surfaces. "Optimize" means session context packing only.

@@ -313,11 +313,13 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Test on samples/benchmark: >=75% file-body reduction, edit byte-exactness, clamp marker, secret-mask retention; reuse — no new server / second tool / tokenizer rework",
     ],
     "CTXPACK-1802": [
-        "Ship .cursor/mcp.json example + agent rules: default pack_context comprehend for code reads; edit only with a single H_node; never raw-cat when available",
-        "Session accounting harness reusing STREAM-304 approx_cl100k: per-session totals packed vs raw baseline over documented benchmark task list",
-        "DoD: >=40% total-session reduction, context_loss=false, reproducible offline (no GPU / live host)",
-        "Scope sentinel: reduces LLM session tokens only — never touches heal/promote/release paths or Cloud Run allowlist",
-        "Optional async LangGraph validation node for pack contracts / metrics / secret hygiene / edge invariants",
+        "Ship .cursor/mcp.json + docs example pointing at local workspace symbotreed (stdio bridge; no tunnel; no new server)",
+        "Agent rules + prompt pack: default pack_context comprehend for code reads; edit only with a single H_node; never raw-cat when available; reference once-per-session schema_ref",
+        "Session accounting harness reusing STREAM-304 approx_cl100k: per-session totals packed vs raw baseline over samples/benchmark task list; report session_reduction_ratio + per-file STREAM-304 numbers",
+        "DoD: >=40% total-session reduction, context_loss=false, file-body >=75%, reproducible offline (no GPU / live host / Cloud Run)",
+        "Scope sentinel: reduces LLM session tokens only — never touches heal/promote/release paths or Cloud Run allowlist; no second MCP tool / tokenizer rework",
+        "Fan session_accounting_validate LangGraph async node for config/prompt-pack / metrics / secret-hygiene / edge invariants / catalog closure without requiring a live daemon",
+        "Catalog marks CTXPACK-1800 complete; no pending CTXPACK tickets remain (next-open none)",
     ],
 }
 
