@@ -181,10 +181,10 @@ order.
 
 1. The tokenizer is STREAM-304's `approx_cl100k` verbatim — no tokenizer
    rework, no second token model.
-2. The packed arm pays *more* system-prompt tokens (1,260 vs 287) and pays the
+2. The packed arm pays *more* system-prompt tokens (1,393 vs 287) and pays the
    1,941-token static prefix; the reduction never comes from a cheaper
    preamble.
-3. Both arms bill the identical 4,080-token tool-schema block on every
+3. Both arms bill the identical 4,237-token tool-schema block on every
    request. Schema-count savings are never claimed, even though the epic
    allows for them.
 4. Replies are counted as *rendered transcript text*, not raw JSON, so escaped
@@ -223,22 +223,27 @@ No GPU, no network, no live daemon, no Cloud Run call. Committed artifact:
 
 | Metric | Baseline | Packed | Reduction |
 |--------|---------:|-------:|----------:|
-| Session total (DoD) | 26,197 | 12,780 | **51.22%** |
-| Turn-billed, prompt cache | 226,459 | 66,550 | 70.61% |
-| Turn-billed, no cache (floor) | 326,900 | 232,072 | 29.01% |
+| Session total (DoD) | 26,354 | 13,070 | **50.41%** |
+| Turn-billed, prompt cache | 226,616 | 66,840 | 70.51% |
+| Turn-billed, no cache (floor) | 330,668 | 239,032 | 27.71% |
 | Tool replies only | 19,952 | 5,358 | 73.15% |
 
 Component breakdown (tokens, counted once):
 
 | Component | Baseline | Packed |
 |-----------|---------:|-------:|
-| System prompt | 287 | 1,260 |
-| MCP tool schemas | 4,080 | 4,080 |
+| System prompt | 287 | 1,393 |
+| MCP tool schemas | 4,237 | 4,237 |
 | User messages | 219 | 219 |
 | Assistant answers | 1,440 | 1,440 |
 | Tool call arguments | 219 | 423 |
 | Tool replies | 19,952 | 5,358 |
-| **Session total** | **26,197** | **12,780** |
+| **Session total** | **26,354** | **13,070** |
+
+The numbers moved slightly with CTXPACK-1803: the rules file that the packed
+arm is billed for grew (973 → 1,106 tokens) when rule R3 started requiring a
+`node_id`, and the `pack_context` schema grew with its two disambiguator
+fields (4,080 → 4,237 tokens for the whole tool block, billed to *both* arms).
 
 STREAM-304 per-file numbers over the same 10 fixtures (unchanged by this
 ticket):
@@ -259,7 +264,7 @@ Turn T01 is the only turn where packing *costs* tokens (−59%): it carries the
 one-time static prefix. Every later turn lands between 79% and 85%, which is
 the amortization the once-per-session rule exists to produce.
 
-**DoD verdict:** 51.22% ≥ 40% session reduction with `context_loss=false`, and
+**DoD verdict:** 50.41% ≥ 40% session reduction with `context_loss=false`, and
 86.90% ≥ 75% worst-case per-file reduction. `ok: true`.
 
 ---

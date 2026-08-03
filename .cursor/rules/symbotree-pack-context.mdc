@@ -42,17 +42,26 @@ that `pack_context` can pack. Raw reads are permitted only for:
 Grep/search for *locating* files is fine; read what you found with
 `pack_context`.
 
-## R3 — edit mode needs exactly one H_node hash
+## R3 — edit mode needs one H_node hash **and its `node_id`**
 
 Editing a span is the only case that justifies verbatim bytes:
 
 ```json
-{"name": "pack_context", "arguments": {"path": "<file>", "mode": "edit", "hash": "<H_node>", "depth": 1}}
+{"name": "pack_context", "arguments": {"path": "<file>", "mode": "edit", "hash": "<H_node>", "node_id": 567, "depth": 1}}
 ```
 
-Resolve the hash first with `query_ast_node` (by name or node id). `edit`
-refuses multi-file requests and whole-file H_nodes by design — if you feel the
-need to fetch a whole file, you are still in comprehension, so use R1.
+Resolve both fields first with `query_ast_node` (by name or node id) and pass
+its `node_id` through. H_node is a *structural* hash, so one hash matches every
+structurally identical site in the file; `node_id` is the only always-unique
+selector (`content_hash` narrows, but repeated identical text shares it).
+Check the echoed `node_id` / `content_hash` / `hash_match_count` against what
+you located (CTXPACK-1803).
+
+`edit` refuses multi-file requests and whole-file H_nodes by design, and
+refuses an ambiguous hash with its candidate spans rather than guessing.
+Answer a refusal by **narrowing** — re-issue with the `node_id` of the
+candidate you want — never by retrying the same call. If you feel the need to
+fetch a whole file, you are still in comprehension, so use R1.
 
 ## R4 — the static schema prefix is emitted once per session
 
