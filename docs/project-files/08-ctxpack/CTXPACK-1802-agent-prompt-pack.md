@@ -24,6 +24,11 @@ for dashboard configs, chat-level pinning, and clients without a rules file.
 4. Never paste token values. The local bearer lives in the gitignored
    `.symbotree/rpc-token` (0600); the edge token stays in Secret Manager
    (`symbotree-mcp-rpc-token` → `SYMBOTREE_RPC_TOKEN`).
+5. Sharing one long-lived `symbotreed` between clients is supported: each
+   bridge process scopes `pack_context` to its own session, so every client
+   receives the static schema prefix exactly once (CTXPACK-1804). Pin it with
+   `--session-id` / `SYMBOTREE_PACK_SESSION_ID` only if your host tracks its
+   own chat ids.
 
 ---
 

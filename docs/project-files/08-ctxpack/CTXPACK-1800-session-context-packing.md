@@ -93,19 +93,24 @@ chatter. CTXPACK therefore:
 | **CTXPACK-1801** | `pack_context` MCP Tool & Response Budget Clamp | 66 | Implemented | One read-only tool (comprehend/edit modes) in symbotreed + dispatch-point budget clamp; STREAM/CACHE reuse; allowlist entries; fixture tests |
 | **CTXPACK-1802** | Cursor Default-On Integration & Session Token Accounting | 67 | Implemented | MCP config example + agent rules ("never raw-read when pack_context is available"), prompt pack, session-level accounting harness reusing STREAM-304 |
 | **CTXPACK-1803** | Bug — `pack_context` edit mode resolves an ambiguous H_node silently | 68 | Implemented | Structural hashes match several sites per file; edit mode now narrows by `node_id` / `content_hash`, refuses an ambiguous hash with its candidates, and echoes the resolved identity |
+| **CTXPACK-1804** | Bug — shared daemon cites a schema prefix the client never received | 69 | Implemented | The once-per-session prefix keyed on a shared default scope, so the second client of a long-lived daemon got `schema_ref` for a schema it never saw; both stdio bridges now scope `pack_context` per process |
 
-All three tickets are implemented, so the epic has no open work. Measured
+All four tickets are implemented, so the epic has no open work. Measured
 session reduction is **50.41%** against the ≥40% DoD with
 `context_loss=false`, and STREAM-304 per-file reduction stays at 89.33%
 aggregate / 86.90% worst file. See
 `CTXPACK-1802-cursor-default-on-session-accounting.md` and the committed
 `CTXPACK-1802-session-report.json`.
 
-The one correctness bug found against the shipped surface,
-`CTXPACK-1803-edit-mode-hash-ambiguity.md`, is fixed: it affected `edit` mode
-only, so the comprehend-path per-file numbers above are unchanged. The session
-total moved from 51.22% to 50.41% because the rules file and the tool schema
-both grew slightly to carry the disambiguation contract.
+Two correctness bugs were found against the shipped surface and fixed.
+`CTXPACK-1803-edit-mode-hash-ambiguity.md` affected `edit` mode only, so the
+comprehend-path per-file numbers above are unchanged; the session total moved
+from 51.22% to 50.41% because the rules file and the tool schema both grew
+slightly to carry the disambiguation contract.
+`CTXPACK-1804-shared-daemon-session-scope.md` affected the once-per-session
+prefix when several clients share one daemon, and was fixed in the stdio
+bridges without touching the daemon, the schema, or the rules — so the measured
+numbers are unaffected.
 
 ### Dependencies
 
@@ -120,6 +125,9 @@ CTXPACK-1802 (Cursor default-on + session accounting)
         │
         ▼
 CTXPACK-1803 (edit-mode H_node disambiguation — bug fix)
+        │
+        ▼
+CTXPACK-1804 (per-client pack session scope — bug fix)
 ```
 
 ---
