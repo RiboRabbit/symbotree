@@ -1,4 +1,4 @@
-"""Tests for the CTXPACK-1801 LangGraph `pack_context` validation node."""
+"""Tests for the CTXPACK-1801/1803 LangGraph `pack_context` validation node."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from symbotree_orchestrator.pack_context_validate import (
     check_catalog_status,
     check_dispatch_and_budget_clamp,
     check_edge_invariant,
+    check_edit_mode_resolution,
     check_secret_hygiene,
     check_tool_catalog_contract,
     verify_pack_context,
@@ -40,6 +41,17 @@ def test_pack_context_validate_node_dry_run_skips():
     }
     result = asyncio.run(pack_context_validate_node(state))
     assert "Skipped pack_context" in result["messages"][0]
+
+
+def test_pack_context_validate_node_also_covers_the_1803_bug_fix():
+    state = {
+        "selected": {"id": "CTXPACK-1803"},
+        "apply": False,
+        "root": ".",
+        "execution": {},
+    }
+    result = asyncio.run(pack_context_validate_node(state))
+    assert "Skipped pack_context verification for CTXPACK-1803" in result["messages"][0]
 
 
 def test_pack_context_validate_node_apply(monkeypatch):
@@ -82,6 +94,28 @@ def test_dispatch_and_budget_clamp_ok():
     assert result["ok"] is True, (result.get("missing"), result.get("secret_hits"))
 
 
+def test_edit_mode_resolution_contract_ok():
+    root = repo_root_from(Path(__file__))
+    result = check_edit_mode_resolution(root)
+    assert result["ok"] is True, result.get("missing")
+    required = result["required"]
+    # CTXPACK-1803: no first-match resolution, disambiguators on the one
+    # existing schema, refusal instead of substitution, echoed identity.
+    assert required["resolves_over_match_set"] is True
+    assert required["no_first_match_resolution"] is True
+    assert required["refuses_ambiguous_hash"] is True
+    assert required["refusal_lists_candidates"] is True
+    assert required["schema_offers_node_id"] is True
+    assert required["echoes_hash_match_count"] is True
+    # Untouched CTXPACK-1801 guarantees and the delivery follow-through.
+    assert required["refuses_whole_file_edit"] is True
+    assert required["masking_retained"] is True
+    assert required["rules_pass_node_id"] is True
+    assert required["prompt_pack_passes_node_id"] is True
+    assert result["adds_mcp_tool"] is False
+    assert result["changes_cache_hashing"] is False
+
+
 def test_secret_hygiene_ok():
     root = repo_root_from(Path(__file__))
     result = check_secret_hygiene(root)
@@ -103,8 +137,11 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["ok"] is True, result.get("missing")
     assert result["required"]["ctxpack_1801_implemented"] is True
     assert result["required"]["ctxpack_1802_present"] is True
-    # CTXPACK-1803 (edit-mode ambiguity bug) is the open CTXPACK ticket.
-    assert result["next_open"] == "CTXPACK-1803"
+    assert result["required"]["ctxpack_1803_implemented"] is True
+    # CTXPACK-1803 was the last open CTXPACK ticket, so the epic is closed.
+    assert result["epic"] == "CTXPACK-1800"
+    assert result["epic_complete"] is True
+    assert result["next_open"] is None
 
 
 def test_verify_pack_context_ok():
@@ -112,8 +149,12 @@ def test_verify_pack_context_ok():
     result = asyncio.run(verify_pack_context(root))
     assert result["ok"] is True, result
     assert result["chunk_count"] == len(PACK_CONTEXT_CHUNKS)
+    assert result["tickets"] == ["CTXPACK-1801", "CTXPACK-1803"]
     assert result["tool_name"] == "pack_context"
+    assert result["edit_mode_resolution_ok"] is True
+    assert result["adds_mcp_tool"] is False
     assert result["public_edge_allow_tools"] == "autonomy-edge"
     assert result["widens_public_cloud_run"] is False
     assert result["requires_live_daemon"] is False
-    assert result["catalog_next_open"] == "CTXPACK-1803"
+    assert result["catalog_epic_complete"] is True
+    assert result["catalog_next_open"] is None

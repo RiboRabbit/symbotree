@@ -1,4 +1,4 @@
-"""Async CTXPACK-1801 `pack_context` tool / budget-clamp validation (LangGraph).
+"""Async CTXPACK-1801/1803 `pack_context` tool / budget-clamp validation (LangGraph).
 
 Fans concurrent *structural* checks against the Rust MCP daemon source and
 `agents/tickets.yaml` without requiring a live `symbotreed` process:
@@ -15,9 +15,16 @@ Fans concurrent *structural* checks against the Rust MCP daemon source and
 * Public Cloud Run edge invariant: `pack_context` ships in the `autonomy`
   preset (and the unrestricted local default) but is absent from
   `AUTONOMY_EDGE_TOOLS`, so the public edge tool set is unchanged.
-* Catalog: `agents/tickets.yaml` marks CTXPACK-1801 `implemented` and carries
-  its CTXPACK-1802 successor (whose own status is owned by the CTXPACK-1802
-  node, so this node stays valid once the epic closes).
+* CTXPACK-1803 edit-mode resolution: `edit` resolves its target over every node
+  sharing the requested structural H_node (`nodes_by_hash`, not the
+  first-match `node_by_hash`), narrows it with the `node_id` / `content_hash`
+  arguments on the same tool schema, refuses an ambiguous target with its
+  candidate spans, echoes the resolved identity, and is followed through on the
+  CTXPACK-1802 delivery surfaces (rule R3 + prompt pack pass `node_id` and say
+  a refusal is answered by narrowing).
+* Catalog: `agents/tickets.yaml` marks CTXPACK-1801 and CTXPACK-1803
+  `implemented` alongside CTXPACK-1802, which closes CTXPACK-1800 (no pending
+  CTXPACK ticket, so `next_open` is `None`).
 
 Never requires a live daemon, a private host, or GPU/model weights, and never
 embeds or asserts against a plaintext secret value.
@@ -34,6 +41,10 @@ MCP_REL_PATH = "crates/symbotree-daemon/src/mcp.rs"
 PLATFORM_REL_PATH = "crates/symbotree-daemon/src/platform.rs"
 ALLOWLIST_REL_PATH = "crates/symbotree-daemon/src/allowlist.rs"
 STREAM_LIB_REL_PATH = "crates/symbotree-stream/src/lib.rs"
+CACHE_LIB_REL_PATH = "crates/symbotree-cache/src/lib.rs"
+DAEMON_RPC_TEST_REL_PATH = "crates/symbotree-daemon/tests/daemon_rpc.rs"
+AGENT_RULES_REL_PATH = ".cursor/rules/symbotree-pack-context.mdc"
+PROMPT_PACK_REL_PATH = "docs/project-files/08-ctxpack/CTXPACK-1802-agent-prompt-pack.md"
 BENCHMARK_REL_PATH = "samples/benchmark"
 TICKETS_REL_PATH = "agents/tickets.yaml"
 
@@ -68,10 +79,16 @@ FORBIDDEN_SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 PACK_CONTEXT_CHUNKS: list[str] = [
     "tool_catalog_contract",
     "dispatch_and_budget_clamp",
+    "edit_mode_resolution",
     "secret_hygiene",
     "edge_invariant",
     "catalog_status",
 ]
+
+
+def _read_source(root: Path, rel: str) -> str:
+    path = root / rel
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
 
 
 def check_tool_catalog_contract(root: Path) -> dict[str, Any]:
@@ -176,6 +193,79 @@ def check_dispatch_and_budget_clamp(root: Path) -> dict[str, Any]:
     }
 
 
+def check_edit_mode_resolution(root: Path) -> dict[str, Any]:
+    """CTXPACK-1803: `edit` names one node or refuses, and says so everywhere.
+
+    Static inspection only — the Rust fixture tests own the runtime behavior;
+    this node guards the *contract*: the first-match resolution is gone, the
+    disambiguators live on the one existing tool schema, an ambiguous target is
+    refused with candidates instead of substituted, the reply echoes the
+    resolved identity, and the CTXPACK-1802 delivery surfaces teach it.
+    """
+    platform = _read_source(root, PLATFORM_REL_PATH)
+    mcp = _read_source(root, MCP_REL_PATH)
+    cache = _read_source(root, CACHE_LIB_REL_PATH)
+    rpc_test = _read_source(root, DAEMON_RPC_TEST_REL_PATH)
+    rules = _read_source(root, AGENT_RULES_REL_PATH)
+    pack = _read_source(root, PROMPT_PACK_REL_PATH)
+    rules_lower = rules.lower()
+    pack_lower = pack.lower()
+    required = {
+        "platform_exists": bool(platform),
+        # Resolution is over the full match set, not the first row.
+        "resolves_over_match_set": "fn resolve_edit_target(" in platform
+        and "nodes_by_hash(" in platform,
+        "no_first_match_resolution": "node_by_hash(path" not in platform
+        and ".node_by_hash(" not in platform,
+        "reuses_existing_cache_api": "pub fn nodes_by_hash(" in cache,
+        # Disambiguators on the existing request type / tool schema.
+        "request_accepts_node_id": "pub node_id: Option<u64>" in platform,
+        "request_accepts_content_hash": "pub content_hash: Option<String>" in platform,
+        "schema_offers_node_id": '"node_id"' in mcp,
+        "schema_offers_content_hash": '"content_hash"' in mcp,
+        "schema_documents_disambiguation": "node_id" in mcp and "hash_match_count" in mcp,
+        # Refusal posture, matching the multi-file / whole-file refusals.
+        "refuses_ambiguous_hash": "refuses an ambiguous H_node" in platform,
+        "refusal_lists_candidates": "fn render_edit_candidates(" in platform
+        and all(
+            field in platform
+            for field in ('"node_id": node.node_id', '"start_byte"', '"end_byte"')
+        ),
+        "refusal_is_bounded": "MAX_EDIT_CANDIDATES_REPORTED" in platform,
+        "refuses_multi_file_edit": "refuses multi-file dumps" in platform,
+        "refuses_whole_file_edit": "refuses whole-file dumps" in platform,
+        # Success echoes the resolved identity.
+        "echoes_node_id": '"node_id": hit.node_id' in platform,
+        "echoes_content_hash": '"content_hash": hit.content_hash.0' in platform,
+        "echoes_hash_match_count": '"hash_match_count": hash_match_count' in platform,
+        # Fixture + repro coverage, and the untouched CTXPACK-1801 guarantees.
+        "fixture_test_present": "edit_mode_refuses_ambiguous_h_nodes_and_resolves_them_by_node_id"
+        in platform,
+        "report_repro_test_present": (
+            "edit_mode_returns_the_span_query_ast_node_located_for_the_report_repro" in platform
+        ),
+        "rpc_test_passes_node_id": '"node_id": node_id' in rpc_test,
+        "masking_retained": "secret_guard(bytes)" in platform,
+        "schema_prefix_once_per_session": "claim_schema_prefix" in platform,
+        # CTXPACK-1802 delivery path teaches the contract.
+        "rules_pass_node_id": '"node_id"' in rules,
+        "rules_answer_refusal_by_narrowing": "narrowing" in rules_lower,
+        "prompt_pack_passes_node_id": "node_id" in pack,
+        "prompt_pack_answers_refusal_by_narrowing": "narrow" in pack_lower,
+    }
+    missing = [name for name, ok in required.items() if not ok]
+    return {
+        "ok": not missing,
+        "skipped": False,
+        "required": required,
+        "missing": missing,
+        "path": PLATFORM_REL_PATH,
+        "cache_api": "AstCache::nodes_by_hash",
+        "adds_mcp_tool": False,
+        "changes_cache_hashing": False,
+    }
+
+
 def check_secret_hygiene(root: Path) -> dict[str, Any]:
     platform_path = root / PLATFORM_REL_PATH
     required = {
@@ -260,6 +350,7 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "tickets_exist": tickets_path.is_file(),
         "ctxpack_1801_implemented": False,
         "ctxpack_1802_present": False,
+        "ctxpack_1803_implemented": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
     }
@@ -278,6 +369,13 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
             text,
         )
         required["ctxpack_1802_present"] = bool(m_1802)
+        m_1803 = re.search(
+            r"- id: CTXPACK-1803\n(?:(?!\s*- id: ).*\n)*?        status: (\w+)",
+            text,
+        )
+        required["ctxpack_1803_implemented"] = bool(
+            m_1803 and m_1803.group(1) == "implemented"
+        )
         pending_ctxpack = re.findall(
             r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
             text,
@@ -298,6 +396,8 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "required": required,
         "missing": missing,
         "next_open": next_open,
+        "epic": "CTXPACK-1800",
+        "epic_complete": next_open is None,
         "path": TICKETS_REL_PATH,
     }
 
@@ -308,6 +408,10 @@ async def dispatch_tool_catalog_contract(root: Path) -> dict[str, Any]:
 
 async def dispatch_dispatch_and_budget_clamp(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_dispatch_and_budget_clamp, root)
+
+
+async def dispatch_edit_mode_resolution(root: Path) -> dict[str, Any]:
+    return await asyncio.to_thread(check_edit_mode_resolution, root)
 
 
 async def dispatch_secret_hygiene(root: Path) -> dict[str, Any]:
@@ -323,22 +427,24 @@ async def dispatch_catalog_status(root: Path) -> dict[str, Any]:
 
 
 async def verify_pack_context(root: Path) -> dict[str, Any]:
-    """Fan CTXPACK-1801 `pack_context` structural checks concurrently.
+    """Fan CTXPACK-1801/1803 `pack_context` structural checks concurrently.
 
     Every check is a static source/text inspection — no live `symbotreed`
     process, private host, or GPU is required.
     """
     catalog_t = asyncio.create_task(dispatch_tool_catalog_contract(root))
     dispatch_t = asyncio.create_task(dispatch_dispatch_and_budget_clamp(root))
+    edit_t = asyncio.create_task(dispatch_edit_mode_resolution(root))
     secret_t = asyncio.create_task(dispatch_secret_hygiene(root))
     edge_t = asyncio.create_task(dispatch_edge_invariant(root))
     catalog_status_t = asyncio.create_task(dispatch_catalog_status(root))
-    catalog, dispatch, secret, edge, catalog_status = await asyncio.gather(
-        catalog_t, dispatch_t, secret_t, edge_t, catalog_status_t
+    catalog, dispatch, edit, secret, edge, catalog_status = await asyncio.gather(
+        catalog_t, dispatch_t, edit_t, secret_t, edge_t, catalog_status_t
     )
     chunks = {
         "tool_catalog_contract": catalog,
         "dispatch_and_budget_clamp": dispatch,
+        "edit_mode_resolution": edit,
         "secret_hygiene": secret,
         "edge_invariant": edge,
         "catalog_status": catalog_status,
@@ -350,11 +456,17 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "chunk_count": len(PACK_CONTEXT_CHUNKS),
         "chunks": chunks,
         "ticket": "CTXPACK-1801",
+        "tickets": ["CTXPACK-1801", "CTXPACK-1803"],
         "tool_name": "pack_context",
+        "edit_mode_resolution_ok": edit.get("ok"),
+        "adds_mcp_tool": False,
+        "changes_cache_hashing": False,
         "public_edge_allow_tools": "autonomy-edge",
         "public_edge_url": PUBLIC_EDGE_URL,
         "secret_id": SECRET_ID,
         "widens_public_cloud_run": False,
         "requires_live_daemon": False,
+        "catalog_epic": "CTXPACK-1800",
+        "catalog_epic_complete": catalog_status.get("epic_complete"),
         "catalog_next_open": catalog_status.get("next_open"),
     }

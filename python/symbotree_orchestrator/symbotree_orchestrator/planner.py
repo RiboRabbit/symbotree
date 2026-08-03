@@ -327,6 +327,8 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Echo node_id / content_hash / hash_match_count on success; unique-hash edit calls stay byte-for-byte back-compatible",
         "Follow through on the CTXPACK-1802 delivery path: rule R3 + prompt pack pass node_id, regenerate the session report (>=0.40 session reduction, context_loss=false, >=0.75 per-file)",
         "Reuse only: no second MCP tool, no new server, no STREAM-301..304 / tokenizer / CACHE hashing changes; public Cloud Run autonomy-edge unchanged",
+        "Extend the async LangGraph pack_context_validate node with an edit-mode-resolution check (refusal contract, node_id disambiguation, echoed fields, rules/prompt-pack follow-through) that needs no live daemon",
+        "Catalog: CTXPACK-1800 closes with this ticket — no pending CTXPACK tickets remain (next-open none)",
     ],
 }
 
