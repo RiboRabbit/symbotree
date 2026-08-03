@@ -559,6 +559,145 @@ fn query_ast_node_and_sast_scan() {
 }
 
 #[test]
+fn pack_context_via_mcp_comprehend_edit_and_catalog() {
+    let daemon = spawn_daemon();
+    let root = workspace_root();
+    let fixture = root.join("samples/benchmark/r00_payments_ledger/main.cpp");
+    let cache_dir = TempDir::new().unwrap();
+    let cache = cache_dir.path().join("cache.db");
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let tools = rpc_call(&mut stream, &daemon.token, 200, "tools/list", json!({}));
+    let names: Vec<&str> = tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t.get("name").and_then(|n| n.as_str()))
+        .collect();
+    assert!(names.contains(&"pack_context"), "catalog={tools}");
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let comprehend = rpc_call(
+        &mut stream,
+        &daemon.token,
+        201,
+        "tools/call",
+        json!({
+            "name": "pack_context",
+            "arguments": {
+                "path": fixture.to_str().unwrap(),
+                "mode": "comprehend",
+                "cache": cache.to_str().unwrap(),
+                "session_id": "daemon-rpc-pack-context-session",
+            }
+        }),
+    );
+    let content = structured_content(&comprehend);
+    assert_eq!(content["ok"], true, "comprehend={comprehend}");
+    assert_eq!(content["tool"], "pack_context");
+    assert_eq!(content["mode"], "comprehend");
+    assert_eq!(content["context_loss"], false);
+    assert_eq!(content["schema_emitted"], true);
+    assert!(content["schema_prefix"]
+        .as_str()
+        .unwrap()
+        .contains("Thresholded Symbol Stream"));
+    let body = content["files"][0]["body"].as_str().unwrap();
+    assert!(!body.contains('{'));
+    assert!(!body.contains("hash"));
+
+    // Same session: the static schema prefix is sent once, then referenced.
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let second = rpc_call(
+        &mut stream,
+        &daemon.token,
+        202,
+        "tools/call",
+        json!({
+            "name": "pack_context",
+            "arguments": {
+                "path": fixture.to_str().unwrap(),
+                "mode": "comprehend",
+                "cache": cache.to_str().unwrap(),
+                "session_id": "daemon-rpc-pack-context-session",
+            }
+        }),
+    );
+    let second_content = structured_content(&second);
+    assert_eq!(second_content["schema_emitted"], false, "second={second}");
+    assert!(second_content.get("schema_prefix").is_none());
+
+    // edit mode: resolve one function's H_node hash by name (a targeted
+    // lookup, not the full-file node dump, which the same budget clamp
+    // would rightly clip for a file this size — exactly the behavior
+    // CTXPACK-1801 wants: prefer pack_context/named lookups over raw dumps).
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let named = rpc_call(
+        &mut stream,
+        &daemon.token,
+        203,
+        "query_ast_node",
+        json!({
+            "path": fixture.to_str().unwrap(),
+            "name": "risk_check_0",
+            "cache": cache.to_str().unwrap(),
+        }),
+    );
+    let node_hash = named["result"]["matches"][0]["hash"]
+        .as_str()
+        .expect("a risk_check_0 H_node match")
+        .to_string();
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let edit = rpc_call(
+        &mut stream,
+        &daemon.token,
+        204,
+        "tools/call",
+        json!({
+            "name": "pack_context",
+            "arguments": {
+                "path": fixture.to_str().unwrap(),
+                "mode": "edit",
+                "hash": node_hash,
+                "cache": cache.to_str().unwrap(),
+                "session_id": "daemon-rpc-pack-context-edit-session",
+            }
+        }),
+    );
+    let edit_content = structured_content(&edit);
+    assert_eq!(edit_content["ok"], true, "edit={edit}");
+    assert_eq!(edit_content["mode"], "edit");
+    let raw = std::fs::read_to_string(&fixture).unwrap();
+    let start = edit_content["start_byte"].as_u64().unwrap() as usize;
+    let end = edit_content["end_byte"].as_u64().unwrap() as usize;
+    assert_eq!(edit_content["bytes"].as_str().unwrap(), &raw[start..end]);
+
+    // Response budget clamp: a tight per-call budget forces `clamped: true`.
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let clamped = rpc_call(
+        &mut stream,
+        &daemon.token,
+        205,
+        "tools/call",
+        json!({
+            "name": "pack_context",
+            "arguments": {
+                "path": fixture.to_str().unwrap(),
+                "mode": "comprehend",
+                "cache": cache.to_str().unwrap(),
+                "session_id": "daemon-rpc-pack-context-clamp-session",
+                "budget_tokens": 20,
+            }
+        }),
+    );
+    let clamped_content = structured_content(&clamped);
+    assert_eq!(clamped_content["clamped"], true, "clamped={clamped}");
+    assert_eq!(clamped_content["tool"], "pack_context");
+    assert_eq!(clamped_content["budget_tokens"], 20);
+}
+
+#[test]
 fn concurrent_rpc_requests_do_not_drop_connections() {
     let daemon = spawn_daemon();
     let root = workspace_root();

@@ -1,0 +1,87 @@
+{
+  "suite": "ctxpack-1802-session-suite",
+  "ticket": "CTXPACK-1802",
+  "tokenizer": "approx_cl100k_offline",
+  "description": "Documented benchmark task list for the CTXPACK-1802 session token accounting harness. Twelve code-reading turns over the STREAM-304 ten-repository fixture suite (samples/benchmark/MANIFEST.txt): ten single-repository comprehension turns plus two cross-repository turns that re-read files, matching how an agent revisits code inside one session. Both arms of the measurement replay this exact list: the raw-read baseline answers each turn with whole file bodies, the packed arm answers with a single pack_context comprehend reply.",
+  "tasks": [
+    {
+      "id": "T01",
+      "title": "Payments ledger posting path",
+      "user_message": "Which functions in the payments ledger service touch the double-entry posting path, and where is the balance assertion?",
+      "paths": ["samples/benchmark/r00_payments_ledger/main.cpp"]
+    },
+    {
+      "id": "T02",
+      "title": "Risk gateway pre-trade checks",
+      "user_message": "Walk me through the pre-trade risk checks in the risk gateway and tell me which one runs first.",
+      "paths": ["samples/benchmark/r01_risk_gateway/main.cpp"]
+    },
+    {
+      "id": "T03",
+      "title": "Order router fan-out",
+      "user_message": "How does the order router fan an order out to venues, and which helper owns retry handling?",
+      "paths": ["samples/benchmark/r02_order_router/main.cpp"]
+    },
+    {
+      "id": "T04",
+      "title": "Inventory service reservation loop",
+      "user_message": "Summarize the reservation loop in the inventory service and any early-exit branches.",
+      "paths": ["samples/benchmark/r03_inventory_svc/main.py"]
+    },
+    {
+      "id": "T05",
+      "title": "Auth BFF handler surface",
+      "user_message": "List the auth BFF request handlers and say which of them validate a session token.",
+      "paths": ["samples/benchmark/r04_auth_bff/main.js"]
+    },
+    {
+      "id": "T06",
+      "title": "Settlement core class graph",
+      "user_message": "Give me the class/method structure of the settlement core and where netting happens.",
+      "paths": ["samples/benchmark/r05_settlement_core/SettlementCore.java"]
+    },
+    {
+      "id": "T07",
+      "title": "Market data control flow",
+      "user_message": "Describe the market data ingest control flow and the error paths it can take.",
+      "paths": ["samples/benchmark/r06_market_data/main.rs"]
+    },
+    {
+      "id": "T08",
+      "title": "Compliance rule dispatch",
+      "user_message": "How are compliance rules dispatched, and which branch handles an unmatched rule?",
+      "paths": ["samples/benchmark/r07_compliance_rules/main.kt"]
+    },
+    {
+      "id": "T09",
+      "title": "Reporting ETL stages",
+      "user_message": "What are the stages of the reporting ETL job and which stage does the projection?",
+      "paths": ["samples/benchmark/r08_reporting_etl/main.py"]
+    },
+    {
+      "id": "T10",
+      "title": "Shared memory bridge allocation sites",
+      "user_message": "Find the allocation sites in the shared memory bridge and tell me which ones lack a matching release.",
+      "paths": ["samples/benchmark/r09_shared_memory_bridge/main.cpp"]
+    },
+    {
+      "id": "T11",
+      "title": "Cross-repo risk-to-execution trace",
+      "user_message": "Trace an order from the risk gateway through the order router into the payments ledger: which call boundary loses the risk verdict?",
+      "paths": [
+        "samples/benchmark/r01_risk_gateway/main.cpp",
+        "samples/benchmark/r02_order_router/main.cpp",
+        "samples/benchmark/r00_payments_ledger/main.cpp"
+      ]
+    },
+    {
+      "id": "T12",
+      "title": "Cross-repo memory ownership review",
+      "user_message": "Review memory ownership across the shared memory bridge and the market data ingest: are allocations released on every exception path?",
+      "paths": [
+        "samples/benchmark/r09_shared_memory_bridge/main.cpp",
+        "samples/benchmark/r06_market_data/main.rs"
+      ]
+    }
+  ]
+}

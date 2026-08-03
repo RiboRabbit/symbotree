@@ -17,6 +17,12 @@
 //!
 //! AUTONOMY-1504 adds durable self-heal queue tools:
 //! - `list_heal_queue` / `ingest_heal_queue`
+//!
+//! CTXPACK-1801 adds the read-only session-context-packing tool:
+//! - `pack_context` (comprehend/edit modes over STREAM-301..304 +
+//!   CACHE-201..204, with a response budget clamp applied at the
+//!   `platform::dispatch_tool_with_probes` single dispatch point for every
+//!   tool reply, not just `pack_context`).
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -536,6 +542,76 @@ pub fn mcp_tools() -> Vec<McpTool> {
             }),
         },
         McpTool {
+            name: "pack_context".into(),
+            description: "CTXPACK-1801: read-only session context packing. \
+                `comprehend` (default) returns the STREAM-301..304 \
+                thresholded symbol stream (op[+name] lines only; hashes and \
+                token text never reach the LLM payload) plus token metrics \
+                {raw_tokens, stream_tokens, reduction_ratio, context_loss}. \
+                `edit` requires exactly one H_node `hash` and returns \
+                verbatim bytes for that subtree only (from the CACHE-201 \
+                span) plus a packed neighborhood stream; it refuses \
+                multi-file or whole-file dumps. CACHE-203 secret masking is \
+                applied before any packed payload leaves the daemon. The \
+                static STREAM-304 schema prefix is emitted once per session \
+                (first pack reply) and referenced by id afterwards. Never \
+                mutates source. All tool replies (including this one) are \
+                subject to the platform.rs response budget clamp; oversized \
+                replies come back truncated with `clamped: true`."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "paths": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "Source files to pack (comprehend: one or more; \
+                            edit: exactly one, scoping the `hash` lookup)"
+                    },
+                    "path": {
+                        "type": "string",
+                        "description": "Single source file (alias for paths=[path])"
+                    },
+                    "hash": {
+                        "type": "string",
+                        "description": "H_node structural hash for `edit` mode (required, exactly one)"
+                    },
+                    "mode": {
+                        "type": "string",
+                        "enum": ["comprehend", "edit"],
+                        "description": "comprehend: thresholded symbol stream (default). \
+                            edit: verbatim bytes for exactly one H_node subtree.",
+                        "default": "comprehend"
+                    },
+                    "threshold": {
+                        "type": "number",
+                        "description": "STREAM-302 percentile cutoff (0..=100); higher drops more boilerplate",
+                        "default": 80.0
+                    },
+                    "depth": {
+                        "type": "integer",
+                        "description": "edit mode: ancestor levels climbed to bound the packed neighborhood",
+                        "default": 1
+                    },
+                    "budget_tokens": {
+                        "type": "integer",
+                        "description": "Per-call response token budget honored by the platform.rs \
+                            dispatch-point clamp (default: daemon-wide response budget)"
+                    },
+                    "session_id": {
+                        "type": "string",
+                        "description": "Stable per-connection identifier scoping the once-per-session \
+                            static schema prefix (default: a single shared session)"
+                    },
+                    "cache": {
+                        "type": "string",
+                        "description": "Optional SQLite AST cache path"
+                    }
+                },
+                "required": []
+            }),
+        },
+        McpTool {
             name: "list_promote_status".into(),
             description: "AUTONOMY-1506: query the durable closed-loop promote \
                 status (branch, mode, rollback, main_untouched). Read-only."
@@ -578,7 +654,12 @@ pub fn initialize_result() -> Value {
             inject_usdt_markers, attach_usdt_probes, \
             drain_probe_telemetry, list_telemetry_events, \
             list_heal_queue, ingest_heal_queue, \
-            run_closed_loop, list_promote_status."
+            run_closed_loop, list_promote_status, pack_context. \
+            pack_context is the default way to read code: prefer \
+            mode=comprehend over raw file reads, and mode=edit (single \
+            H_node) over whole-file text edits. All tool replies are capped \
+            by a response token budget; oversized replies return \
+            clamped: true."
     })
 }
 
@@ -605,5 +686,32 @@ mod tests {
         assert!(names.contains(&"ingest_heal_queue".into()));
         assert!(names.contains(&"run_closed_loop".into()));
         assert!(names.contains(&"list_promote_status".into()));
+        assert!(names.contains(&"pack_context".into()));
+    }
+
+    #[test]
+    fn pack_context_schema_documents_comprehend_and_edit_contract() {
+        let tool = mcp_tools()
+            .into_iter()
+            .find(|t| t.name == "pack_context")
+            .expect("pack_context tool present");
+        assert!(tool.description.contains("comprehend"));
+        assert!(tool.description.contains("edit"));
+        assert!(tool.description.contains("H_node"));
+        assert!(tool.description.contains("clamped"));
+        let props = tool.input_schema["properties"]
+            .as_object()
+            .expect("object schema");
+        for field in [
+            "paths",
+            "path",
+            "hash",
+            "mode",
+            "threshold",
+            "depth",
+            "budget_tokens",
+        ] {
+            assert!(props.contains_key(field), "missing schema field {field}");
+        }
     }
 }

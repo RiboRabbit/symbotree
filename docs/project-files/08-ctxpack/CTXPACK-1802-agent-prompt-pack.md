@@ -1,0 +1,164 @@
+# CTXPACK-1802 — Agent Prompt Pack (packed context, default on)
+
+Ready-to-copy prompts for a Cursor (or any MCP) agent working against a
+Symbotree workspace after CTXPACK-1801/1802 merge. Cursor Desktop picks up
+`.cursor/rules/symbotree-pack-context.mdc` automatically; the prompts below are
+for dashboard configs, chat-level pinning, and clients without a rules file.
+
+---
+
+## Prerequisites (operator)
+
+1. **Cursor Desktop:** `.cursor/mcp.json` contains the `symbotree-local` entry
+   (stdio → `scripts/cursor_local_mcp.py` → workspace `symbotreed`). Print it
+   with `python3 scripts/cursor_local_mcp.py --print-config`.
+   **Cursor Web / Cloud Agents:** repo MCP config is not loaded — register a
+   personal stdio server in the MCP dropdown at cursor.com/agents with command
+   `python3` and arg `/workspace/scripts/cursor_local_mcp.py` (absolute path;
+   `${workspaceFolder}` does not interpolate there). Repo rules *are* loaded.
+2. A `symbotreed` binary exists (`cargo build -p symbotree-daemon --bin
+   symbotreed`) or `cargo` is on `PATH`; the bridge starts it on demand.
+3. `pack_context` appears in `tools/list` for the local session. It is absent
+   from the public Cloud Run `autonomy-edge` allowlist by design — that
+   endpoint stays inspection-only.
+4. Never paste token values. The local bearer lives in the gitignored
+   `.symbotree/rpc-token` (0600); the edge token stays in Secret Manager
+   (`symbotree-mcp-rpc-token` → `SYMBOTREE_RPC_TOKEN`).
+
+---
+
+## Prompt A — session rules (paste as a system / rules prompt)
+
+```text
+You are working in a Symbotree workspace with the `symbotree-local` MCP server
+connected. It exposes one read-only code-reading tool: pack_context.
+
+Read code through pack_context. Do not raw-read files.
+
+R1 COMPREHEND BY DEFAULT. For any code reading — navigation, "how does X
+   work", call-graph questions, review, locating a change site — call:
+     pack_context {"paths": ["<file>", ...], "mode": "comprehend"}
+   Batch the files of one task into ONE call. The reply is a thresholded
+   symbol stream (op[ name] lines) plus
+   {raw_tokens, stream_tokens, reduction_ratio, context_loss}.
+
+R2 NEVER RAW-READ WHEN pack_context IS AVAILABLE. No cat / head / tail /
+   sed -n / whole-file read_file on parseable source. Raw reads are only for
+   non-code text (Markdown, JSON, YAML, lockfiles), languages pack_context
+   reports as unsupported, an explicit user request for verbatim contents, or
+   a session where pack_context is not in your tool list at all — then read
+   normally, say so once, and never stall waiting for a missing tool.
+   Grep/search to LOCATE files; pack_context to READ them.
+
+R3 EDIT MODE NEEDS EXACTLY ONE H_node HASH. To touch a span:
+     query_ast_node {"path": "<file>", "name": "<symbol>"}   -> hash
+     pack_context {"path": "<file>", "mode": "edit", "hash": "<H_node>",
+                   "depth": 1}
+   edit returns verbatim bytes for that subtree only, plus a packed
+   neighborhood. It refuses multi-file requests and whole-file H_nodes. If you
+   want a whole file, you are still comprehending — go back to R1.
+
+R4 THE STATIC SCHEMA PREFIX IS EMITTED ONCE PER SESSION. The first reply
+   carries schema_prefix + schema_emitted:true; later replies carry only
+   schema_ref:"symbotree-stream-schema-v1". Never request it again, never
+   paste it back, never re-explain the marker vocabulary — cite the id.
+
+R4b HONOUR context_loss. A reply with context_loss:true means thresholding
+   dropped structure the stream needs (common in files that are mostly data
+   literals). Re-pack that path with a lower threshold (60, then 40) until
+   context_loss is false; the reduction barely moves. Never reason from a
+   stream that reported context_loss:true.
+
+R5 RESPECT THE RESPONSE BUDGET. Every tool reply is capped (default 8000
+   approx_cl100k tokens). A reply with clamped:true was truncated: narrow the
+   request (fewer paths, higher threshold, edit mode on one hash) instead of
+   repeating it.
+
+R6 REASON STRUCTURALLY. The stream is abstract structural intent. Never
+   regenerate source syntax from markers. Propose changes as SurgeryIntents
+   against NodeHash values resolved by the local engine, or as a narrow
+   edit-mode patch.
+
+R7 SCOPE. pack_context is read-only and never mutates source. It is available
+   on the local workspace daemon and the private autonomy preset only. Never
+   widen the public Cloud Run allowlist and never set
+   SYMBOTREE_ALLOW_TOOLS=all on a public endpoint.
+```
+
+---
+
+## Prompt B — one-shot comprehension turn
+
+```text
+Use pack_context (mode=comprehend) to read the files you need, then answer.
+Do not raw-read any source file.
+
+Task: <question about the codebase>
+Candidate files: <paths, or "locate them with search first">
+
+Report at the end: the paths you packed, the reduction_ratio the tool
+reported, and whether context_loss was false.
+```
+
+---
+
+## Prompt C — narrow edit turn
+
+```text
+Make this change through the Symbotree edit path, not a whole-file rewrite.
+
+1) pack_context {"paths": [...], "mode": "comprehend"} to locate the span.
+2) query_ast_node to resolve the single H_node hash for that span.
+3) pack_context {"path": ..., "mode": "edit", "hash": "<H_node>", "depth": 1}
+   to fetch verbatim bytes for exactly that subtree.
+4) Propose the edit against that span only. Do not fetch other files verbatim.
+
+Change: <what to change>
+```
+
+---
+
+## Prompt D — operator: verify the default-on integration
+
+```text
+You are verifying CTXPACK-1802 (Cursor default-on + session token accounting)
+for Symbotree. Do NOT implement post-1802 feature work. Do NOT widen the
+public Cloud Run allowlist. Do NOT touch heal/promote/release paths.
+
+Run offline (no GPU, no live private host, no Cloud Run call):
+
+1) python3 scripts/smoke_cursor_default_on.py --dry-run
+   Expect ok=true, cursor_config=true, agent_rules=true, prompt_pack=true,
+   pack_context_on_edge=false, widens_public_cloud_run=false.
+
+2) bash scripts/validate_session_accounting.sh
+   Expect session_reduction_ratio >= 0.40 with context_loss=false and the
+   per-file STREAM-304 reduction >= 0.75.
+
+3) cargo test -p symbotree-daemon session_accounting
+   cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings
+
+4) Report: session_reduction_ratio, cached_prefix_billed_reduction_ratio, the
+   no-cache floor, the worst per-file reduction, and confirm
+   schema_prefix_emissions == 1 and clamped_replies == 0.
+
+Invariants to confirm unchanged:
+- pack_context is the ONE CTXPACK tool (comprehend/edit, budget clamp,
+  once-per-session prefix).
+- Public Cloud Run autonomy-edge tool list is byte-for-byte unchanged and does
+  not contain pack_context.
+- No plaintext tokens anywhere in the repo or the report artifact.
+- STREAM-301..304 internals and tokenizer math untouched.
+```
+
+---
+
+## Anti-patterns (reject these in review)
+
+| Anti-pattern | Why it is wrong | Do instead |
+|---|---|---|
+| `cat src/foo.rs` when the tool is connected | pays full raw tokens; the packing never reaches context | `pack_context` comprehend |
+| `mode: edit` without a hash, or with several paths | the tool refuses by design; a whole-file fetch is not an edit | resolve one H_node first |
+| Re-sending the schema prefix each call | busts the STREAM-304 prompt-cache prefix and re-pays ~1.9k tokens | cite `schema_ref` |
+| Re-requesting a `clamped: true` reply unchanged | the reply will clamp again | narrow paths / raise `threshold` / use `edit` |
+| Adding `pack_context` to the public edge | widens the public threat model for a tool that needs a mount | leave `autonomy-edge` alone |

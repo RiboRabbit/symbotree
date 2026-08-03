@@ -44,6 +44,11 @@ pub const AUTONOMY_READONLY_TOOLS: &[&str] = &[
     // PR artifacts only — never force-pushes main / mutates durable sources).
     "run_closed_loop",
     "list_promote_status",
+    // CTXPACK-1801: read-only session context packing (comprehend/edit);
+    // never mutates source. Deliberately absent from `AUTONOMY_EDGE_TOOLS`
+    // below — the public Cloud Run edge allowlist is unchanged by this
+    // ticket, per the CTXPACK-1800 scope sentinel.
+    "pack_context",
 ];
 
 /// Hosted Cloud Run edge tools (CLOUD-1601 ADR D6 / CLOUD-1604).
@@ -182,12 +187,14 @@ mod tests {
         assert!(list.allows("ingest_heal_queue"));
         assert!(list.allows("run_closed_loop"));
         assert!(list.allows("list_promote_status"));
+        assert!(list.allows("pack_context"));
         assert!(!list.allows("execute_ast_surgery"));
         assert!(!list.allows("attach_bpftime_probes"));
         let names = list.names().unwrap();
         assert!(names.contains(&"query_ast_node".into()));
         assert!(names.contains(&"list_heal_queue".into()));
         assert!(names.contains(&"run_closed_loop".into()));
+        assert!(names.contains(&"pack_context".into()));
         assert!(!names.iter().any(|n| n == "execute_ast_surgery"));
     }
 
@@ -215,6 +222,33 @@ mod tests {
         assert!(!names.iter().any(|n| n == "ingest_heal_queue"));
         assert!(!names.iter().any(|n| n == "attach_bpftime_probes"));
         assert!(!names.iter().any(|n| n == "inject_usdt_markers"));
+    }
+
+    /// CTXPACK-1801: the public Cloud Run `autonomy-edge` allowlist must stay
+    /// byte-for-byte the pre-CTXPACK-1801 tool set — `pack_context` ships in
+    /// the `autonomy` preset (soak) and local default only, never on the
+    /// public edge, per the CTXPACK-1800 scope sentinel.
+    #[test]
+    fn ctxpack_1801_leaves_the_public_edge_tool_list_unchanged() {
+        const PRE_CTXPACK_1801_EDGE_TOOLS: &[&str] = &[
+            "query_ast_node",
+            "run_sast_scan",
+            "list_probe_targets",
+            "list_stale_objects",
+            "list_telemetry_events",
+            "drain_probe_telemetry",
+            "list_heal_queue",
+            "list_promote_status",
+        ];
+        let mut expected: Vec<&str> = PRE_CTXPACK_1801_EDGE_TOOLS.to_vec();
+        expected.sort_unstable();
+        let mut actual: Vec<String> = ToolAllowlist::autonomy_edge().names().unwrap();
+        actual.sort();
+        assert_eq!(
+            actual, expected,
+            "public Cloud Run autonomy-edge tool list must be unchanged by CTXPACK-1801"
+        );
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
     }
 
     #[test]

@@ -21,10 +21,18 @@
 //!
 //! AUTONOMY-1506 exposes closed-loop promote
 //! (`run_closed_loop` / `list_promote_status`).
+//!
+//! CTXPACK-1801 adds the read-only `pack_context` session-context-packing
+//! tool (`comprehend` thresholded-stream / `edit` single-H_node verbatim
+//! bytes, both reusing STREAM-301..304 + CACHE-201..204) and a response
+//! budget clamp applied at [`dispatch_tool_with_probes`] — the single MCP
+//! dispatch point — for **every** tool reply, not only `pack_context`.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use symbotree_bootstrap::{
     default_queue_path, load_heal_queue, load_promote_status, run_closed_loop,
     run_heal_queue_ingest, ClosedLoopOptions, HealClass, HealIngestPaths, HealQueueOptions,
@@ -38,7 +46,11 @@ use symbotree_decoder::{
 use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
 use symbotree_instrument::{ProbeManager, UsdtAttachTarget};
 use symbotree_parser::{parse_masked_source, ParserWorkerPool, WorkerPoolConfig};
-use symbotree_stream::{serialize_ranked_cached, RankOptions, StreamOptions};
+use symbotree_stream::{
+    detect_context_loss, render_compact_stream_body, serialize_cached, serialize_ranked_ast,
+    serialize_ranked_cached, ApproxCl100kTokenizer, IntentOp, RankOptions, StreamOptions,
+    STATIC_STREAM_SCHEMA_PREFIX,
+};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -277,6 +289,442 @@ pub struct AttachUsdtProbesRequest {
     /// When true (default), run decoder USDT injection before attach.
     #[serde(default = "default_true")]
     pub inject: bool,
+}
+
+/// CTXPACK-1801: default STREAM-302 percentile threshold for `pack_context`
+/// when the caller omits `threshold`, matching the STREAM-304 benchmark
+/// default (`BenchmarkOptions::default().rank.threshold_percentile`).
+pub const DEFAULT_PACK_THRESHOLD_PERCENTILE: f64 = 80.0;
+
+/// CTXPACK-1801: default ancestor-climb depth bounding the `edit` mode
+/// packed neighborhood when the caller omits `depth`.
+pub const DEFAULT_PACK_EDIT_DEPTH: u32 = 1;
+
+/// CTXPACK-1801: default response token budget enforced at the single MCP
+/// dispatch point ([`dispatch_tool_with_probes`]) for every tool reply,
+/// including closed-loop / surgery status and `pack_context` itself.
+///
+/// Chosen generously above the size of every existing CLI-1102 tool reply
+/// (structured JSON status objects, typically well under 1,000
+/// `approx_cl100k` tokens) so ordinary replies pass through untouched; it
+/// only engages for pathological / whole-file-scale payloads. Callers can
+/// narrow it per call via the `budget_tokens` argument accepted by every
+/// tool.
+pub const DEFAULT_RESPONSE_BUDGET_TOKENS: usize = 8_000;
+
+/// CTXPACK-1801: stable reference id for
+/// [`symbotree_stream::STATIC_STREAM_SCHEMA_PREFIX`] once it has already
+/// been emitted for a session, so later `pack_context` replies in the same
+/// session point at this id instead of re-sending the prefix bytes
+/// (STREAM-304 prompt-cache discipline: the prefix must stay static and
+/// amortized, never resent per call).
+pub const PACK_SCHEMA_PREFIX_REF: &str = "symbotree-stream-schema-v1";
+
+/// CTXPACK-1801: session id used when a `pack_context` caller omits
+/// `session_id`, matching the common case of one `symbotreed` process
+/// serving one Cursor stdio session (SELFOPT-1701 stdio bridge). Remote /
+/// multi-connection deployments should pass a stable per-connection id so
+/// concurrent sessions each get their own once-per-session schema prefix.
+const DEFAULT_PACK_SESSION: &str = "default";
+
+fn pack_session_registry() -> &'static Mutex<HashSet<String>> {
+    static REGISTRY: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    REGISTRY.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
+/// `true` exactly once per `session`: the first `pack_context` reply for a
+/// given session id claims the static schema prefix; every later call for
+/// that same session gets `false` and receives [`PACK_SCHEMA_PREFIX_REF`]
+/// instead of the prefix bytes.
+fn claim_schema_prefix(session: &str) -> bool {
+    let mut sessions = pack_session_registry()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    sessions.insert(session.to_string())
+}
+
+/// CACHE-203 defense-in-depth guard: every packed payload string lands here
+/// immediately before it is placed on a `pack_context` response, so a
+/// credential can never leave the daemon even if it somehow survived the
+/// upstream masked-parse boundary. Masking is idempotent (already-masked
+/// text round-trips unchanged), so this is a no-op in the normal case.
+fn secret_guard(text: &str) -> String {
+    mask_source(text).text
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct PackContextRequest {
+    #[serde(default)]
+    pub paths: Vec<String>,
+    #[serde(default)]
+    pub path: Option<String>,
+    #[serde(default)]
+    pub hash: Option<String>,
+    #[serde(default = "default_pack_mode")]
+    pub mode: String,
+    #[serde(default)]
+    pub threshold: Option<f64>,
+    #[serde(default)]
+    pub depth: Option<u32>,
+    /// Honored uniformly at the [`dispatch_tool_with_probes`] dispatch
+    /// point for every tool, `pack_context` included; kept here too so the
+    /// field is part of the advertised tool schema.
+    #[serde(default)]
+    pub budget_tokens: Option<usize>,
+    #[serde(default)]
+    pub session_id: Option<String>,
+    #[serde(default)]
+    pub cache: Option<String>,
+}
+
+fn default_pack_mode() -> String {
+    "comprehend".into()
+}
+
+fn resolve_pack_paths(req: &PackContextRequest) -> Vec<String> {
+    let mut paths = req.paths.clone();
+    if let Some(path) = req.path.as_deref() {
+        if !path.is_empty() && !paths.iter().any(|p| p == path) {
+            paths.push(path.to_string());
+        }
+    }
+    paths
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct PackFileReport {
+    path: String,
+    language: String,
+    body: String,
+    raw_tokens: usize,
+    stream_tokens: usize,
+    reduction_ratio: f64,
+    context_loss: bool,
+    retained_symbols: usize,
+    pre_threshold_symbols: usize,
+    anchor_count: usize,
+}
+
+/// CTXPACK-1801 `pack_context` mode `comprehend`: STREAM-301..304 thresholded
+/// symbol stream (op[+name] lines only) + token-reduction metrics. Hashes and
+/// raw token text never reach the returned payload.
+fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformError> {
+    let paths = resolve_pack_paths(req);
+    if paths.is_empty() {
+        return Err(PlatformError::msg(
+            "pack_context comprehend mode requires `path` or non-empty `paths`",
+        ));
+    }
+    let threshold = req.threshold.unwrap_or(DEFAULT_PACK_THRESHOLD_PERCENTILE);
+    if !(0.0..=100.0).contains(&threshold) {
+        return Err(PlatformError::msg(
+            "pack_context `threshold` must be within 0..=100",
+        ));
+    }
+    let rank_options = RankOptions {
+        threshold_percentile: Some(threshold),
+        ..RankOptions::default()
+    };
+    let tokenizer = ApproxCl100kTokenizer;
+
+    let mut files = Vec::with_capacity(paths.len());
+    let mut raw_tokens_total = 0usize;
+    let mut stream_tokens_total = 0usize;
+    let mut context_loss_any = false;
+
+    for path in &paths {
+        let (_language, raw_source, parsed) = parse_source_file(path)?;
+        let mut cache = open_cache(req.cache.as_deref())?;
+        cache
+            .upsert_parse(&parsed)
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+
+        let unranked = serialize_cached(
+            &cache,
+            path,
+            Some(raw_source.as_str()),
+            StreamOptions::default(),
+        )
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+        let pre_had_control_flow = unranked.symbols.iter().any(|s| {
+            matches!(
+                s.op,
+                IntentOp::If
+                    | IntentOp::Else
+                    | IntentOp::Loop
+                    | IntentOp::Return
+                    | IntentOp::Match
+                    | IntentOp::Try
+            )
+        });
+        let pre_had_func = unranked.symbols.iter().any(|s| s.op == IntentOp::Func);
+
+        let ranked = serialize_ranked_cached(
+            &cache,
+            path,
+            Some(raw_source.as_str()),
+            StreamOptions::default(),
+            rank_options.clone(),
+        )
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+
+        let context_loss = detect_context_loss(&ranked, pre_had_control_flow, pre_had_func);
+        context_loss_any = context_loss_any || context_loss;
+
+        let body = secret_guard(&render_compact_stream_body(&ranked));
+        let raw_tokens = tokenizer.count(&raw_source);
+        let stream_tokens = tokenizer.count(&body);
+        let reduction_ratio = if raw_tokens == 0 {
+            0.0
+        } else {
+            1.0 - (stream_tokens as f64 / raw_tokens as f64)
+        };
+
+        raw_tokens_total = raw_tokens_total.saturating_add(raw_tokens);
+        stream_tokens_total = stream_tokens_total.saturating_add(stream_tokens);
+
+        files.push(PackFileReport {
+            path: path.clone(),
+            language: ranked.language.as_str().to_string(),
+            body,
+            raw_tokens,
+            stream_tokens,
+            reduction_ratio,
+            context_loss,
+            retained_symbols: ranked.symbols.len(),
+            pre_threshold_symbols: ranked.pre_threshold_count,
+            anchor_count: ranked.anchor_count,
+        });
+    }
+
+    let reduction_ratio = if raw_tokens_total == 0 {
+        0.0
+    } else {
+        1.0 - (stream_tokens_total as f64 / raw_tokens_total as f64)
+    };
+
+    let session = req.session_id.as_deref().unwrap_or(DEFAULT_PACK_SESSION);
+    let schema_emitted = claim_schema_prefix(session);
+
+    let mut payload = json!({
+        "ok": true,
+        "tool": "pack_context",
+        "mode": "comprehend",
+        "paths": paths,
+        "threshold_percentile": threshold,
+        "schema_ref": PACK_SCHEMA_PREFIX_REF,
+        "schema_emitted": schema_emitted,
+        "files": files,
+        "raw_tokens": raw_tokens_total,
+        "stream_tokens": stream_tokens_total,
+        "reduction_ratio": reduction_ratio,
+        "context_loss": context_loss_any,
+    });
+    if schema_emitted {
+        payload["schema_prefix"] = json!(STATIC_STREAM_SCHEMA_PREFIX);
+    }
+    Ok(payload)
+}
+
+/// CTXPACK-1801 `pack_context` mode `edit`: requires exactly one H_node
+/// `hash` on exactly one `path` and returns verbatim (masked) bytes for that
+/// subtree only — from the CACHE-201 cached span — plus a packed
+/// neighborhood stream. Refuses multi-file requests and whole-file dumps.
+fn pack_context_edit(req: &PackContextRequest) -> Result<Value, PlatformError> {
+    let paths = resolve_pack_paths(req);
+    if paths.len() != 1 {
+        return Err(PlatformError::msg(
+            "pack_context edit mode refuses multi-file dumps: pass exactly one `path`",
+        ));
+    }
+    let hash = req
+        .hash
+        .as_deref()
+        .map(str::trim)
+        .filter(|h| !h.is_empty())
+        .ok_or_else(|| {
+            PlatformError::msg("pack_context edit mode requires exactly one H_node `hash`")
+        })?;
+
+    let path = &paths[0];
+    let (language, raw_source, parsed) = parse_source_file(path)?;
+    let masked_text = mask_source(&raw_source).text;
+    let mut cache = open_cache(req.cache.as_deref())?;
+    cache
+        .upsert_parse(&parsed)
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+
+    let target_hash = NodeHash(hash.to_string());
+    let hit = cache
+        .node_by_hash(path, &target_hash)
+        .map_err(|err| PlatformError::msg(err.to_string()))?
+        .ok_or_else(|| {
+            PlatformError::msg(format!("no cached H_node matches hash `{hash}` in {path}"))
+        })?;
+
+    let root_hash = cache
+        .root_hash(path)
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    let is_whole_file = root_hash.as_ref() == Some(&hit.hash)
+        || (hit.start_byte == 0 && hit.end_byte >= masked_text.len());
+    if is_whole_file {
+        return Err(PlatformError::msg(
+            "pack_context edit mode refuses whole-file dumps: select a narrower H_node",
+        ));
+    }
+
+    let bytes = masked_text
+        .get(hit.start_byte..hit.end_byte)
+        .ok_or_else(|| {
+            PlatformError::msg("cached byte span is not valid for the current source")
+        })?;
+    let bytes = secret_guard(bytes);
+
+    let depth = req.depth.unwrap_or(DEFAULT_PACK_EDIT_DEPTH) as usize;
+    let ancestors = cache
+        .ancestors(path, hit.node_id)
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    let neighborhood_depth = depth.min(ancestors.len().saturating_sub(1));
+    let neighborhood_node = ancestors
+        .get(neighborhood_depth)
+        .cloned()
+        .unwrap_or_else(|| hit.clone());
+    let neighborhood_ast = cache
+        .subtree_as_ast(path, neighborhood_node.node_id)
+        .map_err(|err| PlatformError::msg(err.to_string()))?
+        .ok_or_else(|| PlatformError::msg("neighborhood subtree missing from cache"))?;
+
+    let threshold = req.threshold.unwrap_or(DEFAULT_PACK_THRESHOLD_PERCENTILE);
+    let rank_options = RankOptions {
+        threshold_percentile: Some(threshold),
+        ..RankOptions::default()
+    };
+    let ranked_neighborhood = serialize_ranked_ast(
+        &neighborhood_ast,
+        path,
+        language,
+        Some(masked_text.as_str()),
+        StreamOptions::default(),
+        rank_options,
+        &[],
+    );
+    let neighborhood_body = secret_guard(&render_compact_stream_body(&ranked_neighborhood));
+
+    let tokenizer = ApproxCl100kTokenizer;
+    let raw_tokens = tokenizer.count(&bytes);
+    let neighborhood_tokens = tokenizer.count(&neighborhood_body);
+
+    let session = req.session_id.as_deref().unwrap_or(DEFAULT_PACK_SESSION);
+    let schema_emitted = claim_schema_prefix(session);
+
+    let mut payload = json!({
+        "ok": true,
+        "tool": "pack_context",
+        "mode": "edit",
+        "path": path,
+        "hash": hash,
+        "node_kind": hit.kind,
+        "start_byte": hit.start_byte,
+        "end_byte": hit.end_byte,
+        "bytes": bytes,
+        "raw_tokens": raw_tokens,
+        "neighborhood": neighborhood_body,
+        "neighborhood_depth": neighborhood_depth,
+        "neighborhood_tokens": neighborhood_tokens,
+        "schema_ref": PACK_SCHEMA_PREFIX_REF,
+        "schema_emitted": schema_emitted,
+        // Verbatim byte spans never drop content, so edit-mode never loses
+        // context by construction.
+        "context_loss": false,
+    });
+    if schema_emitted {
+        payload["schema_prefix"] = json!(STATIC_STREAM_SCHEMA_PREFIX);
+    }
+    Ok(payload)
+}
+
+/// MCP `pack_context` (CTXPACK-1801): read-only session context packing.
+pub fn pack_context(req: PackContextRequest) -> Result<Value, PlatformError> {
+    match req.mode.as_str() {
+        "comprehend" => pack_context_comprehend(&req),
+        "edit" => pack_context_edit(&req),
+        other => Err(PlatformError::msg(format!(
+            "pack_context `mode` must be `comprehend` or `edit`, got `{other}`"
+        ))),
+    }
+}
+
+/// Truncate `text` to at most `max_tokens` under [`ApproxCl100kTokenizer`]'s
+/// counting rule, preserving whitespace so the preview stays readable.
+fn truncate_to_token_budget(text: &str, max_tokens: usize) -> String {
+    if max_tokens == 0 {
+        return String::new();
+    }
+    let mut out = String::new();
+    let mut count = 0usize;
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch.is_whitespace() {
+            out.push(ch);
+            continue;
+        }
+        if count >= max_tokens {
+            break;
+        }
+        if ch.is_ascii_alphanumeric() || ch == '_' {
+            out.push(ch);
+            while matches!(chars.peek(), Some(c) if c.is_ascii_alphanumeric() || *c == '_') {
+                out.push(chars.next().expect("peeked char present"));
+            }
+        } else {
+            out.push(ch);
+        }
+        count += 1;
+    }
+    out
+}
+
+/// CTXPACK-1801 response budget clamp — applied at the single MCP dispatch
+/// point ([`dispatch_tool_with_probes`]) to every tool reply, including
+/// `execute_ast_surgery` / `run_closed_loop` status and `pack_context`
+/// itself. Replies whose `approx_cl100k` token count exceeds the effective
+/// budget (`requested_budget` when set, else
+/// [`DEFAULT_RESPONSE_BUDGET_TOKENS`]) are replaced with a compact,
+/// explicitly `clamped: true` payload carrying a token-bounded preview;
+/// replies within budget pass through unchanged.
+fn apply_response_budget_clamp(result: Value, requested_budget: Option<usize>) -> Value {
+    let budget = requested_budget
+        .unwrap_or(DEFAULT_RESPONSE_BUDGET_TOKENS)
+        .max(1);
+    let tokenizer = ApproxCl100kTokenizer;
+    let full_text = result.to_string();
+    let original_tokens = tokenizer.count(&full_text);
+    if original_tokens <= budget {
+        return result;
+    }
+
+    let ok = result.get("ok").cloned().unwrap_or(json!(true));
+    let tool = result.get("tool").cloned().unwrap_or(Value::Null);
+    let overhead_probe = json!({
+        "ok": ok,
+        "tool": tool,
+        "clamped": true,
+        "budget_tokens": budget,
+        "original_tokens": original_tokens,
+        "preview": "",
+    });
+    let overhead_tokens = tokenizer.count(&overhead_probe.to_string());
+    let preview_budget = budget.saturating_sub(overhead_tokens);
+    let preview = truncate_to_token_budget(&full_text, preview_budget);
+
+    json!({
+        "ok": ok,
+        "tool": tool,
+        "clamped": true,
+        "budget_tokens": budget,
+        "original_tokens": original_tokens,
+        "preview": preview,
+    })
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1201,7 +1649,24 @@ pub fn dispatch_tool(name: &str, arguments: Value) -> Result<Value, PlatformErro
 }
 
 /// Dispatch with an optional shared [`ProbeManager`] for INSTRUMENT-601 tools.
+///
+/// CTXPACK-1801: this is the single MCP dispatch point, so the response
+/// budget clamp lives here — it runs on the result of every tool, not only
+/// `pack_context`, before it is handed back to `server::handle_rpc_method`.
 pub fn dispatch_tool_with_probes(
+    name: &str,
+    arguments: Value,
+    probes: Option<&ProbeManager>,
+) -> Result<Value, PlatformError> {
+    let budget_tokens = arguments
+        .get("budget_tokens")
+        .and_then(|v| v.as_u64())
+        .map(|v| v as usize);
+    let result = dispatch_tool_inner(name, arguments, probes)?;
+    Ok(apply_response_budget_clamp(result, budget_tokens))
+}
+
+fn dispatch_tool_inner(
     name: &str,
     arguments: Value,
     probes: Option<&ProbeManager>,
@@ -1295,6 +1760,391 @@ pub fn dispatch_tool_with_probes(
             let req: ListPromoteStatusRequest = serde_json::from_value(arguments)?;
             list_promote_status(req)
         }
+        "pack_context" => {
+            let req: PackContextRequest = serde_json::from_value(arguments)?;
+            pack_context(req)
+        }
         other => Err(PlatformError::msg(format!("unknown tool: {other}"))),
+    }
+}
+
+#[cfg(test)]
+mod pack_context_tests {
+    use super::*;
+    use tempfile::TempDir;
+
+    fn workspace_root() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .canonicalize()
+            .expect("workspace root")
+    }
+
+    fn base_request(
+        paths: Vec<String>,
+        mode: &str,
+        cache: &Path,
+        session: &str,
+    ) -> PackContextRequest {
+        PackContextRequest {
+            paths,
+            path: None,
+            hash: None,
+            mode: mode.to_string(),
+            threshold: None,
+            depth: None,
+            budget_tokens: None,
+            session_id: Some(session.to_string()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+        }
+    }
+
+    /// Smallest cached node whose *masked* text span still contains a
+    /// `#CRED_` token — i.e. the innermost subtree spanning a masked
+    /// credential, regardless of grammar-specific node kind names.
+    fn find_smallest_node_containing_mask(
+        cache: &AstCache,
+        path: &str,
+        masked_text: &str,
+    ) -> (String, usize, usize) {
+        let mut best: Option<(String, usize, usize)> = None;
+        for (node_id, _kind, _hash) in cache.node_hashes(path).unwrap() {
+            let Some(node) = cache
+                .subtree(path, node_id)
+                .unwrap()
+                .into_iter()
+                .find(|n| n.node_id == node_id)
+            else {
+                continue;
+            };
+            let Some(slice) = masked_text.get(node.start_byte..node.end_byte) else {
+                continue;
+            };
+            if !slice.contains("#CRED_") {
+                continue;
+            }
+            let width = node.end_byte - node.start_byte;
+            let better = match &best {
+                Some((_, s, e)) => width < (e - s),
+                None => true,
+            };
+            if better {
+                best = Some((node.hash.0.clone(), node.start_byte, node.end_byte));
+            }
+        }
+        best.expect("expected some cached node spanning the masked credential")
+    }
+
+    fn first_node_by_kind(cache: &AstCache, path: &str, kind_name: &str) -> (String, usize, usize) {
+        let node_id = cache
+            .node_hashes(path)
+            .unwrap()
+            .into_iter()
+            .find(|(_, kind, _)| kind == kind_name)
+            .map(|(id, _, _)| id)
+            .unwrap_or_else(|| panic!("no cached node of kind `{kind_name}` for {path}"));
+        let node = cache
+            .subtree(path, node_id)
+            .unwrap()
+            .into_iter()
+            .find(|n| n.node_id == node_id)
+            .expect("node present in its own subtree");
+        (node.hash.0, node.start_byte, node.end_byte)
+    }
+
+    #[test]
+    fn comprehend_meets_stream_304_reduction_target_on_benchmark_suite() {
+        let root = workspace_root();
+        let manifest =
+            std::fs::read_to_string(root.join("samples/benchmark/MANIFEST.txt")).unwrap();
+        let paths: Vec<String> = manifest
+            .lines()
+            .filter(|l| !l.is_empty())
+            .map(|rel| root.join(rel).to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            paths.len(),
+            10,
+            "STREAM-304 requires 10 enterprise fixtures"
+        );
+
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+        let value = pack_context(base_request(
+            paths,
+            "comprehend",
+            &cache,
+            "test-session-comprehend-suite",
+        ))
+        .expect("pack_context comprehend over the benchmark suite");
+
+        assert_eq!(value["ok"], true);
+        assert_eq!(value["context_loss"], false, "value={value}");
+        let ratio = value["reduction_ratio"].as_f64().unwrap();
+        assert!(
+            ratio >= 0.75,
+            "reduction_ratio {ratio} below the STREAM-304 75% target"
+        );
+        let files = value["files"].as_array().unwrap();
+        assert_eq!(files.len(), 10);
+        for file in files {
+            let body = file["body"].as_str().unwrap();
+            assert!(!body.contains("hash"), "hash leaked into LLM body: {body}");
+            assert!(
+                !body.contains('{'),
+                "raw syntax leaked into LLM body: {body}"
+            );
+        }
+    }
+
+    #[test]
+    fn comprehend_emits_schema_prefix_once_per_session_then_a_stable_ref() {
+        let root = workspace_root();
+        let fixture = root.join("samples/benchmark/r00_payments_ledger/main.cpp");
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+        let session = "test-session-schema-once";
+        let path = fixture.to_string_lossy().into_owned();
+
+        let first = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache,
+            session,
+        ))
+        .unwrap();
+        assert_eq!(first["schema_emitted"], true);
+        assert!(first["schema_prefix"]
+            .as_str()
+            .unwrap()
+            .contains("Thresholded Symbol Stream"));
+        assert_eq!(first["schema_ref"], PACK_SCHEMA_PREFIX_REF);
+
+        let second = pack_context(base_request(vec![path], "comprehend", &cache, session)).unwrap();
+        assert_eq!(second["schema_emitted"], false);
+        assert!(
+            second.get("schema_prefix").is_none(),
+            "static prefix must not be re-sent within the same session: {second}"
+        );
+        assert_eq!(second["schema_ref"], PACK_SCHEMA_PREFIX_REF);
+    }
+
+    #[test]
+    fn edit_mode_returns_byte_exact_subtree_and_refuses_whole_file_dumps() {
+        let root = workspace_root();
+        let fixture = root.join("samples/benchmark/r00_payments_ledger/main.cpp");
+        let path = fixture.to_string_lossy().into_owned();
+        let raw = std::fs::read_to_string(&fixture).unwrap();
+        let cache_dir = TempDir::new().unwrap();
+        let cache_path = cache_dir.path().join("cache.db");
+
+        let (_language, _raw2, parsed) = parse_source_file(&path).unwrap();
+        let (hash, start, end, root_hash) = {
+            let mut cache = open_cache(Some(cache_path.to_str().unwrap())).unwrap();
+            cache.upsert_parse(&parsed).unwrap();
+            let (hash, start, end) = first_node_by_kind(&cache, &path, "function_definition");
+            let root_hash = cache.root_hash(&path).unwrap().unwrap().0;
+            (hash, start, end, root_hash)
+        };
+
+        let edit = pack_context(PackContextRequest {
+            paths: vec![path.clone()],
+            path: None,
+            hash: Some(hash),
+            mode: "edit".into(),
+            threshold: None,
+            depth: Some(1),
+            budget_tokens: None,
+            session_id: Some("test-session-edit-exact".into()),
+            cache: Some(cache_path.to_string_lossy().into_owned()),
+        })
+        .expect("pack_context edit on a function_definition subtree");
+
+        assert_eq!(edit["ok"], true);
+        assert_eq!(edit["context_loss"], false);
+        assert_eq!(edit["start_byte"].as_u64().unwrap() as usize, start);
+        assert_eq!(edit["end_byte"].as_u64().unwrap() as usize, end);
+        let bytes = edit["bytes"].as_str().unwrap();
+        assert_eq!(bytes, &raw[start..end], "edit mode must be byte-exact");
+        assert!(!edit["neighborhood"].as_str().unwrap().is_empty());
+        assert!(
+            end - start < raw.len(),
+            "picked span should be a subtree, not the whole file"
+        );
+
+        let whole_file = pack_context(PackContextRequest {
+            paths: vec![path],
+            path: None,
+            hash: Some(root_hash),
+            mode: "edit".into(),
+            threshold: None,
+            depth: None,
+            budget_tokens: None,
+            session_id: Some("test-session-edit-whole-file".into()),
+            cache: Some(cache_path.to_string_lossy().into_owned()),
+        });
+        assert!(
+            whole_file.is_err(),
+            "edit mode must refuse a whole-file H_node: {whole_file:?}"
+        );
+    }
+
+    #[test]
+    fn edit_mode_refuses_multi_file_and_missing_hash() {
+        let root = workspace_root();
+        let a = root
+            .join("samples/benchmark/r00_payments_ledger/main.cpp")
+            .to_string_lossy()
+            .into_owned();
+        let b = root
+            .join("samples/benchmark/r01_risk_gateway/main.cpp")
+            .to_string_lossy()
+            .into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+
+        let multi = pack_context(PackContextRequest {
+            paths: vec![a.clone(), b],
+            path: None,
+            hash: Some("deadbeef".into()),
+            mode: "edit".into(),
+            threshold: None,
+            depth: None,
+            budget_tokens: None,
+            session_id: Some("test-session-edit-multi".into()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+        });
+        assert!(multi.is_err(), "edit mode must refuse multi-file requests");
+
+        let missing_hash = pack_context(PackContextRequest {
+            paths: vec![a],
+            path: None,
+            hash: None,
+            mode: "edit".into(),
+            threshold: None,
+            depth: None,
+            budget_tokens: None,
+            session_id: Some("test-session-edit-missing-hash".into()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+        });
+        assert!(
+            missing_hash.is_err(),
+            "edit mode must require exactly one H_node hash"
+        );
+    }
+
+    #[test]
+    fn secret_masking_survives_edit_mode_egress() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("secret.py");
+        std::fs::write(
+            &file,
+            "def risk_check(exposure):\n    if exposure > 0:\n        return True\n    return False\n\n\
+             aws_secret_access_key = \"AKIAIOSFODNN7EXAMPLE\"\n",
+        )
+        .unwrap();
+        let path = file.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache_path = cache_dir.path().join("cache.db");
+
+        let (_language, raw_source, parsed) = parse_source_file(&path).unwrap();
+        let masked_text = mask_source(&raw_source).text;
+        assert!(
+            masked_text.contains("#CRED_"),
+            "fixture must actually get masked: {masked_text}"
+        );
+        let (hash, _start, _end) = {
+            let mut cache = open_cache(Some(cache_path.to_str().unwrap())).unwrap();
+            cache.upsert_parse(&parsed).unwrap();
+            find_smallest_node_containing_mask(&cache, &path, &masked_text)
+        };
+
+        let edit = pack_context(PackContextRequest {
+            paths: vec![path],
+            path: None,
+            hash: Some(hash),
+            mode: "edit".into(),
+            threshold: None,
+            depth: Some(2),
+            budget_tokens: None,
+            session_id: Some("test-session-secret-edit".into()),
+            cache: Some(cache_path.to_string_lossy().into_owned()),
+        })
+        .expect("pack_context edit on the masked credential span");
+
+        let payload = edit.to_string();
+        assert!(
+            !payload.contains("AKIAIOSFODNN7EXAMPLE"),
+            "plaintext credential leaked into pack_context edit payload: {payload}"
+        );
+        assert!(edit["bytes"].as_str().unwrap().contains("#CRED_"));
+    }
+
+    #[test]
+    fn response_budget_clamp_marks_oversized_replies_and_passes_small_ones_through() {
+        let small = json!({ "ok": true, "tool": "query_ast_node", "value": 1 });
+        let unclamped = apply_response_budget_clamp(small.clone(), None);
+        assert_eq!(
+            unclamped, small,
+            "replies within budget must pass through unchanged"
+        );
+
+        let mut long_text = String::new();
+        for i in 0..5_000 {
+            long_text.push_str(&format!("token_{i} "));
+        }
+        let large = json!({ "ok": true, "tool": "run_sast_scan", "dump": long_text });
+        let original_tokens = ApproxCl100kTokenizer.count(&large.to_string());
+        let clamped = apply_response_budget_clamp(large, Some(50));
+
+        assert_eq!(clamped["clamped"], true);
+        assert_eq!(clamped["ok"], true);
+        assert_eq!(clamped["tool"], "run_sast_scan");
+        assert_eq!(clamped["budget_tokens"], 50);
+        assert_eq!(clamped["original_tokens"], original_tokens);
+        let clamped_tokens = ApproxCl100kTokenizer.count(&clamped.to_string());
+        assert!(
+            clamped_tokens < original_tokens,
+            "clamp did not shrink the reply: {clamped_tokens} vs {original_tokens}"
+        );
+        assert!(
+            clamped_tokens <= 100,
+            "clamped reply too large relative to its 50-token budget: {clamped_tokens}"
+        );
+    }
+
+    #[test]
+    fn dispatch_tool_applies_the_clamp_end_to_end_for_every_tool() {
+        let root = workspace_root();
+        let fixture = root.join("samples/benchmark/r00_payments_ledger/main.cpp");
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+        let arguments = json!({
+            "paths": [fixture.to_string_lossy()],
+            "mode": "comprehend",
+            "cache": cache.to_string_lossy(),
+            "session_id": "test-session-dispatch-clamp",
+            "budget_tokens": 20,
+        });
+        let result = dispatch_tool("pack_context", arguments).unwrap();
+        assert_eq!(result["clamped"], true, "result={result}");
+        assert_eq!(result["tool"], "pack_context");
+        assert_eq!(result["budget_tokens"], 20);
+
+        // A normal-sized reply from any other tool passes through untouched.
+        let small_fixture = root.join("samples/hello/hello.py");
+        let passthrough = dispatch_tool(
+            "query_ast_node",
+            json!({
+                "path": small_fixture.to_string_lossy(),
+                "cache": cache.to_string_lossy(),
+            }),
+        )
+        .unwrap();
+        assert!(
+            passthrough.get("clamped").is_none(),
+            "passthrough={passthrough}"
+        );
+        assert_eq!(passthrough["tool"], "query_ast_node");
     }
 }
