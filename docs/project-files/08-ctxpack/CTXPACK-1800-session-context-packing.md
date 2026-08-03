@@ -1,7 +1,7 @@
 # CTXPACK-1800 | Session Context Packing (LLM Token Optimization)
 
 **Type:** Epic (post–SELFOPT-1700)  
-**Status:** Complete (CTXPACK-1801 + CTXPACK-1802 implemented)  
+**Status:** Complete (CTXPACK-1801 + CTXPACK-1802 delivered; CTXPACK-1803 bug fixed)  
 **Owner role:** Principal Architect  
 **Depends on:** STREAM-301..304 (thresholded symbol stream + token benchmark), ENGINE-401 (prefill/TTFT), CACHE-201..204 (H_node cache + secret masking), CLI-1102 (symbotreed MCP daemon), SELFOPT-1701 (private plane patterns — reused, not modified)  
 **Outcomes:** Cursor/agent sessions consume Symbotree-packed compact context by default instead of raw source, with measured **session-level** token reduction and no context loss.
@@ -92,12 +92,20 @@ chatter. CTXPACK therefore:
 |----|-------|----------|--------|--------|
 | **CTXPACK-1801** | `pack_context` MCP Tool & Response Budget Clamp | 66 | Implemented | One read-only tool (comprehend/edit modes) in symbotreed + dispatch-point budget clamp; STREAM/CACHE reuse; allowlist entries; fixture tests |
 | **CTXPACK-1802** | Cursor Default-On Integration & Session Token Accounting | 67 | Implemented | MCP config example + agent rules ("never raw-read when pack_context is available"), prompt pack, session-level accounting harness reusing STREAM-304 |
+| **CTXPACK-1803** | Bug — `pack_context` edit mode resolves an ambiguous H_node silently | 68 | Implemented | Structural hashes match several sites per file; edit mode now narrows by `node_id` / `content_hash`, refuses an ambiguous hash with its candidates, and echoes the resolved identity |
 
-Epic status: **complete** — no CTXPACK tickets remain open. Measured session
-reduction is **51.22%** against the ≥40% DoD with `context_loss=false`, and the
-STREAM-304 per-file reduction stays at 89.33% aggregate / 86.90% worst file.
-See `CTXPACK-1802-cursor-default-on-session-accounting.md` and the committed
+All three tickets are implemented, so the epic has no open work. Measured
+session reduction is **50.41%** against the ≥40% DoD with
+`context_loss=false`, and STREAM-304 per-file reduction stays at 89.33%
+aggregate / 86.90% worst file. See
+`CTXPACK-1802-cursor-default-on-session-accounting.md` and the committed
 `CTXPACK-1802-session-report.json`.
+
+The one correctness bug found against the shipped surface,
+`CTXPACK-1803-edit-mode-hash-ambiguity.md`, is fixed: it affected `edit` mode
+only, so the comprehend-path per-file numbers above are unchanged. The session
+total moved from 51.22% to 50.41% because the rules file and the tool schema
+both grew slightly to carry the disambiguation contract.
 
 ### Dependencies
 
@@ -109,6 +117,9 @@ CTXPACK-1801 (pack tool + budget clamp)
         │
         ▼
 CTXPACK-1802 (Cursor default-on + session accounting)
+        │
+        ▼
+CTXPACK-1803 (edit-mode H_node disambiguation — bug fix)
 ```
 
 ---
@@ -153,6 +164,21 @@ CTXPACK-1802 (Cursor default-on + session accounting)
   private host).
 - Optional LangGraph async validation node (pack contracts / metrics /
   secret-hygiene / edge invariants) following the SELFOPT node pattern.
+
+### CTXPACK-1803 — edit-mode H_node disambiguation (bug)
+- `edit` resolves its target over **all** nodes sharing the requested H_node
+  (`AstCache::nodes_by_hash`, the enumeration `query_ast_node` already
+  reports), narrowed by the optional `node_id` / `content_hash` arguments on
+  the same tool schema.
+- An ambiguous target is **refused** with its candidate spans (`node_id`,
+  `kind`, `start_byte`, `end_byte`, `content_hash`) — never silently
+  substituted; a success echoes `node_id`, `content_hash`, and
+  `hash_match_count`.
+- A hash matching exactly one node behaves byte-for-byte as before; the
+  whole-file / multi-file refusals, CACHE-203 masking, depth-bounded
+  neighborhood, and once-per-session prefix are untouched.
+- CACHE-201/202 hashing semantics are unchanged: structural collisions are
+  correct H_node behavior, and only edit mode's handling of them was wrong.
 
 ---
 

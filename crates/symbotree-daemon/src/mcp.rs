@@ -551,7 +551,12 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 `edit` requires exactly one H_node `hash` and returns \
                 verbatim bytes for that subtree only (from the CACHE-201 \
                 span) plus a packed neighborhood stream; it refuses \
-                multi-file or whole-file dumps. CACHE-203 secret masking is \
+                multi-file or whole-file dumps. H_node is structural, so one \
+                hash can match several sites in a file: pass the `node_id` \
+                reported by query_ast_node (or a `content_hash`) to name one, \
+                otherwise the call is refused with its candidate spans and \
+                the reply echoes node_id / content_hash / hash_match_count. \
+                CACHE-203 secret masking is \
                 applied before any packed payload leaves the daemon. The \
                 static STREAM-304 schema prefix is emitted once per session \
                 (first pack reply) and referenced by id afterwards. Never \
@@ -575,6 +580,17 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "hash": {
                         "type": "string",
                         "description": "H_node structural hash for `edit` mode (required, exactly one)"
+                    },
+                    "node_id": {
+                        "type": "integer",
+                        "description": "edit mode: query_ast_node `node_id` naming which of the \
+                            structurally identical `hash` matches to return (the unique selector; \
+                            an ambiguous hash without it is refused)"
+                    },
+                    "content_hash": {
+                        "type": "string",
+                        "description": "edit mode: CACHE-202 content hash narrowing `hash` matches \
+                            by token text (may still be shared; combine with `node_id` if so)"
                     },
                     "mode": {
                         "type": "string",
@@ -657,7 +673,8 @@ pub fn initialize_result() -> Value {
             run_closed_loop, list_promote_status, pack_context. \
             pack_context is the default way to read code: prefer \
             mode=comprehend over raw file reads, and mode=edit (single \
-            H_node) over whole-file text edits. All tool replies are capped \
+            H_node, named by node_id when the hash is ambiguous) over \
+            whole-file text edits. All tool replies are capped \
             by a response token budget; oversized replies return \
             clamped: true."
     })
@@ -706,6 +723,8 @@ mod tests {
             "paths",
             "path",
             "hash",
+            "node_id",
+            "content_hash",
             "mode",
             "threshold",
             "depth",
@@ -713,5 +732,9 @@ mod tests {
         ] {
             assert!(props.contains_key(field), "missing schema field {field}");
         }
+        // CTXPACK-1803: the schema itself must advertise the disambiguation
+        // contract, since the tool schema is what the client model reads.
+        assert!(tool.description.contains("node_id"));
+        assert!(tool.description.contains("hash_match_count"));
     }
 }

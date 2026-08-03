@@ -643,11 +643,18 @@ fn pack_context_via_mcp_comprehend_edit_and_catalog() {
             "cache": cache.to_str().unwrap(),
         }),
     );
-    let node_hash = named["result"]["matches"][0]["hash"]
+    let located = &named["result"]["matches"][0];
+    let node_hash = located["hash"]
         .as_str()
         .expect("a risk_check_0 H_node match")
         .to_string();
+    let node_id = located["node_id"].as_u64().expect("a located node_id");
+    let located_start = located["start_byte"].as_u64().unwrap() as usize;
+    let located_end = located["end_byte"].as_u64().unwrap() as usize;
 
+    // CTXPACK-1803: the benchmark fixture repeats structurally identical
+    // functions, so the located H_node is shared. Naming the node_id from
+    // query_ast_node returns exactly the span that was located.
     let mut stream = UnixStream::connect(&daemon.socket).unwrap();
     let edit = rpc_call(
         &mut stream,
@@ -660,6 +667,7 @@ fn pack_context_via_mcp_comprehend_edit_and_catalog() {
                 "path": fixture.to_str().unwrap(),
                 "mode": "edit",
                 "hash": node_hash,
+                "node_id": node_id,
                 "cache": cache.to_str().unwrap(),
                 "session_id": "daemon-rpc-pack-context-edit-session",
             }
@@ -668,10 +676,52 @@ fn pack_context_via_mcp_comprehend_edit_and_catalog() {
     let edit_content = structured_content(&edit);
     assert_eq!(edit_content["ok"], true, "edit={edit}");
     assert_eq!(edit_content["mode"], "edit");
+    assert_eq!(edit_content["node_id"].as_u64().unwrap(), node_id);
     let raw = std::fs::read_to_string(&fixture).unwrap();
     let start = edit_content["start_byte"].as_u64().unwrap() as usize;
     let end = edit_content["end_byte"].as_u64().unwrap() as usize;
+    assert_eq!(start, located_start, "edit={edit}");
+    assert_eq!(end, located_end, "edit={edit}");
     assert_eq!(edit_content["bytes"].as_str().unwrap(), &raw[start..end]);
+
+    // The same hash without a disambiguator is refused, with candidates, when
+    // it is shared — never resolved to whichever node came first.
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let ambiguous = rpc_call(
+        &mut stream,
+        &daemon.token,
+        206,
+        "tools/call",
+        json!({
+            "name": "pack_context",
+            "arguments": {
+                "path": fixture.to_str().unwrap(),
+                "mode": "edit",
+                "hash": node_hash,
+                "cache": cache.to_str().unwrap(),
+                "session_id": "daemon-rpc-pack-context-ambiguous-session",
+            }
+        }),
+    );
+    let match_count = edit_content["hash_match_count"].as_u64().unwrap();
+    if match_count > 1 {
+        let message = ambiguous["error"]["message"]
+            .as_str()
+            .unwrap_or_else(|| panic!("ambiguous edit must be refused: {ambiguous}"));
+        assert!(message.contains("ambiguous"), "message={message}");
+        assert!(message.contains("node_id"), "message={message}");
+        assert!(
+            ambiguous.get("result").is_none(),
+            "a refusal must not carry bytes: {ambiguous}"
+        );
+    } else {
+        let content = structured_content(&ambiguous);
+        assert_eq!(
+            content["ok"], true,
+            "unique hash must still resolve: {ambiguous}"
+        );
+        assert_eq!(content["hash_match_count"], 1);
+    }
 
     // Response budget clamp: a tight per-call budget forces `clamped: true`.
     let mut stream = UnixStream::connect(&daemon.socket).unwrap();

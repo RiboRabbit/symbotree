@@ -2222,14 +2222,15 @@ phases:
           approx_cl100k tokenizer (no tokenizer rework) and taking packed
           replies from the real platform::dispatch_tool point so the
           response budget clamp is inside the measurement. Fairness: the
-          packed arm pays the extra rules in its system prompt (1260 vs 287
+          packed arm pays the extra rules in its system prompt (1393 vs 287
           tokens) and the 1941-token static prefix; both arms bill the
-          identical 4080-token schema block; replies are counted as rendered
+          identical 4237-token schema block; replies are counted as rendered
           transcript text so JSON escaping cannot flatter packing. Measured
-          offline (no GPU, no live daemon, no Cloud Run call):
-          session_reduction_ratio = 0.5122 (>= 0.40 DoD) with
-          context_loss=false, cache-aware turn-billed 0.7061, no-cache
-          turn-billed floor 0.2901, tool replies alone 0.7315; STREAM-304
+          offline (no GPU, no live daemon, no Cloud Run call; numbers
+          regenerated under CTXPACK-1803, which grew the billed rules file and
+          tool schema): session_reduction_ratio = 0.5041 (>= 0.40 DoD) with
+          context_loss=false, cache-aware turn-billed 0.7051, no-cache
+          turn-billed floor 0.2771, tool replies alone 0.7315; STREAM-304
           per-file reduction preserved at 0.8933 aggregate / 0.8690 worst
           file (>= 0.75) with zero context-loss errors,
           schema_prefix_emissions=1 and clamped_replies=0. Committed
@@ -2253,3 +2254,84 @@ phases:
           CTXPACK-1801 invariants preserved (no post-1802 feature work;
           heal/promote/release paths untouched).
         depends_on: [CTXPACK-1801]
+      - id: CTXPACK-1803
+        title: Bug — pack_context edit mode resolves an ambiguous H_node silently
+        epic: CTXPACK-1800
+        priority: 68
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-1803-edit-mode-hash-ambiguity.md,
+            docs/project-files/08-ctxpack/CTXPACK-1800-session-context-packing.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-cursor-default-on-session-accounting.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-agent-prompt-pack.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/tests/daemon_rpc.rs,
+            crates/symbotree-cache/,
+            .cursor/rules/symbotree-pack-context.mdc,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Fixed CTXPACK-1803, the bug found during the CTXPACK-1802 acceptance
+          run on merged main: pack_context mode=edit promised verbatim bytes
+          for exactly the requested H_node, but H_node is a structural hash
+          (token text excluded by design), so one hash matches several sites
+          per file, and platform::pack_context_edit resolved via
+          AstCache::node_by_hash — documented as returning the FIRST cached
+          node — with no signal that the hash was ambiguous. Repro on
+          crates/symbotree-daemon/src/allowlist.rs: query_ast_node
+          name=AUTONOMY_EDGE_TOOLS yields node_id 567 span 3892..3927, but
+          edit with that hash returned node_id 526 span 3724..3763
+          ("AUTONOMY_READONLY_TOOLS.iter().copied()"); the hash enumerates 5
+          nodes, two sharing a content_hash, so node_id is the only unique
+          disambiguator. Byte offsets and masking were already correct and are
+          untouched. Fix: platform::resolve_edit_target enumerates the whole
+          match set with the existing AstCache::nodes_by_hash (the same
+          enumeration query_ast_node reports — no new cache API), applies the
+          optional node_id / content_hash disambiguators added to the existing
+          pack_context schema, refuses an ambiguous target with its candidate
+          spans (node_id, kind, start_byte, end_byte, content_hash; bounded by
+          MAX_EDIT_CANDIDATES_REPORTED so a refusal stays small) in the same
+          posture as the multi-file / whole-file refusals, errors rather than
+          falling back when disambiguators match nothing, and echoes node_id /
+          content_hash / hash_match_count on success. A hash matching exactly
+          one node is byte-for-byte back-compatible (asserted by comparing the
+          bare and node_id-named replies). Tests: a python fixture with
+          repeated structure covers refusal, node_id and content_hash
+          disambiguation, a content_hash shared by several sites, byte
+          exactness, the unchanged single-match path, whole-file / multi-file
+          refusals and masked-credential retention; the report's allowlist.rs
+          repro is a test that drives query_ast_node -> edit and asserts span
+          3892..3927 == "AUTONOMY_EDGE_TOOLS.iter().copied()"; daemon_rpc
+          exercises the same flow over MCP. Delivery-path follow-through: rule
+          R3 (.cursor/rules/symbotree-pack-context.mdc) and prompt-pack
+          prompts A/C pass node_id from query_ast_node and state that an
+          ambiguity refusal is answered by narrowing, not retrying. Session
+          report regenerated: session_reduction_ratio 0.5041 (was 0.5122; the
+          billed rules file grew 973 -> 1106 tokens and the tool schema block
+          4080 -> 4237) with context_loss=false, cache-aware turn-billed
+          0.7051, no-cache floor 0.2771, per-file STREAM-304 reduction
+          unchanged at 0.8933 aggregate / 0.8690 worst file,
+          schema_prefix_emissions=1, clamped_replies=0. Reuse only: no second
+          MCP tool, no new server/gateway, no STREAM-301..304 or tokenizer
+          changes, CACHE hashing semantics unchanged (structural collisions
+          are correct H_node behavior — only edit mode's handling of them was
+          wrong), comprehend mode / dispatch-point budget clamp /
+          once-per-session schema prefix untouched. LangGraph
+          pack_context_validate node extended with an edit-mode-resolution
+          chunk (refusal contract, node_id disambiguation, echoed fields,
+          rules/prompt-pack follow-through) requiring no live daemon. Public
+          Cloud Run autonomy-edge tool list unchanged and pack_context still
+          absent from the edge; never SYMBOTREE_ALLOW_TOOLS=all; no plaintext
+          tokens in repo or PR. Catalog: CTXPACK-1800 is complete — no pending
+          CTXPACK tickets remain (next-open none). Prior EPIC-000 +
+          AUTONOMY-1501..1506 + CLOUD-1601..1606 + SELFOPT-1701..1706 +
+          CTXPACK-1801..1802 invariants preserved (no post-1803 feature work;
+          heal/promote/release and SELFOPT surfaces untouched).
+        depends_on: [CTXPACK-1801, CTXPACK-1802]

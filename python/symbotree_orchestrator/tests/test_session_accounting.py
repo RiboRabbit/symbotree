@@ -57,7 +57,8 @@ def test_session_accounting_node_apply(monkeypatch):
             "public_edge_allow_tools": "autonomy-edge",
             "widens_public_cloud_run": False,
             "requires_live_daemon": False,
-            "catalog_epic_complete": "CTXPACK-1800",
+            "catalog_epic": "CTXPACK-1800",
+            "catalog_epic_complete": True,
             "catalog_next_open": None,
         }
 
@@ -72,6 +73,7 @@ def test_session_accounting_node_apply(monkeypatch):
     assert result["execution"]["session_accounting"]["ok"] is True
     assert "session accounting CTXPACK-1802" in result["messages"][0]
     assert "epic=CTXPACK-1800" in result["messages"][0]
+    assert "epic_complete=True" in result["messages"][0]
     assert "next_open=None" in result["messages"][0]
 
 
@@ -113,7 +115,10 @@ def test_edge_invariants_and_catalog_closure():
     assert result["ok"] is True, result.get("missing")
     assert result["edge_tools"] == sorted(PUBLIC_EDGE_TOOLS)
     assert "pack_context" not in result["edge_tools"]
+    # CTXPACK-1803 (edit-mode ambiguity bug) is fixed, so the epic has no
+    # pending ticket left; the node reports closure rather than requiring it.
     assert result["pending_ctxpack"] == []
+    assert result["next_open"] is None
     assert result["widens_public_cloud_run"] is False
 
 
@@ -131,5 +136,6 @@ def test_verify_session_accounting_ok():
     assert result["requires_gpu"] is False
     assert result["context_loss"] is False
     assert result["session_reduction_ratio"] >= SESSION_REDUCTION_TARGET
-    assert result["catalog_epic_complete"] == "CTXPACK-1800"
+    assert result["catalog_epic"] == "CTXPACK-1800"
+    assert result["catalog_epic_complete"] is True
     assert result["catalog_next_open"] is None

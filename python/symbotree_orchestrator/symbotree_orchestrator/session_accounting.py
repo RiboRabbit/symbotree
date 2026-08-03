@@ -22,7 +22,10 @@ call.
   surface, and no unrestricted `SYMBOTREE_ALLOW_TOOLS=all` grant.
 * Edge invariants + catalog: `pack_context` stays in the `autonomy` preset and
   out of `AUTONOMY_EDGE_TOOLS`, the public edge tool list is unchanged, and the
-  catalog marks CTXPACK-1802 implemented with no pending CTXPACK tickets left.
+  catalog marks CTXPACK-1801 + CTXPACK-1802 implemented. Later CTXPACK tickets
+  may be open; the node reports the next open ticket rather than requiring the
+  epic to be empty, so it stayed valid while the CTXPACK-1803 edit-mode bug was
+  open and still holds now that it is fixed and `next_open` is `None`.
 """
 
 from __future__ import annotations
@@ -326,7 +329,6 @@ def check_edge_and_catalog(root: Path) -> dict[str, Any]:
         "ctxpack_1802_implemented": bool(
             status_1802 and status_1802.group(1) == "implemented"
         ),
-        "no_pending_ctxpack": not pending_ctxpack,
         "prior_epics_implemented": not prior_pending,
     }
     missing = [name for name, ok in required.items() if not ok]
@@ -337,6 +339,7 @@ def check_edge_and_catalog(root: Path) -> dict[str, Any]:
         "missing": missing,
         "edge_tools": edge_tools,
         "pending_ctxpack": pending_ctxpack,
+        "next_open": pending_ctxpack[0] if pending_ctxpack else None,
         "public_edge_url": PUBLIC_EDGE_URL,
         "public_edge_allow_tools": "autonomy-edge",
         "widens_public_cloud_run": False,
@@ -403,6 +406,7 @@ async def verify_session_accounting(root: Path) -> dict[str, Any]:
         "widens_public_cloud_run": False,
         "requires_live_daemon": False,
         "requires_gpu": False,
-        "catalog_epic_complete": "CTXPACK-1800",
-        "catalog_next_open": None,
+        "catalog_epic": "CTXPACK-1800",
+        "catalog_epic_complete": edge.get("next_open") is None,
+        "catalog_next_open": edge.get("next_open"),
     }

@@ -50,13 +50,20 @@ R2 NEVER RAW-READ WHEN pack_context IS AVAILABLE. No cat / head / tail /
    normally, say so once, and never stall waiting for a missing tool.
    Grep/search to LOCATE files; pack_context to READ them.
 
-R3 EDIT MODE NEEDS EXACTLY ONE H_node HASH. To touch a span:
-     query_ast_node {"path": "<file>", "name": "<symbol>"}   -> hash
+R3 EDIT MODE NEEDS EXACTLY ONE H_node HASH, NAMED BY ITS node_id. To touch a
+   span:
+     query_ast_node {"path": "<file>", "name": "<symbol>"}   -> hash + node_id
      pack_context {"path": "<file>", "mode": "edit", "hash": "<H_node>",
-                   "depth": 1}
+                   "node_id": <node_id>, "depth": 1}
+   H_node is structural, so one hash matches every structurally identical site
+   in the file; node_id is the only always-unique selector (content_hash
+   narrows but repeated identical text shares it). Verify the echoed node_id /
+   content_hash / hash_match_count against what you located.
    edit returns verbatim bytes for that subtree only, plus a packed
-   neighborhood. It refuses multi-file requests and whole-file H_nodes. If you
-   want a whole file, you are still comprehending — go back to R1.
+   neighborhood. It refuses multi-file requests, whole-file H_nodes, and an
+   ambiguous hash — a refusal lists candidate spans, so answer it by NARROWING
+   with a node_id, never by retrying the same call. If you want a whole file,
+   you are still comprehending — go back to R1.
 
 R4 THE STATIC SCHEMA PREFIX IS EMITTED ONCE PER SESSION. The first reply
    carries schema_prefix + schema_emitted:true; later replies carry only
@@ -108,10 +115,15 @@ reported, and whether context_loss was false.
 Make this change through the Symbotree edit path, not a whole-file rewrite.
 
 1) pack_context {"paths": [...], "mode": "comprehend"} to locate the span.
-2) query_ast_node to resolve the single H_node hash for that span.
-3) pack_context {"path": ..., "mode": "edit", "hash": "<H_node>", "depth": 1}
-   to fetch verbatim bytes for exactly that subtree.
-4) Propose the edit against that span only. Do not fetch other files verbatim.
+2) query_ast_node to resolve the H_node hash AND the node_id of that span.
+3) pack_context {"path": ..., "mode": "edit", "hash": "<H_node>",
+   "node_id": <node_id>, "depth": 1} to fetch verbatim bytes for exactly that
+   subtree. The hash alone is structural and can match several sites; if the
+   call is refused as ambiguous, narrow it with the node_id of the candidate
+   you located — do not retry it unchanged.
+4) Check the echoed node_id / content_hash / hash_match_count match what you
+   located, then propose the edit against that span only. Do not fetch other
+   files verbatim.
 
 Change: <what to change>
 ```
@@ -145,6 +157,8 @@ Run offline (no GPU, no live private host, no Cloud Run call):
 Invariants to confirm unchanged:
 - pack_context is the ONE CTXPACK tool (comprehend/edit, budget clamp,
   once-per-session prefix).
+- edit mode refuses an ambiguous H_node with candidate spans and echoes
+  node_id / content_hash / hash_match_count on success (CTXPACK-1803).
 - Public Cloud Run autonomy-edge tool list is byte-for-byte unchanged and does
   not contain pack_context.
 - No plaintext tokens anywhere in the repo or the report artifact.
@@ -159,6 +173,7 @@ Invariants to confirm unchanged:
 |---|---|---|
 | `cat src/foo.rs` when the tool is connected | pays full raw tokens; the packing never reaches context | `pack_context` comprehend |
 | `mode: edit` without a hash, or with several paths | the tool refuses by design; a whole-file fetch is not an edit | resolve one H_node first |
+| Retrying an ambiguity refusal unchanged, or trusting a span you did not name | one structural hash matches several sites; the refusal already lists them | re-issue with the `node_id` from `query_ast_node` |
 | Re-sending the schema prefix each call | busts the STREAM-304 prompt-cache prefix and re-pays ~1.9k tokens | cite `schema_ref` |
 | Re-requesting a `clamped: true` reply unchanged | the reply will clamp again | narrow paths / raise `threshold` / use `edit` |
 | Adding `pack_context` to the public edge | widens the public threat model for a tool that needs a mount | leave `autonomy-edge` alone |
