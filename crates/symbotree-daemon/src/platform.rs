@@ -305,6 +305,17 @@ pub const DEFAULT_PACK_THRESHOLD_PERCENTILE: f64 = 80.0;
 /// packed neighborhood when the caller omits `depth`.
 pub const DEFAULT_PACK_EDIT_DEPTH: u32 = 1;
 
+/// CTXPACK-1904: fallback STREAM-302 cutoffs `comprehend` retries with when the
+/// requested threshold reports `context_loss`.
+///
+/// These are exactly the values rule R4b already tells a client to retry with
+/// ("re-pack that path with a lower `threshold` (e.g. 60, then 40)"), so the
+/// daemon now performs the documented remedy instead of charging a round trip
+/// for it. The ladder stops at 40 rather than dropping thresholding altogether,
+/// because the STREAM-304 per-file reduction target has to keep holding — a file
+/// still lossy at 40 is reported as lossy, not silently un-thresholded.
+pub const PACK_THRESHOLD_FALLBACKS: [f64; 2] = [60.0, 40.0];
+
 /// CTXPACK-1801: default response token budget enforced at the single MCP
 /// dispatch point ([`dispatch_tool_with_probes`]) for every tool reply,
 /// including closed-loop / surgery status and `pack_context` itself.
@@ -420,6 +431,74 @@ struct PackFileReport {
     retained_symbols: usize,
     pre_threshold_symbols: usize,
     anchor_count: usize,
+    /// CTXPACK-1904: the cutoff this file was actually packed at, present only
+    /// when it differs from the requested one — so a reply that needed no
+    /// escalation stays byte-for-byte as CTXPACK-1802 measured it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    effective_threshold_percentile: Option<f64>,
+    /// `true` when a lower cutoff cleared a `context_loss` the requested one
+    /// reported.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    context_loss_recovered: Option<bool>,
+}
+
+/// One `comprehend` pass over a single file at one threshold.
+struct PackedFile {
+    language: String,
+    body: String,
+    stream_tokens: usize,
+    context_loss: bool,
+    retained_symbols: usize,
+    pre_threshold_symbols: usize,
+    anchor_count: usize,
+}
+
+/// Pack one file at `threshold`, reporting whether thresholding lost structure.
+fn pack_file_at_threshold(
+    cache: &AstCache,
+    path: &str,
+    raw_source: &str,
+    threshold: f64,
+    tokenizer: &ApproxCl100kTokenizer,
+) -> Result<PackedFile, PlatformError> {
+    let unranked = serialize_cached(cache, path, Some(raw_source), StreamOptions::default())
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    let pre_had_control_flow = unranked.symbols.iter().any(|s| {
+        matches!(
+            s.op,
+            IntentOp::If
+                | IntentOp::Else
+                | IntentOp::Loop
+                | IntentOp::Return
+                | IntentOp::Match
+                | IntentOp::Try
+        )
+    });
+    let pre_had_func = unranked.symbols.iter().any(|s| s.op == IntentOp::Func);
+
+    let ranked = serialize_ranked_cached(
+        cache,
+        path,
+        Some(raw_source),
+        StreamOptions::default(),
+        RankOptions {
+            threshold_percentile: Some(threshold),
+            ..RankOptions::default()
+        },
+    )
+    .map_err(|err| PlatformError::msg(err.to_string()))?;
+
+    let context_loss = detect_context_loss(&ranked, pre_had_control_flow, pre_had_func);
+    let body = secret_guard(&render_compact_stream_body(&ranked));
+    Ok(PackedFile {
+        language: ranked.language.as_str().to_string(),
+        stream_tokens: tokenizer.count(&body),
+        body,
+        context_loss,
+        retained_symbols: ranked.symbols.len(),
+        pre_threshold_symbols: ranked.pre_threshold_count,
+        anchor_count: ranked.anchor_count,
+    })
 }
 
 /// CTXPACK-1801 `pack_context` mode `comprehend`: STREAM-301..304 thresholded
@@ -438,16 +517,13 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
             "pack_context `threshold` must be within 0..=100",
         ));
     }
-    let rank_options = RankOptions {
-        threshold_percentile: Some(threshold),
-        ..RankOptions::default()
-    };
     let tokenizer = ApproxCl100kTokenizer;
 
     let mut files = Vec::with_capacity(paths.len());
     let mut raw_tokens_total = 0usize;
     let mut stream_tokens_total = 0usize;
     let mut context_loss_any = false;
+    let mut escalated_paths = 0usize;
 
     for path in &paths {
         let (_language, raw_source, parsed) = parse_source_file(path)?;
@@ -456,61 +532,63 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
             .upsert_parse(&parsed)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
 
-        let unranked = serialize_cached(
-            &cache,
-            path,
-            Some(raw_source.as_str()),
-            StreamOptions::default(),
-        )
-        .map_err(|err| PlatformError::msg(err.to_string()))?;
-        let pre_had_control_flow = unranked.symbols.iter().any(|s| {
-            matches!(
-                s.op,
-                IntentOp::If
-                    | IntentOp::Else
-                    | IntentOp::Loop
-                    | IntentOp::Return
-                    | IntentOp::Match
-                    | IntentOp::Try
-            )
-        });
-        let pre_had_func = unranked.symbols.iter().any(|s| s.op == IntentOp::Func);
+        // CTXPACK-1904: percentile thresholding is relative, so on a
+        // snippet-sized file the requested cutoff can take the last
+        // control-flow marker with it and report `context_loss`. Rule R4b's
+        // remedy is to re-pack lower, so do exactly that here rather than
+        // spending a client round trip on it.
+        let mut packed =
+            pack_file_at_threshold(&cache, path, raw_source.as_str(), threshold, &tokenizer)?;
+        let mut effective_threshold = threshold;
+        if packed.context_loss {
+            for fallback in PACK_THRESHOLD_FALLBACKS {
+                if fallback >= threshold {
+                    continue;
+                }
+                let retried = pack_file_at_threshold(
+                    &cache,
+                    path,
+                    raw_source.as_str(),
+                    fallback,
+                    &tokenizer,
+                )?;
+                let recovered = !retried.context_loss;
+                packed = retried;
+                effective_threshold = fallback;
+                if recovered {
+                    break;
+                }
+            }
+        }
+        let escalated = effective_threshold != threshold;
+        if escalated {
+            escalated_paths += 1;
+        }
+        context_loss_any = context_loss_any || packed.context_loss;
 
-        let ranked = serialize_ranked_cached(
-            &cache,
-            path,
-            Some(raw_source.as_str()),
-            StreamOptions::default(),
-            rank_options.clone(),
-        )
-        .map_err(|err| PlatformError::msg(err.to_string()))?;
-
-        let context_loss = detect_context_loss(&ranked, pre_had_control_flow, pre_had_func);
-        context_loss_any = context_loss_any || context_loss;
-
-        let body = secret_guard(&render_compact_stream_body(&ranked));
         let raw_tokens = tokenizer.count(&raw_source);
-        let stream_tokens = tokenizer.count(&body);
         let reduction_ratio = if raw_tokens == 0 {
             0.0
         } else {
-            1.0 - (stream_tokens as f64 / raw_tokens as f64)
+            1.0 - (packed.stream_tokens as f64 / raw_tokens as f64)
         };
 
         raw_tokens_total = raw_tokens_total.saturating_add(raw_tokens);
-        stream_tokens_total = stream_tokens_total.saturating_add(stream_tokens);
+        stream_tokens_total = stream_tokens_total.saturating_add(packed.stream_tokens);
 
         files.push(PackFileReport {
             path: path.clone(),
-            language: ranked.language.as_str().to_string(),
-            body,
+            language: packed.language,
+            body: packed.body,
             raw_tokens,
-            stream_tokens,
+            stream_tokens: packed.stream_tokens,
             reduction_ratio,
-            context_loss,
-            retained_symbols: ranked.symbols.len(),
-            pre_threshold_symbols: ranked.pre_threshold_count,
-            anchor_count: ranked.anchor_count,
+            context_loss: packed.context_loss,
+            retained_symbols: packed.retained_symbols,
+            pre_threshold_symbols: packed.pre_threshold_symbols,
+            anchor_count: packed.anchor_count,
+            effective_threshold_percentile: escalated.then_some(effective_threshold),
+            context_loss_recovered: escalated.then_some(!packed.context_loss),
         });
     }
 
@@ -537,6 +615,12 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
         "reduction_ratio": reduction_ratio,
         "context_loss": context_loss_any,
     });
+    // CTXPACK-1904: only announced when it happened, so an unescalated reply is
+    // byte-for-byte what CTXPACK-1802 measured.
+    if escalated_paths > 0 {
+        payload["threshold_escalated_files"] = json!(escalated_paths);
+        payload["threshold_fallbacks"] = json!(PACK_THRESHOLD_FALLBACKS);
+    }
     if schema_emitted {
         payload["schema_prefix"] = json!(STATIC_STREAM_SCHEMA_PREFIX);
     }
@@ -2792,11 +2876,11 @@ mod pack_context_tests {
     /// with the language the extension implies.
     ///
     /// The PARSER-101 corpus fixtures are snippet-sized, and at the default
-    /// 80th-percentile cutoff a snippet of *any* language loses its last
-    /// control-flow marker and reports `context_loss: true` — which is exactly
-    /// what rule R4b tells a client to answer with a lower `threshold`. Both
-    /// halves of that are asserted here so the behavior is documented rather
-    /// than discovered.
+    /// 80th-percentile cutoff a snippet of *any* language used to lose its last
+    /// control-flow marker and report `context_loss: true`. CTXPACK-1904 makes
+    /// the daemon apply rule R4b's own remedy, so those files now come back
+    /// recovered at a lower cutoff — asserted here for TypeScript and for the
+    /// JavaScript control, since the artifact was never TS-specific.
     #[test]
     fn comprehend_packs_the_whole_typescript_corpus_and_honours_r4b() {
         let root = workspace_root();
@@ -2881,8 +2965,18 @@ mod pack_context_tests {
             "TSX props interface dropped by thresholding: {tsx_props}"
         );
 
-        // R4b: the snippet-scale context_loss is a threshold artifact shared by
-        // every language, and a lower cutoff clears it.
+        // CTXPACK-1904: the snippet-scale threshold artifact is now recovered by
+        // the daemon, so the corpus comes back with no context loss at all.
+        assert_eq!(
+            value["context_loss"], false,
+            "snippet context loss must be recovered, not reported: {value}"
+        );
+        assert!(
+            value["threshold_escalated_files"].as_u64().unwrap_or(0) > 0,
+            "some corpus snippets should have needed a lower cutoff: {value}"
+        );
+
+        // Asking for the lower cutoff explicitly is still honoured.
         let mut relaxed = base_request(
             paths.clone(),
             "comprehend",
@@ -2891,14 +2985,12 @@ mod pack_context_tests {
         );
         relaxed.threshold = Some(40.0);
         let relaxed = pack_context(relaxed).expect("re-pack at a lower threshold");
-        assert_eq!(
-            relaxed["context_loss"], false,
-            "R4b remedy must clear snippet-scale context loss: {relaxed}"
-        );
+        assert_eq!(relaxed["context_loss"], false, "{relaxed}");
         assert!(relaxed["reduction_ratio"].as_f64().unwrap() >= 0.75);
 
-        // Control: a JavaScript snippet of the same size behaves identically,
-        // so this is not a TypeScript regression.
+        // Control: JavaScript snippets of the same size behaved identically
+        // before the fix and recover identically after it, so neither the
+        // artifact nor its remedy is TypeScript-specific.
         let js_snippets: Vec<String> = ["01_greet.js", "05_async.js"]
             .iter()
             .map(|name| {
@@ -2916,8 +3008,112 @@ mod pack_context_tests {
         ))
         .expect("pack_context comprehend over JS snippets");
         assert_eq!(
-            js["context_loss"], true,
-            "control: JS snippets trip the same threshold artifact: {js}"
+            js["context_loss"], false,
+            "control: JS snippets recover the same way: {js}"
+        );
+        for file in js["files"].as_array().unwrap() {
+            assert_eq!(file["context_loss_recovered"], true, "file={file}");
+            assert!(file["reduction_ratio"].as_f64().unwrap() >= 0.75);
+        }
+    }
+
+    /// CTXPACK-1904: percentile thresholding is relative, so on a snippet the
+    /// requested cutoff can take the last control-flow marker with it. The
+    /// daemon now applies rule R4b's documented remedy itself — and says so —
+    /// instead of charging the client a round trip.
+    #[test]
+    fn comprehend_recovers_snippet_context_loss_at_a_lower_cutoff() {
+        let root = workspace_root();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+
+        // A snippet that reported `context_loss: true` at the default cutoff.
+        let snippet = root
+            .join("samples/hello/corpus/typescript/01_greet.ts")
+            .to_string_lossy()
+            .into_owned();
+        let packed = pack_context(base_request(
+            vec![snippet.clone()],
+            "comprehend",
+            &cache,
+            "test-session-1904-snippet",
+        ))
+        .expect("comprehend on a snippet");
+
+        let file = &packed["files"][0];
+        assert_eq!(packed["context_loss"], false, "packed={packed}");
+        assert_eq!(file["context_loss"], false);
+        // The escalation is announced, with the cutoff actually used.
+        assert_eq!(file["context_loss_recovered"], true);
+        let effective = file["effective_threshold_percentile"].as_f64().unwrap();
+        assert!(
+            PACK_THRESHOLD_FALLBACKS.contains(&effective),
+            "effective cutoff {effective} is not one of the documented fallbacks"
+        );
+        assert!(effective < DEFAULT_PACK_THRESHOLD_PERCENTILE);
+        // The requested cutoff is still reported, so the reply is auditable.
+        assert_eq!(
+            packed["threshold_percentile"].as_f64().unwrap(),
+            DEFAULT_PACK_THRESHOLD_PERCENTILE
+        );
+        assert_eq!(packed["threshold_escalated_files"], 1);
+        assert_eq!(
+            packed["threshold_fallbacks"],
+            json!(PACK_THRESHOLD_FALLBACKS)
+        );
+        // Recovering context must not cost the STREAM-304 per-file target, and
+        // the recovered stream must actually carry the structure that was lost.
+        assert!(
+            file["reduction_ratio"].as_f64().unwrap() >= 0.75,
+            "recovery dropped below the per-file target: {file}"
+        );
+        let body = file["body"].as_str().unwrap();
+        assert!(
+            body.contains("return"),
+            "the recovered stream must carry the control flow: {body}"
+        );
+
+        // A file that does not need escalation is untouched: no extra fields, so
+        // the replies CTXPACK-1802 measured stay byte-for-byte the same.
+        let enterprise = root
+            .join("samples/benchmark/r00_payments_ledger/main.cpp")
+            .to_string_lossy()
+            .into_owned();
+        let unescalated = pack_context(base_request(
+            vec![enterprise],
+            "comprehend",
+            &cache,
+            "test-session-1904-enterprise",
+        ))
+        .expect("comprehend on an enterprise fixture");
+        let file = &unescalated["files"][0];
+        assert_eq!(file["context_loss"], false);
+        assert!(
+            file.get("effective_threshold_percentile").is_none()
+                && file.get("context_loss_recovered").is_none(),
+            "an unescalated file must not grow the reply: {file}"
+        );
+        assert!(
+            unescalated.get("threshold_escalated_files").is_none()
+                && unescalated.get("threshold_fallbacks").is_none(),
+            "an unescalated reply must not grow: {unescalated}"
+        );
+
+        // The ladder is exactly what rule R4b tells a client to try, so the
+        // shipped guidance and the shipped behavior cannot drift apart.
+        assert_eq!(PACK_THRESHOLD_FALLBACKS, [60.0, 40.0]);
+        // An explicitly low request is never escalated upward.
+        let mut already_low = base_request(
+            vec![snippet],
+            "comprehend",
+            &cache,
+            "test-session-1904-already-low",
+        );
+        already_low.threshold = Some(40.0);
+        let already_low = pack_context(already_low).expect("comprehend at an explicit 40");
+        assert!(
+            already_low.get("threshold_escalated_files").is_none(),
+            "a request already at the floor must not escalate: {already_low}"
         );
     }
 

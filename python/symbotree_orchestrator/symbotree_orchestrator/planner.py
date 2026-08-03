@@ -359,6 +359,15 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Assert the property, not the constant: tokenize both replies for the largest first-party file and require them under DEFAULT_RESPONSE_BUDGET_TOKENS, and keep small-file replies complete with truncation flags off",
         "Extend the async LangGraph pack_context_validate dispatch_and_budget_clamp chunk with the bounded-reply contract (no live daemon required)",
     ],
+    "CTXPACK-1904": [
+        "Fix the default STREAM-302 cutoff reporting context_loss on snippet-sized files: a percentile cutoff removes a proportion of the stream, so on a snippet it takes the last control-flow marker with it",
+        "Apply rule R4b's own remedy in pack_context (re-pack at 60, then 40) instead of charging the client a round trip; skip fallbacks at or above the requested cutoff so an explicit low request is never escalated upward",
+        "Stop the ladder at 40 rather than dropping thresholding, so the STREAM-304 per-file target keeps holding and a file still lossy at 40 is reported as lossy",
+        "Keep the reply auditable: threshold_percentile stays the REQUESTED cutoff, with effective_threshold_percentile / context_loss_recovered / threshold_escalated_files reporting the escalation",
+        "Emit the new fields ONLY when an escalation happened, so an unescalated reply stays byte-for-byte what the CTXPACK-1802 harness measured and the committed report is unchanged",
+        "Do NOT change STREAM-301..304 ranking or tokenizer math, the tool schema, or the agent rules — R4b still describes the semantics and the beyond-40 fallback",
+        "Assert the whole contract in one test: recovery, the effective cutoff among the documented fallbacks, the recovered control flow, the per-file target, no extra fields on an enterprise fixture, and no escalation when already at the floor",
+    ],
 }
 
 

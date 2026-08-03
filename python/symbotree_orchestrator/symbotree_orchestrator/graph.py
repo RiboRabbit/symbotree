@@ -324,13 +324,14 @@ RC3_CUT_TICKETS = {"SELFOPT-1706"}
 #: Tickets whose apply-mode execution should fan CTXPACK-1801 pack_context
 #: tool contract / dispatch-clamp / secret-hygiene / edge-invariant checks,
 #: plus the CTXPACK-1803 edit-mode-resolution contract, the CTXPACK-1901
-#: TypeScript/TSX language-coverage contract, and the CTXPACK-1903 bounded-reply
-#: contract.
+#: TypeScript/TSX language-coverage contract, and the CTXPACK-1903/1904
+#: bounded-reply and threshold-escalation contracts.
 PACK_CONTEXT_TICKETS = {
     "CTXPACK-1801",
     "CTXPACK-1803",
     "CTXPACK-1901",
     "CTXPACK-1903",
+    "CTXPACK-1904",
 }
 
 #: Tickets whose apply-mode execution should fan CTXPACK-1802 Cursor
