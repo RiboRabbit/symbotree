@@ -34,12 +34,18 @@
 //!
 //! AUTONOMY-1504 adds durable self-heal queue tools
 //! (`list_heal_queue` / `ingest_heal_queue`).
+//!
+//! CTXPACK-1802 adds the offline [`session_accounting`] harness, which
+//! measures session-level token totals for a packed run against a raw-read
+//! baseline over the documented benchmark task list. It is a measurement
+//! surface only: no socket, no network, no GPU.
 
 pub mod allowlist;
 pub mod auth;
 pub mod mcp;
 pub mod platform;
 pub mod server;
+pub mod session_accounting;
 
 pub use allowlist::{
     ToolAllowlist, ALL_PRESET, AUTONOMY_EDGE_PRESET, AUTONOMY_EDGE_TOOLS, AUTONOMY_PRESET,
@@ -63,5 +69,9 @@ pub use platform::{
 pub use server::{
     default_socket_path, listen_spec_from_port, listen_spec_from_port_env, parse_listen_addr,
     serve_unix, DaemonConfig, DaemonState,
+};
+pub use session_accounting::{
+    run_session_accounting, session_tasks, SessionAccountingOptions, SessionAccountingReport,
+    SessionTask, SessionTaskReport, SessionTotals, SESSION_REDUCTION_TARGET,
 };
 pub use symbotree_instrument::ProbeManager;

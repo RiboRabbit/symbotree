@@ -9,6 +9,11 @@ description = "Agentic MCP/JSON-RPC daemon (CLI-1102 / symbotreed)"
 name = "symbotreed"
 path = "src/main.rs"
 
+# CTXPACK-1802 offline measurement harness (no socket, no network, no GPU).
+[[bin]]
+name = "symbotree-session-accounting"
+path = "src/bin/session_accounting.rs"
+
 [dependencies]
 anyhow = { workspace = true }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "macros"] }

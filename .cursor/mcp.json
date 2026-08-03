@@ -1,5 +1,13 @@
 {
   "mcpServers": {
+    "symbotree-local": {
+      "command": "python3",
+      "args": [
+        "${workspaceFolder}/scripts/cursor_local_mcp.py",
+        "--workspace",
+        "${workspaceFolder}"
+      ]
+    },
     "symbotree-cloud-run": {
       "command": "python3",
       "args": [
