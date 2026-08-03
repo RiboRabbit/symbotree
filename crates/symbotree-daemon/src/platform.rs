@@ -27,6 +27,11 @@
 //! bytes, both reusing STREAM-301..304 + CACHE-201..204) and a response
 //! budget clamp applied at [`dispatch_tool_with_probes`] — the single MCP
 //! dispatch point — for **every** tool reply, not only `pack_context`.
+//!
+//! CTXPACK-1803 makes `edit`-mode resolution honest: a structural H_node can
+//! match several sites in one file, so the target is narrowed by the optional
+//! `node_id` / `content_hash` disambiguators and an ambiguous request is
+//! refused with its candidate spans instead of resolved to the first match.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -37,7 +42,7 @@ use symbotree_bootstrap::{
     default_queue_path, load_heal_queue, load_promote_status, run_closed_loop,
     run_heal_queue_ingest, ClosedLoopOptions, HealClass, HealIngestPaths, HealQueueOptions,
 };
-use symbotree_cache::{AstCache, HashMode};
+use symbotree_cache::{AstCache, CachedNode, HashMode};
 use symbotree_core::{mask_source, Language, NodeHash, SurgeryIntent, SurgeryOp};
 use symbotree_decoder::{
     decode_with_rollback, find_named_subtree, inject_usdt_nops_for_jit_source, is_jit_language,
@@ -360,6 +365,18 @@ pub struct PackContextRequest {
     pub path: Option<String>,
     #[serde(default)]
     pub hash: Option<String>,
+    /// CTXPACK-1803 `edit`-mode disambiguator: the `node_id` reported by
+    /// `query_ast_node` for the span the caller actually located. H_node is a
+    /// structural hash, so one hash legitimately matches several sites in a
+    /// file; `node_id` is the only always-unique selector among them.
+    #[serde(default)]
+    pub node_id: Option<u64>,
+    /// CTXPACK-1803 `edit`-mode disambiguator: CACHE-202 content hash, which
+    /// narrows structurally identical sites that differ in token text. It is
+    /// not guaranteed unique (identical text repeated in a file shares it),
+    /// so it may be combined with `node_id`.
+    #[serde(default)]
+    pub content_hash: Option<String>,
     #[serde(default = "default_pack_mode")]
     pub mode: String,
     #[serde(default)]
@@ -526,10 +543,108 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
     Ok(payload)
 }
 
+/// CTXPACK-1803: how many ambiguous `edit`-mode candidates an ambiguity
+/// refusal enumerates before it summarizes the remainder as a count. A hash
+/// shared by hundreds of trivial sites must not turn the refusal itself into
+/// an oversized payload; the first few candidates are always enough to
+/// re-issue the call with a `node_id`.
+const MAX_EDIT_CANDIDATES_REPORTED: usize = 20;
+
+/// Render `edit`-mode candidates for an ambiguity refusal: the fields a caller
+/// needs to pick one (`node_id` is the always-unique selector) plus the
+/// `content_hash` that often narrows the set on its own.
+fn render_edit_candidates(candidates: &[CachedNode]) -> String {
+    let listed: Vec<Value> = candidates
+        .iter()
+        .take(MAX_EDIT_CANDIDATES_REPORTED)
+        .map(|node| {
+            json!({
+                "node_id": node.node_id,
+                "kind": node.kind,
+                "start_byte": node.start_byte,
+                "end_byte": node.end_byte,
+                "content_hash": node.content_hash.0,
+            })
+        })
+        .collect();
+    let mut rendered = serde_json::to_string(&listed).unwrap_or_else(|_| "[]".to_string());
+    if candidates.len() > listed.len() {
+        let omitted = candidates.len() - listed.len();
+        rendered.push_str(&format!(" (+{omitted} more)"));
+    }
+    rendered
+}
+
+/// Resolve the single `edit`-mode target for `hash` on `path` (CTXPACK-1803).
+///
+/// H_node is a **structural** hash (CACHE-201/202 deliberately exclude token
+/// text), so one hash routinely matches several sites in one file. Every match
+/// is enumerated via [`AstCache::nodes_by_hash`] — the same enumeration
+/// `query_ast_node` reports — and narrowed by the optional `node_id` /
+/// `content_hash` disambiguators. An ambiguous request is **refused** with its
+/// candidate spans rather than silently resolved to the first row, so a reply
+/// can never carry bytes for a node the caller did not name.
+fn resolve_edit_target(
+    cache: &AstCache,
+    path: &str,
+    hash: &str,
+    req: &PackContextRequest,
+) -> Result<(CachedNode, usize), PlatformError> {
+    let matches = cache
+        .nodes_by_hash(path, &NodeHash(hash.to_string()))
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    let hash_match_count = matches.len();
+    if matches.is_empty() {
+        return Err(PlatformError::msg(format!(
+            "no cached H_node matches hash `{hash}` in {path}"
+        )));
+    }
+
+    let wanted_content_hash = req
+        .content_hash
+        .as_deref()
+        .map(str::trim)
+        .filter(|h| !h.is_empty());
+    let filtered: Vec<CachedNode> = matches
+        .iter()
+        .filter(|node| req.node_id.is_none_or(|wanted| node.node_id == wanted))
+        .filter(|node| wanted_content_hash.is_none_or(|wanted| node.content_hash.0 == wanted))
+        .cloned()
+        .collect();
+
+    match filtered.len() {
+        1 => Ok((
+            filtered.into_iter().next().expect("exactly one candidate"),
+            hash_match_count,
+        )),
+        0 => Err(PlatformError::msg(format!(
+            "no cached H_node matches hash `{hash}` in {path} under the requested \
+             disambiguators (node_id={node_id:?}, content_hash={content_hash:?}); \
+             {hash_match_count} node(s) share that hash: {candidates}",
+            node_id = req.node_id,
+            content_hash = wanted_content_hash,
+            candidates = render_edit_candidates(&matches),
+        ))),
+        remaining => Err(PlatformError::msg(format!(
+            "pack_context edit mode refuses an ambiguous H_node: hash `{hash}` matches \
+             {remaining} cached node(s) in {path} (H_node is structural, so identical \
+             structure shares a hash). Re-issue with `node_id` (from query_ast_node) \
+             naming exactly one candidate — narrow the request, do not retry it: \
+             {candidates}",
+            candidates = render_edit_candidates(&filtered),
+        ))),
+    }
+}
+
 /// CTXPACK-1801 `pack_context` mode `edit`: requires exactly one H_node
 /// `hash` on exactly one `path` and returns verbatim (masked) bytes for that
 /// subtree only — from the CACHE-201 cached span — plus a packed
 /// neighborhood stream. Refuses multi-file requests and whole-file dumps.
+///
+/// CTXPACK-1803: the `hash` selects a **set** of structurally identical nodes;
+/// `node_id` / `content_hash` narrow it, an ambiguous set is refused with its
+/// candidates, and the reply echoes `node_id` / `content_hash` /
+/// `hash_match_count` so a caller can verify it got the span it asked for.
 fn pack_context_edit(req: &PackContextRequest) -> Result<Value, PlatformError> {
     let paths = resolve_pack_paths(req);
     if paths.len() != 1 {
@@ -554,13 +669,7 @@ fn pack_context_edit(req: &PackContextRequest) -> Result<Value, PlatformError> {
         .upsert_parse(&parsed)
         .map_err(|err| PlatformError::msg(err.to_string()))?;
 
-    let target_hash = NodeHash(hash.to_string());
-    let hit = cache
-        .node_by_hash(path, &target_hash)
-        .map_err(|err| PlatformError::msg(err.to_string()))?
-        .ok_or_else(|| {
-            PlatformError::msg(format!("no cached H_node matches hash `{hash}` in {path}"))
-        })?;
+    let (hit, hash_match_count) = resolve_edit_target(&cache, path, hash, req)?;
 
     let root_hash = cache
         .root_hash(path)
@@ -623,6 +732,11 @@ fn pack_context_edit(req: &PackContextRequest) -> Result<Value, PlatformError> {
         "mode": "edit",
         "path": path,
         "hash": hash,
+        // CTXPACK-1803: echo the resolved identity so a client can prove the
+        // reply is the span it asked for, plus how many nodes shared the hash.
+        "node_id": hit.node_id,
+        "content_hash": hit.content_hash.0,
+        "hash_match_count": hash_match_count,
         "node_kind": hit.kind,
         "start_byte": hit.start_byte,
         "end_byte": hit.end_byte,
@@ -1790,6 +1904,8 @@ mod pack_context_tests {
             paths,
             path: None,
             hash: None,
+            node_id: None,
+            content_hash: None,
             mode: mode.to_string(),
             threshold: None,
             depth: None,
@@ -1799,6 +1915,45 @@ mod pack_context_tests {
         }
     }
 
+    /// One `edit`-mode request, optionally carrying the CTXPACK-1803
+    /// disambiguators.
+    fn edit_request(
+        path: &str,
+        hash: &str,
+        node_id: Option<u64>,
+        content_hash: Option<&str>,
+        depth: Option<u32>,
+        cache: &Path,
+        session: &str,
+    ) -> PackContextRequest {
+        PackContextRequest {
+            paths: vec![path.to_string()],
+            path: None,
+            hash: Some(hash.to_string()),
+            node_id,
+            content_hash: content_hash.map(str::to_string),
+            mode: "edit".into(),
+            threshold: None,
+            depth,
+            budget_tokens: None,
+            session_id: Some(session.to_string()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+        }
+    }
+
+    /// Every cached node for `path`, with the CACHE-202 `content_hash` each
+    /// row carries (the shape `query_ast_node` reports to a client).
+    fn all_cached_nodes(cache: &AstCache, path: &str) -> Vec<CachedNode> {
+        let root_id = cache
+            .node_hashes(path)
+            .unwrap()
+            .into_iter()
+            .map(|(id, _, _)| id)
+            .min()
+            .expect("cached nodes for the fixture");
+        cache.subtree(path, root_id).unwrap()
+    }
+
     /// Smallest cached node whose *masked* text span still contains a
     /// `#CRED_` token — i.e. the innermost subtree spanning a masked
     /// credential, regardless of grammar-specific node kind names.
@@ -1806,8 +1961,8 @@ mod pack_context_tests {
         cache: &AstCache,
         path: &str,
         masked_text: &str,
-    ) -> (String, usize, usize) {
-        let mut best: Option<(String, usize, usize)> = None;
+    ) -> (u64, String, usize, usize) {
+        let mut best: Option<(u64, String, usize, usize)> = None;
         for (node_id, _kind, _hash) in cache.node_hashes(path).unwrap() {
             let Some(node) = cache
                 .subtree(path, node_id)
@@ -1825,17 +1980,26 @@ mod pack_context_tests {
             }
             let width = node.end_byte - node.start_byte;
             let better = match &best {
-                Some((_, s, e)) => width < (e - s),
+                Some((_, _, s, e)) => width < (e - s),
                 None => true,
             };
             if better {
-                best = Some((node.hash.0.clone(), node.start_byte, node.end_byte));
+                best = Some((
+                    node.node_id,
+                    node.hash.0.clone(),
+                    node.start_byte,
+                    node.end_byte,
+                ));
             }
         }
         best.expect("expected some cached node spanning the masked credential")
     }
 
-    fn first_node_by_kind(cache: &AstCache, path: &str, kind_name: &str) -> (String, usize, usize) {
+    fn first_node_by_kind(
+        cache: &AstCache,
+        path: &str,
+        kind_name: &str,
+    ) -> (u64, String, usize, usize) {
         let node_id = cache
             .node_hashes(path)
             .unwrap()
@@ -1849,7 +2013,7 @@ mod pack_context_tests {
             .into_iter()
             .find(|n| n.node_id == node_id)
             .expect("node present in its own subtree");
-        (node.hash.0, node.start_byte, node.end_byte)
+        (node.node_id, node.hash.0, node.start_byte, node.end_byte)
     }
 
     #[test]
@@ -1939,29 +2103,32 @@ mod pack_context_tests {
         let cache_path = cache_dir.path().join("cache.db");
 
         let (_language, _raw2, parsed) = parse_source_file(&path).unwrap();
-        let (hash, start, end, root_hash) = {
+        let (node_id, hash, start, end, root_hash) = {
             let mut cache = open_cache(Some(cache_path.to_str().unwrap())).unwrap();
             cache.upsert_parse(&parsed).unwrap();
-            let (hash, start, end) = first_node_by_kind(&cache, &path, "function_definition");
+            let (node_id, hash, start, end) =
+                first_node_by_kind(&cache, &path, "function_definition");
             let root_hash = cache.root_hash(&path).unwrap().unwrap().0;
-            (hash, start, end, root_hash)
+            (node_id, hash, start, end, root_hash)
         };
 
-        let edit = pack_context(PackContextRequest {
-            paths: vec![path.clone()],
-            path: None,
-            hash: Some(hash),
-            mode: "edit".into(),
-            threshold: None,
-            depth: Some(1),
-            budget_tokens: None,
-            session_id: Some("test-session-edit-exact".into()),
-            cache: Some(cache_path.to_string_lossy().into_owned()),
-        })
+        // The fixture repeats structurally identical functions, so the located
+        // span is named by its `node_id` (CTXPACK-1803) rather than left to
+        // first-match resolution.
+        let edit = pack_context(edit_request(
+            &path,
+            &hash,
+            Some(node_id),
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-edit-exact",
+        ))
         .expect("pack_context edit on a function_definition subtree");
 
         assert_eq!(edit["ok"], true);
         assert_eq!(edit["context_loss"], false);
+        assert_eq!(edit["node_id"].as_u64().unwrap(), node_id);
         assert_eq!(edit["start_byte"].as_u64().unwrap() as usize, start);
         assert_eq!(edit["end_byte"].as_u64().unwrap() as usize, end);
         let bytes = edit["bytes"].as_str().unwrap();
@@ -1972,17 +2139,15 @@ mod pack_context_tests {
             "picked span should be a subtree, not the whole file"
         );
 
-        let whole_file = pack_context(PackContextRequest {
-            paths: vec![path],
-            path: None,
-            hash: Some(root_hash),
-            mode: "edit".into(),
-            threshold: None,
-            depth: None,
-            budget_tokens: None,
-            session_id: Some("test-session-edit-whole-file".into()),
-            cache: Some(cache_path.to_string_lossy().into_owned()),
-        });
+        let whole_file = pack_context(edit_request(
+            &path,
+            &root_hash,
+            None,
+            None,
+            None,
+            &cache_path,
+            "test-session-edit-whole-file",
+        ));
         assert!(
             whole_file.is_err(),
             "edit mode must refuse a whole-file H_node: {whole_file:?}"
@@ -2007,6 +2172,8 @@ mod pack_context_tests {
             paths: vec![a.clone(), b],
             path: None,
             hash: Some("deadbeef".into()),
+            node_id: None,
+            content_hash: None,
             mode: "edit".into(),
             threshold: None,
             depth: None,
@@ -2020,6 +2187,8 @@ mod pack_context_tests {
             paths: vec![a],
             path: None,
             hash: None,
+            node_id: None,
+            content_hash: None,
             mode: "edit".into(),
             threshold: None,
             depth: None,
@@ -2053,23 +2222,21 @@ mod pack_context_tests {
             masked_text.contains("#CRED_"),
             "fixture must actually get masked: {masked_text}"
         );
-        let (hash, _start, _end) = {
+        let (node_id, hash, _start, _end) = {
             let mut cache = open_cache(Some(cache_path.to_str().unwrap())).unwrap();
             cache.upsert_parse(&parsed).unwrap();
             find_smallest_node_containing_mask(&cache, &path, &masked_text)
         };
 
-        let edit = pack_context(PackContextRequest {
-            paths: vec![path],
-            path: None,
-            hash: Some(hash),
-            mode: "edit".into(),
-            threshold: None,
-            depth: Some(2),
-            budget_tokens: None,
-            session_id: Some("test-session-secret-edit".into()),
-            cache: Some(cache_path.to_string_lossy().into_owned()),
-        })
+        let edit = pack_context(edit_request(
+            &path,
+            &hash,
+            Some(node_id),
+            None,
+            Some(2),
+            &cache_path,
+            "test-session-secret-edit",
+        ))
         .expect("pack_context edit on the masked credential span");
 
         let payload = edit.to_string();
@@ -2078,6 +2245,378 @@ mod pack_context_tests {
             "plaintext credential leaked into pack_context edit payload: {payload}"
         );
         assert!(edit["bytes"].as_str().unwrap().contains("#CRED_"));
+    }
+
+    /// CTXPACK-1803 fixture: repeated structure inside one file.
+    ///
+    /// `alpha` / `beta` / `gamma` share one H_node and differ in token text, so
+    /// `content_hash` separates them; the repeated `total = value + 1`
+    /// statements share both hashes, so only `node_id` separates *those*;
+    /// `delta` is structurally unique (the back-compat single-match path); and
+    /// the two identical credential assignments repeat one masked structure so
+    /// masking can be checked on the disambiguated path.
+    const REPEATED_STRUCTURE_FIXTURE: &str = concat!(
+        "def alpha(value):\n    total = value + 1\n    total = value + 1\n    return total\n\n",
+        "def beta(value):\n    total = value + 1\n    total = value + 1\n    return total\n\n",
+        "def gamma(other):\n    total = other + 1\n    total = other + 1\n    return total\n\n",
+        "def delta(value):\n    if value > 0:\n        return value\n    return 0\n\n",
+        "aws_secret_access_key = \"AKIAIOSFODNN7EXAMPLE\"\n",
+        "aws_secret_access_key = \"AKIAIOSFODNN7EXAMPLE\"\n",
+    );
+
+    #[test]
+    fn edit_mode_refuses_ambiguous_h_nodes_and_resolves_them_by_node_id() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("repeated.py");
+        std::fs::write(&file, REPEATED_STRUCTURE_FIXTURE).unwrap();
+        let other = dir.path().join("repeated_other.py");
+        std::fs::write(&other, REPEATED_STRUCTURE_FIXTURE).unwrap();
+        let path = file.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache_path = cache_dir.path().join("cache.db");
+
+        let (_language, raw_source, parsed) = parse_source_file(&path).unwrap();
+        let masked_text = mask_source(&raw_source).text;
+        let (nodes, root_hash) = {
+            let mut cache = open_cache(Some(cache_path.to_str().unwrap())).unwrap();
+            cache.upsert_parse(&parsed).unwrap();
+            let nodes = all_cached_nodes(&cache, &path);
+            let root_hash = cache.root_hash(&path).unwrap().unwrap().0;
+            (nodes, root_hash)
+        };
+        let named_fn = |name: &str| -> CachedNode {
+            nodes
+                .iter()
+                .find(|node| {
+                    node.kind == "function_definition"
+                        && masked_text[node.start_byte..node.end_byte]
+                            .starts_with(&format!("def {name}"))
+                })
+                .cloned()
+                .unwrap_or_else(|| panic!("fixture function `{name}` cached"))
+        };
+        let alpha = named_fn("alpha");
+        let beta = named_fn("beta");
+        let gamma = named_fn("gamma");
+        let delta = named_fn("delta");
+
+        // The premise of the bug: one structural hash, several sites.
+        // CACHE-201/202 semantics are correct here and stay untouched.
+        assert_eq!(alpha.hash, beta.hash);
+        assert_eq!(alpha.hash, gamma.hash);
+        assert_ne!(alpha.content_hash, beta.content_hash);
+        assert_ne!(alpha.hash, delta.hash);
+
+        // The repeated statements share the content hash too, so `node_id` is
+        // the only always-unique selector.
+        let repeated_statements: Vec<CachedNode> = nodes
+            .iter()
+            .filter(|node| {
+                node.kind == "assignment"
+                    && masked_text[node.start_byte..node.end_byte] == *"total = value + 1"
+            })
+            .cloned()
+            .collect();
+        assert!(
+            repeated_statements.len() >= 2,
+            "fixture repeats an identical statement"
+        );
+        assert!(
+            repeated_statements
+                .windows(2)
+                .all(|pair| pair[0].hash == pair[1].hash
+                    && pair[0].content_hash == pair[1].content_hash),
+            "identical text must share both hashes: {repeated_statements:?}"
+        );
+
+        // 1. Ambiguous hash, no disambiguator: refused, with candidates.
+        let ambiguous = pack_context(edit_request(
+            &path,
+            &alpha.hash.0,
+            None,
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-1803-ambiguous",
+        ));
+        let message = match ambiguous {
+            Err(PlatformError::Message(message)) => message,
+            other => panic!("ambiguous hash must be refused, got {other:?}"),
+        };
+        assert!(message.contains("ambiguous"), "message={message}");
+        assert!(message.contains("node_id"), "message={message}");
+        for candidate in [&alpha, &beta, &gamma] {
+            assert!(
+                message.contains(&candidate.node_id.to_string())
+                    && message.contains(&candidate.start_byte.to_string())
+                    && message.contains(candidate.content_hash.as_str()),
+                "refusal must name candidate {}: {message}",
+                candidate.node_id
+            );
+        }
+        assert!(
+            !message.contains("return total"),
+            "a refusal must never carry bytes: {message}"
+        );
+
+        // 2. `node_id` names exactly one span, byte-exact, with echoed identity.
+        for expected in [&alpha, &beta] {
+            let edit = pack_context(edit_request(
+                &path,
+                &expected.hash.0,
+                Some(expected.node_id),
+                None,
+                Some(1),
+                &cache_path,
+                &format!("test-session-1803-node-{}", expected.node_id),
+            ))
+            .expect("node_id disambiguates the edit target");
+            assert_eq!(edit["node_id"].as_u64().unwrap(), expected.node_id);
+            assert_eq!(edit["content_hash"], expected.content_hash.0);
+            assert_eq!(edit["hash_match_count"], 3);
+            assert_eq!(
+                edit["start_byte"].as_u64().unwrap() as usize,
+                expected.start_byte
+            );
+            assert_eq!(
+                edit["bytes"].as_str().unwrap(),
+                &raw_source[expected.start_byte..expected.end_byte],
+                "edit mode must stay byte-exact for the named node"
+            );
+        }
+
+        // 3. A content_hash unique among the matches also resolves.
+        let by_content = pack_context(edit_request(
+            &path,
+            &gamma.hash.0,
+            None,
+            Some(gamma.content_hash.as_str()),
+            Some(1),
+            &cache_path,
+            "test-session-1803-content-hash",
+        ))
+        .expect("a unique content_hash narrows the match set");
+        assert_eq!(by_content["node_id"].as_u64().unwrap(), gamma.node_id);
+        assert_eq!(
+            by_content["bytes"].as_str().unwrap(),
+            &raw_source[gamma.start_byte..gamma.end_byte]
+        );
+
+        // 4. A content_hash shared by several sites narrows but does not
+        //    resolve; only node_id closes it.
+        let shared = &repeated_statements[0];
+        let still_ambiguous = pack_context(edit_request(
+            &path,
+            &shared.hash.0,
+            None,
+            Some(shared.content_hash.as_str()),
+            Some(1),
+            &cache_path,
+            "test-session-1803-shared-content-hash",
+        ));
+        assert!(
+            still_ambiguous.is_err(),
+            "a shared content_hash must not silently pick one: {still_ambiguous:?}"
+        );
+        let closed = pack_context(edit_request(
+            &path,
+            &shared.hash.0,
+            Some(shared.node_id),
+            Some(shared.content_hash.as_str()),
+            Some(1),
+            &cache_path,
+            "test-session-1803-shared-closed",
+        ))
+        .expect("node_id closes a shared content_hash");
+        assert_eq!(closed["node_id"].as_u64().unwrap(), shared.node_id);
+        assert_eq!(
+            closed["bytes"].as_str().unwrap(),
+            &raw_source[shared.start_byte..shared.end_byte]
+        );
+
+        // 5. Disambiguators that match nothing are an error, not a fallback.
+        let unmatched = pack_context(edit_request(
+            &path,
+            &alpha.hash.0,
+            Some(delta.node_id),
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-1803-unmatched",
+        ));
+        assert!(
+            unmatched.is_err(),
+            "node_id outside the match set must not fall back: {unmatched:?}"
+        );
+
+        // 6. Back-compat: a hash matching exactly one node behaves as before,
+        //    with or without the (redundant) node_id.
+        let unique_bare = pack_context(edit_request(
+            &path,
+            &delta.hash.0,
+            None,
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-1803-unique-bare",
+        ))
+        .expect("a unique hash still resolves without disambiguators");
+        let unique_named = pack_context(edit_request(
+            &path,
+            &delta.hash.0,
+            Some(delta.node_id),
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-1803-unique-named",
+        ))
+        .expect("a unique hash also accepts a redundant node_id");
+        assert_eq!(
+            unique_bare, unique_named,
+            "naming the only match must not change the reply"
+        );
+        assert_eq!(unique_bare["hash_match_count"], 1);
+        assert_eq!(
+            unique_bare["bytes"].as_str().unwrap(),
+            &raw_source[delta.start_byte..delta.end_byte]
+        );
+
+        // 7. The whole-file and multi-file refusals are unchanged.
+        let whole_file = pack_context(edit_request(
+            &path,
+            &root_hash,
+            None,
+            None,
+            None,
+            &cache_path,
+            "test-session-1803-whole-file",
+        ));
+        assert!(
+            whole_file.is_err(),
+            "whole-file refusal must survive: {whole_file:?}"
+        );
+        let multi = pack_context(PackContextRequest {
+            paths: vec![path.clone(), other.to_string_lossy().into_owned()],
+            path: None,
+            hash: Some(delta.hash.0.clone()),
+            node_id: Some(delta.node_id),
+            content_hash: None,
+            mode: "edit".into(),
+            threshold: None,
+            depth: None,
+            budget_tokens: None,
+            session_id: Some("test-session-1803-multi".into()),
+            cache: Some(cache_path.to_string_lossy().into_owned()),
+        });
+        assert!(
+            multi.is_err(),
+            "multi-file refusal must survive disambiguation: {multi:?}"
+        );
+
+        // 8. CACHE-203 masking still applies on the disambiguated path — the
+        //    two credential assignments repeat one structure, so they are
+        //    themselves ambiguous until named.
+        let credentials: Vec<CachedNode> = nodes
+            .iter()
+            .filter(|node| {
+                node.kind == "assignment"
+                    && masked_text[node.start_byte..node.end_byte].contains("#CRED_")
+            })
+            .cloned()
+            .collect();
+        assert_eq!(
+            credentials.len(),
+            2,
+            "fixture repeats the masked assignment"
+        );
+        assert_eq!(credentials[0].hash, credentials[1].hash);
+        let masked_edit = pack_context(edit_request(
+            &path,
+            &credentials[1].hash.0,
+            Some(credentials[1].node_id),
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-1803-masked",
+        ))
+        .expect("the named credential span resolves");
+        let payload = masked_edit.to_string();
+        assert!(
+            !payload.contains("AKIAIOSFODNN7EXAMPLE"),
+            "plaintext credential leaked: {payload}"
+        );
+        assert!(masked_edit["bytes"].as_str().unwrap().contains("#CRED_"));
+    }
+
+    /// The CTXPACK-1803 report's own repro, run through the documented rule-R3
+    /// flow: `query_ast_node` locates the span, then `edit` must return *that*
+    /// span — not the first structural twin in the file.
+    #[test]
+    fn edit_mode_returns_the_span_query_ast_node_located_for_the_report_repro() {
+        let root = workspace_root();
+        let fixture = root.join("crates/symbotree-daemon/src/allowlist.rs");
+        let path = fixture.to_string_lossy().into_owned();
+        let raw = std::fs::read_to_string(&fixture).unwrap();
+        let cache_dir = TempDir::new().unwrap();
+        let cache_path = cache_dir.path().join("cache.db");
+
+        let located = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("AUTONOMY_EDGE_TOOLS".into()),
+            cache: Some(cache_path.to_string_lossy().into_owned()),
+        })
+        .expect("query_ast_node locates the edge tool list use");
+        let hit = &located["matches"][0];
+        let node_id = hit["node_id"].as_u64().expect("a located node_id");
+        let hash = hit["hash"].as_str().expect("a located H_node").to_string();
+        let start = hit["start_byte"].as_u64().unwrap() as usize;
+        let end = hit["end_byte"].as_u64().unwrap() as usize;
+        assert_eq!(&raw[start..end], "AUTONOMY_EDGE_TOOLS.iter().copied()");
+
+        // Before CTXPACK-1803 this returned the first structural twin
+        // (`AUTONOMY_READONLY_TOOLS.iter().copied()`); now it refuses.
+        let bare = pack_context(edit_request(
+            &path,
+            &hash,
+            None,
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-1803-repro-bare",
+        ));
+        let message = match bare {
+            Err(PlatformError::Message(message)) => message,
+            other => panic!("the report's ambiguous hash must be refused, got {other:?}"),
+        };
+        assert!(message.contains("ambiguous"), "message={message}");
+        assert!(
+            !message.contains("AUTONOMY_READONLY_TOOLS"),
+            "a refusal must not carry the wrong node's bytes: {message}"
+        );
+
+        let edit = pack_context(edit_request(
+            &path,
+            &hash,
+            Some(node_id),
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-1803-repro-named",
+        ))
+        .expect("node_id resolves the located span");
+        assert_eq!(edit["node_id"].as_u64().unwrap(), node_id);
+        assert_eq!(edit["start_byte"].as_u64().unwrap() as usize, start);
+        assert_eq!(edit["end_byte"].as_u64().unwrap() as usize, end);
+        assert_eq!(
+            edit["bytes"].as_str().unwrap(),
+            "AUTONOMY_EDGE_TOOLS.iter().copied()"
+        );
+        assert!(
+            edit["hash_match_count"].as_u64().unwrap() > 1,
+            "the report's hash is shared by several sites: {edit}"
+        );
     }
 
     #[test]
