@@ -2566,8 +2566,7 @@ mod pack_context_tests {
         let cache_path = cache_dir.path().join("cache.db");
 
         let raw_source = std::fs::read_to_string(&file).unwrap();
-        let masked_digest =
-            NodeHash::from_bytes(mask_source(&raw_source).text.as_bytes());
+        let masked_digest = NodeHash::from_bytes(mask_source(&raw_source).text.as_bytes());
 
         let cold = pack_context(base_request(
             vec![path.clone()],
