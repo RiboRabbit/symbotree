@@ -1690,10 +1690,10 @@ fn recompute_ancestor_hashes(
     )?;
 
     while let Some(node_id) = current {
-        let (kind, parent): (String, Option<i64>) = parent_stmt.query_row(
-            params![path, node_id as i64],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )?;
+        let (kind, parent): (String, Option<i64>) = parent_stmt
+            .query_row(params![path, node_id as i64], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })?;
 
         let children = child_stmt
             .query_map(params![path, node_id as i64], |row| {
