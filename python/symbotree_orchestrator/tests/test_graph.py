@@ -28,8 +28,8 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # CTXPACK-1801..1803 shipped, so the full catalog has nothing open either
-    # and falls through to the same closure regression.
+    # CTXPACK-1801..1804 and CTXPACK-1901..1904 shipped, so the full catalog has
+    # nothing open either and falls through to the same closure regression.
     state = run_orchestrator(root=root, dry_run=True)
     assert state.get("selected") is None
     assert state.get("done") is True

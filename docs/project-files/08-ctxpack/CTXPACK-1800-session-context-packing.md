@@ -93,19 +93,40 @@ chatter. CTXPACK therefore:
 | **CTXPACK-1801** | `pack_context` MCP Tool & Response Budget Clamp | 66 | Implemented | One read-only tool (comprehend/edit modes) in symbotreed + dispatch-point budget clamp; STREAM/CACHE reuse; allowlist entries; fixture tests |
 | **CTXPACK-1802** | Cursor Default-On Integration & Session Token Accounting | 67 | Implemented | MCP config example + agent rules ("never raw-read when pack_context is available"), prompt pack, session-level accounting harness reusing STREAM-304 |
 | **CTXPACK-1803** | Bug — `pack_context` edit mode resolves an ambiguous H_node silently | 68 | Implemented | Structural hashes match several sites per file; edit mode now narrows by `node_id` / `content_hash`, refuses an ambiguous hash with its candidates, and echoes the resolved identity |
+| **CTXPACK-1804** | Bug — shared daemon cites a schema prefix the client never received | 69 | Implemented | The once-per-session prefix keyed on a shared default scope, so the second client of a long-lived daemon got `schema_ref` for a schema it never saw; both stdio bridges now scope `pack_context` per process |
 
-All three tickets are implemented, so the epic has no open work. Measured
-session reduction is **50.41%** against the ≥40% DoD with
+All four tickets are implemented, so the epic has no open work. Measured
+session reduction is **49.61%** against the ≥40% DoD with
 `context_loss=false`, and STREAM-304 per-file reduction stays at 89.33%
 aggregate / 86.90% worst file. See
 `CTXPACK-1802-cursor-default-on-session-accounting.md` and the committed
 `CTXPACK-1802-session-report.json`.
 
-The one correctness bug found against the shipped surface,
-`CTXPACK-1803-edit-mode-hash-ambiguity.md`, is fixed: it affected `edit` mode
-only, so the comprehend-path per-file numbers above are unchanged. The session
-total moved from 51.22% to 50.41% because the rules file and the tool schema
-both grew slightly to carry the disambiguation contract.
+That headline is honest for sustained multi-file work and would be misleading on
+its own for a one-question session, so the harness also measures the crossover
+(CTXPACK-1902): the packed arm is **2,149 tokens behind after turn 1**, reaches
+**break-even on turn 3**, and ends the 12-turn suite **13,073 tokens ahead**. A
+one-turn / one-file session is a measured row of the report at **−35.50%** —
+packing loses there — and a *first* pack call only stops costing more above
+**2,263 raw tokens (~8 KB of source)**. Rule R1b carries that carve-out to
+clients.
+
+Two correctness bugs were found against the shipped surface and fixed.
+`CTXPACK-1803-edit-mode-hash-ambiguity.md` affected `edit` mode only, so the
+comprehend-path per-file numbers above are unchanged; the session total moved
+from 51.22% to 50.41% because the rules file and the tool schema both grew
+slightly to carry the disambiguation contract (and from 50.41% to 49.61% again
+under CTXPACK-1902, when rule R1b added the break-even guidance).
+`CTXPACK-1804-shared-daemon-session-scope.md` affected the once-per-session
+prefix when several clients share one daemon, and was fixed in the stdio
+bridges without touching the daemon, the schema, or the rules — so the measured
+numbers are unaffected.
+
+A readiness review after CTXPACK-1804 found two gaps that this epic's surfaces
+cannot close on their own — `.ts` / `.tsx` files were not a supported language
+at all, and the always-applied rules told a client to pack even where the
+committed report shows raw reading is cheaper. Both are addressed by the
+successor epic, `CTXPACK-1900-packed-context-coverage-session-economics.md`.
 
 ### Dependencies
 
@@ -120,6 +141,9 @@ CTXPACK-1802 (Cursor default-on + session accounting)
         │
         ▼
 CTXPACK-1803 (edit-mode H_node disambiguation — bug fix)
+        │
+        ▼
+CTXPACK-1804 (per-client pack session scope — bug fix)
 ```
 
 ---

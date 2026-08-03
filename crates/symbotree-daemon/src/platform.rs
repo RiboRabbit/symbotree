@@ -305,6 +305,17 @@ pub const DEFAULT_PACK_THRESHOLD_PERCENTILE: f64 = 80.0;
 /// packed neighborhood when the caller omits `depth`.
 pub const DEFAULT_PACK_EDIT_DEPTH: u32 = 1;
 
+/// CTXPACK-1904: fallback STREAM-302 cutoffs `comprehend` retries with when the
+/// requested threshold reports `context_loss`.
+///
+/// These are exactly the values rule R4b already tells a client to retry with
+/// ("re-pack that path with a lower `threshold` (e.g. 60, then 40)"), so the
+/// daemon now performs the documented remedy instead of charging a round trip
+/// for it. The ladder stops at 40 rather than dropping thresholding altogether,
+/// because the STREAM-304 per-file reduction target has to keep holding — a file
+/// still lossy at 40 is reported as lossy, not silently un-thresholded.
+pub const PACK_THRESHOLD_FALLBACKS: [f64; 2] = [60.0, 40.0];
+
 /// CTXPACK-1801: default response token budget enforced at the single MCP
 /// dispatch point ([`dispatch_tool_with_probes`]) for every tool reply,
 /// including closed-loop / surgery status and `pack_context` itself.
@@ -420,6 +431,74 @@ struct PackFileReport {
     retained_symbols: usize,
     pre_threshold_symbols: usize,
     anchor_count: usize,
+    /// CTXPACK-1904: the cutoff this file was actually packed at, present only
+    /// when it differs from the requested one — so a reply that needed no
+    /// escalation stays byte-for-byte as CTXPACK-1802 measured it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    effective_threshold_percentile: Option<f64>,
+    /// `true` when a lower cutoff cleared a `context_loss` the requested one
+    /// reported.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    context_loss_recovered: Option<bool>,
+}
+
+/// One `comprehend` pass over a single file at one threshold.
+struct PackedFile {
+    language: String,
+    body: String,
+    stream_tokens: usize,
+    context_loss: bool,
+    retained_symbols: usize,
+    pre_threshold_symbols: usize,
+    anchor_count: usize,
+}
+
+/// Pack one file at `threshold`, reporting whether thresholding lost structure.
+fn pack_file_at_threshold(
+    cache: &AstCache,
+    path: &str,
+    raw_source: &str,
+    threshold: f64,
+    tokenizer: &ApproxCl100kTokenizer,
+) -> Result<PackedFile, PlatformError> {
+    let unranked = serialize_cached(cache, path, Some(raw_source), StreamOptions::default())
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    let pre_had_control_flow = unranked.symbols.iter().any(|s| {
+        matches!(
+            s.op,
+            IntentOp::If
+                | IntentOp::Else
+                | IntentOp::Loop
+                | IntentOp::Return
+                | IntentOp::Match
+                | IntentOp::Try
+        )
+    });
+    let pre_had_func = unranked.symbols.iter().any(|s| s.op == IntentOp::Func);
+
+    let ranked = serialize_ranked_cached(
+        cache,
+        path,
+        Some(raw_source),
+        StreamOptions::default(),
+        RankOptions {
+            threshold_percentile: Some(threshold),
+            ..RankOptions::default()
+        },
+    )
+    .map_err(|err| PlatformError::msg(err.to_string()))?;
+
+    let context_loss = detect_context_loss(&ranked, pre_had_control_flow, pre_had_func);
+    let body = secret_guard(&render_compact_stream_body(&ranked));
+    Ok(PackedFile {
+        language: ranked.language.as_str().to_string(),
+        stream_tokens: tokenizer.count(&body),
+        body,
+        context_loss,
+        retained_symbols: ranked.symbols.len(),
+        pre_threshold_symbols: ranked.pre_threshold_count,
+        anchor_count: ranked.anchor_count,
+    })
 }
 
 /// CTXPACK-1801 `pack_context` mode `comprehend`: STREAM-301..304 thresholded
@@ -438,16 +517,13 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
             "pack_context `threshold` must be within 0..=100",
         ));
     }
-    let rank_options = RankOptions {
-        threshold_percentile: Some(threshold),
-        ..RankOptions::default()
-    };
     let tokenizer = ApproxCl100kTokenizer;
 
     let mut files = Vec::with_capacity(paths.len());
     let mut raw_tokens_total = 0usize;
     let mut stream_tokens_total = 0usize;
     let mut context_loss_any = false;
+    let mut escalated_paths = 0usize;
 
     for path in &paths {
         let (_language, raw_source, parsed) = parse_source_file(path)?;
@@ -456,61 +532,63 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
             .upsert_parse(&parsed)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
 
-        let unranked = serialize_cached(
-            &cache,
-            path,
-            Some(raw_source.as_str()),
-            StreamOptions::default(),
-        )
-        .map_err(|err| PlatformError::msg(err.to_string()))?;
-        let pre_had_control_flow = unranked.symbols.iter().any(|s| {
-            matches!(
-                s.op,
-                IntentOp::If
-                    | IntentOp::Else
-                    | IntentOp::Loop
-                    | IntentOp::Return
-                    | IntentOp::Match
-                    | IntentOp::Try
-            )
-        });
-        let pre_had_func = unranked.symbols.iter().any(|s| s.op == IntentOp::Func);
+        // CTXPACK-1904: percentile thresholding is relative, so on a
+        // snippet-sized file the requested cutoff can take the last
+        // control-flow marker with it and report `context_loss`. Rule R4b's
+        // remedy is to re-pack lower, so do exactly that here rather than
+        // spending a client round trip on it.
+        let mut packed =
+            pack_file_at_threshold(&cache, path, raw_source.as_str(), threshold, &tokenizer)?;
+        let mut effective_threshold = threshold;
+        if packed.context_loss {
+            for fallback in PACK_THRESHOLD_FALLBACKS {
+                if fallback >= threshold {
+                    continue;
+                }
+                let retried = pack_file_at_threshold(
+                    &cache,
+                    path,
+                    raw_source.as_str(),
+                    fallback,
+                    &tokenizer,
+                )?;
+                let recovered = !retried.context_loss;
+                packed = retried;
+                effective_threshold = fallback;
+                if recovered {
+                    break;
+                }
+            }
+        }
+        let escalated = effective_threshold != threshold;
+        if escalated {
+            escalated_paths += 1;
+        }
+        context_loss_any = context_loss_any || packed.context_loss;
 
-        let ranked = serialize_ranked_cached(
-            &cache,
-            path,
-            Some(raw_source.as_str()),
-            StreamOptions::default(),
-            rank_options.clone(),
-        )
-        .map_err(|err| PlatformError::msg(err.to_string()))?;
-
-        let context_loss = detect_context_loss(&ranked, pre_had_control_flow, pre_had_func);
-        context_loss_any = context_loss_any || context_loss;
-
-        let body = secret_guard(&render_compact_stream_body(&ranked));
         let raw_tokens = tokenizer.count(&raw_source);
-        let stream_tokens = tokenizer.count(&body);
         let reduction_ratio = if raw_tokens == 0 {
             0.0
         } else {
-            1.0 - (stream_tokens as f64 / raw_tokens as f64)
+            1.0 - (packed.stream_tokens as f64 / raw_tokens as f64)
         };
 
         raw_tokens_total = raw_tokens_total.saturating_add(raw_tokens);
-        stream_tokens_total = stream_tokens_total.saturating_add(stream_tokens);
+        stream_tokens_total = stream_tokens_total.saturating_add(packed.stream_tokens);
 
         files.push(PackFileReport {
             path: path.clone(),
-            language: ranked.language.as_str().to_string(),
-            body,
+            language: packed.language,
+            body: packed.body,
             raw_tokens,
-            stream_tokens,
+            stream_tokens: packed.stream_tokens,
             reduction_ratio,
-            context_loss,
-            retained_symbols: ranked.symbols.len(),
-            pre_threshold_symbols: ranked.pre_threshold_count,
-            anchor_count: ranked.anchor_count,
+            context_loss: packed.context_loss,
+            retained_symbols: packed.retained_symbols,
+            pre_threshold_symbols: packed.pre_threshold_symbols,
+            anchor_count: packed.anchor_count,
+            effective_threshold_percentile: escalated.then_some(effective_threshold),
+            context_loss_recovered: escalated.then_some(!packed.context_loss),
         });
     }
 
@@ -537,6 +615,12 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
         "reduction_ratio": reduction_ratio,
         "context_loss": context_loss_any,
     });
+    // CTXPACK-1904: only announced when it happened, so an unescalated reply is
+    // byte-for-byte what CTXPACK-1802 measured.
+    if escalated_paths > 0 {
+        payload["threshold_escalated_files"] = json!(escalated_paths);
+        payload["threshold_fallbacks"] = json!(PACK_THRESHOLD_FALLBACKS);
+    }
     if schema_emitted {
         payload["schema_prefix"] = json!(STATIC_STREAM_SCHEMA_PREFIX);
     }
@@ -852,6 +936,39 @@ struct QueryHit {
     name: Option<String>,
 }
 
+/// CTXPACK-1903: how many index rows the default (whole-file) `query_ast_node`
+/// reply carries.
+///
+/// The reply used to enumerate *every* cached node, so its size scaled with the
+/// file: `crates/symbotree-daemon/src/platform.rs` (29,985 nodes) produced a
+/// reply far past the [`DEFAULT_RESPONSE_BUDGET_TOKENS`] clamp, which replaced
+/// it with a `clamped: true` preview carrying no structured rows at all. The
+/// index is an orientation surface, so it is now bounded by construction and
+/// says so; a caller that wants a specific span narrows with `name` / `hash` /
+/// `node_id` (rule R3) instead of paging a dump.
+const MAX_INDEXED_NODES_REPORTED: usize = 100;
+
+/// CTXPACK-1903: how many rows a `hash` lookup enumerates.
+///
+/// A structural H_node legitimately matches hundreds of sites — 279 in one
+/// benchmark C++ fixture, 3,925 in `platform.rs` — and each row carries two
+/// 64-character hashes, so the unbounded reply blew the same clamp on the very
+/// call rule R3 tells a client to make after an ambiguity refusal. Matches the
+/// posture (and roughly the size) of [`MAX_EDIT_CANDIDATES_REPORTED`].
+const MAX_HASH_MATCHES_REPORTED: usize = 40;
+
+/// Hints returned with a truncated `query_ast_node` reply: the narrowing
+/// arguments that already exist on the tool schema, in the order rule R3 uses
+/// them.
+fn query_narrowing_hints() -> Value {
+    json!([
+        "name: locate one span by identifier (the rule-R3 flow)",
+        "hash: enumerate the sites sharing one structural H_node",
+        "node_id: address exactly one cached node",
+        "pack_context mode=comprehend: read the whole file as a symbol stream",
+    ])
+}
+
 fn resolve_cache_path(explicit: Option<&str>) -> PathBuf {
     if let Some(path) = explicit {
         return PathBuf::from(path);
@@ -1100,12 +1217,16 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
     let content_root = parsed.root.content_hash.clone();
 
     let mut matches = Vec::new();
+    // CTXPACK-1903: the true total, which stays reported even when the rows are
+    // bounded, so a caller can tell "40 sites" from "40 of 279 sites".
+    let mut match_total = 0usize;
     if let Some(hash) = req.hash.as_deref() {
         let key = NodeHash(hash.to_string());
-        for node in cache
+        let hits = cache
             .nodes_by_hash(&path, &key)
-            .map_err(|err| PlatformError::msg(err.to_string()))?
-        {
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+        match_total = hits.len();
+        for node in hits.into_iter().take(MAX_HASH_MATCHES_REPORTED) {
             matches.push(QueryHit {
                 node_id: node.node_id,
                 kind: node.kind,
@@ -1144,11 +1265,24 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             });
         }
     } else {
-        // Default: return root + a compact node hash index (hash surface).
+        // Default: root identity + a *bounded* node hash index (CTXPACK-1903).
         let hashes = cache
             .node_hashes(&path)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
-        return Ok(json!({
+        let total = hashes.len();
+        let nodes: Vec<Value> = hashes
+            .into_iter()
+            .take(MAX_INDEXED_NODES_REPORTED)
+            .map(|(id, kind, hash)| {
+                json!({
+                    "node_id": id,
+                    "kind": kind,
+                    "hash": hash.0,
+                })
+            })
+            .collect();
+        let index_truncated = total > nodes.len();
+        let mut payload = json!({
             "ok": true,
             "tool": "query_ast_node",
             "path": path,
@@ -1157,26 +1291,38 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             "content_root_hash": content_root.0,
             "source_hash": parsed.source_hash,
             "node_count": parsed.node_count,
-            "nodes": hashes.into_iter().map(|(id, kind, hash)| {
-                json!({
-                    "node_id": id,
-                    "kind": kind,
-                    "hash": hash.0,
-                })
-            }).collect::<Vec<_>>(),
-        }));
+            "indexed_node_count": total,
+            "returned_node_count": nodes.len(),
+            "index_truncated": index_truncated,
+            "nodes": nodes,
+        });
+        if index_truncated {
+            payload["index_limit"] = json!(MAX_INDEXED_NODES_REPORTED);
+            payload["narrow_with"] = query_narrowing_hints();
+        }
+        return Ok(payload);
     }
 
-    Ok(json!({
+    let matches_truncated = match_total > matches.len();
+    let mut payload = json!({
         "ok": true,
         "tool": "query_ast_node",
         "path": path,
         "language": format!("{:?}", parsed.language).to_ascii_lowercase(),
         "root_hash": root_hash.map(|h| h.0),
         "content_root_hash": content_root.0,
-        "match_count": matches.len(),
+        // `match_count` stays the number of sites that matched, so it never
+        // shrinks just because the rows were bounded (CTXPACK-1903).
+        "match_count": match_total.max(matches.len()),
+        "returned_match_count": matches.len(),
+        "matches_truncated": matches_truncated,
         "matches": matches,
-    }))
+    });
+    if matches_truncated {
+        payload["match_limit"] = json!(MAX_HASH_MATCHES_REPORTED);
+        payload["narrow_with"] = query_narrowing_hints();
+    }
+    Ok(payload)
 }
 
 /// MCP `run_sast_scan` — CACHE-202 differential invalidation scan.
@@ -2617,6 +2763,776 @@ mod pack_context_tests {
             edit["hash_match_count"].as_u64().unwrap() > 1,
             "the report's hash is shared by several sites: {edit}"
         );
+    }
+
+    /// CTXPACK-1901 fixture with repeated TypeScript structure.
+    ///
+    /// `alpha` / `beta` / `gamma` are structurally identical methods (so one
+    /// H_node covers all three), the two `LedgerRow` / `AuditRow` interfaces
+    /// repeat one shape, and `delta` is structurally unique. TS files are full
+    /// of exactly this kind of repetition, which is why the CTXPACK-1803
+    /// refusal contract matters most here.
+    const REPEATED_TS_FIXTURE: &str = concat!(
+        "export interface LedgerRow {\n  id: string;\n  amountMinor: number;\n}\n\n",
+        "export interface AuditRow {\n  id: string;\n  amountMinor: number;\n}\n\n",
+        "export class Ledger {\n",
+        "  alpha(value: number): number {\n    return value + 1;\n  }\n\n",
+        "  beta(value: number): number {\n    return value + 1;\n  }\n\n",
+        "  gamma(other: number): number {\n    return other + 1;\n  }\n\n",
+        "  delta(value: number): boolean {\n    if (value > 0) {\n      return true;\n    }\n    return false;\n  }\n",
+        "}\n",
+    );
+
+    /// CTXPACK-1901 packing-quality fixtures: module-scale TypeScript / TSX,
+    /// deliberately *not* added to the frozen 10-fixture STREAM-304 benchmark
+    /// suite (`samples/benchmark/`), which stays exactly as CTXPACK-1802
+    /// measured it.
+    const TS_QUALITY_FIXTURES: [(&str, &str); 2] = [
+        ("samples/typescript/ledger_service.ts", "typescript"),
+        ("samples/typescript/ledger_panel.tsx", "tsx"),
+    ];
+
+    /// CTXPACK-1901: `pack_context` comprehend must actually pay off on
+    /// TypeScript, not merely stop erroring — the STREAM-304 per-file target
+    /// with `context_loss == false`, and type shape retained.
+    #[test]
+    fn comprehend_meets_stream_304_target_on_typescript_and_tsx_fixtures() {
+        let root = workspace_root();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+        let paths: Vec<String> = TS_QUALITY_FIXTURES
+            .iter()
+            .map(|(rel, _)| root.join(rel).to_string_lossy().into_owned())
+            .collect();
+
+        let value = pack_context(base_request(
+            paths,
+            "comprehend",
+            &cache,
+            "test-session-1901-ts-quality",
+        ))
+        .expect("pack_context comprehend over the TS/TSX quality fixtures");
+
+        assert_eq!(value["ok"], true);
+        assert_eq!(value["context_loss"], false, "value={value}");
+        let files = value["files"].as_array().unwrap();
+        assert_eq!(files.len(), TS_QUALITY_FIXTURES.len());
+
+        for (file, (rel, expected_language)) in files.iter().zip(TS_QUALITY_FIXTURES) {
+            assert!(file["path"].as_str().unwrap().ends_with(rel));
+            assert_eq!(file["language"], expected_language, "wrong language: {rel}");
+            assert_eq!(file["context_loss"], false, "context loss on {rel}");
+            let ratio = file["reduction_ratio"].as_f64().unwrap();
+            assert!(
+                ratio >= 0.75,
+                "reduction_ratio {ratio} for {rel} below the STREAM-304 75% target"
+            );
+            let body = file["body"].as_str().unwrap();
+            assert!(!body.contains('{'), "raw syntax leaked for {rel}: {body}");
+            assert!(!body.contains("hash"), "hash leaked for {rel}: {body}");
+            // Declared type contracts are STREAM-303 anchors, so they survive
+            // thresholding by exemption rather than by luck.
+            assert!(
+                file["anchor_count"].as_u64().unwrap() >= 1,
+                "no STREAM-303 anchor retained for {rel}"
+            );
+        }
+
+        // Type shape has to reach the model: an agent that cannot see the
+        // interfaces / type aliases / enums cannot navigate a TS codebase.
+        let service_body = files[0]["body"].as_str().unwrap();
+        for retained in [
+            "class LedgerEntry",
+            "class RiskLimits",
+            "class Desk",
+            "class SettlementState",
+            "class Venue",
+            "decl Result",
+            "decl EntryFilter",
+            "decl ExposureByCurrency",
+        ] {
+            assert!(
+                service_body.contains(retained),
+                "`{retained}` dropped by thresholding: {service_body}"
+            );
+        }
+        let panel_body = files[1]["body"].as_str().unwrap();
+        for retained in [
+            "class Tone",
+            "class Row",
+            "class ColumnSpec",
+            "class TableProps",
+            "decl ViewState",
+            "decl Formatter",
+        ] {
+            assert!(
+                panel_body.contains(retained),
+                "`{retained}` dropped by thresholding: {panel_body}"
+            );
+        }
+    }
+
+    /// CTXPACK-1901: the whole TS corpus packs above the STREAM-304 target
+    /// with the language the extension implies.
+    ///
+    /// The PARSER-101 corpus fixtures are snippet-sized, and at the default
+    /// 80th-percentile cutoff a snippet of *any* language used to lose its last
+    /// control-flow marker and report `context_loss: true`. CTXPACK-1904 makes
+    /// the daemon apply rule R4b's own remedy, so those files now come back
+    /// recovered at a lower cutoff — asserted here for TypeScript and for the
+    /// JavaScript control, since the artifact was never TS-specific.
+    #[test]
+    fn comprehend_packs_the_whole_typescript_corpus_and_honours_r4b() {
+        let root = workspace_root();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+
+        let mut paths: Vec<String> = Vec::new();
+        for (dir, ext) in [("typescript", "ts"), ("tsx", "tsx")] {
+            let mut found: Vec<String> =
+                std::fs::read_dir(root.join("samples/hello/corpus").join(dir))
+                    .expect("TS corpus directory")
+                    .filter_map(|entry| entry.ok().map(|e| e.path()))
+                    .filter(|p| p.extension().and_then(|e| e.to_str()) == Some(ext))
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .collect();
+            found.sort();
+            assert_eq!(found.len(), 10, "expected 10 {dir} corpus fixtures");
+            paths.append(&mut found);
+        }
+
+        let value = pack_context(base_request(
+            paths.clone(),
+            "comprehend",
+            &cache,
+            "test-session-1901-ts-corpus",
+        ))
+        .expect("pack_context comprehend over the TS/TSX corpus");
+        let files = value["files"].as_array().unwrap();
+        assert_eq!(files.len(), 20);
+        for file in files {
+            let path = file["path"].as_str().unwrap();
+            let expected_language = if path.ends_with(".tsx") {
+                "tsx"
+            } else {
+                "typescript"
+            };
+            assert_eq!(
+                file["language"], expected_language,
+                "wrong language for {path}"
+            );
+            let ratio = file["reduction_ratio"].as_f64().unwrap();
+            assert!(
+                ratio >= 0.75,
+                "reduction_ratio {ratio} for {path} below the STREAM-304 75% target"
+            );
+        }
+
+        // Type contracts survive even at snippet scale, because they are
+        // anchors: every corpus fixture that declares one keeps it.
+        let body_for = |suffix: &str| -> String {
+            files
+                .iter()
+                .find(|f| f["path"].as_str().unwrap().ends_with(suffix))
+                .unwrap_or_else(|| panic!("fixture {suffix} in the reply"))["body"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        };
+        let interfaces = body_for("typescript/02_interface.ts");
+        assert!(
+            interfaces.contains("class LedgerEntry") && interfaces.contains("class AuditedEntry"),
+            "interfaces dropped by thresholding: {interfaces}"
+        );
+        let aliases = body_for("typescript/07_type_alias.ts");
+        assert!(
+            aliases.contains("decl Result") && aliases.contains("decl Nullable"),
+            "type aliases dropped by thresholding: {aliases}"
+        );
+        let enums = body_for("typescript/04_enum.ts");
+        assert!(
+            enums.contains("class SettlementState") && enums.contains("class RetryBudget"),
+            "enums dropped by thresholding: {enums}"
+        );
+        let abstract_class = body_for("typescript/08_abstract_class.ts");
+        assert!(
+            abstract_class.contains("class Router"),
+            "abstract class dropped by thresholding: {abstract_class}"
+        );
+        let tsx_props = body_for("tsx/02_props_interface.tsx");
+        assert!(
+            tsx_props.contains("class BadgeProps"),
+            "TSX props interface dropped by thresholding: {tsx_props}"
+        );
+
+        // CTXPACK-1904: the snippet-scale threshold artifact is now recovered by
+        // the daemon, so the corpus comes back with no context loss at all.
+        assert_eq!(
+            value["context_loss"], false,
+            "snippet context loss must be recovered, not reported: {value}"
+        );
+        assert!(
+            value["threshold_escalated_files"].as_u64().unwrap_or(0) > 0,
+            "some corpus snippets should have needed a lower cutoff: {value}"
+        );
+
+        // Asking for the lower cutoff explicitly is still honoured.
+        let mut relaxed = base_request(
+            paths.clone(),
+            "comprehend",
+            &cache,
+            "test-session-1901-ts-corpus-r4b",
+        );
+        relaxed.threshold = Some(40.0);
+        let relaxed = pack_context(relaxed).expect("re-pack at a lower threshold");
+        assert_eq!(relaxed["context_loss"], false, "{relaxed}");
+        assert!(relaxed["reduction_ratio"].as_f64().unwrap() >= 0.75);
+
+        // Control: JavaScript snippets of the same size behaved identically
+        // before the fix and recover identically after it, so neither the
+        // artifact nor its remedy is TypeScript-specific.
+        let js_snippets: Vec<String> = ["01_greet.js", "05_async.js"]
+            .iter()
+            .map(|name| {
+                root.join("samples/hello/corpus/javascript")
+                    .join(name)
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        let js = pack_context(base_request(
+            js_snippets,
+            "comprehend",
+            &cache,
+            "test-session-1901-js-control",
+        ))
+        .expect("pack_context comprehend over JS snippets");
+        assert_eq!(
+            js["context_loss"], false,
+            "control: JS snippets recover the same way: {js}"
+        );
+        for file in js["files"].as_array().unwrap() {
+            assert_eq!(file["context_loss_recovered"], true, "file={file}");
+            assert!(file["reduction_ratio"].as_f64().unwrap() >= 0.75);
+        }
+    }
+
+    /// CTXPACK-1904: percentile thresholding is relative, so on a snippet the
+    /// requested cutoff can take the last control-flow marker with it. The
+    /// daemon now applies rule R4b's documented remedy itself — and says so —
+    /// instead of charging the client a round trip.
+    #[test]
+    fn comprehend_recovers_snippet_context_loss_at_a_lower_cutoff() {
+        let root = workspace_root();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+
+        // A snippet that reported `context_loss: true` at the default cutoff.
+        let snippet = root
+            .join("samples/hello/corpus/typescript/01_greet.ts")
+            .to_string_lossy()
+            .into_owned();
+        let packed = pack_context(base_request(
+            vec![snippet.clone()],
+            "comprehend",
+            &cache,
+            "test-session-1904-snippet",
+        ))
+        .expect("comprehend on a snippet");
+
+        let file = &packed["files"][0];
+        assert_eq!(packed["context_loss"], false, "packed={packed}");
+        assert_eq!(file["context_loss"], false);
+        // The escalation is announced, with the cutoff actually used.
+        assert_eq!(file["context_loss_recovered"], true);
+        let effective = file["effective_threshold_percentile"].as_f64().unwrap();
+        assert!(
+            PACK_THRESHOLD_FALLBACKS.contains(&effective),
+            "effective cutoff {effective} is not one of the documented fallbacks"
+        );
+        assert!(effective < DEFAULT_PACK_THRESHOLD_PERCENTILE);
+        // The requested cutoff is still reported, so the reply is auditable.
+        assert_eq!(
+            packed["threshold_percentile"].as_f64().unwrap(),
+            DEFAULT_PACK_THRESHOLD_PERCENTILE
+        );
+        assert_eq!(packed["threshold_escalated_files"], 1);
+        assert_eq!(
+            packed["threshold_fallbacks"],
+            json!(PACK_THRESHOLD_FALLBACKS)
+        );
+        // Recovering context must not cost the STREAM-304 per-file target, and
+        // the recovered stream must actually carry the structure that was lost.
+        assert!(
+            file["reduction_ratio"].as_f64().unwrap() >= 0.75,
+            "recovery dropped below the per-file target: {file}"
+        );
+        let body = file["body"].as_str().unwrap();
+        assert!(
+            body.contains("return"),
+            "the recovered stream must carry the control flow: {body}"
+        );
+
+        // A file that does not need escalation is untouched: no extra fields, so
+        // the replies CTXPACK-1802 measured stay byte-for-byte the same.
+        let enterprise = root
+            .join("samples/benchmark/r00_payments_ledger/main.cpp")
+            .to_string_lossy()
+            .into_owned();
+        let unescalated = pack_context(base_request(
+            vec![enterprise],
+            "comprehend",
+            &cache,
+            "test-session-1904-enterprise",
+        ))
+        .expect("comprehend on an enterprise fixture");
+        let file = &unescalated["files"][0];
+        assert_eq!(file["context_loss"], false);
+        assert!(
+            file.get("effective_threshold_percentile").is_none()
+                && file.get("context_loss_recovered").is_none(),
+            "an unescalated file must not grow the reply: {file}"
+        );
+        assert!(
+            unescalated.get("threshold_escalated_files").is_none()
+                && unescalated.get("threshold_fallbacks").is_none(),
+            "an unescalated reply must not grow: {unescalated}"
+        );
+
+        // The ladder is exactly what rule R4b tells a client to try, so the
+        // shipped guidance and the shipped behavior cannot drift apart.
+        assert_eq!(PACK_THRESHOLD_FALLBACKS, [60.0, 40.0]);
+        // An explicitly low request is never escalated upward.
+        let mut already_low = base_request(
+            vec![snippet],
+            "comprehend",
+            &cache,
+            "test-session-1904-already-low",
+        );
+        already_low.threshold = Some(40.0);
+        let already_low = pack_context(already_low).expect("comprehend at an explicit 40");
+        assert!(
+            already_low.get("threshold_escalated_files").is_none(),
+            "a request already at the floor must not escalate: {already_low}"
+        );
+    }
+
+    /// CTXPACK-1901: every TypeScript extension `Language::from_path` claims
+    /// must actually pack in both modes, `.tsx` included.
+    #[test]
+    fn comprehend_and_edit_cover_every_typescript_extension() {
+        let root = workspace_root();
+        let dir = TempDir::new().unwrap();
+        let cache_dir = TempDir::new().unwrap();
+        let cache_path = cache_dir.path().join("cache.db");
+        let ts_source =
+            std::fs::read_to_string(root.join(TS_QUALITY_FIXTURES[0].0)).expect("TS fixture");
+        let tsx_source =
+            std::fs::read_to_string(root.join(TS_QUALITY_FIXTURES[1].0)).expect("TSX fixture");
+
+        for (name, expected_language) in [
+            ("service.ts", "typescript"),
+            ("loader.mts", "typescript"),
+            ("legacy.cts", "typescript"),
+            ("Panel.tsx", "tsx"),
+        ] {
+            let file = dir.path().join(name);
+            let source = if name.ends_with(".tsx") {
+                tsx_source.as_str()
+            } else {
+                ts_source.as_str()
+            };
+            std::fs::write(&file, source).unwrap();
+            let path = file.to_string_lossy().into_owned();
+
+            let comprehend = pack_context(base_request(
+                vec![path.clone()],
+                "comprehend",
+                &cache_path,
+                &format!("test-session-1901-ext-{name}"),
+            ))
+            .unwrap_or_else(|err| panic!("comprehend failed for {name}: {err}"));
+            assert_eq!(comprehend["files"][0]["language"], expected_language);
+            assert_eq!(comprehend["context_loss"], false, "{name}");
+            assert!(comprehend["files"][0]["reduction_ratio"].as_f64().unwrap() >= 0.75);
+
+            // `edit` on a declared function: verbatim, byte-exact bytes.
+            let (node_id, hash, start, end) = {
+                let (_language, _raw, parsed) = parse_source_file(&path).unwrap();
+                let mut cache = open_cache(Some(cache_path.to_str().unwrap())).unwrap();
+                cache.upsert_parse(&parsed).unwrap();
+                first_node_by_kind(&cache, &path, "function_declaration")
+            };
+            let edit = pack_context(edit_request(
+                &path,
+                &hash,
+                Some(node_id),
+                None,
+                Some(1),
+                &cache_path,
+                &format!("test-session-1901-edit-{name}"),
+            ))
+            .unwrap_or_else(|err| panic!("edit failed for {name}: {err}"));
+            assert_eq!(edit["bytes"].as_str().unwrap(), &source[start..end]);
+            assert_eq!(edit["context_loss"], false);
+        }
+    }
+
+    /// CTXPACK-1901: the CTXPACK-1803 edit-mode contract (ambiguity refusal,
+    /// `node_id` disambiguation, echoed identity, byte-exactness) must hold on
+    /// TypeScript, where repeated structure is the norm.
+    #[test]
+    fn edit_mode_keeps_the_1803_contract_on_repeated_typescript_structure() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("ledger.ts");
+        std::fs::write(&file, REPEATED_TS_FIXTURE).unwrap();
+        let path = file.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache_path = cache_dir.path().join("cache.db");
+
+        let (_language, raw_source, parsed) = parse_source_file(&path).unwrap();
+        let (nodes, root_hash) = {
+            let mut cache = open_cache(Some(cache_path.to_str().unwrap())).unwrap();
+            cache.upsert_parse(&parsed).unwrap();
+            let nodes = all_cached_nodes(&cache, &path);
+            let root_hash = cache.root_hash(&path).unwrap().unwrap().0;
+            (nodes, root_hash)
+        };
+        let method = |name: &str| -> CachedNode {
+            nodes
+                .iter()
+                .find(|node| {
+                    node.kind == "method_definition"
+                        && raw_source[node.start_byte..node.end_byte].starts_with(name)
+                })
+                .cloned()
+                .unwrap_or_else(|| panic!("fixture method `{name}` cached"))
+        };
+        let alpha = method("alpha");
+        let beta = method("beta");
+        let gamma = method("gamma");
+        let delta = method("delta");
+
+        // The premise: TS structural twins share one H_node.
+        assert_eq!(alpha.hash, beta.hash);
+        assert_eq!(alpha.hash, gamma.hash);
+        assert_ne!(alpha.content_hash, gamma.content_hash);
+        assert_ne!(alpha.hash, delta.hash);
+
+        // 1. Ambiguous hash is refused with its candidate spans, never bytes.
+        let refused = pack_context(edit_request(
+            &path,
+            &alpha.hash.0,
+            None,
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-1901-ts-ambiguous",
+        ));
+        let message = match refused {
+            Err(PlatformError::Message(message)) => message,
+            other => panic!("ambiguous TS H_node must be refused, got {other:?}"),
+        };
+        assert!(message.contains("ambiguous"), "message={message}");
+        assert!(message.contains("node_id"), "message={message}");
+        for candidate in [&alpha, &beta, &gamma] {
+            assert!(
+                message.contains(&candidate.node_id.to_string())
+                    && message.contains(candidate.content_hash.as_str()),
+                "refusal must name candidate {}: {message}",
+                candidate.node_id
+            );
+        }
+        assert!(
+            !message.contains("return value + 1"),
+            "a refusal must never carry bytes: {message}"
+        );
+
+        // 2. `node_id` names exactly one span; the reply echoes its identity.
+        for expected in [&alpha, &beta] {
+            let edit = pack_context(edit_request(
+                &path,
+                &expected.hash.0,
+                Some(expected.node_id),
+                None,
+                Some(1),
+                &cache_path,
+                &format!("test-session-1901-ts-node-{}", expected.node_id),
+            ))
+            .expect("node_id disambiguates the TS edit target");
+            assert_eq!(edit["node_id"].as_u64().unwrap(), expected.node_id);
+            assert_eq!(edit["content_hash"], expected.content_hash.0);
+            assert_eq!(edit["hash_match_count"], 3);
+            assert_eq!(
+                edit["bytes"].as_str().unwrap(),
+                &raw_source[expected.start_byte..expected.end_byte],
+                "TS edit mode must stay byte-exact for the named node"
+            );
+            assert!(!edit["neighborhood"].as_str().unwrap().is_empty());
+        }
+
+        // 3. Repeated interfaces are ambiguous too, and resolve by node_id.
+        let interfaces: Vec<CachedNode> = nodes
+            .iter()
+            .filter(|node| node.kind == "interface_declaration")
+            .cloned()
+            .collect();
+        assert_eq!(interfaces.len(), 2, "fixture repeats one interface shape");
+        assert_eq!(interfaces[0].hash, interfaces[1].hash);
+        assert!(pack_context(edit_request(
+            &path,
+            &interfaces[0].hash.0,
+            None,
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-1901-ts-interface-ambiguous",
+        ))
+        .is_err());
+        let named_interface = pack_context(edit_request(
+            &path,
+            &interfaces[1].hash.0,
+            Some(interfaces[1].node_id),
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-1901-ts-interface-named",
+        ))
+        .expect("node_id resolves the repeated interface");
+        assert_eq!(
+            named_interface["bytes"].as_str().unwrap(),
+            &raw_source[interfaces[1].start_byte..interfaces[1].end_byte]
+        );
+
+        // 4. A unique hash still resolves bare, and the whole-file / multi-file
+        //    refusals are unchanged for TS.
+        let unique = pack_context(edit_request(
+            &path,
+            &delta.hash.0,
+            None,
+            None,
+            Some(1),
+            &cache_path,
+            "test-session-1901-ts-unique",
+        ))
+        .expect("a unique TS hash resolves without disambiguators");
+        assert_eq!(unique["hash_match_count"], 1);
+        assert_eq!(
+            unique["bytes"].as_str().unwrap(),
+            &raw_source[delta.start_byte..delta.end_byte]
+        );
+        assert!(pack_context(edit_request(
+            &path,
+            &root_hash,
+            None,
+            None,
+            None,
+            &cache_path,
+            "test-session-1901-ts-whole-file",
+        ))
+        .is_err());
+    }
+
+    /// CTXPACK-1901: CACHE-203 masking applies to `.ts` exactly as it does to
+    /// the languages that shipped with CTXPACK-1801 — in both modes.
+    #[test]
+    fn secret_masking_survives_typescript_comprehend_and_edit() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("config.ts");
+        std::fs::write(
+            &file,
+            "export interface Credentials {\n  awsAccessKeyId: string;\n}\n\n\
+             export const CREDENTIALS: Credentials = {\n  \
+             awsAccessKeyId: \"AKIAIOSFODNN7EXAMPLE\",\n};\n\n\
+             export function loadKey(): string {\n  \
+             if (CREDENTIALS.awsAccessKeyId.length === 0) {\n    \
+             return \"\";\n  }\n  return CREDENTIALS.awsAccessKeyId;\n}\n",
+        )
+        .unwrap();
+        let path = file.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache_path = cache_dir.path().join("cache.db");
+
+        let comprehend = pack_context(base_request(
+            vec![path.clone()],
+            "comprehend",
+            &cache_path,
+            "test-session-1901-ts-mask-comprehend",
+        ))
+        .expect("comprehend on a leaky TS fixture");
+        assert!(
+            !comprehend.to_string().contains("AKIAIOSFODNN7EXAMPLE"),
+            "plaintext credential leaked into a TS comprehend payload: {comprehend}"
+        );
+
+        let (_language, raw_source, parsed) = parse_source_file(&path).unwrap();
+        let masked_text = mask_source(&raw_source).text;
+        assert!(
+            masked_text.contains("#CRED_"),
+            "TS fixture must actually get masked: {masked_text}"
+        );
+        let (node_id, hash, _start, _end) = {
+            let mut cache = open_cache(Some(cache_path.to_str().unwrap())).unwrap();
+            cache.upsert_parse(&parsed).unwrap();
+            find_smallest_node_containing_mask(&cache, &path, &masked_text)
+        };
+        let edit = pack_context(edit_request(
+            &path,
+            &hash,
+            Some(node_id),
+            None,
+            Some(2),
+            &cache_path,
+            "test-session-1901-ts-mask-edit",
+        ))
+        .expect("edit on the masked TS credential span");
+        let payload = edit.to_string();
+        assert!(
+            !payload.contains("AKIAIOSFODNN7EXAMPLE"),
+            "plaintext credential leaked into a TS edit payload: {payload}"
+        );
+        assert!(edit["bytes"].as_str().unwrap().contains("#CRED_"));
+    }
+
+    /// CTXPACK-1903: both `query_ast_node` shapes whose size scaled with the
+    /// file must now fit the default response budget, so the reply carries
+    /// structured rows instead of a `clamped: true` preview.
+    #[test]
+    fn query_ast_node_replies_fit_the_default_budget_on_the_largest_first_party_file() {
+        let root = workspace_root();
+        // 29,985 cached nodes: the largest first-party source file in the repo,
+        // and the one whose unbounded index measured ~196k tokens.
+        let fixture = root.join("crates/symbotree-daemon/src/platform.rs");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+        let tokenizer = ApproxCl100kTokenizer;
+
+        let index = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: None,
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("the default index");
+
+        let index_tokens = tokenizer.count(&index.to_string());
+        assert!(
+            index_tokens < DEFAULT_RESPONSE_BUDGET_TOKENS,
+            "the default index still exceeds the budget it is clamped by: \
+             {index_tokens} >= {DEFAULT_RESPONSE_BUDGET_TOKENS}"
+        );
+        assert_eq!(index["index_truncated"], true);
+        assert_eq!(
+            index["returned_node_count"].as_u64().unwrap() as usize,
+            MAX_INDEXED_NODES_REPORTED
+        );
+        // The total is still reported, so a caller knows what it is not seeing,
+        // and is told which arguments narrow the request.
+        assert!(index["indexed_node_count"].as_u64().unwrap() > 20_000);
+        assert_eq!(index["node_count"], index["indexed_node_count"]);
+        assert!(index["narrow_with"].as_array().unwrap().len() >= 3);
+        assert!(index["root_hash"].as_str().is_some());
+        // Passing through the real dispatch point leaves it unclamped.
+        let dispatched = dispatch_tool(
+            "query_ast_node",
+            json!({ "path": path, "cache": cache.to_string_lossy() }),
+        )
+        .unwrap();
+        assert!(
+            dispatched.get("clamped").is_none(),
+            "the default index must survive the dispatch-point clamp: {dispatched}"
+        );
+
+        // The `hash` enumeration is the rule-R3 answer to an ambiguity refusal,
+        // so it has to survive the clamp too.
+        let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        {
+            let mut cache_handle = open_cache(Some(cache.to_str().unwrap())).unwrap();
+            let (_language, _source, parsed) = parse_source_file(&path).unwrap();
+            cache_handle.upsert_parse(&parsed).unwrap();
+            for (_, _, hash) in cache_handle.node_hashes(&path).unwrap() {
+                *counts.entry(hash.0).or_default() += 1;
+            }
+        }
+        let (shared_hash, shared_count) = counts
+            .into_iter()
+            .max_by_key(|(_, count)| *count)
+            .expect("a most-shared hash");
+        assert!(
+            shared_count > MAX_HASH_MATCHES_REPORTED,
+            "fixture should share one hash across more sites than the cap"
+        );
+
+        let matches = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: Some(shared_hash),
+            node_id: None,
+            name: None,
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("the hash enumeration");
+        let match_tokens = tokenizer.count(&matches.to_string());
+        assert!(
+            match_tokens < DEFAULT_RESPONSE_BUDGET_TOKENS,
+            "the hash enumeration still exceeds its clamp: \
+             {match_tokens} >= {DEFAULT_RESPONSE_BUDGET_TOKENS}"
+        );
+        assert_eq!(matches["matches_truncated"], true);
+        assert_eq!(
+            matches["returned_match_count"].as_u64().unwrap() as usize,
+            MAX_HASH_MATCHES_REPORTED
+        );
+        // `match_count` remains the number of sites, not the number of rows.
+        assert_eq!(
+            matches["match_count"].as_u64().unwrap() as usize,
+            shared_count
+        );
+        assert!(matches["narrow_with"].as_array().is_some());
+    }
+
+    /// CTXPACK-1903 must not change the shape of a reply that already fit:
+    /// small files keep a complete index, and a unique hash keeps a complete
+    /// match set, both with the truncation flags off.
+    #[test]
+    fn query_ast_node_still_returns_complete_replies_when_they_fit() {
+        let root = workspace_root();
+        let fixture = root.join("samples/hello/hello.py");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+
+        let index = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: None,
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("the default index");
+        let returned = index["returned_node_count"].as_u64().unwrap() as usize;
+        let total = index["indexed_node_count"].as_u64().unwrap() as usize;
+        assert!(total <= MAX_INDEXED_NODES_REPORTED);
+        assert_eq!(returned, total);
+        assert_eq!(index["index_truncated"], false);
+        assert_eq!(index["nodes"].as_array().unwrap().len(), total);
+        assert!(
+            index.get("narrow_with").is_none(),
+            "a complete reply needs no narrowing hint: {index}"
+        );
+
+        // A named lookup is unaffected, and its single match is complete.
+        let named = query_ast_node(QueryAstNodeRequest {
+            path,
+            hash: None,
+            node_id: None,
+            name: Some("main".into()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("a named lookup");
+        assert_eq!(named["match_count"], named["returned_match_count"]);
+        assert_eq!(named["matches_truncated"], false);
     }
 
     #[test]

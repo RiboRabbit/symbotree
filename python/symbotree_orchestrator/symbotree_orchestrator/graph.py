@@ -323,13 +323,22 @@ RC3_CUT_TICKETS = {"SELFOPT-1706"}
 
 #: Tickets whose apply-mode execution should fan CTXPACK-1801 pack_context
 #: tool contract / dispatch-clamp / secret-hygiene / edge-invariant checks,
-#: plus the CTXPACK-1803 edit-mode-resolution contract.
-PACK_CONTEXT_TICKETS = {"CTXPACK-1801", "CTXPACK-1803"}
+#: plus the CTXPACK-1803 edit-mode-resolution contract, the CTXPACK-1901
+#: TypeScript/TSX language-coverage contract, and the CTXPACK-1903/1904
+#: bounded-reply and threshold-escalation contracts.
+PACK_CONTEXT_TICKETS = {
+    "CTXPACK-1801",
+    "CTXPACK-1803",
+    "CTXPACK-1901",
+    "CTXPACK-1903",
+    "CTXPACK-1904",
+}
 
 #: Tickets whose apply-mode execution should fan CTXPACK-1802 Cursor
 #: default-on config / prompt-pack / session-metric / secret-hygiene /
-#: edge-invariant + catalog-closure checks.
-SESSION_ACCOUNTING_TICKETS = {"CTXPACK-1802"}
+#: edge-invariant + catalog-closure checks, plus the CTXPACK-1902 measured
+#: session economics and their break-even follow-through.
+SESSION_ACCOUNTING_TICKETS = {"CTXPACK-1802", "CTXPACK-1902"}
 
 
 class OrchestratorState(TypedDict, total=False):
@@ -2528,15 +2537,17 @@ async def rc3_cut_node(state: OrchestratorState) -> dict[str, Any]:
 
 
 async def pack_context_validate_node(state: OrchestratorState) -> dict[str, Any]:
-    """Fan CTXPACK-1801/1803 `pack_context` structural checks asynchronously.
+    """Fan CTXPACK-1801/1803/1901 `pack_context` checks asynchronously.
 
     Apply-mode verification fans tool-catalog contract, dispatch-point
     budget-clamp, CTXPACK-1803 edit-mode resolution (ambiguity refusal,
     `node_id` disambiguation, echoed identity, rules/prompt-pack
-    follow-through), secret-hygiene, and public Cloud Run edge-invariant checks
-    concurrently without blocking the event loop. Every check is a static
-    source/text inspection, so it never requires a live `symbotreed`
-    process, a private host, or GPU/model weights.
+    follow-through), CTXPACK-1901 TypeScript/TSX language coverage (variants,
+    grammars, classified kinds, anchored type contracts, corpus fixtures, and
+    the frozen 10-fixture STREAM-304 suite), secret-hygiene, and public Cloud
+    Run edge-invariant checks concurrently without blocking the event loop.
+    Every check is a static source/text inspection, so it never requires a live
+    `symbotreed` process, a private host, or GPU/model weights.
     """
     selected = state.get("selected")
     if not selected or selected["id"] not in PACK_CONTEXT_TICKETS:
@@ -2564,6 +2575,7 @@ async def pack_context_validate_node(state: OrchestratorState) -> dict[str, Any]
                 f"ok={result.get('ok')} "
                 f"tool={result.get('tool_name')} "
                 f"edit_mode={result.get('edit_mode_resolution_ok')} "
+                f"language_coverage={result.get('language_coverage_ok')} "
                 f"edge={result.get('public_edge_allow_tools')} "
                 f"widens_edge={result.get('widens_public_cloud_run')} "
                 f"epic_complete={result.get('catalog_epic_complete')} "
@@ -2574,11 +2586,14 @@ async def pack_context_validate_node(state: OrchestratorState) -> dict[str, Any]
 
 
 async def session_accounting_validate_node(state: OrchestratorState) -> dict[str, Any]:
-    """Fan CTXPACK-1802 default-on / session-accounting checks asynchronously.
+    """Fan CTXPACK-1802/1902 session-accounting checks asynchronously.
 
     Apply-mode verification fans the Cursor config contract, the agent rules +
     prompt pack contract, the session metrics of the committed accounting
-    report, secret hygiene, and the public Cloud Run edge invariants plus
+    report — including the CTXPACK-1902 measured economics (first-turn premium,
+    break-even turn, the losing one-turn/one-file arm, the first-call raw-token
+    threshold) and the rules/prompt-pack follow-through that carries them to a
+    client — secret hygiene, and the public Cloud Run edge invariants plus
     catalog closure concurrently. Every check reads committed artifacts, so it
     never requires a live `symbotreed`, a private host, or a GPU.
     """
@@ -2608,6 +2623,9 @@ async def session_accounting_validate_node(state: OrchestratorState) -> dict[str
                 f"ok={result.get('ok')} "
                 f"session_reduction={result.get('session_reduction_ratio')} "
                 f"target={result.get('session_target')} "
+                f"break_even_turn={result.get('break_even_turn')} "
+                f"first_turn_premium={result.get('first_turn_premium_tokens')} "
+                f"short_session={result.get('short_session_reduction_ratio')} "
                 f"edge={result.get('public_edge_allow_tools')} "
                 f"widens_edge={result.get('widens_public_cloud_run')} "
                 f"epic={result.get('catalog_epic')} "
@@ -2861,8 +2879,8 @@ def run_orchestrator(
     `private_mcp_plane`, SELFOPT-1701; `source_mount`, SELFOPT-1702;
     `mcp_gap_bridge`, SELFOPT-1703; `full_heal_iteration`, SELFOPT-1704;
     `gate_evidence_promote`, SELFOPT-1705; `rc3_cut`, SELFOPT-1706;
-    `pack_context_validate`, CTXPACK-1801/1803;
-    `session_accounting_validate`, CTXPACK-1802;
+    `pack_context_validate`, CTXPACK-1801/1803/1901;
+    `session_accounting_validate`, CTXPACK-1802/1902;
     `catalog_closure`, EPIC-000 empty-catalog
     regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the

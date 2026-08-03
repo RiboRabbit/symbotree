@@ -60,13 +60,28 @@ def test_catalog_loads_phases():
     assert catalog.get("SELFOPT-1705").status == "implemented"
     assert catalog.get("SELFOPT-1706") is not None
     assert catalog.get("SELFOPT-1706").status == "implemented"
-    # CTXPACK-1801 (pack_context tool + budget clamp), CTXPACK-1802 (Cursor
-    # default-on + session accounting) and CTXPACK-1803 (edit-mode H_node
-    # ambiguity bug) complete → CTXPACK-1800 closed, nothing open.
+    # CTXPACK-1801..1804 complete → CTXPACK-1800 closed. CTXPACK-1900
+    # continued the epic and is complete too: TypeScript/TSX coverage
+    # (CTXPACK-1901), measured session economics (CTXPACK-1902) and the two
+    # readiness bugs (CTXPACK-1903 bounded replies, CTXPACK-1904 snippet
+    # thresholds), so nothing is open.
     assert catalog.get("CTXPACK-1801") is not None
     assert catalog.get("CTXPACK-1801").status == "implemented"
     assert catalog.get("CTXPACK-1802") is not None
     assert catalog.get("CTXPACK-1802").status == "implemented"
     assert catalog.get("CTXPACK-1803") is not None
     assert catalog.get("CTXPACK-1803").status == "implemented"
+    assert catalog.get("CTXPACK-1804") is not None
+    assert catalog.get("CTXPACK-1804").status == "implemented"
+    assert catalog.get("CTXPACK-1901") is not None
+    assert catalog.get("CTXPACK-1901").status == "implemented"
+    assert catalog.get("CTXPACK-1901").epic == "CTXPACK-1900"
+    assert catalog.get("CTXPACK-1902") is not None
+    assert catalog.get("CTXPACK-1902").status == "implemented"
+    assert catalog.get("CTXPACK-1902").epic == "CTXPACK-1900"
+    assert catalog.get("CTXPACK-1903") is not None
+    assert catalog.get("CTXPACK-1903").status == "implemented"
+    assert catalog.get("CTXPACK-1904") is not None
+    assert catalog.get("CTXPACK-1904").status == "implemented"
+    assert catalog.get("CTXPACK-1904").epic == "CTXPACK-1900"
     assert catalog.next_open() is None

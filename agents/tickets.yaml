@@ -2227,13 +2227,19 @@ phases:
           identical 4237-token schema block; replies are counted as rendered
           transcript text so JSON escaping cannot flatter packing. Measured
           offline (no GPU, no live daemon, no Cloud Run call; numbers
-          regenerated under CTXPACK-1803, which grew the billed rules file and
-          tool schema): session_reduction_ratio = 0.5041 (>= 0.40 DoD) with
-          context_loss=false, cache-aware turn-billed 0.7051, no-cache
-          turn-billed floor 0.2771, tool replies alone 0.7315; STREAM-304
+          regenerated under CTXPACK-1803 and again under CTXPACK-1902, both of
+          which grew the billed rules file — 973 -> 1106 -> 1317 tokens, so the
+          packed system prompt is 1604 vs 287):
+          session_reduction_ratio = 0.4961 (>= 0.40 DoD) with
+          context_loss=false, cache-aware turn-billed 0.7041, no-cache
+          turn-billed floor 0.2618, tool replies alone 0.7315; STREAM-304
           per-file reduction preserved at 0.8933 aggregate / 0.8690 worst
           file (>= 0.75) with zero context-loss errors,
-          schema_prefix_emissions=1 and clamped_replies=0. Committed
+          schema_prefix_emissions=1 and clamped_replies=0. CTXPACK-1902 added
+          the measured economics to the same report (first-turn premium +2149,
+          break-even turn 3, cumulative net +13073 after T12, one-turn/one-file
+          short-session arm at -0.3550, first-call break-even 2263 raw tokens).
+          Committed
           artifact: docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json,
           reproduced by scripts/validate_session_accounting.sh (with
           scripts/smoke_cursor_default_on.py --dry-run for the structural
@@ -2335,3 +2341,461 @@ phases:
           CTXPACK-1801..1802 invariants preserved (no post-1803 feature work;
           heal/promote/release and SELFOPT surfaces untouched).
         depends_on: [CTXPACK-1801, CTXPACK-1802]
+      - id: CTXPACK-1804
+        title: Bug — shared daemon cites a schema prefix the client never received
+        epic: CTXPACK-1800
+        priority: 69
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-1804-shared-daemon-session-scope.md,
+            docs/project-files/08-ctxpack/CTXPACK-1800-session-context-packing.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-agent-prompt-pack.md,
+            scripts/cursor_local_mcp.py,
+            scripts/cursor_remote_mcp.py,
+            scripts/validate_session_accounting.sh,
+            scripts/smoke_cursor_default_on.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/session_accounting.py,
+            python/symbotree_orchestrator/tests/test_cursor_bridge_session_scope.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Fixed CTXPACK-1804, found during a readiness review of the shipped
+          CTXPACK-1802 delivery path. pack_context emits the ~1941-token static
+          STREAM-304 schema prefix once per session_id and afterwards sends
+          only schema_ref, and rule R4 forbids a client from asking for it
+          again. The daemon serves one short-lived request per call
+          (Connection: close) so it cannot tell callers apart, and a caller
+          that omits session_id lands in the shared "default" scope for the
+          process lifetime. Neither stdio bridge set an id, so with a
+          long-lived shared symbotreed only the FIRST client ever received the
+          prefix: measured on one hand-started daemon, chat 1 got
+          schema_emitted=true with the prefix and chat 2 got
+          schema_emitted=false with no prefix, leaving it to read op[ name]
+          marker lines without the vocabulary defining them. Invisible on the
+          shipped happy path because the local bridge autostarts a daemon and
+          terminates it on exit (one process per client); it appears as soon as
+          an operator runs a persistent daemon or points several clients at one
+          gateway. Fix: both scripts/cursor_local_mcp.py and
+          scripts/cursor_remote_mcp.py generate one opaque scope per process
+          (default_session_id -> cursor-local-/cursor-remote-<12 hex>) and
+          default it into pack_context arguments (scope_pack_session); a
+          caller-supplied session_id always wins, other tools pass through
+          untouched, blank/malformed arguments count as absent, and
+          --session-id / SYMBOTREE_PACK_SESSION_ID pins the scope for
+          operators and tests. Rejected alternative: always emitting the
+          prefix when session_id is missing would re-pay ~1941 tokens per call,
+          the exact regression this epic prevents. Verified on a shared
+          long-lived daemon: every chat now gets the prefix exactly once
+          (amortization preserved within a session, correctness restored
+          across sessions) and an explicitly-scoped host keeps its own
+          continuity. Reuse only: no daemon change, no tool-schema or agent-rule
+          change (so the committed CTXPACK-1802-session-report.json numbers are
+          unaffected), no new server/gateway, no STREAM-301..304 / tokenizer /
+          CACHE changes. The scope is a random opaque id, never a token or
+          path. Public Cloud Run autonomy-edge tool list unchanged and
+          pack_context still absent from the edge (the remote-bridge fix serves
+          the private autonomy preset); heal/promote/release and SELFOPT
+          surfaces untouched. Contract asserted by
+          tests/test_cursor_bridge_session_scope.py,
+          scripts/validate_session_accounting.sh,
+          scripts/smoke_cursor_default_on.py, and the LangGraph
+          session_accounting_validate node. Catalog: CTXPACK-1800 remains
+          complete with no pending tickets (next-open none).
+        depends_on: [CTXPACK-1802, CTXPACK-1803]
+  - id: 10
+    name: Packed Context Coverage & Session Economics
+    goal: >
+      Close the two readiness gaps left after CTXPACK-1804: pack_context
+      helped almost nothing on a TypeScript codebase (.ts/.tsx resolved to
+      Language::Unknown, so both modes failed and rule R2 sent the client
+      to raw reads), and the shipped rules told a client to pack
+      unconditionally even where the committed report already shows raw
+      reading is cheaper. Widens language coverage and makes the cost model
+      honest — never touches heal/promote/release paths, SELFOPT surfaces,
+      or the public Cloud Run allowlist, and never adds a second MCP tool,
+      server or gateway.
+    tickets:
+      - id: CTXPACK-1901
+        title: TypeScript/TSX coverage for pack_context
+        epic: CTXPACK-1900
+        priority: 70
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-1900-packed-context-coverage-session-economics.md,
+            Cargo.toml,
+            crates/symbotree-core/src/lib.rs,
+            crates/symbotree-core/src/asg.rs,
+            crates/symbotree-parser/Cargo.toml,
+            crates/symbotree-parser/src/lib.rs,
+            crates/symbotree-parser/src/asg.rs,
+            crates/symbotree-parser/tests/polyglot_corpus.rs,
+            crates/symbotree-cache/src/lib.rs,
+            crates/symbotree-decoder/src/codegen.rs,
+            crates/symbotree-stream/src/classify.rs,
+            crates/symbotree-stream/src/anchor.rs,
+            crates/symbotree-stream/src/rank.rs,
+            crates/symbotree-stream/src/lib.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            samples/hello/corpus/typescript/,
+            samples/hello/corpus/tsx/,
+            samples/hello/corpus/MANIFEST.txt,
+            samples/typescript/,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented CTXPACK-1901, the first readiness gap found after
+          CTXPACK-1804: Language::from_path recognised only
+          .py .rs .js .mjs .cjs .cpp .cc .cxx .hpp .h .c .go .java .kt .kts
+          .xml .sql, so a .ts/.tsx file resolved to Language::Unknown,
+          parse_source_file returned "unsupported language for path",
+          pack_context failed for BOTH modes, and rule R2's
+          unsupported-language carve-out sent the client to raw reads — the
+          whole token-optimization epic delivered ~zero benefit on a
+          TypeScript or React codebase. Fix: tree-sitter-typescript 0.23
+          (the sibling grammars' series, compatible with the pinned
+          tree-sitter 0.24) added to [workspace.dependencies] and
+          symbotree-parser, with BOTH LANGUAGE_TYPESCRIPT and LANGUAGE_TSX
+          wired; Language gains two variants — Typescript (.ts/.mts/.cts)
+          and Tsx (.tsx), kept distinct because JSX changes the expression
+          grammar — plus as_str and the asg.rs display-name table. Every
+          exhaustive Language match handled deliberately, with no catch-all
+          hiding a degraded language: symbotree-cache's language_from_cached
+          round-trips "typescript"/"tsx" (otherwise a cached TS file streams
+          as Unknown), symbotree-parser's ASG symbol table names TS
+          function_declaration / method_definition and resolves
+          property_identifier for class members, polyglot_corpus knows both
+          roots are `program`, and symbotree-decoder's DECODER-502 codegen
+          keeps refusing TS with UnsupportedLanguage rather than emitting a
+          JavaScript fragment into a .ts span. STREAM-301: classify_kind is
+          kind-name based, so TS inherits the JS kinds, and the TS-only ones
+          were added — interface_declaration, type_alias_declaration,
+          enum_declaration, abstract_class_declaration, method_signature,
+          property_signature, function_signature, abstract_method_signature,
+          construct_signature, index_signature, public_field_definition,
+          ambient_declaration, internal_module. STREAM-303: TS type
+          contracts (interface / type alias / enum / abstract class /
+          ambient) are Semantic Anchors via the new
+          SemanticAnchorKind::TypeContract and
+          SemanticAnchorSet::discover_in_language, so an interface survives
+          thresholding despite having no inbound PageRank call mass;
+          deliberately scoped to Typescript/Tsx because Java also spells
+          interface_declaration / enum_declaration and anchoring those would
+          move already-measured STREAM-304 numbers. Corpus:
+          samples/hello/corpus/typescript/ and .../tsx/ carry 10 fixtures
+          each exercising TS-specific structure (interfaces, generics,
+          enums, decorators, abstract classes, namespaces + ambient
+          declarations, async, JSX/fragments/generic components for .tsx),
+          appended to samples/hello/corpus/MANIFEST.txt with both variants in
+          the polyglot_corpus required list; all 20 parse with zero
+          ERROR/MISSING nodes. samples/benchmark is FROZEN at 10 fixtures —
+          no TS fixture was added there, so
+          docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json is
+          byte-identical and still reproduced by
+          scripts/validate_session_accounting.sh
+          (session_reduction_ratio 0.5041, cache-aware 0.7051, no-cache floor
+          0.2771, per-file 0.8933 aggregate / 0.8690 worst). TS quality is
+          proven on dedicated module-scale fixtures
+          (samples/typescript/ledger_service.ts + ledger_panel.tsx):
+          comprehend reports language typescript/tsx with reduction_ratio
+          0.9186 / 0.9312 (>= the 0.75 STREAM-304 per-file target) and
+          context_loss=false, and interfaces / type aliases / enums / props
+          contracts are retained symbols. The whole 20-file corpus also packs
+          >= 0.75 per file; at snippet scale the default p80 cutoff drops the
+          last control-flow marker and reports context_loss=true for TS
+          exactly as it already does for JavaScript and Python snippets
+          (asserted as a control), which is the rule-R4b case, and the
+          documented lower-threshold remedy clears it. Edit mode on TS is
+          byte-exact and keeps the CTXPACK-1803 contract: structural twins
+          (repeated methods, repeated interfaces) are refused with candidate
+          spans, node_id disambiguates, and node_id / content_hash /
+          hash_match_count are echoed; .mts/.cts/.tsx all pack and edit.
+          CACHE-203 masking holds on .ts for both comprehend and edit. Reuse
+          only: no second MCP tool, no new server/gateway, no change to the
+          pack_context tool schema or the agent rules (both billed by the
+          accounting harness), no STREAM-301..304 ranking or tokenizer math
+          change, no CACHE hashing change; Z3/BMC/decoder gates untouched.
+          Public Cloud Run autonomy-edge tool list byte-for-byte unchanged
+          and pack_context still absent from the edge; never
+          SYMBOTREE_ALLOW_TOOLS=all; no plaintext tokens in repo or PR.
+          LangGraph pack_context_validate node extended with a
+          language-coverage chunk (Language variants + from_path extensions,
+          grammars wired, TS kinds classified, type contracts anchored and
+          scoped, corpus fixtures + required-list entries, benchmark suite
+          still 10 fixtures) requiring no live daemon. Catalog: phase 10 /
+          CTXPACK-1900 opens with this ticket; next-open advances to
+          CTXPACK-1902. Prior EPIC-000 + AUTONOMY-1501..1506 +
+          CLOUD-1601..1606 + SELFOPT-1701..1706 + CTXPACK-1801..1804
+          invariants preserved (heal/promote/release and SELFOPT surfaces
+          untouched).
+        depends_on: [PARSER-101, STREAM-304, CTXPACK-1801, CTXPACK-1804]
+      - id: CTXPACK-1902
+        title: Measured session economics + break-even guidance
+        epic: CTXPACK-1900
+        priority: 71
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-1900-packed-context-coverage-session-economics.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-cursor-default-on-session-accounting.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-agent-prompt-pack.md,
+            docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json,
+            docs/project-files/08-ctxpack/CTXPACK-1800-session-context-packing.md,
+            .cursor/rules/symbotree-pack-context.mdc,
+            crates/symbotree-daemon/src/session_accounting.rs,
+            scripts/validate_session_accounting.sh,
+            python/symbotree_orchestrator/symbotree_orchestrator/session_accounting.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_session_accounting.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented CTXPACK-1902, the second readiness gap after
+          CTXPACK-1804: rules R1/R2 told an agent to pack for ANY code read
+          and never raw-read, but the committed report already contradicted
+          that for short sessions — turn T01 is the one turn where packing
+          costs tokens (-59%), because it carries the once-per-session static
+          schema prefix. A rule that is wrong on turn one, in the direction of
+          costing the user more, is a rule an agent learns to distrust. Fix:
+          crates/symbotree-daemon/src/session_accounting.rs now MEASURES the
+          economics instead of leaving them implicit. The two-arm replay was
+          factored into replay_session(), so the harness replays the full
+          12-turn suite and, with its own session scope, a one-turn/one-file
+          session; SessionEconomics reports packed_rules_premium_tokens (1317,
+          sunk for any session because the rules are always applied),
+          schema_prefix_tokens (1941, first packed reply only),
+          first_turn_premium_tokens (+2149 packed minus baseline after T01),
+          break_even_turn (3 = T03, the first turn whose cumulative packed
+          total is at or below the cumulative baseline while charging the
+          packed arm its system-prompt premium), break_even_turn_id,
+          cumulative_net_tokens_at_end (+13073 after T12), a ShortSessionArm
+          measuring the losing case (baseline 6054 vs packed 8203,
+          session_reduction_ratio -0.3550, packed_premium_tokens +2149,
+          packed_costs_more true) and first_call_break_even_raw_tokens (2263
+          raw tokens ~= 7951 source bytes) with its auditable inputs
+          (FirstCallBreakEven: prefix 1941, packed envelope 98, baseline
+          envelope 19, measured stream/raw body share 0.1071). Every
+          SessionTaskReport also carries cumulative_baseline_tokens /
+          cumulative_packed_tokens / cumulative_net_tokens, so the crossover is
+          visible per turn and the final row reconciles with the DoD totals.
+          Reuse only: the STREAM-304 approx_cl100k tokenizer and the real
+          platform::dispatch_tool path — no tokenizer rework, no second token
+          model, no new MCP tool/server/gateway, no STREAM-301..304 ranking or
+          CACHE hashing change. Addition, not restructuring: every pre-existing
+          report field and all three billing views are intact, task_count stays
+          12 and fixture_count stays 10 (asserted in Rust and in the
+          orchestrator node). The report verdict now also requires
+          break_even_turn to exist, so a suite where packing never pays for
+          itself cannot report ok=true. Delivery path: ONE tight rule R1b
+          ("know when packing costs more") in
+          .cursor/rules/symbotree-pack-context.mdc states the measured
+          break-even and the bounded exception as an explicit quantified
+          carve-out FROM R2 (R2's never-raw-read default still holds for
+          everything else, and its permitted list now names R1b): a session
+          that reads a single file under ~2300 approx_cl100k tokens (~8 KB) and
+          then answers is cheaper raw. Mirrored in the prompt pack (Prompt A
+          R1b, Prompt B exception, and an anti-patterns row for "packed a
+          single small file for a one-shot question"). Because the rules file
+          is include_str!'d into PACKED_AGENT_RULES, R1b is billed to the packed
+          arm: packed_rules_tokens 1106 -> 1317 and session_reduction_ratio
+          0.5041 -> 0.4961 (still >= 0.40 DoD) with context_loss=false,
+          cache-aware turn-billed 0.7041, no-cache floor 0.2618, per-file
+          STREAM-304 unchanged at 0.8933 aggregate / 0.8690 worst,
+          schema_prefix_emissions=1, clamped_replies=0. Every quoted number
+          that moved was updated: the three tables plus the new section 5a and
+          the DoD verdict in
+          CTXPACK-1802-cursor-default-on-session-accounting.md, the
+          measured-numbers paragraph in CTXPACK-1800-session-context-packing.md,
+          the CTXPACK-1802 notes above, and the CTXPACK-1900 epic doc.
+          scripts/validate_session_accounting.sh asserts the new fields
+          (break_even_turn present and <= 4, first-turn premium positive,
+          first-call threshold positive, the short-session arm reported and
+          losing, task_count 12, fixture_count 10) plus R1b in the rules and
+          prompt pack, and scripts/smoke_cursor_default_on.py --dry-run still
+          passes. LangGraph session_accounting_validate session_metrics chunk
+          extended with the measured fields, the cumulative-totals
+          reconciliation, and a rules/prompt-pack follow-through check that R1b
+          shipped as a carve-out rather than a replacement; CTXPACK-1902 joins
+          SESSION_ACCOUNTING_TICKETS. Public Cloud Run autonomy-edge tool list
+          unchanged and pack_context still absent from the edge; never
+          SYMBOTREE_ALLOW_TOOLS=all; no plaintext tokens in repo or PR;
+          Z3/BMC/decoder gates and heal/promote/release surfaces untouched.
+          Catalog: phase 10 / CTXPACK-1900 is complete with this ticket — no
+          pending CTXPACK tickets remain (next-open none). Prior EPIC-000 +
+          AUTONOMY-1501..1506 + CLOUD-1601..1606 + SELFOPT-1701..1706 +
+          CTXPACK-1801..1804 + CTXPACK-1901 invariants preserved.
+        depends_on: [CTXPACK-1802, CTXPACK-1901]
+      - id: CTXPACK-1903
+        title: Bug — query_ast_node replies outgrow the budget that clamps them
+        epic: CTXPACK-1900
+        priority: 72
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-1903-query-ast-node-index-budget.md,
+            crates/symbotree-daemon/src/platform.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Fixed CTXPACK-1903, found during the client-readiness review after
+          CTXPACK-1901/1902 by driving scripts/cursor_local_mcp.py as a stdio
+          MCP client against the workspace daemon. Two query_ast_node reply
+          shapes had a size that scaled with the file while the CTXPACK-1801
+          response budget clamp sits at a fixed 8000 approx_cl100k tokens: the
+          default whole-file index enumerated EVERY cached node, and the `hash`
+          lookup enumerated EVERY node sharing a structural H_node with two
+          64-char hashes per row. Past the budget the clamp replaced the whole
+          payload with a {clamped:true, preview} object carrying no nodes, no
+          matches and no root_hash — correct by design, but it dead-ended rule
+          R3's documented query_ast_node -> pack_context edit flow, and rule R5
+          told the client to narrow a call with no narrowing argument left. The
+          `hash` shape was the sharper edge because it is exactly what
+          CTXPACK-1803 tells a client to do after an ambiguity refusal
+          ("re-issue with node_id from query_ast_node"). Measured live at the
+          default budget before the fix: platform.rs (29985 nodes) and
+          samples/typescript/ledger_panel.tsx (1637 nodes) both clamped
+          (original_tokens 39454 for the tsx file), and the shipped STREAM-304
+          fixture samples/benchmark/r00_payments_ledger/main.cpp clamped on a
+          hash shared by 279 sites (original_tokens 14020) — so a fixture from
+          our own benchmark suite triggers it, not just unusually large files.
+          The workaround was already visible in our own suite:
+          crates/symbotree-daemon/tests/daemon_rpc.rs resolves by name with the
+          comment "not the full-file node dump, which the same budget clamp
+          would rightly clip for a file this size". Fix: bound both shapes by
+          construction (MAX_INDEXED_NODES_REPORTED = 100,
+          MAX_HASH_MATCHES_REPORTED = 40 — the same posture and roughly the same
+          size as CTXPACK-1803's MAX_EDIT_CANDIDATES_REPORTED), keep the true
+          totals so a caller can tell "40 sites" from "40 of 279"
+          (indexed_node_count / returned_node_count / index_truncated, and
+          match_count keeping its meaning beside returned_match_count /
+          matches_truncated), and carry a narrow_with hint on a truncated reply
+          naming the narrowing arguments that already exist (name, hash,
+          node_id, pack_context mode=comprehend) so the clamp's "narrow, do not
+          retry" posture has something to point at. Replies that already fit are
+          unchanged apart from the counters, with truncation flags false and no
+          hint. Deliberately NOT done: adding limit/offset/kind arguments, which
+          would grow the query_ast_node schema that BOTH accounting arms pay for
+          on every request, to page a dump no client flow needs — pack_context
+          comprehend is the whole-file reading surface and name/hash/node_id are
+          the addressing ones. Reuse only: no tool-schema change, no agent-rules
+          change (rule R3 already resolves "by name or node id"), no cache API
+          change (node_hashes / nodes_by_hash are correct and untouched), no
+          STREAM-301..304 / tokenizer / CACHE hashing change, so
+          docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json is
+          byte-identical and still reproduced by
+          scripts/validate_session_accounting.sh (session_reduction_ratio
+          0.4961). Verified live at the default budget after the fix: the
+          platform.rs index returns clamped=false with node_count 31875,
+          returned 100, truncated true, root_hash present and 4 narrowing hints;
+          the main.cpp hash enumeration returns clamped=false with match_count
+          279, returned 40, truncated true. Two unit tests assert the property
+          rather than the constant — the largest first-party file's index and
+          hash replies are tokenized and required to sit below
+          DEFAULT_RESPONSE_BUDGET_TOKENS (and to survive the real dispatch
+          point unclamped), while small-file replies stay complete. Note
+          query_ast_node IS on the public Cloud Run autonomy-edge allowlist, so
+          this also stops the public endpoint from building an unbounded reply,
+          without changing which tools it exposes: the edge tool list is
+          byte-for-byte unchanged and pack_context stays absent from it. Never
+          SYMBOTREE_ALLOW_TOOLS=all; no plaintext tokens in repo or PR;
+          Z3/BMC/decoder gates and heal/promote/release surfaces untouched.
+          LangGraph pack_context_validate dispatch_and_budget_clamp chunk
+          extended with the bounded-reply contract (bounds present, totals
+          reported, narrowing named, both tests present), no live daemon needed.
+          Catalog: next-open advances to CTXPACK-1904. Prior EPIC-000 +
+          AUTONOMY-1501..1506 + CLOUD-1601..1606 + SELFOPT-1701..1706 +
+          CTXPACK-1801..1804 + CTXPACK-1901..1902 invariants preserved.
+        depends_on: [CTXPACK-1801, CTXPACK-1803]
+      - id: CTXPACK-1904
+        title: Bug — the default threshold reports context loss on snippet-sized files
+        epic: CTXPACK-1900
+        priority: 73
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-1904-snippet-threshold-context-loss.md,
+            crates/symbotree-daemon/src/platform.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Fixed CTXPACK-1904, the second bug from the client-readiness review
+          after CTXPACK-1901/1902. STREAM-302 thresholding is a PERCENTILE
+          cutoff, so it removes a proportion of the stream and that proportion
+          does not shrink because the file is small: on a snippet the default
+          80th-percentile cutoff keeps only the top two or three symbols and the
+          single `return` marker goes with the rest, so detect_context_loss
+          correctly reported context_loss=true. The tool was honest and rule R4b
+          had the answer ("re-pack that path with a lower threshold (e.g. 60,
+          then 40)"), but the cost of that honesty landed on every client on
+          every small file as an extra round trip — and the failure mode when an
+          agent skips R4b is the worst kind, reasoning from a stream the tool
+          already declared unfaithful. Measured before the fix over the
+          PARSER-101 corpus: typescript/01_greet.ts (11 pre-threshold symbols ->
+          3 retained: module, func, decl), javascript/01_greet.js (6 -> 2) and
+          tsx/01_greet.tsx (9 -> 3) all reported context_loss=true, while
+          module-scale files (samples/typescript/ledger_service.ts, 279 -> 65)
+          were unaffected — which is why the STREAM-304 benchmark suite never
+          showed it. Not language-specific: it surfaced on the CTXPACK-1901 TS
+          corpus but JavaScript and Python snippets behave identically, which is
+          why CTXPACK-1901 shipped a JavaScript control assertion. Fix:
+          pack_context performs the documented remedy itself. The per-file pass
+          was factored into platform::pack_file_at_threshold, and a file that
+          reports context_loss is re-packed at PACK_THRESHOLD_FALLBACKS =
+          [60.0, 40.0] — exactly the cutoffs rule R4b names — stopping at the
+          first that clears the loss. Fallbacks at or above the requested cutoff
+          are skipped, so an explicitly low request is never escalated upward;
+          the ladder stops at 40 rather than dropping thresholding altogether so
+          the STREAM-304 per-file reduction target keeps holding, and a file
+          still lossy at 40 is reported as lossy rather than silently
+          un-thresholded (R4b remains the client's fallback there). The reply
+          stays auditable: threshold_percentile is still the REQUESTED cutoff,
+          while the file carries effective_threshold_percentile and
+          context_loss_recovered and the reply carries threshold_escalated_files
+          plus the threshold_fallbacks ladder. Those fields are emitted ONLY
+          when an escalation happened (serde skip_serializing_if +
+          escalated.then_some), so a reply that needed none is byte-for-byte what
+          CTXPACK-1802 measured — which matters because every packed reply is
+          billed by the accounting harness. Verified: the corpus now returns
+          context_loss=false throughout with the escalation announced per file
+          (javascript/01_greet.js recovered at 40 with reduction 0.8235,
+          javascript/05_async.js at 60 with 0.8710), and
+          docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json is
+          byte-identical and still reproduced by
+          scripts/validate_session_accounting.sh (session_reduction_ratio
+          0.4961, break_even_turn 3). Reuse only: no STREAM-301..304 ranking or
+          tokenizer change (the fix re-runs the existing ranking pass at an
+          existing documented cutoff), no CACHE change, no tool-schema change,
+          no agent-rules change (R4b still describes the semantics and the
+          beyond-40 fallback). comprehend_recovers_snippet_context_loss_at_a_
+          lower_cutoff asserts the whole contract: recovery, the effective cutoff
+          being one of the documented fallbacks and below the requested one, the
+          requested cutoff still reported, the recovered stream actually carrying
+          the control flow that was lost, the per-file target still met, an
+          enterprise fixture gaining NO extra fields, and a request already at 40
+          not escalating; the CTXPACK-1901 corpus test and its JavaScript control
+          now assert recovery rather than loss. LangGraph pack_context_validate
+          dispatch_and_budget_clamp chunk extended with the escalation contract
+          (ladder matches R4b in both the code and the rules file, escalation
+          reported, emitted only when it happened, test present). Public Cloud
+          Run autonomy-edge tool list unchanged and pack_context still absent
+          from the edge; never SYMBOTREE_ALLOW_TOOLS=all; no plaintext tokens in
+          repo or PR; Z3/BMC/decoder gates and heal/promote/release surfaces
+          untouched. Catalog: phase 10 / CTXPACK-1900 is complete again — no
+          pending CTXPACK tickets remain (next-open none). Prior EPIC-000 +
+          AUTONOMY-1501..1506 + CLOUD-1601..1606 + SELFOPT-1701..1706 +
+          CTXPACK-1801..1804 + CTXPACK-1901..1903 invariants preserved.
+        depends_on: [CTXPACK-1801, CTXPACK-1901]

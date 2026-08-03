@@ -71,6 +71,8 @@ if [[ -f "${BRIDGE}" && -x "${BRIDGE}" ]] \
   && grep -q 'symbotreed' "${BRIDGE}" \
   && grep -q 'tools/call' "${BRIDGE}" \
   && grep -q -- '--print-config' "${BRIDGE}" \
+  && grep -q 'scope_pack_session' "${BRIDGE}" \
+  && grep -q 'default_session_id' "${BRIDGE}" \
   && ! grep -q 'asyncio.start_server' "${BRIDGE}"; then
   ok "${BRIDGE} bridges stdio MCP onto the workspace daemon socket"
 else
@@ -87,6 +89,8 @@ if [[ -f "${RULES}" ]] \
   && grep -q 'H_node' "${RULES}" \
   && grep -q 'symbotree-stream-schema-v1' "${RULES}" \
   && grep -q 'clamped' "${RULES}" \
+  && grep -q 'R1b' "${RULES}" \
+  && grep -q 'break-even' "${RULES}" \
   && grep -q 'autonomy-edge' "${RULES}"; then
   ok "${RULES}"
 else
@@ -96,6 +100,7 @@ fi
 if [[ -f "${PACK}" ]] \
   && grep -q 'NEVER RAW-READ' "${PACK}" \
   && grep -q 'EXACTLY ONE H_node' "${PACK}" \
+  && grep -q 'R1b KNOW WHEN PACKING COSTS MORE' "${PACK}" \
   && grep -q 'symbotree-stream-schema-v1' "${PACK}" \
   && grep -q 'validate_session_accounting.sh' "${PACK}" \
   && grep -q 'smoke_cursor_default_on.py' "${PACK}" \
@@ -208,6 +213,11 @@ import json, sys
 report = json.loads(open(sys.argv[1], encoding="utf-8").read())
 session_target, file_target = float(sys.argv[2]), float(sys.argv[3])
 stream = report.get("stream_304") or {}
+# CTXPACK-1902: the economics must be measured, not implied — and the
+# break-even has to be early enough for the always-applied rules to be honest.
+economics = report.get("economics") or {}
+short = economics.get("short_session") or {}
+break_even = economics.get("break_even_turn")
 checks = {
     "session_reduction": float(report.get("session_reduction_ratio", 0.0)) >= session_target,
     "context_loss_false": report.get("context_loss") is False,
@@ -216,6 +226,18 @@ checks = {
     "schema_prefix_once": report.get("schema_prefix_emissions") == 1,
     "no_clamped_replies": report.get("clamped_replies") == 0,
     "tokenizer_reused": report.get("tokenizer") == "approx_cl100k_offline",
+    "task_count_frozen": report.get("task_count") == 12,
+    "fixture_count_frozen": stream.get("file_count") == 10,
+    "break_even_measured": isinstance(break_even, int) and 1 <= break_even <= 4,
+    "first_turn_premium_measured": int(economics.get("first_turn_premium_tokens", 0)) > 0,
+    "first_call_threshold_measured": int(
+        economics.get("first_call_break_even_raw_tokens", 0)
+    )
+    > 0,
+    "short_session_reported": short.get("task_count") == 1
+    and short.get("file_read_count") == 1
+    and short.get("packed_costs_more") is True
+    and float(short.get("session_reduction_ratio", 0.0)) < 0.0,
     "offline": report.get("requires_live_daemon") is False
     and report.get("requires_gpu") is False
     and report.get("requires_network") is False,
@@ -230,6 +252,16 @@ print(
         report.get("billed_prompt_reduction_ratio", 0.0),
         stream.get("min_file_reduction_ratio", 0.0),
         report.get("context_loss"),
+    )
+)
+print(
+    "first_turn_premium={} break_even_turn={} cumulative_net_at_end={} "
+    "first_call_break_even_raw_tokens={} short_session_ratio={:.4f}".format(
+        economics.get("first_turn_premium_tokens"),
+        break_even,
+        economics.get("cumulative_net_tokens_at_end"),
+        economics.get("first_call_break_even_raw_tokens"),
+        float(short.get("session_reduction_ratio", 0.0)),
     )
 )
 if failed:

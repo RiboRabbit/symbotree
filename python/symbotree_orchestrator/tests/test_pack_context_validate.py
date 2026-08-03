@@ -1,4 +1,4 @@
-"""Tests for the CTXPACK-1801/1803 LangGraph `pack_context` validation node."""
+"""Tests for the CTXPACK-1801/1803/1901 LangGraph `pack_context` node."""
 
 from __future__ import annotations
 
@@ -9,12 +9,16 @@ from symbotree_orchestrator import graph as graph_mod
 from symbotree_orchestrator.catalog import repo_root_from
 from symbotree_orchestrator.graph import pack_context_validate_node
 from symbotree_orchestrator.pack_context_validate import (
+    BENCHMARK_FIXTURE_COUNT,
+    FILES_PER_LANGUAGE,
     PACK_CONTEXT_CHUNKS,
     PRE_CTXPACK_1801_EDGE_TOOLS,
+    TYPESCRIPT_STREAM_KINDS,
     check_catalog_status,
     check_dispatch_and_budget_clamp,
     check_edge_invariant,
     check_edit_mode_resolution,
+    check_language_coverage,
     check_secret_hygiene,
     check_tool_catalog_contract,
     verify_pack_context,
@@ -92,6 +96,22 @@ def test_dispatch_and_budget_clamp_ok():
     root = repo_root_from(Path(__file__))
     result = check_dispatch_and_budget_clamp(root)
     assert result["ok"] is True, (result.get("missing"), result.get("secret_hits"))
+    required = result["required"]
+    # CTXPACK-1903: no reply may be built to outgrow the clamp, and a bounded
+    # one has to say what it is not showing plus how to narrow.
+    assert required["index_reply_bounded"] is True
+    assert required["hash_matches_bounded"] is True
+    assert required["bounded_replies_report_totals"] is True
+    assert required["bounded_replies_name_the_narrowing"] is True
+    assert required["budget_fit_test_present"] is True
+    assert required["complete_reply_test_present"] is True
+    # CTXPACK-1904: comprehend applies rule R4b's own remedy, at the cutoffs the
+    # rule names, and only announces it when it happened.
+    assert required["threshold_fallbacks_match_r4b"] is True
+    assert required["escalates_on_context_loss"] is True
+    assert required["escalation_is_reported"] is True
+    assert required["escalation_only_when_it_happened"] is True
+    assert required["escalation_test_present"] is True
 
 
 def test_edit_mode_resolution_contract_ok():
@@ -116,6 +136,37 @@ def test_edit_mode_resolution_contract_ok():
     assert result["changes_cache_hashing"] is False
 
 
+def test_language_coverage_includes_typescript_and_tsx():
+    root = repo_root_from(Path(__file__))
+    result = check_language_coverage(root)
+    assert result["ok"] is True, result.get("missing")
+    required = result["required"]
+    # CTXPACK-1901: both grammars reach Language, and .tsx stays distinct.
+    assert required["typescript_grammar_wired"] is True
+    assert required["tsx_grammar_wired"] is True
+    assert required["typescript_variant"] is True
+    assert required["tsx_variant"] is True
+    assert required["from_path_extensions"] is True
+    # No catch-all may silently degrade a language.
+    assert required["cached_language_round_trip"] is True
+    assert required["asg_symbol_kinds"] is True
+    # Type shape survives thresholding, scoped to the TS grammars.
+    assert required["typescript_kinds_classified"] is True
+    assert result["unclassified_kinds"] == []
+    assert len(TYPESCRIPT_STREAM_KINDS) >= 8
+    assert required["type_contracts_anchored"] is True
+    assert required["anchors_scoped_to_typescript"] is True
+    # Corpus carries both variants; the STREAM-304 suite stays frozen.
+    assert result["corpus_counts"] == {
+        "typescript": FILES_PER_LANGUAGE,
+        "tsx": FILES_PER_LANGUAGE,
+    }
+    assert result["benchmark_fixture_count"] == BENCHMARK_FIXTURE_COUNT
+    assert required["no_typescript_benchmark_fixture"] is True
+    assert result["expands_benchmark_suite"] is False
+    assert result["requires_live_daemon"] is False
+
+
 def test_secret_hygiene_ok():
     root = repo_root_from(Path(__file__))
     result = check_secret_hygiene(root)
@@ -138,8 +189,13 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_1801_implemented"] is True
     assert result["required"]["ctxpack_1802_present"] is True
     assert result["required"]["ctxpack_1803_implemented"] is True
-    # CTXPACK-1803 was the last open CTXPACK ticket, so the epic is closed.
-    assert result["epic"] == "CTXPACK-1800"
+    assert result["required"]["ctxpack_1804_implemented"] is True
+    # CTXPACK-1800 closed with CTXPACK-1804; CTXPACK-1900 continued the epic
+    # and closed with CTXPACK-1904, so nothing is open.
+    assert result["required"]["ctxpack_1900_epic_present"] is True
+    assert result["required"]["ctxpack_1901_implemented"] is True
+    assert result["epic"] == "CTXPACK-1900"
+    assert result["closed_epic"] == "CTXPACK-1800"
     assert result["epic_complete"] is True
     assert result["next_open"] is None
 
@@ -149,12 +205,17 @@ def test_verify_pack_context_ok():
     result = asyncio.run(verify_pack_context(root))
     assert result["ok"] is True, result
     assert result["chunk_count"] == len(PACK_CONTEXT_CHUNKS)
-    assert result["tickets"] == ["CTXPACK-1801", "CTXPACK-1803"]
+    assert result["tickets"] == ["CTXPACK-1801", "CTXPACK-1803", "CTXPACK-1901"]
     assert result["tool_name"] == "pack_context"
     assert result["edit_mode_resolution_ok"] is True
+    assert result["language_coverage_ok"] is True
+    assert result["packed_languages"] == ["typescript", "tsx"]
+    assert result["expands_benchmark_suite"] is False
     assert result["adds_mcp_tool"] is False
     assert result["public_edge_allow_tools"] == "autonomy-edge"
     assert result["widens_public_cloud_run"] is False
     assert result["requires_live_daemon"] is False
+    assert result["catalog_epic"] == "CTXPACK-1900"
+    assert result["catalog_closed_epic"] == "CTXPACK-1800"
     assert result["catalog_epic_complete"] is True
     assert result["catalog_next_open"] is None
