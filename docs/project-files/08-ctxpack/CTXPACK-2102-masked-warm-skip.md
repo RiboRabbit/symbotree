@@ -1,7 +1,7 @@
 # CTXPACK-2102 | Masked `source_hash` warm skip (design A)
 
 **Type:** Ticket (epic CTXPACK-2100)
-**Status:** Pending (lands after CTXPACK-2101)
+**Status:** Implemented
 **Severity of the defect it closes:** Medium latency on warm multi-file `pack_context` batches — reopen SQLite + parse + upsert even when masked content is unchanged
 **Depends on:** CTXPACK-2101, CACHE-203 secret masking, CTXPACK-1801
 
@@ -48,12 +48,12 @@ on secret-bearing files.
 
 ## 3. Acceptance
 
-- [ ] One `AstCache` per comprehend request
-- [ ] Warm compare uses **masked** digest only
-- [ ] Pack still passes **raw** source
-- [ ] `secret_bearing_file_warm_hits_on_second_comprehend` pins `#CRED_` warm-hit
-- [ ] No `refresh_parse_with` on this path
-- [ ] Parallel upsert not introduced (`&mut AstCache` stays sequential)
+- [x] One `AstCache` per comprehend request
+- [x] Warm compare uses **masked** digest only
+- [x] Pack still passes **raw** source
+- [x] `secret_bearing_file_warm_hits_on_second_comprehend` pins `#CRED_` warm-hit
+- [x] No `refresh_parse_with` on this path
+- [x] Parallel upsert not introduced (`&mut AstCache` stays sequential)
 
 ## 4. Out of scope
 

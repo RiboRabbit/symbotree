@@ -40,8 +40,8 @@ def test_catalog_empty_and_next_open_none():
     assert result["active"] == []
     assert result["summary"]["implemented"] == result["summary"]["total"] == 47
     # CTXPACK-1800/1900/2000 are closed; CTXPACK-2100 is open with next_open
-    # CTXPACK-2102 until 2102/2103 land.
-    assert result.get("catalog_next_open") == "CTXPACK-2102"
+    # CTXPACK-2103 until 2103 lands.
+    assert result.get("catalog_next_open") == "CTXPACK-2103"
 
 
 def test_critical_invariant_paths_present():

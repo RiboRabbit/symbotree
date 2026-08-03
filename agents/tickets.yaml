@@ -3328,20 +3328,27 @@ phases:
         title: Masked source_hash warm skip (design A)
         epic: CTXPACK-2100
         priority: 79
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-2100-pack-path-hotpath-cleanup.md,
             docs/project-files/08-ctxpack/CTXPACK-2102-masked-warm-skip.md,
             crates/symbotree-daemon/src/platform.rs,
             python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
+            python/symbotree_orchestrator/tests/test_session_accounting.py,
             agents/tickets.yaml,
           ]
         notes: >
-          Pending CTXPACK-2102. One AstCache per comprehend; warm skip when
+          Implemented CTXPACK-2102. One AstCache per comprehend; warm skip when
           NodeHash::from_bytes(mask_source(&raw).text.as_bytes()) matches
           cache.source_hash; pack still uses raw; secret_bearing_file_warm_hits
           pins #CRED_ warm-hit. Never refresh_parse_with as pack fast path.
+          Measured: warm multi-file packs skip parse+upsert on masked digest hit.
+          Catalog next-open advances to CTXPACK-2103. STREAM-302 math untouched.
         depends_on: [CTXPACK-2101]
       - id: CTXPACK-2103
         title: Hoist prepares in recompute_ancestor_hashes

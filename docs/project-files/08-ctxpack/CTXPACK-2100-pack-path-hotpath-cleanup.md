@@ -45,7 +45,7 @@ None of the three needs a new tool, a ranking rewrite, or a surgery change.
 | ID | Title | Priority | Status | Intent |
 |----|-------|----------|--------|--------|
 | **CTXPACK-2101** | `pre_had_*` + single ranked serialize on pack | 78 | Implemented on its PR | Record faithfulness probes before retain; drop the *extra* `serialize_cached` in platform; keep benchmark unranked for metrics |
-| **CTXPACK-2102** | Masked `source_hash` warm skip (design A) | 79 | Follows 2101 | One `AstCache` per request; warm hit skips parse/upsert; pack still uses raw |
+| **CTXPACK-2102** | Masked `source_hash` warm skip (design A) | 79 | Implemented on its PR | One `AstCache` per request; warm hit skips parse/upsert; pack still uses raw |
 | **CTXPACK-2103** | Hoist prepares in `recompute_ancestor_hashes` | 80 | Follows 2102 | Prepare parent/child/UPDATE stmts once; no merkle algorithm change |
 
 ### Dependencies
