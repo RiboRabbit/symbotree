@@ -1,7 +1,7 @@
 # CTXPACK-1900 | Packed Context Coverage & Session Economics
 
 **Type:** Epic (post–CTXPACK-1800)
-**Status:** In progress (CTXPACK-1901 delivered; CTXPACK-1902 open)
+**Status:** Complete (CTXPACK-1901 + CTXPACK-1902 delivered)
 **Owner role:** Principal Architect
 **Depends on:** PARSER-101 (polyglot tree-sitter frontend), STREAM-301..304 (thresholded symbol stream + `approx_cl100k` tokenizer), CACHE-201..203 (H_node cache + secret masking), CTXPACK-1801 (`pack_context`), CTXPACK-1802 (default-on rules + session accounting harness), CTXPACK-1803 (edit-mode disambiguation), CTXPACK-1804 (per-client pack session scope)
 **Outcomes:** `pack_context` helps on the languages clients actually bring to it, and the cost model it ships with is measured rather than asserted — including the case where packing loses.
@@ -46,7 +46,24 @@ new tool, a new server, or a change to how ranking or tokenizing works.
 | ID | Title | Priority | Status | Intent |
 |----|-------|----------|--------|--------|
 | **CTXPACK-1901** | TypeScript/TSX coverage for `pack_context` | 70 | Implemented | Wire `tree-sitter-typescript` (both `LANGUAGE_TYPESCRIPT` and `LANGUAGE_TSX`), add `Language::Typescript` / `Language::Tsx`, classify the TS-only declaration kinds, anchor TS type contracts, and prove comprehend/edit quality on dedicated TS fixtures without touching the frozen STREAM-304 suite |
-| **CTXPACK-1902** | Measured session economics + break-even guidance | 71 | Pending | Make the harness emit `first_turn_premium`, `break_even_turn`, a short-session arm and a first-call raw-token threshold; add one quantified carve-out rule (R1b) that says when raw reading is cheaper, without contradicting R2 |
+| **CTXPACK-1902** | Measured session economics + break-even guidance | 71 | Implemented | The harness emits `first_turn_premium`, `break_even_turn`, a losing short-session arm and a first-call raw-token threshold; rule R1b states the measured carve-out from R2 |
+
+Both tickets are implemented, so the epic has no open work.
+
+**CTXPACK-1901 measured:** `pack_context` comprehend on the TypeScript /
+TSX quality fixtures reports the right language with **91.86%** / **93.12%**
+per-file reduction and `context_loss=false`; edit mode is byte-exact and keeps
+the CTXPACK-1803 refusal + `node_id` disambiguation + echoed-identity contract;
+`samples/benchmark` and the committed session report were untouched.
+
+**CTXPACK-1902 measured:** packing is **2,149 tokens behind after turn 1**,
+reaches **break-even on turn 3**, and ends the 12-turn suite **13,073 tokens
+ahead**. The one-turn / one-file arm is a measured **−35.50%** — packing loses
+there — and a *first* pack call only stops costing more above **2,263 raw
+tokens (~8 KB of source)**. Adding rule R1b to carry that guidance cost the
+packed arm 211 tokens, moving the headline from 50.41% to **49.61%** (still
+≥40%). See `CTXPACK-1802-cursor-default-on-session-accounting.md` §5a and the
+committed `CTXPACK-1802-session-report.json`.
 
 ### Dependencies
 

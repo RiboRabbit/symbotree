@@ -174,13 +174,14 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_1802_present"] is True
     assert result["required"]["ctxpack_1803_implemented"] is True
     assert result["required"]["ctxpack_1804_implemented"] is True
-    # CTXPACK-1800 closed with CTXPACK-1804; CTXPACK-1900 continues the epic,
-    # so the next open ticket is its session-economics one.
+    # CTXPACK-1800 closed with CTXPACK-1804; CTXPACK-1900 continued the epic
+    # and closed with CTXPACK-1902, so nothing is open.
     assert result["required"]["ctxpack_1900_epic_present"] is True
+    assert result["required"]["ctxpack_1901_implemented"] is True
     assert result["epic"] == "CTXPACK-1900"
     assert result["closed_epic"] == "CTXPACK-1800"
-    assert result["epic_complete"] is False
-    assert result["next_open"] == "CTXPACK-1902"
+    assert result["epic_complete"] is True
+    assert result["next_open"] is None
 
 
 def test_verify_pack_context_ok():
@@ -200,5 +201,5 @@ def test_verify_pack_context_ok():
     assert result["requires_live_daemon"] is False
     assert result["catalog_epic"] == "CTXPACK-1900"
     assert result["catalog_closed_epic"] == "CTXPACK-1800"
-    assert result["catalog_epic_complete"] is False
-    assert result["catalog_next_open"] == "CTXPACK-1902"
+    assert result["catalog_epic_complete"] is True
+    assert result["catalog_next_open"] is None

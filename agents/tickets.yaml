@@ -2227,13 +2227,19 @@ phases:
           identical 4237-token schema block; replies are counted as rendered
           transcript text so JSON escaping cannot flatter packing. Measured
           offline (no GPU, no live daemon, no Cloud Run call; numbers
-          regenerated under CTXPACK-1803, which grew the billed rules file and
-          tool schema): session_reduction_ratio = 0.5041 (>= 0.40 DoD) with
-          context_loss=false, cache-aware turn-billed 0.7051, no-cache
-          turn-billed floor 0.2771, tool replies alone 0.7315; STREAM-304
+          regenerated under CTXPACK-1803 and again under CTXPACK-1902, both of
+          which grew the billed rules file — 973 -> 1106 -> 1317 tokens, so the
+          packed system prompt is 1604 vs 287):
+          session_reduction_ratio = 0.4961 (>= 0.40 DoD) with
+          context_loss=false, cache-aware turn-billed 0.7041, no-cache
+          turn-billed floor 0.2618, tool replies alone 0.7315; STREAM-304
           per-file reduction preserved at 0.8933 aggregate / 0.8690 worst
           file (>= 0.75) with zero context-loss errors,
-          schema_prefix_emissions=1 and clamped_replies=0. Committed
+          schema_prefix_emissions=1 and clamped_replies=0. CTXPACK-1902 added
+          the measured economics to the same report (first-turn premium +2149,
+          break-even turn 3, cumulative net +13073 after T12, one-turn/one-file
+          short-session arm at -0.3550, first-call break-even 2263 raw tokens).
+          Committed
           artifact: docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json,
           reproduced by scripts/validate_session_accounting.sh (with
           scripts/smoke_cursor_default_on.py --dry-run for the structural
@@ -2532,7 +2538,7 @@ phases:
         title: Measured session economics + break-even guidance
         epic: CTXPACK-1900
         priority: 71
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-1900-packed-context-coverage-session-economics.md,
@@ -2544,7 +2550,84 @@ phases:
             crates/symbotree-daemon/src/session_accounting.rs,
             scripts/validate_session_accounting.sh,
             python/symbotree_orchestrator/symbotree_orchestrator/session_accounting.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
             python/symbotree_orchestrator/tests/test_session_accounting.py,
             agents/tickets.yaml,
           ]
+        notes: >
+          Implemented CTXPACK-1902, the second readiness gap after
+          CTXPACK-1804: rules R1/R2 told an agent to pack for ANY code read
+          and never raw-read, but the committed report already contradicted
+          that for short sessions — turn T01 is the one turn where packing
+          costs tokens (-59%), because it carries the once-per-session static
+          schema prefix. A rule that is wrong on turn one, in the direction of
+          costing the user more, is a rule an agent learns to distrust. Fix:
+          crates/symbotree-daemon/src/session_accounting.rs now MEASURES the
+          economics instead of leaving them implicit. The two-arm replay was
+          factored into replay_session(), so the harness replays the full
+          12-turn suite and, with its own session scope, a one-turn/one-file
+          session; SessionEconomics reports packed_rules_premium_tokens (1317,
+          sunk for any session because the rules are always applied),
+          schema_prefix_tokens (1941, first packed reply only),
+          first_turn_premium_tokens (+2149 packed minus baseline after T01),
+          break_even_turn (3 = T03, the first turn whose cumulative packed
+          total is at or below the cumulative baseline while charging the
+          packed arm its system-prompt premium), break_even_turn_id,
+          cumulative_net_tokens_at_end (+13073 after T12), a ShortSessionArm
+          measuring the losing case (baseline 6054 vs packed 8203,
+          session_reduction_ratio -0.3550, packed_premium_tokens +2149,
+          packed_costs_more true) and first_call_break_even_raw_tokens (2263
+          raw tokens ~= 7951 source bytes) with its auditable inputs
+          (FirstCallBreakEven: prefix 1941, packed envelope 98, baseline
+          envelope 19, measured stream/raw body share 0.1071). Every
+          SessionTaskReport also carries cumulative_baseline_tokens /
+          cumulative_packed_tokens / cumulative_net_tokens, so the crossover is
+          visible per turn and the final row reconciles with the DoD totals.
+          Reuse only: the STREAM-304 approx_cl100k tokenizer and the real
+          platform::dispatch_tool path — no tokenizer rework, no second token
+          model, no new MCP tool/server/gateway, no STREAM-301..304 ranking or
+          CACHE hashing change. Addition, not restructuring: every pre-existing
+          report field and all three billing views are intact, task_count stays
+          12 and fixture_count stays 10 (asserted in Rust and in the
+          orchestrator node). The report verdict now also requires
+          break_even_turn to exist, so a suite where packing never pays for
+          itself cannot report ok=true. Delivery path: ONE tight rule R1b
+          ("know when packing costs more") in
+          .cursor/rules/symbotree-pack-context.mdc states the measured
+          break-even and the bounded exception as an explicit quantified
+          carve-out FROM R2 (R2's never-raw-read default still holds for
+          everything else, and its permitted list now names R1b): a session
+          that reads a single file under ~2300 approx_cl100k tokens (~8 KB) and
+          then answers is cheaper raw. Mirrored in the prompt pack (Prompt A
+          R1b, Prompt B exception, and an anti-patterns row for "packed a
+          single small file for a one-shot question"). Because the rules file
+          is include_str!'d into PACKED_AGENT_RULES, R1b is billed to the packed
+          arm: packed_rules_tokens 1106 -> 1317 and session_reduction_ratio
+          0.5041 -> 0.4961 (still >= 0.40 DoD) with context_loss=false,
+          cache-aware turn-billed 0.7041, no-cache floor 0.2618, per-file
+          STREAM-304 unchanged at 0.8933 aggregate / 0.8690 worst,
+          schema_prefix_emissions=1, clamped_replies=0. Every quoted number
+          that moved was updated: the three tables plus the new section 5a and
+          the DoD verdict in
+          CTXPACK-1802-cursor-default-on-session-accounting.md, the
+          measured-numbers paragraph in CTXPACK-1800-session-context-packing.md,
+          the CTXPACK-1802 notes above, and the CTXPACK-1900 epic doc.
+          scripts/validate_session_accounting.sh asserts the new fields
+          (break_even_turn present and <= 4, first-turn premium positive,
+          first-call threshold positive, the short-session arm reported and
+          losing, task_count 12, fixture_count 10) plus R1b in the rules and
+          prompt pack, and scripts/smoke_cursor_default_on.py --dry-run still
+          passes. LangGraph session_accounting_validate session_metrics chunk
+          extended with the measured fields, the cumulative-totals
+          reconciliation, and a rules/prompt-pack follow-through check that R1b
+          shipped as a carve-out rather than a replacement; CTXPACK-1902 joins
+          SESSION_ACCOUNTING_TICKETS. Public Cloud Run autonomy-edge tool list
+          unchanged and pack_context still absent from the edge; never
+          SYMBOTREE_ALLOW_TOOLS=all; no plaintext tokens in repo or PR;
+          Z3/BMC/decoder gates and heal/promote/release surfaces untouched.
+          Catalog: phase 10 / CTXPACK-1900 is complete with this ticket — no
+          pending CTXPACK tickets remain (next-open none). Prior EPIC-000 +
+          AUTONOMY-1501..1506 + CLOUD-1601..1606 + SELFOPT-1701..1706 +
+          CTXPACK-1801..1804 + CTXPACK-1901 invariants preserved.
         depends_on: [CTXPACK-1802, CTXPACK-1901]

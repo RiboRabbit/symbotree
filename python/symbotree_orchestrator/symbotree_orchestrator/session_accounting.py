@@ -19,7 +19,10 @@ call.
 * Session metrics: the harness reuses the STREAM-304 tokenizer and the real
   `pack_context` dispatch point, and the committed report meets the
   CTXPACK-1800 DoD (>=40% session reduction, `context_loss=false`, per-file
-  reduction still >=75%).
+  reduction still >=75%). CTXPACK-1902 additionally requires the *economics* to
+  be measured — first-turn premium, break-even turn, a losing one-turn/one-file
+  arm, and a first-call raw-token threshold — and requires the shipped rules and
+  prompt pack to carry that break-even guidance.
 * Secret hygiene: no plaintext token / private-key literal in any CTXPACK-1802
   surface, and no unrestricted `SYMBOTREE_ALLOW_TOOLS=all` grant.
 * Edge invariants + catalog: `pack_context` stays in the `autonomy` preset and
@@ -60,6 +63,16 @@ LOCAL_SERVER_NAME = "symbotree-local"
 #: CTXPACK-1800 DoD thresholds.
 SESSION_REDUCTION_TARGET = 0.40
 FILE_REDUCTION_TARGET = 0.75
+
+#: CTXPACK-1802 suite shape, frozen: 12 documented turns over 10 STREAM-304
+#: fixtures. CTXPACK-1901 kept the fixture count and CTXPACK-1902 adds fields,
+#: not turns.
+SESSION_TASK_COUNT = 12
+BENCHMARK_FIXTURE_COUNT = 10
+
+#: CTXPACK-1902: an always-applied rule that tells clients to pack is only
+#: honest if packing pays for itself within the first few turns.
+MAX_BREAK_EVEN_TURN = 4
 
 #: The public Cloud Run `autonomy-edge` tool set, unchanged since CLOUD-1604.
 PUBLIC_EDGE_TOOLS: tuple[str, ...] = (
@@ -212,6 +225,17 @@ def check_session_metrics(root: Path) -> dict[str, Any]:
     ]
     session_ratio = float(report.get("session_reduction_ratio") or 0.0)
     file_ratio = float(stream.get("min_file_reduction_ratio") or 0.0)
+
+    # CTXPACK-1902: the economics, measured rather than asserted in prose.
+    economics = report.get("economics") or {}
+    short = economics.get("short_session") or {}
+    first_call = economics.get("first_call_break_even") or {}
+    break_even = economics.get("break_even_turn")
+    turn_reports = report.get("tasks") or []
+    rules = _read(root, AGENT_RULES_REL_PATH)
+    pack = _read(root, PROMPT_PACK_REL_PATH)
+    doc = _read(root, DOCS_REL_PATH)
+
     required = {
         "harness_exists": bool(harness),
         "harness_bin_exists": (root / HARNESS_BIN_REL_PATH).is_file(),
@@ -233,6 +257,65 @@ def check_session_metrics(root: Path) -> dict[str, Any]:
         "no_file_context_loss": stream.get("context_loss_errors") == 0,
         "schema_prefix_once": report.get("schema_prefix_emissions") == 1,
         "no_clamped_replies": report.get("clamped_replies") == 0,
+        # The suite shape is frozen: CTXPACK-1902 adds fields, not turns, and
+        # CTXPACK-1901 deliberately left the STREAM-304 fixtures alone.
+        "task_count_frozen": report.get("task_count") == SESSION_TASK_COUNT,
+        "fixture_count_frozen": stream.get("file_count") == BENCHMARK_FIXTURE_COUNT,
+        # All three billing views survive the addition.
+        "three_billing_views": all(
+            isinstance(report.get(field), (int, float))
+            for field in (
+                "session_reduction_ratio",
+                "cached_prefix_billed_reduction_ratio",
+                "billed_prompt_reduction_ratio",
+            )
+        ),
+        # Economics measured by the harness.
+        "harness_measures_economics": "struct SessionEconomics" in harness
+        and "fn session_economics(" in harness,
+        "harness_replays_short_session": "struct ShortSessionArm" in harness
+        and "tasks[..1]" in harness,
+        "first_turn_premium_measured": isinstance(
+            economics.get("first_turn_premium_tokens"), int
+        )
+        and economics["first_turn_premium_tokens"] > 0,
+        "break_even_turn_measured": isinstance(break_even, int)
+        and 1 <= break_even <= MAX_BREAK_EVEN_TURN,
+        "break_even_turn_named": economics.get("break_even_turn_id")
+        in {turn.get("id") for turn in turn_reports},
+        "cumulative_totals_reconcile": bool(turn_reports)
+        and turn_reports[-1].get("cumulative_packed_tokens")
+        == (report.get("packed") or {}).get("session_tokens")
+        and turn_reports[-1].get("cumulative_baseline_tokens")
+        == (report.get("baseline") or {}).get("session_tokens"),
+        "short_session_arm_reported": short.get("task_count") == 1
+        and short.get("file_read_count") == 1
+        and short.get("packed_costs_more") is True
+        and float(short.get("session_reduction_ratio") or 0.0) < 0.0,
+        "first_call_threshold_measured": int(
+            economics.get("first_call_break_even_raw_tokens") or 0
+        )
+        > int(economics.get("schema_prefix_tokens") or 0),
+        "first_call_threshold_auditable": all(
+            field in first_call
+            for field in (
+                "schema_prefix_tokens",
+                "packed_envelope_tokens",
+                "baseline_envelope_tokens",
+                "stream_body_share",
+                "approx_source_bytes",
+            )
+        ),
+        # Follow-through: the guidance has to reach the client, and R1b must be
+        # a carve-out from R2 rather than a replacement for it.
+        "rules_state_break_even": "R1b" in rules and "break-even" in rules.lower(),
+        "rules_keep_r2_default": "R2 — never raw-read" in rules
+        and "R1b" in rules.split("## R2")[1],
+        "prompt_pack_states_break_even": "R1b KNOW WHEN PACKING COSTS MORE" in pack,
+        "prompt_pack_flags_the_anti_pattern": "single small file for a one-shot question"
+        in pack.lower(),
+        "doc_documents_economics": "break_even_turn" in doc
+        and "short-session arm" in doc.lower(),
         "offline_reproducible": report.get("requires_live_daemon") is False
         and report.get("requires_gpu") is False
         and report.get("requires_network") is False,
@@ -249,6 +332,13 @@ def check_session_metrics(root: Path) -> dict[str, Any]:
         "file_target": FILE_REDUCTION_TARGET,
         "task_count": len(tasks.get("tasks", [])),
         "fixture_count": len(fixtures),
+        "first_turn_premium_tokens": economics.get("first_turn_premium_tokens"),
+        "break_even_turn": break_even,
+        "cumulative_net_tokens_at_end": economics.get("cumulative_net_tokens_at_end"),
+        "first_call_break_even_raw_tokens": economics.get(
+            "first_call_break_even_raw_tokens"
+        ),
+        "short_session_reduction_ratio": short.get("session_reduction_ratio"),
         "path": REPORT_REL_PATH,
     }
 
@@ -413,6 +503,14 @@ async def verify_session_accounting(root: Path) -> dict[str, Any]:
         "session_target": SESSION_REDUCTION_TARGET,
         "min_file_reduction_ratio": metrics.get("min_file_reduction_ratio"),
         "context_loss": False,
+        # CTXPACK-1902: the measured economics, surfaced on the node result so a
+        # run reports when packing pays for itself and when it does not.
+        "first_turn_premium_tokens": metrics.get("first_turn_premium_tokens"),
+        "break_even_turn": metrics.get("break_even_turn"),
+        "first_call_break_even_raw_tokens": metrics.get(
+            "first_call_break_even_raw_tokens"
+        ),
+        "short_session_reduction_ratio": metrics.get("short_session_reduction_ratio"),
         "public_edge_allow_tools": "autonomy-edge",
         "public_edge_url": PUBLIC_EDGE_URL,
         "secret_id": SECRET_ID,
