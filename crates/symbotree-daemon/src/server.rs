@@ -364,7 +364,12 @@ fn handle_rpc_method(
         | "ingest_heal_queue"
         | "run_closed_loop"
         | "list_promote_status"
-        | "pack_context" => {
+        | "pack_context"
+        | "dispatch_workflow"
+        | "list_workflow_runs"
+        | "get_workflow_run"
+        | "get_workflow_logs"
+        | "cancel_workflow_run" => {
             // Convenience aliases: method name == tool name.
             if !allowlist.allows(method) {
                 return Err(tool_forbidden(method));

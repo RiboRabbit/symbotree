@@ -49,6 +49,9 @@ tokio = { workspace = true, features = ["fs", "io-util", "macros", "net", "rt-mu
 tower = { version = "0.5", features = ["util"] }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
+# CIOPS-2602: blocking GitHub Actions API client for ci-ops MCP tools.
+ureq = { version = "2.12", default-features = true, features = ["json"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 assert_cmd = { workspace = true }

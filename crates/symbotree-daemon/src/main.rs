@@ -46,9 +46,10 @@ struct Cli {
     #[arg(long)]
     token_file: Option<PathBuf>,
 
-    /// Tool allowlist: `all`, `autonomy`, `autonomy-edge`, or CSV tool names.
+    /// Tool allowlist: `all`, `autonomy`, `autonomy-edge`, `ci-ops`, or CSV tool names.
     /// Overrides SYMBOTREE_ALLOW_TOOLS. Remote listen defaults to `autonomy`
     /// (soak). Hosted Cloud Run edge should set `autonomy-edge` (CLOUD-1604).
+    /// CIOPS `cinf` private plane should set `ci-ops` (CIOPS-2602).
     #[arg(long)]
     allow_tools: Option<String>,
 

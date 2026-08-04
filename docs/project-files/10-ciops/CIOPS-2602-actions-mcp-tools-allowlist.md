@@ -1,7 +1,7 @@
 # CIOPS-2602 | GitHub Actions MCP tools + `ci-ops` allowlist
 
 **Type:** Implementation  
-**Status:** Pending  
+**Status:** Implemented  
 **Epic:** CIOPS-2600  
 **Depends on:** CIOPS-2601, AUTONOMY-1502, CLOUD-1604  
 **Owner role:** Principal Architect  
@@ -16,19 +16,26 @@ these tools to public `autonomy-edge`.
 
 ---
 
-## 2. Tools (v1)
+## 2. Tools (v1) — landed
 
 | Tool | Purpose |
 |------|---------|
 | `dispatch_workflow` | `workflow_dispatch` on `owner/name` + workflow file + inputs |
 | `list_workflow_runs` | Recent runs for a workflow / repo |
 | `get_workflow_run` | One run’s status / conclusion / URLs |
-| `get_workflow_logs` | Bounded, redacted log excerpt |
+| `get_workflow_logs` | Jobs summary + bounded, redacted log excerpt |
 | `cancel_workflow_run` | Cancel an in-progress run |
 
-Auth: daemon reads a GitHub token from env / token-file (Actions + contents
-scopes as needed). Repo allowlist from env (CSV of `owner/name`). Refuse
-out-of-allowlist targets.
+Auth / allowlist (env only — never tool args):
+
+| Env | Purpose |
+|-----|---------|
+| `SYMBOTREE_GITHUB_TOKEN` or `GITHUB_TOKEN` | PAT / token with Actions scope |
+| `SYMBOTREE_GITHUB_TOKEN_FILE` | Optional token file |
+| `SYMBOTREE_GITHUB_REPO_ALLOWLIST` | CSV of `owner/name` |
+| `SYMBOTREE_GITHUB_API_BASE` | Optional API base (tests / GHES) |
+
+Module: `crates/symbotree-daemon/src/ci_ops.rs`.
 
 ---
 
@@ -37,12 +44,8 @@ out-of-allowlist targets.
 | Preset | Use |
 |--------|-----|
 | `ci-ops` | CIOPS `cinf` private Tailscale session |
-| `autonomy` / `all` | Unchanged for `tinf` code plane |
-| `autonomy-edge` | Unchanged; **no** CIOPS tools |
-
-Follow CTXPACK/CLOUD pattern: register schemas in `mcp.rs`, dispatch handlers
-(new `ci_ops` module or `platform.rs`), entries in `allowlist.rs`, tests that
-lock the edge denylist.
+| `autonomy` / `all` | Unchanged for `tinf` code plane (`all` still unrestricted) |
+| `autonomy-edge` | Unchanged; **no** CIOPS tools (locked in denylist + tests) |
 
 ---
 

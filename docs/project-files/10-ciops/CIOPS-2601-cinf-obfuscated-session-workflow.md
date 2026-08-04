@@ -1,8 +1,8 @@
 # CIOPS-2601 | `cinf` obfuscated session workflow
 
 **Type:** Implementation  
-**Status:** Pending (infra file present on `cinf`; Symbotree catalog + mirror +
-contract docs land in this ticket; `ci-ops` tool wiring is CIOPS-2602/2603)  
+**Status:** Implemented (infra file present on `cinf`; Symbotree catalog + mirror +
+contract docs landed; `ci-ops` tool wiring is CIOPS-2603)  
 **Epic:** CIOPS-2600  
 **Depends on:** CIOPS-2600, TINF-2501  
 **Owner role:** Principal Architect  
