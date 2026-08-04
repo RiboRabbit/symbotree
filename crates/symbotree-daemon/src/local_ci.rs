@@ -322,7 +322,6 @@ pub fn cancel_local_ci_run(req: CancelLocalCiRunRequest) -> Result<Value, Platfo
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::local_ci_capacity::{compute_capacity, CapacityConfig, HostResources};
 
     #[test]

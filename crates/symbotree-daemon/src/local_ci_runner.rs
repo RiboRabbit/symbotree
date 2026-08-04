@@ -156,7 +156,7 @@ fn detect_head_ref(checkout: &Path) -> String {
             }
         })
         .filter(|s| !s.is_empty() && s != "HEAD")
-        .unwrap_or_else(|| resolve_act_default_branch())
+        .unwrap_or_else(resolve_act_default_branch)
 }
 
 #[derive(Debug)]
