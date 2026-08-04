@@ -86,7 +86,7 @@ def test_catalog_loads_phases():
     assert catalog.get("CTXPACK-1904").epic == "CTXPACK-1900"
     assert catalog.get("CTXPACK-1905") is not None
     assert catalog.get("CTXPACK-1905").status == "implemented"
-    # CTXPACK-2200 open: 2201 implemented; next_open = CTXPACK-2202.
+    # CTXPACK-2200 open: 2201+2202 implemented; next_open = CTXPACK-2203.
     assert catalog.get("CTXPACK-2001") is not None
     assert catalog.get("CTXPACK-2001").status == "implemented"
     assert catalog.get("CTXPACK-2001").epic == "CTXPACK-2000"
@@ -105,9 +105,10 @@ def test_catalog_loads_phases():
     assert catalog.get("CTXPACK-2201") is not None
     assert catalog.get("CTXPACK-2201").status == "implemented"
     assert catalog.get("CTXPACK-2201").epic == "CTXPACK-2200"
-    assert catalog.get("CTXPACK-2202").status == "pending"
+    assert catalog.get("CTXPACK-2202").status == "implemented"
+    assert catalog.get("CTXPACK-2203").status == "pending"
     assert catalog.next_open() is not None
-    assert catalog.next_open().id == "CTXPACK-2202"
+    assert catalog.next_open().id == "CTXPACK-2203"
     # Phase 14 / TINF-2501 (infra n1.yml) is implemented; does not steal next_open.
     assert catalog.get("TINF-2501") is not None
     assert catalog.get("TINF-2501").status == "implemented"
@@ -119,8 +120,8 @@ def test_catalog_loads_phases():
     assert catalog.get("CIOPS-2602").status == "implemented"
     assert catalog.get("CIOPS-2603").status == "implemented"
     assert catalog.get("CIOPS-2604").status == "implemented"
-    # Phase 16 / CIOPS-2700: 2701 implemented; next open in phase is 2702
-    # (global next_open remains CTXPACK-2202 at lower priority).
+    # Phase 16 / CIOPS-2700: all implemented; phase closed
+    # (global next_open remains CTXPACK-2203 at lower priority).
     assert catalog.get("CIOPS-2701") is not None
     assert catalog.get("CIOPS-2701").status == "implemented"
     assert catalog.get("CIOPS-2701").epic == "CIOPS-2700"
@@ -143,4 +144,4 @@ def test_catalog_loads_phases():
     assert catalog.get("CIOPS-2902").status == "implemented"
     assert catalog.get("CIOPS-2902").epic == "CIOPS-2900"
     assert catalog.next_open(18) is None
-    # Global next_open remains CTXPACK-2202 at lower priority.
+    # Global next_open remains CTXPACK-2203 at lower priority.

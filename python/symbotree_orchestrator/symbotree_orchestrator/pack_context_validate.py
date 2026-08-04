@@ -835,12 +835,17 @@ def check_multi_client_delivery(root: Path) -> dict[str, Any]:
         "cursor_shape_unchanged": cursor_entry.get("command") in ("python3", "python")
         and any("${workspaceFolder}" in str(a) for a in cursor_entry.get("args") or []),
         # Gemini CLI has no `type` key and does not interpolate ${workspaceFolder}.
+        # Args must be absolute host paths (`/` on POSIX, `X:\` on Windows).
         "gemini_shape_valid": bool(gemini_entry)
         and "type" not in gemini_entry
         and all(
             "${workspaceFolder}" not in str(a) for a in gemini_entry.get("args") or []
         )
-        and any(str(a).startswith("/") for a in gemini_entry.get("args") or []),
+        and any(
+            (s := str(a)).startswith("/")
+            or (len(s) >= 3 and s[1] == ":" and s[2] in "\\/")
+            for a in gemini_entry.get("args") or []
+        ),
         # Claude Code requires an explicit stdio type.
         "claude_shape_requires_stdio_type": claude_entry.get("type") == "stdio",
         "generic_shape_states_transport": generic.get("transport") == "stdio"
@@ -873,7 +878,10 @@ def check_multi_client_delivery(root: Path) -> dict[str, Any]:
             "SYMBOTREE_ALLOW_TOOLS=all" not in text for text in snippet_texts.values()
         ),
         # Untouched surfaces this ticket must not have grown.
-        "no_new_mcp_tool": mcp.count('name: "') == 17,
+        # Baseline after CTXPACK-1801 was 17; CIOPS-2600 (+5 Actions) and
+        # CIOPS-2700 (+6 local act) landed on main — pin the current catalog
+        # so CTXPACK tickets still cannot sneak an 18th product tool.
+        "no_new_mcp_tool": mcp.count('name: "') == 28,
         "threshold_fallbacks_unchanged": "PACK_THRESHOLD_FALLBACKS: [f64; 2] = [60.0, 40.0]"
         in _read_source(root, PLATFORM_REL_PATH),
     }
@@ -998,8 +1006,7 @@ def check_pack_path_hotpath(root: Path) -> dict[str, Any]:
 def check_pack_path_graph_fuse(root: Path) -> dict[str, Any]:
     """CTXPACK-2201..2203: ranked-path graph-fuse contracts (static).
 
-    Soft until tickets land: chunk ok requires only the epic doc + that
-    serialize_ranked_cached still exists. Fuse flags stay False until 2201/2202.
+    Soft only for CTXPACK-2203 closeout; 2201/2202 flags are hard.
     """
     rank = _read_source(root, RANK_REL_PATH)
     epic = _read_source(
@@ -1042,6 +1049,7 @@ def check_pack_path_graph_fuse(root: Path) -> dict[str, Any]:
         and asg_fetches <= 1
         and "fn serialize_from_cached_root" in serialize_src
         and "asg_edges(" not in from_root_fn
+        and "ranked_path_needs_asg" in rank
     )
 
     required = {
@@ -1052,18 +1060,16 @@ def check_pack_path_graph_fuse(root: Path) -> dict[str, Any]:
         "single_asg_fetch": single_asg,
         "from_cache_api_retained": "fn from_cache" in rank or "pub fn from_cache" in rank,
     }
-    # Soft until 2202: ASG fuse. 2201 hard-requires single AST materialization.
-    hard = {
-        k: v
-        for k, v in required.items()
-        if k not in {"single_asg_fetch"}
-    }
+    # Soft until CTXPACK-2203: freeze-suite closeout only.
+    # CTXPACK-2202: single_asg_fetch is now hard.
+    hard = required
     missing = [name for name, ok in hard.items() if not ok]
     return {
         "ok": not missing,
         "skipped": False,
         "required": required,
         "missing": missing,
+        "asg_edges_fetches_in_ranked": asg_fetches,
         "ctxpack_2201_ok": required["single_ast_materialization"],
         "ctxpack_2202_ok": required["single_asg_fetch"],
         "ctxpack_2203_ok": False,  # flipped true only when catalog closes
@@ -1224,9 +1230,8 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
             prior_missing.extend(pending)
         required["epic_prior_tickets_implemented"] = not prior_missing
     missing = [name for name, ok in required.items() if not ok]
-    # Soft-fail: 2201..2203 may still be pending while phase 13 is open.
+    # Soft-fail: only CTXPACK-2203 remains pending while phase 13 is open.
     soft = {
-        "ctxpack_2202_implemented",
         "ctxpack_2203_implemented",
     }
     hard_missing = [m for m in missing if m not in soft]

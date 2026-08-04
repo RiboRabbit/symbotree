@@ -432,8 +432,10 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
     ],
     "CTXPACK-2202": [
         "Fetch asg_edges at most once on the ranked path; thread the same slice into stream ASG attach + from_ast + rank_symbol_stream_with_asg",
+        "Extend serialize_from_cached_root to take &[CachedAsgEdge] and stop calling asg_edges itself",
         "When ASG options are all off, fetch zero times; do NOT change ASG semantics or anchor exemption",
-        "Depends on CTXPACK-2201 single-root shape",
+        "Harden LangGraph pack_path_graph_fuse ctxpack_2202_ok; leave CTXPACK-2203 soft",
+        "Preserve CTXPACK-2100 + CTXPACK-2201 invariants",
     ],
     "CTXPACK-2203": [
         "Prove STREAM-304 / CTXPACK-2002 ratchet hold after graph-fuse; harden pack_path_graph_fuse LangGraph to require 2201+2202",

@@ -3419,7 +3419,7 @@ phases:
         title: Single ASG edge fetch on ranked path
         epic: CTXPACK-2200
         priority: 82
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-2200-pack-path-graph-fuse.md,
@@ -3427,12 +3427,22 @@ phases:
             crates/symbotree-stream/src/rank.rs,
             crates/symbotree-stream/src/serialize.rs,
             python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
+            python/symbotree_orchestrator/tests/test_session_accounting.py,
             agents/tickets.yaml,
           ]
         notes: >
-          Pending CTXPACK-2202. Fetch asg_edges at most once on the ranked path
-          and thread the slice into stream attach + from_ast + rank. Depends on
-          CTXPACK-2201.
+          Implemented CTXPACK-2202. Ranked path fetched asg_edges twice
+          (serialize_from_cached_root + ranked glue). Fix: one fetch when any of
+          include_asg_anchors / include_asg_edges / exempt_semantic_anchors;
+          serialize_from_cached_root takes &[CachedAsgEdge] and never queries.
+          Measured: asg_edges on ranked path 2→1 (0 when ASG options off).
+          STREAM-302 / anchors / pre_had_* unchanged. Preserves CTXPACK-2100 +
+          CTXPACK-2201 invariants. Catalog next-open is CTXPACK-2203.
         depends_on: [CTXPACK-2201]
       - id: CTXPACK-2203
         title: Graph-fuse freeze proof + LangGraph closeout

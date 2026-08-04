@@ -28,8 +28,8 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # CTXPACK-2200 open with next_open = CTXPACK-2202.
+    # CTXPACK-2200 open with next_open = CTXPACK-2203.
     state = run_orchestrator(root=root, dry_run=True)
     selected = state.get("selected")
     assert selected is not None
-    assert selected["id"] == "CTXPACK-2202"
+    assert selected["id"] == "CTXPACK-2203"

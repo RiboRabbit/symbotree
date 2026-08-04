@@ -574,11 +574,23 @@ fn is_control_flow_op(op: IntentOp) -> bool {
     )
 }
 
+/// CTXPACK-2202: whether the ranked path needs the ASG edge table at all.
+fn ranked_path_needs_asg(stream_options: &StreamOptions, rank_options: &RankOptions) -> bool {
+    stream_options.include_asg_anchors
+        || rank_options.include_asg_edges
+        || rank_options.exempt_semantic_anchors
+}
+
 /// Serialize from cache, score with PageRank, and optionally threshold.
 ///
 /// CTXPACK-2201: materialize the cached AST root **once**, then build both the
 /// STREAM-301 body and the PageRank graph from that same `AstNode`. Callers that
 /// need an unranked stream alone still use [`serialize_cached`] (one CTE).
+///
+/// CTXPACK-2202: fetch [`AstCache::asg_edges`] **at most once** when any of
+/// stream anchors / rank ASG edges / semantic-anchor exemption need them, then
+/// thread the same slice into stream attach, `from_ast`, and rank. When all
+/// three options are off, issue zero edge-table reads.
 pub fn serialize_ranked_cached(
     cache: &AstCache,
     path: &str,
@@ -594,12 +606,13 @@ pub fn serialize_ranked_cached(
         .ok_or_else(|| StreamError::MissingCachedAst(path.to_string()))?;
     let language = cache.file_language(path)?.unwrap_or(Language::Unknown);
 
-    let stream = serialize_from_cached_root(&root, cache, path, language, source, stream_options)?;
-    let asg = if rank_options.include_asg_edges || rank_options.exempt_semantic_anchors {
+    // One ASG fetch for attach + graph + rank (or zero when ASG work is off).
+    let asg = if ranked_path_needs_asg(&stream_options, &rank_options) {
         cache.asg_edges().unwrap_or_default()
     } else {
         Vec::new()
     };
+    let stream = serialize_from_cached_root(&root, path, language, source, stream_options, &asg)?;
     // Share the materialized root — do not call from_cache here (second CTE).
     let graph = StructuralGraph::from_ast(&root, path, source, &rank_options, &asg);
     Ok(rank_symbol_stream_with_asg(
@@ -900,6 +913,26 @@ int main() {
         assert!(value.get("pre_had_control_flow").is_none());
         assert!(value.get("pre_had_func").is_none());
         assert!(value.get("threshold_floor_applied").is_none());
+    }
+
+    /// CTXPACK-2202: ASG edge table is needed only when stream/rank options ask.
+    #[test]
+    fn ranked_path_needs_asg_matches_option_flags() {
+        let stream_on = StreamOptions::default();
+        let stream_off = StreamOptions {
+            include_asg_anchors: false,
+            ..StreamOptions::default()
+        };
+        let rank_on = RankOptions::default();
+        let rank_off = RankOptions {
+            include_asg_edges: false,
+            exempt_semantic_anchors: false,
+            ..RankOptions::default()
+        };
+        assert!(ranked_path_needs_asg(&stream_on, &rank_on));
+        assert!(ranked_path_needs_asg(&stream_on, &rank_off));
+        assert!(ranked_path_needs_asg(&stream_off, &rank_on));
+        assert!(!ranked_path_needs_asg(&stream_off, &rank_off));
     }
 
     /// CTXPACK-2201: ranked cache path shares one materialized root with
