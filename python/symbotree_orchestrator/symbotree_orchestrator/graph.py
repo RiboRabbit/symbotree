@@ -61,8 +61,8 @@ from symbotree_orchestrator.intent_route import (
 from symbotree_orchestrator.leak_audit import SECRET_FIXTURE_FILES, audit_files_concurrently
 from symbotree_orchestrator.live_dress_rehearsal import verify_live_dress_rehearsal
 from symbotree_orchestrator.local_ci_validate import LOCAL_CI_TICKETS, verify_local_ci
-from symbotree_orchestrator.mcpops_validate import MCPOPS_TICKETS, verify_mcpops
 from symbotree_orchestrator.mcp_gap_bridge import verify_mcp_gap_bridge
+from symbotree_orchestrator.mcpops_validate import MCPOPS_TICKETS, verify_mcpops
 from symbotree_orchestrator.multi_registry import verify_multi_registry
 from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_concurrently
 from symbotree_orchestrator.object_staleness import verify_object_staleness

@@ -136,10 +136,7 @@ fn local_ci_sample_fixture_ingests() {
     )
     .expect("local ci ingest");
     assert!(queue.len() >= 1);
-    assert!(queue
-        .items
-        .iter()
-        .any(|i| i.source == HealSource::CiFlake));
+    assert!(queue.items.iter().any(|i| i.source == HealSource::CiFlake));
 }
 
 #[test]
