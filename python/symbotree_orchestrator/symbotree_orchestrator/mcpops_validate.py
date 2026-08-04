@@ -40,6 +40,7 @@ def check_local_ci_heal_ingest(root: Path) -> dict[str, Any]:
     required = [
         ("heal_queue", heal, "fn ingest_local_ci_failure"),
         ("heal_queue", heal, "fn build_local_ci_failure_report"),
+        ("heal_queue", heal, "struct LocalCiFailureInput"),
         ("heal_queue", heal, "LOCAL_CI_FAILURE_REPORT_NAME"),
         ("heal_queue", heal, "local_ci_report"),
         ("local_ci", local_ci, "fn ensure_local_ci_failure_report"),

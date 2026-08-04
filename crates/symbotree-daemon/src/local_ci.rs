@@ -15,7 +15,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
-use symbotree_bootstrap::{build_local_ci_failure_report, LOCAL_CI_FAILURE_REPORT_NAME};
+use symbotree_bootstrap::{
+    build_local_ci_failure_report, LocalCiFailureInput, LOCAL_CI_FAILURE_REPORT_NAME,
+};
 
 static REGISTRY: OnceLock<Mutex<RunRegistry>> = OnceLock::new();
 
@@ -107,17 +109,17 @@ fn write_failure_report(run: &LocalCiRun) -> Result<PathBuf, PlatformError> {
     let path = failure_report_path(run);
     let raw = fs::read_to_string(&run.log_path).unwrap_or_default();
     let excerpt = redact_secrets(&raw);
-    let report = build_local_ci_failure_report(
-        &run.run_id,
-        &run.repo,
-        &run.git_ref,
-        &run.workflow,
-        &run.status,
-        run.conclusion.as_deref(),
-        run.exit_code,
-        &run.commit_sha,
-        &excerpt,
-    );
+    let report = build_local_ci_failure_report(&LocalCiFailureInput {
+        run_id: &run.run_id,
+        repo: &run.repo,
+        git_ref: &run.git_ref,
+        workflow: &run.workflow,
+        status: &run.status,
+        conclusion: run.conclusion.as_deref(),
+        exit_code: run.exit_code,
+        commit_sha: &run.commit_sha,
+        log_excerpt: &excerpt,
+    });
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
             .map_err(|e| PlatformError::Message(format!("create local ci report dir: {e}")))?;

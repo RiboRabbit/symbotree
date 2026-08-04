@@ -511,57 +511,61 @@ fn ingest_one_ci_flake(queue: &mut HealQueue, flake: &Value) -> usize {
 /// Filename written beside `act.log` when a local CI run fails (MCPOPS-3001).
 pub const LOCAL_CI_FAILURE_REPORT_NAME: &str = ".symbotree-local-ci-failure.json";
 
+/// Inputs for [`build_local_ci_failure_report`] (MCPOPS-3001).
+#[derive(Debug, Clone, Copy)]
+pub struct LocalCiFailureInput<'a> {
+    pub run_id: &'a str,
+    pub repo: &'a str,
+    pub git_ref: &'a str,
+    pub workflow: &'a str,
+    pub status: &'a str,
+    pub conclusion: Option<&'a str>,
+    pub exit_code: Option<i32>,
+    pub commit_sha: &'a str,
+    pub log_excerpt: &'a str,
+}
+
 /// Build a durable local-CI failure report (ci_report-compatible + run metadata).
 ///
 /// When `log_excerpt` contains act lines like `Failure - <Job>`, one flake is
 /// emitted per distinct job name; otherwise a single flake keyed by `run_id`.
-pub fn build_local_ci_failure_report(
-    run_id: &str,
-    repo: &str,
-    git_ref: &str,
-    workflow: &str,
-    status: &str,
-    conclusion: Option<&str>,
-    exit_code: Option<i32>,
-    commit_sha: &str,
-    log_excerpt: &str,
-) -> Value {
+pub fn build_local_ci_failure_report(input: &LocalCiFailureInput<'_>) -> Value {
     let mut flakes = Vec::new();
     let mut seen = BTreeSet::new();
-    for line in log_excerpt.lines() {
+    for line in input.log_excerpt.lines() {
         if let Some(job) = parse_act_failure_job(line) {
             if seen.insert(job.clone()) {
                 flakes.push(serde_json::json!({
-                    "job": workflow,
+                    "job": input.workflow,
                     "test": job,
                     "component": "ciops",
                     "flaky": false,
                     "passed": false,
-                    "detail": format!("local CI {run_id} failed job {job}"),
+                    "detail": format!("local CI {} failed job {job}", input.run_id),
                 }));
             }
         }
     }
     if flakes.is_empty() {
         flakes.push(serde_json::json!({
-            "job": workflow,
-            "test": run_id,
+            "job": input.workflow,
+            "test": input.run_id,
             "component": "ciops",
             "flaky": false,
             "passed": false,
-            "detail": truncate_detail(log_excerpt, 1500),
+            "detail": truncate_detail(input.log_excerpt, 1500),
         }));
     }
     serde_json::json!({
-        "run_id": run_id,
-        "repo": repo,
-        "ref": git_ref,
-        "workflow": workflow,
-        "status": status,
-        "conclusion": conclusion,
-        "exit_code": exit_code,
-        "commit_sha": commit_sha,
-        "log_excerpt": truncate_detail(log_excerpt, 8000),
+        "run_id": input.run_id,
+        "repo": input.repo,
+        "ref": input.git_ref,
+        "workflow": input.workflow,
+        "status": input.status,
+        "conclusion": input.conclusion,
+        "exit_code": input.exit_code,
+        "commit_sha": input.commit_sha,
+        "log_excerpt": truncate_detail(input.log_excerpt, 8000),
         "flakes": flakes,
     })
 }
@@ -1202,17 +1206,17 @@ mod tests {
     #[test]
     fn local_ci_failure_enqueues_ci_flake() {
         let mut queue = HealQueue::empty("/tmp/heal-queue-local-ci.json");
-        let report = build_local_ci_failure_report(
-            "lci-test",
-            "org/repo",
-            "main",
-            "ci.yml",
-            "failed",
-            Some("failure"),
-            Some(1),
-            "abc",
-            "[CI/Rust Format]   ❌  Failure - Rust Format\nother",
-        );
+        let report = build_local_ci_failure_report(&LocalCiFailureInput {
+            run_id: "lci-test",
+            repo: "org/repo",
+            git_ref: "main",
+            workflow: "ci.yml",
+            status: "failed",
+            conclusion: Some("failure"),
+            exit_code: Some(1),
+            commit_sha: "abc",
+            log_excerpt: "[CI/Rust Format]   ❌  Failure - Rust Format\nother",
+        });
         assert_eq!(ingest_local_ci_failure(&mut queue, &report), 1);
         assert!(queue
             .items
