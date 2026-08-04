@@ -58,3 +58,5 @@ Public Cloud Run remains `autonomy-edge`. Product-repo CI is untouched.
 - `act` local runner packaging (explicitly deferred).
 - Auth-key / OAuth Tailscale automation (manual login is the chosen path).
 - Widening product CI or the hosted edge allowlist.
+- GitHub Actions **management** MCP (dispatch/list/cancel across repos) —
+  that is epic **CIOPS-2600** on the dedicated `cinf` infra repo, not `tinf`.

@@ -128,6 +128,17 @@ artifacts; they are grouped here by role and epic ID.
 | `TINF-2501-single-workflow-session.md` | `TINF-2501` | Single `n1.yml` workflow_dispatch session (secrets/vars, manual Tailscale, hold ≤360m) |
 | `n1.yml` | `TINF-2501` | Mirror of infra `.github/workflows/n1.yml` (apply to infra repo only) |
 
+## 10 — CI-ops MCP over Tailscale (CINF)
+
+| File | Epics | Content |
+|------|-------|---------|
+| `CIOPS-2600-cinf-github-actions-mcp.md` | `CIOPS-2600` | `cinf` hosts obfuscated ≤6h Tailscale MCP for GitHub Actions ops |
+| `CIOPS-2601-cinf-obfuscated-session-workflow.md` | `CIOPS-2601` | Sole obfuscated `n1.yml` contract on `cinf` |
+| `CIOPS-2602-actions-mcp-tools-allowlist.md` | `CIOPS-2602` | Actions MCP tools + `ci-ops` allowlist (not on edge) |
+| `CIOPS-2603-cinf-wire-ci-ops-session.md` | `CIOPS-2603` | Wire `cinf` daemon to `ci-ops` + Actions token |
+| `CIOPS-2604-desktop-architect-smoke.md` | `CIOPS-2604` | Desktop architect smoke across allowlisted repos |
+| `n1.yml` | `CIOPS-2601` | Obfuscated mirror of `cinf` `.github/workflows/n1.yml` |
+
 ## Epic index
 
 | Epic ID | Name | Location |
@@ -153,6 +164,7 @@ artifacts; they are grouped here by role and epic ID.
 | `SELFOPT-1700` | Cursor-driven platform self-optimize & heal iteration | `07-selfopt/` |
 | `CTXPACK-1800` | Session context packing (LLM token optimization) | `08-ctxpack/` |
 | `TINF-2500` | Ephemeral private-plane MCP sessions (public infra) | `09-tinf/` |
+| `CIOPS-2600` | CI-ops MCP over Tailscale (`cinf`) | `10-ciops/` |
 
 ## Archive
 

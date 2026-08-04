@@ -1,0 +1,148 @@
+name: n1
+
+on:
+  workflow_dispatch:
+    inputs:
+      p1:
+        description: "."
+        type: string
+        default: ""
+      p2:
+        description: "."
+        type: string
+        default: "main"
+      p3:
+        description: "."
+        type: number
+        default: 360
+      p4:
+        description: "."
+        type: number
+        default: 8741
+
+concurrency:
+  group: n1
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  j1:
+    name: j1
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: s1
+        shell: bash
+        env:
+          T1: ${{ secrets.NTG_FETCH }}
+          T2: ${{ secrets.NTG_AUTH }}
+        run: |
+          echo c2V0IC1ldW8gcGlwZWZhaWwKbWlzc2luZz0wCmZvciBuYW1lIGluIFQxIFQyOyBkbwogIGlmIFtbIC16ICIkeyFuYW1lOi19IiBdXTsgdGhlbgogICAgZWNobyAiOjplcnJvcjo6bWlzc2luZyBjcmVkZW50aWFsIgogICAgbWlzc2luZz0xCiAgZmkKZG9uZQpbWyAiJHttaXNzaW5nfSIgLWVxIDAgXV0gfHwgZXhpdCAxCmVjaG8gb2sK | base64 -d | bash
+
+      - name: s2
+        id: cfg
+        shell: bash
+        env:
+          IN_REPO: ${{ inputs.p1 }}
+          VAR_REPO: ${{ vars.NTG_SRC }}
+          IN_REF: ${{ inputs.p2 }}
+          IN_HOLD: ${{ inputs.p3 }}
+          IN_PORT: ${{ inputs.p4 }}
+        run: |
+          echo c2V0IC1ldW8gcGlwZWZhaWwKcmVwbz0iJHtJTl9SRVBPfSIKaWYgW1sgLXogIiR7cmVwb30iIF1dOyB0aGVuCiAgcmVwbz0iJHtWQVJfUkVQT30iCmZpCmlmIFtbIC16ICIke3JlcG99IiBdXTsgdGhlbgogIHJlcG89IiQocHJpbnRmICclcycgJ1VtbGliMUpoWW1KcGRDOXplVzFpYjNSeVpXVT0nIHwgYmFzZTY0IC1kKSIKZmkKaWYgW1sgLXogIiR7cmVwb30iIHx8ICIke3JlcG99IiAhPSAqLyogXV07IHRoZW4KICBlY2hvICI6OmVycm9yOjpiYWQgcmVwb3NpdG9yeSIKICBleGl0IDEKZmkKcmVmPSIke0lOX1JFRjotbWFpbn0iCnJhdz0iJHtJTl9IT0xEOi0zNjB9IgppZiBbWyAiJHtyYXd9IiAtbHQgMSBdXTsgdGhlbiByYXc9MzYwOyBmaQppZiBbWyAiJHtyYXd9IiAtZ3QgMzYwIF1dOyB0aGVuIHJhdz0zNjA7IGZpCnBvcnQ9IiR7SU5fUE9SVDotODc0MX0iCmlmIFtbICIke3BvcnR9IiAtbHQgMSB8fCAiJHtwb3J0fSIgLWd0IDY1NTM1IF1dOyB0aGVuIHBvcnQ9ODc0MTsgZmkKZWNobyAicmVwb3NpdG9yeT0ke3JlcG99IiA+PiAiJEdJVEhVQl9PVVRQVVQiCmVjaG8gInJlZj0ke3JlZn0iID4+ICIkR0lUSFVCX09VVFBVVCIKZWNobyAibWludXRlcz0ke3Jhd30iID4+ICIkR0lUSFVCX09VVFBVVCIKZWNobyAicG9ydD0ke3BvcnR9IiA+PiAiJEdJVEhVQl9PVVRQVVQiCg== | base64 -d | bash
+
+      - name: s3
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.cfg.outputs.repository }}
+          ref: ${{ steps.cfg.outputs.ref }}
+          token: ${{ secrets.NTG_FETCH }}
+          path: work
+          fetch-depth: 1
+
+      - name: s4
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: s5
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            work/target
+          key: ${{ runner.os }}-n1-${{ hashFiles('work/**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-n1-
+
+      - name: s6
+        working-directory: work
+        shell: bash
+        run: |
+          echo c2V0IC1ldW8gcGlwZWZhaWwKY2FyZ28gYnVpbGQgLS1yZWxlYXNlIC1wIHN5bWJvdHJlZS1kYWVtb24gLS1iaW4gc3ltYm90cmVlZAp0ZXN0IC14IHRhcmdldC9yZWxlYXNlL3N5bWJvdHJlZWQKLi90YXJnZXQvcmVsZWFzZS9zeW1ib3RyZWVkIC0taGVscCA+L2Rldi9udWxsCg== | base64 -d | bash
+
+      - name: s7
+        shell: bash
+        run: |
+          echo c2V0IC1ldW8gcGlwZWZhaWwKY3VybCAtZnNTTCBodHRwczovL3RhaWxzY2FsZS5jb20vaW5zdGFsbC5zaCB8IHNoCnN1ZG8gbWtkaXIgLXAgL3Zhci9saWIvdGFpbHNjYWxlIC92YXIvcnVuL3RhaWxzY2FsZQpzdWRvIHRhaWxzY2FsZWQgLS1zdGF0ZT0vdmFyL2xpYi90YWlsc2NhbGUvdGFpbHNjYWxlZC5zdGF0ZSAtLXNvY2tldD0vdmFyL3J1bi90YWlsc2NhbGUvdGFpbHNjYWxlZC5zb2NrID4vdG1wL3RhaWxzY2FsZWQubG9nIDI+JjEgJgplY2hvICQhIHwgc3VkbyB0ZWUgL3RtcC90YWlsc2NhbGVkLnBpZCA+L2Rldi9udWxsCmZvciBfIGluICQoc2VxIDEgMzApOyBkbwogIFtbIC1TIC92YXIvcnVuL3RhaWxzY2FsZS90YWlsc2NhbGVkLnNvY2sgXV0gJiYgYnJlYWsKICBzbGVlcCAxCmRvbmUKaWYgW1sgISAtUyAvdmFyL3J1bi90YWlsc2NhbGUvdGFpbHNjYWxlZC5zb2NrIF1dOyB0aGVuCiAgZWNobyAiOjplcnJvcjo6bmV0IGJvb3RzdHJhcCBmYWlsZWQiCiAgY2F0IC90bXAvdGFpbHNjYWxlZC5sb2cgfHwgdHJ1ZQogIGV4aXQgMQpmaQo= | base64 -d | bash
+
+      - name: s8
+        shell: bash
+        run: |
+          echo c2V0IC1ldW8gcGlwZWZhaWwKZWNobyAiT3BlbiB0aGUgbG9naW4gVVJMIGJlbG93LCB0aGVuIHdhaXQgZm9yIFN1Y2Nlc3MuIgpzdWRvIHRhaWxzY2FsZSAtLXNvY2tldD0vdmFyL3J1bi90YWlsc2NhbGUvdGFpbHNjYWxlZC5zb2NrIHVwIFwKICAtLWhvc3RuYW1lPSJnaC1uMS0ke0dJVEhVQl9SVU5fSUR9IiBcCiAgLS1hY2NlcHQtcm91dGVzPWZhbHNlCmVjaG8gIlN1Y2Nlc3MuIgo= | base64 -d | bash
+
+      - name: s9
+        id: ts
+        shell: bash
+        run: |
+          echo c2V0IC1ldW8gcGlwZWZhaWwKaXA9IiIKZm9yIF8gaW4gJChzZXEgMSAzMCk7IGRvCiAgaXA9IiQoc3VkbyB0YWlsc2NhbGUgLS1zb2NrZXQ9L3Zhci9ydW4vdGFpbHNjYWxlL3RhaWxzY2FsZWQuc29jayBpcCAtNCAyPi9kZXYvbnVsbCB8IGhlYWQgLW4xIHx8IHRydWUpIgogIFtbIC1uICIke2lwfSIgXV0gJiYgYnJlYWsKICBzbGVlcCAyCmRvbmUKaWYgW1sgLXogIiR7aXB9IiBdXTsgdGhlbgogIGVjaG8gIjo6ZXJyb3I6Om5vIGlwdjQiCiAgZXhpdCAxCmZpCmVjaG8gImlwPSR7aXB9IiA+PiAiJEdJVEhVQl9PVVRQVVQiCmVjaG8gImlwPSR7aXB9Igo= | base64 -d | bash
+
+      - name: s10
+        working-directory: work
+        shell: bash
+        env:
+          T2: ${{ secrets.NTG_AUTH }}
+          TS_IP: ${{ steps.ts.outputs.ip }}
+          MCP_PORT: ${{ steps.cfg.outputs.port }}
+        run: |
+          echo c2V0IC1ldW8gcGlwZWZhaWwKbWtkaXIgLXAgYXJ0aWZhY3RzL3ByaXZhdGUtcGxhbmUgLnN5bWJvdHJlZQp1bWFzayAwNzcKcHJpbnRmICclcycgIiR7VDJ9IiA+IGFydGlmYWN0cy9wcml2YXRlLXBsYW5lL3JwYy50b2tlbgpjaG1vZCA2MDAgYXJ0aWZhY3RzL3ByaXZhdGUtcGxhbmUvcnBjLnRva2VuCkxJU1RFTj0iJHtUU19JUH06JHtNQ1BfUE9SVH0iCnByaW50ZiAnaHR0cDovLyVzXG4nICIke0xJU1RFTn0iID4gYXJ0aWZhY3RzL3ByaXZhdGUtcGxhbmUvcmVtb3RlX21jcC51cmwKOiA+IGFydGlmYWN0cy9wcml2YXRlLXBsYW5lL2RhZW1vbi5sb2cKbm9odXAgLi90YXJnZXQvcmVsZWFzZS9zeW1ib3RyZWVkIFwKICAtLXNvY2tldCBhcnRpZmFjdHMvcHJpdmF0ZS1wbGFuZS9zeW1ib3RyZWUuc29jayBcCiAgLS1saXN0ZW4gIiR7TElTVEVOfSIgXAogIC0tdG9rZW4tZmlsZSBhcnRpZmFjdHMvcHJpdmF0ZS1wbGFuZS9ycGMudG9rZW4gXAogIC0tYWxsb3ctdG9vbHMgYWxsIFwKICA+PmFydGlmYWN0cy9wcml2YXRlLXBsYW5lL2RhZW1vbi5sb2cgMj4mMSAmCmVjaG8gJCEgPiBhcnRpZmFjdHMvcHJpdmF0ZS1wbGFuZS9kYWVtb24ucGlkCnNsZWVwIDEKaWYgISBraWxsIC0wICIkKGNhdCBhcnRpZmFjdHMvcHJpdmF0ZS1wbGFuZS9kYWVtb24ucGlkKSIgMj4vZGV2L251bGw7IHRoZW4KICBlY2hvICI6OmVycm9yOjpkYWVtb24gZmFpbGVkIHRvIHN0YXJ0IgogIGNhdCBhcnRpZmFjdHMvcHJpdmF0ZS1wbGFuZS9kYWVtb24ubG9nIHx8IHRydWUKICBleGl0IDEKZmkKZWNobyAic3RhcnRlZCAke0xJU1RFTn0gcGlkPSQoY2F0IGFydGlmYWN0cy9wcml2YXRlLXBsYW5lL2RhZW1vbi5waWQpIgo= | base64 -d | bash
+
+      - name: s11
+        working-directory: work
+        shell: bash
+        env:
+          T2: ${{ secrets.NTG_AUTH }}
+          TS_IP: ${{ steps.ts.outputs.ip }}
+          MCP_PORT: ${{ steps.cfg.outputs.port }}
+        run: |
+          echo c2V0IC1ldW8gcGlwZWZhaWwKdXJsPSJodHRwOi8vJHtUU19JUH06JHtNQ1BfUE9SVH0vaGVhbHRoIgpvaz0wCmZvciBpIGluICQoc2VxIDEgNjApOyBkbwogIGlmIGN1cmwgLWZzUyAtLW1heC10aW1lIDMgIiR7dXJsfSIgPi9kZXYvbnVsbDsgdGhlbiBvaz0xOyBicmVhazsgZmkKICBpZiBbWyAtZiBhcnRpZmFjdHMvcHJpdmF0ZS1wbGFuZS9kYWVtb24ucGlkIF1dICYmICEga2lsbCAtMCAiJChjYXQgYXJ0aWZhY3RzL3ByaXZhdGUtcGxhbmUvZGFlbW9uLnBpZCkiIDI+L2Rldi9udWxsOyB0aGVuCiAgICBjYXQgYXJ0aWZhY3RzL3ByaXZhdGUtcGxhbmUvZGFlbW9uLmxvZyB8fCB0cnVlCiAgICBleGl0IDEKICBmaQogIHNsZWVwIDIKZG9uZQppZiBbWyAiJHtva30iIC1uZSAxIF1dOyB0aGVuCiAgY2F0IGFydGlmYWN0cy9wcml2YXRlLXBsYW5lL2RhZW1vbi5sb2cgfHwgdHJ1ZQogIGV4aXQgMQpmaQpjdXJsIC1mc1MgLS1tYXgtdGltZSAxMCAtSCAiQXV0aG9yaXphdGlvbjogQmVhcmVyICR7VDJ9IiBcCiAgImh0dHA6Ly8ke1RTX0lQfToke01DUF9QT1JUfS9tY3AvdG9vbHMiIHwgdGVlIGFydGlmYWN0cy9wcml2YXRlLXBsYW5lL3Rvb2xzLmpzb24gPi9kZXYvbnVsbApweXRob24zIC0gPDwnUFknCmltcG9ydCBqc29uLCBzeXMKZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCmRhdGEgPSBqc29uLmxvYWRzKFBhdGgoImFydGlmYWN0cy9wcml2YXRlLXBsYW5lL3Rvb2xzLmpzb24iKS5yZWFkX3RleHQoKSkKdG9vbHMgPSBkYXRhWyJ0b29scyJdIGlmIGlzaW5zdGFuY2UoZGF0YSwgZGljdCkgYW5kICJ0b29scyIgaW4gZGF0YSBlbHNlIGRhdGEKbmFtZXMgPSB7dC5nZXQoIm5hbWUiKSBmb3IgdCBpbiB0b29scyBpZiBpc2luc3RhbmNlKHQsIGRpY3QpfQpuZWVkID0geyJwYWNrX2NvbnRleHQiLCAicXVlcnlfYXN0X25vZGUifQptaXNzaW5nID0gc29ydGVkKG5lZWQgLSBuYW1lcykKaWYgbWlzc2luZzoKICAgIHByaW50KG1pc3NpbmcsIGZpbGU9c3lzLnN0ZGVycikKICAgIHN5cy5leGl0KDEpCnByaW50KCJyZWFkeSIsIGxlbihuYW1lcykpClBZCg== | base64 -d | bash
+
+      - name: s12
+        shell: bash
+        env:
+          TS_IP: ${{ steps.ts.outputs.ip }}
+          MCP_PORT: ${{ steps.cfg.outputs.port }}
+          SRC_REPO: ${{ steps.cfg.outputs.repository }}
+          SRC_REF: ${{ steps.cfg.outputs.ref }}
+        run: |
+          echo c2V0IC1ldW8gcGlwZWZhaWwKdXJsPSJodHRwOi8vJHtUU19JUH06JHtNQ1BfUE9SVH0iCmVjaG8gIlVSTD0ke3VybH0iCmVjaG8gIlJFUE89JHtTUkNfUkVQT31AJHtTUkNfUkVGfSIK | base64 -d | bash
+
+      - name: s13
+        working-directory: work
+        shell: bash
+        env:
+          TS_IP: ${{ steps.ts.outputs.ip }}
+          MCP_PORT: ${{ steps.cfg.outputs.port }}
+          HOLD_MINUTES: ${{ steps.cfg.outputs.minutes }}
+        run: |
+          echo c2V0IC1ldW8gcGlwZWZhaWwKdXJsPSJodHRwOi8vJHtUU19JUH06JHtNQ1BfUE9SVH0vaGVhbHRoIgplbmQ9JCgoU0VDT05EUyArIEhPTERfTUlOVVRFUyAqIDYwKSkKd2hpbGUgKCggU0VDT05EUyA8IGVuZCApKTsgZG8KICBpZiBbWyAtZiBhcnRpZmFjdHMvcHJpdmF0ZS1wbGFuZS9kYWVtb24ucGlkIF1dICYmICEga2lsbCAtMCAiJChjYXQgYXJ0aWZhY3RzL3ByaXZhdGUtcGxhbmUvZGFlbW9uLnBpZCkiIDI+L2Rldi9udWxsOyB0aGVuCiAgICBjYXQgYXJ0aWZhY3RzL3ByaXZhdGUtcGxhbmUvZGFlbW9uLmxvZyB8fCB0cnVlCiAgICBleGl0IDEKICBmaQogIGN1cmwgLWZzUyAtLW1heC10aW1lIDUgIiR7dXJsfSIgPi9kZXYvbnVsbCB8fCBleGl0IDEKICBsZWZ0PSQoKCAoZW5kIC0gU0VDT05EUykgLyA2MCApKQogIGVjaG8gIlskKGRhdGUgLXUgKyVZLSVtLSVkVCVIOiVNOiVTWildIHVwICh+JHtsZWZ0fW0gbGVmdCkiCiAgc2xlZXAgMzAwCmRvbmUK | base64 -d | bash
+
+      - name: s14
+        if: always()
+        shell: bash
+        run: |
+          echo c2V0IC1ldW8gcGlwZWZhaWwKaWYgW1sgLWYgd29yay9hcnRpZmFjdHMvcHJpdmF0ZS1wbGFuZS9kYWVtb24ucGlkIF1dOyB0aGVuCiAga2lsbCAiJChjYXQgd29yay9hcnRpZmFjdHMvcHJpdmF0ZS1wbGFuZS9kYWVtb24ucGlkKSIgMj4vZGV2L251bGwgfHwgdHJ1ZQpmaQpybSAtZiB3b3JrL2FydGlmYWN0cy9wcml2YXRlLXBsYW5lL3JwYy50b2tlbiB8fCB0cnVlCg== | base64 -d | bash
