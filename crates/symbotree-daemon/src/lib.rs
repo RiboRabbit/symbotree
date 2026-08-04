@@ -54,6 +54,7 @@ pub mod allowlist;
 pub mod auth;
 pub mod ci_ops;
 pub mod delivery;
+pub mod local_ci_capacity;
 pub mod mcp;
 pub mod platform;
 pub mod real_repo_baseline;
@@ -65,6 +66,11 @@ pub use allowlist::{
     AUTONOMY_READONLY_TOOLS, CI_OPS_PRESET, CI_OPS_TOOLS, EDGE_MUTATOR_DENYLIST,
 };
 pub use auth::{generate_token, resolve_token, AuthError, AuthToken};
+pub use local_ci_capacity::{
+    admit, admit_live, compute_capacity, parse_meminfo_available_mib, probe_host, snapshot_live,
+    CapacityConfig, CapacitySnapshot, HostResources, DEFAULT_CPU_PER_RUN, DEFAULT_HEADROOM,
+    DEFAULT_MEM_PER_RUN_MIB, DEFAULT_RESERVED_CPUS,
+};
 pub use delivery::{
     delivery_channel_tokens, mcp_instructions, memory_file, rule_ids, rule_sections,
     DeliveryChannelTokens, RuleSection, DELIVERY_CHANNEL_NAMES, MEMORY_FILE_REL_PATH,

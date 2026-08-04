@@ -139,6 +139,8 @@ artifacts; they are grouped here by role and epic ID.
 | `CIOPS-2604-desktop-architect-smoke.md` | `CIOPS-2604` | Desktop architect smoke across allowlisted repos |
 | `CIOPS-2604-smoke-evidence.json` | `CIOPS-2604` | Redacted smoke evidence (tool names + run URLs) |
 | `n1.yml` | `CIOPS-2601` | Obfuscated mirror of `cinf` `.github/workflows/n1.yml` |
+| `CIOPS-2700-capacity-aware-local-ci-mcp.md` | `CIOPS-2700` | Local-on-instance CI via act + capacity governor over MCP |
+| `CIOPS-2701-capacity-governor.md` | `CIOPS-2701` | Host capacity → max_concurrent; admit strictly below |
 
 ## Epic index
 
@@ -166,6 +168,7 @@ artifacts; they are grouped here by role and epic ID.
 | `CTXPACK-1800` | Session context packing (LLM token optimization) | `08-ctxpack/` |
 | `TINF-2500` | Ephemeral private-plane MCP sessions (public infra) | `09-tinf/` |
 | `CIOPS-2600` | CI-ops MCP over Tailscale (`cinf`) | `10-ciops/` |
+| `CIOPS-2700` | Capacity-aware local CI on cinf (MCP / act) | `10-ciops/` |
 
 ## Archive
 

@@ -3606,3 +3606,119 @@ phases:
           listings. Desktop attach procedure documented; evidence JSON in
           docs (no tokens). Epic CIOPS-2600 first slice complete.
         depends_on: [CIOPS-2603]
+  - id: 16
+    name: Capacity-aware local CI on cinf (MCP)
+    goal: >
+      Extend the cinf ci-ops MCP plane with capacity-aware local CI runs on
+      the Linux instance (nektos/act), for main or feature branches on
+      allowlisted repos. Preserve CIOPS-2600 remote Actions tools. Never widen
+      autonomy-edge. No new MCP gateway.
+    tickets:
+      - id: CIOPS-2701
+        title: Capacity governor for local CI
+        epic: CIOPS-2700
+        priority: 89
+        status: implemented
+        paths:
+          [
+            docs/project-files/10-ciops/CIOPS-2700-capacity-aware-local-ci-mcp.md,
+            docs/project-files/10-ciops/CIOPS-2701-capacity-governor.md,
+            docs/project-files/README.md,
+            crates/symbotree-daemon/src/local_ci_capacity.rs,
+            crates/symbotree-daemon/src/lib.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/local_ci_validate.py,
+            python/symbotree_orchestrator/tests/test_local_ci_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented CIOPS-2701. local_ci_capacity computes max_concurrent from
+          mem/cpu with headroom (strictly below raw). Fixture 16GiB/8CPU →
+          max=6; admit refuses at active==max. Epic CIOPS-2700 + phase 16
+          catalog opened. CIOPS-2600 remote tools untouched. Next: workspace sync.
+        depends_on: [CIOPS-2604]
+      - id: CIOPS-2702
+        title: Allowlisted workspace sync for local CI refs
+        epic: CIOPS-2700
+        priority: 90
+        status: pending
+        paths:
+          [
+            docs/project-files/10-ciops/CIOPS-2702-workspace-sync.md,
+            crates/symbotree-daemon/src/local_ci_workspace.rs,
+            crates/symbotree-daemon/src/lib.rs,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Clone/fetch allowlisted owner/name at client ref (main or branch)
+          into isolated run dirs under SYMBOTREE_LOCAL_CI_ROOT.
+        depends_on: [CIOPS-2701]
+      - id: CIOPS-2703
+        title: act runner supervisor for local CI
+        epic: CIOPS-2700
+        priority: 91
+        status: pending
+        paths:
+          [
+            docs/project-files/10-ciops/CIOPS-2703-act-runner.md,
+            crates/symbotree-daemon/src/local_ci_runner.rs,
+            crates/symbotree-daemon/src/lib.rs,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Spawn/wait/cancel act with log capture; mockable runner trait for
+          tests without real act.
+        depends_on: [CIOPS-2702]
+      - id: CIOPS-2704
+        title: Local CI MCP tools + ci-ops allowlist
+        epic: CIOPS-2700
+        priority: 92
+        status: pending
+        paths:
+          [
+            docs/project-files/10-ciops/CIOPS-2704-local-ci-mcp-tools.md,
+            crates/symbotree-daemon/src/local_ci.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/tests/remote_mcp.rs,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Owns new MCP tools: run_local_ci, list/get/logs/cancel_local_ci_run,
+          get_local_ci_capacity. Extend CI_OPS_TOOLS + EDGE_MUTATOR_DENYLIST.
+        depends_on: [CIOPS-2703]
+      - id: CIOPS-2705
+        title: Wire cinf session for local CI (act + env)
+        epic: CIOPS-2700
+        priority: 93
+        status: pending
+        paths:
+          [
+            docs/project-files/10-ciops/CIOPS-2705-cinf-wire-local-ci.md,
+            docs/project-files/10-ciops/n1.yml,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Install act (+ docker if needed) in obfuscated cinf n1.yml; set
+          SYMBOTREE_LOCAL_CI_ROOT and related env. Keep --allow-tools ci-ops.
+        depends_on: [CIOPS-2704]
+      - id: CIOPS-2706
+        title: Local CI smoke + LangGraph validate
+        epic: CIOPS-2700
+        priority: 94
+        status: pending
+        paths:
+          [
+            docs/project-files/10-ciops/CIOPS-2706-local-ci-smoke.md,
+            scripts/smoke_local_ci_mcp.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/local_ci_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_local_ci_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Smoke script + LangGraph local_ci_validate chunks; catalog closure
+          for phase 16.
+        depends_on: [CIOPS-2705]
