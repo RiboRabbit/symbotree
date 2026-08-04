@@ -17,6 +17,7 @@ LOCAL_CI_TICKETS = {
     "CIOPS-2706",
     "CIOPS-2801",
     "CIOPS-2901",
+    "CIOPS-2902",
 }
 
 CAPACITY_REL = Path("crates/symbotree-daemon/src/local_ci_capacity.rs")
@@ -123,6 +124,25 @@ def check_act_event_payload(root: Path) -> dict[str, Any]:
     }
 
 
+def check_act_event_in_checkout(root: Path) -> dict[str, Any]:
+    path = root / RUNNER_REL
+    if not path.is_file():
+        return {"ok": False, "reason": f"missing {RUNNER_REL.as_posix()}"}
+    text = _read(root, RUNNER_REL)
+    required = [
+        "ACT_EVENT_FILE_NAME",
+        ".symbotree-act.event.json",
+        "checkout.join(ACT_EVENT_FILE_NAME)",
+        'arg(ACT_EVENT_FILE_NAME)',
+    ]
+    missing = [r for r in required if r not in text]
+    return {
+        "ok": not missing,
+        "missing_symbols": missing,
+        "path": RUNNER_REL.as_posix(),
+    }
+
+
 def check_act_noninteractive(root: Path) -> dict[str, Any]:
     path = root / RUNNER_REL
     n1 = root / "docs/project-files/10-ciops/n1.yml"
@@ -180,6 +200,8 @@ async def verify_local_ci(root: Path, ticket_id: str | None = None) -> dict[str,
         chunks["act_noninteractive"] = check_act_noninteractive(root)
     if tid in ("", "CIOPS-2901"):
         chunks["act_event_payload"] = check_act_event_payload(root)
+    if tid in ("", "CIOPS-2902"):
+        chunks["act_event_in_checkout"] = check_act_event_in_checkout(root)
 
     if tid == "CIOPS-2701":
         chunks = {"capacity_governor": chunks["capacity_governor"]}
@@ -200,6 +222,8 @@ async def verify_local_ci(root: Path, ticket_id: str | None = None) -> dict[str,
         chunks = {"act_noninteractive": chunks.get("act_noninteractive", {"ok": False})}
     elif tid == "CIOPS-2901":
         chunks = {"act_event_payload": chunks.get("act_event_payload", {"ok": False})}
+    elif tid == "CIOPS-2902":
+        chunks = {"act_event_in_checkout": chunks.get("act_event_in_checkout", {"ok": False})}
 
     ok = all(bool(c.get("ok")) for c in chunks.values()) if chunks else False
     return {

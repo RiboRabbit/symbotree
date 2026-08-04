@@ -45,3 +45,10 @@ def test_ciops_2901_act_event_payload_chunk_passes():
     result = asyncio.run(verify_local_ci(root, ticket_id="CIOPS-2901"))
     assert result["ok"] is True, result
     assert result["chunks"]["act_event_payload"]["ok"] is True
+
+
+def test_ciops_2902_act_event_in_checkout_chunk_passes():
+    root = repo_root_from(Path(__file__))
+    result = asyncio.run(verify_local_ci(root, ticket_id="CIOPS-2902"))
+    assert result["ok"] is True, result
+    assert result["chunks"]["act_event_in_checkout"]["ok"] is True

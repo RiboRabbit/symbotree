@@ -32,6 +32,12 @@ pub const DEFAULT_ACT_DEFAULT_BRANCH: &str = "main";
 /// CIOPS-2901: act event name so ci.yml `workflow_dispatch` job gates fire.
 pub const DEFAULT_ACT_EVENT_NAME: &str = "workflow_dispatch";
 
+/// CIOPS-2902: event file name under the act workdir (checkout).
+///
+/// Must live inside checkout: `act -b` only bind-mounts the workdir, and a
+/// relative `-e` path is resolved from `current_dir(checkout)`.
+pub const ACT_EVENT_FILE_NAME: &str = ".symbotree-act.event.json";
+
 /// Build a minimal GitHub event JSON for act (`-e`).
 ///
 /// Includes `repository.default_branch` so `dorny/paths-filter` does not fail
@@ -270,7 +276,9 @@ impl LocalCiRunner for ActRunner {
             .try_clone()
             .map_err(|e| PlatformError::Message(format!("clone log: {e}")))?;
 
-        let event_path = log_path.with_extension("event.json");
+        // CIOPS-2902: write under checkout (not beside the log). Live fail
+        // lci-1785872564280: sibling event path resolved under checkout → ENOENT.
+        let event_path = checkout.join(ACT_EVENT_FILE_NAME);
         let default_branch = resolve_act_default_branch();
         let git_ref = detect_head_ref(checkout);
         let repo = detect_repo_full_name(checkout);
@@ -286,12 +294,12 @@ impl LocalCiRunner for ActRunner {
         cmd.current_dir(checkout)
             // CIOPS-2801: never inherit a TTY / never wait on stdin for image survey.
             .stdin(Stdio::null())
-            // CIOPS-2901: event name + payload (default_branch for paths-filter).
+            // CIOPS-2901/2902: event name + payload under checkout for -b.
             .arg(&event_name)
             .arg("-W")
             .arg(workflow)
             .arg("-e")
-            .arg(&event_path)
+            .arg(ACT_EVENT_FILE_NAME)
             .arg("-b");
         for arg in Self::platform_args() {
             cmd.arg(arg);
@@ -516,5 +524,12 @@ mod tests {
         let text = fs::read_to_string(&path).unwrap();
         assert!(text.contains("\"default_branch\":\"main\""));
         assert!(text.contains("owner/name"));
+    }
+
+    #[test]
+    fn act_event_file_name_is_checkout_relative() {
+        assert_eq!(ACT_EVENT_FILE_NAME, ".symbotree-act.event.json");
+        assert!(!ACT_EVENT_FILE_NAME.contains('/'));
+        assert!(!Path::new(ACT_EVENT_FILE_NAME).is_absolute());
     }
 }

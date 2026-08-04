@@ -24,8 +24,9 @@ Live run `lci-1785871828012`: act image survey fixed, but
 - [x] Event JSON includes `repository.default_branch`
 - [x] Act CLI gets `-e` + event name
 - [x] LangGraph / catalog phase 18
-- [ ] Live MCP re-run clears paths-filter default_branch error
+- [x] Live MCP re-run: default_branch error gone; follow-on path ENOENT → CIOPS-2902
 
 ## 4. Out of scope
 
-Changing `ci.yml` filter definitions; capacity; MCP schema.
+Changing `ci.yml` filter definitions; capacity; MCP schema; event file placement
+(CIOPS-2902).
