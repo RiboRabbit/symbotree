@@ -137,6 +137,7 @@ artifacts; they are grouped here by role and epic ID.
 | `CIOPS-2602-actions-mcp-tools-allowlist.md` | `CIOPS-2602` | Actions MCP tools + `ci-ops` allowlist (not on edge) |
 | `CIOPS-2603-cinf-wire-ci-ops-session.md` | `CIOPS-2603` | Wire `cinf` daemon to `ci-ops` + Actions token |
 | `CIOPS-2604-desktop-architect-smoke.md` | `CIOPS-2604` | Desktop architect smoke across allowlisted repos |
+| `CIOPS-2604-smoke-evidence.json` | `CIOPS-2604` | Redacted smoke evidence (tool names + run URLs) |
 | `n1.yml` | `CIOPS-2601` | Obfuscated mirror of `cinf` `.github/workflows/n1.yml` |
 
 ## Epic index

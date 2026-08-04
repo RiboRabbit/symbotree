@@ -3587,14 +3587,22 @@ phases:
         title: Desktop architect smoke across repos
         epic: CIOPS-2600
         priority: 88
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/10-ciops/CIOPS-2604-desktop-architect-smoke.md,
+            docs/project-files/10-ciops/CIOPS-2604-smoke-evidence.json,
+            scripts/smoke_ciops_mcp.py,
+            crates/symbotree-daemon/src/ci_ops.rs,
             agents/tickets.yaml,
           ]
         notes: >
-          Pending CIOPS-2604. Desktop symbotree-ci-ops over Tailscale;
-          dispatch/list/cancel on allowlisted repos without shell gh;
-          keep tinf plane for code tools only. Evidence in notes; no tokens.
+          Implemented CIOPS-2604. scripts/smoke_ciops_mcp.py proves ci-ops MCP
+          tools/list (5 Actions tools), list_workflow_runs on
+          cinf/tinf/symbotree, get_workflow_run
+          https://github.com/RiboRabbit/cinf/actions/runs/30886057558, and
+          allowlist deny for non-listed repos — without shell gh. Slimmed
+          list/get/logs payloads so response budget no longer clamps run
+          listings. Desktop attach procedure documented; evidence JSON in
+          docs (no tokens). Epic CIOPS-2600 first slice complete.
         depends_on: [CIOPS-2603]

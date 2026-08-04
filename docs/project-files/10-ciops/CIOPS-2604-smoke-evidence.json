@@ -1,0 +1,53 @@
+{
+  "ticket": "CIOPS-2604",
+  "ok": true,
+  "base_url": "http://127.0.0.1:60731",
+  "allowlist": [
+    "RiboRabbit/cinf",
+    "RiboRabbit/tinf",
+    "RiboRabbit/symbotree"
+  ],
+  "tools": [
+    "cancel_workflow_run",
+    "dispatch_workflow",
+    "get_workflow_logs",
+    "get_workflow_run",
+    "list_workflow_runs"
+  ],
+  "list_runs": {
+    "RiboRabbit/cinf": {
+      "ok": true,
+      "tool": "list_workflow_runs",
+      "run_count": 5,
+      "total_count": 5
+    },
+    "RiboRabbit/tinf": {
+      "ok": true,
+      "tool": "list_workflow_runs",
+      "run_count": 4,
+      "total_count": 4
+    },
+    "RiboRabbit/symbotree": {
+      "ok": true,
+      "tool": "list_workflow_runs",
+      "run_count": 5,
+      "total_count": 426
+    }
+  },
+  "get_run": {
+    "repo": "RiboRabbit/cinf",
+    "run_id": 30886057558,
+    "html_url": "https://github.com/RiboRabbit/cinf/actions/runs/30886057558",
+    "ok": true
+  },
+  "deny_rejected": true,
+  "notes": [
+    "spawned local symbotreed listen=127.0.0.1:60731",
+    "tools/list ok count=5",
+    "list_workflow_runs RiboRabbit/cinf runs=5",
+    "list_workflow_runs RiboRabbit/tinf runs=4",
+    "list_workflow_runs RiboRabbit/symbotree runs=5",
+    "get_workflow_run RiboRabbit/cinf#30886057558 url=https://github.com/RiboRabbit/cinf/actions/runs/30886057558",
+    "deny octocat/Hello-World: rpc error: {'code': -32000, 'message': 'repo octocat/Hello-World is not in SYMBOTREE_GITHUB_REPO_ALLOWLIST'}"
+  ]
+}

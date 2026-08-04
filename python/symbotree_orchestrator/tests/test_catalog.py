@@ -112,10 +112,10 @@ def test_catalog_loads_phases():
     assert catalog.get("TINF-2501") is not None
     assert catalog.get("TINF-2501").status == "implemented"
     assert catalog.get("TINF-2501").epic == "TINF-2500"
-    # Phase 15 / CIOPS-2600: 2601..2603 implemented; 2604 pending.
+    # Phase 15 / CIOPS-2600: 2601..2604 implemented.
     assert catalog.get("CIOPS-2601") is not None
     assert catalog.get("CIOPS-2601").status == "implemented"
     assert catalog.get("CIOPS-2601").epic == "CIOPS-2600"
     assert catalog.get("CIOPS-2602").status == "implemented"
     assert catalog.get("CIOPS-2603").status == "implemented"
-    assert catalog.get("CIOPS-2604").status == "pending"
+    assert catalog.get("CIOPS-2604").status == "implemented"
