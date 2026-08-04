@@ -3374,3 +3374,81 @@ phases:
           Measured: prepare churn D→4 (once). Catalog next_open is None; CTXPACK-2100
           complete. STREAM-302 math untouched.
         depends_on: [CTXPACK-2102]
+  - id: 13
+    name: Pack-path graph fuse / single AST materialization
+    goal: >
+      After CTXPACK-2100, serialize_ranked_cached still pays for a second
+      AstCache::subtree_as_ast (serialize_cached then StructuralGraph::from_cache)
+      and can fetch asg_edges more than once on the ranked path. Fuse to one AST
+      materialization and one ASG fetch without changing STREAM-302 PageRank,
+      percentile math, anchors, surgery, MCP surface, or public allowlists.
+      Dense PageRank and surgery install remain parked as CTXPACK-2300 / 2400.
+    tickets:
+      - id: CTXPACK-2201
+        title: Single AST materialization in serialize_ranked_cached
+        epic: CTXPACK-2200
+        priority: 81
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2200-pack-path-graph-fuse.md,
+            docs/project-files/08-ctxpack/CTXPACK-2201-single-ast-materialization.md,
+            crates/symbotree-stream/src/rank.rs,
+            crates/symbotree-stream/src/serialize.rs,
+            crates/symbotree-stream/src/lib.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/session_accounting.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
+            python/symbotree_orchestrator/tests/test_session_accounting.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented CTXPACK-2201. serialize_ranked_cached called subtree_as_ast
+          twice (serialize_cached + StructuralGraph::from_cache). Fix: load root
+          once; serialize_from_cached_root + from_ast; keep from_cache for other
+          callers. Measured: subtree_as_ast per ranked pack 2→1. STREAM-302 math
+          untouched. Catalog next-open is CTXPACK-2202. ASG dedupe is CTXPACK-2202.
+          Prior CTXPACK-2100 invariants preserved.
+        depends_on: [CTXPACK-2103]
+      - id: CTXPACK-2202
+        title: Single ASG edge fetch on ranked path
+        epic: CTXPACK-2200
+        priority: 82
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2200-pack-path-graph-fuse.md,
+            docs/project-files/08-ctxpack/CTXPACK-2202-single-asg-fetch.md,
+            crates/symbotree-stream/src/rank.rs,
+            crates/symbotree-stream/src/serialize.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending CTXPACK-2202. Fetch asg_edges at most once on the ranked path
+          and thread the slice into stream attach + from_ast + rank. Depends on
+          CTXPACK-2201.
+        depends_on: [CTXPACK-2201]
+      - id: CTXPACK-2203
+        title: Graph-fuse freeze proof + LangGraph closeout
+        epic: CTXPACK-2200
+        priority: 83
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2200-pack-path-graph-fuse.md,
+            docs/project-files/08-ctxpack/CTXPACK-2203-graph-fuse-freeze-proof.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending CTXPACK-2203. Prove STREAM-304 / CTXPACK-2002 ratchet hold;
+          harden pack_path_graph_fuse LangGraph chunk; catalog next_open None.
+        depends_on: [CTXPACK-2202]

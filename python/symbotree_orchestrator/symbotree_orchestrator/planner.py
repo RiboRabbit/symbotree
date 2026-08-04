@@ -424,6 +424,21 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Respect rusqlite borrow rules (collect query_map before reuse); do NOT rewrite merkle into an in-memory HashMap algorithm",
         "Merkle/install tests must hold; STREAM-302 and pack_context logic untouched",
     ],
+    "CTXPACK-2201": [
+        "In serialize_ranked_cached only: subtree_as_ast ONCE, then serialize_ast + StructuralGraph::from_ast — do NOT call from_cache on this path",
+        "Keep StructuralGraph::from_cache public for other callers; do NOT change PageRank, percentile, floor, or pre_had_*",
+        "Prove one materialization with a spy/counter or structural assert; STREAM-304 retained sets must match",
+        "Extend LangGraph pack_path_graph_fuse chunk; leave ASG dedupe to CTXPACK-2202",
+    ],
+    "CTXPACK-2202": [
+        "Fetch asg_edges at most once on the ranked path; thread the same slice into stream ASG attach + from_ast + rank_symbol_stream_with_asg",
+        "When ASG options are all off, fetch zero times; do NOT change ASG semantics or anchor exemption",
+        "Depends on CTXPACK-2201 single-root shape",
+    ],
+    "CTXPACK-2203": [
+        "Prove STREAM-304 / CTXPACK-2002 ratchet hold after graph-fuse; harden pack_path_graph_fuse LangGraph to require 2201+2202",
+        "Catalog next_open None; epic CTXPACK-2200 complete; do NOT sneak dense PageRank under cleanup",
+    ],
 }
 
 

@@ -202,7 +202,7 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_1803_implemented"] is True
     assert result["required"]["ctxpack_1804_implemented"] is True
     # CTXPACK-1800 closed with CTXPACK-1804, CTXPACK-1900 with CTXPACK-1905 and
-    # CTXPACK-2000 with CTXPACK-2003; CTXPACK-2100 closed with 2101..2103.
+    # CTXPACK-2100 closed; CTXPACK-2200 open with next_open = 2202.
     assert result["required"]["ctxpack_1900_epic_present"] is True
     assert result["required"]["ctxpack_1901_implemented"] is True
     assert result["required"]["ctxpack_1905_implemented"] is True
@@ -214,10 +214,12 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_2101_implemented"] is True
     assert result["required"]["ctxpack_2102_implemented"] is True
     assert result["required"]["ctxpack_2103_implemented"] is True
-    assert result["epic"] == "CTXPACK-2100"
-    assert result["closed_epic"] == "CTXPACK-2000"
-    assert result["next_open"] is None
-    assert result["epic_complete"] is True
+    assert result["required"]["ctxpack_2200_epic_present"] is True
+    assert result["required"]["ctxpack_2201_implemented"] is True
+    assert result["epic"] == "CTXPACK-2200"
+    assert result["closed_epic"] == "CTXPACK-2100"
+    assert result["next_open"] == "CTXPACK-2202"
+    assert result["epic_complete"] is False
 
 
 def test_verify_pack_context_ok():
@@ -233,6 +235,9 @@ def test_verify_pack_context_ok():
         "CTXPACK-2101",
         "CTXPACK-2102",
         "CTXPACK-2103",
+        "CTXPACK-2201",
+        "CTXPACK-2202",
+        "CTXPACK-2203",
     ]
     assert result["tool_name"] == "pack_context"
     assert result["edit_mode_resolution_ok"] is True
@@ -249,12 +254,15 @@ def test_verify_pack_context_ok():
     assert result["public_edge_allow_tools"] == "autonomy-edge"
     assert result["widens_public_cloud_run"] is False
     assert result["requires_live_daemon"] is False
-    assert result["catalog_epic"] == "CTXPACK-2100"
-    assert result["catalog_closed_epic"] == "CTXPACK-2000"
-    assert result["catalog_epic_complete"] is True
-    assert result["catalog_next_open"] is None
+    assert result["catalog_epic"] == "CTXPACK-2200"
+    assert result["catalog_closed_epic"] == "CTXPACK-2100"
+    assert result["catalog_epic_complete"] is False
+    assert result["catalog_next_open"] == "CTXPACK-2202"
     assert result["ctxpack_2102_ok"] is True
     assert result["ctxpack_2103_ok"] is True
+    assert result["pack_path_graph_fuse_ok"] is True
+    assert result["ctxpack_2201_ok"] is True
+    assert result["ctxpack_2202_ok"] is False
 
 
 def test_threshold_floor_contract_is_present_and_sized_by_measurement():

@@ -146,6 +146,7 @@ PACK_CONTEXT_CHUNKS: list[str] = [
     "language_coverage",
     "multi_client_delivery",
     "pack_path_hotpath",
+    "pack_path_graph_fuse",
     "secret_hygiene",
     "edge_invariant",
     "catalog_status",
@@ -994,6 +995,83 @@ def check_pack_path_hotpath(root: Path) -> dict[str, Any]:
     }
 
 
+def check_pack_path_graph_fuse(root: Path) -> dict[str, Any]:
+    """CTXPACK-2201..2203: ranked-path graph-fuse contracts (static).
+
+    Soft until tickets land: chunk ok requires only the epic doc + that
+    serialize_ranked_cached still exists. Fuse flags stay False until 2201/2202.
+    """
+    rank = _read_source(root, RANK_REL_PATH)
+    epic = _read_source(
+        root, "docs/project-files/08-ctxpack/CTXPACK-2200-pack-path-graph-fuse.md"
+    )
+
+    ranked_fn = ""
+    if "fn serialize_ranked_cached" in rank:
+        start = rank.index("fn serialize_ranked_cached")
+        rest = rank[start + 1 :]
+        end_rel = rest.find("\npub fn ")
+        if end_rel == -1:
+            end_rel = rest.find("\nfn ")
+        ranked_fn = rank[start : start + 1 + end_rel] if end_rel != -1 else rank[start:]
+
+    # CTXPACK-2201: from_cache must not appear inside serialize_ranked_cached.
+    single_ast = (
+        "fn serialize_ranked_cached" in rank
+        and "StructuralGraph::from_cache(" not in ranked_fn
+        and "from_ast" in ranked_fn
+        and "subtree_as_ast" in ranked_fn
+        and ranked_fn.count("subtree_as_ast") == 1
+    )
+    # CTXPACK-2202: ranked glue fetches ASG at most once AND serialize_from_cached_root
+    # no longer queries edges itself (edges are threaded in).
+    serialize_src = _read_source(root, "crates/symbotree-stream/src/serialize.rs")
+    from_root_fn = ""
+    if "fn serialize_from_cached_root" in serialize_src:
+        start = serialize_src.index("fn serialize_from_cached_root")
+        rest = serialize_src[start + 1 :]
+        end_rel = rest.find("\npub fn ")
+        if end_rel == -1:
+            end_rel = rest.find("\nfn ")
+        from_root_fn = (
+            serialize_src[start : start + 1 + end_rel] if end_rel != -1 else serialize_src[start:]
+        )
+    asg_fetches = ranked_fn.count("asg_edges(") if ranked_fn else 99
+    single_asg = (
+        single_ast
+        and asg_fetches <= 1
+        and "fn serialize_from_cached_root" in serialize_src
+        and "asg_edges(" not in from_root_fn
+    )
+
+    required = {
+        "epic_doc_present": bool(epic) and "CTXPACK-2200" in epic,
+        "serialize_ranked_cached_present": "fn serialize_ranked_cached" in rank,
+        "serialize_from_cached_root_present": "fn serialize_from_cached_root" in serialize_src,
+        "single_ast_materialization": single_ast,
+        "single_asg_fetch": single_asg,
+        "from_cache_api_retained": "fn from_cache" in rank or "pub fn from_cache" in rank,
+    }
+    # Soft until 2202: ASG fuse. 2201 hard-requires single AST materialization.
+    hard = {
+        k: v
+        for k, v in required.items()
+        if k not in {"single_asg_fetch"}
+    }
+    missing = [name for name, ok in hard.items() if not ok]
+    return {
+        "ok": not missing,
+        "skipped": False,
+        "required": required,
+        "missing": missing,
+        "ctxpack_2201_ok": required["single_ast_materialization"],
+        "ctxpack_2202_ok": required["single_asg_fetch"],
+        "ctxpack_2203_ok": False,  # flipped true only when catalog closes
+        "requires_live_daemon": False,
+        "path": RANK_REL_PATH,
+    }
+
+
 def check_secret_hygiene(root: Path) -> dict[str, Any]:
     platform_path = root / PLATFORM_REL_PATH
     required = {
@@ -1091,6 +1169,10 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "ctxpack_2101_implemented": False,
         "ctxpack_2102_implemented": False,
         "ctxpack_2103_implemented": False,
+        "ctxpack_2200_epic_present": False,
+        "ctxpack_2201_implemented": False,
+        "ctxpack_2202_implemented": False,
+        "ctxpack_2203_implemented": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
     }
@@ -1118,11 +1200,16 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         required["ctxpack_2001_implemented"] = status_of("CTXPACK-2001") == "implemented"
         required["ctxpack_2002_implemented"] = status_of("CTXPACK-2002") == "implemented"
         required["ctxpack_2003_implemented"] = status_of("CTXPACK-2003") == "implemented"
-        # CTXPACK-2100 continues pack/cache hot-path cleanup.
+        # CTXPACK-2100 pack/cache hot-path cleanup (closed).
         required["ctxpack_2100_epic_present"] = "epic: CTXPACK-2100" in text
         required["ctxpack_2101_implemented"] = status_of("CTXPACK-2101") == "implemented"
         required["ctxpack_2102_implemented"] = status_of("CTXPACK-2102") == "implemented"
         required["ctxpack_2103_implemented"] = status_of("CTXPACK-2103") == "implemented"
+        # CTXPACK-2200 graph fuse (open).
+        required["ctxpack_2200_epic_present"] = "epic: CTXPACK-2200" in text
+        required["ctxpack_2201_implemented"] = status_of("CTXPACK-2201") == "implemented"
+        required["ctxpack_2202_implemented"] = status_of("CTXPACK-2202") == "implemented"
+        required["ctxpack_2203_implemented"] = status_of("CTXPACK-2203") == "implemented"
         pending_ctxpack = re.findall(
             r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
             text,
@@ -1137,15 +1224,20 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
             prior_missing.extend(pending)
         required["epic_prior_tickets_implemented"] = not prior_missing
     missing = [name for name, ok in required.items() if not ok]
-    # CTXPACK-2100 closed: every phase-12 ticket must be implemented.
+    # Soft-fail: 2201..2203 may still be pending while phase 13 is open.
+    soft = {
+        "ctxpack_2202_implemented",
+        "ctxpack_2203_implemented",
+    }
+    hard_missing = [m for m in missing if m not in soft]
     return {
-        "ok": not missing,
+        "ok": not hard_missing,
         "skipped": False,
         "required": required,
-        "missing": missing,
+        "missing": hard_missing,
         "next_open": next_open,
-        "epic": "CTXPACK-2100" if required.get("ctxpack_2100_epic_present") else "CTXPACK-2000",
-        "closed_epic": "CTXPACK-2000",
+        "epic": "CTXPACK-2200" if required.get("ctxpack_2200_epic_present") else "CTXPACK-2100",
+        "closed_epic": "CTXPACK-2100",
         "epic_complete": next_open is None,
         "path": TICKETS_REL_PATH,
     }
@@ -1175,6 +1267,10 @@ async def dispatch_pack_path_hotpath(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_pack_path_hotpath, root)
 
 
+async def dispatch_pack_path_graph_fuse(root: Path) -> dict[str, Any]:
+    return await asyncio.to_thread(check_pack_path_graph_fuse, root)
+
+
 async def dispatch_secret_hygiene(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_secret_hygiene, root)
 
@@ -1199,6 +1295,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
     language_t = asyncio.create_task(dispatch_language_coverage(root))
     delivery_t = asyncio.create_task(dispatch_multi_client_delivery(root))
     hotpath_t = asyncio.create_task(dispatch_pack_path_hotpath(root))
+    fuse_t = asyncio.create_task(dispatch_pack_path_graph_fuse(root))
     secret_t = asyncio.create_task(dispatch_secret_hygiene(root))
     edge_t = asyncio.create_task(dispatch_edge_invariant(root))
     catalog_status_t = asyncio.create_task(dispatch_catalog_status(root))
@@ -1209,6 +1306,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         language,
         delivery,
         hotpath,
+        fuse,
         secret,
         edge,
         catalog_status,
@@ -1219,6 +1317,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         language_t,
         delivery_t,
         hotpath_t,
+        fuse_t,
         secret_t,
         edge_t,
         catalog_status_t,
@@ -1230,6 +1329,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "language_coverage": language,
         "multi_client_delivery": delivery,
         "pack_path_hotpath": hotpath,
+        "pack_path_graph_fuse": fuse,
         "secret_hygiene": secret,
         "edge_invariant": edge,
         "catalog_status": catalog_status,
@@ -1249,6 +1349,9 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
             "CTXPACK-2101",
             "CTXPACK-2102",
             "CTXPACK-2103",
+            "CTXPACK-2201",
+            "CTXPACK-2202",
+            "CTXPACK-2203",
         ],
         "tool_name": "pack_context",
         "edit_mode_resolution_ok": edit.get("ok"),
@@ -1265,6 +1368,10 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "ctxpack_2101_ok": hotpath.get("ctxpack_2101_ok"),
         "ctxpack_2102_ok": hotpath.get("ctxpack_2102_ok"),
         "ctxpack_2103_ok": hotpath.get("ctxpack_2103_ok"),
+        "pack_path_graph_fuse_ok": fuse.get("ok"),
+        "ctxpack_2201_ok": fuse.get("ctxpack_2201_ok"),
+        "ctxpack_2202_ok": fuse.get("ctxpack_2202_ok"),
+        "ctxpack_2203_ok": fuse.get("ctxpack_2203_ok"),
         "expands_benchmark_suite": False,
         "adds_mcp_tool": False,
         "migrates_mcp_protocol": False,

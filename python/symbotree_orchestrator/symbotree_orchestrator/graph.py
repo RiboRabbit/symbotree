@@ -339,6 +339,9 @@ PACK_CONTEXT_TICKETS = {
     "CTXPACK-2101",
     "CTXPACK-2102",
     "CTXPACK-2103",
+    "CTXPACK-2201",
+    "CTXPACK-2202",
+    "CTXPACK-2203",
 }
 
 #: Tickets whose apply-mode execution should fan CTXPACK-1802 Cursor

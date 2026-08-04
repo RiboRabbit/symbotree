@@ -86,8 +86,7 @@ def test_catalog_loads_phases():
     assert catalog.get("CTXPACK-1904").epic == "CTXPACK-1900"
     assert catalog.get("CTXPACK-1905") is not None
     assert catalog.get("CTXPACK-1905").status == "implemented"
-    # CTXPACK-2000 (phase 11) and CTXPACK-2100 (phase 12) are complete;
-    # next_open is None.
+    # CTXPACK-2200 open: 2201 implemented; next_open = CTXPACK-2202.
     assert catalog.get("CTXPACK-2001") is not None
     assert catalog.get("CTXPACK-2001").status == "implemented"
     assert catalog.get("CTXPACK-2001").epic == "CTXPACK-2000"
@@ -103,4 +102,9 @@ def test_catalog_loads_phases():
     assert catalog.get("CTXPACK-2102") is not None
     assert catalog.get("CTXPACK-2102").status == "implemented"
     assert catalog.get("CTXPACK-2103").status == "implemented"
-    assert catalog.next_open() is None
+    assert catalog.get("CTXPACK-2201") is not None
+    assert catalog.get("CTXPACK-2201").status == "implemented"
+    assert catalog.get("CTXPACK-2201").epic == "CTXPACK-2200"
+    assert catalog.get("CTXPACK-2202").status == "pending"
+    assert catalog.next_open() is not None
+    assert catalog.next_open().id == "CTXPACK-2202"

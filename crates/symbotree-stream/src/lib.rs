@@ -46,8 +46,8 @@ pub use rank::{
     RankedSymbolStream, StructuralGraph, MIN_THRESHOLD_PRE_SYMBOLS,
 };
 pub use serialize::{
-    serialize_ast, serialize_cached, serialize_parse, StreamError, StreamOptions, StreamSymbol,
-    SymbolStream,
+    serialize_ast, serialize_cached, serialize_from_cached_root, serialize_parse, StreamError,
+    StreamOptions, StreamSymbol, SymbolStream,
 };
 
 #[cfg(test)]

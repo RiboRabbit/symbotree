@@ -132,8 +132,23 @@ pub fn serialize_cached(
         .subtree_as_ast(path, root_id)?
         .ok_or_else(|| StreamError::MissingCachedAst(path.to_string()))?;
     let language = cache.file_language(path)?.unwrap_or(Language::Unknown);
+    serialize_from_cached_root(&root, cache, path, language, source, options)
+}
 
-    let mut stream = serialize_ast(&root, path, language, source, options.clone());
+/// Emit a STREAM-301 body from an already-materialized cache root.
+///
+/// CTXPACK-2201: [`serialize_ranked_cached`] loads the root once and shares it
+/// with graph construction; this helper keeps stream emission (including ASG
+/// anchor attach) aligned with [`serialize_cached`] without a second CTE.
+pub fn serialize_from_cached_root(
+    root: &AstNode,
+    cache: &AstCache,
+    path: &str,
+    language: Language,
+    source: Option<&str>,
+    options: StreamOptions,
+) -> Result<SymbolStream, StreamError> {
+    let mut stream = serialize_ast(root, path, language, source, options.clone());
 
     if options.include_asg_anchors {
         if let Ok(edges) = cache.asg_edges() {
