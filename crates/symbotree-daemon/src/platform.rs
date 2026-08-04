@@ -2202,6 +2202,27 @@ fn dispatch_tool_inner(
             let req: crate::ci_ops::CancelWorkflowRunRequest = serde_json::from_value(arguments)?;
             crate::ci_ops::cancel_workflow_run(req)
         }
+        "run_local_ci" => {
+            let req: crate::local_ci::RunLocalCiRequest = serde_json::from_value(arguments)?;
+            crate::local_ci::run_local_ci(req)
+        }
+        "list_local_ci_runs" => {
+            let req: crate::local_ci::ListLocalCiRunsRequest = serde_json::from_value(arguments)?;
+            crate::local_ci::list_local_ci_runs(req)
+        }
+        "get_local_ci_run" => {
+            let req: crate::local_ci::GetLocalCiRunRequest = serde_json::from_value(arguments)?;
+            crate::local_ci::get_local_ci_run(req)
+        }
+        "get_local_ci_logs" => {
+            let req: crate::local_ci::GetLocalCiLogsRequest = serde_json::from_value(arguments)?;
+            crate::local_ci::get_local_ci_logs(req)
+        }
+        "cancel_local_ci_run" => {
+            let req: crate::local_ci::CancelLocalCiRunRequest = serde_json::from_value(arguments)?;
+            crate::local_ci::cancel_local_ci_run(req)
+        }
+        "get_local_ci_capacity" => crate::local_ci::get_local_ci_capacity(),
         other => Err(PlatformError::msg(format!("unknown tool: {other}"))),
     }
 }

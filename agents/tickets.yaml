@@ -3641,7 +3641,7 @@ phases:
         title: Allowlisted workspace sync for local CI refs
         epic: CIOPS-2700
         priority: 90
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/10-ciops/CIOPS-2702-workspace-sync.md,
@@ -3650,14 +3650,15 @@ phases:
             agents/tickets.yaml,
           ]
         notes: >
-          Clone/fetch allowlisted owner/name at client ref (main or branch)
-          into isolated run dirs under SYMBOTREE_LOCAL_CI_ROOT.
+          Implemented CIOPS-2702. local_ci_workspace syncs allowlisted
+          owner/name at ref (main or branch) into isolated run dirs under
+          SYMBOTREE_LOCAL_CI_ROOT. Local-git pinning tests for main + feature.
         depends_on: [CIOPS-2701]
       - id: CIOPS-2703
         title: act runner supervisor for local CI
         epic: CIOPS-2700
         priority: 91
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/10-ciops/CIOPS-2703-act-runner.md,
@@ -3666,14 +3667,15 @@ phases:
             agents/tickets.yaml,
           ]
         notes: >
-          Spawn/wait/cancel act with log capture; mockable runner trait for
-          tests without real act.
+          Implemented CIOPS-2703. local_ci_runner provides LocalCiRunner,
+          ActRunner, MockRunner with log capture and cancel. Missing act is a
+          structured error (no silent GH Actions fallback).
         depends_on: [CIOPS-2702]
       - id: CIOPS-2704
         title: Local CI MCP tools + ci-ops allowlist
         epic: CIOPS-2700
         priority: 92
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/10-ciops/CIOPS-2704-local-ci-mcp-tools.md,
@@ -3685,14 +3687,15 @@ phases:
             agents/tickets.yaml,
           ]
         notes: >
-          Owns new MCP tools: run_local_ci, list/get/logs/cancel_local_ci_run,
-          get_local_ci_capacity. Extend CI_OPS_TOOLS + EDGE_MUTATOR_DENYLIST.
+          Implemented CIOPS-2704. Six local CI MCP tools wired through
+          local_ci.rs / mcp.rs / platform.rs. CI_OPS_TOOLS + EDGE_MUTATOR_DENYLIST
+          extended; remote_mcp ci-ops list pin updated. Capacity-gated start.
         depends_on: [CIOPS-2703]
       - id: CIOPS-2705
         title: Wire cinf session for local CI (act + env)
         epic: CIOPS-2700
         priority: 93
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/10-ciops/CIOPS-2705-cinf-wire-local-ci.md,
@@ -3700,14 +3703,15 @@ phases:
             agents/tickets.yaml,
           ]
         notes: >
-          Install act (+ docker if needed) in obfuscated cinf n1.yml; set
-          SYMBOTREE_LOCAL_CI_ROOT and related env. Keep --allow-tools ci-ops.
+          Implemented CIOPS-2705. cinf n1.yml mirror installs act (s6b),
+          exports SYMBOTREE_LOCAL_CI_ROOT + SYMBOTREE_ACT_BIN, asserts local CI
+          tools on /mcp/tools. Still --allow-tools ci-ops.
         depends_on: [CIOPS-2704]
       - id: CIOPS-2706
         title: Local CI smoke + LangGraph validate
         epic: CIOPS-2700
         priority: 94
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/10-ciops/CIOPS-2706-local-ci-smoke.md,
@@ -3719,6 +3723,7 @@ phases:
             agents/tickets.yaml,
           ]
         notes: >
-          Smoke script + LangGraph local_ci_validate chunks; catalog closure
-          for phase 16.
+          Implemented CIOPS-2706. smoke_local_ci_mcp.py + LangGraph
+          local_ci_validate node (noop other tickets). Phase 16 complete;
+          catalog.next_open(16) is None. Epic CIOPS-2700 closed.
         depends_on: [CIOPS-2705]

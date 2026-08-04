@@ -141,6 +141,11 @@ artifacts; they are grouped here by role and epic ID.
 | `n1.yml` | `CIOPS-2601` | Obfuscated mirror of `cinf` `.github/workflows/n1.yml` |
 | `CIOPS-2700-capacity-aware-local-ci-mcp.md` | `CIOPS-2700` | Local-on-instance CI via act + capacity governor over MCP |
 | `CIOPS-2701-capacity-governor.md` | `CIOPS-2701` | Host capacity → max_concurrent; admit strictly below |
+| `CIOPS-2702-workspace-sync.md` | `CIOPS-2702` | Allowlisted clone/fetch @ ref into isolated run dirs |
+| `CIOPS-2703-act-runner.md` | `CIOPS-2703` | Mockable act spawn/wait/cancel + logs |
+| `CIOPS-2704-local-ci-mcp-tools.md` | `CIOPS-2704` | Six local CI MCP tools + allowlist |
+| `CIOPS-2705-cinf-wire-local-ci.md` | `CIOPS-2705` | cinf n1.yml act install + LOCAL_CI env |
+| `CIOPS-2706-local-ci-smoke.md` | `CIOPS-2706` | Smoke script + LangGraph validate |
 
 ## Epic index
 

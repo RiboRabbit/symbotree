@@ -355,6 +355,12 @@ fn remote_tools_list_respects_ci_ops_allowlist() {
         "get_workflow_run",
         "get_workflow_logs",
         "cancel_workflow_run",
+        "run_local_ci",
+        "list_local_ci_runs",
+        "get_local_ci_run",
+        "get_local_ci_logs",
+        "cancel_local_ci_run",
+        "get_local_ci_capacity",
     ] {
         assert!(names.contains(&expected), "missing {expected}; names={names:?}");
     }

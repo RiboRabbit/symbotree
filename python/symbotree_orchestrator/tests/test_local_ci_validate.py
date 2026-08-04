@@ -23,3 +23,11 @@ def test_ciops_2701_capacity_chunk_passes():
     assert result["ok"] is True
     assert result["chunk_count"] == 1
     assert result["chunks"]["capacity_governor"]["ok"] is True
+
+
+def test_ciops_2702_through_2706_chunks_pass():
+    root = repo_root_from(Path(__file__))
+    for tid in ("CIOPS-2702", "CIOPS-2703", "CIOPS-2704", "CIOPS-2705", "CIOPS-2706"):
+        result = asyncio.run(verify_local_ci(root, ticket_id=tid))
+        assert result["ok"] is True, f"{tid}: {result}"
+        assert result["chunk_count"] >= 1
