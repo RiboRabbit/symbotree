@@ -3492,6 +3492,8 @@ phases:
           timeout-minutes 360; concurrency group n1-ephemeral-session.
           Symbotree PR: https://github.com/RiboRabbit/symbotree/pull/86 .
           Infra apply via GH_PAT Contents API (sole file on
-          https://github.com/RiboRabbit/tinf). No act packaging. Public edge
-          stays autonomy-edge; never SYMBOTREE_ALLOW_TOOLS=all.
+          https://github.com/RiboRabbit/tinf) — latest commit
+          https://github.com/RiboRabbit/tinf/commit/d06968243f33b1f90018d287ddc15685471154af
+          (SHA d06968243f33b1f90018d287ddc15685471154af). No act packaging.
+          Public edge stays autonomy-edge; never SYMBOTREE_ALLOW_TOOLS=all.
         depends_on: [SELFOPT-1701, AUTONOMY-1502]
