@@ -25,9 +25,9 @@ Public Cloud Run remains `autonomy-edge`. Product-repo CI is untouched.
 |---------|------|
 | Product CI | Do not add session / Tailscale / long-hold workflows to the product repo |
 | Hardcoded names | Workflow YAML must not embed product / org / repo names |
-| Credentials | GitHub Actions **secrets** for fetch token + MCP bearer; inputs (+ optional repo **variable**) for owner/name / ref / hold / port |
+| Credentials | GitHub Actions **secrets** for fetch token + MCP bearer + optional default source `owner/name`; inputs for override / ref / hold / port |
 | Network | Manual Tailscale login is required and accepted |
-| Hold | Clamp 1..=360 minutes; job `timeout-minutes: 360`; single-flight concurrency |
+| Hold | Default 360 minutes (6h); clamp 1..=360; job `timeout-minutes: 360`; single-flight concurrency |
 
 ---
 
@@ -45,8 +45,8 @@ Public Cloud Run remains `autonomy-edge`. Product-repo CI is untouched.
    (no README / scripts / MCP packages / docs in that repo).
 2. Operator can dispatch, complete Tailscale login from the job log, and connect
    Cursor Desktop MCP to `http://<TS_IP>:<port>` with the bearer secret.
-3. Symbotree catalog marks TINF-2501 `implemented` with secret/var **names**
-   (never values) and a link to the infra PR.
+3. Symbotree catalog marks TINF-2501 `implemented` with secret **names**
+   (never values) and a link to the infra commit.
 4. Public Cloud Run allowlist unchanged; never `SYMBOTREE_ALLOW_TOOLS=all` on the
    public edge.
 

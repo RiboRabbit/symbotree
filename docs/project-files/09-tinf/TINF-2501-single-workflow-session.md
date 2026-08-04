@@ -25,9 +25,11 @@ product repo’s `.github/workflows/`.
 ## 2. Behavior
 
 1. `workflow_dispatch` inputs: `source_repo` (optional `owner/name`), `ref`
-   (default `main`), `hold_minutes` (clamp 1..=360), `port` (default `8741`).
-2. Resolve repo: input → else `vars.DEFAULT_SOURCE_REPO` → else fail (never
-   hardcode).
+   (default `main`), `hold_minutes` (default `360` / 6h; clamp 1..=360),
+   `port` (default `8741`).
+2. Resolve repo: input → else secret `DEFAULT_SOURCE_REPO` → else fail (never
+   hardcode). UI description does not name the secret (avoids leaking it in the
+   Run workflow dialog).
 3. Require secrets `SOURCE_FETCH_TOKEN` + `MCP_BEARER_TOKEN`; fail fast if
    missing.
 4. Checkout source into `work/` with the fetch secret.
@@ -54,9 +56,9 @@ Job: `timeout-minutes: 360`. Concurrency: `n1-ephemeral-session`
 |------|------|---------|
 | Secret | `SOURCE_FETCH_TOKEN` | PAT / fine-grained token that can checkout the source `owner/name` |
 | Secret | `MCP_BEARER_TOKEN` | Shared Bearer for the daemon and Cursor Desktop MCP client |
-| Variable (optional) | `DEFAULT_SOURCE_REPO` | Default `owner/name` when the `source_repo` input is empty |
+| Secret (optional) | `DEFAULT_SOURCE_REPO` | Default `owner/name` when the `source_repo` input is empty |
 
-Set these on the **infra** repo (Actions secrets / variables), not in git.
+Set these on the **infra** repo (Actions secrets), not in git.
 
 ---
 
@@ -68,7 +70,7 @@ gh workflow run n1.yml \
   --repo <infra-owner>/<infra-name> \
   -f source_repo=<source-owner>/<source-name> \
   -f ref=main \
-  -f hold_minutes=60 \
+  -f hold_minutes=360 \
   -f port=8741
 ```
 

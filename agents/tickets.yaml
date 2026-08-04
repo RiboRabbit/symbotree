@@ -3480,19 +3480,18 @@ phases:
           `.github/workflows/n1.yml` (infra-only; product CI untouched). Mirror
           bytes live at docs/project-files/09-tinf/n1.yml for review / apply.
           Secrets (names only): SOURCE_FETCH_TOKEN (checkout/fetch),
-          MCP_BEARER_TOKEN (MCP Bearer). Optional repo variable:
-          DEFAULT_SOURCE_REPO (owner/name when source_repo input is empty).
-          Inputs: source_repo, ref (default main), hold_minutes (clamp 1..=360),
-          port (default 8741). Discovers workspace *-daemon package/bin via
-          cargo metadata; builds release; Tailscale manual login; listens on
-          TS_IP:port with --allow-tools autonomy; health + tools assert
-          (query_ast_node, run_sast_scan); hold with periodic /health; always
-          kills daemon and deletes token file. Job timeout-minutes 360;
-          concurrency group n1-ephemeral-session. Symbotree PR:
-          https://github.com/RiboRabbit/symbotree/pull/86 . Infra apply done
-          via GH_PAT Contents API: exact mirror bytes pushed as the sole file
-          in https://github.com/RiboRabbit/tinf — commit
-          https://github.com/RiboRabbit/tinf/commit/87cc0699cc3bdad5d9f5e6452920a254102eafc2
-          (SHA 87cc0699cc3bdad5d9f5e6452920a254102eafc2). No act packaging.
-          Public edge stays autonomy-edge; never SYMBOTREE_ALLOW_TOOLS=all.
+          MCP_BEARER_TOKEN (MCP Bearer), optional DEFAULT_SOURCE_REPO
+          (owner/name when source_repo input is empty; Actions secret, not a
+          variable — Run workflow UI description omits the secret name).
+          Inputs: source_repo, ref (default main), hold_minutes (default 360 /
+          6h; clamp 1..=360), port (default 8741). Discovers workspace
+          *-daemon package/bin via cargo metadata; builds release; Tailscale
+          manual login; listens on TS_IP:port with --allow-tools autonomy;
+          health + tools assert (query_ast_node, run_sast_scan); hold with
+          periodic /health; always kills daemon and deletes token file. Job
+          timeout-minutes 360; concurrency group n1-ephemeral-session.
+          Symbotree PR: https://github.com/RiboRabbit/symbotree/pull/86 .
+          Infra apply via GH_PAT Contents API (sole file on
+          https://github.com/RiboRabbit/tinf). No act packaging. Public edge
+          stays autonomy-edge; never SYMBOTREE_ALLOW_TOOLS=all.
         depends_on: [SELFOPT-1701, AUTONOMY-1502]
