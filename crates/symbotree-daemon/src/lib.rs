@@ -69,6 +69,11 @@ pub use allowlist::{
     AUTONOMY_READONLY_TOOLS, CI_OPS_PRESET, CI_OPS_TOOLS, EDGE_MUTATOR_DENYLIST,
 };
 pub use auth::{generate_token, resolve_token, AuthError, AuthToken};
+pub use delivery::{
+    delivery_channel_tokens, mcp_instructions, memory_file, rule_ids, rule_sections,
+    DeliveryChannelTokens, RuleSection, DELIVERY_CHANNEL_NAMES, MEMORY_FILE_REL_PATH,
+    MIN_CHANNEL_TOKEN_SHARE, PACKED_AGENT_RULES, RULES_REL_PATH,
+};
 pub use local_ci_capacity::{
     admit, admit_live, compute_capacity, parse_meminfo_available_mib, probe_host, snapshot_live,
     CapacityConfig, CapacitySnapshot, HostResources, DEFAULT_CPU_PER_RUN, DEFAULT_HEADROOM,
@@ -81,11 +86,6 @@ pub use local_ci_runner::{
 };
 pub use local_ci_workspace::{
     local_ci_root, run_dir, sync_workspace, SyncedWorkspace, DEFAULT_LOCAL_CI_ROOT_REL,
-};
-pub use delivery::{
-    delivery_channel_tokens, mcp_instructions, memory_file, rule_ids, rule_sections,
-    DeliveryChannelTokens, RuleSection, DELIVERY_CHANNEL_NAMES, MEMORY_FILE_REL_PATH,
-    MIN_CHANNEL_TOKEN_SHARE, PACKED_AGENT_RULES, RULES_REL_PATH,
 };
 pub use mcp::{mcp_tools, McpTool, MCP_PROTOCOL_VERSION};
 pub use platform::{

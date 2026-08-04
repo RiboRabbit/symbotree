@@ -135,7 +135,11 @@ pub fn compute_capacity(host: HostResources, cfg: CapacityConfig, active: u64) -
 }
 
 /// Admit a new run only when strictly below capacity.
-pub fn admit(host: HostResources, cfg: CapacityConfig, active: u64) -> Result<CapacitySnapshot, PlatformError> {
+pub fn admit(
+    host: HostResources,
+    cfg: CapacityConfig,
+    active: u64,
+) -> Result<CapacitySnapshot, PlatformError> {
     let snap = compute_capacity(host, cfg, active);
     if snap.admitted {
         Ok(snap)

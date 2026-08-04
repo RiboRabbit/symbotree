@@ -187,23 +187,14 @@ pub fn run_local_ci(req: RunLocalCiRequest) -> Result<Value, PlatformError> {
     let synced = sync_workspace(&run_id, &req.repo, &req.r#ref, None)?;
     let log_path = run_dir(&local_ci_root(), &run_id).join("act.log");
 
-    let inputs: Vec<(String, String)> = req
-        .inputs
-        .unwrap_or_default()
-        .into_iter()
-        .collect();
+    let inputs: Vec<(String, String)> = req.inputs.unwrap_or_default().into_iter().collect();
 
     let runner: Box<dyn LocalCiRunner> = if reg.use_mock {
         Box::new(MockRunner::default())
     } else {
         Box::new(ActRunner::default())
     };
-    let handle = runner.start(
-        &synced.checkout_path,
-        &req.workflow,
-        &log_path,
-        &inputs,
-    )?;
+    let handle = runner.start(&synced.checkout_path, &req.workflow, &log_path, &inputs)?;
 
     let ts = now_ms();
     let run = LocalCiRun {
@@ -266,9 +257,10 @@ pub fn get_local_ci_run(req: GetLocalCiRunRequest) -> Result<Value, PlatformErro
         .lock()
         .map_err(|_| PlatformError::Message("local ci registry lock poisoned".into()))?;
     let _ = refresh_run(&mut reg, &req.run_id);
-    let run = reg.runs.get(&req.run_id).ok_or_else(|| {
-        PlatformError::Message(format!("local ci run not found: {}", req.run_id))
-    })?;
+    let run = reg
+        .runs
+        .get(&req.run_id)
+        .ok_or_else(|| PlatformError::Message(format!("local ci run not found: {}", req.run_id)))?;
     Ok(json!({ "ok": true, "run": run_to_json(run) }))
 }
 
@@ -277,9 +269,10 @@ pub fn get_local_ci_logs(req: GetLocalCiLogsRequest) -> Result<Value, PlatformEr
         .lock()
         .map_err(|_| PlatformError::Message("local ci registry lock poisoned".into()))?;
     let _ = refresh_run(&mut reg, &req.run_id);
-    let run = reg.runs.get(&req.run_id).ok_or_else(|| {
-        PlatformError::Message(format!("local ci run not found: {}", req.run_id))
-    })?;
+    let run = reg
+        .runs
+        .get(&req.run_id)
+        .ok_or_else(|| PlatformError::Message(format!("local ci run not found: {}", req.run_id)))?;
     let max_chars = req.max_chars.unwrap_or(24_000).clamp(1_000, 100_000);
     let raw = fs::read_to_string(&run.log_path).unwrap_or_default();
     let excerpt = if raw.len() > max_chars {

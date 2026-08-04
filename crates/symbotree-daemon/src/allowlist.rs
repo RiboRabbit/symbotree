@@ -263,10 +263,7 @@ mod tests {
         assert!(!names.iter().any(|n| n == "attach_bpftime_probes"));
         assert!(!names.iter().any(|n| n == "inject_usdt_markers"));
         for ci in CI_OPS_TOOLS {
-            assert!(
-                !list.allows(ci),
-                "autonomy-edge must deny CIOPS tool {ci}"
-            );
+            assert!(!list.allows(ci), "autonomy-edge must deny CIOPS tool {ci}");
         }
     }
 

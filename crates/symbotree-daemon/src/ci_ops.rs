@@ -125,7 +125,12 @@ impl GitHubCtx {
         })
     }
 
-    fn request(&self, method: &str, path: &str, body: Option<Value>) -> Result<Value, PlatformError> {
+    fn request(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<Value>,
+    ) -> Result<Value, PlatformError> {
         let url = format!("{}{}", self.api_base, path);
         let builder = ureq::request(method, &url)
             .set("Authorization", &format!("Bearer {}", self.token))
@@ -195,14 +200,7 @@ impl GitHubCtx {
 /// Redact common token shapes from log / error text.
 pub fn redact_secrets(text: &str) -> String {
     let mut out = text.to_string();
-    for prefix in [
-        "ghp_",
-        "gho_",
-        "ghu_",
-        "ghs_",
-        "ghr_",
-        "github_pat_",
-    ] {
+    for prefix in ["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"] {
         let mut search_from = 0;
         while let Some(rel) = out[search_from..].find(prefix) {
             let idx = search_from + rel;
@@ -348,12 +346,12 @@ pub fn dispatch_workflow(req: DispatchWorkflowRequest) -> Result<Value, Platform
             "ref": git_ref,
             "message": "workflow_dispatch accepted (HTTP 204)"
         })),
-        Err(PlatformError::Message(msg)) if msg.contains("(422)") => Err(PlatformError::Message(
-            format!(
+        Err(PlatformError::Message(msg)) if msg.contains("(422)") => {
+            Err(PlatformError::Message(format!(
                 "{msg}; hint: target workflow must declare `on: workflow_dispatch` \
                  (push/pull_request alone cannot be started via dispatch_workflow)"
-            ),
-        )),
+            )))
+        }
         Err(err) => Err(err),
     }
 }
@@ -363,13 +361,28 @@ pub fn list_workflow_runs(req: ListWorkflowRunsRequest) -> Result<Value, Platfor
     assert_repo_allowed(&req.repo, &ctx.allow)?;
     let per_page = req.per_page.unwrap_or(10).clamp(1, 100);
     let mut q = format!("?per_page={per_page}");
-    if let Some(status) = req.status.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(status) = req
+        .status
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         q.push_str(&format!("&status={status}"));
     }
-    if let Some(branch) = req.branch.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(branch) = req
+        .branch
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         q.push_str(&format!("&branch={branch}"));
     }
-    let path = if let Some(wf) = req.workflow.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    let path = if let Some(wf) = req
+        .workflow
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         format!(
             "/repos/{}/actions/workflows/{}/runs{q}",
             req.repo,
@@ -443,7 +456,10 @@ pub fn get_workflow_run(req: GetWorkflowRunRequest) -> Result<Value, PlatformErr
 pub fn get_workflow_logs(req: GetWorkflowLogsRequest) -> Result<Value, PlatformError> {
     let ctx = GitHubCtx::from_env()?;
     assert_repo_allowed(&req.repo, &ctx.allow)?;
-    let max_chars = req.max_chars.unwrap_or(DEFAULT_LOG_MAX_CHARS).clamp(1_000, 100_000);
+    let max_chars = req
+        .max_chars
+        .unwrap_or(DEFAULT_LOG_MAX_CHARS)
+        .clamp(1_000, 100_000);
 
     let jobs_path = format!("/repos/{}/actions/runs/{}/jobs", req.repo, req.run_id);
     let jobs_raw = ctx.request("GET", &jobs_path, None)?;
@@ -554,7 +570,9 @@ mod tests {
 
     #[test]
     fn redact_secrets_masks_pats() {
-        let s = redact_secrets("token=ghp_abcdefghijklmnopqrstuvwxyz012345 and Bearer abcdefghijklmnop");
+        let s = redact_secrets(
+            "token=ghp_abcdefghijklmnopqrstuvwxyz012345 and Bearer abcdefghijklmnop",
+        );
         assert!(!s.contains("ghp_abcdefghijklmnopqrstuvwxyz012345"));
         assert!(s.contains("ghp_***"));
         assert!(s.contains("Bearer ***"));
@@ -585,7 +603,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path: PathBuf = dir.path().join("gh.token");
         std::fs::write(&path, "file-token\n").unwrap();
-        std::env::set_var("SYMBOTREE_GITHUB_TOKEN_FILE", path.to_string_lossy().as_ref());
+        std::env::set_var(
+            "SYMBOTREE_GITHUB_TOKEN_FILE",
+            path.to_string_lossy().as_ref(),
+        );
         assert_eq!(resolve_github_token().unwrap(), "file-token");
         std::env::remove_var("SYMBOTREE_GITHUB_TOKEN_FILE");
     }

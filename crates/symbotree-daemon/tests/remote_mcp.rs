@@ -362,7 +362,10 @@ fn remote_tools_list_respects_ci_ops_allowlist() {
         "cancel_local_ci_run",
         "get_local_ci_capacity",
     ] {
-        assert!(names.contains(&expected), "missing {expected}; names={names:?}");
+        assert!(
+            names.contains(&expected),
+            "missing {expected}; names={names:?}"
+        );
     }
     assert!(
         !names.contains(&"query_ast_node"),
