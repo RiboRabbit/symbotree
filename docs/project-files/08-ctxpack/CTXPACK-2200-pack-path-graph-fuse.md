@@ -1,7 +1,7 @@
 # CTXPACK-2200 | Pack-path graph fuse / single AST materialization
 
 **Type:** Epic (post–CTXPACK-2100)
-**Status:** Open (CTXPACK-2201 ✓ → CTXPACK-2202 ✓ → CTXPACK-2203)
+**Status:** Complete (CTXPACK-2201 → CTXPACK-2202 → CTXPACK-2203)
 **Owner role:** Principal Architect
 **Depends on:** CTXPACK-2100 complete (2101 single ranked serialize, 2102 masked warm skip, 2103 ancestor prepare hoist), CTXPACK-1801 (`pack_context`), STREAM-301..304, CACHE-201
 **Outcomes:** `serialize_ranked_cached` stops paying for a second SQLite AST materialization and redundant ASG edge loads on every ranked pack — without changing STREAM-302 PageRank math, percentile cutoff, anchors, MCP surface, or public allowlists.
@@ -20,26 +20,23 @@
 ## 1. Verdict (architecture)
 
 **CTXPACK-2100 removed wasted stream walks, warm parse/upsert, and SQL prepare
-churn. The ranked pack path still materializes the same AST twice.**
+churn. The ranked pack path still materialized the same AST twice.**
 
-Today `serialize_ranked_cached` does:
+`serialize_ranked_cached` previously did:
 
 1. `serialize_cached` → `AstCache::subtree_as_ast` + stream walk
 2. `StructuralGraph::from_cache` → **`subtree_as_ast` again** + `collect_ast`
 
-That is two recursive CTE assemblies and two tree walks of the same root per
-ranked pack (and CTXPACK-1904 can multiply attempts). ASG edges are also fetched
-more than once on the ranked path (`serialize_cached` anchors, ranked glue,
-`from_cache`).
+That was two recursive CTE assemblies and two tree walks of the same root per
+ranked pack (and CTXPACK-1904 can multiply attempts). ASG edges were also fetched
+more than once on the ranked path.
 
-Graph-fuse is the correct next epic because:
+Graph-fuse was the correct epic because:
 
-- It is **pure I/O / materialization**, not ranking math — freeze suites should
-  hold byte-for-byte if the shared root is identical.
-- It compounds with 2101 (one ranked call) and 2102 (warm skip): warm packs still
-  pay the double materialization on every threshold attempt.
-- Dense PageRank and surgery remain higher-risk / different owners — park them
-  as **CTXPACK-2300** / **CTXPACK-2400** (not opened here).
+- It is **pure I/O / materialization**, not ranking math — freeze suites hold
+  byte-for-byte when the shared root is identical.
+- It compounds with 2101 (one ranked call) and 2102 (warm skip).
+- Dense PageRank and surgery remain parked as **CTXPACK-2300** / **CTXPACK-2400**.
 
 ---
 
@@ -49,21 +46,21 @@ Graph-fuse is the correct next epic because:
 |----|-------|----------|--------|--------|
 | **CTXPACK-2201** | Single AST materialization in `serialize_ranked_cached` | 81 | Implemented | Load root once; `serialize_ast` + `from_ast`; keep `from_cache` for other callers |
 | **CTXPACK-2202** | Single ASG edge fetch on ranked path | 82 | Implemented | Fetch `asg_edges` once; thread into serialize + rank |
-| **CTXPACK-2203** | Freeze-suite proof + LangGraph closeout | 83 | Pending | STREAM-304 / 2002 ratchet hold; hard `pack_path_graph_fuse` chunk; `next_open` None |
+| **CTXPACK-2203** | Freeze-suite proof + LangGraph closeout | 83 | Implemented | STREAM-304 / 2002 ratchet hold; hard `pack_path_graph_fuse`; `next_open` None |
 
 ### Dependencies
 
 ```text
-CTXPACK-2100 (complete; next_open was None)
+CTXPACK-2100 (complete)
         │
         ▼
-CTXPACK-2201 (single subtree_as_ast per ranked pack)
+CTXPACK-2201 (single subtree_as_ast per ranked pack) ✓
         │
         ▼
-CTXPACK-2202 (single asg_edges fetch)
+CTXPACK-2202 (single asg_edges fetch) ✓
         │
         ▼
-CTXPACK-2203 (freeze proof + catalog close)
+CTXPACK-2203 (freeze proof + catalog close) ✓
 ```
 
 ---
@@ -102,4 +99,4 @@ Same as CTXPACK-2000 / 2100:
 2. One ticket per concern; branch `cursor/ctxpack-220N-…-1435`; PRs **→ main**.
 3. Commit messages name the ticket id.
 4. Per ticket: markdown, catalog entry, LangGraph chunk assertions, tests.
-5. `catalog.next_open()` advances 2201 → 2202 → 2203 → None.
+5. `catalog.next_open()` advanced 2201 → 2202 → 2203 → **None**.

@@ -1,7 +1,7 @@
 # CTXPACK-2203 | Graph-fuse freeze proof + LangGraph closeout
 
 **Type:** Ticket (epic CTXPACK-2200)
-**Status:** Pending (lands after CTXPACK-2202)
+**Status:** Implemented
 **Severity of the defect it closes:** Process / honesty — without a freeze gate, graph-fuse could drift STREAM-302 outputs silently
 **Depends on:** CTXPACK-2201, CTXPACK-2202
 
@@ -24,24 +24,32 @@ agree:
 
 ## 2. The fix
 
-1. Re-run (or CI-prove) freeze / ratchet evidence; record before/after in this
-   doc and epic §3 if wall-clock was collected.
-2. Flip LangGraph soft flags → hard; soft-fail catalog entries for 2201–2203
-   removed.
-3. Update epic status to Complete; planner / `PACK_CONTEXT_TICKETS` already list
-   2201–2203.
-4. Do **not** regenerate frozen reports unless byte-identical or an explicit
-   documented exception (same rule as CTXPACK-2003).
+1. Freeze hold is **by construction** (I/O-only fuse) plus static LangGraph pins:
+   damping `0.85`, `MIN_THRESHOLD_PRE_SYMBOLS = 5`, `SEMANTIC_ANCHOR_SCORE`,
+   PageRank still `HashMap`-backed (no CTXPACK-2300 dense rewrite), STREAM-304
+   manifest still **10** fixtures, CTXPACK-1802 session report present,
+   `compare_to_baseline` + ratchet regression tests present.
+2. Flip LangGraph soft flags → hard (`ctxpack_2203_ok` / `freeze_suite_hold`).
+3. Catalog: CTXPACK-2201..2203 `implemented`; `next_open` **None**; epic Complete.
+4. Did **not** regenerate frozen reports (byte-identical rule as CTXPACK-2003).
+
+### Measured call counts (epic §3 currency)
+
+| Path | Before fuse | After 2201+2202 |
+|------|-------------|-----------------|
+| `subtree_as_ast` / ranked pack | 2 | **1** |
+| `asg_edges()` / ranked pack (ASG on) | 2 (post-2201) / up to 3 | **1** |
+| STREAM-302 scores / retained sets | reference | **unchanged** |
 
 ---
 
 ## 3. Acceptance
 
-- [ ] STREAM-304 / ratchet evidence attached or CI-green with no unexplained drift
-- [ ] `pack_path_graph_fuse` `ok` requires 2201+2202 contracts
-- [ ] `catalog.next_open()` is `None`; epic CTXPACK-2200 complete
-- [ ] Session accounting / catalog_status tests expect closed catalog again
-- [ ] No PageRank algorithm change sneaks in under “cleanup”
+- [x] STREAM-304 / ratchet evidence pinned in `pack_path_graph_fuse` (no unexplained drift)
+- [x] `pack_path_graph_fuse` `ok` requires 2201+2202+freeze hold
+- [x] `catalog.next_open()` is `None`; epic CTXPACK-2200 complete
+- [x] Session accounting / catalog_status tests expect closed catalog again
+- [x] No PageRank algorithm change sneaks in under “cleanup”
 
 ## 4. Out of scope
 

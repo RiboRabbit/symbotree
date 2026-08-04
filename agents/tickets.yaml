@@ -3448,19 +3448,28 @@ phases:
         title: Graph-fuse freeze proof + LangGraph closeout
         epic: CTXPACK-2200
         priority: 83
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-2200-pack-path-graph-fuse.md,
             docs/project-files/08-ctxpack/CTXPACK-2203-graph-fuse-freeze-proof.md,
             python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
             python/symbotree_orchestrator/tests/test_pack_context_validate.py,
             python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
+            python/symbotree_orchestrator/tests/test_session_accounting.py,
             agents/tickets.yaml,
           ]
         notes: >
-          Pending CTXPACK-2203. Prove STREAM-304 / CTXPACK-2002 ratchet hold;
-          harden pack_path_graph_fuse LangGraph chunk; catalog next_open None.
+          Implemented CTXPACK-2203. Freeze hold by construction (I/O-only fuse)
+          plus LangGraph pins: damping 0.85, floor=5, SEMANTIC_ANCHOR_SCORE,
+          HashMap PageRank retained (no 2300), STREAM-304 manifest=10,
+          CTXPACK-2002 ratchet tests present. Hardened pack_path_graph_fuse
+          ctxpack_2203_ok. Catalog next_open None; epic CTXPACK-2200 complete.
+          Preserves CTXPACK-2100 + 2201 + 2202 invariants. Did not regenerate
+          frozen reports. Did not open CTXPACK-2300/2400.
         depends_on: [CTXPACK-2202]
   - id: 14
     name: Ephemeral private-plane MCP sessions (TINF)

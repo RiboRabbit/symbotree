@@ -86,7 +86,7 @@ def test_catalog_loads_phases():
     assert catalog.get("CTXPACK-1904").epic == "CTXPACK-1900"
     assert catalog.get("CTXPACK-1905") is not None
     assert catalog.get("CTXPACK-1905").status == "implemented"
-    # CTXPACK-2200 open: 2201+2202 implemented; next_open = CTXPACK-2203.
+    # CTXPACK-2200 complete: 2201..2203 implemented; next_open = None.
     assert catalog.get("CTXPACK-2001") is not None
     assert catalog.get("CTXPACK-2001").status == "implemented"
     assert catalog.get("CTXPACK-2001").epic == "CTXPACK-2000"
@@ -106,9 +106,8 @@ def test_catalog_loads_phases():
     assert catalog.get("CTXPACK-2201").status == "implemented"
     assert catalog.get("CTXPACK-2201").epic == "CTXPACK-2200"
     assert catalog.get("CTXPACK-2202").status == "implemented"
-    assert catalog.get("CTXPACK-2203").status == "pending"
-    assert catalog.next_open() is not None
-    assert catalog.next_open().id == "CTXPACK-2203"
+    assert catalog.get("CTXPACK-2203").status == "implemented"
+    assert catalog.next_open() is None
     # Phase 14 / TINF-2501 (infra n1.yml) is implemented; does not steal next_open.
     assert catalog.get("TINF-2501") is not None
     assert catalog.get("TINF-2501").status == "implemented"
@@ -120,8 +119,7 @@ def test_catalog_loads_phases():
     assert catalog.get("CIOPS-2602").status == "implemented"
     assert catalog.get("CIOPS-2603").status == "implemented"
     assert catalog.get("CIOPS-2604").status == "implemented"
-    # Phase 16 / CIOPS-2700: all implemented; phase closed
-    # (global next_open remains CTXPACK-2203 at lower priority).
+    # Phase 16 / CIOPS-2700: all implemented; phase closed.
     assert catalog.get("CIOPS-2701") is not None
     assert catalog.get("CIOPS-2701").status == "implemented"
     assert catalog.get("CIOPS-2701").epic == "CIOPS-2700"
@@ -144,4 +142,4 @@ def test_catalog_loads_phases():
     assert catalog.get("CIOPS-2902").status == "implemented"
     assert catalog.get("CIOPS-2902").epic == "CIOPS-2900"
     assert catalog.next_open(18) is None
-    # Global next_open remains CTXPACK-2203 at lower priority.
+    # Global catalog closed: next_open None (CTXPACK-2300/2400 not opened).
