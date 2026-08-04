@@ -150,6 +150,7 @@ artifacts; they are grouped here by role and epic ID.
 | `CIOPS-2801-act-noninteractive.md` | `CIOPS-2801` | ActRunner `-P` + actrc; no TTY survey |
 | `CIOPS-2900-act-event-payload.md` | `CIOPS-2900` | Synthetic act event for paths-filter |
 | `CIOPS-2901-act-event-payload.md` | `CIOPS-2901` | `-e` event JSON + workflow_dispatch |
+| `CIOPS-2902-act-event-in-checkout.md` | `CIOPS-2902` | Event file under checkout for `act -b` |
 
 ## Epic index
 

@@ -3786,5 +3786,27 @@ phases:
         notes: >
           Implemented CIOPS-2901. ActRunner writes *.event.json with
           repository.default_branch and runs act workflow_dispatch -e <file>.
-          Pins build_act_event_json. Live verify after merge/redeploy.
+          Pins build_act_event_json. Live verify: default_branch cleared;
+          follow-on event path ENOENT tracked as CIOPS-2902.
         depends_on: [CIOPS-2801]
+      - id: CIOPS-2902
+        title: Act event file inside checkout bind mount
+        epic: CIOPS-2900
+        priority: 97
+        status: implemented
+        paths:
+          [
+            docs/project-files/10-ciops/CIOPS-2900-act-event-payload.md,
+            docs/project-files/10-ciops/CIOPS-2902-act-event-in-checkout.md,
+            docs/project-files/README.md,
+            crates/symbotree-daemon/src/local_ci_runner.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/local_ci_validate.py,
+            python/symbotree_orchestrator/tests/test_local_ci_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented CIOPS-2902. Event written as
+          checkout/.symbotree-act.event.json; -e uses checkout-relative name
+          so act -b can open it (fix measured lci-1785872564280 ENOENT).
+        depends_on: [CIOPS-2901]
