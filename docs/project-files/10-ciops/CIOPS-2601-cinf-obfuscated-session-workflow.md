@@ -36,22 +36,20 @@ Obfuscated mirror (for review / re-apply): [`n1.yml`](./n1.yml) in this folder.
 | MCP | Bearer-authenticated listen on `${TS_IP}:${port}` |
 | Source build | Checkout configurable `owner/name` into `work/`; build daemon |
 
-Today’s live `cinf` file still starts the daemon with `--allow-tools all`
-(legacy copy of the ntg/tinf spine). **CIOPS-2603** switches that session to
-the `ci-ops` allowlist once CIOPS-2602 lands the Actions tools.
+Today’s live `cinf` file starts the daemon with `--allow-tools ci-ops`
+(CIOPS-2603) and injects Actions token + repo allowlist.
 
 ---
 
-## 3. Secrets / vars (names as used on `cinf` today)
+## 3. Secrets / vars (names as used on `cinf`)
 
 | Kind | Name | Purpose |
 |------|------|---------|
 | Secret | `NTG_FETCH` | Token that can checkout the source `owner/name` |
 | Secret | `NTG_AUTH` | MCP Bearer shared with Desktop |
+| Secret | `NTG_ACT` | GitHub token for CIOPS Actions tools (CIOPS-2603) |
+| Variable | `NTG_REPOS` | CSV `owner/name` allowlist for Actions tools |
 | Variable (optional) | `NTG_SRC` | Default `owner/name` when input `p1` is empty |
-
-CIOPS-2603 may add an Actions-scoped secret (name TBD in that ticket) for
-dispatch/list/cancel; values never in git.
 
 ---
 
@@ -66,7 +64,7 @@ Open the job log → complete Tailscale auth → note printed `URL=http://<TS_IP
 
 ---
 
-## 5. Desktop (after CIOPS-2603)
+## 5. Desktop
 
 ```json
 {
@@ -83,6 +81,8 @@ Open the job log → complete Tailscale auth → note printed `URL=http://<TS_IP
 
 Architect rule: use **`symbotree-ci-ops`** only for GitHub Actions; use
 `symbotree-private-plane` (`tinf`) for code/AST/heal.
+
+Daemon starts with `--allow-tools ci-ops` (CIOPS-2603).
 
 ---
 

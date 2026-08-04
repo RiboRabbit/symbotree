@@ -3528,10 +3528,9 @@ phases:
           Implemented CIOPS-2601. Documented + mirrored the sole obfuscated
           workflow on https://github.com/RiboRabbit/cinf
           (`.github/workflows/n1.yml` only; default hold 360m; Tailscale
-          manual login; bearer MCP). Live file still uses --allow-tools all
-          (legacy spine); CIOPS-2603 switches to ci-ops. Secret names on
-          cinf today: NTG_FETCH, NTG_AUTH; optional var NTG_SRC. Desktop
-          server name target: symbotree-ci-ops.
+          manual login; bearer MCP). Secrets: NTG_FETCH, NTG_AUTH, NTG_ACT;
+          vars NTG_REPOS (allowlist), optional NTG_SRC. Desktop server name:
+          symbotree-ci-ops. Wired to ci-ops in CIOPS-2603.
         depends_on: [TINF-2501, AUTONOMY-1502]
       - id: CIOPS-2602
         title: GitHub Actions MCP tools + ci-ops allowlist
@@ -3560,25 +3559,29 @@ phases:
           SYMBOTREE_GITHUB_TOKEN / GITHUB_TOKEN / SYMBOTREE_GITHUB_TOKEN_FILE,
           SYMBOTREE_GITHUB_REPO_ALLOWLIST (CSV owner/name), optional
           SYMBOTREE_GITHUB_API_BASE. Never on autonomy-edge (denylist +
-          frozen edge tests + remote_mcp ci-ops list test). Next:
-          CIOPS-2603 wire cinf session.
+          frozen edge tests + remote_mcp ci-ops list test).
         depends_on: [CIOPS-2601]
       - id: CIOPS-2603
         title: Wire cinf session to ci-ops allowlist
         epic: CIOPS-2600
         priority: 87
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/10-ciops/CIOPS-2603-cinf-wire-ci-ops-session.md,
+            docs/project-files/10-ciops/CIOPS-2601-cinf-obfuscated-session-workflow.md,
             docs/project-files/10-ciops/n1.yml,
             agents/tickets.yaml,
           ]
         notes: >
-          Pending CIOPS-2603. Update obfuscated cinf workflow + mirror to
-          start daemon with --allow-tools ci-ops, inject Actions token +
-          repo allowlist, assert CIOPS tools in /mcp/tools. Keep sole-file
-          + 6h + Tailscale invariants.
+          Implemented CIOPS-2603. Updated obfuscated cinf workflow + mirror to
+          start daemon with --allow-tools ci-ops, inject NTG_ACT via
+          SYMBOTREE_GITHUB_TOKEN_FILE and NTG_REPOS via
+          SYMBOTREE_GITHUB_REPO_ALLOWLIST, assert CIOPS tools present and
+          AST mutators absent. Sole file on cinf; commit
+          https://github.com/RiboRabbit/cinf/commit/db8f9394b41be35d5b78d19d015807411e139b00
+          (SHA db8f9394b41be35d5b78d19d015807411e139b00). Next: CIOPS-2604
+          Desktop smoke.
         depends_on: [CIOPS-2602]
       - id: CIOPS-2604
         title: Desktop architect smoke across repos
