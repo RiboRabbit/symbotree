@@ -39,8 +39,10 @@ product repo’s `.github/workflows/`.
 6. Install Tailscale; ensure `/dev/net/tun`; start `tailscaled`; `tailscale up`
    (interactive / manual login); publish Tailscale IPv4.
 7. Write bearer token file mode `0600`; start daemon on `${TS_IP}:${port}` with
-   `--allow-tools autonomy`; `/health`; assert `/mcp/tools` non-empty and
-   includes `query_ast_node` + `run_sast_scan`.
+   `--allow-tools all` (full private-plane catalog); `/health`; assert
+   `/mcp/tools` non-empty and includes read + mutator markers
+   (`query_ast_node`, `run_sast_scan`, `pack_context`, `execute_ast_surgery`,
+   `attach_bpftime_probes`, `run_closed_loop`).
 8. Print MCP base URL for the operator.
 9. Hold with periodic `/health` until minutes elapse; always kill daemon and
    delete the token file (`trap` / `EXIT`).
@@ -87,7 +89,7 @@ with the bearer (Command/stdio bridge or HTTP MCP, depending on client):
 ```json
 {
   "mcpServers": {
-    "n1-private-plane": {
+    "symbotree-private-plane": {
       "url": "http://<TS_IP>:<port>",
       "headers": {
         "Authorization": "Bearer <MCP_BEARER_TOKEN value>"
@@ -102,7 +104,8 @@ stdio bridge with `--url http://<TS_IP>:<port>` and `SYMBOTREE_RPC_TOKEN` /
 equivalent env set to the same bearer (never commit the value).
 
 Smoke: `GET /health` and authenticated `GET /mcp/tools` (or `tools/list`) show
-the autonomy read tools.
+the full private-plane catalog (including mutators such as
+`execute_ast_surgery`).
 
 ---
 
@@ -124,7 +127,8 @@ Infra repo must contain **only** that workflow file for this ticket.
 ## 7. Invariants
 
 - No hardcoded product / org / repo names in the workflow YAML.
-- Explicit `--allow-tools autonomy` (not blanket `all`).
-- Public Cloud Run edge stay `autonomy-edge`; never widen it here.
+- Explicit `--allow-tools all` on this **private** Tailscale plane (full catalog).
+- Public Cloud Run edge stay `autonomy-edge`; never `SYMBOTREE_ALLOW_TOOLS=all`
+  on the public edge.
 - No `act` packaging in this ticket.
 - No product-repo CI changes.

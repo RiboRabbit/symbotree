@@ -13,7 +13,8 @@ Run short-lived **private** MCP control-plane sessions from a **dedicated public
 infra repo** (not the product repo). A single `workflow_dispatch` job builds the
 workspace daemon from a configurable source checkout, joins Tailscale via
 **manual** login, publishes an authenticated listener on the Tailscale IPv4, and
-holds for up to 360 minutes so Cursor Desktop can attach over the tailnet.
+holds for up to 360 minutes so Cursor Desktop can attach over the tailnet with
+the **full** private-plane MCP catalog (`--allow-tools all`).
 
 Public Cloud Run remains `autonomy-edge`. Product-repo CI is untouched.
 

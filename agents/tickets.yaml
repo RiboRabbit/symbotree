@@ -3486,14 +3486,16 @@ phases:
           Inputs: source_repo, ref (default main), hold_minutes (default 360 /
           6h; clamp 1..=360), port (default 8741). Discovers workspace
           *-daemon package/bin via cargo metadata; builds release; Tailscale
-          manual login; listens on TS_IP:port with --allow-tools autonomy;
-          health + tools assert (query_ast_node, run_sast_scan); hold with
-          periodic /health; always kills daemon and deletes token file. Job
-          timeout-minutes 360; concurrency group n1-ephemeral-session.
-          Symbotree PR: https://github.com/RiboRabbit/symbotree/pull/86 .
+          manual login; listens on TS_IP:port with --allow-tools all (full
+          private-plane catalog including mutators); health + tools assert
+          (query_ast_node, run_sast_scan, pack_context, execute_ast_surgery,
+          attach_bpftime_probes, run_closed_loop); hold with periodic /health;
+          always kills daemon and deletes token file. Job timeout-minutes 360;
+          concurrency group n1-ephemeral-session. Desktop MCP server name:
+          symbotree-private-plane. Symbotree PR:
+          https://github.com/RiboRabbit/symbotree/pull/86 .
           Infra apply via GH_PAT Contents API (sole file on
-          https://github.com/RiboRabbit/tinf) — latest commit
-          https://github.com/RiboRabbit/tinf/commit/c802d09ca8c015258891bbb5636b34ca7ff9014f
-          (SHA c802d09ca8c015258891bbb5636b34ca7ff9014f). No act packaging.
-          Public edge stays autonomy-edge; never SYMBOTREE_ALLOW_TOOLS=all.
+          https://github.com/RiboRabbit/tinf) — latest commit PLACEHOLDER.
+          No act packaging. Public edge stays autonomy-edge; never
+          SYMBOTREE_ALLOW_TOOLS=all on Cloud Run.
         depends_on: [SELFOPT-1701, AUTONOMY-1502]
