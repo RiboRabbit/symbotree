@@ -503,8 +503,10 @@ mod tests {
 
     #[test]
     fn act_event_json_includes_default_branch_for_paths_filter() {
-        let raw = build_act_event_json("main", "feature/x", Some("RiboRabbit/symbotree"));
-        let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        // Avoid `&raw`: tree-sitter-rust 0.23 misparses it as a Rust-2024
+        // raw-ref (`&raw const` / `&raw mut`) and injects an ERROR node.
+        let payload = build_act_event_json("main", "feature/x", Some("RiboRabbit/symbotree"));
+        let v: serde_json::Value = serde_json::from_str(&payload).unwrap();
         assert_eq!(v["repository"]["default_branch"], "main");
         assert_eq!(v["repository"]["full_name"], "RiboRabbit/symbotree");
         assert_eq!(v["ref"], "refs/heads/feature/x");
