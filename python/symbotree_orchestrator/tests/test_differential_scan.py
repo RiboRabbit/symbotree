@@ -25,7 +25,7 @@ def test_empty_file_list_is_a_no_op():
 
 def test_missing_toolchain_is_reported_without_raising(monkeypatch):
     monkeypatch.setattr(differential_scan, "locate_symbotree_binary", lambda _root: None)
-    monkeypatch.setattr(differential_scan.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(differential_scan, "cargo_available", lambda: False)
     result = asyncio.run(dispatch_differential_scan(Path("."), ["samples/hello/hello.py"]))
     assert result["ok"] is False
     assert result["skipped"] is True

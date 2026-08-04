@@ -6,6 +6,8 @@ import asyncio
 import json
 from pathlib import Path
 
+import pytest
+
 from symbotree_orchestrator import architect_inventory
 from symbotree_orchestrator import graph as graph_mod
 from symbotree_orchestrator.architect_inventory import (
@@ -113,6 +115,7 @@ def test_verify_architect_inventory_skips_without_binary(monkeypatch):
     assert result["ok"] is True
 
 
+@pytest.mark.integration
 def test_stable_inventory_json_from_fixture_subset():
     """DoD: fixture subset produces stable inventory JSON (when binary available)."""
     root = repo_root_from(Path(__file__))

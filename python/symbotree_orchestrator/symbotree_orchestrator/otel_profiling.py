@@ -7,9 +7,10 @@ LangGraph event loop.
 from __future__ import annotations
 
 import asyncio
-import shutil
 from pathlib import Path
 from typing import Any
+
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: Chunk labels used when fanning concurrent verification work.
 OTEL_PROFILING_CHUNKS: list[str] = [
@@ -17,10 +18,8 @@ OTEL_PROFILING_CHUNKS: list[str] = [
     "cli_unit",
 ]
 
-
 def _cargo_available() -> bool:
-    return shutil.which("cargo") is not None
-
+    return cargo_available()
 
 async def _run_cmd(
     root: Path,
@@ -53,7 +52,6 @@ async def _run_cmd(
         "stderr": stderr.decode("utf-8", "replace")[-6000:],
     }
 
-
 async def dispatch_cli_json_spans(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Await the OBS-1301 parse-and-patch JSON span parent/child e2e test."""
     if not _cargo_available():
@@ -81,7 +79,6 @@ async def dispatch_cli_json_spans(root: Path, *, timeout_s: float = 300.0) -> di
     result["ok"] = bool(result.get("ok"))
     return result
 
-
 async def dispatch_cli_unit(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Await the broader CLI test suite (preserves CLI-1101/1102 invariants)."""
     if not _cargo_available():
@@ -107,7 +104,6 @@ async def dispatch_cli_unit(root: Path, *, timeout_s: float = 300.0) -> dict[str
     )
     result["ok"] = bool(result.get("ok"))
     return result
-
 
 async def verify_otel_profiling(
     root: Path,

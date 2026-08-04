@@ -7,9 +7,10 @@ blocking the event loop.
 from __future__ import annotations
 
 import asyncio
-import shutil
 from pathlib import Path
 from typing import Any
+
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: Chunk labels used when fanning concurrent verification work.
 RING_BUFFER_CHUNKS: list[str] = [
@@ -18,10 +19,8 @@ RING_BUFFER_CHUNKS: list[str] = [
     "daemon_ring_mcp",
 ]
 
-
 def _cargo_available() -> bool:
-    return shutil.which("cargo") is not None
-
+    return cargo_available()
 
 async def _run_cmd(
     root: Path,
@@ -54,7 +53,6 @@ async def _run_cmd(
         "stderr": stderr.decode("utf-8", "replace")[-6000:],
     }
 
-
 async def dispatch_ring_stress(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Await the 100k leaks/sec ring-buffer stress test."""
     if not _cargo_available():
@@ -82,7 +80,6 @@ async def dispatch_ring_stress(root: Path, *, timeout_s: float = 300.0) -> dict[
     result["ok"] = bool(result.get("ok"))
     return result
 
-
 async def dispatch_ring_unit(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Await ringbuf + Stage4 / staleness wiring unit tests."""
     if not _cargo_available():
@@ -109,7 +106,6 @@ async def dispatch_ring_unit(root: Path, *, timeout_s: float = 300.0) -> dict[st
     result["ok"] = bool(result.get("ok"))
     return result
 
-
 async def dispatch_daemon_ring_mcp(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Await the daemon MCP drain_probe_telemetry e2e test."""
     if not _cargo_available():
@@ -134,7 +130,6 @@ async def dispatch_daemon_ring_mcp(root: Path, *, timeout_s: float = 300.0) -> d
     )
     result["ok"] = bool(result.get("ok"))
     return result
-
 
 async def verify_ring_buffer_telemetry(
     root: Path,

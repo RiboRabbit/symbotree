@@ -16,11 +16,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 from pathlib import Path
 from typing import Any
 
 from symbotree_orchestrator.parser_pool import locate_symbotree_binary
+from symbotree_orchestrator.toolchain import cargo_available
 
 CLOSED_LOOP_CHUNKS: list[str] = [
     "gate_surface",
@@ -42,7 +42,7 @@ REQUIRED_WORKFLOWS: list[str] = [
 
 
 def _cargo_available() -> bool:
-    return shutil.which("cargo") is not None
+    return cargo_available()
 
 
 def _symbotree_cmd(root: Path) -> list[str] | None:

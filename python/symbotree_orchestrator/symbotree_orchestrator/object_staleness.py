@@ -7,9 +7,10 @@ blocking the event loop.
 from __future__ import annotations
 
 import asyncio
-import shutil
 from pathlib import Path
 from typing import Any
+
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: Relative sample used as the unhandled catch-block leak fixture.
 LEAK_FIXTURE = "samples/instrument/exception_leak.cpp"
@@ -21,10 +22,8 @@ STALENESS_CHUNKS: list[str] = [
     "daemon_staleness_mcp",
 ]
 
-
 def _cargo_available() -> bool:
-    return shutil.which("cargo") is not None
-
+    return cargo_available()
 
 async def _run_cmd(
     root: Path,
@@ -56,7 +55,6 @@ async def _run_cmd(
         "stdout": stdout.decode("utf-8", "replace"),
         "stderr": stderr.decode("utf-8", "replace")[-6000:],
     }
-
 
 async def dispatch_staleness_suite(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Await the INSTRUMENT-602 object_staleness integration tests."""
@@ -96,7 +94,6 @@ async def dispatch_staleness_suite(root: Path, *, timeout_s: float = 300.0) -> d
     result["ok"] = bool(result.get("ok"))
     return result
 
-
 async def dispatch_exception_unit(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Await instrument crate unit tests for exception-path / object modules."""
     if not _cargo_available():
@@ -124,7 +121,6 @@ async def dispatch_exception_unit(root: Path, *, timeout_s: float = 300.0) -> di
     result["ok"] = bool(result.get("ok"))
     return result
 
-
 async def dispatch_daemon_staleness_mcp(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Await the daemon MCP trace_object_staleness e2e test."""
     if not _cargo_available():
@@ -149,7 +145,6 @@ async def dispatch_daemon_staleness_mcp(root: Path, *, timeout_s: float = 300.0)
     )
     result["ok"] = bool(result.get("ok"))
     return result
-
 
 async def verify_object_staleness(
     root: Path,

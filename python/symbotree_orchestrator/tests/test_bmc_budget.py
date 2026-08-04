@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
+
 from symbotree_orchestrator import bmc_budget
 from symbotree_orchestrator.bmc_budget import (
     BMC_TIMEOUT_FIXTURE_FILES,
@@ -22,7 +24,7 @@ def test_dispatch_bmc_budget_empty():
 
 def test_dispatch_bmc_budget_skips_without_binary(monkeypatch):
     monkeypatch.setattr(bmc_budget, "locate_symbotree_binary", lambda _root: None)
-    monkeypatch.setattr(bmc_budget.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(bmc_budget, "cargo_available", lambda: False)
     result = asyncio.run(dispatch_bmc_budget(Path("."), BMC_TIMEOUT_FIXTURE_FILES))
     assert result["skipped"] is True
     assert result["ok"] is False
@@ -64,6 +66,7 @@ def test_bmc_budget_concurrently_aggregates(monkeypatch):
     assert result["has_localized"] is True
 
 
+@pytest.mark.integration
 def test_dispatch_bmc_timeout_and_localize_paths():
     root = Path(__file__).resolve().parents[3]
     timeout = asyncio.run(

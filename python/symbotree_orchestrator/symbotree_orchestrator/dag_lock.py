@@ -9,9 +9,10 @@ awaits the dedicated integration tests as asyncio subprocesses.
 from __future__ import annotations
 
 import asyncio
-import shutil
 from pathlib import Path
 from typing import Any
+
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: Integration test file that owns the DECODER-503 DoD assertions.
 DAG_LOCK_TEST_TARGET = "topo_dag_lock"
@@ -29,9 +30,8 @@ DAG_LOCK_FIXTURE_FILES: list[str] = [
     "samples/intent/concurrent_race.c",
 ]
 
-
 def _cargo_test_command(filters: list[str]) -> list[str] | None:
-    if shutil.which("cargo") is None:
+    if not cargo_available():
         return None
     cmd = [
         "cargo",
@@ -45,7 +45,6 @@ def _cargo_test_command(filters: list[str]) -> list[str] | None:
     ]
     cmd.extend(filters)
     return cmd
-
 
 async def dispatch_dag_lock(
     root: Path,
@@ -116,7 +115,6 @@ async def dispatch_dag_lock(
         "stdout": stdout[-4000:],
         "stderr": stderr[-4000:],
     }
-
 
 async def dag_lock_concurrently(
     root: Path,

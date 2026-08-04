@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 from pathlib import Path
 from typing import Any
 
 from symbotree_orchestrator.parser_pool import locate_symbotree_binary
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: QUANT-904 fixtures — MA crossover gains risk scaffold + latency profile.
 MA_CROSSOVER = "samples/quant/ma_crossover.py"
@@ -26,7 +26,7 @@ QUANT_LATENCY_PROFILE_CHUNKS: list[str] = [
 
 
 def _cargo_available() -> bool:
-    return shutil.which("cargo") is not None
+    return cargo_available()
 
 
 async def _run_cmd(

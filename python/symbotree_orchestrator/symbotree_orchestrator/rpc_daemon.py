@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from symbotree_orchestrator.parser_pool import locate_symbotree_binary
+from symbotree_orchestrator.toolchain import cargo_available, live_tools_enabled
 
 #: DECODER-501 fixture used for execute_ast_surgery over MCP.
 SURGERY_FIXTURE = "samples/intent/raw_sql.c"
@@ -29,6 +30,8 @@ CONCURRENT_CLIENTS = 8
 
 def locate_symbotreed_binary(root: Path) -> str | None:
     """Find a built `symbotreed` binary, preferring release over debug."""
+    if not live_tools_enabled():
+        return None
     for candidate in (
         root / "target" / "release" / "symbotreed",
         root / "target" / "debug" / "symbotreed",
@@ -47,7 +50,7 @@ def _daemon_command(
 ) -> list[str] | None:
     if binary is not None:
         cmd = [binary]
-    elif shutil.which("cargo") is not None:
+    elif cargo_available():
         cmd = [
             "cargo",
             "run",
@@ -329,7 +332,7 @@ async def verify_rpc_daemon(
     """Fan CLI-1102 MCP client fixtures against a live `symbotreed` daemon."""
     binary = locate_symbotreed_binary(root)
     # Also accept a cargo-run fallback when no prebuilt binary exists.
-    if binary is None and shutil.which("cargo") is None:
+    if binary is None and not cargo_available():
         # Fall back: if only the CLI binary exists, still skip rather than hang.
         _ = locate_symbotree_binary(root)
         return {

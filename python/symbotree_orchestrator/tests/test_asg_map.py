@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
+
 from symbotree_orchestrator import asg_map
 from symbotree_orchestrator.asg_map import (
     ASG_FIXTURE_FILES,
@@ -30,7 +32,7 @@ def test_empty_file_list_is_a_no_op():
 
 def test_missing_toolchain_is_reported_without_raising(monkeypatch):
     monkeypatch.setattr(asg_map, "locate_symbotree_binary", lambda _root: None)
-    monkeypatch.setattr(asg_map.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(asg_map, "cargo_available", lambda: False)
     result = asyncio.run(dispatch_asg_map(Path("."), ASG_FIXTURE_FILES))
     assert result["ok"] is False
     assert result["skipped"] is True
@@ -65,6 +67,7 @@ def test_map_fans_groups_across_concurrent_chunks(monkeypatch):
     assert result["has_handler_memory_link"] is True
 
 
+@pytest.mark.integration
 def test_dispatch_asg_map_go_cpp_fixtures():
     root = repo_root_from(Path(__file__))
     if locate_symbotree_binary(root) is None:
