@@ -1,7 +1,7 @@
 # CIOPS-2600 | CI-ops MCP over Tailscale (`cinf`)
 
 **Type:** Epic  
-**Status:** Open  
+**Status:** Implemented (CIOPS-2601..2604; first slice complete)  
 **Depends on:** TINF-2500 / TINF-2501 (ephemeral Tailscale MCP session pattern), AUTONOMY-1502 (remote MCP + Bearer), CLOUD-1604 (public edge stays narrow)  
 **Owner role:** Principal Architect  
 
@@ -68,6 +68,9 @@ plus a GitHub token scoped for Actions on an allowlisted set of repos.
 4. Architect agents use the `cinf` MCP **strictly** for GitHub Actions.
 5. Public Cloud Run allowlist unchanged; never `SYMBOTREE_ALLOW_TOOLS=all` on
    the public edge.
+6. Smoke evidence recorded (CIOPS-2604) without committing tokens.
+
+**Status:** First slice complete (CIOPS-2601..2604 implemented).
 
 ---
 

@@ -371,11 +371,36 @@ pub fn list_workflow_runs(req: ListWorkflowRunsRequest) -> Result<Value, Platfor
         format!("/repos/{}/actions/runs{q}", req.repo)
     };
     let data = ctx.request("GET", &path, None)?;
+    let total = data.get("total_count").cloned().unwrap_or(json!(null));
+    let runs = data
+        .get("workflow_runs")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .map(|run| {
+                    json!({
+                        "id": run.get("id"),
+                        "name": run.get("name"),
+                        "display_title": run.get("display_title"),
+                        "status": run.get("status"),
+                        "conclusion": run.get("conclusion"),
+                        "html_url": run.get("html_url"),
+                        "head_branch": run.get("head_branch"),
+                        "event": run.get("event"),
+                        "created_at": run.get("created_at"),
+                        "updated_at": run.get("updated_at"),
+                        "path": run.get("path"),
+                    })
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
     Ok(json!({
         "ok": true,
         "tool": "list_workflow_runs",
         "repo": req.repo,
-        "result": data,
+        "total_count": total,
+        "workflow_runs": runs,
     }))
 }
 
@@ -383,13 +408,27 @@ pub fn get_workflow_run(req: GetWorkflowRunRequest) -> Result<Value, PlatformErr
     let ctx = GitHubCtx::from_env()?;
     assert_repo_allowed(&req.repo, &ctx.allow)?;
     let path = format!("/repos/{}/actions/runs/{}", req.repo, req.run_id);
-    let data = ctx.request("GET", &path, None)?;
+    let run = ctx.request("GET", &path, None)?;
     Ok(json!({
         "ok": true,
         "tool": "get_workflow_run",
         "repo": req.repo,
         "run_id": req.run_id,
-        "result": data,
+        "run": {
+            "id": run.get("id"),
+            "name": run.get("name"),
+            "display_title": run.get("display_title"),
+            "status": run.get("status"),
+            "conclusion": run.get("conclusion"),
+            "html_url": run.get("html_url"),
+            "head_branch": run.get("head_branch"),
+            "head_sha": run.get("head_sha"),
+            "event": run.get("event"),
+            "path": run.get("path"),
+            "created_at": run.get("created_at"),
+            "updated_at": run.get("updated_at"),
+            "run_attempt": run.get("run_attempt"),
+        },
     }))
 }
 
@@ -399,7 +438,42 @@ pub fn get_workflow_logs(req: GetWorkflowLogsRequest) -> Result<Value, PlatformE
     let max_chars = req.max_chars.unwrap_or(DEFAULT_LOG_MAX_CHARS).clamp(1_000, 100_000);
 
     let jobs_path = format!("/repos/{}/actions/runs/{}/jobs", req.repo, req.run_id);
-    let jobs = ctx.request("GET", &jobs_path, None)?;
+    let jobs_raw = ctx.request("GET", &jobs_path, None)?;
+    let jobs = jobs_raw
+        .get("jobs")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .map(|job| {
+                    let steps = job
+                        .get("steps")
+                        .and_then(|v| v.as_array())
+                        .map(|steps| {
+                            steps
+                                .iter()
+                                .map(|s| {
+                                    json!({
+                                        "name": s.get("name"),
+                                        "status": s.get("status"),
+                                        "conclusion": s.get("conclusion"),
+                                        "number": s.get("number"),
+                                    })
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                        .unwrap_or_default();
+                    json!({
+                        "id": job.get("id"),
+                        "name": job.get("name"),
+                        "status": job.get("status"),
+                        "conclusion": job.get("conclusion"),
+                        "html_url": job.get("html_url"),
+                        "steps": steps,
+                    })
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
 
     let logs_path = format!("/repos/{}/actions/runs/{}/logs", req.repo, req.run_id);
     let (excerpt, logs_error) = match ctx.download_bytes(&logs_path) {
