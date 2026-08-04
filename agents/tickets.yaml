@@ -3495,7 +3495,9 @@ phases:
           symbotree-private-plane. Symbotree PR:
           https://github.com/RiboRabbit/symbotree/pull/86 .
           Infra apply via GH_PAT Contents API (sole file on
-          https://github.com/RiboRabbit/tinf) — latest commit PLACEHOLDER.
+          https://github.com/RiboRabbit/tinf) — latest commit
+          https://github.com/RiboRabbit/tinf/commit/b4497e9ad97f8b854166b2dcfde0ebf8516e1e4b
+          (SHA b4497e9ad97f8b854166b2dcfde0ebf8516e1e4b).
           No act packaging. Public edge stays autonomy-edge; never
           SYMBOTREE_ALLOW_TOOLS=all on Cloud Run.
         depends_on: [SELFOPT-1701, AUTONOMY-1502]
