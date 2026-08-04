@@ -46,6 +46,17 @@ pub struct ActRunner {
     pub act_bin: String,
 }
 
+/// Default medium-size act image (avoids first-run Large/Medium/Micro TTY survey).
+pub const DEFAULT_ACT_IMAGE: &str = "catthehacker/ubuntu:act-latest";
+
+/// Runner labels mapped to the default act image for non-interactive `-P` flags.
+pub const DEFAULT_ACT_PLATFORM_LABELS: &[&str] = &[
+    "ubuntu-latest",
+    "ubuntu-24.04",
+    "ubuntu-22.04",
+    "ubuntu-20.04",
+];
+
 impl Default for ActRunner {
     fn default() -> Self {
         Self {
@@ -68,6 +79,26 @@ impl ActRunner {
                 "act binary not found ({bin}); set SYMBOTREE_ACT_BIN or install nektos/act"
             ))
         })
+    }
+
+    /// Image used for `-P` platform maps (`SYMBOTREE_ACT_IMAGE` or default).
+    pub fn platform_image() -> String {
+        std::env::var("SYMBOTREE_ACT_IMAGE")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| DEFAULT_ACT_IMAGE.to_string())
+    }
+
+    /// CIOPS-2801: `-P label=image` pairs so act never prompts for a default image.
+    pub fn platform_args() -> Vec<String> {
+        let image = Self::platform_image();
+        let mut args = Vec::with_capacity(DEFAULT_ACT_PLATFORM_LABELS.len() * 2);
+        for label in DEFAULT_ACT_PLATFORM_LABELS {
+            args.push("-P".into());
+            args.push(format!("{label}={image}"));
+        }
+        args
     }
 }
 
@@ -113,10 +144,15 @@ impl LocalCiRunner for ActRunner {
 
         let mut cmd = Command::new(&bin);
         cmd.current_dir(checkout)
+            // CIOPS-2801: never inherit a TTY / never wait on stdin for image survey.
+            .stdin(Stdio::null())
             .arg("-W")
             .arg(workflow)
-            .arg("-b")
-            .stdout(Stdio::from(log_file))
+            .arg("-b");
+        for arg in Self::platform_args() {
+            cmd.arg(arg);
+        }
+        cmd.stdout(Stdio::from(log_file))
             .stderr(Stdio::from(log_err));
         for (k, v) in inputs {
             cmd.arg("--input").arg(format!("{k}={v}"));
@@ -295,5 +331,26 @@ mod tests {
         let err = runner.resolve_bin().unwrap_err();
         let msg = format!("{err}");
         assert!(msg.contains("act binary not found"), "{msg}");
+    }
+
+    #[test]
+    fn platform_args_are_noninteractive_pairs() {
+        let args = ActRunner::platform_args();
+        assert!(args.len() >= 2);
+        assert_eq!(args[0], "-P");
+        assert!(
+            args[1].starts_with("ubuntu-latest="),
+            "expected ubuntu-latest map, got {}",
+            args[1]
+        );
+        assert!(args[1].contains(DEFAULT_ACT_IMAGE) || args[1].contains('='));
+        assert!(args.windows(2).any(|w| w[0] == "-P" && w[1].starts_with("ubuntu-22.04=")));
+        // No bare survey — every -P has a value.
+        let mut i = 0;
+        while i < args.len() {
+            assert_eq!(args[i], "-P");
+            assert!(args[i + 1].contains('='));
+            i += 2;
+        }
     }
 }

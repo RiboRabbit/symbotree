@@ -96,6 +96,15 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/nektos/act/master/install.sh | sudo bash -s -- -b /usr/local/bin
           command -v act
           act --version
+          # CIOPS-2801: seed actrc so first run never prompts Large/Medium/Micro
+          mkdir -p "${HOME}/.config/act"
+          printf '%s\n' \
+            '-P ubuntu-latest=catthehacker/ubuntu:act-latest' \
+            '-P ubuntu-24.04=catthehacker/ubuntu:act-latest' \
+            '-P ubuntu-22.04=catthehacker/ubuntu:act-latest' \
+            '-P ubuntu-20.04=catthehacker/ubuntu:act-latest' \
+            > "${HOME}/.config/act/actrc"
+          cat "${HOME}/.config/act/actrc"
 
       - name: s7
         shell: bash

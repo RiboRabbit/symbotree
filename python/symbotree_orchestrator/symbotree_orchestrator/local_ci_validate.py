@@ -15,6 +15,7 @@ LOCAL_CI_TICKETS = {
     "CIOPS-2704",
     "CIOPS-2705",
     "CIOPS-2706",
+    "CIOPS-2801",
 }
 
 CAPACITY_REL = Path("crates/symbotree-daemon/src/local_ci_capacity.rs")
@@ -101,6 +102,29 @@ def check_smoke(root: Path) -> dict[str, Any]:
     }
 
 
+def check_act_noninteractive(root: Path) -> dict[str, Any]:
+    path = root / RUNNER_REL
+    n1 = root / "docs/project-files/10-ciops/n1.yml"
+    if not path.is_file():
+        return {"ok": False, "reason": f"missing {RUNNER_REL.as_posix()}"}
+    text = _read(root, RUNNER_REL)
+    n1_text = n1.read_text(encoding="utf-8", errors="replace") if n1.is_file() else ""
+    required = [
+        "fn platform_args",
+        "DEFAULT_ACT_IMAGE",
+        "stdin(Stdio::null())",
+        "-P",
+    ]
+    missing = [r for r in required if r not in text]
+    actrc_ok = "actrc" in n1_text and "ubuntu-latest=catthehacker" in n1_text
+    return {
+        "ok": not missing and actrc_ok,
+        "missing_symbols": missing,
+        "actrc_seeded": actrc_ok,
+        "path": RUNNER_REL.as_posix(),
+    }
+
+
 async def verify_local_ci(root: Path, ticket_id: str | None = None) -> dict[str, Any]:
     tid = (ticket_id or "").upper()
     if tid and tid not in LOCAL_CI_TICKETS:
@@ -131,8 +155,9 @@ async def verify_local_ci(root: Path, ticket_id: str | None = None) -> dict[str,
     if tid in ("", "CIOPS-2706"):
         chunks["smoke"] = check_smoke(root)
         chunks["capacity_governor"] = check_capacity_governor(root)
+    if tid in ("", "CIOPS-2801"):
+        chunks["act_noninteractive"] = check_act_noninteractive(root)
 
-    # For a single-ticket run, only that ticket's chunks apply.
     if tid == "CIOPS-2701":
         chunks = {"capacity_governor": chunks["capacity_governor"]}
     elif tid == "CIOPS-2702":
@@ -148,6 +173,8 @@ async def verify_local_ci(root: Path, ticket_id: str | None = None) -> dict[str,
             "smoke": chunks.get("smoke", {"ok": False}),
             "capacity_governor": chunks.get("capacity_governor", {"ok": False}),
         }
+    elif tid == "CIOPS-2801":
+        chunks = {"act_noninteractive": chunks.get("act_noninteractive", {"ok": False})}
 
     ok = all(bool(c.get("ok")) for c in chunks.values()) if chunks else False
     return {

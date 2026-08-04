@@ -31,3 +31,10 @@ def test_ciops_2702_through_2706_chunks_pass():
         result = asyncio.run(verify_local_ci(root, ticket_id=tid))
         assert result["ok"] is True, f"{tid}: {result}"
         assert result["chunk_count"] >= 1
+
+
+def test_ciops_2801_act_noninteractive_chunk_passes():
+    root = repo_root_from(Path(__file__))
+    result = asyncio.run(verify_local_ci(root, ticket_id="CIOPS-2801"))
+    assert result["ok"] is True, result
+    assert result["chunks"]["act_noninteractive"]["actrc_seeded"] is True
