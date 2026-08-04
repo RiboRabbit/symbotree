@@ -3829,3 +3829,99 @@ phases:
           checkout/.symbotree-act.event.json; -e uses checkout-relative name
           so act -b can open it (fix measured lci-1785872564280 ENOENT).
         depends_on: [CIOPS-2901]
+  - id: 19
+    name: MCP-native find heal verify on cinf
+    goal: >
+      Bridge measured MCP gaps (empty heal queue, failed local CI, idle closed-loop /
+      probes) into an MCP-attested find→heal→verify loop on the private plane.
+      Do not reopen CIOPS-2900 or CTXPACK-2200; do not open CTXPACK-2300/2400.
+    tickets:
+      - id: MCPOPS-3001
+        title: Local CI failure to heal queue ingest
+        epic: MCPOPS-3000
+        priority: 98
+        status: implemented
+        paths:
+          [
+            docs/project-files/11-mcpops/MCPOPS-3000-mcp-native-find-heal-verify.md,
+            docs/project-files/11-mcpops/MCPOPS-3001-local-ci-heal-ingest.md,
+            docs/project-files/README.md,
+            samples/heal-queue/local_ci_failure_report.json,
+            crates/symbotree-bootstrap/src/heal_queue.rs,
+            crates/symbotree-bootstrap/src/lib.rs,
+            crates/symbotree-bootstrap/tests/heal_queue.rs,
+            crates/symbotree-daemon/src/local_ci.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-cli/src/main.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mcpops_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_mcpops_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented MCPOPS-3001. Failed local CI writes
+          .symbotree-local-ci-failure.json; ingest_heal_queue accepts
+          local_ci_run_id / local_ci_report; ingest_local_ci_failure maps to
+          CiFlake. Catalog next-open is MCPOPS-3002.
+        depends_on: [CIOPS-2902]
+      - id: MCPOPS-3002
+        title: Local act CI green path on cinf
+        epic: MCPOPS-3000
+        priority: 99
+        status: pending
+        paths:
+          [
+            docs/project-files/11-mcpops/MCPOPS-3000-mcp-native-find-heal-verify.md,
+            crates/symbotree-daemon/src/local_ci_runner.rs,
+            docs/project-files/10-ciops/n1.yml,
+          ]
+        notes: >
+          Clear run_local_ci past Rust Format / act Python env gaps so local
+          act matches GitHub green (or document act-only skip). MCP-only proof.
+        depends_on: [MCPOPS-3001]
+      - id: MCPOPS-3003
+        title: Closed-loop dry_run to promote status
+        epic: MCPOPS-3000
+        priority: 100
+        status: pending
+        paths:
+          [
+            docs/project-files/11-mcpops/MCPOPS-3000-mcp-native-find-heal-verify.md,
+            crates/symbotree-bootstrap/src/closed_loop.rs,
+            crates/symbotree-daemon/src/platform.rs,
+          ]
+        notes: >
+          Exercise run_closed_loop dry_run against ingested heal items; produce
+          durable list_promote_status artifact. No public allowlist widen.
+        depends_on: [MCPOPS-3001]
+      - id: MCPOPS-3004
+        title: Probe and telemetry honesty on cinf
+        epic: MCPOPS-3000
+        priority: 101
+        status: pending
+        paths:
+          [
+            docs/project-files/11-mcpops/MCPOPS-3000-mcp-native-find-heal-verify.md,
+            crates/symbotree-daemon/src/platform.rs,
+          ]
+        notes: >
+          Real bpftime path or hard unavailable contract so probe tools do not
+          look live when bpftime_available is false.
+        depends_on: [MCPOPS-3001]
+      - id: MCPOPS-3005
+        title: Catalog and LangGraph MCP evidence gate
+        epic: MCPOPS-3000
+        priority: 102
+        status: pending
+        paths:
+          [
+            docs/project-files/11-mcpops/MCPOPS-3000-mcp-native-find-heal-verify.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/mcpops_validate.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Close epic when 3001..3004 MCP-attested; harden LangGraph chunks;
+          catalog next_open None.
+        depends_on: [MCPOPS-3002, MCPOPS-3003, MCPOPS-3004]

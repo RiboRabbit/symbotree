@@ -1,0 +1,25 @@
+"""MCPOPS-3000 mcpops_validate node tests."""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+from symbotree_orchestrator.catalog import repo_root_from
+from symbotree_orchestrator.mcpops_validate import verify_mcpops
+
+
+def test_mcpops_validate_noop_for_other_tickets():
+    root = repo_root_from(Path(__file__))
+    result = asyncio.run(verify_mcpops(root, ticket_id="CIOPS-2902"))
+    assert result["skipped"] is True
+    assert result["ok"] is True
+
+
+def test_mcpops_3001_local_ci_heal_ingest_chunk_passes():
+    root = repo_root_from(Path(__file__))
+    result = asyncio.run(verify_mcpops(root, ticket_id="MCPOPS-3001"))
+    assert result["skipped"] is False
+    assert result["ok"] is True, result
+    assert "local_ci_heal_ingest" in result["chunks"]
+    assert result["chunks"]["local_ci_heal_ingest"]["ok"] is True

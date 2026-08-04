@@ -508,6 +508,115 @@ fn ingest_one_ci_flake(queue: &mut HealQueue, flake: &Value) -> usize {
     usize::from(enqueue_unique(queue, item))
 }
 
+/// Filename written beside `act.log` when a local CI run fails (MCPOPS-3001).
+pub const LOCAL_CI_FAILURE_REPORT_NAME: &str = ".symbotree-local-ci-failure.json";
+
+/// Build a durable local-CI failure report (ci_report-compatible + run metadata).
+///
+/// When `log_excerpt` contains act lines like `Failure - <Job>`, one flake is
+/// emitted per distinct job name; otherwise a single flake keyed by `run_id`.
+pub fn build_local_ci_failure_report(
+    run_id: &str,
+    repo: &str,
+    git_ref: &str,
+    workflow: &str,
+    status: &str,
+    conclusion: Option<&str>,
+    exit_code: Option<i32>,
+    commit_sha: &str,
+    log_excerpt: &str,
+) -> Value {
+    let mut flakes = Vec::new();
+    let mut seen = BTreeSet::new();
+    for line in log_excerpt.lines() {
+        if let Some(job) = parse_act_failure_job(line) {
+            if seen.insert(job.clone()) {
+                flakes.push(serde_json::json!({
+                    "job": workflow,
+                    "test": job,
+                    "component": "ciops",
+                    "flaky": false,
+                    "passed": false,
+                    "detail": format!("local CI {run_id} failed job {job}"),
+                }));
+            }
+        }
+    }
+    if flakes.is_empty() {
+        flakes.push(serde_json::json!({
+            "job": workflow,
+            "test": run_id,
+            "component": "ciops",
+            "flaky": false,
+            "passed": false,
+            "detail": truncate_detail(log_excerpt, 1500),
+        }));
+    }
+    serde_json::json!({
+        "run_id": run_id,
+        "repo": repo,
+        "ref": git_ref,
+        "workflow": workflow,
+        "status": status,
+        "conclusion": conclusion,
+        "exit_code": exit_code,
+        "commit_sha": commit_sha,
+        "log_excerpt": truncate_detail(log_excerpt, 8000),
+        "flakes": flakes,
+    })
+}
+
+fn parse_act_failure_job(line: &str) -> Option<String> {
+    const MARKER: &str = "Failure - ";
+    let idx = line.find(MARKER)?;
+    let rest = line[idx + MARKER.len()..].trim();
+    if rest.is_empty() {
+        return None;
+    }
+    let name = rest
+        .split(['|', '\t'])
+        .next()
+        .unwrap_or(rest)
+        .trim()
+        .to_string();
+    if name.is_empty() {
+        None
+    } else {
+        Some(name)
+    }
+}
+
+fn truncate_detail(text: &str, max: usize) -> String {
+    let t = text.trim();
+    if t.len() <= max {
+        return t.to_string();
+    }
+    t[t.len() - max..].to_string()
+}
+
+/// Ingest a local CI failure report produced by [`build_local_ci_failure_report`].
+///
+/// Success / cancelled conclusions are treated as noise. Failed runs enqueue
+/// via [`ingest_ci_report`] (`HealSource::CiFlake`).
+pub fn ingest_local_ci_failure(queue: &mut HealQueue, report: &Value) -> usize {
+    let conclusion = report
+        .get("conclusion")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let status = report.get("status").and_then(|v| v.as_str()).unwrap_or("");
+    let failed = conclusion == "failure"
+        || status == "failed"
+        || report
+            .get("exit_code")
+            .and_then(|v| v.as_i64())
+            .is_some_and(|c| c != 0);
+    if !failed || conclusion == "success" || conclusion == "cancelled" || status == "cancelled" {
+        queue.rejected_noise = queue.rejected_noise.saturating_add(1);
+        return 0;
+    }
+    ingest_ci_report(queue, report)
+}
+
 /// Ingest SAST findings from a SARIF document or a `{ "findings": [...] }` JSON.
 pub fn ingest_sast_findings(queue: &mut HealQueue, doc: &Value) -> usize {
     let mut added = 0usize;
@@ -857,6 +966,7 @@ pub fn inject_known_bug_fixture(queue: &mut HealQueue, root: &Path) -> Result<He
 pub struct HealIngestPaths {
     pub soak_summary: Option<PathBuf>,
     pub ci_report: Option<PathBuf>,
+    pub local_ci_report: Option<PathBuf>,
     pub sast_doc: Option<PathBuf>,
     pub telemetry: Option<PathBuf>,
     pub test_report: Option<PathBuf>,
@@ -908,6 +1018,10 @@ pub fn run_heal_queue_ingest(
     if let Some(path) = &paths.ci_report {
         let doc = read_json_or_jsonl(path)?;
         let _ = ingest_ci_report(&mut queue, &doc);
+    }
+    if let Some(path) = &paths.local_ci_report {
+        let doc = read_json_or_jsonl(path)?;
+        let _ = ingest_local_ci_failure(&mut queue, &doc);
     }
     if let Some(path) = &paths.sast_doc {
         let doc = read_json_or_jsonl(path)?;
@@ -996,6 +1110,7 @@ pub fn build_heal_queue_dod_demo(root: &Path, queue_path: &Path) -> Result<HealQ
     let paths = HealIngestPaths {
         soak_summary: Some(samples.join("soak_failure_summary.json")),
         ci_report: Some(samples.join("ci_flake_report.json")),
+        local_ci_report: None,
         sast_doc: Some(samples.join("sast_findings.json")),
         telemetry: Some(samples.join("telemetry_anomalies.jsonl")),
         test_report: Some(samples.join("failing_tests.json")),
@@ -1082,5 +1197,46 @@ mod tests {
     fn timestamp_formats() {
         let ts = format_timestamp(0);
         assert_eq!(ts, "1970-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn local_ci_failure_enqueues_ci_flake() {
+        let mut queue = HealQueue::empty("/tmp/heal-queue-local-ci.json");
+        let report = build_local_ci_failure_report(
+            "lci-test",
+            "org/repo",
+            "main",
+            "ci.yml",
+            "failed",
+            Some("failure"),
+            Some(1),
+            "abc",
+            "[CI/Rust Format]   ❌  Failure - Rust Format\nother",
+        );
+        assert_eq!(ingest_local_ci_failure(&mut queue, &report), 1);
+        assert!(queue
+            .items
+            .iter()
+            .any(|i| i.source == HealSource::CiFlake && i.title.contains("Rust Format")));
+    }
+
+    #[test]
+    fn local_ci_success_is_noise() {
+        let mut queue = HealQueue::empty("/tmp/heal-queue-local-ci-ok.json");
+        let report = json!({
+            "run_id": "lci-ok",
+            "status": "completed",
+            "conclusion": "success",
+            "exit_code": 0,
+            "flakes": [{
+                "job": "ci.yml",
+                "test": "lci-ok",
+                "passed": false,
+                "flaky": false
+            }]
+        });
+        assert_eq!(ingest_local_ci_failure(&mut queue, &report), 0);
+        assert_eq!(queue.len(), 0);
+        assert!(queue.rejected_noise >= 1);
     }
 }

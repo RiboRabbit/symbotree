@@ -1696,6 +1696,7 @@ fn run_heal_queue(cli: &Cli, args: HealQueueArgs) -> Result<()> {
                 .or_else(|| ingest_samples.then(|| samples.join("soak_failure_summary.json"))),
             ci_report: ci_report
                 .or_else(|| ingest_samples.then(|| samples.join("ci_flake_report.json"))),
+            local_ci_report: None,
             sast_doc: sast.or_else(|| ingest_samples.then(|| samples.join("sast_findings.json"))),
             telemetry: telemetry
                 .or_else(|| ingest_samples.then(|| samples.join("telemetry_anomalies.jsonl"))),
