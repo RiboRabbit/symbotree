@@ -107,7 +107,6 @@ def test_catalog_loads_phases():
     assert catalog.get("CTXPACK-2201").epic == "CTXPACK-2200"
     assert catalog.get("CTXPACK-2202").status == "implemented"
     assert catalog.get("CTXPACK-2203").status == "implemented"
-    assert catalog.next_open() is None
     # Phase 14 / TINF-2501 (infra n1.yml) is implemented; does not steal next_open.
     assert catalog.get("TINF-2501") is not None
     assert catalog.get("TINF-2501").status == "implemented"
@@ -142,4 +141,14 @@ def test_catalog_loads_phases():
     assert catalog.get("CIOPS-2902").status == "implemented"
     assert catalog.get("CIOPS-2902").epic == "CIOPS-2900"
     assert catalog.next_open(18) is None
-    # Global catalog closed: next_open None (CTXPACK-2300/2400 not opened).
+    # Phase 19 / MCPOPS-3000: 3001 implemented; next_open is MCPOPS-3002.
+    assert catalog.get("MCPOPS-3001") is not None
+    assert catalog.get("MCPOPS-3001").status == "implemented"
+    assert catalog.get("MCPOPS-3001").epic == "MCPOPS-3000"
+    assert catalog.get("MCPOPS-3002") is not None
+    assert catalog.get("MCPOPS-3002").status == "pending"
+    assert catalog.next_open() is not None
+    assert catalog.next_open().id == "MCPOPS-3002"
+    assert catalog.next_open(19) is not None
+    assert catalog.next_open(19).id == "MCPOPS-3002"
+    # CTXPACK-2300/2400 still not opened.

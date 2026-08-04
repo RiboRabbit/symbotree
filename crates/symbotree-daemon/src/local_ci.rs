@@ -12,9 +12,12 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
+use symbotree_bootstrap::{
+    build_local_ci_failure_report, LocalCiFailureInput, LOCAL_CI_FAILURE_REPORT_NAME,
+};
 
 static REGISTRY: OnceLock<Mutex<RunRegistry>> = OnceLock::new();
 
@@ -85,11 +88,80 @@ fn refresh_run(reg: &mut RunRegistry, run_id: &str) -> Result<(), PlatformError>
         } else if poll.status == "cancelled" {
             run.conclusion = Some("cancelled".into());
         }
+        if run.conclusion.as_deref() == Some("failure") {
+            let _ = write_failure_report(run);
+        }
     }
     if poll.status != "running" && poll.status != "queued" {
         reg.handles.remove(run_id);
     }
     Ok(())
+}
+
+fn failure_report_path(run: &LocalCiRun) -> PathBuf {
+    run.log_path
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join(LOCAL_CI_FAILURE_REPORT_NAME)
+}
+
+fn write_failure_report(run: &LocalCiRun) -> Result<PathBuf, PlatformError> {
+    let path = failure_report_path(run);
+    // Avoid `&raw`: tree-sitter-rust 0.23 misparses it as a Rust-2024
+    // raw-ref (`&raw const` / `&raw mut`) and injects an ERROR node.
+    let log_text = fs::read_to_string(&run.log_path).unwrap_or_default();
+    let excerpt = redact_secrets(&log_text);
+    let report = build_local_ci_failure_report(&LocalCiFailureInput {
+        run_id: &run.run_id,
+        repo: &run.repo,
+        git_ref: &run.git_ref,
+        workflow: &run.workflow,
+        status: &run.status,
+        conclusion: run.conclusion.as_deref(),
+        exit_code: run.exit_code,
+        commit_sha: &run.commit_sha,
+        log_excerpt: &excerpt,
+    });
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| PlatformError::Message(format!("create local ci report dir: {e}")))?;
+    }
+    fs::write(
+        &path,
+        serde_json::to_vec_pretty(&report).map_err(|e| {
+            PlatformError::Message(format!("serialize local ci failure report: {e}"))
+        })?,
+    )
+    .map_err(|e| PlatformError::Message(format!("write local ci failure report: {e}")))?;
+    Ok(path)
+}
+
+/// MCPOPS-3001: resolve a local CI run and ensure a durable failure report exists.
+///
+/// Returns `(report_path, run_json)`. Errors if the run is missing. Success /
+/// cancelled runs still return a path only when a prior failure report exists;
+/// otherwise writes nothing and returns `Ok((None, run_json))`.
+pub fn ensure_local_ci_failure_report(
+    run_id: &str,
+) -> Result<(Option<PathBuf>, Value), PlatformError> {
+    let mut reg = registry()
+        .lock()
+        .map_err(|_| PlatformError::Message("local ci registry lock poisoned".into()))?;
+    let _ = refresh_run(&mut reg, run_id);
+    let run = reg
+        .runs
+        .get(run_id)
+        .ok_or_else(|| PlatformError::Message(format!("local ci run not found: {run_id}")))?
+        .clone();
+    let path = failure_report_path(&run);
+    if run.conclusion.as_deref() == Some("failure") || run.status == "failed" {
+        let written = write_failure_report(&run)?;
+        return Ok((Some(written), run_to_json(&run)));
+    }
+    if path.is_file() {
+        return Ok((Some(path), run_to_json(&run)));
+    }
+    Ok((None, run_to_json(&run)))
 }
 
 fn run_to_json(run: &LocalCiRun) -> Value {
@@ -274,11 +346,11 @@ pub fn get_local_ci_logs(req: GetLocalCiLogsRequest) -> Result<Value, PlatformEr
         .get(&req.run_id)
         .ok_or_else(|| PlatformError::Message(format!("local ci run not found: {}", req.run_id)))?;
     let max_chars = req.max_chars.unwrap_or(24_000).clamp(1_000, 100_000);
-    let raw = fs::read_to_string(&run.log_path).unwrap_or_default();
-    let excerpt = if raw.len() > max_chars {
-        raw[raw.len() - max_chars..].to_string()
+    let log_text = fs::read_to_string(&run.log_path).unwrap_or_default();
+    let excerpt = if log_text.len() > max_chars {
+        log_text[log_text.len() - max_chars..].to_string()
     } else {
-        raw
+        log_text
     };
     let redacted = redact_secrets(&excerpt);
     Ok(json!({

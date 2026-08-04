@@ -1,0 +1,21 @@
+{
+  "run_id": "lci-fixture-3001",
+  "repo": "RiboRabbit/symbotree",
+  "ref": "main",
+  "workflow": "ci.yml",
+  "status": "failed",
+  "conclusion": "failure",
+  "exit_code": 1,
+  "commit_sha": "deadbeef",
+  "log_excerpt": "[CI/Rust Format]   ❌  Failure - Rust Format\nerror: not formatted",
+  "flakes": [
+    {
+      "job": "ci.yml",
+      "test": "Rust Format",
+      "component": "ciops",
+      "flaky": false,
+      "passed": false,
+      "detail": "local CI lci-fixture-3001 failed job Rust Format"
+    }
+  ]
+}

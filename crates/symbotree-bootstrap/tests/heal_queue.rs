@@ -118,6 +118,28 @@ fn benign_noise_does_not_enqueue_duplicates() {
 }
 
 #[test]
+fn local_ci_sample_fixture_ingests() {
+    let root = workspace_root();
+    let tmp = tempfile::tempdir().unwrap();
+    let queue_path = tmp.path().join("heal-queue-local.json");
+    let sample = root.join("samples/heal-queue/local_ci_failure_report.json");
+    let paths = HealIngestPaths {
+        local_ci_report: Some(sample),
+        ..Default::default()
+    };
+    let queue = run_heal_queue_ingest(
+        &root,
+        &queue_path,
+        &paths,
+        false,
+        &HealQueueOptions { persist: true },
+    )
+    .expect("local ci ingest");
+    assert!(!queue.is_empty());
+    assert!(queue.items.iter().any(|i| i.source == HealSource::CiFlake));
+}
+
+#[test]
 fn sample_fixtures_build_durable_dod_queue() {
     let root = workspace_root();
     let tmp = tempfile::tempdir().unwrap();
@@ -143,6 +165,7 @@ fn sample_fixtures_build_durable_dod_queue() {
     let paths = HealIngestPaths {
         soak_summary: Some(samples.join("soak_failure_summary.json")),
         ci_report: Some(samples.join("ci_flake_report.json")),
+        local_ci_report: None,
         sast_doc: Some(samples.join("sast_findings.json")),
         telemetry: Some(samples.join("telemetry_anomalies.jsonl")),
         test_report: Some(samples.join("failing_tests.json")),

@@ -231,6 +231,12 @@ pub struct IngestHealQueueRequest {
     pub soak_summary: Option<String>,
     #[serde(default)]
     pub ci_report: Option<String>,
+    /// MCPOPS-3001: path to a local-CI failure report JSON.
+    #[serde(default)]
+    pub local_ci_report: Option<String>,
+    /// MCPOPS-3001: resolve in-memory local CI run and ingest its failure report.
+    #[serde(default)]
+    pub local_ci_run_id: Option<String>,
     #[serde(default)]
     pub sast: Option<String>,
     #[serde(default)]
@@ -1945,6 +1951,24 @@ pub fn ingest_heal_queue(req: IngestHealQueueRequest) -> Result<Value, PlatformE
         None => default_queue_path(&root),
     };
     let samples = root.join("samples/heal-queue");
+    let mut local_ci_report = req.local_ci_report.map(PathBuf::from);
+    let mut local_ci_run: Option<Value> = None;
+    if let Some(run_id) = req
+        .local_ci_run_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let (report_path, run_json) = crate::local_ci::ensure_local_ci_failure_report(run_id)?;
+        local_ci_run = Some(run_json);
+        if let Some(path) = report_path {
+            local_ci_report = Some(path);
+        } else if local_ci_report.is_none() {
+            return Err(PlatformError::Message(format!(
+                "local CI run {run_id} has no failure report (not failed)"
+            )));
+        }
+    }
     let paths = HealIngestPaths {
         soak_summary: req.soak_summary.map(PathBuf::from).or_else(|| {
             req.ingest_samples
@@ -1954,6 +1978,7 @@ pub fn ingest_heal_queue(req: IngestHealQueueRequest) -> Result<Value, PlatformE
             req.ingest_samples
                 .then(|| samples.join("ci_flake_report.json"))
         }),
+        local_ci_report,
         sast_doc: req.sast.map(PathBuf::from).or_else(|| {
             req.ingest_samples
                 .then(|| samples.join("sast_findings.json"))
@@ -1977,7 +2002,7 @@ pub fn ingest_heal_queue(req: IngestHealQueueRequest) -> Result<Value, PlatformE
             persist: req.persist,
         },
     )?;
-    Ok(json!({
+    let mut payload = json!({
         "ok": true,
         "tool": "ingest_heal_queue",
         "queue_path": queue_path.display().to_string(),
@@ -1985,7 +2010,14 @@ pub fn ingest_heal_queue(req: IngestHealQueueRequest) -> Result<Value, PlatformE
         "rejected_noise": queue.rejected_noise,
         "detail": queue.detail,
         "queue": queue,
-    }))
+    });
+    if let Some(run) = local_ci_run {
+        payload["local_ci_run"] = run;
+    }
+    if let Some(path) = &paths.local_ci_report {
+        payload["local_ci_report"] = json!(path.display().to_string());
+    }
+    Ok(payload)
 }
 
 /// AUTONOMY-1506: Cursor-driven closed-loop analyze→queue→heal→verify→promote.

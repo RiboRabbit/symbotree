@@ -413,10 +413,11 @@ pub fn mcp_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "ingest_heal_queue".into(),
-            description: "AUTONOMY-1504: ingest soak/CI/SAST/telemetry/test \
-                failure artifacts into the durable self-heal queue. Optionally \
-                inject the known-bug fixture. Does not mutate source; queue \
-                JSON only."
+            description: "AUTONOMY-1504 / MCPOPS-3001: ingest soak/CI/local-CI/\
+                SAST/telemetry/test failure artifacts into the durable self-heal \
+                queue. Pass local_ci_run_id to bridge a failed run_local_ci run. \
+                Optionally inject the known-bug fixture. Does not mutate source; \
+                queue JSON only."
                 .into(),
             input_schema: json!({
                 "type": "object",
@@ -447,6 +448,14 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "ci_report": {
                         "type": "string",
                         "description": "Path to CI flake/failure report JSON"
+                    },
+                    "local_ci_report": {
+                        "type": "string",
+                        "description": "Path to local CI failure report JSON (MCPOPS-3001)"
+                    },
+                    "local_ci_run_id": {
+                        "type": "string",
+                        "description": "Failed local CI run_id from list_local_ci_runs (MCPOPS-3001)"
                     },
                     "sast": {
                         "type": "string",

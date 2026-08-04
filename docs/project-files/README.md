@@ -18,6 +18,8 @@ artifacts; they are grouped here by role and epic ID.
 | 8 | [`07-selfopt/`](07-selfopt/) | Cursor-driven platform self-optimize / heal iteration + rc cut |
 | 9 | [`08-ctxpack/`](08-ctxpack/) | Session context packing — LLM token optimization for end clients |
 | 10 | [`09-tinf/`](09-tinf/) | Ephemeral private-plane MCP sessions via public infra workflow |
+| 11 | [`10-ciops/`](10-ciops/) | CI-ops MCP + capacity-aware local act CI on cinf |
+| 12 | [`11-mcpops/`](11-mcpops/) | MCP-native find → heal → verify loop on private plane |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
@@ -152,6 +154,13 @@ artifacts; they are grouped here by role and epic ID.
 | `CIOPS-2901-act-event-payload.md` | `CIOPS-2901` | `-e` event JSON + workflow_dispatch |
 | `CIOPS-2902-act-event-in-checkout.md` | `CIOPS-2902` | Event file under checkout for `act -b` |
 
+## 11 — MCPOPS (MCP-native find → heal → verify)
+
+| File | Epic / ticket | Content |
+|------|---------------|---------|
+| `MCPOPS-3000-mcp-native-find-heal-verify.md` | `MCPOPS-3000` | Epic: MCP-attested defect loop on private plane |
+| `MCPOPS-3001-local-ci-heal-ingest.md` | `MCPOPS-3001` | Failed `run_local_ci` → `ingest_heal_queue` |
+
 ## Epic index
 
 | Epic ID | Name | Location |
@@ -181,6 +190,7 @@ artifacts; they are grouped here by role and epic ID.
 | `CIOPS-2700` | Capacity-aware local CI on cinf (MCP / act) | `10-ciops/` |
 | `CIOPS-2800` | Local CI act non-interactive defaults | `10-ciops/` |
 | `CIOPS-2900` | Local CI act event payload | `10-ciops/` |
+| `MCPOPS-3000` | MCP-native find → heal → verify on cinf | `11-mcpops/` |
 
 ## Archive
 
