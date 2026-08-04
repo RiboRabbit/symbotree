@@ -3452,3 +3452,34 @@ phases:
           Pending CTXPACK-2203. Prove STREAM-304 / CTXPACK-2002 ratchet hold;
           harden pack_path_graph_fuse LangGraph chunk; catalog next_open None.
         depends_on: [CTXPACK-2202]
+  - id: 14
+    name: Ephemeral private-plane MCP sessions (infra control plane)
+    goal: >
+      Host temporary Linux MCP lab sessions from a dedicated public infra repo
+      using a single workflow_dispatch YAML: checkout a caller-supplied
+      owner/name ref via Actions secrets, build the daemon, join Tailscale
+      (manual login accepted), serve MCP on the Tailscale IP for at most six
+      hours, then tear down. No product names hardcoded in the workflow; no
+      extra infra-repo files; no product-repo CI changes; no public edge
+      exposure; act wrappers deferred.
+    tickets:
+      - id: TINF-2501
+        title: Single workflow_dispatch session (Tailscale + MCP hold ≤6h)
+        epic: TINF-2500
+        priority: 84
+        status: pending
+        paths:
+          [
+            docs/project-files/09-tinf/TINF-2500-ephemeral-private-plane-mcp-sessions.md,
+            docs/project-files/09-tinf/TINF-2501-single-workflow-session.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending TINF-2501. Implement exactly one workflow YAML in the dedicated
+          public infra repo (workflow_dispatch only). Inputs: source owner/name,
+          ref, hold minutes (1..=360), port. Secrets: fetch token + MCP bearer.
+          Optional repo variable for default owner/name. Manual Tailscale up,
+          listen on Tailscale IP, hold, cleanup. No hardcoded product/org/repo
+          names; no README/scripts/other files in that infra repo. Catalog
+          next-open for phase 14 is TINF-2501.
+        depends_on: []

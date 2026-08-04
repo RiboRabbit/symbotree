@@ -17,6 +17,7 @@ artifacts; they are grouped here by role and epic ID.
 | 7 | [`06-cloud-hosted/`](06-cloud-hosted/) | Hosted Cursor MCP on Docker Hub + Cloud Run |
 | 8 | [`07-selfopt/`](07-selfopt/) | Cursor-driven platform self-optimize / heal iteration + rc cut |
 | 9 | [`08-ctxpack/`](08-ctxpack/) | Session context packing — LLM token optimization for end clients |
+| 10 | [`09-tinf/`](09-tinf/) | Ephemeral private-plane MCP sessions (infra control-plane workflows) |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
