@@ -339,15 +339,23 @@ pub fn dispatch_workflow(req: DispatchWorkflowRequest) -> Result<Value, Platform
         urlencoding_path(workflow)
     );
     // 204 No Content on success.
-    let _ = ctx.request("POST", &path, Some(body))?;
-    Ok(json!({
-        "ok": true,
-        "tool": "dispatch_workflow",
-        "repo": req.repo,
-        "workflow": workflow,
-        "ref": git_ref,
-        "message": "workflow_dispatch accepted (HTTP 204)"
-    }))
+    match ctx.request("POST", &path, Some(body)) {
+        Ok(_) => Ok(json!({
+            "ok": true,
+            "tool": "dispatch_workflow",
+            "repo": req.repo,
+            "workflow": workflow,
+            "ref": git_ref,
+            "message": "workflow_dispatch accepted (HTTP 204)"
+        })),
+        Err(PlatformError::Message(msg)) if msg.contains("(422)") => Err(PlatformError::Message(
+            format!(
+                "{msg}; hint: target workflow must declare `on: workflow_dispatch` \
+                 (push/pull_request alone cannot be started via dispatch_workflow)"
+            ),
+        )),
+        Err(err) => Err(err),
+    }
 }
 
 pub fn list_workflow_runs(req: ListWorkflowRunsRequest) -> Result<Value, PlatformError> {
