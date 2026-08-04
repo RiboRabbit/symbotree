@@ -107,8 +107,10 @@ fn failure_report_path(run: &LocalCiRun) -> PathBuf {
 
 fn write_failure_report(run: &LocalCiRun) -> Result<PathBuf, PlatformError> {
     let path = failure_report_path(run);
-    let raw = fs::read_to_string(&run.log_path).unwrap_or_default();
-    let excerpt = redact_secrets(&raw);
+    // Avoid `&raw`: tree-sitter-rust 0.23 misparses it as a Rust-2024
+    // raw-ref (`&raw const` / `&raw mut`) and injects an ERROR node.
+    let log_text = fs::read_to_string(&run.log_path).unwrap_or_default();
+    let excerpt = redact_secrets(&log_text);
     let report = build_local_ci_failure_report(&LocalCiFailureInput {
         run_id: &run.run_id,
         repo: &run.repo,
@@ -344,11 +346,11 @@ pub fn get_local_ci_logs(req: GetLocalCiLogsRequest) -> Result<Value, PlatformEr
         .get(&req.run_id)
         .ok_or_else(|| PlatformError::Message(format!("local ci run not found: {}", req.run_id)))?;
     let max_chars = req.max_chars.unwrap_or(24_000).clamp(1_000, 100_000);
-    let raw = fs::read_to_string(&run.log_path).unwrap_or_default();
-    let excerpt = if raw.len() > max_chars {
-        raw[raw.len() - max_chars..].to_string()
+    let log_text = fs::read_to_string(&run.log_path).unwrap_or_default();
+    let excerpt = if log_text.len() > max_chars {
+        log_text[log_text.len() - max_chars..].to_string()
     } else {
-        raw
+        log_text
     };
     let redacted = redact_secrets(&excerpt);
     Ok(json!({
