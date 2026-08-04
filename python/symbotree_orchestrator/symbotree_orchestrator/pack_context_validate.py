@@ -1006,12 +1006,22 @@ def check_pack_path_hotpath(root: Path) -> dict[str, Any]:
 def check_pack_path_graph_fuse(root: Path) -> dict[str, Any]:
     """CTXPACK-2201..2203: ranked-path graph-fuse contracts (static).
 
-    Soft only for CTXPACK-2203 closeout; 2201/2202 flags are hard.
+    CTXPACK-2203 closeout: 2201+2202 fuse flags plus freeze/ratchet hold are hard.
     """
     rank = _read_source(root, RANK_REL_PATH)
     epic = _read_source(
         root, "docs/project-files/08-ctxpack/CTXPACK-2200-pack-path-graph-fuse.md"
     )
+    ticket_2203 = _read_source(
+        root, "docs/project-files/08-ctxpack/CTXPACK-2203-graph-fuse-freeze-proof.md"
+    )
+    harness = _read_source(root, "crates/symbotree-daemon/src/real_repo_baseline.rs")
+    session_report = root / "docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json"
+    manifest_lines = [
+        line.strip()
+        for line in _read_source(root, BENCHMARK_MANIFEST_REL_PATH).splitlines()
+        if line.strip()
+    ]
 
     ranked_fn = ""
     if "fn serialize_ranked_cached" in rank:
@@ -1052,6 +1062,25 @@ def check_pack_path_graph_fuse(root: Path) -> dict[str, Any]:
         and "ranked_path_needs_asg" in rank
     )
 
+    # CTXPACK-2203: STREAM-302 / STREAM-304 / CTXPACK-2002 freeze hold — I/O fuse
+    # must not have rewritten PageRank, damping, floor, or the ratchet gates.
+    freeze_suite_hold = (
+        single_asg
+        and "damping: 0.85" in rank
+        and "MIN_THRESHOLD_PRE_SYMBOLS: usize = 5" in rank
+        and "SEMANTIC_ANCHOR_SCORE" in rank
+        and "pub fn pagerank(" in rank
+        and "HashMap<u64, f64>" in rank  # no dense rewrite sneaked under cleanup
+        and "fn compare_to_baseline(" in harness
+        and "fn ratchet_fails_on_a_regression_and_passes_on_an_improvement(" in harness
+        and session_report.is_file()
+        and len(manifest_lines) == 10
+        and "Complete" in epic
+        and "Implemented" in ticket_2203
+        and "CTXPACK-2300" in epic  # parked, not opened
+        and "CTXPACK-2400" in epic
+    )
+
     required = {
         "epic_doc_present": bool(epic) and "CTXPACK-2200" in epic,
         "serialize_ranked_cached_present": "fn serialize_ranked_cached" in rank,
@@ -1059,20 +1088,19 @@ def check_pack_path_graph_fuse(root: Path) -> dict[str, Any]:
         "single_ast_materialization": single_ast,
         "single_asg_fetch": single_asg,
         "from_cache_api_retained": "fn from_cache" in rank or "pub fn from_cache" in rank,
+        "freeze_suite_hold": freeze_suite_hold,
     }
-    # Soft until CTXPACK-2203: freeze-suite closeout only.
-    # CTXPACK-2202: single_asg_fetch is now hard.
-    hard = required
-    missing = [name for name, ok in hard.items() if not ok]
+    missing = [name for name, ok in required.items() if not ok]
     return {
         "ok": not missing,
         "skipped": False,
         "required": required,
         "missing": missing,
         "asg_edges_fetches_in_ranked": asg_fetches,
+        "stream_304_fixture_count": len(manifest_lines),
         "ctxpack_2201_ok": required["single_ast_materialization"],
         "ctxpack_2202_ok": required["single_asg_fetch"],
-        "ctxpack_2203_ok": False,  # flipped true only when catalog closes
+        "ctxpack_2203_ok": required["freeze_suite_hold"],
         "requires_live_daemon": False,
         "path": RANK_REL_PATH,
     }
@@ -1230,10 +1258,8 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
             prior_missing.extend(pending)
         required["epic_prior_tickets_implemented"] = not prior_missing
     missing = [name for name, ok in required.items() if not ok]
-    # Soft-fail: only CTXPACK-2203 remains pending while phase 13 is open.
-    soft = {
-        "ctxpack_2203_implemented",
-    }
+    # Soft-fail cleared: CTXPACK-2200 phase 13 tickets are all implemented.
+    soft: set[str] = set()
     hard_missing = [m for m in missing if m not in soft]
     return {
         "ok": not hard_missing,
@@ -1242,7 +1268,7 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "missing": hard_missing,
         "next_open": next_open,
         "epic": "CTXPACK-2200" if required.get("ctxpack_2200_epic_present") else "CTXPACK-2100",
-        "closed_epic": "CTXPACK-2100",
+        "closed_epic": "CTXPACK-2200" if next_open is None else "CTXPACK-2100",
         "epic_complete": next_open is None,
         "path": TICKETS_REL_PATH,
     }

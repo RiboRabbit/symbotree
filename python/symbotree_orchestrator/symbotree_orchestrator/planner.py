@@ -438,8 +438,10 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Preserve CTXPACK-2100 + CTXPACK-2201 invariants",
     ],
     "CTXPACK-2203": [
-        "Prove STREAM-304 / CTXPACK-2002 ratchet hold after graph-fuse; harden pack_path_graph_fuse LangGraph to require 2201+2202",
+        "Prove STREAM-304 / CTXPACK-2002 ratchet hold after graph-fuse; harden pack_path_graph_fuse LangGraph to require 2201+2202+freeze",
         "Catalog next_open None; epic CTXPACK-2200 complete; do NOT sneak dense PageRank under cleanup",
+        "Pin damping 0.85, MIN_THRESHOLD_PRE_SYMBOLS=5, HashMap PageRank, STREAM-304 manifest=10, ratchet tests",
+        "Preserve CTXPACK-2100 + 2201 + 2202 invariants; do not regenerate frozen reports",
     ],
 }
 
