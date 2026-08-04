@@ -2182,6 +2182,26 @@ fn dispatch_tool_inner(
             let req: PackContextRequest = serde_json::from_value(arguments)?;
             pack_context(req)
         }
+        "dispatch_workflow" => {
+            let req: crate::ci_ops::DispatchWorkflowRequest = serde_json::from_value(arguments)?;
+            crate::ci_ops::dispatch_workflow(req)
+        }
+        "list_workflow_runs" => {
+            let req: crate::ci_ops::ListWorkflowRunsRequest = serde_json::from_value(arguments)?;
+            crate::ci_ops::list_workflow_runs(req)
+        }
+        "get_workflow_run" => {
+            let req: crate::ci_ops::GetWorkflowRunRequest = serde_json::from_value(arguments)?;
+            crate::ci_ops::get_workflow_run(req)
+        }
+        "get_workflow_logs" => {
+            let req: crate::ci_ops::GetWorkflowLogsRequest = serde_json::from_value(arguments)?;
+            crate::ci_ops::get_workflow_logs(req)
+        }
+        "cancel_workflow_run" => {
+            let req: crate::ci_ops::CancelWorkflowRunRequest = serde_json::from_value(arguments)?;
+            crate::ci_ops::cancel_workflow_run(req)
+        }
         other => Err(PlatformError::msg(format!("unknown tool: {other}"))),
     }
 }

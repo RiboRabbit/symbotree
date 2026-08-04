@@ -52,6 +52,7 @@
 
 pub mod allowlist;
 pub mod auth;
+pub mod ci_ops;
 pub mod delivery;
 pub mod mcp;
 pub mod platform;
@@ -61,7 +62,7 @@ pub mod session_accounting;
 
 pub use allowlist::{
     ToolAllowlist, ALL_PRESET, AUTONOMY_EDGE_PRESET, AUTONOMY_EDGE_TOOLS, AUTONOMY_PRESET,
-    AUTONOMY_READONLY_TOOLS, EDGE_MUTATOR_DENYLIST,
+    AUTONOMY_READONLY_TOOLS, CI_OPS_PRESET, CI_OPS_TOOLS, EDGE_MUTATOR_DENYLIST,
 };
 pub use auth::{generate_token, resolve_token, AuthError, AuthToken};
 pub use delivery::{

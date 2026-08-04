@@ -218,7 +218,8 @@ const INSTRUCTIONS_HEADER: &str = "Symbotree MCP daemon. Authenticate with Beare
 Tools: execute_ast_surgery, query_ast_node, run_sast_scan, attach_bpftime_probes, \
 list_probe_targets, detach_bpftime_probes, trace_object_staleness, list_stale_objects, \
 inject_usdt_markers, attach_usdt_probes, drain_probe_telemetry, list_telemetry_events, \
-list_heal_queue, ingest_heal_queue, run_closed_loop, list_promote_status, pack_context. \
+list_heal_queue, ingest_heal_queue, run_closed_loop, list_promote_status, pack_context, \
+dispatch_workflow, list_workflow_runs, get_workflow_run, get_workflow_logs, cancel_workflow_run. \
 pack_context is the one read-only code-reading tool and the default way to read code. \
 All tool replies are capped by a response token budget; oversized replies return \
 clamped: true. The rules below are generated from \
