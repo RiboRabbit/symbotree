@@ -3488,9 +3488,11 @@ phases:
           TS_IP:port with --allow-tools autonomy; health + tools assert
           (query_ast_node, run_sast_scan); hold with periodic /health; always
           kills daemon and deletes token file. Job timeout-minutes 360;
-          concurrency group n1-ephemeral-session. cursor[bot] lacked write
-          access to the infra repo at authoring time — operator applies the
-          mirror with the gh api PUT documented in TINF-2501 (or grants the
-          Cursor GitHub App on the infra repo and re-runs). No act packaging.
-          Public edge stays autonomy-edge; never SYMBOTREE_ALLOW_TOOLS=all.
+          concurrency group n1-ephemeral-session. Symbotree PR:
+          https://github.com/RiboRabbit/symbotree/pull/86 . Infra push to
+          https://github.com/RiboRabbit/tinf was 403 for cursor[bot] (App
+          installed only on symbotree) — operator applies the mirror with the
+          gh api PUT documented in TINF-2501, or grants the Cursor GitHub App
+          on the infra repo and re-runs. No act packaging. Public edge stays
+          autonomy-edge; never SYMBOTREE_ALLOW_TOOLS=all.
         depends_on: [SELFOPT-1701, AUTONOMY-1502]
