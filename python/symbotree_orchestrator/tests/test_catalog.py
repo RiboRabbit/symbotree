@@ -112,3 +112,10 @@ def test_catalog_loads_phases():
     assert catalog.get("TINF-2501") is not None
     assert catalog.get("TINF-2501").status == "implemented"
     assert catalog.get("TINF-2501").epic == "TINF-2500"
+    # Phase 15 / CIOPS-2600 pending behind CTXPACK (priorities 85+).
+    assert catalog.get("CIOPS-2601") is not None
+    assert catalog.get("CIOPS-2601").status == "pending"
+    assert catalog.get("CIOPS-2601").epic == "CIOPS-2600"
+    assert catalog.get("CIOPS-2602").status == "pending"
+    assert catalog.get("CIOPS-2603").status == "pending"
+    assert catalog.get("CIOPS-2604").status == "pending"

@@ -3501,3 +3501,86 @@ phases:
           No act packaging. Public edge stays autonomy-edge; never
           SYMBOTREE_ALLOW_TOOLS=all on Cloud Run.
         depends_on: [SELFOPT-1701, AUTONOMY-1502]
+  - id: 15
+    name: CI-ops MCP over Tailscale (CINF)
+    goal: >
+      Dedicated public infra repo (cinf) hosts a single obfuscated
+      workflow_dispatch session (default hold 360m / 6h, manual Tailscale
+      login) whose MCP surface manages GitHub Actions across allowlisted
+      repos. Distinct from tinf (code/AST private plane). Product-repo CI
+      untouched; public Cloud Run stays autonomy-edge. Architect agents use
+      the cinf MCP strictly for Actions CI operations.
+    tickets:
+      - id: CIOPS-2601
+        title: cinf obfuscated session workflow contract
+        epic: CIOPS-2600
+        priority: 85
+        status: pending
+        paths:
+          [
+            docs/project-files/10-ciops/CIOPS-2600-cinf-github-actions-mcp.md,
+            docs/project-files/10-ciops/CIOPS-2601-cinf-obfuscated-session-workflow.md,
+            docs/project-files/10-ciops/n1.yml,
+            docs/project-files/README.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending CIOPS-2601. Document + mirror the sole obfuscated workflow
+          on https://github.com/RiboRabbit/cinf (`.github/workflows/n1.yml`
+          only; default hold 360m; Tailscale manual login; bearer MCP). Live
+          file currently still uses --allow-tools all (legacy spine);
+          CIOPS-2603 switches to ci-ops. Secret names on cinf today:
+          NTG_FETCH, NTG_AUTH; optional var NTG_SRC. Desktop server name
+          target: symbotree-ci-ops. Does not steal catalog next_open from
+          CTXPACK-2202 (priority 85 > 82).
+        depends_on: [TINF-2501, AUTONOMY-1502]
+      - id: CIOPS-2602
+        title: GitHub Actions MCP tools + ci-ops allowlist
+        epic: CIOPS-2600
+        priority: 86
+        status: pending
+        paths:
+          [
+            docs/project-files/10-ciops/CIOPS-2602-actions-mcp-tools-allowlist.md,
+            crates/symbotree-daemon/src/allowlist.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending CIOPS-2602. Add dispatch_workflow, list_workflow_runs,
+          get_workflow_run, get_workflow_logs, cancel_workflow_run under
+          --allow-tools ci-ops. Never add to autonomy-edge. Token + repo
+          allowlist via env/token-file.
+        depends_on: [CIOPS-2601]
+      - id: CIOPS-2603
+        title: Wire cinf session to ci-ops allowlist
+        epic: CIOPS-2600
+        priority: 87
+        status: pending
+        paths:
+          [
+            docs/project-files/10-ciops/CIOPS-2603-cinf-wire-ci-ops-session.md,
+            docs/project-files/10-ciops/n1.yml,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending CIOPS-2603. Update obfuscated cinf workflow + mirror to
+          start daemon with --allow-tools ci-ops, inject Actions token +
+          repo allowlist, assert CIOPS tools in /mcp/tools. Keep sole-file
+          + 6h + Tailscale invariants.
+        depends_on: [CIOPS-2602]
+      - id: CIOPS-2604
+        title: Desktop architect smoke across repos
+        epic: CIOPS-2600
+        priority: 88
+        status: pending
+        paths:
+          [
+            docs/project-files/10-ciops/CIOPS-2604-desktop-architect-smoke.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending CIOPS-2604. Desktop symbotree-ci-ops over Tailscale;
+          dispatch/list/cancel on allowlisted repos without shell gh;
+          keep tinf plane for code tools only. Evidence in notes; no tokens.
+        depends_on: [CIOPS-2603]
