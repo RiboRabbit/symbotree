@@ -23,7 +23,8 @@
 use crate::anchor::{SemanticAnchorKind, SemanticAnchorSet, SEMANTIC_ANCHOR_SCORE};
 use crate::classify::{classify_kind, IntentOp};
 use crate::serialize::{
-    serialize_ast, serialize_cached, StreamError, StreamOptions, StreamSymbol, SymbolStream,
+    serialize_ast, serialize_from_cached_root, StreamError, StreamOptions, StreamSymbol,
+    SymbolStream,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -574,6 +575,10 @@ fn is_control_flow_op(op: IntentOp) -> bool {
 }
 
 /// Serialize from cache, score with PageRank, and optionally threshold.
+///
+/// CTXPACK-2201: materialize the cached AST root **once**, then build both the
+/// STREAM-301 body and the PageRank graph from that same `AstNode`. Callers that
+/// need an unranked stream alone still use [`serialize_cached`] (one CTE).
 pub fn serialize_ranked_cached(
     cache: &AstCache,
     path: &str,
@@ -581,13 +586,22 @@ pub fn serialize_ranked_cached(
     stream_options: StreamOptions,
     rank_options: RankOptions,
 ) -> Result<RankedSymbolStream, StreamError> {
-    let stream = serialize_cached(cache, path, source, stream_options)?;
+    let root_id = cache
+        .root_node_id(path)?
+        .ok_or_else(|| StreamError::MissingCachedAst(path.to_string()))?;
+    let root = cache
+        .subtree_as_ast(path, root_id)?
+        .ok_or_else(|| StreamError::MissingCachedAst(path.to_string()))?;
+    let language = cache.file_language(path)?.unwrap_or(Language::Unknown);
+
+    let stream = serialize_from_cached_root(&root, cache, path, language, source, stream_options)?;
     let asg = if rank_options.include_asg_edges || rank_options.exempt_semantic_anchors {
         cache.asg_edges().unwrap_or_default()
     } else {
         Vec::new()
     };
-    let graph = StructuralGraph::from_cache(cache, path, source, &rank_options)?;
+    // Share the materialized root — do not call from_cache here (second CTE).
+    let graph = StructuralGraph::from_ast(&root, path, source, &rank_options, &asg);
     Ok(rank_symbol_stream_with_asg(
         &stream,
         &graph,
@@ -886,6 +900,66 @@ int main() {
         assert!(value.get("pre_had_control_flow").is_none());
         assert!(value.get("pre_had_func").is_none());
         assert!(value.get("threshold_floor_applied").is_none());
+    }
+
+    /// CTXPACK-2201: ranked cache path shares one materialized root with
+    /// `serialize_ranked_ast` (no second `subtree_as_ast` via `from_cache`).
+    #[test]
+    fn serialize_ranked_cached_matches_ast_path_on_shared_root() {
+        let parsed = parse_source("app.cpp", MOCK_APP, Language::Cpp).unwrap();
+        let mut cache = AstCache::open_in_memory().unwrap();
+        cache.upsert_parse(&parsed).unwrap();
+
+        let opts = RankOptions {
+            threshold_percentile: Some(80.0),
+            ..RankOptions::default()
+        };
+        let from_cache_path = serialize_ranked_cached(
+            &cache,
+            "app.cpp",
+            Some(MOCK_APP),
+            StreamOptions::default(),
+            opts.clone(),
+        )
+        .unwrap();
+
+        let root_id = cache.root_node_id("app.cpp").unwrap().unwrap();
+        let root = cache.subtree_as_ast("app.cpp", root_id).unwrap().unwrap();
+        let asg = cache.asg_edges().unwrap_or_default();
+        let from_ast_path = serialize_ranked_ast(
+            &root,
+            "app.cpp",
+            Language::Cpp,
+            Some(MOCK_APP),
+            StreamOptions::default(),
+            opts,
+            &asg,
+        );
+
+        assert_eq!(
+            from_cache_path.pre_threshold_count,
+            from_ast_path.pre_threshold_count
+        );
+        assert_eq!(from_cache_path.symbols.len(), from_ast_path.symbols.len());
+        assert_eq!(
+            from_cache_path.pre_had_control_flow,
+            from_ast_path.pre_had_control_flow
+        );
+        assert_eq!(from_cache_path.pre_had_func, from_ast_path.pre_had_func);
+        for (a, b) in from_cache_path
+            .symbols
+            .iter()
+            .zip(from_ast_path.symbols.iter())
+        {
+            assert_eq!(a.symbol.node_id, b.symbol.node_id);
+            assert_eq!(a.symbol.op, b.symbol.op);
+            assert!((a.score - b.score).abs() < 1e-12);
+        }
+
+        // from_cache remains available for non-ranked callers.
+        let _graph =
+            StructuralGraph::from_cache(&cache, "app.cpp", Some(MOCK_APP), &RankOptions::default())
+                .unwrap();
     }
 
     /// CTXPACK-2003: the floor is sized by measurement, and the two populations
