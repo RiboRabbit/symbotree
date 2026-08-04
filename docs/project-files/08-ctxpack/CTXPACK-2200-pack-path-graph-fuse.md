@@ -1,7 +1,7 @@
 # CTXPACK-2200 | Pack-path graph fuse / single AST materialization
 
 **Type:** Epic (post–CTXPACK-2100)
-**Status:** Open (CTXPACK-2201 → CTXPACK-2202 → CTXPACK-2203)
+**Status:** Open (CTXPACK-2201 ✓ → CTXPACK-2202 ✓ → CTXPACK-2203)
 **Owner role:** Principal Architect
 **Depends on:** CTXPACK-2100 complete (2101 single ranked serialize, 2102 masked warm skip, 2103 ancestor prepare hoist), CTXPACK-1801 (`pack_context`), STREAM-301..304, CACHE-201
 **Outcomes:** `serialize_ranked_cached` stops paying for a second SQLite AST materialization and redundant ASG edge loads on every ranked pack — without changing STREAM-302 PageRank math, percentile cutoff, anchors, MCP surface, or public allowlists.
@@ -47,9 +47,9 @@ Graph-fuse is the correct next epic because:
 
 | ID | Title | Priority | Status | Intent |
 |----|-------|----------|--------|--------|
-| **CTXPACK-2201** | Single AST materialization in `serialize_ranked_cached` | 81 | Implemented on its PR | Load root once; `serialize_ast` + `from_ast`; keep `from_cache` for other callers |
-| **CTXPACK-2202** | Single ASG edge fetch on ranked path | 82 | Follows 2201 | Fetch `asg_edges` once; thread into serialize + rank |
-| **CTXPACK-2203** | Freeze-suite proof + LangGraph closeout | 83 | Follows 2202 | STREAM-304 / 2002 ratchet hold; hard `pack_path_graph_fuse` chunk; `next_open` None |
+| **CTXPACK-2201** | Single AST materialization in `serialize_ranked_cached` | 81 | Implemented | Load root once; `serialize_ast` + `from_ast`; keep `from_cache` for other callers |
+| **CTXPACK-2202** | Single ASG edge fetch on ranked path | 82 | Implemented | Fetch `asg_edges` once; thread into serialize + rank |
+| **CTXPACK-2203** | Freeze-suite proof + LangGraph closeout | 83 | Pending | STREAM-304 / 2002 ratchet hold; hard `pack_path_graph_fuse` chunk; `next_open` None |
 
 ### Dependencies
 

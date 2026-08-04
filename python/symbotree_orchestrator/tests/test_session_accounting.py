@@ -217,9 +217,9 @@ def test_edge_invariants_and_catalog_closure():
     assert result["edge_tools"] == sorted(PUBLIC_EDGE_TOOLS)
     assert "pack_context" not in result["edge_tools"]
     assert result["required"]["ctxpack_1804_implemented"] is True
-    # CTXPACK-2200 is open; node reports pending 2201..2203.
-    assert result["pending_ctxpack"] == ["CTXPACK-2202", "CTXPACK-2203"]
-    assert result["next_open"] == "CTXPACK-2202"
+    # CTXPACK-2200 is open; node reports pending 2203.
+    assert result["pending_ctxpack"] == ["CTXPACK-2203"]
+    assert result["next_open"] == "CTXPACK-2203"
     assert result["widens_public_cloud_run"] is False
 
 
@@ -239,7 +239,7 @@ def test_verify_session_accounting_ok():
     assert result["session_reduction_ratio"] >= SESSION_REDUCTION_TARGET
     assert result["catalog_epic"] == "CTXPACK-2200"
     assert result["catalog_epic_complete"] is False
-    assert result["catalog_next_open"] == "CTXPACK-2202"
+    assert result["catalog_next_open"] == "CTXPACK-2203"
     # CTXPACK-2002: the real-code baseline is reported beside the synthetic one.
     assert result["real_repo_baseline_ok"] is True
     assert result["real_repo_file_count"] >= 100

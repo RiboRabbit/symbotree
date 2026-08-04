@@ -132,7 +132,13 @@ pub fn serialize_cached(
         .subtree_as_ast(path, root_id)?
         .ok_or_else(|| StreamError::MissingCachedAst(path.to_string()))?;
     let language = cache.file_language(path)?.unwrap_or(Language::Unknown);
-    serialize_from_cached_root(&root, cache, path, language, source, options)
+    // Unranked path: fetch edges here only when stream anchors are requested.
+    let asg = if options.include_asg_anchors {
+        cache.asg_edges().unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    serialize_from_cached_root(&root, path, language, source, options, &asg)
 }
 
 /// Emit a STREAM-301 body from an already-materialized cache root.
@@ -140,20 +146,22 @@ pub fn serialize_cached(
 /// CTXPACK-2201: [`serialize_ranked_cached`] loads the root once and shares it
 /// with graph construction; this helper keeps stream emission (including ASG
 /// anchor attach) aligned with [`serialize_cached`] without a second CTE.
+///
+/// CTXPACK-2202: never calls [`AstCache::asg_edges`] — callers pass an optional
+/// edge slice (empty when ASG work is disabled) so the ranked path can fetch
+/// once and thread the same rows into attach + graph + rank.
 pub fn serialize_from_cached_root(
     root: &AstNode,
-    cache: &AstCache,
     path: &str,
     language: Language,
     source: Option<&str>,
     options: StreamOptions,
+    asg_edges: &[CachedAsgEdge],
 ) -> Result<SymbolStream, StreamError> {
     let mut stream = serialize_ast(root, path, language, source, options.clone());
 
     if options.include_asg_anchors {
-        if let Ok(edges) = cache.asg_edges() {
-            attach_asg_anchors(&mut stream, &edges, path);
-        }
+        attach_asg_anchors(&mut stream, asg_edges, path);
     }
     Ok(stream)
 }
