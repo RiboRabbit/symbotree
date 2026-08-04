@@ -77,9 +77,13 @@ fn spawn_remote_daemon_with_allowlist(allow_tools: &str) -> RemoteDaemon {
 
     let deadline = Instant::now() + Duration::from_secs(30);
     let ready = loop {
+        // Retry through connect/reset races while the listener comes up.
         if let Ok(mut stream) = TcpStream::connect(listen) {
-            let _ = http_get(&mut stream, "/health", None);
-            break true;
+            if let Ok((status, _)) = try_http_get(&mut stream, "/health", None) {
+                if status == 200 {
+                    break true;
+                }
+            }
         }
         match child.try_wait() {
             Ok(Some(status)) => panic!("symbotreed exited early: {status}"),
@@ -111,14 +115,14 @@ fn spawn_remote_daemon_with_allowlist(allow_tools: &str) -> RemoteDaemon {
 }
 
 fn http_exchange(stream: &mut TcpStream, request: &str) -> (u16, String) {
-    stream
-        .set_read_timeout(Some(Duration::from_secs(60)))
-        .unwrap();
-    stream
-        .set_write_timeout(Some(Duration::from_secs(60)))
-        .unwrap();
-    stream.write_all(request.as_bytes()).unwrap();
-    stream.flush().unwrap();
+    try_http_exchange(stream, request).unwrap_or_else(|err| panic!("http exchange: {err}"))
+}
+
+fn try_http_exchange(stream: &mut TcpStream, request: &str) -> std::io::Result<(u16, String)> {
+    stream.set_read_timeout(Some(Duration::from_secs(60)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(60)))?;
+    stream.write_all(request.as_bytes())?;
+    stream.flush()?;
 
     let mut buf = Vec::new();
     let mut chunk = [0u8; 4096];
@@ -132,7 +136,7 @@ fn http_exchange(stream: &mut TcpStream, request: &str) -> (u16, String) {
             {
                 break;
             }
-            Err(err) => panic!("read tcp response: {err}"),
+            Err(err) => return Err(err),
         };
         buf.extend_from_slice(&chunk[..n]);
         if let Some(header_end) = find_header_end(&buf) {
@@ -140,22 +144,25 @@ fn http_exchange(stream: &mut TcpStream, request: &str) -> (u16, String) {
             let status = parse_status(headers).unwrap_or(0);
             let content_length = parse_content_length(headers).unwrap_or(0);
             while buf.len() < header_end + content_length {
-                let n = stream.read(&mut chunk).expect("read body");
+                let n = stream.read(&mut chunk)?;
                 if n == 0 {
                     break;
                 }
                 buf.extend_from_slice(&chunk[..n]);
             }
             let body = &buf[header_end..header_end + content_length.min(buf.len() - header_end)];
-            return (status, String::from_utf8_lossy(body).into_owned());
+            return Ok((status, String::from_utf8_lossy(body).into_owned()));
         }
         if buf.len() > 1024 * 1024 {
-            panic!("response too large without header terminator");
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "response too large without header terminator",
+            ));
         }
     }
     let text = String::from_utf8_lossy(&buf);
     let status = parse_status(&text).unwrap_or(0);
-    (status, text.into_owned())
+    Ok((status, text.into_owned()))
 }
 
 fn find_header_end(buf: &[u8]) -> Option<usize> {
@@ -178,12 +185,20 @@ fn parse_content_length(headers: &str) -> Option<usize> {
 }
 
 fn http_get(stream: &mut TcpStream, path: &str, token: Option<&str>) -> (u16, String) {
+    try_http_get(stream, path, token).unwrap_or_else(|err| panic!("http get: {err}"))
+}
+
+fn try_http_get(
+    stream: &mut TcpStream,
+    path: &str,
+    token: Option<&str>,
+) -> std::io::Result<(u16, String)> {
     let auth = token
         .map(|t| format!("Authorization: Bearer {t}\r\n"))
         .unwrap_or_default();
     let request =
         format!("GET {path} HTTP/1.1\r\nHost: localhost\r\n{auth}Connection: close\r\n\r\n");
-    http_exchange(stream, &request)
+    try_http_exchange(stream, &request)
 }
 
 fn rpc_call(
@@ -570,9 +585,10 @@ fn cloud_run_port_env_binds_and_gates_mcp() {
     let deadline = Instant::now() + Duration::from_secs(30);
     let ready = loop {
         if let Ok(mut stream) = TcpStream::connect(listen) {
-            let (status, _) = http_get(&mut stream, "/health", None);
-            if status == 200 {
-                break true;
+            if let Ok((status, _)) = try_http_get(&mut stream, "/health", None) {
+                if status == 200 {
+                    break true;
+                }
             }
         }
         match child.try_wait() {
