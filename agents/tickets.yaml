@@ -3452,3 +3452,45 @@ phases:
           Pending CTXPACK-2203. Prove STREAM-304 / CTXPACK-2002 ratchet hold;
           harden pack_path_graph_fuse LangGraph chunk; catalog next_open None.
         depends_on: [CTXPACK-2202]
+  - id: 14
+    name: Ephemeral private-plane MCP sessions (TINF)
+    goal: >
+      Dedicated public infra repo hosts a single workflow_dispatch session that
+      builds the workspace daemon from a configurable source checkout, joins
+      Tailscale via manual login, and holds an authenticated MCP listener on the
+      Tailscale IPv4 for Cursor Desktop — without widening product-repo CI or
+      the public Cloud Run autonomy-edge allowlist. No hardcoded product/org/repo
+      names in the workflow YAML; secrets for fetch + bearer; inputs (+ optional
+      var) for owner/name/ref/hold/port. Hold ≤ 360 minutes.
+    tickets:
+      - id: TINF-2501
+        title: Single workflow session (n1.yml)
+        epic: TINF-2500
+        priority: 84
+        status: implemented
+        paths:
+          [
+            docs/project-files/09-tinf/TINF-2500-ephemeral-private-plane-mcp-sessions.md,
+            docs/project-files/09-tinf/TINF-2501-single-workflow-session.md,
+            docs/project-files/09-tinf/n1.yml,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented TINF-2501. Canonical home is the public infra repo path
+          `.github/workflows/n1.yml` (infra-only; product CI untouched). Mirror
+          bytes live at docs/project-files/09-tinf/n1.yml for review / apply.
+          Secrets (names only): SOURCE_FETCH_TOKEN (checkout/fetch),
+          MCP_BEARER_TOKEN (MCP Bearer). Optional repo variable:
+          DEFAULT_SOURCE_REPO (owner/name when source_repo input is empty).
+          Inputs: source_repo, ref (default main), hold_minutes (clamp 1..=360),
+          port (default 8741). Discovers workspace *-daemon package/bin via
+          cargo metadata; builds release; Tailscale manual login; listens on
+          TS_IP:port with --allow-tools autonomy; health + tools assert
+          (query_ast_node, run_sast_scan); hold with periodic /health; always
+          kills daemon and deletes token file. Job timeout-minutes 360;
+          concurrency group n1-ephemeral-session. cursor[bot] lacked write
+          access to the infra repo at authoring time — operator applies the
+          mirror with the gh api PUT documented in TINF-2501 (or grants the
+          Cursor GitHub App on the infra repo and re-runs). No act packaging.
+          Public edge stays autonomy-edge; never SYMBOTREE_ALLOW_TOOLS=all.
+        depends_on: [SELFOPT-1701, AUTONOMY-1502]

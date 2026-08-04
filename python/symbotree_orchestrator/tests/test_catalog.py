@@ -108,3 +108,7 @@ def test_catalog_loads_phases():
     assert catalog.get("CTXPACK-2202").status == "pending"
     assert catalog.next_open() is not None
     assert catalog.next_open().id == "CTXPACK-2202"
+    # Phase 14 / TINF-2501 (infra n1.yml) is implemented; does not steal next_open.
+    assert catalog.get("TINF-2501") is not None
+    assert catalog.get("TINF-2501").status == "implemented"
+    assert catalog.get("TINF-2501").epic == "TINF-2500"

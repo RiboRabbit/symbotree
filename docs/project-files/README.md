@@ -17,6 +17,7 @@ artifacts; they are grouped here by role and epic ID.
 | 7 | [`06-cloud-hosted/`](06-cloud-hosted/) | Hosted Cursor MCP on Docker Hub + Cloud Run |
 | 8 | [`07-selfopt/`](07-selfopt/) | Cursor-driven platform self-optimize / heal iteration + rc cut |
 | 9 | [`08-ctxpack/`](08-ctxpack/) | Session context packing — LLM token optimization for end clients |
+| 10 | [`09-tinf/`](09-tinf/) | Ephemeral private-plane MCP sessions via public infra workflow |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
@@ -119,6 +120,14 @@ artifacts; they are grouped here by role and epic ID.
 |------|-------|---------|
 | `CTXPACK-1800-session-context-packing.md` | `CTXPACK-1800` | One `pack_context` MCP tool (comprehend/edit) + response budget clamp in symbotreed; Cursor default-on packing; session-level token accounting |
 
+## 09 — Ephemeral private-plane MCP sessions (TINF)
+
+| File | Epics | Content |
+|------|-------|---------|
+| `TINF-2500-ephemeral-private-plane-mcp-sessions.md` | `TINF-2500` | Public infra repo hosts ephemeral Tailscale MCP sessions; product CI untouched |
+| `TINF-2501-single-workflow-session.md` | `TINF-2501` | Single `n1.yml` workflow_dispatch session (secrets/vars, manual Tailscale, hold ≤360m) |
+| `n1.yml` | `TINF-2501` | Mirror of infra `.github/workflows/n1.yml` (apply to infra repo only) |
+
 ## Epic index
 
 | Epic ID | Name | Location |
@@ -143,6 +152,7 @@ artifacts; they are grouped here by role and epic ID.
 | `CLOUD-1600` | Hosted Cursor MCP runtime (Docker Hub + Cloud Run) | `06-cloud-hosted/` |
 | `SELFOPT-1700` | Cursor-driven platform self-optimize & heal iteration | `07-selfopt/` |
 | `CTXPACK-1800` | Session context packing (LLM token optimization) | `08-ctxpack/` |
+| `TINF-2500` | Ephemeral private-plane MCP sessions (public infra) | `09-tinf/` |
 
 ## Archive
 
