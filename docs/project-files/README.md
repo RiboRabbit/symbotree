@@ -148,6 +148,8 @@ artifacts; they are grouped here by role and epic ID.
 | `CIOPS-2706-local-ci-smoke.md` | `CIOPS-2706` | Smoke script + LangGraph validate |
 | `CIOPS-2800-act-noninteractive.md` | `CIOPS-2800` | Local CI act non-interactive defaults |
 | `CIOPS-2801-act-noninteractive.md` | `CIOPS-2801` | ActRunner `-P` + actrc; no TTY survey |
+| `CIOPS-2900-act-event-payload.md` | `CIOPS-2900` | Synthetic act event for paths-filter |
+| `CIOPS-2901-act-event-payload.md` | `CIOPS-2901` | `-e` event JSON + workflow_dispatch |
 
 ## Epic index
 
@@ -177,6 +179,7 @@ artifacts; they are grouped here by role and epic ID.
 | `CIOPS-2600` | CI-ops MCP over Tailscale (`cinf`) | `10-ciops/` |
 | `CIOPS-2700` | Capacity-aware local CI on cinf (MCP / act) | `10-ciops/` |
 | `CIOPS-2800` | Local CI act non-interactive defaults | `10-ciops/` |
+| `CIOPS-2900` | Local CI act event payload | `10-ciops/` |
 
 ## Archive
 

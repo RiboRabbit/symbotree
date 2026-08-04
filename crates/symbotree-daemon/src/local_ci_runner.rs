@@ -26,6 +26,134 @@ pub trait LocalCiRunner: Send {
     fn cancel(&self, handle: &mut RunnerHandle) -> Result<(), PlatformError>;
 }
 
+/// Default branch embedded in the synthetic act event payload (CIOPS-2901).
+pub const DEFAULT_ACT_DEFAULT_BRANCH: &str = "main";
+
+/// CIOPS-2901: act event name so ci.yml `workflow_dispatch` job gates fire.
+pub const DEFAULT_ACT_EVENT_NAME: &str = "workflow_dispatch";
+
+/// Build a minimal GitHub event JSON for act (`-e`).
+///
+/// Includes `repository.default_branch` so `dorny/paths-filter` does not fail
+/// with "base input / default_branch required", and `inputs` for dispatch.
+pub fn build_act_event_json(
+    default_branch: &str,
+    git_ref: &str,
+    repo_full_name: Option<&str>,
+) -> String {
+    let branch = default_branch.trim();
+    let branch = if branch.is_empty() {
+        DEFAULT_ACT_DEFAULT_BRANCH
+    } else {
+        branch
+    };
+    let head_ref = {
+        let t = git_ref.trim();
+        if t.is_empty() {
+            branch
+        } else {
+            t.trim_start_matches("refs/heads/")
+        }
+    };
+    let (owner, name) = match repo_full_name {
+        Some(full) if full.contains('/') => {
+            let mut parts = full.splitn(2, '/');
+            (
+                parts.next().unwrap_or("local").to_string(),
+                parts.next().unwrap_or("repo").to_string(),
+            )
+        }
+        _ => ("local".into(), "repo".into()),
+    };
+    let full_name = format!("{owner}/{name}");
+    serde_json::json!({
+        "action": null,
+        "inputs": {},
+        "ref": format!("refs/heads/{head_ref}"),
+        "repository": {
+            "default_branch": branch,
+            "name": name,
+            "full_name": full_name,
+            "owner": { "login": owner }
+        },
+        "sender": { "login": "symbotree-local-ci" }
+    })
+    .to_string()
+}
+
+pub fn resolve_act_default_branch() -> String {
+    std::env::var("SYMBOTREE_ACT_DEFAULT_BRANCH")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| DEFAULT_ACT_DEFAULT_BRANCH.to_string())
+}
+
+pub fn resolve_act_event_name() -> String {
+    std::env::var("SYMBOTREE_ACT_EVENT")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| DEFAULT_ACT_EVENT_NAME.to_string())
+}
+
+fn write_act_event_file(
+    path: &Path,
+    default_branch: &str,
+    git_ref: &str,
+    repo_full_name: Option<&str>,
+) -> Result<(), PlatformError> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| PlatformError::Message(e.to_string()))?;
+    }
+    let body = build_act_event_json(default_branch, git_ref, repo_full_name);
+    fs::write(path, body).map_err(|e| {
+        PlatformError::Message(format!("write act event {}: {e}", path.display()))
+    })?;
+    Ok(())
+}
+
+fn detect_repo_full_name(checkout: &Path) -> Option<String> {
+    let out = Command::new("git")
+        .args(["remote", "get-url", "origin"])
+        .current_dir(checkout)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let url = String::from_utf8_lossy(&out.stdout);
+    let url = url.trim();
+    // https://github.com/owner/name.git or git@github.com:owner/name.git
+    let trimmed = url
+        .trim_end_matches(".git")
+        .replace(':', "/")
+        .replace("git@", "");
+    let parts: Vec<&str> = trimmed.rsplit('/').take(2).collect();
+    if parts.len() == 2 {
+        Some(format!("{}/{}", parts[1], parts[0]))
+    } else {
+        None
+    }
+}
+
+fn detect_head_ref(checkout: &Path) -> String {
+    Command::new("git")
+        .args(["rev-parse", "--abbrev-ref", "HEAD"])
+        .current_dir(checkout)
+        .output()
+        .ok()
+        .and_then(|o| {
+            if o.status.success() {
+                Some(String::from_utf8_lossy(&o.stdout).trim().to_string())
+            } else {
+                None
+            }
+        })
+        .filter(|s| !s.is_empty() && s != "HEAD")
+        .unwrap_or_else(|| resolve_act_default_branch())
+}
+
 #[derive(Debug)]
 pub struct RunnerHandle {
     pub pid: Option<u32>,
@@ -142,12 +270,28 @@ impl LocalCiRunner for ActRunner {
             .try_clone()
             .map_err(|e| PlatformError::Message(format!("clone log: {e}")))?;
 
+        let event_path = log_path.with_extension("event.json");
+        let default_branch = resolve_act_default_branch();
+        let git_ref = detect_head_ref(checkout);
+        let repo = detect_repo_full_name(checkout);
+        write_act_event_file(
+            &event_path,
+            &default_branch,
+            &git_ref,
+            repo.as_deref(),
+        )?;
+        let event_name = resolve_act_event_name();
+
         let mut cmd = Command::new(&bin);
         cmd.current_dir(checkout)
             // CIOPS-2801: never inherit a TTY / never wait on stdin for image survey.
             .stdin(Stdio::null())
+            // CIOPS-2901: event name + payload (default_branch for paths-filter).
+            .arg(&event_name)
             .arg("-W")
             .arg(workflow)
+            .arg("-e")
+            .arg(&event_path)
             .arg("-b");
         for arg in Self::platform_args() {
             cmd.arg(arg);
@@ -352,5 +496,25 @@ mod tests {
             assert!(args[i + 1].contains('='));
             i += 2;
         }
+    }
+
+    #[test]
+    fn act_event_json_includes_default_branch_for_paths_filter() {
+        let raw = build_act_event_json("main", "feature/x", Some("RiboRabbit/symbotree"));
+        let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(v["repository"]["default_branch"], "main");
+        assert_eq!(v["repository"]["full_name"], "RiboRabbit/symbotree");
+        assert_eq!(v["ref"], "refs/heads/feature/x");
+        assert!(v["inputs"].is_object());
+    }
+
+    #[test]
+    fn act_event_file_roundtrip() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("evt.json");
+        write_act_event_file(&path, "main", "main", Some("owner/name")).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("\"default_branch\":\"main\""));
+        assert!(text.contains("owner/name"));
     }
 }

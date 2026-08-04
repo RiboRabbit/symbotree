@@ -3758,3 +3758,33 @@ phases:
           s6b seeds ~/.config/act/actrc. Pinning unit test for -P pairs.
           Live re-verify after cinf redeploy. Prior CIOPS-2700 invariants kept.
         depends_on: [CIOPS-2706]
+  - id: 18
+    name: Local CI act event payload
+    goal: >
+      Supply a synthetic GitHub event to act (-e) with repository.default_branch
+      and workflow_dispatch event name so dorny/paths-filter and ci.yml job gates
+      work under run_local_ci (measured fail lci-1785871828012). Do not reopen
+      CIOPS-2800.
+    tickets:
+      - id: CIOPS-2901
+        title: Synthetic act event payload for paths-filter
+        epic: CIOPS-2900
+        priority: 96
+        status: implemented
+        paths:
+          [
+            docs/project-files/10-ciops/CIOPS-2900-act-event-payload.md,
+            docs/project-files/10-ciops/CIOPS-2901-act-event-payload.md,
+            docs/project-files/README.md,
+            crates/symbotree-daemon/src/local_ci_runner.rs,
+            crates/symbotree-daemon/src/lib.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/local_ci_validate.py,
+            python/symbotree_orchestrator/tests/test_local_ci_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented CIOPS-2901. ActRunner writes *.event.json with
+          repository.default_branch and runs act workflow_dispatch -e <file>.
+          Pins build_act_event_json. Live verify after merge/redeploy.
+        depends_on: [CIOPS-2801]
