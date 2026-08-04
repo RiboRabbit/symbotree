@@ -135,7 +135,11 @@ pub fn compute_capacity(host: HostResources, cfg: CapacityConfig, active: u64) -
 }
 
 /// Admit a new run only when strictly below capacity.
-pub fn admit(host: HostResources, cfg: CapacityConfig, active: u64) -> Result<CapacitySnapshot, PlatformError> {
+pub fn admit(
+    host: HostResources,
+    cfg: CapacityConfig,
+    active: u64,
+) -> Result<CapacitySnapshot, PlatformError> {
     let snap = compute_capacity(host, cfg, active);
     if snap.admitted {
         Ok(snap)
@@ -297,8 +301,10 @@ mod tests {
             mem_available_mib: 64 * 1024,
             online_cpus: 32,
         };
-        let mut cfg = CapacityConfig::default();
-        cfg.hard_ceiling = Some(2);
+        let cfg = CapacityConfig {
+            hard_ceiling: Some(2),
+            ..Default::default()
+        };
         let snap = compute_capacity(host, cfg, 0);
         assert_eq!(snap.max_concurrent, 2);
     }

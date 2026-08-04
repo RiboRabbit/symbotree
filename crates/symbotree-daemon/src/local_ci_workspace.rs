@@ -49,9 +49,9 @@ fn run_git(cwd: Option<&Path>, args: &[&str]) -> Result<String, PlatformError> {
     if let Some(dir) = cwd {
         cmd.current_dir(dir);
     }
-    let out = cmd.output().map_err(|err| {
-        PlatformError::Message(format!("git {:?} failed to spawn: {err}", args))
-    })?;
+    let out = cmd
+        .output()
+        .map_err(|err| PlatformError::Message(format!("git {:?} failed to spawn: {err}", args)))?;
     if !out.status.success() {
         let stderr = String::from_utf8_lossy(&out.stderr);
         return Err(PlatformError::Message(format!(
@@ -93,9 +93,7 @@ pub fn sync_workspace(
         return Err(PlatformError::Message("invalid git ref".into()));
     }
 
-    let root = root
-        .map(Path::to_path_buf)
-        .unwrap_or_else(local_ci_root);
+    let root = root.map(Path::to_path_buf).unwrap_or_else(local_ci_root);
     let checkout = run_dir(&root, run_id).join("checkout");
     if let Some(parent) = checkout.parent() {
         std::fs::create_dir_all(parent).map_err(|err| {
@@ -111,7 +109,10 @@ pub fn sync_workspace(
 
     if checkout.exists() {
         std::fs::remove_dir_all(&checkout).map_err(|err| {
-            PlatformError::Message(format!("remove stale checkout {}: {err}", checkout.display()))
+            PlatformError::Message(format!(
+                "remove stale checkout {}: {err}",
+                checkout.display()
+            ))
         })?;
     }
 
@@ -125,9 +126,9 @@ pub fn sync_workspace(
             "--branch",
             git_ref,
             &url,
-            checkout.to_str().ok_or_else(|| {
-                PlatformError::Message("checkout path is not valid UTF-8".into())
-            })?,
+            checkout
+                .to_str()
+                .ok_or_else(|| PlatformError::Message("checkout path is not valid UTF-8".into()))?,
         ],
     )
     .or_else(|_| {
@@ -238,14 +239,9 @@ mod tests {
         let root = TempDir::new().unwrap();
         let main_sha = init_temp_repo(src.path());
 
-        let main_ws = sync_workspace_from_path(
-            "run-main",
-            "owner/name",
-            "main",
-            src.path(),
-            root.path(),
-        )
-        .unwrap();
+        let main_ws =
+            sync_workspace_from_path("run-main", "owner/name", "main", src.path(), root.path())
+                .unwrap();
         assert_eq!(main_ws.git_ref, "main");
         assert_eq!(main_ws.commit_sha, main_sha);
         assert!(main_ws.checkout_path.join("README.md").is_file());

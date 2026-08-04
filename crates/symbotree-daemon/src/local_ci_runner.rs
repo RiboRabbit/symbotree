@@ -113,9 +113,8 @@ fn write_act_event_file(
         fs::create_dir_all(parent).map_err(|e| PlatformError::Message(e.to_string()))?;
     }
     let body = build_act_event_json(default_branch, git_ref, repo_full_name);
-    fs::write(path, body).map_err(|e| {
-        PlatformError::Message(format!("write act event {}: {e}", path.display()))
-    })?;
+    fs::write(path, body)
+        .map_err(|e| PlatformError::Message(format!("write act event {}: {e}", path.display())))?;
     Ok(())
 }
 
@@ -157,7 +156,7 @@ fn detect_head_ref(checkout: &Path) -> String {
             }
         })
         .filter(|s| !s.is_empty() && s != "HEAD")
-        .unwrap_or_else(|| resolve_act_default_branch())
+        .unwrap_or_else(resolve_act_default_branch)
 }
 
 #[derive(Debug)]
@@ -282,12 +281,7 @@ impl LocalCiRunner for ActRunner {
         let default_branch = resolve_act_default_branch();
         let git_ref = detect_head_ref(checkout);
         let repo = detect_repo_full_name(checkout);
-        write_act_event_file(
-            &event_path,
-            &default_branch,
-            &git_ref,
-            repo.as_deref(),
-        )?;
+        write_act_event_file(&event_path, &default_branch, &git_ref, repo.as_deref())?;
         let event_name = resolve_act_event_name();
 
         let mut cmd = Command::new(&bin);
@@ -309,9 +303,9 @@ impl LocalCiRunner for ActRunner {
         for (k, v) in inputs {
             cmd.arg("--input").arg(format!("{k}={v}"));
         }
-        let child = cmd.spawn().map_err(|e| {
-            PlatformError::Message(format!("spawn act failed: {e}"))
-        })?;
+        let child = cmd
+            .spawn()
+            .map_err(|e| PlatformError::Message(format!("spawn act failed: {e}")))?;
         let pid = child.id();
         Ok(RunnerHandle {
             pid: Some(pid),
@@ -399,8 +393,7 @@ impl LocalCiRunner for MockRunner {
         if let Some(parent) = log_path.parent() {
             fs::create_dir_all(parent).ok();
         }
-        let mut f = File::create(log_path)
-            .map_err(|e| PlatformError::Message(e.to_string()))?;
+        let mut f = File::create(log_path).map_err(|e| PlatformError::Message(e.to_string()))?;
         writeln!(f, "mock act -W {workflow}").ok();
         self.started.lock().unwrap().push(workflow.to_string());
         Ok(RunnerHandle {
@@ -496,7 +489,9 @@ mod tests {
             args[1]
         );
         assert!(args[1].contains(DEFAULT_ACT_IMAGE) || args[1].contains('='));
-        assert!(args.windows(2).any(|w| w[0] == "-P" && w[1].starts_with("ubuntu-22.04=")));
+        assert!(args
+            .windows(2)
+            .any(|w| w[0] == "-P" && w[1].starts_with("ubuntu-22.04=")));
         // No bare survey — every -P has a value.
         let mut i = 0;
         while i < args.len() {
@@ -508,8 +503,10 @@ mod tests {
 
     #[test]
     fn act_event_json_includes_default_branch_for_paths_filter() {
-        let raw = build_act_event_json("main", "feature/x", Some("RiboRabbit/symbotree"));
-        let v: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        // Avoid `&raw`: tree-sitter-rust 0.23 misparses it as a Rust-2024
+        // raw-ref (`&raw const` / `&raw mut`) and injects an ERROR node.
+        let payload = build_act_event_json("main", "feature/x", Some("RiboRabbit/symbotree"));
+        let v: serde_json::Value = serde_json::from_str(&payload).unwrap();
         assert_eq!(v["repository"]["default_branch"], "main");
         assert_eq!(v["repository"]["full_name"], "RiboRabbit/symbotree");
         assert_eq!(v["ref"], "refs/heads/feature/x");

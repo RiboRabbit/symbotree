@@ -709,8 +709,7 @@ pub fn mcp_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "get_workflow_run".into(),
-            description: "CIOPS-2602: fetch one Actions run by id on an allowlisted repo."
-                .into(),
+            description: "CIOPS-2602: fetch one Actions run by id on an allowlisted repo.".into(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -785,8 +784,7 @@ pub fn mcp_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "list_local_ci_runs".into(),
-            description: "CIOPS-2704: list recent local CI runs on this instance."
-                .into(),
+            description: "CIOPS-2704: list recent local CI runs on this instance.".into(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -799,8 +797,7 @@ pub fn mcp_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "get_local_ci_run".into(),
-            description: "CIOPS-2704: status/conclusion for one local CI run."
-                .into(),
+            description: "CIOPS-2704: status/conclusion for one local CI run.".into(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -811,8 +808,7 @@ pub fn mcp_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "get_local_ci_logs".into(),
-            description: "CIOPS-2704: bounded redacted log excerpt for a local CI run."
-                .into(),
+            description: "CIOPS-2704: bounded redacted log excerpt for a local CI run.".into(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -824,8 +820,7 @@ pub fn mcp_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "cancel_local_ci_run".into(),
-            description: "CIOPS-2704: cancel an in-progress local CI run."
-                .into(),
+            description: "CIOPS-2704: cancel an in-progress local CI run.".into(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
@@ -836,8 +831,7 @@ pub fn mcp_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "get_local_ci_capacity".into(),
-            description: "CIOPS-2704: host capacity snapshot (raw, max_concurrent, active)."
-                .into(),
+            description: "CIOPS-2704: host capacity snapshot (raw, max_concurrent, active).".into(),
             input_schema: json!({
                 "type": "object",
                 "properties": {},
