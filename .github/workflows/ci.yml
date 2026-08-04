@@ -5,6 +5,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # CIOPS: MCP `dispatch_workflow` / Actions "Run workflow" require this trigger.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -69,7 +71,8 @@ jobs:
   rust:
     name: Rust
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    # Manual/MCP dispatch has no push/PR diff; paths-filter would skip all jobs.
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -87,7 +90,7 @@ jobs:
   python:
     name: Python
     needs: changes
-    if: needs.changes.outputs.python == 'true'
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -110,7 +113,10 @@ jobs:
   bootstrap:
     name: Bootstrap smoke
     needs: changes
-    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.python == 'true'
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      needs.changes.outputs.rust == 'true' ||
+      needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
