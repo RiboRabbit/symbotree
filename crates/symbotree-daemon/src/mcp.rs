@@ -754,6 +754,96 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 "required": ["repo", "run_id"]
             }),
         },
+        // CIOPS-2704: capacity-aware local CI on the cinf instance (act).
+        McpTool {
+            name: "run_local_ci".into(),
+            description: "CIOPS-2704: start a local act CI run on this instance for an \
+                allowlisted owner/name at ref (main or branch). Capacity-gated."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "repo": {
+                        "type": "string",
+                        "description": "Target owner/name (must be allowlisted)"
+                    },
+                    "ref": {
+                        "type": "string",
+                        "description": "Git ref (default main)"
+                    },
+                    "workflow": {
+                        "type": "string",
+                        "description": "Workflow path relative to checkout (e.g. .github/workflows/ci.yml)"
+                    },
+                    "inputs": {
+                        "type": "object",
+                        "description": "Optional act --input key=value map"
+                    }
+                },
+                "required": ["repo", "workflow"]
+            }),
+        },
+        McpTool {
+            name: "list_local_ci_runs".into(),
+            description: "CIOPS-2704: list recent local CI runs on this instance."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "repo": { "type": "string" },
+                    "status": { "type": "string" },
+                    "per_page": { "type": "integer" }
+                },
+                "required": []
+            }),
+        },
+        McpTool {
+            name: "get_local_ci_run".into(),
+            description: "CIOPS-2704: status/conclusion for one local CI run."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "run_id": { "type": "string" }
+                },
+                "required": ["run_id"]
+            }),
+        },
+        McpTool {
+            name: "get_local_ci_logs".into(),
+            description: "CIOPS-2704: bounded redacted log excerpt for a local CI run."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "run_id": { "type": "string" },
+                    "max_chars": { "type": "integer" }
+                },
+                "required": ["run_id"]
+            }),
+        },
+        McpTool {
+            name: "cancel_local_ci_run".into(),
+            description: "CIOPS-2704: cancel an in-progress local CI run."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "run_id": { "type": "string" }
+                },
+                "required": ["run_id"]
+            }),
+        },
+        McpTool {
+            name: "get_local_ci_capacity".into(),
+            description: "CIOPS-2704: host capacity snapshot (raw, max_concurrent, active)."
+                .into(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {},
+                "required": []
+            }),
+        },
     ]
 }
 
@@ -808,6 +898,12 @@ mod tests {
         assert!(names.contains(&"get_workflow_run".into()));
         assert!(names.contains(&"get_workflow_logs".into()));
         assert!(names.contains(&"cancel_workflow_run".into()));
+        assert!(names.contains(&"run_local_ci".into()));
+        assert!(names.contains(&"list_local_ci_runs".into()));
+        assert!(names.contains(&"get_local_ci_run".into()));
+        assert!(names.contains(&"get_local_ci_logs".into()));
+        assert!(names.contains(&"cancel_local_ci_run".into()));
+        assert!(names.contains(&"get_local_ci_capacity".into()));
     }
 
     #[test]

@@ -54,7 +54,10 @@ pub mod allowlist;
 pub mod auth;
 pub mod ci_ops;
 pub mod delivery;
+pub mod local_ci;
 pub mod local_ci_capacity;
+pub mod local_ci_runner;
+pub mod local_ci_workspace;
 pub mod mcp;
 pub mod platform;
 pub mod real_repo_baseline;
@@ -70,6 +73,10 @@ pub use local_ci_capacity::{
     admit, admit_live, compute_capacity, parse_meminfo_available_mib, probe_host, snapshot_live,
     CapacityConfig, CapacitySnapshot, HostResources, DEFAULT_CPU_PER_RUN, DEFAULT_HEADROOM,
     DEFAULT_MEM_PER_RUN_MIB, DEFAULT_RESERVED_CPUS,
+};
+pub use local_ci_runner::{ActRunner, LocalCiRunner, MockRunner, RunnerHandle, RunnerPoll};
+pub use local_ci_workspace::{
+    local_ci_root, run_dir, sync_workspace, SyncedWorkspace, DEFAULT_LOCAL_CI_ROOT_REL,
 };
 pub use delivery::{
     delivery_channel_tokens, mcp_instructions, memory_file, rule_ids, rule_sections,

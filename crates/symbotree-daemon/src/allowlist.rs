@@ -35,6 +35,13 @@ pub const CI_OPS_TOOLS: &[&str] = &[
     "get_workflow_run",
     "get_workflow_logs",
     "cancel_workflow_run",
+    // CIOPS-2704: capacity-aware local-on-instance CI (act).
+    "run_local_ci",
+    "list_local_ci_runs",
+    "get_local_ci_run",
+    "get_local_ci_logs",
+    "cancel_local_ci_run",
+    "get_local_ci_capacity",
 ];
 
 /// Read-only / analysis tools permitted for Cursor autonomy sessions.
@@ -96,6 +103,13 @@ pub const EDGE_MUTATOR_DENYLIST: &[&str] = &[
     "get_workflow_run",
     "get_workflow_logs",
     "cancel_workflow_run",
+    // CIOPS-2704: local CI tools stay off the public edge.
+    "run_local_ci",
+    "list_local_ci_runs",
+    "get_local_ci_run",
+    "get_local_ci_logs",
+    "cancel_local_ci_run",
+    "get_local_ci_capacity",
 ];
 
 /// Optional least-privilege filter applied to `tools/list` and tool dispatch.

@@ -1,7 +1,7 @@
 # CIOPS-2700 | Capacity-aware local CI on cinf (MCP)
 
 **Type:** Epic  
-**Status:** Open (CIOPS-2701..2706)  
+**Status:** Complete (CIOPS-2701..2706 implemented)  
 **Depends on:** CIOPS-2600 (complete — remote GH Actions MCP preserved, not reopened),
 TINF-2500 (act packaging was deferred; owned here), AUTONOMY-1502, CLOUD-1604  
 **Owner role:** Principal Architect  
@@ -68,4 +68,4 @@ admit iff active < max_concurrent
 
 ---
 
-**Status:** Open — implement tickets in order; one PR→`main` per ticket.
+**Status:** Complete — tickets CIOPS-2701..2706 implemented.

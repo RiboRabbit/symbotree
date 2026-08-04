@@ -60,6 +60,7 @@ from symbotree_orchestrator.intent_route import (
 )
 from symbotree_orchestrator.leak_audit import SECRET_FIXTURE_FILES, audit_files_concurrently
 from symbotree_orchestrator.live_dress_rehearsal import verify_live_dress_rehearsal
+from symbotree_orchestrator.local_ci_validate import LOCAL_CI_TICKETS, verify_local_ci
 from symbotree_orchestrator.mcp_gap_bridge import verify_mcp_gap_bridge
 from symbotree_orchestrator.multi_registry import verify_multi_registry
 from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_concurrently
@@ -256,6 +257,7 @@ SOAK_RUNTIME_TICKETS = {"AUTONOMY-1501"}
 #: Tickets whose apply-mode execution should fan AUTONOMY-1502 authenticated
 #: remote MCP/API gateway contract checks concurrently.
 REMOTE_MCP_TICKETS = {"AUTONOMY-1502"}
+# Re-exported from local_ci_validate for graph routing.
 
 #: Tickets whose apply-mode execution should fan AUTONOMY-1503 architect
 #: capability + risk inventory analysis concurrently.
@@ -1923,6 +1925,36 @@ async def remote_mcp_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def local_ci_validate_node(state: OrchestratorState) -> dict[str, Any]:
+    """CIOPS-2700 local CI validation chunks (noop for other tickets)."""
+    selected = state.get("selected")
+    if not selected or selected["id"] not in LOCAL_CI_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped local CI verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_local_ci(root, ticket_id=selected["id"])
+    execution = dict(state.get("execution") or {})
+    execution["local_ci"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Local CI {selected['id']} across {result.get('chunk_count')} "
+                f"chunks: ok={result.get('ok')}"
+            )
+        ],
+    }
+
+
 async def architect_inventory_node(state: OrchestratorState) -> dict[str, Any]:
     """Fan AUTONOMY-1503 architect capability inventory asynchronously.
 
@@ -2758,6 +2790,7 @@ def build_orchestrator_graph():
     graph.add_node("rc3_cut", rc3_cut_node)
     graph.add_node("pack_context_validate", pack_context_validate_node)
     graph.add_node("session_accounting_validate", session_accounting_validate_node)
+    graph.add_node("local_ci_validate", local_ci_validate_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2827,7 +2860,8 @@ def build_orchestrator_graph():
     graph.add_edge("gate_evidence_promote", "rc3_cut")
     graph.add_edge("rc3_cut", "pack_context_validate")
     graph.add_edge("pack_context_validate", "session_accounting_validate")
-    graph.add_edge("session_accounting_validate", "verify_ticket")
+    graph.add_edge("session_accounting_validate", "local_ci_validate")
+    graph.add_edge("local_ci_validate", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
