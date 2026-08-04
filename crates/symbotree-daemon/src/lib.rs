@@ -74,7 +74,10 @@ pub use local_ci_capacity::{
     CapacityConfig, CapacitySnapshot, HostResources, DEFAULT_CPU_PER_RUN, DEFAULT_HEADROOM,
     DEFAULT_MEM_PER_RUN_MIB, DEFAULT_RESERVED_CPUS,
 };
-pub use local_ci_runner::{ActRunner, LocalCiRunner, MockRunner, RunnerHandle, RunnerPoll};
+pub use local_ci_runner::{
+    ActRunner, LocalCiRunner, MockRunner, RunnerHandle, RunnerPoll, DEFAULT_ACT_IMAGE,
+    DEFAULT_ACT_PLATFORM_LABELS,
+};
 pub use local_ci_workspace::{
     local_ci_root, run_dir, sync_workspace, SyncedWorkspace, DEFAULT_LOCAL_CI_ROOT_REL,
 };

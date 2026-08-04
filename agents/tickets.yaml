@@ -3727,3 +3727,34 @@ phases:
           local_ci_validate node (noop other tickets). Phase 16 complete;
           catalog.next_open(16) is None. Epic CIOPS-2700 closed.
         depends_on: [CIOPS-2705]
+  - id: 17
+    name: Local CI act non-interactive defaults
+    goal: >
+      Stop nektos/act first-run TTY image survey from breaking run_local_ci on
+      cinf (measured EOF on lci-1785871058753). ActRunner always passes -P
+      platform maps + null stdin; cinf n1 seeds actrc. Do not reopen CIOPS-2700.
+    tickets:
+      - id: CIOPS-2801
+        title: ActRunner non-interactive platform defaults
+        epic: CIOPS-2800
+        priority: 95
+        status: implemented
+        paths:
+          [
+            docs/project-files/10-ciops/CIOPS-2800-act-noninteractive.md,
+            docs/project-files/10-ciops/CIOPS-2801-act-noninteractive.md,
+            docs/project-files/10-ciops/n1.yml,
+            docs/project-files/README.md,
+            crates/symbotree-daemon/src/local_ci_runner.rs,
+            crates/symbotree-daemon/src/lib.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/local_ci_validate.py,
+            python/symbotree_orchestrator/tests/test_local_ci_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented CIOPS-2801. ActRunner.platform_args() emits -P
+          ubuntu-*=catthehacker/ubuntu:act-latest; spawn stdin null. cinf n1
+          s6b seeds ~/.config/act/actrc. Pinning unit test for -P pairs.
+          Live re-verify after cinf redeploy. Prior CIOPS-2700 invariants kept.
+        depends_on: [CIOPS-2706]

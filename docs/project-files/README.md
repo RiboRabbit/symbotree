@@ -146,6 +146,8 @@ artifacts; they are grouped here by role and epic ID.
 | `CIOPS-2704-local-ci-mcp-tools.md` | `CIOPS-2704` | Six local CI MCP tools + allowlist |
 | `CIOPS-2705-cinf-wire-local-ci.md` | `CIOPS-2705` | cinf n1.yml act install + LOCAL_CI env |
 | `CIOPS-2706-local-ci-smoke.md` | `CIOPS-2706` | Smoke script + LangGraph validate |
+| `CIOPS-2800-act-noninteractive.md` | `CIOPS-2800` | Local CI act non-interactive defaults |
+| `CIOPS-2801-act-noninteractive.md` | `CIOPS-2801` | ActRunner `-P` + actrc; no TTY survey |
 
 ## Epic index
 
@@ -174,6 +176,7 @@ artifacts; they are grouped here by role and epic ID.
 | `TINF-2500` | Ephemeral private-plane MCP sessions (public infra) | `09-tinf/` |
 | `CIOPS-2600` | CI-ops MCP over Tailscale (`cinf`) | `10-ciops/` |
 | `CIOPS-2700` | Capacity-aware local CI on cinf (MCP / act) | `10-ciops/` |
+| `CIOPS-2800` | Local CI act non-interactive defaults | `10-ciops/` |
 
 ## Archive
 

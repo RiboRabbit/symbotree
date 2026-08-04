@@ -130,4 +130,9 @@ def test_catalog_loads_phases():
     assert catalog.get("CIOPS-2705").status == "implemented"
     assert catalog.get("CIOPS-2706").status == "implemented"
     assert catalog.next_open(16) is None
+    # Phase 17 / CIOPS-2800: 2801 implemented; phase closed.
+    assert catalog.get("CIOPS-2801") is not None
+    assert catalog.get("CIOPS-2801").status == "implemented"
+    assert catalog.get("CIOPS-2801").epic == "CIOPS-2800"
+    assert catalog.next_open(17) is None
     # Global next_open remains CTXPACK-2202 at lower priority.
