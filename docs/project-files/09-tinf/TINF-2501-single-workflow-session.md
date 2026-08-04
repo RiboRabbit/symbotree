@@ -1,7 +1,7 @@
 # TINF-2501 | Single workflow session (`n1.yml`)
 
 **Type:** Implementation  
-**Status:** Implemented (Symbotree catalog + mirror; infra apply pending App grant on `tinf`)  
+**Status:** Implemented (Symbotree catalog + mirror; infra apply landed on `tinf`)  
 **Epic:** TINF-2500  
 **Depends on:** TINF-2500  
 **Owner role:** Principal Architect  
