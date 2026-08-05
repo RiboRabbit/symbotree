@@ -117,7 +117,6 @@ fn benign_noise_does_not_enqueue_duplicates() {
     assert_eq!(queue.len(), 1);
 }
 
-
 #[test]
 fn sample_fixtures_build_durable_dod_queue() {
     let root = workspace_root();

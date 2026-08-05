@@ -878,10 +878,9 @@ def check_multi_client_delivery(root: Path) -> dict[str, Any]:
             "SYMBOTREE_ALLOW_TOOLS=all" not in text for text in snippet_texts.values()
         ),
         # Untouched surfaces this ticket must not have grown.
-        # Baseline after CTXPACK-1801 was 17; CIOPS-2600 (+5 Actions) and
-        # CIOPS-2700 (+6 local act) landed on main — pin the current catalog
-        # so CTXPACK tickets still cannot sneak an 18th product tool.
-        "no_new_mcp_tool": mcp.count('name: "') == 28,
+        # Product MCP catalog after cinf/local-CI removal: 17 tools. Pin so
+        # CTXPACK tickets still cannot sneak an 18th product tool.
+        "no_new_mcp_tool": mcp.count('name: "') == 17,
         "threshold_fallbacks_unchanged": "PACK_THRESHOLD_FALLBACKS: [f64; 2] = [60.0, 40.0]"
         in _read_source(root, PLATFORM_REL_PATH),
     }
