@@ -1,7 +1,11 @@
 //! CIOPS-2602: GitHub Actions management MCP tools (`ci-ops` allowlist).
 //!
-//! Private Tailscale / `cinf` sessions only. Never on public `autonomy-edge`.
-//! Token + repo allowlist come from env / token-file — never from tool args.
+//! **DISCONTINUED** with the cinf plane — do not extend. Live private-plane
+//! MCP is tinf (`TINF-2500`). See `docs/project-files/10-ciops/DISCONTINUED.md`.
+//!
+//! Historical: private Tailscale / `cinf` sessions only. Never on public
+//! `autonomy-edge`. Token + repo allowlist come from env / token-file — never
+//! from tool args.
 
 use crate::platform::PlatformError;
 use serde::Deserialize;

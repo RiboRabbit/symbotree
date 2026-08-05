@@ -1,7 +1,11 @@
 //! CIOPS-2704: local CI MCP tool handlers + in-memory run registry.
 //!
+//! **DISCONTINUED** with the cinf plane — do not extend. Live private-plane
+//! MCP is tinf (`TINF-2500` / `MCPOPS-3000`). Modules remain for historical
+//! tests / provenance until a dedicated deletion PR.
+//!
 //! Orchestrates capacity admit → workspace sync → act runner. Remote GitHub
-//! Actions tools in `ci_ops` stay untouched.
+//! Actions tools in `ci_ops` stay untouched (also discontinued operationally).
 
 use crate::ci_ops::redact_secrets;
 use crate::local_ci_capacity::{admit_live, snapshot_live, CapacitySnapshot};

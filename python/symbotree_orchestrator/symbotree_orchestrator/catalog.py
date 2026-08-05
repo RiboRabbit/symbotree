@@ -9,7 +9,8 @@ from typing import Any
 import yaml
 
 ACTIVE = {"pending", "scaffolded", "partial"}
-DONE = {"implemented", "done", "complete"}
+# cancelled / discontinued are terminal — not work, not counted as pending.
+DONE = {"implemented", "done", "complete", "cancelled", "canceled", "discontinued"}
 
 
 @dataclass

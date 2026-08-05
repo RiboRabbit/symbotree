@@ -1,7 +1,7 @@
 # TINF-2500 | Ephemeral private-plane MCP sessions (public infra)
 
 **Type:** Epic  
-**Status:** Open (TINF-2501 delivers the first session workflow)  
+**Status:** Implemented (TINF-2501 delivered; **tinf is the live private-plane MCP**)  
 **Depends on:** SELFOPT-1701 (private plane contract), AUTONOMY-1502 (remote MCP + Bearer), CLOUD-1604 (edge allowlist stays narrow)  
 **Owner role:** Principal Architect  
 
@@ -55,8 +55,9 @@ Public Cloud Run remains `autonomy-edge`. Product-repo CI is untouched.
 
 ## 5. Out of scope
 
-- `act` local runner packaging (explicitly deferred).
+- `act` local runner packaging — **discontinued** with cinf (see
+  `docs/project-files/10-ciops/DISCONTINUED.md`).
 - Auth-key / OAuth Tailscale automation (manual login is the chosen path).
 - Widening product CI or the hosted edge allowlist.
-- GitHub Actions **management** MCP (dispatch/list/cancel across repos) —
-  that is epic **CIOPS-2600** on the dedicated `cinf` infra repo, not `tinf`.
+- GitHub Actions **management** MCP / cinf CI-ops plane — **discontinued**;
+  do not reopen CIOPS-2600. Live private-plane MCP is this **tinf** epic.

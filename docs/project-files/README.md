@@ -17,9 +17,9 @@ artifacts; they are grouped here by role and epic ID.
 | 7 | [`06-cloud-hosted/`](06-cloud-hosted/) | Hosted Cursor MCP on Docker Hub + Cloud Run |
 | 8 | [`07-selfopt/`](07-selfopt/) | Cursor-driven platform self-optimize / heal iteration + rc cut |
 | 9 | [`08-ctxpack/`](08-ctxpack/) | Session context packing — LLM token optimization for end clients |
-| 10 | [`09-tinf/`](09-tinf/) | Ephemeral private-plane MCP sessions via public infra workflow |
-| 11 | [`10-ciops/`](10-ciops/) | CI-ops MCP + capacity-aware local act CI on cinf |
-| 12 | [`11-mcpops/`](11-mcpops/) | MCP-native find → heal → verify loop on private plane |
+| 10 | [`09-tinf/`](09-tinf/) | Ephemeral private-plane MCP sessions via public infra workflow (**live plane**) |
+| 11 | [`10-ciops/`](10-ciops/) | **DISCONTINUED** — cinf CI-ops + local act CI (historical only) |
+| 12 | [`11-mcpops/`](11-mcpops/) | MCP-native find → heal → verify on **tinf** |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
@@ -131,36 +131,31 @@ artifacts; they are grouped here by role and epic ID.
 | `TINF-2501-single-workflow-session.md` | `TINF-2501` | Single `n1.yml` workflow_dispatch session (secrets/vars, manual Tailscale, hold ≤360m) |
 | `n1.yml` | `TINF-2501` | Mirror of infra `.github/workflows/n1.yml` (apply to infra repo only) |
 
-## 10 — CI-ops MCP over Tailscale (CINF)
+## 10 — CI-ops / cinf — DISCONTINUED
+
+> **Retired.** Live private-plane MCP is **tinf** only. See
+> [`10-ciops/DISCONTINUED.md`](10-ciops/DISCONTINUED.md). Files below are
+> provenance; do not reopen cinf or local-act CI work.
 
 | File | Epics | Content |
 |------|-------|---------|
-| `CIOPS-2600-cinf-github-actions-mcp.md` | `CIOPS-2600` | `cinf` hosts obfuscated ≤6h Tailscale MCP for GitHub Actions ops |
-| `CIOPS-2601-cinf-obfuscated-session-workflow.md` | `CIOPS-2601` | Sole obfuscated `n1.yml` contract on `cinf` |
-| `CIOPS-2602-actions-mcp-tools-allowlist.md` | `CIOPS-2602` | Actions MCP tools + `ci-ops` allowlist (not on edge) |
-| `CIOPS-2603-cinf-wire-ci-ops-session.md` | `CIOPS-2603` | Wire `cinf` daemon to `ci-ops` + Actions token |
-| `CIOPS-2604-desktop-architect-smoke.md` | `CIOPS-2604` | Desktop architect smoke across allowlisted repos |
-| `CIOPS-2604-smoke-evidence.json` | `CIOPS-2604` | Redacted smoke evidence (tool names + run URLs) |
-| `n1.yml` | `CIOPS-2601` | Obfuscated mirror of `cinf` `.github/workflows/n1.yml` |
-| `CIOPS-2700-capacity-aware-local-ci-mcp.md` | `CIOPS-2700` | Local-on-instance CI via act + capacity governor over MCP |
-| `CIOPS-2701-capacity-governor.md` | `CIOPS-2701` | Host capacity → max_concurrent; admit strictly below |
-| `CIOPS-2702-workspace-sync.md` | `CIOPS-2702` | Allowlisted clone/fetch @ ref into isolated run dirs |
-| `CIOPS-2703-act-runner.md` | `CIOPS-2703` | Mockable act spawn/wait/cancel + logs |
-| `CIOPS-2704-local-ci-mcp-tools.md` | `CIOPS-2704` | Six local CI MCP tools + allowlist |
-| `CIOPS-2705-cinf-wire-local-ci.md` | `CIOPS-2705` | cinf n1.yml act install + LOCAL_CI env |
-| `CIOPS-2706-local-ci-smoke.md` | `CIOPS-2706` | Smoke script + LangGraph validate |
-| `CIOPS-2800-act-noninteractive.md` | `CIOPS-2800` | Local CI act non-interactive defaults |
-| `CIOPS-2801-act-noninteractive.md` | `CIOPS-2801` | ActRunner `-P` + actrc; no TTY survey |
-| `CIOPS-2900-act-event-payload.md` | `CIOPS-2900` | Synthetic act event for paths-filter |
-| `CIOPS-2901-act-event-payload.md` | `CIOPS-2901` | `-e` event JSON + workflow_dispatch |
-| `CIOPS-2902-act-event-in-checkout.md` | `CIOPS-2902` | Event file under checkout for `act -b` |
+| `DISCONTINUED.md` | — | Retirement notice (tinf-only plane) |
+| `CIOPS-2600-cinf-github-actions-mcp.md` | `CIOPS-2600` | Historical: cinf Actions CI-ops MCP |
+| `CIOPS-2601-cinf-obfuscated-session-workflow.md` | `CIOPS-2601` | Historical: obfuscated `n1.yml` on cinf |
+| `CIOPS-2602-actions-mcp-tools-allowlist.md` | `CIOPS-2602` | Historical: Actions MCP tools + `ci-ops` |
+| `CIOPS-2603-cinf-wire-ci-ops-session.md` | `CIOPS-2603` | Historical: wire cinf daemon to `ci-ops` |
+| `CIOPS-2604-desktop-architect-smoke.md` | `CIOPS-2604` | Historical: desktop smoke |
+| `CIOPS-2604-smoke-evidence.json` | `CIOPS-2604` | Historical evidence |
+| `n1.yml` | `CIOPS-2601` | Historical obfuscated cinf workflow mirror |
+| `CIOPS-2700-capacity-aware-local-ci-mcp.md` | `CIOPS-2700` | Historical: local act CI epic |
+| `CIOPS-2701` … `CIOPS-2902` | `CIOPS-2700`+ | Historical local-act tickets (see folder) |
 
-## 11 — MCPOPS (MCP-native find → heal → verify)
+## 11 — MCPOPS (MCP-native find → heal → verify on tinf)
 
 | File | Epic / ticket | Content |
 |------|---------------|---------|
-| `MCPOPS-3000-mcp-native-find-heal-verify.md` | `MCPOPS-3000` | Epic: MCP-attested defect loop on private plane |
-| `MCPOPS-3001-local-ci-heal-ingest.md` | `MCPOPS-3001` | Failed `run_local_ci` → `ingest_heal_queue` |
+| `MCPOPS-3000-mcp-native-find-heal-verify.md` | `MCPOPS-3000` | Epic: MCP-attested defect loop on **tinf** |
+| `MCPOPS-3001-local-ci-heal-ingest.md` | `MCPOPS-3001` | **Cancelled** — local CI ingest (cinf path) |
 
 ## Epic index
 
@@ -186,12 +181,12 @@ artifacts; they are grouped here by role and epic ID.
 | `CLOUD-1600` | Hosted Cursor MCP runtime (Docker Hub + Cloud Run) | `06-cloud-hosted/` |
 | `SELFOPT-1700` | Cursor-driven platform self-optimize & heal iteration | `07-selfopt/` |
 | `CTXPACK-1800` | Session context packing (LLM token optimization) | `08-ctxpack/` |
-| `TINF-2500` | Ephemeral private-plane MCP sessions (public infra) | `09-tinf/` |
-| `CIOPS-2600` | CI-ops MCP over Tailscale (`cinf`) | `10-ciops/` |
-| `CIOPS-2700` | Capacity-aware local CI on cinf (MCP / act) | `10-ciops/` |
-| `CIOPS-2800` | Local CI act non-interactive defaults | `10-ciops/` |
-| `CIOPS-2900` | Local CI act event payload | `10-ciops/` |
-| `MCPOPS-3000` | MCP-native find → heal → verify on cinf | `11-mcpops/` |
+| `TINF-2500` | Ephemeral private-plane MCP sessions (public infra) — **live plane** | `09-tinf/` |
+| `CIOPS-2600` | ~~CI-ops MCP over Tailscale (`cinf`)~~ **DISCONTINUED** | `10-ciops/` |
+| `CIOPS-2700` | ~~Capacity-aware local CI on cinf~~ **DISCONTINUED** | `10-ciops/` |
+| `CIOPS-2800` | ~~Local CI act non-interactive~~ **DISCONTINUED** | `10-ciops/` |
+| `CIOPS-2900` | ~~Local CI act event payload~~ **DISCONTINUED** | `10-ciops/` |
+| `MCPOPS-3000` | MCP-native find → heal → verify on **tinf** | `11-mcpops/` |
 
 ## Archive
 
