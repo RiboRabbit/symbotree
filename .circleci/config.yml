@@ -205,9 +205,13 @@ jobs:
 
 workflows:
   # Continuously run the gate suite on every commit / PR.
+  # Keep concurrency ≤3: some CircleCI plans reject a 4th parallel Docker job
+  # with an opaque failure (py-unit was dying in ~20s even on `echo`).
   ci:
     jobs:
       - rust
-      - py-unit
-      - bootstrap
       - sast
+      - bootstrap
+      - py-unit:
+          requires:
+            - bootstrap
