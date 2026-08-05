@@ -15,9 +15,15 @@ emergency `workflow_dispatch`, but **automatic PR/push triggers are off**.
 | Job | What it runs |
 |---|---|
 | `rust` | `cargo fmt --check`, `clippy -D warnings`, `cargo test --workspace` |
-| `python` | `ruff check`, `pytest` (live cargo paths skip without a toolchain) |
+| `py-unit` | `ruff check`, unit `pytest` (`-m "not integration"`) in a venv |
 | `bootstrap` | `scripts/bootstrap.sh` twice (idempotency) |
 | `sast` | Release CLI build + differential SAST on changed sources |
+
+### Concurrency
+
+Peak Docker concurrency is capped at **2** (wave 1: `bootstrap` + `rust`;
+wave 2: `py-unit` after bootstrap, `sast` after rust). Low CircleCI plans
+abort excess parallel containers with an opaque failure and no step logs.
 
 ## Connect the repo (one-time)
 

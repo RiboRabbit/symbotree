@@ -2,23 +2,26 @@
 #
 # Connect the GitHub repo at https://app.circleci.com then push this branch.
 # Resource class / parallelism can be tuned in the CircleCI project settings.
+#
+# Concurrency: keep at most TWO Docker jobs running. Free/low CircleCI plans
+# abort excess parallel jobs with an opaque "tests failed" status and no logs
+# (observed when rust+sast+bootstrap+py ran together).
 version: 2.1
 
 executors:
   rust-executor:
     docker:
       - image: cimg/rust:1.85
-    resource_class: large
+    resource_class: medium
     working_directory: ~/project
     environment:
       CARGO_TERM_COLOR: always
       RUST_BACKTRACE: "1"
 
-
   base-executor:
     docker:
       - image: cimg/base:current
-    resource_class: small
+    resource_class: medium
     working_directory: ~/project
 
 commands:
@@ -38,14 +41,14 @@ commands:
     steps:
       - restore_cache:
           keys:
-            - cargo-v2-{{ checksum "Cargo.lock" }}-{{ .Branch }}
-            - cargo-v2-{{ checksum "Cargo.lock" }}-
-            - cargo-v2-
+            - cargo-v3-{{ checksum "Cargo.lock" }}-{{ .Branch }}
+            - cargo-v3-{{ checksum "Cargo.lock" }}-
+            - cargo-v3-
 
   save-cargo-cache:
     steps:
       - save_cache:
-          key: cargo-v2-{{ checksum "Cargo.lock" }}-{{ .Branch }}
+          key: cargo-v3-{{ checksum "Cargo.lock" }}-{{ .Branch }}
           paths:
             - ~/.cargo/registry
             - ~/.cargo/git
@@ -76,43 +79,49 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Smoke
-          command: echo smoke-ok
-      - run:
           name: Install Python toolchain
           command: |
             set -euxo pipefail
             sudo apt-get update
             sudo DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-pip python3-venv
             python3 --version
-            python3 -m pip install --upgrade pip
+            python3 -m venv ~/venv
+            # shellcheck source=/dev/null
+            source ~/venv/bin/activate
+            python -m pip install --upgrade pip
       - restore_cache:
           keys:
-            - pip-v4-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
-            - pip-v4-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-
-            - pip-v4-
+            - pip-v5-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
+            - pip-v5-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-
+            - pip-v5-
       - run:
           name: Install orchestrator
           command: |
             set -euxo pipefail
-            python3 -m pip install -e 'python/symbotree_orchestrator[dev]'
-            python3 -c 'import symbotree_orchestrator, ruff, pytest; print("imports-ok")'
+            # shellcheck source=/dev/null
+            source ~/venv/bin/activate
+            python -m pip install -e 'python/symbotree_orchestrator[dev]'
+            python -c 'import symbotree_orchestrator, ruff, pytest; print("imports-ok")'
       - save_cache:
-          key: pip-v4-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
+          key: pip-v5-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
           paths:
             - ~/.cache/pip
       - run:
           name: Ruff
           command: |
             set -euxo pipefail
-            python3 -m ruff check python/symbotree_orchestrator
+            # shellcheck source=/dev/null
+            source ~/venv/bin/activate
+            python -m ruff check python/symbotree_orchestrator
       - run:
           name: Pytest (unit)
           command: |
             set -euxo pipefail
+            # shellcheck source=/dev/null
+            source ~/venv/bin/activate
             export SYMBOTREE_SKIP_LIVE=1
             export PYTHONPATH=python/symbotree_orchestrator
-            python3 -m pytest -q -m 'not integration' python/symbotree_orchestrator/tests
+            python -m pytest -q -m 'not integration' python/symbotree_orchestrator/tests
 
   bootstrap:
     executor: base-executor
@@ -205,13 +214,16 @@ jobs:
 
 workflows:
   # Continuously run the gate suite on every commit / PR.
-  # Keep concurrency ≤3: some CircleCI plans reject a 4th parallel Docker job
-  # with an opaque failure (py-unit was dying in ~20s even on `echo`).
+  # Wave schedule keeps peak Docker concurrency at 2:
+  #   wave1: bootstrap + rust
+  #   wave2: py-unit (after bootstrap) + sast (after rust)
   ci:
     jobs:
-      - rust
-      - sast
       - bootstrap
+      - rust
       - py-unit:
           requires:
             - bootstrap
+      - sast:
+          requires:
+            - rust
