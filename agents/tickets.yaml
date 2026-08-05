@@ -4063,3 +4063,80 @@ phases:
           MCPOPS-3000 phase 19 stays closed. livebpf_validate wired after
           mcpops_validate.
         depends_on: [TINF-3101, TINF-3102, TINF-3103]
+  - id: 21
+    name: Dense PageRank (HashMap to Vec / adjacency arrays)
+    goal: >
+      After CTXPACK-2200 graph-fuse, ranked packs still pay HashMap churn in
+      STREAM-302 PageRank (scores, out-degree, inbound, per-iteration scratch).
+      Densify adjacency / score storage behind the same public API without
+      changing retained sets, percentile cutoff semantics, anchors, CTXPACK-2003
+      floor, MCP surface, or public allowlists. Prove bit-identical or explicitly
+      ratified score/retained-set equality under freeze / ratchet suites.
+      CTXPACK-2400 surgery remains parked.
+    tickets:
+      - id: CTXPACK-2301
+        title: Dense adjacency / score storage design + spike measurements
+        epic: CTXPACK-2300
+        priority: 107
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2300-dense-pagerank.md,
+            docs/project-files/08-ctxpack/CTXPACK-2301-dense-adjacency-design.md,
+            crates/symbotree-stream/src/rank.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Open CTXPACK-2300 phase 21. Design dense adjacency/score layout and
+          record HashMap churn counters on the ranked path; draft freeze
+          equality contract. Do NOT rewrite pagerank yet; do NOT change cutoff,
+          damping, floor, or anchors. Do NOT open CTXPACK-2400. Next: 2302.
+        depends_on: [CTXPACK-2203]
+      - id: CTXPACK-2302
+        title: Implement dense PageRank behind same public API
+        epic: CTXPACK-2300
+        priority: 108
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2300-dense-pagerank.md,
+            docs/project-files/08-ctxpack/CTXPACK-2302-dense-pagerank-impl.md,
+            crates/symbotree-stream/src/rank.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending until CTXPACK-2301 design + freeze contract land. Implement
+          dense storage/iteration; keep pub fn pagerank API; preserve 2201/2202
+          I/O fuse invariants. No MCP/allowlist/surgery.
+        depends_on: [CTXPACK-2301]
+      - id: CTXPACK-2303
+        title: Dense PageRank freeze proof + LangGraph closeout
+        epic: CTXPACK-2300
+        priority: 109
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2300-dense-pagerank.md,
+            docs/project-files/08-ctxpack/CTXPACK-2303-dense-pagerank-freeze-proof.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
+            python/symbotree_orchestrator/tests/test_session_accounting.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending until CTXPACK-2302. Prove STREAM-304 / CTXPACK-2002 / retained
+          sets per 2301 contract; harden pack_path_dense_pagerank; catalog
+          next_open(21) None; epic complete. Do not open CTXPACK-2400.
+        depends_on: [CTXPACK-2302]

@@ -147,6 +147,7 @@ PACK_CONTEXT_CHUNKS: list[str] = [
     "multi_client_delivery",
     "pack_path_hotpath",
     "pack_path_graph_fuse",
+    "pack_path_dense_pagerank",
     "secret_hygiene",
     "edge_invariant",
     "catalog_status",
@@ -1105,6 +1106,144 @@ def check_pack_path_graph_fuse(root: Path) -> dict[str, Any]:
     }
 
 
+def check_pack_path_dense_pagerank(root: Path) -> dict[str, Any]:
+    """CTXPACK-2301..2303: dense PageRank contracts (static).
+
+    Phase A open: epic + catalog present; HashMap PageRank retained until 2302.
+    Implementation / freeze flags stay soft until those tickets land.
+    """
+    rank = _read_source(root, RANK_REL_PATH)
+    epic = _read_source(
+        root, "docs/project-files/08-ctxpack/CTXPACK-2300-dense-pagerank.md"
+    )
+    ticket_2301 = _read_source(
+        root, "docs/project-files/08-ctxpack/CTXPACK-2301-dense-adjacency-design.md"
+    )
+    ticket_2302 = _read_source(
+        root, "docs/project-files/08-ctxpack/CTXPACK-2302-dense-pagerank-impl.md"
+    )
+    ticket_2303 = _read_source(
+        root, "docs/project-files/08-ctxpack/CTXPACK-2303-dense-pagerank-freeze-proof.md"
+    )
+    tickets = _read_source(root, TICKETS_REL_PATH)
+    harness = _read_source(root, "crates/symbotree-daemon/src/real_repo_baseline.rs")
+    session_report = root / "docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json"
+    manifest_lines = [
+        line.strip()
+        for line in _read_source(root, BENCHMARK_MANIFEST_REL_PATH).splitlines()
+        if line.strip()
+    ]
+
+    def status_of(ticket_id: str) -> str | None:
+        match = re.search(
+            rf"- id: {re.escape(ticket_id)}\n(?:(?!\s*- id: ).*\n)*?        status: (\w+)",
+            tickets,
+        )
+        return match.group(1) if match else None
+
+    status_2301 = status_of("CTXPACK-2301")
+    status_2302 = status_of("CTXPACK-2302")
+    status_2303 = status_of("CTXPACK-2303")
+
+    # Hard while 2302 is not implemented: densification must not sneak early.
+    hashmap_until_2302 = (
+        status_2302 == "implemented"
+        or (
+            "pub fn pagerank(" in rank
+            and "HashMap<u64, f64>" in rank
+            and "adjacency: HashMap<u64, Vec<u64>>" in rank
+        )
+    )
+    # Soft until 2301: design doc names freeze contract + measurement currency.
+    design_spike = (
+        bool(ticket_2301)
+        and "HashMap" in ticket_2301
+        and "freeze" in ticket_2301.lower()
+        and ("counter" in ticket_2301.lower() or "alloc" in ticket_2301.lower())
+        and status_2301 == "implemented"
+    )
+    # Soft until 2302: dense storage landed; public pagerank still present.
+    dense_impl = (
+        status_2302 == "implemented"
+        and "pub fn pagerank(" in rank
+        and (
+            "Vec<f64>" in rank
+            or "offsets" in rank
+            or "dense" in rank.lower()
+            or "csr" in rank.lower()
+        )
+    )
+    # Soft until 2303: freeze / ratchet / epic close.
+    freeze_dense_hold = (
+        status_2303 == "implemented"
+        and dense_impl
+        and "damping: 0.85" in rank
+        and "MIN_THRESHOLD_PRE_SYMBOLS: usize = 5" in rank
+        and "SEMANTIC_ANCHOR_SCORE" in rank
+        and "fn compare_to_baseline(" in harness
+        and "fn ratchet_fails_on_a_regression_and_passes_on_an_improvement(" in harness
+        and session_report.is_file()
+        and len(manifest_lines) == 10
+        and "Complete" in epic
+        and "Implemented" in ticket_2303
+        and "CTXPACK-2400" in epic  # still parked
+    )
+
+    required = {
+        "epic_doc_present": bool(epic) and "CTXPACK-2300" in epic and "Open" in epic,
+        "ticket_docs_present": bool(ticket_2301)
+        and bool(ticket_2302)
+        and bool(ticket_2303),
+        "phase21_catalog_present": "epic: CTXPACK-2300" in tickets
+        and status_2301 is not None
+        and status_2302 is not None
+        and status_2303 is not None,
+        "hashmap_pagerank_until_2302": hashmap_until_2302,
+        "stream_302_pins_present": "damping: 0.85" in rank
+        and "MIN_THRESHOLD_PRE_SYMBOLS: usize = 5" in rank
+        and "SEMANTIC_ANCHOR_SCORE" in rank
+        and "pub fn pagerank(" in rank,
+        "ctxpack_2400_parked": "CTXPACK-2400" in epic,
+        "no_mcp_allowlist_widen_in_epic": "autonomy-edge" in epic.lower()
+        or "SYMBOTREE_ALLOW_TOOLS=all" in epic,
+        "design_spike_landed": design_spike,
+        "dense_pagerank_implemented": dense_impl,
+        "freeze_suite_dense_hold": freeze_dense_hold,
+    }
+    # Soft until tickets land: design / impl / freeze closeout.
+    soft = {
+        "design_spike_landed",
+        "dense_pagerank_implemented",
+        "freeze_suite_dense_hold",
+    }
+    if status_2301 == "implemented":
+        soft.discard("design_spike_landed")
+    if status_2302 == "implemented":
+        soft.discard("dense_pagerank_implemented")
+    if status_2303 == "implemented":
+        soft.discard("freeze_suite_dense_hold")
+
+    missing = [name for name, ok in required.items() if not ok and name not in soft]
+    return {
+        "ok": not missing,
+        "skipped": False,
+        "required": required,
+        "missing": missing,
+        "soft": sorted(soft),
+        "status_2301": status_2301,
+        "status_2302": status_2302,
+        "status_2303": status_2303,
+        "stream_304_fixture_count": len(manifest_lines),
+        "ctxpack_2301_ok": required["design_spike_landed"]
+        if status_2301 == "implemented"
+        else required["epic_doc_present"] and required["ticket_docs_present"],
+        "ctxpack_2302_ok": required["dense_pagerank_implemented"],
+        "ctxpack_2303_ok": required["freeze_suite_dense_hold"],
+        "requires_live_daemon": False,
+        "path": RANK_REL_PATH,
+    }
+
+
 def check_secret_hygiene(root: Path) -> dict[str, Any]:
     platform_path = root / PLATFORM_REL_PATH
     required = {
@@ -1206,6 +1345,10 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "ctxpack_2201_implemented": False,
         "ctxpack_2202_implemented": False,
         "ctxpack_2203_implemented": False,
+        "ctxpack_2300_epic_present": False,
+        "ctxpack_2301_present": False,
+        "ctxpack_2302_present": False,
+        "ctxpack_2303_present": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
     }
@@ -1238,11 +1381,16 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         required["ctxpack_2101_implemented"] = status_of("CTXPACK-2101") == "implemented"
         required["ctxpack_2102_implemented"] = status_of("CTXPACK-2102") == "implemented"
         required["ctxpack_2103_implemented"] = status_of("CTXPACK-2103") == "implemented"
-        # CTXPACK-2200 graph fuse (open).
+        # CTXPACK-2200 graph fuse (closed).
         required["ctxpack_2200_epic_present"] = "epic: CTXPACK-2200" in text
         required["ctxpack_2201_implemented"] = status_of("CTXPACK-2201") == "implemented"
         required["ctxpack_2202_implemented"] = status_of("CTXPACK-2202") == "implemented"
         required["ctxpack_2203_implemented"] = status_of("CTXPACK-2203") == "implemented"
+        # CTXPACK-2300 dense PageRank (open).
+        required["ctxpack_2300_epic_present"] = "epic: CTXPACK-2300" in text
+        required["ctxpack_2301_present"] = status_of("CTXPACK-2301") is not None
+        required["ctxpack_2302_present"] = status_of("CTXPACK-2302") is not None
+        required["ctxpack_2303_present"] = status_of("CTXPACK-2303") is not None
         pending_ctxpack = re.findall(
             r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
             text,
@@ -1257,17 +1405,26 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
             prior_missing.extend(pending)
         required["epic_prior_tickets_implemented"] = not prior_missing
     missing = [name for name, ok in required.items() if not ok]
-    # Soft-fail cleared: CTXPACK-2200 phase 13 tickets are all implemented.
+    # Soft-fail: 2301..2303 implementation is progressive; presence is hard.
     soft: set[str] = set()
     hard_missing = [m for m in missing if m not in soft]
+    if required.get("ctxpack_2300_epic_present"):
+        epic = "CTXPACK-2300"
+        closed_epic = "CTXPACK-2300" if next_open is None else "CTXPACK-2200"
+    elif required.get("ctxpack_2200_epic_present"):
+        epic = "CTXPACK-2200"
+        closed_epic = "CTXPACK-2200" if next_open is None else "CTXPACK-2100"
+    else:
+        epic = "CTXPACK-2100"
+        closed_epic = "CTXPACK-2100"
     return {
         "ok": not hard_missing,
         "skipped": False,
         "required": required,
         "missing": hard_missing,
         "next_open": next_open,
-        "epic": "CTXPACK-2200" if required.get("ctxpack_2200_epic_present") else "CTXPACK-2100",
-        "closed_epic": "CTXPACK-2200" if next_open is None else "CTXPACK-2100",
+        "epic": epic,
+        "closed_epic": closed_epic,
         "epic_complete": next_open is None,
         "path": TICKETS_REL_PATH,
     }
@@ -1301,6 +1458,10 @@ async def dispatch_pack_path_graph_fuse(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_pack_path_graph_fuse, root)
 
 
+async def dispatch_pack_path_dense_pagerank(root: Path) -> dict[str, Any]:
+    return await asyncio.to_thread(check_pack_path_dense_pagerank, root)
+
+
 async def dispatch_secret_hygiene(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_secret_hygiene, root)
 
@@ -1326,6 +1487,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
     delivery_t = asyncio.create_task(dispatch_multi_client_delivery(root))
     hotpath_t = asyncio.create_task(dispatch_pack_path_hotpath(root))
     fuse_t = asyncio.create_task(dispatch_pack_path_graph_fuse(root))
+    dense_t = asyncio.create_task(dispatch_pack_path_dense_pagerank(root))
     secret_t = asyncio.create_task(dispatch_secret_hygiene(root))
     edge_t = asyncio.create_task(dispatch_edge_invariant(root))
     catalog_status_t = asyncio.create_task(dispatch_catalog_status(root))
@@ -1337,6 +1499,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         delivery,
         hotpath,
         fuse,
+        dense,
         secret,
         edge,
         catalog_status,
@@ -1348,6 +1511,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         delivery_t,
         hotpath_t,
         fuse_t,
+        dense_t,
         secret_t,
         edge_t,
         catalog_status_t,
@@ -1360,6 +1524,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "multi_client_delivery": delivery,
         "pack_path_hotpath": hotpath,
         "pack_path_graph_fuse": fuse,
+        "pack_path_dense_pagerank": dense,
         "secret_hygiene": secret,
         "edge_invariant": edge,
         "catalog_status": catalog_status,
@@ -1382,6 +1547,9 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
             "CTXPACK-2201",
             "CTXPACK-2202",
             "CTXPACK-2203",
+            "CTXPACK-2301",
+            "CTXPACK-2302",
+            "CTXPACK-2303",
         ],
         "tool_name": "pack_context",
         "edit_mode_resolution_ok": edit.get("ok"),
@@ -1402,6 +1570,10 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "ctxpack_2201_ok": fuse.get("ctxpack_2201_ok"),
         "ctxpack_2202_ok": fuse.get("ctxpack_2202_ok"),
         "ctxpack_2203_ok": fuse.get("ctxpack_2203_ok"),
+        "pack_path_dense_pagerank_ok": dense.get("ok"),
+        "ctxpack_2301_ok": dense.get("ctxpack_2301_ok"),
+        "ctxpack_2302_ok": dense.get("ctxpack_2302_ok"),
+        "ctxpack_2303_ok": dense.get("ctxpack_2303_ok"),
         "expands_benchmark_suite": False,
         "adds_mcp_tool": False,
         "migrates_mcp_protocol": False,
