@@ -4041,16 +4041,25 @@ phases:
         title: Catalog and LangGraph live-bpftime evidence gate
         epic: TINF-3100
         priority: 106
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/12-livebpf/TINF-3100-live-bpftime-on-tinf.md,
             docs/project-files/12-livebpf/TINF-3104-catalog-evidence-gate.md,
             docs/project-files/README.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/livebpf_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/tests/test_livebpf_validate.py,
+            python/symbotree_orchestrator/tests/test_mcpops_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
             agents/tickets.yaml,
           ]
         notes: >
-          OPEN — Close TINF-3100 once 3101..3103 attested. LangGraph chunks for
-          bootstrap + env + live attestation + epic_closed
-          (catalog.next_open(20) None). MCPOPS-3000 phase 19 stays closed.
+          Epic TINF-3100 closed. LangGraph verify_livebpf(TINF-3104) requires
+          host_bootstrap + daemon_env_smoke + live_probe_attested +
+          epic_closed (TINF statuses done; catalog.next_open(20) None).
+          MCPOPS-3000 phase 19 stays closed. livebpf_validate wired after
+          mcpops_validate.
         depends_on: [TINF-3101, TINF-3102, TINF-3103]
