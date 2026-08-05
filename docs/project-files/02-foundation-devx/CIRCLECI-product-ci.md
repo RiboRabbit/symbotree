@@ -21,10 +21,10 @@ emergency `workflow_dispatch`, but **automatic PR/push triggers are off**.
 
 ### Concurrency
 
-Jobs run **fully serially** (`bootstrap` → `py-unit` → `rust` → `sast`)
-so peak Docker concurrency is **1**. Low CircleCI plans abort excess parallel
-containers with an opaque failure and no step logs (observed whenever a second
-job overlapped a long `rust` run).
+Jobs run **in parallel** (peak Docker concurrency **4**). The RiboRabbit
+org is on CircleCI **Free** (30k credits/mo, up to **30** concurrent jobs,
+resource classes S–L), so serializing the gate is unnecessary. Jobs share no
+artifacts; `requires` chains are omitted on purpose.
 
 ## Connect the repo (one-time)
 
