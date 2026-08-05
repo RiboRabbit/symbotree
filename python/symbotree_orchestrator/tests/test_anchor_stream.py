@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
+
 from symbotree_orchestrator import anchor_stream
 from symbotree_orchestrator.anchor_stream import (
     ANCHOR_FIXTURE_FILES,
@@ -22,7 +24,7 @@ def test_dispatch_anchor_stream_empty():
 
 def test_dispatch_anchor_stream_skips_without_binary(monkeypatch):
     monkeypatch.setattr(anchor_stream, "locate_symbotree_binary", lambda _root: None)
-    monkeypatch.setattr(anchor_stream.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(anchor_stream, "cargo_available", lambda: False)
     result = asyncio.run(dispatch_anchor_stream(Path("."), ANCHOR_FIXTURE_FILES))
     assert result["skipped"] is True
     assert result["ok"] is False
@@ -52,6 +54,7 @@ def test_anchor_files_concurrently_aggregates(monkeypatch):
     assert result["truncated"] is True
 
 
+@pytest.mark.integration
 def test_dispatch_anchor_stream_fixture_keeps_anchors():
     root = Path(__file__).resolve().parents[3]
     result = asyncio.run(

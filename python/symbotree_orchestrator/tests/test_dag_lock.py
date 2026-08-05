@@ -15,7 +15,7 @@ from symbotree_orchestrator.graph import run_orchestrator
 
 
 def test_dispatch_dag_lock_skips_without_cargo(monkeypatch):
-    monkeypatch.setattr(dag_lock.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(dag_lock, "cargo_available", lambda: False)
     result = asyncio.run(dispatch_dag_lock(Path(".")))
     assert result["skipped"] is True
     assert result["ok"] is False

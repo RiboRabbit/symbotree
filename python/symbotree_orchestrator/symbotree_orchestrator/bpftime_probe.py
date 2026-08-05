@@ -8,9 +8,10 @@ event loop. Prefer this over a synchronous `cargo test` inside
 from __future__ import annotations
 
 import asyncio
-import shutil
 from pathlib import Path
 from typing import Any
+
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: Relative sample used as the high-risk AST probe fixture.
 RISK_FIXTURE = "samples/instrument/risk_sites.cpp"
@@ -22,10 +23,8 @@ PROBE_CHUNKS: list[str] = [
     "daemon_mcp",
 ]
 
-
 def _cargo_available() -> bool:
-    return shutil.which("cargo") is not None
-
+    return cargo_available()
 
 async def _run_cmd(
     root: Path,
@@ -57,7 +56,6 @@ async def _run_cmd(
         "stdout": stdout.decode("utf-8", "replace"),
         "stderr": stderr.decode("utf-8", "replace")[-6000:],
     }
-
 
 async def dispatch_attach_suite(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Await the INSTRUMENT-601 attach integration tests (rootless + selective)."""
@@ -97,7 +95,6 @@ async def dispatch_attach_suite(root: Path, *, timeout_s: float = 300.0) -> dict
     result["ok"] = bool(result.get("ok"))
     return result
 
-
 async def dispatch_overhead_bench(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Await `cargo test --bench bpftime_overhead` (INSTRUMENT-601 DoD)."""
     if not _cargo_available():
@@ -121,7 +118,6 @@ async def dispatch_overhead_bench(root: Path, *, timeout_s: float = 300.0) -> di
     )
     result["ok"] = bool(result.get("ok")) and result["has_pass_line"]
     return result
-
 
 async def dispatch_daemon_mcp(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Await the daemon MCP attach_bpftime_probes e2e test."""
@@ -147,7 +143,6 @@ async def dispatch_daemon_mcp(root: Path, *, timeout_s: float = 300.0) -> dict[s
     )
     result["ok"] = bool(result.get("ok"))
     return result
-
 
 async def verify_bpftime_probe(
     root: Path,

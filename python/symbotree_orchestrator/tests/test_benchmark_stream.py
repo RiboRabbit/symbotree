@@ -22,7 +22,7 @@ def test_dispatch_benchmark_stream_empty():
 
 def test_dispatch_benchmark_stream_skips_without_binary(monkeypatch):
     monkeypatch.setattr(benchmark_stream, "locate_symbotree_binary", lambda _root: None)
-    monkeypatch.setattr(benchmark_stream.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(benchmark_stream, "cargo_available", lambda: False)
     result = asyncio.run(dispatch_benchmark_stream(Path("."), BENCHMARK_FIXTURE_FILES))
     assert result["skipped"] is True
     assert result["ok"] is False

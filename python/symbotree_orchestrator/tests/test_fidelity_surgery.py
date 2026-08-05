@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
+
 from symbotree_orchestrator import fidelity_surgery
 from symbotree_orchestrator.fidelity_surgery import (
     FIDELITY_FIXTURE_FILES,
@@ -22,7 +24,7 @@ def test_dispatch_fidelity_surgery_empty():
 
 def test_dispatch_fidelity_surgery_skips_without_binary(monkeypatch):
     monkeypatch.setattr(fidelity_surgery, "locate_symbotree_binary", lambda _root: None)
-    monkeypatch.setattr(fidelity_surgery.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(fidelity_surgery, "cargo_available", lambda: False)
     result = asyncio.run(dispatch_fidelity_surgery(Path("."), FIDELITY_FIXTURE_FILES))
     assert result["skipped"] is True
     assert result["ok"] is False
@@ -49,6 +51,7 @@ def test_fidelity_surgery_concurrently_aggregates(monkeypatch):
     assert result["sibling_markers_ok"] is True
 
 
+@pytest.mark.integration
 def test_dispatch_legacy_messy_outside_span_identity():
     root = Path(__file__).resolve().parents[3]
     result = asyncio.run(

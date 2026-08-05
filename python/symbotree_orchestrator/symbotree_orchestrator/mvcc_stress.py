@@ -17,9 +17,10 @@ stress) against one shared on-disk cache file created inside those tests.
 from __future__ import annotations
 
 import asyncio
-import shutil
 from pathlib import Path
 from typing import Any
+
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: Integration test file that owns the CACHE-204 DoD assertions.
 MVCC_TEST_TARGET = "mvcc_concurrency"
@@ -31,9 +32,8 @@ MVCC_TEST_FILTERS: list[str] = [
     "fifty_agents_distinct_subtrees_finish_inside_ticket_window",
 ]
 
-
 def _cargo_test_command(filters: list[str]) -> list[str] | None:
-    if shutil.which("cargo") is None:
+    if not cargo_available():
         return None
     cmd = [
         "cargo",
@@ -49,7 +49,6 @@ def _cargo_test_command(filters: list[str]) -> list[str] | None:
     # caller when fanning out, or none to run the whole file.
     cmd.extend(filters)
     return cmd
-
 
 async def dispatch_mvcc_stress(
     root: Path,
@@ -120,7 +119,6 @@ async def dispatch_mvcc_stress(
         "stdout": stdout[-4000:],
         "stderr": stderr[-4000:],
     }
-
 
 async def stress_mvcc_concurrently(
     root: Path,

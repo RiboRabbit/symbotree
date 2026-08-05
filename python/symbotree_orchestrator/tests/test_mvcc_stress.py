@@ -19,7 +19,7 @@ def test_mvcc_filters_cover_the_ticket_dod():
 
 
 def test_missing_cargo_is_reported_without_raising(monkeypatch):
-    monkeypatch.setattr(mvcc_stress.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(mvcc_stress, "cargo_available", lambda: False)
     result = asyncio.run(dispatch_mvcc_stress(Path("."), filters=["two_agents"]))
     assert result["ok"] is False
     assert result["skipped"] is True

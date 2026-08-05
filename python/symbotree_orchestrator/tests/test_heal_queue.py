@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
+
 from symbotree_orchestrator import graph as graph_mod
 from symbotree_orchestrator import heal_queue
 from symbotree_orchestrator.catalog import repo_root_from
@@ -101,6 +103,7 @@ def test_verify_heal_queue_skips_without_binary(monkeypatch):
     assert result["ok"] is True
 
 
+@pytest.mark.integration
 def test_verify_heal_queue_live():
     """DoD live path when cargo/binary available: inject + ingest + dedupe."""
     root = repo_root_from(Path(__file__))

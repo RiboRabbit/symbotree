@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 from pathlib import Path
 from typing import Any
 
 from symbotree_orchestrator.parser_pool import locate_symbotree_binary
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: ENGINE-403 NP-hard / large-surface fixture for BMC + timeout DoD.
 BMC_TIMEOUT_FIXTURE_FILES: list[str] = [
@@ -46,7 +46,7 @@ def _bmc_command(
 ) -> list[str] | None:
     if binary is not None:
         cmd = [binary]
-    elif shutil.which("cargo") is not None:
+    elif cargo_available():
         cmd = [
             "cargo",
             "run",

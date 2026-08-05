@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
+
 from symbotree_orchestrator import smt_gatekeep
 from symbotree_orchestrator.graph import run_orchestrator
 from symbotree_orchestrator.smt_gatekeep import (
@@ -22,7 +24,7 @@ def test_dispatch_smt_gatekeep_empty():
 
 def test_dispatch_smt_gatekeep_skips_without_binary(monkeypatch):
     monkeypatch.setattr(smt_gatekeep, "locate_symbotree_binary", lambda _root: None)
-    monkeypatch.setattr(smt_gatekeep.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(smt_gatekeep, "cargo_available", lambda: False)
     result = asyncio.run(dispatch_smt_gatekeep(Path("."), SMT_ACCEPT_FIXTURE_FILES))
     assert result["skipped"] is True
     assert result["ok"] is False
@@ -56,6 +58,7 @@ def test_smt_gatekeep_concurrently_aggregates(monkeypatch):
     assert result["has_reject"] is True
 
 
+@pytest.mark.integration
 def test_dispatch_smt_accept_and_reject_paths():
     root = Path(__file__).resolve().parents[3]
     accept = asyncio.run(
