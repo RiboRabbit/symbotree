@@ -39,8 +39,8 @@ def test_catalog_empty_and_next_open_none():
     assert result["next_open"] is None  # EPIC-000 subset has no open work
     assert result["active"] == []
     assert result["summary"]["implemented"] == result["summary"]["total"] == 47
-    # EPIC-000 subset has no open work; global next_open is TINF-3103 (phase 20).
-    assert result.get("catalog_next_open") == "TINF-3103"
+    # EPIC-000 subset has no open work; global next_open is TINF-3104 (phase 20).
+    assert result.get("catalog_next_open") == "TINF-3104"
 
 
 def test_critical_invariant_paths_present():
