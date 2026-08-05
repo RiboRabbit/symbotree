@@ -430,6 +430,84 @@ fn drain_probe_telemetry_via_mcp() {
 }
 
 #[test]
+fn mcpops_3004_probe_telemetry_honesty_when_bpftime_unavailable() {
+    // Default daemon forces userspace engine; without a bpftime CLI on PATH,
+    // replies must hard-declare live=false (no false-live empty ring).
+    let daemon = spawn_daemon();
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let listed = rpc_call(
+        &mut stream,
+        &daemon.token,
+        50,
+        "tools/call",
+        json!({
+            "name": "list_probe_targets",
+            "arguments": { "include_session": true }
+        }),
+    );
+    let probes = structured_content(&listed);
+    assert_eq!(probes["ok"], true, "probes={probes}");
+    assert_eq!(probes["tool"], "list_probe_targets");
+    if probes["bpftime_available"] == false {
+        assert_eq!(probes["live"], false, "probes={probes}");
+        assert_eq!(probes["unavailable"], true, "probes={probes}");
+        assert!(
+            probes["detail"]
+                .as_str()
+                .unwrap_or("")
+                .contains("unavailable"),
+            "probes={probes}"
+        );
+        assert_eq!(probes["session"]["live"], false, "probes={probes}");
+        assert_eq!(probes["session"]["unavailable"], true, "probes={probes}");
+    } else {
+        assert_eq!(probes["live"], true, "probes={probes}");
+        assert_eq!(probes["unavailable"], false, "probes={probes}");
+    }
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let telem = rpc_call(
+        &mut stream,
+        &daemon.token,
+        51,
+        "tools/call",
+        json!({
+            "name": "list_telemetry_events",
+            "arguments": { "drain": false }
+        }),
+    );
+    let events = structured_content(&telem);
+    assert_eq!(events["ok"], true, "events={events}");
+    assert!(events.get("bpftime_available").is_some(), "events={events}");
+    assert!(events.get("live").is_some(), "events={events}");
+    assert_eq!(
+        events["live"], events["bpftime_available"],
+        "events={events}"
+    );
+    assert_eq!(
+        events["unavailable"],
+        !events["bpftime_available"].as_bool().unwrap_or(true),
+        "events={events}"
+    );
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let drained = rpc_call(
+        &mut stream,
+        &daemon.token,
+        52,
+        "tools/call",
+        json!({
+            "name": "drain_probe_telemetry",
+            "arguments": {}
+        }),
+    );
+    let drain = structured_content(&drained);
+    assert_eq!(drain["ok"], true, "drain={drain}");
+    assert_eq!(drain["live"], drain["bpftime_available"], "drain={drain}");
+}
+
+#[test]
 fn attach_usdt_probes_for_java_jit_via_mcp() {
     let daemon = spawn_daemon();
     let root = workspace_root();

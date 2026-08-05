@@ -1,0 +1,52 @@
+{
+  "ticket": "MCPOPS-3004",
+  "plane": "tinf",
+  "mcp_server": "symbotree-private-plane",
+  "ok": true,
+  "attested_at": "2026-08-05T19:05:00Z",
+  "notes": [
+    "tinf measured bpftime_available=false (no live bpftime CLI on plane)",
+    "product fix: top-level live/unavailable honesty fields (MCPOPS-3004)",
+    "pre-redeploy tinf daemon may still omit top-level live until rebuilt",
+    "daemon_rpc::mcpops_3004_probe_telemetry_honesty_when_bpftime_unavailable proves contract",
+    "public autonomy-edge allowlist unchanged"
+  ],
+  "tinf_measured": {
+    "list_probe_targets": {
+      "ok": true,
+      "session": {
+        "bpftime_available": false,
+        "backend": "userspace_engine",
+        "attachment_count": 0,
+        "ip_map_size": 0,
+        "telemetry_pending": 0,
+        "telemetry_emitted": 0
+      }
+    },
+    "list_telemetry_events": {
+      "ok": true,
+      "drained": 0,
+      "lock_free": true,
+      "stats": {
+        "capacity": 65536,
+        "dropped": 0,
+        "emitted": 0,
+        "pending": 0
+      }
+    }
+  },
+  "contract": {
+    "when_bpftime_available_false": {
+      "live": false,
+      "unavailable": true,
+      "bpftime_available": false,
+      "detail_contains": "unavailable"
+    },
+    "source": [
+      "crates/symbotree-daemon/src/platform.rs",
+      "crates/symbotree-instrument/src/session.rs",
+      "crates/symbotree-daemon/tests/daemon_rpc.rs"
+    ],
+    "daemon_test": "mcpops_3004_probe_telemetry_honesty_when_bpftime_unavailable"
+  }
+}

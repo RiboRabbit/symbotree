@@ -27,6 +27,13 @@ TICKET_3003_REL = Path(
 EVIDENCE_3003_REL = Path(
     "docs/project-files/11-mcpops/MCPOPS-3003-tinf-evidence.json"
 )
+TICKET_3004_REL = Path(
+    "docs/project-files/11-mcpops/MCPOPS-3004-probe-telemetry-honesty-tinf.md"
+)
+EVIDENCE_3004_REL = Path(
+    "docs/project-files/11-mcpops/MCPOPS-3004-tinf-evidence.json"
+)
+PLATFORM_REL = Path("crates/symbotree-daemon/src/platform.rs")
 DISCONTINUED_REL = Path("docs/project-files/10-ciops/DISCONTINUED.md")
 TICKETS_REL = Path("agents/tickets.yaml")
 
@@ -151,6 +158,89 @@ def check_closed_loop_attested(root: Path) -> dict[str, Any]:
     }
 
 
+def check_probe_honesty_attested(root: Path) -> dict[str, Any]:
+    """Prove MCPOPS-3004 probe/telemetry honesty contract + tinf evidence."""
+    missing_files = [
+        p.as_posix()
+        for p in (
+            TICKET_3004_REL,
+            EVIDENCE_3004_REL,
+            EPIC_REL,
+            TICKETS_REL,
+            PLATFORM_REL,
+        )
+        if not (root / p).is_file()
+    ]
+    ticket_doc = (
+        _read(root, TICKET_3004_REL) if (root / TICKET_3004_REL).is_file() else ""
+    )
+    epic = _read(root, EPIC_REL) if (root / EPIC_REL).is_file() else ""
+    tickets = _read(root, TICKETS_REL) if (root / TICKETS_REL).is_file() else ""
+    platform = _read(root, PLATFORM_REL) if (root / PLATFORM_REL).is_file() else ""
+
+    evidence_issues: list[str] = []
+    evidence: dict[str, Any] = {}
+    if (root / EVIDENCE_3004_REL).is_file():
+        try:
+            evidence = json.loads(_read(root, EVIDENCE_3004_REL))
+        except json.JSONDecodeError as exc:
+            evidence_issues.append(f"json:{exc}")
+        else:
+            if evidence.get("ok") is not True:
+                evidence_issues.append("evidence.ok!=true")
+            if evidence.get("plane") != "tinf":
+                evidence_issues.append("evidence.plane!=tinf")
+            measured = evidence.get("tinf_measured") or {}
+            probes = measured.get("list_probe_targets") or {}
+            session = probes.get("session") or {}
+            if session.get("bpftime_available") is not False:
+                evidence_issues.append("tinf session.bpftime_available!=false")
+            contract = evidence.get("contract") or {}
+            when_false = contract.get("when_bpftime_available_false") or {}
+            if when_false.get("live") is not False:
+                evidence_issues.append("contract.live!=false")
+            if when_false.get("unavailable") is not True:
+                evidence_issues.append("contract.unavailable!=true")
+
+    required = [
+        ("ticket", ticket_doc, "Implemented"),
+        ("ticket", ticket_doc, "live=false"),
+        ("ticket", ticket_doc, "bpftime_available"),
+        ("ticket", ticket_doc, "with_probe_honesty"),
+        ("ticket", ticket_doc, "tinf"),
+        ("epic", epic, "MCPOPS-3005"),
+        ("platform", platform, "with_probe_honesty"),
+        ("platform", platform, "MCPOPS-3004"),
+        ("platform", platform, "bpftime_available"),
+        ("tickets", tickets, "id: MCPOPS-3004"),
+        ("tickets", tickets, "MCPOPS-3004-tinf-evidence.json"),
+    ]
+    missing_symbols = [
+        f"{label}:{sym}" for label, text, sym in required if sym not in text
+    ]
+    if "id: MCPOPS-3004" in tickets:
+        block_start = tickets.index("id: MCPOPS-3004")
+        block = tickets[block_start : block_start + 500]
+        if "status: implemented" not in block:
+            missing_symbols.append("tickets:MCPOPS-3004 status: implemented")
+
+    return {
+        "ok": not missing_files and not missing_symbols and not evidence_issues,
+        "missing_files": missing_files,
+        "missing_symbols": missing_symbols,
+        "evidence_issues": evidence_issues,
+        "path": EVIDENCE_3004_REL.as_posix(),
+        "bpftime_available": (
+            ((evidence.get("tinf_measured") or {}).get("list_probe_targets") or {})
+            .get("session")
+            or {}
+        ).get("bpftime_available"),
+        "contract_live": (
+            (evidence.get("contract") or {}).get("when_bpftime_available_false") or {}
+        ).get("live"),
+    }
+
+
 async def verify_mcpops(root: Path, ticket_id: str | None = None) -> dict[str, Any]:
     tid = (ticket_id or "").upper()
     if tid and tid not in MCPOPS_TICKETS:
@@ -180,9 +270,8 @@ async def verify_mcpops(root: Path, ticket_id: str | None = None) -> dict[str, A
     if tid in ("", "MCPOPS-3003", "MCPOPS-3005"):
         chunks["closed_loop_attested"] = check_closed_loop_attested(root)
 
-    # 3004 probe/telemetry honesty chunk lands with that ticket.
-    if tid == "MCPOPS-3004":
-        pass
+    if tid in ("", "MCPOPS-3004", "MCPOPS-3005"):
+        chunks["probe_honesty_attested"] = check_probe_honesty_attested(root)
 
     ok = all(bool(c.get("ok")) for c in chunks.values()) if chunks else False
     return {
