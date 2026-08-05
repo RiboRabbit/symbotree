@@ -226,9 +226,13 @@ impl ProbeManager {
             .count();
         let orphaned = self.objects.orphaned();
         let ring = self.ring.stats();
+        let bpftime_available = self.bpftime_available();
         ProbeSessionSnapshot {
             backend: self.backend_kind(),
-            bpftime_available: self.bpftime_available(),
+            bpftime_available,
+            // MCPOPS-3004: session must not look live when bpftime is absent.
+            live: bpftime_available,
+            unavailable: !bpftime_available,
             rootless: true,
             attachment_count: attachments.len(),
             ip_map_size: self.ip_map().len(),
@@ -255,6 +259,12 @@ impl ProbeManager {
 pub struct ProbeSessionSnapshot {
     pub backend: BackendKind,
     pub bpftime_available: bool,
+    /// MCPOPS-3004: true only when the bpftime CLI probe plane is live.
+    #[serde(default)]
+    pub live: bool,
+    /// MCPOPS-3004: hard unavailable when `bpftime_available` is false.
+    #[serde(default)]
+    pub unavailable: bool,
     pub rootless: bool,
     pub attachment_count: usize,
     pub ip_map_size: usize,

@@ -158,6 +158,8 @@ artifacts; they are grouped here by role and epic ID.
 | `MCPOPS-3001-local-ci-heal-ingest.md` | `MCPOPS-3001` | **Cancelled** — local CI ingest (cinf path) |
 | `MCPOPS-3003-closed-loop-dry-run-tinf.md` | `MCPOPS-3003` | Closed-loop dry_run → promote status on **tinf** |
 | `MCPOPS-3003-tinf-evidence.json` | `MCPOPS-3003` | Redacted MCP attestation evidence |
+| `MCPOPS-3004-probe-telemetry-honesty-tinf.md` | `MCPOPS-3004` | Probe/telemetry honesty on **tinf** |
+| `MCPOPS-3004-tinf-evidence.json` | `MCPOPS-3004` | Redacted MCP attestation evidence |
 
 ## Epic index
 

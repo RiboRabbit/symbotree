@@ -1564,6 +1564,40 @@ pub fn run_sast_scan(req: RunSastScanRequest) -> Result<Value, PlatformError> {
     Ok(payload)
 }
 
+/// MCPOPS-3004: hard unavailable contract when the bpftime CLI is absent.
+///
+/// Probe/telemetry tools must not look "live" solely because `ok: true` and an
+/// empty healthy-looking ring/session. Top-level `live` tracks
+/// `bpftime_available`; structural discovery and userspace attach plans may
+/// still succeed with `live: false`.
+fn probe_honesty_fields(probes: &ProbeManager) -> Value {
+    let bpftime_available = probes.bpftime_available();
+    let live = bpftime_available;
+    json!({
+        "bpftime_available": bpftime_available,
+        "live": live,
+        "unavailable": !live,
+        "backend": probes.backend_kind(),
+        "detail": if live {
+            "bpftime CLI available; probe plane live"
+        } else {
+            "bpftime CLI unavailable — not a live probe plane; \
+             structural discovery / userspace attach plan only (MCPOPS-3004)"
+        },
+    })
+}
+
+fn with_probe_honesty(probes: &ProbeManager, mut body: Value) -> Value {
+    if let Some(obj) = body.as_object_mut() {
+        if let Some(honesty) = probe_honesty_fields(probes).as_object() {
+            for (key, value) in honesty {
+                obj.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    body
+}
+
 /// INSTRUMENT-601: attach selective bpftime userspace probes.
 pub fn attach_bpftime_probes(
     probes: &ProbeManager,
@@ -1594,19 +1628,22 @@ pub fn attach_bpftime_probes(
         .attach_for_sources(&mut cache, &source_paths, &binary, req.pid)
         .map_err(PlatformError::msg)?;
 
-    Ok(json!({
-        "ok": result.ok,
-        "tool": "attach_bpftime_probes",
-        "backend": result.backend,
-        "rootless": result.rootless,
-        "attachment_count": result.attachments.len(),
-        "designated_hashes": result.designated_hashes,
-        "ip_map_size": result.ip_map_size,
-        "skipped_symbol_count": result.skipped_symbol_count,
-        "attachments": result.attachments,
-        "message": result.message,
-        "full_binary_avoided": result.skipped_symbol_count > 0,
-    }))
+    Ok(with_probe_honesty(
+        probes,
+        json!({
+            "ok": result.ok,
+            "tool": "attach_bpftime_probes",
+            "backend": result.backend,
+            "rootless": result.rootless,
+            "attachment_count": result.attachments.len(),
+            "designated_hashes": result.designated_hashes,
+            "ip_map_size": result.ip_map_size,
+            "skipped_symbol_count": result.skipped_symbol_count,
+            "attachments": result.attachments,
+            "message": result.message,
+            "full_binary_avoided": result.skipped_symbol_count > 0,
+        }),
+    ))
 }
 
 /// INSTRUMENT-601: list high-risk AST targets and/or the live probe session.
@@ -1637,7 +1674,7 @@ pub fn list_probe_targets(
         body["session"] = serde_json::to_value(&snap)?;
     }
 
-    Ok(body)
+    Ok(with_probe_honesty(probes, body))
 }
 
 /// INSTRUMENT-601: detach all userspace probes.
@@ -1646,13 +1683,16 @@ pub fn detach_bpftime_probes(
     _req: DetachBpftimeProbesRequest,
 ) -> Result<Value, PlatformError> {
     let result = probes.detach_all().map_err(PlatformError::msg)?;
-    Ok(json!({
-        "ok": result.ok,
-        "tool": "detach_bpftime_probes",
-        "detached": result.detached,
-        "remaining": result.remaining,
-        "ip_map_size": probes.ip_map().len(),
-    }))
+    Ok(with_probe_honesty(
+        probes,
+        json!({
+            "ok": result.ok,
+            "tool": "detach_bpftime_probes",
+            "detached": result.detached,
+            "remaining": result.remaining,
+            "ip_map_size": probes.ip_map().len(),
+        }),
+    ))
 }
 
 /// INSTRUMENT-602: map heap activity onto AST identities and extract leak paths.
@@ -1670,17 +1710,20 @@ pub fn trace_object_staleness(
         .trace_object_staleness(&mut cache, Path::new(&req.path))
         .map_err(PlatformError::msg)?;
 
-    Ok(json!({
-        "ok": report.ok,
-        "tool": "trace_object_staleness",
-        "path": report.path,
-        "orphan_count": report.orphan_count,
-        "orphaned": report.orphaned,
-        "exception_sites": report.exception_sites,
-        "alloc_targets": report.alloc_targets,
-        "message": report.message,
-        "tracked_object_count": probes.objects().len(),
-    }))
+    Ok(with_probe_honesty(
+        probes,
+        json!({
+            "ok": report.ok,
+            "tool": "trace_object_staleness",
+            "path": report.path,
+            "orphan_count": report.orphan_count,
+            "orphaned": report.orphaned,
+            "exception_sites": report.exception_sites,
+            "alloc_targets": report.alloc_targets,
+            "message": report.message,
+            "tracked_object_count": probes.objects().len(),
+        }),
+    ))
 }
 
 /// INSTRUMENT-602: list orphaned heap objects from the live session.
@@ -1697,14 +1740,17 @@ pub fn list_stale_objects(
         refreshed = Some(report);
     }
     let orphaned = probes.list_stale_objects();
-    Ok(json!({
-        "ok": true,
-        "tool": "list_stale_objects",
-        "orphan_count": orphaned.len(),
-        "orphaned": orphaned,
-        "tracked_object_count": probes.objects().len(),
-        "refreshed": refreshed,
-    }))
+    Ok(with_probe_honesty(
+        probes,
+        json!({
+            "ok": true,
+            "tool": "list_stale_objects",
+            "orphan_count": orphaned.len(),
+            "orphaned": orphaned,
+            "tracked_object_count": probes.objects().len(),
+            "refreshed": refreshed,
+        }),
+    ))
 }
 
 /// INSTRUMENT-604: drain the lock-free eBPF ring buffer asynchronously.
@@ -1719,15 +1765,18 @@ pub fn drain_probe_telemetry(
     };
     let events = probes.drain_telemetry(max);
     let stats_after = probes.ring_stats();
-    Ok(json!({
-        "ok": true,
-        "tool": "drain_probe_telemetry",
-        "drained": events.len(),
-        "events": events,
-        "stats_before": stats_before,
-        "stats_after": stats_after,
-        "lock_free": true,
-    }))
+    Ok(with_probe_honesty(
+        probes,
+        json!({
+            "ok": true,
+            "tool": "drain_probe_telemetry",
+            "drained": events.len(),
+            "events": events,
+            "stats_before": stats_before,
+            "stats_after": stats_after,
+            "lock_free": true,
+        }),
+    ))
 }
 
 /// INSTRUMENT-604: list ring-buffer stats and optionally drain a batch.
@@ -1741,14 +1790,17 @@ pub fn list_telemetry_events(
     } else {
         Vec::new()
     };
-    Ok(json!({
-        "ok": true,
-        "tool": "list_telemetry_events",
-        "stats": stats,
-        "drained": events.len(),
-        "events": events,
-        "lock_free": true,
-    }))
+    Ok(with_probe_honesty(
+        probes,
+        json!({
+            "ok": true,
+            "tool": "list_telemetry_events",
+            "stats": stats,
+            "drained": events.len(),
+            "events": events,
+            "lock_free": true,
+        }),
+    ))
 }
 
 /// INSTRUMENT-603: inject USDT NOP markers into JIT high-risk AST nodes.
@@ -1844,21 +1896,24 @@ pub fn attach_usdt_probes(
         .attach_usdt(&markers, binary, req.pid)
         .map_err(PlatformError::msg)?;
 
-    Ok(json!({
-        "ok": result.ok,
-        "tool": "attach_usdt_probes",
-        "attach_mode": result.attach_mode,
-        "rootless": result.rootless,
-        "attachment_count": result.attachments.len(),
-        "designated_hashes": result.designated_hashes,
-        "ip_map_size": result.ip_map_size,
-        "markers": markers,
-        "zero_logic_change": zero_logic,
-        "injected": req.inject,
-        "modified_source": modified_source,
-        "attachments": result.attachments,
-        "message": result.message,
-    }))
+    Ok(with_probe_honesty(
+        probes,
+        json!({
+            "ok": result.ok,
+            "tool": "attach_usdt_probes",
+            "attach_mode": result.attach_mode,
+            "rootless": result.rootless,
+            "attachment_count": result.attachments.len(),
+            "designated_hashes": result.designated_hashes,
+            "ip_map_size": result.ip_map_size,
+            "markers": markers,
+            "zero_logic_change": zero_logic,
+            "injected": req.inject,
+            "modified_source": modified_source,
+            "attachments": result.attachments,
+            "message": result.message,
+        }),
+    ))
 }
 
 /// AUTONOMY-1504: query the durable self-heal queue (MCP/API).

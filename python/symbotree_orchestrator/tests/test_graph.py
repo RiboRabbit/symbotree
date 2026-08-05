@@ -28,7 +28,7 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # MCPOPS-3000 on tinf: dry-run selects next_open MCPOPS-3004.
+    # MCPOPS-3000 on tinf: dry-run selects next_open MCPOPS-3005.
     state = run_orchestrator(root=root, dry_run=True)
     assert state.get("selected") is not None
-    assert state["selected"]["id"] == "MCPOPS-3004"
+    assert state["selected"]["id"] == "MCPOPS-3005"
