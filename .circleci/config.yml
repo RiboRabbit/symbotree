@@ -95,15 +95,16 @@ jobs:
       - checkout
       - ensure-recent-rust
       - run:
-          name: Install JDK for USDT Java e2e
+          name: Install JDK and Node for USDT e2e
           command: |
             set -euxo pipefail
-            # usdt_gc_e2e compiles/runs samples/instrument/GcHeavyApp.java
+            # usdt_gc_e2e / usdt_jit_injection exercise javac + node on fixtures.
             sudo apt-get update
             sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-              default-jdk-headless
+              default-jdk-headless nodejs
             javac -version
             java -version
+            node --version
       - restore-cargo-cache
       - run:
           name: Format
