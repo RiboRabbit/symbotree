@@ -144,17 +144,15 @@ jobs:
                 exit 0
               fi
             fi
-            mapfile -t FILES < <(
-              git diff --name-only --diff-filter=ACMR "${BASE}...${HEAD}" \
-                | grep -E '\.(c|cc|cpp|cxx|h|hpp|py|js|mjs|cjs|go|rs|java|kt|kts|sql)$' \
-                || true
-            )
-            if [[ ${#FILES[@]} -eq 0 ]]; then
+            git diff --name-only --diff-filter=ACMR "${BASE}...${HEAD}" \
+              | grep -E '\.(c|cc|cpp|cxx|h|hpp|py|js|mjs|cjs|go|rs|java|kt|kts|sql)$' \
+              > /tmp/sast-files.txt || true
+            if [[ ! -s /tmp/sast-files.txt ]]; then
               echo "No supported source files changed; skipping SAST."
               exit 0
             fi
             mkdir -p .symbotree/baseline
-            printf '%s\n' "${FILES[@]}" | tee /tmp/sast-files.txt
+            cat /tmp/sast-files.txt
             while IFS= read -r file; do
               [[ -z "${file}" ]] && continue
               mkdir -p ".symbotree/baseline/$(dirname "${file}")"
@@ -162,6 +160,7 @@ jobs:
                 git show "${BASE}:${file}" > ".symbotree/baseline/${file}"
               fi
             done < /tmp/sast-files.txt
+            mapfile -t FILES < /tmp/sast-files.txt
             ./target/release/symbotree \
               --format json \
               --cache .symbotree/sast-cache.db \
@@ -169,7 +168,8 @@ jobs:
               --baseline-dir .symbotree/baseline \
               --sarif .symbotree/sast-results.sarif \
               "${FILES[@]}" | tee .symbotree/sast-report.json
-            BLOCKING=$(python3 - <<'PY'
+            # Avoid bash heredocs here: CircleCI config v2.1 reserves that digraph.
+            BLOCKING=$(python3 -c '
             import json, sys
             report = json.load(open(".symbotree/sast-report.json"))
             findings = report.get("findings") or []
@@ -181,12 +181,16 @@ jobs:
             if blocking:
                 for f in blocking:
                     print(
-                        f"{f.get('path')}:{f.get('start_row', 0)+1}:"
-                        f"{f.get('matched_name')}:{f.get('rule_id')}",
+                        "%s:%s:%s:%s"
+                        % (
+                            f.get("path"),
+                            f.get("start_row", 0) + 1,
+                            f.get("matched_name"),
+                            f.get("rule_id"),
+                        ),
                         file=sys.stderr,
                     )
-            PY
-            )
+            ')
             if [[ "${BLOCKING}" != "0" ]]; then
               echo "SAST reported ${BLOCKING} non-fixture finding(s); failing."
               exit 1
