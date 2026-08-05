@@ -138,7 +138,7 @@ def test_catalog_loads_phases():
     assert catalog.get("CIOPS-2902").status == "implemented"
     assert catalog.next_open(18) is None
     # Phase 19 / MCPOPS-3000 on tinf: complete (3001/3002 cancelled; 3003..3005
-    # implemented); catalog next_open is None.
+    # implemented). Phase 20 / TINF-3100 (live bpftime on tinf) is next_open.
     assert catalog.get("MCPOPS-3001") is not None
     assert catalog.get("MCPOPS-3001").status == "cancelled"
     assert catalog.get("MCPOPS-3001").epic == "MCPOPS-3000"
@@ -153,6 +153,16 @@ def test_catalog_loads_phases():
     assert catalog.get("MCPOPS-3004").is_done is True
     assert catalog.get("MCPOPS-3005").status == "implemented"
     assert catalog.get("MCPOPS-3005").is_done is True
-    assert catalog.next_open() is None
     assert catalog.next_open(19) is None
+    assert catalog.get("TINF-3101") is not None
+    assert catalog.get("TINF-3101").status == "implemented"
+    assert catalog.get("TINF-3101").epic == "TINF-3100"
+    assert catalog.get("TINF-3101").is_done is True
+    assert catalog.get("TINF-3102").status == "pending"
+    assert catalog.get("TINF-3103").status == "pending"
+    assert catalog.get("TINF-3104").status == "pending"
+    assert catalog.next_open() is not None
+    assert catalog.next_open().id == "TINF-3102"
+    assert catalog.next_open(20) is not None
+    assert catalog.next_open(20).id == "TINF-3102"
     # CTXPACK-2300/2400 still not opened.

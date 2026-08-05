@@ -20,6 +20,7 @@ artifacts; they are grouped here by role and epic ID.
 | 10 | [`09-tinf/`](09-tinf/) | Ephemeral private-plane MCP sessions via public infra workflow (**live plane**) |
 | 11 | [`10-ciops/`](10-ciops/) | **DISCONTINUED** — cinf CI-ops + local act CI (historical only) |
 | 12 | [`11-mcpops/`](11-mcpops/) | MCP-native find → heal → verify on **tinf** |
+| 13 | [`12-livebpf/`](12-livebpf/) | Live bpftime install on the **tinf** session host |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
@@ -162,6 +163,16 @@ artifacts; they are grouped here by role and epic ID.
 | `MCPOPS-3004-tinf-evidence.json` | `MCPOPS-3004` | Redacted MCP attestation evidence |
 | `MCPOPS-3005-catalog-evidence-gate.md` | `MCPOPS-3005` | Catalog + LangGraph evidence gate / epic close |
 
+## 12 — Live bpftime on tinf (LIVEBPF)
+
+| File | Epic / ticket | Content |
+|------|---------------|---------|
+| `TINF-3100-live-bpftime-on-tinf.md` | `TINF-3100` | Epic: install live bpftime CLI/agent on **tinf** host |
+| `TINF-3101-host-bpftime-bootstrap.md` | `TINF-3101` | Host deps + `bootstrap_bpftime.sh` in `n1.yml` |
+| `TINF-3102-daemon-env-boot-smoke.md` | `TINF-3102` | `PATH` / `SYMBOTREE_BPFTIME_HOME` + boot smoke |
+| `TINF-3103-mcp-live-probe-attestation.md` | `TINF-3103` | MCP-attested `live=true` on **tinf** |
+| `TINF-3104-catalog-evidence-gate.md` | `TINF-3104` | Catalog + LangGraph evidence gate / epic close |
+
 ## Epic index
 
 | Epic ID | Name | Location |
@@ -192,6 +203,7 @@ artifacts; they are grouped here by role and epic ID.
 | `CIOPS-2800` | ~~Local CI act non-interactive~~ **DISCONTINUED** | `10-ciops/` |
 | `CIOPS-2900` | ~~Local CI act event payload~~ **DISCONTINUED** | `10-ciops/` |
 | `MCPOPS-3000` | MCP-native find → heal → verify on **tinf** | `11-mcpops/` |
+| `TINF-3100` | Live bpftime on **tinf** session host | `12-livebpf/` |
 
 ## Archive
 

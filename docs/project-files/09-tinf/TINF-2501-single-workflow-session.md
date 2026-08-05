@@ -32,20 +32,24 @@ product repo’s `.github/workflows/`.
    Run workflow dialog).
 3. Require secrets `SOURCE_FETCH_TOKEN` + `MCP_BEARER_TOKEN`; fail fast if
    missing.
-4. Checkout source into `work/` with the fetch secret.
-5. Discover the workspace `*-daemon` package/bin via `cargo metadata` (no
+4. Checkout source into `work/` with the fetch secret (`submodules: recursive`
+   for `third_party/bpftime` — **TINF-3101**).
+5. **TINF-3101:** install bpftime build deps; cache `~/.bpftime` + cmake build
+   tree; run `scripts/bootstrap_bpftime.sh` (`SYMBOTREE_BPFTIME_STRICT=1`); fail
+   if CLI/agent artifacts missing.
+6. Discover the workspace `*-daemon` package/bin via `cargo metadata` (no
    hardcoded product names); install Rust; cache cargo; `cargo build --release`;
    smoke `--help`.
-6. Install Tailscale; ensure `/dev/net/tun`; start `tailscaled`; `tailscale up`
+7. Install Tailscale; ensure `/dev/net/tun`; start `tailscaled`; `tailscale up`
    (interactive / manual login); publish Tailscale IPv4.
-7. Write bearer token file mode `0600`; start daemon on `${TS_IP}:${port}` with
+8. Write bearer token file mode `0600`; start daemon on `${TS_IP}:${port}` with
    `--allow-tools all` (full private-plane catalog); `/health`; assert
    `/mcp/tools` non-empty and includes read + mutator markers
    (`query_ast_node`, `run_sast_scan`, `pack_context`, `execute_ast_surgery`,
    `attach_bpftime_probes`, `run_closed_loop`).
-8. Print MCP base URL for the operator.
-9. Hold with periodic `/health` until minutes elapse; always kill daemon and
-   delete the token file (`trap` / `EXIT`).
+9. Print MCP base URL for the operator.
+10. Hold with periodic `/health` until minutes elapse; always kill daemon and
+    delete the token file (`trap` / `EXIT`).
 
 Job: `timeout-minutes: 360`. Concurrency: `n1-ephemeral-session`
 (`cancel-in-progress: true`).

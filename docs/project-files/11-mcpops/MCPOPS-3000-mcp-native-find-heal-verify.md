@@ -45,4 +45,7 @@ Product CI is CircleCI (not local act). Epic gate: **MCPOPS-3005**.
 
 1. ~~`run_closed_loop` dry_run + promote status artifact exist on **tinf**.~~ (**MCPOPS-3003**)
 2. ~~Probe tools either work or hard-declare unavailable (no false live) on **tinf**.~~ (**MCPOPS-3004**)
-3. ~~`catalog.next_open()` advances 3003 → 3004 → 3005 → **None**.~~ (**MCPOPS-3005**; 3001/3002 cancelled)
+3. ~~`catalog.next_open(19)` is **None** (MCPOPS closed; successor epics allowed).~~ (**MCPOPS-3005**)
+
+Successor: **TINF-3100** — live bpftime install on the tinf host
+(`docs/project-files/12-livebpf/`).

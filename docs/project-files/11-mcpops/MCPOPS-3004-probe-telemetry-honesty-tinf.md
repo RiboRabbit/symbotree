@@ -75,6 +75,8 @@ Redacted evidence:
 - Live plane is **tinf**; cinf / local act CI remains discontinued.
 - Public `autonomy-edge` allowlist unchanged.
 - Do not claim live probes when `bpftime_available=false`.
+- Installing live bpftime on the tinf host is **out of scope** here — tracked
+  as epic **TINF-3100** (`docs/project-files/12-livebpf/`).
 
 ---
 
@@ -85,3 +87,4 @@ Redacted evidence:
 - [x] Daemon test covers unavailable contract
 - [x] tinf measured `bpftime_available=false` documented
 - [x] Catalog marks MCPOPS-3004 implemented; `next_open` → MCPOPS-3005
+- [x] Successor epic TINF-3100 opened for host install (not this ticket)

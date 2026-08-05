@@ -28,12 +28,14 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # MCPOPS-3000 complete: dry-run finds no next_open → catalog_closure.
+    # Phase 19 MCPOPS-3000 complete; global next_open is TINF-3102 (live bpftime).
     state = run_orchestrator(root=root, dry_run=True)
+    selected = state.get("selected") or {}
+    assert selected.get("id") == "TINF-3102"
+    assert state.get("plan", {}).get("ticket_id") == "TINF-3102"
+    assert state.get("execution", {}).get("ok") is True
+    # Phase 19 alone still has no open work.
+    state = run_orchestrator(root=root, phase=19, dry_run=True)
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    assert (
-        (state.get("execution") or {}).get("catalog_closure", {}).get("catalog_next_open")
-        is None
-    )
