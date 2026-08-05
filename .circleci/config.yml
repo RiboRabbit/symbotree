@@ -14,11 +14,6 @@ executors:
       CARGO_TERM_COLOR: always
       RUST_BACKTRACE: "1"
 
-  python-executor:
-    docker:
-      - image: cimg/python:3.12.11
-    resource_class: medium
-    working_directory: ~/project
 
   base-executor:
     docker:
@@ -75,20 +70,14 @@ jobs:
           command: cargo test --workspace
       - save-cargo-cache
 
-  python:
-    # Reuse cimg/base (already proven green via bootstrap).
+  # Named py-unit (not "python") to avoid any executor/tooling name clash.
+  py-unit:
     executor: base-executor
     steps:
       - checkout
       - run:
           name: Smoke
-          command: |
-            set -euxo pipefail
-            pwd
-            ls
-            python3 --version || true
-            which python3 || true
-            echo smoke-ok
+          command: echo smoke-ok
       - run:
           name: Install Python toolchain
           command: |
@@ -219,6 +208,6 @@ workflows:
   ci:
     jobs:
       - rust
-      - python
+      - py-unit
       - bootstrap
       - sast
