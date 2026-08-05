@@ -40,6 +40,10 @@ REQUIRED_WORKFLOWS: list[str] = [
     ".github/workflows/closed-loop-promote.yml",
 ]
 
+# Active product CI lives on CircleCI; GHA workflow files are retained as
+# structural markers / emergency manual dispatch only.
+CIRCLECI_CONFIG_REL = ".circleci/config.yml"
+
 
 def _cargo_available() -> bool:
     return cargo_available()
@@ -72,16 +76,24 @@ def check_gate_surface(root: Path) -> dict[str, Any]:
         if (root / ".github/workflows/ci.yml").is_file()
         else ""
     )
+    circle = (
+        (root / CIRCLECI_CONFIG_REL).read_text(encoding="utf-8")
+        if (root / CIRCLECI_CONFIG_REL).is_file()
+        else ""
+    )
+    ci_surface = f"{ci}\n{circle}"
     sast = (
         (root / ".github/workflows/sast-scan.yml").read_text(encoding="utf-8")
         if (root / ".github/workflows/sast-scan.yml").is_file()
         else ""
     )
+    sast_surface = f"{sast}\n{circle}"
     checks = {
-        "ci_fmt": "cargo fmt" in ci or "Format" in ci,
-        "ci_clippy": "clippy" in ci,
-        "ci_test": "cargo test" in ci,
-        "sast_workflow": "sast" in sast.lower() or "SARIF" in sast,
+        "ci_fmt": "cargo fmt" in ci_surface or "Format" in ci_surface,
+        "ci_clippy": "clippy" in ci_surface,
+        "ci_test": "cargo test" in ci_surface,
+        "sast_workflow": "sast" in sast_surface.lower() or "SARIF" in sast_surface,
+        "circleci_config": (root / CIRCLECI_CONFIG_REL).is_file(),
         "validate_script": script.is_file(),
         "dress_rehearsal_doc": not missing_docs,
         "closed_loop_workflow": (root / ".github/workflows/closed-loop-promote.yml").is_file(),

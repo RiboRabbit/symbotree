@@ -63,7 +63,8 @@ artifacts; they are grouped here by role and epic ID.
 | File | Epics | Content |
 |------|-------|---------|
 | `SETUP-000-monorepo-initialization-devx.docx` | `SETUP-000` | Dev Container, VS Code, IntelliJ, bpftime, Tree-sitter/SQLite bootstrap |
-| `CI-1000-github-actions-cicd.docx` | `CI-1000` | Matrix CI, Dev Container CI, SAST, release/GHCR |
+| `CI-1000-github-actions-cicd.docx` | `CI-1000` | Legacy GHA matrix (superseded for PR/push) |
+| `CIRCLECI-product-ci.md` | CircleCI | Active product CI (rust/python/bootstrap/sast) |
 | `CLI-1100-QA-1200-OBS-1300-operational-gap-tickets.docx` | `CLI-1100`, `QA-1200`, `OBS-1300` | CLI/RPC/MCP, pre-commit & benchmarks, observability glue |
 | `OVERSEER-1400-architecture-oversight.docx` | `OVERSEER-1400` | Architect/QA AI continuous compliance tickets |
 
@@ -168,7 +169,7 @@ artifacts; they are grouped here by role and epic ID.
 | `EPIC-000` | Master execution plan & roadmap | `01-master-plans/` |
 | `OVERSEER-1400` | Autonomous architecture oversight & QA | `02-foundation-devx/` |
 | `SETUP-000` | Monorepo initialization & DevX | `02-foundation-devx/` |
-| `CI-1000` | GitHub Actions CI/CD & security pipelines | `02-foundation-devx/` |
+| `CI-1000` | GitHub Actions CI/CD & security pipelines (PR/push CI moved to CircleCI) | `02-foundation-devx/` |
 | `QA-1200` | Local quality gates & benchmarks | `02-foundation-devx/` |
 | `CLI-1100` | Core agentic orchestrator & CLI | `02-foundation-devx/` |
 | `OBS-1300` | Structured observability | `02-foundation-devx/` |

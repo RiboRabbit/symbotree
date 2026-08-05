@@ -1,11 +1,13 @@
 # CI-1001: Polyglot matrix build with path filtering
+#
+# DISABLED for automatic GitHub Actions usage (billing). Active CI runs on
+# CircleCI — see `.circleci/config.yml`. This workflow file is retained so
+# structural gate checks (closed-loop / gate-evidence) still find fmt/clippy/test
+# markers. Manual `workflow_dispatch` remains available as an emergency fallback
+# only; prefer CircleCI.
 name: CI
 
 on:
-  pull_request:
-  push:
-    branches: [main]
-  # CIOPS: MCP `dispatch_workflow` / Actions "Run workflow" require this trigger.
   workflow_dispatch:
 
 concurrency:

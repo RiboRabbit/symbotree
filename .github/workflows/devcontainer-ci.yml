@@ -1,20 +1,10 @@
 # CI-1002: Dev Container CI action & multilayer caching
+#
+# DISABLED for automatic GitHub Actions usage. Product CI is CircleCI
+# (`.circleci/config.yml`). Manual dispatch only.
 name: Dev Container CI
 
 on:
-  pull_request:
-    paths:
-      - ".devcontainer/**"
-      - "scripts/bootstrap.sh"
-      - "scripts/smoke_compile.sh"
-      - ".github/workflows/devcontainer-ci.yml"
-  push:
-    branches: [main]
-    paths:
-      - ".devcontainer/**"
-      - "scripts/bootstrap.sh"
-      - "scripts/smoke_compile.sh"
-      - ".github/workflows/devcontainer-ci.yml"
   workflow_dispatch:
 
 concurrency:

@@ -1,0 +1,202 @@
+# Symbotree CI — CircleCI (replaces GitHub Actions PR/push CI).
+#
+# Connect the GitHub repo at https://app.circleci.com then push this branch.
+# Resource class / parallelism can be tuned in the CircleCI project settings.
+version: 2.1
+
+executors:
+  rust-executor:
+    docker:
+      - image: cimg/rust:1.85
+    resource_class: large
+    working_directory: ~/project
+    environment:
+      CARGO_TERM_COLOR: always
+      RUST_BACKTRACE: "1"
+
+  python-executor:
+    docker:
+      - image: cimg/python:3.12
+    resource_class: medium
+    working_directory: ~/project
+
+  base-executor:
+    docker:
+      - image: cimg/base:current
+    resource_class: small
+    working_directory: ~/project
+
+commands:
+  ensure-recent-rust:
+    description: Bump the image toolchain to current stable (repo needs ~1.85+)
+    steps:
+      - run:
+          name: rustup update stable
+          command: |
+            rustup update stable
+            rustup default stable
+            rustup component add rustfmt clippy
+            rustc --version
+            cargo --version
+
+  restore-cargo-cache:
+    steps:
+      - restore_cache:
+          keys:
+            - cargo-v2-{{ checksum "Cargo.lock" }}-{{ .Branch }}
+            - cargo-v2-{{ checksum "Cargo.lock" }}-
+            - cargo-v2-
+
+  save-cargo-cache:
+    steps:
+      - save_cache:
+          key: cargo-v2-{{ checksum "Cargo.lock" }}-{{ .Branch }}
+          paths:
+            - ~/.cargo/registry
+            - ~/.cargo/git
+            - target
+
+jobs:
+  rust:
+    executor: rust-executor
+    steps:
+      - checkout
+      - ensure-recent-rust
+      - restore-cargo-cache
+      - run:
+          name: Format
+          command: cargo fmt --all -- --check
+      - run:
+          name: Clippy
+          command: cargo clippy --workspace --all-targets -- -D warnings
+      - run:
+          name: Test
+          no_output_timeout: 20m
+          command: cargo test --workspace
+      - save-cargo-cache
+
+  python:
+    executor: python-executor
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - pip-v1-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
+            - pip-v1-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-
+            - pip-v1-
+      - run:
+          name: Install orchestrator
+          command: |
+            python -m pip install --upgrade pip
+            pip install -e "./python/symbotree_orchestrator[dev]"
+            pip install ruff
+      - save_cache:
+          key: pip-v1-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
+          paths:
+            - ~/.cache/pip
+      - run:
+          name: Ruff
+          command: ruff check python/symbotree_orchestrator
+      - run:
+          name: Pytest (unit)
+          # Unit gate from PR #103: live cargo/CLI tests are @pytest.mark.integration
+          # and covered by the Rust job. Keep PR CircleCI fast.
+          environment:
+            SYMBOTREE_SKIP_LIVE: "1"
+          command: |
+            export PYTHONPATH=python/symbotree_orchestrator
+            pytest -q -m "not integration" python/symbotree_orchestrator/tests
+
+  bootstrap:
+    executor: base-executor
+    steps:
+      - checkout
+      - run:
+          name: Bootstrap idempotency
+          command: |
+            bash scripts/bootstrap.sh
+            start=$(date +%s)
+            bash scripts/bootstrap.sh
+            end=$(date +%s)
+            echo "second_bootstrap_seconds=$((end-start))"
+
+  sast:
+    executor: rust-executor
+    steps:
+      - checkout
+      - ensure-recent-rust
+      - restore-cargo-cache
+      - run:
+          name: Build Symbotree CLI
+          command: cargo build -p symbotree-cli --release
+      - save-cargo-cache
+      - run:
+          name: Differential SAST on changed sources
+          command: |
+            set -euo pipefail
+            BASE="${CIRCLE_GIT_BASE_REVISION:-}"
+            HEAD="${CIRCLE_SHA1:-HEAD}"
+            if [[ -z "${BASE}" || "${BASE}" == "${HEAD}" ]]; then
+              if git rev-parse --verify origin/main >/dev/null 2>&1; then
+                BASE="$(git merge-base origin/main HEAD)"
+              else
+                echo "No base revision; skipping SAST file diff."
+                exit 0
+              fi
+            fi
+            mapfile -t FILES < <(
+              git diff --name-only --diff-filter=ACMR "${BASE}...${HEAD}" \
+                | grep -E '\.(c|cc|cpp|cxx|h|hpp|py|js|mjs|cjs|go|rs|java|kt|kts|sql)$' \
+                || true
+            )
+            if [[ ${#FILES[@]} -eq 0 ]]; then
+              echo "No supported source files changed; skipping SAST."
+              exit 0
+            fi
+            mkdir -p .symbotree/baseline
+            printf '%s\n' "${FILES[@]}" | tee /tmp/sast-files.txt
+            while IFS= read -r file; do
+              [[ -z "${file}" ]] && continue
+              mkdir -p ".symbotree/baseline/$(dirname "${file}")"
+              if git cat-file -e "${BASE}:${file}" 2>/dev/null; then
+                git show "${BASE}:${file}" > ".symbotree/baseline/${file}"
+              fi
+            done < /tmp/sast-files.txt
+            ./target/release/symbotree \
+              --format json \
+              --cache .symbotree/sast-cache.db \
+              scan \
+              --baseline-dir .symbotree/baseline \
+              --sarif .symbotree/sast-results.sarif \
+              "${FILES[@]}" | tee .symbotree/sast-report.json
+            BLOCKING=$(python3 - <<'PY'
+            import json, sys
+            report = json.load(open(".symbotree/sast-report.json"))
+            findings = report.get("findings") or []
+            blocking = [
+                f for f in findings
+                if not str(f.get("path", "")).startswith("samples/")
+            ]
+            print(len(blocking))
+            if blocking:
+                for f in blocking:
+                    print(
+                        f"{f.get('path')}:{f.get('start_row', 0)+1}:"
+                        f"{f.get('matched_name')}:{f.get('rule_id')}",
+                        file=sys.stderr,
+                    )
+            PY
+            )
+            if [[ "${BLOCKING}" != "0" ]]; then
+              echo "SAST reported ${BLOCKING} non-fixture finding(s); failing."
+              exit 1
+            fi
+
+workflows:
+  # Continuously run the gate suite on every commit / PR.
+  ci:
+    jobs:
+      - rust
+      - python
+      - bootstrap
+      - sast
