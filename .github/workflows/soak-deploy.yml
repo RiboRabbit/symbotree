@@ -2,7 +2,10 @@
 #
 # Deploys symbotree + symbotreed for a soak environment, reusing CI-1004
 # GHCR / package surfaces. Default soak window is 5 hours (300 minutes).
-# Override soak_minutes for a short CI smoke (e.g. 5–10 minutes).
+# Override soak_minutes for a short smoke (e.g. 5–10 minutes).
+#
+# Manual only — product PR/push CI is CircleCI. Do not re-add pull_request
+# triggers; private-repo Actions runners often fail to start (billing).
 #
 # Full 5-hour run:
 #   gh workflow run soak-deploy.yml -f soak_minutes=300
@@ -60,15 +63,6 @@ on:
         description: "Health probe interval in seconds"
         type: number
         default: 5
-  # Path-filtered PR smoke keeps CI unattended and short.
-  pull_request:
-    paths:
-      - ".github/workflows/soak-deploy.yml"
-      - "scripts/soak_runtime.sh"
-      - "scripts/validate_soak_pipeline.sh"
-      - "Dockerfile"
-      - "crates/symbotree-daemon/**"
-      - "crates/symbotree-cli/**"
 
 concurrency:
   group: soak-deploy-${{ github.workflow }}-${{ github.ref }}
@@ -96,22 +90,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
-            MINUTES=5
-            INJECT=true
-            PROBE=5
-            IMAGE_REF=""
-          elif [[ "${{ github.event_name }}" == "workflow_call" ]]; then
-            MINUTES="${{ inputs.soak_minutes }}"
-            INJECT="${{ inputs.inject_crash }}"
-            PROBE="${{ inputs.probe_interval_seconds }}"
-            IMAGE_REF="${{ inputs.image_ref }}"
-          else
-            MINUTES="${{ inputs.soak_minutes }}"
-            INJECT="${{ inputs.inject_crash }}"
-            PROBE="${{ inputs.probe_interval_seconds }}"
-            IMAGE_REF="${{ inputs.image_ref }}"
-          fi
+          # workflow_dispatch and workflow_call both expose `inputs.*`.
+          MINUTES="${{ inputs.soak_minutes }}"
+          INJECT="${{ inputs.inject_crash }}"
+          PROBE="${{ inputs.probe_interval_seconds }}"
+          IMAGE_REF="${{ inputs.image_ref }}"
           # Guard empty / non-numeric defaults from some call sites.
           MINUTES="${MINUTES:-300}"
           PROBE="${PROBE:-30}"
