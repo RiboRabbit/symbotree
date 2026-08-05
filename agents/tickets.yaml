@@ -4017,18 +4017,25 @@ phases:
         title: MCP-attested live probes on tinf
         epic: TINF-3100
         priority: 105
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/12-livebpf/TINF-3100-live-bpftime-on-tinf.md,
             docs/project-files/12-livebpf/TINF-3103-mcp-live-probe-attestation.md,
             docs/project-files/12-livebpf/TINF-3103-tinf-evidence.json,
+            docs/project-files/09-tinf/n1.yml,
             agents/tickets.yaml,
           ]
         notes: >
-          OPEN — Measure list_probe_targets / attach_bpftime_probes on live tinf
-          with live=true bpftime_available=true. Redacted evidence JSON.
-          Inverse of MCPOPS-3004 unavailable attestation.
+          Implemented TINF-3103. Measured live=true / bpftime_available=true on
+          symbotree-private-plane (list_probe_targets, attach_bpftime_probes 2
+          selective probes on samples/bpftime/victim, list_telemetry_events,
+          detach). n1.yml pre-Tailscale localhost MCP attest + artifact;
+          infra apply https://github.com/RiboRabbit/tinf/commit/24d863015fc5addce3b9c3c6c266b737c1b9b997
+          (SHA 24d863015fc5addce3b9c3c6c266b737c1b9b997); GHA run
+          https://github.com/RiboRabbit/tinf/actions/runs/31043216528.
+          Evidence: docs/project-files/12-livebpf/TINF-3103-tinf-evidence.json.
+          Next: TINF-3104 catalog gate.
         depends_on: [TINF-3102, MCPOPS-3004]
       - id: TINF-3104
         title: Catalog and LangGraph live-bpftime evidence gate

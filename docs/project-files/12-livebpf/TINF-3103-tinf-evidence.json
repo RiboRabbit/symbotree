@@ -1,0 +1,80 @@
+{
+  "ticket": "TINF-3103",
+  "plane": "tinf",
+  "mcp_server": "symbotree-private-plane",
+  "ok": true,
+  "attested_at": "2026-08-05T20:56:00Z",
+  "notes": [
+    "Desktop/Cloud MCP measured live=true after TINF-3101/3102 host install + PATH wiring",
+    "Also attested on tinf GHA runner via pre-Tailscale localhost MCP (run 31043216528 artifact)",
+    "Inverse of MCPOPS-3004 unavailable contract",
+    "backend remains userspace_engine while bpftime CLI is present (detail: probe plane live)",
+    "public autonomy-edge allowlist unchanged"
+  ],
+  "tinf_measured": {
+    "list_probe_targets": {
+      "ok": true,
+      "live": true,
+      "unavailable": false,
+      "bpftime_available": true,
+      "backend": "userspace_engine",
+      "detail": "bpftime CLI available; probe plane live",
+      "target_count": 2,
+      "path": "samples/bpftime/victim.c",
+      "session": {
+        "bpftime_available": true,
+        "backend": "userspace_engine",
+        "live": true,
+        "unavailable": false,
+        "attachment_count": 0,
+        "ip_map_size": 0
+      }
+    },
+    "attach_bpftime_probes": {
+      "ok": true,
+      "live": true,
+      "unavailable": false,
+      "bpftime_available": true,
+      "backend": "userspace_engine",
+      "attachment_count": 2,
+      "ip_map_size": 2,
+      "rootless": true,
+      "full_binary_avoided": true,
+      "symbols": ["malloc", "free"]
+    },
+    "list_telemetry_events": {
+      "ok": true,
+      "live": true,
+      "unavailable": false,
+      "bpftime_available": true,
+      "drained": 0
+    },
+    "detach_bpftime_probes": {
+      "ok": true
+    }
+  },
+  "gha_runner_attestation": {
+    "run_id": 31043216528,
+    "run_url": "https://github.com/RiboRabbit/tinf/actions/runs/31043216528",
+    "infra_commit": "24d863015fc5addce3b9c3c6c266b737c1b9b997",
+    "mode": "pre_tailscale_localhost_mcp",
+    "artifact": "tinf-3103-tinf-evidence",
+    "ok": true,
+    "live": true,
+    "bpftime_available": true,
+    "attach_ok": true
+  },
+  "contract": {
+    "when_bpftime_available_true": {
+      "live": true,
+      "unavailable": false,
+      "bpftime_available": true,
+      "detail_contains": "live"
+    },
+    "source": [
+      "docs/project-files/09-tinf/n1.yml",
+      "crates/symbotree-daemon/src/platform.rs",
+      "crates/symbotree-instrument/src/session.rs"
+    ]
+  }
+}
