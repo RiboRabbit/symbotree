@@ -8,6 +8,8 @@
 #   gh workflow run closed-loop-promote.yml -f skip_soak=true
 name: Closed-Loop Promote
 
+# Automatic PR trigger removed — product CI is CircleCI. Manual / reusable
+# dispatch only (avoids GitHub Actions minutes on every daemon PR).
 on:
   workflow_dispatch:
     inputs:
@@ -21,15 +23,6 @@ on:
         description: "Skip the short soak smoke"
         type: boolean
         default: true
-  pull_request:
-    paths:
-      - ".github/workflows/closed-loop-promote.yml"
-      - "scripts/validate_closed_loop_pipeline.sh"
-      - "crates/symbotree-bootstrap/src/closed_loop.rs"
-      - "crates/symbotree-cli/src/main.rs"
-      - "crates/symbotree-daemon/**"
-      - "python/symbotree_orchestrator/symbotree_orchestrator/closed_loop.py"
-      - "docs/project-files/05-autonomy-ops/closed-loop-promote.md"
 
 concurrency:
   group: closed-loop-promote-${{ github.workflow }}-${{ github.ref }}

@@ -36,6 +36,7 @@ ALLOWLIST_REL = "crates/symbotree-daemon/src/allowlist.rs"
 ENTRYPOINT_REL = "scripts/cloud_run_entrypoint.sh"
 CI_YML_REL = ".github/workflows/ci.yml"
 SAST_YML_REL = ".github/workflows/sast-scan.yml"
+CIRCLECI_CONFIG_REL = ".circleci/config.yml"
 CLOSED_LOOP_DOC_REL = "docs/project-files/05-autonomy-ops/closed-loop-promote.md"
 SANDBOX_DIR = ".symbotree/closed-loop-sandbox"
 OVERSEER_HOOK = ".symbotree/closed-loop-sandbox/overseer/compliance-hook.json"
@@ -141,6 +142,7 @@ def check_ci_overseer_contracts(root: Path) -> dict[str, Any]:
     closed_loop = root / CLOSED_LOOP_REL
     ci = root / CI_YML_REL
     sast = root / SAST_YML_REL
+    circle = root / CIRCLECI_CONFIG_REL
     cl_doc = root / CLOSED_LOOP_DOC_REL
     required = {
         "manifest_exists": manifest.is_file(),
@@ -151,9 +153,9 @@ def check_ci_overseer_contracts(root: Path) -> dict[str, Any]:
         "manifest_rollback": False,
         "manifest_main_untouched": False,
         "manifest_edge": False,
-        "ci_yml_exists": ci.is_file(),
+        "ci_yml_exists": ci.is_file() or circle.is_file(),
         "ci_fmt_clippy_test": False,
-        "sast_yml_exists": sast.is_file(),
+        "sast_yml_exists": sast.is_file() or circle.is_file(),
         "sast_marker": False,
         "closed_loop_exists": closed_loop.is_file(),
         "closed_loop_required_gates": False,
@@ -202,15 +204,23 @@ def check_ci_overseer_contracts(root: Path) -> dict[str, Any]:
             if pattern.search(text):
                 secret_hits.append(f"{MANIFEST_REL_PATH}:{name}")
         required["secret_hygiene"] = not secret_hits
+    ct = ""
     if ci.is_file():
-        ct = ci.read_text(encoding="utf-8")
+        ct += ci.read_text(encoding="utf-8")
+    if circle.is_file():
+        ct += "\n" + circle.read_text(encoding="utf-8")
+    if ct:
         required["ci_fmt_clippy_test"] = (
             ("cargo fmt" in ct or "Format" in ct)
             and "clippy" in ct
             and "cargo test" in ct
         )
+    st = ""
     if sast.is_file():
-        st = sast.read_text(encoding="utf-8")
+        st += sast.read_text(encoding="utf-8")
+    if circle.is_file():
+        st += "\n" + circle.read_text(encoding="utf-8")
+    if st:
         required["sast_marker"] = (
             "sast" in st.lower() or "SAST" in st or "SARIF" in st
         )

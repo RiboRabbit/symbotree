@@ -1,8 +1,11 @@
 # CI-1003: Incremental AST Differential Scan & SAST Pipeline
+#
+# DISABLED for automatic GitHub Actions usage. SAST runs on CircleCI
+# (`.circleci/config.yml` job `sast`). File retained for structural gate checks.
 name: SAST Scan
 
 on:
-  pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: sast-${{ github.workflow }}-${{ github.ref }}

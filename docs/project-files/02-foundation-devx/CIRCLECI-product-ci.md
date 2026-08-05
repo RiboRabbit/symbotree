@@ -1,0 +1,57 @@
+# CircleCI product CI
+
+**Status:** Active — replaces GitHub Actions for PR / push CI  
+**Config:** [`.circleci/config.yml`](../../../.circleci/config.yml)
+
+## Why
+
+Private-repo GitHub Actions hit a spending / billing limit (`runner_id=0`,
+jobs never start). Product CI therefore runs on **CircleCI**. GitHub workflow
+files under `.github/workflows/` stay in-tree for structural gate checks and
+emergency `workflow_dispatch`, but **automatic PR/push triggers are off**.
+
+## Jobs
+
+| Job | What it runs |
+|---|---|
+| `rust` | `cargo fmt --check`, `clippy -D warnings`, `cargo test --workspace` |
+| `python` | `ruff check`, `pytest` (live cargo paths skip without a toolchain) |
+| `bootstrap` | `scripts/bootstrap.sh` twice (idempotency) |
+| `sast` | Release CLI build + differential SAST on changed sources |
+
+## Connect the repo (one-time)
+
+1. Sign in at [https://app.circleci.com](https://app.circleci.com) with the
+   GitHub account that owns `RiboRabbit/symbotree`.
+2. **Projects → Set Up Project** → select `symbotree` → use the existing
+   `.circleci/config.yml` (fastest: “main” or this PR branch).
+3. Grant CircleCI the GitHub Checks permission so PR status appears on the PR.
+4. Optional: set a resource-class plan / credit limit under Organization Settings
+   → Plan so rust/large jobs are covered.
+
+After that, every push and PR on a branch with `.circleci/config.yml` triggers
+the `ci` workflow.
+
+## What still uses GitHub Actions
+
+| Workflow | Trigger left | Reason |
+|---|---|---|
+| `release.yml` | tags + manual | GHCR / GitHub Release publish |
+| `soak-deploy.yml` | manual | Long soak / GHCR deploy |
+| `ci.yml` / `sast-scan.yml` / `devcontainer-ci.yml` / `closed-loop-promote.yml` | manual only | Emergency fallback; do not use for day-to-day CI |
+
+To stop **all** GitHub Actions minutes (including releases), disable Actions in
+the repo settings or delete those remaining workflows after a CircleCI release
+path exists.
+
+## Local parity
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+pip install -e "./python/symbotree_orchestrator[dev]"
+ruff check python/symbotree_orchestrator
+PYTHONPATH=python/symbotree_orchestrator pytest -q python/symbotree_orchestrator/tests
+bash scripts/bootstrap.sh && bash scripts/bootstrap.sh
+```
