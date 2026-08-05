@@ -72,7 +72,7 @@ debugging a new red job with no token available.
 | Workflow | Trigger left | Reason |
 |---|---|---|
 | `release.yml` | tags + manual | GHCR / GitHub Release publish |
-| `soak-deploy.yml` | manual | Long soak / GHCR deploy |
+| `soak-deploy.yml` | manual / `workflow_call` only (no PR) | Long soak / GHCR deploy |
 | `ci.yml` / `sast-scan.yml` / `devcontainer-ci.yml` / `closed-loop-promote.yml` | manual only | Emergency fallback; do not use for day-to-day CI |
 
 To stop **all** GitHub Actions minutes (including releases), disable Actions in
