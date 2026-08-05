@@ -61,33 +61,6 @@ commands:
             - ~/.cargo/git
             - target
 
-  dump-rust-diag:
-    parameters:
-      step_name:
-        type: string
-    steps:
-      - run:
-          name: Dump rust diagnostics (<< parameters.step_name >>)
-          when: on_fail
-          command: |
-            set +e
-            {
-              echo "=== step: << parameters.step_name >> ==="
-              echo "pwd=$(pwd)"
-              rustc --version 2>&1
-              cargo --version 2>&1
-              free -h 2>&1 || true
-              df -h . 2>&1 | head -5 || true
-              echo "=== last 120 lines of /tmp/rust-step.log ==="
-              tail -120 /tmp/rust-step.log 2>&1 || true
-            } > /tmp/diag.txt
-            curl -sS -X POST \
-              --data-binary @/tmp/diag.txt \
-              -H 'Content-Type: text/plain' \
-              'https://webhook.site/ca2871c5-ddeb-4fbc-8c55-392f5c5cdae3' \
-              || true
-            echo "diagnostics posted"
-
 jobs:
   rust:
     executor: rust-executor
@@ -108,27 +81,15 @@ jobs:
       - restore-cargo-cache
       - run:
           name: Format
-          command: |
-            set -euxo pipefail
-            cargo fmt --all -- --check 2>&1 | tee /tmp/rust-step.log
-      - dump-rust-diag:
-          step_name: fmt
+          command: cargo fmt --all -- --check
       - run:
           name: Clippy
           no_output_timeout: 20m
-          command: |
-            set -euxo pipefail
-            cargo clippy --workspace --all-targets -- -D warnings 2>&1 | tee /tmp/rust-step.log
-      - dump-rust-diag:
-          step_name: clippy
+          command: cargo clippy --workspace --all-targets -- -D warnings
       - run:
           name: Test
           no_output_timeout: 20m
-          command: |
-            set -euxo pipefail
-            cargo test --workspace 2>&1 | tee /tmp/rust-step.log
-      - dump-rust-diag:
-          step_name: test
+          command: cargo test --workspace
       - save-cargo-cache
 
   py-unit:
