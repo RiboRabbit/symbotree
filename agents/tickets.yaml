@@ -3878,17 +3878,26 @@ phases:
         title: Closed-loop dry_run to promote status
         epic: MCPOPS-3000
         priority: 100
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/11-mcpops/MCPOPS-3000-mcp-native-find-heal-verify.md,
-            crates/symbotree-bootstrap/src/closed_loop.rs,
-            crates/symbotree-daemon/src/platform.rs,
+            docs/project-files/11-mcpops/MCPOPS-3003-closed-loop-dry-run-tinf.md,
+            docs/project-files/11-mcpops/MCPOPS-3003-tinf-evidence.json,
+            docs/project-files/README.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/mcpops_validate.py,
+            python/symbotree_orchestrator/tests/test_mcpops_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          On tinf: exercise run_closed_loop dry_run against ingested heal items;
-          produce durable list_promote_status artifact. No public allowlist widen.
-          No cinf / run_local_ci dependency.
+          Implemented on tinf: ingest_heal_queue (samples+inject_bug) →
+          run_closed_loop dry_run (persist_status) → list_promote_status
+          mode=dry-run main_untouched=true. Evidence:
+          docs/project-files/11-mcpops/MCPOPS-3003-tinf-evidence.json.
+          No public allowlist widen. No cinf / run_local_ci dependency.
         depends_on: [TINF-2501]
       - id: MCPOPS-3004
         title: Probe and telemetry honesty on tinf

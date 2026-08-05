@@ -1,0 +1,71 @@
+{
+  "ticket": "MCPOPS-3003",
+  "plane": "tinf",
+  "mcp_server": "symbotree-private-plane",
+  "ok": true,
+  "attested_at": "2026-08-05T18:39:00Z",
+  "root": ".",
+  "notes": [
+    "tinf workdir is /home/runner/work/tinf/tinf/work/ (relative root=.)",
+    "no cinf / run_local_ci dependency",
+    "public autonomy-edge allowlist unchanged",
+    "paths redacted to host-relative .symbotree/…"
+  ],
+  "ingest_heal_queue": {
+    "ok": true,
+    "args": {
+      "root": ".",
+      "ingest_samples": true,
+      "inject_bug": true,
+      "persist": true
+    },
+    "item_count": 9
+  },
+  "list_heal_queue": {
+    "ok": true,
+    "item_count": 9,
+    "queue_path": "./.symbotree/heal-queue.json",
+    "known_bug_id": "heal-b53af252e8e592d6",
+    "known_bug_status": "healed_shadow"
+  },
+  "run_closed_loop": {
+    "ok": true,
+    "args": {
+      "root": ".",
+      "demo": true,
+      "dry_run": true,
+      "apply": false,
+      "persist_status": true
+    },
+    "mode": "dry-run",
+    "main_untouched": true,
+    "force_push_main": false,
+    "rolled_back": false,
+    "branch": "autonomy/heal-heal-b53af252e8e592d6",
+    "stages": [
+      {"name": "analyze", "ok": true},
+      {"name": "queue", "ok": true},
+      {"name": "heal", "ok": true},
+      {"name": "verify", "ok": true},
+      {"name": "promote", "ok": true}
+    ],
+    "heal_summary": {
+      "item_count": 9,
+      "healed": 2,
+      "optimized": 1,
+      "durable_main_untouched": true,
+      "shadow_only": true
+    },
+    "status_path": ".symbotree/promote-status.json",
+    "plan_path": ".symbotree/closed-loop-sandbox/plan.json"
+  },
+  "list_promote_status": {
+    "ok": true,
+    "mode": "dry-run",
+    "main_untouched": true,
+    "force_push_main": false,
+    "rolled_back": false,
+    "branch": "autonomy/heal-heal-b53af252e8e592d6",
+    "ticket": "AUTONOMY-1506"
+  }
+}
