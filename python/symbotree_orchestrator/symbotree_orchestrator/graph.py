@@ -60,6 +60,7 @@ from symbotree_orchestrator.intent_route import (
 )
 from symbotree_orchestrator.leak_audit import SECRET_FIXTURE_FILES, audit_files_concurrently
 from symbotree_orchestrator.live_dress_rehearsal import verify_live_dress_rehearsal
+from symbotree_orchestrator.livebpf_validate import LIVEBPF_TICKETS, verify_livebpf
 from symbotree_orchestrator.local_ci_validate import LOCAL_CI_TICKETS, verify_local_ci
 from symbotree_orchestrator.mcp_gap_bridge import verify_mcp_gap_bridge
 from symbotree_orchestrator.mcpops_validate import MCPOPS_TICKETS, verify_mcpops
@@ -1986,6 +1987,36 @@ async def mcpops_validate_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def livebpf_validate_node(state: OrchestratorState) -> dict[str, Any]:
+    """TINF-3100 live-bpftime evidence chunks (noop for other tickets)."""
+    selected = state.get("selected")
+    if not selected or selected["id"] not in LIVEBPF_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped livebpf verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_livebpf(root, ticket_id=selected["id"])
+    execution = dict(state.get("execution") or {})
+    execution["livebpf"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Livebpf {selected['id']} across {result.get('chunk_count')} "
+                f"chunks: ok={result.get('ok')}"
+            )
+        ],
+    }
+
+
 async def architect_inventory_node(state: OrchestratorState) -> dict[str, Any]:
     """Fan AUTONOMY-1503 architect capability inventory asynchronously.
 
@@ -2823,6 +2854,7 @@ def build_orchestrator_graph():
     graph.add_node("session_accounting_validate", session_accounting_validate_node)
     graph.add_node("local_ci_validate", local_ci_validate_node)
     graph.add_node("mcpops_validate", mcpops_validate_node)
+    graph.add_node("livebpf_validate", livebpf_validate_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2894,7 +2926,8 @@ def build_orchestrator_graph():
     graph.add_edge("pack_context_validate", "session_accounting_validate")
     graph.add_edge("session_accounting_validate", "local_ci_validate")
     graph.add_edge("local_ci_validate", "mcpops_validate")
-    graph.add_edge("mcpops_validate", "verify_ticket")
+    graph.add_edge("mcpops_validate", "livebpf_validate")
+    graph.add_edge("livebpf_validate", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2961,6 +2994,8 @@ def run_orchestrator(
     `gate_evidence_promote`, SELFOPT-1705; `rc3_cut`, SELFOPT-1706;
     `pack_context_validate`, CTXPACK-1801/1803/1901/2001/2003;
     `session_accounting_validate`, CTXPACK-1802/1902/2002;
+    `local_ci_validate`, CIOPS retirement; `mcpops_validate`, MCPOPS-3000;
+    `livebpf_validate`, TINF-3100;
     `catalog_closure`, EPIC-000 empty-catalog
     regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the

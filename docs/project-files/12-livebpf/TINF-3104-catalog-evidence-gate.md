@@ -1,7 +1,7 @@
 # TINF-3104 | Catalog and LangGraph live-bpftime evidence gate
 
 **Type:** Validation / epic close  
-**Status:** Pending  
+**Status:** Implemented  
 **Epic:** TINF-3100  
 **Depends on:** TINF-3101, TINF-3102, TINF-3103  
 **Owner role:** Principal Architect  
@@ -23,7 +23,9 @@ Phase 19 / MCPOPS-3000 stays closed: its epic gate must continue to assert
 MCPOPS ticket statuses and `catalog.next_open(19) is None` — **not** a global
 empty catalog (successor epics are allowed).
 
-## 2. Evidence gate (planned chunks)
+## 2. Evidence gate (LangGraph)
+
+`verify_livebpf(..., ticket_id="TINF-3104")` runs:
 
 | Chunk | Proves |
 |-------|--------|
@@ -32,9 +34,12 @@ empty catalog (successor epics are allowed).
 | `live_probe_attested` | TINF-3103 evidence: `live=true`, `bpftime_available=true` |
 | `epic_closed` | TINF-3101..3104 done; `catalog.next_open(20)` is None |
 
+Module: `python/symbotree_orchestrator/symbotree_orchestrator/livebpf_validate.py`  
+Graph node: `livebpf_validate` (after `mcpops_validate`).
+
 Upstream evidence: [`TINF-3103-tinf-evidence.json`](./TINF-3103-tinf-evidence.json)
 
-## 3. Catalog outcome (target)
+## 3. Catalog outcome
 
 | ID | Status |
 |----|--------|
@@ -54,6 +59,6 @@ point at a later epic when one opens.
 
 ## 5. Definition of Done
 
-- [ ] LangGraph chunks cover bootstrap + env + live attestation + epic close
-- [ ] Epic TINF-3100 marked Complete
-- [ ] Catalog `next_open(20)` is None
+- [x] LangGraph chunks cover bootstrap + env + live attestation + epic close
+- [x] Epic TINF-3100 marked Complete
+- [x] Catalog `next_open(20)` is None

@@ -1,7 +1,7 @@
 # TINF-3100 | Live bpftime on tinf
 
 **Type:** Epic  
-**Status:** Open  
+**Status:** Complete  
 **Depends on:** TINF-2501 (session host), SETUP-004 (bootstrap scripts),
 INSTRUMENT-601 (probe engine), MCPOPS-3004 (honesty contract when unavailable)  
 **Owner role:** Principal Architect  
@@ -61,7 +61,7 @@ Do **not** claim live probes on public Cloud Run.
 | **TINF-3101** | implemented | Host deps + bpftime bootstrap in `n1.yml` |
 | **TINF-3102** | implemented | Daemon env (`PATH`, `SYMBOTREE_BPFTIME_HOME`) + boot smoke |
 | **TINF-3103** | implemented | MCP-attested live probes on tinf (evidence JSON) |
-| **TINF-3104** | pending | Catalog + LangGraph evidence gate / epic close |
+| **TINF-3104** | implemented | Catalog + LangGraph evidence gate / epic close |
 
 ## 5. Architecture notes
 

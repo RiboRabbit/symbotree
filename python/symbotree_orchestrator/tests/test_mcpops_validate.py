@@ -78,11 +78,9 @@ def test_mcpops_3005_closes_epic():
     assert closed["statuses"]["MCPOPS-3003"] == "implemented"
     assert closed["statuses"]["MCPOPS-3004"] == "implemented"
     assert closed["statuses"]["MCPOPS-3005"] == "implemented"
-    # Global next_open may be the successor epic (TINF-3100); phase 19 stays closed.
-    assert closed["catalog_next_open"] in (
-        None,
-        "TINF-3101",
-        "TINF-3102",
-        "TINF-3103",
-        "TINF-3104",
+    # Phase 19 stays closed; global next_open is None once TINF-3100 is closed
+    # (or may briefly name a later epic if one opens).
+    assert closed["catalog_next_open"] in (None,) or (
+        closed["catalog_next_open"] is not None
+        and not str(closed["catalog_next_open"]).startswith("MCPOPS-")
     )
