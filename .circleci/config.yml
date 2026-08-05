@@ -3,9 +3,8 @@
 # Connect the GitHub repo at https://app.circleci.com then push this branch.
 # Resource class / parallelism can be tuned in the CircleCI project settings.
 #
-# Concurrency: keep at most TWO Docker jobs running. Free/low CircleCI plans
-# abort excess parallel jobs with an opaque "tests failed" status and no logs
-# (observed when rust+sast+bootstrap+py ran together).
+# Concurrency: run ONE Docker job at a time. Low CircleCI plans abort excess
+# parallel jobs with an opaque "tests failed" status and no step logs.
 version: 2.1
 
 executors:
@@ -17,6 +16,12 @@ executors:
     environment:
       CARGO_TERM_COLOR: always
       RUST_BACKTRACE: "1"
+
+  python-executor:
+    docker:
+      - image: cimg/python:3.12.11
+    resource_class: medium
+    working_directory: ~/project
 
   base-executor:
     docker:
@@ -73,37 +78,34 @@ jobs:
           command: cargo test --workspace
       - save-cargo-cache
 
-  # Named py-unit (not "python") to avoid any executor/tooling name clash.
   py-unit:
-    executor: base-executor
+    executor: python-executor
     steps:
       - checkout
       - run:
-          name: Install Python toolchain
+          name: Create venv
           command: |
             set -euxo pipefail
-            sudo apt-get update
-            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-pip python3-venv
-            python3 --version
-            python3 -m venv ~/venv
+            python --version
+            python -m venv ~/venv
             # shellcheck source=/dev/null
             source ~/venv/bin/activate
             python -m pip install --upgrade pip
       - restore_cache:
           keys:
-            - pip-v5-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
-            - pip-v5-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-
-            - pip-v5-
+            - pip-v6-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
+            - pip-v6-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-
+            - pip-v6-
       - run:
           name: Install orchestrator
           command: |
             set -euxo pipefail
             # shellcheck source=/dev/null
             source ~/venv/bin/activate
-            python -m pip install -e 'python/symbotree_orchestrator[dev]'
+            python -m pip install -e "./python/symbotree_orchestrator[dev]"
             python -c 'import symbotree_orchestrator, ruff, pytest; print("imports-ok")'
       - save_cache:
-          key: pip-v5-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
+          key: pip-v6-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
           paths:
             - ~/.cache/pip
       - run:
@@ -213,17 +215,16 @@ jobs:
             fi
 
 workflows:
-  # Continuously run the gate suite on every commit / PR.
-  # Wave schedule keeps peak Docker concurrency at 2:
-  #   wave1: bootstrap + rust
-  #   wave2: py-unit (after bootstrap) + sast (after rust)
+  # Fully serial so peak Docker concurrency is 1 on constrained plans.
   ci:
     jobs:
       - bootstrap
-      - rust
       - py-unit:
           requires:
             - bootstrap
+      - rust:
+          requires:
+            - py-unit
       - sast:
           requires:
             - rust

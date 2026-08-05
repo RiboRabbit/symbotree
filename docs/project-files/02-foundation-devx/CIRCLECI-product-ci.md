@@ -21,9 +21,10 @@ emergency `workflow_dispatch`, but **automatic PR/push triggers are off**.
 
 ### Concurrency
 
-Peak Docker concurrency is capped at **2** (wave 1: `bootstrap` + `rust`;
-wave 2: `py-unit` after bootstrap, `sast` after rust). Low CircleCI plans
-abort excess parallel containers with an opaque failure and no step logs.
+Jobs run **fully serially** (`bootstrap` → `py-unit` → `rust` → `sast`)
+so peak Docker concurrency is **1**. Low CircleCI plans abort excess parallel
+containers with an opaque failure and no step logs (observed whenever a second
+job overlapped a long `rust` run).
 
 ## Connect the repo (one-time)
 
