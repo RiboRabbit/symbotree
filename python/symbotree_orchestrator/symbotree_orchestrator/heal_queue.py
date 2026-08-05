@@ -14,13 +14,13 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 import tempfile
 from pathlib import Path
 from typing import Any
 
 from symbotree_orchestrator.parser_pool import locate_symbotree_binary
 from symbotree_orchestrator.rpc_daemon import locate_symbotreed_binary
+from symbotree_orchestrator.toolchain import cargo_available
 
 HEAL_QUEUE_CHUNKS: list[str] = [
     "inject_bug_fixture",
@@ -41,7 +41,7 @@ REQUIRED_SAMPLE_FILES: list[str] = [
 
 
 def _cargo_available() -> bool:
-    return shutil.which("cargo") is not None
+    return cargo_available()
 
 
 def _symbotree_cmd(root: Path) -> list[str] | None:

@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
+
 from symbotree_orchestrator import cli_framework
 from symbotree_orchestrator.catalog import repo_root_from
 from symbotree_orchestrator.cli_framework import (
@@ -20,7 +22,7 @@ from symbotree_orchestrator.graph import cli_framework_node
 def test_verify_cli_framework_skips_without_binary(monkeypatch):
     monkeypatch.setattr(cli_framework, "locate_symbotree_binary", lambda _root: None)
     monkeypatch.setattr(cli_framework, "_prefer_release_binary", lambda _root: None)
-    monkeypatch.setattr(cli_framework.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(cli_framework, "cargo_available", lambda: False)
     result = asyncio.run(verify_cli_framework(Path(".")))
     assert result["skipped"] is True
 
@@ -55,6 +57,7 @@ def test_cli_framework_node_noop_for_other_tickets():
     assert result == {}
 
 
+@pytest.mark.integration
 def test_cli_framework_live_help_and_parse_latency():
     root = repo_root_from(Path(__file__))
     help_r = asyncio.run(dispatch_cli_help(root))

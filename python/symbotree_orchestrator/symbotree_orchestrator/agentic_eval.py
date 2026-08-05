@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 from pathlib import Path
 from typing import Any
+
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: Relative path to the QA-1202 scenario manifest.
 SCENARIO_MANIFEST = "tests/benchmarks/scenarios/manifest.json"
@@ -27,10 +28,8 @@ EVAL_CHUNKS: list[str] = [
     "syntax_gate",
 ]
 
-
 def _cargo_available() -> bool:
-    return shutil.which("cargo") is not None
-
+    return cargo_available()
 
 async def _run_cmd(
     root: Path,
@@ -62,7 +61,6 @@ async def _run_cmd(
         "stdout": stdout.decode("utf-8", "replace"),
         "stderr": stderr.decode("utf-8", "replace")[-6000:],
     }
-
 
 async def dispatch_manifest_check(root: Path) -> dict[str, Any]:
     """Validate the on-disk scenario catalog without spawning cargo."""
@@ -98,7 +96,6 @@ async def dispatch_manifest_check(root: Path) -> dict[str, Any]:
         "categories": sorted(categories),
     }
 
-
 async def dispatch_bench_suite(root: Path, *, timeout_s: float = 600.0) -> dict[str, Any]:
     """Await `cargo test --bench agentic_eval` (QA-1202 DoD entrypoint)."""
     if not _cargo_available():
@@ -130,7 +127,6 @@ async def dispatch_bench_suite(root: Path, *, timeout_s: float = 600.0) -> dict[
     )
     return result
 
-
 async def dispatch_syntax_gate(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Re-check the written Markdown report for the 0% syntax-error DoD gate."""
     report = root / "target" / "qa-1202-agentic-eval-report.md"
@@ -157,7 +153,6 @@ async def dispatch_syntax_gate(root: Path, *, timeout_s: float = 300.0) -> dict[
         "syntax_error_rate_zero": zero,
         "pass_at_1_perfect": pass_rate,
     }
-
 
 async def verify_agentic_eval(
     root: Path,

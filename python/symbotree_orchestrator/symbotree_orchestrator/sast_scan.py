@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from symbotree_orchestrator.parser_pool import locate_symbotree_binary
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: Relative fixture path used for the deliberate unsafe string-execution PR.
 UNSAFE_EXEC_FIXTURE = "samples/sast/unsafe_exec.c"
@@ -26,7 +27,7 @@ SAST_SCAN_CHUNKS: list[str] = [
 
 
 def _cargo_available() -> bool:
-    return shutil.which("cargo") is not None
+    return cargo_available()
 
 
 async def _run_cmd(

@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
+
 from symbotree_orchestrator import constrained_decode
 from symbotree_orchestrator.constrained_decode import (
     CONSTRAINED_FIXTURE_FILES,
@@ -27,7 +29,7 @@ def test_dispatch_constrained_decode_empty():
 
 def test_dispatch_constrained_decode_skips_without_binary(monkeypatch):
     monkeypatch.setattr(constrained_decode, "locate_symbotree_binary", lambda _root: None)
-    monkeypatch.setattr(constrained_decode.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(constrained_decode, "cargo_available", lambda: False)
     result = asyncio.run(dispatch_constrained_decode(Path("."), CONSTRAINED_FIXTURE_FILES))
     assert result["skipped"] is True
     assert result["ok"] is False
@@ -54,6 +56,7 @@ def test_constrained_decode_concurrently_aggregates(monkeypatch):
     assert result["schema_compliant_intents"] >= 2
 
 
+@pytest.mark.integration
 def test_dispatch_constrained_decode_high_temperature():
     root = Path(__file__).resolve().parents[3]
     result = asyncio.run(

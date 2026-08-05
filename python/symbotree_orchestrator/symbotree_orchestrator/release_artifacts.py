@@ -11,9 +11,10 @@ from __future__ import annotations
 import asyncio
 import os
 import re
-import shutil
 from pathlib import Path
 from typing import Any
+
+from symbotree_orchestrator.toolchain import cargo_available
 
 RELEASE_ARTIFACTS_CHUNKS: list[str] = [
     "workflow_schema",
@@ -25,10 +26,8 @@ RELEASE_ARTIFACTS_CHUNKS: list[str] = [
 TEST_TAG = "v0.0.1-rc1"
 SEMVER_TAG_RE = re.compile(r"^v\d+\.\d+\.\d+(-[A-Za-z0-9.-]+)?$")
 
-
 def _cargo_available() -> bool:
-    return shutil.which("cargo") is not None
-
+    return cargo_available()
 
 def _check_workflow_schema(root: Path) -> dict[str, Any]:
     path = root / ".github" / "workflows" / "release.yml"
@@ -60,7 +59,6 @@ def _check_workflow_schema(root: Path) -> dict[str, Any]:
         "test_tag_ok": bool(SEMVER_TAG_RE.fullmatch(TEST_TAG)),
     }
 
-
 def _check_image_tags(root: Path) -> dict[str, Any]:
     dockerfile = root / "Dockerfile"
     workflow = root / ".github" / "workflows" / "release.yml"
@@ -91,7 +89,6 @@ def _check_image_tags(root: Path) -> dict[str, Any]:
         "image_repo_suffix": "symbotree",
     }
 
-
 async def dispatch_workflow_schema(
     root: Path,
     *,
@@ -100,7 +97,6 @@ async def dispatch_workflow_schema(
     """Validate release.yml invariants (CPU-bound; off the event loop)."""
     del timeout_s  # sync check; signature matches other dispatch_* helpers
     return await asyncio.to_thread(_check_workflow_schema, root)
-
 
 async def dispatch_package_checksum(
     root: Path,
@@ -152,7 +148,6 @@ async def dispatch_package_checksum(
         "tag": TEST_TAG,
     }
 
-
 async def dispatch_image_tags(
     root: Path,
     *,
@@ -161,7 +156,6 @@ async def dispatch_image_tags(
     """Validate Dockerfile + GHCR tag wiring."""
     del timeout_s
     return await asyncio.to_thread(_check_image_tags, root)
-
 
 async def verify_release_artifacts(root: Path) -> dict[str, Any]:
     """Concurrently verify CI-1004 release packaging surfaces."""

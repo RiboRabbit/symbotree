@@ -41,3 +41,6 @@ ignore = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+  "integration: live cargo/symbotree/symbotreed subprocess tests",
+]

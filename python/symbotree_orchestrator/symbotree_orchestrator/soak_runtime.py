@@ -11,9 +11,10 @@ from __future__ import annotations
 import asyncio
 import os
 import re
-import shutil
 from pathlib import Path
 from typing import Any
+
+from symbotree_orchestrator.toolchain import cargo_available
 
 SOAK_RUNTIME_CHUNKS: list[str] = [
     "workflow_schema",
@@ -25,10 +26,8 @@ SOAK_RUNTIME_CHUNKS: list[str] = [
 SMOKE_DURATION_SECONDS = 20
 DEFAULT_SOAK_MINUTES = 300
 
-
 def _cargo_available() -> bool:
-    return shutil.which("cargo") is not None
-
+    return cargo_available()
 
 def _check_workflow_schema(root: Path) -> dict[str, Any]:
     path = root / ".github" / "workflows" / "soak-deploy.yml"
@@ -71,7 +70,6 @@ def _check_workflow_schema(root: Path) -> dict[str, Any]:
         "default_minutes_ok": default_minutes_ok,
     }
 
-
 async def dispatch_workflow_schema(
     root: Path,
     *,
@@ -80,7 +78,6 @@ async def dispatch_workflow_schema(
     """Validate soak-deploy.yml invariants (CPU-bound; off the event loop)."""
     del timeout_s
     return await asyncio.to_thread(_check_workflow_schema, root)
-
 
 async def dispatch_validate_script(
     root: Path,
@@ -117,7 +114,6 @@ async def dispatch_validate_script(
         }
 
     return await asyncio.to_thread(_check)
-
 
 async def dispatch_smoke_soak(
     root: Path,
@@ -214,7 +210,6 @@ async def dispatch_smoke_soak(
         "artifact_dir": str(artifact_dir),
         "summary": summary,
     }
-
 
 async def verify_soak_runtime(root: Path) -> dict[str, Any]:
     """Concurrently verify AUTONOMY-1501 soak deploy / smoke surfaces."""

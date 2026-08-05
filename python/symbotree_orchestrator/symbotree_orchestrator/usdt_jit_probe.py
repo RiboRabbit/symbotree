@@ -7,9 +7,10 @@ event loop.
 from __future__ import annotations
 
 import asyncio
-import shutil
 from pathlib import Path
 from typing import Any
+
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: Relative JIT fixtures exercised by INSTRUMENT-603.
 JAVA_FIXTURE = "samples/instrument/GcHeavyApp.java"
@@ -22,10 +23,8 @@ USDT_CHUNKS: list[str] = [
     "daemon_usdt_mcp",
 ]
 
-
 def _cargo_available() -> bool:
-    return shutil.which("cargo") is not None
-
+    return cargo_available()
 
 async def _run_cmd(
     root: Path,
@@ -57,7 +56,6 @@ async def _run_cmd(
         "stdout": stdout.decode("utf-8", "replace"),
         "stderr": stderr.decode("utf-8", "replace")[-6000:],
     }
-
 
 async def dispatch_decoder_inject(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Await decoder USDT NOP injection tests (Java + Node.js fixtures)."""
@@ -92,7 +90,6 @@ async def dispatch_decoder_inject(root: Path, *, timeout_s: float = 300.0) -> di
     )
     result["ok"] = bool(result.get("ok"))
     return result
-
 
 async def dispatch_gc_stability(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Await USDT GC-stability suites (instrument + decoder e2e)."""
@@ -139,7 +136,6 @@ async def dispatch_gc_stability(root: Path, *, timeout_s: float = 300.0) -> dict
         "decoder_e2e": e2e,
     }
 
-
 async def dispatch_daemon_usdt_mcp(root: Path, *, timeout_s: float = 300.0) -> dict[str, Any]:
     """Await the daemon MCP attach_usdt_probes e2e test."""
     if not _cargo_available():
@@ -164,7 +160,6 @@ async def dispatch_daemon_usdt_mcp(root: Path, *, timeout_s: float = 300.0) -> d
     )
     result["ok"] = bool(result.get("ok"))
     return result
-
 
 async def verify_usdt_jit_probe(
     root: Path,

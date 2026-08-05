@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 from pathlib import Path
 from typing import Any
 
 from symbotree_orchestrator.parser_pool import locate_symbotree_binary
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: ENGINE-404 high-temperature hallucination stress fixtures.
 CONSTRAINED_FIXTURE_FILES: list[str] = [
@@ -39,7 +39,7 @@ def _constrained_command(
 ) -> list[str] | None:
     if binary is not None:
         cmd = [binary]
-    elif shutil.which("cargo") is not None:
+    elif cargo_available():
         cmd = [
             "cargo",
             "run",

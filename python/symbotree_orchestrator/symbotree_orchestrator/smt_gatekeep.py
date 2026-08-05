@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 from pathlib import Path
 from typing import Any
 
 from symbotree_orchestrator.parser_pool import locate_symbotree_binary
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: ENGINE-402 trade fixture with risk_check + order_execute boundaries.
 SMT_ACCEPT_FIXTURE_FILES: list[str] = [
@@ -43,7 +43,7 @@ def _smt_command(
 ) -> list[str] | None:
     if binary is not None:
         cmd = [binary]
-    elif shutil.which("cargo") is not None:
+    elif cargo_available():
         cmd = [
             "cargo",
             "run",

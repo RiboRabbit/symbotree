@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
+
 from symbotree_orchestrator import intent_route
 from symbotree_orchestrator.graph import run_orchestrator
 from symbotree_orchestrator.intent_route import (
@@ -22,7 +24,7 @@ def test_dispatch_intent_route_empty():
 
 def test_dispatch_intent_route_skips_without_binary(monkeypatch):
     monkeypatch.setattr(intent_route, "locate_symbotree_binary", lambda _root: None)
-    monkeypatch.setattr(intent_route.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(intent_route, "cargo_available", lambda: False)
     result = asyncio.run(dispatch_intent_route(Path("."), INTENT_FIXTURE_FILES))
     assert result["skipped"] is True
     assert result["ok"] is False
@@ -49,6 +51,7 @@ def test_intent_files_concurrently_aggregates(monkeypatch):
     assert result["syntax_leaked"] is False
 
 
+@pytest.mark.integration
 def test_dispatch_intent_route_fixture_emits_structural_intents():
     root = Path(__file__).resolve().parents[3]
     result = asyncio.run(

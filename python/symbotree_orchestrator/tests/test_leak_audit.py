@@ -30,7 +30,7 @@ def test_empty_file_list_is_a_no_op():
 
 def test_missing_toolchain_is_reported_without_raising(monkeypatch):
     monkeypatch.setattr(leak_audit, "locate_symbotree_binary", lambda _root: None)
-    monkeypatch.setattr(leak_audit.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(leak_audit, "cargo_available", lambda: False)
     result = asyncio.run(dispatch_leak_audit(Path("."), SECRET_FIXTURE_FILES[:1]))
     assert result["ok"] is False
     assert result["skipped"] is True

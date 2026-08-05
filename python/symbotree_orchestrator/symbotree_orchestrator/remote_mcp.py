@@ -15,13 +15,13 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import shutil
 import socket
 import tempfile
 from pathlib import Path
 from typing import Any
 
 from symbotree_orchestrator.rpc_daemon import locate_symbotreed_binary
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: Lightweight parse/hash/scan fixture for remote read-only tools.
 QUERY_FIXTURE = "samples/hello/hello.py"
@@ -50,7 +50,7 @@ def _daemon_command(
 ) -> list[str] | None:
     if binary is not None:
         cmd = [binary]
-    elif shutil.which("cargo") is not None:
+    elif cargo_available():
         cmd = [
             "cargo",
             "run",
@@ -365,7 +365,7 @@ async def verify_remote_mcp(
 ) -> dict[str, Any]:
     """Fan AUTONOMY-1502 remote MCP contract checks against a live gateway."""
     binary = locate_symbotreed_binary(root)
-    if binary is None and shutil.which("cargo") is None:
+    if binary is None and not cargo_available():
         return {
             "ok": False,
             "skipped": True,

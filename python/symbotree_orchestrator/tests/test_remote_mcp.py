@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
+
 from symbotree_orchestrator import graph as graph_mod
 from symbotree_orchestrator import remote_mcp
 from symbotree_orchestrator.catalog import repo_root_from
@@ -71,11 +73,12 @@ def test_cursor_config_docs_present():
 
 def test_verify_remote_mcp_skips_without_binary(monkeypatch):
     monkeypatch.setattr(remote_mcp, "locate_symbotreed_binary", lambda _root: None)
-    monkeypatch.setattr(remote_mcp.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(remote_mcp, "cargo_available", lambda: False)
     result = asyncio.run(verify_remote_mcp(Path(".")))
     assert result["skipped"] is True
 
 
+@pytest.mark.integration
 def test_remote_mcp_live_contract():
     """DoD: auth fail + tools/list + query_ast_node + read-only scan."""
     root = repo_root_from(Path(__file__))

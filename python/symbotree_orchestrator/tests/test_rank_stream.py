@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
+
 from symbotree_orchestrator import rank_stream
 from symbotree_orchestrator.catalog import repo_root_from
 from symbotree_orchestrator.graph import RANK_STREAM_TICKETS, run_orchestrator
@@ -30,7 +32,7 @@ def test_empty_file_list_is_a_no_op():
 
 def test_missing_toolchain_is_reported_without_raising(monkeypatch):
     monkeypatch.setattr(rank_stream, "locate_symbotree_binary", lambda _root: None)
-    monkeypatch.setattr(rank_stream.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(rank_stream, "cargo_available", lambda: False)
     result = asyncio.run(dispatch_rank_stream(Path("."), RANK_FIXTURE_FILES))
     assert result["ok"] is False
     assert result["skipped"] is True
@@ -70,6 +72,7 @@ def test_rank_fans_files_across_concurrent_chunks(monkeypatch):
     assert result["has_main"] is True
 
 
+@pytest.mark.integration
 def test_dispatch_rank_stream_mock_app():
     root = repo_root_from(Path(__file__))
     if locate_symbotree_binary(root) is None:

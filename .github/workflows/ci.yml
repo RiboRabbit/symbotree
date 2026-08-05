@@ -105,10 +105,43 @@ jobs:
         run: |
           pip install ruff
           ruff check python/symbotree_orchestrator
-      - name: Pytest
+      # Unit gate: mocked/structural tests only. Live cargo/CLI tests are
+      # marked integration and covered by python-integration / Rust CI.
+      - name: Pytest (unit)
+        env:
+          SYMBOTREE_SKIP_LIVE: "1"
         run: |
           export PYTHONPATH=python/symbotree_orchestrator
-          pytest -q python/symbotree_orchestrator/tests
+          pytest -q -m "not integration" python/symbotree_orchestrator/tests
+
+  # Optional live CLI/cargo coverage. Runs on main / manual dispatch so PR
+  # critical path stays on the unit job; Rust workspace tests already cover
+  # the same binaries.
+  python-integration:
+    name: Python integration
+    needs: changes
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+       needs.changes.outputs.python == 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install orchestrator
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e "./python/symbotree_orchestrator[dev]"
+      - name: Build CLI binaries
+        run: cargo build -p symbotree-cli -p symbotree-daemon
+      - name: Pytest (integration)
+        run: |
+          export PYTHONPATH=python/symbotree_orchestrator
+          pytest -q -m integration python/symbotree_orchestrator/tests
 
   bootstrap:
     name: Bootstrap smoke

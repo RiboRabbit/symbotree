@@ -23,6 +23,8 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from symbotree_orchestrator.toolchain import cargo_available, live_tools_enabled
+
 #: Smoke fixtures used to verify worker pool dispatch for PARSER-10x tickets,
 #: mirroring crates/symbotree-cli/tests/cli.rs.
 PARSER_FIXTURE_FILES: list[str] = [
@@ -59,6 +61,8 @@ FILES_PER_LANGUAGE = 10
 
 def locate_symbotree_binary(root: Path) -> str | None:
     """Find a built `symbotree` binary, preferring release over debug."""
+    if not live_tools_enabled():
+        return None
     for candidate in (
         root / "target" / "release" / "symbotree",
         root / "target" / "debug" / "symbotree",
@@ -110,7 +114,7 @@ async def dispatch_parse_batch(
     binary = locate_symbotree_binary(root)
     if binary is not None:
         cmd = [binary, "--format", "json", "parse-batch", *files]
-    elif shutil.which("cargo") is not None:
+    elif cargo_available():
         cmd = [
             "cargo",
             "run",

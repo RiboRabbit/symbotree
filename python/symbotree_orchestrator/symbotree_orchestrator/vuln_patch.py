@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 from pathlib import Path
 from typing import Any
 
 from symbotree_orchestrator.parser_pool import locate_symbotree_binary
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: Representative SECURITY-802 fixture with ≥5 known injection sites.
 INJECTION_SUITE = "samples/vuln-patch/injection_suite.c"
@@ -27,7 +27,7 @@ VULN_PATCH_CHUNKS: list[str] = [
 
 
 def _cargo_available() -> bool:
-    return shutil.which("cargo") is not None
+    return cargo_available()
 
 
 async def _run_cmd(

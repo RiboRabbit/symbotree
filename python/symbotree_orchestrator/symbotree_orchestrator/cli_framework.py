@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-import shutil
 from pathlib import Path
 from typing import Any
 
 from symbotree_orchestrator.parser_pool import locate_symbotree_binary
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: Tiny fixture used for the CLI-1101 parse-latency DoD.
 PARSE_LATENCY_FIXTURE = "samples/hello/hello.py"
@@ -39,7 +39,7 @@ REQUIRED_HELP_SUBCOMMANDS: list[str] = [
 def _base_command(binary: str | None) -> list[str] | None:
     if binary is not None:
         return [binary]
-    if shutil.which("cargo") is not None:
+    if cargo_available():
         return [
             "cargo",
             "run",

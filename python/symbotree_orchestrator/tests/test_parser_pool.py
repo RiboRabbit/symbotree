@@ -1,6 +1,8 @@
 import asyncio
 from pathlib import Path
 
+import pytest
+
 from symbotree_orchestrator.catalog import repo_root_from
 from symbotree_orchestrator.graph import dispatch_parse_node, run_orchestrator
 from symbotree_orchestrator.parser_pool import (
@@ -23,6 +25,7 @@ def test_dispatch_parse_batch_empty_files_is_noop():
     assert result["skipped"] is True
 
 
+@pytest.mark.integration
 def test_dispatch_parse_batch_uses_cpu_worker_pool_binary():
     root = _root()
     result = asyncio.run(dispatch_parse_batch(root, PARSER_FIXTURE_FILES, threads=4))
@@ -36,7 +39,7 @@ def test_dispatch_parse_batch_reports_missing_toolchain(monkeypatch):
     from symbotree_orchestrator import parser_pool
 
     monkeypatch.setattr(parser_pool, "locate_symbotree_binary", lambda root: None)
-    monkeypatch.setattr(parser_pool.shutil, "which", lambda name: None)
+    monkeypatch.setattr(parser_pool, "cargo_available", lambda: False)
     result = asyncio.run(dispatch_parse_batch(_root(), ["samples/hello/hello.py"]))
     assert result["ok"] is False
     assert result["skipped"] is True
@@ -84,6 +87,7 @@ def test_dispatch_parse_node_skips_when_not_applying():
     assert "Skipped" in " ".join(result["messages"])
 
 
+@pytest.mark.integration
 def test_dispatch_parse_node_dispatches_for_parser_103_apply():
     state = {
         "selected": {"id": "PARSER-103"},
@@ -101,6 +105,7 @@ def test_dispatch_parse_node_dispatches_for_parser_103_apply():
 
 
 def test_dispatch_parse_node_fans_corpus_for_parser_101_apply(monkeypatch):
+    from symbotree_orchestrator import graph as graph_mod
     from symbotree_orchestrator import parser_pool
 
     async def fake_batch(root, files, *, threads=None, timeout_s=120.0):
@@ -112,7 +117,9 @@ def test_dispatch_parse_node_fans_corpus_for_parser_101_apply(monkeypatch):
             "threads": threads,
         }
 
+    # graph.py binds dispatch_parse_batch at import time; patch both sites.
     monkeypatch.setattr(parser_pool, "dispatch_parse_batch", fake_batch)
+    monkeypatch.setattr(graph_mod, "dispatch_parse_batch", fake_batch)
     state = {
         "selected": {"id": "PARSER-101"},
         "apply": True,
@@ -127,6 +134,7 @@ def test_dispatch_parse_node_fans_corpus_for_parser_101_apply(monkeypatch):
     assert any("polyglot corpus" in m for m in result["messages"])
 
 
+@pytest.mark.integration
 def test_run_orchestrator_dispatches_worker_pool_for_parser_103_apply():
     root = _root()
     state = run_orchestrator(root=root, ticket_id="PARSER-103", dry_run=False, apply=True)

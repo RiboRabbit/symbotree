@@ -9,9 +9,10 @@ pre-surgery baseline after an O(1) pointer reset.
 from __future__ import annotations
 
 import asyncio
-import shutil
 from pathlib import Path
 from typing import Any
+
+from symbotree_orchestrator.toolchain import cargo_available
 
 #: Integration test file that owns the DECODER-504 DoD assertions.
 ROLLBACK_TEST_TARGET = "ast_memory_rollback"
@@ -29,9 +30,8 @@ ROLLBACK_FIXTURE_FILES: list[str] = [
     "samples/intent/rollback_cascade.c",
 ]
 
-
 def _cargo_test_command(filters: list[str]) -> list[str] | None:
-    if shutil.which("cargo") is None:
+    if not cargo_available():
         return None
     cmd = [
         "cargo",
@@ -45,7 +45,6 @@ def _cargo_test_command(filters: list[str]) -> list[str] | None:
     ]
     cmd.extend(filters)
     return cmd
-
 
 async def dispatch_ast_rollback(
     root: Path,
@@ -115,7 +114,6 @@ async def dispatch_ast_rollback(
         "stdout": stdout[-4000:],
         "stderr": stderr[-4000:],
     }
-
 
 async def ast_rollback_concurrently(
     root: Path,
