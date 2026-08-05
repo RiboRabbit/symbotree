@@ -377,13 +377,15 @@ struct PagerankChurnSnapshot {
 #[cfg(test)]
 thread_local! {
     static LAST_PAGERANK_CHURN: std::cell::Cell<PagerankChurnSnapshot> =
-        std::cell::Cell::new(PagerankChurnSnapshot {
-            hashmap_constructs: 0,
-            per_iter_scratch_allocs: 0,
-            nodes: 0,
-            edges: 0,
-            iterations: 0,
-        });
+        const {
+            std::cell::Cell::new(PagerankChurnSnapshot {
+                hashmap_constructs: 0,
+                per_iter_scratch_allocs: 0,
+                nodes: 0,
+                edges: 0,
+                iterations: 0,
+            })
+        };
 }
 
 /// Run PageRank on `graph`, returning a score per node id.
@@ -1130,10 +1132,7 @@ int main() {
             let mut cache = AstCache::open_in_memory().unwrap();
             cache.upsert_parse(&parsed).unwrap();
             let root_id = cache.root_node_id(&path).unwrap().expect("root");
-            let ast = cache
-                .subtree_as_ast(&path, root_id)
-                .unwrap()
-                .expect("ast");
+            let ast = cache.subtree_as_ast(&path, root_id).unwrap().expect("ast");
             let asg = cache.asg_edges().unwrap_or_default();
             let rank_options = RankOptions::default();
             let graph = StructuralGraph::from_ast(&ast, &path, Some(&source), &rank_options, &asg);
