@@ -31,10 +31,15 @@ def test_mcpops_3002_cancelled_skips():
     assert result["ok"] is True
 
 
-def test_mcpops_3003_asserts_cinf_discontinued():
+def test_mcpops_3003_asserts_cinf_discontinued_and_closed_loop():
     root = repo_root_from(Path(__file__))
     result = asyncio.run(verify_mcpops(root, ticket_id="MCPOPS-3003"))
     assert result["skipped"] is False
     assert result["ok"] is True, result
     assert "cinf_discontinued" in result["chunks"]
     assert result["chunks"]["cinf_discontinued"]["ok"] is True
+    assert "closed_loop_attested" in result["chunks"]
+    attested = result["chunks"]["closed_loop_attested"]
+    assert attested["ok"] is True, attested
+    assert attested["promote_mode"] == "dry-run"
+    assert attested["main_untouched"] is True

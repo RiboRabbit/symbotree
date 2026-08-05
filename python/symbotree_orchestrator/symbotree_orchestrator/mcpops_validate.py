@@ -6,6 +6,7 @@ tinf-only (3003+).
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,12 @@ MCPOPS_TICKETS = {
 CANCELLED_MCPOPS = {"MCPOPS-3001", "MCPOPS-3002"}
 
 EPIC_REL = Path("docs/project-files/11-mcpops/MCPOPS-3000-mcp-native-find-heal-verify.md")
+TICKET_3003_REL = Path(
+    "docs/project-files/11-mcpops/MCPOPS-3003-closed-loop-dry-run-tinf.md"
+)
+EVIDENCE_3003_REL = Path(
+    "docs/project-files/11-mcpops/MCPOPS-3003-tinf-evidence.json"
+)
 DISCONTINUED_REL = Path("docs/project-files/10-ciops/DISCONTINUED.md")
 TICKETS_REL = Path("agents/tickets.yaml")
 
@@ -59,6 +66,91 @@ def check_cinf_discontinued(root: Path) -> dict[str, Any]:
     }
 
 
+def check_closed_loop_attested(root: Path) -> dict[str, Any]:
+    """Prove MCPOPS-3003 tinf dry_run → list_promote_status attestation."""
+    missing_files = [
+        p.as_posix()
+        for p in (TICKET_3003_REL, EVIDENCE_3003_REL, EPIC_REL, TICKETS_REL)
+        if not (root / p).is_file()
+    ]
+    ticket_doc = (
+        _read(root, TICKET_3003_REL) if (root / TICKET_3003_REL).is_file() else ""
+    )
+    epic = _read(root, EPIC_REL) if (root / EPIC_REL).is_file() else ""
+    tickets = _read(root, TICKETS_REL) if (root / TICKETS_REL).is_file() else ""
+
+    evidence_issues: list[str] = []
+    evidence: dict[str, Any] = {}
+    if (root / EVIDENCE_3003_REL).is_file():
+        try:
+            evidence = json.loads(_read(root, EVIDENCE_3003_REL))
+        except json.JSONDecodeError as exc:
+            evidence_issues.append(f"json:{exc}")
+        else:
+            if evidence.get("ok") is not True:
+                evidence_issues.append("evidence.ok!=true")
+            if evidence.get("plane") != "tinf":
+                evidence_issues.append("evidence.plane!=tinf")
+            promote = evidence.get("list_promote_status") or {}
+            if promote.get("ok") is not True:
+                evidence_issues.append("list_promote_status.ok!=true")
+            if promote.get("mode") != "dry-run":
+                evidence_issues.append("list_promote_status.mode!=dry-run")
+            if promote.get("main_untouched") is not True:
+                evidence_issues.append("list_promote_status.main_untouched!=true")
+            loop = evidence.get("run_closed_loop") or {}
+            if loop.get("ok") is not True:
+                evidence_issues.append("run_closed_loop.ok!=true")
+            stages = loop.get("stages") or []
+            stage_names = {s.get("name") for s in stages if isinstance(s, dict)}
+            for required_stage in (
+                "analyze",
+                "queue",
+                "heal",
+                "verify",
+                "promote",
+            ):
+                if required_stage not in stage_names:
+                    evidence_issues.append(f"missing_stage:{required_stage}")
+            if not all(
+                isinstance(s, dict) and s.get("ok") is True for s in stages
+            ):
+                evidence_issues.append("stages_not_all_ok")
+
+    required = [
+        ("ticket", ticket_doc, "Implemented"),
+        ("ticket", ticket_doc, "list_promote_status"),
+        ("ticket", ticket_doc, "run_closed_loop"),
+        ("ticket", ticket_doc, "tinf"),
+        ("ticket", ticket_doc, "main_untouched"),
+        ("epic", epic, "implemented"),
+        ("epic", epic, "MCPOPS-3004"),
+        ("tickets", tickets, "id: MCPOPS-3003"),
+        ("tickets", tickets, "MCPOPS-3003-tinf-evidence.json"),
+    ]
+    missing_symbols = [
+        f"{label}:{sym}" for label, text, sym in required if sym not in text
+    ]
+    # Catalog must mark 3003 implemented (status line near the ticket id).
+    if "id: MCPOPS-3003" in tickets:
+        block_start = tickets.index("id: MCPOPS-3003")
+        block = tickets[block_start : block_start + 400]
+        if "status: implemented" not in block:
+            missing_symbols.append("tickets:MCPOPS-3003 status: implemented")
+
+    return {
+        "ok": not missing_files and not missing_symbols and not evidence_issues,
+        "missing_files": missing_files,
+        "missing_symbols": missing_symbols,
+        "evidence_issues": evidence_issues,
+        "path": EVIDENCE_3003_REL.as_posix(),
+        "promote_mode": (evidence.get("list_promote_status") or {}).get("mode"),
+        "main_untouched": (evidence.get("list_promote_status") or {}).get(
+            "main_untouched"
+        ),
+    }
+
+
 async def verify_mcpops(root: Path, ticket_id: str | None = None) -> dict[str, Any]:
     tid = (ticket_id or "").upper()
     if tid and tid not in MCPOPS_TICKETS:
@@ -85,11 +177,11 @@ async def verify_mcpops(root: Path, ticket_id: str | None = None) -> dict[str, A
     if tid in ("", "MCPOPS-3003", "MCPOPS-3004", "MCPOPS-3005"):
         chunks["cinf_discontinued"] = check_cinf_discontinued(root)
 
-    # 3003/3004 implementation chunks land with those tickets; until then
-    # retirement proof is the active gate.
-    if tid in ("MCPOPS-3003", "MCPOPS-3004") and tid not in ("",):
-        # Keep skipped=False once retirement chunk exists; ticket-specific
-        # chunks open when those tickets are implemented.
+    if tid in ("", "MCPOPS-3003", "MCPOPS-3005"):
+        chunks["closed_loop_attested"] = check_closed_loop_attested(root)
+
+    # 3004 probe/telemetry honesty chunk lands with that ticket.
+    if tid == "MCPOPS-3004":
         pass
 
     ok = all(bool(c.get("ok")) for c in chunks.values()) if chunks else False
