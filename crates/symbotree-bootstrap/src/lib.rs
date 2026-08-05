@@ -52,13 +52,13 @@ pub use closed_loop::{
     REQUIRED_CI_GATES,
 };
 pub use heal_queue::{
-    assert_heal_queue_dod, build_heal_queue_dod_demo, build_local_ci_failure_report,
-    default_queue_path, enqueue_unique, infer_component, ingest_ci_report, ingest_local_ci_failure,
+    assert_heal_queue_dod, build_heal_queue_dod_demo,
+    default_queue_path, enqueue_unique, infer_component, ingest_ci_report,
     ingest_sast_findings, ingest_soak_summary, ingest_telemetry_events, ingest_test_report,
     inject_known_bug_fixture, load_heal_queue, run_heal_queue_ingest, save_heal_queue, HealClass,
-    HealIngestPaths, HealItem, HealQueue, HealQueueOptions, HealSource, LocalCiFailureInput,
+    HealIngestPaths, HealItem, HealQueue, HealQueueOptions, HealSource,
     DEFAULT_HEAL_QUEUE_PATH, HEAL_QUEUE_SCHEMA_VERSION, HEAL_QUEUE_TICKET, KNOWN_BUG_FIXTURE_PATH,
-    KNOWN_BUG_MARKER, LOCAL_CI_FAILURE_REPORT_NAME,
+    KNOWN_BUG_MARKER,
 };
 pub use host_parse::{
     assert_host_parity, count_raw_functions, count_raw_lines, discover_host_sources, host_parse,

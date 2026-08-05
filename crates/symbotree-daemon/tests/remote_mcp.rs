@@ -337,59 +337,6 @@ fn remote_tools_list_respects_autonomy_edge_allowlist() {
         !names.contains(&"ingest_heal_queue"),
         "queue ingest must stay off public edge: {names:?}"
     );
-    assert!(
-        !names.contains(&"dispatch_workflow"),
-        "CIOPS tools must stay off public edge: {names:?}"
-    );
-    assert!(
-        !names.contains(&"list_workflow_runs"),
-        "CIOPS tools must stay off public edge: {names:?}"
-    );
-}
-
-#[test]
-fn remote_tools_list_respects_ci_ops_allowlist() {
-    let daemon = spawn_remote_daemon_with_allowlist("ci-ops");
-    let (status, body) = rpc_call(
-        daemon.listen,
-        Some(&daemon.token),
-        3,
-        "tools/list",
-        json!({}),
-    );
-    assert_eq!(status, 200, "body={body}");
-    let names: Vec<&str> = body["result"]["tools"]
-        .as_array()
-        .expect("tools array")
-        .iter()
-        .filter_map(|t| t.get("name").and_then(|n| n.as_str()))
-        .collect();
-    for expected in [
-        "dispatch_workflow",
-        "list_workflow_runs",
-        "get_workflow_run",
-        "get_workflow_logs",
-        "cancel_workflow_run",
-        "run_local_ci",
-        "list_local_ci_runs",
-        "get_local_ci_run",
-        "get_local_ci_logs",
-        "cancel_local_ci_run",
-        "get_local_ci_capacity",
-    ] {
-        assert!(
-            names.contains(&expected),
-            "missing {expected}; names={names:?}"
-        );
-    }
-    assert!(
-        !names.contains(&"query_ast_node"),
-        "AST tools must not appear on ci-ops: {names:?}"
-    );
-    assert!(
-        !names.contains(&"execute_ast_surgery"),
-        "mutators must not appear on ci-ops: {names:?}"
-    );
 }
 
 #[test]

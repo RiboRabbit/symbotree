@@ -413,11 +413,7 @@ pub fn mcp_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "ingest_heal_queue".into(),
-            description: "AUTONOMY-1504 / MCPOPS-3001: ingest soak/CI/local-CI/\
-                SAST/telemetry/test failure artifacts into the durable self-heal \
-                queue. Pass local_ci_run_id to bridge a failed run_local_ci run. \
-                Optionally inject the known-bug fixture. Does not mutate source; \
-                queue JSON only."
+            description: "AUTONOMY-1504: ingest soak/CI/SAST/telemetry/test                 failure artifacts into the durable self-heal queue. Optionally                 inject the known-bug fixture. Does not mutate source; queue JSON                 only."
                 .into(),
             input_schema: json!({
                 "type": "object",
@@ -448,14 +444,6 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "ci_report": {
                         "type": "string",
                         "description": "Path to CI flake/failure report JSON"
-                    },
-                    "local_ci_report": {
-                        "type": "string",
-                        "description": "Path to local CI failure report JSON (MCPOPS-3001)"
-                    },
-                    "local_ci_run_id": {
-                        "type": "string",
-                        "description": "Failed local CI run_id from list_local_ci_runs (MCPOPS-3001)"
                     },
                     "sast": {
                         "type": "string",
@@ -659,194 +647,6 @@ pub fn mcp_tools() -> Vec<McpTool> {
             }),
         },
         // CIOPS-2602: GitHub Actions management (ci-ops allowlist / cinf plane).
-        McpTool {
-            name: "dispatch_workflow".into(),
-            description: "CIOPS-2602: workflow_dispatch on an allowlisted \
-                owner/name. Requires SYMBOTREE_GITHUB_TOKEN (+ repo allowlist)."
-                .into(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "repo": {
-                        "type": "string",
-                        "description": "Target owner/name (must be allowlisted)"
-                    },
-                    "workflow": {
-                        "type": "string",
-                        "description": "Workflow file name or numeric id (e.g. n1.yml)"
-                    },
-                    "ref": {
-                        "type": "string",
-                        "description": "Git ref to run against (default main)"
-                    },
-                    "inputs": {
-                        "type": "object",
-                        "description": "Optional workflow_dispatch inputs object"
-                    }
-                },
-                "required": ["repo", "workflow"]
-            }),
-        },
-        McpTool {
-            name: "list_workflow_runs".into(),
-            description: "CIOPS-2602: list recent Actions runs for an allowlisted repo \
-                (optionally filtered by workflow file/id)."
-                .into(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "repo": { "type": "string" },
-                    "workflow": {
-                        "type": "string",
-                        "description": "Optional workflow file name or id"
-                    },
-                    "per_page": {
-                        "type": "integer",
-                        "description": "Page size 1..=100 (default 10)"
-                    },
-                    "status": {
-                        "type": "string",
-                        "description": "Optional GitHub run status filter"
-                    },
-                    "branch": {
-                        "type": "string",
-                        "description": "Optional branch filter"
-                    }
-                },
-                "required": ["repo"]
-            }),
-        },
-        McpTool {
-            name: "get_workflow_run".into(),
-            description: "CIOPS-2602: fetch one Actions run by id on an allowlisted repo.".into(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "repo": { "type": "string" },
-                    "run_id": {
-                        "type": "integer",
-                        "description": "GitHub Actions run id"
-                    }
-                },
-                "required": ["repo", "run_id"]
-            }),
-        },
-        McpTool {
-            name: "get_workflow_logs".into(),
-            description: "CIOPS-2602: jobs summary + bounded redacted log excerpt \
-                for one run on an allowlisted repo."
-                .into(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "repo": { "type": "string" },
-                    "run_id": { "type": "integer" },
-                    "max_chars": {
-                        "type": "integer",
-                        "description": "Max log excerpt chars (default 24000, clamp 1000..=100000)"
-                    }
-                },
-                "required": ["repo", "run_id"]
-            }),
-        },
-        McpTool {
-            name: "cancel_workflow_run".into(),
-            description: "CIOPS-2602: cancel an in-progress Actions run on an allowlisted repo."
-                .into(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "repo": { "type": "string" },
-                    "run_id": { "type": "integer" }
-                },
-                "required": ["repo", "run_id"]
-            }),
-        },
-        // CIOPS-2704: capacity-aware local CI on the cinf instance (act).
-        McpTool {
-            name: "run_local_ci".into(),
-            description: "CIOPS-2704: start a local act CI run on this instance for an \
-                allowlisted owner/name at ref (main or branch). Capacity-gated."
-                .into(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "repo": {
-                        "type": "string",
-                        "description": "Target owner/name (must be allowlisted)"
-                    },
-                    "ref": {
-                        "type": "string",
-                        "description": "Git ref (default main)"
-                    },
-                    "workflow": {
-                        "type": "string",
-                        "description": "Workflow path relative to checkout (e.g. .github/workflows/ci.yml)"
-                    },
-                    "inputs": {
-                        "type": "object",
-                        "description": "Optional act --input key=value map"
-                    }
-                },
-                "required": ["repo", "workflow"]
-            }),
-        },
-        McpTool {
-            name: "list_local_ci_runs".into(),
-            description: "CIOPS-2704: list recent local CI runs on this instance.".into(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "repo": { "type": "string" },
-                    "status": { "type": "string" },
-                    "per_page": { "type": "integer" }
-                },
-                "required": []
-            }),
-        },
-        McpTool {
-            name: "get_local_ci_run".into(),
-            description: "CIOPS-2704: status/conclusion for one local CI run.".into(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "run_id": { "type": "string" }
-                },
-                "required": ["run_id"]
-            }),
-        },
-        McpTool {
-            name: "get_local_ci_logs".into(),
-            description: "CIOPS-2704: bounded redacted log excerpt for a local CI run.".into(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "run_id": { "type": "string" },
-                    "max_chars": { "type": "integer" }
-                },
-                "required": ["run_id"]
-            }),
-        },
-        McpTool {
-            name: "cancel_local_ci_run".into(),
-            description: "CIOPS-2704: cancel an in-progress local CI run.".into(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {
-                    "run_id": { "type": "string" }
-                },
-                "required": ["run_id"]
-            }),
-        },
-        McpTool {
-            name: "get_local_ci_capacity".into(),
-            description: "CIOPS-2704: host capacity snapshot (raw, max_concurrent, active).".into(),
-            input_schema: json!({
-                "type": "object",
-                "properties": {},
-                "required": []
-            }),
-        },
     ]
 }
 
@@ -896,17 +696,6 @@ mod tests {
         assert!(names.contains(&"run_closed_loop".into()));
         assert!(names.contains(&"list_promote_status".into()));
         assert!(names.contains(&"pack_context".into()));
-        assert!(names.contains(&"dispatch_workflow".into()));
-        assert!(names.contains(&"list_workflow_runs".into()));
-        assert!(names.contains(&"get_workflow_run".into()));
-        assert!(names.contains(&"get_workflow_logs".into()));
-        assert!(names.contains(&"cancel_workflow_run".into()));
-        assert!(names.contains(&"run_local_ci".into()));
-        assert!(names.contains(&"list_local_ci_runs".into()));
-        assert!(names.contains(&"get_local_ci_run".into()));
-        assert!(names.contains(&"get_local_ci_logs".into()));
-        assert!(names.contains(&"cancel_local_ci_run".into()));
-        assert!(names.contains(&"get_local_ci_capacity".into()));
     }
 
     #[test]

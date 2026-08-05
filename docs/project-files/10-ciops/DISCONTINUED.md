@@ -25,3 +25,10 @@ on MCPOPS-3001/3002.
 |------|--------|
 | Code / AST / heal / closed-loop / probes / `pack_context` | **tinf** (`09-tinf/`, MCPOPS-3000) |
 | Product PR/push CI | **CircleCI** (`.circleci/config.yml`) |
+
+## Code removal
+
+Daemon modules `ci_ops.rs`, `local_ci*.rs`, related MCP tools, smoke scripts, and
+local-CI heal-queue ingest helpers are **deleted** from the product tree.
+Historical docs in this folder remain for provenance only.
+
