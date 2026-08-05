@@ -1109,8 +1109,8 @@ def check_pack_path_graph_fuse(root: Path) -> dict[str, Any]:
 def check_pack_path_dense_pagerank(root: Path) -> dict[str, Any]:
     """CTXPACK-2301..2303: dense PageRank contracts (static).
 
-    After 2301: design spike + freeze draft are hard; HashMap PageRank retained
-    until 2302. Implementation / freeze flags stay soft until those tickets land.
+    After 2302: design spike + dense impl are hard; densified storage allowed.
+    Freeze / epic-close flag stays soft until CTXPACK-2303.
     """
     rank = _read_source(root, RANK_REL_PATH)
     epic = _read_source(
@@ -1145,7 +1145,9 @@ def check_pack_path_dense_pagerank(root: Path) -> dict[str, Any]:
     status_2302 = status_of("CTXPACK-2302")
     status_2303 = status_of("CTXPACK-2303")
 
-    # Hard while 2302 is not implemented: densification must not sneak early.
+    # Before 2302: HashMap PageRank retained. After 2302: densified storage is
+    # allowed; pin stays true via catalog status (StructuralGraph adjacency may
+    # still be HashMap — densification is pagerank-local per 2301/2302).
     hashmap_until_2302 = (
         status_2302 == "implemented"
         or (
@@ -1169,15 +1171,16 @@ def check_pack_path_dense_pagerank(root: Path) -> dict[str, Any]:
         and status_2301 == "implemented"
         and "Implemented" in ticket_2301
     )
-    # Soft until 2302: dense storage landed; public pagerank still present.
+    # Hard once 2302 lands: dense CSR inbound + Vec ping-pong; public API kept.
     dense_impl = (
         status_2302 == "implemented"
         and "pub fn pagerank(" in rank
+        and "HashMap<u64, f64>" in rank
+        and "Implemented" in ticket_2302
         and (
-            "Vec<f64>" in rank
-            or "offsets" in rank
-            or "dense" in rank.lower()
-            or "csr" in rank.lower()
+            ("inbound_off" in rank and "Vec<f64>" in rank)
+            or "inbound_adj" in rank
+            or ("csr" in rank.lower() and "Vec<f64>" in rank)
         )
     )
     # Soft until 2303: freeze / ratchet / epic close.

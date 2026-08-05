@@ -4104,7 +4104,7 @@ phases:
         title: Implement dense PageRank behind same public API
         epic: CTXPACK-2300
         priority: 108
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-2300-dense-pagerank.md,
@@ -4116,10 +4116,15 @@ phases:
             agents/tickets.yaml,
           ]
         notes: >
-          Pending until CTXPACK-2301 design + freeze contract land (now landed:
-          CSR inbound + Vec<f64> ping-pong; bit-identical preferred). Implement
-          dense storage/iteration; keep pub fn pagerank API; preserve 2201/2202
-          I/O fuse invariants. No MCP/allowlist/surgery.
+          Implemented dense PageRank pagerank-local (CSR inbound_off/inbound_adj +
+          Vec<f64> ping-pong; StructuralGraph.adjacency stays HashMap). After-state
+          on STREAM-304: hashmap_constructs=0, per_iter_scratch=0, index_map=1;
+          nodes/edges/iters unchanged vs 2301 (1771..=2117 / 1799..=2142 / 38..=55).
+          Equality: bit-identical 10/10 vs HashMap-pull with nodes-order normalize;
+          historical values().sum() residual ≈9.99e-16 with identical keep sets
+          (2301 §3 footnote — 2303 ratifies). LangGraph pack_path_dense_pagerank
+          hard for 2302; 2303 soft. next_open(21) → CTXPACK-2303. No MCP/allowlist/
+          surgery / 2400.
         depends_on: [CTXPACK-2301]
       - id: CTXPACK-2303
         title: Dense PageRank freeze proof + LangGraph closeout

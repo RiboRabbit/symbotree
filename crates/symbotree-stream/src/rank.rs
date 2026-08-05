@@ -364,11 +364,15 @@ fn first_identifier_name(node: &AstNode, source: Option<&str>) -> Option<String>
 #[cfg(test)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct PagerankChurnSnapshot {
-    /// HashMap constructs inside `pagerank` (`scores` + `out_degree` + `inbound`
-    /// + one `next` per power iteration). Excludes `StructuralGraph.adjacency`.
+    /// HashMap constructs for scores / out_degree / inbound / next inside
+    /// `pagerank` (CTXPACK-2302 target: 0). Excludes index map + return map +
+    /// `StructuralGraph.adjacency`.
     hashmap_constructs: usize,
-    /// Fresh per-iteration scratch maps (`next`).
+    /// Fresh per-iteration scratch allocs (`next` HashMap before 2302; Vec
+    /// ping-pong after). Target: 0.
     per_iter_scratch_allocs: usize,
+    /// Sparse→dense index `HashMap` builds (at most once per call after 2302).
+    index_map_constructs: usize,
     nodes: usize,
     edges: usize,
     iterations: usize,
@@ -381,6 +385,7 @@ thread_local! {
             std::cell::Cell::new(PagerankChurnSnapshot {
                 hashmap_constructs: 0,
                 per_iter_scratch_allocs: 0,
+                index_map_constructs: 0,
                 nodes: 0,
                 edges: 0,
                 iterations: 0,
@@ -392,22 +397,149 @@ thread_local! {
 ///
 /// Isolated nodes still receive the teleport mass `1/n`, so an unreferenced
 /// helper never collapses to zero — it simply ranks below inbound hubs.
+///
+/// CTXPACK-2302: dense CSR inbound + `Vec<f64>` ping-pong behind the same
+/// `HashMap<u64, f64>` return API. `StructuralGraph.adjacency` stays HashMap;
+/// densification is pagerank-local (minimal surface churn).
 pub fn pagerank(graph: &StructuralGraph, options: &RankOptions) -> HashMap<u64, f64> {
     let n = graph.node_count();
-    let mut scores = HashMap::new();
     if n == 0 {
         #[cfg(test)]
         {
             LAST_PAGERANK_CHURN.with(|c| {
                 c.set(PagerankChurnSnapshot {
-                    hashmap_constructs: 1, // empty `scores` only
+                    hashmap_constructs: 0,
                     per_iter_scratch_allocs: 0,
+                    index_map_constructs: 0,
                     nodes: 0,
                     edges: 0,
                     iterations: 0,
                 })
             });
         }
+        return HashMap::new();
+    }
+
+    let nodes = graph.nodes();
+    let damping = options.damping.clamp(0.0, 1.0);
+    let teleport = (1.0 - damping) / n as f64;
+    let inv_n = 1.0 / n as f64;
+
+    // Sparse → dense index once at build (allowed HashMap; not per-iter scores).
+    let mut index_of: HashMap<u64, u32> = HashMap::with_capacity(n);
+    for (i, &id) in nodes.iter().enumerate() {
+        index_of.insert(id, i as u32);
+    }
+
+    let mut out_degree = vec![0usize; n];
+    for (i, &id) in nodes.iter().enumerate() {
+        out_degree[i] = graph.adjacency.get(&id).map(Vec::len).unwrap_or(0);
+    }
+
+    // Inbound CSR with pull-order preservation (CTXPACK-2301 §2): scan `nodes`
+    // in insertion order and append sources in today's outbound `Vec` order.
+    let mut inbound_count = vec![0u32; n];
+    for &id in nodes {
+        if let Some(targets) = graph.adjacency.get(&id) {
+            for &to in targets {
+                let j = index_of[&to] as usize;
+                inbound_count[j] += 1;
+            }
+        }
+    }
+    let mut inbound_off = vec![0u32; n + 1];
+    for i in 0..n {
+        inbound_off[i + 1] = inbound_off[i] + inbound_count[i];
+    }
+    let mut inbound_adj = vec![0u32; inbound_off[n] as usize];
+    let mut write_at = inbound_off.clone();
+    for (src_i, &id) in nodes.iter().enumerate() {
+        if let Some(targets) = graph.adjacency.get(&id) {
+            for &to in targets {
+                let j = index_of[&to] as usize;
+                let pos = write_at[j] as usize;
+                inbound_adj[pos] = src_i as u32;
+                write_at[j] += 1;
+            }
+        }
+    }
+
+    let mut scores = vec![inv_n; n];
+    let mut next = vec![0.0f64; n];
+
+    #[cfg(test)]
+    let mut iterations = 0usize;
+    for _ in 0..options.max_iterations {
+        #[cfg(test)]
+        {
+            iterations += 1;
+        }
+        let mut dangling_mass = 0.0;
+        for i in 0..n {
+            if out_degree[i] == 0 {
+                dangling_mass += scores[i];
+            }
+        }
+        let dangling_share = damping * dangling_mass * inv_n;
+
+        let mut delta = 0.0;
+        for i in 0..n {
+            let mut rank = teleport + dangling_share;
+            let start = inbound_off[i] as usize;
+            let end = inbound_off[i + 1] as usize;
+            for &src in &inbound_adj[start..end] {
+                let deg = out_degree[src as usize];
+                if deg > 0 {
+                    rank += damping * scores[src as usize] / deg as f64;
+                }
+            }
+            delta += (rank - scores[i]).abs();
+            next[i] = rank;
+        }
+        std::mem::swap(&mut scores, &mut next);
+        if delta < options.tolerance {
+            break;
+        }
+    }
+
+    // Normalize over dense `0..n` (deterministic; see CTXPACK-2301 §3 footnote).
+    let total: f64 = scores.iter().sum();
+    if total > 0.0 {
+        for value in &mut scores {
+            *value /= total;
+        }
+    }
+
+    #[cfg(test)]
+    {
+        LAST_PAGERANK_CHURN.with(|c| {
+            c.set(PagerankChurnSnapshot {
+                hashmap_constructs: 0,
+                per_iter_scratch_allocs: 0,
+                index_map_constructs: 1,
+                nodes: n,
+                edges: graph.edge_count(),
+                iterations,
+            })
+        });
+    }
+
+    // Public API: build return HashMap once from dense scores.
+    let mut out = HashMap::with_capacity(n);
+    for (i, &id) in nodes.iter().enumerate() {
+        out.insert(id, scores[i]);
+    }
+    out
+}
+
+/// Pre-2302 HashMap PageRank (scores / out_degree / inbound / per-iter `next`).
+/// Kept under `cfg(test)` so CTXPACK-2302 can prove equality vs the dense path
+/// without shipping two production formulations.
+#[cfg(test)]
+fn pagerank_hashmap_baseline(graph: &StructuralGraph, options: &RankOptions) -> HashMap<u64, f64> {
+    let n = graph.node_count();
+    let mut scores = HashMap::new();
+    if n == 0 {
         return scores;
     }
 
@@ -419,7 +551,6 @@ pub fn pagerank(graph: &StructuralGraph, options: &RankOptions) -> HashMap<u64, 
         scores.insert(id, inv_n);
     }
 
-    // Pre-compute out-degree and reverse adjacency for the pull formulation.
     let mut out_degree: HashMap<u64, usize> = HashMap::with_capacity(n);
     let mut inbound: HashMap<u64, Vec<u64>> = HashMap::with_capacity(n);
     for &id in graph.nodes() {
@@ -433,13 +564,7 @@ pub fn pagerank(graph: &StructuralGraph, options: &RankOptions) -> HashMap<u64, 
         }
     }
 
-    #[cfg(test)]
-    let mut iterations = 0usize;
     for _ in 0..options.max_iterations {
-        #[cfg(test)]
-        {
-            iterations += 1;
-        }
         let mut next = HashMap::with_capacity(n);
         let mut dangling_mass = 0.0;
         for &id in graph.nodes() {
@@ -467,25 +592,85 @@ pub fn pagerank(graph: &StructuralGraph, options: &RankOptions) -> HashMap<u64, 
         }
     }
 
-    // Normalize so scores sum to 1 (stable for percentile thresholding).
+    // Match dense 0..n associativity so equality isolates pull-path FP.
+    // Historical HashMap `values().sum()` order is the known 2301 §3 residual source.
+    let total: f64 = graph.nodes().iter().map(|id| scores[id]).sum();
+    if total > 0.0 {
+        for &id in graph.nodes() {
+            if let Some(value) = scores.get_mut(&id) {
+                *value /= total;
+            }
+        }
+    }
+    scores
+}
+
+/// Pre-2302 normalize schedule (`scores.values().sum()`) for residual footnote.
+#[cfg(test)]
+fn pagerank_hashmap_baseline_classic_normalize(
+    graph: &StructuralGraph,
+    options: &RankOptions,
+) -> HashMap<u64, f64> {
+    let n = graph.node_count();
+    let mut scores = HashMap::new();
+    if n == 0 {
+        return scores;
+    }
+
+    let damping = options.damping.clamp(0.0, 1.0);
+    let teleport = (1.0 - damping) / n as f64;
+    let inv_n = 1.0 / n as f64;
+
+    for &id in graph.nodes() {
+        scores.insert(id, inv_n);
+    }
+
+    let mut out_degree: HashMap<u64, usize> = HashMap::with_capacity(n);
+    let mut inbound: HashMap<u64, Vec<u64>> = HashMap::with_capacity(n);
+    for &id in graph.nodes() {
+        inbound.entry(id).or_default();
+        let outs = graph.adjacency.get(&id).map(Vec::len).unwrap_or(0);
+        out_degree.insert(id, outs);
+        if let Some(targets) = graph.adjacency.get(&id) {
+            for &to in targets {
+                inbound.entry(to).or_default().push(id);
+            }
+        }
+    }
+
+    for _ in 0..options.max_iterations {
+        let mut next = HashMap::with_capacity(n);
+        let mut dangling_mass = 0.0;
+        for &id in graph.nodes() {
+            if out_degree[&id] == 0 {
+                dangling_mass += scores[&id];
+            }
+        }
+        let dangling_share = damping * dangling_mass * inv_n;
+
+        let mut delta = 0.0;
+        for &id in graph.nodes() {
+            let mut rank = teleport + dangling_share;
+            for &src in &inbound[&id] {
+                let deg = out_degree[&src];
+                if deg > 0 {
+                    rank += damping * scores[&src] / deg as f64;
+                }
+            }
+            delta += (rank - scores[&id]).abs();
+            next.insert(id, rank);
+        }
+        scores = next;
+        if delta < options.tolerance {
+            break;
+        }
+    }
+
     let total: f64 = scores.values().sum();
     if total > 0.0 {
         for value in scores.values_mut() {
             *value /= total;
         }
-    }
-    #[cfg(test)]
-    {
-        // 3 setup maps (`scores`, `out_degree`, `inbound`) + 1 `next` per iter.
-        LAST_PAGERANK_CHURN.with(|c| {
-            c.set(PagerankChurnSnapshot {
-                hashmap_constructs: 3 + iterations,
-                per_iter_scratch_allocs: iterations,
-                nodes: n,
-                edges: graph.edge_count(),
-                iterations,
-            })
-        });
     }
     scores
 }
@@ -1104,7 +1289,7 @@ int main() {
     /// CTXPACK-2301 before-state spike: HashMap churn / cardinality on STREAM-304.
     /// Does not change scores; records acceptance currency for dense rewrite (2302).
     #[test]
-    fn ctxpack_2301_before_state_hashmap_churn_on_stream_304() {
+    fn ctxpack_2302_after_state_dense_pagerank_churn_on_stream_304() {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .and_then(std::path::Path::parent)
@@ -1118,8 +1303,6 @@ int main() {
         let mut max_nodes = 0usize;
         let mut min_edges = usize::MAX;
         let mut max_edges = 0usize;
-        let mut min_hm = usize::MAX;
-        let mut max_hm = 0usize;
         let mut min_iters = usize::MAX;
         let mut max_iters = 0usize;
 
@@ -1140,17 +1323,16 @@ int main() {
             let snap = LAST_PAGERANK_CHURN.with(|c| c.get());
             assert_eq!(snap.nodes, graph.node_count());
             assert_eq!(snap.edges, graph.edge_count());
-            // Asymptotic contract: 3 setup HashMaps + 1 `next` per iteration.
-            assert_eq!(snap.hashmap_constructs, 3 + snap.iterations);
-            assert_eq!(snap.per_iter_scratch_allocs, snap.iterations);
+            // CTXPACK-2302 targets: no score/degree/inbound/next HashMaps; no per-iter scratch.
+            assert_eq!(snap.hashmap_constructs, 0);
+            assert_eq!(snap.per_iter_scratch_allocs, 0);
+            assert_eq!(snap.index_map_constructs, 1);
             assert!(snap.iterations >= 1);
             assert!(snap.iterations <= rank_options.max_iterations);
             min_nodes = min_nodes.min(snap.nodes);
             max_nodes = max_nodes.max(snap.nodes);
             min_edges = min_edges.min(snap.edges);
             max_edges = max_edges.max(snap.edges);
-            min_hm = min_hm.min(snap.hashmap_constructs);
-            max_hm = max_hm.max(snap.hashmap_constructs);
             min_iters = min_iters.min(snap.iterations);
             max_iters = max_iters.max(snap.iterations);
             rows.push((rel.to_string(), snap));
@@ -1158,46 +1340,174 @@ int main() {
 
         assert_eq!(rows.len(), 10, "STREAM-304 suite must stay at 10 fixtures");
 
-        // Surface the table for humans (cargo test -- --nocapture) and for the
-        // CTXPACK-2301 design-doc before-state section.
-        eprintln!("CTXPACK-2301 before-state (ranked pack PageRank path):");
+        eprintln!("CTXPACK-2302 after-state (dense PageRank path):");
         eprintln!(
-            "{:<52} {:>6} {:>6} {:>5} {:>5} {:>5}",
-            "fixture", "nodes", "edges", "iters", "hm", "scratch"
+            "{:<52} {:>6} {:>6} {:>5} {:>5} {:>5} {:>5}",
+            "fixture", "nodes", "edges", "iters", "hm", "scratch", "idx"
         );
         for (rel, snap) in &rows {
             eprintln!(
-                "{:<52} {:>6} {:>6} {:>5} {:>5} {:>5}",
+                "{:<52} {:>6} {:>6} {:>5} {:>5} {:>5} {:>5}",
                 rel,
                 snap.nodes,
                 snap.edges,
                 snap.iterations,
                 snap.hashmap_constructs,
-                snap.per_iter_scratch_allocs
+                snap.per_iter_scratch_allocs,
+                snap.index_map_constructs
             );
         }
         eprintln!(
             "ranges: nodes={min_nodes}..={max_nodes} edges={min_edges}..={max_edges} \
-             iters={min_iters}..={max_iters} hashmap_constructs={min_hm}..={max_hm}"
+             iters={min_iters}..={max_iters} hashmap_constructs=0 scratch=0"
         );
 
-        // Measured 2026-08-05 on STREAM-304 (see CTXPACK-2301 design doc §5):
-        //   nodes=1771..=2117 edges=1799..=2142 iters=38..=55 hashmap=41..=58
+        // Cardinality must match CTXPACK-2301 before-state band for same AST/ASG.
         assert!(
-            min_nodes >= 1500 && max_nodes <= 3000,
-            "unexpected node cardinality: {min_nodes}..={max_nodes}"
+            min_nodes >= 1771 && max_nodes <= 2117,
+            "unexpected node cardinality vs 2301 before-state: {min_nodes}..={max_nodes}"
         );
         assert!(
-            min_edges >= 1500 && max_edges <= 3500,
-            "unexpected edge cardinality: {min_edges}..={max_edges}"
+            min_edges >= 1799 && max_edges <= 2142,
+            "unexpected edge cardinality vs 2301 before-state: {min_edges}..={max_edges}"
         );
         assert!(
-            min_hm >= 30 && max_hm <= 3 + RankOptions::default().max_iterations,
-            "unexpected HashMap construct counts: {min_hm}..={max_hm}"
+            min_iters >= 38 && max_iters <= 55,
+            "unexpected iteration counts vs 2301 before-state: {min_iters}..={max_iters}"
+        );
+    }
+
+    /// CTXPACK-2302 equality vs HashMap-pull baseline (2301 freeze contract).
+    ///
+    /// Primary: bit-identical post-normalize scores when the HashMap baseline
+    /// normalizes in `nodes` order (same associativity as dense `0..n`). That
+    /// proves pull-order CSR preservation — the densification contract.
+    ///
+    /// Footnote (2301 §3): historical HashMap `values().sum()` normalize can
+    /// leave a sub-ulp residual (~1e-15) with identical keep sets; 2303 ratifies
+    /// dense `0..n` as the freeze baseline (do not invent a third equality mode).
+    #[test]
+    fn ctxpack_2302_dense_vs_hashmap_equality_on_stream_304() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(std::path::Path::parent)
+            .expect("workspace root")
+            .to_path_buf();
+        let manifest = std::fs::read_to_string(root.join("samples/benchmark/MANIFEST.txt"))
+            .expect("STREAM-304 manifest");
+
+        let mut max_abs_residual = 0.0f64;
+        let mut bit_identical_fixtures = 0usize;
+        let mut residual_fixtures = 0usize;
+        let mut fixture_notes: Vec<String> = Vec::new();
+
+        for rel in manifest.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            let abs = root.join(rel);
+            let path = abs.to_string_lossy().into_owned();
+            let source = std::fs::read_to_string(&abs).expect("fixture");
+            let language = Language::from_path(&path);
+            let parsed = symbotree_parser::parse_source(&path, &source, language).unwrap();
+            let mut cache = AstCache::open_in_memory().unwrap();
+            cache.upsert_parse(&parsed).unwrap();
+            let root_id = cache.root_node_id(&path).unwrap().expect("root");
+            let ast = cache.subtree_as_ast(&path, root_id).unwrap().expect("ast");
+            let asg = cache.asg_edges().unwrap_or_default();
+            let rank_options = RankOptions::default();
+            let graph = StructuralGraph::from_ast(&ast, &path, Some(&source), &rank_options, &asg);
+
+            let dense = pagerank(&graph, &rank_options);
+            let baseline = pagerank_hashmap_baseline(&graph, &rank_options);
+            assert_eq!(dense.len(), baseline.len());
+
+            let mut fixture_max = 0.0f64;
+            let mut all_bits_equal = true;
+            for (&id, &d) in &dense {
+                let b = baseline[&id];
+                if d.to_bits() != b.to_bits() {
+                    all_bits_equal = false;
+                    fixture_max = fixture_max.max((d - b).abs());
+                }
+            }
+            max_abs_residual = max_abs_residual.max(fixture_max);
+
+            let pct = rank_options.threshold_percentile.unwrap_or(80.0);
+            let dense_cut = {
+                let values: Vec<f64> = dense.values().copied().collect();
+                percentile_cutoff(&values, pct)
+            };
+            let base_cut = {
+                let values: Vec<f64> = baseline.values().copied().collect();
+                percentile_cutoff(&values, pct)
+            };
+            let dense_keep: std::collections::BTreeSet<u64> = dense
+                .iter()
+                .filter(|(_, &s)| s >= dense_cut)
+                .map(|(&id, _)| id)
+                .collect();
+            let base_keep: std::collections::BTreeSet<u64> = baseline
+                .iter()
+                .filter(|(_, &s)| s >= base_cut)
+                .map(|(&id, _)| id)
+                .collect();
+
+            if all_bits_equal {
+                bit_identical_fixtures += 1;
+                fixture_notes.push(format!("{rel}: bit-identical"));
+            } else {
+                residual_fixtures += 1;
+                fixture_notes.push(format!(
+                    "{rel}: max_abs_residual={fixture_max:.3e} keep_sets_equal={}",
+                    dense_keep == base_keep
+                ));
+                assert_eq!(
+                    dense_keep, base_keep,
+                    "{rel}: retained node-id sets diverged under residual scores"
+                );
+            }
+        }
+
+        eprintln!("CTXPACK-2302 equality (dense vs HashMap baseline):");
+        for note in &fixture_notes {
+            eprintln!("  {note}");
+        }
+        eprintln!(
+            "bit_identical={bit_identical_fixtures}/10 residual={residual_fixtures}/10 \
+             max_abs_residual={max_abs_residual:.6e}"
+        );
+
+        assert_eq!(
+            bit_identical_fixtures, 10,
+            "dense vs nodes-order HashMap pull must be bit-identical; residual={max_abs_residual}"
+        );
+        assert_eq!(residual_fixtures, 0);
+
+        // Footnote: historical HashMap values().sum() normalize residual band.
+        let mut hist_max = 0.0f64;
+        for rel in manifest.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            let abs = root.join(rel);
+            let path = abs.to_string_lossy().into_owned();
+            let source = std::fs::read_to_string(&abs).expect("fixture");
+            let language = Language::from_path(&path);
+            let parsed = symbotree_parser::parse_source(&path, &source, language).unwrap();
+            let mut cache = AstCache::open_in_memory().unwrap();
+            cache.upsert_parse(&parsed).unwrap();
+            let root_id = cache.root_node_id(&path).unwrap().expect("root");
+            let ast = cache.subtree_as_ast(&path, root_id).unwrap().expect("ast");
+            let asg = cache.asg_edges().unwrap_or_default();
+            let rank_options = RankOptions::default();
+            let graph = StructuralGraph::from_ast(&ast, &path, Some(&source), &rank_options, &asg);
+            let dense = pagerank(&graph, &rank_options);
+            let classic = pagerank_hashmap_baseline_classic_normalize(&graph, &rank_options);
+            for (&id, &d) in &dense {
+                hist_max = hist_max.max((d - classic[&id]).abs());
+            }
+        }
+        eprintln!(
+            "footnote vs historical values().sum() normalize: max_abs_residual={hist_max:.6e}"
         );
         assert!(
-            min_iters >= 20 && max_iters <= RankOptions::default().max_iterations,
-            "unexpected iteration counts: {min_iters}..={max_iters}"
+            hist_max < 1e-12,
+            "historical normalize residual {hist_max} outside expected ulp band"
         );
     }
 
