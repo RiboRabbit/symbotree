@@ -1,7 +1,7 @@
 # TINF-3101 | Host deps and bpftime bootstrap on tinf
 
 **Type:** Implementation  
-**Status:** Implemented (product mirror; infra apply via Contents API)  
+**Status:** Implemented (product mirror + infra apply on `tinf`)  
 **Epic:** TINF-3100  
 **Depends on:** TINF-2501, SETUP-004  
 **Owner role:** Principal Architect  
@@ -39,15 +39,11 @@ Do **not** add a product-repo GitHub Actions workflow for this.
 
 ## 3. Infra apply
 
-Apply the same bytes to the infra repo sole workflow (operator; same pattern as
-TINF-2501):
+Applied to the infra repo sole workflow via Contents API:
 
-```bash
-CONTENT_B64="$(base64 -w0 docs/project-files/09-tinf/n1.yml)"
-# PUT .github/workflows/n1.yml on the infra repo via Contents API / gh api
-```
-
-Record the infra commit SHA in `agents/tickets.yaml` notes when apply lands.
+- Commit: https://github.com/RiboRabbit/tinf/commit/4517f146f370f677939681fa952db7ee26eac0b9
+- SHA: `4517f146f370f677939681fa952db7ee26eac0b9`
+- Path: `.github/workflows/n1.yml` (byte-identical to product mirror)
 
 ## 4. Invariants
 
@@ -61,5 +57,5 @@ Record the infra commit SHA in `agents/tickets.yaml` notes when apply lands.
 ## 5. Definition of Done
 
 - [x] Mirror `n1.yml` installs bpftime artifacts under `SYMBOTREE_BPFTIME_HOME`
-- [ ] Infra apply landed on tinf (commit SHA in catalog notes — operator)
+- [x] Infra apply landed on tinf (commit SHA in catalog notes)
 - [x] Catalog marks TINF-3101 `implemented`; `next_open` → TINF-3102
