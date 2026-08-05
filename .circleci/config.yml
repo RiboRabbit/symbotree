@@ -94,6 +94,16 @@ jobs:
     steps:
       - checkout
       - ensure-recent-rust
+      - run:
+          name: Install JDK for USDT Java e2e
+          command: |
+            set -euxo pipefail
+            # usdt_gc_e2e compiles/runs samples/instrument/GcHeavyApp.java
+            sudo apt-get update
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+              default-jdk-headless
+            javac -version
+            java -version
       - restore-cargo-cache
       - run:
           name: Format
