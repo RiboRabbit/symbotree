@@ -251,7 +251,11 @@ def check_probe_honesty_attested(root: Path) -> dict[str, Any]:
 
 
 def check_epic_closed(root: Path) -> dict[str, Any]:
-    """MCPOPS-3005: all MCPOPS tickets done and catalog.next_open is None."""
+    """MCPOPS-3005: all MCPOPS tickets done and phase 19 next_open is None.
+
+    Successor epics (e.g. TINF-3100) may leave global ``catalog.next_open()``
+    non-empty; only phase 19 must stay closed.
+    """
     missing_files = [
         p.as_posix()
         for p in (EPIC_REL, TICKET_3005_REL, TICKETS_REL)
@@ -300,8 +304,6 @@ def check_epic_closed(root: Path) -> dict[str, Any]:
     if block and "status: implemented" not in block:
         missing_symbols.append("tickets:MCPOPS-3005 status: implemented")
 
-    if next_open_id is not None:
-        status_issues.append(f"catalog.next_open={next_open_id}")
     if phase19_id is not None:
         status_issues.append(f"catalog.next_open(19)={phase19_id}")
 
@@ -309,12 +311,13 @@ def check_epic_closed(root: Path) -> dict[str, Any]:
         "ok": not missing_files
         and not missing_symbols
         and not status_issues
-        and next_open_id is None,
+        and phase19_id is None,
         "missing_files": missing_files,
         "missing_symbols": missing_symbols,
         "status_issues": status_issues,
         "statuses": statuses,
         "catalog_next_open": next_open_id,
+        "catalog_next_open_phase19": phase19_id,
         "path": EPIC_REL.as_posix(),
     }
 

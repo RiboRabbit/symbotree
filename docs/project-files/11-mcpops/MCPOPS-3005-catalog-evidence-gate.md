@@ -28,7 +28,7 @@ Close **MCPOPS-3000** once 3003 and 3004 are MCP-attested on tinf:
 | `cinf_discontinued` | cinf / local act CI retired; tinf-only plane |
 | `closed_loop_attested` | MCPOPS-3003 dry_run → `list_promote_status` |
 | `probe_honesty_attested` | MCPOPS-3004 `live=false` when bpftime unavailable |
-| `epic_closed` | all MCPOPS tickets done; `catalog.next_open()` is None |
+| `epic_closed` | all MCPOPS tickets done; `catalog.next_open(19)` is None (successor epics allowed) |
 
 Upstream evidence:
 
@@ -47,7 +47,8 @@ Upstream evidence:
 | MCPOPS-3004 | implemented |
 | MCPOPS-3005 | implemented |
 
-`catalog.next_open()` / `catalog.next_open(19)` → **None**.
+`catalog.next_open(19)` → **None**. Global `catalog.next_open()` may point at a
+successor epic (e.g. **TINF-3100** live bpftime on tinf).
 
 ---
 
@@ -56,6 +57,7 @@ Upstream evidence:
 - Do not reopen CIOPS-2600..2900 or cinf / `run_local_ci`
 - Do not open CTXPACK-2300/2400 in this ticket
 - Public `autonomy-edge` allowlist unchanged
+- Successor epic **TINF-3100** may open after this close (live bpftime host install)
 
 ---
 
@@ -63,4 +65,4 @@ Upstream evidence:
 
 - [x] LangGraph chunks cover 3003 + 3004 + epic close
 - [x] Epic MCPOPS-3000 marked Complete
-- [x] Catalog `next_open` is None
+- [x] Catalog `next_open(19)` is None (global next_open may be a successor)

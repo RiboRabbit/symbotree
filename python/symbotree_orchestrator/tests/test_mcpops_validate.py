@@ -72,9 +72,11 @@ def test_mcpops_3005_closes_epic():
     for name, chunk in result["chunks"].items():
         assert chunk["ok"] is True, (name, chunk)
     closed = result["chunks"]["epic_closed"]
-    assert closed["catalog_next_open"] is None
+    assert closed["catalog_next_open_phase19"] is None
     assert closed["statuses"]["MCPOPS-3001"] == "cancelled"
     assert closed["statuses"]["MCPOPS-3002"] == "cancelled"
     assert closed["statuses"]["MCPOPS-3003"] == "implemented"
     assert closed["statuses"]["MCPOPS-3004"] == "implemented"
     assert closed["statuses"]["MCPOPS-3005"] == "implemented"
+    # Global next_open may be the successor epic (TINF-3100); phase 19 stays closed.
+    assert closed["catalog_next_open"] in (None, "TINF-3101")
