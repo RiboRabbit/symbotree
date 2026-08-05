@@ -3964,21 +3964,27 @@ phases:
         title: Host deps and bpftime bootstrap on tinf
         epic: TINF-3100
         priority: 103
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/12-livebpf/TINF-3100-live-bpftime-on-tinf.md,
             docs/project-files/12-livebpf/TINF-3101-host-bpftime-bootstrap.md,
             docs/project-files/09-tinf/n1.yml,
+            docs/project-files/09-tinf/TINF-2501-single-workflow-session.md,
             docs/project-files/README.md,
             scripts/bootstrap_bpftime.sh,
             agents/tickets.yaml,
           ]
         notes: >
-          OPEN — Architect epic TINF-3100. Extend tinf n1.yml to init
-          third_party/bpftime, install cmake/libelf/boost/llvm deps, run
-          scripts/bootstrap_bpftime.sh, cache ~/.bpftime + build tree, fail if
-          CLI/agent artifacts missing. Infra-only apply; product CI untouched.
+          Implemented TINF-3101 (product mirror). n1.yml now: checkout
+          submodules recursive; apt cmake/clang/libelf/boost/llvm deps; cache
+          ~/.bpftime + third_party/bpftime/build by submodule SHA; run
+          scripts/bootstrap_bpftime.sh with SYMBOTREE_BPFTIME_STRICT=1;
+          fail if CLI/agent missing; export SYMBOTREE_BPFTIME_HOME to
+          GITHUB_ENV. Job env SYMBOTREE_BPFTIME_HOME=/home/runner/.bpftime,
+          SYMBOTREE_BPFTIME_REF=v0.2.0. Infra apply (tinf Contents API) is
+          operator follow-up — record infra commit SHA when applied. Next:
+          TINF-3102 daemon PATH boot smoke.
         depends_on: [TINF-2501, SETUP-004, MCPOPS-3004]
       - id: TINF-3102
         title: Daemon env wiring and boot smoke for live bpftime

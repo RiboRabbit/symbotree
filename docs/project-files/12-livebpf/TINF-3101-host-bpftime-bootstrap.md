@@ -1,7 +1,7 @@
 # TINF-3101 | Host deps and bpftime bootstrap on tinf
 
 **Type:** Implementation  
-**Status:** Pending  
+**Status:** Implemented (product mirror; infra apply via Contents API)  
 **Epic:** TINF-3100  
 **Depends on:** TINF-2501, SETUP-004  
 **Owner role:** Principal Architect  
@@ -18,34 +18,48 @@ daemon starts.
 Today the workflow builds only the workspace `*-daemon` release binary. That is
 why MCPOPS-3004 measured `bpftime_available=false`.
 
-## 2. Deliverable
+## 2. Deliverable (landed in mirror)
 
-Update [`docs/project-files/09-tinf/n1.yml`](../09-tinf/n1.yml) (then apply the
-same bytes to the infra repo sole workflow):
+Updated [`docs/project-files/09-tinf/n1.yml`](../09-tinf/n1.yml):
 
-1. Checkout / init `third_party/bpftime` (submodule depth 1; nested submodules
-   best-effort as in `scripts/bootstrap_bpftime.sh`).
-2. Install runner apt packages required by SETUP-004 / upstream bpftime
-   (at minimum: `cmake`, `g++`, `libelf-dev`, `libboost-all-dev`, plus LLVM/Clang
-   as needed for the pinned `SYMBOTREE_BPFTIME_REF`).
-3. Run `scripts/bootstrap_bpftime.sh` from the source `work/` tree with
-   `SYMBOTREE_BPFTIME_HOME` set (default `$HOME/.bpftime`).
-4. Cache strategy: cache `~/.bpftime` and the bpftime cmake build tree keyed by
-   bpftime ref + runner OS — avoid full rebuild on every dispatch when possible.
-5. Fail the job if artifacts are missing after bootstrap
-   (`bpftime` executable + `libbpftime-agent.so`).
+1. Checkout source with `submodules: recursive` + depth 1 (pulls
+   `third_party/bpftime`).
+2. Install runner apt packages aligned with SETUP-004 Dev Container deps
+   (`cmake`, `clang`, `libelf-dev`, `libboost-all-dev`, `llvm`/`llvm-dev`, …).
+3. Cache `${SYMBOTREE_BPFTIME_HOME}` (`/home/runner/.bpftime`) and
+   `work/third_party/bpftime/build` keyed by submodule SHA / pinned ref.
+4. Run `scripts/bootstrap_bpftime.sh` with `SYMBOTREE_BPFTIME_STRICT=1`.
+5. Fail the job if `bpftime` / `libbpftime-agent.so` are missing or help smoke
+   fails.
+
+Job env: `SYMBOTREE_BPFTIME_HOME=/home/runner/.bpftime`,
+`SYMBOTREE_BPFTIME_REF=v0.2.0`.
 
 Do **not** add a product-repo GitHub Actions workflow for this.
 
-## 3. Invariants
+## 3. Infra apply
+
+Apply the same bytes to the infra repo sole workflow (operator; same pattern as
+TINF-2501):
+
+```bash
+CONTENT_B64="$(base64 -w0 docs/project-files/09-tinf/n1.yml)"
+# PUT .github/workflows/n1.yml on the infra repo via Contents API / gh api
+```
+
+Record the infra commit SHA in `agents/tickets.yaml` notes when apply lands.
+
+## 4. Invariants
 
 - No hardcoded product/org/repo names in the workflow YAML.
 - Product CI untouched.
 - Public Cloud Run allowlist unchanged.
 - Keep MCPOPS-3004 honesty path intact for non-tinf / CLI-absent hosts.
+- Daemon `PATH` wiring for live MCP detection is **TINF-3102** (this ticket only
+  installs artifacts + exports `SYMBOTREE_BPFTIME_HOME` to `GITHUB_ENV`).
 
-## 4. Definition of Done
+## 5. Definition of Done
 
-- [ ] Mirror `n1.yml` installs bpftime artifacts under `SYMBOTREE_BPFTIME_HOME`
-- [ ] Infra apply landed on tinf (commit SHA recorded in catalog notes)
-- [ ] Catalog marks TINF-3101 `implemented`; `next_open` → TINF-3102
+- [x] Mirror `n1.yml` installs bpftime artifacts under `SYMBOTREE_BPFTIME_HOME`
+- [ ] Infra apply landed on tinf (commit SHA in catalog notes — operator)
+- [x] Catalog marks TINF-3101 `implemented`; `next_open` → TINF-3102

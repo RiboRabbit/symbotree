@@ -58,7 +58,7 @@ Do **not** claim live probes on public Cloud Run.
 
 | ID | Status | Concern |
 |----|--------|---------|
-| **TINF-3101** | pending | Host deps + bpftime bootstrap in `n1.yml` |
+| **TINF-3101** | implemented | Host deps + bpftime bootstrap in `n1.yml` |
 | **TINF-3102** | pending | Daemon env (`PATH`, `SYMBOTREE_BPFTIME_HOME`) + boot smoke |
 | **TINF-3103** | pending | MCP-attested live probes on tinf (evidence JSON) |
 | **TINF-3104** | pending | Catalog + LangGraph evidence gate / epic close |
