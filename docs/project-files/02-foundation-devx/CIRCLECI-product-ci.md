@@ -39,6 +39,34 @@ job overlapped a long `rust` run).
 After that, every push and PR on a branch with `.circleci/config.yml` triggers
 the `ci` workflow.
 
+## Reading private job logs (agents / local)
+
+CircleCI job logs for this private project are not public. Cloud-agent /
+developer environments that inject a `CIRCLECI_TOKEN` secret can query them
+directly — no temporary webhook dumps.
+
+```bash
+# Who am I?
+curl -sS -H "Circle-Token: $CIRCLECI_TOKEN" https://circleci.com/api/v2/me
+
+# Latest pipelines on a branch
+curl -sS -H "Circle-Token: $CIRCLECI_TOKEN" \
+  'https://circleci.com/api/v2/project/gh/RiboRabbit/symbotree/pipeline?branch=main'
+
+# Workflow → jobs for a pipeline id
+curl -sS -H "Circle-Token: $CIRCLECI_TOKEN" \
+  "https://circleci.com/api/v2/pipeline/<pipeline-id>/workflow"
+curl -sS -H "Circle-Token: $CIRCLECI_TOKEN" \
+  "https://circleci.com/api/v2/workflow/<workflow-id>/job"
+
+# Optional: CircleCI CLI (same token)
+#   echo "token: $CIRCLECI_TOKEN" > ~/.circleci/cli.yml   # host: https://circleci.com
+#   export CIRCLECI_CLI_TOKEN="$CIRCLECI_TOKEN"
+```
+
+Do **not** re-add ephemeral `webhook.site` failure dumps unless actively
+debugging a new red job with no token available.
+
 ## What still uses GitHub Actions
 
 | Workflow | Trigger left | Reason |
