@@ -52,12 +52,7 @@
 
 pub mod allowlist;
 pub mod auth;
-pub mod ci_ops;
 pub mod delivery;
-pub mod local_ci;
-pub mod local_ci_capacity;
-pub mod local_ci_runner;
-pub mod local_ci_workspace;
 pub mod mcp;
 pub mod platform;
 pub mod real_repo_baseline;
@@ -66,26 +61,13 @@ pub mod session_accounting;
 
 pub use allowlist::{
     ToolAllowlist, ALL_PRESET, AUTONOMY_EDGE_PRESET, AUTONOMY_EDGE_TOOLS, AUTONOMY_PRESET,
-    AUTONOMY_READONLY_TOOLS, CI_OPS_PRESET, CI_OPS_TOOLS, EDGE_MUTATOR_DENYLIST,
+    AUTONOMY_READONLY_TOOLS, EDGE_MUTATOR_DENYLIST,
 };
 pub use auth::{generate_token, resolve_token, AuthError, AuthToken};
 pub use delivery::{
     delivery_channel_tokens, mcp_instructions, memory_file, rule_ids, rule_sections,
     DeliveryChannelTokens, RuleSection, DELIVERY_CHANNEL_NAMES, MEMORY_FILE_REL_PATH,
     MIN_CHANNEL_TOKEN_SHARE, PACKED_AGENT_RULES, RULES_REL_PATH,
-};
-pub use local_ci_capacity::{
-    admit, admit_live, compute_capacity, parse_meminfo_available_mib, probe_host, snapshot_live,
-    CapacityConfig, CapacitySnapshot, HostResources, DEFAULT_CPU_PER_RUN, DEFAULT_HEADROOM,
-    DEFAULT_MEM_PER_RUN_MIB, DEFAULT_RESERVED_CPUS,
-};
-pub use local_ci_runner::{
-    build_act_event_json, ActRunner, LocalCiRunner, MockRunner, RunnerHandle, RunnerPoll,
-    DEFAULT_ACT_DEFAULT_BRANCH, DEFAULT_ACT_EVENT_NAME, DEFAULT_ACT_IMAGE,
-    DEFAULT_ACT_PLATFORM_LABELS,
-};
-pub use local_ci_workspace::{
-    local_ci_root, run_dir, sync_workspace, SyncedWorkspace, DEFAULT_LOCAL_CI_ROOT_REL,
 };
 pub use mcp::{mcp_tools, McpTool, MCP_PROTOCOL_VERSION};
 pub use platform::{

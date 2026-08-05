@@ -16,10 +16,25 @@ def test_mcpops_validate_noop_for_other_tickets():
     assert result["ok"] is True
 
 
-def test_mcpops_3001_local_ci_heal_ingest_chunk_passes():
+def test_mcpops_3001_cancelled_skips_local_ci_chunk():
     root = repo_root_from(Path(__file__))
     result = asyncio.run(verify_mcpops(root, ticket_id="MCPOPS-3001"))
+    assert result["skipped"] is True
+    assert result["ok"] is True
+    assert "cancelled" in result["reason"].lower()
+
+
+def test_mcpops_3002_cancelled_skips():
+    root = repo_root_from(Path(__file__))
+    result = asyncio.run(verify_mcpops(root, ticket_id="MCPOPS-3002"))
+    assert result["skipped"] is True
+    assert result["ok"] is True
+
+
+def test_mcpops_3003_asserts_cinf_discontinued():
+    root = repo_root_from(Path(__file__))
+    result = asyncio.run(verify_mcpops(root, ticket_id="MCPOPS-3003"))
     assert result["skipped"] is False
     assert result["ok"] is True, result
-    assert "local_ci_heal_ingest" in result["chunks"]
-    assert result["chunks"]["local_ci_heal_ingest"]["ok"] is True
+    assert "cinf_discontinued" in result["chunks"]
+    assert result["chunks"]["cinf_discontinued"]["ok"] is True

@@ -9,6 +9,9 @@
 //! The hosted public Cloud Run edge uses the stricter `autonomy-edge` preset
 //! (CLOUD-1601 ADR D6 / CLOUD-1604): mutators and closed-loop apply stay off
 //! the public URL (JSON-RPC `-32003`).
+//!
+//! The discontinued `ci-ops` / local-act CI plane (cinf) is no longer a
+//! preset — see `docs/project-files/10-ciops/DISCONTINUED.md`.
 
 use crate::mcp::mcp_tools;
 use std::collections::BTreeSet;
@@ -24,25 +27,6 @@ pub const AUTONOMY_EDGE_PRESET: &str = "autonomy-edge";
 
 /// Preset name that disables filtering (`--allow-tools all`).
 pub const ALL_PRESET: &str = "all";
-
-/// CIOPS-2602: GitHub Actions management tools for the `cinf` Tailscale plane.
-pub const CI_OPS_PRESET: &str = "ci-ops";
-
-/// Tools permitted under `--allow-tools ci-ops` (never on `autonomy-edge`).
-pub const CI_OPS_TOOLS: &[&str] = &[
-    "dispatch_workflow",
-    "list_workflow_runs",
-    "get_workflow_run",
-    "get_workflow_logs",
-    "cancel_workflow_run",
-    // CIOPS-2704: capacity-aware local-on-instance CI (act).
-    "run_local_ci",
-    "list_local_ci_runs",
-    "get_local_ci_run",
-    "get_local_ci_logs",
-    "cancel_local_ci_run",
-    "get_local_ci_capacity",
-];
 
 /// Read-only / analysis tools permitted for Cursor autonomy sessions.
 ///
@@ -97,19 +81,6 @@ pub const EDGE_MUTATOR_DENYLIST: &[&str] = &[
     "attach_usdt_probes",
     "ingest_heal_queue",
     "run_closed_loop",
-    // CIOPS-2602: Actions management stays off the public Cloud Run edge.
-    "dispatch_workflow",
-    "list_workflow_runs",
-    "get_workflow_run",
-    "get_workflow_logs",
-    "cancel_workflow_run",
-    // CIOPS-2704: local CI tools stay off the public edge.
-    "run_local_ci",
-    "list_local_ci_runs",
-    "get_local_ci_run",
-    "get_local_ci_logs",
-    "cancel_local_ci_run",
-    "get_local_ci_capacity",
 ];
 
 /// Optional least-privilege filter applied to `tools/list` and tool dispatch.
@@ -135,11 +106,6 @@ impl ToolAllowlist {
         Self::from_names(AUTONOMY_EDGE_TOOLS.iter().copied())
     }
 
-    /// CIOPS-2602: GitHub Actions ops preset for the `cinf` private plane.
-    pub fn ci_ops() -> Self {
-        Self::from_names(CI_OPS_TOOLS.iter().copied())
-    }
-
     pub fn from_names<I, S>(names: I) -> Self
     where
         I: IntoIterator<Item = S>,
@@ -149,7 +115,9 @@ impl ToolAllowlist {
         Self { allowed: Some(set) }
     }
 
-    /// Parse CLI / env value: `all`, `autonomy`, `autonomy-edge`, `ci-ops`, or CSV names.
+    /// Parse CLI / env value: `all`, `autonomy`, `autonomy-edge`, or CSV names.
+    ///
+    /// The retired `ci-ops` preset is rejected explicitly.
     pub fn parse(spec: &str) -> Result<Self, String> {
         let trimmed = spec.trim();
         if trimmed.is_empty() || trimmed.eq_ignore_ascii_case(ALL_PRESET) {
@@ -161,8 +129,11 @@ impl ToolAllowlist {
         if trimmed.eq_ignore_ascii_case(AUTONOMY_EDGE_PRESET) {
             return Ok(Self::autonomy_edge());
         }
-        if trimmed.eq_ignore_ascii_case(CI_OPS_PRESET) {
-            return Ok(Self::ci_ops());
+        if trimmed.eq_ignore_ascii_case("ci-ops") {
+            return Err(
+                "allow-tools preset 'ci-ops' is discontinued (cinf / local act CI retired; use tinf)"
+                    .into(),
+            );
         }
         let names: Vec<String> = trimmed
             .split(',')
@@ -262,9 +233,6 @@ mod tests {
         assert!(!names.iter().any(|n| n == "ingest_heal_queue"));
         assert!(!names.iter().any(|n| n == "attach_bpftime_probes"));
         assert!(!names.iter().any(|n| n == "inject_usdt_markers"));
-        for ci in CI_OPS_TOOLS {
-            assert!(!list.allows(ci), "autonomy-edge must deny CIOPS tool {ci}");
-        }
     }
 
     /// CTXPACK-1801: the public Cloud Run `autonomy-edge` allowlist must stay
@@ -292,21 +260,6 @@ mod tests {
             "public Cloud Run autonomy-edge tool list must be unchanged by CTXPACK-1801"
         );
         assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
-        for ci in CI_OPS_TOOLS {
-            assert!(!ToolAllowlist::autonomy_edge().allows(ci));
-        }
-    }
-
-    #[test]
-    fn ci_ops_preset_is_actions_only() {
-        let list = ToolAllowlist::ci_ops();
-        for name in CI_OPS_TOOLS {
-            assert!(list.allows(name), "ci-ops must allow {name}");
-        }
-        assert!(!list.allows("query_ast_node"));
-        assert!(!list.allows("execute_ast_surgery"));
-        assert!(!list.allows("pack_context"));
-        assert!(!list.allows("run_closed_loop"));
     }
 
     #[test]
@@ -316,14 +269,12 @@ mod tests {
         assert!(ToolAllowlist::parse("autonomy-edge")
             .unwrap()
             .is_restricted());
-        assert!(ToolAllowlist::parse("ci-ops").unwrap().is_restricted());
+        assert!(ToolAllowlist::parse("ci-ops")
+            .unwrap_err()
+            .contains("discontinued"));
         let edge = ToolAllowlist::parse("autonomy-edge").unwrap();
         assert!(edge.allows("query_ast_node"));
         assert!(!edge.allows("run_closed_loop"));
-        assert!(!edge.allows("dispatch_workflow"));
-        let ci = ToolAllowlist::parse("ci-ops").unwrap();
-        assert!(ci.allows("dispatch_workflow"));
-        assert!(!ci.allows("query_ast_node"));
         let custom = ToolAllowlist::parse("query_ast_node,run_sast_scan").unwrap();
         assert!(custom.allows("query_ast_node"));
         assert!(!custom.allows("list_probe_targets"));
