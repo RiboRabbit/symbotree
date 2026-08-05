@@ -14,10 +14,17 @@ emergency `workflow_dispatch`, but **automatic PR/push triggers are off**.
 
 | Job | What it runs |
 |---|---|
-| `rust` | `cargo fmt --check`, `clippy -D warnings`, `cargo test --workspace` |
-| `python` | `ruff check`, `pytest` (live cargo paths skip without a toolchain) |
+| `rust` | JDK + Node install, `cargo fmt --check`, `clippy -D warnings`, `cargo test --workspace` |
+| `py-unit` | `clang`/`gcc` apt install, `ruff check`, unit `pytest` (`-m "not integration"`) in a venv |
 | `bootstrap` | `scripts/bootstrap.sh` twice (idempotency) |
 | `sast` | Release CLI build + differential SAST on changed sources |
+
+### Concurrency
+
+Jobs run **fully serially** (`bootstrap` → `py-unit` → `rust` → `sast`)
+so peak Docker concurrency is **1**. Low CircleCI plans abort excess parallel
+containers with an opaque failure and no step logs (observed whenever a second
+job overlapped a long `rust` run).
 
 ## Connect the repo (one-time)
 

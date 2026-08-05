@@ -34,6 +34,14 @@ fn markers_to_attach(markers: &[UsdtMarker]) -> Vec<UsdtAttachTarget> {
 
 #[test]
 fn java_gc_lifecycle_keeps_usdt_attachments_continuous() {
+    // cimg/rust (and some minimal hosts) omit a JDK; skip rather than panic.
+    if Command::new("javac").arg("-version").output().is_err()
+        || Command::new("java").arg("-version").output().is_err()
+    {
+        eprintln!("skipping usdt_gc_e2e: javac/java not on PATH");
+        return;
+    }
+
     let path = workspace_sample("GcHeavyApp.java");
     let source = std::fs::read_to_string(&path).unwrap();
     let mut cache = AstCache::open_in_memory().unwrap();

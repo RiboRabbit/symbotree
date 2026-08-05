@@ -76,6 +76,10 @@ fn injects_usdt_nops_into_java_high_risk_sites_with_zero_logic_change() {
     assert!(report.modified_source.contains("class SymbotreeUsdt"));
 
     // Native compile (javac) must succeed — markers are real statements.
+    if Command::new("javac").arg("-version").output().is_err() {
+        eprintln!("skipping javac check: javac not on PATH");
+        return;
+    }
     let dir = TempDir::new().unwrap();
     let src = dir.path().join("GcHeavyApp.java");
     std::fs::write(&src, &report.modified_source).unwrap();
@@ -107,6 +111,10 @@ fn injects_usdt_nops_into_nodejs_high_risk_sites() {
     assert!(report.modified_source.contains(USDT_MARKER_PREFIX));
 
     // Node still parses / runs (USDT helper is optional short-circuit).
+    if Command::new("node").arg("--version").output().is_err() {
+        eprintln!("skipping node runtime check: node not on PATH");
+        return;
+    }
     let dir = TempDir::new().unwrap();
     let src = dir.path().join("gc_heavy_app.js");
     std::fs::write(&src, &report.modified_source).unwrap();

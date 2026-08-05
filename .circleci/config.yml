@@ -2,21 +2,26 @@
 #
 # Connect the GitHub repo at https://app.circleci.com then push this branch.
 # Resource class / parallelism can be tuned in the CircleCI project settings.
+#
+# Concurrency: run ONE Docker job at a time. Low CircleCI plans abort excess
+# parallel jobs with an opaque "tests failed" status and no step logs.
 version: 2.1
 
 executors:
   rust-executor:
     docker:
       - image: cimg/rust:1.85
+    # Workspace clippy/test needs headroom; medium (4GB) OOMs on cold builds.
     resource_class: large
     working_directory: ~/project
     environment:
       CARGO_TERM_COLOR: always
       RUST_BACKTRACE: "1"
+      CARGO_TERM_PROGRESS_WHEN: never
 
   python-executor:
     docker:
-      - image: cimg/python:3.12
+      - image: cimg/python:3.12.11
     resource_class: medium
     working_directory: ~/project
 
@@ -43,14 +48,14 @@ commands:
     steps:
       - restore_cache:
           keys:
-            - cargo-v2-{{ checksum "Cargo.lock" }}-{{ .Branch }}
-            - cargo-v2-{{ checksum "Cargo.lock" }}-
-            - cargo-v2-
+            - cargo-v3-{{ checksum "Cargo.lock" }}-{{ .Branch }}
+            - cargo-v3-{{ checksum "Cargo.lock" }}-
+            - cargo-v3-
 
   save-cargo-cache:
     steps:
       - save_cache:
-          key: cargo-v2-{{ checksum "Cargo.lock" }}-{{ .Branch }}
+          key: cargo-v3-{{ checksum "Cargo.lock" }}-{{ .Branch }}
           paths:
             - ~/.cargo/registry
             - ~/.cargo/git
@@ -62,12 +67,25 @@ jobs:
     steps:
       - checkout
       - ensure-recent-rust
+      - run:
+          name: Install JDK, Node, and g++ for e2e fixtures
+          command: |
+            set -euxo pipefail
+            # USDT / instrument e2e fixtures need javac, node, and g++.
+            sudo apt-get update
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+              default-jdk-headless nodejs g++ build-essential
+            javac -version
+            java -version
+            node --version
+            g++ --version | head -1
       - restore-cargo-cache
       - run:
           name: Format
           command: cargo fmt --all -- --check
       - run:
           name: Clippy
+          no_output_timeout: 20m
           command: cargo clippy --workspace --all-targets -- -D warnings
       - run:
           name: Test
@@ -75,37 +93,62 @@ jobs:
           command: cargo test --workspace
       - save-cargo-cache
 
-  python:
+  py-unit:
     executor: python-executor
     steps:
       - checkout
+      - run:
+          name: Install clang/gcc for bpftime sample compile
+          command: |
+            set -euxo pipefail
+            # test_verify_bpftime_env_mock_malloc compiles samples/bpftime via clang.
+            sudo apt-get update
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+              clang build-essential
+            clang --version
+            gcc --version | head -1
+      - run:
+          name: Create venv
+          command: |
+            set -euxo pipefail
+            python --version
+            python -m venv ~/venv
+            # shellcheck source=/dev/null
+            source ~/venv/bin/activate
+            python -m pip install --upgrade pip
       - restore_cache:
           keys:
-            - pip-v1-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
-            - pip-v1-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-
-            - pip-v1-
+            - pip-v6-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
+            - pip-v6-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-
+            - pip-v6-
       - run:
           name: Install orchestrator
           command: |
-            python -m pip install --upgrade pip
-            pip install -e "./python/symbotree_orchestrator[dev]"
-            pip install ruff
+            set -euxo pipefail
+            # shellcheck source=/dev/null
+            source ~/venv/bin/activate
+            python -m pip install -e "./python/symbotree_orchestrator[dev]"
+            python -c 'import symbotree_orchestrator, ruff, pytest; print("imports-ok")'
       - save_cache:
-          key: pip-v1-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
+          key: pip-v6-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
           paths:
             - ~/.cache/pip
       - run:
           name: Ruff
-          command: ruff check python/symbotree_orchestrator
+          command: |
+            set -euxo pipefail
+            # shellcheck source=/dev/null
+            source ~/venv/bin/activate
+            python -m ruff check python/symbotree_orchestrator
       - run:
           name: Pytest (unit)
-          # Unit gate from PR #103: live cargo/CLI tests are @pytest.mark.integration
-          # and covered by the Rust job. Keep PR CircleCI fast.
-          environment:
-            SYMBOTREE_SKIP_LIVE: "1"
           command: |
+            set -euxo pipefail
+            # shellcheck source=/dev/null
+            source ~/venv/bin/activate
+            export SYMBOTREE_SKIP_LIVE=1
             export PYTHONPATH=python/symbotree_orchestrator
-            pytest -q -m "not integration" python/symbotree_orchestrator/tests
+            python -m pytest -q -m 'not integration' python/symbotree_orchestrator/tests
 
   bootstrap:
     executor: base-executor
@@ -144,17 +187,15 @@ jobs:
                 exit 0
               fi
             fi
-            mapfile -t FILES < <(
-              git diff --name-only --diff-filter=ACMR "${BASE}...${HEAD}" \
-                | grep -E '\.(c|cc|cpp|cxx|h|hpp|py|js|mjs|cjs|go|rs|java|kt|kts|sql)$' \
-                || true
-            )
-            if [[ ${#FILES[@]} -eq 0 ]]; then
+            git diff --name-only --diff-filter=ACMR "${BASE}...${HEAD}" \
+              | grep -E '\.(c|cc|cpp|cxx|h|hpp|py|js|mjs|cjs|go|rs|java|kt|kts|sql)$' \
+              > /tmp/sast-files.txt || true
+            if [[ ! -s /tmp/sast-files.txt ]]; then
               echo "No supported source files changed; skipping SAST."
               exit 0
             fi
             mkdir -p .symbotree/baseline
-            printf '%s\n' "${FILES[@]}" | tee /tmp/sast-files.txt
+            cat /tmp/sast-files.txt
             while IFS= read -r file; do
               [[ -z "${file}" ]] && continue
               mkdir -p ".symbotree/baseline/$(dirname "${file}")"
@@ -162,6 +203,7 @@ jobs:
                 git show "${BASE}:${file}" > ".symbotree/baseline/${file}"
               fi
             done < /tmp/sast-files.txt
+            mapfile -t FILES < /tmp/sast-files.txt
             ./target/release/symbotree \
               --format json \
               --cache .symbotree/sast-cache.db \
@@ -169,7 +211,8 @@ jobs:
               --baseline-dir .symbotree/baseline \
               --sarif .symbotree/sast-results.sarif \
               "${FILES[@]}" | tee .symbotree/sast-report.json
-            BLOCKING=$(python3 - <<'PY'
+            # Avoid bash heredocs here: CircleCI config v2.1 reserves that digraph.
+            BLOCKING=$(python3 -c '
             import json, sys
             report = json.load(open(".symbotree/sast-report.json"))
             findings = report.get("findings") or []
@@ -181,22 +224,32 @@ jobs:
             if blocking:
                 for f in blocking:
                     print(
-                        f"{f.get('path')}:{f.get('start_row', 0)+1}:"
-                        f"{f.get('matched_name')}:{f.get('rule_id')}",
+                        "%s:%s:%s:%s"
+                        % (
+                            f.get("path"),
+                            f.get("start_row", 0) + 1,
+                            f.get("matched_name"),
+                            f.get("rule_id"),
+                        ),
                         file=sys.stderr,
                     )
-            PY
-            )
+            ')
             if [[ "${BLOCKING}" != "0" ]]; then
               echo "SAST reported ${BLOCKING} non-fixture finding(s); failing."
               exit 1
             fi
 
 workflows:
-  # Continuously run the gate suite on every commit / PR.
+  # Fully serial so peak Docker concurrency is 1 on constrained plans.
   ci:
     jobs:
-      - rust
-      - python
       - bootstrap
-      - sast
+      - py-unit:
+          requires:
+            - bootstrap
+      - rust:
+          requires:
+            - py-unit
+      - sast:
+          requires:
+            - rust
