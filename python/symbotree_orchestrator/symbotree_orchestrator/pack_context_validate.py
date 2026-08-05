@@ -1109,8 +1109,8 @@ def check_pack_path_graph_fuse(root: Path) -> dict[str, Any]:
 def check_pack_path_dense_pagerank(root: Path) -> dict[str, Any]:
     """CTXPACK-2301..2303: dense PageRank contracts (static).
 
-    Phase A open: epic + catalog present; HashMap PageRank retained until 2302.
-    Implementation / freeze flags stay soft until those tickets land.
+    After 2301: design spike + freeze draft are hard; HashMap PageRank retained
+    until 2302. Implementation / freeze flags stay soft until those tickets land.
     """
     rank = _read_source(root, RANK_REL_PATH)
     epic = _read_source(
@@ -1154,13 +1154,20 @@ def check_pack_path_dense_pagerank(root: Path) -> dict[str, Any]:
             and "adjacency: HashMap<u64, Vec<u64>>" in rank
         )
     )
-    # Soft until 2301: design doc names freeze contract + measurement currency.
+    # Hard once 2301 lands: design doc names CSR layout, freeze contract, and
+    # measured before-state counters (acceptance currency).
+    ticket_2301_l = ticket_2301.lower()
     design_spike = (
         bool(ticket_2301)
         and "HashMap" in ticket_2301
-        and "freeze" in ticket_2301.lower()
-        and ("counter" in ticket_2301.lower() or "alloc" in ticket_2301.lower())
+        and "freeze" in ticket_2301_l
+        and ("counter" in ticket_2301_l or "alloc" in ticket_2301_l)
+        and ("CSR" in ticket_2301 or "offsets" in ticket_2301)
+        and "bit-identical" in ticket_2301_l
+        and ("before-state" in ticket_2301_l or "before state" in ticket_2301_l)
+        and ("1771" in ticket_2301 or "hashmap_constructs" in ticket_2301_l)
         and status_2301 == "implemented"
+        and "Implemented" in ticket_2301
     )
     # Soft until 2302: dense storage landed; public pagerank still present.
     dense_impl = (

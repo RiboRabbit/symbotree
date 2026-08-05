@@ -4078,7 +4078,7 @@ phases:
         title: Dense adjacency / score storage design + spike measurements
         epic: CTXPACK-2300
         priority: 107
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-2300-dense-pagerank.md,
@@ -4092,10 +4092,13 @@ phases:
             agents/tickets.yaml,
           ]
         notes: >
-          Open CTXPACK-2300 phase 21. Design dense adjacency/score layout and
-          record HashMap churn counters on the ranked path; draft freeze
-          equality contract. Do NOT rewrite pagerank yet; do NOT change cutoff,
-          damping, floor, or anchors. Do NOT open CTXPACK-2400. Next: 2302.
+          Implemented. Dense layout = CSR inbound + Vec<f64> ping-pong; freeze
+          contract draft prefers bit-identical scores (fallback ratified ε +
+          identical retained sets) in CTXPACK-2301-dense-adjacency-design.md §3.
+          Before-state on STREAM-304: nodes 1771..=2117, edges 1799..=2142,
+          iters 38..=55, HashMap constructs 41..=58 (3+I), per-iter scratch = I.
+          pagerank remains HashMap-backed until 2302. No MCP/allowlist/2400.
+          Next: CTXPACK-2302.
         depends_on: [CTXPACK-2203]
       - id: CTXPACK-2302
         title: Implement dense PageRank behind same public API
@@ -4113,7 +4116,8 @@ phases:
             agents/tickets.yaml,
           ]
         notes: >
-          Pending until CTXPACK-2301 design + freeze contract land. Implement
+          Pending until CTXPACK-2301 design + freeze contract land (now landed:
+          CSR inbound + Vec<f64> ping-pong; bit-identical preferred). Implement
           dense storage/iteration; keep pub fn pagerank API; preserve 2201/2202
           I/O fuse invariants. No MCP/allowlist/surgery.
         depends_on: [CTXPACK-2301]

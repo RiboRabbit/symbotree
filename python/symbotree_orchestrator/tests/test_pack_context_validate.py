@@ -225,12 +225,12 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_2303_present"] is True
     assert result["epic"] == "CTXPACK-2300"
     assert result["closed_epic"] == "CTXPACK-2200"
-    assert result["next_open"] == "CTXPACK-2301"
+    assert result["next_open"] == "CTXPACK-2302"
     assert result["epic_complete"] is False
 
 
-def test_pack_path_dense_pagerank_phase_a_open_gate():
-    """CTXPACK-2300 Phase A: epic + catalog open; HashMap retained; impl soft."""
+def test_pack_path_dense_pagerank_phase_b_design_landed():
+    """CTXPACK-2301 landed: design spike hard; HashMap retained; 2302/2303 soft."""
     root = repo_root_from(Path(__file__))
     result = check_pack_path_dense_pagerank(root)
     assert result["ok"] is True, result.get("missing")
@@ -240,12 +240,16 @@ def test_pack_path_dense_pagerank_phase_a_open_gate():
     assert result["required"]["hashmap_pagerank_until_2302"] is True
     assert result["required"]["stream_302_pins_present"] is True
     assert result["required"]["ctxpack_2400_parked"] is True
-    assert result["status_2301"] == "pending"
+    assert result["required"]["design_spike_landed"] is True
+    assert result["status_2301"] == "implemented"
     assert result["status_2302"] == "pending"
     assert result["status_2303"] == "pending"
-    assert "design_spike_landed" in result["soft"]
+    assert "design_spike_landed" not in result["soft"]
     assert "dense_pagerank_implemented" in result["soft"]
     assert "freeze_suite_dense_hold" in result["soft"]
+    assert result["ctxpack_2301_ok"] is True
+    assert result["ctxpack_2302_ok"] is False
+    assert result["ctxpack_2303_ok"] is False
 
 
 def test_verify_pack_context_ok():
@@ -286,7 +290,7 @@ def test_verify_pack_context_ok():
     assert result["catalog_epic"] == "CTXPACK-2300"
     assert result["catalog_closed_epic"] == "CTXPACK-2200"
     assert result["catalog_epic_complete"] is False
-    assert result["catalog_next_open"] == "CTXPACK-2301"
+    assert result["catalog_next_open"] == "CTXPACK-2302"
     assert result["ctxpack_2102_ok"] is True
     assert result["ctxpack_2103_ok"] is True
     assert result["pack_path_graph_fuse_ok"] is True

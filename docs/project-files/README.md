@@ -126,7 +126,7 @@ artifacts; they are grouped here by role and epic ID.
 | `CTXPACK-2100-pack-path-hotpath-cleanup.md` | `CTXPACK-2100` | Pack/cache hot-path cleanup (pre_had_*, warm skip, prepare hoist) — **complete** |
 | `CTXPACK-2200-pack-path-graph-fuse.md` | `CTXPACK-2200` | Single AST materialization + ASG fetch on ranked pack — **complete** |
 | `CTXPACK-2300-dense-pagerank.md` | `CTXPACK-2300` | Dense PageRank (`HashMap` → `Vec` / adjacency arrays) — **open** (phase 21) |
-| `CTXPACK-2301-dense-adjacency-design.md` | `CTXPACK-2301` | Dense layout design + spike measurements (no cutoff change) |
+| `CTXPACK-2301-dense-adjacency-design.md` | `CTXPACK-2301` | Dense layout design + spike measurements (CSR + freeze draft) — **implemented** |
 | `CTXPACK-2302-dense-pagerank-impl.md` | `CTXPACK-2302` | Implement dense PageRank behind same public API |
 | `CTXPACK-2303-dense-pagerank-freeze-proof.md` | `CTXPACK-2303` | Freeze / ratchet proof + LangGraph closeout |
 

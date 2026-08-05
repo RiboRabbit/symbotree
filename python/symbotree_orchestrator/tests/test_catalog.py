@@ -166,10 +166,10 @@ def test_catalog_loads_phases():
     assert catalog.get("TINF-3104").is_done is True
     assert catalog.next_open(20) is None
     assert catalog.next_open(21) is not None
-    assert catalog.next_open(21).id == "CTXPACK-2301"
-    assert catalog.next_open().id == "CTXPACK-2301"
+    assert catalog.next_open(21).id == "CTXPACK-2302"
+    assert catalog.next_open().id == "CTXPACK-2302"
     assert catalog.get("CTXPACK-2301") is not None
-    assert catalog.get("CTXPACK-2301").status == "pending"
+    assert catalog.get("CTXPACK-2301").status == "implemented"
     assert catalog.get("CTXPACK-2301").epic == "CTXPACK-2300"
     assert catalog.get("CTXPACK-2302").status == "pending"
     assert catalog.get("CTXPACK-2303").status == "pending"
