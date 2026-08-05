@@ -358,6 +358,36 @@ fn first_identifier_name(node: &AstNode, source: Option<&str>) -> Option<String>
     None
 }
 
+/// CTXPACK-2301 before-state spike: HashMap / scratch / cardinality counters for
+/// one `pagerank` call. Test-only; never changes scores. Acceptance currency for
+/// densification (not wall-clock).
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct PagerankChurnSnapshot {
+    /// HashMap constructs inside `pagerank` (`scores` + `out_degree` + `inbound`
+    /// + one `next` per power iteration). Excludes `StructuralGraph.adjacency`.
+    hashmap_constructs: usize,
+    /// Fresh per-iteration scratch maps (`next`).
+    per_iter_scratch_allocs: usize,
+    nodes: usize,
+    edges: usize,
+    iterations: usize,
+}
+
+#[cfg(test)]
+thread_local! {
+    static LAST_PAGERANK_CHURN: std::cell::Cell<PagerankChurnSnapshot> =
+        const {
+            std::cell::Cell::new(PagerankChurnSnapshot {
+                hashmap_constructs: 0,
+                per_iter_scratch_allocs: 0,
+                nodes: 0,
+                edges: 0,
+                iterations: 0,
+            })
+        };
+}
+
 /// Run PageRank on `graph`, returning a score per node id.
 ///
 /// Isolated nodes still receive the teleport mass `1/n`, so an unreferenced
@@ -366,6 +396,18 @@ pub fn pagerank(graph: &StructuralGraph, options: &RankOptions) -> HashMap<u64, 
     let n = graph.node_count();
     let mut scores = HashMap::new();
     if n == 0 {
+        #[cfg(test)]
+        {
+            LAST_PAGERANK_CHURN.with(|c| {
+                c.set(PagerankChurnSnapshot {
+                    hashmap_constructs: 1, // empty `scores` only
+                    per_iter_scratch_allocs: 0,
+                    nodes: 0,
+                    edges: 0,
+                    iterations: 0,
+                })
+            });
+        }
         return scores;
     }
 
@@ -391,7 +433,13 @@ pub fn pagerank(graph: &StructuralGraph, options: &RankOptions) -> HashMap<u64, 
         }
     }
 
+    #[cfg(test)]
+    let mut iterations = 0usize;
     for _ in 0..options.max_iterations {
+        #[cfg(test)]
+        {
+            iterations += 1;
+        }
         let mut next = HashMap::with_capacity(n);
         let mut dangling_mass = 0.0;
         for &id in graph.nodes() {
@@ -425,6 +473,19 @@ pub fn pagerank(graph: &StructuralGraph, options: &RankOptions) -> HashMap<u64, 
         for value in scores.values_mut() {
             *value /= total;
         }
+    }
+    #[cfg(test)]
+    {
+        // 3 setup maps (`scores`, `out_degree`, `inbound`) + 1 `next` per iter.
+        LAST_PAGERANK_CHURN.with(|c| {
+            c.set(PagerankChurnSnapshot {
+                hashmap_constructs: 3 + iterations,
+                per_iter_scratch_allocs: iterations,
+                nodes: n,
+                edges: graph.edge_count(),
+                iterations,
+            })
+        });
     }
     scores
 }
@@ -1037,6 +1098,106 @@ int main() {
         assert!(
             smallest >= MIN_THRESHOLD_PRE_SYMBOLS * 50,
             "the floor is no longer far below the frozen suite: smallest={smallest}"
+        );
+    }
+
+    /// CTXPACK-2301 before-state spike: HashMap churn / cardinality on STREAM-304.
+    /// Does not change scores; records acceptance currency for dense rewrite (2302).
+    #[test]
+    fn ctxpack_2301_before_state_hashmap_churn_on_stream_304() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(std::path::Path::parent)
+            .expect("workspace root")
+            .to_path_buf();
+        let manifest = std::fs::read_to_string(root.join("samples/benchmark/MANIFEST.txt"))
+            .expect("STREAM-304 manifest");
+
+        let mut rows: Vec<(String, PagerankChurnSnapshot)> = Vec::new();
+        let mut min_nodes = usize::MAX;
+        let mut max_nodes = 0usize;
+        let mut min_edges = usize::MAX;
+        let mut max_edges = 0usize;
+        let mut min_hm = usize::MAX;
+        let mut max_hm = 0usize;
+        let mut min_iters = usize::MAX;
+        let mut max_iters = 0usize;
+
+        for rel in manifest.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            let abs = root.join(rel);
+            let path = abs.to_string_lossy().into_owned();
+            let source = std::fs::read_to_string(&abs).expect("fixture");
+            let language = Language::from_path(&path);
+            let parsed = symbotree_parser::parse_source(&path, &source, language).unwrap();
+            let mut cache = AstCache::open_in_memory().unwrap();
+            cache.upsert_parse(&parsed).unwrap();
+            let root_id = cache.root_node_id(&path).unwrap().expect("root");
+            let ast = cache.subtree_as_ast(&path, root_id).unwrap().expect("ast");
+            let asg = cache.asg_edges().unwrap_or_default();
+            let rank_options = RankOptions::default();
+            let graph = StructuralGraph::from_ast(&ast, &path, Some(&source), &rank_options, &asg);
+            let _scores = pagerank(&graph, &rank_options);
+            let snap = LAST_PAGERANK_CHURN.with(|c| c.get());
+            assert_eq!(snap.nodes, graph.node_count());
+            assert_eq!(snap.edges, graph.edge_count());
+            // Asymptotic contract: 3 setup HashMaps + 1 `next` per iteration.
+            assert_eq!(snap.hashmap_constructs, 3 + snap.iterations);
+            assert_eq!(snap.per_iter_scratch_allocs, snap.iterations);
+            assert!(snap.iterations >= 1);
+            assert!(snap.iterations <= rank_options.max_iterations);
+            min_nodes = min_nodes.min(snap.nodes);
+            max_nodes = max_nodes.max(snap.nodes);
+            min_edges = min_edges.min(snap.edges);
+            max_edges = max_edges.max(snap.edges);
+            min_hm = min_hm.min(snap.hashmap_constructs);
+            max_hm = max_hm.max(snap.hashmap_constructs);
+            min_iters = min_iters.min(snap.iterations);
+            max_iters = max_iters.max(snap.iterations);
+            rows.push((rel.to_string(), snap));
+        }
+
+        assert_eq!(rows.len(), 10, "STREAM-304 suite must stay at 10 fixtures");
+
+        // Surface the table for humans (cargo test -- --nocapture) and for the
+        // CTXPACK-2301 design-doc before-state section.
+        eprintln!("CTXPACK-2301 before-state (ranked pack PageRank path):");
+        eprintln!(
+            "{:<52} {:>6} {:>6} {:>5} {:>5} {:>5}",
+            "fixture", "nodes", "edges", "iters", "hm", "scratch"
+        );
+        for (rel, snap) in &rows {
+            eprintln!(
+                "{:<52} {:>6} {:>6} {:>5} {:>5} {:>5}",
+                rel,
+                snap.nodes,
+                snap.edges,
+                snap.iterations,
+                snap.hashmap_constructs,
+                snap.per_iter_scratch_allocs
+            );
+        }
+        eprintln!(
+            "ranges: nodes={min_nodes}..={max_nodes} edges={min_edges}..={max_edges} \
+             iters={min_iters}..={max_iters} hashmap_constructs={min_hm}..={max_hm}"
+        );
+
+        // Measured 2026-08-05 on STREAM-304 (see CTXPACK-2301 design doc §5):
+        //   nodes=1771..=2117 edges=1799..=2142 iters=38..=55 hashmap=41..=58
+        assert!(
+            min_nodes >= 1500 && max_nodes <= 3000,
+            "unexpected node cardinality: {min_nodes}..={max_nodes}"
+        );
+        assert!(
+            min_edges >= 1500 && max_edges <= 3500,
+            "unexpected edge cardinality: {min_edges}..={max_edges}"
+        );
+        assert!(
+            min_hm >= 30 && max_hm <= 3 + RankOptions::default().max_iterations,
+            "unexpected HashMap construct counts: {min_hm}..={max_hm}"
+        );
+        assert!(
+            min_iters >= 20 && max_iters <= RankOptions::default().max_iterations,
+            "unexpected iteration counts: {min_iters}..={max_iters}"
         );
     }
 
