@@ -98,12 +98,14 @@ jobs:
           name: Ruff
           command: ruff check python/symbotree_orchestrator
       - run:
-          name: Pytest
-          # Live cargo/CLI paths skip when neither binary nor cargo is present
-          # (matches the former GHA Python job image).
+          name: Pytest (unit)
+          # Unit gate from PR #103: live cargo/CLI tests are @pytest.mark.integration
+          # and covered by the Rust job. Keep PR CircleCI fast.
+          environment:
+            SYMBOTREE_SKIP_LIVE: "1"
           command: |
             export PYTHONPATH=python/symbotree_orchestrator
-            pytest -q python/symbotree_orchestrator/tests
+            pytest -q -m "not integration" python/symbotree_orchestrator/tests
 
   bootstrap:
     executor: base-executor
