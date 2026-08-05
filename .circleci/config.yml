@@ -76,41 +76,46 @@ jobs:
       - save-cargo-cache
 
   python:
-    executor: python-executor
+    # Reuse cimg/base (already proven green via bootstrap) to avoid a separate
+    # cimg/python pull/path failure mode we cannot inspect without CircleCI logs.
+    executor: base-executor
     steps:
       - checkout
       - restore_cache:
           keys:
-            - pip-v3-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
-            - pip-v3-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-
-            - pip-v3-
+            - pip-v4-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
+            - pip-v4-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-
+            - pip-v4-
+      - run:
+          name: Install Python toolchain
+          command: |
+            set -euxo pipefail
+            sudo apt-get update
+            sudo apt-get install -y python3 python3-pip python3-venv
+            python3 --version
+            python3 -m pip install --upgrade pip
       - run:
           name: Install orchestrator
           command: |
             set -euxo pipefail
-            python --version
-            python -m pip install --upgrade pip
-            # Quote extras so bash never treats [dev] as a glob.
-            python -m pip install -e 'python/symbotree_orchestrator[dev]'
-            python -c 'import symbotree_orchestrator, ruff, pytest; print("imports-ok")'
+            python3 -m pip install -e 'python/symbotree_orchestrator[dev]'
+            python3 -c 'import symbotree_orchestrator, ruff, pytest; print("imports-ok")'
       - save_cache:
-          key: pip-v3-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
+          key: pip-v4-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
           paths:
             - ~/.cache/pip
       - run:
           name: Ruff
           command: |
             set -euxo pipefail
-            python -m ruff check python/symbotree_orchestrator
+            python3 -m ruff check python/symbotree_orchestrator
       - run:
           name: Pytest (unit)
-          # Unit gate from PR #103: live cargo/CLI tests are @pytest.mark.integration
-          # and covered by the Rust job. Keep PR CircleCI fast.
           command: |
             set -euxo pipefail
             export SYMBOTREE_SKIP_LIVE=1
             export PYTHONPATH=python/symbotree_orchestrator
-            python -m pytest -q -m 'not integration' python/symbotree_orchestrator/tests
+            python3 -m pytest -q -m 'not integration' python/symbotree_orchestrator/tests
 
   bootstrap:
     executor: base-executor
