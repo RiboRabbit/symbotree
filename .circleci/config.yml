@@ -59,38 +59,6 @@ commands:
             - ~/.cargo/git
             - target
 
-  # Temporary: dump step diagnostics to a short-lived webhook so agents without
-  # a CircleCI token can see the real failure. Remove after CI is green.
-  dump-diag:
-    parameters:
-      step_name:
-        type: string
-    steps:
-      - run:
-          name: Dump diagnostics (<< parameters.step_name >>)
-          when: on_fail
-          command: |
-            set +e
-            {
-              echo "=== step: << parameters.step_name >> ==="
-              echo "pwd=$(pwd)"
-              echo "user=$(id)"
-              echo "python=$(command -v python || true) $(python --version 2>&1 || true)"
-              echo "python3=$(command -v python3 || true) $(python3 --version 2>&1 || true)"
-              ls -la ~/venv/bin 2>&1 | head -40
-              env | sort | grep -E '^(CIRCLE|PATH|HOME|VIRTUAL)=' || true
-              echo "=== pip freeze ==="
-              ~/venv/bin/python -m pip freeze 2>&1 | tail -40
-              echo "=== last 80 lines of /tmp/py-unit.log ==="
-              tail -80 /tmp/py-unit.log 2>&1 || true
-            } > /tmp/diag.txt
-            curl -sS -X POST \
-              --data-binary @/tmp/diag.txt \
-              -H 'Content-Type: text/plain' \
-              'https://webhook.site/ca2871c5-ddeb-4fbc-8c55-392f5c5cdae3' \
-              || true
-            echo "diagnostics posted"
-
 jobs:
   rust:
     executor: rust-executor
@@ -115,22 +83,24 @@ jobs:
     steps:
       - checkout
       - run:
+          name: Install clang/gcc for bpftime sample compile
+          command: |
+            set -euxo pipefail
+            # test_verify_bpftime_env_mock_malloc compiles samples/bpftime via clang.
+            sudo apt-get update
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+              clang build-essential
+            clang --version
+            gcc --version | head -1
+      - run:
           name: Create venv
           command: |
             set -euxo pipefail
-            {
-              echo "=== create venv ==="
-              python --version
-              which python
-              python -m venv ~/venv
-              # shellcheck source=/dev/null
-              source ~/venv/bin/activate
-              python -m pip install --upgrade pip
-              which python
-              python --version
-            } 2>&1 | tee /tmp/py-unit.log
-      - dump-diag:
-          step_name: create-venv
+            python --version
+            python -m venv ~/venv
+            # shellcheck source=/dev/null
+            source ~/venv/bin/activate
+            python -m pip install --upgrade pip
       - restore_cache:
           keys:
             - pip-v6-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
@@ -140,15 +110,10 @@ jobs:
           name: Install orchestrator
           command: |
             set -euxo pipefail
-            {
-              echo "=== install orchestrator ==="
-              # shellcheck source=/dev/null
-              source ~/venv/bin/activate
-              python -m pip install -e "./python/symbotree_orchestrator[dev]"
-              python -c 'import symbotree_orchestrator, ruff, pytest; print("imports-ok")'
-            } 2>&1 | tee -a /tmp/py-unit.log
-      - dump-diag:
-          step_name: install
+            # shellcheck source=/dev/null
+            source ~/venv/bin/activate
+            python -m pip install -e "./python/symbotree_orchestrator[dev]"
+            python -c 'import symbotree_orchestrator, ruff, pytest; print("imports-ok")'
       - save_cache:
           key: pip-v6-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
           paths:
@@ -157,28 +122,18 @@ jobs:
           name: Ruff
           command: |
             set -euxo pipefail
-            {
-              echo "=== ruff ==="
-              # shellcheck source=/dev/null
-              source ~/venv/bin/activate
-              python -m ruff check python/symbotree_orchestrator
-            } 2>&1 | tee -a /tmp/py-unit.log
-      - dump-diag:
-          step_name: ruff
+            # shellcheck source=/dev/null
+            source ~/venv/bin/activate
+            python -m ruff check python/symbotree_orchestrator
       - run:
           name: Pytest (unit)
           command: |
             set -euxo pipefail
-            {
-              echo "=== pytest ==="
-              # shellcheck source=/dev/null
-              source ~/venv/bin/activate
-              export SYMBOTREE_SKIP_LIVE=1
-              export PYTHONPATH=python/symbotree_orchestrator
-              python -m pytest -q -m 'not integration' python/symbotree_orchestrator/tests
-            } 2>&1 | tee -a /tmp/py-unit.log
-      - dump-diag:
-          step_name: pytest
+            # shellcheck source=/dev/null
+            source ~/venv/bin/activate
+            export SYMBOTREE_SKIP_LIVE=1
+            export PYTHONPATH=python/symbotree_orchestrator
+            python -m pytest -q -m 'not integration' python/symbotree_orchestrator/tests
 
   bootstrap:
     executor: base-executor

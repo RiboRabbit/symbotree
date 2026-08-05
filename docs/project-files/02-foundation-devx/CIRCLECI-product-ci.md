@@ -15,7 +15,7 @@ emergency `workflow_dispatch`, but **automatic PR/push triggers are off**.
 | Job | What it runs |
 |---|---|
 | `rust` | `cargo fmt --check`, `clippy -D warnings`, `cargo test --workspace` |
-| `py-unit` | `ruff check`, unit `pytest` (`-m "not integration"`) in a venv |
+| `py-unit` | `clang`/`gcc` apt install, `ruff check`, unit `pytest` (`-m "not integration"`) in a venv |
 | `bootstrap` | `scripts/bootstrap.sh` twice (idempotency) |
 | `sast` | Release CLI build + differential SAST on changed sources |
 
