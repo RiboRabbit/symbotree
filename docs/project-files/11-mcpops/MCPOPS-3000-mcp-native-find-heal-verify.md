@@ -1,7 +1,7 @@
 # MCPOPS-3000 | MCP-native find → heal → verify on tinf
 
 **Type:** Epic  
-**Status:** Active (next: MCPOPS-3005)  
+**Status:** Complete  
 **Depends on:** TINF-2500 complete; CTXPACK-2200 complete  
 **Owner role:** Principal Architect  
 
@@ -12,7 +12,8 @@
 
 ## 1. Problem / why now
 
-Live MCP on the private plane (**tinf**) still shows idle autonomy surfaces:
+Live MCP on the private plane (**tinf**) had idle autonomy surfaces. Phase 19
+closed those gaps with MCP-attested evidence:
 
 | Probe | Result |
 |-------|--------|
@@ -20,8 +21,7 @@ Live MCP on the private plane (**tinf**) still shows idle autonomy surfaces:
 | `list_promote_status` | **MCPOPS-3003:** durable dry-run status (`main_untouched=true`) |
 | `list_probe_targets` / telemetry | **MCPOPS-3004:** hard unavailable when `bpftime_available=false` (`live=false`) |
 
-Agents can inspect via MCP but cannot close find → heal → verify with durable
-artifacts. Product CI is CircleCI (not local act).
+Product CI is CircleCI (not local act). Epic gate: **MCPOPS-3005**.
 
 ## 2. Scope sentinel
 
@@ -39,10 +39,10 @@ artifacts. Product CI is CircleCI (not local act).
 | **MCPOPS-3002** | cancelled | Local act CI green on cinf (retired) |
 | **MCPOPS-3003** | implemented | Closed-loop dry_run → promote status on **tinf** |
 | **MCPOPS-3004** | implemented | Probe/telemetry honesty on **tinf** |
-| **MCPOPS-3005** | pending | Catalog + LangGraph MCP evidence gate / epic close |
+| **MCPOPS-3005** | implemented | Catalog + LangGraph MCP evidence gate / epic close |
 
 ## 4. Definition of Done (epic)
 
 1. ~~`run_closed_loop` dry_run + promote status artifact exist on **tinf**.~~ (**MCPOPS-3003**)
 2. ~~Probe tools either work or hard-declare unavailable (no false live) on **tinf**.~~ (**MCPOPS-3004**)
-3. `catalog.next_open()` advances ~~3003~~ → ~~3004~~ → 3005 → **None** (3001/3002 cancelled).
+3. ~~`catalog.next_open()` advances 3003 → 3004 → 3005 → **None**.~~ (**MCPOPS-3005**; 3001/3002 cancelled)

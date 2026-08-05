@@ -3931,14 +3931,21 @@ phases:
         title: Catalog and LangGraph MCP evidence gate
         epic: MCPOPS-3000
         priority: 102
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/11-mcpops/MCPOPS-3000-mcp-native-find-heal-verify.md,
+            docs/project-files/11-mcpops/MCPOPS-3005-catalog-evidence-gate.md,
+            docs/project-files/README.md,
             python/symbotree_orchestrator/symbotree_orchestrator/mcpops_validate.py,
+            python/symbotree_orchestrator/tests/test_mcpops_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
             agents/tickets.yaml,
           ]
         notes: >
-          Close epic when 3003..3004 MCP-attested on tinf; harden LangGraph
-          chunks; catalog next_open None. 3001/3002 cancelled with cinf.
+          Epic MCPOPS-3000 closed. LangGraph verify_mcpops(MCPOPS-3005) requires
+          cinf_discontinued + closed_loop_attested + probe_honesty_attested +
+          epic_closed (catalog.next_open None). 3001/3002 cancelled with cinf.
         depends_on: [MCPOPS-3003, MCPOPS-3004]
