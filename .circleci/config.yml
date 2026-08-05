@@ -76,24 +76,32 @@ jobs:
       - save-cargo-cache
 
   python:
-    # Reuse cimg/base (already proven green via bootstrap) to avoid a separate
-    # cimg/python pull/path failure mode we cannot inspect without CircleCI logs.
+    # Reuse cimg/base (already proven green via bootstrap).
     executor: base-executor
     steps:
       - checkout
-      - restore_cache:
-          keys:
-            - pip-v4-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
-            - pip-v4-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-
-            - pip-v4-
+      - run:
+          name: Smoke
+          command: |
+            set -euxo pipefail
+            pwd
+            ls
+            python3 --version || true
+            which python3 || true
+            echo smoke-ok
       - run:
           name: Install Python toolchain
           command: |
             set -euxo pipefail
             sudo apt-get update
-            sudo apt-get install -y python3 python3-pip python3-venv
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-pip python3-venv
             python3 --version
             python3 -m pip install --upgrade pip
+      - restore_cache:
+          keys:
+            - pip-v4-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-{{ .Branch }}
+            - pip-v4-{{ checksum "python/symbotree_orchestrator/pyproject.toml" }}-
+            - pip-v4-
       - run:
           name: Install orchestrator
           command: |
