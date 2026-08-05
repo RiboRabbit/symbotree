@@ -4130,11 +4130,15 @@ phases:
         title: Dense PageRank freeze proof + LangGraph closeout
         epic: CTXPACK-2300
         priority: 109
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-2300-dense-pagerank.md,
+            docs/project-files/08-ctxpack/CTXPACK-2301-dense-adjacency-design.md,
             docs/project-files/08-ctxpack/CTXPACK-2303-dense-pagerank-freeze-proof.md,
+            docs/project-files/08-ctxpack/CTXPACK-2203-graph-fuse-freeze-proof.md,
+            docs/project-files/README.md,
+            crates/symbotree-stream/src/rank.rs,
             python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
             python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
             python/symbotree_orchestrator/tests/test_pack_context_validate.py,
@@ -4145,7 +4149,12 @@ phases:
             agents/tickets.yaml,
           ]
         notes: >
-          Pending until CTXPACK-2302. Prove STREAM-304 / CTXPACK-2002 / retained
-          sets per 2301 contract; harden pack_path_dense_pagerank; catalog
-          next_open(21) None; epic complete. Do not open CTXPACK-2400.
+          Implemented. Equality RATIFIED: bit-identical dense 0..n baseline
+          (10/10 STREAM-304 vs HashMap-pull shared normalize); ε + identical
+          retained-sets fallback unused. CTXPACK-2002 ratchet green; damping/
+          floor/anchors/manifest=10 pinned; frozen reports not regenerated.
+          LangGraph pack_path_dense_pagerank hard for 2301+2302+freeze;
+          hashmap_pagerank_until_2302 no longer implies forever (dense freeze
+          owned here). Epic CTXPACK-2300 Complete; next_open(21) None. No
+          CTXPACK-2400 / MCP / allowlist.
         depends_on: [CTXPACK-2302]

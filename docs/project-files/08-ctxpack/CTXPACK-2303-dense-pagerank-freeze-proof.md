@@ -1,7 +1,7 @@
 # CTXPACK-2303 | Dense PageRank freeze proof + LangGraph closeout
 
 **Type:** Ticket (epic CTXPACK-2300)
-**Status:** Pending
+**Status:** Implemented
 **Severity of the defect it closes:** Process / honesty — without a freeze gate, dense PageRank could drift STREAM-302 retained sets silently
 **Depends on:** CTXPACK-2301, CTXPACK-2302
 
@@ -36,15 +36,42 @@ catalogs agree with the 2301 contract:
 
 ---
 
-## 3. Acceptance
+## 3. Equality mode — **ratified**
 
-- [ ] STREAM-304 / ratchet / retained-set evidence pinned in
+| Mode | Outcome |
+|------|---------|
+| **Ratified — bit-identical dense `0..n` baseline** | **Accepted.** Dense PageRank vs HashMap-pull with shared `nodes`/`0..n` normalize is **bit-identical on 10/10 STREAM-304 fixtures** (`rank::tests::ctxpack_2302_dense_vs_hashmap_equality_on_stream_304`). Matches production normalize. |
+| Fallback — ratified ε + identical retained sets | **Not used.** No end-to-end retained-set / CTXPACK-2002 ratchet disagreement forced ε. |
+| Third equality mode | **Not invented.** |
+
+### Footnote (not the freeze baseline)
+
+Historical HashMap `values().sum()` normalize vs dense `0..n`: max abs residual
+**≈ 9.99e-16**; percentile keep-sets identical (2301 §3 / 2302 §4). Documented
+only — freeze ownership is the bit-identical dense baseline above.
+
+### Freeze evidence (2026-08-05)
+
+| Gate | Result |
+|------|--------|
+| STREAM-304 score equality (dense vs nodes-order pull) | **pass** — bit-identical 10/10 |
+| Retained sets under percentile cutoff | **identical** (bit-identical scores ⇒ identical keep sets) |
+| CTXPACK-2002 `ratchet_fails_on_a_regression_and_passes_on_an_improvement` | **pass** |
+| Damping `0.85` / floor `5` / `SEMANTIC_ANCHOR_SCORE` / manifest **10** | **pinned** (unchanged) |
+| After-state HashMap constructs / per-iter scratch (2302) | **0 / 0** (not regressed) |
+| Frozen reports regenerated | **No** |
+
+---
+
+## 4. Acceptance
+
+- [x] STREAM-304 / ratchet / retained-set evidence pinned in
       `pack_path_dense_pagerank`
-- [ ] `pack_path_dense_pagerank` `ok` requires 2301+2302+freeze hold
-- [ ] `catalog.next_open(21)` is `None`; epic CTXPACK-2300 complete
-- [ ] Session accounting / catalog_status tests expect closed phase-21 catalog
-- [ ] No CTXPACK-2400 / MCP / allowlist sneak-ins
+- [x] `pack_path_dense_pagerank` `ok` requires 2301+2302+freeze hold
+- [x] `catalog.next_open(21)` is `None`; epic CTXPACK-2300 complete
+- [x] Session accounting / catalog_status tests expect closed phase-21 catalog
+- [x] No CTXPACK-2400 / MCP / allowlist sneak-ins
 
-## 4. Out of scope
+## 5. Out of scope
 
 Opening CTXPACK-2400; MCP surface changes; reopening 2100/2200 tickets.

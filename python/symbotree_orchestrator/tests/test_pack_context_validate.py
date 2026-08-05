@@ -203,7 +203,7 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_1803_implemented"] is True
     assert result["required"]["ctxpack_1804_implemented"] is True
     # CTXPACK-1800 closed with CTXPACK-1804, CTXPACK-1900 with CTXPACK-1905,
-    # CTXPACK-2100 and CTXPACK-2200 complete; CTXPACK-2300 open at 2301.
+    # CTXPACK-2100 / 2200 / 2300 complete.
     assert result["required"]["ctxpack_1900_epic_present"] is True
     assert result["required"]["ctxpack_1901_implemented"] is True
     assert result["required"]["ctxpack_1905_implemented"] is True
@@ -224,13 +224,13 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_2302_present"] is True
     assert result["required"]["ctxpack_2303_present"] is True
     assert result["epic"] == "CTXPACK-2300"
-    assert result["closed_epic"] == "CTXPACK-2200"
-    assert result["next_open"] == "CTXPACK-2303"
-    assert result["epic_complete"] is False
+    assert result["closed_epic"] == "CTXPACK-2300"
+    assert result["next_open"] is None
+    assert result["epic_complete"] is True
 
 
-def test_pack_path_dense_pagerank_phase_c_impl_landed():
-    """CTXPACK-2302 landed: dense impl hard; 2303 freeze soft."""
+def test_pack_path_dense_pagerank_phase_c_freeze_landed():
+    """CTXPACK-2303 landed: design + dense impl + freeze hold all hard."""
     root = repo_root_from(Path(__file__))
     result = check_pack_path_dense_pagerank(root)
     assert result["ok"] is True, result.get("missing")
@@ -242,15 +242,14 @@ def test_pack_path_dense_pagerank_phase_c_impl_landed():
     assert result["required"]["ctxpack_2400_parked"] is True
     assert result["required"]["design_spike_landed"] is True
     assert result["required"]["dense_pagerank_implemented"] is True
+    assert result["required"]["freeze_suite_dense_hold"] is True
     assert result["status_2301"] == "implemented"
     assert result["status_2302"] == "implemented"
-    assert result["status_2303"] == "pending"
-    assert "design_spike_landed" not in result["soft"]
-    assert "dense_pagerank_implemented" not in result["soft"]
-    assert "freeze_suite_dense_hold" in result["soft"]
+    assert result["status_2303"] == "implemented"
+    assert result["soft"] == []
     assert result["ctxpack_2301_ok"] is True
     assert result["ctxpack_2302_ok"] is True
-    assert result["ctxpack_2303_ok"] is False
+    assert result["ctxpack_2303_ok"] is True
 
 
 def test_verify_pack_context_ok():
@@ -289,9 +288,9 @@ def test_verify_pack_context_ok():
     assert result["widens_public_cloud_run"] is False
     assert result["requires_live_daemon"] is False
     assert result["catalog_epic"] == "CTXPACK-2300"
-    assert result["catalog_closed_epic"] == "CTXPACK-2200"
-    assert result["catalog_epic_complete"] is False
-    assert result["catalog_next_open"] == "CTXPACK-2303"
+    assert result["catalog_closed_epic"] == "CTXPACK-2300"
+    assert result["catalog_epic_complete"] is True
+    assert result["catalog_next_open"] is None
     assert result["ctxpack_2102_ok"] is True
     assert result["ctxpack_2103_ok"] is True
     assert result["pack_path_graph_fuse_ok"] is True
@@ -301,7 +300,7 @@ def test_verify_pack_context_ok():
     assert result["pack_path_dense_pagerank_ok"] is True
     assert result["ctxpack_2301_ok"] is True
     assert result["ctxpack_2302_ok"] is True
-    assert result["ctxpack_2303_ok"] is False
+    assert result["ctxpack_2303_ok"] is True
 
 
 def test_threshold_floor_contract_is_present_and_sized_by_measurement():

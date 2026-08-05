@@ -1063,21 +1063,24 @@ def check_pack_path_graph_fuse(root: Path) -> dict[str, Any]:
     )
 
     # CTXPACK-2203: STREAM-302 / STREAM-304 / CTXPACK-2002 freeze hold — I/O fuse
-    # must not have rewritten PageRank, damping, floor, or the ratchet gates.
+    # must not have rewritten damping, floor, or the ratchet gates. Public API
+    # still returns HashMap<u64, f64>; dense storage ownership moved to
+    # CTXPACK-2300 / pack_path_dense_pagerank (2303) — this pin is not
+    # "HashMap PageRank forever".
     freeze_suite_hold = (
         single_asg
         and "damping: 0.85" in rank
         and "MIN_THRESHOLD_PRE_SYMBOLS: usize = 5" in rank
         and "SEMANTIC_ANCHOR_SCORE" in rank
         and "pub fn pagerank(" in rank
-        and "HashMap<u64, f64>" in rank  # no dense rewrite sneaked under cleanup
+        and "HashMap<u64, f64>" in rank  # public API return type (dense is pagerank-local)
         and "fn compare_to_baseline(" in harness
         and "fn ratchet_fails_on_a_regression_and_passes_on_an_improvement(" in harness
         and session_report.is_file()
         and len(manifest_lines) == 10
         and "Complete" in epic
         and "Implemented" in ticket_2203
-        and "CTXPACK-2300" in epic  # parked, not opened
+        and "CTXPACK-2300" in epic
         and "CTXPACK-2400" in epic
     )
 
@@ -1109,8 +1112,8 @@ def check_pack_path_graph_fuse(root: Path) -> dict[str, Any]:
 def check_pack_path_dense_pagerank(root: Path) -> dict[str, Any]:
     """CTXPACK-2301..2303: dense PageRank contracts (static).
 
-    After 2302: design spike + dense impl are hard; densified storage allowed.
-    Freeze / epic-close flag stays soft until CTXPACK-2303.
+    CTXPACK-2303 closeout: design + dense impl + freeze/ratchet hold are hard.
+    Equality mode ratified: bit-identical dense 0..n baseline (ε fallback unused).
     """
     rank = _read_source(root, RANK_REL_PATH)
     epic = _read_source(
@@ -1145,9 +1148,9 @@ def check_pack_path_dense_pagerank(root: Path) -> dict[str, Any]:
     status_2302 = status_of("CTXPACK-2302")
     status_2303 = status_of("CTXPACK-2303")
 
-    # Before 2302: HashMap PageRank retained. After 2302: densified storage is
-    # allowed; pin stays true via catalog status (StructuralGraph adjacency may
-    # still be HashMap — densification is pagerank-local per 2301/2302).
+    # Historical name: densification was deferred until 2302. After 2302,
+    # densified pagerank-local storage is allowed; this pin must NOT imply
+    # "HashMap PageRank forever". Freeze ownership is freeze_suite_dense_hold.
     hashmap_until_2302 = (
         status_2302 == "implemented"
         or (
@@ -1159,6 +1162,7 @@ def check_pack_path_dense_pagerank(root: Path) -> dict[str, Any]:
     # Hard once 2301 lands: design doc names CSR layout, freeze contract, and
     # measured before-state counters (acceptance currency).
     ticket_2301_l = ticket_2301.lower()
+    ticket_2303_l = ticket_2303.lower()
     design_spike = (
         bool(ticket_2301)
         and "HashMap" in ticket_2301
@@ -1183,24 +1187,30 @@ def check_pack_path_dense_pagerank(root: Path) -> dict[str, Any]:
             or ("csr" in rank.lower() and "Vec<f64>" in rank)
         )
     )
-    # Soft until 2303: freeze / ratchet / epic close.
+    # Hard once 2303 lands: freeze / ratchet / bit-identical ratification / epic close.
     freeze_dense_hold = (
-        status_2303 == "implemented"
+        status_2301 == "implemented"
+        and status_2302 == "implemented"
+        and status_2303 == "implemented"
         and dense_impl
         and "damping: 0.85" in rank
         and "MIN_THRESHOLD_PRE_SYMBOLS: usize = 5" in rank
         and "SEMANTIC_ANCHOR_SCORE" in rank
+        and "ctxpack_2302_dense_vs_hashmap_equality_on_stream_304" in rank
         and "fn compare_to_baseline(" in harness
         and "fn ratchet_fails_on_a_regression_and_passes_on_an_improvement(" in harness
         and session_report.is_file()
         and len(manifest_lines) == 10
         and "Complete" in epic
         and "Implemented" in ticket_2303
+        and "bit-identical" in ticket_2303_l
+        and "ratif" in ticket_2303_l
+        and "10/10" in ticket_2303
         and "CTXPACK-2400" in epic  # still parked
     )
 
     required = {
-        "epic_doc_present": bool(epic) and "CTXPACK-2300" in epic and "Open" in epic,
+        "epic_doc_present": bool(epic) and "CTXPACK-2300" in epic,
         "ticket_docs_present": bool(ticket_2301)
         and bool(ticket_2302)
         and bool(ticket_2303),
@@ -1396,7 +1406,7 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         required["ctxpack_2201_implemented"] = status_of("CTXPACK-2201") == "implemented"
         required["ctxpack_2202_implemented"] = status_of("CTXPACK-2202") == "implemented"
         required["ctxpack_2203_implemented"] = status_of("CTXPACK-2203") == "implemented"
-        # CTXPACK-2300 dense PageRank (open).
+        # CTXPACK-2300 dense PageRank (complete after CTXPACK-2303).
         required["ctxpack_2300_epic_present"] = "epic: CTXPACK-2300" in text
         required["ctxpack_2301_present"] = status_of("CTXPACK-2301") is not None
         required["ctxpack_2302_present"] = status_of("CTXPACK-2302") is not None

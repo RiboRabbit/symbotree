@@ -1384,8 +1384,11 @@ int main() {
     /// proves pull-order CSR preservation — the densification contract.
     ///
     /// Footnote (2301 §3): historical HashMap `values().sum()` normalize can
-    /// leave a sub-ulp residual (~1e-15) with identical keep sets; 2303 ratifies
-    /// dense `0..n` as the freeze baseline (do not invent a third equality mode).
+    /// leave a sub-ulp residual (~1e-15) with identical keep sets.
+    ///
+    /// CTXPACK-2303 **ratifies** dense `0..n` bit-identical as the freeze
+    /// baseline (ε + identical retained-sets fallback unused; do not invent a
+    /// third equality mode).
     #[test]
     fn ctxpack_2302_dense_vs_hashmap_equality_on_stream_304() {
         let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
