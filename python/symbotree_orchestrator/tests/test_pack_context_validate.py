@@ -22,6 +22,7 @@ from symbotree_orchestrator.pack_context_validate import (
     check_edit_mode_resolution,
     check_language_coverage,
     check_multi_client_delivery,
+    check_pack_path_dense_pagerank,
     check_secret_hygiene,
     check_tool_catalog_contract,
     verify_pack_context,
@@ -202,7 +203,7 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_1803_implemented"] is True
     assert result["required"]["ctxpack_1804_implemented"] is True
     # CTXPACK-1800 closed with CTXPACK-1804, CTXPACK-1900 with CTXPACK-1905,
-    # CTXPACK-2100 and CTXPACK-2200 complete; next_open = None.
+    # CTXPACK-2100 and CTXPACK-2200 complete; CTXPACK-2300 open at 2301.
     assert result["required"]["ctxpack_1900_epic_present"] is True
     assert result["required"]["ctxpack_1901_implemented"] is True
     assert result["required"]["ctxpack_1905_implemented"] is True
@@ -218,10 +219,33 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_2201_implemented"] is True
     assert result["required"]["ctxpack_2202_implemented"] is True
     assert result["required"]["ctxpack_2203_implemented"] is True
-    assert result["epic"] == "CTXPACK-2200"
+    assert result["required"]["ctxpack_2300_epic_present"] is True
+    assert result["required"]["ctxpack_2301_present"] is True
+    assert result["required"]["ctxpack_2302_present"] is True
+    assert result["required"]["ctxpack_2303_present"] is True
+    assert result["epic"] == "CTXPACK-2300"
     assert result["closed_epic"] == "CTXPACK-2200"
-    assert result["next_open"] is None
-    assert result["epic_complete"] is True
+    assert result["next_open"] == "CTXPACK-2301"
+    assert result["epic_complete"] is False
+
+
+def test_pack_path_dense_pagerank_phase_a_open_gate():
+    """CTXPACK-2300 Phase A: epic + catalog open; HashMap retained; impl soft."""
+    root = repo_root_from(Path(__file__))
+    result = check_pack_path_dense_pagerank(root)
+    assert result["ok"] is True, result.get("missing")
+    assert result["required"]["epic_doc_present"] is True
+    assert result["required"]["ticket_docs_present"] is True
+    assert result["required"]["phase21_catalog_present"] is True
+    assert result["required"]["hashmap_pagerank_until_2302"] is True
+    assert result["required"]["stream_302_pins_present"] is True
+    assert result["required"]["ctxpack_2400_parked"] is True
+    assert result["status_2301"] == "pending"
+    assert result["status_2302"] == "pending"
+    assert result["status_2303"] == "pending"
+    assert "design_spike_landed" in result["soft"]
+    assert "dense_pagerank_implemented" in result["soft"]
+    assert "freeze_suite_dense_hold" in result["soft"]
 
 
 def test_verify_pack_context_ok():
@@ -240,6 +264,9 @@ def test_verify_pack_context_ok():
         "CTXPACK-2201",
         "CTXPACK-2202",
         "CTXPACK-2203",
+        "CTXPACK-2301",
+        "CTXPACK-2302",
+        "CTXPACK-2303",
     ]
     assert result["tool_name"] == "pack_context"
     assert result["edit_mode_resolution_ok"] is True
@@ -256,16 +283,20 @@ def test_verify_pack_context_ok():
     assert result["public_edge_allow_tools"] == "autonomy-edge"
     assert result["widens_public_cloud_run"] is False
     assert result["requires_live_daemon"] is False
-    assert result["catalog_epic"] == "CTXPACK-2200"
+    assert result["catalog_epic"] == "CTXPACK-2300"
     assert result["catalog_closed_epic"] == "CTXPACK-2200"
-    assert result["catalog_epic_complete"] is True
-    assert result["catalog_next_open"] is None
+    assert result["catalog_epic_complete"] is False
+    assert result["catalog_next_open"] == "CTXPACK-2301"
     assert result["ctxpack_2102_ok"] is True
     assert result["ctxpack_2103_ok"] is True
     assert result["pack_path_graph_fuse_ok"] is True
     assert result["ctxpack_2201_ok"] is True
     assert result["ctxpack_2202_ok"] is True
     assert result["ctxpack_2203_ok"] is True
+    assert result["pack_path_dense_pagerank_ok"] is True
+    assert result["ctxpack_2301_ok"] is True
+    assert result["ctxpack_2302_ok"] is False
+    assert result["ctxpack_2303_ok"] is False
 
 
 def test_threshold_floor_contract_is_present_and_sized_by_measurement():

@@ -123,6 +123,12 @@ artifacts; they are grouped here by role and epic ID.
 | File | Epics | Content |
 |------|-------|---------|
 | `CTXPACK-1800-session-context-packing.md` | `CTXPACK-1800` | One `pack_context` MCP tool (comprehend/edit) + response budget clamp in symbotreed; Cursor default-on packing; session-level token accounting |
+| `CTXPACK-2100-pack-path-hotpath-cleanup.md` | `CTXPACK-2100` | Pack/cache hot-path cleanup (pre_had_*, warm skip, prepare hoist) — **complete** |
+| `CTXPACK-2200-pack-path-graph-fuse.md` | `CTXPACK-2200` | Single AST materialization + ASG fetch on ranked pack — **complete** |
+| `CTXPACK-2300-dense-pagerank.md` | `CTXPACK-2300` | Dense PageRank (`HashMap` → `Vec` / adjacency arrays) — **open** (phase 21) |
+| `CTXPACK-2301-dense-adjacency-design.md` | `CTXPACK-2301` | Dense layout design + spike measurements (no cutoff change) |
+| `CTXPACK-2302-dense-pagerank-impl.md` | `CTXPACK-2302` | Implement dense PageRank behind same public API |
+| `CTXPACK-2303-dense-pagerank-freeze-proof.md` | `CTXPACK-2303` | Freeze / ratchet proof + LangGraph closeout |
 
 ## 09 — Ephemeral private-plane MCP sessions (TINF)
 
@@ -197,6 +203,9 @@ artifacts; they are grouped here by role and epic ID.
 | `CLOUD-1600` | Hosted Cursor MCP runtime (Docker Hub + Cloud Run) | `06-cloud-hosted/` |
 | `SELFOPT-1700` | Cursor-driven platform self-optimize & heal iteration | `07-selfopt/` |
 | `CTXPACK-1800` | Session context packing (LLM token optimization) | `08-ctxpack/` |
+| `CTXPACK-2100` | Pack-path hot-path cleanup | `08-ctxpack/` |
+| `CTXPACK-2200` | Pack-path graph fuse / single AST materialization | `08-ctxpack/` |
+| `CTXPACK-2300` | Dense PageRank (HashMap → Vec / adjacency arrays) | `08-ctxpack/` |
 | `TINF-2500` | Ephemeral private-plane MCP sessions (public infra) — **live plane** | `09-tinf/` |
 | `CIOPS-2600` | ~~CI-ops MCP over Tailscale (`cinf`)~~ **DISCONTINUED** | `10-ciops/` |
 | `CIOPS-2700` | ~~Capacity-aware local CI on cinf~~ **DISCONTINUED** | `10-ciops/` |

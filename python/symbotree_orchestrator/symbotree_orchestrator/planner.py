@@ -443,6 +443,26 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Pin damping 0.85, MIN_THRESHOLD_PRE_SYMBOLS=5, HashMap PageRank, STREAM-304 manifest=10, ratchet tests",
         "Preserve CTXPACK-2100 + 2201 + 2202 invariants; do not regenerate frozen reports",
     ],
+    "CTXPACK-2301": [
+        "Design dense adjacency/score layout (index-mapped Vec / CSR-style) for STREAM-302 PageRank — do NOT rewrite pagerank yet",
+        "Record HashMap churn / allocation / asymptotic counters on the ranked pack path (acceptance currency, not wall-clock vibes)",
+        "Draft freeze equality contract: bit-identical scores OR ratified ε with identical retained sets",
+        "Do NOT change cutoff, damping, floor, anchors, MCP surface, or allowlists; do NOT open CTXPACK-2400",
+        "Extend LangGraph pack_path_dense_pagerank chunk; leave 2302/2303 soft",
+    ],
+    "CTXPACK-2302": [
+        "Implement dense PageRank storage/iteration per CTXPACK-2301 design behind the same public API",
+        "Keep pub fn pagerank (return HashMap built once from dense vectors unless narrowly ratified otherwise)",
+        "Preserve CTXPACK-2201/2202 single AST / single ASG fetch; do NOT change STREAM-302 cutoff semantics",
+        "Harden LangGraph pack_path_dense_pagerank ctxpack_2302_ok; leave CTXPACK-2303 soft",
+        "Do NOT open CTXPACK-2400; no MCP/allowlist widen",
+    ],
+    "CTXPACK-2303": [
+        "Prove STREAM-304 / CTXPACK-2002 / retained-set freeze hold after dense PageRank per 2301 contract",
+        "Harden pack_path_dense_pagerank to require 2301+2302+freeze; catalog next_open(21) None; epic CTXPACK-2300 complete",
+        "Update CTXPACK-2203 HashMap pin so it no longer blocks densified storage; pin damping/floor/anchors/manifest/ratchet",
+        "Do NOT open CTXPACK-2400; do not regenerate frozen reports unless explicitly ratified",
+    ],
 }
 
 
