@@ -3,8 +3,8 @@
 # Connect the GitHub repo at https://app.circleci.com then push this branch.
 # Resource class / parallelism can be tuned in the CircleCI project settings.
 #
-# Concurrency: run ONE Docker job at a time. Low CircleCI plans abort excess
-# parallel jobs with an opaque "tests failed" status and no step logs.
+# Concurrency: Free plan allows up to 30 concurrent jobs (S–L resource classes).
+# All four gate jobs are independent and run in parallel.
 version: 2.1
 
 executors:
@@ -240,16 +240,10 @@ jobs:
             fi
 
 workflows:
-  # Fully serial so peak Docker concurrency is 1 on constrained plans.
+  # Parallel gate — Free plan concurrency is 30; jobs share no artifacts.
   ci:
     jobs:
       - bootstrap
-      - py-unit:
-          requires:
-            - bootstrap
-      - rust:
-          requires:
-            - py-unit
-      - sast:
-          requires:
-            - rust
+      - py-unit
+      - rust
+      - sast
