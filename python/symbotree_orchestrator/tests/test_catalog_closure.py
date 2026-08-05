@@ -39,8 +39,8 @@ def test_catalog_empty_and_next_open_none():
     assert result["next_open"] is None  # EPIC-000 subset has no open work
     assert result["active"] == []
     assert result["summary"]["implemented"] == result["summary"]["total"] == 47
-    # MCPOPS-3000 on tinf: next catalog work is MCPOPS-3005 (3003/3004 implemented).
-    assert result.get("catalog_next_open") == "MCPOPS-3005"
+    # MCPOPS-3000 complete on tinf: catalog has no open work.
+    assert result.get("catalog_next_open") is None
 
 
 def test_critical_invariant_paths_present():

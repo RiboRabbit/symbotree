@@ -1,7 +1,7 @@
 """MCPOPS-3000 LangGraph validation chunks (noop for other tickets).
 
-cinf / local act CI (MCPOPS-3001/3002) is discontinued. Open work is
-tinf-only (3003+).
+cinf / local act CI (MCPOPS-3001/3002) is discontinued. Epic work on tinf
+is MCPOPS-3003..3005 (3001/3002 cancelled).
 """
 
 from __future__ import annotations
@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
+
+from symbotree_orchestrator.catalog import load_catalog
 
 MCPOPS_TICKETS = {
     "MCPOPS-3001",
@@ -19,6 +21,7 @@ MCPOPS_TICKETS = {
 }
 
 CANCELLED_MCPOPS = {"MCPOPS-3001", "MCPOPS-3002"}
+IMPLEMENTED_MCPOPS = {"MCPOPS-3003", "MCPOPS-3004", "MCPOPS-3005"}
 
 EPIC_REL = Path("docs/project-files/11-mcpops/MCPOPS-3000-mcp-native-find-heal-verify.md")
 TICKET_3003_REL = Path(
@@ -33,6 +36,9 @@ TICKET_3004_REL = Path(
 EVIDENCE_3004_REL = Path(
     "docs/project-files/11-mcpops/MCPOPS-3004-tinf-evidence.json"
 )
+TICKET_3005_REL = Path(
+    "docs/project-files/11-mcpops/MCPOPS-3005-catalog-evidence-gate.md"
+)
 PLATFORM_REL = Path("crates/symbotree-daemon/src/platform.rs")
 DISCONTINUED_REL = Path("docs/project-files/10-ciops/DISCONTINUED.md")
 TICKETS_REL = Path("agents/tickets.yaml")
@@ -40,6 +46,14 @@ TICKETS_REL = Path("agents/tickets.yaml")
 
 def _read(root: Path, rel: Path) -> str:
     return (root / rel).read_text(encoding="utf-8", errors="replace")
+
+
+def _ticket_status_block(tickets: str, ticket_id: str, window: int = 500) -> str:
+    needle = f"id: {ticket_id}"
+    if needle not in tickets:
+        return ""
+    start = tickets.index(needle)
+    return tickets[start : start + window]
 
 
 def check_cinf_discontinued(root: Path) -> dict[str, Any]:
@@ -138,12 +152,9 @@ def check_closed_loop_attested(root: Path) -> dict[str, Any]:
     missing_symbols = [
         f"{label}:{sym}" for label, text, sym in required if sym not in text
     ]
-    # Catalog must mark 3003 implemented (status line near the ticket id).
-    if "id: MCPOPS-3003" in tickets:
-        block_start = tickets.index("id: MCPOPS-3003")
-        block = tickets[block_start : block_start + 400]
-        if "status: implemented" not in block:
-            missing_symbols.append("tickets:MCPOPS-3003 status: implemented")
+    block = _ticket_status_block(tickets, "MCPOPS-3003")
+    if block and "status: implemented" not in block:
+        missing_symbols.append("tickets:MCPOPS-3003 status: implemented")
 
     return {
         "ok": not missing_files and not missing_symbols and not evidence_issues,
@@ -208,7 +219,7 @@ def check_probe_honesty_attested(root: Path) -> dict[str, Any]:
         ("ticket", ticket_doc, "bpftime_available"),
         ("ticket", ticket_doc, "with_probe_honesty"),
         ("ticket", ticket_doc, "tinf"),
-        ("epic", epic, "MCPOPS-3005"),
+        ("epic", epic, "MCPOPS-3004"),
         ("platform", platform, "with_probe_honesty"),
         ("platform", platform, "MCPOPS-3004"),
         ("platform", platform, "bpftime_available"),
@@ -218,11 +229,9 @@ def check_probe_honesty_attested(root: Path) -> dict[str, Any]:
     missing_symbols = [
         f"{label}:{sym}" for label, text, sym in required if sym not in text
     ]
-    if "id: MCPOPS-3004" in tickets:
-        block_start = tickets.index("id: MCPOPS-3004")
-        block = tickets[block_start : block_start + 500]
-        if "status: implemented" not in block:
-            missing_symbols.append("tickets:MCPOPS-3004 status: implemented")
+    block = _ticket_status_block(tickets, "MCPOPS-3004")
+    if block and "status: implemented" not in block:
+        missing_symbols.append("tickets:MCPOPS-3004 status: implemented")
 
     return {
         "ok": not missing_files and not missing_symbols and not evidence_issues,
@@ -238,6 +247,75 @@ def check_probe_honesty_attested(root: Path) -> dict[str, Any]:
         "contract_live": (
             (evidence.get("contract") or {}).get("when_bpftime_available_false") or {}
         ).get("live"),
+    }
+
+
+def check_epic_closed(root: Path) -> dict[str, Any]:
+    """MCPOPS-3005: all MCPOPS tickets done and catalog.next_open is None."""
+    missing_files = [
+        p.as_posix()
+        for p in (EPIC_REL, TICKET_3005_REL, TICKETS_REL)
+        if not (root / p).is_file()
+    ]
+    epic = _read(root, EPIC_REL) if (root / EPIC_REL).is_file() else ""
+    ticket_doc = (
+        _read(root, TICKET_3005_REL) if (root / TICKET_3005_REL).is_file() else ""
+    )
+    tickets = _read(root, TICKETS_REL) if (root / TICKETS_REL).is_file() else ""
+
+    catalog = load_catalog(root)
+    next_open = catalog.next_open()
+    next_open_id = None if next_open is None else next_open.id
+    phase19 = catalog.next_open(19)
+    phase19_id = None if phase19 is None else phase19.id
+
+    status_issues: list[str] = []
+    statuses: dict[str, str | None] = {}
+    for tid in sorted(MCPOPS_TICKETS):
+        ticket = catalog.get(tid)
+        status = None if ticket is None else ticket.status
+        statuses[tid] = status
+        if ticket is None:
+            status_issues.append(f"missing:{tid}")
+            continue
+        if tid in CANCELLED_MCPOPS and status != "cancelled":
+            status_issues.append(f"{tid}:expected cancelled got {status}")
+        if tid in IMPLEMENTED_MCPOPS and status != "implemented":
+            status_issues.append(f"{tid}:expected implemented got {status}")
+
+    required = [
+        ("epic", epic, "Complete"),
+        ("epic", epic, "MCPOPS-3005"),
+        ("epic", epic, "implemented"),
+        ("ticket", ticket_doc, "Implemented"),
+        ("ticket", ticket_doc, "next_open"),
+        ("ticket", ticket_doc, "MCPOPS-3003"),
+        ("ticket", ticket_doc, "MCPOPS-3004"),
+        ("tickets", tickets, "id: MCPOPS-3005"),
+    ]
+    missing_symbols = [
+        f"{label}:{sym}" for label, text, sym in required if sym not in text
+    ]
+    block = _ticket_status_block(tickets, "MCPOPS-3005")
+    if block and "status: implemented" not in block:
+        missing_symbols.append("tickets:MCPOPS-3005 status: implemented")
+
+    if next_open_id is not None:
+        status_issues.append(f"catalog.next_open={next_open_id}")
+    if phase19_id is not None:
+        status_issues.append(f"catalog.next_open(19)={phase19_id}")
+
+    return {
+        "ok": not missing_files
+        and not missing_symbols
+        and not status_issues
+        and next_open_id is None,
+        "missing_files": missing_files,
+        "missing_symbols": missing_symbols,
+        "status_issues": status_issues,
+        "statuses": statuses,
+        "catalog_next_open": next_open_id,
+        "path": EPIC_REL.as_posix(),
     }
 
 
@@ -263,7 +341,7 @@ async def verify_mcpops(root: Path, ticket_id: str | None = None) -> dict[str, A
         }
 
     chunks: dict[str, Any] = {}
-    # Always assert retirement docs when validating the epic broadly.
+    # Retirement docs for any open MCPOPS validate path.
     if tid in ("", "MCPOPS-3003", "MCPOPS-3004", "MCPOPS-3005"):
         chunks["cinf_discontinued"] = check_cinf_discontinued(root)
 
@@ -272,6 +350,10 @@ async def verify_mcpops(root: Path, ticket_id: str | None = None) -> dict[str, A
 
     if tid in ("", "MCPOPS-3004", "MCPOPS-3005"):
         chunks["probe_honesty_attested"] = check_probe_honesty_attested(root)
+
+    # Epic-close gate: full evidence roll-up + catalog empty.
+    if tid in ("", "MCPOPS-3005"):
+        chunks["epic_closed"] = check_epic_closed(root)
 
     ok = all(bool(c.get("ok")) for c in chunks.values()) if chunks else False
     return {

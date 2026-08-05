@@ -56,3 +56,25 @@ def test_mcpops_3004_asserts_probe_honesty():
     assert attested["ok"] is True, attested
     assert attested["bpftime_available"] is False
     assert attested["contract_live"] is False
+
+
+def test_mcpops_3005_closes_epic():
+    root = repo_root_from(Path(__file__))
+    result = asyncio.run(verify_mcpops(root, ticket_id="MCPOPS-3005"))
+    assert result["skipped"] is False
+    assert result["ok"] is True, result
+    assert set(result["chunks"]) == {
+        "cinf_discontinued",
+        "closed_loop_attested",
+        "probe_honesty_attested",
+        "epic_closed",
+    }
+    for name, chunk in result["chunks"].items():
+        assert chunk["ok"] is True, (name, chunk)
+    closed = result["chunks"]["epic_closed"]
+    assert closed["catalog_next_open"] is None
+    assert closed["statuses"]["MCPOPS-3001"] == "cancelled"
+    assert closed["statuses"]["MCPOPS-3002"] == "cancelled"
+    assert closed["statuses"]["MCPOPS-3003"] == "implemented"
+    assert closed["statuses"]["MCPOPS-3004"] == "implemented"
+    assert closed["statuses"]["MCPOPS-3005"] == "implemented"

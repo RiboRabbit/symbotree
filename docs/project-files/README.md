@@ -160,6 +160,7 @@ artifacts; they are grouped here by role and epic ID.
 | `MCPOPS-3003-tinf-evidence.json` | `MCPOPS-3003` | Redacted MCP attestation evidence |
 | `MCPOPS-3004-probe-telemetry-honesty-tinf.md` | `MCPOPS-3004` | Probe/telemetry honesty on **tinf** |
 | `MCPOPS-3004-tinf-evidence.json` | `MCPOPS-3004` | Redacted MCP attestation evidence |
+| `MCPOPS-3005-catalog-evidence-gate.md` | `MCPOPS-3005` | Catalog + LangGraph evidence gate / epic close |
 
 ## Epic index
 
