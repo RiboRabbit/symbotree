@@ -42,13 +42,15 @@ product repo’s `.github/workflows/`.
    smoke `--help`.
 7. Install Tailscale; ensure `/dev/net/tun`; start `tailscaled`; `tailscale up`
    (interactive / manual login); publish Tailscale IPv4.
-8. Write bearer token file mode `0600`; start daemon on `${TS_IP}:${port}` with
+8. **TINF-3102:** wire `SYMBOTREE_BPFTIME_HOME` + `PATH` (`GITHUB_PATH`); fail if
+   `bpftime --help` boot smoke fails; start daemon with the same env.
+9. Write bearer token file mode `0600`; start daemon on `${TS_IP}:${port}` with
    `--allow-tools all` (full private-plane catalog); `/health`; assert
    `/mcp/tools` non-empty and includes read + mutator markers
    (`query_ast_node`, `run_sast_scan`, `pack_context`, `execute_ast_surgery`,
    `attach_bpftime_probes`, `run_closed_loop`).
-9. Print MCP base URL for the operator.
-10. Hold with periodic `/health` until minutes elapse; always kill daemon and
+10. Print MCP base URL for the operator.
+11. Hold with periodic `/health` until minutes elapse; always kill daemon and
     delete the token file (`trap` / `EXIT`).
 
 Job: `timeout-minutes: 360`. Concurrency: `n1-ephemeral-session`

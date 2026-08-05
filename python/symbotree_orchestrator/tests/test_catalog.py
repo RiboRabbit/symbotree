@@ -158,11 +158,12 @@ def test_catalog_loads_phases():
     assert catalog.get("TINF-3101").status == "implemented"
     assert catalog.get("TINF-3101").epic == "TINF-3100"
     assert catalog.get("TINF-3101").is_done is True
-    assert catalog.get("TINF-3102").status == "pending"
+    assert catalog.get("TINF-3102").status == "implemented"
+    assert catalog.get("TINF-3102").is_done is True
     assert catalog.get("TINF-3103").status == "pending"
     assert catalog.get("TINF-3104").status == "pending"
     assert catalog.next_open() is not None
-    assert catalog.next_open().id == "TINF-3102"
+    assert catalog.next_open().id == "TINF-3103"
     assert catalog.next_open(20) is not None
-    assert catalog.next_open(20).id == "TINF-3102"
+    assert catalog.next_open(20).id == "TINF-3103"
     # CTXPACK-2300/2400 still not opened.
