@@ -3992,19 +3992,26 @@ phases:
         title: Daemon env wiring and boot smoke for live bpftime
         epic: TINF-3100
         priority: 104
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/12-livebpf/TINF-3100-live-bpftime-on-tinf.md,
             docs/project-files/12-livebpf/TINF-3102-daemon-env-boot-smoke.md,
             docs/project-files/09-tinf/n1.yml,
+            docs/project-files/09-tinf/TINF-2501-single-workflow-session.md,
             scripts/verify_bpftime_env.sh,
             agents/tickets.yaml,
           ]
         notes: >
-          OPEN — Export SYMBOTREE_BPFTIME_HOME + PATH before daemon listen;
-          fail session if bpftime --help smoke fails. Detection flips
-          ProbeManager.bpftime_available without Cloud Run changes.
+          Implemented TINF-3102. n1.yml step "Wire bpftime PATH + boot smoke"
+          asserts CLI/agent, exports SYMBOTREE_BPFTIME_HOME to GITHUB_ENV,
+          prepends install dir via GITHUB_PATH, fails on bpftime --help smoke,
+          best-effort verify_bpftime_env.sh (STRICT=0). Daemon start re-exports
+          PATH + SYMBOTREE_BPFTIME_HOME and launches via env so the child
+          inherits locate_bpftime. Infra apply via GH_PAT Contents API —
+          https://github.com/RiboRabbit/tinf/commit/823562d605b858176c99fb70a422d889bd1d92e5
+          (SHA 823562d605b858176c99fb70a422d889bd1d92e5); mirror byte-identical.
+          Next: TINF-3103 MCP live attestation.
         depends_on: [TINF-3101]
       - id: TINF-3103
         title: MCP-attested live probes on tinf
