@@ -213,7 +213,8 @@ PLATOPT-3202 (static ingest) ──► PLATOPT-3204 (campaign) ──► PLATOPT
 
 - On tinf/`all`: `list_probe_targets` → selective `attach_bpftime_probes` → exercise → `drain_probe_telemetry` / `list_telemetry_events` → map events to queue items → `detach_bpftime_probes`.  
 - DoD: attestation with `live=true`, `bpftime_available=true`, at least one telemetry-derived queue item **or** explicit honesty when idle.  
-- Never claim live when CLI missing (preserve MCPOPS-3004 honesty).
+- Never claim live when CLI missing (preserve MCPOPS-3004 honesty).  
+- **Status:** Implemented — see `PLATOPT-3203-probe-evidence.json`.
 
 ### PLATOPT-3204 — Component campaign
 
@@ -270,7 +271,7 @@ PLATOPT-3202 (static ingest) ──► PLATOPT-3204 (campaign) ──► PLATOPT
 
 - [ ] PLATOPT-3201..3206 tickets implemented (or explicitly cancelled with rationale)  
 - [ ] MCP-strict inventory evidence covers all §2.4 components at L0  
-- [ ] At least one live or honesty-attested probe→queue path (3203)  
+- [x] At least one live or honesty-attested probe→queue path (3203)  
 - [ ] Closed-loop dry-run + sandbox apply evidence with `main_untouched=true`  
 - [ ] Platform-mode campaign ≥3 crates (not demo-only)  
 - [ ] Policy governor present and tested (3205)  

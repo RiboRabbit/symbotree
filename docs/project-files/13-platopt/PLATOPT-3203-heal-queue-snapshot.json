@@ -1,0 +1,46 @@
+{
+  "ticket": "AUTONOMY-1504",
+  "schema_version": 1,
+  "queue_path": ".symbotree/platopt-3203-heal-queue.json",
+  "items": [
+    {
+      "id": "heal-cfbcab4de48161ea",
+      "fingerprint": "ring_buffer_anomaly|instrument|bug_fix|samples/instrument/exception_leak.cpp|ring-buffer anomaly: staleness_orphan",
+      "classification": "bug_fix",
+      "source": "ring_buffer_anomaly",
+      "component": "instrument",
+      "title": "ring-buffer anomaly: staleness_orphan",
+      "detail": "orphaned heap object past structural lifecycle",
+      "reproduction": [
+        "Drain via MCP list_telemetry_events / drain_probe_telemetry",
+        "Locate H_node=975c7832ed656d47d6fb6dce9ecb7d7210eae5a0b8b1781409c0f8dbe3967f02 path=samples/instrument/exception_leak.cpp",
+        "Confirm Stage4/staleness/h_node_failure is reproducible under soak"
+      ],
+      "path": "samples/instrument/exception_leak.cpp",
+      "severity": "warning",
+      "status": "pending",
+      "enqueued_at": "2026-08-06T14:13:58Z"
+    },
+    {
+      "id": "heal-bf1e798942fcb47f",
+      "fingerprint": "ring_buffer_anomaly|instrument|bug_fix|samples/instrument/exception_leak.cpp|ring-buffer anomaly: h_node_failure",
+      "classification": "bug_fix",
+      "source": "ring_buffer_anomaly",
+      "component": "instrument",
+      "title": "ring-buffer anomaly: h_node_failure",
+      "detail": "staleness orphan #OBJ_SessionContext via function_definition:leak_on_catch → try_statement → catch_clause:unhandled_catch_branch",
+      "reproduction": [
+        "Drain via MCP list_telemetry_events / drain_probe_telemetry",
+        "Locate H_node=975c7832ed656d47d6fb6dce9ecb7d7210eae5a0b8b1781409c0f8dbe3967f02 path=samples/instrument/exception_leak.cpp",
+        "Confirm Stage4/staleness/h_node_failure is reproducible under soak"
+      ],
+      "path": "samples/instrument/exception_leak.cpp",
+      "severity": "error",
+      "status": "pending",
+      "enqueued_at": "2026-08-06T14:13:58Z"
+    }
+  ],
+  "rejected_noise": 0,
+  "ok": true,
+  "detail": "ingest complete: +2 item(s), total=2, rejected_noise=0"
+}

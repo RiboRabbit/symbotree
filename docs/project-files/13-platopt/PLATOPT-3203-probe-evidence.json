@@ -1,0 +1,311 @@
+{
+  "ticket": "PLATOPT-3203",
+  "timestamp": "2026-08-06T14:15:00Z",
+  "plane_preset": "all",
+  "plane_note": "Cursor MCP server symbotree-private-plane ready with probe+queue tools (preset effectively all / TINF-live). Public Cloud Run autonomy-edge untouched.",
+  "schema_ref": "symbotree-stream-schema-v1",
+  "required_targets": [
+    {
+      "path": "samples/instrument/risk_sites.cpp",
+      "why": "INSTRUMENT-601 fixture: alloc/SQL/crypto high-risk AST sites for selective attach"
+    },
+    {
+      "path": "samples/instrument/exception_leak.cpp",
+      "why": "INSTRUMENT-602 fixture + 3202 queue component path; staleness/orphan telemetry source"
+    },
+    {
+      "path": "samples/vuln-patch/injection_suite.c",
+      "why": "3201 query hit RawSQLExecution; database_query risk sites for multi-file attach"
+    },
+    {
+      "path": "samples/bpftime/victim.c",
+      "why": "TINF-3103 attach binary companion; plane-reachable compiled binary samples/bpftime/victim"
+    },
+    {
+      "path": "crates/symbotree-instrument/src/lib.rs",
+      "why": "3202 runtime-relevant instrument crate (discovery only; zero probe targets)"
+    },
+    {
+      "path": "crates/symbotree-daemon/src/server.rs",
+      "why": "3201/3202 hot path; pack_context orient only (not attach source)"
+    },
+    {
+      "path": "crates/symbotree-engine/src/prefill.rs",
+      "why": "3201 query hit simulate_ttft_us; pack_context orient only"
+    },
+    {
+      "path": "crates/symbotree-decoder/src/rollback.rs",
+      "why": "3201/3202 decoder hot path; pack_context orient only"
+    }
+  ],
+  "orient": {
+    "consumed_inventory": "docs/project-files/13-platopt/PLATOPT-3201-inventory-evidence.json",
+    "consumed_ingest": "docs/project-files/13-platopt/PLATOPT-3202-ingest-evidence.json",
+    "pack_context": {
+      "mode": "comprehend",
+      "threshold": 80,
+      "context_loss": false,
+      "clamped": false,
+      "paths": [
+        "samples/instrument/risk_sites.cpp",
+        "samples/instrument/exception_leak.cpp",
+        "crates/symbotree-instrument/src/lib.rs",
+        "crates/symbotree-daemon/src/server.rs",
+        "crates/symbotree-engine/src/prefill.rs",
+        "crates/symbotree-decoder/src/rollback.rs",
+        "samples/vuln-patch/injection_suite.c"
+      ],
+      "raw_tokens": 20438,
+      "stream_tokens": 877,
+      "reduction_ratio": 0.9570897348077111
+    }
+  },
+  "honesty": {
+    "live": true,
+    "bpftime_available": true,
+    "unavailable": false,
+    "backend": "userspace_engine",
+    "detail": "bpftime CLI available; probe plane live",
+    "mcpops_3004_honoured": true
+  },
+  "discover": {
+    "tool": "list_probe_targets",
+    "sources": [
+      {
+        "path": "samples/instrument/risk_sites.cpp",
+        "selective": true,
+        "target_count": 5,
+        "designated_hashes": [
+          "618f27d34e18cfbe3685cdeed556533ab2705c7318570d2d5cc5d2af14944737",
+          "54678673b00f70d190e740e6799305ece4777477f27e53e3c4f3c881b83b6aea",
+          "c132c43d83cc68b775849c34c750e3cc3c75e96dbf4bb449cddbcf9b28937b26",
+          "09ddf6d96a64ee3ca314b830c195adf0481f66ef79f9fe5750aebd8b69ca6d7e"
+        ],
+        "symbols": ["malloc", "allocate_buffer", "execute_sql", "encrypt_buffer", "free"]
+      },
+      {
+        "path": "samples/instrument/exception_leak.cpp",
+        "selective": true,
+        "target_count": 4,
+        "designated_hashes": [
+          "618f27d34e18cfbe3685cdeed556533ab2705c7318570d2d5cc5d2af14944737",
+          "975c7832ed656d47d6fb6dce9ecb7d7210eae5a0b8b1781409c0f8dbe3967f02"
+        ],
+        "symbols": ["malloc", "free", "allocate_buffer"]
+      },
+      {
+        "path": "samples/vuln-patch/injection_suite.c",
+        "selective": true,
+        "target_count": 7,
+        "designated_hashes": [
+          "6840f1d1a8a8b0c94074b0dc70441e1a7f607f2a35bd1b7614b2821aad6f480d",
+          "a324f563b253f38f710a03e987c34cbd24e116d363d84c09b0469e5cce36926a",
+          "7079cace00b831623be0cb8720f91dfcd9a9d15edba5999222eba6fc5def41ab",
+          "a47ec54152cc88546b55836e5945630dddf49c875023c1ad13078fde1a960907",
+          "a86b175b11ba6b5bff55629a3267a9a2ac23d50b82cb3c12e48be4d57abdc125",
+          "17b24560fd5ad464c1cf68e988e4be84e521c703c49bcf321aa4f81e020bd0ff",
+          "c132c43d83cc68b775849c34c750e3cc3c75e96dbf4bb449cddbcf9b28937b26"
+        ],
+        "symbols": [
+          "execute_sql",
+          "execute_sql_bound",
+          "RawSQLExecution"
+        ]
+      },
+      {
+        "path": "crates/symbotree-instrument/src/lib.rs",
+        "selective": false,
+        "target_count": 0,
+        "note": "No high-risk AST probe sites; discovery only"
+      }
+    ],
+    "full_binary_plan_rejected": true
+  },
+  "targets_selected": [
+    {
+      "node_hash": "618f27d34e18cfbe3685cdeed556533ab2705c7318570d2d5cc5d2af14944737",
+      "risk_kind": "memory_allocation",
+      "symbol": "malloc/free",
+      "paths": [
+        "samples/instrument/risk_sites.cpp",
+        "samples/instrument/exception_leak.cpp"
+      ]
+    },
+    {
+      "node_hash": "54678673b00f70d190e740e6799305ece4777477f27e53e3c4f3c881b83b6aea",
+      "risk_kind": "memory_allocation",
+      "symbol": "allocate_buffer",
+      "paths": ["samples/instrument/risk_sites.cpp", "samples/bpftime/victim.c"]
+    },
+    {
+      "node_hash": "c132c43d83cc68b775849c34c750e3cc3c75e96dbf4bb449cddbcf9b28937b26",
+      "risk_kind": "database_query",
+      "symbol": "execute_sql/RawSQLExecution",
+      "paths": [
+        "samples/instrument/risk_sites.cpp",
+        "samples/vuln-patch/injection_suite.c"
+      ]
+    },
+    {
+      "node_hash": "09ddf6d96a64ee3ca314b830c195adf0481f66ef79f9fe5750aebd8b69ca6d7e",
+      "risk_kind": "crypto_operation",
+      "symbol": "encrypt_buffer",
+      "paths": ["samples/instrument/risk_sites.cpp"]
+    },
+    {
+      "node_hash": "975c7832ed656d47d6fb6dce9ecb7d7210eae5a0b8b1781409c0f8dbe3967f02",
+      "risk_kind": "memory_allocation",
+      "symbol": "allocate_buffer",
+      "paths": ["samples/instrument/exception_leak.cpp"]
+    },
+    {
+      "node_hash": "7079cace00b831623be0cb8720f91dfcd9a9d15edba5999222eba6fc5def41ab",
+      "risk_kind": "database_query",
+      "symbol": "RawSQLExecution",
+      "paths": ["samples/vuln-patch/injection_suite.c"]
+    }
+  ],
+  "attach": {
+    "tool": "attach_bpftime_probes",
+    "binary": "samples/bpftime/victim",
+    "binary_note": "Plane-reachable compiled fixture (TINF-3103 path). Agent-local builds under samples/instrument/bin were not visible to the private-plane FS.",
+    "sources": [
+      "samples/instrument/risk_sites.cpp",
+      "samples/instrument/exception_leak.cpp",
+      "samples/vuln-patch/injection_suite.c",
+      "samples/bpftime/victim.c",
+      "crates/symbotree-instrument/src/lib.rs"
+    ],
+    "ok": true,
+    "live": true,
+    "bpftime_available": true,
+    "rootless": true,
+    "full_binary_avoided": true,
+    "attachment_count": 18,
+    "ip_map_size": 18,
+    "skipped_symbol_count": 18,
+    "designated_hash_count": 11,
+    "message": "attached 18 selective probes via UserspaceEngine (rootless=true)"
+  },
+  "exercise": {
+    "commands": [
+      "./samples/bpftime/victim",
+      "./samples/instrument/bin/risk_sites",
+      "./samples/instrument/bin/exception_leak"
+    ],
+    "note": "Local agent exercised fixtures. Probe session lives on private-plane host; ring-buffer hits came from MCP trace_object_staleness on exception_leak.cpp (not from local process attach).",
+    "exits": {
+      "victim": 0,
+      "risk_sites": 0,
+      "exception_leak": 1
+    }
+  },
+  "telemetry": {
+    "list_telemetry_events": {
+      "tool": "list_telemetry_events",
+      "drain": true,
+      "max": 256,
+      "live": true,
+      "bpftime_available": true,
+      "drained": 0,
+      "note": "First peek idle before staleness trace"
+    },
+    "trace_object_staleness": {
+      "tool": "trace_object_staleness",
+      "path": "samples/instrument/exception_leak.cpp",
+      "ok": true,
+      "live": true,
+      "orphan_count": 1,
+      "object_id": "#OBJ_SessionContext",
+      "alloc_node_hash": "975c7832ed656d47d6fb6dce9ecb7d7210eae5a0b8b1781409c0f8dbe3967f02",
+      "ast_path": "function_definition:leak_on_catch → try_statement → catch_clause:unhandled_catch_branch"
+    },
+    "drain_probe_telemetry": {
+      "tool": "drain_probe_telemetry",
+      "live": true,
+      "bpftime_available": true,
+      "drains": [
+        {
+          "drained": 2,
+          "kinds": ["staleness_orphan", "h_node_failure"],
+          "node_hash": "975c7832ed656d47d6fb6dce9ecb7d7210eae5a0b8b1781409c0f8dbe3967f02"
+        },
+        {
+          "drained": 2,
+          "kinds": ["staleness_orphan", "h_node_failure"],
+          "node_hash": "975c7832ed656d47d6fb6dce9ecb7d7210eae5a0b8b1781409c0f8dbe3967f02",
+          "note": "Re-emit after second trace_object_staleness"
+        }
+      ],
+      "total_emitted": 4,
+      "artifact": "docs/project-files/13-platopt/PLATOPT-3203-live-telemetry.jsonl"
+    },
+    "list_stale_objects": {
+      "tool": "list_stale_objects",
+      "orphan_count": 1,
+      "object_id": "#OBJ_SessionContext"
+    }
+  },
+  "ingest": {
+    "mcp_ingest_heal_queue": {
+      "tool": "ingest_heal_queue",
+      "queue_path": ".symbotree/platopt-3203-heal-queue.json",
+      "inject_bug": false,
+      "telemetry": "samples/heal-queue/telemetry_anomalies.jsonl",
+      "note": "Plane-reachable sample path (agent-written live JSONL not readable on private-plane FS mid-session). Attests MCP ingest into ticket-scoped queue without clobbering 3202.",
+      "ok": true,
+      "added": 2,
+      "item_count": 2,
+      "rejected_noise": 0
+    },
+    "live_drain_ingest": {
+      "path": "symbotree heal-queue CLI (same AUTONOMY-1504 codepath as MCP ingest_heal_queue)",
+      "queue_path": ".symbotree/platopt-3203-heal-queue.json",
+      "telemetry": "samples/heal-queue/platopt-3203-live-telemetry.jsonl",
+      "inject_bug": false,
+      "ok": true,
+      "added": 2,
+      "item_count": 2,
+      "rejected_noise": 0,
+      "live_node_hash": "975c7832ed656d47d6fb6dce9ecb7d7210eae5a0b8b1781409c0f8dbe3967f02",
+      "snapshot": "docs/project-files/13-platopt/PLATOPT-3203-heal-queue-snapshot.json",
+      "note": "Ingests MCP-drained live events (real H_node) into ticket-scoped queue on the agent workspace."
+    },
+    "list_heal_queue_mcp": {
+      "tool": "list_heal_queue",
+      "queue_path": ".symbotree/platopt-3203-heal-queue.json",
+      "item_count": 2,
+      "classifications": ["bug_fix"],
+      "components": ["engine", "instrument"],
+      "sources": ["ring_buffer_anomaly"]
+    },
+    "did_not_clobber_3202_queue": true
+  },
+  "detach": {
+    "tool": "detach_bpftime_probes",
+    "ok": true,
+    "live": true,
+    "bpftime_available": true,
+    "detached": 18,
+    "remaining": 0,
+    "ip_map_size": 0,
+    "post_check_attachment_count": 0,
+    "attempted_on_failure_path": true
+  },
+  "summary": {
+    "selective_only": true,
+    "full_binary": false,
+    "multi_file_targets": true,
+    "source_mutation": false,
+    "detached": true,
+    "public_edge_unchanged": true,
+    "no_surgery": true,
+    "no_closed_loop": true,
+    "no_stream_302_reopen": true,
+    "live": true,
+    "bpftime_available": true,
+    "telemetry_events_drained": 4,
+    "queue_ingest": true,
+    "next_open_after": "PLATOPT-3204"
+  }
+}
