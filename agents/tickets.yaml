@@ -4471,17 +4471,21 @@ phases:
         title: Architect MCP inventory playbook (crate matrix)
         epic: PLATOPT-3200
         priority: 119
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/13-platopt/PLATOPT-3200-mcp-strict-platform-self-heal-optimize.md,
             docs/project-files/13-platopt/PLATOPT-3201-architect-mcp-inventory.md,
+            docs/project-files/13-platopt/PLATOPT-3201-inventory-evidence.json,
+            docs/project-files/13-platopt/PLATOPT-3201-agent-prompt-pack.md,
             agents/tickets.yaml,
           ]
         notes: >
-          Proposed. Batched pack_context + query_ast_node coverage of all first-party
-          crates; inventory evidence JSON. MCP-strict L0. No surgery; no edge changes.
-          next_open(25) → PLATOPT-3201.
+          Implemented. Batched pack_context (comprehend, threshold 80; R4b ladder
+          unused — no context_loss) + query_ast_node hotspots across all §2.4
+          components; evidence JSON redacted. Local UDS symbotreed --allow-tools
+          autonomy (Cursor private-plane MCP discovery failed; not Cloud Run edge).
+          No surgery; no edge/STREAM-302 changes. next_open(25) → PLATOPT-3202.
         depends_on: [CTXPACK-2603]
       - id: PLATOPT-3202
         title: Multi-signal ingest matrix (SAST / CI / soak / tests)
@@ -4496,6 +4500,7 @@ phases:
         notes: >
           Proposed. run_sast_scan → ingest_heal_queue → list_heal_queue with
           classification honesty. No durable source mutation.
+          next_open(25) → PLATOPT-3202 after 3201.
         depends_on: [PLATOPT-3201]
       - id: PLATOPT-3203
         title: Live probe → telemetry → heal-queue feedback

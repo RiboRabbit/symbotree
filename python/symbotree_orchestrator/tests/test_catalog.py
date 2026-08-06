@@ -169,15 +169,17 @@ def test_catalog_loads_phases():
     assert catalog.next_open(22) is None
     assert catalog.next_open(23) is None
     assert catalog.next_open(24) is None
-    # Phase 25 / PLATOPT-3200 opened: continuous MCP-strict platform self-heal.
+    # Phase 25 / PLATOPT-3200: 3201 inventory done; next open is 3202 ingest.
     assert catalog.get("PLATOPT-3201") is not None
-    assert catalog.get("PLATOPT-3201").status == "pending"
+    assert catalog.get("PLATOPT-3201").status == "implemented"
     assert catalog.get("PLATOPT-3201").epic == "PLATOPT-3200"
-    assert catalog.get("PLATOPT-3201").needs_work is True
+    assert catalog.get("PLATOPT-3201").is_done is True
+    assert catalog.get("PLATOPT-3202").status == "pending"
+    assert catalog.get("PLATOPT-3202").needs_work is True
     assert catalog.get("PLATOPT-3206") is not None
     assert catalog.get("PLATOPT-3206").status == "pending"
-    assert catalog.next_open(25).id == "PLATOPT-3201"
-    assert catalog.next_open().id == "PLATOPT-3201"
+    assert catalog.next_open(25).id == "PLATOPT-3202"
+    assert catalog.next_open().id == "PLATOPT-3202"
     assert catalog.get("CTXPACK-2301") is not None
     assert catalog.get("CTXPACK-2301").status == "implemented"
     assert catalog.get("CTXPACK-2301").epic == "CTXPACK-2300"
