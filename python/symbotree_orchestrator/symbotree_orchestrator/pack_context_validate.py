@@ -1324,6 +1324,9 @@ def check_heal_path_surgery_install(root: Path) -> dict[str, Any]:
         status_2402 == "implemented"
         and "Implemented" in ticket_2402
         and "install_subtree" in rollback
+        and "commit_cache_surgical" in rollback
+        and "update_source_hash" in cache_lib
+        and (root / "crates/symbotree-decoder/tests/ctxpack_2402_after_state.rs").is_file()
     )
     # Soft until 2403: freeze suites + epic complete.
     freeze_hold = (

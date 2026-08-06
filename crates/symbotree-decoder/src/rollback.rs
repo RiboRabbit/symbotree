@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use symbotree_cache::AstCache;
-use symbotree_core::{AstNode, Language, NodeHash, SurgeryIntent};
+use symbotree_core::{AstNode, Language, NodeHash, ParseResult, Redaction, SurgeryIntent};
 use symbotree_engine::{GateVerdict, GatekeepingReport};
 use symbotree_parser::parse_source;
 use thiserror::Error;
@@ -500,7 +500,25 @@ impl SurgeryWorkspace {
         if let Some(cache) = cache {
             let parsed = parse_source(&self.baseline.path, &modified, self.baseline.language)
                 .map_err(|err| SurgeryError::Reparse(err.to_string()))?;
-            cache.upsert_parse(&parsed)?;
+            // CTXPACK-2402: prefer surgical install_subtree when L1–L6 hold;
+            // F1–F6 / install errors fall back to full upsert_parse (never
+            // abort an approved heal because surgical install refused).
+            match commit_cache_surgical(cache, &self.baseline, &report, &parsed) {
+                Ok(()) => {
+                    debug!(
+                        path = %self.baseline.path,
+                        "CTXPACK-2402 surgical cache commit via install_subtree"
+                    );
+                }
+                Err(reason) => {
+                    debug!(
+                        path = %self.baseline.path,
+                        %reason,
+                        "CTXPACK-2402 surgical cache commit refused; upsert_parse fallback"
+                    );
+                    cache.upsert_parse(&parsed)?;
+                }
+            }
             self.wrote_cache = true;
         }
 
@@ -552,6 +570,218 @@ impl Drop for SurgeryWorkspace {
             let _ = self.rollback_with_reason(Some("drop_uncommitted".into()));
         }
     }
+}
+
+/// Why surgical CACHE-201 install was refused (CTXPACK-2401 F1–F6). Callers
+/// must fall back to [`AstCache::upsert_parse`] — never abort an approved heal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SurgicalCommitRefuse {
+    reason: &'static str,
+    detail: String,
+}
+
+impl std::fmt::Display for SurgicalCommitRefuse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.reason, self.detail)
+    }
+}
+
+impl SurgicalCommitRefuse {
+    fn new(reason: &'static str, detail: impl Into<String>) -> Self {
+        Self {
+            reason,
+            detail: detail.into(),
+        }
+    }
+}
+
+/// CTXPACK-2402: prefer [`AstCache::install_subtree`] when the 2401 legality
+/// matrix L1–L6 holds. Returns `Err` for F1–F6 so [`SurgeryWorkspace::commit`]
+/// can fall back to full-file `upsert_parse`.
+fn commit_cache_surgical(
+    cache: &mut AstCache,
+    baseline: &VerifiedBaseline,
+    report: &SurgeryReport,
+    parsed: &ParseResult,
+) -> Result<(), SurgicalCommitRefuse> {
+    // L2: every intent target must resolve to a baseline pin with node_id.
+    if report.target_hashes.is_empty() {
+        return Err(SurgicalCommitRefuse::new(
+            "F1",
+            "no target hashes on surgery report",
+        ));
+    }
+    let mut pins = Vec::with_capacity(report.target_hashes.len());
+    for hash in &report.target_hashes {
+        let Some(pin) = baseline.targets.get(hash.as_str()) else {
+            return Err(SurgicalCommitRefuse::new(
+                "F1",
+                format!("missing baseline pin for {}", hash.as_str()),
+            ));
+        };
+        pins.push(pin);
+    }
+
+    // Narrow legal surface for 2402: single-target Replace only.
+    // Multi-intent / Excise / Inject → upsert fallback (F2 / span remap risk).
+    if pins.len() != 1
+        || report.edits.len() != 1
+        || report.replaced != 1
+        || report.injected > 0
+        || report.excised > 0
+    {
+        return Err(SurgicalCommitRefuse::new(
+            "F2",
+            format!(
+                "surgical install limited to single-target Replace (pins={}, edits={}, replaced={}, injected={}, excised={})",
+                pins.len(),
+                report.edits.len(),
+                report.replaced,
+                report.injected,
+                report.excised
+            ),
+        ));
+    }
+
+    let pin = pins[0];
+    let edit = &report.edits[0];
+    if edit.operation != "replace" {
+        return Err(SurgicalCommitRefuse::new(
+            "F2",
+            format!("operation `{}` is not replace", edit.operation),
+        ));
+    }
+    if edit.target_hash.as_str() != pin.hash.as_str() {
+        return Err(SurgicalCommitRefuse::new(
+            "F1",
+            "edit target_hash does not match baseline pin",
+        ));
+    }
+
+    // F3: root-level install not ratified — keep upsert.
+    let rows = cache
+        .subtree(&baseline.path, pin.node_id)
+        .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?;
+    let Some(cached_root) = rows.iter().find(|n| n.node_id == pin.node_id) else {
+        return Err(SurgicalCommitRefuse::new(
+            "F1",
+            format!("baseline node_id {} missing from cache", pin.node_id),
+        ));
+    };
+    if cached_root.parent_node_id.is_none() {
+        return Err(SurgicalCommitRefuse::new(
+            "F3",
+            "root-level install not ratified; upsert_parse required",
+        ));
+    }
+
+    // Post-surgery span for a single Replace (no prior-edit coordinate shift).
+    let new_start = edit.start_byte;
+    let new_end = edit.start_byte.saturating_add(edit.injected_len);
+    if new_end < new_start || new_end > report.modified_source.len() {
+        return Err(SurgicalCommitRefuse::new(
+            "F6",
+            format!("replacement span {new_start}..{new_end} out of bounds"),
+        ));
+    }
+
+    let Some(new_node) = find_node_by_exact_span(
+        &parsed.root,
+        new_start,
+        new_end,
+        Some(pin.subtree.kind.as_str()),
+    )
+    .or_else(|| find_node_by_exact_span(&parsed.root, new_start, new_end, None)) else {
+        return Err(SurgicalCommitRefuse::new(
+            "F6",
+            format!(
+                "no post-surgery node at span {new_start}..{new_end} matching baseline kind {}",
+                pin.subtree.kind
+            ),
+        ));
+    };
+
+    // Remap preorder ids so install_subtree root matches the *pre-edit*
+    // cached node_id (tree-sitter / parser ids renumber on full reparse).
+    let id_high_water = cache
+        .max_node_id(&baseline.path)
+        .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?
+        .unwrap_or(pin.node_id);
+    let mut subtree = new_node.clone();
+    remap_subtree_ids_for_install(&mut subtree, pin.node_id, id_high_water);
+
+    let redactions = redactions_for_subtree_span(&parsed.redactions, &subtree);
+
+    cache
+        .install_subtree(&baseline.path, pin.node_id, &subtree, &redactions)
+        .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?;
+
+    // L6: install_subtree does not refresh files.source_hash.
+    cache
+        .update_source_hash(&baseline.path, &parsed.source_hash)
+        .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?;
+
+    Ok(())
+}
+
+/// Exact byte-span match in the post-surgery tree (optional kind filter).
+fn find_node_by_exact_span<'a>(
+    node: &'a AstNode,
+    start_byte: usize,
+    end_byte: usize,
+    kind: Option<&str>,
+) -> Option<&'a AstNode> {
+    if node.start_byte == start_byte
+        && node.end_byte == end_byte
+        && kind.map(|k| k == node.kind).unwrap_or(true)
+    {
+        return Some(node);
+    }
+    for child in &node.children {
+        if let Some(hit) = find_node_by_exact_span(child, start_byte, end_byte, kind) {
+            return Some(hit);
+        }
+    }
+    None
+}
+
+/// Assign install-root `node_id` and fresh descendant ids above `id_high_water`
+/// so inserts cannot collide with surviving CACHE-201 rows outside the old
+/// subtree (which `install_subtree` deletes first).
+fn remap_subtree_ids_for_install(subtree: &mut AstNode, root_id: u64, id_high_water: u64) {
+    subtree.id = root_id;
+    let mut next = id_high_water.max(root_id).saturating_add(1);
+    remap_descendant_ids(&mut subtree.children, &mut next);
+}
+
+fn remap_descendant_ids(children: &mut [AstNode], next: &mut u64) {
+    for child in children {
+        child.id = *next;
+        *next = next.saturating_add(1);
+        remap_descendant_ids(&mut child.children, next);
+    }
+}
+
+fn redactions_for_subtree_span(redactions: &[Redaction], subtree: &AstNode) -> Vec<Redaction> {
+    redactions
+        .iter()
+        .filter(|r| r.start_byte >= subtree.start_byte && r.end_byte <= subtree.end_byte)
+        .map(|r| {
+            let mut out = r.clone();
+            out.node_id = innermost_node_id(subtree, r.start_byte, r.end_byte);
+            out
+        })
+        .collect()
+}
+
+fn innermost_node_id(node: &AstNode, start_byte: usize, end_byte: usize) -> Option<u64> {
+    if start_byte < node.start_byte || end_byte > node.end_byte {
+        return None;
+    }
+    node.children
+        .iter()
+        .find_map(|child| innermost_node_id(child, start_byte, end_byte))
+        .or(Some(node.id))
 }
 
 /// Run complex subtree excision under a Stage 4 Deny guard.

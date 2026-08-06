@@ -1,7 +1,7 @@
 # CTXPACK-2400 | Surgical heal-path cache install (`upsert_parse` → `install_subtree`)
 
 **Type:** Epic (post–CTXPACK-2300; phase 22)
-**Status:** Open (CTXPACK-2401 Implemented; 2402/2403 Pending)
+**Status:** Open (CTXPACK-2401/2402 Implemented; 2403 Pending)
 **Owner role:** Principal Architect
 **Depends on:** CTXPACK-2300 Complete, CTXPACK-2103 ancestor prepare hoist, DECODER-501..504, CACHE-201 / CACHE-204 MVCC `install_subtree`
 **Outcomes:** Successful decoder / heal commits update CACHE-201 surgically for local AST edits; prepare-hoist gains are preserved; fidelity, merkle, DECODER-504 rollback, and MVCC CAS stay proven.
@@ -46,7 +46,7 @@ rematerialization when required, install contract gaps such as
 | ID | Title | Priority | Status | Intent |
 |----|-------|----------|--------|--------|
 | **CTXPACK-2401** | Heal-loop architecture + before-state counters | 110 | **Implemented** | Map commit vs install; measure counters; legality matrix; freeze draft; **no rewrite** |
-| **CTXPACK-2402** | Implement surgical cache commit | 111 | Pending | Prefer `install_subtree` / targeted refresh behind same public APIs |
+| **CTXPACK-2402** | Implement surgical cache commit | 111 | **Implemented** | Prefer `install_subtree` / targeted refresh behind same public APIs |
 | **CTXPACK-2403** | Fidelity / merkle / rollback / MVCC freeze + close | 112 | Pending | Prove suites; hard LangGraph; `next_open(22)` → None |
 
 ### Dependencies
@@ -70,9 +70,9 @@ CTXPACK-2403 (freeze proof + catalog close)
 
 | Counter | Before (2401 measured) | After (2402 target) |
 |---------|------------------------|---------------------|
-| Heal commit cache write | `upsert_parse` (full_upsert=1) | Prefer `install_subtree` when legal |
-| Nodes deleted (raw_sql Replace `RawSQLExecution`) | **197** (whole file) | **~56** (subtree) when surgical |
-| Nodes inserted (same fixture) | **183** (whole post-surgery tree) | Subtree-sized insert + ancestor rollup |
+| Heal commit cache write | `upsert_parse` (full_upsert=1) | Prefer `install_subtree` when legal (**landed**: install=1, upsert=0 on raw_sql Replace) |
+| Nodes deleted (raw_sql Replace `RawSQLExecution`) | **197** (whole file) | **56** (subtree) when surgical |
+| Nodes inserted (same fixture) | **183** (whole post-surgery tree) | **42** (new subtree) + ancestor rollup |
 | `install_subtree` counterfactual (identity) | deleted=56 inserted=56; IN deletes=3; COUNT(*)=1; ancestors=1 | Preserve; harden IN/COUNT only if measured |
 | Stage-4 Deny | `cache_untouched`; rollback ≤5ms; no commit upsert | **unchanged** |
 | Fidelity reparse in `apply_surgery` | load-bearing | **unchanged** |

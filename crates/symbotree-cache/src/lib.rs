@@ -1098,6 +1098,34 @@ impl AstCache {
         Ok(hash.map(NodeHash))
     }
 
+    /// CTXPACK-2402 L6: refresh `files.source_hash` after a surgical
+    /// [`AstCache::install_subtree`] (which does not touch that column).
+    pub fn update_source_hash(&mut self, path: &str, source_hash: &NodeHash) -> Result<()> {
+        let updated = self.conn.execute(
+            "UPDATE files SET source_hash = ?1, updated_at = datetime('now') WHERE path = ?2",
+            params![source_hash.as_str(), path],
+        )?;
+        if updated == 0 {
+            anyhow::bail!("update_source_hash: no files row for {path}");
+        }
+        Ok(())
+    }
+
+    /// Highest `node_id` stored for `path` (used to allocate remapped ids on
+    /// surgical install without colliding with surviving nodes).
+    pub fn max_node_id(&self, path: &str) -> Result<Option<u64>> {
+        let id: Option<i64> = self
+            .conn
+            .query_row(
+                "SELECT MAX(node_id) FROM nodes WHERE path = ?1",
+                params![path],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
+        Ok(id.map(|v| v as u64))
+    }
+
     /// Rebuild the cached AST for `path` as a hash-only tree, using the
     /// CACHE-201 recursive subtree CTE. Returns `None` for an uncached file.
     pub fn cached_tree(&self, path: &str) -> Result<Option<HashedNode>> {
