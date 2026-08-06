@@ -4739,7 +4739,7 @@ phases:
         title: Architecture ADR — Living World Field + KPI contracts
         epic: WORLD-3300
         priority: 135
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/14-world/WORLD-3300-living-world-pack-context.md,
@@ -4749,11 +4749,19 @@ phases:
             agents/tickets.yaml,
           ]
         notes: >
-          Pending. Freeze modes (land/roam/travel/probe/quest/evolve), C1–C8,
-          real-corpus KPI floors (LAND*/B≤0.35, hub_stream_cov≥0.45, Travel≤120,
-          η≥10, session red≥55%, BE≤3), ultimate epochs E1–E∞. No daemon rewrite
-          in this ticket. Product ask opened Phase 27 after empty catalog.
-          next_open(27) → WORLD-3301 until implemented, then WORLD-3302.
+          Implemented WORLD-3301 ADR (docs/catalog only; no daemon rewrite).
+          Froze modes comprehend|edit|land|roam|travel|probe|quest|evolve,
+          W_t + ∑c_v≤B, C1–C8, KPI floors with real citations
+          (RepoFitRatio≈3.180 from CTXPACK-2002 25438/8000; LAND*/B≤0.35;
+          hub_stream_cov≥0.45; Travel≤120; η≥10; session red≥55%; BE≤3;
+          clamp/loss=0), pack_context API sketch (world_id/since/H(S)/focus/
+          policy/budget_tokens), E1–E∞ product-gated. MCP-strict evidence:
+          private-plane pack_context (comprehend+edit) and query_ast_node on
+          mcp.rs, allowlist.rs, session_accounting.rs, platform.rs,
+          symbotree-stream rank/serialize; symbols autonomy/autonomy_edge/
+          pack_context/dispatch_tool_inner/apply_response_budget_clamp/
+          mcp_tools/rank_symbol_stream/serialize_ranked_cached. Forbidden
+          mutators unused. next_open(27) → WORLD-3302; 3302..3306 remain pending.
         depends_on: [CTXPACK-1804, CTXPACK-2002, PLATOPT-3206, TINF-3205]
       - id: WORLD-3302
         title: World session + land/roam modes on pack_context
