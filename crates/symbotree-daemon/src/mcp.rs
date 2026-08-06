@@ -19,8 +19,8 @@
 //! - `list_heal_queue` / `ingest_heal_queue`
 //!
 //! CTXPACK-1801 adds the read-only session-context-packing tool:
-//! - `pack_context` (comprehend/edit/land/roam/travel/probe modes over
-//!   STREAM-301..304 + CACHE-201..204 + WORLD-3302/3303 world session, with a
+//! - `pack_context` (comprehend/edit/land/roam/travel/probe/quest modes over
+//!   STREAM-301..304 + CACHE-201..204 + WORLD-3302..3304 world session, with a
 //!   response budget clamp applied at the
 //!   `platform::dispatch_tool_with_probes` single dispatch point for every
 //!   tool reply, not just `pack_context`).
@@ -555,7 +555,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 otherwise the call is refused with its candidate spans and \
                 the reply echoes node_id / content_hash / hash_match_count. \
                 WORLD-3302 adds `land` (budgeted continent atlas + hubs) and `roam` (Approx-PPR horizon patch) on the same tool with world_id/since/H(S)/focus. \
-                WORLD-3303 adds `travel` (Dijkstra/A* on Cargo+bridge meta-graph; waypoints + dest hubs) and `probe` (k-hop corridor around a travel path; default k=1) with policy fast|safe|hunt. CACHE-203 secret masking is \
+                WORLD-3303 adds `travel` (Dijkstra/A* on Cargo+bridge meta-graph; waypoints + dest hubs) and `probe` (k-hop corridor around a travel path; default k=1) with policy fast|safe|hunt. \
+                WORLD-3304 adds `quest` (contextual σ tint under explore|security|heal|latency) plus κ/Φ/α on land/roam/travel/probe loci. CACHE-203 secret masking is \
                 applied before any packed payload leaves the daemon. The \
                 static STREAM-304 schema prefix is emitted once per session \
                 (first pack reply) and referenced by id afterwards. Never \
@@ -593,13 +594,14 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     },
                     "mode": {
                         "type": "string",
-                        "enum": ["comprehend", "edit", "land", "roam", "travel", "probe"],
+                        "enum": ["comprehend", "edit", "land", "roam", "travel", "probe", "quest"],
                         "description": "comprehend: thresholded symbol stream (default). \
                             edit: verbatim bytes for exactly one H_node subtree. \
                             land: budgeted L0–L1 continent atlas + hubs (WORLD-3302). \
                             roam: Approx-PPR horizon patch under residual B (WORLD-3302). \
                             travel: hierarchical least-cost path on Cargo/bridge meta-graph (WORLD-3303). \
-                            probe: k-hop corridor around a travel path; never full dest dump (WORLD-3303).",
+                            probe: k-hop corridor around a travel path; never full dest dump (WORLD-3303). \
+                            quest: scored atlas/horizon under context C with κ/Φ/α/σ (WORLD-3304).",
                         "default": "comprehend"
                     },
                     "threshold": {
@@ -646,7 +648,7 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "policy": {
                         "type": "string",
                         "enum": ["fast", "safe", "hunt"],
-                        "description": "WORLD-3303: travel/probe path policy — fast (token+hop), safe (upweight risk stub), hunt (upweight low-σ stub)",
+                        "description": "WORLD-3303: travel/probe path policy — fast (token+hop), safe (upweight risk), hunt (upweight low-σ via real σ(v|C))",
                         "default": "fast"
                     },
                     "from": {
@@ -665,6 +667,16 @@ pub fn mcp_tools() -> Vec<McpTool> {
                         "type": "integer",
                         "description": "WORLD-3303: probe corridor hop radius (default 1)",
                         "default": 1
+                    },
+                    "context": {
+                        "type": "string",
+                        "enum": ["explore", "security", "heal", "latency"],
+                        "description": "WORLD-3304: quest context C for σ(v|C) tinting (default explore on land/roam/travel/probe; required for quest)"
+                    },
+                    "quest": {
+                        "type": "string",
+                        "enum": ["explore", "security", "heal", "latency"],
+                        "description": "WORLD-3304: alias for `context`"
                     }
                 },
                 "required": []
@@ -756,6 +768,7 @@ mod tests {
         assert!(tool.description.contains("roam"));
         assert!(tool.description.contains("travel"));
         assert!(tool.description.contains("probe"));
+        assert!(tool.description.contains("quest"));
         assert!(tool.description.contains("H_node"));
         assert!(tool.description.contains("clamped"));
         let props = tool.input_schema["properties"]
@@ -780,13 +793,23 @@ mod tests {
             "to",
             "dest",
             "k",
+            "context",
+            "quest",
         ] {
             assert!(props.contains_key(field), "missing schema field {field}");
         }
         let modes = tool.input_schema["properties"]["mode"]["enum"]
             .as_array()
             .expect("mode enum");
-        for mode in ["comprehend", "edit", "land", "roam", "travel", "probe"] {
+        for mode in [
+            "comprehend",
+            "edit",
+            "land",
+            "roam",
+            "travel",
+            "probe",
+            "quest",
+        ] {
             assert!(
                 modes.iter().any(|v| v.as_str() == Some(mode)),
                 "mode enum missing {mode}"

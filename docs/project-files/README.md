@@ -259,7 +259,7 @@ artifacts; they are grouped here by role and epic ID.
 | `WORLD-3301-living-world-architecture-adr.md` | `WORLD-3301` | ADR — modes, C1–C8, KPIs (pending) |
 | `WORLD-3302-world-session-land-roam.md` | `WORLD-3302` | World session + land/roam (pending) |
 | `WORLD-3303-hierarchical-travel-corridor.md` | `WORLD-3303` | Travel A* + corridor probe (pending) |
-| `WORLD-3304-ontology-contextual-sigma.md` | `WORLD-3304` | Ontology + contextual σ (pending) |
+| `WORLD-3304-ontology-contextual-sigma.md` | `WORLD-3304` | Ontology + contextual σ (implemented) |
 | `WORLD-3305-diff-evolve-kpi-ratchet.md` | `WORLD-3305` | Diff evolve + Merkle + ratchet (pending) |
 | `WORLD-3306-clinic-ultimate-scope-gate.md` | `WORLD-3306` | Clinic bridge + epic gate (pending) |
 

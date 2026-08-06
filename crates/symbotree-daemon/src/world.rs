@@ -1,5 +1,5 @@
-//! WORLD-3302 / WORLD-3303: world session + `land` / `roam` / `travel` / `probe`
-//! modes for `pack_context`.
+//! WORLD-3302 / WORLD-3303 / WORLD-3304: world session + `land` / `roam` /
+//! `travel` / `probe` / `quest` modes for `pack_context`.
 //!
 //! Continents are Cargo crates under `crates/`. `land` builds a budgeted L0–L1
 //! atlas (every continent + hubs) under LAND*/B ≤ 0.35; `roam` patches the
@@ -9,7 +9,14 @@
 //! WORLD-3303 adds hierarchical travel on the Cargo continent meta-graph
 //! (Dijkstra/A* with `fast`|`safe`|`hunt` policy) and k-hop corridor probe —
 //! waypoints + dest hubs, never a full destination-continent dump.
+//!
+//! WORLD-3304 attaches deterministic ontology κ/Φ/α + contextual σ(v|C) on
+//! every land/roam/travel/probe locus and adds `mode=quest` tinting.
 
+use crate::ontology::{
+    attach_locus_ontology, continent_mean_sigma, is_masked_signal, score_locus, sigma_bias,
+    QuestContext, SIGMA_BIAS_BETA,
+};
 use crate::platform::{
     open_cache, pack_file_at_threshold, PackContextRequest, PlatformError,
     DEFAULT_PACK_THRESHOLD_PERCENTILE, DEFAULT_RESPONSE_BUDGET_TOKENS,
@@ -59,11 +66,9 @@ pub const TRAVEL_OVER_B_FLOOR: f64 = 0.05;
 const EDGE_HOP_COST: f64 = 1.0;
 /// Cheap edge token proxy (Cargo edge is metadata, not packed source).
 const EDGE_TOKEN_PROXY: f64 = 8.0;
-/// Stub risk until WORLD-3304 σ (bridges slightly riskier than Cargo deps).
+/// Bridge risk slightly above Cargo deps (safe policy).
 const RISK_CARGO: f64 = 1.0;
 const RISK_BRIDGE: f64 = 1.25;
-/// Stub σ until WORLD-3304 (uniform mid; hunt prefers lower σ).
-const SIGMA_STUB: f64 = 0.5;
 
 /// Documented bridges (not Cargo path-deps) required for example paths.
 /// Includes virtual `symbotree-orchestrator` so orch→stream is pathfindable.
@@ -101,6 +106,8 @@ struct WorldState {
     candidate_stream_tokens: usize,
     /// Workspace root used to rebuild the Cargo meta-graph on travel/probe.
     workspace_root: PathBuf,
+    /// Active quest context C (default explore); tint/bias land/roam/travel.
+    active_context: QuestContext,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -156,6 +163,131 @@ fn resolve_world_id(req: &PackContextRequest) -> String {
         .clone()
         .or_else(|| req.session_id.clone())
         .unwrap_or_else(|| "default".to_string())
+}
+
+fn resolve_quest_context(req: &PackContextRequest) -> Result<QuestContext, PlatformError> {
+    let raw = req.quest.as_deref().or(req.context.as_deref());
+    QuestContext::parse(raw).map_err(PlatformError::msg)
+}
+
+fn resolve_quest_context_required(req: &PackContextRequest) -> Result<QuestContext, PlatformError> {
+    let raw = req.quest.as_deref().or(req.context.as_deref());
+    if raw.map(str::trim).filter(|s| !s.is_empty()).is_none() {
+        return Err(PlatformError::msg(
+            "pack_context quest mode requires `context` or `quest` (explore|security|heal|latency)",
+        ));
+    }
+    QuestContext::parse(raw).map_err(PlatformError::msg)
+}
+
+fn continent_sigma_map(
+    continents: &[ContinentRow],
+    horizon: &[HorizonLocus],
+    ctx: QuestContext,
+) -> HashMap<String, f64> {
+    let mut map = HashMap::new();
+    for c in continents {
+        let hubs: Vec<(String, usize, bool)> = horizon
+            .iter()
+            .filter(|h| h.continent == c.id)
+            .map(|h| {
+                (
+                    h.path.clone(),
+                    h.stream_tokens,
+                    is_masked_signal(&h.path, &h.body),
+                )
+            })
+            .collect();
+        map.insert(c.id.clone(), continent_mean_sigma(&c.id, &hubs, ctx));
+    }
+    // Virtual bridge stubs (orchestrator) get a path-prior σ when absent.
+    for (a, b) in DOCUMENTED_BRIDGES {
+        for id in [a, b] {
+            map.entry((*id).to_string())
+                .or_insert_with(|| continent_mean_sigma(id, &[], ctx));
+        }
+    }
+    map
+}
+
+fn continent_json_rows(
+    continents: &[ContinentRow],
+    horizon: &[HorizonLocus],
+    ctx: QuestContext,
+) -> Vec<Value> {
+    continents
+        .iter()
+        .map(|c| {
+            let hubs: Vec<(String, usize, bool)> = horizon
+                .iter()
+                .filter(|h| h.continent == c.id)
+                .map(|h| {
+                    (
+                        h.path.clone(),
+                        h.stream_tokens,
+                        is_masked_signal(&h.path, &h.body),
+                    )
+                })
+                .collect();
+            let mean = continent_mean_sigma(&c.id, &hubs, ctx);
+            let tint_path = format!("crates/{}/src/lib.rs", c.id);
+            let onto = score_locus(&tint_path, &c.id, 64, false, ctx);
+            json!({
+                "id": c.id,
+                "path": c.path,
+                "file_count": c.file_count,
+                "l0_summary": c.l0_summary,
+                "kind": onto.kind.as_str(),
+                "score": mean,
+                "context": ctx.as_str(),
+                "confidence": onto.confidence,
+            })
+        })
+        .collect()
+}
+
+fn enrich_locus_row(
+    mut row: Value,
+    path: &str,
+    continent: &str,
+    stream_tokens: usize,
+    body: &str,
+    ctx: QuestContext,
+) -> Value {
+    let masked = is_masked_signal(path, body);
+    let onto = score_locus(path, continent, stream_tokens, masked, ctx);
+    attach_locus_ontology(&mut row, &onto, ctx);
+    row
+}
+
+/// Compact κ + σ honesty for travel/probe budget discipline (no full Φ dump).
+fn enrich_locus_row_compact(
+    mut row: Value,
+    path: &str,
+    continent: &str,
+    stream_tokens: usize,
+    body: &str,
+    ctx: QuestContext,
+) -> Value {
+    let masked = is_masked_signal(path, body);
+    let onto = score_locus(path, continent, stream_tokens, masked, ctx);
+    if let Some(obj) = row.as_object_mut() {
+        obj.insert("kind".into(), json!(onto.kind.as_str()));
+        obj.insert("score".into(), json!(onto.score));
+        obj.insert("context".into(), json!(ctx.as_str()));
+        obj.insert("confidence".into(), json!(onto.confidence));
+        if !onto.refused_verbs.is_empty() {
+            obj.insert(
+                "affordance_hints".into(),
+                json!(onto
+                    .refused_verbs
+                    .iter()
+                    .map(|v| format!("refuse:{v}"))
+                    .collect::<Vec<_>>()),
+            );
+        }
+    }
+    row
 }
 
 fn effective_budget(req: &PackContextRequest) -> usize {
@@ -406,15 +538,22 @@ fn pyramid_level_budgets(total: usize) -> Vec<usize> {
     budgets
 }
 
-fn hub_json(hz: &[HorizonLocus]) -> Vec<Value> {
+fn hub_json(hz: &[HorizonLocus], ctx: QuestContext) -> Vec<Value> {
     hz.iter()
         .map(|h| {
-            json!({
-                "path": h.path,
-                "continent": h.continent,
-                "stream_tokens": h.stream_tokens,
-                "body": preview_body(&h.body),
-            })
+            enrich_locus_row(
+                json!({
+                    "path": h.path,
+                    "continent": h.continent,
+                    "stream_tokens": h.stream_tokens,
+                    "body": preview_body(&h.body),
+                }),
+                &h.path,
+                &h.continent,
+                h.stream_tokens,
+                &h.body,
+                ctx,
+            )
         })
         .collect()
 }
@@ -422,6 +561,7 @@ fn hub_json(hz: &[HorizonLocus]) -> Vec<Value> {
 /// `mode=land`: budgeted continent atlas + hubs; stores world session.
 pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformError> {
     let world_id = resolve_world_id(req);
+    let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
     let land_cap = ((LAND_BUDGET_FRACTION * budget as f64).floor() as usize).max(1);
     let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
@@ -458,12 +598,16 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
         });
         for (cid, path) in continent_hub_candidates(id, dir) {
             let (stream_tokens, body) = pack_hub(&mut cache, &path, threshold, &tokenizer)?;
+            let path_str = path.to_string_lossy().into_owned();
+            let masked = is_masked_signal(&path_str, &body);
+            let onto = score_locus(&path_str, &cid, stream_tokens, masked, ctx);
             candidates.push(HorizonLocus {
-                path: path.to_string_lossy().into_owned(),
+                path: path_str,
                 continent: cid,
                 stream_tokens,
                 body,
-                value: stream_tokens as f64,
+                // Optional e^{βσ} bias; LAND* still counts stream_tokens only.
+                value: (stream_tokens as f64) * sigma_bias(onto.score),
             });
         }
     }
@@ -554,6 +698,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
                 h_s: h_s.clone(),
                 candidate_stream_tokens,
                 workspace_root: root.clone(),
+                active_context: ctx,
             },
         );
 
@@ -566,13 +711,14 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
             "mode": "land",
             "world_id": world_id,
             "budget_tokens": budget,
+            "context": ctx.as_str(),
             "pyramid": {
                 "alpha": WORLD_PYRAMID_ALPHA,
                 "levels": WORLD_PYRAMID_LEVELS,
                 "residual_theta": WORLD_RESIDUAL_THETA,
             },
-            "continents": continent_rows,
-            "hubs": hub_json(hz),
+            "continents": continent_json_rows(&continent_rows, hz, ctx),
+            "hubs": hub_json(hz, ctx),
             "coverage": {
                 "continent": continent_coverage,
                 "hub_stream_cov": cov_now,
@@ -585,6 +731,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
             "reduction_ratio": 0.0,
             "context_loss": false,
             "clamped": false,
+            "sigma_bias_beta": SIGMA_BIAS_BETA,
         })
     };
 
@@ -599,6 +746,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     {
         state.horizon = horizon_mut;
         state.h_s = h_s.clone();
+        state.active_context = ctx;
     }
     payload["H(S)"] = json!(h_s);
     Ok(payload)
@@ -607,6 +755,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
 /// `mode=roam`: focus-driven horizon patch; never exceeds B (eviction ≻ clamp).
 pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformError> {
     let world_id = resolve_world_id(req);
+    let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
     let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
     let tokenizer = ApproxCl100kTokenizer;
@@ -638,6 +787,7 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
 
     let mut cache = open_cache(req.cache.as_deref())?;
     let n_focus = focus_paths.len().max(1) as f64;
+    state.active_context = ctx;
 
     for path in &focus_paths {
         let path_buf = PathBuf::from(path);
@@ -648,8 +798,11 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
             .nth(1)
             .unwrap_or("unknown")
             .to_string();
+        let masked = is_masked_signal(path, &body);
+        let onto = score_locus(path, &continent, stream_tokens, masked, ctx);
         let teleport = ROAM_TELEPORT_ALPHA / n_focus;
-        let value = teleport * 1000.0 + stream_tokens as f64;
+        // Optional roam bias e^{βσ}; eviction ≻ clamp still holds.
+        let value = (teleport * 1000.0 + stream_tokens as f64) * sigma_bias(onto.score);
         if let Some(existing) = state.horizon.iter_mut().find(|h| h.path == *path) {
             existing.stream_tokens = stream_tokens;
             existing.body = body;
@@ -682,13 +835,20 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
             .iter()
             .filter(|h| focus_paths.iter().any(|p| p == &h.path))
             .map(|h| {
-                json!({
-                    "path": h.path,
-                    "continent": h.continent,
-                    "stream_tokens": h.stream_tokens,
-                    "body": preview_body(&h.body),
-                    "value": h.value,
-                })
+                enrich_locus_row(
+                    json!({
+                        "path": h.path,
+                        "continent": h.continent,
+                        "stream_tokens": h.stream_tokens,
+                        "body": preview_body(&h.body),
+                        "value": h.value,
+                    }),
+                    &h.path,
+                    &h.continent,
+                    h.stream_tokens,
+                    &h.body,
+                    ctx,
+                )
             })
             .collect();
         let horizon_tokens: usize = hz.iter().map(|h| h.stream_tokens).sum();
@@ -698,6 +858,7 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
             "mode": "roam",
             "world_id": world_id_owned,
             "budget_tokens": budget,
+            "context": ctx.as_str(),
             "focus": focus_paths,
             "since": prior_h_s,
             "patch": patch,
@@ -707,6 +868,7 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
             "guidance": {
                 "policy": "approx_ppr",
                 "teleport_alpha": ROAM_TELEPORT_ALPHA,
+                "sigma_bias_beta": SIGMA_BIAS_BETA,
             },
             "raw_tokens": horizon_tokens,
             "stream_tokens": horizon_tokens,
@@ -832,13 +994,14 @@ fn build_meta_graph(root: &Path) -> Result<MetaGraph, PlatformError> {
     })
 }
 
-fn edge_cost(kind: &str, policy: TravelPolicy) -> f64 {
+fn edge_cost(kind: &str, policy: TravelPolicy, dest_sigma: f64) -> f64 {
     let risk = if kind == "bridge" {
         RISK_BRIDGE
     } else {
         RISK_CARGO
     };
-    let benefit = 1.0 - SIGMA_STUB; // hunt upweights benefit / toward low-σ stub
+    // Hunt prefers lower σ (benefit = 1 − σ); real σ(v|C) replaces 3303 stub.
+    let benefit = 1.0 - dest_sigma;
     let base = EDGE_HOP_COST + 0.05 * EDGE_TOKEN_PROXY;
     match policy {
         TravelPolicy::Fast => base,
@@ -876,12 +1039,13 @@ impl Ord for PathCost {
 }
 
 /// Dijkstra on the continent meta-graph (A* with zero heuristic ≡ Dijkstra;
-/// σ/heuristic hooks reserved for WORLD-3304).
+/// hunt policy uses real σ(v|C) of the destination continent).
 fn dijkstra_path(
     graph: &MetaGraph,
     from: &str,
     to: &str,
     policy: TravelPolicy,
+    sigma_of: &HashMap<String, f64>,
 ) -> Result<(Vec<String>, f64), PlatformError> {
     if from == to {
         return Ok((vec![from.to_string()], 0.0));
@@ -915,7 +1079,8 @@ fn dijkstra_path(
             continue;
         };
         for edge in edges {
-            let next = cost + edge_cost(edge.kind, policy);
+            let dest_sigma = sigma_of.get(&edge.to).copied().unwrap_or(0.0);
+            let next = cost + edge_cost(edge.kind, policy, dest_sigma);
             let cur = dist.get(&edge.to).copied().unwrap_or(f64::INFINITY);
             if next + 1e-12 < cur {
                 dist.insert(edge.to.clone(), next);
@@ -1110,6 +1275,7 @@ fn k_hop_corridor(graph: &MetaGraph, path: &[String], k: u32) -> Vec<String> {
 /// `mode=travel`: Dijkstra/A* on Cargo+bridge meta-graph; waypoints + dest hubs.
 pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformError> {
     let world_id = resolve_world_id(req);
+    let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
     let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
     let travel_cap =
@@ -1123,9 +1289,11 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
             "pack_context travel requires a prior land for world_id `{world_id}`"
         ))
     })?;
+    state.active_context = ctx;
 
     let graph = build_meta_graph(&state.workspace_root)?;
-    let (path, path_cost) = dijkstra_path(&graph, &from, &to, policy)?;
+    let sigma_of = continent_sigma_map(&state.continents, &state.horizon, ctx);
+    let (path, path_cost) = dijkstra_path(&graph, &from, &to, policy, &sigma_of)?;
 
     let dest_stream = dest_continent_stream_estimate(state, &to);
     let state_root = state.workspace_root.clone();
@@ -1135,7 +1303,30 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
         .filter(|h| h.continent == to)
         .cloned()
         .collect();
-    dest_hubs.sort_by_key(|b| std::cmp::Reverse(b.stream_tokens));
+    // Hunt/travel optional bias: prefer higher e^{βσ} hubs when ranking dest.
+    dest_hubs.sort_by(|a, b| {
+        let sa = score_locus(
+            &a.path,
+            &a.continent,
+            a.stream_tokens,
+            is_masked_signal(&a.path, &a.body),
+            ctx,
+        )
+        .score;
+        let sb = score_locus(
+            &b.path,
+            &b.continent,
+            b.stream_tokens,
+            is_masked_signal(&b.path, &b.body),
+            ctx,
+        )
+        .score;
+        let va = a.stream_tokens as f64 * sigma_bias(sa);
+        let vb = b.stream_tokens as f64 * sigma_bias(sb);
+        vb.partial_cmp(&va)
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| b.stream_tokens.cmp(&a.stream_tokens))
+    });
     dest_hubs.truncate(TRAVEL_DEST_HUB_CAP);
 
     // Record dest hubs into horizon with travel attention mass (for H(S) evolve later).
@@ -1148,7 +1339,7 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
     let horizon = state.horizon.clone();
     drop(registry);
 
-    let waypoints: Vec<Value> = path
+    let waypoints_compact: Vec<Value> = path
         .iter()
         .enumerate()
         .map(|(i, c)| {
@@ -1158,10 +1349,28 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
             })
         })
         .collect();
+    // Ontology overlay on reply waypoints (not billed into Travel* mass).
+    let waypoints: Vec<Value> = path
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let mean = sigma_of.get(c).copied().unwrap_or(0.0);
+            let tint_path = format!("crates/{c}/src/lib.rs");
+            let onto = score_locus(&tint_path, c, 64, false, ctx);
+            json!({
+                "hop": i,
+                "continent": c,
+                "kind": onto.kind.as_str(),
+                "score": mean,
+                "context": ctx.as_str(),
+                "confidence": onto.confidence,
+            })
+        })
+        .collect();
 
     let build = |hubs: &[HorizonLocus], h_s: &str| {
-        // Compact dest hub rows: relative path + tokens only (no body dump — η vs dump).
-        let hub_json: Vec<Value> = hubs
+        // Compact dest hub rows for Travel* mass (path + tokens only).
+        let hubs_compact: Vec<Value> = hubs
             .iter()
             .map(|h| {
                 let rel = Path::new(&h.path)
@@ -1175,15 +1384,37 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
                 })
             })
             .collect();
-        // Travel* content mass (waypoints + dest hubs + route meta) — mirrors LAND_tokens
-        // accounting: envelope fields (H(S), world_id, ok/tool) are not in Travel*.
+        // Reply hubs carry κ + σ honesty (WORLD-3304).
+        let hub_json: Vec<Value> = hubs
+            .iter()
+            .map(|h| {
+                let rel = Path::new(&h.path)
+                    .strip_prefix(&state_root)
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .unwrap_or_else(|_| h.path.clone());
+                enrich_locus_row_compact(
+                    json!({
+                        "path": rel,
+                        "continent": h.continent,
+                        "stream_tokens": h.stream_tokens,
+                    }),
+                    &h.path,
+                    &h.continent,
+                    h.stream_tokens,
+                    &h.body,
+                    ctx,
+                )
+            })
+            .collect();
+        // Travel* content mass — mirrors 3303: waypoints + dest hubs + route meta only
+        // (ontology honesty fields are reply overlay, not Travel* mass).
         let travel_body = json!({
             "policy": policy.as_str(),
             "from": from,
             "to": to,
-            "waypoints": waypoints,
+            "waypoints": waypoints_compact,
             "path_cost": (path_cost * 1000.0).round() / 1000.0,
-            "dest_hubs": hub_json,
+            "dest_hubs": hubs_compact,
             "dest_continent_stream": dest_stream,
             "hops": path.len().saturating_sub(1),
         });
@@ -1193,12 +1424,14 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
         } else {
             dest_stream as f64 / travel_tokens as f64
         };
+        let dest_mean = sigma_of.get(&to).copied().unwrap_or(0.0);
         json!({
             "ok": true,
             "tool": "pack_context",
             "mode": "travel",
             "world_id": world_id_owned,
             "budget_tokens": budget,
+            "context": ctx.as_str(),
             "policy": policy.as_str(),
             "from": from,
             "to": to,
@@ -1211,7 +1444,8 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
             "eta": eta,
             "Travel_over_B": travel_tokens as f64 / budget as f64,
             "guidance": {
-                "sigma_stub": SIGMA_STUB,
+                "sigma": dest_mean,
+                "sigma_bias_beta": SIGMA_BIAS_BETA,
             },
             "raw_tokens": travel_tokens,
             "stream_tokens": travel_tokens,
@@ -1258,6 +1492,7 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
 /// `mode=probe`: expand a k-hop corridor around a travel path; corridor loci only.
 pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformError> {
     let world_id = resolve_world_id(req);
+    let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
     let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
     let policy = TravelPolicy::parse(req.policy.as_deref())?;
@@ -1270,9 +1505,11 @@ pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformErr
             "pack_context probe requires a prior land for world_id `{world_id}`"
         ))
     })?;
+    state.active_context = ctx;
 
     let graph = build_meta_graph(&state.workspace_root)?;
-    let (path, path_cost) = dijkstra_path(&graph, &from, &to, policy)?;
+    let sigma_of = continent_sigma_map(&state.continents, &state.horizon, ctx);
+    let (path, path_cost) = dijkstra_path(&graph, &from, &to, policy, &sigma_of)?;
     let corridor_ids = k_hop_corridor(&graph, &path, k);
 
     // Corridor loci = horizon hubs whose continent is in the corridor — never full dest dump.
@@ -1293,12 +1530,19 @@ pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformErr
         let corridor_json: Vec<Value> = hz_loci
             .iter()
             .map(|h| {
-                json!({
-                    "path": h.path,
-                    "continent": h.continent,
-                    "stream_tokens": h.stream_tokens,
-                    "body": preview_travel_body(&h.body),
-                })
+                enrich_locus_row_compact(
+                    json!({
+                        "path": h.path,
+                        "continent": h.continent,
+                        "stream_tokens": h.stream_tokens,
+                        "body": preview_travel_body(&h.body),
+                    }),
+                    &h.path,
+                    &h.continent,
+                    h.stream_tokens,
+                    &h.body,
+                    ctx,
+                )
             })
             .collect();
         let corridor_tokens: usize = hz_loci.iter().map(|h| h.stream_tokens).sum();
@@ -1308,6 +1552,7 @@ pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformErr
             "mode": "probe",
             "world_id": world_id_owned,
             "budget_tokens": budget,
+            "context": ctx.as_str(),
             "policy": policy.as_str(),
             "from": from,
             "to": to,
@@ -1347,6 +1592,111 @@ pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformErr
     Ok(payload)
 }
 
+/// `mode=quest`: scored atlas/horizon under context C on a landed world_id.
+/// Schema prefix is not re-billed when land already claimed it (R4).
+pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformError> {
+    let world_id = resolve_world_id(req);
+    let ctx = resolve_quest_context_required(req)?;
+    let budget = effective_budget(req);
+    let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
+
+    let mut registry = world_registry().lock().unwrap_or_else(|p| p.into_inner());
+    let state = registry.get_mut(&world_id).ok_or_else(|| {
+        PlatformError::msg(format!(
+            "pack_context quest requires a prior land for world_id `{world_id}`"
+        ))
+    })?;
+    state.active_context = ctx;
+
+    let continents = state.continents.clone();
+    let mut horizon = state.horizon.clone();
+    // Rank by e^{βσ} under active quest (eviction ≻ clamp).
+    horizon.sort_by(|a, b| {
+        let sa = score_locus(
+            &a.path,
+            &a.continent,
+            a.stream_tokens,
+            is_masked_signal(&a.path, &a.body),
+            ctx,
+        )
+        .score;
+        let sb = score_locus(
+            &b.path,
+            &b.continent,
+            b.stream_tokens,
+            is_masked_signal(&b.path, &b.body),
+            ctx,
+        )
+        .score;
+        (b.value * sigma_bias(sb))
+            .partial_cmp(&(a.value * sigma_bias(sa)))
+            .unwrap_or(Ordering::Equal)
+    });
+    let world_id_owned = state.world_id.clone();
+    let h_s = state.h_s.clone();
+    drop(registry);
+
+    let build = |hz: &[HorizonLocus]| {
+        let loci: Vec<Value> = hz
+            .iter()
+            .map(|h| {
+                enrich_locus_row(
+                    json!({
+                        "path": h.path,
+                        "continent": h.continent,
+                        "stream_tokens": h.stream_tokens,
+                        "body": preview_body(&h.body),
+                    }),
+                    &h.path,
+                    &h.continent,
+                    h.stream_tokens,
+                    &h.body,
+                    ctx,
+                )
+            })
+            .collect();
+        let continents_tinted = continent_json_rows(&continents, hz, ctx);
+        let mean_sigma = if continents_tinted.is_empty() {
+            0.0
+        } else {
+            continents_tinted
+                .iter()
+                .filter_map(|c| c["score"].as_f64())
+                .sum::<f64>()
+                / continents_tinted.len() as f64
+        };
+        json!({
+            "ok": true,
+            "tool": "pack_context",
+            "mode": "quest",
+            "world_id": world_id_owned,
+            "budget_tokens": budget,
+            "context": ctx.as_str(),
+            "continents": continents_tinted,
+            "loci": loci,
+            "mean_sigma": (mean_sigma * 1000.0).round() / 1000.0,
+            "sigma_bias_beta": SIGMA_BIAS_BETA,
+            "H(S)": h_s,
+            "raw_tokens": hz.iter().map(|h| h.stream_tokens).sum::<usize>(),
+            "stream_tokens": hz.iter().map(|h| h.stream_tokens).sum::<usize>(),
+            "reduction_ratio": 0.0,
+            "context_loss": false,
+            "clamped": false,
+        })
+    };
+
+    let mut hz_mut = horizon;
+    let payload = evict_until_fits(&mut hz_mut, reply_cap, |hz| build(hz));
+    if let Some(state) = world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get_mut(&world_id)
+    {
+        state.active_context = ctx;
+    }
+    Ok(payload)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1382,6 +1732,8 @@ mod tests {
             to: None,
             dest: None,
             k: None,
+            context: None,
+            quest: None,
         }
     }
 
@@ -1413,6 +1765,8 @@ mod tests {
             to: Some(to.into()),
             dest: None,
             k: None,
+            context: None,
+            quest: None,
         }
     }
 
@@ -1479,6 +1833,8 @@ mod tests {
             to: None,
             dest: None,
             k: None,
+            context: None,
+            quest: None,
         };
         let roam = pack_context_roam(&roam_req).expect("roam");
         assert_eq!(roam["clamped"], false);
@@ -1654,5 +2010,112 @@ mod tests {
         // orch → stream bridge stub.
         let orch_edges = graph.adj.get("symbotree-orchestrator").unwrap();
         assert!(orch_edges.iter().any(|e| e.to == "symbotree-stream"));
+    }
+
+    #[test]
+    fn land_roam_travel_loci_include_kind_and_sigma() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-3304-loci.db");
+        let world_id = format!("test-3304-loci-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let hubs = land["hubs"].as_array().expect("hubs");
+        assert!(!hubs.is_empty());
+        for hub in hubs {
+            assert!(hub.get("kind").and_then(|v| v.as_str()).is_some());
+            assert!(hub.get("score").and_then(|v| v.as_f64()).is_some());
+            assert_eq!(hub["context"], "explore");
+            assert!(hub.get("confidence").and_then(|v| v.as_f64()).is_some());
+        }
+        let continents = land["continents"].as_array().unwrap();
+        for c in continents {
+            assert!(c.get("kind").is_some());
+            assert!(c.get("score").and_then(|v| v.as_f64()).is_some());
+        }
+
+        let focus = hubs[0]["path"].as_str().unwrap().to_string();
+        let roam_req = PackContextRequest {
+            paths: vec![],
+            path: None,
+            hash: None,
+            node_id: None,
+            content_hash: None,
+            mode: "roam".into(),
+            threshold: Some(90.0),
+            depth: None,
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            session_id: Some(world_id.clone()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: Some(world_id.clone()),
+            since: land["H(S)"].as_str().map(str::to_string),
+            h_s: None,
+            focus: vec![focus],
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
+            context: None,
+            quest: None,
+        };
+        let roam = pack_context_roam(&roam_req).expect("roam");
+        let patch = roam["patch"].as_array().unwrap();
+        assert!(!patch.is_empty());
+        assert!(patch[0].get("kind").is_some());
+        assert!(patch[0].get("score").is_some());
+
+        let travel = pack_context_travel(&travel_request(
+            &world_id,
+            &cache,
+            "symbotree-daemon",
+            "symbotree-cache",
+            "fast",
+        ))
+        .expect("travel");
+        let wps = travel["waypoints"].as_array().unwrap();
+        assert!(wps[0].get("kind").is_some());
+        assert!(wps[0].get("score").is_some());
+        assert!(travel["guidance"].get("sigma").is_some());
+        assert!(travel["guidance"].get("sigma_stub").is_none());
+    }
+
+    #[test]
+    fn quest_mode_on_landed_world_schema_prefix_once() {
+        use crate::platform::pack_context;
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-3304-quest.db");
+        let world_id = format!("test-3304-quest-{}", std::process::id());
+        let mut land_req = land_request(&world_id, &cache);
+        let land = pack_context(land_req.clone()).expect("land via pack_context");
+        assert_eq!(land["schema_emitted"], true);
+
+        land_req.mode = "quest".into();
+        land_req.context = Some("security".into());
+        let quest = pack_context(land_req).expect("quest");
+        assert_eq!(quest["mode"], "quest");
+        assert_eq!(quest["context"], "security");
+        assert_eq!(quest["schema_emitted"], false);
+        assert_eq!(quest["schema_ref"], "symbotree-stream-schema-v1");
+        let loci = quest["loci"].as_array().unwrap();
+        assert!(!loci.is_empty());
+        assert!(loci[0].get("score_axes").is_some());
+        assert!(loci[0].get("affordances").is_some());
+    }
+
+    #[test]
+    fn affordance_gate_secret_fixture_blocks_raw_pack_hint() {
+        let onto = score_locus(
+            "crates/symbotree-cache/src/secret_masking.rs",
+            "symbotree-cache",
+            64,
+            true,
+            QuestContext::Security,
+        );
+        assert!(onto.refused_verbs.contains(&"raw_pack"));
+        let honesty = crate::ontology::locus_honesty_fields(&onto, QuestContext::Security);
+        let hints = honesty["affordance_hints"].as_array().unwrap();
+        assert!(hints.iter().any(|h| {
+            let s = h.as_str().unwrap_or("");
+            s.contains("raw") || s.contains("refuse:raw_pack")
+        }));
     }
 }

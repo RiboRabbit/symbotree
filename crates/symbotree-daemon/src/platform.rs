@@ -430,6 +430,12 @@ pub struct PackContextRequest {
     /// WORLD-3303: probe corridor hop radius (default 1).
     #[serde(default)]
     pub k: Option<u32>,
+    /// WORLD-3304: quest context C — `explore` | `security` | `heal` | `latency`.
+    #[serde(default)]
+    pub context: Option<String>,
+    /// WORLD-3304: alias for `context` (quest id / context C).
+    #[serde(default)]
+    pub quest: Option<String>,
 }
 
 fn default_pack_mode() -> String {
@@ -929,8 +935,13 @@ pub fn pack_context(req: PackContextRequest) -> Result<Value, PlatformError> {
             attach_world_schema_prefix(&req, &mut payload);
             Ok(payload)
         }
+        "quest" => {
+            let mut payload = crate::world::pack_context_quest(&req)?;
+            attach_world_schema_prefix(&req, &mut payload);
+            Ok(payload)
+        }
         other => Err(PlatformError::msg(format!(
-            "pack_context `mode` must be `comprehend`, `edit`, `land`, `roam`, `travel`, or `probe`, got `{other}`"
+            "pack_context `mode` must be `comprehend`, `edit`, `land`, `roam`, `travel`, `probe`, or `quest`, got `{other}`"
         ))),
     }
 }
@@ -2344,6 +2355,8 @@ mod pack_context_tests {
             to: None,
             dest: None,
             k: None,
+            context: None,
+            quest: None,
         }
     }
 
@@ -2379,6 +2392,8 @@ mod pack_context_tests {
             to: None,
             dest: None,
             k: None,
+            context: None,
+            quest: None,
         }
     }
 
@@ -2562,6 +2577,8 @@ mod pack_context_tests {
             to: None,
             dest: None,
             k: None,
+            context: None,
+            quest: None,
         };
         let land = pack_context(land_req).expect("land");
         assert_eq!(land["mode"], "land");
@@ -2600,6 +2617,8 @@ mod pack_context_tests {
             to: None,
             dest: None,
             k: None,
+            context: None,
+            quest: None,
         };
         let roam = pack_context(roam_req).expect("roam");
         assert_eq!(roam["mode"], "roam");
@@ -2642,6 +2661,8 @@ mod pack_context_tests {
             to: None,
             dest: None,
             k: None,
+            context: None,
+            quest: None,
         };
         let land = pack_context(land_req).expect("land");
         assert_eq!(land["schema_emitted"], true);
@@ -2667,6 +2688,8 @@ mod pack_context_tests {
             to: Some("symbotree-cache".into()),
             dest: None,
             k: None,
+            context: None,
+            quest: None,
         };
         let travel = pack_context(travel_req).expect("travel");
         assert_eq!(travel["mode"], "travel");
@@ -2702,6 +2725,8 @@ mod pack_context_tests {
             to: Some("symbotree-cache".into()),
             dest: None,
             k: Some(1),
+            context: None,
+            quest: None,
         };
         let probe = pack_context(probe_req).expect("probe");
         assert_eq!(probe["mode"], "probe");
@@ -2807,6 +2832,8 @@ mod pack_context_tests {
             to: None,
             dest: None,
             k: None,
+            context: None,
+            quest: None,
         });
         assert!(multi.is_err(), "edit mode must refuse multi-file requests");
 
@@ -2831,6 +2858,8 @@ mod pack_context_tests {
             to: None,
             dest: None,
             k: None,
+            context: None,
+            quest: None,
         });
         assert!(
             missing_hash.is_err(),
@@ -3243,6 +3272,8 @@ mod pack_context_tests {
             to: None,
             dest: None,
             k: None,
+            context: None,
+            quest: None,
         });
         assert!(
             multi.is_err(),
