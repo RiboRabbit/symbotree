@@ -21,6 +21,7 @@ artifacts; they are grouped here by role and epic ID.
 | 11 | [`10-ciops/`](10-ciops/) | **DISCONTINUED** — cinf CI-ops + local act CI (historical only) |
 | 12 | [`11-mcpops/`](11-mcpops/) | MCP-native find → heal → verify on **tinf** |
 | 13 | [`12-livebpf/`](12-livebpf/) | Live bpftime install on the **tinf** session host |
+| 14 | [`13-platopt/`](13-platopt/) | MCP-strict continuous platform self-heal & optimize (**Phase 25**) |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
@@ -229,6 +230,19 @@ artifacts; they are grouped here by role and epic ID.
 | `CIOPS-2900` | ~~Local CI act event payload~~ **DISCONTINUED** | `10-ciops/` |
 | `MCPOPS-3000` | MCP-native find → heal → verify on **tinf** | `11-mcpops/` |
 | `TINF-3100` | Live bpftime on **tinf** session host | `12-livebpf/` |
+| `PLATOPT-3200` | MCP-strict continuous platform self-heal & optimize | `13-platopt/` |
+
+## 13 — Platform self-heal / optimize (PLATOPT)
+
+| File | Epic / ticket | Content |
+|------|---------------|---------|
+| `PLATOPT-3200-mcp-strict-platform-self-heal-optimize.md` | `PLATOPT-3200` | Epic: continuous MCP-strict self-heal/optimize across all crates |
+| `PLATOPT-3201-architect-mcp-inventory.md` | `PLATOPT-3201` | Batched `pack_context` + `query_ast_node` inventory |
+| `PLATOPT-3202-multi-signal-ingest.md` | `PLATOPT-3202` | SAST/CI/soak/tests → heal queue |
+| `PLATOPT-3203-probe-telemetry-ingest.md` | `PLATOPT-3203` | Live probe telemetry → heal queue |
+| `PLATOPT-3204-component-closed-loop-campaign.md` | `PLATOPT-3204` | Component-wise closed-loop dry-run → sandbox |
+| `PLATOPT-3205-blast-radius-policy.md` | `PLATOPT-3205` | Blast-radius / heal policy governor |
+| `PLATOPT-3206-cadence-catalog-gate.md` | `PLATOPT-3206` | Continuous cadence + catalog / LangGraph gate |
 
 ## Archive
 

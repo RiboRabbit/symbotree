@@ -516,6 +516,31 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Harden heal_path_root_child_install to require 2601+2602+freeze; catalog next_open(24) None; epic CTXPACK-2600 complete",
         "Do NOT invent CTXPACK-2700; do not reopen pack_context / STREAM-302 / allowlists",
     ],
+    "PLATOPT-3201": [
+        "MCP-strict L0 inventory: batched pack_context comprehend over all first-party crates (§2.4)",
+        "query_ast_node for risk/hotspot names; honour context_loss ladder (60→40)",
+        "Write PLATOPT-3201-inventory-evidence.json; no surgery; no edge allowlist changes",
+    ],
+    "PLATOPT-3202": [
+        "run_sast_scan on inventoried hot paths → ingest_heal_queue → list_heal_queue",
+        "Assert classifications and noise rejection; no durable source mutation",
+    ],
+    "PLATOPT-3203": [
+        "Private plane all + live bpftime: list_probe_targets → attach → drain → ingest → detach",
+        "Attest live=true/bpftime_available=true or explicit honesty; selective hashes only",
+    ],
+    "PLATOPT-3204": [
+        "run_closed_loop dry_run then apply sandbox; list_promote_status; main_untouched=true",
+        "Demo path green AND platform path ≥3 first-party crates; prefer closed-loop over raw surgery",
+    ],
+    "PLATOPT-3205": [
+        "Machine-readable blast-radius policy (.symbotree/platopt-policy.json or equivalent)",
+        "Tests refuse out-of-policy apply; deny edge widen / force-push / STREAM reopen",
+    ],
+    "PLATOPT-3206": [
+        "L4 cadence runbook + redacted attestations + LangGraph/catalog gate",
+        "Mark PLATOPT-3201..3206 implemented; next_open(25) None; public edge unchanged; L5 out of scope",
+    ],
 }
 
 
