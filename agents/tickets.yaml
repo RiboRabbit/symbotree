@@ -4326,14 +4326,33 @@ phases:
         title: Install-planner freeze proof + LangGraph closeout
         epic: CTXPACK-2500
         priority: 115
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-2500-excise-inject-lca-install-planner.md,
             docs/project-files/08-ctxpack/CTXPACK-2501-install-planner-architecture.md,
+            docs/project-files/08-ctxpack/CTXPACK-2502-install-planner-impl.md,
             docs/project-files/08-ctxpack/CTXPACK-2503-install-planner-freeze.md,
+            crates/symbotree-decoder/tests/ctxpack_2502_after_state.rs,
+            crates/symbotree-decoder/tests/strict_fidelity.rs,
+            crates/symbotree-decoder/tests/ast_memory_rollback.rs,
+            crates/symbotree-decoder/tests/subtree_surgery.rs,
+            crates/symbotree-decoder/tests/topo_dag_lock.rs,
+            crates/symbotree-cache/tests/mvcc_concurrency.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
+            python/symbotree_orchestrator/tests/test_session_accounting.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          Pending. Prove fidelity/merkle/rollback/MVCC under new install shapes;
-          harden heal_path_install_planner; epic Complete; next_open(23) None.
+          Implemented. Freeze pins green under L3a/L3b/L3c/nested Excise (strict_fidelity,
+          after_state L3a install=1 upsert=0 deleted=56 inserted=42; L3b install=2
+          upsert=0 deleted=85 inserted=64; Stage-4 cache_untouched; merkle/MVCC/topo).
+          Remaining F2 (root-parent Excise/Inject, root LCA, non-containment overlap)
+          documented — not fixed via root install. LangGraph heal_path_install_planner
+          hard for 2501+2502+freeze; epic CTXPACK-2500 Complete; next_open(23) None.
+          No CTXPACK-2600 / MCP / allowlist / pack_context / IN-COUNT.
         depends_on: [CTXPACK-2502]

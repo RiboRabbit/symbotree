@@ -134,10 +134,10 @@ artifacts; they are grouped here by role and epic ID.
 | `CTXPACK-2402-surgical-commit-impl.md` | `CTXPACK-2402` | Implement surgical cache commit — **implemented** |
 | `CTXPACK-2403-surgical-commit-freeze.md` | `CTXPACK-2403` | Fidelity / merkle / rollback / MVCC freeze + close — **implemented** |
 | `CTXPACK-phase23-parked-followons-go-nogo.md` | Mode A | Phase-23 go/no-go (opened 2500 under product ask) |
-| `CTXPACK-2500-excise-inject-lca-install-planner.md` | `CTXPACK-2500` | Excise / Inject / LCA surgical install planner — **open** (phase 23) |
+| `CTXPACK-2500-excise-inject-lca-install-planner.md` | `CTXPACK-2500` | Excise / Inject / LCA surgical install planner — **complete** (phase 23) |
 | `CTXPACK-2501-install-planner-architecture.md` | `CTXPACK-2501` | Install-planner architecture + before-state — **implemented** |
-| `CTXPACK-2502-install-planner-impl.md` | `CTXPACK-2502` | Implement install planner — **pending** |
-| `CTXPACK-2503-install-planner-freeze.md` | `CTXPACK-2503` | Freeze / LangGraph closeout — **pending** |
+| `CTXPACK-2502-install-planner-impl.md` | `CTXPACK-2502` | Implement install planner — **implemented** |
+| `CTXPACK-2503-install-planner-freeze.md` | `CTXPACK-2503` | Freeze / LangGraph closeout — **implemented** |
 
 ## 09 — Ephemeral private-plane MCP sessions (TINF)
 
@@ -216,7 +216,7 @@ artifacts; they are grouped here by role and epic ID.
 | `CTXPACK-2200` | Pack-path graph fuse / single AST materialization | `08-ctxpack/` |
 | `CTXPACK-2300` | Dense PageRank (HashMap → Vec / adjacency arrays) — **complete** | `08-ctxpack/` |
 | `CTXPACK-2400` | Surgical heal-path cache install (`upsert_parse` → `install_subtree`) — **complete** | `08-ctxpack/` |
-| `CTXPACK-2500` | Excise / Inject / LCA surgical install planner — **open** | `08-ctxpack/` |
+| `CTXPACK-2500` | Excise / Inject / LCA surgical install planner — **complete** | `08-ctxpack/` |
 | `TINF-2500` | Ephemeral private-plane MCP sessions (public infra) — **live plane** | `09-tinf/` |
 | `CIOPS-2600` | ~~CI-ops MCP over Tailscale (`cinf`)~~ **DISCONTINUED** | `10-ciops/` |
 | `CIOPS-2700` | ~~Capacity-aware local CI on cinf~~ **DISCONTINUED** | `10-ciops/` |

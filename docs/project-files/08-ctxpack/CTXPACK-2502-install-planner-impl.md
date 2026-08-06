@@ -57,11 +57,11 @@ heals whose edits satisfy L3b (N× disjoint) or L3c (LCA cover) prefer
 - [x] LangGraph: harden `ctxpack_2502_ok`; leave 2503 soft
 - [x] Catalog `next_open(23)` → CTXPACK-2503
 
-## Remaining F2 surfaces (for CTXPACK-2503)
+## Remaining F2 surfaces (documented in CTXPACK-2503; not closed via root install)
 
 1. Root-parent Excise / Inject (translation-unit children).
 2. Mixed batches whose LCA is the file root (e.g. Replace+Inject siblings).
 3. Non-containment span overlap between install roots.
 
 Full freeze ratification (fidelity/merkle/MVCC suite hold under all new shapes)
-is **CTXPACK-2503** — not this PR.
+landed in **CTXPACK-2503** — epic CTXPACK-2500 Complete; `next_open(23)` None.

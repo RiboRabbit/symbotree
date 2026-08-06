@@ -92,7 +92,7 @@ when L3c holds and N× would ancestor-overlap. If neither holds → F2 upsert.
 
 ---
 
-## 3. Freeze equality contract (draft for CTXPACK-2503)
+## 3. Freeze equality contract (draft for CTXPACK-2503) — **ratified in CTXPACK-2503**
 
 ### Pins (must stay green under new install shapes)
 
