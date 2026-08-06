@@ -28,11 +28,10 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # Global next_open is None after CTXPACK-2403; empty catalog → catalog_closure.
+    # Global next_open is CTXPACK-2502 after CTXPACK-2501; select that ticket.
     state = run_orchestrator(root=root, dry_run=True)
-    assert state.get("selected") is None
-    assert state.get("done") is True
-    assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
+    assert state.get("selected")["id"] == "CTXPACK-2502"
+    assert state.get("plan")["ticket_id"] == "CTXPACK-2502"
     # Phase 19 alone still has no open work.
     state = run_orchestrator(root=root, phase=19, dry_run=True)
     assert state.get("selected") is None
@@ -53,3 +52,6 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
+    # Phase 23 next open is CTXPACK-2502 after 2501.
+    state = run_orchestrator(root=root, phase=23, dry_run=True)
+    assert state.get("selected")["id"] == "CTXPACK-2502"
