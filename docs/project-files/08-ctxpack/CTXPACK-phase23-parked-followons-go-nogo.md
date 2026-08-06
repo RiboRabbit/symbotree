@@ -1,24 +1,27 @@
 # Phase 23 go/no-go — parked heal-path follow-ons (Mode A)
 
 **Type:** Architecture note (strategy only — **not** an epic, **not** a catalog ticket)
-**Status:** Ratified recommendation — **stay closed**
-**Date:** 2026-08-06
+**Status:** Ratified recommendation — **opened under product ask** (Mode B)
+**Date:** 2026-08-06 (Mode A); epic opened same day after product ask to start
 **Owner role:** Principal Architect
-**Catalog:** `next_open()` = **None**; `next_open(21)` / `next_open(22)` / `next_open(23)` = **None**
-**Depends on (read-only):** CTXPACK-2400 Complete (2401→2403), CTXPACK-2300 Complete
+**Catalog:** `next_open()` → **CTXPACK-2502** after CTXPACK-2501; phase 23 open
+**Depends on (read-only):** CTXPACK-2400 Complete (2401→2403)
 
-> **Scope sentinel:** This note ranks parked leftovers after CTXPACK-2403. It does
-> **not** open CTXPACK-2500, change `agents/tickets.yaml`, rewrite
-> `commit_cache_surgical`, reopen pack_context / STREAM-302 / 1800–2400, widen
-> public Cloud Run allowlists, or set `SYMBOTREE_ALLOW_TOOLS=all`.
+> **Scope sentinel:** Mode A ranked parked leftovers and recommended stay-closed
+> until product asked. Product then asked to open the next epic; Mode B opened
+> **CTXPACK-2500** with **2501 measurement first** (no planner rewrite in that
+> PR). This note remains the go/no-go rationale and park list.
 
 ---
 
 ## 1. Verdict
 
-**Stay closed. Do not invent CTXPACK-2500 by inertia.**
+**Mode A (pre-ask):** Stay closed. Do not invent CTXPACK-2500 by inertia.
 
-Epics CTXPACK-1800..2400 are Complete. The heal path is in a valid steady state:
+**Mode B (after product ask):** Open CTXPACK-2500 with 2501 measurement first —
+same honesty gate as 2401. Planner rewrite is **CTXPACK-2502**, not this note.
+
+Epics CTXPACK-1800..2400 are Complete. The heal path steady state before 2502:
 
 - single-target **Replace** → `commit_cache_surgical` → `install_subtree` +
   `update_source_hash`

@@ -149,6 +149,7 @@ PACK_CONTEXT_CHUNKS: list[str] = [
     "pack_path_graph_fuse",
     "pack_path_dense_pagerank",
     "heal_path_surgery_install",
+    "heal_path_install_planner",
     "secret_hygiene",
     "edge_invariant",
     "catalog_status",
@@ -1417,6 +1418,138 @@ def check_heal_path_surgery_install(root: Path) -> dict[str, Any]:
     }
 
 
+def check_heal_path_install_planner(root: Path) -> dict[str, Any]:
+    """CTXPACK-2501..2503: Excise/Inject/LCA install planner contracts (static).
+
+    CTXPACK-2501: architecture + before-state hard; planner rewrite / freeze soft.
+    """
+    rollback = _read_source(root, "crates/symbotree-decoder/src/rollback.rs")
+    epic = _read_source(
+        root,
+        "docs/project-files/08-ctxpack/CTXPACK-2500-excise-inject-lca-install-planner.md",
+    )
+    ticket_2501 = _read_source(
+        root, "docs/project-files/08-ctxpack/CTXPACK-2501-install-planner-architecture.md"
+    )
+    ticket_2502 = _read_source(
+        root, "docs/project-files/08-ctxpack/CTXPACK-2502-install-planner-impl.md"
+    )
+    ticket_2503 = _read_source(
+        root, "docs/project-files/08-ctxpack/CTXPACK-2503-install-planner-freeze.md"
+    )
+    tickets = _read_source(root, TICKETS_REL_PATH)
+    before_state_test = root / "crates/symbotree-decoder/tests/ctxpack_2501_before_state.rs"
+    before_state_src = _read_source(
+        root, "crates/symbotree-decoder/tests/ctxpack_2501_before_state.rs"
+    )
+
+    def status_of(ticket_id: str) -> str | None:
+        match = re.search(
+            rf"- id: {re.escape(ticket_id)}\n(?:(?!\s*- id: ).*\n)*?        status: (\w+)",
+            tickets,
+        )
+        return match.group(1) if match else None
+
+    status_2501 = status_of("CTXPACK-2501")
+    status_2502 = status_of("CTXPACK-2502")
+    status_2503 = status_of("CTXPACK-2503")
+
+    ticket_2501_l = ticket_2501.lower()
+    # Hard once 2501 lands: architecture + measured F2 before-state + no rewrite.
+    design_spike = (
+        bool(ticket_2501)
+        and "Implemented" in ticket_2501
+        and status_2501 == "implemented"
+        and ("before-state" in ticket_2501_l or "before state" in ticket_2501_l)
+        and ("197" in ticket_2501 or "nodes_deleted" in ticket_2501_l)
+        and ("legality" in ticket_2501_l or "l3b" in ticket_2501_l or "l3c" in ticket_2501_l)
+        and ("excise" in ticket_2501_l and "inject" in ticket_2501_l)
+        and "freeze" in ticket_2501_l
+        and before_state_test.is_file()
+        and "full_upsert_count" in before_state_src
+        and "multi_intent" in before_state_src
+        and "Excise" in before_state_src
+        and "Inject" in before_state_src
+        # Honesty pin: 2501 must not extend surgical surface yet.
+        and "commit_cache_surgical" in rollback
+        and "single-target Replace" in rollback
+    )
+    # Soft until 2502: planner prefers N× / LCA install beyond Replace-only.
+    planner_impl = (
+        status_2502 == "implemented"
+        and "Implemented" in ticket_2502
+        and (
+            "L3b" in rollback
+            or "l3b" in rollback.lower()
+            or "disjoint" in rollback.lower()
+            or "lca" in rollback.lower()
+        )
+    )
+    # Soft until 2503: freeze hold under new install shapes.
+    freeze_hold = (
+        status_2501 == "implemented"
+        and status_2502 == "implemented"
+        and status_2503 == "implemented"
+        and planner_impl
+        and "Complete" in epic
+        and "Implemented" in ticket_2503
+        and "fidelity" in ticket_2503.lower()
+        and "merkle" in ticket_2503.lower()
+    )
+
+    required = {
+        "epic_doc_present": bool(epic) and "CTXPACK-2500" in epic,
+        "ticket_docs_present": bool(ticket_2501)
+        and bool(ticket_2502)
+        and bool(ticket_2503),
+        "phase23_catalog_present": "epic: CTXPACK-2500" in tickets
+        and status_2501 is not None
+        and status_2502 is not None
+        and status_2503 is not None,
+        "no_mcp_allowlist_widen_in_epic": "autonomy-edge" in epic.lower()
+        or "SYMBOTREE_ALLOW_TOOLS=all" in epic,
+        "no_pack_context_reopen": "pack_context" in epic.lower()
+        and ("not" in epic.lower() or "does **not**" in epic or "does not" in epic.lower()),
+        "design_spike_landed": design_spike,
+        "planner_implemented": planner_impl,
+        "freeze_suite_planner_hold": freeze_hold,
+        # Honesty: Replace surgical path still present; F2 refuse still in source
+        # until 2502 lands.
+        "replace_surgical_path_preserved": "commit_cache_surgical" in rollback
+        and "install_subtree" in rollback,
+    }
+    soft = {
+        "design_spike_landed",
+        "planner_implemented",
+        "freeze_suite_planner_hold",
+    }
+    if status_2501 == "implemented":
+        soft.discard("design_spike_landed")
+    if status_2502 == "implemented":
+        soft.discard("planner_implemented")
+    if status_2503 == "implemented":
+        soft.discard("freeze_suite_planner_hold")
+
+    missing = [name for name, ok in required.items() if not ok and name not in soft]
+    return {
+        "ok": not missing,
+        "skipped": False,
+        "required": required,
+        "missing": missing,
+        "soft": sorted(soft),
+        "status_2501": status_2501,
+        "status_2502": status_2502,
+        "status_2503": status_2503,
+        "ctxpack_2501_ok": required["design_spike_landed"]
+        if status_2501 == "implemented"
+        else required["epic_doc_present"] and required["ticket_docs_present"],
+        "ctxpack_2502_ok": required["planner_implemented"],
+        "ctxpack_2503_ok": required["freeze_suite_planner_hold"],
+        "requires_live_daemon": False,
+        "path": "crates/symbotree-decoder/src/rollback.rs",
+    }
+
+
 def check_secret_hygiene(root: Path) -> dict[str, Any]:
     platform_path = root / PLATFORM_REL_PATH
     required = {
@@ -1529,6 +1662,11 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "ctxpack_2402_implemented": False,
         "ctxpack_2403_present": False,
         "ctxpack_2403_implemented": False,
+        "ctxpack_2500_epic_present": False,
+        "ctxpack_2501_present": False,
+        "ctxpack_2501_implemented": False,
+        "ctxpack_2502_present": False,
+        "ctxpack_2503_present": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
     }
@@ -1579,6 +1717,12 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         required["ctxpack_2402_implemented"] = status_of("CTXPACK-2402") == "implemented"
         required["ctxpack_2403_present"] = status_of("CTXPACK-2403") is not None
         required["ctxpack_2403_implemented"] = status_of("CTXPACK-2403") == "implemented"
+        # CTXPACK-2500 Excise/Inject/LCA install planner (open after product ask).
+        required["ctxpack_2500_epic_present"] = "epic: CTXPACK-2500" in text
+        required["ctxpack_2501_present"] = status_of("CTXPACK-2501") is not None
+        required["ctxpack_2501_implemented"] = status_of("CTXPACK-2501") == "implemented"
+        required["ctxpack_2502_present"] = status_of("CTXPACK-2502") is not None
+        required["ctxpack_2503_present"] = status_of("CTXPACK-2503") is not None
         pending_ctxpack = re.findall(
             r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
             text,
@@ -1593,10 +1737,21 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
             prior_missing.extend(pending)
         required["epic_prior_tickets_implemented"] = not prior_missing
     missing = [name for name, ok in required.items() if not ok]
-    # Soft-fail: 2402/2403 implementation is progressive; presence is hard.
+    # Soft-fail: 2502/2503 implementation is progressive; presence is hard.
     soft: set[str] = set()
+    if required.get("ctxpack_2500_epic_present"):
+        # 2501 may land before 2502/2503; don't hard-fail on unimplemented.
+        soft.update(
+            {
+                # implemented flags for later tickets are not in required map as
+                # hard implemented checks — presence only.
+            }
+        )
     hard_missing = [m for m in missing if m not in soft]
-    if required.get("ctxpack_2400_epic_present"):
+    if required.get("ctxpack_2500_epic_present"):
+        epic = "CTXPACK-2500"
+        closed_epic = "CTXPACK-2500" if next_open is None else "CTXPACK-2400"
+    elif required.get("ctxpack_2400_epic_present"):
         epic = "CTXPACK-2400"
         closed_epic = "CTXPACK-2400" if next_open is None else "CTXPACK-2300"
     elif required.get("ctxpack_2300_epic_present"):
@@ -1657,6 +1812,10 @@ async def dispatch_heal_path_surgery_install(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_heal_path_surgery_install, root)
 
 
+async def dispatch_heal_path_install_planner(root: Path) -> dict[str, Any]:
+    return await asyncio.to_thread(check_heal_path_install_planner, root)
+
+
 async def dispatch_secret_hygiene(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_secret_hygiene, root)
 
@@ -1684,6 +1843,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
     fuse_t = asyncio.create_task(dispatch_pack_path_graph_fuse(root))
     dense_t = asyncio.create_task(dispatch_pack_path_dense_pagerank(root))
     heal_t = asyncio.create_task(dispatch_heal_path_surgery_install(root))
+    planner_t = asyncio.create_task(dispatch_heal_path_install_planner(root))
     secret_t = asyncio.create_task(dispatch_secret_hygiene(root))
     edge_t = asyncio.create_task(dispatch_edge_invariant(root))
     catalog_status_t = asyncio.create_task(dispatch_catalog_status(root))
@@ -1697,6 +1857,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         fuse,
         dense,
         heal,
+        planner,
         secret,
         edge,
         catalog_status,
@@ -1710,6 +1871,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         fuse_t,
         dense_t,
         heal_t,
+        planner_t,
         secret_t,
         edge_t,
         catalog_status_t,
@@ -1724,6 +1886,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "pack_path_graph_fuse": fuse,
         "pack_path_dense_pagerank": dense,
         "heal_path_surgery_install": heal,
+        "heal_path_install_planner": planner,
         "secret_hygiene": secret,
         "edge_invariant": edge,
         "catalog_status": catalog_status,
@@ -1752,6 +1915,9 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
             "CTXPACK-2401",
             "CTXPACK-2402",
             "CTXPACK-2403",
+            "CTXPACK-2501",
+            "CTXPACK-2502",
+            "CTXPACK-2503",
         ],
         "tool_name": "pack_context",
         "edit_mode_resolution_ok": edit.get("ok"),
@@ -1780,6 +1946,13 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "ctxpack_2401_ok": heal.get("ctxpack_2401_ok"),
         "ctxpack_2402_ok": heal.get("ctxpack_2402_ok"),
         "ctxpack_2403_ok": heal.get("ctxpack_2403_ok"),
+        "heal_path_install_planner_ok": planner.get("ok"),
+        "ctxpack_2501_ok": planner.get("ctxpack_2501_ok"),
+        "ctxpack_2502_ok": planner.get("ctxpack_2502_ok"),
+        "ctxpack_2503_ok": planner.get("ctxpack_2503_ok"),
+        "secret_hygiene_ok": secret.get("ok"),
+        "edge_invariant_ok": edge.get("ok"),
+        "catalog_status_ok": catalog_status.get("ok"),
         "expands_benchmark_suite": False,
         "adds_mcp_tool": False,
         "migrates_mcp_protocol": False,
@@ -1789,6 +1962,8 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "secret_id": SECRET_ID,
         "widens_public_cloud_run": False,
         "requires_live_daemon": False,
+        "requires_gpu": False,
+        "mcp_surface_growth": "none",
         "catalog_epic": catalog_status.get("epic"),
         "catalog_closed_epic": catalog_status.get("closed_epic"),
         "catalog_epic_complete": catalog_status.get("epic_complete"),

@@ -732,7 +732,7 @@ async def verify_session_accounting(root: Path) -> dict[str, Any]:
         "widens_public_cloud_run": False,
         "requires_live_daemon": False,
         "requires_gpu": False,
-        "catalog_epic": "CTXPACK-2400",
+        "catalog_epic": "CTXPACK-2500",
         "catalog_epic_complete": edge.get("next_open") is None,
         "catalog_next_open": edge.get("next_open"),
     }

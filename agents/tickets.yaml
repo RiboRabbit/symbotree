@@ -4255,6 +4255,76 @@ phases:
           after_state install=1 upsert=0 deleted=56 inserted=42 + verify_merkle,
           ast_memory_rollback, subtree_surgery, topo_dag_lock, mvcc). LangGraph
           heal_path_surgery_install hard for 2401+2402+freeze; epic CTXPACK-2400
-          Complete; next_open(22) None. Parked: Excise/Inject/LCA planner,
-          IN/COUNT hardening, CTXPACK-2500. No MCP/allowlist/pack_context.
+          Complete; next_open(22) None. Parked at close: Excise/Inject/LCA
+          planner, IN/COUNT hardening, CTXPACK-2500 (opened later as phase 23
+          under product ask). No MCP/allowlist/pack_context.
         depends_on: [CTXPACK-2402]
+  - id: 23
+    name: Excise / Inject / LCA surgical install planner
+    goal: >
+      After CTXPACK-2400 closed single-target Replace surgical install, approved
+      multi-intent / Excise / Inject heals still pay whole-file upsert_parse (F2).
+      Extend commit_cache_surgical with an L3 install planner (N× disjoint and/or
+      LCA cover) while keeping F1–F6 upsert fallback, fidelity, merkle,
+      DECODER-504, and MVCC CAS. Not a pack_context epic — no STREAM-302 / MCP /
+      public allowlist changes. IN/COUNT hardening stays parked unless measured.
+    tickets:
+      - id: CTXPACK-2501
+        title: Install-planner architecture + before-state counters
+        epic: CTXPACK-2500
+        priority: 113
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2500-excise-inject-lca-install-planner.md,
+            docs/project-files/08-ctxpack/CTXPACK-2501-install-planner-architecture.md,
+            docs/project-files/08-ctxpack/CTXPACK-2502-install-planner-impl.md,
+            docs/project-files/08-ctxpack/CTXPACK-2503-install-planner-freeze.md,
+            docs/project-files/08-ctxpack/CTXPACK-phase23-parked-followons-go-nogo.md,
+            crates/symbotree-decoder/tests/ctxpack_2501_before_state.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented. Architecture + extended L3b/L3c legality + freeze draft in
+          CTXPACK-2501-install-planner-architecture.md. Before-state: multi-intent
+          Replace+Inject and single Inject/Excise pay full_upsert=1 deleted=197;
+          Replace control still install=1 upsert=0 deleted=56 inserted=42.
+          No commit_cache_surgical rewrite. LangGraph heal_path_install_planner
+          hard for 2501; 2502/2503 soft. next_open(23) → CTXPACK-2502.
+          IN/COUNT parked. No MCP/allowlist/pack_context.
+        depends_on: [CTXPACK-2403]
+      - id: CTXPACK-2502
+        title: Implement Excise / Inject / LCA install planner
+        epic: CTXPACK-2500
+        priority: 114
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2500-excise-inject-lca-install-planner.md,
+            docs/project-files/08-ctxpack/CTXPACK-2502-install-planner-impl.md,
+            crates/symbotree-decoder/src/rollback.rs,
+            crates/symbotree-decoder/tests/ctxpack_2501_before_state.rs,
+          ]
+        notes: >
+          Pending. Prefer N× disjoint or LCA install_subtree when L3b/L3c hold;
+          keep Replace path; F1–F6 upsert fallback. No MCP/allowlist/pack_context.
+        depends_on: [CTXPACK-2501]
+      - id: CTXPACK-2503
+        title: Install-planner freeze proof + LangGraph closeout
+        epic: CTXPACK-2500
+        priority: 115
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2500-excise-inject-lca-install-planner.md,
+            docs/project-files/08-ctxpack/CTXPACK-2501-install-planner-architecture.md,
+            docs/project-files/08-ctxpack/CTXPACK-2503-install-planner-freeze.md,
+          ]
+        notes: >
+          Pending. Prove fidelity/merkle/rollback/MVCC under new install shapes;
+          harden heal_path_install_planner; epic Complete; next_open(23) None.
+        depends_on: [CTXPACK-2502]

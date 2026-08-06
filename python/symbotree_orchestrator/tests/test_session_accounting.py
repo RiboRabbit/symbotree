@@ -217,9 +217,9 @@ def test_edge_invariants_and_catalog_closure():
     assert result["edge_tools"] == sorted(PUBLIC_EDGE_TOOLS)
     assert "pack_context" not in result["edge_tools"]
     assert result["required"]["ctxpack_1804_implemented"] is True
-    # CTXPACK-2403 landed; phase-22 catalog closed.
-    assert result["pending_ctxpack"] == []
-    assert result["next_open"] is None
+    # CTXPACK-2501 landed; phase-23 next open is CTXPACK-2502.
+    assert result["pending_ctxpack"] == ["CTXPACK-2502", "CTXPACK-2503"]
+    assert result["next_open"] == "CTXPACK-2502"
     assert result["widens_public_cloud_run"] is False
 
 
@@ -237,9 +237,9 @@ def test_verify_session_accounting_ok():
     assert result["requires_gpu"] is False
     assert result["context_loss"] is False
     assert result["session_reduction_ratio"] >= SESSION_REDUCTION_TARGET
-    assert result["catalog_epic"] == "CTXPACK-2400"
-    assert result["catalog_epic_complete"] is True
-    assert result["catalog_next_open"] is None
+    assert result["catalog_epic"] == "CTXPACK-2500"
+    assert result["catalog_epic_complete"] is False
+    assert result["catalog_next_open"] == "CTXPACK-2502"
     assert result["real_repo_baseline_ok"] is True
     assert result["real_repo_file_count"] >= 100
     assert len(result["real_repo_languages"]) > 1

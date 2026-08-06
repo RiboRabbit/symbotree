@@ -482,6 +482,23 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Harden heal_path_surgery_install to require 2401+2402+freeze; catalog next_open(22) None; epic CTXPACK-2400 complete",
         "Do NOT open CTXPACK-2500; do not regenerate unrelated frozen pack reports",
     ],
+    "CTXPACK-2501": [
+        "Open phase 23 epic CTXPACK-2500; measure Excise/Inject/multi-intent F2 upsert before-state",
+        "Extend legality matrix for L3b N× disjoint and L3c LCA; draft 2503 freeze; do NOT rewrite commit_cache_surgical yet",
+        "LangGraph heal_path_install_planner hard for 2501; leave 2502/2503 soft",
+        "Park IN/COUNT unless measured hot spot; do NOT reopen 1800–2400; no pack_context / MCP / allowlist changes",
+    ],
+    "CTXPACK-2502": [
+        "Implement install planner behind commit_cache_surgical per CTXPACK-2501 L3b/L3c",
+        "Prefer N× disjoint or LCA install_subtree; keep Replace path; F1–F6 upsert fallback never aborts approved heal",
+        "Harden LangGraph heal_path_install_planner ctxpack_2502_ok; leave CTXPACK-2503 soft",
+        "No MCP/allowlist/pack_context/IN-COUNT changes",
+    ],
+    "CTXPACK-2503": [
+        "Prove fidelity + merkle + rollback + MVCC under new install shapes per 2501 freeze contract",
+        "Harden heal_path_install_planner to require 2501+2502+freeze; catalog next_open(23) None; epic CTXPACK-2500 complete",
+        "Do NOT invent CTXPACK-2600; do not reopen pack_context / STREAM-302 / allowlists",
+    ],
 }
 
 
