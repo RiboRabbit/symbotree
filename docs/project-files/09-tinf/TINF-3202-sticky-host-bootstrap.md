@@ -28,7 +28,7 @@ sticky host**:
 
 | Ticket | Concern |
 |--------|---------|
-| **TINF-3203** | `scripts/refresh_private_plane_host.sh` (git fetch + incremental build) |
+| **TINF-3203** | `scripts/refresh_private_plane_host.sh` (git fetch + incremental build) — Implemented |
 | **TINF-3204** | Operator runbook + MagicDNS URL stability |
 | **TINF-3205** | Catalog / validate gate / epic close |
 
@@ -175,7 +175,7 @@ bash scripts/bootstrap_sticky_private_plane_host.sh \
 1. Public Cloud Run `autonomy-edge` / `AUTONOMY_EDGE_TOOLS` — **no widen**.
 2. Ephemeral `n1.yml` retained forever as cold escape hatch.
 3. No sticky/Tailscale/long-hold workflows in **product-repo** CI.
-4. No `refresh_private_plane_host.sh` in this ticket (TINF-3203).
+4. Refresh lives in `scripts/refresh_private_plane_host.sh` (TINF-3203) — not here.
 5. `--allow-tools all` only behind `--i-accept-private-all` on private hosts.
 
 ---
@@ -187,8 +187,8 @@ bash scripts/bootstrap_sticky_private_plane_host.sh \
 - [x] Daemon unit inherits bpftime PATH/home (TINF-3102)  
 - [x] Token-file + Tailscale join wiring (file/SM; no tokens in git)  
 - [x] Structural validator + `--check` for product CI  
-- [x] Ticket doc Status → Implemented; catalog notes; 3203..3205 pending  
-- [x] `next_open(26)` → TINF-3203; global `next_open` stays Phase 25  
+- [x] Ticket doc Status → Implemented; catalog notes; refresh deferred to 3203 (now Implemented)  
+- [x] `next_open(26)` advanced past 3202; global `next_open` stays Phase 25  
 
 ---
 
