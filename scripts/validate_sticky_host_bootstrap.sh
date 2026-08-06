@@ -33,7 +33,7 @@ else
   bad "${BOOT} missing or not executable"
 fi
 
-note "bootstrap contracts (gate, bpftime, systemd, Tailscale, no refresh)"
+note "bootstrap contracts (gate, bpftime, systemd, Tailscale)"
 if [[ -f "${BOOT}" ]] \
   && grep -q 'i-accept-private-all' "${BOOT}" \
   && grep -q 'bootstrap_bpftime' "${BOOT}" \
@@ -50,11 +50,11 @@ else
   bad "bootstrap contract markers incomplete"
 fi
 
-# Must not implement TINF-3203 refresh body (script file deferred).
+# Refresh is a separate script (TINF-3203); bootstrap must not embed fetch/pull.
 if [[ -f scripts/refresh_private_plane_host.sh ]]; then
-  bad "bootstrap must not implement refresh_private_plane_host (TINF-3203)"
+  ok "refresh script present (TINF-3203)"
 else
-  ok "refresh script deferred to TINF-3203"
+  bad "refresh_private_plane_host.sh missing (TINF-3203)"
 fi
 
 note "systemd unit template (TINF-3102 PATH + private all + token-file)"
@@ -136,20 +136,31 @@ else
   ok "no plaintext secret assignments"
 fi
 
-note "no refresh script shipped yet (TINF-3203)"
-if [[ -f scripts/refresh_private_plane_host.sh ]]; then
-  bad "refresh_private_plane_host.sh must not land in TINF-3202"
+note "refresh script owned by TINF-3203 (separate from bootstrap)"
+if [[ -f scripts/refresh_private_plane_host.sh ]] \
+  && grep -q 'TINF-3203' scripts/refresh_private_plane_host.sh; then
+  ok "refresh_private_plane_host.sh present"
 else
-  ok "refresh deferred"
+  bad "refresh_private_plane_host.sh missing (TINF-3203)"
 fi
 
-# Bootstrap may mention the future script by name; it must not invoke git
+# Bootstrap may mention the refresh script by name; it must not invoke git
 # fetch/pull as a refresh step (exclude comment/doc lines).
 if [[ -f "${BOOT}" ]] \
   && grep -E '^[[:space:]]+git (fetch|pull)\b' "${BOOT}" >/dev/null; then
   bad "bootstrap contains git fetch/pull command (belongs in TINF-3203)"
 else
   ok "no git fetch/pull refresh commands in bootstrap"
+fi
+
+# Prefer dedicated refresh validator when present.
+if [[ -x scripts/validate_refresh_private_plane_host.sh ]]; then
+  note "delegate to validate_refresh_private_plane_host.sh"
+  if bash scripts/validate_refresh_private_plane_host.sh; then
+    ok "TINF-3203 refresh validate OK"
+  else
+    bad "TINF-3203 refresh validate failed"
+  fi
 fi
 
 if [[ "${fail}" -ne 0 ]]; then

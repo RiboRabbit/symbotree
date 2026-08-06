@@ -4622,23 +4622,33 @@ phases:
           skip-if-present, workspace layout, systemd unit with PATH/home for
           bpftime (TINF-3102), token-file + Tailscale join (file/SM only).
           Gated --allow-tools all via --i-accept-private-all. Structural
-          validate + --check for CI. No refresh script (TINF-3203). n1
-          retained; public edge unchanged. next_open(26) → TINF-3203.
+          validate + --check for CI. Refresh script is TINF-3203. n1
+          retained; public edge unchanged. next_open(26) advanced past 3202.
           Global next_open stays Phase 25 (PLATOPT-3205).
         depends_on: [TINF-3201]
       - id: TINF-3203
         title: Refresh script (git fetch + incremental build + restart)
         epic: TINF-3200
         priority: 132
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/09-tinf/TINF-3203-refresh-private-plane-host.md,
+            docs/project-files/09-tinf/TINF-3203-refresh-evidence.example.json,
+            scripts/refresh_private_plane_host.sh,
+            scripts/validate_refresh_private_plane_host.sh,
             agents/tickets.yaml,
           ]
         notes: >
-          Proposed. Core DoD — refresh_minutes ≪ cold n1; bpftime_rebuilt=false
-          on normal main merge; evidence JSON.
+          Implemented. refresh_private_plane_host.sh: git fetch + checkout ref +
+          submodule sync + incremental cargo build --release -p daemon +
+          optional systemctl restart + /health + /mcp/tools private-all assert.
+          Skip bpftime unless pin/SHA changed (bpftime_rebuilt=false on normal
+          main merge). Evidence sticky_refresh.json (before/after SHA,
+          refresh_minutes vs cold_n1_minutes=25 baseline from n1.yml cold path).
+          Structural validate + --check for CI. n1 retained; public edge
+          unchanged; no new tinf Actions secrets. next_open(26) → TINF-3204.
+          Global next_open stays Phase 25 (PLATOPT-3205).
         depends_on: [TINF-3202]
       - id: TINF-3204
         title: Operator runbook + stable MCP URL

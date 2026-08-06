@@ -1,7 +1,7 @@
 # TINF-3200 | Warm sticky private-plane host (git-fetch refresh)
 
 **Type:** Epic  
-**Status:** Proposed (TINF-3201 ADR + TINF-3202 bootstrap Implemented — Option A GCE sticky host)  
+**Status:** Proposed (TINF-3201 ADR + TINF-3202 bootstrap + TINF-3203 refresh Implemented — Option A GCE sticky host)  
 **Depends on:** TINF-2500/2501 (ephemeral `n1.yml`), TINF-3100 (live bpftime on tinf), SELFOPT-1701/1702 (private plane + source mount), CLOUD-1607 (FS identity — complementary)  
 **Owner role:** Principal Architect  
 **Plane:** **private only** (`symbotree-private-plane` / Tailscale). Never public Cloud Run.
@@ -99,7 +99,7 @@ Sources: `TINF-2500-ephemeral-private-plane-mcp-sessions.md`,
 |----|-------|----------|--------|
 | **TINF-3201** | ADR: sticky host topology | 130 | **Implemented** — Option A GCE VM; keep n1 as cold fallback |
 | **TINF-3202** | One-time host bootstrap | 131 | **Implemented** — idempotent image/first-boot: Rust, bpftime, checkout, systemd unit |
-| **TINF-3203** | Refresh script (git fetch + incremental build + restart) | 132 | `scripts/refresh_private_plane_host.sh` (+ infra mirror); evidence JSON with before/after SHA + wall-time vs cold n1 |
+| **TINF-3203** | Refresh script (git fetch + incremental build + restart) | 132 | **Implemented** — `scripts/refresh_private_plane_host.sh`; evidence JSON with before/after SHA + wall-time vs cold n1 |
 | **TINF-3204** | Operator runbook + stable MCP URL | 133 | Docs under `09-tinf/`; Cursor attach without daily Tailscale re-identity when possible |
 | **TINF-3205** | Catalog / validate gate + n1 escape hatch | 134 | Tickets implemented; n1 still documented; structural/LangGraph checks; epic Complete |
 
@@ -142,23 +142,26 @@ pain (FS identity) than this epic (host refresh cost).
 - **DoD:** Fresh host → bootstrap → live bpftime smoke; second bootstrap is
   no-op / minutes not hours. Refresh script deferred to TINF-3203.
 
-### TINF-3203 — Refresh path (core DoD of the epic)
+### TINF-3203 — Refresh path (core DoD of the epic) — **Implemented**
 
 ```bash
-# Conceptual contract
 bash scripts/refresh_private_plane_host.sh \
   --workspace "$SYMBOTREE_WORKSPACE" \
-  --ref origin/main \          # or feature branch
+  --ref origin/main \
   --restart-daemon
 ```
 
 - `git fetch` + checkout/reset to ref + submodule sync.  
 - Incremental `cargo build --release -p <daemon>` (reuse `target/`).  
-- Restart systemd/user unit; `/health` + `tools/list` assert `all` catalog.  
-- Skip bpftime rebuild unless pin/SHA changed.  
-- **DoD:** Evidence JSON: `cold_n1_minutes` (baseline) vs `refresh_minutes`;
-  `before_sha` / `after_sha`; `bpftime_rebuilt=false` on normal main merge;
-  `daemon_restarted=true`.
+- Restart systemd unit; `/health` + `/mcp/tools` assert `all` catalog.  
+- Skip bpftime rebuild unless pin/SHA changed (`bpftime_rebuilt=false` on
+  normal main merges).  
+- Evidence: `artifacts/sticky-plane/sticky_refresh.json` (+ committed example
+  under `TINF-3203-refresh-evidence.example.json`).  
+- Structural CI: `scripts/validate_refresh_private_plane_host.sh` + `--check`.  
+- **DoD:** Evidence JSON: `cold_n1_minutes` (baseline, default 25 from n1 cold
+  path) vs `refresh_minutes`; `before_sha` / `after_sha`;
+  `bpftime_rebuilt=false` on normal main merge; `daemon_restarted=true`.
 
 ### TINF-3204 — Runbook + URL stability
 
@@ -197,12 +200,14 @@ bash scripts/refresh_private_plane_host.sh \
 
 ---
 
-## 10. Immediate operator guidance (until TINF-3203 lands)
+## 10. Immediate operator guidance
 
-1. Do **not** dispatch full n1 solely to pick up a main merge if a manual GCE
-   checkout already exists — on that host: `git fetch && reset --hard && cargo build -p …-daemon && restart`.  
+1. After sticky bootstrap (TINF-3202), pick up merges with
+   `bash scripts/refresh_private_plane_host.sh --ref origin/main --restart-daemon`
+   — do **not** dispatch full n1 solely for a main merge.  
 2. Use agent-local MCP for closed-loop / pack when probes are not required.  
-3. Reserve full n1 for cold start, bpftime bootstrap changes, or dead sticky host.
+3. Reserve full n1 for cold start, bpftime bootstrap changes, or dead sticky host.  
+4. MagicDNS / Cursor attach runbook lands in TINF-3204.
 
 ---
 

@@ -6,7 +6,7 @@
 #   release daemon build → token-file → systemd unit (PATH inherits bpftime) →
 #   optional Tailscale join → live bpftime smoke.
 #
-# Does NOT ship refresh_private_plane_host.sh (that is TINF-3203).
+# Refresh is a separate script: scripts/refresh_private_plane_host.sh (TINF-3203).
 # Does NOT touch public Cloud Run / AUTONOMY_EDGE_TOOLS.
 # Does NOT delete or replace ephemeral n1.yml.
 #
@@ -174,10 +174,12 @@ check_contracts() {
     || { warn "bootstrap must call bootstrap_bpftime.sh"; fail=1; }
   grep -q 'tailscale\|Tailscale' "$0" \
     || { warn "bootstrap missing Tailscale join wiring"; fail=1; }
-  # Must NOT implement TINF-3203 refresh here (script file absent).
+  # Refresh lives in a separate script (TINF-3203); bootstrap must not embed it.
   if [[ -f "${REPO_ROOT}/scripts/refresh_private_plane_host.sh" ]]; then
-    warn "refresh_private_plane_host.sh must not land in TINF-3202"
-    fail=1
+    if grep -E '^[[:space:]]+git (fetch|pull)\b' "$0" >/dev/null 2>&1; then
+      warn "bootstrap must not embed git fetch/pull refresh (TINF-3203 owns that)"
+      fail=1
+    fi
   fi
 
   # Public edge must stay autonomy-edge.
@@ -713,7 +715,7 @@ meta = {
     ),
     "public_cloud_run_allow_tools": "autonomy-edge",
     "never_set_all_on_cloud_run": True,
-    "refresh_script": "TINF-3203 (not this ticket)",
+    "refresh_script": "scripts/refresh_private_plane_host.sh (TINF-3203)",
     "n1_cold_hatch": "docs/project-files/09-tinf/n1.yml",
 }
 with open(out, "w", encoding="utf-8") as fh:
@@ -791,7 +793,7 @@ EOF
 
   local elapsed=$(( $(date +%s) - started ))
   log "sticky bootstrap complete in ${elapsed}s (bpftime_rebuilt=${bpftime_rebuilt})"
-  log "next: TINF-3203 refresh_private_plane_host.sh (not shipped here)"
+  log "next: bash scripts/refresh_private_plane_host.sh --ref origin/main --restart-daemon"
   log "artifacts: ${ARTIFACT_DIR}"
 }
 
