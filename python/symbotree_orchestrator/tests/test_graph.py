@@ -28,10 +28,10 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # Global next_open is PLATOPT-3203 after Phase 25 / 3202 ingest.
+    # Global next_open is PLATOPT-3204 after Phase 25 / 3203 probe feedback.
     state = run_orchestrator(root=root, dry_run=True)
     assert state.get("selected") is not None
-    assert state["selected"]["id"] == "PLATOPT-3203"
+    assert state["selected"]["id"] == "PLATOPT-3204"
     assert state.get("done") is True
     # Phase 19 alone still has no open work.
     state = run_orchestrator(root=root, phase=19, dry_run=True)
@@ -63,8 +63,8 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # Phase 25 next open is PLATOPT-3203 after 3202.
+    # Phase 25 next open is PLATOPT-3204 after 3203.
     state = run_orchestrator(root=root, phase=25, dry_run=True)
     assert state.get("selected") is not None
-    assert state["selected"]["id"] == "PLATOPT-3203"
+    assert state["selected"]["id"] == "PLATOPT-3204"
     assert state.get("done") is True

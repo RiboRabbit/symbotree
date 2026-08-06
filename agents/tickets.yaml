@@ -4512,15 +4512,21 @@ phases:
         title: Live probe → telemetry → heal-queue feedback
         epic: PLATOPT-3200
         priority: 121
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/13-platopt/PLATOPT-3203-probe-telemetry-ingest.md,
+            docs/project-files/13-platopt/PLATOPT-3203-probe-evidence.json,
+            docs/project-files/13-platopt/PLATOPT-3203-agent-prompt-pack.md,
             agents/tickets.yaml,
           ]
         notes: >
-          Proposed. Selective bpftime/USDT attach → drain telemetry → ingest;
-          require live=true or honesty attestation. Private plane all + TINF-3100.
+          Implemented. Private-plane all/TINF-live: list_probe_targets → selective
+          multi-file attach (18 probes, full_binary_avoided) → staleness/drain
+          telemetry (4 events) → ticket-scoped ingest
+          (.symbotree/platopt-3203-heal-queue.json) → detach 18. live=true +
+          bpftime_available=true. No surgery/closed-loop/edge/STREAM-302.
+          next_open(25) → PLATOPT-3204.
         depends_on: [PLATOPT-3201]
       - id: PLATOPT-3204
         title: Component-wise closed-loop campaign (dry-run → sandbox)
