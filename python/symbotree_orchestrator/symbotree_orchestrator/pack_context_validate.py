@@ -1442,6 +1442,10 @@ def check_heal_path_install_planner(root: Path) -> dict[str, Any]:
     before_state_src = _read_source(
         root, "crates/symbotree-decoder/tests/ctxpack_2501_before_state.rs"
     )
+    after_state_test = root / "crates/symbotree-decoder/tests/ctxpack_2502_after_state.rs"
+    after_state_src = _read_source(
+        root, "crates/symbotree-decoder/tests/ctxpack_2502_after_state.rs"
+    )
 
     def status_of(ticket_id: str) -> str | None:
         match = re.search(
@@ -1478,11 +1482,22 @@ def check_heal_path_install_planner(root: Path) -> dict[str, Any]:
     planner_impl = (
         status_2502 == "implemented"
         and "Implemented" in ticket_2502
+        and after_state_test.is_file()
+        and "install_subtree_count" in after_state_src
+        and "full_upsert_count" in after_state_src
+        and (
+            "L3b" in after_state_src
+            or "l3b" in after_state_src.lower()
+            or "disjoint" in after_state_src.lower()
+            or "L3c" in after_state_src
+            or "lca" in after_state_src.lower()
+        )
         and (
             "L3b" in rollback
             or "l3b" in rollback.lower()
             or "disjoint" in rollback.lower()
             or "lca" in rollback.lower()
+            or "L3c" in rollback
         )
     )
     # Soft until 2503: freeze hold under new install shapes.
@@ -1666,6 +1681,7 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "ctxpack_2501_present": False,
         "ctxpack_2501_implemented": False,
         "ctxpack_2502_present": False,
+        "ctxpack_2502_implemented": False,
         "ctxpack_2503_present": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
@@ -1722,6 +1738,7 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         required["ctxpack_2501_present"] = status_of("CTXPACK-2501") is not None
         required["ctxpack_2501_implemented"] = status_of("CTXPACK-2501") == "implemented"
         required["ctxpack_2502_present"] = status_of("CTXPACK-2502") is not None
+        required["ctxpack_2502_implemented"] = status_of("CTXPACK-2502") == "implemented"
         required["ctxpack_2503_present"] = status_of("CTXPACK-2503") is not None
         pending_ctxpack = re.findall(
             r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",

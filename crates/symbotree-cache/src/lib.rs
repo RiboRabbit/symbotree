@@ -131,11 +131,13 @@ pub use mvcc::{AgentReplica, CasConflict, MergeOutcome, SharedAstCache};
 pub struct CacheWriteChurnSnapshot {
     /// `1` when the last write was [`AstCache::upsert_parse`].
     pub full_upsert_count: usize,
-    /// `1` when the last write was [`AstCache::install_subtree`].
+    /// Number of [`AstCache::install_subtree`] calls since the last
+    /// [`take_last_cache_write_churn`] / upsert (accumulates for N× L3b).
     pub install_subtree_count: usize,
     /// Rows removed from `nodes` for the written path (full file or subtree).
+    /// Accumulates across N× surgical installs in one heal commit.
     pub nodes_deleted: usize,
-    /// Nodes inserted from the new tree / subtree.
+    /// Nodes inserted from the new tree / subtree (accumulates for N×).
     pub nodes_inserted: usize,
     /// `install_subtree` string-built `IN (...)` DELETE statements issued.
     pub string_built_in_deletes: usize,
@@ -172,6 +174,33 @@ pub fn last_cache_write_churn() -> CacheWriteChurnSnapshot {
 
 fn record_cache_write_churn(snap: CacheWriteChurnSnapshot) {
     LAST_CACHE_WRITE_CHURN.with(|c| c.set(snap));
+}
+
+/// Record an `install_subtree` churn sample, accumulating when the previous
+/// sample was also surgical (CTXPACK-2502 L3b N× disjoint installs).
+fn record_install_subtree_churn(snap: CacheWriteChurnSnapshot) {
+    LAST_CACHE_WRITE_CHURN.with(|c| {
+        let prev = c.get();
+        if prev.full_upsert_count == 0 && prev.install_subtree_count > 0 {
+            c.set(CacheWriteChurnSnapshot {
+                full_upsert_count: 0,
+                install_subtree_count: prev
+                    .install_subtree_count
+                    .saturating_add(snap.install_subtree_count),
+                nodes_deleted: prev.nodes_deleted.saturating_add(snap.nodes_deleted),
+                nodes_inserted: prev.nodes_inserted.saturating_add(snap.nodes_inserted),
+                string_built_in_deletes: prev
+                    .string_built_in_deletes
+                    .saturating_add(snap.string_built_in_deletes),
+                count_star_calls: prev.count_star_calls.saturating_add(snap.count_star_calls),
+                ancestor_recompute_calls: prev
+                    .ancestor_recompute_calls
+                    .saturating_add(snap.ancestor_recompute_calls),
+            });
+        } else {
+            c.set(snap);
+        }
+    });
 }
 
 /// OBS-1301: RAII helper that stamps `elapsed_us` + `span_id` on span exit.
@@ -1401,7 +1430,7 @@ impl AstCache {
 
         tx.commit()?;
         let string_built_in_deletes = if old_ids.is_empty() { 0 } else { 3 };
-        record_cache_write_churn(CacheWriteChurnSnapshot {
+        record_install_subtree_churn(CacheWriteChurnSnapshot {
             full_upsert_count: 0,
             install_subtree_count: 1,
             nodes_deleted: old_ids.len(),
