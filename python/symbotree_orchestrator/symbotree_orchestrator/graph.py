@@ -64,10 +64,6 @@ from symbotree_orchestrator.livebpf_validate import LIVEBPF_TICKETS, verify_live
 from symbotree_orchestrator.local_ci_validate import LOCAL_CI_TICKETS, verify_local_ci
 from symbotree_orchestrator.mcp_gap_bridge import verify_mcp_gap_bridge
 from symbotree_orchestrator.mcpops_validate import MCPOPS_TICKETS, verify_mcpops
-from symbotree_orchestrator.warm_sticky_validate import (
-    WARM_STICKY_TICKETS,
-    verify_warm_sticky,
-)
 from symbotree_orchestrator.multi_registry import verify_multi_registry
 from symbotree_orchestrator.mvcc_stress import MVCC_TEST_FILTERS, stress_mvcc_concurrently
 from symbotree_orchestrator.object_staleness import verify_object_staleness
@@ -103,6 +99,10 @@ from symbotree_orchestrator.supply_chain_audit import verify_supply_chain_audit
 from symbotree_orchestrator.symbol_stream import STREAM_FIXTURE_FILES, stream_files_concurrently
 from symbotree_orchestrator.usdt_jit_probe import verify_usdt_jit_probe
 from symbotree_orchestrator.vuln_patch import verify_vuln_patch
+from symbotree_orchestrator.warm_sticky_validate import (
+    WARM_STICKY_TICKETS,
+    verify_warm_sticky,
+)
 
 #: Tickets whose apply-mode execution should exercise the Rust CPU worker
 #: pool (PARSER-103) via a non-blocking async dispatch node, rather than
