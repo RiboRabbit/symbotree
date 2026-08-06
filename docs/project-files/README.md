@@ -129,6 +129,10 @@ artifacts; they are grouped here by role and epic ID.
 | `CTXPACK-2301-dense-adjacency-design.md` | `CTXPACK-2301` | Dense layout design + spike measurements (CSR + freeze draft) — **implemented** |
 | `CTXPACK-2302-dense-pagerank-impl.md` | `CTXPACK-2302` | Implement dense PageRank behind same public API — **implemented** |
 | `CTXPACK-2303-dense-pagerank-freeze-proof.md` | `CTXPACK-2303` | Freeze / ratchet proof + LangGraph closeout — **implemented** (bit-identical dense baseline ratified) |
+| `CTXPACK-2400-surgical-heal-cache-install.md` | `CTXPACK-2400` | Surgical heal-path cache install (`upsert_parse` → `install_subtree`) — **open** (phase 22) |
+| `CTXPACK-2401-heal-loop-architecture.md` | `CTXPACK-2401` | Heal-loop architecture + before-state counters — **implemented** |
+| `CTXPACK-2402-surgical-commit-impl.md` | `CTXPACK-2402` | Implement surgical cache commit — **pending** |
+| `CTXPACK-2403-surgical-commit-freeze.md` | `CTXPACK-2403` | Fidelity / merkle / rollback / MVCC freeze + close — **pending** |
 
 ## 09 — Ephemeral private-plane MCP sessions (TINF)
 
@@ -206,6 +210,7 @@ artifacts; they are grouped here by role and epic ID.
 | `CTXPACK-2100` | Pack-path hot-path cleanup | `08-ctxpack/` |
 | `CTXPACK-2200` | Pack-path graph fuse / single AST materialization | `08-ctxpack/` |
 | `CTXPACK-2300` | Dense PageRank (HashMap → Vec / adjacency arrays) — **complete** | `08-ctxpack/` |
+| `CTXPACK-2400` | Surgical heal-path cache install (`upsert_parse` → `install_subtree`) — **open** | `08-ctxpack/` |
 | `TINF-2500` | Ephemeral private-plane MCP sessions (public infra) — **live plane** | `09-tinf/` |
 | `CIOPS-2600` | ~~CI-ops MCP over Tailscale (`cinf`)~~ **DISCONTINUED** | `10-ciops/` |
 | `CIOPS-2700` | ~~Capacity-aware local CI on cinf~~ **DISCONTINUED** | `10-ciops/` |

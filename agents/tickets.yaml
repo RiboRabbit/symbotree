@@ -4158,3 +4158,80 @@ phases:
           owned here). Epic CTXPACK-2300 Complete; next_open(21) None. No
           CTXPACK-2400 / MCP / allowlist.
         depends_on: [CTXPACK-2302]
+  - id: 22
+    name: Surgical heal-path cache install
+    goal: >
+      After pack-path epics 1800–2300 closed, heal / decoder commit still pays
+      whole-file CACHE-201 rewrite via upsert_parse after local AST surgery.
+      Prefer AstCache::install_subtree (CACHE-204) + CTXPACK-2103 ancestor
+      prepare hoist on approved commits; preserve fidelity, merkle, DECODER-504
+      O(1) rollback, and MVCC CAS. Not a pack_context epic — no STREAM-302 /
+      MCP / public allowlist changes.
+    tickets:
+      - id: CTXPACK-2401
+        title: Heal-loop architecture + before-state counters
+        epic: CTXPACK-2400
+        priority: 110
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2400-surgical-heal-cache-install.md,
+            docs/project-files/08-ctxpack/CTXPACK-2401-heal-loop-architecture.md,
+            docs/project-files/08-ctxpack/CTXPACK-2402-surgical-commit-impl.md,
+            docs/project-files/08-ctxpack/CTXPACK-2403-surgical-commit-freeze.md,
+            crates/symbotree-cache/src/lib.rs,
+            crates/symbotree-decoder/tests/ctxpack_2401_before_state.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented. Architecture map + legality matrix + freeze draft in
+          CTXPACK-2401-heal-loop-architecture.md. Before-state on raw_sql
+          Replace RawSQLExecution: file nodes 197, surgical candidate 56,
+          heal commit full_upsert deleted=197 inserted=183; install_subtree
+          counterfactual 56/56. Stage-4 Deny remains cache_untouched. No
+          SurgeryWorkspace::commit rewrite (still upsert_parse). LangGraph
+          heal_path_surgery_install hard for 2401; 2402/2403 soft.
+          next_open(22) → CTXPACK-2402. No MCP/allowlist/pack_context.
+        depends_on: [CTXPACK-2303]
+      - id: CTXPACK-2402
+        title: Implement surgical cache commit
+        epic: CTXPACK-2400
+        priority: 111
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2400-surgical-heal-cache-install.md,
+            docs/project-files/08-ctxpack/CTXPACK-2402-surgical-commit-impl.md,
+            crates/symbotree-decoder/src/rollback.rs,
+            crates/symbotree-cache/src/lib.rs,
+          ]
+        notes: >
+          Pending. Prefer install_subtree / targeted refresh on approved commit
+          per 2401 legality matrix; keep public APIs stable; preserve 2103
+          prepare hoist + DECODER-504 rollback; no MCP/allowlist.
+        depends_on: [CTXPACK-2401]
+      - id: CTXPACK-2403
+        title: Surgical heal-path freeze proof + LangGraph closeout
+        epic: CTXPACK-2400
+        priority: 112
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2400-surgical-heal-cache-install.md,
+            docs/project-files/08-ctxpack/CTXPACK-2401-heal-loop-architecture.md,
+            docs/project-files/08-ctxpack/CTXPACK-2403-surgical-commit-freeze.md,
+            crates/symbotree-decoder/tests/,
+            crates/symbotree-cache/tests/,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending. Prove fidelity + merkle + rollback + MVCC under surgical
+          commit; harden LangGraph; epic Complete; next_open(22) None. Do not
+          open CTXPACK-2500.
+        depends_on: [CTXPACK-2402]
