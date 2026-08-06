@@ -280,4 +280,29 @@ mod tests {
         assert!(!custom.allows("list_probe_targets"));
         assert!(ToolAllowlist::parse("not_a_real_tool").is_err());
     }
+    /// WORLD-3302: land/roam ride `pack_context` on autonomy only; edge deny list
+    /// stays byte-stable (`AUTONOMY_EDGE_TOOLS` unchanged).
+    #[test]
+    fn world_3302_keeps_pack_context_off_autonomy_edge() {
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        // Byte-stability of the public edge tool list (same freeze as CTXPACK-1801).
+        let mut edge = ToolAllowlist::autonomy_edge().names().unwrap();
+        edge.sort();
+        let expected: Vec<String> = [
+            "drain_probe_telemetry",
+            "list_heal_queue",
+            "list_probe_targets",
+            "list_promote_status",
+            "list_stale_objects",
+            "list_telemetry_events",
+            "query_ast_node",
+            "run_sast_scan",
+        ]
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+        assert_eq!(edge, expected);
+    }
+
 }

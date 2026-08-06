@@ -265,8 +265,8 @@ does not bypass C7 or invent L5.
 
 ## 9. Status line for epic
 
-**WORLD-3300:** WORLD-3301 **done** → **next** WORLD-3302 (world session +
-land/roam). Tickets 3302..3306 remain pending.
+**WORLD-3300:** WORLD-3302 **done** → **next** WORLD-3303 (hierarchical
+travel + corridor probe). Tickets 3303..3306 remain pending.
 
 ---
 

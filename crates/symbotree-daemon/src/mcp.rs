@@ -19,7 +19,7 @@
 //! - `list_heal_queue` / `ingest_heal_queue`
 //!
 //! CTXPACK-1801 adds the read-only session-context-packing tool:
-//! - `pack_context` (comprehend/edit modes over STREAM-301..304 +
+//! - `pack_context` (comprehend/edit/land/roam modes over STREAM-301..304 +
 //!   CACHE-201..204, with a response budget clamp applied at the
 //!   `platform::dispatch_tool_with_probes` single dispatch point for every
 //!   tool reply, not just `pack_context`).
@@ -553,7 +553,7 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 reported by query_ast_node (or a `content_hash`) to name one, \
                 otherwise the call is refused with its candidate spans and \
                 the reply echoes node_id / content_hash / hash_match_count. \
-                CACHE-203 secret masking is \
+                WORLD-3302 adds `land` (budgeted continent atlas + hubs) and `roam` (Approx-PPR horizon patch) on the same tool with world_id/since/H(S)/focus. CACHE-203 secret masking is \
                 applied before any packed payload leaves the daemon. The \
                 static STREAM-304 schema prefix is emitted once per session \
                 (first pack reply) and referenced by id afterwards. Never \
@@ -591,9 +591,11 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     },
                     "mode": {
                         "type": "string",
-                        "enum": ["comprehend", "edit"],
+                        "enum": ["comprehend", "edit", "land", "roam"],
                         "description": "comprehend: thresholded symbol stream (default). \
-                            edit: verbatim bytes for exactly one H_node subtree.",
+                            edit: verbatim bytes for exactly one H_node subtree. \
+                            land: budgeted L0–L1 continent atlas + hubs (WORLD-3302). \
+                            roam: Approx-PPR horizon patch under residual B (WORLD-3302).",
                         "default": "comprehend"
                     },
                     "threshold": {
@@ -619,6 +621,23 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "cache": {
                         "type": "string",
                         "description": "Optional SQLite AST cache path"
+                    },
+                    "world_id": {
+                        "type": "string",
+                        "description": "WORLD-3302: stable world-session key scoping atlas/horizon/H(S) and the once-per-session schema prefix (may alias session_id)"
+                    },
+                    "since": {
+                        "type": "string",
+                        "description": "WORLD-3302: prior H(S) or turn cursor for roam"
+                    },
+                    "H(S)": {
+                        "type": "string",
+                        "description": "WORLD-3302: Merkle / horizon digest the client last saw"
+                    },
+                    "focus": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "WORLD-3302: paths / loci for roam attention refill"
                     }
                 },
                 "required": []
@@ -706,6 +725,8 @@ mod tests {
             .expect("pack_context tool present");
         assert!(tool.description.contains("comprehend"));
         assert!(tool.description.contains("edit"));
+        assert!(tool.description.contains("land"));
+        assert!(tool.description.contains("roam"));
         assert!(tool.description.contains("H_node"));
         assert!(tool.description.contains("clamped"));
         let props = tool.input_schema["properties"]
@@ -721,8 +742,21 @@ mod tests {
             "threshold",
             "depth",
             "budget_tokens",
+            "world_id",
+            "since",
+            "H(S)",
+            "focus",
         ] {
             assert!(props.contains_key(field), "missing schema field {field}");
+        }
+        let modes = tool.input_schema["properties"]["mode"]["enum"]
+            .as_array()
+            .expect("mode enum");
+        for mode in ["comprehend", "edit", "land", "roam"] {
+            assert!(
+                modes.iter().any(|v| v.as_str() == Some(mode)),
+                "mode enum missing {mode}"
+            );
         }
         // CTXPACK-1803: the schema itself must advertise the disambiguation
         // contract, since the tool schema is what the client model reads.
