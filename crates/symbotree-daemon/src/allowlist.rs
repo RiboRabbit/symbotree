@@ -325,5 +325,4 @@ mod tests {
         expected.sort();
         assert_eq!(edge, expected);
     }
-
 }

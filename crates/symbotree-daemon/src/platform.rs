@@ -2534,7 +2534,6 @@ mod pack_context_tests {
         assert_eq!(second["schema_ref"], PACK_SCHEMA_PREFIX_REF);
     }
 
-
     /// WORLD-3302: land→roam shares world_id schema prefix once; KPIs hold.
     #[test]
     fn land_then_roam_emits_schema_prefix_once_and_meets_kpis() {
