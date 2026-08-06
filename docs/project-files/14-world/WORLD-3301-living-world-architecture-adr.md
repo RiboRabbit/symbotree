@@ -69,6 +69,9 @@ public Cloud Run.
 - [ ] Modes, C1–C8, KPI table, epoch map explicit
 - [ ] Catalog marks WORLD-3301 implemented; `next_open(27)` → WORLD-3302
 - [ ] No production code change required beyond catalog/docs
+- [ ] Agent that authors the ADR used Symbotree MCP **strictly** for any
+      packable source inspection (`pack_context` / `query_ast_node` on private
+      `autonomy` plane; R1–R7). Notes cite MCP usage.
 
 ## 5. References
 
