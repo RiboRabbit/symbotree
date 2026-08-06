@@ -1,7 +1,7 @@
 # CTXPACK-2300 | Dense PageRank (`HashMap` → `Vec` / adjacency arrays)
 
 **Type:** Epic (post–CTXPACK-2200)
-**Status:** Open (CTXPACK-2303; CTXPACK-2301+2302 implemented)
+**Status:** Complete
 **Owner role:** Principal Architect
 **Depends on:** CTXPACK-2200 complete (2201 single AST, 2202 single ASG fetch, 2203 freeze proof), CTXPACK-2100, STREAM-301..304, CTXPACK-2002/2003
 **Outcomes:** STREAM-302 PageRank on the ranked pack path stops paying HashMap churn for scores, out-degree, inbound adjacency, and per-iteration scratch — without changing retained symbol sets, percentile cutoff behavior, anchors, CTXPACK-2003 floor, MCP surface, or public allowlists.
@@ -64,7 +64,7 @@ call-count / asymptotic counters** plus freeze diffs.
 |----|-------|----------|--------|--------|
 | **CTXPACK-2301** | Dense adjacency / score storage design + spike measurements | 107 | **Implemented** | Spec dense layout; measure HashMap churn; freeze contract draft; **no cutoff change** |
 | **CTXPACK-2302** | Implement dense PageRank behind same public API | 108 | **Implemented** | Rewrite storage + iteration; keep API; no MCP/allowlist |
-| **CTXPACK-2303** | Freeze-suite / ratchet proof + LangGraph evidence gate / epic close | 109 | Pending | Prove STREAM-302 hold; hard `pack_path_dense_pagerank`; `next_open(21)` → None |
+| **CTXPACK-2303** | Freeze-suite / ratchet proof + LangGraph evidence gate / epic close | 109 | **Implemented** | Prove STREAM-302 hold; hard `pack_path_dense_pagerank`; `next_open(21)` → None |
 
 ### Dependencies
 
@@ -128,6 +128,13 @@ Mirror CTXPACK-2200:
 
 - [x] CTXPACK-2301 design + measurements landed; freeze contract reviewed
 - [x] CTXPACK-2302 dense PageRank behind same public API
-- [ ] CTXPACK-2303 freeze / ratchet / LangGraph hard gate; epic Complete
-- [ ] `catalog.next_open(21)` is `None`; global next_open has no pending CTXPACK-23xx
-- [ ] No CTXPACK-2400 / MCP / allowlist sneak-ins
+- [x] CTXPACK-2303 freeze / ratchet / LangGraph hard gate; epic Complete
+- [x] `catalog.next_open(21)` is `None`; global next_open has no pending CTXPACK-23xx
+- [x] No CTXPACK-2400 / MCP / allowlist sneak-ins
+
+### Equality ratification (CTXPACK-2303)
+
+**Bit-identical dense `0..n` baseline** — dense vs HashMap-pull with shared
+normalize is bit-identical on **10/10** STREAM-304 fixtures. ε + identical
+retained-sets fallback was **not** needed. Historical `values().sum()` residual
+(~9.99e-16) remains a footnote only.

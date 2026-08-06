@@ -26,9 +26,12 @@ agree:
 
 1. Freeze hold is **by construction** (I/O-only fuse) plus static LangGraph pins:
    damping `0.85`, `MIN_THRESHOLD_PRE_SYMBOLS = 5`, `SEMANTIC_ANCHOR_SCORE`,
-   PageRank still `HashMap`-backed (no CTXPACK-2300 dense rewrite), STREAM-304
-   manifest still **10** fixtures, CTXPACK-1802 session report present,
-   `compare_to_baseline` + ratchet regression tests present.
+   public `pagerank` return type still `HashMap<u64, f64>` (storage densified
+   later under CTXPACK-2300/2302; dense freeze ownership moved to
+   `pack_path_dense_pagerank` / CTXPACK-2303 — this ticket no longer implies
+   "HashMap PageRank forever"), STREAM-304 manifest still **10** fixtures,
+   CTXPACK-1802 session report present, `compare_to_baseline` + ratchet
+   regression tests present.
 2. Flip LangGraph soft flags → hard (`ctxpack_2203_ok` / `freeze_suite_hold`).
 3. Catalog: CTXPACK-2201..2203 `implemented`; `next_open` **None**; epic Complete.
 4. Did **not** regenerate frozen reports (byte-identical rule as CTXPACK-2003).

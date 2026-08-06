@@ -99,17 +99,21 @@ damping / floor / anchor semantic change.
 
 ---
 
-## 3. Freeze equality contract (draft for CTXPACK-2303)
+## 3. Freeze equality contract (draft → **ratified by CTXPACK-2303**)
 
-**Preferred (primary):** **bit-identical** post-normalize scores for every
-`node_id` present in the HashMap return, on all STREAM-304 fixtures under
-default `RankOptions` (damping `0.85`, same tolerance / max_iterations).
+**Preferred (primary) — RATIFIED:** **bit-identical** post-normalize scores for
+every `node_id` present in the HashMap return, on all STREAM-304 fixtures under
+default `RankOptions` (damping `0.85`, same tolerance / max_iterations). Dense
+production normalize is deterministic `0..n`; 2302 measured **10/10**
+bit-identical vs HashMap-pull under that schedule; 2303 closed the epic on that
+baseline.
 
 **Fallback (only if bit-identical fails after exhausting order-preservation
 above):** a **ratified ε** (propose `1e-15` abs on each score, or document the
 measured max residual) **and** **identical retained symbol sets** after
 percentile cutoff + Semantic Anchor exemption + CTXPACK-2003 floor, on
-STREAM-304 and the CTXPACK-2002 real-repo ratchet corpus.
+STREAM-304 and the CTXPACK-2002 real-repo ratchet corpus. **Not used** in
+CTXPACK-2303 closeout (no retained-set / ratchet disagreement).
 
 ### What 2303 will pin
 
