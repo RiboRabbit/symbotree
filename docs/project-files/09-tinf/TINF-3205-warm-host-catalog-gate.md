@@ -19,8 +19,8 @@ proves:
 2. Ephemeral `n1.yml` mirror remains the cold / emergency escape hatch.
 3. Public Cloud Run `autonomy-edge` / `AUTONOMY_EDGE_TOOLS` unchanged.
 4. Phase 26 `catalog.next_open(26)` is **None**; epic Complete.
-5. Global `catalog.next_open()` stays Phase 25 (**PLATOPT-3205**) — do not
-   steal or close Phase 25.
+5. Global `catalog.next_open()` stays Phase 25 (**PLATOPT-3206** after
+   PLATOPT-3205) — do not empty Phase 25 or reopen Phase 26.
 
 This ticket does **not** rewrite ADR / bootstrap / refresh / runbook bodies.
 
@@ -62,7 +62,7 @@ Plus gate-owned assertions:
 | `cloud_run_entrypoint.sh` + `allowlist.rs` | Public edge / `AUTONOMY_EDGE_TOOLS` unchanged |
 | Catalog statuses | TINF-3201..3205 `implemented` |
 | Epic brief | Status **Complete** |
-| Phase 25 | `PLATOPT-3205` still `pending` (not stolen) |
+| Phase 25 | `PLATOPT-3206` still `pending` (Phase 25 not emptied) |
 | Product CI | No Tailscale / long-hold / sticky host workflows under `.github/workflows/` |
 
 ### LangGraph chunks
@@ -80,7 +80,7 @@ Graph node: `warm_sticky_validate` (after `livebpf_validate`).
 | `runbook_url` | TINF-3204 runbook + MagicDNS + Cursor example |
 | `n1_escape_hatch` | `n1.yml` mirror retained |
 | `edge_unchanged` | autonomy-edge + AUTONOMY_EDGE_TOOLS markers |
-| `epic_closed` | TINF-3201..3205 done; `catalog.next_open(26)` None; global next_open stays PLATOPT-3205 |
+| `epic_closed` | TINF-3201..3205 done; `catalog.next_open(26)` None; global next_open stays Phase 25 (PLATOPT-3206) |
 
 ---
 
@@ -96,7 +96,7 @@ Graph node: `warm_sticky_validate` (after `livebpf_validate`).
 
 - Epic **TINF-3200** → **Complete**
 - `catalog.next_open(26)` → **None**
-- `catalog.next_open()` / `catalog.next_open(25)` → **PLATOPT-3205** (unchanged)
+- `catalog.next_open()` / `catalog.next_open(25)` → **PLATOPT-3206** (Phase 25 still open)
 
 ---
 
@@ -120,5 +120,5 @@ Graph node: `warm_sticky_validate` (after `livebpf_validate`).
 - [x] `n1.yml` mirror present as cold escape hatch
 - [x] Public edge / `AUTONOMY_EDGE_TOOLS` unchanged
 - [x] Phase `next_open(26)` empty; epic TINF-3200 Complete
-- [x] Global `next_open` stays Phase 25 (PLATOPT-3205)
+- [x] Global `next_open` stays Phase 25 (PLATOPT-3206 after 3205)
 - [x] No product-CI Tailscale / long-hold widen

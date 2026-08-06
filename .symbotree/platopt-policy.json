@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "ticket": "PLATOPT-3205",
+  "epic": "PLATOPT-3200",
+  "autonomy_level": "L4",
+  "l5_auto_merge": false,
+  "blast_radius": {
+    "max_files_per_apply": 8,
+    "max_intents_per_apply": 5,
+    "max_components_per_apply": 4
+  },
+  "allowed_components": [
+    "core",
+    "parser",
+    "cache",
+    "stream",
+    "engine",
+    "decoder",
+    "daemon",
+    "cli",
+    "instrument",
+    "sast",
+    "bootstrap",
+    "quant",
+    "orchestrator"
+  ],
+  "classifications": {
+    "bug_fix": {
+      "route": "heal",
+      "closed_loop_apply": true,
+      "notes": "Correctness / security findings → run_closed_loop heal path"
+    },
+    "performance_optimize": {
+      "route": "optimize",
+      "closed_loop_apply": true,
+      "notes": "Perf candidates → run_closed_loop optimize path (sandbox only)"
+    },
+    "architectural_debt": {
+      "route": "track_only",
+      "closed_loop_apply": false,
+      "notes": "Tracked in heal queue; not surgically rewritten under L4"
+    }
+  },
+  "hard_denies": [
+    "public_edge_widen",
+    "allow_tools_all_on_public_edge",
+    "force_push_main",
+    "stream_302_reopen",
+    "pack_context_schema_reopen",
+    "cinf_ciops_reopen",
+    "l5_unattended_merge"
+  ],
+  "path_deny_prefixes": [
+    "crates/symbotree-daemon/src/allowlist.rs",
+    "crates/symbotree-stream/src/rank.rs",
+    "docs/project-files/10-ciops/"
+  ],
+  "path_deny_substrings": [
+    "AUTONOMY_EDGE_TOOLS",
+    "EDGE_MUTATOR_DENYLIST",
+    "STREAM-302",
+    "pack_context schema",
+    "symbotree-stream-schema"
+  ],
+  "operator_notes": {
+    "run_closed_loop": [
+      "Load this policy before dry_run and apply-sandbox; refuse when evaluate_apply.allowed is false.",
+      "Prefer run_closed_loop over raw execute_ast_surgery; surgery only under private-plane `all` with single-hash scope still inside caps.",
+      "Always assert main_untouched=true and force_push_main=false via list_promote_status.",
+      "Public Cloud Run stays autonomy-edge — never widen AUTONOMY_EDGE_TOOLS or set SYMBOTREE_ALLOW_TOOLS=all on a public endpoint.",
+      "L5 unattended merge to main is out of scope for PLATOPT-3200; leave to OVERSEER + org RBAC."
+    ],
+    "gate_evidence_promote": [
+      "Promote evidence must remain sandbox/shadow; compliance-hook only — no main mutation."
+    ]
+  }
+}
