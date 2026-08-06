@@ -1,0 +1,211 @@
+# TINF-3200 | Warm sticky private-plane host (git-fetch refresh)
+
+**Type:** Epic  
+**Status:** Proposed  
+**Depends on:** TINF-2500/2501 (ephemeral `n1.yml`), TINF-3100 (live bpftime on tinf), SELFOPT-1701/1702 (private plane + source mount), CLOUD-1607 (FS identity — complementary)  
+**Owner role:** Principal Architect  
+**Plane:** **private only** (`symbotree-private-plane` / Tailscale). Never public Cloud Run.
+
+---
+
+## 1. Verdict
+
+**Today we do not have** “long-lived tinf that only `git pull` / rebuilds.”
+
+Live tinf is an **ephemeral GitHub Actions session** (`n1.yml` on the public
+infra repo): every dispatch cold-starts checkout → bpftime bootstrap → full
+daemon release build → Tailscale → hold ≤360m → teardown. That is why
+“redeploy after every main merge” hurts.
+
+**Target:** a **warm sticky host** (GCE or self-hosted runner) where:
+
+1. Host bootstrap (OS, Rust, bpftime) runs **once** (or rarely).  
+2. Code refresh is `git fetch` + checkout ref + **incremental** `cargo build` + daemon restart.  
+3. Ephemeral `n1.yml` remains the **cold / emergency** escape hatch (TINF-2500 invariant).
+
+Day-to-day Cursor work that does not need live probes stays on
+**agent-local** `symbotreed` (CLOUD-1607 Phase 1) — sticky tinf is for
+**live bpftime / private `all`**, not for every pack_context call.
+
+---
+
+## 2. Where we are (as-of analysis)
+
+| Layer | Current state | Sticky refresh? |
+|-------|---------------|-----------------|
+| **Live tinf MCP** | Infra-repo `n1.yml` (mirror: `docs/project-files/09-tinf/n1.yml`) | **No** — ephemeral GHA, concurrency cancels prior session |
+| **bpftime** | Bootstrapped every n1 job; Actions cache + script skip-if-present | Cache ≠ warm host |
+| **Daemon** | `cargo build --release` every dispatch | No incremental host-local rebuild path |
+| **Tailscale** | Manual login each session; new node/IP | Unstable MCP URL |
+| **SELFOPT GCE** | Documented operator clone + start (SELFOPT-1701/1702) | Manual only — **no** refresh script / systemd / IaC |
+| **Product soak** | `soak-deploy.yml` (separate) | Not tinf |
+| **CLOUD-1607** | ADR for agent↔plane FS | Complementary; does not replace sticky refresh |
+
+Sources: `TINF-2500-ephemeral-private-plane-mcp-sessions.md`,
+`TINF-3100-live-bpftime-on-tinf.md`, `CLOUD-1607-workspace-fs-bridge-adr.md`,
+`agents/tickets.yaml` phase 14 / 20.
+
+---
+
+## 3. Goals
+
+1. Cut merge→live-MCP wall time from “full n1 redeploy” to “fetch + incremental build + restart.”  
+2. Keep bpftime install durable across days on the sticky host.  
+3. Stable enough Tailscale identity / URL for Cursor Desktop/cloud attach.  
+4. Preserve ephemeral `n1.yml` as cold fallback.  
+5. Keep public Cloud Run `autonomy-edge` unchanged; no product-repo CI widen.
+
+---
+
+## 4. Non-goals
+
+- Do **not** widen public Cloud Run allowlists / `SYMBOTREE_ALLOW_TOOLS=all` on edge.  
+- Do **not** move sticky/Tailscale long-hold workflows into the **product** repo CI.  
+- Do **not** delete or replace TINF-2500 ephemeral sessions.  
+- Do **not** reopen cinf / CIOPS-act.  
+- Do **not** treat sticky refresh as agent↔plane live FS sync (that is CLOUD-1607).  
+- Do **not** replace AUTONOMY-1501 soak with sticky tinf.  
+- Uncommitted Cloud Agent edits still need local MCP or CLOUD-1607 session — sticky tinf tracks **git refs** only.
+
+---
+
+## 5. Topology (target)
+
+```text
+                    ┌─────────────────────────────────────┐
+ Cloud Agent        │  Prefer: symbotree-local (/workspace)│  ← everyday pack/queue/loop
+                    └─────────────────────────────────────┘
+                                      │ need live probes?
+                                      ▼
+                    ┌─────────────────────────────────────┐
+ Sticky tinf host   │  once: OS + bpftime + checkout layout │
+ (GCE / SH runner)  │  often: git fetch REF                │
+                    │         cargo build -p *-daemon      │
+                    │         systemctl restart symbotreed │
+                    │  MCP: Tailscale IP + Bearer (all)    │
+                    └─────────────────────────────────────┘
+                                      │ cold / emergency
+                                      ▼
+                    ┌─────────────────────────────────────┐
+ Ephemeral n1.yml   │  Full bootstrap (TINF-2500) — keep   │
+                    └─────────────────────────────────────┘
+```
+
+---
+
+## 6. Tickets
+
+| ID | Title | Priority | Intent |
+|----|-------|----------|--------|
+| **TINF-3201** | ADR: sticky host topology | 130 | Choose GCE vs self-hosted runner vs hybrid; Tailscale auth; cost vs n1; keep n1 as cold fallback |
+| **TINF-3202** | One-time host bootstrap | 131 | Idempotent image/first-boot: Rust, bpftime deps, checkout path, systemd unit for `symbotreed --allow-tools all` (gated) |
+| **TINF-3203** | Refresh script (git fetch + incremental build + restart) | 132 | `scripts/refresh_private_plane_host.sh` (+ infra mirror); evidence JSON with before/after SHA + wall-time vs cold n1 |
+| **TINF-3204** | Operator runbook + stable MCP URL | 133 | Docs under `09-tinf/`; Cursor attach without daily Tailscale re-identity when possible |
+| **TINF-3205** | Catalog / validate gate + n1 escape hatch | 134 | Tickets implemented; n1 still documented; structural/LangGraph checks; epic Complete |
+
+### Dependencies
+
+```text
+TINF-3201 (ADR)
+      │
+      ▼
+TINF-3202 (bootstrap once) ──► TINF-3203 (refresh path) ──► TINF-3204 (runbook/URL)
+                                      │
+                                      └──────────────► TINF-3205 (gate / close)
+```
+
+CLOUD-1607 Phase 1 (agent-local daemon) can proceed **in parallel** — different
+pain (FS identity) than this epic (host refresh cost).
+
+---
+
+## 7. Ticket briefs
+
+### TINF-3201 — ADR
+
+- Compare: long-lived GCE VM vs infra self-hosted Actions runner vs hybrid
+  (sticky build host + ephemeral Tailscale publish).  
+- Decide secret model (SM / file; never commit tokens).  
+- Record: when to still use n1; when sticky is mandatory (multi-day probe campaigns).  
+- **DoD:** ADR merged; decision table; no implementation required beyond docs.
+
+### TINF-3202 — Bootstrap once
+
+- Idempotent bootstrap reusing `scripts/bootstrap_bpftime.sh` skip-if-present.  
+- Layout: `SYMBOTREE_WORKSPACE` checkout; daemon unit with PATH inheriting bpftime
+  (TINF-3102 lessons).  
+- **DoD:** Fresh host → bootstrap → `live=true` smoke; second bootstrap is no-op / minutes not hours.
+
+### TINF-3203 — Refresh path (core DoD of the epic)
+
+```bash
+# Conceptual contract
+bash scripts/refresh_private_plane_host.sh \
+  --workspace "$SYMBOTREE_WORKSPACE" \
+  --ref origin/main \          # or feature branch
+  --restart-daemon
+```
+
+- `git fetch` + checkout/reset to ref + submodule sync.  
+- Incremental `cargo build --release -p <daemon>` (reuse `target/`).  
+- Restart systemd/user unit; `/health` + `tools/list` assert `all` catalog.  
+- Skip bpftime rebuild unless pin/SHA changed.  
+- **DoD:** Evidence JSON: `cold_n1_minutes` (baseline) vs `refresh_minutes`;
+  `before_sha` / `after_sha`; `bpftime_rebuilt=false` on normal main merge;
+  `daemon_restarted=true`.
+
+### TINF-3204 — Runbook + URL stability
+
+- Operator steps: first boot, refresh, rollback ref, when to fall back to n1.  
+- Prefer stable Tailscale hostname / MagicDNS over raw ephemeral IP.  
+- Cursor MCP snippet (remote bridge URL) documented with secret names only.
+
+### TINF-3205 — Gate
+
+- Catalog tickets implemented; epic Complete.  
+- Validate script or LangGraph node: refresh script exists, ADR present, n1
+  mirror still present, edge allowlist unchanged.  
+- `next_open` for this phase empty.
+
+---
+
+## 8. Success metrics
+
+| Metric | Target |
+|--------|--------|
+| Refresh after main merge (warm host) | ≪ cold n1 wall time (order-of-magnitude win; measure in 3203 evidence) |
+| bpftime rebuild on normal refresh | `false` unless pin changed |
+| MCP URL churn | Stable across refreshes (3204) |
+| Public edge allowlist diff | Empty |
+
+---
+
+## 9. Relationship to other work
+
+| Epic / ADR | Relationship |
+|------------|--------------|
+| **TINF-2500** | Keep ephemeral n1; sticky is additive |
+| **TINF-3100** | Sticky host **preserves** live bpftime; refresh must not break PATH/attest |
+| **PLATOPT-3200** | Campaigns prefer local MCP; use sticky tinf only when probes/live `all` needed |
+| **CLOUD-1607** | FS identity for agent↔remote; sticky tinf still tracks **git**, not uncommitted `/workspace` |
+
+---
+
+## 10. Immediate operator guidance (until TINF-3203 lands)
+
+1. Do **not** dispatch full n1 solely to pick up a main merge if a manual GCE
+   checkout already exists — on that host: `git fetch && reset --hard && cargo build -p …-daemon && restart`.  
+2. Use agent-local MCP for closed-loop / pack when probes are not required.  
+3. Reserve full n1 for cold start, bpftime bootstrap changes, or dead sticky host.
+
+---
+
+## 11. References
+
+- `docs/project-files/09-tinf/TINF-2500-ephemeral-private-plane-mcp-sessions.md`  
+- `docs/project-files/09-tinf/n1.yml`  
+- `docs/project-files/12-livebpf/TINF-3100-live-bpftime-on-tinf.md`  
+- `docs/project-files/07-selfopt/SELFOPT-1701-private-cursor-mcp-plane.md`  
+- `docs/project-files/06-cloud-hosted/CLOUD-1607-workspace-fs-bridge-adr.md`  
+- `scripts/bootstrap_bpftime.sh`  
+- `scripts/start_private_mcp_plane.sh`

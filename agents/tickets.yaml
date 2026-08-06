@@ -4577,3 +4577,79 @@ phases:
           Proposed. L4 cadence runbook + LangGraph/catalog close; epic Complete when
           next_open(25) None. Public edge unchanged. L5 auto-merge out of scope.
         depends_on: [PLATOPT-3204, PLATOPT-3205]
+  - id: 26
+    name: Warm sticky private-plane host (git-fetch refresh)
+    description: >
+      TINF-3200 — long-lived private-plane host that refreshes via git fetch +
+      incremental cargo build + daemon restart. Ephemeral n1.yml stays cold
+      escape hatch. Complements CLOUD-1607 (FS identity) and PLATOPT-3200
+      (prefer agent-local MCP unless live probes needed). Private plane only.
+    tickets:
+      - id: TINF-3201
+        title: ADR — sticky host topology (GCE vs self-hosted runner)
+        epic: TINF-3200
+        priority: 130
+        status: pending
+        paths:
+          [
+            docs/project-files/09-tinf/TINF-3200-warm-sticky-private-plane-host.md,
+            docs/project-files/09-tinf/TINF-3201-sticky-host-topology-adr.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Proposed. Decide sticky topology; keep n1 as cold fallback; no edge widen.
+        depends_on: [TINF-3104]
+      - id: TINF-3202
+        title: One-time sticky host bootstrap (bpftime + daemon unit)
+        epic: TINF-3200
+        priority: 131
+        status: pending
+        paths:
+          [
+            docs/project-files/09-tinf/TINF-3202-sticky-host-bootstrap.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Proposed. Idempotent first-boot; bpftime skip-if-present; systemd unit.
+        depends_on: [TINF-3201]
+      - id: TINF-3203
+        title: Refresh script (git fetch + incremental build + restart)
+        epic: TINF-3200
+        priority: 132
+        status: pending
+        paths:
+          [
+            docs/project-files/09-tinf/TINF-3203-refresh-private-plane-host.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Proposed. Core DoD — refresh_minutes ≪ cold n1; bpftime_rebuilt=false
+          on normal main merge; evidence JSON.
+        depends_on: [TINF-3202]
+      - id: TINF-3204
+        title: Operator runbook + stable MCP URL
+        epic: TINF-3200
+        priority: 133
+        status: pending
+        paths:
+          [
+            docs/project-files/09-tinf/TINF-3204-sticky-host-runbook.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Proposed. Runbook + Tailscale hostname stability for Cursor attach.
+        depends_on: [TINF-3203]
+      - id: TINF-3205
+        title: Catalog / validate gate + n1 escape hatch
+        epic: TINF-3200
+        priority: 134
+        status: pending
+        paths:
+          [
+            docs/project-files/09-tinf/TINF-3205-warm-host-catalog-gate.md,
+            docs/project-files/09-tinf/TINF-3200-warm-sticky-private-plane-host.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Proposed. Epic close; n1 mirror retained; next_open(26) None; edge unchanged.
+        depends_on: [TINF-3201, TINF-3202, TINF-3203, TINF-3204]

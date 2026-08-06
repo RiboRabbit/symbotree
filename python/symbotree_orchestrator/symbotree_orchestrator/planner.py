@@ -541,6 +541,26 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "L4 cadence runbook + redacted attestations + LangGraph/catalog gate",
         "Mark PLATOPT-3201..3206 implemented; next_open(25) None; public edge unchanged; L5 out of scope",
     ],
+    "TINF-3201": [
+        "ADR: sticky host topology (GCE vs self-hosted runner vs hybrid); keep n1 cold fallback",
+        "Secret model + when sticky vs ephemeral; no public edge widen",
+    ],
+    "TINF-3202": [
+        "Idempotent sticky host bootstrap: Rust, bpftime, checkout layout, daemon systemd unit",
+        "Second bootstrap cheap; PATH inherits bpftime (TINF-3102)",
+    ],
+    "TINF-3203": [
+        "scripts/refresh_private_plane_host.sh: git fetch + incremental cargo build + restart",
+        "Evidence: refresh_minutes ≪ cold n1; bpftime_rebuilt=false on normal main merge",
+    ],
+    "TINF-3204": [
+        "Operator runbook + stable Tailscale/MCP URL across refreshes",
+        "Document n1 escape hatch; secret names only in Cursor snippets",
+    ],
+    "TINF-3205": [
+        "Catalog/validate gate; n1 mirror retained; next_open(26) None; edge unchanged",
+        "Epic TINF-3200 Complete",
+    ],
 }
 
 

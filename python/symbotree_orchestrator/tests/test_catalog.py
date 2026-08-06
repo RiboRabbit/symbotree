@@ -186,6 +186,12 @@ def test_catalog_loads_phases():
     assert catalog.get("PLATOPT-3206").status == "pending"
     assert catalog.next_open(25).id == "PLATOPT-3205"
     assert catalog.next_open().id == "PLATOPT-3205"
+    # Phase 26 / TINF-3200 warm sticky host — proposed; does not steal global next_open.
+    assert catalog.get("TINF-3201") is not None
+    assert catalog.get("TINF-3201").status == "pending"
+    assert catalog.get("TINF-3201").epic == "TINF-3200"
+    assert catalog.get("TINF-3205").status == "pending"
+    assert catalog.next_open(26).id == "TINF-3201"
     assert catalog.get("CTXPACK-2301") is not None
     assert catalog.get("CTXPACK-2301").status == "implemented"
     assert catalog.get("CTXPACK-2301").epic == "CTXPACK-2300"
