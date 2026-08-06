@@ -103,8 +103,14 @@ fn ctxpack_2401_before_state_heal_commit_full_upsert_on_raw_sql() {
 
     let churn = take_last_cache_write_churn();
     // Defect under measurement: commit still routes through full upsert_parse.
-    assert_eq!(churn.full_upsert_count, 1, "heal commit must still upsert_parse in 2401");
-    assert_eq!(churn.install_subtree_count, 0, "no surgical install until 2402");
+    assert_eq!(
+        churn.full_upsert_count, 1,
+        "heal commit must still upsert_parse in 2401"
+    );
+    assert_eq!(
+        churn.install_subtree_count, 0,
+        "no surgical install until 2402"
+    );
     assert_eq!(
         churn.nodes_deleted, file_nodes_before,
         "full upsert deletes every cached node for the path"
@@ -335,4 +341,3 @@ fn ctxpack_2401_before_state_commit_reparses_for_upsert() {
 fn count_nodes(node: &symbotree_core::AstNode) -> usize {
     1 + node.children.iter().map(count_nodes).sum::<usize>()
 }
-
