@@ -4723,3 +4723,113 @@ phases:
           epic_closed now requires phase26 None and does not demand Phase 25
           remain open. Did not rewrite ADR/bootstrap/refresh/runbook bodies.
         depends_on: [TINF-3201, TINF-3202, TINF-3203, TINF-3204]
+
+  - id: 27
+    name: Living World Field — evolve pack_context
+    goal: >
+      Evolve the one read-only MCP tool pack_context into a Living World Field:
+      land on a complete compressed atlas, roam by attention, travel least-cost
+      Cargo/ASG paths, probe corridors, score contextual good/bad, and
+      differentially evolve a budgeted horizon forever — under measured KPI
+      contracts from the real-repo corpus — without a second MCP tool, without
+      widening public Cloud Run autonomy-edge, and with an explicit ultimate
+      epoch charter (E1–E∞) so evolution does not stop at this epic.
+    tickets:
+      - id: WORLD-3301
+        title: Architecture ADR — Living World Field + KPI contracts
+        epic: WORLD-3300
+        priority: 135
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-3300-living-world-pack-context.md,
+            docs/project-files/14-world/WORLD-3300-ultimate-epochs.md,
+            docs/project-files/14-world/WORLD-3300-agent-prompt-pack.md,
+            docs/project-files/14-world/WORLD-3301-living-world-architecture-adr.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending. Freeze modes (land/roam/travel/probe/quest/evolve), C1–C8,
+          real-corpus KPI floors (LAND*/B≤0.35, hub_stream_cov≥0.45, Travel≤120,
+          η≥10, session red≥55%, BE≤3), ultimate epochs E1–E∞. No daemon rewrite
+          in this ticket. Product ask opened Phase 27 after empty catalog.
+          next_open(27) → WORLD-3301 until implemented, then WORLD-3302.
+        depends_on: [CTXPACK-1804, CTXPACK-2002, PLATOPT-3206, TINF-3205]
+      - id: WORLD-3302
+        title: World session + land/roam modes on pack_context
+        epic: WORLD-3300
+        priority: 136
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-3302-world-session-land-roam.md,
+            crates/symbotree-daemon,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending. Session-scoped atlas + horizon under B; land/roam modes;
+          schema prefix once; autonomy yes / autonomy-edge no.
+        depends_on: [WORLD-3301]
+      - id: WORLD-3303
+        title: Hierarchical Travel (meta-graph A*) + corridor probe
+        epic: WORLD-3300
+        priority: 137
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-3303-hierarchical-travel-corridor.md,
+            crates/symbotree-daemon,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending. Cargo/ASG continent graph; Dijkstra/A* policies
+          fast/safe/hunt; corridor k=1; η ratchet vs dumping dest stream.
+        depends_on: [WORLD-3302]
+      - id: WORLD-3304
+        title: Ontology kinds/properties/affordances + contextual sigma
+        epic: WORLD-3300
+        priority: 138
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-3304-ontology-contextual-sigma.md,
+            crates/symbotree-daemon,
+            crates/symbotree-core,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending. Deterministic κ/Φ/α + σ(v|C)=tanh(w(C)·s); quest contexts;
+          tint atlas; bias roam/travel. Calibration learning is E1 follow-on.
+        depends_on: [WORLD-3303]
+      - id: WORLD-3305
+        title: Diff evolve patches + Merkle H(S) + real-repo KPI ratchet
+        epic: WORLD-3300
+        priority: 139
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-3305-diff-evolve-kpi-ratchet.md,
+            crates/symbotree-daemon,
+            crates/symbotree-cache,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending. mode=evolve patches from CACHE Δ; Merkle H(S); session
+          accounting extension; ratchet vs CTXPACK-2002/1802 KPI floors.
+        depends_on: [WORLD-3304]
+      - id: WORLD-3306
+        title: Clinic bridge + ultimate-scope catalog gate
+        epic: WORLD-3300
+        priority: 140
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-3306-clinic-ultimate-scope-gate.md,
+            docs/project-files/14-world/WORLD-3300-ultimate-epochs.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending. Orchestrate existing heal/closed-loop tools from world σ;
+          validate_world_living_field + LangGraph gate; edge unchanged; epic
+          Complete when next_open(27) None; E1–E∞ charter only.
+        depends_on: [WORLD-3301, WORLD-3302, WORLD-3303, WORLD-3304, WORLD-3305]

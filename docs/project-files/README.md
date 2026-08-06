@@ -22,6 +22,7 @@ artifacts; they are grouped here by role and epic ID.
 | 12 | [`11-mcpops/`](11-mcpops/) | MCP-native find → heal → verify on **tinf** |
 | 13 | [`12-livebpf/`](12-livebpf/) | Live bpftime install on the **tinf** session host |
 | 14 | [`13-platopt/`](13-platopt/) | MCP-strict continuous platform self-heal & optimize (**Phase 25**) |
+| 15 | [`14-world/`](14-world/) | Living World Field — evolve `pack_context` (**Phase 27**, open) |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
@@ -231,6 +232,7 @@ artifacts; they are grouped here by role and epic ID.
 | `MCPOPS-3000` | MCP-native find → heal → verify on **tinf** | `11-mcpops/` |
 | `TINF-3100` | Live bpftime on **tinf** session host | `12-livebpf/` |
 | `PLATOPT-3200` | MCP-strict continuous platform self-heal & optimize | `13-platopt/` |
+| `WORLD-3300` | Living World Field — evolve `pack_context` (Phase 27, open) | `14-world/` |
 
 ## 13 — Platform self-heal / optimize (PLATOPT)
 
@@ -246,6 +248,20 @@ artifacts; they are grouped here by role and epic ID.
 | `PLATOPT-3205-blast-radius-policy.md` | `PLATOPT-3205` | Blast-radius / heal policy governor |
 | `PLATOPT-3205-agent-prompt-pack.md` | `PLATOPT-3205` | Agent prompt pack for policy governor |
 | `PLATOPT-3206-cadence-catalog-gate.md` | `PLATOPT-3206` | Continuous cadence + catalog / LangGraph gate |
+
+## 14 — Living World Field (WORLD) — Phase 27
+
+| File | Epic / ticket | Content |
+|------|---------------|---------|
+| `WORLD-3300-living-world-pack-context.md` | `WORLD-3300` | Epic: land/roam/travel/probe/evolve + KPI contracts + ultimate scope |
+| `WORLD-3300-ultimate-epochs.md` | `WORLD-3300` | E0–E∞ charter (product-gated follow-ons) |
+| `WORLD-3300-agent-prompt-pack.md` | `WORLD-3300` | Ready-to-copy agent prompt |
+| `WORLD-3301-living-world-architecture-adr.md` | `WORLD-3301` | ADR — modes, C1–C8, KPIs (pending) |
+| `WORLD-3302-world-session-land-roam.md` | `WORLD-3302` | World session + land/roam (pending) |
+| `WORLD-3303-hierarchical-travel-corridor.md` | `WORLD-3303` | Travel A* + corridor probe (pending) |
+| `WORLD-3304-ontology-contextual-sigma.md` | `WORLD-3304` | Ontology + contextual σ (pending) |
+| `WORLD-3305-diff-evolve-kpi-ratchet.md` | `WORLD-3305` | Diff evolve + Merkle + ratchet (pending) |
+| `WORLD-3306-clinic-ultimate-scope-gate.md` | `WORLD-3306` | Clinic bridge + epic gate (pending) |
 
 ## Archive
 

@@ -88,7 +88,9 @@ def test_platopt_3206_closes_epic():
     closed = result["chunks"]["epic_closed"]
     assert closed["catalog_next_open_phase25"] is None
     assert closed["catalog_next_open_phase26"] is None
-    assert closed["catalog_next_open"] is None
+    # Product-asked Phase 27 WORLD-3300 may be the global next_open.
+    nxt = closed["catalog_next_open"]
+    assert nxt is None or str(nxt).startswith("WORLD-330")
     for tid in (
         "PLATOPT-3201",
         "PLATOPT-3202",
@@ -106,4 +108,6 @@ def test_catalog_phase25_empty_after_3206():
     assert catalog.get("PLATOPT-3206").is_done is True
     assert catalog.next_open(25) is None
     assert catalog.next_open(26) is None
-    assert catalog.next_open() is None
+    nxt = catalog.next_open()
+    assert nxt is not None and nxt.id == "WORLD-3301"
+    assert catalog.next_open(27).id == "WORLD-3301"
