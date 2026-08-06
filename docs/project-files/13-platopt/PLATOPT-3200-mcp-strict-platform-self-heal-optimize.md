@@ -231,7 +231,9 @@ PLATOPT-3202 (static ingest) ──► PLATOPT-3204 (campaign) ──► PLATOPT
   - allowed components  
   - deny: public edge, allowlist widen, STREAM schema mutation, force-push  
   - classification routing (bug vs optimize)  
-- Tests that campaign scripts / LangGraph nodes refuse out-of-policy applies.
+- Tests that campaign scripts / LangGraph nodes refuse out-of-policy applies.  
+- **Status:** Implemented — `.symbotree/platopt-policy.json` + `platopt_policy.py`
+  refuse path; PLATOPT-3206 still pending (epic cadence/gate).
 
 ### PLATOPT-3206 — Cadence + gate
 
@@ -275,7 +277,7 @@ PLATOPT-3202 (static ingest) ──► PLATOPT-3204 (campaign) ──► PLATOPT
 - [x] At least one live or honesty-attested probe→queue path (3203)  
 - [x] Closed-loop dry-run + sandbox apply evidence with `main_untouched=true`  
 - [x] Platform-mode campaign ≥3 crates (not demo-only)  
-- [ ] Policy governor present and tested (3205)  
+- [x] Policy governor present and tested (3205)  
 - [ ] LangGraph / catalog gate green; Phase 25 `next_open` empty  
 - [ ] Public edge allowlist **unchanged**  
 

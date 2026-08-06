@@ -244,6 +244,7 @@ artifacts; they are grouped here by role and epic ID.
 | `PLATOPT-3203-probe-telemetry-ingest.md` | `PLATOPT-3203` | Live probe telemetry → heal queue |
 | `PLATOPT-3204-component-closed-loop-campaign.md` | `PLATOPT-3204` | Component-wise closed-loop dry-run → sandbox |
 | `PLATOPT-3205-blast-radius-policy.md` | `PLATOPT-3205` | Blast-radius / heal policy governor |
+| `PLATOPT-3205-agent-prompt-pack.md` | `PLATOPT-3205` | Agent prompt pack for policy governor |
 | `PLATOPT-3206-cadence-catalog-gate.md` | `PLATOPT-3206` | Continuous cadence + catalog / LangGraph gate |
 
 ## Archive

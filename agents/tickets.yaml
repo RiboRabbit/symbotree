@@ -4552,15 +4552,25 @@ phases:
         title: Blast-radius & heal policy governor
         epic: PLATOPT-3200
         priority: 123
-        status: pending
+        status: implemented
         paths:
           [
+            .symbotree/platopt-policy.json,
             docs/project-files/13-platopt/PLATOPT-3205-blast-radius-policy.md,
+            docs/project-files/13-platopt/PLATOPT-3205-agent-prompt-pack.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/platopt_policy.py,
+            python/symbotree_orchestrator/tests/test_platopt_policy.py,
+            scripts/validate_platopt_policy.sh,
             agents/tickets.yaml,
           ]
         notes: >
-          Proposed. Machine-readable policy caps (files/intents/components/denies);
-          tests refuse out-of-policy apply. No allowlist widen.
+          Implemented PLATOPT-3205. Committed .symbotree/platopt-policy.json
+          (file/intent/component caps; §2.4 components; hard denies for edge
+          widen / ALLOW_TOOLS=all on edge / force-push / STREAM-302 & pack schema
+          reopen / cinf-CIOPS / L5). Loader+refuse path in platopt_policy.py;
+          closed_loop gate_surface checks artifact. Deny-case tests green.
+          No MCP allowlist widen; L5 out of scope. PLATOPT-3206 left pending.
+          next_open(25) → PLATOPT-3206.
         depends_on: [PLATOPT-3201]
       - id: PLATOPT-3206
         title: Continuous cadence + catalog / LangGraph evidence gate

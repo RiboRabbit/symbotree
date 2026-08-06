@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from symbotree_orchestrator.parser_pool import locate_symbotree_binary
+from symbotree_orchestrator.platopt_policy import check_policy_artifact
 from symbotree_orchestrator.toolchain import cargo_available
 
 CLOSED_LOOP_CHUNKS: list[str] = [
@@ -88,6 +89,7 @@ def check_gate_surface(root: Path) -> dict[str, Any]:
         else ""
     )
     sast_surface = f"{sast}\n{circle}"
+    platopt = check_policy_artifact(root)
     checks = {
         "ci_fmt": "cargo fmt" in ci_surface or "Format" in ci_surface,
         "ci_clippy": "clippy" in ci_surface,
@@ -97,12 +99,15 @@ def check_gate_surface(root: Path) -> dict[str, Any]:
         "validate_script": script.is_file(),
         "dress_rehearsal_doc": not missing_docs,
         "closed_loop_workflow": (root / ".github/workflows/closed-loop-promote.yml").is_file(),
+        # PLATOPT-3205: blast-radius policy must be present before apply-sandbox.
+        "platopt_policy": bool(platopt.get("ok")),
     }
     missing = [name for name, ok in checks.items() if not ok]
     return {
         "ok": not missing_wf and not missing and not missing_docs,
         "skipped": False,
         "checks": checks,
+        "platopt_policy": platopt,
         "missing": missing,
         "missing_workflows": missing_wf,
         "missing_docs": missing_docs,

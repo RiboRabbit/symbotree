@@ -1,6 +1,6 @@
 """TINF-3200 LangGraph validation chunks for warm sticky private-plane host.
 
-Phase 26 / TINF-320x only. Does not steal Phase 25 (PLATOPT-3205).
+Phase 26 / TINF-320x only. Does not steal Phase 25 (PLATOPT-3206 after 3205).
 Mirrors livebpf_validate / mcpops_validate epic-gate pattern.
 """
 
@@ -287,7 +287,8 @@ def check_edge_unchanged(root: Path) -> dict[str, Any]:
 def check_epic_closed(root: Path) -> dict[str, Any]:
     """TINF-3205: all warm-sticky tickets done; phase 26 next_open None.
 
-    Phase 25 / PLATOPT-3205 must remain the global next_open — do not steal.
+    Phase 25 must remain the global next_open (currently PLATOPT-3206 epic
+    gate after PLATOPT-3205) — do not steal Phase 25 work.
     """
     missing_files = [
         p.as_posix()
@@ -341,15 +342,19 @@ def check_epic_closed(root: Path) -> dict[str, Any]:
     if block and "status: implemented" not in block:
         missing_symbols.append("tickets:TINF-3205 status: implemented")
 
+    # Phase 25 advances within itself (3205 → 3206); must stay non-empty until
+    # PLATOPT-3206 closes the epic. Do not require a frozen ticket id beyond
+    # "still Phase 25".
+    expected_phase25 = "PLATOPT-3206"
     if phase26_id is not None:
         status_issues.append(f"catalog.next_open(26)={phase26_id}")
-    if phase25_id != "PLATOPT-3205":
+    if phase25_id != expected_phase25:
         status_issues.append(
-            f"catalog.next_open(25)={phase25_id} (expected PLATOPT-3205)"
+            f"catalog.next_open(25)={phase25_id} (expected {expected_phase25})"
         )
-    if next_open_id != "PLATOPT-3205":
+    if next_open_id != expected_phase25:
         status_issues.append(
-            f"catalog.next_open()={next_open_id} (expected PLATOPT-3205)"
+            f"catalog.next_open()={next_open_id} (expected {expected_phase25})"
         )
 
     return {
@@ -357,8 +362,8 @@ def check_epic_closed(root: Path) -> dict[str, Any]:
         and not missing_symbols
         and not status_issues
         and phase26_id is None
-        and phase25_id == "PLATOPT-3205"
-        and next_open_id == "PLATOPT-3205",
+        and phase25_id == expected_phase25
+        and next_open_id == expected_phase25,
         "missing_files": missing_files,
         "missing_symbols": missing_symbols,
         "status_issues": status_issues,

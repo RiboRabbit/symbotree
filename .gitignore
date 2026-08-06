@@ -1,7 +1,10 @@
 # Build / caches
 /target/
 **/*.rs.bk
-.symbotree/
+# Runtime / local workspace state under .symbotree/, except the committed
+# PLATOPT-3205 blast-radius policy governor (canonical machine-readable artifact).
+.symbotree/*
+!.symbotree/platopt-policy.json
 build/
 dist/
 artifacts/
