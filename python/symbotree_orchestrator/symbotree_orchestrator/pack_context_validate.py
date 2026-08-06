@@ -1501,6 +1501,8 @@ def check_heal_path_install_planner(root: Path) -> dict[str, Any]:
         )
     )
     # Soft until 2503: freeze hold under new install shapes.
+    # Hard once 2503 lands: freeze suites + after-state currency + epic complete.
+    ticket_2503_l = ticket_2503.lower()
     freeze_hold = (
         status_2501 == "implemented"
         and status_2502 == "implemented"
@@ -1508,8 +1510,33 @@ def check_heal_path_install_planner(root: Path) -> dict[str, Any]:
         and planner_impl
         and "Complete" in epic
         and "Implemented" in ticket_2503
-        and "fidelity" in ticket_2503.lower()
-        and "merkle" in ticket_2503.lower()
+        and "fidelity" in ticket_2503_l
+        and "merkle" in ticket_2503_l
+        and "rollback" in ticket_2503_l
+        and ("mvcc" in ticket_2503_l or "CAS" in ticket_2503)
+        and "ratif" in ticket_2503_l
+        # After-state currency from 2502 must be cited and still asserted.
+        and "install_subtree_count" in after_state_src
+        and "full_upsert_count" in after_state_src
+        and "verify_merkle" in after_state_src
+        and ("nodes_deleted" in ticket_2503_l or "56" in ticket_2503)
+        and ("0" in ticket_2503 and "1" in ticket_2503)
+        and (
+            (root / "crates/symbotree-decoder/tests/strict_fidelity.rs").is_file()
+            and (root / "crates/symbotree-decoder/tests/ast_memory_rollback.rs").is_file()
+            and (root / "crates/symbotree-decoder/tests/subtree_surgery.rs").is_file()
+            and (root / "crates/symbotree-decoder/tests/topo_dag_lock.rs").is_file()
+            and (root / "crates/symbotree-cache/tests/mvcc_concurrency.rs").is_file()
+        )
+        # Honesty: do not invent CTXPACK-2600; document remaining F2; no root install.
+        and ("CTXPACK-2600" in ticket_2503 or "2600" in ticket_2503)
+        and ("park" in ticket_2503_l or "out of scope" in ticket_2503_l)
+        and ("f2" in ticket_2503_l or "root" in ticket_2503_l)
+        and (
+            "do **not**" in ticket_2503_l
+            or "do not" in ticket_2503_l
+            or "not ratified" in ticket_2503_l
+        )
     )
 
     required = {
@@ -1683,6 +1710,7 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "ctxpack_2502_present": False,
         "ctxpack_2502_implemented": False,
         "ctxpack_2503_present": False,
+        "ctxpack_2503_implemented": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
     }
@@ -1740,6 +1768,7 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         required["ctxpack_2502_present"] = status_of("CTXPACK-2502") is not None
         required["ctxpack_2502_implemented"] = status_of("CTXPACK-2502") == "implemented"
         required["ctxpack_2503_present"] = status_of("CTXPACK-2503") is not None
+        required["ctxpack_2503_implemented"] = status_of("CTXPACK-2503") == "implemented"
         pending_ctxpack = re.findall(
             r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
             text,
