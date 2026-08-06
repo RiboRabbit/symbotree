@@ -19,7 +19,7 @@
 //! - `list_heal_queue` / `ingest_heal_queue`
 //!
 //! CTXPACK-1801 adds the read-only session-context-packing tool:
-//! - `pack_context` (comprehend/edit modes over STREAM-301..304 +
+//! - `pack_context` (comprehend/edit/land/roam modes over STREAM-301..304 +
 //!   CACHE-201..204, with a response budget clamp applied at the
 //!   `platform::dispatch_tool_with_probes` single dispatch point for every
 //!   tool reply, not just `pack_context`).
