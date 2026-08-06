@@ -168,8 +168,8 @@ def test_catalog_loads_phases():
     assert catalog.next_open(21) is None
     assert catalog.next_open(22) is None
     assert catalog.next_open(23) is None
-    assert catalog.next_open(24).id == "CTXPACK-2602"
-    assert catalog.next_open().id == "CTXPACK-2602"
+    assert catalog.next_open(24).id == "CTXPACK-2603"
+    assert catalog.next_open().id == "CTXPACK-2603"
     assert catalog.get("CTXPACK-2301") is not None
     assert catalog.get("CTXPACK-2301").status == "implemented"
     assert catalog.get("CTXPACK-2301").epic == "CTXPACK-2300"
@@ -185,5 +185,5 @@ def test_catalog_loads_phases():
     assert catalog.get("CTXPACK-2503").status == "implemented"
     assert catalog.get("CTXPACK-2601").status == "implemented"
     assert catalog.get("CTXPACK-2601").epic == "CTXPACK-2600"
-    assert catalog.get("CTXPACK-2602").status == "pending"
+    assert catalog.get("CTXPACK-2602").status == "implemented"
     assert catalog.get("CTXPACK-2603").status == "pending"

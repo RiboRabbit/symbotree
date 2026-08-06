@@ -1,8 +1,9 @@
-//! CTXPACK-2601 before-state: root-parent Excise/Inject and TU-sibling mixed
-//! batches still pay whole-file `upsert_parse` (F3→F2) while L3a/L3b stay surgical.
+//! CTXPACK-2601 before-state (historical) + control pins.
 //!
-//! This ticket does **not** rewrite `commit_cache_surgical`. After-state for
-//! L3d/L3e lives in a future `ctxpack_2602_after_state.rs`.
+//! At 2601 time, root-parent Excise/Inject paid whole-file `upsert_parse`
+//! (F3→F2) while L3a/L3b stayed surgical. CTXPACK-2602 closed R1/R2 via L3d/L3e;
+//! those gap tests now assert the surgical after-state (historical numbers
+//! remain in `CTXPACK-2601-root-child-architecture.md`).
 
 use std::path::PathBuf;
 use symbotree_cache::{take_last_cache_write_churn, AstCache};
@@ -140,7 +141,8 @@ fn ctxpack_2601_before_state_nx_disjoint_still_surgical() {
     assert_eq!(churn.full_upsert_count, 0);
 }
 
-/// R1: Root-parent Excise (TU child) still pays whole-file upsert (F3→F2).
+/// R1 (historical before-state at CTXPACK-2601): Root Excise paid
+/// full_upsert=1 / install=0 / deleted=197. Closed by CTXPACK-2602 L3d detach.
 #[test]
 fn ctxpack_2601_before_state_root_excise_pays_full_upsert() {
     let (path, source) = raw_sql_fixture();
@@ -155,7 +157,7 @@ fn ctxpack_2601_before_state_root_excise_pays_full_upsert() {
     let intent = SurgeryIntent {
         target_hash: target.hash.clone(),
         operation: SurgeryOp::Excise,
-        rationale: "CTXPACK-2601 R1 root Excise before-state".into(),
+        rationale: "CTXPACK-2601 R1 root Excise — closed by 2602 L3d".into(),
     };
     let request = DecodeRequest {
         path: path.clone(),
@@ -168,16 +170,19 @@ fn ctxpack_2601_before_state_root_excise_pays_full_upsert() {
     assert!(report.excised >= 1);
 
     let churn = take_last_cache_write_churn();
-    assert_eq!(churn.full_upsert_count, 1);
-    assert_eq!(churn.install_subtree_count, 0);
-    assert_eq!(churn.nodes_deleted, file_nodes_before);
+    // Historical before-state (2601): upsert=1 install=0 deleted=197.
+    // After CTXPACK-2602 L3d: surgical detach.
+    assert_eq!(churn.full_upsert_count, 0);
+    assert!(churn.install_subtree_count >= 1);
+    assert!(churn.nodes_deleted < file_nodes_before);
     eprintln!(
-        "CTXPACK-2601 before-state (R1 root Excise): full_upsert={} install_subtree={} deleted={}",
+        "CTXPACK-2601/2602 R1 root Excise (was upsert; now L3d): full_upsert={} install_subtree={} deleted={}",
         churn.full_upsert_count, churn.install_subtree_count, churn.nodes_deleted
     );
 }
 
-/// R2: Replace+Inject TU siblings still pay whole-file upsert (root LCA / F3).
+/// R2 (historical before-state at CTXPACK-2601): Replace+Inject paid
+/// full_upsert=1 / install=0 / deleted=197. Closed by CTXPACK-2602 L3e/L3d.
 #[test]
 fn ctxpack_2601_before_state_replace_inject_siblings_pays_full_upsert() {
     let (path, source) = raw_sql_fixture();
@@ -203,7 +208,7 @@ fn ctxpack_2601_before_state_replace_inject_siblings_pays_full_upsert() {
             operation: SurgeryOp::Inject {
                 replacement_kind: "risk_guard".into(),
             },
-            rationale: "inject at TU sibling (R2)".into(),
+            rationale: "inject at TU sibling (R2) — closed by 2602".into(),
         },
     ];
     let request = DecodeRequest {
@@ -218,11 +223,12 @@ fn ctxpack_2601_before_state_replace_inject_siblings_pays_full_upsert() {
     assert!(report.injected >= 1);
 
     let churn = take_last_cache_write_churn();
-    assert_eq!(churn.full_upsert_count, 1);
-    assert_eq!(churn.install_subtree_count, 0);
-    assert_eq!(churn.nodes_deleted, file_nodes_before);
+    // Historical before-state (2601): upsert=1 install=0 deleted=197.
+    assert_eq!(churn.full_upsert_count, 0);
+    assert!(churn.install_subtree_count >= 2);
+    assert!(churn.nodes_deleted < file_nodes_before);
     eprintln!(
-        "CTXPACK-2601 before-state (R2 Replace+Inject): full_upsert={} install_subtree={} deleted={}",
+        "CTXPACK-2601/2602 R2 Replace+Inject (was upsert; now L3e): full_upsert={} install_subtree={} deleted={}",
         churn.full_upsert_count, churn.install_subtree_count, churn.nodes_deleted
     );
 }

@@ -47,7 +47,7 @@ installing the file-root row.
 | ID | Title | Priority | Status | Intent |
 |----|-------|----------|--------|--------|
 | **CTXPACK-2601** | Architecture + before-state for root-child F2 residues | 116 | **Implemented** (this PR) | Measure R1/R2/R3; L3d/L3e legality; draft freeze; **no rewrite** |
-| **CTXPACK-2602** | Implement L3d/L3e behind `commit_cache_surgical` | 117 | **Pending** | Root-child Excise/Inject + sibling N×; keep F1–F6 upsert |
+| **CTXPACK-2602** | Implement L3d/L3e behind `commit_cache_surgical` | 117 | **Implemented** | Root-child Excise/Inject + sibling N×; keep F1–F6 upsert |
 | **CTXPACK-2603** | Freeze suites + after-state + LangGraph close | 118 | **Pending** | Prove 2503 pins under L3d/L3e; `next_open(24)` → None |
 
 ### Dependencies

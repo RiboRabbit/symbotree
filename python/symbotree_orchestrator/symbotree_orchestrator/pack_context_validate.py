@@ -1634,7 +1634,11 @@ def check_heal_path_root_child_install(root: Path) -> dict[str, Any]:
     status_2603 = status_of("CTXPACK-2603")
 
     ticket_2601_l = ticket_2601.lower()
-    # Hard once 2601 lands: architecture + measured R1/R2 before-state + no rewrite.
+    # Hard once 2601 lands: architecture + measured R1/R2 before-state + no rewrite
+    # at 2601 time. After 2602, L3d/L3e appear in rollback.rs (expected).
+    honesty_no_l3d_yet = "L3d" not in rollback
+    if status_2602 == "implemented":
+        honesty_no_l3d_yet = True  # 2602 may (must) extend surgical surface
     design_spike = (
         bool(ticket_2601)
         and "Implemented" in ticket_2601
@@ -1649,10 +1653,10 @@ def check_heal_path_root_child_install(root: Path) -> dict[str, Any]:
         and "full_upsert_count" in before_state_src
         and "root_excise" in before_state_src
         and "Inject" in before_state_src
-        # Honesty pin: 2601 must not extend surgical surface yet.
+        # Honesty pin: 2601 must not extend surgical surface until 2602 lands.
         and "commit_cache_surgical" in rollback
         and "root-level install not ratified" in rollback
-        and "L3d" not in rollback
+        and honesty_no_l3d_yet
     )
     # Soft until 2602: L3d/L3e root-child install beyond F3 refuse.
     planner_impl = (

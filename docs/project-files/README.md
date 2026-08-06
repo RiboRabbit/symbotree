@@ -140,7 +140,7 @@ artifacts; they are grouped here by role and epic ID.
 | `CTXPACK-2503-install-planner-freeze.md` | `CTXPACK-2503` | Freeze / LangGraph closeout — **implemented** |
 | `CTXPACK-2600-root-child-surgical-install.md` | `CTXPACK-2600` | Root-child surgical install (close remaining F2) — **open** (phase 24) |
 | `CTXPACK-2601-root-child-architecture.md` | `CTXPACK-2601` | Root-child F2 architecture + before-state — **implemented** |
-| `CTXPACK-2602-root-child-impl.md` | `CTXPACK-2602` | Implement L3d/L3e root-child install — **pending** |
+| `CTXPACK-2602-root-child-impl.md` | `CTXPACK-2602` | Implement L3d/L3e root-child install — **implemented** |
 | `CTXPACK-2603-root-child-freeze.md` | `CTXPACK-2603` | Freeze / LangGraph closeout — **pending** |
 
 ## 09 — Ephemeral private-plane MCP sessions (TINF)
