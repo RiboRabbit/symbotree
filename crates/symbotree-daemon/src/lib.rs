@@ -58,6 +58,7 @@ pub mod platform;
 pub mod real_repo_baseline;
 pub mod server;
 pub mod session_accounting;
+pub mod world;
 
 pub use allowlist::{
     ToolAllowlist, ALL_PRESET, AUTONOMY_EDGE_PRESET, AUTONOMY_EDGE_TOOLS, AUTONOMY_PRESET,

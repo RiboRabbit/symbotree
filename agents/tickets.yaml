@@ -4767,16 +4767,34 @@ phases:
         title: World session + land/roam modes on pack_context
         epic: WORLD-3300
         priority: 136
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/14-world/WORLD-3302-world-session-land-roam.md,
-            crates/symbotree-daemon,
+            docs/project-files/14-world/WORLD-3302-kpi-evidence.json,
+            docs/project-files/14-world/WORLD-3300-living-world-pack-context.md,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
             agents/tickets.yaml,
           ]
         notes: >
-          Pending. Session-scoped atlas + horizon under B; land/roam modes;
-          schema prefix once; autonomy yes / autonomy-edge no.
+          Implemented WORLD-3302 world session + pack_context mode=land|roam
+          (comprehend/edit unchanged). Continents=Cargo crates; L0–L1 atlas
+          under B with pyramid α=0.5623 L=4 θ=0.10; roam Approx-PPR horizon
+          patch with value-density eviction ≻ clamp. Measured on workspace
+          B=8000 threshold=90: LAND_tokens=1966 LAND*/B=0.2457≤0.35,
+          continent coverage=1.0, hub_stream_cov=1.0≥0.45, land reply
+          tokens=1586 clamped=false; roam ≤B clamped=false; schema prefix
+          once across land→roam same world_id. AUTONOMY_EDGE_TOOLS byte-stable;
+          pack_context still denied on autonomy-edge. MCP-strict evidence:
+          private-plane pack_context (comprehend+edit) and query_ast_node on
+          platform/mcp/allowlist/session_accounting + stream rank/serialize;
+          symbols pack_context/PackContextRequest/claim_schema_prefix/
+          mcp_tools/AUTONOMY_EDGE_TOOLS/apply_response_budget_clamp/
+          serialize_ranked_cached. Forbidden mutators unused. next_open(27)
+          → WORLD-3303; 3303..3306 remain pending.
         depends_on: [WORLD-3301]
       - id: WORLD-3303
         title: Hierarchical Travel (meta-graph A*) + corridor probe

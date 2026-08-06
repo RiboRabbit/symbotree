@@ -69,7 +69,7 @@ pub enum PlatformError {
 }
 
 impl PlatformError {
-    fn msg(msg: impl Into<String>) -> Self {
+    pub(crate) fn msg(msg: impl Into<String>) -> Self {
         Self::Message(msg.into())
     }
 }
@@ -403,6 +403,18 @@ pub struct PackContextRequest {
     pub session_id: Option<String>,
     #[serde(default)]
     pub cache: Option<String>,
+    /// WORLD-3302: stable world-session key (may alias/extend `session_id`).
+    #[serde(default)]
+    pub world_id: Option<String>,
+    /// WORLD-3302: prior `H(S)` / turn cursor for roam (and later evolve).
+    #[serde(default)]
+    pub since: Option<String>,
+    /// WORLD-3302: Merkle / horizon digest the client last saw (`H(S)` wire name).
+    #[serde(default, rename = "H(S)")]
+    pub h_s: Option<String>,
+    /// WORLD-3302: paths / loci for roam attention refill.
+    #[serde(default)]
+    pub focus: Vec<String>,
 }
 
 fn default_pack_mode() -> String {
@@ -450,21 +462,21 @@ struct PackFileReport {
 }
 
 /// One `comprehend` pass over a single file at one threshold.
-struct PackedFile {
-    language: String,
-    body: String,
-    stream_tokens: usize,
-    context_loss: bool,
+pub(crate) struct PackedFile {
+    pub(crate) language: String,
+    pub(crate) body: String,
+    pub(crate) stream_tokens: usize,
+    pub(crate) context_loss: bool,
     /// CTXPACK-2003: the stream was too small for a percentile cutoff to be
     /// meaningful, so thresholding was skipped.
-    threshold_floor_applied: bool,
-    retained_symbols: usize,
-    pre_threshold_symbols: usize,
-    anchor_count: usize,
+    pub(crate) threshold_floor_applied: bool,
+    pub(crate) retained_symbols: usize,
+    pub(crate) pre_threshold_symbols: usize,
+    pub(crate) anchor_count: usize,
 }
 
 /// Pack one file at `threshold`, reporting whether thresholding lost structure.
-fn pack_file_at_threshold(
+pub(crate) fn pack_file_at_threshold(
     cache: &AstCache,
     path: &str,
     raw_source: &str,
@@ -882,9 +894,35 @@ pub fn pack_context(req: PackContextRequest) -> Result<Value, PlatformError> {
     match req.mode.as_str() {
         "comprehend" => pack_context_comprehend(&req),
         "edit" => pack_context_edit(&req),
+        "land" => {
+            let mut payload = crate::world::pack_context_land(&req)?;
+            attach_world_schema_prefix(&req, &mut payload);
+            Ok(payload)
+        }
+        "roam" => {
+            let mut payload = crate::world::pack_context_roam(&req)?;
+            attach_world_schema_prefix(&req, &mut payload);
+            Ok(payload)
+        }
         other => Err(PlatformError::msg(format!(
-            "pack_context `mode` must be `comprehend` or `edit`, got `{other}`"
+            "pack_context `mode` must be `comprehend`, `edit`, `land`, or `roam`, got `{other}`"
         ))),
+    }
+}
+
+/// WORLD-3302: schema prefix once per world/session (R4). `world_id` aliases
+/// `session_id` when present so land→roam does not re-bill the prefix.
+fn attach_world_schema_prefix(req: &PackContextRequest, payload: &mut Value) {
+    let session = req
+        .world_id
+        .as_deref()
+        .or(req.session_id.as_deref())
+        .unwrap_or(DEFAULT_PACK_SESSION);
+    let schema_emitted = claim_schema_prefix(session);
+    payload["schema_ref"] = json!(PACK_SCHEMA_PREFIX_REF);
+    payload["schema_emitted"] = json!(schema_emitted);
+    if schema_emitted {
+        payload["schema_prefix"] = json!(STATIC_STREAM_SCHEMA_PREFIX);
     }
 }
 
@@ -1079,7 +1117,7 @@ fn ensure_parent(path: &Path) -> Result<(), PlatformError> {
     Ok(())
 }
 
-fn open_cache(explicit: Option<&str>) -> Result<AstCache, PlatformError> {
+pub(crate) fn open_cache(explicit: Option<&str>) -> Result<AstCache, PlatformError> {
     let path = resolve_cache_path(explicit);
     ensure_parent(&path)?;
     let path_str = path
@@ -2272,6 +2310,10 @@ mod pack_context_tests {
             budget_tokens: None,
             session_id: Some(session.to_string()),
             cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: None,
+            since: None,
+            h_s: None,
+            focus: vec![],
         }
     }
 
@@ -2298,6 +2340,10 @@ mod pack_context_tests {
             budget_tokens: None,
             session_id: Some(session.to_string()),
             cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: None,
+            since: None,
+            h_s: None,
+            focus: vec![],
         }
     }
 
@@ -2453,6 +2499,77 @@ mod pack_context_tests {
         assert_eq!(second["schema_ref"], PACK_SCHEMA_PREFIX_REF);
     }
 
+
+    /// WORLD-3302: land→roam shares world_id schema prefix once; KPIs hold.
+    #[test]
+    fn land_then_roam_emits_schema_prefix_once_and_meets_kpis() {
+        let cache_dir = tempfile::tempdir().unwrap();
+        let cache = cache_dir.path().join("world-3302.db");
+        let root = workspace_root();
+        let world_id = format!("world-3302-schema-{}", std::process::id());
+        let land_req = PackContextRequest {
+            paths: vec![root.to_string_lossy().into_owned()],
+            path: None,
+            hash: None,
+            node_id: None,
+            content_hash: None,
+            mode: "land".into(),
+            threshold: Some(90.0),
+            depth: None,
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            session_id: Some(world_id.clone()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: Some(world_id.clone()),
+            since: None,
+            h_s: None,
+            focus: vec![],
+        };
+        let land = pack_context(land_req).expect("land");
+        assert_eq!(land["mode"], "land");
+        assert_eq!(land["schema_emitted"], true);
+        assert!(land.get("schema_prefix").is_some());
+        let land_tokens = land["LAND_tokens"].as_u64().unwrap() as f64;
+        let b = DEFAULT_RESPONSE_BUDGET_TOKENS as f64;
+        assert!(
+            land_tokens / b <= 0.35 + 1e-9,
+            "LAND_tokens/B={}",
+            land_tokens / b
+        );
+        assert_eq!(land["coverage"]["continent"].as_f64(), Some(1.0));
+        assert!(land["hub_stream_cov"].as_f64().unwrap() + 1e-9 >= 0.45);
+        assert_ne!(land.get("clamped"), Some(&serde_json::json!(true)));
+
+        let focus = land["hubs"][0]["path"].as_str().unwrap().to_string();
+        let roam_req = PackContextRequest {
+            paths: vec![],
+            path: None,
+            hash: None,
+            node_id: None,
+            content_hash: None,
+            mode: "roam".into(),
+            threshold: Some(90.0),
+            depth: None,
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            session_id: Some(world_id.clone()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: Some(world_id),
+            since: land["H(S)"].as_str().map(str::to_string),
+            h_s: None,
+            focus: vec![focus],
+        };
+        let roam = pack_context(roam_req).expect("roam");
+        assert_eq!(roam["mode"], "roam");
+        assert_eq!(roam["schema_emitted"], false);
+        assert!(roam.get("schema_prefix").is_none());
+        assert_eq!(roam["schema_ref"], PACK_SCHEMA_PREFIX_REF);
+        assert_ne!(roam.get("clamped"), Some(&serde_json::json!(true)));
+        let roam_tokens = ApproxCl100kTokenizer.count(&roam.to_string());
+        assert!(
+            roam_tokens <= DEFAULT_RESPONSE_BUDGET_TOKENS,
+            "roam reply {roam_tokens} > B"
+        );
+    }
+
     #[test]
     fn edit_mode_returns_byte_exact_subtree_and_refuses_whole_file_dumps() {
         let root = workspace_root();
@@ -2540,6 +2657,10 @@ mod pack_context_tests {
             budget_tokens: None,
             session_id: Some("test-session-edit-multi".into()),
             cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: None,
+            since: None,
+            h_s: None,
+            focus: vec![],
         });
         assert!(multi.is_err(), "edit mode must refuse multi-file requests");
 
@@ -2555,6 +2676,10 @@ mod pack_context_tests {
             budget_tokens: None,
             session_id: Some("test-session-edit-missing-hash".into()),
             cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: None,
+            since: None,
+            h_s: None,
+            focus: vec![],
         });
         assert!(
             missing_hash.is_err(),
@@ -2958,6 +3083,10 @@ mod pack_context_tests {
             budget_tokens: None,
             session_id: Some("test-session-1803-multi".into()),
             cache: Some(cache_path.to_string_lossy().into_owned()),
+            world_id: None,
+            since: None,
+            h_s: None,
+            focus: vec![],
         });
         assert!(
             multi.is_err(),
