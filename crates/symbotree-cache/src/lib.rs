@@ -131,8 +131,9 @@ pub use mvcc::{AgentReplica, CasConflict, MergeOutcome, SharedAstCache};
 pub struct CacheWriteChurnSnapshot {
     /// `1` when the last write was [`AstCache::upsert_parse`].
     pub full_upsert_count: usize,
-    /// Number of [`AstCache::install_subtree`] calls since the last
-    /// [`take_last_cache_write_churn`] / upsert (accumulates for N× L3b).
+    /// Number of surgical CACHE-201 writes since the last
+    /// [`take_last_cache_write_churn`] / upsert (`install_subtree`, plus
+    /// CTXPACK-2602 `detach_subtree` / `attach_subtree`; accumulates for N×).
     pub install_subtree_count: usize,
     /// Rows removed from `nodes` for the written path (full file or subtree).
     /// Accumulates across N× surgical installs in one heal commit.
@@ -1440,6 +1441,236 @@ impl AstCache {
             ancestor_recompute_calls,
         });
         debug!(%path, node_id, "subtree installed");
+        Ok(())
+    }
+
+    /// CTXPACK-2602 L3d detach: delete a non-root subtree under a stable parent
+    /// row (typically a TU child under the file root) and recompute ancestor
+    /// hashes. Does **not** rewrite the file-root node via `install_subtree`.
+    ///
+    /// Churn is recorded as a surgical `install_subtree_count` sample so R1
+    /// after-state can pin upsert=0 / install≥1.
+    pub fn detach_subtree(&mut self, path: &str, node_id: u64) -> Result<()> {
+        let parent_node_id: Option<u64> = self
+            .conn
+            .query_row(
+                "SELECT parent_node_id FROM nodes INDEXED BY idx_nodes_path_node_id
+                 WHERE path = ?1 AND node_id = ?2",
+                params![path, node_id as i64],
+                |row| row.get::<_, Option<i64>>(0),
+            )
+            .optional()?
+            .flatten()
+            .map(|v| v as u64);
+
+        let Some(parent) = parent_node_id else {
+            anyhow::bail!(
+                "detach_subtree refuses file-root node_id {node_id} (path {path}); \
+                 use upsert_parse rather than whole-file root install"
+            );
+        };
+
+        let old_rows = self.subtree(path, node_id)?;
+        if old_rows.is_empty() {
+            anyhow::bail!("detach_subtree: node_id {node_id} missing from cache (path {path})");
+        }
+        let old_ids: HashSet<u64> = old_rows.iter().map(|n| n.node_id).collect();
+        let id_list = old_ids
+            .iter()
+            .map(|id| id.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            &format!("DELETE FROM redactions WHERE path = ?1 AND node_id IN ({id_list})"),
+            params![path],
+        )?;
+        tx.execute(
+            &format!(
+                "DELETE FROM edges WHERE path = ?1 AND (
+                    parent_id IN (SELECT id FROM nodes WHERE path = ?1 AND node_id IN ({id_list}))
+                 OR child_id  IN (SELECT id FROM nodes WHERE path = ?1 AND node_id IN ({id_list}))
+                )"
+            ),
+            params![path],
+        )?;
+        tx.execute(
+            &format!("DELETE FROM nodes WHERE path = ?1 AND node_id IN ({id_list})"),
+            params![path],
+        )?;
+
+        recompute_ancestor_hashes(&tx, path, parent)?;
+
+        let node_count: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM nodes WHERE path = ?1",
+            params![path],
+            |row| row.get(0),
+        )?;
+        tx.execute(
+            "UPDATE files SET node_count = ?1, updated_at = datetime('now') WHERE path = ?2",
+            params![node_count, path],
+        )?;
+        tx.commit()?;
+
+        record_install_subtree_churn(CacheWriteChurnSnapshot {
+            full_upsert_count: 0,
+            install_subtree_count: 1,
+            nodes_deleted: old_ids.len(),
+            nodes_inserted: 0,
+            string_built_in_deletes: 3,
+            count_star_calls: 1,
+            ancestor_recompute_calls: 1,
+        });
+        debug!(%path, node_id, "CTXPACK-2602 L3d subtree detached");
+        Ok(())
+    }
+
+    /// CTXPACK-2602 L3d attach: insert a new child subtree under an existing
+    /// parent (typically the file root) without rewriting that parent row.
+    ///
+    /// `subtree.id` must be fresh (not already present for `path`). Ordinal
+    /// places the new edge among siblings; assemble/merkle still order by
+    /// `node_id` / start_byte as elsewhere in CACHE-201.
+    pub fn attach_subtree(
+        &mut self,
+        path: &str,
+        parent_node_id: u64,
+        subtree: &AstNode,
+        ordinal: i64,
+        redactions: &[Redaction],
+    ) -> Result<()> {
+        for redaction in redactions {
+            if !redaction.mask.starts_with(MASK_PREFIX) {
+                anyhow::bail!(
+                    "refusing to attach a redaction whose token is not a {MASK_PREFIX} mask \
+                     (path {path}, span {}..{})",
+                    redaction.start_byte,
+                    redaction.end_byte
+                );
+            }
+        }
+
+        let parent_exists: bool = self
+            .conn
+            .query_row(
+                "SELECT 1 FROM nodes INDEXED BY idx_nodes_path_node_id
+                 WHERE path = ?1 AND node_id = ?2",
+                params![path, parent_node_id as i64],
+                |_| Ok(true),
+            )
+            .optional()?
+            .unwrap_or(false);
+        if !parent_exists {
+            anyhow::bail!("attach_subtree: parent node_id {parent_node_id} missing (path {path})");
+        }
+
+        let collision: bool = self
+            .conn
+            .query_row(
+                "SELECT 1 FROM nodes INDEXED BY idx_nodes_path_node_id
+                 WHERE path = ?1 AND node_id = ?2",
+                params![path, subtree.id as i64],
+                |_| Ok(true),
+            )
+            .optional()?
+            .unwrap_or(false);
+        if collision {
+            anyhow::bail!(
+                "attach_subtree: node_id {} already present (path {path})",
+                subtree.id
+            );
+        }
+
+        let tx = self.conn.transaction()?;
+        // Make room for the new sibling edge among later ordinals.
+        tx.execute(
+            r#"
+            UPDATE edges SET ordinal = ordinal + 1
+            WHERE path = ?1
+              AND edge_type = ?2
+              AND parent_id = (
+                  SELECT id FROM nodes INDEXED BY idx_nodes_path_node_id
+                  WHERE path = ?1 AND node_id = ?3
+              )
+              AND ordinal >= ?4
+            "#,
+            params![path, AsgEdgeType::AST_CHILD, parent_node_id as i64, ordinal],
+        )?;
+
+        let parent_surrogate: i64 = tx.query_row(
+            "SELECT id FROM nodes INDEXED BY idx_nodes_path_node_id
+             WHERE path = ?1 AND node_id = ?2",
+            params![path, parent_node_id as i64],
+            |row| row.get(0),
+        )?;
+
+        {
+            let mut insert_node_stmt = tx.prepare(
+                "INSERT INTO nodes (path, node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            )?;
+            let mut insert_edge_stmt = tx.prepare(
+                "INSERT INTO edges (path, parent_id, child_id, ordinal, edge_type)
+                 VALUES (?1, ?2, ?3, ?4, 'ast_child')",
+            )?;
+            insert_node(
+                &tx,
+                &mut insert_node_stmt,
+                &mut insert_edge_stmt,
+                path,
+                subtree,
+                Some(parent_node_id),
+                Some(parent_surrogate),
+                ordinal,
+            )?;
+        }
+
+        {
+            let mut insert_redaction_stmt = tx.prepare(
+                "INSERT INTO redactions (path, node_id, mask, kind, start_byte, end_byte)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            )?;
+            for redaction in redactions {
+                insert_redaction_stmt.execute(params![
+                    path,
+                    redaction.node_id.map(|id| id as i64),
+                    redaction.mask,
+                    redaction.kind,
+                    redaction.start_byte as i64,
+                    redaction.end_byte as i64,
+                ])?;
+            }
+        }
+
+        recompute_ancestor_hashes(&tx, path, parent_node_id)?;
+
+        let node_count: i64 = tx.query_row(
+            "SELECT COUNT(*) FROM nodes WHERE path = ?1",
+            params![path],
+            |row| row.get(0),
+        )?;
+        tx.execute(
+            "UPDATE files SET node_count = ?1, updated_at = datetime('now') WHERE path = ?2",
+            params![node_count, path],
+        )?;
+        tx.commit()?;
+
+        record_install_subtree_churn(CacheWriteChurnSnapshot {
+            full_upsert_count: 0,
+            install_subtree_count: 1,
+            nodes_deleted: 0,
+            nodes_inserted: count_ast_nodes(subtree),
+            string_built_in_deletes: 0,
+            count_star_calls: 1,
+            ancestor_recompute_calls: 1,
+        });
+        debug!(
+            %path,
+            parent_node_id,
+            node_id = subtree.id,
+            "CTXPACK-2602 L3d subtree attached"
+        );
         Ok(())
     }
 

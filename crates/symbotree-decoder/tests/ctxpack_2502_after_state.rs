@@ -281,7 +281,8 @@ fn ctxpack_2502_after_state_lca_cover_uses_one_install() {
     );
 }
 
-/// Illegal / root-parent batch: Replace+Inject at file scope still F2 upsert.
+/// Illegal / root-parent batch (historical 2502 F2 remainder): Replace+Inject
+/// at file scope. Closed by CTXPACK-2602 L3e/L3d — now surgical.
 #[test]
 fn ctxpack_2502_after_state_illegal_multi_intent_still_upsert() {
     let (path, source) = raw_sql_fixture();
@@ -307,7 +308,7 @@ fn ctxpack_2502_after_state_illegal_multi_intent_still_upsert() {
             operation: SurgeryOp::Inject {
                 replacement_kind: "risk_guard".into(),
             },
-            rationale: "inject risk_guard (root parent → F3/F2)".into(),
+            rationale: "inject risk_guard (CTXPACK-2602 L3d attach)".into(),
         },
     ];
     let request = DecodeRequest {
@@ -322,12 +323,13 @@ fn ctxpack_2502_after_state_illegal_multi_intent_still_upsert() {
     assert!(report.injected >= 1);
 
     let churn = take_last_cache_write_churn();
-    assert_eq!(churn.full_upsert_count, 1);
-    assert_eq!(churn.install_subtree_count, 0);
-    assert_eq!(churn.nodes_deleted, file_nodes_before);
+    // Was F2 upsert under 2502; CTXPACK-2602 L3e makes this surgical.
+    assert_eq!(churn.full_upsert_count, 0);
+    assert!(churn.install_subtree_count >= 2);
+    assert!(churn.nodes_deleted < file_nodes_before);
 }
 
-/// Root-level Excise still F2 (parent is translation unit) — documented remainder.
+/// Root-level Excise (historical 2502 F2/F3 remainder). Closed by CTXPACK-2602 L3d.
 #[test]
 fn ctxpack_2502_after_state_root_excise_still_upsert() {
     let (path, source) = raw_sql_fixture();
@@ -342,7 +344,7 @@ fn ctxpack_2502_after_state_root_excise_still_upsert() {
     let intent = SurgeryIntent {
         target_hash: target.hash.clone(),
         operation: SurgeryOp::Excise,
-        rationale: "root Excise remains F2/F3".into(),
+        rationale: "root Excise via CTXPACK-2602 L3d detach".into(),
     };
     let request = DecodeRequest {
         path: path.clone(),
@@ -355,9 +357,9 @@ fn ctxpack_2502_after_state_root_excise_still_upsert() {
     assert!(report.excised >= 1);
 
     let churn = take_last_cache_write_churn();
-    assert_eq!(churn.full_upsert_count, 1);
-    assert_eq!(churn.install_subtree_count, 0);
-    assert_eq!(churn.nodes_deleted, file_nodes_before);
+    assert_eq!(churn.full_upsert_count, 0);
+    assert!(churn.install_subtree_count >= 1);
+    assert!(churn.nodes_deleted < file_nodes_before);
 }
 
 /// DECODER-504 Stage-4 Deny pin must hold under the new planner.

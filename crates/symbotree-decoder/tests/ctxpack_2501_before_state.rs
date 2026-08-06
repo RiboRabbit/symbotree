@@ -97,7 +97,7 @@ fn ctxpack_2501_before_state_replace_still_surgical() {
     assert_eq!(churn.nodes_inserted, 42);
 }
 
-/// Multi-intent Replace+Inject: documented F2 whole-file upsert (planner gap).
+/// Multi-intent Replace+Inject: historical F2 at 2501; closed by CTXPACK-2602 L3e.
 #[test]
 fn ctxpack_2501_before_state_multi_intent_pays_full_upsert() {
     let (path, source) = raw_sql_fixture();
@@ -138,13 +138,12 @@ fn ctxpack_2501_before_state_multi_intent_pays_full_upsert() {
     assert!(report.injected >= 1);
 
     let churn = take_last_cache_write_churn();
-    assert_eq!(churn.full_upsert_count, 1);
-    assert_eq!(churn.install_subtree_count, 0);
-    assert_eq!(churn.nodes_deleted, file_nodes_before);
-    assert_eq!(churn.nodes_deleted, 197);
-    assert_eq!(churn.nodes_inserted, report.node_count_after);
+    // Historical 2501 before-state: upsert=1 deleted=197. CTXPACK-2602 → surgical.
+    assert_eq!(churn.full_upsert_count, 0);
+    assert!(churn.install_subtree_count >= 2);
+    assert!(churn.nodes_deleted < file_nodes_before);
 
-    eprintln!("CTXPACK-2501 before-state (multi-intent Replace+Inject):");
+    eprintln!("CTXPACK-2501/2602 multi-intent Replace+Inject (now L3e):");
     eprintln!(
         "  full_upsert={} install_subtree={} deleted={} inserted={}",
         churn.full_upsert_count,
@@ -154,7 +153,7 @@ fn ctxpack_2501_before_state_multi_intent_pays_full_upsert() {
     );
 }
 
-/// Single Inject: still F2 upsert (not in 2402 legal surface).
+/// Single Inject: historical F2 at 2501; closed by CTXPACK-2602 L3d attach.
 #[test]
 fn ctxpack_2501_before_state_single_inject_pays_full_upsert() {
     let (path, source) = raw_sql_fixture();
@@ -171,7 +170,7 @@ fn ctxpack_2501_before_state_single_inject_pays_full_upsert() {
         operation: SurgeryOp::Inject {
             replacement_kind: "risk_guard".into(),
         },
-        rationale: "CTXPACK-2501 single Inject before-state".into(),
+        rationale: "CTXPACK-2501 single Inject — closed by 2602 L3d".into(),
     };
     let request = DecodeRequest {
         path: path.clone(),
@@ -184,17 +183,17 @@ fn ctxpack_2501_before_state_single_inject_pays_full_upsert() {
     assert!(report.injected >= 1);
 
     let churn = take_last_cache_write_churn();
-    assert_eq!(churn.full_upsert_count, 1);
-    assert_eq!(churn.install_subtree_count, 0);
-    assert_eq!(churn.nodes_deleted, file_nodes_before);
+    assert_eq!(churn.full_upsert_count, 0);
+    assert!(churn.install_subtree_count >= 1);
+    assert!(churn.nodes_deleted < file_nodes_before);
 
     eprintln!(
-        "CTXPACK-2501 before-state (single Inject): upsert={} install={} deleted={}",
+        "CTXPACK-2501/2602 single Inject (now L3d): upsert={} install={} deleted={}",
         churn.full_upsert_count, churn.install_subtree_count, churn.nodes_deleted
     );
 }
 
-/// Single Excise: still F2 upsert (not in 2402 legal surface).
+/// Single Excise: historical F2 at 2501; closed by CTXPACK-2602 L3d detach.
 #[test]
 fn ctxpack_2501_before_state_single_excise_pays_full_upsert() {
     let (path, source) = raw_sql_fixture();
@@ -209,7 +208,7 @@ fn ctxpack_2501_before_state_single_excise_pays_full_upsert() {
     let intent = SurgeryIntent {
         target_hash: target.hash.clone(),
         operation: SurgeryOp::Excise,
-        rationale: "CTXPACK-2501 single Excise before-state".into(),
+        rationale: "CTXPACK-2501 single Excise — closed by 2602 L3d".into(),
     };
     let request = DecodeRequest {
         path: path.clone(),
@@ -222,12 +221,12 @@ fn ctxpack_2501_before_state_single_excise_pays_full_upsert() {
     assert!(report.excised >= 1);
 
     let churn = take_last_cache_write_churn();
-    assert_eq!(churn.full_upsert_count, 1);
-    assert_eq!(churn.install_subtree_count, 0);
-    assert_eq!(churn.nodes_deleted, file_nodes_before);
+    assert_eq!(churn.full_upsert_count, 0);
+    assert!(churn.install_subtree_count >= 1);
+    assert!(churn.nodes_deleted < file_nodes_before);
 
     eprintln!(
-        "CTXPACK-2501 before-state (single Excise): upsert={} install={} deleted={}",
+        "CTXPACK-2501/2602 single Excise (now L3d): upsert={} install={} deleted={}",
         churn.full_upsert_count, churn.install_subtree_count, churn.nodes_deleted
     );
 }

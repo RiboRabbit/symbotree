@@ -501,21 +501,22 @@ impl SurgeryWorkspace {
         if let Some(cache) = cache {
             let parsed = parse_source(&self.baseline.path, &modified, self.baseline.language)
                 .map_err(|err| SurgeryError::Reparse(err.to_string()))?;
-            // CTXPACK-2502: prefer surgical install_subtree when L3a/L3b/L3c
-            // hold; F1–F6 / install errors fall back to full upsert_parse
-            // (never abort an approved heal because surgical install refused).
+            // CTXPACK-2502/2602: prefer surgical install_subtree / L3d
+            // detach-attach when L3a–L3e hold; F1–F6 / install errors fall
+            // back to full upsert_parse (never abort an approved heal because
+            // surgical install refused).
             match commit_cache_surgical(cache, &self.baseline, &report, &parsed) {
                 Ok(()) => {
                     debug!(
                         path = %self.baseline.path,
-                        "CTXPACK-2502 surgical cache commit via install_subtree"
+                        "CTXPACK-2602 surgical cache commit via install_subtree / L3d"
                     );
                 }
                 Err(reason) => {
                     debug!(
                         path = %self.baseline.path,
                         %reason,
-                        "CTXPACK-2502 surgical cache commit refused; upsert_parse fallback"
+                        "CTXPACK-2602 surgical cache commit refused; upsert_parse fallback"
                     );
                     cache.upsert_parse(&parsed)?;
                 }
@@ -596,15 +597,18 @@ impl SurgicalCommitRefuse {
     }
 }
 
-/// CTXPACK-2502 install planner: prefer [`AstCache::install_subtree`] when
-/// L3a / L3b / L3c hold (extends CTXPACK-2401 L1–L6). Returns `Err` for F1–F6
-/// so [`SurgeryWorkspace::commit`] can fall back to full-file `upsert_parse`.
+/// CTXPACK-2502/2602 install planner: prefer [`AstCache::install_subtree`] /
+/// L3d detach-attach when L3a–L3e hold (extends CTXPACK-2401 L1–L6). Returns
+/// `Err` for F1–F6 so [`SurgeryWorkspace::commit`] can fall back to full-file
+/// `upsert_parse`.
 ///
 /// | Path | When |
 /// |------|------|
 /// | **L3a** | single-target Replace (CTXPACK-2402; must not regress) |
 /// | **L3b** | N× disjoint non-overlapping install roots, topo-ordered |
 /// | **L3c** | one LCA covers the batch when N× would ancestor-overlap |
+/// | **L3d** | root-child Excise detach / Inject attach (no file-root install) |
+/// | **L3e** | depth-1 sibling N× (disjoint TU-child roots; falls out of L3b) |
 /// | **F1–F6** | anything else — never abort an approved heal |
 fn commit_cache_surgical(
     cache: &mut AstCache,
@@ -648,8 +652,9 @@ fn commit_cache_surgical(
     }
 
     // Map each edit to its preferred install root (pin for Replace; parent for
-    // Excise/Inject). Remaining F2 surfaces: root-parent Excise/Inject (F3),
-    // unordered / non-coverable overlap, and ASG/redaction refuse (F4–F6).
+    // nested Excise/Inject; L3d child detach/attach when parent is file root).
+    // Remaining F2 surfaces: true non-containment overlap (R3), and
+    // ASG/redaction refuse (F4–F6). Whole-file root install stays F3' (not DoD).
     let mut preferred: Vec<InstallRoot> = Vec::with_capacity(paired.len());
     for (pin, edit) in &paired {
         preferred.push(preferred_install_root(cache, baseline, pin, edit)?);
@@ -658,10 +663,12 @@ fn commit_cache_surgical(
     // Coalesce identical install roots (e.g. two Excises under the same parent).
     let mut unique_roots: Vec<InstallRoot> = Vec::new();
     for root in preferred {
-        if !unique_roots
-            .iter()
-            .any(|r| r.node_id == root.node_id && r.start_byte == root.start_byte)
-        {
+        if !unique_roots.iter().any(|r| {
+            r.mode == root.mode
+                && r.node_id == root.node_id
+                && r.start_byte == root.start_byte
+                && r.end_byte == root.end_byte
+        }) {
             unique_roots.push(root);
         }
     }
@@ -676,54 +683,153 @@ fn commit_cache_surgical(
     let mut next_high_water = id_high_water;
     let mut prepared: Vec<PreparedInstall> = Vec::with_capacity(plan.len());
     for site in &plan {
-        let (new_start, new_end) = post_surgery_span(site.start_byte, site.end_byte, &report.edits)
-            .map_err(|d| SurgicalCommitRefuse::new("F2", d))?;
-        if new_end < new_start || new_end > report.modified_source.len() {
-            return Err(SurgicalCommitRefuse::new(
-                "F6",
-                format!("install span {new_start}..{new_end} out of bounds"),
-            ));
+        match site.mode {
+            InstallMode::Detach => {
+                // L3d Excise: delete the pinned TU child; no post-surgery lookup.
+                prepared.push(PreparedInstall {
+                    mode: InstallMode::Detach,
+                    node_id: site.node_id,
+                    parent_node_id: None,
+                    ordinal: 0,
+                    subtree: None,
+                    redactions: Vec::new(),
+                });
+            }
+            InstallMode::Attach => {
+                let (insert_at, content_end) =
+                    post_inject_content_span(site.start_byte, site.inject_len, &report.edits)
+                        .map_err(|d| SurgicalCommitRefuse::new("F2", d))?;
+                if content_end < insert_at || content_end > report.modified_source.len() {
+                    return Err(SurgicalCommitRefuse::new(
+                        "F6",
+                        format!("L3d attach span {insert_at}..{content_end} out of bounds"),
+                    ));
+                }
+                let Some(new_node) =
+                    find_root_child_in_inject_span(&parsed.root, insert_at, content_end)
+                else {
+                    return Err(SurgicalCommitRefuse::new(
+                        "F6",
+                        format!(
+                            "L3d attach: no TU child in inject span {insert_at}..{content_end}"
+                        ),
+                    ));
+                };
+                let file_root_id = cache
+                    .root_node_id(&baseline.path)
+                    .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?
+                    .ok_or_else(|| {
+                        SurgicalCommitRefuse::new("F1", "file root missing from cache")
+                    })?;
+                let ordinal = attach_ordinal_after_pin(cache, baseline, site.anchor_node_id)?;
+                let mut subtree = new_node.clone();
+                // Fresh ids for the entire attached child (no pre-existing row).
+                let attach_id = next_high_water.saturating_add(1);
+                remap_subtree_ids_for_install(&mut subtree, attach_id, attach_id);
+                next_high_water = max_subtree_id(&subtree).max(next_high_water);
+                let redactions = redactions_for_subtree_span(&parsed.redactions, &subtree);
+                prepared.push(PreparedInstall {
+                    mode: InstallMode::Attach,
+                    node_id: attach_id,
+                    parent_node_id: Some(file_root_id),
+                    ordinal,
+                    subtree: Some(subtree),
+                    redactions,
+                });
+            }
+            InstallMode::SubtreeReplace => {
+                let (new_start, new_end) =
+                    post_surgery_span(site.start_byte, site.end_byte, &report.edits)
+                        .map_err(|d| SurgicalCommitRefuse::new("F2", d))?;
+                if new_end < new_start || new_end > report.modified_source.len() {
+                    return Err(SurgicalCommitRefuse::new(
+                        "F6",
+                        format!("install span {new_start}..{new_end} out of bounds"),
+                    ));
+                }
+                let Some(new_node) = find_node_by_exact_span(
+                    &parsed.root,
+                    new_start,
+                    new_end,
+                    Some(site.kind.as_str()),
+                )
+                .or_else(|| find_node_by_exact_span(&parsed.root, new_start, new_end, None)) else {
+                    return Err(SurgicalCommitRefuse::new(
+                        "F6",
+                        format!(
+                            "no post-surgery node at span {new_start}..{new_end} matching kind {}",
+                            site.kind
+                        ),
+                    ));
+                };
+                let mut subtree = new_node.clone();
+                remap_subtree_ids_for_install(&mut subtree, site.node_id, next_high_water);
+                next_high_water = max_subtree_id(&subtree).max(next_high_water);
+                let redactions = redactions_for_subtree_span(&parsed.redactions, &subtree);
+                prepared.push(PreparedInstall {
+                    mode: InstallMode::SubtreeReplace,
+                    node_id: site.node_id,
+                    parent_node_id: None,
+                    ordinal: 0,
+                    subtree: Some(subtree),
+                    redactions,
+                });
+            }
         }
-        let Some(new_node) =
-            find_node_by_exact_span(&parsed.root, new_start, new_end, Some(site.kind.as_str()))
-                .or_else(|| find_node_by_exact_span(&parsed.root, new_start, new_end, None))
-        else {
-            return Err(SurgicalCommitRefuse::new(
-                "F6",
-                format!(
-                    "no post-surgery node at span {new_start}..{new_end} matching kind {}",
-                    site.kind
-                ),
-            ));
-        };
-        let mut subtree = new_node.clone();
-        remap_subtree_ids_for_install(&mut subtree, site.node_id, next_high_water);
-        next_high_water = max_subtree_id(&subtree).max(next_high_water);
-        let redactions = redactions_for_subtree_span(&parsed.redactions, &subtree);
-        prepared.push(PreparedInstall {
-            node_id: site.node_id,
-            subtree,
-            redactions,
-        });
     }
 
     for prep in &prepared {
-        cache
-            .install_subtree(
-                &baseline.path,
-                prep.node_id,
-                &prep.subtree,
-                &prep.redactions,
-            )
-            .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?;
+        match prep.mode {
+            InstallMode::Detach => {
+                cache
+                    .detach_subtree(&baseline.path, prep.node_id)
+                    .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?;
+            }
+            InstallMode::Attach => {
+                let subtree = prep.subtree.as_ref().ok_or_else(|| {
+                    SurgicalCommitRefuse::new("F6", "L3d attach missing prepared subtree")
+                })?;
+                let parent = prep.parent_node_id.ok_or_else(|| {
+                    SurgicalCommitRefuse::new("F6", "L3d attach missing parent_node_id")
+                })?;
+                cache
+                    .attach_subtree(
+                        &baseline.path,
+                        parent,
+                        subtree,
+                        prep.ordinal,
+                        &prep.redactions,
+                    )
+                    .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?;
+            }
+            InstallMode::SubtreeReplace => {
+                let subtree = prep.subtree.as_ref().ok_or_else(|| {
+                    SurgicalCommitRefuse::new("F6", "install_subtree missing prepared subtree")
+                })?;
+                cache
+                    .install_subtree(&baseline.path, prep.node_id, subtree, &prep.redactions)
+                    .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?;
+            }
+        }
     }
 
-    // L6: install_subtree does not refresh files.source_hash.
+    // L6: surgical paths do not refresh files.source_hash.
     cache
         .update_source_hash(&baseline.path, &parsed.source_hash)
         .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?;
 
     Ok(())
+}
+
+/// How a planned install root is applied to CACHE-201.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum InstallMode {
+    /// L3a/L3b/L3c: [`AstCache::install_subtree`] at `node_id`.
+    SubtreeReplace,
+    /// L3d Excise: [`AstCache::detach_subtree`] of the pinned TU child.
+    Detach,
+    /// L3d Inject: [`AstCache::attach_subtree`] of the new TU sibling.
+    Attach,
 }
 
 /// One CACHE-201 install root chosen by the planner (pre-edit coordinates).
@@ -734,15 +840,24 @@ struct InstallRoot {
     start_byte: usize,
     end_byte: usize,
     depth: usize,
+    mode: InstallMode,
+    /// Inject content length (Attach only).
+    inject_len: usize,
+    /// Baseline pin node_id used to place Attach ordinal (Inject target).
+    anchor_node_id: u64,
 }
 
 struct PreparedInstall {
+    mode: InstallMode,
     node_id: u64,
-    subtree: AstNode,
+    parent_node_id: Option<u64>,
+    ordinal: i64,
+    subtree: Option<AstNode>,
     redactions: Vec<Redaction>,
 }
 
-/// Prefer install-at-pin for Replace; install-at-parent for Excise/Inject.
+/// Prefer install-at-pin for Replace; install-at-parent for nested Excise/Inject;
+/// L3d root-child detach/attach when the structural parent is the file root.
 fn preferred_install_root(
     cache: &AstCache,
     baseline: &VerifiedBaseline,
@@ -759,18 +874,49 @@ fn preferred_install_root(
                 start_byte: pin.subtree.start_byte,
                 end_byte: pin.subtree.end_byte,
                 depth,
+                mode: InstallMode::SubtreeReplace,
+                inject_len: 0,
+                anchor_node_id: pin.node_id,
             })
         }
         "excise" | "inject" => {
             // Excise/Inject change the parent's child list / span; installing at
             // the pin would miss the sibling insert (Inject) or leave a hole
-            // (Excise). Parent install is the ratified shape; root parent → F3.
+            // (Excise). Nested (non-root) parent → parent install_subtree.
+            // Root parent → L3d child detach/attach (never install file root).
             let Some(parent) = find_parent_node(baseline.root.as_ref(), pin.node_id) else {
                 return Err(SurgicalCommitRefuse::new(
                     "F3",
                     "excise/inject parent missing; upsert_parse required",
                 ));
             };
+            if parent.id == baseline.root.id {
+                // L3d: operate on the TU child under a stable root row.
+                if edit.operation == "excise" {
+                    return Ok(InstallRoot {
+                        node_id: pin.node_id,
+                        kind: pin.subtree.kind.clone(),
+                        start_byte: pin.subtree.start_byte,
+                        end_byte: pin.subtree.end_byte,
+                        depth,
+                        mode: InstallMode::Detach,
+                        inject_len: 0,
+                        anchor_node_id: pin.node_id,
+                    });
+                }
+                // Inject: zero-width baseline span at the insert point so L3e
+                // nest/overlap planning stays disjoint from sibling Replace roots.
+                return Ok(InstallRoot {
+                    node_id: pin.node_id,
+                    kind: "l3d_attach".into(),
+                    start_byte: edit.end_byte,
+                    end_byte: edit.end_byte,
+                    depth,
+                    mode: InstallMode::Attach,
+                    inject_len: edit.injected_len,
+                    anchor_node_id: pin.node_id,
+                });
+            }
             ensure_non_root_install(cache, &baseline.path, parent.id)?;
             let parent_depth = depth_of_id(baseline.root.as_ref(), parent.id).unwrap_or(0);
             Ok(InstallRoot {
@@ -779,6 +925,9 @@ fn preferred_install_root(
                 start_byte: parent.start_byte,
                 end_byte: parent.end_byte,
                 depth: parent_depth,
+                mode: InstallMode::SubtreeReplace,
+                inject_len: 0,
+                anchor_node_id: pin.node_id,
             })
         }
         other => Err(SurgicalCommitRefuse::new(
@@ -811,7 +960,7 @@ fn ensure_non_root_install(
     Ok(())
 }
 
-/// L3b when roots are pairwise disjoint; L3c LCA cover when they nest; else F2.
+/// L3b / L3e when roots are pairwise disjoint; L3c LCA cover when they nest; else F2.
 fn plan_surgical_installs(
     cache: &AstCache,
     baseline: &VerifiedBaseline,
@@ -855,8 +1004,8 @@ fn plan_surgical_installs(
     }
 
     if !any_nest {
-        // L3a (N=1) / L3b (N× disjoint): topo order = deeper first, then
-        // later start_byte first (mirrors surgery high-to-low apply order).
+        // L3a (N=1) / L3b / L3e (N× disjoint depth-1): topo order = deeper first,
+        // then later start_byte first (mirrors surgery high-to-low apply order).
         let mut ordered = roots.to_vec();
         ordered.sort_by(|a, b| {
             b.depth
@@ -868,6 +1017,17 @@ fn plan_surgical_installs(
     }
 
     // L3c: one LCA whose baseline span covers every install root.
+    // Detach/Attach sites must not be folded into a file-root LCA install —
+    // that would reintroduce F3' whole-file root rewrite.
+    if roots
+        .iter()
+        .any(|r| matches!(r.mode, InstallMode::Detach | InstallMode::Attach))
+    {
+        return Err(SurgicalCommitRefuse::new(
+            "F2",
+            "nested L3d roots without disjoint cover; upsert_parse required",
+        ));
+    }
     let cover_start = roots.iter().map(|r| r.start_byte).min().unwrap_or(0);
     let cover_end = roots.iter().map(|r| r.end_byte).max().unwrap_or(0);
     let lca = deepest_covering_node(baseline.root.as_ref(), cover_start, cover_end);
@@ -879,6 +1039,9 @@ fn plan_surgical_installs(
         start_byte: lca.start_byte,
         end_byte: lca.end_byte,
         depth: lca_depth,
+        mode: InstallMode::SubtreeReplace,
+        inject_len: 0,
+        anchor_node_id: lca.id,
     }])
 }
 
@@ -958,6 +1121,98 @@ fn offset_saturating(value: usize, delta: isize) -> usize {
     } else {
         value.saturating_sub((-delta) as usize)
     }
+}
+
+/// Map a baseline Inject insert point through prior edits to the post-surgery
+/// content span occupied by the injected bytes.
+fn post_inject_content_span(
+    baseline_insert_at: usize,
+    inject_len: usize,
+    edits: &[SurgeryEdit],
+) -> Result<(usize, usize), String> {
+    let mut at = baseline_insert_at;
+    let mut ordered: Vec<&SurgeryEdit> = edits.iter().collect();
+    ordered.sort_by(|a, b| {
+        a.start_byte
+            .cmp(&b.start_byte)
+            .then(a.end_byte.cmp(&b.end_byte))
+    });
+    for edit in ordered {
+        if edit.operation == "inject" {
+            // An inject at/before this point that is not *this* inject shifts us.
+            if edit.end_byte < baseline_insert_at
+                || (edit.end_byte == baseline_insert_at && edit.injected_len != inject_len)
+            {
+                at = offset_saturating(at, edit_delta(edit));
+            } else if edit.end_byte == baseline_insert_at && edit.injected_len == inject_len {
+                // This inject — content starts at the (already shifted) point.
+                break;
+            }
+            continue;
+        }
+        if edit.end_byte <= baseline_insert_at {
+            at = offset_saturating(at, edit_delta(edit));
+        } else if edit.start_byte < baseline_insert_at {
+            return Err(format!(
+                "edit {}..{} partially overlaps inject point {}",
+                edit.start_byte, edit.end_byte, baseline_insert_at
+            ));
+        }
+    }
+    Ok((at, at.saturating_add(inject_len)))
+}
+
+/// Find a direct child of the translation-unit root that lies inside the
+/// post-surgery inject content span (L3d attach).
+fn find_root_child_in_inject_span(
+    root: &AstNode,
+    insert_at: usize,
+    content_end: usize,
+) -> Option<&AstNode> {
+    root.children
+        .iter()
+        .find(|child| {
+            child.start_byte >= insert_at
+                && child.start_byte < content_end
+                && child.end_byte <= content_end
+        })
+        .or_else(|| {
+            // Leading whitespace/newline in the inject fragment may push the
+            // named child past insert_at while still ending within content_end.
+            root.children.iter().find(|child| {
+                child.start_byte >= insert_at
+                    && child.start_byte < content_end
+                    && child.end_byte <= content_end.saturating_add(1)
+            })
+        })
+        .or_else(|| {
+            root.children
+                .iter()
+                .find(|child| child.start_byte >= insert_at && child.start_byte < content_end)
+        })
+}
+
+/// Place a new attached sibling just after the Inject target's edge ordinal.
+fn attach_ordinal_after_pin(
+    cache: &AstCache,
+    baseline: &VerifiedBaseline,
+    anchor_node_id: u64,
+) -> Result<i64, SurgicalCommitRefuse> {
+    let edges = cache
+        .edges(&baseline.path)
+        .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?;
+    let Some(parent) = find_parent_node(baseline.root.as_ref(), anchor_node_id) else {
+        return Err(SurgicalCommitRefuse::new(
+            "F3",
+            "L3d attach anchor parent missing",
+        ));
+    };
+    let anchor_ordinal = edges
+        .iter()
+        .find(|(p, c, _)| *p == parent.id && *c == anchor_node_id)
+        .map(|(_, _, ord)| *ord)
+        .unwrap_or(0);
+    Ok(anchor_ordinal.saturating_add(1))
 }
 
 fn find_parent_node(root: &AstNode, child_id: u64) -> Option<&AstNode> {

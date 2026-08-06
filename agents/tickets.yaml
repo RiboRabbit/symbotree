@@ -4401,20 +4401,27 @@ phases:
         title: Implement root-child L3d/L3e surgical install
         epic: CTXPACK-2600
         priority: 117
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-2600-root-child-surgical-install.md,
             docs/project-files/08-ctxpack/CTXPACK-2602-root-child-impl.md,
+            crates/symbotree-cache/src/lib.rs,
             crates/symbotree-decoder/src/rollback.rs,
             crates/symbotree-decoder/tests/ctxpack_2602_after_state.rs,
+            crates/symbotree-decoder/tests/ctxpack_2601_before_state.rs,
+            crates/symbotree-decoder/tests/ctxpack_2502_after_state.rs,
+            crates/symbotree-decoder/tests/ctxpack_2501_before_state.rs,
             python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
             agents/tickets.yaml,
           ]
         notes: >
-          Pending. Implement L3d root-child Excise/Inject detach/attach and L3e
-          depth-1 sibling N×; keep F1–F6 upsert; do not ratify whole-file root
-          install as DoD. Harden ctxpack_2602_ok; leave 2603 soft.
+          Implemented. L3d detach/attach + L3e depth-1 sibling N× behind
+          commit_cache_surgical. R1 root Excise install=1 upsert=0 deleted=29;
+          R2 Replace+Inject install=2 upsert=0 deleted=56 inserted=76.
+          L3a/L3b/L3c/Stage-4 unchanged. R3 stays F2 upsert refuse.
+          LangGraph harden ctxpack_2602_ok; leave 2603 soft.
+          next_open(24) → CTXPACK-2603. No MCP/allowlist/pack_context/IN-COUNT.
         depends_on: [CTXPACK-2601]
       - id: CTXPACK-2603
         title: Root-child install freeze proof + LangGraph closeout

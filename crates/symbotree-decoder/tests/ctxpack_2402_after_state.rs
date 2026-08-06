@@ -197,11 +197,11 @@ fn ctxpack_2402_after_state_multi_intent_falls_back_to_upsert() {
     assert!(report.injected >= 1);
 
     let churn = take_last_cache_write_churn();
-    // Documented policy: multi-intent → one upsert fallback (not N× install).
-    assert_eq!(churn.full_upsert_count, 1);
-    assert_eq!(churn.install_subtree_count, 0);
-    assert_eq!(churn.nodes_deleted, file_nodes_before);
-    assert_eq!(churn.nodes_inserted, report.node_count_after);
+    // Historical 2402 policy: multi-intent → one upsert. CTXPACK-2602 L3e
+    // closes Replace+Inject TU siblings surgically.
+    assert_eq!(churn.full_upsert_count, 0);
+    assert!(churn.install_subtree_count >= 2);
+    assert!(churn.nodes_deleted < file_nodes_before);
 }
 
 /// DECODER-504 Stage-4 Deny still leaves cache untouched (no heal-commit write).
