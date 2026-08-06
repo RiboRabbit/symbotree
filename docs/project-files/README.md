@@ -131,7 +131,7 @@ artifacts; they are grouped here by role and epic ID.
 | `CTXPACK-2303-dense-pagerank-freeze-proof.md` | `CTXPACK-2303` | Freeze / ratchet proof + LangGraph closeout — **implemented** (bit-identical dense baseline ratified) |
 | `CTXPACK-2400-surgical-heal-cache-install.md` | `CTXPACK-2400` | Surgical heal-path cache install (`upsert_parse` → `install_subtree`) — **open** (phase 22) |
 | `CTXPACK-2401-heal-loop-architecture.md` | `CTXPACK-2401` | Heal-loop architecture + before-state counters — **implemented** |
-| `CTXPACK-2402-surgical-commit-impl.md` | `CTXPACK-2402` | Implement surgical cache commit — **pending** |
+| `CTXPACK-2402-surgical-commit-impl.md` | `CTXPACK-2402` | Implement surgical cache commit — **implemented** |
 | `CTXPACK-2403-surgical-commit-freeze.md` | `CTXPACK-2403` | Fidelity / merkle / rollback / MVCC freeze + close — **pending** |
 
 ## 09 — Ephemeral private-plane MCP sessions (TINF)

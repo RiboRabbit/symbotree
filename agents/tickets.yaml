@@ -4202,18 +4202,29 @@ phases:
         title: Implement surgical cache commit
         epic: CTXPACK-2400
         priority: 111
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-2400-surgical-heal-cache-install.md,
             docs/project-files/08-ctxpack/CTXPACK-2402-surgical-commit-impl.md,
             crates/symbotree-decoder/src/rollback.rs,
             crates/symbotree-cache/src/lib.rs,
+            crates/symbotree-decoder/tests/ctxpack_2402_after_state.rs,
+            crates/symbotree-decoder/tests/ctxpack_2401_before_state.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          Pending. Prefer install_subtree / targeted refresh on approved commit
-          per 2401 legality matrix; keep public APIs stable; preserve 2103
-          prepare hoist + DECODER-504 rollback; no MCP/allowlist.
+          Implemented. SurgeryWorkspace::commit prefers install_subtree for
+          single-target Replace (L1–L6) with files.source_hash refresh (L6);
+          F1–F6 / install errors fall back to upsert_parse. After-state on
+          raw_sql Replace: install_subtree=1, full_upsert=0, deleted=56
+          (was 197), inserted=42. Multi-intent documents upsert fallback.
+          Stage-4 Deny still cache_untouched. IN-list/COUNT(*) unhardened.
+          LangGraph heal_path_surgery_install hard for 2402; 2403 soft.
+          next_open(22) → CTXPACK-2403. No MCP/allowlist/pack_context.
         depends_on: [CTXPACK-2401]
       - id: CTXPACK-2403
         title: Surgical heal-path freeze proof + LangGraph closeout
