@@ -110,7 +110,7 @@ Measured by `crates/symbotree-decoder/tests/ctxpack_2401_before_state.rs` via
 
 ---
 
-## 3. Freeze equality contract (draft → ratify in CTXPACK-2403)
+## 3. Freeze equality contract (**ratified** in CTXPACK-2403)
 
 ### Pins (must stay green under surgical commit)
 

@@ -1,7 +1,7 @@
 # CTXPACK-2400 | Surgical heal-path cache install (`upsert_parse` → `install_subtree`)
 
 **Type:** Epic (post–CTXPACK-2300; phase 22)
-**Status:** Open (CTXPACK-2401/2402 Implemented; 2403 Pending)
+**Status:** Complete
 **Owner role:** Principal Architect
 **Depends on:** CTXPACK-2300 Complete, CTXPACK-2103 ancestor prepare hoist, DECODER-501..504, CACHE-201 / CACHE-204 MVCC `install_subtree`
 **Outcomes:** Successful decoder / heal commits update CACHE-201 surgically for local AST edits; prepare-hoist gains are preserved; fidelity, merkle, DECODER-504 rollback, and MVCC CAS stay proven.
@@ -47,7 +47,7 @@ rematerialization when required, install contract gaps such as
 |----|-------|----------|--------|--------|
 | **CTXPACK-2401** | Heal-loop architecture + before-state counters | 110 | **Implemented** | Map commit vs install; measure counters; legality matrix; freeze draft; **no rewrite** |
 | **CTXPACK-2402** | Implement surgical cache commit | 111 | **Implemented** | Prefer `install_subtree` / targeted refresh behind same public APIs |
-| **CTXPACK-2403** | Fidelity / merkle / rollback / MVCC freeze + close | 112 | Pending | Prove suites; hard LangGraph; `next_open(22)` → None |
+| **CTXPACK-2403** | Fidelity / merkle / rollback / MVCC freeze + close | 112 | **Implemented** | Prove suites; hard LangGraph; `next_open(22)` → None |
 
 ### Dependencies
 
@@ -104,3 +104,14 @@ Wall-clock is supporting evidence only.
 5. Honesty gate: do not claim surgical install without 2403 fidelity + merkle +
    rollback + MVCC proofs.
 6. LangGraph chunk `heal_path_surgery_install`: 2401 hard once landed; 2402/2403 soft until they land; 2403 flips all hard.
+
+---
+
+## 6. Epic closeout (CTXPACK-2403)
+
+- Freeze suites green under surgical commit; after-state counters held
+  (install=1, upsert=0, deleted=56, inserted=42 on raw_sql Replace).
+- `heal_path_surgery_install` requires 2401+2402+freeze; `ctxpack_2403_ok`.
+- Catalog phase 22 `next_open` → **None**.
+- Parked (not opened): Excise/Inject/LCA planner; IN/`COUNT` hardening;
+  CTXPACK-2500.

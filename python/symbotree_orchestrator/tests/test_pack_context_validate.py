@@ -228,11 +228,13 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_2401_present"] is True
     assert result["required"]["ctxpack_2401_implemented"] is True
     assert result["required"]["ctxpack_2402_present"] is True
+    assert result["required"]["ctxpack_2402_implemented"] is True
     assert result["required"]["ctxpack_2403_present"] is True
+    assert result["required"]["ctxpack_2403_implemented"] is True
     assert result["epic"] == "CTXPACK-2400"
-    assert result["closed_epic"] == "CTXPACK-2300"
-    assert result["next_open"] == "CTXPACK-2403"
-    assert result["epic_complete"] is False
+    assert result["closed_epic"] == "CTXPACK-2400"
+    assert result["next_open"] is None
+    assert result["epic_complete"] is True
 
 
 def test_pack_path_dense_pagerank_phase_c_freeze_landed():
@@ -258,8 +260,8 @@ def test_pack_path_dense_pagerank_phase_c_freeze_landed():
     assert result["ctxpack_2303_ok"] is True
 
 
-def test_heal_path_surgery_install_2402_landed():
-    """CTXPACK-2402 landed: surgical commit hard; 2403 soft."""
+def test_heal_path_surgery_install_2403_landed():
+    """CTXPACK-2403 landed: design + surgical commit + freeze hold all hard."""
     root = repo_root_from(Path(__file__))
     result = check_heal_path_surgery_install(root)
     assert result["ok"] is True, result.get("missing")
@@ -270,23 +272,20 @@ def test_heal_path_surgery_install_2402_landed():
     assert result["required"]["commit_still_upserts_until_2402"] is True
     assert result["required"]["design_spike_landed"] is True
     assert result["required"]["surgical_commit_implemented"] is True
-    assert result["required"]["freeze_suite_surgery_hold"] is False
+    assert result["required"]["freeze_suite_surgery_hold"] is True
     assert result["status_2401"] == "implemented"
     assert result["status_2402"] == "implemented"
-    assert result["status_2403"] == "pending"
-    assert "surgical_commit_implemented" not in result["soft"]
-    assert "freeze_suite_surgery_hold" in result["soft"]
-    assert "design_spike_landed" not in result["soft"]
+    assert result["status_2403"] == "implemented"
+    assert result["soft"] == []
     assert result["ctxpack_2401_ok"] is True
     assert result["ctxpack_2402_ok"] is True
-    assert result["ctxpack_2403_ok"] is False
+    assert result["ctxpack_2403_ok"] is True
 
 
-def test_heal_path_surgery_install_2401_landed():
-    """CTXPACK-2401 landed: architecture + before-state hard; 2402/2403 soft.
+def test_heal_path_surgery_install_2402_landed():
+    """CTXPACK-2402 artifacts remain; superseded once 2403 lands.
 
-    Superseded expectations once 2402 is implemented — kept as a regression
-    that 2401 artifacts remain readable; prefer test_heal_path_surgery_install_2402_landed.
+    Prefer test_heal_path_surgery_install_2403_landed for closeout.
     """
     root = repo_root_from(Path(__file__))
     result = check_heal_path_surgery_install(root)
@@ -297,7 +296,37 @@ def test_heal_path_surgery_install_2401_landed():
     assert result["required"]["install_subtree_primitive_present"] is True
     assert result["required"]["commit_still_upserts_until_2402"] is True
     assert result["required"]["design_spike_landed"] is True
-    # After 2402 lands, surgical_commit_implemented flips hard.
+    assert result["required"]["surgical_commit_implemented"] is True
+    assert result["status_2401"] == "implemented"
+    assert result["status_2402"] == "implemented"
+    if result["status_2403"] == "implemented":
+        assert result["required"]["freeze_suite_surgery_hold"] is True
+        assert result["ctxpack_2403_ok"] is True
+        assert result["soft"] == []
+    else:
+        assert result["required"]["freeze_suite_surgery_hold"] is False
+        assert "freeze_suite_surgery_hold" in result["soft"]
+        assert result["ctxpack_2403_ok"] is False
+    assert "surgical_commit_implemented" not in result["soft"]
+    assert "design_spike_landed" not in result["soft"]
+    assert result["ctxpack_2401_ok"] is True
+    assert result["ctxpack_2402_ok"] is True
+
+
+def test_heal_path_surgery_install_2401_landed():
+    """CTXPACK-2401 artifacts remain readable after later tickets land.
+
+    Prefer test_heal_path_surgery_install_2403_landed for closeout.
+    """
+    root = repo_root_from(Path(__file__))
+    result = check_heal_path_surgery_install(root)
+    assert result["ok"] is True, result.get("missing")
+    assert result["required"]["epic_doc_present"] is True
+    assert result["required"]["ticket_docs_present"] is True
+    assert result["required"]["phase22_catalog_present"] is True
+    assert result["required"]["install_subtree_primitive_present"] is True
+    assert result["required"]["commit_still_upserts_until_2402"] is True
+    assert result["required"]["design_spike_landed"] is True
     assert result["status_2401"] == "implemented"
     if result["status_2402"] == "implemented":
         assert result["required"]["surgical_commit_implemented"] is True
@@ -307,12 +336,16 @@ def test_heal_path_surgery_install_2401_landed():
         assert result["required"]["surgical_commit_implemented"] is False
         assert result["ctxpack_2402_ok"] is False
         assert "surgical_commit_implemented" in result["soft"]
-    assert result["required"]["freeze_suite_surgery_hold"] is False
-    assert result["status_2403"] == "pending"
-    assert "freeze_suite_surgery_hold" in result["soft"]
+    if result["status_2403"] == "implemented":
+        assert result["required"]["freeze_suite_surgery_hold"] is True
+        assert result["ctxpack_2403_ok"] is True
+        assert "freeze_suite_surgery_hold" not in result["soft"]
+    else:
+        assert result["required"]["freeze_suite_surgery_hold"] is False
+        assert "freeze_suite_surgery_hold" in result["soft"]
+        assert result["ctxpack_2403_ok"] is False
     assert "design_spike_landed" not in result["soft"]
     assert result["ctxpack_2401_ok"] is True
-    assert result["ctxpack_2403_ok"] is False
 
 
 def test_verify_pack_context_ok():
@@ -354,9 +387,9 @@ def test_verify_pack_context_ok():
     assert result["widens_public_cloud_run"] is False
     assert result["requires_live_daemon"] is False
     assert result["catalog_epic"] == "CTXPACK-2400"
-    assert result["catalog_closed_epic"] == "CTXPACK-2300"
-    assert result["catalog_epic_complete"] is False
-    assert result["catalog_next_open"] == "CTXPACK-2403"
+    assert result["catalog_closed_epic"] == "CTXPACK-2400"
+    assert result["catalog_epic_complete"] is True
+    assert result["catalog_next_open"] is None
     assert result["ctxpack_2102_ok"] is True
     assert result["ctxpack_2103_ok"] is True
     assert result["pack_path_graph_fuse_ok"] is True
@@ -370,7 +403,7 @@ def test_verify_pack_context_ok():
     assert result["heal_path_surgery_install_ok"] is True
     assert result["ctxpack_2401_ok"] is True
     assert result["ctxpack_2402_ok"] is True
-    assert result["ctxpack_2403_ok"] is False
+    assert result["ctxpack_2403_ok"] is True
 
 
 def test_threshold_floor_contract_is_present_and_sized_by_measurement():
