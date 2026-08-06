@@ -166,6 +166,16 @@ else
   ok "no plaintext secret assignments"
 fi
 
+# Prefer dedicated runbook validator when present (TINF-3204).
+if [[ -x scripts/validate_sticky_host_runbook.sh ]]; then
+  note "delegate to validate_sticky_host_runbook.sh"
+  if bash scripts/validate_sticky_host_runbook.sh; then
+    ok "TINF-3204 runbook validate OK"
+  else
+    bad "TINF-3204 runbook validate failed"
+  fi
+fi
+
 if [[ "${fail}" -ne 0 ]]; then
   echo "TINF-3203 validation FAILED" >&2
   exit 1

@@ -1,7 +1,7 @@
 # TINF-3200 | Warm sticky private-plane host (git-fetch refresh)
 
 **Type:** Epic  
-**Status:** Proposed (TINF-3201 ADR + TINF-3202 bootstrap + TINF-3203 refresh Implemented — Option A GCE sticky host)  
+**Status:** Proposed (TINF-3201 ADR + TINF-3202 bootstrap + TINF-3203 refresh + TINF-3204 runbook Implemented — Option A GCE sticky host; epic gate TINF-3205 pending)  
 **Depends on:** TINF-2500/2501 (ephemeral `n1.yml`), TINF-3100 (live bpftime on tinf), SELFOPT-1701/1702 (private plane + source mount), CLOUD-1607 (FS identity — complementary)  
 **Owner role:** Principal Architect  
 **Plane:** **private only** (`symbotree-private-plane` / Tailscale). Never public Cloud Run.
@@ -100,8 +100,8 @@ Sources: `TINF-2500-ephemeral-private-plane-mcp-sessions.md`,
 | **TINF-3201** | ADR: sticky host topology | 130 | **Implemented** — Option A GCE VM; keep n1 as cold fallback |
 | **TINF-3202** | One-time host bootstrap | 131 | **Implemented** — idempotent image/first-boot: Rust, bpftime, checkout, systemd unit |
 | **TINF-3203** | Refresh script (git fetch + incremental build + restart) | 132 | **Implemented** — `scripts/refresh_private_plane_host.sh`; evidence JSON with before/after SHA + wall-time vs cold n1 |
-| **TINF-3204** | Operator runbook + stable MCP URL | 133 | Docs under `09-tinf/`; Cursor attach without daily Tailscale re-identity when possible |
-| **TINF-3205** | Catalog / validate gate + n1 escape hatch | 134 | Tickets implemented; n1 still documented; structural/LangGraph checks; epic Complete |
+| **TINF-3204** | Operator runbook + stable MCP URL | 133 | **Implemented** — runbook + MagicDNS / Cursor snippet (secret names only); honesty-attested URL stability |
+| **TINF-3205** | Catalog / validate gate + n1 escape hatch | 134 | Pending — tickets implemented; n1 still documented; structural/LangGraph checks; epic Complete |
 
 ### Dependencies
 
@@ -163,13 +163,16 @@ bash scripts/refresh_private_plane_host.sh \
   path) vs `refresh_minutes`; `before_sha` / `after_sha`;
   `bpftime_rebuilt=false` on normal main merge; `daemon_restarted=true`.
 
-### TINF-3204 — Runbook + URL stability
+### TINF-3204 — Runbook + URL stability — **Implemented**
 
 - Operator steps: first boot, refresh, rollback ref, when to fall back to n1.  
-- Prefer stable Tailscale hostname / MagicDNS over raw ephemeral IP.  
-- Cursor MCP snippet (remote bridge URL) documented with secret names only.
+- Prefer stable Tailscale hostname / MagicDNS (`SYMBOTREE_TS_HOSTNAME` /
+  `symbotree-sticky`, port **8741**) over raw ephemeral IP.  
+- Cursor MCP snippet + committed example (secret **names** only).  
+- Live MagicDNS measurement honesty-attested when no sticky host in-session.  
+- Structural CI: `scripts/validate_sticky_host_runbook.sh`.
 
-### TINF-3205 — Gate
+### TINF-3205 — Gate — **Pending**
 
 - Catalog tickets implemented; epic Complete.  
 - Validate script or LangGraph node: refresh script exists, ADR present, n1
@@ -207,7 +210,8 @@ bash scripts/refresh_private_plane_host.sh \
    — do **not** dispatch full n1 solely for a main merge.  
 2. Use agent-local MCP for closed-loop / pack when probes are not required.  
 3. Reserve full n1 for cold start, bpftime bootstrap changes, or dead sticky host.  
-4. MagicDNS / Cursor attach runbook lands in TINF-3204.
+4. MagicDNS / Cursor attach: see `TINF-3204-sticky-host-runbook.md`
+   (`http://symbotree-sticky.<tailnet>.ts.net:8741` + Bearer from `rpc.token`).
 
 ---
 
