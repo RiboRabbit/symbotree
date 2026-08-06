@@ -1562,9 +1562,7 @@ impl AstCache {
             .optional()?
             .unwrap_or(false);
         if !parent_exists {
-            anyhow::bail!(
-                "attach_subtree: parent node_id {parent_node_id} missing (path {path})"
-            );
+            anyhow::bail!("attach_subtree: parent node_id {parent_node_id} missing (path {path})");
         }
 
         let collision: bool = self

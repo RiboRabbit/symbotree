@@ -1169,25 +1169,27 @@ fn find_root_child_in_inject_span(
     insert_at: usize,
     content_end: usize,
 ) -> Option<&AstNode> {
-    root.children.iter().find(|child| {
-        child.start_byte >= insert_at
-            && child.start_byte < content_end
-            && child.end_byte <= content_end
-    })
-    .or_else(|| {
-        // Leading whitespace/newline in the inject fragment may push the
-        // named child past insert_at while still ending within content_end.
-        root.children.iter().find(|child| {
+    root.children
+        .iter()
+        .find(|child| {
             child.start_byte >= insert_at
                 && child.start_byte < content_end
-                && child.end_byte <= content_end.saturating_add(1)
+                && child.end_byte <= content_end
         })
-    })
-    .or_else(|| {
-        root.children
-            .iter()
-            .find(|child| child.start_byte >= insert_at && child.start_byte < content_end)
-    })
+        .or_else(|| {
+            // Leading whitespace/newline in the inject fragment may push the
+            // named child past insert_at while still ending within content_end.
+            root.children.iter().find(|child| {
+                child.start_byte >= insert_at
+                    && child.start_byte < content_end
+                    && child.end_byte <= content_end.saturating_add(1)
+            })
+        })
+        .or_else(|| {
+            root.children
+                .iter()
+                .find(|child| child.start_byte >= insert_at && child.start_byte < content_end)
+        })
 }
 
 /// Place a new attached sibling just after the Inject target's edge ordinal.
