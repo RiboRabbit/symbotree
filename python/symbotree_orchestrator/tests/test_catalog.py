@@ -187,7 +187,8 @@ def test_catalog_loads_phases():
     assert catalog.next_open(25).id == "PLATOPT-3205"
     assert catalog.next_open().id == "PLATOPT-3205"
     # Phase 26 / TINF-3200 warm sticky host — 3201 ADR + 3202 bootstrap +
-    # 3203 refresh done; does not steal global next_open (Phase 25 PLATOPT-3205).
+    # 3203 refresh + 3204 runbook done; does not steal global next_open
+    # (Phase 25 PLATOPT-3205). Epic gate TINF-3205 remains pending.
     assert catalog.get("TINF-3201") is not None
     assert catalog.get("TINF-3201").status == "implemented"
     assert catalog.get("TINF-3201").epic == "TINF-3200"
@@ -196,9 +197,10 @@ def test_catalog_loads_phases():
     assert catalog.get("TINF-3202").is_done is True
     assert catalog.get("TINF-3203").status == "implemented"
     assert catalog.get("TINF-3203").is_done is True
-    assert catalog.get("TINF-3204").status == "pending"
+    assert catalog.get("TINF-3204").status == "implemented"
+    assert catalog.get("TINF-3204").is_done is True
     assert catalog.get("TINF-3205").status == "pending"
-    assert catalog.next_open(26).id == "TINF-3204"
+    assert catalog.next_open(26).id == "TINF-3205"
     assert catalog.next_open().id == "PLATOPT-3205"
     assert catalog.get("CTXPACK-2301") is not None
     assert catalog.get("CTXPACK-2301").status == "implemented"

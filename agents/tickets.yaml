@@ -4654,14 +4654,25 @@ phases:
         title: Operator runbook + stable MCP URL
         epic: TINF-3200
         priority: 133
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/09-tinf/TINF-3204-sticky-host-runbook.md,
+            docs/project-files/09-tinf/cursor-mcp-sticky-private-plane.json.example,
+            scripts/validate_sticky_host_runbook.sh,
             agents/tickets.yaml,
           ]
         notes: >
-          Proposed. Runbook + Tailscale hostname stability for Cursor attach.
+          Implemented TINF-3204. Operator runbook: first boot (3202), everyday
+          refresh (3203), rollback --ref, n1 fallback, sticky vs agent-local vs
+          n1 matrix. Stable MCP URL prefers MagicDNS hostname
+          (SYMBOTREE_TS_HOSTNAME / symbotree-sticky) + port 8741 over raw
+          Tailscale IP; Cursor snippet + example with secret names only
+          (rpc.token / SYMBOTREE_SM_RPC_TOKEN_SECRET). Live MagicDNS
+          honesty-attested (no sticky host in this session). Structural
+          validate_sticky_host_runbook.sh. n1 retained; public edge unchanged;
+          3202/3203 not rewritten. next_open(26) → TINF-3205. Global next_open
+          stays Phase 25 (PLATOPT-3205). TINF-3205 left pending.
         depends_on: [TINF-3203]
       - id: TINF-3205
         title: Catalog / validate gate + n1 escape hatch
