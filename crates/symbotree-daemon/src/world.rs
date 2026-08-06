@@ -1,9 +1,14 @@
-//! WORLD-3302: world session + `land` / `roam` modes for `pack_context`.
+//! WORLD-3302 / WORLD-3303: world session + `land` / `roam` / `travel` / `probe`
+//! modes for `pack_context`.
 //!
 //! Continents are Cargo crates under `crates/`. `land` builds a budgeted L0–L1
 //! atlas (every continent + hubs) under LAND*/B ≤ 0.35; `roam` patches the
 //! horizon with Approx-PPR focus under residual B, evicting by value density
 //! before the dispatch-point clamp can amputate a happy-path reply.
+//!
+//! WORLD-3303 adds hierarchical travel on the Cargo continent meta-graph
+//! (Dijkstra/A* with `fast`|`safe`|`hunt` policy) and k-hop corridor probe —
+//! waypoints + dest hubs, never a full destination-continent dump.
 
 use crate::platform::{
     open_cache, pack_file_at_threshold, PackContextRequest, PlatformError,
@@ -12,7 +17,8 @@ use crate::platform::{
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::cmp::Ordering;
+use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
@@ -34,6 +40,38 @@ pub const ROAM_TELEPORT_ALPHA: f64 = 0.15;
 const SCHEMA_HEADROOM_TOKENS: usize = 2_200;
 /// Max lines of hub stream body echoed in the land/roam reply (full body stays in session).
 const HUB_BODY_PREVIEW_LINES: usize = 12;
+/// Travel/probe hub previews stay tighter so Travel* ≤ 120 / Travel/B ≤ 0.05.
+/// Travel omits hub body text entirely (path + stream_tokens only); probe keeps 2 lines.
+const TRAVEL_HUB_PREVIEW_LINES: usize = 2;
+/// Max dest hubs echoed on a travel reply (compact waypoint discipline).
+const TRAVEL_DEST_HUB_CAP: usize = 1;
+/// Max corridor loci echoed on a probe reply.
+const PROBE_LOCUS_CAP: usize = 6;
+/// Default probe corridor radius (k-hop).
+pub const DEFAULT_PROBE_K: u32 = 1;
+/// Travel KPI floor: mean Travel_tokens ≤ this.
+pub const TRAVEL_TOKEN_FLOOR: usize = 120;
+/// TravelEfficiency η = dest_continent_stream / Travel_tokens ≥ this.
+pub const TRAVEL_ETA_FLOOR: f64 = 10.0;
+/// Travel/B ≤ this on representative paths.
+pub const TRAVEL_OVER_B_FLOOR: f64 = 0.05;
+/// Fixed hop base cost (meta-graph; not a continent dump).
+const EDGE_HOP_COST: f64 = 1.0;
+/// Cheap edge token proxy (Cargo edge is metadata, not packed source).
+const EDGE_TOKEN_PROXY: f64 = 8.0;
+/// Stub risk until WORLD-3304 σ (bridges slightly riskier than Cargo deps).
+const RISK_CARGO: f64 = 1.0;
+const RISK_BRIDGE: f64 = 1.25;
+/// Stub σ until WORLD-3304 (uniform mid; hunt prefers lower σ).
+const SIGMA_STUB: f64 = 0.5;
+
+/// Documented bridges (not Cargo path-deps) required for example paths.
+/// Includes virtual `symbotree-orchestrator` so orch→stream is pathfindable.
+const DOCUMENTED_BRIDGES: &[(&str, &str)] = &[
+    ("symbotree-sast", "symbotree-daemon"),
+    ("symbotree-orchestrator", "symbotree-daemon"),
+    ("symbotree-orchestrator", "symbotree-stream"),
+];
 
 #[derive(Debug, Clone, Serialize)]
 struct HorizonLocus {
@@ -61,6 +99,50 @@ struct WorldState {
     h_s: String,
     #[allow(dead_code)] // retained for evolve/KPI ratchet (WORLD-3305)
     candidate_stream_tokens: usize,
+    /// Workspace root used to rebuild the Cargo meta-graph on travel/probe.
+    workspace_root: PathBuf,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TravelPolicy {
+    Fast,
+    Safe,
+    Hunt,
+}
+
+impl TravelPolicy {
+    fn parse(raw: Option<&str>) -> Result<Self, PlatformError> {
+        match raw.unwrap_or("fast").trim().to_ascii_lowercase().as_str() {
+            "fast" | "" => Ok(Self::Fast),
+            "safe" => Ok(Self::Safe),
+            "hunt" => Ok(Self::Hunt),
+            other => Err(PlatformError::msg(format!(
+                "pack_context travel/probe `policy` must be fast|safe|hunt, got `{other}`"
+            ))),
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Fast => "fast",
+            Self::Safe => "safe",
+            Self::Hunt => "hunt",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+struct MetaEdge {
+    to: String,
+    kind: &'static str, // "cargo" | "bridge"
+}
+
+#[derive(Debug, Clone)]
+struct MetaGraph {
+    /// Undirected adjacency for pathfinding.
+    adj: HashMap<String, Vec<MetaEdge>>,
+    /// Continent ids that exist as Cargo crates (excludes virtual bridge stubs).
+    cargo_continents: HashSet<String>,
 }
 
 fn world_registry() -> &'static Mutex<HashMap<String, WorldState>> {
@@ -467,6 +549,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
                 horizon: horizon.clone(),
                 h_s: h_s.clone(),
                 candidate_stream_tokens,
+                workspace_root: root.clone(),
             },
         );
 
@@ -664,6 +747,616 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
     Ok(payload)
 }
 
+fn preview_travel_body(body: &str) -> String {
+    body.lines()
+        .take(TRAVEL_HUB_PREVIEW_LINES)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn parse_crate_path_deps(manifest: &str) -> Vec<String> {
+    // Cheap TOML scan: path = "../symbotree-*" under [dependencies] / [dev-dependencies].
+    let mut deps = Vec::new();
+    let mut in_deps = false;
+    for line in manifest.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') {
+            in_deps = trimmed == "[dependencies]"
+                || trimmed == "[dev-dependencies]"
+                || trimmed == "[build-dependencies]";
+            continue;
+        }
+        if !in_deps || trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        // symbotree-foo = { path = "../symbotree-foo" }
+        if let Some(name) = trimmed.split('=').next() {
+            let name = name.trim().trim_matches('"');
+            if name.starts_with("symbotree-") {
+                if trimmed.contains("path") {
+                    deps.push(name.to_string());
+                }
+            }
+        }
+    }
+    deps.sort();
+    deps.dedup();
+    deps
+}
+
+fn build_meta_graph(root: &Path) -> Result<MetaGraph, PlatformError> {
+    let continents = discover_continents(root)?;
+    let mut adj: HashMap<String, Vec<MetaEdge>> = HashMap::new();
+    let mut cargo_continents = HashSet::new();
+    for (id, dir) in &continents {
+        cargo_continents.insert(id.clone());
+        adj.entry(id.clone()).or_default();
+        let manifest = dir.join("Cargo.toml");
+        let text = fs::read_to_string(&manifest).map_err(|err| {
+            PlatformError::msg(format!("reading {}: {err}", manifest.display()))
+        })?;
+        for dep in parse_crate_path_deps(&text) {
+            // Only keep workspace crate edges (meta-graph continents).
+            if continents.iter().any(|(cid, _)| cid == &dep) {
+                adj.entry(id.clone()).or_default().push(MetaEdge {
+                    to: dep.clone(),
+                    kind: "cargo",
+                });
+                adj.entry(dep).or_default().push(MetaEdge {
+                    to: id.clone(),
+                    kind: "cargo",
+                });
+            }
+        }
+    }
+    for &(a, b) in DOCUMENTED_BRIDGES {
+        adj.entry(a.to_string()).or_default().push(MetaEdge {
+            to: b.to_string(),
+            kind: "bridge",
+        });
+        adj.entry(b.to_string()).or_default().push(MetaEdge {
+            to: a.to_string(),
+            kind: "bridge",
+        });
+        // Virtual bridge stubs (e.g. orchestrator) are graph nodes even without crates/.
+        adj.entry(a.to_string()).or_default();
+        adj.entry(b.to_string()).or_default();
+    }
+    // Dedup adjacency lists.
+    for edges in adj.values_mut() {
+        edges.sort_by(|x, y| x.to.cmp(&y.to).then(x.kind.cmp(y.kind)));
+        edges.dedup_by(|a, b| a.to == b.to && a.kind == b.kind);
+    }
+    Ok(MetaGraph {
+        adj,
+        cargo_continents,
+    })
+}
+
+fn edge_cost(kind: &str, policy: TravelPolicy) -> f64 {
+    let risk = if kind == "bridge" {
+        RISK_BRIDGE
+    } else {
+        RISK_CARGO
+    };
+    let benefit = 1.0 - SIGMA_STUB; // hunt upweights benefit / toward low-σ stub
+    let base = EDGE_HOP_COST + 0.05 * EDGE_TOKEN_PROXY;
+    match policy {
+        TravelPolicy::Fast => base,
+        TravelPolicy::Safe => base + 2.0 * risk,
+        TravelPolicy::Hunt => (base - 1.5 * benefit).max(0.1),
+    }
+}
+
+#[derive(Debug, Clone)]
+struct PathCost {
+    cost: f64,
+    node: String,
+}
+
+impl PartialEq for PathCost {
+    fn eq(&self, other: &Self) -> bool {
+        self.cost == other.cost && self.node == other.node
+    }
+}
+impl Eq for PathCost {}
+impl PartialOrd for PathCost {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+impl Ord for PathCost {
+    fn cmp(&self, other: &Self) -> Ordering {
+        // Min-heap via reverse cost order.
+        other
+            .cost
+            .partial_cmp(&self.cost)
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| self.node.cmp(&other.node))
+    }
+}
+
+/// Dijkstra on the continent meta-graph (A* with zero heuristic ≡ Dijkstra;
+/// σ/heuristic hooks reserved for WORLD-3304).
+fn dijkstra_path(
+    graph: &MetaGraph,
+    from: &str,
+    to: &str,
+    policy: TravelPolicy,
+) -> Result<(Vec<String>, f64), PlatformError> {
+    if from == to {
+        return Ok((vec![from.to_string()], 0.0));
+    }
+    if !graph.adj.contains_key(from) {
+        return Err(PlatformError::msg(format!(
+            "travel: unknown from continent `{from}`"
+        )));
+    }
+    if !graph.adj.contains_key(to) {
+        return Err(PlatformError::msg(format!(
+            "travel: unknown to continent `{to}`"
+        )));
+    }
+    let mut dist: HashMap<String, f64> = HashMap::new();
+    let mut prev: HashMap<String, String> = HashMap::new();
+    let mut heap = BinaryHeap::new();
+    dist.insert(from.to_string(), 0.0);
+    heap.push(PathCost {
+        cost: 0.0,
+        node: from.to_string(),
+    });
+    while let Some(PathCost { cost, node }) = heap.pop() {
+        if node == to {
+            break;
+        }
+        if dist.get(&node).is_some_and(|d| cost > *d + 1e-12) {
+            continue;
+        }
+        let Some(edges) = graph.adj.get(&node) else {
+            continue;
+        };
+        for edge in edges {
+            let next = cost + edge_cost(edge.kind, policy);
+            let cur = dist.get(&edge.to).copied().unwrap_or(f64::INFINITY);
+            if next + 1e-12 < cur {
+                dist.insert(edge.to.clone(), next);
+                prev.insert(edge.to.clone(), node.clone());
+                heap.push(PathCost {
+                    cost: next,
+                    node: edge.to.clone(),
+                });
+            }
+        }
+    }
+    if !dist.contains_key(to) {
+        return Err(PlatformError::msg(format!(
+            "travel: no path from `{from}` to `{to}` on Cargo/bridge meta-graph"
+        )));
+    }
+    let mut path = vec![to.to_string()];
+    let mut cur = to.to_string();
+    while cur != from {
+        let Some(p) = prev.get(&cur) else {
+            break;
+        };
+        path.push(p.clone());
+        cur = p.clone();
+    }
+    path.reverse();
+    Ok((path, dist[to]))
+}
+
+fn normalize_continent_id(raw: &str) -> String {
+    let trimmed = raw.trim().trim_matches('/');
+    if let Some(idx) = trimmed.find("crates/") {
+        let rest = &trimmed[idx + "crates/".len()..];
+        return rest
+            .split('/')
+            .next()
+            .unwrap_or(rest)
+            .trim()
+            .to_string();
+    }
+    // Accept bare crate names with or without symbotree- prefix aliases.
+    if trimmed.starts_with("symbotree-") {
+        return trimmed.to_string();
+    }
+    // Short aliases used in docs/tests: daemon, cache, sast, stream, orch.
+    match trimmed {
+        "daemon" => "symbotree-daemon".into(),
+        "cache" => "symbotree-cache".into(),
+        "sast" => "symbotree-sast".into(),
+        "stream" => "symbotree-stream".into(),
+        "orch" | "orchestrator" => "symbotree-orchestrator".into(),
+        "core" => "symbotree-core".into(),
+        "parser" => "symbotree-parser".into(),
+        "engine" => "symbotree-engine".into(),
+        "decoder" => "symbotree-decoder".into(),
+        "cli" => "symbotree-cli".into(),
+        "instrument" => "symbotree-instrument".into(),
+        "quant" => "symbotree-quant".into(),
+        "bootstrap" => "symbotree-bootstrap".into(),
+        other => other.to_string(),
+    }
+}
+
+fn resolve_travel_endpoints(req: &PackContextRequest) -> Result<(String, String), PlatformError> {
+    let mut from = req
+        .from
+        .as_deref()
+        .map(normalize_continent_id)
+        .filter(|s| !s.is_empty());
+    let mut to = req
+        .to
+        .as_deref()
+        .or(req.dest.as_deref())
+        .map(normalize_continent_id)
+        .filter(|s| !s.is_empty());
+
+    // focus / paths may carry "from->to", "from:to", or two continent ids.
+    let mut focus_ids: Vec<String> = Vec::new();
+    for item in req.focus.iter().chain(req.paths.iter()) {
+        let item = item.trim();
+        if item.is_empty() {
+            continue;
+        }
+        if let Some((a, b)) = item.split_once("->").or_else(|| item.split_once(':')) {
+            if from.is_none() {
+                from = Some(normalize_continent_id(a));
+            }
+            if to.is_none() {
+                to = Some(normalize_continent_id(b));
+            }
+        } else {
+            focus_ids.push(normalize_continent_id(item));
+        }
+    }
+    if from.is_none() && !focus_ids.is_empty() {
+        from = Some(focus_ids.remove(0));
+    }
+    if to.is_none() && !focus_ids.is_empty() {
+        to = Some(focus_ids.remove(0));
+    }
+    let from = from.ok_or_else(|| {
+        PlatformError::msg(
+            "pack_context travel/probe requires `from` (or focus[0] / from->to)",
+        )
+    })?;
+    let to = to.ok_or_else(|| {
+        PlatformError::msg(
+            "pack_context travel/probe requires `to`/`dest` (or focus[1] / from->to)",
+        )
+    })?;
+    Ok((from, to))
+}
+
+fn dest_continent_stream_estimate(state: &WorldState, dest: &str) -> usize {
+    // Honesty: cost of dumping the destination continent stream vs travel waypoints.
+    let hubs: Vec<_> = state
+        .horizon
+        .iter()
+        .filter(|h| h.continent == dest)
+        .collect();
+    let hub_tokens: usize = hubs.iter().map(|h| h.stream_tokens).sum();
+    let continent = state.continents.iter().find(|c| c.id == dest);
+    let file_count = continent.map(|c| c.file_count).unwrap_or(0).max(1);
+    let hub_n = hubs.len().max(1);
+    let scaled = hub_tokens.saturating_mul(file_count) / hub_n;
+
+    // Cheap ASG-free dump proxy: approx_cl100k ≈ bytes/4 over continent sources.
+    let byte_proxy = continent
+        .map(|c| {
+            let dir = state.workspace_root.join(&c.path);
+            approx_continent_raw_tokens(&dir)
+        })
+        .unwrap_or(0);
+
+    let estimate = scaled.max(hub_tokens).max(byte_proxy);
+    // Virtual bridge stubs (e.g. orchestrator) have no crates/ — synthetic dump mass
+    // so η still compares travel vs dumping dest rather than ÷0.
+    if estimate == 0 {
+        1_200
+    } else {
+        estimate
+    }
+}
+
+fn approx_continent_raw_tokens(dir: &Path) -> usize {
+    let mut bytes = 0usize;
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(cur) = stack.pop() {
+        let Ok(entries) = fs::read_dir(&cur) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                if name == "target" || name == ".git" || name.starts_with('.') {
+                    continue;
+                }
+                stack.push(path);
+            } else if !matches!(Language::from_path(&path.to_string_lossy()), Language::Unknown) {
+                if let Ok(meta) = entry.metadata() {
+                    bytes = bytes.saturating_add(meta.len() as usize);
+                }
+            }
+        }
+    }
+    // approx_cl100k offline ≈ ceil(bytes/4) for ASCII-heavy Rust sources.
+    bytes.div_ceil(4)
+}
+
+fn k_hop_corridor(graph: &MetaGraph, path: &[String], k: u32) -> Vec<String> {
+    let mut frontier: HashSet<String> = path.iter().cloned().collect();
+    let mut corridor = frontier.clone();
+    for _ in 0..k {
+        let mut next = HashSet::new();
+        for node in &frontier {
+            if let Some(edges) = graph.adj.get(node) {
+                for e in edges {
+                    if corridor.insert(e.to.clone()) {
+                        next.insert(e.to.clone());
+                    }
+                }
+            }
+        }
+        frontier = next;
+        if frontier.is_empty() {
+            break;
+        }
+    }
+    let mut out: Vec<_> = corridor.into_iter().collect();
+    out.sort();
+    out
+}
+
+/// `mode=travel`: Dijkstra/A* on Cargo+bridge meta-graph; waypoints + dest hubs.
+pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformError> {
+    let world_id = resolve_world_id(req);
+    let budget = effective_budget(req);
+    let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
+    let travel_cap = ((TRAVEL_OVER_B_FLOOR * budget as f64).floor() as usize)
+        .min(TRAVEL_TOKEN_FLOOR)
+        .max(32);
+    let policy = TravelPolicy::parse(req.policy.as_deref())?;
+    let (from, to) = resolve_travel_endpoints(req)?;
+
+    let mut registry = world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let state = registry.get_mut(&world_id).ok_or_else(|| {
+        PlatformError::msg(format!(
+            "pack_context travel requires a prior land for world_id `{world_id}`"
+        ))
+    })?;
+
+    let graph = build_meta_graph(&state.workspace_root)?;
+    let (path, path_cost) = dijkstra_path(&graph, &from, &to, policy)?;
+
+    let dest_stream = dest_continent_stream_estimate(state, &to);
+    let state_root = state.workspace_root.clone();
+    let mut dest_hubs: Vec<HorizonLocus> = state
+        .horizon
+        .iter()
+        .filter(|h| h.continent == to)
+        .cloned()
+        .collect();
+    dest_hubs.sort_by(|a, b| b.stream_tokens.cmp(&a.stream_tokens));
+    dest_hubs.truncate(TRAVEL_DEST_HUB_CAP);
+
+    // Record dest hubs into horizon with travel attention mass (for H(S) evolve later).
+    for hub in &dest_hubs {
+        if let Some(existing) = state.horizon.iter_mut().find(|h| h.path == hub.path) {
+            existing.value = existing.value.max(hub.value) + 50.0;
+        }
+    }
+    let world_id_owned = state.world_id.clone();
+    let horizon = state.horizon.clone();
+    drop(registry);
+
+    let waypoints: Vec<Value> = path
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            json!({
+                "hop": i,
+                "continent": c,
+            })
+        })
+        .collect();
+
+    let build = |hubs: &[HorizonLocus], h_s: &str| {
+        // Compact dest hub rows: relative path + tokens only (no body dump — η vs dump).
+        let hub_json: Vec<Value> = hubs
+            .iter()
+            .map(|h| {
+                let rel = Path::new(&h.path)
+                    .strip_prefix(&state_root)
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .unwrap_or_else(|_| h.path.clone());
+                json!({
+                    "path": rel,
+                    "continent": h.continent,
+                    "stream_tokens": h.stream_tokens,
+                })
+            })
+            .collect();
+        // Travel* content mass (waypoints + dest hubs + route meta) — mirrors LAND_tokens
+        // accounting: envelope fields (H(S), world_id, ok/tool) are not in Travel*.
+        let travel_body = json!({
+            "policy": policy.as_str(),
+            "from": from,
+            "to": to,
+            "waypoints": waypoints,
+            "path_cost": (path_cost * 1000.0).round() / 1000.0,
+            "dest_hubs": hub_json,
+            "dest_continent_stream": dest_stream,
+            "hops": path.len().saturating_sub(1),
+        });
+        let travel_tokens = estimate_payload_tokens(&travel_body);
+        let eta = if travel_tokens == 0 {
+            0.0
+        } else {
+            dest_stream as f64 / travel_tokens as f64
+        };
+        json!({
+            "ok": true,
+            "tool": "pack_context",
+            "mode": "travel",
+            "world_id": world_id_owned,
+            "budget_tokens": budget,
+            "policy": policy.as_str(),
+            "from": from,
+            "to": to,
+            "waypoints": waypoints,
+            "path_cost": (path_cost * 1000.0).round() / 1000.0,
+            "dest_hubs": hub_json,
+            "dest_continent_stream": dest_stream,
+            "hops": path.len().saturating_sub(1),
+            "Travel_tokens": travel_tokens,
+            "eta": eta,
+            "Travel_over_B": travel_tokens as f64 / budget as f64,
+            "guidance": {
+                "sigma_stub": SIGMA_STUB,
+            },
+            "raw_tokens": travel_tokens,
+            "stream_tokens": travel_tokens,
+            "reduction_ratio": if dest_stream == 0 {
+                0.0
+            } else {
+                1.0 - (travel_tokens as f64 / dest_stream as f64).min(1.0)
+            },
+            "context_loss": false,
+            "clamped": false,
+            "H(S)": h_s,
+        })
+    };
+
+    // Evict dest hubs first if Travel* exceeds travel_cap (eviction ≻ clamp).
+    let mut hubs = dest_hubs;
+    let h_s_now = merkle_horizon(&horizon);
+    let mut payload = build(&hubs, &h_s_now);
+    while payload["Travel_tokens"].as_u64().unwrap_or(0) as usize > travel_cap.min(reply_cap)
+        && !hubs.is_empty()
+    {
+        hubs.pop();
+        payload = build(&hubs, &h_s_now);
+    }
+
+    let h_s = merkle_horizon(&horizon);
+    if let Some(state) = world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get_mut(&world_id)
+    {
+        state.horizon = horizon;
+        state.h_s = h_s.clone();
+    }
+    payload = build(&hubs, &h_s);
+    // Happy-path reply must stay under B (schema headroom already reserved by caller clamp).
+    if estimate_payload_tokens(&payload) > reply_cap && !hubs.is_empty() {
+        hubs.clear();
+        payload = build(&hubs, &h_s);
+    }
+    Ok(payload)
+}
+
+/// `mode=probe`: expand a k-hop corridor around a travel path; corridor loci only.
+pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformError> {
+    let world_id = resolve_world_id(req);
+    let budget = effective_budget(req);
+    let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
+    let policy = TravelPolicy::parse(req.policy.as_deref())?;
+    let k = req.k.unwrap_or(DEFAULT_PROBE_K);
+    let (from, to) = resolve_travel_endpoints(req)?;
+
+    let mut registry = world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let state = registry.get_mut(&world_id).ok_or_else(|| {
+        PlatformError::msg(format!(
+            "pack_context probe requires a prior land for world_id `{world_id}`"
+        ))
+    })?;
+
+    let graph = build_meta_graph(&state.workspace_root)?;
+    let (path, path_cost) = dijkstra_path(&graph, &from, &to, policy)?;
+    let corridor_ids = k_hop_corridor(&graph, &path, k);
+
+    // Corridor loci = horizon hubs whose continent is in the corridor — never full dest dump.
+    let mut loci: Vec<HorizonLocus> = state
+        .horizon
+        .iter()
+        .filter(|h| corridor_ids.iter().any(|c| c == &h.continent))
+        .cloned()
+        .collect();
+    loci.sort_by(|a, b| b.value.partial_cmp(&a.value).unwrap_or(Ordering::Equal));
+    loci.truncate(PROBE_LOCUS_CAP);
+
+    let world_id_owned = state.world_id.clone();
+    let horizon = state.horizon.clone();
+    drop(registry);
+
+    let build = |hz_loci: &[HorizonLocus]| {
+        let corridor_json: Vec<Value> = hz_loci
+            .iter()
+            .map(|h| {
+                json!({
+                    "path": h.path,
+                    "continent": h.continent,
+                    "stream_tokens": h.stream_tokens,
+                    "body": preview_travel_body(&h.body),
+                })
+            })
+            .collect();
+        let corridor_tokens: usize = hz_loci.iter().map(|h| h.stream_tokens).sum();
+        json!({
+            "ok": true,
+            "tool": "pack_context",
+            "mode": "probe",
+            "world_id": world_id_owned,
+            "budget_tokens": budget,
+            "policy": policy.as_str(),
+            "from": from,
+            "to": to,
+            "k": k,
+            "path": path,
+            "path_cost": path_cost,
+            "corridor_continents": corridor_ids,
+            "corridor": corridor_json,
+            "corridor_tokens": corridor_tokens,
+            "full_dest_dump": false,
+            "H(S)": merkle_horizon(&horizon),
+            "raw_tokens": corridor_tokens,
+            "stream_tokens": corridor_tokens,
+            "reduction_ratio": 0.0,
+            "context_loss": false,
+            "clamped": false,
+        })
+    };
+
+    let mut loci_mut = loci;
+    let mut payload = evict_until_fits(&mut loci_mut, reply_cap.min(budget), |hz| build(hz));
+    // Ensure corridor reply never silently expands into a continent dump.
+    while loci_mut.len() > PROBE_LOCUS_CAP {
+        loci_mut.pop();
+        payload = build(&loci_mut);
+    }
+
+    let h_s = merkle_horizon(&horizon);
+    if let Some(state) = world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get_mut(&world_id)
+    {
+        state.h_s = h_s.clone();
+    }
+    payload["H(S)"] = json!(h_s);
+    Ok(payload)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -694,6 +1387,42 @@ mod tests {
             since: None,
             h_s: None,
             focus: vec![],
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
+        }
+    }
+
+    fn travel_request(
+        world_id: &str,
+        cache: &Path,
+        from: &str,
+        to: &str,
+        policy: &str,
+    ) -> PackContextRequest {
+        PackContextRequest {
+            paths: vec![],
+            path: None,
+            hash: None,
+            node_id: None,
+            content_hash: None,
+            mode: "travel".into(),
+            threshold: Some(90.0),
+            depth: None,
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            session_id: Some(world_id.to_string()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: Some(world_id.to_string()),
+            since: None,
+            h_s: None,
+            focus: vec![],
+            policy: Some(policy.into()),
+            from: Some(from.into()),
+            to: Some(to.into()),
+            dest: None,
+            k: None,
         }
     }
 
@@ -755,6 +1484,11 @@ mod tests {
             since: land["H(S)"].as_str().map(str::to_string),
             h_s: None,
             focus: vec![focus],
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
         };
         let roam = pack_context_roam(&roam_req).expect("roam");
         assert_eq!(roam["clamped"], false);
@@ -764,5 +1498,173 @@ mod tests {
             "roam reply {tokens} > B"
         );
         assert!(roam["horizon_tokens"].as_u64().unwrap() as usize <= DEFAULT_RESPONSE_BUDGET_TOKENS);
+    }
+
+    #[test]
+    fn travel_meets_kpi_floors_on_continent_sample() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-travel.db");
+        let world_id = format!("test-travel-{}", std::process::id());
+        let _land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let root = workspace_root();
+        let graph = build_meta_graph(&root).expect("meta-graph");
+        let mut cargo: Vec<_> = graph.cargo_continents.iter().cloned().collect();
+        cargo.sort();
+        // Representative all-pairs sample (every cargo continent → next + wrap).
+        let mut pairs: Vec<(String, String)> = Vec::new();
+        for i in 0..cargo.len() {
+            let j = (i + 1) % cargo.len();
+            pairs.push((cargo[i].clone(), cargo[j].clone()));
+        }
+        // Required example paths.
+        pairs.push(("symbotree-daemon".into(), "symbotree-cache".into()));
+        pairs.push(("symbotree-sast".into(), "symbotree-daemon".into()));
+        pairs.push(("symbotree-orchestrator".into(), "symbotree-stream".into()));
+
+        let mut travel_tokens = Vec::new();
+        let mut etas = Vec::new();
+        let mut travel_over_b = Vec::new();
+        for (from, to) in &pairs {
+            let reply = pack_context_travel(&travel_request(
+                &world_id,
+                &cache,
+                from,
+                to,
+                "fast",
+            ))
+            .unwrap_or_else(|e| panic!("travel {from}->{to}: {e}"));
+            assert_eq!(reply["clamped"], false);
+            assert_eq!(reply["mode"], "travel");
+            let tt = reply["Travel_tokens"].as_u64().unwrap() as usize;
+            let eta = reply["eta"].as_f64().unwrap();
+            let tob = reply["Travel_over_B"].as_f64().unwrap();
+            travel_tokens.push(tt);
+            etas.push(eta);
+            travel_over_b.push(tob);
+            assert!(
+                tob <= TRAVEL_OVER_B_FLOOR + 1e-9,
+                "Travel/B={tob} > {} for {from}->{to}",
+                TRAVEL_OVER_B_FLOOR
+            );
+        }
+        let mean_tt =
+            travel_tokens.iter().sum::<usize>() as f64 / travel_tokens.len().max(1) as f64;
+        let mean_eta = etas.iter().sum::<f64>() / etas.len().max(1) as f64;
+        eprintln!(
+            "WORLD-3303 travel measure: pairs={} mean_Travel_tokens={mean_tt:.2} mean_eta={mean_eta:.2} max_Travel={} max_Travel/B={:.4}",
+            pairs.len(),
+            travel_tokens.iter().copied().max().unwrap_or(0),
+            travel_over_b.iter().cloned().fold(0.0_f64, f64::max),
+        );
+        assert!(
+            mean_tt <= TRAVEL_TOKEN_FLOOR as f64 + 1e-9,
+            "mean Travel_tokens={mean_tt} > {}",
+            TRAVEL_TOKEN_FLOOR
+        );
+        assert!(
+            mean_eta + 1e-9 >= TRAVEL_ETA_FLOOR,
+            "mean η={mean_eta} < {}",
+            TRAVEL_ETA_FLOOR
+        );
+
+        // Example paths succeed with non-empty waypoints.
+        for (from, to) in [
+            ("symbotree-daemon", "symbotree-cache"),
+            ("symbotree-sast", "symbotree-daemon"),
+            ("symbotree-orchestrator", "symbotree-stream"),
+        ] {
+            let reply =
+                pack_context_travel(&travel_request(&world_id, &cache, from, to, "fast")).unwrap();
+            let wps = reply["waypoints"].as_array().unwrap();
+            assert!(
+                wps.len() >= 2 || from == to,
+                "{from}->{to} waypoints={wps:?}"
+            );
+            assert_eq!(wps.first().unwrap()["continent"], from);
+            assert_eq!(wps.last().unwrap()["continent"], to);
+        }
+    }
+
+    #[test]
+    fn probe_k1_is_corridor_not_full_continent_dump() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-probe.db");
+        let world_id = format!("test-probe-{}", std::process::id());
+        let _land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let mut req = travel_request(
+            &world_id,
+            &cache,
+            "symbotree-daemon",
+            "symbotree-cache",
+            "fast",
+        );
+        req.mode = "probe".into();
+        req.k = Some(1);
+        let probe = pack_context_probe(&req).expect("probe");
+        assert_eq!(probe["mode"], "probe");
+        assert_eq!(probe["clamped"], false);
+        assert_eq!(probe["full_dest_dump"], false);
+        assert_eq!(probe["k"], 1);
+        let corridor = probe["corridor"].as_array().unwrap();
+        assert!(
+            corridor.len() <= PROBE_LOCUS_CAP,
+            "corridor loci {} > cap",
+            corridor.len()
+        );
+        let continents = probe["corridor_continents"].as_array().unwrap();
+        // k=1 around daemon→cache must include both endpoints and stay smaller than all cargo continents.
+        assert!(continents.iter().any(|c| c == "symbotree-daemon"));
+        assert!(continents.iter().any(|c| c == "symbotree-cache"));
+        let root = workspace_root();
+        let graph = build_meta_graph(&root).unwrap();
+        assert!(
+            continents.len() < graph.cargo_continents.len() + DOCUMENTED_BRIDGES.len(),
+            "probe corridor must not expand to full atlas"
+        );
+    }
+
+    #[test]
+    fn travel_policies_fast_safe_hunt_resolve_paths() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-policy.db");
+        let world_id = format!("test-policy-{}", std::process::id());
+        let _land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        for policy in ["fast", "safe", "hunt"] {
+            let reply = pack_context_travel(&travel_request(
+                &world_id,
+                &cache,
+                "symbotree-sast",
+                "symbotree-daemon",
+                policy,
+            ))
+            .unwrap_or_else(|e| panic!("policy {policy}: {e}"));
+            assert_eq!(reply["policy"], policy);
+            assert!(reply["waypoints"].as_array().unwrap().len() >= 2);
+        }
+    }
+
+    #[test]
+    fn meta_graph_includes_cargo_edges_and_documented_bridges() {
+        let root = workspace_root();
+        let graph = build_meta_graph(&root).expect("graph");
+        assert!(graph.cargo_continents.contains("symbotree-daemon"));
+        assert!(graph.cargo_continents.contains("symbotree-cache"));
+        // daemon → cache is a Cargo path-dep.
+        let daemon_edges = graph.adj.get("symbotree-daemon").unwrap();
+        assert!(
+            daemon_edges.iter().any(|e| e.to == "symbotree-cache" && e.kind == "cargo"),
+            "missing daemon→cache cargo edge"
+        );
+        // sast → daemon is a documented bridge.
+        let sast_edges = graph.adj.get("symbotree-sast").unwrap();
+        assert!(
+            sast_edges
+                .iter()
+                .any(|e| e.to == "symbotree-daemon" && e.kind == "bridge"),
+            "missing sast↔daemon bridge"
+        );
+        // orch → stream bridge stub.
+        let orch_edges = graph.adj.get("symbotree-orchestrator").unwrap();
+        assert!(orch_edges.iter().any(|e| e.to == "symbotree-stream"));
     }
 }

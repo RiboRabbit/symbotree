@@ -280,8 +280,8 @@ mod tests {
         assert!(!custom.allows("list_probe_targets"));
         assert!(ToolAllowlist::parse("not_a_real_tool").is_err());
     }
-    /// WORLD-3302: land/roam ride `pack_context` on autonomy only; edge deny list
-    /// stays byte-stable (`AUTONOMY_EDGE_TOOLS` unchanged).
+    /// WORLD-3302/3303: land/roam/travel/probe ride `pack_context` on autonomy
+    /// only; edge deny list stays byte-stable (`AUTONOMY_EDGE_TOOLS` unchanged).
     #[test]
     fn world_3302_keeps_pack_context_off_autonomy_edge() {
         assert!(ToolAllowlist::autonomy().allows("pack_context"));
@@ -302,6 +302,27 @@ mod tests {
         .into_iter()
         .map(str::to_string)
         .collect();
+        assert_eq!(edge, expected);
+    }
+
+    #[test]
+    fn world_3303_keeps_pack_context_off_autonomy_edge() {
+        // Travel/probe are modes of pack_context — not new edge tools.
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        let mut edge = AUTONOMY_EDGE_TOOLS.to_vec();
+        edge.sort();
+        let mut expected = [
+            "drain_probe_telemetry",
+            "list_heal_queue",
+            "list_probe_targets",
+            "list_promote_status",
+            "list_stale_objects",
+            "list_telemetry_events",
+            "query_ast_node",
+            "run_sast_scan",
+        ];
+        expected.sort();
         assert_eq!(edge, expected);
     }
 

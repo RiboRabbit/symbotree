@@ -1,7 +1,7 @@
 # WORLD-3300 | Living World Field — Evolve `pack_context` to Glory
 
 **Type:** Epic (post–CTXPACK-1800..2600 / post–PLATOPT-3200 / post–TINF-3200)  
-**Status:** Open (WORLD-3302 done — next WORLD-3303)  
+**Status:** Open (WORLD-3303 done — next WORLD-3304)  
 **Owner role:** Principal Architect  
 **Phase:** 27  
 **Depends on:** CTXPACK-1801..1804 (`pack_context` + budget + rules), CTXPACK-1900..2300 (coverage, economics, pack-path), STREAM-301..304, CACHE-201..204, CLOUD-1601 (edge vs private), measured real-repo baseline CTXPACK-2002  
@@ -117,7 +117,7 @@ are implementation guidance inside tickets — freeze measured values in evidenc
 |----|-------|----------|--------|--------|
 | **WORLD-3301** | Architecture ADR — Living World Field + KPI contracts | 135 | implemented | Freeze modes, constraints C1–C8, KPI table, ultimate epoch map; **no daemon rewrite** |
 | **WORLD-3302** | World session + `land` / `roam` modes on `pack_context` | 136 | implemented | Session-scoped atlas + horizon under \(B\); schema prefix unchanged |
-| **WORLD-3303** | Hierarchical Travel (meta-graph A*) + corridor probe | 137 | pending | Cargo/ASG continents; least-cost paths; \(\eta\) ratchet |
+| **WORLD-3303** | Hierarchical Travel (meta-graph A*) + corridor probe | 137 | implemented | Cargo/ASG continents; least-cost paths; \(\eta\) ratchet |
 | **WORLD-3304** | Ontology kinds/properties/affordances + contextual \(\sigma\) | 138 | pending | Out-of-box intuition; quest-weighted scores; honesty fields |
 | **WORLD-3305** | Diff evolve patches + Merkle \(H(S)\) + real-repo KPI ratchet | 139 | pending | CACHE \(\Delta\) patches; session accounting extension; LangGraph validate |
 | **WORLD-3306** | Clinic bridge + ultimate-scope gate (catalog / edge / epochs) | 140 | pending | Orchestrate existing mutators; document E1–E∞; epic close discipline |

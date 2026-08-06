@@ -19,8 +19,9 @@
 //! - `list_heal_queue` / `ingest_heal_queue`
 //!
 //! CTXPACK-1801 adds the read-only session-context-packing tool:
-//! - `pack_context` (comprehend/edit/land/roam modes over STREAM-301..304 +
-//!   CACHE-201..204, with a response budget clamp applied at the
+//! - `pack_context` (comprehend/edit/land/roam/travel/probe modes over
+//!   STREAM-301..304 + CACHE-201..204 + WORLD-3302/3303 world session, with a
+//!   response budget clamp applied at the
 //!   `platform::dispatch_tool_with_probes` single dispatch point for every
 //!   tool reply, not just `pack_context`).
 
@@ -553,7 +554,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 reported by query_ast_node (or a `content_hash`) to name one, \
                 otherwise the call is refused with its candidate spans and \
                 the reply echoes node_id / content_hash / hash_match_count. \
-                WORLD-3302 adds `land` (budgeted continent atlas + hubs) and `roam` (Approx-PPR horizon patch) on the same tool with world_id/since/H(S)/focus. CACHE-203 secret masking is \
+                WORLD-3302 adds `land` (budgeted continent atlas + hubs) and `roam` (Approx-PPR horizon patch) on the same tool with world_id/since/H(S)/focus. \
+                WORLD-3303 adds `travel` (Dijkstra/A* on Cargo+bridge meta-graph; waypoints + dest hubs) and `probe` (k-hop corridor around a travel path; default k=1) with policy fast|safe|hunt. CACHE-203 secret masking is \
                 applied before any packed payload leaves the daemon. The \
                 static STREAM-304 schema prefix is emitted once per session \
                 (first pack reply) and referenced by id afterwards. Never \
@@ -591,11 +593,13 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     },
                     "mode": {
                         "type": "string",
-                        "enum": ["comprehend", "edit", "land", "roam"],
+                        "enum": ["comprehend", "edit", "land", "roam", "travel", "probe"],
                         "description": "comprehend: thresholded symbol stream (default). \
                             edit: verbatim bytes for exactly one H_node subtree. \
                             land: budgeted L0–L1 continent atlas + hubs (WORLD-3302). \
-                            roam: Approx-PPR horizon patch under residual B (WORLD-3302).",
+                            roam: Approx-PPR horizon patch under residual B (WORLD-3302). \
+                            travel: hierarchical least-cost path on Cargo/bridge meta-graph (WORLD-3303). \
+                            probe: k-hop corridor around a travel path; never full dest dump (WORLD-3303).",
                         "default": "comprehend"
                     },
                     "threshold": {
@@ -637,7 +641,30 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "focus": {
                         "type": "array",
                         "items": { "type": "string" },
-                        "description": "WORLD-3302: paths / loci for roam attention refill"
+                        "description": "WORLD-3302/3303: paths / loci for roam, or from/to hints for travel|probe"
+                    },
+                    "policy": {
+                        "type": "string",
+                        "enum": ["fast", "safe", "hunt"],
+                        "description": "WORLD-3303: travel/probe path policy — fast (token+hop), safe (upweight risk stub), hunt (upweight low-σ stub)",
+                        "default": "fast"
+                    },
+                    "from": {
+                        "type": "string",
+                        "description": "WORLD-3303: travel/probe source continent id (or crates/... path / short alias)"
+                    },
+                    "to": {
+                        "type": "string",
+                        "description": "WORLD-3303: travel/probe destination continent id"
+                    },
+                    "dest": {
+                        "type": "string",
+                        "description": "WORLD-3303: alias for `to`"
+                    },
+                    "k": {
+                        "type": "integer",
+                        "description": "WORLD-3303: probe corridor hop radius (default 1)",
+                        "default": 1
                     }
                 },
                 "required": []
@@ -727,6 +754,8 @@ mod tests {
         assert!(tool.description.contains("edit"));
         assert!(tool.description.contains("land"));
         assert!(tool.description.contains("roam"));
+        assert!(tool.description.contains("travel"));
+        assert!(tool.description.contains("probe"));
         assert!(tool.description.contains("H_node"));
         assert!(tool.description.contains("clamped"));
         let props = tool.input_schema["properties"]
@@ -746,13 +775,18 @@ mod tests {
             "since",
             "H(S)",
             "focus",
+            "policy",
+            "from",
+            "to",
+            "dest",
+            "k",
         ] {
             assert!(props.contains_key(field), "missing schema field {field}");
         }
         let modes = tool.input_schema["properties"]["mode"]["enum"]
             .as_array()
             .expect("mode enum");
-        for mode in ["comprehend", "edit", "land", "roam"] {
+        for mode in ["comprehend", "edit", "land", "roam", "travel", "probe"] {
             assert!(
                 modes.iter().any(|v| v.as_str() == Some(mode)),
                 "mode enum missing {mode}"

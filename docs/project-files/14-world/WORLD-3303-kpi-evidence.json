@@ -1,0 +1,51 @@
+{
+  "ticket": "WORLD-3303",
+  "measured_at": "2026-08-06",
+  "workspace": "symbotree",
+  "B": 8000,
+  "threshold_percentile": 90.0,
+  "policy": "fast",
+  "meta_graph": {
+    "cargo_continents": 12,
+    "documented_bridges": [
+      ["symbotree-sast", "symbotree-daemon"],
+      ["symbotree-orchestrator", "symbotree-daemon"],
+      ["symbotree-orchestrator", "symbotree-stream"]
+    ],
+    "orchestrator_bridge_stub": true
+  },
+  "travel": {
+    "pairs_sampled": 15,
+    "mean_Travel_tokens": 99.2,
+    "max_Travel_tokens": 116,
+    "mean_eta": 568.57,
+    "max_Travel_over_B": 0.0145,
+    "example_paths": {
+      "daemon_to_cache": "ok",
+      "sast_to_daemon": "ok",
+      "orch_to_stream": "ok"
+    },
+    "clamped": false
+  },
+  "probe": {
+    "k": 1,
+    "full_dest_dump": false,
+    "clamped": false,
+    "corridor_includes_endpoints": true
+  },
+  "floors": {
+    "mean_Travel_tokens": 120,
+    "mean_eta": 10.0,
+    "Travel_over_B": 0.05
+  },
+  "schema_prefix_once_land_to_travel_to_probe": true,
+  "autonomy_allows_pack_context": true,
+  "autonomy_edge_allows_pack_context": false,
+  "AUTONOMY_EDGE_TOOLS_byte_stable": true,
+  "mcp_tools_used": [
+    "pack_context",
+    "query_ast_node"
+  ],
+  "mcp_note": "private-plane mount lacked world.rs (pre-3302); comprehend used on platform/mcp/allowlist; local 3302 substrate for impl",
+  "next_open_27": "WORLD-3304"
+}
