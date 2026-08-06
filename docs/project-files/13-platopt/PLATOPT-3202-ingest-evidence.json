@@ -1,0 +1,217 @@
+{
+  "ticket": "PLATOPT-3202",
+  "timestamp": "2026-08-06T13:38:04Z",
+  "plane_preset": "autonomy",
+  "plane_note": "Cursor MCP server symbotree-private-plane ready; run_sast_scan / ingest_heal_queue / list_heal_queue / pack_context executed over private plane (not Cloud Run autonomy-edge).",
+  "schema_ref": "symbotree-stream-schema-v1",
+  "orient": {
+    "consumed_inventory": "docs/project-files/13-platopt/PLATOPT-3201-inventory-evidence.json",
+    "pack_context": {
+      "mode": "comprehend",
+      "threshold": 80,
+      "context_loss": false,
+      "paths": [
+        "samples/vuln-patch/injection_suite.c",
+        "crates/symbotree-daemon/src/allowlist.rs",
+        "crates/symbotree-daemon/src/server.rs",
+        "crates/symbotree-decoder/src/rollback.rs"
+      ],
+      "raw_tokens": 19882,
+      "stream_tokens": 795,
+      "reduction_ratio": 0.9600140830902324
+    }
+  },
+  "sast_scans": [
+    {
+      "tool": "run_sast_scan",
+      "refresh": true,
+      "structural": false,
+      "scanned": 4,
+      "changed_files": 0,
+      "failures": 0,
+      "artifact": ".symbotree/platopt-3202-sast-scan.json",
+      "results": [
+        {
+          "path": "samples/vuln-patch/injection_suite.c",
+          "ok": true,
+          "changed": false,
+          "was_cached": true,
+          "root_hash": "aa8bea125a2f171ec2b0b45654cabea01afe75bd8ffc171552c6a7c5b4bf6f6d",
+          "changed_node_count": 0,
+          "invalidated_node_count": 0
+        },
+        {
+          "path": "crates/symbotree-daemon/src/allowlist.rs",
+          "ok": true,
+          "changed": false,
+          "was_cached": true,
+          "root_hash": "59e2475f8958a6fdcb243d2ea840a8fa71a3654d03c7c38e1287cc407d09dbea",
+          "changed_node_count": 0,
+          "invalidated_node_count": 0
+        },
+        {
+          "path": "crates/symbotree-daemon/src/server.rs",
+          "ok": true,
+          "changed": false,
+          "was_cached": true,
+          "root_hash": "4338ebc28c8d5e02f7f7144f80e9c8faa5241562661717a300ba47d0de82e602",
+          "changed_node_count": 0,
+          "invalidated_node_count": 0
+        },
+        {
+          "path": "crates/symbotree-decoder/src/rollback.rs",
+          "ok": true,
+          "changed": false,
+          "was_cached": true,
+          "root_hash": "1cb5b0636880783cb993b9b922f4996bf2367c519dc927104016b1ce522112a2",
+          "changed_node_count": 0,
+          "invalidated_node_count": 0
+        }
+      ],
+      "note": "Differential CACHE-202 scan: inventoried hot paths stable vs cache. Synthetic SAST findings for queue ingest from samples/heal-queue/sast_findings.json."
+    }
+  ],
+  "ingest": {
+    "tool": "ingest_heal_queue",
+    "queue_path": ".symbotree/platopt-3202-heal-queue.json",
+    "inject_bug_explicit": false,
+    "ingest_samples": true,
+    "note": "Platform maps ingest_samples→inject_known_bug_fixture read of samples/heal-queue/known_bug.rs into the queue only; no first-party durable source write.",
+    "inputs": {
+      "sast": "samples/heal-queue/sast_findings.json",
+      "soak_summary": "samples/heal-queue/soak_failure_summary.json",
+      "ci_report": "samples/heal-queue/ci_flake_report.json",
+      "test_report": "samples/heal-queue/failing_tests.json",
+      "telemetry": "samples/heal-queue/telemetry_anomalies.jsonl",
+      "ingest_samples": true
+    },
+    "first_pass": {
+      "ok": true,
+      "item_count": 7,
+      "rejected_noise": 0,
+      "added": 7,
+      "detail": "ingest complete: +7 item(s), total=7, rejected_noise=0"
+    },
+    "benign_noise_pass": {
+      "ok": true,
+      "inputs": {
+        "soak_summary": "samples/heal-queue/benign_noise.json",
+        "ci_report": "samples/heal-queue/benign_noise.json",
+        "telemetry": "samples/heal-queue/benign_noise.json",
+        "test_report": "samples/heal-queue/benign_noise.json",
+        "ingest_samples": false,
+        "inject_bug": false
+      },
+      "item_count": 7,
+      "added": 0,
+      "rejected_noise": 4,
+      "detail": "ingest complete: +0 item(s), total=7, rejected_noise=4"
+    }
+  },
+  "list": {
+    "tool": "list_heal_queue",
+    "queue_path": ".symbotree/platopt-3202-heal-queue.json",
+    "filter_classification": "bug_fix",
+    "item_count": 7,
+    "rejected_noise": 4,
+    "allowed_classifications": [
+      "bug_fix",
+      "performance_optimize",
+      "architectural_debt"
+    ],
+    "items": [
+      {
+        "id": "heal-4273ec8bdef33847",
+        "source": "soak_failure",
+        "classification": "bug_fix",
+        "component": "daemon",
+        "title": "soak failure: crash (restarts=3)",
+        "path": "scripts/soak_runtime.sh"
+      },
+      {
+        "id": "heal-153fa0eac20e239b",
+        "source": "ci_flake",
+        "classification": "bug_fix",
+        "component": "parser",
+        "title": "CI flake: crates/symbotree-parser/tests/polyglot.rs",
+        "path": ".github/workflows/ci.yml"
+      },
+      {
+        "id": "heal-f6dcf06f2a0385f2",
+        "source": "sast_finding",
+        "classification": "bug_fix",
+        "component": "sast",
+        "title": "SAST cmd-injection @ samples/sast/unsafe_exec.c",
+        "path": "samples/sast/unsafe_exec.c"
+      },
+      {
+        "id": "heal-f400abb7f9d505e2",
+        "source": "ring_buffer_anomaly",
+        "classification": "bug_fix",
+        "component": "engine",
+        "title": "ring-buffer anomaly: h_node_failure",
+        "path": "crates/symbotree-engine/src/lib.rs"
+      },
+      {
+        "id": "heal-cfbcab4de48161ea",
+        "source": "ring_buffer_anomaly",
+        "classification": "bug_fix",
+        "component": "instrument",
+        "title": "ring-buffer anomaly: staleness_orphan",
+        "path": "samples/instrument/exception_leak.cpp"
+      },
+      {
+        "id": "heal-eb7a688651b82d0e",
+        "source": "failing_test",
+        "classification": "bug_fix",
+        "component": "daemon",
+        "title": "failing test: daemon_rpc::query_ast_node_and_sast_scan",
+        "path": "crates/symbotree-daemon/tests/daemon_rpc.rs"
+      },
+      {
+        "id": "heal-b53af252e8e592d6",
+        "source": "bug_fixture",
+        "classification": "bug_fix",
+        "component": "bootstrap",
+        "title": "known bug fixture: SYMBOTREE_AUTONOMY_1504_KNOWN_BUG",
+        "path": "samples/heal-queue/known_bug.rs"
+      }
+    ]
+  },
+  "summary": {
+    "item_counts_by_classification": {
+      "bug_fix": 7,
+      "performance_optimize": 0,
+      "architectural_debt": 0
+    },
+    "components": [
+      "bootstrap",
+      "daemon",
+      "engine",
+      "instrument",
+      "parser",
+      "sast"
+    ],
+    "signals_ingested": [
+      "sast",
+      "soak",
+      "ci",
+      "tests",
+      "telemetry",
+      "samples",
+      "bug_fixture"
+    ],
+    "noise_rejected": true,
+    "noise_rejected_count": 4,
+    "benign_noise_promoted": false,
+    "queue_grew_on_benign_reingest": false,
+    "classifications_honest": true,
+    "source_mutation": false,
+    "no_surgery": true,
+    "no_closed_loop": true,
+    "no_probe_attach": true,
+    "no_edge_allowlist_diff": true,
+    "no_stream_302_reopen": true,
+    "next_open_after": "PLATOPT-3203"
+  }
+}

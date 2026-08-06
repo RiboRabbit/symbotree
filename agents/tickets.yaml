@@ -4491,16 +4491,22 @@ phases:
         title: Multi-signal ingest matrix (SAST / CI / soak / tests)
         epic: PLATOPT-3200
         priority: 120
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/13-platopt/PLATOPT-3202-multi-signal-ingest.md,
+            docs/project-files/13-platopt/PLATOPT-3202-ingest-evidence.json,
+            docs/project-files/13-platopt/PLATOPT-3202-agent-prompt-pack.md,
             agents/tickets.yaml,
           ]
         notes: >
-          Proposed. run_sast_scan → ingest_heal_queue → list_heal_queue with
-          classification honesty. No durable source mutation.
-          next_open(25) → PLATOPT-3202 after 3201.
+          Implemented. MCP-strict run_sast_scan on 3201 hot paths →
+          ingest_heal_queue (samples + explicit SAST/soak/CI/tests/telemetry)
+          → list_heal_queue. 7 bug_fix items with owning components;
+          benign_noise rejected (rejected_noise=4, +0 growth). Queue JSON only
+          (.symbotree/platopt-3202-heal-queue.json). Private plane autonomy;
+          no surgery/closed-loop/probes/edge/STREAM-302. next_open(25) →
+          PLATOPT-3203.
         depends_on: [PLATOPT-3201]
       - id: PLATOPT-3203
         title: Live probe → telemetry → heal-queue feedback
