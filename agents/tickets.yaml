@@ -4459,3 +4459,98 @@ phases:
           epic CTXPACK-2600 Complete; next_open(24) None.
           No CTXPACK-2700 / MCP / allowlist / pack_context / IN-COUNT.
         depends_on: [CTXPACK-2602]
+  - id: 25
+    name: MCP-Strict Continuous Platform Self-Heal & Optimize
+    goal: >
+      Drive a continuous, MCP-tool-strict self-heal / self-optimize campaign across
+      the entire first-party Symbotree platform on the private plane (inventory →
+      sense → queue → closed-loop sandbox → verify), with blast-radius policy and
+      catalog evidence — without widening the public Cloud Run autonomy-edge allowlist.
+    tickets:
+      - id: PLATOPT-3201
+        title: Architect MCP inventory playbook (crate matrix)
+        epic: PLATOPT-3200
+        priority: 119
+        status: pending
+        paths:
+          [
+            docs/project-files/13-platopt/PLATOPT-3200-mcp-strict-platform-self-heal-optimize.md,
+            docs/project-files/13-platopt/PLATOPT-3201-architect-mcp-inventory.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Proposed. Batched pack_context + query_ast_node coverage of all first-party
+          crates; inventory evidence JSON. MCP-strict L0. No surgery; no edge changes.
+          next_open(25) → PLATOPT-3201.
+        depends_on: [CTXPACK-2603]
+      - id: PLATOPT-3202
+        title: Multi-signal ingest matrix (SAST / CI / soak / tests)
+        epic: PLATOPT-3200
+        priority: 120
+        status: pending
+        paths:
+          [
+            docs/project-files/13-platopt/PLATOPT-3202-multi-signal-ingest.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Proposed. run_sast_scan → ingest_heal_queue → list_heal_queue with
+          classification honesty. No durable source mutation.
+        depends_on: [PLATOPT-3201]
+      - id: PLATOPT-3203
+        title: Live probe → telemetry → heal-queue feedback
+        epic: PLATOPT-3200
+        priority: 121
+        status: pending
+        paths:
+          [
+            docs/project-files/13-platopt/PLATOPT-3203-probe-telemetry-ingest.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Proposed. Selective bpftime/USDT attach → drain telemetry → ingest;
+          require live=true or honesty attestation. Private plane all + TINF-3100.
+        depends_on: [PLATOPT-3201]
+      - id: PLATOPT-3204
+        title: Component-wise closed-loop campaign (dry-run → sandbox)
+        epic: PLATOPT-3200
+        priority: 122
+        status: pending
+        paths:
+          [
+            docs/project-files/13-platopt/PLATOPT-3204-component-closed-loop-campaign.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Proposed. Demo + platform (≥3 crates) run_closed_loop dry_run/apply;
+          list_promote_status; main_untouched=true. Prefer closed-loop over raw surgery.
+        depends_on: [PLATOPT-3202]
+      - id: PLATOPT-3205
+        title: Blast-radius & heal policy governor
+        epic: PLATOPT-3200
+        priority: 123
+        status: pending
+        paths:
+          [
+            docs/project-files/13-platopt/PLATOPT-3205-blast-radius-policy.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Proposed. Machine-readable policy caps (files/intents/components/denies);
+          tests refuse out-of-policy apply. No allowlist widen.
+        depends_on: [PLATOPT-3201]
+      - id: PLATOPT-3206
+        title: Continuous cadence + catalog / LangGraph evidence gate
+        epic: PLATOPT-3200
+        priority: 124
+        status: pending
+        paths:
+          [
+            docs/project-files/13-platopt/PLATOPT-3206-cadence-catalog-gate.md,
+            docs/project-files/13-platopt/PLATOPT-3200-mcp-strict-platform-self-heal-optimize.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Proposed. L4 cadence runbook + LangGraph/catalog close; epic Complete when
+          next_open(25) None. Public edge unchanged. L5 auto-merge out of scope.
+        depends_on: [PLATOPT-3204, PLATOPT-3205]
