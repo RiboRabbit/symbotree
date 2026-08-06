@@ -68,8 +68,8 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is not None
     assert state["selected"]["id"] == "PLATOPT-3205"
     assert state.get("done") is True
-    # Phase 26 next open is TINF-3205 after 3204 runbook (does not steal global next_open).
+    # Phase 26 has no open work after TINF-3205 epic close.
     state = run_orchestrator(root=root, phase=26, dry_run=True)
-    assert state.get("selected") is not None
-    assert state["selected"]["id"] == "TINF-3205"
+    assert state.get("selected") is None
     assert state.get("done") is True
+    assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True

@@ -99,6 +99,10 @@ from symbotree_orchestrator.supply_chain_audit import verify_supply_chain_audit
 from symbotree_orchestrator.symbol_stream import STREAM_FIXTURE_FILES, stream_files_concurrently
 from symbotree_orchestrator.usdt_jit_probe import verify_usdt_jit_probe
 from symbotree_orchestrator.vuln_patch import verify_vuln_patch
+from symbotree_orchestrator.warm_sticky_validate import (
+    WARM_STICKY_TICKETS,
+    verify_warm_sticky,
+)
 
 #: Tickets whose apply-mode execution should exercise the Rust CPU worker
 #: pool (PARSER-103) via a non-blocking async dispatch node, rather than
@@ -2020,6 +2024,36 @@ async def livebpf_validate_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def warm_sticky_validate_node(state: OrchestratorState) -> dict[str, Any]:
+    """TINF-3200 warm sticky host gate chunks (noop for other tickets)."""
+    selected = state.get("selected")
+    if not selected or selected["id"] not in WARM_STICKY_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped warm-sticky verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_warm_sticky(root, ticket_id=selected["id"])
+    execution = dict(state.get("execution") or {})
+    execution["warm_sticky"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"Warm-sticky {selected['id']} across {result.get('chunk_count')} "
+                f"chunks: ok={result.get('ok')}"
+            )
+        ],
+    }
+
+
 async def architect_inventory_node(state: OrchestratorState) -> dict[str, Any]:
     """Fan AUTONOMY-1503 architect capability inventory asynchronously.
 
@@ -2858,6 +2892,7 @@ def build_orchestrator_graph():
     graph.add_node("local_ci_validate", local_ci_validate_node)
     graph.add_node("mcpops_validate", mcpops_validate_node)
     graph.add_node("livebpf_validate", livebpf_validate_node)
+    graph.add_node("warm_sticky_validate", warm_sticky_validate_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2930,7 +2965,8 @@ def build_orchestrator_graph():
     graph.add_edge("session_accounting_validate", "local_ci_validate")
     graph.add_edge("local_ci_validate", "mcpops_validate")
     graph.add_edge("mcpops_validate", "livebpf_validate")
-    graph.add_edge("livebpf_validate", "verify_ticket")
+    graph.add_edge("livebpf_validate", "warm_sticky_validate")
+    graph.add_edge("warm_sticky_validate", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -2998,7 +3034,7 @@ def run_orchestrator(
     `pack_context_validate`, CTXPACK-1801/1803/1901/2001/2003;
     `session_accounting_validate`, CTXPACK-1802/1902/2002;
     `local_ci_validate`, CIOPS retirement; `mcpops_validate`, MCPOPS-3000;
-    `livebpf_validate`, TINF-3100;
+    `livebpf_validate`, TINF-3100; `warm_sticky_validate`, TINF-3200;
     `catalog_closure`, EPIC-000 empty-catalog
     regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the
