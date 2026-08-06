@@ -238,6 +238,8 @@ artifacts; they are grouped here by role and epic ID.
 |------|---------------|---------|
 | `PLATOPT-3200-mcp-strict-platform-self-heal-optimize.md` | `PLATOPT-3200` | Epic: continuous MCP-strict self-heal/optimize across all crates |
 | `PLATOPT-3201-architect-mcp-inventory.md` | `PLATOPT-3201` | Batched `pack_context` + `query_ast_node` inventory |
+| `PLATOPT-3201-inventory-evidence.json` | `PLATOPT-3201` | Redacted MCP inventory evidence (files + queries + summary) |
+| `PLATOPT-3201-agent-prompt-pack.md` | `PLATOPT-3201` | Ready-to-copy Architect inventory agent prompt |
 | `PLATOPT-3202-multi-signal-ingest.md` | `PLATOPT-3202` | SAST/CI/soak/tests → heal queue |
 | `PLATOPT-3203-probe-telemetry-ingest.md` | `PLATOPT-3203` | Live probe telemetry → heal queue |
 | `PLATOPT-3204-component-closed-loop-campaign.md` | `PLATOPT-3204` | Component-wise closed-loop dry-run → sandbox |
