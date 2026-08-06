@@ -447,8 +447,7 @@ fn ctxpack_2603_freeze_no_naive_root_install_dod() {
     // CTXPACK-2103 prepare hoist comment must remain (no prepare-in-loop regression).
     let cache_src = include_str!("../../symbotree-cache/src/lib.rs");
     assert!(
-        cache_src.contains("CTXPACK-2103")
-            && cache_src.contains("prepare once outside the climb"),
+        cache_src.contains("CTXPACK-2103") && cache_src.contains("prepare once outside the climb"),
         "CTXPACK-2103 prepare hoist must remain"
     );
 }
