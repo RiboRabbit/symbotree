@@ -40,7 +40,7 @@ def test_catalog_empty_and_next_open_none():
     assert result["active"] == []
     assert result["summary"]["implemented"] == result["summary"]["total"] == 47
     # EPIC-000 subset closed; Phase 27 WORLD-3300 keeps global next_open open.
-    assert result.get("catalog_next_open") == "WORLD-3304"
+    assert result.get("catalog_next_open") == "WORLD-3305"
 
 
 def test_critical_invariant_paths_present():

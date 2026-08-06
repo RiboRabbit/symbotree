@@ -6,7 +6,7 @@ Ready-to-copy prompt after catalog opens WORLD-3300.
 You are implementing WORLD-3300 Living World Field (evolve pack_context).
 
 Catalog: agents/tickets.yaml Phase 27; WORLD-3301 implemented.
-next_open() / next_open(27) → WORLD-3304, then 3305..3306 in order.
+next_open() / next_open(27) → WORLD-3305, then 3306 in order.
 
 Read first:
 - docs/project-files/14-world/WORLD-3300-living-world-pack-context.md

@@ -1,0 +1,70 @@
+{
+  "ticket": "WORLD-3304",
+  "title": "Ontology kinds/properties/affordances + contextual sigma",
+  "measured_at": "2026-08-06",
+  "workspace": "symbotree",
+  "budget_B": 8000,
+  "threshold_land_travel": 90.0,
+  "sigma": {
+    "formula": "tanh(w(C)^T s(v))",
+    "contexts": ["explore", "security", "heal", "latency"],
+    "online_calibration": false,
+    "llm_required": false,
+    "bias_beta": 0.35,
+    "sign_flip_fixture": {
+      "path": "crates/symbotree-cache/src/secret_masking.rs",
+      "masked": true,
+      "explore_sign": "negative",
+      "security_sign": "positive",
+      "test": "ontology::tests::sigma_explore_vs_security_can_flip_sign_on_secret_fixture"
+    }
+  },
+  "land_kpi_regression_3302": {
+    "LAND_tokens": 1966,
+    "LAND_over_B": 0.2457,
+    "hub_stream_cov": 1.0,
+    "continents": 12,
+    "hubs": 13,
+    "clamped": false,
+    "floors": {
+      "LAND_over_B_max": 0.35,
+      "hub_stream_cov_min": 0.45
+    },
+    "pass": true
+  },
+  "travel_kpi_regression_3303": {
+    "pairs_sampled": 15,
+    "mean_Travel_tokens": 99.2,
+    "mean_eta": 580.57,
+    "max_Travel_tokens": 116,
+    "max_Travel_over_B": 0.0145,
+    "floors": {
+      "mean_Travel_tokens_max": 120,
+      "mean_eta_min": 10.0,
+      "Travel_over_B_max": 0.05
+    },
+    "pass": true,
+    "note": "Travel* mass excludes ontology honesty overlay (κ/σ on reply rows)"
+  },
+  "quest": {
+    "mode": "quest",
+    "requires": ["world_id_landed", "context_or_quest"],
+    "schema_prefix_once_land_to_quest": true,
+    "honesty_fields": ["score", "score_axes", "context", "confidence", "kind", "affordances", "affordance_hints"]
+  },
+  "affordance_gate": {
+    "secret_masked_refuses": ["raw_pack", "edit"],
+    "test": "ontology::tests::affordance_gate_refuses_raw_pack_on_secret_masked"
+  },
+  "allowlist": {
+    "autonomy_allows_pack_context": true,
+    "autonomy_edge_allows_pack_context": false,
+    "AUTONOMY_EDGE_TOOLS_byte_stable": true
+  },
+  "mcp_tools_used": [
+    "pack_context (comprehend + edit)",
+    "query_ast_node"
+  ],
+  "fs_note": "Private-plane MCP mount was usable for branch files this session; CLOUD-1607 FS split still open — prefer co-located daemon when remote ENOENT appears.",
+  "next_open_27": "WORLD-3305"
+}

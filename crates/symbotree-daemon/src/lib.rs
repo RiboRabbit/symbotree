@@ -54,6 +54,7 @@ pub mod allowlist;
 pub mod auth;
 pub mod delivery;
 pub mod mcp;
+pub mod ontology;
 pub mod platform;
 pub mod real_repo_baseline;
 pub mod server;

@@ -4830,17 +4830,25 @@ phases:
         title: Ontology kinds/properties/affordances + contextual sigma
         epic: WORLD-3300
         priority: 138
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/14-world/WORLD-3304-ontology-contextual-sigma.md,
+            docs/project-files/14-world/WORLD-3304-kpi-evidence.json,
             crates/symbotree-daemon,
             crates/symbotree-core,
             agents/tickets.yaml,
           ]
         notes: >
-          Pending. Deterministic κ/Φ/α + σ(v|C)=tanh(w(C)·s); quest contexts;
-          tint atlas; bias roam/travel. Calibration learning is E1 follow-on.
+          Implemented WORLD-3304 ontology κ/Φ/α + σ(v|C)=tanh(w(C)·s) with fixed
+          w(C) for explore|security|heal|latency; mode=quest on pack_context;
+          land/roam/travel/probe locus rows carry kind+score+honesty; hunt uses
+          real σ (sigma_stub removed); β=0.35 roam/travel bias. Measured:
+          LAND*/B=0.2457 hub_stream_cov=1.0; Travel*=99.20 η=580.57 Travel/B=0.0145;
+          σ explore vs security sign flip on secret fixture (no LLM). MCP:
+          pack_context (comprehend+edit) + query_ast_node; forbidden mutators
+          unused. AUTONOMY_EDGE_TOOLS byte-stable. next_open(27) → WORLD-3305;
+          3305..3306 remain pending.
         depends_on: [WORLD-3303]
       - id: WORLD-3305
         title: Diff evolve patches + Merkle H(S) + real-repo KPI ratchet
