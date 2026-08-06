@@ -236,10 +236,11 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_2501_present"] is True
     assert result["required"]["ctxpack_2501_implemented"] is True
     assert result["required"]["ctxpack_2502_present"] is True
+    assert result["required"]["ctxpack_2502_implemented"] is True
     assert result["required"]["ctxpack_2503_present"] is True
     assert result["epic"] == "CTXPACK-2500"
     assert result["closed_epic"] == "CTXPACK-2400"
-    assert result["next_open"] == "CTXPACK-2502"
+    assert result["next_open"] == "CTXPACK-2503"
     assert result["epic_complete"] is False
 
 
@@ -288,8 +289,31 @@ def test_heal_path_surgery_install_2403_landed():
     assert result["ctxpack_2403_ok"] is True
 
 
+def test_heal_path_install_planner_2502_landed():
+    """CTXPACK-2502 landed: design + planner hard; freeze soft."""
+    root = repo_root_from(Path(__file__))
+    result = check_heal_path_install_planner(root)
+    assert result["ok"] is True, result.get("missing")
+    assert result["required"]["epic_doc_present"] is True
+    assert result["required"]["ticket_docs_present"] is True
+    assert result["required"]["phase23_catalog_present"] is True
+    assert result["required"]["design_spike_landed"] is True
+    assert result["required"]["planner_implemented"] is True
+    assert result["status_2501"] == "implemented"
+    assert result["status_2502"] == "implemented"
+    assert result["status_2503"] == "pending"
+    assert result["ctxpack_2501_ok"] is True
+    assert result["ctxpack_2502_ok"] is True
+    assert result["ctxpack_2503_ok"] is False
+    assert "planner_implemented" not in result["soft"]
+    assert "freeze_suite_planner_hold" in result["soft"]
+
+
 def test_heal_path_install_planner_2501_landed():
-    """CTXPACK-2501 landed: design spike hard; planner/freeze soft."""
+    """CTXPACK-2501 artifacts remain; superseded once 2502 lands.
+
+    Prefer test_heal_path_install_planner_2502_landed for current closeout.
+    """
     root = repo_root_from(Path(__file__))
     result = check_heal_path_install_planner(root)
     assert result["ok"] is True, result.get("missing")
@@ -298,12 +322,17 @@ def test_heal_path_install_planner_2501_landed():
     assert result["required"]["phase23_catalog_present"] is True
     assert result["required"]["design_spike_landed"] is True
     assert result["status_2501"] == "implemented"
-    assert result["status_2502"] == "pending"
+    if result["status_2502"] == "implemented":
+        assert result["required"]["planner_implemented"] is True
+        assert result["ctxpack_2502_ok"] is True
+        assert "planner_implemented" not in result["soft"]
+    else:
+        assert result["required"]["planner_implemented"] is False
+        assert result["ctxpack_2502_ok"] is False
+        assert "planner_implemented" in result["soft"]
     assert result["status_2503"] == "pending"
     assert result["ctxpack_2501_ok"] is True
-    assert result["ctxpack_2502_ok"] is False
     assert result["ctxpack_2503_ok"] is False
-    assert "planner_implemented" in result["soft"]
     assert "freeze_suite_planner_hold" in result["soft"]
 
 
@@ -417,7 +446,7 @@ def test_verify_pack_context_ok():
     assert result["catalog_epic"] == "CTXPACK-2500"
     assert result["catalog_closed_epic"] == "CTXPACK-2400"
     assert result["catalog_epic_complete"] is False
-    assert result["catalog_next_open"] == "CTXPACK-2502"
+    assert result["catalog_next_open"] == "CTXPACK-2503"
     assert result["ctxpack_2102_ok"] is True
     assert result["ctxpack_2103_ok"] is True
     assert result["pack_path_graph_fuse_ok"] is True
@@ -434,7 +463,7 @@ def test_verify_pack_context_ok():
     assert result["ctxpack_2403_ok"] is True
     assert result["heal_path_install_planner_ok"] is True
     assert result["ctxpack_2501_ok"] is True
-    assert result["ctxpack_2502_ok"] is False
+    assert result["ctxpack_2502_ok"] is True
     assert result["ctxpack_2503_ok"] is False
 
 

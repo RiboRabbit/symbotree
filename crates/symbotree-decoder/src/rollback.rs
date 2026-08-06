@@ -21,7 +21,8 @@
 
 use crate::admit::AdmissionGate;
 use crate::localize::{find_by_hash, localize_intents};
-use crate::surgery::{apply_surgery, SurgeryError, SurgeryReport};
+use crate::surgery::{apply_surgery, SurgeryEdit, SurgeryError, SurgeryReport};
+use crate::topo_lock::{nest_relation, DagNodeRef, NestRelation};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -500,21 +501,21 @@ impl SurgeryWorkspace {
         if let Some(cache) = cache {
             let parsed = parse_source(&self.baseline.path, &modified, self.baseline.language)
                 .map_err(|err| SurgeryError::Reparse(err.to_string()))?;
-            // CTXPACK-2402: prefer surgical install_subtree when L1–L6 hold;
-            // F1–F6 / install errors fall back to full upsert_parse (never
-            // abort an approved heal because surgical install refused).
+            // CTXPACK-2502: prefer surgical install_subtree when L3a/L3b/L3c
+            // hold; F1–F6 / install errors fall back to full upsert_parse
+            // (never abort an approved heal because surgical install refused).
             match commit_cache_surgical(cache, &self.baseline, &report, &parsed) {
                 Ok(()) => {
                     debug!(
                         path = %self.baseline.path,
-                        "CTXPACK-2402 surgical cache commit via install_subtree"
+                        "CTXPACK-2502 surgical cache commit via install_subtree"
                     );
                 }
                 Err(reason) => {
                     debug!(
                         path = %self.baseline.path,
                         %reason,
-                        "CTXPACK-2402 surgical cache commit refused; upsert_parse fallback"
+                        "CTXPACK-2502 surgical cache commit refused; upsert_parse fallback"
                     );
                     cache.upsert_parse(&parsed)?;
                 }
@@ -595,9 +596,16 @@ impl SurgicalCommitRefuse {
     }
 }
 
-/// CTXPACK-2402: prefer [`AstCache::install_subtree`] when the 2401 legality
-/// matrix L1–L6 holds. Returns `Err` for F1–F6 so [`SurgeryWorkspace::commit`]
-/// can fall back to full-file `upsert_parse`.
+/// CTXPACK-2502 install planner: prefer [`AstCache::install_subtree`] when
+/// L3a / L3b / L3c hold (extends CTXPACK-2401 L1–L6). Returns `Err` for F1–F6
+/// so [`SurgeryWorkspace::commit`] can fall back to full-file `upsert_parse`.
+///
+/// | Path | When |
+/// |------|------|
+/// | **L3a** | single-target Replace (CTXPACK-2402; must not regress) |
+/// | **L3b** | N× disjoint non-overlapping install roots, topo-ordered |
+/// | **L3c** | one LCA covers the batch when N× would ancestor-overlap |
+/// | **F1–F6** | anything else — never abort an approved heal |
 fn commit_cache_surgical(
     cache: &mut AstCache,
     baseline: &VerifiedBaseline,
@@ -605,116 +613,110 @@ fn commit_cache_surgical(
     parsed: &ParseResult,
 ) -> Result<(), SurgicalCommitRefuse> {
     // L2: every intent target must resolve to a baseline pin with node_id.
-    if report.target_hashes.is_empty() {
+    if report.target_hashes.is_empty() || report.edits.is_empty() {
         return Err(SurgicalCommitRefuse::new(
             "F1",
-            "no target hashes on surgery report",
+            "no target hashes / edits on surgery report",
         ));
     }
-    let mut pins = Vec::with_capacity(report.target_hashes.len());
-    for hash in &report.target_hashes {
-        let Some(pin) = baseline.targets.get(hash.as_str()) else {
+    if report.edits.len() != report.target_hashes.len() {
+        return Err(SurgicalCommitRefuse::new(
+            "F2",
+            format!(
+                "edit/target arity mismatch (edits={}, targets={})",
+                report.edits.len(),
+                report.target_hashes.len()
+            ),
+        ));
+    }
+
+    let mut paired: Vec<(&CachedSubtreePin, &SurgeryEdit)> = Vec::with_capacity(report.edits.len());
+    for edit in &report.edits {
+        let Some(pin) = baseline.targets.get(edit.target_hash.as_str()) else {
             return Err(SurgicalCommitRefuse::new(
                 "F1",
-                format!("missing baseline pin for {}", hash.as_str()),
+                format!("missing baseline pin for {}", edit.target_hash.as_str()),
             ));
         };
-        pins.push(pin);
+        if edit.target_hash.as_str() != pin.hash.as_str() {
+            return Err(SurgicalCommitRefuse::new(
+                "F1",
+                "edit target_hash does not match baseline pin",
+            ));
+        }
+        paired.push((pin, edit));
     }
 
-    // Narrow legal surface for 2402: single-target Replace only.
-    // Multi-intent / Excise / Inject → upsert fallback (F2 / span remap risk).
-    if pins.len() != 1
-        || report.edits.len() != 1
-        || report.replaced != 1
-        || report.injected > 0
-        || report.excised > 0
-    {
-        return Err(SurgicalCommitRefuse::new(
-            "F2",
-            format!(
-                "surgical install limited to single-target Replace (pins={}, edits={}, replaced={}, injected={}, excised={})",
-                pins.len(),
-                report.edits.len(),
-                report.replaced,
-                report.injected,
-                report.excised
-            ),
-        ));
+    // Map each edit to its preferred install root (pin for Replace; parent for
+    // Excise/Inject). Remaining F2 surfaces: root-parent Excise/Inject (F3),
+    // unordered / non-coverable overlap, and ASG/redaction refuse (F4–F6).
+    let mut preferred: Vec<InstallRoot> = Vec::with_capacity(paired.len());
+    for (pin, edit) in &paired {
+        preferred.push(preferred_install_root(cache, baseline, pin, edit)?);
     }
 
-    let pin = pins[0];
-    let edit = &report.edits[0];
-    if edit.operation != "replace" {
-        return Err(SurgicalCommitRefuse::new(
-            "F2",
-            format!("operation `{}` is not replace", edit.operation),
-        ));
-    }
-    if edit.target_hash.as_str() != pin.hash.as_str() {
-        return Err(SurgicalCommitRefuse::new(
-            "F1",
-            "edit target_hash does not match baseline pin",
-        ));
+    // Coalesce identical install roots (e.g. two Excises under the same parent).
+    let mut unique_roots: Vec<InstallRoot> = Vec::new();
+    for root in preferred {
+        if !unique_roots
+            .iter()
+            .any(|r| r.node_id == root.node_id && r.start_byte == root.start_byte)
+        {
+            unique_roots.push(root);
+        }
     }
 
-    // F3: root-level install not ratified — keep upsert.
-    let rows = cache
-        .subtree(&baseline.path, pin.node_id)
-        .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?;
-    let Some(cached_root) = rows.iter().find(|n| n.node_id == pin.node_id) else {
-        return Err(SurgicalCommitRefuse::new(
-            "F1",
-            format!("baseline node_id {} missing from cache", pin.node_id),
-        ));
-    };
-    if cached_root.parent_node_id.is_none() {
-        return Err(SurgicalCommitRefuse::new(
-            "F3",
-            "root-level install not ratified; upsert_parse required",
-        ));
-    }
+    let plan = plan_surgical_installs(cache, baseline, &unique_roots, &report.edits)?;
 
-    // Post-surgery span for a single Replace (no prior-edit coordinate shift).
-    let new_start = edit.start_byte;
-    let new_end = edit.start_byte.saturating_add(edit.injected_len);
-    if new_end < new_start || new_end > report.modified_source.len() {
-        return Err(SurgicalCommitRefuse::new(
-            "F6",
-            format!("replacement span {new_start}..{new_end} out of bounds"),
-        ));
-    }
-
-    let Some(new_node) = find_node_by_exact_span(
-        &parsed.root,
-        new_start,
-        new_end,
-        Some(pin.subtree.kind.as_str()),
-    )
-    .or_else(|| find_node_by_exact_span(&parsed.root, new_start, new_end, None)) else {
-        return Err(SurgicalCommitRefuse::new(
-            "F6",
-            format!(
-                "no post-surgery node at span {new_start}..{new_end} matching baseline kind {}",
-                pin.subtree.kind
-            ),
-        ));
-    };
-
-    // Remap preorder ids so install_subtree root matches the *pre-edit*
-    // cached node_id (tree-sitter / parser ids renumber on full reparse).
+    // Locate + remap all subtrees *before* any CACHE-201 write (atomic plan).
     let id_high_water = cache
         .max_node_id(&baseline.path)
         .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?
-        .unwrap_or(pin.node_id);
-    let mut subtree = new_node.clone();
-    remap_subtree_ids_for_install(&mut subtree, pin.node_id, id_high_water);
+        .unwrap_or(0);
+    let mut next_high_water = id_high_water;
+    let mut prepared: Vec<PreparedInstall> = Vec::with_capacity(plan.len());
+    for site in &plan {
+        let (new_start, new_end) = post_surgery_span(site.start_byte, site.end_byte, &report.edits)
+            .map_err(|d| SurgicalCommitRefuse::new("F2", d))?;
+        if new_end < new_start || new_end > report.modified_source.len() {
+            return Err(SurgicalCommitRefuse::new(
+                "F6",
+                format!("install span {new_start}..{new_end} out of bounds"),
+            ));
+        }
+        let Some(new_node) =
+            find_node_by_exact_span(&parsed.root, new_start, new_end, Some(site.kind.as_str()))
+                .or_else(|| find_node_by_exact_span(&parsed.root, new_start, new_end, None))
+        else {
+            return Err(SurgicalCommitRefuse::new(
+                "F6",
+                format!(
+                    "no post-surgery node at span {new_start}..{new_end} matching kind {}",
+                    site.kind
+                ),
+            ));
+        };
+        let mut subtree = new_node.clone();
+        remap_subtree_ids_for_install(&mut subtree, site.node_id, next_high_water);
+        next_high_water = max_subtree_id(&subtree).max(next_high_water);
+        let redactions = redactions_for_subtree_span(&parsed.redactions, &subtree);
+        prepared.push(PreparedInstall {
+            node_id: site.node_id,
+            subtree,
+            redactions,
+        });
+    }
 
-    let redactions = redactions_for_subtree_span(&parsed.redactions, &subtree);
-
-    cache
-        .install_subtree(&baseline.path, pin.node_id, &subtree, &redactions)
-        .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?;
+    for prep in &prepared {
+        cache
+            .install_subtree(
+                &baseline.path,
+                prep.node_id,
+                &prep.subtree,
+                &prep.redactions,
+            )
+            .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?;
+    }
 
     // L6: install_subtree does not refresh files.source_hash.
     cache
@@ -722,6 +724,288 @@ fn commit_cache_surgical(
         .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?;
 
     Ok(())
+}
+
+/// One CACHE-201 install root chosen by the planner (pre-edit coordinates).
+#[derive(Debug, Clone)]
+struct InstallRoot {
+    node_id: u64,
+    kind: String,
+    start_byte: usize,
+    end_byte: usize,
+    depth: usize,
+}
+
+struct PreparedInstall {
+    node_id: u64,
+    subtree: AstNode,
+    redactions: Vec<Redaction>,
+}
+
+/// Prefer install-at-pin for Replace; install-at-parent for Excise/Inject.
+fn preferred_install_root(
+    cache: &AstCache,
+    baseline: &VerifiedBaseline,
+    pin: &CachedSubtreePin,
+    edit: &SurgeryEdit,
+) -> Result<InstallRoot, SurgicalCommitRefuse> {
+    let depth = depth_of_id(baseline.root.as_ref(), pin.node_id).unwrap_or(0);
+    match edit.operation.as_str() {
+        "replace" => {
+            ensure_non_root_install(cache, &baseline.path, pin.node_id)?;
+            Ok(InstallRoot {
+                node_id: pin.node_id,
+                kind: pin.subtree.kind.clone(),
+                start_byte: pin.subtree.start_byte,
+                end_byte: pin.subtree.end_byte,
+                depth,
+            })
+        }
+        "excise" | "inject" => {
+            // Excise/Inject change the parent's child list / span; installing at
+            // the pin would miss the sibling insert (Inject) or leave a hole
+            // (Excise). Parent install is the ratified shape; root parent → F3.
+            let Some(parent) = find_parent_node(baseline.root.as_ref(), pin.node_id) else {
+                return Err(SurgicalCommitRefuse::new(
+                    "F3",
+                    "excise/inject parent missing; upsert_parse required",
+                ));
+            };
+            ensure_non_root_install(cache, &baseline.path, parent.id)?;
+            let parent_depth = depth_of_id(baseline.root.as_ref(), parent.id).unwrap_or(0);
+            Ok(InstallRoot {
+                node_id: parent.id,
+                kind: parent.kind.clone(),
+                start_byte: parent.start_byte,
+                end_byte: parent.end_byte,
+                depth: parent_depth,
+            })
+        }
+        other => Err(SurgicalCommitRefuse::new(
+            "F2",
+            format!("unsupported surgical operation `{other}`"),
+        )),
+    }
+}
+
+fn ensure_non_root_install(
+    cache: &AstCache,
+    path: &str,
+    node_id: u64,
+) -> Result<(), SurgicalCommitRefuse> {
+    let rows = cache
+        .subtree(path, node_id)
+        .map_err(|e| SurgicalCommitRefuse::new("F6", e.to_string()))?;
+    let Some(cached) = rows.iter().find(|n| n.node_id == node_id) else {
+        return Err(SurgicalCommitRefuse::new(
+            "F1",
+            format!("baseline node_id {node_id} missing from cache"),
+        ));
+    };
+    if cached.parent_node_id.is_none() {
+        return Err(SurgicalCommitRefuse::new(
+            "F3",
+            "root-level install not ratified; upsert_parse required",
+        ));
+    }
+    Ok(())
+}
+
+/// L3b when roots are pairwise disjoint; L3c LCA cover when they nest; else F2.
+fn plan_surgical_installs(
+    cache: &AstCache,
+    baseline: &VerifiedBaseline,
+    roots: &[InstallRoot],
+    _edits: &[SurgeryEdit],
+) -> Result<Vec<InstallRoot>, SurgicalCommitRefuse> {
+    if roots.is_empty() {
+        return Err(SurgicalCommitRefuse::new("F2", "no install roots"));
+    }
+
+    let refs: Vec<DagNodeRef> = roots
+        .iter()
+        .map(|r| DagNodeRef {
+            // Synthetic keys — nest_relation only needs spans (+ distinct hashes
+            // so Same does not collapse distinct install roots).
+            hash: NodeHash(format!("install-{}", r.node_id)),
+            kind: r.kind.clone(),
+            start_byte: r.start_byte,
+            end_byte: r.end_byte,
+            depth: r.depth,
+        })
+        .collect();
+
+    let mut any_nest = false;
+    let mut any_overlap = false;
+    for i in 0..refs.len() {
+        for j in (i + 1)..refs.len() {
+            match nest_relation(&refs[i], &refs[j]) {
+                NestRelation::Disjoint | NestRelation::Same => {}
+                NestRelation::Ancestor | NestRelation::Descendant => any_nest = true,
+                NestRelation::Overlap => any_overlap = true,
+            }
+        }
+    }
+
+    if any_overlap {
+        return Err(SurgicalCommitRefuse::new(
+            "F2",
+            "overlapping install roots without containment; upsert_parse required",
+        ));
+    }
+
+    if !any_nest {
+        // L3a (N=1) / L3b (N× disjoint): topo order = deeper first, then
+        // later start_byte first (mirrors surgery high-to-low apply order).
+        let mut ordered = roots.to_vec();
+        ordered.sort_by(|a, b| {
+            b.depth
+                .cmp(&a.depth)
+                .then(b.start_byte.cmp(&a.start_byte))
+                .then(a.node_id.cmp(&b.node_id))
+        });
+        return Ok(ordered);
+    }
+
+    // L3c: one LCA whose baseline span covers every install root.
+    let cover_start = roots.iter().map(|r| r.start_byte).min().unwrap_or(0);
+    let cover_end = roots.iter().map(|r| r.end_byte).max().unwrap_or(0);
+    let lca = deepest_covering_node(baseline.root.as_ref(), cover_start, cover_end);
+    ensure_non_root_install(cache, &baseline.path, lca.id)?;
+    let lca_depth = depth_of_id(baseline.root.as_ref(), lca.id).unwrap_or(0);
+    Ok(vec![InstallRoot {
+        node_id: lca.id,
+        kind: lca.kind.clone(),
+        start_byte: lca.start_byte,
+        end_byte: lca.end_byte,
+        depth: lca_depth,
+    }])
+}
+
+fn edit_delta(edit: &SurgeryEdit) -> isize {
+    if edit.operation == "inject" {
+        edit.injected_len as isize
+    } else {
+        edit.injected_len as isize - edit.excised_len as isize
+    }
+}
+
+/// Map a pre-edit baseline span through the surgery edit list to post-surgery
+/// coordinates. Partial overlaps that are not containment refuse with F2.
+/// An exact Replace of this install root subsumes nested edits (replacement
+/// text is authoritative after topo apply).
+fn post_surgery_span(
+    baseline_start: usize,
+    baseline_end: usize,
+    edits: &[SurgeryEdit],
+) -> Result<(usize, usize), String> {
+    let exact_replace = edits.iter().find(|e| {
+        e.operation == "replace" && e.start_byte == baseline_start && e.end_byte == baseline_end
+    });
+
+    let mut start = baseline_start;
+    let mut end = baseline_end;
+    // Walk edits in original start order so cumulative shifts stay stable.
+    let mut ordered: Vec<&SurgeryEdit> = edits.iter().collect();
+    ordered.sort_by(|a, b| {
+        a.start_byte
+            .cmp(&b.start_byte)
+            .then(a.end_byte.cmp(&b.end_byte))
+    });
+    for edit in ordered {
+        let delta = edit_delta(edit);
+        if edit.operation == "inject" {
+            let at = edit.end_byte;
+            if at <= baseline_start {
+                start = offset_saturating(start, delta);
+                end = offset_saturating(end, delta);
+            } else if exact_replace.is_none() && at <= baseline_end {
+                // Insert inside or at the end of this install root.
+                end = offset_saturating(end, delta);
+            }
+            // Nested inject under an exact Replace of this root is subsumed.
+            continue;
+        }
+        // Replace / Excise on [edit.start_byte, edit.end_byte).
+        if edit.end_byte <= baseline_start {
+            start = offset_saturating(start, delta);
+            end = offset_saturating(end, delta);
+        } else if edit.start_byte == baseline_start
+            && edit.end_byte == baseline_end
+            && edit.operation == "replace"
+        {
+            end = offset_saturating(start, edit.injected_len as isize);
+        } else if exact_replace.is_some() {
+            // Nested under the exact Replace of this root — subsumed.
+            continue;
+        } else if edit.start_byte >= baseline_end {
+            // strictly after
+        } else if edit.start_byte >= baseline_start && edit.end_byte <= baseline_end {
+            end = offset_saturating(end, delta);
+        } else {
+            return Err(format!(
+                "edit {}..{} partially overlaps install root {}..{}",
+                edit.start_byte, edit.end_byte, baseline_start, baseline_end
+            ));
+        }
+    }
+    Ok((start, end))
+}
+
+fn offset_saturating(value: usize, delta: isize) -> usize {
+    if delta >= 0 {
+        value.saturating_add(delta as usize)
+    } else {
+        value.saturating_sub((-delta) as usize)
+    }
+}
+
+fn find_parent_node(root: &AstNode, child_id: u64) -> Option<&AstNode> {
+    for child in &root.children {
+        if child.id == child_id {
+            return Some(root);
+        }
+        if let Some(p) = find_parent_node(child, child_id) {
+            return Some(p);
+        }
+    }
+    None
+}
+
+fn depth_of_id(root: &AstNode, target_id: u64) -> Option<usize> {
+    fn walk(node: &AstNode, target_id: u64, depth: usize) -> Option<usize> {
+        if node.id == target_id {
+            return Some(depth);
+        }
+        for child in &node.children {
+            if let Some(d) = walk(child, target_id, depth + 1) {
+                return Some(d);
+            }
+        }
+        None
+    }
+    walk(root, target_id, 0)
+}
+
+fn deepest_covering_node(root: &AstNode, start: usize, end: usize) -> &AstNode {
+    let mut best = root;
+    fn walk<'a>(node: &'a AstNode, start: usize, end: usize, best: &mut &'a AstNode) {
+        if node.start_byte <= start && end <= node.end_byte {
+            *best = node;
+            for child in &node.children {
+                walk(child, start, end, best);
+            }
+        }
+    }
+    walk(root, start, end, &mut best);
+    best
+}
+
+fn max_subtree_id(node: &AstNode) -> u64 {
+    std::iter::once(node.id)
+        .chain(node.children.iter().map(max_subtree_id))
+        .max()
+        .unwrap_or(node.id)
 }
 
 /// Exact byte-span match in the post-surgery tree (optional kind filter).

@@ -51,7 +51,7 @@ start at measurement.
 | ID | Title | Priority | Status | Intent |
 |----|-------|----------|--------|--------|
 | **CTXPACK-2501** | Architecture + before-state for Excise / Inject / multi-intent / LCA | 113 | **Implemented** (this PR) | Measure F2 upsert gap; extend legality; draft freeze; **no rewrite** |
-| **CTXPACK-2502** | Implement install planner behind `commit_cache_surgical` | 114 | **Pending** | Prefer N× or LCA when L3 holds; keep Replace path; F1–F6 fallback |
+| **CTXPACK-2502** | Implement install planner behind `commit_cache_surgical` | 114 | **Implemented** | Prefer N× or LCA when L3 holds; keep Replace path; F1–F6 fallback |
 | **CTXPACK-2503** | Freeze suites + after-state + LangGraph close | 115 | **Pending** | Prove 2403 pins under new shapes; `next_open(23)` → None |
 
 ### Dependencies
@@ -105,6 +105,6 @@ CTXPACK-2503 (freeze proof + catalog close)
 2. One ticket per concern; branch `cursor/ctxpack-250N-…-cf18`; PRs **→ main**.
 3. Commits name `CTXPACK-250N`. Docs under `docs/project-files/08-ctxpack/`.
 4. Architecture → implement → freeze (mirror 2301→2303 / 2401→2403).
-5. LangGraph chunk `heal_path_install_planner`: 2501 hard once landed;
-   2502/2503 soft until they land; 2503 flips all hard.
+5. LangGraph chunk `heal_path_install_planner`: 2501+2502 hard once landed;
+   2503 soft until freeze; 2503 flips all hard.
 6. Never abort an approved heal on install refuse (F1–F6 upsert).
