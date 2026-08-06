@@ -41,7 +41,8 @@ policy. Phase 26 / TINF-3200 is Complete — do not reopen sticky-host work.
    (mirror MCPOPS-3005 / TINF-3205).
 4. Catalog: 3206 Implemented; epic Complete; next_open(25) None;
    update warm_sticky expectations so Phase 25 empties cleanly.
-5. Do not invent Phase 27; no edge/STREAM/cinf reopen; no L5 merge.
+5. Do not invent unrelated Phase 28+; Phase 27 WORLD-3300 is the product-asked
+   successor. No edge/STREAM/cinf reopen; no L5 merge.
 
 ## Non-negotiable invariants
 - Private plane only for --allow-tools all. Never widen AUTONOMY_EDGE_TOOLS.

@@ -172,7 +172,7 @@ Graph node: `platopt_validate` (after `warm_sticky_validate`).
 - Epic **PLATOPT-3200** → **Complete** (L4)
 - `catalog.next_open(25)` → **None**
 - `catalog.next_open(26)` → **None** (TINF-3200 already Complete)
-- Global `catalog.next_open()` → **None** (no Phase 27 invented)
+- Global `catalog.next_open()` → **None** *or* product-asked `WORLD-330*` (Phase 27 Living World); phases 25/26 stay empty
 - L5 / edge widen / STREAM reopen remain parked
 
 ---

@@ -201,7 +201,12 @@ def test_catalog_loads_phases():
     assert catalog.get("TINF-3205").status == "implemented"
     assert catalog.get("TINF-3205").is_done is True
     assert catalog.next_open(26) is None
-    assert catalog.next_open() is None
+    # Phase 27 WORLD-3300 opened by product ask after empty catalog.
+    assert catalog.next_open() is not None
+    assert catalog.next_open().id == "WORLD-3301"
+    assert catalog.next_open(27).id == "WORLD-3301"
+    assert catalog.get("WORLD-3301").status == "pending"
+    assert catalog.get("WORLD-3301").epic == "WORLD-3300"
     assert catalog.get("CTXPACK-2301") is not None
     assert catalog.get("CTXPACK-2301").status == "implemented"
     assert catalog.get("CTXPACK-2301").epic == "CTXPACK-2300"
