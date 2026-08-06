@@ -124,11 +124,13 @@ else
   bad "agents/tickets.yaml TINF-3204 not implemented"
 fi
 
-# Epic gate must remain pending.
-if grep -A20 'id: TINF-3205' "${CATALOG}" | grep -q 'status: pending'; then
-  ok "TINF-3205 left pending"
+# Epic gate status is owned by TINF-3205 / validate_warm_sticky_*. Pending
+# while the runbook ticket ships; implemented once the epic closes.
+if grep -A20 'id: TINF-3205' "${CATALOG}" \
+  | grep -qE 'status: (pending|implemented)'; then
+  ok "TINF-3205 present (pending or implemented)"
 else
-  bad "TINF-3205 must stay pending (epic gate)"
+  bad "TINF-3205 missing from catalog"
 fi
 
 note "n1.yml cold hatch retained"

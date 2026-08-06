@@ -4678,13 +4678,25 @@ phases:
         title: Catalog / validate gate + n1 escape hatch
         epic: TINF-3200
         priority: 134
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/09-tinf/TINF-3205-warm-host-catalog-gate.md,
             docs/project-files/09-tinf/TINF-3200-warm-sticky-private-plane-host.md,
+            scripts/validate_warm_sticky_private_plane_host.sh,
+            python/symbotree_orchestrator/symbotree_orchestrator/warm_sticky_validate.py,
+            python/symbotree_orchestrator/tests/test_warm_sticky_validate.py,
             agents/tickets.yaml,
           ]
         notes: >
-          Proposed. Epic close; n1 mirror retained; next_open(26) None; edge unchanged.
+          Implemented TINF-3205. Epic TINF-3200 Complete. Structural gate
+          validate_warm_sticky_private_plane_host.sh delegates 3202/3203/3204
+          validators and asserts ADR + n1 escape hatch + autonomy-edge /
+          AUTONOMY_EDGE_TOOLS unchanged + no product-CI Tailscale/long-hold
+          widen. LangGraph warm_sticky_validate (after livebpf_validate):
+          adr_option_a, bootstrap_once, refresh_path, runbook_url,
+          n1_escape_hatch, edge_unchanged, epic_closed. Catalog
+          next_open(26) None; global next_open stays Phase 25 (PLATOPT-3205).
+          Did not rewrite ADR/bootstrap/refresh/runbook bodies; did not steal
+          Phase 25.
         depends_on: [TINF-3201, TINF-3202, TINF-3203, TINF-3204]

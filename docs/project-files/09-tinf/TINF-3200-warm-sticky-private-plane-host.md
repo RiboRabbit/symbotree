@@ -1,7 +1,7 @@
 # TINF-3200 | Warm sticky private-plane host (git-fetch refresh)
 
 **Type:** Epic  
-**Status:** Proposed (TINF-3201 ADR + TINF-3202 bootstrap + TINF-3203 refresh + TINF-3204 runbook Implemented — Option A GCE sticky host; epic gate TINF-3205 pending)  
+**Status:** Complete (TINF-3201..3205 Implemented — Option A GCE sticky host; gate green; n1 cold hatch retained; public edge unchanged)  
 **Depends on:** TINF-2500/2501 (ephemeral `n1.yml`), TINF-3100 (live bpftime on tinf), SELFOPT-1701/1702 (private plane + source mount), CLOUD-1607 (FS identity — complementary)  
 **Owner role:** Principal Architect  
 **Plane:** **private only** (`symbotree-private-plane` / Tailscale). Never public Cloud Run.
@@ -101,7 +101,7 @@ Sources: `TINF-2500-ephemeral-private-plane-mcp-sessions.md`,
 | **TINF-3202** | One-time host bootstrap | 131 | **Implemented** — idempotent image/first-boot: Rust, bpftime, checkout, systemd unit |
 | **TINF-3203** | Refresh script (git fetch + incremental build + restart) | 132 | **Implemented** — `scripts/refresh_private_plane_host.sh`; evidence JSON with before/after SHA + wall-time vs cold n1 |
 | **TINF-3204** | Operator runbook + stable MCP URL | 133 | **Implemented** — runbook + MagicDNS / Cursor snippet (secret names only); honesty-attested URL stability |
-| **TINF-3205** | Catalog / validate gate + n1 escape hatch | 134 | Pending — tickets implemented; n1 still documented; structural/LangGraph checks; epic Complete |
+| **TINF-3205** | Catalog / validate gate + n1 escape hatch | 134 | **Implemented** — structural + LangGraph gate; n1 retained; next_open(26) None; epic Complete |
 
 ### Dependencies
 
@@ -172,12 +172,18 @@ bash scripts/refresh_private_plane_host.sh \
 - Live MagicDNS measurement honesty-attested when no sticky host in-session.  
 - Structural CI: `scripts/validate_sticky_host_runbook.sh`.
 
-### TINF-3205 — Gate — **Pending**
+### TINF-3205 — Gate — **Implemented**
 
-- Catalog tickets implemented; epic Complete.  
-- Validate script or LangGraph node: refresh script exists, ADR present, n1
-  mirror still present, edge allowlist unchanged.  
-- `next_open` for this phase empty.
+- Catalog tickets TINF-3201..3205 implemented; epic **Complete**.
+- Structural gate: `scripts/validate_warm_sticky_private_plane_host.sh`
+  (delegates to 3202/3203/3204 validators; asserts ADR + n1 + edge +
+  Phase 25 untouched).
+- LangGraph: `warm_sticky_validate` chunks
+  (`adr_option_a`, `bootstrap_once`, `refresh_path`, `runbook_url`,
+  `n1_escape_hatch`, `edge_unchanged`, `epic_closed`).
+- `catalog.next_open(26)` → **None**; global `next_open` stays Phase 25
+  (**PLATOPT-3205**).
+- No product-CI Tailscale / long-hold widen; n1 mirror retained forever.
 
 ---
 
