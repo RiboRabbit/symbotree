@@ -1,0 +1,39 @@
+# TINF-3202 — systemd unit template for sticky private-plane host (Option A).
+#
+# Installed by scripts/bootstrap_sticky_private_plane_host.sh after substituting
+# @WORKSPACE@ @USER@ @GROUP@ @BPFTIME_HOME@ @LISTEN@ @TOKEN_FILE@ @DAEMON_BIN@
+# @SOCKET@ @CARGO_BIN@.
+#
+# Private plane only. NEVER deploy this unit (or --allow-tools all) on public
+# Cloud Run. Requires operator gate --i-accept-private-all at bootstrap time.
+#
+# Secrets: token lives at @TOKEN_FILE@ (chmod 600). Never commit token values.
+
+[Unit]
+Description=Symbotree sticky private-plane MCP daemon (TINF-3202)
+Documentation=https://github.com/RiboRabbit/symbotree/blob/main/docs/project-files/09-tinf/TINF-3202-sticky-host-bootstrap.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@WORKSPACE@
+# TINF-3102: ProbeManager / locate_bpftime needs CLI on PATH + home env.
+Environment=SYMBOTREE_BPFTIME_HOME=@BPFTIME_HOME@
+Environment=PATH=@BPFTIME_HOME@:@CARGO_BIN@:/usr/local/bin:/usr/bin:/bin
+Environment=RUST_LOG=info
+ExecStart=@DAEMON_BIN@ \
+  --socket @SOCKET@ \
+  --listen @LISTEN@ \
+  --token-file @TOKEN_FILE@ \
+  --allow-tools all
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=65536
+# Do not leak Bearer into journal via ExecStart string beyond path reference.
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
