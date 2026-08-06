@@ -1,7 +1,7 @@
 # PLATOPT-3200 | MCP-Strict Continuous Platform Self-Heal & Optimize
 
 **Type:** Epic (post–CTXPACK-2600 / post–SELFOPT-1700)  
-**Status:** Proposed (architecture ratified for Phase 25)  
+**Status:** Complete (PLATOPT-3201..3206 Implemented — L4 cadence + catalog/LangGraph gate green; public edge unchanged; L5 parked)  
 **Owner role:** Principal Architect  
 **Depends on:** AUTONOMY-1501..1506, SELFOPT-1700..1706, MCPOPS-3000, TINF-2500/3100, CTXPACK-1800..2600 (heal-path install complete), CLOUD-1601 ADR (edge vs private split)  
 **Outcomes:** A **continuous, MCP-tool-strict** campaign that inventories, senses, heals, and optimizes **every first-party Symbotree crate** under the private plane — with evidence gates, blast-radius policy, and **zero** public-edge allowlist widening.
@@ -233,12 +233,16 @@ PLATOPT-3202 (static ingest) ──► PLATOPT-3204 (campaign) ──► PLATOPT
   - classification routing (bug vs optimize)  
 - Tests that campaign scripts / LangGraph nodes refuse out-of-policy applies.  
 - **Status:** Implemented — `.symbotree/platopt-policy.json` + `platopt_policy.py`
-  refuse path; PLATOPT-3206 still pending (epic cadence/gate).
+  refuse path; consumed by PLATOPT-3206 gate (not redesigned).
 
 ### PLATOPT-3206 — Cadence + gate
 
-- Runbook: how often to run L0→L3 on private plane; failure triage.  
-- LangGraph evidence chunks mirroring MCPOPS/TINF gates.  
+- **Status:** Implemented — L4 cadence runbook + redacted attestation index +
+  `platopt_validate` / `validate_platopt_cadence_gate.sh` (mirror MCPOPS-3005 /
+  TINF-3205).  
+- Runbook: how often to run L0→L3 on private plane; failure triage; human merge
+  only; prefer agent-local MCP (sticky MagicDNS only when live probes/`all`
+  needed).  
 - Catalog: Phase 25 tickets → `implemented`; epic Complete; `next_open(25) is None`.
 
 ---
@@ -272,14 +276,14 @@ PLATOPT-3202 (static ingest) ──► PLATOPT-3204 (campaign) ──► PLATOPT
 
 ## 9. Definition of Done (epic)
 
-- [ ] PLATOPT-3201..3206 tickets implemented (or explicitly cancelled with rationale)  
-- [ ] MCP-strict inventory evidence covers all §2.4 components at L0  
+- [x] PLATOPT-3201..3206 tickets implemented (or explicitly cancelled with rationale)  
+- [x] MCP-strict inventory evidence covers all §2.4 components at L0  
 - [x] At least one live or honesty-attested probe→queue path (3203)  
 - [x] Closed-loop dry-run + sandbox apply evidence with `main_untouched=true`  
 - [x] Platform-mode campaign ≥3 crates (not demo-only)  
 - [x] Policy governor present and tested (3205)  
-- [ ] LangGraph / catalog gate green; Phase 25 `next_open` empty  
-- [ ] Public edge allowlist **unchanged**  
+- [x] LangGraph / catalog gate green; Phase 25 `next_open` empty  
+- [x] Public edge allowlist **unchanged**  
 
 ---
 

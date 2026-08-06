@@ -242,14 +242,14 @@ def test_run_closed_loop_preflight_ok():
     assert result["allowed"] is True, result
 
 
-def test_catalog_next_open_advances_to_3206_after_3205():
-    """After 3205 is implemented, Phase 25 next_open is the epic gate (3206)."""
+def test_catalog_phase25_closed_after_3206():
+    """After 3206 is implemented, Phase 25 next_open is None; epic Complete."""
     catalog = load_catalog()
     assert catalog.get("PLATOPT-3205").status == "implemented"
     assert catalog.get("PLATOPT-3205").is_done is True
-    assert catalog.get("PLATOPT-3206").status == "pending"
-    assert catalog.get("PLATOPT-3206").needs_work is True
-    assert catalog.next_open(25).id == "PLATOPT-3206"
-    assert catalog.next_open().id == "PLATOPT-3206"
+    assert catalog.get("PLATOPT-3206").status == "implemented"
+    assert catalog.get("PLATOPT-3206").is_done is True
+    assert catalog.next_open(25) is None
+    assert catalog.next_open() is None
     # Phase 26 sticky-host remains closed; do not reopen.
     assert catalog.next_open(26) is None

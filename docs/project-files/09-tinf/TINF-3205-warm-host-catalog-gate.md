@@ -19,8 +19,9 @@ proves:
 2. Ephemeral `n1.yml` mirror remains the cold / emergency escape hatch.
 3. Public Cloud Run `autonomy-edge` / `AUTONOMY_EDGE_TOOLS` unchanged.
 4. Phase 26 `catalog.next_open(26)` is **None**; epic Complete.
-5. Global `catalog.next_open()` stays Phase 25 (**PLATOPT-3206** after
-   PLATOPT-3205) — do not empty Phase 25 or reopen Phase 26.
+5. At TINF-3205 close, global `catalog.next_open()` stayed Phase 25
+   (**PLATOPT-3206**). **PLATOPT-3206** later emptied Phase 25 — this gate
+   must not reopen Phase 25 or Phase 26.
 
 This ticket does **not** rewrite ADR / bootstrap / refresh / runbook bodies.
 
@@ -62,7 +63,7 @@ Plus gate-owned assertions:
 | `cloud_run_entrypoint.sh` + `allowlist.rs` | Public edge / `AUTONOMY_EDGE_TOOLS` unchanged |
 | Catalog statuses | TINF-3201..3205 `implemented` |
 | Epic brief | Status **Complete** |
-| Phase 25 | `PLATOPT-3206` still `pending` (Phase 25 not emptied) |
+| Phase 25 | May be empty after PLATOPT-3206; do not reopen TINF work there |
 | Product CI | No Tailscale / long-hold / sticky host workflows under `.github/workflows/` |
 
 ### LangGraph chunks
@@ -80,7 +81,7 @@ Graph node: `warm_sticky_validate` (after `livebpf_validate`).
 | `runbook_url` | TINF-3204 runbook + MagicDNS + Cursor example |
 | `n1_escape_hatch` | `n1.yml` mirror retained |
 | `edge_unchanged` | autonomy-edge + AUTONOMY_EDGE_TOOLS markers |
-| `epic_closed` | TINF-3201..3205 done; `catalog.next_open(26)` None; global next_open stays Phase 25 (PLATOPT-3206) |
+| `epic_closed` | TINF-3201..3205 done; `catalog.next_open(26)` None (Phase 25 may be empty after PLATOPT-3206) |
 
 ---
 
@@ -96,7 +97,8 @@ Graph node: `warm_sticky_validate` (after `livebpf_validate`).
 
 - Epic **TINF-3200** → **Complete**
 - `catalog.next_open(26)` → **None**
-- `catalog.next_open()` / `catalog.next_open(25)` → **PLATOPT-3206** (Phase 25 still open)
+- At TINF-3205 close: global / Phase 25 next_open stayed **PLATOPT-3206**;
+  after PLATOPT-3206: `next_open(25)` / global `next_open()` → **None**
 
 ---
 
@@ -108,7 +110,7 @@ Graph node: `warm_sticky_validate` (after `livebpf_validate`).
 - Do **not** re-implement bootstrap (3202), refresh (3203), or runbook (3204).
 - Sticky host tracks git refs — uncommitted `/workspace` remains CLOUD-1607.
 - Never commit tokens / Tailscale auth keys; docs name ids only.
-- Do **not** steal Phase 25 (PLATOPT-3205 / PLATOPT-3206).
+- Do **not** reopen Phase 25/26 sticky-host work after PLATOPT-3206.
 
 ---
 
@@ -120,5 +122,6 @@ Graph node: `warm_sticky_validate` (after `livebpf_validate`).
 - [x] `n1.yml` mirror present as cold escape hatch
 - [x] Public edge / `AUTONOMY_EDGE_TOOLS` unchanged
 - [x] Phase `next_open(26)` empty; epic TINF-3200 Complete
-- [x] Global `next_open` stays Phase 25 (PLATOPT-3206 after 3205)
+- [x] At close, global `next_open` stayed Phase 25 (PLATOPT-3206); Phase 25
+      later emptied by PLATOPT-3206 without reopening TINF
 - [x] No product-CI Tailscale / long-hold widen

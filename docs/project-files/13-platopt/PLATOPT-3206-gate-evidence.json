@@ -1,0 +1,92 @@
+{
+  "ticket": "PLATOPT-3206",
+  "epic": "PLATOPT-3200",
+  "timestamp": "2026-08-06T18:30:00Z",
+  "ok": true,
+  "autonomy_level": "L4",
+  "l5_auto_merge": false,
+  "public_edge_unchanged": true,
+  "schema_ref": "symbotree-stream-schema-v1",
+  "plane_note": "Attestation index only. Live MCP not re-collected this session (symbotree-private-plane discovery unavailable on cloud agent). Prior PLATOPT-3201..3205 ticket evidence retained and asserted structurally. Prefer agent-local MCP for everyday cadence; sticky MagicDNS only when live probes/all needed.",
+  "attestations": {
+    "PLATOPT-3201": {
+      "path": "docs/project-files/13-platopt/PLATOPT-3201-inventory-evidence.json",
+      "ok": true,
+      "asserts": [
+        "summary.component_coverage.gaps empty",
+        "summary.context_loss_remaining empty",
+        "§2.4 components covered at L0"
+      ]
+    },
+    "PLATOPT-3202": {
+      "path": "docs/project-files/13-platopt/PLATOPT-3202-ingest-evidence.json",
+      "ok": true,
+      "asserts": [
+        "ingest.first_pass.ok",
+        "list.item_count >= 1",
+        "heal-queue JSON only (no surgery)"
+      ]
+    },
+    "PLATOPT-3203": {
+      "path": "docs/project-files/13-platopt/PLATOPT-3203-probe-evidence.json",
+      "ok": true,
+      "asserts": [
+        "honesty.live=true",
+        "honesty.bpftime_available=true",
+        "attach/detach ok"
+      ]
+    },
+    "PLATOPT-3204": {
+      "path": "docs/project-files/13-platopt/PLATOPT-3204-campaign-evidence.json",
+      "ok": true,
+      "asserts": [
+        "demo+platform dry_run and apply-sandbox ok",
+        "summary.main_untouched=true",
+        "summary.platform_crates_ge_3=true",
+        "force_push_main=false"
+      ]
+    },
+    "PLATOPT-3205": {
+      "path": ".symbotree/platopt-policy.json",
+      "ok": true,
+      "asserts": [
+        "blast_radius caps present",
+        "hard_denies include edge widen / force-push / STREAM / L5",
+        "l5_auto_merge=false"
+      ]
+    }
+  },
+  "policy": {
+    "path": ".symbotree/platopt-policy.json",
+    "loader": "python/symbotree_orchestrator/symbotree_orchestrator/platopt_policy.py",
+    "validate_script": "scripts/validate_platopt_policy.sh"
+  },
+  "cadence_runbook": "docs/project-files/13-platopt/PLATOPT-3206-cadence-catalog-gate.md",
+  "gate": {
+    "langgraph_module": "symbotree_orchestrator.platopt_validate",
+    "graph_node": "platopt_validate",
+    "validate_script": "scripts/validate_platopt_cadence_gate.sh"
+  },
+  "catalog": {
+    "phase_25_tickets": [
+      "PLATOPT-3201",
+      "PLATOPT-3202",
+      "PLATOPT-3203",
+      "PLATOPT-3204",
+      "PLATOPT-3205",
+      "PLATOPT-3206"
+    ],
+    "next_open_25": null,
+    "next_open_26": null,
+    "global_next_open": null,
+    "phase_27_invented": false
+  },
+  "out_of_scope": [
+    "L5_unattended_merge",
+    "public_edge_widen",
+    "STREAM_302_reopen",
+    "cinf_ciops_reopen",
+    "TINF_3200_reopen",
+    "platopt_policy_redesign"
+  ]
+}

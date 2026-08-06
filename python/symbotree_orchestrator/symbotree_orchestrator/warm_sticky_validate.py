@@ -1,6 +1,7 @@
 """TINF-3200 LangGraph validation chunks for warm sticky private-plane host.
 
-Phase 26 / TINF-320x only. Does not steal Phase 25 (PLATOPT-3206 after 3205).
+Phase 26 / TINF-320x only. After PLATOPT-3206, Phase 25 may also be empty —
+this gate only requires next_open(26) None and does not reopen Phase 25.
 Mirrors livebpf_validate / mcpops_validate epic-gate pattern.
 """
 
@@ -287,8 +288,8 @@ def check_edge_unchanged(root: Path) -> dict[str, Any]:
 def check_epic_closed(root: Path) -> dict[str, Any]:
     """TINF-3205: all warm-sticky tickets done; phase 26 next_open None.
 
-    Phase 25 must remain the global next_open (currently PLATOPT-3206 epic
-    gate after PLATOPT-3205) — do not steal Phase 25 work.
+    Phase 25 may be empty after PLATOPT-3206 (L4 epic close). This gate must
+    not reopen Phase 25 or invent Phase 27 — only require Phase 26 closed.
     """
     missing_files = [
         p.as_posix()
@@ -342,28 +343,22 @@ def check_epic_closed(root: Path) -> dict[str, Any]:
     if block and "status: implemented" not in block:
         missing_symbols.append("tickets:TINF-3205 status: implemented")
 
-    # Phase 25 advances within itself (3205 → 3206); must stay non-empty until
-    # PLATOPT-3206 closes the epic. Do not require a frozen ticket id beyond
-    # "still Phase 25".
-    expected_phase25 = "PLATOPT-3206"
+    # Phase 26 must stay closed. Phase 25 is emptied by PLATOPT-3206 (do not
+    # require a frozen Phase 25 ticket). Global next_open may be None once
+    # Phase 25 is also complete.
     if phase26_id is not None:
         status_issues.append(f"catalog.next_open(26)={phase26_id}")
-    if phase25_id != expected_phase25:
+    # Reject any attempt to reopen Phase 26 work under a new id.
+    if phase25_id is not None and str(phase25_id).startswith("TINF-"):
         status_issues.append(
-            f"catalog.next_open(25)={phase25_id} (expected {expected_phase25})"
-        )
-    if next_open_id != expected_phase25:
-        status_issues.append(
-            f"catalog.next_open()={next_open_id} (expected {expected_phase25})"
+            f"catalog.next_open(25)={phase25_id} (must not reopen TINF in Phase 25)"
         )
 
     return {
         "ok": not missing_files
         and not missing_symbols
         and not status_issues
-        and phase26_id is None
-        and phase25_id == expected_phase25
-        and next_open_id == expected_phase25,
+        and phase26_id is None,
         "missing_files": missing_files,
         "missing_symbols": missing_symbols,
         "status_issues": status_issues,

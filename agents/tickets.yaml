@@ -4569,23 +4569,35 @@ phases:
           widen / ALLOW_TOOLS=all on edge / force-push / STREAM-302 & pack schema
           reopen / cinf-CIOPS / L5). Loader+refuse path in platopt_policy.py;
           closed_loop gate_surface checks artifact. Deny-case tests green.
-          No MCP allowlist widen; L5 out of scope. PLATOPT-3206 left pending.
-          next_open(25) → PLATOPT-3206.
+          No MCP allowlist widen; L5 out of scope. PLATOPT-3206 closed the epic.
         depends_on: [PLATOPT-3201]
       - id: PLATOPT-3206
         title: Continuous cadence + catalog / LangGraph evidence gate
         epic: PLATOPT-3200
         priority: 124
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/13-platopt/PLATOPT-3206-cadence-catalog-gate.md,
+            docs/project-files/13-platopt/PLATOPT-3206-gate-evidence.json,
+            docs/project-files/13-platopt/PLATOPT-3206-agent-prompt-pack.md,
             docs/project-files/13-platopt/PLATOPT-3200-mcp-strict-platform-self-heal-optimize.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/platopt_validate.py,
+            python/symbotree_orchestrator/tests/test_platopt_validate.py,
+            scripts/validate_platopt_cadence_gate.sh,
             agents/tickets.yaml,
           ]
         notes: >
-          Proposed. L4 cadence runbook + LangGraph/catalog close; epic Complete when
-          next_open(25) None. Public edge unchanged. L5 auto-merge out of scope.
+          Implemented PLATOPT-3206. Epic PLATOPT-3200 Complete at L4. Cadence
+          runbook (L0→L3 schedule + failure triage; human merge only; L5 out;
+          prefer agent-local MCP). Redacted attestation index for 3201..3205.
+          LangGraph platopt_validate (after warm_sticky_validate):
+          inventory_attested, ingest_attested, probe_attested, campaign_attested,
+          policy_governor, cadence_runbook, attestation_index, edge_unchanged,
+          epic_closed. Shell validate_platopt_cadence_gate.sh green.
+          next_open(25) None; next_open(26) None; global next_open None (no
+          Phase 27). Public edge unchanged; policy consumed not redesigned;
+          did not redo 3201..3204 or reopen TINF-3200.
         depends_on: [PLATOPT-3204, PLATOPT-3205]
   - id: 26
     name: Warm sticky private-plane host (git-fetch refresh)
@@ -4706,7 +4718,8 @@ phases:
           widen. LangGraph warm_sticky_validate (after livebpf_validate):
           adr_option_a, bootstrap_once, refresh_path, runbook_url,
           n1_escape_hatch, edge_unchanged, epic_closed. Catalog
-          next_open(26) None; global next_open stays Phase 25 (PLATOPT-3205).
-          Did not rewrite ADR/bootstrap/refresh/runbook bodies; did not steal
-          Phase 25.
+          next_open(26) None. At close, global next_open stayed Phase 25
+          (PLATOPT-3206); PLATOPT-3206 later emptied Phase 25 — warm_sticky
+          epic_closed now requires phase26 None and does not demand Phase 25
+          remain open. Did not rewrite ADR/bootstrap/refresh/runbook bodies.
         depends_on: [TINF-3201, TINF-3202, TINF-3203, TINF-3204]

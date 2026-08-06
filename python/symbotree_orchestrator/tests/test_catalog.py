@@ -169,7 +169,7 @@ def test_catalog_loads_phases():
     assert catalog.next_open(22) is None
     assert catalog.next_open(23) is None
     assert catalog.next_open(24) is None
-    # Phase 25 / PLATOPT-3200: 3201..3205 done; next open is 3206 epic gate.
+    # Phase 25 / PLATOPT-3200: 3201..3206 done; next_open(25) None.
     assert catalog.get("PLATOPT-3201") is not None
     assert catalog.get("PLATOPT-3201").status == "implemented"
     assert catalog.get("PLATOPT-3201").epic == "PLATOPT-3200"
@@ -183,12 +183,11 @@ def test_catalog_loads_phases():
     assert catalog.get("PLATOPT-3205").status == "implemented"
     assert catalog.get("PLATOPT-3205").is_done is True
     assert catalog.get("PLATOPT-3206") is not None
-    assert catalog.get("PLATOPT-3206").status == "pending"
-    assert catalog.get("PLATOPT-3206").needs_work is True
-    assert catalog.next_open(25).id == "PLATOPT-3206"
-    assert catalog.next_open().id == "PLATOPT-3206"
+    assert catalog.get("PLATOPT-3206").status == "implemented"
+    assert catalog.get("PLATOPT-3206").is_done is True
+    assert catalog.next_open(25) is None
     # Phase 26 / TINF-3200 warm sticky host — 3201..3205 done; epic Complete;
-    # next_open(26) None. Does not steal global next_open (Phase 25 PLATOPT-3206).
+    # next_open(26) None. Global next_open None after Phase 25 close.
     assert catalog.get("TINF-3201") is not None
     assert catalog.get("TINF-3201").status == "implemented"
     assert catalog.get("TINF-3201").epic == "TINF-3200"
@@ -202,7 +201,7 @@ def test_catalog_loads_phases():
     assert catalog.get("TINF-3205").status == "implemented"
     assert catalog.get("TINF-3205").is_done is True
     assert catalog.next_open(26) is None
-    assert catalog.next_open().id == "PLATOPT-3206"
+    assert catalog.next_open() is None
     assert catalog.get("CTXPACK-2301") is not None
     assert catalog.get("CTXPACK-2301").status == "implemented"
     assert catalog.get("CTXPACK-2301").epic == "CTXPACK-2300"

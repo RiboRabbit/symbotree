@@ -176,13 +176,14 @@ bash scripts/refresh_private_plane_host.sh \
 
 - Catalog tickets TINF-3201..3205 implemented; epic **Complete**.
 - Structural gate: `scripts/validate_warm_sticky_private_plane_host.sh`
-  (delegates to 3202/3203/3204 validators; asserts ADR + n1 + edge +
-  Phase 25 untouched).
+  (delegates to 3202/3203/3204 validators; asserts ADR + n1 + edge;
+  Phase 26 stays closed — Phase 25 later emptied by PLATOPT-3206).
 - LangGraph: `warm_sticky_validate` chunks
   (`adr_option_a`, `bootstrap_once`, `refresh_path`, `runbook_url`,
   `n1_escape_hatch`, `edge_unchanged`, `epic_closed`).
-- `catalog.next_open(26)` → **None**; global `next_open` stays Phase 25
-  (**PLATOPT-3205**).
+- `catalog.next_open(26)` → **None**; at TINF close global `next_open` stayed
+  Phase 25 (**PLATOPT-3206**); after PLATOPT-3206 both Phase 25 and global
+  `next_open` are **None**.
 - No product-CI Tailscale / long-hold widen; n1 mirror retained forever.
 
 ---
