@@ -1,7 +1,7 @@
 # TINF-3200 | Warm sticky private-plane host (git-fetch refresh)
 
 **Type:** Epic  
-**Status:** Proposed (TINF-3201 ADR Implemented — Option A GCE sticky host)  
+**Status:** Proposed (TINF-3201 ADR + TINF-3202 bootstrap Implemented — Option A GCE sticky host)  
 **Depends on:** TINF-2500/2501 (ephemeral `n1.yml`), TINF-3100 (live bpftime on tinf), SELFOPT-1701/1702 (private plane + source mount), CLOUD-1607 (FS identity — complementary)  
 **Owner role:** Principal Architect  
 **Plane:** **private only** (`symbotree-private-plane` / Tailscale). Never public Cloud Run.
@@ -98,7 +98,7 @@ Sources: `TINF-2500-ephemeral-private-plane-mcp-sessions.md`,
 | ID | Title | Priority | Intent |
 |----|-------|----------|--------|
 | **TINF-3201** | ADR: sticky host topology | 130 | **Implemented** — Option A GCE VM; keep n1 as cold fallback |
-| **TINF-3202** | One-time host bootstrap | 131 | Idempotent image/first-boot: Rust, bpftime deps, checkout path, systemd unit for `symbotreed --allow-tools all` (gated) |
+| **TINF-3202** | One-time host bootstrap | 131 | **Implemented** — idempotent image/first-boot: Rust, bpftime, checkout, systemd unit |
 | **TINF-3203** | Refresh script (git fetch + incremental build + restart) | 132 | `scripts/refresh_private_plane_host.sh` (+ infra mirror); evidence JSON with before/after SHA + wall-time vs cold n1 |
 | **TINF-3204** | Operator runbook + stable MCP URL | 133 | Docs under `09-tinf/`; Cursor attach without daily Tailscale re-identity when possible |
 | **TINF-3205** | Catalog / validate gate + n1 escape hatch | 134 | Tickets implemented; n1 still documented; structural/LangGraph checks; epic Complete |
@@ -130,12 +130,17 @@ pain (FS identity) than this epic (host refresh cost).
 - Matrix: sticky vs n1 vs agent-local recorded in ADR.  
 - **DoD:** ADR merged; decision table; no implementation beyond docs (done).
 
-### TINF-3202 — Bootstrap once
+### TINF-3202 — Bootstrap once — **Implemented**
 
-- Idempotent bootstrap reusing `scripts/bootstrap_bpftime.sh` skip-if-present.  
-- Layout: `SYMBOTREE_WORKSPACE` checkout; daemon unit with PATH inheriting bpftime
-  (TINF-3102 lessons).  
-- **DoD:** Fresh host → bootstrap → `live=true` smoke; second bootstrap is no-op / minutes not hours.
+- Idempotent bootstrap: `scripts/bootstrap_sticky_private_plane_host.sh`
+  reuses `scripts/bootstrap_bpftime.sh` skip-if-present.
+- Layout: `SYMBOTREE_WORKSPACE` checkout; systemd unit template
+  `deploy/private-plane/symbotreed.service.in` with PATH inheriting bpftime
+  (TINF-3102 lessons); `--allow-tools all` gated by `--i-accept-private-all`.
+- Secrets: host `rpc.token` / GCP SM + Tailscale auth key file/SM — never git.
+- Structural CI: `scripts/validate_sticky_host_bootstrap.sh` + `--check`.
+- **DoD:** Fresh host → bootstrap → live bpftime smoke; second bootstrap is
+  no-op / minutes not hours. Refresh script deferred to TINF-3203.
 
 ### TINF-3203 — Refresh path (core DoD of the epic)
 

@@ -4608,14 +4608,23 @@ phases:
         title: One-time sticky host bootstrap (bpftime + daemon unit)
         epic: TINF-3200
         priority: 131
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/09-tinf/TINF-3202-sticky-host-bootstrap.md,
+            scripts/bootstrap_sticky_private_plane_host.sh,
+            scripts/validate_sticky_host_bootstrap.sh,
+            deploy/private-plane/symbotreed.service.in,
             agents/tickets.yaml,
           ]
         notes: >
-          Proposed. Idempotent first-boot; bpftime skip-if-present; systemd unit.
+          Implemented. Idempotent GCE first-boot: OS deps, rustup, bpftime
+          skip-if-present, workspace layout, systemd unit with PATH/home for
+          bpftime (TINF-3102), token-file + Tailscale join (file/SM only).
+          Gated --allow-tools all via --i-accept-private-all. Structural
+          validate + --check for CI. No refresh script (TINF-3203). n1
+          retained; public edge unchanged. next_open(26) → TINF-3203.
+          Global next_open stays Phase 25 (PLATOPT-3205).
         depends_on: [TINF-3201]
       - id: TINF-3203
         title: Refresh script (git fetch + incremental build + restart)

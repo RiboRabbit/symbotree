@@ -10,9 +10,12 @@ edge image.
 | Path | Role |
 |------|------|
 | [`ssh_tunnel.example.sh`](./ssh_tunnel.example.sh) | GCE `gcloud compute ssh -L` or plain `ssh -L` to `127.0.0.1:8741` |
+| [`symbotreed.service.in`](./symbotreed.service.in) | TINF-3202 systemd unit template for sticky GCE host (`--allow-tools all`, gated) |
 | [`source-mount.manifest.json`](./source-mount.manifest.json) | SELFOPT-1702 path contracts (heal + crate probes) |
 | [`mcp-gap-bridge.manifest.json`](./mcp-gap-bridge.manifest.json) | SELFOPT-1703 CLI gap-bridge contracts |
 | [`full-heal-iteration.manifest.json`](./full-heal-iteration.manifest.json) | SELFOPT-1704 one-iteration MCP loop contracts |
+| `../../scripts/bootstrap_sticky_private_plane_host.sh` | TINF-3202 one-time sticky host bootstrap (Rust, bpftime, systemd, Tailscale) |
+| `../../scripts/validate_sticky_host_bootstrap.sh` | TINF-3202 structural validation (no GCE required) |
 | `../../scripts/start_private_mcp_plane.sh` | Start private plane (`autonomy` default; gated `all`) |
 | `../../scripts/prepare_private_plane_source_mount.sh` | Verify workspace mount + write `source-mount.json` |
 | `../../scripts/smoke_source_mount.py` | Dry-run / optional live `query_ast_node` + `run_sast_scan` |
@@ -23,6 +26,7 @@ edge image.
 | `../../docs/project-files/07-selfopt/SELFOPT-1703-mcp-gap-bridge.md` | CLI gap bridge playbook |
 | `../../docs/project-files/07-selfopt/SELFOPT-1704-one-full-cursor-self-heal-iteration.md` | One full Cursor self-heal iteration |
 | `../../docs/project-files/07-selfopt/SELFOPT-1704-agent-prompt-pack.md` | Ready-to-copy agent prompt pack |
+| `../../docs/project-files/09-tinf/TINF-3202-sticky-host-bootstrap.md` | Sticky GCE first-boot bootstrap (TINF-3202) |
 
 Cloud Run deploy skeletons stay under [`../cloud-run/`](../cloud-run/) and
 must keep `SYMBOTREE_ALLOW_TOOLS=autonomy-edge`.
