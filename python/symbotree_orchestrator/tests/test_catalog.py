@@ -169,7 +169,7 @@ def test_catalog_loads_phases():
     assert catalog.next_open(22) is None
     assert catalog.next_open(23) is None
     assert catalog.next_open(24) is None
-    # Phase 25 / PLATOPT-3200: 3201..3203 done; next open is 3204 closed-loop.
+    # Phase 25 / PLATOPT-3200: 3201..3204 done; next open is 3205 policy governor.
     assert catalog.get("PLATOPT-3201") is not None
     assert catalog.get("PLATOPT-3201").status == "implemented"
     assert catalog.get("PLATOPT-3201").epic == "PLATOPT-3200"
@@ -178,12 +178,14 @@ def test_catalog_loads_phases():
     assert catalog.get("PLATOPT-3202").is_done is True
     assert catalog.get("PLATOPT-3203").status == "implemented"
     assert catalog.get("PLATOPT-3203").is_done is True
-    assert catalog.get("PLATOPT-3204").status == "pending"
-    assert catalog.get("PLATOPT-3204").needs_work is True
+    assert catalog.get("PLATOPT-3204").status == "implemented"
+    assert catalog.get("PLATOPT-3204").is_done is True
+    assert catalog.get("PLATOPT-3205").status == "pending"
+    assert catalog.get("PLATOPT-3205").needs_work is True
     assert catalog.get("PLATOPT-3206") is not None
     assert catalog.get("PLATOPT-3206").status == "pending"
-    assert catalog.next_open(25).id == "PLATOPT-3204"
-    assert catalog.next_open().id == "PLATOPT-3204"
+    assert catalog.next_open(25).id == "PLATOPT-3205"
+    assert catalog.next_open().id == "PLATOPT-3205"
     # Phase 26 / TINF-3200 warm sticky host — proposed; does not steal global next_open.
     assert catalog.get("TINF-3201") is not None
     assert catalog.get("TINF-3201").status == "pending"

@@ -221,7 +221,8 @@ PLATOPT-3202 (static ingest) ──► PLATOPT-3204 (campaign) ──► PLATOPT
 - For each targeted crate set: `run_closed_loop` dry-run → inspect plan → optional apply sandbox.  
 - Hard asserts: `main_untouched=true`, `force_push_main=false`, CI gate list present.  
 - Prefer closed-loop over raw `execute_ast_surgery` unless a single-hash surgical demo under `all` is required for evidence.  
-- Minimum: demo path green **and** platform path covering ≥3 crates.
+- Minimum: demo path green **and** platform path covering ≥3 crates.  
+- **Status:** Implemented — see `PLATOPT-3204-campaign-evidence.json`.
 
 ### PLATOPT-3205 — Policy governor
 
@@ -272,8 +273,8 @@ PLATOPT-3202 (static ingest) ──► PLATOPT-3204 (campaign) ──► PLATOPT
 - [ ] PLATOPT-3201..3206 tickets implemented (or explicitly cancelled with rationale)  
 - [ ] MCP-strict inventory evidence covers all §2.4 components at L0  
 - [x] At least one live or honesty-attested probe→queue path (3203)  
-- [ ] Closed-loop dry-run + sandbox apply evidence with `main_untouched=true`  
-- [ ] Platform-mode campaign ≥3 crates (not demo-only)  
+- [x] Closed-loop dry-run + sandbox apply evidence with `main_untouched=true`  
+- [x] Platform-mode campaign ≥3 crates (not demo-only)  
 - [ ] Policy governor present and tested (3205)  
 - [ ] LangGraph / catalog gate green; Phase 25 `next_open` empty  
 - [ ] Public edge allowlist **unchanged**  
