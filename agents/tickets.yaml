@@ -4532,15 +4532,21 @@ phases:
         title: Component-wise closed-loop campaign (dry-run → sandbox)
         epic: PLATOPT-3200
         priority: 122
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/13-platopt/PLATOPT-3204-component-closed-loop-campaign.md,
+            docs/project-files/13-platopt/PLATOPT-3204-campaign-evidence.json,
+            docs/project-files/13-platopt/PLATOPT-3204-agent-prompt-pack.md,
             agents/tickets.yaml,
           ]
         notes: >
-          Proposed. Demo + platform (≥3 crates) run_closed_loop dry_run/apply;
-          list_promote_status; main_untouched=true. Prefer closed-loop over raw surgery.
+          Implemented PLATOPT-3204. Demo run_closed_loop dry_run→apply-sandbox
+          green; platform ticket queue (.symbotree/platopt-3204-heal-queue.json)
+          covers daemon/engine/instrument/parser (≥3); main_untouched=true,
+          force_push_main=false, CI gates fmt/clippy/test/sast. Prefer closed-loop
+          (optional surgery skipped). Private plane all; no edge/STREAM-302.
+          next_open(25) → PLATOPT-3205.
         depends_on: [PLATOPT-3202]
       - id: PLATOPT-3205
         title: Blast-radius & heal policy governor

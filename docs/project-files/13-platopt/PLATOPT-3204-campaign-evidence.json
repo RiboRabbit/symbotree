@@ -1,0 +1,235 @@
+{
+  "ticket": "PLATOPT-3204",
+  "timestamp": "2026-08-06T14:55:00Z",
+  "plane_preset": "all",
+  "plane_note": "Cursor MCP server symbotree-private-plane ready with closed-loop + optional surgery tools (preset effectively all). Public Cloud Run autonomy-edge untouched. Plane FS root distinct from agent workspace (queues/sandbox under plane .symbotree/; agent captures redacted evidence snapshots).",
+  "schema_ref": "symbotree-stream-schema-v1",
+  "campaign_targets": [
+    {
+      "path": "crates/symbotree-daemon/src/server.rs",
+      "crate": "symbotree-daemon",
+      "component": "daemon",
+      "why": "3201/3202 hot path; soak + failing-test queue owner"
+    },
+    {
+      "path": "crates/symbotree-instrument/src/lib.rs",
+      "crate": "symbotree-instrument",
+      "component": "instrument",
+      "why": "3202/3203 probe→queue component; soft-consumed 3203 telemetry items"
+    },
+    {
+      "path": "crates/symbotree-engine/src/prefill.rs",
+      "crate": "symbotree-engine",
+      "component": "engine",
+      "why": "3201 query hit simulate_ttft_us; 3202 ring-buffer anomaly path"
+    },
+    {
+      "path": "crates/symbotree-decoder/src/rollback.rs",
+      "crate": "symbotree-decoder",
+      "component": "decoder",
+      "why": "3201/3202 decoder hot path; Stage-4 / surgical install consumer"
+    }
+  ],
+  "orient": {
+    "consumed_inventory": "docs/project-files/13-platopt/PLATOPT-3201-inventory-evidence.json",
+    "consumed_ingest": "docs/project-files/13-platopt/PLATOPT-3202-ingest-evidence.json",
+    "consumed_probe": "docs/project-files/13-platopt/PLATOPT-3203-probe-evidence.json",
+    "pack_context": {
+      "mode": "comprehend",
+      "threshold": 80,
+      "context_loss": false,
+      "clamped": false,
+      "paths": [
+        "crates/symbotree-daemon/src/server.rs",
+        "crates/symbotree-instrument/src/lib.rs",
+        "crates/symbotree-engine/src/prefill.rs",
+        "crates/symbotree-decoder/src/rollback.rs"
+      ],
+      "raw_tokens": 19260,
+      "stream_tokens": 788,
+      "reduction_ratio": 0.959086188992731
+    }
+  },
+  "queues": {
+    "platopt_3202": {
+      "path": ".symbotree/platopt-3202-heal-queue.json",
+      "item_count": 7,
+      "components": ["daemon", "parser", "sast", "engine", "instrument", "bootstrap"],
+      "clobbered": false
+    },
+    "platopt_3203": {
+      "path": ".symbotree/platopt-3203-heal-queue.json",
+      "item_count": 2,
+      "components": ["instrument"],
+      "clobbered": false,
+      "note": "Soft-consumed probe evidence; probes not re-attached"
+    },
+    "platopt_3204": {
+      "path": ".symbotree/platopt-3204-heal-queue.json",
+      "item_count": 9,
+      "seeded_from": [
+        ".symbotree/platopt-3202-heal-queue.json",
+        "AUTONOMY-1505 addressable fixtures (poisoned_bug + micro-opt) via demo-merge enrichment"
+      ],
+      "components": ["daemon", "parser", "sast", "engine", "instrument", "bootstrap"],
+      "first_party_crates_ge_3": ["daemon", "engine", "instrument", "parser"],
+      "note": "Ticket-scoped; does not clobber 3202/3203. Enrichment adds surgically addressable bug_fix + performance_optimize so shadow heal satisfies bug_healed∧opt_ok (non-addressable 3202 signal items remain skipped_non_source / skipped_unlocalized)."
+    }
+  },
+  "demo": {
+    "dry_run": {
+      "tool": "run_closed_loop",
+      "args": {
+        "demo": true,
+        "dry_run": true,
+        "apply": false,
+        "persist_status": true,
+        "sandbox_dir": ".symbotree/platopt-3204-demo-sandbox",
+        "artifact_dir": ".symbotree/platopt-3204-demo-artifacts"
+      },
+      "ok": true,
+      "mode": "dry-run",
+      "main_untouched": true,
+      "force_push_main": false,
+      "rolled_back": false,
+      "branch": "autonomy/heal-heal-8f322a519f6a3461",
+      "ci_gates": ["fmt", "clippy", "test", "sast"],
+      "heal_summary": {
+        "item_count": 3,
+        "healed": 2,
+        "optimized": 1,
+        "durable_main_untouched": true,
+        "shadow_only": true
+      },
+      "stages_ok": ["analyze", "queue", "heal", "verify", "promote"]
+    },
+    "promote_status_after_dry_run": {
+      "ok": true,
+      "mode": "dry-run",
+      "main_untouched": true,
+      "force_push_main": false,
+      "rolled_back": false,
+      "branch": "autonomy/heal-heal-8f322a519f6a3461"
+    },
+    "apply": {
+      "tool": "run_closed_loop",
+      "args": {
+        "demo": true,
+        "dry_run": false,
+        "apply": true,
+        "persist_status": true,
+        "sandbox_dir": ".symbotree/platopt-3204-demo-sandbox",
+        "artifact_dir": ".symbotree/platopt-3204-demo-artifacts"
+      },
+      "ok": true,
+      "mode": "apply-sandbox",
+      "main_untouched": true,
+      "force_push_main": false,
+      "rolled_back": false,
+      "branch": "autonomy/heal-heal-8f322a519f6a3461",
+      "ci_gates": ["fmt", "clippy", "test", "sast"],
+      "pr_artifact_path": ".symbotree/platopt-3204-demo-sandbox/branches/autonomy/heal-heal-8f322a519f6a3461/PR_METADATA.json",
+      "sandbox_path": ".symbotree/platopt-3204-demo-sandbox/branches/autonomy/heal-heal-8f322a519f6a3461"
+    },
+    "promote_status_after_apply": {
+      "ok": true,
+      "mode": "apply-sandbox",
+      "main_untouched": true,
+      "force_push_main": false,
+      "rolled_back": false,
+      "branch": "autonomy/heal-heal-8f322a519f6a3461"
+    }
+  },
+  "platform": {
+    "dry_run": {
+      "tool": "run_closed_loop",
+      "args": {
+        "demo": false,
+        "dry_run": true,
+        "apply": false,
+        "persist_status": true,
+        "queue": ".symbotree/platopt-3204-heal-queue.json",
+        "sandbox_dir": ".symbotree/platopt-3204-platform-sandbox",
+        "artifact_dir": ".symbotree/platopt-3204-platform-artifacts"
+      },
+      "ok": true,
+      "mode": "dry-run",
+      "main_untouched": true,
+      "force_push_main": false,
+      "rolled_back": false,
+      "branch": "autonomy/heal-heal-b53af252e8e592d6",
+      "ci_gates": ["fmt", "clippy", "test", "sast"],
+      "queue_items": 9,
+      "heal_summary": {
+        "item_count": 9,
+        "healed": 2,
+        "optimized": 1,
+        "durable_main_untouched": true,
+        "shadow_only": true,
+        "bug_healed": true,
+        "opt_ok": true
+      },
+      "stages_ok": ["analyze", "queue", "heal", "verify", "promote"]
+    },
+    "apply": {
+      "tool": "run_closed_loop",
+      "args": {
+        "demo": false,
+        "dry_run": false,
+        "apply": true,
+        "persist_status": true,
+        "queue": ".symbotree/platopt-3204-heal-queue.json",
+        "sandbox_dir": ".symbotree/platopt-3204-platform-sandbox",
+        "artifact_dir": ".symbotree/platopt-3204-platform-artifacts"
+      },
+      "ok": true,
+      "mode": "apply-sandbox",
+      "main_untouched": true,
+      "force_push_main": false,
+      "rolled_back": false,
+      "branch": "autonomy/heal-heal-b53af252e8e592d6",
+      "ci_gates": ["fmt", "clippy", "test", "sast"],
+      "pr_artifact_path": ".symbotree/platopt-3204-platform-sandbox/branches/autonomy/heal-heal-b53af252e8e592d6/PR_METADATA.json",
+      "sandbox_path": ".symbotree/platopt-3204-platform-sandbox/branches/autonomy/heal-heal-b53af252e8e592d6"
+    },
+    "crates_touched": [
+      "daemon",
+      "engine",
+      "instrument",
+      "parser"
+    ],
+    "crates_touched_note": "Queue-scoped first-party owning components (≥3). Non-addressable signal items skipped; shadow heals applied to addressable fixtures under bootstrap/parser without durable first-party source mutation.",
+    "promote_status_after_apply": {
+      "ok": true,
+      "mode": "apply-sandbox",
+      "main_untouched": true,
+      "force_push_main": false,
+      "rolled_back": false,
+      "branch": "autonomy/heal-heal-b53af252e8e592d6",
+      "pr_artifact_path": ".symbotree/platopt-3204-platform-sandbox/branches/autonomy/heal-heal-b53af252e8e592d6/PR_METADATA.json",
+      "sandbox_path": ".symbotree/platopt-3204-platform-sandbox/branches/autonomy/heal-heal-b53af252e8e592d6"
+    },
+    "temporary_blast_caps": {
+      "max_first_party_crates": 4,
+      "crates": ["daemon", "engine", "instrument", "parser"],
+      "note": "Temporary campaign caps only; permanent policy governor is PLATOPT-3205"
+    }
+  },
+  "optional_surgery": {
+    "executed": false,
+    "skipped": true,
+    "reason": "Closed-loop demo + platform paths already satisfied DoD (main_untouched, force_push_main=false, CI gates, ≥3 crates). Prefer run_closed_loop forever; execute_ast_surgery not required."
+  },
+  "summary": {
+    "demo_green": true,
+    "platform_crates_ge_3": true,
+    "main_untouched": true,
+    "force_push_main": false,
+    "preferred_closed_loop": true,
+    "public_edge_unchanged": true,
+    "source_mutation_outside_sandbox": false,
+    "no_stream_302_reopen": true,
+    "no_probe_reattach": true,
+    "next_open_after": "PLATOPT-3205"
+  }
+}

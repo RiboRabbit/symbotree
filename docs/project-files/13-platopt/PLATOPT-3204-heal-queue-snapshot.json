@@ -1,0 +1,97 @@
+{
+  "ticket": "PLATOPT-3204",
+  "schema_version": 1,
+  "queue_path": ".symbotree/platopt-3204-heal-queue.json",
+  "item_count": 9,
+  "components": ["daemon", "parser", "sast", "engine", "instrument", "bootstrap"],
+  "first_party_crates": ["daemon", "engine", "instrument", "parser"],
+  "items": [
+    {
+      "id": "heal-4273ec8bdef33847",
+      "classification": "bug_fix",
+      "component": "daemon",
+      "source": "soak_failure",
+      "title": "soak failure: crash (restarts=3)",
+      "path": "scripts/soak_runtime.sh",
+      "status": "skipped_non_source"
+    },
+    {
+      "id": "heal-153fa0eac20e239b",
+      "classification": "bug_fix",
+      "component": "parser",
+      "source": "ci_flake",
+      "title": "CI flake: crates/symbotree-parser/tests/polyglot.rs",
+      "path": ".github/workflows/ci.yml",
+      "status": "skipped_non_source"
+    },
+    {
+      "id": "heal-f6dcf06f2a0385f2",
+      "classification": "bug_fix",
+      "component": "sast",
+      "source": "sast_finding",
+      "title": "SAST cmd-injection @ samples/sast/unsafe_exec.c",
+      "path": "samples/sast/unsafe_exec.c",
+      "status": "skipped_unlocalized"
+    },
+    {
+      "id": "heal-f400abb7f9d505e2",
+      "classification": "bug_fix",
+      "component": "engine",
+      "source": "ring_buffer_anomaly",
+      "title": "ring-buffer anomaly: h_node_failure",
+      "path": "crates/symbotree-engine/src/lib.rs",
+      "status": "skipped_unlocalized"
+    },
+    {
+      "id": "heal-cfbcab4de48161ea",
+      "classification": "bug_fix",
+      "component": "instrument",
+      "source": "ring_buffer_anomaly",
+      "title": "ring-buffer anomaly: staleness_orphan",
+      "path": "samples/instrument/exception_leak.cpp",
+      "status": "skipped_unlocalized"
+    },
+    {
+      "id": "heal-eb7a688651b82d0e",
+      "classification": "bug_fix",
+      "component": "daemon",
+      "source": "failing_test",
+      "title": "failing test: daemon_rpc::query_ast_node_and_sast_scan",
+      "path": "crates/symbotree-daemon/tests/daemon_rpc.rs",
+      "status": "skipped_unlocalized"
+    },
+    {
+      "id": "heal-b53af252e8e592d6",
+      "classification": "bug_fix",
+      "component": "bootstrap",
+      "source": "bug_fixture",
+      "title": "known bug fixture: SYMBOTREE_AUTONOMY_1504_KNOWN_BUG",
+      "path": "samples/heal-queue/known_bug.rs",
+      "status": "healed_shadow"
+    },
+    {
+      "id": "heal-8f322a519f6a3461",
+      "classification": "bug_fix",
+      "component": "bootstrap",
+      "source": "bug_fixture",
+      "title": "poisoned bug fixture: SYMBOTREE_AUTONOMY_1505_POISONED_BUG",
+      "path": "samples/heal-queue/poisoned_bug.c",
+      "status": "healed_shadow"
+    },
+    {
+      "id": "heal-1a5c223bef159427",
+      "classification": "performance_optimize",
+      "component": "parser",
+      "source": "ring_buffer_anomaly",
+      "title": "micro-opt candidate: parse_sort_node_offsets",
+      "path": "samples/bootstrap/inefficient_sort_parser.cpp",
+      "status": "optimized_shadow"
+    }
+  ],
+  "seeded_from": [
+    ".symbotree/platopt-3202-heal-queue.json",
+    "AUTONOMY-1505 DoD fixtures (poisoned_bug + micro-opt)"
+  ],
+  "ok": true,
+  "detail": "platopt-3204 ticket-scoped queue snapshot (redacted); 3202/3203 queues unclobbered"
+}
