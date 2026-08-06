@@ -960,7 +960,7 @@ fn offset_saturating(value: usize, delta: isize) -> usize {
     }
 }
 
-fn find_parent_node<'a>(root: &'a AstNode, child_id: u64) -> Option<&'a AstNode> {
+fn find_parent_node(root: &AstNode, child_id: u64) -> Option<&AstNode> {
     for child in &root.children {
         if child.id == child_id {
             return Some(root);
@@ -987,7 +987,7 @@ fn depth_of_id(root: &AstNode, target_id: u64) -> Option<usize> {
     walk(root, target_id, 0)
 }
 
-fn deepest_covering_node<'a>(root: &'a AstNode, start: usize, end: usize) -> &'a AstNode {
+fn deepest_covering_node(root: &AstNode, start: usize, end: usize) -> &AstNode {
     let mut best = root;
     fn walk<'a>(node: &'a AstNode, start: usize, end: usize, best: &mut &'a AstNode) {
         if node.start_byte <= start && end <= node.end_byte {
