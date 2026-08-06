@@ -109,5 +109,5 @@ def test_catalog_phase25_empty_after_3206():
     assert catalog.next_open(25) is None
     assert catalog.next_open(26) is None
     nxt = catalog.next_open()
-    assert nxt is not None and nxt.id == "WORLD-3301"
-    assert catalog.next_open(27).id == "WORLD-3301"
+    assert nxt is not None and nxt.id == "WORLD-3304"
+    assert catalog.next_open(27).id == "WORLD-3304"
