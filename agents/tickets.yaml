@@ -4589,7 +4589,7 @@ phases:
         title: ADR — sticky host topology (GCE vs self-hosted runner)
         epic: TINF-3200
         priority: 130
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/09-tinf/TINF-3200-warm-sticky-private-plane-host.md,
@@ -4597,7 +4597,12 @@ phases:
             agents/tickets.yaml,
           ]
         notes: >
-          Proposed. Decide sticky topology; keep n1 as cold fallback; no edge widen.
+          Implemented. ADR Option A — long-lived GCE VM (systemd symbotreed +
+          Tailscale). Rejected B (infra SH runner) and C (hybrid publish).
+          Secrets: host rpc.token / GCP SM + Tailscale auth key (never git).
+          Matrix: agent-local everyday; sticky for live probes/all; n1 cold
+          hatch. n1 retained; public edge unchanged; CLOUD-1607 FS still
+          separate. next_open(26) → TINF-3202. Global next_open stays Phase 25.
         depends_on: [TINF-3104]
       - id: TINF-3202
         title: One-time sticky host bootstrap (bpftime + daemon unit)

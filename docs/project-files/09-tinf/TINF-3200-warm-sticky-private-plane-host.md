@@ -1,7 +1,7 @@
 # TINF-3200 | Warm sticky private-plane host (git-fetch refresh)
 
 **Type:** Epic  
-**Status:** Proposed  
+**Status:** Proposed (TINF-3201 ADR Implemented — Option A GCE sticky host)  
 **Depends on:** TINF-2500/2501 (ephemeral `n1.yml`), TINF-3100 (live bpftime on tinf), SELFOPT-1701/1702 (private plane + source mount), CLOUD-1607 (FS identity — complementary)  
 **Owner role:** Principal Architect  
 **Plane:** **private only** (`symbotree-private-plane` / Tailscale). Never public Cloud Run.
@@ -79,7 +79,7 @@ Sources: `TINF-2500-ephemeral-private-plane-mcp-sessions.md`,
                                       ▼
                     ┌─────────────────────────────────────┐
  Sticky tinf host   │  once: OS + bpftime + checkout layout │
- (GCE / SH runner)  │  often: git fetch REF                │
+ (GCE VM — ADR A)   │  often: git fetch REF                │
                     │         cargo build -p *-daemon      │
                     │         systemctl restart symbotreed │
                     │  MCP: Tailscale IP + Bearer (all)    │
@@ -97,7 +97,7 @@ Sources: `TINF-2500-ephemeral-private-plane-mcp-sessions.md`,
 
 | ID | Title | Priority | Intent |
 |----|-------|----------|--------|
-| **TINF-3201** | ADR: sticky host topology | 130 | Choose GCE vs self-hosted runner vs hybrid; Tailscale auth; cost vs n1; keep n1 as cold fallback |
+| **TINF-3201** | ADR: sticky host topology | 130 | **Implemented** — Option A GCE VM; keep n1 as cold fallback |
 | **TINF-3202** | One-time host bootstrap | 131 | Idempotent image/first-boot: Rust, bpftime deps, checkout path, systemd unit for `symbotreed --allow-tools all` (gated) |
 | **TINF-3203** | Refresh script (git fetch + incremental build + restart) | 132 | `scripts/refresh_private_plane_host.sh` (+ infra mirror); evidence JSON with before/after SHA + wall-time vs cold n1 |
 | **TINF-3204** | Operator runbook + stable MCP URL | 133 | Docs under `09-tinf/`; Cursor attach without daily Tailscale re-identity when possible |
@@ -121,13 +121,14 @@ pain (FS identity) than this epic (host refresh cost).
 
 ## 7. Ticket briefs
 
-### TINF-3201 — ADR
+### TINF-3201 — ADR — **Implemented**
 
-- Compare: long-lived GCE VM vs infra self-hosted Actions runner vs hybrid
-  (sticky build host + ephemeral Tailscale publish).  
-- Decide secret model (SM / file; never commit tokens).  
-- Record: when to still use n1; when sticky is mandatory (multi-day probe campaigns).  
-- **DoD:** ADR merged; decision table; no implementation required beyond docs.
+- **Decision: Option A** — long-lived GCE VM (systemd `symbotreed` + Tailscale).  
+- Rejected B (infra self-hosted runner) and C (hybrid publish path); see
+  `TINF-3201-sticky-host-topology-adr.md`.  
+- Secret model: host `rpc.token` / GCP SM + Tailscale auth key; never commit tokens.  
+- Matrix: sticky vs n1 vs agent-local recorded in ADR.  
+- **DoD:** ADR merged; decision table; no implementation beyond docs (done).
 
 ### TINF-3202 — Bootstrap once
 

@@ -68,3 +68,8 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is not None
     assert state["selected"]["id"] == "PLATOPT-3205"
     assert state.get("done") is True
+    # Phase 26 next open is TINF-3202 after 3201 ADR (does not steal global next_open).
+    state = run_orchestrator(root=root, phase=26, dry_run=True)
+    assert state.get("selected") is not None
+    assert state["selected"]["id"] == "TINF-3202"
+    assert state.get("done") is True
