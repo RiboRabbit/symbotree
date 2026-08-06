@@ -4427,14 +4427,35 @@ phases:
         title: Root-child install freeze proof + LangGraph closeout
         epic: CTXPACK-2600
         priority: 118
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-2600-root-child-surgical-install.md,
             docs/project-files/08-ctxpack/CTXPACK-2601-root-child-architecture.md,
+            docs/project-files/08-ctxpack/CTXPACK-2602-root-child-impl.md,
             docs/project-files/08-ctxpack/CTXPACK-2603-root-child-freeze.md,
+            crates/symbotree-decoder/tests/ctxpack_2603_freeze.rs,
+            crates/symbotree-decoder/tests/ctxpack_2602_after_state.rs,
+            crates/symbotree-decoder/tests/strict_fidelity.rs,
+            crates/symbotree-decoder/tests/ast_memory_rollback.rs,
+            crates/symbotree-decoder/tests/subtree_surgery.rs,
+            crates/symbotree-decoder/tests/topo_dag_lock.rs,
+            crates/symbotree-cache/tests/mvcc_concurrency.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
+            python/symbotree_orchestrator/tests/test_session_accounting.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          Pending. Prove fidelity/merkle/rollback/MVCC under L3d/L3e; harden
-          heal_path_root_child_install; epic Complete; next_open(24) None.
+          Implemented. Freeze pins green under L3d/L3e (strict_fidelity,
+          ctxpack_2603_freeze R1 install=1 upsert=0 deleted=29 inserted=0;
+          R2 install=2 upsert=0 deleted=56 inserted=76; L3a 1/0/56/42;
+          L3b 2/0/85/64; Stage-4 cache_untouched; merkle/MVCC/topo).
+          R3 F2 refuse held; naive whole-file root install not ratified as DoD.
+          LangGraph heal_path_root_child_install hard for 2601+2602+freeze;
+          epic CTXPACK-2600 Complete; next_open(24) None.
+          No CTXPACK-2700 / MCP / allowlist / pack_context / IN-COUNT.
         depends_on: [CTXPACK-2602]

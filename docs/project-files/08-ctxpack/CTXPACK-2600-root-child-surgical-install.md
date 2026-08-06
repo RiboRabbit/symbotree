@@ -1,12 +1,13 @@
 # CTXPACK-2600 | Root-child surgical install (close remaining F2)
 
 **Type:** Epic (post–CTXPACK-2500; phase 24)
-**Status:** Open
+**Status:** Complete
 **Owner role:** Principal Architect
 **Depends on:** CTXPACK-2500 Complete (2501→2503)
 **Outcomes:** Root-parent Excise/Inject and mixed TU-sibling batches prefer
 surgical CACHE-201 install via **L3d / L3e** (root-*child*, not whole-file
 root); true partial-overlap stays F2 upsert/split; 2503 freeze pins stay green.
+Closed by CTXPACK-2603 (`next_open(24)` → **None**).
 
 > **Scope sentinel:** This epic owns the heal / decoder **commit install
 > planner** remainder after CTXPACK-2500. It is **not** a pack_context /
@@ -46,9 +47,9 @@ installing the file-root row.
 
 | ID | Title | Priority | Status | Intent |
 |----|-------|----------|--------|--------|
-| **CTXPACK-2601** | Architecture + before-state for root-child F2 residues | 116 | **Implemented** (this PR) | Measure R1/R2/R3; L3d/L3e legality; draft freeze; **no rewrite** |
+| **CTXPACK-2601** | Architecture + before-state for root-child F2 residues | 116 | **Implemented** | Measure R1/R2/R3; L3d/L3e legality; draft freeze; **no rewrite** |
 | **CTXPACK-2602** | Implement L3d/L3e behind `commit_cache_surgical` | 117 | **Implemented** | Root-child Excise/Inject + sibling N×; keep F1–F6 upsert |
-| **CTXPACK-2603** | Freeze suites + after-state + LangGraph close | 118 | **Pending** | Prove 2503 pins under L3d/L3e; `next_open(24)` → None |
+| **CTXPACK-2603** | Freeze suites + after-state + LangGraph close | 118 | **Implemented** | Prove 2503 pins under L3d/L3e; `next_open(24)` → None |
 
 ### Dependencies
 
@@ -59,13 +60,13 @@ CTXPACK-2500 Complete (next_open(23) was None)
 Architect / product ask → open phase 24
         │
         ▼
-CTXPACK-2601 (architecture + before-state; L3d/L3e; freeze draft)  ← this PR
+CTXPACK-2601 (architecture + before-state; L3d/L3e; freeze draft)
         │
         ▼
 CTXPACK-2602 (root-child planner implementation)
         │
         ▼
-CTXPACK-2603 (freeze proof + catalog close)
+CTXPACK-2603 (freeze proof + catalog close)  ← Complete; next_open(24) None
 ```
 
 ---
@@ -104,5 +105,6 @@ CTXPACK-2603 (freeze proof + catalog close)
 3. Commits name `CTXPACK-260N`. Docs under `docs/project-files/08-ctxpack/`.
 4. Architecture → implement → freeze (mirror 2501→2503).
 5. LangGraph chunk `heal_path_root_child_install`: 2601 hard once landed;
-   2602/2603 soft until freeze; 2603 flips all hard.
+   2602/2603 soft until freeze; 2603 flips all hard (`ctxpack_2603_ok`).
 6. Never abort an approved heal on install refuse (F1–F6 upsert).
+7. Do **not** invent CTXPACK-2700 / phase 25 in the freeze PR.

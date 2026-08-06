@@ -106,7 +106,7 @@ Measured by `crates/symbotree-decoder/tests/ctxpack_2601_before_state.rs` via
 
 ---
 
-## 3. Freeze equality contract (draft for CTXPACK-2603)
+## 3. Freeze equality contract (draft for CTXPACK-2603 — **ratified** in 2603)
 
 ### Pins (must stay green under L3d/L3e)
 

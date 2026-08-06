@@ -1679,7 +1679,12 @@ def check_heal_path_root_child_install(root: Path) -> dict[str, Any]:
         )
     )
     # Soft until 2603: freeze hold under L3d/L3e.
+    # Hard once 2603 lands: freeze suites + after-state currency + epic complete.
     ticket_2603_l = ticket_2603.lower()
+    freeze_suite = root / "crates/symbotree-decoder/tests/ctxpack_2603_freeze.rs"
+    freeze_suite_src = _read_source(
+        root, "crates/symbotree-decoder/tests/ctxpack_2603_freeze.rs"
+    )
     freeze_hold = (
         status_2601 == "implemented"
         and status_2602 == "implemented"
@@ -1689,6 +1694,34 @@ def check_heal_path_root_child_install(root: Path) -> dict[str, Any]:
         and "Implemented" in ticket_2603
         and "fidelity" in ticket_2603_l
         and "merkle" in ticket_2603_l
+        and "rollback" in ticket_2603_l
+        and ("mvcc" in ticket_2603_l or "CAS" in ticket_2603)
+        # After-state currency from 2602 must be cited and still asserted.
+        and freeze_suite.is_file()
+        and "install_subtree_count" in freeze_suite_src
+        and "full_upsert_count" in freeze_suite_src
+        and "verify_merkle" in freeze_suite_src
+        and ("nodes_deleted" in ticket_2603_l or "29" in ticket_2603)
+        and ("56" in ticket_2603 and "76" in ticket_2603)
+        and (
+            (root / "crates/symbotree-decoder/tests/strict_fidelity.rs").is_file()
+            and (root / "crates/symbotree-decoder/tests/ast_memory_rollback.rs").is_file()
+            and (root / "crates/symbotree-decoder/tests/subtree_surgery.rs").is_file()
+            and (root / "crates/symbotree-decoder/tests/topo_dag_lock.rs").is_file()
+            and (root / "crates/symbotree-cache/tests/mvcc_concurrency.rs").is_file()
+        )
+        # Honesty: do not invent CTXPACK-2700; R3 F2 held; no naive root DoD.
+        and ("CTXPACK-2700" in ticket_2603 or "2700" in ticket_2603)
+        and ("park" in ticket_2603_l or "out of scope" in ticket_2603_l)
+        and (
+            "do **not**" in ticket_2603_l
+            or "do not" in ticket_2603_l
+            or "not ratified" in ticket_2603_l
+        )
+        and (
+            "overlapping install roots without containment" in freeze_suite_src
+            or "R3" in freeze_suite_src
+        )
     )
 
     required = {
@@ -1726,6 +1759,8 @@ def check_heal_path_root_child_install(root: Path) -> dict[str, Any]:
         soft.add("f3_refuse_still_present_until_2602")
     if status_2603 == "implemented":
         soft.discard("freeze_suite_root_child_hold")
+        # Freeze closeout: refuse string still held; soft set empty for this chunk.
+        soft.discard("f3_refuse_still_present_until_2602")
 
     missing = [name for name, ok in required.items() if not ok and name not in soft]
     return {
@@ -1872,6 +1907,7 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "ctxpack_2602_present": False,
         "ctxpack_2602_implemented": False,
         "ctxpack_2603_present": False,
+        "ctxpack_2603_implemented": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
     }
@@ -1937,6 +1973,7 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         required["ctxpack_2602_present"] = status_of("CTXPACK-2602") is not None
         required["ctxpack_2602_implemented"] = status_of("CTXPACK-2602") == "implemented"
         required["ctxpack_2603_present"] = status_of("CTXPACK-2603") is not None
+        required["ctxpack_2603_implemented"] = status_of("CTXPACK-2603") == "implemented"
         pending_ctxpack = re.findall(
             r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
             text,
@@ -1963,8 +2000,9 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         )
     hard_missing = [m for m in missing if m not in soft]
     if required.get("ctxpack_2600_epic_present"):
-        # Progressive: 2601 may land before 2602/2603.
-        soft.update({"ctxpack_2602_implemented"})
+        # Progressive: 2601 may land before 2602/2603; once 2603 lands all hard.
+        if not required.get("ctxpack_2603_implemented"):
+            soft.update({"ctxpack_2602_implemented", "ctxpack_2603_implemented"})
         hard_missing = [m for m in missing if m not in soft]
         epic = "CTXPACK-2600"
         closed_epic = "CTXPACK-2600" if next_open is None else "CTXPACK-2500"
