@@ -7,9 +7,10 @@
 
 ## Intent
 
-Idempotent first-boot (or image): Rust toolchain, bpftime deps via
-`bootstrap_bpftime.sh`, workspace checkout layout, systemd/user unit for
-`symbotreed` with bpftime on PATH (`--allow-tools all` gated private-only).
+Idempotent first-boot (or image) on the **TINF-3201 Option A GCE sticky host**:
+Rust toolchain, bpftime deps via `bootstrap_bpftime.sh`, workspace checkout
+layout, systemd/user unit for `symbotreed` with bpftime on PATH
+(`--allow-tools all` gated private-only), Tailscale join + token-file wiring.
 
 ## DoD
 
