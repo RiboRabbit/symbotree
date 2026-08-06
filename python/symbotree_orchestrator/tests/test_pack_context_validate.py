@@ -21,6 +21,7 @@ from symbotree_orchestrator.pack_context_validate import (
     check_edge_invariant,
     check_edit_mode_resolution,
     check_heal_path_install_planner,
+    check_heal_path_root_child_install,
     check_heal_path_surgery_install,
     check_language_coverage,
     check_multi_client_delivery,
@@ -239,10 +240,15 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_2502_implemented"] is True
     assert result["required"]["ctxpack_2503_present"] is True
     assert result["required"]["ctxpack_2503_implemented"] is True
-    assert result["epic"] == "CTXPACK-2500"
+    assert result["required"]["ctxpack_2600_epic_present"] is True
+    assert result["required"]["ctxpack_2601_present"] is True
+    assert result["required"]["ctxpack_2601_implemented"] is True
+    assert result["required"]["ctxpack_2602_present"] is True
+    assert result["required"]["ctxpack_2603_present"] is True
+    assert result["epic"] == "CTXPACK-2600"
     assert result["closed_epic"] == "CTXPACK-2500"
-    assert result["next_open"] is None
-    assert result["epic_complete"] is True
+    assert result["next_open"] == "CTXPACK-2602"
+    assert result["epic_complete"] is False
 
 
 def test_pack_path_dense_pagerank_phase_c_freeze_landed():
@@ -288,6 +294,27 @@ def test_heal_path_surgery_install_2403_landed():
     assert result["ctxpack_2401_ok"] is True
     assert result["ctxpack_2402_ok"] is True
     assert result["ctxpack_2403_ok"] is True
+
+
+def test_heal_path_root_child_install_2601_landed():
+    """CTXPACK-2601 landed: design hard; L3d/L3e impl + freeze soft."""
+    root = repo_root_from(Path(__file__))
+    result = check_heal_path_root_child_install(root)
+    assert result["ok"] is True, result.get("missing")
+    assert result["required"]["epic_doc_present"] is True
+    assert result["required"]["ticket_docs_present"] is True
+    assert result["required"]["phase24_catalog_present"] is True
+    assert result["required"]["design_spike_landed"] is True
+    assert result["required"]["no_naive_root_install_as_dod"] is True
+    assert result["status_2601"] == "implemented"
+    assert result["status_2602"] == "pending"
+    assert result["status_2603"] == "pending"
+    assert result["ctxpack_2601_ok"] is True
+    assert result["ctxpack_2602_ok"] is False
+    assert result["ctxpack_2603_ok"] is False
+    assert "design_spike_landed" not in result["soft"]
+    assert "planner_implemented" in result["soft"]
+    assert "freeze_suite_root_child_hold" in result["soft"]
 
 
 def test_heal_path_install_planner_2503_landed():
@@ -462,6 +489,9 @@ def test_verify_pack_context_ok():
         "CTXPACK-2501",
         "CTXPACK-2502",
         "CTXPACK-2503",
+        "CTXPACK-2601",
+        "CTXPACK-2602",
+        "CTXPACK-2603",
     ]
     assert result["tool_name"] == "pack_context"
     assert result["edit_mode_resolution_ok"] is True
@@ -478,10 +508,10 @@ def test_verify_pack_context_ok():
     assert result["public_edge_allow_tools"] == "autonomy-edge"
     assert result["widens_public_cloud_run"] is False
     assert result["requires_live_daemon"] is False
-    assert result["catalog_epic"] == "CTXPACK-2500"
+    assert result["catalog_epic"] == "CTXPACK-2600"
     assert result["catalog_closed_epic"] == "CTXPACK-2500"
-    assert result["catalog_epic_complete"] is True
-    assert result["catalog_next_open"] is None
+    assert result["catalog_epic_complete"] is False
+    assert result["catalog_next_open"] == "CTXPACK-2602"
     assert result["ctxpack_2102_ok"] is True
     assert result["ctxpack_2103_ok"] is True
     assert result["pack_path_graph_fuse_ok"] is True
@@ -500,6 +530,10 @@ def test_verify_pack_context_ok():
     assert result["ctxpack_2501_ok"] is True
     assert result["ctxpack_2502_ok"] is True
     assert result["ctxpack_2503_ok"] is True
+    assert result["heal_path_root_child_install_ok"] is True
+    assert result["ctxpack_2601_ok"] is True
+    assert result["ctxpack_2602_ok"] is False
+    assert result["ctxpack_2603_ok"] is False
 
 
 def test_threshold_floor_contract_is_present_and_sized_by_measurement():

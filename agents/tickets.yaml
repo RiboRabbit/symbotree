@@ -4356,3 +4356,78 @@ phases:
           hard for 2501+2502+freeze; epic CTXPACK-2500 Complete; next_open(23) None.
           No CTXPACK-2600 / MCP / allowlist / pack_context / IN-COUNT.
         depends_on: [CTXPACK-2502]
+  - id: 24
+    name: Root-child surgical install (close remaining F2)
+    goal: >
+      After CTXPACK-2500 closed L3a/L3b/L3c + nested Excise install, root-parent
+      Excise/Inject and mixed TU-sibling batches still pay whole-file upsert_parse
+      (F3→F2). Prefer root-child L3d detach/attach and depth-1 sibling L3e N× —
+      not naive whole-file root install. Keep F1–F6 upsert fallback, fidelity,
+      merkle, DECODER-504, and MVCC CAS. Not a pack_context epic. IN/COUNT stays
+      parked unless measured.
+    tickets:
+      - id: CTXPACK-2601
+        title: Root-child F2 architecture + before-state counters
+        epic: CTXPACK-2600
+        priority: 116
+        status: implemented
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2600-root-child-surgical-install.md,
+            docs/project-files/08-ctxpack/CTXPACK-2601-root-child-architecture.md,
+            docs/project-files/08-ctxpack/CTXPACK-2602-root-child-impl.md,
+            docs/project-files/08-ctxpack/CTXPACK-2603-root-child-freeze.md,
+            crates/symbotree-decoder/tests/ctxpack_2601_before_state.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/planner.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/session_accounting.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
+            python/symbotree_orchestrator/tests/test_session_accounting.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented. Architecture + L3d/L3e legality + freeze draft in
+          CTXPACK-2601-root-child-architecture.md. Before-state: R1 root Excise
+          and R2 Replace+Inject pay full_upsert=1 deleted=197; L3a/L3b controls
+          still surgical. Reject naive whole-file root install as primary DoD.
+          No commit_cache_surgical rewrite. LangGraph heal_path_root_child_install
+          hard for 2601; 2602/2603 soft. next_open(24) → CTXPACK-2602.
+          IN/COUNT parked. No MCP/allowlist/pack_context.
+        depends_on: [CTXPACK-2503]
+      - id: CTXPACK-2602
+        title: Implement root-child L3d/L3e surgical install
+        epic: CTXPACK-2600
+        priority: 117
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2600-root-child-surgical-install.md,
+            docs/project-files/08-ctxpack/CTXPACK-2602-root-child-impl.md,
+            crates/symbotree-decoder/src/rollback.rs,
+            crates/symbotree-decoder/tests/ctxpack_2602_after_state.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Pending. Implement L3d root-child Excise/Inject detach/attach and L3e
+          depth-1 sibling N×; keep F1–F6 upsert; do not ratify whole-file root
+          install as DoD. Harden ctxpack_2602_ok; leave 2603 soft.
+        depends_on: [CTXPACK-2601]
+      - id: CTXPACK-2603
+        title: Root-child install freeze proof + LangGraph closeout
+        epic: CTXPACK-2600
+        priority: 118
+        status: pending
+        paths:
+          [
+            docs/project-files/08-ctxpack/CTXPACK-2600-root-child-surgical-install.md,
+            docs/project-files/08-ctxpack/CTXPACK-2601-root-child-architecture.md,
+            docs/project-files/08-ctxpack/CTXPACK-2603-root-child-freeze.md,
+          ]
+        notes: >
+          Pending. Prove fidelity/merkle/rollback/MVCC under L3d/L3e; harden
+          heal_path_root_child_install; epic Complete; next_open(24) None.
+        depends_on: [CTXPACK-2602]

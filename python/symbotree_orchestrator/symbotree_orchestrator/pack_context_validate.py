@@ -150,6 +150,7 @@ PACK_CONTEXT_CHUNKS: list[str] = [
     "pack_path_dense_pagerank",
     "heal_path_surgery_install",
     "heal_path_install_planner",
+    "heal_path_root_child_install",
     "secret_hygiene",
     "edge_invariant",
     "catalog_status",
@@ -1592,6 +1593,156 @@ def check_heal_path_install_planner(root: Path) -> dict[str, Any]:
     }
 
 
+def check_heal_path_root_child_install(root: Path) -> dict[str, Any]:
+    """CTXPACK-2601..2603: root-child (L3d/L3e) F2 closeout contracts (static).
+
+    CTXPACK-2601: architecture + before-state hard; L3d/L3e rewrite / freeze soft.
+    """
+    rollback = _read_source(root, "crates/symbotree-decoder/src/rollback.rs")
+    epic = _read_source(
+        root,
+        "docs/project-files/08-ctxpack/CTXPACK-2600-root-child-surgical-install.md",
+    )
+    ticket_2601 = _read_source(
+        root, "docs/project-files/08-ctxpack/CTXPACK-2601-root-child-architecture.md"
+    )
+    ticket_2602 = _read_source(
+        root, "docs/project-files/08-ctxpack/CTXPACK-2602-root-child-impl.md"
+    )
+    ticket_2603 = _read_source(
+        root, "docs/project-files/08-ctxpack/CTXPACK-2603-root-child-freeze.md"
+    )
+    tickets = _read_source(root, TICKETS_REL_PATH)
+    before_state_test = root / "crates/symbotree-decoder/tests/ctxpack_2601_before_state.rs"
+    before_state_src = _read_source(
+        root, "crates/symbotree-decoder/tests/ctxpack_2601_before_state.rs"
+    )
+    after_state_test = root / "crates/symbotree-decoder/tests/ctxpack_2602_after_state.rs"
+    after_state_src = _read_source(
+        root, "crates/symbotree-decoder/tests/ctxpack_2602_after_state.rs"
+    )
+
+    def status_of(ticket_id: str) -> str | None:
+        match = re.search(
+            rf"- id: {re.escape(ticket_id)}\n(?:(?!\s*- id: ).*\n)*?        status: (\w+)",
+            tickets,
+        )
+        return match.group(1) if match else None
+
+    status_2601 = status_of("CTXPACK-2601")
+    status_2602 = status_of("CTXPACK-2602")
+    status_2603 = status_of("CTXPACK-2603")
+
+    ticket_2601_l = ticket_2601.lower()
+    # Hard once 2601 lands: architecture + measured R1/R2 before-state + no rewrite.
+    design_spike = (
+        bool(ticket_2601)
+        and "Implemented" in ticket_2601
+        and status_2601 == "implemented"
+        and ("before-state" in ticket_2601_l or "before state" in ticket_2601_l)
+        and ("197" in ticket_2601 or "nodes_deleted" in ticket_2601_l)
+        and ("l3d" in ticket_2601_l and "l3e" in ticket_2601_l)
+        and ("excise" in ticket_2601_l and "inject" in ticket_2601_l)
+        and "freeze" in ticket_2601_l
+        and ("root-child" in ticket_2601_l or "root child" in ticket_2601_l)
+        and before_state_test.is_file()
+        and "full_upsert_count" in before_state_src
+        and "root_excise" in before_state_src
+        and "Inject" in before_state_src
+        # Honesty pin: 2601 must not extend surgical surface yet.
+        and "commit_cache_surgical" in rollback
+        and "root-level install not ratified" in rollback
+        and "L3d" not in rollback
+    )
+    # Soft until 2602: L3d/L3e root-child install beyond F3 refuse.
+    planner_impl = (
+        status_2602 == "implemented"
+        and "Implemented" in ticket_2602
+        and after_state_test.is_file()
+        and "install_subtree_count" in after_state_src
+        and "full_upsert_count" in after_state_src
+        and (
+            "L3d" in after_state_src
+            or "l3d" in after_state_src.lower()
+            or "root_child" in after_state_src.lower()
+            or "L3e" in after_state_src
+        )
+        and (
+            "L3d" in rollback
+            or "l3d" in rollback.lower()
+            or "root-child" in rollback.lower()
+            or "root_child" in rollback.lower()
+        )
+    )
+    # Soft until 2603: freeze hold under L3d/L3e.
+    ticket_2603_l = ticket_2603.lower()
+    freeze_hold = (
+        status_2601 == "implemented"
+        and status_2602 == "implemented"
+        and status_2603 == "implemented"
+        and planner_impl
+        and "Complete" in epic
+        and "Implemented" in ticket_2603
+        and "fidelity" in ticket_2603_l
+        and "merkle" in ticket_2603_l
+    )
+
+    required = {
+        "epic_doc_present": bool(epic) and "CTXPACK-2600" in epic,
+        "ticket_docs_present": bool(ticket_2601)
+        and bool(ticket_2602)
+        and bool(ticket_2603),
+        "phase24_catalog_present": "epic: CTXPACK-2600" in tickets
+        and status_2601 is not None
+        and status_2602 is not None
+        and status_2603 is not None,
+        "no_mcp_allowlist_widen_in_epic": "autonomy-edge" in epic.lower()
+        or "SYMBOTREE_ALLOW_TOOLS=all" in epic,
+        "no_pack_context_reopen": "pack_context" in epic.lower()
+        and ("not" in epic.lower() or "does **not**" in epic or "does not" in epic.lower()),
+        "no_naive_root_install_as_dod": "whole-file root" in ticket_2601_l
+        or "naive" in ticket_2601_l
+        or "not ratified" in ticket_2601_l
+        or "reject" in ticket_2601_l,
+        "design_spike_landed": design_spike,
+        "planner_implemented": planner_impl,
+        "freeze_suite_root_child_hold": freeze_hold,
+        "f3_refuse_still_present_until_2602": "root-level install not ratified" in rollback,
+    }
+    soft = {
+        "design_spike_landed",
+        "planner_implemented",
+        "freeze_suite_root_child_hold",
+    }
+    if status_2601 == "implemented":
+        soft.discard("design_spike_landed")
+    if status_2602 == "implemented":
+        soft.discard("planner_implemented")
+        # After 2602, F3 refuse text may change; drop honesty-until-2602 hard pin.
+        soft.add("f3_refuse_still_present_until_2602")
+    if status_2603 == "implemented":
+        soft.discard("freeze_suite_root_child_hold")
+
+    missing = [name for name, ok in required.items() if not ok and name not in soft]
+    return {
+        "ok": not missing,
+        "skipped": False,
+        "required": required,
+        "missing": missing,
+        "soft": sorted(soft),
+        "status_2601": status_2601,
+        "status_2602": status_2602,
+        "status_2603": status_2603,
+        "ctxpack_2601_ok": required["design_spike_landed"]
+        if status_2601 == "implemented"
+        else required["epic_doc_present"] and required["ticket_docs_present"],
+        "ctxpack_2602_ok": required["planner_implemented"],
+        "ctxpack_2603_ok": required["freeze_suite_root_child_hold"],
+        "requires_live_daemon": False,
+        "path": "crates/symbotree-decoder/src/rollback.rs",
+    }
+
+
 def check_secret_hygiene(root: Path) -> dict[str, Any]:
     platform_path = root / PLATFORM_REL_PATH
     required = {
@@ -1711,6 +1862,12 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "ctxpack_2502_implemented": False,
         "ctxpack_2503_present": False,
         "ctxpack_2503_implemented": False,
+        "ctxpack_2600_epic_present": False,
+        "ctxpack_2601_present": False,
+        "ctxpack_2601_implemented": False,
+        "ctxpack_2602_present": False,
+        "ctxpack_2602_implemented": False,
+        "ctxpack_2603_present": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
     }
@@ -1769,6 +1926,13 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         required["ctxpack_2502_implemented"] = status_of("CTXPACK-2502") == "implemented"
         required["ctxpack_2503_present"] = status_of("CTXPACK-2503") is not None
         required["ctxpack_2503_implemented"] = status_of("CTXPACK-2503") == "implemented"
+        # CTXPACK-2600 root-child F2 closeout (open after architect/product ask).
+        required["ctxpack_2600_epic_present"] = "epic: CTXPACK-2600" in text
+        required["ctxpack_2601_present"] = status_of("CTXPACK-2601") is not None
+        required["ctxpack_2601_implemented"] = status_of("CTXPACK-2601") == "implemented"
+        required["ctxpack_2602_present"] = status_of("CTXPACK-2602") is not None
+        required["ctxpack_2602_implemented"] = status_of("CTXPACK-2602") == "implemented"
+        required["ctxpack_2603_present"] = status_of("CTXPACK-2603") is not None
         pending_ctxpack = re.findall(
             r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
             text,
@@ -1794,7 +1958,13 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
             }
         )
     hard_missing = [m for m in missing if m not in soft]
-    if required.get("ctxpack_2500_epic_present"):
+    if required.get("ctxpack_2600_epic_present"):
+        # Progressive: 2601 may land before 2602/2603.
+        soft.update({"ctxpack_2602_implemented"})
+        hard_missing = [m for m in missing if m not in soft]
+        epic = "CTXPACK-2600"
+        closed_epic = "CTXPACK-2600" if next_open is None else "CTXPACK-2500"
+    elif required.get("ctxpack_2500_epic_present"):
         epic = "CTXPACK-2500"
         closed_epic = "CTXPACK-2500" if next_open is None else "CTXPACK-2400"
     elif required.get("ctxpack_2400_epic_present"):
@@ -1862,6 +2032,10 @@ async def dispatch_heal_path_install_planner(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_heal_path_install_planner, root)
 
 
+async def dispatch_heal_path_root_child_install(root: Path) -> dict[str, Any]:
+    return await asyncio.to_thread(check_heal_path_root_child_install, root)
+
+
 async def dispatch_secret_hygiene(root: Path) -> dict[str, Any]:
     return await asyncio.to_thread(check_secret_hygiene, root)
 
@@ -1890,6 +2064,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
     dense_t = asyncio.create_task(dispatch_pack_path_dense_pagerank(root))
     heal_t = asyncio.create_task(dispatch_heal_path_surgery_install(root))
     planner_t = asyncio.create_task(dispatch_heal_path_install_planner(root))
+    root_child_t = asyncio.create_task(dispatch_heal_path_root_child_install(root))
     secret_t = asyncio.create_task(dispatch_secret_hygiene(root))
     edge_t = asyncio.create_task(dispatch_edge_invariant(root))
     catalog_status_t = asyncio.create_task(dispatch_catalog_status(root))
@@ -1904,6 +2079,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         dense,
         heal,
         planner,
+        root_child,
         secret,
         edge,
         catalog_status,
@@ -1918,6 +2094,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         dense_t,
         heal_t,
         planner_t,
+        root_child_t,
         secret_t,
         edge_t,
         catalog_status_t,
@@ -1933,6 +2110,7 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "pack_path_dense_pagerank": dense,
         "heal_path_surgery_install": heal,
         "heal_path_install_planner": planner,
+        "heal_path_root_child_install": root_child,
         "secret_hygiene": secret,
         "edge_invariant": edge,
         "catalog_status": catalog_status,
@@ -1964,6 +2142,9 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
             "CTXPACK-2501",
             "CTXPACK-2502",
             "CTXPACK-2503",
+            "CTXPACK-2601",
+            "CTXPACK-2602",
+            "CTXPACK-2603",
         ],
         "tool_name": "pack_context",
         "edit_mode_resolution_ok": edit.get("ok"),
@@ -1996,6 +2177,10 @@ async def verify_pack_context(root: Path) -> dict[str, Any]:
         "ctxpack_2501_ok": planner.get("ctxpack_2501_ok"),
         "ctxpack_2502_ok": planner.get("ctxpack_2502_ok"),
         "ctxpack_2503_ok": planner.get("ctxpack_2503_ok"),
+        "heal_path_root_child_install_ok": root_child.get("ok"),
+        "ctxpack_2601_ok": root_child.get("ctxpack_2601_ok"),
+        "ctxpack_2602_ok": root_child.get("ctxpack_2602_ok"),
+        "ctxpack_2603_ok": root_child.get("ctxpack_2603_ok"),
         "secret_hygiene_ok": secret.get("ok"),
         "edge_invariant_ok": edge.get("ok"),
         "catalog_status_ok": catalog_status.get("ok"),
