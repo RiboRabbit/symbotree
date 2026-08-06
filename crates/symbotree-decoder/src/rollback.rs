@@ -1164,11 +1164,11 @@ fn post_inject_content_span(
 
 /// Find a direct child of the translation-unit root that lies inside the
 /// post-surgery inject content span (L3d attach).
-fn find_root_child_in_inject_span<'a>(
-    root: &'a AstNode,
+fn find_root_child_in_inject_span(
+    root: &AstNode,
     insert_at: usize,
     content_end: usize,
-) -> Option<&'a AstNode> {
+) -> Option<&AstNode> {
     root.children.iter().find(|child| {
         child.start_byte >= insert_at
             && child.start_byte < content_end
