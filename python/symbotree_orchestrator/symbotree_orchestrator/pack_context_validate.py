@@ -1268,9 +1268,9 @@ def check_pack_path_dense_pagerank(root: Path) -> dict[str, Any]:
 def check_heal_path_surgery_install(root: Path) -> dict[str, Any]:
     """CTXPACK-2401..2403: surgical heal-path cache install contracts (static).
 
-    CTXPACK-2401: architecture + before-state hard once landed; commit path must
-    still call upsert_parse (no sneak rewrite). 2402/2403 stay soft until they
-    land; 2403 flips freeze hold hard.
+    CTXPACK-2403 closeout: architecture + surgical commit + freeze hold are hard.
+    Freeze pins ratified under shipped single-target Replace surgical commit;
+    after-state currency cited from CTXPACK-2402 (install=1, upsert=0, deleted=56).
     """
     rollback = _read_source(root, "crates/symbotree-decoder/src/rollback.rs")
     cache_lib = _read_source(root, "crates/symbotree-cache/src/lib.rs")
@@ -1288,6 +1288,10 @@ def check_heal_path_surgery_install(root: Path) -> dict[str, Any]:
     )
     tickets = _read_source(root, TICKETS_REL_PATH)
     before_state_test = root / "crates/symbotree-decoder/tests/ctxpack_2401_before_state.rs"
+    after_state_test = root / "crates/symbotree-decoder/tests/ctxpack_2402_after_state.rs"
+    after_state_src = _read_source(
+        root, "crates/symbotree-decoder/tests/ctxpack_2402_after_state.rs"
+    )
 
     def status_of(ticket_id: str) -> str | None:
         match = re.search(
@@ -1326,9 +1330,9 @@ def check_heal_path_surgery_install(root: Path) -> dict[str, Any]:
         and "install_subtree" in rollback
         and "commit_cache_surgical" in rollback
         and "update_source_hash" in cache_lib
-        and (root / "crates/symbotree-decoder/tests/ctxpack_2402_after_state.rs").is_file()
+        and after_state_test.is_file()
     )
-    # Soft until 2403: freeze suites + epic complete.
+    # Hard once 2403 lands: freeze suites + after-state currency + epic complete.
     freeze_hold = (
         status_2401 == "implemented"
         and status_2402 == "implemented"
@@ -1340,6 +1344,24 @@ def check_heal_path_surgery_install(root: Path) -> dict[str, Any]:
         and "merkle" in ticket_2403_l
         and "rollback" in ticket_2403_l
         and ("mvcc" in ticket_2403_l or "CAS" in ticket_2403)
+        and "ratif" in ticket_2403_l
+        # After-state currency from 2402 must be cited and still asserted.
+        and "install_subtree_count" in after_state_src
+        and "full_upsert_count" in after_state_src
+        and "verify_merkle" in after_state_src
+        and ("nodes_deleted" in ticket_2403_l or "56" in ticket_2403)
+        and ("0" in ticket_2403 and "1" in ticket_2403)
+        and (
+            (root / "crates/symbotree-decoder/tests/strict_fidelity.rs").is_file()
+            and (root / "crates/symbotree-decoder/tests/ast_memory_rollback.rs").is_file()
+            and (root / "crates/symbotree-decoder/tests/subtree_surgery.rs").is_file()
+            and (root / "crates/symbotree-decoder/tests/topo_dag_lock.rs").is_file()
+            and (root / "crates/symbotree-cache/tests/mvcc_concurrency.rs").is_file()
+        )
+        # Honesty: do not open CTXPACK-2500; park Excise/Inject planner.
+        and ("CTXPACK-2500" in ticket_2403 or "2500" in ticket_2403)
+        and ("park" in ticket_2403_l or "out of scope" in ticket_2403_l)
+        and ("excise" in ticket_2403_l or "inject" in ticket_2403_l)
     )
 
     required = {
@@ -1504,7 +1526,9 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         "ctxpack_2401_present": False,
         "ctxpack_2401_implemented": False,
         "ctxpack_2402_present": False,
+        "ctxpack_2402_implemented": False,
         "ctxpack_2403_present": False,
+        "ctxpack_2403_implemented": False,
         "epic_prior_tickets_implemented": False,
         "benchmark_fixtures_present": benchmark_dir.is_dir(),
     }
@@ -1547,12 +1571,14 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         required["ctxpack_2301_present"] = status_of("CTXPACK-2301") is not None
         required["ctxpack_2302_present"] = status_of("CTXPACK-2302") is not None
         required["ctxpack_2303_present"] = status_of("CTXPACK-2303") is not None
-        # CTXPACK-2400 surgical heal-path install (open after 2401).
+        # CTXPACK-2400 surgical heal-path install (complete after CTXPACK-2403).
         required["ctxpack_2400_epic_present"] = "epic: CTXPACK-2400" in text
         required["ctxpack_2401_present"] = status_of("CTXPACK-2401") is not None
         required["ctxpack_2401_implemented"] = status_of("CTXPACK-2401") == "implemented"
         required["ctxpack_2402_present"] = status_of("CTXPACK-2402") is not None
+        required["ctxpack_2402_implemented"] = status_of("CTXPACK-2402") == "implemented"
         required["ctxpack_2403_present"] = status_of("CTXPACK-2403") is not None
+        required["ctxpack_2403_implemented"] = status_of("CTXPACK-2403") == "implemented"
         pending_ctxpack = re.findall(
             r"- id: (CTXPACK-\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
             text,

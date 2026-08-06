@@ -4230,19 +4230,31 @@ phases:
         title: Surgical heal-path freeze proof + LangGraph closeout
         epic: CTXPACK-2400
         priority: 112
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/08-ctxpack/CTXPACK-2400-surgical-heal-cache-install.md,
             docs/project-files/08-ctxpack/CTXPACK-2401-heal-loop-architecture.md,
             docs/project-files/08-ctxpack/CTXPACK-2403-surgical-commit-freeze.md,
-            crates/symbotree-decoder/tests/,
-            crates/symbotree-cache/tests/,
+            crates/symbotree-decoder/tests/ctxpack_2402_after_state.rs,
+            crates/symbotree-decoder/tests/strict_fidelity.rs,
+            crates/symbotree-decoder/tests/ast_memory_rollback.rs,
+            crates/symbotree-decoder/tests/subtree_surgery.rs,
+            crates/symbotree-decoder/tests/topo_dag_lock.rs,
+            crates/symbotree-cache/tests/mvcc_concurrency.rs,
             python/symbotree_orchestrator/symbotree_orchestrator/pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_pack_context_validate.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+            python/symbotree_orchestrator/tests/test_graph.py,
+            python/symbotree_orchestrator/tests/test_session_accounting.py,
+            python/symbotree_orchestrator/tests/test_catalog_closure.py,
             agents/tickets.yaml,
           ]
         notes: >
-          Pending. Prove fidelity + merkle + rollback + MVCC under surgical
-          commit; harden LangGraph; epic Complete; next_open(22) None. Do not
-          open CTXPACK-2500.
+          Implemented. Freeze pins green under surgical commit (strict_fidelity,
+          after_state install=1 upsert=0 deleted=56 inserted=42 + verify_merkle,
+          ast_memory_rollback, subtree_surgery, topo_dag_lock, mvcc). LangGraph
+          heal_path_surgery_install hard for 2401+2402+freeze; epic CTXPACK-2400
+          Complete; next_open(22) None. Parked: Excise/Inject/LCA planner,
+          IN/COUNT hardening, CTXPACK-2500. No MCP/allowlist/pack_context.
         depends_on: [CTXPACK-2402]
