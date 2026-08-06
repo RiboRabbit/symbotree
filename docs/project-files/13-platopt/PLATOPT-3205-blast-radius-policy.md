@@ -63,4 +63,4 @@ Validate: `bash scripts/validate_platopt_policy.sh`
       force-push / STREAM reopen / allow-tools-all / L5)
 - [x] No MCP allowlist widening
 - [x] L5 still out of scope (`l5_auto_merge: false`)
-- [x] PLATOPT-3206 left pending (epic cadence/gate)
+- [x] Epic cadence/gate closed by PLATOPT-3206 (policy consumed, not redesigned)

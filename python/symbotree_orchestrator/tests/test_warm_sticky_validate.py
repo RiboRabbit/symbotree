@@ -70,8 +70,9 @@ def test_warm_sticky_3205_closes_epic():
         assert chunk["ok"] is True, (name, chunk)
     closed = result["chunks"]["epic_closed"]
     assert closed["catalog_next_open_phase26"] is None
-    assert closed["catalog_next_open_phase25"] == "PLATOPT-3206"
-    assert closed["catalog_next_open"] == "PLATOPT-3206"
+    # Phase 25 emptied by PLATOPT-3206; warm_sticky must not demand it open.
+    assert closed["catalog_next_open_phase25"] is None
+    assert closed["catalog_next_open"] is None
     assert closed["statuses"]["TINF-3201"] == "implemented"
     assert closed["statuses"]["TINF-3202"] == "implemented"
     assert closed["statuses"]["TINF-3203"] == "implemented"

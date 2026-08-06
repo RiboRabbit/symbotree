@@ -39,8 +39,8 @@ def test_catalog_empty_and_next_open_none():
     assert result["next_open"] is None  # EPIC-000 subset has no open work
     assert result["active"] == []
     assert result["summary"]["implemented"] == result["summary"]["total"] == 47
-    # EPIC-000 subset closed; global next_open advances to PLATOPT-3206 (Phase 25).
-    assert result.get("catalog_next_open") == "PLATOPT-3206"
+    # EPIC-000 subset closed; global next_open None after PLATOPT-3206.
+    assert result.get("catalog_next_open") is None
 
 
 def test_critical_invariant_paths_present():

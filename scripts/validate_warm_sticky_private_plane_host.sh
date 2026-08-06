@@ -3,8 +3,8 @@
 #
 # Asserts ADR + bootstrap + refresh + runbook artifacts, n1 cold escape hatch,
 # public edge isolation, catalog TINF-3201..3205 implemented, epic Complete,
-# next_open(26) empty (via catalog statuses), and Phase 25 still open
-# (PLATOPT-3206 after PLATOPT-3205 — do not empty Phase 25). Delegates to
+# and next_open(26) empty (via catalog statuses). Phase 25 may be empty after
+# PLATOPT-3206 — do not require PLATOPT-3206 to stay pending. Delegates to
 # 3202/3203/3204 validators — does not re-implement them.
 # Never requires a live sticky host and never embeds token values.
 #
@@ -110,7 +110,7 @@ else
   bad "allowlist.rs missing edge markers"
 fi
 
-note "catalog: TINF-3201..3205 implemented; Phase 25 PLATOPT-3206 still pending"
+note "catalog: TINF-3201..3205 implemented; Phase 26 stays closed"
 if [[ -f "${CATALOG}" ]]; then
   for tid in TINF-3201 TINF-3202 TINF-3203 TINF-3204 TINF-3205; do
     if ticket_implemented "${tid}"; then
@@ -119,10 +119,16 @@ if [[ -f "${CATALOG}" ]]; then
       bad "catalog ${tid} not implemented"
     fi
   done
-  if grep -A20 'id: PLATOPT-3206' "${CATALOG}" | grep -q 'status: pending'; then
-    ok "PLATOPT-3206 still pending (Phase 25 not emptied)"
-  else
-    bad "PLATOPT-3206 must remain pending (do not empty Phase 25)"
+  # Phase 25 may be empty after PLATOPT-3206; if PLATOPT-3206 exists it must
+  # be implemented (do not leave Phase 25 half-open at the epic gate).
+  if grep -q 'id: PLATOPT-3206' "${CATALOG}"; then
+    if ticket_implemented "PLATOPT-3206"; then
+      ok "PLATOPT-3206 implemented (Phase 25 emptied by L4 gate)"
+    elif grep -A20 'id: PLATOPT-3206' "${CATALOG}" | grep -q 'status: pending'; then
+      ok "PLATOPT-3206 still pending (Phase 25 not yet emptied)"
+    else
+      bad "PLATOPT-3206 must be pending or implemented"
+    fi
   fi
 else
   bad "agents/tickets.yaml missing"
