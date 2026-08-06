@@ -246,10 +246,11 @@ def test_catalog_status_marks_1801_implemented_and_tracks_next_open():
     assert result["required"]["ctxpack_2602_present"] is True
     assert result["required"]["ctxpack_2602_implemented"] is True
     assert result["required"]["ctxpack_2603_present"] is True
+    assert result["required"]["ctxpack_2603_implemented"] is True
     assert result["epic"] == "CTXPACK-2600"
-    assert result["closed_epic"] == "CTXPACK-2500"
-    assert result["next_open"] == "CTXPACK-2603"
-    assert result["epic_complete"] is False
+    assert result["closed_epic"] == "CTXPACK-2600"
+    assert result["next_open"] is None
+    assert result["epic_complete"] is True
 
 
 def test_pack_path_dense_pagerank_phase_c_freeze_landed():
@@ -297,8 +298,8 @@ def test_heal_path_surgery_install_2403_landed():
     assert result["ctxpack_2403_ok"] is True
 
 
-def test_heal_path_root_child_install_2602_landed():
-    """CTXPACK-2602 landed: design + L3d/L3e impl hard; freeze soft."""
+def test_heal_path_root_child_install_2603_landed():
+    """CTXPACK-2603 landed: design + L3d/L3e impl + freeze hold all hard."""
     root = repo_root_from(Path(__file__))
     result = check_heal_path_root_child_install(root)
     assert result["ok"] is True, result.get("missing")
@@ -307,16 +308,15 @@ def test_heal_path_root_child_install_2602_landed():
     assert result["required"]["phase24_catalog_present"] is True
     assert result["required"]["design_spike_landed"] is True
     assert result["required"]["planner_implemented"] is True
+    assert result["required"]["freeze_suite_root_child_hold"] is True
     assert result["required"]["no_naive_root_install_as_dod"] is True
     assert result["status_2601"] == "implemented"
     assert result["status_2602"] == "implemented"
-    assert result["status_2603"] == "pending"
+    assert result["status_2603"] == "implemented"
+    assert result["soft"] == []
     assert result["ctxpack_2601_ok"] is True
     assert result["ctxpack_2602_ok"] is True
-    assert result["ctxpack_2603_ok"] is False
-    assert "design_spike_landed" not in result["soft"]
-    assert "planner_implemented" not in result["soft"]
-    assert "freeze_suite_root_child_hold" in result["soft"]
+    assert result["ctxpack_2603_ok"] is True
 
 
 def test_heal_path_install_planner_2503_landed():
@@ -511,9 +511,9 @@ def test_verify_pack_context_ok():
     assert result["widens_public_cloud_run"] is False
     assert result["requires_live_daemon"] is False
     assert result["catalog_epic"] == "CTXPACK-2600"
-    assert result["catalog_closed_epic"] == "CTXPACK-2500"
-    assert result["catalog_epic_complete"] is False
-    assert result["catalog_next_open"] == "CTXPACK-2603"
+    assert result["catalog_closed_epic"] == "CTXPACK-2600"
+    assert result["catalog_epic_complete"] is True
+    assert result["catalog_next_open"] is None
     assert result["ctxpack_2102_ok"] is True
     assert result["ctxpack_2103_ok"] is True
     assert result["pack_path_graph_fuse_ok"] is True
@@ -535,7 +535,7 @@ def test_verify_pack_context_ok():
     assert result["heal_path_root_child_install_ok"] is True
     assert result["ctxpack_2601_ok"] is True
     assert result["ctxpack_2602_ok"] is True
-    assert result["ctxpack_2603_ok"] is False
+    assert result["ctxpack_2603_ok"] is True
 
 
 def test_threshold_floor_contract_is_present_and_sized_by_measurement():
