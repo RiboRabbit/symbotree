@@ -463,6 +463,25 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Update CTXPACK-2203 HashMap pin so it no longer blocks densified storage; pin damping/floor/anchors/manifest/ratchet",
         "Do NOT open CTXPACK-2400; do not regenerate frozen reports unless explicitly ratified",
     ],
+    "CTXPACK-2401": [
+        "Open phase 22 epic CTXPACK-2400; map execute_ast_surgery → commit → upsert_parse vs install_subtree",
+        "Record before-state counters (nodes deleted/inserted, full upsert count, reparses, rollback untouched)",
+        "Draft surgical legality matrix + 2403 freeze contract; do NOT rewrite SurgeryWorkspace::commit yet",
+        "LangGraph heal_path_surgery_install hard for 2401; leave 2402/2403 soft",
+        "Do NOT reopen 1800–2300; no pack_context / STREAM-302 / MCP / allowlist changes",
+    ],
+    "CTXPACK-2402": [
+        "Implement surgical CACHE-201 commit per CTXPACK-2401 legality matrix (prefer install_subtree)",
+        "Keep public APIs stable; preserve CTXPACK-2103 prepare hoist; do not remove fidelity reparse",
+        "DECODER-504 O(1) rollback must stay cache-untouched until commit",
+        "Harden LangGraph heal_path_surgery_install ctxpack_2402_ok; leave CTXPACK-2403 soft",
+        "No MCP/allowlist/pack_context changes",
+    ],
+    "CTXPACK-2403": [
+        "Prove fidelity + merkle + rollback + MVCC under surgical commit per 2401 freeze contract",
+        "Harden heal_path_surgery_install to require 2401+2402+freeze; catalog next_open(22) None; epic CTXPACK-2400 complete",
+        "Do NOT open CTXPACK-2500; do not regenerate unrelated frozen pack reports",
+    ],
 }
 
 

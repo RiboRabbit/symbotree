@@ -119,6 +119,61 @@ pub use diff::{
 };
 pub use mvcc::{AgentReplica, CasConflict, MergeOutcome, SharedAstCache};
 
+/// CTXPACK-2401 acceptance currency: which CACHE-201 write path ran last on
+/// this thread, and how many nodes it deleted/inserted.
+///
+/// Heal-loop `SurgeryWorkspace::commit` today always lands on
+/// [`AstCache::upsert_parse`] (full-file wipe). Surgical
+/// [`AstCache::install_subtree`] is the MVCC primitive; 2402 prefers it on
+/// approved local commits. Counters are supporting evidence only — never
+/// wall-clock as DoD.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CacheWriteChurnSnapshot {
+    /// `1` when the last write was [`AstCache::upsert_parse`].
+    pub full_upsert_count: usize,
+    /// `1` when the last write was [`AstCache::install_subtree`].
+    pub install_subtree_count: usize,
+    /// Rows removed from `nodes` for the written path (full file or subtree).
+    pub nodes_deleted: usize,
+    /// Nodes inserted from the new tree / subtree.
+    pub nodes_inserted: usize,
+    /// `install_subtree` string-built `IN (...)` DELETE statements issued.
+    pub string_built_in_deletes: usize,
+    /// `install_subtree` `SELECT COUNT(*)` calls (files.node_count refresh).
+    pub count_star_calls: usize,
+    /// `recompute_ancestor_hashes` invocations after install.
+    pub ancestor_recompute_calls: usize,
+}
+
+thread_local! {
+    static LAST_CACHE_WRITE_CHURN: std::cell::Cell<CacheWriteChurnSnapshot> =
+        const { std::cell::Cell::new(CacheWriteChurnSnapshot {
+            full_upsert_count: 0,
+            install_subtree_count: 0,
+            nodes_deleted: 0,
+            nodes_inserted: 0,
+            string_built_in_deletes: 0,
+            count_star_calls: 0,
+            ancestor_recompute_calls: 0,
+        }) };
+}
+
+/// Read + clear the last CACHE-201 write churn snapshot for this thread.
+///
+/// Used by CTXPACK-2401 before-state / 2402 after-state measurement tests.
+pub fn take_last_cache_write_churn() -> CacheWriteChurnSnapshot {
+    LAST_CACHE_WRITE_CHURN.with(|c| c.replace(CacheWriteChurnSnapshot::default()))
+}
+
+/// Peek the last CACHE-201 write churn snapshot without clearing it.
+pub fn last_cache_write_churn() -> CacheWriteChurnSnapshot {
+    LAST_CACHE_WRITE_CHURN.with(|c| c.get())
+}
+
+fn record_cache_write_churn(snap: CacheWriteChurnSnapshot) {
+    LAST_CACHE_WRITE_CHURN.with(|c| c.set(snap));
+}
+
 /// OBS-1301: RAII helper that stamps `elapsed_us` + `span_id` on span exit.
 struct LifecycleTiming {
     started: Instant,
@@ -420,6 +475,16 @@ impl AstCache {
         }
 
         let tx = self.conn.transaction()?;
+        // CTXPACK-2401: count rows about to be wiped — heal commit still pays
+        // full-file DELETE even for a local splice (acceptance currency).
+        let nodes_deleted: usize = tx
+            .query_row(
+                "SELECT COUNT(*) FROM nodes WHERE path = ?1",
+                params![parsed.path],
+                |row| row.get::<_, i64>(0),
+            )
+            .optional()?
+            .unwrap_or(0) as usize;
         tx.execute(
             "DELETE FROM redactions WHERE path = ?1",
             params![parsed.path],
@@ -486,6 +551,15 @@ impl AstCache {
         }
 
         tx.commit()?;
+        record_cache_write_churn(CacheWriteChurnSnapshot {
+            full_upsert_count: 1,
+            install_subtree_count: 0,
+            nodes_deleted,
+            nodes_inserted: parsed.node_count,
+            string_built_in_deletes: 0,
+            count_star_calls: 0,
+            ancestor_recompute_calls: 0,
+        });
         debug!(
             path = %parsed.path,
             nodes = parsed.node_count,
@@ -1270,8 +1344,10 @@ impl AstCache {
         // Recompute ancestor hashes bottom-up so the file Merkle root stays
         // consistent after a surgical subtree swap. The installed subtree's
         // own hashes are trusted (agent/parser computed them).
+        let mut ancestor_recompute_calls = 0usize;
         if let Some(parent) = parent_node_id {
             recompute_ancestor_hashes(&tx, path, parent)?;
+            ancestor_recompute_calls = 1;
         } else {
             tx.execute(
                 "UPDATE files SET root_hash = ?1, content_root_hash = ?2, updated_at = datetime('now')
@@ -1296,6 +1372,16 @@ impl AstCache {
         )?;
 
         tx.commit()?;
+        let string_built_in_deletes = if old_ids.is_empty() { 0 } else { 3 };
+        record_cache_write_churn(CacheWriteChurnSnapshot {
+            full_upsert_count: 0,
+            install_subtree_count: 1,
+            nodes_deleted: old_ids.len(),
+            nodes_inserted: count_ast_nodes(subtree),
+            string_built_in_deletes,
+            count_star_calls: 1,
+            ancestor_recompute_calls,
+        });
         debug!(%path, node_id, "subtree installed");
         Ok(())
     }
@@ -1654,6 +1740,11 @@ fn build_ast_node(
         hash: row.hash.clone(),
         content_hash: row.content_hash.clone(),
     })
+}
+
+/// Count nodes in an in-memory AST (used by CTXPACK-2401 write-churn spies).
+fn count_ast_nodes(node: &AstNode) -> usize {
+    1 + node.children.iter().map(count_ast_nodes).sum::<usize>()
 }
 
 /// Walk from `start_node_id` to the file root, rewriting each ancestor's
