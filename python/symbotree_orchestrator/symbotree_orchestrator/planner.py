@@ -497,7 +497,24 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
     "CTXPACK-2503": [
         "Prove fidelity + merkle + rollback + MVCC under new install shapes per 2501 freeze contract",
         "Harden heal_path_install_planner to require 2501+2502+freeze; catalog next_open(23) None; epic CTXPACK-2500 complete",
-        "Do NOT invent CTXPACK-2600; do not reopen pack_context / STREAM-302 / allowlists",
+        "Do NOT invent CTXPACK-2600 in the freeze PR; do not reopen pack_context / STREAM-302 / allowlists",
+    ],
+    "CTXPACK-2601": [
+        "Open phase 24 epic CTXPACK-2600; measure root-parent Excise/Inject and TU-sibling F2 before-state",
+        "Extend legality with L3d root-child and L3e depth-1 sibling N×; reject naive whole-file root install as DoD; draft 2603 freeze; do NOT rewrite commit_cache_surgical yet",
+        "LangGraph heal_path_root_child_install hard for 2601; leave 2602/2603 soft",
+        "Park IN/COUNT; do NOT reopen 1800–2500; no pack_context / MCP / allowlist changes",
+    ],
+    "CTXPACK-2602": [
+        "Implement L3d/L3e behind commit_cache_surgical per CTXPACK-2601",
+        "Root-child Excise/Inject detach/attach + depth-1 sibling N×; keep F1–F6 upsert; never abort approved heal",
+        "Harden LangGraph heal_path_root_child_install ctxpack_2602_ok; leave CTXPACK-2603 soft",
+        "No MCP/allowlist/pack_context/IN-COUNT; do not ratify whole-file root install as DoD",
+    ],
+    "CTXPACK-2603": [
+        "Prove fidelity + merkle + rollback + MVCC under L3d/L3e per 2601 freeze contract",
+        "Harden heal_path_root_child_install to require 2601+2602+freeze; catalog next_open(24) None; epic CTXPACK-2600 complete",
+        "Do NOT invent CTXPACK-2700; do not reopen pack_context / STREAM-302 / allowlists",
     ],
 }
 

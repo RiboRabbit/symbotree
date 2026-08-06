@@ -138,6 +138,10 @@ artifacts; they are grouped here by role and epic ID.
 | `CTXPACK-2501-install-planner-architecture.md` | `CTXPACK-2501` | Install-planner architecture + before-state — **implemented** |
 | `CTXPACK-2502-install-planner-impl.md` | `CTXPACK-2502` | Implement install planner — **implemented** |
 | `CTXPACK-2503-install-planner-freeze.md` | `CTXPACK-2503` | Freeze / LangGraph closeout — **implemented** |
+| `CTXPACK-2600-root-child-surgical-install.md` | `CTXPACK-2600` | Root-child surgical install (close remaining F2) — **open** (phase 24) |
+| `CTXPACK-2601-root-child-architecture.md` | `CTXPACK-2601` | Root-child F2 architecture + before-state — **implemented** |
+| `CTXPACK-2602-root-child-impl.md` | `CTXPACK-2602` | Implement L3d/L3e root-child install — **pending** |
+| `CTXPACK-2603-root-child-freeze.md` | `CTXPACK-2603` | Freeze / LangGraph closeout — **pending** |
 
 ## 09 — Ephemeral private-plane MCP sessions (TINF)
 
@@ -217,6 +221,7 @@ artifacts; they are grouped here by role and epic ID.
 | `CTXPACK-2300` | Dense PageRank (HashMap → Vec / adjacency arrays) — **complete** | `08-ctxpack/` |
 | `CTXPACK-2400` | Surgical heal-path cache install (`upsert_parse` → `install_subtree`) — **complete** | `08-ctxpack/` |
 | `CTXPACK-2500` | Excise / Inject / LCA surgical install planner — **complete** | `08-ctxpack/` |
+| `CTXPACK-2600` | Root-child surgical install (close remaining F2) — **open** | `08-ctxpack/` |
 | `TINF-2500` | Ephemeral private-plane MCP sessions (public infra) — **live plane** | `09-tinf/` |
 | `CIOPS-2600` | ~~CI-ops MCP over Tailscale (`cinf`)~~ **DISCONTINUED** | `10-ciops/` |
 | `CIOPS-2700` | ~~Capacity-aware local CI on cinf~~ **DISCONTINUED** | `10-ciops/` |
