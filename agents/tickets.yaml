@@ -4800,16 +4800,31 @@ phases:
         title: Hierarchical Travel (meta-graph A*) + corridor probe
         epic: WORLD-3300
         priority: 137
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/14-world/WORLD-3303-hierarchical-travel-corridor.md,
-            crates/symbotree-daemon,
+            docs/project-files/14-world/WORLD-3303-kpi-evidence.json,
+            docs/project-files/14-world/WORLD-3300-living-world-pack-context.md,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
             agents/tickets.yaml,
           ]
         notes: >
-          Pending. Cargo/ASG continent graph; Dijkstra/A* policies
-          fast/safe/hunt; corridor k=1; η ratchet vs dumping dest stream.
+          Implemented WORLD-3303 travel|probe on pack_context (comprehend/edit/
+          land/roam unchanged). Cargo meta-graph + documented bridges
+          (sast↔daemon, orchestrator↔daemon/stream stub); Dijkstra with
+          policy fast|safe|hunt (σ stub). Measured B=8000 threshold=90:
+          mean Travel*=99.20≤120, mean η=568.57≥10, max Travel/B=0.0145≤0.05;
+          daemon→cache, sast→daemon, orch→stream ok; probe k=1 corridor
+          full_dest_dump=false clamped=false; schema once land→travel→probe.
+          AUTONOMY_EDGE_TOOLS byte-stable; pack_context still denied on edge.
+          MCP-strict evidence: private-plane pack_context (comprehend) +
+          query_ast_node on platform/mcp/allowlist (remote mount pre-3302
+          lacked world.rs; local 3302 substrate for impl). Forbidden mutators
+          unused. next_open(27) → WORLD-3304; 3304..3306 remain pending.
         depends_on: [WORLD-3302]
       - id: WORLD-3304
         title: Ontology kinds/properties/affordances + contextual sigma

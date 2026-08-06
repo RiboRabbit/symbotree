@@ -415,6 +415,21 @@ pub struct PackContextRequest {
     /// WORLD-3302: paths / loci for roam attention refill.
     #[serde(default)]
     pub focus: Vec<String>,
+    /// WORLD-3303: travel/roam policy — `fast` | `safe` | `hunt`.
+    #[serde(default)]
+    pub policy: Option<String>,
+    /// WORLD-3303: travel/probe source continent (or path under crates/).
+    #[serde(default)]
+    pub from: Option<String>,
+    /// WORLD-3303: travel/probe destination continent (or path under crates/).
+    #[serde(default)]
+    pub to: Option<String>,
+    /// WORLD-3303: alias for `to` (destination continent / path).
+    #[serde(default)]
+    pub dest: Option<String>,
+    /// WORLD-3303: probe corridor hop radius (default 1).
+    #[serde(default)]
+    pub k: Option<u32>,
 }
 
 fn default_pack_mode() -> String {
@@ -904,8 +919,18 @@ pub fn pack_context(req: PackContextRequest) -> Result<Value, PlatformError> {
             attach_world_schema_prefix(&req, &mut payload);
             Ok(payload)
         }
+        "travel" => {
+            let mut payload = crate::world::pack_context_travel(&req)?;
+            attach_world_schema_prefix(&req, &mut payload);
+            Ok(payload)
+        }
+        "probe" => {
+            let mut payload = crate::world::pack_context_probe(&req)?;
+            attach_world_schema_prefix(&req, &mut payload);
+            Ok(payload)
+        }
         other => Err(PlatformError::msg(format!(
-            "pack_context `mode` must be `comprehend`, `edit`, `land`, or `roam`, got `{other}`"
+            "pack_context `mode` must be `comprehend`, `edit`, `land`, `roam`, `travel`, or `probe`, got `{other}`"
         ))),
     }
 }
@@ -2314,6 +2339,11 @@ mod pack_context_tests {
             since: None,
             h_s: None,
             focus: vec![],
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
         }
     }
 
@@ -2344,6 +2374,11 @@ mod pack_context_tests {
             since: None,
             h_s: None,
             focus: vec![],
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
         }
     }
 
@@ -2523,6 +2558,11 @@ mod pack_context_tests {
             since: None,
             h_s: None,
             focus: vec![],
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
         };
         let land = pack_context(land_req).expect("land");
         assert_eq!(land["mode"], "land");
@@ -2556,6 +2596,11 @@ mod pack_context_tests {
             since: land["H(S)"].as_str().map(str::to_string),
             h_s: None,
             focus: vec![focus],
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
         };
         let roam = pack_context(roam_req).expect("roam");
         assert_eq!(roam["mode"], "roam");
@@ -2568,6 +2613,103 @@ mod pack_context_tests {
             roam_tokens <= DEFAULT_RESPONSE_BUDGET_TOKENS,
             "roam reply {roam_tokens} > B"
         );
+    }
+
+    /// WORLD-3303: land→travel→probe shares world_id schema prefix once.
+    #[test]
+    fn land_then_travel_then_probe_emits_schema_prefix_once() {
+        let cache_dir = tempfile::tempdir().unwrap();
+        let cache = cache_dir.path().join("world-3303.db");
+        let root = workspace_root();
+        let world_id = format!("world-3303-schema-{}", std::process::id());
+        let land_req = PackContextRequest {
+            paths: vec![root.to_string_lossy().into_owned()],
+            path: None,
+            hash: None,
+            node_id: None,
+            content_hash: None,
+            mode: "land".into(),
+            threshold: Some(90.0),
+            depth: None,
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            session_id: Some(world_id.clone()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: Some(world_id.clone()),
+            since: None,
+            h_s: None,
+            focus: vec![],
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
+        };
+        let land = pack_context(land_req).expect("land");
+        assert_eq!(land["schema_emitted"], true);
+
+        let travel_req = PackContextRequest {
+            paths: vec![],
+            path: None,
+            hash: None,
+            node_id: None,
+            content_hash: None,
+            mode: "travel".into(),
+            threshold: Some(90.0),
+            depth: None,
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            session_id: Some(world_id.clone()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: Some(world_id.clone()),
+            since: None,
+            h_s: None,
+            focus: vec![],
+            policy: Some("fast".into()),
+            from: Some("symbotree-daemon".into()),
+            to: Some("symbotree-cache".into()),
+            dest: None,
+            k: None,
+        };
+        let travel = pack_context(travel_req).expect("travel");
+        assert_eq!(travel["mode"], "travel");
+        assert_eq!(travel["schema_emitted"], false);
+        assert!(travel.get("schema_prefix").is_none());
+        assert_eq!(travel["schema_ref"], PACK_SCHEMA_PREFIX_REF);
+        assert_ne!(travel.get("clamped"), Some(&serde_json::json!(true)));
+        let tt = travel["Travel_tokens"].as_u64().unwrap() as f64;
+        assert!(
+            tt / DEFAULT_RESPONSE_BUDGET_TOKENS as f64 <= 0.05 + 1e-9,
+            "Travel/B={}",
+            tt / DEFAULT_RESPONSE_BUDGET_TOKENS as f64
+        );
+
+        let probe_req = PackContextRequest {
+            paths: vec![],
+            path: None,
+            hash: None,
+            node_id: None,
+            content_hash: None,
+            mode: "probe".into(),
+            threshold: Some(90.0),
+            depth: None,
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            session_id: Some(world_id.clone()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: Some(world_id),
+            since: None,
+            h_s: None,
+            focus: vec![],
+            policy: Some("fast".into()),
+            from: Some("symbotree-daemon".into()),
+            to: Some("symbotree-cache".into()),
+            dest: None,
+            k: Some(1),
+        };
+        let probe = pack_context(probe_req).expect("probe");
+        assert_eq!(probe["mode"], "probe");
+        assert_eq!(probe["schema_emitted"], false);
+        assert!(probe.get("schema_prefix").is_none());
+        assert_eq!(probe["full_dest_dump"], false);
+        assert_ne!(probe.get("clamped"), Some(&serde_json::json!(true)));
     }
 
     #[test]
@@ -2661,6 +2803,11 @@ mod pack_context_tests {
             since: None,
             h_s: None,
             focus: vec![],
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
         });
         assert!(multi.is_err(), "edit mode must refuse multi-file requests");
 
@@ -2680,6 +2827,11 @@ mod pack_context_tests {
             since: None,
             h_s: None,
             focus: vec![],
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
         });
         assert!(
             missing_hash.is_err(),
@@ -3087,6 +3239,11 @@ mod pack_context_tests {
             since: None,
             h_s: None,
             focus: vec![],
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
         });
         assert!(
             multi.is_err(),
