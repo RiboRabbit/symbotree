@@ -1,0 +1,57 @@
+{
+  "ticket": "CLOUD-1609",
+  "title": "Workspace FS session protocol + PathResolver (Option B)",
+  "measured_at": "2026-08-07",
+  "workspace": "symbotree",
+  "epoch": "E4",
+  "phase": 28,
+  "status": "implemented",
+  "protocol": {
+    "methods": [
+      "workspace.fs.stat",
+      "workspace.fs.read",
+      "workspace.fs.write",
+      "workspace.fs.list"
+    ],
+    "env": "SYMBOTREE_WORKSPACE_SESSION",
+    "fs_identity": "session",
+    "detection": "workspace_session",
+    "path_resolver": "crates/symbotree-daemon/src/workspace_fs.rs",
+    "bridge_multiplex": "scripts/cursor_remote_mcp.py"
+  },
+  "allowlist": {
+    "write_allow": [".symbotree/**", "artifacts/**"],
+    "write_deny": ["crates/**", "agents/**", ".git/**"],
+    "read_deny": [".git/**", "target/**"],
+    "byte_budget": 32000,
+    "max_list_entries": 256,
+    "refuse_whole_tree_list": true,
+    "autonomy_edge_allows_pack_context": false,
+    "AUTONOMY_EDGE_TOOLS_byte_stable": true
+  },
+  "catalog": {
+    "CLOUD-1607": "implemented",
+    "CLOUD-1608": "implemented",
+    "CLOUD-1609": "implemented",
+    "CLOUD-1610": "implemented",
+    "next_open_28": null,
+    "e4_closed": true
+  },
+  "cloud_1610_policy_intact": true,
+  "mcp_tools_used": [
+    "pack_context (comprehend)",
+    "query_ast_node"
+  ],
+  "forbidden_unused": [
+    "AUTONOMY_EDGE_TOOLS widen",
+    "SYMBOTREE_ALLOW_TOOLS=all on public Cloud Run",
+    "pretend plane_split saw agent-local bytes",
+    "STREAM-302 / pack_context schema reopen",
+    "NFS/sync Option C/D as product default"
+  ],
+  "smoke": {
+    "dry_run": "scripts/smoke_cloud_1609_session_fs.py --dry-run",
+    "cold_path": "scripts/smoke_cloud_1609_session_fs.py --cold-path",
+    "validate": "scripts/validate_cloud_1609_session_fs.sh"
+  }
+}

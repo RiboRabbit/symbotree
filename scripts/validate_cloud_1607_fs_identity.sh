@@ -108,10 +108,10 @@ if [[ "$(ticket_status CLOUD-1610)" == "implemented" ]]; then
 else
   bad "CLOUD-1610 not implemented (got $(ticket_status CLOUD-1610))"
 fi
-if [[ "$(ticket_status CLOUD-1609)" == "pending" ]]; then
-  ok "catalog CLOUD-1609 status=pending"
+if [[ "$(ticket_status CLOUD-1609)" == "implemented" ]]; then
+  ok "catalog CLOUD-1609 status=implemented"
 else
-  bad "CLOUD-1609 expected pending (got $(ticket_status CLOUD-1609))"
+  bad "CLOUD-1609 expected implemented (got $(ticket_status CLOUD-1609))"
 fi
 
 note "platopt refuse-on-split (CLOUD-1610)"
@@ -129,7 +129,20 @@ else
   bad "CLOUD-1610 ticket/evidence missing or not Implemented"
 fi
 
-note "LangGraph verify_fs_identity CLOUD-1607/1608/1610"
+note "CLOUD-1609 session FS (structural)"
+TICKET1609="docs/project-files/06-cloud-hosted/CLOUD-1609-session-fs-rpc.md"
+EVIDENCE1609="docs/project-files/06-cloud-hosted/CLOUD-1609-session-fs-evidence.json"
+WS_FS="crates/symbotree-daemon/src/workspace_fs.rs"
+SMOKE1609="scripts/smoke_cloud_1609_session_fs.py"
+if [[ -f "${TICKET1609}" && -f "${EVIDENCE1609}" && -f "${WS_FS}" && -f "${SMOKE1609}" ]] \
+  && grep -q 'PathResolver' "${WS_FS}" \
+  && python3 "${SMOKE1609}" --dry-run >/dev/null; then
+  ok "CLOUD-1609 ticket + PathResolver + smoke dry-run"
+else
+  bad "CLOUD-1609 session FS artifacts missing"
+fi
+
+note "LangGraph verify_fs_identity CLOUD-1607/1608/1609/1610"
 PYTHONPATH="${ROOT}/python/symbotree_orchestrator${PYTHONPATH:+:${PYTHONPATH}}" \
   python3 - <<'PY' || fail=1
 import asyncio
@@ -138,18 +151,17 @@ from symbotree_orchestrator.catalog import load_catalog
 from symbotree_orchestrator.fs_identity_validate import verify_fs_identity
 
 root = Path(".").resolve()
-for tid in ("CLOUD-1607", "CLOUD-1608", "CLOUD-1610"):
+for tid in ("CLOUD-1607", "CLOUD-1608", "CLOUD-1609", "CLOUD-1610"):
     result = asyncio.run(verify_fs_identity(root, ticket_id=tid))
     assert result.get("ok") is True, (tid, result)
     assert result.get("skipped") is False
 catalog = load_catalog(root)
 assert catalog.get("CLOUD-1607").status == "implemented"
 assert catalog.get("CLOUD-1608").status == "implemented"
+assert catalog.get("CLOUD-1609").status == "implemented"
 assert catalog.get("CLOUD-1610").status == "implemented"
-assert catalog.get("CLOUD-1609").status == "pending"
-nxt = catalog.next_open(28)
-assert nxt is not None and nxt.id == "CLOUD-1609", nxt
-print("fs_identity_validate CLOUD-1607/1608/1610 ok; next_open(28)=CLOUD-1609")
+assert catalog.next_open(28) is None
+print("fs_identity_validate CLOUD-1607..1610 ok; next_open(28)=None")
 PY
 
 note "cargo unit tests (fs_identity)"

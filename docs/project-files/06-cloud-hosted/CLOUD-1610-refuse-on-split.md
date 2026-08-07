@@ -75,9 +75,9 @@ run_closed_loop_preflight(..., fs_identity="plane_split",
                           requires_local_or_session_bytes=False)
 ```
 
-## 5. Out of scope
+## 5. Out of scope (at land; closed later by CLOUD-1609)
 
-- CLOUD-1609 workspace FS session RPC  
+- ~~CLOUD-1609 workspace FS session RPC~~ → implemented  
 - E1 / E5 weight learning / attending clinic  
 - Widening public Cloud Run `autonomy-edge`  
 

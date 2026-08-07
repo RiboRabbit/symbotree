@@ -6,10 +6,11 @@
 //! Backends (ADR §6):
 //! - `local` — daemon OS FS is the agent workspace (co-located / stdio bridge)
 //! - `plane_split` — daemon FS is a distinct checkout (sticky/remote); honesty required
-//! - `session` — reserved for CLOUD-1609 workspace.fs RPC (not active yet)
+//! - `session` — CLOUD-1609 workspace.fs RPC when `SYMBOTREE_WORKSPACE_SESSION` is set
 //!
 //! Override: `SYMBOTREE_FS_IDENTITY=local|plane_split|session`.
 //! Agent marker: `SYMBOTREE_AGENT_WORKSPACE` (absolute path the agent edits).
+//! Session: `SYMBOTREE_WORKSPACE_SESSION` activates Option B PathResolver.
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -91,9 +92,10 @@ fn paths_equal(a: &Path, b: &Path) -> bool {
 ///
 /// Order:
 /// 1. Explicit `SYMBOTREE_FS_IDENTITY`
-/// 2. `SYMBOTREE_AGENT_WORKSPACE` equals process CWD → `local`
-/// 3. CWD looks like Cursor Cloud `/workspace` → `local`
-/// 4. Else → `plane_split` (honest default for sticky/remote)
+/// 2. `SYMBOTREE_WORKSPACE_SESSION` set → `session` (CLOUD-1609 Option B)
+/// 3. `SYMBOTREE_AGENT_WORKSPACE` equals process CWD → `local`
+/// 4. CWD looks like Cursor Cloud `/workspace` → `local`
+/// 5. Else → `plane_split` (honest default for sticky/remote)
 pub fn detect_fs_identity() -> FsIdentityReport {
     let cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let plane_root_redacted = redact_path(&cwd);
@@ -112,6 +114,16 @@ pub fn detect_fs_identity() -> FsIdentityReport {
                 detection: "env_override",
             };
         }
+    }
+
+    // CLOUD-1609: session FS-RPC is explicit honesty — never pretend-local.
+    if crate::workspace_fs::session_active() {
+        return FsIdentityReport {
+            fs_identity: FsIdentity::Session,
+            plane_root_redacted,
+            agent_workspace_redacted,
+            detection: "workspace_session",
+        };
     }
 
     if let Some(agent) = agent_ws.as_ref() {
@@ -239,5 +251,16 @@ mod tests {
         assert_eq!(v["fs_identity"], "plane_split");
         assert!(v.get("plane_root_redacted").is_some());
         assert_eq!(v["fs_identity_detection"], "env_override");
+    }
+
+    #[test]
+    fn workspace_session_activates_session_identity() {
+        let _g = ENV_LOCK.lock().unwrap();
+        env::remove_var("SYMBOTREE_FS_IDENTITY");
+        env::set_var("SYMBOTREE_WORKSPACE_SESSION", "sess-cloud-1609");
+        let report = detect_fs_identity();
+        env::remove_var("SYMBOTREE_WORKSPACE_SESSION");
+        assert_eq!(report.fs_identity, FsIdentity::Session);
+        assert_eq!(report.detection, "workspace_session");
     }
 }

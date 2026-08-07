@@ -60,6 +60,7 @@ pub mod platform;
 pub mod real_repo_baseline;
 pub mod server;
 pub mod session_accounting;
+pub mod workspace_fs;
 pub mod world;
 
 pub use allowlist::{
@@ -106,3 +107,7 @@ pub use session_accounting::{
     SessionTotals, WorldSessionEnvelopeReport, SESSION_REDUCTION_TARGET,
 };
 pub use symbotree_instrument::ProbeManager;
+pub use workspace_fs::{
+    handle_workspace_fs_rpc, session_active, session_id_from_env, write_allowed, PathResolver,
+    ENV_WORKSPACE_SESSION,
+};
