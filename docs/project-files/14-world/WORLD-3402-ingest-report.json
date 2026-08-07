@@ -69,7 +69,7 @@
     "n_train": 60,
     "strategy": "world_id_prefix:e1-held- (+ optional time peel unused when prefix present)"
   },
-  "measured_at": "2026-08-07T09:52:41Z",
+  "measured_at": "2026-08-07T10:02:22Z",
   "ok": true,
   "out_of_scope": [
     "WORLD-3403_offline_trainer",
