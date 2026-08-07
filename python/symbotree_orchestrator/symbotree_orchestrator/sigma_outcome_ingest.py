@@ -676,6 +676,10 @@ def collect_fixture_rows(root: Path) -> tuple[list[dict[str, Any]], list[str]]:
     if not fixture_dir.is_dir():
         return [], [f"missing:{FIXTURE_DIR_REL.as_posix()}"]
     for path in sorted(fixture_dir.glob("*.jsonl")):
+        # WORLD-3406 maturity corpora are loaded only by the Phase 30 maturity
+        # pipeline — never via default 3402 fixture cold-start ingest.
+        if path.name.startswith("maturity-"):
+            continue
         part, errs = load_jsonl(path)
         rows.extend(part)
         errors.extend(errs)

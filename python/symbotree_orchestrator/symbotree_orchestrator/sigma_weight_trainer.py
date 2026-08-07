@@ -303,13 +303,32 @@ def run_trainer(
     write_report: bool = True,
     artifact_path: Path | None = None,
     report_path: Path | None = None,
+    train: list[dict[str, Any]] | None = None,
+    held: list[dict[str, Any]] | None = None,
+    ticket: str = "WORLD-3403",
+    phase: int = 29,
+    retrain_authorized: bool = False,
+    catalog_extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Fit ŵ(C), eval on held split under fixed-policy snapshot, emit artifacts."""
-    train, held = ensure_splits(root)
+    """Fit ŵ(C), eval on held split under fixed-policy snapshot, emit artifacts.
+
+    Optional ``train``/``held`` override the default WORLD-3402 stage splits
+    (used by WORLD-3406 maturity dry re-eval without clobbering Phase 29).
+    """
+    if train is None or held is None:
+        train, held = ensure_splits(root)
     train_by_c = rows_by_context(train)
     held_by_c = rows_by_context(held)
     policy = load_eval_policy_snapshot(root)
     runtime = runtime_still_fixed(root)
+    if ticket == "WORLD-3406":
+        runtime = {
+            **runtime,
+            "note": (
+                "WORLD-3406 authorized dry retrain; calibrated load remains "
+                "opt-in via SYMBOTREE_SIGMA_WEIGHTS_LOAD (default off)."
+            ),
+        }
     edge_tools = extract_edge_tools(root)
     edge_stable = sorted(edge_tools) == sorted(FROZEN_AUTONOMY_EDGE_TOOLS)
 
@@ -338,40 +357,54 @@ def run_trainer(
     source_counts = _source_counts(train + held)
     n_fixture = source_counts.get("fixture", 0)
     n_total = len(train) + len(held)
-    fixture_heavy = n_total > 0 and (n_fixture / n_total) >= 0.4
+    fixture_ratio = (n_fixture / n_total) if n_total else 1.0
+    fixture_heavy = n_total > 0 and fixture_ratio >= 0.4
 
     # Honesty: never claim Cal promote on fixture-heavy / ungated corpus.
-    honesty_notes = [
-        (
-            "promote_ready=false: WORLD-3403 emits dry training evidence only; "
-            "runtime weight_source stays fixed until WORLD-3404/3405."
-        ),
-        "Fixture/soak bootstrap label mass ≠ Cal promote evidence (ADR D4/D6).",
-        "Eval used held-out split + fixed-policy snapshot from WORLD-3402 (ADR D7).",
-    ]
+    if ticket == "WORLD-3406":
+        honesty_notes = [
+            (
+                "WORLD-3406 dry retrain authorized only after corpus maturity "
+                "floors (fixture share < 0.40); promote_ready still gated by "
+                "ADR D4 held Cal floors."
+            ),
+            "Eval used held-out split + fixed-policy snapshot (ADR D7).",
+            "SYMBOTREE_SIGMA_WEIGHTS_LOAD remains default OFF.",
+            "Dry per-C lift ≠ promote evidence until gate_pass=true.",
+        ]
+    else:
+        honesty_notes = [
+            (
+                "promote_ready=false: WORLD-3403 emits dry training evidence only; "
+                "runtime weight_source stays fixed until WORLD-3404/3405."
+            ),
+            "Fixture/soak bootstrap label mass ≠ Cal promote evidence (ADR D4/D6).",
+            "Eval used held-out split + fixed-policy snapshot from WORLD-3402 (ADR D7).",
+        ]
     if fixture_heavy:
         honesty_notes.append(
-            
-                f"Fixture-heavy corpus ({n_fixture}/{n_total}); do not claim Cal promote "
-                "even if held Cal beats w0 on some C."
-            
+            f"Fixture-heavy corpus ({n_fixture}/{n_total}); do not claim Cal promote "
+            "even if held Cal beats w0 on some C."
+        )
+    else:
+        honesty_notes.append(
+            f"Non-fixture-heavy corpus ({n_fixture}/{n_total}; "
+            f"fixture_ratio={fixture_ratio:.4f})."
         )
 
     any_cal_lift = any(
         bool((per_c[c]["held_eval"] or {}).get("cal_beats_w0")) for c in CONTEXTS
     )
-    if any_cal_lift:
+    if any_cal_lift and ticket != "WORLD-3406":
         honesty_notes.append(
-            
-                "Some contexts show held Cal(σ) < Cal(w0) under dry eval — still "
-                "promote_ready=false pending WORLD-3405 gate + non-fixture evidence."
-            
+            "Some contexts show held Cal(σ) < Cal(w0) under dry eval — still "
+            "promote_ready=false pending WORLD-3405 gate + non-fixture evidence."
         )
 
     artifact: dict[str, Any] = {
         "schema": ARTIFACT_SCHEMA,
         "version": ARTIFACT_VERSION,
-        "ticket": "WORLD-3403",
+        "ticket": ticket,
         "epic": "WORLD-3400",
         "feature_dim": FEATURE_DIM,
         "beta": 0.35,
@@ -390,15 +423,17 @@ def run_trainer(
         "runtime_load": False,
         "weight_source_runtime": "fixed",
         "training_method": "batch_ridge_logistic_prior_offset",
+        "retrain_authorized": retrain_authorized,
         "label_provenance": {
             "by_source": source_counts,
             "fixture_heavy": fixture_heavy,
+            "fixture_ratio": fixture_ratio,
             "n_fixture": n_fixture,
             "n_total": n_total,
         },
     }
 
-    art_rel = ARTIFACT_REL
+    art_rel = ARTIFACT_REL if artifact_path is None else Path(artifact_path)
     if write_artifact:
         out = artifact_path or (root / ARTIFACT_REL)
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -410,13 +445,24 @@ def run_trainer(
         except ValueError:
             art_rel = Path(str(out))
 
+    catalog = {
+        "WORLD-3402": "implemented",
+        "WORLD-3403": "implemented",
+        "WORLD-3404": "implemented",
+        "WORLD-3405": "implemented",
+        "next_open_29": None,
+    }
+    if catalog_extra:
+        catalog.update(catalog_extra)
+
     report: dict[str, Any] = {
-        "ticket": "WORLD-3403",
+        "ticket": ticket,
         "epic": "WORLD-3400",
-        "phase": 29,
+        "phase": phase,
         "status": "training_complete",
         "measured_at": _utc_now(),
         "ok": True,
+        "retrain_authorized": retrain_authorized,
         "artifact": {
             "path": art_rel.as_posix() if isinstance(art_rel, Path) else str(art_rel),
             "schema": ARTIFACT_SCHEMA,
@@ -463,21 +509,16 @@ def run_trainer(
             "AUTONOMY_EDGE_TOOLS_byte_stable": edge_stable,
             "pack_context_on_edge": "pack_context" in edge_tools,
             "mcp_tools_new": 0,
-            "note": "One MCP tool only; edge allowlist unchanged (WORLD-3403)",
+            "note": f"One MCP tool only; edge allowlist unchanged ({ticket})",
         },
         "out_of_scope": [
             "E5_attending_clinic",
             "edge_pack_context",
             "unlabeled_pack_traffic_training",
             "per_pack_sgd",
+            "default_calibrated_on",
         ],
-        "catalog": {
-            "WORLD-3402": "implemented",
-            "WORLD-3403": "implemented",
-            "WORLD-3404": "implemented",
-            "WORLD-3405": "implemented",
-            "next_open_29": None,
-        },
+        "catalog": catalog,
         "ingest_report": INGEST_REPORT_REL.as_posix(),
         "allowlist_path": ALLOW_REL.as_posix(),
     }
