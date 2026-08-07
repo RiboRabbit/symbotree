@@ -1,14 +1,15 @@
 # WORLD-3400 / E1 — Calibrated Intuition (\(\mathbf{w}(C)\) from outcomes)
 
 **Type:** Epic (product-chartered successor to WORLD-3300 E0; WORLD ultimate epoch **E1**)  
-**Status:** Phase 29 **closed** — WORLD-3402 ingest + WORLD-3403 offline trainer
-+ WORLD-3404 daemon load path (default-off) + **WORLD-3405 Cal KPI gate**
-implemented (`gate_pass: false` / `promote_ready: false` on current corpus)  
-**Phase:** 29  
+**Status:** Phase 29 **closed** (3405 fail-closed on fixture-heavy 3403). Phase 30
+**WORLD-3406** matured non-fixture Cal evidence + dry re-eval (re-gate per ADR D4;
+load still default-off; E5 still closed).  
+**Phase:** 29 (closed) / 30 (3406)  
 **Depends on:** WORLD-3300 E0 Complete (3301–3306), WORLD-3304 fixed \(\mathbf{w}(C)\), E4 session FS (`fs_identity=session` or local)  
-**Opens:** Phase 29 closed by WORLD-3405. Runtime weights stay **off** by default
-(`SYMBOTREE_SIGMA_WEIGHTS_LOAD` default off; no Cal promote on fixture-heavy
-3403). E5 remains hard-gated on real Cal lift — do **not** open from this gate.
+**Opens:** Phase 29 closed by WORLD-3405. Phase 30 closed by WORLD-3406.
+Runtime weights stay **off** by default (`SYMBOTREE_SIGMA_WEIGHTS_LOAD`).
+Do **not** claim Cal promote from fixture-heavy 3403 alone. E5 remains
+hard-gated on an explicit follow-up ask — do **not** open E5 from 3406.
 
 > **Charter ask (this epic):** Formalize E1 as a **calibration control plane**
 > on top of WORLD-3304 — ADR + outcome contract + staged fixtures — **not**
@@ -69,6 +70,7 @@ Normative freeze: [`WORLD-3401-e1-calibration-adr.md`](./WORLD-3401-e1-calibrati
 | **WORLD-3403** | Offline trainer → versioned weight artifact | **implemented** | Ridge/logistic; `promote_ready: false` |
 | **WORLD-3404** | Daemon load path + honesty + feature freeze tests | **implemented** | Default = fixed \(w(C)\); `SYMBOTREE_SIGMA_WEIGHTS_LOAD` off |
 | **WORLD-3405** | KPI gate, evidence, `next_open` close; **not** E5 | **implemented** | `gate_pass: false` on fixture-heavy 3403; load stays off |
+| **WORLD-3406** | Non-fixture corpus maturity + dry re-eval; **not** E5 | **implemented** | Fixture share < 0.40; re-gate; load stays off |
 
 Invasive surface (when unparked): mostly `ontology.rs` + small `world.rs`
 honesty; new offline script/crate; **no** allowlist widen.
@@ -101,6 +103,8 @@ honesty; new offline script/crate; **no** allowlist widen.
 | Training report | `docs/project-files/14-world/WORLD-3403-training-report.json` |
 | Daemon load evidence | `docs/project-files/14-world/WORLD-3404-load-path-evidence.json` |
 | Cal KPI gate evidence | `docs/project-files/14-world/WORLD-3405-cal-kpi-gate-evidence.json` |
+| Maturity corpus | `docs/project-files/14-world/fixtures/sigma-outcomes/maturity-3406-corpus.jsonl` |
+| Maturity + dry re-eval | `docs/project-files/14-world/WORLD-3406-*.json` |
 | Charter evidence | `docs/project-files/14-world/WORLD-3401-charter-evidence.json` |
 | Agent pack | `docs/project-files/14-world/WORLD-3400-agent-prompt-pack.md` |
 

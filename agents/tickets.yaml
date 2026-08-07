@@ -5175,3 +5175,45 @@ phases:
           mcp_tools_new=0; next_open(29)=null. Does not open E5, retrain, or flip
           calibrated runtime on by default.
         depends_on: [WORLD-3404]
+
+  - id: 30
+    name: E1 Cal evidence maturity (non-fixture dry re-eval)
+    goal: >
+      After Phase 29 fail-closed gate, grow non-fixture Cal labels and optionally
+      dry-retrain + re-gate so a future promote decision can be honest. Keep
+      SYMBOTREE_SIGMA_WEIGHTS_LOAD default OFF; do not open E5; do not claim
+      promote from fixture-heavy WORLD-3403 alone; leave Phase 29 closed.
+    tickets:
+      - id: WORLD-3406
+        title: Non-fixture Cal evidence maturity + dry re-eval (not E5)
+        epic: WORLD-3400
+        priority: 150
+        status: implemented
+        paths:
+          [
+            docs/project-files/14-world/WORLD-3400-e1-calibrated-intuition.md,
+            docs/project-files/14-world/WORLD-3400-agent-prompt-pack.md,
+            docs/project-files/14-world/WORLD-3401-e1-calibration-adr.md,
+            docs/project-files/14-world/WORLD-3405-cal-kpi-gate-evidence.json,
+            docs/project-files/14-world/WORLD-3406-corpus-maturity.json,
+            docs/project-files/14-world/WORLD-3406-training-report.json,
+            docs/project-files/14-world/WORLD-3406-cal-kpi-gate-evidence.json,
+            docs/project-files/14-world/fixtures/sigma-outcomes/maturity-3406-corpus.jsonl,
+            python/symbotree_orchestrator/symbotree_orchestrator/sigma_corpus_maturity.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/sigma_outcome_ingest.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/sigma_weight_trainer.py,
+            python/symbotree_orchestrator/tests/test_sigma_corpus_maturity.py,
+            scripts/sigma_corpus_maturity.py,
+            .symbotree/sigma-outcomes/README.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented WORLD-3406 after explicit unpark ask. Grew non-fixture
+          heal_queue/closed_loop_verify/soak_ci/human labels (maturity corpus);
+          fixture share target <0.40; FEATURE_DIM=10 freeze preserved; holdout by
+          e1-held-*; authorized one dry retrain → WORLD-3406 training report +
+          maturity artifact (3403 report authority echo untouched); re-ran 3405
+          gate logic. load_enabled_default=false; E5 closed; Phase 29 not reopened;
+          edge byte-stable; mcp_tools_new=0. promote_ready only if gate_pass on
+          non-fixture-heavy held evidence.
+        depends_on: [WORLD-3405]

@@ -32,8 +32,9 @@ later epochs open only via explicit product ask + new catalog phase.
 A future agent **must not** invent Phase 28+ unless the user/product asks.
 When asked, seed the next epic from this table (do not skip honesty gates).
 
-**E1 / Phase 29:** Charter + ADR Accepted; WORLD-3402–3405 implemented.
-WORLD-3405 Cal KPI gate is **fail-closed** on the current fixture-heavy corpus
-(`gate_pass: false`, `promote_ready: false`; load flag default off). Do **not**
-open E5 from fixture-heavy dry lift — wait for real Cal lift on non-fixture
-held evidence.
+**E1 / Phase 29–30:** Charter + ADR Accepted; WORLD-3402–3406 implemented.
+WORLD-3405 Cal KPI gate is **fail-closed** on the fixture-heavy 3403 corpus
+(`gate_pass: false`, `promote_ready: false`; load flag default off). WORLD-3406
+matures non-fixture labels and re-gates; load stays default-off. Do **not**
+open E5 from fixture-heavy dry lift — only after non-fixture `gate_pass` **and**
+an explicit E5 ask.

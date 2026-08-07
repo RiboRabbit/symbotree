@@ -1,0 +1,166 @@
+{
+  "base_ingest_ok": true,
+  "base_n_total": 75,
+  "catalog": {
+    "E5": "closed",
+    "WORLD-3402": "implemented",
+    "WORLD-3403": "implemented",
+    "WORLD-3404": "implemented",
+    "WORLD-3405": "implemented",
+    "WORLD-3406": "implemented",
+    "next_open_29": null,
+    "next_open_30": null
+  },
+  "content_hash_3403": "7a9cd215c6d2c05ad884e9e523786c7606085dc5a84478826bee5f90db54d547",
+  "content_hash_3406": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+  "counts": {
+    "by_source": {
+      "closed_loop_verify": 36,
+      "fixture": 40,
+      "heal_queue": 43,
+      "human": 14,
+      "soak_ci": 22
+    },
+    "n_fixture": 40,
+    "n_held": 42,
+    "n_non_fixture": 115,
+    "n_total": 155,
+    "n_train": 113
+  },
+  "default_weight_source": "fixed",
+  "edge": {
+    "AUTONOMY_EDGE_TOOLS": [
+      "drain_probe_telemetry",
+      "list_heal_queue",
+      "list_probe_targets",
+      "list_promote_status",
+      "list_stale_objects",
+      "list_telemetry_events",
+      "query_ast_node",
+      "run_sast_scan"
+    ],
+    "AUTONOMY_EDGE_TOOLS_byte_stable": true,
+    "mcp_tools_new": 0,
+    "note": "One MCP tool only; edge allowlist unchanged (WORLD-3406)",
+    "pack_context_on_edge": false
+  },
+  "epic": "WORLD-3400",
+  "eval_policy_snapshot": {
+    "beta": 0.35,
+    "feature_dim": 10,
+    "note": "Cal(\u03c3) eval must freeze this snapshot; do not score under the same \u03c3-biased travel/quest policy that generated labels (ADR D7).",
+    "online_calibration": false,
+    "sigma": "tanh(w^T s)",
+    "weight_source": "fixed"
+  },
+  "fixture_heavy": false,
+  "fixture_ratio": 0.25806451612903225,
+  "fixture_share_max": 0.4,
+  "floors": {
+    "context_strata": {
+      "active_contexts": [
+        "explore",
+        "heal",
+        "latency",
+        "security"
+      ],
+      "all_active_contexts_held": true,
+      "by_context": {
+        "explore": {
+          "active": true,
+          "held_present": true,
+          "n_held": 12,
+          "n_train": 25
+        },
+        "heal": {
+          "active": true,
+          "held_present": true,
+          "n_held": 13,
+          "n_train": 43
+        },
+        "latency": {
+          "active": true,
+          "held_present": true,
+          "n_held": 9,
+          "n_train": 22
+        },
+        "security": {
+          "active": true,
+          "held_present": true,
+          "n_held": 8,
+          "n_train": 23
+        }
+      },
+      "held_contexts": [
+        "explore",
+        "heal",
+        "latency",
+        "security"
+      ]
+    },
+    "feature_dim": 10,
+    "fixture_share_met": true,
+    "floors_met": true,
+    "held_floor_met": true,
+    "n_held": 42,
+    "n_held_floor": 16,
+    "n_train": 113,
+    "n_train_floor": 32,
+    "train_floor_met": true
+  },
+  "gate_pass": true,
+  "held_fixture_heavy": false,
+  "held_fixture_ratio": 0.30952380952380953,
+  "holdout": {
+    "held_world_ids": [
+      "e1-held-m1",
+      "e1-held-m2",
+      "e1-held-m3",
+      "e1-held-m4",
+      "e1-held-m5",
+      "e1-held-m6",
+      "e1-held-w1",
+      "e1-held-w2",
+      "e1-held-w3",
+      "e1-held-w4",
+      "e1-held-w5"
+    ],
+    "strategy": "world_id_prefix:e1-held- (ADR D7); strata by context C"
+  },
+  "load_enabled_default": false,
+  "maturity_corpus": "docs/project-files/14-world/fixtures/sigma-outcomes/maturity-3406-corpus.jsonl",
+  "maturity_rows_loaded": 80,
+  "measured_at": "2026-08-07T15:18:42Z",
+  "non_fixture_heavy": true,
+  "non_fixture_heavy_held": true,
+  "ok": true,
+  "out_of_scope": [
+    "E5_attending_clinic",
+    "edge_pack_context",
+    "default_calibrated_on",
+    "per_pack_sgd",
+    "hot_reload_without_honesty_stamp",
+    "widen_AUTONOMY_EDGE_TOOLS",
+    "claim_promote_from_3403_fixture_heavy"
+  ],
+  "phase": 30,
+  "promote_ready": true,
+  "retrain": {
+    "fixture_ratio": 0.25806451612903225,
+    "n_held": 42,
+    "n_train": 113,
+    "reasons_if_blocked": [],
+    "retrain_authorized": true
+  },
+  "schema_errors": [],
+  "stage": {
+    "dir": ".symbotree/sigma-outcomes",
+    "written": [
+      ".symbotree/sigma-outcomes/corpus-maturity.jsonl",
+      ".symbotree/sigma-outcomes/split-train-maturity.jsonl",
+      ".symbotree/sigma-outcomes/split-held-maturity.jsonl"
+    ]
+  },
+  "status": "corpus_maturity_complete",
+  "ticket": "WORLD-3406"
+}

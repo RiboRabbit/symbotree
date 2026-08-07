@@ -1,0 +1,284 @@
+{
+  "adr": "docs/project-files/14-world/WORLD-3401-e1-calibration-adr.md",
+  "artifact_authority": {
+    "artifact_content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "artifact_path": ".symbotree/sigma-weights-maturity-v1.json",
+    "content_hash_3403": "7a9cd215c6d2c05ad884e9e523786c7606085dc5a84478826bee5f90db54d547",
+    "content_hash_3406": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "content_hash_changed": true,
+    "content_hash_match_3406": true,
+    "expected_content_hash_3403_echo": "7a9cd215c6d2c05ad884e9e523786c7606085dc5a84478826bee5f90db54d547",
+    "phase29_artifact_untouched_path": ".symbotree/sigma-weights-v1.json",
+    "retrain_authorized": true
+  },
+  "cal_floors": {
+    "by_source": {
+      "closed_loop_verify": 36,
+      "fixture": 40,
+      "heal_queue": 43,
+      "human": 14,
+      "soak_ci": 22
+    },
+    "eval_policy_fixed": true,
+    "eval_policy_snapshot": {
+      "beta": 0.35,
+      "feature_dim": 10,
+      "note": "Cal(\u03c3) eval must freeze this snapshot; do not score under the same \u03c3-biased travel/quest policy that generated labels (ADR D7).",
+      "online_calibration": false,
+      "sigma": "tanh(w^T s)",
+      "weight_source": "fixed"
+    },
+    "fixture_heavy": false,
+    "fixture_ratio": 0.25806451612903225,
+    "held_fixture_ratio": 0.30952380952380953,
+    "held_floor_met": true,
+    "n_fixture": 40,
+    "n_held": 42,
+    "n_held_floor": 16,
+    "n_total": 155,
+    "n_train": 113,
+    "n_train_floor": 32,
+    "non_fixture_heavy_held": true,
+    "primary": {
+      "cal_delta": -0.021510789828272092,
+      "cal_held_hat": 0.4988514596041013,
+      "cal_held_w0": 0.5203622494323734,
+      "metric": "held_log_loss",
+      "pass": true,
+      "strictly_better_than_w0": true
+    },
+    "secondary": {
+      "metric": "pairwise_accuracy",
+      "note": "ADR D4: pairwise \u2265 w0 required structurally; tie \u2192 no promote",
+      "pairwise_delta": 0.03076923076923077,
+      "pairwise_hat": 0.6461538461538462,
+      "pairwise_w0": 0.6153846153846154,
+      "pass_for_promote": true,
+      "strictly_better_than_w0": true,
+      "tie": false
+    },
+    "train_floor_met": true
+  },
+  "catalog": {
+    "E5": "closed",
+    "WORLD-3402": "implemented",
+    "WORLD-3403": "implemented",
+    "WORLD-3404": "implemented",
+    "WORLD-3405": "implemented",
+    "WORLD-3406": "implemented",
+    "next_open_29": null,
+    "next_open_30": null
+  },
+  "corpus": {
+    "base_ingest_ok": true,
+    "base_n_total": 75,
+    "counts": {
+      "by_source": {
+        "closed_loop_verify": 36,
+        "fixture": 40,
+        "heal_queue": 43,
+        "human": 14,
+        "soak_ci": 22
+      },
+      "n_fixture": 40,
+      "n_held": 42,
+      "n_non_fixture": 115,
+      "n_total": 155,
+      "n_train": 113
+    },
+    "epic": "WORLD-3400",
+    "eval_policy_snapshot": {
+      "beta": 0.35,
+      "feature_dim": 10,
+      "note": "Cal(\u03c3) eval must freeze this snapshot; do not score under the same \u03c3-biased travel/quest policy that generated labels (ADR D7).",
+      "online_calibration": false,
+      "sigma": "tanh(w^T s)",
+      "weight_source": "fixed"
+    },
+    "fixture_heavy": false,
+    "fixture_ratio": 0.25806451612903225,
+    "fixture_share_max": 0.4,
+    "floors": {
+      "context_strata": {
+        "active_contexts": [
+          "explore",
+          "heal",
+          "latency",
+          "security"
+        ],
+        "all_active_contexts_held": true,
+        "by_context": {
+          "explore": {
+            "active": true,
+            "held_present": true,
+            "n_held": 12,
+            "n_train": 25
+          },
+          "heal": {
+            "active": true,
+            "held_present": true,
+            "n_held": 13,
+            "n_train": 43
+          },
+          "latency": {
+            "active": true,
+            "held_present": true,
+            "n_held": 9,
+            "n_train": 22
+          },
+          "security": {
+            "active": true,
+            "held_present": true,
+            "n_held": 8,
+            "n_train": 23
+          }
+        },
+        "held_contexts": [
+          "explore",
+          "heal",
+          "latency",
+          "security"
+        ]
+      },
+      "feature_dim": 10,
+      "fixture_share_met": true,
+      "floors_met": true,
+      "held_floor_met": true,
+      "n_held": 42,
+      "n_held_floor": 16,
+      "n_train": 113,
+      "n_train_floor": 32,
+      "train_floor_met": true
+    },
+    "held_fixture_heavy": false,
+    "held_fixture_ratio": 0.30952380952380953,
+    "holdout": {
+      "held_world_ids": [
+        "e1-held-m1",
+        "e1-held-m2",
+        "e1-held-m3",
+        "e1-held-m4",
+        "e1-held-m5",
+        "e1-held-m6",
+        "e1-held-w1",
+        "e1-held-w2",
+        "e1-held-w3",
+        "e1-held-w4",
+        "e1-held-w5"
+      ],
+      "strategy": "world_id_prefix:e1-held- (ADR D7); strata by context C"
+    },
+    "maturity_corpus": "docs/project-files/14-world/fixtures/sigma-outcomes/maturity-3406-corpus.jsonl",
+    "maturity_rows_loaded": 80,
+    "measured_at": "2026-08-07T15:18:42Z",
+    "non_fixture_heavy": true,
+    "non_fixture_heavy_held": true,
+    "ok": true,
+    "phase": 30,
+    "schema_errors": [],
+    "stage": {
+      "dir": ".symbotree/sigma-outcomes",
+      "written": [
+        ".symbotree/sigma-outcomes/corpus-maturity.jsonl",
+        ".symbotree/sigma-outcomes/split-train-maturity.jsonl",
+        ".symbotree/sigma-outcomes/split-held-maturity.jsonl"
+      ]
+    },
+    "status": "corpus_maturity_complete",
+    "ticket": "WORLD-3406"
+  },
+  "default_weight_source": "fixed",
+  "edge": {
+    "AUTONOMY_EDGE_TOOLS": [
+      "drain_probe_telemetry",
+      "list_heal_queue",
+      "list_probe_targets",
+      "list_promote_status",
+      "list_stale_objects",
+      "list_telemetry_events",
+      "query_ast_node",
+      "run_sast_scan"
+    ],
+    "AUTONOMY_EDGE_TOOLS_byte_stable": true,
+    "mcp_tools_new": 0,
+    "note": "One MCP tool only; edge allowlist unchanged (WORLD-3406)",
+    "pack_context_on_edge": false
+  },
+  "epic": "WORLD-3400",
+  "fail_closed_reasons": [],
+  "fixture_ratio": 0.25806451612903225,
+  "gate_pass": true,
+  "held_fixture_ratio": 0.30952380952380953,
+  "honesty_notes": [
+    "WORLD-3406 grows non-fixture labels then optionally dry-retrains; Phase 29 stays closed.",
+    "content_hash_3403 echo=7a9cd215c6d2c05ad884e9e523786c7606085dc5a84478826bee5f90db54d547",
+    "content_hash_3406=ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "SYMBOTREE_SIGMA_WEIGHTS_LOAD remains default OFF; default_weight_source=fixed.",
+    "E5 attending clinic remains closed; open only after gate_pass on non-fixture-heavy held.",
+    "Do not claim Cal promote from fixture-heavy WORLD-3403 alone.",
+    "Fixture ratio=0.2581 (<0.4); held_fixture_ratio=0.3095.",
+    "gate_pass=true on non-fixture-heavy held evidence; promote_ready may stamp true for evidence only \u2014 load_enabled_default stays false (ops opt-in). Do not open E5 from this ticket alone."
+  ],
+  "land_travel_floors": {
+    "LAND_over_B": 0.2457,
+    "LAND_over_B_max": 0.35,
+    "Travel_over_B_max": 0.05,
+    "hub_stream_cov": 1.0,
+    "hub_stream_cov_min": 0.45,
+    "land_pass": true,
+    "max_Travel_over_B": 0.0145,
+    "mean_Travel_tokens": 99.2,
+    "mean_Travel_tokens_max": 120.0,
+    "mean_eta": 580.57,
+    "mean_eta_min": 10.0,
+    "pass": true,
+    "sources": {
+      "WORLD-3302": "docs/project-files/14-world/WORLD-3302-kpi-evidence.json",
+      "WORLD-3303": "docs/project-files/14-world/WORLD-3303-kpi-evidence.json",
+      "WORLD-3304": "docs/project-files/14-world/WORLD-3304-kpi-evidence.json"
+    },
+    "travel_pass": true
+  },
+  "load_enabled_default": false,
+  "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
+  "load_path_default_off": true,
+  "measured_at": "2026-08-07T15:18:42Z",
+  "ok": true,
+  "out_of_scope": [
+    "E5_attending_clinic",
+    "edge_pack_context",
+    "default_calibrated_on",
+    "per_pack_sgd",
+    "hot_reload_without_honesty_stamp",
+    "widen_AUTONOMY_EDGE_TOOLS",
+    "claim_promote_from_3403_fixture_heavy"
+  ],
+  "override_env": "SYMBOTREE_SIGMA_WEIGHTS",
+  "pack_context_session": {
+    "note": "Prefer MCP pack_context for ontology.rs / world.rs; CLOUD-1608 local ok if private-plane session staging blocked.",
+    "preferred": true
+  },
+  "phase": 30,
+  "promote_ready": true,
+  "retrain": {
+    "fixture_ratio": 0.25806451612903225,
+    "n_held": 42,
+    "n_train": 113,
+    "reasons_if_blocked": [],
+    "retrain_authorized": true
+  },
+  "sign_flip": {
+    "default_weight_source_fixed": true,
+    "evidence_present": true,
+    "explore_sign": "negative",
+    "pass": true,
+    "security_sign": "positive",
+    "source": "docs/project-files/14-world/WORLD-3304-kpi-evidence.json",
+    "test": "sigma_explore_vs_security_can_flip_sign_on_secret_fixture",
+    "test_present": true
+  },
+  "status": "corpus_maturity_and_dry_reeval_complete",
+  "ticket": "WORLD-3406",
+  "training_report": "docs/project-files/14-world/WORLD-3406-training-report.json",
+  "training_report_3403_echo": "docs/project-files/14-world/WORLD-3403-training-report.json"
+}
