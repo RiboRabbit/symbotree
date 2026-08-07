@@ -131,12 +131,11 @@
       "soak_ci": 10
     },
     "fixture_heavy": true,
-    "fixture_ratio": 0.5333333333333333,
     "n_fixture": 40,
     "n_total": 75
   },
   "max_l2_delta": 1.0,
-  "measured_at": "2026-08-07T21:33:59Z",
+  "measured_at": "2026-08-07T14:36:04Z",
   "n_held": 18,
   "n_train": 57,
   "ok": true,
@@ -144,12 +143,10 @@
     "E5_attending_clinic",
     "edge_pack_context",
     "unlabeled_pack_traffic_training",
-    "per_pack_sgd",
-    "default_calibrated_on"
+    "per_pack_sgd"
   ],
   "phase": 29,
   "promote_ready": false,
-  "retrain_authorized": false,
   "ridge_lambda": 1.0,
   "runtime": {
     "load_enabled_default": false,
