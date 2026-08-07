@@ -36,8 +36,8 @@ Recorded against live `symbotree-private-plane` (`fs_identity=session`, `plane_r
 
 | ID | Severity | Issue | Disposition |
 |----|----------|-------|-------------|
-| **R1** | P2 | `quest` under `security` ranked explore-mass hubs first (parser/cli) even when `symbotree-sast` σ≈0.992 was in the horizon — sort used land-time explore `value × e^{βσ_C}`, so `stream_tokens` dominated | **Fixed in follow-up:** recompute `value` under active C before rank/evict; unit asserts max-score loci[0] / sast-first when present |
-| **R2** | P2 | `run_closed_loop` / `list_promote_status` leaked absolute plane paths (`/home/runner/work/tinf/tinf/work/.symbotree/...`) in `detail` / `status_path` while other tools use `plane_root_redacted` | **Fixed in follow-up:** wire paths prefer repo-relative via `display_under_root`; `load_promote_status` resolves relative against root |
+| **R1** | P2 | `quest` under `security` ranked explore-mass hubs first (parser/cli) even when `symbotree-sast` σ≈0.992 was in the horizon — sort used land-time explore `value × e^{βσ_C}`, so `stream_tokens` dominated | **Fixed + live PASS after redeploy:** security quest `loci[0]=symbotree-sast` score 0.992 |
+| **R2** | P2 | `run_closed_loop` / `list_promote_status` leaked absolute plane paths (`/home/runner/work/tinf/tinf/work/.symbotree/...`) in `detail` / `status_path` while other tools use `plane_root_redacted` | **Fixed + live PASS after redeploy:** `detail`/`status_path` are `.symbotree/...` relative |
 | **R3** | P3 UX | Surgery replies can show `replaced=1` / `edited=1` with `applied=0` — easy to misread; `persist_reason` / `persisted` are authoritative | Document; no code change this turn |
 | **R4** | P3 | Quest loci inherit the **land** hub set — tight land budgets (e.g. 4000) drop security hubs before quest can re-rank them | Operator: land with adequate budget (or re-land) before quest; not a green KPI invent |
 | **R5** | P3 | `list_stale_objects` orphan count accumulates across repeated `trace_object_staleness` in the same probe session (fresh report `orphan_count=1`, session list grows) | Session store semantics; document |
