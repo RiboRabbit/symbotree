@@ -20,12 +20,22 @@ FS_IDENTITY_TICKETS = {
     "CLOUD-1610",
 }
 
-IMPLEMENTED_FS = {"CLOUD-1607"}
+IMPLEMENTED_FS = {"CLOUD-1607", "CLOUD-1608"}
 
 ADR_REL = Path("docs/project-files/06-cloud-hosted/CLOUD-1607-workspace-fs-bridge-adr.md")
 EPIC_REL = Path("docs/project-files/06-cloud-hosted/CLOUD-1600-e4-workspace-fs-identity.md")
 TICKET_REL = Path("docs/project-files/06-cloud-hosted/CLOUD-1607-phase0-fs-identity.md")
 EVIDENCE_REL = Path("docs/project-files/06-cloud-hosted/CLOUD-1607-fs-identity-evidence.json")
+TICKET_1608_REL = Path(
+    "docs/project-files/06-cloud-hosted/CLOUD-1608-colocate-local-identity.md"
+)
+EVIDENCE_1608_REL = Path(
+    "docs/project-files/06-cloud-hosted/CLOUD-1608-colocate-evidence.json"
+)
+ENSURE_REL = Path("scripts/ensure_symbotreed.sh")
+ENV_INSTALL_REL = Path(
+    "docs/project-files/06-cloud-hosted/CLOUD-1608-environment-install.md"
+)
 FS_RS_REL = Path("crates/symbotree-daemon/src/fs_identity.rs")
 PLATFORM_REL = Path("crates/symbotree-daemon/src/platform.rs")
 LOCAL_MCP_REL = Path("scripts/cursor_local_mcp.py")
@@ -33,6 +43,8 @@ VALIDATE_REL = Path("scripts/validate_cloud_1607_fs_identity.sh")
 ALLOW_REL = Path("crates/symbotree-daemon/src/allowlist.rs")
 ENTRY_REL = Path("scripts/cloud_run_entrypoint.sh")
 TICKETS_REL = Path("agents/tickets.yaml")
+
+NEXT_OPEN_28 = "CLOUD-1610"
 
 FROZEN_EDGE = (
     "drain_probe_telemetry",
@@ -163,12 +175,15 @@ def check_catalog(root: Path) -> dict[str, Any]:
             status_issues.append(f"{tid}:expected implemented got {t.status}")
     phase28 = catalog.next_open(28)
     phase28_id = None if phase28 is None else phase28.id
-    if phase28_id != "CLOUD-1608":
-        status_issues.append(f"next_open(28)={phase28_id} expected CLOUD-1608")
+    if phase28_id != NEXT_OPEN_28:
+        status_issues.append(f"next_open(28)={phase28_id} expected {NEXT_OPEN_28}")
     block = _ticket_status_block(tickets, "CLOUD-1607")
     missing_symbols: list[str] = []
     if block and "status: implemented" not in block:
         missing_symbols.append("tickets:CLOUD-1607 status: implemented")
+    block_1608 = _ticket_status_block(tickets, "CLOUD-1608")
+    if block_1608 and "status: implemented" not in block_1608:
+        missing_symbols.append("tickets:CLOUD-1608 status: implemented")
     if not re.search(r"- id: 28\b", tickets):
         missing_symbols.append("tickets:phase 28")
     return {
@@ -210,6 +225,50 @@ def check_evidence(root: Path) -> dict[str, Any]:
     }
 
 
+def check_colocate_1608(root: Path) -> dict[str, Any]:
+    missing_files = [
+        p.as_posix()
+        for p in (TICKET_1608_REL, EVIDENCE_1608_REL, ENSURE_REL, ENV_INSTALL_REL, LOCAL_MCP_REL)
+        if not (root / p).is_file()
+    ]
+    ensure = _read(root, ENSURE_REL) if (root / ENSURE_REL).is_file() else ""
+    local = _read(root, LOCAL_MCP_REL) if (root / LOCAL_MCP_REL).is_file() else ""
+    ticket = _read(root, TICKET_1608_REL) if (root / TICKET_1608_REL).is_file() else ""
+    missing_symbols: list[str] = []
+    for label, text, sym in (
+        ("ensure", ensure, ".symbotree/bin"),
+        ("ensure", ensure, "cargo build --release"),
+        ("local_mcp", local, '.symbotree" / "bin" / "symbotreed"'),
+        ("ticket", ticket, "Implemented"),
+        ("ticket", ticket, "ensure_symbotreed"),
+    ):
+        if sym not in text:
+            missing_symbols.append(f"{label}:{sym}")
+    try:
+        data = (
+            json.loads(_read(root, EVIDENCE_1608_REL))
+            if (root / EVIDENCE_1608_REL).is_file()
+            else {}
+        )
+    except json.JSONDecodeError as exc:
+        return {
+            "ok": False,
+            "missing_files": missing_files,
+            "missing_symbols": [f"evidence_json:{exc}"],
+            "path": EVIDENCE_1608_REL.as_posix(),
+        }
+    if data.get("ticket") != "CLOUD-1608":
+        missing_symbols.append("evidence:ticket!=CLOUD-1608")
+    if (data.get("catalog") or {}).get("next_open_28") != NEXT_OPEN_28:
+        missing_symbols.append(f"evidence:next_open_28!={NEXT_OPEN_28}")
+    return {
+        "ok": not missing_files and not missing_symbols,
+        "missing_files": missing_files,
+        "missing_symbols": missing_symbols,
+        "path": ENSURE_REL.as_posix(),
+    }
+
+
 async def verify_fs_identity(
     root: Path, ticket_id: str | None = None
 ) -> dict[str, Any]:
@@ -229,9 +288,10 @@ async def verify_fs_identity(
         "edge_unchanged": check_edge_unchanged(root),
         "catalog": check_catalog(root),
         "evidence": check_evidence(root),
+        "colocate_1608": check_colocate_1608(root),
     }
-    # Full gate for 1607; lighter for later tickets until they land.
-    if tid and tid != "CLOUD-1607":
+    # Full gate for 1607/1608; lighter for later tickets until they land.
+    if tid and tid not in ("CLOUD-1607", "CLOUD-1608", ""):
         selected = {
             "adr_accepted": chunks["adr_accepted"],
             "edge_unchanged": chunks["edge_unchanged"],
@@ -245,11 +305,12 @@ async def verify_fs_identity(
             "chunks": selected,
         }
 
+    ticket_label = tid or "CLOUD-1607"
     ok = all(bool(c.get("ok")) for c in chunks.values())
     return {
         "ok": ok,
         "skipped": False,
-        "ticket": "CLOUD-1607",
+        "ticket": ticket_label,
         "chunk_count": len(chunks),
         "chunks": chunks,
     }

@@ -1,0 +1,64 @@
+{
+  "ticket": "CLOUD-1608",
+  "title": "Co-locate symbotreed + local FS identity DoD (Option A)",
+  "measured_at": "2026-08-07",
+  "workspace": "symbotree",
+  "epoch": "E4",
+  "phase": 28,
+  "option": "A_colocate",
+  "ensure": {
+    "script": "scripts/ensure_symbotreed.sh",
+    "install_target": ".symbotree/bin/symbotreed",
+    "env_doc": "docs/project-files/06-cloud-hosted/CLOUD-1608-environment-install.md",
+    "no_repo_environment_json": true,
+    "reason": "CTXPACK-1802: repo .cursor/environment.json overrides personal/team"
+  },
+  "locate_order": [
+    ".symbotree/bin/symbotreed",
+    "target/release/symbotreed",
+    "target/debug/symbotreed",
+    "PATH",
+    "cargo run -p symbotree-daemon --bin symbotreed"
+  ],
+  "bridge": {
+    "script": "scripts/cursor_local_mcp.py",
+    "forces_fs_identity": "local",
+    "agent_workspace_env": "SYMBOTREE_AGENT_WORKSPACE"
+  },
+  "smoke": {
+    "script": "scripts/smoke_cloud_1608_local_fs_identity.py",
+    "cold_path_flag": "--cold-path",
+    "fixture": ".symbotree/smoke-1608-fixture.rs",
+    "expected_fs_identity": "local"
+  },
+  "allowlist": {
+    "autonomy_edge_allows_pack_context": false,
+    "AUTONOMY_EDGE_TOOLS_byte_stable": true
+  },
+  "catalog": {
+    "CLOUD-1607": "implemented",
+    "CLOUD-1608": "implemented",
+    "CLOUD-1609": "pending",
+    "CLOUD-1610": "pending",
+    "next_open_28": "CLOUD-1610",
+    "sequence_rationale": "Policy refuse-on-split (1610) pays off as soon as identity is stamped; session RPC (1609) is larger surface and only needed for remote+live-bytes"
+  },
+  "mcp_tools_used": [
+    "pack_context (comprehend)",
+    "query_ast_node"
+  ],
+  "forbidden_unused": [
+    "SYMBOTREE_ALLOW_TOOLS=all",
+    "pack_context on autonomy-edge",
+    "CLOUD-1609 session RPC",
+    "CLOUD-1610 policy impl",
+    "sticky auto-git-pull of uncommitted workspace"
+  ],
+  "live_observation": {
+    "ok": true,
+    "fs_identity": "local",
+    "fixture": ".symbotree/smoke-1608-fixture.rs",
+    "path": "ensure_symbotreed + smoke --cold-path",
+    "measured_at": "2026-08-07"
+  }
+}

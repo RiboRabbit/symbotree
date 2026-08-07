@@ -221,10 +221,12 @@ is attached.
 
 | ID (proposed) | Title | Phase |
 |---------------|-------|-------|
-| **CLOUD-1607** | This ADR + honesty / playbook updates | 0 |
-| **CLOUD-1608** | Cloud Agent env: ship `symbotreed` + default `symbotree-local` | 1 |
-| **CLOUD-1609** | Workspace FS session protocol + remote PathResolver | 2 |
-| **CLOUD-1610** | `fs_identity` in MCP replies + PLATOPT-3205 policy hook | 3 |
+| **CLOUD-1607** | This ADR + honesty / playbook updates | 0 (done) |
+| **CLOUD-1608** | Cloud Agent env: ship `symbotreed` + default `symbotree-local` | 1 (done) |
+| **CLOUD-1610** | PLATOPT-3205 policy: refuse apply on `plane_split` when required | 2 (next) |
+| **CLOUD-1609** | Workspace FS session protocol + remote PathResolver | 3 |
+
+Preferred sequence after Phase 0: **1608 → 1610 → 1609** (policy before session RPC).
 
 PLATOPT-3205 (blast-radius governor) should consume `fs_identity` rather than
 re-litigating mount topology.

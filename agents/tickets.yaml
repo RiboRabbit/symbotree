@@ -4943,46 +4943,38 @@ phases:
           clamp preserves fields; cursor_local_mcp forces SYMBOTREE_FS_IDENTITY=local
           + AGENT_WORKSPACE. validate_cloud_1607_fs_identity + LangGraph
           fs_identity_validate green. AUTONOMY_EDGE_TOOLS byte-stable. MCP:
-          pack_context (comprehend) + query_ast_node. next_open(28) → CLOUD-1608.
+          pack_context (comprehend) + query_ast_node. next_open(28) → CLOUD-1608
+          at land; CLOUD-1608 closes next → CLOUD-1610.
         depends_on: [CLOUD-1606, WORLD-3306]
       - id: CLOUD-1608
         title: Co-locate symbotreed on Cloud Agents + local identity DoD
         epic: CLOUD-1600
         priority: 142
-        status: partial
+        status: implemented
         paths:
           [
             docs/project-files/06-cloud-hosted/CLOUD-1608-colocate-local-identity.md,
+            docs/project-files/06-cloud-hosted/CLOUD-1608-environment-install.md,
+            docs/project-files/06-cloud-hosted/CLOUD-1608-colocate-evidence.json,
             docs/project-files/06-cloud-hosted/CLOUD-1600-e4-workspace-fs-identity.md,
+            scripts/ensure_symbotreed.sh,
             scripts/cursor_local_mcp.py,
             scripts/smoke_cloud_1608_local_fs_identity.py,
             scripts/smoke_cloud_1608_local_fs_identity.sh,
             crates/symbotree-daemon/src/fs_identity.rs,
+            agents/tickets.yaml,
           ]
         notes: >
-          Partial. Bridge forces fs_identity=local; smoke script + ticket doc
-          land with CLOUD-1607. Remaining: Cursor env image always ships
-          symbotreed (personal env install snippet documented); live smoke
-          green on env without ad-hoc cargo build. No session RPC here.
+          Implemented CLOUD-1608 Option A. ensure_symbotreed.sh installs to
+          .symbotree/bin; cursor_local_mcp locates that path first; env install
+          snippet documented (no repo .cursor/environment.json). Live smoke
+          --cold-path returns fs_identity=local on agent fixture. Edge unchanged.
+          next_open(28) → CLOUD-1610 (policy before session RPC).
         depends_on: [CLOUD-1607]
-      - id: CLOUD-1609
-        title: Workspace FS session protocol + remote PathResolver
-        epic: CLOUD-1600
-        priority: 143
-        status: pending
-        paths:
-          [
-            docs/project-files/06-cloud-hosted/CLOUD-1607-workspace-fs-bridge-adr.md,
-          ]
-        notes: >
-          Pending. Option B: workspace.fs.{stat,read,write,list} side channel;
-          daemon PathResolver when SYMBOTREE_WORKSPACE_SESSION set; write
-          allowlist .symbotree/**; byte budgets. No edge widen.
-        depends_on: [CLOUD-1608]
       - id: CLOUD-1610
         title: fs_identity policy gate (refuse apply on plane_split when required)
         epic: CLOUD-1600
-        priority: 144
+        priority: 143
         status: pending
         paths:
           [
@@ -4990,7 +4982,24 @@ phases:
             .symbotree/platopt-policy.json,
           ]
         notes: >
-          Pending. Extend PLATOPT-3205 blast-radius with fs_identity requirement;
-          campaign evidence must record fs_identity; refuse apply when required
-          identity is plane_split. Emission already started in 1607 dispatch.
+          Pending (next after 1608). Extend PLATOPT-3205 blast-radius with
+          fs_identity requirement; campaign evidence must record fs_identity;
+          refuse apply when required identity is plane_split. Emission already
+          started in 1607 dispatch. Preferred before CLOUD-1609: policy pays
+          off once identity is stamped; session RPC is larger surface.
         depends_on: [CLOUD-1607, CLOUD-1608]
+      - id: CLOUD-1609
+        title: Workspace FS session protocol + remote PathResolver
+        epic: CLOUD-1600
+        priority: 144
+        status: pending
+        paths:
+          [
+            docs/project-files/06-cloud-hosted/CLOUD-1607-workspace-fs-bridge-adr.md,
+          ]
+        notes: >
+          Pending (after 1610). Option B: workspace.fs.{stat,read,write,list}
+          side channel; daemon PathResolver when SYMBOTREE_WORKSPACE_SESSION set;
+          write allowlist .symbotree/**; byte budgets. Only when sticky probes
+          need live remote /workspace bytes. No edge widen.
+        depends_on: [CLOUD-1608]

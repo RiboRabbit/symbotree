@@ -28,10 +28,10 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # Global next_open selects Phase 28 CLOUD-1608 after CLOUD-1607 Phase 0.
+    # Global next_open selects Phase 28 CLOUD-1610 after CLOUD-1608 Option A.
     state = run_orchestrator(root=root, dry_run=True)
     assert state.get("selected") is not None
-    assert state["selected"]["id"] == "CLOUD-1608"
+    assert state["selected"]["id"] == "CLOUD-1610"
     assert state["execution"]["ok"] is True
     assert state.get("done") is True
     # Phase 19 alone still has no open work.

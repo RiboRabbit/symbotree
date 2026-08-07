@@ -39,12 +39,20 @@ MCP_JSON = ROOT / ".cursor" / "mcp.json"
 FS_RS = ROOT / "crates" / "symbotree-daemon" / "src" / "fs_identity.rs"
 ALLOW = ROOT / "crates" / "symbotree-daemon" / "src" / "allowlist.rs"
 LOCAL_BRIDGE = ROOT / "scripts" / "cursor_local_mcp.py"
+ENSURE_SH = ROOT / "scripts" / "ensure_symbotreed.sh"
 TICKET_DOC = (
     ROOT
     / "docs"
     / "project-files"
     / "06-cloud-hosted"
     / "CLOUD-1608-colocate-local-identity.md"
+)
+ENV_SNIPPET = (
+    ROOT
+    / "docs"
+    / "project-files"
+    / "06-cloud-hosted"
+    / "CLOUD-1608-environment-install.md"
 )
 
 
@@ -86,33 +94,60 @@ def structural_checks() -> dict[str, Any]:
     if not checks["ticket_doc"]:
         findings.append("CLOUD-1608 ticket doc missing")
 
+    checks["ensure_script"] = ENSURE_SH.is_file() and os.access(ENSURE_SH, os.X_OK)
+    if not checks["ensure_script"]:
+        findings.append("scripts/ensure_symbotreed.sh missing or not executable")
+
+    ensure_text = ENSURE_SH.read_text(encoding="utf-8") if ENSURE_SH.is_file() else ""
+    checks["ensure_installs_symbotree_bin"] = ".symbotree/bin" in ensure_text
+    if not checks["ensure_installs_symbotree_bin"]:
+        findings.append("ensure_symbotreed.sh must install to .symbotree/bin")
+
+    checks["bridge_locates_symbotree_bin"] = (
+        '.symbotree" / "bin" / "symbotreed"' in bridge_text
+        or ".symbotree/bin/symbotreed" in bridge_text
+    )
+    if not checks["bridge_locates_symbotree_bin"]:
+        findings.append("cursor_local_mcp must locate .symbotree/bin/symbotreed")
+
+    checks["env_snippet_doc"] = ENV_SNIPPET.is_file()
+    if not checks["env_snippet_doc"]:
+        findings.append("CLOUD-1608 environment install doc missing")
+
     return {"ok": not findings, "checks": checks, "findings": findings}
 
 
-def locate_or_build(*, skip_build: bool) -> list[str]:
+def locate_or_build(*, skip_build: bool, cold_path: bool) -> list[str]:
+    """Resolve argv for symbotreed.
+
+    ``cold_path`` runs ``scripts/ensure_symbotreed.sh`` first (documented
+    one-shot / env-install), then requires a real binary (no ``cargo run``).
+    ``skip_build`` refuses to cargo-build when the binary is already present.
+    """
+    if cold_path:
+        subprocess.check_call(["bash", str(ENSURE_SH)], cwd=ROOT)
     cmd = bridge.locate_symbotreed(ROOT)
     if cmd is None:
         _fail("symbotreed not found and cargo unavailable")
-    if skip_build:
+    if cold_path or skip_build:
+        if cmd[0] == "cargo" or not Path(cmd[0]).is_file():
+            _fail(
+                "cold/skip-build path requires a real symbotreed binary "
+                "(run bash scripts/ensure_symbotreed.sh or env install)"
+            )
         return cmd
     # Prefer a fresh build so the stamp code is in the binary under test.
     if cmd[0] == "cargo" or not Path(cmd[0]).is_file():
-        subprocess.check_call(
-            ["cargo", "build", "-p", "symbotree-daemon", "--bin", "symbotreed"],
-            cwd=ROOT,
-        )
+        subprocess.check_call(["bash", str(ENSURE_SH), "--force"], cwd=ROOT)
         cmd = bridge.locate_symbotreed(ROOT)
-        if cmd is None:
-            _fail("symbotreed still missing after build")
+        if cmd is None or cmd[0] == "cargo":
+            _fail("symbotreed still missing after ensure")
     else:
         # Rebuild when sources are newer than the binary (best-effort).
         bin_path = Path(cmd[0])
         src = ROOT / "crates" / "symbotree-daemon" / "src" / "fs_identity.rs"
         if src.is_file() and src.stat().st_mtime > bin_path.stat().st_mtime:
-            subprocess.check_call(
-                ["cargo", "build", "-p", "symbotree-daemon", "--bin", "symbotreed"],
-                cwd=ROOT,
-            )
+            subprocess.check_call(["bash", str(ENSURE_SH), "--force"], cwd=ROOT)
             cmd = bridge.locate_symbotreed(ROOT) or cmd
     return cmd
 
@@ -145,7 +180,7 @@ def _unwrap_tool_result(reply: dict[str, Any]) -> dict[str, Any]:
     return reply if isinstance(reply, dict) else {"raw": reply}
 
 
-async def live_smoke(*, skip_build: bool) -> dict[str, Any]:
+async def live_smoke(*, skip_build: bool, cold_path: bool) -> dict[str, Any]:
     RUNTIME.mkdir(parents=True, exist_ok=True)
     FIXTURE.parent.mkdir(parents=True, exist_ok=True)
     FIXTURE.write_text(
@@ -157,7 +192,7 @@ async def live_smoke(*, skip_build: bool) -> dict[str, Any]:
     if TOKEN_FILE.exists():
         TOKEN_FILE.unlink()
 
-    cmd = locate_or_build(skip_build=skip_build)
+    cmd = locate_or_build(skip_build=skip_build, cold_path=cold_path)
     env = dict(os.environ)
     env.pop("SYMBOTREE_RPC_TOKEN", None)
     env["SYMBOTREE_FS_IDENTITY"] = "local"
@@ -222,6 +257,8 @@ async def live_smoke(*, skip_build: bool) -> dict[str, Any]:
             "ok": True,
             "fs_identity": "local",
             "fixture": rel,
+            "binary": cmd[0],
+            "cold_path": cold_path,
             "detection": payload.get("fs_identity_detection")
             if isinstance(payload, dict)
             else None,
@@ -249,6 +286,11 @@ def main() -> int:
         help="Do not cargo build even if binary is stale",
     )
     parser.add_argument(
+        "--cold-path",
+        action="store_true",
+        help="Run ensure_symbotreed.sh then require a real binary (DoD path)",
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="Print machine-readable summary",
@@ -268,13 +310,18 @@ def main() -> int:
                 print(f"  ok: {k}={v}")
         return 0
 
-    live = asyncio.run(live_smoke(skip_build=args.skip_build))
+    live = asyncio.run(
+        live_smoke(skip_build=args.skip_build, cold_path=args.cold_path)
+    )
     out = {"mode": "live", **structural, "live": live}
     if args.json:
         print(json.dumps(out, indent=2))
     else:
         print("CLOUD-1608 local FS identity smoke OK")
-        print(f"  fs_identity={live.get('fs_identity')} fixture={live.get('fixture')}")
+        print(
+            f"  fs_identity={live.get('fs_identity')} "
+            f"fixture={live.get('fixture')} binary={live.get('binary')}"
+        )
     return 0
 
 

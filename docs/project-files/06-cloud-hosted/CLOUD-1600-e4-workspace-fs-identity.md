@@ -1,7 +1,7 @@
 # CLOUD-1600 / E4 — Workspace FS Identity (agent ↔ remote MCP plane)
 
 **Type:** Epic (product-asked successor to WORLD-3300 E0; WORLD ultimate epoch **E4**)  
-**Status:** Open (CLOUD-1607 Phase 0 landing; 1608 scaffolded)  
+**Status:** Open (CLOUD-1608 Option A closed; next CLOUD-1610 policy)  
 **Phase:** 28  
 **Depends on:** CLOUD-1601..1606, SELFOPT-1701/1702, TINF-3200 (sticky git-ref), WORLD-3300 E0 Complete  
 **Outcomes:** Make MCP path resolution honest: agent `/workspace` bytes are what
@@ -26,7 +26,7 @@ Canonical ADR:
 
 | Option | Role |
 |--------|------|
-| **A Co-locate** (`symbotree-local`) | Preferred default — perfect identity |
+| **A Co-locate** (`symbotree-local`) | Preferred default — perfect identity (**CLOUD-1608 done**) |
 | **B Session FS-RPC** | Remote plane + agent byte proxy (CLOUD-1609) |
 | **C Sync / D NFS** | Stopgap / reject for product default |
 
@@ -35,9 +35,13 @@ Canonical ADR:
 | ID | Title | Status | Phase |
 |----|-------|--------|-------|
 | **CLOUD-1607** | ADR Accepted + honesty playbook + `fs_identity` contract | implemented | 0 |
-| **CLOUD-1608** | Co-locate: env/local daemon + `fs_identity=local` stamp | partial | 1 |
-| **CLOUD-1609** | Workspace FS session protocol + PathResolver | pending | 2 |
-| **CLOUD-1610** | Policy: refuse apply when required identity is `split` | pending | 3 |
+| **CLOUD-1608** | Co-locate: env/local daemon + `fs_identity=local` stamp | implemented | 1 |
+| **CLOUD-1610** | Policy: refuse apply when required identity is `split` | pending | 2 (next) |
+| **CLOUD-1609** | Workspace FS session protocol + PathResolver | pending | 3 |
+
+**Sequence note:** Prefer **1610 before 1609**. Policy pays off as soon as identity
+is stamped; session RPC is a larger surface and only needed when sticky probes
+need live remote `/workspace` bytes.
 
 ## 4. Wire contract (normative)
 
@@ -63,6 +67,7 @@ Override: `SYMBOTREE_FS_IDENTITY`. Agent marker: `SYMBOTREE_AGENT_WORKSPACE`.
 
 ## 6. Operator guidance (until 1609)
 
-1. Mutating or packing agent-authored files → **`symbotree-local`**  
+1. Mutating or packing agent-authored files → **`symbotree-local`** (env install:
+   `bash scripts/ensure_symbotreed.sh`)  
 2. Live bpftime-only on tinf → remote plane + committed fixtures + snapshot evidence  
 3. Always record `fs_identity` in campaign / world evidence JSON  
