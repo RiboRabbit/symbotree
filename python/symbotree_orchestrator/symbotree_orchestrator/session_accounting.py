@@ -604,7 +604,7 @@ def check_edge_and_catalog(root: Path) -> dict[str, Any]:
         tickets,
     )
     prior_pending: list[str] = []
-    for prefix in ("AUTONOMY-15", "CLOUD-16", "SELFOPT-17"):
+    for prefix in ("AUTONOMY-15", "SELFOPT-17"):
         prior_pending.extend(
             re.findall(
                 rf"- id: ({re.escape(prefix)}\d+)\n(?:(?!\s*- id: ).*\n)*?"
@@ -612,6 +612,15 @@ def check_edge_and_catalog(root: Path) -> dict[str, Any]:
                 tickets,
             )
         )
+    # Hosted MCP epic only (CLOUD-1601..1606). Phase 28 E4 (CLOUD-1607+) is a
+    # product-asked successor and must not reopen CTXPACK prior gates.
+    prior_pending.extend(
+        re.findall(
+            r"- id: (CLOUD-160[1-6])\n(?:(?!\s*- id: ).*\n)*?"
+            r"        status: (?!implemented)\w+",
+            tickets,
+        )
+    )
     required = {
         "allowlist_exists": bool(allowlist),
         "pack_context_in_autonomy": '"pack_context"' in autonomy_block,

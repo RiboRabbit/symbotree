@@ -12,7 +12,7 @@ later epochs open only via explicit product ask + new catalog phase.
 | **E1** | Calibrated intuition | Learn \(\mathbf{w}(C)\) from clinic/soak outcomes; improve Cal(\(\sigma\)) | E0 | Silent weight drift without evidence |
 | **E2** | Quotient cosmos | Archetype atlas with \(m\ge m^\star\approx 3.18\) fitting one reply | E0 | STREAM-302 math rewrite |
 | **E3** | Shared worlds | Multi-agent fork/merge of \(H(S)\); CRDT-ish patches | E0 + multi-client | Cross-tenant leakage |
-| **E4** | True remote stitch | CLOUD-1607 FS identity so remote plane packs agent bytes | CLOUD-1607 ADR | Pretend remote saw local bytes |
+| **E4** | True remote stitch | CLOUD-1607 FS identity so remote plane packs agent bytes | CLOUD-1607 ADR (**Accepted**; Phase 28 open) | Pretend remote saw local bytes |
 | **E5** | Attending clinic | Stronger auto-Dx→Rx proposals; still sandbox + human merge | E1 | L5 auto-merge to main |
 | **E6** | Fleet atlas | Sticky-host / multi-host shared atlas + blast-radius | E3+E4 | Public edge mutators |
 | **E∞** | Infinite horizon | \(\mathrm{Cov}\to 1\) while \(\|S\|_c\le B\) continuously | All prior | Dropping honesty / budget laws |

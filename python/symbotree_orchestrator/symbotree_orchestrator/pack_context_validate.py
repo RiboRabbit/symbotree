@@ -1980,12 +1980,21 @@ def check_catalog_status(root: Path) -> dict[str, Any]:
         )
         next_open = pending_ctxpack[0] if pending_ctxpack else None
         prior_missing = []
-        for prefix in ("AUTONOMY-15", "CLOUD-16", "SELFOPT-17"):
+        for prefix in ("AUTONOMY-15", "SELFOPT-17"):
             pending = re.findall(
                 rf"- id: ({re.escape(prefix)}\d+)\n(?:(?!\s*- id: ).*\n)*?        status: (?!implemented)\w+",
                 text,
             )
             prior_missing.extend(pending)
+        # Hosted MCP epic only (CLOUD-1601..1606). Phase 28 E4 (CLOUD-1607+)
+        # is a product-asked successor and must not reopen CTXPACK priors.
+        prior_missing.extend(
+            re.findall(
+                r"- id: (CLOUD-160[1-6])\n(?:(?!\s*- id: ).*\n)*?"
+                r"        status: (?!implemented)\w+",
+                text,
+            )
+        )
         required["epic_prior_tickets_implemented"] = not prior_missing
     missing = [name for name, ok in required.items() if not ok]
     # Soft-fail: 2502/2503 implementation is progressive; presence is hard.

@@ -1,11 +1,12 @@
 # CLOUD-1607 | Workspace FS Bridge ADR (agent ↔ remote MCP plane)
 
 **Type:** Architecture Decision Record  
-**Status:** Proposed  
-**Epic:** CLOUD-1600 (topology) / feeds PLATOPT-3200 + SELFOPT-1700 ops  
-**Depends on:** CLOUD-1601 (D2/D3), SELFOPT-1701 (private plane), SELFOPT-1702 (source-mount verify), CTXPACK-1802 (local stdio bridge)  
+**Status:** Accepted  
+**Epic:** CLOUD-1600 E4 (workspace FS identity) / WORLD ultimate epoch E4  
+**Depends on:** CLOUD-1601 (D2/D3), SELFOPT-1701 (private plane), SELFOPT-1702 (source-mount verify), CTXPACK-1802 (local stdio bridge), WORLD-3300 E0 Complete  
 **Owner role:** Principal Architect  
-**Discovered by:** PLATOPT-3203 / PLATOPT-3204 (FS split in evidence)
+**Discovered by:** PLATOPT-3203 / PLATOPT-3204 (FS split in evidence)  
+**Accepted:** WORLD-3306 close → explicit product ask to open E4 (Phase 28)
 
 ---
 

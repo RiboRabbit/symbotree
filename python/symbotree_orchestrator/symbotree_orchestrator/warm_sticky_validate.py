@@ -290,7 +290,8 @@ def check_epic_closed(root: Path) -> dict[str, Any]:
 
     Phase 25 may be empty after PLATOPT-3206 (L4 epic close). This gate must
     not reopen Phase 25 or Phase 26 — only require Phase 26 closed. Phase 27
-    WORLD-3300 may be open by product ask (global next_open WORLD-330*).
+    WORLD-3300 / Phase 28 CLOUD-1607 E4 may be open by product ask
+    (global next_open WORLD-330* or CLOUD-16*).
     """
     missing_files = [
         p.as_posix()

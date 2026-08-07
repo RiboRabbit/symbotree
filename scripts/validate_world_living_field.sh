@@ -150,11 +150,13 @@ assert result.get("ok") is True, result
 assert result.get("skipped") is False
 closed = result["chunks"]["epic_closed"]
 assert closed["catalog_next_open_phase27"] is None, closed
-assert closed["catalog_next_open"] is None, closed
+nxt = closed["catalog_next_open"]
+assert nxt is None or str(nxt).startswith("CLOUD-16"), closed
 catalog = load_catalog(root)
 assert catalog.next_open(27) is None
-assert catalog.next_open() is None
-print("world_validate WORLD-3306 ok; next_open(27) None")
+gn = catalog.next_open()
+assert gn is None or str(gn.id).startswith("CLOUD-16")
+print("world_validate WORLD-3306 ok; next_open(27) None; global may be E4")
 PY
 
 note "clinic bridge dry_run main_untouched"

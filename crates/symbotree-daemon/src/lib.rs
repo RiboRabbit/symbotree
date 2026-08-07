@@ -53,6 +53,7 @@
 pub mod allowlist;
 pub mod auth;
 pub mod delivery;
+pub mod fs_identity;
 pub mod mcp;
 pub mod ontology;
 pub mod platform;
@@ -70,6 +71,10 @@ pub use delivery::{
     delivery_channel_tokens, mcp_instructions, memory_file, rule_ids, rule_sections,
     DeliveryChannelTokens, RuleSection, DELIVERY_CHANNEL_NAMES, MEMORY_FILE_REL_PATH,
     MIN_CHANNEL_TOKEN_SHARE, PACKED_AGENT_RULES, RULES_REL_PATH,
+};
+pub use fs_identity::{
+    attach_fs_identity, detect_fs_identity, with_fs_identity, FsIdentity, FsIdentityReport,
+    FS_IDENTITY_LOCAL, FS_IDENTITY_PLANE_SPLIT, FS_IDENTITY_SESSION,
 };
 pub use mcp::{mcp_tools, McpTool, MCP_PROTOCOL_VERSION};
 pub use platform::{

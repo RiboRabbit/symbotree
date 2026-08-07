@@ -4909,3 +4909,88 @@ phases:
           list_promote_status. CLOUD-1607 FS stitch still open (ops note).
           Forbidden: E1–E∞ impl, probes, edge widen, force-push main.
         depends_on: [WORLD-3301, WORLD-3302, WORLD-3303, WORLD-3304, WORLD-3305]
+
+  - id: 28
+    name: Workspace FS Identity (E4 / CLOUD-1607)
+    goal: >
+      Make MCP path resolution honest between Cloud Agent /workspace and the
+      remote private-plane daemon: co-locate by default, session FS-RPC when
+      remote probes are required, stamp fs_identity on every tool reply, and
+      never widen public autonomy-edge. Product-asked WORLD ultimate epoch E4.
+    tickets:
+      - id: CLOUD-1607
+        title: Workspace FS bridge ADR + honesty + fs_identity foundation
+        epic: CLOUD-1600
+        priority: 141
+        status: implemented
+        paths:
+          [
+            docs/project-files/06-cloud-hosted/CLOUD-1607-workspace-fs-bridge-adr.md,
+            docs/project-files/06-cloud-hosted/CLOUD-1600-e4-workspace-fs-identity.md,
+            docs/project-files/06-cloud-hosted/CLOUD-1607-phase0-fs-identity.md,
+            docs/project-files/06-cloud-hosted/CLOUD-1607-fs-identity-evidence.json,
+            crates/symbotree-daemon/src/fs_identity.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/lib.rs,
+            scripts/cursor_local_mcp.py,
+            scripts/validate_cloud_1607_fs_identity.sh,
+            python/symbotree_orchestrator/symbotree_orchestrator/fs_identity_validate.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented CLOUD-1607 Phase 0 (E4). ADR Accepted. Daemon stamps
+          fs_identity (local|plane_split|session) on every MCP dispatch reply;
+          clamp preserves fields; cursor_local_mcp forces SYMBOTREE_FS_IDENTITY=local
+          + AGENT_WORKSPACE. validate_cloud_1607_fs_identity + LangGraph
+          fs_identity_validate green. AUTONOMY_EDGE_TOOLS byte-stable. MCP:
+          pack_context (comprehend) + query_ast_node. next_open(28) → CLOUD-1608.
+        depends_on: [CLOUD-1606, WORLD-3306]
+      - id: CLOUD-1608
+        title: Co-locate symbotreed on Cloud Agents + local identity DoD
+        epic: CLOUD-1600
+        priority: 142
+        status: partial
+        paths:
+          [
+            docs/project-files/06-cloud-hosted/CLOUD-1608-colocate-local-identity.md,
+            docs/project-files/06-cloud-hosted/CLOUD-1600-e4-workspace-fs-identity.md,
+            scripts/cursor_local_mcp.py,
+            scripts/smoke_cloud_1608_local_fs_identity.py,
+            scripts/smoke_cloud_1608_local_fs_identity.sh,
+            crates/symbotree-daemon/src/fs_identity.rs,
+          ]
+        notes: >
+          Partial. Bridge forces fs_identity=local; smoke script + ticket doc
+          land with CLOUD-1607. Remaining: Cursor env image always ships
+          symbotreed (personal env install snippet documented); live smoke
+          green on env without ad-hoc cargo build. No session RPC here.
+        depends_on: [CLOUD-1607]
+      - id: CLOUD-1609
+        title: Workspace FS session protocol + remote PathResolver
+        epic: CLOUD-1600
+        priority: 143
+        status: pending
+        paths:
+          [
+            docs/project-files/06-cloud-hosted/CLOUD-1607-workspace-fs-bridge-adr.md,
+          ]
+        notes: >
+          Pending. Option B: workspace.fs.{stat,read,write,list} side channel;
+          daemon PathResolver when SYMBOTREE_WORKSPACE_SESSION set; write
+          allowlist .symbotree/**; byte budgets. No edge widen.
+        depends_on: [CLOUD-1608]
+      - id: CLOUD-1610
+        title: fs_identity policy gate (refuse apply on plane_split when required)
+        epic: CLOUD-1600
+        priority: 144
+        status: pending
+        paths:
+          [
+            docs/project-files/06-cloud-hosted/CLOUD-1607-workspace-fs-bridge-adr.md,
+            .symbotree/platopt-policy.json,
+          ]
+        notes: >
+          Pending. Extend PLATOPT-3205 blast-radius with fs_identity requirement;
+          campaign evidence must record fs_identity; refuse apply when required
+          identity is plane_split. Emission already started in 1607 dispatch.
+        depends_on: [CLOUD-1607, CLOUD-1608]

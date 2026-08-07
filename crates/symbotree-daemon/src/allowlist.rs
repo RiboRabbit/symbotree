@@ -396,4 +396,26 @@ mod tests {
         expected.sort();
         assert_eq!(edge, expected);
     }
+
+    #[test]
+    fn cloud_1607_keeps_pack_context_off_autonomy_edge() {
+        // E4 FS identity stamps replies — AUTONOMY_EDGE_TOOLS stays byte-stable;
+        // pack_context still autonomy-only (never on public edge).
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        let mut edge = AUTONOMY_EDGE_TOOLS.to_vec();
+        edge.sort();
+        let mut expected = [
+            "drain_probe_telemetry",
+            "list_heal_queue",
+            "list_probe_targets",
+            "list_promote_status",
+            "list_stale_objects",
+            "list_telemetry_events",
+            "query_ast_node",
+            "run_sast_scan",
+        ];
+        expected.sort();
+        assert_eq!(edge, expected);
+    }
 }
