@@ -346,4 +346,25 @@ mod tests {
         expected.sort();
         assert_eq!(edge, expected);
     }
+
+    #[test]
+    fn world_3305_keeps_pack_context_off_autonomy_edge() {
+        // Evolve is a mode of pack_context — AUTONOMY_EDGE_TOOLS stays byte-stable.
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        let mut edge = AUTONOMY_EDGE_TOOLS.to_vec();
+        edge.sort();
+        let mut expected = [
+            "drain_probe_telemetry",
+            "list_heal_queue",
+            "list_probe_targets",
+            "list_promote_status",
+            "list_stale_objects",
+            "list_telemetry_events",
+            "query_ast_node",
+            "run_sast_scan",
+        ];
+        expected.sort();
+        assert_eq!(edge, expected);
+    }
 }

@@ -86,16 +86,18 @@ pub use platform::{
     DEFAULT_PACK_THRESHOLD_PERCENTILE, DEFAULT_RESPONSE_BUDGET_TOKENS, PACK_SCHEMA_PREFIX_REF,
 };
 pub use real_repo_baseline::{
-    compare_to_baseline, load_baseline, run_real_repo_baseline, Distribution, FileMeasurement,
-    RealRepoBaselineOptions, RealRepoBaselineReport, CORPUS_ROOTS, MIN_SOURCE_BYTES,
-    RATCHET_TOLERANCE,
+    compare_to_baseline, load_baseline, repo_fit_ratio, run_real_repo_baseline,
+    travel_mandatory_for_repo_fit, world_repo_fit_ratchet, world_repo_fit_ratchet_from_committed,
+    Distribution, FileMeasurement, RealRepoBaselineOptions, RealRepoBaselineReport,
+    WorldRepoFitRatchet, CORPUS_ROOTS, MIN_SOURCE_BYTES, RATCHET_TOLERANCE,
 };
 pub use server::{
     default_socket_path, listen_spec_from_port, listen_spec_from_port_env, parse_listen_addr,
     serve_unix, DaemonConfig, DaemonState,
 };
 pub use session_accounting::{
-    run_session_accounting, session_tasks, SessionAccountingOptions, SessionAccountingReport,
-    SessionTask, SessionTaskReport, SessionTotals, SESSION_REDUCTION_TARGET,
+    project_world_session_envelope, run_session_accounting, session_tasks,
+    SessionAccountingOptions, SessionAccountingReport, SessionTask, SessionTaskReport,
+    SessionTotals, WorldSessionEnvelopeReport, SESSION_REDUCTION_TARGET,
 };
 pub use symbotree_instrument::ProbeManager;

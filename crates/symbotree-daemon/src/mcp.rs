@@ -556,7 +556,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 the reply echoes node_id / content_hash / hash_match_count. \
                 WORLD-3302 adds `land` (budgeted continent atlas + hubs) and `roam` (Approx-PPR horizon patch) on the same tool with world_id/since/H(S)/focus. \
                 WORLD-3303 adds `travel` (Dijkstra/A* on Cargo+bridge meta-graph; waypoints + dest hubs) and `probe` (k-hop corridor around a travel path; default k=1) with policy fast|safe|hunt. \
-                WORLD-3304 adds `quest` (contextual σ tint under explore|security|heal|latency) plus κ/Φ/α on land/roam/travel/probe loci. CACHE-203 secret masking is \
+                WORLD-3304 adds `quest` (contextual σ tint under explore|security|heal|latency) plus κ/Φ/α on land/roam/travel/probe loci. \
+                WORLD-3305 adds `evolve` (CACHE structural Δ → Pack → Merge → Evict_B → Merkle H(S); patch only, never re-land). CACHE-203 secret masking is \
                 applied before any packed payload leaves the daemon. The \
                 static STREAM-304 schema prefix is emitted once per session \
                 (first pack reply) and referenced by id afterwards. Never \
@@ -594,14 +595,15 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     },
                     "mode": {
                         "type": "string",
-                        "enum": ["comprehend", "edit", "land", "roam", "travel", "probe", "quest"],
+                        "enum": ["comprehend", "edit", "land", "roam", "travel", "probe", "quest", "evolve"],
                         "description": "comprehend: thresholded symbol stream (default). \
                             edit: verbatim bytes for exactly one H_node subtree. \
                             land: budgeted L0–L1 continent atlas + hubs (WORLD-3302). \
                             roam: Approx-PPR horizon patch under residual B (WORLD-3302). \
                             travel: hierarchical least-cost path on Cargo/bridge meta-graph (WORLD-3303). \
                             probe: k-hop corridor around a travel path; never full dest dump (WORLD-3303). \
-                            quest: scored atlas/horizon under context C with κ/Φ/α/σ (WORLD-3304).",
+                            quest: scored atlas/horizon under context C with κ/Φ/α/σ (WORLD-3304). \
+                            evolve: CACHE structural Δ patch + Merkle H(S) ratchet; never full re-land (WORLD-3305).",
                         "default": "comprehend"
                     },
                     "threshold": {
@@ -634,7 +636,7 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     },
                     "since": {
                         "type": "string",
-                        "description": "WORLD-3302: prior H(S) or turn cursor for roam"
+                        "description": "WORLD-3302/3305: prior H(S) or turn cursor for roam|evolve (literal \"H(S)\" aliases the live digest)"
                     },
                     "H(S)": {
                         "type": "string",
@@ -769,6 +771,7 @@ mod tests {
         assert!(tool.description.contains("travel"));
         assert!(tool.description.contains("probe"));
         assert!(tool.description.contains("quest"));
+        assert!(tool.description.contains("evolve"));
         assert!(tool.description.contains("H_node"));
         assert!(tool.description.contains("clamped"));
         let props = tool.input_schema["properties"]
@@ -809,6 +812,7 @@ mod tests {
             "travel",
             "probe",
             "quest",
+            "evolve",
         ] {
             assert!(
                 modes.iter().any(|v| v.as_str() == Some(mode)),

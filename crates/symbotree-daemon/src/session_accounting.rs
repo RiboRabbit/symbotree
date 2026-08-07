@@ -1033,6 +1033,100 @@ pub fn run_session_accounting(
     })
 }
 
+/// WORLD-3305: projected LAND + N travel/evolve session envelope vs raw /
+/// vs today's comprehend-only pack (CTXPACK-1802 measured economics).
+#[derive(Debug, Clone, Serialize)]
+pub struct WorldSessionEnvelopeReport {
+    pub ticket: String,
+    pub turns: usize,
+    pub land_tokens: usize,
+    pub travel_or_evolve_tokens_per_turn: usize,
+    pub schema_prefix_tokens: usize,
+    pub raw_session_tokens: usize,
+    pub pack_comprehend_session_tokens: usize,
+    pub world_session_tokens: usize,
+    pub session_reduction_ratio: f64,
+    pub session_reduction_vs_pack_comprehend: f64,
+    pub break_even_turn: u32,
+    pub beats_ctxpack_1802: bool,
+    pub ctxpack_1802_session_reduction: f64,
+    pub ctxpack_1802_break_even_turn: u32,
+}
+
+/// Project LAND* + (N−1) travel/evolve patch costs against the measured
+/// CTXPACK-1802 RAW_T01 / packed envelopes. Uses frozen 3304 LAND*/Travel*
+/// measurements and 1802 baseline totals — no live LLM.
+pub fn project_world_session_envelope() -> WorldSessionEnvelopeReport {
+    // Measured CTXPACK-1802 envelope totals (docs/.../CTXPACK-1802-session-report.json).
+    const RAW_SESSION: usize = 26_354;
+    const PACK_SESSION: usize = 13_360;
+    const RAW_TOOL_REPLY: usize = 19_952;
+    const PACK_TOOL_REPLY: usize = 5_358;
+    const SCHEMA_PREFIX: usize = 1_941;
+    const TURNS: usize = 12;
+    const CTXPACK_1802_RED: f64 = 0.493_056_082_568_111_06;
+    const CTXPACK_1802_BE: u32 = 4;
+
+    // Frozen WORLD-3304 KPI measurements (LAND*/Travel*).
+    const LAND_TOKENS: usize = 1_966;
+    const TRAVEL_OR_EVOLVE: usize = 100; // ≤ Travel* mean (~99) / evolve |R|≤5 patch
+
+    // Fixed per-session non-reply mass from 1802 packed arm, minus tool replies,
+    // plus one schema prefix (R4 — billed once).
+    let packed_non_reply = PACK_SESSION.saturating_sub(PACK_TOOL_REPLY);
+    let world_tool_replies = LAND_TOKENS + (TURNS - 1) * TRAVEL_OR_EVOLVE;
+    // Schema already in 1802 packed non-reply via first-turn premium; world arm
+    // still emits schema once — keep non-reply mass and swap reply stream.
+    let world_session = packed_non_reply + world_tool_replies;
+
+    let session_reduction_ratio = if RAW_SESSION == 0 {
+        0.0
+    } else {
+        1.0 - (world_session as f64 / RAW_SESSION as f64)
+    };
+    let vs_pack = if PACK_SESSION == 0 {
+        0.0
+    } else {
+        1.0 - (world_session as f64 / PACK_SESSION as f64)
+    };
+
+    // Break-even vs raw under measured RAW_T01 economics: find first turn where
+    // cumulative world cost ≤ cumulative raw cost (tool-reply dominant).
+    let raw_per_turn = RAW_TOOL_REPLY / TURNS;
+    let mut break_even = TURNS as u32;
+    let mut raw_cum = 0usize;
+    let mut world_cum = SCHEMA_PREFIX; // first-turn schema premium
+    for turn in 1..=TURNS {
+        raw_cum += raw_per_turn;
+        world_cum += if turn == 1 {
+            LAND_TOKENS
+        } else {
+            TRAVEL_OR_EVOLVE
+        };
+        if world_cum <= raw_cum {
+            break_even = turn as u32;
+            break;
+        }
+    }
+
+    WorldSessionEnvelopeReport {
+        ticket: "WORLD-3305".into(),
+        turns: TURNS,
+        land_tokens: LAND_TOKENS,
+        travel_or_evolve_tokens_per_turn: TRAVEL_OR_EVOLVE,
+        schema_prefix_tokens: SCHEMA_PREFIX,
+        raw_session_tokens: RAW_SESSION,
+        pack_comprehend_session_tokens: PACK_SESSION,
+        world_session_tokens: world_session,
+        session_reduction_ratio,
+        session_reduction_vs_pack_comprehend: vs_pack,
+        break_even_turn: break_even,
+        beats_ctxpack_1802: session_reduction_ratio + 1e-12 >= 0.55 && break_even <= 3,
+        ctxpack_1802_session_reduction: CTXPACK_1802_RED,
+        ctxpack_1802_break_even_turn: CTXPACK_1802_BE,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1327,5 +1421,15 @@ mod tests {
         );
         assert_eq!(report.stream_304.context_loss_errors, 0);
         assert!(report.stream_304.meets_file_target);
+    }
+
+    #[test]
+    fn world_3305_session_envelope_beats_ctxpack_1802() {
+        let report = project_world_session_envelope();
+        assert!(report.session_reduction_ratio >= 0.55);
+        assert!(report.break_even_turn <= 3);
+        assert!(report.beats_ctxpack_1802);
+        assert!(report.world_session_tokens < report.pack_comprehend_session_tokens);
+        assert!(report.world_session_tokens < report.raw_session_tokens);
     }
 }

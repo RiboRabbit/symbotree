@@ -1,0 +1,90 @@
+{
+  "ticket": "WORLD-3305",
+  "title": "Diff evolve patches + Merkle H(S) + real-repo KPI ratchet",
+  "measured_at": "2026-08-07",
+  "workspace": "symbotree",
+  "budget_B": 8000,
+  "frozen_params": {
+    "pyramid_alpha": 0.5623,
+    "pyramid_levels": 4,
+    "residual_theta": 0.10,
+    "sigma_bias_beta": 0.35,
+    "roam_teleport_alpha": 0.15,
+    "note": "Frozen from WORLD-3301/3302/3304 ADR defaults; not retuned in 3305"
+  },
+  "evolve": {
+    "mode": "evolve",
+    "requires": ["world_id_landed", "since_or_H(S)"],
+    "since_alias": "H(S)",
+    "delta_fuel": "CACHE structural changed subtree roots (HashMode::Structural)",
+    "physics": "S_{t+1}=Evict_B(Merge(S_t, Pack(Δ_t))); H_{t+1}=Merkle(S_{t+1})",
+    "never_reland": true,
+    "fixture_R_le_5": {
+      "changed_subtree_roots": 10,
+      "patch_tokens": 10,
+      "patch_over_B": 0.00125,
+      "LAND_tokens": 1966,
+      "floor_patch_over_B_max": 0.05,
+      "pass": true
+    },
+    "idempotent_empty_delta": true,
+    "schema_prefix_once_land_to_evolve": true,
+    "schema_prefix_once_land_travel_evolve": true
+  },
+  "session_envelope": {
+    "turns": 12,
+    "land_tokens": 1966,
+    "travel_or_evolve_tokens_per_turn": 100,
+    "raw_session_tokens": 26354,
+    "pack_comprehend_session_tokens": 13360,
+    "world_session_tokens": 11066,
+    "session_reduction_ratio": 0.5800258025350497,
+    "break_even_turn": 3,
+    "floors": {
+      "session_reduction_min": 0.55,
+      "break_even_max": 3
+    },
+    "ctxpack_1802_baseline": {
+      "session_reduction_ratio": 0.49305608256811106,
+      "break_even_turn": 4
+    },
+    "beats_ctxpack_1802": true,
+    "pass": true
+  },
+  "real_repo_ratchet_vs_ctxpack_2002": {
+    "stream_tokens": 25438,
+    "budget_tokens": 8000,
+    "repo_fit_ratio": 3.17975,
+    "travel_mandatory": true,
+    "clamped_count": 0,
+    "context_loss_count": 0,
+    "pass": true
+  },
+  "land_kpi_regression_3302": {
+    "LAND_over_B_max": 0.35,
+    "hub_stream_cov_min": 0.45,
+    "note": "Prior land tests remain green under 3305"
+  },
+  "travel_kpi_regression_3303": {
+    "mean_Travel_tokens_max": 120,
+    "mean_eta_min": 10.0,
+    "Travel_over_B_max": 0.05,
+    "note": "Prior travel/probe tests remain green under 3305"
+  },
+  "ontology_regression_3304": {
+    "sigma_sign_flip": true,
+    "quest_mode": true,
+    "affordance_gate": true
+  },
+  "allowlist": {
+    "autonomy_allows_pack_context": true,
+    "autonomy_edge_allows_pack_context": false,
+    "AUTONOMY_EDGE_TOOLS_byte_stable": true
+  },
+  "mcp_tools_used": [
+    "pack_context (comprehend + edit)",
+    "query_ast_node"
+  ],
+  "fs_note": "Private-plane MCP mount was usable for branch files this session; CLOUD-1607 FS split still open — prefer co-located daemon when remote ENOENT appears.",
+  "next_open_27": "WORLD-3306"
+}

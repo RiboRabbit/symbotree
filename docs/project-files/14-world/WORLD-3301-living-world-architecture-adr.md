@@ -265,8 +265,8 @@ does not bypass C7 or invent L5.
 
 ## 9. Status line for epic
 
-**WORLD-3300:** WORLD-3304 **done** → **next** WORLD-3305 (diff evolve +
-Merkle \(H(S)\) ratchet). Tickets 3305..3306 remain pending.
+**WORLD-3300:** WORLD-3305 **done** → **next** WORLD-3306 (clinic bridge +
+ultimate-scope catalog gate). Ticket 3306 remains pending.
 
 ---
 
