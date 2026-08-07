@@ -2,12 +2,13 @@
 
 **Type:** Epic (product-chartered successor to WORLD-3300 E0; WORLD ultimate epoch **E1**)  
 **Status:** Phase 29 open — **WORLD-3402 ingest + WORLD-3403 offline trainer
-implemented**; 3404–3405 parked  
++ WORLD-3404 daemon load path (default-off) implemented**; 3405 parked  
 **Phase:** 29  
 **Depends on:** WORLD-3300 E0 Complete (3301–3306), WORLD-3304 fixed \(\mathbf{w}(C)\), E4 session FS (`fs_identity=session` or local)  
-**Opens:** Phase 29 after explicit **“Implement E1 / open Phase 29”**. WORLD-3403
-trainer landed (`promote_ready: false`); unpark **3404 only** next (daemon load
-default-off). Runtime weights stay off.
+**Opens:** Phase 29 after explicit **“Implement E1 / open Phase 29”**. WORLD-3404
+load path landed (`SYMBOTREE_SIGMA_WEIGHTS_LOAD` default **off**;
+`promote_ready: false`); unpark **3405 only** next (Cal KPI gate). Runtime
+weights stay off by default.
 
 > **Charter ask (this epic):** Formalize E1 as a **calibration control plane**
 > on top of WORLD-3304 — ADR + outcome contract + staged fixtures — **not**
@@ -66,7 +67,7 @@ Normative freeze: [`WORLD-3401-e1-calibration-adr.md`](./WORLD-3401-e1-calibrati
 | **WORLD-3401** | ADR: outcome schema, Cal(\(\sigma\)) floors, drift, rollback | **implemented** (charter) | Design freeze |
 | **WORLD-3402** | Outcome ingest (heal/closed-loop/soak + session paths) | **implemented** | Ingest report green; floors numeric only |
 | **WORLD-3403** | Offline trainer → versioned weight artifact | **implemented** | Ridge/logistic; `promote_ready: false` |
-| **WORLD-3404** | Daemon load path + honesty + feature freeze tests | **parked** | Default = fixed \(w(C)\) |
+| **WORLD-3404** | Daemon load path + honesty + feature freeze tests | **implemented** | Default = fixed \(w(C)\); `SYMBOTREE_SIGMA_WEIGHTS_LOAD` off |
 | **WORLD-3405** | KPI gate, evidence, `next_open` close; **not** E5 | **parked** | Evidence before runtime on |
 
 Invasive surface (when unparked): mostly `ontology.rs` + small `world.rs`
@@ -98,6 +99,7 @@ honesty; new offline script/crate; **no** allowlist widen.
 | Offline trainer | `scripts/sigma_weight_train.py`, `sigma_weight_trainer.py` |
 | Weight artifact (runtime, gitignored) | `.symbotree/sigma-weights-v1.json` |
 | Training report | `docs/project-files/14-world/WORLD-3403-training-report.json` |
+| Daemon load evidence | `docs/project-files/14-world/WORLD-3404-load-path-evidence.json` |
 | Charter evidence | `docs/project-files/14-world/WORLD-3401-charter-evidence.json` |
 | Agent pack | `docs/project-files/14-world/WORLD-3400-agent-prompt-pack.md` |
 

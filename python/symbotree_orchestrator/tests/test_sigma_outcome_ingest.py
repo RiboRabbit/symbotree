@@ -142,7 +142,8 @@ def test_run_ingest_green_and_floors():
     assert report["floors"]["n_held"] >= MIN_HELD
     assert report["floors"]["floors_met"] is True
     assert report["runtime"]["weight_source"] == "fixed"
-    assert report["runtime"]["sigma_weights_load_path_present"] is False
+    assert report["runtime"]["load_enabled_default"] is False
+    assert report["runtime"]["sigma_weights_load_path_present"] is True
     assert report["promote_ready"] is False
     assert report["eval_policy_snapshot"]["weight_source"] == "fixed"
     assert report["eval_policy_snapshot"]["beta"] == 0.35
@@ -177,10 +178,9 @@ def test_edge_tools_match_clinic_freeze():
     assert "pack_context" not in tools
 
 
-def test_catalog_3402_implemented_3403_done_later_parked():
+def test_catalog_3402_implemented_3405_parked():
     catalog = load_catalog(_root())
     assert catalog.get("WORLD-3402").status == "implemented"
     assert catalog.get("WORLD-3403").status == "implemented"
-    for tid in ("WORLD-3404", "WORLD-3405"):
-        assert catalog.get(tid).status == "parked"
+    assert catalog.get("WORLD-3405").status == "parked"
     assert catalog.next_open(29) is None

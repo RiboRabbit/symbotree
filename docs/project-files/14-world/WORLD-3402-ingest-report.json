@@ -1,33 +1,33 @@
 {
   "catalog": {
     "WORLD-3402": "implemented",
-    "WORLD-3403": "parked",
-    "WORLD-3404": "parked",
+    "WORLD-3403": "implemented",
+    "WORLD-3404": "implemented",
     "WORLD-3405": "parked",
     "next_open_29": null
   },
   "counts": {
     "by_context": {
-      "explore": 17,
-      "heal": 32,
-      "latency": 18,
-      "security": 20
+      "explore": 16,
+      "heal": 27,
+      "latency": 15,
+      "security": 17
     },
     "by_source": {
-      "closed_loop_verify": 13,
+      "closed_loop_verify": 8,
       "fixture": 40,
-      "heal_queue": 16,
+      "heal_queue": 13,
       "human": 4,
-      "soak_ci": 14
+      "soak_ci": 10
     },
     "by_y": {
       "false_positive": 6,
-      "heal_locus_correct": 32,
+      "heal_locus_correct": 24,
       "helpful_ranking": 31,
       "human_reject": 4,
-      "soak_fail": 14
+      "soak_fail": 10
     },
-    "total": 87
+    "total": 75
   },
   "edge": {
     "AUTONOMY_EDGE_TOOLS": [
@@ -68,25 +68,25 @@
           "active": true,
           "held_present": true,
           "n_held": 5,
-          "n_train": 12
+          "n_train": 11
         },
         "heal": {
           "active": true,
           "held_present": true,
           "n_held": 6,
-          "n_train": 26
+          "n_train": 21
         },
         "latency": {
           "active": true,
           "held_present": true,
           "n_held": 4,
-          "n_train": 14
+          "n_train": 11
         },
         "security": {
           "active": true,
           "held_present": true,
           "n_held": 3,
-          "n_train": 17
+          "n_train": 14
         }
       },
       "held_contexts": [
@@ -100,9 +100,9 @@
     "held_floor_met": true,
     "n_held": 18,
     "n_held_floor": 16,
-    "n_non_fixture": 47,
-    "n_total": 87,
-    "n_train": 69,
+    "n_non_fixture": 35,
+    "n_total": 75,
+    "n_train": 57,
     "n_train_floor": 32,
     "train_floor_met": true
   },
@@ -121,25 +121,25 @@
           "active": true,
           "held_present": true,
           "n_held": 5,
-          "n_train": 12
+          "n_train": 11
         },
         "heal": {
           "active": true,
           "held_present": true,
           "n_held": 6,
-          "n_train": 26
+          "n_train": 21
         },
         "latency": {
           "active": true,
           "held_present": true,
           "n_held": 4,
-          "n_train": 14
+          "n_train": 11
         },
         "security": {
           "active": true,
           "held_present": true,
           "n_held": 3,
-          "n_train": 17
+          "n_train": 14
         }
       },
       "held_contexts": [
@@ -157,20 +157,18 @@
       "e1-held-w5"
     ],
     "n_held": 18,
-    "n_train": 69,
+    "n_train": 57,
     "strategy": "world_id_prefix:e1-held- (ADR D7); strata by context C"
   },
   "mcp_bootstrap": {
     "ingest_heal_queue_samples": true,
-    "live_heal_queue_items": 7,
+    "live_heal_queue_items": 0,
     "note": "Empty heal queue was bootstrapped via MCP ingest_heal_queue; closed_loop dry_run trail feeds closed_loop_verify rows.",
-    "run_closed_loop_dry_run": true
+    "run_closed_loop_dry_run": false
   },
-  "measured_at": "2026-08-07T10:12:26Z",
+  "measured_at": "2026-08-07T11:43:18Z",
   "ok": true,
   "out_of_scope": [
-    "WORLD-3403_offline_trainer",
-    "WORLD-3404_daemon_weight_load",
     "WORLD-3405_cal_promote_gate",
     "E5_attending_clinic",
     "edge_pack_context",
@@ -179,9 +177,12 @@
   "phase": 29,
   "promote_ready": false,
   "runtime": {
-    "note": "WORLD-3402 ingest only; calibrated load stays off until 3404/3405",
+    "load_enabled_default": false,
+    "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
+    "load_flag_documented_default_off": true,
+    "note": "WORLD-3402 ingest; runtime weight_source stays fixed by default (WORLD-3404 load path is default-off)",
     "online_calibration": false,
-    "sigma_weights_load_path_present": false,
+    "sigma_weights_load_path_present": true,
     "weight_source": "fixed"
   },
   "schema": {
@@ -195,19 +196,16 @@
     "Label mass meets ADR count floors numerically; fixture/soak bootstrap \u2260 Cal promote evidence (WORLD-3405). Trainer must use held-out + fixed-policy snapshot (ADR D7)."
   ],
   "sources_exercised": {
-    "closed_loop_trail_rows_mapped": 2,
-    "closed_loop_verify_rows_mapped": 5,
+    "closed_loop_trail_rows_mapped": 0,
+    "closed_loop_verify_rows_mapped": 0,
     "fixture_jsonl": true,
     "heal_queue_files": [
-      ".symbotree/heal-queue.json",
       "docs/project-files/13-platopt/PLATOPT-3203-heal-queue-snapshot.json",
       "docs/project-files/13-platopt/PLATOPT-3204-heal-queue-snapshot.json"
     ],
-    "heal_queue_live_empty": false,
-    "heal_queue_live_files": [
-      ".symbotree/heal-queue.json"
-    ],
-    "heal_queue_rows_mapped": 18,
+    "heal_queue_live_empty": true,
+    "heal_queue_live_files": [],
+    "heal_queue_rows_mapped": 11,
     "human_rows_mapped": 0,
     "soak_ci_rows_mapped": 4
   },

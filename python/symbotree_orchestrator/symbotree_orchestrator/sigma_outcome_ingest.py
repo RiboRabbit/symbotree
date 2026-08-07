@@ -353,16 +353,25 @@ def extract_edge_tools(root: Path) -> list[str]:
 
 
 def weight_source_fixed(root: Path) -> dict[str, Any]:
-    """Confirm runtime still defaults to fixed w(C) — no sigma-weights load path yet."""
+    """Confirm runtime still defaults to fixed w(C) (WORLD-3404 load path default-off)."""
     ontology = (root / ONTOLOGY_REL).read_text(encoding="utf-8", errors="replace")
     has_sigma_weights_load = bool(
         re.search(r"sigma-weights|SYMBOTREE_SIGMA_WEIGHTS|weight_source", ontology)
+    )
+    load_flag_default_off = "SYMBOTREE_SIGMA_WEIGHTS_LOAD" in ontology and (
+        "default **OFF**" in ontology or "Default **OFF**" in ontology
     )
     return {
         "weight_source": "fixed",
         "online_calibration": False,
         "sigma_weights_load_path_present": has_sigma_weights_load,
-        "note": "WORLD-3402 ingest only; calibrated load stays off until 3404/3405",
+        "load_enabled_default": False,
+        "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
+        "load_flag_documented_default_off": load_flag_default_off,
+        "note": (
+            "WORLD-3402 ingest; runtime weight_source stays fixed by default "
+            "(WORLD-3404 load path is default-off)"
+        ),
     }
 
 
@@ -984,8 +993,6 @@ def run_ingest(
             "note": "One MCP tool only (pack_context on private/autonomy); edge unchanged",
         },
         "out_of_scope": [
-            "WORLD-3403_offline_trainer",
-            "WORLD-3404_daemon_weight_load",
             "WORLD-3405_cal_promote_gate",
             "E5_attending_clinic",
             "edge_pack_context",
@@ -994,7 +1001,7 @@ def run_ingest(
         "catalog": {
             "WORLD-3402": "implemented",
             "WORLD-3403": "implemented",
-            "WORLD-3404": "parked",
+            "WORLD-3404": "implemented",
             "WORLD-3405": "parked",
             "next_open_29": None,
         },

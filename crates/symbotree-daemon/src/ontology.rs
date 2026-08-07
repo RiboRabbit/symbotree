@@ -1,14 +1,28 @@
 //! WORLD-3304: deterministic locus ontology (κ/Φ/α) + contextual σ(v|C).
+//! WORLD-3404: optional calibrated / override weight load (ADR D5), **default off**.
 //!
-//! No LLM scoring and no online weight learning (E1). Fixed w(C) for
+//! No LLM scoring and no per-pack SGD. Fixed w(C) remains the default for
 //! C ∈ {explore, security, heal, latency}:
 //!
 //! ```text
 //! σ(v|C) = tanh(w(C)ᵀ s(v)) ∈ (−1, 1)
 //! ```
+//!
+//! Runtime resolution (ADR D5):
+//! 1. `SYMBOTREE_SIGMA_WEIGHTS` override path (ops escape)
+//! 2. else `.symbotree/sigma-weights-vN.json` **only if**
+//!    `SYMBOTREE_SIGMA_WEIGHTS_LOAD` is explicitly enabled (default **OFF**)
+//! 3. else frozen 3304 w(C) constants
+//!
+//! Honesty: locus replies stamp `weight_source` =
+//! `fixed | calibrated:<content_hash> | override:<content_hash>`.
 
 use serde_json::{json, Value};
-use std::path::Path;
+use sha2::{Digest, Sha256};
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use symbotree_core::Language;
 
 /// Feature dimension count for s(v).
@@ -16,6 +30,16 @@ pub const FEATURE_DIM: usize = 10;
 
 /// Soft roam/travel bias multiplier: value *= e^{β σ}. Small so eviction ≻ clamp.
 pub const SIGMA_BIAS_BETA: f64 = 0.35;
+
+/// Ops escape: explicit weight artifact path (ADR D5 step 1).
+pub const ENV_SIGMA_WEIGHTS: &str = "SYMBOTREE_SIGMA_WEIGHTS";
+
+/// Explicit calibrated-load enable flag (ADR D5 step 2). Default **OFF**.
+/// Truthy: `1` / `true` / `yes` / `on` (case-insensitive). Unset / other → off.
+pub const ENV_SIGMA_WEIGHTS_LOAD: &str = "SYMBOTREE_SIGMA_WEIGHTS_LOAD";
+
+/// Runtime artifact relative path for version 1 (WORLD-3403 authority).
+pub const SIGMA_WEIGHTS_V1_REL: &str = ".symbotree/sigma-weights-v1.json";
 
 /// Quest / scoring context C.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -25,6 +49,61 @@ pub enum QuestContext {
     Security,
     Heal,
     Latency,
+}
+
+/// Honesty stamp for which w(C) table is active (ADR D5 / D7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WeightSource {
+    Fixed,
+    Calibrated { content_hash: String },
+    Override { content_hash: String },
+}
+
+impl WeightSource {
+    pub fn as_honesty(&self) -> String {
+        match self {
+            Self::Fixed => "fixed".to_string(),
+            Self::Calibrated { content_hash } => format!("calibrated:{content_hash}"),
+            Self::Override { content_hash } => format!("override:{content_hash}"),
+        }
+    }
+
+    pub fn is_fixed(&self) -> bool {
+        matches!(self, Self::Fixed)
+    }
+}
+
+type ContextWeightTable = [[f64; FEATURE_DIM]; 4];
+type LoadedWeights = (ContextWeightTable, String, Option<Value>);
+
+#[derive(Debug, Clone)]
+struct ResolvedWeights {
+    source: WeightSource,
+    /// Present only for calibrated / override; fixed uses [`QuestContext::fixed_weights`].
+    table: Option<ContextWeightTable>,
+    cal_metrics: Option<Value>,
+    fingerprint: String,
+}
+
+impl ResolvedWeights {
+    fn for_context(&self, ctx: QuestContext) -> [f64; FEATURE_DIM] {
+        match &self.table {
+            Some(table) => table[ctx.index()],
+            None => ctx.fixed_weights(),
+        }
+    }
+}
+
+fn weight_cache() -> &'static Mutex<Option<ResolvedWeights>> {
+    static CACHE: Mutex<Option<ResolvedWeights>> = Mutex::new(None);
+    &CACHE
+}
+
+/// Test / rollback helper: drop the process-local weight resolution cache.
+pub fn reset_weight_resolution_cache() {
+    if let Ok(mut guard) = weight_cache().lock() {
+        *guard = None;
+    }
 }
 
 impl QuestContext {
@@ -52,8 +131,17 @@ impl QuestContext {
         }
     }
 
-    /// Fixed w(C) — no online calibration in WORLD-3304.
-    pub fn weights(self) -> [f64; FEATURE_DIM] {
+    fn index(self) -> usize {
+        match self {
+            Self::Explore => 0,
+            Self::Security => 1,
+            Self::Heal => 2,
+            Self::Latency => 3,
+        }
+    }
+
+    /// Frozen WORLD-3304 w(C) constants (always available; E1 never silently mutates these).
+    pub fn fixed_weights(self) -> [f64; FEATURE_DIM] {
         match self {
             // Prefer libs / entry / coverage; downweight secret/risk.
             Self::Explore => [1.2, 0.4, -0.8, 0.1, 0.2, 0.9, -0.6, -1.0, -0.5, 0.15],
@@ -65,6 +153,238 @@ impl QuestContext {
             Self::Latency => [0.3, -0.4, -0.2, -0.1, 1.4, 0.5, -0.3, -0.2, -0.2, -0.9],
         }
     }
+
+    /// ADR D5 resolution: override → calibrated-if-enabled → fixed 3304.
+    pub fn weights(self) -> [f64; FEATURE_DIM] {
+        resolve_weights().for_context(self)
+    }
+}
+
+/// Whether `SYMBOTREE_SIGMA_WEIGHTS_LOAD` is explicitly enabled (default false).
+pub fn sigma_weights_load_enabled() -> bool {
+    match env::var(ENV_SIGMA_WEIGHTS_LOAD) {
+        Ok(raw) => matches!(
+            raw.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        ),
+        Err(_) => false,
+    }
+}
+
+/// Current honesty `weight_source` string (never silent about calibrated load).
+pub fn weight_source_honesty() -> String {
+    resolve_weights().source.as_honesty()
+}
+
+/// Optional cal metrics blob when calibrated/override artifact carried one.
+pub fn weight_cal_metrics() -> Option<Value> {
+    resolve_weights().cal_metrics.clone()
+}
+
+/// Active [`WeightSource`] enum.
+pub fn current_weight_source() -> WeightSource {
+    resolve_weights().source.clone()
+}
+
+fn workspace_root() -> PathBuf {
+    for key in ["SYMBOTREE_AGENT_WORKSPACE", "SYMBOTREE_WORKSPACE"] {
+        if let Ok(raw) = env::var(key) {
+            let trimmed = raw.trim();
+            if !trimmed.is_empty() {
+                return PathBuf::from(trimmed);
+            }
+        }
+    }
+    env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+}
+
+fn default_calibrated_artifact_path() -> PathBuf {
+    workspace_root().join(SIGMA_WEIGHTS_V1_REL)
+}
+
+fn env_fingerprint() -> String {
+    let override_path = env::var(ENV_SIGMA_WEIGHTS).unwrap_or_default();
+    let load = if sigma_weights_load_enabled() {
+        "1"
+    } else {
+        "0"
+    };
+    let art = default_calibrated_artifact_path();
+    let meta = fs::metadata(&art)
+        .ok()
+        .map(|m| {
+            format!(
+                "{}:{}",
+                m.len(),
+                m.modified()
+                    .ok()
+                    .map(|t| format!("{t:?}"))
+                    .unwrap_or_default()
+            )
+        })
+        .unwrap_or_else(|| "missing".into());
+    let ovr_meta = {
+        let p = override_path.trim();
+        if p.is_empty() {
+            "none".into()
+        } else {
+            fs::metadata(p)
+                .ok()
+                .map(|m| {
+                    format!(
+                        "{}:{}:{}",
+                        p,
+                        m.len(),
+                        m.modified()
+                            .ok()
+                            .map(|t| format!("{t:?}"))
+                            .unwrap_or_default()
+                    )
+                })
+                .unwrap_or_else(|| format!("{p}:missing"))
+        }
+    };
+    format!("load={load}|ovr={ovr_meta}|art={meta}")
+}
+
+fn resolve_weights() -> ResolvedWeights {
+    let fp = env_fingerprint();
+    if let Ok(guard) = weight_cache().lock() {
+        if let Some(cached) = guard.as_ref() {
+            if cached.fingerprint == fp {
+                return cached.clone();
+            }
+        }
+    }
+    let resolved = resolve_weights_uncached(fp);
+    if let Ok(mut guard) = weight_cache().lock() {
+        *guard = Some(resolved.clone());
+    }
+    resolved
+}
+
+fn resolve_weights_uncached(fingerprint: String) -> ResolvedWeights {
+    // (a) explicit override path
+    if let Ok(raw) = env::var(ENV_SIGMA_WEIGHTS) {
+        let path = raw.trim();
+        if !path.is_empty() {
+            match load_weight_artifact(Path::new(path)) {
+                Ok((table, hash, metrics)) => {
+                    return ResolvedWeights {
+                        source: WeightSource::Override { content_hash: hash },
+                        table: Some(table),
+                        cal_metrics: metrics,
+                        fingerprint,
+                    };
+                }
+                Err(_reason) => {
+                    // Refuse bad override → immediate fixed (rollback-safe).
+                    return ResolvedWeights {
+                        source: WeightSource::Fixed,
+                        table: None,
+                        cal_metrics: None,
+                        fingerprint,
+                    };
+                }
+            }
+        }
+    }
+
+    // (b) calibrated artifact only when load flag explicitly enabled (default OFF)
+    if sigma_weights_load_enabled() {
+        let path = default_calibrated_artifact_path();
+        match load_weight_artifact(&path) {
+            Ok((table, hash, metrics)) => {
+                return ResolvedWeights {
+                    source: WeightSource::Calibrated { content_hash: hash },
+                    table: Some(table),
+                    cal_metrics: metrics,
+                    fingerprint,
+                };
+            }
+            Err(_reason) => {
+                return ResolvedWeights {
+                    source: WeightSource::Fixed,
+                    table: None,
+                    cal_metrics: None,
+                    fingerprint,
+                };
+            }
+        }
+    }
+
+    // (c) frozen 3304 constants
+    ResolvedWeights {
+        source: WeightSource::Fixed,
+        table: None,
+        cal_metrics: None,
+        fingerprint,
+    }
+}
+
+/// Load + feature-freeze validate a sigma-weights artifact.
+///
+/// Refuses when `feature_dim ≠ 10` or any context key is missing / wrong length.
+fn load_weight_artifact(path: &Path) -> Result<LoadedWeights, String> {
+    let bytes = fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    let v: Value =
+        serde_json::from_slice(&bytes).map_err(|e| format!("json {}: {e}", path.display()))?;
+
+    let feature_dim = v
+        .get("feature_dim")
+        .and_then(|x| x.as_u64())
+        .ok_or_else(|| "missing feature_dim".to_string())? as usize;
+    if feature_dim != FEATURE_DIM {
+        return Err(format!(
+            "feature_dim mismatch: artifact={feature_dim} required={FEATURE_DIM}"
+        ));
+    }
+
+    let weights = v
+        .get("weights")
+        .and_then(|x| x.as_object())
+        .ok_or_else(|| "missing weights object".to_string())?;
+
+    let mut table = [[0.0_f64; FEATURE_DIM]; 4];
+    for ctx in [
+        QuestContext::Explore,
+        QuestContext::Security,
+        QuestContext::Heal,
+        QuestContext::Latency,
+    ] {
+        let key = ctx.as_str();
+        let arr = weights
+            .get(key)
+            .and_then(|x| x.as_array())
+            .ok_or_else(|| format!("missing weights.{key}"))?;
+        if arr.len() != FEATURE_DIM {
+            return Err(format!(
+                "weights.{key} length {} != FEATURE_DIM {FEATURE_DIM}",
+                arr.len()
+            ));
+        }
+        for (i, cell) in arr.iter().enumerate() {
+            table[ctx.index()][i] = cell
+                .as_f64()
+                .ok_or_else(|| format!("weights.{key}[{i}] not a float"))?;
+        }
+    }
+
+    let content_hash = v
+        .get("content_hash")
+        .and_then(|x| x.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| {
+            let mut hasher = Sha256::new();
+            hasher.update(&bytes);
+            hex::encode(hasher.finalize())
+        });
+
+    let cal_metrics = v.get("cal_metrics").cloned().filter(|m| !m.is_null());
+
+    Ok((table, content_hash, cal_metrics))
 }
 
 /// Deterministic locus kind κ from Tree-sitter language + path/crate priors.
@@ -376,7 +696,8 @@ pub fn locus_honesty_fields(onto: &LocusOntology, ctx: QuestContext) -> Value {
     if onto.kind == LocusKind::SecretBearing || onto.refused_verbs.contains(&"raw_pack") {
         hints.push("secret-masked → no raw pack".into());
     }
-    json!({
+    let resolved = resolve_weights();
+    let mut honesty = json!({
         "kind": onto.kind.as_str(),
         "properties": onto.properties,
         "affordances": onto.affordances,
@@ -385,7 +706,17 @@ pub fn locus_honesty_fields(onto: &LocusOntology, ctx: QuestContext) -> Value {
         "score_axes": onto.score_axes,
         "context": ctx.as_str(),
         "confidence": onto.confidence,
-    })
+        "weight_source": resolved.source.as_honesty(),
+    });
+    // Optional cal_metrics only when calibrated/override (never on fixed).
+    if !resolved.source.is_fixed() {
+        if let Some(metrics) = &resolved.cal_metrics {
+            if let Some(obj) = honesty.as_object_mut() {
+                obj.insert("cal_metrics".into(), metrics.clone());
+            }
+        }
+    }
+    honesty
 }
 
 /// Merge honesty fields into an existing locus JSON object.
@@ -434,74 +765,268 @@ pub fn continent_mean_sigma(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+    use tempfile::tempdir;
+
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    fn with_clean_env<R>(f: impl FnOnce() -> R) -> R {
+        let _g = ENV_LOCK.lock().unwrap();
+        env::remove_var(ENV_SIGMA_WEIGHTS);
+        env::remove_var(ENV_SIGMA_WEIGHTS_LOAD);
+        reset_weight_resolution_cache();
+        let out = f();
+        env::remove_var(ENV_SIGMA_WEIGHTS);
+        env::remove_var(ENV_SIGMA_WEIGHTS_LOAD);
+        reset_weight_resolution_cache();
+        out
+    }
+
+    fn write_artifact(dir: &Path, feature_dim: usize, hash: &str) -> PathBuf {
+        let path = dir.join("sigma-weights-v1.json");
+        let body = json!({
+            "schema": "symbotree-sigma-weights-v1",
+            "feature_dim": feature_dim,
+            "content_hash": hash,
+            "weights": {
+                "explore": QuestContext::Explore.fixed_weights().to_vec(),
+                "security": QuestContext::Security.fixed_weights().to_vec(),
+                "heal": QuestContext::Heal.fixed_weights().to_vec(),
+                "latency": QuestContext::Latency.fixed_weights().to_vec(),
+            },
+            "cal_metrics": { "held_cal": 0.5, "note": "fixture" },
+        });
+        fs::write(&path, serde_json::to_vec_pretty(&body).unwrap()).unwrap();
+        path
+    }
 
     #[test]
     fn sigma_explore_vs_security_can_flip_sign_on_secret_fixture() {
-        // Fixture: secret-bearing / mask path — security ↑, explore ↓ (sign flip).
-        let path = "crates/symbotree-cache/src/secret_masking.rs";
-        let features = feature_vector(path, "symbotree-cache", 120, true);
-        let explore = sigma(&features, QuestContext::Explore);
-        let security = sigma(&features, QuestContext::Security);
-        assert!(
-            explore < 0.0,
-            "explore σ should be negative on secret fixture, got {explore}"
-        );
-        assert!(
-            security > 0.0,
-            "security σ should be positive on secret fixture, got {security}"
-        );
-        assert_ne!(explore.signum(), security.signum());
+        with_clean_env(|| {
+            // Default-fixed: secret-bearing / mask path — security ↑, explore ↓.
+            let path = "crates/symbotree-cache/src/secret_masking.rs";
+            let features = feature_vector(path, "symbotree-cache", 120, true);
+            let explore = sigma(&features, QuestContext::Explore);
+            let security = sigma(&features, QuestContext::Security);
+            assert!(
+                explore < 0.0,
+                "explore σ should be negative on secret fixture, got {explore}"
+            );
+            assert!(
+                security > 0.0,
+                "security σ should be positive on secret fixture, got {security}"
+            );
+            assert_ne!(explore.signum(), security.signum());
+            assert_eq!(weight_source_honesty(), "fixed");
+            assert!(!sigma_weights_load_enabled());
+        });
     }
 
     #[test]
     fn sigma_explore_positive_on_lib_fixture() {
-        let path = "crates/symbotree-stream/src/lib.rs";
-        let features = feature_vector(path, "symbotree-stream", 80, false);
-        let explore = sigma(&features, QuestContext::Explore);
-        assert!(
-            explore > 0.0,
-            "explore σ should be positive on lib hub, got {explore}"
-        );
+        with_clean_env(|| {
+            let path = "crates/symbotree-stream/src/lib.rs";
+            let features = feature_vector(path, "symbotree-stream", 80, false);
+            let explore = sigma(&features, QuestContext::Explore);
+            assert!(
+                explore > 0.0,
+                "explore σ should be positive on lib hub, got {explore}"
+            );
+        });
     }
 
     #[test]
     fn affordance_gate_refuses_raw_pack_on_secret_masked() {
-        let (allowed, refused) = affordances(LocusKind::SecretBearing, true);
-        assert!(allowed.contains(&"pack"));
-        assert!(refused.contains(&"raw_pack"));
-        assert!(!allowed.contains(&"edit") || refused.contains(&"edit"));
-        let onto = score_locus(
-            "samples/secrets/api_key.rs",
-            "samples",
-            40,
-            true,
-            QuestContext::Security,
-        );
-        assert_eq!(onto.kind, LocusKind::SecretBearing);
-        assert!(onto.refused_verbs.contains(&"raw_pack"));
-        let honesty = locus_honesty_fields(&onto, QuestContext::Security);
-        let hints = honesty["affordance_hints"].as_array().unwrap();
-        assert!(hints.iter().any(|h| h.as_str().unwrap().contains("raw")));
+        with_clean_env(|| {
+            let (allowed, refused) = affordances(LocusKind::SecretBearing, true);
+            assert!(allowed.contains(&"pack"));
+            assert!(refused.contains(&"raw_pack"));
+            assert!(!allowed.contains(&"edit") || refused.contains(&"edit"));
+            let onto = score_locus(
+                "samples/secrets/api_key.rs",
+                "samples",
+                40,
+                true,
+                QuestContext::Security,
+            );
+            assert_eq!(onto.kind, LocusKind::SecretBearing);
+            assert!(onto.refused_verbs.contains(&"raw_pack"));
+            let honesty = locus_honesty_fields(&onto, QuestContext::Security);
+            let hints = honesty["affordance_hints"].as_array().unwrap();
+            assert!(hints.iter().any(|h| h.as_str().unwrap().contains("raw")));
+            assert_eq!(honesty["weight_source"], "fixed");
+            assert!(honesty.get("cal_metrics").is_none());
+        });
     }
 
     #[test]
     fn no_llm_baseline_is_deterministic() {
-        let a = score_locus(
-            "crates/symbotree-daemon/src/world.rs",
-            "symbotree-daemon",
-            200,
-            false,
+        with_clean_env(|| {
+            let a = score_locus(
+                "crates/symbotree-daemon/src/world.rs",
+                "symbotree-daemon",
+                200,
+                false,
+                QuestContext::Explore,
+            );
+            let b = score_locus(
+                "crates/symbotree-daemon/src/world.rs",
+                "symbotree-daemon",
+                200,
+                false,
+                QuestContext::Explore,
+            );
+            assert_eq!(a.score, b.score);
+            assert_eq!(a.kind, b.kind);
+            assert_eq!(a.confidence, b.confidence);
+        });
+    }
+
+    #[test]
+    fn default_weight_source_is_fixed_even_if_artifact_present() {
+        with_clean_env(|| {
+            let dir = tempdir().unwrap();
+            let art = write_artifact(dir.path(), FEATURE_DIM, "abc123");
+            // Point workspace at temp so default calibrated path can exist,
+            // but leave LOAD unset → must stay fixed.
+            env::set_var("SYMBOTREE_AGENT_WORKSPACE", dir.path());
+            // Place artifact where resolver looks.
+            let dest_dir = dir.path().join(".symbotree");
+            fs::create_dir_all(&dest_dir).unwrap();
+            fs::copy(&art, dest_dir.join("sigma-weights-v1.json")).unwrap();
+            reset_weight_resolution_cache();
+            assert!(!sigma_weights_load_enabled());
+            assert_eq!(weight_source_honesty(), "fixed");
+            assert_eq!(
+                QuestContext::Explore.weights(),
+                QuestContext::Explore.fixed_weights()
+            );
+            env::remove_var("SYMBOTREE_AGENT_WORKSPACE");
+        });
+    }
+
+    #[test]
+    fn calibrated_load_requires_explicit_flag_and_stamps_hash() {
+        with_clean_env(|| {
+            let dir = tempdir().unwrap();
+            let dest_dir = dir.path().join(".symbotree");
+            fs::create_dir_all(&dest_dir).unwrap();
+            let art = dest_dir.join("sigma-weights-v1.json");
+            let body = json!({
+                "schema": "symbotree-sigma-weights-v1",
+                "feature_dim": FEATURE_DIM,
+                "content_hash": "deadbeefcal",
+                "weights": {
+                    "explore": QuestContext::Explore.fixed_weights().to_vec(),
+                    "security": QuestContext::Security.fixed_weights().to_vec(),
+                    "heal": QuestContext::Heal.fixed_weights().to_vec(),
+                    "latency": QuestContext::Latency.fixed_weights().to_vec(),
+                },
+                "cal_metrics": { "held_cal": 0.42 },
+            });
+            fs::write(&art, serde_json::to_vec_pretty(&body).unwrap()).unwrap();
+            env::set_var("SYMBOTREE_AGENT_WORKSPACE", dir.path());
+            env::set_var(ENV_SIGMA_WEIGHTS_LOAD, "1");
+            reset_weight_resolution_cache();
+            assert!(sigma_weights_load_enabled());
+            assert_eq!(weight_source_honesty(), "calibrated:deadbeefcal");
+            let onto = score_locus(
+                "crates/symbotree-stream/src/lib.rs",
+                "symbotree-stream",
+                80,
+                false,
+                QuestContext::Explore,
+            );
+            let honesty = locus_honesty_fields(&onto, QuestContext::Explore);
+            assert_eq!(honesty["weight_source"], "calibrated:deadbeefcal");
+            assert_eq!(honesty["cal_metrics"]["held_cal"], 0.42);
+            // Rollback: unset flag → immediate fixed
+            env::remove_var(ENV_SIGMA_WEIGHTS_LOAD);
+            reset_weight_resolution_cache();
+            assert_eq!(weight_source_honesty(), "fixed");
+            env::remove_var("SYMBOTREE_AGENT_WORKSPACE");
+        });
+    }
+
+    #[test]
+    fn override_path_beats_calibrated_and_stamps_override_hash() {
+        with_clean_env(|| {
+            let dir = tempdir().unwrap();
+            let ovr = write_artifact(dir.path(), FEATURE_DIM, "overridehash99");
+            env::set_var(ENV_SIGMA_WEIGHTS, &ovr);
+            env::set_var(ENV_SIGMA_WEIGHTS_LOAD, "1"); // would calibrate, but override wins
+            reset_weight_resolution_cache();
+            assert_eq!(weight_source_honesty(), "override:overridehash99");
+            let onto = score_locus(
+                "crates/symbotree-stream/src/lib.rs",
+                "symbotree-stream",
+                40,
+                false,
+                QuestContext::Heal,
+            );
+            let honesty = locus_honesty_fields(&onto, QuestContext::Heal);
+            assert_eq!(honesty["weight_source"], "override:overridehash99");
+            assert!(honesty.get("cal_metrics").is_some());
+        });
+    }
+
+    #[test]
+    fn refuse_load_on_feature_dim_mismatch_falls_back_to_fixed() {
+        with_clean_env(|| {
+            let dir = tempdir().unwrap();
+            let bad = dir.path().join("bad.json");
+            let body = json!({
+                "feature_dim": 9,
+                "content_hash": "bad",
+                "weights": {
+                    "explore": vec![0.0_f64; 9],
+                    "security": vec![0.0_f64; 9],
+                    "heal": vec![0.0_f64; 9],
+                    "latency": vec![0.0_f64; 9],
+                }
+            });
+            fs::write(&bad, serde_json::to_vec(&body).unwrap()).unwrap();
+            env::set_var(ENV_SIGMA_WEIGHTS, &bad);
+            reset_weight_resolution_cache();
+            assert_eq!(weight_source_honesty(), "fixed");
+            assert_eq!(
+                QuestContext::Security.weights(),
+                QuestContext::Security.fixed_weights()
+            );
+        });
+    }
+
+    #[test]
+    fn refuse_load_on_missing_context_keys() {
+        with_clean_env(|| {
+            let dir = tempdir().unwrap();
+            let bad = dir.path().join("bad.json");
+            let body = json!({
+                "feature_dim": FEATURE_DIM,
+                "content_hash": "missingctx",
+                "weights": {
+                    "explore": QuestContext::Explore.fixed_weights().to_vec(),
+                    "security": QuestContext::Security.fixed_weights().to_vec(),
+                    // heal + latency missing
+                }
+            });
+            fs::write(&bad, serde_json::to_vec(&body).unwrap()).unwrap();
+            env::set_var(ENV_SIGMA_WEIGHTS, &bad);
+            reset_weight_resolution_cache();
+            assert_eq!(weight_source_honesty(), "fixed");
+        });
+    }
+
+    #[test]
+    fn feature_dim_freeze_constant_is_ten() {
+        assert_eq!(FEATURE_DIM, 10);
+        for ctx in [
             QuestContext::Explore,
-        );
-        let b = score_locus(
-            "crates/symbotree-daemon/src/world.rs",
-            "symbotree-daemon",
-            200,
-            false,
-            QuestContext::Explore,
-        );
-        assert_eq!(a.score, b.score);
-        assert_eq!(a.kind, b.kind);
-        assert_eq!(a.confidence, b.confidence);
+            QuestContext::Security,
+            QuestContext::Heal,
+            QuestContext::Latency,
+        ] {
+            assert_eq!(ctx.fixed_weights().len(), FEATURE_DIM);
+        }
     }
 }

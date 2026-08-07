@@ -5126,16 +5126,27 @@ phases:
         title: Daemon weight load path + honesty fields + feature freeze tests
         epic: WORLD-3400
         priority: 148
-        status: parked
+        status: implemented
         paths:
           [
             crates/symbotree-daemon/src/ontology.rs,
             crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
+            docs/project-files/14-world/WORLD-3404-load-path-evidence.json,
+            docs/project-files/14-world/WORLD-3400-e1-calibrated-intuition.md,
+            docs/project-files/14-world/WORLD-3400-agent-prompt-pack.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/sigma_weight_load.py,
+            python/symbotree_orchestrator/tests/test_sigma_weight_load.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          PARKED until Implement E1 ask. QuestContext::weights resolution
-          override → calibrated → fixed 3304; stamp weight_source on locus
-          honesty; default fixed until 3405 gate. Feature layout freeze tests.
+          Implemented WORLD-3404 after explicit unpark ask. QuestContext::weights
+          resolves override (SYMBOTREE_SIGMA_WEIGHTS) → calibrated-if-enabled
+          (SYMBOTREE_SIGMA_WEIGHTS_LOAD, default OFF) → frozen 3304 w(C). Locus
+          honesty stamps weight_source=fixed|calibrated:<hash>|override:<hash>;
+          optional cal_metrics only when calibrated. Feature-dim freeze refuses
+          bad artifacts. promote_ready remains false; edge byte-stable; no 3405/E5.
+          3403 content_hash authority unchanged.
         depends_on: [WORLD-3403]
       - id: WORLD-3405
         title: Cal(σ) KPI gate + evidence; close Phase 29 (not E5)
@@ -5148,7 +5159,8 @@ phases:
             agents/tickets.yaml,
           ]
         notes: >
-          PARKED until Implement E1 ask. Evidence JSON + Cal floors vs frozen
-          w(C) + land/travel floors + edge byte-stable + next_open(29) None.
-          Does not open E5 attending clinic.
+          PARKED until WORLD-3404 DoD green + explicit unpark ask. Evidence JSON
+          + Cal floors vs frozen w(C) + land/travel floors + edge byte-stable +
+          next_open(29) None. Does not open E5 attending clinic. Fixture-heavy
+          3403 alone is not Cal promote evidence.
         depends_on: [WORLD-3404]
