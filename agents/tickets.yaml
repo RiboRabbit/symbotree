@@ -5040,8 +5040,8 @@ phases:
       labeled outcomes, offline ridge/logistic fit, versioned weight artifacts,
       Cal(σ) gate vs frozen baseline, honesty weight_source — without silent
       drift, without a new MCP tool, without edge pack_context, and without
-      E5 attending clinic. Charter (3401) lands first; 3402–3405 stay parked
-      until an explicit "Implement E1 / open Phase 29" product ask.
+      E5 attending clinic. Charter (3401) landed; 3402 ingest implemented after Implement E1 ask;
+      3403–3405 stay parked until their own unpark asks. No E5.
     tickets:
       - id: WORLD-3401
         title: ADR — E1 outcome schema, Cal(σ) floors, drift/rollback
@@ -5073,17 +5073,29 @@ phases:
         title: Outcome ingest from heal/closed-loop/soak + session paths
         epic: WORLD-3400
         priority: 146
-        status: parked
+        status: implemented
         paths:
           [
             docs/project-files/14-world/WORLD-3401-e1-calibration-adr.md,
+            docs/project-files/14-world/WORLD-3402-ingest-report.json,
+            docs/project-files/14-world/fixtures/sigma-outcomes/outcome.schema.json,
+            docs/project-files/14-world/fixtures/sigma-outcomes/seed-charter.jsonl,
+            docs/project-files/14-world/fixtures/sigma-outcomes/bootstrap-corpus.jsonl,
+            python/symbotree_orchestrator/symbotree_orchestrator/sigma_outcome_ingest.py,
+            python/symbotree_orchestrator/tests/test_sigma_outcome_ingest.py,
+            scripts/sigma_outcome_ingest.py,
             .symbotree/sigma-outcomes/,
+            agents/tickets.yaml,
           ]
         notes: >
-          PARKED until product ask "Implement E1 / open Phase 29". Ingest
-          durable outcome rows into .symbotree/sigma-outcomes/ from heal queue,
-          closed-loop verify, soak CI, and human labels. No trainer, no weight
-          load, no edge widen.
+          Implemented WORLD-3402 outcome ingest after explicit Implement E1 /
+          open Phase 29 ask. Durable rows under .symbotree/sigma-outcomes/ from
+          fixture seed + bootstrap corpus, heal_queue snapshots (dry_run ok),
+          soak CI samples, closed_loop/clinic trails, optional human JSONL;
+          schema failures=0; holdout by e1-held-* world_id; ingest report
+          emitted. Runtime weight_source remains fixed; no sigma-weights load;
+          edge allowlist byte-stable; 3403-3405 stay parked. Fixture mass may
+          meet count floors but is not Cal promote evidence.
         depends_on: [WORLD-3401]
       - id: WORLD-3403
         title: Offline trainer → versioned sigma-weights artifact

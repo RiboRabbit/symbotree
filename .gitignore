@@ -8,6 +8,8 @@
 !.symbotree/platopt-policy.json
 !.symbotree/sigma-outcomes/
 !.symbotree/sigma-outcomes/README.md
+.symbotree/sigma-outcomes/*
+!.symbotree/sigma-outcomes/README.md
 build/
 dist/
 artifacts/
