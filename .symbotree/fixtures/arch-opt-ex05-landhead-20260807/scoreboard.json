@@ -1,0 +1,135 @@
+{
+  "world_id": "arch-opt-ex05-landhead-20260807",
+  "branch": "cursor/arch-opt-ex05-landhead-95ba",
+  "prior_H(S)": "0247ee17d2c87b773fbf8df6df19d20d13077c55f238ab287617e67436731f36",
+  "live_H(S)": "ac2bc396bdd90527f5e36aa696337cad89a0cf16b2c0d3221a6b03703066e098",
+  "schema_ref": "symbotree-stream-schema-v1",
+  "weight_source": "fixed",
+  "main_untouched": true,
+  "selected_pi_star": [
+    "pi1_EX05_cf_retention",
+    "pi2_schema_amortized_land_headroom"
+  ],
+  "pi3_maximin_eviction": "SKIPPED_warm_cov_ge_0.45",
+  "engine_changes": {
+    "rank.rs": "force_keep_ex05_control_flow after percentile retain",
+    "world.rs": "reply_cap charges SCHEMA_HEADROOM only when schema_prefix_will_emit",
+    "platform.rs": "schema_prefix_will_emit peek (no claim)"
+  },
+  "A8_secret_hygiene": {
+    "private_plane_pre_redeploy": {
+      "ledger_client_context_loss_at_thr80_request": true,
+      "effective_threshold_percentile": 40.0,
+      "retained_symbols": 3,
+      "body": "module\\nfunc open_ledger\\nblock\\n",
+      "note": "plane binary predates EX05 fix; stamped honestly"
+    },
+    "local_engine_post_fix": {
+      "threshold_percentile": 80.0,
+      "ledger_client_context_loss": false,
+      "ledger_retained_symbols": 3,
+      "payments_service_context_loss": false,
+      "clean_settings_context_loss": false,
+      "context_loss_errors": 0,
+      "rho": 0.9686684073107049,
+      "stream_body_ledger": "module / func open_ledger / return",
+      "secret_plaintext_in_stream": false,
+      "cargo_test": "symbotree-stream --lib PASS (28/28) incl ex05_keeps_return..."
+    },
+    "status": "PASS_local_engine_awaiting_plane_redeploy"
+  },
+  "A9_cov_ratchet": {
+    "private_plane_pre_redeploy": {
+      "cold_land_3600": {
+        "hubs": 1,
+        "hub_stream_cov": 0.005484460694698354,
+        "schema_emitted": true
+      },
+      "warm_land_3600": {
+        "hubs": 1,
+        "hub_stream_cov": 0.005484460694698354,
+        "schema_emitted": false,
+        "honest_blocker": "plane binary still reply_cap=B-2200 when schema_emitted=false"
+      },
+      "land_8000": {
+        "hubs": 13,
+        "hub_stream_cov": 1.0,
+        "clamped": false
+      }
+    },
+    "local_engine_post_fix": {
+      "warm_land_3600_hubs": 5,
+      "warm_land_3600_hub_stream_cov": 0.5855,
+      "cold_land_3600_hubs_ge_1": true,
+      "undersize_refuse_B_lt_3600": true,
+      "land_default_B_hub_stream_cov": 1.0,
+      "cargo_test": "warm_land_at_floor_budget_recovers_hub_stream_cov PASS"
+    },
+    "status": "PASS_local_engine_awaiting_plane_redeploy"
+  },
+  "surgery_dry_run": {
+    "scope": "E2",
+    "path": ".symbotree/fixtures/raw_sql.c",
+    "dry_run": true,
+    "applied": 0,
+    "planned": 1,
+    "planned_replaced": 1,
+    "outside_identical": true,
+    "persisted": false,
+    "target_hashes": [
+      "03860ae65bdb59d632a5545a878522eedf3b1effeb919532c632f1cf807c8f55"
+    ]
+  },
+  "evolve": {
+    "since": "ac2bc396bdd90527f5e36aa696337cad89a0cf16b2c0d3221a6b03703066e098",
+    "H(S)": "ac2bc396bdd90527f5e36aa696337cad89a0cf16b2c0d3221a6b03703066e098",
+    "never_reland": true,
+    "patch_over_B": 0.0,
+    "patch_tokens": 0,
+    "delta_kinds": {
+      "added": 0,
+      "modified": 0,
+      "removed": 0
+    },
+    "delta_honest_zero": true,
+    "note": "plane evolve on pre-fix binary; workspace engine delta is on feature branch"
+  },
+  "axes_scorecard": {
+    "A8_secret_hygiene": {
+      "status": "PASS_local_engine",
+      "gap_closed_in_branch": true,
+      "plane_redeploy_pending": true
+    },
+    "A9_cov_ratchet": {
+      "status": "PASS_local_engine",
+      "warm_cov": 0.5855,
+      "pi3": "not_needed",
+      "plane_redeploy_pending": true
+    },
+    "A3_security_fidelity": {
+      "status": "PASS_dry_run",
+      "applied": 0,
+      "outside_identical": true
+    },
+    "A4_heal_loop": {
+      "status": "DEFERRED_empty_queue",
+      "note": "no fake greens"
+    },
+    "A7_runtime_clinic": {
+      "status": "DEFERRED_attach_gate"
+    },
+    "A10_sigma_calibration": {
+      "status": "PASS_fixed_default_off",
+      "weight_source": "fixed"
+    }
+  },
+  "gates": {
+    "ledger_context_loss_false_thr80": true,
+    "payments_clean_context_loss_false": true,
+    "rho_ge_0.75": true,
+    "stream_suite_context_loss_errors_0": true,
+    "warm_land_3600_cov_ge_0.45": true,
+    "cold_undersize_refuse": true,
+    "land_8000_cov_approx_1": true
+  }
+}

@@ -823,59 +823,110 @@ fn is_control_flow_op(op: IntentOp) -> bool {
     )
 }
 
-/// STREAM EX05 — after percentile retain, if control-flow was totally lost
-/// while a `Func` survived, force-keep CF markers (`Return|If|Else|Loop|Match|Try`)
-/// that sit under a retained `Func`.
+/// STREAM EX05 — after percentile retain, restore Func/CF structure when
+/// thresholding would trip `detect_context_loss`:
+/// 1. If every `Func` was dropped but CF descendants exist, restore those Funcs.
+/// 2. If every CF marker was dropped under a retained Func, restore that CF.
 ///
 /// Depth nesting in document order is the ancestor relation (STREAM-301 walk).
-/// Gated on total CF loss so structure-rich streams that already kept some CF
-/// are unchanged (STREAM-304 prompt-cache util stays ≥90%), while structure-poor
-/// / masked files (e.g. `ledger_client.py`) stop reporting false `context_loss`.
+/// Gated on loss probes so structure-rich streams stay unchanged (STREAM-304
+/// prompt-cache util ≥90%), while structure-poor / masked files (e.g.
+/// `ledger_client.py`) clear `context_loss` at thr=80 without waiting on the
+/// CTXPACK-1904 escalate ladder.
 fn force_keep_ex05_control_flow(ranked: &mut Vec<RankedSymbol>, pre_retain: &[RankedSymbol]) {
     let has_cf = ranked.iter().any(|s| is_control_flow_op(s.symbol.op));
-    if has_cf {
-        return;
-    }
-    let retained: HashSet<u64> = ranked.iter().map(|s| s.symbol.node_id).collect();
-    let retained_funcs: HashSet<u64> = ranked
-        .iter()
-        .filter(|s| s.symbol.op == IntentOp::Func)
-        .map(|s| s.symbol.node_id)
-        .collect();
-    if retained_funcs.is_empty() {
+    let has_func = ranked.iter().any(|s| s.symbol.op == IntentOp::Func);
+    let pre_had_cf = pre_retain.iter().any(|s| is_control_flow_op(s.symbol.op));
+    let pre_had_func = pre_retain.iter().any(|s| s.symbol.op == IntentOp::Func);
+    if (!pre_had_cf || has_cf) && (!pre_had_func || has_func) {
         return;
     }
 
-    let mut func_stack: Vec<(u32, u64)> = Vec::new();
-    let mut to_add: Vec<RankedSymbol> = Vec::new();
-    for sym in pre_retain {
-        while func_stack
-            .last()
-            .is_some_and(|(d, _)| *d >= sym.symbol.depth)
-        {
-            func_stack.pop();
-        }
-        if sym.symbol.op == IntentOp::Func {
-            func_stack.push((sym.symbol.depth, sym.symbol.node_id));
-        }
-        if retained.contains(&sym.symbol.node_id) || !is_control_flow_op(sym.symbol.op) {
-            continue;
-        }
-        if func_stack
-            .iter()
-            .any(|(_, id)| retained_funcs.contains(id))
-        {
-            to_add.push(sym.clone());
-        }
-    }
-    if to_add.is_empty() {
-        return;
-    }
+    let mut retained: HashSet<u64> = ranked.iter().map(|s| s.symbol.node_id).collect();
     let order: HashMap<u64, usize> = pre_retain
         .iter()
         .enumerate()
         .map(|(i, s)| (s.symbol.node_id, i))
         .collect();
+
+    // Funcs that own at least one CF descendant (document-order depth stack).
+    let mut funcs_with_cf: HashSet<u64> = HashSet::new();
+    {
+        let mut func_stack: Vec<(u32, u64)> = Vec::new();
+        for sym in pre_retain {
+            while func_stack
+                .last()
+                .is_some_and(|(d, _)| *d >= sym.symbol.depth)
+            {
+                func_stack.pop();
+            }
+            if sym.symbol.op == IntentOp::Func {
+                func_stack.push((sym.symbol.depth, sym.symbol.node_id));
+            }
+            if is_control_flow_op(sym.symbol.op) {
+                for (_, id) in &func_stack {
+                    funcs_with_cf.insert(*id);
+                }
+            }
+        }
+    }
+
+    let mut to_add: Vec<RankedSymbol> = Vec::new();
+
+    // Restore Funcs that own CF when Func mass was wiped (CF alone can't land).
+    if pre_had_func && !has_func {
+        for sym in pre_retain {
+            if retained.contains(&sym.symbol.node_id) {
+                continue;
+            }
+            if sym.symbol.op == IntentOp::Func && funcs_with_cf.contains(&sym.symbol.node_id) {
+                to_add.push(sym.clone());
+                retained.insert(sym.symbol.node_id);
+            }
+        }
+    }
+
+    let retained_funcs: HashSet<u64> = ranked
+        .iter()
+        .filter(|s| s.symbol.op == IntentOp::Func)
+        .map(|s| s.symbol.node_id)
+        .chain(
+            to_add
+                .iter()
+                .filter(|s| s.symbol.op == IntentOp::Func)
+                .map(|s| s.symbol.node_id),
+        )
+        .collect();
+
+    // Restore CF under retained (or just-restored) Funcs when CF was wiped.
+    if pre_had_cf && !has_cf && !retained_funcs.is_empty() {
+        let mut func_stack: Vec<(u32, u64)> = Vec::new();
+        for sym in pre_retain {
+            while func_stack
+                .last()
+                .is_some_and(|(d, _)| *d >= sym.symbol.depth)
+            {
+                func_stack.pop();
+            }
+            if sym.symbol.op == IntentOp::Func {
+                func_stack.push((sym.symbol.depth, sym.symbol.node_id));
+            }
+            if retained.contains(&sym.symbol.node_id) || !is_control_flow_op(sym.symbol.op) {
+                continue;
+            }
+            if func_stack
+                .iter()
+                .any(|(_, id)| retained_funcs.contains(id))
+            {
+                to_add.push(sym.clone());
+                retained.insert(sym.symbol.node_id);
+            }
+        }
+    }
+
+    if to_add.is_empty() {
+        return;
+    }
     ranked.extend(to_add);
     ranked.sort_by_key(|s| order.get(&s.symbol.node_id).copied().unwrap_or(usize::MAX));
 }
@@ -1188,11 +1239,9 @@ int main() {
         assert!(thresholded.symbols.len() < thresholded.pre_threshold_count);
     }
 
-    /// STREAM EX05: CF under a retained Func must survive percentile retain.
-    /// Repro uses `samples/secrets/ledger_client.py`. At thr=80 the stream is
-    /// too sparse for Func to survive; live `pack_context` escalates to 40,
-    /// where Func is retained and Return must be force-kept (EX05) so
-    /// `detect_context_loss` clears.
+    /// STREAM EX05: Func+CF under a retained Func must survive when percentile
+    /// would trip context_loss. Repro: `samples/secrets/ledger_client.py` at
+    /// thr=80 (Func+Return would otherwise vanish; only Module survives).
     #[test]
     fn ex05_keeps_return_under_retained_func_on_ledger_shaped_stream() {
         use crate::benchmark::detect_context_loss;
@@ -1209,55 +1258,62 @@ int main() {
         let mut cache = AstCache::open_in_memory().unwrap();
         cache.upsert_parse(&parsed).unwrap();
 
-        let ranked40 = serialize_ranked_cached(
-            &cache,
-            path_str,
-            Some(&source),
-            StreamOptions::default(),
-            RankOptions {
-                threshold_percentile: Some(40.0),
-                ..RankOptions::default()
-            },
-        )
-        .unwrap();
+        for pct in [80.0_f64, 40.0_f64] {
+            let ranked = serialize_ranked_cached(
+                &cache,
+                path_str,
+                Some(&source),
+                StreamOptions::default(),
+                RankOptions {
+                    threshold_percentile: Some(pct),
+                    ..RankOptions::default()
+                },
+            )
+            .unwrap();
 
-        assert!(
-            ranked40.pre_threshold_count >= MIN_THRESHOLD_PRE_SYMBOLS,
-            "repro needs percentile applied, got pre={}",
-            ranked40.pre_threshold_count
-        );
-        assert!(ranked40.pre_had_func, "open_ledger must pre-have Func");
-        assert!(
-            ranked40.pre_had_control_flow,
-            "open_ledger must pre-have Return CF"
-        );
-        assert!(
-            ranked40
-                .symbols
-                .iter()
-                .any(|s| s.symbol.op == IntentOp::Func),
-            "Func must be retained at thr=40"
-        );
-        assert!(
-            ranked40
-                .symbols
-                .iter()
-                .any(|s| s.symbol.op == IntentOp::Return),
-            "EX05: Return under retained Func must survive; ops={:?}",
-            ranked40
-                .symbols
-                .iter()
-                .map(|s| format!("{:?}", s.symbol.op))
-                .collect::<Vec<_>>()
-        );
-        assert!(
-            !detect_context_loss(
-                &ranked40,
-                ranked40.pre_had_control_flow,
-                ranked40.pre_had_func
-            ),
-            "EX05 retain must clear context_loss"
-        );
+            assert!(
+                ranked.pre_threshold_count >= MIN_THRESHOLD_PRE_SYMBOLS,
+                "repro needs percentile applied @ {pct}, got pre={}",
+                ranked.pre_threshold_count
+            );
+            assert!(ranked.pre_had_func, "open_ledger must pre-have Func @{pct}");
+            assert!(
+                ranked.pre_had_control_flow,
+                "open_ledger must pre-have Return CF @{pct}"
+            );
+            assert!(
+                ranked
+                    .symbols
+                    .iter()
+                    .any(|s| s.symbol.op == IntentOp::Func),
+                "EX05: Func must be retained @ {pct}; ops={:?}",
+                ranked
+                    .symbols
+                    .iter()
+                    .map(|s| format!("{:?}", s.symbol.op))
+                    .collect::<Vec<_>>()
+            );
+            assert!(
+                ranked
+                    .symbols
+                    .iter()
+                    .any(|s| s.symbol.op == IntentOp::Return),
+                "EX05: Return under Func must survive @ {pct}; ops={:?}",
+                ranked
+                    .symbols
+                    .iter()
+                    .map(|s| format!("{:?}", s.symbol.op))
+                    .collect::<Vec<_>>()
+            );
+            assert!(
+                !detect_context_loss(
+                    &ranked,
+                    ranked.pre_had_control_flow,
+                    ranked.pre_had_func
+                ),
+                "EX05 retain must clear context_loss @ {pct}"
+            );
+        }
     }
 
     /// CTXPACK-2101: pre-threshold probes are recorded before retain, and false
