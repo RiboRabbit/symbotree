@@ -37,17 +37,21 @@ docs/project-files/06-cloud-hosted/CLOUD-1605-cursor-https-pack.md):
   export SYMBOTREE_WORKSPACE_SESSION=agent-$(uuidgen)
   python3 scripts/cursor_remote_mcp.py --url http://127.0.0.1:8741
 
-Cursor mcp.json snippet (Cloud Run):
+Cursor mcp.json snippet (private plane / Cloud Run + CLOUD-1609 session):
 
   {
     "mcpServers": {
-      "symbotree-cloud-run": {
+      "symbotree-private-plane": {
         "command": "python3",
         "args": [
           "/path/to/symbotree/scripts/cursor_remote_mcp.py",
-          "--url", "https://<cloud-run-url>"
+          "--url", "${env:SYMBOTREE_PRIVATE_PLANE_URL}"
         ],
-        "env": { "SYMBOTREE_RPC_TOKEN": "<token>" }
+        "env": {
+          "SYMBOTREE_RPC_TOKEN": "${env:SYMBOTREE_RPC_TOKEN}",
+          "SYMBOTREE_WORKSPACE_SESSION": "${env:SYMBOTREE_WORKSPACE_SESSION}",
+          "SYMBOTREE_AGENT_WORKSPACE": "${workspaceFolder}"
+        }
       }
     }
   }

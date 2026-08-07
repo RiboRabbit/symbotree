@@ -89,8 +89,38 @@ Open the job log → complete the Tailscale auth URL → note the printed
 
 ## 5. Connect Cursor Desktop over Tailscale
 
-Desktop must be on the same tailnet. Point an MCP server at the printed URL
-with the bearer (Command/stdio bridge or HTTP MCP, depending on client):
+Desktop must be on the same tailnet. **Prefer the stdio bridge** (required when
+CLOUD-1609 `SYMBOTREE_WORKSPACE_SESSION` is on — n1 prints the id). Bare HTTP
+MCP cannot stage agent `/workspace` bytes into the daemon session mirror.
+
+```bash
+# Values printed by the n1 hold step:
+export SYMBOTREE_PRIVATE_PLANE_URL=http://<TS_IP>:<port>
+export SYMBOTREE_RPC_TOKEN=<MCP_BEARER_TOKEN value>
+export SYMBOTREE_WORKSPACE_SESSION=n1-<GITHUB_RUN_ID>
+```
+
+```json
+{
+  "mcpServers": {
+    "symbotree-private-plane": {
+      "command": "python3",
+      "args": [
+        "${workspaceFolder}/scripts/cursor_remote_mcp.py",
+        "--url",
+        "${env:SYMBOTREE_PRIVATE_PLANE_URL}"
+      ],
+      "env": {
+        "SYMBOTREE_RPC_TOKEN": "${env:SYMBOTREE_RPC_TOKEN}",
+        "SYMBOTREE_WORKSPACE_SESSION": "${env:SYMBOTREE_WORKSPACE_SESSION}",
+        "SYMBOTREE_AGENT_WORKSPACE": "${workspaceFolder}"
+      }
+    }
+  }
+}
+```
+
+Legacy bare HTTP (no session staging — expect `fs_identity=plane_split`):
 
 ```json
 {
@@ -105,13 +135,10 @@ with the bearer (Command/stdio bridge or HTTP MCP, depending on client):
 }
 ```
 
-If the client speaks MCP only over stdio, use the product repo’s existing remote
-stdio bridge with `--url http://<TS_IP>:<port>` and `SYMBOTREE_RPC_TOKEN` /
-equivalent env set to the same bearer (never commit the value).
-
 Smoke: `GET /health` and authenticated `GET /mcp/tools` (or `tools/list`) show
 the full private-plane catalog (including mutators such as
-`execute_ast_surgery`).
+`execute_ast_surgery`). With session + bridge, `pack_context` stamps
+`fs_identity=session` / `detection=workspace_session`.
 
 ---
 

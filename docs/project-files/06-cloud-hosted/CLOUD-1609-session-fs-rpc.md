@@ -48,12 +48,16 @@ Agent (/workspace)                         Plane host
 | `workspace.fs.write` | Plane-initiated allowlisted write; `drain=true` returns pending for agent apply |
 | `workspace.fs.list` | Stage/list subdirectory; refuse `""` / `.` / `/`; `pending=true` drains writes |
 
-Activation (both sides):
+Activation (both sides — **required**; session mode does not fall through to
+plane OS paths for missing keys):
 
 ```bash
 export SYMBOTREE_WORKSPACE_SESSION="agent-$(uuidgen)"
-# Daemon: same env (or pass session_id in workspace.fs.* params).
-# Bridge: scripts/cursor_remote_mcp.py multiplexes automatically.
+# Daemon: same env (n1 cold hatch sets n1-${GITHUB_RUN_ID} automatically).
+# Bridge: scripts/cursor_remote_mcp.py multiplexes automatically when this env
+# is set (see `.cursor/mcp.json` → symbotree-private-plane).
+# Bare HTTP MCP URL configs skip staging — do not enable session on the daemon
+# unless the client uses this bridge.
 ```
 
 ## 4. Operator usage
