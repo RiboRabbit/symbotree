@@ -1900,27 +1900,25 @@ pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformErr
 
     let continents = state.continents.clone();
     let mut horizon = state.horizon.clone();
-    // Rank by e^{βσ} under active quest (eviction ≻ clamp).
+    // Recompute value under active C so ranking + eviction honor σ(v|C).
+    // Land stamps explore value; multiplying that by e^{βσ_C} still lets
+    // stream_tokens dominate (parser ahead of sast under security).
+    for h in &mut horizon {
+        let onto = score_locus(
+            &h.path,
+            &h.continent,
+            h.stream_tokens,
+            is_masked_signal(&h.path, &h.body),
+            ctx,
+        );
+        h.value = (h.stream_tokens as f64) * sigma_bias(onto.score);
+    }
+    // Rank by e^{βσ} density under active quest (eviction ≻ clamp).
     horizon.sort_by(|a, b| {
-        let sa = score_locus(
-            &a.path,
-            &a.continent,
-            a.stream_tokens,
-            is_masked_signal(&a.path, &a.body),
-            ctx,
-        )
-        .score;
-        let sb = score_locus(
-            &b.path,
-            &b.continent,
-            b.stream_tokens,
-            is_masked_signal(&b.path, &b.body),
-            ctx,
-        )
-        .score;
-        (b.value * sigma_bias(sb))
-            .partial_cmp(&(a.value * sigma_bias(sa)))
+        value_density(b)
+            .partial_cmp(&value_density(a))
             .unwrap_or(Ordering::Equal)
+            .then_with(|| b.value.partial_cmp(&a.value).unwrap_or(Ordering::Equal))
     });
     let world_id_owned = state.world_id.clone();
     let h_s = state.h_s.clone();
@@ -2759,6 +2757,29 @@ mod tests {
         assert!(!loci.is_empty());
         assert!(loci[0].get("score_axes").is_some());
         assert!(loci[0].get("affordances").is_some());
+        // Security quest must surface high-σ security hubs ahead of explore mass.
+        let first_score = loci[0]["score"].as_f64().unwrap_or(f64::NEG_INFINITY);
+        let max_score = loci
+            .iter()
+            .filter_map(|l| l["score"].as_f64())
+            .fold(f64::NEG_INFINITY, f64::max);
+        assert!(
+            (first_score - max_score).abs() < 1e-9,
+            "security quest loci[0] score {first_score} must be max {max_score}: {quest}"
+        );
+        let has_sast = loci.iter().any(|l| {
+            l["continent"].as_str() == Some("symbotree-sast")
+                || l["path"]
+                    .as_str()
+                    .is_some_and(|p| p.contains("symbotree-sast"))
+        });
+        if has_sast {
+            assert_eq!(
+                loci[0]["continent"].as_str(),
+                Some("symbotree-sast"),
+                "when sast hub is in horizon, security quest must rank it first: {quest}"
+            );
+        }
     }
 
     #[test]

@@ -1,7 +1,7 @@
 # CLOUD-1611 | Cloud Symbotree MCP residual fix soak (N1–N6)
 
 **Type:** Fix ticket soak notes  
-**Status:** Implemented (code) / verify on private plane after deploy  
+**Status:** Implemented + **after-deploy live verify PASS** (private plane)  
 **Depends on:** session plane-fallback (PR #169)
 
 ## Hard denies (unchanged)
@@ -14,28 +14,34 @@
 
 | Finding | Fix | Test | Live private-plane verify |
 |---------|-----|------|---------------------------|
-| **N3** P1 telemetry drain split-brain | Shared `drain_telemetry_batch`; published-only `pending()`; `with_ring` adopts global sink on install race | `drain_probe_telemetry_via_mcp` (pending→drain→empty) | After `trace_object_staleness` on `samples/instrument/exception_leak.cpp`: list `pending≥1`, `drain_probe_telemetry` drains same batch, second drain `0` |
-| **N4** P1 surgery apply honesty | MCP `dry_run` default **true**; `apply=true` writes; `applied` only when durable/pending honest | `execute_ast_surgery_via_mcp` | `dry_run` → `applied=0`, `persisted=false`, fixture unchanged; apply path stamps `persisted` / `write_pending` / `persist_reason` |
-| **N2** P2 quest low-budget empty loci | Quest refuses `budget < SCHEMA_HEADROOM + MIN_BODY` (same as land, 3400) | `quest_rejects_budget_below_schema_headroom_like_land` | budget 1200 → clear error; budget 4000 → `loci` non-empty |
-| **N1** P2 travel empty `dest_hubs` | Seed ≥1 hub from `continent_hub_candidates`; never clear last hub | `travel_dest_hubs_non_empty_when_dest_crate_exists` | land → travel `sast→daemon` → `dest_hubs` non-empty (capped) |
-| **N6** P3 `bytes_source` stamps | SAST / list_probe_targets / trace / list_stale open via `read_source_text` / PathResolver | daemon unit + live stamp check | Under `fs_identity=session`, tools stamp `bytes_source=plane_checkout` (not invented `session_staged`) |
-| **N5** P3 schema re-bill per `world_id` | **Choice A** documented in WORLD-3302 §8 | n/a (operator guidance) | Reuse `world_id`/`session_id` to avoid schema re-bill |
+| **N3** P1 telemetry drain split-brain | Shared `drain_telemetry_batch`; published-only `pending()`; `with_ring` adopts global sink on install race | `drain_probe_telemetry_via_mcp` (pending→drain→empty) | **PASS** After `trace_object_staleness` on `samples/instrument/exception_leak.cpp`: list `pending=2` → drain `drained=2` → second drain `0`; `list(drain=true)` drains same kinds |
+| **N4** P1 surgery apply honesty | MCP `dry_run` default **true**; `apply=true` writes; `applied` only when durable/pending honest | `execute_ast_surgery_via_mcp` | **PASS** default → `applied=0`, `persisted=false`, `dry_run=true`, fixture still has `snprintf`; `apply=true` on samples → `ok=false`, allowlist refuse, `applied=0` |
+| **N2** P2 quest low-budget empty loci | Quest refuses `budget < SCHEMA_HEADROOM + MIN_BODY` (same as land, 3400) | `quest_rejects_budget_below_schema_headroom_like_land` | **PASS** budget 1200 → clear error ≥3400; budget 4000 after land → `loci` non-empty |
+| **N1** P2 travel empty `dest_hubs` | Seed ≥1 hub from `continent_hub_candidates`; never clear last hub | `travel_dest_hubs_non_empty_when_dest_crate_exists` | **PASS** travel `sast→daemon` → `dest_hubs=[{path: crates/symbotree-daemon/src/main.rs, …}]` |
+| **N6** P3 `bytes_source` stamps | SAST / list_probe_targets / trace / list_stale open via `read_source_text` / PathResolver | daemon unit + live stamp check | **PASS** Under `fs_identity=session`, tools stamp `bytes_source=plane_checkout` |
+| **N5** P3 schema re-bill per `world_id` | **Choice A** documented in WORLD-3302 §8 | n/a (operator guidance) | **PASS (by design)** new `world_id` → `schema_emitted=true`; reuse same id → `schema_emitted=false` |
 
-## Pre-fix live soak (private plane still on prior image)
+## After-deploy live soak (this session)
 
-Recorded from this agent session against live `symbotree-private-plane`
-(`fs_identity=session`, `plane_root_redacted=…/tinf/work`):
+Recorded against live `symbotree-private-plane` (`fs_identity=session`, `plane_root_redacted=…/tinf/work`):
 
-| Finding | Live before | Notes |
-|---------|-------------|-------|
-| **N3** | After `trace_object_staleness` on `exception_leak.cpp`: list `pending=2`, `emitted=6`; `drain_probe_telemetry` returned `drained=2` with `staleness_orphan` + `h_node_failure` | Coherent on current plane this turn; ownership/pending honesty still hardened in this PR |
-| **N4** | `execute_ast_surgery` (no dry_run arg) → `ok=true`, **`applied=1`**, `modified_source` present, **no** `dry_run`/`persisted`/`write_pending` | Confirms apply-honesty gap; after deploy default dry_run must set `applied=0` |
-| **N2** | quest `budget_tokens=1200` → `loci=[]`, `ok=true` | Confirmed empty loci under low budget |
-| **N1** | travel `sast→daemon` → **`dest_hubs=[]`** | Confirmed |
-| **N6** | `run_sast_scan` / `trace_object_staleness` under session: **no `bytes_source`** (pack/query still stamp `plane_checkout`) | Confirmed omission |
-| **N5** | land with new `world_id` emitted schema (`schema_emitted=true`) | Documented Choice A: reuse world/session |
+| Check | Result |
+|-------|--------|
+| N3 drain honesty | pending 2 → drained 2 → pending 0; list+drain coherent |
+| N4 dry_run | `applied=0` / `persisted=false`; edit-pack still shows `snprintf` |
+| N4 apply samples | allowlist refuse; `applied=0` |
+| N2 / N1 / N6 / N5 | as table above |
 
-After-deploy verify must re-run the same matrix on a plane image built from this branch; do not invent green KPIs until then.
+### Residuals found on live (post N1–N6)
+
+| ID | Severity | Issue | Disposition |
+|----|----------|-------|-------------|
+| **R1** | P2 | `quest` under `security` ranked explore-mass hubs first (parser/cli) even when `symbotree-sast` σ≈0.992 was in the horizon — sort used land-time explore `value × e^{βσ_C}`, so `stream_tokens` dominated | **Fixed in follow-up:** recompute `value` under active C before rank/evict; unit asserts max-score loci[0] / sast-first when present |
+| **R2** | P2 | `run_closed_loop` / `list_promote_status` leaked absolute plane paths (`/home/runner/work/tinf/tinf/work/.symbotree/...`) in `detail` / `status_path` while other tools use `plane_root_redacted` | **Fixed in follow-up:** wire paths prefer repo-relative via `display_under_root`; `load_promote_status` resolves relative against root |
+| **R3** | P3 UX | Surgery replies can show `replaced=1` / `edited=1` with `applied=0` — easy to misread; `persist_reason` / `persisted` are authoritative | Document; no code change this turn |
+| **R4** | P3 | Quest loci inherit the **land** hub set — tight land budgets (e.g. 4000) drop security hubs before quest can re-rank them | Operator: land with adequate budget (or re-land) before quest; not a green KPI invent |
+| **R5** | P3 | `list_stale_objects` orphan count accumulates across repeated `trace_object_staleness` in the same probe session (fresh report `orphan_count=1`, session list grows) | Session store semantics; document |
+| **R6** | P3 | Missing apply target → opaque `session cache miss (stage via workspace.fs.read)` | Expected session-plane staging; clearer copy optional later |
 
 ## Non-goals
 
