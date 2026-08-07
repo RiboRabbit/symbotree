@@ -106,8 +106,8 @@ def test_run_trainer_honest_and_emits_artifact():
     data = json.loads(evidence.read_text(encoding="utf-8"))
     assert data["ticket"] == "WORLD-3403"
     assert data["promote_ready"] is False
-    # Historical 3403 report may still say 3404 parked; live catalog is authoritative.
-    assert data["catalog"]["WORLD-3405"] == "parked"
+    # Trainer rewrites report catalog from live Phase 29 state.
+    assert data["catalog"]["WORLD-3405"] == "implemented"
     assert data["catalog"]["next_open_29"] is None
 
 
@@ -118,11 +118,11 @@ def test_verify_helper_ok():
     assert result["ticket"] == "WORLD-3403"
 
 
-def test_catalog_3403_implemented_3405_parked():
+def test_catalog_3403_and_3405_implemented_phase29_closed():
     catalog = load_catalog(_root())
     assert catalog.get("WORLD-3402").status == "implemented"
     assert catalog.get("WORLD-3403").status == "implemented"
-    assert catalog.get("WORLD-3405").status == "parked"
+    assert catalog.get("WORLD-3405").status == "implemented"
     assert catalog.next_open(29) is None
 
 

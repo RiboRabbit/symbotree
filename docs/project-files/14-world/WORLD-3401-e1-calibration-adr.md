@@ -1,7 +1,8 @@
 # WORLD-3401 | Architecture ADR — E1 Calibrated Intuition
 
 **Type:** Architecture Decision Record (ADR)  
-**Status:** Accepted (design freeze; runtime load remains **off** until WORLD-3405 gate)  
+**Status:** Accepted (design freeze; runtime load remains **off** until WORLD-3405
+gate **passes** — gate landed fail-closed on current corpus)  
 **Epic:** WORLD-3400  
 **Priority:** 145  
 **Phase:** 29  

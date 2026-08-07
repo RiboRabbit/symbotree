@@ -11,7 +11,7 @@
   "catalog": {
     "WORLD-3403": "implemented",
     "WORLD-3404": "implemented",
-    "WORLD-3405": "parked",
+    "WORLD-3405": "implemented",
     "next_open_29": null
   },
   "default_weight_source": "fixed",
@@ -44,7 +44,7 @@
   },
   "load_enabled_default": false,
   "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
-  "measured_at": "2026-08-07T11:43:27Z",
+  "measured_at": "2026-08-07T14:36:04Z",
   "ok": true,
   "ontology_markers": {
     "documents_default_off": true,
@@ -57,7 +57,6 @@
     "resolution_order_documented": true
   },
   "out_of_scope": [
-    "WORLD-3405_cal_promote_gate",
     "E5_attending_clinic",
     "edge_pack_context",
     "retrain_sigma_weights",

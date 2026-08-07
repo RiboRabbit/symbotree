@@ -79,15 +79,15 @@ def test_verify_helper_ok():
     # Catalog must already be flipped to implemented for verify to pass.
     catalog = load_catalog(root)
     assert catalog.get("WORLD-3404").status == "implemented"
-    assert catalog.get("WORLD-3405").status == "parked"
+    assert catalog.get("WORLD-3405").status == "implemented"
     assert catalog.next_open(29) is None
     result = verify_sigma_weight_load(root)
     assert result["ok"] is True
 
 
-def test_catalog_3404_implemented_3405_parked():
+def test_catalog_3404_and_3405_implemented_phase29_closed():
     catalog = load_catalog(_root())
     assert catalog.get("WORLD-3403").status == "implemented"
     assert catalog.get("WORLD-3404").status == "implemented"
-    assert catalog.get("WORLD-3405").status == "parked"
+    assert catalog.get("WORLD-3405").status == "implemented"
     assert catalog.next_open(29) is None

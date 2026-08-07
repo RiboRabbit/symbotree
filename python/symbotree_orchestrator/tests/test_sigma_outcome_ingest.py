@@ -178,9 +178,9 @@ def test_edge_tools_match_clinic_freeze():
     assert "pack_context" not in tools
 
 
-def test_catalog_3402_implemented_3405_parked():
+def test_catalog_3402_and_3405_implemented_phase29_closed():
     catalog = load_catalog(_root())
     assert catalog.get("WORLD-3402").status == "implemented"
     assert catalog.get("WORLD-3403").status == "implemented"
-    assert catalog.get("WORLD-3405").status == "parked"
+    assert catalog.get("WORLD-3405").status == "implemented"
     assert catalog.next_open(29) is None

@@ -61,7 +61,7 @@
     "WORLD-3402": "implemented",
     "WORLD-3403": "implemented",
     "WORLD-3404": "implemented",
-    "WORLD-3405": "parked",
+    "WORLD-3405": "implemented",
     "next_open_29": null
   },
   "delta_w_l2": {
@@ -135,12 +135,11 @@
     "n_total": 75
   },
   "max_l2_delta": 1.0,
-  "measured_at": "2026-08-07T11:43:19Z",
+  "measured_at": "2026-08-07T14:36:04Z",
   "n_held": 18,
   "n_train": 57,
   "ok": true,
   "out_of_scope": [
-    "WORLD-3405_cal_promote_gate",
     "E5_attending_clinic",
     "edge_pack_context",
     "unlabeled_pack_traffic_training",
