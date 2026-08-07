@@ -1,6 +1,7 @@
 # WORLD-3300 — Ultimate evolution epochs (beyond E0)
 
-**Status:** Frozen charter (E0 closed by WORLD-3306; E1–E∞ product-gated)  
+**Status:** Frozen charter (E0 closed by WORLD-3306; **E1 chartered/staged** as
+WORLD-3400/3401 — Phase 29 impl tickets parked; E2–E∞ still product-gated)  
 **Parent:** WORLD-3300 Living World Field  
 
 This epic’s DoD ships **E0** only (now Complete). Evolution **must not stop**;
@@ -9,7 +10,7 @@ later epochs open only via explicit product ask + new catalog phase.
 | Epoch | Name | Capability | Depends | Forbidden without ask |
 |------:|------|------------|---------|------------------------|
 | **E0** | Living World MVP | land/roam/travel/probe/evolve + σ baseline + KPI ratchet | WORLD-3301..3306 | — |
-| **E1** | Calibrated intuition | Learn \(\mathbf{w}(C)\) from clinic/soak outcomes; improve Cal(\(\sigma\)) | E0 | Silent weight drift without evidence |
+| **E1** | Calibrated intuition | Learn \(\mathbf{w}(C)\) from clinic/soak outcomes; improve Cal(\(\sigma\)) | E0 | Silent weight drift without evidence; see [WORLD-3400](./WORLD-3400-e1-calibrated-intuition.md) / [WORLD-3401 ADR](./WORLD-3401-e1-calibration-adr.md) (chartered; 3402–3405 parked until **Implement E1**) |
 | **E2** | Quotient cosmos | Archetype atlas with \(m\ge m^\star\approx 3.18\) fitting one reply | E0 | STREAM-302 math rewrite |
 | **E3** | Shared worlds | Multi-agent fork/merge of \(H(S)\); CRDT-ish patches | E0 + multi-client | Cross-tenant leakage |
 | **E4** | True remote stitch | CLOUD-1607 FS identity so remote plane packs agent bytes | CLOUD-1607 ADR (**Accepted**; Phase 28 open) | Pretend remote saw local bytes |
@@ -29,3 +30,8 @@ later epochs open only via explicit product ask + new catalog phase.
 
 A future agent **must not** invent Phase 28+ unless the user/product asks.
 When asked, seed the next epic from this table (do not skip honesty gates).
+
+**E1 / Phase 29:** Charter + ADR + seed fixtures are staged (`WORLD-3400`,
+`WORLD-3401` Accepted; catalog 3402–3405 `parked`). Unparking implementation
+requires an explicit **“Implement E1 / open Phase 29”** ask — charter alone is
+not permission to ship calibrated runtime weights.
