@@ -1556,21 +1556,43 @@ fn stamp_surgery_persist_honesty(
     let resolver = crate::workspace_fs::PathResolver::from_env();
     if resolver.is_session() {
         match resolver.write_bytes(path, modified_source.as_bytes(), true) {
-            Ok(_) => {
-                obj.insert("applied".into(), json!(0));
-                obj.insert("persisted".into(), json!(false));
+            Ok(st) => {
+                let plane = st.plane_persisted == Some(true);
+                obj.insert("plane_persisted".into(), json!(plane));
                 obj.insert("write_pending".into(), json!(true));
-                obj.insert(
-                    "persist_reason".into(),
-                    json!("session: bytes queued as pending agent apply; not durable on plane"),
-                );
                 obj.insert("ok".into(), json!(true));
-                zero_live_counters(obj);
+                if plane {
+                    // CLOUD-1611 R7: allowlisted mirror made the plane OS durable.
+                    let planned = obj.get("planned").and_then(|v| v.as_u64()).unwrap_or(0);
+                    obj.insert("applied".into(), json!(planned));
+                    obj.insert("persisted".into(), json!(true));
+                    obj.insert(
+                        "persist_reason".into(),
+                        json!(
+                            "session+plane_os: allowlisted mirror write; pending still queued for agent apply"
+                        ),
+                    );
+                    for key in ["replaced", "edited", "excised", "injected"] {
+                        let planned_key = format!("planned_{key}");
+                        if let Some(v) = obj.get(&planned_key).cloned() {
+                            obj.insert(key.into(), v);
+                        }
+                    }
+                } else {
+                    obj.insert("applied".into(), json!(0));
+                    obj.insert("persisted".into(), json!(false));
+                    obj.insert(
+                        "persist_reason".into(),
+                        json!("session: bytes queued as pending agent apply; not durable on plane"),
+                    );
+                    zero_live_counters(obj);
+                }
             }
             Err(err) => {
                 obj.insert("ok".into(), json!(false));
                 obj.insert("applied".into(), json!(0));
                 obj.insert("persisted".into(), json!(false));
+                obj.insert("plane_persisted".into(), json!(false));
                 obj.insert("write_pending".into(), json!(false));
                 obj.insert(
                     "persist_reason".into(),

@@ -11,8 +11,8 @@
 | Symbol | Value | Source |
 |--------|------:|--------|
 | `SCHEMA_HEADROOM` \(H\) | 2200 | `world.rs` |
-| `MIN_LAND_BODY` \(M\) | 1200 | `world.rs` |
-| Advertised floor \(B_{\min}^{\mathrm{adv}} = H+M\) | **3400** | land/quest refuse |
+| `MIN_LAND_BODY` \(M\) | **1400** | `world.rs` (raised from 1200; floor residual) |
+| Advertised floor \(B_{\min}^{\mathrm{adv}} = H+M\) | **3600** | land/quest refuse |
 | `LAND_BUDGET_FRACTION` \(\phi\) | 0.35 | `world.rs` |
 | First-land@3600 `LAND_tokens` | 782 | soak R8 |
 | First-land@3600 `original_tokens` | **3741** | soak R8 outer clamp |
@@ -31,7 +31,7 @@ Land reply-cap identity used today:
 
 \[
 \begin{aligned}
-B_{\min}^{\mathrm{adv}} &= H + M = 3400 \\
+B_{\min}^{\mathrm{adv}} &= H + M = 3600 \\
 \mathrm{reply\_cap}(B) &= \max(M,\ B - H) \\
 \mathrm{land\_cap}(B) &= \max(1,\ \lfloor \phi B \rfloor)
 \end{aligned}
@@ -169,7 +169,7 @@ Expose both:
 
 Soak: fresh=1, session grew 1→2→3 without dedupe.
 
-### R6 / R7 — Apply staging UX
+### R6 / R7 — Apply staging UX + durable plane mirror
 
 Error template (structured fields, not prose-only):
 
@@ -180,7 +180,40 @@ allowlist=[".symbotree/**","artifacts/**"]
 hint="stage with workspace.fs.read then apply; samples/** always denied on session plane"
 ```
 
-R7 recipe doc + optional allowlisted fixture under `.symbotree/fixtures/raw_sql.c` for soak (content staged once at plane boot).
+**R7 durable path (optimized; no allowlist widen):**
+
+\[
+\begin{aligned}
+\mathrm{plane\_persisted}(p)
+  &= \mathbf{1}_{\mathrm{allowlist}(p)}\cdot\mathbf{1}_{\mathrm{fallback}} \\
+\mathrm{persisted}
+  &= \mathrm{plane\_persisted}\ \text{(session surgery stamp)} \\
+\mathrm{crates/\ast}\ &\text{admitted surgery: session-pending only}
+\end{aligned}
+\]
+
+Fixture under `.symbotree/fixtures/raw_sql.c` + plane fallback ⇒ dry-run→apply
+without `workspace.fs` staging, while `samples/**` stays denied.
+
+---
+
+## 1b. Floor residual (post-#175)
+
+Live plane after B0–B4: land@3600 could still empty hubs when density eviction
+left one expensive hub whose JSON envelope ≈1371 > `reply_cap` at tight budgets.
+Keep \(H=2200\) (A already shipped); raise \(M:1200\to1400\) so
+\(B_{\min}^{\mathrm{adv}}=3600\), and replace terminal eviction with
+**fit-preserving bank swap**:
+
+\[
+\begin{aligned}
+&\text{density-evict while }|hz|>1 \\
+&\text{if last hub overflows: }hz\leftarrow\{\arg\min_{h\in\mathrm{bank}}\mathrm{stream}(h):\ \mathrm{tokens}(\mathrm{build}(\{h\}))\le\mathrm{reply\_cap}\}
+\end{aligned}
+\]
+
+Stamp `measured_land_floor_tokens` / `advertised_land_floor_tokens` on success
+so agents never treat \(H+M\) as the sole operable floor when envelope > \(M\).
 
 ### R14 — Travel KPI
 

@@ -159,15 +159,23 @@ Verified by `cargo test -p symbotree-daemon --lib cloud_1611_land_empty_hub` + R
 
 Also live: R6 structured miss (`path` + `allowlist` + `hint`); R14 travel has `travel_efficiency`/`eta`, no pack `reduction_ratio`.
 
+### Residual floor + R7 (this PR; unit-verified pre-redeploy)
 
+| Gate | Target |
+|------|--------|
+| **G1′** land first-emit @3600 | hubs≥1 after fit-preserving eviction **or** honest suggest >3600; never empty-hub cite of stale 3400 |
+| **G2′** advertised floor | refuse \(B<3600\) citing 3600; success stamps `advertised_land_floor_tokens=3600` |
+| **R7′** allowlisted apply | `plane_persisted=true`, `persisted=true` on `.symbotree/fixtures/**` with fallback; crates admitted = session-only |
+
+## Soft leftovers after #175 (status)
 
 | Area | Why |
 |------|-----|
-| Durable apply happy path on session plane | No `workspace.fs.read` staging tool in this MCP tool list; `.symbotree/` apply → R6 miss; `samples/**` allowlist-denied (R7) |
+| Durable apply happy path on session plane | **Fixed residual:** allowlisted session apply mirrors plane OS when fallback on (`.symbotree/fixtures/raw_sql.c`); `crates/**` stays session-pending; `samples/**` still denied |
+| Land floor gap (adv 3400 vs operable ~3571–3800) | **Fixed residual:** \(M=1400\Rightarrow B_{\min}^{\mathrm{adv}}=3600\) + fit-preserving bank eviction; stamp measured floor |
 | Live bpftime attach to real PID / binary | No compiled victim binary + PID in session; USDT inject `write=false` only |
 | Public `autonomy-edge` allowlist contents | Hard deny — not probed beyond private plane |
 | Concurrent multi-agent races on same world | Single agent session; only parallel drain/list race spot-check |
-| Local daemon unit tests / code surgery | Soak-only; no fix PR this turn |
 
 ## Method notes
 

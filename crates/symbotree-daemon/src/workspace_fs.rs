@@ -129,6 +129,9 @@ pub struct FsStat {
     pub mtime_ms: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sha256: Option<String>,
+    /// CLOUD-1611 R7: session apply also wrote the plane OS checkout (allowlisted).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plane_persisted: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -352,6 +355,7 @@ impl PathResolver {
                     } else {
                         Some(sha256_hex(&file.bytes))
                     },
+                    plane_persisted: None,
                 }),
                 None => Ok(FsStat {
                     path: key,
@@ -360,6 +364,7 @@ impl PathResolver {
                     size: 0,
                     mtime_ms: None,
                     sha256: None,
+                    plane_persisted: None,
                 }),
             });
         }
@@ -372,6 +377,7 @@ impl PathResolver {
                 size: 0,
                 mtime_ms: None,
                 sha256: None,
+                plane_persisted: None,
             });
         }
         let meta = std::fs::metadata(&os).map_err(|e| FsError::new(-32047, e.to_string()))?;
@@ -399,6 +405,7 @@ impl PathResolver {
             size,
             mtime_ms,
             sha256,
+            plane_persisted: None,
         })
     }
 
@@ -505,11 +512,18 @@ impl PathResolver {
                 } else {
                     Some(sha256_hex(&bytes))
                 },
+                plane_persisted: None,
             })
         })
     }
 
     /// Plane-initiated write: allowlist + session pending for agent apply.
+    ///
+    /// CLOUD-1611 R7: when session mode + plane fallback are on **and** the
+    /// path is under the write allowlist (`.symbotree/**`, `artifacts/**`),
+    /// also mirror bytes to the plane OS checkout. That makes fixture
+    /// dry-run→apply durable on the plane without requiring `workspace.fs`
+    /// staging. Admitted surgery into `crates/` stays session-pending only.
     pub fn write_bytes(
         &self,
         path: &str,
@@ -525,6 +539,23 @@ impl PathResolver {
             ));
         }
         if let Some(sid) = &self.session_id {
+            let allowlisted = WRITE_ALLOW_PREFIXES
+                .iter()
+                .any(|p| starts_with_prefix(&key, p));
+            // Mirror before session insert so a failed OS write does not leave
+            // a half-applied "durable" stamp.
+            let plane_persisted = if allowlisted && plane_fallback_enabled() {
+                let os = self.os_path(&key);
+                if let Some(parent) = os.parent() {
+                    std::fs::create_dir_all(parent)
+                        .map_err(|e| FsError::new(-32047, format!("mkdir: {e}")))?;
+                }
+                std::fs::write(&os, bytes)
+                    .map_err(|e| FsError::new(-32047, format!("plane mirror write: {e}")))?;
+                Some(true)
+            } else {
+                Some(false)
+            };
             let mtime_ms = now_ms();
             return with_session(sid, |store| {
                 store.files.insert(
@@ -543,6 +574,7 @@ impl PathResolver {
                     size: bytes.len() as u64,
                     mtime_ms: Some(mtime_ms),
                     sha256: Some(sha256_hex(bytes)),
+                    plane_persisted,
                 })
             });
         }
@@ -552,7 +584,9 @@ impl PathResolver {
                 .map_err(|e| FsError::new(-32047, format!("mkdir: {e}")))?;
         }
         std::fs::write(&os, bytes).map_err(|e| FsError::new(-32047, format!("write: {e}")))?;
-        self.stat(&key)
+        let mut st = self.stat(&key)?;
+        st.plane_persisted = Some(true);
+        Ok(st)
     }
 
     pub fn list(&self, prefix: &str) -> Result<Vec<FsListEntry>, FsError> {
@@ -1137,16 +1171,56 @@ mod tests {
     #[test]
     fn session_write_deny_crates_and_pending_drain() {
         let _g = ENV_LOCK.lock().unwrap();
+        let tmp = tempfile::tempdir().unwrap();
         env::set_var(ENV_WORKSPACE_SESSION, "test-write");
+        env::set_var("SYMBOTREE_AGENT_WORKSPACE", tmp.path());
+        env::remove_var(ENV_SESSION_PLANE_FALLBACK);
         clear_sessions_for_test();
         let r = PathResolver::from_env();
         assert!(r.write_bytes("crates/x.rs", b"nope", false).is_err());
-        r.write_bytes(".symbotree/q.json", b"{\"ok\":true}", false)
+        let st = r
+            .write_bytes(".symbotree/q.json", b"{\"ok\":true}", false)
             .unwrap();
+        assert_eq!(st.plane_persisted, Some(true));
+        let on_disk = std::fs::read(tmp.path().join(".symbotree/q.json")).unwrap();
+        assert_eq!(on_disk, b"{\"ok\":true}");
         let pending = r.drain_pending_writes().unwrap();
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].0, ".symbotree/q.json");
+        env::remove_var("SYMBOTREE_AGENT_WORKSPACE");
         env::remove_var(ENV_WORKSPACE_SESSION);
+    }
+
+    #[test]
+    fn cloud_1611_r7_allowlisted_mirror_opt_out_and_crates_session_only() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        // Opt out: allowlisted write stays session-pending only.
+        env::set_var(ENV_WORKSPACE_SESSION, "test-r7-optout");
+        env::set_var("SYMBOTREE_AGENT_WORKSPACE", tmp.path());
+        env::set_var(ENV_SESSION_PLANE_FALLBACK, "0");
+        clear_sessions_for_test();
+        let r = PathResolver::from_env();
+        let st = r
+            .write_bytes(".symbotree/fixtures/r7-optout.c", b"int x;", false)
+            .unwrap();
+        assert_eq!(st.plane_persisted, Some(false));
+        assert!(!tmp.path().join(".symbotree/fixtures/r7-optout.c").exists());
+
+        // Admitted crates surgery: never OS-mirror even with fallback on.
+        env::remove_var(ENV_SESSION_PLANE_FALLBACK);
+        clear_sessions_for_test();
+        env::set_var(ENV_WORKSPACE_SESSION, "test-r7-crates");
+        let r = PathResolver::from_env();
+        std::fs::create_dir_all(tmp.path().join("crates")).unwrap();
+        let st = r
+            .write_bytes("crates/r7_probe.rs", b"fn r7() {}", true)
+            .unwrap();
+        assert_eq!(st.plane_persisted, Some(false));
+        assert!(!tmp.path().join("crates/r7_probe.rs").exists());
+        env::remove_var("SYMBOTREE_AGENT_WORKSPACE");
+        env::remove_var(ENV_WORKSPACE_SESSION);
+        env::remove_var(ENV_SESSION_PLANE_FALLBACK);
     }
 
     #[test]

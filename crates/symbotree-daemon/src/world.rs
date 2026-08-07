@@ -51,7 +51,10 @@ pub const ROAM_TELEPORT_ALPHA: f64 = 0.15;
 /// Headroom reserved so a one-shot schema prefix cannot force `clamped=true`.
 const SCHEMA_HEADROOM_TOKENS: usize = 2_200;
 /// Minimum body tokens land must keep after schema headroom so hubs survive eviction.
-const MIN_LAND_BODY_TOKENS: usize = 1_200;
+/// CLOUD-1611 floor residual: 1-hub land JSON envelope measured ≈1371 on the
+/// private plane (soak body≈1371), so keep M≥1400. Advertised floor H+M=3600
+/// aligns with the operable first-land budget without raising H globally.
+const MIN_LAND_BODY_TOKENS: usize = 1_400;
 /// Max lines of hub stream body echoed in the land/roam reply (full body stays in session).
 const HUB_BODY_PREVIEW_LINES: usize = 12;
 /// Travel/probe hub previews stay tighter so Travel* ≤ 120 / Travel/B ≤ 0.05.
@@ -617,6 +620,60 @@ fn evict_until_fits(
     }
 }
 
+/// CLOUD-1611 floor residual: density eviction can leave one *expensive* hub
+/// that alone exceeds `reply_cap`, emptying the horizon even when a cheaper
+/// bank hub would fit.
+///
+/// Policy: density-evict while `|hz|>1`; when the last hub still overflows (or
+/// the horizon is empty), swap in the cheapest bank hub whose rebuilt payload
+/// fits. Prefer fit over density for the terminal hub.
+fn evict_until_fits_with_bank(
+    horizon: &mut Vec<HorizonLocus>,
+    bank: &[HorizonLocus],
+    budget: usize,
+    mut rebuild: impl FnMut(&[HorizonLocus]) -> Value,
+) -> Value {
+    loop {
+        let payload = rebuild(horizon);
+        let tokens = estimate_payload_tokens(&payload);
+        if tokens <= budget {
+            return payload;
+        }
+        if horizon.len() <= 1 {
+            break;
+        }
+        let victim = horizon
+            .iter()
+            .enumerate()
+            .min_by(|(_, a), (_, b)| {
+                value_density(a)
+                    .partial_cmp(&value_density(b))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .map(|(i, _)| i);
+        match victim {
+            Some(i) => {
+                horizon.remove(i);
+            }
+            None => break,
+        }
+    }
+
+    // Terminal fit-preserving rehydrate from the bank (ascending stream cost).
+    let mut options: Vec<HorizonLocus> = bank.to_vec();
+    options.sort_by_key(|h| h.stream_tokens);
+    for h in options {
+        let trial = vec![h];
+        let payload = rebuild(&trial);
+        if estimate_payload_tokens(&payload) <= budget {
+            *horizon = trial;
+            return payload;
+        }
+    }
+    horizon.clear();
+    rebuild(horizon)
+}
+
 fn pyramid_level_budgets(total: usize) -> Vec<usize> {
     let usable = ((1.0 - WORLD_RESIDUAL_THETA) * total as f64)
         .floor()
@@ -849,11 +906,13 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     };
 
     let mut horizon_mut = horizon;
-    // Prefer eviction so happy-path land replies stay under reply_cap (schema headroom).
-    let mut payload = evict_until_fits(&mut horizon_mut, reply_cap, |hz| build(hz));
+    // Density eviction, then fit-preserving swap from the full candidate bank
+    // so a costly last hub cannot empty the atlas when a cheaper hub fits.
+    let mut payload =
+        evict_until_fits_with_bank(&mut horizon_mut, &ranked, reply_cap, |hz| build(hz));
     if horizon_mut.is_empty() && !ranked.is_empty() {
-        // CLOUD-1611 R10: never cite the advertised floor when the caller
-        // already met it. Suggest a measured minimum from a 1-hub probe.
+        // CLOUD-1611 R10 / floor residual: never cite stale H+M when B already
+        // meets it. Suggest measured minimum from the cheapest 1-hub probe.
         let cheapest = ranked
             .iter()
             .min_by_key(|h| h.stream_tokens)
@@ -868,6 +927,17 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
              raise budget_tokens to at least {suggest} (measured for ≥1 hub; \
              body≈{body_need} + schema headroom {SCHEMA_HEADROOM_TOKENS})"
         )));
+    }
+    // Honesty: stamp the measured operable floor so agents do not treat H+M as
+    // the true minimum when JSON envelope > MIN_LAND_BODY.
+    if let Some(cheapest) = ranked.iter().min_by_key(|h| h.stream_tokens) {
+        let body_need = estimate_payload_tokens(&build(std::slice::from_ref(cheapest)));
+        let measured_floor = body_need
+            .saturating_add(SCHEMA_HEADROOM_TOKENS)
+            .max(SCHEMA_HEADROOM_TOKENS + MIN_LAND_BODY_TOKENS);
+        payload["measured_land_floor_tokens"] = json!(measured_floor);
+        payload["advertised_land_floor_tokens"] =
+            json!(SCHEMA_HEADROOM_TOKENS + MIN_LAND_BODY_TOKENS);
     }
     let h_s = merkle_horizon(&horizon_mut);
     if let Some(state) = world_registry()
@@ -2509,7 +2579,7 @@ mod tests {
         let err = pack_context_land(&req).expect_err("low budget must fail");
         let msg = err.to_string();
         assert!(
-            msg.contains("budget_tokens") && msg.contains("3400"),
+            msg.contains("budget_tokens") && msg.contains("3600"),
             "unexpected err: {msg}"
         );
     }
@@ -2522,14 +2592,29 @@ mod tests {
         let cache_s = cache.to_string_lossy().into_owned();
         let root = workspace_root();
 
-        // G2: at advertised floor, empty-hub refuse must suggest >3400.
+        // G2: below the new advertised floor (H+M=3600) must refuse with 3600.
         let world_low = format!("test-1611-low-{}", std::process::id());
         let mut req = land_request(&world_low, &cache);
         req.budget_tokens = Some(3400);
+        let err = pack_context_land(&req).expect_err("3400 < advertised 3600");
+        let msg = err.to_string();
+        assert!(
+            msg.contains("3600"),
+            "must advertise measured-aligned floor 3600: {msg}"
+        );
+
+        // At advertised floor 3600, fit-preserving eviction must keep ≥1 hub
+        // (or suggest a measured floor strictly above 3600 — never stale 3400).
+        let world_floor = format!("test-1611-floor-{}", std::process::id());
+        let mut req = land_request(&world_floor, &cache);
+        req.budget_tokens = Some(3600);
         match pack_context_land(&req) {
             Ok(ok) => {
-                // Some workspaces may still fit 1 hub at 3400; then no error.
                 assert_eq!(ok["ok"], true);
+                assert!(
+                    ok["hubs"].as_array().map(|a| !a.is_empty()).unwrap_or(false),
+                    "land@3600 must keep ≥1 hub after fit-preserving eviction: {ok}"
+                );
             }
             Err(err) => {
                 let msg = err.to_string();
@@ -2538,16 +2623,15 @@ mod tests {
                     "unexpected err: {msg}"
                 );
                 assert!(
-                    !msg.contains("at least 3400"),
-                    "must not cite stale floor when B>=3400: {msg}"
+                    !msg.contains("at least 3600") || msg.contains("at least 3601"),
+                    "must not cite stale equal floor without +1: {msg}"
                 );
-                // Extract suggested integer after "at least ".
                 let after = msg.split("at least ").nth(1).unwrap_or("");
                 let digits: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
                 let suggest: usize = digits.parse().unwrap_or(0);
                 assert!(
-                    suggest > 3400,
-                    "suggest={suggest} must be >3400; msg={msg}"
+                    suggest > 3600,
+                    "suggest={suggest} must be >3600; msg={msg}"
                 );
             }
         }
@@ -2649,7 +2733,7 @@ mod tests {
         let err = pack_context(quest.clone()).expect_err("low quest budget");
         let msg = err.to_string();
         assert!(
-            msg.contains("budget_tokens") && msg.contains("3400"),
+            msg.contains("budget_tokens") && msg.contains("3600"),
             "unexpected quest err: {msg}"
         );
         quest.budget_tokens = Some(4000);

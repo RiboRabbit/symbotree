@@ -3,16 +3,29 @@
 Session FS writes are allowlisted to `.symbotree/**` and `artifacts/**` only.
 `samples/**` is always denied for apply on the session plane.
 
+## Math / policy
+
+Allowlisted session apply with plane fallback enabled mirrors to the plane OS:
+
+\[
+\mathrm{plane\_persisted} =
+\mathbf{1}_{\mathrm{allowlist}(p)}\cdot\mathbf{1}_{\mathrm{fallback}}
+\]
+
+Then surgery honesty stamps `persisted := plane_persisted` (live counters
+restored). Admitted `crates/**` surgery stays session-pending only
+(\(\mathrm{plane\_persisted}=false\)) — never OS-mutate soak-host crates from MCP.
+
 ## Recipe
 
-1. Stage this fixture into the session cache (via `workspace.fs.read` / bridge
-   staging) under `.symbotree/fixtures/raw_sql.c`.
+1. Fixture is already on the plane checkout at `.symbotree/fixtures/raw_sql.c`
+   (no `workspace.fs.read` staging required when plane fallback is on).
 2. Dry-run: `execute_ast_surgery` with
    `{ "path": ".symbotree/fixtures/raw_sql.c", "dry_run": true }` —
    expect `applied=0`, `persisted=false`, `planned_replaced` / `planned_edited`
    carrying intent size, live `replaced`/`edited` zeroed.
-3. Apply: same path with `apply=true` after staging — session returns
-   `write_pending=true` (agent must flush pending apply); plane does not mutate
-   soak-host `samples/**`.
+3. Apply: same path with `apply=true` — expect
+   `plane_persisted=true`, `persisted=true`, `write_pending=true`
+   (agent flush still queued), live counters restored from `planned_*`.
 
 Hard denies unchanged: no public edge allowlist widen; no `SYMBOTREE_ALLOW_TOOLS=all`.
