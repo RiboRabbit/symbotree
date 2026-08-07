@@ -55,6 +55,7 @@ pub mod auth;
 pub mod delivery;
 pub mod fs_identity;
 pub mod mcp;
+pub mod homeostasis;
 pub mod ontology;
 pub mod platform;
 pub mod real_repo_baseline;

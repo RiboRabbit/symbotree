@@ -1,10 +1,12 @@
 # COGARCH-3501 | Phase 5 Homeostasis Controller — ADR
 
 **Type:** Architecture Decision Record (ADR)  
-**Status:** Proposed — implementable ticket/ADR; **docs only** (no daemon rewrite in this ticket)  
+**Status:** Accepted — implemented (Phase 5 controller + soak evidence)  
 **Depends on:** COGARCH-3500 (Phase 5 sketch), WORLD-3300 E0 (shipped), WORLD-3400 E1 (promote fail-closed / load default-off), CTXPACK-1801 (dispatch-point clamp), ENGINE-401 (attention + `PagedKvCache`)  
 **Invariants preserved:** C1–C8 (WORLD-3301); one `pack_context` tool; off `autonomy-edge`; eviction ≻ clamp; no silent E2–E∞ opens  
 **Out of scope:** Implementing E1 weight promote; attending clinic (E5); second MCP tool; rewriting STREAM-302 math; widening `autonomy-edge` / `SYMBOTREE_ALLOW_TOOLS=all`
+
+**Implementation note:** `execute_ast_surgery` admits Rust NodeHash targets but can only materialize `heal_off_by_one` for Rust. Phase 5 shipped as MCP-resolved NodeHash edit-mode patches (`query_ast_node` + `pack_context` edit + narrow source patches) into `homeostasis.rs` / `world.rs`.
 
 ---
 

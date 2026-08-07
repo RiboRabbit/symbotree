@@ -1,0 +1,57 @@
+{
+  "allowlist": {
+    "autonomy_allows_pack_context": true,
+    "autonomy_edge_allows_pack_context": false
+  },
+  "budget_B": 8000,
+  "controller": {
+    "L_hard": 1.0,
+    "L_recover": 0.7,
+    "L_soft": 0.85,
+    "alpha_L": 0.3,
+    "delta_theta": 5.0,
+    "hub_shrink": 0.7,
+    "k_star": 3
+  },
+  "mcp_tools_used": [
+    "pack_context",
+    "query_ast_node",
+    "execute_ast_surgery"
+  ],
+  "measured_at": "2026-08-07",
+  "out_of_scope_respected": {
+    "e1_promote_implemented_here": false,
+    "e5_clinic": false,
+    "second_mcp_tool": false,
+    "stream_302_rewrite": false
+  },
+  "references": {
+    "cogarch_3500": "docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md",
+    "cogarch_3501_adr": "docs/project-files/15-cognitive/COGARCH-3501-homeostasis-controller-adr.md",
+    "world_3302_kpi": "docs/project-files/14-world/WORLD-3302-kpi-evidence.json",
+    "world_3305_kpi": "docs/project-files/14-world/WORLD-3305-kpi-evidence.json"
+  },
+  "soak": {
+    "baseline_p95_latency_ms": 1852.094563,
+    "clamped_rate": 0.0,
+    "clamped_rate_max": 0.01,
+    "coverage_monotone_vs_load": true,
+    "eviction_dominant": true,
+    "eviction_turns": 3,
+    "focus_paths": 13,
+    "last_fatigue": "roam_only",
+    "mean_coverage": 0.0015904698425114865,
+    "min_coverage": 0.00040666937779585197,
+    "offered_load_over_B": 1.501500000000001,
+    "p95_latency_ms": 1808.65565,
+    "p95_over_baseline_max": 1.2,
+    "panic_count": 0,
+    "pass": true,
+    "turns_T": 20
+  },
+  "soak_budget_tokens": 2800,
+  "surgery_note": "execute_ast_surgery dry-run probed Rust admit (heal_off_by_one only); Phase 5 Rust shipped as narrow edit-mode patches against resolved NodeHashes",
+  "ticket": "COGARCH-3501",
+  "title": "Phase 5 homeostatic overload controller — soak evidence",
+  "workspace": "symbotree"
+}

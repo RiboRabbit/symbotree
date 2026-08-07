@@ -300,9 +300,9 @@ Phases align with shipped work where possible; later phases are **chartered proo
 
 ---
 
-### Phase 5 — Homeostatic overload controller (PARTIAL → COMPLETE)
+### Phase 5 — Homeostatic overload controller (COMPLETE — COGARCH-3501)
 
-**Status:** Eviction exists; explicit fatigue ladder / load \(L_t\) policy is the remaining cognitive glue.
+**Status:** Implemented — `HomeostasisState` on world session; \(L_t\) / fatigue ladder / soak evidence green (`COGARCH-3501-overload-soak-evidence.json`).
 
 **Claim:** Under Poisson arrivals of roam focus with mean cost rate \(\lambda \bar{c}\), if \(\lambda \bar{c} > B\) per turn, a shedding policy that drops lowest-\(\rho\) until fit yields expected overflow \(0\) and expected coverage
 
