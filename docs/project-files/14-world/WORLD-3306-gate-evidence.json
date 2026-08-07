@@ -1,0 +1,135 @@
+{
+  "ticket": "WORLD-3306",
+  "title": "Clinic bridge + ultimate-scope catalog gate",
+  "measured_at": "2026-08-07",
+  "workspace": "symbotree",
+  "epic": "WORLD-3300",
+  "status": "Complete",
+  "e0_closed": true,
+  "clinic_bridge": {
+    "orchestration_only": true,
+    "new_mcp_tool": false,
+    "pack_context_mode_clinic": false,
+    "edge_clinic": false,
+    "dry_run_default": true,
+    "apply_refused_in_3306": true,
+    "tools_called": [
+      "list_heal_queue",
+      "ingest_heal_queue",
+      "run_closed_loop",
+      "list_promote_status"
+    ],
+    "dx": "land/roam/travel/probe + quest/σ(C=heal|security) locus selection",
+    "rx": "SurgeryIntent stubs + heal-queue plan items via existing tools",
+    "or": "run_closed_loop dry_run=true",
+    "verify": "list_promote_status / closed_loop reply → main_untouched",
+    "live_mcp_private_plane": {
+      "list_heal_queue_ok": true,
+      "ingest_heal_queue_samples": true,
+      "run_closed_loop_dry_run_main_untouched": true,
+      "force_push_main": false,
+      "list_promote_status_note": "status_path may be null on dry_run; clinic uses closed_loop.main_untouched",
+      "fs_note": "Private-plane root was remote sticky host (CLOUD-1607 still open); prefer co-located daemon for branch-file pack"
+    },
+    "offline_dry_run": {
+      "ok": true,
+      "main_untouched": true,
+      "force_push_main": false,
+      "locus_count_min": 1
+    }
+  },
+  "kpi_rollup_from_evidence": {
+    "WORLD-3302": {
+      "LAND_star_over_B": 0.2457,
+      "floor_max": 0.35,
+      "hub_stream_cov": 1.0,
+      "floor_min": 0.45,
+      "pass": true
+    },
+    "WORLD-3303": {
+      "mean_Travel_tokens": 99.2,
+      "floor_max": 120,
+      "mean_eta": 568.57,
+      "floor_min": 10.0,
+      "max_Travel_over_B": 0.0145,
+      "floor_Travel_over_B_max": 0.05,
+      "pass": true
+    },
+    "WORLD-3304": {
+      "sigma_sign_flip": true,
+      "online_calibration": false,
+      "pass": true
+    },
+    "WORLD-3305": {
+      "patch_over_B": 0.00125,
+      "floor_patch_over_B_max": 0.05,
+      "session_reduction_ratio": 0.5800258025347196,
+      "floor_session_reduction_min": 0.55,
+      "break_even_turn": 3,
+      "floor_break_even_max": 3,
+      "repo_fit_ratio": 3.17975,
+      "travel_mandatory": true,
+      "clamped_count": 0,
+      "context_loss_count": 0,
+      "pass": true
+    },
+    "waivers": []
+  },
+  "allowlist": {
+    "autonomy_allows_pack_context": true,
+    "autonomy_edge_allows_pack_context": false,
+    "AUTONOMY_EDGE_TOOLS_byte_stable": true,
+    "AUTONOMY_EDGE_TOOLS": [
+      "drain_probe_telemetry",
+      "list_heal_queue",
+      "list_probe_targets",
+      "list_promote_status",
+      "list_stale_objects",
+      "list_telemetry_events",
+      "query_ast_node",
+      "run_sast_scan"
+    ]
+  },
+  "ultimate_epochs": {
+    "charter_committed": true,
+    "path": "docs/project-files/14-world/WORLD-3300-ultimate-epochs.md",
+    "epochs_named": ["E0", "E1", "E2", "E3", "E4", "E5", "E6", "E∞"],
+    "implemented_beyond_e0": false,
+    "opening_requires_product_ask": true
+  },
+  "catalog": {
+    "WORLD-3301": "implemented",
+    "WORLD-3302": "implemented",
+    "WORLD-3303": "implemented",
+    "WORLD-3304": "implemented",
+    "WORLD-3305": "implemented",
+    "WORLD-3306": "implemented",
+    "next_open_27": null,
+    "next_open_global": null,
+    "epic_WORLD-3300": "Complete",
+    "phase_28_invented": false
+  },
+  "gates": {
+    "validate_world_living_field_sh": true,
+    "world_validate_langgraph": true,
+    "r1_r7_rules_rewrite": false,
+    "r1_r7_note": "World modes already on pack_context MCP schema (3302–3305); clinic is orchestration not a pack mode — no STREAM/R1–R7 rewrite"
+  },
+  "mcp_tools_used": [
+    "pack_context (comprehend + edit)",
+    "query_ast_node",
+    "list_heal_queue",
+    "ingest_heal_queue",
+    "run_closed_loop (dry_run)",
+    "list_promote_status"
+  ],
+  "forbidden_unused": [
+    "attach_bpftime_probes",
+    "detach_bpftime_probes",
+    "inject_usdt_markers",
+    "attach_usdt_probes",
+    "drain_probe_telemetry",
+    "SYMBOTREE_ALLOW_TOOLS=all",
+    "pack_context on autonomy-edge"
+  ]
+}

@@ -1,7 +1,7 @@
 # WORLD-3300 | Living World Field — Evolve `pack_context` to Glory
 
 **Type:** Epic (post–CTXPACK-1800..2600 / post–PLATOPT-3200 / post–TINF-3200)  
-**Status:** Open (WORLD-3305 done — next WORLD-3306)  
+**Status:** Complete (E0 closed by WORLD-3306; E1–E∞ charter only)  
 **Owner role:** Principal Architect  
 **Phase:** 27  
 **Depends on:** CTXPACK-1801..1804 (`pack_context` + budget + rules), CTXPACK-1900..2300 (coverage, economics, pack-path), STREAM-301..304, CACHE-201..204, CLOUD-1601 (edge vs private), measured real-repo baseline CTXPACK-2002  
@@ -120,7 +120,7 @@ are implementation guidance inside tickets — freeze measured values in evidenc
 | **WORLD-3303** | Hierarchical Travel (meta-graph A*) + corridor probe | 137 | implemented | Cargo/ASG continents; least-cost paths; \(\eta\) ratchet |
 | **WORLD-3304** | Ontology kinds/properties/affordances + contextual \(\sigma\) | 138 | implemented | Out-of-box intuition; quest-weighted scores; honesty fields |
 | **WORLD-3305** | Diff evolve patches + Merkle \(H(S)\) + real-repo KPI ratchet | 139 | implemented | CACHE \(\Delta\) patches; session accounting extension; LangGraph validate |
-| **WORLD-3306** | Clinic bridge + ultimate-scope gate (catalog / edge / epochs) | 140 | pending | Orchestrate existing mutators; document E1–E∞; epic close discipline |
+| **WORLD-3306** | Clinic bridge + ultimate-scope gate (catalog / edge / epochs) | 140 | implemented | Clinic dry_run orchestration; validate_world_living_field; next_open(27) None; epic Complete |
 
 Honesty pattern: **3301 architecture → 3302..3305 impl slices → 3306 gate/freeze**.
 
@@ -143,13 +143,14 @@ Honesty pattern: **3301 architecture → 3302..3305 impl slices → 3306 gate/fr
 
 ## 6. Acceptance (epic DoD)
 
-- [ ] WORLD-3301..3306 Implemented (or cancelled with reason)
-- [ ] `catalog.next_open(27) is None` at close; global next may open **only** a
+- [x] WORLD-3301..3306 Implemented (or cancelled with reason)
+- [x] `catalog.next_open(27) is None` at close; global next may open **only** a
       product-asked E1+ epic (not silent heal/STREAM reopen)
-- [ ] KPI evidence JSON on real-repo corpus meets §3 floors
-- [ ] R1–R7 delivery channels regenerated if rules change
-- [ ] Public `autonomy-edge` / `AUTONOMY_EDGE_TOOLS` byte-stable
-- [ ] Ultimate epoch map (E1–E∞) committed; no fake “done forever”
+- [x] KPI evidence JSON on real-repo corpus meets §3 floors
+- [x] R1–R7 delivery channels regenerated if rules change
+      (no change required — world modes on MCP schema; clinic is orchestration)
+- [x] Public `autonomy-edge` / `AUTONOMY_EDGE_TOOLS` byte-stable
+- [x] Ultimate epoch map (E1–E∞) committed; no fake “done forever”
 
 ---
 

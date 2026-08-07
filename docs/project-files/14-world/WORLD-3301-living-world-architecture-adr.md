@@ -265,8 +265,8 @@ does not bypass C7 or invent L5.
 
 ## 9. Status line for epic
 
-**WORLD-3300:** WORLD-3305 **done** → **next** WORLD-3306 (clinic bridge +
-ultimate-scope catalog gate). Ticket 3306 remains pending.
+**WORLD-3300:** WORLD-3306 **done** — E0 Complete; `next_open(27)` None.
+E1–E∞ remain product-gated charter only (do not invent Phase 28+).
 
 ---
 

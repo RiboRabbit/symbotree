@@ -201,16 +201,15 @@ def test_catalog_loads_phases():
     assert catalog.get("TINF-3205").status == "implemented"
     assert catalog.get("TINF-3205").is_done is True
     assert catalog.next_open(26) is None
-    # Phase 27 WORLD-3300: 3301..3305 implemented; next_open → WORLD-3306.
-    assert catalog.next_open() is not None
-    assert catalog.next_open().id == "WORLD-3306"
-    assert catalog.next_open(27).id == "WORLD-3306"
+    # Phase 27 WORLD-3300: 3301..3306 implemented; next_open(27) None; epic Complete.
+    assert catalog.next_open() is None
+    assert catalog.next_open(27) is None
     assert catalog.get("WORLD-3301").status == "implemented"
     assert catalog.get("WORLD-3301").epic == "WORLD-3300"
     assert catalog.get("WORLD-3302").status == "implemented"
     assert catalog.get("WORLD-3303").status == "implemented"
     assert catalog.get("WORLD-3305").status == "implemented"
-    assert catalog.get("WORLD-3306").status == "pending"
+    assert catalog.get("WORLD-3306").status == "implemented"
     assert catalog.get("CTXPACK-2301") is not None
     assert catalog.get("CTXPACK-2301").status == "implemented"
     assert catalog.get("CTXPACK-2301").epic == "CTXPACK-2300"

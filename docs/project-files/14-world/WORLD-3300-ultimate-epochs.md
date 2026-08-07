@@ -1,10 +1,10 @@
 # WORLD-3300 — Ultimate evolution epochs (beyond E0)
 
-**Status:** Charter (product-gated)  
+**Status:** Frozen charter (E0 closed by WORLD-3306; E1–E∞ product-gated)  
 **Parent:** WORLD-3300 Living World Field  
 
-This epic’s DoD ships **E0** only. Evolution **must not stop**; later epochs
-open only via explicit product ask + new catalog phase.
+This epic’s DoD ships **E0** only (now Complete). Evolution **must not stop**;
+later epochs open only via explicit product ask + new catalog phase.
 
 | Epoch | Name | Capability | Depends | Forbidden without ask |
 |------:|------|------------|---------|------------------------|

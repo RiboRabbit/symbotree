@@ -104,6 +104,7 @@ from symbotree_orchestrator.warm_sticky_validate import (
     WARM_STICKY_TICKETS,
     verify_warm_sticky,
 )
+from symbotree_orchestrator.world_validate import WORLD_TICKETS, verify_world
 
 #: Tickets whose apply-mode execution should exercise the Rust CPU worker
 #: pool (PARSER-103) via a non-blocking async dispatch node, rather than
@@ -2055,6 +2056,36 @@ async def warm_sticky_validate_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def world_validate_node(state: OrchestratorState) -> dict[str, Any]:
+    """WORLD-3300 living-field gate / clinic evidence chunks (noop for other tickets)."""
+    selected = state.get("selected")
+    if not selected or selected["id"] not in WORLD_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped world verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_world(root, ticket_id=selected["id"])
+    execution = dict(state.get("execution") or {})
+    execution["world"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"World {selected['id']} across {result.get('chunk_count')} "
+                f"chunks: ok={result.get('ok')}"
+            )
+        ],
+    }
+
+
 async def platopt_validate_node(state: OrchestratorState) -> dict[str, Any]:
     """PLATOPT-3200 cadence / catalog evidence chunks (noop for other tickets)."""
     selected = state.get("selected")
@@ -2925,6 +2956,7 @@ def build_orchestrator_graph():
     graph.add_node("livebpf_validate", livebpf_validate_node)
     graph.add_node("warm_sticky_validate", warm_sticky_validate_node)
     graph.add_node("platopt_validate", platopt_validate_node)
+    graph.add_node("world_validate", world_validate_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -2999,7 +3031,8 @@ def build_orchestrator_graph():
     graph.add_edge("mcpops_validate", "livebpf_validate")
     graph.add_edge("livebpf_validate", "warm_sticky_validate")
     graph.add_edge("warm_sticky_validate", "platopt_validate")
-    graph.add_edge("platopt_validate", "verify_ticket")
+    graph.add_edge("platopt_validate", "world_validate")
+    graph.add_edge("world_validate", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -3068,7 +3101,7 @@ def run_orchestrator(
     `session_accounting_validate`, CTXPACK-1802/1902/2002;
     `local_ci_validate`, CIOPS retirement; `mcpops_validate`, MCPOPS-3000;
     `livebpf_validate`, TINF-3100; `warm_sticky_validate`, TINF-3200;
-    `platopt_validate`, PLATOPT-3200; `catalog_closure`, EPIC-000 empty-catalog
+    `platopt_validate`, PLATOPT-3200; `world_validate`, WORLD-3300; `catalog_closure`, EPIC-000 empty-catalog
     regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the
     existing synchronous call signature for callers (CLI, tests) that don't

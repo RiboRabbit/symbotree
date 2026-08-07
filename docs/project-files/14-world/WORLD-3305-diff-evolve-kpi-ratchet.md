@@ -53,7 +53,7 @@ w(C) learning (E1).
 
 ## 5. Status
 
-**WORLD-3305 done** → **next** WORLD-3306 (clinic bridge + ultimate-scope gate).
+**WORLD-3305 done** → **WORLD-3306 done** (clinic bridge + ultimate-scope gate; epic Complete).
 
 MCP tools used: `pack_context` (comprehend + edit), `query_ast_node`. Forbidden
 mutators unused. `AUTONOMY_EDGE_TOOLS` byte-stable.
