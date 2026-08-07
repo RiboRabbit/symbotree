@@ -50,7 +50,7 @@ def test_build_rx_plan_emits_intent_stubs():
     assert len(plan["heal_queue_items"]) == len(loci)
 
 
-def test_clinic_bridge_dry_run_main_untouched(tmp_path: Path):
+def test_clinic_bridge_dry_run_main_untouched():
     # Use repo root so default loci paths are meaningful; plan writes under .symbotree
     root = _root()
     result = asyncio.run(

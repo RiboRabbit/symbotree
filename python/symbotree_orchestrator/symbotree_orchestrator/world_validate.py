@@ -56,9 +56,6 @@ ENTRY_REL = Path("scripts/cloud_run_entrypoint.sh")
 ALLOW_REL = Path("crates/symbotree-daemon/src/allowlist.rs")
 TICKETS_REL = Path("agents/tickets.yaml")
 
-EPOCH_MARKERS = ("E1", "E2", "E3", "E4", "E5", "E6", "E∞", "E∞")
-
-
 def _read(root: Path, rel: Path) -> str:
     return (root / rel).read_text(encoding="utf-8", errors="replace")
 
