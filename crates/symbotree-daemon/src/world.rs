@@ -50,6 +50,8 @@ pub const LAND_BUDGET_FRACTION: f64 = 0.35;
 pub const ROAM_TELEPORT_ALPHA: f64 = 0.15;
 /// Headroom reserved so a one-shot schema prefix cannot force `clamped=true`.
 const SCHEMA_HEADROOM_TOKENS: usize = 2_200;
+/// Minimum body tokens land must keep after schema headroom so hubs survive eviction.
+const MIN_LAND_BODY_TOKENS: usize = 1_200;
 /// Max lines of hub stream body echoed in the land/roam reply (full body stays in session).
 const HUB_BODY_PREVIEW_LINES: usize = 12;
 /// Travel/probe hub previews stay tighter so Travel* ≤ 120 / Travel/B ≤ 0.05.
@@ -472,10 +474,58 @@ fn pack_hub(
     tokenizer: &ApproxCl100kTokenizer,
 ) -> Result<(usize, String), PlatformError> {
     let path_str = path.to_string_lossy().into_owned();
-    let raw_source = fs::read_to_string(path)
-        .map_err(|err| PlatformError::msg(format!("reading {path_str}: {err}")))?;
-    ensure_cached(cache, &path_str, &raw_source)?;
-    let packed = pack_file_at_threshold(cache, &path_str, &raw_source, threshold, tokenizer)?;
+    if path.is_dir() {
+        return Err(PlatformError::msg(format!(
+            "pack_context focus/path must be a source file, not a directory: {path_str}"
+        )));
+    }
+    // Absolute paths (continent hubs): OS read when session inactive.
+    // Relative paths (roam focus): PathResolver + plane-checkout fallback.
+    let (cache_key, raw_source) = if path.is_absolute() {
+        let rel = find_workspace_root(path)
+            .ok()
+            .and_then(|root| {
+                path.strip_prefix(&root)
+                    .ok()
+                    .map(|p| p.to_string_lossy().replace('\\', "/"))
+            })
+            .unwrap_or_else(|| path_str.clone());
+        let source = if crate::workspace_fs::session_active() {
+            crate::platform::read_source_text(&rel)?
+        } else {
+            crate::workspace_fs::note_bytes_source(crate::workspace_fs::BytesSource::OsDirect);
+            fs::read_to_string(path)
+                .map_err(|err| PlatformError::msg(format!("reading {path_str}: {err}")))?
+        };
+        (rel, source)
+    } else {
+        match crate::platform::read_source_text(&path_str) {
+            Ok(s) => (path_str.clone(), s),
+            Err(err) => {
+                // Tests often run with cwd = crates/symbotree-daemon; resolve via
+                // the Cargo workspace root so relative roam/land focus still works.
+                // Use current_dir() — find_workspace_root(".") cannot pop past `.`.
+                let root = match std::env::current_dir()
+                    .ok()
+                    .and_then(|cwd| find_workspace_root(&cwd).ok())
+                {
+                    Some(r) => r,
+                    None => return Err(err),
+                };
+                let abs = root.join(path);
+                if !abs.is_file() {
+                    return Err(err);
+                }
+                crate::workspace_fs::note_bytes_source(crate::workspace_fs::BytesSource::OsDirect);
+                let source = fs::read_to_string(&abs).map_err(|e| {
+                    PlatformError::msg(format!("reading {}: {e}", abs.display()))
+                })?;
+                (path_str.clone(), source)
+            }
+        }
+    };
+    ensure_cached(cache, &cache_key, &raw_source)?;
+    let packed = pack_file_at_threshold(cache, &cache_key, &raw_source, threshold, tokenizer)?;
     Ok((packed.stream_tokens, packed.body))
 }
 
@@ -571,8 +621,15 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     let world_id = resolve_world_id(req);
     let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
+    let min_land_budget = SCHEMA_HEADROOM_TOKENS + MIN_LAND_BODY_TOKENS;
+    if budget < min_land_budget {
+        return Err(PlatformError::msg(format!(
+            "pack_context land needs budget_tokens >= {min_land_budget} \
+             (schema headroom {SCHEMA_HEADROOM_TOKENS} + body {MIN_LAND_BODY_TOKENS}); got {budget}"
+        )));
+    }
     let land_cap = ((LAND_BUDGET_FRACTION * budget as f64).floor() as usize).max(1);
-    let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
+    let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(MIN_LAND_BODY_TOKENS);
     let tokenizer = ApproxCl100kTokenizer;
     // Aggressive threshold keeps hub streams small enough for LAND*/B ≤ 0.35.
     let threshold = req.threshold.unwrap_or(90.0).clamp(0.0, 100.0);
@@ -597,7 +654,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
             .strip_prefix(&root)
             .unwrap_or(dir)
             .to_string_lossy()
-            .into_owned();
+            .replace('\\', "/");
         continent_rows.push(ContinentRow {
             id: id.clone(),
             path: rel,
@@ -605,8 +662,13 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
             l0_summary: format!("continent={id} files={file_count} (Cargo crate)"),
         });
         for (cid, path) in continent_hub_candidates(id, dir) {
+            // Pass absolute path for reliable reads; store repo-relative in locus.
             let (stream_tokens, body) = pack_hub(&mut cache, &path, threshold, &tokenizer)?;
-            let path_str = path.to_string_lossy().into_owned();
+            let path_str = path
+                .strip_prefix(&root)
+                .unwrap_or(path.as_path())
+                .to_string_lossy()
+                .replace('\\', "/");
             let masked = is_masked_signal(&path_str, &body);
             let onto = score_locus(&path_str, &cid, stream_tokens, masked, ctx);
             candidates.push(HorizonLocus {
@@ -746,6 +808,12 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     let mut horizon_mut = horizon;
     // Prefer eviction so happy-path land replies stay under reply_cap (schema headroom).
     let mut payload = evict_until_fits(&mut horizon_mut, reply_cap, |hz| build(hz));
+    if horizon_mut.is_empty() && !ranked.is_empty() {
+        return Err(PlatformError::msg(format!(
+            "pack_context land: budget_tokens={budget} left no hubs after schema headroom; \
+             raise budget_tokens to at least {min_land_budget}"
+        )));
+    }
     let h_s = merkle_horizon(&horizon_mut);
     if let Some(state) = world_registry()
         .lock()
@@ -1527,6 +1595,76 @@ pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformErr
         .filter(|h| corridor_ids.iter().any(|c| c == &h.continent))
         .cloned()
         .collect();
+
+    // If land hubs were evicted / horizon empty, seed one hub per corridor continent
+    // so probe is usable after a thin land (never full dest dump).
+    if loci.is_empty() {
+        let root = state.workspace_root.clone();
+        let threshold = req.threshold.unwrap_or(90.0).clamp(0.0, 100.0);
+        let tokenizer = ApproxCl100kTokenizer;
+        drop(registry);
+        let mut cache = open_cache(req.cache.as_deref())?;
+        for cid in &corridor_ids {
+            let dir = root.join("crates").join(cid);
+            if !dir.is_dir() {
+                continue;
+            }
+            for (continent, path) in continent_hub_candidates(cid, &dir) {
+                let Ok((stream_tokens, body)) =
+                    pack_hub(&mut cache, &path, threshold, &tokenizer)
+                else {
+                    continue;
+                };
+                let path_str = path
+                    .strip_prefix(&root)
+                    .unwrap_or(path.as_path())
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let masked = is_masked_signal(&path_str, &body);
+                let onto = score_locus(&path_str, &continent, stream_tokens, masked, ctx);
+                loci.push(HorizonLocus {
+                    path: path_str,
+                    continent,
+                    stream_tokens,
+                    body,
+                    value: (stream_tokens as f64) * sigma_bias(onto.score),
+                });
+                break; // one hub per corridor continent
+            }
+            if loci.len() >= PROBE_LOCUS_CAP {
+                break;
+            }
+        }
+        loci.sort_by(|a, b| b.value.partial_cmp(&a.value).unwrap_or(Ordering::Equal));
+        loci.truncate(PROBE_LOCUS_CAP);
+
+        let mut registry = world_registry().lock().unwrap_or_else(|p| p.into_inner());
+        let state = registry.get_mut(&world_id).ok_or_else(|| {
+            PlatformError::msg(format!(
+                "pack_context probe lost world_id `{world_id}` during corridor seed"
+            ))
+        })?;
+        let world_id_owned = state.world_id.clone();
+        let horizon = state.horizon.clone();
+        drop(registry);
+        return finish_probe_payload(
+            req,
+            world_id_owned,
+            budget,
+            reply_cap,
+            ctx,
+            policy,
+            from,
+            to,
+            k,
+            path,
+            path_cost,
+            corridor_ids,
+            loci,
+            horizon,
+        );
+    }
+
     loci.sort_by(|a, b| b.value.partial_cmp(&a.value).unwrap_or(Ordering::Equal));
     loci.truncate(PROBE_LOCUS_CAP);
 
@@ -1534,6 +1672,40 @@ pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformErr
     let horizon = state.horizon.clone();
     drop(registry);
 
+    finish_probe_payload(
+        req,
+        world_id_owned,
+        budget,
+        reply_cap,
+        ctx,
+        policy,
+        from,
+        to,
+        k,
+        path,
+        path_cost,
+        corridor_ids,
+        loci,
+        horizon,
+    )
+}
+
+fn finish_probe_payload(
+    _req: &PackContextRequest,
+    world_id_owned: String,
+    budget: usize,
+    reply_cap: usize,
+    ctx: QuestContext,
+    policy: TravelPolicy,
+    from: String,
+    to: String,
+    k: u32,
+    path: Vec<String>,
+    path_cost: f64,
+    corridor_ids: Vec<String>,
+    mut loci: Vec<HorizonLocus>,
+    horizon: Vec<HorizonLocus>,
+) -> Result<Value, PlatformError> {
     let build = |hz_loci: &[HorizonLocus]| {
         let corridor_json: Vec<Value> = hz_loci
             .iter()
@@ -1558,16 +1730,16 @@ pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformErr
             "ok": true,
             "tool": "pack_context",
             "mode": "probe",
-            "world_id": world_id_owned,
+            "world_id": world_id_owned.clone(),
             "budget_tokens": budget,
             "context": ctx.as_str(),
             "policy": policy.as_str(),
-            "from": from,
-            "to": to,
+            "from": from.clone(),
+            "to": to.clone(),
             "k": k,
-            "path": path,
+            "path": path.clone(),
             "path_cost": path_cost,
-            "corridor_continents": corridor_ids,
+            "corridor_continents": corridor_ids.clone(),
             "corridor": corridor_json,
             "corridor_tokens": corridor_tokens,
             "full_dest_dump": false,
@@ -1580,23 +1752,17 @@ pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformErr
         })
     };
 
-    let mut loci_mut = loci;
-    let mut payload = evict_until_fits(&mut loci_mut, reply_cap.min(budget), |hz| build(hz));
+    let mut payload = evict_until_fits(&mut loci, reply_cap, |hz| build(hz));
     // Ensure corridor reply never silently expands into a continent dump.
-    while loci_mut.len() > PROBE_LOCUS_CAP {
-        loci_mut.pop();
-        payload = build(&loci_mut);
-    }
-
-    let h_s = merkle_horizon(&horizon);
-    if let Some(state) = world_registry()
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .get_mut(&world_id)
+    if payload["corridor"]
+        .as_array()
+        .map(|a| a.len())
+        .unwrap_or(0)
+        > PROBE_LOCUS_CAP
     {
-        state.h_s = h_s.clone();
+        loci.truncate(PROBE_LOCUS_CAP);
+        payload = build(&loci);
     }
-    payload["H(S)"] = json!(h_s);
     Ok(payload)
 }
 
@@ -1788,7 +1954,10 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
 
     for path in &watch {
         let path_buf = PathBuf::from(path);
-        let raw_source = match fs::read_to_string(&path_buf) {
+        if path_buf.is_dir() {
+            continue;
+        }
+        let raw_source = match crate::platform::read_source_text(path) {
             Ok(s) => s,
             Err(_) => continue,
         };
@@ -2071,6 +2240,59 @@ mod tests {
         assert!(
             reply_tokens <= DEFAULT_RESPONSE_BUDGET_TOKENS,
             "land reply {reply_tokens} > B"
+        );
+    }
+
+    #[test]
+    fn land_rejects_budget_below_schema_headroom() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-land-low.db");
+        let world_id = format!("test-land-low-{}", std::process::id());
+        let mut req = land_request(&world_id, &cache);
+        req.budget_tokens = Some(500);
+        let err = pack_context_land(&req).expect_err("low budget must fail");
+        let msg = err.to_string();
+        assert!(
+            msg.contains("budget_tokens") && msg.contains("3400"),
+            "unexpected err: {msg}"
+        );
+    }
+
+    #[test]
+    fn roam_rejects_directory_focus_with_clear_error() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-roam-dir.db");
+        let world_id = format!("test-roam-dir-{}", std::process::id());
+        let _land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let roam_req = PackContextRequest {
+            paths: vec![],
+            path: None,
+            hash: None,
+            node_id: None,
+            content_hash: None,
+            mode: "roam".into(),
+            threshold: Some(90.0),
+            depth: None,
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            session_id: Some(world_id.clone()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: Some(world_id),
+            since: Some("H(S)".into()),
+            h_s: None,
+            focus: vec!["crates/symbotree-daemon".into()],
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
+            context: None,
+            quest: None,
+        };
+        let err = pack_context_roam(&roam_req).expect_err("directory focus");
+        let msg = err.to_string();
+        assert!(
+            msg.contains("directory") || msg.contains("source file"),
+            "unexpected err: {msg}"
         );
     }
 

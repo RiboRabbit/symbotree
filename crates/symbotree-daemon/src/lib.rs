@@ -108,6 +108,6 @@ pub use session_accounting::{
 };
 pub use symbotree_instrument::ProbeManager;
 pub use workspace_fs::{
-    handle_workspace_fs_rpc, session_active, session_id_from_env, write_allowed, PathResolver,
-    ENV_WORKSPACE_SESSION,
+    handle_workspace_fs_rpc, session_active, session_id_from_env, take_last_bytes_source,
+    write_allowed, BytesSource, PathResolver, ENV_SESSION_PLANE_FALLBACK, ENV_WORKSPACE_SESSION,
 };
