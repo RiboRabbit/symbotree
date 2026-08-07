@@ -1,0 +1,54 @@
+{
+  "ticket": "CLOUD-1607",
+  "title": "Workspace FS bridge ADR + fs_identity foundation",
+  "measured_at": "2026-08-07",
+  "workspace": "symbotree",
+  "epoch": "E4",
+  "phase": 28,
+  "adr_status": "Accepted",
+  "fs_identity": {
+    "wire_values": ["local", "plane_split", "session"],
+    "module": "crates/symbotree-daemon/src/fs_identity.rs",
+    "stamped_at": "dispatch_tool_with_probes",
+    "clamp_preserves_fields": true,
+    "env_override": "SYMBOTREE_FS_IDENTITY",
+    "agent_marker": "SYMBOTREE_AGENT_WORKSPACE",
+    "local_bridge_forces_local": true,
+    "session_backend": "deferred_CLOUD-1609"
+  },
+  "allowlist": {
+    "autonomy_allows_pack_context": true,
+    "autonomy_edge_allows_pack_context": false,
+    "AUTONOMY_EDGE_TOOLS_byte_stable": true
+  },
+  "catalog": {
+    "CLOUD-1607": "implemented",
+    "CLOUD-1608": "partial",
+    "CLOUD-1609": "pending",
+    "CLOUD-1610": "pending",
+    "next_open_28": "CLOUD-1608",
+    "phase_27_closed": true
+  },
+  "mcp_tools_used": [
+    "pack_context (comprehend)",
+    "query_ast_node"
+  ],
+  "forbidden_unused": [
+    "attach_bpftime_probes",
+    "SYMBOTREE_ALLOW_TOOLS=all",
+    "pack_context on autonomy-edge",
+    "sticky auto-git-pull of uncommitted workspace"
+  ],
+  "operator_note": "Prefer symbotree-local for agent-authored bytes; remote plane remains plane_split until CLOUD-1609.",
+  "live_observation": {
+    "remote_plane_pack_context": "plane_split (branch-local fs_identity.rs invisible on sticky plane until push+refresh)",
+    "preferred_path": "symbotree-local + SYMBOTREE_FS_IDENTITY=local",
+    "smoke": "scripts/smoke_cloud_1608_local_fs_identity.py",
+    "smoke_live": {
+      "ok": true,
+      "fs_identity": "local",
+      "fixture": ".symbotree/smoke-1608-fixture.rs",
+      "measured_at": "2026-08-07"
+    }
+  }
+}

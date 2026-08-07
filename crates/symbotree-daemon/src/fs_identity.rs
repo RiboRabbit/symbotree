@@ -1,0 +1,242 @@
+//! CLOUD-1607 / E4: filesystem identity for agent ↔ MCP plane.
+//!
+//! Every MCP tool reply should declare how path arguments were resolved so
+//! agents never pretend a remote plane saw agent-local `/workspace` bytes.
+//!
+//! Backends (ADR §6):
+//! - `local` — daemon OS FS is the agent workspace (co-located / stdio bridge)
+//! - `plane_split` — daemon FS is a distinct checkout (sticky/remote); honesty required
+//! - `session` — reserved for CLOUD-1609 workspace.fs RPC (not active yet)
+//!
+//! Override: `SYMBOTREE_FS_IDENTITY=local|plane_split|session`.
+//! Agent marker: `SYMBOTREE_AGENT_WORKSPACE` (absolute path the agent edits).
+
+use serde::Serialize;
+use serde_json::{json, Value};
+use std::env;
+use std::path::{Path, PathBuf};
+
+/// Normative wire values (ADR §6 / §10).
+pub const FS_IDENTITY_LOCAL: &str = "local";
+pub const FS_IDENTITY_PLANE_SPLIT: &str = "plane_split";
+pub const FS_IDENTITY_SESSION: &str = "session";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FsIdentity {
+    Local,
+    PlaneSplit,
+    Session,
+}
+
+impl FsIdentity {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Local => FS_IDENTITY_LOCAL,
+            Self::PlaneSplit => FS_IDENTITY_PLANE_SPLIT,
+            Self::Session => FS_IDENTITY_SESSION,
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "local" => Some(Self::Local),
+            "plane_split" | "split" | "plane" => Some(Self::PlaneSplit),
+            "session" => Some(Self::Session),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct FsIdentityReport {
+    pub fs_identity: FsIdentity,
+    /// Redacted daemon process CWD (last two components only).
+    pub plane_root_redacted: String,
+    /// Redacted agent workspace hint when known.
+    pub agent_workspace_redacted: Option<String>,
+    /// How the identity was chosen.
+    pub detection: &'static str,
+}
+
+fn redact_path(path: &Path) -> String {
+    let parts: Vec<_> = path
+        .components()
+        .filter_map(|c| c.as_os_str().to_str())
+        .collect();
+    match parts.as_slice() {
+        [] => "∅".into(),
+        [only] => (*only).into(),
+        [.., a, b] => format!("…/{a}/{b}"),
+    }
+}
+
+fn env_path(key: &str) -> Option<PathBuf> {
+    let raw = env::var(key).ok()?;
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(PathBuf::from(trimmed))
+}
+
+fn paths_equal(a: &Path, b: &Path) -> bool {
+    if let (Ok(ca), Ok(cb)) = (a.canonicalize(), b.canonicalize()) {
+        return ca == cb;
+    }
+    a == b
+}
+
+/// Detect FS identity for this daemon process.
+///
+/// Order:
+/// 1. Explicit `SYMBOTREE_FS_IDENTITY`
+/// 2. `SYMBOTREE_AGENT_WORKSPACE` equals process CWD → `local`
+/// 3. CWD looks like Cursor Cloud `/workspace` → `local`
+/// 4. Else → `plane_split` (honest default for sticky/remote)
+pub fn detect_fs_identity() -> FsIdentityReport {
+    let cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let plane_root_redacted = redact_path(&cwd);
+    let agent_ws =
+        env_path("SYMBOTREE_AGENT_WORKSPACE").or_else(|| env_path("SYMBOTREE_WORKSPACE"));
+    let agent_workspace_redacted = agent_ws.as_ref().map(|p| redact_path(p));
+
+    if let Ok(raw) = env::var("SYMBOTREE_FS_IDENTITY") {
+        if let Some(id) = FsIdentity::parse(&raw) {
+            return FsIdentityReport {
+                fs_identity: id,
+                plane_root_redacted,
+                agent_workspace_redacted,
+                detection: "env_override",
+            };
+        }
+    }
+
+    if let Some(agent) = agent_ws.as_ref() {
+        if paths_equal(&cwd, agent) {
+            return FsIdentityReport {
+                fs_identity: FsIdentity::Local,
+                plane_root_redacted,
+                agent_workspace_redacted,
+                detection: "agent_workspace_matches_cwd",
+            };
+        }
+    }
+
+    // Cursor Cloud Agents use `/workspace` as the checkout root.
+    if cwd == Path::new("/workspace")
+        || cwd
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n == "workspace")
+            && cwd
+                .parent()
+                .is_some_and(|p| p == Path::new("/") || p.as_os_str().is_empty())
+    {
+        return FsIdentityReport {
+            fs_identity: FsIdentity::Local,
+            plane_root_redacted,
+            agent_workspace_redacted,
+            detection: "cursor_workspace_cwd",
+        };
+    }
+
+    FsIdentityReport {
+        fs_identity: FsIdentity::PlaneSplit,
+        plane_root_redacted,
+        agent_workspace_redacted,
+        detection: "default_plane_split",
+    }
+}
+
+/// Stamp `fs_identity` (+ redacted roots) onto an MCP tool reply object.
+///
+/// No-op for non-objects. Does not overwrite an existing `fs_identity` key
+/// (callers / tests may set it explicitly).
+pub fn attach_fs_identity(payload: &mut Value) {
+    let Some(obj) = payload.as_object_mut() else {
+        return;
+    };
+    if obj.contains_key("fs_identity") {
+        return;
+    }
+    let report = detect_fs_identity();
+    obj.insert("fs_identity".into(), json!(report.fs_identity.as_str()));
+    obj.insert(
+        "plane_root_redacted".into(),
+        json!(report.plane_root_redacted),
+    );
+    if let Some(agent) = report.agent_workspace_redacted {
+        obj.insert("agent_workspace_redacted".into(), json!(agent));
+    }
+    obj.insert("fs_identity_detection".into(), json!(report.detection));
+}
+
+/// Convenience: attach identity and return owned value.
+pub fn with_fs_identity(mut payload: Value) -> Value {
+    attach_fs_identity(&mut payload);
+    payload
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    /// Env mutation is process-global; serialize tests that touch it.
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn parse_wire_values() {
+        assert_eq!(FsIdentity::parse("local"), Some(FsIdentity::Local));
+        assert_eq!(
+            FsIdentity::parse("plane_split"),
+            Some(FsIdentity::PlaneSplit)
+        );
+        assert_eq!(FsIdentity::parse("session"), Some(FsIdentity::Session));
+        assert_eq!(FsIdentity::parse("nope"), None);
+    }
+
+    #[test]
+    fn redact_keeps_tail() {
+        let p = Path::new("/home/runner/work/tinf/tinf/work");
+        assert_eq!(redact_path(p), "…/tinf/work");
+    }
+
+    #[test]
+    fn attach_does_not_overwrite() {
+        let mut v = json!({"ok": true, "fs_identity": "session"});
+        attach_fs_identity(&mut v);
+        assert_eq!(v["fs_identity"], "session");
+    }
+
+    #[test]
+    fn env_override_local() {
+        let _g = ENV_LOCK.lock().unwrap();
+        env::set_var("SYMBOTREE_FS_IDENTITY", "local");
+        let report = detect_fs_identity();
+        env::remove_var("SYMBOTREE_FS_IDENTITY");
+        assert_eq!(report.fs_identity, FsIdentity::Local);
+        assert_eq!(report.detection, "env_override");
+    }
+
+    #[test]
+    fn env_override_plane_split() {
+        let _g = ENV_LOCK.lock().unwrap();
+        env::set_var("SYMBOTREE_FS_IDENTITY", "plane_split");
+        let report = detect_fs_identity();
+        env::remove_var("SYMBOTREE_FS_IDENTITY");
+        assert_eq!(report.fs_identity, FsIdentity::PlaneSplit);
+    }
+
+    #[test]
+    fn with_fs_identity_stamps_object() {
+        let _g = ENV_LOCK.lock().unwrap();
+        env::set_var("SYMBOTREE_FS_IDENTITY", "plane_split");
+        let v = with_fs_identity(json!({"ok": true, "tool": "pack_context"}));
+        env::remove_var("SYMBOTREE_FS_IDENTITY");
+        assert_eq!(v["fs_identity"], "plane_split");
+        assert!(v.get("plane_root_redacted").is_some());
+        assert_eq!(v["fs_identity_detection"], "env_override");
+    }
+}

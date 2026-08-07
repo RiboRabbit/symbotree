@@ -49,6 +49,10 @@ from symbotree_orchestrator.fidelity_surgery import (
     FIDELITY_FIXTURE_FILES,
     fidelity_surgery_concurrently,
 )
+from symbotree_orchestrator.fs_identity_validate import (
+    FS_IDENTITY_TICKETS,
+    verify_fs_identity,
+)
 from symbotree_orchestrator.full_heal_iteration import verify_full_heal_iteration
 from symbotree_orchestrator.gate_evidence_promote import verify_gate_evidence_promote
 from symbotree_orchestrator.heal_queue import verify_heal_queue
@@ -2056,6 +2060,36 @@ async def warm_sticky_validate_node(state: OrchestratorState) -> dict[str, Any]:
     }
 
 
+async def fs_identity_validate_node(state: OrchestratorState) -> dict[str, Any]:
+    """CLOUD-1607 FS identity / E4 gate chunks (noop for other tickets)."""
+    selected = state.get("selected")
+    if not selected or selected["id"] not in FS_IDENTITY_TICKETS:
+        return {}
+    if not state.get("apply"):
+        return {
+            "messages": [
+                f"Skipped fs-identity verification for {selected['id']} (apply=False)"
+            ]
+        }
+
+    root = Path(state["root"])
+    result = await verify_fs_identity(root, ticket_id=selected["id"])
+    execution = dict(state.get("execution") or {})
+    execution["fs_identity"] = result
+    skipped = bool(result.get("skipped"))
+    if not (skipped or result.get("ok")):
+        execution["ok"] = False
+    return {
+        "execution": execution,
+        "messages": [
+            (
+                f"FS identity {selected['id']} across {result.get('chunk_count')} "
+                f"chunks: ok={result.get('ok')}"
+            )
+        ],
+    }
+
+
 async def world_validate_node(state: OrchestratorState) -> dict[str, Any]:
     """WORLD-3300 living-field gate / clinic evidence chunks (noop for other tickets)."""
     selected = state.get("selected")
@@ -2957,6 +2991,7 @@ def build_orchestrator_graph():
     graph.add_node("warm_sticky_validate", warm_sticky_validate_node)
     graph.add_node("platopt_validate", platopt_validate_node)
     graph.add_node("world_validate", world_validate_node)
+    graph.add_node("fs_identity_validate", fs_identity_validate_node)
     graph.add_node("verify_ticket", verify_node)
     graph.add_node("catalog_closure", catalog_closure_node)
 
@@ -3032,7 +3067,8 @@ def build_orchestrator_graph():
     graph.add_edge("livebpf_validate", "warm_sticky_validate")
     graph.add_edge("warm_sticky_validate", "platopt_validate")
     graph.add_edge("platopt_validate", "world_validate")
-    graph.add_edge("world_validate", "verify_ticket")
+    graph.add_edge("world_validate", "fs_identity_validate")
+    graph.add_edge("fs_identity_validate", "verify_ticket")
     graph.add_edge("verify_ticket", END)
     return graph.compile()
 
@@ -3101,7 +3137,7 @@ def run_orchestrator(
     `session_accounting_validate`, CTXPACK-1802/1902/2002;
     `local_ci_validate`, CIOPS retirement; `mcpops_validate`, MCPOPS-3000;
     `livebpf_validate`, TINF-3100; `warm_sticky_validate`, TINF-3200;
-    `platopt_validate`, PLATOPT-3200; `world_validate`, WORLD-3300; `catalog_closure`, EPIC-000 empty-catalog
+    `platopt_validate`, PLATOPT-3200; `world_validate`, WORLD-3300; `fs_identity_validate`, CLOUD-1607 E4; `catalog_closure`, EPIC-000 empty-catalog
     regression) that await subprocesses without blocking the event loop, so
     the graph must be driven via `ainvoke`. This wrapper preserves the
     existing synchronous call signature for callers (CLI, tests) that don't

@@ -543,19 +543,24 @@ def check_epic_closed(root: Path) -> dict[str, Any]:
         status_issues.append(f"catalog.next_open(25)={phase25_id}")
     if phase26_id is not None:
         status_issues.append(f"catalog.next_open(26)={phase26_id}")
-    # Phase 27 WORLD-3300 may be open by product ask; only WORLD-330* allowed
-    # as global next_open after PLATOPT close (no silent heal/STREAM reopen).
-    if next_open_id is not None and not str(next_open_id).startswith("WORLD-330"):
+    # Phase 27 WORLD-3300 / Phase 28 CLOUD-1607 E4 may be open by product ask.
+    # Only WORLD-330* or CLOUD-16* allowed as global next_open after PLATOPT close.
+    if next_open_id is not None and not (
+        str(next_open_id).startswith("WORLD-330")
+        or str(next_open_id).startswith("CLOUD-16")
+    ):
         status_issues.append(f"catalog.next_open()={next_open_id}")
 
-    world_ok = next_open_id is None or str(next_open_id).startswith("WORLD-330")
+    successor_ok = next_open_id is None or str(next_open_id).startswith(
+        "WORLD-330"
+    ) or str(next_open_id).startswith("CLOUD-16")
     return {
         "ok": not missing_files
         and not missing_symbols
         and not status_issues
         and phase25_id is None
         and phase26_id is None
-        and world_ok,
+        and successor_ok,
         "missing_files": missing_files,
         "missing_symbols": missing_symbols,
         "status_issues": status_issues,

@@ -1018,6 +1018,11 @@ fn apply_response_budget_clamp(result: Value, requested_budget: Option<usize>) -
 
     let ok = result.get("ok").cloned().unwrap_or(json!(true));
     let tool = result.get("tool").cloned().unwrap_or(Value::Null);
+    // CLOUD-1607: preserve FS honesty fields across clamp.
+    let fs_identity = result.get("fs_identity").cloned();
+    let plane_root_redacted = result.get("plane_root_redacted").cloned();
+    let agent_workspace_redacted = result.get("agent_workspace_redacted").cloned();
+    let fs_identity_detection = result.get("fs_identity_detection").cloned();
     let overhead_probe = json!({
         "ok": ok,
         "tool": tool,
@@ -1030,14 +1035,29 @@ fn apply_response_budget_clamp(result: Value, requested_budget: Option<usize>) -
     let preview_budget = budget.saturating_sub(overhead_tokens);
     let preview = truncate_to_token_budget(&full_text, preview_budget);
 
-    json!({
+    let mut clamped = json!({
         "ok": ok,
         "tool": tool,
         "clamped": true,
         "budget_tokens": budget,
         "original_tokens": original_tokens,
         "preview": preview,
-    })
+    });
+    if let Some(obj) = clamped.as_object_mut() {
+        if let Some(v) = fs_identity {
+            obj.insert("fs_identity".into(), v);
+        }
+        if let Some(v) = plane_root_redacted {
+            obj.insert("plane_root_redacted".into(), v);
+        }
+        if let Some(v) = agent_workspace_redacted {
+            obj.insert("agent_workspace_redacted".into(), v);
+        }
+        if let Some(v) = fs_identity_detection {
+            obj.insert("fs_identity_detection".into(), v);
+        }
+    }
+    clamped
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -2215,7 +2235,9 @@ pub fn dispatch_tool_with_probes(
         .get("budget_tokens")
         .and_then(|v| v.as_u64())
         .map(|v| v as usize);
-    let result = dispatch_tool_inner(name, arguments, probes)?;
+    let mut result = dispatch_tool_inner(name, arguments, probes)?;
+    // CLOUD-1607: stamp fs_identity on every MCP tool reply before clamp.
+    crate::fs_identity::attach_fs_identity(&mut result);
     Ok(apply_response_budget_clamp(result, budget_tokens))
 }
 

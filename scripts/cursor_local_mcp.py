@@ -257,6 +257,11 @@ async def ensure_daemon(
     # The daemon persists a generated token into --token-file; a stale env
     # token would silently win and desynchronize the bridge.
     env.pop("SYMBOTREE_RPC_TOKEN", None)
+    # CLOUD-1607: co-located stdio bridge ⇒ local FS identity. Tell the daemon
+    # which workspace the agent edits so replies stamp fs_identity=local.
+    env["SYMBOTREE_FS_IDENTITY"] = "local"
+    env["SYMBOTREE_AGENT_WORKSPACE"] = str(root.resolve())
+    env["SYMBOTREE_WORKSPACE"] = str(root.resolve())
     with open(log_path, "ab") as log:
         proc = subprocess.Popen(  # noqa: S603 - fixed argv, workspace-local binary
             args,
