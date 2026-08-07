@@ -40,6 +40,7 @@ if [[ -f "${BOOT}" ]] \
   && grep -q 'SYMBOTREE_BPFTIME_HOME' "${BOOT}" \
   && grep -q 'systemd\|systemctl' "${BOOT}" \
   && grep -q 'tailscale\|Tailscale' "${BOOT}" \
+  && grep -qE 'tailscale up.*--ssh|--ssh' "${BOOT}" \
   && grep -q 'token-file\|TOKEN_FILE\|rpc.token' "${BOOT}" \
   && grep -q 'TINF-3202' "${BOOT}" \
   && grep -q '\-\-check' "${BOOT}" \

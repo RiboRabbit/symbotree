@@ -115,7 +115,7 @@ without relying on interactive shell profile hooks.
 | Secret | Sticky host | Notes |
 |--------|-------------|-------|
 | MCP Bearer | `rpc.token` and/or `SYMBOTREE_SM_RPC_TOKEN_SECRET` | chmod 600; rotate if leaked |
-| Tailscale | `SYMBOTREE_TS_AUTHKEY_FILE` / `TS_AUTHKEY` / SM | Prefer tagged reusable key |
+| Tailscale | `SYMBOTREE_TS_AUTHKEY_FILE` / `TS_AUTHKEY` / SM | Prefer tagged reusable key; join with `--ssh` |
 | Source fetch | Deploy key / SM PAT on the VM | Not in product-repo CI |
 
 **Never** commit token values. **Never** put Tailscale auth keys into
@@ -133,7 +133,7 @@ product-repo GitHub Actions for this epic. Public Cloud Run stays
 | bpftime | `bootstrap_bpftime.sh` skip-if-present → `bpftime_rebuilt=false` |
 | cargo release | incremental `target/` reuse |
 | systemd unit | re-render + `daemon-reload` when `--enable-systemd` |
-| Tailscale | skip join when already up |
+| Tailscale | skip join when already up; ensure `tailscale set --ssh` / `up --ssh` |
 | smoke | cheap localhost attest |
 
 Fresh host pays cold cost once; re-runs are minutes, not hours.
