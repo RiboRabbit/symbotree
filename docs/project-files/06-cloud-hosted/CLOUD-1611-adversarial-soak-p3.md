@@ -167,6 +167,16 @@ Also live: R6 structured miss (`path` + `allowlist` + `hint`); R14 travel has `t
 | **G2′** advertised floor | refuse \(B<3600\) citing 3600; success stamps `advertised_land_floor_tokens=3600` |
 | **R7′** allowlisted apply | `plane_persisted=true`, `persisted=true` on `.symbotree/fixtures/**` with fallback; crates admitted = session-only |
 
+### Live private-plane (post-redeploy of floor+R7)
+
+| Gate | Result | Evidence |
+|------|--------|----------|
+| **G2′** | **PASS** | land@3400 → `needs budget_tokens >= 3600 (schema headroom 2200 + body 1400)` |
+| **G1′** | **PASS** | land@3600 first-emit: `ok=true`, `hubs=1`, `clamped=false`, `advertised_land_floor_tokens=3600`, `measured_land_floor_tokens=3600`, `schema_emitted=true` |
+| **G6** (smoke) | **PASS** | same world → security quest: `loci[0]=crates/symbotree-sast/src/lib.rs` score `0.992` |
+| **R7′** dry_run | **PASS** | `.symbotree/fixtures/raw_sql.c`: `applied=0`, `persisted=false`, `replaced=0`/`edited=0`, `planned_replaced=1` |
+| **R7′** apply | **PASS** | `plane_persisted=true`, `persisted=true`, `applied=1`, `replaced=1`, `write_pending=true`, `persist_reason=session+plane_os: allowlisted mirror write…` |
+
 ## Soft leftovers after #175 (status)
 
 | Area | Why |
