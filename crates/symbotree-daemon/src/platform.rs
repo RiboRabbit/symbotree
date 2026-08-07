@@ -457,15 +457,36 @@ fn resolve_pack_paths(req: &PackContextRequest) -> Vec<String> {
 }
 
 /// CLOUD-1609: open source bytes via session PathResolver when active.
-fn read_source_text(path: &str) -> Result<String, PlatformError> {
+///
+/// Session cache hits stamp `bytes_source=session_staged`. Session misses fall
+/// back to the plane checkout (unless `SYMBOTREE_SESSION_PLANE_FALLBACK=0`) and
+/// stamp `bytes_source=plane_checkout`.
+///
+/// When session is inactive, relative paths resolve first against cwd, then
+/// against `PathResolver::workspace_root` (so land/roam work when tests run
+/// with cwd = `crates/symbotree-daemon`).
+pub(crate) fn read_source_text(path: &str) -> Result<String, PlatformError> {
     let resolver = crate::workspace_fs::PathResolver::from_env();
     if resolver.is_session() {
         return resolver
             .read_text(path)
             .map_err(|err| PlatformError::msg(format!("session read {path}: {err}")));
     }
-    std::fs::read_to_string(path)
-        .map_err(|err| PlatformError::msg(format!("reading source file {path}: {err}")))
+    crate::workspace_fs::note_bytes_source(crate::workspace_fs::BytesSource::OsDirect);
+    let p = std::path::Path::new(path);
+    if p.is_file() {
+        return std::fs::read_to_string(p)
+            .map_err(|err| PlatformError::msg(format!("reading source file {path}: {err}")));
+    }
+    let joined = resolver.workspace_root.join(p);
+    if joined.is_file() {
+        return std::fs::read_to_string(&joined).map_err(|err| {
+            PlatformError::msg(format!("reading source file {}: {err}", joined.display()))
+        });
+    }
+    Err(PlatformError::msg(format!(
+        "reading source file {path}: No such file or directory (os error 2)"
+    )))
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1925,8 +1946,7 @@ pub fn inject_usdt_markers(req: InjectUsdtMarkersRequest) -> Result<Value, Platf
             language.as_str()
         )));
     }
-    let source = std::fs::read_to_string(&req.path)
-        .map_err(|err| PlatformError::msg(format!("read {}: {err}", req.path)))?;
+    let source = read_source_text(&req.path)?;
     let mut cache = open_cache(req.cache.as_deref())?;
     let report = inject_usdt_nops_for_jit_source(&mut cache, &req.path, &source, language)
         .map_err(|err| PlatformError::msg(err.to_string()))?;
@@ -1962,8 +1982,7 @@ pub fn attach_usdt_probes(
             language.as_str()
         )));
     }
-    let source = std::fs::read_to_string(&req.path)
-        .map_err(|err| PlatformError::msg(format!("read {}: {err}", req.path)))?;
+    let source = read_source_text(&req.path)?;
     let mut cache = open_cache(req.cache.as_deref())?;
 
     let (markers, modified_source, zero_logic) = if req.inject {

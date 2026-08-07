@@ -556,7 +556,70 @@ pub fn run_closed_loop(
                 q
             }
             Ok(_) => {
-                let detail = format!("heal queue empty: {}", queue_path.display());
+                let detail = format!(
+                    "heal queue empty: {} — bootstrap via demo=true or ingest_heal_queue",
+                    queue_path.display()
+                );
+                // Dry-run inspection: empty queue is a soft plan (ok), not a hard fail.
+                // Apply / sandbox materialization still requires heal items.
+                if !options.apply {
+                    stages.push(stage("queue", true, true, detail.clone()));
+                    let plan = PromotePlan {
+                        branch: format!("{}-none", options.branch_prefix),
+                        base: "main".into(),
+                        pr_title: "fix(AUTONOMY-1506): heal none".into(),
+                        pr_body: format!(
+                            "## Closed-loop heal promotion (AUTONOMY-1506)\n\n\
+                             Dry-run with empty heal queue.\n\n\
+                             Bootstrap: `run_closed_loop` with `demo=true`, or \
+                             `ingest_heal_queue` then re-run.\n\n\
+                             ### Safety\n\
+                             - No silent `main` mutations\n\
+                             - No force-push to `main`\n\
+                             - Queue path: `{}`\n",
+                            queue_path.display()
+                        ),
+                        artifact_mappings: vec![],
+                        ci_gates: ci_gates.clone(),
+                        force_push_main: false,
+                    };
+                    let report = ClosedLoopReport {
+                        ticket: CLOSED_LOOP_TICKET.into(),
+                        mode: mode.into(),
+                        stages,
+                        plan: plan.clone(),
+                        heal: None,
+                        sandbox_path: None,
+                        pr_artifact_path: None,
+                        status_path: None,
+                        overseer_artifact: None,
+                        rolled_back: false,
+                        main_untouched: true,
+                        force_push_main: false,
+                        ok: true,
+                        detail,
+                    };
+                    if options.persist_status {
+                        let status_path = default_status_path(root);
+                        let status = PromoteStatus {
+                            ticket: CLOSED_LOOP_TICKET.into(),
+                            mode: report.mode.clone(),
+                            branch: report.plan.branch.clone(),
+                            ok: report.ok,
+                            rolled_back: report.rolled_back,
+                            main_untouched: report.main_untouched,
+                            force_push_main: false,
+                            pr_artifact_path: None,
+                            sandbox_path: None,
+                            detail: report.detail.clone(),
+                        };
+                        write_json(&status_path, &status)?;
+                        let mut report = report;
+                        report.status_path = Some(status_path.display().to_string());
+                        return Ok(report);
+                    }
+                    return Ok(report);
+                }
                 stages.push(stage("queue", false, false, detail.clone()));
                 return Ok(fail_report(mode, stages, options, &ci_gates, None, detail));
             }
@@ -793,7 +856,12 @@ pub fn run_closed_loop(
         heal: heal_report,
         sandbox_path,
         pr_artifact_path,
-        status_path: Some(status_path.display().to_string()),
+        // Only claim a status_path when the durable JSON was (or will be) written.
+        status_path: if options.persist_status {
+            Some(status_path.display().to_string())
+        } else {
+            None
+        },
         overseer_artifact,
         rolled_back,
         main_untouched,

@@ -166,23 +166,31 @@ pub fn detect_fs_identity() -> FsIdentityReport {
 ///
 /// No-op for non-objects. Does not overwrite an existing `fs_identity` key
 /// (callers / tests may set it explicitly).
+///
+/// When a session PathResolver read used plane-checkout fallback (or a staged
+/// hit), also stamps `bytes_source` once from the thread-local note — never
+/// overwrites an explicit caller value.
 pub fn attach_fs_identity(payload: &mut Value) {
     let Some(obj) = payload.as_object_mut() else {
         return;
     };
-    if obj.contains_key("fs_identity") {
-        return;
+    if !obj.contains_key("fs_identity") {
+        let report = detect_fs_identity();
+        obj.insert("fs_identity".into(), json!(report.fs_identity.as_str()));
+        obj.insert(
+            "plane_root_redacted".into(),
+            json!(report.plane_root_redacted),
+        );
+        if let Some(agent) = report.agent_workspace_redacted {
+            obj.insert("agent_workspace_redacted".into(), json!(agent));
+        }
+        obj.insert("fs_identity_detection".into(), json!(report.detection));
     }
-    let report = detect_fs_identity();
-    obj.insert("fs_identity".into(), json!(report.fs_identity.as_str()));
-    obj.insert(
-        "plane_root_redacted".into(),
-        json!(report.plane_root_redacted),
-    );
-    if let Some(agent) = report.agent_workspace_redacted {
-        obj.insert("agent_workspace_redacted".into(), json!(agent));
+    if !obj.contains_key("bytes_source") {
+        if let Some(src) = crate::workspace_fs::take_last_bytes_source() {
+            obj.insert("bytes_source".into(), json!(src.as_str()));
+        }
     }
-    obj.insert("fs_identity_detection".into(), json!(report.detection));
 }
 
 /// Convenience: attach identity and return owned value.

@@ -5,6 +5,11 @@
 //! `workspace.fs.{stat,read,write,list}` RPCs from `cursor_remote_mcp.py`
 //! (agent `/workspace` bytes), instead of the plane's distinct checkout.
 //!
+//! Cloud Agents / bare HTTP MCP often enable session on the daemon without a
+//! staging bridge. Reads then prefer staged bytes, and — unless
+//! `SYMBOTREE_SESSION_PLANE_FALLBACK=0` — fall back to the plane checkout with
+//! an honest `bytes_source=plane_checkout` stamp (never pretend-local).
+//!
 //! Write allowlist (plane-initiated → agent): `.symbotree/**`, `artifacts/**`.
 //! Hard deny: `crates/**`, `agents/**`, `.git/**` unless `admitted_surgery`.
 //! Byte budgets align with the platform response clamp (8000 tokens × ~4 bytes).
@@ -12,6 +17,7 @@
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::env;
 use std::path::{Component, Path, PathBuf};
@@ -20,6 +26,56 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Env flag that activates the session PathResolver + `fs_identity=session`.
 pub const ENV_WORKSPACE_SESSION: &str = "SYMBOTREE_WORKSPACE_SESSION";
+
+/// Opt out of plane-checkout fallback on session cache miss (`0`/`false`/`off`).
+/// Default: fallback **enabled** so Cloud Agents without a staging bridge can
+/// still comprehend/query against the plane checkout (honestly stamped).
+pub const ENV_SESSION_PLANE_FALLBACK: &str = "SYMBOTREE_SESSION_PLANE_FALLBACK";
+
+/// Where the last PathResolver read obtained bytes (thread-local; for MCP stamps).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BytesSource {
+    /// Session mirror hit (bridge staged agent bytes).
+    SessionStaged,
+    /// Session miss → plane OS checkout under workspace_root.
+    PlaneCheckout,
+    /// Session inactive; plain OS read.
+    OsDirect,
+}
+
+impl BytesSource {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::SessionStaged => "session_staged",
+            Self::PlaneCheckout => "plane_checkout",
+            Self::OsDirect => "os_direct",
+        }
+    }
+}
+
+thread_local! {
+    static LAST_BYTES_SOURCE: Cell<Option<BytesSource>> = const { Cell::new(None) };
+}
+
+/// Record the source of the most recent resolver read on this thread.
+pub fn note_bytes_source(source: BytesSource) {
+    LAST_BYTES_SOURCE.with(|c| c.set(Some(source)));
+}
+
+/// Take (and clear) the last noted bytes source, if any.
+pub fn take_last_bytes_source() -> Option<BytesSource> {
+    LAST_BYTES_SOURCE.with(|c| c.take())
+}
+
+fn plane_fallback_enabled() -> bool {
+    match env::var(ENV_SESSION_PLANE_FALLBACK) {
+        Ok(v) => {
+            let t = v.trim().to_ascii_lowercase();
+            !(t == "0" || t == "false" || t == "off" || t == "no")
+        }
+        Err(_) => true,
+    }
+}
 
 /// Aligned with `platform::DEFAULT_RESPONSE_BUDGET_TOKENS` (8000) × ~4 bytes/token.
 pub const DEFAULT_FS_BYTE_BUDGET: usize = 32_000;
@@ -356,25 +412,50 @@ impl PathResolver {
         read_allowed(&key)?;
         let budget = max_len.unwrap_or_else(max_fs_bytes).min(max_fs_bytes());
         if let Some(sid) = &self.session_id {
-            return with_session(sid, |store| {
-                let file = store.files.get(&key).ok_or_else(|| {
-                    FsError::new(
-                        -32048,
-                        format!("session cache miss (stage via workspace.fs.read): {key}"),
-                    )
-                })?;
-                if file.is_dir {
+            let staged = with_session(sid, |store| {
+                match store.files.get(&key) {
+                    Some(file) if file.is_dir => Err(FsError::new(
+                        -32049,
+                        format!("is a directory: {key}"),
+                    )),
+                    Some(file) => {
+                        let start = (offset as usize).min(file.bytes.len());
+                        let end = (start + budget).min(file.bytes.len());
+                        Ok(Some(file.bytes[start..end].to_vec()))
+                    }
+                    None => Ok(None),
+                }
+            })?;
+            if let Some(bytes) = staged {
+                note_bytes_source(BytesSource::SessionStaged);
+                return Ok(bytes);
+            }
+            // Session miss: prefer plane checkout when fallback is enabled
+            // (Cloud Agent / bare-HTTP clients without workspace.fs staging).
+            if plane_fallback_enabled() {
+                let os = self.os_path(&key);
+                if os.is_file() {
+                    let bytes = std::fs::read(&os)
+                        .map_err(|e| FsError::new(-32047, format!("reading {key}: {e}")))?;
+                    let start = (offset as usize).min(bytes.len());
+                    let end = (start + budget).min(bytes.len());
+                    note_bytes_source(BytesSource::PlaneCheckout);
+                    return Ok(bytes[start..end].to_vec());
+                }
+                if os.is_dir() {
                     return Err(FsError::new(-32049, format!("is a directory: {key}")));
                 }
-                let start = (offset as usize).min(file.bytes.len());
-                let end = (start + budget).min(file.bytes.len());
-                Ok(file.bytes[start..end].to_vec())
-            });
+            }
+            return Err(FsError::new(
+                -32048,
+                format!("session cache miss (stage via workspace.fs.read): {key}"),
+            ));
         }
         let bytes = std::fs::read(self.os_path(&key))
             .map_err(|e| FsError::new(-32047, format!("reading {key}: {e}")))?;
         let start = (offset as usize).min(bytes.len());
         let end = (start + budget).min(bytes.len());
+        note_bytes_source(BytesSource::OsDirect);
         Ok(bytes[start..end].to_vec())
     }
 
@@ -1002,6 +1083,50 @@ mod tests {
             .unwrap();
         let got = r.read_text(".symbotree/smoke-1609-fixture.rs").unwrap();
         assert_eq!(got.as_bytes(), body.as_slice());
+        assert_eq!(take_last_bytes_source(), Some(BytesSource::SessionStaged));
+        env::remove_var(ENV_WORKSPACE_SESSION);
+    }
+
+    #[test]
+    fn session_miss_falls_back_to_plane_checkout() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let root = root.canonicalize().expect("workspace root");
+        env::set_var(ENV_WORKSPACE_SESSION, "test-plane-fallback");
+        env::set_var("SYMBOTREE_AGENT_WORKSPACE", &root);
+        env::remove_var(ENV_SESSION_PLANE_FALLBACK);
+        clear_sessions_for_test();
+        let r = PathResolver::from_env();
+        // Repo-relative fixture present on plane/OS but not staged.
+        let got = r
+            .read_text("samples/sast/safe_baseline.c")
+            .expect("plane fallback read");
+        assert!(!got.is_empty());
+        assert_eq!(take_last_bytes_source(), Some(BytesSource::PlaneCheckout));
+        env::remove_var("SYMBOTREE_AGENT_WORKSPACE");
+        env::remove_var(ENV_WORKSPACE_SESSION);
+    }
+
+    #[test]
+    fn session_miss_respects_fallback_opt_out() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let root = root.canonicalize().expect("workspace root");
+        env::set_var(ENV_WORKSPACE_SESSION, "test-plane-fallback-off");
+        env::set_var("SYMBOTREE_AGENT_WORKSPACE", &root);
+        env::set_var(ENV_SESSION_PLANE_FALLBACK, "0");
+        clear_sessions_for_test();
+        let r = PathResolver::from_env();
+        let err = r
+            .read_text("samples/sast/safe_baseline.c")
+            .expect_err("must miss without fallback");
+        assert!(
+            err.message.contains("session cache miss"),
+            "err={}",
+            err.message
+        );
+        env::remove_var(ENV_SESSION_PLANE_FALLBACK);
+        env::remove_var("SYMBOTREE_AGENT_WORKSPACE");
         env::remove_var(ENV_WORKSPACE_SESSION);
     }
 

@@ -156,3 +156,59 @@ fn apply_regression_rolls_back_cleanly() {
     assert!(!sandbox.join("branches").join(&report.plan.branch).exists());
     assert_eq!(std::fs::read(&durable).unwrap(), before);
 }
+
+#[test]
+fn dry_run_empty_queue_is_soft_ok_without_status_claim() {
+    let root = workspace_root();
+    let tmp = tempfile::tempdir().unwrap();
+    // Missing path → load_heal_queue synthesizes an empty queue.
+    let queue = tmp.path().join("does-not-exist-yet.json");
+    let mut cache = AstCache::open_in_memory().unwrap();
+    let options = ClosedLoopOptions {
+        dry_run: true,
+        apply: false,
+        demo: false,
+        queue: Some(queue),
+        artifact_dir: Some(tmp.path().join("artifacts")),
+        sandbox_dir: Some(tmp.path().join("sandbox")),
+        force_regression: false,
+        overseer_hooks: false,
+        persist_status: false,
+        ..ClosedLoopOptions::default()
+    };
+    let report = run_closed_loop(&root, &mut cache, &options).expect("empty dry-run");
+    assert!(report.ok, "empty dry-run should soft-ok: {}", report.detail);
+    assert!(report.main_untouched);
+    assert!(report.status_path.is_none(), "must not claim unpersisted status");
+    assert!(
+        report.stages.iter().any(|s| s.name == "queue" && s.skipped),
+        "queue stage should be skipped for empty dry-run"
+    );
+}
+
+#[test]
+fn persist_status_false_omits_status_path_even_when_demo_ok() {
+    let root = workspace_root();
+    let tmp = tempfile::tempdir().unwrap();
+    let status_probe = tmp.path().join("promote-status.json");
+    let mut cache = AstCache::open_in_memory().unwrap();
+    let options = ClosedLoopOptions {
+        dry_run: true,
+        apply: false,
+        demo: true,
+        queue: Some(tmp.path().join("heal-queue.json")),
+        artifact_dir: Some(tmp.path().join("artifacts")),
+        sandbox_dir: Some(tmp.path().join("sandbox")),
+        force_regression: false,
+        overseer_hooks: false,
+        persist_status: false,
+        ..ClosedLoopOptions::default()
+    };
+    let report = run_closed_loop(&root, &mut cache, &options).expect("demo dry-run");
+    assert!(report.ok);
+    assert!(report.status_path.is_none());
+    assert!(
+        !status_probe.is_file(),
+        "persist_status=false must not write a durable status file"
+    );
+}
