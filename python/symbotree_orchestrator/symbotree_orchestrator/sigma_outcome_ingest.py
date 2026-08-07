@@ -993,7 +993,6 @@ def run_ingest(
             "note": "One MCP tool only (pack_context on private/autonomy); edge unchanged",
         },
         "out_of_scope": [
-            "WORLD-3405_cal_promote_gate",
             "E5_attending_clinic",
             "edge_pack_context",
             "unlabeled_pack_traffic_training",
@@ -1002,7 +1001,7 @@ def run_ingest(
             "WORLD-3402": "implemented",
             "WORLD-3403": "implemented",
             "WORLD-3404": "implemented",
-            "WORLD-3405": "parked",
+            "WORLD-3405": "implemented",
             "next_open_29": None,
         },
         "ok": len(schema_failures) == 0 and len(parse_errors) == 0 and len(collected) > 0,

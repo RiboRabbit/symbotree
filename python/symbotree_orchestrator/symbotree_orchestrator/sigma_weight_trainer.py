@@ -466,7 +466,6 @@ def run_trainer(
             "note": "One MCP tool only; edge allowlist unchanged (WORLD-3403)",
         },
         "out_of_scope": [
-            "WORLD-3405_cal_promote_gate",
             "E5_attending_clinic",
             "edge_pack_context",
             "unlabeled_pack_traffic_training",
@@ -476,7 +475,7 @@ def run_trainer(
             "WORLD-3402": "implemented",
             "WORLD-3403": "implemented",
             "WORLD-3404": "implemented",
-            "WORLD-3405": "parked",
+            "WORLD-3405": "implemented",
             "next_open_29": None,
         },
         "ingest_report": INGEST_REPORT_REL.as_posix(),

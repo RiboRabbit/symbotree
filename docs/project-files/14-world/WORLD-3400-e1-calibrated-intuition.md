@@ -1,14 +1,14 @@
 # WORLD-3400 / E1 — Calibrated Intuition (\(\mathbf{w}(C)\) from outcomes)
 
 **Type:** Epic (product-chartered successor to WORLD-3300 E0; WORLD ultimate epoch **E1**)  
-**Status:** Phase 29 open — **WORLD-3402 ingest + WORLD-3403 offline trainer
-+ WORLD-3404 daemon load path (default-off) implemented**; 3405 parked  
+**Status:** Phase 29 **closed** — WORLD-3402 ingest + WORLD-3403 offline trainer
++ WORLD-3404 daemon load path (default-off) + **WORLD-3405 Cal KPI gate**
+implemented (`gate_pass: false` / `promote_ready: false` on current corpus)  
 **Phase:** 29  
 **Depends on:** WORLD-3300 E0 Complete (3301–3306), WORLD-3304 fixed \(\mathbf{w}(C)\), E4 session FS (`fs_identity=session` or local)  
-**Opens:** Phase 29 after explicit **“Implement E1 / open Phase 29”**. WORLD-3404
-load path landed (`SYMBOTREE_SIGMA_WEIGHTS_LOAD` default **off**;
-`promote_ready: false`); unpark **3405 only** next (Cal KPI gate). Runtime
-weights stay off by default.
+**Opens:** Phase 29 closed by WORLD-3405. Runtime weights stay **off** by default
+(`SYMBOTREE_SIGMA_WEIGHTS_LOAD` default off; no Cal promote on fixture-heavy
+3403). E5 remains hard-gated on real Cal lift — do **not** open from this gate.
 
 > **Charter ask (this epic):** Formalize E1 as a **calibration control plane**
 > on top of WORLD-3304 — ADR + outcome contract + staged fixtures — **not**
@@ -68,7 +68,7 @@ Normative freeze: [`WORLD-3401-e1-calibration-adr.md`](./WORLD-3401-e1-calibrati
 | **WORLD-3402** | Outcome ingest (heal/closed-loop/soak + session paths) | **implemented** | Ingest report green; floors numeric only |
 | **WORLD-3403** | Offline trainer → versioned weight artifact | **implemented** | Ridge/logistic; `promote_ready: false` |
 | **WORLD-3404** | Daemon load path + honesty + feature freeze tests | **implemented** | Default = fixed \(w(C)\); `SYMBOTREE_SIGMA_WEIGHTS_LOAD` off |
-| **WORLD-3405** | KPI gate, evidence, `next_open` close; **not** E5 | **parked** | Evidence before runtime on |
+| **WORLD-3405** | KPI gate, evidence, `next_open` close; **not** E5 | **implemented** | `gate_pass: false` on fixture-heavy 3403; load stays off |
 
 Invasive surface (when unparked): mostly `ontology.rs` + small `world.rs`
 honesty; new offline script/crate; **no** allowlist widen.
@@ -100,6 +100,7 @@ honesty; new offline script/crate; **no** allowlist widen.
 | Weight artifact (runtime, gitignored) | `.symbotree/sigma-weights-v1.json` |
 | Training report | `docs/project-files/14-world/WORLD-3403-training-report.json` |
 | Daemon load evidence | `docs/project-files/14-world/WORLD-3404-load-path-evidence.json` |
+| Cal KPI gate evidence | `docs/project-files/14-world/WORLD-3405-cal-kpi-gate-evidence.json` |
 | Charter evidence | `docs/project-files/14-world/WORLD-3401-charter-evidence.json` |
 | Agent pack | `docs/project-files/14-world/WORLD-3400-agent-prompt-pack.md` |
 

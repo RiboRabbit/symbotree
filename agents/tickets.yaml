@@ -5040,8 +5040,9 @@ phases:
       labeled outcomes, offline ridge/logistic fit, versioned weight artifacts,
       Cal(σ) gate vs frozen baseline, honesty weight_source — without silent
       drift, without a new MCP tool, without edge pack_context, and without
-      E5 attending clinic. Charter (3401) landed; 3402 ingest implemented after Implement E1 ask;
-      3403–3405 stay parked until their own unpark asks. No E5.
+      E5 attending clinic. WORLD-3401–3405 implemented; Phase 29 closed with
+      gate_pass=false / promote_ready=false on fixture-heavy 3403 corpus;
+      SYMBOTREE_SIGMA_WEIGHTS_LOAD default OFF. No E5.
     tickets:
       - id: WORLD-3401
         title: ADR — E1 outcome schema, Cal(σ) floors, drift/rollback
@@ -5152,15 +5153,25 @@ phases:
         title: Cal(σ) KPI gate + evidence; close Phase 29 (not E5)
         epic: WORLD-3400
         priority: 149
-        status: parked
+        status: implemented
         paths:
           [
             docs/project-files/14-world/WORLD-3400-e1-calibrated-intuition.md,
+            docs/project-files/14-world/WORLD-3401-e1-calibration-adr.md,
+            docs/project-files/14-world/WORLD-3403-training-report.json,
+            docs/project-files/14-world/WORLD-3404-load-path-evidence.json,
+            docs/project-files/14-world/WORLD-3405-cal-kpi-gate-evidence.json,
+            python/symbotree_orchestrator/symbotree_orchestrator/sigma_cal_gate.py,
+            python/symbotree_orchestrator/tests/test_sigma_cal_gate.py,
+            scripts/sigma_cal_gate.py,
             agents/tickets.yaml,
           ]
         notes: >
-          PARKED until WORLD-3404 DoD green + explicit unpark ask. Evidence JSON
-          + Cal floors vs frozen w(C) + land/travel floors + edge byte-stable +
-          next_open(29) None. Does not open E5 attending clinic. Fixture-heavy
-          3403 alone is not Cal promote evidence.
+          Implemented WORLD-3405 after explicit unpark ask. Cal KPI gate evaluates
+          ADR D4 floors vs frozen 3403 held split + fixed-policy snapshot (D7);
+          fixture-heavy + pooled Cal not beating w0 + pairwise tie → gate_pass=false,
+          promote_ready=false, default_weight_source=fixed, load_enabled_default=false.
+          Evidence JSON emitted; content_hash echoed from 3403; edge byte-stable;
+          mcp_tools_new=0; next_open(29)=null. Does not open E5, retrain, or flip
+          calibrated runtime on by default.
         depends_on: [WORLD-3404]

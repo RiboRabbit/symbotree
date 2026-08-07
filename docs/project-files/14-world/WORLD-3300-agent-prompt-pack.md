@@ -22,10 +22,10 @@ Rules:
 5. Honesty pattern: 3301 ADR → impl 3302..3305 → 3306 gate.
 6. Do NOT implement L5 auto-merge; do NOT reopen cinf/STREAM-302 playground.
 7. Ultimate epochs E1–E∞ are charter only until a new product ask.
-   E1 charter (WORLD-3400/3401) + WORLD-3402 ingest + WORLD-3403 trainer are
-   landed (`promote_ready: false`); 3404–3405 stay `parked` until an explicit
-   unpark ask (daemon load default-off next). Runtime weights remain fixed
-   until 3405.
+   E1 Phase 29 (WORLD-3400–3405) is closed: ingest + trainer + load path
+   (default-off) + Cal KPI gate landed (`gate_pass: false` /
+   `promote_ready: false` on fixture-heavy corpus). Runtime weights remain
+   fixed; do **not** open E5 from dry fixture lift.
 8. Prefer pack_context / Cargo graph / CTXPACK-2002 numbers over synthetic guesses.
 
 When closing a ticket: mark implemented in agents/tickets.yaml, keep paths[],

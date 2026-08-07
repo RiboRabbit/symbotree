@@ -129,7 +129,6 @@ def build_evidence(root: Path) -> dict[str, Any]:
             ),
         },
         "out_of_scope": [
-            "WORLD-3405_cal_promote_gate",
             "E5_attending_clinic",
             "edge_pack_context",
             "retrain_sigma_weights",
@@ -163,7 +162,7 @@ def verify_sigma_weight_load(root: Path) -> dict[str, Any]:
         and edge.get("pack_context_on_edge") is False
         and edge.get("mcp_tools_new") == 0
         and catalog.get("WORLD-3404") == "implemented"
-        and catalog.get("WORLD-3405") == "parked"
+        and catalog.get("WORLD-3405") == "implemented"
         and catalog.get("next_open_29") is None
         and evidence["artifact_authority"].get("content_hash_match") is True
         and evidence["artifact_authority"].get("promote_ready_3403") is False

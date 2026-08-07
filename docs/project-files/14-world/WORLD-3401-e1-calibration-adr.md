@@ -1,7 +1,8 @@
 # WORLD-3401 | Architecture ADR — E1 Calibrated Intuition
 
 **Type:** Architecture Decision Record (ADR)  
-**Status:** Accepted (design freeze; runtime load remains **off** until WORLD-3405 gate)  
+**Status:** Accepted (design freeze; runtime load remains **off** until WORLD-3405
+gate **passes** — gate landed fail-closed on current corpus)  
 **Epic:** WORLD-3400  
 **Priority:** 145  
 **Phase:** 29  
@@ -218,7 +219,7 @@ artifacts instead):
 | E5 attending clinic / auto-Dx→Rx | Depends on Cal beat; separate ask |
 | L5 merge / STREAM-302 rewrite | Forbidden |
 | New MCP tool / edge widen | C1 / C6 |
-| Unparking 3402–3405 without product ask | Catalog stays `parked` |
+| Unparking 3402–3405 without product ask | Historical; Phase 29 now closed via 3405 |
 
 ---
 
@@ -228,7 +229,7 @@ artifacts instead):
 - [x] Outcome schema + seed fixtures staged
 - [x] Cal primary/secondary + floors + drift/rollback frozen
 - [x] Runtime load order + `weight_source` honesty specified
-- [x] Catalog Phase 29: 3401 `implemented`; 3402–3405 `parked`; `next_open(29)` None
+- [x] Catalog Phase 29: 3401–3405 `implemented`; `next_open(29)` None (Phase 29 closed)
 - [x] No production daemon rewrite in this ticket
 - [x] Ultimate-epochs cross-ref updated
 
