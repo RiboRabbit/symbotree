@@ -5101,15 +5101,26 @@ phases:
         title: Offline trainer → versioned sigma-weights artifact
         epic: WORLD-3400
         priority: 147
-        status: parked
+        status: implemented
         paths:
           [
             docs/project-files/14-world/WORLD-3401-e1-calibration-adr.md,
+            docs/project-files/14-world/WORLD-3402-ingest-report.json,
+            docs/project-files/14-world/WORLD-3403-training-report.json,
+            python/symbotree_orchestrator/symbotree_orchestrator/sigma_weight_trainer.py,
+            python/symbotree_orchestrator/tests/test_sigma_weight_trainer.py,
+            scripts/sigma_weight_train.py,
+            .symbotree/sigma-outcomes/README.md,
+            agents/tickets.yaml,
           ]
         notes: >
-          PARKED until Implement E1 ask. Offline ridge/logistic on frozen s(v);
-          emit sigma-weights-vN.json + content hash + training report; cap
-          ||ŵ-w0||. No per-pack_context learning; no LLM.
+          Implemented WORLD-3403 offline ridge/logistic trainer after explicit
+          unpark ask. Batch fit per C from split-train; eval on held + fixed-policy
+          snapshot (ADR D7); emit .symbotree/sigma-weights-v1.json (gitignored) +
+          content_hash + WORLD-3403-training-report.json; cap ||ŵ-w0||≤1.0.
+          promote_ready=false (fixture-heavy honesty). Runtime weight_source fixed;
+          no ontology load path; edge byte-stable; 3404-3405 stay parked. No LLM /
+          no per-pack SGD / no E5.
         depends_on: [WORLD-3402]
       - id: WORLD-3404
         title: Daemon weight load path + honesty fields + feature freeze tests

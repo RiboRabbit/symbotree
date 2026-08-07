@@ -993,7 +993,7 @@ def run_ingest(
         ],
         "catalog": {
             "WORLD-3402": "implemented",
-            "WORLD-3403": "parked",
+            "WORLD-3403": "implemented",
             "WORLD-3404": "parked",
             "WORLD-3405": "parked",
             "next_open_29": None,

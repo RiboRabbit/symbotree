@@ -1,0 +1,161 @@
+{
+  "allowlist_path": "crates/symbotree-daemon/src/allowlist.rs",
+  "artifact": {
+    "content_hash": "7a9cd215c6d2c05ad884e9e523786c7606085dc5a84478826bee5f90db54d547",
+    "gitignored_runtime": true,
+    "path": ".symbotree/sigma-weights-v1.json",
+    "schema": "symbotree-sigma-weights-v1",
+    "version": 1
+  },
+  "by_context": {
+    "explore": {
+      "cal_beats_w0": false,
+      "cal_delta": 0.025833503868707475,
+      "cal_held_hat": 0.2100572641638987,
+      "cal_held_w0": 0.18422376029519122,
+      "delta_w_l2": 0.3785196741538567,
+      "n_held": 5,
+      "n_train": 11,
+      "pairwise_delta": null,
+      "pairwise_hat": null,
+      "pairwise_w0": null
+    },
+    "heal": {
+      "cal_beats_w0": true,
+      "cal_delta": -0.0026223648537681,
+      "cal_held_hat": 0.5368035790200972,
+      "cal_held_w0": 0.5394259438738653,
+      "delta_w_l2": 0.27246637913364996,
+      "n_held": 6,
+      "n_train": 21,
+      "pairwise_delta": 0.0,
+      "pairwise_hat": 0.0,
+      "pairwise_w0": 0.0
+    },
+    "latency": {
+      "cal_beats_w0": true,
+      "cal_delta": -0.0008212548531396635,
+      "cal_held_hat": 0.7420712654204009,
+      "cal_held_w0": 0.7428925202735406,
+      "delta_w_l2": 0.2556511698366617,
+      "n_held": 4,
+      "n_train": 11,
+      "pairwise_delta": 0.0,
+      "pairwise_hat": 0.25,
+      "pairwise_w0": 0.25
+    },
+    "security": {
+      "cal_beats_w0": true,
+      "cal_delta": -0.013349353310824208,
+      "cal_held_hat": 0.6379195342423795,
+      "cal_held_w0": 0.6512688875532037,
+      "delta_w_l2": 0.08509232750414313,
+      "n_held": 3,
+      "n_train": 14,
+      "pairwise_delta": 0.0,
+      "pairwise_hat": 0.5,
+      "pairwise_w0": 0.5
+    }
+  },
+  "catalog": {
+    "WORLD-3402": "implemented",
+    "WORLD-3403": "implemented",
+    "WORLD-3404": "parked",
+    "WORLD-3405": "parked",
+    "next_open_29": null
+  },
+  "delta_w_l2": {
+    "explore": 0.3785196741538567,
+    "heal": 0.27246637913364996,
+    "latency": 0.2556511698366617,
+    "security": 0.08509232750414313
+  },
+  "edge": {
+    "AUTONOMY_EDGE_TOOLS": [
+      "drain_probe_telemetry",
+      "list_heal_queue",
+      "list_probe_targets",
+      "list_promote_status",
+      "list_stale_objects",
+      "list_telemetry_events",
+      "query_ast_node",
+      "run_sast_scan"
+    ],
+    "AUTONOMY_EDGE_TOOLS_byte_stable": true,
+    "mcp_tools_new": 0,
+    "note": "One MCP tool only; edge allowlist unchanged (WORLD-3403)",
+    "pack_context_on_edge": false
+  },
+  "epic": "WORLD-3400",
+  "eval_policy_snapshot": {
+    "beta": 0.35,
+    "feature_dim": 10,
+    "note": "Cal(\u03c3) eval must freeze this snapshot; do not score under the same \u03c3-biased travel/quest policy that generated labels (ADR D7).",
+    "online_calibration": false,
+    "sigma": "tanh(w^T s)",
+    "weight_source": "fixed"
+  },
+  "floors": {
+    "held_floor_met": true,
+    "n_held": 18,
+    "n_held_floor": 16,
+    "n_train": 57,
+    "n_train_floor": 32,
+    "train_floor_met": true
+  },
+  "held_pooled": {
+    "cal_beats_w0": false,
+    "cal_delta": 0.0038944583819940926,
+    "cal_held_hat": 0.5085084144082677,
+    "cal_held_w0": 0.5046139560262736,
+    "n": 18,
+    "pairwise_beats_or_ties_w0": true,
+    "pairwise_delta": 0.0,
+    "pairwise_hat": 0.18181818181818182,
+    "pairwise_w0": 0.18181818181818182
+  },
+  "honesty_notes": [
+    "promote_ready=false: WORLD-3403 emits dry training evidence only; runtime weight_source stays fixed until WORLD-3404/3405.",
+    "Fixture/soak bootstrap label mass \u2260 Cal promote evidence (ADR D4/D6).",
+    "Eval used held-out split + fixed-policy snapshot from WORLD-3402 (ADR D7).",
+    "Fixture-heavy corpus (40/75); do not claim Cal promote even if held Cal beats w0 on some C.",
+    "Some contexts show held Cal(\u03c3) < Cal(w0) under dry eval \u2014 still promote_ready=false pending WORLD-3405 gate + non-fixture evidence."
+  ],
+  "ingest_report": "docs/project-files/14-world/WORLD-3402-ingest-report.json",
+  "label_provenance": {
+    "by_source": {
+      "closed_loop_verify": 8,
+      "fixture": 40,
+      "heal_queue": 13,
+      "human": 4,
+      "soak_ci": 10
+    },
+    "fixture_heavy": true,
+    "n_fixture": 40,
+    "n_total": 75
+  },
+  "max_l2_delta": 1.0,
+  "measured_at": "2026-08-07T11:04:05Z",
+  "n_held": 18,
+  "n_train": 57,
+  "ok": true,
+  "out_of_scope": [
+    "WORLD-3404_daemon_weight_load",
+    "WORLD-3405_cal_promote_gate",
+    "E5_attending_clinic",
+    "edge_pack_context",
+    "unlabeled_pack_traffic_training",
+    "per_pack_sgd"
+  ],
+  "phase": 29,
+  "promote_ready": false,
+  "ridge_lambda": 1.0,
+  "runtime": {
+    "note": "WORLD-3403 offline trainer only; calibrated load stays off until WORLD-3404/3405",
+    "online_calibration": false,
+    "sigma_weights_load_path_present": false,
+    "weight_source": "fixed"
+  },
+  "status": "training_complete",
+  "ticket": "WORLD-3403"
+}

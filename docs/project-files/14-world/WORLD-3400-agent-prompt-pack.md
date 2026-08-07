@@ -1,7 +1,7 @@
 # WORLD-3400 — Agent prompt pack (E1 Calibrated Intuition)
 
-**Catalog:** Phase 29. `next_open(29)` → **None** while 3403–3405 stay
-`parked` (3401+3402 implemented).
+**Catalog:** Phase 29. `next_open(29)` → **None** while 3404–3405 stay
+`parked` (3401–3403 implemented).
 
 ## Charter status
 
@@ -10,12 +10,13 @@
 | WORLD-3400 epic | Chartered |
 | WORLD-3401 ADR | **Implemented** (design freeze) |
 | WORLD-3402 ingest | **Implemented** (corpus + report) |
-| WORLD-3403–3405 | **Parked** until explicit unpark ask |
+| WORLD-3403 trainer | **Implemented** (`promote_ready: false`; runtime still fixed) |
+| WORLD-3404–3405 | **Parked** until explicit unpark ask |
 
 ## When you may implement next
 
-Only after an explicit user/product ask to unpark **WORLD-3403** (offline
-trainer). Do **not** bundle 3404/3405 or E5. Do **not** enable calibrated
+Only after an explicit user/product ask to unpark **WORLD-3404** (daemon load
+path, default-off). Do **not** bundle 3405 or E5. Do **not** enable calibrated
 runtime weights by default.
 
 ## Hard rules (always)
