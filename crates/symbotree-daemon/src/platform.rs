@@ -373,6 +373,16 @@ fn claim_schema_prefix(session: &str) -> bool {
     sessions.insert(session.to_string())
 }
 
+/// Peek whether the next `pack_context` reply for `session` will emit the
+/// static schema prefix (R4). Does not claim — land/quest use this so
+/// `SCHEMA_HEADROOM` is charged only when the prefix will actually ship.
+pub(crate) fn schema_prefix_will_emit(session: &str) -> bool {
+    let sessions = pack_session_registry()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    !sessions.contains(session)
+}
+
 /// CACHE-203 defense-in-depth guard: every packed payload string lands here
 /// immediately before it is placed on a `pack_context` response, so a
 /// credential can never leave the daemon even if it somehow survived the

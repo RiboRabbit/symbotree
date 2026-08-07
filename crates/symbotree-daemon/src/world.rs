@@ -22,7 +22,7 @@ use crate::ontology::{
     QuestContext, SIGMA_BIAS_BETA,
 };
 use crate::platform::{
-    open_cache, pack_file_at_threshold, PackContextRequest, PlatformError,
+    open_cache, pack_file_at_threshold, schema_prefix_will_emit, PackContextRequest, PlatformError,
     DEFAULT_PACK_THRESHOLD_PERCENTILE, DEFAULT_RESPONSE_BUDGET_TOKENS,
 };
 use serde::Serialize;
@@ -50,6 +50,9 @@ pub const LAND_BUDGET_FRACTION: f64 = 0.35;
 pub const ROAM_TELEPORT_ALPHA: f64 = 0.15;
 /// Headroom reserved so a one-shot schema prefix cannot force `clamped=true`.
 const SCHEMA_HEADROOM_TOKENS: usize = 2_200;
+/// Warm-session ε: when schema was already claimed (R4 amortized), land keeps
+/// near-full B for the body instead of double-taxing the 2200 prefix again.
+const WARM_LAND_EPS_TOKENS: usize = 64;
 /// Minimum body tokens land must keep after schema headroom so hubs survive eviction.
 /// CLOUD-1611 floor residual: 1-hub land JSON envelope measured ≈1371 on the
 /// private plane (soak body≈1371), so keep M≥1400. Advertised floor H+M=3600
@@ -726,7 +729,18 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
         )));
     }
     let land_cap = ((LAND_BUDGET_FRACTION * budget as f64).floor() as usize).max(1);
-    let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(MIN_LAND_BODY_TOKENS);
+    // R4: charge SCHEMA_HEADROOM only when this reply will emit schema_prefix.
+    // Warm land (schema already claimed) uses near-full B minus a small ε.
+    let will_emit_schema = schema_prefix_will_emit(&world_id);
+    let reply_cap = if will_emit_schema {
+        budget
+            .saturating_sub(SCHEMA_HEADROOM_TOKENS)
+            .max(MIN_LAND_BODY_TOKENS)
+    } else {
+        budget
+            .saturating_sub(WARM_LAND_EPS_TOKENS)
+            .max(MIN_LAND_BODY_TOKENS)
+    };
     let tokenizer = ApproxCl100kTokenizer;
     // Aggressive threshold keeps hub streams small enough for LAND*/B ≤ 0.35.
     let threshold = req.threshold.unwrap_or(90.0).clamp(0.0, 100.0);
@@ -2582,6 +2596,43 @@ mod tests {
             msg.contains("budget_tokens") && msg.contains("3600"),
             "unexpected err: {msg}"
         );
+    }
+
+    /// Warm land (schema already claimed for world_id) must not double-tax
+    /// SCHEMA_HEADROOM — reply_cap ≈ B−ε so hub_stream_cov can clear 0.45 at
+    /// the advertised floor budget.
+    #[test]
+    fn warm_land_at_floor_budget_recovers_hub_stream_cov() {
+        use crate::platform::pack_context;
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-land-warm.db");
+        let world_id = format!("test-land-warm-{}", std::process::id());
+
+        // Cold land claims schema via pack_context wrapper.
+        let mut cold_req = land_request(&world_id, &cache);
+        cold_req.budget_tokens = Some(3600);
+        let cold = pack_context(cold_req).expect("cold land");
+        assert_eq!(cold["schema_emitted"], true);
+        assert_eq!(cold["ok"], true);
+        let cold_hubs = cold["hubs"].as_array().map(|a| a.len()).unwrap_or(0);
+        assert!(cold_hubs >= 1, "floor hubs≥1; got {cold_hubs}");
+
+        // Warm re-land same world_id: schema amortized → usable body.
+        let mut warm_req = land_request(&world_id, &cache);
+        warm_req.budget_tokens = Some(3600);
+        let warm = pack_context(warm_req).expect("warm land");
+        assert_eq!(warm["schema_emitted"], false);
+        assert_eq!(warm["ok"], true);
+        let warm_cov = warm["hub_stream_cov"].as_f64().unwrap_or(0.0);
+        let warm_hubs = warm["hubs"].as_array().map(|a| a.len()).unwrap_or(0);
+        eprintln!(
+            "warm land@3600: hubs={warm_hubs} hub_stream_cov={warm_cov:.4} cold_hubs={cold_hubs}"
+        );
+        assert!(
+            warm_cov + 1e-9 >= 0.45,
+            "warm hub_stream_cov={warm_cov} < 0.45 (hubs={warm_hubs})"
+        );
+        assert!(warm_hubs >= cold_hubs);
     }
 
     #[test]
