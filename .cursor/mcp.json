@@ -8,6 +8,19 @@
         "${workspaceFolder}"
       ]
     },
+    "symbotree-private-plane": {
+      "command": "python3",
+      "args": [
+        "${workspaceFolder}/scripts/cursor_remote_mcp.py",
+        "--url",
+        "${env:SYMBOTREE_PRIVATE_PLANE_URL}"
+      ],
+      "env": {
+        "SYMBOTREE_RPC_TOKEN": "${env:SYMBOTREE_RPC_TOKEN}",
+        "SYMBOTREE_WORKSPACE_SESSION": "${env:SYMBOTREE_WORKSPACE_SESSION}",
+        "SYMBOTREE_AGENT_WORKSPACE": "${workspaceFolder}"
+      }
+    },
     "symbotree-cloud-run": {
       "command": "python3",
       "args": [
@@ -16,7 +29,9 @@
         "https://symbotreed-mcp-54204228771.us-central1.run.app"
       ],
       "env": {
-        "SYMBOTREE_RPC_TOKEN": "${env:SYMBOTREE_RPC_TOKEN}"
+        "SYMBOTREE_RPC_TOKEN": "${env:SYMBOTREE_RPC_TOKEN}",
+        "SYMBOTREE_WORKSPACE_SESSION": "${env:SYMBOTREE_WORKSPACE_SESSION}",
+        "SYMBOTREE_AGENT_WORKSPACE": "${workspaceFolder}"
       }
     }
   }
