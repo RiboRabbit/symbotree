@@ -4879,15 +4879,33 @@ phases:
         title: Clinic bridge + ultimate-scope catalog gate
         epic: WORLD-3300
         priority: 140
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/14-world/WORLD-3306-clinic-ultimate-scope-gate.md,
+            docs/project-files/14-world/WORLD-3306-gate-evidence.json,
             docs/project-files/14-world/WORLD-3300-ultimate-epochs.md,
+            scripts/validate_world_living_field.sh,
+            scripts/world_clinic_bridge.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/world_clinic.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/world_validate.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/graph.py,
+            crates/symbotree-daemon/src/allowlist.rs,
             agents/tickets.yaml,
           ]
         notes: >
-          Pending. Orchestrate existing heal/closed-loop tools from world σ;
-          validate_world_living_field + LangGraph gate; edge unchanged; epic
-          Complete when next_open(27) None; E1–E∞ charter only.
+          Implemented WORLD-3306 clinic bridge + ultimate-scope catalog gate.
+          Clinic orchestrates existing list_heal_queue / ingest_heal_queue
+          (plan stubs) / run_closed_loop dry_run default / list_promote_status
+          from world σ(heal|security) locus selection — no new MCP tool, no
+          mode=clinic, no edge clinic, no L5. validate_world_living_field.sh +
+          LangGraph world_validate prove KPI floors from 3302–3305 evidence
+          (LAND*/B, Travel*/η, σ sign-flip, evolve patch/B, session red≥55%
+          BE≤3, RepoFitRatio/travel_mandatory, clamp/loss=0), AUTONOMY_EDGE_TOOLS
+          byte-stable, pack_context denied on autonomy-edge, ultimate-epochs
+          E1–E∞ charter frozen, catalog next_open(27) None, epic WORLD-3300
+          Complete. MCP: pack_context (comprehend) + query_ast_node +
+          list_heal_queue + ingest_heal_queue + run_closed_loop (dry_run) +
+          list_promote_status. CLOUD-1607 FS stitch still open (ops note).
+          Forbidden: E1–E∞ impl, probes, edge widen, force-push main.
         depends_on: [WORLD-3301, WORLD-3302, WORLD-3303, WORLD-3304, WORLD-3305]

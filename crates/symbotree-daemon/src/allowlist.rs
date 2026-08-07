@@ -367,4 +367,33 @@ mod tests {
         expected.sort();
         assert_eq!(edge, expected);
     }
+
+    #[test]
+    fn world_3306_keeps_pack_context_off_autonomy_edge() {
+        // Clinic bridge orchestrates existing tools — no new edge powers;
+        // AUTONOMY_EDGE_TOOLS stays byte-stable; pack_context stays off edge.
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        assert!(ToolAllowlist::autonomy().allows("list_heal_queue"));
+        assert!(ToolAllowlist::autonomy().allows("ingest_heal_queue"));
+        assert!(ToolAllowlist::autonomy().allows("run_closed_loop"));
+        assert!(ToolAllowlist::autonomy().allows("list_promote_status"));
+        // Public edge may list heal/promote, but never closed-loop apply or pack.
+        assert!(!ToolAllowlist::autonomy_edge().allows("ingest_heal_queue"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("run_closed_loop"));
+        let mut edge = AUTONOMY_EDGE_TOOLS.to_vec();
+        edge.sort();
+        let mut expected = [
+            "drain_probe_telemetry",
+            "list_heal_queue",
+            "list_probe_targets",
+            "list_promote_status",
+            "list_stale_objects",
+            "list_telemetry_events",
+            "query_ast_node",
+            "run_sast_scan",
+        ];
+        expected.sort();
+        assert_eq!(edge, expected);
+    }
 }
