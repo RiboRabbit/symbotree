@@ -2501,9 +2501,8 @@ mod tests {
             )
             .unwrap();
         }
-        let changed =
-            pack_context_evolve(&evolve_request(&world_id, &cache, &h_s, focus.clone()))
-                .expect("evolve changed");
+        let changed = pack_context_evolve(&evolve_request(&world_id, &cache, &h_s, focus.clone()))
+            .expect("evolve changed");
         assert!(
             changed["changed_subtree_roots"].as_u64().unwrap() > 0,
             "expected CACHE structural Δ roots"
@@ -2568,7 +2567,10 @@ mod tests {
             evolved["changed_subtree_roots"].as_u64().unwrap() > 0,
             "expected non-empty structural Δ for |R|≤5 fixture"
         );
-        assert!(patch_tokens > 0, "patch_tokens must be non-zero when Δ non-empty");
+        assert!(
+            patch_tokens > 0,
+            "patch_tokens must be non-zero when Δ non-empty"
+        );
         assert!(
             patch_over_b <= EVOLVE_PATCH_OVER_B_FLOOR + 1e-9,
             "patch/B={patch_over_b} > {}",

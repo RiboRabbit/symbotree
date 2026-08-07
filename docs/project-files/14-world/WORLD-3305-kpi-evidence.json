@@ -37,8 +37,8 @@
     "travel_or_evolve_tokens_per_turn": 100,
     "raw_session_tokens": 26354,
     "pack_comprehend_session_tokens": 13360,
-    "world_session_tokens": 11066,
-    "session_reduction_ratio": 0.5800258025350497,
+    "world_session_tokens": 11068,
+    "session_reduction_ratio": 0.5800258025347196,
     "break_even_turn": 3,
     "floors": {
       "session_reduction_min": 0.55,
