@@ -21,16 +21,21 @@
 | **N6** P3 `bytes_source` stamps | SAST / list_probe_targets / trace / list_stale open via `read_source_text` / PathResolver | daemon unit + live stamp check | Under `fs_identity=session`, tools stamp `bytes_source=plane_checkout` (not invented `session_staged`) |
 | **N5** P3 schema re-bill per `world_id` | **Choice A** documented in WORLD-3302 §8 | n/a (operator guidance) | Reuse `world_id`/`session_id` to avoid schema re-bill |
 
-## Before / after (pre-fix live soak)
+## Pre-fix live soak (private plane still on prior image)
 
-| Finding | Before (live) | After (expected) |
-|---------|---------------|------------------|
-| N3 | list pending>0; drain sometimes 0; list(drain=true) got events | drain ≡ list(drain=true) on shared queue |
-| N4 | `ok/applied≥1` + `modified_source` without durable write | dry_run default; applied honesty |
-| N2 | quest budget=1200 → `loci=[]` | refuse with remediation (≥3400) |
-| N1 | travel → `dest_hubs=[]` | seed / retain ≥1 hub |
-| N6 | SAST/list_probe omitted `bytes_source` | stamp after PathResolver open |
-| N5 | new `world_id` re-emits schema | documented: reuse world/session |
+Recorded from this agent session against live `symbotree-private-plane`
+(`fs_identity=session`, `plane_root_redacted=…/tinf/work`):
+
+| Finding | Live before | Notes |
+|---------|-------------|-------|
+| **N3** | After `trace_object_staleness` on `exception_leak.cpp`: list `pending=2`, `emitted=6`; `drain_probe_telemetry` returned `drained=2` with `staleness_orphan` + `h_node_failure` | Coherent on current plane this turn; ownership/pending honesty still hardened in this PR |
+| **N4** | `execute_ast_surgery` (no dry_run arg) → `ok=true`, **`applied=1`**, `modified_source` present, **no** `dry_run`/`persisted`/`write_pending` | Confirms apply-honesty gap; after deploy default dry_run must set `applied=0` |
+| **N2** | quest `budget_tokens=1200` → `loci=[]`, `ok=true` | Confirmed empty loci under low budget |
+| **N1** | travel `sast→daemon` → **`dest_hubs=[]`** | Confirmed |
+| **N6** | `run_sast_scan` / `trace_object_staleness` under session: **no `bytes_source`** (pack/query still stamp `plane_checkout`) | Confirmed omission |
+| **N5** | land with new `world_id` emitted schema (`schema_emitted=true`) | Documented Choice A: reuse world/session |
+
+After-deploy verify must re-run the same matrix on a plane image built from this branch; do not invent green KPIs until then.
 
 ## Non-goals
 
