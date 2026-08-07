@@ -1,0 +1,125 @@
+{
+  "catalog": {
+    "WORLD-3402": "implemented",
+    "WORLD-3403": "parked",
+    "WORLD-3404": "parked",
+    "WORLD-3405": "parked",
+    "next_open_29": null
+  },
+  "counts": {
+    "by_context": {
+      "explore": 15,
+      "heal": 33,
+      "latency": 14,
+      "security": 16
+    },
+    "by_source": {
+      "closed_loop_verify": 9,
+      "fixture": 40,
+      "heal_queue": 17,
+      "human": 4,
+      "soak_ci": 8
+    },
+    "by_y": {
+      "false_positive": 8,
+      "heal_locus_correct": 27,
+      "helpful_ranking": 31,
+      "human_reject": 4,
+      "soak_fail": 8
+    },
+    "total": 78
+  },
+  "edge": {
+    "AUTONOMY_EDGE_TOOLS": [
+      "drain_probe_telemetry",
+      "list_heal_queue",
+      "list_probe_targets",
+      "list_promote_status",
+      "list_stale_objects",
+      "list_telemetry_events",
+      "query_ast_node",
+      "run_sast_scan"
+    ],
+    "AUTONOMY_EDGE_TOOLS_byte_stable": true,
+    "mcp_tools_new": 0,
+    "note": "One MCP tool only (pack_context on private/autonomy); edge unchanged",
+    "pack_context_on_edge": false
+  },
+  "epic": "WORLD-3400",
+  "floors": {
+    "floors_met": true,
+    "held_floor_met": true,
+    "n_held": 18,
+    "n_held_floor": 16,
+    "n_total": 78,
+    "n_train": 60,
+    "n_train_floor": 32,
+    "train_floor_met": true
+  },
+  "fs_identity": "local",
+  "holdout": {
+    "held_world_ids": [
+      "e1-held-w1",
+      "e1-held-w2",
+      "e1-held-w3",
+      "e1-held-w4",
+      "e1-held-w5"
+    ],
+    "n_held": 18,
+    "n_train": 60,
+    "strategy": "world_id_prefix:e1-held- (+ optional time peel unused when prefix present)"
+  },
+  "measured_at": "2026-08-07T09:52:41Z",
+  "ok": true,
+  "out_of_scope": [
+    "WORLD-3403_offline_trainer",
+    "WORLD-3404_daemon_weight_load",
+    "WORLD-3405_cal_promote_gate",
+    "E5_attending_clinic",
+    "edge_pack_context",
+    "unlabeled_pack_traffic_training"
+  ],
+  "phase": 29,
+  "runtime": {
+    "note": "WORLD-3402 ingest only; calibrated load stays off until 3404/3405",
+    "online_calibration": false,
+    "sigma_weights_load_path_present": false,
+    "weight_source": "fixed"
+  },
+  "schema": {
+    "id": "symbotree-sigma-outcome-v1",
+    "parse_errors": [],
+    "path": "docs/project-files/14-world/fixtures/sigma-outcomes/outcome.schema.json",
+    "schema_failure_details": [],
+    "schema_failures": 0
+  },
+  "shortfall_notes": [
+    "Label mass meets ADR count floors numerically; fixture/soak bootstrap \u2260 Cal promote evidence (WORLD-3405). Trainer must use held-out + fixed-policy snapshot (ADR D7)."
+  ],
+  "sources_exercised": {
+    "closed_loop_verify_rows_mapped": 3,
+    "fixture_jsonl": true,
+    "heal_queue_files": [
+      "docs/project-files/13-platopt/PLATOPT-3203-heal-queue-snapshot.json",
+      "docs/project-files/13-platopt/PLATOPT-3204-heal-queue-snapshot.json"
+    ],
+    "heal_queue_live_empty": true,
+    "heal_queue_live_files": [],
+    "heal_queue_rows_mapped": 11,
+    "human_rows_mapped": 8,
+    "soak_ci_rows_mapped": 4
+  },
+  "stage": {
+    "dir": ".symbotree/sigma-outcomes",
+    "gitignored_runtime_jsonl": true,
+    "written": [
+      ".symbotree/sigma-outcomes/bootstrap-corpus.jsonl",
+      ".symbotree/sigma-outcomes/seed-charter.jsonl",
+      ".symbotree/sigma-outcomes/corpus.jsonl",
+      ".symbotree/sigma-outcomes/split-train.jsonl",
+      ".symbotree/sigma-outcomes/split-held.jsonl"
+    ]
+  },
+  "status": "ingest_complete",
+  "ticket": "WORLD-3402"
+}

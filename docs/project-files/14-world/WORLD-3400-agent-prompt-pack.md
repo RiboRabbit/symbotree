@@ -1,7 +1,7 @@
 # WORLD-3400 — Agent prompt pack (E1 Calibrated Intuition)
 
-**Catalog:** Phase 29. `next_open(29)` → **None** while 3402–3405 stay
-`parked`. Global `next_open()` must not invent E1 implementation work.
+**Catalog:** Phase 29. `next_open(29)` → **None** while 3403–3405 stay
+`parked` (3401+3402 implemented).
 
 ## Charter status
 
@@ -9,17 +9,14 @@
 |--------|--------|
 | WORLD-3400 epic | Chartered |
 | WORLD-3401 ADR | **Implemented** (design freeze) |
-| WORLD-3402–3405 | **Parked** until product ask |
+| WORLD-3402 ingest | **Implemented** (corpus + report) |
+| WORLD-3403–3405 | **Parked** until explicit unpark ask |
 
-## When you may implement
+## When you may implement next
 
-Only after an explicit user/product ask:
-
-> **Implement E1 / open Phase 29**
-
-Then: flip 3402→`pending` (then 3403→3405), follow
-`WORLD-3401-e1-calibration-adr.md`, keep edge allowlist byte-stable, leave E5
-parked.
+Only after an explicit user/product ask to unpark **WORLD-3403** (offline
+trainer). Do **not** bundle 3404/3405 or E5. Do **not** enable calibrated
+runtime weights by default.
 
 ## Hard rules (always)
 
