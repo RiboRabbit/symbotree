@@ -81,8 +81,16 @@ def workspace_root(explicit: str | None) -> Path:
 
 
 def locate_symbotreed(root: Path) -> list[str] | None:
-    """Prefer a built binary, fall back to `cargo run` in the workspace."""
+    """Prefer a built binary, fall back to `cargo run` in the workspace.
+
+    Search order (CLOUD-1608 Option A co-locate):
+    1. `.symbotree/bin/symbotreed` — install target of `scripts/ensure_symbotreed.sh`
+    2. `target/release` then `target/debug`
+    3. `PATH` (`symbotreed`)
+    4. `cargo run -p symbotree-daemon --bin symbotreed` when cargo exists
+    """
     for candidate in (
+        root / ".symbotree" / "bin" / "symbotreed",
         root / "target" / "release" / "symbotreed",
         root / "target" / "debug" / "symbotreed",
     ):

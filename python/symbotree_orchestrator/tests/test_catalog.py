@@ -201,11 +201,12 @@ def test_catalog_loads_phases():
     assert catalog.get("TINF-3205").status == "implemented"
     assert catalog.get("TINF-3205").is_done is True
     assert catalog.next_open(26) is None
-    # Phase 27 WORLD-3300 Complete; Phase 28 E4 opens at CLOUD-1608 (1607 done).
+    # Phase 27 WORLD-3300 Complete; Phase 28 E4 next is CLOUD-1610 (1608 done).
     assert catalog.next_open(27) is None
-    assert catalog.next_open().id == "CLOUD-1608"
-    assert catalog.next_open(28).id == "CLOUD-1608"
+    assert catalog.next_open().id == "CLOUD-1610"
+    assert catalog.next_open(28).id == "CLOUD-1610"
     assert catalog.get("CLOUD-1607").status == "implemented"
+    assert catalog.get("CLOUD-1608").status == "implemented"
     assert catalog.get("WORLD-3301").status == "implemented"
     assert catalog.get("WORLD-3301").epic == "WORLD-3300"
     assert catalog.get("WORLD-3302").status == "implemented"

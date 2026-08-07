@@ -23,10 +23,10 @@
   },
   "catalog": {
     "CLOUD-1607": "implemented",
-    "CLOUD-1608": "partial",
+    "CLOUD-1608": "implemented",
     "CLOUD-1609": "pending",
     "CLOUD-1610": "pending",
-    "next_open_28": "CLOUD-1608",
+    "next_open_28": "CLOUD-1610",
     "phase_27_closed": true
   },
   "mcp_tools_used": [

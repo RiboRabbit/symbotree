@@ -1,4 +1,4 @@
-"""CLOUD-1607 fs_identity_validate + catalog tests."""
+"""CLOUD-1607/1608 fs_identity_validate + catalog tests."""
 
 from __future__ import annotations
 
@@ -27,16 +27,26 @@ def test_fs_identity_validate_1607():
     assert result["skipped"] is False
     for name, chunk in result["chunks"].items():
         assert chunk.get("ok") is True, (name, chunk)
-    assert result["chunks"]["catalog"]["catalog_next_open_phase28"] == "CLOUD-1608"
+    assert result["chunks"]["catalog"]["catalog_next_open_phase28"] == "CLOUD-1610"
     assert result["chunks"]["edge_unchanged"]["edge_tools"]
+    assert result["chunks"]["colocate_1608"]["ok"] is True
 
 
-def test_catalog_phase28_opens_at_1608():
+def test_fs_identity_validate_1608():
+    root = _root()
+    result = asyncio.run(verify_fs_identity(root, ticket_id="CLOUD-1608"))
+    assert result["ok"] is True, result
+    assert result["skipped"] is False
+    assert result["chunks"]["colocate_1608"]["ok"] is True
+
+
+def test_catalog_phase28_opens_at_1610():
     catalog = load_catalog()
     assert catalog.get("CLOUD-1607").status == "implemented"
-    assert catalog.get("CLOUD-1608").status == "partial"
+    assert catalog.get("CLOUD-1608").status == "implemented"
     assert catalog.get("CLOUD-1609").status == "pending"
     assert catalog.get("CLOUD-1610").status == "pending"
+    assert catalog.get("CLOUD-1610").priority < catalog.get("CLOUD-1609").priority
     assert catalog.next_open(27) is None
-    assert catalog.next_open(28).id == "CLOUD-1608"
-    assert catalog.next_open().id == "CLOUD-1608"
+    assert catalog.next_open(28).id == "CLOUD-1610"
+    assert catalog.next_open().id == "CLOUD-1610"

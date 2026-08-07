@@ -64,14 +64,17 @@ fi
 note "CLOUD-1608 coloc smoke (structural)"
 SMOKE1608="scripts/smoke_cloud_1608_local_fs_identity.py"
 TICKET1608="docs/project-files/06-cloud-hosted/CLOUD-1608-colocate-local-identity.md"
-if [[ -f "${SMOKE1608}" && -f "${TICKET1608}" ]]; then
+ENSURE1608="scripts/ensure_symbotreed.sh"
+EVIDENCE1608="docs/project-files/06-cloud-hosted/CLOUD-1608-colocate-evidence.json"
+ENV1608="docs/project-files/06-cloud-hosted/CLOUD-1608-environment-install.md"
+if [[ -f "${SMOKE1608}" && -f "${TICKET1608}" && -f "${ENSURE1608}" && -f "${EVIDENCE1608}" && -f "${ENV1608}" ]]; then
   if python3 "${SMOKE1608}" --dry-run >/dev/null; then
     ok "CLOUD-1608 dry-run"
   else
     bad "CLOUD-1608 dry-run failed"
   fi
 else
-  bad "CLOUD-1608 smoke/ticket missing"
+  bad "CLOUD-1608 smoke/ticket/ensure/evidence missing"
 fi
 
 note "public edge unchanged"
@@ -95,12 +98,17 @@ if [[ "$(ticket_status CLOUD-1607)" == "implemented" ]]; then
 else
   bad "CLOUD-1607 not implemented (got $(ticket_status CLOUD-1607))"
 fi
-for tid in CLOUD-1608 CLOUD-1609 CLOUD-1610; do
+if [[ "$(ticket_status CLOUD-1608)" == "implemented" ]]; then
+  ok "CLOUD-1608 implemented"
+else
+  bad "CLOUD-1608 not implemented (got $(ticket_status CLOUD-1608))"
+fi
+for tid in CLOUD-1609 CLOUD-1610; do
   st="$(ticket_status "${tid}")"
   if [[ -n "${st}" ]]; then ok "catalog ${tid} status=${st}"; else bad "missing ${tid}"; fi
 done
 
-note "LangGraph verify_fs_identity CLOUD-1607"
+note "LangGraph verify_fs_identity CLOUD-1607/1608"
 PYTHONPATH="${ROOT}/python/symbotree_orchestrator${PYTHONPATH:+:${PYTHONPATH}}" \
   python3 - <<'PY' || fail=1
 import asyncio
@@ -109,14 +117,16 @@ from symbotree_orchestrator.catalog import load_catalog
 from symbotree_orchestrator.fs_identity_validate import verify_fs_identity
 
 root = Path(".").resolve()
-result = asyncio.run(verify_fs_identity(root, ticket_id="CLOUD-1607"))
-assert result.get("ok") is True, result
-assert result.get("skipped") is False
+for tid in ("CLOUD-1607", "CLOUD-1608"):
+    result = asyncio.run(verify_fs_identity(root, ticket_id=tid))
+    assert result.get("ok") is True, (tid, result)
+    assert result.get("skipped") is False
 catalog = load_catalog(root)
 assert catalog.get("CLOUD-1607").status == "implemented"
+assert catalog.get("CLOUD-1608").status == "implemented"
 nxt = catalog.next_open(28)
-assert nxt is not None and nxt.id == "CLOUD-1608", nxt
-print("fs_identity_validate CLOUD-1607 ok; next_open(28)=CLOUD-1608")
+assert nxt is not None and nxt.id == "CLOUD-1610", nxt
+print("fs_identity_validate CLOUD-1607/1608 ok; next_open(28)=CLOUD-1610")
 PY
 
 note "cargo unit tests (fs_identity)"
