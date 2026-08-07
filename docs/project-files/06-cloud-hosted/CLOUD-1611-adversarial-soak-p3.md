@@ -125,7 +125,24 @@
 
 ---
 
-## (D) Could not test / limits
+## (E) CLOUD-1611 math-fix-path gate table (local verify)
+
+Architecture: [CLOUD-1611-math-fix-path.md](./CLOUD-1611-math-fix-path.md).  
+Verified by `cargo test -p symbotree-daemon --lib cloud_1611_land_empty_hub` + R9 unit test + closed_loop / clamp / redaction unit tests. Live private-plane re-soak still required after deploy.
+
+| Gate | Before (soak) | After (local) |
+|------|---------------|---------------|
+| **G1** land first-emit @3600 outer==inner `clamped` | FAIL dual-signal (outer true / inner false) | PASS — schema_emitted exempts prefix tokens from platform clamp |
+| **G2** land @3400 empty-hub error | FAIL “raise to at least **3400**” | PASS — measured suggest `>3400` (never stale floor when `B≥3400`) |
+| **G3** `query_ast_node(name=build_client)` on payments | FAIL `match_count=0` `ok=true` | PASS — masked-coordinate name index hits |
+| **G4** comprehend payments `func build_client` | FAIL `them costs` / comment debris | PASS — pack names from masked source only |
+| **G5** closed-loop JSON `/home/runner/work/` | FAIL absolute leaks in detail/paths | PASS unit — egress DAG relativize + `display_under_root` on promote fields |
+| **G6** land@4000 → security quest sast locus or refuse | FAIL loci explore-only @−0.36 | PASS — hub_bank / live rehydrate of top-σ continent (or `hubs_missing_for_context`) |
+| **G7** surgery dry_run counters | FAIL `replaced=1`/`edited=1` with `persisted=false` | PASS — live counters zeroed; `planned_*` retained |
+| **G8** 3× trace → list orphans | FAIL session orphan_count grew | PASS — dedupe by `(object_id, alloc_hash)`; `fresh_`/`session_orphan_count` |
+
+P3 also covered: R13 dry-run `force_regression` marks promote `ok=false`; R14 travel uses `travel_efficiency` (η) and omits pack `reduction_ratio`; R6 structured cache-miss (`path` / allowlist / hint); R7 `.symbotree/fixtures/raw_sql.c` recipe.
+
 
 | Area | Why |
 |------|-----|

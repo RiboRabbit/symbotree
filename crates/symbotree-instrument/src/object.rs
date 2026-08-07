@@ -166,33 +166,52 @@ impl ObjectTraceStore {
 
     /// Close the structural lifecycle for objects bound to `lifecycle_node_id`.
     /// Live objects become [`ObjectState::Orphaned`].
+    /// CLOUD-1611 R5: keep one orphan per `(object_id, alloc_node_hash)`.
     pub fn end_lifecycle(&self, lifecycle_node_id: u64) -> Vec<HeapObject> {
         let mut orphaned = Vec::new();
         if let Ok(mut guard) = self.inner.write() {
-            for obj in guard.values_mut() {
+            let mut newly: Vec<(u64, HeapObject)> = Vec::new();
+            for (addr, obj) in guard.iter_mut() {
                 if obj.state == ObjectState::Live
                     && obj.lifecycle_node_id == Some(lifecycle_node_id)
                 {
                     obj.state = ObjectState::Orphaned;
-                    orphaned.push(obj.clone());
-                    if let Ok(mut events) = self.events.write() {
-                        events.push(ObjectEvent {
-                            kind: ObjectEventKind::LifecycleEnd,
-                            heap_addr: obj.heap_addr,
-                            object_id: obj.object_id.clone(),
-                            node_hash: obj
-                                .lifecycle_node_hash
-                                .clone()
-                                .unwrap_or_else(|| obj.alloc_node_hash.clone()),
-                            path: obj.path.clone(),
-                            node_id: lifecycle_node_id,
-                            symbol: obj
-                                .lifecycle_kind
-                                .clone()
-                                .unwrap_or_else(|| "lifecycle_end".into()),
-                            ip: None,
-                        });
-                    }
+                    newly.push((*addr, obj.clone()));
+                }
+            }
+            for (addr, obj) in &newly {
+                // Drop prior orphans with the same structural identity.
+                let drop_keys: Vec<u64> = guard
+                    .iter()
+                    .filter(|(a, o)| {
+                        **a != *addr
+                            && o.state == ObjectState::Orphaned
+                            && o.object_id == obj.object_id
+                            && o.alloc_node_hash == obj.alloc_node_hash
+                    })
+                    .map(|(a, _)| *a)
+                    .collect();
+                for k in drop_keys {
+                    guard.remove(&k);
+                }
+                orphaned.push(obj.clone());
+                if let Ok(mut events) = self.events.write() {
+                    events.push(ObjectEvent {
+                        kind: ObjectEventKind::LifecycleEnd,
+                        heap_addr: obj.heap_addr,
+                        object_id: obj.object_id.clone(),
+                        node_hash: obj
+                            .lifecycle_node_hash
+                            .clone()
+                            .unwrap_or_else(|| obj.alloc_node_hash.clone()),
+                        path: obj.path.clone(),
+                        node_id: lifecycle_node_id,
+                        symbol: obj
+                            .lifecycle_kind
+                            .clone()
+                            .unwrap_or_else(|| "lifecycle_end".into()),
+                        ip: None,
+                    });
                 }
             }
         }
@@ -200,6 +219,7 @@ impl ObjectTraceStore {
     }
 
     /// Force-mark a live object orphaned (exception-path leak).
+    /// CLOUD-1611 R5: upsert by `(object_id, alloc_node_hash)`.
     pub fn mark_orphaned(&self, heap_addr: u64) -> Option<HeapObject> {
         let Ok(mut guard) = self.inner.write() else {
             return None;
@@ -208,7 +228,22 @@ impl ObjectTraceStore {
         if obj.state == ObjectState::Live {
             obj.state = ObjectState::Orphaned;
         }
-        Some(obj.clone())
+        let identity = (obj.object_id.clone(), obj.alloc_node_hash.clone());
+        let snap = obj.clone();
+        let drop_keys: Vec<u64> = guard
+            .iter()
+            .filter(|(a, o)| {
+                **a != heap_addr
+                    && o.state == ObjectState::Orphaned
+                    && o.object_id == identity.0
+                    && o.alloc_node_hash == identity.1
+            })
+            .map(|(a, _)| *a)
+            .collect();
+        for k in drop_keys {
+            guard.remove(&k);
+        }
+        Some(snap)
     }
 
     pub fn lookup(&self, heap_addr: u64) -> Option<HeapObject> {
@@ -235,6 +270,23 @@ impl ObjectTraceStore {
             .filter(|o| o.state == ObjectState::Orphaned)
             .cloned()
             .collect()
+    }
+
+    /// CLOUD-1611 R5: orphans deduped by structural identity
+    /// `(object_id, alloc_node_hash)`, keeping the first observed heap_addr.
+    pub fn orphaned_deduped(&self) -> Vec<HeapObject> {
+        let mut by_key: HashMap<(String, String), HeapObject> = HashMap::new();
+        for orphan in self.orphaned() {
+            let key = (orphan.object_id.clone(), orphan.alloc_node_hash.0.clone());
+            by_key.entry(key).or_insert(orphan);
+        }
+        let mut out: Vec<_> = by_key.into_values().collect();
+        out.sort_by(|a, b| {
+            a.object_id
+                .cmp(&b.object_id)
+                .then_with(|| a.alloc_node_hash.0.cmp(&b.alloc_node_hash.0))
+        });
+        out
     }
 
     pub fn objects(&self) -> Vec<HeapObject> {

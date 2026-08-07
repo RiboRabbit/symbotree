@@ -448,7 +448,11 @@ impl PathResolver {
             }
             return Err(FsError::new(
                 -32048,
-                format!("session cache miss (stage via workspace.fs.read): {key}"),
+                format!(
+                    "session cache miss: path={key} \
+                     allowlist=[.symbotree/**,artifacts/**] \
+                     hint=\"stage with workspace.fs.read then apply; samples/** always denied on session plane\""
+                ),
             ));
         }
         let bytes = std::fs::read(self.os_path(&key))

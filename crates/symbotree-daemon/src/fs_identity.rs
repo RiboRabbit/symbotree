@@ -199,6 +199,70 @@ pub fn with_fs_identity(mut payload: Value) -> Value {
     payload
 }
 
+/// CLOUD-1611 R11: strip `root` prefixes from every string in a JSON DAG so
+/// MCP replies never leak plane absolute paths (e.g. `/home/runner/work/...`).
+///
+/// Full-string paths under `root` become repo-relative; embedded absolute
+/// prefixes inside prose (`detail`, stage messages) are rewritten in place.
+pub fn relativize_paths_in_json(value: &mut Value, root: &Path) {
+    let root = match root.canonicalize() {
+        Ok(c) => c,
+        Err(_) => root.to_path_buf(),
+    };
+    let prefixes = path_redact_prefixes(&root);
+    relativize_paths_in_json_with(&prefixes, value);
+}
+
+fn path_redact_prefixes(root: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    let root_s = root.to_string_lossy().trim_end_matches('/').to_string();
+    if !root_s.is_empty() {
+        out.push(root_s);
+    }
+    // Common CI plane layout even when canonicalize differs slightly.
+    out.push("/home/runner/work".into());
+    out.sort_by_key(|s| std::cmp::Reverse(s.len()));
+    out.dedup();
+    out
+}
+
+fn relativize_paths_in_json_with(prefixes: &[String], value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            for v in map.values_mut() {
+                relativize_paths_in_json_with(prefixes, v);
+            }
+        }
+        Value::Array(arr) => {
+            for v in arr {
+                relativize_paths_in_json_with(prefixes, v);
+            }
+        }
+        Value::String(s) => {
+            *s = redact_path_prefixes(prefixes, s);
+        }
+        _ => {}
+    }
+}
+
+fn redact_path_prefixes(prefixes: &[String], input: &str) -> String {
+    let mut out = input.to_string();
+    for prefix in prefixes {
+        if out == *prefix {
+            out = ".".into();
+            continue;
+        }
+        let with_slash = format!("{prefix}/");
+        while let Some(idx) = out.find(&with_slash) {
+            out.replace_range(idx..idx + with_slash.len(), "");
+        }
+        if out.starts_with(prefix) && out.len() == prefix.len() {
+            out = ".".into();
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -270,5 +334,33 @@ mod tests {
         env::remove_var("SYMBOTREE_WORKSPACE_SESSION");
         assert_eq!(report.fs_identity, FsIdentity::Session);
         assert_eq!(report.detection, "workspace_session");
+    }
+
+    #[test]
+    fn relativize_strips_runner_work_and_root_prefixes() {
+        let root = PathBuf::from("/home/runner/work/tinf/tinf/work");
+        let mut v = json!({
+            "status_path": ".symbotree/promote-status.json",
+            "detail": "plan at /home/runner/work/tinf/tinf/work/.symbotree/sandbox/plan.json",
+            "pr_artifact_path": "/home/runner/work/tinf/tinf/work/.symbotree/sandbox/plan.json",
+            "nested": {
+                "artifact_path": "/home/runner/work/tinf/tinf/work/.symbotree/heal/out.c",
+                "queue_path": "/home/runner/work/tinf/tinf/work/.symbotree/heal-queue.json"
+            }
+        });
+        relativize_paths_in_json(&mut v, &root);
+        let s = v.to_string();
+        assert!(
+            !s.contains("/home/runner/work/"),
+            "leaked absolute plane path: {s}"
+        );
+        assert_eq!(
+            v["pr_artifact_path"].as_str().unwrap(),
+            ".symbotree/sandbox/plan.json"
+        );
+        assert!(v["detail"]
+            .as_str()
+            .unwrap()
+            .contains(".symbotree/sandbox/plan.json"));
     }
 }

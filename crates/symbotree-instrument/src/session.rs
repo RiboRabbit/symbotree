@@ -189,7 +189,13 @@ impl ProbeManager {
     }
 
     /// INSTRUMENT-602: list currently orphaned heap objects from the session.
+    /// CLOUD-1611 R5: dedupe by `(object_id, alloc_node_hash)`.
     pub fn list_stale_objects(&self) -> Vec<HeapObject> {
+        self.objects.orphaned_deduped()
+    }
+
+    /// Raw orphan rows before identity dedupe (diagnostics).
+    pub fn list_stale_objects_raw(&self) -> Vec<HeapObject> {
         self.objects.orphaned()
     }
 
