@@ -174,7 +174,7 @@ impl EbpfRingBuffer {
     /// is not yet published, so a concurrent producer cannot make
     /// `pending > 0` while this drain returns empty.
     pub fn drain(&self, max: usize) -> Vec<TelemetryEvent> {
-        let mut out = Vec::with_capacity(max.min(self.pending() as usize).max(1).min(4096));
+        let mut out = Vec::with_capacity(max.min(self.pending() as usize).clamp(1, 4096));
         let mut spins = 0u32;
         while out.len() < max {
             match self.try_pop() {

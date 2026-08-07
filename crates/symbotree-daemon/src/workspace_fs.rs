@@ -419,19 +419,16 @@ impl PathResolver {
         read_allowed(&key)?;
         let budget = max_len.unwrap_or_else(max_fs_bytes).min(max_fs_bytes());
         if let Some(sid) = &self.session_id {
-            let staged = with_session(sid, |store| {
-                match store.files.get(&key) {
-                    Some(file) if file.is_dir => Err(FsError::new(
-                        -32049,
-                        format!("is a directory: {key}"),
-                    )),
-                    Some(file) => {
-                        let start = (offset as usize).min(file.bytes.len());
-                        let end = (start + budget).min(file.bytes.len());
-                        Ok(Some(file.bytes[start..end].to_vec()))
-                    }
-                    None => Ok(None),
+            let staged = with_session(sid, |store| match store.files.get(&key) {
+                Some(file) if file.is_dir => {
+                    Err(FsError::new(-32049, format!("is a directory: {key}")))
                 }
+                Some(file) => {
+                    let start = (offset as usize).min(file.bytes.len());
+                    let end = (start + budget).min(file.bytes.len());
+                    Ok(Some(file.bytes[start..end].to_vec()))
+                }
+                None => Ok(None),
             })?;
             if let Some(bytes) = staged {
                 note_bytes_source(BytesSource::SessionStaged);

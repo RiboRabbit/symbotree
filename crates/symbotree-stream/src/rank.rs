@@ -914,10 +914,7 @@ fn force_keep_ex05_control_flow(ranked: &mut Vec<RankedSymbol>, pre_retain: &[Ra
             if retained.contains(&sym.symbol.node_id) || !is_control_flow_op(sym.symbol.op) {
                 continue;
             }
-            if func_stack
-                .iter()
-                .any(|(_, id)| retained_funcs.contains(id))
-            {
+            if func_stack.iter().any(|(_, id)| retained_funcs.contains(id)) {
                 to_add.push(sym.clone());
                 retained.insert(sym.symbol.node_id);
             }
@@ -1282,10 +1279,7 @@ int main() {
                 "open_ledger must pre-have Return CF @{pct}"
             );
             assert!(
-                ranked
-                    .symbols
-                    .iter()
-                    .any(|s| s.symbol.op == IntentOp::Func),
+                ranked.symbols.iter().any(|s| s.symbol.op == IntentOp::Func),
                 "EX05: Func must be retained @ {pct}; ops={:?}",
                 ranked
                     .symbols
@@ -1306,11 +1300,7 @@ int main() {
                     .collect::<Vec<_>>()
             );
             assert!(
-                !detect_context_loss(
-                    &ranked,
-                    ranked.pre_had_control_flow,
-                    ranked.pre_had_func
-                ),
+                !detect_context_loss(&ranked, ranked.pre_had_control_flow, ranked.pre_had_func),
                 "EX05 retain must clear context_loss @ {pct}"
             );
         }

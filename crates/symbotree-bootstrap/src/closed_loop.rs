@@ -632,8 +632,7 @@ pub fn run_closed_loop(
                         };
                         write_json(&status_path, &status)?;
                         let mut report = report;
-                        report.status_path =
-                            Some(display_under_root(root, &status_path));
+                        report.status_path = Some(display_under_root(root, &status_path));
                         return Ok(report);
                     }
                     return Ok(report);
@@ -959,18 +958,10 @@ pub fn load_promote_status(root: &Path, path: Option<&Path>) -> Result<PromoteSt
             display_under_root(root, &status_path)
         );
     }
-    let text = fs::read_to_string(&status_path).with_context(|| {
-        format!(
-            "reading {}",
-            display_under_root(root, &status_path)
-        )
-    })?;
-    let status: PromoteStatus = serde_json::from_str(&text).with_context(|| {
-        format!(
-            "parsing {}",
-            display_under_root(root, &status_path)
-        )
-    })?;
+    let text = fs::read_to_string(&status_path)
+        .with_context(|| format!("reading {}", display_under_root(root, &status_path)))?;
+    let status: PromoteStatus = serde_json::from_str(&text)
+        .with_context(|| format!("parsing {}", display_under_root(root, &status_path)))?;
     Ok(status)
 }
 
