@@ -53,7 +53,7 @@
   "product_ask": {
     "charter": true,
     "implement_e1_open_phase_29": false,
-    "note": "This land charters and stages only; 3402-3405 remain parked until explicit Implement E1 ask."
+    "note": "Charter staged E1; WORLD-3402–3405 later implemented. Phase 29 closed with gate_pass=false on fixture-heavy corpus."
   },
   "runtime_weights": "off_default_fixed_wC",
   "seed_corpus": {
