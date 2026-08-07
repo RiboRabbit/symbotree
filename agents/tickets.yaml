@@ -4970,23 +4970,37 @@ phases:
           snippet documented (no repo .cursor/environment.json). Live smoke
           --cold-path returns fs_identity=local on agent fixture. Edge unchanged.
           next_open(28) → CLOUD-1610 (policy before session RPC).
+          CLOUD-1610 closed → next_open(28) → CLOUD-1609.
         depends_on: [CLOUD-1607]
       - id: CLOUD-1610
         title: fs_identity policy gate (refuse apply on plane_split when required)
         epic: CLOUD-1600
         priority: 143
-        status: pending
+        status: implemented
         paths:
           [
+            docs/project-files/06-cloud-hosted/CLOUD-1610-refuse-on-split.md,
+            docs/project-files/06-cloud-hosted/CLOUD-1610-refuse-on-split-evidence.json,
+            docs/project-files/06-cloud-hosted/CLOUD-1600-e4-workspace-fs-identity.md,
             docs/project-files/06-cloud-hosted/CLOUD-1607-workspace-fs-bridge-adr.md,
+            docs/project-files/13-platopt/PLATOPT-3205-blast-radius-policy.md,
+            docs/project-files/13-platopt/PLATOPT-3204-campaign-evidence.json,
             .symbotree/platopt-policy.json,
+            python/symbotree_orchestrator/symbotree_orchestrator/platopt_policy.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/fs_identity_validate.py,
+            python/symbotree_orchestrator/tests/test_platopt_policy.py,
+            python/symbotree_orchestrator/tests/test_fs_identity_validate.py,
+            scripts/validate_platopt_policy.sh,
+            scripts/validate_cloud_1607_fs_identity.sh,
+            agents/tickets.yaml,
           ]
         notes: >
-          Pending (next after 1608). Extend PLATOPT-3205 blast-radius with
-          fs_identity requirement; campaign evidence must record fs_identity;
-          refuse apply when required identity is plane_split. Emission already
-          started in 1607 dispatch. Preferred before CLOUD-1609: policy pays
-          off once identity is stamped; session RPC is larger surface.
+          Implemented CLOUD-1610. Extended PLATOPT-3205 platopt-policy with
+          fs_identity block; evaluate_apply / run_closed_loop_preflight refuse
+          plane_split or missing when requires_local_or_session_bytes (default
+          true). record_fs_identity_evidence stamps campaign/heal JSON.
+          Campaign 3204 evidence retrofitted. Edge unchanged. next_open(28) →
+          CLOUD-1609 (session RPC).
         depends_on: [CLOUD-1607, CLOUD-1608]
       - id: CLOUD-1609
         title: Workspace FS session protocol + remote PathResolver
@@ -4998,8 +5012,8 @@ phases:
             docs/project-files/06-cloud-hosted/CLOUD-1607-workspace-fs-bridge-adr.md,
           ]
         notes: >
-          Pending (after 1610). Option B: workspace.fs.{stat,read,write,list}
+          Pending (next after 1610). Option B: workspace.fs.{stat,read,write,list}
           side channel; daemon PathResolver when SYMBOTREE_WORKSPACE_SESSION set;
           write allowlist .symbotree/**; byte budgets. Only when sticky probes
           need live remote /workspace bytes. No edge widen.
-        depends_on: [CLOUD-1608]
+        depends_on: [CLOUD-1608, CLOUD-1610]

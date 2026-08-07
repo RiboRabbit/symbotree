@@ -1,0 +1,89 @@
+{
+  "ticket": "CLOUD-1610",
+  "title": "PLATOPT refuse-on-split (fs_identity policy gate)",
+  "measured_at": "2026-08-07",
+  "workspace": "symbotree",
+  "epoch": "E4",
+  "phase": 28,
+  "policy": {
+    "path": ".symbotree/platopt-policy.json",
+    "loader": "python/symbotree_orchestrator/symbotree_orchestrator/platopt_policy.py",
+    "allowed_for_local_bytes_apply": ["local", "session"],
+    "refuse_identities": ["plane_split"],
+    "missing_is_refuse": true,
+    "hard_denies": [
+      "fs_identity_plane_split_apply",
+      "fs_identity_missing_apply"
+    ]
+  },
+  "refuse_cases": [
+    {
+      "fs_identity": "plane_split",
+      "requires_local_or_session_bytes": true,
+      "expected": "hard_deny:fs_identity_plane_split_apply"
+    },
+    {
+      "fs_identity": null,
+      "requires_local_or_session_bytes": true,
+      "expected": "hard_deny:fs_identity_missing_apply"
+    }
+  ],
+  "allow_cases": [
+    {
+      "fs_identity": "local",
+      "requires_local_or_session_bytes": true
+    },
+    {
+      "fs_identity": "session",
+      "requires_local_or_session_bytes": true
+    },
+    {
+      "fs_identity": "plane_split",
+      "requires_local_or_session_bytes": false,
+      "note": "remote plane + committed fixtures"
+    }
+  ],
+  "evidence_helpers": [
+    "extract_fs_identity_from_mcp_reply",
+    "record_fs_identity_evidence"
+  ],
+  "campaign_evidence_updated": [
+    "docs/project-files/13-platopt/PLATOPT-3204-campaign-evidence.json"
+  ],
+  "fs_identity": {
+    "fs_identity": "local",
+    "missing": false,
+    "plane_root_redacted": "…/workspace",
+    "fs_identity_detection": "policy_unit_test_and_colocate_smoke",
+    "source": "explicit",
+    "note": "Policy unit tests + CLOUD-1608 coloc smoke prove local path. Sticky remote plane may still omit stamp until refresh; missing is refused when local bytes required."
+  },
+  "plane_root_redacted": "…/workspace",
+  "allowlist": {
+    "autonomy_edge_allows_pack_context": false,
+    "AUTONOMY_EDGE_TOOLS_byte_stable": true
+  },
+  "catalog": {
+    "CLOUD-1607": "implemented",
+    "CLOUD-1608": "implemented",
+    "CLOUD-1610": "implemented",
+    "CLOUD-1609": "pending",
+    "next_open_28": "CLOUD-1609",
+    "sequence_rationale": "1610 closed before 1609; session RPC only needed for remote+live-bytes"
+  },
+  "mcp_tools_used": [
+    "pack_context (comprehend)",
+    "query_ast_node"
+  ],
+  "forbidden_unused": [
+    "SYMBOTREE_ALLOW_TOOLS=all",
+    "pack_context on autonomy-edge",
+    "CLOUD-1609 session RPC",
+    "pretend-local-on-remote",
+    "E1/E5"
+  ],
+  "validate": [
+    "scripts/validate_platopt_policy.sh",
+    "scripts/validate_cloud_1607_fs_identity.sh"
+  ]
+}

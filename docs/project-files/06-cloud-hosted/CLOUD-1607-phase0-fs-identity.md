@@ -34,13 +34,13 @@ playbook + `fs_identity` reply contract foundation used by CLOUD-1608+.
 - [x] Local stdio bridge forces `local` identity env  
 - [x] `AUTONOMY_EDGE_TOOLS` byte-stable; no edge pack_context  
 - [x] Validate script + tests green  
-- [x] Catalog: CLOUD-1607 implemented; next_open at land → CLOUD-1608 (now closed → CLOUD-1610)  
+- [x] Catalog: CLOUD-1607 implemented; next_open at land → CLOUD-1608 (now closed → CLOUD-1610 → CLOUD-1609)  
 
 ## 4. Out of scope (follow-ons)
 
 - CLOUD-1608: env image always ships `symbotreed` (**implemented**)  
-- CLOUD-1610: PLATOPT policy refuse-on-split (**next**)  
-- CLOUD-1609: workspace.fs RPC session backend  
+- CLOUD-1610: PLATOPT policy refuse-on-split (**implemented**)  
+- CLOUD-1609: workspace.fs RPC session backend (**next**)  
 
 ## 5. Evidence
 

@@ -341,17 +341,26 @@ def check_policy_governor(root: Path) -> dict[str, Any]:
             "force_push_main",
             "stream_302_reopen",
             "l5_unattended_merge",
+            "fs_identity_plane_split_apply",
+            "fs_identity_missing_apply",
         ):
             if deny not in denies:
                 evidence_issues.append(f"hard_denies missing {deny}")
         if not policy.get("allowed_components"):
             evidence_issues.append("allowed_components empty")
+        fs_cfg = policy.get("fs_identity") if isinstance(policy.get("fs_identity"), dict) else {}
+        if "local" not in (fs_cfg.get("allowed_for_local_bytes_apply") or []):
+            evidence_issues.append("fs_identity.allowed missing local")
+        if fs_cfg.get("missing_is_refuse") is not True:
+            evidence_issues.append("fs_identity.missing_is_refuse!=true")
 
     required = [
         ("ticket", ticket_doc, "Implemented"),
         ("ticket", ticket_doc, "platopt-policy.json"),
+        ("ticket", ticket_doc, "CLOUD-1610"),
         ("policy_py", policy_py, "evaluate_apply"),
         ("policy_py", policy_py, "load_platopt_policy"),
+        ("policy_py", policy_py, "record_fs_identity_evidence"),
         ("tickets", tickets, "id: PLATOPT-3205"),
         ("tickets", tickets, "platopt-policy.json"),
     ]

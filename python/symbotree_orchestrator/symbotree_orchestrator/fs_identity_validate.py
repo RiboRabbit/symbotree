@@ -12,6 +12,13 @@ from pathlib import Path
 from typing import Any
 
 from symbotree_orchestrator.catalog import load_catalog
+from symbotree_orchestrator.platopt_policy import (
+    POLICY_REL,
+    check_policy_artifact,
+    evaluate_apply,
+    load_platopt_policy,
+    record_fs_identity_evidence,
+)
 
 FS_IDENTITY_TICKETS = {
     "CLOUD-1607",
@@ -20,7 +27,7 @@ FS_IDENTITY_TICKETS = {
     "CLOUD-1610",
 }
 
-IMPLEMENTED_FS = {"CLOUD-1607", "CLOUD-1608"}
+IMPLEMENTED_FS = {"CLOUD-1607", "CLOUD-1608", "CLOUD-1610"}
 
 ADR_REL = Path("docs/project-files/06-cloud-hosted/CLOUD-1607-workspace-fs-bridge-adr.md")
 EPIC_REL = Path("docs/project-files/06-cloud-hosted/CLOUD-1600-e4-workspace-fs-identity.md")
@@ -31,6 +38,18 @@ TICKET_1608_REL = Path(
 )
 EVIDENCE_1608_REL = Path(
     "docs/project-files/06-cloud-hosted/CLOUD-1608-colocate-evidence.json"
+)
+TICKET_1610_REL = Path(
+    "docs/project-files/06-cloud-hosted/CLOUD-1610-refuse-on-split.md"
+)
+EVIDENCE_1610_REL = Path(
+    "docs/project-files/06-cloud-hosted/CLOUD-1610-refuse-on-split-evidence.json"
+)
+CAMPAIGN_EVIDENCE_REL = Path(
+    "docs/project-files/13-platopt/PLATOPT-3204-campaign-evidence.json"
+)
+POLICY_PY_REL = Path(
+    "python/symbotree_orchestrator/symbotree_orchestrator/platopt_policy.py"
 )
 ENSURE_REL = Path("scripts/ensure_symbotreed.sh")
 ENV_INSTALL_REL = Path(
@@ -44,7 +63,7 @@ ALLOW_REL = Path("crates/symbotree-daemon/src/allowlist.rs")
 ENTRY_REL = Path("scripts/cloud_run_entrypoint.sh")
 TICKETS_REL = Path("agents/tickets.yaml")
 
-NEXT_OPEN_28 = "CLOUD-1610"
+NEXT_OPEN_28 = "CLOUD-1609"
 
 FROZEN_EDGE = (
     "drain_probe_telemetry",
@@ -177,13 +196,11 @@ def check_catalog(root: Path) -> dict[str, Any]:
     phase28_id = None if phase28 is None else phase28.id
     if phase28_id != NEXT_OPEN_28:
         status_issues.append(f"next_open(28)={phase28_id} expected {NEXT_OPEN_28}")
-    block = _ticket_status_block(tickets, "CLOUD-1607")
     missing_symbols: list[str] = []
-    if block and "status: implemented" not in block:
-        missing_symbols.append("tickets:CLOUD-1607 status: implemented")
-    block_1608 = _ticket_status_block(tickets, "CLOUD-1608")
-    if block_1608 and "status: implemented" not in block_1608:
-        missing_symbols.append("tickets:CLOUD-1608 status: implemented")
+    for tid in ("CLOUD-1607", "CLOUD-1608", "CLOUD-1610"):
+        block = _ticket_status_block(tickets, tid)
+        if block and "status: implemented" not in block:
+            missing_symbols.append(f"tickets:{tid} status: implemented")
     if not re.search(r"- id: 28\b", tickets):
         missing_symbols.append("tickets:phase 28")
     return {
@@ -217,6 +234,11 @@ def check_evidence(root: Path) -> dict[str, Any]:
     allow = data.get("allowlist") if isinstance(data.get("allowlist"), dict) else {}
     if allow.get("autonomy_edge_allows_pack_context") is not False:
         issues.append("edge must deny pack_context")
+    catalog = data.get("catalog") if isinstance(data.get("catalog"), dict) else {}
+    if catalog.get("next_open_28") != NEXT_OPEN_28:
+        issues.append(f"catalog.next_open_28!={NEXT_OPEN_28}")
+    if catalog.get("CLOUD-1610") != "implemented":
+        issues.append("catalog.CLOUD-1610!=implemented")
     return {
         "ok": not issues,
         "missing_files": [],
@@ -261,11 +283,142 @@ def check_colocate_1608(root: Path) -> dict[str, Any]:
         missing_symbols.append("evidence:ticket!=CLOUD-1608")
     if (data.get("catalog") or {}).get("next_open_28") != NEXT_OPEN_28:
         missing_symbols.append(f"evidence:next_open_28!={NEXT_OPEN_28}")
+    if (data.get("catalog") or {}).get("CLOUD-1610") != "implemented":
+        missing_symbols.append("evidence:CLOUD-1610!=implemented")
     return {
         "ok": not missing_files and not missing_symbols,
         "missing_files": missing_files,
         "missing_symbols": missing_symbols,
         "path": ENSURE_REL.as_posix(),
+    }
+
+
+def check_refuse_on_split_1610(root: Path) -> dict[str, Any]:
+    """Prove CLOUD-1610 policy refuse-on-split + evidence recording."""
+    missing_files = [
+        p.as_posix()
+        for p in (
+            TICKET_1610_REL,
+            EVIDENCE_1610_REL,
+            POLICY_REL,
+            POLICY_PY_REL,
+            CAMPAIGN_EVIDENCE_REL,
+        )
+        if not (root / p).is_file()
+    ]
+    ticket = _read(root, TICKET_1610_REL) if (root / TICKET_1610_REL).is_file() else ""
+    policy_py = _read(root, POLICY_PY_REL) if (root / POLICY_PY_REL).is_file() else ""
+    missing_symbols: list[str] = []
+    for label, text, sym in (
+        ("ticket", ticket, "Implemented"),
+        ("ticket", ticket, "plane_split"),
+        ("ticket", ticket, "record_fs_identity_evidence"),
+        ("policy_py", policy_py, "fs_identity_plane_split_apply"),
+        ("policy_py", policy_py, "record_fs_identity_evidence"),
+        ("policy_py", policy_py, "extract_fs_identity_from_mcp_reply"),
+    ):
+        if sym not in text:
+            missing_symbols.append(f"{label}:{sym}")
+
+    evidence_issues: list[str] = []
+    artifact = check_policy_artifact(root)
+    if not artifact.get("ok"):
+        evidence_issues.append(f"policy_artifact:{artifact.get('detail')}")
+
+    try:
+        policy = load_platopt_policy(root)
+        split = evaluate_apply(
+            policy,
+            files=["crates/symbotree-parser/src/lib.rs"],
+            intents=["i1"],
+            components=["parser"],
+            classification="bug_fix",
+            fs_identity="plane_split",
+        )
+        if split.get("allowed") is not False:
+            evidence_issues.append("evaluate_apply must refuse plane_split")
+        elif "hard_deny:fs_identity_plane_split_apply" not in (split.get("reasons") or []):
+            evidence_issues.append("missing hard_deny:fs_identity_plane_split_apply")
+
+        missing = evaluate_apply(
+            policy,
+            files=["crates/symbotree-parser/src/lib.rs"],
+            intents=["i1"],
+            components=["parser"],
+            classification="bug_fix",
+        )
+        if missing.get("allowed") is not False:
+            evidence_issues.append("evaluate_apply must refuse missing fs_identity")
+
+        local_ok = evaluate_apply(
+            policy,
+            files=["crates/symbotree-parser/src/lib.rs"],
+            intents=["i1"],
+            components=["parser"],
+            classification="bug_fix",
+            fs_identity="local",
+        )
+        if local_ok.get("allowed") is not True:
+            evidence_issues.append(f"local apply refused: {local_ok}")
+    except (OSError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        evidence_issues.append(f"policy_eval:{exc}")
+
+    try:
+        ev1610 = (
+            json.loads(_read(root, EVIDENCE_1610_REL))
+            if (root / EVIDENCE_1610_REL).is_file()
+            else {}
+        )
+    except json.JSONDecodeError as exc:
+        return {
+            "ok": False,
+            "missing_files": missing_files,
+            "missing_symbols": missing_symbols,
+            "evidence_issues": [f"evidence_json:{exc}"],
+            "path": EVIDENCE_1610_REL.as_posix(),
+        }
+    if ev1610.get("ticket") != "CLOUD-1610":
+        evidence_issues.append("evidence:ticket!=CLOUD-1610")
+    if (ev1610.get("catalog") or {}).get("next_open_28") != NEXT_OPEN_28:
+        evidence_issues.append(f"evidence:next_open_28!={NEXT_OPEN_28}")
+    fi = ev1610.get("fs_identity") if isinstance(ev1610.get("fs_identity"), dict) else {}
+    if "fs_identity" not in fi:
+        evidence_issues.append("evidence missing fs_identity block")
+
+    try:
+        campaign = (
+            json.loads(_read(root, CAMPAIGN_EVIDENCE_REL))
+            if (root / CAMPAIGN_EVIDENCE_REL).is_file()
+            else {}
+        )
+    except json.JSONDecodeError as exc:
+        evidence_issues.append(f"campaign_json:{exc}")
+        campaign = {}
+    camp_fi = campaign.get("fs_identity")
+    if not isinstance(camp_fi, dict) or "fs_identity" not in camp_fi:
+        evidence_issues.append("campaign evidence missing fs_identity")
+    if "plane_root_redacted" not in campaign and not (
+        isinstance(camp_fi, dict) and camp_fi.get("plane_root_redacted")
+    ):
+        evidence_issues.append("campaign evidence missing plane_root_redacted")
+
+    # Helper smoke: record_fs_identity_evidence always stamps the block.
+    recorded = record_fs_identity_evidence(
+        {"ticket": "CLOUD-1610"},
+        mcp_reply={
+            "fs_identity": "local",
+            "plane_root_redacted": "…/workspace",
+        },
+    )
+    if recorded.get("fs_identity", {}).get("fs_identity") != "local":
+        evidence_issues.append("record_fs_identity_evidence failed")
+
+    return {
+        "ok": not missing_files and not missing_symbols and not evidence_issues,
+        "missing_files": missing_files,
+        "missing_symbols": missing_symbols,
+        "evidence_issues": evidence_issues,
+        "path": TICKET_1610_REL.as_posix(),
     }
 
 
@@ -289,9 +442,10 @@ async def verify_fs_identity(
         "catalog": check_catalog(root),
         "evidence": check_evidence(root),
         "colocate_1608": check_colocate_1608(root),
+        "refuse_on_split_1610": check_refuse_on_split_1610(root),
     }
-    # Full gate for 1607/1608; lighter for later tickets until they land.
-    if tid and tid not in ("CLOUD-1607", "CLOUD-1608", ""):
+    # Full gate for implemented E4 tickets; lighter for pending 1609.
+    if tid == "CLOUD-1609":
         selected = {
             "adr_accepted": chunks["adr_accepted"],
             "edge_unchanged": chunks["edge_unchanged"],
@@ -305,7 +459,7 @@ async def verify_fs_identity(
             "chunks": selected,
         }
 
-    ticket_label = tid or "CLOUD-1607"
+    ticket_label = tid or "CLOUD-1610"
     ok = all(bool(c.get("ok")) for c in chunks.values())
     return {
         "ok": ok,

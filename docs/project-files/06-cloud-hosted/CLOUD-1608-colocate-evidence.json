@@ -39,9 +39,9 @@
     "CLOUD-1607": "implemented",
     "CLOUD-1608": "implemented",
     "CLOUD-1609": "pending",
-    "CLOUD-1610": "pending",
-    "next_open_28": "CLOUD-1610",
-    "sequence_rationale": "Policy refuse-on-split (1610) pays off as soon as identity is stamped; session RPC (1609) is larger surface and only needed for remote+live-bytes"
+    "CLOUD-1610": "implemented",
+    "next_open_28": "CLOUD-1609",
+    "sequence_rationale": "Policy refuse-on-split (1610) closed; session RPC (1609) is next for remote+live-bytes"
   },
   "mcp_tools_used": [
     "pack_context (comprehend)",
@@ -51,7 +51,6 @@
     "SYMBOTREE_ALLOW_TOOLS=all",
     "pack_context on autonomy-edge",
     "CLOUD-1609 session RPC",
-    "CLOUD-1610 policy impl",
     "sticky auto-git-pull of uncommitted workspace"
   ],
   "live_observation": {
