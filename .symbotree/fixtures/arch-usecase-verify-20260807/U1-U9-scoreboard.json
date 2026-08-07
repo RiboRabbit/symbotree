@@ -1,0 +1,93 @@
+{
+  "world_id": "arch-usecase-verify-20260807",
+  "date": "20260807",
+  "scope": ["U1", "U9"],
+  "non_goals_honored": [
+    "no AUTONOMY_EDGE widen",
+    "no SYMBOTREE_ALLOW_TOOLS=all",
+    "no apply mutations",
+    "no U2/U3 apply",
+    "no probe attach",
+    "no calibrated weight load",
+    "no WORLD E2+"
+  ],
+  "gates": {
+    "U9": {
+      "land_3600": {
+        "ok": true,
+        "budget_tokens": 3600,
+        "LAND_tokens": 592,
+        "hubs": 1,
+        "hub_stream_cov": 0.005484460694698354,
+        "advertised_land_floor_tokens": 3600,
+        "measured_land_floor_tokens": 3600,
+        "clamped": false,
+        "schema_emitted": true,
+        "schema_ref": "symbotree-stream-schema-v1",
+        "H(S)": "ac2bc396bdd90527f5e36aa696337cad89a0cf16b2c0d3221a6b03703066e098",
+        "pass": true
+      },
+      "land_100_undersize": {
+        "world_id": "arch-usecase-verify-20260807-undersize",
+        "budget_tokens": 100,
+        "refused": true,
+        "error": "pack_context land needs budget_tokens >= 3600 (schema headroom 2200 + body 1400); got 100",
+        "schema_headroom": 2200,
+        "body_floor": 1400,
+        "pass": true
+      },
+      "wide_clamp_probe": {
+        "mode": "comprehend",
+        "paths_count": 14,
+        "threshold": 40,
+        "budget_tokens": 8000,
+        "clamped": true,
+        "original_tokens": 13195,
+        "original_gt_budget": true,
+        "pass": true
+      },
+      "all_pass": true
+    },
+    "U1": {
+      "comprehend_batch": {
+        "mode": "comprehend",
+        "threshold": 80,
+        "paths": [
+          "crates/symbotree-daemon/src/ontology.rs",
+          "crates/symbotree-daemon/src/world.rs",
+          "crates/symbotree-daemon/src/platform.rs",
+          "crates/symbotree-stream/src/lib.rs",
+          "crates/symbotree-decoder/src/lib.rs",
+          "crates/symbotree-sast/src/lib.rs",
+          "crates/symbotree-instrument/src/lib.rs",
+          "crates/symbotree-bootstrap/src/closed_loop.rs"
+        ],
+        "context_loss": false,
+        "raw_tokens": 34851,
+        "stream_tokens": 1265,
+        "reduction_ratio": 0.9637026197239678,
+        "reduction_ratio_gate": 0.75,
+        "schema_emitted": false,
+        "schema_ref": "symbotree-stream-schema-v1",
+        "per_file": [
+          {"path": "crates/symbotree-daemon/src/ontology.rs", "raw_tokens": 7774, "stream_tokens": 262, "reduction_ratio": 0.966297916130692, "context_loss": false, "anchor_count": 2},
+          {"path": "crates/symbotree-daemon/src/world.rs", "raw_tokens": 7416, "stream_tokens": 340, "reduction_ratio": 0.9541531823085221, "context_loss": false, "anchor_count": 0},
+          {"path": "crates/symbotree-daemon/src/platform.rs", "raw_tokens": 7268, "stream_tokens": 259, "reduction_ratio": 0.9643643368189323, "context_loss": false, "anchor_count": 0},
+          {"path": "crates/symbotree-stream/src/lib.rs", "raw_tokens": 2170, "stream_tokens": 44, "reduction_ratio": 0.9797235023041475, "context_loss": false, "anchor_count": 0},
+          {"path": "crates/symbotree-decoder/src/lib.rs", "raw_tokens": 2731, "stream_tokens": 92, "reduction_ratio": 0.9663127059685097, "context_loss": false, "anchor_count": 0},
+          {"path": "crates/symbotree-sast/src/lib.rs", "raw_tokens": 375, "stream_tokens": 5, "reduction_ratio": 0.9866666666666667, "context_loss": false, "anchor_count": 0},
+          {"path": "crates/symbotree-instrument/src/lib.rs", "raw_tokens": 629, "stream_tokens": 15, "reduction_ratio": 0.9761526232114467, "context_loss": false, "anchor_count": 2},
+          {"path": "crates/symbotree-bootstrap/src/closed_loop.rs", "raw_tokens": 6488, "stream_tokens": 248, "reduction_ratio": 0.9617755856966708, "context_loss": false, "anchor_count": 0}
+        ],
+        "pass": true
+      },
+      "all_pass": true
+    }
+  },
+  "verdict": "U1+U9 PASS",
+  "schema_amortisation": {
+    "first_pack_call": "land@3600",
+    "schema_emitted_once": true,
+    "subsequent_schema_ref": "symbotree-stream-schema-v1"
+  }
+}
