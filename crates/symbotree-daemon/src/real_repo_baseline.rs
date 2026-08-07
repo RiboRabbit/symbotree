@@ -664,6 +664,63 @@ pub fn load_baseline(root: &Path) -> Result<RealRepoBaselineReport> {
     Ok(serde_json::from_str(&text)?)
 }
 
+/// WORLD-3305 real-repo KPI ratchet: RepoFitRatio = stream/B; Travel mandatory
+/// when > 1; clamp/loss must stay at the CTXPACK-2002 zeros.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct WorldRepoFitRatchet {
+    pub ticket: String,
+    pub source: String,
+    pub stream_tokens: usize,
+    pub budget_tokens: usize,
+    pub repo_fit_ratio: f64,
+    pub travel_mandatory: bool,
+    pub clamped_count: usize,
+    pub context_loss_count: usize,
+}
+
+pub fn repo_fit_ratio(stream_tokens: usize, budget_tokens: usize) -> f64 {
+    if budget_tokens == 0 {
+        f64::INFINITY
+    } else {
+        stream_tokens as f64 / budget_tokens as f64
+    }
+}
+
+pub fn travel_mandatory_for_repo_fit(ratio: f64) -> bool {
+    ratio > 1.0
+}
+
+pub fn world_repo_fit_ratchet(
+    stream_tokens: usize,
+    budget_tokens: usize,
+    clamped_count: usize,
+    context_loss_count: usize,
+) -> WorldRepoFitRatchet {
+    let ratio = repo_fit_ratio(stream_tokens, budget_tokens);
+    WorldRepoFitRatchet {
+        ticket: "WORLD-3305".into(),
+        source: "CTXPACK-2002".into(),
+        stream_tokens,
+        budget_tokens,
+        repo_fit_ratio: ratio,
+        travel_mandatory: travel_mandatory_for_repo_fit(ratio),
+        clamped_count,
+        context_loss_count,
+    }
+}
+
+/// Load the committed CTXPACK-2002 artifact and emit the WORLD-3305 ratchet.
+pub fn world_repo_fit_ratchet_from_committed() -> WorldRepoFitRatchet {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let baseline = load_baseline(&root).expect("committed CTXPACK-2002 baseline");
+    world_repo_fit_ratchet(
+        baseline.overall.stream_tokens,
+        baseline.response_budget_tokens,
+        baseline.overall.clamped_count,
+        baseline.overall.context_loss_count,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -877,5 +934,17 @@ mod tests {
         })
         .expect("baseline runs");
         assert!(report.files.iter().all(|f| !f.path.starts_with("samples/")));
+    }
+
+    #[test]
+    fn world_3305_repo_fit_ratchet_from_2002_numbers() {
+        let r = world_repo_fit_ratchet_from_committed();
+        assert!(r.repo_fit_ratio > 1.0);
+        assert!(r.travel_mandatory);
+        assert_eq!(r.clamped_count, 0);
+        assert_eq!(r.context_loss_count, 0);
+        let direct = world_repo_fit_ratchet(25_438, 8_000, 0, 0);
+        assert!(direct.travel_mandatory);
+        assert!((direct.repo_fit_ratio - repo_fit_ratio(25_438, 8_000)).abs() < 1e-12);
     }
 }

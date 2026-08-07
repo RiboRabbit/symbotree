@@ -406,10 +406,10 @@ pub struct PackContextRequest {
     /// WORLD-3302: stable world-session key (may alias/extend `session_id`).
     #[serde(default)]
     pub world_id: Option<String>,
-    /// WORLD-3302: prior `H(S)` / turn cursor for roam (and later evolve).
+    /// WORLD-3302/3305: prior `H(S)` / turn cursor for roam|evolve (`"H(S)"` alias ok).
     #[serde(default)]
     pub since: Option<String>,
-    /// WORLD-3302: Merkle / horizon digest the client last saw (`H(S)` wire name).
+    /// WORLD-3302/3305: Merkle / horizon digest the client last saw (`H(S)` wire name).
     #[serde(default, rename = "H(S)")]
     pub h_s: Option<String>,
     /// WORLD-3302: paths / loci for roam attention refill.
@@ -940,8 +940,13 @@ pub fn pack_context(req: PackContextRequest) -> Result<Value, PlatformError> {
             attach_world_schema_prefix(&req, &mut payload);
             Ok(payload)
         }
+        "evolve" => {
+            let mut payload = crate::world::pack_context_evolve(&req)?;
+            attach_world_schema_prefix(&req, &mut payload);
+            Ok(payload)
+        }
         other => Err(PlatformError::msg(format!(
-            "pack_context `mode` must be `comprehend`, `edit`, `land`, `roam`, `travel`, `probe`, or `quest`, got `{other}`"
+            "pack_context `mode` must be `comprehend`, `edit`, `land`, `roam`, `travel`, `probe`, `quest`, or `evolve`, got `{other}`"
         ))),
     }
 }

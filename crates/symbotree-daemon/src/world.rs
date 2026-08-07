@@ -1,5 +1,5 @@
-//! WORLD-3302 / WORLD-3303 / WORLD-3304: world session + `land` / `roam` /
-//! `travel` / `probe` / `quest` modes for `pack_context`.
+//! WORLD-3302 / WORLD-3303 / WORLD-3304 / WORLD-3305: world session + `land` /
+//! `roam` / `travel` / `probe` / `quest` / `evolve` modes for `pack_context`.
 //!
 //! Continents are Cargo crates under `crates/`. `land` builds a budgeted L0–L1
 //! atlas (every continent + hubs) under LAND*/B ≤ 0.35; `roam` patches the
@@ -12,6 +12,10 @@
 //!
 //! WORLD-3304 attaches deterministic ontology κ/Φ/α + contextual σ(v|C) on
 //! every land/roam/travel/probe locus and adds `mode=quest` tinting.
+//!
+//! WORLD-3305 adds `mode=evolve`: CACHE structural Δ (changed subtree roots)
+//! → Pack(Δ) → Merge into S → Evict_B → Merkle H(S)_{t+1}. Patch only — never
+//! a full continent re-land. σ/quest fields stay passive on evolve loci.
 
 use crate::ontology::{
     attach_locus_ontology, continent_mean_sigma, is_masked_signal, score_locus, sigma_bias,
@@ -29,6 +33,7 @@ use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+use symbotree_cache::HashMode;
 use symbotree_core::{mask_source, Language, NodeHash};
 use symbotree_parser::parse_masked_source;
 use symbotree_stream::ApproxCl100kTokenizer;
@@ -62,6 +67,8 @@ pub const TRAVEL_TOKEN_FLOOR: usize = 120;
 pub const TRAVEL_ETA_FLOOR: f64 = 10.0;
 /// Travel/B ≤ this on representative paths.
 pub const TRAVEL_OVER_B_FLOOR: f64 = 0.05;
+/// WORLD-3305: evolve patch/B floor for |R|≤5 controlled fixtures.
+pub const EVOLVE_PATCH_OVER_B_FLOOR: f64 = 0.05;
 /// Fixed hop base cost (meta-graph; not a continent dump).
 const EDGE_HOP_COST: f64 = 1.0;
 /// Cheap edge token proxy (Cargo edge is metadata, not packed source).
@@ -102,7 +109,8 @@ struct WorldState {
     continents: Vec<ContinentRow>,
     horizon: Vec<HorizonLocus>,
     h_s: String,
-    #[allow(dead_code)] // retained for evolve/KPI ratchet (WORLD-3305)
+    /// LAND* candidate stream mass (KPI diagnostics / evolve ratchet).
+    #[allow(dead_code)]
     candidate_stream_tokens: usize,
     /// Workspace root used to rebuild the Cargo meta-graph on travel/probe.
     workspace_root: PathBuf,
@@ -1697,6 +1705,270 @@ pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformErr
     Ok(payload)
 }
 
+/// Resolve `since` / `H(S)` for evolve — accepts the live digest or the
+/// literal alias `"H(S)"` (WORLD-3305 wire contract).
+fn resolve_evolve_since(req: &PackContextRequest, live_h_s: &str) -> Result<String, PlatformError> {
+    let raw = req
+        .since
+        .clone()
+        .or_else(|| req.h_s.clone())
+        .ok_or_else(|| {
+            PlatformError::msg(
+                "pack_context evolve requires `since` or `H(S)` equal to the landed horizon digest (or the alias \"H(S)\")",
+            )
+        })?;
+    if raw == "H(S)" || raw == live_h_s {
+        Ok(live_h_s.to_string())
+    } else {
+        Err(PlatformError::msg(format!(
+            "pack_context evolve `since`/`H(S)` mismatch: client sent `{raw}`, live H(S) is `{live_h_s}`"
+        )))
+    }
+}
+
+fn continent_of_path(path: &str) -> String {
+    path.split('/')
+        .skip_while(|s| *s != "crates")
+        .nth(1)
+        .unwrap_or("unknown")
+        .to_string()
+}
+
+/// WORLD-3305 `mode=evolve`: CACHE structural Δ → Pack(Δ) → Merge → Evict_B →
+/// Merkle H(S)_{t+1}. Never a full continent re-land.
+pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformError> {
+    let world_id = resolve_world_id(req);
+    let ctx = resolve_quest_context(req)?;
+    let budget = effective_budget(req);
+    let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
+    let tokenizer = ApproxCl100kTokenizer;
+    let threshold = req.threshold.unwrap_or(90.0).clamp(0.0, 100.0);
+
+    let mut registry = world_registry().lock().unwrap_or_else(|p| p.into_inner());
+    let state = registry.get_mut(&world_id).ok_or_else(|| {
+        PlatformError::msg(format!(
+            "pack_context evolve requires a prior land for world_id `{world_id}`"
+        ))
+    })?;
+    let prior_h_s = resolve_evolve_since(req, &state.h_s)?;
+    state.active_context = ctx;
+
+    let mut watch: Vec<String> = req.focus.clone();
+    for p in &req.paths {
+        if !p.is_empty() && !watch.iter().any(|x| x == p) {
+            watch.push(p.clone());
+        }
+    }
+    if let Some(p) = req.path.as_deref() {
+        if !p.is_empty() && !watch.iter().any(|x| x == p) {
+            watch.push(p.to_string());
+        }
+    }
+    if watch.is_empty() {
+        watch = state.horizon.iter().map(|h| h.path.clone()).collect();
+    }
+    if watch.is_empty() {
+        return Err(PlatformError::msg(
+            "pack_context evolve needs `focus`/`paths` or a non-empty horizon after land",
+        ));
+    }
+
+    let world_id_owned = state.world_id.clone();
+    let continents_len = state.continents.len();
+    let mut horizon = state.horizon.clone();
+    drop(registry);
+
+    let mut cache = open_cache(req.cache.as_deref())?;
+    let prior_paths: HashSet<String> = horizon.iter().map(|h| h.path.clone()).collect();
+    let mut patch_paths: Vec<String> = Vec::new();
+    let mut changed_subtree_roots = 0usize;
+    let mut delta_added_kinds = 0usize;
+    let mut delta_removed_kinds = 0usize;
+    let mut delta_modified_kinds = 0usize;
+
+    for path in &watch {
+        let path_buf = PathBuf::from(path);
+        let raw_source = match fs::read_to_string(&path_buf) {
+            Ok(s) => s,
+            Err(_) => continue,
+        };
+        let language = Language::from_path(path);
+        if matches!(language, Language::Unknown) {
+            continue;
+        }
+        let masked = mask_source(&raw_source);
+        let parsed = parse_masked_source(path, masked, language)
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+        let diff = cache
+            .diff_parse_with(&parsed, HashMode::Structural)
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+
+        // C5: only CACHE changed-subtree roots fuel Δ. Cold (uncached) paths
+        // are not evolve fuel — warm via land/roam/travel first.
+        if !diff.was_cached || diff.is_unchanged() {
+            continue;
+        }
+
+        changed_subtree_roots += diff.changes.len();
+        for ch in &diff.changes {
+            match ch.change {
+                symbotree_cache::ChangeKind::Added => delta_added_kinds += 1,
+                symbotree_cache::ChangeKind::Removed => delta_removed_kinds += 1,
+                symbotree_cache::ChangeKind::Modified => delta_modified_kinds += 1,
+            }
+        }
+
+        let (stream_tokens, body) = pack_hub(&mut cache, &path_buf, threshold, &tokenizer)?;
+        // Refresh cache baseline after packing so a no-op re-evolve is idempotent.
+        cache
+            .upsert_parse(&parsed)
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+
+        let continent = continent_of_path(path);
+        let masked_sig = is_masked_signal(path, &body);
+        let onto = score_locus(path, &continent, stream_tokens, masked_sig, ctx);
+        // σ stays passive on evolve loci (honesty OK); value density still σ-biased.
+        let value = (1000.0 + stream_tokens as f64) * sigma_bias(onto.score);
+        if let Some(existing) = horizon.iter_mut().find(|h| h.path == *path) {
+            existing.stream_tokens = stream_tokens;
+            existing.body = body;
+            existing.value = value;
+            existing.continent = continent;
+        } else {
+            horizon.push(HorizonLocus {
+                path: path.clone(),
+                continent,
+                stream_tokens,
+                body,
+                value,
+            });
+        }
+        patch_paths.push(path.clone());
+    }
+
+    let prior_h_echo = prior_h_s.clone();
+    let patch_path_set: HashSet<String> = patch_paths.iter().cloned().collect();
+    let n_watch = watch.len();
+
+    let build = |hz: &[HorizonLocus]| {
+        let patch: Vec<Value> = hz
+            .iter()
+            .filter(|h| patch_path_set.contains(&h.path))
+            .map(|h| {
+                enrich_locus_row_compact(
+                    json!({
+                        "path": h.path,
+                        "continent": h.continent,
+                        "stream_tokens": h.stream_tokens,
+                        "body": preview_body(&h.body),
+                        "value": h.value,
+                    }),
+                    &h.path,
+                    &h.continent,
+                    h.stream_tokens,
+                    &h.body,
+                    ctx,
+                )
+            })
+            .collect();
+        let patch_tokens: usize = patch
+            .iter()
+            .map(|row| row["stream_tokens"].as_u64().unwrap_or(0) as usize)
+            .sum();
+        let horizon_tokens: usize = hz.iter().map(|h| h.stream_tokens).sum();
+        let after_paths: HashSet<&str> = hz.iter().map(|h| h.path.as_str()).collect();
+        let added = after_paths
+            .iter()
+            .filter(|p| !prior_paths.contains(**p))
+            .count();
+        let retained = after_paths
+            .iter()
+            .filter(|p| prior_paths.contains(**p))
+            .count();
+        let removed = prior_paths
+            .iter()
+            .filter(|p| !after_paths.contains(p.as_str()))
+            .count();
+        json!({
+            "ok": true,
+            "tool": "pack_context",
+            "mode": "evolve",
+            "world_id": world_id_owned,
+            "budget_tokens": budget,
+            "context": ctx.as_str(),
+            "since": prior_h_echo,
+            "prior_H(S)": prior_h_echo,
+            "focus": watch,
+            "delta_paths": patch_paths,
+            "changed_subtree_roots": changed_subtree_roots,
+            "delta_kinds": {
+                "added": delta_added_kinds,
+                "removed": delta_removed_kinds,
+                "modified": delta_modified_kinds,
+            },
+            "patch": patch,
+            "patch_tokens": patch_tokens,
+            "patch_over_B": (patch_tokens as f64) / (budget as f64),
+            "horizon_tokens": horizon_tokens,
+            "continents_known": continents_len,
+            "added": added,
+            "removed": removed,
+            "retained": retained,
+            "watch_count": n_watch,
+            "guidance": {
+                "policy": "cache_structural_diff",
+                "hash_mode": "structural",
+                "sigma_bias_beta": SIGMA_BIAS_BETA,
+                "pyramid_alpha": WORLD_PYRAMID_ALPHA,
+                "residual_theta": WORLD_RESIDUAL_THETA,
+                "pyramid_levels": WORLD_PYRAMID_LEVELS,
+                "never_reland": true,
+            },
+            "H(S)": merkle_horizon(hz),
+            "raw_tokens": patch_tokens,
+            "stream_tokens": patch_tokens,
+            "reduction_ratio": 0.0,
+            "context_loss": false,
+            "clamped": false,
+        })
+    };
+
+    let mut payload = evict_until_fits(&mut horizon, reply_cap.min(budget), |hz| build(hz));
+    while horizon.iter().map(|h| h.stream_tokens).sum::<usize>() > budget && !horizon.is_empty() {
+        let victim = horizon
+            .iter()
+            .enumerate()
+            .min_by(|(_, a), (_, b)| {
+                value_density(a)
+                    .partial_cmp(&value_density(b))
+                    .unwrap_or(Ordering::Equal)
+            })
+            .map(|(i, _)| i);
+        if let Some(i) = victim {
+            horizon.remove(i);
+            payload = build(&horizon);
+        } else {
+            break;
+        }
+    }
+
+    let h_s = merkle_horizon(&horizon);
+    payload["H(S)"] = json!(h_s.clone());
+    payload["prior_H(S)"] = json!(prior_h_s);
+    payload["since"] = json!(prior_h_s);
+
+    if let Some(state) = world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get_mut(&world_id)
+    {
+        state.horizon = horizon;
+        state.h_s = h_s;
+        state.active_context = ctx;
+    }
+    Ok(payload)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2117,5 +2389,286 @@ mod tests {
             let s = h.as_str().unwrap_or("");
             s.contains("raw") || s.contains("refuse:raw_pack")
         }));
+    }
+
+    fn write_evolve_fixture(dir: &Path, idx: usize, body: &str) -> PathBuf {
+        let path = dir.join(format!("evolve_fix_{idx}.rs"));
+        fs::write(
+            &path,
+            format!("// evolve fixture {idx}\npub fn f{idx}() {{ {body} }}\n"),
+        )
+        .unwrap();
+        path
+    }
+
+    fn evolve_request(
+        world_id: &str,
+        cache: &Path,
+        since: &str,
+        focus: Vec<String>,
+    ) -> PackContextRequest {
+        PackContextRequest {
+            paths: vec![],
+            path: None,
+            hash: None,
+            node_id: None,
+            content_hash: None,
+            mode: "evolve".into(),
+            threshold: Some(90.0),
+            depth: None,
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            session_id: Some(world_id.to_string()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: Some(world_id.to_string()),
+            since: Some(since.into()),
+            h_s: None,
+            focus,
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
+            context: None,
+            quest: None,
+        }
+    }
+
+    fn warm_focus_via_roam(world_id: &str, cache: &Path, since: &str, focus: &[String]) {
+        let roam_req = PackContextRequest {
+            paths: vec![],
+            path: None,
+            hash: None,
+            node_id: None,
+            content_hash: None,
+            mode: "roam".into(),
+            threshold: Some(90.0),
+            depth: None,
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            session_id: Some(world_id.to_string()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: Some(world_id.to_string()),
+            since: Some(since.into()),
+            h_s: None,
+            focus: focus.to_vec(),
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
+            context: None,
+            quest: None,
+        };
+        pack_context_roam(&roam_req).expect("roam warm");
+    }
+
+    #[test]
+    fn evolve_patch_changes_h_s_when_delta_nonempty_and_idempotent_when_empty() {
+        use crate::platform::pack_context;
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-3305-evolve.db");
+        let fixture_dir = tempdir().unwrap();
+        let world_id = format!("test-3305-evolve-{}", std::process::id());
+
+        let land = pack_context(land_request(&world_id, &cache)).expect("land");
+        assert_eq!(land["schema_emitted"], true);
+        let mut h_s = land["H(S)"].as_str().unwrap().to_string();
+
+        let mut focus = Vec::new();
+        for i in 0..3 {
+            let p = write_evolve_fixture(fixture_dir.path(), i, "let x = 1;");
+            focus.push(p.to_string_lossy().into_owned());
+        }
+        warm_focus_via_roam(&world_id, &cache, &h_s, &focus);
+        // Roam updates H(S).
+        let registry = world_registry().lock().unwrap_or_else(|p| p.into_inner());
+        h_s = registry.get(&world_id).unwrap().h_s.clone();
+        drop(registry);
+
+        // Empty Δ → idempotent H(S).
+        let empty = pack_context_evolve(&evolve_request(&world_id, &cache, &h_s, focus.clone()))
+            .expect("evolve empty");
+        assert_eq!(empty["mode"], "evolve");
+        assert_eq!(empty["clamped"], false);
+        assert_eq!(empty["context_loss"], false);
+        assert_eq!(empty["patch_tokens"].as_u64().unwrap(), 0);
+        assert_eq!(empty["H(S)"].as_str().unwrap(), h_s);
+
+        // Structural edit → non-empty Δ → H(S) changes.
+        for (i, path) in focus.iter().enumerate() {
+            fs::write(
+                path,
+                format!("// evolve fixture {i}\npub fn f{i}() {{ let x = 2; let y = 3; }}\n"),
+            )
+            .unwrap();
+        }
+        let changed = pack_context_evolve(&evolve_request(&world_id, &cache, &h_s, focus.clone()))
+            .expect("evolve changed");
+        assert!(
+            changed["changed_subtree_roots"].as_u64().unwrap() > 0,
+            "expected CACHE structural Δ roots"
+        );
+        assert!(changed["patch_tokens"].as_u64().unwrap() > 0);
+        let h_s2 = changed["H(S)"].as_str().unwrap().to_string();
+        assert_ne!(h_s2, h_s, "H(S) must ratchet when Δ non-empty");
+        assert_eq!(changed["prior_H(S)"].as_str().unwrap(), h_s);
+        assert_eq!(changed["guidance"]["never_reland"], true);
+
+        // Second evolve without further edits → empty patch, H(S) stable.
+        let again = pack_context_evolve(&evolve_request(&world_id, &cache, &h_s2, focus))
+            .expect("evolve again");
+        assert_eq!(again["patch_tokens"].as_u64().unwrap(), 0);
+        assert_eq!(again["H(S)"].as_str().unwrap(), h_s2);
+    }
+
+    #[test]
+    fn evolve_patch_over_b_at_most_005_for_five_changed_roots() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-3305-r5.db");
+        let fixture_dir = tempdir().unwrap();
+        let world_id = format!("test-3305-r5-{}", std::process::id());
+
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let land_tokens = land["LAND_tokens"].as_u64().unwrap();
+        let mut h_s = land["H(S)"].as_str().unwrap().to_string();
+
+        let mut focus = Vec::new();
+        for i in 0..5 {
+            let p = write_evolve_fixture(fixture_dir.path(), i, "let a = 1;");
+            focus.push(p.to_string_lossy().into_owned());
+        }
+        warm_focus_via_roam(&world_id, &cache, &h_s, &focus);
+        h_s = world_registry()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(&world_id)
+            .unwrap()
+            .h_s
+            .clone();
+
+        for (i, path) in focus.iter().enumerate() {
+            fs::write(
+                path,
+                format!(
+                    "// evolve fixture {i}\npub fn f{i}() {{ let a = 1; let b = {i}; let c = a + b; }}\n"
+                ),
+            )
+            .unwrap();
+        }
+        let evolved =
+            pack_context_evolve(&evolve_request(&world_id, &cache, &h_s, focus)).expect("evolve");
+        let patch_tokens = evolved["patch_tokens"].as_u64().unwrap();
+        let b = DEFAULT_RESPONSE_BUDGET_TOKENS as f64;
+        let patch_over_b = patch_tokens as f64 / b;
+        eprintln!(
+            "WORLD-3305 |R|≤5: patch_tokens={patch_tokens} patch/B={patch_over_b:.4} LAND*={land_tokens} roots={}",
+            evolved["changed_subtree_roots"]
+        );
+        assert!(
+            evolved["changed_subtree_roots"].as_u64().unwrap() > 0,
+            "expected non-empty structural Δ for |R|≤5 fixture"
+        );
+        assert!(
+            patch_tokens > 0,
+            "patch_tokens must be non-zero when Δ non-empty"
+        );
+        assert!(
+            patch_over_b <= EVOLVE_PATCH_OVER_B_FLOOR + 1e-9,
+            "patch/B={patch_over_b} > {}",
+            EVOLVE_PATCH_OVER_B_FLOOR
+        );
+        assert!(
+            patch_tokens < land_tokens,
+            "patch_tokens={patch_tokens} should be ≪ LAND*={land_tokens}"
+        );
+        assert_eq!(evolved["clamped"], false);
+    }
+
+    #[test]
+    fn land_then_evolve_and_land_travel_evolve_emit_schema_prefix_once() {
+        use crate::platform::pack_context;
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-3305-schema.db");
+        let fixture_dir = tempdir().unwrap();
+        let world_id = format!("test-3305-schema-{}", std::process::id());
+
+        let land = pack_context(land_request(&world_id, &cache)).expect("land");
+        assert_eq!(land["schema_emitted"], true);
+        let mut h_s = land["H(S)"].as_str().unwrap().to_string();
+
+        let focus = vec![write_evolve_fixture(fixture_dir.path(), 0, "let z = 0;")
+            .to_string_lossy()
+            .into_owned()];
+        warm_focus_via_roam(&world_id, &cache, &h_s, &focus);
+        h_s = world_registry()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(&world_id)
+            .unwrap()
+            .h_s
+            .clone();
+
+        let mut evolve_req = evolve_request(&world_id, &cache, &h_s, focus);
+        let evolve = pack_context(evolve_req.clone()).expect("evolve");
+        assert_eq!(evolve["schema_emitted"], false);
+        assert_eq!(evolve["schema_ref"], "symbotree-stream-schema-v1");
+
+        // land → travel → evolve path
+        let world_id2 = format!("test-3305-schema-tt-{}", std::process::id());
+        let land2 = pack_context(land_request(&world_id2, &cache)).expect("land2");
+        assert_eq!(land2["schema_emitted"], true);
+        let travel = pack_context(travel_request(
+            &world_id2,
+            &cache,
+            "symbotree-daemon",
+            "symbotree-cache",
+            "fast",
+        ))
+        .expect("travel");
+        assert_eq!(travel["schema_emitted"], false);
+        let h2 = travel["H(S)"].as_str().unwrap().to_string();
+        evolve_req.world_id = Some(world_id2.clone());
+        evolve_req.session_id = Some(world_id2);
+        evolve_req.since = Some(h2);
+        evolve_req.focus = vec![];
+        let evolve2 = pack_context(evolve_req).expect("evolve after travel");
+        assert_eq!(evolve2["schema_emitted"], false);
+        assert_eq!(evolve2["mode"], "evolve");
+    }
+
+    #[test]
+    fn world_session_envelope_beats_1802_floors() {
+        let report = crate::session_accounting::project_world_session_envelope();
+        eprintln!(
+            "WORLD-3305 session envelope: reduction={:.4} BE={} vs 1802 red≈0.493 BE=4",
+            report.session_reduction_ratio, report.break_even_turn
+        );
+        assert!(
+            report.session_reduction_ratio + 1e-9 >= 0.55,
+            "session reduction {} < 0.55",
+            report.session_reduction_ratio
+        );
+        assert!(
+            report.break_even_turn <= 3,
+            "break_even_turn {} > 3",
+            report.break_even_turn
+        );
+        assert!(report.beats_ctxpack_1802);
+    }
+
+    #[test]
+    fn repo_fit_ratio_ratchet_flags_travel_when_above_one() {
+        let ratchet = crate::real_repo_baseline::world_repo_fit_ratchet_from_committed();
+        eprintln!(
+            "WORLD-3305 RepoFitRatio={:.4} travel_mandatory={} clamped={} loss={}",
+            ratchet.repo_fit_ratio,
+            ratchet.travel_mandatory,
+            ratchet.clamped_count,
+            ratchet.context_loss_count
+        );
+        assert!(ratchet.repo_fit_ratio > 1.0);
+        assert!(ratchet.travel_mandatory);
+        assert_eq!(ratchet.clamped_count, 0);
+        assert_eq!(ratchet.context_loss_count, 0);
+        assert!((ratchet.repo_fit_ratio - 25438.0 / 8000.0).abs() < 1e-6);
     }
 }

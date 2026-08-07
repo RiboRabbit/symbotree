@@ -251,6 +251,6 @@ def test_catalog_phase25_closed_after_3206():
     assert catalog.get("PLATOPT-3206").is_done is True
     assert catalog.next_open(25) is None
     nxt = catalog.next_open()
-    assert nxt is not None and nxt.id == "WORLD-3305"
+    assert nxt is not None and nxt.id == "WORLD-3306"
     # Phase 26 sticky-host remains closed; do not reopen.
     assert catalog.next_open(26) is None

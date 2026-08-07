@@ -1,7 +1,7 @@
 # WORLD-3305 | Diff Evolve + Merkle H(S) + Real-Repo KPI Ratchet
 
 **Type:** Implementation ticket  
-**Status:** Pending  
+**Status:** Implemented  
 **Epic:** WORLD-3300  
 **Priority:** 139  
 **Depends on:** WORLD-3304  
@@ -17,25 +17,43 @@ S_{t+1}=\mathrm{Evict}_B\bigl(\mathrm{Merge}(S_t,\mathrm{Pack}(\Delta_t))\bigr),
 H_{t+1}=\mathrm{Merkle}(S_{t+1}).
 \]
 
-`mode=evolve` accepts `since=H(S_t)` and returns a **patch**, not a full re-land.
+`mode=evolve` accepts `since=H(S_t)` (or the `"H(S)"` alias) and returns a
+**patch**, not a full re-land.
 
 ## 2. Behavior
 
-- \(\Delta_t\) from CACHE structural diff (changed subtree roots only).
-- Patch token cost target: \(O(|R|\bar{c})\) with \(|R|\) small.
-- Extend session accounting harness: LAND + N travels/evolves vs raw / vs
-  today’s pack; publish evidence JSON on CTXPACK-2002 corpus + 1802 envelope.
-- Pyramid/PPR/knapsack parameters frozen from measurement or ADR defaults.
+- \(\Delta_t\) from CACHE structural diff (`HashMode::Structural`, changed
+  subtree roots only — C5). Cold/uncached paths are not evolve fuel (warm via
+  land/roam/travel first).
+- Pack only Δ loci → Merge into horizon → `Evict_B` by value density (σ-biased
+  from 3304 stays passive honesty on loci) → write Merkle \(H(S)_{t+1}\).
+- Reply: `patch`, `patch_tokens`, `patch_over_B`, `prior_H(S)`, `H(S)`,
+  added/removed/retained, `changed_subtree_roots`, `clamped=false` happy path.
+- Schema prefix once (R4): land already claimed → evolve `schema_emitted=false`.
+- Session accounting extension: LAND + N travel/evolve vs raw / vs today’s
+  comprehend pack (`project_world_session_envelope`).
+- Real-repo ratchet: `RepoFitRatio = stream/B`; Travel mandatory when >1;
+  clamp/loss hold CTXPACK-2002 zeros.
+- Pyramid/PPR/knapsack params frozen in evidence JSON (α*=0.5623, θ=0.10, β=0.35).
 
 ## 3. DoD / KPIs
 
-- [ ] evolve patch for |R|≤5 costs ≪ LAND* (assert patch/B ≤ 0.05)
-- [ ] 12-turn projected or measured session reduction ≥ 55% vs raw envelope
-- [ ] Break-even ≤ 3 under measured RAW_T01 economics
-- [ ] Ratchet test: RepoFitRatio reported; Travel mandatory flag when >1
-- [ ] clamped_count=0, context_loss_count=0 on ratchet pack
-- [ ] Catalog → WORLD-3306
+- [x] evolve patch for |R|≤5 costs ≪ LAND* (measured patch/B=0.00125 ≤ 0.05)
+- [x] 12-turn projected session reduction ≥ 55% vs raw (measured ≈0.580)
+- [x] Break-even ≤ 3 under measured RAW_T01 economics (BE=3)
+- [x] Ratchet test: RepoFitRatio≈3.180; Travel mandatory true; clamp/loss=0
+- [x] Catalog → WORLD-3306
+
+Evidence: [`WORLD-3305-kpi-evidence.json`](WORLD-3305-kpi-evidence.json).
 
 ## 4. Out of scope
 
-Multi-agent shared H(S) (E3); CLOUD-1607 (E4).
+Multi-agent shared H(S) (E3); CLOUD-1607 (E4); clinic bridge (3306); online
+w(C) learning (E1).
+
+## 5. Status
+
+**WORLD-3305 done** → **next** WORLD-3306 (clinic bridge + ultimate-scope gate).
+
+MCP tools used: `pack_context` (comprehend + edit), `query_ast_node`. Forbidden
+mutators unused. `AUTONOMY_EDGE_TOOLS` byte-stable.

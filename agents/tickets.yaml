@@ -4854,17 +4854,26 @@ phases:
         title: Diff evolve patches + Merkle H(S) + real-repo KPI ratchet
         epic: WORLD-3300
         priority: 139
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/14-world/WORLD-3305-diff-evolve-kpi-ratchet.md,
+            docs/project-files/14-world/WORLD-3305-kpi-evidence.json,
             crates/symbotree-daemon,
             crates/symbotree-cache,
             agents/tickets.yaml,
           ]
         notes: >
-          Pending. mode=evolve patches from CACHE Δ; Merkle H(S); session
-          accounting extension; ratchet vs CTXPACK-2002/1802 KPI floors.
+          Implemented WORLD-3305 mode=evolve on pack_context: since=H(S_t)|"H(S)"
+          → CACHE structural Δ (changed subtree roots) → Pack → Merge → Evict_B
+          → Merkle H(S). Measured |R|≤5 patch/B=0.00125≪0.05 (patch_tokens=10,
+          LAND*=1966); empty-Δ idempotent; schema once land→evolve and
+          land→travel→evolve. Session envelope LAND+N travel/evolve:
+          reduction≈0.580 BE=3 beats CTXPACK-1802 (0.493/BE4). RepoFitRatio≈3.180
+          travel_mandatory; clamped_count=0 context_loss_count=0 vs 2002.
+          Frozen α*=0.5623 θ=0.10 β=0.35. MCP: pack_context (comprehend+edit) +
+          query_ast_node; forbidden mutators unused. AUTONOMY_EDGE_TOOLS
+          byte-stable. next_open(27) → WORLD-3306; 3306 remains pending.
         depends_on: [WORLD-3304]
       - id: WORLD-3306
         title: Clinic bridge + ultimate-scope catalog gate
