@@ -101,8 +101,10 @@ pub fn detect_fs_identity() -> FsIdentityReport {
         env_path("SYMBOTREE_AGENT_WORKSPACE").or_else(|| env_path("SYMBOTREE_WORKSPACE"));
     let agent_workspace_redacted = agent_ws.as_ref().map(|p| redact_path(p));
 
-    if let Ok(raw) = env::var("SYMBOTREE_FS_IDENTITY") {
-        if let Some(id) = FsIdentity::parse(&raw) {
+    // Avoid naming the binding `raw`: `&raw` is a Rust 2024 raw-borrow form and
+    // tree-sitter-rust emits an ERROR node on `&raw` (BOOTSTRAP-701 host_parse).
+    if let Ok(override_val) = env::var("SYMBOTREE_FS_IDENTITY") {
+        if let Some(id) = FsIdentity::parse(&override_val) {
             return FsIdentityReport {
                 fs_identity: id,
                 plane_root_redacted,
@@ -124,15 +126,14 @@ pub fn detect_fs_identity() -> FsIdentityReport {
     }
 
     // Cursor Cloud Agents use `/workspace` as the checkout root.
-    if cwd == Path::new("/workspace")
-        || cwd
-            .file_name()
-            .and_then(|n| n.to_str())
-            .is_some_and(|n| n == "workspace")
-            && cwd
-                .parent()
-                .is_some_and(|p| p == Path::new("/") || p.as_os_str().is_empty())
-    {
+    let looks_like_cursor_workspace = cwd
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n == "workspace")
+        && cwd
+            .parent()
+            .is_some_and(|p| p == Path::new("/") || p.as_os_str().is_empty());
+    if cwd == Path::new("/workspace") || looks_like_cursor_workspace {
         return FsIdentityReport {
             fs_identity: FsIdentity::Local,
             plane_root_redacted,
