@@ -148,6 +148,23 @@ fn default_status_path(root: &Path) -> PathBuf {
     root.join(DEFAULT_PROMOTE_STATUS_PATH)
 }
 
+/// Wire-facing path: prefer repo-relative so MCP replies do not leak plane
+/// absolute prefixes (e.g. `/home/runner/work/...`).
+fn display_under_root(root: &Path, path: &Path) -> String {
+    path.strip_prefix(root)
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|_| path.display().to_string())
+}
+
+/// Resolve a path that may be absolute or repo-relative against `root`.
+fn resolve_under_root(root: &Path, path: &Path) -> PathBuf {
+    if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        root.join(path)
+    }
+}
+
 fn resolve_queue(root: &Path, options: &ClosedLoopOptions) -> PathBuf {
     options
         .queue
@@ -523,7 +540,7 @@ pub fn run_closed_loop(
                     format!(
                         "demo DoD queue built ({} items) at {}",
                         q.items.len(),
-                        queue_path.display()
+                        display_under_root(root, &queue_path)
                     ),
                 ));
                 q
@@ -550,7 +567,7 @@ pub fn run_closed_loop(
                     format!(
                         "loaded heal queue ({} items) from {}",
                         q.items.len(),
-                        queue_path.display()
+                        display_under_root(root, &queue_path)
                     ),
                 ));
                 q
@@ -558,7 +575,7 @@ pub fn run_closed_loop(
             Ok(_) => {
                 let detail = format!(
                     "heal queue empty: {} — bootstrap via demo=true or ingest_heal_queue",
-                    queue_path.display()
+                    display_under_root(root, &queue_path)
                 );
                 // Dry-run inspection: empty queue is a soft plan (ok), not a hard fail.
                 // Apply / sandbox materialization still requires heal items.
@@ -577,7 +594,7 @@ pub fn run_closed_loop(
                              - No silent `main` mutations\n\
                              - No force-push to `main`\n\
                              - Queue path: `{}`\n",
-                            queue_path.display()
+                            display_under_root(root, &queue_path)
                         ),
                         artifact_mappings: vec![],
                         ci_gates: ci_gates.clone(),
@@ -615,7 +632,8 @@ pub fn run_closed_loop(
                         };
                         write_json(&status_path, &status)?;
                         let mut report = report;
-                        report.status_path = Some(status_path.display().to_string());
+                        report.status_path =
+                            Some(display_under_root(root, &status_path));
                         return Ok(report);
                     }
                     return Ok(report);
@@ -858,7 +876,7 @@ pub fn run_closed_loop(
         pr_artifact_path,
         // Only claim a status_path when the durable JSON was (or will be) written.
         status_path: if options.persist_status {
-            Some(status_path.display().to_string())
+            Some(display_under_root(root, &status_path))
         } else {
             None
         },
@@ -920,15 +938,26 @@ fn fail_report(
 /// Load the durable promote-status JSON (MCP `list_promote_status`).
 pub fn load_promote_status(root: &Path, path: Option<&Path>) -> Result<PromoteStatus> {
     let status_path = path
-        .map(Path::to_path_buf)
+        .map(|p| resolve_under_root(root, p))
         .unwrap_or_else(|| default_status_path(root));
     if !status_path.is_file() {
-        bail!("promote status not found: {}", status_path.display());
+        bail!(
+            "promote status not found: {}",
+            display_under_root(root, &status_path)
+        );
     }
-    let text = fs::read_to_string(&status_path)
-        .with_context(|| format!("reading {}", status_path.display()))?;
-    let status: PromoteStatus = serde_json::from_str(&text)
-        .with_context(|| format!("parsing {}", status_path.display()))?;
+    let text = fs::read_to_string(&status_path).with_context(|| {
+        format!(
+            "reading {}",
+            display_under_root(root, &status_path)
+        )
+    })?;
+    let status: PromoteStatus = serde_json::from_str(&text).with_context(|| {
+        format!(
+            "parsing {}",
+            display_under_root(root, &status_path)
+        )
+    })?;
     Ok(status)
 }
 
