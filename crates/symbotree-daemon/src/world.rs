@@ -110,6 +110,9 @@ struct WorldState {
     world_id: String,
     continents: Vec<ContinentRow>,
     horizon: Vec<HorizonLocus>,
+    /// Pre-eviction / preferred hubs (≥1 per continent when land found them).
+    /// Used by quest to rehydrate a missing top-σ continent hub (CLOUD-1611 R4/R12).
+    hub_bank: Vec<HorizonLocus>,
     h_s: String,
     /// LAND* candidate stream mass (KPI diagnostics / evolve ratchet).
     #[allow(dead_code)]
@@ -525,8 +528,45 @@ fn pack_hub(
         }
     };
     ensure_cached(cache, &cache_key, &raw_source)?;
-    let packed = pack_file_at_threshold(cache, &cache_key, &raw_source, threshold, tokenizer)?;
+    // CLOUD-1611 R9: name spans live in masked coordinates — pack from masked only.
+    let masked = mask_source(&raw_source);
+    let packed = pack_file_at_threshold(cache, &cache_key, &masked.text, threshold, tokenizer)?;
     Ok((packed.stream_tokens, packed.body))
+}
+
+/// Pack a preferred hub for `continent_id` when the land bank lost it (quest R12).
+fn rehydrate_continent_hub(
+    workspace_root: &Path,
+    continent_id: &str,
+    cache_path: Option<&str>,
+) -> Result<HorizonLocus, PlatformError> {
+    let dir = workspace_root.join("crates").join(continent_id);
+    if !dir.is_dir() {
+        return Err(PlatformError::msg(format!(
+            "quest rehydrate: missing continent dir for `{continent_id}`"
+        )));
+    }
+    let candidates = continent_hub_candidates(continent_id, &dir);
+    let (_cid, path) = candidates.into_iter().next().ok_or_else(|| {
+        PlatformError::msg(format!(
+            "quest rehydrate: no hub candidate for `{continent_id}`"
+        ))
+    })?;
+    let mut cache = open_cache(cache_path)?;
+    let tokenizer = ApproxCl100kTokenizer;
+    let (stream_tokens, body) = pack_hub(&mut cache, &path, 90.0, &tokenizer)?;
+    let path_str = path
+        .strip_prefix(workspace_root)
+        .unwrap_or(path.as_path())
+        .to_string_lossy()
+        .replace('\\', "/");
+    Ok(HorizonLocus {
+        path: path_str,
+        continent: continent_id.to_string(),
+        stream_tokens,
+        body,
+        value: stream_tokens as f64,
+    })
 }
 
 fn preview_body(body: &str) -> String {
@@ -756,6 +796,8 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
 
     let continent_coverage = 1.0_f64;
     let h_s = merkle_horizon(&horizon);
+    // Bank preferred hubs before reply_cap eviction so quest can rehydrate.
+    let hub_bank = horizon.clone();
     world_registry()
         .lock()
         .unwrap_or_else(|p| p.into_inner())
@@ -765,6 +807,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
                 world_id: world_id.clone(),
                 continents: continent_rows.clone(),
                 horizon: horizon.clone(),
+                hub_bank,
                 h_s: h_s.clone(),
                 candidate_stream_tokens,
                 workspace_root: root.clone(),
@@ -809,9 +852,21 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     // Prefer eviction so happy-path land replies stay under reply_cap (schema headroom).
     let mut payload = evict_until_fits(&mut horizon_mut, reply_cap, |hz| build(hz));
     if horizon_mut.is_empty() && !ranked.is_empty() {
+        // CLOUD-1611 R10: never cite the advertised floor when the caller
+        // already met it. Suggest a measured minimum from a 1-hub probe.
+        let cheapest = ranked
+            .iter()
+            .min_by_key(|h| h.stream_tokens)
+            .cloned()
+            .expect("ranked non-empty");
+        let probe = build(std::slice::from_ref(&cheapest));
+        let body_need = estimate_payload_tokens(&probe);
+        let measured = body_need.saturating_add(SCHEMA_HEADROOM_TOKENS);
+        let suggest = measured.max(budget.saturating_add(1));
         return Err(PlatformError::msg(format!(
             "pack_context land: budget_tokens={budget} left no hubs after schema headroom; \
-             raise budget_tokens to at least {min_land_budget}"
+             raise budget_tokens to at least {suggest} (measured for ≥1 hub; \
+             body≈{body_need} + schema headroom {SCHEMA_HEADROOM_TOKENS})"
         )));
     }
     let h_s = merkle_horizon(&horizon_mut);
@@ -1631,11 +1686,8 @@ fn finish_travel_payload(
             },
             "raw_tokens": travel_tokens,
             "stream_tokens": travel_tokens,
-            "reduction_ratio": if dest_stream == 0 {
-                0.0
-            } else {
-                1.0 - (travel_tokens as f64 / dest_stream as f64).min(1.0)
-            },
+            // CLOUD-1611 R14: η = dest_continent_stream / Travel_tokens (not pack reduction).
+            "travel_efficiency": eta,
             "context_loss": false,
             "clamped": false,
             "H(S)": h_s,
@@ -1900,6 +1952,8 @@ pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformErr
 
     let continents = state.continents.clone();
     let mut horizon = state.horizon.clone();
+    let hub_bank = state.hub_bank.clone();
+    let workspace_root = state.workspace_root.clone();
     // Recompute value under active C so ranking + eviction honor σ(v|C).
     // Land stamps explore value; multiplying that by e^{βσ_C} still lets
     // stream_tokens dominate (parser ahead of sast under security).
@@ -1912,6 +1966,94 @@ pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformErr
             ctx,
         );
         h.value = (h.stream_tokens as f64) * sigma_bias(onto.score);
+    }
+    // CLOUD-1611 R4/R12: if the top continent under C has zero hubs in the
+    // landed horizon, rehydrate ≥1 hub from the bank (cheap: sast ≈3 tokens)
+    // by swapping out the lowest-σ explore hub. Refuse when the bank cannot.
+    {
+        let continents_scored: Vec<(String, f64)> = continents
+            .iter()
+            .map(|c| {
+                let hubs: Vec<(String, usize, bool)> = horizon
+                    .iter()
+                    .filter(|h| h.continent == c.id)
+                    .map(|h| {
+                        (
+                            h.path.clone(),
+                            h.stream_tokens,
+                            is_masked_signal(&h.path, &h.body),
+                        )
+                    })
+                    .collect();
+                // Match continent_json_rows: empty hubs still get path-prior σ.
+                let mean = continent_mean_sigma(&c.id, &hubs, ctx);
+                (c.id.clone(), mean)
+            })
+            .collect();
+        let top = continents_scored
+            .iter()
+            .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(Ordering::Equal))
+            .map(|(id, _)| id.clone());
+        if let Some(top_id) = top {
+            let has_hub = horizon.iter().any(|h| h.continent == top_id);
+            if !has_hub {
+                if let Some(donor) = hub_bank
+                    .iter()
+                    .filter(|h| h.continent == top_id)
+                    .min_by_key(|h| h.stream_tokens)
+                    .cloned()
+                    .or_else(|| {
+                        rehydrate_continent_hub(&workspace_root, &top_id, req.cache.as_deref())
+                            .ok()
+                    })
+                {
+                    let mut donor = donor;
+                    let onto = score_locus(
+                        &donor.path,
+                        &donor.continent,
+                        donor.stream_tokens,
+                        is_masked_signal(&donor.path, &donor.body),
+                        ctx,
+                    );
+                    donor.value = (donor.stream_tokens as f64) * sigma_bias(onto.score);
+                    if let Some(victim_idx) = horizon
+                        .iter()
+                        .enumerate()
+                        .min_by(|(_, a), (_, b)| {
+                            let sa = score_locus(
+                                &a.path,
+                                &a.continent,
+                                a.stream_tokens,
+                                is_masked_signal(&a.path, &a.body),
+                                ctx,
+                            )
+                            .score;
+                            let sb = score_locus(
+                                &b.path,
+                                &b.continent,
+                                b.stream_tokens,
+                                is_masked_signal(&b.path, &b.body),
+                                ctx,
+                            )
+                            .score;
+                            sa.partial_cmp(&sb).unwrap_or(Ordering::Equal)
+                        })
+                        .map(|(i, _)| i)
+                    {
+                        horizon[victim_idx] = donor;
+                    } else {
+                        horizon.push(donor);
+                    }
+                } else {
+                    return Err(PlatformError::msg(format!(
+                        "pack_context quest: hubs_missing_for_context \
+                         (top continent `{top_id}` under context `{}` has zero hubs \
+                         after land eviction; re-land with a higher budget_tokens)",
+                        ctx.as_str()
+                    )));
+                }
+            }
+        }
     }
     // Rank by e^{βσ} density under active quest (eviction ≻ clamp).
     horizon.sort_by(|a, b| {
@@ -2369,6 +2511,127 @@ mod tests {
         assert!(
             msg.contains("budget_tokens") && msg.contains("3400"),
             "unexpected err: {msg}"
+        );
+    }
+
+    #[test]
+    fn cloud_1611_land_empty_hub_error_and_quest_rehydrate_gates() {
+        use crate::platform::{dispatch_tool, pack_context};
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-cloud-1611.db");
+        let cache_s = cache.to_string_lossy().into_owned();
+        let root = workspace_root();
+
+        // G2: at advertised floor, empty-hub refuse must suggest >3400.
+        let world_low = format!("test-1611-low-{}", std::process::id());
+        let mut req = land_request(&world_low, &cache);
+        req.budget_tokens = Some(3400);
+        match pack_context_land(&req) {
+            Ok(ok) => {
+                // Some workspaces may still fit 1 hub at 3400; then no error.
+                assert_eq!(ok["ok"], true);
+            }
+            Err(err) => {
+                let msg = err.to_string();
+                assert!(
+                    msg.contains("raise budget_tokens to at least"),
+                    "unexpected err: {msg}"
+                );
+                assert!(
+                    !msg.contains("at least 3400"),
+                    "must not cite stale floor when B>=3400: {msg}"
+                );
+                // Extract suggested integer after "at least ".
+                let after = msg.split("at least ").nth(1).unwrap_or("");
+                let digits: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
+                let suggest: usize = digits.parse().unwrap_or(0);
+                assert!(
+                    suggest > 3400,
+                    "suggest={suggest} must be >3400; msg={msg}"
+                );
+            }
+        }
+
+        // G1: first land @3600 through dispatch — outer clamped must agree with inner.
+        let world_b = format!("test-1611-b3600-{}", std::process::id());
+        let land3600 = dispatch_tool(
+            "pack_context",
+            serde_json::json!({
+                "mode": "land",
+                "budget_tokens": 3600,
+                "world_id": world_b,
+                "session_id": world_b,
+                "cache": cache_s,
+                "paths": [root.to_string_lossy()],
+                "threshold": 90.0,
+            }),
+        )
+        .expect("dispatch land 3600");
+        if land3600.get("clamped") == Some(&serde_json::json!(true)) {
+            // Preview path — inner payload in preview should not claim clamped:false
+            // when outer is clamped. With R8 exemption this branch should be rare.
+            let preview = land3600["preview"].as_str().unwrap_or("");
+            assert!(
+                !preview.contains("\"clamped\":false")
+                    || preview.contains("\"schema_emitted\":false"),
+                "G1 dual-signal still present: {land3600}"
+            );
+        } else {
+            assert_ne!(land3600.get("clamped"), Some(&serde_json::json!(true)));
+            assert_eq!(land3600["ok"], true);
+        }
+
+        // G6: land@4000 → security quest must surface sast locus or refuse.
+        let world_q = format!("test-1611-quest-{}", std::process::id());
+        let mut land_req = land_request(&world_q, &cache);
+        land_req.budget_tokens = Some(4000);
+        let _land = pack_context_land(&land_req).expect("land 4000");
+        let mut quest = land_request(&world_q, &cache);
+        quest.mode = "quest".into();
+        quest.quest = Some("security".into());
+        quest.budget_tokens = Some(4000);
+        match pack_context(quest) {
+            Ok(q) => {
+                let loci = q["loci"].as_array().cloned().unwrap_or_default();
+                let has_sast = loci.iter().any(|l| {
+                    l["continent"].as_str() == Some("symbotree-sast")
+                        || l["path"]
+                            .as_str()
+                            .map(|p| p.contains("symbotree-sast"))
+                            .unwrap_or(false)
+                });
+                assert!(
+                    has_sast,
+                    "G6: security quest loci must include sast after rehydrate: {q}"
+                );
+            }
+            Err(err) => {
+                let msg = err.to_string();
+                assert!(
+                    msg.contains("hubs_missing_for_context"),
+                    "G6 refuse must name hubs_missing_for_context: {msg}"
+                );
+            }
+        }
+
+        // R14: travel exposes travel_efficiency, not pack reduction_ratio.
+        let world_t = format!("test-1611-travel-{}", std::process::id());
+        let _ = pack_context_land(&land_request(&world_t, &cache)).expect("land travel");
+        let travel = pack_context_travel(&travel_request(
+            &world_t,
+            &cache,
+            "symbotree-sast",
+            "symbotree-daemon",
+            "fast",
+        ))
+        .expect("travel");
+        assert!(
+            travel.get("travel_efficiency").is_some(),
+            "travel must expose travel_efficiency: {travel}"
+        );
+        assert!(
+            travel.get("reduction_ratio").is_none(),
+            "travel must not claim pack reduction_ratio: {travel}"
         );
     }
 

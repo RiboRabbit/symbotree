@@ -11,6 +11,9 @@
 !.symbotree/sigma-outcomes/README.md
 .symbotree/sigma-outcomes/*
 !.symbotree/sigma-outcomes/README.md
+!.symbotree/fixtures/
+!.symbotree/fixtures/**
+
 build/
 dist/
 artifacts/

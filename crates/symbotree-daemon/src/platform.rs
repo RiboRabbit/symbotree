@@ -544,10 +544,14 @@ pub(crate) struct PackedFile {
 }
 
 /// Pack one file at `threshold`, reporting whether thresholding lost structure.
+///
+/// `source_for_names` must be the **masked** source text whose byte spans match
+/// the cached AST (CLOUD-1611 R9). Raw source with masked spans shifts every
+/// name after the first secret.
 pub(crate) fn pack_file_at_threshold(
     cache: &AstCache,
     path: &str,
-    raw_source: &str,
+    source_for_names: &str,
     threshold: f64,
     tokenizer: &ApproxCl100kTokenizer,
 ) -> Result<PackedFile, PlatformError> {
@@ -558,7 +562,7 @@ pub(crate) fn pack_file_at_threshold(
     let ranked = serialize_ranked_cached(
         cache,
         path,
-        Some(raw_source),
+        Some(source_for_names),
         StreamOptions::default(),
         RankOptions {
             threshold_percentile: Some(threshold),
@@ -609,7 +613,8 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
 
     // CTXPACK-2102: one AstCache per request; warm-skip parse/upsert when the
     // masked source_hash already matches. Compare masked digests only — raw
-    // digests false-miss on secret-bearing files. Pack still uses raw.
+    // digests false-miss on secret-bearing files. Pack names from masked text
+    // (CLOUD-1611 R9); raw_tokens still count the unmasked file.
     let mut cache = open_cache(req.cache.as_deref())?;
 
     for path in &paths {
@@ -624,7 +629,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
         let masked = mask_source(&raw_source);
         let masked_digest = NodeHash::from_bytes(masked.text.as_bytes());
         if cache.source_hash(path)?.as_ref() != Some(&masked_digest) {
-            let parsed = parse_masked_source(path, masked, language)
+            let parsed = parse_masked_source(path, masked.clone(), language)
                 .map_err(|err| PlatformError::msg(err.to_string()))?;
             cache
                 .upsert_parse(&parsed)
@@ -637,7 +642,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
         // remedy is to re-pack lower, so do exactly that here rather than
         // spending a client round trip on it.
         let mut packed =
-            pack_file_at_threshold(&cache, path, raw_source.as_str(), threshold, &tokenizer)?;
+            pack_file_at_threshold(&cache, path, masked.text.as_str(), threshold, &tokenizer)?;
         let mut effective_threshold = threshold;
         if packed.context_loss {
             for fallback in PACK_THRESHOLD_FALLBACKS {
@@ -647,7 +652,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
                 let retried = pack_file_at_threshold(
                     &cache,
                     path,
-                    raw_source.as_str(),
+                    masked.text.as_str(),
                     fallback,
                     &tokenizer,
                 )?;
@@ -1051,6 +1056,12 @@ fn truncate_to_token_budget(text: &str, max_tokens: usize) -> String {
 /// [`DEFAULT_RESPONSE_BUDGET_TOKENS`]) are replaced with a compact,
 /// explicitly `clamped: true` payload carrying a token-bounded preview;
 /// replies within budget pass through unchanged.
+///
+/// CLOUD-1611 R8: when `schema_emitted=true`, the once-per-session
+/// `schema_prefix` tokens are exempt from the platform clamp comparison
+/// (`effective_budget = B + schema_prefix_tokens`). Land/quest body planning
+/// still uses `reply_cap = max(M, B-H)`; this only stops the outer envelope
+/// from disagreeing with the inner `clamped:false` on first emit.
 fn apply_response_budget_clamp(result: Value, requested_budget: Option<usize>) -> Value {
     let budget = requested_budget
         .unwrap_or(DEFAULT_RESPONSE_BUDGET_TOKENS)
@@ -1058,7 +1069,17 @@ fn apply_response_budget_clamp(result: Value, requested_budget: Option<usize>) -
     let tokenizer = ApproxCl100kTokenizer;
     let full_text = result.to_string();
     let original_tokens = tokenizer.count(&full_text);
-    if original_tokens <= budget {
+    let schema_exempt = if result.get("schema_emitted").and_then(|v| v.as_bool()) == Some(true) {
+        result
+            .get("schema_prefix")
+            .and_then(|v| v.as_str())
+            .map(|s| tokenizer.count(s))
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    let effective_budget = budget.saturating_add(schema_exempt);
+    if original_tokens <= effective_budget {
         return result;
     }
 
@@ -1089,6 +1110,12 @@ fn apply_response_budget_clamp(result: Value, requested_budget: Option<usize>) -
         "original_tokens": original_tokens,
         "preview": preview,
     });
+    if schema_exempt > 0 {
+        if let Some(obj) = clamped.as_object_mut() {
+            obj.insert("schema_clamp_exempt_tokens".into(), json!(schema_exempt));
+            obj.insert("effective_budget_tokens".into(), json!(effective_budget));
+        }
+    }
     if let Some(obj) = clamped.as_object_mut() {
         if let Some(v) = fs_identity {
             obj.insert("fs_identity".into(), v);
@@ -1268,7 +1295,31 @@ fn parse_source_file(
 pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, PlatformError> {
     let path = req.path;
     let dry_run = if req.apply { false } else { req.dry_run };
-    let (language, source, parsed) = parse_source_file(&path)?;
+    let (language, source, parsed) = match parse_source_file(&path) {
+        Ok(v) => v,
+        Err(err) => {
+            let msg = err.to_string();
+            if msg.contains("session cache miss")
+                || msg.contains("No such file")
+                || msg.contains("session read")
+            {
+                return Ok(json!({
+                    "ok": false,
+                    "tool": "execute_ast_surgery",
+                    "path": path,
+                    "allowlist": [".symbotree/**", "artifacts/**"],
+                    "hint": "stage with workspace.fs.read then apply; samples/** always denied on session plane",
+                    "error": msg,
+                    "persisted": false,
+                    "applied": 0,
+                    "dry_run": dry_run,
+                }));
+            }
+            return Err(err);
+        }
+    };
+    // CLOUD-1611 R9: surgery spans / name lookup use masked coordinates.
+    let masked_text = mask_source(&source).text;
     let mut cache = open_cache(req.cache.as_deref())?;
     cache
         .upsert_parse(&parsed)
@@ -1283,7 +1334,7 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
         batch.clone()
     } else {
         let target =
-            find_named_subtree(&parsed.root, &source, &req.target_name).ok_or_else(|| {
+            find_named_subtree(&parsed.root, &masked_text, &req.target_name).ok_or_else(|| {
                 PlatformError::msg(format!(
                     "no AST subtree named `{}` in {path}",
                     req.target_name
@@ -1311,7 +1362,7 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
         let ranked = serialize_ranked_cached(
             &cache,
             &path,
-            Some(source.as_str()),
+            Some(masked_text.as_str()),
             stream_options,
             rank_options,
         )
@@ -1336,7 +1387,7 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                     let rollback_req = DecodeRequest {
                         path: path.clone(),
                         language,
-                        source: source.clone(),
+                        source: masked_text.clone(),
                         intents: intents.clone(),
                         require_smt_admission: false,
                     };
@@ -1394,7 +1445,7 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
     let request = DecodeRequest {
         path: path.clone(),
         language,
-        source: source.clone(),
+        source: masked_text.clone(),
         intents,
         require_smt_admission: req.smt_gate,
     };
@@ -1440,6 +1491,12 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                 obj.insert("llm_syntax_bypassed".into(), json!(true));
                 obj.insert("dry_run".into(), json!(dry_run));
                 obj.insert("planned".into(), json!(planned));
+                // CLOUD-1611 R3: keep intent size under planned_*; zero live
+                // counters until stamp confirms durable persist.
+                obj.insert("planned_replaced".into(), json!(decoded.replaced));
+                obj.insert("planned_edited".into(), json!(planned));
+                obj.insert("planned_excised".into(), json!(decoded.excised));
+                obj.insert("planned_injected".into(), json!(decoded.injected));
                 obj.insert("edited".into(), json!(planned));
             }
             stamp_surgery_persist_honesty(&mut value, &path, &decoded.modified_source, dry_run)?;
@@ -1462,7 +1519,8 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
 ///
 /// `applied` is reserved for durable writes that actually landed (or were
 /// accepted into session pending). In-memory splice counts live in `planned` /
-/// `edited` / `replaced` / etc.
+/// `planned_*`. When `persisted=false`, live `replaced`/`edited`/`excised`/
+/// `injected` are zeroed (CLOUD-1611 R3).
 fn stamp_surgery_persist_honesty(
     value: &mut Value,
     path: &str,
@@ -1472,6 +1530,17 @@ fn stamp_surgery_persist_honesty(
     let Some(obj) = value.as_object_mut() else {
         return Ok(());
     };
+    let zero_live_counters = |obj: &mut serde_json::Map<String, Value>| {
+        for key in ["replaced", "edited", "excised", "injected"] {
+            if let Some(v) = obj.get(key).cloned() {
+                let planned_key = format!("planned_{key}");
+                if !obj.contains_key(&planned_key) {
+                    obj.insert(planned_key, v);
+                }
+            }
+            obj.insert(key.into(), json!(0));
+        }
+    };
     if dry_run {
         obj.insert("applied".into(), json!(0));
         obj.insert("persisted".into(), json!(false));
@@ -1480,6 +1549,7 @@ fn stamp_surgery_persist_honesty(
             "persist_reason".into(),
             json!("dry_run: inspection only; pass apply=true to write"),
         );
+        zero_live_counters(obj);
         return Ok(());
     }
 
@@ -1495,6 +1565,7 @@ fn stamp_surgery_persist_honesty(
                     json!("session: bytes queued as pending agent apply; not durable on plane"),
                 );
                 obj.insert("ok".into(), json!(true));
+                zero_live_counters(obj);
             }
             Err(err) => {
                 obj.insert("ok".into(), json!(false));
@@ -1505,6 +1576,7 @@ fn stamp_surgery_persist_honesty(
                     "persist_reason".into(),
                     json!(format!("session write refused: {err}")),
                 );
+                zero_live_counters(obj);
             }
         }
         return Ok(());
@@ -1526,6 +1598,13 @@ fn stamp_surgery_persist_honesty(
             obj.insert("persisted".into(), json!(true));
             obj.insert("write_pending".into(), json!(false));
             obj.insert("persist_reason".into(), json!("os_write"));
+            // Restore live counters from planned_* when durable.
+            for key in ["replaced", "edited", "excised", "injected"] {
+                let planned_key = format!("planned_{key}");
+                if let Some(v) = obj.get(&planned_key).cloned() {
+                    obj.insert(key.into(), v);
+                }
+            }
         }
         Err(err) => {
             obj.insert("ok".into(), json!(false));
@@ -1536,6 +1615,7 @@ fn stamp_surgery_persist_honesty(
                 "persist_reason".into(),
                 json!(format!("os write failed: {err}")),
             );
+            zero_live_counters(obj);
         }
     }
     Ok(())
@@ -1545,6 +1625,9 @@ fn stamp_surgery_persist_honesty(
 pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> {
     let path = req.path;
     let (_language, source, parsed) = parse_source_file(&path)?;
+    // CLOUD-1611 R9: AST spans are masked-coordinate; name lookup must use
+    // the same text the tree was parsed from.
+    let masked_text = mask_source(&source).text;
     let mut cache = open_cache(req.cache.as_deref())?;
     cache
         .upsert_parse(&parsed)
@@ -1592,7 +1675,8 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             });
         }
     } else if let Some(name) = req.name.as_deref() {
-        if let Some(target) = find_named_subtree(&parsed.root, &source, name) {
+        if let Some(target) = find_named_subtree(&parsed.root, &masked_text, name) {
+            match_total = 1;
             matches.push(QueryHit {
                 node_id: target.id,
                 kind: target.kind.clone(),
@@ -1602,6 +1686,21 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
                 end_byte: target.end_byte,
                 name: Some(name.to_string()),
             });
+        } else if source.contains(name) {
+            // Honesty: identifier exists in raw text but masked parse missed it.
+            return Ok(json!({
+                "ok": false,
+                "tool": "query_ast_node",
+                "path": path,
+                "match_count": 0,
+                "returned_match_count": 0,
+                "matches": [],
+                "masked_parse": true,
+                "error": format!(
+                    "name `{name}` present in source but not in masked AST index; \
+                     re-parse after staging or narrow with hash/node_id"
+                ),
+            }));
         }
     } else {
         // Default: root identity + a *bounded* node hash index (CTXPACK-1903).
@@ -1987,6 +2086,8 @@ pub fn trace_object_staleness(
             "tool": "trace_object_staleness",
             "path": report.path,
             "orphan_count": report.orphan_count,
+            "fresh_orphan_count": report.orphan_count,
+            "session_orphan_count": probes.list_stale_objects().len(),
             "orphaned": report.orphaned,
             "exception_sites": report.exception_sites,
             "alloc_targets": report.alloc_targets,
@@ -2019,12 +2120,18 @@ pub fn list_stale_objects(
         refreshed = Some(report);
     }
     let orphaned = probes.list_stale_objects();
+    let fresh_orphan_count = refreshed
+        .as_ref()
+        .map(|r| r.orphan_count)
+        .unwrap_or(orphaned.len());
     Ok(with_probe_honesty(
         probes,
         json!({
             "ok": true,
             "tool": "list_stale_objects",
             "orphan_count": orphaned.len(),
+            "fresh_orphan_count": fresh_orphan_count,
+            "session_orphan_count": orphaned.len(),
             "orphaned": orphaned,
             "tracked_object_count": probes.objects().len(),
             "refreshed": refreshed,
@@ -2473,6 +2580,10 @@ pub fn dispatch_tool_with_probes(
     let mut result = dispatch_tool_inner(name, arguments, probes)?;
     // CLOUD-1607: stamp fs_identity on every MCP tool reply before clamp.
     crate::fs_identity::attach_fs_identity(&mut result);
+    // CLOUD-1611 R11: one egress path-redact walk over the full JSON DAG
+    // (closed-loop / promote-status / heal nested paths included).
+    let plane_root = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    crate::fs_identity::relativize_paths_in_json(&mut result, &plane_root);
     Ok(apply_response_budget_clamp(result, budget_tokens))
 }
 
@@ -3172,6 +3283,68 @@ mod pack_context_tests {
             "plaintext credential leaked into pack_context edit payload: {payload}"
         );
         assert!(edit["bytes"].as_str().unwrap().contains("#CRED_"));
+    }
+
+    #[test]
+    fn secret_fixture_name_lookup_and_comprehend_use_masked_coordinates() {
+        // CLOUD-1611 R9 / gates G3+G4: payments secrets shrink #CRED_ spans;
+        // names must still resolve and streams must emit `func build_client`.
+        let root = workspace_root();
+        let path = root
+            .join("samples/secrets/payments_service.py")
+            .to_string_lossy()
+            .into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("cache.db");
+
+        let named = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("build_client".into()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("query_ast_node build_client");
+        assert_eq!(named["ok"], true, "named={named}");
+        assert!(
+            named["match_count"].as_u64().unwrap_or(0) >= 1,
+            "expected build_client hit: {named}"
+        );
+
+        let packed = pack_context(PackContextRequest {
+            paths: vec![path.clone()],
+            path: None,
+            hash: None,
+            node_id: None,
+            content_hash: None,
+            mode: "comprehend".into(),
+            threshold: Some(40.0),
+            depth: None,
+            budget_tokens: None,
+            session_id: Some("test-r9-payments".into()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: None,
+            since: None,
+            h_s: None,
+            focus: vec![],
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
+            context: None,
+            quest: None,
+        })
+        .expect("comprehend payments");
+        let body = packed["files"][0]["body"].as_str().unwrap_or("");
+        assert!(
+            body.contains("func build_client") || body.contains("func  build_client"),
+            "comprehend must emit build_client, not comment debris; body={body}"
+        );
+        assert!(
+            !body.contains("them costs"),
+            "shifted comment debris must not appear as a func name: {body}"
+        );
     }
 
     #[test]
@@ -4830,6 +5003,38 @@ mod pack_context_tests {
             clamped_tokens <= 100,
             "clamped reply too large relative to its 50-token budget: {clamped_tokens}"
         );
+    }
+
+    #[test]
+    fn schema_emitted_exempts_prefix_tokens_from_platform_clamp() {
+        // CLOUD-1611 R8: first-land JSON with schema_prefix must not outer-clamp
+        // when the body alone fits B (effective budget = B + schema tokens).
+        let schema = "SCHEMA_PREFIX_TOKEN ".repeat(200);
+        let body = "hub_body_token ".repeat(40);
+        let payload = json!({
+            "ok": true,
+            "tool": "pack_context",
+            "mode": "land",
+            "schema_emitted": true,
+            "schema_prefix": schema,
+            "clamped": false,
+            "body": body,
+        });
+        let original = ApproxCl100kTokenizer.count(&payload.to_string());
+        let schema_tokens = ApproxCl100kTokenizer.count(payload["schema_prefix"].as_str().unwrap());
+        // Choose B so body+envelope fit B but full JSON (with schema) exceeds B.
+        let budget = original.saturating_sub(schema_tokens).saturating_add(10);
+        assert!(
+            original > budget,
+            "fixture must exceed raw budget: original={original} budget={budget}"
+        );
+        let out = apply_response_budget_clamp(payload.clone(), Some(budget));
+        assert_ne!(
+            out.get("clamped"),
+            Some(&json!(true)),
+            "schema_emitted reply must pass when B + schema covers original; out={out}"
+        );
+        assert_eq!(out["schema_emitted"], true);
     }
 
     #[test]

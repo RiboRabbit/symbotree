@@ -761,7 +761,7 @@ pub fn run_closed_loop(
         .with_context(|| format!("creating sandbox {}", sandbox_dir.display()))?;
 
     let mut rolled_back = false;
-    let mut sandbox_path = Some(sandbox_dir.display().to_string());
+    let mut sandbox_path = Some(display_under_root(root, &sandbox_dir));
     let mut pr_artifact_path = None;
     let mut promote_ok = true;
     let promote_detail;
@@ -772,11 +772,11 @@ pub fn run_closed_loop(
                 if ci_green {
                     promote_detail = format!(
                         "sandbox PR artifacts at {} (branch={}, base=main, force_push_main=false)",
-                        pr_meta.display(),
+                        display_under_root(root, &pr_meta),
                         plan.branch
                     );
-                    pr_artifact_path = Some(pr_meta.display().to_string());
-                    sandbox_path = Some(branch_dir.display().to_string());
+                    pr_artifact_path = Some(display_under_root(root, &pr_meta));
+                    sandbox_path = Some(display_under_root(root, &branch_dir));
                     stages.push(stage("promote", true, false, promote_detail.clone()));
                 } else {
                     rollback_sandbox(&branch_dir)?;
@@ -794,7 +794,7 @@ pub fn run_closed_loop(
                     ));
                     stages.push(stage("rollback", true, false, promote_detail.clone()));
                     pr_artifact_path = None;
-                    sandbox_path = Some(sandbox_dir.display().to_string());
+                    sandbox_path = Some(display_under_root(root, &sandbox_dir));
                 }
             }
             Err(err) => {
@@ -813,23 +813,36 @@ pub fn run_closed_loop(
                 "mode": "dry-run",
                 "plan": plan,
                 "force_push_main": false,
+                "force_regression": options.force_regression,
                 "note": "Plan only — no sandbox branch materialization; no main mutation.",
             }),
         )?;
-        pr_artifact_path = Some(plan_path.display().to_string());
-        promote_detail = format!(
-            "dry-run plan written to {} (branch={}, no PR materialization)",
-            plan_path.display(),
-            plan.branch
-        );
-        stages.push(stage("promote", true, false, promote_detail.clone()));
+        pr_artifact_path = Some(display_under_root(root, &plan_path));
+        if options.force_regression {
+            // CLOUD-1611 R13: dry-run cannot roll back; mark the promote stage
+            // as the simulated failure instead of claiming every stage ok.
+            promote_ok = false;
+            promote_detail = format!(
+                "dry-run force_regression: would fail CI and rollback; plan at {} (branch={}, no PR materialization)",
+                display_under_root(root, &plan_path),
+                plan.branch
+            );
+            stages.push(stage("promote", false, false, promote_detail.clone()));
+        } else {
+            promote_detail = format!(
+                "dry-run plan written to {} (branch={}, no PR materialization)",
+                display_under_root(root, &plan_path),
+                plan.branch
+            );
+            stages.push(stage("promote", true, false, promote_detail.clone()));
+        }
     }
 
     let main_untouched = assert_main_untouched(root, &watched)?;
 
     let overseer_artifact = if options.overseer_hooks {
         match emit_overseer_hook(&sandbox_dir, &plan, promote_ok && main_untouched) {
-            Ok(path) => Some(path.display().to_string()),
+            Ok(path) => Some(display_under_root(root, &path)),
             Err(err) => {
                 stages.push(stage(
                     "overseer_hook",
