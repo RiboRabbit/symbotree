@@ -79,6 +79,25 @@ bash scripts/bootstrap_sticky_private_plane_host.sh \
 | `SYMBOTREE_STICKY_LISTEN` | Override listen (`TS_IP:8741` or `0.0.0.0:8741`) |
 | `SYMBOTREE_RPC_TOKEN_FILE` / `SYMBOTREE_SM_RPC_TOKEN_SECRET` | Bearer source |
 | `SYMBOTREE_TS_AUTHKEY_FILE` / `TS_AUTHKEY` / SM id | Tailscale join |
+| Tailscale SSH | Bootstrap runs `tailscale up … --ssh` (or `tailscale set --ssh` if already joined) |
+
+### Live host (already joined) — enable Tailscale SSH now
+
+On the sticky VM (console / existing access):
+
+```bash
+sudo tailscale up --ssh
+# equivalent if already up and you only need SSH:
+# sudo tailscale set --ssh
+```
+
+Confirm from another tailnet machine:
+
+```bash
+tailscale status | grep -E 'symbotree-sticky|offers exit node|ssh' || true
+# then:
+# ssh symbotree-sticky   # or MagicDNS FQDN
+```
 
 Artifacts under
 `${SYMBOTREE_STICKY_ARTIFACT_DIR:-$WORKSPACE/artifacts/sticky-plane}/`:
@@ -256,8 +275,8 @@ Tailscale node for the Option A VM). URL stability is therefore
 
 | Contract source | Claim |
 |-----------------|-------|
-| `scripts/bootstrap_sticky_private_plane_host.sh` | `SYMBOTREE_TS_HOSTNAME` default `symbotree-sticky`; `tailscale up --hostname=…` |
-| `scripts/refresh_private_plane_host.sh` | No `tailscale up`; restart only — identity survives refresh |
+| `scripts/bootstrap_sticky_private_plane_host.sh` | `SYMBOTREE_TS_HOSTNAME` default `symbotree-sticky`; `tailscale up --hostname=… --ssh` |
+| `scripts/refresh_private_plane_host.sh` | No `tailscale up`; restart only — identity + SSH survive refresh |
 | Listen port | **8741** (bootstrap / unit / n1 default) |
 
 Operator live check (on a machine already on the tailnet):

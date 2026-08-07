@@ -513,24 +513,43 @@ install_tailscale() {
       || warn "could not enable tailscaled via systemd"
   fi
 
+  # Tailscale SSH is required for operator access to the sticky host (no
+  # public SSH). Prefer `tailscale set --ssh` when already joined so
+  # re-bootstrap does not force a new interactive auth.
+  ensure_tailscale_ssh() {
+    if run_as_root tailscale set --ssh >/dev/null 2>&1; then
+      log "Tailscale SSH enabled (tailscale set --ssh)"
+      return 0
+    fi
+    if run_as_root tailscale up --ssh --hostname="${TS_HOSTNAME}" --accept-dns=true \
+      >/dev/null 2>&1; then
+      log "Tailscale SSH enabled (tailscale up --ssh)"
+      return 0
+    fi
+    warn "could not enable Tailscale SSH; run on host: sudo tailscale up --ssh"
+    return 1
+  }
+
   if tailscale status >/dev/null 2>&1; then
     log "Tailscale already up: $(tailscale ip -4 2>/dev/null | head -n1 || echo '?')"
+    ensure_tailscale_ssh || true
     return 0
   fi
 
   if [[ -n "${authkey}" ]]; then
-    log "joining Tailscale with auth key (value not printed) hostname=${TS_HOSTNAME}"
+    log "joining Tailscale with auth key (value not printed) hostname=${TS_HOSTNAME} --ssh"
     run_as_root tailscale up \
       --authkey="${authkey}" \
       --hostname="${TS_HOSTNAME}" \
-      --accept-dns=true
+      --accept-dns=true \
+      --ssh
   else
     cat <<EOF
 ================================================================
 Tailscale auth key not provided (SYMBOTREE_TS_AUTHKEY_FILE / TS_AUTHKEY /
-SYMBOTREE_SM_TS_AUTHKEY_SECRET). Complete join manually:
+SYMBOTREE_SM_TS_AUTHKEY_SECRET). Complete join manually (SSH required):
 
-  sudo tailscale up --hostname=${TS_HOSTNAME}
+  sudo tailscale up --hostname=${TS_HOSTNAME} --ssh
 
 Prefer a tagged reusable auth key stored in GCP Secret Manager or a
 host-protected file (chmod 600). MagicDNS hostname is finalized in TINF-3204.

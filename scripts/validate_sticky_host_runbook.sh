@@ -86,10 +86,19 @@ fi
 note "bootstrap + refresh prerequisites retained (3202/3203 not rewritten here)"
 if [[ -f "${BOOT}" && -x "${BOOT}" ]] \
   && grep -q 'SYMBOTREE_TS_HOSTNAME\|symbotree-sticky' "${BOOT}" \
-  && grep -q 'i-accept-private-all' "${BOOT}"; then
+  && grep -q 'i-accept-private-all' "${BOOT}" \
+  && grep -qE 'tailscale up.*--ssh|--ssh' "${BOOT}"; then
   ok "${BOOT}"
 else
   bad "bootstrap sticky host script missing or stripped"
+fi
+
+note "runbook documents Tailscale SSH"
+if [[ -f "${RUNBOOK}" ]] \
+  && grep -q 'tailscale up --ssh\|sudo tailscale up --ssh' "${RUNBOOK}"; then
+  ok "Tailscale SSH operator step"
+else
+  bad "runbook missing sudo tailscale up --ssh guidance"
 fi
 
 if [[ -f "${REFRESH}" && -x "${REFRESH}" ]] \
