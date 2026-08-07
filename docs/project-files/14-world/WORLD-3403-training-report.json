@@ -60,7 +60,7 @@
   "catalog": {
     "WORLD-3402": "implemented",
     "WORLD-3403": "implemented",
-    "WORLD-3404": "parked",
+    "WORLD-3404": "implemented",
     "WORLD-3405": "parked",
     "next_open_29": null
   },
@@ -135,12 +135,11 @@
     "n_total": 75
   },
   "max_l2_delta": 1.0,
-  "measured_at": "2026-08-07T11:04:05Z",
+  "measured_at": "2026-08-07T11:43:19Z",
   "n_held": 18,
   "n_train": 57,
   "ok": true,
   "out_of_scope": [
-    "WORLD-3404_daemon_weight_load",
     "WORLD-3405_cal_promote_gate",
     "E5_attending_clinic",
     "edge_pack_context",
@@ -151,9 +150,12 @@
   "promote_ready": false,
   "ridge_lambda": 1.0,
   "runtime": {
-    "note": "WORLD-3403 offline trainer only; calibrated load stays off until WORLD-3404/3405",
+    "load_enabled_default": false,
+    "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
+    "load_flag_present": true,
+    "note": "WORLD-3403 offline trainer; calibrated load is opt-in via SYMBOTREE_SIGMA_WEIGHTS_LOAD (default off; WORLD-3404)",
     "online_calibration": false,
-    "sigma_weights_load_path_present": false,
+    "sigma_weights_load_path_present": true,
     "weight_source": "fixed"
   },
   "status": "training_complete",

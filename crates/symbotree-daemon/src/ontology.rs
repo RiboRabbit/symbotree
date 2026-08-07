@@ -73,11 +73,14 @@ impl WeightSource {
     }
 }
 
+type ContextWeightTable = [[f64; FEATURE_DIM]; 4];
+type LoadedWeights = (ContextWeightTable, String, Option<Value>);
+
 #[derive(Debug, Clone)]
 struct ResolvedWeights {
     source: WeightSource,
     /// Present only for calibrated / override; fixed uses [`QuestContext::fixed_weights`].
-    table: Option<[[f64; FEATURE_DIM]; 4]>,
+    table: Option<ContextWeightTable>,
     cal_metrics: Option<Value>,
     fingerprint: String,
 }
@@ -209,7 +212,16 @@ fn env_fingerprint() -> String {
     let art = default_calibrated_artifact_path();
     let meta = fs::metadata(&art)
         .ok()
-        .map(|m| format!("{}:{}", m.len(), m.modified().ok().map(|t| format!("{t:?}")).unwrap_or_default()))
+        .map(|m| {
+            format!(
+                "{}:{}",
+                m.len(),
+                m.modified()
+                    .ok()
+                    .map(|t| format!("{t:?}"))
+                    .unwrap_or_default()
+            )
+        })
         .unwrap_or_else(|| "missing".into());
     let ovr_meta = {
         let p = override_path.trim();
@@ -259,9 +271,7 @@ fn resolve_weights_uncached(fingerprint: String) -> ResolvedWeights {
             match load_weight_artifact(Path::new(path)) {
                 Ok((table, hash, metrics)) => {
                     return ResolvedWeights {
-                        source: WeightSource::Override {
-                            content_hash: hash,
-                        },
+                        source: WeightSource::Override { content_hash: hash },
                         table: Some(table),
                         cal_metrics: metrics,
                         fingerprint,
@@ -286,9 +296,7 @@ fn resolve_weights_uncached(fingerprint: String) -> ResolvedWeights {
         match load_weight_artifact(&path) {
             Ok((table, hash, metrics)) => {
                 return ResolvedWeights {
-                    source: WeightSource::Calibrated {
-                        content_hash: hash,
-                    },
+                    source: WeightSource::Calibrated { content_hash: hash },
                     table: Some(table),
                     cal_metrics: metrics,
                     fingerprint,
@@ -317,9 +325,7 @@ fn resolve_weights_uncached(fingerprint: String) -> ResolvedWeights {
 /// Load + feature-freeze validate a sigma-weights artifact.
 ///
 /// Refuses when `feature_dim ≠ 10` or any context key is missing / wrong length.
-fn load_weight_artifact(
-    path: &Path,
-) -> Result<([[f64; FEATURE_DIM]; 4], String, Option<Value>), String> {
+fn load_weight_artifact(path: &Path) -> Result<LoadedWeights, String> {
     let bytes = fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
     let v: Value =
         serde_json::from_slice(&bytes).map_err(|e| format!("json {}: {e}", path.display()))?;

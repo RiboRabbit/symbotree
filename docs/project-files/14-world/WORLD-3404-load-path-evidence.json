@@ -44,7 +44,7 @@
   },
   "load_enabled_default": false,
   "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
-  "measured_at": "2026-08-07T11:36:17Z",
+  "measured_at": "2026-08-07T11:43:27Z",
   "ok": true,
   "ontology_markers": {
     "documents_default_off": true,
