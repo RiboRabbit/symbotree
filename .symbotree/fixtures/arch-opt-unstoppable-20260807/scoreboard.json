@@ -1,0 +1,299 @@
+{
+  "world_id": "arch-opt-unstoppable-20260807",
+  "H(S)": "0247ee17d2c87b773fbf8df6df19d20d13077c55f238ab287617e67436731f36",
+  "schema_ref": "symbotree-stream-schema-v1",
+  "weight_source": "fixed",
+  "main_untouched": true,
+  "phase0": {
+    "land_8000": {
+      "ok": true,
+      "clamped": false,
+      "context_loss": false,
+      "advertised_land_floor_tokens": 3600,
+      "measured_land_floor_tokens": 3600,
+      "hubs": 13,
+      "hub_stream_cov": 1.0,
+      "LAND_tokens": 1136,
+      "continents": 12
+    },
+    "land_undersize_100": {
+      "ok": false,
+      "refuse": "pack_context land needs budget_tokens >= 3600 (schema headroom 2200 + body 1400); got 100"
+    },
+    "sigma_tops_reverified": {
+      "security_sast": 0.992,
+      "heal_decoder": 0.916,
+      "latency_daemon": 0.863,
+      "latency_stream_hub_axis": 0.824,
+      "drift_vs_prior_max": 0.0,
+      "abort": false
+    }
+  },
+  "sigma_tops": {
+    "security": {"locus": "crates/symbotree-sast/src/lib.rs", "sigma": 0.992},
+    "heal": {"locus": "crates/symbotree-decoder/src/lib.rs", "sigma": 0.916},
+    "latency": {
+      "daemon": {"locus": "crates/symbotree-daemon/src/lib.rs", "sigma": 0.863},
+      "stream": {"locus": "crates/symbotree-stream/src/lib.rs", "sigma_axis": 0.824}
+    }
+  },
+  "travel_edges_critical": [
+    {
+      "C": "security",
+      "from": "symbotree-sast",
+      "to": "symbotree-daemon",
+      "hops": 1,
+      "Travel_tokens": 109,
+      "Travel_over_B": 0.03027777777777778,
+      "eta": 1618.8440366972477,
+      "travel_efficiency": 1618.8440366972477,
+      "B": 3600
+    },
+    {
+      "C": "security",
+      "from": "symbotree-sast",
+      "to": "symbotree-engine",
+      "hops": 2,
+      "Travel_tokens": 127,
+      "Travel_over_B": 0.035277777777777776,
+      "eta": 417.90551181102364,
+      "travel_efficiency": 417.90551181102364,
+      "B": 3600,
+      "note": "session max Travel_over_B among measured edges"
+    },
+    {
+      "C": "heal",
+      "from": "symbotree-decoder",
+      "to": "symbotree-daemon",
+      "hops": 1,
+      "Travel_tokens": 109,
+      "Travel_over_B": 0.03027777777777778,
+      "eta": 1618.8440366972477,
+      "travel_efficiency": 1618.8440366972477,
+      "B": 3600
+    },
+    {
+      "C": "latency",
+      "from": "symbotree-daemon",
+      "to": "symbotree-stream",
+      "hops": 1,
+      "Travel_tokens": 109,
+      "Travel_over_B": 0.03027777777777778,
+      "eta": 348.39449541284404,
+      "travel_efficiency": 348.39449541284404,
+      "B": 3600
+    }
+  ],
+  "Travel_over_B_max_live": 0.035277777777777776,
+  "Travel_over_B_gate": 0.05,
+  "Travel_KPI_A5": "PASS_live_max_0.0353_leq_0.05",
+  "prior_Travel_over_B_fail_0.0545": "not_reproduced_this_session",
+  "probe_notes": {
+    "sast_to_engine_corridor_tokens": 495,
+    "corridor_over_B_if_conflated": 0.1375,
+    "A5_uses_Travel_over_B_only": true
+  },
+  "pack_fidelity": {
+    "rho_batch_cores": 0.9632388045450205,
+    "context_loss": false,
+    "raw_tokens": 83784,
+    "stream_tokens": 3080,
+    "threshold": 80,
+    "U1_prior_rho": 0.9637,
+    "rho_delta_vs_U1": -0.0004611954549795
+  },
+  "clamp_floor_stamps": {
+    "land_floor_advertised": 3600,
+    "land_floor_measured": 3600,
+    "undersize_refuse": true,
+    "land_8000_clamped": false,
+    "TRAVEL_OVER_B_FLOOR_const": 0.05,
+    "TRAVEL_TOKEN_FLOOR_const": 120,
+    "TRAVEL_HUB_PREVIEW_LINES": 2,
+    "TRAVEL_DEST_HUB_CAP": 1
+  },
+  "surgery_dry_run": {
+    "scope": "E2",
+    "path": ".symbotree/fixtures/raw_sql.c",
+    "dry_run": true,
+    "applied": 0,
+    "planned": 1,
+    "planned_replaced": 1,
+    "outside_identical": true,
+    "persisted": false,
+    "target_hashes": ["03860ae65bdb59d632a5545a878522eedf3b1effeb919532c632f1cf807c8f55"],
+    "smt_gate": true
+  },
+  "closed_loop_dry_run": {
+    "scope": "E4",
+    "mode": "dry-run",
+    "heal_queue_item_count": 0,
+    "queue_skipped_honest": true,
+    "main_untouched": true,
+    "force_push_main": false,
+    "branch": "autonomy/heal-none"
+  },
+  "probe_clinic": {
+    "instrument_target_rs_target_count": 0,
+    "victim_c_target_count": 2,
+    "memory_cpp_target_count": 2,
+    "attach": "deferred_discovery_session_no_apply_gate"
+  },
+  "cov_ratchet": {
+    "land_8000_hub_stream_cov": 1.0,
+    "land_8000_hubs": 13,
+    "land_3600_hub_stream_cov": 0.005484460694698354,
+    "land_3600_hubs": 1,
+    "hubs_ge_1_at_3600": true
+  },
+  "evolve": {
+    "since": "0247ee17d2c87b773fbf8df6df19d20d13077c55f238ab287617e67436731f36",
+    "H(S)": "0247ee17d2c87b773fbf8df6df19d20d13077c55f238ab287617e67436731f36",
+    "never_reland": true,
+    "patch_over_B": 0.0,
+    "patch_tokens": 0,
+    "delta_kinds": {"added": 0, "modified": 0, "removed": 0},
+    "delta_honest_zero": true
+  },
+  "secret_hygiene": {
+    "is_masked_signal_node_id": 6515,
+    "is_masked_signal_hash": "4289c569578b5fc923200638777695b13761d068759392b149489515b94847e1",
+    "mask_rule": "body #CRED_ OR path/file contains secret",
+    "payments_service_context_loss": false,
+    "ledger_client_context_loss_at_thr40": true,
+    "allowlist_edge_mutator_denylist_present": true,
+    "pack_context_kept_off_autonomy_edge_tests_present": true
+  },
+  "axes_scorecard": {
+    "A1_pack_fidelity": {"status": "PASS", "rho": 0.9632, "context_loss": false},
+    "A2_budget_honesty": {"status": "PASS", "floor": 3600, "undersize_refuse": true},
+    "A3_security_fidelity": {"status": "PASS_dry_run", "sigma_sec": 0.992, "applied": 0, "outside_identical": true},
+    "A4_heal_loop": {"status": "PASS_honest_skip", "queue": 0, "main_untouched": true},
+    "A5_travel_efficiency": {"status": "PASS", "Travel_over_B_max": 0.0353},
+    "A6_latency_compact": {"status": "PASS_sigma", "sigma_lat_daemon": 0.863, "sigma_lat_stream": 0.824, "T_stream_batch": 3080},
+    "A7_runtime_clinic": {"status": "MAP_READY_ATTACH_DEFERRED", "fixture_target_count_max": 2},
+    "A8_secret_hygiene": {"status": "PARTIAL", "gap": "ledger_client context_loss=true thr<=40"},
+    "A9_cov_ratchet": {"status": "PASS_evolve", "hubs_at_3600": 1, "thin_cov_at_floor": true},
+    "A10_sigma_calibration": {"status": "PASS_fixed_default_off", "weight_source": "fixed", "calibrated_loaded": false}
+  },
+  "portfolio_ranked_by_v": [
+    {
+      "id": "E2",
+      "objective": "Security→surgery fidelity dry_run proof",
+      "I": 0.9,
+      "E": 1.0,
+      "R": 0.25,
+      "v": 0.72,
+      "selected": true,
+      "status": "dry_run_proven",
+      "live_stamps": {"applied": 0, "outside_identical": true, "sigma_sec": 0.992},
+      "acceptance_gates": ["applied=0", "outside_identical=true", "planned_*>0"],
+      "non_goals": ["apply=true", "edge widen"]
+    },
+    {
+      "id": "E4",
+      "objective": "Heal closed-loop dry_run / honest empty skip",
+      "I": 0.75,
+      "E": 0.8,
+      "R": 0.15,
+      "v": 0.911,
+      "selected": true,
+      "status": "honest_skip_proven",
+      "live_stamps": {"item_count": 0, "main_untouched": true, "force_push_main": false},
+      "acceptance_gates": ["main_untouched", "force_push_main=false", "empty_queue_skip"],
+      "non_goals": ["fake heals from empty queue", "apply promote"]
+    },
+    {
+      "id": "E0",
+      "objective": "Foundation pack ρ + clamp/floor",
+      "I": 0.95,
+      "E": 0.5,
+      "R": 0.05,
+      "v": 1.81,
+      "selected": true,
+      "status": "DONE_gates_hold",
+      "live_stamps": {"rho": 0.9632, "floor": 3600, "undersize_refuse": true}
+    },
+    {
+      "id": "E1",
+      "objective": "Travel/B ≤ 0.05",
+      "I": 0.7,
+      "E": 0.5,
+      "R": 0.1,
+      "v": 1.373,
+      "selected": true,
+      "status": "DONE_live_max_0.0353",
+      "live_stamps": {"Travel_over_B_max": 0.035277777777777776},
+      "non_goals": ["invent Travel/B", "claim ≤0.05 without live stamp"]
+    },
+    {
+      "id": "E6",
+      "objective": "Cov/evolve ratchet",
+      "I": 0.65,
+      "E": 1.0,
+      "R": 0.1,
+      "v": 0.636,
+      "selected": true,
+      "status": "evolve_stamped_delta0",
+      "live_stamps": {"never_reland": true, "patch_over_B": 0.0, "hubs_3600": 1, "cov_8000": 1.0}
+    },
+    {
+      "id": "E5",
+      "objective": "Secret mask surface / context_loss recovery",
+      "I": 0.55,
+      "E": 1.2,
+      "R": 0.15,
+      "v": 0.446,
+      "selected": false,
+      "status": "highest_v_unfinished",
+      "live_stamps": {"ledger_context_loss": true, "is_masked_signal_hash": "4289c569578b5fc923200638777695b13761d068759392b149489515b94847e1"},
+      "acceptance_gates": ["context_loss=false on secrets samples OR honest masked-coordinate stamp", "no secret plaintext in stream"]
+    },
+    {
+      "id": "E8",
+      "objective": "σ weights readiness (no calibrated load)",
+      "I": 0.35,
+      "E": 0.5,
+      "R": 0.2,
+      "v": 0.673,
+      "selected": false,
+      "status": "inspect_only_done",
+      "live_stamps": {"weight_source": "fixed", "sigma_weights_load_enabled_node_id": 1326},
+      "non_goals": ["U10 calibrated load", "change weight_source"]
+    },
+    {
+      "id": "E7",
+      "objective": "Runtime clinic heap→H_node",
+      "I": 0.5,
+      "E": 1.5,
+      "R": 0.4,
+      "v": 0.309,
+      "selected": false,
+      "status": "targets_found_attach_deferred",
+      "live_stamps": {"victim_c_target_count": 2, "designated_hashes": ["54678673b00f70d190e740e6799305ece4777477f27e53e3c4f3c881b83b6aea", "a47ec54152cc88546b55836e5945630dddf49c875023c1ad13078fde1a960907"]}
+    },
+    {
+      "id": "E3",
+      "objective": "Latency compaction beyond σ≥0.8",
+      "I": 0.4,
+      "E": 2.0,
+      "R": 0.2,
+      "v": 0.192,
+      "selected": false,
+      "status": "sigma_pass_T_stream_minimize_open",
+      "live_stamps": {"sigma_lat_daemon": 0.863, "T_stream_batch": 3080, "rho": 0.9632}
+    }
+  ],
+  "selected_pi_star": ["E0", "E1", "E2", "E4", "E6"],
+  "portfolio_value_V": 5.45,
+  "E_cap_used_approx_tool_epochs": 7,
+  "E_cap": 8,
+  "remaining_blockers_to_unstoppable": [
+    "A8: samples/secrets/ledger_client.py context_loss=true after thr escalate to 40",
+    "A9: land@3600 hub_stream_cov≈0.005 (hubs≥1 holds; Cov thin at floor vs land@8000 cov=1.0)",
+    "A4 apply-path unproven: heal queue empty — need ingest/demo before verified heal promote",
+    "A7 attach deferred despite fixture target_count>0 (discovery-session non-apply)",
+    "A3 apply-path unlocked only after explicit gate (dry_run only this epoch)"
+  ],
+  "next_epoch_prompt_highest_v_unfinished": "You are on LIVE symbotree-private-plane ONLY.\nworld_id=\"arch-opt-unstoppable-20260807-E5\"\nPrior H(S)=0247ee17d2c87b773fbf8df6df19d20d13077c55f238ab287617e67436731f36\nPrior: A5 Travel/B max=0.0353 PASS; E2 surgery dry_run applied=0 outside_identical; E4 empty-queue honest skip; evolve Δ=0 never_reland.\nGoal: close A8/E5 — drive samples/secrets/ledger_client.py to context_loss=false OR stamp honest masked-coordinate reason without inventing greens; keep weight_source=fixed; no calibrated load; no edge widen; mutators dry_run only.\nPath: land(B≥3600)→quest(security)→travel/probe→comprehend(secrets+ontology is_masked_signal)→edit(hash+node_id) if surgery needed→evolve(since=H(S)).\nSTOP when context_loss stamp honest and evolve stamped."
+}
