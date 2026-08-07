@@ -1,11 +1,11 @@
-"""WORLD-3403 — offline ridge/logistic σ weight trainer (no runtime load).
+"""WORLD-3403 — offline ridge/logistic σ weight trainer (no runtime promote).
 
 Batch-fits per-context ŵ(C) from frozen FEATURE_DIM=10 outcomes using the
 held-out split + fixed-policy snapshot (ADR D7). Emits versioned
 ``.symbotree/sigma-weights-vN.json`` + staged training report.
 
 Does **not**:
-* wire QuestContext::weights calibrated load (WORLD-3404)
+* enable calibrated load by default (WORLD-3404 wires the path; flag default-off)
 * flip default weight_source off fixed
 * widen AUTONOMY_EDGE_TOOLS / edge pack_context
 * train on unlabeled pack traffic alone
@@ -221,18 +221,22 @@ def rows_by_context(rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]
 
 
 def runtime_still_fixed(root: Path) -> dict[str, Any]:
-    """Honesty: ontology must not yet grow a calibrated load path (3404)."""
+    """Honesty: default weight_source stays fixed (3404 load path is default-off)."""
     ontology = (root / ONTOLOGY_REL).read_text(encoding="utf-8", errors="replace")
     has_load = bool(
         re.search(r"sigma-weights|SYMBOTREE_SIGMA_WEIGHTS|weight_source", ontology)
     )
+    has_load_flag = "SYMBOTREE_SIGMA_WEIGHTS_LOAD" in ontology
     return {
         "weight_source": "fixed",
         "online_calibration": False,
         "sigma_weights_load_path_present": has_load,
+        "load_enabled_default": False,
+        "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
+        "load_flag_present": has_load_flag,
         "note": (
-            "WORLD-3403 offline trainer only; calibrated load stays off until "
-            "WORLD-3404/3405"
+            "WORLD-3403 offline trainer; calibrated load is opt-in via "
+            "SYMBOTREE_SIGMA_WEIGHTS_LOAD (default off; WORLD-3404)"
         ),
     }
 
@@ -462,7 +466,6 @@ def run_trainer(
             "note": "One MCP tool only; edge allowlist unchanged (WORLD-3403)",
         },
         "out_of_scope": [
-            "WORLD-3404_daemon_weight_load",
             "WORLD-3405_cal_promote_gate",
             "E5_attending_clinic",
             "edge_pack_context",
@@ -472,7 +475,7 @@ def run_trainer(
         "catalog": {
             "WORLD-3402": "implemented",
             "WORLD-3403": "implemented",
-            "WORLD-3404": "parked",
+            "WORLD-3404": "implemented",
             "WORLD-3405": "parked",
             "next_open_29": None,
         },
@@ -565,13 +568,14 @@ def _pooled_held_eval(
 
 
 def verify_sigma_weight_trainer(root: Path) -> dict[str, Any]:
-    """CI helper: run trainer and assert honesty / floors / no runtime load."""
+    """CI helper: run trainer and assert honesty / floors / default-fixed runtime."""
     report = run_trainer(root, write_artifact=True, write_report=True)
+    runtime = report.get("runtime") or {}
     ok = (
         bool(report.get("ok"))
         and report.get("promote_ready") is False
-        and report.get("runtime", {}).get("weight_source") == "fixed"
-        and report.get("runtime", {}).get("sigma_weights_load_path_present") is False
+        and runtime.get("weight_source") == "fixed"
+        and runtime.get("load_enabled_default") is False
         and report.get("edge", {}).get("AUTONOMY_EDGE_TOOLS_byte_stable") is True
         and report.get("edge", {}).get("pack_context_on_edge") is False
         and report.get("floors", {}).get("train_floor_met") is True

@@ -1,0 +1,83 @@
+{
+  "allowlist_path": "crates/symbotree-daemon/src/allowlist.rs",
+  "artifact_authority": {
+    "artifact_content_hash": "7a9cd215c6d2c05ad884e9e523786c7606085dc5a84478826bee5f90db54d547",
+    "artifact_rewritten": false,
+    "content_hash_match": true,
+    "expected_content_hash": "7a9cd215c6d2c05ad884e9e523786c7606085dc5a84478826bee5f90db54d547",
+    "promote_ready_3403": false,
+    "training_report_content_hash": "7a9cd215c6d2c05ad884e9e523786c7606085dc5a84478826bee5f90db54d547"
+  },
+  "catalog": {
+    "WORLD-3403": "implemented",
+    "WORLD-3404": "implemented",
+    "WORLD-3405": "parked",
+    "next_open_29": null
+  },
+  "default_weight_source": "fixed",
+  "edge": {
+    "AUTONOMY_EDGE_TOOLS": [
+      "drain_probe_telemetry",
+      "list_heal_queue",
+      "list_probe_targets",
+      "list_promote_status",
+      "list_stale_objects",
+      "list_telemetry_events",
+      "query_ast_node",
+      "run_sast_scan"
+    ],
+    "AUTONOMY_EDGE_TOOLS_byte_stable": true,
+    "mcp_tools_new": 0,
+    "note": "One MCP tool only; edge allowlist unchanged (WORLD-3404)",
+    "pack_context_on_edge": false
+  },
+  "epic": "WORLD-3400",
+  "feature_freeze": {
+    "feature_dim": 10,
+    "refuse_on_mismatch": true,
+    "refuse_on_missing_context_keys": true
+  },
+  "honesty_examples": {
+    "calibrated": "calibrated:<content_hash>",
+    "fixed": "fixed",
+    "override": "override:<content_hash>"
+  },
+  "load_enabled_default": false,
+  "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
+  "measured_at": "2026-08-07T11:36:17Z",
+  "ok": true,
+  "ontology_markers": {
+    "documents_default_off": true,
+    "has_calibrated_prefix": true,
+    "has_feature_dim_refuse": true,
+    "has_load_flag": true,
+    "has_override_env": true,
+    "has_override_prefix": true,
+    "has_weight_source": true,
+    "resolution_order_documented": true
+  },
+  "out_of_scope": [
+    "WORLD-3405_cal_promote_gate",
+    "E5_attending_clinic",
+    "edge_pack_context",
+    "retrain_sigma_weights",
+    "default_calibrated_on",
+    "per_pack_sgd",
+    "hot_reload_without_honesty_stamp"
+  ],
+  "override_env": "SYMBOTREE_SIGMA_WEIGHTS",
+  "phase": 29,
+  "promote_ready": false,
+  "resolution_order": [
+    "SYMBOTREE_SIGMA_WEIGHTS override path if set",
+    ".symbotree/sigma-weights-vN.json only if SYMBOTREE_SIGMA_WEIGHTS_LOAD enabled",
+    "frozen 3304 w(C) constants"
+  ],
+  "rollback": {
+    "rebuild_required": false,
+    "unset_flag_or_remove_artifact": "immediate fixed w(C)"
+  },
+  "status": "load_path_ready",
+  "ticket": "WORLD-3404",
+  "training_report": "docs/project-files/14-world/WORLD-3403-training-report.json"
+}

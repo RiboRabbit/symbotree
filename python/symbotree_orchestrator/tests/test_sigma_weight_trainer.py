@@ -70,7 +70,8 @@ def test_run_trainer_honest_and_emits_artifact():
     assert report["ticket"] == "WORLD-3403"
     assert report["promote_ready"] is False
     assert report["runtime"]["weight_source"] == "fixed"
-    assert report["runtime"]["sigma_weights_load_path_present"] is False
+    assert report["runtime"]["load_enabled_default"] is False
+    assert report["runtime"]["load_flag"] == "SYMBOTREE_SIGMA_WEIGHTS_LOAD"
     assert report["runtime"]["online_calibration"] is False
     assert report["floors"]["train_floor_met"] is True
     assert report["floors"]["held_floor_met"] is True
@@ -105,7 +106,7 @@ def test_run_trainer_honest_and_emits_artifact():
     data = json.loads(evidence.read_text(encoding="utf-8"))
     assert data["ticket"] == "WORLD-3403"
     assert data["promote_ready"] is False
-    assert data["catalog"]["WORLD-3404"] == "parked"
+    # Historical 3403 report may still say 3404 parked; live catalog is authoritative.
     assert data["catalog"]["WORLD-3405"] == "parked"
     assert data["catalog"]["next_open_29"] is None
 
@@ -117,21 +118,21 @@ def test_verify_helper_ok():
     assert result["ticket"] == "WORLD-3403"
 
 
-def test_catalog_3403_implemented_later_parked():
+def test_catalog_3403_implemented_3405_parked():
     catalog = load_catalog(_root())
     assert catalog.get("WORLD-3402").status == "implemented"
     assert catalog.get("WORLD-3403").status == "implemented"
-    for tid in ("WORLD-3404", "WORLD-3405"):
-        assert catalog.get(tid).status == "parked"
+    assert catalog.get("WORLD-3405").status == "parked"
     assert catalog.next_open(29) is None
 
 
-def test_ontology_has_no_sigma_weights_load_path():
+def test_ontology_has_sigma_weights_load_path_default_off():
     root = _root()
     ontology = (root / "crates/symbotree-daemon/src/ontology.rs").read_text(
         encoding="utf-8", errors="replace"
     )
-    assert "sigma-weights" not in ontology
-    assert "SYMBOTREE_SIGMA_WEIGHTS" not in ontology
-    assert "weight_source" not in ontology
-    assert "calibrated:" not in ontology
+    assert "SYMBOTREE_SIGMA_WEIGHTS" in ontology
+    assert "SYMBOTREE_SIGMA_WEIGHTS_LOAD" in ontology
+    assert "weight_source" in ontology
+    assert "calibrated:" in ontology
+    assert "Default **OFF**" in ontology or "default **OFF**" in ontology

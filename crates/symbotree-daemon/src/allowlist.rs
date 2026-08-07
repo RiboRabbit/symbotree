@@ -418,4 +418,26 @@ mod tests {
         expected.sort();
         assert_eq!(edge, expected);
     }
+
+    /// WORLD-3404: daemon weight load path must not widen edge or add MCP tools.
+    #[test]
+    fn world_3404_keeps_pack_context_off_autonomy_edge() {
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        let mut edge = AUTONOMY_EDGE_TOOLS.to_vec();
+        edge.sort();
+        let mut expected = [
+            "drain_probe_telemetry",
+            "list_heal_queue",
+            "list_probe_targets",
+            "list_promote_status",
+            "list_stale_objects",
+            "list_telemetry_events",
+            "query_ast_node",
+            "run_sast_scan",
+        ];
+        expected.sort();
+        assert_eq!(edge, expected);
+        assert_eq!(edge.len(), 8);
+    }
 }
