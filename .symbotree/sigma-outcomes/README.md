@@ -24,6 +24,14 @@ Copies fixture JSONL into this directory, maps heal_queue / soak / clinic
 trails when present, validates every row, writes `corpus.jsonl` +
 `split-train.jsonl` / `split-held.jsonl` (holdout by `e1-held-*` world_id).
 
+## MCP bootstrap (live plane)
+
+When `.symbotree/heal-queue.json` is empty, prefer MCP `ingest_heal_queue`
+(samples) then `run_closed_loop` dry_run → write
+`.symbotree/closed-loop-verify-trail.json`. Ingest maps these into
+`heal_queue` / `closed_loop_verify` / `soak_ci` rows. Session FS may block
+`pack_context` comprehend on agent-only branch files until staged.
+
 ## Honesty
 
 - Runtime `weight_source` remains **fixed** (no `sigma-weights` load yet).

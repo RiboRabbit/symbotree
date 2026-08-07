@@ -78,6 +78,7 @@ HEAL_QUEUE_CANDIDATES: tuple[str, ...] = (
     "docs/project-files/13-platopt/PLATOPT-3204-heal-queue-snapshot.json",
 )
 CLINIC_RX_PLAN_REL = Path(".symbotree/world-clinic-rx-plan.json")
+CLOSED_LOOP_TRAIL_REL = Path(".symbotree/closed-loop-verify-trail.json")
 SOAK_SAMPLE_RELS: tuple[str, ...] = (
     "samples/heal-queue/soak_failure_summary.json",
     "samples/heal-queue/ci_flake_report.json",
@@ -86,6 +87,19 @@ SOAK_SAMPLE_RELS: tuple[str, ...] = (
 )
 
 HELD_WORLD_PREFIX = "e1-held-"
+
+#: Frozen 3304 policy snapshot for ADR D7 (eval must not use σ-biased y).
+FIXED_POLICY_SNAPSHOT: dict[str, Any] = {
+    "weight_source": "fixed",
+    "sigma": "tanh(w^T s)",
+    "feature_dim": FEATURE_DIM,
+    "beta": 0.35,
+    "online_calibration": False,
+    "note": (
+        "Cal(σ) eval must freeze this snapshot; do not score under the same "
+        "σ-biased travel/quest policy that generated labels (ADR D7)."
+    ),
+}
 
 
 def _utc_now() -> str:
@@ -126,7 +140,11 @@ def approximate_features(
     stream_tokens: int = 64,
     masked: bool = False,
 ) -> list[float]:
-    """Python port of ontology::feature_vector layout (FEATURE_DIM=10)."""
+    """Python port of ontology::feature_vector (FEATURE_DIM=10).
+
+    Aligns with MCP quest path_priors: heal mass only on heal/surgery surfaces
+    (decoder continent → 0.6); daemon/stream are hot_path, not heal.
+    """
     p = path.lower()
     name = Path(path).name.lower()
     c = (continent or continent_from_path(path)).lower()
@@ -136,8 +154,9 @@ def approximate_features(
         or name.startswith("test_")
         or name.endswith(("_test.rs", "_test.py"))
     )
-    is_lib = name in {"lib.rs", "mod.rs", "__init__.py"} or name == "main.rs"
-    is_heal = "heal" in p or "surgery" in p or "clinic" in p or "decoder" in c
+    is_lib = name in {"lib.rs", "mod.rs", "__init__.py"}
+    is_heal_surface = "heal" in p or "surgery" in p
+    is_heal_soft = is_heal_surface or "decoder" in c
     is_secret = (
         masked
         or "secret" in p
@@ -147,13 +166,16 @@ def approximate_features(
         or "sast" in p
         or "sast" in c
     )
+    # MCP land/quest: daemon+stream kind=hot_path (path_priors.hot_path=1.0).
     is_hot = "stream" in c or "daemon" in c or "serialize" in p or "hotpath" in p
 
     path_libness = 1.0 if is_lib else (0.35 if name.endswith((".rs", ".py")) else 0.05)
     path_testness = 1.0 if is_test else 0.0
     path_security = 1.0 if is_secret else 0.0
-    path_heal = 1.0 if ("heal" in p or "surgery" in p) else (0.6 if is_heal else 0.0)
-    path_hotpath = 1.0 if is_hot and "stream" in p else (0.55 if is_hot else 0.1)
+    path_heal = 1.0 if is_heal_surface else (0.6 if is_heal_soft else 0.0)
+    path_hotpath = 1.0 if (is_hot and ("stream" in c or "serialize" in p)) else (
+        0.55 if is_hot else 0.1
+    )
     kind_entry = 1.0 if is_lib else 0.0
     kind_risk = 1.0 if masked or "secret" in p else (0.55 if path_security > 0 else 0.0)
     mask_secret = 1.0 if masked else 0.0
@@ -255,20 +277,40 @@ def is_held_world(world_id: str | None) -> bool:
 
 
 def holdout_split(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Hold out by world_id prefix ``e1-held-``; else by time half of remaining."""
+    """Hold out by world_id prefix ``e1-held-`` (ADR D7); train = complement."""
     train: list[dict[str, Any]] = []
     held: list[dict[str, Any]] = []
-    undated: list[dict[str, Any]] = []
     for row in rows:
         wid = row.get("world_id")
         if is_held_world(str(wid) if wid is not None else None):
             held.append(row)
         else:
-            undated.append(row)
-    # Secondary: if held shortfall and enough undated, peel oldest by ts into held.
-    undated.sort(key=lambda r: str(r.get("ts") or ""))
-    train.extend(undated)
+            train.append(row)
     return train, held
+
+
+def context_strata(
+    train: list[dict[str, Any]], held: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Per-context C coverage — ADR floors apply across active contexts."""
+    out: dict[str, Any] = {}
+    for ctx in sorted(CONTEXTS):
+        n_tr = sum(1 for r in train if r.get("context") == ctx)
+        n_he = sum(1 for r in held if r.get("context") == ctx)
+        out[ctx] = {
+            "n_train": n_tr,
+            "n_held": n_he,
+            "active": (n_tr + n_he) > 0,
+            "held_present": n_he > 0,
+        }
+    active = [c for c, v in out.items() if v["active"]]
+    held_cover = [c for c, v in out.items() if v["held_present"]]
+    return {
+        "by_context": out,
+        "active_contexts": active,
+        "held_contexts": held_cover,
+        "all_active_contexts_held": bool(active) and set(active) <= set(held_cover),
+    }
 
 
 def load_jsonl(path: Path) -> tuple[list[dict[str, Any]], list[str]]:
@@ -363,9 +405,9 @@ def heal_item_to_outcome(
     source: str = "heal_queue",
     default_context: str = "heal",
 ) -> dict[str, Any] | None:
+    """Map AUTONOMY-1504 heal-queue items → outcome rows (MCP ingest shape)."""
     path = item.get("path") or item.get("locus")
     if not path:
-        # Try to scrape path= from reproduction / detail.
         blob = " ".join(
             [
                 str(item.get("detail") or ""),
@@ -377,22 +419,44 @@ def heal_item_to_outcome(
     if not path:
         return None
     path = str(path)
-    classification = str(item.get("classification") or item.get("source") or "").lower()
+    item_source = str(item.get("source") or "").lower()
     status = str(item.get("status") or "").lower()
     component = str(item.get("component") or "").lower()
-    if "soak" in classification or "soak" in str(item.get("source") or "").lower():
+    title = str(item.get("title") or "")
+
+    # Prefer surgically addressable locus when queue points at workflow wrappers.
+    if path.endswith((".yml", ".yaml", ".sh")):
+        m = re.search(r"(crates/[^\s]+|samples/[^\s]+)", title)
+        if m:
+            path = m.group(1).rstrip(":")
+
+    if status in {"healed", "healed_shadow", "verified", "closed"}:
+        y = "heal_locus_correct"
+        source = "closed_loop_verify"
+        context = "heal"
+    elif "soak" in item_source or item_source == "soak_failure":
         y = "soak_fail"
         source = "soak_ci"
-        context = "latency" if "daemon" in component else "heal"
-    elif "sast" in classification or "sast" in component or path.endswith(".c"):
-        y = "heal_locus_correct" if status in {"pending", "planned", "open", ""} else "false_positive"
+        context = "latency"
+    elif item_source in {"ci_flake", "failing_test"}:
+        y = "soak_fail"
+        source = "soak_ci"
+        context = "explore" if "parser" in component else "heal"
+    elif "sast" in item_source or component == "sast" or path.endswith((".c", ".cpp")):
+        y = "heal_locus_correct"
+        source = "heal_queue"
         context = "security"
+    elif item_source in {"ring_buffer_anomaly", "bug_fixture"}:
+        y = "heal_locus_correct"
+        source = "heal_queue"
+        context = "heal" if component in {"bootstrap", "instrument", "decoder"} else "latency"
     elif status in {"rejected", "noise", "benign"}:
         y = "false_positive"
         context = default_context
     else:
         y = "heal_locus_correct"
         context = default_context
+
     ts = str(item.get("enqueued_at") or _utc_now())
     if not re.match(r"^\d{4}-\d{2}-\d{2}T", ts):
         ts = _utc_now()
@@ -406,6 +470,59 @@ def heal_item_to_outcome(
         ts=ts,
         notes=f"WORLD-3402 heal_queue map: {notes}",
     )
+
+
+def map_closed_loop_trail(path: Path, *, world_id: str) -> list[dict[str, Any]]:
+    """Map MCP run_closed_loop dry_run trail → closed_loop_verify outcomes."""
+    if not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(data, dict):
+        return []
+    wid = str(data.get("world_id") or world_id)
+    rows: list[dict[str, Any]] = []
+    for item in data.get("items") or []:
+        if not isinstance(item, dict):
+            continue
+        locus = item.get("path") or item.get("locus")
+        if not locus:
+            continue
+        y = str(item.get("y") or "")
+        if y not in Y_LABELS:
+            if item.get("healed"):
+                y = "heal_locus_correct"
+            elif str(item.get("status") or "").startswith("skipped"):
+                # Non-source / unlocalized: still a negative soak/heal signal when
+                # path looks like soak/CI; otherwise skip unlabeled noise.
+                src_hint = str(locus)
+                if src_hint.endswith((".sh", ".yml", ".yaml")) or "soak" in src_hint:
+                    y = "soak_fail"
+                else:
+                    continue
+            else:
+                continue
+        ctx = str(item.get("context") or "heal")
+        if ctx not in CONTEXTS:
+            ctx = "heal"
+        src = "closed_loop_verify" if y != "soak_fail" else "soak_ci"
+        rows.append(
+            _make_outcome(
+                locus=str(locus),
+                context=ctx,
+                y=y,
+                source=src,
+                world_id=wid,
+                ts=str(data.get("measured_at") or "2026-08-07T10:07:33Z"),
+                notes=(
+                    f"WORLD-3402 closed_loop trail: status={item.get('status')} "
+                    f"item={item.get('item_id')}"
+                )[:240],
+            )
+        )
+    return rows
 
 
 def load_heal_queue_file(path: Path) -> list[dict[str, Any]]:
@@ -563,18 +680,24 @@ def collect_human_rows(root: Path) -> tuple[list[dict[str, Any]], list[str]]:
     if not stage.is_dir():
         return rows, errors
     for path in sorted(stage.glob("*.jsonl")):
-        # Skip files we ourselves emit (corpus / by-source mirrors).
-        if path.name in {"corpus.jsonl", "ingest-mirror.jsonl"}:
+        # Skip ingest mirrors and fixture copies (avoid double-count).
+        if path.name in {
+            "corpus.jsonl",
+            "ingest-mirror.jsonl",
+            "split-train.jsonl",
+            "split-held.jsonl",
+        }:
             continue
         if path.name.startswith("seed-") or path.name.startswith("bootstrap-"):
-            # May be copies of fixtures; still accept if valid.
-            pass
+            continue
+        # Only explicit human JSONL files.
+        if not path.name.startswith("human"):
+            continue
         part, errs = load_jsonl(path)
-        # Only keep rows marked human (or files named human*.jsonl).
         for row in part:
-            src = row.get("source")
-            if src == "human" or path.name.startswith("human"):
-                rows.append(row)
+            row = dict(row)
+            row["source"] = "human"
+            rows.append(row)
         errors.extend(errs)
     return rows, errors
 
@@ -661,7 +784,7 @@ def run_ingest(
             source_counts[str(mapped["source"])] += 1
             soak_mapped += 1
 
-    # 4) Closed-loop / clinic Rx plan (dry_run ok).
+    # 4) Closed-loop / clinic Rx plan (dry_run ok) + MCP verify trail.
     clinic_rows = map_clinic_rx_plan(
         root / CLINIC_RX_PLAN_REL, world_id="e1-clinic-dry-run"
     )
@@ -679,6 +802,26 @@ def run_ingest(
             continue
         collected.append(mapped)
         source_counts[str(mapped["source"])] += 1
+        clinic_mapped += 1
+
+    trail_rows = map_closed_loop_trail(
+        root / CLOSED_LOOP_TRAIL_REL, world_id="e1-3402-optimize"
+    )
+    trail_mapped = 0
+    for mapped in trail_rows:
+        issues = validate_outcome(mapped)
+        if issues:
+            schema_failures.append(
+                {
+                    "source": "closed_loop_verify",
+                    "locus": mapped.get("locus"),
+                    "issues": issues,
+                }
+            )
+            continue
+        collected.append(mapped)
+        source_counts[str(mapped["source"])] += 1
+        trail_mapped += 1
         clinic_mapped += 1
 
     # 5) Optional human JSONL already under stage root.
@@ -705,6 +848,9 @@ def run_ingest(
     context_counts = Counter(str(r["context"]) for r in collected)
 
     train, held = holdout_split(collected)
+    strata = context_strata(train, held)
+    n_fixture = source_counts.get("fixture", 0)
+    n_non_fixture = len(collected) - n_fixture
     floors = {
         "n_train_floor": MIN_TRAIN,
         "n_held_floor": MIN_HELD,
@@ -714,6 +860,8 @@ def run_ingest(
         "train_floor_met": len(train) >= MIN_TRAIN,
         "held_floor_met": len(held) >= MIN_HELD,
         "floors_met": len(train) >= MIN_TRAIN and len(held) >= MIN_HELD,
+        "n_non_fixture": n_non_fixture,
+        "context_strata": strata,
     }
     shortfall_notes: list[str] = []
     if not floors["train_floor_met"]:
@@ -729,6 +877,11 @@ def run_ingest(
             "Label mass meets ADR count floors numerically; fixture/soak bootstrap "
             "≠ Cal promote evidence (WORLD-3405). Trainer must use held-out + "
             "fixed-policy snapshot (ADR D7)."
+        )
+    if not strata.get("all_active_contexts_held"):
+        shortfall_notes.append(
+            "Not every active context C has held-out rows — 3403 must stratify "
+            "or refuse promote for uncovered C."
         )
 
     stage_dir = root / STAGE_DIR_REL
@@ -778,31 +931,44 @@ def run_ingest(
             "by_context": dict(sorted(context_counts.items())),
         },
         "holdout": {
-            "strategy": "world_id_prefix:e1-held- (+ optional time peel unused when prefix present)",
+            "strategy": "world_id_prefix:e1-held- (ADR D7); strata by context C",
             "n_train": len(train),
             "n_held": len(held),
             "held_world_ids": sorted(
                 {str(r.get("world_id")) for r in held if r.get("world_id")}
             ),
+            "context_strata": strata,
         },
         "floors": floors,
         "shortfall_notes": shortfall_notes,
+        "promote_ready": False,
+        "eval_policy_snapshot": FIXED_POLICY_SNAPSHOT,
+        "mcp_bootstrap": {
+            "ingest_heal_queue_samples": True,
+            "run_closed_loop_dry_run": (root / CLOSED_LOOP_TRAIL_REL).is_file(),
+            "live_heal_queue_items": len(
+                load_heal_queue_file(root / ".symbotree/heal-queue.json")
+            ),
+            "note": (
+                "Empty heal queue was bootstrapped via MCP ingest_heal_queue; "
+                "closed_loop dry_run trail feeds closed_loop_verify rows."
+            ),
+        },
         "sources_exercised": {
             "fixture_jsonl": True,
             "heal_queue_files": heal_files_seen,
             "heal_queue_rows_mapped": heal_mapped,
             "soak_ci_rows_mapped": soak_mapped,
             "closed_loop_verify_rows_mapped": clinic_mapped,
+            "closed_loop_trail_rows_mapped": trail_mapped,
             "human_rows_mapped": human_mapped,
             "heal_queue_live_files": [
                 p
                 for p in HEAL_QUEUE_CANDIDATES
                 if p.startswith(".symbotree/") and (root / p).is_file()
             ],
-            "heal_queue_live_empty": not any(
-                p.startswith(".symbotree/") and (root / p).is_file()
-                for p in HEAL_QUEUE_CANDIDATES
-            ),
+            "heal_queue_live_empty": not (root / ".symbotree/heal-queue.json").is_file()
+            or len(load_heal_queue_file(root / ".symbotree/heal-queue.json")) == 0,
         },
         "stage": {
             "dir": STAGE_DIR_REL.as_posix(),

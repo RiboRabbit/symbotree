@@ -38,6 +38,22 @@ def test_approximate_features_dim_and_security_prior():
     assert feats[7] == 1.0  # mask_secret
 
 
+def test_approximate_features_matches_mcp_heal_priors():
+    # MCP quest: ontology.rs path_priors.heal=0.0 (daemon hot_path, not heal surface)
+    feats = approximate_features(
+        "crates/symbotree-daemon/src/ontology.rs",
+        continent="symbotree-daemon",
+    )
+    assert feats[3] == 0.0  # path_heal
+    assert feats[4] == 0.55  # daemon hot_path soft
+    # decoder continent soft-heal prior 0.6
+    dec = approximate_features(
+        "crates/symbotree-decoder/src/lib.rs",
+        continent="symbotree-decoder",
+    )
+    assert dec[3] == 0.6
+
+
 def test_validate_outcome_accepts_seed_row():
     root = _root()
     seed = root / "docs/project-files/14-world/fixtures/sigma-outcomes/seed-charter.jsonl"
@@ -95,6 +111,26 @@ def test_holdout_split_by_world_id_prefix():
     assert len(held) == 1 and held[0]["locus"] == "b"
 
 
+def test_heal_item_healed_shadow_maps_closed_loop():
+    from symbotree_orchestrator.sigma_outcome_ingest import heal_item_to_outcome
+
+    row = heal_item_to_outcome(
+        {
+            "path": "samples/heal-queue/known_bug.rs",
+            "source": "bug_fixture",
+            "component": "bootstrap",
+            "status": "healed_shadow",
+            "title": "known bug fixture",
+            "enqueued_at": "2026-08-07T10:07:33Z",
+        },
+        world_id="e1-heal-queue-live",
+    )
+    assert row is not None
+    assert row["y"] == "heal_locus_correct"
+    assert row["source"] == "closed_loop_verify"
+    assert row["context"] == "heal"
+
+
 def test_run_ingest_green_and_floors():
     root = _root()
     # Stage/report under real root so fixtures resolve; assert report fields.
@@ -107,10 +143,16 @@ def test_run_ingest_green_and_floors():
     assert report["floors"]["floors_met"] is True
     assert report["runtime"]["weight_source"] == "fixed"
     assert report["runtime"]["sigma_weights_load_path_present"] is False
+    assert report["promote_ready"] is False
+    assert report["eval_policy_snapshot"]["weight_source"] == "fixed"
+    assert report["eval_policy_snapshot"]["beta"] == 0.35
     assert report["edge"]["AUTONOMY_EDGE_TOOLS_byte_stable"] is True
     assert report["edge"]["pack_context_on_edge"] is False
     assert report["edge"]["mcp_tools_new"] == 0
     assert "fs_identity" in report
+    assert report["mcp_bootstrap"]["live_heal_queue_items"] >= 0
+    strata = report["holdout"]["context_strata"]
+    assert "by_context" in strata
     corpus = root / ".symbotree/sigma-outcomes/corpus.jsonl"
     assert corpus.is_file()
     evidence = root / "docs/project-files/14-world/WORLD-3402-ingest-report.json"
