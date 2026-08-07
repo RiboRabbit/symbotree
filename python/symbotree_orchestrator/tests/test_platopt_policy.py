@@ -12,7 +12,9 @@ from symbotree_orchestrator.platopt_policy import (
     assert_apply_in_policy,
     check_policy_artifact,
     evaluate_apply,
+    extract_fs_identity_from_mcp_reply,
     load_platopt_policy,
+    record_fs_identity_evidence,
     run_closed_loop_preflight,
 )
 
@@ -64,9 +66,11 @@ def test_in_policy_apply_allowed():
         components=["parser"],
         classification="bug_fix",
         force_push_main=False,
+        fs_identity="local",
     )
     assert result["allowed"] is True, result
     assert result["reasons"] == []
+    assert result["fs_identity"] == "local"
 
 
 def test_refuse_over_file_cap():
@@ -79,6 +83,7 @@ def test_refuse_over_file_cap():
         intents=["i1"],
         components=["parser"],
         classification="bug_fix",
+        fs_identity="local",
     )
     assert result["allowed"] is False
     assert any(r.startswith("max_files_per_apply:") for r in result["reasons"])
@@ -93,6 +98,7 @@ def test_refuse_over_intent_cap():
         intents=[f"intent-{i}" for i in range(max_intents + 1)],
         components=["engine"],
         classification="performance_optimize",
+        fs_identity="local",
     )
     assert result["allowed"] is False
     assert any(r.startswith("max_intents_per_apply:") for r in result["reasons"])
@@ -106,6 +112,7 @@ def test_refuse_denied_component():
         intents=["i1"],
         components=["not-a-first-party-crate"],
         classification="bug_fix",
+        fs_identity="local",
     )
     assert result["allowed"] is False
     assert "denied_component:not-a-first-party-crate" in result["reasons"]
@@ -120,6 +127,7 @@ def test_refuse_edge_widen_and_allow_tools_all():
         components=["daemon"],
         classification="bug_fix",
         public_edge_widen=True,
+        fs_identity="local",
     )
     assert widen["allowed"] is False
     assert "hard_deny:public_edge_widen" in widen["reasons"]
@@ -131,6 +139,7 @@ def test_refuse_edge_widen_and_allow_tools_all():
         components=["daemon"],
         classification="bug_fix",
         allow_tools_all_on_public_edge=True,
+        fs_identity="local",
     )
     assert allow_all["allowed"] is False
     assert "hard_deny:allow_tools_all_on_public_edge" in allow_all["reasons"]
@@ -145,6 +154,7 @@ def test_refuse_force_push_and_stream_reopen():
         components=["bootstrap"],
         classification="bug_fix",
         force_push_main=True,
+        fs_identity="local",
     )
     assert force["allowed"] is False
     assert "hard_deny:force_push_main" in force["reasons"]
@@ -156,6 +166,7 @@ def test_refuse_force_push_and_stream_reopen():
         components=["stream"],
         classification="performance_optimize",
         reopen_stream_302=True,
+        fs_identity="local",
     )
     assert stream["allowed"] is False
     assert "hard_deny:stream_302_reopen" in stream["reasons"]
@@ -167,6 +178,7 @@ def test_refuse_force_push_and_stream_reopen():
         components=["stream"],
         classification="bug_fix",
         pack_context_schema_reopen=True,
+        fs_identity="local",
     )
     assert schema["allowed"] is False
     assert "hard_deny:pack_context_schema_reopen" in schema["reasons"]
@@ -180,6 +192,7 @@ def test_refuse_path_deny_allowlist_and_rank():
         intents=["i1"],
         components=["daemon"],
         classification="bug_fix",
+        fs_identity="local",
     )
     assert allowlist["allowed"] is False
     assert any(r.startswith("path_deny_prefix:") for r in allowlist["reasons"])
@@ -190,6 +203,7 @@ def test_refuse_path_deny_allowlist_and_rank():
         intents=["i1"],
         components=["stream"],
         classification="performance_optimize",
+        fs_identity="local",
     )
     assert rank["allowed"] is False
 
@@ -202,6 +216,7 @@ def test_refuse_architectural_debt_apply_and_l5():
         intents=["i1"],
         components=["core"],
         classification="architectural_debt",
+        fs_identity="local",
     )
     assert debt["allowed"] is False
     assert "classification_not_applyable:architectural_debt" in debt["reasons"]
@@ -213,6 +228,7 @@ def test_refuse_architectural_debt_apply_and_l5():
         components=["core"],
         classification="bug_fix",
         l5_auto_merge=True,
+        fs_identity="local",
     )
     assert l5["allowed"] is False
     assert "hard_deny:l5_unattended_merge" in l5["reasons"]
@@ -228,6 +244,7 @@ def test_assert_apply_raises_on_refuse():
             components=["parser"],
             classification="bug_fix",
             force_push_main=True,
+            fs_identity="local",
         )
 
 
@@ -238,8 +255,109 @@ def test_run_closed_loop_preflight_ok():
         intents=["i1"],
         components=["instrument"],
         classification="bug_fix",
+        fs_identity="local",
     )
     assert result["allowed"] is True, result
+
+
+def test_cloud_1610_refuse_plane_split_and_missing():
+    """CLOUD-1610: refuse apply when identity is plane_split or missing."""
+    policy = load_platopt_policy(_root())
+    split = evaluate_apply(
+        policy,
+        files=["crates/symbotree-parser/src/lib.rs"],
+        intents=["i1"],
+        components=["parser"],
+        classification="bug_fix",
+        fs_identity="plane_split",
+    )
+    assert split["allowed"] is False
+    assert "hard_deny:fs_identity_plane_split_apply" in split["reasons"]
+
+    missing = evaluate_apply(
+        policy,
+        files=["crates/symbotree-parser/src/lib.rs"],
+        intents=["i1"],
+        components=["parser"],
+        classification="bug_fix",
+    )
+    assert missing["allowed"] is False
+    assert "hard_deny:fs_identity_missing_apply" in missing["reasons"]
+
+    session_ok = evaluate_apply(
+        policy,
+        files=["crates/symbotree-parser/src/lib.rs"],
+        intents=["i1"],
+        components=["parser"],
+        classification="bug_fix",
+        fs_identity="session",
+    )
+    assert session_ok["allowed"] is True, session_ok
+
+    # Remote plane + committed fixtures may opt out of local-bytes requirement.
+    remote_ok = evaluate_apply(
+        policy,
+        files=["crates/symbotree-parser/src/lib.rs"],
+        intents=["i1"],
+        components=["parser"],
+        classification="bug_fix",
+        fs_identity="plane_split",
+        requires_local_or_session_bytes=False,
+    )
+    assert remote_ok["allowed"] is True, remote_ok
+
+
+def test_cloud_1610_mcp_reply_and_evidence_recording():
+    policy = load_platopt_policy(_root())
+    reply = {
+        "ok": True,
+        "fs_identity": "local",
+        "plane_root_redacted": "…/workspace",
+        "agent_workspace_redacted": "…/workspace",
+        "fs_identity_detection": "env_override",
+    }
+    extracted = extract_fs_identity_from_mcp_reply(reply)
+    assert extracted["fs_identity"] == "local"
+    assert extracted["plane_root_redacted"] == "…/workspace"
+
+    via_reply = evaluate_apply(
+        policy,
+        files=["crates/symbotree-parser/src/lib.rs"],
+        intents=["i1"],
+        components=["parser"],
+        classification="bug_fix",
+        mcp_reply=reply,
+    )
+    assert via_reply["allowed"] is True, via_reply
+    assert via_reply["fs_identity"] == "local"
+
+    evidence = record_fs_identity_evidence({"ticket": "CLOUD-1610"}, mcp_reply=reply)
+    assert evidence["fs_identity"]["fs_identity"] == "local"
+    assert evidence["fs_identity"]["missing"] is False
+    assert evidence["plane_root_redacted"] == "…/workspace"
+
+    split_reply = {"ok": True, "fs_identity": "plane_split", "plane_root_redacted": "…/plane/root"}
+    split_ev = record_fs_identity_evidence({}, mcp_reply=split_reply)
+    assert split_ev["fs_identity"]["fs_identity"] == "plane_split"
+    preflight = run_closed_loop_preflight(
+        _root(),
+        files=["crates/symbotree-parser/src/lib.rs"],
+        intents=["i1"],
+        components=["parser"],
+        classification="bug_fix",
+        mcp_reply=split_reply,
+    )
+    assert preflight["allowed"] is False
+    assert "hard_deny:fs_identity_plane_split_apply" in preflight["reasons"]
+
+
+def test_policy_artifact_includes_fs_identity_gate():
+    check = check_policy_artifact(_root())
+    assert check["ok"] is True, check
+    assert check["fs_identity"]["ok"] is True
+    assert "local" in check["fs_identity"]["allowed_for_local_bytes_apply"]
+    assert "fs_identity_plane_split_apply" in check["hard_denies"]
+    assert "fs_identity_missing_apply" in check["hard_denies"]
 
 
 def test_catalog_phase25_closed_after_3206():

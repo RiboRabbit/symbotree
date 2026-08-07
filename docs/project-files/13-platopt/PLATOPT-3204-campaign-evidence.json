@@ -3,6 +3,15 @@
   "timestamp": "2026-08-06T14:55:00Z",
   "plane_preset": "all",
   "plane_note": "Cursor MCP server symbotree-private-plane ready with closed-loop + optional surgery tools (preset effectively all). Public Cloud Run autonomy-edge untouched. Plane FS root distinct from agent workspace (queues/sandbox under plane .symbotree/; agent captures redacted evidence snapshots).",
+  "fs_identity": {
+    "fs_identity": "plane_split",
+    "missing": false,
+    "plane_root_redacted": "…/plane/checkout",
+    "fs_identity_detection": "historical_pre_CLOUD-1610",
+    "source": "explicit",
+    "note": "CLOUD-1610 retrofit: 3204 campaign ran on remote plane with committed fixtures (requires_local_or_session_bytes=false). Future agent-byte applies must stamp local|session or refuse."
+  },
+  "plane_root_redacted": "…/plane/checkout",
   "schema_ref": "symbotree-stream-schema-v1",
   "campaign_targets": [
     {

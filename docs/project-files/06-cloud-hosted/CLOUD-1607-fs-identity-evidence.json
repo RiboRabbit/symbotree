@@ -25,8 +25,8 @@
     "CLOUD-1607": "implemented",
     "CLOUD-1608": "implemented",
     "CLOUD-1609": "pending",
-    "CLOUD-1610": "pending",
-    "next_open_28": "CLOUD-1610",
+    "CLOUD-1610": "implemented",
+    "next_open_28": "CLOUD-1609",
     "phase_27_closed": true
   },
   "mcp_tools_used": [

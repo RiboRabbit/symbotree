@@ -54,9 +54,10 @@ Locate order after install:
 
 ## 5. Out of scope
 
-- CLOUD-1609 session FS-RPC  
-- CLOUD-1610 PLATOPT refuse-on-split (recommended **next**; policy pays off once identity is stamped)  
+- CLOUD-1609 session FS-RPC (**next** after 1610)  
 - E1 / E5 weight learning / attending clinic  
+
+CLOUD-1610 PLATOPT refuse-on-split is **implemented** (policy pays off once identity is stamped).
 
 ## 6. Evidence
 

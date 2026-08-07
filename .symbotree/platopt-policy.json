@@ -48,8 +48,19 @@
     "stream_302_reopen",
     "pack_context_schema_reopen",
     "cinf_ciops_reopen",
-    "l5_unattended_merge"
+    "l5_unattended_merge",
+    "fs_identity_plane_split_apply",
+    "fs_identity_missing_apply"
   ],
+  "fs_identity": {
+    "ticket": "CLOUD-1610",
+    "wire_values": ["local", "plane_split", "session"],
+    "allowed_for_local_bytes_apply": ["local", "session"],
+    "refuse_identities": ["plane_split"],
+    "missing_is_refuse": true,
+    "default_requires_local_or_session_bytes": true,
+    "notes": "Refuse apply / closed-loop promote when the campaign needs agent-local or session bytes and MCP fs_identity is plane_split or missing. Remote plane + committed fixtures may set requires_local_or_session_bytes=false."
+  },
   "path_deny_prefixes": [
     "crates/symbotree-daemon/src/allowlist.rs",
     "crates/symbotree-stream/src/rank.rs",
@@ -68,7 +79,8 @@
       "Prefer run_closed_loop over raw execute_ast_surgery; surgery only under private-plane `all` with single-hash scope still inside caps.",
       "Always assert main_untouched=true and force_push_main=false via list_promote_status.",
       "Public Cloud Run stays autonomy-edge — never widen AUTONOMY_EDGE_TOOLS or set SYMBOTREE_ALLOW_TOOLS=all on a public endpoint.",
-      "L5 unattended merge to main is out of scope for PLATOPT-3200; leave to OVERSEER + org RBAC."
+      "L5 unattended merge to main is out of scope for PLATOPT-3200; leave to OVERSEER + org RBAC.",
+      "CLOUD-1610: pass fs_identity from MCP replies into evaluate_apply / run_closed_loop_preflight; refuse plane_split or missing when the campaign needs local/session bytes. Record fs_identity + plane_root_redacted in campaign/heal evidence."
     ],
     "gate_evidence_promote": [
       "Promote evidence must remain sandbox/shadow; compliance-hook only — no main mutation."
