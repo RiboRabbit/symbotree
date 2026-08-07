@@ -55,8 +55,15 @@ impl ProbeManager {
     }
 
     /// Construct with an explicit ring (tests / custom capacities).
+    ///
+    /// Installs `ring` as the process-wide telemetry sink when possible. If a
+    /// sink is already installed, adopts [`ensure_global_telemetry_sink`] so
+    /// emit (`try_emit_telemetry`) and MCP drain/list never diverge (N3).
     pub fn with_ring(ring: SharedRingBuffer) -> Self {
-        let _ = symbotree_core::install_telemetry_sink(ring.clone());
+        let ring = match symbotree_core::install_telemetry_sink(ring.clone()) {
+            Ok(()) => ring,
+            Err(_) => ensure_global_telemetry_sink(),
+        };
         let engine = UserspaceBpftimeEngine::new().with_forced_userspace();
         Self {
             engine: Arc::new(engine),

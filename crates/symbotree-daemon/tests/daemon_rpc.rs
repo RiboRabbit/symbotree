@@ -394,11 +394,10 @@ fn drain_probe_telemetry_via_mcp() {
     let listed_content = structured_content(&listed);
     assert_eq!(listed_content["ok"], true, "listed={listed}");
     assert_eq!(listed_content["lock_free"], true);
+    let pending = listed_content["stats"]["pending"].as_u64().unwrap_or(0);
     assert!(
-        listed_content["stats"]["pending"].as_u64().unwrap_or(0)
-            + listed_content["stats"]["emitted"].as_u64().unwrap_or(0)
-            >= 1,
-        "expected ring activity after staleness: {listed_content}"
+        pending >= 1,
+        "expected pending≥1 after staleness before drain: {listed_content}"
     );
 
     let mut stream = UnixStream::connect(&daemon.socket).unwrap();
@@ -406,17 +405,23 @@ fn drain_probe_telemetry_via_mcp() {
         &mut stream,
         &daemon.token,
         42,
-        "drain_probe_telemetry",
-        json!({}),
+        "tools/call",
+        json!({
+            "name": "drain_probe_telemetry",
+            "arguments": {}
+        }),
     );
-    assert_eq!(drained["result"]["ok"], true, "drained={drained}");
-    assert_eq!(drained["result"]["tool"], "drain_probe_telemetry");
-    assert_eq!(drained["result"]["lock_free"], true);
+    let drain = structured_content(&drained);
+    assert_eq!(drain["ok"], true, "drained={drained}");
+    assert_eq!(drain["tool"], "drain_probe_telemetry");
+    assert_eq!(drain["lock_free"], true);
+    let drained_n = drain["drained"].as_u64().unwrap_or(0);
     assert!(
-        drained["result"]["drained"].as_u64().unwrap_or(0) >= 1,
-        "expected drained H_node / staleness events: {drained}"
+        drained_n >= 1 && drained_n >= pending,
+        "drain_probe_telemetry must return the events list claimed pending \
+         (pending={pending}, drained={drained_n}): {drain}"
     );
-    let events = drained["result"]["events"].as_array().expect("events");
+    let events = drain["events"].as_array().expect("events");
     let hit = events.iter().any(|e| {
         matches!(
             e.get("kind").and_then(|v| v.as_str()),
@@ -425,7 +430,27 @@ fn drain_probe_telemetry_via_mcp() {
     });
     assert!(
         hit,
-        "expected staleness_orphan or h_node_failure in drain: {drained}"
+        "expected staleness_orphan or h_node_failure in drain: {drain}"
+    );
+
+    // Second drain must be empty (shared queue emptied).
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let drained2 = rpc_call(
+        &mut stream,
+        &daemon.token,
+        43,
+        "tools/call",
+        json!({
+            "name": "drain_probe_telemetry",
+            "arguments": {}
+        }),
+    );
+    let drain2 = structured_content(&drained2);
+    assert_eq!(drain2["drained"].as_u64().unwrap_or(1), 0, "drain2={drain2}");
+    assert_eq!(
+        drain2["stats_after"]["pending"].as_u64().unwrap_or(1),
+        0,
+        "drain2={drain2}"
     );
 }
 
@@ -565,9 +590,11 @@ fn execute_ast_surgery_via_mcp() {
     let daemon = spawn_daemon();
     let root = workspace_root();
     let fixture = root.join("samples/intent/raw_sql.c");
+    let original = std::fs::read_to_string(&fixture).unwrap();
     let cache_dir = TempDir::new().unwrap();
     let cache = cache_dir.path().join("cache.db");
 
+    // Default MCP dry_run=true: inspection only; fixture bytes unchanged.
     let mut stream = UnixStream::connect(&daemon.socket).unwrap();
     let response = rpc_call(
         &mut stream,
@@ -589,8 +616,60 @@ fn execute_ast_surgery_via_mcp() {
     assert_eq!(content["ok"], true, "response={response}");
     assert_eq!(content["tool"], "execute_ast_surgery");
     assert_eq!(content["llm_syntax_bypassed"], true);
+    assert_eq!(content["dry_run"], true, "content={content}");
+    assert_eq!(content["persisted"], false, "content={content}");
+    assert_eq!(content["applied"].as_u64().unwrap_or(1), 0, "content={content}");
+    assert!(content["planned"].as_u64().unwrap_or(0) >= 1, "content={content}");
     assert!(content["reparsed_ok"].as_bool().unwrap_or(false));
     assert!(content["replaced"].as_u64().unwrap_or(0) >= 1);
+    assert!(
+        content["modified_source"].as_str().unwrap_or("").len() > 10,
+        "content={content}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&fixture).unwrap(),
+        original,
+        "dry_run must leave fixture bytes unchanged"
+    );
+
+    // Explicit apply on a temp copy: durable re-read must match modified_source.
+    let tmp = TempDir::new().unwrap();
+    let apply_path = tmp.path().join("raw_sql_apply.c");
+    std::fs::write(&apply_path, &original).unwrap();
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let applied = rpc_call(
+        &mut stream,
+        &daemon.token,
+        33,
+        "tools/call",
+        json!({
+            "name": "execute_ast_surgery",
+            "arguments": {
+                "path": apply_path.to_str().unwrap(),
+                "target_name": "RawSQLExecution",
+                "replacement_kind": "parameterized_query",
+                "compile": true,
+                "apply": true,
+                "cache": cache.to_str().unwrap(),
+            }
+        }),
+    );
+    let apply_content = structured_content(&applied);
+    assert_eq!(apply_content["ok"], true, "applied={applied}");
+    assert_eq!(apply_content["dry_run"], false, "applied={apply_content}");
+    if apply_content["persisted"] == true {
+        assert!(apply_content["applied"].as_u64().unwrap_or(0) >= 1);
+        let on_disk = std::fs::read_to_string(&apply_path).unwrap();
+        assert_eq!(
+            on_disk,
+            apply_content["modified_source"].as_str().unwrap(),
+            "persisted apply must match modified_source on re-read"
+        );
+    } else {
+        // Honest failure / deferred path is acceptable — never applied≥1.
+        assert_eq!(apply_content["applied"].as_u64().unwrap_or(1), 0);
+        assert!(apply_content.get("persist_reason").is_some());
+    }
 }
 
 #[test]

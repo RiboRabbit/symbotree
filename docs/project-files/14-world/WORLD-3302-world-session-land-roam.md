@@ -72,6 +72,17 @@ Forbidden mutators unused.
 
 Travel A* (3303), ontology/σ (3304), diff merkle ratchet (3305), clinic (3306).
 
-## 7. Status
+## 8. Operator guidance — schema prefix vs `world_id` (residual N5)
 
-**WORLD-3302 done** → **next** WORLD-3303 (hierarchical travel + corridor probe).
+**Choice A (current WORLD semantics, preferred):** `world_id` aliases
+`session_id` for both atlas/horizon/`H(S)` scoping **and** the once-per-session
+STREAM-304 schema prefix claim (`claim_schema_prefix`).
+
+Operators who land under a fresh `world_id` will re-bill the ~1.9k-token schema
+prefix even if they already paid it under a different world in the same MCP
+connection. To avoid re-bill: **reuse the same `world_id` / `session_id`** across
+land → roam → travel → quest → evolve for one agent task.
+
+Option B (optional `session_id` owning schema independently of `world_id`) is
+deferred — not required while A remains honest and documented. No STREAM-304
+schema text edits.

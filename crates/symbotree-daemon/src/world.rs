@@ -1405,6 +1405,77 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
     });
     dest_hubs.truncate(TRAVEL_DEST_HUB_CAP);
 
+    // If land hubs for the dest continent were evicted / absent, seed ≥1 hub
+    // from continent_hub_candidates (same pattern as probe corridor seed; N1).
+    if dest_hubs.is_empty() {
+        let root = state.workspace_root.clone();
+        let threshold = req.threshold.unwrap_or(90.0).clamp(0.0, 100.0);
+        let tokenizer = ApproxCl100kTokenizer;
+        let dir = root.join("crates").join(&to);
+        if dir.is_dir() {
+            drop(registry);
+            let mut cache = open_cache(req.cache.as_deref())?;
+            for (continent, path) in continent_hub_candidates(&to, &dir) {
+                let Ok((stream_tokens, body)) =
+                    pack_hub(&mut cache, &path, threshold, &tokenizer)
+                else {
+                    continue;
+                };
+                let path_str = path
+                    .strip_prefix(&root)
+                    .unwrap_or(path.as_path())
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let masked = is_masked_signal(&path_str, &body);
+                let onto = score_locus(&path_str, &continent, stream_tokens, masked, ctx);
+                dest_hubs.push(HorizonLocus {
+                    path: path_str,
+                    continent,
+                    stream_tokens,
+                    body,
+                    value: (stream_tokens as f64) * sigma_bias(onto.score),
+                });
+                break; // never full dest dump; TRAVEL_DEST_HUB_CAP is 1
+            }
+            let mut registry = world_registry().lock().unwrap_or_else(|p| p.into_inner());
+            let state = registry.get_mut(&world_id).ok_or_else(|| {
+                PlatformError::msg(format!(
+                    "pack_context travel lost world_id `{world_id}` during dest hub seed"
+                ))
+            })?;
+            state.active_context = ctx;
+            // Fall through with re-acquired state for horizon bookkeeping.
+            for hub in &dest_hubs {
+                if let Some(existing) = state.horizon.iter_mut().find(|h| h.path == hub.path) {
+                    existing.value = existing.value.max(hub.value) + 50.0;
+                } else {
+                    state.horizon.push(hub.clone());
+                }
+            }
+            let world_id_owned = state.world_id.clone();
+            let horizon = state.horizon.clone();
+            drop(registry);
+            return finish_travel_payload(
+                req,
+                world_id_owned,
+                budget,
+                reply_cap,
+                travel_cap,
+                ctx,
+                policy,
+                from,
+                to,
+                path,
+                path_cost,
+                dest_stream,
+                sigma_of,
+                state_root,
+                dest_hubs,
+                horizon,
+            );
+        }
+    }
+
     // Record dest hubs into horizon with travel attention mass (for H(S) evolve later).
     for hub in &dest_hubs {
         if let Some(existing) = state.horizon.iter_mut().find(|h| h.path == hub.path) {
@@ -1415,6 +1486,45 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
     let horizon = state.horizon.clone();
     drop(registry);
 
+    finish_travel_payload(
+        req,
+        world_id_owned,
+        budget,
+        reply_cap,
+        travel_cap,
+        ctx,
+        policy,
+        from,
+        to,
+        path,
+        path_cost,
+        dest_stream,
+        sigma_of,
+        state_root,
+        dest_hubs,
+        horizon,
+    )
+}
+
+fn finish_travel_payload(
+    _req: &PackContextRequest,
+    world_id_owned: String,
+    budget: usize,
+    reply_cap: usize,
+    travel_cap: usize,
+    ctx: QuestContext,
+    policy: TravelPolicy,
+    from: String,
+    to: String,
+    path: Vec<String>,
+    path_cost: f64,
+    dest_stream: usize,
+    sigma_of: HashMap<String, f64>,
+    state_root: PathBuf,
+    dest_hubs: Vec<HorizonLocus>,
+    horizon: Vec<HorizonLocus>,
+) -> Result<Value, PlatformError> {
+    let world_id = world_id_owned.clone();
     let waypoints_compact: Vec<Value> = path
         .iter()
         .enumerate()
@@ -1445,18 +1555,14 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
         .collect();
 
     let build = |hubs: &[HorizonLocus], h_s: &str| {
-        // Compact dest hub rows for Travel* mass (path + tokens only).
-        let hubs_compact: Vec<Value> = hubs
+        // Ultra-compact dest stubs for Travel* mass only (continent id) so a
+        // required ≥1 hub cannot bust TRAVEL_TOKEN_FLOOR. Reply hub_json keeps
+        // path + tokens + ontology honesty (WORLD-3304).
+        let hubs_mass: Vec<Value> = hubs
             .iter()
             .map(|h| {
-                let rel = Path::new(&h.path)
-                    .strip_prefix(&state_root)
-                    .map(|p| p.to_string_lossy().into_owned())
-                    .unwrap_or_else(|_| h.path.clone());
                 json!({
-                    "path": rel,
                     "continent": h.continent,
-                    "stream_tokens": h.stream_tokens,
                 })
             })
             .collect();
@@ -1490,7 +1596,7 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
             "to": to,
             "waypoints": waypoints_compact,
             "path_cost": (path_cost * 1000.0).round() / 1000.0,
-            "dest_hubs": hubs_compact,
+            "dest_hubs": hubs_mass,
             "dest_continent_stream": dest_stream,
             "hops": path.len().saturating_sub(1),
         });
@@ -1537,11 +1643,13 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
     };
 
     // Evict dest hubs first if Travel* exceeds travel_cap (eviction ≻ clamp).
+    // Keep ≥1 hub when the dest continent exists so travel never returns an
+    // empty dest_hubs after a successful path (cloud residual N1).
     let mut hubs = dest_hubs;
     let h_s_now = merkle_horizon(&horizon);
     let mut payload = build(&hubs, &h_s_now);
     while payload["Travel_tokens"].as_u64().unwrap_or(0) as usize > travel_cap.min(reply_cap)
-        && !hubs.is_empty()
+        && hubs.len() > 1
     {
         hubs.pop();
         payload = build(&hubs, &h_s_now);
@@ -1557,9 +1665,10 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
         state.h_s = h_s.clone();
     }
     payload = build(&hubs, &h_s);
-    // Happy-path reply must stay under B (schema headroom already reserved by caller clamp).
-    if estimate_payload_tokens(&payload) > reply_cap && !hubs.is_empty() {
-        hubs.clear();
+    // Prefer dropping optional ontology overlay mass by clearing *extra* hubs
+    // only; never wipe the last dest hub when the dest crate exists.
+    if estimate_payload_tokens(&payload) > reply_cap && hubs.len() > 1 {
+        hubs.truncate(1);
         payload = build(&hubs, &h_s);
     }
     Ok(payload)
@@ -1772,7 +1881,14 @@ pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformErr
     let world_id = resolve_world_id(req);
     let ctx = resolve_quest_context_required(req)?;
     let budget = effective_budget(req);
-    let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
+    let min_quest_budget = SCHEMA_HEADROOM_TOKENS + MIN_LAND_BODY_TOKENS;
+    if budget < min_quest_budget {
+        return Err(PlatformError::msg(format!(
+            "pack_context quest needs budget_tokens >= {min_quest_budget} \
+             (schema headroom {SCHEMA_HEADROOM_TOKENS} + body {MIN_LAND_BODY_TOKENS}); got {budget}"
+        )));
+    }
+    let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(MIN_LAND_BODY_TOKENS);
 
     let mut registry = world_registry().lock().unwrap_or_else(|p| p.into_inner());
     let state = registry.get_mut(&world_id).ok_or_else(|| {
@@ -2255,6 +2371,56 @@ mod tests {
         assert!(
             msg.contains("budget_tokens") && msg.contains("3400"),
             "unexpected err: {msg}"
+        );
+    }
+
+    #[test]
+    fn quest_rejects_budget_below_schema_headroom_like_land() {
+        use crate::platform::pack_context;
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-quest-low.db");
+        let world_id = format!("test-quest-low-{}", std::process::id());
+        let _land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let mut quest = land_request(&world_id, &cache);
+        quest.mode = "quest".into();
+        quest.quest = Some("explore".into());
+        quest.budget_tokens = Some(1200);
+        let err = pack_context(quest.clone()).expect_err("low quest budget");
+        let msg = err.to_string();
+        assert!(
+            msg.contains("budget_tokens") && msg.contains("3400"),
+            "unexpected quest err: {msg}"
+        );
+        quest.budget_tokens = Some(4000);
+        let ok = pack_context(quest).expect("quest 4000");
+        assert_eq!(ok["mode"], "quest");
+        let loci = ok["loci"].as_array().unwrap();
+        assert!(!loci.is_empty(), "quest budget 4000 must yield loci: {ok}");
+    }
+
+    #[test]
+    fn travel_dest_hubs_non_empty_when_dest_crate_exists() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-travel-hubs.db");
+        let world_id = format!("test-travel-hubs-{}", std::process::id());
+        let _land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let reply = pack_context_travel(&travel_request(
+            &world_id,
+            &cache,
+            "symbotree-sast",
+            "symbotree-daemon",
+            "fast",
+        ))
+        .expect("travel");
+        assert_eq!(reply["mode"], "travel");
+        let hubs = reply["dest_hubs"].as_array().expect("dest_hubs");
+        assert!(
+            !hubs.is_empty(),
+            "travel dest_hubs must be non-empty when dest crate exists: {reply}"
+        );
+        assert!(
+            hubs.len() <= TRAVEL_DEST_HUB_CAP,
+            "never dump full dest: {reply}"
         );
     }
 

@@ -49,7 +49,9 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 NodeHash targets via SMT-approved SurgeryIntent payloads. Maps \
                 to `symbotree patch --intent`. Admission stays behind \
                 ENGINE-402/403 when smt_gate is true; Stage 4 Deny triggers \
-                O(1) rollback."
+                O(1) rollback. MCP default dry_run=true returns modified_source \
+                without durable write; pass apply=true to persist. `applied` \
+                never claims durable success when bytes were not written."
                 .into(),
             input_schema: json!({
                 "type": "object",
@@ -81,6 +83,18 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "compile": {
                         "type": "boolean",
                         "description": "Verify rewritten source with gcc/javac",
+                        "default": false
+                    },
+                    "dry_run": {
+                        "type": "boolean",
+                        "description": "MCP default true: compute intents/fidelity/modified_source \
+                            without writing durable bytes or claiming applied≥1",
+                        "default": true
+                    },
+                    "apply": {
+                        "type": "boolean",
+                        "description": "When true, attempt a durable/session write (forces dry_run=false). \
+                            applied only counts when bytes persist or enter session pending honestly",
                         "default": false
                     },
                     "cache": {
