@@ -1,0 +1,64 @@
+{
+  "ticket": "WORLD-3401",
+  "epic": "WORLD-3400",
+  "phase": 29,
+  "status": "chartered",
+  "adr_status": "Accepted",
+  "runtime_weights": "off_default_fixed_wC",
+  "online_calibration": false,
+  "product_ask": {
+    "charter": true,
+    "implement_e1_open_phase_29": false,
+    "note": "This land charters and stages only; 3402-3405 remain parked until explicit Implement E1 ask."
+  },
+  "frozen": {
+    "feature_dim": 10,
+    "sigma": "tanh(w^T s)",
+    "beta": 0.35,
+    "cal_primary": "log_loss_signed_helpfulness",
+    "cal_secondary": "pairwise_quest_accuracy",
+    "min_train_labels": 32,
+    "min_held_labels": 16,
+    "weight_resolution": [
+      "env_or_file_override",
+      "calibrated_artifact_if_gated",
+      "fixed_3304_constants"
+    ],
+    "honesty_fields": ["weight_source", "cal_metrics"]
+  },
+  "artifacts": [
+    "docs/project-files/14-world/WORLD-3400-e1-calibrated-intuition.md",
+    "docs/project-files/14-world/WORLD-3401-e1-calibration-adr.md",
+    "docs/project-files/14-world/WORLD-3400-agent-prompt-pack.md",
+    "docs/project-files/14-world/fixtures/sigma-outcomes/outcome.schema.json",
+    "docs/project-files/14-world/fixtures/sigma-outcomes/seed-charter.jsonl",
+    ".symbotree/sigma-outcomes/README.md"
+  ],
+  "seed_corpus": {
+    "path": "docs/project-files/14-world/fixtures/sigma-outcomes/seed-charter.jsonl",
+    "rows": 8,
+    "sources": ["fixture", "closed_loop_verify", "human"],
+    "note": "Bootstrap only; below min_train/held floors — not a Cal promote claim."
+  },
+  "catalog": {
+    "WORLD-3401": "implemented",
+    "WORLD-3402": "parked",
+    "WORLD-3403": "parked",
+    "WORLD-3404": "parked",
+    "WORLD-3405": "parked",
+    "next_open_29": null
+  },
+  "out_of_scope": [
+    "offline_trainer",
+    "daemon_weight_load",
+    "E5_attending_clinic",
+    "edge_pack_context",
+    "L5_merge",
+    "STREAM-302_rewrite"
+  ],
+  "baseline_citations": {
+    "WORLD-3304": "docs/project-files/14-world/WORLD-3304-kpi-evidence.json",
+    "WORLD-3306": "docs/project-files/14-world/WORLD-3306-gate-evidence.json",
+    "ontology": "crates/symbotree-daemon/src/ontology.rs"
+  }
+}

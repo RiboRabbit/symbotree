@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://symbotree.local/schemas/sigma-outcome-v1.json",
+  "title": "Symbotree sigma outcome v1",
+  "description": "WORLD-3401 outcome contract for E1 Cal(σ) training rows.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "locus",
+    "context",
+    "features",
+    "y",
+    "y_signed",
+    "source",
+    "ts"
+  ],
+  "properties": {
+    "schema": {
+      "const": "symbotree-sigma-outcome-v1"
+    },
+    "locus": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Primary locus id (usually a repo-relative path)."
+    },
+    "path": {
+      "type": "string",
+      "description": "Optional path alias; defaults to locus when omitted at ingest."
+    },
+    "continent": {
+      "type": "string",
+      "description": "Optional continent / crate id for feature rebuild checks."
+    },
+    "context": {
+      "type": "string",
+      "enum": ["explore", "security", "heal", "latency"]
+    },
+    "features": {
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 10,
+      "items": { "type": "number" },
+      "description": "Frozen FEATURE_DIM=10 vector matching ontology::feature_vector."
+    },
+    "y": {
+      "type": "string",
+      "enum": [
+        "helpful_ranking",
+        "heal_locus_correct",
+        "false_positive",
+        "human_reject",
+        "soak_fail"
+      ]
+    },
+    "y_signed": {
+      "type": "integer",
+      "enum": [-1, 1]
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "fixture",
+        "heal_queue",
+        "closed_loop_verify",
+        "soak_ci",
+        "human"
+      ]
+    },
+    "world_id": {
+      "type": "string"
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}

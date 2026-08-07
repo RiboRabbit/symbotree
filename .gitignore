@@ -2,9 +2,12 @@
 /target/
 **/*.rs.bk
 # Runtime / local workspace state under .symbotree/, except the committed
-# PLATOPT-3205 blast-radius policy governor (canonical machine-readable artifact).
+# PLATOPT-3205 blast-radius policy governor (canonical machine-readable artifact)
+# and the E1 sigma-outcomes stage pointer (WORLD-3401).
 .symbotree/*
 !.symbotree/platopt-policy.json
+!.symbotree/sigma-outcomes/
+!.symbotree/sigma-outcomes/README.md
 build/
 dist/
 artifacts/

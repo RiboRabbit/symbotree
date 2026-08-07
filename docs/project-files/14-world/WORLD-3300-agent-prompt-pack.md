@@ -22,6 +22,8 @@ Rules:
 5. Honesty pattern: 3301 ADR → impl 3302..3305 → 3306 gate.
 6. Do NOT implement L5 auto-merge; do NOT reopen cinf/STREAM-302 playground.
 7. Ultimate epochs E1–E∞ are charter only until a new product ask.
+   E1 charter (WORLD-3400/3401) is staged; 3402–3405 stay `parked` until
+   **“Implement E1 / open Phase 29”**.
 8. Prefer pack_context / Cargo graph / CTXPACK-2002 numbers over synthetic guesses.
 
 When closing a ticket: mark implemented in agents/tickets.yaml, keep paths[],
