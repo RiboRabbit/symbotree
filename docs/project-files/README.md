@@ -23,6 +23,7 @@ artifacts; they are grouped here by role and epic ID.
 | 13 | [`12-livebpf/`](12-livebpf/) | Live bpftime install on the **tinf** session host |
 | 14 | [`13-platopt/`](13-platopt/) | MCP-strict continuous platform self-heal & optimize (**Phase 25**) |
 | 15 | [`14-world/`](14-world/) | Living World Field — evolve `pack_context` (**Phase 27**, open) |
+| 16 | [`15-cognitive/`](15-cognitive/) | Cognitive Architect — living-brain architecture mapping onto WORLD/ENGINE |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
