@@ -67,9 +67,9 @@
     "CLOUD-1607": "implemented",
     "CLOUD-1608": "implemented",
     "CLOUD-1610": "implemented",
-    "CLOUD-1609": "pending",
-    "next_open_28": "CLOUD-1609",
-    "sequence_rationale": "1610 closed before 1609; session RPC only needed for remote+live-bytes"
+    "CLOUD-1609": "implemented",
+    "next_open_28": null,
+    "sequence_rationale": "1610 closed before 1609; E4 complete when 1609 landed"
   },
   "mcp_tools_used": [
     "pack_context (comprehend)",
@@ -78,12 +78,12 @@
   "forbidden_unused": [
     "SYMBOTREE_ALLOW_TOOLS=all",
     "pack_context on autonomy-edge",
-    "CLOUD-1609 session RPC",
     "pretend-local-on-remote",
     "E1/E5"
   ],
   "validate": [
     "scripts/validate_platopt_policy.sh",
-    "scripts/validate_cloud_1607_fs_identity.sh"
+    "scripts/validate_cloud_1607_fs_identity.sh",
+    "scripts/validate_cloud_1609_session_fs.sh"
   ]
 }

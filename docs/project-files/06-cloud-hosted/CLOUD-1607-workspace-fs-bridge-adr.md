@@ -173,7 +173,7 @@ without committing mid-session artifacts.
 |------|--------|
 | Policy artifact | Extend PLATOPT-3205 (blast-radius) with `fs_identity: local \| session \| split` and refuse campaign apply when required identity is `split` — **implemented** |
 | Evidence field | Campaign JSON must record `fs_identity` + `plane_root_redacted` — **implemented** (`record_fs_identity_evidence`) |
-| Catalog | CLOUD-1610 implemented; `next_open(28)` → CLOUD-1609; public edge unchanged |
+| Catalog | CLOUD-1610 implemented; `next_open(28)` → CLOUD-1609 (then None after 1609); public edge unchanged |
 
 ---
 
@@ -224,12 +224,13 @@ is attached.
 | **CLOUD-1607** | This ADR + honesty / playbook updates | 0 (done) |
 | **CLOUD-1608** | Cloud Agent env: ship `symbotreed` + default `symbotree-local` | 1 (done) |
 | **CLOUD-1610** | PLATOPT-3205 policy: refuse apply on `plane_split` when required | 2 (done) |
-| **CLOUD-1609** | Workspace FS session protocol + remote PathResolver | 3 (next) |
+| **CLOUD-1609** | Workspace FS session protocol + remote PathResolver | 3 (done) |
 
 Preferred sequence after Phase 0: **1608 → 1610 → 1609** (policy before session RPC).
 
 PLATOPT-3205 (blast-radius governor) consumes `fs_identity` rather than
-re-litigating mount topology (CLOUD-1610).
+re-litigating mount topology (CLOUD-1610). Phase 28 / E4 is closed when 1609
+lands (`next_open(28)` None).
 
 ---
 

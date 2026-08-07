@@ -1,7 +1,7 @@
 """CLOUD-1607 LangGraph validation chunks for workspace FS identity (E4).
 
 Mirrors platopt_validate / world_validate cadence. Phase 28 / CLOUD-1607..1610.
-Does not implement CLOUD-1609 session RPC or widen the public edge.
+CLOUD-1609 session RPC is implemented (Option B); public edge stays frozen.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ FS_IDENTITY_TICKETS = {
     "CLOUD-1610",
 }
 
-IMPLEMENTED_FS = {"CLOUD-1607", "CLOUD-1608", "CLOUD-1610"}
+IMPLEMENTED_FS = {"CLOUD-1607", "CLOUD-1608", "CLOUD-1609", "CLOUD-1610"}
 
 ADR_REL = Path("docs/project-files/06-cloud-hosted/CLOUD-1607-workspace-fs-bridge-adr.md")
 EPIC_REL = Path("docs/project-files/06-cloud-hosted/CLOUD-1600-e4-workspace-fs-identity.md")
@@ -45,6 +45,12 @@ TICKET_1610_REL = Path(
 EVIDENCE_1610_REL = Path(
     "docs/project-files/06-cloud-hosted/CLOUD-1610-refuse-on-split-evidence.json"
 )
+TICKET_1609_REL = Path(
+    "docs/project-files/06-cloud-hosted/CLOUD-1609-session-fs-rpc.md"
+)
+EVIDENCE_1609_REL = Path(
+    "docs/project-files/06-cloud-hosted/CLOUD-1609-session-fs-evidence.json"
+)
 CAMPAIGN_EVIDENCE_REL = Path(
     "docs/project-files/13-platopt/PLATOPT-3204-campaign-evidence.json"
 )
@@ -56,14 +62,18 @@ ENV_INSTALL_REL = Path(
     "docs/project-files/06-cloud-hosted/CLOUD-1608-environment-install.md"
 )
 FS_RS_REL = Path("crates/symbotree-daemon/src/fs_identity.rs")
+WORKSPACE_FS_REL = Path("crates/symbotree-daemon/src/workspace_fs.rs")
 PLATFORM_REL = Path("crates/symbotree-daemon/src/platform.rs")
 LOCAL_MCP_REL = Path("scripts/cursor_local_mcp.py")
+REMOTE_MCP_REL = Path("scripts/cursor_remote_mcp.py")
 VALIDATE_REL = Path("scripts/validate_cloud_1607_fs_identity.sh")
+VALIDATE_1609_REL = Path("scripts/validate_cloud_1609_session_fs.sh")
 ALLOW_REL = Path("crates/symbotree-daemon/src/allowlist.rs")
 ENTRY_REL = Path("scripts/cloud_run_entrypoint.sh")
 TICKETS_REL = Path("agents/tickets.yaml")
 
-NEXT_OPEN_28 = "CLOUD-1609"
+#: Phase 28 closed when CLOUD-1609 lands.
+NEXT_OPEN_28 = None
 
 FROZEN_EDGE = (
     "drain_probe_telemetry",
@@ -197,7 +207,7 @@ def check_catalog(root: Path) -> dict[str, Any]:
     if phase28_id != NEXT_OPEN_28:
         status_issues.append(f"next_open(28)={phase28_id} expected {NEXT_OPEN_28}")
     missing_symbols: list[str] = []
-    for tid in ("CLOUD-1607", "CLOUD-1608", "CLOUD-1610"):
+    for tid in ("CLOUD-1607", "CLOUD-1608", "CLOUD-1609", "CLOUD-1610"):
         block = _ticket_status_block(tickets, tid)
         if block and "status: implemented" not in block:
             missing_symbols.append(f"tickets:{tid} status: implemented")
@@ -235,10 +245,12 @@ def check_evidence(root: Path) -> dict[str, Any]:
     if allow.get("autonomy_edge_allows_pack_context") is not False:
         issues.append("edge must deny pack_context")
     catalog = data.get("catalog") if isinstance(data.get("catalog"), dict) else {}
-    if catalog.get("next_open_28") != NEXT_OPEN_28:
+    if catalog.get("next_open_28") is not None:
         issues.append(f"catalog.next_open_28!={NEXT_OPEN_28}")
     if catalog.get("CLOUD-1610") != "implemented":
         issues.append("catalog.CLOUD-1610!=implemented")
+    if catalog.get("CLOUD-1609") != "implemented":
+        issues.append("catalog.CLOUD-1609!=implemented")
     return {
         "ok": not issues,
         "missing_files": [],
@@ -281,10 +293,12 @@ def check_colocate_1608(root: Path) -> dict[str, Any]:
         }
     if data.get("ticket") != "CLOUD-1608":
         missing_symbols.append("evidence:ticket!=CLOUD-1608")
-    if (data.get("catalog") or {}).get("next_open_28") != NEXT_OPEN_28:
+    if (data.get("catalog") or {}).get("next_open_28") is not None:
         missing_symbols.append(f"evidence:next_open_28!={NEXT_OPEN_28}")
     if (data.get("catalog") or {}).get("CLOUD-1610") != "implemented":
         missing_symbols.append("evidence:CLOUD-1610!=implemented")
+    if (data.get("catalog") or {}).get("CLOUD-1609") != "implemented":
+        missing_symbols.append("evidence:CLOUD-1609!=implemented")
     return {
         "ok": not missing_files and not missing_symbols,
         "missing_files": missing_files,
@@ -379,8 +393,10 @@ def check_refuse_on_split_1610(root: Path) -> dict[str, Any]:
         }
     if ev1610.get("ticket") != "CLOUD-1610":
         evidence_issues.append("evidence:ticket!=CLOUD-1610")
-    if (ev1610.get("catalog") or {}).get("next_open_28") != NEXT_OPEN_28:
+    if (ev1610.get("catalog") or {}).get("next_open_28") is not None:
         evidence_issues.append(f"evidence:next_open_28!={NEXT_OPEN_28}")
+    if (ev1610.get("catalog") or {}).get("CLOUD-1609") != "implemented":
+        evidence_issues.append("evidence:CLOUD-1609!=implemented")
     fi = ev1610.get("fs_identity") if isinstance(ev1610.get("fs_identity"), dict) else {}
     if "fs_identity" not in fi:
         evidence_issues.append("evidence missing fs_identity block")
@@ -422,6 +438,69 @@ def check_refuse_on_split_1610(root: Path) -> dict[str, Any]:
     }
 
 
+def check_session_1609(root: Path) -> dict[str, Any]:
+    """Prove CLOUD-1609 session FS-RPC wiring + evidence."""
+    missing_files = [
+        p.as_posix()
+        for p in (
+            TICKET_1609_REL,
+            EVIDENCE_1609_REL,
+            WORKSPACE_FS_REL,
+            REMOTE_MCP_REL,
+            VALIDATE_1609_REL,
+        )
+        if not (root / p).is_file()
+    ]
+    ticket = _read(root, TICKET_1609_REL) if (root / TICKET_1609_REL).is_file() else ""
+    ws_fs = _read(root, WORKSPACE_FS_REL) if (root / WORKSPACE_FS_REL).is_file() else ""
+    remote = _read(root, REMOTE_MCP_REL) if (root / REMOTE_MCP_REL).is_file() else ""
+    identity = _read(root, FS_RS_REL) if (root / FS_RS_REL).is_file() else ""
+    missing_symbols: list[str] = []
+    for label, text, sym in (
+        ("ticket", ticket, "Implemented"),
+        ("ticket", ticket, "workspace.fs"),
+        ("ticket", ticket, "SYMBOTREE_WORKSPACE_SESSION"),
+        ("workspace_fs", ws_fs, "PathResolver"),
+        ("workspace_fs", ws_fs, "write_allowed"),
+        ("workspace_fs", ws_fs, "handle_workspace_fs_rpc"),
+        ("remote", remote, "tools_call_with_workspace_session"),
+        ("remote", remote, "workspace.fs.read"),
+        ("identity", identity, "workspace_session"),
+    ):
+        if sym not in text:
+            missing_symbols.append(f"{label}:{sym}")
+    evidence_issues: list[str] = []
+    try:
+        ev = (
+            json.loads(_read(root, EVIDENCE_1609_REL))
+            if (root / EVIDENCE_1609_REL).is_file()
+            else {}
+        )
+    except json.JSONDecodeError as exc:
+        return {
+            "ok": False,
+            "missing_files": missing_files,
+            "missing_symbols": missing_symbols,
+            "evidence_issues": [f"evidence_json:{exc}"],
+            "path": EVIDENCE_1609_REL.as_posix(),
+        }
+    if ev.get("ticket") != "CLOUD-1609":
+        evidence_issues.append("evidence:ticket!=CLOUD-1609")
+    if (ev.get("catalog") or {}).get("CLOUD-1609") != "implemented":
+        evidence_issues.append("evidence:CLOUD-1609!=implemented")
+    if (ev.get("catalog") or {}).get("next_open_28") is not None:
+        evidence_issues.append("evidence:next_open_28!=null")
+    if not (ev.get("cloud_1610_policy_intact") is True):
+        evidence_issues.append("evidence must keep CLOUD-1610 intact")
+    return {
+        "ok": not missing_files and not missing_symbols and not evidence_issues,
+        "missing_files": missing_files,
+        "missing_symbols": missing_symbols,
+        "evidence_issues": evidence_issues,
+        "path": TICKET_1609_REL.as_posix(),
+    }
+
+
 async def verify_fs_identity(
     root: Path, ticket_id: str | None = None
 ) -> dict[str, Any]:
@@ -443,23 +522,10 @@ async def verify_fs_identity(
         "evidence": check_evidence(root),
         "colocate_1608": check_colocate_1608(root),
         "refuse_on_split_1610": check_refuse_on_split_1610(root),
+        "session_1609": check_session_1609(root),
     }
-    # Full gate for implemented E4 tickets; lighter for pending 1609.
-    if tid == "CLOUD-1609":
-        selected = {
-            "adr_accepted": chunks["adr_accepted"],
-            "edge_unchanged": chunks["edge_unchanged"],
-        }
-        ok = all(bool(c.get("ok")) for c in selected.values())
-        return {
-            "ok": ok,
-            "skipped": False,
-            "ticket": tid,
-            "chunk_count": len(selected),
-            "chunks": selected,
-        }
 
-    ticket_label = tid or "CLOUD-1610"
+    ticket_label = tid or "CLOUD-1609"
     ok = all(bool(c.get("ok")) for c in chunks.values())
     return {
         "ok": ok,

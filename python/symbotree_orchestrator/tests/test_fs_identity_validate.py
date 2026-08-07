@@ -1,4 +1,4 @@
-"""CLOUD-1607/1608/1610 fs_identity_validate + catalog tests."""
+"""CLOUD-1607/1608/1609/1610 fs_identity_validate + catalog tests."""
 
 from __future__ import annotations
 
@@ -27,10 +27,11 @@ def test_fs_identity_validate_1607():
     assert result["skipped"] is False
     for name, chunk in result["chunks"].items():
         assert chunk.get("ok") is True, (name, chunk)
-    assert result["chunks"]["catalog"]["catalog_next_open_phase28"] == "CLOUD-1609"
+    assert result["chunks"]["catalog"]["catalog_next_open_phase28"] is None
     assert result["chunks"]["edge_unchanged"]["edge_tools"]
     assert result["chunks"]["colocate_1608"]["ok"] is True
     assert result["chunks"]["refuse_on_split_1610"]["ok"] is True
+    assert result["chunks"]["session_1609"]["ok"] is True
 
 
 def test_fs_identity_validate_1608():
@@ -39,7 +40,16 @@ def test_fs_identity_validate_1608():
     assert result["ok"] is True, result
     assert result["skipped"] is False
     assert result["chunks"]["colocate_1608"]["ok"] is True
-    assert result["chunks"]["refuse_on_split_1610"]["ok"] is True
+    assert result["chunks"]["session_1609"]["ok"] is True
+
+
+def test_fs_identity_validate_1609():
+    root = _root()
+    result = asyncio.run(verify_fs_identity(root, ticket_id="CLOUD-1609"))
+    assert result["ok"] is True, result
+    assert result["skipped"] is False
+    assert result["chunks"]["session_1609"]["ok"] is True
+    assert result["chunks"]["catalog"]["statuses"]["CLOUD-1609"] == "implemented"
 
 
 def test_fs_identity_validate_1610():
@@ -51,13 +61,12 @@ def test_fs_identity_validate_1610():
     assert result["chunks"]["catalog"]["statuses"]["CLOUD-1610"] == "implemented"
 
 
-def test_catalog_phase28_opens_at_1609():
+def test_catalog_phase28_closed():
     catalog = load_catalog()
     assert catalog.get("CLOUD-1607").status == "implemented"
     assert catalog.get("CLOUD-1608").status == "implemented"
+    assert catalog.get("CLOUD-1609").status == "implemented"
     assert catalog.get("CLOUD-1610").status == "implemented"
-    assert catalog.get("CLOUD-1609").status == "pending"
     assert catalog.get("CLOUD-1610").priority < catalog.get("CLOUD-1609").priority
     assert catalog.next_open(27) is None
-    assert catalog.next_open(28).id == "CLOUD-1609"
-    assert catalog.next_open().id == "CLOUD-1609"
+    assert catalog.next_open(28) is None

@@ -5000,20 +5000,35 @@ phases:
           plane_split or missing when requires_local_or_session_bytes (default
           true). record_fs_identity_evidence stamps campaign/heal JSON.
           Campaign 3204 evidence retrofitted. Edge unchanged. next_open(28) →
-          CLOUD-1609 (session RPC).
+          CLOUD-1609 (session RPC; now closed → next_open(28) None).
         depends_on: [CLOUD-1607, CLOUD-1608]
       - id: CLOUD-1609
         title: Workspace FS session protocol + remote PathResolver
         epic: CLOUD-1600
         priority: 144
-        status: pending
+        status: implemented
         paths:
           [
+            docs/project-files/06-cloud-hosted/CLOUD-1609-session-fs-rpc.md,
+            docs/project-files/06-cloud-hosted/CLOUD-1609-session-fs-evidence.json,
+            docs/project-files/06-cloud-hosted/CLOUD-1600-e4-workspace-fs-identity.md,
             docs/project-files/06-cloud-hosted/CLOUD-1607-workspace-fs-bridge-adr.md,
+            crates/symbotree-daemon/src/workspace_fs.rs,
+            crates/symbotree-daemon/src/fs_identity.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/server.rs,
+            crates/symbotree-daemon/src/lib.rs,
+            scripts/cursor_remote_mcp.py,
+            scripts/smoke_cloud_1609_session_fs.py,
+            scripts/validate_cloud_1609_session_fs.sh,
+            python/symbotree_orchestrator/symbotree_orchestrator/fs_identity_validate.py,
+            agents/tickets.yaml,
           ]
         notes: >
-          Pending (next after 1610). Option B: workspace.fs.{stat,read,write,list}
-          side channel; daemon PathResolver when SYMBOTREE_WORKSPACE_SESSION set;
-          write allowlist .symbotree/**; byte budgets. Only when sticky probes
-          need live remote /workspace bytes. No edge widen.
+          Implemented CLOUD-1609 Option B. workspace.fs.{stat,read,write,list}
+          side channel; PathResolver when SYMBOTREE_WORKSPACE_SESSION set;
+          stamp fs_identity=session; write allowlist .symbotree/** + artifacts/**;
+          deny crates/** agents/** .git/**; byte budget 32k; refuse whole-tree
+          lists; cursor_remote_mcp multiplex stage+drain. Edge unchanged.
+          CLOUD-1610 policy intact. next_open(28) None (E4 closed).
         depends_on: [CLOUD-1608, CLOUD-1610]

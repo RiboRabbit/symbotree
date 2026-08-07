@@ -32,6 +32,10 @@
 //! match several sites in one file, so the target is narrowed by the optional
 //! `node_id` / `content_hash` disambiguators and an ambiguous request is
 //! refused with its candidate spans instead of resolved to the first match.
+//!
+//! CLOUD-1609: when `SYMBOTREE_WORKSPACE_SESSION` is set, path opens go through
+//! [`crate::workspace_fs::PathResolver`] (session mirror) instead of plane OS
+//! FS, and replies stamp `fs_identity=session`.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -452,6 +456,18 @@ fn resolve_pack_paths(req: &PackContextRequest) -> Vec<String> {
     paths
 }
 
+/// CLOUD-1609: open source bytes via session PathResolver when active.
+fn read_source_text(path: &str) -> Result<String, PlatformError> {
+    let resolver = crate::workspace_fs::PathResolver::from_env();
+    if resolver.is_session() {
+        return resolver
+            .read_text(path)
+            .map_err(|err| PlatformError::msg(format!("session read {path}: {err}")));
+    }
+    std::fs::read_to_string(path)
+        .map_err(|err| PlatformError::msg(format!("reading source file {path}: {err}")))
+}
+
 #[derive(Debug, Clone, Serialize)]
 struct PackFileReport {
     path: String,
@@ -566,8 +582,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
     let mut cache = open_cache(req.cache.as_deref())?;
 
     for path in &paths {
-        let raw_source = std::fs::read_to_string(path)
-            .map_err(|err| PlatformError::msg(format!("reading source file {path}: {err}")))?;
+        let raw_source = read_source_text(path)?;
         let language = Language::from_path(path);
         if matches!(language, Language::Unknown) {
             return Err(PlatformError::msg(format!(
@@ -1200,8 +1215,7 @@ fn load_intent_payload(spec: &str) -> Result<Vec<SurgeryIntent>, PlatformError> 
 fn parse_source_file(
     path: &str,
 ) -> Result<(Language, String, symbotree_core::ParseResult), PlatformError> {
-    let source = std::fs::read_to_string(path)
-        .map_err(|err| PlatformError::msg(format!("reading source file {path}: {err}")))?;
+    let source = read_source_text(path)?;
     let language = Language::from_path(path);
     if matches!(language, Language::Unknown) {
         return Err(PlatformError::msg(format!(
@@ -2031,6 +2045,22 @@ pub fn list_heal_queue(req: ListHealQueueRequest) -> Result<Value, PlatformError
         Some(p) => PathBuf::from(p),
         None => default_queue_path(&root),
     };
+    // CLOUD-1609: prefer session-staged queue bytes when the session mirror
+    // has them (agent drained a prior write, or bridge staged before list).
+    let resolver = crate::workspace_fs::PathResolver::from_env();
+    if resolver.is_session() {
+        let rel = queue_path
+            .strip_prefix(&root)
+            .unwrap_or(queue_path.as_path());
+        if let Ok(text) = resolver.read_text(&rel.to_string_lossy()) {
+            // Materialize to a temp path for the existing loader, or parse via
+            // writing through plane only when missing — keep loader contract.
+            if let Some(parent) = queue_path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(&queue_path, text.as_bytes());
+        }
+    }
     let queue = load_heal_queue(&queue_path)?;
     let mut items = queue.items.clone();
     if let Some(class) = req
@@ -2131,7 +2161,17 @@ pub fn ingest_heal_queue(req: IngestHealQueueRequest) -> Result<Value, PlatformE
             persist: req.persist,
         },
     )?;
-    let payload = json!({
+    // CLOUD-1609: mirror durable queue into session pending for agent apply.
+    if req.persist {
+        let resolver = crate::workspace_fs::PathResolver::from_env();
+        if resolver.is_session() {
+            let rel = queue_path
+                .strip_prefix(&root)
+                .unwrap_or(queue_path.as_path());
+            let _ = resolver.mirror_plane_file_to_pending(&rel.to_string_lossy());
+        }
+    }
+    let mut payload = json!({
         "ok": true,
         "tool": "ingest_heal_queue",
         "queue_path": queue_path.display().to_string(),
@@ -2140,6 +2180,15 @@ pub fn ingest_heal_queue(req: IngestHealQueueRequest) -> Result<Value, PlatformE
         "detail": queue.detail,
         "queue": queue,
     });
+    if let Some(obj) = payload.as_object_mut() {
+        let resolver = crate::workspace_fs::PathResolver::from_env();
+        if resolver.is_session() {
+            obj.insert(
+                "workspace_fs_pending_writes".into(),
+                json!(resolver.pending_write_count()),
+            );
+        }
+    }
     Ok(payload)
 }
 

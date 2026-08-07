@@ -14,7 +14,7 @@
     "env_override": "SYMBOTREE_FS_IDENTITY",
     "agent_marker": "SYMBOTREE_AGENT_WORKSPACE",
     "local_bridge_forces_local": true,
-    "session_backend": "deferred_CLOUD-1609"
+    "session_backend": "CLOUD-1609"
   },
   "allowlist": {
     "autonomy_allows_pack_context": true,
@@ -24,10 +24,11 @@
   "catalog": {
     "CLOUD-1607": "implemented",
     "CLOUD-1608": "implemented",
-    "CLOUD-1609": "pending",
+    "CLOUD-1609": "implemented",
     "CLOUD-1610": "implemented",
-    "next_open_28": "CLOUD-1609",
-    "phase_27_closed": true
+    "next_open_28": null,
+    "phase_27_closed": true,
+    "e4_closed": true
   },
   "mcp_tools_used": [
     "pack_context (comprehend)",
@@ -39,11 +40,12 @@
     "pack_context on autonomy-edge",
     "sticky auto-git-pull of uncommitted workspace"
   ],
-  "operator_note": "Prefer symbotree-local for agent-authored bytes; remote plane remains plane_split until CLOUD-1609.",
+  "operator_note": "Prefer symbotree-local for agent-authored bytes; remote+live bytes use SYMBOTREE_WORKSPACE_SESSION (fs_identity=session).",
   "live_observation": {
-    "remote_plane_pack_context": "plane_split (branch-local fs_identity.rs invisible on sticky plane until push+refresh)",
+    "remote_plane_pack_context": "plane_split without session; session when SYMBOTREE_WORKSPACE_SESSION set",
     "preferred_path": "symbotree-local + SYMBOTREE_FS_IDENTITY=local",
     "smoke": "scripts/smoke_cloud_1608_local_fs_identity.py",
+    "session_smoke": "scripts/smoke_cloud_1609_session_fs.py",
     "smoke_live": {
       "ok": true,
       "fs_identity": "local",

@@ -377,6 +377,10 @@ fn handle_rpc_method(
                 })),
             }
         }
+        // CLOUD-1609: workspace FS session side channel (not an MCP tool).
+        "workspace.fs.stat" | "workspace.fs.read" | "workspace.fs.write" | "workspace.fs.list" => {
+            crate::workspace_fs::handle_workspace_fs_rpc(method, params)
+        }
         other => Err(json!({
             "code": -32601,
             "message": format!("method not found: {other}")

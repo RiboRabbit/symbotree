@@ -38,10 +38,10 @@
   "catalog": {
     "CLOUD-1607": "implemented",
     "CLOUD-1608": "implemented",
-    "CLOUD-1609": "pending",
+    "CLOUD-1609": "implemented",
     "CLOUD-1610": "implemented",
-    "next_open_28": "CLOUD-1609",
-    "sequence_rationale": "Policy refuse-on-split (1610) closed; session RPC (1609) is next for remote+live-bytes"
+    "next_open_28": null,
+    "sequence_rationale": "E4 closed: 1608 colocate + 1610 policy + 1609 session RPC"
   },
   "mcp_tools_used": [
     "pack_context (comprehend)",
@@ -50,7 +50,6 @@
   "forbidden_unused": [
     "SYMBOTREE_ALLOW_TOOLS=all",
     "pack_context on autonomy-edge",
-    "CLOUD-1609 session RPC",
     "sticky auto-git-pull of uncommitted workspace"
   ],
   "live_observation": {

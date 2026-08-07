@@ -15,6 +15,11 @@ serving several clients never tells one to cite a static schema prefix it was
 not sent. (`pack_context` is allowlisted on the private `autonomy` preset only;
 it is deliberately absent from the public Cloud Run `autonomy-edge` set.)
 
+CLOUD-1609: when `SYMBOTREE_WORKSPACE_SESSION` is set, multiplex
+`workspace.fs.{stat,read,write,list}` so the remote PathResolver sees agent
+`/workspace` bytes and plane-initiated `.symbotree/**` writes drain back here.
+Stamps stay honest (`fs_identity=session`); never pretend-local on plane_split.
+
 CTXPACK-2001: despite the `cursor_` filename (kept because `.cursor/mcp.json`
 and four shipped docs reference it), this is a **generic stdio MCP server usable
 by any spec-compliant client** — Cursor CLI, Gemini CLI, Claude Code CLI or your
@@ -27,6 +32,10 @@ docs/project-files/06-cloud-hosted/CLOUD-1605-cursor-https-pack.md):
   export SYMBOTREE_RPC_TOKEN=...
   python3 scripts/cursor_remote_mcp.py --url http://127.0.0.1:8741
   python3 scripts/cursor_remote_mcp.py --url https://<cloud-run-url>
+
+  # CLOUD-1609 session FS-RPC (remote plane + live agent bytes):
+  export SYMBOTREE_WORKSPACE_SESSION=agent-$(uuidgen)
+  python3 scripts/cursor_remote_mcp.py --url http://127.0.0.1:8741
 
 Cursor mcp.json snippet (Cloud Run):
 
@@ -48,12 +57,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import json
 import os
 import ssl
 import sys
 import time
 import uuid
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
@@ -68,6 +79,14 @@ DEFAULT_CONNECT_TIMEOUT_S = 15.0
 DEFAULT_READ_TIMEOUT_S = 60.0
 DEFAULT_MAX_RETRIES = 4
 DEFAULT_RETRY_BACKOFF_S = 1.5
+
+#: Align with daemon response budget (~8000 tokens × 4 bytes).
+DEFAULT_FS_BYTE_BUDGET = 32_000
+
+#: Plane-initiated write allowlist (must match daemon workspace_fs.rs).
+WRITE_ALLOW_PREFIXES = (".symbotree/", "artifacts/")
+WRITE_DENY_PREFIXES = ("crates/", "agents/", ".git/")
+READ_DENY_PREFIXES = (".git/", "target/")
 
 
 class AuthError(Exception):
@@ -98,6 +117,280 @@ def classify_http_status(status: int) -> str:
     if is_cold_start_status(status):
         return "cold_start"
     return "ok_or_other"
+
+
+def workspace_session_id() -> str | None:
+    raw = (os.environ.get("SYMBOTREE_WORKSPACE_SESSION") or "").strip()
+    return raw or None
+
+
+def agent_workspace_root() -> Path:
+    for key in ("SYMBOTREE_AGENT_WORKSPACE", "SYMBOTREE_WORKSPACE"):
+        raw = (os.environ.get(key) or "").strip()
+        if raw:
+            return Path(raw)
+    return Path.cwd()
+
+
+def _norm_rel(path: str, *, root: Path | None = None) -> str:
+    root = root or agent_workspace_root()
+    p = Path(path)
+    if p.is_absolute():
+        try:
+            p = p.relative_to(root)
+        except ValueError as exc:
+            raise ValueError(f"path escapes workspace: {path}") from exc
+    parts: list[str] = []
+    for part in p.parts:
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if not parts:
+                raise ValueError(f"path escapes workspace via ..: {path}")
+            parts.pop()
+            continue
+        parts.append(part)
+    if not parts:
+        raise ValueError("path resolves to workspace root")
+    return "/".join(parts)
+
+
+def _starts_with_prefix(path: str, prefix: str) -> bool:
+    bare = prefix.rstrip("/")
+    return path == bare or path.startswith(prefix)
+
+
+def write_allowed(path: str) -> bool:
+    for deny in WRITE_DENY_PREFIXES:
+        if _starts_with_prefix(path, deny):
+            return False
+    return any(_starts_with_prefix(path, p) for p in WRITE_ALLOW_PREFIXES)
+
+
+def read_allowed(path: str) -> bool:
+    return not any(_starts_with_prefix(path, p) for p in READ_DENY_PREFIXES)
+
+
+def extract_tool_paths(tool_name: str, arguments: dict[str, Any]) -> list[str]:
+    """Collect repo-relative paths a tool is likely to open."""
+    found: list[str] = []
+    for key in ("path", "queue", "binary", "sandbox_dir", "artifact_dir", "status"):
+        val = arguments.get(key)
+        if isinstance(val, str) and val.strip():
+            found.append(val.strip())
+    paths = arguments.get("paths")
+    if isinstance(paths, list):
+        for p in paths:
+            if isinstance(p, str) and p.strip():
+                found.append(p.strip())
+    sources = arguments.get("sources")
+    if isinstance(sources, list):
+        for p in sources:
+            if isinstance(p, str) and p.strip():
+                found.append(p.strip())
+    root = arguments.get("root")
+    if isinstance(root, str) and root.strip() and root.strip() not in (".", "./"):
+        # Do not stage whole trees; only explicit file keys above.
+        pass
+    # Default heal-queue path when ingest/list omit `queue`.
+    if tool_name in ("ingest_heal_queue", "list_heal_queue", "run_closed_loop") and not any(
+        p.replace("\\", "/").endswith("heal-queue.json") for p in found
+    ):
+        found.append(".symbotree/heal-queue.json")
+    # Dedup preserving order.
+    out: list[str] = []
+    seen: set[str] = set()
+    for p in found:
+        if p not in seen:
+            seen.add(p)
+            out.append(p)
+    return out
+
+
+def local_fs_stat(rel: str) -> dict[str, Any]:
+    root = agent_workspace_root()
+    abs_path = root / rel
+    if not abs_path.exists():
+        return {
+            "path": rel,
+            "exists": False,
+            "is_dir": False,
+            "size": 0,
+        }
+    is_dir = abs_path.is_dir()
+    size = 0 if is_dir else abs_path.stat().st_size
+    return {
+        "path": rel,
+        "exists": True,
+        "is_dir": is_dir,
+        "size": size,
+        "mtime_ms": int(abs_path.stat().st_mtime * 1000),
+    }
+
+
+def local_fs_read(rel: str, *, budget: int = DEFAULT_FS_BYTE_BUDGET) -> bytes:
+    root = agent_workspace_root()
+    abs_path = root / rel
+    data = abs_path.read_bytes()
+    if len(data) > budget:
+        raise ValueError(f"file exceeds byte budget {budget}: {rel}")
+    return data
+
+
+def local_fs_write(rel: str, data: bytes) -> None:
+    if not write_allowed(rel):
+        raise ValueError(f"write denied by allowlist: {rel}")
+    root = agent_workspace_root()
+    abs_path = root / rel
+    abs_path.parent.mkdir(parents=True, exist_ok=True)
+    abs_path.write_bytes(data)
+
+
+def local_fs_list(prefix: str) -> list[dict[str, Any]]:
+    if prefix.strip() in ("", ".", "/", "*"):
+        raise ValueError("refusing whole-tree list")
+    root = agent_workspace_root()
+    abs_path = root / prefix
+    if not abs_path.is_dir():
+        return []
+    entries: list[dict[str, Any]] = []
+    for child in sorted(abs_path.iterdir()):
+        entries.append(
+            {
+                "name": child.name,
+                "path": f"{prefix.rstrip('/')}/{child.name}",
+                "is_dir": child.is_dir(),
+                "size": 0 if child.is_dir() else child.stat().st_size,
+            }
+        )
+        if len(entries) >= 256:
+            break
+    return entries
+
+
+async def stage_paths_for_session(
+    base: str,
+    token: str,
+    session: str,
+    paths: list[str],
+    *,
+    rpc_kwargs: dict[str, Any],
+) -> None:
+    """Push agent bytes into the daemon session mirror before tools/call."""
+    rpc_id = 9000
+    for raw in paths:
+        try:
+            rel = _norm_rel(raw)
+        except ValueError:
+            continue
+        if not read_allowed(rel):
+            continue
+        st = local_fs_stat(rel)
+        rpc_id += 1
+        if not st["exists"]:
+            continue
+        if st["is_dir"]:
+            try:
+                entries = local_fs_list(rel)
+            except ValueError:
+                continue
+            await remote_rpc(
+                base,
+                token,
+                "workspace.fs.list",
+                {
+                    "session_id": session,
+                    "prefix": rel,
+                    "entries": entries,
+                },
+                rpc_id,
+                **rpc_kwargs,
+            )
+            continue
+        if st["size"] > DEFAULT_FS_BYTE_BUDGET:
+            continue
+        try:
+            data = local_fs_read(rel)
+        except (OSError, ValueError):
+            continue
+        await remote_rpc(
+            base,
+            token,
+            "workspace.fs.read",
+            {
+                "session_id": session,
+                "path": rel,
+                "content_b64": base64.b64encode(data).decode("ascii"),
+            },
+            rpc_id,
+            **rpc_kwargs,
+        )
+
+
+async def drain_session_writes(
+    base: str,
+    token: str,
+    session: str,
+    *,
+    rpc_kwargs: dict[str, Any],
+) -> list[str]:
+    """Pull plane-initiated pending writes and apply under the allowlist."""
+    remote = await remote_rpc(
+        base,
+        token,
+        "workspace.fs.write",
+        {"session_id": session, "drain": True},
+        9100,
+        **rpc_kwargs,
+    )
+    result = remote.get("result") if isinstance(remote, dict) else None
+    if not isinstance(result, dict):
+        return []
+    applied: list[str] = []
+    for item in result.get("writes") or []:
+        if not isinstance(item, dict):
+            continue
+        path = item.get("path")
+        b64 = item.get("content_b64")
+        if not isinstance(path, str) or not isinstance(b64, str):
+            continue
+        try:
+            rel = _norm_rel(path)
+            if not write_allowed(rel):
+                continue
+            local_fs_write(rel, base64.b64decode(b64))
+            applied.append(rel)
+        except (OSError, ValueError):
+            continue
+    return applied
+
+
+async def tools_call_with_workspace_session(
+    base: str,
+    token: str,
+    params: dict[str, Any],
+    rpc_id: Any,
+    session: str,
+    *,
+    rpc_kwargs: dict[str, Any],
+) -> dict[str, Any]:
+    tool_name = str(params.get("name") or "")
+    arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+    paths = extract_tool_paths(tool_name, arguments)
+    await stage_paths_for_session(base, token, session, paths, rpc_kwargs=rpc_kwargs)
+    remote = await remote_rpc(base, token, "tools/call", params, rpc_id, **rpc_kwargs)
+    applied = await drain_session_writes(base, token, session, rpc_kwargs=rpc_kwargs)
+    if applied and isinstance(remote, dict):
+        # Annotate structured content when present (best-effort; non-fatal).
+        sc = None
+        result = remote.get("result")
+        if isinstance(result, dict):
+            sc = result.get("structuredContent")
+            if isinstance(sc, dict):
+                sc = {**sc, "workspace_fs_applied_writes": applied}
+                result = {**result, "structuredContent": sc}
+                remote = {**remote, "result": result}
+    return remote
 
 
 def _ssl_context_for(url: str, *, insecure: bool = False) -> ssl.SSLContext | None:
@@ -259,7 +552,7 @@ async def remote_rpc(
         "params": params or {},
     }
     try:
-        status, body = await _http(
+        _status, body = await _http(
             base,
             "POST",
             "/rpc",
@@ -404,11 +697,17 @@ async def handle_line(
 
     if method in ("tools/call", "mcp/tools/call"):
         scoped = scope_pack_session(method, params or {}, session_id)
-        remote = await remote_rpc(base, token, "tools/call", scoped, rpc_id, **rpc_kwargs)
+        ws = workspace_session_id()
+        if ws:
+            remote = await tools_call_with_workspace_session(
+                base, token, scoped, rpc_id, ws, rpc_kwargs=rpc_kwargs
+            )
+        else:
+            remote = await remote_rpc(base, token, "tools/call", scoped, rpc_id, **rpc_kwargs)
         _write(remote)
         return
 
-    # Pass through other methods to the remote gateway.
+    # Pass through other methods to the remote gateway (incl. workspace.fs.*).
     scoped = scope_pack_session(method, params or {}, session_id)
     remote = await remote_rpc(base, token, method, scoped, rpc_id, **rpc_kwargs)
     _write(remote)
