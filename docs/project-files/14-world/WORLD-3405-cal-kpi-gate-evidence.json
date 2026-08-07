@@ -2,7 +2,7 @@
   "adr": "docs/project-files/14-world/WORLD-3401-e1-calibration-adr.md",
   "allowlist_path": "crates/symbotree-daemon/src/allowlist.rs",
   "artifact_authority": {
-    "artifact_content_hash": "7a9cd215c6d2c05ad884e9e523786c7606085dc5a84478826bee5f90db54d547",
+    "artifact_content_hash": null,
     "artifact_rewritten": false,
     "content_hash_match": true,
     "expected_content_hash": "7a9cd215c6d2c05ad884e9e523786c7606085dc5a84478826bee5f90db54d547",
@@ -120,7 +120,7 @@
   "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
   "load_path_default_off": true,
   "load_path_evidence": "docs/project-files/14-world/WORLD-3404-load-path-evidence.json",
-  "measured_at": "2026-08-07T14:36:04Z",
+  "measured_at": "2026-08-07T21:33:57Z",
   "ok": true,
   "out_of_scope": [
     "E5_attending_clinic",

@@ -166,7 +166,7 @@
     "note": "Empty heal queue was bootstrapped via MCP ingest_heal_queue; closed_loop dry_run trail feeds closed_loop_verify rows.",
     "run_closed_loop_dry_run": false
   },
-  "measured_at": "2026-08-07T14:35:54Z",
+  "measured_at": "2026-08-07T21:33:58Z",
   "ok": true,
   "out_of_scope": [
     "E5_attending_clinic",
@@ -213,6 +213,7 @@
     "gitignored_runtime_jsonl": true,
     "written": [
       ".symbotree/sigma-outcomes/bootstrap-corpus.jsonl",
+      ".symbotree/sigma-outcomes/maturity-3406-corpus.jsonl",
       ".symbotree/sigma-outcomes/seed-charter.jsonl",
       ".symbotree/sigma-outcomes/corpus.jsonl",
       ".symbotree/sigma-outcomes/split-train.jsonl",

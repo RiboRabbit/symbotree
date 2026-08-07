@@ -446,7 +446,11 @@ fn drain_probe_telemetry_via_mcp() {
         }),
     );
     let drain2 = structured_content(&drained2);
-    assert_eq!(drain2["drained"].as_u64().unwrap_or(1), 0, "drain2={drain2}");
+    assert_eq!(
+        drain2["drained"].as_u64().unwrap_or(1),
+        0,
+        "drain2={drain2}"
+    );
     assert_eq!(
         drain2["stats_after"]["pending"].as_u64().unwrap_or(1),
         0,
@@ -618,10 +622,21 @@ fn execute_ast_surgery_via_mcp() {
     assert_eq!(content["llm_syntax_bypassed"], true);
     assert_eq!(content["dry_run"], true, "content={content}");
     assert_eq!(content["persisted"], false, "content={content}");
-    assert_eq!(content["applied"].as_u64().unwrap_or(1), 0, "content={content}");
-    assert!(content["planned"].as_u64().unwrap_or(0) >= 1, "content={content}");
+    assert_eq!(
+        content["applied"].as_u64().unwrap_or(1),
+        0,
+        "content={content}"
+    );
+    assert!(
+        content["planned"].as_u64().unwrap_or(0) >= 1,
+        "content={content}"
+    );
     assert!(content["reparsed_ok"].as_bool().unwrap_or(false));
-    assert!(content["replaced"].as_u64().unwrap_or(0) >= 1);
+    assert!(
+        content["planned_replaced"].as_u64().unwrap_or(0) >= 1
+            || content["replaced"].as_u64().unwrap_or(0) >= 1,
+        "dry_run must plan a replace; content={content}"
+    );
     assert!(
         content["modified_source"].as_str().unwrap_or("").len() > 10,
         "content={content}"

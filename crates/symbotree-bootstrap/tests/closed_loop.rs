@@ -179,7 +179,10 @@ fn dry_run_empty_queue_is_soft_ok_without_status_claim() {
     let report = run_closed_loop(&root, &mut cache, &options).expect("empty dry-run");
     assert!(report.ok, "empty dry-run should soft-ok: {}", report.detail);
     assert!(report.main_untouched);
-    assert!(report.status_path.is_none(), "must not claim unpersisted status");
+    assert!(
+        report.status_path.is_none(),
+        "must not claim unpersisted status"
+    );
     assert!(
         report.stages.iter().any(|s| s.name == "queue" && s.skipped),
         "queue stage should be skipped for empty dry-run"

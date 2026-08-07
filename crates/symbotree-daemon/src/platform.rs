@@ -2103,7 +2103,7 @@ pub fn trace_object_staleness(
         .upsert_parse(&parsed)
         .map_err(|err| PlatformError::msg(err.to_string()))?;
     let report = trace_staleness_on_parsed(
-        &mut cache,
+        &cache,
         &parsed,
         &source,
         Some(probes.ip_map()),
@@ -2142,7 +2142,7 @@ pub fn list_stale_objects(
             .upsert_parse(&parsed)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
         let report = trace_staleness_on_parsed(
-            &mut cache,
+            &cache,
             &parsed,
             &source,
             Some(probes.ip_map()),
@@ -2198,11 +2198,7 @@ pub fn list_telemetry_events(
     req: ListTelemetryEventsRequest,
 ) -> Result<Value, PlatformError> {
     if req.drain {
-        let max = if req.max == 0 {
-            usize::MAX
-        } else {
-            req.max
-        };
+        let max = if req.max == 0 { usize::MAX } else { req.max };
         let mut body = drain_telemetry_batch(probes, max, "list_telemetry_events");
         // Preserve list-shaped `stats` alias (= stats_before) for peek-compatible clients.
         if let Some(obj) = body.as_object_mut() {
@@ -4053,15 +4049,16 @@ mod pack_context_tests {
             "TSX props interface dropped by thresholding: {tsx_props}"
         );
 
-        // CTXPACK-1904: the snippet-scale threshold artifact is now recovered by
-        // the daemon, so the corpus comes back with no context loss at all.
+        // CTXPACK-1904 + EX05: snippet-scale CF retention keeps streams faithful
+        // at the default cutoff, so the TypeScript corpus needs no escalation.
         assert_eq!(
             value["context_loss"], false,
             "snippet context loss must be recovered, not reported: {value}"
         );
         assert!(
-            value["threshold_escalated_files"].as_u64().unwrap_or(0) > 0,
-            "some corpus snippets should have needed a lower cutoff: {value}"
+            value.get("threshold_escalated_files").is_none()
+                || value["threshold_escalated_files"].as_u64().unwrap_or(0) == 0,
+            "EX05 should clear TS corpus without escalation: {value}"
         );
 
         // Asking for the lower cutoff explicitly is still honoured.
@@ -4076,9 +4073,7 @@ mod pack_context_tests {
         assert_eq!(relaxed["context_loss"], false, "{relaxed}");
         assert!(relaxed["reduction_ratio"].as_f64().unwrap() >= 0.75);
 
-        // Control: JavaScript snippets of the same size behaved identically
-        // before the fix and recover identically after it, so neither the
-        // artifact nor its remedy is TypeScript-specific.
+        // Control: JavaScript snippets of the same size stay faithful the same way.
         let js_snippets: Vec<String> = ["01_greet.js", "05_async.js"]
             .iter()
             .map(|name| {
@@ -4100,22 +4095,21 @@ mod pack_context_tests {
             "control: JS snippets recover the same way: {js}"
         );
         for file in js["files"].as_array().unwrap() {
-            assert_eq!(file["context_loss_recovered"], true, "file={file}");
+            assert_eq!(file["context_loss"], false, "file={file}");
             assert!(file["reduction_ratio"].as_f64().unwrap() >= 0.75);
         }
     }
 
-    /// CTXPACK-1904: percentile thresholding is relative, so on a snippet the
-    /// requested cutoff can take the last control-flow marker with it. The
-    /// daemon now applies rule R4b's documented remedy itself — and says so —
-    /// instead of charging the client a round trip.
+    /// CTXPACK-1904 + EX05: percentile thresholding on snippets used to drop the
+    /// last control-flow marker. EX05 restores Func/CF under retained Funcs, so
+    /// `01_greet.ts` stays faithful at the default cutoff without a ladder hop.
     #[test]
     fn comprehend_recovers_snippet_context_loss_at_a_lower_cutoff() {
         let root = workspace_root();
         let cache_dir = TempDir::new().unwrap();
         let cache = cache_dir.path().join("cache.db");
 
-        // A snippet that reported `context_loss: true` at the default cutoff.
+        // A snippet that used to report `context_loss: true` at the default cutoff.
         let snippet = root
             .join("samples/hello/corpus/typescript/01_greet.ts")
             .to_string_lossy()
@@ -4131,26 +4125,21 @@ mod pack_context_tests {
         let file = &packed["files"][0];
         assert_eq!(packed["context_loss"], false, "packed={packed}");
         assert_eq!(file["context_loss"], false);
-        // The escalation is announced, with the cutoff actually used.
-        assert_eq!(file["context_loss_recovered"], true);
-        let effective = file["effective_threshold_percentile"].as_f64().unwrap();
+        // EX05 keeps CF at the requested cutoff — no R4b escalation fields.
         assert!(
-            PACK_THRESHOLD_FALLBACKS.contains(&effective),
-            "effective cutoff {effective} is not one of the documented fallbacks"
+            file.get("context_loss_recovered").is_none()
+                && file.get("effective_threshold_percentile").is_none(),
+            "EX05 should avoid escalation on greet.ts: {file}"
         );
-        assert!(effective < DEFAULT_PACK_THRESHOLD_PERCENTILE);
-        // The requested cutoff is still reported, so the reply is auditable.
+        assert!(
+            packed.get("threshold_escalated_files").is_none()
+                || packed["threshold_escalated_files"].as_u64().unwrap_or(0) == 0,
+            "packed={packed}"
+        );
         assert_eq!(
             packed["threshold_percentile"].as_f64().unwrap(),
             DEFAULT_PACK_THRESHOLD_PERCENTILE
         );
-        assert_eq!(packed["threshold_escalated_files"], 1);
-        assert_eq!(
-            packed["threshold_fallbacks"],
-            json!(PACK_THRESHOLD_FALLBACKS)
-        );
-        // Recovering context must not cost the STREAM-304 per-file target, and
-        // the recovered stream must actually carry the structure that was lost.
         assert!(
             file["reduction_ratio"].as_f64().unwrap() >= 0.75,
             "recovery dropped below the per-file target: {file}"
@@ -4158,7 +4147,7 @@ mod pack_context_tests {
         let body = file["body"].as_str().unwrap();
         assert!(
             body.contains("return"),
-            "the recovered stream must carry the control flow: {body}"
+            "the stream must carry the control flow: {body}"
         );
 
         // A file that does not need escalation is untouched: no extra fields, so
@@ -4370,12 +4359,11 @@ mod pack_context_tests {
         }
         assert!(floored > 0, "the corpus must exercise the floor");
         assert!(escalated > 0, "the corpus must still exercise the ladder");
-        // The floor must not make the escalation ladder's known rough edge worse.
-        // Measured over the corpus: exactly four files recover at cutoff 40 below
-        // the per-file target (0.6667 – 0.7241). Every one has 7..=17
-        // pre-threshold symbols, so the floor never touches them — pinning the set
-        // by name means the floor cannot quietly add to it, and a future ticket
-        // that narrows the ladder's trade has a list to work from.
+        // EX05 CF retention cleared the CTXPACK-2003 ladder rough edge: the four
+        // files that used to recover at cutoff 40 below the per-file target now
+        // stay faithful at the default cutoff (no escalation, ρ≥target). Pin the
+        // empty set so a regression that reintroduces below-target escalations
+        // is loud.
         let mut names: Vec<&str> = escalated_below_target
             .iter()
             .map(|(path, _)| path.rsplit("corpus/").next().expect("corpus-relative path"))
@@ -4383,14 +4371,9 @@ mod pack_context_tests {
         names.sort_unstable();
         assert_eq!(
             names,
-            [
-                "cpp/04_struct.cpp",
-                "java/06_Service.java",
-                "java/09_Lookup.java",
-                "kotlin/08_counter.kt",
-            ],
-            "escalation dropped a different set of corpus files below the per-file \
-             target than CTXPACK-2003 measured: {escalated_below_target:?}"
+            [] as [&str; 0],
+            "escalation dropped corpus files below the per-file target after EX05 \
+             (expected none): {escalated_below_target:?}"
         );
     }
 
@@ -4992,14 +4975,16 @@ mod pack_context_tests {
         );
 
         // A named lookup is unaffected, and its single match is complete.
+        // `greet` is the real function in hello.py; `__main__` is only a string.
         let named = query_ast_node(QueryAstNodeRequest {
             path,
             hash: None,
             node_id: None,
-            name: Some("main".into()),
+            name: Some("greet".into()),
             cache: Some(cache.to_string_lossy().into_owned()),
         })
         .expect("a named lookup");
+        assert_eq!(named["ok"], true, "named={named}");
         assert_eq!(named["match_count"], named["returned_match_count"]);
         assert_eq!(named["matches_truncated"], false);
     }

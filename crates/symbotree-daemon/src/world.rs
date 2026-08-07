@@ -526,9 +526,8 @@ fn pack_hub(
                     return Err(err);
                 }
                 crate::workspace_fs::note_bytes_source(crate::workspace_fs::BytesSource::OsDirect);
-                let source = fs::read_to_string(&abs).map_err(|e| {
-                    PlatformError::msg(format!("reading {}: {e}", abs.display()))
-                })?;
+                let source = fs::read_to_string(&abs)
+                    .map_err(|e| PlatformError::msg(format!("reading {}: {e}", abs.display())))?;
                 (path_str.clone(), source)
             }
         }
@@ -1555,8 +1554,7 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
             drop(registry);
             let mut cache = open_cache(req.cache.as_deref())?;
             for (continent, path) in continent_hub_candidates(&to, &dir) {
-                let Ok((stream_tokens, body)) =
-                    pack_hub(&mut cache, &path, threshold, &tokenizer)
+                let Ok((stream_tokens, body)) = pack_hub(&mut cache, &path, threshold, &tokenizer)
                 else {
                     continue;
                 };
@@ -1645,6 +1643,7 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn finish_travel_payload(
     _req: &PackContextRequest,
     world_id_owned: String,
@@ -1855,8 +1854,7 @@ pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformErr
                 continue;
             }
             for (continent, path) in continent_hub_candidates(cid, &dir) {
-                let Ok((stream_tokens, body)) =
-                    pack_hub(&mut cache, &path, threshold, &tokenizer)
+                let Ok((stream_tokens, body)) = pack_hub(&mut cache, &path, threshold, &tokenizer)
                 else {
                     continue;
                 };
@@ -1935,6 +1933,7 @@ pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformErr
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn finish_probe_payload(
     _req: &PackContextRequest,
     world_id_owned: String,
@@ -1999,12 +1998,7 @@ fn finish_probe_payload(
 
     let mut payload = evict_until_fits(&mut loci, reply_cap, |hz| build(hz));
     // Ensure corridor reply never silently expands into a continent dump.
-    if payload["corridor"]
-        .as_array()
-        .map(|a| a.len())
-        .unwrap_or(0)
-        > PROBE_LOCUS_CAP
-    {
+    if payload["corridor"].as_array().map(|a| a.len()).unwrap_or(0) > PROBE_LOCUS_CAP {
         loci.truncate(PROBE_LOCUS_CAP);
         payload = build(&loci);
     }
@@ -2024,7 +2018,9 @@ pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformErr
              (schema headroom {SCHEMA_HEADROOM_TOKENS} + body {MIN_LAND_BODY_TOKENS}); got {budget}"
         )));
     }
-    let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(MIN_LAND_BODY_TOKENS);
+    let reply_cap = budget
+        .saturating_sub(SCHEMA_HEADROOM_TOKENS)
+        .max(MIN_LAND_BODY_TOKENS);
 
     let mut registry = world_registry().lock().unwrap_or_else(|p| p.into_inner());
     let state = registry.get_mut(&world_id).ok_or_else(|| {
@@ -2087,8 +2083,7 @@ pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformErr
                     .min_by_key(|h| h.stream_tokens)
                     .cloned()
                     .or_else(|| {
-                        rehydrate_continent_hub(&workspace_root, &top_id, req.cache.as_deref())
-                            .ok()
+                        rehydrate_continent_hub(&workspace_root, &top_id, req.cache.as_deref()).ok()
                     })
                 {
                     let mut donor = donor;
@@ -2663,7 +2658,10 @@ mod tests {
             Ok(ok) => {
                 assert_eq!(ok["ok"], true);
                 assert!(
-                    ok["hubs"].as_array().map(|a| !a.is_empty()).unwrap_or(false),
+                    ok["hubs"]
+                        .as_array()
+                        .map(|a| !a.is_empty())
+                        .unwrap_or(false),
                     "land@3600 must keep ≥1 hub after fit-preserving eviction: {ok}"
                 );
             }
@@ -2680,10 +2678,7 @@ mod tests {
                 let after = msg.split("at least ").nth(1).unwrap_or("");
                 let digits: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
                 let suggest: usize = digits.parse().unwrap_or(0);
-                assert!(
-                    suggest > 3600,
-                    "suggest={suggest} must be >3600; msg={msg}"
-                );
+                assert!(suggest > 3600, "suggest={suggest} must be >3600; msg={msg}");
             }
         }
 

@@ -130,7 +130,7 @@
   "load_enabled_default": false,
   "maturity_corpus": "docs/project-files/14-world/fixtures/sigma-outcomes/maturity-3406-corpus.jsonl",
   "maturity_rows_loaded": 80,
-  "measured_at": "2026-08-07T15:18:42Z",
+  "measured_at": "2026-08-07T21:33:57Z",
   "non_fixture_heavy": true,
   "non_fixture_heavy_held": true,
   "ok": true,
