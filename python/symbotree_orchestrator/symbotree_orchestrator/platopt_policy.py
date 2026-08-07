@@ -363,7 +363,7 @@ def evaluate_apply(
     * ``components`` — owning components
     * ``classification`` — heal class (bug_fix / performance_optimize / …)
     * ``flags`` — dict of hard-deny attempt flags (truthy → refuse)
-    * ``fs_identity`` — MCP reply stamp (``local`` \| ``plane_split`` \| ``session``)
+    * ``fs_identity`` — MCP reply stamp (``local`` | ``plane_split`` | ``session``)
     * ``mcp_reply`` — raw MCP tool reply; ``fs_identity`` extracted when unset
     * ``requires_local_or_session_bytes`` — default true; set false for
       remote-plane + committed-fixture campaigns that do not need agent bytes
