@@ -125,23 +125,40 @@
 
 ---
 
-## (E) CLOUD-1611 math-fix-path gate table (local verify)
+## (E) CLOUD-1611 math-fix-path gate table
 
-Architecture: [CLOUD-1611-math-fix-path.md](./CLOUD-1611-math-fix-path.md).  
-Verified by `cargo test -p symbotree-daemon --lib cloud_1611_land_empty_hub` + R9 unit test + closed_loop / clamp / redaction unit tests. Live private-plane re-soak still required after deploy.
+Architecture: [CLOUD-1611-math-fix-path.md](./CLOUD-1611-math-fix-path.md).
+
+### Local (pre-deploy)
+
+Verified by `cargo test -p symbotree-daemon --lib cloud_1611_land_empty_hub` + R9 unit test + closed_loop / clamp / redaction unit tests.
 
 | Gate | Before (soak) | After (local) |
 |------|---------------|---------------|
-| **G1** land first-emit @3600 outer==inner `clamped` | FAIL dual-signal (outer true / inner false) | PASS — schema_emitted exempts prefix tokens from platform clamp |
-| **G2** land @3400 empty-hub error | FAIL “raise to at least **3400**” | PASS — measured suggest `>3400` (never stale floor when `B≥3400`) |
-| **G3** `query_ast_node(name=build_client)` on payments | FAIL `match_count=0` `ok=true` | PASS — masked-coordinate name index hits |
-| **G4** comprehend payments `func build_client` | FAIL `them costs` / comment debris | PASS — pack names from masked source only |
-| **G5** closed-loop JSON `/home/runner/work/` | FAIL absolute leaks in detail/paths | PASS unit — egress DAG relativize + `display_under_root` on promote fields |
-| **G6** land@4000 → security quest sast locus or refuse | FAIL loci explore-only @−0.36 | PASS — hub_bank / live rehydrate of top-σ continent (or `hubs_missing_for_context`) |
-| **G7** surgery dry_run counters | FAIL `replaced=1`/`edited=1` with `persisted=false` | PASS — live counters zeroed; `planned_*` retained |
-| **G8** 3× trace → list orphans | FAIL session orphan_count grew | PASS — dedupe by `(object_id, alloc_hash)`; `fresh_`/`session_orphan_count` |
+| **G1** land first-emit outer==inner `clamped` | FAIL dual-signal | PASS — schema_emitted exempts prefix tokens |
+| **G2** land @3400 empty-hub error | FAIL “raise to at least **3400**” | PASS — measured suggest `>3400` |
+| **G3** `query_ast_node(name=build_client)` | FAIL `match_count=0` | PASS |
+| **G4** comprehend `func build_client` | FAIL `them costs` | PASS |
+| **G5** closed-loop `/home/runner/work/` | FAIL absolute leaks | PASS unit |
+| **G6** land@4000 → security quest | FAIL explore loci @−0.36 | PASS rehydrate / refuse |
+| **G7** surgery dry_run counters | FAIL live `replaced`/`edited` | PASS `planned_*` + zeros |
+| **G8** 3× trace → list orphans | FAIL session grew | PASS dedupe |
 
-P3 also covered: R13 dry-run `force_regression` marks promote `ok=false`; R14 travel uses `travel_efficiency` (η) and omits pack `reduction_ratio`; R6 structured cache-miss (`path` / allowlist / hint); R7 `.symbotree/fixtures/raw_sql.c` recipe.
+### Live private-plane (post-redeploy of #175)
+
+| Gate | Result | Evidence |
+|------|--------|----------|
+| **G1** | **PASS** | first land @3800: `schema_emitted=true`, `clamped=false` (full body; no outer clamp dual-signal). @3600 now empty-hub refuses honestly (body≈1371 under reply_cap race) — see G2 |
+| **G2** | **PASS** | @3400 → `raise … to at least 3571` (measured; not stale 3400) |
+| **G3** | **PASS** | `build_client` + `open_ledger` → `match_count=1` |
+| **G4** | **PASS** | payments body: `func build_client` / `func dsn` |
+| **G5** | **PASS** | closed-loop dry_run: zero `/home/runner/work/`; paths like `.symbotree/closed-loop-sandbox/plan.json` |
+| **G6** | **PASS** | land@4000 → security quest: `loci[0]=crates/symbotree-sast/src/lib.rs` score `0.992` |
+| **G7** | **PASS** | dry_run: `applied=0`, `replaced=0`, `edited=0`, `planned_replaced=1`, `planned_edited=1`, `persisted=false` |
+| **G8** | **PASS** | 3× trace + list: `fresh_orphan_count=1`, `session_orphan_count=1`, `tracked_object_count=1` |
+
+Also live: R6 structured miss (`path` + `allowlist` + `hint`); R14 travel has `travel_efficiency`/`eta`, no pack `reduction_ratio`.
+
 
 
 | Area | Why |
