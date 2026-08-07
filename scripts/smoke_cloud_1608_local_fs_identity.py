@@ -10,6 +10,7 @@ fs_identity module, edge freeze) and never needs a live daemon.
 
 Usage:
   python3 scripts/smoke_cloud_1608_local_fs_identity.py --dry-run
+  python3 scripts/smoke_cloud_1608_local_fs_identity.py --cold-path
   python3 scripts/smoke_cloud_1608_local_fs_identity.py
 """
 
