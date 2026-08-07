@@ -12,8 +12,9 @@ CLOUD-1607 FS stitch remains open — prefer co-located daemon for live tools.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 WORLD_CLINIC_TICKETS = {"WORLD-3306"}
 

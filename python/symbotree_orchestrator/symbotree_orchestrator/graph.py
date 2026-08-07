@@ -76,7 +76,6 @@ from symbotree_orchestrator.parser_pool import (
 )
 from symbotree_orchestrator.planner import plan_ticket
 from symbotree_orchestrator.platopt_validate import PLATOPT_TICKETS, verify_platopt
-from symbotree_orchestrator.world_validate import WORLD_TICKETS, verify_world
 from symbotree_orchestrator.private_mcp_plane import verify_private_mcp_plane
 from symbotree_orchestrator.quant_latency_profile import verify_quant_latency_profile
 from symbotree_orchestrator.quant_module import verify_quant_module
@@ -105,6 +104,7 @@ from symbotree_orchestrator.warm_sticky_validate import (
     WARM_STICKY_TICKETS,
     verify_warm_sticky,
 )
+from symbotree_orchestrator.world_validate import WORLD_TICKETS, verify_world
 
 #: Tickets whose apply-mode execution should exercise the Rust CPU worker
 #: pool (PARSER-103) via a non-blocking async dispatch node, rather than

@@ -87,7 +87,7 @@ def _extract_edge_tools(allow_src: str) -> list[str]:
     m = re.search(
         r"pub const AUTONOMY_EDGE_TOOLS: &\[&str\] = &\[(.*?)\];",
         allow_src,
-        re.S,
+        re.DOTALL,
     )
     if not m:
         return []
