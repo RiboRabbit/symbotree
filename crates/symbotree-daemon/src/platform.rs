@@ -53,8 +53,11 @@ use symbotree_decoder::{
     is_stage4_deny, localize_intents, parse_intent_batch_str, DecodeRequest, NativeCompiler,
 };
 use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
-use symbotree_instrument::{ProbeManager, UsdtAttachTarget};
-use symbotree_parser::{parse_masked_source, ParserWorkerPool, WorkerPoolConfig};
+use symbotree_instrument::{
+    discover_high_risk_targets, trace_object_staleness as trace_staleness_on_parsed, ProbeManager,
+    UsdtAttachTarget,
+};
+use symbotree_parser::parse_masked_source;
 use symbotree_stream::{
     detect_context_loss, render_compact_stream_body, serialize_ranked_ast, serialize_ranked_cached,
     ApproxCl100kTokenizer, RankOptions, StreamOptions, MIN_THRESHOLD_PRE_SYMBOLS,
@@ -93,6 +96,13 @@ pub struct ExecuteAstSurgeryRequest {
     pub compile: bool,
     #[serde(default)]
     pub cache: Option<String>,
+    /// When true (MCP default), compute intents/edits/fidelity and return
+    /// `modified_source` without writing durable bytes or claiming apply.
+    #[serde(default = "default_true")]
+    pub dry_run: bool,
+    /// Explicit durable apply. When true, forces `dry_run=false`.
+    #[serde(default)]
+    pub apply: bool,
 }
 
 fn default_target_name() -> String {
@@ -1250,8 +1260,14 @@ fn parse_source_file(
 }
 
 /// MCP `execute_ast_surgery` — Local AST Surgery behind optional SMT admission.
+///
+/// MCP default is `dry_run=true`: compute intents / fidelity / `modified_source`
+/// without writing durable bytes. Set `apply=true` (or `dry_run=false`) to
+/// attempt a write; `applied` never claims durable success when bytes were not
+/// persisted (cloud residual N4).
 pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, PlatformError> {
     let path = req.path;
+    let dry_run = if req.apply { false } else { req.dry_run };
     let (language, source, parsed) = parse_source_file(&path)?;
     let mut cache = open_cache(req.cache.as_deref())?;
     cache
@@ -1341,6 +1357,10 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                     "ok": false,
                     "tool": "execute_ast_surgery",
                     "path": path,
+                    "dry_run": dry_run,
+                    "persisted": false,
+                    "write_pending": false,
+                    "applied": 0,
                     "decoder_admitted": false,
                     "gatekeeping": gate,
                 });
@@ -1354,6 +1374,10 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                     "ok": false,
                     "tool": "execute_ast_surgery",
                     "path": path,
+                    "dry_run": dry_run,
+                    "persisted": false,
+                    "write_pending": false,
+                    "applied": 0,
                     "error": "SMT gate enabled but no gatekeeping report",
                 }));
             }
@@ -1370,12 +1394,13 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
     let request = DecodeRequest {
         path: path.clone(),
         language,
-        source,
+        source: source.clone(),
         intents,
         require_smt_admission: req.smt_gate,
     };
     // Prefer the transactional path so Stage 4 Deny / terminal failure never
     // persist partial edits (DECODER-504 O(1) rollback remains intact).
+    // Durable FS commit is gated separately below via dry_run / apply.
     let decoded = decode_with_rollback(
         &mut cache,
         &request,
@@ -1407,21 +1432,113 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
 
     match decoded {
         Ok(decoded) => {
+            let planned = decoded.applied;
             let mut value = serde_json::to_value(&decoded)?;
             if let Some(obj) = value.as_object_mut() {
                 obj.insert("ok".into(), json!(true));
                 obj.insert("tool".into(), json!("execute_ast_surgery"));
                 obj.insert("llm_syntax_bypassed".into(), json!(true));
+                obj.insert("dry_run".into(), json!(dry_run));
+                obj.insert("planned".into(), json!(planned));
+                obj.insert("edited".into(), json!(planned));
             }
+            stamp_surgery_persist_honesty(&mut value, &path, &decoded.modified_source, dry_run)?;
             Ok(value)
         }
         Err(err) => Ok(json!({
             "ok": false,
             "tool": "execute_ast_surgery",
             "path": path,
+            "dry_run": dry_run,
+            "persisted": false,
+            "write_pending": false,
+            "applied": 0,
             "error": err.to_string(),
         })),
     }
+}
+
+/// Stamp durable-apply honesty on an AST surgery reply (cloud residual N4).
+///
+/// `applied` is reserved for durable writes that actually landed (or were
+/// accepted into session pending). In-memory splice counts live in `planned` /
+/// `edited` / `replaced` / etc.
+fn stamp_surgery_persist_honesty(
+    value: &mut Value,
+    path: &str,
+    modified_source: &str,
+    dry_run: bool,
+) -> Result<(), PlatformError> {
+    let Some(obj) = value.as_object_mut() else {
+        return Ok(());
+    };
+    if dry_run {
+        obj.insert("applied".into(), json!(0));
+        obj.insert("persisted".into(), json!(false));
+        obj.insert("write_pending".into(), json!(false));
+        obj.insert(
+            "persist_reason".into(),
+            json!("dry_run: inspection only; pass apply=true to write"),
+        );
+        return Ok(());
+    }
+
+    let resolver = crate::workspace_fs::PathResolver::from_env();
+    if resolver.is_session() {
+        match resolver.write_bytes(path, modified_source.as_bytes(), true) {
+            Ok(_) => {
+                obj.insert("applied".into(), json!(0));
+                obj.insert("persisted".into(), json!(false));
+                obj.insert("write_pending".into(), json!(true));
+                obj.insert(
+                    "persist_reason".into(),
+                    json!("session: bytes queued as pending agent apply; not durable on plane"),
+                );
+                obj.insert("ok".into(), json!(true));
+            }
+            Err(err) => {
+                obj.insert("ok".into(), json!(false));
+                obj.insert("applied".into(), json!(0));
+                obj.insert("persisted".into(), json!(false));
+                obj.insert("write_pending".into(), json!(false));
+                obj.insert(
+                    "persist_reason".into(),
+                    json!(format!("session write refused: {err}")),
+                );
+            }
+        }
+        return Ok(());
+    }
+
+    // Local / non-session: write through the OS path (CLI-compatible apply).
+    let os_path = {
+        let p = Path::new(path);
+        if p.is_file() || p.parent().map(|d| d.is_dir()).unwrap_or(false) {
+            p.to_path_buf()
+        } else {
+            resolver.workspace_root.join(p)
+        }
+    };
+    match std::fs::write(&os_path, modified_source) {
+        Ok(()) => {
+            let planned = obj.get("planned").and_then(|v| v.as_u64()).unwrap_or(0);
+            obj.insert("applied".into(), json!(planned));
+            obj.insert("persisted".into(), json!(true));
+            obj.insert("write_pending".into(), json!(false));
+            obj.insert("persist_reason".into(), json!("os_write"));
+        }
+        Err(err) => {
+            obj.insert("ok".into(), json!(false));
+            obj.insert("applied".into(), json!(0));
+            obj.insert("persisted".into(), json!(false));
+            obj.insert("write_pending".into(), json!(false));
+            obj.insert(
+                "persist_reason".into(),
+                json!(format!("os write failed: {err}")),
+            );
+        }
+    }
+    Ok(())
 }
 
 /// MCP `query_ast_node` — parse + hash + CACHE-201 lookup.
@@ -1561,10 +1678,15 @@ pub fn run_sast_scan(req: RunSastScanRequest) -> Result<Value, PlatformError> {
         ));
     }
 
-    let config = WorkerPoolConfig::from_env();
-    let pool = ParserWorkerPool::new(config)
-        .map_err(|err| PlatformError::msg(format!("parser pool: {err}")))?;
-    let parsed_batch = pool.parse_files_blocking(paths.clone());
+    // Route opens through read_source_text / PathResolver so session planes
+    // stamp bytes_source honestly (cloud residual N6).
+    let mut parsed_batch: Vec<Result<symbotree_core::ParseResult, PlatformError>> = Vec::new();
+    for path in &paths {
+        match parse_source_file(path) {
+            Ok((_lang, _src, parsed)) => parsed_batch.push(Ok(parsed)),
+            Err(err) => parsed_batch.push(Err(err)),
+        }
+    }
 
     let mut cache = open_cache(req.cache.as_deref())?;
     let mode = if req.structural {
@@ -1792,9 +1914,13 @@ pub fn list_probe_targets(
 
     if let Some(path) = req.path.as_deref().filter(|p| !p.is_empty()) {
         let mut cache = open_cache(req.cache.as_deref())?;
-        let discovery = probes
-            .discover(&mut cache, Path::new(path))
-            .map_err(PlatformError::msg)?;
+        // PathResolver open stamps bytes_source under session (N6).
+        let (_language, source, parsed) = parse_source_file(path)?;
+        cache
+            .upsert_parse(&parsed)
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+        let discovery = discover_high_risk_targets(&parsed, &cache, Some(&source))
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
         body["path"] = json!(path);
         body["nodes_inspected"] = json!(discovery.nodes_inspected);
         body["target_count"] = json!(discovery.targets.len());
@@ -1840,9 +1966,19 @@ pub fn trace_object_staleness(
         ));
     }
     let mut cache = open_cache(req.cache.as_deref())?;
-    let report = probes
-        .trace_object_staleness(&mut cache, Path::new(&req.path))
-        .map_err(PlatformError::msg)?;
+    // PathResolver open stamps bytes_source under session (N6).
+    let (_language, source, parsed) = parse_source_file(&req.path)?;
+    cache
+        .upsert_parse(&parsed)
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    let report = trace_staleness_on_parsed(
+        &mut cache,
+        &parsed,
+        &source,
+        Some(probes.ip_map()),
+        probes.objects(),
+    )
+    .map_err(|err| PlatformError::msg(err.to_string()))?;
 
     Ok(with_probe_honesty(
         probes,
@@ -1868,9 +2004,18 @@ pub fn list_stale_objects(
     let mut refreshed = None;
     if let Some(path) = req.path.as_deref().filter(|p| !p.is_empty()) {
         let mut cache = open_cache(req.cache.as_deref())?;
-        let report = probes
-            .trace_object_staleness(&mut cache, Path::new(path))
-            .map_err(PlatformError::msg)?;
+        let (_language, source, parsed) = parse_source_file(path)?;
+        cache
+            .upsert_parse(&parsed)
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+        let report = trace_staleness_on_parsed(
+            &mut cache,
+            &parsed,
+            &source,
+            Some(probes.ip_map()),
+            probes.objects(),
+        )
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
         refreshed = Some(report);
     }
     let orphaned = probes.list_stale_objects();
@@ -1888,53 +2033,75 @@ pub fn list_stale_objects(
 }
 
 /// INSTRUMENT-604: drain the lock-free eBPF ring buffer asynchronously.
+///
+/// Semantically equivalent to `list_telemetry_events(drain=true)` for the
+/// drained batch (same ProbeManager queue / process-wide sink).
 pub fn drain_probe_telemetry(
     probes: &ProbeManager,
     req: DrainProbeTelemetryRequest,
 ) -> Result<Value, PlatformError> {
-    let stats_before = probes.ring_stats();
     let max = match req.max {
         Some(0) | None => usize::MAX,
         Some(n) => n,
     };
-    let events = probes.drain_telemetry(max);
-    let stats_after = probes.ring_stats();
     Ok(with_probe_honesty(
         probes,
-        json!({
-            "ok": true,
-            "tool": "drain_probe_telemetry",
-            "drained": events.len(),
-            "events": events,
-            "stats_before": stats_before,
-            "stats_after": stats_after,
-            "lock_free": true,
-        }),
+        drain_telemetry_batch(probes, max, "drain_probe_telemetry"),
     ))
 }
 
 /// INSTRUMENT-604: list ring-buffer stats and optionally drain a batch.
+///
+/// When `drain=true`, the drained batch is identical to what
+/// [`drain_probe_telemetry`] would return for the same `max` (shared queue).
 pub fn list_telemetry_events(
     probes: &ProbeManager,
     req: ListTelemetryEventsRequest,
 ) -> Result<Value, PlatformError> {
+    if req.drain {
+        let max = if req.max == 0 {
+            usize::MAX
+        } else {
+            req.max
+        };
+        let mut body = drain_telemetry_batch(probes, max, "list_telemetry_events");
+        // Preserve list-shaped `stats` alias (= stats_before) for peek-compatible clients.
+        if let Some(obj) = body.as_object_mut() {
+            if let Some(before) = obj.get("stats_before").cloned() {
+                obj.insert("stats".into(), before);
+            }
+        }
+        return Ok(with_probe_honesty(probes, body));
+    }
     let stats = probes.ring_stats();
-    let events = if req.drain {
-        probes.drain_telemetry(req.max)
-    } else {
-        Vec::new()
-    };
     Ok(with_probe_honesty(
         probes,
         json!({
             "ok": true,
             "tool": "list_telemetry_events",
             "stats": stats,
-            "drained": events.len(),
-            "events": events,
+            "stats_before": stats,
+            "stats_after": stats,
+            "drained": 0,
+            "events": [],
             "lock_free": true,
         }),
     ))
+}
+
+fn drain_telemetry_batch(probes: &ProbeManager, max: usize, tool: &str) -> Value {
+    let stats_before = probes.ring_stats();
+    let events = probes.drain_telemetry(max);
+    let stats_after = probes.ring_stats();
+    json!({
+        "ok": true,
+        "tool": tool,
+        "drained": events.len(),
+        "events": events,
+        "stats_before": stats_before,
+        "stats_after": stats_after,
+        "lock_free": true,
+    })
 }
 
 /// INSTRUMENT-603: inject USDT NOP markers into JIT high-risk AST nodes.

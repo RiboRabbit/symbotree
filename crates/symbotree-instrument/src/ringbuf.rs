@@ -83,11 +83,29 @@ impl EbpfRingBuffer {
         self.dropped.load(Ordering::Relaxed)
     }
 
-    /// Approximate number of events waiting to be drained.
+    /// Number of events waiting that [`Self::drain`] / [`Self::try_pop`] can
+    /// actually return right now.
+    ///
+    /// Counts only the published FIFO prefix (slot sequence == claim+1). Claimed
+    /// but not-yet-published slots are excluded so `pending` cannot disagree
+    /// with an immediate drain (INSTRUMENT-604 / cloud residual N3).
     pub fn pending(&self) -> u64 {
-        let w = self.write_pos.load(Ordering::Acquire);
         let r = self.read_pos.load(Ordering::Acquire);
-        w.saturating_sub(r).min(self.capacity)
+        let w = self.write_pos.load(Ordering::Acquire);
+        let claimed = w.saturating_sub(r).min(self.capacity);
+        let mut published = 0u64;
+        for i in 0..claimed {
+            let pos = r.wrapping_add(i);
+            let slot = &self.slots[(pos & self.mask) as usize];
+            let seq = slot.sequence.load(Ordering::Acquire);
+            if seq == pos.wrapping_add(1) {
+                published += 1;
+            } else {
+                // FIFO: an unpublished gap ends the drainable prefix.
+                break;
+            }
+        }
+        published
     }
 
     /// Non-blocking push. Returns `false` when the ring is full (event dropped).
@@ -151,12 +169,29 @@ impl EbpfRingBuffer {
     }
 
     /// Drain up to `max` events into a Vec for offline post-mortem analysis.
+    ///
+    /// Briefly spins when `write_pos` is ahead of `read_pos` but the next slot
+    /// is not yet published, so a concurrent producer cannot make
+    /// `pending > 0` while this drain returns empty.
     pub fn drain(&self, max: usize) -> Vec<TelemetryEvent> {
-        let mut out = Vec::with_capacity(max.min(self.pending() as usize));
+        let mut out = Vec::with_capacity(max.min(self.pending() as usize).max(1).min(4096));
+        let mut spins = 0u32;
         while out.len() < max {
             match self.try_pop() {
-                Some(ev) => out.push(ev),
-                None => break,
+                Some(ev) => {
+                    out.push(ev);
+                    spins = 0;
+                }
+                None => {
+                    let w = self.write_pos.load(Ordering::Acquire);
+                    let r = self.read_pos.load(Ordering::Acquire);
+                    if w > r && spins < 128 {
+                        spins += 1;
+                        std::hint::spin_loop();
+                        continue;
+                    }
+                    break;
+                }
             }
         }
         out
@@ -197,20 +232,22 @@ impl TelemetrySink for EbpfRingBuffer {
 /// Shared handle used by [`ProbeManager`] and the process-wide sink.
 pub type SharedRingBuffer = Arc<EbpfRingBuffer>;
 
-/// Create a shared ring and optionally install it as the process-wide sink.
+/// Create a shared ring (does not install the process-wide sink by itself).
 pub fn new_shared_ring(capacity: usize) -> SharedRingBuffer {
     Arc::new(EbpfRingBuffer::with_capacity(capacity))
 }
 
+static GLOBAL_RING: OnceLock<SharedRingBuffer> = OnceLock::new();
+
 /// Process-wide ring buffer (installed as the telemetry sink on first use).
 pub fn global_ring_buffer() -> SharedRingBuffer {
-    static RING: OnceLock<SharedRingBuffer> = OnceLock::new();
-    RING.get_or_init(|| {
-        let ring = new_shared_ring(DEFAULT_RING_CAPACITY);
-        let _ = install_telemetry_sink(ring.clone());
-        ring
-    })
-    .clone()
+    GLOBAL_RING
+        .get_or_init(|| {
+            let ring = new_shared_ring(DEFAULT_RING_CAPACITY);
+            let _ = install_telemetry_sink(ring.clone());
+            ring
+        })
+        .clone()
 }
 
 /// Ensure the process-wide sink is installed (idempotent).
