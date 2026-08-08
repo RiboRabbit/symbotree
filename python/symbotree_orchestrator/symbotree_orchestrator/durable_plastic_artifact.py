@@ -89,6 +89,7 @@ def build_artifact(
     *,
     promote_ready: bool = False,
     updates_applied: int = 1,
+    coord_updates: list[int] | None = None,
 ) -> dict[str, Any]:
     content_hash = plastic_content_hash(
         weights,
@@ -97,7 +98,7 @@ def build_artifact(
         promote_ready,
         updates_applied,
     )
-    return {
+    doc: dict[str, Any] = {
         "schema": PLASTIC_SCHEMA,
         "ticket": TICKET,
         "prior_hash": EXPECTED_MATURITY_HASH,
@@ -110,6 +111,13 @@ def build_artifact(
         "claim_bound": "durable_plastic_adapter_not_maturity_rewrite",
         "maturity_fs_mutated": False,
     }
+    if coord_updates is not None:
+        if len(coord_updates) != FLAT_DIM:
+            raise ValueError("coord_updates dim mismatch")
+        doc["coord_updates"] = [int(c) for c in coord_updates]
+        doc["crdt_ticket"] = "COGARCH-3521"
+        doc["crdt_rule"] = "lww_per_coord"
+    return doc
 
 
 def load_artifact(doc: dict[str, Any]) -> tuple[list[float], dict[str, Any]]:

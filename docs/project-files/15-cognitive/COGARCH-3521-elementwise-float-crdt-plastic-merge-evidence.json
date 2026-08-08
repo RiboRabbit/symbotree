@@ -1,0 +1,217 @@
+{
+  "adr": "docs/project-files/15-cognitive/COGARCH-3521-elementwise-float-crdt-plastic-merge-adr.md",
+  "algebra": {
+    "associative": true,
+    "claim": "per-coordinate LWW-Register join-semilattice; clip identity on valid inputs",
+    "commutative": true,
+    "idempotent": true,
+    "non_claims": [
+      "average_merge_not_implemented",
+      "max_abs_signed_not_a_lattice_on_weights"
+    ]
+  },
+  "catalog": {
+    "COGARCH-3521": "implemented"
+  },
+  "complexity": {
+    "d": 40,
+    "merge": "O(d)",
+    "payload_bound": 32000
+  },
+  "crdt_rule": "lww_per_coord",
+  "edge_mutator": false,
+  "epic": "COGARCH-3500",
+  "epoch": "E_plasticity",
+  "expected_maturity_content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+  "expected_maturity_sha256": "4e7891be8fce8c09aa3563269d6e7bb15f4b65a81ba1d9531852b3012bcceae3",
+  "falsifiers": [
+    "silent_maturity_overwrite",
+    "cal_bypass",
+    "edge_mutator",
+    "auto_merge_to_main",
+    "ci_default_crdt",
+    "cross_tenant_merge",
+    "commutativity_without_proof",
+    "new_mcp_tool_or_mode",
+    "clip_broken_after_merge",
+    "silent_lww_behavior_change_when_crdt_off"
+  ],
+  "gate_matrix": [
+    {
+      "case": "default_ci_pins",
+      "crdt_applied": false,
+      "reason": "plasticity_disabled",
+      "sync_applied": false,
+      "sync_mode": "inactive"
+    },
+    {
+      "case": "cross_tenant",
+      "crdt_applied": false,
+      "crdt_clip_ok": true,
+      "crdt_coords_merged": 0,
+      "crdt_rule": "refused",
+      "crdt_ticket": "COGARCH-3521",
+      "maturity_fs_mutated": false,
+      "sync_applied": false,
+      "sync_mode": "refused",
+      "sync_reason": "cross_tenant_refused"
+    },
+    {
+      "case": "prior_mismatch",
+      "crdt_applied": false,
+      "crdt_clip_ok": true,
+      "crdt_coords_merged": 0,
+      "crdt_rule": "refused",
+      "crdt_ticket": "COGARCH-3521",
+      "maturity_fs_mutated": false,
+      "sync_applied": false,
+      "sync_mode": "refused",
+      "sync_reason": "durable_prior_hash_mismatch"
+    },
+    {
+      "case": "plane_split_unproven",
+      "crdt_applied": false,
+      "crdt_clip_ok": true,
+      "crdt_coords_merged": 0,
+      "crdt_rule": "refused",
+      "crdt_ticket": "COGARCH-3521",
+      "maturity_fs_mutated": false,
+      "sync_applied": false,
+      "sync_mode": "refused",
+      "sync_reason": "e4_remote_bit_identity_unproven"
+    }
+  ],
+  "generated_at": "2026-08-08T20:58:12Z",
+  "human_unlock_3517": {
+    "authorized": true,
+    "maturity_invariant": {
+      "content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+      "sha256": "4e7891be8fce8c09aa3563269d6e7bb15f4b65a81ba1d9531852b3012bcceae3"
+    },
+    "not_in_scope": [
+      "offline_maturity_retrain",
+      "new_calibrated_pin",
+      "l5_auto_merge",
+      "edge_widen"
+    ],
+    "promote_semantics": "plastic_adapter_file_only",
+    "unlock_scope": "COGARCH-3517_durable_plastic_adapter_only"
+  },
+  "human_unlock_continuity_3521": {
+    "authorized": true,
+    "continuity_refs": [
+      "#203",
+      "#204",
+      "#205",
+      "#206",
+      "#207",
+      "#208",
+      "#209",
+      "#210"
+    ],
+    "ops_pin_recipe": {
+      "SYMBOTREE_FS_IDENTITY": "local|session|plane_split (honest)",
+      "SYMBOTREE_PLASTICITY": "1",
+      "SYMBOTREE_PLASTIC_CRDT": "1 (3521; never CI default)",
+      "SYMBOTREE_PLASTIC_DURABLE_WRITE": "1",
+      "SYMBOTREE_PLASTIC_PROMOTE_AUTHORIZE": "1 (adapter only)",
+      "SYMBOTREE_PLASTIC_SYNC_PEER": "peer plastic path (optional)",
+      "SYMBOTREE_PLASTIC_SYNC_RPC": "1 (optional transport)",
+      "SYMBOTREE_SIGMA_WEIGHTS_LOAD": "\u22600",
+      "SYMBOTREE_WORKSPACE_SESSION": "session id (optional session_fs_rpc)"
+    },
+    "still_forbidden": [
+      "maturity_overwrite",
+      "ci_default_crdt",
+      "cross_tenant_merge",
+      "new_mcp_tool_or_mode",
+      "offline_maturity_retrain"
+    ]
+  },
+  "kpis": {
+    "crdt_ew_ok": true,
+    "cross_tenant_refused": true,
+    "flat_dim": 40,
+    "identical_noop": true,
+    "laws": {
+      "associative": true,
+      "commutative": true,
+      "complexity": "O(d)",
+      "flat_dim": 40,
+      "idempotent": true,
+      "lww_baseline_drops_peer_coord": true,
+      "ok": true,
+      "peer_coords_preserved": true,
+      "rule": "lww_per_coord",
+      "within_clip_c": true
+    },
+    "lww_pin_off_ok": true,
+    "ok": true,
+    "payload_bytes_bound": 32000,
+    "promote_maturity_refused": true,
+    "within_clip_c": true
+  },
+  "l5_auto_merge": false,
+  "live_default_pin_probe": {
+    "cal_passed": null,
+    "crdt_applied": null,
+    "crdt_ticket": null,
+    "durable_ticket": null,
+    "durable_written": null,
+    "e4_fs_stitch": null,
+    "fs_identity": null,
+    "maturity_fs_mutated": null,
+    "mcp_tools_new": null,
+    "promote_ready": null,
+    "remote_ticket": null,
+    "stitch_ticket": null,
+    "sync_applied": null,
+    "sync_mode": null,
+    "sync_ticket": null,
+    "tint_applied": null,
+    "weight_source": null
+  },
+  "markers": {
+    "ci_default_crdt_absent": true,
+    "circle_present": true,
+    "crdt_env_pin": true,
+    "crdt_ew_mode": true,
+    "crdt_fields": true,
+    "crdt_ticket_in_rs": true,
+    "edge_allowlist_sha256": "b9579d3b3d3c66bb911a55a242db85b37f80750c014177d6e7ddbb3e34749f5d",
+    "edge_byte_stable": true,
+    "elementwise_lww_merge": true,
+    "github_workflows_present": true,
+    "maturity_hash_pin": true,
+    "maturity_never_overwrite": true,
+    "maturity_sha256_pin": true,
+    "mcp_mentions_3521": true,
+    "module_present": true,
+    "no_new_pack_context_mode": true
+  },
+  "maturity_bytes_unchanged": true,
+  "maturity_sha256_observed": "4e7891be8fce8c09aa3563269d6e7bb15f4b65a81ba1d9531852b3012bcceae3",
+  "mcp_tools_new": 0,
+  "parent": "COGARCH-3520",
+  "plastic_rel": ".symbotree/sigma-weights-plastic-v1.json",
+  "qa_matrix_cases": [
+    "default_ci_pins_fail_closed",
+    "3518_3520_lww_non_regress_crdt_off",
+    "same_tenant_elementwise_merge_clip_ok",
+    "cross_tenant_refuse",
+    "prior_hash_mismatch_refuse",
+    "promote_maturity_refuse",
+    "crdt_off_no_silent_hybrid",
+    "maturity_sha256_unchanged",
+    "edge_allowlist_byte_stable_mcp_tools_new_0",
+    "session_byte_budget_refuse_if_transport"
+  ],
+  "residual_after_3521": [
+    "offline_maturity_retrain_new_calibrated_pin",
+    "true_multi_host_soak_second_host_redeploy",
+    "l5_auto_merge_still_refused"
+  ],
+  "status": "implemented",
+  "ticket": "COGARCH-3521",
+  "verify_ok": true
+}
