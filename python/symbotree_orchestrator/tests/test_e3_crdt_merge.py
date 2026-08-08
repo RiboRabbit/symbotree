@@ -123,7 +123,7 @@ def test_verify_with_live_probe():
     assert ev["kpis"]["cross_tenant_leakage"] == 0
     assert ev["catalog"]["COGARCH-3512"] == "implemented"
     assert ev["catalog"]["COGARCH-3513"] in ("chartered", "implemented")
-    assert ev["catalog"]["COGARCH-3514"] == "chartered"
+    assert ev["catalog"]["COGARCH-3514"] == "implemented"
     assert ev["catalog"]["COGARCH-3515"] == "chartered"
     assert ev["catalog"]["next_open_42"] is None
     assert ev["l5_auto_merge"] is False
@@ -170,6 +170,6 @@ def test_catalog_phase42():
     catalog = load_catalog(_root())
     assert catalog.get("COGARCH-3512").status == "implemented"
     assert catalog.get("COGARCH-3513").status in ("chartered", "implemented")
-    assert catalog.get("COGARCH-3514").status == "chartered"
+    assert catalog.get("COGARCH-3514").status == "implemented"
     assert catalog.get("COGARCH-3515").status == "chartered"
     assert catalog.next_open(42) is None

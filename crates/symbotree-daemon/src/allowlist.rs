@@ -462,4 +462,14 @@ mod tests {
         assert_eq!(edge, expected);
         assert_eq!(edge.len(), 8);
     }
+
+    /// COGARCH-3514: E∞ Cov soak is honesty-only — no new edge tool / no widen.
+    #[test]
+    fn cogarch_3514_keeps_pack_context_off_autonomy_edge() {
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("e_infinity_cov"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"e_infinity_cov"));
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+    }
 }

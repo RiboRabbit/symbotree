@@ -104,6 +104,9 @@ jobs:
           # COGARCH-3513: E6 sticky atlas stays LOAD=0 / policy=fast; cross-tenant
           # sticky refuse; ADAPTIVE_TAU=0 forces fixed ladder when required; no
           # plasticity SGD (3514/3515 remain chartered).
+          # COGARCH-3514: E∞ Cov soak stays LOAD=0 / policy=fast; ADAPTIVE_TAU=0
+          # forces fixed ladder when required; no plasticity SGD (3515 remains
+          # chartered).
           environment:
             SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
           command: cargo test --workspace

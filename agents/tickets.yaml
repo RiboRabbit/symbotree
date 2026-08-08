@@ -5633,22 +5633,37 @@ phases:
         depends_on: [COGARCH-3512]
 
   - id: 44
-    name: Cognitive Architect — E∞ Cov soak (chartered stub)
+    name: Cognitive Architect — E∞ Cov soak
     goal: >
-      Catalog stub only for E∞ continuous Cov→1 soak. status=chartered.
+      E∞ continuous Cov→1 soak / coverage honesty under budget B.
+      status=implemented.
     tickets:
       - id: COGARCH-3514
-        title: E∞ Cov soak (chartered)
+        title: E∞ Cov soak (working-set coverage under B)
         epic: COGARCH-3500
         priority: 165
-        status: chartered
+        status: implemented
         paths:
           [
+            docs/project-files/15-cognitive/COGARCH-3514-e-infinity-cov-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3514-e-infinity-cov-evidence.json,
             docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            crates/symbotree-daemon/src/e_infinity_cov.rs,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/lib.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/e_infinity_cov.py,
+            python/symbotree_orchestrator/tests/test_e_infinity_cov.py,
+            .circleci/config.yml,
+            .github/workflows/ci.yml,
             agents/tickets.yaml,
           ]
         notes: >
-          Chartered stub. Last cognitive epoch soak before 3515 plasticity.
+          E∞ Cov soak PoC: cumulative working-set hub coverage under fixed B;
+          land/roam/evolve e_infinity honesty envelope; offline constrained soak
+          harness; clamped_rate=0; isolation=0; 3508–3513 non-regress; 3515 remains
+          chartered. No plasticity SGD. No new MCP tools.
         depends_on: [COGARCH-3513]
 
   - id: 45
