@@ -159,7 +159,7 @@ def test_write_skips_without_env(monkeypatch):
 def test_catalog_phase40():
     catalog = load_catalog(_root())
     assert catalog.get("COGARCH-3510").status == "implemented"
-    assert catalog.get("COGARCH-3515").status == "chartered"
+    assert catalog.get("COGARCH-3515").status == "implemented"
     assert catalog.get("COGARCH-3515").needs_work is False
     assert catalog.next_open(40) is None
     # Chartered plasticity must not reopen the global work queue.

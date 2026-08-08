@@ -101,8 +101,9 @@ jobs:
         # sticky refuse; ADAPTIVE_TAU=0 forces fixed ladder when required; no
         # plasticity SGD (3514/3515 remain chartered).
         # COGARCH-3514: E∞ Cov soak stays LOAD=0 / policy=fast; ADAPTIVE_TAU=0
-        # forces fixed ladder when required; no plasticity SGD (3515 remains
-        # chartered).
+        # forces fixed ladder when required; plasticity fail-closed (3515).
+        # COGARCH-3515: guarded online plasticity — CI pin LOAD=0 and keep
+        # SYMBOTREE_PLASTICITY unset/0 (fail-closed; no silent weight drift).
         env:
           SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
         run: cargo test --workspace

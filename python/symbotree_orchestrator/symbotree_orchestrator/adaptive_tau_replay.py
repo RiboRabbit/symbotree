@@ -309,12 +309,9 @@ def inspect_3511_markers(root: Path) -> dict[str, Any]:
         "replay_hook_in_evolve": "replay_offline" in world,
         "replay_cap_bounded": f"REPLAY_CAP: usize = {REPLAY_CAP}" in homeo
         or "REPLAY_CAP" in homeo,
-        "no_plasticity_sgd_in_3511": (
-            not plasticity_impl.is_file() and mutator_defs.isdisjoint(forbidden)
-        ),
-        "plasticity_cataloged_3515": (
-            "COGARCH-3515" in tickets and "chartered" in tickets
-        ),
+        "no_plasticity_sgd_in_3511": mutator_defs.isdisjoint(forbidden),
+        "plasticity_cataloged_3515": "COGARCH-3515" in tickets,
+        "plasticity_3515_module_present": plasticity_impl.is_file(),
         "clinic_3510_module_present": clinic.is_file(),
         "no_stream_302_rewrite": "IntentOp" in stream
         and "<<<STREAM_BODY>>>" in stream,
@@ -381,7 +378,7 @@ def build_evidence(
         and "pack_context" not in edge_tools
         and catalog.get(TICKET) is not None
         and getattr(t3511, "status", None) == "implemented"
-        and getattr(t3515, "status", None) == "chartered"
+        and getattr(t3515, "status", None) == "implemented"
         and (calibrated if live else True)
         and (live.get("context_loss") is False if live else True)
         and (live.get("clamped") is False if live else True)
@@ -399,7 +396,7 @@ def build_evidence(
         "claim": (
             "Adaptive τ closed-form schedule under L_t + offline/session replay "
             "consolidation on evolve; clamped_rate=0 happy path; LOAD=0/policy=fast "
-            "determinism; 3508/3509/3510 non-regress; zero plasticity SGD (3515 chartered)."
+            "determinism; 3508/3509/3510 non-regress; zero plasticity SGD (3515 separate)."
         ),
         "complexity": {
             "tau_schedule": "O(1) per turn",
@@ -502,7 +499,7 @@ def build_evidence(
             "stream_302_dialect_changed",
             "new_mcp_tool_added",
             "plasticity_sgd_in_3511_pr",
-            "3515_flipped_off_chartered",
+            "3515_not_implemented",
             "3508_calibrated_regress",
             "3509_e2_envelope_regress",
             "3510_clinic_module_missing",
@@ -533,9 +530,9 @@ def build_evidence(
             ),
         },
         "plasticity_3515": {
-            "status": getattr(t3515, "status", "chartered"),
+            "status": getattr(t3515, "status", "implemented"),
             "product_ask": (
-                "Guarded online plasticity approved 2026-08-08; remains chartered; "
+                "Guarded online plasticity approved 2026-08-08; ships in 3515; "
                 "zero SGD in 3511"
             ),
             "implemented_in_3511": False,

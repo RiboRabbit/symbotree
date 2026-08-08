@@ -124,8 +124,8 @@ def test_verify_with_live_probe():
     }
     v = verify_e_infinity_cov(_root(), live)
     assert v["ok"] is True
-    assert v["evidence"]["catalog"]["COGARCH-3515"] == "chartered"
-    assert v["evidence"]["plasticity_3515"]["sgd_in_this_pr"] is False
+    assert v["evidence"]["catalog"]["COGARCH-3515"] == "implemented"
+    assert v["evidence"]["plasticity_3515"]["sgd_in_3514_module"] is False
 
 
 def test_write_evidence_temp(tmp_path, monkeypatch):
@@ -156,4 +156,4 @@ def test_catalog_phase44():
     assert found.status == "implemented"
     found15 = cat.get("COGARCH-3515")
     assert found15 is not None
-    assert found15.status == "chartered"
+    assert found15.status == "implemented"

@@ -128,7 +128,7 @@ def test_verify_with_live_probe():
     assert ev["live_mcp_3508_3509_3510_nonregress"]["homeostasis_tau_schedule"] == "adaptive"
     assert ev["live_mcp_3511_evolve_replay"]["replay_applied"] is True
     assert ev["plasticity_3515"]["implemented_in_3511"] is False
-    assert ev["plasticity_3515"]["status"] == "chartered"
+    assert ev["plasticity_3515"]["status"] == "implemented"
     assert ev["kpis"]["schedule_honesty"]["ok"] is True
     assert ev["kpis"]["replay_recovery"]["lift_ok"] is True
     assert PRECISION_AT_K_FLOOR_3510 == 0.7
@@ -163,7 +163,7 @@ def test_catalog_phase41():
     assert t.status == "implemented"
     t15 = catalog.get("COGARCH-3515")
     assert t15 is not None
-    assert t15.status == "chartered"
+    assert t15.status == "implemented"
     assert catalog.next_open(41) is None
 
 

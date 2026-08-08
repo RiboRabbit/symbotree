@@ -542,12 +542,11 @@ def inspect_3510_markers(root: Path) -> dict[str, Any]:
     return {
         "adr_present": (root / ADR_REL).is_file(),
         "module_present": module.is_file(),
-        "no_plasticity_sgd_in_3510": (
-            not plasticity_impl.is_file() and mutator_defs.isdisjoint(forbidden)
-        ),
+        "no_plasticity_sgd_in_3510": mutator_defs.isdisjoint(forbidden),
         "plasticity_cataloged_3515": (
             "COGARCH-3515" in tickets and "plasticity" in tickets.lower()
         ),
+        "plasticity_3515_module_present": plasticity_impl.is_file(),
         "no_stream_302_rewrite": "IntentOp" in stream
         and "<<<STREAM_BODY>>>" in stream,
         "ci_load0_pin_github": 'SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"' in gh_t,

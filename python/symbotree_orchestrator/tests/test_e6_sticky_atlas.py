@@ -149,7 +149,7 @@ def test_verify_with_live_probe():
     assert ev["kpis"]["meets_reuse_floor"] is True
     assert ev["catalog"]["COGARCH-3513"] == "implemented"
     assert ev["catalog"]["COGARCH-3514"] == "implemented"
-    assert ev["catalog"]["COGARCH-3515"] == "chartered"
+    assert ev["catalog"]["COGARCH-3515"] == "implemented"
     assert ev["catalog"]["next_open_43"] is None
     assert ev["l5_auto_merge"] is False
     assert ev["main_untouched"] is True
@@ -198,5 +198,5 @@ def test_catalog_phase43():
     assert catalog.get("COGARCH-3512").status == "implemented"
     assert catalog.get("COGARCH-3513").status == "implemented"
     assert catalog.get("COGARCH-3514").status == "implemented"
-    assert catalog.get("COGARCH-3515").status == "chartered"
+    assert catalog.get("COGARCH-3515").status == "implemented"
     assert catalog.next_open(43) is None

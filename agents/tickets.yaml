@@ -5667,31 +5667,35 @@ phases:
         depends_on: [COGARCH-3513]
 
   - id: 45
-    name: Cognitive Architect — Guarded online plasticity (catalog)
+    name: Cognitive Architect — Guarded online plasticity
     goal: >
-      Catalog-only charter for guarded online plasticity after 3511–3514.
-      Product ask approved 2026-08-08. Mechanism: constrained / offline-prior
-      SGD or synaptic-scaling analogue with weight clip + Cal(σ) gate;
-      fail-closed; LOAD=0 eval pin; no silent weight drift; no public-edge
-      mutators. Zero plasticity SGD code until this ticket is opened for
-      implementation (after 3514).
+      Guarded online plasticity after 3511–3514. Mechanism: constrained /
+      offline-prior SGD with weight clip + Cal(σ) gate; fail-closed;
+      LOAD=0 eval pin; SYMBOTREE_PLASTICITY=0 CI default; no silent weight
+      drift; no public-edge mutators. Envelope field on land/roam/evolve
+      (no new MCP tool/mode).
     tickets:
       - id: COGARCH-3515
         title: Guarded online plasticity (Cal gate; LOAD=0 pin; no edge mutators)
         epic: COGARCH-3500
         priority: 166
-        status: chartered
+        status: implemented
         paths:
           [
-            docs/project-files/15-cognitive/COGARCH-3510-e5-clinic-depth-adr.md,
-            docs/project-files/15-cognitive/COGARCH-3511-adaptive-tau-replay-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3515-guarded-online-plasticity-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3515-guarded-online-plasticity-evidence.json,
             docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            crates/symbotree-daemon/src/online_plasticity.rs,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/lib.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/online_plasticity.py,
             agents/tickets.yaml,
           ]
         notes: >
-          Product ask explicit 2026-08-08. Catalog-only (not pending work queue):
-          status=chartered so next_open stays closed until implementation opens
-          after 3514. Sequence last: 3510→3511→3512→3513→3514→3515. Falsifiers:
-          silent drift under LOAD=0; Cal bypass; edge mutator; auto-merge.
-          Do not implement inside 3510–3514 PRs.
+          Product ask explicit 2026-08-08. Implemented after 3514. Sequence:
+          3510→3511→3512→3513→3514→3515. Falsifiers: silent drift under LOAD=0;
+          Cal bypass; edge mutator; auto-merge. Session overlay only; maturity
+          FS never silently mutated. CI: LOAD=0 + PLASTICITY unset/0.
         depends_on: [COGARCH-3514]
