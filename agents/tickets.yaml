@@ -5263,3 +5263,34 @@ phases:
           shipped via MCP-resolved NodeHash edit-mode patches. E5 closed; edge
           allowlist unchanged; mcp_tools_new=0.
         depends_on: [COGARCH-3500]
+
+  - id: 32
+    name: Cognitive Architect — Proof of Arrival aggregator
+    goal: >
+      Wire COGARCH-3500 Final Phase A–F as a read-only cite-and-verify Proof of
+      Arrival aggregator over existing WORLD/CTXPACK/COGARCH evidence. Do not
+      open E5, flip σ load default-on, or widen autonomy-edge. One pack_context
+      tool only.
+    tickets:
+      - id: COGARCH-3502
+        title: Living-brain Proof of Arrival aggregator (cite-and-verify)
+        epic: COGARCH-3500
+        priority: 153
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3502-proof-of-arrival-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3502-proof-of-arrival.json,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/proof_of_arrival.py,
+            python/symbotree_orchestrator/tests/test_proof_of_arrival.py,
+            scripts/proof_of_arrival.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented 3502-0..3: ADR schema + row→artifact map; Python checker
+          with sha256_pin freshness; live PoA JSON over WORLD-3406/3305/3302–
+          3306 + COGARCH-3501 evidence; catalog phase 32. arrival reports truth
+          of A–F (fail-closed). E5 closed; load_enabled_default stays false;
+          edge byte-stable; mcp_tools_new=0. Does not re-run soaks in CI.
+        depends_on: [COGARCH-3501]

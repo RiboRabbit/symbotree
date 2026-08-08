@@ -232,3 +232,12 @@ def test_catalog_loads_phases():
     assert catalog.get("CTXPACK-2601").epic == "CTXPACK-2600"
     assert catalog.get("CTXPACK-2602").status == "implemented"
     assert catalog.get("CTXPACK-2603").status == "implemented"
+    # Phase 29–32: E1 Cal / Phase 5 homeostasis / PoA aggregator closed.
+    assert catalog.get("WORLD-3406").status == "implemented"
+    assert catalog.get("COGARCH-3500").status == "implemented"
+    assert catalog.get("COGARCH-3501").status == "implemented"
+    assert catalog.get("COGARCH-3502").status == "implemented"
+    assert catalog.get("COGARCH-3502").epic == "COGARCH-3500"
+    assert catalog.next_open(29) is None
+    assert catalog.next_open(31) is None
+    assert catalog.next_open(32) is None

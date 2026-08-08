@@ -3719,14 +3719,23 @@ mod tests {
         });
         let out = workspace_root()
             .join("docs/project-files/15-cognitive/COGARCH-3501-overload-soak-evidence.json");
-        fs::write(
-            &out,
-            serde_json::to_string_pretty(&evidence).unwrap() + "\n",
-        )
-        .expect("write soak evidence");
-        eprintln!(
-            "COGARCH-3501 soak pass: mean_L={mean_load:.3} clamped_rate={clamped_rate} cov={mean_cov:.3} fatigue={last_fatigue} → {}",
-            out.display()
-        );
+        // Latency floats jitter across hosts; only rewrite the committed receipt when
+        // an operator explicitly refreshes evidence (keeps COGARCH-3502 sha256 pins stable).
+        if std::env::var_os("SYMBOTREE_WRITE_SOAK_EVIDENCE").is_some() {
+            fs::write(
+                &out,
+                serde_json::to_string_pretty(&evidence).unwrap() + "\n",
+            )
+            .expect("write soak evidence");
+            eprintln!(
+                "COGARCH-3501 soak pass: mean_L={mean_load:.3} clamped_rate={clamped_rate} cov={mean_cov:.3} fatigue={last_fatigue} → wrote {}",
+                out.display()
+            );
+        } else {
+            eprintln!(
+                "COGARCH-3501 soak pass: mean_L={mean_load:.3} clamped_rate={clamped_rate} cov={mean_cov:.3} fatigue={last_fatigue} (set SYMBOTREE_WRITE_SOAK_EVIDENCE=1 to refresh {})",
+                out.display()
+            );
+        }
     }
 }

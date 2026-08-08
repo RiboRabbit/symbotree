@@ -1,0 +1,238 @@
+{
+  "adr": "docs/project-files/15-cognitive/COGARCH-3502-proof-of-arrival-adr.md",
+  "arrival": true,
+  "blocking_rows": [],
+  "catalog": {
+    "COGARCH-3502": "implemented",
+    "E5": "closed",
+    "next_open_32": null
+  },
+  "complexity": {
+    "rows": 6,
+    "space": "O(max_evidence_bytes)",
+    "time": "O(rows + bytes_cited)"
+  },
+  "constraints_respected": {
+    "AUTONOMY_EDGE_TOOLS_byte_stable": true,
+    "autonomy_edge_pack_context": false,
+    "e5_closed": true,
+    "load_enabled_default": false,
+    "mcp_tools_new": 0,
+    "second_mcp_tool": false,
+    "stream_302_rewrite": false
+  },
+  "epic": "COGARCH-3500",
+  "evidence_pins": {
+    "docs/project-files/14-world/WORLD-3302-kpi-evidence.json": "8a3006ff65eea0eacb7d86756fb1265a23b9a9f4f745ab0b9a60543c659165a4",
+    "docs/project-files/14-world/WORLD-3303-kpi-evidence.json": "dfe357416cc71f9852b020253b2cca8a0ac09b6e9ec3dc4d07231f3e3df6c7e4",
+    "docs/project-files/14-world/WORLD-3304-kpi-evidence.json": "f06a421ecef38e37e10b74ed99c69416db39eafd1cd0bd0d647a2bb4ecee6737",
+    "docs/project-files/14-world/WORLD-3305-kpi-evidence.json": "b36668415b2cc567717fe86955aeb095a40f6d41d748b66a9b4ed38753f4e8f4",
+    "docs/project-files/14-world/WORLD-3306-gate-evidence.json": "591cfa41d839c4ca6a7f06135ee902f9cc6857bf95d824e0d550d6c12ffd3c33",
+    "docs/project-files/14-world/WORLD-3404-load-path-evidence.json": "6a1f23aa63622278facf0e5c6cc24a08a772f101ea6397318f9cd87c24757934",
+    "docs/project-files/14-world/WORLD-3406-cal-kpi-gate-evidence.json": "f48f8e95ed0fb9318d54adf9582a3185b7c5aae8dd9d02ba3c7fcf086ead0c13",
+    "docs/project-files/15-cognitive/COGARCH-3501-overload-soak-evidence.json": "20cf2559d9a69b03c7c0a38ce3398bce500943ad98c2c7ec348ed9cbdc66a3b4"
+  },
+  "freshness_failure_mode": "Pins catch mutated/missing committed evidence; they do not catch code regressions that leave old green JSON untouched (owned by originating unit/soak tests).",
+  "freshness_rule": "sha256_pin",
+  "measured_at": "2026-08-08T06:51:57Z",
+  "phase": 32,
+  "rows": {
+    "A": {
+      "fail_reasons": [],
+      "falsification": "Cal regress vs w0 or mean_eta < 10 or fixture-heavy promote",
+      "metric": {
+        "cal_held_hat": 0.4988514596041013,
+        "cal_held_w0": 0.5203622494323734,
+        "cal_primary_pass": true,
+        "fixture_heavy": false,
+        "gate_pass": true,
+        "load_enabled_default": false,
+        "mean_eta": 580.57,
+        "promote_ready": true
+      },
+      "pass": true,
+      "source_path": [
+        "docs/project-files/14-world/WORLD-3406-cal-kpi-gate-evidence.json",
+        "docs/project-files/14-world/WORLD-3303-kpi-evidence.json"
+      ],
+      "source_sha256": {
+        "docs/project-files/14-world/WORLD-3303-kpi-evidence.json": "dfe357416cc71f9852b020253b2cca8a0ac09b6e9ec3dc4d07231f3e3df6c7e4",
+        "docs/project-files/14-world/WORLD-3406-cal-kpi-gate-evidence.json": "f48f8e95ed0fb9318d54adf9582a3185b7c5aae8dd9d02ba3c7fcf086ead0c13"
+      },
+      "target": {
+        "cal_primary_pass": true,
+        "fixture_heavy": false,
+        "gate_pass": true,
+        "load_enabled_default": false,
+        "mean_eta_min": 10.0
+      }
+    },
+    "B": {
+      "fail_reasons": [],
+      "falsification": "Any clamp or context_loss on happy-path world session suite",
+      "metric": {
+        "break_even_turn": 3,
+        "clamped_count": 0,
+        "context_loss_count": 0,
+        "envelope_pass": true,
+        "ratchet_pass": true,
+        "session_reduction_ratio": 0.5800258025347196,
+        "turns": 12
+      },
+      "pass": true,
+      "source_path": [
+        "docs/project-files/14-world/WORLD-3305-kpi-evidence.json"
+      ],
+      "source_sha256": {
+        "docs/project-files/14-world/WORLD-3305-kpi-evidence.json": "b36668415b2cc567717fe86955aeb095a40f6d41d748b66a9b4ed38753f4e8f4"
+      },
+      "target": {
+        "break_even_max": 3,
+        "clamped_count": 0,
+        "context_loss_count": 0,
+        "session_reduction_min": 0.55
+      }
+    },
+    "C": {
+      "fail_reasons": [],
+      "falsification": "Crash, hang, or clamp-without-eviction dominant under overload",
+      "metric": {
+        "clamped_rate": 0.0,
+        "coverage_monotone_vs_load": true,
+        "e5_clinic": false,
+        "eviction_dominant": true,
+        "last_fatigue": "roam_only",
+        "offered_load_over_B": 1.501500000000001,
+        "soak_pass": true
+      },
+      "pass": true,
+      "source_path": [
+        "docs/project-files/15-cognitive/COGARCH-3501-overload-soak-evidence.json"
+      ],
+      "source_sha256": {
+        "docs/project-files/15-cognitive/COGARCH-3501-overload-soak-evidence.json": "20cf2559d9a69b03c7c0a38ce3398bce500943ad98c2c7ec348ed9cbdc66a3b4"
+      },
+      "target": {
+        "clamped_rate_max": 0.01,
+        "coverage_monotone_vs_load": true,
+        "eviction_dominant": true,
+        "offered_load_over_B_min": 1.5,
+        "soak_pass": true
+      }
+    },
+    "D": {
+      "fail_reasons": [],
+      "falsification": "Full re-land required for routine localized edits",
+      "metric": {
+        "LAND_tokens": 1966,
+        "changed_subtree_roots": 10,
+        "fixture_pass": true,
+        "never_reland": true,
+        "patch_over_reland": 0.00508646998982706,
+        "patch_tokens": 10
+      },
+      "pass": true,
+      "source_path": [
+        "docs/project-files/14-world/WORLD-3305-kpi-evidence.json"
+      ],
+      "source_sha256": {
+        "docs/project-files/14-world/WORLD-3305-kpi-evidence.json": "b36668415b2cc567717fe86955aeb095a40f6d41d748b66a9b4ed38753f4e8f4"
+      },
+      "target": {
+        "fixture_pass": true,
+        "never_reland": true,
+        "patch_over_reland_max": 0.25
+      }
+    },
+    "E": {
+      "fail_reasons": [],
+      "falsification": "Parallel brain-themed tools or pack_context on autonomy-edge",
+      "metric": {
+        "AUTONOMY_EDGE_TOOLS_byte_stable": true,
+        "autonomy_allows_pack_context": true,
+        "autonomy_edge_allows_pack_context": false,
+        "clinic_new_mcp_tool": false,
+        "edge_tools": [
+          "query_ast_node",
+          "run_sast_scan",
+          "list_probe_targets",
+          "list_stale_objects",
+          "list_telemetry_events",
+          "drain_probe_telemetry",
+          "list_heal_queue",
+          "list_promote_status"
+        ],
+        "frozen_edge_tools": [
+          "drain_probe_telemetry",
+          "list_heal_queue",
+          "list_probe_targets",
+          "list_promote_status",
+          "list_stale_objects",
+          "list_telemetry_events",
+          "query_ast_node",
+          "run_sast_scan"
+        ],
+        "one_pack_context_tool": true
+      },
+      "pass": true,
+      "source_path": [
+        "docs/project-files/14-world/WORLD-3302-kpi-evidence.json",
+        "docs/project-files/14-world/WORLD-3305-kpi-evidence.json",
+        "docs/project-files/14-world/WORLD-3306-gate-evidence.json"
+      ],
+      "source_sha256": {
+        "docs/project-files/14-world/WORLD-3302-kpi-evidence.json": "8a3006ff65eea0eacb7d86756fb1265a23b9a9f4f745ab0b9a60543c659165a4",
+        "docs/project-files/14-world/WORLD-3305-kpi-evidence.json": "b36668415b2cc567717fe86955aeb095a40f6d41d748b66a9b4ed38753f4e8f4",
+        "docs/project-files/14-world/WORLD-3306-gate-evidence.json": "591cfa41d839c4ca6a7f06135ee902f9cc6857bf95d824e0d550d6c12ffd3c33"
+      },
+      "target": {
+        "AUTONOMY_EDGE_TOOLS_byte_stable": true,
+        "autonomy_allows_pack_context": true,
+        "autonomy_edge_allows_pack_context": false,
+        "edge_tools_match_frozen": true
+      }
+    },
+    "F": {
+      "fail_reasons": [],
+      "falsification": "Missing honesty fields on world modes",
+      "metric": {
+        "clamped_field": true,
+        "coverage_field": true,
+        "default_weight_source": "fixed",
+        "has_weight_source": true,
+        "homeostasis_on_replies": true,
+        "honesty_fields": [
+          "score",
+          "score_axes",
+          "context",
+          "confidence",
+          "kind",
+          "affordances",
+          "affordance_hints"
+        ],
+        "load_enabled_default": false,
+        "score_axes_present": true
+      },
+      "pass": true,
+      "source_path": [
+        "docs/project-files/14-world/WORLD-3304-kpi-evidence.json",
+        "docs/project-files/14-world/WORLD-3404-load-path-evidence.json",
+        "docs/project-files/15-cognitive/COGARCH-3501-overload-soak-evidence.json"
+      ],
+      "source_sha256": {
+        "docs/project-files/14-world/WORLD-3304-kpi-evidence.json": "f06a421ecef38e37e10b74ed99c69416db39eafd1cd0bd0d647a2bb4ecee6737",
+        "docs/project-files/14-world/WORLD-3404-load-path-evidence.json": "6a1f23aa63622278facf0e5c6cc24a08a772f101ea6397318f9cd87c24757934",
+        "docs/project-files/15-cognitive/COGARCH-3501-overload-soak-evidence.json": "20cf2559d9a69b03c7c0a38ce3398bce500943ad98c2c7ec348ed9cbdc66a3b4"
+      },
+      "target": {
+        "clamped_field": true,
+        "coverage_field": true,
+        "has_weight_source": true,
+        "homeostasis_on_replies": true,
+        "score_axes_present": true
+      }
+    }
+  },
+  "ticket": "COGARCH-3502",
+  "title": "Living-brain Proof of Arrival aggregator"
+}
