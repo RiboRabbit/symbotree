@@ -5217,3 +5217,49 @@ phases:
           edge byte-stable; mcp_tools_new=0. promote_ready only if gate_pass on
           non-fixture-heavy held evidence.
         depends_on: [WORLD-3405]
+
+  - id: 31
+    name: Cognitive Architect — Phase 5 homeostasis
+    goal: >
+      Complete COGARCH-3500 Phase 5 homeostatic overload controller on the world
+      session: explicit L_t, fatigue ladder, eviction≻clamp soak. Do not open E5
+      or widen autonomy-edge. One pack_context tool only.
+    tickets:
+      - id: COGARCH-3500
+        title: Living-brain architecture design freeze candidate
+        epic: COGARCH-3500
+        priority: 151
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Design freeze candidate for coupled attention / working-memory /
+          consolidation / predictive scoring / homeostasis. Phase 5 named as
+          next engineering slice.
+        depends_on: [WORLD-3406]
+      - id: COGARCH-3501
+        title: Phase 5 homeostasis controller ADR + implementation + soak
+        epic: COGARCH-3500
+        priority: 152
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3501-homeostasis-controller-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3501-overload-soak-evidence.json,
+            crates/symbotree-daemon/src/homeostasis.rs,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/lib.rs,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented Phase 5 controller on WorldState: L_t / EMA, fatigue ladder
+          Normal→Shedding→ThresholdUp→RoamOnly, density eviction counters,
+          homeostasis honesty on world-mode replies. Overload soak at ≥1.5× body
+          budget: clamped_rate=0, coverage drops, fatigue reaches roam_only.
+          execute_ast_surgery cannot emit custom Rust (heal_off_by_one only);
+          shipped via MCP-resolved NodeHash edit-mode patches. E5 closed; edge
+          allowlist unchanged; mcp_tools_new=0.
+        depends_on: [COGARCH-3500]

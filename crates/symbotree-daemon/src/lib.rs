@@ -54,6 +54,7 @@ pub mod allowlist;
 pub mod auth;
 pub mod delivery;
 pub mod fs_identity;
+pub mod homeostasis;
 pub mod mcp;
 pub mod ontology;
 pub mod platform;
