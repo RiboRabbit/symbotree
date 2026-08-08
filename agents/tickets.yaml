@@ -5780,3 +5780,31 @@ phases:
           Fail-closed CI defaults unchanged. mcp_tools_new=0. Not maturity
           retrain; not new MCP tool/mode; not L5 auto-merge.
         depends_on: [COGARCH-3517]
+      - id: COGARCH-3519
+        title: Remote plane_split plastic RPC / E4 bit-identity (same-tenant; hash-audited)
+        epic: COGARCH-3500
+        priority: 170
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3519-remote-plane-split-plastic-rpc-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3519-remote-plane-split-plastic-rpc-evidence.json,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            crates/symbotree-daemon/src/online_plasticity.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/remote_plane_split_plastic_rpc.py,
+            python/symbotree_orchestrator/tests/test_remote_plane_split_plastic_rpc.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          3518 residual. Same-tenant remote plane_split plastic RPC / E4
+          bit-identity via hash-audited peer-path pull (CLOUD-1609 FS-RPC
+          stand-in) under SYMBOTREE_PLASTIC_SYNC_RPC=1 + SYNC_PEER. Honesty
+          fields remote_ticket / sync_mode=plane_split_rpc / sync_transport /
+          sync_rpc_ok / sync_bit_identical on existing plasticity envelope.
+          Phase 0 records unlock continuity from 3517/3518. Refuse without
+          peer/RPC pin; refuse cross-tenant; never maturity overwrite.
+          Fail-closed CI defaults unchanged. mcp_tools_new=0. Not maturity
+          retrain; not new MCP tool/mode; not L5 auto-merge; not float CRDT.
+        depends_on: [COGARCH-3518]
