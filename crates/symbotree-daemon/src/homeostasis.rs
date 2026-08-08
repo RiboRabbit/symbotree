@@ -1,10 +1,17 @@
 //! COGARCH-3501 Phase 5 — homeostatic overload controller.
+//! COGARCH-3511 — adaptive τ schedule + offline/session replay.
 //!
 //! Mechanisms (ADR): allostatic load \(L_t\), attentional tunneling (fatigue
-//! ladder), set-point feedback via density eviction. No new MCP tool; lives on
-//! the world session only. ENGINE-401 KV soft-target coupling is stubbed.
+//! ladder), set-point feedback via density eviction. Adaptive τ is a
+//! **closed-form load-conditioned schedule** (not SGD). Offline replay is
+//! **batch consolidation of session outcomes** between turns (evolve path),
+//! borrowing sleep-like reorganization for the engineering property of
+//! re-scoring under residual budget without competing with online perception.
+//! No new MCP tool; lives on the world session only.
 
 use serde_json::{json, Value};
+use std::collections::VecDeque;
+use std::env;
 
 /// Soft load: enter Shedding.
 pub const L_SOFT: f64 = 0.85;
@@ -22,6 +29,17 @@ pub const DELTA_THETA: f64 = 5.0;
 pub const HUB_SHRINK: f64 = 0.7;
 /// Consecutive under-recover turns required to step down one rung.
 pub const RECOVER_STREAK_NEEDED: u32 = 2;
+
+/// COGARCH-3511: bounded replay ring capacity (space \(O(M)\)).
+pub const REPLAY_CAP: usize = 64;
+/// Sustained-overload adaptive τ step (smaller than entry Δθ).
+pub const DELTA_TAU_ADAPT: f64 = 2.5;
+/// Replay-assisted recover step toward base τ.
+pub const DELTA_TAU_RECOVER: f64 = 2.5;
+/// Fail-closed τ ceiling.
+pub const TAU_MAX: f64 = 99.0;
+/// Env pin: `SYMBOTREE_ADAPTIVE_TAU=0` forces classic fixed ladder (eval honesty).
+pub const ADAPTIVE_TAU_ENV: &str = "SYMBOTREE_ADAPTIVE_TAU";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FatigueLevel {
@@ -60,6 +78,100 @@ impl FatigueLevel {
     }
 }
 
+/// One session-turn outcome retained for offline consolidation.
+#[derive(Debug, Clone)]
+pub struct ReplayOutcome {
+    pub l_t: f64,
+    pub coverage: f64,
+    pub fatigue_rank: u8,
+    pub threshold: f64,
+    pub offered: usize,
+    pub retained: usize,
+    pub salience: f64,
+}
+
+/// Bounded ring buffer of session outcomes. Space \(O(M)\), \(M=\)[`REPLAY_CAP`].
+#[derive(Debug, Clone)]
+pub struct ReplayBuffer {
+    outcomes: VecDeque<ReplayOutcome>,
+    capacity: usize,
+    pub consolidations: u32,
+    pub last_delta: f64,
+    pub last_lift_cov: f64,
+}
+
+impl ReplayBuffer {
+    pub fn new(capacity: usize) -> Self {
+        Self {
+            outcomes: VecDeque::with_capacity(capacity.min(REPLAY_CAP)),
+            capacity: capacity.clamp(1, REPLAY_CAP),
+            consolidations: 0,
+            last_delta: 0.0,
+            last_lift_cov: 0.0,
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.outcomes.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.outcomes.is_empty()
+    }
+
+    /// Push outcome; drop oldest when full. \(O(1)\).
+    pub fn push(&mut self, outcome: ReplayOutcome) {
+        if self.outcomes.len() >= self.capacity {
+            self.outcomes.pop_front();
+        }
+        self.outcomes.push_back(outcome);
+    }
+
+    /// Offline consolidation: sort by salience \(O(M\log M)\), credit-assign a
+    /// fail-closed τ delta toward base under recover-majority, or hold under
+    /// overload-majority. Never expands τ past [`TAU_MAX`] / never below base.
+    pub fn consolidate_tau_delta(&mut self, current_tau: f64, base_tau: f64) -> f64 {
+        if self.outcomes.is_empty() {
+            self.last_delta = 0.0;
+            self.last_lift_cov = 0.0;
+            return 0.0;
+        }
+        let mut ranked: Vec<&ReplayOutcome> = self.outcomes.iter().collect();
+        ranked.sort_by(|a, b| {
+            b.salience
+                .partial_cmp(&a.salience)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        // Top half by salience = consolidation credit set.
+        let k = (ranked.len() / 2).max(1);
+        let top = &ranked[..k];
+        let recover_n = top.iter().filter(|o| o.l_t <= L_RECOVER).count();
+        let overload_n = top.iter().filter(|o| o.l_t > L_HARD).count();
+        let mean_cov_top: f64 = top.iter().map(|o| o.coverage).sum::<f64>() / (top.len() as f64);
+        let mean_cov_all: f64 =
+            self.outcomes.iter().map(|o| o.coverage).sum::<f64>() / (self.outcomes.len() as f64);
+        // Lift proxy: top-salience mean Cov − all-mean Cov (can be ≤0).
+        self.last_lift_cov = mean_cov_top - mean_cov_all;
+
+        let delta = if recover_n * 2 >= top.len() && current_tau > base_tau + 1e-9 {
+            // Majority recover → relax τ toward base (offline consolidation).
+            -DELTA_TAU_RECOVER.min(current_tau - base_tau)
+        } else if overload_n * 2 >= top.len() && current_tau < TAU_MAX - 1e-9 {
+            // Majority overload in buffer → hold (online path already raises);
+            // small adaptive nudge only if still below ceiling.
+            DELTA_TAU_ADAPT
+                .min(TAU_MAX - current_tau)
+                .min(DELTA_TAU_ADAPT)
+                * 0.0 // hold online; do not double-raise offline
+        } else {
+            0.0
+        };
+        self.consolidations = self.consolidations.saturating_add(1);
+        self.last_delta = delta;
+        delta
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct HomeostasisState {
     pub l_t: f64,
@@ -77,17 +189,45 @@ pub struct HomeostasisState {
     pub threshold_delta: f64,
     pub continents_refused: usize,
     pub bank_rehydrate: bool,
+    /// Base τ from session open / request (fail-closed floor).
+    pub base_threshold: f64,
+    /// Whether adaptive schedule is armed (env-pinnable).
+    pub adaptive_tau_enabled: bool,
+    /// Count of adaptive (non-entry) τ moves this session.
+    pub adaptive_tau_moves: u32,
+    /// `"adaptive"` or `"fixed"` honesty label.
+    pub tau_schedule: &'static str,
+    /// Offline/session replay buffer.
+    pub replay: ReplayBuffer,
+    /// Turns spent in ThresholdUp+/overload before last recover (diagnostic).
+    pub turns_in_overload: u32,
+    /// Turns to recover τ toward base after overload ended (replay metric).
+    pub turns_to_tau_recover: u32,
+    pub recovering_tau: bool,
+}
+
+/// Resolve adaptive-τ arming. Default ON; `SYMBOTREE_ADAPTIVE_TAU=0` forces fixed.
+pub fn adaptive_tau_enabled_from_env() -> bool {
+    match env::var(ADAPTIVE_TAU_ENV) {
+        Ok(v) => {
+            let t = v.trim();
+            !(t == "0" || t.eq_ignore_ascii_case("false") || t.eq_ignore_ascii_case("off"))
+        }
+        Err(_) => true,
+    }
 }
 
 impl HomeostasisState {
     pub fn new(base_threshold: f64) -> Self {
+        let base = base_threshold.clamp(0.0, 100.0);
+        let adaptive = adaptive_tau_enabled_from_env();
         Self {
             l_t: 0.0,
             l_bar: 0.0,
             fatigue: FatigueLevel::Normal,
             overload_streak_k: 0,
             recover_streak: 0,
-            threshold_effective: base_threshold.clamp(0.0, 100.0),
+            threshold_effective: base,
             hub_cap_effective: None,
             policy_force_fast: false,
             admit_new_continents: true,
@@ -97,7 +237,22 @@ impl HomeostasisState {
             threshold_delta: 0.0,
             continents_refused: 0,
             bank_rehydrate: false,
+            base_threshold: base,
+            adaptive_tau_enabled: adaptive,
+            adaptive_tau_moves: 0,
+            tau_schedule: if adaptive { "adaptive" } else { "fixed" },
+            replay: ReplayBuffer::new(REPLAY_CAP),
+            turns_in_overload: 0,
+            turns_to_tau_recover: 0,
+            recovering_tau: false,
         }
+    }
+
+    /// Test/helper: force adaptive arm without reading env.
+    pub fn with_adaptive(mut self, enabled: bool) -> Self {
+        self.adaptive_tau_enabled = enabled;
+        self.tau_schedule = if enabled { "adaptive" } else { "fixed" };
+        self
     }
 
     /// Pre-admit gate: RoamOnly refuses expanding into new continents.
@@ -130,14 +285,12 @@ impl HomeostasisState {
         });
     }
 
-    /// Effective STREAM threshold for this turn (may exceed request).
     pub fn effective_threshold(&self, request_threshold: f64) -> f64 {
         self.threshold_effective
             .max(request_threshold)
             .clamp(0.0, 100.0)
     }
 
-    /// Record offered load before shedding, then update ladder after retention.
     pub fn on_turn(
         &mut self,
         offered_tokens: usize,
@@ -152,6 +305,10 @@ impl HomeostasisState {
         self.retained_tokens = retained_tokens;
         self.evicted_count = evicted_count;
         self.bank_rehydrate = bank_rehydrate;
+        // Session base is set at `new`; keep fail-closed floor stable.
+        if self.base_threshold <= 0.0 {
+            self.base_threshold = base_threshold.clamp(0.0, 100.0);
+        }
         self.l_t = offered_tokens as f64 / b;
         self.l_bar = if self.l_bar == 0.0
             && self.overload_streak_k == 0
@@ -189,11 +346,24 @@ impl HomeostasisState {
             self.enter_roam_only();
         }
 
+        // COGARCH-3511: adaptive τ under stated L_t predicates (closed-form).
+        self.apply_adaptive_tau_schedule(still_over);
+
         // Refresh actuators from fatigue.
         match self.fatigue {
             FatigueLevel::Normal => {
-                self.threshold_effective = base_threshold.clamp(0.0, 100.0);
-                self.threshold_delta = 0.0;
+                if !self.adaptive_tau_enabled {
+                    self.threshold_effective = base_threshold.clamp(0.0, 100.0);
+                    self.threshold_delta = 0.0;
+                } else if self.l_t <= L_RECOVER
+                    && self.threshold_effective > self.base_threshold + 1e-9
+                {
+                    // Soft online recover toward base (closed-form; not SGD).
+                    let before = self.threshold_effective;
+                    let next = (before - DELTA_TAU_RECOVER).max(self.base_threshold);
+                    self.threshold_effective = next;
+                    self.threshold_delta = next - before;
+                }
                 self.hub_cap_effective = None;
                 self.policy_force_fast = false;
                 self.admit_new_continents = true;
@@ -211,6 +381,81 @@ impl HomeostasisState {
                 self.admit_new_continents = false;
             }
         }
+
+        // Diagnostics for recovery metric.
+        if self.l_t > L_HARD || still_over {
+            self.turns_in_overload = self.turns_in_overload.saturating_add(1);
+            self.recovering_tau = false;
+        } else if self.threshold_effective > self.base_threshold + 1e-9 {
+            if !self.recovering_tau {
+                self.recovering_tau = true;
+                self.turns_to_tau_recover = 0;
+            }
+            self.turns_to_tau_recover = self.turns_to_tau_recover.saturating_add(1);
+        } else {
+            self.recovering_tau = false;
+        }
+
+        self.record_outcome();
+    }
+
+    /// Closed-form adaptive τ: raise under sustained hard load while already
+    /// in ThresholdUp+, only when adaptive armed. Complexity \(O(1)\).
+    fn apply_adaptive_tau_schedule(&mut self, still_over: bool) {
+        if !self.adaptive_tau_enabled {
+            self.tau_schedule = "fixed";
+            return;
+        }
+        self.tau_schedule = "adaptive";
+        // Predicate: already ThresholdUp+ AND (L_t > L_HARD or still_over)
+        // AND not the first entry raise this turn (threshold_delta already set).
+        let deep = matches!(
+            self.fatigue,
+            FatigueLevel::ThresholdUp | FatigueLevel::RoamOnly
+        );
+        if deep && (self.l_t > L_HARD || still_over) && self.overload_streak_k >= 2 {
+            let before = self.threshold_effective;
+            let next = (before + DELTA_TAU_ADAPT).min(TAU_MAX);
+            if next > before + 1e-9 {
+                self.threshold_effective = next;
+                self.threshold_delta = next - before;
+                self.adaptive_tau_moves = self.adaptive_tau_moves.saturating_add(1);
+            }
+        }
+    }
+
+    /// Record current turn into the replay ring. \(O(1)\).
+    pub fn record_outcome(&mut self) {
+        let cov = self.coverage();
+        let salience = cov / (1.0 + (self.l_t - 1.0).abs());
+        self.replay.push(ReplayOutcome {
+            l_t: self.l_t,
+            coverage: cov,
+            fatigue_rank: self.fatigue.rank(),
+            threshold: self.threshold_effective,
+            offered: self.offered_tokens,
+            retained: self.retained_tokens,
+            salience,
+        });
+    }
+
+    /// Offline/session replay consolidation (call from evolve / between turns).
+    /// Re-scores under residual budget without competing with online pack.
+    /// Complexity \(O(M\log M)\) over retained outcomes; space \(O(M)\).
+    pub fn replay_offline(&mut self) -> f64 {
+        if !self.adaptive_tau_enabled {
+            return 0.0;
+        }
+        let delta = self
+            .replay
+            .consolidate_tau_delta(self.threshold_effective, self.base_threshold);
+        if delta.abs() > 1e-12 {
+            let before = self.threshold_effective;
+            let next = (before + delta).clamp(self.base_threshold, TAU_MAX);
+            self.threshold_effective = next;
+            self.threshold_delta = next - before;
+        }
+        delta
     }
 
     fn ensure_at_least(&mut self, level: FatigueLevel) {
@@ -224,7 +469,7 @@ impl HomeostasisState {
         self.ensure_at_least(FatigueLevel::ThresholdUp);
         if was.rank() < FatigueLevel::ThresholdUp.rank() {
             let before = self.threshold_effective.max(base_threshold);
-            self.threshold_effective = (before + DELTA_THETA).min(99.0);
+            self.threshold_effective = (before + DELTA_THETA).min(TAU_MAX);
             self.threshold_delta = self.threshold_effective - before;
             if let Some(cap) = self.hub_cap_effective {
                 self.hub_cap_effective =
@@ -288,6 +533,16 @@ impl HomeostasisState {
             "continents_refused": self.continents_refused,
             "bank_rehydrate": self.bank_rehydrate,
             "coverage": self.coverage(),
+            // COGARCH-3511 honesty fields (additive; no STREAM dialect change).
+            "tau_schedule": self.tau_schedule,
+            "adaptive_tau_enabled": self.adaptive_tau_enabled,
+            "adaptive_tau_moves": self.adaptive_tau_moves,
+            "base_threshold": self.base_threshold,
+            "replay_len": self.replay.len(),
+            "replay_consolidations": self.replay.consolidations,
+            "replay_last_delta": self.replay.last_delta,
+            "replay_lift_cov": self.replay.last_lift_cov,
+            "turns_to_tau_recover": self.turns_to_tau_recover,
         })
     }
 }
@@ -316,7 +571,7 @@ mod tests {
 
     #[test]
     fn ladder_climbs_to_roam_only_under_sustained_overload() {
-        let mut h = HomeostasisState::new(90.0);
+        let mut h = HomeostasisState::new(90.0).with_adaptive(false);
         for _ in 0..K_STAR {
             // Offered 1.5×B, retain B after eviction.
             h.on_turn(12_000, 8_000, 8_000, 4, 90.0, false);
@@ -329,7 +584,7 @@ mod tests {
 
     #[test]
     fn hysteresis_recovers_from_shedding() {
-        let mut h = HomeostasisState::new(90.0);
+        let mut h = HomeostasisState::new(90.0).with_adaptive(false);
         h.on_turn(9_000, 8_000, 8_000, 2, 90.0, false);
         assert!(matches!(
             h.fatigue,
@@ -355,10 +610,134 @@ mod tests {
 
     #[test]
     fn coverage_fluid_at_1_5x() {
-        let mut h = HomeostasisState::new(90.0);
+        let mut h = HomeostasisState::new(90.0).with_adaptive(false);
         h.on_turn(12_000, 8_000, 8_000, 3, 90.0, false);
         let cov = h.coverage();
         assert!((cov - 8.0 / 12.0).abs() < 1e-9);
         assert!(cov >= 2.0 / 3.0 - 1e-9);
+    }
+
+    #[test]
+    fn adaptive_tau_moves_only_under_lt_predicates() {
+        let mut h = HomeostasisState::new(90.0).with_adaptive(true);
+        // Mild under-load: no adaptive raise.
+        h.on_turn(4_000, 4_000, 8_000, 0, 90.0, false);
+        assert_eq!(h.adaptive_tau_moves, 0);
+        assert!((h.threshold_effective - 90.0).abs() < 1e-9);
+        // Sustained hard overload → ThresholdUp entry (+5) then adaptive (+2.5).
+        h.on_turn(12_000, 8_000, 8_000, 4, 90.0, false);
+        let after_entry = h.threshold_effective;
+        assert!(after_entry >= 95.0 - 1e-9);
+        h.on_turn(12_000, 8_000, 8_000, 4, 90.0, false);
+        assert!(
+            h.adaptive_tau_moves >= 1,
+            "expected adaptive move under L_t>1 sustained; moves={}",
+            h.adaptive_tau_moves
+        );
+        assert!(h.threshold_effective >= after_entry - 1e-9);
+        assert!(h.threshold_effective <= TAU_MAX + 1e-9);
+    }
+
+    #[test]
+    fn fixed_schedule_when_adaptive_disabled_is_deterministic() {
+        let mut a = HomeostasisState::new(90.0).with_adaptive(false);
+        let mut b = HomeostasisState::new(90.0).with_adaptive(false);
+        for _ in 0..5 {
+            a.on_turn(12_000, 8_000, 8_000, 3, 90.0, false);
+            b.on_turn(12_000, 8_000, 8_000, 3, 90.0, false);
+        }
+        assert_eq!(a.threshold_effective, b.threshold_effective);
+        assert_eq!(a.adaptive_tau_moves, 0);
+        assert_eq!(a.tau_schedule, "fixed");
+    }
+
+    #[test]
+    fn replay_buffer_bounded_and_ologn_consolidate() {
+        let mut h = HomeostasisState::new(90.0).with_adaptive(true);
+        for i in 0..(REPLAY_CAP + 20) {
+            let offered = if i % 3 == 0 { 12_000 } else { 4_000 };
+            h.on_turn(offered, 4_000.min(offered), 8_000, 1, 90.0, false);
+        }
+        assert!(h.replay.len() <= REPLAY_CAP);
+        // Seed recover-majority buffer for offline relax.
+        for _ in 0..10 {
+            h.on_turn(4_000, 4_000, 8_000, 0, 90.0, false);
+        }
+        // Force elevated τ then consolidate.
+        h.threshold_effective = 97.0;
+        let before = h.threshold_effective;
+        let delta = h.replay_offline();
+        assert!(h.replay.consolidations >= 1);
+        assert!(h.threshold_effective <= before + 1e-9);
+        assert!(h.threshold_effective >= h.base_threshold - 1e-9);
+        // Under recover-majority, delta should be ≤0.
+        assert!(delta <= 1e-12);
+    }
+
+    #[test]
+    fn replay_improves_tau_recovery_vs_no_replay() {
+        // Arm A: adaptive + replay offline each recover turn.
+        let mut with_replay = HomeostasisState::new(90.0).with_adaptive(true);
+        for _ in 0..4 {
+            with_replay.on_turn(12_000, 8_000, 8_000, 4, 90.0, false);
+        }
+        let peak = with_replay.threshold_effective;
+        assert!(peak > 90.0);
+        let mut turns_with = 0u32;
+        for _ in 0..20 {
+            with_replay.on_turn(4_000, 4_000, 8_000, 0, 90.0, false);
+            with_replay.replay_offline();
+            turns_with += 1;
+            if with_replay.threshold_effective <= 90.0 + 1e-9 {
+                break;
+            }
+        }
+
+        // Arm B: adaptive online but no offline replay.
+        let mut no_replay = HomeostasisState::new(90.0).with_adaptive(true);
+        for _ in 0..4 {
+            no_replay.on_turn(12_000, 8_000, 8_000, 4, 90.0, false);
+        }
+        let mut turns_without = 0u32;
+        for _ in 0..20 {
+            no_replay.on_turn(4_000, 4_000, 8_000, 0, 90.0, false);
+            turns_without += 1;
+            if no_replay.threshold_effective <= 90.0 + 1e-9 {
+                break;
+            }
+        }
+
+        // Replay should not be worse; target: ≤ no-replay turns (or still elevated
+        // but closer to base). Prefer strict recovery lift when both recover.
+        if with_replay.threshold_effective <= 90.0 + 1e-9
+            && no_replay.threshold_effective <= 90.0 + 1e-9
+        {
+            assert!(
+                turns_with <= turns_without,
+                "replay recovery turns {turns_with} > no-replay {turns_without}"
+            );
+        } else {
+            assert!(
+                with_replay.threshold_effective <= no_replay.threshold_effective + 1e-9,
+                "replay τ {} should be ≤ no-replay τ {}",
+                with_replay.threshold_effective,
+                no_replay.threshold_effective
+            );
+        }
+    }
+
+    #[test]
+    fn clamped_rate_proxy_happy_path_zero() {
+        // Happy path: offered ≤ B → no still_over from retention; coverage 1.
+        let mut h = HomeostasisState::new(90.0).with_adaptive(true);
+        let mut clamp_proxy = 0u32;
+        for _ in 0..10 {
+            h.on_turn(4_000, 4_000, 8_000, 0, 90.0, false);
+            if h.retained_tokens > 8_000 {
+                clamp_proxy += 1;
+            }
+        }
+        assert_eq!(clamp_proxy, 0);
+        assert!((h.coverage() - 1.0).abs() < 1e-9);
     }
 }

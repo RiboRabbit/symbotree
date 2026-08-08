@@ -5531,6 +5531,97 @@ phases:
           search; prefer query_ast_node+edit. Plasticity deferred to 3515.
         depends_on: [COGARCH-3509]
 
+  - id: 41
+    name: Cognitive Architect — Adaptive τ + session replay
+    goal: >
+      Deepen homeostasis beyond COGARCH-3501: closed-form adaptive STREAM/homeostasis
+      threshold schedule under L_t with fail-closed bounds, plus offline/session
+      replay consolidation on evolve (H(S) ratchet). Eviction≻clamp; one pack_context;
+      no STREAM-302 rewrite; no new MCP tool; CI policy=fast + LOAD=0; zero plasticity
+      SGD (3515 remains chartered). Requires 3510 live/catalog non-regress.
+    tickets:
+      - id: COGARCH-3511
+        title: Adaptive τ + offline/session replay
+        epic: COGARCH-3500
+        priority: 162
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3511-adaptive-tau-replay-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3511-adaptive-tau-replay-evidence.json,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            crates/symbotree-daemon/src/homeostasis.rs,
+            crates/symbotree-daemon/src/world.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/adaptive_tau_replay.py,
+            python/symbotree_orchestrator/tests/test_adaptive_tau_replay.py,
+            .circleci/config.yml,
+            .github/workflows/ci.yml,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Mechanism: adaptive τ=closed-form Δ(L_t,F_t) clip[base,99]; replay=O(M log M)
+          salience consolidate M<=64 on evolve; SYMBOTREE_ADAPTIVE_TAU=0 forces fixed;
+          KPIs clamped_rate=0, schedule honesty, replay recovery lift. Plasticity stays 3515.
+        depends_on: [COGARCH-3510]
+
+  - id: 42
+    name: Cognitive Architect — E3 CRDT (chartered stub)
+    goal: >
+      Catalog stub only for E3 CRDT merge isolation. Not opened for implementation
+      in the 3511 PR (depends_on hygiene; status=chartered so next_open stays closed).
+    tickets:
+      - id: COGARCH-3512
+        title: E3 CRDT session merge (chartered)
+        epic: COGARCH-3500
+        priority: 163
+        status: chartered
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Chartered stub after 3511. Do not implement inside 3511 PR.
+        depends_on: [COGARCH-3511]
+
+  - id: 43
+    name: Cognitive Architect — E6 sticky atlas (chartered stub)
+    goal: >
+      Catalog stub only for E6 sticky multi-host atlas. status=chartered.
+    tickets:
+      - id: COGARCH-3513
+        title: E6 sticky atlas (chartered)
+        epic: COGARCH-3500
+        priority: 164
+        status: chartered
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Chartered stub. Sequence after 3512 + E4 FS stitch.
+        depends_on: [COGARCH-3512]
+
+  - id: 44
+    name: Cognitive Architect — E∞ Cov soak (chartered stub)
+    goal: >
+      Catalog stub only for E∞ continuous Cov→1 soak. status=chartered.
+    tickets:
+      - id: COGARCH-3514
+        title: E∞ Cov soak (chartered)
+        epic: COGARCH-3500
+        priority: 165
+        status: chartered
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Chartered stub. Last cognitive epoch soak before 3515 plasticity.
+        depends_on: [COGARCH-3513]
+
   - id: 45
     name: Cognitive Architect — Guarded online plasticity (catalog)
     goal: >
@@ -5549,6 +5640,7 @@ phases:
         paths:
           [
             docs/project-files/15-cognitive/COGARCH-3510-e5-clinic-depth-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3511-adaptive-tau-replay-adr.md,
             docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
             agents/tickets.yaml,
           ]

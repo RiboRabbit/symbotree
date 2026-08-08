@@ -1,0 +1,165 @@
+{
+  "adr": "docs/project-files/15-cognitive/COGARCH-3511-adaptive-tau-replay-adr.md",
+  "catalog": {
+    "COGARCH-3509": "implemented",
+    "COGARCH-3510": "implemented",
+    "COGARCH-3511": "implemented",
+    "COGARCH-3512": "chartered",
+    "COGARCH-3513": "chartered",
+    "COGARCH-3514": "chartered",
+    "COGARCH-3515": "chartered",
+    "next_open_41": null
+  },
+  "ci_hygiene": {
+    "adaptive_tau_env": "SYMBOTREE_ADAPTIVE_TAU=0 forces fixed ladder",
+    "circleci_pinned": true,
+    "default_committed_write": false,
+    "github_pinned": true,
+    "load0_pin": "SYMBOTREE_SIGMA_WEIGHTS_LOAD=0",
+    "policy_fast": "daemon default policy=fast (CI note)",
+    "write_env": "SYMBOTREE_WRITE_SIGMA_EVIDENCE"
+  },
+  "claim": "Adaptive \u03c4 closed-form schedule under L_t + offline/session replay consolidation on evolve; clamped_rate=0 happy path; LOAD=0/policy=fast determinism; 3508/3509/3510 non-regress; zero plasticity SGD (3515 chartered).",
+  "complexity": {
+    "full_corpus_search": "refused",
+    "replay_consolidate": "O(M log M)",
+    "replay_push": "O(1)",
+    "replay_space": "O(M) M<=64",
+    "tau_schedule": "O(1) per turn"
+  },
+  "edge_byte_stable": true,
+  "epic": "COGARCH-3500",
+  "falsification": [
+    "tau_moves_without_Lt_predicate",
+    "clamped_rate_nonzero_happy_path",
+    "replay_recovery_worse_than_no_replay",
+    "load0_nondeterministic_fixed_path",
+    "edge_allowlist_widened",
+    "stream_302_dialect_changed",
+    "new_mcp_tool_added",
+    "plasticity_sgd_in_3511_pr",
+    "3515_flipped_off_chartered",
+    "3508_calibrated_regress",
+    "3509_e2_envelope_regress",
+    "3510_clinic_module_missing"
+  ],
+  "kpis": {
+    "clamped_rate": 0.0,
+    "clamped_rate_target": 0.0,
+    "load0_determinism": true,
+    "replay_recovery": {
+      "assumption": "Fixed B; overload L_t=1.5\u00d74 then soft-recover \u0394=2.5/turn; replay consolidates each recover turn (recover-majority \u2192 extra \u2212\u0394)",
+      "lift_ok": true,
+      "peak_tau": 99.0,
+      "tau_final_with": 90.0,
+      "tau_final_without": 90.0,
+      "turns_with_replay": 2,
+      "turns_without_replay": 4
+    },
+    "schedule_honesty": {
+      "fixed_clamped_rate": 0.0,
+      "fixed_deterministic": true,
+      "hard_adaptive_moves": 2,
+      "hard_tau_raised": true,
+      "mild_adaptive_moves": 0,
+      "mild_tau_unchanged": true,
+      "ok": true
+    }
+  },
+  "l5_auto_merge": false,
+  "live_mcp_3508_3509_3510_nonregress": {
+    "H_S": "4437ca54b40279ac21676a5445516a8972d228db6bf33dbc96c9df3e482094f4",
+    "LAND_base": 914,
+    "LAND_tokens": 914,
+    "aid_present": true,
+    "bytes_source": "plane_checkout",
+    "calibrated": true,
+    "clamped": false,
+    "clinic_3510_module_present": true,
+    "context_loss": false,
+    "continent_coverage": 1.0,
+    "e2_envelope_present": true,
+    "e5_clinic_present_plane": true,
+    "expected_maturity_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "fs_identity": "session",
+    "hash_match": true,
+    "homeostasis_fatigue": "threshold_up",
+    "homeostasis_tau_schedule": null,
+    "hubs_sampled": 2,
+    "measured_land_floor_tokens": 3665,
+    "quotient": {
+      "epoch": "E2",
+      "m": 2,
+      "n": 2,
+      "ratio": 1.0,
+      "reuse": 0.0,
+      "ticket": "COGARCH-3509"
+    },
+    "role_arch_present": true,
+    "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
+  },
+  "main_untouched": true,
+  "math": {
+    "L_hard": 1.0,
+    "L_recover": 0.7,
+    "L_soft": 0.85,
+    "delta_adapt": 2.5,
+    "delta_entry": 5.0,
+    "delta_recover": 2.5,
+    "replay_salience": "cov / (1 + |L_t - 1|)",
+    "tau_update": "\u03c4 \u2190 clip_[base,99](\u03c4 + \u0394(L_t, F_t))"
+  },
+  "mcp_tools_new": 0,
+  "measured_at": "2026-08-08T11:30:21Z",
+  "ok": true,
+  "ontology_markers": {
+    "adaptive_tau_env_pin": true,
+    "adaptive_tau_in_homeostasis": true,
+    "adr_present": true,
+    "ci_3511_note_circle": true,
+    "ci_3511_note_github": true,
+    "ci_load0_pin_circle": true,
+    "ci_load0_pin_github": true,
+    "ci_policy_fast_note_circle": true,
+    "ci_policy_fast_note_github": true,
+    "clinic_3510_module_present": true,
+    "homeostasis_rs_present": true,
+    "mcp_tools_new": 0,
+    "module_present": true,
+    "no_plasticity_sgd_in_3511": true,
+    "no_stream_302_rewrite": true,
+    "plasticity_cataloged_3515": true,
+    "replay_cap_bounded": true,
+    "replay_hook_in_evolve": true
+  },
+  "out_of_scope": [
+    "E3_CRDT_3512",
+    "E6_sticky_3513",
+    "E_inf_cov_3514",
+    "online_plasticity_weight_updates_3515",
+    "STREAM_302_rewrite",
+    "L5_auto_merge",
+    "AUTONOMY_EDGE_TOOLS_widen",
+    "second_mcp_tool",
+    "CLOUD_1607_full_remote_bit_identity"
+  ],
+  "pack_context_on_edge": false,
+  "phase": 41,
+  "plasticity_3515": {
+    "implemented_in_3511": false,
+    "product_ask": "Guarded online plasticity approved 2026-08-08; remains chartered; zero SGD in 3511",
+    "status": "chartered"
+  },
+  "residual_risks": [
+    "tau_oscillation_under_borderline_Lt",
+    "replay_overfit_to_fixtures",
+    "fatigue_ladder_regression",
+    "B_starvation_under_aggressive_tau"
+  ],
+  "stress_test": {
+    "breaks": "\u03c4 chatter if L_recover hysteresis ignored; oscillation near L_soft",
+    "dumb_wins": "fixed \u03c4 + no replay beats fancy schedule on short deterministic eval fixtures; policy=fast + LOAD=0 + ADAPTIVE_TAU=0 for D7",
+    "scales_badly": "M\u2192\u221e without REPLAY_CAP; refuse full-corpus search"
+  },
+  "ticket": "COGARCH-3511"
+}
