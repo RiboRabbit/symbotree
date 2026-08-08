@@ -572,7 +572,10 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 WORLD-3303 adds `travel` (Dijkstra/A* on Cargo+bridge meta-graph; waypoints + dest hubs) and `probe` (k-hop corridor around a travel path; default k=1) with policy fast|safe|hunt. \
                 WORLD-3304 adds `quest` (contextual σ tint under explore|security|heal|latency) plus κ/Φ/α on land/roam/travel/probe loci. \
                 WORLD-3305 adds `evolve` (CACHE structural Δ → Pack → Merge → Evict_B → Merkle H(S); patch only, never re-land). \
-                COGARCH-3512 adds `merge` (same-tenant CRDT ⊔ of peer world horizons; cross-tenant refuse; Evict_B). CACHE-203 secret masking is \
+                COGARCH-3512 adds `merge` (same-tenant CRDT ⊔ of peer world horizons; cross-tenant refuse; Evict_B). \
+                COGARCH-3513 adds E6 sticky atlas envelope on `land` (host-affinity pin + continent blast-radius \
+                rehydrate via focus `sticky:<world_id>`; single-host PoC when E4 absent; cross-tenant refuse). \
+                CACHE-203 secret masking is \
                 applied before any packed payload leaves the daemon. The \
                 static STREAM-304 schema prefix is emitted once per session \
                 (first pack reply) and referenced by id afterwards. Never \
@@ -619,7 +622,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                             probe: k-hop corridor around a travel path; never full dest dump (WORLD-3303). \
                             quest: scored atlas/horizon under context C with κ/Φ/α/σ (WORLD-3304). \
                             evolve: CACHE structural Δ patch + Merkle H(S) ratchet; never full re-land (WORLD-3305). \
-                            merge: COGARCH-3512 E3 same-tenant CRDT ⊔ of peer world horizons (G-Set×LWW); refuse cross-tenant; Evict_B.",
+                            merge: COGARCH-3512 E3 same-tenant CRDT ⊔ of peer world horizons (G-Set×LWW); refuse cross-tenant; Evict_B. \
+                            land sticky envelope (COGARCH-3513): focus sticky:<world_id> rehydrates same-tenant hubs under continent blast-radius on the sticky host (E4-absent = single-host PoC).",
                         "default": "comprehend"
                     },
                     "threshold": {
@@ -789,6 +793,7 @@ mod tests {
         assert!(tool.description.contains("quest"));
         assert!(tool.description.contains("evolve"));
         assert!(tool.description.contains("merge") || tool.description.contains("COGARCH-3512"));
+        assert!(tool.description.contains("sticky") || tool.description.contains("COGARCH-3513"));
         assert!(tool.description.contains("H_node"));
         assert!(tool.description.contains("clamped"));
         let props = tool.input_schema["properties"]

@@ -97,6 +97,9 @@ jobs:
         # no plasticity SGD (3515 remains chartered).
         # COGARCH-3512: E3 CRDT merge stays LOAD=0 / policy=fast; cross-tenant
         # ⊔ refused; no plasticity SGD (3513/3514/3515 remain chartered).
+        # COGARCH-3513: E6 sticky atlas stays LOAD=0 / policy=fast; cross-tenant
+        # sticky refuse; ADAPTIVE_TAU=0 forces fixed ladder when required; no
+        # plasticity SGD (3514/3515 remain chartered).
         env:
           SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
         run: cargo test --workspace

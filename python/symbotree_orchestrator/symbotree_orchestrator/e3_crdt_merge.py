@@ -413,7 +413,7 @@ def build_evidence(
         and markers["ci_3512_note_circle"]
         and markers["mcp_tools_new"] == 0
         and getattr(t3512, "status", None) == "implemented"
-        and getattr(t3513, "status", None) == "chartered"
+        and getattr(t3513, "status", None) in ("chartered", "implemented")
         and getattr(t3514, "status", None) == "chartered"
         and getattr(t3515, "status", None) == "chartered"
         and getattr(t3511, "status", None) == "implemented"
@@ -534,7 +534,7 @@ def build_evidence(
             "new_mcp_tool_added",
             "plasticity_sgd_in_3512_pr",
             "3515_flipped_off_chartered",
-            "3513_or_3514_flipped_off_chartered",
+            "3514_or_3515_flipped_off_chartered",
             "3508_calibrated_regress",
             "3509_e2_envelope_regress",
             "3510_clinic_module_missing",
