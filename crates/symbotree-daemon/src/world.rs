@@ -1,6 +1,6 @@
-//! WORLD-3302 / WORLD-3303 / WORLD-3304 / WORLD-3305 / COGARCH-3512: world session
-//! modes for `pack_context`: `land` / `roam` / `travel` / `probe` / `quest` /
-//! `evolve` / `merge`.
+//! WORLD-3302 / WORLD-3303 / WORLD-3304 / WORLD-3305 / COGARCH-3512 /
+//! COGARCH-3513: world session modes for `pack_context`: `land` / `roam` /
+//! `travel` / `probe` / `quest` / `evolve` / `merge` (+ sticky envelope on land).
 //!
 //! Continents are Cargo crates under `crates/`. `land` builds a budgeted L0–L1
 //! atlas (every continent + hubs) under LAND*/B ≤ 0.35; `roam` patches the
@@ -21,8 +21,16 @@
 //! COGARCH-3512 adds `mode=merge`: same-tenant CRDT \(\sqcup\) of peer world
 //! session horizons (G-Set loci × LWW payload) under budget \(B\); cross-tenant
 //! merge is refused (3507 floor). No second MCP tool; no σ plasticity.
+//!
+//! COGARCH-3513 adds E6 sticky atlas envelope on `land`: host-affinity pin +
+//! continent blast-radius rehydrate via `focus=["sticky:<world_id>", ...]`.
+//! Single-host PoC when E4 FS stitch is absent. Not plasticity SGD (3515).
 
 use crate::e3_crdt::{LocusPayload, LwwClock, MergeRefuse, SessionFragment};
+use crate::e6_sticky::{
+    hub_reuse_fraction, local_host_id, parse_sticky_sources, pin_sticky_atlas, sticky_attach,
+    StickyHub, StickyRefuse, BLAST_RADIUS_KIND, STICKY_REUSE_FLOOR,
+};
 use crate::homeostasis::{attach_homeostasis, HomeostasisState};
 use crate::ontology::{
     attach_locus_ontology, continent_mean_sigma, is_masked_signal, score_locus, sigma_bias,
@@ -39,7 +47,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::collections::{BTreeSet, BinaryHeap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
@@ -1080,14 +1088,127 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
 
     let offered_tokens = estimate_payload_tokens(&build(&horizon));
     let mut horizon_mut = horizon;
+    let mut ranked_bank = ranked;
+
+    // COGARCH-3513: sticky attach (focus `sticky:<world_id>`) injects prior
+    // hubs within continent blast-radius R before Evict_B. Cross-tenant refuse.
+    let sticky_sources = parse_sticky_sources(&req.focus, &req.paths);
+    let mut sticky_envelope = json!({
+        "ticket": "COGARCH-3513",
+        "epoch": "E6",
+        "host_id": local_host_id(),
+        "e4_fs_stitch": "absent_single_host_poc",
+        "blast_radius_kind": BLAST_RADIUS_KIND,
+        "reuse_floor": STICKY_REUSE_FLOOR,
+        "sticky_applied": false,
+        "cross_tenant_leakage": 0,
+        "attached_from": [],
+        "refused": [],
+        "reuse": 0.0,
+        "prior_hub_count": 0,
+        "reused_hub_count": 0,
+    });
+    let mut sticky_prior_paths: BTreeSet<String> = BTreeSet::new();
+    if !sticky_sources.is_empty() {
+        let mut attached_from: Vec<Value> = Vec::new();
+        let mut refused: Vec<Value> = Vec::new();
+        let mut best_reuse = 0.0_f64;
+        let mut prior_hub_count = 0usize;
+        let mut reused_hub_count = 0usize;
+        let mut any_applied = false;
+        for src in &sticky_sources {
+            match sticky_attach(&world_id, src) {
+                Ok(attach) => {
+                    any_applied = true;
+                    prior_hub_count = prior_hub_count.max(attach.prior_hub_count);
+                    for h in &attach.admitted_hubs {
+                        sticky_prior_paths.insert(h.path.clone());
+                        let locus = HorizonLocus {
+                            path: h.path.clone(),
+                            continent: h.continent.clone(),
+                            stream_tokens: h.stream_tokens,
+                            body: h.body.clone(),
+                            value: h.value,
+                            h_node: h.h_node.clone(),
+                        };
+                        if !horizon_mut.iter().any(|x| x.path == locus.path) {
+                            horizon_mut.push(locus.clone());
+                        }
+                        if !ranked_bank.iter().any(|x| x.path == locus.path) {
+                            ranked_bank.push(locus);
+                        }
+                    }
+                    best_reuse = best_reuse.max(attach.reuse);
+                    reused_hub_count = reused_hub_count.max(attach.reused_hub_count);
+                    attached_from.push(json!({
+                        "source_world_id": attach.source_world_id,
+                        "affinity_key": attach.affinity_key,
+                        "host_id": attach.host_id,
+                        "blast_continents": attach.blast_continents,
+                        "reuse": attach.reuse,
+                        "prior_hub_count": attach.prior_hub_count,
+                        "reused_hub_count": attach.reused_hub_count,
+                        "out_of_radius_refused": attach.out_of_radius_refused,
+                    }));
+                }
+                Err(StickyRefuse::CrossTenant { a, b }) => {
+                    refused.push(json!({
+                        "source_world_id": src,
+                        "reason": "cross_tenant",
+                        "tenant_a": a,
+                        "tenant_b": b,
+                        "cross_tenant_leakage": 0,
+                        "sticky_allowed": false,
+                    }));
+                }
+                Err(StickyRefuse::HostMismatch {
+                    pin_host,
+                    local_host,
+                }) => {
+                    refused.push(json!({
+                        "source_world_id": src,
+                        "reason": "host_mismatch",
+                        "pin_host": pin_host,
+                        "local_host": local_host,
+                        "cross_tenant_leakage": 0,
+                        "sticky_allowed": false,
+                    }));
+                }
+                Err(StickyRefuse::MissingPin { source_world_id }) => {
+                    refused.push(json!({
+                        "source_world_id": source_world_id,
+                        "reason": "missing_pin",
+                        "cross_tenant_leakage": 0,
+                        "sticky_allowed": false,
+                    }));
+                }
+            }
+        }
+        sticky_envelope = json!({
+            "ticket": "COGARCH-3513",
+            "epoch": "E6",
+            "host_id": local_host_id(),
+            "e4_fs_stitch": "absent_single_host_poc",
+            "blast_radius_kind": BLAST_RADIUS_KIND,
+            "reuse_floor": STICKY_REUSE_FLOOR,
+            "sticky_applied": any_applied,
+            "cross_tenant_leakage": 0,
+            "attached_from": attached_from,
+            "refused": refused,
+            "reuse": best_reuse,
+            "prior_hub_count": prior_hub_count,
+            "reused_hub_count": reused_hub_count,
+        });
+    }
+
     // Density eviction, then fit-preserving swap from the full candidate bank
     // so a costly last hub cannot empty the atlas when a cheaper hub fits.
     let (mut payload, evicted_count, bank_rehydrate) =
-        evict_until_fits_with_bank(&mut horizon_mut, &ranked, reply_cap, |hz| build(hz));
-    if horizon_mut.is_empty() && !ranked.is_empty() {
+        evict_until_fits_with_bank(&mut horizon_mut, &ranked_bank, reply_cap, |hz| build(hz));
+    if horizon_mut.is_empty() && !ranked_bank.is_empty() {
         // CLOUD-1611 R10 / floor residual: never cite stale H+M when B already
         // meets it. Suggest measured minimum from the cheapest 1-hub probe.
-        let cheapest = ranked
+        let cheapest = ranked_bank
             .iter()
             .min_by_key(|h| h.stream_tokens)
             .cloned()
@@ -1104,7 +1225,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     }
     // Honesty: stamp the measured operable floor so agents do not treat H+M as
     // the true minimum when JSON envelope > MIN_LAND_BODY.
-    if let Some(cheapest) = ranked.iter().min_by_key(|h| h.stream_tokens) {
+    if let Some(cheapest) = ranked_bank.iter().min_by_key(|h| h.stream_tokens) {
         let body_need = estimate_payload_tokens(&build(std::slice::from_ref(cheapest)));
         let measured_floor = body_need
             .saturating_add(SCHEMA_HEADROOM_TOKENS)
@@ -1115,6 +1236,37 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     }
     let retained_tokens = estimate_payload_tokens(&payload);
     let h_s = merkle_horizon(&horizon_mut);
+
+    // Pin sticky atlas from retained hubs (same-host affinity for later attach).
+    let pin_hubs: Vec<StickyHub> = horizon_mut
+        .iter()
+        .map(|h| StickyHub {
+            path: h.path.clone(),
+            continent: h.continent.clone(),
+            stream_tokens: h.stream_tokens,
+            body: h.body.clone(),
+            value: h.value,
+            h_node: h.h_node.clone(),
+        })
+        .collect();
+    let pin = pin_sticky_atlas(&world_id, pin_hubs);
+    if !sticky_prior_paths.is_empty() {
+        let retained_paths: BTreeSet<String> = horizon_mut.iter().map(|h| h.path.clone()).collect();
+        let measured_reuse = hub_reuse_fraction(&sticky_prior_paths, &retained_paths);
+        sticky_envelope["reuse"] = json!(measured_reuse);
+        sticky_envelope["reused_hub_count"] =
+            json!(sticky_prior_paths.intersection(&retained_paths).count());
+        sticky_envelope["prior_hub_count"] = json!(sticky_prior_paths.len());
+    }
+    sticky_envelope["pin"] = json!({
+        "source_world_id": pin.source_world_id,
+        "affinity_key": pin.affinity_key,
+        "host_id": pin.host_id,
+        "lease_gen": pin.lease_gen,
+        "hub_count": pin.hubs.len(),
+        "continents": pin.continents.iter().cloned().collect::<Vec<_>>(),
+    });
+
     if let Some(state) = world_registry()
         .lock()
         .unwrap_or_else(|p| p.into_inner())
@@ -1135,6 +1287,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
         attach_homeostasis(&mut payload, &state.homeostasis);
     }
     payload["H(S)"] = json!(h_s);
+    payload["sticky"] = sticky_envelope;
     Ok(payload)
 }
 
@@ -4321,5 +4474,75 @@ mod tests {
             .h_s
             .clone();
         assert_eq!(after, prior);
+    }
+
+    #[test]
+    fn e6_sticky_same_tenant_reuse_and_pin() {
+        use crate::e6_sticky::{
+            clear_sticky_registry_for_tests, sticky_test_lock, STICKY_REUSE_FLOOR,
+        };
+        use crate::platform::pack_context;
+        let _guard = sticky_test_lock();
+        clear_sticky_registry_for_tests();
+        std::env::remove_var(crate::e6_sticky::STICKY_HOST_ENV);
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("e6-sticky.db");
+        let pid = std::process::id();
+        let seed = format!("tenant:alpha:sticky-seed-{pid}");
+        let client = format!("tenant:alpha:sticky-client-{pid}");
+
+        let land_seed = pack_context(land_request(&seed, &cache)).expect("land seed");
+        assert_eq!(land_seed["clamped"], false);
+        assert_eq!(land_seed["sticky"]["ticket"], "COGARCH-3513");
+        assert!(land_seed["sticky"]["pin"]["hub_count"].as_u64().unwrap() >= 1);
+
+        let mut sticky_land = land_request(&client, &cache);
+        sticky_land.focus = vec![format!("sticky:{seed}")];
+        let land_client = pack_context(sticky_land).expect("sticky land");
+        assert_eq!(land_client["mode"], "land");
+        assert_eq!(
+            land_client["sticky"]["sticky_applied"], true,
+            "sticky envelope={}",
+            land_client["sticky"]
+        );
+        assert_eq!(land_client["sticky"]["cross_tenant_leakage"], 0);
+        assert_eq!(land_client["sticky"]["epoch"], "E6");
+        assert_eq!(land_client["clamped"], false);
+        let reuse = land_client["sticky"]["reuse"].as_f64().unwrap_or(0.0);
+        assert!(
+            reuse + 1e-12 >= STICKY_REUSE_FLOOR,
+            "sticky reuse={reuse} < floor {STICKY_REUSE_FLOOR}; sticky={}",
+            land_client["sticky"]
+        );
+        clear_sticky_registry_for_tests();
+    }
+
+    #[test]
+    fn e6_sticky_cross_tenant_refused_no_leak() {
+        use crate::e6_sticky::{clear_sticky_registry_for_tests, sticky_test_lock};
+        use crate::platform::pack_context;
+        let _guard = sticky_test_lock();
+        clear_sticky_registry_for_tests();
+        std::env::remove_var(crate::e6_sticky::STICKY_HOST_ENV);
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("e6-xtenant.db");
+        let pid = std::process::id();
+        let seed = format!("tenant:alpha:sticky-x-{pid}");
+        let evil = format!("tenant:beta:sticky-x-{pid}");
+
+        pack_context(land_request(&seed, &cache)).expect("land seed");
+        let mut sticky_land = land_request(&evil, &cache);
+        sticky_land.focus = vec![format!("sticky:{seed}")];
+        let refused = pack_context(sticky_land).expect("cross-tenant sticky land still lands cold");
+        assert_eq!(refused["sticky"]["sticky_applied"], false);
+        assert_eq!(refused["sticky"]["cross_tenant_leakage"], 0);
+        assert!(refused["sticky"]["refused"]
+            .as_array()
+            .map(|v| !v.is_empty())
+            .unwrap_or(false));
+        // Cold land still succeeds; pin is beta's own (no alpha loci forced).
+        assert_eq!(refused["ok"], true);
+        assert_eq!(refused["clamped"], false);
+        clear_sticky_registry_for_tests();
     }
 }

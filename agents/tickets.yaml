@@ -5596,26 +5596,40 @@ phases:
         notes: >
           Carrier G-Set×LWW; O(n log n) merge; commutativity/idempotence/associativity
           suite; cross_tenant_leakage=0; eviction≻clamp; mode=merge inside pack_context;
-          3513/3514/3515 remain chartered. Next: 3513 sticky after merge+E4.
+          3514/3515 remain chartered. 3513 sticky shipped as follow-on.
         depends_on: [COGARCH-3511]
 
   - id: 43
-    name: Cognitive Architect — E6 sticky atlas (chartered stub)
+    name: Cognitive Architect — E6 sticky atlas
     goal: >
-      Catalog stub only for E6 sticky multi-host atlas. status=chartered.
+      E6 sticky atlas single-host PoC: host-affinity pin + continent blast-radius
+      rehydrate on pack_context land. status=implemented.
     tickets:
       - id: COGARCH-3513
-        title: E6 sticky atlas (chartered)
+        title: E6 sticky atlas (single-host PoC)
         epic: COGARCH-3500
         priority: 164
-        status: chartered
+        status: implemented
         paths:
           [
+            docs/project-files/15-cognitive/COGARCH-3513-e6-sticky-atlas-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3513-e6-sticky-atlas-evidence.json,
             docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            crates/symbotree-daemon/src/e6_sticky.rs,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/lib.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/e6_sticky_atlas.py,
+            python/symbotree_orchestrator/tests/test_e6_sticky_atlas.py,
+            .circleci/config.yml,
+            .github/workflows/ci.yml,
             agents/tickets.yaml,
           ]
         notes: >
-          Chartered stub. Sequence after 3512 + E4 FS stitch.
+          Single-host sticky PoC (E4 absent stub): host-affinity pin + continent
+          blast-radius; focus sticky:<world_id> on land; reuse≥0.25; cross-tenant
+          refuse; eviction≻clamp; 3514/3515 remain chartered. No plasticity SGD.
         depends_on: [COGARCH-3512]
 
   - id: 44
