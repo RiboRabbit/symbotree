@@ -539,4 +539,18 @@ mod tests {
         assert!(!AUTONOMY_EDGE_TOOLS.contains(&"plane_split_rpc"));
         assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
     }
+
+    #[test]
+    fn cogarch_3520_keeps_pack_context_off_autonomy_edge() {
+        // Live session FS-RPC plastic stitch is a plasticity/sticky honesty field add —
+        // not a new edge tool/mode.
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("session_fs_rpc"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("e4_fs_stitch"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("live_plastic_stitch"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"session_fs_rpc"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"stitch_ticket"));
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+    }
 }
