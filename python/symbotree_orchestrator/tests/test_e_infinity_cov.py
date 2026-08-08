@@ -8,7 +8,6 @@ from pathlib import Path
 from symbotree_orchestrator.catalog import load_catalog
 from symbotree_orchestrator.e_infinity_cov import (
     CUM_HUB_COV_FLOOR,
-    EVIDENCE_OUT_REL,
     EXPECTED_MATURITY_HASH,
     PRIMARY_METRIC,
     expected_cov_lower_bound,
