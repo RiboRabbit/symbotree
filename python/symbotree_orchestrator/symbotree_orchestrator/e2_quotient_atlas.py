@@ -177,7 +177,6 @@ def build_evidence(
     expected_hash_ok = EXPECTED_MATURITY_HASH in weight_src if calibrated else False
 
     reuse_mono = float(mono.get("reuse", 0.0))
-    ratio_mono = float(mono.get("ratio", 1.0))
     ok = (
         markers["quotient_module"]
         and markers["hub_json_quotient"]

@@ -26,11 +26,9 @@ use crate::platform::{
     open_cache, pack_file_at_threshold, schema_prefix_will_emit, PackContextRequest, PlatformError,
     DEFAULT_PACK_THRESHOLD_PERCENTILE, DEFAULT_RESPONSE_BUDGET_TOKENS,
 };
-use crate::quotient::{
-    build_buckets, emit_hub_rows, stats_json, QuotientInstance, QuotientStats,
-};
 #[cfg(test)]
 use crate::quotient::greedy_cover;
+use crate::quotient::{build_buckets, emit_hub_rows, stats_json, QuotientInstance, QuotientStats};
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
