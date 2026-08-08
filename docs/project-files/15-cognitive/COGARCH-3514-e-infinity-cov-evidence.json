@@ -82,7 +82,7 @@
     "clamped": false,
     "context_loss": false,
     "continent_coverage": 1.0,
-    "daemon_file_count": 24,
+    "daemon_file_count": 25,
     "e2_envelope_present": true,
     "e_infinity": {
       "budget_ok": true,
@@ -90,23 +90,31 @@
       "cum_hub_cov": 1.0,
       "epoch": "E\u221e",
       "meets_floor": true,
+      "mode_land_evolve_sticky": true,
       "offline_constrained_soak_ok": true,
-      "primary_metric": "cum_hub_cov",
-      "soak_floor": 0.45,
-      "source": "local_unit_land_envelope_pre_plane_refresh",
-      "ticket": "COGARCH-3514",
-      "trajectory": [
+      "offline_trajectory": [
         0.2,
         0.4,
         0.6,
         0.8,
         1.0
-      ]
+      ],
+      "primary_metric": "cum_hub_cov",
+      "soak_floor": 0.45,
+      "source": "live_mcp_post_redeploy",
+      "ticket": "COGARCH-3514",
+      "trajectory": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "turns": 3
     },
     "e_infinity_present": true,
     "evolve_replay": {
       "clamped": false,
       "context_loss": false,
+      "e_infinity_on_evolve": true,
       "replay_applied": true,
       "replay_consolidations": 1,
       "replay_delta_applied": 0.0,
@@ -116,7 +124,7 @@
     "fs_identity": "session",
     "homeostasis_tau_schedule": "adaptive",
     "hub_stream_cov": 1.0,
-    "measured_land_floor_tokens": 3669,
+    "measured_land_floor_tokens": 3667,
     "merge": {
       "cross_tenant": {
         "cross_tenant_leakage": 0,
@@ -150,6 +158,7 @@
     "sticky_envelope_present": true,
     "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
   },
+  "live_mcp_3514_post_redeploy_note": "verified 2026-08-08 post-redeploy: land emits e_infinity ticket=COGARCH-3514 epoch=E\u221e cum_hub_cov=1.0 meets_floor; coverage.cum_hub_cov exposed; evolve turns=2 trajectory [1,1] + replay_applied; sticky same-tenant reuse=1.0 with e_infinity turns=3; daemon files=25; e_infinity_cov.rs on plane_checkout; 3508 calibrated ee35f1f\u2026; 3509 E2; 3511 adaptive \u03c4; 3512/3513 non-regress; clamped=false context_loss=false",
   "main_untouched": true,
   "markers": {
     "adaptive_tau_3511_present": true,
@@ -181,7 +190,7 @@
     "sticky_still_present": true
   },
   "mcp_tools_new": 0,
-  "measured_at": "2026-08-08T14:06:45Z",
+  "measured_at": "2026-08-08T14:41:02Z",
   "out_of_scope": [
     "plasticity weight updates (3515)",
     "CLOUD-1607 full remote bit-identity (E4)",
