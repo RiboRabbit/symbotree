@@ -14,7 +14,7 @@
     "policy_fast": "daemon default policy=fast (CI note)",
     "write_env": "SYMBOTREE_WRITE_SIGMA_EVIDENCE"
   },
-  "claim": "Guarded online plasticity PoC: offline-prior SGD with box clip + Cal(\u03c3) gate; LOAD=0 and PLASTICITY=0 fail-closed; session overlay only; maturity FS never silently mutated; autonomy-edge byte-stable; mcp_tools_new=0; 3508\u20133514 non-regress.",
+  "claim": "Guarded online plasticity PoC LIVE on private-plane after redeploy: land/roam plasticity envelope ticket=COGARCH-3515, applied=false (reason=plasticity_disabled fail-closed), Cal gate passed on calibrated:ee35f1f\u2026, maturity_fs_mutated=false, edge_mutator=false, mcp_tools_new=0; 3508\u20133514 non-regress (e_infinity/sticky/quotient).",
   "complexity": {
     "d": 40,
     "history": "refused_unbounded",
@@ -40,7 +40,7 @@
     "3508_calibrated_regress",
     "3514_e_infinity_regress"
   ],
-  "generated_at": "2026-08-08T15:35:14Z",
+  "generated_at": "2026-08-08T16:01:31Z",
   "kpis": {
     "buffer_cap_honoured": true,
     "cal_bypass_target": 0,
@@ -65,6 +65,7 @@
     "calibrated": true,
     "clamped": false,
     "context_loss": false,
+    "daemon_file_count": 26,
     "e_infinity": {
       "budget_ok": true,
       "clamped": false,
@@ -80,15 +81,31 @@
     "load0_fail_closed_observed": true,
     "plasticity": {
       "applied": false,
+      "cal_gate": {
+        "expected_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+        "passed": true,
+        "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
+      },
+      "clip": {
+        "epsilon": 0.25,
+        "kind": "box",
+        "max_abs_delta": 0.0,
+        "within_c": true
+      },
       "edge_mutator": false,
       "epoch": "E_plasticity",
-      "live_plane_note": "pending_redeploy_onto_3515_branch; local_ci_proved",
+      "live_plane_note": "post_redeploy_private_plane_2026-08-08",
+      "load0_pin": false,
       "maturity_fs_mutated": false,
       "mcp_tools_new": 0,
-      "reason": "load0_pin",
+      "mode": "land",
+      "plasticity_enabled": false,
+      "prior_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+      "reason": "plasticity_disabled",
       "ticket": "COGARCH-3515"
     },
     "plasticity_present": true,
+    "post_redeploy": true,
     "quotient": {
       "epoch": "E2",
       "m": 2,
@@ -97,6 +114,16 @@
       "reuse": 0.0,
       "ticket": "COGARCH-3509"
     },
+    "roam": {
+      "cum_hub_cov": 0.15384615384615385,
+      "e_infinity_ticket": "COGARCH-3514",
+      "online_plasticity_hub_seen": true,
+      "plasticity_applied": false,
+      "plasticity_reason": "plasticity_disabled",
+      "plasticity_ticket": "COGARCH-3515",
+      "turns": 2
+    },
+    "schema_describes_3515": true,
     "sticky": {
       "cross_tenant_leakage": 0,
       "e4_fs_stitch": "absent_single_host_poc",
