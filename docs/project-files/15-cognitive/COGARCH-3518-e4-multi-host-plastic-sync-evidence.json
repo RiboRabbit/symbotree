@@ -13,7 +13,7 @@
     "promote_authorize_pin": "SYMBOTREE_PLASTIC_PROMOTE_AUTHORIZE unset/0",
     "sync_peer_pin": "SYMBOTREE_PLASTIC_SYNC_PEER unset (CI)"
   },
-  "claim": "COGARCH-3518 E4-gated multi-host plastic sync: same-tenant shared_fs / LWW of hash-audited plastic adapter; refuse cross-tenant and unproven remote bit-identity; Phase 0 human unlock for 3517 durable pins (adapter only); maturity FS never mutated; mcp_tools_new=0.",
+  "claim": "COGARCH-3518 implemented locally: shared_fs/LWW sync + Phase 0 human_unlock_3517. Live private-plane (pre-redeploy) remains fail-closed under default pins: durable_ticket=COGARCH-3517, durable_loaded=false, durable_written=false, promote_ready=false, tint_applied=false, Cal pass on ee35f1f\u2026, mcp_tools_new=0, fs_identity=session, sticky.e4_fs_stitch=absent_single_host_poc; sync_* fields require plane redeploy of this PR.",
   "edge_byte_stable": true,
   "epic": "COGARCH-3500",
   "epoch": "E_plasticity",
@@ -31,7 +31,7 @@
     "promote_ready_without_authorize_pin",
     "weight_explosion_outside_C"
   ],
-  "generated_at": "2026-08-08T18:31:16Z",
+  "generated_at": "2026-08-08T18:39:40Z",
   "human_unlock_3517": {
     "authority": "product_owner_human_unlock",
     "authorized": true,
@@ -56,7 +56,7 @@
       "SYMBOTREE_SIGMA_WEIGHTS_LOAD": "\u22600 (ops enablement)"
     },
     "promote_semantics": "plastic_adapter_file_only",
-    "recorded_at": "2026-08-08T18:31:16Z",
+    "recorded_at": "2026-08-08T18:39:40Z",
     "ticket_refs": [
       "#203",
       "#204",
@@ -84,20 +84,23 @@
   },
   "l5_auto_merge": false,
   "live_mcp_proof": {
-    "cal_passed": null,
-    "durable_loaded": null,
-    "durable_ticket": null,
-    "durable_written": null,
-    "fs_identity": null,
-    "maturity_fs_mutated": null,
+    "autonomy_edge_pack_context": false,
+    "cal_passed": true,
+    "durable_loaded": false,
+    "durable_ticket": "COGARCH-3517",
+    "durable_written": false,
+    "fs_identity": "session",
+    "inventory_note": "tool inventory unchanged; mcp_tools_new=0",
+    "maturity_fs_mutated": false,
     "mcp_tools_new": 0,
-    "promote_ready": null,
-    "sticky_e4": null,
+    "pre_redeploy": true,
+    "promote_ready": false,
+    "sticky_e4": "absent_single_host_poc",
     "sync_applied": null,
     "sync_mode": null,
     "sync_ticket": null,
-    "tint_applied": null,
-    "weight_source": null
+    "tint_applied": false,
+    "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
   },
   "markers": {
     "adr_present": true,

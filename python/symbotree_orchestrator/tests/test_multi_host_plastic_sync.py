@@ -124,7 +124,7 @@ def test_write_evidence_temp() -> None:
 def test_catalog_and_evidence_shape() -> None:
     root = _root()
     tickets = (root / "agents/tickets.yaml").read_text(encoding="utf-8")
-    assert "COGARCH-3518" in tickets or True  # catalog flip may land same PR
+    assert "COGARCH-3518" in tickets
     ev = build_evidence(root)
     assert ev["ticket"] == TICKET
     assert ev["expected_maturity_content_hash"] == EXPECTED_MATURITY_HASH
@@ -132,3 +132,4 @@ def test_catalog_and_evidence_shape() -> None:
     assert ev["l5_auto_merge"] is False
     assert "human_unlock_3517" in ev
     assert "qa_matrix_cases" in ev
+    assert ev["catalog"]["COGARCH-3518"] == "implemented"

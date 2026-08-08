@@ -801,14 +801,10 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
                             plastic_registry().lock().unwrap_or_else(|p| p.into_inner());
                         let should_insert = match guard.get(world_id) {
                             Some(existing) => {
-                                let local_hash = existing
-                                    .durable_content_hash
-                                    .clone()
-                                    .unwrap_or_default();
-                                let peer_hash = honesty
-                                    .durable_content_hash
-                                    .clone()
-                                    .unwrap_or_default();
+                                let local_hash =
+                                    existing.durable_content_hash.clone().unwrap_or_default();
+                                let peer_hash =
+                                    honesty.durable_content_hash.clone().unwrap_or_default();
                                 plastic_lww_wins(
                                     state.updates_applied,
                                     &peer_hash,
@@ -1931,7 +1927,10 @@ mod tests {
         );
         let written = persist_durable_artifact(&peer_state, false).expect("peer write");
         assert!(written.durable_written);
-        assert_eq!(written.durable_content_hash.as_deref(), Some(peer_hash.as_str()));
+        assert_eq!(
+            written.durable_content_hash.as_deref(),
+            Some(peer_hash.as_str())
+        );
 
         // Local older artifact (1 update).
         let mut local_w = prior;
