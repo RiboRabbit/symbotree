@@ -1006,8 +1006,13 @@ pub fn pack_context(req: PackContextRequest) -> Result<Value, PlatformError> {
             attach_world_schema_prefix(&req, &mut payload);
             Ok(payload)
         }
+        "merge" => {
+            let mut payload = crate::world::pack_context_merge(&req)?;
+            attach_world_schema_prefix(&req, &mut payload);
+            Ok(payload)
+        }
         other => Err(PlatformError::msg(format!(
-            "pack_context `mode` must be `comprehend`, `edit`, `land`, `roam`, `travel`, `probe`, `quest`, or `evolve`, got `{other}`"
+            "pack_context `mode` must be `comprehend`, `edit`, `land`, `roam`, `travel`, `probe`, `quest`, `evolve`, or `merge`, got `{other}`"
         ))),
     }
 }
