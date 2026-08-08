@@ -1,0 +1,114 @@
+{
+  "adr": "docs/project-files/15-cognitive/COGARCH-3504-opt-in-load-session-adr.md",
+  "catalog": {
+    "COGARCH-3502": "implemented",
+    "COGARCH-3503": "implemented",
+    "COGARCH-3504": "implemented",
+    "E5": "closed",
+    "next_open_34": null
+  },
+  "ci_hygiene": {
+    "default_committed_write": false,
+    "env_isolation": "ScopedLoadEnv",
+    "note": "Session tests isolate SYMBOTREE_SIGMA_WEIGHTS_LOAD via RAII; sigma docs writes require explicit path or SYMBOTREE_WRITE_SIGMA_EVIDENCE=1.",
+    "write_env": "SYMBOTREE_WRITE_SIGMA_EVIDENCE"
+  },
+  "complexity": {
+    "space": "O(B_max)",
+    "time": "O(B_cited_bytes + |S_ontology|)"
+  },
+  "e5_closed": true,
+  "edge_byte_stable": true,
+  "epic": "COGARCH-3500",
+  "falsification": [
+    "p_load_gate_not_ok",
+    "load_enabled_default_flipped_true",
+    "calibrated_hash_echo_missing",
+    "rollback_to_fixed_failed",
+    "env_not_restored_after_session",
+    "poa_arrival_false",
+    "e5_opened",
+    "edge_allowlist_widened_or_pack_context_on_edge",
+    "second_weight_stack_invented"
+  ],
+  "load_enabled_default": false,
+  "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
+  "measured_at": "2026-08-08T07:49:02Z",
+  "note": "Loads a frozen offline-calibrated prior into the working set, then unloads it. Not wild plasticity; not online learning (ADR D7).",
+  "ok": true,
+  "out_of_scope": [
+    "E5_attending_clinic",
+    "runtime_sigma_load_default_on",
+    "second_mcp_tool",
+    "AUTONOMY_EDGE_TOOLS_widen",
+    "STREAM_302_rewrite",
+    "online_sgd",
+    "phase7_fleet_cognition",
+    "cal_lift_under_sigma_biased_policy"
+  ],
+  "phase": 34,
+  "poa_arrival_cited": true,
+  "rollback": {
+    "env_guard": "ScopedLoadEnv",
+    "rebuild_required": false,
+    "unset_flag_or_remove_artifact": "immediate fixed w(C)"
+  },
+  "rollback_to_fixed": true,
+  "session": {
+    "baseline_load_flag_on": false,
+    "calibrated_stamp": "calibrated:deadbeefcal",
+    "e5_closed": true,
+    "edge": {
+      "AUTONOMY_EDGE_TOOLS": [
+        "drain_probe_telemetry",
+        "list_heal_queue",
+        "list_probe_targets",
+        "list_promote_status",
+        "list_stale_objects",
+        "list_telemetry_events",
+        "query_ast_node",
+        "run_sast_scan"
+      ],
+      "AUTONOMY_EDGE_TOOLS_byte_stable": true,
+      "mcp_tools_new": 0,
+      "pack_context_on_edge": false
+    },
+    "env_restored": true,
+    "fail_closed_reasons": [],
+    "load_enabled_default": false,
+    "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
+    "ok": true,
+    "ontology_markers": {
+      "cited_tests": [
+        "default_weight_source_is_fixed_even_if_artifact_present",
+        "calibrated_load_requires_explicit_flag_and_stamps_hash",
+        "refuse_load_on_feature_dim_mismatch_falls_back_to_fixed",
+        "refuse_load_on_missing_context_keys"
+      ],
+      "expected_calibrated_stamp": "calibrated:deadbeefcal",
+      "has_calibrated_load_test": true,
+      "has_default_fixed_test": true,
+      "has_refuse_feature_dim_test": true,
+      "has_refuse_missing_keys_test": true,
+      "load_fn_defaults_false": true,
+      "path": "crates/symbotree-daemon/src/ontology.rs",
+      "rollback_to_fixed_in_test": true,
+      "rust_fixture_content_hash": "deadbeefcal",
+      "weight_source_calibrated_echo": true,
+      "with_clean_env_guard": true
+    },
+    "p_load": {
+      "e5_closed": true,
+      "load_enabled_default": false,
+      "ok": true,
+      "ticket": "COGARCH-3503"
+    },
+    "poa_arrival_cited": true,
+    "rollback_to_fixed": true,
+    "session_opt_in_exercised": true,
+    "weight_source_calibrated_echo": true
+  },
+  "session_opt_in_exercised": true,
+  "ticket": "COGARCH-3504",
+  "weight_source_calibrated_echo": true
+}

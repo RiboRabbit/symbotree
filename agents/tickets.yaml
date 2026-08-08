@@ -5326,3 +5326,33 @@ phases:
           load_enabled_default stays false; E5 closed; edge byte-stable;
           mcp_tools_new=0. Does not flip default-on or open attending clinic.
         depends_on: [COGARCH-3502]
+
+  - id: 34
+    name: Cognitive Architect — Opt-in calibrated-load session evidence
+    goal: >
+      Post-gate process-local session that proves opt-in σ load stamps
+      calibrated:<content_hash> honesty and rolls back to fixed without rebuild.
+      Default remains OFF. E5 stays closed. No second MCP tool, no autonomy-edge
+      widen, no STREAM-302 rewrite, no second weight stack (cite ontology.rs).
+    tickets:
+      - id: COGARCH-3504
+        title: Opt-in calibrated-load session evidence (honesty + rollback; default OFF)
+        epic: COGARCH-3500
+        priority: 155
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3504-opt-in-load-session-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3504-opt-in-load-session-evidence.json,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/ops_opt_in_load_session.py,
+            python/symbotree_orchestrator/tests/test_ops_opt_in_load_session.py,
+            scripts/ops_opt_in_load_session.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented 3504-0..3: ADR session contract (P_load-gated, default OFF);
+          ScopedLoadEnv RAII harness + unit tests; evidence JSON citing ontology.rs
+          calibrated stamp + rollback + refuse paths; catalog phase 34. E5 closed;
+          edge byte-stable; mcp_tools_new=0. Does not flip default-on or open clinic.
+        depends_on: [COGARCH-3503]
