@@ -3,7 +3,7 @@
   "catalog": {
     "COGARCH-3506": "implemented",
     "COGARCH-3510": "implemented",
-    "COGARCH-3515": "pending",
+    "COGARCH-3515": "chartered",
     "E5": "sandbox_human_merge",
     "next_open_40": null
   },
@@ -79,7 +79,7 @@
     "prior_3506_floor": 0.66
   },
   "mcp_tools_new": 0,
-  "measured_at": "2026-08-08T10:43:39Z",
+  "measured_at": "2026-08-08T10:45:48Z",
   "ok": true,
   "ontology_markers": {
     "adr_present": true,
@@ -112,9 +112,9 @@
     "implemented_in_3510": false,
     "mechanism_charter": "constrained offline-prior SGD or synaptic-scaling analogue with weight clip + Cal(\u03c3) gate; fail-closed; LOAD=0 eval pin; no silent weight drift; no public-edge mutators",
     "product_ask": "Guarded online plasticity explicitly approved 2026-08-08; catalog only in this PR \u2014 no SGD code",
-    "status": "pending"
+    "status": "chartered"
   },
-  "precision_at_k": 0.8,
+  "precision_at_k": 1.0,
   "precision_at_k_floor": 0.7,
   "residual_risks": [
     "false_dx_when_gold_set_incomplete",
@@ -131,7 +131,7 @@
       "ok": true
     },
     "budget_tokens": 4000,
-    "candidate_count": 5,
+    "candidate_count": 4,
     "complexity": {
       "ast_search": "refused",
       "fuse": "O(n) expected HashMap merge",
@@ -198,23 +198,6 @@
         "score": 0.71,
         "sigma": 0.71,
         "source": "quest_sigma_security"
-      },
-      {
-        "affordance": "heal_queue",
-        "aid": null,
-        "context": "heal",
-        "edit_preferred": false,
-        "hash": null,
-        "in_gold": false,
-        "kind": "heal_surface",
-        "node_id": null,
-        "path": "crates/symbotree-decoder/src/lib.rs",
-        "resolve_path": "world_navigation",
-        "role": null,
-        "score": 0.909,
-        "sigma": -0.909,
-        "signal": "packed_loci",
-        "source": "world_reply"
       }
     ],
     "main_untouched": true,
@@ -225,15 +208,15 @@
     },
     "mode": "sandbox_human_merge",
     "ok": true,
-    "precision_at_k": 0.8,
+    "precision_at_k": 1.0,
     "precision_at_k_floor": 0.7,
     "precision_at_k_prior_3506_floor": 0.66,
     "rx_plan": {
       "edit_preferred_count": 4,
       "force_push_main": false,
-      "heal_queue_items": 5,
-      "locus_count": 5,
-      "surgery_intents": 5
+      "heal_queue_items": 4,
+      "locus_count": 4,
+      "surgery_intents": 4
     },
     "ticket": "COGARCH-3510"
   },

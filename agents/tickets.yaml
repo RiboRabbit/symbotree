@@ -5545,7 +5545,7 @@ phases:
         title: Guarded online plasticity (Cal gate; LOAD=0 pin; no edge mutators)
         epic: COGARCH-3500
         priority: 166
-        status: pending
+        status: chartered
         paths:
           [
             docs/project-files/15-cognitive/COGARCH-3510-e5-clinic-depth-adr.md,
@@ -5553,7 +5553,9 @@ phases:
             agents/tickets.yaml,
           ]
         notes: >
-          Product ask explicit 2026-08-08. Sequence last: 3510→3511→3512→3513→
-          3514→3515. Falsifiers: silent drift under LOAD=0; Cal bypass; edge
-          mutator; auto-merge. Do not implement inside 3510–3514 PRs.
+          Product ask explicit 2026-08-08. Catalog-only (not pending work queue):
+          status=chartered so next_open stays closed until implementation opens
+          after 3514. Sequence last: 3510→3511→3512→3513→3514→3515. Falsifiers:
+          silent drift under LOAD=0; Cal bypass; edge mutator; auto-merge.
+          Do not implement inside 3510–3514 PRs.
         depends_on: [COGARCH-3514]
