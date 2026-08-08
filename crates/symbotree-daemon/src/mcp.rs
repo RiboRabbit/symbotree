@@ -802,8 +802,7 @@ mod tests {
                 || tool.description.contains("Cov soak")
         );
         assert!(
-            tool.description.contains("COGARCH-3515")
-                || tool.description.contains("plasticity")
+            tool.description.contains("COGARCH-3515") || tool.description.contains("plasticity")
         );
         assert!(tool.description.contains("H_node"));
         assert!(tool.description.contains("clamped"));

@@ -10,6 +10,7 @@
 //! Biological borrow (mechanistic):
 //! - synaptic scaling / homeostatic plasticity → clip onto compact \(\mathcal{C}\)
 //! - gated consolidation → Cal(σ) + env pins admit the write
+//!
 //! Explicitly **not** continuous STDP.
 //!
 //! ML borrow: offline-prior SGD + clip (catastrophic-forgetting control without
@@ -230,11 +231,7 @@ pub fn guarded_sgd_step(
         w[i] -= eta * (grad[i] + prior_pull);
     }
     project_box(w, prior, clip_eps);
-    (
-        l2_delta(w, &before),
-        max_abs_delta(w, prior),
-        n,
-    )
+    (l2_delta(w, &before), max_abs_delta(w, prior), n)
 }
 
 fn bootstrap_state() -> PlasticState {
@@ -260,45 +257,19 @@ pub fn attempt_guarded_update(
     let cal_ok = cal_gate_passes(&source);
 
     if load0_pin {
-        return GuardedUpdateResult::refused(
-            "load0_pin",
-            honesty,
-            true,
-            plast_on,
-            cal_ok,
-        );
+        return GuardedUpdateResult::refused("load0_pin", honesty, true, plast_on, cal_ok);
     }
     if !plast_on {
-        return GuardedUpdateResult::refused(
-            "plasticity_disabled",
-            honesty,
-            false,
-            false,
-            cal_ok,
-        );
+        return GuardedUpdateResult::refused("plasticity_disabled", honesty, false, false, cal_ok);
     }
     if !cal_ok {
-        return GuardedUpdateResult::refused(
-            "cal_gate_failed",
-            honesty,
-            false,
-            true,
-            false,
-        );
+        return GuardedUpdateResult::refused("cal_gate_failed", honesty, false, true, false);
     }
     if samples.is_empty() {
-        return GuardedUpdateResult::refused(
-            "no_credit_signal",
-            honesty,
-            false,
-            true,
-            true,
-        );
+        return GuardedUpdateResult::refused("no_credit_signal", honesty, false, true, true);
     }
 
-    let mut guard = plastic_registry()
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
+    let mut guard = plastic_registry().lock().unwrap_or_else(|p| p.into_inner());
     let state = guard
         .entry(world_id.to_string())
         .or_insert_with(bootstrap_state);
@@ -314,13 +285,7 @@ pub fn attempt_guarded_update(
     debug_assert!(max_abs <= DEFAULT_CLIP_EPS + 1e-12);
     if max_abs > DEFAULT_CLIP_EPS + 1e-9 {
         // Fail closed rather than accept explosion (should be unreachable).
-        return GuardedUpdateResult::refused(
-            "clip_invariant_broken",
-            honesty,
-            false,
-            true,
-            true,
-        );
+        return GuardedUpdateResult::refused("clip_invariant_broken", honesty, false, true, true);
     }
     state.updates_applied = state.updates_applied.saturating_add(1);
     GuardedUpdateResult {
@@ -358,8 +323,14 @@ pub fn credit_samples_from_hubs(hubs: &[Value]) -> Vec<PlasticCreditSample> {
         let mut features = [0.0_f64; FEATURE_DIM];
         if let Some(props) = hub.get("properties") {
             if let Some(priors) = props.get("path_priors") {
-                features[0] = priors.get("hot_path").and_then(|v| v.as_f64()).unwrap_or(0.0);
-                features[1] = priors.get("security").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                features[0] = priors
+                    .get("hot_path")
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(0.0);
+                features[1] = priors
+                    .get("security")
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(0.0);
                 features[2] = priors.get("heal").and_then(|v| v.as_f64()).unwrap_or(0.0);
             }
         }
@@ -420,11 +391,7 @@ fn result_to_envelope(result: &GuardedUpdateResult, mode: &str) -> Value {
 }
 
 /// Record plasticity honesty for a world turn (always emits; apply only if gated).
-pub fn record_plasticity_turn(
-    world_id: &str,
-    mode: &str,
-    hubs: &[Value],
-) -> Value {
+pub fn record_plasticity_turn(world_id: &str, mode: &str, hubs: &[Value]) -> Value {
     let samples = credit_samples_from_hubs(hubs);
     let result = attempt_guarded_update(world_id, &samples);
     result_to_envelope(&result, mode)
@@ -438,24 +405,26 @@ pub fn clear_plastic_registry_for_tests() {
     }
 }
 
+/// Serialize env-mutating plasticity tests (LOAD / PLASTICITY pins).
+#[cfg(test)]
+pub fn plastic_test_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| Mutex::new(()))
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
-
-    fn test_lock() -> std::sync::MutexGuard<'static, ()> {
-        static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-        LOCK.get_or_init(|| Mutex::new(()))
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-    }
 
     #[test]
     fn load0_pin_refuses_update() {
-        let _g = test_lock();
+        let _g = plastic_test_lock();
         clear_plastic_registry_for_tests();
         std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
         std::env::set_var(ENV_PLASTICITY, "1");
+        crate::ontology::reset_weight_resolution_cache();
         let samples = vec![PlasticCreditSample {
             residual: 0.5,
             features: [0.1; FEATURE_DIM],
@@ -465,13 +434,14 @@ mod tests {
         assert!(!r.applied);
         assert_eq!(r.reason, "load0_pin");
         std::env::remove_var(ENV_PLASTICITY);
-        std::env::remove_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD");
+        // Restore CI pin (do not remove_var — default-on would leak into peers).
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
         crate::ontology::reset_weight_resolution_cache();
     }
 
     #[test]
     fn plasticity_disabled_by_default() {
-        let _g = test_lock();
+        let _g = plastic_test_lock();
         clear_plastic_registry_for_tests();
         std::env::remove_var(ENV_PLASTICITY);
         std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
@@ -484,7 +454,7 @@ mod tests {
         let r = attempt_guarded_update("test-off", &samples);
         assert!(!r.applied);
         assert_eq!(r.reason, "plasticity_disabled");
-        std::env::remove_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD");
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
         crate::ontology::reset_weight_resolution_cache();
     }
 
@@ -528,8 +498,14 @@ mod tests {
                 context: QuestContext::Heal,
             })
             .collect();
-        let (_dl2, max_abs, used) =
-            guarded_sgd_step(&mut w, &prior, &samples, DEFAULT_ETA, DEFAULT_LAMBDA, DEFAULT_CLIP_EPS);
+        let (_dl2, max_abs, used) = guarded_sgd_step(
+            &mut w,
+            &prior,
+            &samples,
+            DEFAULT_ETA,
+            DEFAULT_LAMBDA,
+            DEFAULT_CLIP_EPS,
+        );
         assert_eq!(used, MAX_CREDIT_BUFFER);
         assert!(max_abs <= DEFAULT_CLIP_EPS + 1e-12);
     }
@@ -547,7 +523,7 @@ mod tests {
 
     #[test]
     fn envelope_marks_maturity_fs_not_mutated() {
-        let _g = test_lock();
+        let _g = plastic_test_lock();
         clear_plastic_registry_for_tests();
         std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
         std::env::remove_var(ENV_PLASTICITY);
@@ -559,7 +535,7 @@ mod tests {
         assert_eq!(env["edge_mutator"], false);
         assert_eq!(env["mcp_tools_new"], 0);
         assert_eq!(env["reason"], "load0_pin");
-        std::env::remove_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD");
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
         crate::ontology::reset_weight_resolution_cache();
     }
 }

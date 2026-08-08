@@ -1,0 +1,154 @@
+{
+  "adr": "docs/project-files/15-cognitive/COGARCH-3515-guarded-online-plasticity-adr.md",
+  "catalog": {
+    "COGARCH-3514": "implemented",
+    "COGARCH-3515": "implemented"
+  },
+  "ci_hygiene": {
+    "adaptive_tau_env": "SYMBOTREE_ADAPTIVE_TAU=0 forces fixed ladder",
+    "circleci_pinned": true,
+    "default_committed_write": false,
+    "github_pinned": true,
+    "load0_pin": "SYMBOTREE_SIGMA_WEIGHTS_LOAD=0",
+    "plasticity_pin": "SYMBOTREE_PLASTICITY unset/0 fail-closed default",
+    "policy_fast": "daemon default policy=fast (CI note)",
+    "write_env": "SYMBOTREE_WRITE_SIGMA_EVIDENCE"
+  },
+  "claim": "Guarded online plasticity PoC: offline-prior SGD with box clip + Cal(\u03c3) gate; LOAD=0 and PLASTICITY=0 fail-closed; session overlay only; maturity FS never silently mutated; autonomy-edge byte-stable; mcp_tools_new=0; 3508\u20133514 non-regress.",
+  "complexity": {
+    "d": 40,
+    "history": "refused_unbounded",
+    "max_credit_buffer": 64,
+    "update": "O(d)"
+  },
+  "edge_byte_stable": true,
+  "env_snapshot": {
+    "SYMBOTREE_PLASTICITY": null,
+    "SYMBOTREE_SIGMA_WEIGHTS_LOAD": "0"
+  },
+  "epic": "COGARCH-3500",
+  "epoch": "E_plasticity",
+  "expected_maturity_content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+  "falsification": [
+    "silent_drift_under_LOAD0",
+    "cal_bypass",
+    "edge_mutator",
+    "weight_explosion_outside_C",
+    "new_mcp_tool",
+    "new_pack_context_mode_for_plasticity",
+    "auto_merge",
+    "3508_calibrated_regress",
+    "3514_e_infinity_regress"
+  ],
+  "generated_at": "2026-08-08T15:35:14Z",
+  "kpis": {
+    "buffer_cap_honoured": true,
+    "cal_bypass_target": 0,
+    "clip_eps": 0.25,
+    "complexity": "O(d)",
+    "edge_mutator_target": 0,
+    "final_within_c": true,
+    "flat_dim": 40,
+    "identity_preserved_zero_residual": true,
+    "load0_determinism_note": "CI pin SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 + SYMBOTREE_PLASTICITY=0 + policy=fast",
+    "max_abs_delta": 0.25,
+    "ok": true,
+    "samples_used": 16,
+    "silent_drift_under_load0_target": 0,
+    "within_clip_c": true,
+    "zero_residual_noop_l2": 0.0
+  },
+  "l5_auto_merge": false,
+  "live_mcp": {
+    "H_S": "4437ca54b40279ac21676a5445516a8972d228db6bf33dbc96c9df3e482094f4",
+    "bytes_source": "plane_checkout",
+    "calibrated": true,
+    "clamped": false,
+    "context_loss": false,
+    "e_infinity": {
+      "budget_ok": true,
+      "clamped": false,
+      "cum_hub_cov": 0.15384615384615385,
+      "epoch": "E\u221e",
+      "meets_floor": false,
+      "mode": "land",
+      "primary_metric": "cum_hub_cov",
+      "ticket": "COGARCH-3514"
+    },
+    "e_infinity_present": true,
+    "fs_identity": "session",
+    "load0_fail_closed_observed": true,
+    "plasticity": {
+      "applied": false,
+      "edge_mutator": false,
+      "epoch": "E_plasticity",
+      "live_plane_note": "pending_redeploy_onto_3515_branch; local_ci_proved",
+      "maturity_fs_mutated": false,
+      "mcp_tools_new": 0,
+      "reason": "load0_pin",
+      "ticket": "COGARCH-3515"
+    },
+    "plasticity_present": true,
+    "quotient": {
+      "epoch": "E2",
+      "m": 2,
+      "n": 2,
+      "ratio": 1.0,
+      "reuse": 0.0,
+      "ticket": "COGARCH-3509"
+    },
+    "sticky": {
+      "cross_tenant_leakage": 0,
+      "e4_fs_stitch": "absent_single_host_poc",
+      "epoch": "E6",
+      "sticky_applied": false,
+      "ticket": "COGARCH-3513"
+    },
+    "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
+  },
+  "markers": {
+    "adr_present": true,
+    "cal_gate_in_rs": true,
+    "ci_3515_note_circle": true,
+    "ci_3515_note_github": true,
+    "ci_load0_pin_circle": true,
+    "ci_load0_pin_github": true,
+    "ci_policy_fast_note_circle": true,
+    "ci_policy_fast_note_github": true,
+    "clip_in_rs": true,
+    "edge_byte_stable": true,
+    "edge_test_present": true,
+    "einf_still_present": true,
+    "load0_gate_in_rs": true,
+    "maturity_fs_never_claimed_mutated": true,
+    "maturity_hash_pin": true,
+    "mcp_tools_new": 0,
+    "merge_mode_still_present": true,
+    "module_present": true,
+    "no_new_mcp_mode_plast": true,
+    "no_stream_302_rewrite": true,
+    "plast_in_mcp_schema": true,
+    "plast_in_world": true,
+    "plast_mod_in_lib": true,
+    "plast_rs_present": true,
+    "plasticity_env_pin": true,
+    "sticky_still_present": true,
+    "ticket_in_catalog": true
+  },
+  "mcp_tools_new": 0,
+  "out_of_scope": [
+    "CLOUD_1607_full_remote_bit_identity_E4",
+    "L5_auto_merge",
+    "STREAM_302_rewrite",
+    "second_mcp_tool",
+    "public_edge_mutators",
+    "continuous_STDP",
+    "multi_host_plastic_sync"
+  ],
+  "stress_test": {
+    "breaks": "tiny corpora game residuals into clip saturation; Cal-gate starvation if deploy honesty regresses to fixed; \u03bb over-pull",
+    "dumb_wins": "frozen calibrated weights only (PLASTICITY=0) beat fancy online updates on short deterministic eval fixtures",
+    "scales_badly": "unbounded spike history; multi-host sync without E4"
+  },
+  "ticket": "COGARCH-3515"
+}

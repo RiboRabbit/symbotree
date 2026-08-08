@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import math
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -42,12 +42,12 @@ WORLD_RS = Path("crates/symbotree-daemon/src/world.rs")
 LIB_RS = Path("crates/symbotree-daemon/src/lib.rs")
 MCP_RS = Path("crates/symbotree-daemon/src/mcp.rs")
 ALLOW_RS = Path("crates/symbotree-daemon/src/allowlist.rs")
-STREAM_BENCH = Path("crates/symbotree-stream/benches/stream_threshold.rs")
+STREAM_BENCH = Path("crates/symbotree-stream/src/benchmark.rs")
 MATURITY_REL = Path(".symbotree/sigma-weights-maturity-v1.json")
 
 
 def _utc_now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def offline_prior_flat() -> list[float]:

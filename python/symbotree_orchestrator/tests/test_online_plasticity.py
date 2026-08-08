@@ -9,8 +9,8 @@ from symbotree_orchestrator.catalog import load_catalog
 from symbotree_orchestrator.online_plasticity import (
     DEFAULT_CLIP_EPS,
     EXPECTED_MATURITY_HASH,
-    MAX_CREDIT_BUFFER,
     FEATURE_DIM,
+    MAX_CREDIT_BUFFER,
     guarded_sgd_step,
     inspect_3515_markers,
     measure_plasticity_kpis,
