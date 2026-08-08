@@ -65,7 +65,7 @@ def _utc_now() -> str:
 def affinity_key(world_id: str, host_id: str = "local") -> str:
     tenant = tenant_partition(world_id)
     digest = hashlib.sha256(
-        f"{tenant}|{host_id}|{world_id.strip()}".encode("utf-8")
+        f"{tenant}|{host_id}|{world_id.strip()}".encode()
     ).hexdigest()[:16]
     return f"{tenant}:{host_id}:{digest}"
 

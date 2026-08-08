@@ -109,6 +109,7 @@
   },
   "live_mcp_3512_merge": {
     "cross_tenant": {
+      "H_S_unchanged": true,
       "cross_tenant_leakage": 0,
       "merge_applied": false,
       "peer": "tenant:beta:3513-x"
@@ -123,7 +124,7 @@
       "ticket": "COGARCH-3512"
     }
   },
-  "live_mcp_3513_note": "unit/daemon sticky KPIs green (reuse\u22650.25, continent R, isolation=0); live plane sticky envelope pending redeploy (daemon files=23 pre-3513 module)",
+  "live_mcp_3513_note": "unit/daemon sticky KPIs green (reuse\u22650.25, continent R, isolation=0); local CI green (fmt/clippy/LOAD=0 tests/ruff/pytest); live plane sticky envelope pending redeploy (daemon files=23 pre-3513 module)",
   "live_mcp_3513_sticky": {
     "blast_radius_kind": "continent",
     "clamped": false,
@@ -168,7 +169,7 @@
     "reuse_floor": 0.25
   },
   "mcp_tools_new": 0,
-  "measured_at": "2026-08-08T13:20:19Z",
+  "measured_at": "2026-08-08T13:27:27Z",
   "ok": true,
   "out_of_scope": [
     "E_infinity_cov_3514",
