@@ -71,15 +71,19 @@
     "clinic_3510_module_present": true,
     "context_loss": false,
     "continent_coverage": 1.0,
+    "daemon_file_count": 23,
     "e2_envelope_present": true,
+    "e3_crdt_on_plane": true,
     "expected_maturity_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
     "fs_identity": "session",
     "hash_match": true,
     "homeostasis_fatigue": "threshold_up",
     "homeostasis_tau_schedule": "adaptive",
     "hubs_sampled": 2,
-    "measured_land_floor_tokens": 3665,
+    "measured_land_floor_tokens": 3667,
+    "merge_mode_in_live_schema": true,
     "plane_has_3510_3511_modules": true,
+    "plane_redeployed_3512": true,
     "quotient": {
       "epoch": "E2",
       "m": 2,
@@ -98,12 +102,41 @@
     "replay_applied": true,
     "replay_consolidations": 1,
     "replay_delta_applied": -2.5,
-    "replay_lift_cov": 0.2917840375586854,
+    "replay_lift_cov": 0.2916471140309713,
     "tau_schedule": "adaptive",
     "threshold_delta": -2.5,
     "threshold_effective": 92.5
   },
-  "live_mcp_3512_note": "daemon unit merge green; live plane exposes mode=merge after redeploy; CRDT KPIs from Rust+Python suite",
+  "live_mcp_3512_merge": {
+    "cross_tenant": {
+      "H_S_unchanged": true,
+      "cross_tenant_leakage": 0,
+      "merge_applied": false,
+      "ok": true,
+      "peer": "tenant:beta:3512-x",
+      "refused": true,
+      "tenant_a": "alpha",
+      "tenant_b": "beta"
+    },
+    "same_tenant": {
+      "budget_tokens": 4000,
+      "carrier": "gset_loci_x_lww_payload",
+      "clamped": false,
+      "context_loss": false,
+      "cross_tenant_leakage": 0,
+      "epoch": "E3",
+      "evicted_count": 0,
+      "merge_applied": true,
+      "merged_peers": [
+        "tenant:alpha:3512-b"
+      ],
+      "mode": "merge",
+      "ok": true,
+      "retained_tokens": 325,
+      "ticket": "COGARCH-3512"
+    }
+  },
+  "live_mcp_3512_note": "post-redeploy live MCP verified 2026-08-08: schema enum includes merge; same-tenant merge_applied=true; cross-tenant refuse leakage=0; e3_crdt.rs on plane_checkout; daemon files=23",
   "main_untouched": true,
   "markers": {
     "adaptive_tau_3511_present": true,
@@ -139,7 +172,7 @@
     ]
   },
   "mcp_tools_new": 0,
-  "measured_at": "2026-08-08T12:25:52Z",
+  "measured_at": "2026-08-08T13:05:44Z",
   "ok": true,
   "out_of_scope": [
     "E6_sticky_atlas_3513",
