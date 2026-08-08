@@ -1,7 +1,7 @@
 """COGARCH-3504 — Opt-in calibrated-load session evidence (honesty + rollback).
 
 Exercises the post-gate unlock path under a **process-local** env guard after
-COGARCH-3503 \(P_load=1\). Does **not** flip the code/CI default, open E5, or
+COGARCH-3503 (P_load=1). Does **not** flip the code/CI default, open E5, or
 invent a second weight stack — cites ``ontology.rs`` calibrated-load tests.
 
 Complexity: O(B + |S|) cite-and-verify over receipts + ontology marker scan.
@@ -14,7 +14,7 @@ import re
 from contextlib import AbstractContextManager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 from symbotree_orchestrator.catalog import load_catalog
 from symbotree_orchestrator.ops_opt_in_sigma_load import (
@@ -87,19 +87,18 @@ class ScopedLoadEnv(AbstractContextManager["ScopedLoadEnv"]):
         self._had_prior = False
         self._prior: str | None = None
 
-    def __enter__(self) -> ScopedLoadEnv:
+    def __enter__(self) -> Self:
         self._had_prior = LOAD_FLAG in os.environ
         self._prior = os.environ.get(LOAD_FLAG)
         os.environ[LOAD_FLAG] = self.value
         return self
 
-    def __exit__(self, exc_type, exc, tb) -> None:  # noqa: ANN001
+    def __exit__(self, exc_type, exc, tb) -> None:
         if self._had_prior:
             assert self._prior is not None
             os.environ[LOAD_FLAG] = self._prior
         else:
             os.environ.pop(LOAD_FLAG, None)
-        return None
 
     @property
     def enabled(self) -> bool:
@@ -168,7 +167,7 @@ def exercise_session_opt_in(root: Path) -> dict[str, Any]:
     """Run the gated, process-local opt-in session contract.
 
     Steps:
-      1. Require COGARCH-3503 \(P_load=1\)
+      1. Require COGARCH-3503 (P_load=1)
       2. Baseline: flag off ⇒ honesty model is ``fixed``
       3. Scoped enable ⇒ honesty stamp ``calibrated:<hash>`` (fixture)
       4. Scoped exit / unset ⇒ rollback to ``fixed``
