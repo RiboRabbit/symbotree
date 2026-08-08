@@ -106,6 +106,16 @@ def test_verify_with_live_probe():
         "clinic_3510_module_present": True,
         "e5_clinic_present_plane": True,
         "tau_schedule": "adaptive",
+        "adaptive_tau_enabled": True,
+        "adaptive_tau_moves": 0,
+        "replay_len": 1,
+        "plane_redeployed_3511": True,
+        "replay_applied": True,
+        "replay_consolidations": 1,
+        "replay_delta_applied": -2.5,
+        "replay_lift_cov": 0.29,
+        "threshold_effective": 92.5,
+        "threshold_delta": -2.5,
     }
     result = verify_adaptive_tau_replay(_root(), live_probe=live)
     assert result["ok"] is True
@@ -115,6 +125,8 @@ def test_verify_with_live_probe():
     assert ev["main_untouched"] is True
     assert ev["live_mcp_3508_3509_3510_nonregress"]["calibrated"] is True
     assert ev["live_mcp_3508_3509_3510_nonregress"]["e2_envelope_present"] is True
+    assert ev["live_mcp_3508_3509_3510_nonregress"]["homeostasis_tau_schedule"] == "adaptive"
+    assert ev["live_mcp_3511_evolve_replay"]["replay_applied"] is True
     assert ev["plasticity_3515"]["implemented_in_3511"] is False
     assert ev["plasticity_3515"]["status"] == "chartered"
     assert ev["kpis"]["schedule_honesty"]["ok"] is True

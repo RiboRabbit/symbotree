@@ -71,6 +71,8 @@
     "H_S": "4437ca54b40279ac21676a5445516a8972d228db6bf33dbc96c9df3e482094f4",
     "LAND_base": 914,
     "LAND_tokens": 914,
+    "adaptive_tau_enabled": true,
+    "adaptive_tau_moves": 0,
     "aid_present": true,
     "bytes_source": "plane_checkout",
     "calibrated": true,
@@ -84,9 +86,10 @@
     "fs_identity": "session",
     "hash_match": true,
     "homeostasis_fatigue": "threshold_up",
-    "homeostasis_tau_schedule": null,
+    "homeostasis_tau_schedule": "adaptive",
     "hubs_sampled": 2,
     "measured_land_floor_tokens": 3665,
+    "plane_redeployed_3511": true,
     "quotient": {
       "epoch": "E2",
       "m": 2,
@@ -95,8 +98,20 @@
       "reuse": 0.0,
       "ticket": "COGARCH-3509"
     },
+    "replay_len": 2,
     "role_arch_present": true,
     "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
+  },
+  "live_mcp_3511_evolve_replay": {
+    "clamped": false,
+    "context_loss": false,
+    "replay_applied": true,
+    "replay_consolidations": 1,
+    "replay_delta_applied": -2.5,
+    "replay_lift_cov": 0.2917840375586854,
+    "tau_schedule": "adaptive",
+    "threshold_delta": -2.5,
+    "threshold_effective": 92.5
   },
   "main_untouched": true,
   "math": {
@@ -110,7 +125,7 @@
     "tau_update": "\u03c4 \u2190 clip_[base,99](\u03c4 + \u0394(L_t, F_t))"
   },
   "mcp_tools_new": 0,
-  "measured_at": "2026-08-08T11:30:21Z",
+  "measured_at": "2026-08-08T12:15:17Z",
   "ok": true,
   "ontology_markers": {
     "adaptive_tau_env_pin": true,
