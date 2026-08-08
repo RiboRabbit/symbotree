@@ -5753,3 +5753,30 @@ phases:
           envelope. Fail-closed CI defaults unchanged. mcp_tools_new=0.
           Not E4 multi-host plastic sync.
         depends_on: [COGARCH-3516]
+      - id: COGARCH-3518
+        title: E4-gated multi-host plastic sync (same-tenant; hash-audited)
+        epic: COGARCH-3500
+        priority: 169
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3518-e4-multi-host-plastic-sync-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3518-e4-multi-host-plastic-sync-evidence.json,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            crates/symbotree-daemon/src/online_plasticity.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/multi_host_plastic_sync.py,
+            python/symbotree_orchestrator/tests/test_multi_host_plastic_sync.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          3517 residual. Same-tenant multi-host sync of durable plastic adapter
+          under E4/fs_identity gates: shared_fs (co-located path) or LWW
+          (updates_applied then content_hash). Honesty fields sync_* on existing
+          plasticity envelope. Phase 0 records human unlock for 3517 durable
+          pins (adapter only; never maturity overwrite). Refuse cross-tenant,
+          prior_hash mismatch, unproven plane_split remote bit-identity.
+          Fail-closed CI defaults unchanged. mcp_tools_new=0. Not maturity
+          retrain; not new MCP tool/mode; not L5 auto-merge.
+        depends_on: [COGARCH-3517]

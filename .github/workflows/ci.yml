@@ -109,6 +109,9 @@ jobs:
         # COGARCH-3517: durable plastic artifact — CI keeps LOAD=0, PLASTICITY
         # unset/0, and SYMBOTREE_PLASTIC_DURABLE_WRITE unset/0 (no durable write;
         # promote_ready stays false; maturity FS untouched).
+        # COGARCH-3518: E4-gated multi-host plastic sync — CI keeps LOAD=0,
+        # PLASTICITY unset/0, DURABLE_WRITE unset/0, PROMOTE_AUTHORIZE unset/0,
+        # and SYMBOTREE_PLASTIC_SYNC_PEER unset (sync_applied=false; no CI enablement).
         env:
           SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
         run: cargo test --workspace
