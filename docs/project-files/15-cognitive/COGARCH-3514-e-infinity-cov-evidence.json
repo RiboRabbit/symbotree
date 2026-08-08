@@ -15,7 +15,7 @@
     "policy_fast": "daemon default policy=fast (CI note)",
     "write_env": "SYMBOTREE_WRITE_SIGMA_EVIDENCE"
   },
-  "claim": "E\u221e Cov soak PoC: cumulative working-set hub coverage under fixed B rises toward floor over T turns (offline constrained soak + land honesty envelope); clamped_rate=0; isolation=0 leak; 3508\u20133513 non-regress; zero plasticity SGD (3515 chartered); mcp_tools_new=0. Does not claim omniscience from a single cold land.",
+  "claim": "E∞ Cov soak PoC: cumulative working-set hub coverage under fixed B rises toward floor over T turns (offline constrained soak + land honesty envelope); clamped_rate=0; isolation=0 leak; 3508–3513 non-regress; zero plasticity SGD (3515 chartered); mcp_tools_new=0. Does not claim omniscience from a single cold land.",
   "complexity": {
     "cov_update": "O(n log n)",
     "exponential_history": "refused",
@@ -54,7 +54,7 @@
     "fleet_phase0_ok": true,
     "full_corpus_rescan": "refused",
     "lift": 0.8,
-    "live_cum_hub_cov": 1.0,
+    "live_cum_hub_cov": 0.6153846153846154,
     "live_meets_floor": true,
     "load0_determinism_note": "CI pin SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 + policy=fast; SYMBOTREE_ADAPTIVE_TAU=0 forces fixed ladder when required",
     "meets_floor": true,
@@ -69,6 +69,13 @@
       0.6,
       0.8,
       1.0
+    ],
+    "live_lift": 0.3076923076923077,
+    "live_trajectory": [
+      0.3076923076923077,
+      0.3076923076923077,
+      0.3076923076923077,
+      0.6153846153846154
     ]
   },
   "l5_auto_merge": false,
@@ -82,31 +89,39 @@
     "clamped": false,
     "context_loss": false,
     "continent_coverage": 1.0,
-    "daemon_file_count": 24,
+    "daemon_file_count": 25,
     "e2_envelope_present": true,
     "e_infinity": {
       "budget_ok": true,
       "clamped": false,
       "cum_hub_cov": 1.0,
-      "epoch": "E\u221e",
+      "epoch": "E∞",
       "meets_floor": true,
+      "mode_land_evolve_sticky": true,
       "offline_constrained_soak_ok": true,
-      "primary_metric": "cum_hub_cov",
-      "soak_floor": 0.45,
-      "source": "local_unit_land_envelope_pre_plane_refresh",
-      "ticket": "COGARCH-3514",
-      "trajectory": [
+      "offline_trajectory": [
         0.2,
         0.4,
         0.6,
         0.8,
         1.0
-      ]
+      ],
+      "primary_metric": "cum_hub_cov",
+      "soak_floor": 0.45,
+      "source": "live_mcp_post_redeploy",
+      "ticket": "COGARCH-3514",
+      "trajectory": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "turns": 3
     },
     "e_infinity_present": true,
     "evolve_replay": {
       "clamped": false,
       "context_loss": false,
+      "e_infinity_on_evolve": true,
       "replay_applied": true,
       "replay_consolidations": 1,
       "replay_delta_applied": 0.0,
@@ -116,7 +131,7 @@
     "fs_identity": "session",
     "homeostasis_tau_schedule": "adaptive",
     "hub_stream_cov": 1.0,
-    "measured_land_floor_tokens": 3669,
+    "measured_land_floor_tokens": 3667,
     "merge": {
       "cross_tenant": {
         "cross_tenant_leakage": 0,
@@ -150,6 +165,7 @@
     "sticky_envelope_present": true,
     "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
   },
+  "live_mcp_3514_post_redeploy_note": "verified 2026-08-08 latest redeploy: MCP schema advertises COGARCH-3514; land under B=4500 + homeostasis hub_cap=4 yields honest partial Cov cum_hub_cov=0.3077 (4/13) meets_floor=false; roam/evolve keep monotonic; roam to new continents lifts to cum_hub_cov=0.6154 (8/13) lift=+0.3077 meets_floor=true trajectory=[0.31,0.31,0.31,0.62]; e_infinity_cov.rs on plane_checkout with SoakState/apply_soak_turn; evolve replay_applied; sticky cross-tenant refused (leakage=0); daemon files=25; 3508 calibrated ee35f1f…; 3509 E2; clamped=false",
   "main_untouched": true,
   "markers": {
     "adaptive_tau_3511_present": true,
@@ -181,7 +197,7 @@
     "sticky_still_present": true
   },
   "mcp_tools_new": 0,
-  "measured_at": "2026-08-08T14:06:45Z",
+  "measured_at": "2026-08-08T14:42:15Z",
   "out_of_scope": [
     "plasticity weight updates (3515)",
     "CLOUD-1607 full remote bit-identity (E4)",
@@ -200,9 +216,90 @@
     "Cov metric gaming via tiny corpora",
     "B starvation flattening Cov trajectory",
     "sticky/merge inflating Cov without true exploration",
-    "\u03c3-tint nondeterminism \u2014 pin policy=fast / LOAD=0 for eval",
-    "asymptotic Cov\u21921 is charter language \u2014 PoC proves bounded soak lift + honesty"
+    "σ-tint nondeterminism — pin policy=fast / LOAD=0 for eval",
+    "asymptotic Cov→1 is charter language — PoC proves bounded soak lift + honesty"
   ],
   "status": "implemented",
-  "ticket": "COGARCH-3514"
+  "ticket": "COGARCH-3514",
+  "live_mcp_3514_latest_redeploy": {
+    "H_S_final": "69a88aa321a846ebfe262924c7064009f6c12a1dc8bab3c7b7ed28aeb8633662",
+    "H_S_land": "d24d3e3c4ea84d9c42fc8451374257f87014b9a791fea2c505119b19c631ac3b",
+    "LAND_base": 1013,
+    "LAND_tokens": 1013,
+    "adaptive_tau_enabled": true,
+    "bytes_source": "plane_checkout",
+    "budget_tokens": 4500,
+    "calibrated": true,
+    "clamped": false,
+    "context_loss": false,
+    "daemon_file_count": 25,
+    "e2_envelope_present": true,
+    "e_infinity": {
+      "budget_ok": true,
+      "claim_bound": "working_set_coverage_under_B_not_omniscience",
+      "clamped": false,
+      "corpus_hubs": 13,
+      "cum_hub_cov_final": 0.6153846153846154,
+      "cum_hub_cov_land": 0.3076923076923077,
+      "epoch": "E∞",
+      "lift": 0.3076923076923077,
+      "meets_floor": true,
+      "mode_sequence": [
+        "land",
+        "roam",
+        "evolve",
+        "roam"
+      ],
+      "monotonic_nondecreasing": true,
+      "primary_metric": "cum_hub_cov",
+      "seen_hubs_final": 8,
+      "seen_hubs_land": 4,
+      "soak_floor": 0.45,
+      "source": "live_mcp_latest_redeploy_2026-08-08",
+      "ticket": "COGARCH-3514",
+      "trajectory": [
+        0.3076923076923077,
+        0.3076923076923077,
+        0.3076923076923077,
+        0.6153846153846154
+      ],
+      "turns": 4
+    },
+    "e_infinity_cov_rs_on_plane": true,
+    "e_infinity_present": true,
+    "evolve_replay": {
+      "e_infinity_on_evolve": true,
+      "replay_applied": true,
+      "replay_consolidations": 1,
+      "tau_schedule": "adaptive"
+    },
+    "expected_maturity_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "fs_identity": "session",
+    "homeostasis_hub_cap_effective": 4,
+    "mcp_schema_mentions_3514": true,
+    "measured_land_floor_tokens": 3667,
+    "plane_has_soak_symbols": [
+      "SoakState",
+      "apply_soak_turn",
+      "record_soak_turn",
+      "cum_hub_cov",
+      "simulate_constrained_soak"
+    ],
+    "quotient": {
+      "epoch": "E2",
+      "m": 4,
+      "n": 4,
+      "ratio": 1.0,
+      "reuse": 0.0,
+      "ticket": "COGARCH-3509"
+    },
+    "sticky_cross_tenant_refuse": {
+      "cross_tenant_leakage": 0,
+      "reason": "cross_tenant",
+      "sticky_applied": false,
+      "ticket": "COGARCH-3513"
+    },
+    "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "world_id": "prove-3514-redeploy-20260808"
+  }
 }
