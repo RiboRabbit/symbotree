@@ -58,6 +58,7 @@ pub mod homeostasis;
 pub mod mcp;
 pub mod ontology;
 pub mod platform;
+pub mod quotient;
 pub mod real_repo_baseline;
 pub mod server;
 pub mod session_accounting;

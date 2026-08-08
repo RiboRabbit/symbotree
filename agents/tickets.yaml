@@ -5466,3 +5466,36 @@ phases:
           sync, CI LOAD=0. Live baseline fixed until plane refresh/rebuild.
           Does not start E2/E3/E5-depth/E6/E∞.
         depends_on: [COGARCH-3507]
+
+  - id: 39
+    name: Cognitive Architect — E2 quotient atlas PoC
+    goal: >
+      Ship E2 PoC: archetype buckets over structural stream signatures on land
+      (arch hub + instance refs), reuse≥0.25, land token ratio≤0.85 on high-μ
+      cover, STREAM dialect unchanged, no new MCP tool. Requires 3508 calibrated
+      live non-regress. Does not open E3/E5-depth/E6/E∞/adaptive-τ/plasticity.
+    tickets:
+      - id: COGARCH-3509
+        title: E2 quotient atlas PoC (archetype buckets)
+        epic: COGARCH-3500
+        priority: 160
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3509-e2-quotient-atlas-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3509-e2-quotient-atlas-evidence.json,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            crates/symbotree-daemon/src/quotient.rs,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/lib.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/e2_quotient_atlas.py,
+            python/symbotree_orchestrator/tests/test_e2_quotient_atlas.py,
+            .circleci/config.yml,
+            .github/workflows/ci.yml,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Signature buckets O(n) + greedy cover O(n log n); land emits arch/inst;
+          lean floor fallback at B=3600; KPIs in evidence JSON; CI LOAD=0 +
+          policy=fast note. Next: 3510 E5 clinic depth after merge+redeploy.
+        depends_on: [COGARCH-3508]

@@ -92,6 +92,8 @@ jobs:
           no_output_timeout: 20m
           # COGARCH-3508 / ADR D7: pin fixed-policy eval while default-on σ load
           # is product-authorized at runtime (unset ⇒ ON; embedded maturity prior).
+          # COGARCH-3509: world travel/probe regression uses daemon default
+          # policy=fast (no hunt bias); LOAD=0 keeps Cal/D7 honest.
           environment:
             SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
           command: cargo test --workspace
