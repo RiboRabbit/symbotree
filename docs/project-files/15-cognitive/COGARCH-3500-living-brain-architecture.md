@@ -378,9 +378,9 @@ Without silent opens — **explicit product ask recorded 2026-08-08** unlocks E5
 8. ~~**Fleet cognition Phase 0**~~ — done as **COGARCH-3507** (tenant isolation; E2–E∞ charter opened; full E2/E3/E4/E6/E∞ implementations remain follow-ons).
 9. ~~**Deploy honesty / calibrated σ live**~~ — done as **COGARCH-3508** (committed maturity+fixture, walk-up search roots, embedded prior, refresh sync, CI `LOAD=0`; live non-fixed after plane refresh/rebuild).
 
-**Still deferred (chartered follow-ons, not silent):** ~~full E2 quotient atlas (**COGARCH-3509**)~~ shipped as PoC; E5 clinic depth (**COGARCH-3510**); adaptive \(\tau\)+replay (**COGARCH-3511**); E3 CRDT (**COGARCH-3512**); E4 CLOUD-1607 FS stitch; E6 sticky multi-host (**COGARCH-3513**); E∞ continuous Cov→1 (**COGARCH-3514**); L5 auto-merge to `main`.
+**Still deferred (chartered follow-ons, not silent):** ~~full E2 quotient atlas (**COGARCH-3509**)~~ shipped as PoC; ~~E5 clinic depth (**COGARCH-3510**)~~ shipped as sandbox depth (Precision@K credit assignment; `main_untouched`); adaptive \(\tau\)+replay (**COGARCH-3511**); E3 CRDT (**COGARCH-3512**); E4 CLOUD-1607 FS stitch; E6 sticky multi-host (**COGARCH-3513**); E∞ continuous Cov→1 (**COGARCH-3514**); **guarded online plasticity (**COGARCH-3515**, product-approved 2026-08-08 — catalog only until after 3514; Cal gate + LOAD=0 pin + no edge mutators)**; L5 auto-merge to `main`.
 
-Hard dependency: Phase 5 soak **before** advertising homeostasis; E1 promote **before** E5 clinic; PoA aggregator **before** branding “living brain arrival”; opt-in session evidence **before** default-on; sandbox `main_untouched` **before** any clinic apply path; **deploy honesty (3508) before E2**; **E2 PoC (3509) before E5 clinic depth (3510)**.
+Hard dependency: Phase 5 soak **before** advertising homeostasis; E1 promote **before** E5 clinic; PoA aggregator **before** branding “living brain arrival”; opt-in session evidence **before** default-on; sandbox `main_untouched` **before** any clinic apply path; **deploy honesty (3508) before E2**; **E2 PoC (3509) before E5 clinic depth (3510)**; **3510→3511→3512→3513→3514 before guarded plasticity (3515)**.
 
 ---
 

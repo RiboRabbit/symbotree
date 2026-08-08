@@ -90,6 +90,8 @@ jobs:
         # COGARCH-3508 / ADR D7: pin fixed-policy eval under default-on σ load.
         # COGARCH-3509: travel/probe default policy=fast (daemon default; no hunt
         # bias in regression). Keep LOAD=0 for Cal/D7 honesty.
+        # COGARCH-3510: E5 clinic depth eval stays LOAD=0 / policy=fast; no
+        # plasticity weight updates (3515 catalog-only).
         env:
           SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
         run: cargo test --workspace

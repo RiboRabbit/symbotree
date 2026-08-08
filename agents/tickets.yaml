@@ -5499,3 +5499,61 @@ phases:
           lean floor fallback at B=3600; KPIs in evidence JSON; CI LOAD=0 +
           policy=fast note. Next: 3510 E5 clinic depth after merge+redeploy.
         depends_on: [COGARCH-3508]
+
+  - id: 40
+    name: Cognitive Architect — E5 clinic depth (sandbox)
+    goal: >
+      Deepen E5 attending clinic beyond COGARCH-3506 Phase 0: multi-signal
+      ranked Dx→Rx under scarce B with Precision@K≥0.7 credit assignment;
+      prefer query_ast_node+edit; sandbox_human_merge; main_untouched; no L5
+      auto-merge; no new MCP tool; no STREAM-302 rewrite; no plasticity SGD
+      (catalog 3515 only). Requires 3509 live non-regress.
+    tickets:
+      - id: COGARCH-3510
+        title: E5 clinic depth sandbox (ranked Dx→Rx; human merge)
+        epic: COGARCH-3500
+        priority: 161
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3510-e5-clinic-depth-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3510-e5-clinic-depth-evidence.json,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/e5_clinic_depth.py,
+            python/symbotree_orchestrator/tests/test_e5_clinic_depth.py,
+            .circleci/config.yml,
+            .github/workflows/ci.yml,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Mechanism: Attention=B+ranked σ(v|C); Dx→Rx=Precision@K credit
+          assignment over gold loci; O(n log n) rank; refuse exponential AST
+          search; prefer query_ast_node+edit. Plasticity deferred to 3515.
+        depends_on: [COGARCH-3509]
+
+  - id: 45
+    name: Cognitive Architect — Guarded online plasticity (catalog)
+    goal: >
+      Catalog-only charter for guarded online plasticity after 3511–3514.
+      Product ask approved 2026-08-08. Mechanism: constrained / offline-prior
+      SGD or synaptic-scaling analogue with weight clip + Cal(σ) gate;
+      fail-closed; LOAD=0 eval pin; no silent weight drift; no public-edge
+      mutators. Zero plasticity SGD code until this ticket is opened for
+      implementation (after 3514).
+    tickets:
+      - id: COGARCH-3515
+        title: Guarded online plasticity (Cal gate; LOAD=0 pin; no edge mutators)
+        epic: COGARCH-3500
+        priority: 166
+        status: pending
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3510-e5-clinic-depth-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Product ask explicit 2026-08-08. Sequence last: 3510→3511→3512→3513→
+          3514→3515. Falsifiers: silent drift under LOAD=0; Cal bypass; edge
+          mutator; auto-merge. Do not implement inside 3510–3514 PRs.
+        depends_on: [COGARCH-3514]
