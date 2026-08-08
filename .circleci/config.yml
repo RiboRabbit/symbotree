@@ -99,6 +99,8 @@ jobs:
           # COGARCH-3511: adaptive τ+replay stays LOAD=0 / policy=fast; pin
           # SYMBOTREE_ADAPTIVE_TAU=0 in eval when fixed-ladder honesty required;
           # no plasticity SGD (3515 remains chartered).
+          # COGARCH-3512: E3 CRDT merge stays LOAD=0 / policy=fast; cross-tenant
+          # ⊔ refused; no plasticity SGD (3513/3514/3515 remain chartered).
           environment:
             SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
           command: cargo test --workspace

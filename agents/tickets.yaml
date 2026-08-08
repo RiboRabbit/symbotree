@@ -5565,23 +5565,38 @@ phases:
         depends_on: [COGARCH-3510]
 
   - id: 42
-    name: Cognitive Architect — E3 CRDT (chartered stub)
+    name: Cognitive Architect — E3 CRDT session merge
     goal: >
-      Catalog stub only for E3 CRDT merge isolation. Not opened for implementation
-      in the 3511 PR (depends_on hygiene; status=chartered so next_open stays closed).
+      Ship E3 same-tenant CRDT session merge of H(S)/horizon fragments (G-Set loci
+      × LWW payload) under budget B; refuse cross-tenant ⊔ (3507 floor); one
+      pack_context mode=merge; no STREAM-302 rewrite; no plasticity SGD (3515
+      chartered); CI policy=fast + LOAD=0. Requires 3511 live/catalog non-regress.
     tickets:
       - id: COGARCH-3512
-        title: E3 CRDT session merge (chartered)
+        title: E3 CRDT session merge (G-Set×LWW; same-tenant)
         epic: COGARCH-3500
         priority: 163
-        status: chartered
+        status: implemented
         paths:
           [
+            docs/project-files/15-cognitive/COGARCH-3512-e3-crdt-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3512-e3-crdt-evidence.json,
             docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            crates/symbotree-daemon/src/e3_crdt.rs,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/lib.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/e3_crdt_merge.py,
+            python/symbotree_orchestrator/tests/test_e3_crdt_merge.py,
+            .circleci/config.yml,
+            .github/workflows/ci.yml,
             agents/tickets.yaml,
           ]
         notes: >
-          Chartered stub after 3511. Do not implement inside 3511 PR.
+          Carrier G-Set×LWW; O(n log n) merge; commutativity/idempotence/associativity
+          suite; cross_tenant_leakage=0; eviction≻clamp; mode=merge inside pack_context;
+          3513/3514/3515 remain chartered. Next: 3513 sticky after merge+E4.
         depends_on: [COGARCH-3511]
 
   - id: 43

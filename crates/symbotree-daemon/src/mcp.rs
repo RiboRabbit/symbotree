@@ -571,7 +571,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 WORLD-3302 adds `land` (budgeted continent atlas + hubs) and `roam` (Approx-PPR horizon patch) on the same tool with world_id/since/H(S)/focus. \
                 WORLD-3303 adds `travel` (Dijkstra/A* on Cargo+bridge meta-graph; waypoints + dest hubs) and `probe` (k-hop corridor around a travel path; default k=1) with policy fast|safe|hunt. \
                 WORLD-3304 adds `quest` (contextual σ tint under explore|security|heal|latency) plus κ/Φ/α on land/roam/travel/probe loci. \
-                WORLD-3305 adds `evolve` (CACHE structural Δ → Pack → Merge → Evict_B → Merkle H(S); patch only, never re-land). CACHE-203 secret masking is \
+                WORLD-3305 adds `evolve` (CACHE structural Δ → Pack → Merge → Evict_B → Merkle H(S); patch only, never re-land). \
+                COGARCH-3512 adds `merge` (same-tenant CRDT ⊔ of peer world horizons; cross-tenant refuse; Evict_B). CACHE-203 secret masking is \
                 applied before any packed payload leaves the daemon. The \
                 static STREAM-304 schema prefix is emitted once per session \
                 (first pack reply) and referenced by id afterwards. Never \
@@ -609,7 +610,7 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     },
                     "mode": {
                         "type": "string",
-                        "enum": ["comprehend", "edit", "land", "roam", "travel", "probe", "quest", "evolve"],
+                        "enum": ["comprehend", "edit", "land", "roam", "travel", "probe", "quest", "evolve", "merge"],
                         "description": "comprehend: thresholded symbol stream (default). \
                             edit: verbatim bytes for exactly one H_node subtree. \
                             land: budgeted L0–L1 continent atlas + hubs (WORLD-3302). \
@@ -617,7 +618,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                             travel: hierarchical least-cost path on Cargo/bridge meta-graph (WORLD-3303). \
                             probe: k-hop corridor around a travel path; never full dest dump (WORLD-3303). \
                             quest: scored atlas/horizon under context C with κ/Φ/α/σ (WORLD-3304). \
-                            evolve: CACHE structural Δ patch + Merkle H(S) ratchet; never full re-land (WORLD-3305).",
+                            evolve: CACHE structural Δ patch + Merkle H(S) ratchet; never full re-land (WORLD-3305). \
+                            merge: COGARCH-3512 E3 same-tenant CRDT ⊔ of peer world horizons (G-Set×LWW); refuse cross-tenant; Evict_B.",
                         "default": "comprehend"
                     },
                     "threshold": {
@@ -786,6 +788,7 @@ mod tests {
         assert!(tool.description.contains("probe"));
         assert!(tool.description.contains("quest"));
         assert!(tool.description.contains("evolve"));
+        assert!(tool.description.contains("merge") || tool.description.contains("COGARCH-3512"));
         assert!(tool.description.contains("H_node"));
         assert!(tool.description.contains("clamped"));
         let props = tool.input_schema["properties"]
@@ -827,6 +830,7 @@ mod tests {
             "probe",
             "quest",
             "evolve",
+            "merge",
         ] {
             assert!(
                 modes.iter().any(|v| v.as_str() == Some(mode)),

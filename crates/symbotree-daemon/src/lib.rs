@@ -53,6 +53,7 @@
 pub mod allowlist;
 pub mod auth;
 pub mod delivery;
+pub mod e3_crdt;
 pub mod fs_identity;
 pub mod homeostasis;
 pub mod mcp;
