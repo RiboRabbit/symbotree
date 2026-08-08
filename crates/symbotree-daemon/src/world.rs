@@ -1,6 +1,6 @@
 //! WORLD-3302 / WORLD-3303 / WORLD-3304 / WORLD-3305 / COGARCH-3512: world session
-//! + `land` / `roam` / `travel` / `probe` / `quest` / `evolve` / `merge` modes for
-//! `pack_context`.
+//! modes for `pack_context`: `land` / `roam` / `travel` / `probe` / `quest` /
+//! `evolve` / `merge`.
 //!
 //! Continents are Cargo crates under `crates/`. `land` builds a budgeted L0–L1
 //! atlas (every continent + hubs) under LAND*/B ≤ 0.35; `roam` patches the
@@ -2885,9 +2885,7 @@ pub fn pack_context_merge(req: &PackContextRequest) -> Result<Value, PlatformErr
         state.workspace_root = workspace_root;
         state.active_context = active_context;
         state.homeostasis = homeostasis.clone();
-        state
-            .homeostasis
-            .set_hub_cap_from_len(state.horizon.len());
+        state.homeostasis.set_hub_cap_from_len(state.horizon.len());
     }
 
     let locus_paths: Vec<String> = horizon.iter().map(|h| h.path.clone()).collect();
@@ -4305,20 +4303,14 @@ mod tests {
             .h_s
             .clone();
 
-        let refused = pack_context(merge_request(
-            &a,
-            vec![b],
-            DEFAULT_RESPONSE_BUDGET_TOKENS,
-        ))
-        .expect("cross-tenant merge call");
+        let refused = pack_context(merge_request(&a, vec![b], DEFAULT_RESPONSE_BUDGET_TOKENS))
+            .expect("cross-tenant merge call");
         assert_eq!(refused["crdt"]["merge_applied"], false);
         assert_eq!(refused["crdt"]["cross_tenant_leakage"], 0);
-        assert!(
-            refused["crdt"]["refused_cross_tenant"]
-                .as_array()
-                .map(|v| !v.is_empty())
-                .unwrap_or(false)
-        );
+        assert!(refused["crdt"]["refused_cross_tenant"]
+            .as_array()
+            .map(|v| !v.is_empty())
+            .unwrap_or(false));
         assert_eq!(refused["H(S)"].as_str().unwrap(), prior);
         // Target unchanged in registry.
         let after = world_registry()

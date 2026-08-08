@@ -211,7 +211,13 @@ pub fn merge_all(frags: &[SessionFragment]) -> Result<Option<SessionFragment>, M
 mod tests {
     use super::*;
 
-    fn locus(path: &str, tokens: usize, body: &str, logical: u64, writer: &str) -> (String, LocusPayload) {
+    fn locus(
+        path: &str,
+        tokens: usize,
+        body: &str,
+        logical: u64,
+        writer: &str,
+    ) -> (String, LocusPayload) {
         (
             path.to_string(),
             LocusPayload {
@@ -252,7 +258,10 @@ mod tests {
         let ab = a.merge(&b).expect("same tenant");
         let ba = b.merge(&a).expect("same tenant");
         // Re-key world_id aside: compare locus normal form + H(S).
-        assert_eq!(ab.loci.keys().collect::<Vec<_>>(), ba.loci.keys().collect::<Vec<_>>());
+        assert_eq!(
+            ab.loci.keys().collect::<Vec<_>>(),
+            ba.loci.keys().collect::<Vec<_>>()
+        );
         for (k, va) in &ab.loci {
             let vb = &ba.loci[k];
             assert_eq!(va.body, vb.body);

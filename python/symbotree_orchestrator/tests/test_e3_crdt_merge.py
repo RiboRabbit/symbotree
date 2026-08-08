@@ -7,9 +7,8 @@ from pathlib import Path
 
 from symbotree_orchestrator.catalog import load_catalog
 from symbotree_orchestrator.e3_crdt_merge import (
-    EXPECTED_MATURITY_HASH,
     EVIDENCE_OUT_REL,
-    build_evidence,
+    EXPECTED_MATURITY_HASH,
     inspect_3512_markers,
     measure_crdt_laws,
     merge_fragments,
@@ -169,8 +168,8 @@ def test_write_skips_without_env(monkeypatch):
 
 def test_catalog_phase42():
     catalog = load_catalog(_root())
-    # After catalog flip in this PR:
-    assert catalog.get("COGARCH-3512").status in {"chartered", "implemented"}
+    assert catalog.get("COGARCH-3512").status == "implemented"
     assert catalog.get("COGARCH-3513").status == "chartered"
     assert catalog.get("COGARCH-3514").status == "chartered"
     assert catalog.get("COGARCH-3515").status == "chartered"
+    assert catalog.next_open(42) is None
