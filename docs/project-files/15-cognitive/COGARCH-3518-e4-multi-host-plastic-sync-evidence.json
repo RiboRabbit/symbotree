@@ -13,7 +13,7 @@
     "promote_authorize_pin": "SYMBOTREE_PLASTIC_PROMOTE_AUTHORIZE unset/0",
     "sync_peer_pin": "SYMBOTREE_PLASTIC_SYNC_PEER unset (CI)"
   },
-  "claim": "COGARCH-3518 implemented locally: shared_fs/LWW sync + Phase 0 human_unlock_3517. Live private-plane (pre-redeploy) remains fail-closed under default pins: durable_ticket=COGARCH-3517, durable_loaded=false, durable_written=false, promote_ready=false, tint_applied=false, Cal pass on ee35f1f\u2026, mcp_tools_new=0, fs_identity=session, sticky.e4_fs_stitch=absent_single_host_poc; sync_* fields require plane redeploy of this PR.",
+  "claim": "COGARCH-3518 live on private-plane after redeploy: plasticity envelope carries sync_ticket=COGARCH-3518 with sync_applied=false sync_mode=inactive sync_reason=plasticity_disabled under default pins; durable_ticket=COGARCH-3517 durable_loaded=false durable_written=false promote_ready=false tint_applied=false; Cal pass on ee35f1f\u2026; mcp_tools_new=0; tool inventory 16 unchanged; fs_identity=session; sticky.e4_fs_stitch=absent_single_host_poc; maturity content_hash ee35f1f\u2026 / sha256 4e7891be\u2026 untouched; 3508\u20133517 non-regress on land/evolve; Phase 0 human_unlock_3517 recorded.",
   "edge_byte_stable": true,
   "epic": "COGARCH-3500",
   "epoch": "E_plasticity",
@@ -31,7 +31,7 @@
     "promote_ready_without_authorize_pin",
     "weight_explosion_outside_C"
   ],
-  "generated_at": "2026-08-08T18:39:40Z",
+  "generated_at": "2026-08-08T19:25:11Z",
   "human_unlock_3517": {
     "authority": "product_owner_human_unlock",
     "authorized": true,
@@ -56,7 +56,7 @@
       "SYMBOTREE_SIGMA_WEIGHTS_LOAD": "\u22600 (ops enablement)"
     },
     "promote_semantics": "plastic_adapter_file_only",
-    "recorded_at": "2026-08-08T18:39:40Z",
+    "recorded_at": "2026-08-08T19:25:11Z",
     "ticket_refs": [
       "#203",
       "#204",
@@ -86,19 +86,25 @@
   "live_mcp_proof": {
     "autonomy_edge_pack_context": false,
     "cal_passed": true,
+    "complexity_sync_merge": "O(d)",
     "durable_loaded": false,
     "durable_ticket": "COGARCH-3517",
     "durable_written": false,
+    "evolve_sync_ticket": "COGARCH-3518",
     "fs_identity": "session",
-    "inventory_note": "tool inventory unchanged; mcp_tools_new=0",
+    "inventory_note": "tool inventory 16 unchanged; mcp_tools_new=0",
+    "land_sync_ticket": "COGARCH-3518",
     "maturity_fs_mutated": false,
     "mcp_tools_new": 0,
-    "pre_redeploy": true,
+    "post_redeploy": true,
+    "pre_redeploy": false,
     "promote_ready": false,
+    "schema_mentions_3518": true,
     "sticky_e4": "absent_single_host_poc",
-    "sync_applied": null,
-    "sync_mode": null,
-    "sync_ticket": null,
+    "sync_applied": false,
+    "sync_mode": "inactive",
+    "sync_reason": "plasticity_disabled",
+    "sync_ticket": "COGARCH-3518",
     "tint_applied": false,
     "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
   },
