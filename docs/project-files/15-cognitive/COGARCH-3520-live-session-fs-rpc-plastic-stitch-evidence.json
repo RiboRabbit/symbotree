@@ -17,7 +17,7 @@
     "sync_rpc_pin": "SYMBOTREE_PLASTIC_SYNC_RPC unset (CI)",
     "workspace_session_pin": "SYMBOTREE_WORKSPACE_SESSION unset in CI jobs"
   },
-  "claim": "COGARCH-3520 live CLOUD-1609 session FS-RPC plastic stitch / E4 e4_fs_stitch honesty: same-tenant hash-audited PathResolver get/put under WORKSPACE_SESSION + SYNC_RPC; sync_transport=session_fs_rpc; sticky e4_fs_stitch=session_fs_rpc_proven only after RPC hash proof; 3519 peer_path_rpc non-regress; Phase 0 unlock continuity; maturity FS never mutated; mcp_tools_new=0.",
+  "claim": "COGARCH-3520 live on private-plane after redeploy: plasticity envelope carries stitch_ticket=COGARCH-3520 (remote_ticket=COGARCH-3519, sync_ticket=COGARCH-3518) with sync_applied=false sync_mode=inactive sync_transport=none sync_rpc_ok=false under default pins; sticky.e4_fs_stitch=absent_single_host_poc (honest default); Cal pass on ee35f1f\u2026; mcp_tools_new=0; maturity ee35f1f\u2026 / sha256 4e7891be\u2026 untouched; local harness proves session_fs_rpc bit-identical/LWW + e4 upgrade path.",
   "durable_ticket": "COGARCH-3517",
   "edge_byte_stable": true,
   "epic": "COGARCH-3500",
@@ -38,7 +38,7 @@
     "weight_explosion_outside_C",
     "leaving_absent_single_host_poc_while_claiming_proven_stitch"
   ],
-  "generated_at": "2026-08-08T20:14:20Z",
+  "generated_at": "2026-08-08T20:38:06Z",
   "grandparent_ticket": "COGARCH-3518",
   "human_unlock_3517": {
     "authority": "product_owner_human_unlock",
@@ -186,7 +186,7 @@
     "promote_ready": false,
     "remote_ticket": "COGARCH-3519",
     "sticky_e4": "absent_single_host_poc",
-    "stitch_ticket": null,
+    "stitch_ticket": "COGARCH-3520",
     "sync_applied": false,
     "sync_bit_identical": false,
     "sync_mode": "inactive",
@@ -261,7 +261,37 @@
       "stitch_ticket": "COGARCH-3520",
       "sync_applied": false
     },
-    "status": "pending_ops_redeploy"
+    "land": {
+      "cal_passed": true,
+      "claim": "Post-redeploy private-plane advertises stitch_ticket=COGARCH-3520 with fail-closed defaults; sticky e4_fs_stitch remains absent_single_host_poc under default pins (honest \u2014 no fake proven stitch); maturity ee35f1f\u2026 / 4e7891be\u2026 untouched; mcp_tools_new=0.",
+      "durable_loaded": false,
+      "durable_ticket": "COGARCH-3517",
+      "durable_written": false,
+      "fs_identity": "session",
+      "maturity_content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+      "maturity_sha256": "4e7891be8fce8c09aa3563269d6e7bb15f4b65a81ba1d9531852b3012bcceae3",
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "recorded_at": "2026-08-08T20:38:06Z",
+      "remote_ticket": "COGARCH-3519",
+      "schema_mentions_3520": true,
+      "source": "symbotree-private-plane pack_context land+evolve",
+      "sticky_e4_fs_stitch": "absent_single_host_poc",
+      "stitch_ticket": "COGARCH-3520",
+      "sync_applied": false,
+      "sync_bit_identical": false,
+      "sync_mode": "inactive",
+      "sync_reason": "plasticity_disabled",
+      "sync_rpc_ok": false,
+      "sync_ticket": "COGARCH-3518",
+      "sync_transport": "none",
+      "tint_applied": false,
+      "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+      "world_id": "cogarch-3520-post-redeploy"
+    },
+    "observed_matches_expect": true,
+    "recorded_at": "2026-08-08T20:38:06Z",
+    "status": "proven"
   },
   "qa_matrix_cases": [
     "default_ci_pins_no_sync",
@@ -279,8 +309,7 @@
     "edge_byte_stable"
   ],
   "residuals": [
-    "ops_redeploy_private_plane_for_live_stitch_ticket_advertisement",
-    "true_second_host_CLOUD1609_bridge_if_unavailable_from_agent",
+    "true_second_host_CLOUD1609_bridge_ops_enablement_evidence_optional",
     "elementwise_CRDT_on_float_adapter_weights",
     "offline_maturity_retrain_new_pin",
     "l5_auto_merge_still_refused"
