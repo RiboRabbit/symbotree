@@ -15,7 +15,7 @@
     "sync_peer_pin": "SYMBOTREE_PLASTIC_SYNC_PEER unset (CI)",
     "sync_rpc_pin": "SYMBOTREE_PLASTIC_SYNC_RPC unset (CI)"
   },
-  "claim": "COGARCH-3519 remote plane_split plastic RPC / E4 bit-identity: same-tenant hash-audited peer-path pull under fs_identity=plane_split + SYNC_RPC; plane_split_rpc bit-identical or LWW; refuse without peer/RPC pin; Phase 0 unlock continuity from 3517/3518; maturity FS never mutated; mcp_tools_new=0.",
+  "claim": "COGARCH-3519 live on private-plane after redeploy: plasticity envelope carries remote_ticket=COGARCH-3519 (sync_ticket=COGARCH-3518 parent) with sync_applied=false sync_mode=inactive sync_transport=none sync_rpc_ok=false sync_bit_identical=false under default pins; durable_ticket=COGARCH-3517 durable_loaded=false durable_written=false promote_ready=false tint_applied=false; Cal pass on ee35f1f\u2026; mcp_tools_new=0; tool inventory 16 unchanged; fs_identity=session; sticky.e4_fs_stitch=absent_single_host_poc; maturity content_hash ee35f1f\u2026 / sha256 4e7891be\u2026 untouched; 3508\u20133518 non-regress; Phase 0 unlock continuity recorded; local harness proves plane_split_rpc bit-identical/LWW under SYNC_RPC+SYNC_PEER.",
   "edge_byte_stable": true,
   "epic": "COGARCH-3500",
   "epoch": "E_plasticity",
@@ -34,7 +34,7 @@
     "promote_ready_without_authorize_pin",
     "weight_explosion_outside_C"
   ],
-  "generated_at": "2026-08-08T19:43:05Z",
+  "generated_at": "2026-08-08T19:59:57Z",
   "grandparent_ticket": "COGARCH-3517",
   "human_unlock_3517": {
     "authority": "product_owner_human_unlock",
@@ -174,14 +174,15 @@
     "maturity_fs_mutated": false,
     "mcp_tools_new": 0,
     "promote_ready": false,
-    "remote_ticket": null,
+    "remote_ticket": "COGARCH-3519",
     "sticky_e4": "absent_single_host_poc",
     "sync_applied": false,
-    "sync_bit_identical": null,
+    "sync_bit_identical": false,
     "sync_mode": "inactive",
-    "sync_rpc_ok": null,
+    "sync_reason": "plasticity_disabled",
+    "sync_rpc_ok": false,
     "sync_ticket": "COGARCH-3518",
-    "sync_transport": null,
+    "sync_transport": "none",
     "tint_applied": false,
     "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
   },
@@ -248,18 +249,49 @@
     "world_id": "cogarch-3519-baseline"
   },
   "post_redeploy": {
-    "expect_after_redeploy": {
+    "claim": "After private-plane redeploy, plasticity envelope advertises remote_ticket=COGARCH-3519 with sync_ticket=COGARCH-3518 parent; default pins remain fail-closed (sync_applied=false, sync_mode=inactive, sync_transport=none, sync_rpc_ok=false, sync_bit_identical=false, durable_written=false, promote_ready=false, tint_applied=false); Cal pass on ee35f1f\u2026; mcp_tools_new=0; inventory 16; fs_identity=session; sticky.e4_fs_stitch=absent_single_host_poc; maturity ee35f1f\u2026 / sha256 4e7891be\u2026 untouched; pack_context schema description mentions COGARCH-3519 plane_split_rpc fields.",
+    "evolve": {
+      "cal_passed": true,
+      "durable_written": false,
       "mcp_tools_new": 0,
+      "promote_ready": false,
       "remote_ticket": "COGARCH-3519",
       "sync_applied": false,
       "sync_bit_identical": false,
       "sync_mode": "inactive",
       "sync_rpc_ok": false,
       "sync_ticket": "COGARCH-3518",
-      "sync_transport": "none"
+      "sync_transport": "none",
+      "tint_applied": false
     },
-    "note": "Deployed private-plane binary still advertises sync_ticket=COGARCH-3518 without remote_ticket/sync_transport until redeploy picks up this PR. Default pins remain fail-closed. Unit/harness prove plane_split_rpc paths locally.",
-    "status": "pending_plane_redeploy"
+    "land": {
+      "cal_passed": true,
+      "durable_loaded": false,
+      "durable_ticket": "COGARCH-3517",
+      "durable_written": false,
+      "fs_identity": "session",
+      "inventory_tools": 16,
+      "maturity_content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+      "maturity_fs_mutated": false,
+      "maturity_sha256": "4e7891be8fce8c09aa3563269d6e7bb15f4b65a81ba1d9531852b3012bcceae3",
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "remote_ticket": "COGARCH-3519",
+      "schema_mentions_3519": true,
+      "sticky_e4": "absent_single_host_poc",
+      "sync_applied": false,
+      "sync_bit_identical": false,
+      "sync_mode": "inactive",
+      "sync_reason": "plasticity_disabled",
+      "sync_rpc_ok": false,
+      "sync_ticket": "COGARCH-3518",
+      "sync_transport": "none",
+      "tint_applied": false,
+      "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
+    },
+    "recorded_at": "2026-08-08T19:59:57Z",
+    "status": "proven",
+    "world_id": "cogarch-3519-post-redeploy"
   },
   "qa_matrix_cases": [
     "default_ci_pins_no_sync",
