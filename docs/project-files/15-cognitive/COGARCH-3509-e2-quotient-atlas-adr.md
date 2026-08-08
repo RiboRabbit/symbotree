@@ -121,11 +121,11 @@ Token ratio claim (when classes large):
 | Phase | Build | Deps | Math claim | Metric | Gate |
 |------:|-------|------|------------|--------|------|
 | **3509 (this)** | Signature buckets + land arch/inst + ADR/KPI | 3508 live calibrated | reuse≥0.25; ratio≤0.85 empirical | evidence JSON | tests + draft PR |
-| 3510 | E5 clinic depth sandbox | 3509 merge+redeploy | precision@K | clinic evidence | sandbox main_untouched |
+| 3510 | E5 clinic depth sandbox | 3509 merge+redeploy | precision@K≥0.7 | clinic evidence | sandbox main_untouched |
 | 3511 | Adaptive τ+replay | 3510 | fatigue dynamics | soak | homeostasis gates |
 | 3512 | E3 CRDT | 3507 Phase 0 | merge commutativity | isolation=0 leak | multi-client ask |
 | 3513 | E6 sticky atlas | 3512+E4 | blast radius | fleet KPI | sticky host |
 | 3514 | E∞ Cov soak | prior | Cov→1 under B | soak | honesty laws |
-| Optional | Online plasticity | explicit product ask | SGD stability | Cal gate | refuse silent |
+| **3515** | Guarded online plasticity | 3514 + product ask (approved 2026-08-08) | SGD stability + Cal gate | Cal gate + LOAD=0 pin | refuse silent drift |
 
 **Falsifiers for final phase:** see §5; plus Cov advertised without continuous \(B\)-bounded evidence.

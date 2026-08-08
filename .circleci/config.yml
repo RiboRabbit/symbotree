@@ -94,6 +94,8 @@ jobs:
           # is product-authorized at runtime (unset ⇒ ON; embedded maturity prior).
           # COGARCH-3509: world travel/probe regression uses daemon default
           # policy=fast (no hunt bias); LOAD=0 keeps Cal/D7 honest.
+          # COGARCH-3510: E5 clinic depth eval stays LOAD=0 / policy=fast; no
+          # plasticity weight updates (3515 catalog-only).
           environment:
             SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
           command: cargo test --workspace
