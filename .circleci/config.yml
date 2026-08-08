@@ -108,6 +108,8 @@ jobs:
           # forces fixed ladder when required; plasticity fail-closed (3515).
           # COGARCH-3515: guarded online plasticity — CI pin LOAD=0 and keep
           # SYMBOTREE_PLASTICITY unset/0 (fail-closed; no silent weight drift).
+          # COGARCH-3516: plastic overlay → ontology tint — CI keeps LOAD=0 and
+          # PLASTICITY unset/0 so tint_applied=false (fail-closed; no CI enablement).
           environment:
             SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
           command: cargo test --workspace
