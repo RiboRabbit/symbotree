@@ -524,14 +524,26 @@ def run_trainer(
     }
 
     if write_report:
-        out_r = report_path or (root / TRAINING_REPORT_REL)
-        out_r.parent.mkdir(parents=True, exist_ok=True)
-        out_r.write_text(
-            json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-        )
-        report["report_path"] = (
-            out_r.relative_to(root).as_posix() if out_r.is_relative_to(root) else str(out_r)
-        )
+        out_r = report_path
+        if out_r is None:
+            from symbotree_orchestrator.sigma_evidence_io import resolve_committed_write
+
+            out_r = resolve_committed_write(
+                root, path=None, default_rel=TRAINING_REPORT_REL
+            )
+        if out_r is None:
+            report["committed_write_skipped"] = True
+        else:
+            out_r.parent.mkdir(parents=True, exist_ok=True)
+            out_r.write_text(
+                json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            )
+            report["report_path"] = (
+                out_r.relative_to(root).as_posix()
+                if out_r.is_relative_to(root)
+                else str(out_r)
+            )
+            report["committed_write_skipped"] = False
 
     report["weights_preview"] = {c: weights[c] for c in CONTEXTS}
     return report
@@ -608,8 +620,12 @@ def _pooled_held_eval(
 
 
 def verify_sigma_weight_trainer(root: Path) -> dict[str, Any]:
-    """CI helper: run trainer and assert honesty / floors / default-fixed runtime."""
-    report = run_trainer(root, write_artifact=True, write_report=True)
+    """CI helper: run trainer and assert honesty / floors / default-fixed runtime.
+
+    Does not rewrite committed WORLD-3403 report or the Phase-29 weight artifact
+    by default (COGARCH-3503 hygiene).
+    """
+    report = run_trainer(root, write_artifact=False, write_report=False)
     runtime = report.get("runtime") or {}
     ok = (
         bool(report.get("ok"))

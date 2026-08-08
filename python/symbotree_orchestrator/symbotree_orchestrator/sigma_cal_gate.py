@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from symbotree_orchestrator.catalog import load_catalog
+from symbotree_orchestrator.sigma_evidence_io import resolve_committed_write
 from symbotree_orchestrator.sigma_outcome_ingest import (
     FROZEN_AUTONOMY_EDGE_TOOLS,
     MIN_HELD,
@@ -451,9 +452,20 @@ def verify_sigma_cal_gate(root: Path) -> dict[str, Any]:
 
 
 def write_evidence(root: Path, *, path: Path | None = None) -> dict[str, Any]:
+    """Persist WORLD-3405 evidence.
+
+    Committed default path requires ``SYMBOTREE_WRITE_SIGMA_EVIDENCE=1``.
+    Unit tests must pass an explicit ``path`` (prefer temp).
+    """
     result = verify_sigma_cal_gate(root)
     evidence = result["evidence"]
-    out = path or (root / EVIDENCE_REL)
+    out = resolve_committed_write(root, path=path, default_rel=EVIDENCE_REL)
+    if out is None:
+        evidence["evidence_path"] = None
+        evidence["committed_write_skipped"] = True
+        result["evidence"] = evidence
+        result["committed_write_skipped"] = True
+        return result
     out.parent.mkdir(parents=True, exist_ok=True)
     # Persist the verified evidence blob (omit ephemeral evidence_path until after).
     persist = {k: v for k, v in evidence.items() if k != "evidence_path"}
@@ -463,5 +475,6 @@ def write_evidence(root: Path, *, path: Path | None = None) -> dict[str, Any]:
     evidence["evidence_path"] = (
         out.relative_to(root).as_posix() if out.is_relative_to(root) else str(out)
     )
+    evidence["committed_write_skipped"] = False
     result["evidence"] = evidence
     return result

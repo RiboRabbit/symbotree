@@ -5294,3 +5294,35 @@ phases:
           of A–F (fail-closed). E5 closed; load_enabled_default stays false;
           edge byte-stable; mcp_tools_new=0. Does not re-run soaks in CI.
         depends_on: [COGARCH-3501]
+
+  - id: 33
+    name: Cognitive Architect — Ops opt-in σ load gate
+    goal: >
+      Post-arrival fail-closed ops opt-in path for SYMBOTREE_SIGMA_WEIGHTS_LOAD.
+      Default remains OFF. E5 stays closed. No second MCP tool, no autonomy-edge
+      widen, no STREAM-302 rewrite. Quarantine incidental WORLD-340x evidence
+      rewrites so PoA pins stay byte-stable under pytest.
+    tickets:
+      - id: COGARCH-3503
+        title: Ops opt-in calibrated σ load gate (fail-closed; default still OFF)
+        epic: COGARCH-3500
+        priority: 154
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3503-ops-opt-in-sigma-load-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3503-ops-opt-in-load-evidence.json,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/ops_opt_in_sigma_load.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/sigma_evidence_io.py,
+            python/symbotree_orchestrator/tests/test_ops_opt_in_sigma_load.py,
+            scripts/ops_opt_in_sigma_load.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Implemented 3503-0..4: ADR P_load contract + runbook; Python precheck
+          citing PoA arrival + WORLD-3406 authority; evidence JSON; CI hygiene via
+          SYMBOTREE_WRITE_SIGMA_EVIDENCE (temp path or opt-in); catalog phase 33.
+          load_enabled_default stays false; E5 closed; edge byte-stable;
+          mcp_tools_new=0. Does not flip default-on or open attending clinic.
+        depends_on: [COGARCH-3502]

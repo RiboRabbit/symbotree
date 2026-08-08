@@ -11,7 +11,6 @@ import pytest
 
 from symbotree_orchestrator.catalog import load_catalog
 from symbotree_orchestrator.proof_of_arrival import (
-    EVIDENCE_OUT_REL,
     EVIDENCE_PINS,
     WORLD_3305_REL,
     WORLD_3406_REL,
@@ -29,10 +28,12 @@ def _root() -> Path:
 
 
 def _restore_pinned_evidence(root: Path) -> None:
-    """Undo incidental write_evidence churn from sibling sigma tests.
+    """Belt-and-suspenders restore of PoA-pinned receipts.
 
-    Sigma cal/load/maturity tests rewrite WORLD-340x JSON in-tree. PoA pins are
-    against the committed receipts; restore them before cite-and-verify asserts.
+    COGARCH-3503 quarantines sigma docs writes behind
+    ``SYMBOTREE_WRITE_SIGMA_EVIDENCE`` / explicit temp paths. Keep this restore
+    so a future accidental committed rewrite fails closed rather than silently
+    green-lighting stale pins.
     """
     paths = list(EVIDENCE_PINS.keys())
     subprocess.run(
@@ -85,9 +86,9 @@ def test_verify_helper_ok_on_live_tree():
 
 def test_write_evidence_roundtrip(tmp_path: Path):
     root = _root()
-    result = write_proof_of_arrival(root)
+    out = tmp_path / "COGARCH-3502-proof-of-arrival.json"
+    result = write_proof_of_arrival(root, path=out)
     assert result["ok"] is True, result["fail_reasons"]
-    out = root / EVIDENCE_OUT_REL
     assert out.is_file()
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["ticket"] == "COGARCH-3502"

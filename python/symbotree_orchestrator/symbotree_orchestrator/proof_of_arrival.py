@@ -811,14 +811,31 @@ def verify_proof_of_arrival(
     }
 
 
-def write_proof_of_arrival(root: Path) -> dict[str, Any]:
-    """Build, verify, and write the committed PoA JSON."""
+def write_proof_of_arrival(
+    root: Path, *, path: Path | None = None
+) -> dict[str, Any]:
+    """Build, verify, and write PoA JSON.
+
+    Committed default path requires ``SYMBOTREE_WRITE_SIGMA_EVIDENCE=1`` or an
+    explicit ``path`` (tests → temp). CLI refresh passes ``path=`` committed.
+    """
+    from symbotree_orchestrator.sigma_evidence_io import resolve_committed_write
+
     doc = build_proof_of_arrival(root)
     result = verify_proof_of_arrival(root, doc)
-    out = root / EVIDENCE_OUT_REL
+    out = resolve_committed_write(root, path=path, default_rel=EVIDENCE_OUT_REL)
+    if out is None:
+        doc["evidence_path"] = None
+        doc["committed_write_skipped"] = True
+        result["evidence"] = doc
+        result["committed_write_skipped"] = True
+        return result
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    doc["evidence_path"] = EVIDENCE_OUT_REL.as_posix()
+    doc["evidence_path"] = (
+        out.relative_to(root).as_posix() if out.is_relative_to(root) else str(out)
+    )
+    doc["committed_write_skipped"] = False
     result["evidence"] = doc
-    result["evidence_path"] = EVIDENCE_OUT_REL.as_posix()
+    result["evidence_path"] = doc["evidence_path"]
     return result

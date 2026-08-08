@@ -57,14 +57,14 @@ def test_edge_byte_stable_and_no_new_mcp_tools():
     assert sorted(edge["AUTONOMY_EDGE_TOOLS"]) == sorted(CLINIC_EDGE)
 
 
-def test_write_evidence_and_verify():
+def test_write_evidence_and_verify(tmp_path: Path):
     root = _root()
-    result = write_evidence(root)
+    out = tmp_path / "WORLD-3404-load-path-evidence.json"
+    result = write_evidence(root, path=out)
     assert result["ok"] is True
     assert result["ticket"] == "WORLD-3404"
-    path = root / result["evidence"]["evidence_path"]
-    assert path.is_file()
-    data = json.loads(path.read_text(encoding="utf-8"))
+    assert out.is_file()
+    data = json.loads(out.read_text(encoding="utf-8"))
     assert data["ticket"] == "WORLD-3404"
     assert data["default_weight_source"] == "fixed"
     assert data["load_enabled_default"] is False
@@ -72,6 +72,17 @@ def test_write_evidence_and_verify():
     assert data["artifact_authority"]["expected_content_hash"] == EXPECTED_CONTENT_HASH
     assert data["artifact_authority"]["training_report_content_hash"] == EXPECTED_CONTENT_HASH
     assert data["artifact_authority"]["content_hash_match"] is True
+
+
+def test_write_evidence_skips_committed_without_env(monkeypatch):
+    root = _root()
+    monkeypatch.delenv("SYMBOTREE_WRITE_SIGMA_EVIDENCE", raising=False)
+    before = (root / "docs/project-files/14-world/WORLD-3404-load-path-evidence.json").read_bytes()
+    result = write_evidence(root)
+    after = (root / "docs/project-files/14-world/WORLD-3404-load-path-evidence.json").read_bytes()
+    assert result["ok"] is True
+    assert result.get("committed_write_skipped") is True
+    assert before == after
 
 
 def test_verify_helper_ok():

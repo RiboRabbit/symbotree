@@ -40,7 +40,9 @@ def main() -> int:
         evidence = build_proof_of_arrival(root)
         result = verify_proof_of_arrival(root, evidence)
     else:
-        result = write_proof_of_arrival(root)
+        from symbotree_orchestrator.proof_of_arrival import EVIDENCE_OUT_REL
+
+        result = write_proof_of_arrival(root, path=root / EVIDENCE_OUT_REL)
         evidence = result["evidence"]
 
     if args.json:

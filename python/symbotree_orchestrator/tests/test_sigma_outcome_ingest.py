@@ -131,10 +131,15 @@ def test_heal_item_healed_shadow_maps_closed_loop():
     assert row["context"] == "heal"
 
 
-def test_run_ingest_green_and_floors():
+def test_run_ingest_green_and_floors(tmp_path: Path):
     root = _root()
-    # Stage/report under real root so fixtures resolve; assert report fields.
-    report = run_ingest(root, write_stage=True, write_report=True)
+    # Stage under real root so fixtures resolve; report → temp (COGARCH-3503 hygiene).
+    report = run_ingest(
+        root,
+        write_stage=True,
+        write_report=True,
+        report_path=tmp_path / "WORLD-3402-ingest-report.json",
+    )
     assert report["ok"] is True, report
     assert report["schema"]["schema_failures"] == 0
     assert report["counts"]["total"] >= MIN_TRAIN + MIN_HELD
@@ -156,7 +161,7 @@ def test_run_ingest_green_and_floors():
     assert "by_context" in strata
     corpus = root / ".symbotree/sigma-outcomes/corpus.jsonl"
     assert corpus.is_file()
-    evidence = root / "docs/project-files/14-world/WORLD-3402-ingest-report.json"
+    evidence = tmp_path / "WORLD-3402-ingest-report.json"
     assert evidence.is_file()
     data = json.loads(evidence.read_text(encoding="utf-8"))
     assert data["ticket"] == "WORLD-3402"

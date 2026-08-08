@@ -63,9 +63,15 @@ def test_sigma_and_metrics_smoke():
     assert pairwise_accuracy(rows, w) is not None
 
 
-def test_run_trainer_honest_and_emits_artifact():
+def test_run_trainer_honest_and_emits_artifact(tmp_path: Path):
     root = _root()
-    report = run_trainer(root, write_artifact=True, write_report=True)
+    report = run_trainer(
+        root,
+        write_artifact=True,
+        write_report=True,
+        artifact_path=tmp_path / "sigma-weights-v1.json",
+        report_path=tmp_path / "WORLD-3403-training-report.json",
+    )
     assert report["ok"] is True
     assert report["ticket"] == "WORLD-3403"
     assert report["promote_ready"] is False
@@ -85,7 +91,7 @@ def test_run_trainer_honest_and_emits_artifact():
     assert sorted(report["edge"]["AUTONOMY_EDGE_TOOLS"]) == sorted(FROZEN_AUTONOMY_EDGE_TOOLS)
     assert sorted(report["edge"]["AUTONOMY_EDGE_TOOLS"]) == sorted(CLINIC_EDGE)
 
-    art_path = root / report["artifact"]["path"]
+    art_path = tmp_path / "sigma-weights-v1.json"
     assert art_path.is_file()
     artifact = json.loads(art_path.read_text(encoding="utf-8"))
     assert artifact["schema"] == "symbotree-sigma-weights-v1"
@@ -101,7 +107,7 @@ def test_run_trainer_honest_and_emits_artifact():
         assert "cal_held_hat" in report["by_context"][ctx]
         assert "cal_held_w0" in report["by_context"][ctx]
 
-    evidence = root / "docs/project-files/14-world/WORLD-3403-training-report.json"
+    evidence = tmp_path / "WORLD-3403-training-report.json"
     assert evidence.is_file()
     data = json.loads(evidence.read_text(encoding="utf-8"))
     assert data["ticket"] == "WORLD-3403"

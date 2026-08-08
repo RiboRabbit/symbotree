@@ -1012,17 +1012,27 @@ def run_ingest(
     }
 
     if write_report:
-        out = report_path or (root / REPORT_REL)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        report["report_path"] = out.relative_to(root).as_posix() if out.is_relative_to(root) else str(out)
+        from symbotree_orchestrator.sigma_evidence_io import resolve_committed_write
+
+        out = resolve_committed_write(root, path=report_path, default_rel=REPORT_REL)
+        if out is None:
+            report["committed_write_skipped"] = True
+        else:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(
+                json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            )
+            report["report_path"] = (
+                out.relative_to(root).as_posix() if out.is_relative_to(root) else str(out)
+            )
+            report["committed_write_skipped"] = False
 
     return report
 
 
 def verify_sigma_outcome_ingest(root: Path) -> dict[str, Any]:
     """Test/CI helper: run ingest into a report check without claiming Cal lift."""
-    report = run_ingest(root, write_stage=True, write_report=True)
+    report = run_ingest(root, write_stage=True, write_report=False)
     return {
         "ok": bool(report.get("ok")) and report["schema"]["schema_failures"] == 0,
         "ticket": "WORLD-3402",
