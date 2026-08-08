@@ -120,6 +120,9 @@ jobs:
           # PLASTICITY unset/0, DURABLE_WRITE unset/0, PROMOTE_AUTHORIZE unset/0,
           # SYNC_PEER unset, and SYMBOTREE_PLASTIC_SYNC_RPC unset (sync_applied=false;
           # no CI enablement of plane_split_rpc).
+          # COGARCH-3520: live session FS-RPC plastic stitch — CI keeps LOAD=0,
+          # PLASTICITY unset/0, SYNC_RPC unset, WORKSPACE_SESSION unset in jobs
+          # (sync_applied=false; e4_fs_stitch stays absent_single_host_poc; no CI enablement).
           environment:
             SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
           command: cargo test --workspace

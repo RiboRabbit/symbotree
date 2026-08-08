@@ -5808,3 +5808,33 @@ phases:
           Fail-closed CI defaults unchanged. mcp_tools_new=0. Not maturity
           retrain; not new MCP tool/mode; not L5 auto-merge; not float CRDT.
         depends_on: [COGARCH-3518]
+      - id: COGARCH-3520
+        title: Live CLOUD-1609 session FS-RPC plastic stitch / E4 e4_fs_stitch honesty
+        epic: COGARCH-3500
+        priority: 171
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3520-live-session-fs-rpc-plastic-stitch-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3520-live-session-fs-rpc-plastic-stitch-evidence.json,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            crates/symbotree-daemon/src/online_plasticity.rs,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/live_session_fs_rpc_plastic_stitch.py,
+            python/symbotree_orchestrator/tests/test_live_session_fs_rpc_plastic_stitch.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          3519 residual. Same-tenant live CLOUD-1609 session FS-RPC plastic
+          stitch via PathResolver get/put under WORKSPACE_SESSION + SYNC_RPC;
+          sync_transport=session_fs_rpc with content_hash audit; sticky
+          e4_fs_stitch upgrades to session_fs_rpc_proven only after proof;
+          stitch_ticket=COGARCH-3520 on existing plasticity envelope. Phase 0
+          records unlock continuity from 3517–3519 (refs #203–#208). 3519
+          peer_path_rpc non-regress (does not fake e4 proven). Refuse bridge
+          missing / byte budget / cross-tenant; never maturity overwrite.
+          Fail-closed CI defaults unchanged. mcp_tools_new=0. Not maturity
+          retrain; not new MCP tool/mode; not L5 auto-merge; not float CRDT.
+        depends_on: [COGARCH-3519]

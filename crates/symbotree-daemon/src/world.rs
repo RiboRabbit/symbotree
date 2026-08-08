@@ -40,7 +40,7 @@ use crate::e6_sticky::{
 };
 use crate::e_infinity_cov::{record_soak_turn, SoakTurnInput};
 use crate::homeostasis::{attach_homeostasis, HomeostasisState};
-use crate::online_plasticity::{begin_tint_scope, record_plasticity_turn};
+use crate::online_plasticity::{begin_tint_scope, current_e4_fs_stitch, record_plasticity_turn};
 use crate::ontology::{
     attach_locus_ontology, continent_mean_sigma, is_masked_signal, score_locus, sigma_bias,
     QuestContext, SIGMA_BIAS_BETA,
@@ -1108,7 +1108,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
         "ticket": "COGARCH-3513",
         "epoch": "E6",
         "host_id": local_host_id(),
-        "e4_fs_stitch": "absent_single_host_poc",
+        "e4_fs_stitch": current_e4_fs_stitch(),
         "blast_radius_kind": BLAST_RADIUS_KIND,
         "reuse_floor": STICKY_REUSE_FLOOR,
         "sticky_applied": false,
@@ -1199,7 +1199,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
             "ticket": "COGARCH-3513",
             "epoch": "E6",
             "host_id": local_host_id(),
-            "e4_fs_stitch": "absent_single_host_poc",
+            "e4_fs_stitch": current_e4_fs_stitch(),
             "blast_radius_kind": BLAST_RADIUS_KIND,
             "reuse_floor": STICKY_REUSE_FLOOR,
             "sticky_applied": any_applied,
@@ -1373,6 +1373,13 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
         tint_scope.refresh_usage();
         payload["plasticity"] =
             record_plasticity_turn(&world_id, "land", &hubs_for_plastic, tint_scope.honesty());
+        // COGARCH-3520: correlate sticky e4_fs_stitch with this turn's sync honesty.
+        if let Some(obj) = payload.get_mut("sticky").and_then(|v| v.as_object_mut()) {
+            obj.insert(
+                "e4_fs_stitch".into(),
+                serde_json::Value::String(current_e4_fs_stitch().to_string()),
+            );
+        }
     }
     Ok(payload)
 }
@@ -1614,6 +1621,12 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
         tint_scope.refresh_usage();
         payload["plasticity"] =
             record_plasticity_turn(&world_id, "roam", &hubs_for_plastic, tint_scope.honesty());
+        if let Some(obj) = payload.get_mut("sticky").and_then(|v| v.as_object_mut()) {
+            obj.insert(
+                "e4_fs_stitch".into(),
+                serde_json::Value::String(current_e4_fs_stitch().to_string()),
+            );
+        }
     }
     Ok(payload)
 }
@@ -3042,6 +3055,12 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
         tint_scope.refresh_usage();
         payload["plasticity"] =
             record_plasticity_turn(&world_id, "evolve", &hubs_for_plastic, tint_scope.honesty());
+        if let Some(obj) = payload.get_mut("sticky").and_then(|v| v.as_object_mut()) {
+            obj.insert(
+                "e4_fs_stitch".into(),
+                serde_json::Value::String(current_e4_fs_stitch().to_string()),
+            );
+        }
     }
     Ok(payload)
 }

@@ -3,6 +3,7 @@
 //! COGARCH-3517: Durable plastic artifact (hash-audited; never silent maturity overwrite).
 //! COGARCH-3518: E4-gated multi-host plastic sync (same-tenant; shared_fs / LWW; never maturity).
 //! COGARCH-3519: remote plane_split plastic RPC / E4 bit-identity (hash-audited; never maturity).
+//! COGARCH-3520: live CLOUD-1609 session FS-RPC plastic stitch / E4 `e4_fs_stitch` honesty.
 //!
 //! Guarded update (linearized residual form):
 //! \[
@@ -34,6 +35,14 @@
 //! - else whole-artifact LWW under the same mode; refuse without peer/RPC pin
 //! - never claim remote bit-identity without hash proof; never maturity FS mutation
 //!
+//! Live session FS-RPC stitch (3520): prefer CLOUD-1609 `PathResolver` get/put under
+//! `SYMBOTREE_WORKSPACE_SESSION` when `SYNC_RPC=1`:
+//! - stage peer (or session-resident) plastic bytes via session FS, then `read` back
+//! - `sync_transport=session_fs_rpc` with content_hash audit before install
+//! - sticky `e4_fs_stitch` → `session_fs_rpc_proven` only after proven RPC hash round-trip
+//! - peer-path stand-in remains for 3519 non-regress when session bridge is absent
+//! - never claim stitch while advertising `absent_single_host_poc`; never maturity FS mutation
+//!
 //! Biological borrow (mechanistic):
 //! - synaptic scaling / homeostatic plasticity → clip onto compact \(\mathcal{C}\)
 //! - gated consolidation → Cal(σ) + env pins admit the write
@@ -41,6 +50,7 @@
 //! - WM→LTM consolidation → durable plastic prior only after Cal + pins + human promote gate
 //! - inter-locus consolidation → multi-host plastic sync (not continuous STDP)
 //! - systems consolidation across separated loci → remote plane_split plastic RPC
+//! - inter-locus consolidation over a real transport → session FS-RPC plastic stitch (3520)
 //!
 //! ML borrow: offline-prior SGD + clip; online weights affect inference only when armed;
 //! durable artifact = fine-tune adapter file, not base-checkpoint rewrite;
@@ -61,6 +71,7 @@ use crate::ontology::{
     plastic_tint_usage_snapshot, sigma_weights_load_enabled, weight_source_honesty, QuestContext,
     WeightSource, FEATURE_DIM, SIGMA_WEIGHTS_MATURITY_CONTENT_HASH, SIGMA_WEIGHTS_MATURITY_REL,
 };
+use crate::workspace_fs::{max_fs_bytes, session_id_from_env, PathResolver};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -79,6 +90,8 @@ pub const DURABLE_TICKET: &str = "COGARCH-3517";
 pub const SYNC_TICKET: &str = "COGARCH-3518";
 /// COGARCH-3519 remote plane_split plastic RPC ticket (honesty field adds only).
 pub const REMOTE_TICKET: &str = "COGARCH-3519";
+/// COGARCH-3520 live session FS-RPC plastic stitch ticket (honesty field adds only).
+pub const STITCH_TICKET: &str = "COGARCH-3520";
 /// Honesty epoch label (envelope field, not a new pack_context mode).
 pub const EPOCH: &str = "E_plasticity";
 /// Fail-closed enable pin (CI default: unset/0 ⇒ disabled).
@@ -91,12 +104,17 @@ pub const ENV_PROMOTE_AUTHORIZE: &str = "SYMBOTREE_PLASTIC_PROMOTE_AUTHORIZE";
 pub const ENV_SYNC_PEER: &str = "SYMBOTREE_PLASTIC_SYNC_PEER";
 /// Optional peer world_id for tenant partition check during sync.
 pub const ENV_SYNC_PEER_WORLD: &str = "SYMBOTREE_PLASTIC_SYNC_PEER_WORLD";
-/// Opt-in plane_split RPC sync (default off; never enabled in CI).
+/// Opt-in plane_split / session FS-RPC sync (default off; never enabled in CI).
 pub const ENV_SYNC_RPC: &str = "SYMBOTREE_PLASTIC_SYNC_RPC";
 /// Separate plastic checkpoint path (never maturity filename).
 pub const PLASTIC_ARTIFACT_REL: &str = ".symbotree/sigma-weights-plastic-v1.json";
 /// Durable artifact schema id.
 pub const PLASTIC_SCHEMA: &str = "symbotree.sigma_weights_plastic.v1";
+
+/// Sticky `e4_fs_stitch` default until a live session FS-RPC hash proof lands.
+pub const E4_FS_STITCH_ABSENT: &str = "absent_single_host_poc";
+/// Sticky value after proven CLOUD-1609 session FS-RPC plastic get/put + hash audit.
+pub const E4_FS_STITCH_SESSION_PROVEN: &str = "session_fs_rpc_proven";
 
 pub const DEFAULT_ETA: f64 = 0.01;
 pub const DEFAULT_LAMBDA: f64 = 0.1;
@@ -171,7 +189,7 @@ impl DurableHonesty {
 #[derive(Debug, Clone)]
 pub struct SyncHonesty {
     pub sync_applied: bool,
-    /// `shared_fs` | `lww` | `plane_split_rpc` | `refused` | `inactive`
+    /// `shared_fs` | `lww` | `plane_split_rpc` | `session_fs_rpc` | `refused` | `inactive`
     pub sync_mode: &'static str,
     pub sync_reason: &'static str,
     pub sync_content_hash: Option<String>,
@@ -179,7 +197,9 @@ pub struct SyncHonesty {
     pub sync_fs_identity: Option<&'static str>,
     /// COGARCH-3519 remote ticket (always advertised on envelope).
     pub remote_ticket: &'static str,
-    /// `none` | `shared_path` | `peer_path` | `peer_path_rpc`
+    /// COGARCH-3520 stitch ticket (always advertised on envelope).
+    pub stitch_ticket: &'static str,
+    /// `none` | `shared_path` | `peer_path` | `peer_path_rpc` | `session_fs_rpc`
     pub sync_transport: &'static str,
     pub sync_rpc_ok: bool,
     pub sync_bit_identical: bool,
@@ -195,6 +215,7 @@ impl SyncHonesty {
             sync_peers: Vec::new(),
             sync_fs_identity: None,
             remote_ticket: REMOTE_TICKET,
+            stitch_ticket: STITCH_TICKET,
             sync_transport: "none",
             sync_rpc_ok: false,
             sync_bit_identical: false,
@@ -210,6 +231,7 @@ impl SyncHonesty {
             sync_peers: Vec::new(),
             sync_fs_identity: fs_id,
             remote_ticket: REMOTE_TICKET,
+            stitch_ticket: STITCH_TICKET,
             sync_transport: "none",
             sync_rpc_ok: false,
             sync_bit_identical: false,
@@ -795,20 +817,130 @@ fn sync_rpc_enabled() -> bool {
     }
 }
 
-/// COGARCH-3518/3519: same-tenant multi-host plastic sync under E4/`fs_identity`.
+fn workspace_session_active() -> bool {
+    session_id_from_env().is_some()
+}
+
+fn e4_fs_stitch_cell() -> &'static Mutex<&'static str> {
+    static CELL: OnceLock<Mutex<&'static str>> = OnceLock::new();
+    CELL.get_or_init(|| Mutex::new(E4_FS_STITCH_ABSENT))
+}
+
+/// Sticky / land honesty: current E4 FS-stitch claim (never invent `present`).
+pub fn current_e4_fs_stitch() -> &'static str {
+    *e4_fs_stitch_cell()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+}
+
+fn record_e4_fs_stitch(sync: &SyncHonesty) {
+    let next = if sync.sync_transport == "session_fs_rpc" && sync.sync_rpc_ok && sync.sync_applied {
+        E4_FS_STITCH_SESSION_PROVEN
+    } else {
+        match sync.sync_reason {
+            "session_fs_rpc_bridge_missing" => "refused_session_fs_rpc_bridge_missing",
+            "session_fs_rpc_byte_budget" => "refused_session_fs_rpc_byte_budget",
+            "session_fs_rpc_get_failed" => "refused_session_fs_rpc_get_failed",
+            "session_fs_rpc_put_failed" => "refused_session_fs_rpc_put_failed",
+            "session_fs_rpc_empty" => "refused_session_fs_rpc_empty",
+            "session_fs_rpc_parse_failed" => "refused_session_fs_rpc_parse_failed",
+            _ => E4_FS_STITCH_ABSENT,
+        }
+    };
+    *e4_fs_stitch_cell()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner()) = next;
+}
+
+/// Test/harness reset for sticky stitch honesty (parallel-test hygiene).
+pub fn clear_e4_fs_stitch_for_tests() {
+    *e4_fs_stitch_cell()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner()) = E4_FS_STITCH_ABSENT;
+}
+
+fn finish_sync(sync: SyncHonesty) -> SyncHonesty {
+    record_e4_fs_stitch(&sync);
+    sync
+}
+
+/// COGARCH-3520: pull plastic bytes through CLOUD-1609 session PathResolver.
 ///
-/// Complexity: \(O(d)\) load + hash compare; no full-corpus rescan.
-/// Modes: `shared_fs`, `lww`, `plane_split_rpc`, `refused`, `inactive`.
+/// When `SYNC_PEER` is set, stage peer OS bytes into the session (remote put
+/// stand-in) then `read` them back (get) under the allowlisted plastic key.
+/// When unset, attempt a direct session `read` of the plastic artifact (live
+/// two-host: peer already wrote via `workspace.fs.write`).
+///
+/// Complexity: \(O(d)\) plus \(O(B)\) byte copy with \(B\le 32000\).
+fn session_fs_rpc_pull_plastic() -> Result<(PlasticState, DurableHonesty), &'static str> {
+    if !workspace_session_active() {
+        return Err("session_fs_rpc_bridge_missing");
+    }
+    let resolver = PathResolver::from_env();
+    if !resolver.is_session() {
+        return Err("session_fs_rpc_bridge_missing");
+    }
+
+    let budget = max_fs_bytes();
+    let staged_from_peer = if let Some(peer_path) = sync_peer_path() {
+        if path_is_maturity(&peer_path) {
+            return Err("maturity_path_forbidden");
+        }
+        let bytes = fs::read(&peer_path).map_err(|_| "session_fs_rpc_get_failed")?;
+        if bytes.len() > budget {
+            return Err("session_fs_rpc_byte_budget");
+        }
+        resolver
+            .stage_bytes(PLASTIC_ARTIFACT_REL, bytes, false)
+            .map_err(|_| "session_fs_rpc_put_failed")?;
+        true
+    } else {
+        false
+    };
+
+    let got = match resolver.read(PLASTIC_ARTIFACT_REL, 0, None) {
+        Ok(b) => b,
+        Err(_) => {
+            return Err(if staged_from_peer {
+                "session_fs_rpc_get_failed"
+            } else {
+                "session_fs_rpc_empty"
+            });
+        }
+    };
+    if got.is_empty() {
+        return Err("session_fs_rpc_empty");
+    }
+    if got.len() > budget {
+        return Err("session_fs_rpc_byte_budget");
+    }
+
+    // Parse via a temp path so maturity-path guards stay centralized.
+    let tmp = env::temp_dir().join(format!(
+        "symbotree-3520-session-plastic-{}.json",
+        std::process::id()
+    ));
+    fs::write(&tmp, &got).map_err(|_| "session_fs_rpc_parse_failed")?;
+    let loaded = try_load_durable_artifact_at(&tmp);
+    let _ = fs::remove_file(&tmp);
+    loaded.map_err(|_| "session_fs_rpc_parse_failed")
+}
+
+/// COGARCH-3518/3519/3520: same-tenant multi-host plastic sync under E4/`fs_identity`.
+///
+/// Complexity: \(O(d)\) load + hash compare; session FS-RPC adds \(O(B)\) with \(B\le 32000\);
+/// no full-corpus rescan.
+/// Modes: `shared_fs`, `lww`, `plane_split_rpc`, `session_fs_rpc`, `refused`, `inactive`.
 pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
     if !sigma_weights_load_enabled() {
-        return SyncHonesty::inactive("load0_pin");
+        return finish_sync(SyncHonesty::inactive("load0_pin"));
     }
     if !plasticity_enabled() {
-        return SyncHonesty::inactive("plasticity_disabled");
+        return finish_sync(SyncHonesty::inactive("plasticity_disabled"));
     }
     let source = current_weight_source();
     if !cal_gate_passes(&source) {
-        return SyncHonesty::inactive("cal_gate_failed");
+        return finish_sync(SyncHonesty::inactive("cal_gate_failed"));
     }
 
     let fi = detect_fs_identity();
@@ -818,18 +950,84 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
     let peer_tenant = tenant_partition(&peer_world);
 
     if local_tenant != peer_tenant {
-        return SyncHonesty::refused("cross_tenant_refused", Some(fs_id));
+        return finish_sync(SyncHonesty::refused("cross_tenant_refused", Some(fs_id)));
     }
 
     let local_path = plastic_artifact_path();
     let peer_opt = sync_peer_path();
     let plane_split = matches!(fi.fs_identity, FsIdentity::PlaneSplit);
+    let rpc_on = sync_rpc_enabled();
+    let session_on = workspace_session_active();
+
+    // COGARCH-3520: prefer live session FS-RPC when SYNC_RPC + WORKSPACE_SESSION.
+    if rpc_on && session_on {
+        match session_fs_rpc_pull_plastic() {
+            Ok((peer_state, peer_honesty)) => {
+                return finish_sync(install_peer_sync(
+                    world_id,
+                    &local_path,
+                    peer_opt.as_deref(),
+                    peer_state,
+                    peer_honesty,
+                    fs_id,
+                    plane_split,
+                    /*session_fs*/ true,
+                ));
+            }
+            Err("maturity_path_forbidden") => {
+                return finish_sync(SyncHonesty::refused("maturity_path_forbidden", Some(fs_id)));
+            }
+            Err("session_fs_rpc_empty") if peer_opt.is_none() && !plane_split => {
+                // No session-resident plastic yet — fall through to shared_fs / inactive.
+            }
+            Err(reason) if reason.starts_with("session_fs_rpc_") => {
+                return finish_sync(SyncHonesty {
+                    sync_applied: false,
+                    sync_mode: "refused",
+                    sync_reason: reason,
+                    sync_content_hash: None,
+                    sync_peers: peer_opt
+                        .as_ref()
+                        .map(|p| vec![redact_durable_path(p)])
+                        .unwrap_or_default(),
+                    sync_fs_identity: Some(fs_id),
+                    remote_ticket: REMOTE_TICKET,
+                    stitch_ticket: STITCH_TICKET,
+                    sync_transport: "session_fs_rpc",
+                    sync_rpc_ok: false,
+                    sync_bit_identical: false,
+                });
+            }
+            Err(_) => {
+                // Fall through to 3518/3519 peer-path / shared_fs paths.
+            }
+        }
+    }
 
     // Shared-FS PoC: co-located hosts (`local`/`session`) reading the same plastic path.
     // plane_split without peer refuses — never silent pretend-local remote bit-identity.
     if peer_opt.is_none() {
         if plane_split {
-            return SyncHonesty::refused("e4_remote_bit_identity_unproven", Some(fs_id));
+            // If RPC armed but session bridge missing, name the missing primitive.
+            if rpc_on && !session_on {
+                return finish_sync(SyncHonesty {
+                    sync_applied: false,
+                    sync_mode: "refused",
+                    sync_reason: "session_fs_rpc_bridge_missing",
+                    sync_content_hash: None,
+                    sync_peers: Vec::new(),
+                    sync_fs_identity: Some(fs_id),
+                    remote_ticket: REMOTE_TICKET,
+                    stitch_ticket: STITCH_TICKET,
+                    sync_transport: "none",
+                    sync_rpc_ok: false,
+                    sync_bit_identical: false,
+                });
+            }
+            return finish_sync(SyncHonesty::refused(
+                "e4_remote_bit_identity_unproven",
+                Some(fs_id),
+            ));
         }
         match fi.fs_identity {
             FsIdentity::PlaneSplit => unreachable!("handled above"),
@@ -858,7 +1056,7 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
                             guard.insert(world_id.to_string(), state);
                         }
                         let hash = honesty.durable_content_hash.clone();
-                        return SyncHonesty {
+                        return finish_sync(SyncHonesty {
                             sync_applied: true,
                             sync_mode: "shared_fs",
                             sync_reason: "shared_fs_bit_identity",
@@ -866,13 +1064,14 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
                             sync_peers: vec![redact_durable_path(&local_path)],
                             sync_fs_identity: Some(fs_id),
                             remote_ticket: REMOTE_TICKET,
+                            stitch_ticket: STITCH_TICKET,
                             sync_transport: "shared_path",
                             sync_rpc_ok: false,
                             sync_bit_identical: true,
-                        };
+                        });
                     }
                     Err(reason) => {
-                        return SyncHonesty {
+                        return finish_sync(SyncHonesty {
                             sync_applied: false,
                             sync_mode: "inactive",
                             sync_reason: reason,
@@ -880,10 +1079,11 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
                             sync_peers: Vec::new(),
                             sync_fs_identity: Some(fs_id),
                             remote_ticket: REMOTE_TICKET,
+                            stitch_ticket: STITCH_TICKET,
                             sync_transport: "none",
                             sync_rpc_ok: false,
                             sync_bit_identical: false,
-                        };
+                        });
                     }
                 }
             }
@@ -892,12 +1092,12 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
 
     let peer_path = peer_opt.expect("peer path checked above");
     if path_is_maturity(&peer_path) {
-        return SyncHonesty::refused("maturity_path_forbidden", Some(fs_id));
+        return finish_sync(SyncHonesty::refused("maturity_path_forbidden", Some(fs_id)));
     }
 
     // COGARCH-3519: plane_split requires explicit SYNC_RPC pin (fail-closed).
-    if plane_split && !sync_rpc_enabled() {
-        return SyncHonesty {
+    if plane_split && !rpc_on {
+        return finish_sync(SyncHonesty {
             sync_applied: false,
             sync_mode: "refused",
             sync_reason: "plane_split_rpc_pin_disabled",
@@ -905,16 +1105,17 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
             sync_peers: vec![redact_durable_path(&peer_path)],
             sync_fs_identity: Some(fs_id),
             remote_ticket: REMOTE_TICKET,
+            stitch_ticket: STITCH_TICKET,
             sync_transport: "none",
             sync_rpc_ok: false,
             sync_bit_identical: false,
-        };
+        });
     }
 
     let peer_loaded = match try_load_durable_artifact_at(&peer_path) {
         Ok(v) => v,
         Err(reason) => {
-            return SyncHonesty {
+            return finish_sync(SyncHonesty {
                 sync_applied: false,
                 sync_mode: "refused",
                 sync_reason: reason,
@@ -922,6 +1123,7 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
                 sync_peers: vec![redact_durable_path(&peer_path)],
                 sync_fs_identity: Some(fs_id),
                 remote_ticket: REMOTE_TICKET,
+                stitch_ticket: STITCH_TICKET,
                 sync_transport: if plane_split {
                     "peer_path_rpc"
                 } else {
@@ -929,16 +1131,40 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
                 },
                 sync_rpc_ok: false,
                 sync_bit_identical: false,
-            };
+            });
         }
     };
     let (peer_state, peer_honesty) = peer_loaded;
+    finish_sync(install_peer_sync(
+        world_id,
+        &local_path,
+        Some(peer_path.as_path()),
+        peer_state,
+        peer_honesty,
+        fs_id,
+        plane_split,
+        /*session_fs*/ false,
+    ))
+}
+
+/// Install peer plastic into the local registry (hash-audited; optional LWW persist).
+#[allow(clippy::too_many_arguments)]
+fn install_peer_sync(
+    world_id: &str,
+    local_path: &Path,
+    peer_path: Option<&Path>,
+    peer_state: PlasticState,
+    peer_honesty: DurableHonesty,
+    fs_id: &'static str,
+    plane_split: bool,
+    session_fs: bool,
+) -> SyncHonesty {
     let peer_hash = peer_honesty
         .durable_content_hash
         .clone()
         .unwrap_or_default();
 
-    let local_loaded = try_load_durable_artifact_at(&local_path).ok();
+    let local_loaded = try_load_durable_artifact_at(local_path).ok();
     let (winner_state, mode, reason, bit_identical) =
         if let Some((local_state, local_honesty)) = local_loaded {
             let local_hash = local_honesty
@@ -946,11 +1172,22 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
                 .clone()
                 .unwrap_or_default();
             if local_hash == peer_hash {
-                if plane_split {
+                if session_fs && !plane_split {
+                    (
+                        local_state,
+                        "session_fs_rpc",
+                        "session_fs_rpc_bit_identical",
+                        true,
+                    )
+                } else if plane_split {
                     (
                         local_state,
                         "plane_split_rpc",
-                        "plane_split_rpc_bit_identical",
+                        if session_fs {
+                            "session_fs_rpc_bit_identical"
+                        } else {
+                            "plane_split_rpc_bit_identical"
+                        },
                         true,
                     )
                 } else {
@@ -967,31 +1204,64 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
                 local_state.updates_applied,
                 &local_hash,
             ) {
-                if plane_split {
+                if session_fs && !plane_split {
+                    (
+                        peer_state,
+                        "session_fs_rpc",
+                        "session_fs_rpc_lww_peer_wins",
+                        false,
+                    )
+                } else if plane_split {
                     (
                         peer_state,
                         "plane_split_rpc",
-                        "plane_split_rpc_lww_peer_wins",
+                        if session_fs {
+                            "session_fs_rpc_lww_peer_wins"
+                        } else {
+                            "plane_split_rpc_lww_peer_wins"
+                        },
                         false,
                     )
                 } else {
                     (peer_state, "lww", "lww_peer_wins", false)
                 }
+            } else if session_fs && !plane_split {
+                (
+                    local_state,
+                    "session_fs_rpc",
+                    "session_fs_rpc_lww_local_wins",
+                    false,
+                )
             } else if plane_split {
                 (
                     local_state,
                     "plane_split_rpc",
-                    "plane_split_rpc_lww_local_wins",
+                    if session_fs {
+                        "session_fs_rpc_lww_local_wins"
+                    } else {
+                        "plane_split_rpc_lww_local_wins"
+                    },
                     false,
                 )
             } else {
                 (local_state, "lww", "lww_local_wins", false)
             }
+        } else if session_fs && !plane_split {
+            (
+                peer_state,
+                "session_fs_rpc",
+                "session_fs_rpc_lww_peer_only",
+                false,
+            )
         } else if plane_split {
             (
                 peer_state,
                 "plane_split_rpc",
-                "plane_split_rpc_lww_peer_only",
+                if session_fs {
+                    "session_fs_rpc_lww_peer_only"
+                } else {
+                    "plane_split_rpc_lww_peer_only"
+                },
                 false,
             )
         } else {
@@ -1014,9 +1284,18 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
     }
 
     // Optional persist of LWW winner to local plastic path (never maturity).
-    let needs_persist = mode == "lww" || (mode == "plane_split_rpc" && !bit_identical);
+    let needs_persist = mode == "lww"
+        || (mode == "plane_split_rpc" && !bit_identical)
+        || (mode == "session_fs_rpc" && !bit_identical);
     if durable_write_enabled() && needs_persist {
         let _ = persist_durable_artifact(&winner_state, promote_ready);
+    }
+
+    let mut peers = vec![redact_durable_path(local_path)];
+    if let Some(pp) = peer_path {
+        peers.push(redact_durable_path(pp));
+    } else {
+        peers.push(PLASTIC_ARTIFACT_REL.to_string());
     }
 
     SyncHonesty {
@@ -1024,18 +1303,18 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
         sync_mode: mode,
         sync_reason: reason,
         sync_content_hash: Some(winner_hash),
-        sync_peers: vec![
-            redact_durable_path(&local_path),
-            redact_durable_path(&peer_path),
-        ],
+        sync_peers: peers,
         sync_fs_identity: Some(fs_id),
         remote_ticket: REMOTE_TICKET,
-        sync_transport: if plane_split {
+        stitch_ticket: STITCH_TICKET,
+        sync_transport: if session_fs {
+            "session_fs_rpc"
+        } else if plane_split {
             "peer_path_rpc"
         } else {
             "peer_path"
         },
-        sync_rpc_ok: plane_split,
+        sync_rpc_ok: session_fs || plane_split,
         sync_bit_identical: bit_identical,
     }
 }
@@ -1371,11 +1650,15 @@ fn result_to_envelope(result: &GuardedUpdateResult, mode: &str, tint: &TintHones
         "sync_peers": result.sync.sync_peers,
         "sync_fs_identity": result.sync.sync_fs_identity,
     });
-    // COGARCH-3519 fields inserted post-json! to stay under serde_json recursion limit.
+    // COGARCH-3519/3520 fields inserted post-json! to stay under serde_json recursion limit.
     if let Some(obj) = envelope.as_object_mut() {
         obj.insert(
             "remote_ticket".into(),
             Value::String(result.sync.remote_ticket.to_string()),
+        );
+        obj.insert(
+            "stitch_ticket".into(),
+            Value::String(result.sync.stitch_ticket.to_string()),
         );
         obj.insert(
             "sync_transport".into(),
@@ -1717,10 +2000,12 @@ mod tests {
         std::env::remove_var(ENV_SYNC_PEER_WORLD);
         std::env::remove_var(ENV_SYNC_RPC);
         std::env::remove_var("SYMBOTREE_FS_IDENTITY");
+        std::env::remove_var(crate::workspace_fs::ENV_WORKSPACE_SESSION);
         std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
         crate::ontology::reset_weight_resolution_cache();
         clear_plastic_registry_for_tests();
         clear_plastic_tint();
+        clear_e4_fs_stitch_for_tests();
     }
 
     fn maturity_sha_or_empty() -> String {
@@ -2320,6 +2605,216 @@ mod tests {
         assert_eq!(refused.sync_reason, "cross_tenant_refused");
 
         assert_eq!(maturity_sha_or_empty(), sha_before);
+        restore_ci_plastic_pins();
+    }
+
+    #[test]
+    fn sync_session_fs_rpc_bit_identical_upgrades_e4_stitch() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        let dir = tempfile::tempdir().expect("tmpdir");
+        let local = dir.path().join("local-plastic.json");
+        let peer = dir.path().join("peer-plastic.json");
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        std::env::set_var(ENV_DURABLE_WRITE, "1");
+        std::env::set_var(ENV_SYNC_RPC, "1");
+        std::env::set_var(
+            crate::workspace_fs::ENV_WORKSPACE_SESSION,
+            "cogarch-3520-test-session",
+        );
+        std::env::set_var("SYMBOTREE_FS_IDENTITY", "session");
+        crate::ontology::reset_weight_resolution_cache();
+        let sha_before = maturity_sha_or_empty();
+
+        let prior = offline_prior_flat();
+        let mut peer_w = prior;
+        peer_w[0] = (prior[0] + 0.04).min(prior[0] + DEFAULT_CLIP_EPS);
+        let peer_state = PlasticState {
+            weights: peer_w,
+            prior,
+            updates_applied: 3,
+            durable_seeded: true,
+            durable_content_hash: None,
+        };
+        let peer_hash = plastic_content_hash(
+            &peer_state.weights,
+            SIGMA_WEIGHTS_MATURITY_CONTENT_HASH,
+            DEFAULT_CLIP_EPS,
+            false,
+            3,
+        );
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            peer.to_string_lossy().as_ref(),
+        );
+        if persist_durable_artifact(&peer_state, false).is_err() {
+            assert_eq!(maturity_sha_or_empty(), sha_before);
+            restore_ci_plastic_pins();
+            return;
+        }
+        std::fs::copy(&peer, &local).expect("copy");
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            local.to_string_lossy().as_ref(),
+        );
+        std::env::set_var(ENV_SYNC_PEER, peer.to_string_lossy().as_ref());
+        std::env::set_var(ENV_SYNC_PEER_WORLD, "tenant:alpha:peer");
+        clear_plastic_registry_for_tests();
+        clear_e4_fs_stitch_for_tests();
+
+        let sync = attempt_plastic_sync("tenant:alpha:host-b");
+        if sync.sync_reason == "cal_gate_failed" {
+            assert_eq!(maturity_sha_or_empty(), sha_before);
+            restore_ci_plastic_pins();
+            return;
+        }
+        assert!(sync.sync_applied, "reason={}", sync.sync_reason);
+        assert_eq!(sync.sync_transport, "session_fs_rpc");
+        assert!(sync.sync_rpc_ok);
+        assert!(sync.sync_bit_identical);
+        assert_eq!(sync.stitch_ticket, STITCH_TICKET);
+        assert_eq!(sync.remote_ticket, REMOTE_TICKET);
+        assert_eq!(sync.sync_content_hash.as_deref(), Some(peer_hash.as_str()));
+        assert_eq!(current_e4_fs_stitch(), E4_FS_STITCH_SESSION_PROVEN);
+
+        assert_eq!(maturity_sha_or_empty(), sha_before);
+        restore_ci_plastic_pins();
+        assert_eq!(current_e4_fs_stitch(), E4_FS_STITCH_ABSENT);
+    }
+
+    #[test]
+    fn sync_plane_split_rpc_without_session_keeps_peer_path_rpc() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        let dir = tempfile::tempdir().expect("tmpdir");
+        let local = dir.path().join("local-plastic.json");
+        let peer = dir.path().join("peer-plastic.json");
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        std::env::set_var(ENV_DURABLE_WRITE, "1");
+        std::env::set_var(ENV_SYNC_RPC, "1");
+        std::env::set_var("SYMBOTREE_FS_IDENTITY", "plane_split");
+        // Explicitly no WORKSPACE_SESSION → 3519 peer_path_rpc non-regress.
+        crate::ontology::reset_weight_resolution_cache();
+        let sha_before = maturity_sha_or_empty();
+
+        let prior = offline_prior_flat();
+        let peer_state = PlasticState {
+            weights: prior,
+            prior,
+            updates_applied: 2,
+            durable_seeded: true,
+            durable_content_hash: None,
+        };
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            peer.to_string_lossy().as_ref(),
+        );
+        if persist_durable_artifact(&peer_state, false).is_err() {
+            assert_eq!(maturity_sha_or_empty(), sha_before);
+            restore_ci_plastic_pins();
+            return;
+        }
+        std::fs::copy(&peer, &local).expect("copy");
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            local.to_string_lossy().as_ref(),
+        );
+        std::env::set_var(ENV_SYNC_PEER, peer.to_string_lossy().as_ref());
+        std::env::set_var(ENV_SYNC_PEER_WORLD, "tenant:alpha:peer");
+        clear_plastic_registry_for_tests();
+        let sync = attempt_plastic_sync("tenant:alpha:remote");
+        if sync.sync_reason == "cal_gate_failed" {
+            assert_eq!(maturity_sha_or_empty(), sha_before);
+            restore_ci_plastic_pins();
+            return;
+        }
+        assert!(sync.sync_applied, "reason={}", sync.sync_reason);
+        assert_eq!(sync.sync_mode, "plane_split_rpc");
+        assert_eq!(sync.sync_transport, "peer_path_rpc");
+        assert_eq!(current_e4_fs_stitch(), E4_FS_STITCH_ABSENT);
+        assert_eq!(maturity_sha_or_empty(), sha_before);
+        restore_ci_plastic_pins();
+    }
+
+    #[test]
+    fn sync_plane_split_rpc_no_peer_no_session_names_bridge_missing() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        std::env::set_var(ENV_SYNC_RPC, "1");
+        std::env::set_var("SYMBOTREE_FS_IDENTITY", "plane_split");
+        crate::ontology::reset_weight_resolution_cache();
+        let sha_before = maturity_sha_or_empty();
+        clear_plastic_registry_for_tests();
+        let sync = attempt_plastic_sync("tenant:alpha:remote");
+        if sync.sync_reason == "cal_gate_failed" {
+            assert_eq!(maturity_sha_or_empty(), sha_before);
+            restore_ci_plastic_pins();
+            return;
+        }
+        assert!(!sync.sync_applied);
+        assert_eq!(sync.sync_mode, "refused");
+        assert_eq!(sync.sync_reason, "session_fs_rpc_bridge_missing");
+        assert_eq!(
+            current_e4_fs_stitch(),
+            "refused_session_fs_rpc_bridge_missing"
+        );
+        assert_eq!(maturity_sha_or_empty(), sha_before);
+        restore_ci_plastic_pins();
+    }
+
+    #[test]
+    fn sync_session_fs_rpc_byte_budget_refuses() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        let dir = tempfile::tempdir().expect("tmpdir");
+        let peer = dir.path().join("peer-huge.json");
+        let oversized = vec![b'x'; max_fs_bytes() + 8];
+        std::fs::write(&peer, &oversized).expect("write");
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        std::env::set_var(ENV_SYNC_RPC, "1");
+        std::env::set_var(
+            crate::workspace_fs::ENV_WORKSPACE_SESSION,
+            "cogarch-3520-budget",
+        );
+        std::env::set_var("SYMBOTREE_FS_IDENTITY", "plane_split");
+        std::env::set_var(ENV_SYNC_PEER, peer.to_string_lossy().as_ref());
+        std::env::set_var(ENV_SYNC_PEER_WORLD, "tenant:alpha:peer");
+        crate::ontology::reset_weight_resolution_cache();
+        let sha_before = maturity_sha_or_empty();
+        clear_plastic_registry_for_tests();
+        let sync = attempt_plastic_sync("tenant:alpha:remote");
+        if sync.sync_reason == "cal_gate_failed" {
+            assert_eq!(maturity_sha_or_empty(), sha_before);
+            restore_ci_plastic_pins();
+            return;
+        }
+        assert!(!sync.sync_applied);
+        assert_eq!(sync.sync_reason, "session_fs_rpc_byte_budget");
+        assert_eq!(current_e4_fs_stitch(), "refused_session_fs_rpc_byte_budget");
+        assert_eq!(maturity_sha_or_empty(), sha_before);
+        restore_ci_plastic_pins();
+    }
+
+    #[test]
+    fn envelope_advertises_stitch_ticket_under_default_pins() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        clear_plastic_registry_for_tests();
+        let tint = TintHonesty::refused("plasticity_disabled");
+        let env = record_plasticity_turn("tenant:alpha:ci", "land", &[], &tint);
+        assert_eq!(env["stitch_ticket"], STITCH_TICKET);
+        assert_eq!(env["remote_ticket"], REMOTE_TICKET);
+        assert_eq!(env["sync_ticket"], SYNC_TICKET);
+        assert_eq!(env["sync_applied"], false);
+        assert_eq!(env["sync_transport"], "none");
+        assert_eq!(env["sync_rpc_ok"], false);
+        assert_eq!(env["maturity_fs_mutated"], false);
+        assert_eq!(env["mcp_tools_new"], 0);
         restore_ci_plastic_pins();
     }
 }
