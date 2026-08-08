@@ -5726,3 +5726,30 @@ phases:
           existing plasticity envelope. Fail-closed CI defaults unchanged.
           Zero silent maturity FS mutation. No new MCP tool/mode. Not 3517.
         depends_on: [COGARCH-3515]
+      - id: COGARCH-3517
+        title: Durable plastic artifact (hash-audited; never silent maturity overwrite)
+        epic: COGARCH-3500
+        priority: 168
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3517-durable-plastic-artifact-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3517-durable-plastic-artifact-evidence.json,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            crates/symbotree-daemon/src/online_plasticity.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/durable_plastic_artifact.py,
+            python/symbotree_orchestrator/tests/test_durable_plastic_artifact.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          3516 Phase 2. Session plastic overlay optionally persists as separate
+          `.symbotree/sigma-weights-plastic-v1.json` (never maturity filename).
+          Load under LOAD≠0 ∧ PLASTICITY ∧ Cal; write requires
+          SYMBOTREE_PLASTIC_DURABLE_WRITE; promote_ready=false until
+          SYMBOTREE_PLASTIC_PROMOTE_AUTHORIZE; promote refuses maturity path.
+          Honesty fields durable_* / promote_ready on existing plasticity
+          envelope. Fail-closed CI defaults unchanged. mcp_tools_new=0.
+          Not E4 multi-host plastic sync.
+        depends_on: [COGARCH-3516]

@@ -106,6 +106,9 @@ jobs:
         # SYMBOTREE_PLASTICITY unset/0 (fail-closed; no silent weight drift).
         # COGARCH-3516: plastic overlay → ontology tint — CI keeps LOAD=0 and
         # PLASTICITY unset/0 so tint_applied=false (fail-closed; no CI enablement).
+        # COGARCH-3517: durable plastic artifact — CI keeps LOAD=0, PLASTICITY
+        # unset/0, and SYMBOTREE_PLASTIC_DURABLE_WRITE unset/0 (no durable write;
+        # promote_ready stays false; maturity FS untouched).
         env:
           SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
         run: cargo test --workspace

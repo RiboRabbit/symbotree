@@ -1,5 +1,6 @@
 //! COGARCH-3515: Guarded online plasticity (Cal gate; LOAD=0 pin; no edge mutators).
 //! COGARCH-3516: Plastic session overlay → ontology σ tint (gated inference path).
+//! COGARCH-3517: Durable plastic artifact (hash-audited; never silent maturity overwrite).
 //!
 //! Guarded update (linearized residual form):
 //! \[
@@ -14,12 +15,19 @@
 //! \]
 //! else fail-closed to calibrated/fixed priors. Never mutates maturity FS.
 //!
+//! Durable (3517): optional separate checkpoint `.symbotree/sigma-weights-plastic-v1.json`
+//! (never the maturity filename). Load/write only under LOAD≠0 ∧ PLASTICITY ∧ Cal;
+//! persist requires `SYMBOTREE_PLASTIC_DURABLE_WRITE`; `promote_ready` stays false until
+//! `SYMBOTREE_PLASTIC_PROMOTE_AUTHORIZE`; promote refuses maturity path.
+//!
 //! Biological borrow (mechanistic):
 //! - synaptic scaling / homeostatic plasticity → clip onto compact \(\mathcal{C}\)
 //! - gated consolidation → Cal(σ) + env pins admit the write
 //! - retrieval bias under consolidated weights → ontology tint (not continuous STDP)
+//! - WM→LTM consolidation → durable plastic prior only after Cal + pins + human promote gate
 //!
-//! ML borrow: offline-prior SGD + clip; online weights affect inference only when armed.
+//! ML borrow: offline-prior SGD + clip; online weights affect inference only when armed;
+//! durable artifact = fine-tune adapter file, not base-checkpoint rewrite.
 //!
 //! Hard laws:
 //! - `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0` ⇒ no-op (eval determinism pin)
@@ -31,21 +39,34 @@
 use crate::ontology::{
     clear_plastic_tint, current_weight_source, install_plastic_tint_table,
     plastic_tint_usage_snapshot, sigma_weights_load_enabled, weight_source_honesty, QuestContext,
-    WeightSource, FEATURE_DIM, SIGMA_WEIGHTS_MATURITY_CONTENT_HASH,
+    WeightSource, FEATURE_DIM, SIGMA_WEIGHTS_MATURITY_CONTENT_HASH, SIGMA_WEIGHTS_MATURITY_REL,
 };
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 /// Catalog ticket id (plasticity epoch / guarded update).
 pub const TICKET: &str = "COGARCH-3515";
 /// COGARCH-3516 tint ticket (honesty field on existing plasticity envelope).
 pub const TINT_TICKET: &str = "COGARCH-3516";
+/// COGARCH-3517 durable plastic artifact ticket (honesty field adds only).
+pub const DURABLE_TICKET: &str = "COGARCH-3517";
 /// Honesty epoch label (envelope field, not a new pack_context mode).
 pub const EPOCH: &str = "E_plasticity";
 /// Fail-closed enable pin (CI default: unset/0 ⇒ disabled).
 pub const ENV_PLASTICITY: &str = "SYMBOTREE_PLASTICITY";
+/// Opt-in durable write (default off; never enabled in CI).
+pub const ENV_DURABLE_WRITE: &str = "SYMBOTREE_PLASTIC_DURABLE_WRITE";
+/// Human/ops authorize signal for `promote_ready=true` at write time.
+pub const ENV_PROMOTE_AUTHORIZE: &str = "SYMBOTREE_PLASTIC_PROMOTE_AUTHORIZE";
+/// Separate plastic checkpoint path (never maturity filename).
+pub const PLASTIC_ARTIFACT_REL: &str = ".symbotree/sigma-weights-plastic-v1.json";
+/// Durable artifact schema id.
+pub const PLASTIC_SCHEMA: &str = "symbotree.sigma_weights_plastic.v1";
 
 pub const DEFAULT_ETA: f64 = 0.01;
 pub const DEFAULT_LAMBDA: f64 = 0.1;
@@ -86,6 +107,32 @@ pub struct GuardedUpdateResult {
     pub load0_pin: bool,
     pub plasticity_enabled: bool,
     pub prior_hash: String,
+    /// COGARCH-3517 durable plastic honesty (never mutates maturity FS).
+    pub durable: DurableHonesty,
+}
+
+/// COGARCH-3517 durable plastic honesty snapshot (merged into plasticity envelope).
+#[derive(Debug, Clone)]
+pub struct DurableHonesty {
+    pub durable_loaded: bool,
+    pub durable_written: bool,
+    pub durable_path: Option<String>,
+    pub durable_content_hash: Option<String>,
+    pub promote_ready: bool,
+    pub durable_reason: &'static str,
+}
+
+impl DurableHonesty {
+    fn inactive(reason: &'static str) -> Self {
+        Self {
+            durable_loaded: false,
+            durable_written: false,
+            durable_path: None,
+            durable_content_hash: None,
+            promote_ready: false,
+            durable_reason: reason,
+        }
+    }
 }
 
 impl GuardedUpdateResult {
@@ -110,6 +157,7 @@ impl GuardedUpdateResult {
             load0_pin,
             plasticity_enabled,
             prior_hash: SIGMA_WEIGHTS_MATURITY_CONTENT_HASH.to_string(),
+            durable: DurableHonesty::inactive(reason),
         }
     }
 }
@@ -120,6 +168,9 @@ struct PlasticState {
     weights: FlatWeights,
     prior: FlatWeights,
     updates_applied: u64,
+    /// True when session overlay was seeded from durable plastic artifact.
+    durable_seeded: bool,
+    durable_content_hash: Option<String>,
 }
 
 /// COGARCH-3516 tint honesty snapshot (merged into plasticity envelope).
@@ -211,13 +262,16 @@ pub fn begin_tint_scope(world_id: &str) -> TintScope {
         };
     }
 
+    // COGARCH-3517: seed session overlay from durable artifact when present.
+    let _durable = ensure_durable_seed(world_id);
+
     let guard = plastic_registry().lock().unwrap_or_else(|p| p.into_inner());
     let Some(state) = guard.get(world_id) else {
         return TintScope {
             honesty: TintHonesty::refused("no_overlay"),
         };
     };
-    if state.updates_applied == 0 {
+    if state.updates_applied == 0 && !state.durable_seeded {
         return TintScope {
             honesty: TintHonesty::refused("no_overlay"),
         };
@@ -263,6 +317,363 @@ pub fn plasticity_enabled() -> bool {
             matches!(t.as_str(), "1" | "true" | "yes" | "on")
         }
         Err(_) => false,
+    }
+}
+
+/// Opt-in durable write pin (CI default: unset/0 ⇒ no FS write).
+pub fn durable_write_enabled() -> bool {
+    match env::var(ENV_DURABLE_WRITE) {
+        Ok(raw) => {
+            let t = raw.trim().to_ascii_lowercase();
+            matches!(t.as_str(), "1" | "true" | "yes" | "on")
+        }
+        Err(_) => false,
+    }
+}
+
+/// Human/ops authorize pin for promote_ready=true (never auto in CI).
+pub fn promote_authorize_enabled() -> bool {
+    match env::var(ENV_PROMOTE_AUTHORIZE) {
+        Ok(raw) => {
+            let t = raw.trim().to_ascii_lowercase();
+            matches!(t.as_str(), "1" | "true" | "yes" | "on")
+        }
+        Err(_) => false,
+    }
+}
+
+fn plastic_workspace_root() -> PathBuf {
+    for key in ["SYMBOTREE_AGENT_WORKSPACE", "SYMBOTREE_WORKSPACE"] {
+        if let Ok(raw) = env::var(key) {
+            let trimmed = raw.trim();
+            if !trimmed.is_empty() {
+                return PathBuf::from(trimmed);
+            }
+        }
+    }
+    let mut cur = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    loop {
+        if cur.join("Cargo.toml").is_file() && cur.join("crates").is_dir() {
+            return cur;
+        }
+        if cur.join(".git").exists() && cur.join("Cargo.toml").is_file() {
+            return cur;
+        }
+        if !cur.pop() {
+            break;
+        }
+    }
+    PathBuf::from(".")
+}
+
+/// Absolute path to durable plastic artifact (never maturity filename).
+/// Override via `SYMBOTREE_PLASTIC_ARTIFACT_PATH` for isolated tests.
+pub fn plastic_artifact_path() -> PathBuf {
+    if let Ok(raw) = env::var("SYMBOTREE_PLASTIC_ARTIFACT_PATH") {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    plastic_workspace_root().join(PLASTIC_ARTIFACT_REL)
+}
+
+fn maturity_artifact_path() -> PathBuf {
+    plastic_workspace_root().join(SIGMA_WEIGHTS_MATURITY_REL)
+}
+
+/// Redact absolute roots → relative honesty path.
+fn redact_durable_path(path: &Path) -> String {
+    let root = plastic_workspace_root();
+    path.strip_prefix(&root)
+        .map(|p| p.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_else(|_| PLASTIC_ARTIFACT_REL.to_string())
+}
+
+/// SHA-256 of maturity file bytes (honesty / restore checks).
+pub fn maturity_file_sha256() -> Option<String> {
+    let p = maturity_artifact_path();
+    let bytes = fs::read(&p).ok()?;
+    Some(hex::encode(Sha256::digest(&bytes)))
+}
+
+/// Hash flat weights + metadata (excludes content_hash field). O(d).
+/// Hash flat weights + metadata (excludes content_hash field). O(d).
+/// Weights hashed via `f64::to_bits` little-endian for exact reload identity.
+pub fn plastic_content_hash(
+    weights: &[f64],
+    prior_hash: &str,
+    epsilon: f64,
+    promote_ready: bool,
+    updates_applied: u64,
+) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(PLASTIC_SCHEMA.as_bytes());
+    hasher.update(b"|");
+    hasher.update(DURABLE_TICKET.as_bytes());
+    hasher.update(b"|");
+    hasher.update(prior_hash.as_bytes());
+    hasher.update(b"|");
+    hasher.update(epsilon.to_bits().to_le_bytes());
+    hasher.update(b"|");
+    hasher.update([u8::from(promote_ready)]);
+    hasher.update(b"|");
+    hasher.update(updates_applied.to_le_bytes());
+    hasher.update(b"|");
+    for w in weights {
+        hasher.update(w.to_bits().to_le_bytes());
+    }
+    hex::encode(hasher.finalize())
+}
+
+fn path_is_maturity(target: &Path) -> bool {
+    let name = target.file_name().and_then(|s| s.to_str()).unwrap_or("");
+    if name == "sigma-weights-maturity-v1.json" {
+        return true;
+    }
+    let mat = maturity_artifact_path();
+    target == mat
+        || target
+            .canonicalize()
+            .ok()
+            .zip(mat.canonicalize().ok())
+            .map(|(a, b)| a == b)
+            .unwrap_or(false)
+}
+
+/// Try load durable plastic artifact when gates would allow. O(d).
+fn try_load_durable_artifact() -> Result<(PlasticState, DurableHonesty), &'static str> {
+    let path = plastic_artifact_path();
+    if !path.is_file() {
+        return Err("no_durable_artifact");
+    }
+    let text = fs::read_to_string(&path).map_err(|_| "durable_read_failed")?;
+    let v: Value = serde_json::from_str(&text).map_err(|_| "durable_parse_failed")?;
+    let schema = v.get("schema").and_then(|x| x.as_str()).unwrap_or("");
+    if schema != PLASTIC_SCHEMA {
+        return Err("durable_schema_mismatch");
+    }
+    let prior_hash = v.get("prior_hash").and_then(|x| x.as_str()).unwrap_or("");
+    if prior_hash != SIGMA_WEIGHTS_MATURITY_CONTENT_HASH {
+        return Err("durable_prior_hash_mismatch");
+    }
+    let epsilon = v.get("epsilon").and_then(|x| x.as_f64()).unwrap_or(-1.0);
+    if (epsilon - DEFAULT_CLIP_EPS).abs() > 1e-12 {
+        // Allow stored eps if it matches the box we enforce; otherwise refuse.
+        // Kept strict to avoid silent clip-policy drift.
+        return Err("durable_epsilon_mismatch");
+    }
+    let prior = offline_prior_flat();
+    let mut weights = [0.0_f64; FLAT_DIM];
+    if let Some(bits_v) = v.get("weight_bits").and_then(|x| x.as_array()) {
+        if bits_v.len() != FLAT_DIM {
+            return Err("durable_weights_dim_mismatch");
+        }
+        for (i, item) in bits_v.iter().enumerate() {
+            let bits = item.as_u64().ok_or("durable_weight_non_finite")?;
+            weights[i] = f64::from_bits(bits);
+            if !weights[i].is_finite() {
+                return Err("durable_weight_non_finite");
+            }
+        }
+    } else {
+        let weights_v = v
+            .get("weights")
+            .and_then(|x| x.as_array())
+            .ok_or("durable_weights_missing")?;
+        if weights_v.len() != FLAT_DIM {
+            return Err("durable_weights_dim_mismatch");
+        }
+        for (i, item) in weights_v.iter().enumerate() {
+            weights[i] = item.as_f64().ok_or("durable_weight_non_finite")?;
+            if !weights[i].is_finite() {
+                return Err("durable_weight_non_finite");
+            }
+        }
+    }
+    let linf = max_abs_delta(&weights, &prior);
+    if linf > DEFAULT_CLIP_EPS + 1e-9 {
+        return Err("durable_clip_invariant_broken");
+    }
+    let updates_applied = v
+        .get("updates_applied")
+        .and_then(|x| x.as_u64())
+        .unwrap_or(0);
+    let promote_ready = v
+        .get("promote_ready")
+        .and_then(|x| x.as_bool())
+        .unwrap_or(false);
+    let expected = plastic_content_hash(
+        &weights,
+        prior_hash,
+        DEFAULT_CLIP_EPS,
+        promote_ready,
+        updates_applied,
+    );
+    let got = v.get("content_hash").and_then(|x| x.as_str()).unwrap_or("");
+    if got != expected {
+        return Err("durable_content_hash_mismatch");
+    }
+    // Re-project only after hash verify (idempotent inside C; bits stay put).
+    let honesty = DurableHonesty {
+        durable_loaded: true,
+        durable_written: false,
+        durable_path: Some(redact_durable_path(&path)),
+        durable_content_hash: Some(got.to_string()),
+        promote_ready,
+        durable_reason: "durable_loaded",
+    };
+    Ok((
+        PlasticState {
+            weights,
+            prior,
+            updates_applied,
+            durable_seeded: true,
+            durable_content_hash: Some(got.to_string()),
+        },
+        honesty,
+    ))
+}
+
+/// Persist durable plastic artifact (never maturity path). O(d).
+fn persist_durable_artifact(
+    state: &PlasticState,
+    promote_ready: bool,
+) -> Result<DurableHonesty, &'static str> {
+    let path = plastic_artifact_path();
+    if path_is_maturity(&path) {
+        return Err("maturity_path_forbidden");
+    }
+    // Refuse writing if path resolves onto maturity filename.
+    if path.file_name().and_then(|s| s.to_str()) == Some("sigma-weights-maturity-v1.json") {
+        return Err("maturity_path_forbidden");
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|_| "durable_mkdir_failed")?;
+    }
+    let content_hash = plastic_content_hash(
+        &state.weights,
+        SIGMA_WEIGHTS_MATURITY_CONTENT_HASH,
+        DEFAULT_CLIP_EPS,
+        promote_ready,
+        state.updates_applied,
+    );
+    let weights_json: Vec<Value> = state.weights.iter().map(|w| json!(w)).collect();
+    let weight_bits: Vec<Value> = state.weights.iter().map(|w| json!(w.to_bits())).collect();
+    let doc = json!({
+        "schema": PLASTIC_SCHEMA,
+        "ticket": DURABLE_TICKET,
+        "prior_hash": SIGMA_WEIGHTS_MATURITY_CONTENT_HASH,
+        "epsilon": DEFAULT_CLIP_EPS,
+        "promote_ready": promote_ready,
+        "updates_applied": state.updates_applied,
+        "weights": weights_json,
+        "weight_bits": weight_bits,
+        "content_hash": content_hash,
+        "claim_bound": "durable_plastic_adapter_not_maturity_rewrite",
+        "maturity_fs_mutated": false,
+    });
+    let bytes = serde_json::to_vec_pretty(&doc).map_err(|_| "durable_serialize_failed")?;
+    // Atomic-ish write via temp + rename within same dir.
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, &bytes).map_err(|_| "durable_write_failed")?;
+    fs::rename(&tmp, &path).map_err(|_| "durable_rename_failed")?;
+    Ok(DurableHonesty {
+        durable_loaded: state.durable_seeded,
+        durable_written: true,
+        durable_path: Some(redact_durable_path(&path)),
+        durable_content_hash: Some(content_hash),
+        promote_ready,
+        durable_reason: "durable_written",
+    })
+}
+
+/// Promote gate: refuses maturity overwrite; requires promote_ready.
+/// Copy/adapter semantics only — never writes maturity bytes.
+pub fn attempt_promote_plastic_artifact(target: &Path) -> DurableHonesty {
+    if path_is_maturity(target) {
+        return DurableHonesty {
+            durable_loaded: false,
+            durable_written: false,
+            durable_path: Some(redact_durable_path(target)),
+            durable_content_hash: None,
+            promote_ready: false,
+            durable_reason: "maturity_path_forbidden",
+        };
+    }
+    let src = plastic_artifact_path();
+    if !src.is_file() {
+        return DurableHonesty::inactive("no_durable_artifact");
+    }
+    match try_load_durable_artifact() {
+        Ok((state, mut honesty)) => {
+            if !honesty.promote_ready {
+                honesty.durable_reason = "promote_refused_not_ready";
+                honesty.durable_written = false;
+                return honesty;
+            }
+            // Adapter copy to non-maturity target only.
+            if let Some(parent) = target.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            match fs::copy(&src, target) {
+                Ok(_) => {
+                    honesty.durable_written = true;
+                    honesty.durable_path = Some(redact_durable_path(target));
+                    honesty.durable_reason = "promote_adapter_copied";
+                    honesty.durable_content_hash = state.durable_content_hash;
+                    honesty
+                }
+                Err(_) => {
+                    honesty.durable_reason = "promote_copy_failed";
+                    honesty.durable_written = false;
+                    honesty
+                }
+            }
+        }
+        Err(reason) => DurableHonesty::inactive(reason),
+    }
+}
+
+/// Ensure world overlay is seeded from durable artifact when gates pass.
+fn ensure_durable_seed(world_id: &str) -> DurableHonesty {
+    if !sigma_weights_load_enabled() {
+        return DurableHonesty::inactive("load0_pin");
+    }
+    if !plasticity_enabled() {
+        return DurableHonesty::inactive("plasticity_disabled");
+    }
+    let source = current_weight_source();
+    if !cal_gate_passes(&source) {
+        return DurableHonesty::inactive("cal_gate_failed");
+    }
+    let mut guard = plastic_registry().lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(existing) = guard.get(world_id) {
+        if existing.durable_seeded || existing.updates_applied > 0 {
+            return DurableHonesty {
+                durable_loaded: existing.durable_seeded,
+                durable_written: false,
+                durable_path: if existing.durable_seeded {
+                    Some(PLASTIC_ARTIFACT_REL.to_string())
+                } else {
+                    None
+                },
+                durable_content_hash: existing.durable_content_hash.clone(),
+                promote_ready: false,
+                durable_reason: if existing.durable_seeded {
+                    "durable_already_seeded"
+                } else {
+                    "session_overlay_present"
+                },
+            };
+        }
+    }
+    match try_load_durable_artifact() {
+        Ok((state, honesty)) => {
+            guard.insert(world_id.to_string(), state);
+            honesty
+        }
+        Err(reason) => DurableHonesty::inactive(reason),
     }
 }
 
@@ -379,6 +790,8 @@ fn bootstrap_state() -> PlasticState {
         weights: prior,
         prior,
         updates_applied: 0,
+        durable_seeded: false,
+        durable_content_hash: None,
     }
 }
 
@@ -404,8 +817,16 @@ pub fn attempt_guarded_update(
         return GuardedUpdateResult::refused("cal_gate_failed", honesty, false, true, false);
     }
     if samples.is_empty() {
-        return GuardedUpdateResult::refused("no_credit_signal", honesty, false, true, true);
+        // Still allow durable seed honesty when armed but no credits this turn.
+        let durable = ensure_durable_seed(world_id);
+        let mut refused =
+            GuardedUpdateResult::refused("no_credit_signal", honesty, false, true, true);
+        refused.durable = durable;
+        return refused;
     }
+
+    // Seed from durable before first SGD step when present.
+    let mut durable = ensure_durable_seed(world_id);
 
     let mut guard = plastic_registry().lock().unwrap_or_else(|p| p.into_inner());
     let state = guard
@@ -426,6 +847,19 @@ pub fn attempt_guarded_update(
         return GuardedUpdateResult::refused("clip_invariant_broken", honesty, false, true, true);
     }
     state.updates_applied = state.updates_applied.saturating_add(1);
+
+    // Optional durable persist (default off; CI must not enable).
+    if durable_write_enabled() {
+        let promote_ready = promote_authorize_enabled();
+        match persist_durable_artifact(state, promote_ready) {
+            Ok(written) => durable = written,
+            Err(reason) => {
+                durable.durable_reason = reason;
+                durable.durable_written = false;
+            }
+        }
+    }
+
     GuardedUpdateResult {
         applied: true,
         reason: "applied",
@@ -440,6 +874,7 @@ pub fn attempt_guarded_update(
         load0_pin: false,
         plasticity_enabled: true,
         prior_hash: SIGMA_WEIGHTS_MATURITY_CONTENT_HASH.to_string(),
+        durable,
     }
 }
 
@@ -533,6 +968,7 @@ fn result_to_envelope(result: &GuardedUpdateResult, mode: &str, tint: &TintHones
             "update": "O(d)",
             "d": FLAT_DIM,
             "tint_resolve": "O(d)",
+            "durable_persist": "O(d)",
             "history": "refused_unbounded",
             "max_credit_buffer": MAX_CREDIT_BUFFER,
         },
@@ -550,6 +986,14 @@ fn result_to_envelope(result: &GuardedUpdateResult, mode: &str, tint: &TintHones
             "weight_lookups": tint.weight_lookups,
             "mean_abs_score_delta": bounded_mean_abs_score_delta(tint),
         },
+        // COGARCH-3517: durable plastic artifact honesty (field adds only).
+        "durable_ticket": DURABLE_TICKET,
+        "durable_loaded": result.durable.durable_loaded,
+        "durable_written": result.durable.durable_written,
+        "durable_path": result.durable.durable_path,
+        "durable_content_hash": result.durable.durable_content_hash,
+        "durable_reason": result.durable.durable_reason,
+        "promote_ready": result.durable.promote_ready,
     })
 }
 
@@ -740,6 +1184,10 @@ mod tests {
         assert_eq!(env["tint_applied"], false);
         assert_eq!(env["tint_ticket"], TINT_TICKET);
         assert_eq!(env["tint_reason"], "load0_pin");
+        assert_eq!(env["durable_ticket"], DURABLE_TICKET);
+        assert_eq!(env["durable_loaded"], false);
+        assert_eq!(env["durable_written"], false);
+        assert_eq!(env["promote_ready"], false);
         std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
         crate::ontology::reset_weight_resolution_cache();
     }
@@ -821,11 +1269,7 @@ mod tests {
             let mut scope = scope;
             scope.refresh_usage();
             assert!(scope.honesty().weight_lookups >= 1);
-            assert!(scope
-                .honesty()
-                .tint_contexts
-                .iter()
-                .any(|c| *c == "explore"));
+            assert!(scope.honesty().tint_contexts.contains(&"explore"));
             let env = record_plasticity_turn(world, "land", &[], scope.honesty());
             assert_eq!(env["tint_applied"], true);
             assert_eq!(env["tint_ticket"], TINT_TICKET);
@@ -862,5 +1306,230 @@ mod tests {
         std::env::remove_var(ENV_PLASTICITY);
         std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
         crate::ontology::reset_weight_resolution_cache();
+    }
+
+    fn restore_ci_plastic_pins() {
+        std::env::remove_var(ENV_PLASTICITY);
+        std::env::remove_var(ENV_DURABLE_WRITE);
+        std::env::remove_var(ENV_PROMOTE_AUTHORIZE);
+        std::env::remove_var("SYMBOTREE_PLASTIC_ARTIFACT_PATH");
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
+        crate::ontology::reset_weight_resolution_cache();
+        clear_plastic_registry_for_tests();
+        clear_plastic_tint();
+    }
+
+    fn maturity_sha_or_empty() -> String {
+        maturity_file_sha256().unwrap_or_default()
+    }
+
+    #[test]
+    fn durable_load0_refuses_even_if_plasticity_and_write_on() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        let dir = tempfile::tempdir().expect("tmpdir");
+        let art = dir.path().join("sigma-weights-plastic-v1.json");
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            art.to_string_lossy().as_ref(),
+        );
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        std::env::set_var(ENV_DURABLE_WRITE, "1");
+        crate::ontology::reset_weight_resolution_cache();
+        let sha_before = maturity_sha_or_empty();
+        let samples = vec![PlasticCreditSample {
+            residual: 0.5,
+            features: [0.1; FEATURE_DIM],
+            context: QuestContext::Explore,
+        }];
+        let r = attempt_guarded_update("dur-load0", &samples);
+        assert!(!r.applied);
+        assert_eq!(r.reason, "load0_pin");
+        assert!(!r.durable.durable_loaded);
+        assert!(!r.durable.durable_written);
+        assert!(!art.is_file());
+        let scope = begin_tint_scope("dur-load0");
+        assert!(!scope.honesty().tint_applied);
+        drop(scope);
+        assert_eq!(maturity_sha_or_empty(), sha_before);
+        restore_ci_plastic_pins();
+    }
+
+    #[test]
+    fn durable_plasticity_off_under_load1_no_write() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        let dir = tempfile::tempdir().expect("tmpdir");
+        let art = dir.path().join("sigma-weights-plastic-v1.json");
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            art.to_string_lossy().as_ref(),
+        );
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::remove_var(ENV_PLASTICITY);
+        std::env::set_var(ENV_DURABLE_WRITE, "1");
+        crate::ontology::reset_weight_resolution_cache();
+        let sha_before = maturity_sha_or_empty();
+        let samples = vec![PlasticCreditSample {
+            residual: 0.5,
+            features: [0.1; FEATURE_DIM],
+            context: QuestContext::Explore,
+        }];
+        let r = attempt_guarded_update("dur-off", &samples);
+        assert!(!r.applied);
+        assert_eq!(r.reason, "plasticity_disabled");
+        assert!(!r.durable.durable_written);
+        assert!(!art.is_file());
+        assert_eq!(maturity_sha_or_empty(), sha_before);
+        restore_ci_plastic_pins();
+    }
+
+    #[test]
+    fn durable_persist_reload_roundtrip_and_promote_refuse() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        let dir = tempfile::tempdir().expect("tmpdir");
+        let art = dir.path().join("sigma-weights-plastic-v1.json");
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            art.to_string_lossy().as_ref(),
+        );
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        std::env::set_var(ENV_DURABLE_WRITE, "1");
+        std::env::remove_var(ENV_PROMOTE_AUTHORIZE);
+        crate::ontology::reset_weight_resolution_cache();
+        let sha_before = maturity_sha_or_empty();
+
+        let samples = vec![PlasticCreditSample {
+            residual: 0.7,
+            features: [0.25; FEATURE_DIM],
+            context: QuestContext::Explore,
+        }];
+        let world = "dur-roundtrip";
+        let r = attempt_guarded_update(world, &samples);
+        if !r.applied {
+            assert!(
+                r.reason == "cal_gate_failed" || r.reason == "load0_pin",
+                "unexpected: {}",
+                r.reason
+            );
+            assert!(!r.durable.durable_written);
+            assert_eq!(maturity_sha_or_empty(), sha_before);
+            restore_ci_plastic_pins();
+            return;
+        }
+        assert!(r.durable.durable_written);
+        assert!(!r.durable.promote_ready);
+        assert!(art.is_file());
+        assert!(r.max_abs_delta <= DEFAULT_CLIP_EPS + 1e-12);
+        let hash1 = r.durable.durable_content_hash.clone().expect("hash");
+
+        let w1 = {
+            let guard = plastic_registry().lock().unwrap();
+            guard.get(world).expect("state").weights
+        };
+        clear_plastic_registry_for_tests();
+        std::env::remove_var(ENV_DURABLE_WRITE);
+        let durable = ensure_durable_seed("dur-reload-session");
+        assert!(durable.durable_loaded, "reason={}", durable.durable_reason);
+        assert_eq!(
+            durable.durable_content_hash.as_deref(),
+            Some(hash1.as_str())
+        );
+        {
+            let guard = plastic_registry().lock().unwrap();
+            let st = guard.get("dur-reload-session").expect("reloaded");
+            for (i, (a, b)) in st.weights.iter().zip(w1.iter()).enumerate() {
+                assert!((a - b).abs() < 1e-12, "weight mismatch at {i}");
+            }
+            assert!(max_abs_delta(&st.weights, &st.prior) <= DEFAULT_CLIP_EPS + 1e-12);
+        }
+
+        let staging = dir.path().join("adapter-copy.json");
+        let promo = attempt_promote_plastic_artifact(&staging);
+        assert_eq!(promo.durable_reason, "promote_refused_not_ready");
+        assert!(!staging.is_file());
+
+        let mat = maturity_artifact_path();
+        let bad = attempt_promote_plastic_artifact(&mat);
+        assert_eq!(bad.durable_reason, "maturity_path_forbidden");
+        assert_eq!(maturity_sha_or_empty(), sha_before);
+
+        let tint = TintHonesty::refused("no_overlay");
+        let env = record_plasticity_turn("dur-reload-session", "land", &[], &tint);
+        assert_eq!(env["durable_ticket"], DURABLE_TICKET);
+        assert_eq!(env["maturity_fs_mutated"], false);
+        assert_eq!(env["mcp_tools_new"], 0);
+        assert_eq!(env["promote_ready"], false);
+
+        restore_ci_plastic_pins();
+        let _ = std::fs::remove_file(&art);
+    }
+
+    #[test]
+    fn durable_no_write_by_default_when_armed() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        let dir = tempfile::tempdir().expect("tmpdir");
+        let art = dir.path().join("sigma-weights-plastic-v1.json");
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            art.to_string_lossy().as_ref(),
+        );
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        std::env::remove_var(ENV_DURABLE_WRITE);
+        crate::ontology::reset_weight_resolution_cache();
+        let sha_before = maturity_sha_or_empty();
+        let samples = vec![PlasticCreditSample {
+            residual: 0.4,
+            features: [0.1; FEATURE_DIM],
+            context: QuestContext::Security,
+        }];
+        let r = attempt_guarded_update("dur-nowrite", &samples);
+        if r.applied {
+            assert!(!r.durable.durable_written);
+            assert!(!art.is_file());
+        }
+        assert_eq!(maturity_sha_or_empty(), sha_before);
+        restore_ci_plastic_pins();
+    }
+
+    #[test]
+    fn durable_promote_authorize_sets_promote_ready_but_never_maturity() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        let dir = tempfile::tempdir().expect("tmpdir");
+        let art = dir.path().join("sigma-weights-plastic-v1.json");
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            art.to_string_lossy().as_ref(),
+        );
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        std::env::set_var(ENV_DURABLE_WRITE, "1");
+        std::env::set_var(ENV_PROMOTE_AUTHORIZE, "1");
+        crate::ontology::reset_weight_resolution_cache();
+        let sha_before = maturity_sha_or_empty();
+        let samples = vec![PlasticCreditSample {
+            residual: 0.5,
+            features: [0.15; FEATURE_DIM],
+            context: QuestContext::Heal,
+        }];
+        let r = attempt_guarded_update("dur-auth", &samples);
+        if r.applied {
+            assert!(r.durable.promote_ready);
+            assert!(r.durable.durable_written);
+            let staging = dir.path().join("promoted-adapter.json");
+            let promo = attempt_promote_plastic_artifact(&staging);
+            assert_eq!(promo.durable_reason, "promote_adapter_copied");
+            assert!(staging.is_file());
+            let bad = attempt_promote_plastic_artifact(&maturity_artifact_path());
+            assert_eq!(bad.durable_reason, "maturity_path_forbidden");
+        }
+        assert_eq!(maturity_sha_or_empty(), sha_before);
+        restore_ci_plastic_pins();
     }
 }
