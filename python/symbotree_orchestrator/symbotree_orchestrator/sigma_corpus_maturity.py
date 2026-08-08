@@ -258,12 +258,19 @@ def run_authorized_retrain(
     *,
     write_docs: bool | None = None,
     report_path: Path | None = None,
+    artifact_path: Path | None = None,
+    write_artifact: bool | None = None,
 ) -> dict[str, Any] | None:
-    """Run one dry retrain into WORLD-3406 report + maturity artifact (not 3403).
+    """Run one dry retrain into WORLD-3406 report + optional maturity artifact.
 
     Docs report write is gated: pass ``report_path`` (tests → temp), or set
     ``SYMBOTREE_WRITE_SIGMA_EVIDENCE=1`` / ``write_docs=True`` for committed refresh.
-    Maturity artifact under ``.symbotree/`` always writes (not a PoA pin).
+
+    Maturity artifact write is also gated (COGARCH-3508/3517/3518): the calibrated
+    pin at ``.symbotree/sigma-weights-maturity-v1.json`` must not be silently
+    overwritten. Pass ``artifact_path`` (tests → temp) or set
+    ``write_artifact=True`` explicitly for ops refresh; default is no write to
+    the pinned maturity path.
     """
     if not auth.get("retrain_authorized"):
         return None
@@ -278,11 +285,16 @@ def run_authorized_retrain(
     out_report = report_path
     if out_report is None and write_docs:
         out_report = root / TRAINING_REPORT_REL
+    if write_artifact is None:
+        # Only write an artifact when a non-default path is supplied (tmp/ops),
+        # never clobber the calibrated maturity pin by default.
+        write_artifact = artifact_path is not None
+    out_artifact = artifact_path
     return run_trainer(
         root,
-        write_artifact=True,
+        write_artifact=write_artifact,
         write_report=out_report is not None,
-        artifact_path=root / ARTIFACT_REL,
+        artifact_path=out_artifact,
         report_path=out_report,
         train=train,
         held=held,
@@ -522,7 +534,8 @@ def run_maturity_pipeline(
 
     ``write_evidence`` defaults to ``SYMBOTREE_WRITE_SIGMA_EVIDENCE`` opt-in.
     Pass ``evidence_dir`` (tests → temp) to redirect corpus/gate/report JSON
-    without touching committed PoA-pinned receipts.
+    **and** the maturity artifact without touching the calibrated pin at
+    ``.symbotree/sigma-weights-maturity-v1.json`` (COGARCH-3508/3517/3518).
     """
     if write_evidence is None:
         write_evidence = sigma_evidence_write_enabled() or evidence_dir is not None
@@ -530,16 +543,23 @@ def run_maturity_pipeline(
     corpus = build_mature_corpus(root, write_stage=True)
     auth = authorize_dry_retrain(corpus)
     report_path = None
+    artifact_path = None
     if evidence_dir is not None:
         report_path = evidence_dir / TRAINING_REPORT_REL.name
+        artifact_path = evidence_dir / ARTIFACT_REL.name
     elif write_evidence:
         report_path = root / TRAINING_REPORT_REL
+        # Still do not silently overwrite the calibrated maturity pin; ops
+        # maturity refresh is a separate authorize ticket (not CI default).
+        artifact_path = None
     training = run_authorized_retrain(
         root,
         corpus,
         auth,
         write_docs=report_path is not None,
         report_path=report_path,
+        artifact_path=artifact_path,
+        write_artifact=artifact_path is not None,
     )
     gate = build_gate_evidence(root, corpus=corpus, auth=auth, training=training)
 

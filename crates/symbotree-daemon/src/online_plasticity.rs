@@ -1,6 +1,7 @@
 //! COGARCH-3515: Guarded online plasticity (Cal gate; LOAD=0 pin; no edge mutators).
 //! COGARCH-3516: Plastic session overlay → ontology σ tint (gated inference path).
 //! COGARCH-3517: Durable plastic artifact (hash-audited; never silent maturity overwrite).
+//! COGARCH-3518: E4-gated multi-host plastic sync (same-tenant; shared_fs / LWW; never maturity).
 //!
 //! Guarded update (linearized residual form):
 //! \[
@@ -20,14 +21,22 @@
 //! persist requires `SYMBOTREE_PLASTIC_DURABLE_WRITE`; `promote_ready` stays false until
 //! `SYMBOTREE_PLASTIC_PROMOTE_AUTHORIZE`; promote refuses maturity path.
 //!
+//! Sync (3518): same-tenant multi-host sync of \(A_{\mathrm{plastic}}\) under E4/`fs_identity`:
+//! - `shared_fs` when co-located hosts share the plastic path (`local`/`session`)
+//! - `lww` when a peer artifact path diverges (updates_applied, then content_hash)
+//! - refuse cross-tenant; refuse unproven remote bit-identity without peer/shared path
+//! - \(O(d)\) with \(d=40\); never maturity FS mutation; no new MCP tool/mode
+//!
 //! Biological borrow (mechanistic):
 //! - synaptic scaling / homeostatic plasticity → clip onto compact \(\mathcal{C}\)
 //! - gated consolidation → Cal(σ) + env pins admit the write
 //! - retrieval bias under consolidated weights → ontology tint (not continuous STDP)
 //! - WM→LTM consolidation → durable plastic prior only after Cal + pins + human promote gate
+//! - inter-locus consolidation → multi-host plastic sync (not continuous STDP)
 //!
 //! ML borrow: offline-prior SGD + clip; online weights affect inference only when armed;
-//! durable artifact = fine-tune adapter file, not base-checkpoint rewrite.
+//! durable artifact = fine-tune adapter file, not base-checkpoint rewrite;
+//! sync = adapter checkpoint fan-out across workers, not base-checkpoint rewrite.
 //!
 //! Hard laws:
 //! - `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0` ⇒ no-op (eval determinism pin)
@@ -35,7 +44,10 @@
 //! - Cal gate requires calibrated maturity hash `ee35f1f…`
 //! - never silently mutate the maturity artifact on disk
 //! - never exposed on `autonomy-edge` (envelope only; no new MCP tool/mode)
+//! - never sync across tenants; never claim remote bit-identity without E4/`fs_identity` proof
 
+use crate::e3_crdt::tenant_partition;
+use crate::fs_identity::{detect_fs_identity, FsIdentity};
 use crate::ontology::{
     clear_plastic_tint, current_weight_source, install_plastic_tint_table,
     plastic_tint_usage_snapshot, sigma_weights_load_enabled, weight_source_honesty, QuestContext,
@@ -55,6 +67,8 @@ pub const TICKET: &str = "COGARCH-3515";
 pub const TINT_TICKET: &str = "COGARCH-3516";
 /// COGARCH-3517 durable plastic artifact ticket (honesty field adds only).
 pub const DURABLE_TICKET: &str = "COGARCH-3517";
+/// COGARCH-3518 multi-host plastic sync ticket (honesty field adds only).
+pub const SYNC_TICKET: &str = "COGARCH-3518";
 /// Honesty epoch label (envelope field, not a new pack_context mode).
 pub const EPOCH: &str = "E_plasticity";
 /// Fail-closed enable pin (CI default: unset/0 ⇒ disabled).
@@ -63,6 +77,10 @@ pub const ENV_PLASTICITY: &str = "SYMBOTREE_PLASTICITY";
 pub const ENV_DURABLE_WRITE: &str = "SYMBOTREE_PLASTIC_DURABLE_WRITE";
 /// Human/ops authorize signal for `promote_ready=true` at write time.
 pub const ENV_PROMOTE_AUTHORIZE: &str = "SYMBOTREE_PLASTIC_PROMOTE_AUTHORIZE";
+/// Optional peer plastic artifact path for LWW sync (never maturity filename).
+pub const ENV_SYNC_PEER: &str = "SYMBOTREE_PLASTIC_SYNC_PEER";
+/// Optional peer world_id for tenant partition check during sync.
+pub const ENV_SYNC_PEER_WORLD: &str = "SYMBOTREE_PLASTIC_SYNC_PEER_WORLD";
 /// Separate plastic checkpoint path (never maturity filename).
 pub const PLASTIC_ARTIFACT_REL: &str = ".symbotree/sigma-weights-plastic-v1.json";
 /// Durable artifact schema id.
@@ -109,6 +127,8 @@ pub struct GuardedUpdateResult {
     pub prior_hash: String,
     /// COGARCH-3517 durable plastic honesty (never mutates maturity FS).
     pub durable: DurableHonesty,
+    /// COGARCH-3518 multi-host plastic sync honesty (same-tenant only).
+    pub sync: SyncHonesty,
 }
 
 /// COGARCH-3517 durable plastic honesty snapshot (merged into plasticity envelope).
@@ -131,6 +151,42 @@ impl DurableHonesty {
             durable_content_hash: None,
             promote_ready: false,
             durable_reason: reason,
+        }
+    }
+}
+
+/// COGARCH-3518 multi-host plastic sync honesty snapshot.
+#[derive(Debug, Clone)]
+pub struct SyncHonesty {
+    pub sync_applied: bool,
+    /// `shared_fs` | `lww` | `refused` | `inactive`
+    pub sync_mode: &'static str,
+    pub sync_reason: &'static str,
+    pub sync_content_hash: Option<String>,
+    pub sync_peers: Vec<String>,
+    pub sync_fs_identity: Option<&'static str>,
+}
+
+impl SyncHonesty {
+    fn inactive(reason: &'static str) -> Self {
+        Self {
+            sync_applied: false,
+            sync_mode: "inactive",
+            sync_reason: reason,
+            sync_content_hash: None,
+            sync_peers: Vec::new(),
+            sync_fs_identity: None,
+        }
+    }
+
+    fn refused(reason: &'static str, fs_id: Option<&'static str>) -> Self {
+        Self {
+            sync_applied: false,
+            sync_mode: "refused",
+            sync_reason: reason,
+            sync_content_hash: None,
+            sync_peers: Vec::new(),
+            sync_fs_identity: fs_id,
         }
     }
 }
@@ -158,6 +214,7 @@ impl GuardedUpdateResult {
             plasticity_enabled,
             prior_hash: SIGMA_WEIGHTS_MATURITY_CONTENT_HASH.to_string(),
             durable: DurableHonesty::inactive(reason),
+            sync: SyncHonesty::inactive(reason),
         }
     }
 }
@@ -443,11 +500,19 @@ fn path_is_maturity(target: &Path) -> bool {
 
 /// Try load durable plastic artifact when gates would allow. O(d).
 fn try_load_durable_artifact() -> Result<(PlasticState, DurableHonesty), &'static str> {
-    let path = plastic_artifact_path();
+    try_load_durable_artifact_at(&plastic_artifact_path())
+}
+
+fn try_load_durable_artifact_at(
+    path: &Path,
+) -> Result<(PlasticState, DurableHonesty), &'static str> {
+    if path_is_maturity(path) {
+        return Err("maturity_path_forbidden");
+    }
     if !path.is_file() {
         return Err("no_durable_artifact");
     }
-    let text = fs::read_to_string(&path).map_err(|_| "durable_read_failed")?;
+    let text = fs::read_to_string(path).map_err(|_| "durable_read_failed")?;
     let v: Value = serde_json::from_str(&text).map_err(|_| "durable_parse_failed")?;
     let schema = v.get("schema").and_then(|x| x.as_str()).unwrap_or("");
     if schema != PLASTIC_SCHEMA {
@@ -518,7 +583,7 @@ fn try_load_durable_artifact() -> Result<(PlasticState, DurableHonesty), &'stati
     let honesty = DurableHonesty {
         durable_loaded: true,
         durable_written: false,
-        durable_path: Some(redact_durable_path(&path)),
+        durable_path: Some(redact_durable_path(path)),
         durable_content_hash: Some(got.to_string()),
         promote_ready,
         durable_reason: "durable_loaded",
@@ -677,6 +742,190 @@ fn ensure_durable_seed(world_id: &str) -> DurableHonesty {
     }
 }
 
+/// LWW compare: higher `updates_applied` wins; ties break on content_hash lexicographic max.
+fn plastic_lww_wins(a_updates: u64, a_hash: &str, b_updates: u64, b_hash: &str) -> bool {
+    if a_updates != b_updates {
+        return a_updates > b_updates;
+    }
+    a_hash >= b_hash
+}
+
+fn sync_peer_path() -> Option<PathBuf> {
+    let raw = env::var(ENV_SYNC_PEER).ok()?;
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(PathBuf::from(trimmed))
+}
+
+/// COGARCH-3518: same-tenant multi-host plastic sync under E4/`fs_identity`.
+///
+/// Complexity: \(O(d)\) load + hash compare; no full-corpus rescan.
+/// Modes: `shared_fs` (co-located path), `lww` (peer diverge), `refused`, `inactive`.
+pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
+    if !sigma_weights_load_enabled() {
+        return SyncHonesty::inactive("load0_pin");
+    }
+    if !plasticity_enabled() {
+        return SyncHonesty::inactive("plasticity_disabled");
+    }
+    let source = current_weight_source();
+    if !cal_gate_passes(&source) {
+        return SyncHonesty::inactive("cal_gate_failed");
+    }
+
+    let fi = detect_fs_identity();
+    let fs_id = fi.fs_identity.as_str();
+    let local_tenant = tenant_partition(world_id);
+    let peer_world = env::var(ENV_SYNC_PEER_WORLD).unwrap_or_else(|_| world_id.to_string());
+    let peer_tenant = tenant_partition(&peer_world);
+
+    if local_tenant != peer_tenant {
+        return SyncHonesty::refused("cross_tenant_refused", Some(fs_id));
+    }
+
+    let local_path = plastic_artifact_path();
+    let peer_opt = sync_peer_path();
+
+    // Shared-FS PoC: co-located hosts (`local`/`session`) reading the same plastic path.
+    if peer_opt.is_none() {
+        match fi.fs_identity {
+            FsIdentity::PlaneSplit => {
+                return SyncHonesty::refused("e4_remote_bit_identity_unproven", Some(fs_id));
+            }
+            FsIdentity::Local | FsIdentity::Session => {
+                match try_load_durable_artifact_at(&local_path) {
+                    Ok((state, honesty)) => {
+                        let mut guard =
+                            plastic_registry().lock().unwrap_or_else(|p| p.into_inner());
+                        let should_insert = match guard.get(world_id) {
+                            Some(existing) => {
+                                let local_hash =
+                                    existing.durable_content_hash.clone().unwrap_or_default();
+                                let peer_hash =
+                                    honesty.durable_content_hash.clone().unwrap_or_default();
+                                plastic_lww_wins(
+                                    state.updates_applied,
+                                    &peer_hash,
+                                    existing.updates_applied,
+                                    &local_hash,
+                                ) && peer_hash != local_hash
+                                    || (!existing.durable_seeded && existing.updates_applied == 0)
+                            }
+                            None => true,
+                        };
+                        if should_insert {
+                            guard.insert(world_id.to_string(), state);
+                        }
+                        let hash = honesty.durable_content_hash.clone();
+                        return SyncHonesty {
+                            sync_applied: true,
+                            sync_mode: "shared_fs",
+                            sync_reason: "shared_fs_bit_identity",
+                            sync_content_hash: hash,
+                            sync_peers: vec![redact_durable_path(&local_path)],
+                            sync_fs_identity: Some(fs_id),
+                        };
+                    }
+                    Err(reason) => {
+                        return SyncHonesty {
+                            sync_applied: false,
+                            sync_mode: "inactive",
+                            sync_reason: reason,
+                            sync_content_hash: None,
+                            sync_peers: Vec::new(),
+                            sync_fs_identity: Some(fs_id),
+                        };
+                    }
+                }
+            }
+        }
+    }
+
+    let peer_path = peer_opt.expect("peer path checked above");
+    if path_is_maturity(&peer_path) {
+        return SyncHonesty::refused("maturity_path_forbidden", Some(fs_id));
+    }
+
+    let peer_loaded = match try_load_durable_artifact_at(&peer_path) {
+        Ok(v) => v,
+        Err(reason) => {
+            return SyncHonesty {
+                sync_applied: false,
+                sync_mode: "refused",
+                sync_reason: reason,
+                sync_content_hash: None,
+                sync_peers: vec![redact_durable_path(&peer_path)],
+                sync_fs_identity: Some(fs_id),
+            };
+        }
+    };
+    let (peer_state, peer_honesty) = peer_loaded;
+    let peer_hash = peer_honesty
+        .durable_content_hash
+        .clone()
+        .unwrap_or_default();
+
+    let local_loaded = try_load_durable_artifact_at(&local_path).ok();
+    let (winner_state, mode, reason) = if let Some((local_state, local_honesty)) = local_loaded {
+        let local_hash = local_honesty
+            .durable_content_hash
+            .clone()
+            .unwrap_or_default();
+        if local_hash == peer_hash {
+            (
+                local_state,
+                "shared_fs",
+                "peer_local_content_hash_identical",
+            )
+        } else if plastic_lww_wins(
+            peer_state.updates_applied,
+            &peer_hash,
+            local_state.updates_applied,
+            &local_hash,
+        ) {
+            (peer_state, "lww", "lww_peer_wins")
+        } else {
+            (local_state, "lww", "lww_local_wins")
+        }
+    } else {
+        (peer_state, "lww", "lww_peer_only")
+    };
+
+    let winner_hash = winner_state
+        .durable_content_hash
+        .clone()
+        .unwrap_or_else(|| peer_hash.clone());
+    let promote_ready = promote_authorize_enabled();
+    // Clip invariant already verified on load; re-check before install.
+    if max_abs_delta(&winner_state.weights, &winner_state.prior) > DEFAULT_CLIP_EPS + 1e-9 {
+        return SyncHonesty::refused("durable_clip_invariant_broken", Some(fs_id));
+    }
+
+    {
+        let mut guard = plastic_registry().lock().unwrap_or_else(|p| p.into_inner());
+        guard.insert(world_id.to_string(), winner_state.clone());
+    }
+
+    // Optional persist of LWW winner to local plastic path (never maturity).
+    if durable_write_enabled() && mode == "lww" {
+        let _ = persist_durable_artifact(&winner_state, promote_ready);
+    }
+
+    SyncHonesty {
+        sync_applied: true,
+        sync_mode: mode,
+        sync_reason: reason,
+        sync_content_hash: Some(winner_hash),
+        sync_peers: vec![
+            redact_durable_path(&local_path),
+            redact_durable_path(&peer_path),
+        ],
+        sync_fs_identity: Some(fs_id),
+    }
+}
+
 fn ctx_index(ctx: QuestContext) -> usize {
     match ctx {
         QuestContext::Explore => 0,
@@ -819,14 +1068,17 @@ pub fn attempt_guarded_update(
     if samples.is_empty() {
         // Still allow durable seed honesty when armed but no credits this turn.
         let durable = ensure_durable_seed(world_id);
+        let sync = attempt_plastic_sync(world_id);
         let mut refused =
             GuardedUpdateResult::refused("no_credit_signal", honesty, false, true, true);
         refused.durable = durable;
+        refused.sync = sync;
         return refused;
     }
 
     // Seed from durable before first SGD step when present.
     let mut durable = ensure_durable_seed(world_id);
+    let sync = attempt_plastic_sync(world_id);
 
     let mut guard = plastic_registry().lock().unwrap_or_else(|p| p.into_inner());
     let state = guard
@@ -875,6 +1127,7 @@ pub fn attempt_guarded_update(
         plasticity_enabled: true,
         prior_hash: SIGMA_WEIGHTS_MATURITY_CONTENT_HASH.to_string(),
         durable,
+        sync,
     }
 }
 
@@ -969,6 +1222,7 @@ fn result_to_envelope(result: &GuardedUpdateResult, mode: &str, tint: &TintHones
             "d": FLAT_DIM,
             "tint_resolve": "O(d)",
             "durable_persist": "O(d)",
+            "sync_merge": "O(d)",
             "history": "refused_unbounded",
             "max_credit_buffer": MAX_CREDIT_BUFFER,
         },
@@ -994,6 +1248,14 @@ fn result_to_envelope(result: &GuardedUpdateResult, mode: &str, tint: &TintHones
         "durable_content_hash": result.durable.durable_content_hash,
         "durable_reason": result.durable.durable_reason,
         "promote_ready": result.durable.promote_ready,
+        // COGARCH-3518: E4-gated multi-host plastic sync honesty (field adds only).
+        "sync_ticket": SYNC_TICKET,
+        "sync_applied": result.sync.sync_applied,
+        "sync_mode": result.sync.sync_mode,
+        "sync_reason": result.sync.sync_reason,
+        "sync_content_hash": result.sync.sync_content_hash,
+        "sync_peers": result.sync.sync_peers,
+        "sync_fs_identity": result.sync.sync_fs_identity,
     })
 }
 
@@ -1188,6 +1450,13 @@ mod tests {
         assert_eq!(env["durable_loaded"], false);
         assert_eq!(env["durable_written"], false);
         assert_eq!(env["promote_ready"], false);
+        assert_eq!(env["sync_ticket"], SYNC_TICKET);
+        assert_eq!(env["sync_applied"], false);
+        assert!(
+            env["sync_mode"] == "inactive" || env["sync_mode"] == "refused",
+            "sync_mode={}",
+            env["sync_mode"]
+        );
         std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
         crate::ontology::reset_weight_resolution_cache();
     }
@@ -1313,6 +1582,9 @@ mod tests {
         std::env::remove_var(ENV_DURABLE_WRITE);
         std::env::remove_var(ENV_PROMOTE_AUTHORIZE);
         std::env::remove_var("SYMBOTREE_PLASTIC_ARTIFACT_PATH");
+        std::env::remove_var(ENV_SYNC_PEER);
+        std::env::remove_var(ENV_SYNC_PEER_WORLD);
+        std::env::remove_var("SYMBOTREE_FS_IDENTITY");
         std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
         crate::ontology::reset_weight_resolution_cache();
         clear_plastic_registry_for_tests();
@@ -1528,6 +1800,233 @@ mod tests {
             assert!(staging.is_file());
             let bad = attempt_promote_plastic_artifact(&maturity_artifact_path());
             assert_eq!(bad.durable_reason, "maturity_path_forbidden");
+        }
+        assert_eq!(maturity_sha_or_empty(), sha_before);
+        restore_ci_plastic_pins();
+    }
+
+    #[test]
+    fn sync_fail_closed_under_default_ci_pins() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        let sha_before = maturity_sha_or_empty();
+        let sync = attempt_plastic_sync("tenant:alpha:host-a");
+        assert!(!sync.sync_applied);
+        assert_eq!(sync.sync_mode, "inactive");
+        assert!(
+            sync.sync_reason == "load0_pin" || sync.sync_reason == "plasticity_disabled",
+            "unexpected: {}",
+            sync.sync_reason
+        );
+        let tint = TintHonesty::refused("load0_pin");
+        let env = record_plasticity_turn("tenant:alpha:host-a", "land", &[], &tint);
+        assert_eq!(env["sync_ticket"], SYNC_TICKET);
+        assert_eq!(env["sync_applied"], false);
+        assert_eq!(env["mcp_tools_new"], 0);
+        assert_eq!(env["maturity_fs_mutated"], false);
+        assert_eq!(maturity_sha_or_empty(), sha_before);
+        restore_ci_plastic_pins();
+    }
+
+    #[test]
+    fn sync_shared_fs_same_tenant_two_sessions() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        let dir = tempfile::tempdir().expect("tmpdir");
+        let art = dir.path().join("sigma-weights-plastic-v1.json");
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            art.to_string_lossy().as_ref(),
+        );
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        std::env::set_var(ENV_DURABLE_WRITE, "1");
+        std::env::set_var("SYMBOTREE_FS_IDENTITY", "local");
+        crate::ontology::reset_weight_resolution_cache();
+        let sha_before = maturity_sha_or_empty();
+
+        let samples = vec![PlasticCreditSample {
+            residual: 0.6,
+            features: [0.2; FEATURE_DIM],
+            context: QuestContext::Explore,
+        }];
+        let r = attempt_guarded_update("tenant:alpha:host-a", &samples);
+        if !r.applied {
+            assert!(
+                r.reason == "cal_gate_failed" || r.reason == "load0_pin",
+                "unexpected: {}",
+                r.reason
+            );
+            assert_eq!(maturity_sha_or_empty(), sha_before);
+            restore_ci_plastic_pins();
+            return;
+        }
+        assert!(r.durable.durable_written);
+        let hash_a = r.durable.durable_content_hash.clone().expect("hash");
+
+        clear_plastic_registry_for_tests();
+        std::env::remove_var(ENV_DURABLE_WRITE);
+        let sync_b = attempt_plastic_sync("tenant:alpha:host-b");
+        assert!(sync_b.sync_applied, "reason={}", sync_b.sync_reason);
+        assert_eq!(sync_b.sync_mode, "shared_fs");
+        assert_eq!(sync_b.sync_content_hash.as_deref(), Some(hash_a.as_str()));
+        assert_eq!(sync_b.sync_fs_identity, Some("local"));
+        {
+            let guard = plastic_registry().lock().unwrap();
+            let st = guard.get("tenant:alpha:host-b").expect("synced");
+            assert!(max_abs_delta(&st.weights, &st.prior) <= DEFAULT_CLIP_EPS + 1e-12);
+            assert_eq!(st.durable_content_hash.as_deref(), Some(hash_a.as_str()));
+        }
+        assert_eq!(maturity_sha_or_empty(), sha_before);
+        restore_ci_plastic_pins();
+        let _ = std::fs::remove_file(&art);
+    }
+
+    #[test]
+    fn sync_lww_peer_wins_and_cross_tenant_refused() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        let dir = tempfile::tempdir().expect("tmpdir");
+        let local = dir.path().join("local-plastic.json");
+        let peer = dir.path().join("peer-plastic.json");
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            local.to_string_lossy().as_ref(),
+        );
+        std::env::set_var(ENV_SYNC_PEER, peer.to_string_lossy().as_ref());
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        std::env::set_var(ENV_DURABLE_WRITE, "1");
+        std::env::set_var("SYMBOTREE_FS_IDENTITY", "local");
+        crate::ontology::reset_weight_resolution_cache();
+        let sha_before = maturity_sha_or_empty();
+
+        // Build peer-winning artifact (more updates).
+        let prior = offline_prior_flat();
+        let mut peer_w = prior;
+        peer_w[0] = (prior[0] + 0.05).min(prior[0] + DEFAULT_CLIP_EPS);
+        let peer_w0 = peer_w[0];
+        let peer_state = PlasticState {
+            weights: peer_w,
+            prior,
+            updates_applied: 3,
+            durable_seeded: true,
+            durable_content_hash: None,
+        };
+        let peer_hash = plastic_content_hash(
+            &peer_state.weights,
+            SIGMA_WEIGHTS_MATURITY_CONTENT_HASH,
+            DEFAULT_CLIP_EPS,
+            false,
+            3,
+        );
+        // Write peer via persist helper by temporarily pointing artifact path.
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            peer.to_string_lossy().as_ref(),
+        );
+        let written = persist_durable_artifact(&peer_state, false).expect("peer write");
+        assert!(written.durable_written);
+        assert_eq!(
+            written.durable_content_hash.as_deref(),
+            Some(peer_hash.as_str())
+        );
+
+        // Local older artifact (1 update).
+        let mut local_w = prior;
+        local_w[1] = (prior[1] + 0.02).min(prior[1] + DEFAULT_CLIP_EPS);
+        let local_state = PlasticState {
+            weights: local_w,
+            prior,
+            updates_applied: 1,
+            durable_seeded: true,
+            durable_content_hash: None,
+        };
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            local.to_string_lossy().as_ref(),
+        );
+        let _ = persist_durable_artifact(&local_state, false).expect("local write");
+        std::env::set_var(ENV_SYNC_PEER, peer.to_string_lossy().as_ref());
+        std::env::set_var(ENV_SYNC_PEER_WORLD, "tenant:alpha:peer");
+        clear_plastic_registry_for_tests();
+
+        let sync = attempt_plastic_sync("tenant:alpha:local");
+        assert!(sync.sync_applied, "reason={}", sync.sync_reason);
+        assert_eq!(sync.sync_mode, "lww");
+        assert_eq!(sync.sync_reason, "lww_peer_wins");
+        assert_eq!(sync.sync_content_hash.as_deref(), Some(peer_hash.as_str()));
+        {
+            let guard = plastic_registry().lock().unwrap();
+            let st = guard.get("tenant:alpha:local").expect("merged");
+            assert!((st.weights[0] - peer_w0).abs() < 1e-12);
+            assert!(max_abs_delta(&st.weights, &st.prior) <= DEFAULT_CLIP_EPS + 1e-12);
+        }
+
+        // Cross-tenant refuse.
+        std::env::set_var(ENV_SYNC_PEER_WORLD, "tenant:beta:peer");
+        let refused = attempt_plastic_sync("tenant:alpha:local");
+        assert!(!refused.sync_applied);
+        assert_eq!(refused.sync_mode, "refused");
+        assert_eq!(refused.sync_reason, "cross_tenant_refused");
+
+        // Promote to maturity still refused.
+        let bad = attempt_promote_plastic_artifact(&maturity_artifact_path());
+        assert_eq!(bad.durable_reason, "maturity_path_forbidden");
+        assert_eq!(maturity_sha_or_empty(), sha_before);
+        restore_ci_plastic_pins();
+    }
+
+    #[test]
+    fn sync_plane_split_without_peer_refuses_remote_claim() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        std::env::set_var("SYMBOTREE_FS_IDENTITY", "plane_split");
+        crate::ontology::reset_weight_resolution_cache();
+        let sync = attempt_plastic_sync("tenant:alpha:remote");
+        // Cal may fail in some envs; still must not claim remote sync.
+        if sync.sync_reason == "cal_gate_failed" {
+            assert!(!sync.sync_applied);
+        } else {
+            assert!(!sync.sync_applied);
+            assert_eq!(sync.sync_mode, "refused");
+            assert_eq!(sync.sync_reason, "e4_remote_bit_identity_unproven");
+        }
+        restore_ci_plastic_pins();
+    }
+
+    #[test]
+    fn sync_prior_hash_mismatch_refuses_peer() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        let dir = tempfile::tempdir().expect("tmpdir");
+        let peer = dir.path().join("bad-peer.json");
+        let bad = json!({
+            "schema": PLASTIC_SCHEMA,
+            "ticket": DURABLE_TICKET,
+            "prior_hash": "deadbeef",
+            "epsilon": DEFAULT_CLIP_EPS,
+            "promote_ready": false,
+            "updates_applied": 1,
+            "weights": offline_prior_flat().to_vec(),
+            "content_hash": "nope",
+            "maturity_fs_mutated": false,
+        });
+        std::fs::write(&peer, serde_json::to_vec_pretty(&bad).unwrap()).unwrap();
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        std::env::set_var(ENV_SYNC_PEER, peer.to_string_lossy().as_ref());
+        std::env::set_var(ENV_SYNC_PEER_WORLD, "tenant:alpha:peer");
+        std::env::set_var("SYMBOTREE_FS_IDENTITY", "local");
+        crate::ontology::reset_weight_resolution_cache();
+        let sha_before = maturity_sha_or_empty();
+        let sync = attempt_plastic_sync("tenant:alpha:local");
+        if sync.sync_reason != "cal_gate_failed" {
+            assert!(!sync.sync_applied);
+            assert_eq!(sync.sync_mode, "refused");
+            assert_eq!(sync.sync_reason, "durable_prior_hash_mismatch");
         }
         assert_eq!(maturity_sha_or_empty(), sha_before);
         restore_ci_plastic_pins();

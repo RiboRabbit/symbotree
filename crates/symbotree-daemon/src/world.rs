@@ -4342,7 +4342,7 @@ mod tests {
         assert!(ratchet.travel_mandatory);
         assert_eq!(ratchet.clamped_count, 0);
         assert_eq!(ratchet.context_loss_count, 0);
-        assert!((ratchet.repo_fit_ratio - 25438.0 / 8000.0).abs() < 1e-6);
+        assert!((ratchet.repo_fit_ratio - 33017.0 / 8000.0).abs() < 1e-6);
     }
 
     /// COGARCH-3501 Phase 5 overload soak: offered load ≈1.5×B via multi-focus

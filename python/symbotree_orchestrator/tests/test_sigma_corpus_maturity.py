@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -21,6 +22,10 @@ from symbotree_orchestrator.sigma_corpus_maturity import (
 from symbotree_orchestrator.sigma_outcome_ingest import FROZEN_AUTONOMY_EDGE_TOOLS, run_ingest
 from symbotree_orchestrator.sigma_weight_load import EXPECTED_CONTENT_HASH as LOAD_HASH
 from symbotree_orchestrator.world_clinic import FROZEN_AUTONOMY_EDGE_TOOLS as CLINIC_EDGE
+
+_PINNED_MATURITY_SHA256 = (
+    "4e7891be8fce8c09aa3563269d6e7bb15f4b65a81ba1d9531852b3012bcceae3"
+)
 
 
 def _root() -> Path:
@@ -77,7 +82,7 @@ def test_pipeline_dry_retrain_and_fail_closed_honesty(tmp_path: Path):
     assert gate["catalog"]["E5"] == "closed"
     assert "E5_attending_clinic" in gate["out_of_scope"]
 
-    # Retrain authorized → training report (temp) + maturity artifact exist.
+    # Retrain authorized → training report (temp) + maturity artifact (temp).
     assert result["retrain"]["retrain_authorized"] is True
     assert result["training"] is not None
     new_hash = result["training"]["content_hash"]
@@ -85,7 +90,12 @@ def test_pipeline_dry_retrain_and_fail_closed_honesty(tmp_path: Path):
     assert new_hash != HASH_3403
     assert HASH_3403 == LOAD_HASH
     assert (tmp_path / TRAINING_REPORT_REL.name).is_file()
-    assert (root / ARTIFACT_REL).is_file()
+    assert (tmp_path / ARTIFACT_REL.name).is_file()
+    # Calibrated maturity pin under .symbotree must stay byte-stable.
+    pinned = root / ARTIFACT_REL
+    assert pinned.is_file()
+    pinned_sha = hashlib.sha256(pinned.read_bytes()).hexdigest()
+    assert pinned_sha == _PINNED_MATURITY_SHA256
     # Frozen 3403 report must remain Phase 29 authority echo.
     report_3403 = json.loads(
         (root / "docs/project-files/14-world/WORLD-3403-training-report.json").read_text(
