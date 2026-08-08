@@ -4,8 +4,8 @@
   "epic": "COGARCH-3500",
   "epoch": "E_plasticity",
   "adr": "docs/project-files/15-cognitive/COGARCH-3516-plastic-overlay-ontology-tint-adr.md",
-  "generated_at": "2026-08-08T16:28:29Z",
-  "claim": "COGARCH-3516 implemented locally (tint splice + honesty fields). Live private-plane still on pre-3516 binary: plasticity fail-closed applied=false reason=plasticity_disabled, Cal pass on ee35f1f\u2026, mcp_tools_new=0, tool inventory 16 unchanged, 3508\u20133515 non-regress. tint_applied fields require plane redeploy for live enablement proof.",
+  "generated_at": "2026-08-08T17:25:21Z",
+  "claim": "COGARCH-3516 LIVE on private-plane after redeploy: land/roam plasticity envelope exposes tint_ticket=COGARCH-3516, tint_applied=false, tint_reason=plasticity_disabled under default pins; Cal pass on ee35f1f\u2026; maturity_fs_mutated=false; mcp_tools_new=0; schema advertises 3516 tint fields; no new pack_context mode; 3508\u20133515 non-regress.",
   "catalog": {
     "COGARCH-3515": "implemented",
     "COGARCH-3516": "implemented"
@@ -116,10 +116,28 @@
     "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
     "plasticity": {
       "ticket": "COGARCH-3515",
+      "tint_ticket": "COGARCH-3516",
       "epoch": "E_plasticity",
       "applied": false,
       "reason": "plasticity_disabled",
       "plasticity_enabled": false,
+      "tint_applied": false,
+      "tint_reason": "plasticity_disabled",
+      "tint_contexts": [],
+      "rank_delta_summary": {
+        "capped": true,
+        "hub_cap": 8,
+        "mean_abs_score_delta": 0.0,
+        "overlay_updates": 0,
+        "weight_l2_delta": 0.0,
+        "weight_linf_delta": 0.0,
+        "weight_lookups": 0
+      },
+      "complexity": {
+        "update": "O(d)",
+        "tint_resolve": "O(d)",
+        "d": 40
+      },
       "maturity_fs_mutated": false,
       "edge_mutator": false,
       "mcp_tools_new": 0,
@@ -128,10 +146,7 @@
         "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
         "expected_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
       },
-      "tint_applied": false,
-      "tint_reason": "plasticity_disabled",
-      "tint_ticket": "COGARCH-3516",
-      "live_plane_note": "pre_redeploy_private_plane_3516_code_local_only; fail-closed 3515 envelope observed"
+      "live_plane_note": "post_redeploy_private_plane_2026-08-08_3516_tint_fields_live"
     },
     "tint_applied": false,
     "tint_reason": "plasticity_disabled",
@@ -147,16 +162,22 @@
     "fs_identity": "session",
     "context_loss": false,
     "clamped": false,
-    "post_redeploy": false,
-    "pre_redeploy_fail_closed": true,
-    "tool_inventory_count": 16,
-    "pack_context_modes_unchanged": true,
-    "hub_scores": [
+    "post_redeploy": true,
+    "pre_redeploy_fail_closed": false,
+    "tint_fields_live": true,
+    "tint_ticket": "COGARCH-3516",
+    "schema_mentions_3516": true,
+    "modes_unchanged": true,
+    "tool_inventory_count": 17,
+    "hub_scores_land": [
       0.96,
       0.96
     ],
+    "hub_score_roam_plastic": 0.63,
     "LAND_tokens": 914,
-    "cum_hub_cov": 0.15384615384615385
+    "cum_hub_cov": 0.15384615384615385,
+    "roam_begin_tint_scope_seen": true,
+    "roam_H_S": "98203c6d35ed98d56f73e1d48e400d4c3659ca3c4cf75c5c51c490fad00f977c"
   },
   "residuals": {
     "COGARCH-3517": "durable plastic artifact promote",
@@ -168,8 +189,10 @@
     "unit_cal_fail_or_no_overlay": "pass",
     "unit_armed_overlay_tint_clip": "pass",
     "integration_land_load0_tint_false": "pass",
-    "live_default_pin_fail_closed": "pass_pre_redeploy_3515_envelope",
-    "live_tint_fields_post_redeploy": "pending_plane_redeploy",
+    "live_default_pin_fail_closed": "pass_post_redeploy",
+    "live_tint_fields_present": "pass",
+    "live_tint_applied_false_under_default_pins": "pass",
+    "live_enablement_arm": "not_run_plane_pins_default_off",
     "maturity_hash_stable": "pass",
     "edge_byte_stable": "pass",
     "mcp_tools_new": 0
