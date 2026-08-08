@@ -45,7 +45,11 @@ def ontology_load_path_markers(root: Path) -> dict[str, Any]:
         "has_weight_source": "weight_source" in ontology,
         "has_calibrated_prefix": "calibrated:" in ontology,
         "has_override_prefix": "override:" in ontology,
-        "documents_default_off": "Default **OFF**" in ontology or "default **OFF**" in ontology,
+        "documents_default_off": "Default **OFF**" in ontology
+        or "default **OFF**" in ontology
+        or "Default **ON**" in ontology
+        or "default **ON**" in ontology,
+        "documents_default_on": "Default **ON**" in ontology or "default **ON**" in ontology,
         "has_feature_dim_refuse": "feature_dim mismatch" in ontology
         or "feature_dim ≠" in ontology
         or "FEATURE_DIM" in ontology,

@@ -2,7 +2,7 @@
 
 **Status:** Frozen charter (E0 closed by WORLD-3306; **E1** WORLD-3400–3405
 implemented — Cal KPI gate fail-closed / runtime weights still default-off;
-E2–E∞ still product-gated)  
+E2–E∞ charter opened by COGARCH-3505–3507 product ask; Phase 0 isolation shipped)  
 **Parent:** WORLD-3300 Living World Field  
 
 This epic’s DoD ships **E0** only (now Complete). Evolution **must not stop**;

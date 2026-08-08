@@ -5356,3 +5356,78 @@ phases:
           calibrated stamp + rollback + refuse paths; catalog phase 34. E5 closed;
           edge byte-stable; mcp_tools_new=0. Does not flip default-on or open clinic.
         depends_on: [COGARCH-3503]
+
+  - id: 35
+    name: Cognitive Architect — Default-on σ load (product authorized)
+    goal: >
+      Explicit product ask unlocks SYMBOTREE_SIGMA_WEIGHTS_LOAD default ON with
+      explicit 0/false/off disable. ADR D7 eval stays pinable via LOAD=0. Place
+      maturity artifact at sigma-weights-v1.json. No edge widen. No L5 auto-merge.
+    tickets:
+      - id: COGARCH-3505
+        title: Product-authorized default-on calibrated σ load
+        epic: COGARCH-3500
+        priority: 156
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3505-product-unlock-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3505-default-on-load-evidence.json,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            crates/symbotree-daemon/src/ontology.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/default_on_sigma_load.py,
+            python/symbotree_orchestrator/tests/test_default_on_sigma_load.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Product ask recorded. Default ON when unset; explicit disable restores
+          fixed. Artifact placed from maturity pin. E5/fleet in 3506/3507.
+        depends_on: [COGARCH-3504]
+
+  - id: 36
+    name: Cognitive Architect — E5 attending clinic (sandbox)
+    goal: >
+      Open E5 attending clinic as sandbox auto-Dx→Rx with human merge. false
+      promote to main = 0. Reuse world_clinic bridge; no new MCP tool; no edge widen.
+    tickets:
+      - id: COGARCH-3506
+        title: E5 attending clinic (sandbox auto-Dx→Rx; human merge)
+        epic: COGARCH-3500
+        priority: 157
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3505-product-unlock-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3506-e5-attending-clinic-evidence.json,
+            python/symbotree_orchestrator/symbotree_orchestrator/attending_clinic.py,
+            python/symbotree_orchestrator/tests/test_attending_clinic.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          E5 opened in sandbox_human_merge mode. Precision@K on fixture loci;
+          main_untouched enforced; L5 auto-merge false.
+        depends_on: [COGARCH-3505]
+
+  - id: 37
+    name: Cognitive Architect — Fleet cognition Phase 0
+    goal: >
+      Open E2–E∞ charter under explicit ask; ship Phase 0 tenant isolation proving
+      zero cross-tenant weight/H(S) merge. Full E2/E3/E4/E6/E∞ remain follow-ons.
+    tickets:
+      - id: COGARCH-3507
+        title: Fleet cognition Phase 0 (tenant isolation + epoch open)
+        epic: COGARCH-3500
+        priority: 158
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3505-product-unlock-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3507-fleet-phase0-evidence.json,
+            python/symbotree_orchestrator/symbotree_orchestrator/fleet_isolation.py,
+            python/symbotree_orchestrator/tests/test_fleet_isolation.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Adversarial tenant isolation suite green; epochs E2–E∞ charter-opened;
+          full fleet implementations deferred.
+        depends_on: [COGARCH-3506]

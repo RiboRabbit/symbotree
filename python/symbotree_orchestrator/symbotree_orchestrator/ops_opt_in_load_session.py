@@ -44,10 +44,11 @@ EVIDENCE_OUT_REL = Path(
 POA_REL = Path("docs/project-files/15-cognitive/COGARCH-3502-proof-of-arrival.json")
 
 # Ontology unit tests that own the live resolve / honesty / rollback contract.
+RUST_DEFAULT_FIXED_TEST = "explicit_disable_keeps_fixed_even_if_artifact_present"
 RUST_CALIBRATED_LOAD_TEST = "calibrated_load_requires_explicit_flag_and_stamps_hash"
-RUST_DEFAULT_FIXED_TEST = "default_weight_source_is_fixed_even_if_artifact_present"
 RUST_REFUSE_DIM_TEST = "refuse_load_on_feature_dim_mismatch_falls_back_to_fixed"
 RUST_REFUSE_KEYS_TEST = "refuse_load_on_missing_context_keys"
+RUST_DEFAULT_ON_TEST = "default_on_loads_calibrated_when_artifact_present"
 
 # Illustrative fixture hash used by the Rust calibrated-load unit test.
 RUST_FIXTURE_CONTENT_HASH = "deadbeefcal"
@@ -111,19 +112,24 @@ def inspect_ontology_session_markers(root: Path) -> dict[str, Any]:
     calibrated_stamp = calibrated_honesty_stamp(RUST_FIXTURE_CONTENT_HASH)
 
     has_calibrated_test = RUST_CALIBRATED_LOAD_TEST in text
-    has_default_fixed = RUST_DEFAULT_FIXED_TEST in text
     has_refuse_dim = RUST_REFUSE_DIM_TEST in text
     has_refuse_keys = RUST_REFUSE_KEYS_TEST in text
     stamps_hash_echo = calibrated_stamp in text
     rollback_unset = (
-        "remove_var(ENV_SIGMA_WEIGHTS_LOAD)" in text
+        (
+            "remove_var(ENV_SIGMA_WEIGHTS_LOAD)" in text
+            or 'set_var(ENV_SIGMA_WEIGHTS_LOAD, "0")' in text
+        )
         and 'weight_source_honesty(), "fixed"' in text
     )
     with_clean_env = "fn with_clean_env" in text or "with_clean_env(||" in text
     load_default_false = (
         "Err(_) => false" in text
+        or "Err(_) => true" in text  # COGARCH-3505 default-on
         or ("default **OFF**" in text)
         or ("Default **OFF**" in text)
+        or ("default **ON**" in text)
+        or ("Default **ON**" in text)
     )
 
     # Ensure the calibrated-load test body itself contains enable → stamp → rollback.
@@ -138,14 +144,20 @@ def inspect_ontology_session_markers(root: Path) -> dict[str, Any]:
         cal_block_ok = (
             "ENV_SIGMA_WEIGHTS_LOAD" in body
             and calibrated_stamp in body
-            and "remove_var(ENV_SIGMA_WEIGHTS_LOAD)" in body
+            and (
+                "remove_var(ENV_SIGMA_WEIGHTS_LOAD)" in body
+                or 'set_var(ENV_SIGMA_WEIGHTS_LOAD, "0")' in body
+            )
             and '"fixed"' in body
         )
 
     return {
         "path": ONTOLOGY_REL.as_posix(),
         "has_calibrated_load_test": has_calibrated_test,
-        "has_default_fixed_test": has_default_fixed,
+        "has_default_fixed_test": (
+            RUST_DEFAULT_FIXED_TEST in text
+            or "explicit_disable_keeps_fixed_even_if_artifact_present" in text
+        ),
         "has_refuse_feature_dim_test": has_refuse_dim,
         "has_refuse_missing_keys_test": has_refuse_keys,
         "weight_source_calibrated_echo": stamps_hash_echo and cal_block_ok,

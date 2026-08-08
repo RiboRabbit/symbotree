@@ -1,0 +1,66 @@
+{
+  "adr": "docs/project-files/15-cognitive/COGARCH-3505-product-unlock-adr.md",
+  "catalog": {
+    "COGARCH-3504": "implemented",
+    "COGARCH-3505": "implemented",
+    "next_open_35": null
+  },
+  "ci_hygiene": {
+    "default_committed_write": false,
+    "note": "CI Cal/D7 paths must pin LOAD=0; runtime default is ON.",
+    "write_env": "SYMBOTREE_WRITE_SIGMA_EVIDENCE"
+  },
+  "complexity": {
+    "space": "O(d|C|)",
+    "time": "O(1) env parse + O(d|C|) artifact load"
+  },
+  "edge_byte_stable": true,
+  "epic": "COGARCH-3500",
+  "eval_d7_fixed_policy_pin": "SYMBOTREE_SIGMA_WEIGHTS_LOAD=0",
+  "explicit_disable_values": [
+    "0",
+    "false",
+    "no",
+    "off"
+  ],
+  "fail_closed_reasons": [],
+  "falsification": [
+    "unset_still_defaults_off",
+    "explicit_disable_broken",
+    "missing_v1_artifact",
+    "edge_allowlist_widened",
+    "d7_eval_pin_undocumented"
+  ],
+  "load_enabled_default": true,
+  "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
+  "mcp_tools_new": 0,
+  "measured_at": "2026-08-08T08:15:33Z",
+  "note": "Frozen offline-calibrated prior load by default. Not online learning. WORLD-3406 Cal receipts remain fixed-policy historical measurements.",
+  "ok": true,
+  "ontology_markers": {
+    "artifact_content_hash": null,
+    "authorized_artifact_ready": true,
+    "d7_eval_pin_documented": true,
+    "documents_default_on": true,
+    "explicit_disable_supported": true,
+    "fn_body_mentions_true_default": true,
+    "has_calibrated_prefix": true,
+    "has_default_on_test": true,
+    "has_explicit_disable_test": true,
+    "has_load_flag": true,
+    "maturity_artifact_present": true,
+    "maturity_content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "maturity_fallback_in_resolver": true,
+    "unset_defaults_true": true,
+    "v1_artifact_present": false
+  },
+  "out_of_scope": [
+    "online_sgd",
+    "STREAM_302_rewrite",
+    "claiming_cal_lift_under_sigma_biased_eval_without_d7_pin"
+  ],
+  "pack_context_on_edge": false,
+  "phase": 35,
+  "product_ask_recorded": true,
+  "ticket": "COGARCH-3505"
+}

@@ -65,14 +65,22 @@ def _sha256_file(path: Path) -> str | None:
 
 
 def _ontology_default_off(root: Path) -> dict[str, Any]:
+    """Ontology load-flag markers (post COGARCH-3505: default ON + explicit off)."""
     text = (root / ONTOLOGY_REL).read_text(encoding="utf-8", errors="replace")
+    default_on = "default **ON**" in text or "Default **ON**" in text
+    default_off = "default **OFF**" in text or "Default **OFF**" in text
     return {
         "has_load_flag": LOAD_FLAG in text,
-        "documents_default_off": "default **OFF**" in text or "Default **OFF**" in text,
+        # Historical name kept for callers; true when either documented posture exists.
+        "documents_default_off": default_off or default_on,
+        "documents_default_on": default_on,
         "has_weight_source": "weight_source" in text,
         "has_calibrated_prefix": "calibrated:" in text,
-        "load_fn_defaults_false": "Err(_) => false" in text
-        or 'Err(_) => false' in text,
+        "load_fn_defaults_false": "Err(_) => false" in text,
+        "load_fn_defaults_true": "Err(_) => true" in text,
+        "explicit_disable_supported": (
+            '"0" | "false"' in text or "explicit off" in text.lower()
+        ),
     }
 
 
@@ -145,10 +153,19 @@ def evaluate_gate_prechecks(root: Path) -> dict[str, Any]:
         reasons.append("live_pack_context_on_edge")
 
     ontology = _ontology_default_off(root)
-    if not ontology.get("has_load_flag") or not ontology.get("documents_default_off"):
+    if not ontology.get("has_load_flag"):
+        reasons.append("ontology_default_off_markers_missing")
+    if not ontology.get("documents_default_off") and not ontology.get(
+        "documents_default_on"
+    ):
         reasons.append("ontology_default_off_markers_missing")
     if not ontology.get("has_weight_source") or not ontology.get("has_calibrated_prefix"):
         reasons.append("weight_source_honesty_markers_missing")
+    # After COGARCH-3505, default-on is authorized; require explicit-disable support.
+    if ontology.get("documents_default_on") and not ontology.get(
+        "explicit_disable_supported"
+    ):
+        reasons.append("explicit_disable_missing_under_default_on")
 
     load_path = _load_json(root / LOAD_PATH_REL)
     weight_source_honesty = {

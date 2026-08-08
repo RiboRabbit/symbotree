@@ -71,8 +71,10 @@ def test_live_tree_evaluates_all_rows():
         assert "metric" in row and "target" in row
     assert doc["arrival"] is True
     assert doc["blocking_rows"] == []
-    assert doc["constraints_respected"]["e5_closed"] is True
-    assert doc["constraints_respected"]["load_enabled_default"] is False
+    assert doc["constraints_respected"]["e5_attending_clinic"] == "sandbox_human_merge"
+    assert doc["constraints_respected"]["e5_l5_auto_merge"] is False
+    assert doc["constraints_respected"]["load_enabled_default"] is True
+    assert doc["constraints_respected"]["eval_d7_fixed_policy_at_cal_gate"] is True
     assert doc["constraints_respected"]["autonomy_edge_pack_context"] is False
     assert doc["constraints_respected"]["mcp_tools_new"] == 0
 

@@ -4,7 +4,7 @@
   "blocking_rows": [],
   "catalog": {
     "COGARCH-3502": "implemented",
-    "E5": "closed",
+    "E5": "sandbox_human_merge",
     "next_open_32": null
   },
   "complexity": {
@@ -15,8 +15,13 @@
   "constraints_respected": {
     "AUTONOMY_EDGE_TOOLS_byte_stable": true,
     "autonomy_edge_pack_context": false,
-    "e5_closed": true,
-    "load_enabled_default": false,
+    "e5_attending_clinic": "sandbox_human_merge",
+    "e5_closed": false,
+    "e5_l5_auto_merge": false,
+    "eval_d7_fixed_policy_at_cal_gate": true,
+    "false_promote_to_main": 0,
+    "fleet_phase0": true,
+    "load_enabled_default": true,
     "mcp_tools_new": 0,
     "second_mcp_tool": false,
     "stream_302_rewrite": false
@@ -34,7 +39,7 @@
   },
   "freshness_failure_mode": "Pins catch mutated/missing committed evidence; they do not catch code regressions that leave old green JSON untouched (owned by originating unit/soak tests).",
   "freshness_rule": "sha256_pin",
-  "measured_at": "2026-08-08T06:51:57Z",
+  "measured_at": "2026-08-08T08:14:13Z",
   "phase": 32,
   "rows": {
     "A": {

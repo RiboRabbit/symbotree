@@ -1,8 +1,10 @@
 //! WORLD-3304: deterministic locus ontology (κ/Φ/α) + contextual σ(v|C).
-//! WORLD-3404: optional calibrated / override weight load (ADR D5), **default off**.
+//! WORLD-3404 / COGARCH-3505: calibrated / override weight load (ADR D5).
+//! Product-authorized default **ON** (explicit `0`/`false`/`off` disables).
 //!
-//! No LLM scoring and no per-pack SGD. Fixed w(C) remains the default for
-//! C ∈ {explore, security, heal, latency}:
+//! No LLM scoring and no per-pack SGD. Fixed w(C) remains the ADR D7 eval
+//! pin (set `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`). Runtime default tries calibrated
+//! load when an artifact is present:
 //!
 //! ```text
 //! σ(v|C) = tanh(w(C)ᵀ s(v)) ∈ (−1, 1)
@@ -10,8 +12,8 @@
 //!
 //! Runtime resolution (ADR D5):
 //! 1. `SYMBOTREE_SIGMA_WEIGHTS` override path (ops escape)
-//! 2. else `.symbotree/sigma-weights-vN.json` **only if**
-//!    `SYMBOTREE_SIGMA_WEIGHTS_LOAD` is explicitly enabled (default **OFF**)
+//! 2. else `.symbotree/sigma-weights-vN.json` when load enabled
+//!    (COGARCH-3505 default **ON**; explicit off → skip)
 //! 3. else frozen 3304 w(C) constants
 //!
 //! Honesty: locus replies stamp `weight_source` =
@@ -34,12 +36,16 @@ pub const SIGMA_BIAS_BETA: f64 = 0.35;
 /// Ops escape: explicit weight artifact path (ADR D5 step 1).
 pub const ENV_SIGMA_WEIGHTS: &str = "SYMBOTREE_SIGMA_WEIGHTS";
 
-/// Explicit calibrated-load enable flag (ADR D5 step 2). Default **OFF**.
-/// Truthy: `1` / `true` / `yes` / `on` (case-insensitive). Unset / other → off.
+/// Calibrated-load enable flag (ADR D5 step 2). COGARCH-3505 default **ON**.
+/// Explicit off: `0` / `false` / `no` / `off`. Truthy on: `1` / `true` / `yes` / `on`.
+/// Unset → ON. Missing/bad artifact still resolves to fixed.
 pub const ENV_SIGMA_WEIGHTS_LOAD: &str = "SYMBOTREE_SIGMA_WEIGHTS_LOAD";
 
 /// Runtime artifact relative path for version 1 (WORLD-3403 authority).
 pub const SIGMA_WEIGHTS_V1_REL: &str = ".symbotree/sigma-weights-v1.json";
+
+/// WORLD-3406 maturity artifact (COGARCH-3505 default-on fallback when v1 absent).
+pub const SIGMA_WEIGHTS_MATURITY_REL: &str = ".symbotree/sigma-weights-maturity-v1.json";
 
 /// Quest / scoring context C.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -160,14 +166,26 @@ impl QuestContext {
     }
 }
 
-/// Whether `SYMBOTREE_SIGMA_WEIGHTS_LOAD` is explicitly enabled (default false).
+/// Whether calibrated σ-weight load is enabled.
+///
+/// COGARCH-3505: default **ON** when the env var is unset. Explicit
+/// `0`/`false`/`no`/`off` disables (rollback to fixed \(w(C)\)). Truthy
+/// `1`/`true`/`yes`/`on` enables. Missing/invalid artifact still falls
+/// back to fixed in [`resolve_weights_uncached`] (fail-closed load).
 pub fn sigma_weights_load_enabled() -> bool {
     match env::var(ENV_SIGMA_WEIGHTS_LOAD) {
-        Ok(raw) => matches!(
-            raw.trim().to_ascii_lowercase().as_str(),
-            "1" | "true" | "yes" | "on"
-        ),
-        Err(_) => false,
+        Ok(raw) => {
+            let t = raw.trim().to_ascii_lowercase();
+            if matches!(t.as_str(), "0" | "false" | "no" | "off") {
+                return false;
+            }
+            if matches!(t.as_str(), "1" | "true" | "yes" | "on") {
+                return true;
+            }
+            // Empty or unrecognized → product default ON.
+            true
+        }
+        Err(_) => true,
     }
 }
 
@@ -202,6 +220,19 @@ fn default_calibrated_artifact_path() -> PathBuf {
     workspace_root().join(SIGMA_WEIGHTS_V1_REL)
 }
 
+fn maturity_calibrated_artifact_path() -> PathBuf {
+    workspace_root().join(SIGMA_WEIGHTS_MATURITY_REL)
+}
+
+/// Prefer v1, then maturity (COGARCH-3505), so WORLD-3404's optional v1 pin
+/// is not forced to carry the 3406 maturity hash.
+fn calibrated_artifact_candidates() -> [PathBuf; 2] {
+    [
+        default_calibrated_artifact_path(),
+        maturity_calibrated_artifact_path(),
+    ]
+}
+
 fn env_fingerprint() -> String {
     let override_path = env::var(ENV_SIGMA_WEIGHTS).unwrap_or_default();
     let load = if sigma_weights_load_enabled() {
@@ -210,7 +241,21 @@ fn env_fingerprint() -> String {
         "0"
     };
     let art = default_calibrated_artifact_path();
+    let mat = maturity_calibrated_artifact_path();
     let meta = fs::metadata(&art)
+        .ok()
+        .map(|m| {
+            format!(
+                "{}:{}",
+                m.len(),
+                m.modified()
+                    .ok()
+                    .map(|t| format!("{t:?}"))
+                    .unwrap_or_default()
+            )
+        })
+        .unwrap_or_else(|| "missing".into());
+    let mat_meta = fs::metadata(&mat)
         .ok()
         .map(|m| {
             format!(
@@ -244,7 +289,7 @@ fn env_fingerprint() -> String {
                 .unwrap_or_else(|| format!("{p}:missing"))
         }
     };
-    format!("load={load}|ovr={ovr_meta}|art={meta}")
+    format!("load={load}|ovr={ovr_meta}|art={meta}|mat={mat_meta}")
 }
 
 fn resolve_weights() -> ResolvedWeights {
@@ -290,27 +335,28 @@ fn resolve_weights_uncached(fingerprint: String) -> ResolvedWeights {
         }
     }
 
-    // (b) calibrated artifact only when load flag explicitly enabled (default OFF)
+    // (b) calibrated artifact when load enabled (COGARCH-3505 default ON).
+    // Prefer v1, then maturity; missing/invalid → fixed (fail-closed).
     if sigma_weights_load_enabled() {
-        let path = default_calibrated_artifact_path();
-        match load_weight_artifact(&path) {
-            Ok((table, hash, metrics)) => {
-                return ResolvedWeights {
-                    source: WeightSource::Calibrated { content_hash: hash },
-                    table: Some(table),
-                    cal_metrics: metrics,
-                    fingerprint,
-                };
-            }
-            Err(_reason) => {
-                return ResolvedWeights {
-                    source: WeightSource::Fixed,
-                    table: None,
-                    cal_metrics: None,
-                    fingerprint,
-                };
+        for path in calibrated_artifact_candidates() {
+            match load_weight_artifact(&path) {
+                Ok((table, hash, metrics)) => {
+                    return ResolvedWeights {
+                        source: WeightSource::Calibrated { content_hash: hash },
+                        table: Some(table),
+                        cal_metrics: metrics,
+                        fingerprint,
+                    };
+                }
+                Err(_reason) => continue,
             }
         }
+        return ResolvedWeights {
+            source: WeightSource::Fixed,
+            table: None,
+            cal_metrics: None,
+            fingerprint,
+        };
     }
 
     // (c) frozen 3304 constants
@@ -773,7 +819,9 @@ mod tests {
     fn with_clean_env<R>(f: impl FnOnce() -> R) -> R {
         let _g = ENV_LOCK.lock().unwrap();
         env::remove_var(ENV_SIGMA_WEIGHTS);
-        env::remove_var(ENV_SIGMA_WEIGHTS_LOAD);
+        // COGARCH-3505: unset ⇒ default ON. Unit tests that need fixed \(w_0\)
+        // (ADR D7 eval honesty) must pin an explicit disable.
+        env::set_var(ENV_SIGMA_WEIGHTS_LOAD, "0");
         reset_weight_resolution_cache();
         let out = f();
         env::remove_var(ENV_SIGMA_WEIGHTS);
@@ -883,14 +931,13 @@ mod tests {
     }
 
     #[test]
-    fn default_weight_source_is_fixed_even_if_artifact_present() {
+    fn explicit_disable_keeps_fixed_even_if_artifact_present() {
         with_clean_env(|| {
             let dir = tempdir().unwrap();
             let art = write_artifact(dir.path(), FEATURE_DIM, "abc123");
-            // Point workspace at temp so default calibrated path can exist,
-            // but leave LOAD unset → must stay fixed.
+            // Explicit disable (COGARCH-3505 rollback / ADR D7 eval pin).
+            env::set_var(ENV_SIGMA_WEIGHTS_LOAD, "0");
             env::set_var("SYMBOTREE_AGENT_WORKSPACE", dir.path());
-            // Place artifact where resolver looks.
             let dest_dir = dir.path().join(".symbotree");
             fs::create_dir_all(&dest_dir).unwrap();
             fs::copy(&art, dest_dir.join("sigma-weights-v1.json")).unwrap();
@@ -901,6 +948,35 @@ mod tests {
                 QuestContext::Explore.weights(),
                 QuestContext::Explore.fixed_weights()
             );
+            env::remove_var("SYMBOTREE_AGENT_WORKSPACE");
+        });
+    }
+
+    #[test]
+    fn default_on_loads_calibrated_when_artifact_present() {
+        with_clean_env(|| {
+            let dir = tempdir().unwrap();
+            let dest_dir = dir.path().join(".symbotree");
+            fs::create_dir_all(&dest_dir).unwrap();
+            let art = dest_dir.join("sigma-weights-v1.json");
+            let body = json!({
+                "schema": "symbotree-sigma-weights-v1",
+                "feature_dim": FEATURE_DIM,
+                "content_hash": "defaulthash01",
+                "weights": {
+                    "explore": QuestContext::Explore.fixed_weights().to_vec(),
+                    "security": QuestContext::Security.fixed_weights().to_vec(),
+                    "heal": QuestContext::Heal.fixed_weights().to_vec(),
+                    "latency": QuestContext::Latency.fixed_weights().to_vec(),
+                },
+            });
+            fs::write(&art, serde_json::to_vec_pretty(&body).unwrap()).unwrap();
+            env::set_var("SYMBOTREE_AGENT_WORKSPACE", dir.path());
+            // Unset → product default ON (COGARCH-3505).
+            env::remove_var(ENV_SIGMA_WEIGHTS_LOAD);
+            reset_weight_resolution_cache();
+            assert!(sigma_weights_load_enabled());
+            assert_eq!(weight_source_honesty(), "calibrated:defaulthash01");
             env::remove_var("SYMBOTREE_AGENT_WORKSPACE");
         });
     }
@@ -940,8 +1016,8 @@ mod tests {
             let honesty = locus_honesty_fields(&onto, QuestContext::Explore);
             assert_eq!(honesty["weight_source"], "calibrated:deadbeefcal");
             assert_eq!(honesty["cal_metrics"]["held_cal"], 0.42);
-            // Rollback: unset flag → immediate fixed
-            env::remove_var(ENV_SIGMA_WEIGHTS_LOAD);
+            // Rollback: explicit disable → immediate fixed (default-on era).
+            env::set_var(ENV_SIGMA_WEIGHTS_LOAD, "0");
             reset_weight_resolution_cache();
             assert_eq!(weight_source_honesty(), "fixed");
             env::remove_var("SYMBOTREE_AGENT_WORKSPACE");

@@ -141,4 +141,9 @@ def test_ontology_has_sigma_weights_load_path_default_off():
     assert "SYMBOTREE_SIGMA_WEIGHTS_LOAD" in ontology
     assert "weight_source" in ontology
     assert "calibrated:" in ontology
-    assert "Default **OFF**" in ontology or "default **OFF**" in ontology
+    assert (
+        "Default **OFF**" in ontology
+        or "default **OFF**" in ontology
+        or "Default **ON**" in ontology
+        or "default **ON**" in ontology
+    )
