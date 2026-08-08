@@ -30,6 +30,8 @@
 //! COGARCH-3515 adds guarded online plasticity honesty envelope on
 //! land/roam/evolve (Cal gate + LOAD=0 / PLASTICITY=0 fail-closed; session
 //! overlay only; no new MCP tool/mode).
+//! COGARCH-3516 splices admitted session plastic overlays into ontology σ
+//! tint when gates pass (`tint_applied` honesty; not a new mode).
 
 use crate::e3_crdt::{LocusPayload, LwwClock, MergeRefuse, SessionFragment};
 use crate::e6_sticky::{
@@ -38,7 +40,7 @@ use crate::e6_sticky::{
 };
 use crate::e_infinity_cov::{record_soak_turn, SoakTurnInput};
 use crate::homeostasis::{attach_homeostasis, HomeostasisState};
-use crate::online_plasticity::record_plasticity_turn;
+use crate::online_plasticity::{begin_tint_scope, record_plasticity_turn};
 use crate::ontology::{
     attach_locus_ontology, continent_mean_sigma, is_masked_signal, score_locus, sigma_bias,
     QuestContext, SIGMA_BIAS_BETA,
@@ -799,6 +801,8 @@ fn quotient_cover_stats(hz: &[HorizonLocus], budget_tokens: usize) -> QuotientSt
 /// `mode=land`: budgeted continent atlas + hubs; stores world session.
 pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformError> {
     let world_id = resolve_world_id(req);
+    // COGARCH-3516: arm plastic→ontology tint for this turn (fail-closed if gates miss).
+    let mut tint_scope = begin_tint_scope(&world_id);
     let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
     let min_land_budget = SCHEMA_HEADROOM_TOKENS + MIN_LAND_BODY_TOKENS;
@@ -1359,14 +1363,16 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
             );
         }
         payload["e_infinity"] = einf;
-        // COGARCH-3515: guarded plasticity honesty (fail-closed under LOAD=0 /
-        // PLASTICITY=0; envelope field only — not a new pack_context mode).
+        // COGARCH-3515/3516: guarded plasticity + ontology tint honesty
+        // (fail-closed under LOAD=0 / PLASTICITY=0; envelope field only).
         let hubs_for_plastic: Vec<Value> = payload
             .get("hubs")
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_default();
-        payload["plasticity"] = record_plasticity_turn(&world_id, "land", &hubs_for_plastic);
+        tint_scope.refresh_usage();
+        payload["plasticity"] =
+            record_plasticity_turn(&world_id, "land", &hubs_for_plastic, tint_scope.honesty());
     }
     Ok(payload)
 }
@@ -1374,6 +1380,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
 /// `mode=roam`: focus-driven horizon patch; never exceeds B (eviction ≻ clamp).
 pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformError> {
     let world_id = resolve_world_id(req);
+    let mut tint_scope = begin_tint_scope(&world_id);
     let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
     let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
@@ -1604,7 +1611,9 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_default();
-        payload["plasticity"] = record_plasticity_turn(&world_id, "roam", &hubs_for_plastic);
+        tint_scope.refresh_usage();
+        payload["plasticity"] =
+            record_plasticity_turn(&world_id, "roam", &hubs_for_plastic, tint_scope.honesty());
     }
     Ok(payload)
 }
@@ -2741,6 +2750,7 @@ fn continent_of_path(path: &str) -> String {
 /// Merkle H(S)_{t+1}. Never a full continent re-land.
 pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformError> {
     let world_id = resolve_world_id(req);
+    let mut tint_scope = begin_tint_scope(&world_id);
     let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
     let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
@@ -3029,7 +3039,9 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_default();
-        payload["plasticity"] = record_plasticity_turn(&world_id, "evolve", &hubs_for_plastic);
+        tint_scope.refresh_usage();
+        payload["plasticity"] =
+            record_plasticity_turn(&world_id, "evolve", &hubs_for_plastic, tint_scope.honesty());
     }
     Ok(payload)
 }
@@ -4780,6 +4792,9 @@ mod tests {
         assert_eq!(plast["maturity_fs_mutated"], false);
         assert_eq!(plast["edge_mutator"], false);
         assert_eq!(plast["mcp_tools_new"], 0);
+        // COGARCH-3516: tint must stay off under CI LOAD=0 pin.
+        assert_eq!(plast["tint_applied"], false);
+        assert_eq!(plast["tint_ticket"], "COGARCH-3516");
         // 3514 non-regress on same land.
         assert_eq!(reply["e_infinity"]["ticket"], "COGARCH-3514");
         clear_plastic_registry_for_tests();

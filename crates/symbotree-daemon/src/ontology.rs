@@ -26,9 +26,14 @@
 //! Honesty: locus replies stamp `weight_source` =
 //! `fixed | calibrated:<content_hash> | override:<content_hash>`.
 //! CI / ADR D7 eval must pin `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`.
+//!
+//! COGARCH-3516: optional session plastic overlay may tint `QuestContext::weights()`
+//! via a thread-local table installed by `online_plasticity::begin_tint_scope`
+//! (gates: LOAD≠0 ∧ PLASTICITY ∧ Cal ∧ overlay). Never mutates maturity FS.
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::cell::RefCell;
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -103,6 +108,63 @@ impl WeightSource {
 
 type ContextWeightTable = [[f64; FEATURE_DIM]; 4];
 type LoadedWeights = (ContextWeightTable, String, Option<Value>);
+
+/// COGARCH-3516: active plastic tint table for this thread (session overlay → σ).
+struct PlasticTintActive {
+    table: ContextWeightTable,
+    contexts_touched: Vec<&'static str>,
+    weight_lookups: u64,
+}
+
+thread_local! {
+    static PLASTIC_TINT: RefCell<Option<PlasticTintActive>> = const { RefCell::new(None) };
+}
+
+/// Install a 4×FEATURE_DIM plastic weight table for σ tint (COGARCH-3516).
+/// Caller must clear via [`clear_plastic_tint`] (prefer `TintScope` Drop).
+pub fn install_plastic_tint_table(table: ContextWeightTable) {
+    PLASTIC_TINT.with(|cell| {
+        *cell.borrow_mut() = Some(PlasticTintActive {
+            table,
+            contexts_touched: Vec::new(),
+            weight_lookups: 0,
+        });
+    });
+}
+
+/// Clear any thread-local plastic tint (fail-closed restore to calibrated/fixed path).
+pub fn clear_plastic_tint() {
+    PLASTIC_TINT.with(|cell| {
+        *cell.borrow_mut() = None;
+    });
+}
+
+/// Snapshot tint usage for honesty envelopes (contexts that called `weights()`).
+pub fn plastic_tint_usage_snapshot() -> Option<(Vec<&'static str>, u64)> {
+    PLASTIC_TINT.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .map(|active| (active.contexts_touched.clone(), active.weight_lookups))
+    })
+}
+
+/// True when a plastic tint table is currently installed on this thread.
+pub fn plastic_tint_installed() -> bool {
+    PLASTIC_TINT.with(|cell| cell.borrow().is_some())
+}
+
+fn try_plastic_tint_weights(ctx: QuestContext) -> Option<[f64; FEATURE_DIM]> {
+    PLASTIC_TINT.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        let active = slot.as_mut()?;
+        let name = ctx.as_str();
+        if !active.contexts_touched.contains(&name) {
+            active.contexts_touched.push(name);
+        }
+        active.weight_lookups = active.weight_lookups.saturating_add(1);
+        Some(active.table[ctx.index()])
+    })
+}
 
 #[derive(Debug, Clone)]
 struct ResolvedWeights {
@@ -184,6 +246,10 @@ impl QuestContext {
 
     /// ADR D5 resolution: override → calibrated-if-enabled → fixed 3304.
     pub fn weights(self) -> [f64; FEATURE_DIM] {
+        // COGARCH-3516: prefer session plastic overlay when a tint scope is armed.
+        if let Some(w) = try_plastic_tint_weights(self) {
+            return w;
+        }
         resolve_weights().for_context(self)
     }
 }
@@ -897,16 +963,24 @@ pub fn continent_mean_sigma(
     ((sum / hubs.len() as f64) * 1000.0).round() / 1000.0
 }
 
+/// Serialize env-mutating unit tests (LOAD / PLASTICITY / σ override) across modules.
+#[cfg(test)]
+pub fn sigma_env_test_lock() -> std::sync::MutexGuard<'static, ()> {
+    use std::sync::{Mutex, OnceLock};
+    static ENV_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    ENV_LOCK
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
     use tempfile::tempdir;
 
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
-
     fn with_clean_env<R>(f: impl FnOnce() -> R) -> R {
-        let _g = ENV_LOCK.lock().unwrap();
+        let _g = sigma_env_test_lock();
         env::remove_var(ENV_SIGMA_WEIGHTS);
         // COGARCH-3505: unset ⇒ default ON. Unit tests that need fixed \(w_0\)
         // (ADR D7 eval honesty) must pin an explicit disable.

@@ -5699,3 +5699,30 @@ phases:
           Cal bypass; edge mutator; auto-merge. Session overlay only; maturity
           FS never silently mutated. CI: LOAD=0 + PLASTICITY unset/0.
         depends_on: [COGARCH-3514]
+
+      - id: COGARCH-3516
+        title: Plastic overlay → ontology σ tint
+        epic: COGARCH-3500
+        priority: 167
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3516-plastic-overlay-ontology-tint-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3516-plastic-overlay-ontology-tint-evidence.json,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            crates/symbotree-daemon/src/online_plasticity.rs,
+            crates/symbotree-daemon/src/ontology.rs,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/online_plasticity.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/plastic_overlay_tint.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          3515 Phase 1. When PLASTICITY=1 ∧ Cal ∧ LOAD≠0 ∧ overlay exists,
+          session plastic weights tint QuestContext::weights() / σ ranks.
+          Honesty fields tint_applied / tint_contexts / rank_delta_summary on
+          existing plasticity envelope. Fail-closed CI defaults unchanged.
+          Zero silent maturity FS mutation. No new MCP tool/mode. Not 3517.
+        depends_on: [COGARCH-3515]

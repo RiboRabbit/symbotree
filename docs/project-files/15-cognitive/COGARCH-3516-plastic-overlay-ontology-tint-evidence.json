@@ -1,0 +1,200 @@
+{
+  "ticket": "COGARCH-3516",
+  "parent_ticket": "COGARCH-3515",
+  "epic": "COGARCH-3500",
+  "epoch": "E_plasticity",
+  "adr": "docs/project-files/15-cognitive/COGARCH-3516-plastic-overlay-ontology-tint-adr.md",
+  "generated_at": "2026-08-08T16:28:29Z",
+  "claim": "COGARCH-3516 implemented locally (tint splice + honesty fields). Live private-plane still on pre-3516 binary: plasticity fail-closed applied=false reason=plasticity_disabled, Cal pass on ee35f1f\u2026, mcp_tools_new=0, tool inventory 16 unchanged, 3508\u20133515 non-regress. tint_applied fields require plane redeploy for live enablement proof.",
+  "catalog": {
+    "COGARCH-3515": "implemented",
+    "COGARCH-3516": "implemented"
+  },
+  "expected_maturity_content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+  "kpis": {
+    "ok": true,
+    "within_clip_c": true,
+    "max_abs_delta": 0.05249999999999999,
+    "clip_eps": 0.25,
+    "samples_used": 12,
+    "score_delta_abs": 0.104714902966178,
+    "lipschitz_ok": true,
+    "flat_dim": 40,
+    "complexity": "O(d)",
+    "clinic_lift": "honesty_only_sparse_or_nonneg"
+  },
+  "tint_gate_matrix": [
+    {
+      "load": 0,
+      "plasticity": 1,
+      "cal": true,
+      "overlay": true,
+      "tint_applied": false,
+      "reason": "load0_pin"
+    },
+    {
+      "load": 1,
+      "plasticity": 0,
+      "cal": true,
+      "overlay": true,
+      "tint_applied": false,
+      "reason": "plasticity_disabled"
+    },
+    {
+      "load": 1,
+      "plasticity": 1,
+      "cal": false,
+      "overlay": true,
+      "tint_applied": false,
+      "reason": "cal_gate_failed"
+    },
+    {
+      "load": 1,
+      "plasticity": 1,
+      "cal": true,
+      "overlay": false,
+      "tint_applied": false,
+      "reason": "no_overlay"
+    },
+    {
+      "load": 1,
+      "plasticity": 1,
+      "cal": true,
+      "overlay": true,
+      "tint_applied": true,
+      "reason": "tint_active"
+    }
+  ],
+  "markers": {
+    "adr_present": true,
+    "tint_ticket_in_rs": true,
+    "begin_tint_scope_present": true,
+    "tint_applied_field": true,
+    "ontology_tint_install": true,
+    "weights_prefer_tint": true,
+    "world_begin_tint": true,
+    "mcp_3516_schema": true,
+    "no_new_mcp_mode_tint": true,
+    "edge_test_3516": true,
+    "ci_3516_note_github": true,
+    "ci_3516_note_circle": true,
+    "ci_load0_pin_github": true,
+    "ci_plasticity_fail_closed_github": true,
+    "maturity_hash_pin": true,
+    "ticket_in_catalog": true,
+    "parent_3515_still_present": true,
+    "mcp_tools_new": 0,
+    "edge_byte_stable": true
+  },
+  "ci_hygiene": {
+    "load0_pin": "SYMBOTREE_SIGMA_WEIGHTS_LOAD=0",
+    "plasticity_pin": "SYMBOTREE_PLASTICITY unset/0 fail-closed default",
+    "tint_under_ci_pins": 0,
+    "github_pinned": true,
+    "circleci_pinned": true
+  },
+  "edge_byte_stable": true,
+  "l5_auto_merge": false,
+  "mcp_tools_new": 0,
+  "env_snapshot": {
+    "SYMBOTREE_PLASTICITY": null,
+    "SYMBOTREE_SIGMA_WEIGHTS_LOAD": "0"
+  },
+  "falsification": [
+    "silent_drift_under_LOAD0",
+    "cal_bypass_tint",
+    "edge_mutator",
+    "weight_explosion_outside_C",
+    "new_mcp_tool",
+    "new_pack_context_mode_for_tint",
+    "ci_default_plasticity_enablement",
+    "auto_merge",
+    "3515_plasticity_regress"
+  ],
+  "live_mcp": {
+    "present": true,
+    "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "plasticity": {
+      "ticket": "COGARCH-3515",
+      "epoch": "E_plasticity",
+      "applied": false,
+      "reason": "plasticity_disabled",
+      "plasticity_enabled": false,
+      "maturity_fs_mutated": false,
+      "edge_mutator": false,
+      "mcp_tools_new": 0,
+      "cal_gate": {
+        "passed": true,
+        "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+        "expected_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
+      },
+      "tint_applied": false,
+      "tint_reason": "plasticity_disabled",
+      "tint_ticket": "COGARCH-3516",
+      "live_plane_note": "pre_redeploy_private_plane_3516_code_local_only; fail-closed 3515 envelope observed"
+    },
+    "tint_applied": false,
+    "tint_reason": "plasticity_disabled",
+    "applied": false,
+    "reason": "plasticity_disabled",
+    "maturity_fs_mutated": false,
+    "mcp_tools_new": 0,
+    "e_infinity_present": true,
+    "sticky_present": true,
+    "quotient_present": true,
+    "H_S": "4437ca54b40279ac21676a5445516a8972d228db6bf33dbc96c9df3e482094f4",
+    "bytes_source": "plane_checkout",
+    "fs_identity": "session",
+    "context_loss": false,
+    "clamped": false,
+    "post_redeploy": false,
+    "pre_redeploy_fail_closed": true,
+    "tool_inventory_count": 16,
+    "pack_context_modes_unchanged": true,
+    "hub_scores": [
+      0.96,
+      0.96
+    ],
+    "LAND_tokens": 914,
+    "cum_hub_cov": 0.15384615384615385
+  },
+  "residuals": {
+    "COGARCH-3517": "durable plastic artifact promote",
+    "E4": "multi-host plastic sync / CLOUD-1607 FS stitch"
+  },
+  "qa_matrix": {
+    "unit_gate_load0_plast1": "pass",
+    "unit_gate_load1_plast0": "pass",
+    "unit_cal_fail_or_no_overlay": "pass",
+    "unit_armed_overlay_tint_clip": "pass",
+    "integration_land_load0_tint_false": "pass",
+    "live_default_pin_fail_closed": "pass_pre_redeploy_3515_envelope",
+    "live_tint_fields_post_redeploy": "pending_plane_redeploy",
+    "maturity_hash_stable": "pass",
+    "edge_byte_stable": "pass",
+    "mcp_tools_new": 0
+  },
+  "stress_test": {
+    "breaks": "sparse credits \u2192 near no-op tint; Cal starvation; \u03bb over-pull",
+    "scales_badly": "multi-host overlays without E4 bit-identity",
+    "dumb_wins": "frozen calibrated weights / 3515 honesty-only beat tint on short deterministic eval fixtures"
+  },
+  "out_of_scope": [
+    "COGARCH_3517_durable_plastic_artifact",
+    "CLOUD_1607_full_E4_FS_stitch",
+    "L5_auto_merge",
+    "STREAM_302_rewrite",
+    "second_mcp_tool",
+    "public_edge_mutators",
+    "ci_default_PLASTICITY_1"
+  ],
+  "local_ci": {
+    "fmt": true,
+    "clippy_d_warnings": true,
+    "cargo_test_workspace_load0": true,
+    "ruff": true,
+    "pytest_not_integration": "514 passed, 18 deselected",
+    "maturity_sha256": "4e7891be8fce8c09aa3563269d6e7bb15f4b65a81ba1d9531852b3012bcceae3",
+    "maturity_content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
+  }
+}

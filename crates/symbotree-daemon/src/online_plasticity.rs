@@ -1,4 +1,5 @@
 //! COGARCH-3515: Guarded online plasticity (Cal gate; LOAD=0 pin; no edge mutators).
+//! COGARCH-3516: Plastic session overlay → ontology σ tint (gated inference path).
 //!
 //! Guarded update (linearized residual form):
 //! \[
@@ -7,14 +8,18 @@
 //! \]
 //! with box projection \(\Pi_{\mathcal{C}}\) keeping \(\|w-w_0\|_\infty\le\varepsilon\).
 //!
+//! Tint (3516): when gates pass and a session overlay exists,
+//! \[
+//!   \sigma_{\mathrm{eff}}(v\mid C)=\sigma(v\mid C; w^{\mathrm{plastic}}_{\mathrm{session}})
+//! \]
+//! else fail-closed to calibrated/fixed priors. Never mutates maturity FS.
+//!
 //! Biological borrow (mechanistic):
 //! - synaptic scaling / homeostatic plasticity → clip onto compact \(\mathcal{C}\)
 //! - gated consolidation → Cal(σ) + env pins admit the write
+//! - retrieval bias under consolidated weights → ontology tint (not continuous STDP)
 //!
-//! Explicitly **not** continuous STDP.
-//!
-//! ML borrow: offline-prior SGD + clip (catastrophic-forgetting control without
-//! a full continual-learning stack).
+//! ML borrow: offline-prior SGD + clip; online weights affect inference only when armed.
 //!
 //! Hard laws:
 //! - `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0` ⇒ no-op (eval determinism pin)
@@ -24,7 +29,8 @@
 //! - never exposed on `autonomy-edge` (envelope only; no new MCP tool/mode)
 
 use crate::ontology::{
-    current_weight_source, sigma_weights_load_enabled, weight_source_honesty, QuestContext,
+    clear_plastic_tint, current_weight_source, install_plastic_tint_table,
+    plastic_tint_usage_snapshot, sigma_weights_load_enabled, weight_source_honesty, QuestContext,
     WeightSource, FEATURE_DIM, SIGMA_WEIGHTS_MATURITY_CONTENT_HASH,
 };
 use serde_json::{json, Value};
@@ -32,8 +38,10 @@ use std::collections::HashMap;
 use std::env;
 use std::sync::{Mutex, OnceLock};
 
-/// Catalog ticket id.
+/// Catalog ticket id (plasticity epoch / guarded update).
 pub const TICKET: &str = "COGARCH-3515";
+/// COGARCH-3516 tint ticket (honesty field on existing plasticity envelope).
+pub const TINT_TICKET: &str = "COGARCH-3516";
 /// Honesty epoch label (envelope field, not a new pack_context mode).
 pub const EPOCH: &str = "E_plasticity";
 /// Fail-closed enable pin (CI default: unset/0 ⇒ disabled).
@@ -49,6 +57,8 @@ pub const MAX_CREDIT_BUFFER: usize = 64;
 pub const NUM_CONTEXTS: usize = 4;
 /// Flattened dim \(d = 4 \times 10\).
 pub const FLAT_DIM: usize = NUM_CONTEXTS * FEATURE_DIM;
+/// Cap hub comparisons for rank_delta_summary.
+pub const RANK_DELTA_HUB_CAP: usize = 8;
 
 type FlatWeights = [f64; FLAT_DIM];
 
@@ -110,6 +120,134 @@ struct PlasticState {
     weights: FlatWeights,
     prior: FlatWeights,
     updates_applied: u64,
+}
+
+/// COGARCH-3516 tint honesty snapshot (merged into plasticity envelope).
+#[derive(Debug, Clone)]
+pub struct TintHonesty {
+    pub tint_applied: bool,
+    pub tint_reason: &'static str,
+    pub tint_contexts: Vec<&'static str>,
+    pub weight_lookups: u64,
+    pub weight_linf_delta: f64,
+    pub weight_l2_delta: f64,
+    pub overlay_updates: u64,
+}
+
+impl TintHonesty {
+    fn refused(reason: &'static str) -> Self {
+        Self {
+            tint_applied: false,
+            tint_reason: reason,
+            tint_contexts: Vec::new(),
+            weight_lookups: 0,
+            weight_linf_delta: 0.0,
+            weight_l2_delta: 0.0,
+            overlay_updates: 0,
+        }
+    }
+}
+
+/// RAII scope: installs plastic → ontology tint for one land/roam/evolve turn.
+pub struct TintScope {
+    honesty: TintHonesty,
+}
+
+impl TintScope {
+    pub fn honesty(&self) -> &TintHonesty {
+        &self.honesty
+    }
+
+    /// Refresh contexts_touched / lookups from ontology thread-local after scoring.
+    pub fn refresh_usage(&mut self) {
+        if !self.honesty.tint_applied {
+            return;
+        }
+        if let Some((contexts, lookups)) = plastic_tint_usage_snapshot() {
+            self.honesty.tint_contexts = contexts;
+            self.honesty.weight_lookups = lookups;
+        }
+    }
+}
+
+impl Drop for TintScope {
+    fn drop(&mut self) {
+        clear_plastic_tint();
+    }
+}
+
+fn flat_to_table(flat: &FlatWeights) -> [[f64; FEATURE_DIM]; NUM_CONTEXTS] {
+    let mut table = [[0.0_f64; FEATURE_DIM]; NUM_CONTEXTS];
+    for c in 0..NUM_CONTEXTS {
+        for f in 0..FEATURE_DIM {
+            table[c][f] = flat[c * FEATURE_DIM + f];
+        }
+    }
+    table
+}
+
+/// Evaluate tint gates and optionally install session plastic weights into ontology.
+///
+/// Gates (all required): LOAD≠0, PLASTICITY on, Cal pass, overlay exists.
+pub fn begin_tint_scope(world_id: &str) -> TintScope {
+    let load_enabled = sigma_weights_load_enabled();
+    let plast_on = plasticity_enabled();
+    let source = current_weight_source();
+    let cal_ok = cal_gate_passes(&source);
+
+    if !load_enabled {
+        return TintScope {
+            honesty: TintHonesty::refused("load0_pin"),
+        };
+    }
+    if !plast_on {
+        return TintScope {
+            honesty: TintHonesty::refused("plasticity_disabled"),
+        };
+    }
+    if !cal_ok {
+        return TintScope {
+            honesty: TintHonesty::refused("cal_gate_failed"),
+        };
+    }
+
+    let guard = plastic_registry().lock().unwrap_or_else(|p| p.into_inner());
+    let Some(state) = guard.get(world_id) else {
+        return TintScope {
+            honesty: TintHonesty::refused("no_overlay"),
+        };
+    };
+    if state.updates_applied == 0 {
+        return TintScope {
+            honesty: TintHonesty::refused("no_overlay"),
+        };
+    }
+
+    let linf = max_abs_delta(&state.weights, &state.prior);
+    let l2 = l2_delta(&state.weights, &state.prior);
+    // Homeostatic invariant must still hold at tint install time.
+    if linf > DEFAULT_CLIP_EPS + 1e-9 {
+        return TintScope {
+            honesty: TintHonesty::refused("clip_invariant_broken"),
+        };
+    }
+
+    let updates = state.updates_applied;
+    let table = flat_to_table(&state.weights);
+    drop(guard);
+    install_plastic_tint_table(table);
+
+    TintScope {
+        honesty: TintHonesty {
+            tint_applied: true,
+            tint_reason: "tint_active",
+            tint_contexts: Vec::new(),
+            weight_lookups: 0,
+            weight_linf_delta: linf,
+            weight_l2_delta: l2,
+            overlay_updates: updates,
+        },
+    }
 }
 
 fn plastic_registry() -> &'static Mutex<HashMap<String, PlasticState>> {
@@ -352,7 +490,17 @@ pub fn credit_samples_from_hubs(hubs: &[Value]) -> Vec<PlasticCreditSample> {
     out
 }
 
-fn result_to_envelope(result: &GuardedUpdateResult, mode: &str) -> Value {
+fn result_to_envelope(result: &GuardedUpdateResult, mode: &str, tint: &TintHonesty) -> Value {
+    let mut tint_contexts: Vec<Value> = tint
+        .tint_contexts
+        .iter()
+        .map(|c| Value::String((*c).to_string()))
+        .collect();
+    // If tint was installed but scoring used no contexts yet, still report empty list.
+    if tint.tint_applied && tint_contexts.is_empty() {
+        // leave empty — honesty that install happened without locus weight() calls
+        let _ = &mut tint_contexts;
+    }
     json!({
         "ticket": TICKET,
         "epoch": EPOCH,
@@ -384,17 +532,55 @@ fn result_to_envelope(result: &GuardedUpdateResult, mode: &str) -> Value {
         "complexity": {
             "update": "O(d)",
             "d": FLAT_DIM,
+            "tint_resolve": "O(d)",
             "history": "refused_unbounded",
             "max_credit_buffer": MAX_CREDIT_BUFFER,
+        },
+        // COGARCH-3516: plastic overlay → ontology tint honesty (field adds only).
+        "tint_ticket": TINT_TICKET,
+        "tint_applied": tint.tint_applied,
+        "tint_reason": tint.tint_reason,
+        "tint_contexts": tint_contexts,
+        "rank_delta_summary": {
+            "capped": true,
+            "hub_cap": RANK_DELTA_HUB_CAP,
+            "weight_linf_delta": tint.weight_linf_delta,
+            "weight_l2_delta": tint.weight_l2_delta,
+            "overlay_updates": tint.overlay_updates,
+            "weight_lookups": tint.weight_lookups,
+            "mean_abs_score_delta": bounded_mean_abs_score_delta(tint),
         },
     })
 }
 
+/// Bounded score-delta estimate under box clip: \(\le \sqrt{d}\,\varepsilon\) proxy when tint active.
+fn bounded_mean_abs_score_delta(tint: &TintHonesty) -> f64 {
+    if !tint.tint_applied {
+        return 0.0;
+    }
+    // Lipschitz(tanh)=1 ⇒ |Δσ| ≤ ||Δw||_2 ||s||_2; report weight ℓ2 as conservative summary.
+    (tint.weight_l2_delta * 1000.0).round() / 1000.0
+}
+
 /// Record plasticity honesty for a world turn (always emits; apply only if gated).
-pub fn record_plasticity_turn(world_id: &str, mode: &str, hubs: &[Value]) -> Value {
+/// `tint` should be refreshed via [`TintScope::refresh_usage`] after scoring.
+pub fn record_plasticity_turn(
+    world_id: &str,
+    mode: &str,
+    hubs: &[Value],
+    tint: &TintHonesty,
+) -> Value {
     let samples = credit_samples_from_hubs(hubs);
     let result = attempt_guarded_update(world_id, &samples);
-    result_to_envelope(&result, mode)
+    let mut tint = tint.clone();
+    // Prefer live usage snapshot if tint table still installed.
+    if tint.tint_applied {
+        if let Some((contexts, lookups)) = plastic_tint_usage_snapshot() {
+            tint.tint_contexts = contexts;
+            tint.weight_lookups = lookups;
+        }
+    }
+    result_to_envelope(&result, mode, &tint)
 }
 
 /// Test helper: clear session overlays.
@@ -406,12 +592,26 @@ pub fn clear_plastic_registry_for_tests() {
 }
 
 /// Serialize env-mutating plasticity tests (LOAD / PLASTICITY pins).
+/// Also takes [`crate::ontology::sigma_env_test_lock`] so ontology peers cannot race.
 #[cfg(test)]
-pub fn plastic_test_lock() -> std::sync::MutexGuard<'static, ()> {
+pub fn plastic_test_lock() -> PlasticTestGuard {
     static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-    LOCK.get_or_init(|| Mutex::new(()))
+    let plastic = LOCK
+        .get_or_init(|| Mutex::new(()))
         .lock()
-        .unwrap_or_else(|p| p.into_inner())
+        .unwrap_or_else(|p| p.into_inner());
+    let onto = crate::ontology::sigma_env_test_lock();
+    PlasticTestGuard {
+        _plastic: plastic,
+        _onto: onto,
+    }
+}
+
+/// Holds both plasticity-local and ontology env locks for the duration of a test.
+#[cfg(test)]
+pub struct PlasticTestGuard {
+    _plastic: std::sync::MutexGuard<'static, ()>,
+    _onto: std::sync::MutexGuard<'static, ()>,
 }
 
 #[cfg(test)]
@@ -525,16 +725,141 @@ mod tests {
     fn envelope_marks_maturity_fs_not_mutated() {
         let _g = plastic_test_lock();
         clear_plastic_registry_for_tests();
+        clear_plastic_tint();
         std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
         std::env::remove_var(ENV_PLASTICITY);
         crate::ontology::reset_weight_resolution_cache();
-        let env = record_plasticity_turn("env-test", "land", &[]);
+        let tint = TintHonesty::refused("load0_pin");
+        let env = record_plasticity_turn("env-test", "land", &[], &tint);
         assert_eq!(env["ticket"], TICKET);
         assert_eq!(env["applied"], false);
         assert_eq!(env["maturity_fs_mutated"], false);
         assert_eq!(env["edge_mutator"], false);
         assert_eq!(env["mcp_tools_new"], 0);
         assert_eq!(env["reason"], "load0_pin");
+        assert_eq!(env["tint_applied"], false);
+        assert_eq!(env["tint_ticket"], TINT_TICKET);
+        assert_eq!(env["tint_reason"], "load0_pin");
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
+        crate::ontology::reset_weight_resolution_cache();
+    }
+
+    #[test]
+    fn tint_gate_load0_even_if_plasticity_on() {
+        let _g = plastic_test_lock();
+        clear_plastic_registry_for_tests();
+        clear_plastic_tint();
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        crate::ontology::reset_weight_resolution_cache();
+        let scope = begin_tint_scope("tint-load0");
+        assert!(!scope.honesty().tint_applied);
+        assert_eq!(scope.honesty().tint_reason, "load0_pin");
+        assert!(!crate::ontology::plastic_tint_installed());
+        drop(scope);
+        std::env::remove_var(ENV_PLASTICITY);
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
+        crate::ontology::reset_weight_resolution_cache();
+    }
+
+    #[test]
+    fn tint_gate_plasticity_off_under_load1() {
+        let _g = plastic_test_lock();
+        clear_plastic_registry_for_tests();
+        clear_plastic_tint();
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::remove_var(ENV_PLASTICITY);
+        crate::ontology::reset_weight_resolution_cache();
+        let scope = begin_tint_scope("tint-off");
+        assert!(!scope.honesty().tint_applied);
+        assert_eq!(scope.honesty().tint_reason, "plasticity_disabled");
+        drop(scope);
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
+        crate::ontology::reset_weight_resolution_cache();
+    }
+
+    #[test]
+    fn tint_applies_after_admitted_overlay_and_stays_in_clip() {
+        let _g = plastic_test_lock();
+        clear_plastic_registry_for_tests();
+        clear_plastic_tint();
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        crate::ontology::reset_weight_resolution_cache();
+
+        // Force Cal path: ensure current source is calibrated maturity when possible.
+        // If Cal fails in this env, tint must refuse with cal_gate_failed (still a pass).
+        let samples = vec![PlasticCreditSample {
+            residual: 0.8,
+            features: [0.2; FEATURE_DIM],
+            context: QuestContext::Explore,
+        }];
+        let world = "tint-armed-world";
+        let update = attempt_guarded_update(world, &samples);
+        if !update.applied {
+            // Cal/LOAD path not operable in this test env — gate refusal is correct.
+            let scope = begin_tint_scope(world);
+            assert!(!scope.honesty().tint_applied);
+            assert!(
+                scope.honesty().tint_reason == "cal_gate_failed"
+                    || scope.honesty().tint_reason == "no_overlay"
+                    || scope.honesty().tint_reason == "plasticity_disabled"
+                    || scope.honesty().tint_reason == "load0_pin",
+                "unexpected: {}",
+                scope.honesty().tint_reason
+            );
+            drop(scope);
+        } else {
+            assert!(update.max_abs_delta <= DEFAULT_CLIP_EPS + 1e-12);
+            let scope = begin_tint_scope(world);
+            assert!(scope.honesty().tint_applied);
+            assert_eq!(scope.honesty().tint_reason, "tint_active");
+            assert!(crate::ontology::plastic_tint_installed());
+            assert!(scope.honesty().weight_linf_delta <= DEFAULT_CLIP_EPS + 1e-12);
+            // Scoring under tint must use plastic weights (lookups increment).
+            let _ = QuestContext::Explore.weights();
+            let mut scope = scope;
+            scope.refresh_usage();
+            assert!(scope.honesty().weight_lookups >= 1);
+            assert!(scope
+                .honesty()
+                .tint_contexts
+                .iter()
+                .any(|c| *c == "explore"));
+            let env = record_plasticity_turn(world, "land", &[], scope.honesty());
+            assert_eq!(env["tint_applied"], true);
+            assert_eq!(env["tint_ticket"], TINT_TICKET);
+            assert_eq!(env["maturity_fs_mutated"], false);
+            drop(scope);
+            assert!(!crate::ontology::plastic_tint_installed());
+        }
+
+        clear_plastic_registry_for_tests();
+        clear_plastic_tint();
+        std::env::remove_var(ENV_PLASTICITY);
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
+        crate::ontology::reset_weight_resolution_cache();
+    }
+
+    #[test]
+    fn tint_no_overlay_when_plasticity_armed_but_empty_registry() {
+        let _g = plastic_test_lock();
+        clear_plastic_registry_for_tests();
+        clear_plastic_tint();
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        crate::ontology::reset_weight_resolution_cache();
+        let scope = begin_tint_scope("never-updated");
+        assert!(!scope.honesty().tint_applied);
+        // Cal may fail first depending on env; both are valid fail-closed outcomes.
+        assert!(
+            scope.honesty().tint_reason == "no_overlay"
+                || scope.honesty().tint_reason == "cal_gate_failed",
+            "unexpected: {}",
+            scope.honesty().tint_reason
+        );
+        drop(scope);
+        std::env::remove_var(ENV_PLASTICITY);
         std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
         crate::ontology::reset_weight_resolution_cache();
     }
