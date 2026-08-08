@@ -368,11 +368,13 @@ Symbotree may be called a **living-brain-equivalent architecture** only when **a
 
 Without opening E2–E∞ silently:
 
-1. **Complete Phase 5** — instrument \(L_t\), fatigue policy, overload soak harness + evidence JSON.
-2. **Mature E1 promote** — non-fixture Cal gate green; keep load default-off until ops ask.
-3. **Wire Proof-of-Arrival checklist** as a single evidence aggregator referencing existing WORLD/CTXPACK JSON (no second MCP tool).
+1. ~~**Complete Phase 5**~~ — done (COGARCH-3501; soak `pass: true`, `clamped_rate=0`).
+2. ~~**Mature E1 promote**~~ — evidence green (WORLD-3406: `gate_pass: true`, `promote_ready: true`, `fixture_heavy: false`); **`load_enabled_default` stays false / ops opt-in**.
+3. ~~**Wire Proof-of-Arrival checklist**~~ — done as cite-and-verify aggregator **COGARCH-3502** (`docs/project-files/15-cognitive/COGARCH-3502-proof-of-arrival.json` + ADR). Reads existing WORLD/CTXPACK/COGARCH JSON only; no second MCP tool; does not re-run soaks in CI.
 
-Hard dependency: Phase 5 soak **before** advertising homeostasis; E1 promote **before** E5 clinic ask.
+**Still closed:** E5 attending clinic; runtime σ-weight load default-on; E2–E∞. If PoA reports `arrival: false`, prefer the smallest follow-on that closes a **B** or **D** KPI hole (Phase 4 deepen) as a *separate* ticket — do not auto-open E5.
+
+Hard dependency: Phase 5 soak **before** advertising homeostasis; E1 promote **before** E5 clinic ask; PoA aggregator **before** branding “living brain arrival.”
 
 ---
 
