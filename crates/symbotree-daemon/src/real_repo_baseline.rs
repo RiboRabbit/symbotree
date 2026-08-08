@@ -943,8 +943,8 @@ mod tests {
         assert!(r.travel_mandatory);
         assert_eq!(r.clamped_count, 0);
         assert_eq!(r.context_loss_count, 0);
-        let direct = world_repo_fit_ratchet(25_438, 8_000, 0, 0);
+        let direct = world_repo_fit_ratchet(33_017, 8_000, 0, 0);
         assert!(direct.travel_mandatory);
-        assert!((direct.repo_fit_ratio - repo_fit_ratio(25_438, 8_000)).abs() < 1e-12);
+        assert!((direct.repo_fit_ratio - repo_fit_ratio(33_017, 8_000)).abs() < 1e-12);
     }
 }
