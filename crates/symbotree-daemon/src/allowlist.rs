@@ -496,4 +496,18 @@ mod tests {
         assert!(!AUTONOMY_EDGE_TOOLS.contains(&"tint"));
         assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
     }
+
+    #[test]
+    fn cogarch_3517_keeps_pack_context_off_autonomy_edge() {
+        // Durable plastic artifact is a plasticity envelope field add — not a new edge tool/mode.
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("online_plasticity"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("durable_plastic"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("plastic_artifact"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"online_plasticity"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"plasticity"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"durable_plastic"));
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+    }
 }
