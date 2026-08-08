@@ -29,11 +29,11 @@
 //! Single-host PoC when E4 FS stitch is absent. Not plasticity SGD (3515).
 
 use crate::e3_crdt::{LocusPayload, LwwClock, MergeRefuse, SessionFragment};
-use crate::e_infinity_cov::{record_soak_turn, SoakTurnInput};
 use crate::e6_sticky::{
     hub_reuse_fraction, local_host_id, parse_sticky_sources, pin_sticky_atlas, sticky_attach,
     StickyHub, StickyRefuse, BLAST_RADIUS_KIND, STICKY_REUSE_FLOOR,
 };
+use crate::e_infinity_cov::{record_soak_turn, SoakTurnInput};
 use crate::homeostasis::{attach_homeostasis, HomeostasisState};
 use crate::ontology::{
     attach_locus_ontology, continent_mean_sigma, is_masked_signal, score_locus, sigma_bias,
@@ -1348,7 +1348,10 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
         if let Some(cov_obj) = payload.get_mut("coverage").and_then(|v| v.as_object_mut()) {
             cov_obj.insert(
                 "cum_hub_cov".into(),
-                json!(einf.get("cum_hub_cov").and_then(|v| v.as_f64()).unwrap_or(0.0)),
+                json!(einf
+                    .get("cum_hub_cov")
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(0.0)),
             );
         }
         payload["e_infinity"] = einf;
@@ -4715,7 +4718,10 @@ mod tests {
         );
         assert_eq!(einf["budget_ok"], true);
         assert_eq!(einf["clamped"], false);
-        assert!(einf["trajectory"].as_array().map(|t| !t.is_empty()).unwrap_or(false));
+        assert!(einf["trajectory"]
+            .as_array()
+            .map(|t| !t.is_empty())
+            .unwrap_or(false));
         assert_eq!(einf["complexity"]["full_corpus_rescan"], "refused");
         // Coverage honesty exposes cum_hub_cov alongside continent / hub_stream.
         assert!(reply["coverage"]["cum_hub_cov"].as_f64().is_some());

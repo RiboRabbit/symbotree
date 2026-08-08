@@ -99,9 +99,7 @@ impl SoakState {
     }
 
     pub fn monotonic_nondecreasing(&self) -> bool {
-        self.trajectory
-            .windows(2)
-            .all(|w| w[1] + 1e-12 >= w[0])
+        self.trajectory.windows(2).all(|w| w[1] + 1e-12 >= w[0])
     }
 
     pub fn budget_ok(&self) -> bool {
@@ -174,11 +172,10 @@ pub fn apply_soak_turn(state: &mut SoakState, input: &SoakTurnInput<'_>) -> f64 
 
 /// Record one soak turn for `world_id` and return the honesty envelope.
 pub fn record_soak_turn(input: SoakTurnInput<'_>) -> Value {
-    let mut guard = soak_registry()
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
-    let state = guard.entry(input.world_id.to_string()).or_insert_with(|| {
-        SoakState {
+    let mut guard = soak_registry().lock().unwrap_or_else(|p| p.into_inner());
+    let state = guard
+        .entry(input.world_id.to_string())
+        .or_insert_with(|| SoakState {
             world_id: input.world_id.to_string(),
             corpus: BTreeSet::new(),
             seen: BTreeSet::new(),
@@ -192,8 +189,7 @@ pub fn record_soak_turn(input: SoakTurnInput<'_>) -> Value {
             last_instant: 0.0,
             last_continent: 0.0,
             last_homeostasis: 0.0,
-        }
-    });
+        });
     let _cov = apply_soak_turn(state, &input);
     envelope_from_state(state, input.mode)
 }
@@ -443,9 +439,7 @@ mod tests {
         let huge: Vec<String> = (0..(MAX_CORPUS_HUBS + 50))
             .map(|i| format!("h{i}"))
             .collect();
-        let retained: Vec<String> = (0..(MAX_SOAK_LOCI + 20))
-            .map(|i| format!("h{i}"))
-            .collect();
+        let retained: Vec<String> = (0..(MAX_SOAK_LOCI + 20)).map(|i| format!("h{i}")).collect();
         let input = SoakTurnInput {
             world_id: "cap",
             mode: "land",
