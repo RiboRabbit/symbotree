@@ -32,7 +32,7 @@
     "world_3305_kpi": "docs/project-files/14-world/WORLD-3305-kpi-evidence.json"
   },
   "soak": {
-    "baseline_p95_latency_ms": 1852.094563,
+    "baseline_p95_latency_ms": 1968.0628060000001,
     "clamped_rate": 0.0,
     "clamped_rate_max": 0.01,
     "coverage_monotone_vs_load": true,
@@ -43,7 +43,7 @@
     "mean_coverage": 0.0015904698425114865,
     "min_coverage": 0.00040666937779585197,
     "offered_load_over_B": 1.501500000000001,
-    "p95_latency_ms": 1808.65565,
+    "p95_latency_ms": 1912.639964,
     "p95_over_baseline_max": 1.2,
     "panic_count": 0,
     "pass": true,

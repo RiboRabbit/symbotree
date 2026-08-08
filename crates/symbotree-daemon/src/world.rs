@@ -2250,14 +2250,9 @@ pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformErr
     {
         state.active_context = ctx;
         let base_threshold = req.threshold.unwrap_or(90.0).clamp(0.0, 100.0);
-        state.homeostasis.on_turn(
-            offered,
-            retained,
-            reply_cap,
-            evicted,
-            base_threshold,
-            false,
-        );
+        state
+            .homeostasis
+            .on_turn(offered, retained, reply_cap, evicted, base_threshold, false);
         attach_homeostasis(&mut payload, &state.homeostasis);
     }
     Ok(payload)
@@ -3549,7 +3544,10 @@ mod tests {
         let world_id = format!("cogarch-3501-soak-{}", std::process::id());
         let land = pack_context(land_request(&world_id, &cache)).expect("land");
         assert_eq!(land["clamped"], false);
-        assert!(land.get("homeostasis").is_some(), "land must stamp homeostasis");
+        assert!(
+            land.get("homeostasis").is_some(),
+            "land must stamp homeostasis"
+        );
 
         let focus: Vec<String> = land["hubs"]
             .as_array()
@@ -3557,7 +3555,11 @@ mod tests {
             .flatten()
             .filter_map(|h| h["path"].as_str().map(str::to_string))
             .collect();
-        assert!(focus.len() >= 4, "need multi-focus for soak, got {}", focus.len());
+        assert!(
+            focus.len() >= 4,
+            "need multi-focus for soak, got {}",
+            focus.len()
+        );
 
         // Tight body budget → offered/reply_cap ≥ 1.5 while pack work stays bounded.
         // Land floor is 3600; roam may use a lower B to induce overload.
@@ -3596,8 +3598,8 @@ mod tests {
             assert_eq!(reply["clamped"], false);
         }
         baseline_ms.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        let baseline_p95 = baseline_ms[((baseline_ms.len() as f64 * 0.95).ceil() as usize - 1)
-            .min(baseline_ms.len() - 1)];
+        let baseline_p95 = baseline_ms
+            [((baseline_ms.len() as f64 * 0.95).ceil() as usize - 1).min(baseline_ms.len() - 1)];
 
         for turn in 0..t_turns {
             let mut req = land_request(&world_id, &cache);
@@ -3717,8 +3719,11 @@ mod tests {
         });
         let out = workspace_root()
             .join("docs/project-files/15-cognitive/COGARCH-3501-overload-soak-evidence.json");
-        fs::write(&out, serde_json::to_string_pretty(&evidence).unwrap() + "\n")
-            .expect("write soak evidence");
+        fs::write(
+            &out,
+            serde_json::to_string_pretty(&evidence).unwrap() + "\n",
+        )
+        .expect("write soak evidence");
         eprintln!(
             "COGARCH-3501 soak pass: mean_L={mean_load:.3} clamped_rate={clamped_rate} cov={mean_cov:.3} fatigue={last_fatigue} → {}",
             out.display()

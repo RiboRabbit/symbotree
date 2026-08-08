@@ -153,7 +153,9 @@ impl HomeostasisState {
         self.evicted_count = evicted_count;
         self.bank_rehydrate = bank_rehydrate;
         self.l_t = offered_tokens as f64 / b;
-        self.l_bar = if self.l_bar == 0.0 && self.overload_streak_k == 0 && self.fatigue == FatigueLevel::Normal
+        self.l_bar = if self.l_bar == 0.0
+            && self.overload_streak_k == 0
+            && self.fatigue == FatigueLevel::Normal
         {
             self.l_t
         } else {
@@ -225,7 +227,8 @@ impl HomeostasisState {
             self.threshold_effective = (before + DELTA_THETA).min(99.0);
             self.threshold_delta = self.threshold_effective - before;
             if let Some(cap) = self.hub_cap_effective {
-                self.hub_cap_effective = Some(((cap as f64) * HUB_SHRINK).floor().max(1.0) as usize);
+                self.hub_cap_effective =
+                    Some(((cap as f64) * HUB_SHRINK).floor().max(1.0) as usize);
             }
         }
     }
