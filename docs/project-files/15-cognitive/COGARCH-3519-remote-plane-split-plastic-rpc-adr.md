@@ -1,7 +1,7 @@
 # COGARCH-3519 | Remote plane_split plastic RPC / E4 bit-identity (same-tenant; hash-audited)
 
 **Type:** Architecture Decision Record (ADR)  
-**Status:** Accepted — implementing  
+**Status:** Accepted — implemented (PoC; live two-host CLOUD-1609 stitch residual)  
 **Location:** `15-cognitive/`  
 **Depends on:** COGARCH-3518 shared_fs/LWW PoC; CLOUD-1607 `fs_identity`; CLOUD-1609 session FS-RPC allowlist (`.symbotree/**`); COGARCH-3517 durable plastic; COGARCH-3508 calibrated maturity `ee35f1f…`; 3509–3516 honesty non-regress  
 **Invariants preserved:** C1–C8; one `pack_context` tool; `pack_context` off `autonomy-edge`; eviction ≻ clamp; no L5 auto-merge; clinic stays `sandbox_human_merge` / `main_untouched`; no STREAM-302 rewrite; ADR D7 eval pin via `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`; CI `policy=fast`; **fail-closed plasticity default**; **3507 cross-tenant refuse**; **3515–3518 honesty non-regress**; **zero silent maturity FS mutation**  
