@@ -61,9 +61,9 @@ def test_default_ingest_excludes_maturity_keeps_phase29_mass():
     assert "WORLD-3406 maturity" not in corpus
 
 
-def test_pipeline_dry_retrain_and_fail_closed_honesty():
+def test_pipeline_dry_retrain_and_fail_closed_honesty(tmp_path: Path):
     root = _root()
-    result = run_maturity_pipeline(root, write_evidence=True)
+    result = run_maturity_pipeline(root, evidence_dir=tmp_path)
     assert result["ok"] is True
     gate = result["gate"]
     assert gate["load_enabled_default"] is False
@@ -77,14 +77,14 @@ def test_pipeline_dry_retrain_and_fail_closed_honesty():
     assert gate["catalog"]["E5"] == "closed"
     assert "E5_attending_clinic" in gate["out_of_scope"]
 
-    # Retrain authorized → training report + maturity artifact exist.
+    # Retrain authorized → training report (temp) + maturity artifact exist.
     assert result["retrain"]["retrain_authorized"] is True
     assert result["training"] is not None
     new_hash = result["training"]["content_hash"]
     assert new_hash
     assert new_hash != HASH_3403
     assert HASH_3403 == LOAD_HASH
-    assert (root / TRAINING_REPORT_REL).is_file()
+    assert (tmp_path / TRAINING_REPORT_REL.name).is_file()
     assert (root / ARTIFACT_REL).is_file()
     # Frozen 3403 report must remain Phase 29 authority echo.
     report_3403 = json.loads(
@@ -95,7 +95,7 @@ def test_pipeline_dry_retrain_and_fail_closed_honesty():
     assert report_3403["ticket"] == "WORLD-3403"
     assert report_3403["artifact"]["content_hash"] == HASH_3403
 
-    train_3406 = json.loads((root / TRAINING_REPORT_REL).read_text(encoding="utf-8"))
+    train_3406 = json.loads((tmp_path / TRAINING_REPORT_REL.name).read_text(encoding="utf-8"))
     assert train_3406["ticket"] == "WORLD-3406"
     assert train_3406["retrain_authorized"] is True
     assert train_3406["promote_ready"] is False
@@ -111,11 +111,23 @@ def test_pipeline_dry_retrain_and_fail_closed_honesty():
         assert gate["promote_ready"] is False
         assert len(gate["fail_closed_reasons"]) >= 1
 
-    assert (root / CORPUS_EVIDENCE_REL).is_file()
-    assert (root / GATE_EVIDENCE_REL).is_file()
-    corpus_ev = json.loads((root / CORPUS_EVIDENCE_REL).read_text(encoding="utf-8"))
+    assert (tmp_path / CORPUS_EVIDENCE_REL.name).is_file()
+    assert (tmp_path / GATE_EVIDENCE_REL.name).is_file()
+    corpus_ev = json.loads((tmp_path / CORPUS_EVIDENCE_REL.name).read_text(encoding="utf-8"))
     assert corpus_ev["fixture_ratio"] < FIXTURE_SHARE_MAX
     assert corpus_ev["load_enabled_default"] is False
+
+
+def test_pipeline_skips_committed_docs_without_env(monkeypatch):
+    root = _root()
+    monkeypatch.delenv("SYMBOTREE_WRITE_SIGMA_EVIDENCE", raising=False)
+    gate_path = root / GATE_EVIDENCE_REL
+    before = gate_path.read_bytes()
+    result = run_maturity_pipeline(root, write_evidence=False)
+    after = gate_path.read_bytes()
+    assert result["ok"] is True
+    assert result.get("committed_write_skipped") is True
+    assert before == after
 
 
 def test_verify_helper_ok():

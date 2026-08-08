@@ -27,6 +27,10 @@ from symbotree_orchestrator.sigma_cal_gate import (
     evaluate_land_travel_floors,
     evaluate_sign_flip,
 )
+from symbotree_orchestrator.sigma_evidence_io import (
+    resolve_committed_write,
+    sigma_evidence_write_enabled,
+)
 from symbotree_orchestrator.sigma_outcome_ingest import (
     FEATURE_DIM,
     FIXED_POLICY_SNAPSHOT,
@@ -251,8 +255,16 @@ def run_authorized_retrain(
     root: Path,
     corpus: dict[str, Any],
     auth: dict[str, Any],
+    *,
+    write_docs: bool | None = None,
+    report_path: Path | None = None,
 ) -> dict[str, Any] | None:
-    """Run one dry retrain into WORLD-3406 report + maturity artifact (not 3403)."""
+    """Run one dry retrain into WORLD-3406 report + maturity artifact (not 3403).
+
+    Docs report write is gated: pass ``report_path`` (tests → temp), or set
+    ``SYMBOTREE_WRITE_SIGMA_EVIDENCE=1`` / ``write_docs=True`` for committed refresh.
+    Maturity artifact under ``.symbotree/`` always writes (not a PoA pin).
+    """
     if not auth.get("retrain_authorized"):
         return None
     train = corpus.get("train")
@@ -261,12 +273,17 @@ def run_authorized_retrain(
         return None
     catalog = load_catalog(root)
     t3406 = catalog.get(TICKET)
+    if write_docs is None:
+        write_docs = sigma_evidence_write_enabled()
+    out_report = report_path
+    if out_report is None and write_docs:
+        out_report = root / TRAINING_REPORT_REL
     return run_trainer(
         root,
         write_artifact=True,
-        write_report=True,
+        write_report=out_report is not None,
         artifact_path=root / ARTIFACT_REL,
-        report_path=root / TRAINING_REPORT_REL,
+        report_path=out_report,
         train=train,
         held=held,
         ticket=TICKET,
@@ -498,12 +515,32 @@ def build_gate_evidence(
 def run_maturity_pipeline(
     root: Path,
     *,
-    write_evidence: bool = True,
+    write_evidence: bool | None = None,
+    evidence_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """End-to-end WORLD-3406: mature corpus → maybe dry retrain → re-gate."""
+    """End-to-end WORLD-3406: mature corpus → maybe dry retrain → re-gate.
+
+    ``write_evidence`` defaults to ``SYMBOTREE_WRITE_SIGMA_EVIDENCE`` opt-in.
+    Pass ``evidence_dir`` (tests → temp) to redirect corpus/gate/report JSON
+    without touching committed PoA-pinned receipts.
+    """
+    if write_evidence is None:
+        write_evidence = sigma_evidence_write_enabled() or evidence_dir is not None
+
     corpus = build_mature_corpus(root, write_stage=True)
     auth = authorize_dry_retrain(corpus)
-    training = run_authorized_retrain(root, corpus, auth)
+    report_path = None
+    if evidence_dir is not None:
+        report_path = evidence_dir / TRAINING_REPORT_REL.name
+    elif write_evidence:
+        report_path = root / TRAINING_REPORT_REL
+    training = run_authorized_retrain(
+        root,
+        corpus,
+        auth,
+        write_docs=report_path is not None,
+        report_path=report_path,
+    )
     gate = build_gate_evidence(root, corpus=corpus, auth=auth, training=training)
 
     corpus_evidence = {
@@ -525,24 +562,49 @@ def run_maturity_pipeline(
     corpus_evidence["epic"] = EPIC
     corpus_evidence["phase"] = PHASE
 
+    committed_write_skipped = False
     if write_evidence:
-        for path, payload in (
-            (root / CORPUS_EVIDENCE_REL, corpus_evidence),
-            (root / GATE_EVIDENCE_REL, gate),
-        ):
+        targets: list[tuple[Path, dict[str, Any]]] = []
+        if evidence_dir is not None:
+            targets = [
+                (evidence_dir / CORPUS_EVIDENCE_REL.name, corpus_evidence),
+                (evidence_dir / GATE_EVIDENCE_REL.name, gate),
+            ]
+        else:
+            for rel, payload in (
+                (CORPUS_EVIDENCE_REL, corpus_evidence),
+                (GATE_EVIDENCE_REL, gate),
+            ):
+                out = resolve_committed_write(root, path=None, default_rel=rel)
+                if out is None:
+                    committed_write_skipped = True
+                    continue
+                targets.append((out, payload))
+        for path, payload in targets:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(
                 json.dumps(payload, indent=2, sort_keys=True) + "\n",
                 encoding="utf-8",
             )
-        gate["corpus_evidence_path"] = CORPUS_EVIDENCE_REL.as_posix()
-        gate["evidence_path"] = GATE_EVIDENCE_REL.as_posix()
-        if training:
-            gate["training_report_path"] = TRAINING_REPORT_REL.as_posix()
+        if evidence_dir is not None:
+            gate["corpus_evidence_path"] = str(evidence_dir / CORPUS_EVIDENCE_REL.name)
+            gate["evidence_path"] = str(evidence_dir / GATE_EVIDENCE_REL.name)
+        elif not committed_write_skipped:
+            gate["corpus_evidence_path"] = CORPUS_EVIDENCE_REL.as_posix()
+            gate["evidence_path"] = GATE_EVIDENCE_REL.as_posix()
+        if training and report_path is not None:
+            gate["training_report_path"] = (
+                report_path.relative_to(root).as_posix()
+                if report_path.is_relative_to(root)
+                else str(report_path)
+            )
+    else:
+        committed_write_skipped = True
 
     return {
         "ok": True,
         "ticket": TICKET,
+        "committed_write_skipped": committed_write_skipped,
         "corpus": corpus_evidence,
         "retrain": auth,
         "training": (
@@ -554,6 +616,10 @@ def run_maturity_pipeline(
                 "n_held": training.get("n_held"),
                 "held_pooled": training.get("held_pooled"),
                 "promote_ready": training.get("promote_ready"),
+                "runtime": training.get("runtime"),
+                "label_provenance": training.get("label_provenance"),
+                "retrain_authorized": training.get("retrain_authorized"),
+                "ticket": training.get("ticket"),
             }
             if training
             else None
@@ -563,8 +629,11 @@ def run_maturity_pipeline(
 
 
 def verify_sigma_corpus_maturity(root: Path) -> dict[str, Any]:
-    """CI helper: run pipeline and assert fail-closed honesty invariants."""
-    result = run_maturity_pipeline(root, write_evidence=True)
+    """CI helper: run pipeline and assert fail-closed honesty invariants.
+
+    Does **not** rewrite committed WORLD-3406 docs by default (COGARCH-3503).
+    """
+    result = run_maturity_pipeline(root, write_evidence=False)
     gate = result["gate"]
     corpus = result["corpus"]
     ok = (
@@ -576,8 +645,6 @@ def verify_sigma_corpus_maturity(root: Path) -> dict[str, Any]:
         and gate.get("catalog", {}).get("next_open_29") is None
         and gate.get("catalog", {}).get("E5") == "closed"
         and float(corpus.get("fixture_ratio") or 1.0) < FIXTURE_SHARE_MAX
-        and (root / CORPUS_EVIDENCE_REL).is_file()
-        and (root / GATE_EVIDENCE_REL).is_file()
         # Promote only if gate_pass; never default-on load.
         and (
             (gate.get("gate_pass") is True and gate.get("promote_ready") is True)

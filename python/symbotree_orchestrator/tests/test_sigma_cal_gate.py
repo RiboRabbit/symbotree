@@ -75,15 +75,14 @@ def test_edge_byte_stable_and_no_new_mcp_tools():
     assert sorted(edge["AUTONOMY_EDGE_TOOLS"]) == sorted(CLINIC_EDGE)
 
 
-def test_write_evidence_and_verify():
+def test_write_evidence_and_verify(tmp_path: Path):
     root = _root()
-    result = write_evidence(root)
+    out = tmp_path / "WORLD-3405-cal-kpi-gate-evidence.json"
+    result = write_evidence(root, path=out)
     assert result["ok"] is True
     assert result["ticket"] == "WORLD-3405"
-    path = root / result["evidence"]["evidence_path"]
-    assert path == root / EVIDENCE_REL
-    assert path.is_file()
-    data = json.loads(path.read_text(encoding="utf-8"))
+    assert out.is_file()
+    data = json.loads(out.read_text(encoding="utf-8"))
     assert data["ticket"] == "WORLD-3405"
     assert data["gate_pass"] is False
     assert data["promote_ready"] is False
@@ -94,6 +93,18 @@ def test_write_evidence_and_verify():
     assert data["catalog"]["next_open_29"] is None
     assert data["edge"]["mcp_tools_new"] == 0
     assert "E5_attending_clinic" in data["out_of_scope"]
+
+
+def test_write_evidence_skips_committed_without_env(monkeypatch):
+    root = _root()
+    monkeypatch.delenv("SYMBOTREE_WRITE_SIGMA_EVIDENCE", raising=False)
+    target = root / EVIDENCE_REL
+    before = target.read_bytes() if target.is_file() else None
+    result = write_evidence(root)
+    after = target.read_bytes() if target.is_file() else None
+    assert result["ok"] is True
+    assert result.get("committed_write_skipped") is True
+    assert before == after
 
 
 def test_verify_helper_ok():

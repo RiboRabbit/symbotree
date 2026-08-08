@@ -1,0 +1,123 @@
+{
+  "adr": "docs/project-files/15-cognitive/COGARCH-3503-ops-opt-in-sigma-load-adr.md",
+  "catalog": {
+    "COGARCH-3502": "implemented",
+    "COGARCH-3503": "implemented",
+    "E5": "closed",
+    "next_open_33": null
+  },
+  "ci_hygiene": {
+    "default_committed_write": false,
+    "note": "Sigma write_evidence / maturity docs writes require explicit path or SYMBOTREE_WRITE_SIGMA_EVIDENCE=1 (mirrors SYMBOTREE_WRITE_SOAK_EVIDENCE).",
+    "write_env": "SYMBOTREE_WRITE_SIGMA_EVIDENCE"
+  },
+  "complexity": {
+    "space": "O(B_max)",
+    "time": "O(B_cited_bytes)"
+  },
+  "e5_closed": true,
+  "edge_byte_stable": true,
+  "epic": "COGARCH-3500",
+  "falsification": [
+    "poa_arrival_false",
+    "stale_or_mutated_world_3406_pin",
+    "gate_pass_false_or_promote_ready_false",
+    "fixture_heavy_or_content_hash_mismatch",
+    "load_enabled_default_flipped_true",
+    "e5_opened",
+    "edge_allowlist_widened_or_pack_context_on_edge"
+  ],
+  "gate_prechecks": {
+    "e5_closed": true,
+    "edge": {
+      "AUTONOMY_EDGE_TOOLS": [
+        "drain_probe_telemetry",
+        "list_heal_queue",
+        "list_probe_targets",
+        "list_promote_status",
+        "list_stale_objects",
+        "list_telemetry_events",
+        "query_ast_node",
+        "run_sast_scan"
+      ],
+      "AUTONOMY_EDGE_TOOLS_byte_stable": true,
+      "mcp_tools_new": 0,
+      "pack_context_on_edge": false
+    },
+    "fail_closed_reasons": [],
+    "load_enabled_default": false,
+    "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
+    "ok": true,
+    "ontology": {
+      "documents_default_off": true,
+      "has_calibrated_prefix": true,
+      "has_load_flag": true,
+      "has_weight_source": true,
+      "load_fn_defaults_false": true
+    },
+    "poa": {
+      "arrival": true,
+      "arrival_committed": true,
+      "arrival_live": true,
+      "constraints_e5_closed": true,
+      "constraints_load_enabled_default": false,
+      "path": "docs/project-files/15-cognitive/COGARCH-3502-proof-of-arrival.json",
+      "verify_ok": true
+    },
+    "weight_source_honesty": {
+      "calibrated_prefix": "calibrated:<content_hash>",
+      "default_weight_source": "fixed",
+      "fixed_unchanged_when_flag_off": true,
+      "has_weight_source": true,
+      "honesty_examples": {
+        "calibrated": "calibrated:<content_hash>",
+        "fixed": "fixed",
+        "override": "override:<content_hash>"
+      }
+    },
+    "world_3406": {
+      "artifact_content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+      "content_hash_match_3406": true,
+      "expected_sha256": "f48f8e95ed0fb9318d54adf9582a3185b7c5aae8dd9d02ba3c7fcf086ead0c13",
+      "fixture_heavy": false,
+      "gate_pass": true,
+      "land_travel_pass": true,
+      "load_enabled_default": false,
+      "path": "docs/project-files/14-world/WORLD-3406-cal-kpi-gate-evidence.json",
+      "pin_ok": true,
+      "pin_sha256": "f48f8e95ed0fb9318d54adf9582a3185b7c5aae8dd9d02ba3c7fcf086ead0c13",
+      "promote_ready": true
+    }
+  },
+  "load_enabled_default": false,
+  "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
+  "measured_at": "2026-08-08T07:17:17Z",
+  "ok": true,
+  "opt_in_path_documented": true,
+  "out_of_scope": [
+    "E5_attending_clinic",
+    "runtime_sigma_load_default_on",
+    "second_mcp_tool",
+    "AUTONOMY_EDGE_TOOLS_widen",
+    "STREAM_302_rewrite",
+    "online_sgd",
+    "phase7_fleet_cognition"
+  ],
+  "phase": 33,
+  "rollback": {
+    "rebuild_required": false,
+    "unset_flag_or_remove_artifact": "immediate fixed w(C)"
+  },
+  "ticket": "COGARCH-3503",
+  "weight_source_honesty": {
+    "calibrated_prefix": "calibrated:<content_hash>",
+    "default_weight_source": "fixed",
+    "fixed_unchanged_when_flag_off": true,
+    "has_weight_source": true,
+    "honesty_examples": {
+      "calibrated": "calibrated:<content_hash>",
+      "fixed": "fixed",
+      "override": "override:<content_hash>"
+    }
+  }
+}
