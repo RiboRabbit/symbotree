@@ -414,7 +414,7 @@ def build_evidence(
         and markers["mcp_tools_new"] == 0
         and getattr(t3512, "status", None) == "implemented"
         and getattr(t3513, "status", None) in ("chartered", "implemented")
-        and getattr(t3514, "status", None) == "chartered"
+        and getattr(t3514, "status", None) == "implemented"
         and getattr(t3515, "status", None) == "chartered"
         and getattr(t3511, "status", None) == "implemented"
         and (not live or (calibrated and e2_ok and clinic_ok and tau_ok

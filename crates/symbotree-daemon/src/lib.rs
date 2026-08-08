@@ -55,6 +55,7 @@ pub mod auth;
 pub mod delivery;
 pub mod e3_crdt;
 pub mod e6_sticky;
+pub mod e_infinity_cov;
 pub mod fs_identity;
 pub mod homeostasis;
 pub mod mcp;

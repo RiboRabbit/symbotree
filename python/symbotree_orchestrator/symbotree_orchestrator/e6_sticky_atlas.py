@@ -359,7 +359,7 @@ def build_evidence(
         and kpis["ok"]
         and getattr(t3512, "status", None) == "implemented"
         and getattr(t3513, "status", None) == "implemented"
-        and getattr(t3514, "status", None) == "chartered"
+        and getattr(t3514, "status", None) == "implemented"
         and getattr(t3515, "status", None) == "chartered"
         and getattr(t3511, "status", None) == "implemented"
         and sticky_live_ok

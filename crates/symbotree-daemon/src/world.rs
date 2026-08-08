@@ -24,9 +24,12 @@
 //!
 //! COGARCH-3513 adds E6 sticky atlas envelope on `land`: host-affinity pin +
 //! continent blast-radius rehydrate via `focus=["sticky:<world_id>", ...]`.
+//! COGARCH-3514 adds E∞ Cov soak honesty on land/roam/evolve: cumulative
+//! working-set hub coverage under budget \(B\) (not omniscience; not plasticity).
 //! Single-host PoC when E4 FS stitch is absent. Not plasticity SGD (3515).
 
 use crate::e3_crdt::{LocusPayload, LwwClock, MergeRefuse, SessionFragment};
+use crate::e_infinity_cov::{record_soak_turn, SoakTurnInput};
 use crate::e6_sticky::{
     hub_reuse_fraction, local_host_id, parse_sticky_sources, pin_sticky_atlas, sticky_attach,
     StickyHub, StickyRefuse, BLAST_RADIUS_KIND, STICKY_REUSE_FLOOR,
@@ -1267,6 +1270,10 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
         "continents": pin.continents.iter().cloned().collect::<Vec<_>>(),
     });
 
+    // Snapshot retained paths/tokens before moving horizon into WorldState.
+    let retained_paths: Vec<String> = horizon_mut.iter().map(|h| h.path.clone()).collect();
+    let retained_stream_tokens: usize = horizon_mut.iter().map(|h| h.stream_tokens).sum();
+
     if let Some(state) = world_registry()
         .lock()
         .unwrap_or_else(|p| p.into_inner())
@@ -1288,6 +1295,64 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     }
     payload["H(S)"] = json!(h_s);
     payload["sticky"] = sticky_envelope;
+
+    // COGARCH-3514: E∞ Cov soak honesty — cumulative working-set hub coverage
+    // under B (primary = cum_hub_cov). Corpus = candidate hub paths discovered
+    // this land (hub_bank before reply_cap eviction); retained = post-Evict_B hubs.
+    {
+        let corpus_paths: Vec<String> = world_registry()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(&world_id)
+            .map(|s| s.hub_bank.iter().map(|h| h.path.clone()).collect())
+            .unwrap_or_else(|| retained_paths.clone());
+        let hub_instant = payload
+            .get("hub_stream_cov")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+        let continent_cov = payload
+            .pointer("/coverage/continent")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1.0);
+        let homeo_cov = payload
+            .pointer("/homeostasis/coverage")
+            .and_then(|v| v.as_f64())
+            .or_else(|| {
+                payload
+                    .pointer("/coverage/homeostasis")
+                    .and_then(|v| v.as_f64())
+            })
+            .unwrap_or(1.0);
+        let retained_tok = retained_stream_tokens.max(
+            payload
+                .get("LAND_tokens")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0) as usize,
+        );
+        let clamped = payload
+            .get("clamped")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let einf = record_soak_turn(SoakTurnInput {
+            world_id: &world_id,
+            mode: "land",
+            budget_tokens: budget,
+            retained_tokens: retained_tok.min(budget),
+            hub_stream_cov_instant: hub_instant,
+            continent_cov,
+            homeostasis_cov: homeo_cov,
+            clamped,
+            retained_hub_paths: &retained_paths,
+            corpus_hub_paths: &corpus_paths,
+        });
+        if let Some(cov_obj) = payload.get_mut("coverage").and_then(|v| v.as_object_mut()) {
+            cov_obj.insert(
+                "cum_hub_cov".into(),
+                json!(einf.get("cum_hub_cov").and_then(|v| v.as_f64()).unwrap_or(0.0)),
+            );
+        }
+        payload["e_infinity"] = einf;
+    }
     Ok(payload)
 }
 
@@ -1477,6 +1542,49 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
         attach_homeostasis(&mut payload, &state.homeostasis);
     }
     payload["H(S)"] = json!(h_s);
+
+    // COGARCH-3514: continue Cov soak on roam (union retained hubs under B).
+    {
+        let retained_paths: Vec<String> = world_registry()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(&world_id)
+            .map(|s| s.horizon.iter().map(|h| h.path.clone()).collect())
+            .unwrap_or_default();
+        let homeo_cov = payload
+            .pointer("/homeostasis/coverage")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1.0);
+        let retained_tok = retained_paths.len().max(
+            payload
+                .get("horizon_tokens")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0) as usize,
+        );
+        // Prefer stream-token sum when available via registry.
+        let retained_tok = world_registry()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(&world_id)
+            .map(|s| s.horizon.iter().map(|h| h.stream_tokens).sum::<usize>())
+            .unwrap_or(retained_tok);
+        let einf = record_soak_turn(SoakTurnInput {
+            world_id: &world_id,
+            mode: "roam",
+            budget_tokens: budget,
+            retained_tokens: retained_tok.min(budget),
+            hub_stream_cov_instant: homeo_cov,
+            continent_cov: 1.0,
+            homeostasis_cov: homeo_cov,
+            clamped: payload
+                .get("clamped")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
+            retained_hub_paths: &retained_paths,
+            corpus_hub_paths: &[],
+        });
+        payload["e_infinity"] = einf;
+    }
     Ok(payload)
 }
 
@@ -2859,6 +2967,42 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
                 hs.insert("replay_delta_applied".into(), json!(replay_delta));
             }
         }
+    }
+
+    // COGARCH-3514: continue Cov soak on evolve (union retained hubs; no re-land).
+    {
+        let retained_paths: Vec<String> = world_registry()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(&world_id)
+            .map(|s| s.horizon.iter().map(|h| h.path.clone()).collect())
+            .unwrap_or_default();
+        let homeo_cov = payload
+            .pointer("/homeostasis/coverage")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1.0);
+        let retained_tok = world_registry()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(&world_id)
+            .map(|s| s.horizon.iter().map(|h| h.stream_tokens).sum::<usize>())
+            .unwrap_or(retained_tokens);
+        let einf = record_soak_turn(SoakTurnInput {
+            world_id: &world_id,
+            mode: "evolve",
+            budget_tokens: budget,
+            retained_tokens: retained_tok.min(budget),
+            hub_stream_cov_instant: homeo_cov,
+            continent_cov: 1.0,
+            homeostasis_cov: homeo_cov,
+            clamped: payload
+                .get("clamped")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
+            retained_hub_paths: &retained_paths,
+            corpus_hub_paths: &[],
+        });
+        payload["e_infinity"] = einf;
     }
     Ok(payload)
 }
@@ -4544,5 +4688,37 @@ mod tests {
         assert_eq!(refused["ok"], true);
         assert_eq!(refused["clamped"], false);
         clear_sticky_registry_for_tests();
+    }
+
+    #[test]
+    fn e_infinity_land_emits_cov_soak_envelope() {
+        use crate::e_infinity_cov::{
+            clear_soak_registry_for_tests, soak_test_lock, CUM_HUB_COV_FLOOR, TICKET,
+        };
+        use crate::platform::pack_context;
+        let _guard = soak_test_lock();
+        clear_soak_registry_for_tests();
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("e-inf-cov.db");
+        let world_id = format!("tenant:alpha:einf-{}", std::process::id());
+        let reply = pack_context(land_request(&world_id, &cache)).expect("land");
+        assert_eq!(reply["clamped"], false);
+        assert_eq!(reply["context_loss"], false);
+        let einf = reply.get("e_infinity").expect("e_infinity envelope");
+        assert_eq!(einf["ticket"], TICKET);
+        assert_eq!(einf["epoch"], "E∞");
+        assert_eq!(einf["primary_metric"], "cum_hub_cov");
+        let cum = einf["cum_hub_cov"].as_f64().unwrap();
+        assert!(
+            cum + 1e-12 >= CUM_HUB_COV_FLOOR,
+            "cum_hub_cov={cum} < floor on operable land budget"
+        );
+        assert_eq!(einf["budget_ok"], true);
+        assert_eq!(einf["clamped"], false);
+        assert!(einf["trajectory"].as_array().map(|t| !t.is_empty()).unwrap_or(false));
+        assert_eq!(einf["complexity"]["full_corpus_rescan"], "refused");
+        // Coverage honesty exposes cum_hub_cov alongside continent / hub_stream.
+        assert!(reply["coverage"]["cum_hub_cov"].as_f64().is_some());
+        clear_soak_registry_for_tests();
     }
 }
