@@ -88,6 +88,8 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
         # COGARCH-3508 / ADR D7: pin fixed-policy eval under default-on σ load.
+        # COGARCH-3509: travel/probe default policy=fast (daemon default; no hunt
+        # bias in regression). Keep LOAD=0 for Cal/D7 honesty.
         env:
           SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
         run: cargo test --workspace

@@ -26,6 +26,9 @@ use crate::platform::{
     open_cache, pack_file_at_threshold, schema_prefix_will_emit, PackContextRequest, PlatformError,
     DEFAULT_PACK_THRESHOLD_PERCENTILE, DEFAULT_RESPONSE_BUDGET_TOKENS,
 };
+#[cfg(test)]
+use crate::quotient::greedy_cover;
+use crate::quotient::{build_buckets, emit_hub_rows, stats_json, QuotientInstance, QuotientStats};
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -102,6 +105,8 @@ struct HorizonLocus {
     body: String,
     /// Value density proxy (Approx-PPR mass); eviction drops lowest value/cost.
     value: f64,
+    /// CACHE root \(H_{\mathrm{node}}\) hex when known (COGARCH-3509 E2 buckets).
+    h_node: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -484,7 +489,7 @@ fn pack_hub(
     path: &Path,
     threshold: f64,
     tokenizer: &ApproxCl100kTokenizer,
-) -> Result<(usize, String), PlatformError> {
+) -> Result<(usize, String, String), PlatformError> {
     let path_str = path.to_string_lossy().into_owned();
     if path.is_dir() {
         return Err(PlatformError::msg(format!(
@@ -539,7 +544,13 @@ fn pack_hub(
     // CLOUD-1611 R9: name spans live in masked coordinates — pack from masked only.
     let masked = mask_source(&raw_source);
     let packed = pack_file_at_threshold(cache, &cache_key, &masked.text, threshold, tokenizer)?;
-    Ok((packed.stream_tokens, packed.body))
+    let h_node = cache
+        .root_hash(&cache_key)
+        .ok()
+        .flatten()
+        .map(|h| h.0)
+        .unwrap_or_default();
+    Ok((packed.stream_tokens, packed.body, h_node))
 }
 
 /// Pack a preferred hub for `continent_id` when the land bank lost it (quest R12).
@@ -562,7 +573,7 @@ fn rehydrate_continent_hub(
     })?;
     let mut cache = open_cache(cache_path)?;
     let tokenizer = ApproxCl100kTokenizer;
-    let (stream_tokens, body) = pack_hub(&mut cache, &path, 90.0, &tokenizer)?;
+    let (stream_tokens, body, h_node) = pack_hub(&mut cache, &path, 90.0, &tokenizer)?;
     let path_str = path
         .strip_prefix(workspace_root)
         .unwrap_or(path.as_path())
@@ -574,6 +585,7 @@ fn rehydrate_continent_hub(
         stream_tokens,
         body,
         value: stream_tokens as f64,
+        h_node,
     })
 }
 
@@ -692,7 +704,10 @@ fn pyramid_level_budgets(total: usize) -> Vec<usize> {
     budgets
 }
 
+#[allow(dead_code)] // pre-E2 baseline serializer for stress-test comparison
 fn hub_json(hz: &[HorizonLocus], ctx: QuestContext) -> Vec<Value> {
+    // Pre-E2 baseline serializer retained for stress-test / KPI comparison
+    // (query_ast_node+edit may still beat world navigation for known loci).
     hz.iter()
         .map(|h| {
             enrich_locus_row(
@@ -710,6 +725,54 @@ fn hub_json(hz: &[HorizonLocus], ctx: QuestContext) -> Vec<Value> {
             )
         })
         .collect()
+}
+
+/// COGARCH-3509: land hubs as archetype bodies + instance refs (STREAM dialect unchanged).
+fn hub_json_quotient(hz: &[HorizonLocus], ctx: QuestContext) -> (Vec<Value>, QuotientStats) {
+    let instances: Vec<QuotientInstance> = hz
+        .iter()
+        .map(|h| QuotientInstance {
+            path: h.path.clone(),
+            continent: h.continent.clone(),
+            stream_tokens: h.stream_tokens,
+            body: h.body.clone(),
+            h_node: h.h_node.clone(),
+            value: h.value,
+        })
+        .collect();
+    let buckets = build_buckets(&instances);
+    let selected: Vec<usize> = (0..instances.len()).collect();
+    emit_hub_rows(&instances, &buckets, &selected, |row, inst| {
+        let tokens = row
+            .get("stream_tokens")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(inst.stream_tokens as u64) as usize;
+        let body = row
+            .get("body")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        enrich_locus_row(row, &inst.path, &inst.continent, tokens, &body, ctx)
+    })
+}
+
+/// Corpus KPI helper: bucket land candidates under unlimited budget (greedy cover).
+#[cfg(test)]
+fn quotient_cover_stats(hz: &[HorizonLocus], budget_tokens: usize) -> QuotientStats {
+    let instances: Vec<QuotientInstance> = hz
+        .iter()
+        .map(|h| QuotientInstance {
+            path: h.path.clone(),
+            continent: h.continent.clone(),
+            stream_tokens: h.stream_tokens,
+            body: h.body.clone(),
+            h_node: h.h_node.clone(),
+            value: h.value,
+        })
+        .collect();
+    let buckets = build_buckets(&instances);
+    let (_sel, stats) = greedy_cover(&instances, &buckets, budget_tokens);
+    stats
 }
 
 /// `mode=land`: budgeted continent atlas + hubs; stores world session.
@@ -770,7 +833,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
         });
         for (cid, path) in continent_hub_candidates(id, dir) {
             // Pass absolute path for reliable reads; store repo-relative in locus.
-            let (stream_tokens, body) = pack_hub(&mut cache, &path, threshold, &tokenizer)?;
+            let (stream_tokens, body, h_node) = pack_hub(&mut cache, &path, threshold, &tokenizer)?;
             let path_str = path
                 .strip_prefix(&root)
                 .unwrap_or(path.as_path())
@@ -785,6 +848,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
                 body,
                 // Optional e^{βσ} bias; LAND* still counts stream_tokens only.
                 value: (stream_tokens as f64) * sigma_bias(onto.score),
+                h_node,
             });
         }
     }
@@ -804,33 +868,78 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     let mut ranked = candidates;
     ranked.sort_by_key(|b| std::cmp::Reverse(b.stream_tokens));
 
-    // Prefer ≥1 hub per continent when stream mass allows (coverage honesty).
+    // COGARCH-3509: quotient-aware fill — charge INSTANCE_REF_TOKENS for
+    // subsequent members of an archetype class so the same B covers more
+    // continents when signatures collide. Full bodies stay on HorizonLocus
+    // for H(S)/quest; reply JSON compresses via hub_json_quotient.
     let mut horizon = Vec::new();
-    let mut hub_tokens = 0usize;
+    let mut hub_tokens = 0usize; // quotient-billed under hub_budget
     let mut seen_continent = std::collections::HashSet::new();
+    let mut seen_archetype = std::collections::HashSet::new();
+    let add_cost = |locus: &HorizonLocus, seen: &std::collections::HashSet<String>| -> usize {
+        let key = crate::quotient::archetype_key(&locus.h_node, &locus.body);
+        if seen.contains(&key) {
+            crate::quotient::INSTANCE_REF_TOKENS.min(locus.stream_tokens)
+        } else {
+            locus.stream_tokens
+        }
+    };
+    // Pass 1: ≥1 hub per continent (coverage honesty), cheapest-first.
+    let mut by_continent: HashMap<String, Vec<&HorizonLocus>> = HashMap::new();
     for locus in &ranked {
-        if seen_continent.contains(&locus.continent) {
-            continue;
-        }
-        if hub_tokens + locus.stream_tokens > hub_budget && !horizon.is_empty() {
-            continue;
-        }
-        if hub_tokens + locus.stream_tokens > hub_budget {
-            continue;
-        }
-        hub_tokens += locus.stream_tokens;
-        seen_continent.insert(locus.continent.clone());
-        horizon.push(locus.clone());
+        by_continent
+            .entry(locus.continent.clone())
+            .or_default()
+            .push(locus);
     }
-    // Fill remaining budget with largest remaining candidates (cov ↑).
-    for locus in &ranked {
+    for c in &continent_rows {
+        let Some(members) = by_continent.get(&c.id) else {
+            continue;
+        };
+        let mut ordered = members.clone();
+        ordered.sort_by_key(|l| l.stream_tokens);
+        for locus in ordered {
+            if seen_continent.contains(&locus.continent) {
+                continue;
+            }
+            let cost = add_cost(locus, &seen_archetype);
+            if hub_tokens + cost > hub_budget && !horizon.is_empty() {
+                continue;
+            }
+            if hub_tokens + cost > hub_budget {
+                continue;
+            }
+            let key = crate::quotient::archetype_key(&locus.h_node, &locus.body);
+            hub_tokens += cost;
+            seen_continent.insert(locus.continent.clone());
+            seen_archetype.insert(key);
+            horizon.push(locus.clone());
+            break;
+        }
+    }
+    // Pass 2: fill remaining budget — prefer members of already-seen classes
+    // (cheap refs), then largest remaining candidates.
+    let mut fill_order: Vec<&HorizonLocus> = ranked.iter().collect();
+    fill_order.sort_by(|a, b| {
+        let ka = crate::quotient::archetype_key(&a.h_node, &a.body);
+        let kb = crate::quotient::archetype_key(&b.h_node, &b.body);
+        let a_seen = seen_archetype.contains(&ka);
+        let b_seen = seen_archetype.contains(&kb);
+        b_seen
+            .cmp(&a_seen)
+            .then_with(|| b.stream_tokens.cmp(&a.stream_tokens))
+    });
+    for locus in fill_order {
         if horizon.iter().any(|h| h.path == locus.path) {
             continue;
         }
-        if hub_tokens + locus.stream_tokens > hub_budget {
+        let cost = add_cost(locus, &seen_archetype);
+        if hub_tokens + cost > hub_budget {
             continue;
         }
-        hub_tokens += locus.stream_tokens;
+        let key = crate::quotient::archetype_key(&locus.h_node, &locus.body);
+        hub_tokens += cost;
+        seen_archetype.insert(key);
         horizon.push(locus.clone());
     }
 
@@ -845,15 +954,17 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     };
     if cov_of(&horizon) < 0.45 {
         hub_budget = land_cap.saturating_sub(l0_tokens).max(hub_budget);
-        hub_tokens = horizon.iter().map(|h| h.stream_tokens).sum();
         for locus in &ranked {
             if horizon.iter().any(|h| h.path == locus.path) {
                 continue;
             }
-            if hub_tokens + locus.stream_tokens > hub_budget {
+            let cost = add_cost(locus, &seen_archetype);
+            if hub_tokens + cost > hub_budget {
                 continue;
             }
-            hub_tokens += locus.stream_tokens;
+            let key = crate::quotient::archetype_key(&locus.h_node, &locus.body);
+            hub_tokens += cost;
+            seen_archetype.insert(key);
             horizon.push(locus.clone());
             if cov_of(&horizon) >= 0.45 {
                 break;
@@ -884,9 +995,9 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
         );
 
     let build = |hz: &[HorizonLocus]| {
-        let land_tokens_now = l0_tokens + hz.iter().map(|h| h.stream_tokens).sum::<usize>();
+        let baseline_hub: usize = hz.iter().map(|h| h.stream_tokens).sum();
         let cov_now = cov_of(hz);
-        json!({
+        let lean = json!({
             "ok": true,
             "tool": "pack_context",
             "mode": "land",
@@ -904,16 +1015,61 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
                 "continent": continent_coverage,
                 "hub_stream_cov": cov_now,
             },
-            "LAND_tokens": land_tokens_now,
+            "LAND_tokens": l0_tokens + baseline_hub,
+            "LAND_base": l0_tokens + baseline_hub,
             "hub_stream_cov": cov_now,
             "H(S)": merkle_horizon(hz),
-            "raw_tokens": land_tokens_now,
-            "stream_tokens": land_tokens_now,
+            "raw_tokens": l0_tokens + baseline_hub,
+            "stream_tokens": l0_tokens + baseline_hub,
             "reduction_ratio": 0.0,
             "context_loss": false,
             "clamped": false,
             "sigma_bias_beta": SIGMA_BIAS_BETA,
-        })
+        });
+        // CLOUD-1611 / floor residual: quotient envelope must not empty the
+        // atlas at advertised B=3600. Prefer lean hubs when E2 JSON overflows.
+        let (hubs, qstats) = hub_json_quotient(hz, ctx);
+        let land_tokens_now = l0_tokens + qstats.billed_tokens;
+        let land_tokens_baseline = l0_tokens + baseline_hub;
+        let rich = json!({
+            "ok": true,
+            "tool": "pack_context",
+            "mode": "land",
+            "world_id": world_id,
+            "budget_tokens": budget,
+            "context": ctx.as_str(),
+            "pyramid": {
+                "alpha": WORLD_PYRAMID_ALPHA,
+                "levels": WORLD_PYRAMID_LEVELS,
+                "residual_theta": WORLD_RESIDUAL_THETA,
+            },
+            "continents": continent_json_rows(&continent_rows, hz, ctx),
+            "hubs": hubs,
+            "quotient": stats_json(&qstats),
+            "coverage": {
+                "continent": continent_coverage,
+                "hub_stream_cov": cov_now,
+            },
+            "LAND_tokens": land_tokens_now,
+            "LAND_base": land_tokens_baseline,
+            "hub_stream_cov": cov_now,
+            "H(S)": merkle_horizon(hz),
+            "raw_tokens": land_tokens_now,
+            "stream_tokens": land_tokens_now,
+            "reduction_ratio": if land_tokens_baseline == 0 {
+                0.0
+            } else {
+                1.0 - (land_tokens_now as f64 / land_tokens_baseline as f64)
+            },
+            "context_loss": false,
+            "clamped": false,
+            "sigma_bias_beta": SIGMA_BIAS_BETA,
+        });
+        if estimate_payload_tokens(&rich) <= reply_cap {
+            rich
+        } else {
+            lean
+        }
     };
 
     let offered_tokens = estimate_payload_tokens(&build(&horizon));
@@ -1032,7 +1188,7 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
             continents_refused += 1;
             continue;
         }
-        let (stream_tokens, body) = pack_hub(&mut cache, &path_buf, threshold, &tokenizer)?;
+        let (stream_tokens, body, h_node) = pack_hub(&mut cache, &path_buf, threshold, &tokenizer)?;
         let masked = is_masked_signal(path, &body);
         let onto = score_locus(path, &continent, stream_tokens, masked, ctx);
         let teleport = ROAM_TELEPORT_ALPHA / n_focus;
@@ -1041,6 +1197,7 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
         if let Some(existing) = state.horizon.iter_mut().find(|h| h.path == *path) {
             existing.stream_tokens = stream_tokens;
             existing.body = body;
+            existing.h_node = h_node;
             existing.value = existing.value * (1.0 - ROAM_TELEPORT_ALPHA) + value;
         } else {
             state.horizon.push(HorizonLocus {
@@ -1049,6 +1206,7 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
                 stream_tokens,
                 body,
                 value,
+                h_node,
             });
         }
     }
@@ -1592,7 +1750,8 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
             drop(registry);
             let mut cache = open_cache(req.cache.as_deref())?;
             for (continent, path) in continent_hub_candidates(&to, &dir) {
-                let Ok((stream_tokens, body)) = pack_hub(&mut cache, &path, threshold, &tokenizer)
+                let Ok((stream_tokens, body, h_node)) =
+                    pack_hub(&mut cache, &path, threshold, &tokenizer)
                 else {
                     continue;
                 };
@@ -1609,6 +1768,7 @@ pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformEr
                     stream_tokens,
                     body,
                     value: (stream_tokens as f64) * sigma_bias(onto.score),
+                    h_node,
                 });
                 break; // never full dest dump; TRAVEL_DEST_HUB_CAP is 1
             }
@@ -1892,7 +2052,8 @@ pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformErr
                 continue;
             }
             for (continent, path) in continent_hub_candidates(cid, &dir) {
-                let Ok((stream_tokens, body)) = pack_hub(&mut cache, &path, threshold, &tokenizer)
+                let Ok((stream_tokens, body, h_node)) =
+                    pack_hub(&mut cache, &path, threshold, &tokenizer)
                 else {
                     continue;
                 };
@@ -1909,6 +2070,7 @@ pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformErr
                     stream_tokens,
                     body,
                     value: (stream_tokens as f64) * sigma_bias(onto.score),
+                    h_node,
                 });
                 break; // one hub per corridor continent
             }
@@ -2374,7 +2536,7 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
             }
         }
 
-        let (stream_tokens, body) = pack_hub(&mut cache, &path_buf, threshold, &tokenizer)?;
+        let (stream_tokens, body, h_node) = pack_hub(&mut cache, &path_buf, threshold, &tokenizer)?;
         // Refresh cache baseline after packing so a no-op re-evolve is idempotent.
         cache
             .upsert_parse(&parsed)
@@ -2388,6 +2550,7 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
         if let Some(existing) = horizon.iter_mut().find(|h| h.path == *path) {
             existing.stream_tokens = stream_tokens;
             existing.body = body;
+            existing.h_node = h_node;
             existing.value = value;
             existing.continent = continent;
         } else {
@@ -2397,6 +2560,7 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
                 stream_tokens,
                 body,
                 value,
+                h_node,
             });
         }
         patch_paths.push(path.clone());
@@ -2634,6 +2798,86 @@ mod tests {
             reply_tokens <= DEFAULT_RESPONSE_BUDGET_TOKENS,
             "land reply {reply_tokens} > B"
         );
+    }
+
+    #[test]
+    fn land_emits_e2_quotient_atlas_fields() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-land-e2.db");
+        let world_id = format!("test-land-e2-{}", std::process::id());
+        let reply = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        assert_eq!(reply["clamped"], false);
+        assert_eq!(reply["context_loss"], false);
+        assert_eq!(reply["coverage"]["continent"].as_f64(), Some(1.0));
+        let q = reply.get("quotient").expect("quotient object");
+        eprintln!(
+            "COGARCH-3509 land quotient: {}",
+            serde_json::to_string(q).unwrap_or_default()
+        );
+        eprintln!(
+            "COGARCH-3509 LAND_tokens={} LAND_base={} continent_cov={:?} clamped={} context_loss={}",
+            reply["LAND_tokens"],
+            reply["LAND_base"],
+            reply["coverage"]["continent"],
+            reply["clamped"],
+            reply["context_loss"]
+        );
+        assert_eq!(q["ticket"], "COGARCH-3509");
+        assert_eq!(q["epoch"], "E2");
+        assert!(q["n"].as_u64().unwrap() >= 1);
+        assert!(q["m"].as_u64().unwrap() >= 1);
+        let hubs = reply["hubs"].as_array().expect("hubs");
+        assert!(!hubs.is_empty());
+        for h in hubs {
+            let role = h["role"].as_str().expect("role");
+            assert!(role == "arch" || role == "inst", "role={role}");
+            assert!(h.get("aid").and_then(|v| v.as_str()).is_some());
+        }
+        let baseline = reply["LAND_base"].as_u64().unwrap_or(0) as f64;
+        let land = reply["LAND_tokens"].as_u64().unwrap() as f64;
+        assert!(
+            baseline + 1e-9 >= land,
+            "LAND_tokens should not exceed baseline"
+        );
+        // Corpus cover on full candidate bank (pre-eviction path via ranked bank).
+        // Reuse is measured on reply hubs; soft gate when n is tiny.
+        let reuse = q["reuse"].as_f64().unwrap_or(0.0);
+        let n = q["n"].as_u64().unwrap_or(0);
+        if n >= 4 {
+            assert!(
+                reuse + 1e-9 >= crate::quotient::REUSE_TARGET,
+                "reuse={reuse} n={n}"
+            );
+        }
+        // Dialect unchanged: bodies still use STREAM ops when present.
+        let schema = reply.get("schema_prefix").and_then(|v| v.as_str());
+        if let Some(prefix) = schema {
+            assert!(prefix.contains("IntentOp"));
+            assert!(prefix.contains("<<<STREAM_BODY>>>"));
+        }
+    }
+
+    #[test]
+    fn quotient_cover_on_duplicate_bank_meets_kpi() {
+        // Synthetic bank: proves algorithm gates without relying on live iso.
+        let shared = "func run\nblock\nloop\nreturn";
+        let bank: Vec<HorizonLocus> = (0..8)
+            .map(|i| HorizonLocus {
+                path: format!("crates/c{i}/src/lib.rs"),
+                continent: format!("c{i}"),
+                stream_tokens: 100,
+                body: shared.into(),
+                value: 100.0,
+                h_node: String::new(),
+            })
+            .collect();
+        let stats = quotient_cover_stats(&bank, 10_000);
+        assert!(stats.reuse_rate + 1e-9 >= crate::quotient::REUSE_TARGET);
+        assert!(stats.land_token_ratio <= crate::quotient::LAND_TOKEN_RATIO_TARGET + 1e-9);
+        assert_eq!(stats.covers_continents, 8);
+        // Baseline serializer still available for stress-test comparison.
+        let baseline_hubs = hub_json(&bank, QuestContext::Explore);
+        assert_eq!(baseline_hubs.len(), 8);
     }
 
     #[test]

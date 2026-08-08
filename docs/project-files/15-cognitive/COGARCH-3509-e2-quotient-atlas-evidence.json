@@ -1,0 +1,127 @@
+{
+  "adr": "docs/project-files/15-cognitive/COGARCH-3509-e2-quotient-atlas-adr.md",
+  "catalog": {
+    "COGARCH-3509": "implemented",
+    "next_open_39": null
+  },
+  "ci_hygiene": {
+    "circleci_pinned": true,
+    "github_pinned": true,
+    "load0_pin": "SYMBOTREE_SIGMA_WEIGHTS_LOAD=0",
+    "policy_fast": "daemon default policy=fast (CI note)"
+  },
+  "claim": "Archetype buckets over structural stream signatures compress land hub emission; reuse\u22650.25 on monorepo; ratio\u22640.85 on high-\u03bc cover; STREAM dialect unchanged; one pack_context.",
+  "complexity": {
+    "bucket_build": "O(n) expected hashing",
+    "greedy_cover": "O(n log n)",
+    "opt_cover": "intractable_set_cover"
+  },
+  "e2_kpi": {
+    "gates": {
+      "clamped_false": true,
+      "context_loss_false": true,
+      "monorepo_reuse_ge_0_25": true,
+      "synthetic_ratio_le_0_85": true,
+      "synthetic_reuse_ge_0_25": true
+    },
+    "monorepo": {
+      "LAND_base": 1653,
+      "LAND_tokens": 1650,
+      "base": 1064,
+      "billed": 1061,
+      "clamped": false,
+      "context_loss": false,
+      "continent_coverage": 1.0,
+      "m": 8,
+      "mult": 1.63,
+      "n": 13,
+      "note": "local cargo test land_emits_e2_quotient_atlas_fields @ default B",
+      "ratio": 0.997,
+      "reuse": 0.385
+    },
+    "synthetic_high_mu": {
+      "baseline": 800,
+      "billed": 156,
+      "m": 1,
+      "mean_multiplicity": 8.0,
+      "n": 8,
+      "ok": true,
+      "ratio": 0.195,
+      "reuse": 0.875
+    }
+  },
+  "edge_byte_stable": true,
+  "epic": "COGARCH-3500",
+  "falsification": [
+    "fixed_weight_source_under_default_load_after_3508",
+    "reuse_below_0_25_on_monorepo_n_ge_4",
+    "synthetic_ratio_above_0_85",
+    "stream_302_dialect_changed",
+    "new_mcp_tool_added",
+    "edge_allowlist_widened",
+    "land_3600_emptied_without_lean_fallback"
+  ],
+  "live_mcp_3508_nonregress": {
+    "H_S": "4437ca54b40279ac21676a5445516a8972d228db6bf33dbc96c9df3e482094f4",
+    "LAND_tokens": 914,
+    "bytes_source": "plane_checkout",
+    "calibrated": true,
+    "clamped": false,
+    "context_loss": false,
+    "continent_coverage": 1.0,
+    "expected_maturity_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "fs_identity": "session",
+    "hash_match": true,
+    "homeostasis_fatigue": "threshold_up",
+    "hubs_sampled": 2,
+    "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
+  },
+  "math": {
+    "instance_ref_tokens": 8,
+    "land_token_ratio_target": 0.85,
+    "m_star": 3.18,
+    "reuse_target": 0.25,
+    "token_claim": "T \u221d m + \u03a3 O(log s_i) vs \u03a3 s_i when s_i large"
+  },
+  "mcp_tools_new": 0,
+  "measured_at": "2026-08-08T10:09:30Z",
+  "ok": true,
+  "ontology_markers": {
+    "adr_present": true,
+    "ci_load0_pin_circle": true,
+    "ci_load0_pin_github": true,
+    "ci_policy_fast_note_circle": true,
+    "ci_policy_fast_note_github": true,
+    "hub_json_quotient": true,
+    "lean_floor_fallback": true,
+    "mcp_tools_new": 0,
+    "no_stream_302_rewrite": true,
+    "quotient_module": true,
+    "role_arch_inst": true
+  },
+  "out_of_scope": [
+    "E3_CRDT",
+    "E5_clinic_depth",
+    "E6_sticky_atlas",
+    "E_inf_cov_soak",
+    "adaptive_tau_replay",
+    "online_plasticity",
+    "STREAM_302_rewrite",
+    "L5_auto_merge"
+  ],
+  "pack_context_on_edge": false,
+  "phase": 39,
+  "residual_risks": [
+    "bucket_collision_on_coarse_op_set",
+    "greedy_cover_suboptimality_vs_set_cover_opt",
+    "cache_hash_stability_aid_is_not_surgery_address",
+    "monorepo_land_ratio_near_1_when_mu_modest",
+    "floor_lean_omits_quotient_object_at_B_3600"
+  ],
+  "stress_test": {
+    "breaks": "aid collisions merge distinct semantics if treated as iso",
+    "dumb_wins": "query_ast_node+edit for known loci; policy=fast+LOAD=0",
+    "scales_badly": "\u03bc\u21921 gives no token savings; greedy \u2260 OPT"
+  },
+  "ticket": "COGARCH-3509"
+}
