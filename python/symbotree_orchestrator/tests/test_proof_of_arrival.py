@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 from symbotree_orchestrator.catalog import load_catalog
 from symbotree_orchestrator.proof_of_arrival import (
@@ -23,6 +26,29 @@ from symbotree_orchestrator.proof_of_arrival import (
 
 def _root() -> Path:
     return Path(__file__).resolve().parents[3]
+
+
+def _restore_pinned_evidence(root: Path) -> None:
+    """Undo incidental write_evidence churn from sibling sigma tests.
+
+    Sigma cal/load/maturity tests rewrite WORLD-340x JSON in-tree. PoA pins are
+    against the committed receipts; restore them before cite-and-verify asserts.
+    """
+    paths = list(EVIDENCE_PINS.keys())
+    subprocess.run(
+        ["git", "checkout", "--", *paths],
+        cwd=root,
+        check=False,
+        capture_output=True,
+    )
+
+
+@pytest.fixture(autouse=True)
+def _clean_pins():
+    root = _root()
+    _restore_pinned_evidence(root)
+    yield
+    _restore_pinned_evidence(root)
 
 
 def test_pins_match_committed_evidence():
@@ -59,7 +85,6 @@ def test_verify_helper_ok_on_live_tree():
 
 def test_write_evidence_roundtrip(tmp_path: Path):
     root = _root()
-    # Write into repo path (canonical); verify contents parse.
     result = write_proof_of_arrival(root)
     assert result["ok"] is True, result["fail_reasons"]
     out = root / EVIDENCE_OUT_REL
@@ -68,16 +93,13 @@ def test_write_evidence_roundtrip(tmp_path: Path):
     assert data["ticket"] == "COGARCH-3502"
     assert data["arrival"] is True
     assert data["blocking_rows"] == []
-    # Round-trip verify on loaded document.
     again = verify_proof_of_arrival(root, data)
     assert again["ok"] is True, again["fail_reasons"]
 
 
 def test_missing_artifact_fails_row(tmp_path: Path):
     root = _root()
-    # Build a shadow tree with one evidence file removed.
     shadow = tmp_path / "repo"
-    # Minimal: copy only what row A needs, omit 3406.
     (shadow / "docs/project-files/14-world").mkdir(parents=True)
     (shadow / "docs/project-files/15-cognitive").mkdir(parents=True)
     (shadow / "crates/symbotree-daemon/src").mkdir(parents=True)
@@ -92,7 +114,6 @@ def test_missing_artifact_fails_row(tmp_path: Path):
         shadow / "crates/symbotree-daemon/src/allowlist.rs",
     )
     shutil.copy(root / "agents/tickets.yaml", shadow / "agents/tickets.yaml")
-    # 3406 intentionally missing
     row = evaluate_row_a(shadow)
     assert row["pass"] is False
     assert any("missing_artifact" in r for r in row["fail_reasons"])
@@ -104,7 +125,7 @@ def test_stale_pin_fails_closed(tmp_path: Path):
     (shadow / WORLD_3406_REL.parent).mkdir(parents=True)
     src = root / WORLD_3406_REL
     mutated = json.loads(src.read_text(encoding="utf-8"))
-    mutated["gate_pass"] = False  # content change ⇒ pin mismatch
+    mutated["gate_pass"] = False
     (shadow / WORLD_3406_REL).write_text(
         json.dumps(mutated, indent=2) + "\n", encoding="utf-8"
     )
@@ -132,7 +153,6 @@ def test_predicate_fail_when_pin_bypassed(tmp_path: Path, monkeypatch):
     import hashlib
 
     new_hash = hashlib.sha256(blob.encode("utf-8")).hexdigest()
-    # Point pin at mutated file so we exercise predicate, not freshness.
     monkeypatch.setitem(
         __import__(
             "symbotree_orchestrator.proof_of_arrival", fromlist=["EVIDENCE_PINS"]
@@ -154,7 +174,7 @@ def test_arrival_false_when_blocking_inconsistent():
     root = _root()
     doc = build_proof_of_arrival(root)
     doc["arrival"] = True
-    doc["blocking_rows"] = ["A"]  # lie
+    doc["blocking_rows"] = ["A"]
     result = verify_proof_of_arrival(root, doc)
     assert result["ok"] is False
     assert "blocking_rows_inconsistent" in result["fail_reasons"]

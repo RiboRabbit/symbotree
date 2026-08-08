@@ -90,9 +90,11 @@ Path: `docs/project-files/15-cognitive/COGARCH-3502-proof-of-arrival.json`
 2. `sha256(bytes) ≠ pin` → row fails (`stale_or_mutated_evidence`).
 3. Hash matches → evaluate \(P_i\).
 
-**Intentional refresh:** re-run the owning soak/gate ticket, update the JSON, update the pin in the **same** commit, re-emit PoA JSON.
+**Intentional refresh:** re-run the owning soak/gate ticket, update the JSON, update the pin in the **same** commit, re-emit PoA JSON. For COGARCH-3501 overload soak, set `SYMBOTREE_WRITE_SOAK_EVIDENCE=1` when refreshing — default `cargo test` asserts the soak but does **not** rewrite committed latency floats (host jitter would otherwise break pins every CI run).
 
 **Failure mode (stated plainly):** Pins do **not** notice a code regression that leaves old green JSON untouched. That class of lie is owned by the originating unit/soak tests (WORLD-330x, COGARCH-3501, Cal gate). PoA answers “do the **committed** receipts still say A–F?” — not “re-prove the physics live.”
+
+**CI coexistence:** Sibling sigma `write_evidence` tests may rewrite WORLD-340x JSON in the working tree. PoA unit tests restore pinned paths via `git checkout --` before assert. Default `cargo test` does not rewrite COGARCH-3501 soak latency floats (opt-in `SYMBOTREE_WRITE_SOAK_EVIDENCE=1`). Do not commit incidental WORLD-340x churn from test runs.
 
 **Rejected alternative:** Re-executing soaks inside the aggregator — [Systems Architect] flakes CI and couples Phase 5 / E1 / CTXPACK economics into one job.
 

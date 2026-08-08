@@ -34,7 +34,7 @@
   },
   "freshness_failure_mode": "Pins catch mutated/missing committed evidence; they do not catch code regressions that leave old green JSON untouched (owned by originating unit/soak tests).",
   "freshness_rule": "sha256_pin",
-  "measured_at": "2026-08-08T06:42:13Z",
+  "measured_at": "2026-08-08T06:51:57Z",
   "phase": 32,
   "rows": {
     "A": {
