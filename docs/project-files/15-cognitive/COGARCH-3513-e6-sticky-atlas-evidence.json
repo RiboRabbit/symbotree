@@ -72,7 +72,7 @@
     "clinic_3510_module_present": true,
     "context_loss": false,
     "continent_coverage": 1.0,
-    "daemon_file_count": 23,
+    "daemon_file_count": 24,
     "e2_envelope_present": true,
     "e3_crdt_on_plane": true,
     "expected_maturity_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
@@ -81,7 +81,7 @@
     "homeostasis_fatigue": "threshold_up",
     "homeostasis_tau_schedule": "adaptive",
     "hubs_sampled": 2,
-    "measured_land_floor_tokens": 3667,
+    "measured_land_floor_tokens": 3669,
     "merge_mode_in_live_schema": true,
     "plane_has_3510_3511_3512_modules": true,
     "quotient": {
@@ -102,36 +102,52 @@
     "replay_applied": true,
     "replay_consolidations": 1,
     "replay_delta_applied": -2.5,
-    "replay_lift_cov": 0.2916471140309713,
+    "replay_lift_cov": 0.2915103189493433,
     "tau_schedule": "adaptive",
     "threshold_delta": -2.5,
     "threshold_effective": 92.5
   },
   "live_mcp_3512_merge": {
     "cross_tenant": {
-      "H_S_unchanged": true,
       "cross_tenant_leakage": 0,
-      "merge_applied": false,
-      "peer": "tenant:beta:3513-x"
+      "merge_applied": false
     },
     "same_tenant": {
-      "clamped": false,
       "cross_tenant_leakage": 0,
-      "epoch": "E3",
-      "merge_applied": true,
-      "peer": "tenant:alpha:3513-b",
-      "retained_tokens": 325,
-      "ticket": "COGARCH-3512"
+      "merge_applied": true
     }
   },
-  "live_mcp_3513_note": "unit/daemon sticky KPIs green (reuse\u22650.25, continent R, isolation=0); local CI green (fmt/clippy/LOAD=0 tests/ruff/pytest); live plane sticky envelope pending redeploy (daemon files=23 pre-3513 module)",
+  "live_mcp_3513_note": "post-redeploy live MCP verified 2026-08-08: sticky envelope on land; same-tenant sticky_applied=true reuse=1.0 (\u22650.25); cross-tenant refuse leakage=0; e6_sticky.rs on plane_checkout; daemon files=24; 3508/3509/3511/3512 non-regress intact",
   "live_mcp_3513_sticky": {
-    "blast_radius_kind": "continent",
-    "clamped": false,
-    "cross_tenant_leakage": 0,
-    "plane_sticky_pending_redeploy": true,
-    "reuse_floor": 0.25,
-    "unit_suite_ok": true
+    "cross_tenant": {
+      "client": "tenant:beta:3513-redeploy-evil",
+      "cross_tenant_leakage": 0,
+      "refused_reason": "cross_tenant",
+      "source": "tenant:alpha:3513-redeploy-seed",
+      "sticky_applied": false,
+      "tenant_a": "beta",
+      "tenant_b": "alpha"
+    },
+    "daemon_file_count": 24,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "epoch": "E6",
+    "host_id": "local",
+    "pin_on_cold_land": true,
+    "plane_redeployed": true,
+    "same_tenant": {
+      "blast_radius_kind": "continent",
+      "clamped": false,
+      "client": "tenant:alpha:3513-redeploy-client",
+      "cross_tenant_leakage": 0,
+      "out_of_radius_refused": 0,
+      "prior_hub_count": 2,
+      "reuse": 1.0,
+      "reuse_floor": 0.25,
+      "reused_hub_count": 2,
+      "source": "tenant:alpha:3513-redeploy-seed",
+      "sticky_applied": true
+    },
+    "ticket": "COGARCH-3513"
   },
   "main_untouched": true,
   "markers": {
@@ -169,7 +185,7 @@
     "reuse_floor": 0.25
   },
   "mcp_tools_new": 0,
-  "measured_at": "2026-08-08T13:27:27Z",
+  "measured_at": "2026-08-08T13:52:31Z",
   "ok": true,
   "out_of_scope": [
     "E_infinity_cov_3514",
