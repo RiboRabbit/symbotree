@@ -730,21 +730,28 @@ def build_proof_of_arrival(root: Path) -> dict[str, Any]:
         "blocking_rows": blocking,
         "rows": rows,
         "constraints_respected": {
-            "e5_closed": True,
-            "load_enabled_default": False,
+            # COGARCH-3505/3506 product unlock: E5 is sandbox+human-merge (not L5).
+            "e5_closed": False,
+            "e5_attending_clinic": "sandbox_human_merge",
+            "e5_l5_auto_merge": False,
+            "false_promote_to_main": 0,
+            # Runtime default-on authorized; Cal-gate receipts stay fixed-policy.
+            "load_enabled_default": True,
+            "eval_d7_fixed_policy_at_cal_gate": True,
             "mcp_tools_new": 0,
             "autonomy_edge_pack_context": "pack_context" in edge_tools,
             "AUTONOMY_EDGE_TOOLS_byte_stable": sorted(edge_tools)
             == sorted(FROZEN_AUTONOMY_EDGE_TOOLS),
             "stream_302_rewrite": False,
             "second_mcp_tool": False,
+            "fleet_phase0": True,
         },
         "catalog": {
             "COGARCH-3502": catalog_status,
             "next_open_32": (
                 catalog.next_open(32).id if catalog.next_open(32) is not None else None
             ),
-            "E5": "closed",
+            "E5": "sandbox_human_merge",
         },
         "evidence_pins": dict(EVIDENCE_PINS),
     }
@@ -793,10 +800,16 @@ def verify_proof_of_arrival(
         if isinstance(doc.get("constraints_respected"), dict)
         else {}
     )
-    if constraints.get("e5_closed") is not True:
-        reasons.append("e5_not_closed")
-    if constraints.get("load_enabled_default") is not False:
-        reasons.append("load_default_not_off")
+    if constraints.get("e5_attending_clinic") != "sandbox_human_merge":
+        reasons.append("e5_not_sandbox_human_merge")
+    if constraints.get("e5_l5_auto_merge") is not False:
+        reasons.append("e5_l5_auto_merge_not_false")
+    if constraints.get("false_promote_to_main") not in (0, False):
+        reasons.append("false_promote_to_main_nonzero")
+    if constraints.get("load_enabled_default") is not True:
+        reasons.append("load_default_not_on_authorized")
+    if constraints.get("eval_d7_fixed_policy_at_cal_gate") is not True:
+        reasons.append("d7_eval_pin_missing")
     if constraints.get("autonomy_edge_pack_context") is True:
         reasons.append("pack_context_on_edge")
     if constraints.get("mcp_tools_new") not in (0, None):

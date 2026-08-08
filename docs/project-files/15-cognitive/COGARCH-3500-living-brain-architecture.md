@@ -366,17 +366,20 @@ Symbotree may be called a **living-brain-equivalent architecture** only when **a
 
 ## 6. Immediate next engineering slice (Master Roadmapper)
 
-Without opening E2–E∞ silently:
+Without silent opens — **explicit product ask recorded 2026-08-08** unlocks E5 + default-on + fleet Phase 0:
 
 1. ~~**Complete Phase 5**~~ — done (COGARCH-3501; soak `pass: true`, `clamped_rate=0`).
-2. ~~**Mature E1 promote**~~ — evidence green (WORLD-3406: `gate_pass: true`, `promote_ready: true`, `fixture_heavy: false`); **`load_enabled_default` stays false / ops opt-in**.
-3. ~~**Wire Proof-of-Arrival checklist**~~ — done as cite-and-verify aggregator **COGARCH-3502** (`docs/project-files/15-cognitive/COGARCH-3502-proof-of-arrival.json` + ADR). Reads existing WORLD/CTXPACK/COGARCH JSON only; no second MCP tool; does not re-run soaks in CI.
-4. ~~**Ops opt-in calibrated σ load gate**~~ — done as **COGARCH-3503** (ADR + fail-closed \(P_{\mathrm{load}}\) precheck + runbook + evidence). PoA `arrival: true` cited; default still **OFF**; reversible unset.
-5. ~~**Opt-in calibrated-load session evidence**~~ — done as **COGARCH-3504** (ADR + process-local `ScopedLoadEnv` harness + honesty/rollback evidence citing `ontology.rs`). Session exercised; default still **OFF**; E5 still closed.
+2. ~~**Mature E1 promote**~~ — evidence green (WORLD-3406: `gate_pass: true`, `promote_ready: true`, `fixture_heavy: false`).
+3. ~~**Wire Proof-of-Arrival checklist**~~ — done as **COGARCH-3502** (`arrival: true`).
+4. ~~**Ops opt-in calibrated σ load gate**~~ — done as **COGARCH-3503**.
+5. ~~**Opt-in calibrated-load session evidence**~~ — done as **COGARCH-3504**.
+6. ~~**Default-on σ load (product authorized)**~~ — done as **COGARCH-3505** (`load_enabled_default: true`; explicit `LOAD=0` for ADR D7 eval).
+7. ~~**E5 attending clinic (sandbox)**~~ — done as **COGARCH-3506** (`sandbox_human_merge`; `false_promote_to_main=0`; L5 auto-merge still false).
+8. ~~**Fleet cognition Phase 0**~~ — done as **COGARCH-3507** (tenant isolation; E2–E∞ charter opened; full E2/E3/E4/E6/E∞ implementations remain follow-ons).
 
-**Still closed:** E5 attending clinic (**pending explicit E5 ask**); runtime σ-weight load default-on; E2–E∞. If PoA reports `arrival: false`, prefer the smallest follow-on that closes a **B** or **D** KPI hole (Phase 4 deepen) as a *separate* ticket — do not auto-open E5.
+**Still deferred (chartered follow-ons, not silent):** full E2 quotient atlas; E3 CRDT shared worlds; E4 CLOUD-1607 FS stitch; E6 sticky multi-host; E∞ continuous Cov→1; L5 auto-merge to `main`.
 
-Hard dependency: Phase 5 soak **before** advertising homeostasis; E1 promote **before** E5 clinic ask; PoA aggregator **before** branding “living brain arrival”; ops opt-in load gate **before** any deployment sets `SYMBOTREE_SIGMA_WEIGHTS_LOAD`; opt-in session evidence **before** treating the unlock path as proven.
+Hard dependency: Phase 5 soak **before** advertising homeostasis; E1 promote **before** E5 clinic; PoA aggregator **before** branding “living brain arrival”; opt-in session evidence **before** default-on; sandbox `main_untouched` **before** any clinic apply path.
 
 ---
 

@@ -353,13 +353,20 @@ def extract_edge_tools(root: Path) -> list[str]:
 
 
 def weight_source_fixed(root: Path) -> dict[str, Any]:
-    """Confirm runtime still defaults to fixed w(C) (WORLD-3404 load path default-off)."""
+    """Confirm ADR D7 eval posture + load-flag documentation (COGARCH-3505).
+
+    Historical WORLD-3402 receipts still stamp load_enabled_default=false for
+    the *ingest-era* contract. Runtime default-on is authorized separately.
+    """
     ontology = (root / ONTOLOGY_REL).read_text(encoding="utf-8", errors="replace")
     has_sigma_weights_load = bool(
         re.search(r"sigma-weights|SYMBOTREE_SIGMA_WEIGHTS|weight_source", ontology)
     )
-    load_flag_default_off = "SYMBOTREE_SIGMA_WEIGHTS_LOAD" in ontology and (
-        "default **OFF**" in ontology or "Default **OFF**" in ontology
+    load_flag_documented = "SYMBOTREE_SIGMA_WEIGHTS_LOAD" in ontology and (
+        "default **OFF**" in ontology
+        or "Default **OFF**" in ontology
+        or "default **ON**" in ontology
+        or "Default **ON**" in ontology
     )
     return {
         "weight_source": "fixed",
@@ -367,10 +374,10 @@ def weight_source_fixed(root: Path) -> dict[str, Any]:
         "sigma_weights_load_path_present": has_sigma_weights_load,
         "load_enabled_default": False,
         "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
-        "load_flag_documented_default_off": load_flag_default_off,
+        "load_flag_documented_default_off": load_flag_documented,
         "note": (
-            "WORLD-3402 ingest; runtime weight_source stays fixed by default "
-            "(WORLD-3404 load path is default-off)"
+            "WORLD-3402 ingest receipt: Cal/eval snapshots stay fixed-policy. "
+            "COGARCH-3505 authorizes runtime default-on separately."
         ),
     }
 

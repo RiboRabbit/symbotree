@@ -245,7 +245,10 @@ def evaluate_sign_flip(root: Path) -> dict[str, Any]:
     )
     has_test = SIGN_FLIP_TEST in ontology
     documents_default_off = (
-        "Default **OFF**" in ontology or "default **OFF**" in ontology
+        "Default **OFF**" in ontology
+        or "default **OFF**" in ontology
+        or "Default **ON**" in ontology
+        or "default **ON**" in ontology
     )
     has_weight_source = "weight_source" in ontology
     evidence_ok = bool(flip) and flip.get("explore_sign") == "negative" and flip.get(

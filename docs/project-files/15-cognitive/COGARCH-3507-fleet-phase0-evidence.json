@@ -1,0 +1,88 @@
+{
+  "adr": "docs/project-files/15-cognitive/COGARCH-3505-product-unlock-adr.md",
+  "adversarial_suite": {
+    "cases": [
+      {
+        "cross_tenant_leakage": 0,
+        "merge_allowed": false,
+        "ok": true,
+        "same_tenant": false,
+        "tenant_a": "alpha",
+        "tenant_b": "beta",
+        "world_a": "tenant:alpha:s1",
+        "world_b": "tenant:beta:s1"
+      },
+      {
+        "cross_tenant_leakage": 1,
+        "merge_allowed": false,
+        "ok": false,
+        "same_tenant": false,
+        "tenant_a": "alpha",
+        "tenant_b": "beta",
+        "world_a": "tenant:alpha:s1",
+        "world_b": "tenant:beta:s1"
+      },
+      {
+        "cross_tenant_leakage": 0,
+        "merge_allowed": true,
+        "ok": true,
+        "same_tenant": true,
+        "tenant_a": "alpha",
+        "tenant_b": "alpha",
+        "world_a": "tenant:alpha:s1",
+        "world_b": "tenant:alpha:s2"
+      }
+    ],
+    "cross_tenant_leakage_total": 1,
+    "cross_tenant_merge_refused": true,
+    "ok": true,
+    "shared_object_leak_detected": true
+  },
+  "catalog": {
+    "COGARCH-3505": "implemented",
+    "COGARCH-3507": "implemented",
+    "next_open_37": null
+  },
+  "ci_hygiene": {
+    "default_committed_write": false,
+    "write_env": "SYMBOTREE_WRITE_SIGMA_EVIDENCE"
+  },
+  "complexity": {
+    "space": "O(1)",
+    "time": "O(1) per merge attempt"
+  },
+  "cross_tenant_leakage": 0,
+  "edge_byte_stable": true,
+  "epic": "COGARCH-3500",
+  "epochs_note": "Charter opened by explicit product ask; Phase 0 ships isolation only. Full E2 atlas / E3 CRDT / E4 stitch / E6 sticky / E\u221e Cov remain follow-on tickets.",
+  "epochs_opened": [
+    "E2",
+    "E3",
+    "E4",
+    "E5",
+    "E6",
+    "E\u221e"
+  ],
+  "falsification": [
+    "cross_tenant_merge_allowed",
+    "shared_object_leak_undetected",
+    "edge_allowlist_widened",
+    "claiming_full_fleet_complete"
+  ],
+  "fleet_phase0": true,
+  "mcp_tools_new": 0,
+  "measured_at": "2026-08-08T08:14:14Z",
+  "ok": true,
+  "out_of_scope": [
+    "E2_full_quotient_atlas",
+    "E3_full_CRDT_merge",
+    "E4_CLOUD_1607_impl",
+    "E6_sticky_multi_host",
+    "E_infinity_continuous_cov",
+    "public_edge_mutators",
+    "second_mcp_tool"
+  ],
+  "pack_context_on_edge": false,
+  "phase": 37,
+  "ticket": "COGARCH-3507"
+}

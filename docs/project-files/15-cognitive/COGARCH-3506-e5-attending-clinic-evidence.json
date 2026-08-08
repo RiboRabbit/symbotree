@@ -1,0 +1,98 @@
+{
+  "adr": "docs/project-files/15-cognitive/COGARCH-3505-product-unlock-adr.md",
+  "catalog": {
+    "COGARCH-3505": "implemented",
+    "COGARCH-3506": "implemented",
+    "E5": "sandbox_human_merge",
+    "next_open_36": null
+  },
+  "ci_hygiene": {
+    "default_committed_write": false,
+    "write_env": "SYMBOTREE_WRITE_SIGMA_EVIDENCE"
+  },
+  "complexity": {
+    "space": "O(K)",
+    "time": "O(K log K) locus rank + O(1) bridge dry_run"
+  },
+  "e5_mode": "sandbox_human_merge",
+  "e5_opened": true,
+  "edge_byte_stable": true,
+  "epic": "COGARCH-3500",
+  "false_promote_to_main": 0,
+  "falsification": [
+    "false_promote_to_main_nonzero",
+    "main_untouched_false",
+    "precision_at_k_below_floor",
+    "edge_allowlist_widened",
+    "l5_auto_merge_enabled"
+  ],
+  "l5_auto_merge": false,
+  "mcp_tools_new": 0,
+  "measured_at": "2026-08-08T08:14:14Z",
+  "ok": true,
+  "out_of_scope": [
+    "L5_auto_merge_to_main",
+    "AUTONOMY_EDGE_TOOLS_widen",
+    "second_mcp_tool",
+    "pack_context_mode_clinic",
+    "STREAM_302_rewrite"
+  ],
+  "pack_context_on_edge": false,
+  "phase": 36,
+  "precision_at_k": 0.6666666666666666,
+  "precision_at_k_floor": 0.66,
+  "session": {
+    "bridge": {
+      "dry_run": true,
+      "force_push_main": false,
+      "main_untouched": true,
+      "ok": true
+    },
+    "e5_opened": true,
+    "fail_closed_reasons": [],
+    "false_promote_to_main": 0,
+    "k": 3,
+    "l5_auto_merge": false,
+    "loci": [
+      {
+        "affordance": "heal_queue",
+        "context": "heal",
+        "kind": "risk",
+        "path": "samples/heal-queue/known_bug.rs",
+        "score": 0.82,
+        "sigma": -0.82,
+        "source": "quest_sigma_heal"
+      },
+      {
+        "affordance": "heal_queue",
+        "context": "heal",
+        "kind": "risk",
+        "path": "samples/sast/unsafe_exec.c",
+        "score": 0.55,
+        "sigma": -0.55,
+        "source": "quest_sigma_heal"
+      },
+      {
+        "affordance": "security_review",
+        "context": "security",
+        "kind": "risk",
+        "path": "crates/symbotree-cache/src/secret_masking.rs",
+        "score": 0.71,
+        "sigma": 0.71,
+        "source": "quest_sigma_security"
+      }
+    ],
+    "main_untouched": true,
+    "mode": "sandbox_human_merge",
+    "ok": true,
+    "precision_at_k": 0.6666666666666666,
+    "precision_at_k_floor": 0.66,
+    "rx_plan": {
+      "force_push_main": false,
+      "heal_queue_items": 3,
+      "locus_count": 3,
+      "surgery_intents": 3
+    }
+  },
+  "ticket": "COGARCH-3506"
+}
