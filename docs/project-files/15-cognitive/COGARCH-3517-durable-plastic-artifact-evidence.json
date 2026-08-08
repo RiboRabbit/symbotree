@@ -12,7 +12,7 @@
     "plasticity_pin": "SYMBOTREE_PLASTICITY unset/0 fail-closed default",
     "promote_authorize_pin": "SYMBOTREE_PLASTIC_PROMOTE_AUTHORIZE unset/0"
   },
-  "claim": "COGARCH-3517 implemented locally (durable plastic artifact + honesty fields). Live private-plane still on pre-3517 binary: plasticity fail-closed applied=false tint_applied=false reason=plasticity_disabled, Cal pass on ee35f1f\u2026, mcp_tools_new=0, tool inventory 16 unchanged, 3508\u20133516 non-regress. durable_* fields require plane redeploy for live enablement proof; maturity content_hash ee35f1f\u2026 and file sha256 4e7891be\u2026 unchanged.",
+  "claim": "COGARCH-3517 live on private-plane after redeploy: plasticity envelope carries durable_ticket=COGARCH-3517 with durable_loaded=false durable_written=false promote_ready=false under default pins (plasticity_disabled); tint_applied=false; Cal pass on ee35f1f\u2026; mcp_tools_new=0; tool inventory 16 unchanged; maturity content_hash ee35f1f\u2026 / sha256 4e7891be\u2026 untouched; 3508\u20133516 non-regress on land/evolve.",
   "durable_gate_matrix": [
     {
       "artifact_present": false,
@@ -90,7 +90,7 @@
     "new_mcp_tool_or_mode",
     "weight_explosion_outside_C"
   ],
-  "generated_at": "2026-08-08T17:40:52Z",
+  "generated_at": "2026-08-08T18:08:54Z",
   "kpis": {
     "clip_eps": 0.25,
     "complexity": "O(d)",
@@ -117,28 +117,39 @@
     "applied": false,
     "autonomy_edge_pack_context": false,
     "cal_passed": true,
-    "durable_fields_on_live_binary": false,
+    "complexity_durable_persist": "O(d)",
+    "durable_loaded": false,
+    "durable_reason": "plasticity_disabled",
+    "durable_ticket": "COGARCH-3517",
+    "durable_written": false,
     "e_infinity_ticket": "COGARCH-3514",
     "maturity_content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
     "maturity_file_sha256": "4e7891be8fce8c09aa3563269d6e7bb15f4b65a81ba1d9531852b3012bcceae3",
     "maturity_fs_mutated": false,
     "mcp_tools_new": 0,
-    "mode": "land",
-    "note": "pre-3517 plane binary; durable honesty fields land after redeploy",
+    "modes_probed": [
+      "land",
+      "roam",
+      "evolve"
+    ],
     "plane": "symbotree-private-plane",
     "plasticity_ticket": "COGARCH-3515",
+    "promote_ready": false,
     "quotient_ticket": "COGARCH-3509",
+    "redeployed": true,
+    "schema_mentions_3517": true,
     "sticky_ticket": "COGARCH-3513",
     "tint_applied": false,
     "tint_ticket": "COGARCH-3516",
+    "tool_inventory_count": 16,
     "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
-    "world_id": "cogarch-3517-post-impl-baseline"
+    "world_id": "cogarch-3517-post-redeploy"
   },
   "live_private_plane": {
     "applied": false,
     "cal_passed": true,
     "durable_loaded": false,
-    "durable_ticket": null,
+    "durable_ticket": "COGARCH-3517",
     "durable_written": false,
     "e_infinity_ticket": "COGARCH-3514",
     "maturity_fs_mutated": false,
@@ -204,6 +215,8 @@
     "LOAD1_PLASTICITY0_no_durable": "pass",
     "LOAD1_PLASTICITY1_cal_fail_no_durable": "pass_or_gate",
     "LOAD1_PLASTICITY1_cal_pass_no_artifact_session_only": "pass",
+    "live_3517_fields_present": "pass",
+    "live_default_pin_fail_closed": "pass",
     "maturity_sha_unchanged": "pass",
     "persist_reload_roundtrip_clip_ok": "pass",
     "promote_maturity_path_refused": "pass",
