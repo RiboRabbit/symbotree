@@ -376,10 +376,11 @@ Without silent opens — **explicit product ask recorded 2026-08-08** unlocks E5
 6. ~~**Default-on σ load (product authorized)**~~ — done as **COGARCH-3505** (`load_enabled_default: true`; explicit `LOAD=0` for ADR D7 eval).
 7. ~~**E5 attending clinic (sandbox)**~~ — done as **COGARCH-3506** (`sandbox_human_merge`; `false_promote_to_main=0`; L5 auto-merge still false).
 8. ~~**Fleet cognition Phase 0**~~ — done as **COGARCH-3507** (tenant isolation; E2–E∞ charter opened; full E2/E3/E4/E6/E∞ implementations remain follow-ons).
+9. ~~**Deploy honesty / calibrated σ live**~~ — done as **COGARCH-3508** (committed maturity+fixture, walk-up search roots, embedded prior, refresh sync, CI `LOAD=0`; live non-fixed after plane refresh/rebuild).
 
-**Still deferred (chartered follow-ons, not silent):** full E2 quotient atlas; E3 CRDT shared worlds; E4 CLOUD-1607 FS stitch; E6 sticky multi-host; E∞ continuous Cov→1; L5 auto-merge to `main`.
+**Still deferred (chartered follow-ons, not silent):** full E2 quotient atlas (**COGARCH-3509**); E5 clinic depth (**COGARCH-3510**); adaptive \(\tau\)+replay (**COGARCH-3511**); E3 CRDT (**COGARCH-3512**); E4 CLOUD-1607 FS stitch; E6 sticky multi-host (**COGARCH-3513**); E∞ continuous Cov→1 (**COGARCH-3514**); L5 auto-merge to `main`.
 
-Hard dependency: Phase 5 soak **before** advertising homeostasis; E1 promote **before** E5 clinic; PoA aggregator **before** branding “living brain arrival”; opt-in session evidence **before** default-on; sandbox `main_untouched` **before** any clinic apply path.
+Hard dependency: Phase 5 soak **before** advertising homeostasis; E1 promote **before** E5 clinic; PoA aggregator **before** branding “living brain arrival”; opt-in session evidence **before** default-on; sandbox `main_untouched` **before** any clinic apply path; **deploy honesty (3508) before E2**.
 
 ---
 

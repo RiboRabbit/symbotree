@@ -5431,3 +5431,38 @@ phases:
           Adversarial tenant isolation suite green; epochs E2–E∞ charter-opened;
           full fleet implementations deferred.
         depends_on: [COGARCH-3506]
+
+  - id: 38
+    name: Cognitive Architect — Deploy honesty / calibrated σ live
+    goal: >
+      Prove the deployed private-plane daemon loads WORLD-3406 maturity weights
+      by default (weight_source non-fixed when LOAD unset; fixed under LOAD=0).
+      Sync/commit artifact onto plane search roots; embed last-resort prior;
+      CI pin LOAD=0. Block E2+ until this gate passes. No epoch feature work.
+    tickets:
+      - id: COGARCH-3508
+        title: Deploy honesty — calibrated σ live on plane
+        epic: COGARCH-3500
+        priority: 159
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3508-deploy-calibrated-live-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3508-deploy-calibrated-live-evidence.json,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            docs/project-files/14-world/fixtures/sigma-weights-maturity-v1.json,
+            .symbotree/sigma-weights-maturity-v1.json,
+            crates/symbotree-daemon/src/ontology.rs,
+            scripts/refresh_private_plane_host.sh,
+            python/symbotree_orchestrator/symbotree_orchestrator/deploy_calibrated_live.py,
+            python/symbotree_orchestrator/tests/test_deploy_calibrated_live.py,
+            .circleci/config.yml,
+            .github/workflows/ci.yml,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          Root-cause: gitignored maturity missing on plane_checkout search root.
+          Fix: commit maturity+fixture, walk-up roots, embedded prior, refresh
+          sync, CI LOAD=0. Live baseline fixed until plane refresh/rebuild.
+          Does not start E2/E3/E5-depth/E6/E∞.
+        depends_on: [COGARCH-3507]

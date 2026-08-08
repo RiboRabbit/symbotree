@@ -10,14 +10,22 @@
 //! σ(v|C) = tanh(w(C)ᵀ s(v)) ∈ (−1, 1)
 //! ```
 //!
-//! Runtime resolution (ADR D5):
+//! Runtime resolution (ADR D5 / COGARCH-3508):
 //! 1. `SYMBOTREE_SIGMA_WEIGHTS` override path (ops escape)
-//! 2. else `.symbotree/sigma-weights-vN.json` when load enabled
-//!    (COGARCH-3505 default **ON**; explicit off → skip)
+//! 2. else, when load enabled (COGARCH-3505 default **ON**; explicit off → skip):
+//!    a. `.symbotree/sigma-weights-v1.json` under search roots
+//!    b. `.symbotree/sigma-weights-maturity-v1.json` under search roots
+//!    c. committed fixture `docs/.../fixtures/sigma-weights-maturity-v1.json`
+//!    d. embedded WORLD-3406 maturity prior (deploy honesty; plane root miss)
 //! 3. else frozen 3304 w(C) constants
+//!
+//! Search roots: `SYMBOTREE_AGENT_WORKSPACE`, `SYMBOTREE_WORKSPACE`, then the
+//! Cargo/git workspace root walked from cwd (not cwd alone) — so plane
+//! checkout and agent mirrors both resolve the committed maturity artifact.
 //!
 //! Honesty: locus replies stamp `weight_source` =
 //! `fixed | calibrated:<content_hash> | override:<content_hash>`.
+//! CI / ADR D7 eval must pin `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`.
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -46,6 +54,20 @@ pub const SIGMA_WEIGHTS_V1_REL: &str = ".symbotree/sigma-weights-v1.json";
 
 /// WORLD-3406 maturity artifact (COGARCH-3505 default-on fallback when v1 absent).
 pub const SIGMA_WEIGHTS_MATURITY_REL: &str = ".symbotree/sigma-weights-maturity-v1.json";
+
+/// Committed canonical maturity prior (COGARCH-3508). Survives gitignored
+/// runtime `.symbotree/*` churn and lands on plane_checkout after refresh.
+pub const SIGMA_WEIGHTS_MATURITY_FIXTURE_REL: &str =
+    "docs/project-files/14-world/fixtures/sigma-weights-maturity-v1.json";
+
+/// WORLD-3406 maturity `content_hash` pin (COGARCH-3508 deploy honesty).
+pub const SIGMA_WEIGHTS_MATURITY_CONTENT_HASH: &str =
+    "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de";
+
+/// Embedded maturity prior bytes (same content as the committed fixture).
+/// Last-resort when FS search roots miss the artifact after a plane sync gap.
+const EMBEDDED_MATURITY_WEIGHTS: &str =
+    include_str!("../../../docs/project-files/14-world/fixtures/sigma-weights-maturity-v1.json");
 
 /// Quest / scoring context C.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -213,7 +235,50 @@ fn workspace_root() -> PathBuf {
             }
         }
     }
-    env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+    discover_repo_root(&env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+}
+
+/// Walk up from `start` to the Cargo workspace / git root. COGARCH-3508:
+/// daemon CWD is often a crate dir under tests; plane CWD is the checkout root.
+fn discover_repo_root(start: &Path) -> PathBuf {
+    let mut cur = start.to_path_buf();
+    loop {
+        if cur.join("Cargo.toml").is_file() && cur.join("crates").is_dir() {
+            return cur;
+        }
+        if cur.join(".git").exists() && cur.join("Cargo.toml").is_file() {
+            return cur;
+        }
+        if !cur.pop() {
+            break;
+        }
+    }
+    start.to_path_buf()
+}
+
+/// Ordered roots for calibrated artifact search (deduped).
+fn search_roots() -> Vec<PathBuf> {
+    let mut roots: Vec<PathBuf> = Vec::new();
+    let push = |p: PathBuf, roots: &mut Vec<PathBuf>| {
+        if !roots.iter().any(|r| r == &p) {
+            roots.push(p);
+        }
+    };
+    for key in ["SYMBOTREE_AGENT_WORKSPACE", "SYMBOTREE_WORKSPACE"] {
+        if let Ok(raw) = env::var(key) {
+            let trimmed = raw.trim();
+            if !trimmed.is_empty() {
+                push(PathBuf::from(trimmed), &mut roots);
+            }
+        }
+    }
+    let cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    push(discover_repo_root(&cwd), &mut roots);
+    push(cwd, &mut roots);
+    if roots.is_empty() {
+        push(PathBuf::from("."), &mut roots);
+    }
+    roots
 }
 
 fn default_calibrated_artifact_path() -> PathBuf {
@@ -224,13 +289,47 @@ fn maturity_calibrated_artifact_path() -> PathBuf {
     workspace_root().join(SIGMA_WEIGHTS_MATURITY_REL)
 }
 
-/// Prefer v1, then maturity (COGARCH-3505), so WORLD-3404's optional v1 pin
-/// is not forced to carry the 3406 maturity hash.
-fn calibrated_artifact_candidates() -> [PathBuf; 2] {
+fn maturity_fixture_artifact_path() -> PathBuf {
+    workspace_root().join(SIGMA_WEIGHTS_MATURITY_FIXTURE_REL)
+}
+
+/// Relative candidate paths under each search root (COGARCH-3505 + 3508).
+fn calibrated_artifact_rel_paths() -> [&'static str; 3] {
     [
-        default_calibrated_artifact_path(),
-        maturity_calibrated_artifact_path(),
+        SIGMA_WEIGHTS_V1_REL,
+        SIGMA_WEIGHTS_MATURITY_REL,
+        SIGMA_WEIGHTS_MATURITY_FIXTURE_REL,
     ]
+}
+
+/// Prefer v1, then maturity runtime, then committed fixture (COGARCH-3508).
+fn calibrated_artifact_candidates() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for root in search_roots() {
+        for rel in calibrated_artifact_rel_paths() {
+            let p = root.join(rel);
+            if !out.iter().any(|q| q == &p) {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
+fn path_meta_fingerprint(path: &Path) -> String {
+    fs::metadata(path)
+        .ok()
+        .map(|m| {
+            format!(
+                "{}:{}",
+                m.len(),
+                m.modified()
+                    .ok()
+                    .map(|t| format!("{t:?}"))
+                    .unwrap_or_default()
+            )
+        })
+        .unwrap_or_else(|| "missing".into())
 }
 
 fn env_fingerprint() -> String {
@@ -242,54 +341,23 @@ fn env_fingerprint() -> String {
     };
     let art = default_calibrated_artifact_path();
     let mat = maturity_calibrated_artifact_path();
-    let meta = fs::metadata(&art)
-        .ok()
-        .map(|m| {
-            format!(
-                "{}:{}",
-                m.len(),
-                m.modified()
-                    .ok()
-                    .map(|t| format!("{t:?}"))
-                    .unwrap_or_default()
-            )
-        })
-        .unwrap_or_else(|| "missing".into());
-    let mat_meta = fs::metadata(&mat)
-        .ok()
-        .map(|m| {
-            format!(
-                "{}:{}",
-                m.len(),
-                m.modified()
-                    .ok()
-                    .map(|t| format!("{t:?}"))
-                    .unwrap_or_default()
-            )
-        })
-        .unwrap_or_else(|| "missing".into());
+    let fix = maturity_fixture_artifact_path();
+    let meta = path_meta_fingerprint(&art);
+    let mat_meta = path_meta_fingerprint(&mat);
+    let fix_meta = path_meta_fingerprint(&fix);
     let ovr_meta = {
         let p = override_path.trim();
         if p.is_empty() {
             "none".into()
         } else {
-            fs::metadata(p)
-                .ok()
-                .map(|m| {
-                    format!(
-                        "{}:{}:{}",
-                        p,
-                        m.len(),
-                        m.modified()
-                            .ok()
-                            .map(|t| format!("{t:?}"))
-                            .unwrap_or_default()
-                    )
-                })
-                .unwrap_or_else(|| format!("{p}:missing"))
+            let m = path_meta_fingerprint(Path::new(p));
+            format!("{p}:{m}")
         }
     };
-    format!("load={load}|ovr={ovr_meta}|art={meta}|mat={mat_meta}")
+    format!(
+        "load={load}|ovr={ovr_meta}|art={meta}|mat={mat_meta}|fix={fix_meta}|emb={}",
+        SIGMA_WEIGHTS_MATURITY_CONTENT_HASH
+    )
 }
 
 fn resolve_weights() -> ResolvedWeights {
@@ -336,7 +404,9 @@ fn resolve_weights_uncached(fingerprint: String) -> ResolvedWeights {
     }
 
     // (b) calibrated artifact when load enabled (COGARCH-3505 default ON).
-    // Prefer v1, then maturity; missing/invalid → fixed (fail-closed).
+    // Prefer v1 → maturity runtime → committed fixture → embedded prior.
+    // Missing/invalid FS candidates fall through; embedded is last resort
+    // (COGARCH-3508 deploy honesty). LOAD=0 skips this entire branch.
     if sigma_weights_load_enabled() {
         for path in calibrated_artifact_candidates() {
             match load_weight_artifact(&path) {
@@ -351,12 +421,27 @@ fn resolve_weights_uncached(fingerprint: String) -> ResolvedWeights {
                 Err(_reason) => continue,
             }
         }
-        return ResolvedWeights {
-            source: WeightSource::Fixed,
-            table: None,
-            cal_metrics: None,
-            fingerprint,
-        };
+        match load_weight_artifact_bytes(
+            EMBEDDED_MATURITY_WEIGHTS.as_bytes(),
+            "embedded:maturity-v1",
+        ) {
+            Ok((table, hash, metrics)) => {
+                return ResolvedWeights {
+                    source: WeightSource::Calibrated { content_hash: hash },
+                    table: Some(table),
+                    cal_metrics: metrics,
+                    fingerprint,
+                };
+            }
+            Err(_reason) => {
+                return ResolvedWeights {
+                    source: WeightSource::Fixed,
+                    table: None,
+                    cal_metrics: None,
+                    fingerprint,
+                };
+            }
+        }
     }
 
     // (c) frozen 3304 constants
@@ -368,13 +453,17 @@ fn resolve_weights_uncached(fingerprint: String) -> ResolvedWeights {
     }
 }
 
-/// Load + feature-freeze validate a sigma-weights artifact.
+/// Load + feature-freeze validate a sigma-weights artifact from a filesystem path.
 ///
 /// Refuses when `feature_dim ≠ 10` or any context key is missing / wrong length.
 fn load_weight_artifact(path: &Path) -> Result<LoadedWeights, String> {
     let bytes = fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
-    let v: Value =
-        serde_json::from_slice(&bytes).map_err(|e| format!("json {}: {e}", path.display()))?;
+    load_weight_artifact_bytes(&bytes, &path.display().to_string())
+}
+
+/// Load + feature-freeze validate sigma-weights JSON bytes (FS or embedded).
+fn load_weight_artifact_bytes(bytes: &[u8], label: &str) -> Result<LoadedWeights, String> {
+    let v: Value = serde_json::from_slice(bytes).map_err(|e| format!("json {label}: {e}"))?;
 
     let feature_dim = v
         .get("feature_dim")
@@ -424,7 +513,7 @@ fn load_weight_artifact(path: &Path) -> Result<LoadedWeights, String> {
         .map(str::to_string)
         .unwrap_or_else(|| {
             let mut hasher = Sha256::new();
-            hasher.update(&bytes);
+            hasher.update(bytes);
             hex::encode(hasher.finalize())
         });
 
@@ -977,6 +1066,66 @@ mod tests {
             reset_weight_resolution_cache();
             assert!(sigma_weights_load_enabled());
             assert_eq!(weight_source_honesty(), "calibrated:defaulthash01");
+            env::remove_var("SYMBOTREE_AGENT_WORKSPACE");
+        });
+    }
+
+    /// COGARCH-3508: empty search roots still calibrate via embedded maturity
+    /// prior when LOAD unset; explicit LOAD=0 forces fixed (ADR D7).
+    #[test]
+    fn deploy_honesty_embedded_maturity_when_fs_miss_and_load0_fixed() {
+        with_clean_env(|| {
+            let empty = tempdir().unwrap();
+            // Point search roots at an empty tree (no .symbotree, no fixture).
+            env::set_var("SYMBOTREE_AGENT_WORKSPACE", empty.path());
+            env::set_var("SYMBOTREE_WORKSPACE", empty.path());
+            env::remove_var(ENV_SIGMA_WEIGHTS);
+            env::remove_var(ENV_SIGMA_WEIGHTS_LOAD);
+            reset_weight_resolution_cache();
+            assert!(sigma_weights_load_enabled());
+            let honesty = weight_source_honesty();
+            assert!(
+                honesty.starts_with("calibrated:"),
+                "expected embedded calibrated honesty, got {honesty}"
+            );
+            assert_eq!(
+                honesty,
+                format!("calibrated:{SIGMA_WEIGHTS_MATURITY_CONTENT_HASH}")
+            );
+
+            env::set_var(ENV_SIGMA_WEIGHTS_LOAD, "0");
+            reset_weight_resolution_cache();
+            assert!(!sigma_weights_load_enabled());
+            assert_eq!(weight_source_honesty(), "fixed");
+            env::remove_var("SYMBOTREE_AGENT_WORKSPACE");
+            env::remove_var("SYMBOTREE_WORKSPACE");
+        });
+    }
+
+    /// COGARCH-3508: committed fixture path under workspace root is discovered.
+    #[test]
+    fn deploy_honesty_loads_committed_fixture_rel_path() {
+        with_clean_env(|| {
+            let dir = tempdir().unwrap();
+            let fix_dir = dir.path().join("docs/project-files/14-world/fixtures");
+            fs::create_dir_all(&fix_dir).unwrap();
+            let art = fix_dir.join("sigma-weights-maturity-v1.json");
+            let body = json!({
+                "schema": "symbotree-sigma-weights-v1",
+                "feature_dim": FEATURE_DIM,
+                "content_hash": "fixturehash3508",
+                "weights": {
+                    "explore": QuestContext::Explore.fixed_weights().to_vec(),
+                    "security": QuestContext::Security.fixed_weights().to_vec(),
+                    "heal": QuestContext::Heal.fixed_weights().to_vec(),
+                    "latency": QuestContext::Latency.fixed_weights().to_vec(),
+                },
+            });
+            fs::write(&art, serde_json::to_vec_pretty(&body).unwrap()).unwrap();
+            env::set_var("SYMBOTREE_AGENT_WORKSPACE", dir.path());
+            env::remove_var(ENV_SIGMA_WEIGHTS_LOAD);
+            reset_weight_resolution_cache();
+            assert_eq!(weight_source_honesty(), "calibrated:fixturehash3508");
             env::remove_var("SYMBOTREE_AGENT_WORKSPACE");
         });
     }

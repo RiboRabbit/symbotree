@@ -1,0 +1,91 @@
+{
+  "adr": "docs/project-files/15-cognitive/COGARCH-3508-deploy-calibrated-live-adr.md",
+  "catalog": {
+    "COGARCH-3505": "implemented",
+    "COGARCH-3507": "implemented",
+    "COGARCH-3508": "implemented",
+    "next_open_38": null
+  },
+  "ci_hygiene": {
+    "circleci_pinned": true,
+    "github_pinned": true,
+    "load0_pin": "SYMBOTREE_SIGMA_WEIGHTS_LOAD=0",
+    "write_env": "SYMBOTREE_WRITE_SIGMA_EVIDENCE"
+  },
+  "claim": "If load enabled and a valid maturity/v1 artifact (FS or embedded) is found, honesty emits weight_source != fixed; LOAD=0 forces fixed.",
+  "complexity": {
+    "space": "O(d*|C|) weight table",
+    "time": "O(R*P) path probes + O(d*|C|) parse"
+  },
+  "edge_byte_stable": true,
+  "epic": "COGARCH-3500",
+  "eval_d7_fixed_policy_pin": "SYMBOTREE_SIGMA_WEIGHTS_LOAD=0",
+  "expected_maturity_content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+  "fail_closed_reasons": [],
+  "falsification": [
+    "fixed_after_redeploy_with_valid_prior",
+    "calibrated_under_explicit_load0",
+    "edge_allowlist_widened",
+    "new_mcp_tool_added"
+  ],
+  "live_mcp": {
+    "H_S": "2fbdd69458b5ba351d126f821e0e499b378b969fc36238c7a16c1ea719a558b7",
+    "baseline_fixed": true,
+    "baseline_weight_source": "fixed",
+    "homeostasis_fatigue": "threshold_up",
+    "note": "Live non-fixed under default LOAD requires plane refresh/rebuild so FS fixture or embedded prior is active. This evidence records baseline + code/CI gate; operator runbook completes post-redeploy measurement.",
+    "weight_source_after_redeploy": null,
+    "weight_source_load0": null
+  },
+  "load_flag": "SYMBOTREE_SIGMA_WEIGHTS_LOAD",
+  "mcp_tools_new": 0,
+  "measured_at": "2026-08-08T08:50:23Z",
+  "note": "Deploy honesty for calibrated \u03c3. Frozen offline prior only. Blocks epoch work until live hubs show non-fixed under default LOAD.",
+  "ok": true,
+  "ontology_markers": {
+    "ci_load0_pin_circle": true,
+    "ci_load0_pin_github": true,
+    "deploy_honesty_test": true,
+    "discover_repo_root": true,
+    "documents_default_on": true,
+    "embedded_maturity_prior": true,
+    "fixture_path_test": true,
+    "fixture_rel_in_resolver": true,
+    "gitignore_allows_maturity": true,
+    "has_load_flag": true,
+    "hashes_match_expected": true,
+    "load0_fixed_test": true,
+    "maturity_content_hash_pin": true,
+    "maturity_fixture_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "maturity_fixture_present": true,
+    "maturity_runtime_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "maturity_runtime_present": true,
+    "refresh_syncs_maturity": true
+  },
+  "operator_runbook_oneliner": "bash scripts/refresh_private_plane_host.sh --ref origin/main --restart-daemon",
+  "out_of_scope": [
+    "E2_quotient_atlas",
+    "E3_CRDT",
+    "E5_clinic_depth",
+    "E6_sticky_atlas",
+    "E_inf_cov_soak",
+    "online_sgd",
+    "STREAM_302_rewrite",
+    "L5_auto_merge"
+  ],
+  "pack_context_on_edge": false,
+  "phase": 38,
+  "residual_risks": [
+    "stale_live_process_until_refresh_rebuild",
+    "plane_sync_lag_without_fixture_or_embed",
+    "ci_job_missing_load0_pin",
+    "agent_symbotree_not_daemon_os_root"
+  ],
+  "root_cause": {
+    "live_baseline_weight_source": "fixed",
+    "live_bytes_source": "plane_checkout",
+    "live_fs_identity": "session",
+    "summary": "Maturity prior was gitignored runtime-only; plane_checkout search root lacked the file; agent .symbotree is not the daemon OS weight path."
+  },
+  "ticket": "COGARCH-3508"
+}

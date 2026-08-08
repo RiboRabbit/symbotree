@@ -87,6 +87,9 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
+        # COGARCH-3508 / ADR D7: pin fixed-policy eval under default-on σ load.
+        env:
+          SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
         run: cargo test --workspace
 
   python:
@@ -112,6 +115,7 @@ jobs:
       - name: Pytest (unit)
         env:
           SYMBOTREE_SKIP_LIVE: "1"
+          SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
         run: |
           export PYTHONPATH=python/symbotree_orchestrator
           pytest -q -m "not integration" python/symbotree_orchestrator/tests

@@ -163,6 +163,8 @@ check_contracts() {
     || { warn "refresh missing Cloud Run never-widen note"; fail=1; }
   grep -qi 'cloud run\|AUTONOMY_EDGE' "$0" \
     || { warn "refresh missing public edge invariant"; fail=1; }
+  grep -q 'sync_sigma_maturity_artifact\|sigma-weights-maturity' "$0" \
+    || { warn "refresh missing COGARCH-3508 maturity artifact sync"; fail=1; }
 
   # Must NOT re-implement full bootstrap (OS/rustup/Tailscale join).
   if grep -E '^[[:space:]]+(apt-get|rustup)' "$0" >/dev/null 2>&1; then
@@ -395,6 +397,31 @@ git_refresh() {
   AFTER_SHA="$(current_sha)"
   BEFORE_SHA="${before}"
   log "after_sha=${AFTER_SHA}"
+  # COGARCH-3508: ensure maturity prior is on plane workspace root for σ load.
+  sync_sigma_maturity_artifact
+}
+
+# COGARCH-3508 — Deploy honesty: place WORLD-3406 maturity weights where
+# ontology workspace_root() search finds them (plane checkout .symbotree/).
+# Prefers already-committed runtime path; else copies committed fixture.
+sync_sigma_maturity_artifact() {
+  local runtime="${WORKSPACE}/.symbotree/sigma-weights-maturity-v1.json"
+  local fixture="${WORKSPACE}/docs/project-files/14-world/fixtures/sigma-weights-maturity-v1.json"
+  if [[ "${DRY_RUN}" -eq 1 ]]; then
+    log "dry-run: would sync sigma maturity artifact → ${runtime}"
+    return 0
+  fi
+  if [[ -f "${runtime}" ]]; then
+    log "sigma maturity artifact present: ${runtime}"
+    return 0
+  fi
+  if [[ -f "${fixture}" ]]; then
+    mkdir -p "${WORKSPACE}/.symbotree"
+    cp -f "${fixture}" "${runtime}"
+    log "synced sigma maturity fixture → ${runtime}"
+    return 0
+  fi
+  warn "COGARCH-3508: maturity artifact missing (runtime+fixture); weight_source may stay fixed until embedded binary ships"
 }
 
 build_daemon_incremental() {
