@@ -472,4 +472,15 @@ mod tests {
         assert!(!AUTONOMY_EDGE_TOOLS.contains(&"e_infinity_cov"));
         assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
     }
+
+    #[test]
+    fn cogarch_3515_keeps_pack_context_off_autonomy_edge() {
+        // Plasticity is an honesty envelope on pack_context — not a new edge tool.
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("online_plasticity"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"online_plasticity"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"plasticity"));
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+    }
 }

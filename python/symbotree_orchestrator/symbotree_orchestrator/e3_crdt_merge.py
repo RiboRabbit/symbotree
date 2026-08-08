@@ -6,7 +6,7 @@ tenant partitions (COGARCH-3507). Carrier = G-Set of locus paths × LWW-Register
 per path; merge ⊔ is commutative / associative / idempotent. Derived H(S) is
 the Merkle digest of the sorted normal form.
 
-This is **state merge**, not plasticity SGD (COGARCH-3515 stays chartered).
+This is **state merge**, not plasticity SGD (COGARCH-3515 ships separately).
 No second MCP tool; `mode=merge` stays inside pack_context under budget B.
 """
 
@@ -323,12 +323,9 @@ def inspect_3512_markers(root: Path) -> dict[str, Any]:
         "merge_mode_in_platform": '"merge"' in platform and "pack_context_merge" in world,
         "merge_mode_in_mcp_schema": '"merge"' in mcp,
         "cross_tenant_refuse": "MergeRefuse" in e3 or "CrossTenant" in e3,
-        "no_plasticity_sgd_in_3512": (
-            not plasticity_impl.is_file() and mutator_defs.isdisjoint(forbidden)
-        ),
-        "plasticity_cataloged_3515": (
-            "COGARCH-3515" in tickets and "chartered" in tickets
-        ),
+        "no_plasticity_sgd_in_3512": mutator_defs.isdisjoint(forbidden),
+        "plasticity_cataloged_3515": "COGARCH-3515" in tickets,
+        "plasticity_3515_module_present": plasticity_impl.is_file(),
         "clinic_3510_module_present": clinic.is_file(),
         "adaptive_tau_3511_present": "DELTA_TAU_ADAPT" in homeo_t
         and "replay_offline" in homeo_t,
@@ -415,7 +412,7 @@ def build_evidence(
         and getattr(t3512, "status", None) == "implemented"
         and getattr(t3513, "status", None) in ("chartered", "implemented")
         and getattr(t3514, "status", None) == "implemented"
-        and getattr(t3515, "status", None) == "chartered"
+        and getattr(t3515, "status", None) == "implemented"
         and getattr(t3511, "status", None) == "implemented"
         and (not live or (calibrated and e2_ok and clinic_ok and tau_ok
                           and live.get("clamped") is False
@@ -433,7 +430,7 @@ def build_evidence(
             "E3 CRDT same-tenant session merge (G-Set loci × LWW payload); "
             "commutativity/idempotence/associativity; cross_tenant_leakage=0; "
             "eviction≻clamp budget law; 3508–3511 non-regress; zero plasticity SGD "
-            "(3515 chartered); mcp_tools_new=0."
+            "(3515 separate); mcp_tools_new=0."
         ),
         "math": {
             "carrier": "gset_loci_x_lww_payload",
@@ -533,8 +530,8 @@ def build_evidence(
             "stream_302_dialect_changed",
             "new_mcp_tool_added",
             "plasticity_sgd_in_3512_pr",
-            "3515_flipped_off_chartered",
-            "3514_or_3515_flipped_off_chartered",
+            "3515_not_implemented",
+            "3514_or_3515_not_implemented",
             "3508_calibrated_regress",
             "3509_e2_envelope_regress",
             "3510_clinic_module_missing",
@@ -572,7 +569,7 @@ def build_evidence(
             ),
         },
         "plasticity_3515": {
-            "status": "chartered",
+            "status": getattr(t3515, "status", None),
             "product_ask": "approved 2026-08-08; implement after 3514",
             "implemented_in_3512": False,
         },

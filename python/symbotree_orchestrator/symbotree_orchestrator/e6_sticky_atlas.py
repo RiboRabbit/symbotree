@@ -6,7 +6,7 @@ session/host affinity** (pin / lease), not telepathy. Affinity map
 Blast-radius R = continent bound: sticky rehydrate may only pull loci whose
 continent is in the pin's continent set. Cross-tenant sticky attach is
 refused (COGARCH-3507). This is atlas affinity / retrieval reuse — not
-plasticity SGD (COGARCH-3515 stays chartered).
+plasticity SGD (COGARCH-3515 ships separately).
 """
 
 from __future__ import annotations
@@ -271,12 +271,9 @@ def inspect_3513_markers(root: Path) -> dict[str, Any]:
         "e3_rs_present": e3.is_file(),
         "clinic_3510_module_present": clinic.is_file(),
         "adaptive_tau_3511_present": "adaptive_tau" in homeo_t or "ADAPTIVE_TAU" in homeo_t,
-        "no_plasticity_sgd_in_3513": (
-            not plasticity_impl.is_file() and mutator_defs.isdisjoint(forbidden)
-        ),
-        "plasticity_cataloged_3515": (
-            "COGARCH-3515" in tickets and "chartered" in tickets
-        ),
+        "no_plasticity_sgd_in_3513": mutator_defs.isdisjoint(forbidden),
+        "plasticity_cataloged_3515": "COGARCH-3515" in tickets,
+        "plasticity_3515_module_present": plasticity_impl.is_file(),
         "no_stream_302_rewrite": "IntentOp" in stream or "STREAM-302" in stream,
         "ci_load0_pin_github": "SYMBOTREE_SIGMA_WEIGHTS_LOAD" in gh_t and '"0"' in gh_t,
         "ci_load0_pin_circle": "SYMBOTREE_SIGMA_WEIGHTS_LOAD" in cir_t,
@@ -360,7 +357,7 @@ def build_evidence(
         and getattr(t3512, "status", None) == "implemented"
         and getattr(t3513, "status", None) == "implemented"
         and getattr(t3514, "status", None) == "implemented"
-        and getattr(t3515, "status", None) == "chartered"
+        and getattr(t3515, "status", None) == "implemented"
         and getattr(t3511, "status", None) == "implemented"
         and sticky_live_ok
         and (
@@ -388,7 +385,7 @@ def build_evidence(
             "E6 sticky atlas single-host PoC: host-affinity pin π(world_id)→host, "
             "continent blast-radius R, sticky reuse ≥ 0.25 vs prior hubs, "
             "cross_tenant_leakage=0, eviction≻clamp, 3508–3512 non-regress; "
-            "zero plasticity SGD (3515 chartered); mcp_tools_new=0; E4 absent."
+            "zero plasticity SGD (3515 separate); mcp_tools_new=0; E4 absent."
         ),
         "complexity": {
             "sticky_attach": ATTACH_COMPLEXITY,
@@ -484,7 +481,7 @@ def build_evidence(
             "unit/daemon sticky green; plane redeploy exposes sticky envelope on land",
         ),
         "plasticity_3515": {
-            "status": "chartered",
+            "status": getattr(t3515, "status", None),
             "product_ask": "approved 2026-08-08; implement after 3514",
             "implemented_in_3513": False,
         },
@@ -498,7 +495,7 @@ def build_evidence(
             "stream_302_dialect_changed",
             "new_mcp_tool_added",
             "plasticity_sgd_in_3513_pr",
-            "3515_flipped_off_chartered",
+            "3515_not_implemented",
             "3514_flipped_off_chartered",
             "3508_calibrated_regress",
             "3509_e2_envelope_regress",

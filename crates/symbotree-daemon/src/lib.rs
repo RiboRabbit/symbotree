@@ -59,6 +59,7 @@ pub mod e_infinity_cov;
 pub mod fs_identity;
 pub mod homeostasis;
 pub mod mcp;
+pub mod online_plasticity;
 pub mod ontology;
 pub mod platform;
 pub mod quotient;

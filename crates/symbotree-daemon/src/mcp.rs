@@ -575,7 +575,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 COGARCH-3512 adds `merge` (same-tenant CRDT ⊔ of peer world horizons; cross-tenant refuse; Evict_B). \
                 COGARCH-3513 adds E6 sticky atlas envelope on `land` (host-affinity pin + continent blast-radius \
                 rehydrate via focus `sticky:<world_id>`; single-host PoC when E4 absent; cross-tenant refuse). \
-                COGARCH-3514 adds E∞ Cov soak honesty on land/roam/evolve (cumulative working-set hub coverage under B; not plasticity). \
+                COGARCH-3514 adds E∞ Cov soak honesty on land/roam/evolve (cumulative working-set hub coverage under B). \
+                COGARCH-3515 adds guarded online plasticity honesty envelope on land/roam/evolve (Cal gate + LOAD=0 / PLASTICITY=0 fail-closed; session overlay; not a new mode). \
                 CACHE-203 secret masking is \
                 applied before any packed payload leaves the daemon. The \
                 static STREAM-304 schema prefix is emitted once per session \
@@ -624,7 +625,7 @@ pub fn mcp_tools() -> Vec<McpTool> {
                             quest: scored atlas/horizon under context C with κ/Φ/α/σ (WORLD-3304). \
                             evolve: CACHE structural Δ patch + Merkle H(S) ratchet; never full re-land (WORLD-3305). \
                             merge: COGARCH-3512 E3 same-tenant CRDT ⊔ of peer world horizons (G-Set×LWW); refuse cross-tenant; Evict_B. \
-                            land sticky envelope (COGARCH-3513): focus sticky:<world_id> rehydrates same-tenant hubs under continent blast-radius on the sticky host (E4-absent = single-host PoC). land/roam/evolve e_infinity envelope (COGARCH-3514): cumulative Cov soak under B.",
+                            land sticky envelope (COGARCH-3513): focus sticky:<world_id> rehydrates same-tenant hubs under continent blast-radius on the sticky host (E4-absent = single-host PoC). land/roam/evolve e_infinity envelope (COGARCH-3514): cumulative Cov soak under B. land/roam/evolve plasticity envelope (COGARCH-3515): guarded online plasticity honesty (Cal gate; LOAD=0 / PLASTICITY=0 fail-closed).",
                         "default": "comprehend"
                     },
                     "threshold": {
@@ -799,6 +800,10 @@ mod tests {
             tool.description.contains("COGARCH-3514")
                 || tool.description.contains("E∞")
                 || tool.description.contains("Cov soak")
+        );
+        assert!(
+            tool.description.contains("COGARCH-3515")
+                || tool.description.contains("plasticity")
         );
         assert!(tool.description.contains("H_node"));
         assert!(tool.description.contains("clamped"));

@@ -5,7 +5,7 @@ property is **working-set coverage under capacity B**: as land→roam→evolve
 proceeds over a declared corpus + horizon T, cumulative hub coverage
 rises toward 1 without violating eviction≻clamp or inventing a second
 MCP tool. This is coverage / retrieval completeness — not plasticity SGD
-(COGARCH-3515 stays chartered).
+itself (plasticity ships as COGARCH-3515).
 """
 
 from __future__ import annotations
@@ -201,12 +201,9 @@ def inspect_3514_markers(root: Path) -> dict[str, Any]:
         "e6_rs_present": e6.is_file(),
         "clinic_3510_module_present": clinic.is_file(),
         "adaptive_tau_3511_present": "adaptive_tau" in homeo_t or "ADAPTIVE_TAU" in homeo_t,
-        "no_plasticity_sgd_in_3514": (
-            not plasticity_impl.is_file() and mutator_defs.isdisjoint(forbidden)
-        ),
-        "plasticity_cataloged_3515": (
-            "COGARCH-3515" in tickets and "chartered" in tickets
-        ),
+        "no_plasticity_sgd_in_3514": mutator_defs.isdisjoint(forbidden),
+        "plasticity_cataloged_3515": "COGARCH-3515" in tickets,
+        "plasticity_3515_module_present": plasticity_impl.is_file(),
         "no_stream_302_rewrite": "IntentOp" in stream or "STREAM-302" in stream,
         "ci_load0_pin_github": "SYMBOTREE_SIGMA_WEIGHTS_LOAD" in gh_t and '"0"' in gh_t,
         "ci_load0_pin_circle": "SYMBOTREE_SIGMA_WEIGHTS_LOAD" in cir_t,
@@ -272,7 +269,7 @@ def build_evidence(
             "E∞ Cov soak PoC: cumulative working-set hub coverage under fixed B "
             "rises toward floor over T turns (offline constrained soak + land "
             "honesty envelope); clamped_rate=0; isolation=0 leak; 3508–3513 "
-            "non-regress; zero plasticity SGD (3515 chartered); mcp_tools_new=0. "
+            "non-regress; plasticity deferred to 3515 (not in 3514 module); mcp_tools_new=0. "
             "Does not claim omniscience from a single cold land."
         ),
         "complexity": {
@@ -314,9 +311,9 @@ def build_evidence(
         "main_untouched": True,
         "mcp_tools_new": 0,
         "plasticity_3515": {
-            "status": "chartered",
-            "product_ask": "approved 2026-08-08; implement after 3514",
-            "sgd_in_this_pr": False,
+            "status": getattr(t3515, "status", None),
+            "product_ask": "approved 2026-08-08; implemented after 3514",
+            "sgd_in_3514_module": False,
         },
         "falsification": [
             "cum_hub_cov_below_floor_on_operable_soak",
@@ -327,8 +324,7 @@ def build_evidence(
             "edge_allowlist_widened",
             "stream_302_dialect_changed",
             "new_mcp_tool_added",
-            "plasticity_sgd_in_3514_pr",
-            "3515_flipped_off_chartered",
+            "plasticity_sgd_in_3514_module",
             "3508_calibrated_regress",
             "3509_e2_envelope_regress",
             "3510_clinic_module_missing",
@@ -409,7 +405,7 @@ def verify_e_infinity_cov(
         and kpis["ok"] is True
         and getattr(t3513, "status", None) == "implemented"
         and getattr(t3514, "status", None) == "implemented"
-        and getattr(t3515, "status", None) == "chartered"
+        and getattr(t3515, "status", None) == "implemented"
         and ev["l5_auto_merge"] is False
     )
     return {"ok": ok, "evidence": ev}

@@ -25,8 +25,11 @@
 //! COGARCH-3513 adds E6 sticky atlas envelope on `land`: host-affinity pin +
 //! continent blast-radius rehydrate via `focus=["sticky:<world_id>", ...]`.
 //! COGARCH-3514 adds E∞ Cov soak honesty on land/roam/evolve: cumulative
-//! working-set hub coverage under budget \(B\) (not omniscience; not plasticity).
-//! Single-host PoC when E4 FS stitch is absent. Not plasticity SGD (3515).
+//! working-set hub coverage under budget \(B\) (not omniscience).
+//! Single-host PoC when E4 FS stitch is absent.
+//! COGARCH-3515 adds guarded online plasticity honesty envelope on
+//! land/roam/evolve (Cal gate + LOAD=0 / PLASTICITY=0 fail-closed; session
+//! overlay only; no new MCP tool/mode).
 
 use crate::e3_crdt::{LocusPayload, LwwClock, MergeRefuse, SessionFragment};
 use crate::e6_sticky::{
@@ -35,6 +38,7 @@ use crate::e6_sticky::{
 };
 use crate::e_infinity_cov::{record_soak_turn, SoakTurnInput};
 use crate::homeostasis::{attach_homeostasis, HomeostasisState};
+use crate::online_plasticity::record_plasticity_turn;
 use crate::ontology::{
     attach_locus_ontology, continent_mean_sigma, is_masked_signal, score_locus, sigma_bias,
     QuestContext, SIGMA_BIAS_BETA,
@@ -1355,6 +1359,14 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
             );
         }
         payload["e_infinity"] = einf;
+        // COGARCH-3515: guarded plasticity honesty (fail-closed under LOAD=0 /
+        // PLASTICITY=0; envelope field only — not a new pack_context mode).
+        let hubs_for_plastic: Vec<Value> = payload
+            .get("hubs")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        payload["plasticity"] = record_plasticity_turn(&world_id, "land", &hubs_for_plastic);
     }
     Ok(payload)
 }
@@ -1587,6 +1599,13 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
             corpus_hub_paths: &[],
         });
         payload["e_infinity"] = einf;
+        let hubs_for_plastic: Vec<Value> = payload
+            .get("hubs")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        payload["plasticity"] =
+            record_plasticity_turn(&world_id, "roam", &hubs_for_plastic);
     }
     Ok(payload)
 }
@@ -3006,6 +3025,13 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
             corpus_hub_paths: &[],
         });
         payload["e_infinity"] = einf;
+        let hubs_for_plastic: Vec<Value> = payload
+            .get("hubs")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        payload["plasticity"] =
+            record_plasticity_turn(&world_id, "evolve", &hubs_for_plastic);
     }
     Ok(payload)
 }
@@ -4726,5 +4752,33 @@ mod tests {
         // Coverage honesty exposes cum_hub_cov alongside continent / hub_stream.
         assert!(reply["coverage"]["cum_hub_cov"].as_f64().is_some());
         clear_soak_registry_for_tests();
+    }
+
+    #[test]
+    fn plasticity_land_emits_fail_closed_envelope_under_load0() {
+        use crate::online_plasticity::{clear_plastic_registry_for_tests, TICKET};
+        use crate::platform::pack_context;
+        clear_plastic_registry_for_tests();
+        // CI pin: LOAD=0 ⇒ plasticity must no-op (no silent drift).
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
+        std::env::remove_var("SYMBOTREE_PLASTICITY");
+        crate::ontology::reset_weight_resolution_cache();
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("plasticity.db");
+        let world_id = format!("tenant:alpha:plast-{}", std::process::id());
+        let reply = pack_context(land_request(&world_id, &cache)).expect("land");
+        assert_eq!(reply["clamped"], false);
+        let plast = reply.get("plasticity").expect("plasticity envelope");
+        assert_eq!(plast["ticket"], TICKET);
+        assert_eq!(plast["applied"], false);
+        assert_eq!(plast["reason"], "load0_pin");
+        assert_eq!(plast["maturity_fs_mutated"], false);
+        assert_eq!(plast["edge_mutator"], false);
+        assert_eq!(plast["mcp_tools_new"], 0);
+        // 3514 non-regress on same land.
+        assert_eq!(reply["e_infinity"]["ticket"], "COGARCH-3514");
+        clear_plastic_registry_for_tests();
+        std::env::remove_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD");
+        crate::ontology::reset_weight_resolution_cache();
     }
 }
