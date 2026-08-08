@@ -372,10 +372,11 @@ Without opening E2–E∞ silently:
 2. ~~**Mature E1 promote**~~ — evidence green (WORLD-3406: `gate_pass: true`, `promote_ready: true`, `fixture_heavy: false`); **`load_enabled_default` stays false / ops opt-in**.
 3. ~~**Wire Proof-of-Arrival checklist**~~ — done as cite-and-verify aggregator **COGARCH-3502** (`docs/project-files/15-cognitive/COGARCH-3502-proof-of-arrival.json` + ADR). Reads existing WORLD/CTXPACK/COGARCH JSON only; no second MCP tool; does not re-run soaks in CI.
 4. ~~**Ops opt-in calibrated σ load gate**~~ — done as **COGARCH-3503** (ADR + fail-closed \(P_{\mathrm{load}}\) precheck + runbook + evidence). PoA `arrival: true` cited; default still **OFF**; reversible unset.
+5. ~~**Opt-in calibrated-load session evidence**~~ — done as **COGARCH-3504** (ADR + process-local `ScopedLoadEnv` harness + honesty/rollback evidence citing `ontology.rs`). Session exercised; default still **OFF**; E5 still closed.
 
 **Still closed:** E5 attending clinic (**pending explicit E5 ask**); runtime σ-weight load default-on; E2–E∞. If PoA reports `arrival: false`, prefer the smallest follow-on that closes a **B** or **D** KPI hole (Phase 4 deepen) as a *separate* ticket — do not auto-open E5.
 
-Hard dependency: Phase 5 soak **before** advertising homeostasis; E1 promote **before** E5 clinic ask; PoA aggregator **before** branding “living brain arrival”; ops opt-in load gate **before** any deployment sets `SYMBOTREE_SIGMA_WEIGHTS_LOAD`.
+Hard dependency: Phase 5 soak **before** advertising homeostasis; E1 promote **before** E5 clinic ask; PoA aggregator **before** branding “living brain arrival”; ops opt-in load gate **before** any deployment sets `SYMBOTREE_SIGMA_WEIGHTS_LOAD`; opt-in session evidence **before** treating the unlock path as proven.
 
 ---
 
