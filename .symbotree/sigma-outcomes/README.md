@@ -14,7 +14,8 @@ writes for labeled σ outcomes live here (CLOUD-1609 allowlist: `.symbotree/**`)
 | `.symbotree/sigma-outcomes/*.jsonl` | Runtime corpus / splits / human ingest (local; gitignored) |
 | `docs/project-files/14-world/WORLD-3402-ingest-report.json` | Ingest report (committed) |
 | `.symbotree/sigma-weights-v1.json` | WORLD-3403 weight artifact (gitignored; **not** loaded by default) |
-| `.symbotree/sigma-weights-maturity-v1.json` | WORLD-3406 authorized dry-retrain artifact (gitignored; load still default-off) |
+| `.symbotree/sigma-weights-maturity-v1.json` | WORLD-3406 authorized maturity prior (**committed** as of COGARCH-3508; default-on load) |
+| `docs/project-files/14-world/fixtures/sigma-weights-maturity-v1.json` | Canonical committed copy for plane checkout / embed |
 | `docs/project-files/14-world/WORLD-3403-training-report.json` | Phase 29 offline training report (committed; authority echo) |
 | `docs/project-files/14-world/WORLD-3406-*.json` | Phase 30 maturity + dry re-eval evidence |
 
@@ -67,10 +68,13 @@ When `.symbotree/heal-queue.json` is empty, prefer MCP `ingest_heal_queue`
 
 ## Honesty
 
-- Runtime `weight_source` remains **fixed** by default (WORLD-3404 load path
-  default-off; even after a true `gate_pass`, ops must opt in).
+- Runtime `weight_source` is **calibrated:\<hash\>** when load is enabled (COGARCH-3505
+  default-on) and a valid maturity/v1 artifact is found on search roots or via
+  the COGARCH-3508 embedded prior; explicit `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`
+  restores **fixed** (ADR D7).
 - Label mass meeting ADR count floors ≠ Cal promote evidence (WORLD-3405).
 - WORLD-3403 sets `promote_ready: false` on fixture-heavy corpus.
 - WORLD-3406 may stamp `promote_ready: true` only when ADR D4 floors pass on
-  non-fixture-heavy held evidence; load stays default-off; E5 stays closed
-  until an explicit follow-up ask.
+  non-fixture-heavy held evidence; E5 stays sandbox-human-merge (COGARCH-3506).
+- Deploy honesty (COGARCH-3508): agent `.symbotree` alone is not plane proof —
+  refresh/rebuild required for live hubs.

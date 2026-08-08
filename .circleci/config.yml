@@ -90,6 +90,10 @@ jobs:
       - run:
           name: Test
           no_output_timeout: 20m
+          # COGARCH-3508 / ADR D7: pin fixed-policy eval while default-on σ load
+          # is product-authorized at runtime (unset ⇒ ON; embedded maturity prior).
+          environment:
+            SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
           command: cargo test --workspace
       - save-cargo-cache
 
@@ -147,6 +151,8 @@ jobs:
             # shellcheck source=/dev/null
             source ~/venv/bin/activate
             export SYMBOTREE_SKIP_LIVE=1
+            # COGARCH-3508 / ADR D7 fixed-policy eval pin.
+            export SYMBOTREE_SIGMA_WEIGHTS_LOAD=0
             export PYTHONPATH=python/symbotree_orchestrator
             python -m pytest -q -m 'not integration' python/symbotree_orchestrator/tests
 

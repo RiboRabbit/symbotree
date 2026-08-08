@@ -5,8 +5,11 @@
 # PLATOPT-3205 blast-radius policy governor (canonical machine-readable artifact)
 # and the E1 sigma-outcomes stage pointer (WORLD-3401).
 # WORLD-3403 sigma-weights-vN.json stay gitignored under .symbotree/* (runtime only).
+# COGARCH-3508: WORLD-3406 maturity prior is committed so plane checkout /
+# refresh can load calibrated σ without relying on agent-only .symbotree/.
 .symbotree/*
 !.symbotree/platopt-policy.json
+!.symbotree/sigma-weights-maturity-v1.json
 !.symbotree/sigma-outcomes/
 !.symbotree/sigma-outcomes/README.md
 .symbotree/sigma-outcomes/*

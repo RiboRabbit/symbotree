@@ -1,0 +1,147 @@
+{
+  "beta": 0.35,
+  "content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+  "delta_w_l2": {
+    "explore": 0.2888086524217721,
+    "heal": 0.1671818053765769,
+    "latency": 0.2978127491349785,
+    "security": 0.09899628490048473
+  },
+  "epic": "WORLD-3400",
+  "eval_policy_snapshot": {
+    "beta": 0.35,
+    "feature_dim": 10,
+    "note": "Cal(\u03c3) eval must freeze this snapshot; do not score under the same \u03c3-biased travel/quest policy that generated labels (ADR D7).",
+    "online_calibration": false,
+    "sigma": "tanh(w^T s)",
+    "weight_source": "fixed"
+  },
+  "feature_dim": 10,
+  "label_provenance": {
+    "by_source": {
+      "closed_loop_verify": 36,
+      "fixture": 40,
+      "heal_queue": 43,
+      "human": 14,
+      "soak_ci": 22
+    },
+    "fixture_heavy": false,
+    "fixture_ratio": 0.25806451612903225,
+    "n_fixture": 40,
+    "n_total": 155
+  },
+  "max_l2_delta": 1.0,
+  "n_held": 42,
+  "n_train": 113,
+  "online_calibration": false,
+  "promote_ready": false,
+  "retrain_authorized": true,
+  "ridge_lambda": 1.0,
+  "runtime_load": false,
+  "schema": "symbotree-sigma-weights-v1",
+  "ticket": "WORLD-3406",
+  "trained_at": "2026-08-08T08:44:59Z",
+  "training_method": "batch_ridge_logistic_prior_offset",
+  "version": 1,
+  "w0": {
+    "explore": [
+      1.2,
+      0.4,
+      -0.8,
+      0.1,
+      0.2,
+      0.9,
+      -0.6,
+      -1.0,
+      -0.5,
+      0.15
+    ],
+    "heal": [
+      0.1,
+      0.3,
+      0.2,
+      1.5,
+      -0.2,
+      0.2,
+      0.3,
+      -0.4,
+      0.6,
+      0.1
+    ],
+    "latency": [
+      0.3,
+      -0.4,
+      -0.2,
+      -0.1,
+      1.4,
+      0.5,
+      -0.3,
+      -0.2,
+      -0.2,
+      -0.9
+    ],
+    "security": [
+      -0.2,
+      -0.1,
+      1.5,
+      0.2,
+      -0.1,
+      -0.2,
+      1.2,
+      1.4,
+      1.0,
+      0.05
+    ]
+  },
+  "weight_source_runtime": "fixed",
+  "weights": {
+    "explore": [
+      1.0857675180592845,
+      0.2082334140160791,
+      -0.8,
+      0.1,
+      0.29378597978423443,
+      0.7432941334873943,
+      -0.6,
+      -1.0,
+      -0.5,
+      0.13468936056658326
+    ],
+    "heal": [
+      0.10586785792827175,
+      0.15032291431881772,
+      0.2,
+      1.4461298405279306,
+      -0.23912894466758047,
+      0.2151785788711028,
+      0.3,
+      -0.4,
+      0.6,
+      0.12913136909591147
+    ],
+    "latency": [
+      0.1163245313207841,
+      -0.41385445003042454,
+      -0.2,
+      -0.1,
+      1.305259666484483,
+      0.37839792859813964,
+      -0.3,
+      -0.2,
+      -0.2,
+      -1.076071052144593
+    ],
+    "security": [
+      -0.17806642693001962,
+      -0.09979804969213298,
+      1.5035473854000163,
+      0.23128271069237133,
+      -0.08330570360691655,
+      -0.19971106635226357,
+      1.2020633076369307,
+      1.4000589691175793,
+      1.002056332709709,
+      0.13966982684509152
+    ]
+  }
+}
