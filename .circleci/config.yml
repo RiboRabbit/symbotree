@@ -96,6 +96,9 @@ jobs:
           # policy=fast (no hunt bias); LOAD=0 keeps Cal/D7 honest.
           # COGARCH-3510: E5 clinic depth eval stays LOAD=0 / policy=fast; no
           # plasticity weight updates (3515 catalog-only).
+          # COGARCH-3511: adaptive τ+replay stays LOAD=0 / policy=fast; pin
+          # SYMBOTREE_ADAPTIVE_TAU=0 in eval when fixed-ladder honesty required;
+          # no plasticity SGD (3515 remains chartered).
           environment:
             SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
           command: cargo test --workspace

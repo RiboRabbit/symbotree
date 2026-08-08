@@ -2690,7 +2690,16 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
             base_threshold,
             false,
         );
+        // COGARCH-3511: offline/session replay between turns on evolve —
+        // consolidate under residual budget; never full re-land (C5).
+        let replay_delta = state.homeostasis.replay_offline();
         attach_homeostasis(&mut payload, &state.homeostasis);
+        if let Some(obj) = payload.as_object_mut() {
+            if let Some(hs) = obj.get_mut("homeostasis").and_then(|v| v.as_object_mut()) {
+                hs.insert("replay_applied".into(), json!(true));
+                hs.insert("replay_delta_applied".into(), json!(replay_delta));
+            }
+        }
     }
     Ok(payload)
 }
