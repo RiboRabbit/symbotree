@@ -40,7 +40,7 @@
   "runtime_load": false,
   "schema": "symbotree-sigma-weights-v1",
   "ticket": "WORLD-3406",
-  "trained_at": "2026-08-08T15:34:14Z",
+  "trained_at": "2026-08-08T08:55:51Z",
   "training_method": "batch_ridge_logistic_prior_offset",
   "version": 1,
   "w0": {
