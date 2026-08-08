@@ -116,6 +116,10 @@ jobs:
           # COGARCH-3518: E4-gated multi-host plastic sync — CI keeps LOAD=0,
           # PLASTICITY unset/0, DURABLE_WRITE unset/0, PROMOTE_AUTHORIZE unset/0,
           # and SYMBOTREE_PLASTIC_SYNC_PEER unset (sync_applied=false; no CI enablement).
+          # COGARCH-3519: remote plane_split plastic RPC — CI keeps LOAD=0,
+          # PLASTICITY unset/0, DURABLE_WRITE unset/0, PROMOTE_AUTHORIZE unset/0,
+          # SYNC_PEER unset, and SYMBOTREE_PLASTIC_SYNC_RPC unset (sync_applied=false;
+          # no CI enablement of plane_split_rpc).
           environment:
             SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
           command: cargo test --workspace
