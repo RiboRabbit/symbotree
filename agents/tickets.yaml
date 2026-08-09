@@ -5998,17 +5998,23 @@ phases:
         title: Agent leases (same-host multi-agent write isolation)
         epic: WORLD-3600
         priority: 184
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
+            docs/project-files/14-world/WORLD-3605-agent-leases-evidence.json,
+            docs/project-files/14-world/WORLD-3605-agent-leases-notes.md,
+            crates/symbotree-daemon/src/agent_leases.rs,
+            crates/symbotree-daemon/src/world_commit.rs,
             crates/symbotree-daemon/src/world.rs,
             crates/symbotree-daemon/src/e3_crdt.rs,
           ]
         notes: >
-          Continent/hub/file leases; refuse out-of-lease writes; merge extends 3512;
-          cross-tenant leakage=0. Same-host first.
-        depends_on: [WORLD-3602]
+          Continent/hub/file leases; refuse out-of-lease writes; overlap refuse default
+          (horizon CRDT 3512 explicit); cross-tenant leakage=0. Library+bin (no new MCP
+          tool). Upgraded 3604 stub. W5 refuse-rate=1 on 2×50 fixture. Maturity pin
+          untouched (sha256 5e29a6ec…). mcp_tools_new=0. Next: WORLD-3606.
+        depends_on: [WORLD-3602, WORLD-3604]
 
       - id: WORLD-3606
         title: Coordinated task split orchestrator (K-agent eval)

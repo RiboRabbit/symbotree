@@ -739,8 +739,12 @@ pub fn attach_world_to_repo(payload: &mut Value, w4: &WorldToRepoSyncHonesty) {
     }
 }
 
-/// Stamp a minimal single-agent lease stub onto an existing tip-matching
-/// WorldCommit without changing `git_sha` / `H(S)` / working_set (3605 stub).
+/// Stamp a single-agent lease onto an existing tip-matching WorldCommit
+/// without changing `git_sha` / `H(S)` / working_set.
+///
+/// WORLD-3605: delegates to [`crate::agent_leases::stamp_real_lease_from_stub`]
+/// so the record participates in the real admit/refuse matrix while preserving
+/// W4 honesty string `agent:write:sandbox` for legacy sandbox stubs.
 pub fn stamp_lease_stub(
     root: &Path,
     world_id: &str,
@@ -748,40 +752,7 @@ pub fn stamp_lease_stub(
     scope: &str,
     target: &str,
 ) -> Result<LeaseRecord, String> {
-    let loaded = load_world_commit(root, world_id);
-    let mut commit = loaded
-        .commit
-        .ok_or_else(|| format!("stamp_lease_stub: no WorldCommit for {world_id}"))?;
-    if !matches!(loaded.outcome, LoadOutcome::MatchTip) {
-        return Err(format!(
-            "stamp_lease_stub: refuse unless MatchTip (got {:?})",
-            loaded.outcome
-        ));
-    }
-    let lease = LeaseRecord {
-        agent_id: agent_id.into(),
-        scope: scope.into(),
-        target: target.into(),
-        mode: "write".into(),
-        expires_at: None,
-        gen: Some(1),
-    };
-    // Replace prior stubs for the same agent_id; keep any other leases intact.
-    commit
-        .leases
-        .retain(|l| l.agent_id != lease.agent_id || l.scope != lease.scope);
-    commit.leases.push(lease.clone());
-    persist_world_commit(
-        root,
-        world_id,
-        &commit.git_sha,
-        &commit.h_s,
-        commit.working_set,
-        commit.sticky,
-        commit.plastic,
-        commit.leases,
-    )?;
-    Ok(lease)
+    crate::agent_leases::stamp_real_lease_from_stub(root, world_id, agent_id, scope, target)
 }
 
 #[cfg(test)]

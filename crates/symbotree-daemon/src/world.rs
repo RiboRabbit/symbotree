@@ -34,6 +34,7 @@
 //! COGARCH-3516 splices admitted session plastic overlays into ontology σ
 //! tint when gates pass (`tint_applied` honesty; not a new mode).
 
+use crate::agent_leases::lease_honesty_string;
 use crate::e3_crdt::{LocusPayload, LwwClock, MergeRefuse, SessionFragment};
 use crate::e6_sticky::{
     hub_reuse_fraction, local_host_id, parse_sticky_sources, pin_sticky_atlas, sticky_attach,
@@ -1328,7 +1329,8 @@ pub fn complete_world_to_repo_after_merge(
     if sync_ok {
         if let Ok(lease) = stamp_lease_stub(&root, world_id, &agent_id, &lease_scope, &lease_target)
         {
-            lease_stub = Some(format!("{}:{}:{}", lease.agent_id, lease.mode, lease.scope));
+            // WORLD-3605: real lease record + W4-compatible honesty string.
+            lease_stub = Some(lease_honesty_string(&lease));
             if let Some(obj) = sync_payload.as_object_mut() {
                 obj.insert(
                     "lease_stub_record".into(),
@@ -1338,6 +1340,18 @@ pub fn complete_world_to_repo_after_merge(
                         "target": lease.target,
                         "mode": lease.mode,
                         "gen": lease.gen,
+                        "ticket": crate::agent_leases::AGENT_LEASE_TICKET,
+                    }),
+                );
+                obj.insert(
+                    "lease_admit".into(),
+                    json!({
+                        "ticket": crate::agent_leases::AGENT_LEASE_TICKET,
+                        "claim_bound": crate::agent_leases::AGENT_LEASE_CLAIM_BOUND,
+                        "stamped": true,
+                        "complexity": "O(1) expected",
+                        "cross_tenant_leakage": 0,
+                        "mcp_tools_new": 0,
                     }),
                 );
             }

@@ -97,6 +97,22 @@ pub fn mcp_tools() -> Vec<McpTool> {
                             applied only counts when bytes persist or enter session pending honestly",
                         "default": false
                     },
+                    "world_id": {
+                        "type": "string",
+                        "description": "WORLD-3605: when set with agent_id on apply, durable write is lease-gated"
+                    },
+                    "agent_id": {
+                        "type": "string",
+                        "description": "WORLD-3605: agent identity for lease admission on apply"
+                    },
+                    "caller_tenant_world": {
+                        "type": "string",
+                        "description": "WORLD-3605: optional tenant world id for cross-tenant refuse"
+                    },
+                    "root": {
+                        "type": "string",
+                        "description": "Repository root for WorldCommit lease lookup (default .)"
+                    },
                     "cache": {
                         "type": "string",
                         "description": "Optional SQLite AST cache path"
@@ -555,6 +571,18 @@ pub fn mcp_tools() -> Vec<McpTool> {
                         "type": "boolean",
                         "description": "Persist promote-status JSON",
                         "default": true
+                    },
+                    "world_id": {
+                        "type": "string",
+                        "description": "WORLD-3605: when set with agent_id on apply, sandbox materialization is lease-gated"
+                    },
+                    "agent_id": {
+                        "type": "string",
+                        "description": "WORLD-3605: agent identity for lease admission on apply"
+                    },
+                    "caller_tenant_world": {
+                        "type": "string",
+                        "description": "WORLD-3605: optional tenant world id for cross-tenant refuse"
                     }
                 },
                 "required": []

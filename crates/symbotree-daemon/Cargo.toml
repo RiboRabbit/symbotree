@@ -34,6 +34,11 @@ path = "src/bin/sync_world_to_tip.rs"
 name = "symbotree-world-to-repo-after-merge"
 path = "src/bin/world_to_repo_after_merge.rs"
 
+# WORLD-3605 agent lease acquire/release/refresh/admit (library/CI; not an MCP tool).
+[[bin]]
+name = "symbotree-agent-lease"
+path = "src/bin/agent_lease.rs"
+
 [dependencies]
 anyhow = { workspace = true }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "macros"] }
