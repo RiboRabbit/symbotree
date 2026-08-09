@@ -70,7 +70,7 @@ use crate::structured_refuse::{
     is_source_path_miss, language_unsupported_codegen_refuse,
     parse_unsupported_codegen_language_kind, probe_binary_not_found_refuse,
     surgery_target_not_found_refuse, usdt_language_unsupported_refuse,
-    usdt_source_not_found_refuse, LIVE_0008_USDT_JIT_FIXTURE,
+    usdt_source_not_found_refuse,
 };
 
 #[derive(Debug, Error)]
@@ -3304,6 +3304,7 @@ fn dispatch_tool_inner(
 #[cfg(test)]
 mod pack_context_tests {
     use super::*;
+    use crate::structured_refuse::LIVE_0008_USDT_JIT_FIXTURE;
     use tempfile::TempDir;
 
     fn workspace_root() -> PathBuf {

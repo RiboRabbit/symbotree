@@ -610,6 +610,8 @@ fn live_0008_inject_usdt_allowlisted_jit_fixture_via_mcp() {
         "inject={inject}"
     );
 
+    // Connection: close — open a fresh stream for the second tools/call.
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
     let attach = rpc_call(
         &mut stream,
         &daemon.token,

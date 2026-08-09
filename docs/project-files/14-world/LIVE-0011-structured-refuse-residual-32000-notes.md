@@ -35,7 +35,7 @@ Live five-repro matrix: **0/5 opaque `-32000`** — each returns `ok=false` + `r
 | `surgery_target_not_found` | Named AST miss | `query_ast_node(path, name=<existing>)` then retry surgery |
 | `roam_focus_absent` | roam with empty focus/path/paths | `pack_context` mode=roam `focus=[<source_file>]` (after land) |
 | `probe_binary_not_found` | binary path not a file | retry `attach_bpftime_probes` with existing binary (LIVE-0007 residual to make attach succeed) |
-| `usdt_language_unsupported` | rust/c/cpp (etc.) | retry with java/javascript path (LIVE-0008 residual for fixtures) |
+| `usdt_language_unsupported` | rust/c/cpp (etc.) | retry with java/javascript path — prefer `.symbotree/fixtures/gc_heavy_app.js` (LIVE-0008 fixture; PR #244) |
 
 LIVE-0004 playbooks unchanged: `land_budget_floor` / `roam_focus_not_file` / `world_id_blank`.
 
@@ -73,7 +73,7 @@ Proof: fixed-key JSON map insert; no continent discovery / hub pack / Merkle on 
 
 - LIVE-0012 path-only index re-rank
 - LIVE-0010 rust surgery codegen
-- LIVE-0007/0008 env/fixture enablement (refuse shape only here)
+- LIVE-0007 bpftime allowlisted debug-binary fixture enablement (LIVE-0008 USDT allowlisted JIT fixture shipped PR #244; unit_proven / tip-lag)
 - Multi-host unlock / L5 / `promote_ready`
 
 ## Stress-test

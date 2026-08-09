@@ -351,10 +351,7 @@ pub fn usdt_source_not_found_refuse(tool: &str, path: &str, detail: &str) -> Val
     let reason = format!("{tool} JIT source not readable: {detail}");
     let mut extras = Map::new();
     extras.insert("path".into(), json!(path));
-    extras.insert(
-        "allowlist".into(),
-        json!([".symbotree/**", "artifacts/**"]),
-    );
+    extras.insert("allowlist".into(), json!([".symbotree/**", "artifacts/**"]));
     extras.insert(
         "hint".into(),
         json!("stage with workspace.fs.read then apply; samples/** always denied on session plane"),
@@ -603,7 +600,9 @@ mod tests {
             v["recovery_hint"]["next_call"]["path"],
             LIVE_0008_USDT_JIT_FIXTURE
         );
-        assert!(is_source_path_miss("session read x: session cache miss: path=x"));
+        assert!(is_source_path_miss(
+            "session read x: session cache miss: path=x"
+        ));
         assert!(is_source_path_miss("reading source file x: No such file"));
         assert!(!is_source_path_miss("permission denied"));
     }
