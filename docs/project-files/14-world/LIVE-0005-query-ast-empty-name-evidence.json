@@ -293,5 +293,5 @@
     "achieved_iff": "Empty/whitespace → ok=false + refuse_code=query_name_blank + recovery_hint; path-only selector_absent; named miss (source-absent) → ok=true + not_found + match_count=0; blank→name→edit succeeds; mcp_tools_new=0; maturity 5e29a6ec… unchanged; unlock absent ⇒ multi_host_claimed=false ∧ e4_fs_stitch=absent_single_host_poc; plane tip includes PR #235 merge",
     "not_achieved_if": "Plane lag still shows masked_parse blank / miss without not_found; opaque -32000 thrash; silent hang; new MCP tool; multi_host claimed without unlock; maturity silent mutate"
   },
-  "pr_postdeploy_docs": null
+  "pr_postdeploy_docs": "https://github.com/RiboRabbit/symbotree/pull/236"
 }
