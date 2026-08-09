@@ -554,7 +554,6 @@ fn working_set_from_state(state: &WorldState) -> WorkingSet {
     }
 }
 
-#[cfg(test)]
 fn forget_world(world_id: &str) {
     let _ = world_registry()
         .lock()
@@ -1069,9 +1068,7 @@ pub fn sync_world_to_tip(opts: SyncWorldToTipOpts) -> Result<Value, PlatformErro
                 .get("H(S)")
                 .and_then(|v| v.as_str())
                 .map(|s| s.to_string());
-            let patch_over_b = evolve
-                .get("patch_over_B")
-                .and_then(|v| v.as_f64());
+            let patch_over_b = evolve.get("patch_over_B").and_then(|v| v.as_f64());
             let clamped = evolve
                 .get("clamped")
                 .and_then(|v| v.as_bool())
@@ -5760,7 +5757,10 @@ mod tests {
         assert_eq!(sync["world_sync"]["mcp_tools_new"], 0);
         let bytes_after =
             std::fs::read(commit_abs_path(&workspace_root(), &world_id)).expect("commit after");
-        assert_eq!(bytes_before, bytes_after, "A1: tip-match must not rewrite commit");
+        assert_eq!(
+            bytes_before, bytes_after,
+            "A1: tip-match must not rewrite commit"
+        );
         let loaded = load_world_commit(&workspace_root(), &world_id);
         assert!(matches!(loaded.outcome, LoadOutcome::MatchTip));
         let maturity_after = maturity_file_sha256().unwrap_or_default();
@@ -5769,7 +5769,11 @@ mod tests {
             assert_eq!(maturity_after, MATURITY_SHA256_PIN);
         }
         forget_world(&world_id);
-        let _ = std::fs::remove_dir_all(commit_abs_path(&workspace_root(), &world_id).parent().unwrap());
+        let _ = std::fs::remove_dir_all(
+            commit_abs_path(&workspace_root(), &world_id)
+                .parent()
+                .unwrap(),
+        );
     }
 
     /// WORLD-3603 A2: tip advance (stale git_sha) ⇒ ≤1 evolve updates WorldCommit.git_sha.
@@ -5830,9 +5834,7 @@ mod tests {
         assert!(matches!(after.outcome, LoadOutcome::MatchTip));
         assert_eq!(after.commit.as_ref().unwrap().git_sha, tip);
         assert!(
-            sync["world_sync"]["patch_over_B"]
-                .as_f64()
-                .unwrap_or(1.0)
+            sync["world_sync"]["patch_over_B"].as_f64().unwrap_or(1.0)
                 <= EVOLVE_PATCH_OVER_B_FLOOR + 1e-9
         );
         forget_world(&world_id);

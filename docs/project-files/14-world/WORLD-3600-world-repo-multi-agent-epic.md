@@ -1,6 +1,6 @@
 # WORLD-3600 | World↔Repo Multi-Agent Field
 
-**Status:** Charter (product ask recorded 2026-08-09); **WORLD-3601 ADR Accepted**; **WORLD-3602 Implemented**  
+**Status:** Charter (product ask recorded 2026-08-09); **WORLD-3601 ADR Accepted**; **WORLD-3602 Implemented**; **WORLD-3603 Implemented**  
 **Epic id:** WORLD-3600  
 **Catalog phase:** 46 (open; 3601 implemented, 3602..3608 pending)  
 **Parent lineage:** WORLD-3300 Living World (E0 complete) → WORLD-3400 E1 → COGARCH-3500 cognitive PoCs → **this epic completes E3/E4/E6 product path** without inventing a second MCP tool  
@@ -74,7 +74,7 @@ COGARCH-3520 session FS stitch PoC   ✅
 COGARCH-3525 tool-use standard       ✅
 COGARCH-3523 multi-host soak         ❌ charter → WORLD-3607
 WorldCommit durable artifact         ✅ WORLD-3602
-git↔evolve sync loop                 ❌ → WORLD-3603/3604
+git↔evolve sync loop                 ✅ WORLD-3603 (Repo→World); 3604 pending
 leases + orchestrated split          ❌ → WORLD-3605/3606
 ```
 
@@ -238,4 +238,4 @@ Leases + orchestrated split.
 
 This epic may proceed because **product explicitly asked** (2026-08-09) to plan/achieve world↔repo multi-agent sync. Child tickets stay **pending** until implemented. Do not widen edge. Do not open L5 from this charter.
 
-**Next concrete ticket:** WORLD-3603 (Repo → World sync) — WORLD-3602 Implemented.
+**Next concrete ticket:** WORLD-3604 (World → Repo lease-scoped surgery/PR) — WORLD-3603 Implemented.

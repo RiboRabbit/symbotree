@@ -1,0 +1,279 @@
+{
+  "ticket": "WORLD-3603",
+  "epic": "WORLD-3600",
+  "phase": 46,
+  "status": "implemented",
+  "claim": "Repo→World tip sync (D3): load WorldCommit (or cold land if absent/corrupt); tip-match ⇒ no-op; else ≤1 evolve updates WorldCommit.git_sha=tip with honest lag/metrics; never full re-land as sync; no new MCP tool/mode; maturity pin untouched",
+  "measured_at": "2026-08-09T09:28:34Z",
+  "git_sha_workspace": "616fc504a5a851e0b3ab7b0b26da60a909ec336b",
+  "branch": "cursor/world-3603-repo-world-sync-324d",
+  "pr": "https://github.com/RiboRabbit/symbotree/pull/222",
+  "world_id_phase0": "world-3603-phase0",
+  "session_id_phase0": "world-3603-phase0",
+  "schema": {
+    "id": "symbotree-world-commit-v1",
+    "unchanged_from": "WORLD-3601/3602 freeze",
+    "sync_entrypoint": "sync_world_to_tip (library) + symbotree-sync-world-to-tip bin",
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0
+  },
+  "mathematical_claim": {
+    "statement": "After tip advance, p95(turns(tip→H(S))) ≤ 1 evolve; patch/B ≤ 0.05 (3305); tip compare O(1)",
+    "latex": "\\mathrm{p95}\\bigl(\\mathrm{turns}(\\mathrm{tip}\\to H(S))\\bigr)\\le 1\\ \\mathrm{evolve}\\quad\\text{and}\\quad\\mathrm{patch}/B\\le 0.05",
+    "complexity": {
+      "tip_compare": "O(1)",
+      "evolve": "O(d log n + n log n) capped under B",
+      "load": "O(|S|)",
+      "persist": "O(|S|)",
+      "proof_sketch": "git_sha hex equality is fixed-width O(1); evolve packs only CACHE structural Δ roots (d), merges into horizon then Evict_B / Merkle over n loci ⇒ O(d log n + n log n) under |S|_c≤B; sync never invokes full-repo comprehend or cold land when a parse-ok WorldCommit exists with tip mismatch"
+    },
+    "w3_falsifier": "Any tip-advance fixture requiring >1 evolve or a full re-land to make WorldCommit.git_sha==tip fails A2"
+  },
+  "maturity_pin": {
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "prior_archived": {
+      "content_hash_prefix": "ee35f1f",
+      "sha256_prefix": "4e7891be"
+    },
+    "unchanged": true,
+    "fs_mutated_during_ticket": false
+  },
+  "inventory": {
+    "private_plane_tools_expected": 17,
+    "private_plane_tools_observed": 17,
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0
+  },
+  "phase0_live_baseline": {
+    "plane": "symbotree-private-plane",
+    "notes": "Reconfirm 3508–3525 under default pins; WorldCommit write path present; land→roam→evolve honest",
+    "envelope_reconfirm_3508_3525": {
+      "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "cal_gate_passed": true,
+      "e_infinity_ticket": "COGARCH-3514",
+      "claim_bound": "working_set_coverage_under_B_not_omniscience",
+      "sticky_ticket": "COGARCH-3513",
+      "sticky_e4_fs_stitch": "absent_single_host_poc",
+      "plasticity_enabled": false,
+      "plasticity_reason": "plasticity_disabled",
+      "durable_written": false,
+      "promote_ready": false,
+      "sync_mode": "inactive",
+      "sync_transport": "none",
+      "crdt_applied": false,
+      "retrain_ticket": "COGARCH-3522",
+      "maturity_fs_mutated": false,
+      "mcp_tools_new": 0,
+      "fs_identity": "session",
+      "fs_identity_detection": "workspace_session",
+      "pass": true
+    },
+    "path": [
+      {
+        "step": 1,
+        "mode": "land",
+        "H(S)": "d8c28e17f05a8266fc4dd787ceaabd2f2012e0addcaa2448d2d2324234d2eac0",
+        "LAND_tokens": 1652,
+        "clamped": false,
+        "context_loss": false,
+        "schema_emitted": true,
+        "continents": 12,
+        "world_commit_written": true,
+        "tip_git_sha": "29440b4a6be3841e7a48114304095d47dc8c62e9"
+      },
+      {
+        "step": 2,
+        "mode": "roam",
+        "focus": ["crates/symbotree-daemon/src/world_commit.rs"],
+        "H(S)": "18b64382611bef32100f6e4f2c439f3191339615b8320c12de99ef7c90628aee",
+        "horizon_tokens": 1194,
+        "clamped": false,
+        "context_loss": false,
+        "schema_emitted": false
+      },
+      {
+        "step": 3,
+        "mode": "evolve",
+        "prior_H(S)": "18b64382611bef32100f6e4f2c439f3191339615b8320c12de99ef7c90628aee",
+        "H(S)": "18b64382611bef32100f6e4f2c439f3191339615b8320c12de99ef7c90628aee",
+        "never_reland": true,
+        "patch_over_B": 0.0,
+        "changed_subtree_roots": 0,
+        "clamped": false,
+        "context_loss": false,
+        "empty_delta_idempotent": true,
+        "world_commit_written": true
+      }
+    ],
+    "w3_objective_restated": "p95(turns(tip→H(S))) ≤ 1 evolve after tip advance; patch/B ≤ 0.05; context_loss=0 on retained hubs"
+  },
+  "implementation": {
+    "shape": "daemon/library entrypoint + thin CI/agent bin — not a new MCP tool",
+    "files": [
+      "crates/symbotree-daemon/src/world.rs",
+      "crates/symbotree-daemon/src/world_commit.rs",
+      "crates/symbotree-daemon/src/bin/sync_world_to_tip.rs",
+      "scripts/sync_world_to_tip.sh"
+    ],
+    "protocol_d3": [
+      "load WorldCommit (or cold land if absent/corrupt)",
+      "if commit.git_sha == tip: no-op",
+      "else: evolve(since=H(S)) → write WorldCommit{git_sha=tip, H(S)=…}"
+    ],
+    "honesty_fields": [
+      "world_sync",
+      "world_sync_applied",
+      "world_sync_lag_evolves",
+      "world_sync_reason",
+      "before_git_sha",
+      "after_git_sha",
+      "before_H(S)",
+      "after_H(S)",
+      "never_reland",
+      "patch_over_B"
+    ]
+  },
+  "acceptance": {
+    "A1_tip_unchanged_noop": {
+      "target": "sync no-op; WorldCommit/H(S) bytes unchanged; reason tip_matched_noop",
+      "tests": ["world::tests::sync_world_tip_match_noop"],
+      "pass": true
+    },
+    "A2_tip_advance_one_evolve": {
+      "target": "≤1 evolve; WorldCommit.git_sha==tip; lag field present",
+      "tests": ["world::tests::sync_world_tip_advance_one_evolve"],
+      "pass": true
+    },
+    "A3_empty_delta": {
+      "target": "idempotent H(S); never_reland=true; clamp≠success",
+      "tests": ["world::tests::sync_world_empty_delta_idempotent"],
+      "pass": true
+    },
+    "A4_huge_delta": {
+      "target": "Evict_B holds; clamp≠success; context_loss=0 on success claim",
+      "tests": ["world::tests::sync_world_huge_delta_evict_b_clamp_not_success"],
+      "pass": true
+    },
+    "A5_corrupt_missing": {
+      "target": "cold land then sync; no panic; maturity untouched",
+      "tests": ["world::tests::sync_world_corrupt_and_missing_cold_land"],
+      "pass": true
+    },
+    "A6_envelopes": {
+      "target": "3508–3525 non-regress; mcp_tools_new=0",
+      "phase0_pass": true,
+      "pass": true
+    },
+    "A7_complexity": {
+      "tip_compare": "O(1)",
+      "evolve": "O(d log n + n log n) capped under B",
+      "tests": [
+        "world::tests::sync_world_complexity_fields_documented",
+        "world_commit::tests::world_sync_honesty_documents_w3_bounds"
+      ],
+      "pass": true
+    },
+    "A8_catalog": {
+      "WORLD-3603": "implemented",
+      "WORLD-3604_to_3608": "pending",
+      "pass": true
+    },
+    "A9_maturity": {
+      "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+      "unchanged": true,
+      "pass": true
+    },
+    "A10_local_ci": {
+      "fmt": "pass",
+      "clippy_D_warnings": "pass",
+      "LOAD0_cargo_test_workspace": "pass",
+      "pass": true
+    }
+  },
+  "qa": {
+    "acceptance_criteria_falsifiable": true,
+    "test_matrix": {
+      "unit": "world_commit WorldSyncHonesty bounds; tip-compare O(1) fields",
+      "integration": "world.rs tip-match / tip-advance / empty Δ / huge Δ / corrupt-missing under LOAD=0",
+      "live_mcp": "Phase 0 land→roam→evolve + WorldCommit write on private-plane; sync_world_to_tip is library/bin (no new MCP tool) — tip-match no-op proven locally; post-redeploy live bin smoke residual"
+    },
+    "regression_list_3508_3525": [
+      "weight_source calibrated H'",
+      "cal_gate.passed",
+      "mcp_tools_new=0",
+      "claim_bound working_set_coverage_under_B_not_omniscience",
+      "fs_identity=session",
+      "sticky e4_fs_stitch=absent_single_host_poc",
+      "plasticity fail-closed",
+      "promote_ready=false",
+      "sync/CRDT/retrain inactive under CI defaults",
+      "maturity_fs_mutated=false"
+    ],
+    "flakiness_controls": {
+      "LOAD": "0 (CI default; not enabled)",
+      "PLASTICITY": "fail-closed",
+      "ADAPTIVE_TAU": "unchanged honesty",
+      "DURABLE_WRITE": "WorldCommit under .symbotree/world only; never maturity",
+      "PROMOTE_AUTHORIZE": "untouched",
+      "SYNC_PEER": "inactive",
+      "SYNC_RPC": "inactive",
+      "FS_IDENTITY": "session",
+      "WORKSPACE_SESSION": "session detection unchanged",
+      "PLASTIC_CRDT": "inactive",
+      "MATURITY_RETRAIN": "inactive",
+      "unique_world_ids": "pid+atomic counter; no shared SYMBOTREE_WORLD_DIR race"
+    },
+    "maturity_restore": {
+      "pin_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+      "autouse_fixtures": "python/symbotree_orchestrator/tests/conftest.py _restore_maturity_pin kept green",
+      "asserted_in_integration": true
+    }
+  },
+  "live_reconfirm_note": "Private-plane MCP binary is pre-3603 for sync_world_* fields (library/bin only; mcp_tools_new=0 by design). Phase 0 envelopes + WorldCommit write reconfirmed. Local LOAD=0 tests prove D3 sync. Post-redeploy optional bin smoke residual.",
+  "next_ticket": "WORLD-3604",
+  "residual_backlog": [
+    "WORLD-3604 World→Repo lease-scoped surgery/PR",
+    "WORLD-3605 agent leases",
+    "WORLD-3606 orchestrator",
+    "WORLD-3607 / COGARCH-3523 multi-host soak (unlock-gated)",
+    "WORLD-3608 fleet KPI gate",
+    "LIVE-0004..0010 residuals",
+    "L5 auto-merge remains false"
+  ],
+  "stress_test": {
+    "where_tip_sync_fails": [
+      "Tip advances while CACHE is cold for changed paths → evolve sees empty Δ (C5); H(S) may lag content until roam/land warms those roots — tip index still advances in 1 evolve",
+      "Huge Δ that clamps the evolve reply ⇒ world_sync.ok=false (clamp ≠ success); agent must narrow focus / raise B",
+      "Multi-host shared commit.json without leases (3605/3607) can race",
+      "Corrupt working_set that still parses schema but fails H(S) integrity ⇒ cold land (drops prior shape) — honest, not silent stale"
+    ],
+    "where_manual_agent_evolve_wins": [
+      "Known single-file edit already in focus: agent evolve(since=H(S)) with explicit focus is cheaper than generic tip-sync watching whole horizon",
+      "Interactive mid-roam jobs that have not yet persisted WorldCommit: in-memory evolve without disk sync is enough until restart"
+    ],
+    "simpler_outperforms": "One short-lived agent, one crate, tip already matched: skip sync_world_to_tip entirely (A1 no-op is the optimal path)"
+  },
+  "hard_non_goals_honored": [
+    "no 3604 surgery/PR flow",
+    "no 3605/3606 leases/orchestrator",
+    "no multi-host claim",
+    "no new MCP tool/mode",
+    "no autonomy-edge widen",
+    "no L5",
+    "no maturity mutate",
+    "no plasticity/sync pins as CI defaults",
+    "no cross-tenant merge",
+    "no full-repo comprehend / re-land as sync",
+    "no WorldCommit schema redesign"
+  ],
+  "deliverables": [
+    "crates/symbotree-daemon/src/world.rs (sync_world_to_tip + tests)",
+    "crates/symbotree-daemon/src/world_commit.rs (WorldSyncHonesty)",
+    "crates/symbotree-daemon/src/bin/sync_world_to_tip.rs",
+    "scripts/sync_world_to_tip.sh",
+    "docs/project-files/14-world/WORLD-3603-repo-world-sync-evidence.json",
+    "docs/project-files/14-world/WORLD-3603-repo-world-sync-notes.md",
+    "agents/tickets.yaml WORLD-3603 → implemented"
+  ]
+}

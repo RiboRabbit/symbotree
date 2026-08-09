@@ -33,8 +33,7 @@ pub const WORLD_COMMIT_SCHEMA: &str = "symbotree-world-commit-v1";
 pub const WORLD_COMMIT_CLAIM_BOUND: &str =
     "reload_bit_identical_iff_git_sha_matches_tip_and_parse_ok";
 /// W3: after tip advance, sync completes in ≤ 1 evolve (never full re-land).
-pub const WORLD_SYNC_CLAIM_BOUND: &str =
-    "p95_turns_tip_to_H_S_leq_1_evolve_after_tip_advance";
+pub const WORLD_SYNC_CLAIM_BOUND: &str = "p95_turns_tip_to_H_S_leq_1_evolve_after_tip_advance";
 pub const MATURITY_SHA256_PIN: &str =
     "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2";
 
