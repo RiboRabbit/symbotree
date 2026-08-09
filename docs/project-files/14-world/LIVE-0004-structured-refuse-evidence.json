@@ -1,0 +1,211 @@
+{
+  "ticket": "LIVE-0004",
+  "epic": "WORLD-3600",
+  "phase": 46,
+  "status": "structured_refuse_local_proven_awaiting_plane_redeploy",
+  "claim": "Replace opaque MCP -32000 for three Phase 0\u2013proven pack_context refuses (land budget floor, roam directory focus, blank world_id) with structured ok=false + refuse_code + reason + recovery_hint on the existing pack_context path. No new MCP tool/mode. Agent recovery next-call succeeds under LOAD=0 (unit). Unlock absent honesty unchanged. Maturity pin untouched. Live private-plane post-redeploy reconfirm deferred until plane serves this tip.",
+  "measured_at": "2026-08-09T14:30:00Z",
+  "pr": "https://github.com/RiboRabbit/symbotree/pull/233",
+  "git_sha_workspace": "550c1494c073ccbd540337df1bcfd9d7d25a903f",
+  "git_sha_plane_tip_observed_phase0": "e5227fff63f117e537afa758071cad871f24239c",
+  "branch": "cursor/live-0004-structured-refuse-5a8b",
+  "tip_contains_e5227ff": true,
+  "world_id_phase0": "live-0004-phase0",
+  "session_id_phase0": "live-0004-phase0",
+  "assumptions": {
+    "plane_checkout_lag": "Phase 0 plane tip e5227ff; workspace tip includes PR #232 docs. Structured refuse requires MCP redeploy for live ok=false envelopes.",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT \u21d2 multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven unchanged",
+    "scope": "LIVE-0004 only"
+  },
+  "schema": {
+    "library": "crates/symbotree-daemon/src/structured_refuse.rs",
+    "wired_into": [
+      "crates/symbotree-daemon/src/world.rs::pack_context_land",
+      "crates/symbotree-daemon/src/world.rs::pack_context_roam",
+      "crates/symbotree-daemon/src/world.rs::resolve_world_id",
+      "crates/symbotree-daemon/src/platform.rs::attach_world_schema_prefix"
+    ],
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0,
+    "refuse_codes": [
+      "land_budget_floor",
+      "roam_focus_not_file",
+      "world_id_blank"
+    ]
+  },
+  "mathematical_claim": {
+    "statement": "Refuse construction is O(1) fixed-key JSON assembly. Never \u0398(N) full-repo pack. ok=false \u21d2 world_commit_written=false. Unlock absent \u21d2 multi_host_claimed=0 \u2227 e4 unchanged.",
+    "latex": "T_{\\mathrm{refuse}}=O(1);\\quad \\mathrm{ok}=0\\Rightarrow\\mathrm{world\\_commit\\_written}=0;\\quad \\Theta(N)\\ \\mathrm{pack\\ refused}",
+    "complexity": {
+      "refuse_construction": "O(1)",
+      "full_repo_pack": "refused",
+      "proof_sketch": "Each refuse builds a Map with a constant number of keys and short strings; land budget refuse returns before continent discovery; roam dir refuse returns before pack_hub; blank world_id returns before land/roam body."
+    },
+    "falsifier": "Refuse path discovers continents / packs hubs; silent ok=true on refuse; new MCP tool; multi_host_claimed without unlock; maturity silent mutate"
+  },
+  "maturity_pin": {
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "unchanged": true,
+    "fs_mutated_during_ticket": false
+  },
+  "unlock": {
+    "id": "human_unlock_3523_multi_host_soak",
+    "live_status": "absent",
+    "multi_host_claimed": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "fleet_posture": "single_host_proven"
+  },
+  "phase0_refuse_before": {
+    "land_budget_floor": {
+      "shape": "MCP error -32000",
+      "message": "pack_context land needs budget_tokens >= 3600 (schema headroom 2200 + body 1400); got 2000",
+      "structured_fields_present": false
+    },
+    "roam_focus_not_file": {
+      "shape": "MCP error -32000",
+      "message": "pack_context focus/path must be a source file, not a directory: crates/symbotree-daemon/src",
+      "structured_fields_present": false
+    },
+    "world_id_blank": {
+      "shape": "MCP error -32000",
+      "message": "pack_context world_id must be non-empty when provided (got blank / whitespace)",
+      "structured_fields_present": false
+    }
+  },
+  "acceptance": {
+    "A1_structured_refuse": {
+      "pass": true,
+      "method": "unit structured_refuse::* + world land/roam/blank tests"
+    },
+    "A2_recovery": {
+      "pass": true,
+      "method": "world::tests::live_0004_recovery_hints_succeed_on_next_call",
+      "live_path": "deferred_until_plane_redeploy"
+    },
+    "A3_no_silent_success": {
+      "pass": true,
+      "ok": false,
+      "world_commit_written": false
+    },
+    "A4_complexity_O1": {
+      "pass": true
+    },
+    "A5_mcp_tools_new": {
+      "pass": true,
+      "value": 0
+    },
+    "A6_edge": {
+      "pass": true,
+      "pack_context_on_autonomy_edge": false
+    },
+    "A7_unlock_honesty": {
+      "pass": true,
+      "multi_host_claimed": false
+    },
+    "A8_fleet_non_regress": {
+      "pass": true,
+      "method": "tests/world_3608_fleet_kpi_gate.rs"
+    },
+    "A9_envelopes_3508_3525": {
+      "pass": true,
+      "method": "LOAD=0 cargo test --workspace"
+    },
+    "A10_maturity": {
+      "pass": true,
+      "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
+    },
+    "A11_catalog": {
+      "pass": true,
+      "status": "structured_refuse_local_proven_awaiting_plane_redeploy"
+    },
+    "A12_local_ci": {
+      "pass": true,
+      "fmt": true,
+      "clippy_D_warnings": true,
+      "cargo_test_workspace": true
+    }
+  },
+  "recovery_playbooks": [
+    {
+      "refuse_code": "land_budget_floor",
+      "action": "retry_land",
+      "next": "budget_tokens >= advertised_land_floor_tokens (3600)"
+    },
+    {
+      "refuse_code": "roam_focus_not_file",
+      "action": "retry_roam_with_source_file",
+      "next": "focus=[source file path], not directory"
+    },
+    {
+      "refuse_code": "world_id_blank",
+      "action": "retry_with_nonempty_world_id",
+      "next": "non-whitespace world_id or omit"
+    }
+  ],
+  "qa": {
+    "unit": [
+      "structured_refuse::tests::*",
+      "world::tests::land_rejects_budget_below_schema_headroom",
+      "world::tests::roam_rejects_directory_focus_with_clear_error",
+      "world::tests::blank_world_id_is_refused",
+      "world::tests::live_0004_recovery_hints_succeed_on_next_call",
+      "allowlist::tests::live_0004_keeps_pack_context_off_autonomy_edge"
+    ],
+    "integration": [
+      "world::tests::cloud_1611_land_empty_hub_error_and_quest_rehydrate_gates",
+      "tests/world_3608_fleet_kpi_gate.rs"
+    ],
+    "live_mcp": {
+      "phase0_before": "captured opaque -32000",
+      "post_change": "awaiting_plane_redeploy"
+    },
+    "regression_3508_3525_honesty": true,
+    "regression_world_3608": true,
+    "flakiness_controls": {
+      "LOAD": "0",
+      "PLASTICITY": "CI default fail-closed",
+      "ADAPTIVE_TAU": "unchanged",
+      "DURABLE_WRITE": "unchanged",
+      "PROMOTE_AUTHORIZE": "unchanged",
+      "SYNC_PEER": "unchanged",
+      "SYNC_RPC": "unchanged",
+      "FS_IDENTITY": "unchanged",
+      "WORKSPACE_SESSION": "unchanged",
+      "PLASTIC_CRDT": "unchanged",
+      "MATURITY_RETRAIN": "unchanged",
+      "HUMAN_UNLOCK_3523": "absent",
+      "maturity_restore_fixtures": "green (sha256 5e29a6ec\u2026)"
+    }
+  },
+  "inventory": {
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0,
+    "promote_ready": false,
+    "L5": "forbidden"
+  },
+  "residuals": [
+    "LIVE-0005",
+    "LIVE-0007",
+    "LIVE-0008",
+    "LIVE-0009",
+    "LIVE-0010",
+    "multi_host_unlock_gated",
+    "live_plane_redeploy_reconfirm"
+  ],
+  "stress_test": [
+    "Happy-path ok=true replies pay zero refuse-key tax",
+    "One-line string reason would suffice for humans; agents need refuse_code + recovery_hint",
+    "Agents that ignore hints and retry the same bad call still thrash"
+  ],
+  "end_state_falsifiers": {
+    "achieved_iff": "Each of land_budget_floor / roam_focus_not_file / world_id_blank emits ok=false + refuse_code + recovery_hint; recovery next-call succeeds; mcp_tools_new=0; maturity 5e29a6ec\u2026 unchanged; unlock absent \u21d2 multi_host_claimed=false",
+    "not_achieved_if": "Opaque -32000 remains the only signal after plane redeploy; silent WorldCommit success on refuse; new MCP tool; multi_host claimed without unlock"
+  },
+  "live_plane_post_change": {
+    "observed": "MCP error -32000 still (plane not redeployed)",
+    "message": "pack_context land needs budget_tokens >= 3600 ... got 2000",
+    "honest_status": "awaiting_plane_redeploy"
+  },
+  "git_sha_note": "workspace tip at evidence finalize; stamp commits may advance tip by 1"
+}

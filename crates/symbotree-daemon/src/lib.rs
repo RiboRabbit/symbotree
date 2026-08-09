@@ -70,6 +70,7 @@ pub mod quotient;
 pub mod real_repo_baseline;
 pub mod server;
 pub mod session_accounting;
+pub mod structured_refuse;
 pub mod task_orchestrator;
 pub mod workspace_fs;
 pub mod world;

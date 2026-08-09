@@ -611,4 +611,37 @@ mod tests {
             "query_ast_node must document COGARCH-3525 locate path"
         );
     }
+
+    /// LIVE-0004: structured refuse rides existing pack_context — no new tool,
+    /// pack_context stays off autonomy-edge (A5/A6).
+    #[test]
+    fn live_0004_keeps_pack_context_off_autonomy_edge() {
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"pack_context"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"structured_refuse"));
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+        let expected = [
+            "query_ast_node",
+            "run_sast_scan",
+            "list_probe_targets",
+            "list_stale_objects",
+            "list_telemetry_events",
+            "drain_probe_telemetry",
+            "list_heal_queue",
+            "list_promote_status",
+        ];
+        assert_eq!(AUTONOMY_EDGE_TOOLS, expected);
+
+        let pack = crate::mcp::mcp_tools()
+            .into_iter()
+            .find(|t| t.name == "pack_context")
+            .expect("pack_context");
+        assert!(
+            pack.description.contains("LIVE-0004")
+                || pack.input_schema.to_string().contains("land_budget_floor")
+                || pack.input_schema.to_string().contains("structured-refuse"),
+            "pack_context schema must advertise LIVE-0004 structured refuse"
+        );
+    }
 }

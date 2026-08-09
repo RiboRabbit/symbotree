@@ -41,7 +41,8 @@ Aggregate \(O(|W|)\) with fixed \(|W|=8\). Unlock resolve \(O(1)\). Never \(\The
 
 - Multi-host / full E4 soak (WORLD-3607 unlock + two-host evidence)
 - L5 / `promote_ready` for main merge
-- LIVE-0004..0010 residuals
+- LIVE-0004 structured refuse — **local proven** (PR #233); live plane redeploy residual
+- LIVE-0005..0010 residuals
 
 ## Do not re-litigate
 

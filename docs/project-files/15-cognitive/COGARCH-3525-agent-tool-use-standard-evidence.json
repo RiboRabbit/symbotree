@@ -375,17 +375,19 @@
       "class": "heal",
       "tool": "cross-cutting refuse",
       "repro": "see TOOLSTD-0005",
-      "invariant_broken_or_opportunity": "Structured refuse channel still open",
+      "invariant_broken_or_opportunity": "Structured refuse channel shipped (local); live plane redeploy residual",
       "metric": {
         "name": "refuse_shape_consistency",
         "baseline": "mixed -32000 / ok=false",
-        "target": "documented matrix + structured where compat allows",
-        "method": "unit"
+        "target": "ok=false + refuse_code + recovery_hint for land_budget_floor / roam_focus_not_file / world_id_blank",
+        "method": "unit + recovery next-call; live post-redeploy"
       },
-      "complexity": "dispatch",
+      "complexity": "O(1)",
       "risk": "compat",
-      "ship_now": "no",
-      "rationale": "Deferred; schema docs ship instead"
+      "ship_now": "shipped_local",
+      "rationale": "PR #233 LIVE-0004; awaiting plane redeploy for live_proven",
+      "status": "structured_refuse_local_proven_awaiting_plane_redeploy",
+      "pr": "https://github.com/RiboRabbit/symbotree/pull/233"
     },
     {
       "id": "LIVE-0005",
