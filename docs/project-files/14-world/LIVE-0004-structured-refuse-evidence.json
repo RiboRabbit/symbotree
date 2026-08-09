@@ -6,7 +6,7 @@
   "claim": "Replace opaque MCP -32000 for three Phase 0\u2013proven pack_context refuses (land budget floor, roam directory focus, blank world_id) with structured ok=false + refuse_code + reason + recovery_hint on the existing pack_context path. No new MCP tool/mode. Agent recovery next-call succeeds under LOAD=0 (unit). Unlock absent honesty unchanged. Maturity pin untouched. Live private-plane post-redeploy reconfirm deferred until plane serves this tip.",
   "measured_at": "2026-08-09T14:30:00Z",
   "pr": "https://github.com/RiboRabbit/symbotree/pull/233",
-  "git_sha_workspace": "3bd0c5725cb9fa77588329bdcc2b966a0a5a4751",
+  "git_sha_workspace": "841c37fa1be4a77a3bf250783647b74da25b26ff",
   "git_sha_plane_tip_observed_phase0": "e5227fff63f117e537afa758071cad871f24239c",
   "branch": "cursor/live-0004-structured-refuse-5a8b",
   "tip_contains_e5227ff": true,
@@ -201,5 +201,10 @@
   "end_state_falsifiers": {
     "achieved_iff": "Each of land_budget_floor / roam_focus_not_file / world_id_blank emits ok=false + refuse_code + recovery_hint; recovery next-call succeeds; mcp_tools_new=0; maturity 5e29a6ec\u2026 unchanged; unlock absent \u21d2 multi_host_claimed=false",
     "not_achieved_if": "Opaque -32000 remains the only signal after plane redeploy; silent WorldCommit success on refuse; new MCP tool; multi_host claimed without unlock"
+  },
+  "live_plane_post_change": {
+    "observed": "MCP error -32000 still (plane not redeployed)",
+    "message": "pack_context land needs budget_tokens >= 3600 ... got 2000",
+    "honest_status": "awaiting_plane_redeploy"
   }
 }
