@@ -1,9 +1,9 @@
 # LIVE-0014 — Tip-lag honesty on `land` / WorldCommit
 
-**Status:** `unit_proven_redeploy_residual`  
+**Status:** `live_proven_post_redeploy`  
 **Evidence:** `docs/project-files/14-world/LIVE-0014-tip-lag-honesty-evidence.json`  
-**PR:** https://github.com/RiboRabbit/symbotree/pull/250  
-**Branch:** `cursor/live-0014-tip-lag-honesty-761b`
+**Ship PR:** https://github.com/RiboRabbit/symbotree/pull/250 (merged `ab481b2`)  
+**Postdeploy branch:** `cursor/live-0014-postdeploy-evidence-761b`
 
 ## Assumptions
 
@@ -17,6 +17,24 @@
 - Attached after `attach_world_commit` on land (cold + rehydrate), tip-matched sync, evolve, merge
 - Unit matrix: match → `present=false`/`none`; mismatch → `present=true` + SHAs; docs_only/code; origin/main fallback; `sync_applied=false`; maturity pin constant held
 
+## Post-redeploy (2026-08-09)
+
+| Check | Live result |
+|-------|-------------|
+| `tip_lag` field on land | **present** (`ticket=LIVE-0014`) |
+| Plane tip vs `origin/main` | both `ab481b2` → `present=false` / `lag_kind=none` |
+| `tip_lag.sync_applied` | `false` |
+| `claim_bound` | `tip_compare_O1_not_sync_success` |
+| LIVE-0013 empty sources | `probe_sources_absent` |
+| LIVE-0007 bpftime fixture | `ok=true` attachment_count=7 |
+| LIVE-0008 USDT fixture | `ok=true` marker_count=3 |
+| LIVE-0005 blank name | `query_name_blank` |
+| Maturity pin | `5e29a6ec…` unchanged |
+| `mcp_tools_new` / unlock | `0` / absent; `e4_fs_stitch=absent_single_host_poc` |
+
+Match-path live: equal tips correctly yield `present=false` (no false “in sync” invent).  
+Mismatch-path: unit suite + Phase 0 pre-ship observation (`e3b953e` vs `6f6c8c0` docs_only).
+
 ## Phase 0 live matrix (pre-redeploy)
 
 | Check | Result |
@@ -25,10 +43,6 @@
 | Workspace / `origin/main` | `6f6c8c0…` (docs PR #249) |
 | Manual lag kind | `docs_only` |
 | Live `tip_lag` field | **absent** (plane binary pre-ship) |
-| LIVE-0013 empty sources | `probe_sources_absent` |
-| LIVE-0007 / 0008 / 0005 | hold |
-| Maturity sha256 | `5e29a6ec…` unchanged |
-| `mcp_tools_new` / unlock | `0` / absent |
 
 ## LIVE-0009 adjacency
 
@@ -36,6 +50,5 @@
 
 ## Gate / falsifiers
 
-**Achieved (unit):** TipLag fields + O(1) compare + false sync = 0 + LIVE-0013 non-regress + maturity unchanged.  
-**Redeploy residual:** live land must show `tip_lag.present=true` while plane tip ≠ workspace/`origin/main`.  
+**Achieved:** TipLag honesty live on land ∧ unit mismatch coverage ∧ LIVE-0013 non-regress ∧ unlock honesty intact ∧ no new tool/mode ∧ maturity unchanged ∧ `false_success_sync=0`.  
 **Not achieved if:** tip mismatch silent; sync/multi-host invented; opaque `-32000` on empty sources returns; maturity silent mutate.

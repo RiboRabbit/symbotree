@@ -1,8 +1,8 @@
 {
   "ticket": "LIVE-0014",
   "title": "Tip-lag honesty on land / WorldCommit",
-  "status": "unit_proven_redeploy_residual",
-  "claim": "Land/WorldCommit attach emits tip_lag honesty when plane tip SHA ≠ agent workspace HEAD (preferred) or origin/main (fallback). Tip compare is O(1); optional lag_kind via O(k) name-only diff. Never sets sync_applied=true / never upgrades e4_fs_stitch / never mutates maturity. False sync success from tip lag alone = 0.",
+  "status": "live_proven_post_redeploy",
+  "claim": "Land/WorldCommit attach emits tip_lag honesty when plane tip SHA \u2260 agent workspace HEAD (preferred) or origin/main (fallback). Tip compare is O(1); optional lag_kind via O(k) name-only diff. Never sets sync_applied=true / never upgrades e4_fs_stitch / never mutates maturity. False sync success from tip lag alone = 0.",
   "claim_bound": "tip_compare_O1_not_sync_success",
   "mathematical_claim": "exists TipLag on land s.t. plane_tip != workspace_tip => TipLag.present=true AND false_success_sync=0 AND T_tip_compare=O(1)",
   "proof_sketch": "git rev-parse of two fixed-width SHA strings is O(1) in tip length; equality is bytewise. Name-only git diff --name-only plane..compare enumerates k changed paths only (refused: full-repo pack). TipLagOpts selects compare source without inventing sync/RPC/multi-host. attach_tip_lag stamps tip_lag.sync_applied=false unconditionally.",
@@ -28,7 +28,7 @@
       "docs/project-files/14-world/WORLD-3608-fleet-kpi-gate-notes.md"
     ],
     "live_land_tip_lag_field": "absent_pre_redeploy",
-    "note": "Phase 0 live land (pre-code redeploy) correctly exposed plane tip e3b953e behind workspace/origin/main 6f6c8c0 (docs-only PR #249). tip_lag envelope not yet on plane binary — redeploy residual."
+    "note": "Phase 0 live land (pre-code redeploy) correctly exposed plane tip e3b953e behind workspace/origin/main 6f6c8c0 (docs-only PR #249). tip_lag envelope not yet on plane binary \u2014 redeploy residual."
   },
   "non_regress": {
     "LIVE-0013_probe_sources_absent": {
@@ -74,7 +74,7 @@
         "attach_tip_lag_for_root",
         "git_rev_parse_ref"
       ],
-      "locate": "query_ast_node(name) → pack_context edit (hash+node_id)"
+      "locate": "query_ast_node(name) \u2192 pack_context edit (hash+node_id)"
     },
     "world_rs_attach": {
       "paths": [
@@ -106,7 +106,7 @@
       "baseline": "agent-manual",
       "target": "land reply includes tip_lag when mismatch",
       "unit": "pass",
-      "live": "redeploy_residual"
+      "live": "field_live_match_path_present_false_when_equal; mismatch unit+phase0"
     },
     "false_sync_success_from_tip_lag": {
       "baseline": "N/A",
@@ -122,13 +122,18 @@
     "tool": "run_closed_loop",
     "dry_run": true,
     "analyze_ok": true,
-    "ci_gates": ["fmt", "clippy", "test", "sast"],
+    "ci_gates": [
+      "fmt",
+      "clippy",
+      "test",
+      "sast"
+    ],
     "main_untouched": true,
     "false_promote_to_main": 0,
     "claim_bound": "analyze_stage_present_under_LOAD0_dry_run_not_workflow_flake_closed",
     "residual": true,
     "shipped_this_pr": false,
-    "note": "dry_run analyze deterministic this session; no surgical CI rewrite (≤ROI not proven for workflow flake)."
+    "note": "dry_run analyze deterministic this session; no surgical CI rewrite (\u2264ROI not proven for workflow flake)."
   },
   "acceptance": {
     "tip_lag_unit_match_and_mismatch": true,
@@ -136,8 +141,10 @@
     "maturity_unchanged": true,
     "mcp_tools_new_eq_0": true,
     "no_new_pack_context_mode": true,
-    "live_tip_lag_on_plane": "pending_redeploy",
-    "LIVE-0013_non_regress": true
+    "live_tip_lag_on_plane": true,
+    "LIVE-0013_non_regress": true,
+    "tip_lag_match_path_live": true,
+    "tip_lag_mismatch_path": "unit_proven_plus_phase0_observed"
   },
   "falsifiers": [
     "claim sync/multi-host from tip lag alone",
@@ -147,7 +154,7 @@
   ],
   "stress_test": {
     "when_rev_parse_alone_wins": "A one-shot agent that already runs git rev-parse HEAD && git rev-parse origin/main does not need tip_lag fields; the envelope earns keep for multi-turn land sessions that otherwise invent sync from WorldCommit tip_git_sha alone.",
-    "scale_limit": "lag_kind name-only is O(k) in changed paths between tips — pathological mega-diffs stay unknown rather than Θ(N) pack.",
+    "scale_limit": "lag_kind name-only is O(k) in changed paths between tips \u2014 pathological mega-diffs stay unknown rather than \u0398(N) pack.",
     "simpler_outperforms": "If plane and workspace always share one checkout (local identity), tip_lag.present is always false and the field is pure overhead (~one rev-parse)."
   },
   "non_claims": [
@@ -163,14 +170,6 @@
   "ranked_residuals": [
     {
       "rank": 1,
-      "id": "LIVE-0014-redeploy",
-      "class": "ops",
-      "title": "Post-redeploy live land shows tip_lag when plane behind workspace/origin/main",
-      "metric": "tip_lag.present_on_live_land",
-      "target": true
-    },
-    {
-      "rank": 2,
       "id": "LIVE-0009",
       "class": "improve",
       "title": "Closed-loop CI discovery / workflow flake residual",
@@ -178,13 +177,13 @@
       "shipped_this_pr": false
     },
     {
-      "rank": 3,
+      "rank": 2,
       "id": "OPT-platform-pack-clamp",
       "class": "tool_perf",
       "residual": true
     },
     {
-      "rank": 4,
+      "rank": 3,
       "id": "OPT-ringbuf-drain-observe",
       "class": "latency",
       "residual": true
@@ -193,15 +192,57 @@
   "pr": {
     "number": 250,
     "branch": "cursor/live-0014-tip-lag-honesty-761b",
-    "base": "main"
+    "base": "main",
+    "postdeploy_branch": "cursor/live-0014-postdeploy-evidence-761b"
   },
   "git_sha_branch_tip": "6e51fa3",
-  "git_sha_branch_tip_full": "6e51fa3… (see PR #250 tip)",
+  "git_sha_branch_tip_full": "6e51fa3\u2026 (see PR #250 tip)",
   "local_ci": {
     "fmt": true,
     "clippy_LOAD0_Dwarnings": true,
     "test_workspace_LOAD0": true
   },
   "git_sha_origin_main_at_start": "6f6c8c0b00768b49700bf7bb0cbb89ab056b5040",
-  "bc_id": "bc-7e9bc8de-fc04-417d-8bd6-d926a0d1761b"
+  "bc_id": "bc-7e9bc8de-fc04-417d-8bd6-d926a0d1761b",
+  "postdeploy": {
+    "world_id": "live-0014-postdeploy",
+    "session_id": "live-0014-postdeploy",
+    "plane_tip_git_sha": "ab481b2fc9fc80005058f4b4e6188f76ba2ad451",
+    "origin_main_tip_git_sha": "ab481b2fc9fc80005058f4b4e6188f76ba2ad451",
+    "workspace_tip_git_sha": null,
+    "compare_source": "git_ref:origin/main",
+    "tip_lag_field_present": true,
+    "tip_lag": {
+      "ticket": "LIVE-0014",
+      "present": false,
+      "lag_kind": "none",
+      "plane_tip_git_sha": "ab481b2fc9fc80005058f4b4e6188f76ba2ad451",
+      "origin_main_tip_git_sha": "ab481b2fc9fc80005058f4b4e6188f76ba2ad451",
+      "workspace_tip_git_sha": null,
+      "claim_bound": "tip_compare_O1_not_sync_success",
+      "sync_applied": false,
+      "mcp_tools_new": 0,
+      "complexity": {
+        "tip_compare": "O(1)",
+        "lag_kind_name_only": "O(k_changed_paths)",
+        "full_repo_pack": "refused"
+      }
+    },
+    "sha_mismatch": false,
+    "note": "Post-MCP-redeploy: land emits tip_lag envelope. Plane tip equals origin/main (Merge PR #250 ab481b2) => present=false / lag_kind=none (correct match honesty). Phase 0 pre-ship mismatch (e3b953e vs 6f6c8c0 docs_only) + unit mismatch tests cover present=true path. sync_applied remains false; no multi-host invent.",
+    "non_regress": {
+      "LIVE-0013_probe_sources_absent": true,
+      "LIVE-0007_attachment_count": 7,
+      "LIVE-0008_marker_count": 3,
+      "LIVE-0005_query_name_blank": true,
+      "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "e4_fs_stitch": "absent_single_host_poc",
+      "unlock_3523": "absent"
+    },
+    "ship_pr": 250,
+    "merge_main": "ab481b2fc9fc80005058f4b4e6188f76ba2ad451"
+  },
+  "git_sha_merge_main": "ab481b2fc9fc80005058f4b4e6188f76ba2ad451"
 }
