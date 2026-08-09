@@ -62,6 +62,10 @@ pub struct ClosedLoopOptions {
     pub overseer_hooks: bool,
     /// Persist promote-status JSON after the run.
     pub persist_status: bool,
+    /// WORLD-3605: optional world_id (honesty; gate enforced in daemon tool).
+    pub world_id: Option<String>,
+    /// WORLD-3605: optional agent_id (honesty; gate enforced in daemon tool).
+    pub agent_id: Option<String>,
 }
 
 impl Default for ClosedLoopOptions {
@@ -78,6 +82,8 @@ impl Default for ClosedLoopOptions {
             force_regression: false,
             overseer_hooks: true,
             persist_status: true,
+            world_id: None,
+            agent_id: None,
         }
     }
 }
@@ -145,6 +151,13 @@ pub struct ClosedLoopReport {
     /// Minimal single-agent lease stub string (3605 ships the real table).
     #[serde(default)]
     pub lease_stub: Option<String>,
+    /// WORLD-3605 lease honesty (present when world_id/agent_id supplied).
+    #[serde(default)]
+    pub lease_gate: Option<String>,
+    #[serde(default)]
+    pub lease_violation_refuse: Option<bool>,
+    #[serde(default)]
+    pub cross_tenant_leakage: Option<u64>,
 }
 
 /// Persistable promote status for MCP `list_promote_status`.
@@ -654,6 +667,9 @@ pub fn run_closed_loop(
                 pr_created: w4_pr,
                 false_promote_to_main: w4_false,
                 lease_stub: w4_lease,
+                lease_gate: None,
+                lease_violation_refuse: None,
+                cross_tenant_leakage: Some(0),
             };
             return Ok(report);
         }
@@ -752,6 +768,9 @@ pub fn run_closed_loop(
                         pr_created: w4_pr,
                         false_promote_to_main: w4_false,
                         lease_stub: w4_lease,
+                        lease_gate: None,
+                        lease_violation_refuse: None,
+                        cross_tenant_leakage: Some(0),
                     };
                     if options.persist_status {
                         let status_path = default_status_path(root);
@@ -1038,6 +1057,9 @@ pub fn run_closed_loop(
         pr_created: w4_pr,
         false_promote_to_main: w4_false,
         lease_stub: w4_lease,
+        lease_gate: None,
+        lease_violation_refuse: None,
+        cross_tenant_leakage: Some(0),
     };
 
     if options.persist_status {
@@ -1100,6 +1122,9 @@ fn fail_report(
         pr_created: w4_pr,
         false_promote_to_main: w4_false,
         lease_stub: w4_lease,
+        lease_gate: None,
+        lease_violation_refuse: None,
+        cross_tenant_leakage: Some(0),
     }
 }
 

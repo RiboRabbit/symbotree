@@ -52,6 +52,7 @@ use crate::platform::{
 };
 #[cfg(test)]
 use crate::quotient::greedy_cover;
+use crate::agent_leases::lease_honesty_string;
 use crate::quotient::{build_buckets, emit_hub_rows, stats_json, QuotientInstance, QuotientStats};
 use crate::world_commit::{
     attach_world_commit, attach_world_sync, attach_world_to_repo, git_tip_sha, honesty_after_write,
@@ -1328,7 +1329,8 @@ pub fn complete_world_to_repo_after_merge(
     if sync_ok {
         if let Ok(lease) = stamp_lease_stub(&root, world_id, &agent_id, &lease_scope, &lease_target)
         {
-            lease_stub = Some(format!("{}:{}:{}", lease.agent_id, lease.mode, lease.scope));
+            // WORLD-3605: real lease record + W4-compatible honesty string.
+            lease_stub = Some(lease_honesty_string(&lease));
             if let Some(obj) = sync_payload.as_object_mut() {
                 obj.insert(
                     "lease_stub_record".into(),
@@ -1338,6 +1340,18 @@ pub fn complete_world_to_repo_after_merge(
                         "target": lease.target,
                         "mode": lease.mode,
                         "gen": lease.gen,
+                        "ticket": crate::agent_leases::AGENT_LEASE_TICKET,
+                    }),
+                );
+                obj.insert(
+                    "lease_admit".into(),
+                    json!({
+                        "ticket": crate::agent_leases::AGENT_LEASE_TICKET,
+                        "claim_bound": crate::agent_leases::AGENT_LEASE_CLAIM_BOUND,
+                        "stamped": true,
+                        "complexity": "O(1) expected",
+                        "cross_tenant_leakage": 0,
+                        "mcp_tools_new": 0,
                     }),
                 );
             }

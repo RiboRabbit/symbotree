@@ -104,6 +104,18 @@ pub struct ExecuteAstSurgeryRequest {
     /// Explicit durable apply. When true, forces `dry_run=false`.
     #[serde(default)]
     pub apply: bool,
+    /// WORLD-3605: optional world_id enabling lease-gated durable apply.
+    #[serde(default)]
+    pub world_id: Option<String>,
+    /// WORLD-3605: agent identity for lease admission (required with world_id on apply).
+    #[serde(default)]
+    pub agent_id: Option<String>,
+    /// WORLD-3605: optional caller tenant world for cross-tenant refuse.
+    #[serde(default)]
+    pub caller_tenant_world: Option<String>,
+    /// Repository root for WorldCommit lease lookup (default `.`).
+    #[serde(default)]
+    pub root: Option<String>,
 }
 
 fn default_target_name() -> String {
@@ -282,6 +294,15 @@ pub struct RunClosedLoopRequest {
     pub branch_prefix: String,
     #[serde(default = "default_true")]
     pub persist_status: bool,
+    /// WORLD-3605: optional world_id enabling lease-gated apply.
+    #[serde(default)]
+    pub world_id: Option<String>,
+    /// WORLD-3605: agent identity for lease admission.
+    #[serde(default)]
+    pub agent_id: Option<String>,
+    /// WORLD-3605: optional caller tenant world for cross-tenant refuse.
+    #[serde(default)]
+    pub caller_tenant_world: Option<String>,
 }
 
 fn default_branch_prefix() -> String {
@@ -1327,6 +1348,66 @@ fn parse_source_file(
 pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, PlatformError> {
     let path = req.path;
     let dry_run = if req.apply { false } else { req.dry_run };
+
+    // WORLD-3605: durable apply under lease regime (when world_id+agent_id set).
+    if !dry_run {
+        if let (Some(world_id), Some(agent_id)) = (
+            req.world_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty()),
+            req.agent_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty()),
+        ) {
+            let root = PathBuf::from(
+                req.root
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("."),
+            );
+            match crate::agent_leases::gate_durable_mutator_write(
+                &root,
+                world_id,
+                agent_id,
+                &path,
+                req.caller_tenant_world.as_deref(),
+            ) {
+                Ok(Some(refuse)) => {
+                    let mut out = refuse;
+                    if let Some(obj) = out.as_object_mut() {
+                        obj.insert("tool".into(), json!("execute_ast_surgery"));
+                        obj.insert("path".into(), json!(path));
+                        obj.insert("dry_run".into(), json!(false));
+                        obj.insert("persisted".into(), json!(false));
+                        obj.insert("applied".into(), json!(0));
+                        obj.insert("write_pending".into(), json!(false));
+                    }
+                    crate::fs_identity::attach_fs_identity(&mut out);
+                    return Ok(out);
+                }
+                Ok(None) => {}
+                Err(err) => {
+                    return Ok(json!({
+                        "ok": false,
+                        "tool": "execute_ast_surgery",
+                        "ticket": crate::agent_leases::AGENT_LEASE_TICKET,
+                        "mode": "lease_refuse",
+                        "path": path,
+                        "dry_run": false,
+                        "persisted": false,
+                        "applied": 0,
+                        "lease_violation_refuse": true,
+                        "error": err,
+                        "mcp_tools_new": 0,
+                    }));
+                }
+            }
+        }
+    }
+
     let (language, source, parsed) = match parse_source_file(&path) {
         Ok(v) => v,
         Err(err) => {
@@ -2558,6 +2639,64 @@ pub fn run_closed_loop_tool(req: RunClosedLoopRequest) -> Result<Value, Platform
         })
     });
     let apply = req.apply;
+    // WORLD-3605: lease-gate durable apply when world_id + agent_id supplied.
+    let world_id = req
+        .world_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
+    let agent_id = req
+        .agent_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
+    if apply {
+        if let (Some(wid), Some(aid)) = (world_id.as_deref(), agent_id.as_deref()) {
+            let locus = req
+                .sandbox_dir
+                .as_deref()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or("crates/symbotree-daemon/src/lib.rs");
+            // Prefer an explicit file locus when sandbox_dir looks like a path;
+            // otherwise gate on daemon continent via a representative source file.
+            let locus_path = if locus.ends_with(".rs") {
+                locus
+            } else {
+                "crates/symbotree-daemon/src/lib.rs"
+            };
+            match crate::agent_leases::gate_durable_mutator_write(
+                &root,
+                wid,
+                aid,
+                locus_path,
+                req.caller_tenant_world.as_deref(),
+            ) {
+                Ok(Some(mut refuse)) => {
+                    if let Some(obj) = refuse.as_object_mut() {
+                        obj.insert("tool".into(), json!("run_closed_loop"));
+                        obj.insert("mode".into(), json!("lease_refuse"));
+                    }
+                    crate::fs_identity::attach_fs_identity(&mut refuse);
+                    return Ok(refuse);
+                }
+                Ok(None) => {}
+                Err(err) => {
+                    return Ok(json!({
+                        "ok": false,
+                        "tool": "run_closed_loop",
+                        "ticket": crate::agent_leases::AGENT_LEASE_TICKET,
+                        "mode": "lease_refuse",
+                        "lease_violation_refuse": true,
+                        "cross_tenant_leakage": 0,
+                        "error": err,
+                        "mcp_tools_new": 0,
+                    }));
+                }
+            }
+        }
+    }
     let options = ClosedLoopOptions {
         dry_run: if apply { false } else { req.dry_run },
         apply,
@@ -2574,9 +2713,16 @@ pub fn run_closed_loop_tool(req: RunClosedLoopRequest) -> Result<Value, Platform
         force_regression: req.force_regression,
         overseer_hooks: req.overseer_hooks,
         persist_status: req.persist_status,
+        world_id: world_id.clone(),
+        agent_id: agent_id.clone(),
     };
     let mut cache = AstCache::open_in_memory()?;
-    let report = run_closed_loop(&root, &mut cache, &options)?;
+    let mut report = run_closed_loop(&root, &mut cache, &options)?;
+    if world_id.is_some() && agent_id.is_some() {
+        report.lease_gate = Some("checked".into());
+        report.lease_violation_refuse = Some(false);
+        report.cross_tenant_leakage = Some(0);
+    }
     Ok(json!({
         "ok": report.ok,
         "tool": "run_closed_loop",
@@ -2596,6 +2742,9 @@ pub fn run_closed_loop_tool(req: RunClosedLoopRequest) -> Result<Value, Platform
         "pr_created": report.pr_created,
         "false_promote_to_main": report.false_promote_to_main,
         "lease_stub": report.lease_stub,
+        "lease_gate": report.lease_gate,
+        "lease_violation_refuse": report.lease_violation_refuse,
+        "cross_tenant_leakage": report.cross_tenant_leakage.unwrap_or(0),
         "world_to_repo": symbotree_bootstrap::WorldToRepoHonesty::from_closed_loop(&report),
         "report": report,
     }))

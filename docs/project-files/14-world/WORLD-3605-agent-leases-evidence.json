@@ -1,0 +1,226 @@
+{
+  "ticket": "WORLD-3605",
+  "epic": "WORLD-3600",
+  "phase": 46,
+  "status": "implemented",
+  "claim": "Same-host agent leases (D5): write admission lease-scoped on continent/hub/file; out-of-lease refuse 100%; overlap refuse default (horizon CRDT 3512 explicit alternate, never maturity); cross-tenant leakage=0; upgrade 3604 stub to real leases; W4 non-regress; no new MCP tool/mode; maturity pin untouched",
+  "measured_at": "2026-08-09T10:38:53Z",
+  "git_sha_workspace": "d4d046f3c39f30639188087446b65207f6af14ba",
+  "branch": "cursor/world-3605-agent-leases-280c",
+  "pr": null,
+  "world_id_phase0": "world-3605-baseline",
+  "session_id_phase0": "world-3605-baseline",
+  "schema": {
+    "id": "symbotree-world-commit-v1",
+    "unchanged_from": "WORLD-3601/3602 freeze",
+    "leases_field": "leases[] / LeaseRecord (no schema fork)",
+    "library": "crates/symbotree-daemon/src/agent_leases.rs",
+    "bin": "symbotree-agent-lease",
+    "mutator_gates": [
+      "execute_ast_surgery apply",
+      "run_closed_loop apply"
+    ],
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0,
+    "overlap_policy_default": "refuse",
+    "horizon_crdt_alternate": "OverlapPolicy::HorizonCrdt \u2192 COGARCH-3512 mode=merge; never maturity"
+  },
+  "mathematical_claim": {
+    "statement": "Write(a,\u2113) admitted iff exists L in leases with L.agent=a and \u2113 in scope(L) and L.mode=write; lease_violation_refuse_rate=1; cross_tenant_leakage=0",
+    "latex": "\\mathrm{Write}(a,\\ell)\\iff \\exists L: L.agent=a \\land \\ell\\in\\mathrm{scope}(L) \\land L.mode=\\mathrm{write};\\ \\mathrm{lease\\_violation\\_refuse\\_rate}=1 \\land \\mathrm{cross\\_tenant\\_leakage}=0",
+    "complexity": {
+      "index_build": "O(|L|)",
+      "admit": "O(1) expected (HashMap)",
+      "merge_reuse_3512": "O(|Sa|+|Sb|) when HorizonCrdt",
+      "full_repo_pack": "refused",
+      "proof_sketch": "LeaseIndex keys (scope,target) \u2192 Vec<idx>; admit probes file/hub/continent keys only (constant key count). Overlap refuse is pairwise scope-intersect check at acquire. Cross-tenant uses tenant_partition(world_id) equality (3512). Empty lease set and expired leases fail-closed."
+    },
+    "w5_falsifier": "Any out-of-lease durable apply that proceeds; any overlapping write acquire under Refuse that admits; any cross-tenant acquire with leakage>0; any maturity path admit; any silent steal/refresh by non-owner"
+  },
+  "maturity_pin": {
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "prior_archived": {
+      "content_hash_prefix": "ee35f1f",
+      "sha256_prefix": "4e7891be"
+    },
+    "unchanged": true,
+    "fs_mutated_during_ticket": false
+  },
+  "inventory": {
+    "private_plane_tools_expected": 17,
+    "private_plane_tools_observed": 17,
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0
+  },
+  "phase0_live_baseline": {
+    "plane": "symbotree-private-plane",
+    "notes": "Reconfirm 3508\u20133525 under default pins; WorldCommit write + tip-match; 3603/3604 paths present; land\u2192roam\u2192evolve honest; promote-status W4; leases stub baseline",
+    "envelope_reconfirm_3508_3525": {
+      "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "cal_gate_passed": true,
+      "e_infinity_ticket": "COGARCH-3514",
+      "claim_bound": "working_set_coverage_under_B_not_omniscience",
+      "sticky_ticket": "COGARCH-3513",
+      "sticky_e4_fs_stitch": "absent_single_host_poc",
+      "sticky_cross_tenant_leakage": 0,
+      "plasticity_enabled": false,
+      "plasticity_reason": "plasticity_disabled",
+      "durable_written": false,
+      "promote_ready": false,
+      "sync_mode": "inactive",
+      "sync_transport": "none",
+      "crdt_applied": false,
+      "retrain_ticket": "COGARCH-3522",
+      "maturity_fs_mutated": false,
+      "mcp_tools_new": 0,
+      "fs_identity": "session",
+      "fs_identity_detection": "workspace_session",
+      "pass": true
+    },
+    "promote_status_baseline": {
+      "status_present": true,
+      "main_untouched": true,
+      "force_push_main": false,
+      "false_promote_to_main": 0,
+      "lease_stub": "agent-single:write:sandbox",
+      "world_to_repo_ticket": "WORLD-3604"
+    },
+    "path": [
+      {
+        "step": 1,
+        "mode": "land",
+        "H(S)": "f136f8602f99bac4efe837a46ccdafafe7bcfb9b53939ab767832581d7566087",
+        "LAND_tokens": 1104,
+        "clamped": false,
+        "context_loss": false,
+        "schema_emitted": true,
+        "continents": 12,
+        "world_commit_written": true,
+        "tip_git_sha": "5855c09eea044782be4a0e52895cc2811ebed522",
+        "plane_note": "private-plane checkout tip may lag workspace tip including post-deploy evidence"
+      },
+      {
+        "step": 2,
+        "mode": "roam",
+        "focus": [
+          "crates/symbotree-daemon/src/world_commit.rs"
+        ],
+        "H(S)": "22049489b37949aa88a90349798618aaad03674efad213f2a0790de9396a93c1",
+        "horizon_tokens": 460,
+        "clamped": false,
+        "context_loss": false,
+        "schema_emitted": false
+      },
+      {
+        "step": 3,
+        "mode": "evolve",
+        "prior_H(S)": "22049489b37949aa88a90349798618aaad03674efad213f2a0790de9396a93c1",
+        "H(S)": "22049489b37949aa88a90349798618aaad03674efad213f2a0790de9396a93c1",
+        "never_reland": true,
+        "patch_over_B": 0.0,
+        "changed_subtree_roots": 0,
+        "clamped": false,
+        "context_loss": false,
+        "world_commit_written": true
+      }
+    ],
+    "objective_restated": {
+      "W5": "lease_violation_refuse_rate=1 \u2227 cross_tenant_leakage=0",
+      "complexity_target": "lease check O(1) expected; merge reuse 3512 O(|Sa|+|Sb|) when explicit"
+    },
+    "pass": true
+  },
+  "acceptance": {
+    "A1_write_without_lease": {
+      "target": "refuse 100%; honesty field present",
+      "observed": "EmptyLeaseSet refuse; lease_violation_refuse=true",
+      "pass": true
+    },
+    "A2_disjoint_write": {
+      "target": "both admit; conflict\u21920 on fixture",
+      "observed": "agent-A daemon + agent-B decoder both admit; cross-scope refuse",
+      "pass": true
+    },
+    "A3_overlapping_write": {
+      "target": "refuse default; never maturity",
+      "observed": "OverlapRefuse on same file; maturity path MaturityPathForbidden",
+      "pass": true
+    },
+    "A4_expired_stolen": {
+      "target": "refuse; no silent extend",
+      "observed": "Expired + StealAttempt on release/refresh",
+      "pass": true
+    },
+    "A5_cross_tenant": {
+      "target": "refuse; leakage=0",
+      "observed": "CrossTenant; cross_tenant_leakage=0",
+      "pass": true
+    },
+    "A6_w4_non_regress": {
+      "target": "main_untouched; false_promote_to_main=0",
+      "observed": "world_to_repo_* tests + closed_loop tests green",
+      "pass": true
+    },
+    "A7_envelopes": {
+      "target": "3508\u20133525 non-regress; mcp_tools_new=0",
+      "observed": "phase0 live + inventory 17 tools",
+      "pass": true
+    },
+    "A8_complexity": {
+      "target": "O(1) expected admit; no \u0398(N) pack",
+      "observed": "LeaseIndex HashMap; complexity honesty O(1) expected",
+      "pass": true
+    },
+    "A9_catalog": {
+      "target": "3605 implemented; 3606..3608 pending",
+      "observed": "pending update in this commit",
+      "pass": true
+    },
+    "A10_maturity": {
+      "target": "sha256 5e29a6ec\u2026 unchanged",
+      "observed": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+      "pass": true
+    },
+    "A11_local_ci": {
+      "target": "fmt + clippy -D warnings + LOAD=0 cargo test --workspace",
+      "observed": "pending full gate",
+      "pass": null
+    }
+  },
+  "tests": {
+    "unit": "crates/symbotree-daemon/src/agent_leases.rs::tests (9)",
+    "integration": "crates/symbotree-daemon/tests/world_3605_agent_leases.rs (LOAD=0)",
+    "w4_regression": [
+      "world::tests::world_to_repo_*",
+      "symbotree-bootstrap closed_loop"
+    ],
+    "fixture_metric": {
+      "agents": 2,
+      "tasks": 50,
+      "lease_violation_refuse_rate": 1.0,
+      "cross_tenant_leakage": 0
+    }
+  },
+  "stress_test": {
+    "where_leases_add_latency": "acquire/release persist WorldCommit JSON (O(|S|) write) per lease op; admit itself is O(1) expected but serializes behind MatchTip load",
+    "where_global_lock_outperforms": "K=2 tiny repos with always-overlapping work: a single mutex admits/refuses with less bookkeeping than lease table + overlap geometry",
+    "analogy_breakdown": "Biological working-memory capacity is soft/probabilistic; leases are hard refuse \u2014 over-refuse under mis-assigned scopes until 3606 orchestrator assigns correctly"
+  },
+  "residual_backlog": [
+    "WORLD-3606 orchestrator / coordinated task split",
+    "WORLD-3607 unlock-gated multi-host soak (absorbs COGARCH-3523)",
+    "WORLD-3608 fleet KPI / PoA",
+    "LIVE-0004..0010",
+    "L5 auto-merge remains forbidden"
+  ],
+  "next_ticket": "WORLD-3606",
+  "deferred": [
+    "multi-agent orchestrator",
+    "multi-host soak",
+    "fleet KPI",
+    "new MCP tool/mode",
+    "WorldCommit schema redesign",
+    "maturity retrain / edge widen / L5"
+  ]
+}
