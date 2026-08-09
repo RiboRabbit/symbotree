@@ -2,6 +2,7 @@
 
 **Status:** `live_proven_post_redeploy`  
 **Ship PR:** https://github.com/RiboRabbit/symbotree/pull/244 (merged → tip `41155c4…`)  
+**Postdeploy docs PR:** https://github.com/RiboRabbit/symbotree/pull/245  
 **Evidence:** `docs/project-files/14-world/LIVE-0008-usdt-jit-fixture-evidence.json`
 
 ## Phase 0 choice

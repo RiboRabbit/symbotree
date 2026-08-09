@@ -314,7 +314,7 @@
     },
     "circleci_note": "PR #244 CircleCI statuses all failure at t=0; origin/main tip b676c15 also shows all four CircleCI contexts failure \u2014 likely project-wide CircleCI reporting, not LIVE-0008-specific. Local LOAD=0 cargo fmt/clippy/test --workspace green."
   },
-  "pr_postdeploy_docs": "PENDING",
+  "pr_postdeploy_docs": "https://github.com/RiboRabbit/symbotree/pull/245",
   "branch_postdeploy": "cursor/live-0008-postdeploy-evidence-a535",
   "git_sha_merge_pr_244": "41155c48b5210322f87117403d7b8379684d9968",
   "phase3_live_post_redeploy": {
