@@ -54,10 +54,11 @@ use crate::platform::{
 use crate::quotient::greedy_cover;
 use crate::quotient::{build_buckets, emit_hub_rows, stats_json, QuotientInstance, QuotientStats};
 use crate::world_commit::{
-    attach_world_commit, attach_world_sync, git_tip_sha, honesty_after_write, honesty_from_load,
-    load_world_commit, merkle_working_set, persist_world_commit, CommitContinent, CommitLocus,
-    LoadOutcome, PlasticMirror, StickyMirror, WorkingSet, WorldCommit, WorldCommitHonesty,
-    WorldSyncHonesty, WORLD_COMMIT_TICKET, WORLD_SYNC_TICKET,
+    attach_world_commit, attach_world_sync, attach_world_to_repo, git_tip_sha, honesty_after_write,
+    honesty_from_load, load_world_commit, merkle_working_set, persist_world_commit, stamp_lease_stub,
+    CommitContinent, CommitLocus, LoadOutcome, PlasticMirror, StickyMirror, WorkingSet,
+    WorldCommit, WorldCommitHonesty, WorldSyncHonesty, WorldToRepoSyncHonesty, WORLD_COMMIT_TICKET,
+    WORLD_SYNC_TICKET, WORLD_TO_REPO_TICKET,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -1126,6 +1127,267 @@ pub fn sync_world_to_tip(opts: SyncWorldToTipOpts) -> Result<Value, PlatformErro
             Ok(evolve)
         }
     }
+}
+
+/// WORLD-3604 options: post-merge World→Repo handoff → 3603 tip sync.
+///
+/// Library / CI / agent entrypoint — **not** a new MCP tool. Closed-loop /
+/// surgery remain the mutation surface (sandbox only); this function only
+/// ratchets WorldCommit after human (or fixture) merge advances tip.
+#[derive(Debug, Clone)]
+pub struct WorldToRepoAfterMergeOpts {
+    pub world_id: String,
+    pub root: Option<PathBuf>,
+    pub cache: Option<PathBuf>,
+    pub budget_tokens: Option<usize>,
+    pub threshold: Option<f64>,
+    pub focus: Vec<String>,
+    /// Promote-status JSON from closed-loop (W4 honesty gate).
+    pub promote_status: Option<PathBuf>,
+    /// Minimal single-agent lease stub id (default `agent-single`).
+    pub agent_id: Option<String>,
+    /// Lease scope string (default `sandbox`).
+    pub lease_scope: Option<String>,
+    /// Lease target (default `sandbox-pr`).
+    pub lease_target: Option<String>,
+    /// When true (default), refuse if promote status violates W4.
+    pub require_promote_honesty: bool,
+}
+
+/// WORLD-3604 D4 handoff: validate closed-loop sandbox honesty, then reuse
+/// [`sync_world_to_tip`] so \(\mathrm{p95}(\mathrm{turns}(\mathrm{tip}\to H(S)))\le 1\).
+///
+/// Complexity: promote-status check \(O(1)\); sync reuses 3603 bounds; never
+/// \(\Theta(N)\) full-repo pack.
+pub fn complete_world_to_repo_after_merge(
+    opts: WorldToRepoAfterMergeOpts,
+) -> Result<Value, PlatformError> {
+    let world_id = opts.world_id.trim();
+    if world_id.is_empty() {
+        return Err(PlatformError::msg(
+            "complete_world_to_repo_after_merge requires a non-empty world_id",
+        ));
+    }
+    let start = opts
+        .root
+        .clone()
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let root = find_workspace_root(&start)?;
+    let tip = git_tip_sha(&root).map_err(PlatformError::msg)?;
+
+    // --- W4 promote-status honesty (O(1)) ---
+    let require = opts.require_promote_honesty;
+    let mut sandbox_branch: Option<String> = None;
+    let mut pr_created = false;
+    let mut main_untouched = true;
+    let mut force_push_main = false;
+    let mut false_promote_to_main: u64 = 0;
+    let mut lease_stub: Option<String> = opts.agent_id.as_ref().map(|a| {
+        format!(
+            "{}:write:{}",
+            a,
+            opts.lease_scope.as_deref().unwrap_or("sandbox")
+        )
+    });
+    let mut world_to_repo_applied = false;
+    let mut promote_detail = "promote_status_absent".to_string();
+
+    if let Some(status_path) = &opts.promote_status {
+        match symbotree_bootstrap::load_promote_status(&root, Some(status_path)) {
+            Ok(status) => {
+                let honesty = symbotree_bootstrap::WorldToRepoHonesty::from_promote_status(&status);
+                sandbox_branch = honesty.sandbox_branch.clone();
+                pr_created = honesty.pr_created;
+                main_untouched = honesty.main_untouched;
+                force_push_main = honesty.force_push_main;
+                false_promote_to_main = honesty.false_promote_to_main;
+                world_to_repo_applied = honesty.world_to_repo_applied;
+                if honesty.lease_stub.is_some() {
+                    lease_stub = honesty.lease_stub;
+                }
+                promote_detail = format!(
+                    "promote_status mode={} branch={} world_to_repo_applied={}",
+                    status.mode, status.branch, world_to_repo_applied
+                );
+                if require
+                    && (!main_untouched || force_push_main || false_promote_to_main != 0)
+                {
+                    let mut refuse = json!({
+                        "ok": false,
+                        "tool": "complete_world_to_repo_after_merge",
+                        "ticket": WORLD_TO_REPO_TICKET,
+                        "mode": "refuse_w4",
+                        "world_id": world_id,
+                        "detail": format!(
+                            "W4 refuse: main_untouched={main_untouched} force_push_main={force_push_main} false_promote_to_main={false_promote_to_main}"
+                        ),
+                    });
+                    let w4 = WorldToRepoSyncHonesty {
+                        applied: world_to_repo_applied,
+                        sandbox_branch: sandbox_branch.clone(),
+                        pr_created,
+                        main_untouched,
+                        force_push_main,
+                        false_promote_to_main,
+                        lease_stub: lease_stub.clone(),
+                        post_merge_sync_applied: false,
+                        post_merge_sync_lag_evolves: 0,
+                        post_merge_sync_reason: "refused_w4_promote_honesty".into(),
+                        before_git_sha: None,
+                        after_git_sha: None,
+                        before_h_s: None,
+                        after_h_s: None,
+                        tip_git_sha: tip.clone(),
+                        ok: false,
+                        maturity_fs_mutated: false,
+                    };
+                    attach_world_to_repo(&mut refuse, &w4);
+                    crate::fs_identity::attach_fs_identity(&mut refuse);
+                    return Ok(refuse);
+                }
+            }
+            Err(err) if require => {
+                return Err(PlatformError::msg(format!(
+                    "complete_world_to_repo_after_merge: promote status required: {err:#}"
+                )));
+            }
+            Err(err) => {
+                promote_detail = format!("promote_status_load_soft_fail:{err:#}");
+            }
+        }
+    } else if require {
+        return Err(PlatformError::msg(
+            "complete_world_to_repo_after_merge: promote_status path required when require_promote_honesty=true",
+        ));
+    }
+
+    // --- Reuse WORLD-3603 tip sync (≤1 evolve) ---
+    let mut sync_payload = sync_world_to_tip(SyncWorldToTipOpts {
+        world_id: world_id.to_string(),
+        root: Some(root.clone()),
+        cache: opts.cache.clone(),
+        budget_tokens: opts.budget_tokens,
+        threshold: opts.threshold,
+        focus: opts.focus.clone(),
+    })?;
+
+    let post_applied = sync_payload
+        .get("world_sync_applied")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let post_lag = sync_payload
+        .get("world_sync_lag_evolves")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0) as u32;
+    let post_reason = sync_payload
+        .get("world_sync_reason")
+        .and_then(|v| v.as_str())
+        .unwrap_or("unknown")
+        .to_string();
+    let before_git = sync_payload
+        .pointer("/world_sync/before_git_sha")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+    let after_git = sync_payload
+        .pointer("/world_sync/after_git_sha")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
+        .or_else(|| {
+            sync_payload
+                .get("world_commit_git_sha")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+        });
+    let before_hs = sync_payload
+        .pointer("/world_sync/before_H(S)")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+    let after_hs = sync_payload
+        .pointer("/world_sync/after_H(S)")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
+        .or_else(|| {
+            sync_payload
+                .get("H(S)")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+        });
+    let sync_ok = sync_payload
+        .pointer("/world_sync/ok")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+
+    // Minimal lease stub on tip-matching WorldCommit (3605 precursor only).
+    let agent_id = opts
+        .agent_id
+        .clone()
+        .unwrap_or_else(|| "agent-single".into());
+    let lease_scope = opts.lease_scope.clone().unwrap_or_else(|| "sandbox".into());
+    let lease_target = opts
+        .lease_target
+        .clone()
+        .unwrap_or_else(|| "sandbox-pr".into());
+    if sync_ok {
+        if let Ok(lease) = stamp_lease_stub(&root, world_id, &agent_id, &lease_scope, &lease_target)
+        {
+            lease_stub = Some(format!(
+                "{}:{}:{}",
+                lease.agent_id, lease.mode, lease.scope
+            ));
+            if let Some(obj) = sync_payload.as_object_mut() {
+                obj.insert(
+                    "lease_stub_record".into(),
+                    json!({
+                        "agent_id": lease.agent_id,
+                        "scope": lease.scope,
+                        "target": lease.target,
+                        "mode": lease.mode,
+                        "gen": lease.gen,
+                    }),
+                );
+            }
+        }
+    }
+
+    let w4_ok = sync_ok
+        && main_untouched
+        && !force_push_main
+        && false_promote_to_main == 0
+        && post_lag <= 1;
+
+    let w4 = WorldToRepoSyncHonesty {
+        applied: world_to_repo_applied,
+        sandbox_branch: sandbox_branch.clone(),
+        pr_created,
+        main_untouched,
+        force_push_main,
+        false_promote_to_main,
+        lease_stub: lease_stub.clone(),
+        post_merge_sync_applied: post_applied,
+        post_merge_sync_lag_evolves: post_lag,
+        post_merge_sync_reason: post_reason.clone(),
+        before_git_sha: before_git,
+        after_git_sha: after_git,
+        before_h_s: before_hs,
+        after_h_s: after_hs,
+        tip_git_sha: tip,
+        ok: w4_ok,
+        maturity_fs_mutated: false,
+    };
+
+    if let Some(obj) = sync_payload.as_object_mut() {
+        obj.insert(
+            "tool".into(),
+            json!("complete_world_to_repo_after_merge"),
+        );
+        obj.insert("ticket".into(), json!(WORLD_TO_REPO_TICKET));
+        obj.insert("mode".into(), json!("world_to_repo_after_merge"));
+        obj.insert("promote_detail".into(), json!(promote_detail));
+        obj.insert("ok".into(), json!(w4_ok));
+    }
+    attach_world_to_repo(&mut sync_payload, &w4);
+    crate::fs_identity::attach_fs_identity(&mut sync_payload);
+    Ok(sync_payload)
 }
 
 fn ensure_cached(
@@ -6054,6 +6316,200 @@ mod tests {
         );
         assert_eq!(j["ticket"], WORLD_SYNC_TICKET);
         assert_eq!(j["mcp_tools_new"], 0);
+    }
+
+    /// WORLD-3604 A1/A2/A5: closed-loop dry_run → apply sandbox → W4 honesty;
+    /// post-merge tip advance ⇒ ≤1 sync evolve; false_promote_to_main=0.
+    #[test]
+    fn world_to_repo_sandbox_then_post_merge_sync() {
+        use crate::online_plasticity::maturity_file_sha256;
+        use crate::world_commit::{
+            commit_abs_path, load_world_commit, persist_world_commit, MATURITY_SHA256_PIN,
+        };
+        use symbotree_bootstrap::{run_closed_loop, ClosedLoopOptions};
+        use symbotree_cache::AstCache;
+
+        let maturity_before = maturity_file_sha256().unwrap_or_default();
+        let cache_dir = tempdir().unwrap();
+        let cache_path = cache_dir.path().join("w3604.db");
+        let sandbox = tempdir().unwrap();
+        let world_id = format!("w3604-{}-{}", std::process::id(), uuidish());
+        let root = workspace_root();
+
+        // Land so WorldCommit exists at tip.
+        let land = pack_context_land(&land_request(&world_id, &cache_path)).expect("land");
+        let h_land = land["H(S)"].as_str().unwrap().to_string();
+        assert_eq!(land["world_commit_written"], true);
+
+        // Closed-loop apply → sandbox PR only (never main).
+        let mut ast = AstCache::open_in_memory().unwrap();
+        let status_path = sandbox.path().join("promote-status.json");
+        // Persist status into sandbox dir by writing after run via options path:
+        // run_closed_loop always writes to root/.symbotree/promote-status.json when
+        // persist_status=true — use a dedicated sandbox + then copy for handoff.
+        let options = ClosedLoopOptions {
+            dry_run: false,
+            apply: true,
+            demo: true,
+            queue: Some(sandbox.path().join("heal-queue.json")),
+            artifact_dir: Some(sandbox.path().join("heal-artifacts")),
+            sandbox_dir: Some(sandbox.path().join("sandbox")),
+            force_regression: false,
+            overseer_hooks: true,
+            persist_status: true,
+            ..ClosedLoopOptions::default()
+        };
+        let report = run_closed_loop(&root, &mut ast, &options).expect("closed-loop apply");
+        assert!(report.main_untouched);
+        assert!(!report.force_push_main);
+        assert_eq!(report.false_promote_to_main, 0);
+        assert!(report.world_to_repo_applied);
+        assert!(report.pr_created);
+        assert!(report.sandbox_branch.is_some());
+        // Copy promote status into the fixture path for the handoff.
+        let default_status = root.join(".symbotree/promote-status.json");
+        std::fs::copy(&default_status, &status_path).expect("copy promote status");
+
+        // Simulate human merge tip advance: stale WorldCommit.git_sha.
+        let loaded = load_world_commit(&root, &world_id);
+        let commit = loaded.commit.expect("commit after land");
+        forget_world(&world_id);
+        persist_world_commit(
+            &root,
+            &world_id,
+            "cccccccccccccccccccccccccccccccccccccccc",
+            &commit.h_s,
+            commit.working_set.clone(),
+            None,
+            None,
+            vec![],
+        )
+        .expect("stale tip write");
+
+        let handoff = complete_world_to_repo_after_merge(WorldToRepoAfterMergeOpts {
+            world_id: world_id.clone(),
+            root: Some(root.clone()),
+            cache: Some(cache_path),
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            threshold: Some(90.0),
+            focus: vec![],
+            promote_status: Some(status_path),
+            agent_id: Some("agent-single".into()),
+            lease_scope: Some("sandbox".into()),
+            lease_target: Some("sandbox-pr".into()),
+            require_promote_honesty: true,
+        })
+        .expect("world→repo after merge");
+
+        assert_eq!(handoff["ticket"], WORLD_TO_REPO_TICKET);
+        assert_eq!(handoff["world_to_repo"]["false_promote_to_main"], 0);
+        assert_eq!(handoff["world_to_repo"]["main_untouched"], true);
+        assert_eq!(handoff["world_to_repo"]["force_push_main"], false);
+        assert_eq!(handoff["world_to_repo_applied"], true);
+        assert_eq!(handoff["pr_created"], true);
+        assert_eq!(handoff["post_merge_sync_lag_evolves"], 1);
+        assert_eq!(handoff["post_merge_sync_applied"], true);
+        assert_eq!(handoff["world_to_repo"]["ok"], true);
+        assert!(
+            handoff["post_merge_sync_lag_evolves"]
+                .as_u64()
+                .unwrap_or(99)
+                <= 1
+        );
+        let tip = crate::world_commit::git_tip_sha(&root).expect("tip");
+        assert_eq!(handoff["world_commit_git_sha"], tip);
+        assert_eq!(handoff["H(S)"], h_land);
+        let after = load_world_commit(&root, &world_id);
+        assert!(matches!(after.outcome, LoadOutcome::MatchTip));
+        assert_eq!(after.commit.as_ref().unwrap().git_sha, tip);
+        assert!(
+            !after.commit.as_ref().unwrap().leases.is_empty(),
+            "lease stub should be stamped"
+        );
+        assert_eq!(handoff["world_to_repo"]["mcp_tools_new"], 0);
+        assert_eq!(
+            handoff["world_to_repo"]["complexity"]["promote_status_check"],
+            "O(1)"
+        );
+        assert_eq!(
+            handoff["world_to_repo"]["complexity"]["full_repo_pack"],
+            "refused"
+        );
+
+        let maturity_after = maturity_file_sha256().unwrap_or_default();
+        assert_eq!(maturity_before, maturity_after);
+        if !maturity_after.is_empty() {
+            assert_eq!(maturity_after, MATURITY_SHA256_PIN);
+        }
+
+        forget_world(&world_id);
+        let _ = std::fs::remove_dir_all(
+            commit_abs_path(&root, &world_id).parent().unwrap(),
+        );
+    }
+
+    /// WORLD-3604 A5: refuse when promote status claims force_push / main touch.
+    #[test]
+    fn world_to_repo_refuses_false_promote_status() {
+        use crate::world_commit::commit_abs_path;
+        let cache_dir = tempdir().unwrap();
+        let cache_path = cache_dir.path().join("w3604-refuse.db");
+        let world_id = format!("w3604-refuse-{}-{}", std::process::id(), uuidish());
+        let root = workspace_root();
+        let _land = pack_context_land(&land_request(&world_id, &cache_path)).expect("land");
+
+        let bad_status = cache_dir.path().join("bad-promote.json");
+        std::fs::write(
+            &bad_status,
+            serde_json::json!({
+                "ticket": "AUTONOMY-1506",
+                "mode": "apply-sandbox",
+                "branch": "evil/force-main",
+                "ok": true,
+                "rolled_back": false,
+                "main_untouched": false,
+                "force_push_main": true,
+                "pr_artifact_path": null,
+                "sandbox_path": null,
+                "detail": "fixture false promote",
+                "world_to_repo_applied": true,
+                "sandbox_branch": "evil/force-main",
+                "pr_created": false,
+                "false_promote_to_main": 1,
+                "lease_stub": null
+            })
+            .to_string(),
+        )
+        .unwrap();
+
+        let refuse = complete_world_to_repo_after_merge(WorldToRepoAfterMergeOpts {
+            world_id: world_id.clone(),
+            root: Some(root.clone()),
+            cache: Some(cache_path),
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            threshold: Some(90.0),
+            focus: vec![],
+            promote_status: Some(bad_status),
+            agent_id: None,
+            lease_scope: None,
+            lease_target: None,
+            require_promote_honesty: true,
+        })
+        .expect("refuse envelope");
+        assert_eq!(refuse["ok"], false);
+        assert_eq!(refuse["mode"], "refuse_w4");
+        assert_eq!(refuse["world_to_repo"]["ok"], false);
+        assert_eq!(refuse["false_promote_to_main"], 1);
+        assert_eq!(
+            refuse["post_merge_sync_reason"],
+            "refused_w4_promote_honesty"
+        );
+        assert_eq!(refuse["world_to_repo"]["mcp_tools_new"], 0);
+
+        forget_world(&world_id);
+        let _ = std::fs::remove_dir_all(
+            commit_abs_path(&root, &world_id).parent().unwrap(),
+        );
     }
 
     fn uuidish() -> u64 {

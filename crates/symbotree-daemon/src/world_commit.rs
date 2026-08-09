@@ -29,11 +29,16 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub const WORLD_COMMIT_TICKET: &str = "WORLD-3602";
 /// WORLD-3603 — Repo→World tip sync (git Δ → evolve ratchet). No new MCP tool.
 pub const WORLD_SYNC_TICKET: &str = "WORLD-3603";
+/// WORLD-3604 — World→Repo sandbox/PR → post-merge tip sync handoff. No new MCP tool.
+pub const WORLD_TO_REPO_TICKET: &str = "WORLD-3604";
 pub const WORLD_COMMIT_SCHEMA: &str = "symbotree-world-commit-v1";
 pub const WORLD_COMMIT_CLAIM_BOUND: &str =
     "reload_bit_identical_iff_git_sha_matches_tip_and_parse_ok";
 /// W3: after tip advance, sync completes in ≤ 1 evolve (never full re-land).
 pub const WORLD_SYNC_CLAIM_BOUND: &str = "p95_turns_tip_to_H_S_leq_1_evolve_after_tip_advance";
+/// W4: agent path never force-promotes to main; WorldCommit advances only after tip.
+pub const WORLD_TO_REPO_CLAIM_BOUND: &str =
+    "main_untouched_unless_human_merge_and_false_promote_to_main_eq_0";
 pub const MATURITY_SHA256_PIN: &str =
     "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2";
 
@@ -650,6 +655,133 @@ pub fn attach_world_sync(payload: &mut Value, sync: &WorldSyncHonesty) {
         obj.insert("world_sync_reason".into(), json!(sync.reason.clone()));
         obj.insert("world_sync_ok".into(), json!(sync.ok));
     }
+}
+
+/// WORLD-3604 post-merge World→Repo handoff honesty (library / CI — not MCP).
+#[derive(Debug, Clone)]
+pub struct WorldToRepoSyncHonesty {
+    pub applied: bool,
+    pub sandbox_branch: Option<String>,
+    pub pr_created: bool,
+    pub main_untouched: bool,
+    pub force_push_main: bool,
+    pub false_promote_to_main: u64,
+    pub lease_stub: Option<String>,
+    pub post_merge_sync_applied: bool,
+    pub post_merge_sync_lag_evolves: u32,
+    pub post_merge_sync_reason: String,
+    pub before_git_sha: Option<String>,
+    pub after_git_sha: Option<String>,
+    pub before_h_s: Option<String>,
+    pub after_h_s: Option<String>,
+    pub tip_git_sha: String,
+    pub ok: bool,
+    pub maturity_fs_mutated: bool,
+}
+
+impl WorldToRepoSyncHonesty {
+    pub fn to_json(&self) -> Value {
+        json!({
+            "ticket": WORLD_TO_REPO_TICKET,
+            "claim_bound": WORLD_TO_REPO_CLAIM_BOUND,
+            "world_to_repo_applied": self.applied,
+            "sandbox_branch": self.sandbox_branch,
+            "pr_created": self.pr_created,
+            "main_untouched": self.main_untouched,
+            "force_push_main": self.force_push_main,
+            "false_promote_to_main": self.false_promote_to_main,
+            "lease_stub": self.lease_stub,
+            "post_merge_sync_applied": self.post_merge_sync_applied,
+            "post_merge_sync_lag_evolves": self.post_merge_sync_lag_evolves,
+            "post_merge_sync_reason": self.post_merge_sync_reason,
+            "before_git_sha": self.before_git_sha,
+            "after_git_sha": self.after_git_sha,
+            "before_H(S)": self.before_h_s,
+            "after_H(S)": self.after_h_s,
+            "tip_git_sha": self.tip_git_sha,
+            "ok": self.ok,
+            "maturity_fs_mutated": self.maturity_fs_mutated,
+            "mcp_tools_new": 0,
+            "complexity": {
+                "promote_status_check": "O(1)",
+                "tip_compare": "O(1)",
+                "sync_reuse_3603": "O(d log n + n log n) capped under B",
+                "full_repo_pack": "refused",
+            },
+        })
+    }
+}
+
+pub fn attach_world_to_repo(payload: &mut Value, w4: &WorldToRepoSyncHonesty) {
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("world_to_repo".into(), w4.to_json());
+        obj.insert("world_to_repo_applied".into(), json!(w4.applied));
+        obj.insert("sandbox_branch".into(), json!(w4.sandbox_branch.clone()));
+        obj.insert("pr_created".into(), json!(w4.pr_created));
+        obj.insert("main_untouched".into(), json!(w4.main_untouched));
+        obj.insert(
+            "false_promote_to_main".into(),
+            json!(w4.false_promote_to_main),
+        );
+        obj.insert(
+            "post_merge_sync_applied".into(),
+            json!(w4.post_merge_sync_applied),
+        );
+        obj.insert(
+            "post_merge_sync_lag_evolves".into(),
+            json!(w4.post_merge_sync_lag_evolves),
+        );
+        obj.insert(
+            "post_merge_sync_reason".into(),
+            json!(w4.post_merge_sync_reason.clone()),
+        );
+        obj.insert("lease_stub".into(), json!(w4.lease_stub.clone()));
+    }
+}
+
+/// Stamp a minimal single-agent lease stub onto an existing tip-matching
+/// WorldCommit without changing `git_sha` / `H(S)` / working_set (3605 stub).
+pub fn stamp_lease_stub(
+    root: &Path,
+    world_id: &str,
+    agent_id: &str,
+    scope: &str,
+    target: &str,
+) -> Result<LeaseRecord, String> {
+    let loaded = load_world_commit(root, world_id);
+    let mut commit = loaded
+        .commit
+        .ok_or_else(|| format!("stamp_lease_stub: no WorldCommit for {world_id}"))?;
+    if !matches!(loaded.outcome, LoadOutcome::MatchTip) {
+        return Err(format!(
+            "stamp_lease_stub: refuse unless MatchTip (got {:?})",
+            loaded.outcome
+        ));
+    }
+    let lease = LeaseRecord {
+        agent_id: agent_id.into(),
+        scope: scope.into(),
+        target: target.into(),
+        mode: "write".into(),
+        expires_at: None,
+        gen: Some(1),
+    };
+    // Replace prior stubs for the same agent_id; keep any other leases intact.
+    commit
+        .leases
+        .retain(|l| l.agent_id != lease.agent_id || l.scope != lease.scope);
+    commit.leases.push(lease.clone());
+    persist_world_commit(
+        root,
+        world_id,
+        &commit.git_sha,
+        &commit.h_s,
+        commit.working_set,
+        commit.sticky,
+        commit.plastic,
+        commit.leases,
+    )?;
+    Ok(lease)
 }
 
 #[cfg(test)]

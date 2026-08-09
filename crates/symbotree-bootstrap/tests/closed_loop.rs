@@ -58,6 +58,14 @@ fn dry_run_produces_plan_only_without_mutating_main() {
     assert!(!report.force_push_main);
     assert!(report.main_untouched);
     assert!(!report.rolled_back);
+    assert_eq!(report.false_promote_to_main, 0);
+    assert!(!report.world_to_repo_applied, "dry-run must not claim World→Repo apply");
+    assert!(!report.pr_created);
+    assert!(report.sandbox_branch.is_some());
+    assert_eq!(
+        report.lease_stub.as_deref(),
+        Some(symbotree_bootstrap::DEFAULT_LEASE_STUB)
+    );
     assert_closed_loop_dod(&report).expect("dry-run DoD");
 
     let plan_path = report.pr_artifact_path.expect("plan path");
@@ -104,6 +112,13 @@ fn apply_sandbox_creates_pr_artifacts_without_force_pushing_main() {
     assert!(!report.force_push_main);
     assert!(report.main_untouched);
     assert!(!report.rolled_back);
+    assert_eq!(report.false_promote_to_main, 0);
+    assert!(report.world_to_repo_applied, "apply must stamp world_to_repo_applied");
+    assert!(report.pr_created);
+    assert_eq!(
+        report.sandbox_branch.as_deref(),
+        Some(report.plan.branch.as_str())
+    );
     assert_closed_loop_dod(&report).expect("apply DoD");
 
     let pr_meta = report.pr_artifact_path.expect("PR_METADATA");
@@ -148,6 +163,12 @@ fn apply_regression_rolls_back_cleanly() {
     assert!(report.rolled_back, "expected rollback: {}", report.detail);
     assert!(report.main_untouched);
     assert!(!report.force_push_main);
+    assert_eq!(report.false_promote_to_main, 0);
+    assert!(
+        !report.world_to_repo_applied,
+        "rollback must clear world_to_repo_applied"
+    );
+    assert!(!report.pr_created);
     assert!(
         report.ok,
         "regression dress rehearsal should ok via rollback"
