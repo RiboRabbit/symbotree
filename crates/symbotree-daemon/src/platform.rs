@@ -3077,6 +3077,8 @@ pub fn run_closed_loop_tool(req: RunClosedLoopRequest) -> Result<Value, Platform
         report.lease_violation_refuse = Some(false);
         report.cross_tenant_leakage = Some(0);
     }
+    // LIVE-0009: clone CiDisc before moving report into the nested envelope.
+    let ci_discovery = report.ci_discovery.clone();
     Ok(json!({
         "ok": report.ok,
         "tool": "run_closed_loop",
@@ -3100,6 +3102,8 @@ pub fn run_closed_loop_tool(req: RunClosedLoopRequest) -> Result<Value, Platform
         "lease_violation_refuse": report.lease_violation_refuse,
         "cross_tenant_leakage": report.cross_tenant_leakage.unwrap_or(0),
         "world_to_repo": symbotree_bootstrap::WorldToRepoHonesty::from_closed_loop(&report),
+        // LIVE-0009: flat CiDisc honesty (also nested under report.ci_discovery).
+        "ci_discovery": ci_discovery,
         "report": report,
     }))
 }
