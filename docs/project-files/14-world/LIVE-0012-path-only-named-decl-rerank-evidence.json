@@ -258,7 +258,7 @@
     "maturity not mutated"
   ],
   "falsifier": "After ship (+ redeploy if plane lags), path-only on platform.rs still returns \u226590% comment kinds in the first page without kinds_filter honesty documenting a deliberate filter \u2014 OR selector_absent cleared \u2014 OR LIVE-0011 five codes regress to opaque -32000.",
-  "pr_postdeploy_docs": null,
+  "pr_postdeploy_docs": "https://github.com/RiboRabbit/symbotree/pull/241",
   "branch_postdeploy": "cursor/live-0012-postdeploy-evidence-464b",
   "git_sha_main": "474181aa9a1015360ee7b17619fb986a42d96028",
   "phase3_live_post_redeploy": {
@@ -314,5 +314,6 @@
       "main_untouched": true,
       "status_present": false
     }
-  }
+  },
+  "git_sha_postdeploy_docs": "251dfeb87a718277632901ce12f4363884fc91d9"
 }
