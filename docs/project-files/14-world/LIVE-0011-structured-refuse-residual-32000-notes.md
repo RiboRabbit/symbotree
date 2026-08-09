@@ -9,7 +9,7 @@
 
 | Surface | SHA |
 |---------|-----|
-| Workspace branch tip | `56c10ec…` (LIVE-0011) |
+| Workspace branch tip | `c8ec251…` (LIVE-0011 + evidence) |
 | `main` base | `c69330f…` (audit merge #237) |
 | Plane `tip_git_sha` | `bc9c106…` (LIVE-0005 era) |
 

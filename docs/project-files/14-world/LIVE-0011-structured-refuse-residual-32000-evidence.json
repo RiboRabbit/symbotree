@@ -14,7 +14,7 @@
   "measured_at": "2026-08-09T16:45:00Z",
   "pr": "https://github.com/RiboRabbit/symbotree/pull/238",
   "branch": "cursor/live-0011-structured-refuse-32000-7512",
-  "git_sha_workspace": "56c10ecbe6a2cf36bf2364bc5e88bacb1834927b",
+  "git_sha_workspace": "c8ec2511b0d199163b89b88dffbdf29cf06a4588",
   "git_sha_main_base": "c69330f09490b8aca87cfa730d86e0027955c1f1",
   "git_sha_plane_tip_observed": "bc9c1062eb18cd128f8c580d567910fbcdcbaf4b",
   "tip_lag": {
