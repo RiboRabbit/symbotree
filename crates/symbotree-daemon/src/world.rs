@@ -55,10 +55,10 @@ use crate::quotient::greedy_cover;
 use crate::quotient::{build_buckets, emit_hub_rows, stats_json, QuotientInstance, QuotientStats};
 use crate::world_commit::{
     attach_world_commit, attach_world_sync, attach_world_to_repo, git_tip_sha, honesty_after_write,
-    honesty_from_load, load_world_commit, merkle_working_set, persist_world_commit, stamp_lease_stub,
-    CommitContinent, CommitLocus, LoadOutcome, PlasticMirror, StickyMirror, WorkingSet,
-    WorldCommit, WorldCommitHonesty, WorldSyncHonesty, WorldToRepoSyncHonesty, WORLD_COMMIT_TICKET,
-    WORLD_SYNC_TICKET, WORLD_TO_REPO_TICKET,
+    honesty_from_load, load_world_commit, merkle_working_set, persist_world_commit,
+    stamp_lease_stub, CommitContinent, CommitLocus, LoadOutcome, PlasticMirror, StickyMirror,
+    WorkingSet, WorldCommit, WorldCommitHonesty, WorldSyncHonesty, WorldToRepoSyncHonesty,
+    WORLD_COMMIT_TICKET, WORLD_SYNC_TICKET, WORLD_TO_REPO_TICKET,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -1209,9 +1209,7 @@ pub fn complete_world_to_repo_after_merge(
                     "promote_status mode={} branch={} world_to_repo_applied={}",
                     status.mode, status.branch, world_to_repo_applied
                 );
-                if require
-                    && (!main_untouched || force_push_main || false_promote_to_main != 0)
-                {
+                if require && (!main_untouched || force_push_main || false_promote_to_main != 0) {
                     let mut refuse = json!({
                         "ok": false,
                         "tool": "complete_world_to_repo_after_merge",
@@ -1330,10 +1328,7 @@ pub fn complete_world_to_repo_after_merge(
     if sync_ok {
         if let Ok(lease) = stamp_lease_stub(&root, world_id, &agent_id, &lease_scope, &lease_target)
         {
-            lease_stub = Some(format!(
-                "{}:{}:{}",
-                lease.agent_id, lease.mode, lease.scope
-            ));
+            lease_stub = Some(format!("{}:{}:{}", lease.agent_id, lease.mode, lease.scope));
             if let Some(obj) = sync_payload.as_object_mut() {
                 obj.insert(
                     "lease_stub_record".into(),
@@ -1376,10 +1371,7 @@ pub fn complete_world_to_repo_after_merge(
     };
 
     if let Some(obj) = sync_payload.as_object_mut() {
-        obj.insert(
-            "tool".into(),
-            json!("complete_world_to_repo_after_merge"),
-        );
+        obj.insert("tool".into(), json!("complete_world_to_repo_after_merge"));
         obj.insert("ticket".into(), json!(WORLD_TO_REPO_TICKET));
         obj.insert("mode".into(), json!("world_to_repo_after_merge"));
         obj.insert("promote_detail".into(), json!(promote_detail));
@@ -6443,9 +6435,7 @@ mod tests {
         }
 
         forget_world(&world_id);
-        let _ = std::fs::remove_dir_all(
-            commit_abs_path(&root, &world_id).parent().unwrap(),
-        );
+        let _ = std::fs::remove_dir_all(commit_abs_path(&root, &world_id).parent().unwrap());
     }
 
     /// WORLD-3604 A5: refuse when promote status claims force_push / main touch.
@@ -6507,9 +6497,7 @@ mod tests {
         assert_eq!(refuse["world_to_repo"]["mcp_tools_new"], 0);
 
         forget_world(&world_id);
-        let _ = std::fs::remove_dir_all(
-            commit_abs_path(&root, &world_id).parent().unwrap(),
-        );
+        let _ = std::fs::remove_dir_all(commit_abs_path(&root, &world_id).parent().unwrap());
     }
 
     fn uuidish() -> u64 {

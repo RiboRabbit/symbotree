@@ -4,10 +4,10 @@
   "phase": 46,
   "status": "implemented",
   "claim": "World→Repo (D4): lease-scoped closed-loop/surgery → sandbox branch/PR only; after human/fixture merge, reuse WORLD-3603 sync_world_to_tip so WorldCommit.git_sha==tip in ≤1 evolve; main_untouched=true on agent path; false_promote_to_main=0; no new MCP tool/mode; maturity pin untouched",
-  "measured_at": "2026-08-09T10:05:00Z",
-  "git_sha_workspace": "TBD_AFTER_COMMIT",
+  "measured_at": "2026-08-09T10:20:00Z",
+  "git_sha_workspace": "20c5b5e483c48efd1aebb56b8a221d440c605b64",
   "branch": "cursor/world-3604-world-repo-sync-fa0e",
-  "pr": null,
+  "pr": "https://github.com/RiboRabbit/symbotree/pull/223",
   "world_id_phase0": "world-3604-phase0",
   "session_id_phase0": "world-3604-phase0",
   "schema": {

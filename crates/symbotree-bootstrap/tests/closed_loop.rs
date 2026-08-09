@@ -59,7 +59,10 @@ fn dry_run_produces_plan_only_without_mutating_main() {
     assert!(report.main_untouched);
     assert!(!report.rolled_back);
     assert_eq!(report.false_promote_to_main, 0);
-    assert!(!report.world_to_repo_applied, "dry-run must not claim World→Repo apply");
+    assert!(
+        !report.world_to_repo_applied,
+        "dry-run must not claim World→Repo apply"
+    );
     assert!(!report.pr_created);
     assert!(report.sandbox_branch.is_some());
     assert_eq!(
@@ -113,7 +116,10 @@ fn apply_sandbox_creates_pr_artifacts_without_force_pushing_main() {
     assert!(report.main_untouched);
     assert!(!report.rolled_back);
     assert_eq!(report.false_promote_to_main, 0);
-    assert!(report.world_to_repo_applied, "apply must stamp world_to_repo_applied");
+    assert!(
+        report.world_to_repo_applied,
+        "apply must stamp world_to_repo_applied"
+    );
     assert!(report.pr_created);
     assert_eq!(
         report.sandbox_branch.as_deref(),

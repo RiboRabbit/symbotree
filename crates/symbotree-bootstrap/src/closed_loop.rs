@@ -236,15 +236,14 @@ fn w4_sandbox_honesty(
     branch: &str,
     main_untouched: bool,
 ) -> (
-    bool,            // world_to_repo_applied
-    Option<String>,  // sandbox_branch
-    bool,            // pr_created
-    u64,             // false_promote_to_main
-    Option<String>,  // lease_stub
+    bool,           // world_to_repo_applied
+    Option<String>, // sandbox_branch
+    bool,           // pr_created
+    u64,            // false_promote_to_main
+    Option<String>, // lease_stub
 ) {
-    let pr_created = apply
-        && !rolled_back
-        && pr_artifact_path.is_some_and(|p| p.ends_with("PR_METADATA.json"));
+    let pr_created =
+        apply && !rolled_back && pr_artifact_path.is_some_and(|p| p.ends_with("PR_METADATA.json"));
     // Agent path applied World→Repo only when sandbox PR artifacts exist.
     let world_to_repo_applied = pr_created;
     // W4 invariant: agent path never falsely claims a main promote.
@@ -625,14 +624,8 @@ pub fn run_closed_loop(
         Err(err) => {
             stages.push(stage("analyze", false, false, err.to_string()));
             let blocked_branch = format!("{}-blocked", options.branch_prefix);
-            let (w4_applied, w4_branch, w4_pr, w4_false, w4_lease) = w4_sandbox_honesty(
-                mode,
-                false,
-                false,
-                None,
-                &blocked_branch,
-                true,
-            );
+            let (w4_applied, w4_branch, w4_pr, w4_false, w4_lease) =
+                w4_sandbox_honesty(mode, false, false, None, &blocked_branch, true);
             let report = ClosedLoopReport {
                 ticket: CLOSED_LOOP_TICKET.into(),
                 mode: mode.into(),

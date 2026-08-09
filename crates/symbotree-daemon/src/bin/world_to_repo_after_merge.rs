@@ -14,9 +14,7 @@
 
 use clap::Parser;
 use std::path::PathBuf;
-use symbotree_daemon::world::{
-    complete_world_to_repo_after_merge, WorldToRepoAfterMergeOpts,
-};
+use symbotree_daemon::world::{complete_world_to_repo_after_merge, WorldToRepoAfterMergeOpts};
 
 #[derive(Debug, Parser)]
 #[command(
