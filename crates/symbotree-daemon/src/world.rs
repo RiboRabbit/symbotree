@@ -1,6 +1,7 @@
 //! WORLD-3302 / WORLD-3303 / WORLD-3304 / WORLD-3305 / COGARCH-3512 /
-//! COGARCH-3513: world session modes for `pack_context`: `land` / `roam` /
-//! `travel` / `probe` / `quest` / `evolve` / `merge` (+ sticky envelope on land).
+//! COGARCH-3513 / WORLD-3602 / WORLD-3603: world session modes for
+//! `pack_context`: `land` / `roam` / `travel` / `probe` / `quest` / `evolve` /
+//! `merge` (+ sticky envelope on land) and durable WorldCommit + tip sync.
 //!
 //! Continents are Cargo crates under `crates/`. `land` builds a budgeted L0–L1
 //! atlas (every continent + hubs) under LAND*/B ≤ 0.35; `roam` patches the
@@ -53,9 +54,10 @@ use crate::platform::{
 use crate::quotient::greedy_cover;
 use crate::quotient::{build_buckets, emit_hub_rows, stats_json, QuotientInstance, QuotientStats};
 use crate::world_commit::{
-    attach_world_commit, git_tip_sha, honesty_after_write, honesty_from_load, load_world_commit,
-    merkle_working_set, persist_world_commit, CommitContinent, CommitLocus, LoadOutcome,
-    PlasticMirror, StickyMirror, WorkingSet, WorldCommit, WorldCommitHonesty, WORLD_COMMIT_TICKET,
+    attach_world_commit, attach_world_sync, git_tip_sha, honesty_after_write, honesty_from_load,
+    load_world_commit, merkle_working_set, persist_world_commit, CommitContinent, CommitLocus,
+    LoadOutcome, PlasticMirror, StickyMirror, WorkingSet, WorldCommit, WorldCommitHonesty,
+    WorldSyncHonesty, WORLD_COMMIT_TICKET, WORLD_SYNC_TICKET,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -791,6 +793,340 @@ fn finalize_world_commit_write(
             h.written = false;
             h.reason = format!("{};persist_failed:{err}", h.reason);
             h
+        }
+    }
+}
+
+/// WORLD-3603 options for Repo→World tip sync (library / CI / agent entrypoint).
+#[derive(Debug, Clone)]
+pub struct SyncWorldToTipOpts {
+    pub world_id: String,
+    pub root: Option<PathBuf>,
+    pub cache: Option<PathBuf>,
+    pub budget_tokens: Option<usize>,
+    pub threshold: Option<f64>,
+    /// Optional evolve focus paths; default = WorldCommit horizon loci.
+    pub focus: Vec<String>,
+}
+
+/// Install in-memory WorldState from a durable commit (used when tip mismatched
+/// so evolve can ratchet Δ without a full re-land).
+fn install_world_from_commit(root: &Path, world_id: &str, commit: &WorldCommit, threshold: f64) {
+    let horizon: Vec<HorizonLocus> = commit
+        .working_set
+        .horizon
+        .iter()
+        .map(commit_to_locus)
+        .collect();
+    let hub_bank: Vec<HorizonLocus> = if commit.working_set.hub_bank.is_empty() {
+        horizon.clone()
+    } else {
+        commit
+            .working_set
+            .hub_bank
+            .iter()
+            .map(commit_to_locus)
+            .collect()
+    };
+    let continent_rows: Vec<ContinentRow> = commit
+        .working_set
+        .continents
+        .iter()
+        .map(commit_to_continent)
+        .collect();
+    let candidate_stream_tokens = commit
+        .working_set
+        .candidate_stream_tokens
+        .max(horizon.iter().map(|h| h.stream_tokens).sum());
+    world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .insert(
+            world_id.to_string(),
+            WorldState {
+                world_id: world_id.to_string(),
+                continents: continent_rows,
+                horizon,
+                hub_bank,
+                h_s: commit.h_s.clone(),
+                candidate_stream_tokens,
+                workspace_root: root.to_path_buf(),
+                active_context: QuestContext::Explore,
+                homeostasis: HomeostasisState::new(threshold),
+            },
+        );
+}
+
+fn pack_req_for_sync(
+    world_id: &str,
+    mode: &str,
+    cache: Option<&Path>,
+    budget: Option<usize>,
+    threshold: Option<f64>,
+    since: Option<String>,
+    focus: Vec<String>,
+) -> PackContextRequest {
+    PackContextRequest {
+        paths: vec![],
+        path: None,
+        hash: None,
+        node_id: None,
+        content_hash: None,
+        mode: mode.into(),
+        threshold: Some(threshold.unwrap_or(90.0)),
+        depth: None,
+        budget_tokens: Some(budget.unwrap_or(DEFAULT_RESPONSE_BUDGET_TOKENS)),
+        session_id: Some(world_id.to_string()),
+        cache: cache.map(|p| p.to_string_lossy().into_owned()),
+        world_id: Some(world_id.to_string()),
+        since,
+        h_s: None,
+        focus,
+        policy: None,
+        from: None,
+        to: None,
+        dest: None,
+        k: None,
+        context: None,
+        quest: None,
+    }
+}
+
+/// WORLD-3603 D3 — Repo→World tip sync via evolve (never full re-land as sync).
+///
+/// ```text
+/// on new git_sha (hook / CI / agent step):
+///   1. load WorldCommit (or cold land if absent/corrupt)
+///   2. if commit.git_sha == tip: no-op
+///   3. else: evolve(since=H(S)) → write WorldCommit{git_sha=tip, H(S)=…}
+/// ```
+///
+/// Complexity: tip compare \(O(1)\); evolve \(O(d\log n + n\log n)\) capped under \(B\).
+/// Metric (W3): \(\mathrm{p95}(\mathrm{turns}(\mathrm{tip}\to H(S))) \le 1\) evolve.
+///
+/// Not a new MCP tool/mode — callable from CI/agent via this library entrypoint
+/// (or `symbotree-sync-world-to-tip` bin).
+pub fn sync_world_to_tip(opts: SyncWorldToTipOpts) -> Result<Value, PlatformError> {
+    let world_id = opts.world_id.trim();
+    if world_id.is_empty() {
+        return Err(PlatformError::msg(
+            "sync_world_to_tip requires a non-empty world_id",
+        ));
+    }
+    let start = opts
+        .root
+        .clone()
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let root = find_workspace_root(&start)?;
+    let tip = git_tip_sha(&root).map_err(PlatformError::msg)?;
+    let threshold = opts.threshold.unwrap_or(90.0).clamp(0.0, 100.0);
+    let cache_path = opts.cache.as_deref();
+
+    let load = load_world_commit(&root, world_id);
+    let before_git_sha = load.commit.as_ref().map(|c| c.git_sha.clone());
+    let before_h_s = load.commit.as_ref().map(|c| c.h_s.clone());
+
+    match &load.outcome {
+        LoadOutcome::MatchTip => {
+            let c = load
+                .commit
+                .as_ref()
+                .expect("MatchTip always carries a commit");
+            let mut payload = json!({
+                "ok": true,
+                "tool": "sync_world_to_tip",
+                "ticket": WORLD_SYNC_TICKET,
+                "mode": "sync",
+                "world_id": world_id,
+                "H(S)": c.h_s,
+                "clamped": false,
+                "context_loss": false,
+                "never_reland": true,
+            });
+            let sync = WorldSyncHonesty {
+                applied: false,
+                lag_evolves: 0,
+                reason: "tip_matched_noop".into(),
+                before_git_sha: before_git_sha.clone(),
+                after_git_sha: Some(c.git_sha.clone()),
+                before_h_s: before_h_s.clone(),
+                after_h_s: Some(c.h_s.clone()),
+                tip_git_sha: tip.clone(),
+                never_reland: true,
+                patch_over_b: Some(0.0),
+                clamped: false,
+                context_loss: false,
+                ok: true,
+                maturity_fs_mutated: false,
+            };
+            attach_world_sync(&mut payload, &sync);
+            attach_world_commit(&mut payload, &honesty_from_load(&load));
+            crate::fs_identity::attach_fs_identity(&mut payload);
+            Ok(payload)
+        }
+        LoadOutcome::Absent | LoadOutcome::Corrupt { .. } => {
+            // A5: missing/corrupt ⇒ cold land then tip-bound WorldCommit (no panic).
+            let cold_cause = match &load.outcome {
+                LoadOutcome::Corrupt { reason } => Some(format!("corrupt:{reason}")),
+                LoadOutcome::Absent => Some("absent".into()),
+                _ => None,
+            };
+            forget_world(world_id);
+            let land_req = pack_req_for_sync(
+                world_id,
+                "land",
+                cache_path,
+                opts.budget_tokens,
+                Some(threshold),
+                None,
+                vec![],
+            );
+            let mut land = pack_context_land(&land_req)?;
+            let after_git = land
+                .get("world_commit_git_sha")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+                .or_else(|| Some(tip.clone()));
+            let after_hs = land
+                .get("H(S)")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            let clamped = land
+                .get("clamped")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let context_loss = land
+                .get("context_loss")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let tip_ok = after_git.as_deref() == Some(tip.as_str());
+            let reason = match cold_cause.as_deref() {
+                Some(c) if c.starts_with("corrupt:") => "cold_land_then_synced_corrupt",
+                Some("absent") => "cold_land_then_synced_absent",
+                _ => "cold_land_then_synced",
+            };
+            // Clamp on cold land is honesty, not a silent sync success.
+            let ok = tip_ok && !clamped && !context_loss;
+            let sync = WorldSyncHonesty {
+                applied: true,
+                lag_evolves: 0,
+                reason: reason.into(),
+                before_git_sha,
+                after_git_sha: after_git,
+                before_h_s,
+                after_h_s: after_hs,
+                tip_git_sha: tip,
+                never_reland: false,
+                patch_over_b: None,
+                clamped,
+                context_loss,
+                ok,
+                maturity_fs_mutated: false,
+            };
+            if let Some(obj) = land.as_object_mut() {
+                obj.insert("tool".into(), json!("sync_world_to_tip"));
+                obj.insert("ticket".into(), json!(WORLD_SYNC_TICKET));
+                if let Some(cause) = cold_cause {
+                    obj.insert("world_sync_cold_land_cause".into(), json!(cause));
+                }
+            }
+            attach_world_sync(&mut land, &sync);
+            Ok(land)
+        }
+        LoadOutcome::GitShaMismatch { .. } => {
+            let commit = load
+                .commit
+                .as_ref()
+                .expect("GitShaMismatch returns the artifact")
+                .clone();
+            // Rehydrate prior S_t from WorldCommit, then evolve once (D3 / W3).
+            forget_world(world_id);
+            install_world_from_commit(&root, world_id, &commit, threshold);
+            let mut focus = opts.focus.clone();
+            if focus.is_empty() {
+                focus = commit
+                    .working_set
+                    .horizon
+                    .iter()
+                    .map(|h| h.path.clone())
+                    .collect();
+            }
+            let evolve_req = pack_req_for_sync(
+                world_id,
+                "evolve",
+                cache_path,
+                opts.budget_tokens,
+                Some(threshold),
+                Some(commit.h_s.clone()),
+                focus,
+            );
+            let mut evolve = pack_context_evolve(&evolve_req)?;
+            let after_git = evolve
+                .get("world_commit_git_sha")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            let after_hs = evolve
+                .get("H(S)")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            let patch_over_b = evolve
+                .get("patch_over_B")
+                .and_then(|v| v.as_f64());
+            let clamped = evolve
+                .get("clamped")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let context_loss = evolve
+                .get("context_loss")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let never_reland = evolve
+                .pointer("/guidance/never_reland")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            let tip_ok = after_git.as_deref() == Some(tip.as_str());
+            // A4: clamp ≠ success — Evict_B may hold under B, but clamped replies
+            // must not be claimed as a successful tip sync.
+            let patch_ok = patch_over_b
+                .map(|r| r <= EVOLVE_PATCH_OVER_B_FLOOR + 1e-9)
+                .unwrap_or(true);
+            let ok = tip_ok && !clamped && !context_loss && never_reland && patch_ok;
+            let reason = if clamped {
+                "evolve_clamped_not_success"
+            } else if context_loss {
+                "evolve_context_loss_not_success"
+            } else if !never_reland {
+                "evolve_reland_forbidden"
+            } else if !patch_ok {
+                "evolve_patch_over_b_exceeded"
+            } else if tip_ok {
+                "evolved_to_tip"
+            } else {
+                "evolve_tip_write_incomplete"
+            };
+            let sync = WorldSyncHonesty {
+                applied: tip_ok && !clamped,
+                lag_evolves: 1,
+                reason: reason.into(),
+                before_git_sha,
+                after_git_sha: after_git,
+                before_h_s,
+                after_h_s: after_hs,
+                tip_git_sha: tip,
+                never_reland,
+                patch_over_b,
+                clamped,
+                context_loss,
+                ok,
+                maturity_fs_mutated: false,
+            };
+            if let Some(obj) = evolve.as_object_mut() {
+                obj.insert("tool".into(), json!("sync_world_to_tip"));
+                obj.insert("ticket".into(), json!(WORLD_SYNC_TICKET));
+                obj.insert("never_reland".into(), json!(never_reland));
+            }
+            attach_world_sync(&mut evolve, &sync);
+            Ok(evolve)
         }
     }
 }
@@ -5389,6 +5725,333 @@ mod tests {
         let artifact = crate::world_commit::commit_abs_path(&workspace_root(), &world_id);
         forget_world(&world_id);
         let _ = std::fs::remove_dir_all(artifact.parent().unwrap());
+    }
+
+    /// WORLD-3603 A1: tip unchanged ⇒ sync no-op; WorldCommit/H(S) unchanged.
+    #[test]
+    fn sync_world_tip_match_noop() {
+        use crate::online_plasticity::maturity_file_sha256;
+        use crate::world_commit::{commit_abs_path, load_world_commit, MATURITY_SHA256_PIN};
+        let maturity_before = maturity_file_sha256().unwrap_or_default();
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("w3603-noop.db");
+        let world_id = format!("w3603-noop-{}-{}", std::process::id(), uuidish());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let h_before = land["H(S)"].as_str().unwrap().to_string();
+        let git_before = land["world_commit_git_sha"].as_str().unwrap().to_string();
+        let bytes_before =
+            std::fs::read(commit_abs_path(&workspace_root(), &world_id)).expect("commit bytes");
+
+        let sync = sync_world_to_tip(SyncWorldToTipOpts {
+            world_id: world_id.clone(),
+            root: Some(workspace_root()),
+            cache: Some(cache.clone()),
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            threshold: Some(90.0),
+            focus: vec![],
+        })
+        .expect("sync noop");
+        assert_eq!(sync["world_sync_applied"], false);
+        assert_eq!(sync["world_sync_lag_evolves"], 0);
+        assert_eq!(sync["world_sync_reason"], "tip_matched_noop");
+        assert_eq!(sync["world_sync"]["ok"], true);
+        assert_eq!(sync["H(S)"], h_before);
+        assert_eq!(sync["world_sync"]["after_git_sha"], git_before);
+        assert_eq!(sync["world_sync"]["mcp_tools_new"], 0);
+        let bytes_after =
+            std::fs::read(commit_abs_path(&workspace_root(), &world_id)).expect("commit after");
+        assert_eq!(bytes_before, bytes_after, "A1: tip-match must not rewrite commit");
+        let loaded = load_world_commit(&workspace_root(), &world_id);
+        assert!(matches!(loaded.outcome, LoadOutcome::MatchTip));
+        let maturity_after = maturity_file_sha256().unwrap_or_default();
+        assert_eq!(maturity_before, maturity_after);
+        if !maturity_after.is_empty() {
+            assert_eq!(maturity_after, MATURITY_SHA256_PIN);
+        }
+        forget_world(&world_id);
+        let _ = std::fs::remove_dir_all(commit_abs_path(&workspace_root(), &world_id).parent().unwrap());
+    }
+
+    /// WORLD-3603 A2: tip advance (stale git_sha) ⇒ ≤1 evolve updates WorldCommit.git_sha.
+    #[test]
+    fn sync_world_tip_advance_one_evolve() {
+        use crate::world_commit::{commit_abs_path, load_world_commit, persist_world_commit};
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("w3603-advance.db");
+        let world_id = format!("w3603-adv-{}-{}", std::process::id(), uuidish());
+        let root = workspace_root();
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let h_land = land["H(S)"].as_str().unwrap().to_string();
+        // Stale the durable git_sha while keeping a valid working_set (simulates tip advance).
+        let loaded = load_world_commit(&root, &world_id);
+        let commit = loaded.commit.expect("commit after land");
+        forget_world(&world_id);
+        persist_world_commit(
+            &root,
+            &world_id,
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            &commit.h_s,
+            commit.working_set.clone(),
+            None,
+            None,
+            vec![],
+        )
+        .expect("stale tip write");
+        assert!(matches!(
+            load_world_commit(&root, &world_id).outcome,
+            LoadOutcome::GitShaMismatch { .. }
+        ));
+
+        let sync = sync_world_to_tip(SyncWorldToTipOpts {
+            world_id: world_id.clone(),
+            root: Some(root.clone()),
+            cache: Some(cache),
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            threshold: Some(90.0),
+            focus: vec![],
+        })
+        .expect("sync advance");
+        assert_eq!(sync["world_sync_lag_evolves"], 1);
+        assert_eq!(sync["world_sync_applied"], true);
+        assert_eq!(sync["world_sync_reason"], "evolved_to_tip");
+        assert_eq!(sync["world_sync"]["ok"], true);
+        assert_eq!(sync["never_reland"], true);
+        assert_eq!(sync["guidance"]["never_reland"], true);
+        let tip = crate::world_commit::git_tip_sha(&root).expect("tip");
+        assert_eq!(sync["world_commit_git_sha"], tip);
+        assert_eq!(sync["world_sync"]["after_git_sha"], tip);
+        assert_eq!(
+            sync["world_sync"]["before_git_sha"],
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        );
+        // Empty Δ: H(S) stays; tip index advances (W3 lag = 1 evolve).
+        assert_eq!(sync["H(S)"], h_land);
+        let after = load_world_commit(&root, &world_id);
+        assert!(matches!(after.outcome, LoadOutcome::MatchTip));
+        assert_eq!(after.commit.as_ref().unwrap().git_sha, tip);
+        assert!(
+            sync["world_sync"]["patch_over_B"]
+                .as_f64()
+                .unwrap_or(1.0)
+                <= EVOLVE_PATCH_OVER_B_FLOOR + 1e-9
+        );
+        forget_world(&world_id);
+        let _ = std::fs::remove_dir_all(commit_abs_path(&root, &world_id).parent().unwrap());
+    }
+
+    /// WORLD-3603 A3: empty Δ sync is idempotent; never_reland; clamp ≠ success.
+    #[test]
+    fn sync_world_empty_delta_idempotent() {
+        use crate::world_commit::{commit_abs_path, load_world_commit, persist_world_commit};
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("w3603-empty.db");
+        let world_id = format!("w3603-empty-{}-{}", std::process::id(), uuidish());
+        let root = workspace_root();
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let h0 = land["H(S)"].as_str().unwrap().to_string();
+        let commit = load_world_commit(&root, &world_id).commit.unwrap();
+        forget_world(&world_id);
+        persist_world_commit(
+            &root,
+            &world_id,
+            "cccccccccccccccccccccccccccccccccccccccc",
+            &commit.h_s,
+            commit.working_set,
+            None,
+            None,
+            vec![],
+        )
+        .unwrap();
+
+        let sync = sync_world_to_tip(SyncWorldToTipOpts {
+            world_id: world_id.clone(),
+            root: Some(root.clone()),
+            cache: Some(cache),
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            threshold: Some(90.0),
+            focus: vec![],
+        })
+        .expect("empty delta sync");
+        assert_eq!(sync["world_sync_lag_evolves"], 1);
+        assert_eq!(sync["never_reland"], true);
+        assert_eq!(sync["clamped"], false);
+        assert_eq!(sync["context_loss"], false);
+        assert_eq!(sync["patch_tokens"].as_u64().unwrap_or(1), 0);
+        assert_eq!(sync["H(S)"], h0);
+        assert_eq!(sync["world_sync"]["ok"], true);
+        forget_world(&world_id);
+        let _ = std::fs::remove_dir_all(commit_abs_path(&root, &world_id).parent().unwrap());
+    }
+
+    /// WORLD-3603 A4: huge Δ under Evict_B — clamp ≠ success; retained set honest.
+    #[test]
+    fn sync_world_huge_delta_evict_b_clamp_not_success() {
+        use crate::world_commit::{commit_abs_path, load_world_commit, persist_world_commit};
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("w3603-huge.db");
+        let fixture_dir = tempdir().unwrap();
+        let world_id = format!("w3603-huge-{}-{}", std::process::id(), uuidish());
+        let root = workspace_root();
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let mut h_s = land["H(S)"].as_str().unwrap().to_string();
+        let mut focus = Vec::new();
+        for i in 0..5 {
+            let p = write_evolve_fixture(fixture_dir.path(), i, "let x = 1;");
+            focus.push(p.to_string_lossy().into_owned());
+        }
+        warm_focus_via_roam(&world_id, &cache, &h_s, &focus);
+        {
+            let registry = world_registry().lock().unwrap_or_else(|p| p.into_inner());
+            h_s = registry.get(&world_id).unwrap().h_s.clone();
+        }
+        // Persist tip-matched, then stale git_sha; mutate fixtures to create Δ.
+        let _ = finalize_world_commit_write(
+            &root,
+            &world_id,
+            WorldCommitHonesty::absent(
+                &crate::world_commit::git_tip_sha(&root).unwrap_or_default(),
+            ),
+            None,
+        );
+        for (i, path) in focus.iter().enumerate() {
+            std::fs::write(
+                path,
+                format!(
+                    "// evolve fixture {i}\npub fn f{i}() {{ let a = \"{}\"; }}\n",
+                    "x".repeat(8000)
+                ),
+            )
+            .unwrap();
+        }
+        let commit = load_world_commit(&root, &world_id).commit.expect("commit");
+        forget_world(&world_id);
+        persist_world_commit(
+            &root,
+            &world_id,
+            "dddddddddddddddddddddddddddddddddddddddd",
+            &commit.h_s,
+            commit.working_set,
+            None,
+            None,
+            vec![],
+        )
+        .unwrap();
+
+        // Tiny budget forces Evict_B / reply pressure; sync must not claim clamp success.
+        let sync = sync_world_to_tip(SyncWorldToTipOpts {
+            world_id: world_id.clone(),
+            root: Some(root.clone()),
+            cache: Some(cache),
+            budget_tokens: Some(512),
+            threshold: Some(90.0),
+            focus: focus.clone(),
+        })
+        .expect("huge sync");
+        assert_eq!(sync["world_sync_lag_evolves"], 1);
+        assert_eq!(sync["never_reland"], true);
+        let clamped = sync["clamped"].as_bool().unwrap_or(false);
+        let patch_over_b = sync["world_sync"]["patch_over_B"].as_f64().unwrap_or(0.0);
+        if clamped || patch_over_b > EVOLVE_PATCH_OVER_B_FLOOR + 1e-9 {
+            assert_eq!(
+                sync["world_sync"]["ok"], false,
+                "A4: clamp / patch÷B exceed must not be claimed success: {sync}"
+            );
+        } else {
+            // Evict_B held under B with honest retained set.
+            assert_eq!(sync["context_loss"], false);
+            assert_eq!(sync["world_sync"]["ok"], true);
+            let tip = crate::world_commit::git_tip_sha(&root).unwrap();
+            assert_eq!(sync["world_commit_git_sha"], tip);
+        }
+        forget_world(&world_id);
+        let _ = std::fs::remove_dir_all(commit_abs_path(&root, &world_id).parent().unwrap());
+        let _ = h_s;
+    }
+
+    /// WORLD-3603 A5: missing/corrupt commit ⇒ cold land then sync; maturity untouched.
+    #[test]
+    fn sync_world_corrupt_and_missing_cold_land() {
+        use crate::online_plasticity::maturity_file_sha256;
+        use crate::world_commit::{commit_abs_path, MATURITY_SHA256_PIN};
+        let maturity_before = maturity_file_sha256().unwrap_or_default();
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("w3603-corrupt.db");
+        let root = workspace_root();
+
+        let missing_id = format!("w3603-miss-{}-{}", std::process::id(), uuidish());
+        forget_world(&missing_id);
+        let miss = sync_world_to_tip(SyncWorldToTipOpts {
+            world_id: missing_id.clone(),
+            root: Some(root.clone()),
+            cache: Some(cache.clone()),
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            threshold: Some(90.0),
+            focus: vec![],
+        })
+        .expect("missing sync");
+        assert_eq!(miss["world_sync_reason"], "cold_land_then_synced_absent");
+        assert_eq!(miss["world_sync_lag_evolves"], 0);
+        assert_eq!(miss["world_sync_applied"], true);
+        assert_eq!(miss["world_commit_written"], true);
+        let tip = crate::world_commit::git_tip_sha(&root).unwrap();
+        assert_eq!(miss["world_commit_git_sha"], tip);
+        forget_world(&missing_id);
+        let _ = std::fs::remove_dir_all(commit_abs_path(&root, &missing_id).parent().unwrap());
+
+        let corrupt_id = format!("w3603-bad-{}-{}", std::process::id(), uuidish());
+        let path = commit_abs_path(&root, &corrupt_id);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, b"{not-json").unwrap();
+        forget_world(&corrupt_id);
+        let bad = sync_world_to_tip(SyncWorldToTipOpts {
+            world_id: corrupt_id.clone(),
+            root: Some(root.clone()),
+            cache: Some(cache),
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            threshold: Some(90.0),
+            focus: vec![],
+        })
+        .expect("corrupt sync");
+        assert_eq!(bad["world_sync_reason"], "cold_land_then_synced_corrupt");
+        assert_eq!(bad["world_sync_lag_evolves"], 0);
+        assert_eq!(bad["world_commit_written"], true);
+        assert_eq!(bad["plasticity"]["maturity_fs_mutated"], false);
+        let maturity_after = maturity_file_sha256().unwrap_or_default();
+        assert_eq!(maturity_before, maturity_after);
+        if !maturity_after.is_empty() {
+            assert_eq!(maturity_after, MATURITY_SHA256_PIN);
+        }
+        forget_world(&corrupt_id);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// WORLD-3603 A7: sync honesty documents tip-compare O(1) + evolve bound.
+    #[test]
+    fn sync_world_complexity_fields_documented() {
+        let h = crate::world_commit::WorldSyncHonesty {
+            applied: false,
+            lag_evolves: 0,
+            reason: "tip_matched_noop".into(),
+            before_git_sha: None,
+            after_git_sha: None,
+            before_h_s: None,
+            after_h_s: None,
+            tip_git_sha: "abc".into(),
+            never_reland: true,
+            patch_over_b: Some(0.0),
+            clamped: false,
+            context_loss: false,
+            ok: true,
+            maturity_fs_mutated: false,
+        };
+        let j = h.to_json();
+        assert_eq!(j["complexity"]["tip_compare"], "O(1)");
+        assert_eq!(
+            j["complexity"]["evolve"],
+            "O(d log n + n log n) capped under B"
+        );
+        assert_eq!(j["ticket"], WORLD_SYNC_TICKET);
+        assert_eq!(j["mcp_tools_new"], 0);
     }
 
     fn uuidish() -> u64 {

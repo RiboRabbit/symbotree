@@ -10,10 +10,12 @@
 //! \quad\text{iff}\quad
 //! \mathrm{git\_sha}=\mathrm{tip} \land \mathrm{parse\_ok}
 //! \]
-//! Mismatch / corrupt / missing ⇒ cold land (or evolve in 3603), never silent
-//! stale horizon use.
+//! Mismatch / corrupt / missing ⇒ cold land (or evolve via WORLD-3603 sync),
+//! never silent stale horizon use.
 //!
 //! Complexity: persist/load \(O(|S|)\); `git_sha` compare \(O(1)\).
+//! WORLD-3603 tip sync: tip compare \(O(1)\); evolve
+//! \(O(d\log n + n\log n)\) capped under \(B\) (never full re-land).
 //! No new MCP tool/mode; maturity FS never mutated.
 
 use serde::{Deserialize, Serialize};
@@ -25,9 +27,14 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const WORLD_COMMIT_TICKET: &str = "WORLD-3602";
+/// WORLD-3603 — Repo→World tip sync (git Δ → evolve ratchet). No new MCP tool.
+pub const WORLD_SYNC_TICKET: &str = "WORLD-3603";
 pub const WORLD_COMMIT_SCHEMA: &str = "symbotree-world-commit-v1";
 pub const WORLD_COMMIT_CLAIM_BOUND: &str =
     "reload_bit_identical_iff_git_sha_matches_tip_and_parse_ok";
+/// W3: after tip advance, sync completes in ≤ 1 evolve (never full re-land).
+pub const WORLD_SYNC_CLAIM_BOUND: &str =
+    "p95_turns_tip_to_H_S_leq_1_evolve_after_tip_advance";
 pub const MATURITY_SHA256_PIN: &str =
     "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2";
 
@@ -587,6 +594,65 @@ pub fn attach_world_commit(payload: &mut Value, honesty: &WorldCommitHonesty) {
     }
 }
 
+/// WORLD-3603 sync honesty envelope (library / CI / agent — not a new MCP tool).
+#[derive(Debug, Clone)]
+pub struct WorldSyncHonesty {
+    pub applied: bool,
+    pub lag_evolves: u32,
+    pub reason: String,
+    pub before_git_sha: Option<String>,
+    pub after_git_sha: Option<String>,
+    pub before_h_s: Option<String>,
+    pub after_h_s: Option<String>,
+    pub tip_git_sha: String,
+    pub never_reland: bool,
+    pub patch_over_b: Option<f64>,
+    pub clamped: bool,
+    pub context_loss: bool,
+    pub ok: bool,
+    pub maturity_fs_mutated: bool,
+}
+
+impl WorldSyncHonesty {
+    pub fn to_json(&self) -> Value {
+        json!({
+            "ticket": WORLD_SYNC_TICKET,
+            "claim_bound": WORLD_SYNC_CLAIM_BOUND,
+            "world_sync_applied": self.applied,
+            "world_sync_lag_evolves": self.lag_evolves,
+            "world_sync_reason": self.reason,
+            "before_git_sha": self.before_git_sha,
+            "after_git_sha": self.after_git_sha,
+            "before_H(S)": self.before_h_s,
+            "after_H(S)": self.after_h_s,
+            "tip_git_sha": self.tip_git_sha,
+            "never_reland": self.never_reland,
+            "patch_over_B": self.patch_over_b,
+            "clamped": self.clamped,
+            "context_loss": self.context_loss,
+            "ok": self.ok,
+            "maturity_fs_mutated": self.maturity_fs_mutated,
+            "mcp_tools_new": 0,
+            "complexity": {
+                "tip_compare": "O(1)",
+                "evolve": "O(d log n + n log n) capped under B",
+                "load": "O(|S|)",
+                "persist": "O(|S|)",
+            },
+        })
+    }
+}
+
+pub fn attach_world_sync(payload: &mut Value, sync: &WorldSyncHonesty) {
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("world_sync".into(), sync.to_json());
+        obj.insert("world_sync_applied".into(), json!(sync.applied));
+        obj.insert("world_sync_lag_evolves".into(), json!(sync.lag_evolves));
+        obj.insert("world_sync_reason".into(), json!(sync.reason.clone()));
+        obj.insert("world_sync_ok".into(), json!(sync.ok));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -814,5 +880,35 @@ mod tests {
             MATURITY_SHA256_PIN,
             "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
         );
+    }
+
+    #[test]
+    fn world_sync_honesty_documents_w3_bounds() {
+        let h = WorldSyncHonesty {
+            applied: true,
+            lag_evolves: 1,
+            reason: "evolved_to_tip".into(),
+            before_git_sha: Some("a".repeat(40)),
+            after_git_sha: Some("b".repeat(40)),
+            before_h_s: Some("c".repeat(64)),
+            after_h_s: Some("d".repeat(64)),
+            tip_git_sha: "b".repeat(40),
+            never_reland: true,
+            patch_over_b: Some(0.01),
+            clamped: false,
+            context_loss: false,
+            ok: true,
+            maturity_fs_mutated: false,
+        };
+        let j = h.to_json();
+        assert_eq!(j["ticket"], WORLD_SYNC_TICKET);
+        assert_eq!(j["world_sync_lag_evolves"], 1);
+        assert_eq!(j["complexity"]["tip_compare"], "O(1)");
+        assert_eq!(
+            j["complexity"]["evolve"],
+            "O(d log n + n log n) capped under B"
+        );
+        assert_eq!(j["mcp_tools_new"], 0);
+        assert!(!j["maturity_fs_mutated"].as_bool().unwrap());
     }
 }
