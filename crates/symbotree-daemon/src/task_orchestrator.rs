@@ -432,10 +432,7 @@ pub fn apply_plan(
         acquires.push(result.to_honesty());
         if !result.ok {
             let overlap = matches!(result.refuse, Some(LeaseRefuseReason::OverlapRefuse));
-            let refuse_s = result
-                .refuse
-                .as_ref()
-                .map(|r| r.as_str().to_string());
+            let refuse_s = result.refuse.as_ref().map(|r| r.as_str().to_string());
             return ApplyPlanResult {
                 ok: false,
                 acquired,
@@ -486,7 +483,10 @@ pub fn apply_overlapping_plan_expect_refuse(
     caller_tenant_world: Option<&str>,
 ) -> ApplyPlanResult {
     let plan = plan_overlapping_assignment(continent, agent_prefix);
-    assert!(plan.overlap_refuse, "plan must refuse overlapping assignment");
+    assert!(
+        plan.overlap_refuse,
+        "plan must refuse overlapping assignment"
+    );
     // Force acquires anyway to prove 3605 path also refuses.
     let mut acquires = Vec::new();
     let first = acquire_lease(
@@ -614,21 +614,9 @@ pub fn evaluate_coordination(
         wall_clock_solo / (SPEEDUP_EFFICIENCY * k as f64)
     };
     let speedup_ok = k > 0 && wall_clock_leased <= wall_clock_bound + 1e-9;
-    let mean_j_leased = if k == 0 {
-        0.0
-    } else {
-        sum_j_leased / k as f64
-    };
-    let mean_j_solo_on_lease = if k == 0 {
-        0.0
-    } else {
-        sum_j_solo / k as f64
-    };
-    let mean_j_naive = if k == 0 {
-        0.0
-    } else {
-        sum_j_naive / k as f64
-    };
+    let mean_j_leased = if k == 0 { 0.0 } else { sum_j_leased / k as f64 };
+    let mean_j_solo_on_lease = if k == 0 { 0.0 } else { sum_j_solo / k as f64 };
+    let mean_j_naive = if k == 0 { 0.0 } else { sum_j_naive / k as f64 };
     let j_vs_naive_reduction = if mean_j_naive > 0.0 {
         1.0 - (mean_j_leased / mean_j_naive)
     } else {
@@ -653,9 +641,7 @@ pub fn evaluate_coordination(
                         continue;
                     }
                     let found = commit.leases.iter().any(|l| {
-                        l.agent_id == a.agent_id
-                            && l.target == a.target
-                            && l.scope == a.scope
+                        l.agent_id == a.agent_id && l.target == a.target && l.scope == a.scope
                     });
                     if !found {
                         corrupted = true;
@@ -665,12 +651,8 @@ pub fn evaluate_coordination(
         }
     }
 
-    let ok = plan.ok
-        && speedup_ok
-        && j_own_lease_ok
-        && j_vs_naive_ok
-        && !corrupted
-        && !h_s_corrupted;
+    let ok =
+        plan.ok && speedup_ok && j_own_lease_ok && j_vs_naive_ok && !corrupted && !h_s_corrupted;
 
     let assumptions = json!({
         "work_model": "fixture_work_units_sequential_solo_vs_max_parallel",

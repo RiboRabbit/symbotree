@@ -52,7 +52,6 @@
 
 pub mod agent_leases;
 pub mod agent_tool_paths;
-pub mod task_orchestrator;
 pub mod allowlist;
 pub mod auth;
 pub mod delivery;
@@ -69,6 +68,7 @@ pub mod quotient;
 pub mod real_repo_baseline;
 pub mod server;
 pub mod session_accounting;
+pub mod task_orchestrator;
 pub mod workspace_fs;
 pub mod world;
 pub mod world_commit;

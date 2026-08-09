@@ -148,13 +148,7 @@ fn main() {
             } else {
                 let scores = load_scores(scores_json.as_deref(), fixture, k);
                 let plan = plan_disjoint_assignments(&scores, k, &agent_prefix);
-                apply_plan(
-                    &root,
-                    &world_id,
-                    &plan,
-                    caller_tenant_world.as_deref(),
-                )
-                .honesty
+                apply_plan(&root, &world_id, &plan, caller_tenant_world.as_deref()).honesty
             }
         }
         Cmd::Eval {
