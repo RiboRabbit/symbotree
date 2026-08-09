@@ -1,8 +1,8 @@
 # WORLD-3600 | World↔Repo Multi-Agent Field
 
-**Status:** Charter (product ask recorded 2026-08-09)  
+**Status:** Charter (product ask recorded 2026-08-09); **WORLD-3601 ADR Accepted**  
 **Epic id:** WORLD-3600  
-**Catalog phase:** 46 (pending open)  
+**Catalog phase:** 46 (open; 3601 implemented, 3602..3608 pending)  
 **Parent lineage:** WORLD-3300 Living World (E0 complete) → WORLD-3400 E1 → COGARCH-3500 cognitive PoCs → **this epic completes E3/E4/E6 product path** without inventing a second MCP tool  
 **Out of scope by default:** new MCP tool / new `pack_context` mode; public `autonomy-edge` widen; `SYMBOTREE_ALLOW_TOOLS=all` on public; L5 auto-merge to `main`; STREAM-302 rewrite; silent maturity overwrite
 
@@ -238,4 +238,4 @@ Leases + orchestrated split.
 
 This epic may proceed because **product explicitly asked** (2026-08-09) to plan/achieve world↔repo multi-agent sync. Child tickets stay **pending** until implemented. Do not widen edge. Do not open L5 from this charter.
 
-**Next concrete ticket:** WORLD-3601 ADR.
+**Next concrete ticket:** WORLD-3602 (durable WorldCommit) — WORLD-3601 ADR Accepted.

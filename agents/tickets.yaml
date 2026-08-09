@@ -5914,18 +5914,20 @@ phases:
         title: World↔Repo Multi-Agent ADR + gap matrix
         epic: WORLD-3600
         priority: 180
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
             docs/project-files/14-world/WORLD-3600-agent-prompt-pack.md,
             docs/project-files/14-world/WORLD-3300-ultimate-epochs.md,
             docs/project-files/14-world/WORLD-3601-world-repo-multi-agent-adr.md,
+            docs/project-files/14-world/WORLD-3601-world-repo-multi-agent-evidence.json,
           ]
         notes: >
-          Charter epic WORLD-3600. ADR freezes WorldCommit schema, W1–W8 KPIs,
-          lease model, sync protocol, non-goals. Gate before daemon code in 3602+.
-          Zero new MCP tools/modes.
+          ADR Accepted + Phase 0 live evidence/gap matrix. Freezes WorldCommit
+          schema, W1–W8 KPIs, lease model, sync protocol, 3602..3608 order.
+          Gate before daemon code in 3602+. Zero new MCP tools/modes; maturity
+          pin unchanged (H'=57319b31… / sha256 5e29a6ec…).
         depends_on: []
 
       - id: WORLD-3602
