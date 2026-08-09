@@ -180,7 +180,7 @@ Preferred ship shapes: honesty/schema → durable artifact → sync → leases �
 
 | ID | Note |
 |----|------|
-| LIVE-0004 | Structured refuse channel for land floor / dir focus — **local_proven** (PR #233); live reconfirm awaiting plane redeploy |
+| LIVE-0004 | Structured refuse channel for land floor / dir focus — **live_proven_post_redeploy** (PR #233 → tip `55e5c34…`) |
 | LIVE-0005 | Empty-name policy (largely fixed live) |
 | LIVE-0007..0010 | USDT/bpftime env; closed-loop CI discovery; rust surgery codegen |
 | L5 auto-merge | Forbidden in this epic |
@@ -238,4 +238,4 @@ Leases + orchestrated split.
 
 This epic may proceed because **product explicitly asked** (2026-08-09) to plan/achieve world↔repo multi-agent sync. Child tickets stay **pending** until implemented. Do not widen edge. Do not open L5 from this charter.
 
-**Next concrete ticket:** LIVE-0004 structured refuse (local proven PR #233; plane redeploy reconfirm); multi-host remains unlock-gated (COGARCH-3523 / WORLD-3607 unlock). Residual: LIVE-0005..0010; L5 forbidden.
+**Next concrete ticket:** LIVE-0005..0010 residuals; multi-host remains unlock-gated (COGARCH-3523 / WORLD-3607 unlock). L5 forbidden. LIVE-0004 structured refuse **live_proven_post_redeploy**.

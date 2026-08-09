@@ -384,9 +384,9 @@
       },
       "complexity": "O(1)",
       "risk": "compat",
-      "ship_now": "shipped_local",
-      "rationale": "PR #233 LIVE-0004; awaiting plane redeploy for live_proven",
-      "status": "structured_refuse_local_proven_awaiting_plane_redeploy",
+      "ship_now": "shipped_live",
+      "rationale": "PR #233 LIVE-0004; live_proven_post_redeploy on tip 55e5c34",
+      "status": "structured_refuse_live_proven_post_redeploy",
       "pr": "https://github.com/RiboRabbit/symbotree/pull/233"
     },
     {

@@ -344,8 +344,8 @@ single-host arrival as E4/E6 multi-host proven. See
 
 **LIVE-0004 hygiene (2026-08-09):** Structured refuse channel for land
 budget floor / roam directory focus / blank `world_id` shipped as library
-on existing `pack_context` (PR #233). Status:
-`structured_refuse_local_proven_awaiting_plane_redeploy`. No new tool/mode.
+on existing `pack_context` (PR #233 → tip `55e5c34…`). Status:
+`structured_refuse_live_proven_post_redeploy`. No new tool/mode.
 See `docs/project-files/14-world/LIVE-0004-structured-refuse-evidence.json`.
 
 ---
