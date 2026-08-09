@@ -1,4 +1,5 @@
-//! LIVE-0004 / LIVE-0011: structured refuse channel for known client hard refuses.
+//! LIVE-0004 / LIVE-0011 / LIVE-0010: structured refuse channel for known
+//! client hard refuses.
 //!
 //! Mechanism: return `Ok(json)` with `ok=false` + stable `refuse_code` +
 //! actionable `recovery_hint` so MCP `tools/call` delivers
@@ -18,8 +19,14 @@
 //! `surgery_target_not_found`, `roam_focus_absent`, `probe_binary_not_found`,
 //! `usdt_language_unsupported`.
 //!
+//! LIVE-0010 code (rust surgery codegen honesty):
+//! `language_unsupported_codegen` — no local template for `(language, kind)`
+//! (e.g. rust × `parameterized_query`); dry_run stays `applied=0` /
+//! `persisted=false`. Prefer this over inventing a rust template in this
+//! ticket.
+//!
 //! Non-goals: new MCP tool, new `pack_context` mode, multi-host unlock,
-//! maturity mutation, L5 / promote_ready, LIVE-0012 / LIVE-0010,
+//! maturity mutation, L5 / promote_ready, full multi-kind rust codegen epic,
 //! LIVE-0007/0008 fixture enablement beyond refuse shape.
 
 use serde_json::{json, Map, Value};
@@ -29,6 +36,9 @@ pub const STRUCTURED_REFUSE_TICKET: &str = "LIVE-0004";
 
 /// Ticket id stamped on LIVE-0011 residual client-error refuses.
 pub const LIVE_0011_TICKET: &str = "LIVE-0011";
+
+/// LIVE-0010: rust (and other) surgery codegen template miss → structured refuse.
+pub const LIVE_0010_TICKET: &str = "LIVE-0010";
 
 /// Normative claim bound: refuse is recovery guidance, not success.
 pub const STRUCTURED_REFUSE_CLAIM_BOUND: &str =
@@ -58,7 +68,7 @@ impl PackRefuseCode {
     }
 }
 
-/// Stable LIVE-0011 refuse codes for non-`pack_context` tool paths.
+/// Stable LIVE-0011 / LIVE-0010 refuse codes for non-`pack_context` tool paths.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClientRefuseCode {
     /// `execute_ast_surgery` named target missing from AST.
@@ -67,6 +77,9 @@ pub enum ClientRefuseCode {
     ProbeBinaryNotFound,
     /// `attach_usdt_probes` / `inject_usdt_markers` on non-JIT language.
     UsdtLanguageUnsupported,
+    /// LIVE-0010: `execute_ast_surgery` has no local codegen template for
+    /// `(language, replacement_kind)` — e.g. rust × parameterized_query.
+    LanguageUnsupportedCodegen,
 }
 
 impl ClientRefuseCode {
@@ -75,6 +88,7 @@ impl ClientRefuseCode {
             Self::SurgeryTargetNotFound => "surgery_target_not_found",
             Self::ProbeBinaryNotFound => "probe_binary_not_found",
             Self::UsdtLanguageUnsupported => "usdt_language_unsupported",
+            Self::LanguageUnsupportedCodegen => "language_unsupported_codegen",
         }
     }
 }
@@ -314,6 +328,76 @@ pub fn usdt_language_unsupported_refuse(tool: &str, path: &str, language: &str) 
     )
 }
 
+/// LIVE-0010: surgery codegen template miss — recovery: use a supported
+/// `(language, replacement_kind)` pair (e.g. C `parameterized_query`) or a
+/// rust kind that already has a template (`heal_off_by_one`).
+///
+/// Complexity: \(O(1)\) fixed-key JSON insert; no span rewrite / FS write.
+pub fn language_unsupported_codegen_refuse(
+    path: &str,
+    language: &str,
+    replacement_kind: &str,
+    dry_run: bool,
+) -> Value {
+    let reason =
+        format!("no local codegen template for language `{language}` / kind `{replacement_kind}`");
+    let mut extras = Map::new();
+    extras.insert("path".into(), json!(path));
+    extras.insert("language".into(), json!(language));
+    extras.insert("replacement_kind".into(), json!(replacement_kind));
+    extras.insert("dry_run".into(), json!(dry_run));
+    extras.insert("persisted".into(), json!(false));
+    extras.insert("applied".into(), json!(0));
+    extras.insert("write_pending".into(), json!(false));
+    // Keep free-text `error` for log/grep parity with the pre-LIVE-0010 payload,
+    // but agents must key off `refuse_code` (not parse this string).
+    extras.insert("error".into(), json!(format!("codegen failed: {reason}")));
+    tool_refuse(
+        "execute_ast_surgery",
+        ClientRefuseCode::LanguageUnsupportedCodegen.as_str(),
+        LIVE_0010_TICKET,
+        reason,
+        json!({
+            "action": "retry_with_supported_codegen",
+            "next_call": {
+                "tool": "execute_ast_surgery",
+                "path": path,
+                "target_name": "<existing_symbol>",
+                "replacement_kind": "parameterized_query",
+                "dry_run": true,
+                "note": "LIVE-0010: no rust parameterized_query template yet — retry on a supported language (e.g. samples/intent/raw_sql.c + RawSQLExecution), or use a rust kind that already has a local template (heal_off_by_one). Do not parse free-text; key off refuse_code=language_unsupported_codegen."
+            }
+        }),
+        extras,
+    )
+}
+
+/// Parse `SurgeryError::Codegen` Display text for
+/// [`CodegenError::UnsupportedLanguage`] `(language, kind)`.
+///
+/// Expected forms (decoder `thiserror` + surgery wrapper):
+/// - `codegen failed: no local codegen template for language \`rust\` / kind \`parameterized_query\``
+/// - `no local codegen template for language \`rust\` / kind \`parameterized_query\``
+///
+/// Returns `None` for other codegen failures (unsupported kind, emitter bugs).
+pub fn parse_unsupported_codegen_language_kind(err_msg: &str) -> Option<(String, String)> {
+    const MARKER: &str = "no local codegen template for language `";
+    let start = err_msg.find(MARKER)? + MARKER.len();
+    let rest = &err_msg[start..];
+    let lang_end = rest.find('`')?;
+    let language = rest[..lang_end].to_string();
+    let after_lang = &rest[lang_end + 1..];
+    const KIND_MARKER: &str = " / kind `";
+    let kind_start = after_lang.find(KIND_MARKER)? + KIND_MARKER.len();
+    let kind_rest = &after_lang[kind_start..];
+    let kind_end = kind_rest.find('`')?;
+    let kind = kind_rest[..kind_end].to_string();
+    if language.is_empty() || kind.is_empty() {
+        return None;
+    }
+    Some((language, kind))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -443,6 +527,65 @@ mod tests {
     }
 
     #[test]
+    fn language_unsupported_codegen_emits_required_fields() {
+        let v = language_unsupported_codegen_refuse(
+            "samples/heal-queue/known_bug.rs",
+            "rust",
+            "parameterized_query",
+            true,
+        );
+        assert_required_fields(
+            &v,
+            "execute_ast_surgery",
+            "language_unsupported_codegen",
+            LIVE_0010_TICKET,
+        );
+        assert_eq!(v["language"], "rust");
+        assert_eq!(v["replacement_kind"], "parameterized_query");
+        assert_eq!(v["persisted"], false);
+        assert_eq!(v["applied"], 0);
+        assert_eq!(v["dry_run"], true);
+        assert_eq!(v["write_pending"], false);
+        assert!(
+            v["recovery_hint"]["next_call"].is_object(),
+            "recovery_hint.next_call required"
+        );
+        assert_eq!(
+            v["recovery_hint"]["next_call"]["tool"],
+            "execute_ast_surgery"
+        );
+        assert!(
+            v["error"]
+                .as_str()
+                .unwrap_or("")
+                .contains("no local codegen template"),
+            "error string kept for log parity: {}",
+            v["error"]
+        );
+    }
+
+    #[test]
+    fn parse_unsupported_codegen_language_kind_extracts_pair() {
+        let wrapped =
+            "codegen failed: no local codegen template for language `rust` / kind `parameterized_query`";
+        assert_eq!(
+            parse_unsupported_codegen_language_kind(wrapped),
+            Some(("rust".into(), "parameterized_query".into()))
+        );
+        let bare = "no local codegen template for language `typescript` / kind `secure_copy`";
+        assert_eq!(
+            parse_unsupported_codegen_language_kind(bare),
+            Some(("typescript".into(), "secure_copy".into()))
+        );
+        assert_eq!(
+            parse_unsupported_codegen_language_kind(
+                "codegen failed: unsupported replacement_kind `nope` for local codegen"
+            ),
+            None
+        );
+    }
+
+    #[test]
     fn refuse_codes_are_stable_strings() {
         assert_eq!(
             PackRefuseCode::LandBudgetFloor.as_str(),
@@ -468,6 +611,10 @@ mod tests {
         assert_eq!(
             ClientRefuseCode::UsdtLanguageUnsupported.as_str(),
             "usdt_language_unsupported"
+        );
+        assert_eq!(
+            ClientRefuseCode::LanguageUnsupportedCodegen.as_str(),
+            "language_unsupported_codegen"
         );
     }
 }

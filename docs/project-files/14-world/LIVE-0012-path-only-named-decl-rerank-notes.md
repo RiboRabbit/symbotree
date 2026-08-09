@@ -65,7 +65,7 @@ Named / hash / node_id selectors bypass this path (zero asymptotic tax).
 
 ## Residual (out of scope)
 
-- LIVE-0010 rust surgery codegen
+- LIVE-0010 rust surgery codegen — **unit_proven** (PR #242; tip lag until redeploy)
 - LIVE-0007/0008 env/fixture enablement
 - Multi-host unlock / L5 / `promote_ready`
 

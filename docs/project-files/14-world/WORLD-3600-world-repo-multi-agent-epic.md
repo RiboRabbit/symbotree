@@ -183,7 +183,8 @@ Preferred ship shapes: honesty/schema → durable artifact → sync → leases �
 | LIVE-0004 | Structured refuse channel for land floor / dir focus — **live_proven_post_redeploy** (PR #233 → tip `55e5c34…`) |
 | LIVE-0005 | Empty-name / miss honesty for `query_ast_node` — **live_proven_post_redeploy** (PR #235 → tip `bc9c106…`) |
 | LIVE-0011 | Residual agent-error `-32000` → structured refuse — **live_proven_post_redeploy** (PR #238 → tip `7798854…`) |
-| LIVE-0007..0010 | USDT/bpftime env; closed-loop CI discovery; rust surgery codegen (LIVE-0007/0008 fixture enablement still residual after LIVE-0011 refuse shape) |
+| LIVE-0010 | Rust surgery codegen honesty (`language_unsupported_codegen`) — **unit_proven** (PR #242; plane tip lag at `474181a…` until redeploy) |
+| LIVE-0007..0008 | USDT/bpftime fixture/binary enablement still residual (refuse shape already in LIVE-0011) |
 | LIVE-0012 | Path-only index re-rank — **live_proven_post_redeploy** (PR #240 → tip `474181a…`) |
 | L5 auto-merge | Forbidden in this epic |
 
@@ -240,4 +241,4 @@ Leases + orchestrated split.
 
 This epic may proceed because **product explicitly asked** (2026-08-09) to plan/achieve world↔repo multi-agent sync. Child tickets stay **pending** until implemented. Do not widen edge. Do not open L5 from this charter.
 
-**Next concrete ticket:** LIVE-0010 rust codegen / LIVE-0007..0008 fixture enablement; LIVE-0012 **live_proven_post_redeploy** (PR #240 → tip `474181a…`); multi-host remains unlock-gated (COGARCH-3523 / WORLD-3607 unlock). L5 forbidden. LIVE-0004 structured refuse **live_proven_post_redeploy**. LIVE-0005 empty-name honesty **live_proven_post_redeploy** (PR #235 → tip `bc9c106…`). LIVE-0011 residual `-32000` structured refuse **live_proven_post_redeploy** (PR #238 → tip `7798854…`).
+**Next concrete ticket:** LIVE-0010 **unit_proven** (PR #242; tip lag until redeploy for `live_proven_post_redeploy`); LIVE-0007..0008 fixture enablement still residual; LIVE-0012 **live_proven_post_redeploy** (PR #240 → tip `474181a…`); multi-host remains unlock-gated (COGARCH-3523 / WORLD-3607 unlock). L5 forbidden. LIVE-0004 structured refuse **live_proven_post_redeploy**. LIVE-0005 empty-name honesty **live_proven_post_redeploy** (PR #235 → tip `bc9c106…`). LIVE-0011 residual `-32000` structured refuse **live_proven_post_redeploy** (PR #238 → tip `7798854…`).
