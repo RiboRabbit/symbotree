@@ -5,7 +5,7 @@
   "status": "implemented",
   "claim": "Same-host agent leases (D5): write admission lease-scoped on continent/hub/file; out-of-lease refuse 100%; overlap refuse default (horizon CRDT 3512 explicit alternate, never maturity); cross-tenant leakage=0; upgrade 3604 stub to real leases; W4 non-regress; no new MCP tool/mode; maturity pin untouched",
   "measured_at": "2026-08-09T10:46:19Z",
-  "git_sha_workspace": "d4d046f3c39f30639188087446b65207f6af14ba",
+  "git_sha_workspace": "3a0c651d9228534379997a8ecf99bccf3ebf73db",
   "branch": "cursor/world-3605-agent-leases-280c",
   "pr": "https://github.com/RiboRabbit/symbotree/pull/225",
   "world_id_phase0": "world-3605-baseline",
