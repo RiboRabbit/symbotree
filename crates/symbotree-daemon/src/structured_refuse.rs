@@ -25,9 +25,14 @@
 //! `persisted=false`. Prefer this over inventing a rust template in this
 //! ticket.
 //!
+//! LIVE-0008 code (USDT allowlisted JIT fixture + miss honesty):
+//! `usdt_source_not_found` — JIT path under session allowlist missing from
+//! session cache / plane checkout (not opaque `-32000`). Happy path uses
+//! `.symbotree/fixtures/gc_heavy_app.js`.
+//!
 //! Non-goals: new MCP tool, new `pack_context` mode, multi-host unlock,
 //! maturity mutation, L5 / promote_ready, full multi-kind rust codegen epic,
-//! LIVE-0007/0008 fixture enablement beyond refuse shape.
+//! LIVE-0007 bpftime allowlisted-binary enablement.
 
 use serde_json::{json, Map, Value};
 
@@ -39,6 +44,12 @@ pub const LIVE_0011_TICKET: &str = "LIVE-0011";
 
 /// LIVE-0010: rust (and other) surgery codegen template miss → structured refuse.
 pub const LIVE_0010_TICKET: &str = "LIVE-0010";
+
+/// LIVE-0008: USDT allowlisted JIT fixture / missing-source structured refuse.
+pub const LIVE_0008_TICKET: &str = "LIVE-0008";
+
+/// Session-allowlisted JIT fixture path for USDT inject/attach smoke.
+pub const LIVE_0008_USDT_JIT_FIXTURE: &str = ".symbotree/fixtures/gc_heavy_app.js";
 
 /// Normative claim bound: refuse is recovery guidance, not success.
 pub const STRUCTURED_REFUSE_CLAIM_BOUND: &str =
@@ -80,6 +91,9 @@ pub enum ClientRefuseCode {
     /// LIVE-0010: `execute_ast_surgery` has no local codegen template for
     /// `(language, replacement_kind)` — e.g. rust × parameterized_query.
     LanguageUnsupportedCodegen,
+    /// LIVE-0008: `inject_usdt_markers` / `attach_usdt_probes` JIT path missing
+    /// (session cache miss / no plane checkout) — structured, not `-32000`.
+    UsdtSourceNotFound,
 }
 
 impl ClientRefuseCode {
@@ -89,6 +103,7 @@ impl ClientRefuseCode {
             Self::ProbeBinaryNotFound => "probe_binary_not_found",
             Self::UsdtLanguageUnsupported => "usdt_language_unsupported",
             Self::LanguageUnsupportedCodegen => "language_unsupported_codegen",
+            Self::UsdtSourceNotFound => "usdt_source_not_found",
         }
     }
 }
@@ -320,12 +335,50 @@ pub fn usdt_language_unsupported_refuse(tool: &str, path: &str, language: &str) 
             "action": "retry_with_jit_source",
             "next_call": {
                 "tool": tool,
-                "path": "<java_or_javascript_source>",
-                "note": "USDT markers/probes require java or javascript; rust/c/cpp refuse is structured skip (LIVE-0011). Fixture enablement is LIVE-0008 residual."
+                "path": LIVE_0008_USDT_JIT_FIXTURE,
+                "note": "USDT markers/probes require java or javascript; rust/c/cpp refuse is structured skip (LIVE-0011). Prefer allowlisted LIVE-0008 fixture `.symbotree/fixtures/gc_heavy_app.js` (samples/** is deny-for-write on session plane)."
             }
         }),
         extras,
     )
+}
+
+/// LIVE-0008: USDT JIT path missing under session allowlist / plane checkout —
+/// recovery: stage existing fixture or retry with `.symbotree/fixtures/gc_heavy_app.js`.
+///
+/// Complexity: \(O(1)\) fixed-key JSON; never opaque `-32000`.
+pub fn usdt_source_not_found_refuse(tool: &str, path: &str, detail: &str) -> Value {
+    let reason = format!("{tool} JIT source not readable: {detail}");
+    let mut extras = Map::new();
+    extras.insert("path".into(), json!(path));
+    extras.insert("allowlist".into(), json!([".symbotree/**", "artifacts/**"]));
+    extras.insert(
+        "hint".into(),
+        json!("stage with workspace.fs.read then apply; samples/** always denied on session plane"),
+    );
+    tool_refuse(
+        tool,
+        ClientRefuseCode::UsdtSourceNotFound.as_str(),
+        LIVE_0008_TICKET,
+        reason,
+        json!({
+            "action": "retry_with_existing_jit_fixture",
+            "next_call": {
+                "tool": tool,
+                "path": LIVE_0008_USDT_JIT_FIXTURE,
+                "note": "LIVE-0008: use plane-checkout allowlisted JIT fixture `.symbotree/fixtures/gc_heavy_app.js`, or stage a java/javascript file under .symbotree/** / artifacts/** before inject/attach. Do not claim markers on missing paths."
+            }
+        }),
+        extras,
+    )
+}
+
+/// True when a `read_source_text` / PathResolver failure is a missing-path miss
+/// (session cache miss or OS absent) rather than an unrelated I/O fault.
+pub fn is_source_path_miss(err_msg: &str) -> bool {
+    err_msg.contains("session cache miss")
+        || err_msg.contains("No such file")
+        || err_msg.contains("session read")
 }
 
 /// LIVE-0010: surgery codegen template miss — recovery: use a supported
@@ -524,6 +577,34 @@ mod tests {
             LIVE_0011_TICKET,
         );
         assert_eq!(v2["language"], "cpp");
+        assert_eq!(
+            v2["recovery_hint"]["next_call"]["path"],
+            LIVE_0008_USDT_JIT_FIXTURE
+        );
+    }
+
+    #[test]
+    fn usdt_source_not_found_emits_required_fields() {
+        let v = usdt_source_not_found_refuse(
+            "inject_usdt_markers",
+            ".symbotree/fixtures/no_such_jit.js",
+            "session cache miss",
+        );
+        assert_required_fields(
+            &v,
+            "inject_usdt_markers",
+            "usdt_source_not_found",
+            LIVE_0008_TICKET,
+        );
+        assert_eq!(
+            v["recovery_hint"]["next_call"]["path"],
+            LIVE_0008_USDT_JIT_FIXTURE
+        );
+        assert!(is_source_path_miss(
+            "session read x: session cache miss: path=x"
+        ));
+        assert!(is_source_path_miss("reading source file x: No such file"));
+        assert!(!is_source_path_miss("permission denied"));
     }
 
     #[test]
@@ -615,6 +696,10 @@ mod tests {
         assert_eq!(
             ClientRefuseCode::LanguageUnsupportedCodegen.as_str(),
             "language_unsupported_codegen"
+        );
+        assert_eq!(
+            ClientRefuseCode::UsdtSourceNotFound.as_str(),
+            "usdt_source_not_found"
         );
     }
 }

@@ -573,6 +573,69 @@ fn attach_usdt_probes_for_java_jit_via_mcp() {
 }
 
 #[test]
+fn live_0008_inject_usdt_allowlisted_jit_fixture_via_mcp() {
+    let daemon = spawn_daemon();
+    let root = workspace_root();
+    let fixture = root.join(".symbotree/fixtures/gc_heavy_app.js");
+    assert!(
+        fixture.is_file(),
+        "LIVE-0008 fixture missing: {}",
+        fixture.display()
+    );
+    let cache_dir = TempDir::new().unwrap();
+    let cache = cache_dir.path().join("usdt-live-0008.db");
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let inject = rpc_call(
+        &mut stream,
+        &daemon.token,
+        80,
+        "tools/call",
+        json!({
+            "name": "inject_usdt_markers",
+            "arguments": {
+                "path": fixture.to_str().unwrap(),
+                "write": false,
+                "cache": cache.to_str().unwrap(),
+            }
+        }),
+    );
+    let inject_content = structured_content(&inject);
+    assert_eq!(inject_content["ok"], true, "inject={inject}");
+    assert_eq!(inject_content["tool"], "inject_usdt_markers");
+    assert_eq!(inject_content["language"], "javascript");
+    assert_eq!(inject_content["wrote"], false);
+    assert!(
+        inject_content["marker_count"].as_u64().unwrap_or(0) >= 1,
+        "inject={inject}"
+    );
+
+    // Connection: close — open a fresh stream for the second tools/call.
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let attach = rpc_call(
+        &mut stream,
+        &daemon.token,
+        81,
+        "tools/call",
+        json!({
+            "name": "attach_usdt_probes",
+            "arguments": {
+                "path": fixture.to_str().unwrap(),
+                "inject": true,
+                "cache": cache.to_str().unwrap(),
+            }
+        }),
+    );
+    let attach_content = structured_content(&attach);
+    assert_eq!(attach_content["ok"], true, "attach={attach}");
+    assert_eq!(attach_content["attach_mode"], "usdt_marker");
+    assert!(
+        attach_content["attachment_count"].as_u64().unwrap_or(0) >= 1,
+        "attach={attach}"
+    );
+}
+
+#[test]
 fn rejects_missing_token() {
     let daemon = spawn_daemon();
     let mut stream = UnixStream::connect(&daemon.socket).unwrap();

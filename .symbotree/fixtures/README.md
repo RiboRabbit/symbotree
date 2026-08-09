@@ -28,4 +28,21 @@ restored). Admitted `crates/**` surgery stays session-pending only
    `plane_persisted=true`, `persisted=true`, `write_pending=true`
    (agent flush still queued), live counters restored from `planned_*`.
 
+## LIVE-0008 — USDT JIT allowlisted fixture
+
+JIT/GC USDT inject+attach happy path under session allowlist:
+
+1. Fixture: `.symbotree/fixtures/gc_heavy_app.js` (javascript; plane-checkout readable).
+2. Dry inject: `inject_usdt_markers` with
+   `{ "path": ".symbotree/fixtures/gc_heavy_app.js", "write": false }` —
+   expect `ok=true`, `marker_count≥1`, `wrote=false`.
+3. Attach: `attach_usdt_probes` with the same path (`inject=true`) —
+   expect `ok=true`, `attach_mode=usdt_marker`, `attachment_count≥1`.
+4. Non-JIT non-regress: `.symbotree/fixtures/raw_sql.c` still returns
+   `refuse_code=usdt_language_unsupported` (LIVE-0011).
+5. Missing JIT under allowlist returns structured `usdt_source_not_found`
+   (not opaque MCP `-32000` session-cache-miss).
+
+`samples/**` remains deny-for-write on the session plane (falsifier unchanged).
+
 Hard denies unchanged: no public edge allowlist widen; no `SYMBOTREE_ALLOW_TOOLS=all`.
