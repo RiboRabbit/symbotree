@@ -9,9 +9,9 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 use symbotree_daemon::fleet_kpi_gate::{
-    build_input_from_workspace, ci_gate_report, evaluate_fleet_gate, pack_context_off_autonomy_edge,
-    FleetGateInput, FLEET_KPI_TICKET, FLEET_POSTURE_NOT_ARRIVED, FLEET_POSTURE_SINGLE_HOST,
-    WI_COUNT,
+    build_input_from_workspace, ci_gate_report, evaluate_fleet_gate,
+    pack_context_off_autonomy_edge, FleetGateInput, FLEET_KPI_TICKET, FLEET_POSTURE_NOT_ARRIVED,
+    FLEET_POSTURE_SINGLE_HOST, WI_COUNT,
 };
 use symbotree_daemon::multi_host_soak::{resolve_unlock, E4_FS_STITCH_ABSENT, UNLOCK_ENV};
 use symbotree_daemon::world_commit::MATURITY_SHA256_PIN;
@@ -93,7 +93,11 @@ fn world_3608_fixture_only_refuse_and_unlock_absent_single_host() {
     assert!(input.live_envelope_present);
     assert!(!input.fixture_only);
     let gate = evaluate_fleet_gate(&input);
-    assert!(gate.gate_pass, "reasons={:?} wi={:?}", gate.reasons, gate.wi);
+    assert!(
+        gate.gate_pass,
+        "reasons={:?} wi={:?}",
+        gate.reasons, gate.wi
+    );
     assert_eq!(gate.fleet_posture, FLEET_POSTURE_SINGLE_HOST);
     assert!(!gate.multi_host_claimed);
     assert_eq!(gate.e4_fs_stitch, E4_FS_STITCH_ABSENT);

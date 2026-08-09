@@ -28,9 +28,7 @@
 //! unbounded history.
 
 use crate::allowlist::{ToolAllowlist, AUTONOMY_EDGE_TOOLS};
-use crate::multi_host_soak::{
-    resolve_unlock, UnlockStatus, E4_FS_STITCH_ABSENT, UNLOCK_ID,
-};
+use crate::multi_host_soak::{resolve_unlock, UnlockStatus, E4_FS_STITCH_ABSENT, UNLOCK_ID};
 use crate::world_commit::MATURITY_SHA256_PIN;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -253,6 +251,7 @@ fn complexity_json() -> Value {
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn wi(
     id: &str,
     name: &str,
@@ -413,8 +412,8 @@ pub fn evaluate_fleet_gate(input: &FleetGateInput) -> FleetGateResult {
     );
 
     // W5 — multi-agent isolation
-    let w5_pass =
-        (input.w5_lease_violation_refuse_rate - 1.0).abs() < 1e-9 && input.w5_cross_tenant_leakage == 0;
+    let w5_pass = (input.w5_lease_violation_refuse_rate - 1.0).abs() < 1e-9
+        && input.w5_cross_tenant_leakage == 0;
     if !w5_pass {
         reasons.push("w5_lease_isolation_failed".into());
     }
@@ -538,7 +537,11 @@ pub fn evaluate_fleet_gate(input: &FleetGateInput) -> FleetGateResult {
 
     let required_pass = wi_list.iter().filter(|w| w.in_gate).all(|w| w.pass);
     // When unlock present, also require multi-host slice if in_gate.
-    let multi_ok = if w7_multi.in_gate { w7_multi.pass } else { true };
+    let multi_ok = if w7_multi.in_gate {
+        w7_multi.pass
+    } else {
+        true
+    };
     if w7_multi.in_gate {
         wi_list.push(w7_multi.clone());
     } else {
@@ -648,7 +651,7 @@ pub fn evaluate_fleet_gate(input: &FleetGateInput) -> FleetGateResult {
 /// Pack_context must remain off the public autonomy-edge allowlist (W8).
 pub fn pack_context_off_autonomy_edge() -> bool {
     !ToolAllowlist::autonomy_edge().allows("pack_context")
-        && !AUTONOMY_EDGE_TOOLS.iter().any(|t| *t == "pack_context")
+        && !AUTONOMY_EDGE_TOOLS.contains(&"pack_context")
 }
 
 /// Resolve unlock via WORLD-3607 helper (O(1)).
@@ -718,7 +721,9 @@ pub fn build_input_from_workspace(
 
 fn evidence_status_pass(root: &Path, ticket: &str) -> bool {
     let rel = match ticket {
-        "WORLD-3602" => "docs/project-files/14-world/WORLD-3602-world-commit-artifact-evidence.json",
+        "WORLD-3602" => {
+            "docs/project-files/14-world/WORLD-3602-world-commit-artifact-evidence.json"
+        }
         "WORLD-3603" => "docs/project-files/14-world/WORLD-3603-repo-world-sync-evidence.json",
         "WORLD-3604" => "docs/project-files/14-world/WORLD-3604-world-repo-sync-evidence.json",
         "WORLD-3605" => "docs/project-files/14-world/WORLD-3605-agent-leases-evidence.json",
@@ -783,10 +788,7 @@ fn apply_live_envelope(input: &mut FleetGateInput, env: &Value) {
     if let Some(v) = env.get("main_untouched").and_then(|b| b.as_bool()) {
         input.w4_main_untouched = v;
     }
-    if let Some(v) = env
-        .get("false_promote_to_main")
-        .and_then(|n| n.as_u64())
-    {
+    if let Some(v) = env.get("false_promote_to_main").and_then(|n| n.as_u64()) {
         input.w4_false_promote_to_main = v;
     }
     if let Some(v) = env.get("promote_ready").and_then(|b| b.as_bool()) {
@@ -822,7 +824,11 @@ fn apply_live_envelope(input: &mut FleetGateInput, env: &Value) {
                 input.w7_cal_gate_passed = v;
             }
         }
-        if plasticity.get("plasticity_enabled").and_then(|b| b.as_bool()) == Some(false) {
+        if plasticity
+            .get("plasticity_enabled")
+            .and_then(|b| b.as_bool())
+            == Some(false)
+        {
             input.w7_plasticity_fail_closed = true;
         }
         if let Some(v) = plasticity

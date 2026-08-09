@@ -87,11 +87,17 @@ fn main() {
         } => {
             if synthetic_single_host {
                 let r = evaluate_fleet_gate(&FleetGateInput::fixture_single_host_live_proven());
-                return println!("{}", serde_json::to_string_pretty(&gate_result_to_json(&r)).unwrap());
+                return println!(
+                    "{}",
+                    serde_json::to_string_pretty(&gate_result_to_json(&r)).unwrap()
+                );
             }
             if fixture_only {
                 let r = evaluate_fleet_gate(&FleetGateInput::empty_fixture_only());
-                return println!("{}", serde_json::to_string_pretty(&gate_result_to_json(&r)).unwrap());
+                return println!(
+                    "{}",
+                    serde_json::to_string_pretty(&gate_result_to_json(&r)).unwrap()
+                );
             }
             let live = live_envelope_json.as_ref().map(|p| {
                 let raw = fs::read_to_string(p).expect("read live envelope");
