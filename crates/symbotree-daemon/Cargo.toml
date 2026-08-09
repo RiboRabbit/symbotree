@@ -39,6 +39,11 @@ path = "src/bin/world_to_repo_after_merge.rs"
 name = "symbotree-agent-lease"
 path = "src/bin/agent_lease.rs"
 
+# WORLD-3606 coordinated task-split orchestrator / K-agent eval (library/CI; not an MCP tool).
+[[bin]]
+name = "symbotree-task-orchestrator"
+path = "src/bin/task_orchestrator.rs"
+
 [dependencies]
 anyhow = { workspace = true }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "macros"] }

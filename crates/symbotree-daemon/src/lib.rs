@@ -52,6 +52,7 @@
 
 pub mod agent_leases;
 pub mod agent_tool_paths;
+pub mod task_orchestrator;
 pub mod allowlist;
 pub mod auth;
 pub mod delivery;

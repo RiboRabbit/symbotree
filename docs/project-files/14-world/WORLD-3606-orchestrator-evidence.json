@@ -1,0 +1,130 @@
+{
+  "ticket": "WORLD-3606",
+  "epic": "WORLD-3600",
+  "phase": 46,
+  "status": "phase0_live_baseline_captured",
+  "measured_at": "2026-08-09T11:20:00Z",
+  "git_sha_workspace": "e1c9f6f2a61fc5e4f0f3bcc0ce3af1f3f7434dfc",
+  "branch": "cursor/world-3606-orchestrator-1cd4",
+  "world_id_phase0": "world-3606-phase0",
+  "session_id_phase0": "world-3606-phase0",
+  "plane": "symbotree-private-plane",
+  "phase0_live_baseline": {
+    "notes": "Reconfirm 3508–3525 under default pins; WorldCommit write + tip match on plane; 3605 empty_lease_set lease_refuse; land→roam→evolve honest; W4 promote-status; maturity pin unchanged. Plane tip may lag workspace (docs PR #226).",
+    "maturity_pin": {
+      "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+      "workspace_sha256_observed": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+      "unchanged": true
+    },
+    "envelope_reconfirm_3508_3525": {
+      "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "cal_gate_passed": true,
+      "e_infinity_ticket": "COGARCH-3514",
+      "claim_bound": "working_set_coverage_under_B_not_omniscience",
+      "sticky_ticket": "COGARCH-3513",
+      "sticky_e4_fs_stitch": "absent_single_host_poc",
+      "sticky_cross_tenant_leakage": 0,
+      "plasticity_enabled": false,
+      "plasticity_reason": "plasticity_disabled",
+      "durable_written": false,
+      "promote_ready": false,
+      "sync_mode": "inactive",
+      "sync_transport": "none",
+      "crdt_applied": false,
+      "retrain_ticket": "COGARCH-3522",
+      "maturity_fs_mutated": false,
+      "mcp_tools_new": 0,
+      "fs_identity": "session",
+      "fs_identity_detection": "workspace_session",
+      "pass": true
+    },
+    "promote_status_baseline": {
+      "status_present": false,
+      "main_untouched": true,
+      "false_promote_to_main": 0,
+      "world_to_repo_applied": false,
+      "note": "promote-status.json absent on plane; W4 defaults honest"
+    },
+    "path": [
+      {
+        "step": 1,
+        "mode": "land",
+        "H(S)": "f136f8602f99bac4efe837a46ccdafafe7bcfb9b53939ab767832581d7566087",
+        "LAND_tokens": 1104,
+        "clamped": false,
+        "context_loss": false,
+        "schema_emitted": true,
+        "continents": 12,
+        "world_commit_written": true,
+        "tip_git_sha": "c5696bf94a951a08905e58cf0efb4c0e1635351c",
+        "world_commit_git_sha": "c5696bf94a951a08905e58cf0efb4c0e1635351c",
+        "plane_note": "private-plane checkout tip is 3605 merge; workspace tip includes docs PR #226 (e1c9f6f)"
+      },
+      {
+        "step": 2,
+        "mode": "roam",
+        "focus": ["crates/symbotree-daemon/src/agent_leases.rs"],
+        "H(S)": "19a2c7fe14e5029b8da4f2d7a6df6489a39f90d0d9425406c205bd61ec5b1237",
+        "horizon_tokens": 482,
+        "clamped": false,
+        "context_loss": false,
+        "schema_emitted": false,
+        "agent_leases_symbols_hit": ["LeaseRefuseReason", "AdmitDecision", "LeaseIndex", "acquire_lease"]
+      },
+      {
+        "step": 3,
+        "mode": "evolve",
+        "prior_H(S)": "19a2c7fe14e5029b8da4f2d7a6df6489a39f90d0d9425406c205bd61ec5b1237",
+        "H(S)": "19a2c7fe14e5029b8da4f2d7a6df6489a39f90d0d9425406c205bd61ec5b1237",
+        "never_reland": true,
+        "patch_over_B": 0.0,
+        "clamped": false,
+        "context_loss": false,
+        "world_commit_written": true
+      }
+    ],
+    "w5_live_lease_refuse": {
+      "execute_ast_surgery_apply": {
+        "world_id": "world-3606-phase0",
+        "agent_id": "agent-a",
+        "mode": "lease_refuse",
+        "refuse_reason": "empty_lease_set",
+        "lease_violation_refuse_rate": 1.0,
+        "cross_tenant_leakage": 0,
+        "mcp_tools_new": 0,
+        "applied": 0,
+        "pass": true
+      },
+      "run_closed_loop_apply": {
+        "world_id": "world-3606-phase0",
+        "agent_id": "agent-a",
+        "mode": "lease_refuse",
+        "refuse_reason": "empty_lease_set",
+        "lease_violation_refuse_rate": 1.0,
+        "cross_tenant_leakage": 0,
+        "pass": true
+      }
+    },
+    "w6_objective_restated": {
+      "latex": "K\\in\\{2,4\\}:\\ wall\\_clock\\le solo/(0.6K)\\ \\land\\ mean\\ J_{leased}\\ not\\ worse\\ than\\ solo\\ on\\ own\\ lease\\ \\land\\ mean\\ J\\ vs\\ naive\\ land-everything\\ reduced\\ by\\ \\ge 20\\%",
+      "complexity_target": {
+        "assignment": "O(C log C)",
+        "lease_acquire": "O(1) expected (WORLD-3605)",
+        "full_repo_pack": "refused (never Theta(N))"
+      },
+      "j_weights": {"alpha": 1, "beta": 50, "gamma": 200},
+      "w5_non_regress": {
+        "lease_violation_refuse_rate": 1,
+        "cross_tenant_leakage": 0
+      }
+    },
+    "gate": "phase0_pass_implementation_may_proceed"
+  },
+  "implementation": {
+    "status": "in_progress",
+    "ship_shape": "library + thin bin/CI helper + reuse existing MCP tools",
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0
+  }
+}
