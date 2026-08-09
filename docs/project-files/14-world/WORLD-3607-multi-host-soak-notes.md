@@ -1,6 +1,6 @@
 # WORLD-3607 | Multi-host WorldCommit soak — implementation notes
 
-**Status:** `unlock_absent_honesty_shipped` (absorbs COGARCH-3523; live multi-host **not** claimed)  
+**Status:** `unlock_absent_honesty_shipped_live_proven_post_redeploy` (absorbs COGARCH-3523; live multi-host **not** claimed)  
 **Evidence:** [`WORLD-3607-multi-host-soak-evidence.json`](./WORLD-3607-multi-host-soak-evidence.json)  
 **Does not re-litigate:** WORLD-3601..3606
 
@@ -23,7 +23,7 @@ human_unlock_3523_multi_host_soak (env or .symbotree artifact) MUST be present
          e4_fs_stitch stays absent_single_host_poc
 ```
 
-Live Phase 0: unlock **absent** → honesty path only. Fixture/unit paths may set
+Live Phase 0 + post-redeploy: unlock **absent** → honesty path only. Fixture/unit paths may set
 `SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK=granted` under `ENV_LOCK` to prove
 bit-identity / LWW / peer-absent / cross-tenant refuse — **not** a live claim.
 
@@ -49,3 +49,10 @@ when unlock granted.
 2. LWW can hide divergence if operators only watch `e4_fs_stitch`.
 3. `shared_fs` can look identical while FS identity lies — require stated transport.
 4. Marking 3607 `implemented` without unlock+two-host would be a false claim.
+
+## Post-deploy live reconfirm (2026-08-09)
+
+Private-plane tip `b23fa35…` (merge of PR #229). `multi_host_soak.rs` roam-hit;
+`resolve_unlock` query ok; empty-lease apply → `mode=lease_refuse` /
+`empty_lease_set`; Cal on \(H'\); maturity sha256 `5e29a6ec…` unchanged;
+`mcp_tools_new=0`; sticky still `e4_fs_stitch=absent_single_host_poc`; unlock absent.

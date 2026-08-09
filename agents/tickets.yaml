@@ -6044,7 +6044,7 @@ phases:
         title: Multi-host WorldCommit soak (absorbs COGARCH-3523)
         epic: WORLD-3600
         priority: 186
-        status: unlock_absent_honesty_shipped
+        status: unlock_absent_honesty_shipped_live_proven_post_redeploy
         paths:
           [
             docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
@@ -6062,7 +6062,9 @@ phases:
           absent_single_host_poc). Library+bin prove unlock-present soak under
           test env (bit-identical / LWW / peer-absent / cross-tenant refuse).
           Do not claim live multi-host. Maturity sha256 5e29a6ec… untouched.
-          mcp_tools_new=0. Handoff: WORLD-3608 single-host proven. Maps COGARCH-3523.
+          mcp_tools_new=0. Post-redeploy tip b23fa35… (PR #229): resolve_unlock
+          roam-hit; empty_lease_set lease_refuse. Handoff: WORLD-3608 single-host
+          proven. Maps COGARCH-3523.
         depends_on: [WORLD-3605, WORLD-3606]
 
       - id: WORLD-3608
