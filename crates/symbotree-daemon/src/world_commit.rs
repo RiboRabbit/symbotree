@@ -469,9 +469,8 @@ pub fn compute_tip_lag_with(
         )
     };
 
-    let present = !plane_tip.is_empty()
-        && !compare_tip.is_empty()
-        && plane_tip != compare_tip.as_str();
+    let present =
+        !plane_tip.is_empty() && !compare_tip.is_empty() && plane_tip != compare_tip.as_str();
 
     let classify_root = opts
         .agent_workspace
@@ -1273,7 +1272,10 @@ mod tests {
         let dir = tempdir().unwrap();
         let tip = init_git_repo(dir.path());
         // Point origin/main at HEAD so compare resolves equal (no agent workspace).
-        git_ok(dir.path(), &["update-ref", "refs/remotes/origin/main", &tip]);
+        git_ok(
+            dir.path(),
+            &["update-ref", "refs/remotes/origin/main", &tip],
+        );
         let opts = TipLagOpts {
             agent_workspace: None,
             compare_ref: TIP_LAG_DEFAULT_COMPARE_REF.into(),
@@ -1368,7 +1370,10 @@ mod tests {
         git_ok(dir.path(), &["add", "extra.txt"]);
         git_ok(dir.path(), &["commit", "-m", "second"]);
         let tip1 = git_tip_sha(dir.path()).expect("tip1");
-        git_ok(dir.path(), &["update-ref", "refs/remotes/origin/main", &tip1]);
+        git_ok(
+            dir.path(),
+            &["update-ref", "refs/remotes/origin/main", &tip1],
+        );
         git_ok(dir.path(), &["reset", "--hard", &tip0]);
         let head = git_tip_sha(dir.path()).expect("head");
         assert_eq!(head, tip0);
@@ -1387,7 +1392,10 @@ mod tests {
     fn attach_tip_lag_does_not_claim_sync_or_mutate_maturity_pin() {
         let dir = tempdir().unwrap();
         let tip = init_git_repo(dir.path());
-        git_ok(dir.path(), &["update-ref", "refs/remotes/origin/main", &tip]);
+        git_ok(
+            dir.path(),
+            &["update-ref", "refs/remotes/origin/main", &tip],
+        );
         let mut payload = json!({"ok": true, "plasticity": {"sync_applied": false}});
         let opts = TipLagOpts {
             agent_workspace: None,
