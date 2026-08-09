@@ -1,19 +1,17 @@
 # LIVE-0012 — Path-only `query_ast_node` named-decl index re-rank
 
-**Status:** `unit_proven` (tip lag — **not** `live_proven_post_redeploy`)  
+**Status:** `live_proven_post_redeploy`  
 **Deps:** CTXPACK-1903 \(L=100\); COGARCH-3525 `selector_absent`; LIVE-0005 path_policy  
-**Ship PR:** #240 · branch `cursor/live-0012-path-only-rerank-464b`  
+**Ship PR:** #240 · merged as `474181a…`  
 **Non-goals:** no LIVE-0010 / LIVE-0007/0008; no new MCP tool/mode; no multi-host unlock invent; no L5; no maturity retrain; no autonomy-edge widen; do not clear `selector_absent`; do not raise \(L\).
 
-## Tip lag (honest)
+## Tip match (post-redeploy)
 
 | Surface | SHA |
 |---------|-----|
-| Workspace / PR branch | `65354aa…` (LIVE-0012) |
-| `main` at branch base | `910f883…` (docs PR #239 after LIVE-0011) |
-| Plane `tip_git_sha` | `7798854…` (Merge PR #238 LIVE-0011) |
+| `main` / plane `tip_git_sha` | `474181a…` (Merge PR #240) |
 
-Live path-only on `platform.rs` still comment-dominated (no `index_rank` field). Unit proves density; live prove waits for redeploy.
+Live path-only on `platform.rs`: **`named_decl_in_page=100`**, **`named_decl_density=1.0`**, **`comment_in_page=0`**, with `index_rank=named_decl_priority` and `selector_absent=true`.
 
 ## Rank policy
 
@@ -37,11 +35,11 @@ Emit top \(L=100\). Honesty stamps (never a locate):
 | Surface | named / L | density | comments in page |
 |---------|-----------|---------|------------------|
 | Phase 0 live baseline | ≈0 / 100 | ≈0 | ~99 (comment-dominated) |
-| Unit (post-ship) | **100 / 100** | **1.0** | **0** |
-| File totals (unit) | named_in_file=153, comment_in_file=2094 | — | — |
-| Live plane (tip lag) | still comment-dominated | — | no `index_rank` |
+| Unit | **100 / 100** | **1.0** | **0** |
+| Live post-redeploy | **100 / 100** | **1.0** | **0** |
+| File totals | named_in_file=153, comment_in_file=2094 | — | — |
 
-Target \(\mathrm{density}\ge 0.8\) **met in unit**.
+Target \(\mathrm{density}\ge 0.8\) **met unit + live**.
 
 ## Complexity
 
@@ -52,30 +50,29 @@ T_{\mathrm{path\_only}}=O(N)\ \mathrm{scan}+O(L)\ \mathrm{emit},\quad L=100\ \ma
 
 Named / hash / node_id selectors bypass this path (zero asymptotic tax).
 
-## What is given up
+## Post-redeploy non-regress
 
-Path-only remains suboptimal vs R3 name→edit. Comment spans may fall off the first page (still findable via name/hash/node_id).
-
-## CI / regression
-
-- `cargo fmt --check`; `LOAD=0 cargo clippy --workspace --all-targets -- -D warnings`; `LOAD=0 cargo test --workspace` green
-- LIVE-0005 blank/miss/path-only/edit hold
-- LIVE-0011 five structured refuses hold
-- LIVE-0004 allowlist + live sample hold
-- allowlist: still 8 edge tools; `pack_context` off edge; `mcp_tools_new=0`
-- Pins: `LOAD=0`, `PLASTICITY=0`; no `PROMOTE_AUTHORIZE` / `SYNC_*` / `HUMAN_UNLOCK_3523`; maturity `5e29a6ec…` frozen
+| Check | Result |
+|-------|--------|
+| LIVE-0005 blank | `ok=false` `refuse_code=query_name_blank` |
+| LIVE-0005 path-only hello | `selector_absent=true` + `index_rank` stamped; `function_definition` first |
+| LIVE-0011 roam no-focus | `refuse_code=roam_focus_absent` structured |
+| LIVE-0004 land budget floor | `ok=false` structured (clamped preview) |
+| `mcp_tools_new` | 0 |
+| maturity `5e29a6ec…` | unchanged |
+| `e4_fs_stitch` | `absent_single_host_poc` |
+| `promote_ready` | false |
 
 ## Residual (out of scope)
 
 - LIVE-0010 rust surgery codegen
 - LIVE-0007/0008 env/fixture enablement
 - Multi-host unlock / L5 / `promote_ready`
-- `live_proven_post_redeploy` until plane tip matches ship
 
 ## Stress-test
 
 1. Agents that ignore `selector_absent` and treat the dump as locate still thrash — re-rank only reduces comment poison; R3 name→edit remains required.
 2. Tiny files (\(N\le L\)): full page returned; rank still applies; density may be \(<0.8\) if the file has few decls — honesty fields still stamp.
 3. Comment-only files: page may still be comment-dominated; `kinds_filter` documents the policy; falsifier requires ≥90% comments **without** that honesty.
-4. Simpler approach (hard-filter drop comments): would hide comment spans entirely and look more like a locate filter — rejected; we re-rank with `hard_filter=false`.
-5. Raising \(L\) to “fix” density would amplify waste — rejected.
+4. Hard-filter drop comments rejected (`hard_filter=false`).
+5. Raising \(L\) rejected.

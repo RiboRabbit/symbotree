@@ -1,10 +1,10 @@
 {
   "ticket": "LIVE-0012",
   "epic": "WORLD-3600",
-  "phase": "unit_proven_tip_lag",
-  "status": "unit_proven",
-  "live_proven_post_redeploy": false,
-  "claim": "Path-only query_ast_node(path) re-ranks named declaration kinds ahead of comment preamble within fixed L=100, while keeping selector_absent=true and path_policy=suboptimal_index_dump. Unit density on platform.rs = 100/100. Live plane tip still at 7798854 (pre-LIVE-0012); do not claim live_proven_post_redeploy until redeploy matches ship SHA.",
+  "phase": "live_proven_post_redeploy",
+  "status": "live_proven_post_redeploy",
+  "live_proven_post_redeploy": true,
+  "claim": "Path-only query_ast_node(path) re-ranks named declaration kinds ahead of comment preamble within fixed L=100, while keeping selector_absent=true and path_policy=suboptimal_index_dump. Unit density on platform.rs = 100/100. Live private-plane tip 474181a (merge PR #240) matches main; live named_decl_in_page=100/100 density=1.0 comment_in_page=0 with index_rank=named_decl_priority.",
   "mathematical_claim": {
     "T_path_only": "O(N) scan + O(L) emit; L=100 fixed",
     "space": "O(N) three-bucket partition (equiv. O(L) heap)",
@@ -13,19 +13,19 @@
     "ok_true_named_lookup_tax": "zero asymptotic (hash/node_id/name selectors unchanged)",
     "proof_sketch": "One linear pass over cached (node_id, kind, hash) rows into priority classes named_decl \u227b other \u227b comment (stable within class); emit top L. Named lookup / edit selectors bypass this path."
   },
-  "measured_at": "2026-08-09T17:17:23Z",
+  "measured_at": "2026-08-09T17:32:22Z",
   "pr_ship": "https://github.com/RiboRabbit/symbotree/pull/240",
   "branch": "cursor/live-0012-path-only-rerank-464b",
   "git_sha_workspace": "42f2eca027d048f6eb9461da6b3642742aa0f5b1",
   "git_sha_impl": "65354aa1a83334ad9ec4b6242fa0b270623a43fe",
   "git_sha_evidence_docs": "1cd86ca6be02fbf0752589f65c495fb5f20dfb94",
   "git_sha_main_at_branch_base": "910f8839bc4ac5c6f9c9d14e04b53067012de15d",
-  "git_sha_plane_tip_observed": "77988544df9119edb7478ffd4be9c498896774d5",
+  "git_sha_plane_tip_observed": "474181aa9a1015360ee7b17619fb986a42d96028",
   "tip_lag": {
-    "plane_behind_workspace": true,
-    "lag_kind": "plane_pre_live_0012",
-    "plane_has_live_0012": false,
-    "call": "Plane tip_git_sha=7798854 (Merge PR #238 LIVE-0011). Workspace/branch carries LIVE-0012 (PR #240). Live path-only on platform.rs still comment-dominated (no index_rank field). Stamp unit_proven only; refuse live_proven_post_redeploy until plane redeploy matches ship tip."
+    "plane_behind_workspace": false,
+    "lag_kind": "none",
+    "plane_has_live_0012": true,
+    "call": "Plane tip_git_sha=474181a equals origin/main (Merge PR #240 LIVE-0012). Live path-only returns named_decl_density=1.0 with selector_absent honesty intact. Tip lag closed."
   },
   "assumptions": {
     "pins": "LOAD=0 for CI; PLASTICITY=0 / plasticity_enabled=false on land; no PROMOTE_AUTHORIZE; no SYNC_PEER/SYNC_RPC; FS_IDENTITY=session/workspace_session; no HUMAN_UNLOCK_3523; no MATURITY_RETRAIN; no DURABLE_WRITE promote; no PLASTIC_CRDT.",
@@ -179,7 +179,9 @@
       "main_untouched": true,
       "promote_ready_claim": false,
       "status_present": false
-    }
+    },
+    "superseded_by": "phase3_live_post_redeploy",
+    "note": "Pre-redeploy tip-lag snapshot retained for audit trail."
   },
   "acceptance": [
     {
@@ -237,19 +239,17 @@
     {
       "id": "live_density",
       "target": "\u226580/100 when tip matches",
-      "result": "deferred \u2014 tip lag",
-      "method": "live MCP",
-      "pass": "deferred_tip_lag"
+      "result": "100/100 density=1.0",
+      "method": "live MCP post-redeploy",
+      "pass": true
     }
   ],
   "residuals": [
     "LIVE-0010 rust codegen / language_unsupported_codegen",
     "LIVE-0007/0008 USDT/bpftime fixture/binary enablement",
-    "multi-host unlock / L5 / promote_ready",
-    "live_proven_post_redeploy for LIVE-0012 (await plane tip match)"
+    "multi-host unlock / L5 / promote_ready"
   ],
   "explicit_non_claims": [
-    "not live_proven_post_redeploy",
     "not multi-host",
     "not L5 / promote_ready",
     "not new MCP tool / pack_context mode",
@@ -257,5 +257,62 @@
     "L not raised",
     "maturity not mutated"
   ],
-  "falsifier": "After ship (+ redeploy if plane lags), path-only on platform.rs still returns \u226590% comment kinds in the first page without kinds_filter honesty documenting a deliberate filter \u2014 OR selector_absent cleared \u2014 OR LIVE-0011 five codes regress to opaque -32000."
+  "falsifier": "After ship (+ redeploy if plane lags), path-only on platform.rs still returns \u226590% comment kinds in the first page without kinds_filter honesty documenting a deliberate filter \u2014 OR selector_absent cleared \u2014 OR LIVE-0011 five codes regress to opaque -32000.",
+  "pr_postdeploy_docs": null,
+  "branch_postdeploy": "cursor/live-0012-postdeploy-evidence-464b",
+  "git_sha_main": "474181aa9a1015360ee7b17619fb986a42d96028",
+  "phase3_live_post_redeploy": {
+    "path_only_platform_rs": {
+      "named_decl_in_page": 100,
+      "named_decl_density": 1.0,
+      "comment_in_page": 0,
+      "named_decl_in_file": 153,
+      "comment_in_file": 2094,
+      "returned_node_count": 100,
+      "index_rank": "named_decl_priority",
+      "path_only_ticket": "LIVE-0012",
+      "kinds_filter_hard_filter": false,
+      "selector_absent": true,
+      "path_policy": "suboptimal_index_dump",
+      "toolstd_ticket": "COGARCH-3525",
+      "first_kinds_sample": [
+        "enum_item",
+        "impl_item",
+        "function_item",
+        "struct_item"
+      ]
+    },
+    "LIVE_0005_blank": {
+      "ok": false,
+      "refuse_code": "query_name_blank"
+    },
+    "LIVE_0005_path_only_hello": {
+      "ok": true,
+      "selector_absent": true,
+      "path_policy": "suboptimal_index_dump",
+      "index_rank": "named_decl_priority",
+      "named_decl_in_page": 1,
+      "returned_node_count": 53
+    },
+    "LIVE_0011_sample": {
+      "refuse_code": "roam_focus_absent",
+      "ok": false,
+      "world_commit_written": false
+    },
+    "LIVE_0004_sample": {
+      "note": "land budget_tokens=100 \u2192 ok=false structured refuse (clamped preview; land_budget_floor shape)",
+      "ok": false
+    },
+    "land": {
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "maturity_fs_mutated": false,
+      "e4_fs_stitch": "absent_single_host_poc",
+      "tip_git_sha": "474181aa9a1015360ee7b17619fb986a42d96028"
+    },
+    "list_promote_status": {
+      "main_untouched": true,
+      "status_present": false
+    }
+  }
 }
