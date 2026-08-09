@@ -1,0 +1,228 @@
+{
+  "ticket": "LIVE-0011",
+  "epic": "WORLD-3600",
+  "phase": "ship_unit_proven_tip_lag",
+  "status": "unit_proven",
+  "live_proven_post_redeploy": false,
+  "claim": "Five named residual agent-error paths that previously returned opaque MCP -32000 now construct O(1) structured refuses (ok=false ∧ refuse_code ∧ recovery_hint.next_call ∧ world_commit_written=false). Unit + dispatch integration green. Live private-plane tip still bc9c106 (pre-LIVE-0011); do not claim live_proven_post_redeploy until redeploy matches workspace tip.",
+  "mathematical_claim": {
+    "T_refuse": "O(1)",
+    "client_error_shape": "ok=false ∧ ∃refuse_code ∧ ∃recovery_hint.next_call ∧ WorldCommit_written=0",
+    "ok_true_tax": "zero asymptotic (happy-path unchanged)",
+    "proof_sketch": "Fixed-key JSON assembly in structured_refuse::{tool_refuse,pack_refuse,*} before JSON-RPC Err promotion; same LIVE-0004 pack_refuse mechanism; never Θ(N) pack on refuse."
+  },
+  "measured_at": "2026-08-09T16:45:00Z",
+  "pr": "https://github.com/RiboRabbit/symbotree/pull/238",
+  "branch": "cursor/live-0011-structured-refuse-32000-7512",
+  "git_sha_workspace": "56c10ecbe6a2cf36bf2364bc5e88bacb1834927b",
+  "git_sha_main_base": "c69330f09490b8aca87cfa730d86e0027955c1f1",
+  "git_sha_plane_tip_observed": "bc9c1062eb18cd128f8c580d567910fbcdcbaf4b",
+  "tip_lag": {
+    "plane_behind_workspace": true,
+    "lag_kind": "code_not_redeployed",
+    "plane_has_live_0011": false,
+    "call": "Plane tip_git_sha=bc9c106 (LIVE-0005 era). Workspace branch tip includes LIVE-0011 commit 56c10ec. Phase 3 live five-repro matrix still returns opaque -32000 on plane. Stamp unit_proven only; live_proven_post_redeploy requires redeploy matching this PR tip."
+  },
+  "assumptions": {
+    "pins": "LOAD=0 for CI; PLASTICITY=0 / plasticity_enabled=false on land; no PROMOTE_AUTHORIZE; no SYNC_PEER/SYNC_RPC; FS_IDENTITY=session/workspace_session; no HUMAN_UNLOCK_3523; no MATURITY_RETRAIN; no DURABLE_WRITE promote; no PLASTIC_CRDT.",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT ⇒ multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven",
+    "scope": "LIVE-0011 refuse shape only. No LIVE-0012 path-only re-rank. No LIVE-0010 rust codegen. No LIVE-0007/0008 fixture/binary enablement beyond structured skip. No new MCP tool/mode. No autonomy-edge widen. No maturity silent mutate."
+  },
+  "maturity_pin": {
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "unchanged": true,
+    "fs_mutated_during_ticket": false,
+    "cal_gate_passed": true
+  },
+  "unlock": {
+    "id": "human_unlock_3523_multi_host_soak",
+    "live_status": "absent",
+    "multi_host_claimed": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "fleet_posture": "single_host_proven"
+  },
+  "refuse_codes": {
+    "LIVE-0004_non_regress": [
+      "land_budget_floor",
+      "roam_focus_not_file",
+      "world_id_blank"
+    ],
+    "LIVE-0011_new": [
+      {
+        "refuse_code": "surgery_target_not_found",
+        "tool": "execute_ast_surgery",
+        "ticket": "LIVE-0011",
+        "recovery_next_call_tool": "query_ast_node"
+      },
+      {
+        "refuse_code": "roam_focus_absent",
+        "tool": "pack_context",
+        "mode": "roam",
+        "ticket": "LIVE-0011",
+        "recovery_next_call_tool": "pack_context"
+      },
+      {
+        "refuse_code": "probe_binary_not_found",
+        "tool": "attach_bpftime_probes",
+        "ticket": "LIVE-0011",
+        "recovery_next_call_tool": "attach_bpftime_probes"
+      },
+      {
+        "refuse_code": "usdt_language_unsupported",
+        "tools": ["attach_usdt_probes", "inject_usdt_markers"],
+        "ticket": "LIVE-0011",
+        "recovery_next_call_tool": "same_tool_with_jit_path"
+      }
+    ]
+  },
+  "phase0_live_baseline": {
+    "opaque_32000_rate_on_named_client_errors": "5/5",
+    "repros": [
+      {
+        "id": 1,
+        "call": "execute_ast_surgery path=samples/heal-queue/known_bug.rs target_name=does_not_exist dry_run=true",
+        "observed": "MCP -32000: no AST subtree named `does_not_exist`…",
+        "structured": false
+      },
+      {
+        "id": 2,
+        "call": "pack_context mode=roam world_id set, no focus/path/paths (after land)",
+        "observed": "MCP -32000: pack_context roam mode requires `focus`, `path`, or non-empty `paths`",
+        "note": "Without prior land, plane returns prior-land -32000 first; after land, focus-absent message matches audit.",
+        "structured": false
+      },
+      {
+        "id": 3,
+        "call": "attach_bpftime_probes binary=/tmp/nonexistent-bin path=samples/heal-queue/known_bug.rs",
+        "observed": "MCP -32000: binary not found: /tmp/nonexistent-bin",
+        "structured": false
+      },
+      {
+        "id": 4,
+        "call": "attach_usdt_probes path=samples/heal-queue/known_bug.rs",
+        "observed": "MCP -32000: requires JIT language (java/javascript); got rust",
+        "structured": false
+      },
+      {
+        "id": 5,
+        "call": "inject_usdt_markers path=.symbotree/fixtures/raw_sql.c",
+        "observed": "MCP -32000: requires JIT language (java/javascript); got cpp",
+        "structured": false
+      }
+    ],
+    "live_0004_non_regress": {
+      "land_budget_floor": "structured (budget=100 returned clamped preview with claim_bound structured_refuse)",
+      "roam_focus_not_file": "structured refuse_code=roam_focus_not_file",
+      "world_id_blank": "structured refuse_code=world_id_blank"
+    },
+    "live_0005_non_regress": {
+      "blank_name": "ok=false refuse_code=query_name_blank",
+      "named_miss": "ok=true not_found=true match_count=0",
+      "path_only": "ok=true selector_absent=true path_policy=suboptimal_index_dump"
+    },
+    "surgery_happy_path": {
+      "path": "samples/intent/raw_sql.c",
+      "target": "RawSQLExecution",
+      "ok": true,
+      "planned": 1,
+      "applied": 0,
+      "persisted": false
+    },
+    "land_honesty": {
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "e4_fs_stitch": "absent_single_host_poc",
+      "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+    }
+  },
+  "phase3_live_reconfirm": {
+    "surgery_miss_still_32000": true,
+    "roam_absent_still_32000_or_prior_land": true,
+    "plane_tip": "bc9c1062eb18cd128f8c580d567910fbcdcbaf4b",
+    "mcp_tools_new": 0,
+    "promote_ready": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "verdict": "tip_lag_prevents_live_proven_post_redeploy"
+  },
+  "unit_integration": {
+    "cargo_fmt_check": "pass",
+    "clippy_workspace_all_targets_D_warnings": "pass (LOAD=0)",
+    "cargo_test_workspace": "pass (LOAD=0); symbotree-daemon lib 291 passed",
+    "live_0011_tests": [
+      "structured_refuse::* field/shape",
+      "live_0011_surgery_target_not_found_structured_refuse",
+      "live_0011_surgery_happy_path_dry_run_holds",
+      "live_0011_probe_binary_not_found_structured_refuse",
+      "live_0011_usdt_language_unsupported_structured_refuse",
+      "live_0011_roam_focus_absent_structured_refuse",
+      "live_0011_dispatch_tool_five_named_client_errors_structured",
+      "live_0011_keeps_pack_context_off_autonomy_edge"
+    ],
+    "opaque_32000_rate_on_named_client_errors_unit": "0/5"
+  },
+  "acceptance": [
+    {
+      "metric": "opaque_32000_rate_on_named_client_errors",
+      "target": "0/5 structured",
+      "unit": "pass",
+      "live": "fail_until_redeploy (still 5/5 -32000 on plane tip)"
+    },
+    {
+      "metric": "LIVE-0004_three_code_non_regress",
+      "target": "still structured",
+      "unit": "pass",
+      "live": "pass (phase0 reconfirm)"
+    },
+    {
+      "metric": "LIVE-0005_shapes",
+      "target": "hold",
+      "unit": "pass",
+      "live": "pass (phase0 reconfirm)"
+    },
+    {
+      "metric": "mcp_tools_new",
+      "target": 0,
+      "unit": "pass",
+      "live": "pass"
+    },
+    {
+      "metric": "maturity_sha256",
+      "target": "5e29a6ec… unchanged",
+      "unit": "pass",
+      "live": "pass"
+    },
+    {
+      "metric": "surgery_happy_path_dry_run",
+      "target": "ok=true planned≥1 applied=0 persisted=false",
+      "unit": "pass",
+      "live": "pass (phase0)"
+    }
+  ],
+  "flakiness_pins": {
+    "LOAD": "0 (CI)",
+    "PLASTICITY": "0 / disabled",
+    "ADAPTIVE_TAU": "on (default)",
+    "DURABLE_WRITE": "not set",
+    "PROMOTE_AUTHORIZE": "not set",
+    "SYNC_PEER": "not set",
+    "SYNC_RPC": "not set",
+    "FS_IDENTITY": "session/workspace_session unchanged",
+    "WORKSPACE_SESSION": "plane default",
+    "PLASTIC_CRDT": "not set",
+    "MATURITY_RETRAIN": "not set",
+    "HUMAN_UNLOCK_3523": "absent"
+  },
+  "residuals": [
+    "LIVE-0012 path-only index re-rank",
+    "LIVE-0010 rust surgery codegen template",
+    "LIVE-0007/0008 USDT/bpftime fixture/binary enablement (refuse shape shipped; attach success not claimed)",
+    "multi-host unlock / e4_fs_stitch advance",
+    "L5 / promote_ready"
+  ],
+  "falsifier": "After ship + redeploy matching this tip, any of the five named repros still returns only opaque -32000 without refuse_code ⇒ not achieved.",
+  "end_state": {
+    "achieved_iff": "5/5 named client-error repros structured (unit always; live when tip matches) ∧ LIVE-0004/0005 non-regress ∧ mcp_tools_new=0 ∧ maturity unchanged ∧ unlock honesty intact ∧ no new tool/mode ∧ edge not widened",
+    "not_achieved_if": "any of five still opaque-only -32000 after claimed ship; multi-host claimed; maturity silent mutate; LIVE-0004 three codes regress; new MCP tool added"
+  }
+}

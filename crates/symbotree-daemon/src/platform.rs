@@ -67,7 +67,8 @@ use symbotree_stream::{
 use thiserror::Error;
 
 use crate::structured_refuse::{
-    probe_binary_not_found_refuse, surgery_target_not_found_refuse, usdt_language_unsupported_refuse,
+    probe_binary_not_found_refuse, surgery_target_not_found_refuse,
+    usdt_language_unsupported_refuse,
 };
 
 #[derive(Debug, Error)]
@@ -5731,7 +5732,10 @@ mod pack_context_tests {
         assert_eq!(reply["persisted"], false);
         assert_eq!(reply["applied"], 0);
         assert_eq!(reply["world_commit_written"], false);
-        assert_eq!(reply["recovery_hint"]["next_call"]["tool"], "query_ast_node");
+        assert_eq!(
+            reply["recovery_hint"]["next_call"]["tool"],
+            "query_ast_node"
+        );
     }
 
     /// LIVE-0011: surgery happy-path dry_run non-regress (raw_sql planned≥1).
@@ -5884,11 +5888,8 @@ mod pack_context_tests {
         assert_eq!(usdt_attach["ok"], false);
         assert_eq!(usdt_attach["refuse_code"], "usdt_language_unsupported");
 
-        let usdt_inject = dispatch_tool(
-            "inject_usdt_markers",
-            json!({ "path": raw_sql_c }),
-        )
-        .expect("dispatch Ok");
+        let usdt_inject = dispatch_tool("inject_usdt_markers", json!({ "path": raw_sql_c }))
+            .expect("dispatch Ok");
         assert_eq!(usdt_inject["ok"], false);
         assert_eq!(usdt_inject["refuse_code"], "usdt_language_unsupported");
     }

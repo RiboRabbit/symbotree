@@ -383,7 +383,8 @@ mod tests {
 
     #[test]
     fn surgery_target_not_found_emits_required_fields() {
-        let v = surgery_target_not_found_refuse("samples/heal-queue/known_bug.rs", "does_not_exist");
+        let v =
+            surgery_target_not_found_refuse("samples/heal-queue/known_bug.rs", "does_not_exist");
         assert_required_fields(
             &v,
             "execute_ast_surgery",
@@ -452,7 +453,10 @@ mod tests {
             "roam_focus_not_file"
         );
         assert_eq!(PackRefuseCode::WorldIdBlank.as_str(), "world_id_blank");
-        assert_eq!(PackRefuseCode::RoamFocusAbsent.as_str(), "roam_focus_absent");
+        assert_eq!(
+            PackRefuseCode::RoamFocusAbsent.as_str(),
+            "roam_focus_absent"
+        );
         assert_eq!(
             ClientRefuseCode::SurgeryTargetNotFound.as_str(),
             "surgery_target_not_found"
