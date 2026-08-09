@@ -5,7 +5,7 @@
   "status": "implemented",
   "claim": "Repo→World tip sync (D3): load WorldCommit (or cold land if absent/corrupt); tip-match ⇒ no-op; else ≤1 evolve updates WorldCommit.git_sha=tip with honest lag/metrics; never full re-land as sync; no new MCP tool/mode; maturity pin untouched",
   "measured_at": "2026-08-09T09:28:34Z",
-  "git_sha_workspace": "616fc504a5a851e0b3ab7b0b26da60a909ec336b",
+  "git_sha_workspace": "add05c5d63bd74ae91142d4d1ce8b64df878083c",
   "branch": "cursor/world-3603-repo-world-sync-324d",
   "pr": "https://github.com/RiboRabbit/symbotree/pull/222",
   "world_id_phase0": "world-3603-phase0",
