@@ -3,6 +3,7 @@
 **Status:** `live_proven_post_redeploy`  
 **Deps:** LIVE-0004 / LIVE-0011 `structured_refuse.rs`; decoder `CodegenError::UnsupportedLanguage`  
 **Ship PR:** #242 · merged as `535f1f2…`  
+**Postdeploy docs PR:** #243  
 **Non-goals:** no rust `parameterized_query` template epic; no LIVE-0007/0008 fixture enablement; no new MCP tool/mode; no multi-host unlock invent; no L5; no maturity retrain; no autonomy-edge widen.
 
 ## Tip match (post-redeploy)

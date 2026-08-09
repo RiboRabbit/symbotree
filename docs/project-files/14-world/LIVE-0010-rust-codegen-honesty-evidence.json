@@ -20,11 +20,12 @@
   },
   "measured_at": "2026-08-09T18:03:49Z",
   "pr_ship": "https://github.com/RiboRabbit/symbotree/pull/242",
-  "pr_postdeploy_docs": null,
+  "pr_postdeploy_docs": "https://github.com/RiboRabbit/symbotree/pull/243",
   "branch_postdeploy": "cursor/live-0010-postdeploy-evidence-7172",
   "git_sha_main": "535f1f263ea08b4dfb9fe473c381472dd95c2a97",
   "git_sha_plane_tip_observed": "535f1f263ea08b4dfb9fe473c381472dd95c2a97",
   "git_sha_impl": "f9eefe5dc63ec75b9f4ea0aea68f9dc394120c72",
+  "git_sha_postdeploy_docs": "f728f4ea6f705b32dc83ca80fd1ec186b902ebdf",
   "tip_lag": {
     "plane_behind_workspace": false,
     "lag_kind": "none",
