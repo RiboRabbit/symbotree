@@ -635,6 +635,89 @@ fn live_0008_inject_usdt_allowlisted_jit_fixture_via_mcp() {
     );
 }
 
+/// LIVE-0007: allowlisted debug ELF under `.symbotree/fixtures/` attaches via MCP.
+#[test]
+fn live_0007_attach_allowlisted_debug_binary_via_mcp() {
+    let daemon = spawn_daemon();
+    let root = workspace_root();
+    let binary = root.join(".symbotree/fixtures/bpftime_attach_victim");
+    let source = root.join(".symbotree/fixtures/raw_sql.c");
+    assert!(
+        binary.is_file(),
+        "LIVE-0007 binary missing: {}",
+        binary.display()
+    );
+    assert!(
+        source.is_file(),
+        "LIVE-0007 source missing: {}",
+        source.display()
+    );
+    let magic = std::fs::read(&binary).expect("read LIVE-0007 binary");
+    assert!(
+        magic.len() >= 4 && &magic[..4] == b"\x7fELF",
+        "LIVE-0007 fixture must be ELF"
+    );
+
+    let cache_dir = TempDir::new().unwrap();
+    let cache = cache_dir.path().join("bpftime-live-0007.db");
+
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let response = rpc_call(
+        &mut stream,
+        &daemon.token,
+        82,
+        "tools/call",
+        json!({
+            "name": "attach_bpftime_probes",
+            "arguments": {
+                "binary": binary.to_str().unwrap(),
+                "path": source.to_str().unwrap(),
+                "cache": cache.to_str().unwrap(),
+            }
+        }),
+    );
+    let content = structured_content(&response);
+    assert_eq!(content["ok"], true, "response={response}");
+    assert_eq!(content["tool"], "attach_bpftime_probes");
+    assert_eq!(content["rootless"], true);
+    assert!(
+        content["attachment_count"].as_u64().unwrap_or(0) >= 1,
+        "response={response}"
+    );
+    let attachments = content["attachments"].as_array().expect("attachments");
+    assert!(!attachments.is_empty());
+    let attached_binary = attachments[0]["binary"].as_str().unwrap_or("");
+    assert!(
+        attached_binary == binary.to_str().unwrap()
+            || attached_binary.ends_with(".symbotree/fixtures/bpftime_attach_victim")
+            || attached_binary == ".symbotree/fixtures/bpftime_attach_victim",
+        "attachment binary must be allowlisted LIVE-0007 ELF, got {attached_binary}"
+    );
+
+    // Missing-binary refuse non-regress (LIVE-0011) still structured.
+    let mut stream = UnixStream::connect(&daemon.socket).unwrap();
+    let miss = rpc_call(
+        &mut stream,
+        &daemon.token,
+        83,
+        "tools/call",
+        json!({
+            "name": "attach_bpftime_probes",
+            "arguments": {
+                "binary": ".symbotree/fixtures/does_not_exist_live0007_mcp",
+                "path": source.to_str().unwrap(),
+            }
+        }),
+    );
+    let miss_content = structured_content(&miss);
+    assert_eq!(miss_content["ok"], false, "miss={miss}");
+    assert_eq!(miss_content["refuse_code"], "probe_binary_not_found");
+    assert_eq!(
+        miss_content["recovery_hint"]["next_call"]["binary"],
+        ".symbotree/fixtures/bpftime_attach_victim"
+    );
+}
+
 #[test]
 fn rejects_missing_token() {
     let daemon = spawn_daemon();
