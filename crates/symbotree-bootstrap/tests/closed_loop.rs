@@ -214,6 +214,22 @@ fn dry_run_empty_queue_is_soft_ok_without_status_claim() {
         report.stages.iter().any(|s| s.name == "queue" && s.skipped),
         "queue stage should be skipped for empty dry-run"
     );
+    assert!(
+        report.ci_discovery.ci_discovery_ok,
+        "LIVE-0009: empty dry-run still discovers CI gates"
+    );
+    assert!(!report.ci_discovery.world_to_repo_applied);
+    assert!(!report.ci_discovery.promote_ready);
+    assert_eq!(
+        report.ci_discovery.ci_discovery_claim_bound,
+        symbotree_bootstrap::CI_DISCOVERY_CLAIM_BOUND
+    );
+    for required in REQUIRED_CI_GATES {
+        assert!(
+            report.ci_discovery.ci_gates.iter().any(|g| g == required),
+            "missing ci_discovery gate {required}"
+        );
+    }
 }
 
 #[test]
@@ -240,5 +256,104 @@ fn persist_status_false_omits_status_path_even_when_demo_ok() {
     assert!(
         !status_probe.is_file(),
         "persist_status=false must not write a durable status file"
+    );
+}
+
+/// LIVE-0009: k≥3 dry-runs under LOAD=0 yield identical ci_gates + CiDisc honesty.
+#[test]
+fn live_0009_ci_discovery_deterministic_across_k_dry_runs() {
+    let root = workspace_root();
+    let mut cache = AstCache::open_in_memory().unwrap();
+    let mut gate_sets: Vec<Vec<String>> = Vec::new();
+    for i in 0..3 {
+        let tmp = tempfile::tempdir().unwrap();
+        let options = ClosedLoopOptions {
+            dry_run: true,
+            apply: false,
+            demo: false,
+            queue: Some(tmp.path().join(format!("heal-queue-{i}.json"))),
+            artifact_dir: Some(tmp.path().join("artifacts")),
+            sandbox_dir: Some(tmp.path().join("sandbox")),
+            force_regression: false,
+            overseer_hooks: false,
+            persist_status: false,
+            ..ClosedLoopOptions::default()
+        };
+        let report = run_closed_loop(&root, &mut cache, &options).expect("dry-run");
+        assert!(report.ok, "dry-run {i}: {}", report.detail);
+        assert!(report.ci_discovery.ci_discovery_ok);
+        assert_eq!(
+            report.ci_discovery.ticket,
+            symbotree_bootstrap::CI_DISCOVERY_TICKET
+        );
+        assert_eq!(
+            report.ci_discovery.ci_discovery_claim_bound,
+            symbotree_bootstrap::CI_DISCOVERY_CLAIM_BOUND
+        );
+        assert!(!report.ci_discovery.world_to_repo_applied);
+        assert!(!report.ci_discovery.promote_ready);
+        assert_eq!(report.ci_discovery.workflows_scanned, 3);
+        assert_eq!(report.ci_discovery.complexity.discover, "O(|W|)");
+        assert_eq!(report.ci_discovery.complexity.full_repo_pack, "refused");
+        assert!(!report.world_to_repo_applied);
+        assert_eq!(report.false_promote_to_main, 0);
+        gate_sets.push(report.ci_discovery.ci_gates.clone());
+    }
+    assert_eq!(gate_sets[0], gate_sets[1]);
+    assert_eq!(gate_sets[1], gate_sets[2]);
+    for required in REQUIRED_CI_GATES {
+        assert!(
+            gate_sets[0].iter().any(|g| g == required),
+            "stable gate set missing {required}: {:?}",
+            gate_sets[0]
+        );
+    }
+}
+
+/// LIVE-0009: missing workflows → ci_discovery_ok=false (no invented green / promote).
+#[test]
+fn live_0009_ci_discovery_fails_closed_without_workflows() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    // Minimal tree without .github/workflows — discovery must fail closed.
+    std::fs::create_dir_all(root.join(".symbotree")).unwrap();
+    let mut cache = AstCache::open_in_memory().unwrap();
+    let options = ClosedLoopOptions {
+        dry_run: true,
+        apply: false,
+        demo: false,
+        queue: Some(root.join("heal-queue.json")),
+        artifact_dir: Some(root.join("artifacts")),
+        sandbox_dir: Some(root.join("sandbox")),
+        force_regression: false,
+        overseer_hooks: false,
+        persist_status: false,
+        ..ClosedLoopOptions::default()
+    };
+    let report = run_closed_loop(root, &mut cache, &options).expect("blocked report");
+    assert!(!report.ok);
+    assert!(!report.ci_discovery.ci_discovery_ok);
+    assert!(report.ci_discovery.ci_gates.is_empty());
+    assert!(!report.ci_discovery.world_to_repo_applied);
+    assert!(!report.ci_discovery.promote_ready);
+    assert!(!report.world_to_repo_applied);
+    assert_eq!(report.false_promote_to_main, 0);
+    assert_eq!(
+        report.ci_discovery.ci_discovery_claim_bound,
+        symbotree_bootstrap::CI_DISCOVERY_CLAIM_BOUND
+    );
+}
+
+/// LIVE-0009: default CiDisc honesty never invents green (serde fail-closed).
+#[test]
+fn live_0009_ci_discovery_default_is_fail_closed() {
+    let d = symbotree_bootstrap::CiDiscoveryHonesty::default();
+    assert!(!d.ci_discovery_ok);
+    assert!(d.ci_gates.is_empty());
+    assert!(!d.world_to_repo_applied);
+    assert!(!d.promote_ready);
+    assert_eq!(
+        d.ci_discovery_claim_bound,
+        symbotree_bootstrap::CI_DISCOVERY_CLAIM_BOUND
     );
 }

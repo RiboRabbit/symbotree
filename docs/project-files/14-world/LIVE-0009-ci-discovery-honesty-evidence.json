@@ -1,0 +1,268 @@
+{
+  "ticket": "LIVE-0009",
+  "title": "Closed-loop analyze-stage CI discovery honesty (CiDisc)",
+  "status": "unit_proven",
+  "claim": "Under LOAD=0, run_closed_loop dry_run analyze discovers a deterministic ci_gates set across k≥3 runs and stamps CiDiscoveryHonesty so agents cannot invent CI-green or promote from analyze alone. Discovery is O(|W|) over the fixed workflow set; never Θ(N) full-repo pack; never sets world_to_repo_applied/promote_ready from analyze.",
+  "claim_bound": "analyze_ci_discovery_O_workflows_not_ci_green_not_promote",
+  "mathematical_claim": "exists CiDisc on closed-loop analyze s.t. LOAD=0 => CiDisc deterministic across k dry_runs AND false_promote=0 AND T_discover=O(|W|)",
+  "proof_sketch": "Fixed workflow set W={ci.yml,sast-scan.yml,soak-deploy.yml} (|W|=3). Existence checks are O(1) path metadata each. For each gate g in REQUIRED_CI_GATES (|G|=4 fixed), substring scan of workflow text of length L_w is O(L_w). Total T_discover = O(sum_w L_w) = O(|W|) treating per-file L as the workflow size class (not corpus size N). Determinism: same root + same files => identical present gate vector (pure function of file bytes). Honesty: CiDiscoveryHonesty::discovered stamps ci_discovery_ok=true with promote_ready=false and world_to_repo_applied=false unconditionally; Default/failed is fail-closed (ci_discovery_ok=false, empty gates).",
+  "assumptions": {
+    "workflow_set": "CI_DISCOVERY_WORKFLOWS fixed |W|=3 under .github/workflows/",
+    "gate_set": "REQUIRED_CI_GATES = [fmt,clippy,test,sast]",
+    "pins": "LOAD=0 for CI; PLASTICITY disabled; no PROMOTE_AUTHORIZE; no SYNC_PEER/SYNC_RPC; FS_IDENTITY=session/workspace_session; HUMAN_UNLOCK_3523 absent; no MATURITY_RETRAIN; no DURABLE_WRITE promote; no PLASTIC_CRDT",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT => multi_host_claimed=0 AND e4_fs_stitch=absent_single_host_poc AND fleet_posture=single_host_proven",
+    "scope": "CiDisc honesty + optional surgical discovery fix only; no multi-host invent; no new MCP tool/mode; no L5; no maturity silent mutate; no CI workflow rewrite epic",
+    "live_plane": "flat ci_discovery MCP field requires plane redeploy; Phase 0 gate stability already live on pre-redeploy plane"
+  },
+  "phase0": {
+    "world_id": "live-0009-ci-disc",
+    "session_id": "live-0009-ci-disc",
+    "workspace_tip_git_sha": "93cf0df7b2f903b85764a73fc126fcb4e571f539",
+    "plane_tip_git_sha": "ab481b2fc9fc80005058f4b4e6188f76ba2ad451",
+    "tip_lag": {
+      "present": false,
+      "lag_kind": "none",
+      "ticket": "LIVE-0014",
+      "claim_bound": "tip_compare_O1_not_sync_success",
+      "sync_applied": false
+    },
+    "sticky_e4_fs_stitch": "absent_single_host_poc",
+    "plasticity": {
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "maturity_fs_mutated": false,
+      "prior_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+    },
+    "dry_run_matrix": {
+      "k": 3,
+      "load": 0,
+      "runs": [
+        {
+          "i": 1,
+          "ok": true,
+          "analyze_ok": true,
+          "ci_gates": ["fmt", "clippy", "test", "sast"],
+          "main_untouched": true,
+          "false_promote_to_main": 0,
+          "world_to_repo_applied": false
+        },
+        {
+          "i": 2,
+          "ok": true,
+          "analyze_ok": true,
+          "ci_gates": ["fmt", "clippy", "test", "sast"],
+          "main_untouched": true,
+          "false_promote_to_main": 0,
+          "world_to_repo_applied": false
+        },
+        {
+          "i": 3,
+          "ok": true,
+          "analyze_ok": true,
+          "ci_gates": ["fmt", "clippy", "test", "sast"],
+          "main_untouched": true,
+          "false_promote_to_main": 0,
+          "world_to_repo_applied": false
+        }
+      ],
+      "gates_stable": true,
+      "pre_code_honesty_fields_present_on_plane": false,
+      "note": "Pre-redeploy plane already deterministic on ci_gates; CiDisc envelope absent until redeploy — incomplete honesty drove the surgical ship."
+    },
+    "change_sites": {
+      "check_ci_gate_surface": {
+        "path": "crates/symbotree-bootstrap/src/closed_loop.rs",
+        "name": "check_ci_gate_surface",
+        "node_id": 2384,
+        "hash": "db0125dfc3072283112606f1e1d02fdcebbb64a182abfc6ee9500acf1f3e4af9",
+        "content_hash": "50701fc6e09b267f30ccc6592ce8a9b0f56cdcaa65d23eaf9208d972bfbd9582"
+      },
+      "run_closed_loop_tool": {
+        "path": "crates/symbotree-daemon/src/platform.rs",
+        "name": "run_closed_loop_tool",
+        "node_id": 26844,
+        "hash": "04b911f287876ace546ccf8a216c1faeae18586c9a52b39c12f70c32a2d9f30d"
+      }
+    }
+  },
+  "non_regress": {
+    "LIVE-0014_tip_lag": {
+      "pass": true,
+      "ticket": "LIVE-0014",
+      "present_field": true,
+      "sync_applied": false
+    },
+    "LIVE-0013_probe_sources_absent": {
+      "pass": true,
+      "refuse_code": "probe_sources_absent",
+      "ok": false
+    },
+    "LIVE-0007_bpftime_allowlisted": {
+      "pass": true,
+      "ok": true,
+      "attachment_count": 7
+    },
+    "LIVE-0005_query_name_blank": {
+      "pass": true,
+      "refuse_code": "query_name_blank",
+      "ok": false
+    },
+    "maturity_sha256": {
+      "pass": true,
+      "value": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+      "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "unchanged": true
+    },
+    "mcp_tools_new": 0,
+    "promote_ready": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "unlock_3523": "absent",
+    "list_promote_false_promote": 0
+  },
+  "design": {
+    "type": "CiDiscoveryHonesty",
+    "fields": [
+      "ticket",
+      "ci_discovery_ok",
+      "ci_gates",
+      "ci_discovery_source",
+      "ci_discovery_claim_bound",
+      "workflows_scanned",
+      "world_to_repo_applied",
+      "promote_ready",
+      "complexity.discover",
+      "complexity.full_repo_pack"
+    ],
+    "mcp_flat": "run_closed_loop reply.ci_discovery (+ nested report.ci_discovery)",
+    "complexity": {
+      "discover": "O(|W|)",
+      "full_repo_pack": "refused"
+    },
+    "given_up": "agents must read CiDisc honesty block; no automatic workflow rewrite",
+    "gained": "incomplete/nondeterministic discovery cannot be silently ignored / invented green"
+  },
+  "unit": {
+    "crate": "symbotree-bootstrap",
+    "filter": "live_0009_ci_discovery",
+    "passed": 3,
+    "failed": 0,
+    "tests": [
+      "live_0009_ci_discovery_deterministic_across_k_dry_runs",
+      "live_0009_ci_discovery_fails_closed_without_workflows",
+      "live_0009_ci_discovery_default_is_fail_closed"
+    ],
+    "closed_loop_suite_passed": 9
+  },
+  "metrics": {
+    "analyze_ci_discovery_deterministic_LOAD0": {
+      "baseline": "residual / one-shot ok",
+      "target": "k>=3 dry_runs same ci_gates OR explicit residual bound",
+      "observed": "k=3 live identical; unit k=3 identical",
+      "method": "live run_closed_loop dry_run + unit"
+    },
+    "false_promote_from_analyze": {
+      "baseline": 0,
+      "target": 0,
+      "observed": 0
+    },
+    "T_discover": {
+      "claim": "O(|W|)",
+      "method": "fixed workflow set path+substring scan; |W|=3, |G|=4"
+    }
+  },
+  "opt_adjacency": {
+    "OPT-platform-pack-clamp": {
+      "measured": true,
+      "shipped_this_pr": false,
+      "path": "crates/symbotree-daemon/src/platform.rs",
+      "raw_tokens": 56324,
+      "threshold_95_stream_tokens": 380,
+      "threshold_80_stream_tokens": 1650,
+      "clamped": false,
+      "claim_bound": "prefer_R3_edit_or_threshold_ge_95_on_platform_rs_clamp_not_fired_this_session",
+      "residual": true,
+      "note": "Clamp did not fire; prefer R3 edit / high threshold remains agent policy — no one-file policy rewrite shipped."
+    },
+    "OPT-ringbuf-drain-observe": {
+      "measured": true,
+      "shipped_this_pr": false,
+      "attach_ok": true,
+      "attachment_count": 7,
+      "drain_ok": true,
+      "drained": 0,
+      "pending": 0,
+      "dropped": 0,
+      "claim_bound": "attach_under_concurrent_drain_ok_no_drop_p95_not_instrumented_surgical",
+      "residual": true,
+      "note": "Attach succeeded with concurrent drain (0 events / 0 dropped). p95 latency not instrumented — leave ranked card; not ≤surgical."
+    }
+  },
+  "acceptance": {
+    "ci_discovery_unit_k_stable": true,
+    "ci_discovery_fail_closed_missing_workflows": true,
+    "never_promote_from_analyze": true,
+    "maturity_unchanged": true,
+    "mcp_tools_new_eq_0": true,
+    "no_new_pack_context_mode": true,
+    "LIVE-0013_non_regress": true,
+    "LIVE-0014_tip_lag_held": true,
+    "live_ci_discovery_flat_on_plane": "awaits_redeploy"
+  },
+  "falsifiers": [
+    "invent promote/sync/multi-host from analyze",
+    "claim LIVE-0009 closed without deterministic matrix or residual bound",
+    "regress LIVE-0013/0014",
+    "silent maturity mutate",
+    "opaque -32000 on empty sources",
+    "claim OPT-* shipped without evidence"
+  ],
+  "stress_test": {
+    "when_static_literal_beats_discovery": "A hard-coded ci_gates=[fmt,clippy,test,sast] literal with no workflow scan is O(1) and matches this repo today; discovery earns keep when workflows drift or are absent on a temp root (fail-closed CiDisc).",
+    "scale_limit": "If |W| grows to hundreds of workflows with multi-MB YAML, substring scans become O(sum L_w) wall-cost — still not Θ(N) pack, but prefer structured YAML parse or job-name index.",
+    "simpler_outperforms": "For agents that only need 'are gates present on this known monorepo tip', reading REQUIRED_CI_GATES constant + existence of the three workflow files without substring checks is enough."
+  },
+  "non_claims": [
+    "multi-host / unlock 3523",
+    "L5 / promote_ready",
+    "autonomy-edge widen / SYMBOTREE_ALLOW_TOOLS=all",
+    "maturity retrain / silent pin overwrite",
+    "new MCP tool / new pack_context mode",
+    "OPT-platform-pack-clamp shipped",
+    "OPT-ringbuf-drain-observe shipped",
+    "live_proven_post_redeploy for flat ci_discovery (unit_proven only until redeploy)"
+  ],
+  "ranked_residuals": [
+    {
+      "rank": 1,
+      "id": "LIVE-0009-postdeploy",
+      "class": "ops",
+      "title": "Redeploy private plane to surface flat ci_discovery on live MCP",
+      "residual": true,
+      "shipped_this_pr": false
+    },
+    {
+      "rank": 2,
+      "id": "OPT-platform-pack-clamp",
+      "class": "tool_perf",
+      "residual": true
+    },
+    {
+      "rank": 3,
+      "id": "OPT-ringbuf-drain-observe",
+      "class": "latency",
+      "residual": true
+    }
+  ],
+  "pr": {
+    "number": 252,
+    "branch": "cursor/live-0009-ci-discovery-cd28",
+    "base": "main"
+  },
+  "git_sha_branch_tip": "1cda018",
+  "git_sha_branch_tip_full": "1cda01801387d3862f38dc77affbd55db376f78e",
+  "local_ci": {
+    "fmt": true,
+    "clippy_LOAD0_D_warnings": true,
+    "test_workspace_LOAD0": true
+  }
+}

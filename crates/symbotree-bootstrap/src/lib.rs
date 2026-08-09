@@ -47,9 +47,11 @@ pub use architect_inventory::{
 };
 pub use closed_loop::{
     assert_closed_loop_dod, check_ci_gate_surface, load_promote_status, run_closed_loop,
-    ArtifactMapping, ClosedLoopOptions, ClosedLoopReport, ClosedLoopStageReport, PromotePlan,
-    PromoteStatus, WorldToRepoHonesty, CLOSED_LOOP_TICKET, DEFAULT_LEASE_STUB,
-    DEFAULT_PROMOTE_STATUS_PATH, DEFAULT_SANDBOX_DIR, REQUIRED_CI_GATES, WORLD_TO_REPO_TICKET,
+    ArtifactMapping, CiDiscoveryComplexity, CiDiscoveryHonesty, ClosedLoopOptions,
+    ClosedLoopReport, ClosedLoopStageReport, PromotePlan, PromoteStatus, WorldToRepoHonesty,
+    CI_DISCOVERY_CLAIM_BOUND, CI_DISCOVERY_SOURCE, CI_DISCOVERY_TICKET, CI_DISCOVERY_WORKFLOWS,
+    CLOSED_LOOP_TICKET, DEFAULT_LEASE_STUB, DEFAULT_PROMOTE_STATUS_PATH, DEFAULT_SANDBOX_DIR,
+    REQUIRED_CI_GATES, WORLD_TO_REPO_TICKET,
 };
 pub use heal_queue::{
     assert_heal_queue_dod, build_heal_queue_dod_demo, default_queue_path, enqueue_unique,

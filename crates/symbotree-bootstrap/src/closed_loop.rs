@@ -37,6 +37,25 @@ pub const DEFAULT_PROMOTE_STATUS_PATH: &str = ".symbotree/promote-status.json";
 /// Required CI gate names that must block merge on regression.
 pub const REQUIRED_CI_GATES: &[&str] = &["fmt", "clippy", "test", "sast"];
 
+/// LIVE-0009: closed-loop analyze-stage CI discovery honesty ticket.
+pub const CI_DISCOVERY_TICKET: &str = "LIVE-0009";
+
+/// LIVE-0009 claim bound: discovery is \(O(|W|)\) over a fixed workflow set;
+/// never invents CI-green or promote from analyze alone.
+pub const CI_DISCOVERY_CLAIM_BOUND: &str =
+    "analyze_ci_discovery_O_workflows_not_ci_green_not_promote";
+
+/// Fixed workflow surface scanned by [`check_ci_gate_surface`] (|W|=3).
+pub const CI_DISCOVERY_WORKFLOWS: &[&str] = &[
+    ".github/workflows/ci.yml",
+    ".github/workflows/sast-scan.yml",
+    ".github/workflows/soak-deploy.yml",
+];
+
+/// Source label stamped into analyze honesty (not a free-form CI verdict).
+pub const CI_DISCOVERY_SOURCE: &str =
+    "workflow_files:.github/workflows/{ci.yml,sast-scan.yml,soak-deploy.yml}";
+
 /// Closed-loop mode / promotion controls.
 #[derive(Debug, Clone)]
 pub struct ClosedLoopOptions {
@@ -158,6 +177,85 @@ pub struct ClosedLoopReport {
     pub lease_violation_refuse: Option<bool>,
     #[serde(default)]
     pub cross_tenant_leakage: Option<u64>,
+    /// LIVE-0009: analyze-stage CI discovery honesty (never invents promote).
+    #[serde(default)]
+    pub ci_discovery: CiDiscoveryHonesty,
+}
+
+/// LIVE-0009 analyze-stage CI discovery honesty envelope.
+///
+/// [Systems Architect]: isolates discovery status from promote / World→Repo.
+/// [Algorithmic Master]: discovery is \(O(|W|)\) over a fixed workflow set —
+/// never \(\Theta(N)\) full-repo pack.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CiDiscoveryHonesty {
+    pub ticket: String,
+    pub ci_discovery_ok: bool,
+    pub ci_gates: Vec<String>,
+    pub ci_discovery_source: String,
+    pub ci_discovery_claim_bound: String,
+    /// Number of workflow paths inspected (|W|; fixed at 3 today).
+    pub workflows_scanned: u64,
+    /// Always false from analyze alone.
+    pub world_to_repo_applied: bool,
+    /// Always false from analyze alone (never sets promote_ready).
+    pub promote_ready: bool,
+    pub complexity: CiDiscoveryComplexity,
+}
+
+/// Complexity honesty for LIVE-0009 CI discovery.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CiDiscoveryComplexity {
+    /// Gate discovery over the fixed workflow set.
+    pub discover: String,
+    /// Explicit non-claim: never full-repo pack_context for CI discovery.
+    pub full_repo_pack: String,
+}
+
+impl Default for CiDiscoveryHonesty {
+    /// Fail-closed default: missing honesty must not invent CI-green.
+    fn default() -> Self {
+        Self::failed(None)
+    }
+}
+
+impl CiDiscoveryHonesty {
+    /// Successful analyze discovery (gates present and stable under LOAD=0).
+    pub fn discovered(gates: Vec<String>) -> Self {
+        Self {
+            ticket: CI_DISCOVERY_TICKET.into(),
+            ci_discovery_ok: true,
+            ci_gates: gates,
+            ci_discovery_source: CI_DISCOVERY_SOURCE.into(),
+            ci_discovery_claim_bound: CI_DISCOVERY_CLAIM_BOUND.into(),
+            workflows_scanned: CI_DISCOVERY_WORKFLOWS.len() as u64,
+            world_to_repo_applied: false,
+            promote_ready: false,
+            complexity: CiDiscoveryComplexity {
+                discover: "O(|W|)".into(),
+                full_repo_pack: "refused".into(),
+            },
+        }
+    }
+
+    /// Failed / incomplete discovery — agents must not invent CI-green.
+    pub fn failed(detail: Option<&str>) -> Self {
+        let _ = detail; // detail stays on ClosedLoopReport / stage; honesty stays structural
+        Self {
+            ticket: CI_DISCOVERY_TICKET.into(),
+            ci_discovery_ok: false,
+            ci_gates: vec![],
+            ci_discovery_source: CI_DISCOVERY_SOURCE.into(),
+            ci_discovery_claim_bound: CI_DISCOVERY_CLAIM_BOUND.into(),
+            workflows_scanned: CI_DISCOVERY_WORKFLOWS.len() as u64,
+            world_to_repo_applied: false,
+            promote_ready: false,
+            complexity: CiDiscoveryComplexity {
+                discover: "O(|W|)".into(),
+                full_repo_pack: "refused".into(),
+            },
+        }
+    }
 }
 
 /// Persistable promote status for MCP `list_promote_status`.
@@ -322,6 +420,11 @@ fn resolve_sandbox_dir(root: &Path, options: &ClosedLoopOptions) -> PathBuf {
 }
 
 /// Structural check that CI / SAST / soak promotion gates exist.
+/// LIVE-0009 / AUTONOMY-1506: discover required CI gate surface under `root`.
+///
+/// Scans the fixed workflow set [`CI_DISCOVERY_WORKFLOWS`] (|W|=3) for
+/// [`REQUIRED_CI_GATES`]. Time \(O(|W|\cdot|G|\cdot L)\) with |G| fixed and \(L\)
+/// workflow file length — documented as \(O(|W|)\); never \(\Theta(N)\) full-repo pack.
 pub fn check_ci_gate_surface(root: &Path) -> Result<Vec<String>> {
     let ci = root.join(".github/workflows/ci.yml");
     let sast = root.join(".github/workflows/sast-scan.yml");
@@ -670,6 +773,7 @@ pub fn run_closed_loop(
                 lease_gate: None,
                 lease_violation_refuse: None,
                 cross_tenant_leakage: Some(0),
+                ci_discovery: CiDiscoveryHonesty::failed(Some(&err.to_string())),
             };
             return Ok(report);
         }
@@ -771,6 +875,7 @@ pub fn run_closed_loop(
                         lease_gate: None,
                         lease_violation_refuse: None,
                         cross_tenant_leakage: Some(0),
+                        ci_discovery: CiDiscoveryHonesty::discovered(ci_gates.clone()),
                     };
                     if options.persist_status {
                         let status_path = default_status_path(root);
@@ -1060,6 +1165,7 @@ pub fn run_closed_loop(
         lease_gate: None,
         lease_violation_refuse: None,
         cross_tenant_leakage: Some(0),
+        ci_discovery: CiDiscoveryHonesty::discovered(plan.ci_gates.clone()),
     };
 
     if options.persist_status {
@@ -1125,6 +1231,12 @@ fn fail_report(
         lease_gate: None,
         lease_violation_refuse: None,
         cross_tenant_leakage: Some(0),
+        // fail_report is only reached after analyze succeeded with gates.
+        ci_discovery: if ci_gates.is_empty() {
+            CiDiscoveryHonesty::failed(None)
+        } else {
+            CiDiscoveryHonesty::discovered(ci_gates.to_vec())
+        },
     }
 }
 
@@ -1206,6 +1318,24 @@ pub fn assert_closed_loop_dod(report: &ClosedLoopReport) -> Result<()> {
     for gate in REQUIRED_CI_GATES {
         if !report.plan.ci_gates.iter().any(|g| g == gate) {
             bail!("promote plan missing CI gate: {gate}");
+        }
+    }
+    // LIVE-0009: successful closed-loop must carry honest CiDisc (never invent promote).
+    if !report.ci_discovery.ci_discovery_ok {
+        bail!("LIVE-0009: ci_discovery_ok must be true on successful closed-loop");
+    }
+    if report.ci_discovery.world_to_repo_applied || report.ci_discovery.promote_ready {
+        bail!("LIVE-0009: ci_discovery must never set world_to_repo_applied/promote_ready");
+    }
+    if report.ci_discovery.ci_discovery_claim_bound != CI_DISCOVERY_CLAIM_BOUND {
+        bail!(
+            "LIVE-0009: unexpected ci_discovery_claim_bound: {}",
+            report.ci_discovery.ci_discovery_claim_bound
+        );
+    }
+    for gate in REQUIRED_CI_GATES {
+        if !report.ci_discovery.ci_gates.iter().any(|g| g == *gate) {
+            bail!("LIVE-0009: ci_discovery missing CI gate: {gate}");
         }
     }
     Ok(())
