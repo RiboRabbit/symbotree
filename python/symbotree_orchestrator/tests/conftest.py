@@ -10,7 +10,7 @@ import pytest
 # COGARCH-3508/3517/3518: calibrated maturity pin must remain byte-identical
 # across the unit suite when any harness accidentally mutates it.
 _EXPECTED_MATURITY_SHA256 = (
-    "4e7891be8fce8c09aa3563269d6e7bb15f4b65a81ba1d9531852b3012bcceae3"
+    "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
 )
 _MATURITY_REL = Path(".symbotree/sigma-weights-maturity-v1.json")
 

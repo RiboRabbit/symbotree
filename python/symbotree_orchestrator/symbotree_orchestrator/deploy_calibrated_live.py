@@ -33,7 +33,7 @@ FIXTURE_REL = Path(
     "docs/project-files/14-world/fixtures/sigma-weights-maturity-v1.json"
 )
 EXPECTED_HASH = (
-    "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
+    "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
 )
 REFRESH_SCRIPT = Path("scripts/refresh_private_plane_host.sh")
 

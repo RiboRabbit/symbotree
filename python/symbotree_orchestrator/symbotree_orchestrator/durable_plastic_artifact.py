@@ -35,7 +35,7 @@ PLASTIC_SCHEMA = "symbotree.sigma_weights_plastic.v1"
 PLASTIC_REL = Path(".symbotree/sigma-weights-plastic-v1.json")
 MATURITY_REL = Path(".symbotree/sigma-weights-maturity-v1.json")
 EXPECTED_MATURITY_SHA256 = (
-    "4e7891be8fce8c09aa3563269d6e7bb15f4b65a81ba1d9531852b3012bcceae3"
+    "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
 )
 
 ADR_REL = Path(

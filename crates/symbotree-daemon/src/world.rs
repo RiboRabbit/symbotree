@@ -4814,6 +4814,9 @@ mod tests {
         // COGARCH-3516: tint must stay off under CI LOAD=0 pin.
         assert_eq!(plast["tint_applied"], false);
         assert_eq!(plast["tint_ticket"], "COGARCH-3516");
+        // COGARCH-3521/3522 honesty field adds (not new modes).
+        assert_eq!(plast["crdt_ticket"], "COGARCH-3521");
+        assert_eq!(plast["retrain_ticket"], "COGARCH-3522");
         // 3514 non-regress on same land.
         assert_eq!(reply["e_infinity"]["ticket"], "COGARCH-3514");
         clear_plastic_registry_for_tests();

@@ -48,7 +48,7 @@ EVIDENCE_OUT_REL = Path(
 )
 STREAM_BENCH = Path("crates/symbotree-stream/src/benchmark.rs")
 EXPECTED_MATURITY_HASH = (
-    "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
+    "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
 )
 
 # Charter silent on Precision@K floor for depth; assume ≥0.7 (prior 3506 floor 0.66).
