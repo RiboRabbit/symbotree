@@ -43,6 +43,16 @@
 //! - peer-path stand-in remains for 3519 non-regress when session bridge is absent
 //! - never claim stitch while advertising `absent_single_host_poc`; never maturity FS mutation
 //!
+//! Element-wise float CRDT merge (3521): opt-in `SYMBOTREE_PLASTIC_CRDT=1` beside 3518–3520
+//! transports (shared_fs / peer_path / session_fs_rpc remain delivery paths):
+//! - per-coordinate LWW-Register join on \((c_i, w_i)\) with clock `coord_updates[i]`
+//! - tie-break: lexicographic max of `f64::to_bits` (deterministic total order)
+//! - then box clip \(\Pi_{\mathcal{C}}\) so \(\|w-w_0\|_\infty\le\varepsilon\) (identity when inputs valid)
+//! - algebra: join-semilattice per coordinate ⇒ commutative / associative / idempotent *before*
+//!   and *after* clip when both sides already satisfy the box (join stays inside \(\mathcal{C}\))
+//! - CRDT pin off ⇒ whole-artifact LWW unchanged (never silent hybrid)
+//! - \(O(d)\) with \(d=40\); never maturity FS mutation; no new MCP tool/mode
+//!
 //! Biological borrow (mechanistic):
 //! - synaptic scaling / homeostatic plasticity → clip onto compact \(\mathcal{C}\)
 //! - gated consolidation → Cal(σ) + env pins admit the write
@@ -51,10 +61,13 @@
 //! - inter-locus consolidation → multi-host plastic sync (not continuous STDP)
 //! - systems consolidation across separated loci → remote plane_split plastic RPC
 //! - inter-locus consolidation over a real transport → session FS-RPC plastic stitch (3520)
+//! - systems consolidation with conflict resolution → element-wise plastic CRDT (3521),
+//!   not winner-take-all forgetting of peer coordinate updates
 //!
 //! ML borrow: offline-prior SGD + clip; online weights affect inference only when armed;
 //! durable artifact = fine-tune adapter file, not base-checkpoint rewrite;
-//! sync = adapter checkpoint fan-out across workers / split FS identities, not base rewrite.
+//! sync = adapter checkpoint fan-out across workers / split FS identities, not base rewrite;
+//! CRDT = LoRA/adapter conflict-tolerant merge across same-tenant hosts (not base rewrite).
 //!
 //! Hard laws:
 //! - `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0` ⇒ no-op (eval determinism pin)
@@ -92,6 +105,8 @@ pub const SYNC_TICKET: &str = "COGARCH-3518";
 pub const REMOTE_TICKET: &str = "COGARCH-3519";
 /// COGARCH-3520 live session FS-RPC plastic stitch ticket (honesty field adds only).
 pub const STITCH_TICKET: &str = "COGARCH-3520";
+/// COGARCH-3521 element-wise float CRDT plastic merge ticket (honesty field adds only).
+pub const CRDT_TICKET: &str = "COGARCH-3521";
 /// Honesty epoch label (envelope field, not a new pack_context mode).
 pub const EPOCH: &str = "E_plasticity";
 /// Fail-closed enable pin (CI default: unset/0 ⇒ disabled).
@@ -106,6 +121,8 @@ pub const ENV_SYNC_PEER: &str = "SYMBOTREE_PLASTIC_SYNC_PEER";
 pub const ENV_SYNC_PEER_WORLD: &str = "SYMBOTREE_PLASTIC_SYNC_PEER_WORLD";
 /// Opt-in plane_split / session FS-RPC sync (default off; never enabled in CI).
 pub const ENV_SYNC_RPC: &str = "SYMBOTREE_PLASTIC_SYNC_RPC";
+/// Opt-in element-wise float CRDT merge (default off; never enabled in CI).
+pub const ENV_CRDT: &str = "SYMBOTREE_PLASTIC_CRDT";
 /// Separate plastic checkpoint path (never maturity filename).
 pub const PLASTIC_ARTIFACT_REL: &str = ".symbotree/sigma-weights-plastic-v1.json";
 /// Durable artifact schema id.
@@ -129,7 +146,7 @@ pub const FLAT_DIM: usize = NUM_CONTEXTS * FEATURE_DIM;
 /// Cap hub comparisons for rank_delta_summary.
 pub const RANK_DELTA_HUB_CAP: usize = 8;
 
-type FlatWeights = [f64; FLAT_DIM];
+pub type FlatWeights = [f64; FLAT_DIM];
 
 /// One credit-assignment sample from existing hub/clinic residual signals.
 #[derive(Debug, Clone)]
@@ -189,7 +206,7 @@ impl DurableHonesty {
 #[derive(Debug, Clone)]
 pub struct SyncHonesty {
     pub sync_applied: bool,
-    /// `shared_fs` | `lww` | `plane_split_rpc` | `session_fs_rpc` | `refused` | `inactive`
+    /// `shared_fs` | `lww` | `plane_split_rpc` | `session_fs_rpc` | `crdt_ew` | `refused` | `inactive`
     pub sync_mode: &'static str,
     pub sync_reason: &'static str,
     pub sync_content_hash: Option<String>,
@@ -199,10 +216,20 @@ pub struct SyncHonesty {
     pub remote_ticket: &'static str,
     /// COGARCH-3520 stitch ticket (always advertised on envelope).
     pub stitch_ticket: &'static str,
+    /// COGARCH-3521 CRDT ticket (always advertised on envelope).
+    pub crdt_ticket: &'static str,
     /// `none` | `shared_path` | `peer_path` | `peer_path_rpc` | `session_fs_rpc`
     pub sync_transport: &'static str,
     pub sync_rpc_ok: bool,
     pub sync_bit_identical: bool,
+    /// True when element-wise CRDT join ran (CRDT pin on + divergent adapters).
+    pub crdt_applied: bool,
+    /// `lww_per_coord` | `inactive` | `refused` | `identical_noop` | `peer_only_noop` | `pin_off`
+    pub crdt_rule: &'static str,
+    /// Count of coordinates where peer clock/bits won or local≠peer after join.
+    pub crdt_coords_merged: u64,
+    /// Post-merge / post-clip box invariant held.
+    pub crdt_clip_ok: bool,
 }
 
 impl SyncHonesty {
@@ -216,9 +243,14 @@ impl SyncHonesty {
             sync_fs_identity: None,
             remote_ticket: REMOTE_TICKET,
             stitch_ticket: STITCH_TICKET,
+            crdt_ticket: CRDT_TICKET,
             sync_transport: "none",
             sync_rpc_ok: false,
             sync_bit_identical: false,
+            crdt_applied: false,
+            crdt_rule: "inactive",
+            crdt_coords_merged: 0,
+            crdt_clip_ok: true,
         }
     }
 
@@ -232,9 +264,14 @@ impl SyncHonesty {
             sync_fs_identity: fs_id,
             remote_ticket: REMOTE_TICKET,
             stitch_ticket: STITCH_TICKET,
+            crdt_ticket: CRDT_TICKET,
             sync_transport: "none",
             sync_rpc_ok: false,
             sync_bit_identical: false,
+            crdt_applied: false,
+            crdt_rule: "refused",
+            crdt_coords_merged: 0,
+            crdt_clip_ok: true,
         }
     }
 }
@@ -273,6 +310,8 @@ struct PlasticState {
     weights: FlatWeights,
     prior: FlatWeights,
     updates_applied: u64,
+    /// Per-coordinate LWW clocks for COGARCH-3521 element-wise CRDT (O(d) payload).
+    coord_updates: [u64; FLAT_DIM],
     /// True when session overlay was seeded from durable plastic artifact.
     durable_seeded: bool,
     durable_content_hash: Option<String>,
@@ -512,6 +551,9 @@ pub fn plastic_content_hash(
     promote_ready: bool,
     updates_applied: u64,
 ) -> String {
+    // Hash stays weight/metadata-based (3517 contract). coord_updates are merge
+    // metadata persisted beside weights but excluded so legacy plastic artifacts
+    // remain loadable without dual-hash forks.
     let mut hasher = Sha256::new();
     hasher.update(PLASTIC_SCHEMA.as_bytes());
     hasher.update(b"|");
@@ -529,6 +571,72 @@ pub fn plastic_content_hash(
         hasher.update(w.to_bits().to_le_bytes());
     }
     hex::encode(hasher.finalize())
+}
+
+/// Synthesize per-coordinate clocks for legacy plastic artifacts (no `coord_updates`).
+/// Touched coords (≠ prior) inherit `updates_applied`; untouched stay 0. O(d).
+pub fn synthesize_coord_updates(
+    weights: &FlatWeights,
+    prior: &FlatWeights,
+    updates_applied: u64,
+) -> [u64; FLAT_DIM] {
+    let mut out = [0_u64; FLAT_DIM];
+    for i in 0..FLAT_DIM {
+        if (weights[i] - prior[i]).abs() > 1e-15 {
+            out[i] = updates_applied;
+        }
+    }
+    out
+}
+
+/// Pure element-wise LWW-Register join then box clip.
+///
+/// Rule (join-semilattice on \((c,w)\) per coordinate):
+/// \[
+///   (c_a,w_a)\sqcup(c_b,w_b)=
+///   \begin{cases}
+///   (c_a,w_a) & c_a>c_b\\
+///   (c_b,w_b) & c_b>c_a\\
+///   (c_a,\mathrm{bitsmax}(w_a,w_b)) & c_a=c_b
+///   \end{cases}
+/// \]
+/// Then \(w'\leftarrow\Pi_{\mathcal{C}}(w)\). When both inputs already satisfy the box,
+/// the join stays inside \(\mathcal{C}\) (clip is identity). Complexity \(O(d)\).
+pub fn elementwise_lww_merge(
+    a_w: &FlatWeights,
+    a_c: &[u64; FLAT_DIM],
+    b_w: &FlatWeights,
+    b_c: &[u64; FLAT_DIM],
+    prior: &FlatWeights,
+    eps: f64,
+) -> (FlatWeights, [u64; FLAT_DIM], u64, bool) {
+    let mut out_w = *a_w;
+    let mut out_c = *a_c;
+    let mut coords_merged = 0_u64;
+    for i in 0..FLAT_DIM {
+        let take_b = if b_c[i] != a_c[i] {
+            b_c[i] > a_c[i]
+        } else {
+            b_w[i].to_bits() > a_w[i].to_bits()
+        };
+        if take_b {
+            out_w[i] = b_w[i];
+            out_c[i] = b_c[i];
+        } else {
+            out_c[i] = a_c[i].max(b_c[i]);
+        }
+        if (out_w[i] - a_w[i]).abs() > 1e-15 || (out_w[i] - b_w[i]).abs() > 1e-15 {
+            // Count coords where sides disagreed (peer contribution or tie-break).
+            if (a_w[i] - b_w[i]).abs() > 1e-15 || a_c[i] != b_c[i] {
+                coords_merged = coords_merged.saturating_add(1);
+            }
+        } else if a_c[i] != b_c[i] {
+            coords_merged = coords_merged.saturating_add(1);
+        }
+    }
+    project_box(&mut out_w, prior, eps);
+    let clip_ok = max_abs_delta(&out_w, prior) <= eps + 1e-9;
+    (out_w, out_c, coords_merged, clip_ok)
 }
 
 fn path_is_maturity(target: &Path) -> bool {
@@ -616,6 +724,18 @@ fn try_load_durable_artifact_at(
         .get("promote_ready")
         .and_then(|x| x.as_bool())
         .unwrap_or(false);
+    let coord_updates = if let Some(arr) = v.get("coord_updates").and_then(|x| x.as_array()) {
+        if arr.len() != FLAT_DIM {
+            return Err("durable_coord_updates_dim_mismatch");
+        }
+        let mut c = [0_u64; FLAT_DIM];
+        for (i, item) in arr.iter().enumerate() {
+            c[i] = item.as_u64().ok_or("durable_coord_updates_invalid")?;
+        }
+        c
+    } else {
+        synthesize_coord_updates(&weights, &prior, updates_applied)
+    };
     let expected = plastic_content_hash(
         &weights,
         prior_hash,
@@ -641,6 +761,7 @@ fn try_load_durable_artifact_at(
             weights,
             prior,
             updates_applied,
+            coord_updates,
             durable_seeded: true,
             durable_content_hash: Some(got.to_string()),
         },
@@ -673,6 +794,7 @@ fn persist_durable_artifact(
     );
     let weights_json: Vec<Value> = state.weights.iter().map(|w| json!(w)).collect();
     let weight_bits: Vec<Value> = state.weights.iter().map(|w| json!(w.to_bits())).collect();
+    let coord_json: Vec<Value> = state.coord_updates.iter().map(|c| json!(c)).collect();
     let doc = json!({
         "schema": PLASTIC_SCHEMA,
         "ticket": DURABLE_TICKET,
@@ -680,11 +802,14 @@ fn persist_durable_artifact(
         "epsilon": DEFAULT_CLIP_EPS,
         "promote_ready": promote_ready,
         "updates_applied": state.updates_applied,
+        "coord_updates": coord_json,
         "weights": weights_json,
         "weight_bits": weight_bits,
         "content_hash": content_hash,
         "claim_bound": "durable_plastic_adapter_not_maturity_rewrite",
         "maturity_fs_mutated": false,
+        "crdt_ticket": CRDT_TICKET,
+        "crdt_rule": "lww_per_coord",
     });
     let bytes = serde_json::to_vec_pretty(&doc).map_err(|_| "durable_serialize_failed")?;
     // Atomic-ish write via temp + rename within same dir.
@@ -817,6 +942,17 @@ fn sync_rpc_enabled() -> bool {
     }
 }
 
+/// Opt-in element-wise float CRDT (default off; never CI-default).
+pub fn plastic_crdt_enabled() -> bool {
+    match env::var(ENV_CRDT) {
+        Ok(v) => {
+            let t = v.trim();
+            t == "1" || t.eq_ignore_ascii_case("true") || t.eq_ignore_ascii_case("yes")
+        }
+        Err(_) => false,
+    }
+}
+
 fn workspace_session_active() -> bool {
     session_id_from_env().is_some()
 }
@@ -930,7 +1066,7 @@ fn session_fs_rpc_pull_plastic() -> Result<(PlasticState, DurableHonesty), &'sta
 ///
 /// Complexity: \(O(d)\) load + hash compare; session FS-RPC adds \(O(B)\) with \(B\le 32000\);
 /// no full-corpus rescan.
-/// Modes: `shared_fs`, `lww`, `plane_split_rpc`, `session_fs_rpc`, `refused`, `inactive`.
+/// Modes: `shared_fs`, `lww`, `plane_split_rpc`, `session_fs_rpc`, `crdt_ew`, `refused`, `inactive`.
 pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
     if !sigma_weights_load_enabled() {
         return finish_sync(SyncHonesty::inactive("load0_pin"));
@@ -993,9 +1129,14 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
                     sync_fs_identity: Some(fs_id),
                     remote_ticket: REMOTE_TICKET,
                     stitch_ticket: STITCH_TICKET,
+                    crdt_ticket: CRDT_TICKET,
                     sync_transport: "session_fs_rpc",
                     sync_rpc_ok: false,
                     sync_bit_identical: false,
+                    crdt_applied: false,
+                    crdt_rule: "inactive",
+                    crdt_coords_merged: 0,
+                    crdt_clip_ok: true,
                 });
             }
             Err(_) => {
@@ -1019,9 +1160,14 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
                     sync_fs_identity: Some(fs_id),
                     remote_ticket: REMOTE_TICKET,
                     stitch_ticket: STITCH_TICKET,
+                    crdt_ticket: CRDT_TICKET,
                     sync_transport: "none",
                     sync_rpc_ok: false,
                     sync_bit_identical: false,
+                    crdt_applied: false,
+                    crdt_rule: "inactive",
+                    crdt_coords_merged: 0,
+                    crdt_clip_ok: true,
                 });
             }
             return finish_sync(SyncHonesty::refused(
@@ -1065,9 +1211,14 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
                             sync_fs_identity: Some(fs_id),
                             remote_ticket: REMOTE_TICKET,
                             stitch_ticket: STITCH_TICKET,
+                            crdt_ticket: CRDT_TICKET,
                             sync_transport: "shared_path",
                             sync_rpc_ok: false,
                             sync_bit_identical: true,
+                            crdt_applied: false,
+                            crdt_rule: "inactive",
+                            crdt_coords_merged: 0,
+                            crdt_clip_ok: true,
                         });
                     }
                     Err(reason) => {
@@ -1080,9 +1231,14 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
                             sync_fs_identity: Some(fs_id),
                             remote_ticket: REMOTE_TICKET,
                             stitch_ticket: STITCH_TICKET,
+                            crdt_ticket: CRDT_TICKET,
                             sync_transport: "none",
                             sync_rpc_ok: false,
                             sync_bit_identical: false,
+                            crdt_applied: false,
+                            crdt_rule: "inactive",
+                            crdt_coords_merged: 0,
+                            crdt_clip_ok: true,
                         });
                     }
                 }
@@ -1106,9 +1262,14 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
             sync_fs_identity: Some(fs_id),
             remote_ticket: REMOTE_TICKET,
             stitch_ticket: STITCH_TICKET,
+            crdt_ticket: CRDT_TICKET,
             sync_transport: "none",
             sync_rpc_ok: false,
             sync_bit_identical: false,
+            crdt_applied: false,
+            crdt_rule: "inactive",
+            crdt_coords_merged: 0,
+            crdt_clip_ok: true,
         });
     }
 
@@ -1124,6 +1285,7 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
                 sync_fs_identity: Some(fs_id),
                 remote_ticket: REMOTE_TICKET,
                 stitch_ticket: STITCH_TICKET,
+                crdt_ticket: CRDT_TICKET,
                 sync_transport: if plane_split {
                     "peer_path_rpc"
                 } else {
@@ -1131,6 +1293,10 @@ pub fn attempt_plastic_sync(world_id: &str) -> SyncHonesty {
                 },
                 sync_rpc_ok: false,
                 sync_bit_identical: false,
+                crdt_applied: false,
+                crdt_rule: "inactive",
+                crdt_coords_merged: 0,
+                crdt_clip_ok: true,
             });
         }
     };
@@ -1164,109 +1330,178 @@ fn install_peer_sync(
         .clone()
         .unwrap_or_default();
 
+    let transport = if session_fs {
+        "session_fs_rpc"
+    } else if plane_split {
+        "peer_path_rpc"
+    } else {
+        "peer_path"
+    };
+    let crdt_on = plastic_crdt_enabled();
+
     let local_loaded = try_load_durable_artifact_at(local_path).ok();
-    let (winner_state, mode, reason, bit_identical) =
-        if let Some((local_state, local_honesty)) = local_loaded {
-            let local_hash = local_honesty
-                .durable_content_hash
-                .clone()
-                .unwrap_or_default();
-            if local_hash == peer_hash {
-                if session_fs && !plane_split {
-                    (
-                        local_state,
-                        "session_fs_rpc",
-                        "session_fs_rpc_bit_identical",
-                        true,
-                    )
-                } else if plane_split {
-                    (
-                        local_state,
-                        "plane_split_rpc",
-                        if session_fs {
-                            "session_fs_rpc_bit_identical"
-                        } else {
-                            "plane_split_rpc_bit_identical"
-                        },
-                        true,
-                    )
-                } else {
-                    (
-                        local_state,
-                        "shared_fs",
-                        "peer_local_content_hash_identical",
-                        true,
-                    )
-                }
-            } else if plastic_lww_wins(
-                peer_state.updates_applied,
-                &peer_hash,
-                local_state.updates_applied,
-                &local_hash,
-            ) {
-                if session_fs && !plane_split {
-                    (
-                        peer_state,
-                        "session_fs_rpc",
-                        "session_fs_rpc_lww_peer_wins",
-                        false,
-                    )
-                } else if plane_split {
-                    (
-                        peer_state,
-                        "plane_split_rpc",
-                        if session_fs {
-                            "session_fs_rpc_lww_peer_wins"
-                        } else {
-                            "plane_split_rpc_lww_peer_wins"
-                        },
-                        false,
-                    )
-                } else {
-                    (peer_state, "lww", "lww_peer_wins", false)
-                }
-            } else if session_fs && !plane_split {
-                (
-                    local_state,
-                    "session_fs_rpc",
-                    "session_fs_rpc_lww_local_wins",
-                    false,
-                )
+    let (
+        winner_state,
+        mode,
+        reason,
+        bit_identical,
+        crdt_applied,
+        crdt_rule,
+        crdt_coords_merged,
+        crdt_clip_ok,
+    ) = if let Some((local_state, local_honesty)) = local_loaded {
+        let local_hash = local_honesty
+            .durable_content_hash
+            .clone()
+            .unwrap_or_default();
+        if local_hash == peer_hash {
+            let mode = if session_fs && !plane_split {
+                "session_fs_rpc"
             } else if plane_split {
-                (
-                    local_state,
-                    "plane_split_rpc",
-                    if session_fs {
-                        "session_fs_rpc_lww_local_wins"
-                    } else {
-                        "plane_split_rpc_lww_local_wins"
-                    },
-                    false,
-                )
+                "plane_split_rpc"
             } else {
-                (local_state, "lww", "lww_local_wins", false)
-            }
-        } else if session_fs && !plane_split {
-            (
-                peer_state,
-                "session_fs_rpc",
-                "session_fs_rpc_lww_peer_only",
-                false,
-            )
-        } else if plane_split {
-            (
-                peer_state,
-                "plane_split_rpc",
+                "shared_fs"
+            };
+            let reason = if session_fs && !plane_split {
+                "session_fs_rpc_bit_identical"
+            } else if plane_split {
                 if session_fs {
-                    "session_fs_rpc_lww_peer_only"
+                    "session_fs_rpc_bit_identical"
                 } else {
-                    "plane_split_rpc_lww_peer_only"
-                },
+                    "plane_split_rpc_bit_identical"
+                }
+            } else {
+                "peer_local_content_hash_identical"
+            };
+            (
+                local_state,
+                mode,
+                reason,
+                true,
                 false,
+                "identical_noop",
+                0,
+                true,
             )
+        } else if crdt_on {
+            // COGARCH-3521: element-wise LWW-Register join + box clip.
+            let (merged_w, merged_c, coords_merged, clip_ok) = elementwise_lww_merge(
+                &local_state.weights,
+                &local_state.coord_updates,
+                &peer_state.weights,
+                &peer_state.coord_updates,
+                &local_state.prior,
+                DEFAULT_CLIP_EPS,
+            );
+            if !clip_ok {
+                return SyncHonesty::refused("crdt_clip_invariant_broken", Some(fs_id));
+            }
+            let updates_applied = local_state
+                .updates_applied
+                .max(peer_state.updates_applied)
+                .max(merged_c.iter().copied().max().unwrap_or(0));
+            let promote_ready = promote_authorize_enabled();
+            let content_hash = plastic_content_hash(
+                &merged_w,
+                SIGMA_WEIGHTS_MATURITY_CONTENT_HASH,
+                DEFAULT_CLIP_EPS,
+                promote_ready,
+                updates_applied,
+            );
+            let merged = PlasticState {
+                weights: merged_w,
+                prior: local_state.prior,
+                updates_applied,
+                coord_updates: merged_c,
+                durable_seeded: true,
+                durable_content_hash: Some(content_hash),
+            };
+            (
+                merged,
+                "crdt_ew",
+                "crdt_ew_lww_per_coord",
+                false,
+                true,
+                "lww_per_coord",
+                coords_merged,
+                true,
+            )
+        } else if plastic_lww_wins(
+            peer_state.updates_applied,
+            &peer_hash,
+            local_state.updates_applied,
+            &local_hash,
+        ) {
+            let mode = if session_fs && !plane_split {
+                "session_fs_rpc"
+            } else if plane_split {
+                "plane_split_rpc"
+            } else {
+                "lww"
+            };
+            let reason = if session_fs && !plane_split {
+                "session_fs_rpc_lww_peer_wins"
+            } else if plane_split {
+                if session_fs {
+                    "session_fs_rpc_lww_peer_wins"
+                } else {
+                    "plane_split_rpc_lww_peer_wins"
+                }
+            } else {
+                "lww_peer_wins"
+            };
+            (peer_state, mode, reason, false, false, "pin_off", 0, true)
         } else {
-            (peer_state, "lww", "lww_peer_only", false)
+            let mode = if session_fs && !plane_split {
+                "session_fs_rpc"
+            } else if plane_split {
+                "plane_split_rpc"
+            } else {
+                "lww"
+            };
+            let reason = if session_fs && !plane_split {
+                "session_fs_rpc_lww_local_wins"
+            } else if plane_split {
+                if session_fs {
+                    "session_fs_rpc_lww_local_wins"
+                } else {
+                    "plane_split_rpc_lww_local_wins"
+                }
+            } else {
+                "lww_local_wins"
+            };
+            (local_state, mode, reason, false, false, "pin_off", 0, true)
+        }
+    } else {
+        let mode = if session_fs && !plane_split {
+            "session_fs_rpc"
+        } else if plane_split {
+            "plane_split_rpc"
+        } else {
+            "lww"
         };
+        let reason = if session_fs && !plane_split {
+            "session_fs_rpc_lww_peer_only"
+        } else if plane_split {
+            if session_fs {
+                "session_fs_rpc_lww_peer_only"
+            } else {
+                "plane_split_rpc_lww_peer_only"
+            }
+        } else {
+            "lww_peer_only"
+        };
+        (
+            peer_state,
+            mode,
+            reason,
+            false,
+            false,
+            "peer_only_noop",
+            0,
+            true,
+        )
+    };
 
     let winner_hash = winner_state
         .durable_content_hash
@@ -1283,8 +1518,9 @@ fn install_peer_sync(
         guard.insert(world_id.to_string(), winner_state.clone());
     }
 
-    // Optional persist of LWW winner to local plastic path (never maturity).
+    // Optional persist of LWW/CRDT winner to local plastic path (never maturity).
     let needs_persist = mode == "lww"
+        || mode == "crdt_ew"
         || (mode == "plane_split_rpc" && !bit_identical)
         || (mode == "session_fs_rpc" && !bit_identical);
     if durable_write_enabled() && needs_persist {
@@ -1307,15 +1543,14 @@ fn install_peer_sync(
         sync_fs_identity: Some(fs_id),
         remote_ticket: REMOTE_TICKET,
         stitch_ticket: STITCH_TICKET,
-        sync_transport: if session_fs {
-            "session_fs_rpc"
-        } else if plane_split {
-            "peer_path_rpc"
-        } else {
-            "peer_path"
-        },
+        crdt_ticket: CRDT_TICKET,
+        sync_transport: transport,
         sync_rpc_ok: session_fs || plane_split,
         sync_bit_identical: bit_identical,
+        crdt_applied,
+        crdt_rule,
+        crdt_coords_merged,
+        crdt_clip_ok,
     }
 }
 
@@ -1432,6 +1667,7 @@ fn bootstrap_state() -> PlasticState {
         weights: prior,
         prior,
         updates_applied: 0,
+        coord_updates: [0; FLAT_DIM],
         durable_seeded: false,
         durable_content_hash: None,
     }
@@ -1477,6 +1713,7 @@ pub fn attempt_guarded_update(
     let state = guard
         .entry(world_id.to_string())
         .or_insert_with(bootstrap_state);
+    let before = state.weights;
     let (delta_l2, max_abs, used) = guarded_sgd_step(
         &mut state.weights,
         &state.prior,
@@ -1492,6 +1729,11 @@ pub fn attempt_guarded_update(
         return GuardedUpdateResult::refused("clip_invariant_broken", honesty, false, true, true);
     }
     state.updates_applied = state.updates_applied.saturating_add(1);
+    for (i, before_w) in before.iter().enumerate().take(FLAT_DIM) {
+        if (state.weights[i] - before_w).abs() > 1e-15 {
+            state.coord_updates[i] = state.coord_updates[i].saturating_add(1);
+        }
+    }
 
     // Optional durable persist (default off; CI must not enable).
     if durable_write_enabled() {
@@ -1616,6 +1858,7 @@ fn result_to_envelope(result: &GuardedUpdateResult, mode: &str, tint: &TintHones
             "tint_resolve": "O(d)",
             "durable_persist": "O(d)",
             "sync_merge": "O(d)",
+                "crdt_ew_merge": "O(d)",
             "history": "refused_unbounded",
             "max_credit_buffer": MAX_CREDIT_BUFFER,
         },
@@ -1669,6 +1912,21 @@ fn result_to_envelope(result: &GuardedUpdateResult, mode: &str, tint: &TintHones
             "sync_bit_identical".into(),
             Value::Bool(result.sync.sync_bit_identical),
         );
+        // COGARCH-3521 element-wise float CRDT honesty (field adds only).
+        obj.insert(
+            "crdt_ticket".into(),
+            Value::String(result.sync.crdt_ticket.to_string()),
+        );
+        obj.insert("crdt_applied".into(), Value::Bool(result.sync.crdt_applied));
+        obj.insert(
+            "crdt_rule".into(),
+            Value::String(result.sync.crdt_rule.to_string()),
+        );
+        obj.insert(
+            "crdt_coords_merged".into(),
+            Value::from(result.sync.crdt_coords_merged),
+        );
+        obj.insert("crdt_clip_ok".into(), Value::Bool(result.sync.crdt_clip_ok));
     }
     envelope
 }
@@ -1999,6 +2257,7 @@ mod tests {
         std::env::remove_var(ENV_SYNC_PEER);
         std::env::remove_var(ENV_SYNC_PEER_WORLD);
         std::env::remove_var(ENV_SYNC_RPC);
+        std::env::remove_var(ENV_CRDT);
         std::env::remove_var("SYMBOTREE_FS_IDENTITY");
         std::env::remove_var(crate::workspace_fs::ENV_WORKSPACE_SESSION);
         std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
@@ -2331,6 +2590,7 @@ mod tests {
             weights: peer_w,
             prior,
             updates_applied: 3,
+            coord_updates: [0; FLAT_DIM],
             durable_seeded: true,
             durable_content_hash: None,
         };
@@ -2360,6 +2620,7 @@ mod tests {
             weights: local_w,
             prior,
             updates_applied: 1,
+            coord_updates: [0; FLAT_DIM],
             durable_seeded: true,
             durable_content_hash: None,
         };
@@ -2464,6 +2725,7 @@ mod tests {
             weights: prior,
             prior,
             updates_applied: 1,
+            coord_updates: [0; FLAT_DIM],
             durable_seeded: true,
             durable_content_hash: None,
         };
@@ -2487,6 +2749,7 @@ mod tests {
         std::env::set_var("SYMBOTREE_FS_IDENTITY", "plane_split");
         // Explicitly leave ENV_SYNC_RPC unset.
         std::env::remove_var(ENV_SYNC_RPC);
+        std::env::remove_var(ENV_CRDT);
         clear_plastic_registry_for_tests();
         let sync = attempt_plastic_sync("tenant:alpha:remote");
         if sync.sync_reason != "cal_gate_failed" {
@@ -2523,6 +2786,7 @@ mod tests {
             weights: peer_w,
             prior,
             updates_applied: 4,
+            coord_updates: [0; FLAT_DIM],
             durable_seeded: true,
             durable_content_hash: None,
         };
@@ -2578,6 +2842,7 @@ mod tests {
             weights: local_w,
             prior,
             updates_applied: 1,
+            coord_updates: [0; FLAT_DIM],
             durable_seeded: true,
             durable_content_hash: None,
         };
@@ -2634,6 +2899,7 @@ mod tests {
             weights: peer_w,
             prior,
             updates_applied: 3,
+            coord_updates: [0; FLAT_DIM],
             durable_seeded: true,
             durable_content_hash: None,
         };
@@ -2704,6 +2970,7 @@ mod tests {
             weights: prior,
             prior,
             updates_applied: 2,
+            coord_updates: [0; FLAT_DIM],
             durable_seeded: true,
             durable_content_hash: None,
         };
@@ -2816,5 +3083,151 @@ mod tests {
         assert_eq!(env["maturity_fs_mutated"], false);
         assert_eq!(env["mcp_tools_new"], 0);
         restore_ci_plastic_pins();
+    }
+
+    #[test]
+    fn crdt_elementwise_merge_commutes_and_preserves_peer_coords() {
+        let prior = offline_prior_flat();
+        let mut a_w = prior;
+        let mut b_w = prior;
+        a_w[0] = (prior[0] + 0.05).min(prior[0] + DEFAULT_CLIP_EPS);
+        b_w[1] = (prior[1] + 0.07).min(prior[1] + DEFAULT_CLIP_EPS);
+        let mut a_c = [0_u64; FLAT_DIM];
+        let mut b_c = [0_u64; FLAT_DIM];
+        a_c[0] = 1;
+        b_c[1] = 1;
+        let (m1, c1, n1, ok1) =
+            elementwise_lww_merge(&a_w, &a_c, &b_w, &b_c, &prior, DEFAULT_CLIP_EPS);
+        let (m2, c2, n2, ok2) =
+            elementwise_lww_merge(&b_w, &b_c, &a_w, &a_c, &prior, DEFAULT_CLIP_EPS);
+        assert!(ok1 && ok2);
+        assert!(n1 >= 2 && n2 >= 2);
+        assert_eq!(m1, m2);
+        assert_eq!(c1, c2);
+        assert!((m1[0] - a_w[0]).abs() < 1e-15);
+        assert!((m1[1] - b_w[1]).abs() < 1e-15);
+        assert!(max_abs_delta(&m1, &prior) <= DEFAULT_CLIP_EPS + 1e-12);
+        let (m3, c3, _, ok3) = elementwise_lww_merge(&m1, &c1, &m1, &c1, &prior, DEFAULT_CLIP_EPS);
+        assert!(ok3);
+        assert_eq!(m3, m1);
+        assert_eq!(c3, c1);
+        // Associativity sketch with third replica touching coord 2.
+        let mut d_w = prior;
+        d_w[2] = (prior[2] + 0.03).min(prior[2] + DEFAULT_CLIP_EPS);
+        let mut d_c = [0_u64; FLAT_DIM];
+        d_c[2] = 1;
+        let (ab, cab, _, _) =
+            elementwise_lww_merge(&a_w, &a_c, &b_w, &b_c, &prior, DEFAULT_CLIP_EPS);
+        let (ab_d, _, _, _) =
+            elementwise_lww_merge(&ab, &cab, &d_w, &d_c, &prior, DEFAULT_CLIP_EPS);
+        let (bd, cbd, _, _) =
+            elementwise_lww_merge(&b_w, &b_c, &d_w, &d_c, &prior, DEFAULT_CLIP_EPS);
+        let (a_bd, _, _, _) =
+            elementwise_lww_merge(&a_w, &a_c, &bd, &cbd, &prior, DEFAULT_CLIP_EPS);
+        assert_eq!(ab_d, a_bd);
+    }
+
+    #[test]
+    fn crdt_pin_merges_divergent_peers_pin_off_keeps_whole_artifact_lww() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        let dir = tempfile::tempdir().expect("tmpdir");
+        let local = dir.path().join("local-plastic.json");
+        let peer = dir.path().join("peer-plastic.json");
+        std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "1");
+        std::env::set_var(ENV_PLASTICITY, "1");
+        std::env::set_var(ENV_DURABLE_WRITE, "1");
+        std::env::set_var("SYMBOTREE_FS_IDENTITY", "local");
+        crate::ontology::reset_weight_resolution_cache();
+        let sha_before = maturity_sha_or_empty();
+
+        let prior = offline_prior_flat();
+        let mut peer_w = prior;
+        let mut local_w = prior;
+        peer_w[0] = (prior[0] + 0.05).min(prior[0] + DEFAULT_CLIP_EPS);
+        local_w[1] = (prior[1] + 0.04).min(prior[1] + DEFAULT_CLIP_EPS);
+        let mut peer_c = [0_u64; FLAT_DIM];
+        let mut local_c = [0_u64; FLAT_DIM];
+        peer_c[0] = 2;
+        local_c[1] = 2;
+        let peer_w0 = peer_w[0];
+        let local_w1 = local_w[1];
+
+        let peer_state = PlasticState {
+            weights: peer_w,
+            prior,
+            updates_applied: 2,
+            coord_updates: peer_c,
+            durable_seeded: true,
+            durable_content_hash: None,
+        };
+        let local_state = PlasticState {
+            weights: local_w,
+            prior,
+            updates_applied: 2,
+            coord_updates: local_c,
+            durable_seeded: true,
+            durable_content_hash: None,
+        };
+
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            peer.to_string_lossy().as_ref(),
+        );
+        let _ = persist_durable_artifact(&peer_state, false).expect("peer write");
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            local.to_string_lossy().as_ref(),
+        );
+        let _ = persist_durable_artifact(&local_state, false).expect("local write");
+        std::env::set_var(ENV_SYNC_PEER, peer.to_string_lossy().as_ref());
+        std::env::set_var(ENV_SYNC_PEER_WORLD, "tenant:alpha:peer");
+        clear_plastic_registry_for_tests();
+
+        // Pin off ⇒ whole-artifact LWW (equal updates ⇒ content_hash tie-break).
+        std::env::remove_var(ENV_CRDT);
+        let lww = attempt_plastic_sync("tenant:alpha:crdt-off");
+        assert!(lww.sync_applied);
+        assert_eq!(lww.sync_mode, "lww");
+        assert!(!lww.crdt_applied);
+        assert_eq!(lww.crdt_rule, "pin_off");
+
+        // Pin on ⇒ element-wise merge keeps both unique loci.
+        clear_plastic_registry_for_tests();
+        std::env::set_var(ENV_CRDT, "1");
+        let crdt = attempt_plastic_sync("tenant:alpha:crdt-on");
+        assert!(crdt.sync_applied);
+        assert_eq!(crdt.sync_mode, "crdt_ew");
+        assert!(crdt.crdt_applied);
+        assert_eq!(crdt.crdt_rule, "lww_per_coord");
+        assert_eq!(crdt.crdt_ticket, CRDT_TICKET);
+        assert!(crdt.crdt_clip_ok);
+        assert!(crdt.crdt_coords_merged >= 2);
+        {
+            let guard = plastic_registry().lock().unwrap_or_else(|p| p.into_inner());
+            let st = guard.get("tenant:alpha:crdt-on").expect("merged state");
+            assert!((st.weights[0] - peer_w0).abs() < 1e-15);
+            assert!((st.weights[1] - local_w1).abs() < 1e-15);
+            assert!(max_abs_delta(&st.weights, &prior) <= DEFAULT_CLIP_EPS + 1e-12);
+        }
+        assert_eq!(maturity_sha_or_empty(), sha_before);
+        restore_ci_plastic_pins();
+    }
+
+    #[test]
+    fn envelope_advertises_crdt_ticket_under_default_pins() {
+        let _g = plastic_test_lock();
+        restore_ci_plastic_pins();
+        let r = attempt_guarded_update("w-crdt-env", &[]);
+        let tint = TintHonesty::refused("plasticity_disabled");
+        let env = result_to_envelope(&r, "land", &tint);
+        assert_eq!(env["crdt_ticket"], CRDT_TICKET);
+        assert_eq!(env["crdt_applied"], false);
+        assert_eq!(env["crdt_rule"], "inactive");
+        assert_eq!(env["crdt_clip_ok"], true);
+        assert_eq!(env["stitch_ticket"], STITCH_TICKET);
+        assert_eq!(env["sync_applied"], false);
+        assert_eq!(env["mcp_tools_new"], 0);
+        assert_eq!(env["maturity_fs_mutated"], false);
     }
 }

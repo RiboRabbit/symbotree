@@ -5838,3 +5838,33 @@ phases:
           Fail-closed CI defaults unchanged. mcp_tools_new=0. Not maturity
           retrain; not new MCP tool/mode; not L5 auto-merge; not float CRDT.
         depends_on: [COGARCH-3519]
+      - id: COGARCH-3521
+        title: Element-wise float CRDT plastic merge (same-tenant; clip-bounded)
+        epic: COGARCH-3500
+        priority: 172
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3521-elementwise-float-crdt-plastic-merge-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3521-elementwise-float-crdt-plastic-merge-evidence.json,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            crates/symbotree-daemon/src/online_plasticity.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/elementwise_float_crdt_plastic_merge.py,
+            python/symbotree_orchestrator/tests/test_elementwise_float_crdt_plastic_merge.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          3520 residual. Same-tenant element-wise float CRDT merge of divergent
+          plastic adapters (per-coordinate LWW-Register on coord_updates + bits
+          tie-break) then box clip Π_C; sync_mode=crdt_ew under
+          SYMBOTREE_PLASTIC_CRDT=1. Honesty fields crdt_ticket / crdt_applied /
+          crdt_rule / crdt_coords_merged / crdt_clip_ok on existing plasticity
+          envelope. Phase 0 records unlock continuity from 3517–3520 (refs
+          #203–#210). CRDT pin off keeps whole-artifact LWW (3518–3520
+          non-regress; never silent hybrid). Refuse cross-tenant / prior_hash
+          mismatch; never maturity overwrite. Fail-closed CI defaults unchanged.
+          mcp_tools_new=0. Not maturity retrain; not new MCP tool/mode; not L5
+          auto-merge.
+        depends_on: [COGARCH-3520]
