@@ -1,28 +1,44 @@
 # LIVE-0009 — Closed-loop CI discovery honesty (CiDisc)
 
+**Status:** `live_proven_post_redeploy`  
+**Evidence:** `docs/project-files/14-world/LIVE-0009-ci-discovery-honesty-evidence.json`  
+**Ship PR:** https://github.com/RiboRabbit/symbotree/pull/252 (merged `99a89f6`)  
+**Postdeploy branch:** `cursor/live-0009-postdeploy-evidence-cd28`
+
 ## Verdict
 
-**unit_proven.** Phase 0 live \(k=3\) dry-runs under `LOAD=0` already returned identical `ci_gates=[fmt,clippy,test,sast]` with `false_promote=0`. Honesty was incomplete (no `ci_discovery_*` envelope), so we shipped a surgical `CiDiscoveryHonesty` stamp — not a CI workflow rewrite.
+Surgical `CiDiscoveryHonesty` on closed-loop analyze — not a CI workflow rewrite. Phase 0 had deterministic gates; honesty was incomplete; post-redeploy flat `ci_discovery` is live on MCP.
 
 Claim bound: `analyze_ci_discovery_O_workflows_not_ci_green_not_promote`.
 
-## Phase 0
+## Post-redeploy (2026-08-09)
+
+| Check | Live result |
+|-------|-------------|
+| Flat `ci_discovery` on `run_closed_loop` | **present** (`ticket=LIVE-0009`) |
+| \(k=3\) dry_run gates | identical `[fmt,clippy,test,sast]` |
+| `ci_discovery_ok` | `true` |
+| `promote_ready` / `world_to_repo_applied` | `false` / `false` |
+| `claim_bound` | `analyze_ci_discovery_O_workflows_not_ci_green_not_promote` |
+| Plane tip / `origin/main` | both `99a89f6` (merged #252) |
+| tip_lag (LIVE-0014) | present; `sync_applied=false` |
+| LIVE-0013 empty sources | `probe_sources_absent` |
+| Maturity pin | `5e29a6ec…` unchanged |
+| `mcp_tools_new` / unlock | `0` / absent; `e4_fs_stitch=absent_single_host_poc` |
+
+## Phase 0 (pre-redeploy)
 
 | Check | Result |
 |-------|--------|
-| `land` tip_lag (LIVE-0014) | present; `sync_applied=false`; `e4_fs_stitch=absent_single_host_poc` |
-| \(k=3\) `run_closed_loop` dry_run | identical gates; analyze ok |
-| LIVE-0013 empty sources | `probe_sources_absent` |
-| LIVE-0005 blank name | `query_name_blank` |
-| Maturity sha256 | `5e29a6ec…` unchanged |
+| \(k=3\) dry_run gates | identical; analyze ok |
+| Flat `ci_discovery` | **absent** (plane binary pre-ship) |
+| tip_lag / LIVE-0013 / maturity | held |
 
-Locate: `query_ast_node(check_ci_gate_surface)` → edit hash `db0125df…` / node_id `2384`.
+## What shipped
 
-## What changed
-
-- `CiDiscoveryHonesty` on `ClosedLoopReport` (+ flat `ci_discovery` on MCP `run_closed_loop`)
-- Fail-closed default; success path never sets `world_to_repo_applied` / `promote_ready`
-- Unit: stable gates across \(k=3\); missing workflows → `ci_discovery_ok=false`
+- `CiDiscoveryHonesty` on `ClosedLoopReport` (+ flat `ci_discovery` on MCP)
+- Fail-closed default; never sets promote from analyze
+- Unit: \(k=3\) stable + missing-workflows fail-closed
 
 ## Complexity
 
@@ -30,16 +46,16 @@ Locate: `query_ast_node(check_ci_gate_surface)` → edit hash `db0125df…` / no
 T_{\mathrm{discover}}=O(|W|)\quad(|W|=3\text{ fixed workflows})\qquad\text{full-repo pack refused}
 \]
 
-## OPT adjacency (measure only)
+## OPT adjacency (measure only; residual)
 
 | Card | Result |
 |------|--------|
-| OPT-platform-pack-clamp | `platform.rs` raw≈56k tok; thr=95 → 380 stream; **not clamped**. Residual: prefer R3 edit / high threshold. |
-| OPT-ringbuf-drain-observe | attach ok (7) under concurrent drain; 0 dropped. p95 not instrumented — residual. |
+| OPT-platform-pack-clamp | not clamped this session; prefer R3 edit |
+| OPT-ringbuf-drain-observe | attach ok under drain; p95 not instrumented |
 
 ## Non-claims
 
-No multi-host / unlock / L5 / edge widen / maturity retrain / new tool or `pack_context` mode. Flat live MCP field awaits plane redeploy (`live_proven_post_redeploy` is a follow-up ops card).
+No multi-host / unlock / L5 / edge widen / maturity retrain / new tool or `pack_context` mode. OPT-* not shipped.
 
 ## Falsifier
 
