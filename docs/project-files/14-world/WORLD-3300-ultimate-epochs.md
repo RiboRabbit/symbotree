@@ -17,9 +17,9 @@ later epochs open only via explicit product ask + new catalog phase.
 | **E1** | Calibrated intuition | Learn \(\mathbf{w}(C)\) from clinic/soak outcomes; improve Cal(\(\sigma\)) | E0 | Silent weight drift without evidence; see [WORLD-3400](./WORLD-3400-e1-calibrated-intuition.md) / [WORLD-3401 ADR](./WORLD-3401-e1-calibration-adr.md) / [WORLD-3405 gate](./WORLD-3405-cal-kpi-gate-evidence.json) (promote still false) |
 | **E2** | Quotient cosmos | Archetype atlas with \(m\ge m^\star\approx 3.18\) fitting one reply | E0 | STREAM-302 math rewrite |
 | **E3** | Shared worlds | Multi-agent fork/merge of \(H(S)\); CRDT-ish patches | E0 + multi-client | Cross-tenant leakage — **completion via WORLD-3605/3606** (3512 PoC shipped) |
-| **E4** | True remote stitch | CLOUD-1607 FS identity so remote plane packs agent bytes | CLOUD-1607 ADR (**Accepted**; Phase 28 open) | Pretend remote saw local bytes — **PoC COGARCH-3520; soak WORLD-3607** |
+| **E4** | True remote stitch | CLOUD-1607 FS identity so remote plane packs agent bytes | CLOUD-1607 ADR (**Accepted**; Phase 28 open) | Pretend remote saw local bytes — **PoC COGARCH-3520; soak WORLD-3607 (unlock-absent honesty; two-host still unlock-gated)** |
 | **E5** | Attending clinic | Stronger auto-Dx→Rx proposals; still sandbox + human merge | E1 | L5 auto-merge to main |
-| **E6** | Fleet atlas | Sticky-host / multi-host shared atlas + blast-radius | E3+E4 | Public edge mutators — **PoC 3513; fleet path WORLD-3602..3608** |
+| **E6** | Fleet atlas | Sticky-host / multi-host shared atlas + blast-radius | E3+E4 | Public edge mutators — **PoC 3513; fleet path WORLD-3602..3608 (`single_host_proven` arrived; multi-host deferred)** |
 | **E∞** | Infinite horizon | \(\mathrm{Cov}\to 1\) while \(\|S\|_c\le B\) continuously | All prior | Dropping honesty / budget laws — **PoC 3514; Cov soak continues under WORLD-3603 evolve sync** |
 
 ## Invariants that survive every epoch
@@ -46,7 +46,9 @@ an explicit E5 ask.
 durable world↔repo sync + multi-agent leased coordination. Child tickets
 WORLD-3601..3608 are the E3+E4+E6 **completion** path (not a new pack tool).
 **WORLD-3601 ADR Accepted** (2026-08-09) — freezes WorldCommit / sync / leases /
-W1–W8. **WORLD-3602 Implemented** (durable WorldCommit); next implementable is
-WORLD-3603 (Repo→World sync) Implemented. Next: WORLD-3604 (World→Repo).
-COGARCH-3523 multi-host soak maps to
-WORLD-3607 under unlock. L5 remains forbidden.
+W1–W8. **WORLD-3602..3606 Implemented**. **WORLD-3607** unlock-absent honesty
+shipped (live multi-host not claimed). **WORLD-3608** fleet KPI gate:
+`gate_pass=true` under **`fleet_posture=single_host_proven`** (unlock still
+absent; `e4_fs_stitch=absent_single_host_poc`; multi-host / full E4 deferred).
+L5 remains forbidden. Do **not** claim multi-host / E4 two-host from single-host
+sticky PoC.

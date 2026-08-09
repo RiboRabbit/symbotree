@@ -1,0 +1,398 @@
+{
+  "ticket": "WORLD-3608",
+  "epic": "WORLD-3600",
+  "phase": 46,
+  "status": "single_host_proven_gate_pass_live_phase0",
+  "claim": "Aggregate W1–W8 fleet KPI gate under honest single-host proven posture when human_unlock_3523_multi_host_soak is ABSENT. Fixture-only measurement cannot set gate_pass (WORLD-3405). Multi-host / full E4 soak deferred (not in gate). promote_ready remains false for L5. No new MCP tool; maturity pin untouched.",
+  "measured_at": "2026-08-09T12:38:04Z",
+  "git_sha_workspace": "9057b6d4189ec6c917fb327150f27ff5b68a9604",
+  "git_sha_plane_tip_observed": "b23fa35ecc26998848fa6b4c7ec178777b583ed0",
+  "branch": "cursor/world-3608-fleet-kpi-gate-d9ed",
+  "world_id_phase0": "world-3608-fleet-kpi",
+  "session_id_phase0": "world-3608-fleet-kpi",
+  "schema": {
+    "id": "symbotree-world-commit-v1",
+    "unchanged_from": "WORLD-3601/3602 freeze",
+    "library": "crates/symbotree-daemon/src/fleet_kpi_gate.rs",
+    "bin": "symbotree-fleet-kpi-gate",
+    "python": "python/symbotree_orchestrator/symbotree_orchestrator/fleet_kpi_gate.py",
+    "reuses": [
+      "WORLD-3602 WorldCommit",
+      "WORLD-3603/3604 sync evidence",
+      "WORLD-3605 leases",
+      "WORLD-3606 orchestrator",
+      "WORLD-3607 resolve_unlock",
+      "AUTONOMY_EDGE_TOOLS pack_context-off-edge"
+    ],
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0,
+    "world_commit_schema_fork": false
+  },
+  "unlock": {
+    "id": "human_unlock_3523_multi_host_soak",
+    "live_status": "absent",
+    "live_reason": "unlock_artifact_absent",
+    "decision": "fleet_posture=single_host_proven; multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; multi-host slice deferred"
+  },
+  "mathematical_claim": {
+    "statement": "gate_pass=1 ⇒ (∧_{i=1..8} W_i met under stated posture) ∧ fixture_only_lift=0 ∧ false_promote_to_main=0 ∧ maturity_fs_mutated=0. Unlock absent ⇒ fleet_posture=single_host_proven ∧ multi_host_claimed=0 ∧ e4_fs_stitch=absent_single_host_poc. Aggregate O(|W|) with |W|=8; never Θ(N) full-repo pack.",
+    "latex": "\\mathrm{unlock}=0 \\Rightarrow \\mathrm{fleet\\_posture}=\\mathrm{single\\_host\\_proven}\\land\\mathrm{multi\\_host\\_claimed}=0;\\quad \\mathrm{gate\\_pass}=1\\Rightarrow\\bigwedge_{i=1}^{8}W_i\\land\\mathrm{fixture\\_only}=0",
+    "complexity": {
+      "aggregate": "O(|W|)",
+      "wi_count": 8,
+      "unlock_resolve": "O(1)",
+      "edge_allowlist_scan": "O(|E|)",
+      "full_repo_pack": "refused",
+      "unbounded_history": "refused",
+      "proof_sketch": "Fixed checklist |W|=8; each Wi is O(1) field predicates over live envelope + documented evidence flags; unlock resolve reuses WORLD-3607 O(1); edge scan over frozen AUTONOMY_EDGE_TOOLS; fixture_only or live_envelope_absent ⇒ gate_pass forced false (3405)."
+    },
+    "assumptions": {
+      "live_unlock": "absent on private-plane and workspace",
+      "multi_host": "not claimed; deferred until unlock+two-host",
+      "w6_measure": "WORLD-3606 documented under stated fixture wall-clock/J assumptions plus live non-regress",
+      "ci_pins": "LOAD=0; plasticity/sync/RPC/session/CRDT/retrain/unlock not CI defaults",
+      "not_claimed": [
+        "live_multi_host_proven",
+        "e4_fs_stitch_upgrade",
+        "L5_promote_ready",
+        "fixture_only_gate_pass"
+      ]
+    },
+    "falsifier": "Any gate_pass from fixture-only; multi_host_claimed without unlock; e4 advanced from single-host sticky alone; maturity silent mutate; new MCP tool; Θ(N) full-repo pack as fleet proof"
+  },
+  "maturity_pin": {
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "prior_archived": {
+      "content_hash_prefix": "ee35f1f",
+      "sha256_prefix": "4e7891be"
+    },
+    "unchanged": true,
+    "fs_mutated_during_ticket": false
+  },
+  "inventory": {
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0,
+    "private_plane_tools_observed": 17
+  },
+  "phase0_live_baseline": {
+    "plane": "symbotree-private-plane",
+    "notes": "Reconfirm 3508–3525 under default pins; tip ≥ b23fa35 (3607 merge; workspace also includes docs PR #230 → 9057b6d); WorldCommit write on land/evolve; empty_lease_set lease_refuse; sticky e4_fs_stitch=absent_single_host_poc; unlock 3523 absent; Cal on H'; maturity sha256 5e29a6ec…; promote_ready false; mcp_tools_new=0.",
+    "envelope_reconfirm_3508_3525": {
+      "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "cal_gate_passed": true,
+      "e_infinity_ticket": "COGARCH-3514",
+      "claim_bound": "working_set_coverage_under_B_not_omniscience",
+      "sticky_ticket": "COGARCH-3513",
+      "sticky_e4_fs_stitch": "absent_single_host_poc",
+      "sticky_cross_tenant_leakage": 0,
+      "plasticity_enabled": false,
+      "plasticity_reason": "plasticity_disabled",
+      "durable_written": false,
+      "promote_ready": false,
+      "sync_mode": "inactive",
+      "sync_transport": "none",
+      "sync_bit_identical": false,
+      "stitch_ticket": "COGARCH-3520",
+      "crdt_applied": false,
+      "retrain_ticket": "COGARCH-3522",
+      "maturity_fs_mutated": false,
+      "mcp_tools_new": 0,
+      "fs_identity": "session",
+      "fs_identity_detection": "workspace_session",
+      "pass": true
+    },
+    "promote_status_baseline": {
+      "status_present": false,
+      "main_untouched": true,
+      "false_promote_to_main": 0,
+      "world_to_repo_applied": false
+    },
+    "path": [
+      {
+        "step": 1,
+        "mode": "land",
+        "H(S)": "f136f8602f99bac4efe837a46ccdafafe7bcfb9b53939ab767832581d7566087",
+        "LAND_tokens": 1104,
+        "clamped": false,
+        "context_loss": false,
+        "schema_emitted": true,
+        "continents": 12,
+        "world_commit_written": true,
+        "tip_git_sha": "b23fa35ecc26998848fa6b4c7ec178777b583ed0",
+        "world_commit_git_sha": "b23fa35ecc26998848fa6b4c7ec178777b583ed0",
+        "e4_fs_stitch": "absent_single_host_poc"
+      },
+      {
+        "step": 2,
+        "mode": "roam",
+        "focus": ["crates/symbotree-daemon/src/multi_host_soak.rs"],
+        "H(S)": "21c5e0718bdc3df7879dd5ae66c971f8379c2aec0fe8ea3a8a455cae268d8147",
+        "horizon_tokens": 453,
+        "clamped": false,
+        "context_loss": false,
+        "roam_hit": true
+      },
+      {
+        "step": 3,
+        "mode": "evolve",
+        "prior_H(S)": "21c5e0718bdc3df7879dd5ae66c971f8379c2aec0fe8ea3a8a455cae268d8147",
+        "H(S)": "21c5e0718bdc3df7879dd5ae66c971f8379c2aec0fe8ea3a8a455cae268d8147",
+        "never_reland": true,
+        "patch_over_B": 0.0,
+        "changed_subtree_roots": 0,
+        "world_commit_written": true
+      },
+      {
+        "step": 4,
+        "tool": "execute_ast_surgery",
+        "apply": true,
+        "world_id": "world-3608-fleet-kpi",
+        "agent_id": "agent-3608-probe",
+        "mode": "lease_refuse",
+        "refuse_reason": "empty_lease_set",
+        "lease_violation_refuse": true,
+        "cross_tenant_leakage": 0,
+        "applied": 0
+      },
+      {
+        "step": 5,
+        "tool": "query_ast_node",
+        "name": "resolve_unlock",
+        "path": "crates/symbotree-daemon/src/multi_host_soak.rs",
+        "match_count": 1,
+        "node_id": 1159,
+        "ok": true
+      }
+    ],
+    "unlock_check": {
+      "artifact_present": false,
+      "env_granted": false,
+      "status": "absent",
+      "multi_host_claimed": false
+    },
+    "pass": true
+  },
+  "fleet_gate": {
+    "gate_pass": true,
+    "fleet_posture": "single_host_proven",
+    "multi_host_claimed": false,
+    "fixture_only": false,
+    "fixture_only_refuse": false,
+    "live_envelope_present": true,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "false_promote_to_main": 0,
+    "maturity_fs_mutated": false,
+    "mcp_tools_new": 0,
+    "wi": {
+      "W1": {
+        "pass": true,
+        "measure": "never_reland; working_set claim_bound; clamped=0; context_loss=0",
+        "source": "live_phase0"
+      },
+      "W2": {
+        "pass": true,
+        "measure": "world_commit_written + git_sha on land/evolve",
+        "source": "live_phase0"
+      },
+      "W3": {
+        "pass": true,
+        "measure": "WORLD-3603 documented non-fixture + evolve path present",
+        "source": "documented_non_fixture_plus_live_evolve"
+      },
+      "W4": {
+        "pass": true,
+        "measure": "main_untouched; false_promote_to_main=0; promote_ready_l5=false",
+        "source": "list_promote_status_live"
+      },
+      "W5": {
+        "pass": true,
+        "measure": "empty_lease_set lease_refuse; cross_tenant_leakage=0",
+        "source": "live_phase0"
+      },
+      "W6": {
+        "pass": true,
+        "measure": "WORLD-3606 implemented under stated fixture wall-clock/J assumptions; paths present non-regress",
+        "source": "documented_non_fixture_plus_catalog"
+      },
+      "W7": {
+        "pass": true,
+        "measure": "maturity sha256 5e29a6ec…; Cal pass; plasticity fail-closed",
+        "source": "live_phase0",
+        "multi_host_slice": "deferred_unlock_absent"
+      },
+      "W8": {
+        "pass": true,
+        "measure": "mcp_tools_new=0; pack_context off autonomy-edge",
+        "source": "live_envelope_plus_allowlist"
+      }
+    },
+    "deferred": [
+      "multi_host_soak_full_E4",
+      "e4_fs_stitch_two_host_upgrade"
+    ]
+  },
+  "acceptance": {
+    "A1_fleet_posture": {
+      "target": "unlock absent ⇒ single_host_proven; multi_host_claimed=false",
+      "observed": "fleet_posture=single_host_proven; multi_host_claimed=false",
+      "pass": true
+    },
+    "A2_w1_w6": {
+      "target": "each Wi measurable pass/fail from live or documented non-fixture",
+      "observed": "W1–W6 pass under stated sources",
+      "pass": true
+    },
+    "A3_w7": {
+      "target": "maturity sha256 5e29a6ec…; Cal pass; plasticity fail-closed",
+      "observed": "pin unchanged; cal_gate_passed=true; plasticity_enabled=false",
+      "pass": true
+    },
+    "A4_w8": {
+      "target": "mcp_tools_new=0; pack_context off autonomy-edge",
+      "observed": "mcp_tools_new=0; allowlist check true",
+      "pass": true
+    },
+    "A5_fixture_only": {
+      "target": "cannot set gate_pass=true",
+      "observed": "unit+integration+python refuse",
+      "pass": true
+    },
+    "A6_gate_pass": {
+      "target": "true only if required Wi met under stated posture",
+      "observed": "gate_pass=true under single_host_proven; false on fixture-only / Wi fail",
+      "pass": true
+    },
+    "A7_l5": {
+      "target": "false_promote_to_main=0; promote_ready false for L5",
+      "observed": "0 / promote_ready_l5=false",
+      "pass": true
+    },
+    "A8_envelopes": {
+      "target": "3508–3525 non-regress; 3607 unlock-absent honesty non-regress",
+      "observed": "Phase 0 live envelope; unlock absent",
+      "pass": true
+    },
+    "A9_complexity": {
+      "target": "no Θ(N) full-repo pack; aggregate O(|W|)",
+      "observed": "complexity.aggregate=O(|W|); full_repo_pack=refused",
+      "pass": true
+    },
+    "A10_docs_poa": {
+      "target": "living-brain / ultimate-epochs honest single-host vs multi-host deferred",
+      "observed": "updated in this ticket",
+      "pass": true
+    },
+    "A11_catalog": {
+      "target": "honest 3608 status; epic close only if gate warrants",
+      "observed": "single_host_proven_gate_pass_live_phase0; Phase 46 close criteria noted with residual multi-host unlock",
+      "pass": true
+    },
+    "A12_maturity": {
+      "target": "sha256 5e29a6ec… unchanged",
+      "observed": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+      "pass": true
+    },
+    "A13_local_ci": {
+      "target": "fmt + clippy -D warnings + LOAD=0 cargo test --workspace (+ Python)",
+      "observed": "cargo fmt --check ok; LOAD=0 cargo clippy --workspace --all-targets -- -D warnings ok; LOAD=0 cargo test --workspace ok (incl. host_parse after rename of &raw); pytest test_fleet_kpi_gate.py 4 passed; maturity sha256 5e29a6ec… unchanged",
+      "pass": true
+    }
+  },
+  "test_matrix": {
+    "unit": [
+      "crates/symbotree-daemon/src/fleet_kpi_gate.rs::tests",
+      "python/symbotree_orchestrator/tests/test_fleet_kpi_gate.py"
+    ],
+    "integration": [
+      "crates/symbotree-daemon/tests/world_3608_fleet_kpi_gate.rs"
+    ],
+    "live_mcp": [
+      "pack_context land/roam/evolve Phase 0",
+      "execute_ast_surgery empty-lease lease_refuse",
+      "list_promote_status W4 defaults",
+      "unlock absent honesty",
+      "post-change land + lease refuse + promote defaults"
+    ],
+    "flakiness_controls": {
+      "ENV_LOCK": "Mutex around UNLOCK_ENV mutation where applicable",
+      "pins_not_ci_defaults": [
+        "LOAD",
+        "PLASTICITY",
+        "ADAPTIVE_TAU",
+        "DURABLE_WRITE",
+        "PROMOTE_AUTHORIZE",
+        "SYNC_PEER",
+        "SYNC_RPC",
+        "FS_IDENTITY",
+        "WORKSPACE_SESSION",
+        "PLASTIC_CRDT",
+        "MATURITY_RETRAIN",
+        "SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK"
+      ],
+      "maturity_restore": "autouse fixtures; content_hash 57319b31… / sha256 5e29a6ec…"
+    },
+    "regression_list_3508_3525": [
+      "Cal on H'",
+      "E∞ claim_bound",
+      "sticky e4_fs_stitch honesty",
+      "plasticity fail-closed",
+      "sync/crdt/retrain tickets present fail-closed",
+      "mcp_tools_new=0",
+      "lease_refuse empty_lease_set",
+      "3607 unlock-absent honesty"
+    ]
+  },
+  "post_change_live": {
+    "measured_at": "2026-08-09T12:49:48Z",
+    "plane": "symbotree-private-plane",
+    "notes": "Post-change live reconfirm on current private-plane tip (still b23fa35 / pre-3608 MCP redeploy). Envelopes 3508–3525 remain green: Cal on H'; sticky e4_fs_stitch=absent_single_host_poc; plasticity fail-closed; mcp_tools_new=0; WorldCommit write; empty_lease_set lease_refuse; unlock absent. Local bin ci-gate + synthetic single_host_proven green. New fleet_kpi_gate.rs awaits plane redeploy for roam-hit (daemon continent still 39 files on plane).",
+    "envelope_reconfirm_3508_3525": {
+      "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "cal_gate_passed": true,
+      "sticky_e4_fs_stitch": "absent_single_host_poc",
+      "plasticity_enabled": false,
+      "maturity_fs_mutated": false,
+      "mcp_tools_new": 0,
+      "pass": true
+    },
+    "local_bin": {
+      "ci_gate_ok": true,
+      "unlock_present": false,
+      "fixture_only_refuse_gate_pass": false,
+      "synthetic_single_host_gate_pass": true,
+      "synthetic_fleet_posture": "single_host_proven"
+    },
+    "unlock_check": {
+      "status": "absent",
+      "multi_host_claimed": false
+    },
+    "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "pass": true
+  },
+  "handoff": {
+    "next": "product review of gate JSON; MCP redeploy then roam-hit fleet_kpi_gate.rs; multi-host remains unlock-gated (COGARCH-3523 / WORLD-3607 unlock)",
+    "residual": [
+      "LIVE-0004..0010",
+      "L5 auto-merge forbidden",
+      "COGARCH-3523 live two-host when unlock granted",
+      "post_merge_MCP_redeploy_roam_hit"
+    ]
+  },
+  "stress_test": {
+    "fixture_score_inflation": "Synthetic Wi all-green without live_envelope_present must refuse gate_pass — covered by A5 + stale-evidence test.",
+    "single_host_overclaims_E4_E6": "fleet_posture=single_host_proven must never advance e4_fs_stitch or multi_host_claimed — covered by unlock-absent inflation test.",
+    "stale_evidence_json_lie": "Reading 3602–3607 JSON alone without live envelope cannot set gate_pass — covered by world_3608_stale_evidence_without_live_cannot_pass.",
+    "simpler_wins": "A one-shot checklist doc without a bin would suffice for a single human review; the bin exists so CI can refuse fixture-only gate_pass mechanically and agents can re-run after each redeploy."
+  },
+  "non_goals_honored": [
+    "no 3602-3607 rewrites",
+    "no WorldCommit schema fork",
+    "no new MCP tool / pack_context mode",
+    "no autonomy-edge widen",
+    "no L5 auto-merge",
+    "no silent maturity mutate",
+    "no fake multi-host from single-host sticky",
+    "no fixture-only gate_pass"
+  ]
+}

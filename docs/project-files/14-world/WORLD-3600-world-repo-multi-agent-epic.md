@@ -1,8 +1,8 @@
 # WORLD-3600 | World↔Repo Multi-Agent Field
 
-**Status:** Charter (product ask recorded 2026-08-09); **WORLD-3601 ADR Accepted**; **WORLD-3602 Implemented**; **WORLD-3603 Implemented**; **WORLD-3604 Implemented**; **WORLD-3605 Implemented**; **WORLD-3606 Implemented**  
+**Status:** Charter (product ask recorded 2026-08-09); **WORLD-3601 ADR Accepted**; **WORLD-3602 Implemented**; **WORLD-3603 Implemented**; **WORLD-3604 Implemented**; **WORLD-3605 Implemented**; **WORLD-3606 Implemented**; **WORLD-3607 unlock_absent_honesty_shipped_live_proven_post_redeploy**; **WORLD-3608 single_host_proven_gate_pass_live_phase0**  
 **Epic id:** WORLD-3600  
-**Catalog phase:** 46 (open; 3601–3606 implemented; 3607 unlock_absent_honesty_shipped_live_proven_post_redeploy; 3608 pending)  
+**Catalog phase:** 46 (3601–3608 shipped under stated honesty; multi-host remains unlock-gated residual; L5 forbidden)  
 **Parent lineage:** WORLD-3300 Living World (E0 complete) → WORLD-3400 E1 → COGARCH-3500 cognitive PoCs → **this epic completes E3/E4/E6 product path** without inventing a second MCP tool  
 **Out of scope by default:** new MCP tool / new `pack_context` mode; public `autonomy-edge` widen; `SYMBOTREE_ALLOW_TOOLS=all` on public; L5 auto-merge to `main`; STREAM-302 rewrite; silent maturity overwrite
 
@@ -238,4 +238,4 @@ Leases + orchestrated split.
 
 This epic may proceed because **product explicitly asked** (2026-08-09) to plan/achieve world↔repo multi-agent sync. Child tickets stay **pending** until implemented. Do not widen edge. Do not open L5 from this charter.
 
-**Next concrete ticket:** WORLD-3608 (fleet KPI / PoA) — WORLD-3607 unlock_absent_honesty_shipped (live multi-host not claimed; single-host handoff).
+**Next concrete ticket:** product review of WORLD-3608 gate JSON; multi-host remains unlock-gated (COGARCH-3523 / WORLD-3607 unlock). Residual: LIVE-0004..0010; L5 forbidden.
