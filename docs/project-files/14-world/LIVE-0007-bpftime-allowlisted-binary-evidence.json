@@ -4,7 +4,7 @@
   "phase": "unit_proven",
   "status": "unit_proven",
   "live_proven_post_redeploy": false,
-  "claim": "Session-allowlisted debug ELF `.symbotree/fixtures/bpftime_attach_victim` makes attach_bpftime_probes happy-path reachable under FS identity=session once plane tip includes the fixture. Missing binary remains refuse_code=probe_binary_not_found (LIVE-0011 shape held) with recovery_hint pointing at the allowlisted ELF. Unit + daemon_rpc + full local Rust CI green. Live private-plane tip still 41155c48 (behind this PR and origin/main f57f6e8); live allowlisted attach therefore refuses with probe_binary_not_found — stamped unit_proven + tip lag, not live_proven_post_redeploy. /usr/bin/true alone does not close LIVE-0007.",
+  "claim": "Session-allowlisted debug ELF `.symbotree/fixtures/bpftime_attach_victim` makes attach_bpftime_probes happy-path reachable under FS identity=session once plane tip includes the fixture. Missing binary remains refuse_code=probe_binary_not_found (LIVE-0011 shape held) with recovery_hint pointing at the allowlisted ELF. Unit + daemon_rpc + full local Rust CI green. Live private-plane tip still 41155c48 (behind this PR and origin/main f57f6e8); live allowlisted attach therefore refuses with probe_binary_not_found \u2014 stamped unit_proven + tip lag, not live_proven_post_redeploy. /usr/bin/true alone does not close LIVE-0007.",
   "mathematical_claim": {
     "success": "\u2203 binary \u2208 {.symbotree/**, artifacts/**} \u2227 readable_on_plane \u2227 attach_bpftime_probes(binary, sources) \u21d2 (ok=true \u2227 honest probe fields) \u2228 (ok=false \u2227 \u2203 refuse_code \u2227 \u00acattach_ok)",
     "unit_proven": "workspace absolute path to committed ELF + raw_sql.c \u21d2 ok=true \u2227 attachment_count\u22651 \u2227 ELF magic \\x7fELF",
@@ -34,7 +34,7 @@
   "phase0_choice": {
     "chosen": "commit tiny ELF + C under .symbotree/fixtures/",
     "rejected": "artifacts-only staging; honest unblockable residual",
-    "why": "artifacts/ is gitignored (never on plane tip). gcc available; ~18KiB ELF64 x86-64 with debug_info is cheapest honest allowlisted path. /usr/bin/true already attaches but is system binary — partial smoke only.",
+    "why": "artifacts/ is gitignored (never on plane tip). gcc available; ~18KiB ELF64 x86-64 with debug_info is cheapest honest allowlisted path. /usr/bin/true already attaches but is system binary \u2014 partial smoke only.",
     "complexity_bound": "attach O(|targets|); refuse O(1); fixture staging O(|bytes|)"
   },
   "maturity_pin": {
@@ -62,7 +62,10 @@
       "sha256_binary": "89d8385551a66dbb397561800662cf9e0e450588e7905ec68bc0a764afcc66c8",
       "sha256_source": "0cda9859b7cf09a1483112ec3b99fb9e4487fd47da1d3b81a3daa4d1ef50980f"
     },
-    "allowlist": [".symbotree/**", "artifacts/**"],
+    "allowlist": [
+      ".symbotree/**",
+      "artifacts/**"
+    ],
     "samples_write_denied": true,
     "usr_bin_true_is_not_completion": true
   },
@@ -70,12 +73,17 @@
     "LIVE_0011_held": [
       {
         "refuse_code": "probe_binary_not_found",
-        "tools": ["attach_bpftime_probes"],
+        "tools": [
+          "attach_bpftime_probes"
+        ],
         "ticket": "LIVE-0011",
         "recovery_next_call_binary": ".symbotree/fixtures/bpftime_attach_victim"
       }
     ],
-    "LIVE_0008_non_regress": ["usdt_source_not_found", "usdt_language_unsupported"]
+    "LIVE_0008_non_regress": [
+      "usdt_source_not_found",
+      "usdt_language_unsupported"
+    ]
   },
   "phase0_live_baseline": {
     "missing_binary": {
@@ -88,7 +96,7 @@
       "call": "attach_bpftime_probes binary=/usr/bin/true path=.symbotree/fixtures/raw_sql.c",
       "ok": true,
       "attachment_count": 7,
-      "note": "PARTIAL ONLY — not LIVE-0007 completion"
+      "note": "PARTIAL ONLY \u2014 not LIVE-0007 completion"
     },
     "allowlisted_inventory": {
       "existing_elf_under_symbotree_or_artifacts": false,
@@ -253,5 +261,6 @@
     "/usr/bin/true alone closes LIVE-0007",
     "LIVE-0008 re-ship"
   ],
-  "falsifier_result": "Falsifier NOT triggered for unit path. Live allowlisted attach correctly refuses under tip lag (no false attach_ok). Claiming live_proven_post_redeploy now WOULD trigger falsifier — avoided."
+  "falsifier_result": "Falsifier NOT triggered for unit path. Live allowlisted attach correctly refuses under tip lag (no false attach_ok). Claiming live_proven_post_redeploy now WOULD trigger falsifier \u2014 avoided.",
+  "git_sha_branch": "b5f1bb4555917477c3d63acfe7af57cac4376fb3"
 }
