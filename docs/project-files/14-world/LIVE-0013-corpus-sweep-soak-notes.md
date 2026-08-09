@@ -26,7 +26,7 @@ Sweep evidence + ranked backlog remain; remaining backlog items are **not** clai
 
 ## Residuals
 
-- LIVE-0014 tip-lag honesty — **unit_proven_redeploy_residual** (PR #250); live land field pending plane redeploy
+- LIVE-0014 tip-lag honesty — **live_proven_post_redeploy** (PR #250 → tip `ab481b2…`)
 - LIVE-0009 CI discovery
 - Ranked backlog (platform pack policy, ringbuf soak, …)
 - Multi-host unlock still absent
