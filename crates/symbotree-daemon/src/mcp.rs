@@ -221,6 +221,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 `.symbotree/fixtures/bpftime_attach_victim` with source \
                 `.symbotree/fixtures/raw_sql.c`. LIVE-0011: missing file → \
                 ok=false refuse_code=probe_binary_not_found + recovery_hint \
+                (not opaque -32000). LIVE-0013: empty path/sources → \
+                ok=false refuse_code=probe_sources_absent + recovery_hint \
                 (not opaque -32000)."
                 .into(),
             input_schema: json!({
@@ -237,11 +239,14 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "sources": {
                         "type": "array",
                         "items": { "type": "string" },
-                        "description": "Source files whose high-risk AST nodes become probe targets"
+                        "description": "Source files whose high-risk AST nodes become probe targets. \
+                            LIVE-0013: empty sources with no path → ok=false refuse_code=probe_sources_absent \
+                            (not opaque -32000)."
                     },
                     "path": {
                         "type": "string",
-                        "description": "Single source file (alias for sources=[path])"
+                        "description": "Single source file (alias for sources=[path]). \
+                            LIVE-0013: omit path with empty sources → probe_sources_absent."
                     },
                     "pid": {
                         "type": "integer",
