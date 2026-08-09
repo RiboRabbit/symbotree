@@ -1246,6 +1246,189 @@ fn selector_absent_honesty(index_truncated: bool) -> Value {
     })
 }
 
+/// LIVE-0012: path-only index re-rank ticket (suboptimal dump quality only).
+pub const PATH_ONLY_INDEX_RANK_TICKET: &str = "LIVE-0012";
+
+/// LIVE-0012 stable rank policy id stamped on path-only dumps.
+pub const PATH_ONLY_INDEX_RANK: &str = "named_decl_priority";
+
+/// LIVE-0012 claim bound: re-rank within fixed L; never clear selector_absent.
+pub const PATH_ONLY_INDEX_CLAIM_BOUND: &str =
+    "named_decl_priority_rerank_L_fixed_selector_absent_holds";
+
+/// Named declaration kinds preferred in the path-only page (LIVE-0012 minimum
+/// set + language-equivalent class/method kinds for non-Rust fixtures).
+pub fn is_named_decl_kind(kind: &str) -> bool {
+    matches!(
+        kind,
+        // Rust
+        "function_item"
+            | "struct_item"
+            | "enum_item"
+            | "impl_item"
+            | "mod_item"
+            | "trait_item"
+            | "type_item"
+            | "const_item"
+            | "static_item"
+            | "macro_definition"
+            | "union_item"
+            // Python / C / C++
+            | "function_definition"
+            | "class_definition"
+            | "class_specifier"
+            | "struct_specifier"
+            | "enum_specifier"
+            | "type_definition"
+            // JS / TS / Go / Java / Kotlin (shared names appear once)
+            | "function_declaration"
+            | "class_declaration"
+            | "method_definition"
+            | "method_declaration"
+            | "interface_declaration"
+            | "type_alias_declaration"
+            | "enum_declaration"
+            | "type_declaration"
+            | "object_declaration"
+    )
+}
+
+/// Comment / doc-preamble kinds deferred behind named decls (LIVE-0012).
+pub fn is_comment_kind(kind: &str) -> bool {
+    matches!(
+        kind,
+        "line_comment"
+            | "block_comment"
+            | "doc_comment"
+            | "comment"
+            | "inner_doc_comment_marker"
+            | "outer_doc_comment_marker"
+            | "//"
+    ) || kind.contains("comment")
+}
+
+/// Priority class for path-only emit: named decl ≻ other ≻ comment.
+/// [Algorithmic Master]: lower ordinal = higher priority.
+fn path_only_kind_priority(kind: &str) -> u8 {
+    if is_named_decl_kind(kind) {
+        0
+    } else if is_comment_kind(kind) {
+        2
+    } else {
+        1
+    }
+}
+
+/// LIVE-0012 honesty envelope for the path-only re-rank (does not clear
+/// `selector_absent` / `path_policy=suboptimal_index_dump`).
+fn path_only_rank_honesty(
+    named_decl_in_page: usize,
+    comment_in_page: usize,
+    page_len: usize,
+    named_decl_in_file: usize,
+    comment_in_file: usize,
+) -> Value {
+    let density = if page_len == 0 {
+        0.0
+    } else {
+        named_decl_in_page as f64 / page_len as f64
+    };
+    json!({
+        "index_rank": PATH_ONLY_INDEX_RANK,
+        "path_only_ticket": PATH_ONLY_INDEX_RANK_TICKET,
+        "claim_bound": PATH_ONLY_INDEX_CLAIM_BOUND,
+        "named_decl_in_page": named_decl_in_page,
+        "comment_in_page": comment_in_page,
+        "named_decl_density": density,
+        "named_decl_in_file": named_decl_in_file,
+        "comment_in_file": comment_in_file,
+        "kinds_filter": {
+            "policy": PATH_ONLY_INDEX_RANK,
+            "ticket": PATH_ONLY_INDEX_RANK_TICKET,
+            "page_size_fixed": MAX_INDEXED_NODES_REPORTED,
+            "named_decl_preferred": true,
+            "comment_kinds_deferred": true,
+            "hard_filter": false,
+            "note": "Re-ranks within fixed L; path-only remains suboptimal (selector_absent=true). Comments may fall off the first page; locate via name/hash/node_id → pack_context edit."
+        },
+    })
+}
+
+/// LIVE-0012: one linear pass over cached `(node_id, kind, hash)` rows, emit
+/// top `limit` under named-decl ≻ other ≻ comment priority (stable within class).
+///
+/// Complexity: \(T = O(N)\) scan + \(O(L)\) emit; space \(O(N)\) for the three
+/// partition buffers (or equivalently a streaming heap of size \(L\)).
+fn rank_path_only_index_page(
+    hashes: impl IntoIterator<Item = (u64, String, NodeHash)>,
+    limit: usize,
+) -> (Vec<Value>, Value) {
+    let mut named: Vec<Value> = Vec::new();
+    let mut other: Vec<Value> = Vec::new();
+    let mut comment: Vec<Value> = Vec::new();
+    let mut named_decl_in_file = 0usize;
+    let mut comment_in_file = 0usize;
+
+    for (id, kind, hash) in hashes {
+        let priority = path_only_kind_priority(&kind);
+        let entry = json!({
+            "node_id": id,
+            "kind": kind,
+            "hash": hash.0,
+        });
+        match priority {
+            0 => {
+                named_decl_in_file += 1;
+                named.push(entry);
+            }
+            2 => {
+                comment_in_file += 1;
+                comment.push(entry);
+            }
+            _ => other.push(entry),
+        }
+    }
+
+    let total_available = named.len() + other.len() + comment.len();
+    let mut nodes = Vec::with_capacity(limit.min(total_available));
+    for bucket in [&named, &other, &comment] {
+        for entry in bucket {
+            if nodes.len() >= limit {
+                break;
+            }
+            nodes.push(entry.clone());
+        }
+        if nodes.len() >= limit {
+            break;
+        }
+    }
+
+    let named_decl_in_page = nodes
+        .iter()
+        .filter(|n| {
+            n.get("kind")
+                .and_then(|k| k.as_str())
+                .is_some_and(is_named_decl_kind)
+        })
+        .count();
+    let comment_in_page = nodes
+        .iter()
+        .filter(|n| {
+            n.get("kind")
+                .and_then(|k| k.as_str())
+                .is_some_and(is_comment_kind)
+        })
+        .count();
+    let honesty = path_only_rank_honesty(
+        named_decl_in_page,
+        comment_in_page,
+        nodes.len(),
+        named_decl_in_file,
+        comment_in_file,
+    );
+    (nodes, honesty)
+}
+
 /// LIVE-0005 ticket stamped on empty-name refuse and named-miss honesty.
 pub const QUERY_SELECTOR_HONESTY_TICKET: &str = "LIVE-0005";
 
@@ -1956,21 +2139,13 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
         }
     } else {
         // Default: root identity + a *bounded* node hash index (CTXPACK-1903).
+        // LIVE-0012: re-rank within fixed L so named decls outrank comment
+        // preamble; selector_absent / suboptimal_index_dump honesty stays.
         let hashes = cache
             .node_hashes(&path)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
         let total = hashes.len();
-        let nodes: Vec<Value> = hashes
-            .into_iter()
-            .take(MAX_INDEXED_NODES_REPORTED)
-            .map(|(id, kind, hash)| {
-                json!({
-                    "node_id": id,
-                    "kind": kind,
-                    "hash": hash.0,
-                })
-            })
-            .collect();
+        let (nodes, rank_honesty) = rank_path_only_index_page(hashes, MAX_INDEXED_NODES_REPORTED);
         let index_truncated = total > nodes.len();
         // COGARCH-3525: bare index dumps always carry selector_absent honesty so
         // agents do not treat ok=true + truncated nodes as a successful locate.
@@ -1996,6 +2171,14 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
         });
         if index_truncated {
             payload["index_limit"] = json!(MAX_INDEXED_NODES_REPORTED);
+        }
+        // LIVE-0012 honesty: rank policy + density counters (never a locate).
+        if let Some(obj) = payload.as_object_mut() {
+            if let Some(rank) = rank_honesty.as_object() {
+                for (k, v) in rank {
+                    obj.insert(k.clone(), v.clone());
+                }
+            }
         }
         return Ok(payload);
     }
@@ -5442,6 +5625,174 @@ mod pack_context_tests {
             .as_str()
             .unwrap()
             .contains("pack_context(mode=edit"));
+        // LIVE-0012 honesty stamps ride the same path-only reply.
+        assert_eq!(index["index_rank"], PATH_ONLY_INDEX_RANK);
+        assert_eq!(index["path_only_ticket"], PATH_ONLY_INDEX_RANK_TICKET);
+        assert_eq!(index["kinds_filter"]["hard_filter"], false);
+    }
+
+    /// LIVE-0012: path-only on platform.rs prefers named decls (≥80/100) while
+    /// keeping selector_absent / suboptimal_index_dump honesty. L stays fixed.
+    #[test]
+    fn live_0012_path_only_named_decl_density_on_platform_rs() {
+        let root = workspace_root();
+        let fixture = root.join("crates/symbotree-daemon/src/platform.rs");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("live-0012-platform.db");
+
+        let index = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: None,
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("path-only platform.rs");
+
+        assert_eq!(index["ok"], true);
+        assert_eq!(index["selector_absent"], true);
+        assert_eq!(index["path_policy"], "suboptimal_index_dump");
+        assert_eq!(index["toolstd_ticket"], "COGARCH-3525");
+        assert_eq!(index["index_rank"], PATH_ONLY_INDEX_RANK);
+        assert_eq!(index["path_only_ticket"], PATH_ONLY_INDEX_RANK_TICKET);
+        assert_eq!(index["claim_bound"], PATH_ONLY_INDEX_CLAIM_BOUND);
+        assert_eq!(
+            index["returned_node_count"].as_u64().unwrap() as usize,
+            MAX_INDEXED_NODES_REPORTED
+        );
+        assert_eq!(index["index_limit"], MAX_INDEXED_NODES_REPORTED);
+        assert_eq!(
+            index["kinds_filter"]["page_size_fixed"],
+            MAX_INDEXED_NODES_REPORTED
+        );
+        assert_eq!(index["kinds_filter"]["hard_filter"], false);
+        assert_eq!(index["kinds_filter"]["comment_kinds_deferred"], true);
+
+        let nodes = index["nodes"].as_array().expect("nodes array");
+        assert_eq!(nodes.len(), MAX_INDEXED_NODES_REPORTED);
+        let named = nodes
+            .iter()
+            .filter(|n| {
+                n.get("kind")
+                    .and_then(|k| k.as_str())
+                    .is_some_and(is_named_decl_kind)
+            })
+            .count();
+        let comments = nodes
+            .iter()
+            .filter(|n| {
+                n.get("kind")
+                    .and_then(|k| k.as_str())
+                    .is_some_and(is_comment_kind)
+            })
+            .count();
+        assert_eq!(
+            index["named_decl_in_page"].as_u64().unwrap() as usize,
+            named
+        );
+        assert_eq!(
+            index["comment_in_page"].as_u64().unwrap() as usize,
+            comments
+        );
+        assert!(
+            named >= 80,
+            "LIVE-0012 density target ≥80/100 named decls; got {named}/{} (comments={comments}): {index}",
+            MAX_INDEXED_NODES_REPORTED
+        );
+        let density = index["named_decl_density"].as_f64().unwrap();
+        assert!(density >= 0.8, "named_decl_density {density} < 0.8");
+        eprintln!(
+            "LIVE-0012 unit density: named_decl_in_page={named}/{} density={density:.4} comment_in_page={comments} named_decl_in_file={} comment_in_file={}",
+            MAX_INDEXED_NODES_REPORTED,
+            index["named_decl_in_file"],
+            index["comment_in_file"]
+        );
+        // Comments must not dominate the first page after re-rank.
+        assert!(
+            comments < 10,
+            "comment preamble should be deferred; comments_in_page={comments}"
+        );
+
+        // Integration: same honesty + density via dispatch_tool.
+        let dispatched = dispatch_tool(
+            "query_ast_node",
+            json!({
+                "path": path,
+                "cache": cache.to_string_lossy(),
+            }),
+        )
+        .expect("dispatch path-only");
+        assert_eq!(dispatched["selector_absent"], true);
+        assert_eq!(dispatched["path_policy"], "suboptimal_index_dump");
+        assert_eq!(dispatched["index_rank"], PATH_ONLY_INDEX_RANK);
+        assert!(
+            dispatched["named_decl_in_page"].as_u64().unwrap() >= 80,
+            "dispatch density: {dispatched}"
+        );
+    }
+
+    /// LIVE-0012: small-file path-only still returns all/most nodes (no raise of L);
+    /// named lookup path untouched.
+    #[test]
+    fn live_0012_small_file_path_only_preserves_full_page_and_named_lookup() {
+        let root = workspace_root();
+        let fixture = root.join("samples/hello/hello.py");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("live-0012-hello.db");
+
+        let index = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: None,
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("path-only hello");
+        let returned = index["returned_node_count"].as_u64().unwrap() as usize;
+        let total = index["indexed_node_count"].as_u64().unwrap() as usize;
+        assert!(total <= MAX_INDEXED_NODES_REPORTED);
+        assert_eq!(returned, total);
+        assert_eq!(index["index_truncated"], false);
+        assert_eq!(index["selector_absent"], true);
+        assert_eq!(index["index_rank"], PATH_ONLY_INDEX_RANK);
+        // At least one named decl (function_definition greet) should be present.
+        let named = index["named_decl_in_page"].as_u64().unwrap();
+        assert!(
+            named >= 1,
+            "hello.py should surface function_definition: {index}"
+        );
+
+        let named_hit = query_ast_node(QueryAstNodeRequest {
+            path,
+            hash: None,
+            node_id: None,
+            name: Some("greet".into()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("named greet");
+        assert_eq!(named_hit["ok"], true);
+        assert!(named_hit.get("selector_absent").is_none());
+        assert_eq!(named_hit["match_count"], 1);
+        assert!(named_hit.get("index_rank").is_none());
+    }
+
+    /// LIVE-0012 unit: priority classifier is total over kinds used in dump.
+    #[test]
+    fn live_0012_kind_priority_classes() {
+        assert!(is_named_decl_kind("function_item"));
+        assert!(is_named_decl_kind("struct_item"));
+        assert!(is_named_decl_kind("function_definition"));
+        assert!(is_named_decl_kind("class_declaration"));
+        assert!(is_comment_kind("line_comment"));
+        assert!(is_comment_kind("doc_comment"));
+        assert!(is_comment_kind("inner_doc_comment_marker"));
+        assert!(!is_named_decl_kind("line_comment"));
+        assert!(!is_comment_kind("function_item"));
+        assert_eq!(path_only_kind_priority("function_item"), 0);
+        assert_eq!(path_only_kind_priority("identifier"), 1);
+        assert_eq!(path_only_kind_priority("line_comment"), 2);
     }
 
     /// LIVE-0005 A3: named zero-match → ok=true + not_found + match_count=0.

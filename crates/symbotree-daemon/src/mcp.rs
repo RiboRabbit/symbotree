@@ -133,6 +133,9 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 hash+node_id — do not treat a bare path-only index dump as a \
                 successful locate (reply carries selector_absent=true / \
                 path_policy=suboptimal_index_dump when no selector is given). \
+                LIVE-0012: path-only page re-ranks named decl kinds ahead of \
+                comment preamble within fixed L=100 (index_rank=named_decl_priority; \
+                kinds_filter honesty; selector_absent unchanged). \
                 LIVE-0005: empty/whitespace name → ok=false refuse_code=query_name_blank; \
                 named zero-match → ok=true not_found=true match_count=0."
                 .into(),

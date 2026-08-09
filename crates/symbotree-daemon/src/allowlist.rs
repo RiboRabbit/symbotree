@@ -674,6 +674,33 @@ mod tests {
         );
     }
 
+    /// LIVE-0012: path-only named-decl re-rank rides existing query_ast_node —
+    /// no new tool/mode; pack_context stays off autonomy-edge; mcp_tools_new=0.
+    #[test]
+    fn live_0012_keeps_pack_context_off_autonomy_edge() {
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"pack_context"));
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+        assert!(AUTONOMY_EDGE_TOOLS.contains(&"query_ast_node"));
+
+        let query = crate::mcp::mcp_tools()
+            .into_iter()
+            .find(|t| t.name == "query_ast_node")
+            .expect("query_ast_node");
+        assert!(
+            query.description.contains("LIVE-0012")
+                || query.description.contains("named_decl_priority")
+                || query.description.contains("index_rank"),
+            "query_ast_node must advertise LIVE-0012 path-only re-rank: {}",
+            query.description
+        );
+        assert!(
+            query.description.contains("selector_absent"),
+            "LIVE-0012 must not drop selector_absent docs"
+        );
+    }
+
     /// LIVE-0011: residual -32000 → structured refuse rides existing tools —
     /// no new tool/mode; pack_context stays off autonomy-edge; mcp_tools_new=0.
     #[test]
