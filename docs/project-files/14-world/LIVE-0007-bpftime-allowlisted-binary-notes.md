@@ -2,6 +2,7 @@
 
 **Status:** `live_proven_post_redeploy`  
 **Ship PR:** https://github.com/RiboRabbit/symbotree/pull/246 (merged → tip `e37bd9f…`)  
+**Postdeploy docs PR:** https://github.com/RiboRabbit/symbotree/pull/247  
 **Evidence:** `docs/project-files/14-world/LIVE-0007-bpftime-allowlisted-binary-evidence.json`
 
 ## Tip lag call (closed)

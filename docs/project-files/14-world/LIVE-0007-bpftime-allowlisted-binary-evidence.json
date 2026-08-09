@@ -251,5 +251,5 @@
   ],
   "falsifier_result": "Falsifier NOT triggered: live allowlisted attach ok=true with honest probe fields; missing binary refuses without false attach_ok; tip equals main; maturity unchanged; mcp_tools_new=0.",
   "git_sha_branch": "d5bbd1496dd84b955beffe167472dad2698bd9a8",
-  "pr_postdeploy_docs": null
+  "pr_postdeploy_docs": "https://github.com/RiboRabbit/symbotree/pull/247"
 }
