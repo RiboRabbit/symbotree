@@ -6,7 +6,7 @@
   "claim": "Finish empty-name / missing-selector honesty for query_ast_node on the existing tool path: empty/whitespace name ⇒ ok=false refuse_code=query_name_blank + recovery_hint (not masked_parse lie, not index dump); path-only keeps COGARCH-3525 selector_absent; named zero-match ⇒ ok=true not_found=true match_count=0 + recovery_hint. Agent recovery blank→name→edit succeeds under LOAD=0 (unit). No new MCP tool/mode. Unlock absent honesty unchanged. Maturity pin untouched.",
   "measured_at": "2026-08-09T14:02:38Z",
   "pr": "https://github.com/RiboRabbit/symbotree/pull/235",
-  "git_sha_workspace": "0bcbe3aa35308f2735794c7ceb120e009127a09d",
+  "git_sha_workspace": "29f7f9792144722718a83fae2ad92222de720cb1",
   "tip_base": "6f2606c717bb862be06edff38a49836dfcd2d390",
   "tip_contains_55e5c34": true,
   "branch": "cursor/live-0005-query-ast-empty-name-8cae",
@@ -111,8 +111,37 @@
       "status": "unit_proven"
     },
     "A13_local_ci": {
-      "pass": "PENDING",
-      "note": "cargo fmt/clippy/test workspace under LOAD=0"
+      "pass": true,
+      "fmt": true,
+      "clippy_D_warnings": true,
+      "cargo_test_workspace_LOAD0": true,
+      "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
+    }
+  },
+  "live_post_impl_pre_redeploy": {
+    "land": {
+      "ok": true,
+      "sticky.e4_fs_stitch": "absent_single_host_poc",
+      "plasticity.cal_gate.passed": true,
+      "plasticity.promote_ready": false,
+      "plasticity.mcp_tools_new": 0,
+      "world_commit tip_git_sha": "55e5c3488702fc07e5145788006de330b8cdaf8c"
+    },
+    "LIVE-0004_land_budget_floor": {
+      "ok": false,
+      "refuse_code": "land_budget_floor"
+    },
+    "query_empty_name_still_old_shape": {
+      "ok": false,
+      "masked_parse": true,
+      "refuse_code_present": false,
+      "note": "expected until plane redeploy"
+    },
+    "query_zero_match_still_old_shape": {
+      "ok": true,
+      "match_count": 0,
+      "not_found_present": false,
+      "note": "expected until plane redeploy"
     }
   },
   "tests": {
