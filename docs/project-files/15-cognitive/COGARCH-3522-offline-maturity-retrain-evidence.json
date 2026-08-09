@@ -163,6 +163,32 @@
     "splits_ok": true,
     "stale_plastic_refused": true
   },
+  "live_mcp_post_impl_pre_redeploy": {
+    "cal_gate_expected_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "cal_gate_passed": true,
+    "crdt_applied": false,
+    "crdt_ticket": "COGARCH-3521",
+    "durable_ticket": "COGARCH-3517",
+    "durable_written": false,
+    "fs_identity": "session",
+    "local_committed_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "local_committed_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "maturity_fs_mutated": false,
+    "mcp_tools_new": 0,
+    "measured_at": "2026-08-09T01:04:45Z",
+    "note": "Deployed private-plane still on prior pin/code until ops refresh; local branch pin is H'. Honesty: do not claim retrain_ticket live until redeploy.",
+    "promote_ready": false,
+    "remote_ticket": "COGARCH-3519",
+    "retrain_ticket_live": null,
+    "sticky_e4_fs_stitch": "absent_single_host_poc",
+    "stitch_ticket": "COGARCH-3520",
+    "sync_applied": false,
+    "sync_ticket": "COGARCH-3518",
+    "tint_applied": false,
+    "tool_inventory_observed": 17,
+    "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "world_id": "cogarch-3522-post-impl-default-pins"
+  },
   "live_probe": {
     "cal_gate": {
       "expected_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
@@ -267,6 +293,7 @@
     "expect_weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
     "status": "pending_ops_refresh"
   },
+  "pr_url": "https://github.com/RiboRabbit/symbotree/pull/213",
   "prior_maturity_archive": "docs/project-files/14-world/fixtures/prior-maturity-ee35f1f-sigma-weights-maturity-v1.json",
   "prior_maturity_content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
   "prior_maturity_sha256": "4e7891be8fce8c09aa3563269d6e7bb15f4b65a81ba1d9531852b3012bcceae3",
