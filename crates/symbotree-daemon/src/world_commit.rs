@@ -16,6 +16,9 @@
 //! Complexity: persist/load \(O(|S|)\); `git_sha` compare \(O(1)\).
 //! WORLD-3603 tip sync: tip compare \(O(1)\); evolve
 //! \(O(d\log n + n\log n)\) capped under \(B\) (never full re-land).
+//! LIVE-0014 tip-lag honesty: plane tip vs workspace/`origin/main` compare
+//! \(O(1)\); optional name-only `lag_kind` \(O(k)\) — never full-repo pack,
+//! never invents sync/multi-host success.
 //! No new MCP tool/mode; maturity FS never mutated.
 
 use serde::{Deserialize, Serialize};
@@ -31,6 +34,8 @@ pub const WORLD_COMMIT_TICKET: &str = "WORLD-3602";
 pub const WORLD_SYNC_TICKET: &str = "WORLD-3603";
 /// WORLD-3604 — World→Repo sandbox/PR → post-merge tip sync handoff. No new MCP tool.
 pub const WORLD_TO_REPO_TICKET: &str = "WORLD-3604";
+/// LIVE-0014 — tip-lag honesty on land/WorldCommit (O(1) SHA compare; not sync success).
+pub const TIP_LAG_TICKET: &str = "LIVE-0014";
 pub const WORLD_COMMIT_SCHEMA: &str = "symbotree-world-commit-v1";
 pub const WORLD_COMMIT_CLAIM_BOUND: &str =
     "reload_bit_identical_iff_git_sha_matches_tip_and_parse_ok";
@@ -39,6 +44,10 @@ pub const WORLD_SYNC_CLAIM_BOUND: &str = "p95_turns_tip_to_H_S_leq_1_evolve_afte
 /// W4: agent path never force-promotes to main; WorldCommit advances only after tip.
 pub const WORLD_TO_REPO_CLAIM_BOUND: &str =
     "main_untouched_unless_human_merge_and_false_promote_to_main_eq_0";
+/// LIVE-0014: tip compare is honesty only — never invents sync/multi-host success.
+pub const TIP_LAG_CLAIM_BOUND: &str = "tip_compare_O1_not_sync_success";
+/// Default compare ref when no agent workspace tip is resolvable.
+pub const TIP_LAG_DEFAULT_COMPARE_REF: &str = "origin/main";
 pub const MATURITY_SHA256_PIN: &str =
     "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2";
 
@@ -255,8 +264,13 @@ fn sanitize_world_id(world_id: &str) -> String {
 
 /// Resolve current tip SHA. Prefer `git rev-parse HEAD` (O(1) compare later).
 pub fn git_tip_sha(root: &Path) -> Result<String, String> {
+    git_rev_parse_ref(root, "HEAD")
+}
+
+/// Resolve any git ref to a full SHA (`git rev-parse <ref>`). \(O(1)\) vs tip length.
+pub fn git_rev_parse_ref(root: &Path, git_ref: &str) -> Result<String, String> {
     let output = Command::new("git")
-        .args(["rev-parse", "HEAD"])
+        .args(["rev-parse", git_ref])
         .current_dir(root)
         .output()
         .map_err(|e| format!("git_rev_parse_failed: {e}"))?;
@@ -271,6 +285,231 @@ pub fn git_tip_sha(root: &Path) -> Result<String, String> {
         return Err(format!("git_sha_malformed: {sha}"));
     }
     Ok(sha)
+}
+
+/// LIVE-0014 lag kind. `docs_only` / `code` only when a cheap name-only diff succeeds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TipLagKind {
+    None,
+    DocsOnly,
+    Code,
+    Unknown,
+}
+
+impl TipLagKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::DocsOnly => "docs_only",
+            Self::Code => "code",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+/// LIVE-0014 tip-lag honesty envelope (land/WorldCommit attach). Not a sync mutator.
+#[derive(Debug, Clone)]
+pub struct TipLagHonesty {
+    pub present: bool,
+    pub plane_tip_git_sha: String,
+    pub workspace_tip_git_sha: Option<String>,
+    pub origin_main_tip_git_sha: Option<String>,
+    pub compare_ref: String,
+    pub compare_source: String,
+    pub lag_kind: TipLagKind,
+}
+
+impl TipLagHonesty {
+    pub fn to_json(&self) -> Value {
+        json!({
+            "ticket": TIP_LAG_TICKET,
+            "present": self.present,
+            "plane_tip_git_sha": self.plane_tip_git_sha,
+            "workspace_tip_git_sha": self.workspace_tip_git_sha,
+            "origin_main_tip_git_sha": self.origin_main_tip_git_sha,
+            "compare_ref": self.compare_ref,
+            "compare_source": self.compare_source,
+            "lag_kind": self.lag_kind.as_str(),
+            "claim_bound": TIP_LAG_CLAIM_BOUND,
+            "sync_applied": false,
+            "mcp_tools_new": 0,
+            "complexity": {
+                "tip_compare": "O(1)",
+                "lag_kind_name_only": "O(k_changed_paths)",
+                "full_repo_pack": "refused",
+            },
+        })
+    }
+}
+
+fn agent_workspace_root() -> Option<PathBuf> {
+    for key in ["SYMBOTREE_AGENT_WORKSPACE", "SYMBOTREE_WORKSPACE"] {
+        if let Ok(raw) = std::env::var(key) {
+            let trimmed = raw.trim();
+            if !trimmed.is_empty() {
+                let p = PathBuf::from(trimmed);
+                if p.is_dir() {
+                    return Some(p);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn tip_lag_compare_ref() -> String {
+    std::env::var("SYMBOTREE_TIP_COMPARE_REF")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| TIP_LAG_DEFAULT_COMPARE_REF.to_string())
+}
+
+/// LIVE-0014 compare inputs. Prefer explicit opts in tests (env pins race under LOAD≠0).
+#[derive(Debug, Clone)]
+pub struct TipLagOpts {
+    pub agent_workspace: Option<PathBuf>,
+    pub compare_ref: String,
+}
+
+impl TipLagOpts {
+    pub fn from_env() -> Self {
+        Self {
+            agent_workspace: agent_workspace_root(),
+            compare_ref: tip_lag_compare_ref(),
+        }
+    }
+}
+
+fn path_looks_docs_only(path: &str) -> bool {
+    let p = path.trim().trim_start_matches("./");
+    if p.is_empty() {
+        return false;
+    }
+    if p.starts_with("docs/") || p.starts_with("docs\\") {
+        return true;
+    }
+    let lower = p.to_ascii_lowercase();
+    lower.ends_with(".md") || lower.ends_with(".mdx") || lower.ends_with(".txt")
+}
+
+/// Cheap \(O(k)\) name-only classification between two SHAs. Never packs the repo.
+fn classify_lag_kind(root: &Path, plane_tip: &str, compare_tip: &str) -> TipLagKind {
+    if plane_tip.is_empty() || compare_tip.is_empty() || plane_tip == compare_tip {
+        return TipLagKind::None;
+    }
+    let range = format!("{plane_tip}..{compare_tip}");
+    let output = Command::new("git")
+        .args(["diff", "--name-only", "--diff-filter=ACMRD", &range])
+        .current_dir(root)
+        .output();
+    let Ok(output) = output else {
+        return TipLagKind::Unknown;
+    };
+    if !output.status.success() {
+        return TipLagKind::Unknown;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let mut any = false;
+    let mut all_docs = true;
+    for line in text.lines() {
+        let path = line.trim();
+        if path.is_empty() {
+            continue;
+        }
+        any = true;
+        if !path_looks_docs_only(path) {
+            all_docs = false;
+            break;
+        }
+    }
+    if !any {
+        TipLagKind::Unknown
+    } else if all_docs {
+        TipLagKind::DocsOnly
+    } else {
+        TipLagKind::Code
+    }
+}
+
+/// LIVE-0014: compare plane tip to agent workspace HEAD (preferred) or `origin/main`.
+///
+/// **Assumption:** compare order is (1) agent workspace HEAD when set and
+/// resolvable (`SYMBOTREE_AGENT_WORKSPACE` / `SYMBOTREE_WORKSPACE`), else (2)
+/// `SYMBOTREE_TIP_COMPARE_REF` (default `origin/main`) on `plane_root`.
+/// Tip lag never sets plasticity `sync_applied` / never upgrades `e4_fs_stitch`.
+pub fn compute_tip_lag(plane_root: &Path, plane_tip: &str) -> TipLagHonesty {
+    compute_tip_lag_with(plane_root, plane_tip, &TipLagOpts::from_env())
+}
+
+pub fn compute_tip_lag_with(
+    plane_root: &Path,
+    plane_tip: &str,
+    opts: &TipLagOpts,
+) -> TipLagHonesty {
+    let compare_ref = if opts.compare_ref.trim().is_empty() {
+        TIP_LAG_DEFAULT_COMPARE_REF.to_string()
+    } else {
+        opts.compare_ref.clone()
+    };
+    let workspace_tip = opts
+        .agent_workspace
+        .as_ref()
+        .and_then(|ws| git_tip_sha(ws).ok());
+    let origin_main_tip = git_rev_parse_ref(plane_root, &compare_ref).ok();
+
+    let (compare_tip, compare_source) = if let Some(ref ws_tip) = workspace_tip {
+        (ws_tip.clone(), "workspace_head".to_string())
+    } else if let Some(ref origin_tip) = origin_main_tip {
+        (origin_tip.clone(), format!("git_ref:{compare_ref}"))
+    } else {
+        (
+            plane_tip.to_string(),
+            "compare_unresolved_eq_plane".to_string(),
+        )
+    };
+
+    let present =
+        !plane_tip.is_empty() && !compare_tip.is_empty() && plane_tip != compare_tip.as_str();
+
+    let classify_root = opts
+        .agent_workspace
+        .as_ref()
+        .filter(|_ws| workspace_tip.is_some())
+        .cloned()
+        .unwrap_or_else(|| plane_root.to_path_buf());
+    let lag_kind = if present {
+        classify_lag_kind(&classify_root, plane_tip, &compare_tip)
+    } else {
+        TipLagKind::None
+    };
+
+    TipLagHonesty {
+        present,
+        plane_tip_git_sha: plane_tip.to_string(),
+        workspace_tip_git_sha: workspace_tip,
+        origin_main_tip_git_sha: origin_main_tip,
+        compare_ref,
+        compare_source,
+        lag_kind,
+    }
+}
+
+/// Attach LIVE-0014 `tip_lag` onto a land/WorldCommit payload. Never mutates maturity.
+pub fn attach_tip_lag(payload: &mut Value, lag: &TipLagHonesty) {
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("tip_lag".into(), lag.to_json());
+    }
+}
+
+/// Convenience: compute + attach tip lag from plane root + optional plane tip override.
+pub fn attach_tip_lag_for_root(payload: &mut Value, root: &Path, plane_tip: Option<&str>) {
+    let plane = plane_tip
+        .map(str::to_string)
+        .or_else(|| git_tip_sha(root).ok())
+        .unwrap_or_default();
+    let lag = compute_tip_lag(root, &plane);
+    attach_tip_lag(payload, &lag);
 }
 
 /// Merkle of working-set horizon — must match daemon `merkle_horizon` inputs:
@@ -1012,5 +1251,164 @@ mod tests {
         );
         assert_eq!(j["mcp_tools_new"], 0);
         assert!(!j["maturity_fs_mutated"].as_bool().unwrap());
+    }
+
+    fn git_ok(dir: &Path, args: &[&str]) {
+        let out = Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .expect("git");
+        assert!(
+            out.status.success(),
+            "git {:?} failed: {}",
+            args,
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    #[test]
+    fn tip_lag_match_present_false_lag_kind_none() {
+        let dir = tempdir().unwrap();
+        let tip = init_git_repo(dir.path());
+        // Point origin/main at HEAD so compare resolves equal (no agent workspace).
+        git_ok(
+            dir.path(),
+            &["update-ref", "refs/remotes/origin/main", &tip],
+        );
+        let opts = TipLagOpts {
+            agent_workspace: None,
+            compare_ref: TIP_LAG_DEFAULT_COMPARE_REF.into(),
+        };
+        let lag = compute_tip_lag_with(dir.path(), &tip, &opts);
+        assert!(!lag.present);
+        assert_eq!(lag.lag_kind, TipLagKind::None);
+        assert_eq!(lag.plane_tip_git_sha, tip);
+        assert_eq!(lag.origin_main_tip_git_sha.as_deref(), Some(tip.as_str()));
+        let j = lag.to_json();
+        assert_eq!(j["ticket"], TIP_LAG_TICKET);
+        assert_eq!(j["claim_bound"], TIP_LAG_CLAIM_BOUND);
+        assert_eq!(j["sync_applied"], false);
+        assert_eq!(j["mcp_tools_new"], 0);
+        assert_eq!(j["complexity"]["tip_compare"], "O(1)");
+        assert_eq!(j["complexity"]["full_repo_pack"], "refused");
+    }
+
+    #[test]
+    fn tip_lag_mismatch_via_agent_workspace_present_true() {
+        let plane = tempdir().unwrap();
+        let workspace = tempdir().unwrap();
+        let plane_tip = init_git_repo(plane.path());
+        let _ = init_git_repo(workspace.path());
+        // Distinct content so SHAs cannot collide under identical author/time.
+        fs::write(workspace.path().join("README"), b"workspace-distinct").unwrap();
+        git_ok(workspace.path(), &["add", "README"]);
+        git_ok(workspace.path(), &["commit", "-m", "ws diverge"]);
+        let ws_tip = git_tip_sha(workspace.path()).expect("ws tip");
+        assert_ne!(plane_tip, ws_tip);
+        let opts = TipLagOpts {
+            agent_workspace: Some(workspace.path().to_path_buf()),
+            compare_ref: TIP_LAG_DEFAULT_COMPARE_REF.into(),
+        };
+        let lag = compute_tip_lag_with(plane.path(), &plane_tip, &opts);
+        assert!(lag.present);
+        assert_eq!(lag.plane_tip_git_sha, plane_tip);
+        assert_eq!(lag.workspace_tip_git_sha.as_deref(), Some(ws_tip.as_str()));
+        assert_eq!(lag.compare_source, "workspace_head");
+        // Distinct repos ⇒ name-only range may be unknown.
+        assert!(matches!(
+            lag.lag_kind,
+            TipLagKind::Unknown | TipLagKind::Code | TipLagKind::DocsOnly
+        ));
+        assert!(!lag.to_json()["sync_applied"].as_bool().unwrap());
+    }
+
+    #[test]
+    fn tip_lag_docs_only_when_name_only_diff_is_docs() {
+        let dir = tempdir().unwrap();
+        let tip0 = init_git_repo(dir.path());
+        fs::create_dir_all(dir.path().join("docs")).unwrap();
+        fs::write(dir.path().join("docs/note.md"), b"# lag docs").unwrap();
+        git_ok(dir.path(), &["add", "docs/note.md"]);
+        git_ok(dir.path(), &["commit", "-m", "docs only"]);
+        let tip1 = git_tip_sha(dir.path()).expect("tip1");
+        assert_ne!(tip0, tip1);
+        let opts = TipLagOpts {
+            agent_workspace: Some(dir.path().to_path_buf()),
+            compare_ref: TIP_LAG_DEFAULT_COMPARE_REF.into(),
+        };
+        let lag = compute_tip_lag_with(dir.path(), &tip0, &opts);
+        assert!(lag.present);
+        assert_eq!(lag.workspace_tip_git_sha.as_deref(), Some(tip1.as_str()));
+        assert_eq!(lag.lag_kind, TipLagKind::DocsOnly);
+    }
+
+    #[test]
+    fn tip_lag_code_when_name_only_diff_has_non_docs() {
+        let dir = tempdir().unwrap();
+        let tip0 = init_git_repo(dir.path());
+        fs::create_dir_all(dir.path().join("src")).unwrap();
+        fs::write(dir.path().join("src/lib.rs"), b"fn f() {}").unwrap();
+        git_ok(dir.path(), &["add", "src/lib.rs"]);
+        git_ok(dir.path(), &["commit", "-m", "code"]);
+        let tip1 = git_tip_sha(dir.path()).expect("tip1");
+        let opts = TipLagOpts {
+            agent_workspace: Some(dir.path().to_path_buf()),
+            compare_ref: TIP_LAG_DEFAULT_COMPARE_REF.into(),
+        };
+        let lag = compute_tip_lag_with(dir.path(), &tip0, &opts);
+        assert!(lag.present);
+        assert_eq!(lag.workspace_tip_git_sha.as_deref(), Some(tip1.as_str()));
+        assert_eq!(lag.lag_kind, TipLagKind::Code);
+    }
+
+    #[test]
+    fn tip_lag_origin_main_fallback_without_agent_workspace() {
+        let dir = tempdir().unwrap();
+        let tip0 = init_git_repo(dir.path());
+        fs::write(dir.path().join("extra.txt"), b"x").unwrap();
+        git_ok(dir.path(), &["add", "extra.txt"]);
+        git_ok(dir.path(), &["commit", "-m", "second"]);
+        let tip1 = git_tip_sha(dir.path()).expect("tip1");
+        git_ok(
+            dir.path(),
+            &["update-ref", "refs/remotes/origin/main", &tip1],
+        );
+        git_ok(dir.path(), &["reset", "--hard", &tip0]);
+        let head = git_tip_sha(dir.path()).expect("head");
+        assert_eq!(head, tip0);
+        let opts = TipLagOpts {
+            agent_workspace: None,
+            compare_ref: TIP_LAG_DEFAULT_COMPARE_REF.into(),
+        };
+        let lag = compute_tip_lag_with(dir.path(), &head, &opts);
+        assert!(lag.present);
+        assert_eq!(lag.origin_main_tip_git_sha.as_deref(), Some(tip1.as_str()));
+        assert!(lag.compare_source.starts_with("git_ref:"));
+        assert_eq!(lag.workspace_tip_git_sha, None);
+    }
+
+    #[test]
+    fn attach_tip_lag_does_not_claim_sync_or_mutate_maturity_pin() {
+        let dir = tempdir().unwrap();
+        let tip = init_git_repo(dir.path());
+        git_ok(
+            dir.path(),
+            &["update-ref", "refs/remotes/origin/main", &tip],
+        );
+        let mut payload = json!({"ok": true, "plasticity": {"sync_applied": false}});
+        let opts = TipLagOpts {
+            agent_workspace: None,
+            compare_ref: TIP_LAG_DEFAULT_COMPARE_REF.into(),
+        };
+        let lag = compute_tip_lag_with(dir.path(), &tip, &opts);
+        attach_tip_lag(&mut payload, &lag);
+        assert_eq!(payload["tip_lag"]["present"], false);
+        assert_eq!(payload["tip_lag"]["sync_applied"], false);
+        assert_eq!(payload["plasticity"]["sync_applied"], false);
+        assert_eq!(
+            MATURITY_SHA256_PIN,
+            "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
+        );
     }
 }
