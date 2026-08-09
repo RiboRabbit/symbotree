@@ -4,6 +4,9 @@
 //! COGARCH-3518: E4-gated multi-host plastic sync (same-tenant; shared_fs / LWW; never maturity).
 //! COGARCH-3519: remote plane_split plastic RPC / E4 bit-identity (hash-audited; never maturity).
 //! COGARCH-3520: live CLOUD-1609 session FS-RPC plastic stitch / E4 `e4_fs_stitch` honesty.
+//! COGARCH-3521: element-wise float CRDT plastic merge (opt-in; clip-bounded; never maturity).
+//! COGARCH-3522: offline maturity retrain / hash-rotated calibrated pin (`retrain_ticket`;
+//! never silent maturity mutation outside audited rotation).
 //!
 //! Guarded update (linearized residual form):
 //! \[
@@ -72,7 +75,7 @@
 //! Hard laws:
 //! - `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0` ⇒ no-op (eval determinism pin)
 //! - `SYMBOTREE_PLASTICITY` default off (fail-closed CI)
-//! - Cal gate requires calibrated maturity hash `ee35f1f…`
+//! - Cal gate requires calibrated maturity hash `57319b31…` (COGARCH-3522; prior `ee35f1f…` archived)
 //! - never silently mutate the maturity artifact on disk
 //! - never exposed on `autonomy-edge` (envelope only; no new MCP tool/mode)
 //! - never sync across tenants; never claim remote bit-identity without E4/`fs_identity` proof
@@ -107,6 +110,8 @@ pub const REMOTE_TICKET: &str = "COGARCH-3519";
 pub const STITCH_TICKET: &str = "COGARCH-3520";
 /// COGARCH-3521 element-wise float CRDT plastic merge ticket (honesty field adds only).
 pub const CRDT_TICKET: &str = "COGARCH-3521";
+/// COGARCH-3522 offline maturity retrain / pin rotation ticket (honesty field adds only).
+pub const RETRAIN_TICKET: &str = "COGARCH-3522";
 /// Honesty epoch label (envelope field, not a new pack_context mode).
 pub const EPOCH: &str = "E_plasticity";
 /// Fail-closed enable pin (CI default: unset/0 ⇒ disabled).
@@ -1927,6 +1932,11 @@ fn result_to_envelope(result: &GuardedUpdateResult, mode: &str, tint: &TintHones
             Value::from(result.sync.crdt_coords_merged),
         );
         obj.insert("crdt_clip_ok".into(), Value::Bool(result.sync.crdt_clip_ok));
+        // COGARCH-3522 offline maturity retrain honesty (field adds only; not a new mode).
+        obj.insert(
+            "retrain_ticket".into(),
+            Value::String(RETRAIN_TICKET.to_string()),
+        );
     }
     envelope
 }
@@ -3192,6 +3202,22 @@ mod tests {
         assert!(!lww.crdt_applied);
         assert_eq!(lww.crdt_rule, "pin_off");
 
+        // Re-seed divergent adapters before CRDT. Whole-artifact LWW with equal
+        // updates_applied may persist a content_hash winner onto local; that
+        // tie-break includes prior_hash, so pin rotation can flip which side
+        // wins. CRDT coverage must not depend on that accident.
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            peer.to_string_lossy().as_ref(),
+        );
+        let _ = persist_durable_artifact(&peer_state, false).expect("peer rewrite");
+        std::env::set_var(
+            "SYMBOTREE_PLASTIC_ARTIFACT_PATH",
+            local.to_string_lossy().as_ref(),
+        );
+        let _ = persist_durable_artifact(&local_state, false).expect("local rewrite");
+        std::env::set_var(ENV_SYNC_PEER, peer.to_string_lossy().as_ref());
+
         // Pin on ⇒ element-wise merge keeps both unique loci.
         clear_plastic_registry_for_tests();
         std::env::set_var(ENV_CRDT, "1");
@@ -3229,5 +3255,10 @@ mod tests {
         assert_eq!(env["sync_applied"], false);
         assert_eq!(env["mcp_tools_new"], 0);
         assert_eq!(env["maturity_fs_mutated"], false);
+        assert_eq!(env["retrain_ticket"], RETRAIN_TICKET);
+        assert_eq!(
+            env["cal_gate"]["expected_hash"],
+            SIGMA_WEIGHTS_MATURITY_CONTENT_HASH
+        );
     }
 }

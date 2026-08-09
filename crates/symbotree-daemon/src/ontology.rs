@@ -67,7 +67,7 @@ pub const SIGMA_WEIGHTS_MATURITY_FIXTURE_REL: &str =
 
 /// WORLD-3406 maturity `content_hash` pin (COGARCH-3508 deploy honesty).
 pub const SIGMA_WEIGHTS_MATURITY_CONTENT_HASH: &str =
-    "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de";
+    "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740";
 
 /// Embedded maturity prior bytes (same content as the committed fixture).
 /// Last-resort when FS search roots miss the artifact after a plane sync gap.

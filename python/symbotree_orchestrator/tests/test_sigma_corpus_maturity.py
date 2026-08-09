@@ -24,7 +24,7 @@ from symbotree_orchestrator.sigma_weight_load import EXPECTED_CONTENT_HASH as LO
 from symbotree_orchestrator.world_clinic import FROZEN_AUTONOMY_EDGE_TOOLS as CLINIC_EDGE
 
 _PINNED_MATURITY_SHA256 = (
-    "4e7891be8fce8c09aa3563269d6e7bb15f4b65a81ba1d9531852b3012bcceae3"
+    "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
 )
 
 

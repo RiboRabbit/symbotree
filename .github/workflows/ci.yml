@@ -119,6 +119,11 @@ jobs:
         # COGARCH-3520: live session FS-RPC plastic stitch — CI keeps LOAD=0,
         # PLASTICITY unset/0, SYNC_RPC unset, WORKSPACE_SESSION unset in jobs
         # (sync_applied=false; e4_fs_stitch stays absent_single_host_poc; no CI enablement).
+        # COGARCH-3521: element-wise float CRDT — CI keeps LOAD=0, PLASTICITY
+        # unset/0, SYMBOTREE_PLASTIC_CRDT unset/0 (crdt_applied=false; whole-artifact LWW).
+        # COGARCH-3522: offline maturity retrain — CI keeps LOAD=0 and
+        # SYMBOTREE_MATURITY_RETRAIN unset/0 (no audited pin rotation in CI;
+        # committed pin is the rotated H' artifact, loaded only when LOAD≠0).
         env:
           SYMBOTREE_SIGMA_WEIGHTS_LOAD: "0"
         run: cargo test --workspace

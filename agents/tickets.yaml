@@ -5868,3 +5868,36 @@ phases:
           mcp_tools_new=0. Not maturity retrain; not new MCP tool/mode; not L5
           auto-merge.
         depends_on: [COGARCH-3520]
+
+      - id: COGARCH-3522
+        title: Offline maturity retrain / new calibrated σ pin (hash-rotated)
+        epic: COGARCH-3500
+        priority: 173
+        status: implemented
+        paths:
+          [
+            docs/project-files/15-cognitive/COGARCH-3522-offline-maturity-retrain-adr.md,
+            docs/project-files/15-cognitive/COGARCH-3522-offline-maturity-retrain-evidence.json,
+            docs/project-files/14-world/fixtures/prior-maturity-ee35f1f-sigma-weights-maturity-v1.json,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            docs/project-files/14-world/fixtures/sigma-weights-maturity-v1.json,
+            docs/project-files/14-world/fixtures/sigma-outcomes/maturity-3522-reconsol-corpus.jsonl,
+            .symbotree/sigma-weights-maturity-v1.json,
+            crates/symbotree-daemon/src/ontology.rs,
+            crates/symbotree-daemon/src/online_plasticity.rs,
+            crates/symbotree-daemon/src/mcp.rs,
+            crates/symbotree-daemon/src/allowlist.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/offline_maturity_retrain.py,
+            python/symbotree_orchestrator/tests/test_offline_maturity_retrain.py,
+            python/symbotree_orchestrator/tests/conftest.py,
+            agents/tickets.yaml,
+          ]
+        notes: >
+          3521 residual. Offline calibrated σ maturity retrain producing new pin
+          H'=57319b31… (sha256 5e29a6ec…); prior ee35f1f… / 4e7891be… archived.
+          Plastic prior_hash refuse-or-migrate+clip; retrain_ticket honesty on
+          existing plasticity envelope. human_unlock_3522_maturity_retrain granted
+          (refs #211/#212 + #203–#210). SYMBOTREE_MATURITY_RETRAIN ops-only (never
+          CI default). Never silent maturity mutation; never edge widen; mcp_tools_new=0;
+          not L5; not true multi-host soak primary.
+        depends_on: [COGARCH-3521]

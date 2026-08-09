@@ -1,0 +1,292 @@
+{
+  "acceptance": {
+    "cal_after_rotation": "pass_on_H_prime",
+    "edge_mutator": 0,
+    "l5_auto_merge": "refused",
+    "mcp_tools_new": 0,
+    "retrain_without_unlock": 0,
+    "silent_maturity_drift_non_rotation": 0,
+    "stale_plastic_serve": 0
+  },
+  "cal_metric": {
+    "cal_delta": -0.02216334944269044,
+    "cal_held_hat": 0.498198899989683,
+    "cal_held_w0": 0.5203622494323734,
+    "measurement": "sigma_weight_trainer._pooled_held_eval on frozen held split",
+    "name": "held_pooled_binary_log_loss_delta_vs_w0",
+    "pairwise_delta": 0.03076923076923077,
+    "pairwise_hat": 0.6461538461538462,
+    "target": "cal_delta < 0 (Cal(\u03c3\u0302) beats Cal(w0) on held pooled)"
+  },
+  "catalog_status": "implemented",
+  "claim": "COGARCH-3522 offline maturity retrain: new calibrated pin 57319b315ba20d4f\u2026 / sha256 5e29a6ec6683c666\u2026 (prior ee35f1f\u2026 / 4e7891be\u2026 archived); plastic prior_hash refuse-or-migrate; retrain_ticket honesty; never silent; mcp_tools_new=0; 3515\u20133521 non-regress under default pins.",
+  "epic": "COGARCH-3500",
+  "epoch": "E_plasticity",
+  "expected_maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+  "expected_maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+  "falsifiers": [
+    "silent_maturity_overwrite_without_unlock",
+    "cal_bypass",
+    "edge_mutator",
+    "auto_merge_to_main",
+    "ci_default_enablement",
+    "fixtures_left_on_old_hash_after_rotation",
+    "cal_improvement_claim_without_metric",
+    "new_mcp_tool_or_mode"
+  ],
+  "grant_text_sha256": "4f289b379afe1f9f1477619f694e19cd898b7143751cb28cd2f4e0e210e253a4",
+  "human_unlock": {
+    "continuity_refs": {
+      "impl_pr": "#211",
+      "post_redeploy_pr": "#212",
+      "prior_unlock_chain": [
+        "#203",
+        "#204",
+        "#205",
+        "#206",
+        "#207",
+        "#208",
+        "#209",
+        "#210"
+      ]
+    },
+    "human_unlock_3517": {
+      "authorizes_maturity_retrain": false,
+      "refs": [
+        "#203",
+        "#204",
+        "#205",
+        "#206",
+        "#207",
+        "#208",
+        "#209",
+        "#210"
+      ],
+      "scope": "durable_plastic_adapter_ops",
+      "status": "granted_plastic_only"
+    },
+    "human_unlock_3522_maturity_retrain": {
+      "grant_source": "product_owner_task_body_COGARCH-3522",
+      "grant_text_sha256": "4f289b379afe1f9f1477619f694e19cd898b7143751cb28cd2f4e0e210e253a4",
+      "refs": [
+        "#211",
+        "#212",
+        "#203",
+        "#204",
+        "#205",
+        "#206",
+        "#207",
+        "#208",
+        "#209",
+        "#210"
+      ],
+      "scope": "offline_maturity_retrain_atomic_pin_rotation",
+      "status": "granted"
+    }
+  },
+  "kpis": {
+    "cal_beats_w0": true,
+    "cal_delta": -0.02216334944269044,
+    "cal_held_hat": 0.498198899989683,
+    "cal_held_w0": 0.5203622494323734,
+    "committed_pin_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "committed_pin_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "complexity": {
+      "d": 40,
+      "feature_dim": 10,
+      "n_contexts": 4,
+      "pin_swap": "O(1)",
+      "plastic_migrate": "O(d)",
+      "retrain": "O(n*d*T)"
+    },
+    "gate_matrix": [
+      {
+        "cal_ok": true,
+        "committed_write": false,
+        "load": 1,
+        "reason": "unlock_blocked",
+        "retrain_pin": true,
+        "unlock": false
+      },
+      {
+        "cal_ok": true,
+        "committed_write": false,
+        "load": 1,
+        "reason": "retrain_pin_off",
+        "retrain_pin": false,
+        "unlock": true
+      },
+      {
+        "cal_ok": false,
+        "committed_write": false,
+        "load": 1,
+        "reason": "cal_gate_failed",
+        "retrain_pin": true,
+        "unlock": true
+      },
+      {
+        "cal_ok": true,
+        "committed_write": true,
+        "load": 0,
+        "reason": "audited_rotation_armed",
+        "retrain_pin": true,
+        "unlock": true
+      },
+      {
+        "cal_ok": true,
+        "committed_write": true,
+        "load": 1,
+        "reason": "audited_rotation_armed",
+        "retrain_pin": true,
+        "unlock": true
+      },
+      {
+        "cal_ok": true,
+        "committed_write": false,
+        "load": 0,
+        "reason": "default_ci_pins",
+        "retrain_pin": false,
+        "unlock": false
+      }
+    ],
+    "hash_rotated_vs_prior": true,
+    "migrate_clip_ok": true,
+    "n_held": 42,
+    "n_reconsol_rows": 12,
+    "n_train": 125,
+    "new_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "ok": true,
+    "pairwise_delta": 0.03076923076923077,
+    "pairwise_hat": 0.6461538461538462,
+    "promote_maturity_refused": true,
+    "retrain_pin_default_off": true,
+    "splits_ok": true,
+    "stale_plastic_refused": true
+  },
+  "live_probe": {
+    "cal_gate": {
+      "expected_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+      "passed": true,
+      "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
+    },
+    "e_infinity_ticket": "COGARCH-3514",
+    "fs_identity": "session",
+    "plasticity": {
+      "crdt_applied": false,
+      "crdt_ticket": "COGARCH-3521",
+      "durable_ticket": "COGARCH-3517",
+      "durable_written": false,
+      "maturity_fs_mutated": false,
+      "mcp_tools_new": 0,
+      "prior_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+      "promote_ready": false,
+      "remote_ticket": "COGARCH-3519",
+      "retrain_ticket": null,
+      "stitch_ticket": "COGARCH-3520",
+      "sync_applied": false,
+      "sync_ticket": "COGARCH-3518",
+      "ticket": "COGARCH-3515",
+      "tint_applied": false
+    },
+    "quotient_ticket": "COGARCH-3509",
+    "sticky_e4_fs_stitch": "absent_single_host_poc",
+    "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de"
+  },
+  "markers": {
+    "adr_present": true,
+    "allowlist_sha256": "b9579d3b3d3c66bb911a55a242db85b37f80750c014177d6e7ddbb3e34749f5d",
+    "edge_allowlist_byte_stable": true,
+    "maturity_hash_pin": true,
+    "maturity_sha256_pin": true,
+    "mcp_mentions_3522": true,
+    "mcp_tools_new": 0,
+    "ontology_pin_is_new_hash": true,
+    "ontology_pin_not_prior": true,
+    "pack_context_on_edge": false,
+    "prior_archive_present": true,
+    "retrain_ticket_in_plast_rs": true
+  },
+  "maturity_before_after": {
+    "new_maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "new_maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "prior_maturity_content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "prior_maturity_sha256": "4e7891be8fce8c09aa3563269d6e7bb15f4b65a81ba1d9531852b3012bcceae3"
+  },
+  "measured_at": "2026-08-09T01:04:07Z",
+  "new_maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+  "new_maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+  "ops_pin_recipe": {
+    "SYMBOTREE_MATURITY_RETRAIN": "1",
+    "SYMBOTREE_SIGMA_WEIGHTS_LOAD": "1  # runtime load of new pin (opt-in)",
+    "ci_defaults": {
+      "SYMBOTREE_MATURITY_RETRAIN": "unset/0",
+      "SYMBOTREE_PLASTICITY": "unset/0",
+      "SYMBOTREE_SIGMA_WEIGHTS_LOAD": "0"
+    },
+    "note": "Never enable MATURITY_RETRAIN / PLASTICITY / SYNC / CRDT in CI"
+  },
+  "out_of_scope": [
+    "true_multi_host_soak",
+    "L5_auto_merge",
+    "edge_allowlist_widen",
+    "new_mcp_tool_or_mode",
+    "ci_default_retrain_pin",
+    "silent_maturity_rewrite_without_unlock"
+  ],
+  "parent": "COGARCH-3521",
+  "phase0_live_mcp": {
+    "cal_gate_passed": true,
+    "crdt_applied": false,
+    "crdt_ticket": "COGARCH-3521",
+    "durable_ticket": "COGARCH-3517",
+    "durable_written": false,
+    "fs_identity": "session",
+    "maturity_content_hash_live_pre_redeploy": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "maturity_fs_mutated": false,
+    "maturity_sha256_local_pre_rotation_baseline": "4e7891be8fce8c09aa3563269d6e7bb15f4b65a81ba1d9531852b3012bcceae3",
+    "mcp_tools_new": 0,
+    "note": "Pre-redeploy private-plane still advertises prior pin until ops refresh; local repo pin already rotated to H'.",
+    "promote_ready": false,
+    "remote_ticket": "COGARCH-3519",
+    "sticky_e4_fs_stitch": "absent_single_host_poc",
+    "stitch_ticket": "COGARCH-3520",
+    "sync_applied": false,
+    "sync_ticket": "COGARCH-3518",
+    "tint_applied": false,
+    "tool_inventory_observed": 17,
+    "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+    "world_id": "cogarch-3522-phase0-baseline"
+  },
+  "post_redeploy": {
+    "expect_cal_gate_expected_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "expect_default_pins_fail_closed": true,
+    "expect_fs_identity": "session",
+    "expect_mcp_tools_new": 0,
+    "expect_retrain_ticket": "COGARCH-3522",
+    "expect_sticky_e4_fs_stitch": "absent_single_host_poc",
+    "expect_weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "status": "pending_ops_refresh"
+  },
+  "prior_maturity_archive": "docs/project-files/14-world/fixtures/prior-maturity-ee35f1f-sigma-weights-maturity-v1.json",
+  "prior_maturity_content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
+  "prior_maturity_sha256": "4e7891be8fce8c09aa3563269d6e7bb15f4b65a81ba1d9531852b3012bcceae3",
+  "ticket": "COGARCH-3522",
+  "verify_checks": {
+    "adr": true,
+    "cal_beats_w0": true,
+    "edge_stable": true,
+    "hash_rotated": true,
+    "kpis_ok": true,
+    "migrate_ok": true,
+    "ontology_pin": true,
+    "pack_context_off_edge": true,
+    "pin_hash": true,
+    "pin_sha": true,
+    "prior_archive": true,
+    "promote_refused": true,
+    "retrain_pin_off": true,
+    "stale_refused": true,
+    "unlock_granted": true
+  },
+  "verify_ok": true
+}
