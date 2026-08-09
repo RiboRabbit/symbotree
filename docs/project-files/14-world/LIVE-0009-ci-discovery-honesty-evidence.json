@@ -1,7 +1,7 @@
 {
   "ticket": "LIVE-0009",
   "title": "Closed-loop analyze-stage CI discovery honesty (CiDisc)",
-  "status": "unit_proven",
+  "status": "live_proven_post_redeploy",
   "claim": "Under LOAD=0, run_closed_loop dry_run analyze discovers a deterministic ci_gates set across k≥3 runs and stamps CiDiscoveryHonesty so agents cannot invent CI-green or promote from analyze alone. Discovery is O(|W|) over the fixed workflow set; never Θ(N) full-repo pack; never sets world_to_repo_applied/promote_ready from analyze.",
   "claim_bound": "analyze_ci_discovery_O_workflows_not_ci_green_not_promote",
   "mathematical_claim": "exists CiDisc on closed-loop analyze s.t. LOAD=0 => CiDisc deterministic across k dry_runs AND false_promote=0 AND T_discover=O(|W|)",
@@ -12,7 +12,72 @@
     "pins": "LOAD=0 for CI; PLASTICITY disabled; no PROMOTE_AUTHORIZE; no SYNC_PEER/SYNC_RPC; FS_IDENTITY=session/workspace_session; HUMAN_UNLOCK_3523 absent; no MATURITY_RETRAIN; no DURABLE_WRITE promote; no PLASTIC_CRDT",
     "unlock": "human_unlock_3523_multi_host_soak ABSENT => multi_host_claimed=0 AND e4_fs_stitch=absent_single_host_poc AND fleet_posture=single_host_proven",
     "scope": "CiDisc honesty + optional surgical discovery fix only; no multi-host invent; no new MCP tool/mode; no L5; no maturity silent mutate; no CI workflow rewrite epic",
-    "live_plane": "flat ci_discovery MCP field requires plane redeploy; Phase 0 gate stability already live on pre-redeploy plane"
+    "live_plane": "flat ci_discovery MCP field live after redeploy of merged PR #252 tip 99a89f6"
+  },
+  "postdeploy": {
+    "date": "2026-08-09",
+    "world_id": "live-0009-postdeploy",
+    "session_id": "live-0009-postdeploy",
+    "plane_tip_git_sha": "99a89f61b7f0d1c1ba24fc10d1e1d17dd5ebf8be",
+    "origin_main_tip_git_sha": "99a89f61b7f0d1c1ba24fc10d1e1d17dd5ebf8be",
+    "merged_pr": 252,
+    "tip_lag": {
+      "ticket": "LIVE-0014",
+      "present": false,
+      "lag_kind": "none",
+      "sync_applied": false,
+      "claim_bound": "tip_compare_O1_not_sync_success"
+    },
+    "sticky_e4_fs_stitch": "absent_single_host_poc",
+    "plasticity": {
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "maturity_fs_mutated": false,
+      "prior_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+    },
+    "dry_run_matrix": {
+      "k": 3,
+      "load": 0,
+      "flat_ci_discovery_present": true,
+      "gates_stable": true,
+      "runs": [
+        {
+          "i": 1,
+          "ok": true,
+          "ci_discovery_ok": true,
+          "ci_gates": ["fmt", "clippy", "test", "sast"],
+          "ci_discovery_claim_bound": "analyze_ci_discovery_O_workflows_not_ci_green_not_promote",
+          "promote_ready": false,
+          "world_to_repo_applied": false,
+          "false_promote_to_main": 0,
+          "workflows_scanned": 3
+        },
+        {
+          "i": 2,
+          "ok": true,
+          "ci_discovery_ok": true,
+          "ci_gates": ["fmt", "clippy", "test", "sast"],
+          "promote_ready": false,
+          "world_to_repo_applied": false,
+          "false_promote_to_main": 0
+        },
+        {
+          "i": 3,
+          "ok": true,
+          "ci_discovery_ok": true,
+          "ci_gates": ["fmt", "clippy", "test", "sast"],
+          "promote_ready": false,
+          "world_to_repo_applied": false,
+          "false_promote_to_main": 0
+        }
+      ]
+    },
+    "LIVE-0013_probe_sources_absent": {
+      "pass": true,
+      "refuse_code": "probe_sources_absent",
+      "ok": false
+    },
+    "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
   },
   "phase0": {
     "world_id": "live-0009-ci-disc",
@@ -157,7 +222,7 @@
     "analyze_ci_discovery_deterministic_LOAD0": {
       "baseline": "residual / one-shot ok",
       "target": "k>=3 dry_runs same ci_gates OR explicit residual bound",
-      "observed": "k=3 live identical; unit k=3 identical",
+      "observed": "k=3 live identical pre+post redeploy; flat ci_discovery live postdeploy; unit k=3 identical",
       "method": "live run_closed_loop dry_run + unit"
     },
     "false_promote_from_analyze": {
@@ -168,6 +233,11 @@
     "T_discover": {
       "claim": "O(|W|)",
       "method": "fixed workflow set path+substring scan; |W|=3, |G|=4"
+    },
+    "flat_ci_discovery_on_plane": {
+      "baseline": "absent_pre_redeploy",
+      "target": "present with claim_bound + promote_ready=false",
+      "observed": "live_post_redeploy"
     }
   },
   "opt_adjacency": {
@@ -206,7 +276,7 @@
     "no_new_pack_context_mode": true,
     "LIVE-0013_non_regress": true,
     "LIVE-0014_tip_lag_held": true,
-    "live_ci_discovery_flat_on_plane": "awaits_redeploy"
+    "live_ci_discovery_flat_on_plane": true
   },
   "falsifiers": [
     "invent promote/sync/multi-host from analyze",
@@ -228,26 +298,17 @@
     "maturity retrain / silent pin overwrite",
     "new MCP tool / new pack_context mode",
     "OPT-platform-pack-clamp shipped",
-    "OPT-ringbuf-drain-observe shipped",
-    "live_proven_post_redeploy for flat ci_discovery (unit_proven only until redeploy)"
+    "OPT-ringbuf-drain-observe shipped"
   ],
   "ranked_residuals": [
     {
       "rank": 1,
-      "id": "LIVE-0009-postdeploy",
-      "class": "ops",
-      "title": "Redeploy private plane to surface flat ci_discovery on live MCP",
-      "residual": true,
-      "shipped_this_pr": false
-    },
-    {
-      "rank": 2,
       "id": "OPT-platform-pack-clamp",
       "class": "tool_perf",
       "residual": true
     },
     {
-      "rank": 3,
+      "rank": 2,
       "id": "OPT-ringbuf-drain-observe",
       "class": "latency",
       "residual": true
@@ -256,13 +317,16 @@
   "pr": {
     "number": 252,
     "branch": "cursor/live-0009-ci-discovery-cd28",
-    "base": "main"
+    "base": "main",
+    "merged_tip": "99a89f61b7f0d1c1ba24fc10d1e1d17dd5ebf8be",
+    "postdeploy_branch": "cursor/live-0009-postdeploy-evidence-cd28"
   },
-  "git_sha_branch_tip": "1cda018",
-  "git_sha_branch_tip_full": "1cda01801387d3862f38dc77affbd55db376f78e",
+  "git_sha_branch_tip": "99a89f6",
+  "git_sha_branch_tip_full": "99a89f61b7f0d1c1ba24fc10d1e1d17dd5ebf8be",
   "local_ci": {
     "fmt": true,
     "clippy_LOAD0_D_warnings": true,
-    "test_workspace_LOAD0": true
+    "test_workspace_LOAD0": true,
+    "note": "docs-only postdeploy evidence; code CI already green on merged PR #252"
   }
 }

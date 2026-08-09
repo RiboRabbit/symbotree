@@ -44,7 +44,7 @@ Aggregate \(O(|W|)\) with fixed \(|W|=8\). Unlock resolve \(O(1)\). Never \(\The
 - LIVE-0004 structured refuse — **live_proven_post_redeploy** (PR #233 → tip `55e5c34…`)
 - LIVE-0005 empty-name / miss honesty — **live_proven_post_redeploy** (PR #235 → tip `bc9c106…`)
 - LIVE-0011 residual `-32000` structured refuse — **live_proven_post_redeploy** (PR #238 → tip `7798854…`)
-- LIVE-0009 closed-loop CI discovery honesty — **unit_proven** (PR #252 → tip `1cda018…`; postdeploy flat `ci_discovery` awaits redeploy); LIVE-0014 tip-lag honesty on land/WorldCommit — **live_proven_post_redeploy** (PR #250 → tip `ab481b2…`); LIVE-0013 corpus sweep + `probe_sources_absent` — **live_proven_post_redeploy** (PR #248 → tip `e3b953e…`); LIVE-0007 **live_proven_post_redeploy** (PR #246 → tip `e37bd9f…`); LIVE-0008 **live_proven**; LIVE-0010 **live_proven**; LIVE-0012 **live_proven_post_redeploy** (PR #240 → tip `474181a…`). Ranked residuals: LIVE-0009-postdeploy, OPT-platform-pack-clamp, OPT-ringbuf-drain-observe.
+- LIVE-0009 closed-loop CI discovery honesty — **live_proven_post_redeploy** (PR #252 → tip `99a89f6…`); LIVE-0014 tip-lag honesty on land/WorldCommit — **live_proven_post_redeploy** (PR #250 → tip `ab481b2…`); LIVE-0013 corpus sweep + `probe_sources_absent` — **live_proven_post_redeploy** (PR #248 → tip `e3b953e…`); LIVE-0007 **live_proven_post_redeploy** (PR #246 → tip `e37bd9f…`); LIVE-0008 **live_proven**; LIVE-0010 **live_proven**; LIVE-0012 **live_proven_post_redeploy** (PR #240 → tip `474181a…`). Ranked residuals: OPT-platform-pack-clamp, OPT-ringbuf-drain-observe.
 
 ## Do not re-litigate
 
