@@ -1193,6 +1193,22 @@ fn query_narrowing_hints() -> Value {
     ])
 }
 
+/// COGARCH-3525: honesty when `query_ast_node` is called without a selector.
+///
+/// A truncated node index with `ok=true` is easy for agents to treat as a
+/// successful locate. These fields make the suboptimal path machine-checkable
+/// without changing the historical `ok=true` compatibility shape.
+fn selector_absent_honesty(index_truncated: bool) -> Value {
+    json!({
+        "selector_absent": true,
+        "path_policy": "suboptimal_index_dump",
+        "recommended_path": "query_ast_node(path,name)|query_ast_node(path,hash|node_id) -> pack_context(mode=edit,hash,node_id)",
+        "ticket": "COGARCH-3525",
+        "index_truncated": index_truncated,
+        "narrow_with": query_narrowing_hints(),
+    })
+}
+
 /// CTXPACK-1905: how many per-file rows a `run_sast_scan` reply carries.
 ///
 /// The reply used to hold one row per requested path with no bound, so its size
@@ -1758,6 +1774,9 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             })
             .collect();
         let index_truncated = total > nodes.len();
+        // COGARCH-3525: bare index dumps always carry selector_absent honesty so
+        // agents do not treat ok=true + truncated nodes as a successful locate.
+        let honesty = selector_absent_honesty(index_truncated);
         let mut payload = json!({
             "ok": true,
             "tool": "query_ast_node",
@@ -1770,11 +1789,15 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             "indexed_node_count": total,
             "returned_node_count": nodes.len(),
             "index_truncated": index_truncated,
+            "selector_absent": honesty["selector_absent"],
+            "path_policy": honesty["path_policy"],
+            "recommended_path": honesty["recommended_path"],
+            "toolstd_ticket": honesty["ticket"],
+            "narrow_with": honesty["narrow_with"],
             "nodes": nodes,
         });
         if index_truncated {
             payload["index_limit"] = json!(MAX_INDEXED_NODES_REPORTED);
-            payload["narrow_with"] = query_narrowing_hints();
         }
         return Ok(payload);
     }
@@ -4730,6 +4753,14 @@ mod pack_context_tests {
         assert_eq!(index["node_count"], index["indexed_node_count"]);
         assert!(index["narrow_with"].as_array().unwrap().len() >= 3);
         assert!(index["root_hash"].as_str().is_some());
+        // COGARCH-3525: bare index is machine-checkably suboptimal.
+        assert_eq!(index["selector_absent"], true);
+        assert_eq!(index["path_policy"], "suboptimal_index_dump");
+        assert_eq!(index["toolstd_ticket"], "COGARCH-3525");
+        assert!(index["recommended_path"]
+            .as_str()
+            .unwrap()
+            .contains("pack_context(mode=edit"));
         // Passing through the real dispatch point leaves it unclamped.
         let dispatched = dispatch_tool(
             "query_ast_node",
@@ -5005,9 +5036,20 @@ mod pack_context_tests {
         assert_eq!(returned, total);
         assert_eq!(index["index_truncated"], false);
         assert_eq!(index["nodes"].as_array().unwrap().len(), total);
+        // COGARCH-3525: even a complete bare index is a suboptimal locate path —
+        // selector_absent + narrow_with / recommended_path stay present.
+        assert_eq!(index["selector_absent"], true);
+        assert_eq!(index["path_policy"], "suboptimal_index_dump");
         assert!(
-            index.get("narrow_with").is_none(),
-            "a complete reply needs no narrowing hint: {index}"
+            index["narrow_with"].as_array().unwrap().len() >= 3,
+            "bare index must advertise narrowing args: {index}"
+        );
+        assert!(
+            index["recommended_path"]
+                .as_str()
+                .unwrap()
+                .contains("pack_context(mode=edit"),
+            "bare index must recommend the R3 edit path: {index}"
         );
 
         // A named lookup is unaffected, and its single match is complete.
@@ -5023,6 +5065,10 @@ mod pack_context_tests {
         assert_eq!(named["ok"], true, "named={named}");
         assert_eq!(named["match_count"], named["returned_match_count"]);
         assert_eq!(named["matches_truncated"], false);
+        assert!(
+            named.get("selector_absent").is_none(),
+            "named lookup must not claim selector_absent: {named}"
+        );
     }
 
     #[test]

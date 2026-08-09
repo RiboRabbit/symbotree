@@ -50,6 +50,7 @@
 //! the repository's own git-tracked sources and ratchets against regression, so
 //! the published numbers say which corpus they came from.
 
+pub mod agent_tool_paths;
 pub mod allowlist;
 pub mod auth;
 pub mod delivery;

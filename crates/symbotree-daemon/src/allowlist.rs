@@ -576,4 +576,39 @@ mod tests {
         ];
         assert_eq!(AUTONOMY_EDGE_TOOLS, expected);
     }
+
+    #[test]
+    fn cogarch_3525_keeps_pack_context_off_autonomy_edge() {
+        // Agent tool-use standard ships honesty/docs/harness only — zero new tools/modes;
+        // public edge allowlist stays byte-stable (mcp_tools_new=0).
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("agent_tool_paths"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("execute_ast_surgery"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("run_closed_loop"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"pack_context"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"agent_tool_paths"));
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+        let expected = [
+            "query_ast_node",
+            "run_sast_scan",
+            "list_probe_targets",
+            "list_stale_objects",
+            "list_telemetry_events",
+            "drain_probe_telemetry",
+            "list_heal_queue",
+            "list_promote_status",
+        ];
+        assert_eq!(AUTONOMY_EDGE_TOOLS, expected);
+
+        let query = crate::mcp::mcp_tools()
+            .into_iter()
+            .find(|t| t.name == "query_ast_node")
+            .expect("query_ast_node");
+        assert!(
+            query.description.contains("COGARCH-3525")
+                || query.description.contains("selector_absent"),
+            "query_ast_node must document COGARCH-3525 locate path"
+        );
+    }
 }
