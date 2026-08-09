@@ -1,0 +1,215 @@
+{
+  "ticket": "LIVE-0010",
+  "epic": "WORLD-3600",
+  "phase": "unit_proven",
+  "status": "unit_proven_tip_lag",
+  "live_proven_post_redeploy": false,
+  "claim": "When execute_ast_surgery dry_run hits CodegenError::UnsupportedLanguage (audit: rust × parameterized_query on samples/heal-queue/known_bug.rs / last_index), reply is machine-readable: ok=false ∧ refuse_code=language_unsupported_codegen ∧ ∃recovery_hint.next_call ∧ applied=0 ∧ persisted=false. Scope chosen: refuse_code (not rust template) — decoder only emits rust heal_off_by_one. Unit + dispatch_tool green. Live plane tip still 474181a (LIVE-0012); free-text-only persists until redeploy — tip lag called honestly.",
+  "mathematical_claim": {
+    "path": "refuse_code",
+    "T_refuse": "O(1)",
+    "shape": "ok=false ∧ refuse_code=language_unsupported_codegen ∧ ∃recovery_hint.next_call ∧ applied=0 ∧ persisted=false",
+    "ok_true_tax": "zero asymptotic (C/supported dry_run unchanged)",
+    "proof_sketch": "Parse SurgeryError::Codegen Display for UnsupportedLanguage (language, kind); assemble via tool_refuse (LIVE-0004/0011) before any FS write; dry_run never claims applied≥1."
+  },
+  "scope_choice": {
+    "chosen": "refuse_code=language_unsupported_codegen",
+    "alternate_rejected": "rust parameterized_query template",
+    "why": "Phase 0: emit_replacement has rust heal_off_by_one only; no near-complete parameterized_query emitter. Template path would expand into decoder maintenance without fixing agent thrash on free-text. Refuse is O(1) and matches LIVE-0004/0011 pattern.",
+    "complexity_bound": "T_refuse=O(1) fixed-key JSON; no span rewrite"
+  },
+  "measured_at": "2026-08-09T17:47:51Z",
+  "pr_ship": "https://github.com/RiboRabbit/symbotree/pull/242",
+  "branch": "cursor/live-0010-rust-codegen-honesty-7172",
+  "git_sha_workspace": "75a35ddb690b10b01ddb997880b180a1977664df",
+  "git_sha_impl": "f9eefe5dc63ec75b9f4ea0aea68f9dc394120c72",
+  "git_sha_main_at_branch_base": "53e23dd286e9d2c05d8d064dbd90f2f8b41c0498",
+  "git_sha_plane_tip_observed": "474181aa9a1015360ee7b17619fb986a42d96028",
+  "tip_lag": {
+    "plane_behind_workspace": true,
+    "lag_kind": "plane_lacks_LIVE_0010",
+    "plane_has_live_0010": false,
+    "plane_tip": "474181aa9a1015360ee7b17619fb986a42d96028",
+    "workspace_tip": "75a35ddb690b10b01ddb997880b180a1977664df",
+    "main_tip": "53e23dd286e9d2c05d8d064dbd90f2f8b41c0498",
+    "call": "Plane tip_git_sha=474181a is Merge PR #240 (LIVE-0012). Workspace branch has LIVE-0010 refuse_code. Live rust parameterized_query dry_run still free-text-only (no refuse_code). Do NOT claim live_proven_post_redeploy until plane tip includes this ship."
+  },
+  "assumptions": {
+    "pins": "LOAD=0 for CI; PLASTICITY=0 / plasticity_enabled=false on land; no PROMOTE_AUTHORIZE; no SYNC_PEER/SYNC_RPC; FS_IDENTITY=session/workspace_session; no HUMAN_UNLOCK_3523; no MATURITY_RETRAIN; no DURABLE_WRITE promote; no PLASTIC_CRDT.",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT ⇒ multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven",
+    "scope": "LIVE-0010 refuse_code only. No rust parameterized_query template. No LIVE-0007/0008 fixture enablement. No new MCP tool/mode. No autonomy-edge widen. No maturity silent mutate. LIVE-0012 non-regress only."
+  },
+  "maturity_pin": {
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "unchanged": true,
+    "fs_mutated_during_ticket": false,
+    "cal_gate_passed": true
+  },
+  "unlock": {
+    "id": "human_unlock_3523_multi_host_soak",
+    "live_status": "absent",
+    "multi_host_claimed": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "fleet_posture": "single_host_proven"
+  },
+  "field_names": {
+    "refuse_code": "language_unsupported_codegen",
+    "ticket": "LIVE-0010",
+    "claim_bound": "structured_refuse_ok_false_not_success_no_worldcommit_claim",
+    "recovery_hint_action": "retry_with_supported_codegen",
+    "recovery_hint_next_call_tool": "execute_ast_surgery",
+    "extras": [
+      "path",
+      "language",
+      "replacement_kind",
+      "dry_run",
+      "persisted",
+      "applied",
+      "write_pending",
+      "error"
+    ]
+  },
+  "phase0_live_baseline": {
+    "rust_parameterized_query": {
+      "call": "execute_ast_surgery dry_run path=samples/heal-queue/known_bug.rs target_name=last_index replacement_kind=parameterized_query",
+      "observed": {
+        "ok": false,
+        "error": "codegen failed: no local codegen template for language `rust` / kind `parameterized_query`",
+        "refuse_code": null,
+        "applied": 0,
+        "persisted": false,
+        "write_pending": false
+      }
+    },
+    "c_raw_sql_non_regress": {
+      "call": "execute_ast_surgery dry_run path=samples/intent/raw_sql.c target_name=RawSQLExecution replacement_kind=parameterized_query",
+      "observed": {
+        "ok": true,
+        "planned": 1,
+        "applied": 0,
+        "persisted": false
+      }
+    },
+    "live_0011_surgery_target_not_found": {
+      "refuse_code": "surgery_target_not_found",
+      "ok": false,
+      "structured": true
+    },
+    "live_0005_blank": {
+      "refuse_code": "query_name_blank",
+      "ok": false
+    },
+    "land_envelope": {
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "e4_fs_stitch": "absent_single_host_poc",
+      "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "tip_git_sha": "474181aa9a1015360ee7b17619fb986a42d96028"
+    }
+  },
+  "phase3_live_tip_lag": {
+    "rust_parameterized_query": {
+      "still_free_text_only": true,
+      "refuse_code_present": false,
+      "applied": 0,
+      "persisted": false,
+      "error": "codegen failed: no local codegen template for language `rust` / kind `parameterized_query`"
+    },
+    "c_raw_sql_non_regress": {
+      "ok": true,
+      "planned": 1,
+      "applied": 0,
+      "persisted": false
+    },
+    "live_0011_surgery_target_not_found": {
+      "refuse_code": "surgery_target_not_found",
+      "structured": true
+    },
+    "live_0005_blank": {
+      "refuse_code": "query_name_blank",
+      "structured": true
+    },
+    "live_0004_land_budget_floor": {
+      "refuse_code": "land_budget_floor",
+      "budget_tokens": 2000,
+      "structured": true
+    },
+    "land_envelope": {
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "e4_fs_stitch": "absent_single_host_poc",
+      "maturity_fs_mutated": false,
+      "tip_git_sha": "474181aa9a1015360ee7b17619fb986a42d96028"
+    }
+  },
+  "unit_acceptance": {
+    "live_0010_rust_parameterized_query_language_unsupported_codegen": "pass",
+    "live_0010_dispatch_tool_rust_codegen_structured_refuse": "pass",
+    "language_unsupported_codegen_emits_required_fields": "pass",
+    "parse_unsupported_codegen_language_kind_extracts_pair": "pass",
+    "live_0011_surgery_happy_path_dry_run_holds": "pass",
+    "live_0011_surgery_target_not_found_structured_refuse": "pass",
+    "structured_refuse_LIVE_0004_x3_field_tests": "pass"
+  },
+  "ci": {
+    "cargo_fmt_check": "pass",
+    "clippy_workspace_D_warnings": "pass",
+    "cargo_test_workspace": "pass",
+    "LOAD": "0",
+    "PLASTICITY": "0"
+  },
+  "metrics": [
+    {
+      "name": "rust_codegen_fidelity_or_unsupported_code",
+      "baseline": "free-text error only",
+      "target": "refuse_code=language_unsupported_codegen",
+      "unit": "pass",
+      "live": "tip_lag_free_text_until_redeploy"
+    },
+    {
+      "name": "applied_persisted_dry_run",
+      "baseline": "0 / false",
+      "target": "unchanged",
+      "unit": "pass",
+      "live": "pass"
+    },
+    {
+      "name": "c_supported_dry_run_non_regress",
+      "baseline": "planned≥1",
+      "target": "hold",
+      "unit": "pass",
+      "live": "pass (planned=1)"
+    },
+    {
+      "name": "mcp_tools_new",
+      "baseline": 0,
+      "target": 0,
+      "unit": "pass",
+      "live": "pass"
+    },
+    {
+      "name": "maturity_sha256",
+      "baseline": "5e29a6ec…",
+      "target": "unchanged",
+      "unit": "pass",
+      "live": "pass"
+    }
+  ],
+  "falsifier": "After ship (+ redeploy if plane lags), rust parameterized_query dry_run on known_bug.rs/last_index still returns ONLY free-text error with no refuse_code and no planned≥1 template path — OR dry_run mutates FS / applied>0.",
+  "residuals": [
+    "live_proven_post_redeploy after plane tip includes LIVE-0010",
+    "LIVE-0007 bpftime fixture/binary enablement",
+    "LIVE-0008 USDT fixture enablement",
+    "full multi-kind rust codegen epic (explicitly out of scope)",
+    "multi-host unlock invent / L5 / promote_ready"
+  ],
+  "non_claims": [
+    "rust parameterized_query heal does not work (refuse only)",
+    "live_proven_post_redeploy (tip lag)",
+    "multi_host_claimed=0",
+    "mcp_tools_new=0",
+    "no new pack_context mode",
+    "maturity pin unchanged"
+  ]
+}
