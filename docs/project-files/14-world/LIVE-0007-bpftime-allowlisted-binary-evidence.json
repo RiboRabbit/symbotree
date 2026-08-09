@@ -1,0 +1,257 @@
+{
+  "ticket": "LIVE-0007",
+  "epic": "WORLD-3600",
+  "phase": "unit_proven",
+  "status": "unit_proven",
+  "live_proven_post_redeploy": false,
+  "claim": "Session-allowlisted debug ELF `.symbotree/fixtures/bpftime_attach_victim` makes attach_bpftime_probes happy-path reachable under FS identity=session once plane tip includes the fixture. Missing binary remains refuse_code=probe_binary_not_found (LIVE-0011 shape held) with recovery_hint pointing at the allowlisted ELF. Unit + daemon_rpc + full local Rust CI green. Live private-plane tip still 41155c48 (behind this PR and origin/main f57f6e8); live allowlisted attach therefore refuses with probe_binary_not_found — stamped unit_proven + tip lag, not live_proven_post_redeploy. /usr/bin/true alone does not close LIVE-0007.",
+  "mathematical_claim": {
+    "success": "\u2203 binary \u2208 {.symbotree/**, artifacts/**} \u2227 readable_on_plane \u2227 attach_bpftime_probes(binary, sources) \u21d2 (ok=true \u2227 honest probe fields) \u2228 (ok=false \u2227 \u2203 refuse_code \u2227 \u00acattach_ok)",
+    "unit_proven": "workspace absolute path to committed ELF + raw_sql.c \u21d2 ok=true \u2227 attachment_count\u22651 \u2227 ELF magic \\x7fELF",
+    "live_pending": "plane tip lacks ELF \u21d2 ok=false refuse_code=probe_binary_not_found \u2227 \u00acfalse attach_ok (honest tip lag)",
+    "T_attach": "O(|targets|) existing probe discovery",
+    "T_fixture": "O(|bytes|) staging",
+    "T_refuse": "O(1) fixed-key JSON",
+    "proof_sketch": "Path::is_file gates missing binary \u2192 probe_binary_not_found_refuse. Fixture ELF under .symbotree/fixtures/ is git-tracked (artifacts/ gitignored). Unit/daemon_rpc pass absolute fixture path. Live plane tip_git_sha=41155c48 predates fixture \u21d2 refuse without false success. After tip catch-up, same relative paths should yield ok=true."
+  },
+  "measured_at": "2026-08-09T19:25:28Z",
+  "pr_ship": "https://github.com/RiboRabbit/symbotree/pull/246",
+  "branch": "cursor/live-0007-bpftime-allowlisted-binary-26a3",
+  "git_sha_origin_main": "f57f6e8a7bfc77b03f5e680ce8c220d59d7f9f80",
+  "git_sha_plane_tip_observed": "41155c48b5210322f87117403d7b8379684d9968",
+  "tip_lag": {
+    "plane_behind_workspace": true,
+    "plane_equals_origin_main": false,
+    "plane_has_live_0007": false,
+    "lag_kind": "plane_behind_main_and_pr",
+    "call": "Plane tip_git_sha=41155c48 (LIVE-0008 merge) lags origin/main f57f6e8 (postdeploy #245) and this LIVE-0007 PR. Live attach on .symbotree/fixtures/bpftime_attach_victim returns probe_binary_not_found (fixture absent on plane). Do not claim live_proven_post_redeploy until redeploy tip includes the ELF and attach returns ok=true."
+  },
+  "assumptions": {
+    "pins": "LOAD=0 for CI; PLASTICITY=0 / plasticity_enabled=false on land; no PROMOTE_AUTHORIZE; no SYNC_PEER/SYNC_RPC; FS_IDENTITY=session/workspace_session; no HUMAN_UNLOCK_3523; no MATURITY_RETRAIN; no DURABLE_WRITE promote; no PLASTIC_CRDT. Do not export SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 (breaks cal_gate).",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT \u21d2 multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven",
+    "scope": "LIVE-0007 bpftime allowlisted debug-binary fixture + recovery_hint pointer only. LIVE-0008/0010/0012 non-regress only. No new MCP tool/mode. No autonomy-edge widen. No maturity silent mutate. No samples/** write enablement."
+  },
+  "phase0_choice": {
+    "chosen": "commit tiny ELF + C under .symbotree/fixtures/",
+    "rejected": "artifacts-only staging; honest unblockable residual",
+    "why": "artifacts/ is gitignored (never on plane tip). gcc available; ~18KiB ELF64 x86-64 with debug_info is cheapest honest allowlisted path. /usr/bin/true already attaches but is system binary — partial smoke only.",
+    "complexity_bound": "attach O(|targets|); refuse O(1); fixture staging O(|bytes|)"
+  },
+  "maturity_pin": {
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "unchanged": true,
+    "fs_mutated_during_ticket": false,
+    "cal_gate_passed": true
+  },
+  "unlock": {
+    "id": "human_unlock_3523_multi_host_soak",
+    "live_status": "absent",
+    "multi_host_claimed": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "fleet_posture": "single_host_proven"
+  },
+  "fixture": {
+    "binary": ".symbotree/fixtures/bpftime_attach_victim",
+    "source_c": ".symbotree/fixtures/bpftime_attach_victim.c",
+    "attach_source": ".symbotree/fixtures/raw_sql.c",
+    "elf": {
+      "class": "ELF64",
+      "machine": "x86-64",
+      "build": "gcc -O0 -g -Wall",
+      "sha256_binary": "89d8385551a66dbb397561800662cf9e0e450588e7905ec68bc0a764afcc66c8",
+      "sha256_source": "0cda9859b7cf09a1483112ec3b99fb9e4487fd47da1d3b81a3daa4d1ef50980f"
+    },
+    "allowlist": [".symbotree/**", "artifacts/**"],
+    "samples_write_denied": true,
+    "usr_bin_true_is_not_completion": true
+  },
+  "refuse_codes": {
+    "LIVE_0011_held": [
+      {
+        "refuse_code": "probe_binary_not_found",
+        "tools": ["attach_bpftime_probes"],
+        "ticket": "LIVE-0011",
+        "recovery_next_call_binary": ".symbotree/fixtures/bpftime_attach_victim"
+      }
+    ],
+    "LIVE_0008_non_regress": ["usdt_source_not_found", "usdt_language_unsupported"]
+  },
+  "phase0_live_baseline": {
+    "missing_binary": {
+      "call": "attach_bpftime_probes binary=.symbotree/fixtures/does_not_exist_live0007 path=.symbotree/fixtures/raw_sql.c",
+      "ok": false,
+      "refuse_code": "probe_binary_not_found",
+      "ticket": "LIVE-0011"
+    },
+    "system_binary_partial_smoke": {
+      "call": "attach_bpftime_probes binary=/usr/bin/true path=.symbotree/fixtures/raw_sql.c",
+      "ok": true,
+      "attachment_count": 7,
+      "note": "PARTIAL ONLY — not LIVE-0007 completion"
+    },
+    "allowlisted_inventory": {
+      "existing_elf_under_symbotree_or_artifacts": false,
+      "decision": "stage bpftime_attach_victim ELF under .symbotree/fixtures/"
+    },
+    "land": {
+      "tip_git_sha": "41155c48b5210322f87117403d7b8379684d9968",
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "e4_fs_stitch": "absent_single_host_poc",
+      "maturity_cal_gate": true
+    }
+  },
+  "phase3_live": {
+    "allowlisted_binary_attach": {
+      "call": "attach_bpftime_probes binary=.symbotree/fixtures/bpftime_attach_victim path=.symbotree/fixtures/raw_sql.c",
+      "ok": false,
+      "refuse_code": "probe_binary_not_found",
+      "false_attach_ok": false,
+      "note": "Expected tip lag: ELF not on plane tip 41155c48"
+    },
+    "missing_binary_hold": {
+      "ok": false,
+      "refuse_code": "probe_binary_not_found"
+    },
+    "live_0008_attach": {
+      "ok": true,
+      "attachment_count": 3,
+      "attach_mode": "usdt_marker"
+    },
+    "live_0008_miss": {
+      "ok": false,
+      "refuse_code": "usdt_source_not_found"
+    },
+    "live_0005_blank": {
+      "ok": false,
+      "refuse_code": "query_name_blank"
+    },
+    "live_0010": {
+      "ok": false,
+      "refuse_code": "language_unsupported_codegen",
+      "applied": 0,
+      "persisted": false
+    },
+    "live_0011_surgery_miss": {
+      "ok": false,
+      "refuse_code": "surgery_target_not_found"
+    },
+    "live_0012_platform_rs": {
+      "selector_absent": true,
+      "named_decl_density": 1.0,
+      "index_rank": "named_decl_priority"
+    },
+    "c_surgery_dry_run": {
+      "planned": 1,
+      "applied": 0,
+      "persisted": false
+    },
+    "usr_bin_true_partial": {
+      "ok": true,
+      "attachment_count": 7,
+      "note": "still partial only"
+    }
+  },
+  "unit_ci": {
+    "cargo_fmt_check": "pass",
+    "clippy_workspace_deny_warnings": "pass",
+    "cargo_test_workspace": "pass",
+    "pins": "LOAD=0 PLASTICITY=0",
+    "tests": [
+      "structured_refuse::tests::probe_binary_not_found_emits_required_fields",
+      "platform::pack_context_tests::live_0007_allowlisted_debug_binary_attach",
+      "platform::pack_context_tests::live_0011_probe_binary_not_found_structured_refuse",
+      "platform::pack_context_tests::live_0008_usdt_allowlisted_jit_fixture_inject_and_attach",
+      "allowlist::tests::live_0007_bpftime_schema_documents_allowlisted_debug_binary",
+      "daemon_rpc::live_0007_attach_allowlisted_debug_binary_via_mcp",
+      "daemon_rpc::live_0008_inject_usdt_allowlisted_jit_fixture_via_mcp"
+    ]
+  },
+  "acceptance": [
+    {
+      "id": "allowlisted_attach_unit",
+      "result": "pass",
+      "method": "unit+daemon_rpc",
+      "detail": "ok=true attachment_count>=1 on committed ELF"
+    },
+    {
+      "id": "allowlisted_attach_live",
+      "result": "pending_tip_lag",
+      "method": "live MCP",
+      "detail": "plane tip lacks ELF; refuse without false attach_ok"
+    },
+    {
+      "id": "false_attach_ok",
+      "result": "pass",
+      "method": "live",
+      "detail": "0 false attach_ok"
+    },
+    {
+      "id": "probe_binary_not_found_hold",
+      "result": "pass",
+      "method": "unit+live"
+    },
+    {
+      "id": "live_0008_non_regress",
+      "result": "pass",
+      "method": "unit+live"
+    },
+    {
+      "id": "mcp_tools_new",
+      "result": "pass",
+      "method": "land",
+      "detail": "0"
+    },
+    {
+      "id": "maturity_unchanged",
+      "result": "pass",
+      "method": "sha256sum"
+    },
+    {
+      "id": "usr_bin_true_not_completion",
+      "result": "pass",
+      "method": "docs+evidence honesty"
+    }
+  ],
+  "regression": {
+    "LIVE-0004": "hold (schema/unit; not re-proven all three live this turn)",
+    "LIVE-0005": "live blank name pass",
+    "LIVE-0008": "live inject/attach + miss pass",
+    "LIVE-0010": "live language_unsupported_codegen pass",
+    "LIVE-0011": "probe_binary_not_found + surgery_target_not_found live pass",
+    "LIVE-0012": "live platform.rs density=1.0 selector_absent=true",
+    "WORLD-3608": "unlock absent; e4_fs_stitch=absent_single_host_poc",
+    "LIVE-0008_USDT_fixture": "non-regress only; not re-shipped"
+  },
+  "flakiness_pins": {
+    "LOAD": "0",
+    "PLASTICITY": "0",
+    "ADAPTIVE_TAU": "observed_on_land_only",
+    "DURABLE_WRITE": "not_exported",
+    "PROMOTE_AUTHORIZE": "not_exported",
+    "SYNC_PEER": "not_exported",
+    "SYNC_RPC": "not_exported",
+    "FS_IDENTITY": "session/workspace_session",
+    "WORKSPACE_SESSION": "detected",
+    "PLASTIC_CRDT": "not_exported",
+    "MATURITY_RETRAIN": "not_exported",
+    "HUMAN_UNLOCK_3523": "absent",
+    "SYMBOTREE_SIGMA_WEIGHTS_LOAD": "not_exported_0"
+  },
+  "residuals": [
+    "live_proven_post_redeploy when plane tip includes LIVE-0007 ELF",
+    "multi-host unlock still absent"
+  ],
+  "explicit_non_claims": [
+    "live_proven_post_redeploy",
+    "multi-host / L5 / promote_ready",
+    "autonomy-edge widen / SYMBOTREE_ALLOW_TOOLS=all",
+    "maturity silent mutate",
+    "new MCP tool / new pack_context mode",
+    "samples/** writable on session plane",
+    "/usr/bin/true alone closes LIVE-0007",
+    "LIVE-0008 re-ship"
+  ],
+  "falsifier_result": "Falsifier NOT triggered for unit path. Live allowlisted attach correctly refuses under tip lag (no false attach_ok). Claiming live_proven_post_redeploy now WOULD trigger falsifier — avoided."
+}

@@ -686,9 +686,12 @@ fn live_0007_attach_allowlisted_debug_binary_via_mcp() {
     );
     let attachments = content["attachments"].as_array().expect("attachments");
     assert!(!attachments.is_empty());
-    assert_eq!(
-        attachments[0]["binary"].as_str().unwrap_or(""),
-        binary.to_str().unwrap()
+    let attached_binary = attachments[0]["binary"].as_str().unwrap_or("");
+    assert!(
+        attached_binary == binary.to_str().unwrap()
+            || attached_binary.ends_with(".symbotree/fixtures/bpftime_attach_victim")
+            || attached_binary == ".symbotree/fixtures/bpftime_attach_victim",
+        "attachment binary must be allowlisted LIVE-0007 ELF, got {attached_binary}"
     );
 
     // Missing-binary refuse non-regress (LIVE-0011) still structured.

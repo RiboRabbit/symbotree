@@ -6321,7 +6321,10 @@ mod pack_context_tests {
         assert!(!attachments.is_empty());
         assert_eq!(attachments[0]["binary"], binary);
         // Honesty: never stamp false attach_ok without a readable binary.
-        assert_ne!(reply.get("refuse_code"), Some(&json!("probe_binary_not_found")));
+        assert_ne!(
+            reply.get("refuse_code"),
+            Some(&json!("probe_binary_not_found"))
+        );
     }
 
     /// LIVE-0011: USDT on rust/cpp → structured refuse (shared code).
