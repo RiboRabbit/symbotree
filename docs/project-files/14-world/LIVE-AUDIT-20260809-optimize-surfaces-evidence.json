@@ -1,0 +1,614 @@
+{
+  "ticket": "LIVE-AUDIT-20260809",
+  "epic": "WORLD-3600",
+  "phase": "discovery",
+  "status": "discovery_complete_docs_only",
+  "claim": "Live private-plane MCP audit ranks fix/heal/optimize/enhance/evolve surfaces with reproducible payloads. No code change; no new MCP tool/mode; no multi-host invent; no L5; maturity pin untouched. Next shippable tickets: LIVE-0011 (structured refuse for residual -32000 agent-error paths), LIVE-0012 (path-only index quality), LIVE-0010 (rust surgery codegen residual).",
+  "measured_at": "2026-08-09T16:25:38Z",
+  "branch": "cursor/live-audit-optimize-surfaces-8eed",
+  "git_sha_workspace": "31c8d06ea72ecdce544fbd9dc28c8ef94dfd028d",
+  "git_sha_plane_tip_observed": "bc9c1062eb18cd128f8c580d567910fbcdcbaf4b",
+  "tip_lag": {
+    "plane_behind_workspace": true,
+    "lag_kind": "docs_only_postdeploy_stamp",
+    "plane_ancestor_of_workspace": true,
+    "workspace_ahead_commits": [
+      "31c8d06 Merge pull request #236 from RiboRabbit/cursor/live-0005-postdeploy-evidence-4d40",
+      "16f790f docs(LIVE-0005): record postdeploy docs PR #236 URL",
+      "c56f565 docs(LIVE-0005): live_proven_post_redeploy stamp after MCP redeploy"
+    ],
+    "code_honesty_on_plane": {
+      "LIVE-0004": "live_proven_post_redeploy",
+      "LIVE-0005": "live_proven_on_plane_tip_bc9c106"
+    },
+    "call": "Plane tip lag is docs-only (PR #236 LIVE-0005 stamp). LIVE-0004/0005 refuse shapes are live on plane tip bc9c106. Do not treat workspace tip equality as required for honesty reconfirm of those tickets."
+  },
+  "assumptions": {
+    "pins": "Default LOAD/PLASTICITY off (plasticity_enabled=false; reason=plasticity_disabled). ADAPTIVE_TAU on. No PROMOTE_AUTHORIZE. No SYNC_PEER/SYNC_RPC. FS_IDENTITY=session/workspace_session. No HUMAN_UNLOCK_3523. No MATURITY_RETRAIN.",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT ⇒ multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven",
+    "scope": "Discovery + ranking + evidence docs only. No P0 code fix shipped (opaque -32000 on surgery/probe is incomplete LIVE-0004 extension, not a regression of a previously structured path).",
+    "world_id": "live-audit-20260809",
+    "session_id": "live-audit-20260809"
+  },
+  "maturity_pin": {
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "unchanged": true,
+    "fs_mutated_during_audit": false,
+    "cal_gate_passed": true,
+    "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+  },
+  "unlock": {
+    "id": "human_unlock_3523_multi_host_soak",
+    "live_status": "absent",
+    "multi_host_claimed": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "fleet_posture": "single_host_proven"
+  },
+  "phase0_live_envelope": {
+    "land": {
+      "ok": true,
+      "mode": "land",
+      "budget_tokens": 3600,
+      "clamped": false,
+      "context_loss": false,
+      "LAND_tokens": 592,
+      "H(S)": "ac2bc396bdd90527f5e36aa696337cad89a0cf16b2c0d3221a6b03703066e098",
+      "sticky.e4_fs_stitch": "absent_single_host_poc",
+      "sticky.sticky_applied": false,
+      "plasticity.cal_gate.passed": true,
+      "plasticity.prior_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "plasticity.mcp_tools_new": 0,
+      "plasticity.promote_ready": false,
+      "plasticity.maturity_fs_mutated": false,
+      "plasticity.plasticity_enabled": false,
+      "world_commit.written": true,
+      "world_commit.tip_git_sha": "bc9c1062eb18cd128f8c580d567910fbcdcbaf4b",
+      "homeostasis.fatigue": "threshold_up",
+      "e_infinity.cum_hub_cov": 0.1,
+      "e_infinity.meets_floor": false
+    },
+    "roam_file": {
+      "ok": true,
+      "focus": ["crates/symbotree-daemon/src/platform.rs"],
+      "clamped": false,
+      "context_loss": false,
+      "horizon_tokens": 338,
+      "H(S)": "0a71831b591cc1f5703936f9c53ba2d338497386e7ff05a5df0a8fec4b6d6c91",
+      "schema_emitted": false,
+      "schema_ref": "symbotree-stream-schema-v1"
+    },
+    "evolve": {
+      "ok": true,
+      "never_reland": true,
+      "guidance.policy": "cache_structural_diff",
+      "patch_tokens": 0,
+      "changed_subtree_roots": 0,
+      "prior_H(S)_eq_H(S)": true,
+      "homeostasis.fatigue": "shedding",
+      "homeostasis.replay_applied": true
+    },
+    "LIVE-0004_refuses": {
+      "land_budget_floor": {
+        "budget_tokens": 2000,
+        "ok": false,
+        "refuse_code": "land_budget_floor",
+        "shape": "structuredContent ok=false (not MCP -32000)",
+        "world_commit_written": false
+      },
+      "roam_focus_not_file": {
+        "focus": "crates/symbotree-daemon/src",
+        "ok": false,
+        "refuse_code": "roam_focus_not_file",
+        "shape": "structuredContent ok=false (not MCP -32000)"
+      },
+      "world_id_blank": {
+        "world_id": " ",
+        "ok": false,
+        "refuse_code": "world_id_blank",
+        "shape": "structuredContent ok=false (not MCP -32000)"
+      }
+    },
+    "list_promote_status": {
+      "ok": true,
+      "main_untouched": true,
+      "false_promote_to_main": 0,
+      "force_push_main": false,
+      "pr_created": false,
+      "mode": "dry-run"
+    }
+  },
+  "phase1_surface_scan": {
+    "agent_locate_LIVE-0005": {
+      "empty_name": {
+        "ok": false,
+        "refuse_code": "query_name_blank",
+        "ticket": "LIVE-0005"
+      },
+      "whitespace_name": {
+        "ok": false,
+        "refuse_code": "query_name_blank",
+        "name_raw_len": 3
+      },
+      "path_only": {
+        "ok": true,
+        "selector_absent": true,
+        "path_policy": "suboptimal_index_dump",
+        "indexed_node_count": 53993,
+        "returned_node_count": 100,
+        "index_truncated": true,
+        "index_limit": 100,
+        "observation": "First 100 nodes are predominantly line_comment/doc_comment preamble — high token waste for agent locate."
+      },
+      "named_miss": {
+        "name": "TotallyAbsentSymbolQqqq999",
+        "ok": true,
+        "not_found": true,
+        "match_count": 0,
+        "recovery_hint_present": true
+      },
+      "named_hit_to_edit": {
+        "name": "query_ast_node",
+        "match_count": 1,
+        "hash": "5b58d0832d2be3bd36b5de9a6496c592309b4fe97a03aacb9a08917a0835494b",
+        "node_id": 16472,
+        "edit_ok": true,
+        "hash_match_count": 1,
+        "raw_tokens": 1761
+      },
+      "post_redeploy_status": "live_proven_on_plane (no code lag; docs tip lag only)"
+    },
+    "world_budget_law": {
+      "land_floor_structured": true,
+      "roam_dir_structured": true,
+      "roam_missing_focus": {
+        "observed": "MCP error -32000: pack_context roam mode requires `focus`, `path`, or non-empty `paths`",
+        "shape": "opaque_-32000",
+        "candidate": "LIVE-0011"
+      },
+      "homeostasis_fatigue_signals": ["threshold_up", "shedding"],
+      "clamped_false_on_budgeted_land_roam_evolve": true
+    },
+    "sast_surgery": {
+      "run_sast_scan_platform": {
+        "ok": true,
+        "changed": false,
+        "was_cached": true,
+        "root_hash": "288bce653856dc17b0707d5cf87402ea0d03f05d2dddbf6ee56ba65b405c4937"
+      },
+      "execute_ast_surgery_raw_sql_dry_run": {
+        "path": "samples/intent/raw_sql.c",
+        "target_name": "RawSQLExecution",
+        "ok": true,
+        "dry_run": true,
+        "applied": 0,
+        "persisted": false,
+        "planned": 1,
+        "fidelity.outside_identical": true
+      },
+      "execute_ast_surgery_missing_target": {
+        "paths_tried": [
+          "samples/heal-queue/poisoned_bug.c default RawSQLExecution",
+          "samples/heal-queue/known_bug.rs does_not_exist",
+          "samples/heal-queue/poisoned_bug.c main",
+          "samples/heal-queue/known_bug.rs off_by_one"
+        ],
+        "observed": "MCP error -32000: no AST subtree named `<name>` in <path>",
+        "shape": "opaque_-32000",
+        "code_site": "platform.rs::execute_ast_surgery find_named_subtree(...).ok_or_else(PlatformError::msg)",
+        "candidate": "LIVE-0011"
+      },
+      "execute_ast_surgery_rust_codegen": {
+        "path": "samples/heal-queue/known_bug.rs",
+        "target_name": "last_index",
+        "ok": false,
+        "error": "codegen failed: no local codegen template for language `rust` / kind `parameterized_query`",
+        "persisted": false,
+        "applied_absent_or_zero": true,
+        "shape": "structured ok=false (honest)",
+        "candidate": "LIVE-0010"
+      }
+    },
+    "heal_loop": {
+      "list_heal_queue": {
+        "ok": true,
+        "item_count": 3,
+        "statuses": ["healed_shadow", "optimized_shadow", "healed_shadow"]
+      },
+      "ingest_heal_queue_no_samples": {
+        "ok": true,
+        "persist": false,
+        "item_count_delta": 0,
+        "total": 3,
+        "rejected_noise": 0
+      },
+      "run_closed_loop_dry_run": {
+        "ok": true,
+        "main_untouched": true,
+        "false_promote_to_main": 0,
+        "pr_created": false,
+        "force_push_main": false,
+        "healed": 2,
+        "optimized": 1,
+        "stages_analyze_detail": "CI/SAST/soak gate surface present (fmt,clippy,test,sast); Cursor MCP drives analyze→queue→heal",
+        "LIVE-0009_recheck": "ci_discovery_appears_ok_this_env (downgrade residual; keep regression pin)"
+      }
+    },
+    "instrumentation": {
+      "list_probe_targets_platform": {
+        "ok": true,
+        "bpftime_available": true,
+        "target_count": 0,
+        "nodes_inspected": 53993,
+        "note": "No high-risk designations on platform.rs; honest empty targets"
+      },
+      "list_probe_targets_raw_sql": {
+        "ok": true,
+        "target_count": 7,
+        "selective": true
+      },
+      "attach_bpftime_missing_binary": {
+        "observed": "MCP error -32000: binary not found: /tmp/nonexistent-bin",
+        "shape": "opaque_-32000",
+        "candidate": "LIVE-0011 / LIVE-0008"
+      },
+      "attach_usdt_wrong_lang": {
+        "path": "samples/heal-queue/known_bug.rs",
+        "observed": "MCP error -32000: attach_usdt_probes requires a JIT language (java/javascript); got rust",
+        "shape": "opaque_-32000",
+        "candidate": "LIVE-0011 / LIVE-0007"
+      },
+      "inject_usdt_samples_path": {
+        "path": "samples/usdt/Hello.java",
+        "observed": "MCP error -32000: session cache miss ... samples/** always denied on session plane",
+        "shape": "opaque_-32000",
+        "candidate": "LIVE-0007"
+      },
+      "inject_usdt_allowlisted_cpp_fixture": {
+        "path": ".symbotree/fixtures/raw_sql.c",
+        "observed": "MCP error -32000: inject_usdt_markers requires a JIT language (java/javascript); got cpp",
+        "shape": "opaque_-32000",
+        "candidate": "LIVE-0011"
+      }
+    },
+    "edge_allowlist": {
+      "pack_context_on_autonomy_edge": false,
+      "AUTONOMY_EDGE_TOOLS": [
+        "query_ast_node",
+        "run_sast_scan",
+        "list_probe_targets",
+        "list_stale_objects",
+        "list_telemetry_events",
+        "drain_probe_telemetry",
+        "list_heal_queue",
+        "list_promote_status"
+      ],
+      "live_mcp_tools_new": 0,
+      "private_plane_has_pack_context": true,
+      "method": "code allowlist.rs + live land plasticity.mcp_tools_new=0 + GetMcpTools inventory"
+    }
+  },
+  "ranked_candidates": [
+    {
+      "rank": 1,
+      "id": "LIVE-0011",
+      "class": "enhance",
+      "title": "Extend LIVE-0004 structured refuse to residual agent-error -32000 paths",
+      "repro": [
+        "execute_ast_surgery path=samples/heal-queue/known_bug.rs target_name=does_not_exist → MCP -32000",
+        "pack_context mode=roam world_id=live-audit-20260809 without focus → MCP -32000",
+        "attach_bpftime_probes binary=/tmp/nonexistent-bin → MCP -32000",
+        "attach_usdt_probes path=samples/heal-queue/known_bug.rs → MCP -32000 language",
+        "inject_usdt_markers path=.symbotree/fixtures/raw_sql.c → MCP -32000 language"
+      ],
+      "invariant_broken": "Recoverable client errors still thrash as opaque MCP -32000 instead of ok=false + refuse_code + recovery_hint (LIVE-0004 law incomplete outside pack_context land/roam/world_id).",
+      "complexity": {
+        "current": "Err(PlatformError) → JSON-RPC -32000; agent recovery = O(k) blind retries with no machine-readable next_call",
+        "proposed": "O(1) structured_refuse field assembly (same as LIVE-0004 pack_refuse); zero asymptotic change on ok=true paths",
+        "gained": "Agent recovery without thrash; refuse_code histogram; no WorldCommit claim on refuse",
+        "lost": "Callers that parse -32000 message strings must read structuredContent (compat note)"
+      },
+      "metric": {
+        "name": "opaque_32000_rate_on_named_client_errors",
+        "baseline": "5/5 named client-error probes this audit returned -32000",
+        "target": "0/5; each returns ok=false + refuse_code + recovery_hint.next_call",
+        "method": "unit structured_refuse::* + live MCP matrix"
+      },
+      "risk": "High agent escape: missing-target surgery and roam-without-focus are common agent mistakes; -32000 burns turns.",
+      "ship_now": "yes",
+      "deps": ["LIVE-0004 library structured_refuse.rs", "no new MCP tool"],
+      "falsifier": "After ship+redeploy, any of the five repros still returns only opaque -32000 without refuse_code."
+    },
+    {
+      "rank": 2,
+      "id": "LIVE-0012",
+      "class": "optimize",
+      "title": "Path-only query_ast_node index: prefer named decls over comment preamble",
+      "repro": [
+        "query_ast_node path=crates/symbotree-daemon/src/platform.rs (no name) → returned_node_count=100, first rows are line_comment/doc_comment, selector_absent=true"
+      ],
+      "invariant_broken": "Bounded index dump (CTXPACK-1903) spends the 100-row budget on comment preamble, so agents who ignore selector_absent waste tokens and still cannot locate symbols.",
+      "complexity": {
+        "current": "O(min(N, L)) emit of first L=100 AST nodes in preorder (often comments)",
+        "proposed": "O(N) scan with O(L) emit preferring function_item|struct_item|impl_item|class/method kinds; comments deprioritized; still selector_absent",
+        "gained": "Higher symbol density per token in suboptimal path",
+        "lost": "Not a full locate; still suboptimal vs name→edit (R3)"
+      },
+      "metric": {
+        "name": "path_only_named_decl_density",
+        "baseline": "≈0/100 named decls in first page on platform.rs (comment-dominated)",
+        "target": "≥80/100 rows are named decl kinds OR explicit kinds_filter honesty field",
+        "method": "unit on platform.rs + live MCP"
+      },
+      "risk": "Medium token/latency waste; honesty fields already warn (selector_absent).",
+      "ship_now": "yes",
+      "deps": ["COGARCH-3525 selector_absent must remain"],
+      "falsifier": "After ship, path-only on platform.rs still returns ≥90% comment kinds in first page without kinds_filter honesty."
+    },
+    {
+      "rank": 3,
+      "id": "LIVE-0010",
+      "class": "enhance",
+      "title": "Rust surgery codegen template or language_unsupported field",
+      "repro": [
+        "execute_ast_surgery dry_run path=samples/heal-queue/known_bug.rs target_name=last_index replacement_kind=parameterized_query → ok=false error=no local codegen template for language `rust`"
+      ],
+      "invariant_broken": "Dry-run honesty OK (ok=false, applied=0); residual is missing rust parameterized_query template / structured language_unsupported code.",
+      "complexity": {
+        "current": "Decoder miss → string error; no template",
+        "proposed": "Add rust template OR refuse_code=language_unsupported_codegen O(1); full template is O(span) rewrite",
+        "gained": "Either real rust heal path or machine-readable unsupported",
+        "lost": "Template adds decoder maintenance"
+      },
+      "metric": {
+        "name": "rust_codegen_fidelity_or_unsupported_code",
+        "baseline": "string-only error",
+        "target": "refuse_code=language_unsupported_codegen OR planned≥1 on last_index off-by-one fixture",
+        "method": "unit decoder + live MCP dry_run"
+      },
+      "risk": "Medium for rust heal DoD; not silent lie today.",
+      "ship_now": "yes",
+      "deps": ["LIVE-0011 preferred first if bundling refuse_code"],
+      "falsifier": "Still only free-text error with no refuse_code and no rust template after claimed ship."
+    },
+    {
+      "rank": 4,
+      "id": "LIVE-0009",
+      "class": "heal",
+      "title": "Closed-loop CI discovery (recheck)",
+      "repro": ["run_closed_loop dry_run — this audit: analyze stage reports CI gates present (fmt,clippy,test,sast)"],
+      "invariant_broken": "Prior charter: false missing workflow; this env shows present — residual downgraded.",
+      "complexity": {"current": "path resolve", "proposed": "keep regression pin; no ship unless flake repro returns"},
+      "metric": {
+        "name": "closed_loop_ci_discovery",
+        "baseline_prior": "flake missing ci.yml",
+        "observed_this_audit": "gates present",
+        "target": "deterministic find when ci.yml on plane checkout",
+        "method": "unit temp root + live"
+      },
+      "risk": "Medium if flake returns under alternate FS identity.",
+      "ship_now": "no",
+      "deps": ["repro under failing env"],
+      "falsifier": "N/A until flake returns"
+    },
+    {
+      "rank": 5,
+      "id": "LIVE-0007",
+      "class": "residual-charter",
+      "title": "USDT / samples session allowlist smoke",
+      "repro": ["inject_usdt_markers samples/usdt/Hello.java → session cache miss samples/** denied"],
+      "invariant_broken": "USDT smoke needs staged/allowlisted JIT fixture; honesty currently opaque -32000 (absorb shape into LIVE-0011).",
+      "complexity": {"current": "env/policy", "proposed": "artifact fixture + structured refuse"},
+      "metric": {"name": "usdt_smoke_reachable", "baseline": "blocked", "target": "honest path under .symbotree/** or artifacts/**", "method": "live"},
+      "risk": "Low (honest skip once structured).",
+      "ship_now": "no",
+      "deps": ["LIVE-0011 for refuse shape", "JIT fixture under allowlist"],
+      "falsifier": "samples/** silently writable on session plane"
+    },
+    {
+      "rank": 6,
+      "id": "LIVE-0008",
+      "class": "residual-charter",
+      "title": "bpftime attach needs built binary",
+      "repro": ["attach_bpftime_probes binary=/tmp/nonexistent-bin → -32000 binary not found"],
+      "invariant_broken": "Live attach soak blocked on artifact; refuse should be structured (LIVE-0011).",
+      "complexity": {"current": "env", "proposed": "ops build + structured refuse"},
+      "metric": {"name": "bpftime_attach_smoke", "baseline": "binary not found", "target": "attach or documented structured skip", "method": "ops + live"},
+      "risk": "Low",
+      "ship_now": "no",
+      "deps": ["LIVE-0011", "debug binary on plane"],
+      "falsifier": "Claim attach_ok without binary"
+    },
+    {
+      "rank": 7,
+      "id": "LIVE-0005",
+      "class": "residual-charter",
+      "title": "Empty-name / miss honesty (reconfirm)",
+      "repro": ["empty/whitespace → query_name_blank; miss → not_found; hit→edit ok"],
+      "invariant_broken": "None live — proven on plane tip bc9c106.",
+      "complexity": {"current": "O(1)", "proposed": "none"},
+      "metric": {"name": "live_0005_shapes", "baseline": "proven", "target": "hold", "method": "live"},
+      "risk": "Regression only",
+      "ship_now": "no",
+      "deps": [],
+      "falsifier": "Blank returns index dump or miss lacks not_found"
+    },
+    {
+      "rank": 8,
+      "id": "LIVE-0004",
+      "class": "residual-charter",
+      "title": "pack_context structured refuse (reconfirm)",
+      "repro": ["land B=2000 / roam dir / blank world_id → structured refuse_code"],
+      "invariant_broken": "None for the three shipped codes; residual -32000 lives under LIVE-0011.",
+      "complexity": {"current": "O(1)", "proposed": "extend via LIVE-0011"},
+      "metric": {"name": "live_0004_three_codes", "baseline": "proven", "target": "hold", "method": "live"},
+      "risk": "Regression only",
+      "ship_now": "no",
+      "deps": [],
+      "falsifier": "Three codes regress to -32000"
+    },
+    {
+      "rank": 9,
+      "id": "LIVE-0006",
+      "class": "residual-charter",
+      "title": "COGARCH-3523 multi-host unlock charter",
+      "repro": ["unlock absent on land sticky e4_fs_stitch=absent_single_host_poc"],
+      "invariant_broken": "Multi-host not claimed; unlock-gated.",
+      "complexity": {"current": "ops", "proposed": "unlock-gated soak"},
+      "metric": {"name": "multi_host_bit_identity", "baseline": "single_host_proven", "target": "proven under unlock", "method": "ops"},
+      "risk": "High if forced without unlock",
+      "ship_now": "unlock-gated",
+      "deps": ["human_unlock_3523_multi_host_soak"],
+      "falsifier": "multi_host_claimed without unlock"
+    },
+    {
+      "rank": 10,
+      "id": "TIP-LAG-DOCS",
+      "class": "residual-charter",
+      "title": "Plane tip docs lag vs workspace",
+      "repro": ["land world_commit.tip_git_sha=bc9c106; workspace HEAD=31c8d06 (PR #236 docs)"],
+      "invariant_broken": "None for code honesty; operational tip inequality.",
+      "complexity": {"current": "O(1) sha compare", "proposed": "redeploy when code ships"},
+      "metric": {"name": "plane_tip_eq_workspace_when_code_changes", "baseline": "docs lag ok", "target": "code lag=0 after feature redeploy", "method": "live land tip_git_sha"},
+      "risk": "Low for this audit; high if code lag ignored",
+      "ship_now": "no",
+      "deps": [],
+      "falsifier": "Claim live_proven for code not on plane tip"
+    },
+    {
+      "rank": 11,
+      "id": "HEAL-QUEUE-BASELINE",
+      "class": "heal",
+      "title": "Heal queue / closed-loop dry_run baseline hold",
+      "repro": ["list_heal_queue item_count=3; run_closed_loop dry_run main_untouched"],
+      "invariant_broken": "None — shadow heal honest.",
+      "complexity": {"current": "queue O(n items)", "proposed": "hold"},
+      "metric": {"name": "main_untouched", "baseline": true, "target": true, "method": "live"},
+      "risk": "Low",
+      "ship_now": "no",
+      "deps": [],
+      "falsifier": "false_promote_to_main>0 or main_untouched=false on dry_run"
+    },
+    {
+      "rank": 12,
+      "id": "EDGE-HOLD",
+      "class": "residual-charter",
+      "title": "autonomy-edge pack_context deny hold",
+      "repro": ["AUTONOMY_EDGE_TOOLS length=8; pack_context absent; live mcp_tools_new=0"],
+      "invariant_broken": "None",
+      "complexity": {"current": "O(1) allowlist", "proposed": "never widen"},
+      "metric": {"name": "pack_context_on_edge", "baseline": false, "target": false, "method": "unit + inventory"},
+      "risk": "Critical if widened",
+      "ship_now": "no",
+      "deps": [],
+      "falsifier": "pack_context appears on autonomy-edge"
+    }
+  ],
+  "ship_now_next_1_to_3": ["LIVE-0011", "LIVE-0012", "LIVE-0010"],
+  "deferred_residual": [
+    "LIVE-0007",
+    "LIVE-0008",
+    "LIVE-0009",
+    "LIVE-0006",
+    "COGARCH-3523",
+    "TIP-LAG-DOCS",
+    "L5_forbidden",
+    "edge_widen_forbidden",
+    "maturity_retrain_forbidden"
+  ],
+  "non_claims": {
+    "multi_host_claimed": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "fleet_posture": "single_host_proven",
+    "promote_ready": false,
+    "L5": false,
+    "edge_widened": false,
+    "SYMBOTREE_ALLOW_TOOLS_all_on_public": false,
+    "new_mcp_tools": 0,
+    "new_pack_context_modes": 0,
+    "maturity_mutated": false,
+    "full_repo_comprehend_used_as_proof": false
+  },
+  "mathematical_claims": {
+    "LIVE-0011": {
+      "latex": "T_{\\mathrm{refuse}}=O(1);\\quad \\mathrm{client\\_error}\\Rightarrow \\mathrm{ok}=0\\land \\exists\\,\\mathrm{refuse\\_code}\\land \\exists\\,\\mathrm{recovery\\_hint}",
+      "proof_sketch": "Same as LIVE-0004: construct fixed-key JSON before Err promotion to JSON-RPC; never Θ(N) pack on refuse."
+    },
+    "LIVE-0012": {
+      "latex": "T_{\\mathrm{index}}=O(N)\\ \\mathrm{scan}+O(L)\\ \\mathrm{emit},\\ L=100;\\quad \\rho_{\\mathrm{named}}=\\frac{|\\{k\\in\\mathrm{page}:k\\in K_{\\mathrm{decl}}\\}|}{L}",
+      "proof_sketch": "Single pass over node_hashes; priority queue or two-bucket filter; density ρ_named is measurable on fixed fixture."
+    },
+    "path_only_waste_bound_this_audit": {
+      "latex": "\\hat{\\rho}_{\\mathrm{comment}}\\approx 0.99\\ \\mathrm{on\\ first\\ page\\ of\\ platform.rs}",
+      "method": "manual kind count on live first-100 nodes (comment-dominated)"
+    }
+  },
+  "test_matrix_for_next_tickets": {
+    "LIVE-0011": {
+      "unit": [
+        "structured_refuse new codes emit required fields",
+        "execute_ast_surgery missing target returns Ok(refuse) not Err",
+        "roam missing focus returns Ok(refuse)",
+        "attach_*/inject_* language/binary/path refuses Ok(refuse)",
+        "allowlist edge non-regress"
+      ],
+      "integration": ["dispatch_tool returns structuredContent not -32000 for named cases"],
+      "live_mcp": ["five repros from rank-1"],
+      "regression": [
+        "LIVE-0004 three codes",
+        "LIVE-0005 blank/miss/path-only/edit",
+        "WORLD-3608 unlock absent",
+        "3508-3525 envelopes",
+        "maturity sha256 pin",
+        "mcp_tools_new=0"
+      ],
+      "flakiness_controls": [
+        "LOAD=0",
+        "PLASTICITY=0",
+        "no PROMOTE_AUTHORIZE",
+        "no SYNC_PEER/SYNC_RPC",
+        "FS_IDENTITY session",
+        "no HUMAN_UNLOCK_3523",
+        "maturity pin sha256 5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
+      ]
+    },
+    "LIVE-0012": {
+      "unit": ["path-only platform.rs named-decl density ≥ target", "selector_absent remains true"],
+      "integration": ["response still within default budget"],
+      "live_mcp": ["path-only platform.rs"],
+      "regression": ["LIVE-0005 path_only selector_absent", "CTXPACK-1903 truncation fields"]
+    },
+    "LIVE-0010": {
+      "unit": ["rust template OR language_unsupported refuse_code"],
+      "integration": ["dry_run applied=0 when unsupported"],
+      "live_mcp": ["known_bug.rs last_index"],
+      "regression": ["C raw_sql dry_run still planned≥1 applied=0"]
+    }
+  },
+  "discovery_end_state": {
+    "achieved_iff": [
+      "ranked backlog ≥ 8 candidates with live repro OR explicit no-anomaly + residual list",
+      "tip lag called",
+      "unlock honesty intact",
+      "maturity unchanged",
+      "no new tool proposed as required"
+    ],
+    "achieved": true,
+    "not_achieved_if_any": [
+      "multi_host claimed",
+      "full-repo pack used as proof",
+      "recommendations lack metrics/Big-O",
+      "LIVE-0004/0005 regressions ignored"
+    ],
+    "not_achieved_triggers_fired": []
+  },
+  "stress_test_of_ranking": {
+    "breaks_down": [
+      "If agents never call surgery without intent_json / always pass focus, LIVE-0011 value drops to probe/USDT only.",
+      "LIVE-0012 is wasted if agents obey R3 name→edit (selector_absent already warns).",
+      "LIVE-0010 template work may be larger than a refuse_code-only enhance — simpler language_unsupported field would outperform a full rust codegen epic for honesty."
+    ],
+    "simpler_outperforms": "Documenting recovery playbooks alone (docs) is cheaper than LIVE-0011 code — but does not stop -32000 thrash for automated agents that only parse structuredContent.",
+    "scale_badly": "Emitting ever-larger path-only pages (raise L) would amplify comment waste; LIVE-0012 must keep L fixed and re-rank kinds."
+  }
+}
