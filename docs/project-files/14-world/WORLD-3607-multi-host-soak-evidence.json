@@ -228,8 +228,8 @@
     },
     "A13_local_ci": {
       "target": "fmt + clippy -D warnings + LOAD=0 cargo test --workspace (+ Python)",
-      "observed": "pending_until_ci_green",
-      "pass": null
+      "observed": "cargo fmt --check ok; LOAD=0 cargo clippy --workspace --all-targets -- -D warnings ok; LOAD=0 cargo test --workspace ok; pytest test_multi_host_soak.py 4 passed",
+      "pass": true
     }
   },
   "test_matrix": {

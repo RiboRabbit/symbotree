@@ -54,7 +54,10 @@ fn world_3607_unlock_absent_ci_defaults_green() {
     assert_eq!(absent.status, "unlock_absent");
     assert_eq!(absent.e4_fs_stitch, E4_FS_STITCH_ABSENT);
     assert_eq!(absent.honesty["ticket"], MULTI_HOST_SOAK_TICKET);
-    assert_eq!(absent.honesty["w6_non_regress"]["orchestrator_status"], "implemented");
+    assert_eq!(
+        absent.honesty["w6_non_regress"]["orchestrator_status"],
+        "implemented"
+    );
     assert_eq!(absent.honesty["w4_non_regress"]["false_promote_to_main"], 0);
     assert_eq!(absent.honesty["w5_non_regress"]["cross_tenant_leakage"], 0);
     assert_eq!(absent.mcp_tools_new, 0);
