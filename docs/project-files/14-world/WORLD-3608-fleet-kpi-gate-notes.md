@@ -44,7 +44,7 @@ Aggregate \(O(|W|)\) with fixed \(|W|=8\). Unlock resolve \(O(1)\). Never \(\The
 - LIVE-0004 structured refuse — **live_proven_post_redeploy** (PR #233 → tip `55e5c34…`)
 - LIVE-0005 empty-name / miss honesty — **live_proven_post_redeploy** (PR #235 → tip `bc9c106…`)
 - LIVE-0011 residual `-32000` structured refuse — **live_proven_post_redeploy** (PR #238 → tip `7798854…`)
-- LIVE-0013 corpus sweep + `probe_sources_absent` — **unit_proven** (live post-redeploy pending); LIVE-0007 **live_proven_post_redeploy** (PR #246 → tip `e37bd9f…`); LIVE-0008 **live_proven**; LIVE-0009 residual; LIVE-0010 **live_proven**; LIVE-0012 **live_proven_post_redeploy** (PR #240 → tip `474181a…`)
+- LIVE-0013 corpus sweep + `probe_sources_absent` — **live_proven_post_redeploy** (PR #248 → tip `e3b953e…`); LIVE-0007 **live_proven_post_redeploy** (PR #246 → tip `e37bd9f…`); LIVE-0008 **live_proven**; LIVE-0009 residual; LIVE-0010 **live_proven**; LIVE-0012 **live_proven_post_redeploy** (PR #240 → tip `474181a…`)
 
 ## Do not re-litigate
 
