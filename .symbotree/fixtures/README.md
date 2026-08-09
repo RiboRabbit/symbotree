@@ -45,4 +45,27 @@ JIT/GC USDT inject+attach happy path under session allowlist:
 
 `samples/**` remains deny-for-write on the session plane (falsifier unchanged).
 
+## LIVE-0007 — bpftime allowlisted debug binary
+
+`attach_bpftime_probes` happy path under session allowlist (not `/usr/bin/true`):
+
+1. Binary: `.symbotree/fixtures/bpftime_attach_victim` (ELF64 x86-64, `gcc -O0 -g`).
+2. Source: `.symbotree/fixtures/raw_sql.c` (high-risk AST probe sites).
+3. Call: `attach_bpftime_probes` with
+   `{ "binary": ".symbotree/fixtures/bpftime_attach_victim", "path": ".symbotree/fixtures/raw_sql.c" }` —
+   expect `ok=true`, `attachment_count≥1`, honest probe fields (`rootless`, `attachments[].binary`).
+4. Missing binary still returns `refuse_code=probe_binary_not_found` (LIVE-0011);
+   recovery_hint points at the allowlisted ELF above.
+
+Rebuild (optional; committed ELF is the live plane fixture):
+
+```bash
+gcc -O0 -g -Wall -o .symbotree/fixtures/bpftime_attach_victim \
+  .symbotree/fixtures/bpftime_attach_victim.c
+```
+
+Provenance: source + ELF committed under `.symbotree/fixtures/` (session allowlist).
+`artifacts/` is gitignored — do not rely on it for plane-checkout tip catch-up.
+`/usr/bin/true` remains a prior partial smoke only; it does **not** close LIVE-0007.
+
 Hard denies unchanged: no public edge allowlist widen; no `SYMBOTREE_ALLOW_TOOLS=all`.

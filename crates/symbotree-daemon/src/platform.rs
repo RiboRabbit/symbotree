@@ -3304,7 +3304,9 @@ fn dispatch_tool_inner(
 #[cfg(test)]
 mod pack_context_tests {
     use super::*;
-    use crate::structured_refuse::LIVE_0008_USDT_JIT_FIXTURE;
+    use crate::structured_refuse::{
+        LIVE_0007_BPFTIME_ATTACH_SOURCE, LIVE_0007_BPFTIME_DEBUG_BINARY, LIVE_0008_USDT_JIT_FIXTURE,
+    };
     use tempfile::TempDir;
 
     fn workspace_root() -> PathBuf {
@@ -6264,6 +6266,62 @@ mod pack_context_tests {
             reply["recovery_hint"]["next_call"]["tool"],
             "attach_bpftime_probes"
         );
+        assert_eq!(
+            reply["recovery_hint"]["next_call"]["binary"],
+            LIVE_0007_BPFTIME_DEBUG_BINARY
+        );
+    }
+
+    /// LIVE-0007: allowlisted debug ELF under `.symbotree/fixtures/` attaches.
+    #[test]
+    fn live_0007_allowlisted_debug_binary_attach() {
+        let root = workspace_root();
+        let binary = root
+            .join(LIVE_0007_BPFTIME_DEBUG_BINARY)
+            .to_string_lossy()
+            .into_owned();
+        let source = root
+            .join(LIVE_0007_BPFTIME_ATTACH_SOURCE)
+            .to_string_lossy()
+            .into_owned();
+        assert!(
+            std::path::Path::new(&binary).is_file(),
+            "missing LIVE-0007 binary at {binary}"
+        );
+        assert!(
+            std::path::Path::new(&source).is_file(),
+            "missing LIVE-0007 attach source at {source}"
+        );
+        // ELF magic — allowlisted debug binary, not a text stub.
+        let magic = std::fs::read(&binary).expect("read binary");
+        assert!(
+            magic.len() >= 4 && &magic[..4] == b"\x7fELF",
+            "LIVE-0007 fixture must be ELF"
+        );
+
+        let reply = attach_bpftime_probes(
+            &ProbeManager::default(),
+            AttachBpftimeProbesRequest {
+                binary: binary.clone(),
+                sources: vec![],
+                path: Some(source),
+                pid: None,
+                cache: None,
+            },
+        )
+        .expect("allowlisted attach Ok");
+        assert_eq!(reply["ok"], true, "{reply}");
+        assert_eq!(reply["tool"], "attach_bpftime_probes");
+        assert_eq!(reply["rootless"], true);
+        assert!(
+            reply["attachment_count"].as_u64().unwrap_or(0) >= 1,
+            "attachment_count={reply}"
+        );
+        let attachments = reply["attachments"].as_array().expect("attachments");
+        assert!(!attachments.is_empty());
+        assert_eq!(attachments[0]["binary"], binary);
+        // Honesty: never stamp false attach_ok without a readable binary.
+        assert_ne!(reply.get("refuse_code"), Some(&json!("probe_binary_not_found")));
     }
 
     /// LIVE-0011: USDT on rust/cpp → structured refuse (shared code).

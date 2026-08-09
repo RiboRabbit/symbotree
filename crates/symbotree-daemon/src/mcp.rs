@@ -216,7 +216,12 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 probes solely to high-risk AST hashes (memory allocation, \
                 database queries, crypto operations). Builds an IP→H_node map \
                 linking binary instruction pointers back to the SQLite AST \
-                cache. Never performs full-binary instrumentation."
+                cache. Never performs full-binary instrumentation. \
+                LIVE-0007: prefer allowlisted debug binary \
+                `.symbotree/fixtures/bpftime_attach_victim` with source \
+                `.symbotree/fixtures/raw_sql.c`. LIVE-0011: missing file → \
+                ok=false refuse_code=probe_binary_not_found + recovery_hint \
+                (not opaque -32000)."
                 .into(),
             input_schema: json!({
                 "type": "object",
@@ -224,6 +229,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "binary": {
                         "type": "string",
                         "description": "Compiled binary path to instrument. \
+                            LIVE-0007: prefer `.symbotree/fixtures/bpftime_attach_victim` \
+                            (session allowlist .symbotree/** / artifacts/**; not /usr/bin/true alone). \
                             LIVE-0011: missing file → ok=false refuse_code=probe_binary_not_found \
                             + recovery_hint (not opaque -32000; refuse shape only)."
                     },

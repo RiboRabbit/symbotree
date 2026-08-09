@@ -30,9 +30,13 @@
 //! session cache / plane checkout (not opaque `-32000`). Happy path uses
 //! `.symbotree/fixtures/gc_heavy_app.js`.
 //!
+//! LIVE-0007 (bpftime allowlisted debug binary): happy path uses
+//! `.symbotree/fixtures/bpftime_attach_victim` (ELF under session allowlist).
+//! Missing binary refuse stays LIVE-0011 `probe_binary_not_found` (shape
+//! unchanged); recovery_hint points at the allowlisted binary.
+//!
 //! Non-goals: new MCP tool, new `pack_context` mode, multi-host unlock,
-//! maturity mutation, L5 / promote_ready, full multi-kind rust codegen epic,
-//! LIVE-0007 bpftime allowlisted-binary enablement.
+//! maturity mutation, L5 / promote_ready, full multi-kind rust codegen epic.
 
 use serde_json::{json, Map, Value};
 
@@ -48,8 +52,21 @@ pub const LIVE_0010_TICKET: &str = "LIVE-0010";
 /// LIVE-0008: USDT allowlisted JIT fixture / missing-source structured refuse.
 pub const LIVE_0008_TICKET: &str = "LIVE-0008";
 
+/// LIVE-0007: bpftime allowlisted debug-binary fixture enablement.
+pub const LIVE_0007_TICKET: &str = "LIVE-0007";
+
 /// Session-allowlisted JIT fixture path for USDT inject/attach smoke.
 pub const LIVE_0008_USDT_JIT_FIXTURE: &str = ".symbotree/fixtures/gc_heavy_app.js";
+
+/// Session-allowlisted debug ELF for `attach_bpftime_probes` smoke (LIVE-0007).
+/// Built from `.symbotree/fixtures/bpftime_attach_victim.c` (`gcc -O0 -g`).
+pub const LIVE_0007_BPFTIME_DEBUG_BINARY: &str = ".symbotree/fixtures/bpftime_attach_victim";
+
+/// Companion C source for the LIVE-0007 debug binary (rebuild provenance).
+pub const LIVE_0007_BPFTIME_DEBUG_SOURCE: &str = ".symbotree/fixtures/bpftime_attach_victim.c";
+
+/// Allowlisted high-risk C source used with the LIVE-0007 binary in attach smoke.
+pub const LIVE_0007_BPFTIME_ATTACH_SOURCE: &str = ".symbotree/fixtures/raw_sql.c";
 
 /// Normative claim bound: refuse is recovery guidance, not success.
 pub const STRUCTURED_REFUSE_CLAIM_BOUND: &str =
@@ -311,9 +328,12 @@ pub fn probe_binary_not_found_refuse(binary: &str, sources: &[String]) -> Value 
             "action": "retry_with_existing_binary",
             "next_call": {
                 "tool": "attach_bpftime_probes",
-                "binary": "<existing_compiled_binary>",
-                "path": sources.first().map(|s| s.as_str()).unwrap_or("<source_file>"),
-                "note": "refuse shape only (LIVE-0011); compiling/fixture enablement is LIVE-0007 residual — do not claim attach succeeded"
+                "binary": LIVE_0007_BPFTIME_DEBUG_BINARY,
+                "path": sources
+                    .first()
+                    .map(|s| s.as_str())
+                    .unwrap_or(LIVE_0007_BPFTIME_ATTACH_SOURCE),
+                "note": "LIVE-0011 refuse shape held; LIVE-0007 allowlisted debug binary is `.symbotree/fixtures/bpftime_attach_victim` (session allowlist .symbotree/** / artifacts/**). Prefer that ELF + `.symbotree/fixtures/raw_sql.c` over /usr/bin/true. Do not claim attach_ok without a readable allowlisted binary."
             }
         }),
         extras,
@@ -548,6 +568,17 @@ mod tests {
         assert_eq!(
             v["recovery_hint"]["next_call"]["tool"],
             "attach_bpftime_probes"
+        );
+        assert_eq!(
+            v["recovery_hint"]["next_call"]["binary"],
+            LIVE_0007_BPFTIME_DEBUG_BINARY
+        );
+        let note = v["recovery_hint"]["next_call"]["note"]
+            .as_str()
+            .unwrap_or("");
+        assert!(
+            note.contains("LIVE-0007") && note.contains("bpftime_attach_victim"),
+            "recovery must point at LIVE-0007 allowlisted binary: {note}"
         );
     }
 

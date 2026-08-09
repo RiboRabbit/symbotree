@@ -751,6 +751,17 @@ mod tests {
                 || bpftime.input_schema.to_string().contains("LIVE-0011"),
             "bpftime schema must advertise LIVE-0011"
         );
+        assert!(
+            bpftime.description.contains("LIVE-0007")
+                && bpftime.description.contains("bpftime_attach_victim")
+                && (bpftime
+                    .input_schema
+                    .to_string()
+                    .contains("bpftime_attach_victim")
+                    || bpftime.description.contains("bpftime_attach_victim")),
+            "bpftime schema must advertise LIVE-0007 allowlisted binary: {}",
+            bpftime.description
+        );
 
         let usdt = tools
             .iter()
@@ -794,6 +805,33 @@ mod tests {
             tools.iter().filter(|t| t.name == "pack_context").count(),
             1,
             "no new pack_context tool"
+        );
+    }
+
+    /// LIVE-0007: bpftime schema documents allowlisted debug binary; edge deny held.
+    #[test]
+    fn live_0007_bpftime_schema_documents_allowlisted_debug_binary() {
+        assert!(!ToolAllowlist::autonomy_edge().allows("attach_bpftime_probes"));
+        let tools = crate::mcp::mcp_tools();
+        let bpftime = tools
+            .iter()
+            .find(|t| t.name == "attach_bpftime_probes")
+            .expect("attach_bpftime_probes");
+        assert!(
+            bpftime.description.contains("LIVE-0007")
+                && bpftime.description.contains("bpftime_attach_victim"),
+            "attach_bpftime_probes must advertise LIVE-0007 binary: {}",
+            bpftime.description
+        );
+        let schema = bpftime.input_schema.to_string();
+        assert!(
+            schema.contains("bpftime_attach_victim") && schema.contains("probe_binary_not_found"),
+            "binary field must cite LIVE-0007 fixture + LIVE-0011 refuse: {schema}"
+        );
+        assert_eq!(
+            tools.iter().filter(|t| t.name == "pack_context").count(),
+            1,
+            "no new pack_context tool/mode"
         );
     }
 }
