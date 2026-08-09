@@ -45,6 +45,7 @@ use std::sync::{Mutex, OnceLock};
 use symbotree_bootstrap::{
     default_queue_path, load_heal_queue, load_promote_status, run_closed_loop,
     run_heal_queue_ingest, ClosedLoopOptions, HealClass, HealIngestPaths, HealQueueOptions,
+    CLOSED_LOOP_TICKET,
 };
 use symbotree_cache::{AstCache, CachedNode, HashMode};
 use symbotree_core::{mask_source, Language, NodeHash, SurgeryIntent, SurgeryOp};
@@ -2583,12 +2584,42 @@ pub fn list_promote_status(req: ListPromoteStatusRequest) -> Result<Value, Platf
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(PathBuf::from);
-    let status = load_promote_status(&root, status_path.as_deref())?;
-    Ok(json!({
-        "ok": true,
-        "tool": "list_promote_status",
-        "status": status,
-    }))
+    // COGARCH-3524 / LIVE-0003: absent promote-status.json is an honest empty
+    // envelope (main_untouched=true), not a hard MCP -32000.
+    match load_promote_status(&root, status_path.as_deref()) {
+        Ok(status) => Ok(json!({
+            "ok": true,
+            "tool": "list_promote_status",
+            "status_present": true,
+            "main_untouched": status.main_untouched,
+            "status": status,
+        })),
+        Err(err) => {
+            let msg = format!("{err:#}");
+            if msg.contains("promote status not found") {
+                Ok(json!({
+                    "ok": true,
+                    "tool": "list_promote_status",
+                    "status_present": false,
+                    "main_untouched": true,
+                    "status": {
+                        "ticket": CLOSED_LOOP_TICKET,
+                        "mode": "absent",
+                        "branch": "",
+                        "ok": false,
+                        "rolled_back": false,
+                        "main_untouched": true,
+                        "force_push_main": false,
+                        "pr_artifact_path": serde_json::Value::Null,
+                        "sandbox_path": serde_json::Value::Null,
+                        "detail": "promote-status.json absent; no closed-loop run persisted yet",
+                    },
+                }))
+            } else {
+                Err(PlatformError::msg(msg))
+            }
+        }
+    }
 }
 
 /// Dispatch an MCP tool name + JSON arguments (stateless CLI-1101 tools).
@@ -5092,5 +5123,24 @@ mod pack_context_tests {
             "passthrough={passthrough}"
         );
         assert_eq!(passthrough["tool"], "query_ast_node");
+    }
+
+    /// COGARCH-3524 / LIVE-0003: absent promote-status.json → structured honesty.
+    #[test]
+    fn list_promote_status_absent_file_is_structured_honesty() {
+        let tmp = tempfile::tempdir().unwrap();
+        let reply = list_promote_status(ListPromoteStatusRequest {
+            root: tmp.path().to_string_lossy().into_owned(),
+            status: None,
+        })
+        .expect("absent promote status must not hard-fail");
+        assert_eq!(reply["ok"], true);
+        assert_eq!(reply["tool"], "list_promote_status");
+        assert_eq!(reply["status_present"], false);
+        assert_eq!(reply["main_untouched"], true);
+        assert_eq!(reply["status"]["main_untouched"], true);
+        assert_eq!(reply["status"]["force_push_main"], false);
+        assert_eq!(reply["status"]["mode"], "absent");
+        assert_eq!(reply["status"]["ticket"], CLOSED_LOOP_TICKET);
     }
 }

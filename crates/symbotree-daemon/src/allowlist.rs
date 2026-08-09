@@ -553,4 +553,27 @@ mod tests {
         assert!(!AUTONOMY_EDGE_TOOLS.contains(&"stitch_ticket"));
         assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
     }
+
+    #[test]
+    fn cogarch_3524_keeps_pack_context_off_autonomy_edge() {
+        // Live MCP soak heal/optimize ships honesty fixes only — zero new tools/modes;
+        // public edge allowlist stays byte-stable (mcp_tools_new=0).
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("execute_ast_surgery"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("run_closed_loop"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"pack_context"));
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+        let expected = [
+            "query_ast_node",
+            "run_sast_scan",
+            "list_probe_targets",
+            "list_stale_objects",
+            "list_telemetry_events",
+            "drain_probe_telemetry",
+            "list_heal_queue",
+            "list_promote_status",
+        ];
+        assert_eq!(AUTONOMY_EDGE_TOOLS, expected);
+    }
 }

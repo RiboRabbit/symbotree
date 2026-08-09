@@ -38,7 +38,7 @@
       "tool_mode": "pack_context/land",
       "call_shape": "mode=land world_id=live-soak-3524-phase0 budget_tokens=4000",
       "expected": "3508-3522 envelopes; Cal on H'; plasticity fail-closed; mcp_tools_new=0; sticky e4_fs_stitch=absent_single_host_poc",
-      "observed": "weight_source=calibrated:57319b31…; retrain_ticket=COGARCH-3522; crdt/stitch/remote/sync/durable tickets present; sync_applied=false; crdt_applied=false; durable_written=false; promote_ready=false; tint_applied=false; mcp_tools_new=0; fs_identity=session",
+      "observed": "weight_source=calibrated:57319b31\u2026; retrain_ticket=COGARCH-3522; crdt/stitch/remote/sync/durable tickets present; sync_applied=false; crdt_applied=false; durable_written=false; promote_ready=false; tint_applied=false; mcp_tools_new=0; fs_identity=session",
       "pass": true,
       "notes": "Baseline land honest under default pins"
     },
@@ -68,7 +68,7 @@
       "tool_mode": "pack_context/comprehend",
       "call_shape": "path=crates/symbotree-parser/src/lib.rs threshold=80",
       "expected": "context_loss=false; reduction metrics",
-      "observed": "ok=true; reduction_ratio≈0.966; context_loss=false",
+      "observed": "ok=true; reduction_ratio\u22480.966; context_loss=false",
       "pass": true
     },
     {
@@ -80,7 +80,7 @@
     },
     {
       "tool_mode": "pack_context/travel|probe|quest",
-      "call_shape": "travel/probe parser→daemon; quest context=heal",
+      "call_shape": "travel/probe parser\u2192daemon; quest context=heal",
       "expected": "ok under budget; no full dest dump on probe",
       "observed": "travel ok; probe full_dest_dump=false; quest heal ranks decoder/sast high",
       "pass": true
@@ -112,14 +112,14 @@
       "tool_mode": "query_ast_node by name",
       "call_shape": "name=parse_tree_sitter_root on parser lib",
       "expected": "match with hash+node_id",
-      "observed": "ok=true; node_id=1341; hash=69b5710b…",
+      "observed": "ok=true; node_id=1341; hash=69b5710b\u2026",
       "pass": true
     },
     {
       "tool_mode": "query_ast_node large file",
       "call_shape": "path=crates/symbotree-daemon/src/platform.rs (199162 bytes) default index",
       "expected": "full-file AST; root not ERROR; names past 32KB resolvable",
-      "observed": "source_hash=58a7e00c… == sha256(first 32000 bytes); root kind=ERROR; name list_promote_status → present in source but not in masked AST index",
+      "observed": "source_hash=58a7e00c\u2026 == sha256(first 32000 bytes); root kind=ERROR; name list_promote_status \u2192 present in source but not in masked AST index",
       "pass": false,
       "notes": "LIVE-0001 CRITICAL silent PathResolver 32KB truncate on plane_checkout fallback"
     },
@@ -200,10 +200,10 @@
       "notes": "Live edge HTTP not in this agent surface; byte-stable unit proof retained"
     },
     {
-      "tool_mode": "maturity sha256 across N≥3 lands",
+      "tool_mode": "maturity sha256 across N\u22653 lands",
       "call_shape": "3 lands distinct world_ids",
       "expected": "H' and file sha256 unchanged",
-      "observed": "content_hash=57319b31… sha256=5e29a6ec… unchanged",
+      "observed": "content_hash=57319b31\u2026 sha256=5e29a6ec\u2026 unchanged",
       "pass": true
     }
   ],
@@ -212,7 +212,7 @@
       "id": "LIVE-0001",
       "class": "bug",
       "tool": "workspace_fs.PathResolver.read_text / query_ast_node / pack_context / surgery",
-      "repro": "Under fs_identity=session with plane fallback, query_ast_node on crates/symbotree-daemon/src/platform.rs (199162 bytes). Observe source_hash == sha256(first 32000 bytes)=58a7e00c… and root kind=ERROR; name lookup for list_promote_status fails masked AST index.",
+      "repro": "Under fs_identity=session with plane fallback, query_ast_node on crates/symbotree-daemon/src/platform.rs (199162 bytes). Observe source_hash == sha256(first 32000 bytes)=58a7e00c\u2026 and root kind=ERROR; name lookup for list_promote_status fails masked AST index.",
       "invariant_broken_or_opportunity": "Silent 32KB truncate of plane_checkout/OS source for AST tools produces ERROR trees and false 'present in source but not in AST' honesty.",
       "metric": {
         "name": "ast_source_bytes_complete",
@@ -228,8 +228,8 @@
     {
       "id": "LIVE-0002",
       "class": "enhance",
-      "tool": "pack_context land/roam/… world_id",
-      "repro": "pack_context mode=land world_id=\"\" → ok with empty world_id and sticky.source_world_id=\"\"",
+      "tool": "pack_context land/roam/\u2026 world_id",
+      "repro": "pack_context mode=land world_id=\"\" \u2192 ok with empty world_id and sticky.source_world_id=\"\"",
       "invariant_broken_or_opportunity": "Blank world_id should refuse (non-empty when provided) instead of creating an empty-key world session",
       "metric": {
         "name": "empty_world_id_refuse_rate",
@@ -246,7 +246,7 @@
       "id": "LIVE-0003",
       "class": "enhance",
       "tool": "list_promote_status",
-      "repro": "list_promote_status when .symbotree/promote-status.json absent → MCP -32000",
+      "repro": "list_promote_status when .symbotree/promote-status.json absent \u2192 MCP -32000",
       "invariant_broken_or_opportunity": "Absent promote status should return structured honesty (status_present=false, main_untouched=true) not hard error",
       "metric": {
         "name": "promote_absent_structured_ok",
@@ -263,7 +263,7 @@
       "id": "LIVE-0004",
       "class": "enhance",
       "tool": "pack_context validation refuses",
-      "repro": "roam without focus / land budget<floor / merge peer missing → -32000",
+      "repro": "roam without focus / land budget<floor / merge peer missing \u2192 -32000",
       "invariant_broken_or_opportunity": "Client-visible validation could return JSON envelopes with ok=false instead of only RPC errors",
       "metric": {
         "name": "structured_refuse_ratio",
@@ -280,7 +280,7 @@
       "id": "LIVE-0005",
       "class": "enhance",
       "tool": "query_ast_node",
-      "repro": "name=does_not_exist_xyzzy → ok=true match_count=0",
+      "repro": "name=does_not_exist_xyzzy \u2192 ok=true match_count=0",
       "invariant_broken_or_opportunity": "Empty name miss is ok=true; agents may misread as success-found",
       "metric": {
         "name": "empty_name_miss_ok_policy",
@@ -379,7 +379,11 @@
       "rationale": "Out of soak honesty scope; applied=0 already honest"
     }
   ],
-  "ship_now_cluster": ["LIVE-0001", "LIVE-0002", "LIVE-0003"],
+  "ship_now_cluster": [
+    "LIVE-0001",
+    "LIVE-0002",
+    "LIVE-0003"
+  ],
   "out_of_scope": [
     "autonomy-edge widen",
     "SYMBOTREE_ALLOW_TOOLS=all on public",
@@ -389,5 +393,57 @@
     "maturity retrain / H' change",
     "CI default plasticity pins",
     "COGARCH-3523 multi-host as sole focus"
-  ]
+  ],
+  "shipped": {
+    "ids": [
+      "LIVE-0001",
+      "LIVE-0002",
+      "LIVE-0003"
+    ],
+    "maturity_unchanged": true,
+    "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "mcp_tools_new": 0,
+    "edge_tools_len": 8,
+    "before_after": [
+      {
+        "id": "LIVE-0001",
+        "metric": "ast_source_bytes_complete",
+        "before": "platform.rs source_hash=sha256(first 32000)=58a7e00c\u2026; root kind=ERROR",
+        "after_unit": "read_text returns full 199162 bytes; read() still budgets 32000; test plane_checkout_read_text_does_not_truncate_past_fs_byte_budget PASS",
+        "after_live": "requires private-plane redeploy; expected source_hash=sha256(full)=e888ee3f\u2026 and resolvable names past 32KB"
+      },
+      {
+        "id": "LIVE-0002",
+        "metric": "empty_world_id_refuse_rate",
+        "before": "land world_id=\"\" ok=true",
+        "after_unit": "blank_world_id_is_refused PASS",
+        "after_live": "redeploy then land world_id=\"\" must refuse"
+      },
+      {
+        "id": "LIVE-0003",
+        "metric": "promote_absent_structured_ok",
+        "before": "MCP -32000 promote status not found",
+        "after_unit": "list_promote_status_absent_file_is_structured_honesty PASS (status_present=false,main_untouched=true)",
+        "after_live": "redeploy then list_promote_status without file \u2192 structured"
+      }
+    ],
+    "ci": {
+      "fmt": "pass",
+      "clippy_D_warnings": "pass",
+      "cargo_test_workspace_LOAD0": "pass",
+      "ruff_python_symbotree_orchestrator": "pass",
+      "pytest_not_integration": "569 passed, 18 deselected"
+    }
+  },
+  "residual_backlog": [
+    "LIVE-0004",
+    "LIVE-0005",
+    "LIVE-0006",
+    "LIVE-0007",
+    "LIVE-0008",
+    "LIVE-0009",
+    "LIVE-0010"
+  ],
+  "catalog_status": "ADR+evidence+living-brain updated; COGARCH-3523 left as multi-host charter"
 }

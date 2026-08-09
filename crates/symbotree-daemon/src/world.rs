@@ -208,11 +208,24 @@ fn world_registry() -> &'static Mutex<HashMap<String, WorldState>> {
     REGISTRY.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-fn resolve_world_id(req: &PackContextRequest) -> String {
-    req.world_id
-        .clone()
-        .or_else(|| req.session_id.clone())
-        .unwrap_or_else(|| "default".to_string())
+fn resolve_world_id(req: &PackContextRequest) -> Result<String, PlatformError> {
+    // COGARCH-3524 / LIVE-0002: blank world_id must refuse, not create "".
+    if let Some(raw) = req.world_id.as_deref() {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return Err(PlatformError::msg(
+                "pack_context world_id must be non-empty when provided (got blank / whitespace)",
+            ));
+        }
+        return Ok(trimmed.to_string());
+    }
+    if let Some(raw) = req.session_id.as_deref() {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() {
+            return Ok(trimmed.to_string());
+        }
+    }
+    Ok("default".to_string())
 }
 
 fn resolve_quest_context(req: &PackContextRequest) -> Result<QuestContext, PlatformError> {
@@ -800,7 +813,7 @@ fn quotient_cover_stats(hz: &[HorizonLocus], budget_tokens: usize) -> QuotientSt
 
 /// `mode=land`: budgeted continent atlas + hubs; stores world session.
 pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformError> {
-    let world_id = resolve_world_id(req);
+    let world_id = resolve_world_id(req)?;
     // COGARCH-3516: arm plastic→ontology tint for this turn (fail-closed if gates miss).
     let mut tint_scope = begin_tint_scope(&world_id);
     let ctx = resolve_quest_context(req)?;
@@ -1386,7 +1399,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
 
 /// `mode=roam`: focus-driven horizon patch; never exceeds B (eviction ≻ clamp).
 pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformError> {
-    let world_id = resolve_world_id(req);
+    let world_id = resolve_world_id(req)?;
     let mut tint_scope = begin_tint_scope(&world_id);
     let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
@@ -1994,7 +2007,7 @@ fn k_hop_corridor(graph: &MetaGraph, path: &[String], k: u32) -> Vec<String> {
 
 /// `mode=travel`: Dijkstra/A* on Cargo+bridge meta-graph; waypoints + dest hubs.
 pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformError> {
-    let world_id = resolve_world_id(req);
+    let world_id = resolve_world_id(req)?;
     let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
     let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
@@ -2319,7 +2332,7 @@ fn finish_travel_payload(
 
 /// `mode=probe`: expand a k-hop corridor around a travel path; corridor loci only.
 pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformError> {
-    let world_id = resolve_world_id(req);
+    let world_id = resolve_world_id(req)?;
     let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
     let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
@@ -2525,7 +2538,7 @@ fn finish_probe_payload(
 /// `mode=quest`: scored atlas/horizon under context C on a landed world_id.
 /// Schema prefix is not re-billed when land already claimed it (R4).
 pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformError> {
-    let world_id = resolve_world_id(req);
+    let world_id = resolve_world_id(req)?;
     let ctx = resolve_quest_context_required(req)?;
     let budget = effective_budget(req);
     let min_quest_budget = SCHEMA_HEADROOM_TOKENS + MIN_LAND_BODY_TOKENS;
@@ -2762,7 +2775,7 @@ fn continent_of_path(path: &str) -> String {
 /// WORLD-3305 `mode=evolve`: CACHE structural Δ → Pack(Δ) → Merge → Evict_B →
 /// Merkle H(S)_{t+1}. Never a full continent re-land.
 pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformError> {
-    let world_id = resolve_world_id(req);
+    let world_id = resolve_world_id(req)?;
     let mut tint_scope = begin_tint_scope(&world_id);
     let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
@@ -3105,7 +3118,7 @@ fn fragment_to_horizon(frag: &SessionFragment) -> Vec<HorizonLocus> {
 /// to \(\sqcup\) in. Cross-tenant peers are refused without mutating target.
 /// Post-merge eviction enforces \(\|S\|_c \le B\) (eviction ≻ clamp).
 pub fn pack_context_merge(req: &PackContextRequest) -> Result<Value, PlatformError> {
-    let world_id = resolve_world_id(req);
+    let world_id = resolve_world_id(req)?;
     let peers: Vec<String> = req
         .focus
         .iter()
@@ -4822,5 +4835,27 @@ mod tests {
         clear_plastic_registry_for_tests();
         std::env::set_var("SYMBOTREE_SIGMA_WEIGHTS_LOAD", "0");
         crate::ontology::reset_weight_resolution_cache();
+    }
+
+    /// COGARCH-3524 / LIVE-0002: blank `world_id` must refuse, not land under "".
+    #[test]
+    fn blank_world_id_is_refused() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("blank-world.db");
+        let mut req = land_request("ignored", &cache);
+        req.world_id = Some(String::new());
+        req.session_id = Some("session-ok".into());
+        let err = pack_context_land(&req).expect_err("blank world_id must refuse");
+        let msg = err.to_string();
+        assert!(
+            msg.contains("world_id must be non-empty"),
+            "unexpected err: {msg}"
+        );
+        req.world_id = Some("   ".into());
+        let err = pack_context_land(&req).expect_err("whitespace world_id must refuse");
+        assert!(
+            err.to_string().contains("world_id must be non-empty"),
+            "unexpected err: {err}"
+        );
     }
 }
