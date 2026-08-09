@@ -245,7 +245,7 @@
     }
   ],
   "residuals": [
-    "LIVE-0010 rust codegen / language_unsupported_codegen — unit_proven (PR #242; tip lag until redeploy)",
+    "LIVE-0010 rust codegen / language_unsupported_codegen — live_proven_post_redeploy (PR #242 → tip 535f1f2)",
     "LIVE-0007/0008 USDT/bpftime fixture/binary enablement",
     "multi-host unlock / L5 / promote_ready"
   ],
