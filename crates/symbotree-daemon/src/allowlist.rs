@@ -639,10 +639,7 @@ mod tests {
             .expect("pack_context");
         assert!(
             pack.description.contains("LIVE-0004")
-                || pack
-                    .input_schema
-                    .to_string()
-                    .contains("land_budget_floor")
+                || pack.input_schema.to_string().contains("land_budget_floor")
                 || pack.input_schema.to_string().contains("structured-refuse"),
             "pack_context schema must advertise LIVE-0004 structured refuse"
         );

@@ -69,10 +69,13 @@ pub fn pack_refuse(
     obj.insert("world_commit_written".into(), json!(false));
     obj.insert("world_commit_loaded".into(), json!(false));
     obj.insert("mcp_tools_new".into(), json!(0));
-    obj.insert("complexity".into(), json!({
-        "refuse_construction": "O(1)",
-        "full_repo_pack": "refused",
-    }));
+    obj.insert(
+        "complexity".into(),
+        json!({
+            "refuse_construction": "O(1)",
+            "full_repo_pack": "refused",
+        }),
+    );
     for (k, v) in extras {
         obj.insert(k, v);
     }
@@ -92,7 +95,10 @@ pub fn land_budget_floor_refuse(
     );
     let mut extras = Map::new();
     extras.insert("budget_tokens".into(), json!(got));
-    extras.insert("advertised_land_floor_tokens".into(), json!(min_land_budget));
+    extras.insert(
+        "advertised_land_floor_tokens".into(),
+        json!(min_land_budget),
+    );
     extras.insert("schema_headroom_tokens".into(), json!(schema_headroom));
     extras.insert("min_land_body_tokens".into(), json!(min_body));
     pack_refuse(
@@ -114,9 +120,7 @@ pub fn land_budget_floor_refuse(
 
 /// Roam directory-focus refuse — recovery: pass a source **file** path.
 pub fn roam_focus_not_file_refuse(path: &str) -> Value {
-    let reason = format!(
-        "pack_context focus/path must be a source file, not a directory: {path}"
-    );
+    let reason = format!("pack_context focus/path must be a source file, not a directory: {path}");
     let mut extras = Map::new();
     extras.insert("focus_path".into(), json!(path));
     pack_refuse(
@@ -139,8 +143,8 @@ pub fn roam_focus_not_file_refuse(path: &str) -> Value {
 
 /// Blank / whitespace `world_id` refuse — recovery: supply non-empty id.
 pub fn world_id_blank_refuse(mode: &str) -> Value {
-    let reason =
-        "pack_context world_id must be non-empty when provided (got blank / whitespace)".to_string();
+    let reason = "pack_context world_id must be non-empty when provided (got blank / whitespace)"
+        .to_string();
     pack_refuse(
         PackRefuseCode::WorldIdBlank,
         mode,
@@ -169,7 +173,10 @@ mod tests {
         assert_eq!(v["refuse_code"], code);
         assert!(v["reason"].as_str().map(|s| !s.is_empty()).unwrap_or(false));
         assert!(v.get("recovery_hint").is_some());
-        assert!(v["recovery_hint"].get("next_call").is_some() || v["recovery_hint"].get("action").is_some());
+        assert!(
+            v["recovery_hint"].get("next_call").is_some()
+                || v["recovery_hint"].get("action").is_some()
+        );
         assert_eq!(v["ticket"], STRUCTURED_REFUSE_TICKET);
         assert_eq!(v["claim_bound"], STRUCTURED_REFUSE_CLAIM_BOUND);
         assert_eq!(v["world_commit_written"], false);
@@ -184,10 +191,7 @@ mod tests {
         assert_required_fields(&v, "land_budget_floor", "land");
         assert_eq!(v["advertised_land_floor_tokens"], 3600);
         assert_eq!(v["budget_tokens"], 2000);
-        assert_eq!(
-            v["recovery_hint"]["next_call"]["budget_tokens"],
-            3600
-        );
+        assert_eq!(v["recovery_hint"]["next_call"]["budget_tokens"], 3600);
     }
 
     #[test]
@@ -205,15 +209,15 @@ mod tests {
     fn world_id_blank_emits_required_fields() {
         let v = world_id_blank_refuse("land");
         assert_required_fields(&v, "world_id_blank", "land");
-        assert_eq!(
-            v["recovery_hint"]["action"],
-            "retry_with_nonempty_world_id"
-        );
+        assert_eq!(v["recovery_hint"]["action"], "retry_with_nonempty_world_id");
     }
 
     #[test]
     fn refuse_codes_are_stable_strings() {
-        assert_eq!(PackRefuseCode::LandBudgetFloor.as_str(), "land_budget_floor");
+        assert_eq!(
+            PackRefuseCode::LandBudgetFloor.as_str(),
+            "land_budget_floor"
+        );
         assert_eq!(
             PackRefuseCode::RoamFocusNotFile.as_str(),
             "roam_focus_not_file"

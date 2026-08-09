@@ -51,12 +51,12 @@ use crate::platform::{
     open_cache, pack_file_at_threshold, schema_prefix_will_emit, PackContextRequest, PlatformError,
     DEFAULT_PACK_THRESHOLD_PERCENTILE, DEFAULT_RESPONSE_BUDGET_TOKENS,
 };
-use crate::structured_refuse::{
-    land_budget_floor_refuse, roam_focus_not_file_refuse, world_id_blank_refuse,
-};
 #[cfg(test)]
 use crate::quotient::greedy_cover;
 use crate::quotient::{build_buckets, emit_hub_rows, stats_json, QuotientInstance, QuotientStats};
+use crate::structured_refuse::{
+    land_budget_floor_refuse, roam_focus_not_file_refuse, world_id_blank_refuse,
+};
 use crate::world_commit::{
     attach_world_commit, attach_world_sync, attach_world_to_repo, git_tip_sha, honesty_after_write,
     honesty_from_load, load_world_commit, merkle_working_set, persist_world_commit,

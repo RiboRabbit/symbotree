@@ -342,6 +342,12 @@ absent). Multi-host / full E4 two-host soak remains **deferred** — do not read
 single-host arrival as E4/E6 multi-host proven. See
 `docs/project-files/14-world/WORLD-3608-fleet-kpi-gate-evidence.json`.
 
+**LIVE-0004 hygiene (2026-08-09):** Structured refuse channel for land
+budget floor / roam directory focus / blank `world_id` shipped as library
+on existing `pack_context` (PR #233). Status:
+`structured_refuse_local_proven_awaiting_plane_redeploy`. No new tool/mode.
+See `docs/project-files/14-world/LIVE-0004-structured-refuse-evidence.json`.
+
 ---
 
 ### Final Phase — Proof of Arrival (“living, breathing brain”)

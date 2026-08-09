@@ -130,7 +130,8 @@ Ratio \(\ge 6.1\). Land cannot identify `node_id`, so it is **not** informationa
 | TOOLSTD-0003 | MCP schema/docs: land floor, file focus, R3 path, stable session | Schema unit asserts; world-nav \(E=0\) when followed |
 | TOOLSTD-0004 | `agent_tool_paths` harness | \(J_{opt}<J_{naive}\) for each job under LOAD=0 |
 
-**Not shipped:** TOOLSTD-0005 structured refuse channel (LIVE-0004); 3523 multi-host; LIVE-0007..0010.
+**Not shipped:** 3523 multi-host; LIVE-0007..0010.  
+**LIVE-0004:** structured refuse **local_proven** (PR #233); live plane redeploy residual.
 
 ---
 
