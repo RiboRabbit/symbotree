@@ -3,6 +3,7 @@
 **Status:** `live_proven_post_redeploy` (ship: `probe_sources_absent`)  
 **Evidence:** `docs/project-files/14-world/LIVE-0013-corpus-sweep-soak-evidence.json`  
 **Ship PR:** https://github.com/RiboRabbit/symbotree/pull/248 (merged `e3b953e`)  
+**Postdeploy PR:** https://github.com/RiboRabbit/symbotree/pull/249  
 **Postdeploy branch:** `cursor/live-0013-postdeploy-evidence-8420`
 
 ## Post-redeploy (2026-08-09)

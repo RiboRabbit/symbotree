@@ -40,7 +40,7 @@
   "branch": "cursor/live-0013-corpus-sweep-soak-8420",
   "branch_postdeploy": "cursor/live-0013-postdeploy-evidence-8420",
   "pr": "https://github.com/RiboRabbit/symbotree/pull/248",
-  "pr_postdeploy_docs": null,
+  "pr_postdeploy_docs": "https://github.com/RiboRabbit/symbotree/pull/249",
   "git_sha_ship": "91cc1d1",
   "git_sha_merge_main": "e3b953e117673014b08105d7fb9b1198be907ad2",
   "git_sha_workspace_at_start": "24e954f5b0461ddcc61fd9825ba673bca9e340f5",
