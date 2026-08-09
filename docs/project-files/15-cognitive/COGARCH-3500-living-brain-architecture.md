@@ -348,6 +348,12 @@ on existing `pack_context` (PR #233 → tip `55e5c34…`). Status:
 `structured_refuse_live_proven_post_redeploy`. No new tool/mode.
 See `docs/project-files/14-world/LIVE-0004-structured-refuse-evidence.json`.
 
+**LIVE-0005 hygiene (2026-08-09):** Empty/whitespace `query_ast_node` name →
+`ok=false` `refuse_code=query_name_blank`; named zero-match → `ok=true`
+`not_found=true`; path-only `selector_absent` non-regress. Status:
+`unit_proven` (live post-redeploy residual). No new tool/mode.
+See `docs/project-files/14-world/LIVE-0005-query-ast-empty-name-evidence.json`.
+
 ---
 
 ### Final Phase — Proof of Arrival (“living, breathing brain”)

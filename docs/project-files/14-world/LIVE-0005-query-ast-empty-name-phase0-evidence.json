@@ -1,0 +1,137 @@
+{
+  "ticket": "LIVE-0005",
+  "section": "phase0_live_baseline",
+  "epic": "WORLD-3600",
+  "phase": 46,
+  "measured_at": "2026-08-09T13:52:24Z",
+  "git_sha_workspace": "6f2606c717bb862be06edff38a49836dfcd2d390",
+  "tip_contains_55e5c34": true,
+  "tip_contains_live_0004_merge": true,
+  "branch": "cursor/live-0005-query-ast-empty-name-8cae",
+  "world_id_phase0": "live-0005-p0",
+  "session_id_phase0": "live-0005-p0",
+  "assumptions": {
+    "scope": "LIVE-0005 only — empty-name / miss honesty for query_ast_node",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT ⇒ multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven unchanged",
+    "plane_checkout_lag": "plane tip_git_sha observed 55e5c34 (LIVE-0004 merge); workspace tip 6f2606c includes postdeploy #234",
+    "session_fs": "query_ast_node after pack_context comprehend/roam uses plane_checkout fallback for crates/**"
+  },
+  "maturity_pin": {
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "unchanged": true,
+    "cal_gate_passed": true
+  },
+  "unlock": {
+    "id": "human_unlock_3523_multi_host_soak",
+    "live_status": "absent",
+    "multi_host_claimed": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "fleet_posture": "single_host_proven"
+  },
+  "envelopes_reconfirm": {
+    "land": {
+      "ok": true,
+      "world_commit_written": true,
+      "sticky.e4_fs_stitch": "absent_single_host_poc",
+      "plasticity.cal_gate.passed": true,
+      "plasticity.promote_ready": false,
+      "plasticity.mcp_tools_new": 0,
+      "plasticity.maturity_fs_mutated": false
+    },
+    "roam_file_focus_recovery": {
+      "ok": true,
+      "focus": ["crates/symbotree-daemon/src/platform.rs"]
+    },
+    "evolve": {
+      "ok": true,
+      "world_commit_written": true,
+      "never_reland": true
+    },
+    "LIVE-0004_non_regress": {
+      "land_budget_floor": {
+        "ok": false,
+        "refuse_code": "land_budget_floor",
+        "recovery_hint_present": true
+      },
+      "roam_focus_not_file": {
+        "ok": false,
+        "refuse_code": "roam_focus_not_file",
+        "recovery_hint_present": true
+      },
+      "world_id_blank": {
+        "ok": false,
+        "refuse_code": "world_id_blank",
+        "recovery_hint_present": true
+      }
+    },
+    "list_promote_status": {
+      "main_untouched": true,
+      "false_promote_to_main": 0,
+      "promote_ready_not_set": true
+    }
+  },
+  "query_ast_node_before": {
+    "path": "crates/symbotree-daemon/src/platform.rs",
+    "empty_name": {
+      "name": "",
+      "ok": false,
+      "match_count": 0,
+      "masked_parse": true,
+      "error": "name `` present in source but not in masked AST index; re-parse after staging or narrow with hash/node_id",
+      "refuse_code_present": false,
+      "recovery_hint_present": false,
+      "diagnosis": "Accidental ok=false via Rust str::contains(\"\") always-true; mislabeled as masked_parse — not honest empty-name contract"
+    },
+    "whitespace_name": {
+      "name": "   ",
+      "ok": false,
+      "match_count": 0,
+      "masked_parse": true,
+      "error": "name `   ` present in source but not in masked AST index; ...",
+      "refuse_code_present": false,
+      "recovery_hint_present": false,
+      "diagnosis": "Same contains(whitespace) accident when source has spaces; not a stable blank-name refuse"
+    },
+    "path_only": {
+      "ok": true,
+      "selector_absent": true,
+      "path_policy": "suboptimal_index_dump",
+      "recommended_path_present": true,
+      "toolstd_ticket": "COGARCH-3525",
+      "diagnosis": "3525 honesty present — non-regress target"
+    },
+    "zero_match_named": {
+      "name": "does_not_exist_xyzzy",
+      "ok": true,
+      "match_count": 0,
+      "returned_match_count": 0,
+      "matches": [],
+      "not_found_present": false,
+      "recovery_hint_present": false,
+      "diagnosis": "ok=true+match_count=0 is distinguishable if clients check match_count, but lacks explicit not_found + recovery_hint"
+    },
+    "name_hit_then_edit": {
+      "name": "query_ast_node",
+      "match_count": 1,
+      "node_id": 16019,
+      "hash": "d536ca2f31fdc804626df5da66d637ec66a73fe59873f53e140695f0d5467bc7",
+      "edit_ok": true,
+      "hash_match_count": 1
+    }
+  },
+  "objective_restated": {
+    "claim": "Empty/whitespace name ⇒ structured ok=false (not masked_parse lie, not index dump). Path-only keeps selector_absent. Zero-match named ⇒ ok=true + not_found=true + recovery_hint (chosen policy). Recovery next-call name→edit succeeds. Complexity O(1) honesty construction; never Θ(N) full-repo pack.",
+    "latex": "T_{\\mathrm{honesty}}=O(1);\\quad \\mathrm{name\\_blank}\\Rightarrow\\mathrm{ok}=0;\\quad \\mathrm{named\\_miss}\\Rightarrow\\mathrm{ok}=1\\land\\mathrm{not\\_found}=1\\land\\mathrm{match\\_count}=0",
+    "complexity_target": {
+      "honesty_construction": "O(1)",
+      "full_repo_pack": "refused",
+      "mcp_tools_new": 0
+    },
+    "chosen_zero_match_policy": "ok=true + match_count=0 + not_found=true + recovery_hint (search completed; miss is not a transport refuse). Empty/whitespace remains ok=false client error."
+  },
+  "gate": {
+    "phase0_committed_before_impl_complete": true,
+    "note": "This file is the Phase 0 gate artifact; implementation follows on the same branch."
+  }
+}

@@ -1241,6 +1241,73 @@ fn selector_absent_honesty(index_truncated: bool) -> Value {
     })
 }
 
+/// LIVE-0005 ticket stamped on empty-name refuse and named-miss honesty.
+pub const QUERY_SELECTOR_HONESTY_TICKET: &str = "LIVE-0005";
+
+/// LIVE-0005 refuse code proven on empty / whitespace `name` (no other selector).
+pub const QUERY_NAME_BLANK_REFUSE_CODE: &str = "query_name_blank";
+
+/// LIVE-0005 claim bound: blank name is not a locate; named miss is not a hit.
+pub const QUERY_SELECTOR_CLAIM_BOUND: &str =
+    "empty_name_ok_false_named_miss_not_found_no_silent_index_dump";
+
+/// LIVE-0005: empty / whitespace `name` with no hash/node_id → structured refuse.
+///
+/// Complexity: \(O(1)\) fixed-key JSON (no parse / index dump). Opaque `-32000`
+/// and silent `selector_absent` index dumps are both FAIL for this case.
+fn query_name_blank_refuse(path: &str, raw_name: &str) -> Value {
+    json!({
+        "ok": false,
+        "tool": "query_ast_node",
+        "path": path,
+        "refuse_code": QUERY_NAME_BLANK_REFUSE_CODE,
+        "reason": "query_ast_node name must be non-empty when provided (got blank / whitespace); empty name is not a locate and must not dump the node index",
+        "name_raw_len": raw_name.len(),
+        "match_count": 0,
+        "returned_match_count": 0,
+        "matches": [],
+        "recovery_hint": {
+            "action": "retry_with_nonempty_name",
+            "next_call": {
+                "tool": "query_ast_node",
+                "path": path,
+                "name": "<non_empty_symbol>",
+                "note": "supply a real function/type name, then pack_context(mode=edit,hash,node_id); or omit name only when using hash/node_id; path-only remains suboptimal (selector_absent)"
+            }
+        },
+        "ticket": QUERY_SELECTOR_HONESTY_TICKET,
+        "claim_bound": QUERY_SELECTOR_CLAIM_BOUND,
+        "mcp_tools_new": 0,
+        "complexity": {
+            "refuse_construction": "O(1)",
+            "full_repo_pack": "refused",
+        },
+    })
+}
+
+/// LIVE-0005: named lookup completed with zero hits — successful search, explicit miss.
+///
+/// Policy (chosen + documented): keep `ok=true` so legit search-miss clients are
+/// not treated as transport failure; stamp `not_found=true` + recovery so agents
+/// never read `ok=true` alone as “found”.
+fn name_lookup_miss_fields(path: &str, name: &str) -> Value {
+    json!({
+        "not_found": true,
+        "name": name,
+        "ticket": QUERY_SELECTOR_HONESTY_TICKET,
+        "claim_bound": QUERY_SELECTOR_CLAIM_BOUND,
+        "recovery_hint": {
+            "action": "retry_with_correct_name_or_land_roam",
+            "next_call": {
+                "tool": "query_ast_node",
+                "path": path,
+                "name": "<known_symbol>",
+                "note": "match_count=0 / not_found=true means miss — do not pack_context edit; retry with correct name or land→roam(file) to discover symbols"
+            }
+        },
+    })
+}
+
 /// CTXPACK-1905: how many per-file rows a `run_sast_scan` reply carries.
 ///
 /// The reply used to hold one row per requested path with no bound, so its size
@@ -1770,6 +1837,21 @@ fn stamp_surgery_persist_honesty(
 /// MCP `query_ast_node` — parse + hash + CACHE-201 lookup.
 pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> {
     let path = req.path;
+    let has_hash = req
+        .hash
+        .as_deref()
+        .map(|h| !h.trim().is_empty())
+        .unwrap_or(false);
+    let has_node_id = req.node_id.is_some();
+    // LIVE-0005: blank/whitespace name is a client error when it would be the
+    // active selector. Never fall through to a silent index dump via
+    // `str::contains("")` (always true) mislabeled as masked_parse.
+    if let Some(ref raw_name) = req.name {
+        if raw_name.trim().is_empty() && !has_hash && !has_node_id {
+            return Ok(query_name_blank_refuse(&path, raw_name));
+        }
+    }
+
     let (_language, source, parsed) = parse_source_file(&path)?;
     // CLOUD-1611 R9: AST spans are masked-coordinate; name lookup must use
     // the same text the tree was parsed from.
@@ -1788,6 +1870,8 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
     // CTXPACK-1903: the true total, which stays reported even when the rows are
     // bounded, so a caller can tell "40 sites" from "40 of 279 sites".
     let mut match_total = 0usize;
+    // LIVE-0005: remember the non-blank name used for miss honesty stamping.
+    let mut named_lookup: Option<String> = None;
     if let Some(hash) = req.hash.as_deref() {
         let key = NodeHash(hash.to_string());
         let hits = cache
@@ -1821,7 +1905,15 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             });
         }
     } else if let Some(name) = req.name.as_deref() {
-        if let Some(target) = find_named_subtree(&parsed.root, &masked_text, name) {
+        // Blank already refused above when no other selector; treat residual
+        // blank (hash/node_id present) as absent — hash/node_id won the branch.
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            // Unreachable for selector path (refused earlier); defensive.
+            return Ok(query_name_blank_refuse(&path, name));
+        }
+        named_lookup = Some(trimmed.to_string());
+        if let Some(target) = find_named_subtree(&parsed.root, &masked_text, trimmed) {
             match_total = 1;
             matches.push(QueryHit {
                 node_id: target.id,
@@ -1830,22 +1922,34 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
                 content_hash: target.content_hash.0.clone(),
                 start_byte: target.start_byte,
                 end_byte: target.end_byte,
-                name: Some(name.to_string()),
+                name: Some(trimmed.to_string()),
             });
-        } else if source.contains(name) {
+        } else if source.contains(trimmed) {
             // Honesty: identifier exists in raw text but masked parse missed it.
+            // Guard: trimmed is non-empty so `contains` is not the empty-string
+            // always-true trap that previously mislabeled blank names.
             return Ok(json!({
                 "ok": false,
                 "tool": "query_ast_node",
                 "path": path,
+                "name": trimmed,
                 "match_count": 0,
                 "returned_match_count": 0,
                 "matches": [],
                 "masked_parse": true,
+                "ticket": QUERY_SELECTOR_HONESTY_TICKET,
                 "error": format!(
-                    "name `{name}` present in source but not in masked AST index; \
+                    "name `{trimmed}` present in source but not in masked AST index; \
                      re-parse after staging or narrow with hash/node_id"
                 ),
+                "recovery_hint": {
+                    "action": "narrow_with_hash_or_node_id",
+                    "next_call": {
+                        "tool": "query_ast_node",
+                        "path": path,
+                        "note": "use hash or node_id after staging/re-parse; do not treat as locate success"
+                    }
+                },
             }));
         }
     } else {
@@ -1895,6 +1999,7 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
     }
 
     let matches_truncated = match_total > matches.len();
+    let match_count = match_total.max(matches.len());
     let mut payload = json!({
         "ok": true,
         "tool": "query_ast_node",
@@ -1904,7 +2009,7 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
         "content_root_hash": content_root.0,
         // `match_count` stays the number of sites that matched, so it never
         // shrinks just because the rows were bounded (CTXPACK-1903).
-        "match_count": match_total.max(matches.len()),
+        "match_count": match_count,
         "returned_match_count": matches.len(),
         "matches_truncated": matches_truncated,
         "matches": matches,
@@ -1912,6 +2017,19 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
     if matches_truncated {
         payload["match_limit"] = json!(MAX_HASH_MATCHES_REPORTED);
         payload["narrow_with"] = query_narrowing_hints();
+    }
+    // LIVE-0005: named zero-match must not look like a successful locate.
+    // Policy: ok=true (search completed) + not_found=true + recovery_hint.
+    if let Some(name) = named_lookup {
+        if match_count == 0 {
+            if let Some(obj) = payload.as_object_mut() {
+                if let Some(miss) = name_lookup_miss_fields(&path, &name).as_object() {
+                    for (k, v) in miss {
+                        obj.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
     }
     Ok(payload)
 }
@@ -5250,6 +5368,210 @@ mod pack_context_tests {
             named.get("selector_absent").is_none(),
             "named lookup must not claim selector_absent: {named}"
         );
+        assert!(
+            named.get("not_found").is_none(),
+            "successful named hit must not stamp not_found: {named}"
+        );
+    }
+
+    /// LIVE-0005 A1: empty / whitespace name → ok=false refuse_code=query_name_blank
+    /// (never ok=true index dump; never masked_parse lie via contains("")).
+    #[test]
+    fn live_0005_empty_and_whitespace_name_refuse() {
+        let root = workspace_root();
+        let fixture = root.join("samples/hello/hello.py");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("live-0005-blank.db");
+        let cache_arg = Some(cache.to_string_lossy().into_owned());
+
+        for raw in ["", "   ", "\t\n"] {
+            let reply = query_ast_node(QueryAstNodeRequest {
+                path: path.clone(),
+                hash: None,
+                node_id: None,
+                name: Some(raw.into()),
+                cache: cache_arg.clone(),
+            })
+            .expect("blank name must return Ok(json) not -32000");
+            assert_eq!(reply["ok"], false, "raw={raw:?} reply={reply}");
+            assert_eq!(reply["refuse_code"], QUERY_NAME_BLANK_REFUSE_CODE);
+            assert_eq!(reply["ticket"], QUERY_SELECTOR_HONESTY_TICKET);
+            assert_eq!(reply["mcp_tools_new"], 0);
+            assert_eq!(reply["complexity"]["refuse_construction"], "O(1)");
+            assert_eq!(reply["match_count"], 0);
+            assert!(reply.get("nodes").is_none(), "must not dump index: {reply}");
+            assert!(
+                reply.get("masked_parse").is_none(),
+                "blank must not be mislabeled masked_parse: {reply}"
+            );
+            assert_eq!(reply["recovery_hint"]["action"], "retry_with_nonempty_name");
+            assert_eq!(
+                reply["recovery_hint"]["next_call"]["tool"],
+                "query_ast_node"
+            );
+        }
+    }
+
+    /// LIVE-0005 A2: path-only selector_absent honesty non-regress (3525).
+    #[test]
+    fn live_0005_path_only_keeps_selector_absent() {
+        let root = workspace_root();
+        let fixture = root.join("samples/hello/hello.py");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("live-0005-path.db");
+
+        let index = query_ast_node(QueryAstNodeRequest {
+            path,
+            hash: None,
+            node_id: None,
+            name: None,
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("path-only");
+        assert_eq!(index["ok"], true);
+        assert_eq!(index["selector_absent"], true);
+        assert_eq!(index["path_policy"], "suboptimal_index_dump");
+        assert_eq!(index["toolstd_ticket"], "COGARCH-3525");
+        assert!(index["recommended_path"]
+            .as_str()
+            .unwrap()
+            .contains("pack_context(mode=edit"));
+    }
+
+    /// LIVE-0005 A3: named zero-match → ok=true + not_found + match_count=0.
+    #[test]
+    fn live_0005_named_zero_match_not_found() {
+        let root = workspace_root();
+        let fixture = root.join("samples/hello/hello.py");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("live-0005-miss.db");
+
+        let miss = query_ast_node(QueryAstNodeRequest {
+            path,
+            hash: None,
+            node_id: None,
+            name: Some("does_not_exist_xyzzy".into()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("named miss");
+        assert_eq!(
+            miss["ok"], true,
+            "miss is successful search, not transport fail"
+        );
+        assert_eq!(miss["match_count"], 0);
+        assert_eq!(miss["returned_match_count"], 0);
+        assert_eq!(miss["not_found"], true);
+        assert_eq!(miss["name"], "does_not_exist_xyzzy");
+        assert_eq!(miss["ticket"], QUERY_SELECTOR_HONESTY_TICKET);
+        assert!(miss.get("selector_absent").is_none());
+        assert_eq!(
+            miss["recovery_hint"]["action"],
+            "retry_with_correct_name_or_land_roam"
+        );
+    }
+
+    /// LIVE-0005 A4: recovery next-call — blank refuse → real name → edit succeeds.
+    #[test]
+    fn live_0005_recovery_blank_then_name_then_edit() {
+        let root = workspace_root();
+        let fixture = root.join("samples/hello/hello.py");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("live-0005-recovery.db");
+        let cache_arg = Some(cache.to_string_lossy().into_owned());
+
+        let blank = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("".into()),
+            cache: cache_arg.clone(),
+        })
+        .expect("blank");
+        assert_eq!(blank["ok"], false);
+        assert_eq!(blank["refuse_code"], QUERY_NAME_BLANK_REFUSE_CODE);
+        let next_name = blank["recovery_hint"]["next_call"]["name"]
+            .as_str()
+            .expect("hint name placeholder");
+        assert!(next_name.contains("non_empty") || next_name.contains("<"));
+
+        // Agent follows hint: supply a real name (greet in hello.py).
+        let hit = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("greet".into()),
+            cache: cache_arg.clone(),
+        })
+        .expect("named hit");
+        assert_eq!(hit["ok"], true);
+        assert_eq!(hit["match_count"], 1);
+        assert!(hit.get("not_found").is_none());
+        let node_id = hit["matches"][0]["node_id"].as_u64().expect("node_id");
+        let hash = hit["matches"][0]["hash"]
+            .as_str()
+            .expect("hash")
+            .to_string();
+
+        let edit = pack_context(edit_request(
+            &path,
+            &hash,
+            Some(node_id),
+            None,
+            Some(1),
+            &cache,
+            "live-0005-recovery",
+        ))
+        .expect("edit recovery");
+        assert_eq!(edit["ok"], true, "edit={edit}");
+        assert_eq!(edit["mode"], "edit");
+        assert_eq!(edit["hash_match_count"], 1);
+        assert!(
+            edit["bytes"]
+                .as_str()
+                .map(|b| !b.is_empty())
+                .unwrap_or(false),
+            "edit must return verbatim bytes"
+        );
+    }
+
+    /// LIVE-0005: blank name with hash still resolves by hash (name ignored).
+    #[test]
+    fn live_0005_blank_name_with_hash_uses_hash_selector() {
+        let root = workspace_root();
+        let fixture = root.join("samples/hello/hello.py");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("live-0005-hash.db");
+        let cache_arg = Some(cache.to_string_lossy().into_owned());
+
+        let named = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("greet".into()),
+            cache: cache_arg.clone(),
+        })
+        .expect("locate greet");
+        let hash = named["matches"][0]["hash"]
+            .as_str()
+            .expect("hash")
+            .to_string();
+
+        let by_hash = query_ast_node(QueryAstNodeRequest {
+            path,
+            hash: Some(hash),
+            node_id: None,
+            name: Some("".into()),
+            cache: cache_arg,
+        })
+        .expect("hash with blank name");
+        assert_eq!(by_hash["ok"], true);
+        assert!(by_hash.get("refuse_code").is_none());
+        assert!(by_hash["match_count"].as_u64().unwrap_or(0) >= 1);
     }
 
     #[test]
