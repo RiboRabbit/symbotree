@@ -1,8 +1,8 @@
 # LIVE-0004 — Structured refuse channel (notes)
 
-**Status:** `structured_refuse_local_proven_awaiting_plane_redeploy`  
+**Status:** `structured_refuse_live_proven_post_redeploy`  
 **Deps:** COGARCH-3525 tool-use standard; WORLD-3608 single_host_proven (unlock absent)  
-**PR:** https://github.com/RiboRabbit/symbotree/pull/233  
+**Merged:** PR #233 → tip `55e5c34…`; live private-plane reconfirm 2026-08-09  
 **Non-goals:** no multi-host invent; no WorldCommit/fleet redesign; no new MCP tool/mode; no L5; no maturity retrain; no LIVE-0005..0010 sweep.
 
 ## What shipped
@@ -33,9 +33,13 @@
 \land \mathrm{fleet\_posture}=\mathrm{single\_host\_proven}
 \]
 
-## Live plane note
+## Post-redeploy live (tip `55e5c34`)
 
-Phase 0 on private-plane (tip `e5227ff`) captured **before** shapes as opaque `-32000`. Local unit/integration proves structured envelopes. **Post-redeploy** live reconfirm still required for plane tip to serve this branch — until then catalog status stays `…awaiting_plane_redeploy`, not `live_proven_post_redeploy`.
+- All three refuses return `ok=false` + `refuse_code` + `recovery_hint` (not opaque `-32000`)
+- Hinted next-calls succeed: land@4000, roam file focus, nonempty `world_id`
+- `structured_refuse.rs` query ok; daemon continent files=43
+- Cal on \(H'\); sticky `absent_single_host_poc`; empty-lease `lease_refuse`; maturity `5e29a6ec…` unchanged
+- unlock absent; `multi_host_claimed=false`; `promote_ready=false`
 
 ## Residual (out of scope)
 

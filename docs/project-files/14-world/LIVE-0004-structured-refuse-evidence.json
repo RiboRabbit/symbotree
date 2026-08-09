@@ -2,18 +2,18 @@
   "ticket": "LIVE-0004",
   "epic": "WORLD-3600",
   "phase": 46,
-  "status": "structured_refuse_local_proven_awaiting_plane_redeploy",
-  "claim": "Replace opaque MCP -32000 for three Phase 0\u2013proven pack_context refuses (land budget floor, roam directory focus, blank world_id) with structured ok=false + refuse_code + reason + recovery_hint on the existing pack_context path. No new MCP tool/mode. Agent recovery next-call succeeds under LOAD=0 (unit). Unlock absent honesty unchanged. Maturity pin untouched. Live private-plane post-redeploy reconfirm deferred until plane serves this tip.",
-  "measured_at": "2026-08-09T14:30:00Z",
+  "status": "structured_refuse_live_proven_post_redeploy",
+  "claim": "Replace opaque MCP -32000 for three Phase 0\u2013proven pack_context refuses (land budget floor, roam directory focus, blank world_id) with structured ok=false + refuse_code + reason + recovery_hint on the existing pack_context path. No new MCP tool/mode. Agent recovery next-call succeeds under LOAD=0 (unit + live). Unlock absent honesty unchanged. Maturity pin untouched. Live private-plane post-redeploy reconfirm on tip 55e5c34 (PR #233 merge).",
+  "measured_at": "2026-08-09T13:42:00Z",
   "pr": "https://github.com/RiboRabbit/symbotree/pull/233",
-  "git_sha_workspace": "550c1494c073ccbd540337df1bcfd9d7d25a903f",
+  "git_sha_workspace": "730c827fcc6f7c538ee9da6069a4649ffb9c18e7",
   "git_sha_plane_tip_observed_phase0": "e5227fff63f117e537afa758071cad871f24239c",
-  "branch": "cursor/live-0004-structured-refuse-5a8b",
+  "branch": "cursor/live-0004-postdeploy-evidence-5a8b",
   "tip_contains_e5227ff": true,
   "world_id_phase0": "live-0004-phase0",
   "session_id_phase0": "live-0004-phase0",
   "assumptions": {
-    "plane_checkout_lag": "Phase 0 plane tip e5227ff; workspace tip includes PR #232 docs. Structured refuse requires MCP redeploy for live ok=false envelopes.",
+    "plane_checkout_lag": "Post-redeploy plane tip 55e5c34 = PR #233 merge; structured_refuse.rs present (daemon continent files=43).",
     "unlock": "human_unlock_3523_multi_host_soak ABSENT \u21d2 multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven unchanged",
     "scope": "LIVE-0004 only"
   },
@@ -81,7 +81,7 @@
     "A2_recovery": {
       "pass": true,
       "method": "world::tests::live_0004_recovery_hints_succeed_on_next_call",
-      "live_path": "deferred_until_plane_redeploy"
+      "live_path": "proven_post_redeploy"
     },
     "A3_no_silent_success": {
       "pass": true,
@@ -117,7 +117,7 @@
     },
     "A11_catalog": {
       "pass": true,
-      "status": "structured_refuse_local_proven_awaiting_plane_redeploy"
+      "status": "structured_refuse_live_proven_post_redeploy"
     },
     "A12_local_ci": {
       "pass": true,
@@ -158,7 +158,7 @@
     ],
     "live_mcp": {
       "phase0_before": "captured opaque -32000",
-      "post_change": "awaiting_plane_redeploy"
+      "post_change": "live_proven_post_redeploy"
     },
     "regression_3508_3525_honesty": true,
     "regression_world_3608": true,
@@ -190,8 +190,7 @@
     "LIVE-0008",
     "LIVE-0009",
     "LIVE-0010",
-    "multi_host_unlock_gated",
-    "live_plane_redeploy_reconfirm"
+    "multi_host_unlock_gated"
   ],
   "stress_test": [
     "Happy-path ok=true replies pay zero refuse-key tax",
@@ -203,9 +202,80 @@
     "not_achieved_if": "Opaque -32000 remains the only signal after plane redeploy; silent WorldCommit success on refuse; new MCP tool; multi_host claimed without unlock"
   },
   "live_plane_post_change": {
-    "observed": "MCP error -32000 still (plane not redeployed)",
-    "message": "pack_context land needs budget_tokens >= 3600 ... got 2000",
-    "honest_status": "awaiting_plane_redeploy"
+    "observed": "structured ok=false envelopes (no opaque -32000)",
+    "honest_status": "live_proven_post_redeploy",
+    "plane_tip": "55e5c3488702fc07e5145788006de330b8cdaf8c",
+    "daemon_continent_files": 43,
+    "structured_refuse_symbol_query_ok": true
   },
-  "git_sha_note": "workspace tip at evidence finalize; stamp commits may advance tip by 1"
+  "pr_postdeploy_docs": "https://github.com/RiboRabbit/symbotree/pull/234",
+  "git_sha_plane_tip_observed": "55e5c3488702fc07e5145788006de330b8cdaf8c",
+  "world_id_post_redeploy": "live-0004-redeploy",
+  "session_id_post_redeploy": "live-0004-redeploy",
+  "phase0_refuse_after": {
+    "land_budget_floor": {
+      "call": {
+        "mode": "land",
+        "budget_tokens": 2000,
+        "world_id": "live-0004-redeploy"
+      },
+      "ok": false,
+      "refuse_code": "land_budget_floor",
+      "recovery_hint_action": "retry_land",
+      "world_commit_written": false,
+      "schema_emitted": false,
+      "shape": "structuredContent ok=false (not MCP -32000)"
+    },
+    "roam_focus_not_file": {
+      "call": {
+        "mode": "roam",
+        "focus": [
+          "crates/symbotree-daemon/src"
+        ],
+        "world_id": "live-0004-redeploy"
+      },
+      "ok": false,
+      "refuse_code": "roam_focus_not_file",
+      "recovery_hint_action": "retry_roam_with_source_file",
+      "world_commit_written": false,
+      "shape": "structuredContent ok=false (not MCP -32000)"
+    },
+    "world_id_blank": {
+      "call": {
+        "mode": "land",
+        "budget_tokens": 4000,
+        "world_id": "   "
+      },
+      "ok": false,
+      "refuse_code": "world_id_blank",
+      "recovery_hint_action": "retry_with_nonempty_world_id",
+      "world_commit_written": false,
+      "shape": "structuredContent ok=false (not MCP -32000)"
+    }
+  },
+  "live_recovery": {
+    "land_budget_floor": {
+      "hint_budget": 3600,
+      "next_call_ok": true,
+      "budget_tokens": 4000
+    },
+    "roam_focus_not_file": {
+      "next_focus": "crates/symbotree-cache/src/lib.rs",
+      "next_call_ok": true
+    },
+    "world_id_blank": {
+      "next_world_id": "live-0004-blank-ok",
+      "next_call_ok": true
+    }
+  },
+  "honesty_envelopes_post_redeploy": {
+    "cal_gate_passed": true,
+    "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "plasticity_enabled": false,
+    "promote_ready": false,
+    "mcp_tools_new": 0,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "lease_refuse_empty_lease_set": true,
+    "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
+  }
 }
