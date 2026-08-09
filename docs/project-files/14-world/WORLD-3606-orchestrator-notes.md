@@ -53,3 +53,10 @@ Leased path = 3525 `optimal_cost`; naive = land-everything (`naive_cost(ExploreU
 ## Next
 
 **WORLD-3607** unlock-gated multi-host soak (do not fake). Then **WORLD-3608** fleet KPI.
+
+## Post-deploy live reconfirm (2026-08-09)
+
+Private-plane tip `3d93ea9…` (merge of PR #227). `task_orchestrator.rs` roam-hit;
+`plan_disjoint_assignments` query ok; empty-lease apply → `mode=lease_refuse` /
+`empty_lease_set`; Cal on \(H'\); maturity sha256 `5e29a6ec…` unchanged;
+`mcp_tools_new=0`.

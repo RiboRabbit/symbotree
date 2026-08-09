@@ -2,12 +2,13 @@
   "ticket": "WORLD-3606",
   "epic": "WORLD-3600",
   "phase": 46,
-  "status": "implemented_ci_green_live_reconfirmed",
+  "status": "implemented_ci_green_live_proven_post_redeploy",
   "claim": "Same-host D6 orchestrator: plan disjoint write leases from quest/σ/continent scores O(C log C); apply via WORLD-3605 acquire_lease; agents follow COGARCH-3525 playbooks; W6 wall-clock ≤ solo/(0.6K) and mean J not worse than solo on own lease and ≥20% J reduction vs naive land-everything under stated fixture assumptions; overlap refuse at plan time; straggler honesty; W4/W5 non-regress; no new MCP tool; maturity pin untouched",
-  "measured_at": "2026-08-09T12:05:00Z",
+  "measured_at": "2026-08-09T11:43:07Z",
   "pr": "https://github.com/RiboRabbit/symbotree/pull/227",
+  "git_sha_workspace": "3d93ea91a1bb031fb24b5e9f03ad8e370e07d920",
   "git_sha_workspace_base": "e1c9f6f2a61fc5e4f0f3bcc0ce3af1f3f7434dfc",
-  "branch": "cursor/world-3606-orchestrator-1cd4",
+  "branch": "cursor/world-3606-postdeploy-evidence-1cd4",
   "world_id_phase0": "world-3606-phase0",
   "session_id_phase0": "world-3606-phase0",
   "schema": {
@@ -231,6 +232,76 @@
     "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
     "pass": true
   },
+  "post_deploy_live_reconfirm": {
+    "measured_at": "2026-08-09T11:43:07Z",
+    "plane": "symbotree-private-plane",
+    "notes": "After MCP redeploy with PR #227 merge tip; task_orchestrator.rs roam-hit; empty_lease_set lease_refuse still holds; Cal on H'; maturity unchanged; mcp_tools_new=0",
+    "plane_tip_git_sha": "3d93ea91a1bb031fb24b5e9f03ad8e370e07d920",
+    "plane_tip_note": "Merge pull request #227 (WORLD-3606); daemon continent file_count 36 (was 33 pre-3606)",
+    "world_id": "world-3606-postdeploy",
+    "session_id": "world-3606-postdeploy",
+    "path": [
+      {
+        "step": 1,
+        "mode": "land",
+        "H(S)": "f136f8602f99bac4efe837a46ccdafafe7bcfb9b53939ab767832581d7566087",
+        "LAND_tokens": 1104,
+        "clamped": false,
+        "context_loss": false,
+        "cal_gate_passed": true,
+        "mcp_tools_new": 0,
+        "maturity_fs_mutated": false,
+        "world_commit_written": true,
+        "tip_git_sha": "3d93ea91a1bb031fb24b5e9f03ad8e370e07d920",
+        "daemon_continent_file_count": 36
+      },
+      {
+        "step": 2,
+        "mode": "roam",
+        "focus": ["crates/symbotree-daemon/src/task_orchestrator.rs"],
+        "H(S)": "d106ea40eaecbc4ec93788b0e952454051abc0b04f05bb39a986901efa294b6d",
+        "horizon_tokens": 436,
+        "clamped": false,
+        "context_loss": false,
+        "task_orchestrator_hit": true,
+        "symbols": ["EvalReport", "plan_disjoint_assignments", "plan_overlapping_assignment", "apply_plan"]
+      },
+      {
+        "step": 3,
+        "mode": "evolve",
+        "prior_H(S)": "d106ea40eaecbc4ec93788b0e952454051abc0b04f05bb39a986901efa294b6d",
+        "H(S)": "d106ea40eaecbc4ec93788b0e952454051abc0b04f05bb39a986901efa294b6d",
+        "never_reland": true,
+        "patch_over_B": 0.0,
+        "world_commit_written": true
+      }
+    ],
+    "query_ast_node": {
+      "path": "crates/symbotree-daemon/src/task_orchestrator.rs",
+      "name": "plan_disjoint_assignments",
+      "ok": true,
+      "match_count": 1,
+      "node_id": 1579
+    },
+    "w5_lease_refuse": {
+      "execute_ast_surgery_apply": {
+        "mode": "lease_refuse",
+        "refuse_reason": "empty_lease_set",
+        "lease_violation_refuse_rate": 1.0,
+        "cross_tenant_leakage": 0,
+        "mcp_tools_new": 0,
+        "applied": 0,
+        "pass": true
+      }
+    },
+    "promote_status": {
+      "main_untouched": true,
+      "false_promote_to_main": 0
+    },
+    "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "mcp_tools_new": 0,
+    "pass": true
+  },
   "tests": {
     "unit": "crates/symbotree-daemon/src/task_orchestrator.rs::tests (8)",
     "integration": "crates/symbotree-daemon/tests/world_3606_orchestrator.rs (LOAD=0)",
@@ -274,7 +345,7 @@
     "minimal_test_matrix": {
       "unit": "disjoint / overlap / empty scores / straggler / J aggregation / O-bounds",
       "integration": "LOAD=0 land+plan+acquire+admit+gate+eval+W4 handoff",
-      "live_mcp": "phase0 + post-change land Cal + empty_lease_set lease_refuse"
+      "live_mcp": "phase0 + post-redeploy land/roam/evolve + empty_lease_set; task_orchestrator roam-hit on tip 3d93ea9"
     }
   }
 }
