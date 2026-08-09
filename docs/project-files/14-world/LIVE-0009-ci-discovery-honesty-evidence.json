@@ -258,8 +258,8 @@
     "branch": "cursor/live-0009-ci-discovery-cd28",
     "base": "main"
   },
-  "git_sha_branch_tip": "852f7f4",
-  "git_sha_branch_tip_full": "852f7f41c3f5429585ed673e8aa361ab0baab9a8",
+  "git_sha_branch_tip": "1cda018",
+  "git_sha_branch_tip_full": "1cda01801387d3862f38dc77affbd55db376f78e",
   "local_ci": {
     "fmt": true,
     "clippy_LOAD0_D_warnings": true,
