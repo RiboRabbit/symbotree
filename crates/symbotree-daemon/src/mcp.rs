@@ -67,7 +67,9 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     },
                     "target_name": {
                         "type": "string",
-                        "description": "Named AST subtree when intent_json is omitted",
+                        "description": "Named AST subtree when intent_json is omitted. \
+                            LIVE-0011: missing name → ok=false refuse_code=surgery_target_not_found \
+                            + recovery_hint (not opaque -32000).",
                         "default": "RawSQLExecution"
                     },
                     "replacement_kind": {
@@ -214,7 +216,9 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 "properties": {
                     "binary": {
                         "type": "string",
-                        "description": "Compiled binary path to instrument"
+                        "description": "Compiled binary path to instrument. \
+                            LIVE-0011: missing file → ok=false refuse_code=probe_binary_not_found \
+                            + recovery_hint (not opaque -32000; refuse shape only)."
                     },
                     "sources": {
                         "type": "array",
@@ -323,14 +327,17 @@ pub fn mcp_tools() -> Vec<McpTool> {
             description: "INSTRUMENT-603: identify high-risk AST nodes in a \
                 JIT/GC language (Java / JavaScript) and inject USDT NOP \
                 markers into the AST prior to local compilation. Markers add \
-                zero structural logic and provide static attach anchors."
+                zero structural logic and provide static attach anchors. \
+                LIVE-0011: non-JIT language → ok=false refuse_code=usdt_language_unsupported \
+                + recovery_hint (structured skip; not opaque -32000)."
                 .into(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "path": {
                         "type": "string",
-                        "description": "JIT source file (Java / JavaScript)"
+                        "description": "JIT source file (Java / JavaScript). \
+                            LIVE-0011: rust/c/cpp → ok=false refuse_code=usdt_language_unsupported."
                     },
                     "write": {
                         "type": "boolean",
@@ -349,14 +356,17 @@ pub fn mcp_tools() -> Vec<McpTool> {
             name: "attach_usdt_probes".into(),
             description: "INSTRUMENT-603: inject USDT NOPs (optional) and attach \
                 bpftime probes to static USDT markers rather than physical \
-                memory addresses so GC/JIT address shifts cannot break linkage."
+                memory addresses so GC/JIT address shifts cannot break linkage. \
+                LIVE-0011: non-JIT language → ok=false refuse_code=usdt_language_unsupported \
+                + recovery_hint (structured skip; not opaque -32000)."
                 .into(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "path": {
                         "type": "string",
-                        "description": "JIT source file (Java / JavaScript)"
+                        "description": "JIT source file (Java / JavaScript). \
+                            LIVE-0011: rust/c/cpp → ok=false refuse_code=usdt_language_unsupported."
                     },
                     "binary": {
                         "type": "string",
@@ -719,7 +729,9 @@ pub fn mcp_tools() -> Vec<McpTool> {
                         "items": { "type": "string" },
                         "description": "WORLD-3302/3303: source FILE paths / loci for roam, or from/to hints for travel|probe. \
                             COGARCH-3525/LIVE-0004: roam focus must be a source file path (not a directory); \
-                            directories → ok=false refuse_code=roam_focus_not_file + recovery_hint."
+                            directories → ok=false refuse_code=roam_focus_not_file + recovery_hint. \
+                            LIVE-0011: roam with no focus/path/paths → ok=false refuse_code=roam_focus_absent \
+                            + recovery_hint (not opaque -32000)."
                     },
                     "policy": {
                         "type": "string",

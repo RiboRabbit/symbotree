@@ -673,4 +673,66 @@ mod tests {
             "must keep 3525 selector_absent docs"
         );
     }
+
+    /// LIVE-0011: residual -32000 → structured refuse rides existing tools —
+    /// no new tool/mode; pack_context stays off autonomy-edge; mcp_tools_new=0.
+    #[test]
+    fn live_0011_keeps_pack_context_off_autonomy_edge() {
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"pack_context"));
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+
+        let tools = crate::mcp::mcp_tools();
+        assert_eq!(
+            tools.iter().filter(|t| t.name == "pack_context").count(),
+            1,
+            "no new pack_context tool"
+        );
+        let pack = tools
+            .iter()
+            .find(|t| t.name == "pack_context")
+            .expect("pack_context");
+        let pack_schema = pack.input_schema.to_string();
+        assert!(
+            pack_schema.contains("roam_focus_absent") || pack_schema.contains("LIVE-0011"),
+            "pack_context schema must advertise LIVE-0011 roam_focus_absent: {pack_schema}"
+        );
+
+        let surgery = tools
+            .iter()
+            .find(|t| t.name == "execute_ast_surgery")
+            .expect("execute_ast_surgery");
+        assert!(
+            surgery
+                .input_schema
+                .to_string()
+                .contains("surgery_target_not_found")
+                || surgery.input_schema.to_string().contains("LIVE-0011"),
+            "surgery schema must advertise LIVE-0011"
+        );
+
+        let bpftime = tools
+            .iter()
+            .find(|t| t.name == "attach_bpftime_probes")
+            .expect("attach_bpftime_probes");
+        assert!(
+            bpftime
+                .input_schema
+                .to_string()
+                .contains("probe_binary_not_found")
+                || bpftime.input_schema.to_string().contains("LIVE-0011"),
+            "bpftime schema must advertise LIVE-0011"
+        );
+
+        let usdt = tools
+            .iter()
+            .find(|t| t.name == "attach_usdt_probes")
+            .expect("attach_usdt_probes");
+        assert!(
+            usdt.description.contains("usdt_language_unsupported")
+                || usdt.description.contains("LIVE-0011"),
+            "usdt schema must advertise LIVE-0011"
+        );
+    }
 }
