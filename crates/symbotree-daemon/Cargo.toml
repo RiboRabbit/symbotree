@@ -29,6 +29,11 @@ path = "src/bin/real_repo_baseline.rs"
 name = "symbotree-sync-world-to-tip"
 path = "src/bin/sync_world_to_tip.rs"
 
+# WORLD-3604 World→Repo post-merge handoff (library/CI/agent; not an MCP tool).
+[[bin]]
+name = "symbotree-world-to-repo-after-merge"
+path = "src/bin/world_to_repo_after_merge.rs"
+
 [dependencies]
 anyhow = { workspace = true }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "macros"] }

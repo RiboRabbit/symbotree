@@ -5974,16 +5974,25 @@ phases:
         title: World → Repo sync (lease-scoped surgery → sandbox PR)
         epic: WORLD-3600
         priority: 183
-        status: pending
+        status: implemented
         paths:
           [
+            docs/project-files/14-world/WORLD-3604-world-repo-sync-evidence.json,
+            docs/project-files/14-world/WORLD-3604-world-repo-sync-notes.md,
             docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
             crates/symbotree-bootstrap/src/closed_loop.rs,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/world_commit.rs,
+            crates/symbotree-daemon/src/bin/world_to_repo_after_merge.rs,
+            scripts/world_to_repo_after_merge.sh,
           ]
         notes: >
-          Mutations via closed-loop/surgery sandbox; main_untouched; no L5.
-          After human merge, 3603 evolve advances H(S).
-        depends_on: [WORLD-3602]
+          D4 World→Repo via closed-loop sandbox/PR + post-merge
+          complete_world_to_repo_after_merge → sync_world_to_tip ≤1 evolve.
+          W4 main_untouched / false_promote_to_main=0. Minimal lease stub only.
+          mcp_tools_new=0. Maturity pin untouched (sha256 5e29a6ec…).
+          Next: WORLD-3605.
+        depends_on: [WORLD-3602, WORLD-3603]
 
       - id: WORLD-3605
         title: Agent leases (same-host multi-agent write isolation)

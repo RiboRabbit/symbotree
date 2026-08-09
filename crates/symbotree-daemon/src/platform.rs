@@ -2590,6 +2590,13 @@ pub fn run_closed_loop_tool(req: RunClosedLoopRequest) -> Result<Value, Platform
         "status_path": report.status_path,
         "overseer_artifact": report.overseer_artifact,
         "detail": report.detail,
+        // WORLD-3604 W4 honesty (flat + nested for promote envelopes).
+        "world_to_repo_applied": report.world_to_repo_applied,
+        "sandbox_branch": report.sandbox_branch,
+        "pr_created": report.pr_created,
+        "false_promote_to_main": report.false_promote_to_main,
+        "lease_stub": report.lease_stub,
+        "world_to_repo": symbotree_bootstrap::WorldToRepoHonesty::from_closed_loop(&report),
         "report": report,
     }))
 }
@@ -2615,6 +2622,12 @@ pub fn list_promote_status(req: ListPromoteStatusRequest) -> Result<Value, Platf
             "tool": "list_promote_status",
             "status_present": true,
             "main_untouched": status.main_untouched,
+            "false_promote_to_main": status.false_promote_to_main,
+            "world_to_repo_applied": status.world_to_repo_applied,
+            "sandbox_branch": status.sandbox_branch,
+            "pr_created": status.pr_created,
+            "lease_stub": status.lease_stub,
+            "world_to_repo": symbotree_bootstrap::WorldToRepoHonesty::from_promote_status(&status),
             "status": status,
         })),
         Err(err) => {
@@ -2625,6 +2638,9 @@ pub fn list_promote_status(req: ListPromoteStatusRequest) -> Result<Value, Platf
                     "tool": "list_promote_status",
                     "status_present": false,
                     "main_untouched": true,
+                    "false_promote_to_main": 0,
+                    "world_to_repo_applied": false,
+                    "pr_created": false,
                     "status": {
                         "ticket": CLOSED_LOOP_TICKET,
                         "mode": "absent",
@@ -2635,6 +2651,11 @@ pub fn list_promote_status(req: ListPromoteStatusRequest) -> Result<Value, Platf
                         "force_push_main": false,
                         "pr_artifact_path": serde_json::Value::Null,
                         "sandbox_path": serde_json::Value::Null,
+                        "world_to_repo_applied": false,
+                        "sandbox_branch": serde_json::Value::Null,
+                        "pr_created": false,
+                        "false_promote_to_main": 0,
+                        "lease_stub": serde_json::Value::Null,
                         "detail": "promote-status.json absent; no closed-loop run persisted yet",
                     },
                 }))
@@ -5184,8 +5205,11 @@ mod pack_context_tests {
         assert_eq!(reply["tool"], "list_promote_status");
         assert_eq!(reply["status_present"], false);
         assert_eq!(reply["main_untouched"], true);
+        assert_eq!(reply["false_promote_to_main"], 0);
+        assert_eq!(reply["world_to_repo_applied"], false);
         assert_eq!(reply["status"]["main_untouched"], true);
         assert_eq!(reply["status"]["force_push_main"], false);
+        assert_eq!(reply["status"]["false_promote_to_main"], 0);
         assert_eq!(reply["status"]["mode"], "absent");
         assert_eq!(reply["status"]["ticket"], CLOSED_LOOP_TICKET);
     }

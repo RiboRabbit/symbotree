@@ -22,6 +22,12 @@ use symbotree_cache::AstCache;
 /// Ticket identifier stamped into closed-loop reports.
 pub const CLOSED_LOOP_TICKET: &str = "AUTONOMY-1506";
 
+/// WORLD-3604 World→Repo honesty ticket (reuse closed-loop; no new MCP tool).
+pub const WORLD_TO_REPO_TICKET: &str = "WORLD-3604";
+
+/// Minimal single-agent lease stub for W4 (full leases = WORLD-3605).
+pub const DEFAULT_LEASE_STUB: &str = "agent-single:write:sandbox";
+
 /// Default sandbox directory for promote PR artifacts (never the live tree).
 pub const DEFAULT_SANDBOX_DIR: &str = ".symbotree/closed-loop-sandbox";
 
@@ -106,7 +112,7 @@ pub struct ClosedLoopStageReport {
     pub detail: String,
 }
 
-/// Aggregate AUTONOMY-1506 closed-loop report.
+/// Aggregate AUTONOMY-1506 closed-loop report (+ WORLD-3604 W4 honesty).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClosedLoopReport {
     pub ticket: String,
@@ -123,6 +129,22 @@ pub struct ClosedLoopReport {
     pub force_push_main: bool,
     pub ok: bool,
     pub detail: String,
+    /// WORLD-3604: true only when apply-sandbox materializes PR artifacts
+    /// (never dry-run; never after rollback). Agent path never writes `main`.
+    #[serde(default)]
+    pub world_to_repo_applied: bool,
+    /// Sandbox branch name (plan or materialized).
+    #[serde(default)]
+    pub sandbox_branch: Option<String>,
+    /// True when PR_METADATA.json was written under the sandbox.
+    #[serde(default)]
+    pub pr_created: bool,
+    /// Count of agent-path promotes that claimed a `main` write. Must stay 0.
+    #[serde(default)]
+    pub false_promote_to_main: u64,
+    /// Minimal single-agent lease stub string (3605 ships the real table).
+    #[serde(default)]
+    pub lease_stub: Option<String>,
 }
 
 /// Persistable promote status for MCP `list_promote_status`.
@@ -138,6 +160,106 @@ pub struct PromoteStatus {
     pub pr_artifact_path: Option<String>,
     pub sandbox_path: Option<String>,
     pub detail: String,
+    /// WORLD-3604 W4 honesty (defaults keep older status JSON readable).
+    #[serde(default)]
+    pub world_to_repo_applied: bool,
+    #[serde(default)]
+    pub sandbox_branch: Option<String>,
+    #[serde(default)]
+    pub pr_created: bool,
+    #[serde(default)]
+    pub false_promote_to_main: u64,
+    #[serde(default)]
+    pub lease_stub: Option<String>,
+}
+
+/// WORLD-3604 W4 honesty snapshot derived from a closed-loop report.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct WorldToRepoHonesty {
+    pub ticket: String,
+    pub world_to_repo_applied: bool,
+    pub sandbox_branch: Option<String>,
+    pub pr_created: bool,
+    pub main_untouched: bool,
+    pub force_push_main: bool,
+    pub false_promote_to_main: u64,
+    pub lease_stub: Option<String>,
+    pub ok: bool,
+}
+
+impl WorldToRepoHonesty {
+    /// Build W4 honesty from closed-loop outcome (O(1) field projection).
+    pub fn from_closed_loop(report: &ClosedLoopReport) -> Self {
+        Self {
+            ticket: WORLD_TO_REPO_TICKET.into(),
+            world_to_repo_applied: report.world_to_repo_applied,
+            sandbox_branch: report.sandbox_branch.clone(),
+            pr_created: report.pr_created,
+            main_untouched: report.main_untouched,
+            force_push_main: report.force_push_main,
+            false_promote_to_main: report.false_promote_to_main,
+            lease_stub: report.lease_stub.clone(),
+            ok: report.main_untouched
+                && !report.force_push_main
+                && report.false_promote_to_main == 0,
+        }
+    }
+
+    pub fn from_promote_status(status: &PromoteStatus) -> Self {
+        Self {
+            ticket: WORLD_TO_REPO_TICKET.into(),
+            world_to_repo_applied: status.world_to_repo_applied,
+            sandbox_branch: status
+                .sandbox_branch
+                .clone()
+                .or_else(|| Some(status.branch.clone())),
+            pr_created: status.pr_created,
+            main_untouched: status.main_untouched,
+            force_push_main: status.force_push_main,
+            false_promote_to_main: status.false_promote_to_main,
+            lease_stub: status.lease_stub.clone(),
+            ok: status.main_untouched
+                && !status.force_push_main
+                && status.false_promote_to_main == 0,
+        }
+    }
+}
+
+/// Compute W4 sandbox/PR honesty for a closed-loop outcome.
+///
+/// [Algorithmic Master]: O(1) — pure boolean projection; no repo walk.
+fn w4_sandbox_honesty(
+    mode: &str,
+    apply: bool,
+    rolled_back: bool,
+    pr_artifact_path: Option<&str>,
+    branch: &str,
+    main_untouched: bool,
+) -> (
+    bool,           // world_to_repo_applied
+    Option<String>, // sandbox_branch
+    bool,           // pr_created
+    u64,            // false_promote_to_main
+    Option<String>, // lease_stub
+) {
+    let pr_created =
+        apply && !rolled_back && pr_artifact_path.is_some_and(|p| p.ends_with("PR_METADATA.json"));
+    // Agent path applied World→Repo only when sandbox PR artifacts exist.
+    let world_to_repo_applied = pr_created;
+    // W4 invariant: agent path never falsely claims a main promote.
+    let false_promote_to_main = if !main_untouched { 1 } else { 0 };
+    let lease_stub = if mode == "dry-run" || apply {
+        Some(DEFAULT_LEASE_STUB.into())
+    } else {
+        None
+    };
+    (
+        world_to_repo_applied,
+        Some(branch.to_string()),
+        pr_created,
+        false_promote_to_main,
+        lease_stub,
+    )
 }
 
 fn default_sandbox_dir(root: &Path) -> PathBuf {
@@ -501,12 +623,15 @@ pub fn run_closed_loop(
         }
         Err(err) => {
             stages.push(stage("analyze", false, false, err.to_string()));
+            let blocked_branch = format!("{}-blocked", options.branch_prefix);
+            let (w4_applied, w4_branch, w4_pr, w4_false, w4_lease) =
+                w4_sandbox_honesty(mode, false, false, None, &blocked_branch, true);
             let report = ClosedLoopReport {
                 ticket: CLOSED_LOOP_TICKET.into(),
                 mode: mode.into(),
                 stages,
                 plan: PromotePlan {
-                    branch: format!("{}-blocked", options.branch_prefix),
+                    branch: blocked_branch,
                     base: "main".into(),
                     pr_title: "blocked".into(),
                     pr_body: String::new(),
@@ -524,6 +649,11 @@ pub fn run_closed_loop(
                 force_push_main: false,
                 ok: false,
                 detail: err.to_string(),
+                world_to_repo_applied: w4_applied,
+                sandbox_branch: w4_branch,
+                pr_created: w4_pr,
+                false_promote_to_main: w4_false,
+                lease_stub: w4_lease,
             };
             return Ok(report);
         }
@@ -600,6 +730,8 @@ pub fn run_closed_loop(
                         ci_gates: ci_gates.clone(),
                         force_push_main: false,
                     };
+                    let (w4_applied, w4_branch, w4_pr, w4_false, w4_lease) =
+                        w4_sandbox_honesty(mode, false, false, None, &plan.branch, true);
                     let report = ClosedLoopReport {
                         ticket: CLOSED_LOOP_TICKET.into(),
                         mode: mode.into(),
@@ -615,21 +747,15 @@ pub fn run_closed_loop(
                         force_push_main: false,
                         ok: true,
                         detail,
+                        world_to_repo_applied: w4_applied,
+                        sandbox_branch: w4_branch,
+                        pr_created: w4_pr,
+                        false_promote_to_main: w4_false,
+                        lease_stub: w4_lease,
                     };
                     if options.persist_status {
                         let status_path = default_status_path(root);
-                        let status = PromoteStatus {
-                            ticket: CLOSED_LOOP_TICKET.into(),
-                            mode: report.mode.clone(),
-                            branch: report.plan.branch.clone(),
-                            ok: report.ok,
-                            rolled_back: report.rolled_back,
-                            main_untouched: report.main_untouched,
-                            force_push_main: false,
-                            pr_artifact_path: None,
-                            sandbox_path: None,
-                            detail: report.detail.clone(),
-                        };
+                        let status = promote_status_from_report(&report);
                         write_json(&status_path, &status)?;
                         let mut report = report;
                         report.status_path = Some(display_under_root(root, &status_path));
@@ -878,6 +1004,15 @@ pub fn run_closed_loop(
         format!("AUTONOMY-1506 {mode} failed; rolled_back={rolled_back}; {promote_detail}")
     };
 
+    let (w4_applied, w4_branch, w4_pr, w4_false, w4_lease) = w4_sandbox_honesty(
+        mode,
+        options.apply,
+        rolled_back,
+        pr_artifact_path.as_deref(),
+        &plan.branch,
+        main_untouched,
+    );
+
     let report = ClosedLoopReport {
         ticket: CLOSED_LOOP_TICKET.into(),
         mode: mode.into(),
@@ -898,25 +1033,39 @@ pub fn run_closed_loop(
         force_push_main: false,
         ok,
         detail,
+        world_to_repo_applied: w4_applied,
+        sandbox_branch: w4_branch,
+        pr_created: w4_pr,
+        false_promote_to_main: w4_false,
+        lease_stub: w4_lease,
     };
 
     if options.persist_status {
-        let status = PromoteStatus {
-            ticket: CLOSED_LOOP_TICKET.into(),
-            mode: report.mode.clone(),
-            branch: report.plan.branch.clone(),
-            ok: report.ok,
-            rolled_back: report.rolled_back,
-            main_untouched: report.main_untouched,
-            force_push_main: false,
-            pr_artifact_path: report.pr_artifact_path.clone(),
-            sandbox_path: report.sandbox_path.clone(),
-            detail: report.detail.clone(),
-        };
+        let status = promote_status_from_report(&report);
         write_json(&status_path, &status)?;
     }
 
     Ok(report)
+}
+
+fn promote_status_from_report(report: &ClosedLoopReport) -> PromoteStatus {
+    PromoteStatus {
+        ticket: CLOSED_LOOP_TICKET.into(),
+        mode: report.mode.clone(),
+        branch: report.plan.branch.clone(),
+        ok: report.ok,
+        rolled_back: report.rolled_back,
+        main_untouched: report.main_untouched,
+        force_push_main: false,
+        pr_artifact_path: report.pr_artifact_path.clone(),
+        sandbox_path: report.sandbox_path.clone(),
+        detail: report.detail.clone(),
+        world_to_repo_applied: report.world_to_repo_applied,
+        sandbox_branch: report.sandbox_branch.clone(),
+        pr_created: report.pr_created,
+        false_promote_to_main: report.false_promote_to_main,
+        lease_stub: report.lease_stub.clone(),
+    }
 }
 
 fn fail_report(
@@ -929,6 +1078,8 @@ fn fail_report(
 ) -> ClosedLoopReport {
     let mappings = heal.as_ref().map(mappings_from_heal).unwrap_or_default();
     let plan = build_plan(options, &mappings, ci_gates);
+    let (w4_applied, w4_branch, w4_pr, w4_false, w4_lease) =
+        w4_sandbox_honesty(mode, false, false, None, &plan.branch, true);
     ClosedLoopReport {
         ticket: CLOSED_LOOP_TICKET.into(),
         mode: mode.into(),
@@ -944,6 +1095,11 @@ fn fail_report(
         force_push_main: false,
         ok: false,
         detail,
+        world_to_repo_applied: w4_applied,
+        sandbox_branch: w4_branch,
+        pr_created: w4_pr,
+        false_promote_to_main: w4_false,
+        lease_stub: w4_lease,
     }
 }
 
@@ -965,7 +1121,7 @@ pub fn load_promote_status(root: &Path, path: Option<&Path>) -> Result<PromoteSt
     Ok(status)
 }
 
-/// Assert AUTONOMY-1506 DoD for a closed-loop report.
+/// Assert AUTONOMY-1506 DoD for a closed-loop report (+ WORLD-3604 W4).
 pub fn assert_closed_loop_dod(report: &ClosedLoopReport) -> Result<()> {
     if report.ticket != CLOSED_LOOP_TICKET {
         bail!("unexpected ticket stamp: {}", report.ticket);
@@ -975,6 +1131,16 @@ pub fn assert_closed_loop_dod(report: &ClosedLoopReport) -> Result<()> {
     }
     if !report.main_untouched {
         bail!("durable main must remain untouched");
+    }
+    if report.false_promote_to_main != 0 {
+        bail!(
+            "WORLD-3604 W4: false_promote_to_main must be 0 (got {})",
+            report.false_promote_to_main
+        );
+    }
+    let w4 = WorldToRepoHonesty::from_closed_loop(report);
+    if !w4.ok {
+        bail!("WORLD-3604 W4 honesty failed: {w4:?}");
     }
     if !report.ok {
         bail!("closed-loop report not ok: {}", report.detail);

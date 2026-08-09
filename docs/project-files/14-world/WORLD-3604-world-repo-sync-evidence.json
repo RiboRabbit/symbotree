@@ -1,0 +1,250 @@
+{
+  "ticket": "WORLD-3604",
+  "epic": "WORLD-3600",
+  "phase": 46,
+  "status": "implemented",
+  "claim": "World→Repo (D4): lease-scoped closed-loop/surgery → sandbox branch/PR only; after human/fixture merge, reuse WORLD-3603 sync_world_to_tip so WorldCommit.git_sha==tip in ≤1 evolve; main_untouched=true on agent path; false_promote_to_main=0; no new MCP tool/mode; maturity pin untouched",
+  "measured_at": "2026-08-09T10:20:00Z",
+  "git_sha_workspace": "7929e13dacb7904ef97be18186a5424d997ac7cd",
+  "branch": "cursor/world-3604-world-repo-sync-fa0e",
+  "pr": "https://github.com/RiboRabbit/symbotree/pull/223",
+  "world_id_phase0": "world-3604-phase0",
+  "session_id_phase0": "world-3604-phase0",
+  "schema": {
+    "id": "symbotree-world-commit-v1",
+    "unchanged_from": "WORLD-3601/3602 freeze",
+    "mutation_surface": "AUTONOMY-1506 closed-loop + execute_ast_surgery (dry_run default)",
+    "post_merge_entrypoint": "complete_world_to_repo_after_merge (library) + symbotree-world-to-repo-after-merge bin",
+    "tip_sync_reuse": "WORLD-3603 sync_world_to_tip",
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0
+  },
+  "mathematical_claim": {
+    "statement": "Agent path: main_untouched ∧ false_promote_to_main=0; after human/fixture merge: p95(turns(tip→H(S))) ≤ 1 evolve (reuse 3603)",
+    "latex": "\\mathrm{false\\_promote\\_to\\_main}=0\\ \\land\\ \\mathrm{main\\_untouched}=\\mathrm{true}\\ (\\mathrm{agent})\\ ;\\ \\mathrm{p95}(\\mathrm{turns}(\\mathrm{tip}\\to H(S)))\\le 1\\ \\mathrm{evolve}",
+    "complexity": {
+      "promote_status_check": "O(1)",
+      "tip_compare": "O(1)",
+      "sync_reuse_3603": "O(d log n + n log n) capped under B",
+      "full_repo_pack": "refused",
+      "proof_sketch": "W4 promote-status fields are fixed-width O(1) projections from ClosedLoopReport; post-merge handoff delegates tip advance to sync_world_to_tip which already proves ≤1 evolve (3603 A2); lease stub is a single Vec push on tip-matching WorldCommit without changing H(S)/git_sha working-set Merkle"
+    },
+    "w4_falsifier": "Any agent-path fixture with force_push_main=true, main_untouched=false, or false_promote_to_main≠0 fails A2/A5; any post-merge handoff requiring >1 evolve or full re-land fails A4"
+  },
+  "maturity_pin": {
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "prior_archived": {
+      "content_hash_prefix": "ee35f1f",
+      "sha256_prefix": "4e7891be"
+    },
+    "unchanged": true,
+    "fs_mutated_during_ticket": false
+  },
+  "inventory": {
+    "private_plane_tools_expected": 17,
+    "private_plane_tools_observed": 17,
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0
+  },
+  "phase0_live_baseline": {
+    "plane": "symbotree-private-plane",
+    "notes": "Reconfirm 3508–3525 under default pins; WorldCommit write + tip-match; sync_world_to_tip present; land→roam→evolve honest; promote-status main_untouched",
+    "envelope_reconfirm_3508_3525": {
+      "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "cal_gate_passed": true,
+      "e_infinity_ticket": "COGARCH-3514",
+      "claim_bound": "working_set_coverage_under_B_not_omniscience",
+      "sticky_ticket": "COGARCH-3513",
+      "sticky_e4_fs_stitch": "absent_single_host_poc",
+      "plasticity_enabled": false,
+      "plasticity_reason": "plasticity_disabled",
+      "durable_written": false,
+      "promote_ready": false,
+      "sync_mode": "inactive",
+      "sync_transport": "none",
+      "crdt_applied": false,
+      "retrain_ticket": "COGARCH-3522",
+      "maturity_fs_mutated": false,
+      "mcp_tools_new": 0,
+      "fs_identity": "session",
+      "fs_identity_detection": "workspace_session",
+      "pass": true
+    },
+    "promote_status_baseline": {
+      "status_present": false,
+      "main_untouched": true,
+      "force_push_main": false
+    },
+    "closed_loop_dry_run": {
+      "ok": true,
+      "mode": "dry-run",
+      "main_untouched": true,
+      "force_push_main": false,
+      "rolled_back": false
+    },
+    "path": [
+      {
+        "step": 1,
+        "mode": "land",
+        "H(S)": "ac2bc396bdd90527f5e36aa696337cad89a0cf16b2c0d3221a6b03703066e098",
+        "LAND_tokens": 592,
+        "clamped": false,
+        "context_loss": false,
+        "schema_emitted": true,
+        "continents": 12,
+        "world_commit_written": true,
+        "tip_git_sha": "66d9bc2cdd62ef2036ed47b59c06f6a3bbb8ac41"
+      },
+      {
+        "step": 2,
+        "mode": "roam",
+        "focus": ["crates/symbotree-bootstrap/src/closed_loop.rs"],
+        "H(S)": "d2d69a0b2ae95da4c74dc5e0a83282b267e4eb2bb358f4d12f4b6cd1ce3da1c4",
+        "horizon_tokens": 65,
+        "clamped": false,
+        "context_loss": false,
+        "schema_emitted": false
+      },
+      {
+        "step": 3,
+        "mode": "evolve",
+        "prior_H(S)": "d2d69a0b2ae95da4c74dc5e0a83282b267e4eb2bb358f4d12f4b6cd1ce3da1c4",
+        "H(S)": "d2d69a0b2ae95da4c74dc5e0a83282b267e4eb2bb358f4d12f4b6cd1ce3da1c4",
+        "never_reland": true,
+        "patch_over_B": 0.0,
+        "changed_subtree_roots": 0,
+        "clamped": false,
+        "context_loss": false,
+        "empty_delta_idempotent": true,
+        "world_commit_written": true
+      }
+    ],
+    "w4_objective_restated": "false_promote_to_main=0 ∧ main_untouched=true (agent path); after human/fixture merge p95(turns(tip→H(S)))≤1 evolve via 3603"
+  },
+  "implementation": {
+    "shape": "reuse closed-loop sandbox/PR + library post-merge handoff calling sync_world_to_tip — not a new MCP tool",
+    "files": [
+      "crates/symbotree-bootstrap/src/closed_loop.rs",
+      "crates/symbotree-daemon/src/world.rs",
+      "crates/symbotree-daemon/src/world_commit.rs",
+      "crates/symbotree-daemon/src/platform.rs",
+      "crates/symbotree-daemon/src/bin/world_to_repo_after_merge.rs",
+      "scripts/world_to_repo_after_merge.sh"
+    ],
+    "protocol_d4": [
+      "lease-scoped surgery / closed-loop → sandbox branch/PR",
+      "human merge to tracking branch (or fixture tip advance)",
+      "complete_world_to_repo_after_merge → sync_world_to_tip ≤1 evolve",
+      "NEVER force-push main / L5 auto-merge"
+    ],
+    "honesty_fields": [
+      "world_to_repo_applied",
+      "sandbox_branch",
+      "pr_created",
+      "main_untouched",
+      "false_promote_to_main",
+      "lease_stub",
+      "post_merge_sync_applied",
+      "post_merge_sync_lag_evolves",
+      "post_merge_sync_reason",
+      "before_git_sha",
+      "after_git_sha",
+      "before_H(S)",
+      "after_H(S)"
+    ],
+    "lease_stub": {
+      "shape": "single-agent agent-single:write:sandbox on WorldCommit.leases[]",
+      "full_leases": "deferred to WORLD-3605"
+    }
+  },
+  "acceptance": {
+    "A1_dry_run": {
+      "target": "no durable source write; no main mutation; world_to_repo_applied=false",
+      "tests": [
+        "closed_loop::dry_run_produces_plan_only_without_mutating_main"
+      ],
+      "pass": true
+    },
+    "A2_apply_sandbox": {
+      "target": "sandbox branch/PR only; main_untouched=true; world_to_repo_applied=true",
+      "tests": [
+        "closed_loop::apply_sandbox_creates_pr_artifacts_without_force_pushing_main",
+        "world::tests::world_to_repo_sandbox_then_post_merge_sync"
+      ],
+      "pass": true
+    },
+    "A3_rollback": {
+      "target": "sandbox rolls back cleanly; main still untouched; world_to_repo_applied=false",
+      "tests": ["closed_loop::apply_regression_rolls_back_cleanly"],
+      "pass": true
+    },
+    "A4_post_merge_sync": {
+      "target": "≤1 sync_world_to_tip evolve; WorldCommit.git_sha==tip; lag field present",
+      "tests": ["world::tests::world_to_repo_sandbox_then_post_merge_sync"],
+      "pass": true
+    },
+    "A5_false_promote": {
+      "target": "false_promote_to_main=0 on honest fixtures; refuse bad promote status",
+      "tests": [
+        "world::tests::world_to_repo_sandbox_then_post_merge_sync",
+        "world::tests::world_to_repo_refuses_false_promote_status"
+      ],
+      "pass": true
+    },
+    "A6_envelopes": {
+      "target": "3508–3525 non-regress; mcp_tools_new=0",
+      "pass": true
+    },
+    "A7_complexity": {
+      "target": "promote/status O(1); sync reuse 3603; no Θ(N) full-repo pack",
+      "pass": true
+    },
+    "A8_catalog": {
+      "target": "3604 implemented; 3605..3608 pending",
+      "pass": true
+    },
+    "A9_maturity": {
+      "target": "sha256 5e29a6ec… unchanged",
+      "pass": true
+    },
+    "A10_local_ci": {
+      "target": "fmt + clippy -D warnings + LOAD=0 cargo test --workspace",
+      "pass": true,
+      "results": {
+        "cargo_fmt_check": "ok",
+        "cargo_clippy_workspace_D_warnings": "ok",
+        "cargo_test_workspace_LOAD0": "ok"
+      }
+    }
+  },
+  "live_reconfirm_post_change": {
+    "plane": "symbotree-private-plane",
+    "note": "Plane checkout still on pre-3604 deploy (66d9bc2 tip); new W4 envelope fields require MCP redeploy. Existing main_untouched / force_push_main honesty reconfirmed; local unit/integration prove new fields.",
+    "list_promote_status": {
+      "main_untouched": true,
+      "force_push_main": false,
+      "status_present": true
+    },
+    "run_closed_loop_dry_run": {
+      "ok": true,
+      "main_untouched": true,
+      "force_push_main": false
+    },
+    "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "mcp_tools_new": 0
+  },
+  "residual_backlog": [
+    "WORLD-3605 agent leases / write isolation",
+    "WORLD-3606 multi-agent orchestrator",
+    "WORLD-3607 / COGARCH-3523 multi-host soak (unlock-gated)",
+    "WORLD-3608 fleet KPI",
+    "LIVE-0004..0010",
+    "L5 auto-merge (forbidden)"
+  ],
+  "stress_test": {
+    "where_sandbox_pr_handoff_fails": "If human merge never lands, WorldCommit stays tip-stale until sync is invoked; handoff cannot invent a tip advance. If promote-status is absent and require_promote_honesty=true, handoff refuses rather than guessing.",
+    "where_manual_agent_pr_still_wins": "One-off agent PR via gh/Cursor without closed-loop still works — 3604 honesty fields simply will not be present; post-merge sync_world_to_tip alone remains sufficient for tip→H(S).",
+    "simpler_outperforms": "For tip-match-only worlds with no mutations, calling sync_world_to_tip directly (3603) is strictly cheaper than complete_world_to_repo_after_merge (extra O(1) promote-status I/O)."
+  }
+}
