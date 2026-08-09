@@ -5405,10 +5405,7 @@ mod pack_context_tests {
                 reply.get("masked_parse").is_none(),
                 "blank must not be mislabeled masked_parse: {reply}"
             );
-            assert_eq!(
-                reply["recovery_hint"]["action"],
-                "retry_with_nonempty_name"
-            );
+            assert_eq!(reply["recovery_hint"]["action"], "retry_with_nonempty_name");
             assert_eq!(
                 reply["recovery_hint"]["next_call"]["tool"],
                 "query_ast_node"
@@ -5460,7 +5457,10 @@ mod pack_context_tests {
             cache: Some(cache.to_string_lossy().into_owned()),
         })
         .expect("named miss");
-        assert_eq!(miss["ok"], true, "miss is successful search, not transport fail");
+        assert_eq!(
+            miss["ok"], true,
+            "miss is successful search, not transport fail"
+        );
         assert_eq!(miss["match_count"], 0);
         assert_eq!(miss["returned_match_count"], 0);
         assert_eq!(miss["not_found"], true);
@@ -5530,7 +5530,10 @@ mod pack_context_tests {
         assert_eq!(edit["mode"], "edit");
         assert_eq!(edit["hash_match_count"], 1);
         assert!(
-            edit["bytes"].as_str().map(|b| !b.is_empty()).unwrap_or(false),
+            edit["bytes"]
+                .as_str()
+                .map(|b| !b.is_empty())
+                .unwrap_or(false),
             "edit must return verbatim bytes"
         );
     }

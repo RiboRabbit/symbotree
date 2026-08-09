@@ -4,14 +4,15 @@
   "phase": 46,
   "status": "unit_proven",
   "claim": "Finish empty-name / missing-selector honesty for query_ast_node on the existing tool path: empty/whitespace name ⇒ ok=false refuse_code=query_name_blank + recovery_hint (not masked_parse lie, not index dump); path-only keeps COGARCH-3525 selector_absent; named zero-match ⇒ ok=true not_found=true match_count=0 + recovery_hint. Agent recovery blank→name→edit succeeds under LOAD=0 (unit). No new MCP tool/mode. Unlock absent honesty unchanged. Maturity pin untouched.",
-  "measured_at": "2026-08-09T14:00:00Z",
-  "git_sha_workspace": "PENDING_COMMIT",
+  "measured_at": "2026-08-09T14:02:38Z",
+  "pr": "https://github.com/RiboRabbit/symbotree/pull/235",
+  "git_sha_workspace": "0bcbe3aa35308f2735794c7ceb120e009127a09d",
   "tip_base": "6f2606c717bb862be06edff38a49836dfcd2d390",
   "tip_contains_55e5c34": true,
   "branch": "cursor/live-0005-query-ast-empty-name-8cae",
   "phase0_evidence": "docs/project-files/14-world/LIVE-0005-query-ast-empty-name-phase0-evidence.json",
   "assumptions": {
-    "plane_checkout_lag": "Live private-plane tip still at 55e5c34 until redeploy; unit_proven on workspace. live_proven_post_redeploy is a residual after MCP image picks up this merge.",
+    "plane_checkout_lag": "Live private-plane tip_git_sha still 55e5c34 (LIVE-0004 merge). Post-impl live query_ast_node still shows pre-LIVE-0005 shapes (masked_parse blank; miss without not_found). unit_proven on workspace; live_proven_post_redeploy residual after MCP image includes this PR merge.",
     "unlock": "human_unlock_3523_multi_host_soak ABSENT ⇒ multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven unchanged",
     "scope": "LIVE-0005 only"
   },
