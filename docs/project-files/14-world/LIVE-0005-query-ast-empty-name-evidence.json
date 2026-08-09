@@ -2,19 +2,23 @@
   "ticket": "LIVE-0005",
   "epic": "WORLD-3600",
   "phase": 46,
-  "status": "unit_proven",
-  "claim": "Finish empty-name / missing-selector honesty for query_ast_node on the existing tool path: empty/whitespace name ⇒ ok=false refuse_code=query_name_blank + recovery_hint (not masked_parse lie, not index dump); path-only keeps COGARCH-3525 selector_absent; named zero-match ⇒ ok=true not_found=true match_count=0 + recovery_hint. Agent recovery blank→name→edit succeeds under LOAD=0 (unit). No new MCP tool/mode. Unlock absent honesty unchanged. Maturity pin untouched.",
-  "measured_at": "2026-08-09T14:02:38Z",
+  "status": "live_proven_post_redeploy",
+  "claim": "Finish empty-name / missing-selector honesty for query_ast_node on the existing tool path: empty/whitespace name ⇒ ok=false refuse_code=query_name_blank + recovery_hint (not masked_parse lie, not index dump); path-only keeps COGARCH-3525 selector_absent; named zero-match ⇒ ok=true not_found=true match_count=0 + recovery_hint. Agent recovery blank→name→edit succeeds under LOAD=0 (unit + live). No new MCP tool/mode. Unlock absent honesty unchanged. Maturity pin untouched. Live private-plane post-redeploy reconfirm on tip bc9c106 (PR #235 merge).",
+  "measured_at": "2026-08-09T16:06:39Z",
   "pr": "https://github.com/RiboRabbit/symbotree/pull/235",
-  "git_sha_workspace": "23443217149cf3b31513bf137d866a84cd7a0103",
-  "tip_base": "6f2606c717bb862be06edff38a49836dfcd2d390",
-  "tip_contains_55e5c34": true,
-  "branch": "cursor/live-0005-query-ast-empty-name-8cae",
+  "git_sha_workspace": "bc9c1062eb18cd128f8c580d567910fbcdcbaf4b",
+  "git_sha_plane_tip_observed": "bc9c1062eb18cd128f8c580d567910fbcdcbaf4b",
+  "tip_base": "bc9c1062eb18cd128f8c580d567910fbcdcbaf4b",
+  "tip_contains_4134e23": true,
+  "tip_contains_bc9c106": true,
+  "branch": "cursor/live-0005-postdeploy-evidence-4d40",
   "phase0_evidence": "docs/project-files/14-world/LIVE-0005-query-ast-empty-name-phase0-evidence.json",
+  "world_id_post_redeploy": "live-0005-redeploy",
+  "session_id_post_redeploy": "live-0005-redeploy",
   "assumptions": {
-    "plane_checkout_lag": "Live private-plane tip_git_sha still 55e5c34 (LIVE-0004 merge). Post-impl live query_ast_node still shows pre-LIVE-0005 shapes (masked_parse blank; miss without not_found). unit_proven on workspace; live_proven_post_redeploy residual after MCP image includes this PR merge.",
+    "plane_checkout_lag": "None. Live private-plane tip_git_sha bc9c106 = PR #235 merge; workspace tip identical. LIVE-0005 shapes observed live (blank refuse + named miss not_found + path-only selector_absent + blank→name→edit).",
     "unlock": "human_unlock_3523_multi_host_soak ABSENT ⇒ multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven unchanged",
-    "scope": "LIVE-0005 only"
+    "scope": "LIVE-0005 live_proven_post_redeploy only — docs stamp; no policy rework"
   },
   "schema": {
     "library_helpers": [
@@ -37,7 +41,7 @@
       "full_repo_pack": "refused",
       "proof_sketch": "Blank check is trim+branch before parse_source_file; miss stamp inserts a constant key set into an existing JSON object; path-only still uses bounded index (CTXPACK-1903) with selector_absent."
     },
-    "falsifier": "Blank name returns ok=true index dump or masked_parse lie; named miss lacks not_found; new MCP tool; multi_host_claimed without unlock; maturity silent mutate"
+    "falsifier": "Blank name returns ok=true index dump or masked_parse lie; named miss lacks not_found; new MCP tool; multi_host_claimed without unlock; maturity silent mutate; opaque -32000 thrash / silent hang"
   },
   "maturity_pin": {
     "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
@@ -61,24 +65,29 @@
   "acceptance": {
     "A1_empty_whitespace": {
       "pass": true,
-      "method": "platform::live_0005_empty_and_whitespace_name_refuse"
+      "method": "live MCP empty + whitespace name on platform.rs",
+      "live_path": "proven_post_redeploy"
     },
     "A2_path_only_selector_absent": {
       "pass": true,
-      "method": "platform::live_0005_path_only_keeps_selector_absent"
+      "method": "live MCP path-only; selector_absent + path_policy=suboptimal_index_dump"
     },
     "A3_zero_match_policy": {
       "pass": true,
       "policy": "ok=true + not_found=true",
-      "method": "platform::live_0005_named_zero_match_not_found"
+      "method": "live MCP name=TotallyAbsentSymbolQqqq999 (name absent from source text)",
+      "note": "Phase0 string does_not_exist_xyzzy now appears in LIVE-0005 unit-test source ⇒ legitimate masked_parse branch (present in raw text, not AST). A3 proven with a name absent from source."
     },
     "A4_recovery": {
       "pass": true,
-      "method": "platform::live_0005_recovery_blank_then_name_then_edit",
-      "live_path": "phase0 name→edit proven; post-impl shape awaits redeploy"
+      "method": "live blank→name=query_ast_node→pack_context edit(hash,node_id)",
+      "live_path": "proven_post_redeploy",
+      "edit_hash": "5b58d0832d2be3bd36b5de9a6496c592309b4fe97a03aacb9a08917a0835494b",
+      "edit_node_id": 16472
     },
     "A5_complexity_O1": {
-      "pass": true
+      "pass": true,
+      "live_claim_bound": "empty_name_ok_false_named_miss_not_found_no_silent_index_dump"
     },
     "A6_mcp_tools_new": {
       "pass": true,
@@ -86,8 +95,8 @@
     },
     "A7_edge": {
       "pass": true,
-      "method": "allowlist::live_0005_keeps_pack_context_off_autonomy_edge",
-      "pack_context_on_autonomy_edge": false
+      "pack_context_on_autonomy_edge": false,
+      "note": "docs-only stamp; allowlist unit from PR #235 unchanged"
     },
     "A8_unlock_honesty": {
       "pass": true,
@@ -96,11 +105,11 @@
     },
     "A9_fleet_live0004_non_regress": {
       "pass": true,
-      "method": "Phase 0 live LIVE-0004 refuse codes + WORLD-3608 unlock-absent posture"
+      "method": "live LIVE-0004 refuse codes + WORLD-3608 unlock-absent posture on tip bc9c106"
     },
     "A10_envelopes_3508_3525": {
       "pass": true,
-      "method": "Phase 0 land/roam/evolve + selector_absent unit"
+      "method": "live land/roam/evolve + selector_absent"
     },
     "A11_maturity": {
       "pass": true,
@@ -108,41 +117,103 @@
     },
     "A12_catalog": {
       "pass": true,
-      "status": "unit_proven"
+      "status": "live_proven_post_redeploy"
     },
     "A13_local_ci": {
       "pass": true,
-      "fmt": true,
-      "clippy_D_warnings": true,
-      "cargo_test_workspace_LOAD0": true,
-      "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
+      "docs_only": true,
+      "note": "docs stamp mirrors LIVE-0004 PR #234; code CI already green on PR #235 merge"
     }
   },
-  "live_post_impl_pre_redeploy": {
-    "land": {
-      "ok": true,
-      "sticky.e4_fs_stitch": "absent_single_host_poc",
-      "plasticity.cal_gate.passed": true,
-      "plasticity.promote_ready": false,
-      "plasticity.mcp_tools_new": 0,
-      "world_commit tip_git_sha": "55e5c3488702fc07e5145788006de330b8cdaf8c"
-    },
-    "LIVE-0004_land_budget_floor": {
+  "live_plane_post_redeploy": {
+    "observed": "LIVE-0005 honesty shapes on private-plane MCP",
+    "honest_status": "live_proven_post_redeploy",
+    "plane_tip": "bc9c1062eb18cd128f8c580d567910fbcdcbaf4b",
+    "workspace_tip": "bc9c1062eb18cd128f8c580d567910fbcdcbaf4b",
+    "plane_vs_workspace_lag": false,
+    "daemon_continent_files": 43,
+    "world_commit_tip_git_sha": "bc9c1062eb18cd128f8c580d567910fbcdcbaf4b"
+  },
+  "phase0_refuse_after": {
+    "empty_name": {
+      "call": {"path": "crates/symbotree-daemon/src/platform.rs", "name": ""},
       "ok": false,
-      "refuse_code": "land_budget_floor"
+      "refuse_code": "query_name_blank",
+      "recovery_hint_action": "retry_with_nonempty_name",
+      "masked_parse_present": false,
+      "shape": "structuredContent ok=false (not MCP -32000)"
     },
-    "query_empty_name_still_old_shape": {
+    "whitespace_name": {
+      "call": {"path": "crates/symbotree-daemon/src/platform.rs", "name": "   "},
+      "ok": false,
+      "refuse_code": "query_name_blank",
+      "recovery_hint_action": "retry_with_nonempty_name",
+      "name_raw_len": 3,
+      "shape": "structuredContent ok=false (not MCP -32000)"
+    },
+    "path_only": {
+      "call": {"path": "crates/symbotree-daemon/src/platform.rs"},
+      "ok": true,
+      "selector_absent": true,
+      "path_policy": "suboptimal_index_dump",
+      "toolstd_ticket": "COGARCH-3525"
+    },
+    "zero_match_named": {
+      "call": {"path": "crates/symbotree-daemon/src/platform.rs", "name": "TotallyAbsentSymbolQqqq999"},
+      "ok": true,
+      "not_found": true,
+      "match_count": 0,
+      "recovery_hint_action": "retry_with_correct_name_or_land_roam",
+      "ticket": "LIVE-0005"
+    },
+    "zero_match_phase0_string_now_masked_parse": {
+      "call": {"path": "crates/symbotree-daemon/src/platform.rs", "name": "does_not_exist_xyzzy"},
       "ok": false,
       "masked_parse": true,
-      "refuse_code_present": false,
-      "note": "expected until plane redeploy"
-    },
-    "query_zero_match_still_old_shape": {
-      "ok": true,
       "match_count": 0,
-      "not_found_present": false,
-      "note": "expected until plane redeploy"
+      "note": "Expected: unit-test source now contains this literal; masked_parse branch is honest for substring-in-source misses — not a LIVE-0005 A3 failure"
     }
+  },
+  "live_recovery": {
+    "blank_to_name_to_edit": {
+      "blank_refuse_code": "query_name_blank",
+      "next_name": "query_ast_node",
+      "match_count": 1,
+      "node_id": 16472,
+      "hash": "5b58d0832d2be3bd36b5de9a6496c592309b4fe97a03aacb9a08917a0835494b",
+      "edit_ok": true,
+      "hash_match_count": 1,
+      "schema_ref": "symbotree-stream-schema-v1"
+    }
+  },
+  "LIVE-0004_non_regress_post_redeploy": {
+    "land_budget_floor": {
+      "ok": false,
+      "refuse_code": "land_budget_floor",
+      "recovery_hint_present": true
+    },
+    "roam_focus_not_file": {
+      "ok": false,
+      "refuse_code": "roam_focus_not_file",
+      "recovery_hint_present": true
+    },
+    "world_id_blank": {
+      "ok": false,
+      "refuse_code": "world_id_blank",
+      "recovery_hint_present": true
+    }
+  },
+  "honesty_envelopes_post_redeploy": {
+    "cal_gate_passed": true,
+    "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "plasticity_enabled": false,
+    "promote_ready": false,
+    "mcp_tools_new": 0,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "maturity_fs_mutated": false,
+    "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "list_promote_status_main_untouched": true,
+    "false_promote_to_main": 0
   },
   "tests": {
     "unit": [
@@ -153,6 +224,10 @@
       "platform::pack_context_tests::live_0005_blank_name_with_hash_uses_hash_selector",
       "allowlist::tests::live_0005_keeps_pack_context_off_autonomy_edge"
     ],
+    "live_mcp": {
+      "phase0_before": "captured pre-LIVE-0005 shapes",
+      "post_change": "live_proven_post_redeploy"
+    },
     "regression_list": [
       "3508-3525 honesty envelopes",
       "WORLD-3608 unlock-absent / single_host_proven",
@@ -162,6 +237,15 @@
     "flakiness_controls": {
       "LOAD": "0 for CI",
       "PLASTICITY": "fail-closed default",
+      "ADAPTIVE_TAU": "unchanged",
+      "DURABLE_WRITE": "unchanged",
+      "PROMOTE_AUTHORIZE": "unchanged",
+      "SYNC_PEER": "unchanged",
+      "SYNC_RPC": "unchanged",
+      "FS_IDENTITY": "unchanged",
+      "WORKSPACE_SESSION": "unchanged",
+      "PLASTIC_CRDT": "unchanged",
+      "MATURITY_RETRAIN": "unchanged",
       "HUMAN_UNLOCK_3523": "absent",
       "maturity_restore": "autouse fixtures; pin sha256 5e29a6ec…"
     }
@@ -176,15 +260,21 @@
       "id": "named_miss",
       "trigger": "not_found=true OR match_count=0 on named lookup",
       "action": "retry_with_correct_name_or_land_roam; never edit on miss"
+    },
+    {
+      "id": "masked_parse_substring",
+      "trigger": "masked_parse=true (name present in raw source text, absent from AST)",
+      "action": "narrow_with_hash_or_node_id after staging/re-parse; do not treat as locate success"
     }
   ],
   "stress_test": [
+    "Redeploy lag false-positive: claiming live_proven while plane tip still shows masked_parse blank / miss without not_found — this run plane tip == workspace tip bc9c106, so falsifier did not fire",
+    "Agents ignoring not_found and treating ok=true as locate success still thrash into edit on miss",
+    "Blank refuse without recovery_hint would regress machine recovery even if refuse_code present",
     "ok=false on zero-match would break search-miss clients that treat ok as transport success",
-    "one-line reason without refuse_code insufficient for machine recovery",
-    "agents ignoring selector_absent still thrash on index dumps — out of LIVE-0005 scope"
+    "Phase0 miss probe string does_not_exist_xyzzy now collides with unit-test source — use a source-absent name for A3 live proof"
   ],
   "residuals": [
-    "LIVE-0005 live_proven_post_redeploy after private-plane MCP image includes this merge",
     "LIVE-0007..0010",
     "L5 forbidden",
     "multi-host remains unlock-gated"
@@ -193,9 +283,15 @@
     "no multi-host invent",
     "no WorldCommit/fleet redesign",
     "no LIVE-0004 refuse redesign",
+    "no LIVE-0005 policy rework",
     "no new MCP tool / pack_context mode",
     "no edge widen",
     "no L5 / promote_ready",
     "no maturity retrain"
-  ]
+  ],
+  "end_state_falsifiers": {
+    "achieved_iff": "Empty/whitespace → ok=false + refuse_code=query_name_blank + recovery_hint; path-only selector_absent; named miss (source-absent) → ok=true + not_found + match_count=0; blank→name→edit succeeds; mcp_tools_new=0; maturity 5e29a6ec… unchanged; unlock absent ⇒ multi_host_claimed=false ∧ e4_fs_stitch=absent_single_host_poc; plane tip includes PR #235 merge",
+    "not_achieved_if": "Plane lag still shows masked_parse blank / miss without not_found; opaque -32000 thrash; silent hang; new MCP tool; multi_host claimed without unlock; maturity silent mutate"
+  },
+  "pr_postdeploy_docs": null
 }
