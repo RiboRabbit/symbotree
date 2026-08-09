@@ -2,15 +2,18 @@
   "ticket": "WORLD-3607",
   "epic": "WORLD-3600",
   "phase": 46,
-  "status": "unlock_absent_honesty_shipped",
+  "status": "unlock_absent_honesty_shipped_live_proven_post_redeploy",
   "absorbs": "COGARCH-3523",
   "claim": "Unlock-gated multi-host WorldCommit soak: when human_unlock_3523_multi_host_soak is ABSENT, refuse multi-host claim with honesty (multi_host_claimed=false; e4_fs_stitch remains absent_single_host_poc); when PRESENT (test/env grant), same-tenant two-host proves sync_bit_identical or documented LWW under stated transport with peer-absent/cross-tenant refuse and maturity_fs_mutated=0. Live private-plane unlock absent → single-host proven handoff to WORLD-3608. No new MCP tool; W4/W5/W6 non-regress; maturity pin untouched.",
-  "measured_at": "2026-08-09T11:52:00Z",
-  "git_sha_workspace": "dc4ee5565e1960311bfc97d7a61719d3d25ff052",
-  "git_sha_plane_tip_observed": "3d93ea91a1bb031fb24b5e9f03ad8e370e07d920",
-  "branch": "cursor/world-3607-multi-host-soak-4c9f",
+  "measured_at": "2026-08-09T12:23:47Z",
+  "pr": "https://github.com/RiboRabbit/symbotree/pull/229",
+  "git_sha_workspace": "b23fa35ecc26998848fa6b4c7ec178777b583ed0",
+  "git_sha_plane_tip_observed": "b23fa35ecc26998848fa6b4c7ec178777b583ed0",
+  "branch": "cursor/world-3607-postdeploy-evidence-4c9f",
   "world_id_phase0": "world-3607-phase0",
   "session_id_phase0": "world-3607-phase0",
+  "world_id_post_redeploy": "world-3607-redeploy",
+  "session_id_post_redeploy": "world-3607-redeploy",
   "schema": {
     "id": "symbotree-world-commit-v1",
     "unchanged_from": "WORLD-3601/3602 freeze",
@@ -273,6 +276,80 @@
       "lease_refuse empty_lease_set"
     ]
   },
+  "post_redeploy_live": {
+    "measured_at": "2026-08-09T12:23:47Z",
+    "plane": "symbotree-private-plane",
+    "pr_merged": "https://github.com/RiboRabbit/symbotree/pull/229",
+    "tip_git_sha": "b23fa35ecc26998848fa6b4c7ec178777b583ed0",
+    "tip_note": "Merge pull request #229 (WORLD-3607)",
+    "daemon_continent_file_count": 39,
+    "notes": "Post-MCP-redeploy reconfirm: multi_host_soak.rs roam-hit; resolve_unlock query ok; empty-lease apply → lease_refuse/empty_lease_set; Cal on H'; sticky e4_fs_stitch=absent_single_host_poc; unlock still absent; maturity sha256 5e29a6ec… unchanged; mcp_tools_new=0. Multi-host still not claimed.",
+    "envelope_reconfirm_3508_3525": {
+      "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "cal_gate_passed": true,
+      "sticky_e4_fs_stitch": "absent_single_host_poc",
+      "sticky_cross_tenant_leakage": 0,
+      "plasticity_enabled": false,
+      "sync_mode": "inactive",
+      "sync_transport": "none",
+      "sync_bit_identical": false,
+      "stitch_ticket": "COGARCH-3520",
+      "maturity_fs_mutated": false,
+      "mcp_tools_new": 0,
+      "fs_identity": "session",
+      "pass": true
+    },
+    "path": [
+      {
+        "step": 1,
+        "mode": "land",
+        "H(S)": "f136f8602f99bac4efe837a46ccdafafe7bcfb9b53939ab767832581d7566087",
+        "world_commit_written": true,
+        "tip_git_sha": "b23fa35ecc26998848fa6b4c7ec178777b583ed0",
+        "e4_fs_stitch": "absent_single_host_poc"
+      },
+      {
+        "step": 2,
+        "mode": "roam",
+        "focus": ["crates/symbotree-daemon/src/multi_host_soak.rs"],
+        "H(S)": "21c5e0718bdc3df7879dd5ae66c971f8379c2aec0fe8ea3a8a455cae268d8147",
+        "roam_hit": true
+      },
+      {
+        "step": 3,
+        "tool": "query_ast_node",
+        "name": "resolve_unlock",
+        "path": "crates/symbotree-daemon/src/multi_host_soak.rs",
+        "match_count": 1,
+        "node_id": 1159,
+        "ok": true
+      },
+      {
+        "step": 4,
+        "mode": "evolve",
+        "H(S)": "21c5e0718bdc3df7879dd5ae66c971f8379c2aec0fe8ea3a8a455cae268d8147",
+        "never_reland": true,
+        "patch_over_B": 0.0
+      },
+      {
+        "step": 5,
+        "tool": "execute_ast_surgery",
+        "apply": true,
+        "mode": "lease_refuse",
+        "refuse_reason": "empty_lease_set",
+        "lease_violation_refuse": true,
+        "cross_tenant_leakage": 0
+      }
+    ],
+    "unlock_check": {
+      "artifact_present": false,
+      "env_granted": false,
+      "status": "absent",
+      "multi_host_claimed": false
+    },
+    "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "pass": true
+  },
   "handoff": {
     "next_ticket": "WORLD-3608",
     "note": "3607 unlock absent → fleet KPI may mark single-host proven; multi-host remains optional until unlock+two-host evidence",
@@ -287,7 +364,7 @@
     "two_host_sync_thrash": "Under high-frequency plastic updates, shared_fs LWW thrash can exceed single-host sticky cost; prefer fewer writers + leases.",
     "lww_hides_divergence": "Documented LWW sets sync_bit_identical=false but still advances e4 when transport is real two-host — operators must read sync_mode=lww, not only e4.",
     "shared_fs_fs_identity_lie": "shared_fs can look bit-identical while FS_IDENTITY=plane_split without RPC; soak requires stated transport + unlock; never upgrade e4 from local PathResolver alone.",
-    "unlock_absent_implemented_false_claim": "Catalog must not say implemented multi-host without unlock+two-host; this ticket uses unlock_absent_honesty_shipped.",
+    "unlock_absent_implemented_false_claim": "Catalog must not say implemented multi-host without unlock+two-host; this ticket uses unlock_absent_honesty_shipped_live_proven_post_redeploy.",
     "simpler_wins": "Single-host WorldCommit + 3605 leases already suffice for same-host multi-agent; multi-host soak earns keep only with real second host."
   },
   "non_goals_honored": [
