@@ -336,7 +336,10 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 markers into the AST prior to local compilation. Markers add \
                 zero structural logic and provide static attach anchors. \
                 LIVE-0011: non-JIT language → ok=false refuse_code=usdt_language_unsupported \
-                + recovery_hint (structured skip; not opaque -32000)."
+                + recovery_hint (structured skip; not opaque -32000). \
+                LIVE-0008: prefer allowlisted `.symbotree/fixtures/gc_heavy_app.js`; \
+                missing JIT under allowlist → ok=false refuse_code=usdt_source_not_found \
+                (not session-cache-miss -32000)."
                 .into(),
             input_schema: json!({
                 "type": "object",
@@ -344,7 +347,9 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "path": {
                         "type": "string",
                         "description": "JIT source file (Java / JavaScript). \
-                            LIVE-0011: rust/c/cpp → ok=false refuse_code=usdt_language_unsupported."
+                            LIVE-0011: rust/c/cpp → ok=false refuse_code=usdt_language_unsupported. \
+                            LIVE-0008: allowlisted fixture `.symbotree/fixtures/gc_heavy_app.js`; \
+                            missing path → usdt_source_not_found."
                     },
                     "write": {
                         "type": "boolean",
@@ -365,7 +370,9 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 bpftime probes to static USDT markers rather than physical \
                 memory addresses so GC/JIT address shifts cannot break linkage. \
                 LIVE-0011: non-JIT language → ok=false refuse_code=usdt_language_unsupported \
-                + recovery_hint (structured skip; not opaque -32000)."
+                + recovery_hint (structured skip; not opaque -32000). \
+                LIVE-0008: prefer allowlisted `.symbotree/fixtures/gc_heavy_app.js`; \
+                missing JIT → ok=false refuse_code=usdt_source_not_found."
                 .into(),
             input_schema: json!({
                 "type": "object",
@@ -373,7 +380,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "path": {
                         "type": "string",
                         "description": "JIT source file (Java / JavaScript). \
-                            LIVE-0011: rust/c/cpp → ok=false refuse_code=usdt_language_unsupported."
+                            LIVE-0011: rust/c/cpp → ok=false refuse_code=usdt_language_unsupported. \
+                            LIVE-0008: allowlisted fixture `.symbotree/fixtures/gc_heavy_app.js`."
                     },
                     "binary": {
                         "type": "string",

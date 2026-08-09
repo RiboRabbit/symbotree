@@ -762,4 +762,38 @@ mod tests {
             "usdt schema must advertise LIVE-0011"
         );
     }
+
+    /// LIVE-0008: USDT schema documents allowlisted JIT fixture + miss refuse;
+    /// no new tool / no pack_context mode; edge pack_context stays off.
+    #[test]
+    fn live_0008_usdt_schema_documents_allowlisted_jit_fixture() {
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        let tools = crate::mcp::mcp_tools();
+        let inject = tools
+            .iter()
+            .find(|t| t.name == "inject_usdt_markers")
+            .expect("inject_usdt_markers");
+        assert!(
+            inject.description.contains("LIVE-0008")
+                && inject.description.contains("gc_heavy_app.js")
+                && inject.description.contains("usdt_source_not_found"),
+            "inject_usdt_markers must advertise LIVE-0008 fixture + miss refuse: {}",
+            inject.description
+        );
+        let attach = tools
+            .iter()
+            .find(|t| t.name == "attach_usdt_probes")
+            .expect("attach_usdt_probes");
+        assert!(
+            attach.description.contains("LIVE-0008")
+                && attach.description.contains("gc_heavy_app.js"),
+            "attach_usdt_probes must advertise LIVE-0008 fixture: {}",
+            attach.description
+        );
+        assert_eq!(
+            tools.iter().filter(|t| t.name == "pack_context").count(),
+            1,
+            "no new pack_context tool"
+        );
+    }
 }

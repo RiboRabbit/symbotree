@@ -67,9 +67,10 @@ use symbotree_stream::{
 use thiserror::Error;
 
 use crate::structured_refuse::{
-    language_unsupported_codegen_refuse, parse_unsupported_codegen_language_kind,
-    probe_binary_not_found_refuse, surgery_target_not_found_refuse,
-    usdt_language_unsupported_refuse,
+    is_source_path_miss, language_unsupported_codegen_refuse,
+    parse_unsupported_codegen_language_kind, probe_binary_not_found_refuse,
+    surgery_target_not_found_refuse, usdt_language_unsupported_refuse,
+    usdt_source_not_found_refuse, LIVE_0008_USDT_JIT_FIXTURE,
 };
 
 #[derive(Debug, Error)]
@@ -2682,7 +2683,21 @@ pub fn inject_usdt_markers(req: InjectUsdtMarkersRequest) -> Result<Value, Platf
             language.as_str(),
         ));
     }
-    let source = read_source_text(&req.path)?;
+    let source = match read_source_text(&req.path) {
+        Ok(s) => s,
+        Err(err) => {
+            let msg = err.to_string();
+            // LIVE-0008: missing allowlisted JIT → structured refuse (not -32000).
+            if is_source_path_miss(&msg) {
+                return Ok(usdt_source_not_found_refuse(
+                    "inject_usdt_markers",
+                    &req.path,
+                    &msg,
+                ));
+            }
+            return Err(err);
+        }
+    };
     let mut cache = open_cache(req.cache.as_deref())?;
     let report = inject_usdt_nops_for_jit_source(&mut cache, &req.path, &source, language)
         .map_err(|err| PlatformError::msg(err.to_string()))?;
@@ -2720,7 +2735,21 @@ pub fn attach_usdt_probes(
             language.as_str(),
         ));
     }
-    let source = read_source_text(&req.path)?;
+    let source = match read_source_text(&req.path) {
+        Ok(s) => s,
+        Err(err) => {
+            let msg = err.to_string();
+            // LIVE-0008: missing allowlisted JIT → structured refuse (not -32000).
+            if is_source_path_miss(&msg) {
+                return Ok(usdt_source_not_found_refuse(
+                    "attach_usdt_probes",
+                    &req.path,
+                    &msg,
+                ));
+            }
+            return Err(err);
+        }
+    };
     let mut cache = open_cache(req.cache.as_deref())?;
 
     let (markers, modified_source, zero_logic) = if req.inject {
@@ -6254,6 +6283,10 @@ mod pack_context_tests {
         assert_eq!(attach["refuse_code"], "usdt_language_unsupported");
         assert_eq!(attach["language"], "rust");
         assert_eq!(attach["ticket"], "LIVE-0011");
+        assert_eq!(
+            attach["recovery_hint"]["next_call"]["path"],
+            LIVE_0008_USDT_JIT_FIXTURE
+        );
 
         let inject = inject_usdt_markers(InjectUsdtMarkersRequest {
             path: ".symbotree/fixtures/raw_sql.c".into(),
@@ -6265,6 +6298,100 @@ mod pack_context_tests {
         assert_eq!(inject["refuse_code"], "usdt_language_unsupported");
         assert_eq!(inject["language"], "cpp");
         assert_eq!(inject["ticket"], "LIVE-0011");
+    }
+
+    /// LIVE-0008: allowlisted JIT fixture inject+attach happy path.
+    #[test]
+    fn live_0008_usdt_allowlisted_jit_fixture_inject_and_attach() {
+        let root = workspace_root();
+        let fixture = root
+            .join(LIVE_0008_USDT_JIT_FIXTURE)
+            .to_string_lossy()
+            .into_owned();
+        assert!(
+            std::path::Path::new(&fixture).is_file(),
+            "missing LIVE-0008 fixture at {fixture}"
+        );
+
+        let inject = inject_usdt_markers(InjectUsdtMarkersRequest {
+            path: fixture.clone(),
+            cache: None,
+            write: false,
+        })
+        .expect("inject Ok");
+        assert_eq!(inject["ok"], true, "{inject}");
+        assert_eq!(inject["tool"], "inject_usdt_markers");
+        assert_eq!(inject["language"], "javascript");
+        assert_eq!(inject["wrote"], false);
+        assert!(
+            inject["marker_count"].as_u64().unwrap_or(0) >= 1,
+            "marker_count={inject}"
+        );
+        assert_eq!(inject["zero_logic_change"], true);
+        assert_eq!(inject["reparsed_ok"], true);
+
+        let attach = attach_usdt_probes(
+            &ProbeManager::default(),
+            AttachUsdtProbesRequest {
+                path: fixture,
+                binary: None,
+                pid: None,
+                cache: None,
+                inject: true,
+            },
+        )
+        .expect("attach Ok");
+        assert_eq!(attach["ok"], true, "{attach}");
+        assert_eq!(attach["tool"], "attach_usdt_probes");
+        assert_eq!(attach["attach_mode"], "usdt_marker");
+        assert!(
+            attach["attachment_count"].as_u64().unwrap_or(0) >= 1,
+            "attachment_count={attach}"
+        );
+        assert!(
+            attach["markers"]
+                .as_array()
+                .map(|a| !a.is_empty())
+                .unwrap_or(false),
+            "markers={attach}"
+        );
+    }
+
+    /// LIVE-0008: missing allowlisted JIT → structured refuse, not PlatformError.
+    #[test]
+    fn live_0008_usdt_missing_allowlisted_jit_structured_refuse() {
+        let missing = workspace_root()
+            .join(".symbotree/fixtures/no_such_live_0008_jit.js")
+            .to_string_lossy()
+            .into_owned();
+        let inject = inject_usdt_markers(InjectUsdtMarkersRequest {
+            path: missing.clone(),
+            cache: None,
+            write: false,
+        })
+        .expect("miss → Ok(refuse)");
+        assert_eq!(inject["ok"], false, "{inject}");
+        assert_eq!(inject["refuse_code"], "usdt_source_not_found");
+        assert_eq!(inject["ticket"], "LIVE-0008");
+        assert_eq!(
+            inject["recovery_hint"]["next_call"]["path"],
+            LIVE_0008_USDT_JIT_FIXTURE
+        );
+
+        let attach = attach_usdt_probes(
+            &ProbeManager::default(),
+            AttachUsdtProbesRequest {
+                path: missing,
+                binary: None,
+                pid: None,
+                cache: None,
+                inject: true,
+            },
+        )
+        .expect("miss → Ok(refuse)");
+        assert_eq!(attach["ok"], false, "{attach}");
+        assert_eq!(attach["refuse_code"], "usdt_source_not_found");
+        assert_eq!(attach["ticket"], "LIVE-0008");
     }
 
     /// LIVE-0011 integration: dispatch_tool returns structuredContent shape
