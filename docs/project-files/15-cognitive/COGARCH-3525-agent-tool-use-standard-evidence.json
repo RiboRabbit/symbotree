@@ -518,8 +518,62 @@
     "no plasticity pins as CI defaults"
   ],
   "before_after_shipped": {
-    "status": "pending_implementation",
-    "note": "Filled after code ship + local CI + live re-proof"
+    "status": "implemented_ci_green_awaiting_plane_redeploy_for_selector_absent",
+    "local_ci": {
+      "fmt": "ok",
+      "clippy_D_warnings": "ok",
+      "cargo_test_workspace_LOAD0": "ok",
+      "ruff_orchestrator": "ok",
+      "pytest_not_integration": "569 passed, 18 deselected",
+      "agent_tool_paths_tests": "5 passed",
+      "maturity_sha256_after_ci": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
+    },
+    "harness_J": {
+      "alpha": 1.0,
+      "beta": 50.0,
+      "gamma": 200.0,
+      "jobs": {
+        "locate_edit_known_symbol": {"J_naive": 1900.0, "J_opt": 220.0, "reduction": 0.8842},
+        "explore_unknown_crate": {"J_naive": 2694.0, "J_opt": 1623.0, "reduction": 0.3976},
+        "heal_sast_known_file": {"J_naive": 1294.0, "J_opt": 140.0, "reduction": 0.8918},
+        "world_navigate": {"J_naive": 2770.0, "J_opt": 2270.0, "reduction": 0.1805},
+        "closed_loop_status": {"J_naive": 1334.0, "J_opt": 180.0, "reduction": 0.8651}
+      },
+      "mean_j_reduction": 0.6438,
+      "target_min_mean_reduction": 0.20,
+      "pass": true
+    },
+    "live_post_ci_reproof": {
+      "measured_at": "2026-08-09T07:45:00Z",
+      "land": {
+        "cal_gate_passed": true,
+        "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+        "mcp_tools_new": 0,
+        "sync_applied": false,
+        "crdt_applied": false,
+        "durable_written": false,
+        "promote_ready": false,
+        "tint_applied": false,
+        "sticky_e4_fs_stitch": "absent_single_host_poc",
+        "pass": true
+      },
+      "name_locate": {
+        "name": "from_names",
+        "match_count": 1,
+        "node_id": 599,
+        "pass": true
+      },
+      "bare_query_selector_absent": {
+        "observed_on_deployed_plane": false,
+        "note": "Deployed private-plane still pre-3525 binary; unit proves selector_absent; live field appears after ops redeploy (same honesty pattern as COGARCH-3524 pre-redeploy)",
+        "pass_unit": true,
+        "pass_live": "pending_redeploy"
+      }
+    }
+  },
+  "pr": {
+    "url": "https://github.com/RiboRabbit/symbotree/pull/217",
+    "branch": "cursor/toolstd-agent-tool-use-standard-92ac"
   },
   "qa": {
     "acceptance": [

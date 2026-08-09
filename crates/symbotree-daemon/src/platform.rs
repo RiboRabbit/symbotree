@@ -4757,12 +4757,10 @@ mod pack_context_tests {
         assert_eq!(index["selector_absent"], true);
         assert_eq!(index["path_policy"], "suboptimal_index_dump");
         assert_eq!(index["toolstd_ticket"], "COGARCH-3525");
-        assert!(
-            index["recommended_path"]
-                .as_str()
-                .unwrap()
-                .contains("pack_context(mode=edit")
-        );
+        assert!(index["recommended_path"]
+            .as_str()
+            .unwrap()
+            .contains("pack_context(mode=edit"));
         // Passing through the real dispatch point leaves it unclamped.
         let dispatched = dispatch_tool(
             "query_ast_node",
@@ -5071,6 +5069,7 @@ mod pack_context_tests {
             named.get("selector_absent").is_none(),
             "named lookup must not claim selector_absent: {named}"
         );
+    }
 
     #[test]
     fn response_budget_clamp_marks_oversized_replies_and_passes_small_ones_through() {
