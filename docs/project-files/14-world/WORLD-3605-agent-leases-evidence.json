@@ -2,11 +2,11 @@
   "ticket": "WORLD-3605",
   "epic": "WORLD-3600",
   "phase": 46,
-  "status": "implemented",
+  "status": "implemented_ci_green_live_proven_post_redeploy",
   "claim": "Same-host agent leases (D5): write admission lease-scoped on continent/hub/file; out-of-lease refuse 100%; overlap refuse default (horizon CRDT 3512 explicit alternate, never maturity); cross-tenant leakage=0; upgrade 3604 stub to real leases; W4 non-regress; no new MCP tool/mode; maturity pin untouched",
-  "measured_at": "2026-08-09T10:46:19Z",
-  "git_sha_workspace": "0cb218743303739c83ed776c21536ca2f7433b6e",
-  "branch": "cursor/world-3605-agent-leases-280c",
+  "measured_at": "2026-08-09T11:10:23Z",
+  "git_sha_workspace": "c5696bf94a951a08905e58cf0efb4c0e1635351c",
+  "branch": "cursor/world-3605-postdeploy-evidence-280c",
   "pr": "https://github.com/RiboRabbit/symbotree/pull/225",
   "world_id_phase0": "world-3605-baseline",
   "session_id_phase0": "world-3605-baseline",
@@ -236,6 +236,74 @@
       "false_promote_to_main": 0,
       "lease_stub": "agent-single:write:sandbox"
     },
-    "note": "Plane tip still at 3604 merge SHA until MCP redeploy picks up this branch; envelopes honest under default pins"
+    "note": "Plane tip still at 3604 merge SHA until MCP redeploy picks up this branch; envelopes honest under default pins",
+    "superseded_by": "post_redeploy_live"
+  },
+  "merged_pr": "https://github.com/RiboRabbit/symbotree/pull/225",
+  "merge_sha": "c5696bf94a951a08905e58cf0efb4c0e1635351c",
+  "post_redeploy_live": {
+    "plane": "symbotree-private-plane",
+    "world_id": "world-3605-postdeploy",
+    "session_id": "world-3605-postdeploy",
+    "tip_git_sha": "c5696bf94a951a08905e58cf0efb4c0e1635351c",
+    "daemon_file_count_observed": 33,
+    "agent_leases_roam_hit": true,
+    "agent_leases_symbols": [
+      "LeaseRefuseReason",
+      "AdmitDecision",
+      "LeaseIndex",
+      "admit_write_fast"
+    ],
+    "land_roam_evolve": {
+      "land_ok": true,
+      "LAND_tokens": 1104,
+      "clamped": false,
+      "context_loss": false,
+      "cal_gate_passed": true,
+      "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "mcp_tools_new": 0,
+      "maturity_fs_mutated": false,
+      "sticky_cross_tenant_leakage": 0,
+      "roam_focus": "crates/symbotree-daemon/src/agent_leases.rs",
+      "roam_H(S)": "19a2c7fe14e5029b8da4f2d7a6df6489a39f90d0d9425406c205bd61ec5b1237",
+      "evolve_never_reland": true,
+      "evolve_patch_over_B": 0.0,
+      "world_commit_written": true
+    },
+    "promote_status": {
+      "status_present": false,
+      "main_untouched": true,
+      "false_promote_to_main": 0,
+      "note": "absent envelope honest after fresh plane"
+    },
+    "live_lease_refuse_matrix": {
+      "execute_ast_surgery_apply_no_lease": {
+        "ok": false,
+        "mode": "lease_refuse",
+        "ticket": "WORLD-3605",
+        "refuse_reason": "empty_lease_set",
+        "lease_violation_refuse": true,
+        "lease_violation_refuse_rate": 1.0,
+        "cross_tenant_leakage": 0,
+        "persisted": false,
+        "applied": 0
+      },
+      "run_closed_loop_apply_no_lease": {
+        "ok": false,
+        "mode": "lease_refuse",
+        "ticket": "WORLD-3605",
+        "refuse_reason": "empty_lease_set",
+        "lease_violation_refuse": true,
+        "lease_violation_refuse_rate": 1.0,
+        "cross_tenant_leakage": 0
+      }
+    },
+    "mcp_schema": {
+      "execute_ast_surgery_has_world_id_agent_id": true,
+      "mcp_tools_new": 0,
+      "tool_count": 17
+    },
+    "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "pass": true
   }
 }
