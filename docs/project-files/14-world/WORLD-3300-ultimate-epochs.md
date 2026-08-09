@@ -47,5 +47,6 @@ durable world↔repo sync + multi-agent leased coordination. Child tickets
 WORLD-3601..3608 are the E3+E4+E6 **completion** path (not a new pack tool).
 **WORLD-3601 ADR Accepted** (2026-08-09) — freezes WorldCommit / sync / leases /
 W1–W8. **WORLD-3602 Implemented** (durable WorldCommit); next implementable is
-WORLD-3603 (Repo→World sync). COGARCH-3523 multi-host soak maps to
+WORLD-3603 (Repo→World sync) Implemented. Next: WORLD-3604 (World→Repo).
+COGARCH-3523 multi-host soak maps to
 WORLD-3607 under unlock. L5 remains forbidden.

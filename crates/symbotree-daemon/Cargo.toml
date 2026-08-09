@@ -24,6 +24,11 @@ path = "src/bin/delivery_channels.rs"
 name = "symbotree-real-repo-baseline"
 path = "src/bin/real_repo_baseline.rs"
 
+# WORLD-3603 Repo→World tip sync (library/CI/agent entrypoint; not an MCP tool).
+[[bin]]
+name = "symbotree-sync-world-to-tip"
+path = "src/bin/sync_world_to_tip.rs"
+
 [dependencies]
 anyhow = { workspace = true }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "macros"] }

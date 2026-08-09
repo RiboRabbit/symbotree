@@ -5953,15 +5953,21 @@ phases:
         title: Repo → World sync (git Δ → evolve ratchet)
         epic: WORLD-3600
         priority: 182
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
+            docs/project-files/14-world/WORLD-3603-repo-world-sync-evidence.json,
+            docs/project-files/14-world/WORLD-3603-repo-world-sync-notes.md,
             crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/world_commit.rs,
+            crates/symbotree-daemon/src/bin/sync_world_to_tip.rs,
+            scripts/sync_world_to_tip.sh,
           ]
         notes: >
-          On new git_sha, CACHE Δ → evolve → WorldCommit. Target p95 lag ≤ 1 evolve;
-          patch/B ≤ 0.05; context_loss=0.
+          D3 tip sync via sync_world_to_tip (library+bin, no new MCP tool).
+          Tip-match no-op; tip-advance ≤1 evolve; empty Δ idempotent; huge Δ
+          clamp≠success; corrupt/missing→cold land. Maturity pin untouched
+          (sha256 5e29a6ec…). mcp_tools_new=0. Next: WORLD-3604.
         depends_on: [WORLD-3602]
 
       - id: WORLD-3604

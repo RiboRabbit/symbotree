@@ -50,4 +50,4 @@ Load on `land` when registry miss, no sticky focus, and tip matches.
 
 ## Next
 
-**WORLD-3603** — Repo → World sync (git Δ → evolve → WorldCommit).
+**WORLD-3604** — World → Repo lease-scoped surgery/PR.
