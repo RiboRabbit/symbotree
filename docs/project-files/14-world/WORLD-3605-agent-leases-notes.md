@@ -69,3 +69,11 @@ claim, WorldCommit schema fork, full re-land as sync.
 ## Next
 
 **WORLD-3606** — Coordinated task split orchestrator (K-agent eval).
+
+## Post-redeploy live (2026-08-09)
+
+Private-plane tip `c5696bf…` (merge of PR #225). `agent_leases.rs` roam-hit;
+`execute_ast_surgery` / `run_closed_loop` apply with `world_id`+`agent_id` and
+empty leases → `mode=lease_refuse`, `refuse_reason=empty_lease_set`,
+`lease_violation_refuse=true`, `cross_tenant_leakage=0`. Maturity sha256
+`5e29a6ec…` unchanged; `mcp_tools_new=0`.
