@@ -1,7 +1,8 @@
 # WORLD-3608 — Fleet KPI gate + PoA slice (notes)
 
-**Status:** `single_host_proven_gate_pass_live_phase0`  
+**Status:** `single_host_proven_gate_pass_live_proven_post_redeploy`  
 **Deps:** WORLD-3601..3607 (3607 unlock absent → single-host posture)  
+**Merged:** PR #231 → tip `e5227ff…`; live private-plane reconfirm 2026-08-09  
 **Non-goals:** no 3602–3607 rewrite; no multi-host invent; no new MCP tool; no L5; no maturity retrain; no fixture-only `gate_pass`.
 
 ## What shipped
@@ -10,6 +11,13 @@
 - Bin: `symbotree-fleet-kpi-gate` (`ci-gate` / `evaluate` / `unlock-status`)
 - Python mirror: `python/symbotree_orchestrator/symbotree_orchestrator/fleet_kpi_gate.py`
 - Tests: unit + `tests/world_3608_fleet_kpi_gate.rs` + Python
+
+## Post-redeploy live (tip `e5227ff`)
+
+- roam-hit `fleet_kpi_gate.rs`; `evaluate_fleet_gate` query ok
+- empty_lease_set lease_refuse; Cal on \(H'\); sticky `absent_single_host_poc`
+- unlock absent; `multi_host_claimed=false`; maturity `5e29a6ec…` unchanged
+- daemon continent files=42 (was 39 pre-3608)
 
 ## Honesty law (normative)
 

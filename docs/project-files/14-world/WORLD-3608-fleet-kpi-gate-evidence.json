@@ -2,14 +2,17 @@
   "ticket": "WORLD-3608",
   "epic": "WORLD-3600",
   "phase": 46,
-  "status": "single_host_proven_gate_pass_live_phase0",
-  "claim": "Aggregate W1–W8 fleet KPI gate under honest single-host proven posture when human_unlock_3523_multi_host_soak is ABSENT. Fixture-only measurement cannot set gate_pass (WORLD-3405). Multi-host / full E4 soak deferred (not in gate). promote_ready remains false for L5. No new MCP tool; maturity pin untouched.",
-  "measured_at": "2026-08-09T12:38:04Z",
-  "git_sha_workspace": "9057b6d4189ec6c917fb327150f27ff5b68a9604",
-  "git_sha_plane_tip_observed": "b23fa35ecc26998848fa6b4c7ec178777b583ed0",
-  "branch": "cursor/world-3608-fleet-kpi-gate-d9ed",
+  "status": "single_host_proven_gate_pass_live_proven_post_redeploy",
+  "claim": "Aggregate W1–W8 fleet KPI gate under honest single-host proven posture when human_unlock_3523_multi_host_soak is ABSENT. Fixture-only measurement cannot set gate_pass (WORLD-3405). Multi-host / full E4 soak deferred (not in gate). promote_ready remains false for L5. No new MCP tool; maturity pin untouched. Live private-plane post-redeploy reconfirm on tip e5227ff (PR #231 merge).",
+  "measured_at": "2026-08-09T13:03:13Z",
+  "pr": "https://github.com/RiboRabbit/symbotree/pull/231",
+  "git_sha_workspace": "e5227fff63f117e537afa758071cad871f24239c",
+  "git_sha_plane_tip_observed": "e5227fff63f117e537afa758071cad871f24239c",
+  "branch": "cursor/world-3608-postdeploy-evidence-d9ed",
   "world_id_phase0": "world-3608-fleet-kpi",
   "session_id_phase0": "world-3608-fleet-kpi",
+  "world_id_post_redeploy": "world-3608-redeploy",
+  "session_id_post_redeploy": "world-3608-redeploy",
   "schema": {
     "id": "symbotree-world-commit-v1",
     "unchanged_from": "WORLD-3601/3602 freeze",
@@ -285,7 +288,7 @@
     },
     "A11_catalog": {
       "target": "honest 3608 status; epic close only if gate warrants",
-      "observed": "single_host_proven_gate_pass_live_phase0; Phase 46 close criteria noted with residual multi-host unlock",
+      "observed": "single_host_proven_gate_pass_live_proven_post_redeploy; Phase 46 close criteria noted with residual multi-host unlock",
       "pass": true
     },
     "A12_maturity": {
@@ -346,15 +349,87 @@
   "post_change_live": {
     "measured_at": "2026-08-09T12:49:48Z",
     "plane": "symbotree-private-plane",
-    "notes": "Post-change live reconfirm on current private-plane tip (still b23fa35 / pre-3608 MCP redeploy). Envelopes 3508–3525 remain green: Cal on H'; sticky e4_fs_stitch=absent_single_host_poc; plasticity fail-closed; mcp_tools_new=0; WorldCommit write; empty_lease_set lease_refuse; unlock absent. Local bin ci-gate + synthetic single_host_proven green. New fleet_kpi_gate.rs awaits plane redeploy for roam-hit (daemon continent still 39 files on plane).",
+    "notes": "Pre-merge post-change live on then-plane tip b23fa35 (pre-3608 MCP redeploy). Envelopes green; new fleet_kpi_gate.rs awaited plane redeploy for roam-hit.",
+    "pass": true
+  },
+  "post_redeploy_live": {
+    "measured_at": "2026-08-09T13:03:13Z",
+    "plane": "symbotree-private-plane",
+    "pr_merged": "https://github.com/RiboRabbit/symbotree/pull/231",
+    "tip_git_sha": "e5227fff63f117e537afa758071cad871f24239c",
+    "tip_note": "Merge pull request #231 (WORLD-3608)",
+    "daemon_continent_file_count": 42,
+    "notes": "Post-MCP-redeploy reconfirm: fleet_kpi_gate.rs roam-hit; evaluate_fleet_gate query ok (node_id 1914); empty-lease apply → lease_refuse/empty_lease_set; Cal on H'; sticky e4_fs_stitch=absent_single_host_poc; unlock still absent; never_reland evolve; WorldCommit write tip=e5227ff; maturity sha256 5e29a6ec… unchanged; mcp_tools_new=0; promote false_promote_to_main=0. Multi-host still not claimed. Local bin ci-gate: fixture_only refuse + synthetic single_host_proven.",
     "envelope_reconfirm_3508_3525": {
       "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
       "cal_gate_passed": true,
       "sticky_e4_fs_stitch": "absent_single_host_poc",
+      "sticky_cross_tenant_leakage": 0,
       "plasticity_enabled": false,
+      "sync_mode": "inactive",
+      "sync_transport": "none",
+      "sync_bit_identical": false,
+      "stitch_ticket": "COGARCH-3520",
       "maturity_fs_mutated": false,
       "mcp_tools_new": 0,
+      "fs_identity": "session",
       "pass": true
+    },
+    "path": [
+      {
+        "step": 1,
+        "mode": "land",
+        "H(S)": "f136f8602f99bac4efe837a46ccdafafe7bcfb9b53939ab767832581d7566087",
+        "world_commit_written": true,
+        "tip_git_sha": "e5227fff63f117e537afa758071cad871f24239c",
+        "e4_fs_stitch": "absent_single_host_poc",
+        "daemon_files": 42
+      },
+      {
+        "step": 2,
+        "mode": "roam",
+        "focus": ["crates/symbotree-daemon/src/fleet_kpi_gate.rs"],
+        "H(S)": "7fefe4167694f14714d5036dca3fc6f47ff81bf047e985ae9e53b5312103d593",
+        "roam_hit": true
+      },
+      {
+        "step": 3,
+        "tool": "query_ast_node",
+        "name": "evaluate_fleet_gate",
+        "path": "crates/symbotree-daemon/src/fleet_kpi_gate.rs",
+        "match_count": 1,
+        "node_id": 1914,
+        "ok": true
+      },
+      {
+        "step": 4,
+        "mode": "evolve",
+        "H(S)": "7fefe4167694f14714d5036dca3fc6f47ff81bf047e985ae9e53b5312103d593",
+        "never_reland": true,
+        "patch_over_B": 0.0,
+        "world_commit_written": true
+      },
+      {
+        "step": 5,
+        "tool": "execute_ast_surgery",
+        "apply": true,
+        "mode": "lease_refuse",
+        "refuse_reason": "empty_lease_set",
+        "lease_violation_refuse": true,
+        "cross_tenant_leakage": 0
+      },
+      {
+        "step": 6,
+        "tool": "list_promote_status",
+        "false_promote_to_main": 0,
+        "main_untouched": true
+      }
+    ],
+    "unlock_check": {
+      "artifact_present": false,
+      "env_granted": false,
+      "status": "absent",
+      "multi_host_claimed": false
     },
     "local_bin": {
       "ci_gate_ok": true,
@@ -363,20 +438,15 @@
       "synthetic_single_host_gate_pass": true,
       "synthetic_fleet_posture": "single_host_proven"
     },
-    "unlock_check": {
-      "status": "absent",
-      "multi_host_claimed": false
-    },
     "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
     "pass": true
   },
   "handoff": {
-    "next": "product review of gate JSON; MCP redeploy then roam-hit fleet_kpi_gate.rs; multi-host remains unlock-gated (COGARCH-3523 / WORLD-3607 unlock)",
+    "next": "product review closed on single_host_proven; multi-host remains unlock-gated (COGARCH-3523 / WORLD-3607 unlock)",
     "residual": [
       "LIVE-0004..0010",
       "L5 auto-merge forbidden",
-      "COGARCH-3523 live two-host when unlock granted",
-      "post_merge_MCP_redeploy_roam_hit"
+      "COGARCH-3523 live two-host when unlock granted"
     ]
   },
   "stress_test": {
