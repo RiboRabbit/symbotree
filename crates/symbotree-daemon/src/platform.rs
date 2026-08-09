@@ -67,6 +67,7 @@ use symbotree_stream::{
 use thiserror::Error;
 
 use crate::structured_refuse::{
+    language_unsupported_codegen_refuse, parse_unsupported_codegen_language_kind,
     probe_binary_not_found_refuse, surgery_target_not_found_refuse,
     usdt_language_unsupported_refuse,
 };
@@ -1878,16 +1879,25 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
             stamp_surgery_persist_honesty(&mut value, &path, &decoded.modified_source, dry_run)?;
             Ok(value)
         }
-        Err(err) => Ok(json!({
-            "ok": false,
-            "tool": "execute_ast_surgery",
-            "path": path,
-            "dry_run": dry_run,
-            "persisted": false,
-            "write_pending": false,
-            "applied": 0,
-            "error": err.to_string(),
-        })),
+        Err(err) => {
+            // LIVE-0010: codegen template miss → structured refuse (not free-text-only).
+            let msg = err.to_string();
+            if let Some((language, kind)) = parse_unsupported_codegen_language_kind(&msg) {
+                return Ok(language_unsupported_codegen_refuse(
+                    &path, &language, &kind, dry_run,
+                ));
+            }
+            Ok(json!({
+                "ok": false,
+                "tool": "execute_ast_surgery",
+                "path": path,
+                "dry_run": dry_run,
+                "persisted": false,
+                "write_pending": false,
+                "applied": 0,
+                "error": msg,
+            }))
+        }
     }
 }
 
@@ -6122,6 +6132,84 @@ mod pack_context_tests {
             reply["planned"].as_u64().unwrap_or(0) >= 1,
             "planned≥1: {reply}"
         );
+    }
+
+    /// LIVE-0010: rust parameterized_query codegen miss → structured refuse.
+    #[test]
+    fn live_0010_rust_parameterized_query_language_unsupported_codegen() {
+        let root = workspace_root();
+        let path = root
+            .join("samples/heal-queue/known_bug.rs")
+            .to_string_lossy()
+            .into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("live-0010-rust-codegen.db");
+        let reply = execute_ast_surgery(ExecuteAstSurgeryRequest {
+            path: path.clone(),
+            intent_json: None,
+            target_name: "last_index".into(),
+            replacement_kind: "parameterized_query".into(),
+            smt_gate: false,
+            compile: false,
+            cache: Some(cache.to_string_lossy().into_owned()),
+            dry_run: true,
+            apply: false,
+            world_id: None,
+            agent_id: None,
+            caller_tenant_world: None,
+            root: None,
+        })
+        .expect("codegen miss must return Ok(refuse)");
+        assert_eq!(reply["ok"], false, "{reply}");
+        assert_eq!(reply["refuse_code"], "language_unsupported_codegen");
+        assert_eq!(reply["ticket"], "LIVE-0010");
+        assert_eq!(reply["language"], "rust");
+        assert_eq!(reply["replacement_kind"], "parameterized_query");
+        assert_eq!(reply["persisted"], false);
+        assert_eq!(reply["applied"], 0);
+        assert_eq!(reply["write_pending"], false);
+        assert_eq!(reply["dry_run"], true);
+        assert_eq!(reply["world_commit_written"], false);
+        assert_eq!(reply["mcp_tools_new"], 0);
+        assert!(
+            reply["recovery_hint"]["next_call"].is_object(),
+            "recovery_hint.next_call required: {reply}"
+        );
+        assert_eq!(
+            reply["recovery_hint"]["next_call"]["tool"],
+            "execute_ast_surgery"
+        );
+        // Must not silently claim a plan or mutate.
+        assert!(
+            reply.get("planned").is_none() || reply["planned"].as_u64() == Some(0),
+            "no planned≥1 on unsupported codegen: {reply}"
+        );
+    }
+
+    /// LIVE-0010: dispatch_tool integration — same honesty envelope.
+    #[test]
+    fn live_0010_dispatch_tool_rust_codegen_structured_refuse() {
+        let root = workspace_root();
+        let known_bug = root
+            .join("samples/heal-queue/known_bug.rs")
+            .to_string_lossy()
+            .into_owned();
+        let reply = dispatch_tool(
+            "execute_ast_surgery",
+            json!({
+                "path": known_bug,
+                "target_name": "last_index",
+                "replacement_kind": "parameterized_query",
+                "dry_run": true
+            }),
+        )
+        .expect("dispatch Ok");
+        assert_eq!(reply["ok"], false, "{reply}");
+        assert_eq!(reply["refuse_code"], "language_unsupported_codegen");
+        assert_eq!(reply["ticket"], "LIVE-0010");
+        assert_eq!(reply["applied"], 0);
+        assert_eq!(reply["persisted"], false);
+        assert!(reply["recovery_hint"]["next_call"].is_object());
     }
 
     /// LIVE-0011: missing bpftime binary → structured refuse.

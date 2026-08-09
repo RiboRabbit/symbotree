@@ -74,7 +74,11 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     },
                     "replacement_kind": {
                         "type": "string",
-                        "description": "replacement_kind for constructed Replace intents",
+                        "description": "replacement_kind for constructed Replace intents. \
+                            LIVE-0010: language/kind with no local codegen template \
+                            (e.g. rust×parameterized_query) → ok=false \
+                            refuse_code=language_unsupported_codegen + recovery_hint \
+                            (applied=0, persisted=false; not free-text-only / not -32000).",
                         "default": "parameterized_query"
                     },
                     "smt_gate": {
