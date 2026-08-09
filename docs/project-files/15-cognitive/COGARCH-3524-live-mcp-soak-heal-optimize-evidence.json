@@ -1,0 +1,393 @@
+{
+  "ticket": "COGARCH-3524",
+  "epic": "15-cognitive",
+  "claim": "Live private-plane MCP soak finds real honesty/correctness defects; ship bounded fixes without maturity mutation, edge widen, or new tools/modes",
+  "measured_at": "2026-08-09T01:52:00Z",
+  "inventory": {
+    "private_plane_tools_expected": 17,
+    "private_plane_tools_observed": 17,
+    "mcp_tools_new": 0,
+    "tools": [
+      "pack_context",
+      "query_ast_node",
+      "execute_ast_surgery",
+      "run_sast_scan",
+      "attach_bpftime_probes",
+      "list_probe_targets",
+      "detach_bpftime_probes",
+      "trace_object_staleness",
+      "list_stale_objects",
+      "inject_usdt_markers",
+      "attach_usdt_probes",
+      "drain_probe_telemetry",
+      "list_telemetry_events",
+      "list_heal_queue",
+      "ingest_heal_queue",
+      "run_closed_loop",
+      "list_promote_status"
+    ]
+  },
+  "maturity_pin": {
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "lands_checked": 3,
+    "unchanged_across_lands": true
+  },
+  "phase0_live_matrix": [
+    {
+      "tool_mode": "pack_context/land",
+      "call_shape": "mode=land world_id=live-soak-3524-phase0 budget_tokens=4000",
+      "expected": "3508-3522 envelopes; Cal on H'; plasticity fail-closed; mcp_tools_new=0; sticky e4_fs_stitch=absent_single_host_poc",
+      "observed": "weight_source=calibrated:57319b31…; retrain_ticket=COGARCH-3522; crdt/stitch/remote/sync/durable tickets present; sync_applied=false; crdt_applied=false; durable_written=false; promote_ready=false; tint_applied=false; mcp_tools_new=0; fs_identity=session",
+      "pass": true,
+      "notes": "Baseline land honest under default pins"
+    },
+    {
+      "tool_mode": "pack_context/roam",
+      "call_shape": "mode=roam since=H(S) without focus",
+      "expected": "structured refuse or require focus",
+      "observed": "MCP -32000: pack_context roam mode requires `focus`, `path`, or non-empty `paths`",
+      "pass": true,
+      "notes": "Correct refuse; hard -32000 rather than JSON envelope (LIVE-0004 backlog)"
+    },
+    {
+      "tool_mode": "pack_context/roam",
+      "call_shape": "mode=roam focus=[crates/symbotree-parser/src/lib.rs] since=H(S)",
+      "expected": "plasticity fail-closed; Cal on H'",
+      "observed": "ok=true; plasticity.reason=plasticity_disabled; cal_gate.passed=true",
+      "pass": true
+    },
+    {
+      "tool_mode": "pack_context/evolve",
+      "call_shape": "mode=evolve since=H(S)",
+      "expected": "patch-only; plasticity envelope; never re-land",
+      "observed": "ok=true; never_reland guidance; plasticity fail-closed; retrain_ticket=COGARCH-3522",
+      "pass": true
+    },
+    {
+      "tool_mode": "pack_context/comprehend",
+      "call_shape": "path=crates/symbotree-parser/src/lib.rs threshold=80",
+      "expected": "context_loss=false; reduction metrics",
+      "observed": "ok=true; reduction_ratio≈0.966; context_loss=false",
+      "pass": true
+    },
+    {
+      "tool_mode": "pack_context/edit",
+      "call_shape": "hash+node_id for parse_tree_sitter_root",
+      "expected": "verbatim span; hash_match_count echoed",
+      "observed": "ok=true; node_id=1341; hash_match_count=1; bytes returned",
+      "pass": true
+    },
+    {
+      "tool_mode": "pack_context/travel|probe|quest",
+      "call_shape": "travel/probe parser→daemon; quest context=heal",
+      "expected": "ok under budget; no full dest dump on probe",
+      "observed": "travel ok; probe full_dest_dump=false; quest heal ranks decoder/sast high",
+      "pass": true
+    },
+    {
+      "tool_mode": "pack_context/merge",
+      "call_shape": "focus=[other-tenant-world] without prior peer land",
+      "expected": "refuse",
+      "observed": "MCP -32000: peer world_id not landed",
+      "pass": true,
+      "notes": "Refuse path works; cross-tenant case needs landed peer of different tenant (backlog)"
+    },
+    {
+      "tool_mode": "pack_context/land budget floor",
+      "call_shape": "budget_tokens=100",
+      "expected": "refuse below land floor 3600",
+      "observed": "MCP -32000: needs budget_tokens >= 3600; got 100",
+      "pass": true
+    },
+    {
+      "tool_mode": "pack_context/land empty world_id",
+      "call_shape": "world_id=\"\"",
+      "expected": "refuse blank world_id OR normalize with honesty",
+      "observed": "ok=true with world_id=\"\"; sticky.source_world_id=\"\"; schema re-emitted",
+      "pass": false,
+      "notes": "LIVE-0002 ship_now"
+    },
+    {
+      "tool_mode": "query_ast_node by name",
+      "call_shape": "name=parse_tree_sitter_root on parser lib",
+      "expected": "match with hash+node_id",
+      "observed": "ok=true; node_id=1341; hash=69b5710b…",
+      "pass": true
+    },
+    {
+      "tool_mode": "query_ast_node large file",
+      "call_shape": "path=crates/symbotree-daemon/src/platform.rs (199162 bytes) default index",
+      "expected": "full-file AST; root not ERROR; names past 32KB resolvable",
+      "observed": "source_hash=58a7e00c… == sha256(first 32000 bytes); root kind=ERROR; name list_promote_status → present in source but not in masked AST index",
+      "pass": false,
+      "notes": "LIVE-0001 CRITICAL silent PathResolver 32KB truncate on plane_checkout fallback"
+    },
+    {
+      "tool_mode": "execute_ast_surgery dry_run",
+      "call_shape": "path=parser lib target=parse_tree_sitter_root dry_run=true",
+      "expected": "applied never lies",
+      "observed": "ok=false; applied=0; persisted=false; codegen failed for rust/parameterized_query",
+      "pass": true,
+      "notes": "Honesty OK; missing rust codegen is known limitation (LIVE-0010 backlog)"
+    },
+    {
+      "tool_mode": "run_sast_scan",
+      "call_shape": "structural=true on parser lib",
+      "expected": "differential scan ok",
+      "observed": "ok=true; changed=false; was_cached=true",
+      "pass": true
+    },
+    {
+      "tool_mode": "list_probe_targets / telemetry / detach",
+      "call_shape": "list targets; list_telemetry; drain max=0 and max=huge; detach",
+      "expected": "smoke or honest unavailable",
+      "observed": "bpftime_available=true; live=true; drain 0 events; detach remaining=0",
+      "pass": true
+    },
+    {
+      "tool_mode": "attach_bpftime_probes",
+      "call_shape": "binary=/workspace/target/debug/symbotree-daemon",
+      "expected": "attach or honest binary-missing",
+      "observed": "MCP -32000: binary not found",
+      "pass": true,
+      "notes": "Honest env blocker (LIVE-0008 charter/env)"
+    },
+    {
+      "tool_mode": "inject_usdt_markers",
+      "call_shape": "JS sample under samples/",
+      "expected": "inject or honest session deny",
+      "observed": "session cache miss; samples/** always denied on session plane",
+      "pass": true,
+      "notes": "LIVE-0007 policy/env"
+    },
+    {
+      "tool_mode": "trace_object_staleness / list_stale_objects",
+      "call_shape": "parser lib",
+      "expected": "ok smoke",
+      "observed": "ok=true; orphan_count=0",
+      "pass": true
+    },
+    {
+      "tool_mode": "list_heal_queue / ingest_heal_queue",
+      "call_shape": "list; ingest sast + soak_summary persist=false",
+      "expected": "queue JSON only; no source mutate",
+      "observed": "list empty then ingest +1 each path ok",
+      "pass": true
+    },
+    {
+      "tool_mode": "run_closed_loop dry_run force_regression",
+      "call_shape": "dry_run=true force_regression=true persist_status=true",
+      "expected": "main_untouched; rollback honesty if regression reached",
+      "observed": "ok=false analyze stage; detail missing CI workflow path under plane view; main_untouched=true; rolled_back=false (never reached heal)",
+      "pass": true,
+      "notes": "main_untouched held; CI discovery flake vs local .github/workflows/ci.yml (LIVE-0009 backlog)"
+    },
+    {
+      "tool_mode": "list_promote_status",
+      "call_shape": "root=/workspace default path",
+      "expected": "honest absent status with main_untouched",
+      "observed": "MCP -32000: promote status not found: .symbotree/promote-status.json",
+      "pass": false,
+      "notes": "LIVE-0003 ship_now"
+    },
+    {
+      "tool_mode": "autonomy-edge deny pack_context",
+      "call_shape": "unit allowlist + live private-plane inventory",
+      "expected": "edge denies pack_context; mcp_tools_new=0",
+      "observed": "AUTONOMY_EDGE_TOOLS len=8 excludes pack_context; live land mcp_tools_new=0",
+      "pass": true,
+      "notes": "Live edge HTTP not in this agent surface; byte-stable unit proof retained"
+    },
+    {
+      "tool_mode": "maturity sha256 across N≥3 lands",
+      "call_shape": "3 lands distinct world_ids",
+      "expected": "H' and file sha256 unchanged",
+      "observed": "content_hash=57319b31… sha256=5e29a6ec… unchanged",
+      "pass": true
+    }
+  ],
+  "opportunity_list": [
+    {
+      "id": "LIVE-0001",
+      "class": "bug",
+      "tool": "workspace_fs.PathResolver.read_text / query_ast_node / pack_context / surgery",
+      "repro": "Under fs_identity=session with plane fallback, query_ast_node on crates/symbotree-daemon/src/platform.rs (199162 bytes). Observe source_hash == sha256(first 32000 bytes)=58a7e00c… and root kind=ERROR; name lookup for list_promote_status fails masked AST index.",
+      "invariant_broken_or_opportunity": "Silent 32KB truncate of plane_checkout/OS source for AST tools produces ERROR trees and false 'present in source but not in AST' honesty.",
+      "metric": {
+        "name": "ast_source_bytes_complete",
+        "baseline": "min(file_size, 32000) returned; platform.rs truncated",
+        "target": "returned_bytes == file_size for plane_checkout/os_direct AST reads; query_ast_node source_hash == sha256(full file)",
+        "method": "unit: session miss fallback read of >32KB fixture; live: re-query platform.rs after deploy"
+      },
+      "complexity": "O(B) full-file read; RPC workspace.fs.read remains O(min(B, budget)) chunked",
+      "risk": "High blast radius on all AST MCP tools for files >32KB under session identity; maturity/allowlist unaffected",
+      "ship_now": "yes",
+      "rationale": "Proven live repro; correctness + honesty; fix isolates RPC budget from AST full reads"
+    },
+    {
+      "id": "LIVE-0002",
+      "class": "enhance",
+      "tool": "pack_context land/roam/… world_id",
+      "repro": "pack_context mode=land world_id=\"\" → ok with empty world_id and sticky.source_world_id=\"\"",
+      "invariant_broken_or_opportunity": "Blank world_id should refuse (non-empty when provided) instead of creating an empty-key world session",
+      "metric": {
+        "name": "empty_world_id_refuse_rate",
+        "baseline": "accepts blank",
+        "target": "100% refuse with explicit message when world_id present but whitespace-empty",
+        "method": "unit + live land world_id=\"\""
+      },
+      "complexity": "O(1) validate",
+      "risk": "Low; no maturity/edge impact",
+      "ship_now": "yes",
+      "rationale": "Small honesty boundary; pairs with soak adversarial matrix"
+    },
+    {
+      "id": "LIVE-0003",
+      "class": "enhance",
+      "tool": "list_promote_status",
+      "repro": "list_promote_status when .symbotree/promote-status.json absent → MCP -32000",
+      "invariant_broken_or_opportunity": "Absent promote status should return structured honesty (status_present=false, main_untouched=true) not hard error",
+      "metric": {
+        "name": "promote_absent_structured_ok",
+        "baseline": "-32000 hard fail",
+        "target": "ok=true status_present=false main_untouched=true",
+        "method": "unit + live list_promote_status"
+      },
+      "complexity": "O(1)",
+      "risk": "Low; read-only path",
+      "ship_now": "yes",
+      "rationale": "Agent-facing honesty; matches closed-loop main_untouched contract"
+    },
+    {
+      "id": "LIVE-0004",
+      "class": "enhance",
+      "tool": "pack_context validation refuses",
+      "repro": "roam without focus / land budget<floor / merge peer missing → -32000",
+      "invariant_broken_or_opportunity": "Client-visible validation could return JSON envelopes with ok=false instead of only RPC errors",
+      "metric": {
+        "name": "structured_refuse_ratio",
+        "baseline": "hard -32000 for several validation paths",
+        "target": "optional envelope; not blocking if message clear",
+        "method": "catalog only this ticket"
+      },
+      "complexity": "O(1) per path",
+      "risk": "Medium client-compat if changing error channel",
+      "ship_now": "no",
+      "rationale": "Messages are already actionable; changing error channel needs broader client audit"
+    },
+    {
+      "id": "LIVE-0005",
+      "class": "enhance",
+      "tool": "query_ast_node",
+      "repro": "name=does_not_exist_xyzzy → ok=true match_count=0",
+      "invariant_broken_or_opportunity": "Empty name miss is ok=true; agents may misread as success-found",
+      "metric": {
+        "name": "empty_name_miss_ok_policy",
+        "baseline": "ok=true",
+        "target": "document or ok=false with not_found reason",
+        "method": "decide policy then unit"
+      },
+      "complexity": "O(1)",
+      "risk": "Low but client-compat",
+      "ship_now": "no",
+      "rationale": "Intentional empty-result success today; defer policy change"
+    },
+    {
+      "id": "LIVE-0006",
+      "class": "charter",
+      "tool": "plastic sync / multi-host",
+      "repro": "human_unlock_3523_multi_host_soak grant present",
+      "invariant_broken_or_opportunity": "True second-host soak remains chartered COGARCH-3523",
+      "metric": {
+        "name": "multi_host_bit_identity",
+        "baseline": "single-host PoC sticky e4_fs_stitch=absent_single_host_poc",
+        "target": "second-host soak proof under unlock",
+        "method": "separate ticket"
+      },
+      "complexity": "ops + sync stack",
+      "risk": "High if forced into this PR",
+      "ship_now": "no",
+      "rationale": "Authorized but not highest-value vs LIVE-0001; leave as charter"
+    },
+    {
+      "id": "LIVE-0007",
+      "class": "charter",
+      "tool": "inject_usdt_markers",
+      "repro": "samples/** denied on session plane",
+      "invariant_broken_or_opportunity": "USDT smoke needs allowlisted fixture path or staging bridge",
+      "metric": {
+        "name": "usdt_smoke_reachable",
+        "baseline": "blocked",
+        "target": "honest path under artifacts/ or staged allowlist",
+        "method": "follow-up"
+      },
+      "complexity": "policy",
+      "risk": "Low",
+      "ship_now": "no",
+      "rationale": "Env/policy; not a silent lie"
+    },
+    {
+      "id": "LIVE-0008",
+      "class": "charter",
+      "tool": "attach_bpftime_probes",
+      "repro": "debug binary absent on plane",
+      "invariant_broken_or_opportunity": "Need built artifact for live attach soak",
+      "metric": {
+        "name": "bpftime_attach_smoke",
+        "baseline": "binary not found",
+        "target": "attach or documented skip",
+        "method": "ops build"
+      },
+      "complexity": "env",
+      "risk": "Low",
+      "ship_now": "no",
+      "rationale": "Honest skip"
+    },
+    {
+      "id": "LIVE-0009",
+      "class": "bug",
+      "tool": "run_closed_loop",
+      "repro": "dry_run reports missing CI workflow despite repo .github/workflows/ci.yml",
+      "invariant_broken_or_opportunity": "CI gate discovery may not see plane/session FS correctly",
+      "metric": {
+        "name": "closed_loop_ci_discovery",
+        "baseline": "false missing workflow",
+        "target": "finds ci.yml when present on plane checkout",
+        "method": "unit with temp root + live after LIVE-0001"
+      },
+      "complexity": "path resolve",
+      "risk": "Medium autonomy path",
+      "ship_now": "no",
+      "rationale": "Possibly secondary to FS truncation/path root; re-check after LIVE-0001 deploy; keep backlog if still broken"
+    },
+    {
+      "id": "LIVE-0010",
+      "class": "enhance",
+      "tool": "execute_ast_surgery",
+      "repro": "rust parameterized_query codegen missing",
+      "invariant_broken_or_opportunity": "dry_run honesty OK; codegen coverage gap for rust",
+      "metric": {
+        "name": "rust_codegen_template_coverage",
+        "baseline": "no template",
+        "target": "template or clear language_unsupported field",
+        "method": "decoder ticket"
+      },
+      "complexity": "codegen",
+      "risk": "Medium",
+      "ship_now": "no",
+      "rationale": "Out of soak honesty scope; applied=0 already honest"
+    }
+  ],
+  "ship_now_cluster": ["LIVE-0001", "LIVE-0002", "LIVE-0003"],
+  "out_of_scope": [
+    "autonomy-edge widen",
+    "SYMBOTREE_ALLOW_TOOLS=all on public",
+    "new MCP tool/mode",
+    "STREAM-302 rewrite",
+    "L5 auto-merge",
+    "maturity retrain / H' change",
+    "CI default plasticity pins",
+    "COGARCH-3523 multi-host as sole focus"
+  ]
+}
