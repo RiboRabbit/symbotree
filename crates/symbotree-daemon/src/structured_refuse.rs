@@ -339,9 +339,8 @@ pub fn language_unsupported_codegen_refuse(
     replacement_kind: &str,
     dry_run: bool,
 ) -> Value {
-    let reason = format!(
-        "no local codegen template for language `{language}` / kind `{replacement_kind}`"
-    );
+    let reason =
+        format!("no local codegen template for language `{language}` / kind `{replacement_kind}`");
     let mut extras = Map::new();
     extras.insert("path".into(), json!(path));
     extras.insert("language".into(), json!(language));
@@ -352,10 +351,7 @@ pub fn language_unsupported_codegen_refuse(
     extras.insert("write_pending".into(), json!(false));
     // Keep free-text `error` for log/grep parity with the pre-LIVE-0010 payload,
     // but agents must key off `refuse_code` (not parse this string).
-    extras.insert(
-        "error".into(),
-        json!(format!("codegen failed: {reason}")),
-    );
+    extras.insert("error".into(), json!(format!("codegen failed: {reason}")));
     tool_refuse(
         "execute_ast_surgery",
         ClientRefuseCode::LanguageUnsupportedCodegen.as_str(),
