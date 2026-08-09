@@ -1,0 +1,570 @@
+{
+  "ticket": "COGARCH-3525",
+  "epic": "15-cognitive",
+  "claim": "Standardize AI-agent tool naming/calling/optimal paths with math-backed objective; ship honesty+docs+path harness without new MCP tools/modes; maturity pin unchanged",
+  "measured_at": "2026-08-09T07:29:48Z",
+  "inventory": {
+    "private_plane_tools_expected": 17,
+    "private_plane_tools_observed": 17,
+    "mcp_tools_new": 0,
+    "tools": [
+      "pack_context",
+      "query_ast_node",
+      "execute_ast_surgery",
+      "run_sast_scan",
+      "attach_bpftime_probes",
+      "list_probe_targets",
+      "detach_bpftime_probes",
+      "trace_object_staleness",
+      "list_stale_objects",
+      "inject_usdt_markers",
+      "attach_usdt_probes",
+      "drain_probe_telemetry",
+      "list_telemetry_events",
+      "list_heal_queue",
+      "ingest_heal_queue",
+      "run_closed_loop",
+      "list_promote_status"
+    ]
+  },
+  "maturity_pin": {
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "lands_checked": 2,
+    "unchanged_across_lands": true
+  },
+  "envelope_reconfirm_3508_3524": {
+    "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "cal_gate_passed": true,
+    "retrain_ticket": "COGARCH-3522",
+    "crdt_ticket": "COGARCH-3521",
+    "stitch_ticket": "COGARCH-3520",
+    "remote_ticket": "COGARCH-3519",
+    "sync_ticket": "COGARCH-3518",
+    "durable_ticket": "COGARCH-3517",
+    "sync_applied": false,
+    "crdt_applied": false,
+    "durable_written": false,
+    "promote_ready": false,
+    "tint_applied": false,
+    "mcp_tools_new": 0,
+    "fs_identity": "session",
+    "sticky_e4_fs_stitch": "absent_single_host_poc",
+    "pass": true
+  },
+  "objective": {
+    "formula": "min_pi E[alpha*T(pi) + beta*S(pi) + gamma*E(pi)] s.t. context_loss=0 and honesty=1",
+    "alpha": 1.0,
+    "beta": 50.0,
+    "gamma": 200.0,
+    "units": {
+      "T": "approx_cl100k body stream_tokens (schema prefix amortized separately per R4)",
+      "S": "tool steps to resolution",
+      "E": "hard-error / -32000 refuse count on the path"
+    },
+    "assumptions": [
+      "Agent attention budget treats one extra tool round-trip as ~50 body tokens of opportunity cost",
+      "One hard refuse that forces a retry costs ~200 body tokens (retry + replan)",
+      "context_loss>0 is infeasible (infinite cost) — paths that lose anchors are rejected",
+      "Schema prefix (~1.9k) charged once per session; body tokens dominate path comparison after turn 1",
+      "Honesty=1 means no silent maturity overwrite and envelopes match 3508-3524 fail-closed defaults"
+    ]
+  },
+  "phase0_path_matrix": [
+    {
+      "job": "Locate + edit one function",
+      "baseline_path": "query_ast_node(path only) → manual scan of 100-node truncated index → pack_context edit (often wrong node)",
+      "baseline_metrics": {
+        "T_body": "index dump returned_node_count=100 of 5676; reply large; ok=true (footgun)",
+        "S": 2,
+        "E": 0,
+        "notes": "ok=true with selector_absent dump misleads agents into treating index as the answer"
+      },
+      "candidate_optimal_path": "query_ast_node(path,name) → pack_context edit(hash,node_id)",
+      "optimal_metrics_live": {
+        "query_name_match_count": 1,
+        "edit_raw_tokens": 70,
+        "edit_neighborhood_tokens": 46,
+        "S": 2,
+        "E": 0,
+        "context_loss": false
+      },
+      "expected_gain": {
+        "hypothesis": "Name-narrowed R3 path dominates bare index on T and error risk",
+        "metric": "J = alpha*T + beta*S + gamma*E",
+        "baseline_J_estimate": 1 * 1800 + 50 * 2 + 200 * 0,
+        "optimal_J_estimate": 1 * 120 + 50 * 2 + 200 * 0,
+        "delta_J": -1680,
+        "method": "live MCP Phase 0 on allowlist.rs::from_names"
+      },
+      "pass": true
+    },
+    {
+      "job": "Explore unknown crate",
+      "baseline_path": "land → comprehend(mcp.rs+platform.rs+allowlist.rs) whole batch",
+      "baseline_metrics": {
+        "LAND_tokens": 1104,
+        "comprehend_stream_tokens": 1490,
+        "comprehend_raw_tokens": 58203,
+        "reduction_ratio": 0.9744,
+        "S": 2,
+        "E": 0,
+        "context_loss": false,
+        "clamped": false
+      },
+      "candidate_optimal_path": "land(B>=3600) → roam(focus=file) → travel/probe only if cross-continent",
+      "optimal_metrics_live": {
+        "LAND_tokens": 1104,
+        "roam_stream_tokens": 419,
+        "travel_stream_tokens": 109,
+        "S": 3,
+        "E": 0
+      },
+      "expected_gain": {
+        "hypothesis": "Land+roam focuses attention; avoid multi-file comprehend until files identified",
+        "metric": "J",
+        "baseline_J_estimate": 1 * (1104 + 1490) + 50 * 2,
+        "optimal_J_estimate": 1 * (1104 + 419) + 50 * 2,
+        "delta_J": -1071,
+        "method": "live MCP Phase 0; travel optional (+109 / +1 step) when destination known"
+      },
+      "pass": true
+    },
+    {
+      "job": "Heal / SAST differential",
+      "baseline_path": "list_heal_queue → run_sast_scan(path)",
+      "baseline_metrics": {
+        "heal_item_count": 0,
+        "sast_scanned": 1,
+        "sast_changed_files": 0,
+        "S": 2,
+        "E": 0
+      },
+      "candidate_optimal_path": "same (already minimal); skip land for single-file SAST",
+      "optimal_metrics_live": {
+        "S": 2,
+        "E": 0,
+        "notes": "land+comprehend before SAST would add LAND_tokens>=1104 with zero information gain for differential"
+      },
+      "expected_gain": {
+        "hypothesis": "Skip world modes when path known; J increases by ~1104+50 if land prepended",
+        "metric": "J_delta vs land-first",
+        "delta_J_vs_land_first": -1154,
+        "method": "live MCP Phase 0"
+      },
+      "pass": true
+    },
+    {
+      "job": "World navigate (land→roam→travel/probe)",
+      "baseline_path": "land(B=2000) [FAIL] → land(B=4000) → roam(focus=dir) [FAIL] → roam(focus=file) → travel → probe",
+      "baseline_metrics": {
+        "E_hard_refuses": 2,
+        "LAND_tokens": 1104,
+        "roam_stream_tokens": 419,
+        "travel_stream_tokens": 109,
+        "probe_stream_tokens": 438,
+        "S_including_retries": 6,
+        "context_loss": false,
+        "clamped": false,
+        "full_dest_dump": false
+      },
+      "candidate_optimal_path": "land(B>=3600, non-empty world_id) → roam(focus=source file) → travel(from,to) → probe(k=1)",
+      "optimal_metrics_live": {
+        "S": 4,
+        "E": 0,
+        "T_sum": 2070,
+        "Travel_over_B": 0.02725
+      },
+      "expected_gain": {
+        "hypothesis": "Documenting land floor + file focus removes 2 hard refuses",
+        "metric": "J",
+        "baseline_J_estimate": 1 * 2070 + 50 * 6 + 200 * 2,
+        "optimal_J_estimate": 1 * 2070 + 50 * 4 + 200 * 0,
+        "delta_J": -500,
+        "method": "live MCP Phase 0 world_id=toolstd-3525-phase0-baseline"
+      },
+      "pass": true
+    },
+    {
+      "job": "Closed-loop status check",
+      "baseline_path": "list_promote_status → run_closed_loop(dry_run=true)",
+      "baseline_metrics": {
+        "promote_status_present": false,
+        "promote_ok": true,
+        "main_untouched": true,
+        "closed_loop_mode": "dry-run",
+        "closed_loop_ok": true,
+        "S": 2,
+        "E": 0
+      },
+      "candidate_optimal_path": "same; never apply without explicit intent",
+      "optimal_metrics_live": {
+        "S": 2,
+        "E": 0
+      },
+      "expected_gain": {
+        "hypothesis": "Already optimal under dry_run default; land adds cost without status info",
+        "metric": "J_delta vs land-first",
+        "delta_J_vs_land_first": -1154,
+        "method": "live MCP Phase 0"
+      },
+      "pass": true
+    }
+  ],
+  "naming_call_inconsistencies": [
+    {
+      "id": "N1",
+      "issue": "path vs paths aliases; dest vs to; quest vs context; H(S) vs since",
+      "class": "alias",
+      "severity": "low",
+      "ship_now": false,
+      "notes": "Aliases intentional; document in standard rather than remove"
+    },
+    {
+      "id": "N2",
+      "issue": "Hard -32000 refuse for land budget floor / roam dir focus / blank world_id vs structured ok=false elsewhere",
+      "class": "refuse_shape",
+      "severity": "medium",
+      "ship_now": false,
+      "notes": "LIVE-0004 backlog; document floors in schema descriptions (ship_now docs)"
+    },
+    {
+      "id": "N3",
+      "issue": "Bare query_ast_node returns ok=true truncated index without selector_absent honesty",
+      "class": "honesty",
+      "severity": "high",
+      "ship_now": true,
+      "notes": "TOOLSTD-0001 / COGARCH-3525 ship"
+    },
+    {
+      "id": "N4",
+      "issue": "Empty name query returns ok=false (LIVE-0005 partially closed live)",
+      "class": "honesty",
+      "severity": "low",
+      "ship_now": false,
+      "notes": "Confirm in unit tests; residual policy doc only"
+    },
+    {
+      "id": "N5",
+      "issue": "budget_tokens schema does not state land floor 3600; focus schema does not state must be source file not directory",
+      "class": "schema_docs",
+      "severity": "high",
+      "ship_now": true,
+      "notes": "Encode in MCP descriptions (agent-facing)"
+    },
+    {
+      "id": "N6",
+      "issue": "schema_emitted re-fires per session_id/world_id — agents may re-pay prefix if they rotate ids unnecessarily",
+      "class": "calling",
+      "severity": "medium",
+      "ship_now": true,
+      "notes": "Document stable world_id/session_id in standard"
+    }
+  ],
+  "competing_baseline_bound": {
+    "name": "naive_always_land_then_comprehend_whole_files",
+    "claim": "For locate+edit of a known symbol, naive land+comprehend dominates R3 name→edit in cost",
+    "derivation": "J_naive >= LAND_tokens + comprehend_stream + beta*3 = 1104+101+150 = 1355 (single-file allowlist) vs J_R3 = ~120+100 = 220; ratio >= 6.1x. For unknown-crate explore, land is necessary so bound collapses toward land+roam.",
+    "lower_bound_note": "Information-theoretic: locating a named function requires O(1) name lookup; land atlas does not identify node_id, so land cannot replace query_ast_node for edit. Hence R3 is strictly cheaper when the symbol name is known."
+  },
+  "opportunity_list": [
+    {
+      "id": "TOOLSTD-0001",
+      "class": "standard",
+      "tool": "cross-cutting",
+      "repro": "Phase 0 path matrix jobs",
+      "invariant_broken_or_opportunity": "No machine-checkable agent path standard with objective J and live-measured playbooks",
+      "metric": {
+        "name": "suite_mean_J_reduction",
+        "baseline": "phase0_path_matrix baseline_J_estimate sum",
+        "target": ">=20% mean J reduction on fixed 5-job suite under alpha=1,beta=50,gamma=200",
+        "method": "agent_tool_paths harness + live re-proof"
+      },
+      "complexity": "O(|jobs| * |actions|) enumeration of fixed playbook DAG; not online MDP solve",
+      "risk": "docs/harness only; no maturity/allowlist mutation",
+      "ship_now": "yes",
+      "rationale": "Highest leverage; encodes optimal paths agents already need"
+    },
+    {
+      "id": "TOOLSTD-0002",
+      "class": "honesty",
+      "tool": "query_ast_node",
+      "repro": "query_ast_node path=allowlist.rs with no name/hash/node_id",
+      "invariant_broken_or_opportunity": "Bare index dump ok=true looks like a successful locate; agents pay T and miss R3",
+      "metric": {
+        "name": "selector_absent_field_present",
+        "baseline": "field absent",
+        "target": "selector_absent=true and recommended_path present on every bare index reply",
+        "method": "unit + live MCP"
+      },
+      "complexity": "O(1) honesty fields",
+      "risk": "low; additive JSON fields; ok stays true for compat",
+      "ship_now": "yes",
+      "rationale": "Severity high, blast radius low, proof cheap"
+    },
+    {
+      "id": "TOOLSTD-0003",
+      "class": "enhance",
+      "tool": "pack_context / query_ast_node schemas",
+      "repro": "land budget_tokens=2000; roam focus=directory",
+      "invariant_broken_or_opportunity": "Schema descriptions omit land floor 3600 and file-only focus → agent hard refuses",
+      "metric": {
+        "name": "world_nav_hard_error_rate",
+        "baseline": "2 refuses / first attempt in Phase 0",
+        "target": "0 refuses when agent follows schema (descriptions encode floors)",
+        "method": "schema unit asserts + live follow-playbook"
+      },
+      "complexity": "O(1) description text",
+      "risk": "low; description-only; mcp_tools_new=0",
+      "ship_now": "yes",
+      "rationale": "Docs-as-schema preferred ship shape #2"
+    },
+    {
+      "id": "TOOLSTD-0004",
+      "class": "optimize",
+      "tool": "harness agent_tool_paths",
+      "repro": "CI unit scores playbooks with Phase 0 constants",
+      "invariant_broken_or_opportunity": "No CI gate that optimal playbook beats naive on J",
+      "metric": {
+        "name": "harness_optimal_beats_naive",
+        "baseline": "no harness",
+        "target": "assert J_opt < J_naive for each of 5 jobs; flakiness=0 under LOAD=0",
+        "method": "cargo test agent_tool_paths"
+      },
+      "complexity": "O(1) arithmetic over fixed tables",
+      "risk": "none to live plane",
+      "ship_now": "yes",
+      "rationale": "Makes the standard falsifiable in CI"
+    },
+    {
+      "id": "TOOLSTD-0005",
+      "class": "heal",
+      "tool": "pack_context refuse channel",
+      "repro": "land B=2000 → MCP -32000",
+      "invariant_broken_or_opportunity": "Structured refuse (ok=false + advertised_land_floor) would let agents recover without exception handling",
+      "metric": {
+        "name": "structured_refuse_rate",
+        "baseline": "0 (all hard -32000)",
+        "target": "land/roam common refuses return JSON honesty",
+        "method": "unit + live"
+      },
+      "complexity": "platform dispatch change",
+      "risk": "client-compat for callers expecting -32000",
+      "ship_now": "no",
+      "rationale": "LIVE-0004 residual; docs floor sufficient for Phase 1"
+    },
+    {
+      "id": "TOOLSTD-0006",
+      "class": "charter",
+      "tool": "COGARCH-3523",
+      "repro": "multi-host soak charter",
+      "invariant_broken_or_opportunity": "True second-host soak still chartered",
+      "metric": {
+        "name": "multi_host_bit_identity",
+        "baseline": "single-host PoC",
+        "target": "two hosts bit-identical plastic sync under unlock",
+        "method": "ops redeploy + live"
+      },
+      "complexity": "ops/env",
+      "risk": "high if forced without unlock evidence",
+      "ship_now": "no",
+      "rationale": "Not highest-value vs tool-use standard; leave LIVE-0006"
+    },
+    {
+      "id": "LIVE-0004",
+      "class": "heal",
+      "tool": "cross-cutting refuse",
+      "repro": "see TOOLSTD-0005",
+      "invariant_broken_or_opportunity": "Structured refuse channel still open",
+      "metric": {
+        "name": "refuse_shape_consistency",
+        "baseline": "mixed -32000 / ok=false",
+        "target": "documented matrix + structured where compat allows",
+        "method": "unit"
+      },
+      "complexity": "dispatch",
+      "risk": "compat",
+      "ship_now": "no",
+      "rationale": "Deferred; schema docs ship instead"
+    },
+    {
+      "id": "LIVE-0005",
+      "class": "bug",
+      "tool": "query_ast_node",
+      "repro": "name=\"\"",
+      "invariant_broken_or_opportunity": "Empty-name policy — live now returns ok=false",
+      "metric": {
+        "name": "empty_name_ok",
+        "baseline": "was ok=true dump historically",
+        "target": "ok=false",
+        "method": "live Phase 0 observed ok=false"
+      },
+      "complexity": "O(1)",
+      "risk": "low",
+      "ship_now": "no",
+      "rationale": "Already fixed live; keep regression assertion via selector tests"
+    },
+    {
+      "id": "LIVE-0006",
+      "class": "charter",
+      "tool": "COGARCH-3523",
+      "repro": "human_unlock_3523_multi_host_soak",
+      "invariant_broken_or_opportunity": "Multi-host soak charter",
+      "metric": {
+        "name": "second_host_proven",
+        "baseline": "absent",
+        "target": "proven under unlock",
+        "method": "ops"
+      },
+      "complexity": "ops",
+      "risk": "high",
+      "ship_now": "no",
+      "rationale": "Optional charter; not blocking TOOLSTD"
+    },
+    {
+      "id": "LIVE-0007",
+      "class": "charter",
+      "tool": "USDT/bpftime env",
+      "repro": "attach probes without env",
+      "invariant_broken_or_opportunity": "Env blockers for instrumentation",
+      "metric": {
+        "name": "probe_attach_ok",
+        "baseline": "env refuse",
+        "target": "documented env matrix",
+        "method": "live"
+      },
+      "complexity": "env",
+      "risk": "medium",
+      "ship_now": "no",
+      "rationale": "Residual soak backlog"
+    },
+    {
+      "id": "LIVE-0008",
+      "class": "charter",
+      "tool": "USDT env",
+      "repro": "see LIVE-0007",
+      "invariant_broken_or_opportunity": "USDT env honesty",
+      "metric": {
+        "name": "usdt_env_honesty",
+        "baseline": "env blocker",
+        "target": "structured honesty",
+        "method": "live"
+      },
+      "complexity": "env",
+      "risk": "medium",
+      "ship_now": "no",
+      "rationale": "Residual"
+    },
+    {
+      "id": "LIVE-0009",
+      "class": "heal",
+      "tool": "run_closed_loop",
+      "repro": "CI discovery vs local workflows",
+      "invariant_broken_or_opportunity": "Closed-loop CI discovery flake",
+      "metric": {
+        "name": "ci_gate_discovery",
+        "baseline": "flake",
+        "target": "deterministic",
+        "method": "unit with temp root"
+      },
+      "complexity": "CI",
+      "risk": "medium",
+      "ship_now": "no",
+      "rationale": "Residual"
+    },
+    {
+      "id": "LIVE-0010",
+      "class": "enhance",
+      "tool": "execute_ast_surgery",
+      "repro": "rust surgery codegen",
+      "invariant_broken_or_opportunity": "Rust surgery codegen residual",
+      "metric": {
+        "name": "rust_codegen_fidelity",
+        "baseline": "partial",
+        "target": "fidelity suite green",
+        "method": "unit"
+      },
+      "complexity": "decoder",
+      "risk": "medium",
+      "ship_now": "no",
+      "rationale": "Residual; not tool-use naming"
+    }
+  ],
+  "ship_now": [
+    "TOOLSTD-0001",
+    "TOOLSTD-0002",
+    "TOOLSTD-0003",
+    "TOOLSTD-0004"
+  ],
+  "deferred": [
+    "TOOLSTD-0005",
+    "TOOLSTD-0006",
+    "LIVE-0004",
+    "LIVE-0005",
+    "LIVE-0006",
+    "LIVE-0007",
+    "LIVE-0008",
+    "LIVE-0009",
+    "LIVE-0010",
+    "COGARCH-3523"
+  ],
+  "non_goals_held": [
+    "no new MCP tools/modes",
+    "no autonomy-edge widen",
+    "no SYMBOTREE_ALLOW_TOOLS=all on public",
+    "no STREAM-302 rewrite",
+    "no L5 auto-merge",
+    "no maturity retrain / pin mutation",
+    "no plasticity pins as CI defaults"
+  ],
+  "before_after_shipped": {
+    "status": "pending_implementation",
+    "note": "Filled after code ship + local CI + live re-proof"
+  },
+  "qa": {
+    "acceptance": [
+      "Phase 0 evidence committed before implementation",
+      "selector_absent honesty on bare query",
+      "MCP descriptions encode land floor, file focus, R3 path, stable session",
+      "harness proves J_opt < J_naive on 5 jobs",
+      "edge allowlist byte-stable; mcp_tools_new=0",
+      "maturity sha256 remains 5e29a6ec…"
+    ],
+    "test_matrix": {
+      "unit": [
+        "agent_tool_paths path scoring",
+        "query selector_absent",
+        "mcp schema docs COGARCH-3525",
+        "allowlist cogarch_3525 edge"
+      ],
+      "integration": [],
+      "live_mcp": [
+        "land envelope reconfirm",
+        "name→edit path",
+        "land→roam→travel→probe with correct args",
+        "bare query selector_absent after redeploy"
+      ]
+    },
+    "regression_3508_3524": [
+      "Cal on H'=57319b31…",
+      "plasticity fail-closed fields",
+      "blank world_id refuse",
+      "list_promote_status status_present=false",
+      "full-file AST read (LIVE-0001)"
+    ],
+    "flakiness_controls": {
+      "LOAD": 0,
+      "PLASTICITY": 0,
+      "ADAPTIVE_TAU": "default/off for CI pins",
+      "DURABLE_WRITE": 0,
+      "PROMOTE_AUTHORIZE": 0,
+      "SYNC_PEER": 0,
+      "SYNC_RPC": 0,
+      "FS_IDENTITY": "session observed live; CI defaults unchanged",
+      "WORKSPACE_SESSION": "observed",
+      "PLASTIC_CRDT": 0,
+      "MATURITY_RETRAIN": 0,
+      "maturity_restore_pin_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
+    }
+  }
+}
