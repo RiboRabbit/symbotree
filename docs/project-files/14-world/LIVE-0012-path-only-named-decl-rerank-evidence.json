@@ -8,16 +8,17 @@
   "mathematical_claim": {
     "T_path_only": "O(N) scan + O(L) emit; L=100 fixed",
     "space": "O(N) three-bucket partition (equiv. O(L) heap)",
-    "density": "named_decl_in_page / L; target ≥ 0.8 on platform.rs",
-    "honesty": "selector_absent=true ∧ path_policy=suboptimal_index_dump ∧ ok=true",
+    "density": "named_decl_in_page / L; target \u2265 0.8 on platform.rs",
+    "honesty": "selector_absent=true \u2227 path_policy=suboptimal_index_dump \u2227 ok=true",
     "ok_true_named_lookup_tax": "zero asymptotic (hash/node_id/name selectors unchanged)",
-    "proof_sketch": "One linear pass over cached (node_id, kind, hash) rows into priority classes named_decl ≻ other ≻ comment (stable within class); emit top L. Named lookup / edit selectors bypass this path."
+    "proof_sketch": "One linear pass over cached (node_id, kind, hash) rows into priority classes named_decl \u227b other \u227b comment (stable within class); emit top L. Named lookup / edit selectors bypass this path."
   },
   "measured_at": "2026-08-09T17:17:23Z",
   "pr_ship": "https://github.com/RiboRabbit/symbotree/pull/240",
   "branch": "cursor/live-0012-path-only-rerank-464b",
-  "git_sha_workspace": "1cd86ca6be02fbf0752589f65c495fb5f20dfb94",
+  "git_sha_workspace": "42f2eca027d048f6eb9461da6b3642742aa0f5b1",
   "git_sha_impl": "65354aa1a83334ad9ec4b6242fa0b270623a43fe",
+  "git_sha_evidence_docs": "1cd86ca6be02fbf0752589f65c495fb5f20dfb94",
   "git_sha_main_at_branch_base": "910f8839bc4ac5c6f9c9d14e04b53067012de15d",
   "git_sha_plane_tip_observed": "77988544df9119edb7478ffd4be9c498896774d5",
   "tip_lag": {
@@ -28,7 +29,7 @@
   },
   "assumptions": {
     "pins": "LOAD=0 for CI; PLASTICITY=0 / plasticity_enabled=false on land; no PROMOTE_AUTHORIZE; no SYNC_PEER/SYNC_RPC; FS_IDENTITY=session/workspace_session; no HUMAN_UNLOCK_3523; no MATURITY_RETRAIN; no DURABLE_WRITE promote; no PLASTIC_CRDT.",
-    "unlock": "human_unlock_3523_multi_host_soak ABSENT ⇒ multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT \u21d2 multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven",
     "scope": "LIVE-0012 path-only kind re-rank only. No LIVE-0010 rust codegen. No LIVE-0007/0008 fixture/binary enablement. No new MCP tool/mode. No autonomy-edge widen. No maturity silent mutate. L not raised."
   },
   "maturity_pin": {
@@ -50,7 +51,11 @@
     "ticket": "LIVE-0012",
     "page_size_fixed": 100,
     "hard_filter": false,
-    "priority_classes": ["named_decl", "other", "comment"],
+    "priority_classes": [
+      "named_decl",
+      "other",
+      "comment"
+    ],
     "named_decl_kinds_min": [
       "function_item",
       "struct_item",
@@ -110,8 +115,8 @@
     "LIVE_0005_path_only_hello": "ok=true selector_absent=true",
     "LIVE_0005_blank": "ok=false refuse_code=query_name_blank",
     "LIVE_0005_miss": "ok=true not_found=true",
-    "LIVE_0011_sample": "roam no-focus → structured refuse (clamped preview ok=false)",
-    "LIVE_0004_sample": "land world_id blank → structured refuse (clamped preview ok=false)",
+    "LIVE_0011_sample": "roam no-focus \u2192 structured refuse (clamped preview ok=false)",
+    "LIVE_0004_sample": "land world_id blank \u2192 structured refuse (clamped preview ok=false)",
     "land": {
       "mcp_tools_new": 0,
       "promote_ready": false,
@@ -157,7 +162,7 @@
       "index_rank_field_present": false,
       "selector_absent": true,
       "path_policy": "suboptimal_index_dump",
-      "interpretation": "tip lag — plane lacks LIVE-0012 binary"
+      "interpretation": "tip lag \u2014 plane lacks LIVE-0012 binary"
     },
     "LIVE_0005_blank": {
       "ok": false,
@@ -180,8 +185,8 @@
     {
       "id": "density_unit",
       "metric": "path_only_named_decl_density on platform.rs",
-      "baseline": "≈0/100 named (comment-dominated)",
-      "target": "≥80/100",
+      "baseline": "\u22480/100 named (comment-dominated)",
+      "target": "\u226580/100",
       "result": "100/100 (density=1.0)",
       "method": "unit",
       "pass": true
@@ -224,15 +229,15 @@
     },
     {
       "id": "maturity",
-      "target": "5e29a6ec… unchanged",
+      "target": "5e29a6ec\u2026 unchanged",
       "result": "unchanged",
       "method": "sha256sum",
       "pass": true
     },
     {
       "id": "live_density",
-      "target": "≥80/100 when tip matches",
-      "result": "deferred — tip lag",
+      "target": "\u226580/100 when tip matches",
+      "result": "deferred \u2014 tip lag",
       "method": "live MCP",
       "pass": "deferred_tip_lag"
     }
@@ -252,5 +257,5 @@
     "L not raised",
     "maturity not mutated"
   ],
-  "falsifier": "After ship (+ redeploy if plane lags), path-only on platform.rs still returns ≥90% comment kinds in the first page without kinds_filter honesty documenting a deliberate filter — OR selector_absent cleared — OR LIVE-0011 five codes regress to opaque -32000."
+  "falsifier": "After ship (+ redeploy if plane lags), path-only on platform.rs still returns \u226590% comment kinds in the first page without kinds_filter honesty documenting a deliberate filter \u2014 OR selector_absent cleared \u2014 OR LIVE-0011 five codes regress to opaque -32000."
 }
