@@ -30,6 +30,8 @@
   },
   "measured_at": "2026-08-09T20:15:00Z",
   "branch": "cursor/live-0013-corpus-sweep-soak-8420",
+  "pr": "https://github.com/RiboRabbit/symbotree/pull/248",
+  "git_sha_ship": "91cc1d1",
   "git_sha_workspace_at_start": "24e954f5b0461ddcc61fd9825ba673bca9e340f5",
   "git_sha_origin_main": "24e954f5b0461ddcc61fd9825ba673bca9e340f5",
   "git_sha_plane_tip_observed": "e37bd9f18d504440ac262a40e980a5d351908094",

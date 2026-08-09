@@ -2,7 +2,9 @@
 
 **Status:** `unit_proven` (ship: `probe_sources_absent`) · live post-redeploy **pending**  
 **Evidence:** `docs/project-files/14-world/LIVE-0013-corpus-sweep-soak-evidence.json`  
-**Branch:** `cursor/live-0013-corpus-sweep-soak-8420`
+**Branch:** `cursor/live-0013-corpus-sweep-soak-8420`  
+**PR:** https://github.com/RiboRabbit/symbotree/pull/248  
+**Ship SHA:** `91cc1d1`
 
 ## Assumptions + tip lag + scope
 
