@@ -518,7 +518,7 @@
     "no plasticity pins as CI defaults"
   ],
   "before_after_shipped": {
-    "status": "implemented_ci_green_awaiting_plane_redeploy_for_selector_absent",
+    "status": "implemented_ci_green_live_proven_post_redeploy",
     "local_ci": {
       "fmt": "ok",
       "clippy_D_warnings": "ok",
@@ -543,31 +543,70 @@
       "target_min_mean_reduction": 0.20,
       "pass": true
     },
-    "live_post_ci_reproof": {
-      "measured_at": "2026-08-09T07:45:00Z",
+    "live_post_redeploy": {
+      "measured_at": "2026-08-09T08:13:00Z",
+      "world_id": "toolstd-3525-post-redeploy",
       "land": {
         "cal_gate_passed": true,
         "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
         "mcp_tools_new": 0,
+        "daemon_continent_file_count": 27,
         "sync_applied": false,
         "crdt_applied": false,
         "durable_written": false,
         "promote_ready": false,
         "tint_applied": false,
         "sticky_e4_fs_stitch": "absent_single_host_poc",
+        "LAND_tokens": 1104,
+        "advertised_land_floor_tokens": 3600,
         "pass": true
+      },
+      "bare_query_selector_absent": {
+        "path": "crates/symbotree-daemon/src/allowlist.rs",
+        "ok": true,
+        "selector_absent": true,
+        "path_policy": "suboptimal_index_dump",
+        "toolstd_ticket": "COGARCH-3525",
+        "recommended_path_contains_edit": true,
+        "narrow_with_len": 4,
+        "pass_live": true
       },
       "name_locate": {
         "name": "from_names",
         "match_count": 1,
         "node_id": 599,
+        "selector_absent_absent": true,
         "pass": true
       },
-      "bare_query_selector_absent": {
-        "observed_on_deployed_plane": false,
-        "note": "Deployed private-plane still pre-3525 binary; unit proves selector_absent; live field appears after ops redeploy (same honesty pattern as COGARCH-3524 pre-redeploy)",
-        "pass_unit": true,
-        "pass_live": "pending_redeploy"
+      "edit": {
+        "node_id": 599,
+        "hash_match_count": 1,
+        "raw_tokens": 70,
+        "neighborhood_tokens": 46,
+        "context_loss": false,
+        "pass": true
+      },
+      "roam_file_focus": {
+        "stream_tokens": 419,
+        "clamped": false,
+        "context_loss": false,
+        "mcp_tools_new": 0,
+        "pass": true
+      },
+      "land_floor_refuse": {
+        "budget_tokens": 2000,
+        "observed": "MCP -32000 needs budget_tokens >= 3600",
+        "pass": true
+      },
+      "list_promote_status": {
+        "status_present": false,
+        "main_untouched": true,
+        "ok": true,
+        "pass": true
+      },
+      "mcp_schema_docs": {
+        "query_ast_node_description_mentions_COGARCH_3525": true,
+        "pass": true
       }
     }
   },
