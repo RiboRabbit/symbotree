@@ -1,0 +1,255 @@
+{
+  "ticket": "LIVE-0012",
+  "epic": "WORLD-3600",
+  "phase": "unit_proven_tip_lag",
+  "status": "unit_proven",
+  "live_proven_post_redeploy": false,
+  "claim": "Path-only query_ast_node(path) re-ranks named declaration kinds ahead of comment preamble within fixed L=100, while keeping selector_absent=true and path_policy=suboptimal_index_dump. Unit density on platform.rs = 100/100. Live plane tip still at 7798854 (pre-LIVE-0012); do not claim live_proven_post_redeploy until redeploy matches ship SHA.",
+  "mathematical_claim": {
+    "T_path_only": "O(N) scan + O(L) emit; L=100 fixed",
+    "space": "O(N) three-bucket partition (equiv. O(L) heap)",
+    "density": "named_decl_in_page / L; target ≥ 0.8 on platform.rs",
+    "honesty": "selector_absent=true ∧ path_policy=suboptimal_index_dump ∧ ok=true",
+    "ok_true_named_lookup_tax": "zero asymptotic (hash/node_id/name selectors unchanged)",
+    "proof_sketch": "One linear pass over cached (node_id, kind, hash) rows into priority classes named_decl ≻ other ≻ comment (stable within class); emit top L. Named lookup / edit selectors bypass this path."
+  },
+  "measured_at": "2026-08-09T17:17:23Z",
+  "pr_ship": "https://github.com/RiboRabbit/symbotree/pull/240",
+  "branch": "cursor/live-0012-path-only-rerank-464b",
+  "git_sha_workspace": "65354aa1a83334ad9ec4b6242fa0b270623a43fe",
+  "git_sha_main_at_branch_base": "910f8839bc4ac5c6f9c9d14e04b53067012de15d",
+  "git_sha_plane_tip_observed": "77988544df9119edb7478ffd4be9c498896774d5",
+  "tip_lag": {
+    "plane_behind_workspace": true,
+    "lag_kind": "plane_pre_live_0012",
+    "plane_has_live_0012": false,
+    "call": "Plane tip_git_sha=7798854 (Merge PR #238 LIVE-0011). Workspace/branch carries LIVE-0012 (PR #240). Live path-only on platform.rs still comment-dominated (no index_rank field). Stamp unit_proven only; refuse live_proven_post_redeploy until plane redeploy matches ship tip."
+  },
+  "assumptions": {
+    "pins": "LOAD=0 for CI; PLASTICITY=0 / plasticity_enabled=false on land; no PROMOTE_AUTHORIZE; no SYNC_PEER/SYNC_RPC; FS_IDENTITY=session/workspace_session; no HUMAN_UNLOCK_3523; no MATURITY_RETRAIN; no DURABLE_WRITE promote; no PLASTIC_CRDT.",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT ⇒ multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven",
+    "scope": "LIVE-0012 path-only kind re-rank only. No LIVE-0010 rust codegen. No LIVE-0007/0008 fixture/binary enablement. No new MCP tool/mode. No autonomy-edge widen. No maturity silent mutate. L not raised."
+  },
+  "maturity_pin": {
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "unchanged": true,
+    "fs_mutated_during_ticket": false,
+    "cal_gate_passed": true
+  },
+  "unlock": {
+    "id": "human_unlock_3523_multi_host_soak",
+    "live_status": "absent",
+    "multi_host_claimed": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "fleet_posture": "single_host_proven"
+  },
+  "rank_policy": {
+    "index_rank": "named_decl_priority",
+    "ticket": "LIVE-0012",
+    "page_size_fixed": 100,
+    "hard_filter": false,
+    "priority_classes": ["named_decl", "other", "comment"],
+    "named_decl_kinds_min": [
+      "function_item",
+      "struct_item",
+      "enum_item",
+      "impl_item",
+      "mod_item",
+      "trait_item",
+      "type_item",
+      "const_item",
+      "static_item"
+    ],
+    "named_decl_kinds_extended": [
+      "macro_definition",
+      "union_item",
+      "function_definition",
+      "class_definition",
+      "class_specifier",
+      "struct_specifier",
+      "enum_specifier",
+      "type_definition",
+      "function_declaration",
+      "class_declaration",
+      "method_definition",
+      "method_declaration",
+      "interface_declaration",
+      "type_alias_declaration",
+      "enum_declaration",
+      "type_declaration",
+      "object_declaration"
+    ],
+    "comment_kinds_deferred": [
+      "line_comment",
+      "block_comment",
+      "doc_comment",
+      "comment",
+      "inner_doc_comment_marker",
+      "outer_doc_comment_marker",
+      "//",
+      "*contains*comment*"
+    ]
+  },
+  "phase0_live_baseline": {
+    "path": "crates/symbotree-daemon/src/platform.rs",
+    "returned_node_count": 100,
+    "named_decl_in_page_approx": 0,
+    "comment_dominated": true,
+    "first_kinds_sample": [
+      "source_file",
+      "line_comment",
+      "//",
+      "inner_doc_comment_marker",
+      "!",
+      "doc_comment"
+    ],
+    "selector_absent": true,
+    "path_policy": "suboptimal_index_dump",
+    "LIVE_0005_path_only_hello": "ok=true selector_absent=true",
+    "LIVE_0005_blank": "ok=false refuse_code=query_name_blank",
+    "LIVE_0005_miss": "ok=true not_found=true",
+    "LIVE_0011_sample": "roam no-focus → structured refuse (clamped preview ok=false)",
+    "LIVE_0004_sample": "land world_id blank → structured refuse (clamped preview ok=false)",
+    "land": {
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "e4_fs_stitch": "absent_single_host_poc",
+      "tip_git_sha": "77988544df9119edb7478ffd4be9c498896774d5"
+    }
+  },
+  "phase1_2_unit": {
+    "named_decl_in_page": 100,
+    "named_decl_density": 1.0,
+    "comment_in_page": 0,
+    "named_decl_in_file": 153,
+    "comment_in_file": 2094,
+    "returned_node_count": 100,
+    "index_limit": 100,
+    "selector_absent": true,
+    "path_policy": "suboptimal_index_dump",
+    "index_rank": "named_decl_priority",
+    "kinds_filter_hard_filter": false,
+    "target_met": true,
+    "tests": [
+      "platform::pack_context_tests::live_0012_path_only_named_decl_density_on_platform_rs",
+      "platform::pack_context_tests::live_0012_small_file_path_only_preserves_full_page_and_named_lookup",
+      "platform::pack_context_tests::live_0012_kind_priority_classes",
+      "allowlist::tests::live_0012_keeps_pack_context_off_autonomy_edge",
+      "platform::pack_context_tests::live_0005_path_only_keeps_selector_absent",
+      "platform::pack_context_tests::live_0005_empty_and_whitespace_name_refuse",
+      "platform::pack_context_tests::live_0005_named_zero_match_not_found",
+      "platform::pack_context_tests::live_0005_recovery_blank_then_name_then_edit",
+      "platform::pack_context_tests::live_0011_dispatch_tool_five_named_client_errors_structured"
+    ],
+    "ci": {
+      "cargo_fmt_check": true,
+      "clippy_workspace_D_warnings": true,
+      "cargo_test_workspace": true,
+      "LOAD": "0",
+      "PLASTICITY": "0"
+    }
+  },
+  "phase3_live": {
+    "path_only_platform_rs": {
+      "still_comment_dominated": true,
+      "index_rank_field_present": false,
+      "selector_absent": true,
+      "path_policy": "suboptimal_index_dump",
+      "interpretation": "tip lag — plane lacks LIVE-0012 binary"
+    },
+    "LIVE_0005_blank": {
+      "ok": false,
+      "refuse_code": "query_name_blank"
+    },
+    "land": {
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "maturity_fs_mutated": false,
+      "e4_fs_stitch": "absent_single_host_poc",
+      "tip_git_sha": "77988544df9119edb7478ffd4be9c498896774d5"
+    },
+    "list_promote_status": {
+      "main_untouched": true,
+      "promote_ready_claim": false,
+      "status_present": false
+    }
+  },
+  "acceptance": [
+    {
+      "id": "density_unit",
+      "metric": "path_only_named_decl_density on platform.rs",
+      "baseline": "≈0/100 named (comment-dominated)",
+      "target": "≥80/100",
+      "result": "100/100 (density=1.0)",
+      "method": "unit",
+      "pass": true
+    },
+    {
+      "id": "honesty_selector_absent",
+      "metric": "selector_absent / path_policy",
+      "target": "true / suboptimal_index_dump",
+      "result": "unchanged unit+live",
+      "method": "unit + live",
+      "pass": true
+    },
+    {
+      "id": "LIVE_0005_hold",
+      "target": "blank/miss/path-only/edit hold",
+      "result": "unit green; live blank hold",
+      "method": "unit + live",
+      "pass": true
+    },
+    {
+      "id": "LIVE_0011_hold",
+      "target": "five structured refuses",
+      "result": "unit green",
+      "method": "unit",
+      "pass": true
+    },
+    {
+      "id": "LIVE_0004_hold",
+      "target": "three structured refuses",
+      "result": "allowlist + live sample hold",
+      "method": "unit + live",
+      "pass": true
+    },
+    {
+      "id": "mcp_tools_new",
+      "target": 0,
+      "result": 0,
+      "method": "land plasticity",
+      "pass": true
+    },
+    {
+      "id": "maturity",
+      "target": "5e29a6ec… unchanged",
+      "result": "unchanged",
+      "method": "sha256sum",
+      "pass": true
+    },
+    {
+      "id": "live_density",
+      "target": "≥80/100 when tip matches",
+      "result": "deferred — tip lag",
+      "method": "live MCP",
+      "pass": "deferred_tip_lag"
+    }
+  ],
+  "residuals": [
+    "LIVE-0010 rust codegen / language_unsupported_codegen",
+    "LIVE-0007/0008 USDT/bpftime fixture/binary enablement",
+    "multi-host unlock / L5 / promote_ready",
+    "live_proven_post_redeploy for LIVE-0012 (await plane tip match)"
+  ],
+  "explicit_non_claims": [
+    "not live_proven_post_redeploy",
+    "not multi-host",
+    "not L5 / promote_ready",
+    "not new MCP tool / pack_context mode",
+    "not path-only as locate success",
+    "L not raised",
+    "maturity not mutated"
+  ],
+  "falsifier": "After ship (+ redeploy if plane lags), path-only on platform.rs still returns ≥90% comment kinds in the first page without kinds_filter honesty documenting a deliberate filter — OR selector_absent cleared — OR LIVE-0011 five codes regress to opaque -32000."
+}

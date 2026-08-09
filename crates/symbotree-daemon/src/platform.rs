@@ -2145,8 +2145,7 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             .node_hashes(&path)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
         let total = hashes.len();
-        let (nodes, rank_honesty) =
-            rank_path_only_index_page(hashes, MAX_INDEXED_NODES_REPORTED);
+        let (nodes, rank_honesty) = rank_path_only_index_page(hashes, MAX_INDEXED_NODES_REPORTED);
         let index_truncated = total > nodes.len();
         // COGARCH-3525: bare index dumps always carry selector_absent honesty so
         // agents do not treat ok=true + truncated nodes as a successful locate.
@@ -5663,7 +5662,10 @@ mod pack_context_tests {
             MAX_INDEXED_NODES_REPORTED
         );
         assert_eq!(index["index_limit"], MAX_INDEXED_NODES_REPORTED);
-        assert_eq!(index["kinds_filter"]["page_size_fixed"], MAX_INDEXED_NODES_REPORTED);
+        assert_eq!(
+            index["kinds_filter"]["page_size_fixed"],
+            MAX_INDEXED_NODES_REPORTED
+        );
         assert_eq!(index["kinds_filter"]["hard_filter"], false);
         assert_eq!(index["kinds_filter"]["comment_kinds_deferred"], true);
 
@@ -5689,16 +5691,22 @@ mod pack_context_tests {
             index["named_decl_in_page"].as_u64().unwrap() as usize,
             named
         );
-        assert_eq!(index["comment_in_page"].as_u64().unwrap() as usize, comments);
+        assert_eq!(
+            index["comment_in_page"].as_u64().unwrap() as usize,
+            comments
+        );
         assert!(
             named >= 80,
             "LIVE-0012 density target ≥80/100 named decls; got {named}/{} (comments={comments}): {index}",
             MAX_INDEXED_NODES_REPORTED
         );
         let density = index["named_decl_density"].as_f64().unwrap();
-        assert!(
-            density >= 0.8,
-            "named_decl_density {density} < 0.8"
+        assert!(density >= 0.8, "named_decl_density {density} < 0.8");
+        eprintln!(
+            "LIVE-0012 unit density: named_decl_in_page={named}/{} density={density:.4} comment_in_page={comments} named_decl_in_file={} comment_in_file={}",
+            MAX_INDEXED_NODES_REPORTED,
+            index["named_decl_in_file"],
+            index["comment_in_file"]
         );
         // Comments must not dominate the first page after re-rank.
         assert!(
@@ -5751,7 +5759,10 @@ mod pack_context_tests {
         assert_eq!(index["index_rank"], PATH_ONLY_INDEX_RANK);
         // At least one named decl (function_definition greet) should be present.
         let named = index["named_decl_in_page"].as_u64().unwrap();
-        assert!(named >= 1, "hello.py should surface function_definition: {index}");
+        assert!(
+            named >= 1,
+            "hello.py should surface function_definition: {index}"
+        );
 
         let named_hit = query_ast_node(QueryAstNodeRequest {
             path,
