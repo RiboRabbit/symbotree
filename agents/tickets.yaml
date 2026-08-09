@@ -6020,16 +6020,24 @@ phases:
         title: Coordinated task split orchestrator (K-agent eval)
         epic: WORLD-3600
         priority: 185
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
+            docs/project-files/14-world/WORLD-3606-orchestrator-evidence.json,
+            docs/project-files/14-world/WORLD-3606-orchestrator-notes.md,
+            crates/symbotree-daemon/src/task_orchestrator.rs,
             crates/symbotree-daemon/src/agent_tool_paths.rs,
-            python/symbotree_orchestrator/,
+            crates/symbotree-daemon/src/agent_leases.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/task_orchestrator.py,
           ]
         notes: >
-          Assign leases via quest/σ; agents follow COGARCH-3525 playbooks;
-          speedup ≥ 0.6K for K≤4 disjoint; J harness non-regress.
+          D6 planner assigns disjoint leases from quest/σ/continent scores;
+          agents follow COGARCH-3525 playbooks; wall-clock ≤ solo/(0.6K) for K∈{2,4};
+          mean J on own lease not worse than solo; vs naive land-everything ≥20% J
+          reduction under stated fixture assumptions. Overlap refuse at plan time
+          (reuses 3605). Library+bin (no new MCP tool). Maturity pin untouched
+          (sha256 5e29a6ec…). mcp_tools_new=0. Next: WORLD-3607 (unlock-gated).
         depends_on: [WORLD-3605]
 
       - id: WORLD-3607
