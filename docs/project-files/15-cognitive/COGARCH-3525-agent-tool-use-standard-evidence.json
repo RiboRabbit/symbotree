@@ -238,11 +238,11 @@
     },
     {
       "id": "N4",
-      "issue": "Empty name query returns ok=false (LIVE-0005 partially closed live)",
+      "issue": "Empty name / named-miss honesty (LIVE-0005 closed live)",
       "class": "honesty",
       "severity": "low",
       "ship_now": false,
-      "notes": "Confirm in unit tests; residual policy doc only"
+      "notes": "live_proven_post_redeploy on tip bc9c106 (PR #235)"
     },
     {
       "id": "N5",
@@ -393,19 +393,20 @@
       "id": "LIVE-0005",
       "class": "bug",
       "tool": "query_ast_node",
-      "repro": "name=\"\" / whitespace / does_not_exist_xyzzy",
+      "repro": "name=\"\" / whitespace / source-absent miss name",
       "invariant_broken_or_opportunity": "Empty-name + named-miss honesty close-out",
       "metric": {
         "name": "empty_name_ok_and_named_miss_not_found",
         "baseline": "blank → accidental masked_parse ok=false; miss → ok=true match_count=0 without not_found",
         "target": "blank → ok=false refuse_code=query_name_blank; miss → ok=true not_found=true; path-only selector_absent non-regress",
-        "method": "unit live_0005_* + Phase 0 live baseline; live post-redeploy residual"
+        "method": "unit live_0005_* + live private-plane post-redeploy on tip bc9c106"
       },
       "complexity": "O(1)",
       "risk": "low",
-      "ship_now": "shipped_unit",
-      "rationale": "LIVE-0005 unit_proven on existing query_ast_node path; no new tool",
-      "status": "unit_proven",
+      "ship_now": "shipped_live",
+      "rationale": "LIVE-0005 live_proven_post_redeploy on existing query_ast_node path; no new tool",
+      "status": "live_proven_post_redeploy",
+      "pr": "https://github.com/RiboRabbit/symbotree/pull/235",
       "evidence": "docs/project-files/14-world/LIVE-0005-query-ast-empty-name-evidence.json"
     },
     {
@@ -503,8 +504,6 @@
   "deferred": [
     "TOOLSTD-0005",
     "TOOLSTD-0006",
-    "LIVE-0004",
-    "LIVE-0005",
     "LIVE-0006",
     "LIVE-0007",
     "LIVE-0008",

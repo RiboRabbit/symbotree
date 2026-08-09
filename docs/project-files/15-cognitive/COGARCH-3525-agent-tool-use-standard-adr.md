@@ -132,7 +132,7 @@ Ratio \(\ge 6.1\). Land cannot identify `node_id`, so it is **not** informationa
 
 **Not shipped:** 3523 multi-host; LIVE-0007..0010.  
 **LIVE-0004:** structured refuse **live_proven_post_redeploy** (PR #233 → tip `55e5c34…`).  
-**LIVE-0005:** empty-name / miss honesty **unit_proven** (see `LIVE-0005-query-ast-empty-name-evidence.json`; live post-redeploy residual).
+**LIVE-0005:** empty-name / miss honesty **live_proven_post_redeploy** (PR #235 → tip `bc9c106…`; see `LIVE-0005-query-ast-empty-name-evidence.json`).
 
 ---
 
