@@ -1,6 +1,6 @@
 # LIVE-0008 — USDT JIT fixture under session allowlist
 
-**Status:** `unit_proven` (tip lag — not `live_proven_post_redeploy`)  
+**Status:** `unit_proven` (awaiting PR merge + redeploy — not `live_proven_post_redeploy`)  
 **PR:** https://github.com/RiboRabbit/symbotree/pull/244  
 **Branch:** `cursor/live-0008-usdt-jit-fixture-a535`  
 **Evidence:** `docs/project-files/14-world/LIVE-0008-usdt-jit-fixture-evidence.json`
@@ -24,19 +24,25 @@
 
 Complexity: inject \(O(|span|)\) AST rewrite; refuse construction \(O(1)\).
 
-## Tip lag (honest)
+## Tip lag (honest) — post MCP redeploy
 
 | Tip | SHA |
 |-----|-----|
-| origin/main (workspace) | `b676c15…` (Merge PR #243) |
-| Plane `world_commit.tip_git_sha` | `535f1f2…` (Merge PR #242 LIVE-0010) |
-| This branch | see evidence `git_sha_branch` |
+| origin/main | `b676c15…` (Merge PR #243) |
+| Plane `world_commit.tip_git_sha` (post redeploy) | `b676c15…` — **equals main** |
+| This branch / PR #244 | unmerged — **OPEN** |
 
-Live call `inject_usdt_markers(.symbotree/fixtures/gc_heavy_app.js)` still returns **MCP `-32000` session-cache-miss** because the fixture is not on plane checkout yet. After redeploy catching this PR: expect `ok=true` + `marker_count≥1`, and missing JIT → `usdt_source_not_found`.
+Redeploy closed plane↔main lag. LIVE-0008 still absent: live
+`inject_usdt_markers(.symbotree/fixtures/gc_heavy_app.js)` and attach still return
+**MCP `-32000` session-cache-miss**. Missing-JIT path also still `-32000`
+(`usdt_source_not_found` not live until PR tip).
 
-## Non-regress (live on lagged tip)
+**Gate for `live_proven_post_redeploy`:** merge PR #244 → redeploy plane on that tip →
+expect `ok=true` + `marker_count≥1` on fixture, and miss → `usdt_source_not_found`.
 
-- LIVE-0011: `usdt_language_unsupported`, `probe_binary_not_found`, `surgery_target_not_found`
+## Non-regress (live on main tip)
+
+- LIVE-0011: `usdt_language_unsupported`, `probe_binary_not_found`
 - LIVE-0010: rust `parameterized_query` → `language_unsupported_codegen`
 - LIVE-0005: blank name → `query_name_blank`
 - LIVE-0012: path-only `selector_absent=true`, `named_decl_density=1.0`
@@ -47,10 +53,12 @@ Live call `inject_usdt_markers(.symbotree/fixtures/gc_heavy_app.js)` still retur
 
 `LOAD=0`, `PLASTICITY=0`. Do **not** set `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0` (breaks cal_gate). No `PROMOTE_AUTHORIZE` / `SYNC_*` / `HUMAN_UNLOCK_3523` / maturity retrain. Maturity sha256 `5e29a6ec…` unchanged.
 
+Local CI green. CircleCI statuses on PR (and on main tip) all report failure at t≈0 — treat as project-wide reporting unless a job log shows a LIVE-0008-specific fail.
+
 ## Residual
 
+- **Merge + redeploy** for LIVE-0008 live prove
 - **LIVE-0007** — bpftime allowlisted debug-binary fixture enablement
-- LIVE-0008 `live_proven_post_redeploy` after plane tip includes this PR
 - Multi-host unlock still absent
 
 ## Explicit non-claims
