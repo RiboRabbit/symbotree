@@ -131,7 +131,8 @@ Ratio \(\ge 6.1\). Land cannot identify `node_id`, so it is **not** informationa
 | TOOLSTD-0004 | `agent_tool_paths` harness | \(J_{opt}<J_{naive}\) for each job under LOAD=0 |
 
 **Not shipped:** 3523 multi-host; LIVE-0007..0010.  
-**LIVE-0004:** structured refuse **live_proven_post_redeploy** (PR #233 → tip `55e5c34…`).
+**LIVE-0004:** structured refuse **live_proven_post_redeploy** (PR #233 → tip `55e5c34…`).  
+**LIVE-0005:** empty-name / miss honesty **unit_proven** (see `LIVE-0005-query-ast-empty-name-evidence.json`; live post-redeploy residual).
 
 ---
 

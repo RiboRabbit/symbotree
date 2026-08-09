@@ -130,7 +130,9 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 hash/node_id), then `pack_context` mode=edit with the returned \
                 hash+node_id — do not treat a bare path-only index dump as a \
                 successful locate (reply carries selector_absent=true / \
-                path_policy=suboptimal_index_dump when no selector is given)."
+                path_policy=suboptimal_index_dump when no selector is given). \
+                LIVE-0005: empty/whitespace name → ok=false refuse_code=query_name_blank; \
+                named zero-match → ok=true not_found=true match_count=0."
                 .into(),
             input_schema: json!({
                 "type": "object",
@@ -150,8 +152,10 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "name": {
                         "type": "string",
                         "description": "Named subtree identifier (function / type name). \
-                            Preferred selector for the COGARCH-3525 R3 locate path; \
-                            empty name returns ok=false."
+                            Preferred selector for the COGARCH-3525 R3 locate path. \
+                            LIVE-0005: empty/whitespace name → ok=false refuse_code=query_name_blank \
+                            + recovery_hint (not an index dump); named zero-match → ok=true \
+                            not_found=true match_count=0 + recovery_hint."
                     },
                     "cache": {
                         "type": "string",

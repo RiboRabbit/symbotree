@@ -644,4 +644,33 @@ mod tests {
             "pack_context schema must advertise LIVE-0004 structured refuse"
         );
     }
+
+    /// LIVE-0005: empty-name / miss honesty rides existing query_ast_node —
+    /// no new tool; pack_context stays off autonomy-edge (A6/A7).
+    #[test]
+    fn live_0005_keeps_pack_context_off_autonomy_edge() {
+        assert!(ToolAllowlist::autonomy().allows("pack_context"));
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        assert!(!AUTONOMY_EDGE_TOOLS.contains(&"pack_context"));
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+        assert!(AUTONOMY_EDGE_TOOLS.contains(&"query_ast_node"));
+
+        let query = crate::mcp::mcp_tools()
+            .into_iter()
+            .find(|t| t.name == "query_ast_node")
+            .expect("query_ast_node");
+        let schema = query.input_schema.to_string();
+        assert!(
+            schema.contains("LIVE-0005")
+                || schema.contains("query_name_blank")
+                || schema.contains("not_found"),
+            "query_ast_node schema must advertise LIVE-0005 empty-name / miss honesty: {schema}"
+        );
+        assert!(
+            query.description.contains("selector_absent")
+                || schema.contains("selector_absent")
+                || query.description.contains("COGARCH-3525"),
+            "must keep 3525 selector_absent docs"
+        );
+    }
 }

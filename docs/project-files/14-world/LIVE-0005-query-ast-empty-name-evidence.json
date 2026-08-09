@@ -1,0 +1,171 @@
+{
+  "ticket": "LIVE-0005",
+  "epic": "WORLD-3600",
+  "phase": 46,
+  "status": "unit_proven",
+  "claim": "Finish empty-name / missing-selector honesty for query_ast_node on the existing tool path: empty/whitespace name ⇒ ok=false refuse_code=query_name_blank + recovery_hint (not masked_parse lie, not index dump); path-only keeps COGARCH-3525 selector_absent; named zero-match ⇒ ok=true not_found=true match_count=0 + recovery_hint. Agent recovery blank→name→edit succeeds under LOAD=0 (unit). No new MCP tool/mode. Unlock absent honesty unchanged. Maturity pin untouched.",
+  "measured_at": "2026-08-09T14:00:00Z",
+  "git_sha_workspace": "PENDING_COMMIT",
+  "tip_base": "6f2606c717bb862be06edff38a49836dfcd2d390",
+  "tip_contains_55e5c34": true,
+  "branch": "cursor/live-0005-query-ast-empty-name-8cae",
+  "phase0_evidence": "docs/project-files/14-world/LIVE-0005-query-ast-empty-name-phase0-evidence.json",
+  "assumptions": {
+    "plane_checkout_lag": "Live private-plane tip still at 55e5c34 until redeploy; unit_proven on workspace. live_proven_post_redeploy is a residual after MCP image picks up this merge.",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT ⇒ multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven unchanged",
+    "scope": "LIVE-0005 only"
+  },
+  "schema": {
+    "library_helpers": [
+      "crates/symbotree-daemon/src/platform.rs::query_name_blank_refuse",
+      "crates/symbotree-daemon/src/platform.rs::name_lookup_miss_fields",
+      "crates/symbotree-daemon/src/platform.rs::query_ast_node"
+    ],
+    "mcp_schema": "crates/symbotree-daemon/src/mcp.rs query_ast_node name + description",
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0,
+    "refuse_codes_proven": ["query_name_blank"],
+    "miss_policy": "ok=true + not_found=true + match_count=0 + recovery_hint"
+  },
+  "mathematical_claim": {
+    "statement": "Blank-name refuse is O(1) fixed-key JSON before parse. Named-miss honesty is O(1) field stamp after lookup. Never Θ(N) full-repo pack. Unlock absent ⇒ multi_host_claimed=0 ∧ e4 unchanged.",
+    "latex": "T_{\\mathrm{blank\\_refuse}}=O(1);\\quad T_{\\mathrm{miss\\_stamp}}=O(1);\\quad \\mathrm{name\\_blank}\\Rightarrow\\mathrm{ok}=0;\\quad \\mathrm{named\\_miss}\\Rightarrow\\mathrm{ok}=1\\land\\mathrm{not\\_found}=1",
+    "complexity": {
+      "refuse_construction": "O(1)",
+      "miss_stamp": "O(1)",
+      "full_repo_pack": "refused",
+      "proof_sketch": "Blank check is trim+branch before parse_source_file; miss stamp inserts a constant key set into an existing JSON object; path-only still uses bounded index (CTXPACK-1903) with selector_absent."
+    },
+    "falsifier": "Blank name returns ok=true index dump or masked_parse lie; named miss lacks not_found; new MCP tool; multi_host_claimed without unlock; maturity silent mutate"
+  },
+  "maturity_pin": {
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "unchanged": true,
+    "fs_mutated_during_ticket": false
+  },
+  "unlock": {
+    "id": "human_unlock_3523_multi_host_soak",
+    "live_status": "absent",
+    "multi_host_claimed": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "fleet_posture": "single_host_proven"
+  },
+  "phase0_before": {
+    "empty_name": "ok=false masked_parse=true (accidental contains(\"\"))",
+    "whitespace_name": "ok=false masked_parse=true (accidental)",
+    "path_only": "selector_absent=true (3525 ok)",
+    "zero_match": "ok=true match_count=0 without not_found"
+  },
+  "acceptance": {
+    "A1_empty_whitespace": {
+      "pass": true,
+      "method": "platform::live_0005_empty_and_whitespace_name_refuse"
+    },
+    "A2_path_only_selector_absent": {
+      "pass": true,
+      "method": "platform::live_0005_path_only_keeps_selector_absent"
+    },
+    "A3_zero_match_policy": {
+      "pass": true,
+      "policy": "ok=true + not_found=true",
+      "method": "platform::live_0005_named_zero_match_not_found"
+    },
+    "A4_recovery": {
+      "pass": true,
+      "method": "platform::live_0005_recovery_blank_then_name_then_edit",
+      "live_path": "phase0 name→edit proven; post-impl shape awaits redeploy"
+    },
+    "A5_complexity_O1": {
+      "pass": true
+    },
+    "A6_mcp_tools_new": {
+      "pass": true,
+      "value": 0
+    },
+    "A7_edge": {
+      "pass": true,
+      "method": "allowlist::live_0005_keeps_pack_context_off_autonomy_edge",
+      "pack_context_on_autonomy_edge": false
+    },
+    "A8_unlock_honesty": {
+      "pass": true,
+      "multi_host_claimed": false,
+      "e4_fs_stitch": "absent_single_host_poc"
+    },
+    "A9_fleet_live0004_non_regress": {
+      "pass": true,
+      "method": "Phase 0 live LIVE-0004 refuse codes + WORLD-3608 unlock-absent posture"
+    },
+    "A10_envelopes_3508_3525": {
+      "pass": true,
+      "method": "Phase 0 land/roam/evolve + selector_absent unit"
+    },
+    "A11_maturity": {
+      "pass": true,
+      "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
+    },
+    "A12_catalog": {
+      "pass": true,
+      "status": "unit_proven"
+    },
+    "A13_local_ci": {
+      "pass": "PENDING",
+      "note": "cargo fmt/clippy/test workspace under LOAD=0"
+    }
+  },
+  "tests": {
+    "unit": [
+      "platform::pack_context_tests::live_0005_empty_and_whitespace_name_refuse",
+      "platform::pack_context_tests::live_0005_path_only_keeps_selector_absent",
+      "platform::pack_context_tests::live_0005_named_zero_match_not_found",
+      "platform::pack_context_tests::live_0005_recovery_blank_then_name_then_edit",
+      "platform::pack_context_tests::live_0005_blank_name_with_hash_uses_hash_selector",
+      "allowlist::tests::live_0005_keeps_pack_context_off_autonomy_edge"
+    ],
+    "regression_list": [
+      "3508-3525 honesty envelopes",
+      "WORLD-3608 unlock-absent / single_host_proven",
+      "LIVE-0004 structured refuse non-regress",
+      "maturity pin byte-identity restore fixtures"
+    ],
+    "flakiness_controls": {
+      "LOAD": "0 for CI",
+      "PLASTICITY": "fail-closed default",
+      "HUMAN_UNLOCK_3523": "absent",
+      "maturity_restore": "autouse fixtures; pin sha256 5e29a6ec…"
+    }
+  },
+  "recovery_playbooks": [
+    {
+      "id": "blank_name",
+      "trigger": "refuse_code=query_name_blank",
+      "action": "retry_with_nonempty_name then pack_context edit(hash,node_id)"
+    },
+    {
+      "id": "named_miss",
+      "trigger": "not_found=true OR match_count=0 on named lookup",
+      "action": "retry_with_correct_name_or_land_roam; never edit on miss"
+    }
+  ],
+  "stress_test": [
+    "ok=false on zero-match would break search-miss clients that treat ok as transport success",
+    "one-line reason without refuse_code insufficient for machine recovery",
+    "agents ignoring selector_absent still thrash on index dumps — out of LIVE-0005 scope"
+  ],
+  "residuals": [
+    "LIVE-0005 live_proven_post_redeploy after private-plane MCP image includes this merge",
+    "LIVE-0007..0010",
+    "L5 forbidden",
+    "multi-host remains unlock-gated"
+  ],
+  "non_goals_honored": [
+    "no multi-host invent",
+    "no WorldCommit/fleet redesign",
+    "no LIVE-0004 refuse redesign",
+    "no new MCP tool / pack_context mode",
+    "no edge widen",
+    "no L5 / promote_ready",
+    "no maturity retrain"
+  ]
+}

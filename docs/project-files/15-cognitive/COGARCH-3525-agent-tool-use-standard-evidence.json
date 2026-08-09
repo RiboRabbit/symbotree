@@ -393,18 +393,20 @@
       "id": "LIVE-0005",
       "class": "bug",
       "tool": "query_ast_node",
-      "repro": "name=\"\"",
-      "invariant_broken_or_opportunity": "Empty-name policy — live now returns ok=false",
+      "repro": "name=\"\" / whitespace / does_not_exist_xyzzy",
+      "invariant_broken_or_opportunity": "Empty-name + named-miss honesty close-out",
       "metric": {
-        "name": "empty_name_ok",
-        "baseline": "was ok=true dump historically",
-        "target": "ok=false",
-        "method": "live Phase 0 observed ok=false"
+        "name": "empty_name_ok_and_named_miss_not_found",
+        "baseline": "blank → accidental masked_parse ok=false; miss → ok=true match_count=0 without not_found",
+        "target": "blank → ok=false refuse_code=query_name_blank; miss → ok=true not_found=true; path-only selector_absent non-regress",
+        "method": "unit live_0005_* + Phase 0 live baseline; live post-redeploy residual"
       },
       "complexity": "O(1)",
       "risk": "low",
-      "ship_now": "no",
-      "rationale": "Already fixed live; keep regression assertion via selector tests"
+      "ship_now": "shipped_unit",
+      "rationale": "LIVE-0005 unit_proven on existing query_ast_node path; no new tool",
+      "status": "unit_proven",
+      "evidence": "docs/project-files/14-world/LIVE-0005-query-ast-empty-name-evidence.json"
     },
     {
       "id": "LIVE-0006",
