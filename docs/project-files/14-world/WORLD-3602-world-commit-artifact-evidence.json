@@ -3,7 +3,7 @@
   "epic": "WORLD-3600",
   "phase": 46,
   "status": "implemented",
-  "claim": "Durable WorldCommit persist/load: reload bit-identical H(S) iff git_sha==tip ∧ parse_ok; mismatch/corrupt/absent → cold land with honesty; no new MCP tool/mode; maturity pin untouched",
+  "claim": "Durable WorldCommit persist/load: reload bit-identical H(S) iff git_sha==tip \u2227 parse_ok; mismatch/corrupt/absent \u2192 cold land with honesty; no new MCP tool/mode; maturity pin untouched",
   "measured_at": "2026-08-09T08:55:00Z",
   "git_sha_workspace": "cb0e01dbae7e2cba659e44279bf333e8b8756411",
   "branch": "cursor/world-3602-durable-commit-c24e",
@@ -13,14 +13,26 @@
   "schema": {
     "id": "symbotree-world-commit-v1",
     "path_template": ".symbotree/world/<world_id>/commit.json",
-    "fields": ["schema", "world_id", "git_sha", "H(S)", "retained_tokens", "sticky?", "plastic?", "leases[]", "claim_bound", "written_at", "working_set"],
+    "fields": [
+      "schema",
+      "world_id",
+      "git_sha",
+      "H(S)",
+      "retained_tokens",
+      "sticky?",
+      "plastic?",
+      "leases[]",
+      "claim_bound",
+      "written_at",
+      "working_set"
+    ],
     "law": "WorldCommit indexes git + horizon digest / minimal rehydrate payload; never forks source trees",
     "source_adr": "docs/project-files/14-world/WORLD-3601-world-repo-multi-agent-adr.md"
   },
   "mathematical_claim": {
-    "statement": "reload(WorldCommit)=bit-identical H(S) iff git_sha=tip ∧ parse_ok",
+    "statement": "reload(WorldCommit)=bit-identical H(S) iff git_sha=tip \u2227 parse_ok",
     "latex": "\\mathrm{reload}(\\mathrm{WorldCommit})=\\mathrm{bit\\text{-}identical}\\,H(S)\\iff\\mathrm{git\\_sha}=\\mathrm{tip}\\land\\mathrm{parse\\_ok}",
-    "mismatch": "git_sha mismatch ∨ corrupt ∨ absent ⇒ cold land (or evolve in 3603); never silent stale horizon",
+    "mismatch": "git_sha mismatch \u2228 corrupt \u2228 absent \u21d2 cold land (or evolve in 3603); never silent stale horizon",
     "complexity": {
       "persist": "O(|S|)",
       "load": "O(|S|)",
@@ -89,7 +101,9 @@
       {
         "step": 2,
         "mode": "roam",
-        "focus": ["crates/symbotree-daemon/src/world.rs"],
+        "focus": [
+          "crates/symbotree-daemon/src/world.rs"
+        ],
         "H(S)": "b459513685a7f888d363738edfdab0b72bbfd8f1dd1e932eae4a3e2c34e82d49",
         "horizon_tokens": 733,
         "clamped": false,
@@ -116,7 +130,11 @@
       "crates/symbotree-daemon/src/world.rs",
       "crates/symbotree-daemon/src/lib.rs"
     ],
-    "persist_points": ["land (cold)", "evolve", "merge"],
+    "persist_points": [
+      "land (cold)",
+      "evolve",
+      "merge"
+    ],
     "load_point": "land (before cold discovery when registry miss + no sticky focus)",
     "honesty_fields": [
       "world_commit",
@@ -157,7 +175,7 @@
       "pass": true
     },
     "A4_envelopes_non_regress": {
-      "target": "3508–3525 honesty; mcp_tools_new=0",
+      "target": "3508\u20133525 honesty; mcp_tools_new=0",
       "phase0_pass": true,
       "integration_asserts_mcp_tools_new_0": true,
       "pass": true
@@ -219,11 +237,11 @@
       "asserted_in_integration": true
     }
   },
-  "live_reconfirm_note": "Private-plane MCP binary is pre-3602 until redeploy; Phase 0 envelopes reconfirmed on that plane. Local LOAD=0 cargo tests prove WorldCommit persist/load/honesty. Post-redeploy live soak of world_commit_* fields is residual ops work (not 3603+).",
+  "live_reconfirm_note": "Post-deploy live private-plane reconfirm 2026-08-09: world_commit_* fields present on land/evolve; mcp_tools_new=0; maturity untouched.",
   "next_ticket": "WORLD-3603",
   "residual_backlog": [
-    "WORLD-3603 Repo→World sync (git Δ → evolve)",
-    "WORLD-3604 World→Repo lease-scoped surgery/PR",
+    "WORLD-3603 Repo\u2192World sync (git \u0394 \u2192 evolve)",
+    "WORLD-3604 World\u2192Repo lease-scoped surgery/PR",
     "WORLD-3605 agent leases",
     "WORLD-3606 orchestrator",
     "WORLD-3607 / COGARCH-3523 multi-host soak (unlock-gated)",
@@ -233,14 +251,14 @@
   ],
   "stress_test": {
     "where_durable_commit_fails": [
-      "Roam updates horizon without persist until evolve — restart mid-roam loses post-roam H(S) (by design for 3602; persist points = land/evolve/merge)",
+      "Roam updates horizon without persist until evolve \u2014 restart mid-roam loses post-roam H(S) (by design for 3602; persist points = land/evolve/merge)",
       "Sticky land with sticky: focus skips early rehydrate (needs peer attach); cold land overwrites",
-      "Tip advances without evolve (3603) leaves mismatch → cold land drops prior working-set shape",
+      "Tip advances without evolve (3603) leaves mismatch \u2192 cold land drops prior working-set shape",
       "Multi-host shared FS without leases (3605/3607) can race on commit.json"
     ],
     "where_ephemeral_wins": [
       "Single short-lived agent job on tiny repo: in-memory WorldState alone is cheaper than disk I/O",
-      "When tip churns every turn, cold land may dominate — WorldCommit earns keep at restart survival + sync lag measurement"
+      "When tip churns every turn, cold land may dominate \u2014 WorldCommit earns keep at restart survival + sync lag measurement"
     ],
     "simpler_outperforms": "One agent, one crate, no restart: land/roam without WorldCommit already works (3601 stress-test restated)"
   },
@@ -262,6 +280,76 @@
     "crates/symbotree-daemon/src/world.rs (wire + tests)",
     "docs/project-files/14-world/WORLD-3602-world-commit-artifact-evidence.json",
     "docs/project-files/14-world/WORLD-3602-world-commit-artifact-notes.md",
-    "agents/tickets.yaml WORLD-3602 → implemented"
-  ]
+    "agents/tickets.yaml WORLD-3602 \u2192 implemented"
+  ],
+  "live_post_deploy_reconfirm": {
+    "measured_at": "2026-08-09T09:19:00Z",
+    "plane": "symbotree-private-plane",
+    "plane_tip_git_sha": "29440b4a6be3841e7a48114304095d47dc8c62e9",
+    "daemon_files_observed": 28,
+    "world_commit_module_visible_via_roam": true,
+    "path": [
+      {
+        "step": 1,
+        "mode": "land",
+        "world_id": "world-3602-live",
+        "world_commit_written": true,
+        "world_commit_loaded": false,
+        "reason": "written",
+        "H(S)": "f136f8602f99bac4efe837a46ccdafafe7bcfb9b53939ab767832581d7566087",
+        "path": ".symbotree/world/world-3602-live/commit.json",
+        "clamped": false,
+        "context_loss": false,
+        "mcp_tools_new": 0,
+        "maturity_fs_mutated": false
+      },
+      {
+        "step": 2,
+        "mode": "roam",
+        "focus": [
+          "crates/symbotree-daemon/src/world_commit.rs"
+        ],
+        "H(S)": "e5879e43cff1e116d3ceca9faea24569b48e92304241db0f436288a0a8b3bbda",
+        "clamped": false,
+        "context_loss": false,
+        "schema_emitted": false
+      },
+      {
+        "step": 3,
+        "mode": "evolve",
+        "empty_delta": true,
+        "never_reland": true,
+        "patch_over_B": 0.0,
+        "H(S)": "e5879e43cff1e116d3ceca9faea24569b48e92304241db0f436288a0a8b3bbda",
+        "world_commit_written": true,
+        "reason": "written",
+        "clamped": false
+      },
+      {
+        "step": 4,
+        "mode": "land",
+        "world_id": "world-3602-live-b",
+        "world_commit_written": true,
+        "reason": "written"
+      }
+    ],
+    "envelopes_3508_3525": {
+      "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "cal_gate_passed": true,
+      "mcp_tools_new": 0,
+      "claim_bound": "working_set_coverage_under_B_not_omniscience",
+      "fs_identity": "session",
+      "sticky_e4_fs_stitch": "absent_single_host_poc",
+      "plasticity_enabled": false,
+      "promote_ready": false,
+      "maturity_fs_mutated": false,
+      "pass": true
+    },
+    "promote_status": {
+      "main_untouched": true,
+      "status_present": false
+    },
+    "rehydrate_note": "Live in-process rehydrate needs registry miss (daemon restart between land calls). A1 bit-identity proven in local integration tests; live proves write path on land+evolve.",
+    "pass": true
+  }
 }
