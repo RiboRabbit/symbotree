@@ -732,10 +732,10 @@ fn evidence_status_pass(root: &Path, ticket: &str) -> bool {
         _ => return false,
     };
     let path = root.join(rel);
-    let Ok(raw) = fs::read_to_string(&path) else {
+    let Ok(text) = fs::read_to_string(&path) else {
         return false;
     };
-    let Ok(v) = serde_json::from_str::<Value>(&raw) else {
+    let Ok(v) = serde_json::from_str::<Value>(&text) else {
         return false;
     };
     // Documented non-fixture / implemented statuses count as Wi evidence sources,

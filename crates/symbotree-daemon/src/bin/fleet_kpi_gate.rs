@@ -100,12 +100,12 @@ fn main() {
                 );
             }
             let live = live_envelope_json.as_ref().map(|p| {
-                let raw = fs::read_to_string(p).expect("read live envelope");
-                serde_json::from_str(&raw).expect("parse live envelope")
+                let text = fs::read_to_string(p).expect("read live envelope");
+                serde_json::from_str(&text).expect("parse live envelope")
             });
             let overrides = overrides_json.as_ref().map(|p| {
-                let raw = fs::read_to_string(p).expect("read overrides");
-                serde_json::from_str(&raw).expect("parse overrides")
+                let text = fs::read_to_string(p).expect("read overrides");
+                serde_json::from_str(&text).expect("parse overrides")
             });
             let input = build_input_from_workspace(&root, live.as_ref(), overrides.as_ref());
             let r = evaluate_fleet_gate(&input);

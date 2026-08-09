@@ -295,8 +295,8 @@
     },
     "A13_local_ci": {
       "target": "fmt + clippy -D warnings + LOAD=0 cargo test --workspace (+ Python)",
-      "observed": "pending_full_ci_before_done",
-      "pass": false
+      "observed": "cargo fmt --check ok; LOAD=0 cargo clippy --workspace --all-targets -- -D warnings ok; LOAD=0 cargo test --workspace ok (incl. host_parse after rename of &raw); pytest test_fleet_kpi_gate.py 4 passed; maturity sha256 5e29a6ec… unchanged",
+      "pass": true
     }
   },
   "test_matrix": {
@@ -311,7 +311,8 @@
       "pack_context land/roam/evolve Phase 0",
       "execute_ast_surgery empty-lease lease_refuse",
       "list_promote_status W4 defaults",
-      "unlock absent honesty"
+      "unlock absent honesty",
+      "post-change land + lease refuse + promote defaults"
     ],
     "flakiness_controls": {
       "ENV_LOCK": "Mutex around UNLOCK_ENV mutation where applicable",
@@ -342,12 +343,40 @@
       "3607 unlock-absent honesty"
     ]
   },
+  "post_change_live": {
+    "measured_at": "2026-08-09T12:49:48Z",
+    "plane": "symbotree-private-plane",
+    "notes": "Post-change live reconfirm on current private-plane tip (still b23fa35 / pre-3608 MCP redeploy). Envelopes 3508–3525 remain green: Cal on H'; sticky e4_fs_stitch=absent_single_host_poc; plasticity fail-closed; mcp_tools_new=0; WorldCommit write; empty_lease_set lease_refuse; unlock absent. Local bin ci-gate + synthetic single_host_proven green. New fleet_kpi_gate.rs awaits plane redeploy for roam-hit (daemon continent still 39 files on plane).",
+    "envelope_reconfirm_3508_3525": {
+      "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "cal_gate_passed": true,
+      "sticky_e4_fs_stitch": "absent_single_host_poc",
+      "plasticity_enabled": false,
+      "maturity_fs_mutated": false,
+      "mcp_tools_new": 0,
+      "pass": true
+    },
+    "local_bin": {
+      "ci_gate_ok": true,
+      "unlock_present": false,
+      "fixture_only_refuse_gate_pass": false,
+      "synthetic_single_host_gate_pass": true,
+      "synthetic_fleet_posture": "single_host_proven"
+    },
+    "unlock_check": {
+      "status": "absent",
+      "multi_host_claimed": false
+    },
+    "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "pass": true
+  },
   "handoff": {
-    "next": "product review of gate JSON; multi-host remains unlock-gated (COGARCH-3523 / WORLD-3607 unlock)",
+    "next": "product review of gate JSON; MCP redeploy then roam-hit fleet_kpi_gate.rs; multi-host remains unlock-gated (COGARCH-3523 / WORLD-3607 unlock)",
     "residual": [
       "LIVE-0004..0010",
       "L5 auto-merge forbidden",
-      "COGARCH-3523 live two-host when unlock granted"
+      "COGARCH-3523 live two-host when unlock granted",
+      "post_merge_MCP_redeploy_roam_hit"
     ]
   },
   "stress_test": {
