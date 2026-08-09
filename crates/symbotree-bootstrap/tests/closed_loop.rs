@@ -282,7 +282,10 @@ fn live_0009_ci_discovery_deterministic_across_k_dry_runs() {
         let report = run_closed_loop(&root, &mut cache, &options).expect("dry-run");
         assert!(report.ok, "dry-run {i}: {}", report.detail);
         assert!(report.ci_discovery.ci_discovery_ok);
-        assert_eq!(report.ci_discovery.ticket, symbotree_bootstrap::CI_DISCOVERY_TICKET);
+        assert_eq!(
+            report.ci_discovery.ticket,
+            symbotree_bootstrap::CI_DISCOVERY_TICKET
+        );
         assert_eq!(
             report.ci_discovery.ci_discovery_claim_bound,
             symbotree_bootstrap::CI_DISCOVERY_CLAIM_BOUND
@@ -349,5 +352,8 @@ fn live_0009_ci_discovery_default_is_fail_closed() {
     assert!(d.ci_gates.is_empty());
     assert!(!d.world_to_repo_applied);
     assert!(!d.promote_ready);
-    assert_eq!(d.ci_discovery_claim_bound, symbotree_bootstrap::CI_DISCOVERY_CLAIM_BOUND);
+    assert_eq!(
+        d.ci_discovery_claim_bound,
+        symbotree_bootstrap::CI_DISCOVERY_CLAIM_BOUND
+    );
 }
