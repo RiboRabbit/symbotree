@@ -411,21 +411,21 @@
         "metric": "ast_source_bytes_complete",
         "before": "platform.rs source_hash=sha256(first 32000)=58a7e00c\u2026; root kind=ERROR",
         "after_unit": "read_text returns full 199162 bytes; read() still budgets 32000; test plane_checkout_read_text_does_not_truncate_past_fs_byte_budget PASS",
-        "after_live": "requires private-plane redeploy; expected source_hash=sha256(full)=e888ee3f\u2026 and resolvable names past 32KB"
+        "after_live": "PASS: root=source_file node_count=48490; list_promote_status name at start_byte=98046; source_hash=552e7b56\u2026 \u2260 first-32k"
       },
       {
         "id": "LIVE-0002",
         "metric": "empty_world_id_refuse_rate",
         "before": "land world_id=\"\" ok=true",
         "after_unit": "blank_world_id_is_refused PASS",
-        "after_live": "redeploy then land world_id=\"\" must refuse"
+        "after_live": "PASS: blank world_id refused with non-empty message"
       },
       {
         "id": "LIVE-0003",
         "metric": "promote_absent_structured_ok",
         "before": "MCP -32000 promote status not found",
         "after_unit": "list_promote_status_absent_file_is_structured_honesty PASS (status_present=false,main_untouched=true)",
-        "after_live": "redeploy then list_promote_status without file \u2192 structured"
+        "after_live": "PASS: status_present=false main_untouched=true mode=absent"
       }
     ],
     "ci": {
@@ -456,5 +456,53 @@
     "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
     "mcp_tools_new": 0,
     "cal_weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+  },
+  "post_redeploy": {
+    "measured_at": "2026-08-09T07:17:37Z",
+    "LIVE-0001": {
+      "pass": true,
+      "before": {
+        "source_hash": "58a7e00ce506d678b570551a10d8623f1c6ad21f867f2a5134fc7cdcf0a57ee2",
+        "root_kind": "ERROR",
+        "node_count": 6809,
+        "name_list_promote_status": "present in source but not in masked AST"
+      },
+      "after": {
+        "root_kind": "source_file",
+        "root_hash": "c2e6693896f957ccf1e28a1a33172886c974465e3b5c3b9acf79dbab00fe77b4",
+        "source_hash": "552e7b56b46086c5b6913dd1ebd745b540b7b14330371215abb647d697fffc9b",
+        "node_count": 48490,
+        "name_list_promote_status": {
+          "ok": true,
+          "node_id": 23844,
+          "start_byte": 98046,
+          "end_byte": 99882
+        },
+        "note": "start_byte 98046 > 32000 proves full-file ingress; source_hash != sha256(first 32KB)"
+      }
+    },
+    "LIVE-0002": {
+      "pass": true,
+      "call": "pack_context land world_id=\"\"",
+      "observed": "MCP -32000: pack_context world_id must be non-empty when provided (got blank / whitespace)"
+    },
+    "LIVE-0003": {
+      "pass": true,
+      "observed": {
+        "ok": true,
+        "status_present": false,
+        "main_untouched": true,
+        "status.mode": "absent",
+        "status.ticket": "AUTONOMY-1506"
+      }
+    },
+    "invariants": {
+      "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "retrain_ticket": "COGARCH-3522",
+      "mcp_tools_new": 0,
+      "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+      "maturity_fs_mutated": false,
+      "plasticity_reason": "plasticity_disabled"
+    }
   }
 }
