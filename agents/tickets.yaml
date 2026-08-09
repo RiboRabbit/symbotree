@@ -5934,15 +5934,19 @@ phases:
         title: Durable WorldCommit artifact (git_sha ↔ H(S))
         epic: WORLD-3600
         priority: 181
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
+            docs/project-files/14-world/WORLD-3602-world-commit-artifact-evidence.json,
+            docs/project-files/14-world/WORLD-3602-world-commit-artifact-notes.md,
+            crates/symbotree-daemon/src/world_commit.rs,
             crates/symbotree-daemon/src/world.rs,
           ]
         notes: >
           Persist/load WorldCommit; land rehydrate; bit-identical reload when tip
-          unchanged; mismatch → evolve. Maturity pin untouched.
+          unchanged; mismatch → cold land honesty. Maturity pin untouched
+          (sha256 5e29a6ec…). mcp_tools_new=0. Next: WORLD-3603.
         depends_on: [WORLD-3601]
 
       - id: WORLD-3603

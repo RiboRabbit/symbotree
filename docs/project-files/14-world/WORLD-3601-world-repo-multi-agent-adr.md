@@ -253,11 +253,11 @@ Retains WORLD-3301 C1–C8 and COGARCH stack:
 ## 6. Implementation order + unlock gates
 
 ```text
-3601 ADR + gap matrix          ← THIS TICKET (Accepted)
+3601 ADR + gap matrix          ✅ Accepted
   ↓
-3602 Durable WorldCommit       ← NEXT implementable
+3602 Durable WorldCommit       ✅ implemented
   ↓
-3603 Repo→World sync  ┐
+3603 Repo→World sync  ┐        ← NEXT implementable
 3604 World→Repo sync  ┘  (3604 deps 3602; parallelizable after 3602 with 3603)
   ↓
 3605 Agent leases (same-host)

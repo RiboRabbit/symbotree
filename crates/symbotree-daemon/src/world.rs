@@ -52,6 +52,11 @@ use crate::platform::{
 #[cfg(test)]
 use crate::quotient::greedy_cover;
 use crate::quotient::{build_buckets, emit_hub_rows, stats_json, QuotientInstance, QuotientStats};
+use crate::world_commit::{
+    attach_world_commit, git_tip_sha, honesty_after_write, honesty_from_load, load_world_commit,
+    merkle_working_set, persist_world_commit, CommitContinent, CommitLocus, LoadOutcome,
+    PlasticMirror, StickyMirror, WorkingSet, WorldCommit, WorldCommitHonesty, WORLD_COMMIT_TICKET,
+};
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -497,6 +502,299 @@ fn merkle_horizon(horizon: &[HorizonLocus]) -> String {
     hex::encode(hasher.finalize())
 }
 
+fn locus_to_commit(h: &HorizonLocus) -> CommitLocus {
+    CommitLocus {
+        path: h.path.clone(),
+        continent: h.continent.clone(),
+        stream_tokens: h.stream_tokens,
+        body: h.body.clone(),
+        value: h.value,
+        h_node: h.h_node.clone(),
+    }
+}
+
+fn commit_to_locus(h: &CommitLocus) -> HorizonLocus {
+    HorizonLocus {
+        path: h.path.clone(),
+        continent: h.continent.clone(),
+        stream_tokens: h.stream_tokens,
+        body: h.body.clone(),
+        value: h.value,
+        h_node: h.h_node.clone(),
+    }
+}
+
+fn continent_to_commit(c: &ContinentRow) -> CommitContinent {
+    CommitContinent {
+        id: c.id.clone(),
+        path: c.path.clone(),
+        file_count: c.file_count,
+        l0_summary: c.l0_summary.clone(),
+    }
+}
+
+fn commit_to_continent(c: &CommitContinent) -> ContinentRow {
+    ContinentRow {
+        id: c.id.clone(),
+        path: c.path.clone(),
+        file_count: c.file_count,
+        l0_summary: c.l0_summary.clone(),
+    }
+}
+
+fn working_set_from_state(state: &WorldState) -> WorkingSet {
+    WorkingSet {
+        horizon: state.horizon.iter().map(locus_to_commit).collect(),
+        hub_bank: state.hub_bank.iter().map(locus_to_commit).collect(),
+        continents: state.continents.iter().map(continent_to_commit).collect(),
+        retained_tokens: state.horizon.iter().map(|h| h.stream_tokens).sum(),
+        candidate_stream_tokens: state.candidate_stream_tokens,
+    }
+}
+
+#[cfg(test)]
+fn forget_world(world_id: &str) {
+    let _ = world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .remove(world_id);
+}
+
+fn persist_world_state_commit(
+    root: &Path,
+    state: &WorldState,
+    sticky: Option<StickyMirror>,
+    plastic: Option<PlasticMirror>,
+) -> Result<crate::world_commit::PersistResult, String> {
+    let tip = git_tip_sha(root)?;
+    let ws = working_set_from_state(state);
+    // Prefer live H(S); integrity check inside persist recomputes from working_set.
+    let h_s = if state.h_s.is_empty() {
+        merkle_working_set(&ws.horizon)
+    } else {
+        state.h_s.clone()
+    };
+    persist_world_commit(
+        root,
+        &state.world_id,
+        &tip,
+        &h_s,
+        ws,
+        sticky,
+        plastic.or_else(|| {
+            Some(PlasticMirror {
+                durable_content_hash: None,
+                sync_mode: Some("inactive".into()),
+                promote_ready: Some(false),
+            })
+        }),
+        vec![],
+    )
+}
+
+/// WORLD-3602: rehydrate in-memory WorldState from a tip-matching WorldCommit.
+fn rehydrate_land_from_commit(
+    req: &PackContextRequest,
+    root: &Path,
+    world_id: &str,
+    ctx: QuestContext,
+    budget: usize,
+    commit: &WorldCommit,
+    mut honesty: WorldCommitHonesty,
+) -> Result<Value, PlatformError> {
+    let mut tint_scope = begin_tint_scope(world_id);
+    let threshold = req.threshold.unwrap_or(90.0).clamp(0.0, 100.0);
+    let horizon: Vec<HorizonLocus> = commit
+        .working_set
+        .horizon
+        .iter()
+        .map(commit_to_locus)
+        .collect();
+    let hub_bank: Vec<HorizonLocus> = if commit.working_set.hub_bank.is_empty() {
+        horizon.clone()
+    } else {
+        commit
+            .working_set
+            .hub_bank
+            .iter()
+            .map(commit_to_locus)
+            .collect()
+    };
+    let continent_rows: Vec<ContinentRow> = commit
+        .working_set
+        .continents
+        .iter()
+        .map(commit_to_continent)
+        .collect();
+    let h_s = commit.h_s.clone();
+    debug_assert_eq!(merkle_horizon(&horizon), h_s);
+    let candidate_stream_tokens = commit
+        .working_set
+        .candidate_stream_tokens
+        .max(horizon.iter().map(|h| h.stream_tokens).sum());
+    let retained_tokens: usize = horizon.iter().map(|h| h.stream_tokens).sum();
+
+    world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .insert(
+            world_id.to_string(),
+            WorldState {
+                world_id: world_id.to_string(),
+                continents: continent_rows.clone(),
+                horizon: horizon.clone(),
+                hub_bank: hub_bank.clone(),
+                h_s: h_s.clone(),
+                candidate_stream_tokens,
+                workspace_root: root.to_path_buf(),
+                active_context: ctx,
+                homeostasis: HomeostasisState::new(threshold),
+            },
+        );
+
+    let cov_now = if candidate_stream_tokens == 0 {
+        1.0
+    } else {
+        retained_tokens as f64 / candidate_stream_tokens as f64
+    };
+    let mut payload = json!({
+        "ok": true,
+        "tool": "pack_context",
+        "mode": "land",
+        "world_id": world_id,
+        "budget_tokens": budget,
+        "context": ctx.as_str(),
+        "pyramid": {
+            "alpha": WORLD_PYRAMID_ALPHA,
+            "levels": WORLD_PYRAMID_LEVELS,
+            "residual_theta": WORLD_RESIDUAL_THETA,
+        },
+        "continents": continent_json_rows(&continent_rows, &horizon, ctx),
+        "hubs": hub_json(&horizon, ctx),
+        "coverage": {
+            "continent": 1.0,
+            "hub_stream_cov": cov_now,
+        },
+        "LAND_tokens": retained_tokens,
+        "LAND_base": retained_tokens,
+        "hub_stream_cov": cov_now,
+        "H(S)": h_s,
+        "raw_tokens": retained_tokens,
+        "stream_tokens": retained_tokens,
+        "reduction_ratio": 0.0,
+        "clamped": false,
+        "context_loss": false,
+        "world_rehydrated": true,
+        "ticket": WORLD_COMMIT_TICKET,
+    });
+
+    if let Some(state) = world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get_mut(world_id)
+    {
+        state.homeostasis.set_hub_cap_from_len(state.horizon.len());
+        state.homeostasis.on_turn(
+            retained_tokens,
+            retained_tokens,
+            budget,
+            0,
+            threshold,
+            false,
+        );
+        attach_homeostasis(&mut payload, &state.homeostasis);
+    }
+
+    let sticky_envelope = json!({
+        "ticket": "COGARCH-3513",
+        "epoch": "E6",
+        "sticky_applied": false,
+        "e4_fs_stitch": current_e4_fs_stitch(),
+        "host_id": local_host_id(),
+        "blast_radius_kind": BLAST_RADIUS_KIND,
+        "reuse_floor": STICKY_REUSE_FLOOR,
+        "reuse": 0.0,
+        "reused_hub_count": 0,
+        "prior_hub_count": 0,
+        "attached_from": [],
+        "refused": [],
+        "cross_tenant_leakage": 0,
+        "pin": null,
+    });
+    payload["sticky"] = sticky_envelope;
+
+    let retained_paths: Vec<String> = horizon.iter().map(|h| h.path.clone()).collect();
+    let corpus_paths: Vec<String> = hub_bank.iter().map(|h| h.path.clone()).collect();
+    let homeo_cov = payload
+        .pointer("/homeostasis/coverage")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(1.0);
+    let einf = record_soak_turn(SoakTurnInput {
+        world_id,
+        mode: "land",
+        budget_tokens: budget,
+        retained_tokens: retained_tokens.min(budget),
+        hub_stream_cov_instant: cov_now,
+        continent_cov: 1.0,
+        homeostasis_cov: homeo_cov,
+        clamped: false,
+        retained_hub_paths: &retained_paths,
+        corpus_hub_paths: &corpus_paths,
+    });
+    if let Some(cov_obj) = payload.get_mut("coverage").and_then(|v| v.as_object_mut()) {
+        cov_obj.insert(
+            "cum_hub_cov".into(),
+            json!(einf
+                .get("cum_hub_cov")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.0)),
+        );
+    }
+    payload["e_infinity"] = einf;
+    let hubs_for_plastic: Vec<Value> = payload
+        .get("hubs")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    tint_scope.refresh_usage();
+    payload["plasticity"] =
+        record_plasticity_turn(world_id, "land", &hubs_for_plastic, tint_scope.honesty());
+
+    // Rehydrate does not rewrite the artifact (bit-identity preserved as-is).
+    honesty.rehydrated = true;
+    honesty.loaded = true;
+    honesty.reason = "loaded_bit_identical".into();
+    attach_world_commit(&mut payload, &honesty);
+    crate::fs_identity::attach_fs_identity(&mut payload);
+    let _ = root;
+    Ok(payload)
+}
+
+fn finalize_world_commit_write(
+    root: &Path,
+    world_id: &str,
+    prior_honesty: WorldCommitHonesty,
+    sticky: Option<StickyMirror>,
+) -> WorldCommitHonesty {
+    let Some(state) = world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(world_id)
+        .cloned()
+    else {
+        return prior_honesty;
+    };
+    match persist_world_state_commit(root, &state, sticky, None) {
+        Ok(persist) => honesty_after_write(prior_honesty, &persist),
+        Err(err) => {
+            let mut h = prior_honesty;
+            h.written = false;
+            h.reason = format!("{};persist_failed:{err}", h.reason);
+            h
+        }
+    }
+}
+
 fn ensure_cached(
     cache: &mut symbotree_cache::AstCache,
     path: &str,
@@ -850,6 +1148,25 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
         .or_else(|| req.paths.first().map(PathBuf::from))
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
     let root = find_workspace_root(&start)?;
+
+    // WORLD-3602: load durable WorldCommit before cold land.
+    // Rehydrate only when tip matches AND this world is not already in-memory
+    // AND no sticky focus (sticky still needs peer attach after cold land).
+    let sticky_focus = parse_sticky_sources(&req.focus, &req.paths);
+    let load = load_world_commit(&root, &world_id);
+    let mut wc_honesty = honesty_from_load(&load);
+    let already_in_mem = world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .contains_key(&world_id);
+    if !already_in_mem && sticky_focus.is_empty() && matches!(load.outcome, LoadOutcome::MatchTip) {
+        if let Some(commit) = load.commit.as_ref() {
+            return rehydrate_land_from_commit(
+                req, &root, &world_id, ctx, budget, commit, wc_honesty,
+            );
+        }
+    }
+
     let continents_raw = discover_continents(&root)?;
 
     let mut cache = open_cache(req.cache.as_deref())?;
@@ -1394,6 +1711,25 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
             );
         }
     }
+
+    // WORLD-3602: persist WorldCommit after successful cold land; attach honesty.
+    let sticky_mirror = payload.get("sticky").map(|s| StickyMirror {
+        host_id: s
+            .get("host_id")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+        e4_fs_stitch: s
+            .get("e4_fs_stitch")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+        affinity_key: s
+            .pointer("/pin/affinity_key")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+        lease_gen: s.pointer("/pin/lease_gen").and_then(|v| v.as_u64()),
+    });
+    wc_honesty = finalize_world_commit_write(&root, &world_id, wc_honesty, sticky_mirror);
+    attach_world_commit(&mut payload, &wc_honesty);
     Ok(payload)
 }
 
@@ -3075,6 +3411,31 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
             );
         }
     }
+
+    // WORLD-3602: persist WorldCommit after successful evolve (H(S) ratchet).
+    let tip = world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(&world_id)
+        .map(|s| s.workspace_root.clone());
+    if let Some(root) = tip {
+        let prior = WorldCommitHonesty {
+            loaded: false,
+            written: false,
+            git_sha: None,
+            tip_git_sha: git_tip_sha(&root).ok(),
+            h_s: payload
+                .get("H(S)")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string()),
+            path: None,
+            reason: "evolve".into(),
+            rehydrated: false,
+            maturity_fs_mutated: false,
+        };
+        let honesty = finalize_world_commit_write(&root, &world_id, prior, None);
+        attach_world_commit(&mut payload, &honesty);
+    }
     Ok(payload)
 }
 
@@ -3293,6 +3654,26 @@ pub fn pack_context_merge(req: &PackContextRequest) -> Result<Value, PlatformErr
     });
     attach_homeostasis(&mut payload, &homeostasis);
     let _ = reply_cap;
+
+    // WORLD-3602: persist after successful same-tenant merge (natural write point).
+    // Drop the registry lock before persist (persist re-locks via finalize).
+    let merge_root = guard.get(&world_id).map(|s| s.workspace_root.clone());
+    drop(guard);
+    if let Some(root) = merge_root {
+        let prior = WorldCommitHonesty {
+            loaded: false,
+            written: false,
+            git_sha: None,
+            tip_git_sha: git_tip_sha(&root).ok(),
+            h_s: Some(h_s.clone()),
+            path: None,
+            reason: "merge".into(),
+            rehydrated: false,
+            maturity_fs_mutated: false,
+        };
+        let honesty = finalize_world_commit_write(&root, &world_id, prior, None);
+        attach_world_commit(&mut payload, &honesty);
+    }
     Ok(payload)
 }
 
@@ -4857,5 +5238,166 @@ mod tests {
             err.to_string().contains("world_id must be non-empty"),
             "unexpected err: {err}"
         );
+    }
+
+    /// WORLD-3602 A1: persist → forget in-memory → land rehydrate → bit-identical H(S).
+    #[test]
+    fn world_commit_restart_bit_identical_h_s() {
+        use crate::online_plasticity::maturity_file_sha256;
+        use crate::world_commit::{commit_abs_path, MATURITY_SHA256_PIN};
+        let maturity_before = maturity_file_sha256().unwrap_or_default();
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("w3602-restart.db");
+        let world_id = format!("w3602-restart-{}-{}", std::process::id(), uuidish());
+        let land1 = pack_context_land(&land_request(&world_id, &cache)).expect("land1");
+        assert_eq!(land1["world_commit_written"], true);
+        assert_eq!(land1["clamped"], false);
+        let h1 = land1["H(S)"].as_str().expect("H(S)").to_string();
+        let git_sha = land1["world_commit_git_sha"]
+            .as_str()
+            .expect("git_sha")
+            .to_string();
+        assert!(!git_sha.is_empty());
+        let artifact = commit_abs_path(&workspace_root(), &world_id);
+        assert!(artifact.is_file());
+
+        // Simulate process restart: drop in-memory world.
+        forget_world(&world_id);
+
+        let land2 = pack_context_land(&land_request(&world_id, &cache)).expect("land2 rehydrate");
+        assert_eq!(land2["world_commit_loaded"], true);
+        assert_eq!(land2["world_rehydrated"], true);
+        assert_eq!(land2["world_commit"]["reason"], "loaded_bit_identical");
+        let h2 = land2["H(S)"].as_str().expect("H(S)").to_string();
+        assert_eq!(
+            h1, h2,
+            "A1: H(S) must be byte-identical on tip-matched reload"
+        );
+        assert_eq!(land2["world_commit_git_sha"], git_sha);
+        // 3508–3525 honesty non-regress on rehydrate path.
+        assert_eq!(land2["plasticity"]["mcp_tools_new"], 0);
+        assert_eq!(land2["plasticity"]["maturity_fs_mutated"], false);
+        assert_eq!(
+            land2["e_infinity"]["claim_bound"],
+            "working_set_coverage_under_B_not_omniscience"
+        );
+        let maturity_after = maturity_file_sha256().unwrap_or_default();
+        assert_eq!(maturity_before, maturity_after);
+        if !maturity_after.is_empty() {
+            assert_eq!(maturity_after, MATURITY_SHA256_PIN);
+        }
+        forget_world(&world_id);
+        let _ = std::fs::remove_dir_all(artifact.parent().unwrap());
+    }
+
+    /// WORLD-3602 A2: wrong git_sha never silent-uses; cold land + honesty reason.
+    #[test]
+    fn world_commit_mismatch_triggers_cold_land_honesty() {
+        use crate::world_commit::{
+            commit_abs_path, merkle_working_set, persist_world_commit, CommitLocus, WorkingSet,
+        };
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("w3602-mm.db");
+        let world_id = format!("w3602-mm-{}-{}", std::process::id(), uuidish());
+        let root = workspace_root();
+        let horizon = vec![CommitLocus {
+            path: "crates/symbotree-cache/src/lib.rs".into(),
+            continent: "symbotree-cache".into(),
+            stream_tokens: 10,
+            body: "module\nfunc stale".into(),
+            value: 10.0,
+            h_node: "stale".into(),
+        }];
+        let h_s = merkle_working_set(&horizon);
+        persist_world_commit(
+            &root,
+            &world_id,
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            &h_s,
+            WorkingSet {
+                horizon,
+                ..Default::default()
+            },
+            None,
+            None,
+            vec![],
+        )
+        .expect("seed mismatch artifact");
+        let artifact = commit_abs_path(&root, &world_id);
+        assert!(artifact.is_file());
+
+        forget_world(&world_id);
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("cold land");
+        assert_eq!(land["world_commit_loaded"], false);
+        let reason = land["world_commit_reason"].as_str().unwrap_or("");
+        assert!(
+            reason.contains("git_sha_mismatch"),
+            "expected mismatch honesty, got {reason}"
+        );
+        // Must have written a fresh tip-bound commit (not silent stale).
+        assert_eq!(land["world_commit_written"], true);
+        let tip = crate::world_commit::git_tip_sha(&root).expect("tip");
+        assert_eq!(land["world_commit_git_sha"], tip);
+        assert_ne!(land["H(S)"].as_str().unwrap(), h_s);
+        forget_world(&world_id);
+        let _ = std::fs::remove_dir_all(artifact.parent().unwrap());
+    }
+
+    /// WORLD-3602 A3: corrupt JSON → cold path; no panic; maturity untouched.
+    #[test]
+    fn world_commit_corrupt_json_cold_path_maturity_untouched() {
+        use crate::online_plasticity::maturity_file_sha256;
+        use crate::world_commit::{commit_abs_path, MATURITY_SHA256_PIN};
+        let maturity_before = maturity_file_sha256().unwrap_or_default();
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("w3602-corrupt.db");
+        let world_id = format!("w3602-corrupt-{}-{}", std::process::id(), uuidish());
+        let path = commit_abs_path(&workspace_root(), &world_id);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, b"{broken").unwrap();
+
+        forget_world(&world_id);
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("cold after corrupt");
+        let reason = land["world_commit_reason"].as_str().unwrap_or("");
+        assert!(
+            reason.contains("corrupt"),
+            "expected corrupt honesty, got {reason}"
+        );
+        assert_eq!(land["world_commit_loaded"], false);
+        assert_eq!(land["world_commit_written"], true);
+        assert_eq!(land["plasticity"]["maturity_fs_mutated"], false);
+        let maturity_after = maturity_file_sha256().unwrap_or_default();
+        assert_eq!(maturity_before, maturity_after);
+        if !maturity_after.is_empty() {
+            assert_eq!(maturity_after, MATURITY_SHA256_PIN);
+        }
+        forget_world(&world_id);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    /// WORLD-3602 A3: missing artifact → absent honesty + written after cold land.
+    #[test]
+    fn world_commit_missing_file_absent_then_written() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("w3602-absent.db");
+        let world_id = format!("w3602-absent-{}-{}", std::process::id(), uuidish());
+        forget_world(&world_id);
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("cold absent");
+        assert_eq!(land["world_commit"]["reason"], "written");
+        assert_eq!(land["world_commit_written"], true);
+        assert_eq!(land["world_commit_loaded"], false);
+        let artifact = crate::world_commit::commit_abs_path(&workspace_root(), &world_id);
+        forget_world(&world_id);
+        let _ = std::fs::remove_dir_all(artifact.parent().unwrap());
+    }
+
+    fn uuidish() -> u64 {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static N: AtomicU64 = AtomicU64::new(1);
+        let t = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
+        t ^ N.fetch_add(1, Ordering::Relaxed).wrapping_mul(0x9E37_79B9)
     }
 }

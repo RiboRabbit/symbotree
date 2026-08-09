@@ -69,6 +69,7 @@ pub mod server;
 pub mod session_accounting;
 pub mod workspace_fs;
 pub mod world;
+pub mod world_commit;
 
 pub use allowlist::{
     ToolAllowlist, ALL_PRESET, AUTONOMY_EDGE_PRESET, AUTONOMY_EDGE_TOOLS, AUTONOMY_PRESET,

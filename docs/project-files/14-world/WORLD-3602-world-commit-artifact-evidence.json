@@ -1,0 +1,267 @@
+{
+  "ticket": "WORLD-3602",
+  "epic": "WORLD-3600",
+  "phase": 46,
+  "status": "implemented",
+  "claim": "Durable WorldCommit persist/load: reload bit-identical H(S) iff git_sha==tip ∧ parse_ok; mismatch/corrupt/absent → cold land with honesty; no new MCP tool/mode; maturity pin untouched",
+  "measured_at": "2026-08-09T08:55:00Z",
+  "git_sha_workspace": "cb0e01dbae7e2cba659e44279bf333e8b8756411",
+  "branch": "cursor/world-3602-durable-commit-c24e",
+  "pr": "https://github.com/RiboRabbit/symbotree/pull/221",
+  "world_id_phase0": "world-3602-phase0",
+  "session_id_phase0": "world-3602-phase0",
+  "schema": {
+    "id": "symbotree-world-commit-v1",
+    "path_template": ".symbotree/world/<world_id>/commit.json",
+    "fields": ["schema", "world_id", "git_sha", "H(S)", "retained_tokens", "sticky?", "plastic?", "leases[]", "claim_bound", "written_at", "working_set"],
+    "law": "WorldCommit indexes git + horizon digest / minimal rehydrate payload; never forks source trees",
+    "source_adr": "docs/project-files/14-world/WORLD-3601-world-repo-multi-agent-adr.md"
+  },
+  "mathematical_claim": {
+    "statement": "reload(WorldCommit)=bit-identical H(S) iff git_sha=tip ∧ parse_ok",
+    "latex": "\\mathrm{reload}(\\mathrm{WorldCommit})=\\mathrm{bit\\text{-}identical}\\,H(S)\\iff\\mathrm{git\\_sha}=\\mathrm{tip}\\land\\mathrm{parse\\_ok}",
+    "mismatch": "git_sha mismatch ∨ corrupt ∨ absent ⇒ cold land (or evolve in 3603); never silent stale horizon",
+    "complexity": {
+      "persist": "O(|S|)",
+      "load": "O(|S|)",
+      "git_sha_compare": "O(1)",
+      "proof_sketch": "Serialize/deserialize working_set loci linear in retained hubs; SHA compare of fixed-width hex digests is O(1); Merkle recompute matches daemon merkle_horizon (sorted path+tokens+sha256(body))"
+    }
+  },
+  "maturity_pin": {
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "prior_archived": {
+      "content_hash_prefix": "ee35f1f",
+      "sha256_prefix": "4e7891be"
+    },
+    "unchanged": true,
+    "fs_mutated_during_ticket": false
+  },
+  "inventory": {
+    "private_plane_tools_expected": 17,
+    "private_plane_tools_observed": 17,
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0
+  },
+  "phase0_live_baseline": {
+    "plane": "symbotree-private-plane",
+    "world_dir_preexisting": false,
+    "notes": ".symbotree/world/ ABSENT before implementation",
+    "envelope_reconfirm_3508_3525": {
+      "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "cal_gate_passed": true,
+      "e_infinity_ticket": "COGARCH-3514",
+      "claim_bound": "working_set_coverage_under_B_not_omniscience",
+      "sticky_ticket": "COGARCH-3513",
+      "sticky_e4_fs_stitch": "absent_single_host_poc",
+      "plasticity_enabled": false,
+      "plasticity_reason": "plasticity_disabled",
+      "durable_written": false,
+      "promote_ready": false,
+      "sync_mode": "inactive",
+      "sync_transport": "none",
+      "crdt_applied": false,
+      "retrain_ticket": "COGARCH-3522",
+      "maturity_fs_mutated": false,
+      "mcp_tools_new": 0,
+      "fs_identity": "session",
+      "fs_identity_detection": "workspace_session",
+      "pass": true
+    },
+    "promote_status": {
+      "status_present": false,
+      "main_untouched": true,
+      "mode": "absent"
+    },
+    "path": [
+      {
+        "step": 1,
+        "mode": "land",
+        "H(S)": "f136f8602f99bac4efe837a46ccdafafe7bcfb9b53939ab767832581d7566087",
+        "LAND_tokens": 1104,
+        "clamped": false,
+        "context_loss": false,
+        "schema_emitted": true,
+        "continents": 12,
+        "hubs_retained": 2
+      },
+      {
+        "step": 2,
+        "mode": "roam",
+        "focus": ["crates/symbotree-daemon/src/world.rs"],
+        "H(S)": "b459513685a7f888d363738edfdab0b72bbfd8f1dd1e932eae4a3e2c34e82d49",
+        "horizon_tokens": 733,
+        "clamped": false,
+        "context_loss": false,
+        "schema_emitted": false
+      },
+      {
+        "step": 3,
+        "mode": "evolve",
+        "prior_H(S)": "b459513685a7f888d363738edfdab0b72bbfd8f1dd1e932eae4a3e2c34e82d49",
+        "H(S)": "b459513685a7f888d363738edfdab0b72bbfd8f1dd1e932eae4a3e2c34e82d49",
+        "never_reland": true,
+        "patch_over_B": 0.0,
+        "changed_subtree_roots": 0,
+        "clamped": false,
+        "context_loss": false,
+        "empty_delta_idempotent": true
+      }
+    ]
+  },
+  "implementation": {
+    "files": [
+      "crates/symbotree-daemon/src/world_commit.rs",
+      "crates/symbotree-daemon/src/world.rs",
+      "crates/symbotree-daemon/src/lib.rs"
+    ],
+    "persist_points": ["land (cold)", "evolve", "merge"],
+    "load_point": "land (before cold discovery when registry miss + no sticky focus)",
+    "honesty_fields": [
+      "world_commit",
+      "world_commit_loaded",
+      "world_commit_written",
+      "world_commit_git_sha",
+      "world_commit_reason",
+      "world_rehydrated"
+    ],
+    "working_set": "minimal rehydrate payload (horizon/hub_bank/continents loci + stream bodies); not source trees"
+  },
+  "acceptance": {
+    "A1_round_trip_bit_identical": {
+      "target": "100% on fixture",
+      "tests": [
+        "world_commit::tests::round_trip_persist_load_bit_identical_h_s",
+        "world::tests::world_commit_restart_bit_identical_h_s"
+      ],
+      "pass": true
+    },
+    "A2_wrong_git_sha": {
+      "target": "no silent use; honesty + cold land",
+      "tests": [
+        "world_commit::tests::wrong_git_sha_refuses_silent_use",
+        "world::tests::world_commit_mismatch_triggers_cold_land_honesty"
+      ],
+      "pass": true
+    },
+    "A3_corrupt_missing": {
+      "target": "refuse/cold path; no panic; maturity untouched",
+      "tests": [
+        "world_commit::tests::corrupt_json_refuses_without_panic",
+        "world_commit::tests::missing_file_is_absent",
+        "world_commit::tests::h_s_tamper_detected_as_corrupt",
+        "world::tests::world_commit_corrupt_json_cold_path_maturity_untouched",
+        "world::tests::world_commit_missing_file_absent_then_written"
+      ],
+      "pass": true
+    },
+    "A4_envelopes_non_regress": {
+      "target": "3508–3525 honesty; mcp_tools_new=0",
+      "phase0_pass": true,
+      "integration_asserts_mcp_tools_new_0": true,
+      "pass": true
+    },
+    "A5_complexity": {
+      "persist": "O(|S|)",
+      "load": "O(|S|)",
+      "git_sha_compare": "O(1)",
+      "documented_in_honesty_envelope": true,
+      "pass": true
+    },
+    "A6_catalog": {
+      "WORLD-3602": "implemented",
+      "WORLD-3603_to_3608": "pending",
+      "pass": true
+    },
+    "A7_maturity": {
+      "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+      "unchanged": true,
+      "pass": true
+    }
+  },
+  "qa": {
+    "acceptance_criteria_falsifiable": true,
+    "test_matrix": {
+      "unit": "world_commit.rs round-trip / mismatch / corrupt / missing / W2 git_sha / complexity fields",
+      "integration": "world.rs restart bit-identity / mismatch cold land / corrupt / absent under LOAD=0",
+      "live_mcp": "Phase 0 envelope reconfirm on private-plane (pre-deploy binary); local daemon tests prove WorldCommit paths"
+    },
+    "regression_list_3508_3525": [
+      "weight_source calibrated H'",
+      "cal_gate.passed",
+      "mcp_tools_new=0",
+      "claim_bound working_set_coverage_under_B_not_omniscience",
+      "fs_identity=session",
+      "sticky e4_fs_stitch=absent_single_host_poc",
+      "plasticity fail-closed",
+      "promote_ready=false",
+      "sync/CRDT/retrain inactive under CI defaults",
+      "maturity_fs_mutated=false"
+    ],
+    "flakiness_controls": {
+      "LOAD": "0 (CI default; not enabled)",
+      "PLASTICITY": "fail-closed",
+      "ADAPTIVE_TAU": "unchanged honesty",
+      "DURABLE_WRITE": "WorldCommit writes under .symbotree/world only; never maturity",
+      "PROMOTE_AUTHORIZE": "untouched",
+      "SYNC_PEER": "inactive",
+      "SYNC_RPC": "inactive",
+      "FS_IDENTITY": "session",
+      "WORKSPACE_SESSION": "session detection unchanged",
+      "PLASTIC_CRDT": "inactive",
+      "MATURITY_RETRAIN": "inactive",
+      "unique_world_ids": "integration tests use pid+atomic counter; no shared SYMBOTREE_WORLD_DIR env race"
+    },
+    "maturity_restore": {
+      "pin_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+      "autouse_fixtures": "python/symbotree_orchestrator/tests/conftest.py _restore_maturity_pin kept green",
+      "asserted_in_integration": true
+    }
+  },
+  "live_reconfirm_note": "Private-plane MCP binary is pre-3602 until redeploy; Phase 0 envelopes reconfirmed on that plane. Local LOAD=0 cargo tests prove WorldCommit persist/load/honesty. Post-redeploy live soak of world_commit_* fields is residual ops work (not 3603+).",
+  "next_ticket": "WORLD-3603",
+  "residual_backlog": [
+    "WORLD-3603 Repo→World sync (git Δ → evolve)",
+    "WORLD-3604 World→Repo lease-scoped surgery/PR",
+    "WORLD-3605 agent leases",
+    "WORLD-3606 orchestrator",
+    "WORLD-3607 / COGARCH-3523 multi-host soak (unlock-gated)",
+    "WORLD-3608 fleet KPI gate",
+    "LIVE-0004..0010 residuals",
+    "L5 auto-merge remains false"
+  ],
+  "stress_test": {
+    "where_durable_commit_fails": [
+      "Roam updates horizon without persist until evolve — restart mid-roam loses post-roam H(S) (by design for 3602; persist points = land/evolve/merge)",
+      "Sticky land with sticky: focus skips early rehydrate (needs peer attach); cold land overwrites",
+      "Tip advances without evolve (3603) leaves mismatch → cold land drops prior working-set shape",
+      "Multi-host shared FS without leases (3605/3607) can race on commit.json"
+    ],
+    "where_ephemeral_wins": [
+      "Single short-lived agent job on tiny repo: in-memory WorldState alone is cheaper than disk I/O",
+      "When tip churns every turn, cold land may dominate — WorldCommit earns keep at restart survival + sync lag measurement"
+    ],
+    "simpler_outperforms": "One agent, one crate, no restart: land/roam without WorldCommit already works (3601 stress-test restated)"
+  },
+  "hard_non_goals_honored": [
+    "no 3603 sync hooks",
+    "no 3604 surgery/PR flow",
+    "no 3605/3606 leases/orchestrator",
+    "no multi-host claim",
+    "no new MCP tool/mode",
+    "no autonomy-edge widen",
+    "no L5",
+    "no maturity mutate",
+    "no plasticity/sync pins as CI defaults",
+    "no cross-tenant merge",
+    "no full source trees in WorldCommit"
+  ],
+  "deliverables": [
+    "crates/symbotree-daemon/src/world_commit.rs",
+    "crates/symbotree-daemon/src/world.rs (wire + tests)",
+    "docs/project-files/14-world/WORLD-3602-world-commit-artifact-evidence.json",
+    "docs/project-files/14-world/WORLD-3602-world-commit-artifact-notes.md",
+    "agents/tickets.yaml WORLD-3602 → implemented"
+  ]
+}
