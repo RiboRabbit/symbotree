@@ -189,6 +189,7 @@
     "weight_source": "calibrated:ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
     "world_id": "cogarch-3522-post-impl-default-pins"
   },
+  "live_plane_note": "Post-redeploy private-plane Cal pass on H'=57319b31\u2026; retrain_ticket=COGARCH-3522; default pins fail-closed; mcp_tools_new=0; e4_fs_stitch=absent_single_host_poc; prior ee35f1f\u2026/4e7891be\u2026 archived; local sha256 5e29a6ec6683c666\u2026",
   "live_probe": {
     "cal_gate": {
       "expected_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
@@ -233,6 +234,7 @@
     "retrain_ticket_in_plast_rs": true
   },
   "maturity_before_after": {
+    "live_weight_source_after_redeploy": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
     "new_maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
     "new_maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
     "prior_maturity_content_hash": "ee35f1f05197a8c0929c944a51e93bc6e17d14d56bf0a6030bc6ae5dcd61f0de",
@@ -284,14 +286,35 @@
     "world_id": "cogarch-3522-phase0-baseline"
   },
   "post_redeploy": {
-    "expect_cal_gate_expected_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
-    "expect_default_pins_fail_closed": true,
-    "expect_fs_identity": "session",
-    "expect_mcp_tools_new": 0,
-    "expect_retrain_ticket": "COGARCH-3522",
-    "expect_sticky_e4_fs_stitch": "absent_single_host_poc",
-    "expect_weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
-    "status": "pending_ops_refresh"
+    "cal_gate_expected_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "cal_gate_passed": true,
+    "claim": "Post-redeploy private-plane Cal pass on H'=57319b31\u2026; retrain_ticket=COGARCH-3522; default pins fail-closed; mcp_tools_new=0; e4_fs_stitch=absent_single_host_poc; prior ee35f1f\u2026/4e7891be\u2026 archived; local sha256 5e29a6ec6683c666\u2026",
+    "crdt_applied": false,
+    "crdt_rule": "inactive",
+    "crdt_ticket": "COGARCH-3521",
+    "durable_loaded": false,
+    "durable_ticket": "COGARCH-3517",
+    "durable_written": false,
+    "fs_identity": "session",
+    "local_maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "local_maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "matches_committed_pin": true,
+    "maturity_fs_mutated": false,
+    "mcp_tools_new": 0,
+    "measured_at": "2026-08-09T01:37:06Z",
+    "prior_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "promote_ready": false,
+    "remote_ticket": "COGARCH-3519",
+    "retrain_ticket": "COGARCH-3522",
+    "status": "proven",
+    "sticky_e4_fs_stitch": "absent_single_host_poc",
+    "stitch_ticket": "COGARCH-3520",
+    "sync_applied": false,
+    "sync_ticket": "COGARCH-3518",
+    "tint_applied": false,
+    "tool_inventory_observed": 17,
+    "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "world_id": "cogarch-3522-post-redeploy-proof"
   },
   "pr_url": "https://github.com/RiboRabbit/symbotree/pull/213",
   "prior_maturity_archive": "docs/project-files/14-world/fixtures/prior-maturity-ee35f1f-sigma-weights-maturity-v1.json",
