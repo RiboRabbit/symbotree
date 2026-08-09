@@ -1,5 +1,5 @@
-//! LIVE-0004 / LIVE-0011 / LIVE-0010: structured refuse channel for known
-//! client hard refuses.
+//! LIVE-0004 / LIVE-0011 / LIVE-0010 / LIVE-0013: structured refuse channel for
+//! known client hard refuses.
 //!
 //! Mechanism: return `Ok(json)` with `ok=false` + stable `refuse_code` +
 //! actionable `recovery_hint` so MCP `tools/call` delivers
@@ -18,6 +18,10 @@
 //! LIVE-0011 codes (residual agent-error `-32000` → structured):
 //! `surgery_target_not_found`, `roam_focus_absent`, `probe_binary_not_found`,
 //! `usdt_language_unsupported`.
+//!
+//! LIVE-0013 residual (discovered on live soak matrix G without path/sources):
+//! `probe_sources_absent` — `attach_bpftime_probes` with empty `path`/`sources`
+//! must return `Ok(ok=false)` rather than `Err(PlatformError)` → opaque `-32000`.
 //!
 //! LIVE-0010 code (rust surgery codegen honesty):
 //! `language_unsupported_codegen` — no local template for `(language, kind)`
@@ -54,6 +58,10 @@ pub const LIVE_0008_TICKET: &str = "LIVE-0008";
 
 /// LIVE-0007: bpftime allowlisted debug-binary fixture enablement.
 pub const LIVE_0007_TICKET: &str = "LIVE-0007";
+
+/// LIVE-0013: empty `path`/`sources` on `attach_bpftime_probes` → structured refuse
+/// (LIVE-0011 residual that previously escaped as opaque `-32000`).
+pub const LIVE_0013_TICKET: &str = "LIVE-0013";
 
 /// Session-allowlisted JIT fixture path for USDT inject/attach smoke.
 pub const LIVE_0008_USDT_JIT_FIXTURE: &str = ".symbotree/fixtures/gc_heavy_app.js";
@@ -103,6 +111,8 @@ pub enum ClientRefuseCode {
     SurgeryTargetNotFound,
     /// `attach_bpftime_probes` binary path is not a file.
     ProbeBinaryNotFound,
+    /// LIVE-0013: `attach_bpftime_probes` missing `path` and empty `sources`.
+    ProbeSourcesAbsent,
     /// `attach_usdt_probes` / `inject_usdt_markers` on non-JIT language.
     UsdtLanguageUnsupported,
     /// LIVE-0010: `execute_ast_surgery` has no local codegen template for
@@ -118,6 +128,7 @@ impl ClientRefuseCode {
         match self {
             Self::SurgeryTargetNotFound => "surgery_target_not_found",
             Self::ProbeBinaryNotFound => "probe_binary_not_found",
+            Self::ProbeSourcesAbsent => "probe_sources_absent",
             Self::UsdtLanguageUnsupported => "usdt_language_unsupported",
             Self::LanguageUnsupportedCodegen => "language_unsupported_codegen",
             Self::UsdtSourceNotFound => "usdt_source_not_found",
@@ -334,6 +345,36 @@ pub fn probe_binary_not_found_refuse(binary: &str, sources: &[String]) -> Value 
                     .map(|s| s.as_str())
                     .unwrap_or(LIVE_0007_BPFTIME_ATTACH_SOURCE),
                 "note": "LIVE-0011 refuse shape held; LIVE-0007 allowlisted debug binary is `.symbotree/fixtures/bpftime_attach_victim` (session allowlist .symbotree/** / artifacts/**). Prefer that ELF + `.symbotree/fixtures/raw_sql.c` over /usr/bin/true. Do not claim attach_ok without a readable allowlisted binary."
+            }
+        }),
+        extras,
+    )
+}
+
+/// LIVE-0013: bpftime attach with empty `path`/`sources` — recovery: pass a
+/// source file (prefer LIVE-0007 fixture). Must be `Ok(ok=false)`, never
+/// `Err(PlatformError)` (which becomes opaque MCP `-32000`).
+pub fn probe_sources_absent_refuse(binary: &str) -> Value {
+    let reason = "attach_bpftime_probes requires `path` or non-empty `sources`".to_string();
+    let mut extras = Map::new();
+    extras.insert("binary".into(), json!(binary));
+    extras.insert("sources".into(), json!(Vec::<String>::new()));
+    tool_refuse(
+        "attach_bpftime_probes",
+        ClientRefuseCode::ProbeSourcesAbsent.as_str(),
+        LIVE_0013_TICKET,
+        reason,
+        json!({
+            "action": "retry_with_path_or_sources",
+            "next_call": {
+                "tool": "attach_bpftime_probes",
+                "binary": if binary.is_empty() {
+                    LIVE_0007_BPFTIME_DEBUG_BINARY
+                } else {
+                    binary
+                },
+                "path": LIVE_0007_BPFTIME_ATTACH_SOURCE,
+                "note": "LIVE-0013: supply path or non-empty sources before attach. Prefer LIVE-0007 allowlisted ELF `.symbotree/fixtures/bpftime_attach_victim` + `.symbotree/fixtures/raw_sql.c`. Empty sources must not return opaque -32000."
             }
         }),
         extras,
@@ -583,6 +624,23 @@ mod tests {
     }
 
     #[test]
+    fn probe_sources_absent_emits_required_fields() {
+        let v = probe_sources_absent_refuse("/tmp/some-bin");
+        assert_required_fields(
+            &v,
+            "attach_bpftime_probes",
+            "probe_sources_absent",
+            LIVE_0013_TICKET,
+        );
+        assert_eq!(v["binary"], "/tmp/some-bin");
+        assert_eq!(
+            v["recovery_hint"]["next_call"]["path"],
+            LIVE_0007_BPFTIME_ATTACH_SOURCE
+        );
+        assert_eq!(v["recovery_hint"]["action"], "retry_with_path_or_sources");
+    }
+
+    #[test]
     fn usdt_language_unsupported_emits_required_fields() {
         let v = usdt_language_unsupported_refuse(
             "attach_usdt_probes",
@@ -719,6 +777,10 @@ mod tests {
         assert_eq!(
             ClientRefuseCode::ProbeBinaryNotFound.as_str(),
             "probe_binary_not_found"
+        );
+        assert_eq!(
+            ClientRefuseCode::ProbeSourcesAbsent.as_str(),
+            "probe_sources_absent"
         );
         assert_eq!(
             ClientRefuseCode::UsdtLanguageUnsupported.as_str(),

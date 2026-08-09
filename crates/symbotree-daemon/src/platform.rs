@@ -69,7 +69,7 @@ use thiserror::Error;
 use crate::structured_refuse::{
     is_source_path_miss, language_unsupported_codegen_refuse,
     parse_unsupported_codegen_language_kind, probe_binary_not_found_refuse,
-    surgery_target_not_found_refuse, usdt_language_unsupported_refuse,
+    probe_sources_absent_refuse, surgery_target_not_found_refuse, usdt_language_unsupported_refuse,
     usdt_source_not_found_refuse,
 };
 
@@ -2432,9 +2432,8 @@ pub fn attach_bpftime_probes(
         }
     }
     if sources.is_empty() {
-        return Err(PlatformError::msg(
-            "attach_bpftime_probes requires `path` or non-empty `sources`",
-        ));
+        // LIVE-0013: empty path/sources → structured refuse (not opaque -32000).
+        return Ok(probe_sources_absent_refuse(&req.binary));
     }
     let binary = PathBuf::from(&req.binary);
     if !binary.is_file() {
@@ -6272,6 +6271,31 @@ mod pack_context_tests {
         );
     }
 
+    #[test]
+    fn live_0013_probe_sources_absent_structured_refuse() {
+        let probes = ProbeManager::default();
+        let reply = attach_bpftime_probes(
+            &probes,
+            AttachBpftimeProbesRequest {
+                binary: LIVE_0007_BPFTIME_DEBUG_BINARY.into(),
+                sources: vec![],
+                path: None,
+                pid: None,
+                cache: None,
+            },
+        )
+        .expect("empty sources → Ok(refuse), not Err(-32000)");
+        assert_eq!(reply["ok"], false, "{reply}");
+        assert_eq!(reply["refuse_code"], "probe_sources_absent");
+        assert_eq!(reply["ticket"], "LIVE-0013");
+        assert_eq!(
+            reply["recovery_hint"]["next_call"]["path"],
+            crate::structured_refuse::LIVE_0007_BPFTIME_ATTACH_SOURCE
+        );
+        assert_eq!(reply["world_commit_written"], false);
+        assert_eq!(reply["mcp_tools_new"], 0);
+    }
+
     /// LIVE-0007: allowlisted debug ELF under `.symbotree/fixtures/` attaches.
     #[test]
     fn live_0007_allowlisted_debug_binary_attach() {
@@ -6520,5 +6544,24 @@ mod pack_context_tests {
             .expect("dispatch Ok");
         assert_eq!(usdt_inject["ok"], false);
         assert_eq!(usdt_inject["refuse_code"], "usdt_language_unsupported");
+    }
+
+    #[test]
+    fn live_0013_dispatch_empty_sources_structured_refuse() {
+        let probes = ProbeManager::default();
+        let reply = dispatch_tool_with_probes(
+            "attach_bpftime_probes",
+            json!({
+                "binary": LIVE_0007_BPFTIME_DEBUG_BINARY
+            }),
+            Some(&probes),
+        )
+        .expect("empty sources must dispatch Ok(refuse), not Err(-32000)");
+        assert_eq!(reply["ok"], false, "{reply}");
+        assert_eq!(reply["refuse_code"], "probe_sources_absent");
+        assert_eq!(reply["ticket"], "LIVE-0013");
+        assert!(reply["recovery_hint"]["next_call"].is_object());
+        assert_eq!(reply["world_commit_written"], false);
+        assert_eq!(reply["mcp_tools_new"], 0);
     }
 }

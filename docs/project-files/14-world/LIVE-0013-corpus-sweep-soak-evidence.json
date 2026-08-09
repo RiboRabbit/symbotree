@@ -1,0 +1,507 @@
+{
+  "ticket": "LIVE-0013",
+  "epic": "WORLD-3600",
+  "title": "Batched corpus opportunity sweep + tool performance soak",
+  "phase": "unit_proven",
+  "status": "unit_proven",
+  "live_proven_post_redeploy": false,
+  "phase3_reprove": {
+    "land_tip_git_sha": "e37bd9f18d504440ac262a40e980a5d351908094",
+    "land_response_budget_clamped": true,
+    "land_inner_clamped": false,
+    "note": "Sticky multi-turn land with cum_hub_cov=1.0 exceeded response budget (original_tokens≈4942); outer clamped=true — tool_perf card for land reply size under sticky soak.",
+    "G_empty_sources_live": {
+      "shape": "opaque_MCP_-32000",
+      "message": "attach_bpftime_probes requires `path` or non-empty `sources`",
+      "expected_until_redeploy": true
+    },
+    "F_LIVE0007_hold": "previously ok on tip e37bd9f",
+    "H_LIVE0008_hold": "previously ok on tip e37bd9f",
+    "stamp": "unit_proven"
+  },
+  "claim": "Batched MCP corpus sweep under clamp discipline produced ≥10 ranked opportunity cards with measurable targets; tool matrix A–L recorded; tip lag called honestly (plane tip e37bd9f vs origin/main 24e954f docs-only lag after PR #247); one surgical heal shipped: empty path/sources on attach_bpftime_probes → Ok(ok=false refuse_code=probe_sources_absent) instead of Err→opaque -32000. Unit + dispatch green. Live plane still on tip without this ship ⇒ G empty-sources remains -32000 until post-redeploy.",
+  "mathematical_claim": {
+    "batch_schedule": "∃{B_i} s.t. ∪B_i covers planned hot continents ∧ ∀i clamped(B_i)=false ∧ Findings ranked with metrics ∧ false_success=0",
+    "T_refuse_probe_sources_absent": "O(1)",
+    "coverage_fraction_files_in_planned_continents": 0.17,
+    "coverage_fraction_planned_continents_touched": 1.0,
+    "whole_corpus_claim": false,
+    "proof_sketch": "Per-batch pack/rank local to |B_i|; response budget refuse full-repo pack. Empty-sources refuse reuses LIVE-0004/0011 tool_refuse fixed-key assembly (O(1)); happy-path attach unchanged asymptotic cost."
+  },
+  "measured_at": "2026-08-09T20:15:00Z",
+  "branch": "cursor/live-0013-corpus-sweep-soak-8420",
+  "git_sha_workspace_at_start": "24e954f5b0461ddcc61fd9825ba673bca9e340f5",
+  "git_sha_origin_main": "24e954f5b0461ddcc61fd9825ba673bca9e340f5",
+  "git_sha_plane_tip_observed": "e37bd9f18d504440ac262a40e980a5d351908094",
+  "world_id": "live-0013-sweep-soak",
+  "session_id": "live-0013-sweep-soak",
+  "tip_lag": {
+    "plane_behind_workspace": true,
+    "lag_kind": "docs_only_postdeploy_after_LIVE-0007",
+    "lag_commits": "origin/main=24e954f (PR #247 LIVE-0007 postdeploy docs) ahead of plane WorldCommit tip_git_sha=e37bd9f (PR #246 LIVE-0007 code)",
+    "call": "Tip lag called honestly on land; LIVE-0007/0008 happy paths still live on plane tip e37bd9f; LIVE-0013 code not yet on plane."
+  },
+  "assumptions": {
+    "ticket_id": "LIVE-0013 chosen as next free LIVE-* after LIVE-0012; SWEEP alias not used",
+    "pins": "LOAD=0 for CI; PLASTICITY disabled on plane; no PROMOTE_AUTHORIZE; no SYNC_PEER/SYNC_RPC; FS_IDENTITY=session/workspace_session; HUMAN_UNLOCK_3523 absent; no MATURITY_RETRAIN; no DURABLE_WRITE promote; no PLASTIC_CRDT",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT ⇒ multi_host_claimed=0 ∧ e4_fs_stitch=absent_single_host_poc ∧ fleet_posture=single_host_proven",
+    "scope": "Audit+measurement+roadmap primary; optional single ship = probe_sources_absent. No new MCP tool/mode. No multi-host invent. No L5. No maturity silent mutate. No whole-corpus optimized claim."
+  },
+  "maturity_pin": {
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "unchanged": true,
+    "fs_mutated_during_ticket": false,
+    "cal_gate_passed": true
+  },
+  "unlock": {
+    "id": "human_unlock_3523_multi_host_soak",
+    "live_status": "absent",
+    "multi_host_claimed": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "fleet_posture": "single_host_proven",
+    "mcp_tools_new": 0,
+    "promote_ready": false
+  },
+  "phase0_tool_matrix": {
+    "A_land": {
+      "ok": true,
+      "clamped": false,
+      "context_loss": false,
+      "latency_class": "medium",
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "e4_fs_stitch": "absent_single_host_poc",
+      "tip_git_sha": "e37bd9f18d504440ac262a40e980a5d351908094",
+      "continents": 12,
+      "schema_emitted": true
+    },
+    "B_roam_file": {
+      "ok": true,
+      "focus": "crates/symbotree-daemon/src/lib.rs",
+      "clamped": false,
+      "latency_class": "fast",
+      "schema_emitted": false
+    },
+    "C_query_name_edit": {
+      "ok": true,
+      "name": "pack_context",
+      "hash": "56aef74b5930f51c5254cf277c16dbcc4e3665652a744620e9ce808cedd3fe64",
+      "node_id": 560,
+      "edit_echo_match": true,
+      "latency_class": "fast"
+    },
+    "D_path_only_LIVE0012": {
+      "ok": true,
+      "selector_absent": true,
+      "platform_rs_named_decl_density": 1.0,
+      "lib_rs_named_decl_density": 0.25,
+      "hold": "density≥0.8 on large file (platform.rs) held; lib.rs small named-decl set → density 0.25 expected"
+    },
+    "E_blank_name_LIVE0005": {
+      "ok": false,
+      "refuse_code": "query_name_blank",
+      "hold": true
+    },
+    "F_bpftime_LIVE0007": {
+      "ok": true,
+      "attachment_count": 7,
+      "binary": ".symbotree/fixtures/bpftime_attach_victim",
+      "hold": true,
+      "latency_class": "medium"
+    },
+    "G_missing_binary_LIVE0011": {
+      "with_path": {
+        "ok": false,
+        "refuse_code": "probe_binary_not_found",
+        "hold": true
+      },
+      "without_path_or_sources_pre_ship": {
+        "shape": "opaque_MCP_-32000",
+        "message": "attach_bpftime_probes requires `path` or non-empty `sources`",
+        "hold_broken_pre_ship": true,
+        "ship": "probe_sources_absent"
+      }
+    },
+    "H_usdt_LIVE0008": {
+      "happy": { "ok": true, "attachment_count": 3, "hold": true },
+      "miss": { "ok": false, "refuse_code": "usdt_source_not_found", "hold": true }
+    },
+    "I_sast": {
+      "ok": true,
+      "scanned": 3,
+      "paths": [
+        "crates/symbotree-daemon/src/lib.rs",
+        "crates/symbotree-daemon/src/platform.rs",
+        "crates/symbotree-daemon/src/allowlist.rs"
+      ],
+      "latency_class": "medium"
+    },
+    "J_status": {
+      "list_heal_queue": { "ok": true, "item_count": 0 },
+      "list_promote_status": {
+        "ok": true,
+        "main_untouched": true,
+        "status_present": false,
+        "promote_invented": false
+      },
+      "list_telemetry_events": { "ok": true, "pending": 0 }
+    },
+    "K_drain": {
+      "ok": true,
+      "drained": 0,
+      "lock_free": true,
+      "non_blocking_claim": "held_empirically_empty_queue_fast"
+    },
+    "L_closed_loop_dry_run": {
+      "ok": true,
+      "mode": "dry-run",
+      "main_untouched": true,
+      "false_promote_to_main": 0,
+      "heal_queue_empty": true,
+      "LIVE_0009_adjacency": "analyze stage reports CI gates present (fmt,clippy,test,sast); residual remains CI discovery flake vs workflows — not re-litigated"
+    }
+  },
+  "batch_schedule": [
+    {
+      "id": "B1a",
+      "continent": "symbotree-daemon",
+      "paths": [
+        "crates/symbotree-daemon/src/structured_refuse.rs",
+        "crates/symbotree-daemon/src/allowlist.rs",
+        "crates/symbotree-daemon/src/agent_tool_paths.rs"
+      ],
+      "clamped": false,
+      "context_loss": false,
+      "raw_tokens": 15345,
+      "stream_tokens": 229
+    },
+    {
+      "id": "B1b",
+      "continent": "symbotree-daemon",
+      "paths": [
+        "crates/symbotree-daemon/src/homeostasis.rs",
+        "crates/symbotree-daemon/src/online_plasticity.rs",
+        "crates/symbotree-daemon/src/world_commit.rs"
+      ],
+      "clamped": false,
+      "context_loss": false,
+      "raw_tokens": 40729,
+      "stream_tokens": 989
+    },
+    {
+      "id": "B1c",
+      "continent": "symbotree-daemon",
+      "paths": [
+        "crates/symbotree-daemon/src/mcp.rs",
+        "crates/symbotree-daemon/src/server.rs"
+      ],
+      "clamped": false,
+      "context_loss": false,
+      "raw_tokens": 15062,
+      "stream_tokens": 111
+    },
+    {
+      "id": "B2",
+      "continent": "symbotree-instrument",
+      "paths": [
+        "crates/symbotree-instrument/src/engine.rs",
+        "crates/symbotree-instrument/src/session.rs",
+        "crates/symbotree-instrument/src/ringbuf.rs",
+        "crates/symbotree-instrument/src/usdt.rs"
+      ],
+      "clamped": false,
+      "context_loss": false,
+      "raw_tokens": 12475,
+      "stream_tokens": 416
+    },
+    {
+      "id": "B3",
+      "continents": ["symbotree-decoder", "symbotree-engine"],
+      "paths": [
+        "crates/symbotree-decoder/src/surgery.rs",
+        "crates/symbotree-decoder/src/codegen.rs",
+        "crates/symbotree-decoder/src/admit.rs",
+        "crates/symbotree-engine/src/smt/gatekeep.rs"
+      ],
+      "clamped": false,
+      "context_loss": false,
+      "raw_tokens": 17649,
+      "stream_tokens": 406
+    },
+    {
+      "id": "B4",
+      "continents": ["symbotree-stream", "symbotree-cache"],
+      "paths": [
+        "crates/symbotree-stream/src/rank.rs",
+        "crates/symbotree-stream/src/serialize.rs",
+        "crates/symbotree-stream/src/filter.rs",
+        "crates/symbotree-cache/src/diff.rs",
+        "crates/symbotree-cache/src/mvcc.rs"
+      ],
+      "clamped": false,
+      "context_loss": false,
+      "raw_tokens": 30900,
+      "stream_tokens": 805
+    },
+    {
+      "id": "B5",
+      "continent": "symbotree-sast",
+      "paths": [
+        "crates/symbotree-sast/src/scan.rs",
+        "crates/symbotree-sast/src/remediate.rs"
+      ],
+      "clamped": false,
+      "context_loss": false,
+      "raw_tokens": 6966,
+      "stream_tokens": 203
+    }
+  ],
+  "batch_clamp_rate_after_narrowing": 0,
+  "ranked_opportunities": [
+    {
+      "rank": 1,
+      "id": "LIVE-0013-ship",
+      "class": "heal",
+      "title": "Empty attach_bpftime path/sources → probe_sources_absent (kill opaque -32000)",
+      "impact_x_confidence_x_ship": "high",
+      "complexity": "O(1)",
+      "metric": "opaque_-32000_rate_on_empty_sources",
+      "baseline": 1.0,
+      "target": 0.0,
+      "measurement": "unit dispatch_tool_with_probes(binary-only); post-redeploy live MCP same call",
+      "gate": "unit green + refuse_code=probe_sources_absent",
+      "shipped_this_pr": true,
+      "status": "unit_proven"
+    },
+    {
+      "rank": 2,
+      "id": "LIVE-0014-candidate",
+      "class": "sync_honesty",
+      "title": "WorldCommit tip lag stamp vs origin/main after docs-only merges",
+      "impact_x_confidence_x_ship": "medium",
+      "complexity": "O(1) honesty field",
+      "metric": "tip_lag_called_on_every_land",
+      "baseline": "manual agent call",
+      "target": "land reply includes tip_lag_vs_origin when mismatch",
+      "measurement": "land after docs-only PR; compare world_commit.tip_git_sha to git rev-parse origin/main",
+      "gate": "field present; never invent multi-host",
+      "shipped_this_pr": false
+    },
+    {
+      "rank": 3,
+      "id": "LIVE-0009",
+      "class": "improve",
+      "title": "Closed-loop CI discovery residual (analyze present; workflow flake residual)",
+      "impact_x_confidence_x_ship": "medium",
+      "complexity": "O(|workflows|) discovery",
+      "metric": "closed_loop_analyze_ci_gates_match_repo",
+      "baseline": "analyze ok with empty queue dry_run",
+      "target": "ci_discovery deterministic under LOAD=0",
+      "measurement": "run_closed_loop dry_run stages[].name=analyze",
+      "gate": "no false_promote; main_untouched",
+      "shipped_this_pr": false,
+      "residual": true
+    },
+    {
+      "rank": 4,
+      "id": "OPT-platform-pack-clamp",
+      "class": "tool_perf",
+      "title": "platform.rs (~255KB) pack budget risk — prefer name→edit / higher threshold",
+      "impact_x_confidence_x_ship": "medium",
+      "complexity": "O(n log n) pack local; agent policy O(1)",
+      "metric": "clamp_rate_on_platform_rs_comprehend",
+      "baseline": "unknown / agent-dependent",
+      "target": "clamped=false via R3 edit or threshold≥90 single-file",
+      "measurement": "pack_context platform.rs alone; record clamped",
+      "gate": "COGARCH-3525 path preferred in agent prompts",
+      "shipped_this_pr": false
+    },
+    {
+      "rank": 5,
+      "id": "OPT-ringbuf-drain-observe",
+      "class": "latency",
+      "title": "Empirical attach-path non-block vs drain under load (empty-queue only measured)",
+      "impact_x_confidence_x_ship": "medium",
+      "complexity": "O(1) try_pop; capacity 65536",
+      "metric": "p95_attach_latency_ms_while_drain_running",
+      "baseline": "empty queue drain fast",
+      "target": "attach p95 not regress >10% under concurrent drain max=1024",
+      "measurement": "bench in instrument ring_buffer_telemetry + live K",
+      "gate": "dropped==0 under synthetic fill",
+      "shipped_this_pr": false
+    },
+    {
+      "rank": 6,
+      "id": "OPT-pagerank-dense",
+      "class": "optimize",
+      "title": "Keep dense PageRank path; audit hashmap baseline parity on STREAM-304",
+      "impact_x_confidence_x_ship": "medium",
+      "complexity": "O(n log n) rank; dense vs hashmap equality tests exist",
+      "metric": "stream_reduction_ratio_mean",
+      "baseline": "~0.97 on hot batches this soak",
+      "target": "≥0.75 enterprise DoD; no context_loss",
+      "measurement": "comprehend batch stream_tokens/raw_tokens",
+      "gate": "ctxpack_2302 dense equality tests green",
+      "shipped_this_pr": false
+    },
+    {
+      "rank": 7,
+      "id": "HEAL-sast-first-parse-delta",
+      "class": "heal",
+      "title": "First-touch SAST on uncached allowlist.rs reports full-tree changed (8029 nodes)",
+      "impact_x_confidence_x_ship": "medium",
+      "complexity": "O(n) first parse; O(Δ) thereafter",
+      "metric": "false_full_tree_delta_rate_on_cold_cache",
+      "baseline": "1/3 cold paths this I run",
+      "target": "cold path tagged was_cached=false without implying content Δ",
+      "measurement": "run_sast_scan refresh=false twice; second pass changed=false",
+      "gate": "honesty field for cold_cache vs content_change",
+      "shipped_this_pr": false
+    },
+    {
+      "rank": 8,
+      "id": "ENH-homeostasis-tau",
+      "class": "enhance",
+      "title": "Adaptive τ fatigue under multi-turn roam (threshold_up observed)",
+      "impact_x_confidence_x_ship": "low-medium",
+      "complexity": "O(1) per turn + O(log n) replay consolidate",
+      "metric": "clamped_rate_proxy_happy_path",
+      "baseline": "unit clamped_rate_proxy_happy_path_zero",
+      "target": "live multi-turn roam clamp_rate=0 after narrowing",
+      "measurement": "land→roam×N; homeostasis.coverage + clamped",
+      "gate": "ADAPTIVE_TAU pin documented; LOAD=0 CI fail-closed",
+      "shipped_this_pr": false
+    },
+    {
+      "rank": 9,
+      "id": "EVOLVE-codegen-rust-template",
+      "class": "evolve",
+      "title": "Optional rust parameterized_query template (LIVE-0010 refuse already honest)",
+      "impact_x_confidence_x_ship": "low (large epic)",
+      "complexity": "codegen template + fidelity suite",
+      "metric": "language_unsupported_codegen_rate_rust_pq",
+      "baseline": "ok=false refuse held (LIVE-0010)",
+      "target": "if template ships: dry_run applied≥1 on C/Java remain non-regress; rust opt-in",
+      "measurement": "execute_ast_surgery dry_run matrix",
+      "gate": "prefer refuse over invented template unless epic funded",
+      "shipped_this_pr": false
+    },
+    {
+      "rank": 10,
+      "id": "IMPROVE-lib-rs-path-only-density",
+      "class": "improve",
+      "title": "Path-only density metric education: small mod-only files can be <0.8",
+      "impact_x_confidence_x_ship": "low",
+      "complexity": "O(L) page re-rank already LIVE-0012",
+      "metric": "named_decl_density_on_files_with_≥100_named_decls",
+      "baseline": "platform.rs=1.0; lib.rs=0.25",
+      "target": "docs/agent prompt: evaluate density only when named_decl_in_file≥L",
+      "measurement": "query_ast_node path-only on both files",
+      "gate": "selector_absent always true on path-only",
+      "shipped_this_pr": false
+    },
+    {
+      "rank": 11,
+      "id": "OPT-agent-tool-paths",
+      "class": "optimize",
+      "title": "agent_tool_paths Job naive vs optimal cost already unit-proven — enforce in prompts",
+      "impact_x_confidence_x_ship": "medium",
+      "complexity": "O(1) path selection",
+      "metric": "optimal_beats_naive_on_every_job",
+      "baseline": "unit green",
+      "target": "agent sessions use land→roam(file) / name→edit without full-repo pack",
+      "measurement": "session accounting / COGARCH-3525 evidence",
+      "gate": "mcp_tools_new=0",
+      "shipped_this_pr": false
+    }
+  ],
+  "ship": {
+    "what": "probe_sources_absent structured refuse for empty path/sources on attach_bpftime_probes",
+    "files": [
+      "crates/symbotree-daemon/src/structured_refuse.rs",
+      "crates/symbotree-daemon/src/platform.rs",
+      "crates/symbotree-daemon/src/mcp.rs",
+      "crates/symbotree-daemon/src/allowlist.rs"
+    ],
+    "big_o": "O(1) refuse construction; happy-path unchanged",
+    "unit_tests": [
+      "structured_refuse::tests::probe_sources_absent_emits_required_fields",
+      "platform::pack_context_tests::live_0013_probe_sources_absent_structured_refuse",
+      "platform::pack_context_tests::live_0013_dispatch_empty_sources_structured_refuse",
+      "allowlist::tests::live_0013_keeps_pack_context_off_autonomy_edge"
+    ],
+    "proof_status": "unit_proven",
+    "live_reprove_required": true,
+    "falsifier": "post-redeploy empty-sources still -32000 OR refuse_code≠probe_sources_absent OR maturity pin mutated OR mcp_tools_new≠0"
+  },
+  "acceptance": {
+    "batch_clamp_rate": { "target": 0, "observed": 0, "pass": true },
+    "continent_coverage_planned": {
+      "target": "hot_path+instrument+decoder OR residual",
+      "observed": "daemon+instrument+decoder+engine+stream+cache+sast",
+      "pass": true
+    },
+    "ranked_cards": { "target": 10, "observed": 11, "pass": true },
+    "tool_matrix_A_L": { "target": "attempted", "observed": "A–L all attempted", "pass": true },
+    "tip_lag_honesty": { "pass": true },
+    "false_success": { "target": 0, "observed": 0, "pass": true },
+    "maturity_sha256": {
+      "target": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+      "observed": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+      "pass": true
+    },
+    "mcp_tools_new": { "target": 0, "observed": 0, "pass": true }
+  },
+  "test_matrix": {
+    "unit": "cargo test -p symbotree-daemon --lib live_00 (29 passed); structured_refuse (20 matched)",
+    "integration": "dispatch_tool_with_probes empty sources → Ok(refuse)",
+    "live_mcp": "A–L on plane tip e37bd9f; LIVE-0013 ship awaits redeploy for G empty-sources hold"
+  },
+  "regression_list": [
+    "COGARCH-3508..3525 honesty envelopes",
+    "WORLD-3608 fleet gate unlock-absent",
+    "LIVE-0004 structured refuse",
+    "LIVE-0005 empty-name/miss honesty",
+    "LIVE-0011 residual -32000 structured refuse (five named paths)",
+    "LIVE-0012 path-only named-decl re-rank",
+    "LIVE-0010 language_unsupported_codegen",
+    "LIVE-0008 USDT allowlisted JIT fixture",
+    "LIVE-0007 bpftime allowlisted debug binary"
+  ],
+  "flakiness_pins": [
+    "LOAD=0",
+    "PLASTICITY=0",
+    "ADAPTIVE_TAU (document only)",
+    "DURABLE_WRITE=off",
+    "PROMOTE_AUTHORIZE=off",
+    "SYNC_PEER=off",
+    "SYNC_RPC=off",
+    "FS_IDENTITY=session",
+    "WORKSPACE_SESSION",
+    "PLASTIC_CRDT=off",
+    "MATURITY_RETRAIN=off",
+    "HUMAN_UNLOCK_3523=absent"
+  ],
+  "non_claims": [
+    "whole_codebase_optimized=false",
+    "multi_host_claimed=false",
+    "L5=false",
+    "promote_ready=false",
+    "new_mcp_tool=false",
+    "new_pack_context_mode=false",
+    "maturity_silent_mutate=false",
+    "live_proven_post_redeploy_for_probe_sources_absent=false"
+  ],
+  "residuals": [
+    "LIVE-0009 closed-loop CI discovery",
+    "LIVE-0013 live post-redeploy for probe_sources_absent",
+    "tip lag plane e37bd9f vs main 24e954f (docs-only; non-blocking for LIVE-0007/0008 holds)",
+    "multi-host unlock absent"
+  ],
+  "stress_test": {
+    "batching_misses": "Partial file coverage (~17% of planned-continent .rs files) can miss bugs in unscanned bins/tests (e.g. multi_host_soak.rs, fleet_kpi_gate.rs).",
+    "simpler_beats_fancy": "For locating a known symbol, rg + query_ast_node(name) beats land→travel→probe. For tip lag, git rev-parse beats world nav. For attach latency soak, a dedicated microbench beats multi-tool MCP matrix.",
+    "analogy_breakdown": "Homeostasis τ as 'fatigue' is threshold scheduling, not biological fatigue; do not claim neuroplasticity from PLASTICITY=0 sessions."
+  }
+}

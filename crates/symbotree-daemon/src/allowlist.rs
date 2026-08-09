@@ -774,6 +774,33 @@ mod tests {
         );
     }
 
+    /// LIVE-0013: empty path/sources refuse is documented; no new tool / no edge widen.
+    #[test]
+    fn live_0013_keeps_pack_context_off_autonomy_edge() {
+        assert!(!ToolAllowlist::autonomy_edge().allows("pack_context"));
+        assert_eq!(AUTONOMY_EDGE_TOOLS.len(), 8);
+        let tools = crate::mcp::mcp_tools();
+        assert_eq!(
+            tools.iter().filter(|t| t.name == "pack_context").count(),
+            1,
+            "no new pack_context tool"
+        );
+        let bpftime = tools
+            .iter()
+            .find(|t| t.name == "attach_bpftime_probes")
+            .expect("attach_bpftime_probes");
+        assert!(
+            bpftime.description.contains("LIVE-0013")
+                && (bpftime.description.contains("probe_sources_absent")
+                    || bpftime
+                        .input_schema
+                        .to_string()
+                        .contains("probe_sources_absent")),
+            "bpftime schema must advertise LIVE-0013 probe_sources_absent: {}",
+            bpftime.description
+        );
+    }
+
     /// LIVE-0008: USDT schema documents allowlisted JIT fixture + miss refuse;
     /// no new tool / no pack_context mode; edge pack_context stays off.
     #[test]
