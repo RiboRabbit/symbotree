@@ -59,11 +59,11 @@ use crate::structured_refuse::{
     world_id_blank_refuse,
 };
 use crate::world_commit::{
-    attach_world_commit, attach_world_sync, attach_world_to_repo, git_tip_sha, honesty_after_write,
-    honesty_from_load, load_world_commit, merkle_working_set, persist_world_commit,
-    stamp_lease_stub, CommitContinent, CommitLocus, LoadOutcome, PlasticMirror, StickyMirror,
-    WorkingSet, WorldCommit, WorldCommitHonesty, WorldSyncHonesty, WorldToRepoSyncHonesty,
-    WORLD_COMMIT_TICKET, WORLD_SYNC_TICKET, WORLD_TO_REPO_TICKET,
+    attach_tip_lag_for_root, attach_world_commit, attach_world_sync, attach_world_to_repo,
+    git_tip_sha, honesty_after_write, honesty_from_load, load_world_commit, merkle_working_set,
+    persist_world_commit, stamp_lease_stub, CommitContinent, CommitLocus, LoadOutcome,
+    PlasticMirror, StickyMirror, WorkingSet, WorldCommit, WorldCommitHonesty, WorldSyncHonesty,
+    WorldToRepoSyncHonesty, WORLD_COMMIT_TICKET, WORLD_SYNC_TICKET, WORLD_TO_REPO_TICKET,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -792,8 +792,9 @@ fn rehydrate_land_from_commit(
     honesty.loaded = true;
     honesty.reason = "loaded_bit_identical".into();
     attach_world_commit(&mut payload, &honesty);
+    // LIVE-0014: tip-lag honesty (O(1) SHA compare; never sync success).
+    attach_tip_lag_for_root(&mut payload, root, honesty.tip_git_sha.as_deref());
     crate::fs_identity::attach_fs_identity(&mut payload);
-    let _ = root;
     Ok(payload)
 }
 
@@ -986,6 +987,7 @@ pub fn sync_world_to_tip(opts: SyncWorldToTipOpts) -> Result<Value, PlatformErro
             };
             attach_world_sync(&mut payload, &sync);
             attach_world_commit(&mut payload, &honesty_from_load(&load));
+            attach_tip_lag_for_root(&mut payload, &root, Some(tip.as_str()));
             crate::fs_identity::attach_fs_identity(&mut payload);
             Ok(payload)
         }
@@ -2358,6 +2360,8 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     });
     wc_honesty = finalize_world_commit_write(&root, &world_id, wc_honesty, sticky_mirror);
     attach_world_commit(&mut payload, &wc_honesty);
+    // LIVE-0014: tip-lag honesty after WorldCommit attach (land cold path).
+    attach_tip_lag_for_root(&mut payload, &root, wc_honesty.tip_git_sha.as_deref());
     Ok(payload)
 }
 
@@ -4068,6 +4072,7 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
         };
         let honesty = finalize_world_commit_write(&root, &world_id, prior, None);
         attach_world_commit(&mut payload, &honesty);
+        attach_tip_lag_for_root(&mut payload, &root, honesty.tip_git_sha.as_deref());
     }
     Ok(payload)
 }
@@ -4306,6 +4311,7 @@ pub fn pack_context_merge(req: &PackContextRequest) -> Result<Value, PlatformErr
         };
         let honesty = finalize_world_commit_write(&root, &world_id, prior, None);
         attach_world_commit(&mut payload, &honesty);
+        attach_tip_lag_for_root(&mut payload, &root, honesty.tip_git_sha.as_deref());
     }
     Ok(payload)
 }
