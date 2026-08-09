@@ -195,7 +195,13 @@
     "branch": "cursor/live-0014-tip-lag-honesty-761b",
     "base": "main"
   },
-  "git_sha_branch_tip": "c2653de757784de98ebe81b759344e6178dca70d",
+  "git_sha_branch_tip": "6e51fa3",
+  "git_sha_branch_tip_full": "6e51fa3… (see PR #250 tip)",
+  "local_ci": {
+    "fmt": true,
+    "clippy_LOAD0_Dwarnings": true,
+    "test_workspace_LOAD0": true
+  },
   "git_sha_origin_main_at_start": "6f6c8c0b00768b49700bf7bb0cbb89ab056b5040",
   "bc_id": "bc-7e9bc8de-fc04-417d-8bd6-d926a0d1761b"
 }
