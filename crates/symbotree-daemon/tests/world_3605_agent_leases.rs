@@ -6,12 +6,12 @@
 
 #![cfg(test)]
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use symbotree_daemon::agent_leases::{
-    admit_write, acquire_lease, gate_durable_mutator_write, now_epoch_secs, release_lease,
-    AcquireLeaseOpts, LeaseRefuseReason, OverlapPolicy, SCOPE_CONTINENT, SCOPE_FILE, MODE_WRITE,
-    AGENT_LEASE_TICKET,
+    acquire_lease, admit_write, gate_durable_mutator_write, now_epoch_secs, release_lease,
+    AcquireLeaseOpts, LeaseRefuseReason, OverlapPolicy, AGENT_LEASE_TICKET, MODE_WRITE,
+    SCOPE_CONTINENT, SCOPE_FILE,
 };
 use symbotree_daemon::platform::{PackContextRequest, DEFAULT_RESPONSE_BUDGET_TOKENS};
 use symbotree_daemon::world::{
@@ -38,7 +38,7 @@ fn uuidish() -> u64 {
     t ^ N.fetch_add(1, Ordering::Relaxed).wrapping_mul(0x9E37_79B9)
 }
 
-fn land_world(world_id: &str, cache: &PathBuf) -> serde_json::Value {
+fn land_world(world_id: &str, cache: &Path) -> serde_json::Value {
     let root = workspace_root();
     let req = PackContextRequest {
         paths: vec![root.to_string_lossy().into_owned()],
@@ -72,8 +72,8 @@ fn world_3605_two_agent_disjoint_vs_overlap_matrix() {
     let _load = std::env::var("LOAD").unwrap_or_else(|_| "0".into());
     assert_eq!(_load, "0", "integration under LOAD=0");
 
-    let maturity_before = symbotree_daemon::online_plasticity::maturity_file_sha256()
-        .unwrap_or_default();
+    let maturity_before =
+        symbotree_daemon::online_plasticity::maturity_file_sha256().unwrap_or_default();
     let root = workspace_root();
     let cache_dir = tempdir().unwrap();
     let cache = cache_dir.path().join("w3605.db");
@@ -117,10 +117,7 @@ fn world_3605_two_agent_disjoint_vs_overlap_matrix() {
     .unwrap();
     assert!(b.ok, "agent-B acquire: {:?}", b.refuse);
 
-    let leases = load_world_commit(&root, &world_id)
-        .commit
-        .unwrap()
-        .leases;
+    let leases = load_world_commit(&root, &world_id).commit.unwrap().leases;
     assert!(leases.len() >= 2);
 
     // A2 disjoint admits.
@@ -294,8 +291,8 @@ fn world_3605_two_agent_disjoint_vs_overlap_matrix() {
     assert!(matches!(after.outcome, LoadOutcome::MatchTip));
     assert!(!after.commit.as_ref().unwrap().leases.is_empty());
 
-    let maturity_after = symbotree_daemon::online_plasticity::maturity_file_sha256()
-        .unwrap_or_default();
+    let maturity_after =
+        symbotree_daemon::online_plasticity::maturity_file_sha256().unwrap_or_default();
     assert_eq!(maturity_before, maturity_after);
     if !maturity_after.is_empty() {
         assert_eq!(maturity_after, MATURITY_SHA256_PIN);

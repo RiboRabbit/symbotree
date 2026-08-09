@@ -161,7 +161,10 @@ impl LeaseIndex {
     pub fn build(leases: &[LeaseRecord]) -> Self {
         let mut by_key: HashMap<(String, String), Vec<usize>> = HashMap::new();
         for (i, lease) in leases.iter().enumerate() {
-            let key = (normalize_scope(&lease.scope), normalize_target(&lease.target));
+            let key = (
+                normalize_scope(&lease.scope),
+                normalize_target(&lease.target),
+            );
             by_key.entry(key).or_default().push(i);
         }
         Self {
@@ -435,7 +438,10 @@ fn path_is_maturity(path: &str) -> bool {
     p.ends_with("sigma-weights-maturity-v1.json") || p.contains("/sigma-weights-maturity-v1.json")
 }
 
-fn assert_same_tenant(world_id: &str, caller_tenant_world: Option<&str>) -> Result<(), LeaseRefuseReason> {
+fn assert_same_tenant(
+    world_id: &str,
+    caller_tenant_world: Option<&str>,
+) -> Result<(), LeaseRefuseReason> {
     let Some(caller) = caller_tenant_world.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(());
     };
@@ -755,17 +761,28 @@ pub fn release_lease(
     })
 }
 
+#[derive(Debug, Clone)]
+pub struct RefreshLeaseOpts {
+    pub agent_id: String,
+    pub scope: String,
+    pub target: String,
+    pub new_expires_at: Option<String>,
+    pub expected_gen: Option<u64>,
+    pub caller_tenant_world: Option<String>,
+}
+
 /// Refresh expiry / bump gen. Only owner; no silent extend for others.
 pub fn refresh_lease(
     root: &Path,
     world_id: &str,
-    agent_id: &str,
-    scope: &str,
-    target: &str,
-    new_expires_at: Option<String>,
-    expected_gen: Option<u64>,
-    caller_tenant_world: Option<&str>,
+    opts: RefreshLeaseOpts,
 ) -> Result<LeaseOpResult, String> {
+    let agent_id = opts.agent_id.as_str();
+    let scope = opts.scope.as_str();
+    let target = opts.target.as_str();
+    let new_expires_at = opts.new_expires_at;
+    let expected_gen = opts.expected_gen;
+    let caller_tenant_world = opts.caller_tenant_world.as_deref();
     if let Err(reason) = assert_same_tenant(world_id, caller_tenant_world) {
         return Ok(LeaseOpResult {
             ok: false,
@@ -868,11 +885,7 @@ pub fn gate_durable_mutator_write(
     if let Err(reason) = assert_same_tenant(world_id, caller_tenant_world) {
         let decision = AdmitDecision::refuse(reason);
         return Ok(Some(refuse_envelope(
-            world_id,
-            agent_id,
-            locus_path,
-            &decision,
-            0,
+            world_id, agent_id, locus_path, &decision, 0,
         )));
     }
     let loaded = load_world_commit(root, world_id);
@@ -884,11 +897,7 @@ pub fn gate_durable_mutator_write(
     if loaded.commit.is_none() {
         let decision = AdmitDecision::refuse(LeaseRefuseReason::WorldCommitAbsent);
         return Ok(Some(refuse_envelope(
-            world_id,
-            agent_id,
-            locus_path,
-            &decision,
-            0,
+            world_id, agent_id, locus_path, &decision, 0,
         )));
     }
     let decision = admit_write(&leases, agent_id, locus_path, now_epoch_secs());
@@ -896,11 +905,7 @@ pub fn gate_durable_mutator_write(
         Ok(None)
     } else {
         Ok(Some(refuse_envelope(
-            world_id,
-            agent_id,
-            locus_path,
-            &decision,
-            0,
+            world_id, agent_id, locus_path, &decision, 0,
         )))
     }
 }
@@ -1024,8 +1029,7 @@ mod tests {
             .output();
         let tip = crate::world_commit::git_tip_sha(dir).expect("tip");
         // Empty WorkingSet Merkle = SHA-256(""), the bit-identity of ∅.
-        let empty_hs =
-            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+        let empty_hs = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
         persist_world_commit(
             dir,
             world_id,
@@ -1177,12 +1181,14 @@ mod tests {
         let refresh_steal = refresh_lease(
             dir.path(),
             world,
-            "agent-B",
-            SCOPE_HUB,
-            "crates/x/src/a.rs",
-            Some("9999999999".into()),
-            None,
-            None,
+            RefreshLeaseOpts {
+                agent_id: "agent-B".into(),
+                scope: SCOPE_HUB.into(),
+                target: "crates/x/src/a.rs".into(),
+                new_expires_at: Some("9999999999".into()),
+                expected_gen: None,
+                caller_tenant_world: None,
+            },
         )
         .unwrap();
         assert!(!refresh_steal.ok);
@@ -1245,19 +1251,9 @@ mod tests {
             expires_at: None,
             gen: Some(1),
         }];
-        let r = admit_read(
-            &leases,
-            "agent-A",
-            "crates/symbotree-daemon/src/lib.rs",
-            1,
-        );
+        let r = admit_read(&leases, "agent-A", "crates/symbotree-daemon/src/lib.rs", 1);
         assert!(r.admitted);
-        let w = admit_write(
-            &leases,
-            "agent-A",
-            "crates/symbotree-daemon/src/lib.rs",
-            1,
-        );
+        let w = admit_write(&leases, "agent-A", "crates/symbotree-daemon/src/lib.rs", 1);
         assert!(!w.admitted);
     }
 

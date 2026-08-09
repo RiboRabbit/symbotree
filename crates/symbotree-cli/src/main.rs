@@ -1529,6 +1529,7 @@ fn run_closed_loop_cmd(cli: &Cli, args: ClosedLoopArgs) -> Result<()> {
         force_regression,
         overseer_hooks,
         persist_status,
+        ..ClosedLoopOptions::default()
     };
 
     let report = run_closed_loop(&repo_root, &mut cache, &options)?;

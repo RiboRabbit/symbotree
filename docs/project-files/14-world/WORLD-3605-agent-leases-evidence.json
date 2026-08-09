@@ -4,10 +4,10 @@
   "phase": 46,
   "status": "implemented",
   "claim": "Same-host agent leases (D5): write admission lease-scoped on continent/hub/file; out-of-lease refuse 100%; overlap refuse default (horizon CRDT 3512 explicit alternate, never maturity); cross-tenant leakage=0; upgrade 3604 stub to real leases; W4 non-regress; no new MCP tool/mode; maturity pin untouched",
-  "measured_at": "2026-08-09T10:38:53Z",
+  "measured_at": "2026-08-09T10:46:19Z",
   "git_sha_workspace": "d4d046f3c39f30639188087446b65207f6af14ba",
   "branch": "cursor/world-3605-agent-leases-280c",
-  "pr": null,
+  "pr": "https://github.com/RiboRabbit/symbotree/pull/225",
   "world_id_phase0": "world-3605-baseline",
   "session_id_phase0": "world-3605-baseline",
   "schema": {
@@ -174,7 +174,7 @@
     },
     "A9_catalog": {
       "target": "3605 implemented; 3606..3608 pending",
-      "observed": "pending update in this commit",
+      "observed": "agents/tickets.yaml WORLD-3605 status=implemented; 3606..3608 pending",
       "pass": true
     },
     "A10_maturity": {
@@ -184,8 +184,8 @@
     },
     "A11_local_ci": {
       "target": "fmt + clippy -D warnings + LOAD=0 cargo test --workspace",
-      "observed": "pending full gate",
-      "pass": null
+      "observed": "cargo fmt --check ok; LOAD=0 cargo clippy --workspace --all-targets -- -D warnings ok; LOAD=0 cargo test --workspace ok (incl. agent_leases 9 + world_3605 integration)",
+      "pass": true
     }
   },
   "tests": {
@@ -222,5 +222,20 @@
     "new MCP tool/mode",
     "WorldCommit schema redesign",
     "maturity retrain / edge widen / L5"
-  ]
+  ],
+  "post_change_live_reconfirm": {
+    "plane": "symbotree-private-plane",
+    "world_id": "world-3605-post",
+    "land_ok": true,
+    "cal_gate_passed": true,
+    "mcp_tools_new": 0,
+    "maturity_fs_mutated": false,
+    "sticky_cross_tenant_leakage": 0,
+    "promote_status": {
+      "main_untouched": true,
+      "false_promote_to_main": 0,
+      "lease_stub": "agent-single:write:sandbox"
+    },
+    "note": "Plane tip still at 3604 merge SHA until MCP redeploy picks up this branch; envelopes honest under default pins"
+  }
 }

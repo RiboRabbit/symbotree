@@ -34,6 +34,7 @@
 //! COGARCH-3516 splices admitted session plastic overlays into ontology σ
 //! tint when gates pass (`tint_applied` honesty; not a new mode).
 
+use crate::agent_leases::lease_honesty_string;
 use crate::e3_crdt::{LocusPayload, LwwClock, MergeRefuse, SessionFragment};
 use crate::e6_sticky::{
     hub_reuse_fraction, local_host_id, parse_sticky_sources, pin_sticky_atlas, sticky_attach,
@@ -52,7 +53,6 @@ use crate::platform::{
 };
 #[cfg(test)]
 use crate::quotient::greedy_cover;
-use crate::agent_leases::lease_honesty_string;
 use crate::quotient::{build_buckets, emit_hub_rows, stats_json, QuotientInstance, QuotientStats};
 use crate::world_commit::{
     attach_world_commit, attach_world_sync, attach_world_to_repo, git_tip_sha, honesty_after_write,

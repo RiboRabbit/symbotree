@@ -11,8 +11,8 @@
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 use symbotree_daemon::agent_leases::{
-    admit_read, admit_write, acquire_lease, load_leases, now_epoch_secs, refresh_lease,
-    release_lease, AcquireLeaseOpts, OverlapPolicy, AGENT_LEASE_TICKET,
+    acquire_lease, admit_read, admit_write, load_leases, now_epoch_secs, refresh_lease,
+    release_lease, AcquireLeaseOpts, OverlapPolicy, RefreshLeaseOpts, AGENT_LEASE_TICKET,
 };
 
 #[derive(Debug, Parser)]
@@ -170,12 +170,14 @@ fn main() -> anyhow::Result<()> {
             let result = refresh_lease(
                 &root,
                 &world_id,
-                &agent_id,
-                &scope,
-                &target,
-                expires_at,
-                gen,
-                caller_tenant_world.as_deref(),
+                RefreshLeaseOpts {
+                    agent_id,
+                    scope,
+                    target,
+                    new_expires_at: expires_at,
+                    expected_gen: gen,
+                    caller_tenant_world,
+                },
             )
             .map_err(|e| anyhow::anyhow!(e))?;
             result.to_honesty()
