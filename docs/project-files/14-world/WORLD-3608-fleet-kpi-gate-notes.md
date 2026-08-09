@@ -44,7 +44,7 @@ Aggregate \(O(|W|)\) with fixed \(|W|=8\). Unlock resolve \(O(1)\). Never \(\The
 - LIVE-0004 structured refuse — **live_proven_post_redeploy** (PR #233 → tip `55e5c34…`)
 - LIVE-0005 empty-name / miss honesty — **live_proven_post_redeploy** (PR #235 → tip `bc9c106…`)
 - LIVE-0011 residual `-32000` structured refuse — **live_proven_post_redeploy** (PR #238 → tip `7798854…`)
-- LIVE-0007..0010 residuals; LIVE-0012 **unit_proven** (PR #240; live tip lag)
+- LIVE-0007..0010 residuals; LIVE-0012 **live_proven_post_redeploy** (PR #240 → tip `474181a…`)
 
 ## Do not re-litigate
 
