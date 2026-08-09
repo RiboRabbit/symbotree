@@ -1,30 +1,31 @@
 {
   "ticket": "LIVE-0007",
   "epic": "WORLD-3600",
-  "phase": "unit_proven",
-  "status": "unit_proven",
-  "live_proven_post_redeploy": false,
-  "claim": "Session-allowlisted debug ELF `.symbotree/fixtures/bpftime_attach_victim` makes attach_bpftime_probes happy-path reachable under FS identity=session once plane tip includes the fixture. Missing binary remains refuse_code=probe_binary_not_found (LIVE-0011 shape held) with recovery_hint pointing at the allowlisted ELF. Unit + daemon_rpc + full local Rust CI green. Live private-plane tip still 41155c48 (behind this PR and origin/main f57f6e8); live allowlisted attach therefore refuses with probe_binary_not_found \u2014 stamped unit_proven + tip lag, not live_proven_post_redeploy. /usr/bin/true alone does not close LIVE-0007.",
+  "phase": "live_proven_post_redeploy",
+  "status": "live_proven_post_redeploy",
+  "live_proven_post_redeploy": true,
+  "claim": "Session-allowlisted debug ELF `.symbotree/fixtures/bpftime_attach_victim` makes attach_bpftime_probes happy-path reachable under FS identity=session. Missing binary remains refuse_code=probe_binary_not_found (LIVE-0011) with recovery_hint pointing at the allowlisted ELF. Unit + daemon_rpc + full local Rust CI green. Live private-plane tip e37bd9f (Merge PR #246) matches origin/main; live allowlisted attach returns ok=true attachment_count=7. live_proven_post_redeploy=true. /usr/bin/true alone does not close LIVE-0007.",
   "mathematical_claim": {
     "success": "\u2203 binary \u2208 {.symbotree/**, artifacts/**} \u2227 readable_on_plane \u2227 attach_bpftime_probes(binary, sources) \u21d2 (ok=true \u2227 honest probe fields) \u2228 (ok=false \u2227 \u2203 refuse_code \u2227 \u00acattach_ok)",
     "unit_proven": "workspace absolute path to committed ELF + raw_sql.c \u21d2 ok=true \u2227 attachment_count\u22651 \u2227 ELF magic \\x7fELF",
-    "live_pending": "plane tip lacks ELF \u21d2 ok=false refuse_code=probe_binary_not_found \u2227 \u00acfalse attach_ok (honest tip lag)",
+    "live_pending": "CLOSED: plane tip e37bd9f includes ELF \u2192 ok=true \u2227 attachment_count\u22651 \u2227 attachments[].binary=.symbotree/fixtures/bpftime_attach_victim",
     "T_attach": "O(|targets|) existing probe discovery",
     "T_fixture": "O(|bytes|) staging",
     "T_refuse": "O(1) fixed-key JSON",
-    "proof_sketch": "Path::is_file gates missing binary \u2192 probe_binary_not_found_refuse. Fixture ELF under .symbotree/fixtures/ is git-tracked (artifacts/ gitignored). Unit/daemon_rpc pass absolute fixture path. Live plane tip_git_sha=41155c48 predates fixture \u21d2 refuse without false success. After tip catch-up, same relative paths should yield ok=true."
+    "proof_sketch": "Path::is_file gates missing binary \u2192 probe_binary_not_found_refuse. Fixture ELF under .symbotree/fixtures/ is git-tracked. Unit/daemon_rpc pass absolute fixture path. Post-redeploy plane tip_git_sha=e37bd9f equals origin/main (Merge PR #246) \u2192 live attach ok=true attachment_count=7; miss refuse held with recovery \u2192 allowlisted ELF."
   },
-  "measured_at": "2026-08-09T19:25:28Z",
+  "measured_at": "2026-08-09T19:46:37Z",
   "pr_ship": "https://github.com/RiboRabbit/symbotree/pull/246",
-  "branch": "cursor/live-0007-bpftime-allowlisted-binary-26a3",
-  "git_sha_origin_main": "f57f6e8a7bfc77b03f5e680ce8c220d59d7f9f80",
-  "git_sha_plane_tip_observed": "41155c48b5210322f87117403d7b8379684d9968",
+  "branch": "cursor/live-0007-postdeploy-evidence-26a3",
+  "git_sha_origin_main": "e37bd9f18d504440ac262a40e980a5d351908094",
+  "git_sha_plane_tip_observed": "e37bd9f18d504440ac262a40e980a5d351908094",
   "tip_lag": {
-    "plane_behind_workspace": true,
-    "plane_equals_origin_main": false,
-    "plane_has_live_0007": false,
-    "lag_kind": "plane_behind_main_and_pr",
-    "call": "Plane tip_git_sha=41155c48 (LIVE-0008 merge) lags origin/main f57f6e8 (postdeploy #245) and this LIVE-0007 PR. Live attach on .symbotree/fixtures/bpftime_attach_victim returns probe_binary_not_found (fixture absent on plane). Do not claim live_proven_post_redeploy until redeploy tip includes the ELF and attach returns ok=true."
+    "plane_behind_workspace": false,
+    "plane_equals_origin_main": true,
+    "plane_has_live_0007": true,
+    "pr_246_state": "MERGED",
+    "lag_kind": "none",
+    "call": "Plane tip_git_sha=e37bd9f equals origin/main (Merge PR #246 LIVE-0007). Live attach on .symbotree/fixtures/bpftime_attach_victim returns ok=true attachment_count=7; missing binary returns probe_binary_not_found with recovery pointing at allowlisted ELF. Tip lag closed."
   },
   "assumptions": {
     "pins": "LOAD=0 for CI; PLASTICITY=0 / plasticity_enabled=false on land; no PROMOTE_AUTHORIZE; no SYNC_PEER/SYNC_RPC; FS_IDENTITY=session/workspace_session; no HUMAN_UNLOCK_3523; no MATURITY_RETRAIN; no DURABLE_WRITE promote; no PLASTIC_CRDT. Do not export SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 (breaks cal_gate).",
@@ -113,52 +114,40 @@
   "phase3_live": {
     "allowlisted_binary_attach": {
       "call": "attach_bpftime_probes binary=.symbotree/fixtures/bpftime_attach_victim path=.symbotree/fixtures/raw_sql.c",
-      "ok": false,
-      "refuse_code": "probe_binary_not_found",
+      "ok": true,
+      "attachment_count": 7,
+      "rootless": true,
+      "binary": ".symbotree/fixtures/bpftime_attach_victim",
       "false_attach_ok": false,
-      "note": "Expected tip lag: ELF not on plane tip 41155c48"
+      "full_binary_avoided": true,
+      "skipped_symbol_count": 18,
+      "note": "Post-redeploy live prove; tip e37bd9f matches main"
     },
     "missing_binary_hold": {
       "ok": false,
-      "refuse_code": "probe_binary_not_found"
+      "refuse_code": "probe_binary_not_found",
+      "recovery_next_call_binary": ".symbotree/fixtures/bpftime_attach_victim"
     },
     "live_0008_attach": {
       "ok": true,
       "attachment_count": 3,
       "attach_mode": "usdt_marker"
     },
-    "live_0008_miss": {
-      "ok": false,
-      "refuse_code": "usdt_source_not_found"
-    },
     "live_0005_blank": {
       "ok": false,
       "refuse_code": "query_name_blank"
-    },
-    "live_0010": {
-      "ok": false,
-      "refuse_code": "language_unsupported_codegen",
-      "applied": 0,
-      "persisted": false
-    },
-    "live_0011_surgery_miss": {
-      "ok": false,
-      "refuse_code": "surgery_target_not_found"
     },
     "live_0012_platform_rs": {
       "selector_absent": true,
       "named_decl_density": 1.0,
       "index_rank": "named_decl_priority"
     },
-    "c_surgery_dry_run": {
-      "planned": 1,
-      "applied": 0,
-      "persisted": false
-    },
-    "usr_bin_true_partial": {
-      "ok": true,
-      "attachment_count": 7,
-      "note": "still partial only"
+    "land": {
+      "tip_git_sha": "e37bd9f18d504440ac262a40e980a5d351908094",
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "e4_fs_stitch": "absent_single_host_poc",
+      "maturity_cal_gate": true
     }
   },
   "unit_ci": {
@@ -185,9 +174,9 @@
     },
     {
       "id": "allowlisted_attach_live",
-      "result": "pending_tip_lag",
+      "result": "pass",
       "method": "live MCP",
-      "detail": "plane tip lacks ELF; refuse without false attach_ok"
+      "detail": "ok=true attachment_count=7 on allowlisted ELF; tip matches main"
     },
     {
       "id": "false_attach_ok",
@@ -248,11 +237,10 @@
     "SYMBOTREE_SIGMA_WEIGHTS_LOAD": "not_exported_0"
   },
   "residuals": [
-    "live_proven_post_redeploy when plane tip includes LIVE-0007 ELF",
+    "LIVE-0009 closed-loop CI discovery residual",
     "multi-host unlock still absent"
   ],
   "explicit_non_claims": [
-    "live_proven_post_redeploy",
     "multi-host / L5 / promote_ready",
     "autonomy-edge widen / SYMBOTREE_ALLOW_TOOLS=all",
     "maturity silent mutate",
@@ -261,6 +249,7 @@
     "/usr/bin/true alone closes LIVE-0007",
     "LIVE-0008 re-ship"
   ],
-  "falsifier_result": "Falsifier NOT triggered for unit path. Live allowlisted attach correctly refuses under tip lag (no false attach_ok). Claiming live_proven_post_redeploy now WOULD trigger falsifier \u2014 avoided.",
-  "git_sha_branch": "b5f1bb4555917477c3d63acfe7af57cac4376fb3"
+  "falsifier_result": "Falsifier NOT triggered: live allowlisted attach ok=true with honest probe fields; missing binary refuses without false attach_ok; tip equals main; maturity unchanged; mcp_tools_new=0.",
+  "git_sha_branch": null,
+  "pr_postdeploy_docs": null
 }
