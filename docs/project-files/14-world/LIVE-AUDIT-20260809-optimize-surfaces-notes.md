@@ -3,6 +3,7 @@
 **Status:** `discovery_complete_docs_only`  
 **Plane tip:** `bc9c106…` (LIVE-0005 code) · **Workspace tip:** `31c8d06…` (docs PR #236 ahead — **docs-only lag**)  
 **Evidence:** `docs/project-files/14-world/LIVE-AUDIT-20260809-optimize-surfaces-evidence.json`  
+**PR:** https://github.com/RiboRabbit/symbotree/pull/237  
 **Non-goals held:** no multi-host invent; no L5; no edge widen; no maturity retrain; no new MCP tool/mode; no full-repo pack-as-proof.
 
 ## Assumptions + tip lag

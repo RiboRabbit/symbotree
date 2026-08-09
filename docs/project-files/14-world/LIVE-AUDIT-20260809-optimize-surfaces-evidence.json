@@ -5,6 +5,7 @@
   "status": "discovery_complete_docs_only",
   "claim": "Live private-plane MCP audit ranks fix/heal/optimize/enhance/evolve surfaces with reproducible payloads. No code change; no new MCP tool/mode; no multi-host invent; no L5; maturity pin untouched. Next shippable tickets: LIVE-0011 (structured refuse for residual -32000 agent-error paths), LIVE-0012 (path-only index quality), LIVE-0010 (rust surgery codegen residual).",
   "measured_at": "2026-08-09T16:25:38Z",
+  "pr": "https://github.com/RiboRabbit/symbotree/pull/237",
   "branch": "cursor/live-audit-optimize-surfaces-8eed",
   "git_sha_workspace": "31c8d06ea72ecdce544fbd9dc28c8ef94dfd028d",
   "git_sha_plane_tip_observed": "bc9c1062eb18cd128f8c580d567910fbcdcbaf4b",
