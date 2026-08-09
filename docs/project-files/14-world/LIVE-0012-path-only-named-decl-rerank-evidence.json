@@ -16,7 +16,8 @@
   "measured_at": "2026-08-09T17:17:23Z",
   "pr_ship": "https://github.com/RiboRabbit/symbotree/pull/240",
   "branch": "cursor/live-0012-path-only-rerank-464b",
-  "git_sha_workspace": "65354aa1a83334ad9ec4b6242fa0b270623a43fe",
+  "git_sha_workspace": "1cd86ca6be02fbf0752589f65c495fb5f20dfb94",
+  "git_sha_impl": "65354aa1a83334ad9ec4b6242fa0b270623a43fe",
   "git_sha_main_at_branch_base": "910f8839bc4ac5c6f9c9d14e04b53067012de15d",
   "git_sha_plane_tip_observed": "77988544df9119edb7478ffd4be9c498896774d5",
   "tip_lag": {
