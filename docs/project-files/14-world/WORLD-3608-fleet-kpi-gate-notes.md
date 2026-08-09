@@ -1,0 +1,40 @@
+# WORLD-3608 — Fleet KPI gate + PoA slice (notes)
+
+**Status:** `single_host_proven_gate_pass_live_phase0`  
+**Deps:** WORLD-3601..3607 (3607 unlock absent → single-host posture)  
+**Non-goals:** no 3602–3607 rewrite; no multi-host invent; no new MCP tool; no L5; no maturity retrain; no fixture-only `gate_pass`.
+
+## What shipped
+
+- Library: `crates/symbotree-daemon/src/fleet_kpi_gate.rs`
+- Bin: `symbotree-fleet-kpi-gate` (`ci-gate` / `evaluate` / `unlock-status`)
+- Python mirror: `python/symbotree_orchestrator/symbotree_orchestrator/fleet_kpi_gate.py`
+- Tests: unit + `tests/world_3608_fleet_kpi_gate.rs` + Python
+
+## Honesty law (normative)
+
+\[
+\mathrm{unlock}=0 \Rightarrow \mathrm{fleet\_posture}=\mathrm{single\_host\_proven}
+\land \mathrm{multi\_host\_claimed}=0
+\land e4\_fs\_stitch=\texttt{absent\_single\_host\_poc}
+\]
+
+\[
+\mathrm{fixture\_only}=1 \lor \mathrm{live\_envelope}=0 \Rightarrow \mathrm{gate\_pass}=0
+\]
+
+(WORLD-3405 lesson.)
+
+## Complexity
+
+Aggregate \(O(|W|)\) with fixed \(|W|=8\). Unlock resolve \(O(1)\). Never \(\Theta(N)\) full-repo pack.
+
+## Deferred
+
+- Multi-host / full E4 soak (WORLD-3607 unlock + two-host evidence)
+- L5 / `promote_ready` for main merge
+- LIVE-0004..0010 residuals
+
+## Do not re-litigate
+
+WORLD-3601..3607 schema, leases, orchestrator, unlock-absent soak — already frozen/shipped.
