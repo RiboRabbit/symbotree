@@ -2,24 +2,32 @@
   "ticket": "LIVE-0013",
   "epic": "WORLD-3600",
   "title": "Batched corpus opportunity sweep + tool performance soak",
-  "phase": "unit_proven",
-  "status": "unit_proven",
-  "live_proven_post_redeploy": false,
+  "phase": "live_proven_post_redeploy",
+  "status": "live_proven_post_redeploy",
+  "live_proven_post_redeploy": true,
   "phase3_reprove": {
-    "land_tip_git_sha": "e37bd9f18d504440ac262a40e980a5d351908094",
-    "land_response_budget_clamped": true,
+    "land_tip_git_sha": "e3b953e117673014b08105d7fb9b1198be907ad2",
+    "land_response_budget_clamped": false,
     "land_inner_clamped": false,
-    "note": "Sticky multi-turn land with cum_hub_cov=1.0 exceeded response budget (original_tokens≈4942); outer clamped=true — tool_perf card for land reply size under sticky soak.",
+    "world_id": "live-0013-postdeploy",
+    "tip_lag_vs_origin_main": "none",
     "G_empty_sources_live": {
-      "shape": "opaque_MCP_-32000",
-      "message": "attach_bpftime_probes requires `path` or non-empty `sources`",
-      "expected_until_redeploy": true
+      "ok": false,
+      "refuse_code": "probe_sources_absent",
+      "ticket": "LIVE-0013",
+      "opaque_32000": false,
+      "recovery_action": "retry_with_path_or_sources",
+      "world_commit_written": false,
+      "mcp_tools_new": 0
     },
-    "F_LIVE0007_hold": "previously ok on tip e37bd9f",
-    "H_LIVE0008_hold": "previously ok on tip e37bd9f",
-    "stamp": "unit_proven"
+    "F_LIVE0007_hold": { "ok": true, "attachment_count": 7 },
+    "G_LIVE0011_missing_binary": { "ok": false, "refuse_code": "probe_binary_not_found" },
+    "H_LIVE0008_hold": { "ok": true, "attachment_count": 3 },
+    "E_LIVE0005_hold": { "ok": false, "refuse_code": "query_name_blank" },
+    "stamp": "live_proven_post_redeploy",
+    "measured_at": "2026-08-09T20:37:00Z"
   },
-  "claim": "Batched MCP corpus sweep under clamp discipline produced ≥10 ranked opportunity cards with measurable targets; tool matrix A–L recorded; tip lag called honestly (plane tip e37bd9f vs origin/main 24e954f docs-only lag after PR #247); one surgical heal shipped: empty path/sources on attach_bpftime_probes → Ok(ok=false refuse_code=probe_sources_absent) instead of Err→opaque -32000. Unit + dispatch green. Live plane still on tip without this ship ⇒ G empty-sources remains -32000 until post-redeploy.",
+  "claim": "Batched MCP corpus sweep under clamp discipline produced ≥10 ranked opportunity cards with measurable targets; tool matrix A–L recorded; tip lag called honestly. Surgical heal shipped and live-proven post-redeploy: empty path/sources on attach_bpftime_probes → Ok(ok=false refuse_code=probe_sources_absent) instead of Err→opaque -32000. Plane tip_git_sha=e3b953e equals origin/main (Merge PR #248). LIVE-0007/0008/0005/0011 holds reconfirmed live.",
   "mathematical_claim": {
     "batch_schedule": "∃{B_i} s.t. ∪B_i covers planned hot continents ∧ ∀i clamped(B_i)=false ∧ Findings ranked with metrics ∧ false_success=0",
     "T_refuse_probe_sources_absent": "O(1)",
@@ -28,20 +36,23 @@
     "whole_corpus_claim": false,
     "proof_sketch": "Per-batch pack/rank local to |B_i|; response budget refuse full-repo pack. Empty-sources refuse reuses LIVE-0004/0011 tool_refuse fixed-key assembly (O(1)); happy-path attach unchanged asymptotic cost."
   },
-  "measured_at": "2026-08-09T20:15:00Z",
+  "measured_at": "2026-08-09T20:37:00Z",
   "branch": "cursor/live-0013-corpus-sweep-soak-8420",
+  "branch_postdeploy": "cursor/live-0013-postdeploy-evidence-8420",
   "pr": "https://github.com/RiboRabbit/symbotree/pull/248",
+  "pr_postdeploy_docs": "https://github.com/RiboRabbit/symbotree/pull/249",
   "git_sha_ship": "91cc1d1",
+  "git_sha_merge_main": "e3b953e117673014b08105d7fb9b1198be907ad2",
   "git_sha_workspace_at_start": "24e954f5b0461ddcc61fd9825ba673bca9e340f5",
-  "git_sha_origin_main": "24e954f5b0461ddcc61fd9825ba673bca9e340f5",
-  "git_sha_plane_tip_observed": "e37bd9f18d504440ac262a40e980a5d351908094",
-  "world_id": "live-0013-sweep-soak",
-  "session_id": "live-0013-sweep-soak",
+  "git_sha_origin_main": "e3b953e117673014b08105d7fb9b1198be907ad2",
+  "git_sha_plane_tip_observed": "e3b953e117673014b08105d7fb9b1198be907ad2",
+  "world_id": "live-0013-postdeploy",
+  "session_id": "live-0013-postdeploy",
   "tip_lag": {
-    "plane_behind_workspace": true,
-    "lag_kind": "docs_only_postdeploy_after_LIVE-0007",
-    "lag_commits": "origin/main=24e954f (PR #247 LIVE-0007 postdeploy docs) ahead of plane WorldCommit tip_git_sha=e37bd9f (PR #246 LIVE-0007 code)",
-    "call": "Tip lag called honestly on land; LIVE-0007/0008 happy paths still live on plane tip e37bd9f; LIVE-0013 code not yet on plane."
+    "plane_behind_workspace": false,
+    "lag_kind": "none",
+    "lag_commits": "plane tip_git_sha=e3b953e equals origin/main (Merge PR #248 LIVE-0013)",
+    "call": "Tip lag closed post-redeploy; probe_sources_absent live; LIVE-0007/0008/0005/0011 non-regress held."
   },
   "assumptions": {
     "ticket_id": "LIVE-0013 chosen as next free LIVE-* after LIVE-0012; SWEEP alias not used",
@@ -274,7 +285,7 @@
       "measurement": "unit dispatch_tool_with_probes(binary-only); post-redeploy live MCP same call",
       "gate": "unit green + refuse_code=probe_sources_absent",
       "shipped_this_pr": true,
-      "status": "unit_proven"
+      "status": "live_proven_post_redeploy"
     },
     {
       "rank": 2,
@@ -433,9 +444,9 @@
       "platform::pack_context_tests::live_0013_dispatch_empty_sources_structured_refuse",
       "allowlist::tests::live_0013_keeps_pack_context_off_autonomy_edge"
     ],
-    "proof_status": "unit_proven",
-    "live_reprove_required": true,
-    "falsifier": "post-redeploy empty-sources still -32000 OR refuse_code≠probe_sources_absent OR maturity pin mutated OR mcp_tools_new≠0"
+    "proof_status": "live_proven_post_redeploy",
+    "live_reprove_required": false,
+    "falsifier": "post-redeploy empty-sources still -32000 OR refuse_code≠probe_sources_absent OR maturity pin mutated OR mcp_tools_new≠0 — NOT observed; live refuse_code=probe_sources_absent on tip e3b953e"
   },
   "acceptance": {
     "batch_clamp_rate": { "target": 0, "observed": 0, "pass": true },
@@ -493,12 +504,11 @@
     "new_mcp_tool=false",
     "new_pack_context_mode=false",
     "maturity_silent_mutate=false",
-    "live_proven_post_redeploy_for_probe_sources_absent=false"
+    "live_proven_post_redeploy_for_probe_sources_absent=true"
   ],
   "residuals": [
     "LIVE-0009 closed-loop CI discovery",
-    "LIVE-0013 live post-redeploy for probe_sources_absent",
-    "tip lag plane e37bd9f vs main 24e954f (docs-only; non-blocking for LIVE-0007/0008 holds)",
+    "ranked backlog items LIVE-0014-candidate / OPT-* (not shipped)",
     "multi-host unlock absent"
   ],
   "stress_test": {
