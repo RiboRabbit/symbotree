@@ -14,14 +14,14 @@
   "measured_at": "2026-08-09T16:45:00Z",
   "pr": "https://github.com/RiboRabbit/symbotree/pull/238",
   "branch": "cursor/live-0011-structured-refuse-32000-7512",
-  "git_sha_workspace": "c8ec2511b0d199163b89b88dffbdf29cf06a4588",
+  "git_sha_workspace": "a3de53862ce9374fffa3b401455144bea5494814",
   "git_sha_main_base": "c69330f09490b8aca87cfa730d86e0027955c1f1",
   "git_sha_plane_tip_observed": "bc9c1062eb18cd128f8c580d567910fbcdcbaf4b",
   "tip_lag": {
     "plane_behind_workspace": true,
     "lag_kind": "code_not_redeployed",
     "plane_has_live_0011": false,
-    "call": "Plane tip_git_sha=bc9c106 (LIVE-0005 era). Workspace branch tip includes LIVE-0011 commit 56c10ec. Phase 3 live five-repro matrix still returns opaque -32000 on plane. Stamp unit_proven only; live_proven_post_redeploy requires redeploy matching this PR tip."
+    "call": "Plane tip_git_sha=bc9c106 (LIVE-0005 era). Workspace branch tip a3de538 includes LIVE-0011. Phase 3 live five-repro matrix still returns opaque -32000 on plane. Stamp unit_proven only; live_proven_post_redeploy requires redeploy matching this PR tip."
   },
   "assumptions": {
     "pins": "LOAD=0 for CI; PLASTICITY=0 / plasticity_enabled=false on land; no PROMOTE_AUTHORIZE; no SYNC_PEER/SYNC_RPC; FS_IDENTITY=session/workspace_session; no HUMAN_UNLOCK_3523; no MATURITY_RETRAIN; no DURABLE_WRITE promote; no PLASTIC_CRDT.",
