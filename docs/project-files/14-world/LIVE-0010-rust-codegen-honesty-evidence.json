@@ -21,8 +21,9 @@
   "measured_at": "2026-08-09T17:47:51Z",
   "pr_ship": "https://github.com/RiboRabbit/symbotree/pull/242",
   "branch": "cursor/live-0010-rust-codegen-honesty-7172",
-  "git_sha_workspace": "75a35ddb690b10b01ddb997880b180a1977664df",
+  "git_sha_workspace": "42194c55b869d9c147ef789231301da4f5b1d54b",
   "git_sha_impl": "f9eefe5dc63ec75b9f4ea0aea68f9dc394120c72",
+  "git_sha_evidence_docs": "42194c55b869d9c147ef789231301da4f5b1d54b",
   "git_sha_main_at_branch_base": "53e23dd286e9d2c05d8d064dbd90f2f8b41c0498",
   "git_sha_plane_tip_observed": "474181aa9a1015360ee7b17619fb986a42d96028",
   "tip_lag": {
