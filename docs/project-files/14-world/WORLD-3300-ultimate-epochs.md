@@ -45,4 +45,6 @@ an explicit E5 ask.
 **WORLD-3600 / Phase 46:** Explicit product ask (2026-08-09) to plan/achieve
 durable world↔repo sync + multi-agent leased coordination. Child tickets
 WORLD-3601..3608 are the E3+E4+E6 **completion** path (not a new pack tool).
-COGARCH-3523 multi-host soak maps to WORLD-3607 under unlock. L5 remains forbidden.
+**WORLD-3601 ADR Accepted** (2026-08-09) — freezes WorldCommit / sync / leases /
+W1–W8; next implementable is WORLD-3602. COGARCH-3523 multi-host soak maps to
+WORLD-3607 under unlock. L5 remains forbidden.

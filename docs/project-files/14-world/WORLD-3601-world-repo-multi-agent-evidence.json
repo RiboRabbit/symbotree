@@ -1,0 +1,438 @@
+{
+  "ticket": "WORLD-3601",
+  "epic": "WORLD-3600",
+  "phase": 46,
+  "status": "implemented",
+  "adr_status": "Accepted",
+  "claim": "Freeze World↔Repo Multi-Agent Field architecture (WorldCommit schema, finite-B evolve law, sync protocols, leases/CRDT, W1–W8 KPIs, 3602..3608 order) without new MCP tools/modes; Phase 0 live envelopes reconfirmed; maturity pin unchanged",
+  "measured_at": "2026-08-09T08:39:37Z",
+  "git_sha_workspace": "1db74913c346d3c78aeb8429703e2cfa642a0f5f",
+  "world_id": "world-3601-phase0",
+  "session_id": "world-3601-phase0",
+  "maturity_pin": {
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "prior_archived": {
+      "content_hash_prefix": "ee35f1f",
+      "sha256_prefix": "4e7891be"
+    },
+    "unchanged": true,
+    "fs_mutated_during_ticket": false
+  },
+  "inventory": {
+    "private_plane_tools_expected": 17,
+    "private_plane_tools_observed": 17,
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0,
+    "tools": [
+      "pack_context",
+      "query_ast_node",
+      "execute_ast_surgery",
+      "run_sast_scan",
+      "attach_bpftime_probes",
+      "list_probe_targets",
+      "detach_bpftime_probes",
+      "trace_object_staleness",
+      "list_stale_objects",
+      "inject_usdt_markers",
+      "attach_usdt_probes",
+      "drain_probe_telemetry",
+      "list_telemetry_events",
+      "list_heal_queue",
+      "ingest_heal_queue",
+      "run_closed_loop",
+      "list_promote_status"
+    ]
+  },
+  "envelope_reconfirm_3508_3525": {
+    "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "cal_gate_passed": true,
+    "expected_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "quotient_ticket": "COGARCH-3509",
+    "tau_schedule": "adaptive",
+    "e_infinity_ticket": "COGARCH-3514",
+    "claim_bound": "working_set_coverage_under_B_not_omniscience",
+    "sticky_ticket": "COGARCH-3513",
+    "sticky_e4_fs_stitch": "absent_single_host_poc",
+    "sticky_cross_tenant_leakage": 0,
+    "plasticity_ticket": "COGARCH-3515",
+    "plasticity_enabled": false,
+    "plasticity_reason": "plasticity_disabled",
+    "tint_ticket": "COGARCH-3516",
+    "tint_applied": false,
+    "durable_ticket": "COGARCH-3517",
+    "durable_written": false,
+    "durable_loaded": false,
+    "promote_ready": false,
+    "sync_ticket": "COGARCH-3518",
+    "sync_applied": false,
+    "sync_mode": "inactive",
+    "remote_ticket": "COGARCH-3519",
+    "sync_rpc_ok": false,
+    "stitch_ticket": "COGARCH-3520",
+    "sync_transport": "none",
+    "crdt_ticket": "COGARCH-3521",
+    "crdt_applied": false,
+    "retrain_ticket": "COGARCH-3522",
+    "maturity_fs_mutated": false,
+    "mcp_tools_new": 0,
+    "fs_identity": "session",
+    "fs_identity_detection": "workspace_session",
+    "edge_mutator": false,
+    "pass": true
+  },
+  "promote_status": {
+    "tool": "list_promote_status",
+    "status_present": false,
+    "main_untouched": true,
+    "force_push_main": false,
+    "mode": "absent"
+  },
+  "phase0_live_path": {
+    "objective": "S_{t+1}=Evict_B(S_t ∪ Pack(Δ_t)); H_{t+1}=Merkle(S_{t+1}); world = working set under B, not omniscience",
+    "steps": [
+      {
+        "step": 1,
+        "mode": "land",
+        "call_shape": "mode=land world_id=world-3601-phase0 budget_tokens=4000",
+        "H(S)": "f136f8602f99bac4efe837a46ccdafafe7bcfb9b53939ab767832581d7566087",
+        "LAND_tokens": 1104,
+        "LAND_base": 1104,
+        "advertised_land_floor_tokens": 3600,
+        "measured_land_floor_tokens": 3665,
+        "clamped": false,
+        "context_loss": false,
+        "schema_emitted": true,
+        "continents": 12,
+        "hubs_retained": 2,
+        "hub_stream_cov": 0.4831144465290807,
+        "cum_hub_cov": 0.16666666666666666,
+        "meets_floor": false,
+        "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+        "notes": "Atlas under B; E∞ claim_bound explicit; Cal on H'; sticky e4_fs_stitch=absent_single_host_poc"
+      },
+      {
+        "step": 2,
+        "mode": "roam",
+        "call_shape": "mode=roam focus=[crates/symbotree-cache/src/lib.rs] since=H(S)_land budget_tokens=4000",
+        "prior_H(S)": "f136f8602f99bac4efe837a46ccdafafe7bcfb9b53939ab767832581d7566087",
+        "H(S)": "c2a180baade37649df1ac026e0cd244bbc02fe2878d7cb6ee86c0a09761fc3e2",
+        "horizon_tokens": 185,
+        "stream_tokens": 185,
+        "clamped": false,
+        "context_loss": false,
+        "schema_emitted": false,
+        "schema_ref": "symbotree-stream-schema-v1",
+        "notes": "File focus (not directory); R4 schema once; Approx-PPR patch"
+      },
+      {
+        "step": 3,
+        "mode": "evolve",
+        "call_shape": "mode=evolve since=H(S)_roam budget_tokens=4000",
+        "prior_H(S)": "c2a180baade37649df1ac026e0cd244bbc02fe2878d7cb6ee86c0a09761fc3e2",
+        "H(S)": "c2a180baade37649df1ac026e0cd244bbc02fe2878d7cb6ee86c0a09761fc3e2",
+        "changed_subtree_roots": 0,
+        "patch_tokens": 0,
+        "patch_over_B": 0.0,
+        "never_reland": true,
+        "clamped": false,
+        "context_loss": false,
+        "idempotent_empty_delta": true,
+        "notes": "Empty Δ keeps H(S); never re-land; replay_applied under adaptive τ"
+      }
+    ],
+    "pass": true
+  },
+  "gap_matrix": [
+    {
+      "row": "WorldCommit durable store",
+      "poc": "absent — no .symbotree/world/; in-memory WorldState registry only",
+      "production_need": "persist/load commit.json bound to git_sha + H(S); land rehydrate",
+      "ticket": "WORLD-3602",
+      "status": "gap"
+    },
+    {
+      "row": "git ↔ evolve sync",
+      "poc": "manual agent evolve; CACHE structural Δ path live (WORLD-3305)",
+      "production_need": "hook/CI/agent on new git_sha → evolve → WorldCommit; p95 lag ≤ 1 evolve",
+      "ticket": "WORLD-3603",
+      "status": "gap"
+    },
+    {
+      "row": "World → Repo mutations",
+      "poc": "closed-loop sandbox + surgery; promote absent; main_untouched envelope",
+      "production_need": "lease-scoped surgery → PR; WorldCommit advances after human merge; no L5",
+      "ticket": "WORLD-3604",
+      "status": "gap"
+    },
+    {
+      "row": "leases",
+      "poc": "sticky lease_gen on pin (3513); no write-path lease table",
+      "production_need": "continent/hub/file write leases; refuse out-of-lease; same-tenant only",
+      "ticket": "WORLD-3605",
+      "status": "gap"
+    },
+    {
+      "row": "orchestrator",
+      "poc": "COGARCH-3525 playbooks + J harness; no lease assigner",
+      "production_need": "quest/σ lease assignment; K-agent wall-clock / J eval",
+      "ticket": "WORLD-3606",
+      "status": "gap"
+    },
+    {
+      "row": "multi-host",
+      "poc": "sticky single-host; e4_fs_stitch=absent_single_host_poc; 3520 PathResolver PoC",
+      "production_need": "two-host WorldCommit + stitch bit-identity under unlock",
+      "ticket": "WORLD-3607 / COGARCH-3523",
+      "status": "gap_unlock_gated"
+    },
+    {
+      "row": "merge CRDT (horizon)",
+      "poc": "mode=merge same-tenant G-Set×LWW shipped (3512)",
+      "production_need": "extend under leases; durable commit after merge",
+      "ticket": "WORLD-3605 (extends 3512)",
+      "status": "poc_shipped"
+    },
+    {
+      "row": "plasticity / maturity",
+      "poc": "3515–3522 honesty; fail-closed CI; pin H'=57319b31…",
+      "production_need": "keep fail-closed defaults; never silent maturity overwrite",
+      "ticket": "invariant (all 360x)",
+      "status": "pass_live"
+    }
+  ],
+  "opportunity_list": [
+    {
+      "id": "OPP-3601-1",
+      "opportunity": "WorldCommit as git index + H(S) only — restart survival without second source tree",
+      "maps_to": "WORLD-3602",
+      "risk_if_skipped": "session death loses horizon; agents re-land every job"
+    },
+    {
+      "id": "OPP-3601-2",
+      "opportunity": "CI evolve-on-push for sync lag KPI (W3)",
+      "maps_to": "WORLD-3603",
+      "risk_if_skipped": "H(S) drifts from tip; agents reason on stale CACHE"
+    },
+    {
+      "id": "OPP-3601-3",
+      "opportunity": "Lease table prevents multi-agent H(S) corruption (interference / catastrophic-forgetting analogue)",
+      "maps_to": "WORLD-3605",
+      "risk_if_skipped": "overlapping writes thrash CRDT; W5/W6 fail"
+    },
+    {
+      "id": "OPP-3601-4",
+      "opportunity": "3525 playbooks + orchestrator yield measurable J reduction vs land-everything",
+      "maps_to": "WORLD-3606",
+      "risk_if_skipped": "coordination tax without speedup"
+    },
+    {
+      "id": "OPP-3601-5",
+      "opportunity": "Defer multi-host until unlock; ship single-host field first",
+      "maps_to": "WORLD-3607 optional in 3608",
+      "risk_if_skipped": "fake multi-host claims / honesty debt"
+    }
+  ],
+  "kpi_w1_w8_frozen": {
+    "W1": {
+      "invariant": "working_set_law",
+      "target": "|S|_c ≤ B; evolve never full re-land",
+      "phase0_observation": "never_reland=true; clamped=false; claim_bound=working_set_coverage_under_B_not_omniscience",
+      "measure": "live MCP + session accounting"
+    },
+    "W2": {
+      "invariant": "repo_bind",
+      "target": "every WorldCommit carries git_sha",
+      "phase0_observation": "schema frozen in ADR; artifact absent (3602)",
+      "measure": "artifact schema"
+    },
+    "W3": {
+      "invariant": "sync_lag",
+      "target": "p95 tip→H(S) ≤ 1 evolve after push",
+      "phase0_observation": "not measured — sync loop absent",
+      "measure": "soak clock"
+    },
+    "W4": {
+      "invariant": "bidirectional_honesty",
+      "target": "false_promote_to_main=0; main_untouched unless human merge",
+      "phase0_observation": "main_untouched=true; promote status absent",
+      "measure": "promote envelopes"
+    },
+    "W5": {
+      "invariant": "multi_agent_isolation",
+      "target": "cross_tenant_leakage=0; lease violations refuse",
+      "phase0_observation": "sticky cross_tenant_leakage=0; write leases not implemented",
+      "measure": "unit + live"
+    },
+    "W6": {
+      "invariant": "coordination_gain",
+      "target": "K≤4: wall-clock ≤ solo/(0.6K)",
+      "phase0_observation": "orchestrator absent",
+      "measure": "agentic eval"
+    },
+    "W7": {
+      "invariant": "brain_safety",
+      "target": "maturity sha256 unchanged unless audited unlock; Cal pass",
+      "phase0_observation": "sha256 5e29a6ec… unchanged; Cal pass",
+      "measure": "pin check"
+    },
+    "W8": {
+      "invariant": "edge_honesty",
+      "target": "mcp_tools_new=0; pack_context off autonomy-edge",
+      "phase0_observation": "mcp_tools_new=0; inventory 17",
+      "measure": "allowlist tests"
+    }
+  },
+  "implementation_order": [
+    {
+      "id": "WORLD-3601",
+      "role": "ADR + gap matrix",
+      "status": "implemented",
+      "gate": "ADR Accepted + Phase 0 evidence"
+    },
+    {
+      "id": "WORLD-3602",
+      "role": "Durable WorldCommit artifact",
+      "status": "pending",
+      "gate": "3601 Accepted; bit-identical reload"
+    },
+    {
+      "id": "WORLD-3603",
+      "role": "Repo → World sync",
+      "status": "pending",
+      "gate": "3602; p95 lag ≤ 1 evolve"
+    },
+    {
+      "id": "WORLD-3604",
+      "role": "World → Repo sync",
+      "status": "pending",
+      "gate": "3602; false_promote_to_main=0"
+    },
+    {
+      "id": "WORLD-3605",
+      "role": "Agent leases",
+      "status": "pending",
+      "gate": "3602; lease-violation refuse 100%"
+    },
+    {
+      "id": "WORLD-3606",
+      "role": "Orchestrator",
+      "status": "pending",
+      "gate": "3605; speedup ≥ 0.6K"
+    },
+    {
+      "id": "WORLD-3607",
+      "role": "Multi-host soak (absorbs COGARCH-3523)",
+      "status": "pending",
+      "gate": "human_unlock_3523_multi_host_soak + two-host evidence"
+    },
+    {
+      "id": "WORLD-3608",
+      "role": "Fleet KPI gate W1–W8",
+      "status": "pending",
+      "gate": "3603–3606; 3607 optional → single-host proven"
+    }
+  ],
+  "residual_backlog": [
+    {
+      "id": "COGARCH-3523",
+      "maps_to": "WORLD-3607",
+      "note": "multi-host soak unlock-gated; do not fake"
+    },
+    {
+      "id": "LIVE-0004",
+      "note": "structured refuse channel for land floor / dir focus"
+    },
+    {
+      "id": "LIVE-0005",
+      "note": "empty-name policy (largely fixed live)"
+    },
+    {
+      "id": "LIVE-0007",
+      "note": "USDT/bpftime env hygiene"
+    },
+    {
+      "id": "LIVE-0008",
+      "note": "closed-loop CI discovery residual"
+    },
+    {
+      "id": "LIVE-0009",
+      "note": "closed-loop CI discovery / promote residual"
+    },
+    {
+      "id": "LIVE-0010",
+      "note": "rust surgery codegen residual"
+    },
+    {
+      "id": "L5",
+      "note": "auto-merge to main forbidden in WORLD-3600 epic"
+    }
+  ],
+  "qa": {
+    "acceptance_criteria": [
+      "ADR file exists and Status=Accepted",
+      "Phase 0 live path pass=true with land→roam→evolve honesty",
+      "gap_matrix covers WorldCommit, git sync, leases, orchestrator, multi-host",
+      "catalog WORLD-3601=implemented; 3602..3608=pending",
+      "maturity sha256 unchanged",
+      "mcp_tools_new=0"
+    ],
+    "test_matrix": {
+      "unit": "N/A docs-only (YAML catalog parse)",
+      "integration": "python/yaml parse of agents/tickets.yaml",
+      "live_mcp": "Phase 0 land/roam/evolve + list_promote_status + maturity pin check"
+    },
+    "regression_list_3508_3525": [
+      "weight_source calibrated:57319b31…",
+      "Cal gate pass",
+      "quotient ticket COGARCH-3509",
+      "tau_schedule adaptive",
+      "merge/sticky/e_infinity/plasticity envelopes present",
+      "plasticity fail-closed under default pins",
+      "mcp_tools_new=0",
+      "fs_identity=session",
+      "e4_fs_stitch=absent_single_host_poc",
+      "claim_bound working_set_coverage_under_B_not_omniscience",
+      "promote_ready=false",
+      "maturity pin byte-identity"
+    ],
+    "flakiness_controls": {
+      "pins_not_enabled_as_ci_defaults": [
+        "LOAD",
+        "PLASTICITY",
+        "ADAPTIVE_TAU",
+        "DURABLE_WRITE",
+        "PROMOTE_AUTHORIZE",
+        "SYNC_PEER",
+        "SYNC_RPC",
+        "FS_IDENTITY",
+        "WORKSPACE_SESSION",
+        "PLASTIC_CRDT",
+        "MATURITY_RETRAIN"
+      ],
+      "maturity_restore": "autouse fixtures restore .symbotree/sigma-weights-maturity-v1.json; content_hash=57319b31… / sha256=5e29a6ec…"
+    }
+  },
+  "stress_test": {
+    "where_world_repo_fails": "WorldCommit as second source tree forks truth; keep git_sha index + H(S) only",
+    "scales_badly": "many agents one lease pool → CRDT thrash; wall-clock can exceed solo",
+    "simpler_wins": "tiny single-crate + one agent: git+CACHE+land/roam without WorldCommit already works",
+    "analogy_breakdown": "biological working-memory eviction is non-Merkle; Evict_B must stay honest about dropped loci"
+  },
+  "code_changes": {
+    "docs_only": true,
+    "rust_touched": false,
+    "new_mcp_tools": 0,
+    "new_modes": 0,
+    "edge_widen": false,
+    "maturity_retrain": false,
+    "l5": false
+  },
+  "deliverables": [
+    "docs/project-files/14-world/WORLD-3601-world-repo-multi-agent-adr.md",
+    "docs/project-files/14-world/WORLD-3601-world-repo-multi-agent-evidence.json",
+    "agents/tickets.yaml (WORLD-3601 → implemented)"
+  ],
+  "next_ticket": "WORLD-3602",
+  "gate_pass_this_ticket": true
+}
