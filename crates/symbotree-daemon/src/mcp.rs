@@ -683,7 +683,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                         "description": "Per-call response token budget honored by the platform.rs \
                             dispatch-point clamp (default: daemon-wide response budget). \
                             COGARCH-3525: land/quest require budget_tokens >= 3600 \
-                            (schema headroom 2200 + body 1400); lower values hard-refuse -32000."
+                            (schema headroom 2200 + body 1400); lower values structured-refuse \
+                            (ok=false refuse_code=land_budget_floor + recovery_hint; LIVE-0004)."
                     },
                     "session_id": {
                         "type": "string",
@@ -698,7 +699,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "world_id": {
                         "type": "string",
                         "description": "WORLD-3302: stable world-session key scoping atlas/horizon/H(S) and the once-per-session schema prefix (may alias session_id). \
-                            COGARCH-3525: must be non-empty when provided (blank refuses -32000); keep stable for the job."
+                            COGARCH-3525/LIVE-0004: must be non-empty when provided (blank → ok=false \
+                            refuse_code=world_id_blank + recovery_hint); keep stable for the job."
                     },
                     "since": {
                         "type": "string",
@@ -712,7 +714,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                         "type": "array",
                         "items": { "type": "string" },
                         "description": "WORLD-3302/3303: source FILE paths / loci for roam, or from/to hints for travel|probe. \
-                            COGARCH-3525: roam focus must be a source file path (not a directory); directories refuse -32000."
+                            COGARCH-3525/LIVE-0004: roam focus must be a source file path (not a directory); \
+                            directories → ok=false refuse_code=roam_focus_not_file + recovery_hint."
                     },
                     "policy": {
                         "type": "string",

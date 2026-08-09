@@ -1,0 +1,110 @@
+{
+  "ticket": "LIVE-0004",
+  "epic": "WORLD-3600",
+  "phase": 46,
+  "status": "phase0_live_baseline_captured",
+  "claim": "Phase 0 only: reconfirm 3508–3525 + WORLD-3608 honesty envelopes; capture pre-change refuse shapes for land budget floor / roam directory focus / blank world_id (opaque MCP -32000). Structured refuse implementation follows in later phases of this ticket.",
+  "measured_at": "2026-08-09T13:15:00Z",
+  "git_sha_workspace": "5f5ea623058258d8720557336b46440baab31335",
+  "git_sha_plane_tip_observed": "e5227fff63f117e537afa758071cad871f24239c",
+  "branch": "cursor/live-0004-structured-refuse-5a8b",
+  "tip_contains_e5227ff": true,
+  "world_id_phase0": "live-0004-phase0",
+  "session_id_phase0": "live-0004-phase0",
+  "assumptions": {
+    "plane_checkout_lag": "private-plane tip at e5227ff (PR #231); workspace tip 5f5ea62 includes PR #232 post-deploy docs",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT ⇒ multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven unchanged",
+    "scope": "LIVE-0004 structured refuse only; not multi-host invent; not WorldCommit/fleet redesign; not new MCP tool/mode; not maturity retrain; not L5"
+  },
+  "maturity_pin": {
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "cal_gate_passed": true,
+    "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "fs_mutated_during_phase0": false,
+    "unchanged": true
+  },
+  "honesty_envelopes_phase0": {
+    "plasticity_ticket": "COGARCH-3515",
+    "plasticity_enabled": false,
+    "promote_ready": false,
+    "mcp_tools_new": 0,
+    "e_infinity_ticket": "COGARCH-3514",
+    "sticky_ticket": "COGARCH-3513",
+    "e4_fs_stitch": "absent_single_host_poc",
+    "world_commit_ticket": "WORLD-3602",
+    "world_commit_written": true,
+    "lease_refuse_empty_lease_set": {
+      "tool": "execute_ast_surgery",
+      "ok": false,
+      "mode": "lease_refuse",
+      "refuse_reason": "empty_lease_set",
+      "lease_violation_refuse": true,
+      "note": "already structured (WORLD-3605); not -32000"
+    }
+  },
+  "phase0_happy_path": {
+    "land": {
+      "budget_tokens": 4000,
+      "ok": true,
+      "advertised_land_floor_tokens": 3600,
+      "measured_land_floor_tokens": 3665,
+      "schema_emitted": true,
+      "clamped": false,
+      "context_loss": false
+    },
+    "roam_file_focus": {
+      "focus": ["crates/symbotree-daemon/src/world.rs"],
+      "ok": true,
+      "schema_emitted": false,
+      "schema_ref": "symbotree-stream-schema-v1"
+    },
+    "evolve": {
+      "ok": true,
+      "never_reland": true,
+      "patch_over_B": 0.0
+    }
+  },
+  "phase0_refuse_before": {
+    "land_budget_floor": {
+      "call": {"mode": "land", "budget_tokens": 2000, "world_id": "live-0004-phase0"},
+      "shape": "MCP error -32000",
+      "message": "pack_context land needs budget_tokens >= 3600 (schema headroom 2200 + body 1400); got 2000",
+      "structured_fields_present": false,
+      "refuse_code": null,
+      "recovery_hint": null,
+      "ok_field": null
+    },
+    "roam_focus_not_file": {
+      "call": {"mode": "roam", "focus": ["crates/symbotree-daemon/src"], "world_id": "live-0004-phase0", "note": "after successful land"},
+      "shape": "MCP error -32000",
+      "message": "pack_context focus/path must be a source file, not a directory: crates/symbotree-daemon/src",
+      "structured_fields_present": false,
+      "refuse_code": null,
+      "recovery_hint": null,
+      "ok_field": null
+    },
+    "world_id_blank": {
+      "call": {"mode": "land", "budget_tokens": 4000, "world_id": "   "},
+      "shape": "MCP error -32000",
+      "message": "pack_context world_id must be non-empty when provided (got blank / whitespace)",
+      "structured_fields_present": false,
+      "refuse_code": null,
+      "recovery_hint": null,
+      "ok_field": null
+    }
+  },
+  "complexity_target": {
+    "refuse_construction": "O(1) field assembly",
+    "full_repo_pack": "refused Θ(N)",
+    "proof_sketch": "Each refuse is a fixed-size JSON object (constant keys + short strings). No continent discovery, no hub pack, no Merkle walk on the refuse path."
+  },
+  "objective_restated": "Replace opaque -32000 for the three proven refuses with structured ok=false + refuse_code + reason + recovery_hint on the existing pack_context path (no new tool/mode). Prove agent recovery next-call under LOAD=0. Non-regress 3508–3525 + WORLD-3608 unlock-absent honesty; maturity sha256 5e29a6ec… untouched.",
+  "inventory": {
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0,
+    "library": "crates/symbotree-daemon/src/structured_refuse.rs (planned)"
+  },
+  "gate_phase0": "phase0_refuse_before samples + honesty envelopes committed before claiming implementation complete",
+  "next": "implement structured refuse envelope + unit/integration/live recovery tests"
+}

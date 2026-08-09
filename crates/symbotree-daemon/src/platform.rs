@@ -1042,6 +1042,17 @@ pub fn pack_context(req: PackContextRequest) -> Result<Value, PlatformError> {
 /// WORLD-3302: schema prefix once per world/session (R4). `world_id` aliases
 /// `session_id` when present so land→roam does not re-bill the prefix.
 fn attach_world_schema_prefix(req: &PackContextRequest, payload: &mut Value) {
+    // LIVE-0004: structured refuse (ok=false) must not burn schema_prefix or
+    // claim a successful world-mode reply.
+    if payload.get("ok").and_then(|v| v.as_bool()) == Some(false) {
+        if let Some(obj) = payload.as_object_mut() {
+            obj.entry("schema_ref".into())
+                .or_insert_with(|| json!(PACK_SCHEMA_PREFIX_REF));
+            obj.insert("schema_emitted".into(), json!(false));
+            obj.remove("schema_prefix");
+        }
+        return;
+    }
     let session = req
         .world_id
         .as_deref()

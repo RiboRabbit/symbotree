@@ -51,6 +51,9 @@ use crate::platform::{
     open_cache, pack_file_at_threshold, schema_prefix_will_emit, PackContextRequest, PlatformError,
     DEFAULT_PACK_THRESHOLD_PERCENTILE, DEFAULT_RESPONSE_BUDGET_TOKENS,
 };
+use crate::structured_refuse::{
+    land_budget_floor_refuse, roam_focus_not_file_refuse, world_id_blank_refuse,
+};
 #[cfg(test)]
 use crate::quotient::greedy_cover;
 use crate::quotient::{build_buckets, emit_hub_rows, stats_json, QuotientInstance, QuotientStats};
@@ -217,14 +220,15 @@ fn world_registry() -> &'static Mutex<HashMap<String, WorldState>> {
     REGISTRY.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-fn resolve_world_id(req: &PackContextRequest) -> Result<String, PlatformError> {
+/// Resolve world session key. LIVE-0004: blank/whitespace `world_id` returns
+/// `Err(structured_refuse)` so callers can `Ok(refuse)` instead of opaque `-32000`.
+fn resolve_world_id(req: &PackContextRequest) -> Result<String, Value> {
     // COGARCH-3524 / LIVE-0002: blank world_id must refuse, not create "".
+    // LIVE-0004: structured refuse (ok=false + refuse_code=world_id_blank).
     if let Some(raw) = req.world_id.as_deref() {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
-            return Err(PlatformError::msg(
-                "pack_context world_id must be non-empty when provided (got blank / whitespace)",
-            ));
+            return Err(world_id_blank_refuse(req.mode.as_str()));
         }
         return Ok(trimmed.to_string());
     }
@@ -235,6 +239,25 @@ fn resolve_world_id(req: &PackContextRequest) -> Result<String, PlatformError> {
         }
     }
     Ok("default".to_string())
+}
+
+/// LIVE-0004 helper: unwrap world_id or early-return structured refuse as Ok.
+macro_rules! world_id_or_refuse {
+    ($req:expr) => {
+        match resolve_world_id($req) {
+            Ok(id) => id,
+            Err(refuse) => return Ok(refuse),
+        }
+    };
+}
+
+/// True when `path` names an existing directory (relative to `root` or absolute).
+fn focus_path_is_directory(path: &str, root: &Path) -> bool {
+    let p = Path::new(path);
+    if p.is_dir() {
+        return true;
+    }
+    root.join(path).is_dir()
 }
 
 fn resolve_quest_context(req: &PackContextRequest) -> Result<QuestContext, PlatformError> {
@@ -1712,17 +1735,20 @@ fn quotient_cover_stats(hz: &[HorizonLocus], budget_tokens: usize) -> QuotientSt
 
 /// `mode=land`: budgeted continent atlas + hubs; stores world session.
 pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformError> {
-    let world_id = resolve_world_id(req)?;
+    let world_id = world_id_or_refuse!(req);
     // COGARCH-3516: arm plastic→ontology tint for this turn (fail-closed if gates miss).
     let mut tint_scope = begin_tint_scope(&world_id);
     let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
     let min_land_budget = SCHEMA_HEADROOM_TOKENS + MIN_LAND_BODY_TOKENS;
     if budget < min_land_budget {
-        return Err(PlatformError::msg(format!(
-            "pack_context land needs budget_tokens >= {min_land_budget} \
-             (schema headroom {SCHEMA_HEADROOM_TOKENS} + body {MIN_LAND_BODY_TOKENS}); got {budget}"
-        )));
+        // LIVE-0004: structured refuse (ok=false) — not opaque MCP -32000.
+        return Ok(land_budget_floor_refuse(
+            budget,
+            min_land_budget,
+            SCHEMA_HEADROOM_TOKENS,
+            MIN_LAND_BODY_TOKENS,
+        ));
     }
     let land_cap = ((LAND_BUDGET_FRACTION * budget as f64).floor() as usize).max(1);
     // R4: charge SCHEMA_HEADROOM only when this reply will emit schema_prefix.
@@ -2336,7 +2362,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
 
 /// `mode=roam`: focus-driven horizon patch; never exceeds B (eviction ≻ clamp).
 pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformError> {
-    let world_id = resolve_world_id(req)?;
+    let world_id = world_id_or_refuse!(req);
     let mut tint_scope = begin_tint_scope(&world_id);
     let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
@@ -2377,6 +2403,10 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
 
     for path in &focus_paths {
         let path_buf = PathBuf::from(path);
+        // LIVE-0004 / COGARCH-3525: roam focus must be a source file, not a directory.
+        if focus_path_is_directory(path, &state.workspace_root) {
+            return Ok(roam_focus_not_file_refuse(path));
+        }
         let continent = path
             .split('/')
             .skip_while(|s| *s != "crates")
@@ -2944,7 +2974,7 @@ fn k_hop_corridor(graph: &MetaGraph, path: &[String], k: u32) -> Vec<String> {
 
 /// `mode=travel`: Dijkstra/A* on Cargo+bridge meta-graph; waypoints + dest hubs.
 pub fn pack_context_travel(req: &PackContextRequest) -> Result<Value, PlatformError> {
-    let world_id = resolve_world_id(req)?;
+    let world_id = world_id_or_refuse!(req);
     let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
     let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
@@ -3269,7 +3299,7 @@ fn finish_travel_payload(
 
 /// `mode=probe`: expand a k-hop corridor around a travel path; corridor loci only.
 pub fn pack_context_probe(req: &PackContextRequest) -> Result<Value, PlatformError> {
-    let world_id = resolve_world_id(req)?;
+    let world_id = world_id_or_refuse!(req);
     let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
     let reply_cap = budget.saturating_sub(SCHEMA_HEADROOM_TOKENS).max(512);
@@ -3475,7 +3505,7 @@ fn finish_probe_payload(
 /// `mode=quest`: scored atlas/horizon under context C on a landed world_id.
 /// Schema prefix is not re-billed when land already claimed it (R4).
 pub fn pack_context_quest(req: &PackContextRequest) -> Result<Value, PlatformError> {
-    let world_id = resolve_world_id(req)?;
+    let world_id = world_id_or_refuse!(req);
     let ctx = resolve_quest_context_required(req)?;
     let budget = effective_budget(req);
     let min_quest_budget = SCHEMA_HEADROOM_TOKENS + MIN_LAND_BODY_TOKENS;
@@ -3712,7 +3742,7 @@ fn continent_of_path(path: &str) -> String {
 /// WORLD-3305 `mode=evolve`: CACHE structural Δ → Pack(Δ) → Merge → Evict_B →
 /// Merkle H(S)_{t+1}. Never a full continent re-land.
 pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformError> {
-    let world_id = resolve_world_id(req)?;
+    let world_id = world_id_or_refuse!(req);
     let mut tint_scope = begin_tint_scope(&world_id);
     let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
@@ -4080,7 +4110,7 @@ fn fragment_to_horizon(frag: &SessionFragment) -> Vec<HorizonLocus> {
 /// to \(\sqcup\) in. Cross-tenant peers are refused without mutating target.
 /// Post-merge eviction enforces \(\|S\|_c \le B\) (eviction ≻ clamp).
 pub fn pack_context_merge(req: &PackContextRequest) -> Result<Value, PlatformError> {
-    let world_id = resolve_world_id(req)?;
+    let world_id = world_id_or_refuse!(req);
     let peers: Vec<String> = req
         .focus
         .iter()
@@ -4470,12 +4500,17 @@ mod tests {
         let world_id = format!("test-land-low-{}", std::process::id());
         let mut req = land_request(&world_id, &cache);
         req.budget_tokens = Some(500);
-        let err = pack_context_land(&req).expect_err("low budget must fail");
-        let msg = err.to_string();
-        assert!(
-            msg.contains("budget_tokens") && msg.contains("3600"),
-            "unexpected err: {msg}"
-        );
+        // LIVE-0004: structured refuse (Ok with ok=false), not PlatformError.
+        let refuse = pack_context_land(&req).expect("structured refuse is Ok payload");
+        assert_eq!(refuse["ok"], false);
+        assert_eq!(refuse["refuse_code"], "land_budget_floor");
+        assert!(refuse["reason"]
+            .as_str()
+            .unwrap_or("")
+            .contains("budget_tokens"));
+        assert!(refuse["reason"].as_str().unwrap_or("").contains("3600"));
+        assert_eq!(refuse["recovery_hint"]["next_call"]["budget_tokens"], 3600);
+        assert_eq!(refuse["world_commit_written"], false);
     }
 
     /// Warm land (schema already claimed for world_id) must not double-tax
@@ -4527,12 +4562,15 @@ mod tests {
         let world_low = format!("test-1611-low-{}", std::process::id());
         let mut req = land_request(&world_low, &cache);
         req.budget_tokens = Some(3400);
-        let err = pack_context_land(&req).expect_err("3400 < advertised 3600");
-        let msg = err.to_string();
+        // LIVE-0004: structured refuse envelope (ok=false), not PlatformError.
+        let refuse = pack_context_land(&req).expect("structured refuse is Ok payload");
+        assert_eq!(refuse["ok"], false);
+        assert_eq!(refuse["refuse_code"], "land_budget_floor");
         assert!(
-            msg.contains("3600"),
-            "must advertise measured-aligned floor 3600: {msg}"
+            refuse["reason"].as_str().unwrap_or("").contains("3600"),
+            "must advertise measured-aligned floor 3600: {refuse}"
         );
+        assert_eq!(refuse["advertised_land_floor_tokens"], 3600);
 
         // At advertised floor 3600, fit-preserving eviction must keep ≥1 hub
         // (or suggest a measured floor strictly above 3600 — never stale 3400).
@@ -4730,11 +4768,17 @@ mod tests {
             context: None,
             quest: None,
         };
-        let err = pack_context_roam(&roam_req).expect_err("directory focus");
-        let msg = err.to_string();
+        let err = pack_context_roam(&roam_req).expect("directory focus → structured refuse");
+        assert_eq!(err["ok"], false);
+        assert_eq!(err["refuse_code"], "roam_focus_not_file");
+        let msg = err["reason"].as_str().unwrap_or("");
         assert!(
             msg.contains("directory") || msg.contains("source file"),
-            "unexpected err: {msg}"
+            "unexpected reason: {msg}"
+        );
+        assert_eq!(
+            err["recovery_hint"]["action"],
+            "retry_roam_with_source_file"
         );
     }
 
@@ -5819,7 +5863,8 @@ mod tests {
         crate::ontology::reset_weight_resolution_cache();
     }
 
-    /// COGARCH-3524 / LIVE-0002: blank `world_id` must refuse, not land under "".
+    /// COGARCH-3524 / LIVE-0002 / LIVE-0004: blank `world_id` must refuse
+    /// structured (ok=false), not land under "" and not opaque -32000.
     #[test]
     fn blank_world_id_is_refused() {
         let cache_dir = tempdir().unwrap();
@@ -5827,18 +5872,103 @@ mod tests {
         let mut req = land_request("ignored", &cache);
         req.world_id = Some(String::new());
         req.session_id = Some("session-ok".into());
-        let err = pack_context_land(&req).expect_err("blank world_id must refuse");
-        let msg = err.to_string();
+        let refuse = pack_context_land(&req).expect("blank world_id structured refuse");
+        assert_eq!(refuse["ok"], false);
+        assert_eq!(refuse["refuse_code"], "world_id_blank");
         assert!(
-            msg.contains("world_id must be non-empty"),
-            "unexpected err: {msg}"
+            refuse["reason"]
+                .as_str()
+                .unwrap_or("")
+                .contains("world_id must be non-empty"),
+            "unexpected reason: {refuse}"
         );
+        assert_eq!(refuse["world_commit_written"], false);
         req.world_id = Some("   ".into());
-        let err = pack_context_land(&req).expect_err("whitespace world_id must refuse");
+        let refuse = pack_context_land(&req).expect("whitespace world_id structured refuse");
+        assert_eq!(refuse["ok"], false);
+        assert_eq!(refuse["refuse_code"], "world_id_blank");
         assert!(
-            err.to_string().contains("world_id must be non-empty"),
-            "unexpected err: {err}"
+            refuse["reason"]
+                .as_str()
+                .unwrap_or("")
+                .contains("world_id must be non-empty"),
+            "unexpected reason: {refuse}"
         );
+    }
+
+    /// LIVE-0004 A2: agent can follow recovery_hint and succeed on next call.
+    #[test]
+    fn live_0004_recovery_hints_succeed_on_next_call() {
+        use crate::platform::pack_context;
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("live-0004-recovery.db");
+        let world_id = format!("live-0004-rec-{}", std::process::id());
+
+        // 1) land_budget_floor → raise budget → ok
+        let mut low = land_request(&world_id, &cache);
+        low.budget_tokens = Some(2000);
+        let refuse = pack_context(low).expect("budget refuse payload");
+        assert_eq!(refuse["ok"], false);
+        assert_eq!(refuse["refuse_code"], "land_budget_floor");
+        assert_eq!(refuse["schema_emitted"], false);
+        let floor = refuse["recovery_hint"]["next_call"]["budget_tokens"]
+            .as_u64()
+            .expect("hint budget") as usize;
+        let mut ok_land = land_request(&world_id, &cache);
+        ok_land.budget_tokens = Some(floor.max(3600));
+        let land = pack_context(ok_land).expect("recovery land");
+        assert_eq!(land["ok"], true);
+        assert_eq!(land["mode"], "land");
+        assert_ne!(land.get("refuse_code"), Some(&json!("land_budget_floor")));
+
+        // 2) roam_focus_not_file → swap dir→file → ok
+        let mut dir_roam = PackContextRequest {
+            paths: vec![],
+            path: None,
+            hash: None,
+            node_id: None,
+            content_hash: None,
+            mode: "roam".into(),
+            threshold: Some(90.0),
+            depth: None,
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            session_id: Some(world_id.clone()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: Some(world_id.clone()),
+            since: land["H(S)"].as_str().map(str::to_string),
+            h_s: None,
+            focus: vec!["crates/symbotree-daemon/src".into()],
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
+            context: None,
+            quest: None,
+        };
+        let dir_refuse = pack_context(dir_roam.clone()).expect("dir refuse");
+        assert_eq!(dir_refuse["ok"], false);
+        assert_eq!(dir_refuse["refuse_code"], "roam_focus_not_file");
+        let file = land["hubs"][0]["path"]
+            .as_str()
+            .expect("hub path for recovery")
+            .to_string();
+        dir_roam.focus = vec![file];
+        let roam_ok = pack_context(dir_roam).expect("file focus recovery");
+        assert_eq!(roam_ok["ok"], true);
+        assert_eq!(roam_ok["mode"], "roam");
+
+        // 3) world_id_blank → non-empty world_id → ok
+        let blank_id = format!("live-0004-blank-rec-{}", std::process::id());
+        let mut blank = land_request(&blank_id, &cache);
+        blank.world_id = Some("  ".into());
+        blank.session_id = Some(blank_id.clone());
+        let blank_refuse = pack_context(blank).expect("blank refuse");
+        assert_eq!(blank_refuse["ok"], false);
+        assert_eq!(blank_refuse["refuse_code"], "world_id_blank");
+        let recovered = pack_context(land_request(&blank_id, &cache)).expect("nonempty recovery");
+        assert_eq!(recovered["ok"], true);
+        assert_eq!(recovered["mode"], "land");
     }
 
     /// WORLD-3602 A1: persist → forget in-memory → land rehydrate → bit-identical H(S).
