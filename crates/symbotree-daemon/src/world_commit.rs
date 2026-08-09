@@ -296,6 +296,7 @@ fn path_is_maturity(path: &Path) -> bool {
 }
 
 /// Persist WorldCommit. \(O(|S|)\) serialize + atomic rename.
+#[allow(clippy::too_many_arguments)] // mirrors WorldCommit field set; keep flat for call-site clarity
 pub fn persist_world_commit(
     root: &Path,
     world_id: &str,
@@ -341,8 +342,8 @@ pub fn persist_world_commit(
         written_at: iso8601_now(),
         working_set,
     };
-    let bytes =
-        serde_json::to_vec_pretty(&doc).map_err(|e| format!("world_commit_serialize_failed: {e}"))?;
+    let bytes = serde_json::to_vec_pretty(&doc)
+        .map_err(|e| format!("world_commit_serialize_failed: {e}"))?;
     // Atomic-ish write via temp + rename within same dir (same pattern as 3517).
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, &bytes).map_err(|e| format!("world_commit_write_failed: {e}"))?;
@@ -404,7 +405,8 @@ pub fn load_world_commit(root: &Path, world_id: &str) -> LoadResult {
             path,
         };
     }
-    if commit.world_id != world_id && sanitize_world_id(&commit.world_id) != sanitize_world_id(world_id)
+    if commit.world_id != world_id
+        && sanitize_world_id(&commit.world_id) != sanitize_world_id(world_id)
     {
         return LoadResult {
             outcome: LoadOutcome::Corrupt {
@@ -429,7 +431,10 @@ pub fn load_world_commit(root: &Path, world_id: &str) -> LoadResult {
     if recomputed != commit.h_s {
         return LoadResult {
             outcome: LoadOutcome::Corrupt {
-                reason: format!("h_s_integrity_failed: stored={} recomputed={recomputed}", commit.h_s),
+                reason: format!(
+                    "h_s_integrity_failed: stored={} recomputed={recomputed}",
+                    commit.h_s
+                ),
             },
             commit: Some(commit),
             tip_git_sha: tip,
@@ -578,10 +583,7 @@ pub fn attach_world_commit(payload: &mut Value, honesty: &WorldCommitHonesty) {
             "world_commit_git_sha".into(),
             json!(honesty.git_sha.clone()),
         );
-        obj.insert(
-            "world_commit_reason".into(),
-            json!(honesty.reason.clone()),
-        );
+        obj.insert("world_commit_reason".into(), json!(honesty.reason.clone()));
     }
 }
 
@@ -752,8 +754,17 @@ mod tests {
             horizon,
             ..Default::default()
         };
-        persist_world_commit(dir.path(), "w3602-tamper", &tip, &h_s, ws, None, None, vec![])
-            .unwrap();
+        persist_world_commit(
+            dir.path(),
+            "w3602-tamper",
+            &tip,
+            &h_s,
+            ws,
+            None,
+            None,
+            vec![],
+        )
+        .unwrap();
         let path = commit_abs_path(dir.path(), "w3602-tamper");
         let mut doc: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         doc["H(S)"] = json!("0".repeat(64));

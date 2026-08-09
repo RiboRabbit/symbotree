@@ -45,11 +45,6 @@ use crate::ontology::{
     attach_locus_ontology, continent_mean_sigma, is_masked_signal, score_locus, sigma_bias,
     QuestContext, SIGMA_BIAS_BETA,
 };
-use crate::world_commit::{
-    attach_world_commit, git_tip_sha, honesty_after_write, honesty_from_load, load_world_commit,
-    merkle_working_set, persist_world_commit, CommitContinent, CommitLocus, LoadOutcome,
-    PlasticMirror, StickyMirror, WorkingSet, WorldCommit, WorldCommitHonesty, WORLD_COMMIT_TICKET,
-};
 use crate::platform::{
     open_cache, pack_file_at_threshold, schema_prefix_will_emit, PackContextRequest, PlatformError,
     DEFAULT_PACK_THRESHOLD_PERCENTILE, DEFAULT_RESPONSE_BUDGET_TOKENS,
@@ -57,6 +52,11 @@ use crate::platform::{
 #[cfg(test)]
 use crate::quotient::greedy_cover;
 use crate::quotient::{build_buckets, emit_hub_rows, stats_json, QuotientInstance, QuotientStats};
+use crate::world_commit::{
+    attach_world_commit, git_tip_sha, honesty_after_write, honesty_from_load, load_world_commit,
+    merkle_working_set, persist_world_commit, CommitContinent, CommitLocus, LoadOutcome,
+    PlasticMirror, StickyMirror, WorkingSet, WorldCommit, WorldCommitHonesty, WORLD_COMMIT_TICKET,
+};
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -552,6 +552,7 @@ fn working_set_from_state(state: &WorldState) -> WorkingSet {
     }
 }
 
+#[cfg(test)]
 fn forget_world(world_id: &str) {
     let _ = world_registry()
         .lock()
@@ -1158,19 +1159,10 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
         .lock()
         .unwrap_or_else(|p| p.into_inner())
         .contains_key(&world_id);
-    if !already_in_mem
-        && sticky_focus.is_empty()
-        && matches!(load.outcome, LoadOutcome::MatchTip)
-    {
+    if !already_in_mem && sticky_focus.is_empty() && matches!(load.outcome, LoadOutcome::MatchTip) {
         if let Some(commit) = load.commit.as_ref() {
             return rehydrate_land_from_commit(
-                req,
-                &root,
-                &world_id,
-                ctx,
-                budget,
-                commit,
-                wc_honesty,
+                req, &root, &world_id, ctx, budget, commit, wc_honesty,
             );
         }
     }
@@ -1734,9 +1726,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
             .pointer("/pin/affinity_key")
             .and_then(|v| v.as_str())
             .map(|s| s.to_string()),
-        lease_gen: s
-            .pointer("/pin/lease_gen")
-            .and_then(|v| v.as_u64()),
+        lease_gen: s.pointer("/pin/lease_gen").and_then(|v| v.as_u64()),
     });
     wc_honesty = finalize_world_commit_write(&root, &world_id, wc_honesty, sticky_mirror);
     attach_world_commit(&mut payload, &wc_honesty);
@@ -3667,9 +3657,7 @@ pub fn pack_context_merge(req: &PackContextRequest) -> Result<Value, PlatformErr
 
     // WORLD-3602: persist after successful same-tenant merge (natural write point).
     // Drop the registry lock before persist (persist re-locks via finalize).
-    let merge_root = guard
-        .get(&world_id)
-        .map(|s| s.workspace_root.clone());
+    let merge_root = guard.get(&world_id).map(|s| s.workspace_root.clone());
     drop(guard);
     if let Some(root) = merge_root {
         let prior = WorldCommitHonesty {
@@ -5281,7 +5269,10 @@ mod tests {
         assert_eq!(land2["world_rehydrated"], true);
         assert_eq!(land2["world_commit"]["reason"], "loaded_bit_identical");
         let h2 = land2["H(S)"].as_str().expect("H(S)").to_string();
-        assert_eq!(h1, h2, "A1: H(S) must be byte-identical on tip-matched reload");
+        assert_eq!(
+            h1, h2,
+            "A1: H(S) must be byte-identical on tip-matched reload"
+        );
         assert_eq!(land2["world_commit_git_sha"], git_sha);
         // 3508–3525 honesty non-regress on rehydrate path.
         assert_eq!(land2["plasticity"]["mcp_tools_new"], 0);
