@@ -1,0 +1,51 @@
+# WORLD-3607 | Multi-host WorldCommit soak — implementation notes
+
+**Status:** `unlock_absent_honesty_shipped` (absorbs COGARCH-3523; live multi-host **not** claimed)  
+**Evidence:** [`WORLD-3607-multi-host-soak-evidence.json`](./WORLD-3607-multi-host-soak-evidence.json)  
+**Does not re-litigate:** WORLD-3601..3606
+
+## Ship shape
+
+**Library + thin bin/CI helper** — no new MCP tool / `pack_context` mode.
+
+| Piece | Path |
+|-------|------|
+| Unlock gate + soak | `crates/symbotree-daemon/src/multi_host_soak.rs` |
+| Thin bin | `symbotree-multi-host-soak` |
+| Integration | `crates/symbotree-daemon/tests/world_3607_multi_host_soak.rs` |
+| Python mirror | `python/symbotree_orchestrator/.../multi_host_soak.py` |
+
+## Unlock discipline (ADR D7)
+
+```text
+human_unlock_3523_multi_host_soak (env or .symbotree artifact) MUST be present
+  else → unlock_absent honesty; multi_host_claimed=false;
+         e4_fs_stitch stays absent_single_host_poc
+```
+
+Live Phase 0: unlock **absent** → honesty path only. Fixture/unit paths may set
+`SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK=granted` under `ENV_LOCK` to prove
+bit-identity / LWW / peer-absent / cross-tenant refuse — **not** a live claim.
+
+## Complexity
+
+| Op | Bound |
+|----|-------|
+| Unlock resolve | \(O(1)\) |
+| Tenant check | \(O(1)\) |
+| Hash compare | \(O(\|h\|)\) |
+| Plastic LWW | \(O(d)\) |
+| Full-repo pack | **refused** |
+
+## Handoff
+
+**WORLD-3608** next (fleet KPI / PoA). With unlock absent, 3608 may mark
+**single-host proven**. Residual: LIVE-0004..0010; L5 forbidden; live two-host
+when unlock granted.
+
+## Stress-test (honest limits)
+
+1. Two-host sync thrash can exceed single-host sticky cost under high write rate.
+2. LWW can hide divergence if operators only watch `e4_fs_stitch`.
+3. `shared_fs` can look identical while FS identity lies — require stated transport.
+4. Marking 3607 `implemented` without unlock+two-host would be a false claim.

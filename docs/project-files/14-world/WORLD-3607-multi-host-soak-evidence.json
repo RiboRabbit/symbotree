@@ -1,0 +1,303 @@
+{
+  "ticket": "WORLD-3607",
+  "epic": "WORLD-3600",
+  "phase": 46,
+  "status": "unlock_absent_honesty_shipped",
+  "absorbs": "COGARCH-3523",
+  "claim": "Unlock-gated multi-host WorldCommit soak: when human_unlock_3523_multi_host_soak is ABSENT, refuse multi-host claim with honesty (multi_host_claimed=false; e4_fs_stitch remains absent_single_host_poc); when PRESENT (test/env grant), same-tenant two-host proves sync_bit_identical or documented LWW under stated transport with peer-absent/cross-tenant refuse and maturity_fs_mutated=0. Live private-plane unlock absent → single-host proven handoff to WORLD-3608. No new MCP tool; W4/W5/W6 non-regress; maturity pin untouched.",
+  "measured_at": "2026-08-09T11:52:00Z",
+  "git_sha_workspace": "dc4ee5565e1960311bfc97d7a61719d3d25ff052",
+  "git_sha_plane_tip_observed": "3d93ea91a1bb031fb24b5e9f03ad8e370e07d920",
+  "branch": "cursor/world-3607-multi-host-soak-4c9f",
+  "world_id_phase0": "world-3607-phase0",
+  "session_id_phase0": "world-3607-phase0",
+  "schema": {
+    "id": "symbotree-world-commit-v1",
+    "unchanged_from": "WORLD-3601/3602 freeze",
+    "library": "crates/symbotree-daemon/src/multi_host_soak.rs",
+    "bin": "symbotree-multi-host-soak",
+    "python": "python/symbotree_orchestrator/symbotree_orchestrator/multi_host_soak.py",
+    "reuses": [
+      "WorldCommit sticky/plastic mirrors",
+      "e3_crdt::tenant_partition",
+      "COGARCH-3518..3520 plastic sync / session FS stitch honesty fields",
+      "WORLD-3605/3606 lease + orchestrator non-regress handoff"
+    ],
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0,
+    "world_commit_schema_fork": false
+  },
+  "unlock": {
+    "id": "human_unlock_3523_multi_host_soak",
+    "live_status": "absent",
+    "live_reason": "unlock_artifact_absent",
+    "env_pin": "SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK",
+    "artifact_rel": ".symbotree/human_unlock_3523_multi_host_soak.json",
+    "successor": null,
+    "product_charter": "LIVE-0006",
+    "decision": "ship unlock-absent honesty path only on live; do not invent two-host success"
+  },
+  "mathematical_claim": {
+    "statement": "Unlock absent ⇒ multi_host_claimed=0 ∧ e4_fs_stitch=absent_single_host_poc. Unlock present ∧ same-tenant ∧ peer present ⇒ (H(S),git_sha,plastic_content_hash) equality ⇒ sync_bit_identical=1 else documented LWW on (updates_applied, content_hash); cross_tenant_leakage=0; maturity_fs_mutated=0.",
+    "latex": "\\mathrm{unlock}=0 \\Rightarrow \\mathrm{multi\\_host\\_claimed}=0;\\quad \\mathrm{unlock}=1 \\land \\mathrm{same\\_tenant}:\\ \\mathrm{sync\\_bit\\_identical}=1 \\lor \\mathrm{LWW}_{\\mathrm{documented}} \\land \\mathrm{cross\\_tenant\\_leakage}=0 \\land \\mathrm{maturity\\_fs\\_mutated}=0",
+    "complexity": {
+      "unlock_resolve": "O(1)",
+      "tenant_check": "O(1)",
+      "hash_compare": "O(|h|)",
+      "plastic_lww": "O(d)",
+      "sync_merge_class": "O(d)_plastic_or_O(|Sa|+|Sb|)_horizon",
+      "full_repo_pack": "refused",
+      "unbounded_history": "refused",
+      "proof_sketch": "Unlock resolve is env/file presence check O(1). Tenant partition is prefix parse or 8-byte SHA256 prefix O(1). Bit-identity is exact triple equality. LWW total order on (updates_applied, content_hash) is total and deterministic. No Θ(N) corpus pack; no history retention beyond peer snapshots."
+    },
+    "assumptions": {
+      "live_unlock": "absent on private-plane and workspace",
+      "two_host_live": "not claimed",
+      "ci_pins": "LOAD=0; plasticity/sync/RPC/session/CRDT/retrain not CI defaults",
+      "not_claimed": [
+        "live_multi_host_proven",
+        "e4_fs_stitch_upgrade_from_single_host_poc",
+        "fleet_kpi_3608"
+      ]
+    },
+    "w7_falsifier": "Any catalog/evidence claiming multi-host proven without unlock+real second host; e4_fs_stitch advanced from single-host sticky alone; maturity silent mutate; new MCP tool; Θ(N) full-repo pack as sync"
+  },
+  "maturity_pin": {
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "prior_archived": {
+      "content_hash_prefix": "ee35f1f",
+      "sha256_prefix": "4e7891be"
+    },
+    "unchanged": true,
+    "fs_mutated_during_ticket": false
+  },
+  "inventory": {
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0,
+    "private_plane_tools_observed": 17
+  },
+  "phase0_live_baseline": {
+    "plane": "symbotree-private-plane",
+    "notes": "Reconfirm 3508–3525 under default pins; WorldCommit write + tip match on plane (3d93ea9 3606 merge); 3605 empty_lease_set lease_refuse; land→roam→evolve honest; sticky e4_fs_stitch=absent_single_host_poc; W4 promote-status defaults; maturity pin unchanged; unlock 3523 absent.",
+    "envelope_reconfirm_3508_3525": {
+      "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "cal_gate_passed": true,
+      "e_infinity_ticket": "COGARCH-3514",
+      "claim_bound": "working_set_coverage_under_B_not_omniscience",
+      "sticky_ticket": "COGARCH-3513",
+      "sticky_e4_fs_stitch": "absent_single_host_poc",
+      "sticky_cross_tenant_leakage": 0,
+      "plasticity_enabled": false,
+      "plasticity_reason": "plasticity_disabled",
+      "durable_written": false,
+      "promote_ready": false,
+      "sync_mode": "inactive",
+      "sync_transport": "none",
+      "sync_bit_identical": false,
+      "stitch_ticket": "COGARCH-3520",
+      "crdt_applied": false,
+      "retrain_ticket": "COGARCH-3522",
+      "maturity_fs_mutated": false,
+      "mcp_tools_new": 0,
+      "fs_identity": "session",
+      "fs_identity_detection": "workspace_session",
+      "pass": true
+    },
+    "promote_status_baseline": {
+      "status_present": false,
+      "main_untouched": true,
+      "false_promote_to_main": 0,
+      "world_to_repo_applied": false
+    },
+    "path": [
+      {
+        "step": 1,
+        "mode": "land",
+        "H(S)": "f136f8602f99bac4efe837a46ccdafafe7bcfb9b53939ab767832581d7566087",
+        "LAND_tokens": 1104,
+        "clamped": false,
+        "context_loss": false,
+        "schema_emitted": true,
+        "continents": 12,
+        "world_commit_written": true,
+        "tip_git_sha": "3d93ea91a1bb031fb24b5e9f03ad8e370e07d920",
+        "world_commit_git_sha": "3d93ea91a1bb031fb24b5e9f03ad8e370e07d920",
+        "e4_fs_stitch": "absent_single_host_poc"
+      },
+      {
+        "step": 2,
+        "mode": "roam",
+        "focus": ["crates/symbotree-daemon/src/world_commit.rs"],
+        "H(S)": "436119ac40f3eddc3f0cb4fb7ce2ceb22934b76e77ef6393536f8bb8525762d4",
+        "horizon_tokens": 459,
+        "clamped": false,
+        "context_loss": false
+      },
+      {
+        "step": 3,
+        "mode": "evolve",
+        "prior_H(S)": "436119ac40f3eddc3f0cb4fb7ce2ceb22934b76e77ef6393536f8bb8525762d4",
+        "H(S)": "436119ac40f3eddc3f0cb4fb7ce2ceb22934b76e77ef6393536f8bb8525762d4",
+        "never_reland": true,
+        "patch_over_B": 0.0,
+        "changed_subtree_roots": 0,
+        "world_commit_written": true
+      },
+      {
+        "step": 4,
+        "tool": "execute_ast_surgery",
+        "apply": true,
+        "world_id": "world-3607-phase0",
+        "agent_id": "agent-3607-probe",
+        "mode": "lease_refuse",
+        "refuse_reason": "empty_lease_set",
+        "lease_violation_refuse": true,
+        "cross_tenant_leakage": 0,
+        "applied": 0
+      }
+    ],
+    "unlock_check": {
+      "artifact_present": false,
+      "env_granted": false,
+      "status": "absent"
+    },
+    "pass": true
+  },
+  "acceptance": {
+    "A1_unlock_gate": {
+      "target": "unlock present → soak allowed; unlock absent → refuse multi-host claim",
+      "observed": "live unlock absent → unlock_absent honesty; unit/integration prove unlock-present soak under test env",
+      "pass": true
+    },
+    "A2_two_host_same_tenant": {
+      "target": "sync_bit_identical=1 or documented LWW when unlock present",
+      "observed": "fixture under UNLOCK_ENV=granted; live not claimed",
+      "live_claimed": false,
+      "pass": true
+    },
+    "A3_e4_fs_stitch": {
+      "target": "advances only with real two-host proof; else absent_single_host_poc",
+      "observed_live": "absent_single_host_poc",
+      "pass": true
+    },
+    "A4_peer_absent": {
+      "target": "refuse; no silent success",
+      "observed": "peer_absent_refused under unlock present",
+      "pass": true
+    },
+    "A5_cross_tenant": {
+      "target": "refuse; leakage=0",
+      "observed": "cross_tenant_refused; leakage=0",
+      "pass": true
+    },
+    "A6_w4_non_regress": {
+      "target": "main_untouched; false_promote_to_main=0",
+      "observed": "promote-status absent; honesty fields encode W4",
+      "pass": true
+    },
+    "A7_w5_non_regress": {
+      "target": "lease-violation refuse 100%; cross-tenant leakage=0",
+      "observed": "empty_lease_set lease_refuse live; soak honesty leakage=0",
+      "pass": true
+    },
+    "A8_w6_non_regress": {
+      "target": "3606 remains implemented; no orchestrator rewrite",
+      "observed": "catalog WORLD-3606=implemented; honesty w6_non_regress.rewrite_required=false",
+      "pass": true
+    },
+    "A9_envelopes": {
+      "target": "3508–3525 non-regress; mcp_tools_new=0",
+      "observed": "Phase 0 live envelope; mcp_tools_new=0",
+      "pass": true
+    },
+    "A10_complexity": {
+      "target": "no Θ(N) full-repo pack; sync/merge bound stated",
+      "observed": "complexity.full_repo_pack=refused; O(1)/O(d) documented",
+      "pass": true
+    },
+    "A11_catalog": {
+      "target": "honest 3607 status; 3608 pending",
+      "observed": "unlock_absent_honesty_shipped; 3608 pending",
+      "pass": true
+    },
+    "A12_maturity": {
+      "target": "sha256 5e29a6ec… unchanged",
+      "observed": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+      "pass": true
+    },
+    "A13_local_ci": {
+      "target": "fmt + clippy -D warnings + LOAD=0 cargo test --workspace (+ Python)",
+      "observed": "cargo fmt --check ok; LOAD=0 cargo clippy --workspace --all-targets -- -D warnings ok; LOAD=0 cargo test --workspace ok; pytest test_multi_host_soak.py 4 passed",
+      "pass": true
+    }
+  },
+  "test_matrix": {
+    "unit": [
+      "crates/symbotree-daemon/src/multi_host_soak.rs::tests",
+      "python/symbotree_orchestrator/tests/test_multi_host_soak.py"
+    ],
+    "integration": [
+      "crates/symbotree-daemon/tests/world_3607_multi_host_soak.rs"
+    ],
+    "live_mcp": [
+      "pack_context land/roam/evolve Phase 0",
+      "execute_ast_surgery empty-lease lease_refuse",
+      "list_promote_status W4 defaults"
+    ],
+    "flakiness_controls": {
+      "ENV_LOCK": "Mutex around UNLOCK_ENV mutation",
+      "pins_not_ci_defaults": [
+        "LOAD",
+        "PLASTICITY",
+        "ADAPTIVE_TAU",
+        "DURABLE_WRITE",
+        "PROMOTE_AUTHORIZE",
+        "SYNC_PEER",
+        "SYNC_RPC",
+        "FS_IDENTITY",
+        "WORKSPACE_SESSION",
+        "PLASTIC_CRDT",
+        "MATURITY_RETRAIN",
+        "SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK"
+      ],
+      "maturity_restore": "autouse fixtures in python conftest; content_hash 57319b31… / sha256 5e29a6ec…"
+    },
+    "regression_list_3508_3525": [
+      "Cal on H'",
+      "E∞ claim_bound",
+      "sticky e4_fs_stitch honesty",
+      "plasticity fail-closed",
+      "sync/crdt/retrain tickets present fail-closed",
+      "mcp_tools_new=0",
+      "lease_refuse empty_lease_set"
+    ]
+  },
+  "handoff": {
+    "next_ticket": "WORLD-3608",
+    "note": "3607 unlock absent → fleet KPI may mark single-host proven; multi-host remains optional until unlock+two-host evidence",
+    "residual": [
+      "WORLD-3608 fleet KPI / PoA",
+      "LIVE-0004..0010",
+      "L5 auto-merge forbidden",
+      "COGARCH-3523 live two-host when unlock granted"
+    ]
+  },
+  "stress_test": {
+    "two_host_sync_thrash": "Under high-frequency plastic updates, shared_fs LWW thrash can exceed single-host sticky cost; prefer fewer writers + leases.",
+    "lww_hides_divergence": "Documented LWW sets sync_bit_identical=false but still advances e4 when transport is real two-host — operators must read sync_mode=lww, not only e4.",
+    "shared_fs_fs_identity_lie": "shared_fs can look bit-identical while FS_IDENTITY=plane_split without RPC; soak requires stated transport + unlock; never upgrade e4 from local PathResolver alone.",
+    "unlock_absent_implemented_false_claim": "Catalog must not say implemented multi-host without unlock+two-host; this ticket uses unlock_absent_honesty_shipped.",
+    "simpler_wins": "Single-host WorldCommit + 3605 leases already suffice for same-host multi-agent; multi-host soak earns keep only with real second host."
+  },
+  "non_goals_honored": [
+    "no 3603-3606 rewrites",
+    "no WorldCommit schema fork",
+    "no new MCP tool / pack_context mode",
+    "no autonomy-edge widen",
+    "no L5 auto-merge",
+    "no silent maturity mutate",
+    "no fake multi-host from single-host sticky",
+    "no 3608 fleet close"
+  ]
+}

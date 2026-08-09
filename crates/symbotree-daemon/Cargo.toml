@@ -44,6 +44,11 @@ path = "src/bin/agent_lease.rs"
 name = "symbotree-task-orchestrator"
 path = "src/bin/task_orchestrator.rs"
 
+# WORLD-3607 unlock-gated multi-host WorldCommit soak (library/CI; not an MCP tool).
+[[bin]]
+name = "symbotree-multi-host-soak"
+path = "src/bin/multi_host_soak.rs"
+
 [dependencies]
 anyhow = { workspace = true }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "macros"] }
