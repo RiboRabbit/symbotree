@@ -231,8 +231,7 @@
     "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
     "pass": true
   },
-  "git_sha_workspace_base": "e1c9f6f2a61fc5e4f0f3bcc0ce3af1f3f7434dfc",
-  "branch": "cursor/world-3606-orchestrator-1cd4",
+  "tests": {
     "unit": "crates/symbotree-daemon/src/task_orchestrator.rs::tests (8)",
     "integration": "crates/symbotree-daemon/tests/world_3606_orchestrator.rs (LOAD=0)",
     "python": "python/symbotree_orchestrator/tests/test_task_orchestrator.py",
@@ -275,7 +274,7 @@
     "minimal_test_matrix": {
       "unit": "disjoint / overlap / empty scores / straggler / J aggregation / O-bounds",
       "integration": "LOAD=0 land+plan+acquire+admit+gate+eval+W4 handoff",
-      "live_mcp": "phase0 land/roam/evolve + empty_lease_set; post-change reconfirm pending"
+      "live_mcp": "phase0 + post-change land Cal + empty_lease_set lease_refuse"
     }
   }
 }
