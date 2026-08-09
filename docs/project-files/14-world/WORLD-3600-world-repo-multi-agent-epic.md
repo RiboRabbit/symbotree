@@ -182,7 +182,7 @@ Preferred ship shapes: honesty/schema → durable artifact → sync → leases �
 |----|------|
 | LIVE-0004 | Structured refuse channel for land floor / dir focus — **live_proven_post_redeploy** (PR #233 → tip `55e5c34…`) |
 | LIVE-0005 | Empty-name / miss honesty for `query_ast_node` — **live_proven_post_redeploy** (PR #235 → tip `bc9c106…`) |
-| LIVE-0011 | Residual agent-error `-32000` → structured refuse — **unit_proven** (PR #238; plane tip lag `bc9c106` — not live_proven_post_redeploy until redeploy) |
+| LIVE-0011 | Residual agent-error `-32000` → structured refuse — **live_proven_post_redeploy** (PR #238 → tip `7798854…`) |
 | LIVE-0007..0010 | USDT/bpftime env; closed-loop CI discovery; rust surgery codegen (LIVE-0007/0008 fixture enablement still residual after LIVE-0011 refuse shape) |
 | LIVE-0012 | Path-only index re-rank (residual) |
 | L5 auto-merge | Forbidden in this epic |
@@ -240,4 +240,4 @@ Leases + orchestrated split.
 
 This epic may proceed because **product explicitly asked** (2026-08-09) to plan/achieve world↔repo multi-agent sync. Child tickets stay **pending** until implemented. Do not widen edge. Do not open L5 from this charter.
 
-**Next concrete ticket:** LIVE-0012 path-only index re-rank / LIVE-0010 rust codegen / LIVE-0007..0008 fixture enablement; multi-host remains unlock-gated (COGARCH-3523 / WORLD-3607 unlock). L5 forbidden. LIVE-0004 structured refuse **live_proven_post_redeploy**. LIVE-0005 empty-name honesty **live_proven_post_redeploy** (PR #235 → tip `bc9c106…`). LIVE-0011 residual `-32000` structured refuse **unit_proven** (PR #238; tip lag vs plane `bc9c106`).
+**Next concrete ticket:** LIVE-0012 path-only index re-rank / LIVE-0010 rust codegen / LIVE-0007..0008 fixture enablement; multi-host remains unlock-gated (COGARCH-3523 / WORLD-3607 unlock). L5 forbidden. LIVE-0004 structured refuse **live_proven_post_redeploy**. LIVE-0005 empty-name honesty **live_proven_post_redeploy** (PR #235 → tip `bc9c106…`). LIVE-0011 residual `-32000` structured refuse **live_proven_post_redeploy** (PR #238 → tip `7798854…`).

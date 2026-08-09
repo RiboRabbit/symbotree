@@ -1,19 +1,17 @@
 # LIVE-0011 — Residual agent-error `-32000` → structured refuse
 
-**Status:** `unit_proven` (tip lag; not `live_proven_post_redeploy`)  
+**Status:** `live_proven_post_redeploy`  
 **Deps:** LIVE-0004 `structured_refuse.rs`; COGARCH-3525; WORLD-3608 single_host_proven (unlock absent)  
-**PR:** #238 · branch `cursor/live-0011-structured-refuse-32000-7512`  
+**Ship PR:** #238 · merged as `7798854…`  
 **Non-goals:** no LIVE-0012 / LIVE-0010; no LIVE-0007/0008 fixture enablement beyond refuse shape; no new MCP tool/mode; no multi-host unlock invent; no L5; no maturity retrain; no autonomy-edge widen.
 
-## Tip lag (honest)
+## Tip match (post-redeploy)
 
 | Surface | SHA |
 |---------|-----|
-| Workspace branch tip | `a3de538…` (LIVE-0011 + evidence) |
-| `main` base | `c69330f…` (audit merge #237) |
-| Plane `tip_git_sha` | `bc9c106…` (LIVE-0005 era) |
+| `main` / plane `tip_git_sha` | `7798854…` (Merge PR #238) |
 
-Plane still returns opaque `-32000` for the five named repros. Do **not** claim live post-redeploy until plane tip includes this PR.
+Live five-repro matrix: **0/5 opaque `-32000`** — each returns `ok=false` + `refuse_code` + `recovery_hint.next_call` + `world_commit_written=false`.
 
 ## What shipped
 
@@ -50,16 +48,16 @@ T_{\mathrm{refuse}}=O(1);\quad
 
 Proof: fixed-key JSON map insert; no continent discovery / hub pack / Merkle on refuse.
 
-## Metric
+## Metric (post-redeploy)
 
 | Metric | Baseline | Target | Result |
 |--------|----------|--------|--------|
-| `opaque_32000_rate_on_named_client_errors` | 5/5 | 0/5 | **unit 0/5**; live still 5/5 (tip lag) |
-| LIVE-0004 ×3 | structured | hold | hold (live + unit) |
-| LIVE-0005 | live | hold | hold |
+| `opaque_32000_rate_on_named_client_errors` | 5/5 | 0/5 | **unit 0/5; live 0/5** |
+| LIVE-0004 ×3 | structured | hold | hold (live) |
+| LIVE-0005 blank | live | hold | hold |
 | `mcp_tools_new` | 0 | 0 | 0 |
 | maturity sha256 | `5e29a6ec…` | unchanged | unchanged |
-| surgery dry_run happy path | planned≥1 | hold | hold |
+| surgery dry_run happy path | planned≥1 | hold | hold (`planned=1`) |
 
 ## Honesty law (unchanged)
 
