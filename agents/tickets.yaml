@@ -5901,3 +5901,136 @@ phases:
           CI default). Never silent maturity mutation; never edge widen; mcp_tools_new=0;
           not L5; not true multi-host soak primary.
         depends_on: [COGARCH-3521]
+
+  - id: 46
+    name: World↔Repo Multi-Agent Field (E3+E4+E6 completion)
+    goal: >
+      Durable WorldCommit bound to git_sha; repo↔world evolve sync; leased
+      multi-agent coordination; optional multi-host soak under unlock. Finite-B
+      working set forever — not full-repo omniscience. No new MCP tool/mode;
+      no edge widen; no L5; no silent maturity overwrite. Product ask 2026-08-09.
+    tickets:
+      - id: WORLD-3601
+        title: World↔Repo Multi-Agent ADR + gap matrix
+        epic: WORLD-3600
+        priority: 180
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
+            docs/project-files/14-world/WORLD-3600-agent-prompt-pack.md,
+            docs/project-files/14-world/WORLD-3300-ultimate-epochs.md,
+            docs/project-files/14-world/WORLD-3601-world-repo-multi-agent-adr.md,
+          ]
+        notes: >
+          Charter epic WORLD-3600. ADR freezes WorldCommit schema, W1–W8 KPIs,
+          lease model, sync protocol, non-goals. Gate before daemon code in 3602+.
+          Zero new MCP tools/modes.
+        depends_on: []
+
+      - id: WORLD-3602
+        title: Durable WorldCommit artifact (git_sha ↔ H(S))
+        epic: WORLD-3600
+        priority: 181
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
+            crates/symbotree-daemon/src/world.rs,
+          ]
+        notes: >
+          Persist/load WorldCommit; land rehydrate; bit-identical reload when tip
+          unchanged; mismatch → evolve. Maturity pin untouched.
+        depends_on: [WORLD-3601]
+
+      - id: WORLD-3603
+        title: Repo → World sync (git Δ → evolve ratchet)
+        epic: WORLD-3600
+        priority: 182
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
+            crates/symbotree-daemon/src/world.rs,
+          ]
+        notes: >
+          On new git_sha, CACHE Δ → evolve → WorldCommit. Target p95 lag ≤ 1 evolve;
+          patch/B ≤ 0.05; context_loss=0.
+        depends_on: [WORLD-3602]
+
+      - id: WORLD-3604
+        title: World → Repo sync (lease-scoped surgery → sandbox PR)
+        epic: WORLD-3600
+        priority: 183
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
+            crates/symbotree-bootstrap/src/closed_loop.rs,
+          ]
+        notes: >
+          Mutations via closed-loop/surgery sandbox; main_untouched; no L5.
+          After human merge, 3603 evolve advances H(S).
+        depends_on: [WORLD-3602]
+
+      - id: WORLD-3605
+        title: Agent leases (same-host multi-agent write isolation)
+        epic: WORLD-3600
+        priority: 184
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/e3_crdt.rs,
+          ]
+        notes: >
+          Continent/hub/file leases; refuse out-of-lease writes; merge extends 3512;
+          cross-tenant leakage=0. Same-host first.
+        depends_on: [WORLD-3602]
+
+      - id: WORLD-3606
+        title: Coordinated task split orchestrator (K-agent eval)
+        epic: WORLD-3600
+        priority: 185
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
+            crates/symbotree-daemon/src/agent_tool_paths.rs,
+            python/symbotree_orchestrator/,
+          ]
+        notes: >
+          Assign leases via quest/σ; agents follow COGARCH-3525 playbooks;
+          speedup ≥ 0.6K for K≤4 disjoint; J harness non-regress.
+        depends_on: [WORLD-3605]
+
+      - id: WORLD-3607
+        title: Multi-host WorldCommit soak (absorbs COGARCH-3523)
+        epic: WORLD-3600
+        priority: 186
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
+            docs/project-files/15-cognitive/COGARCH-3520-live-session-fs-rpc-plastic-stitch-adr.md,
+          ]
+        notes: >
+          Unlock-gated two-host bit-identity / stitch honesty. Do not fake without
+          human_unlock_3523_multi_host_soak (or successor). Maps COGARCH-3523.
+        depends_on: [WORLD-3605]
+
+      - id: WORLD-3608
+        title: Fleet KPI gate + PoA slice (W1–W8)
+        epic: WORLD-3600
+        priority: 187
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+          ]
+        notes: >
+          Aggregate gate_pass on non-fixture soak; 3607 optional if unlock absent
+          (single-host proven). L5 remains false. Fixture-only cannot pass gate.
+        depends_on: [WORLD-3603, WORLD-3604, WORLD-3605, WORLD-3606]

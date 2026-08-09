@@ -2,7 +2,10 @@
 
 **Status:** Frozen charter (E0 closed by WORLD-3306; **E1** WORLD-3400–3405
 implemented — Cal KPI gate fail-closed / runtime weights still default-off;
-E2–E∞ charter opened by COGARCH-3505–3507 product ask; Phase 0 isolation shipped)  
+E2–E∞ charter opened by COGARCH-3505–3507 product ask; Phase 0 isolation shipped;
+**WORLD-3600** product ask 2026-08-09 opens the **E3+E4+E6 completion path**
+as World↔Repo Multi-Agent Field — see
+[WORLD-3600](./WORLD-3600-world-repo-multi-agent-epic.md))  
 **Parent:** WORLD-3300 Living World Field  
 
 This epic’s DoD ships **E0** only (now Complete). Evolution **must not stop**;
@@ -13,11 +16,11 @@ later epochs open only via explicit product ask + new catalog phase.
 | **E0** | Living World MVP | land/roam/travel/probe/evolve + σ baseline + KPI ratchet | WORLD-3301..3306 | — |
 | **E1** | Calibrated intuition | Learn \(\mathbf{w}(C)\) from clinic/soak outcomes; improve Cal(\(\sigma\)) | E0 | Silent weight drift without evidence; see [WORLD-3400](./WORLD-3400-e1-calibrated-intuition.md) / [WORLD-3401 ADR](./WORLD-3401-e1-calibration-adr.md) / [WORLD-3405 gate](./WORLD-3405-cal-kpi-gate-evidence.json) (promote still false) |
 | **E2** | Quotient cosmos | Archetype atlas with \(m\ge m^\star\approx 3.18\) fitting one reply | E0 | STREAM-302 math rewrite |
-| **E3** | Shared worlds | Multi-agent fork/merge of \(H(S)\); CRDT-ish patches | E0 + multi-client | Cross-tenant leakage |
-| **E4** | True remote stitch | CLOUD-1607 FS identity so remote plane packs agent bytes | CLOUD-1607 ADR (**Accepted**; Phase 28 open) | Pretend remote saw local bytes |
+| **E3** | Shared worlds | Multi-agent fork/merge of \(H(S)\); CRDT-ish patches | E0 + multi-client | Cross-tenant leakage — **completion via WORLD-3605/3606** (3512 PoC shipped) |
+| **E4** | True remote stitch | CLOUD-1607 FS identity so remote plane packs agent bytes | CLOUD-1607 ADR (**Accepted**; Phase 28 open) | Pretend remote saw local bytes — **PoC COGARCH-3520; soak WORLD-3607** |
 | **E5** | Attending clinic | Stronger auto-Dx→Rx proposals; still sandbox + human merge | E1 | L5 auto-merge to main |
-| **E6** | Fleet atlas | Sticky-host / multi-host shared atlas + blast-radius | E3+E4 | Public edge mutators |
-| **E∞** | Infinite horizon | \(\mathrm{Cov}\to 1\) while \(\|S\|_c\le B\) continuously | All prior | Dropping honesty / budget laws |
+| **E6** | Fleet atlas | Sticky-host / multi-host shared atlas + blast-radius | E3+E4 | Public edge mutators — **PoC 3513; fleet path WORLD-3602..3608** |
+| **E∞** | Infinite horizon | \(\mathrm{Cov}\to 1\) while \(\|S\|_c\le B\) continuously | All prior | Dropping honesty / budget laws — **PoC 3514; Cov soak continues under WORLD-3603 evolve sync** |
 
 ## Invariants that survive every epoch
 
@@ -38,3 +41,8 @@ WORLD-3405 Cal KPI gate is **fail-closed** on the fixture-heavy 3403 corpus
 matures non-fixture labels and re-gates; load stays default-off. Do **not**
 open E5 from fixture-heavy dry lift — only after non-fixture `gate_pass` **and**
 an explicit E5 ask.
+
+**WORLD-3600 / Phase 46:** Explicit product ask (2026-08-09) to plan/achieve
+durable world↔repo sync + multi-agent leased coordination. Child tickets
+WORLD-3601..3608 are the E3+E4+E6 **completion** path (not a new pack tool).
+COGARCH-3523 multi-host soak maps to WORLD-3607 under unlock. L5 remains forbidden.
