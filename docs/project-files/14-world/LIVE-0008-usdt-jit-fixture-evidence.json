@@ -1,10 +1,10 @@
 {
   "ticket": "LIVE-0008",
   "epic": "WORLD-3600",
-  "phase": "unit_proven_awaiting_merge_redeploy",
-  "status": "unit_proven",
-  "live_proven_post_redeploy": false,
-  "claim": "Session-allowlisted JIT fixture `.symbotree/fixtures/gc_heavy_app.js` makes inject_usdt_markers / attach_usdt_probes happy-path reachable under FS identity=session. Missing allowlisted JIT returns refuse_code=usdt_source_not_found (O(1) structured) instead of opaque MCP -32000 session-cache-miss. LIVE-0011 usdt_language_unsupported recovery_hint points at the fixture. LIVE-0007 not shipped.",
+  "phase": "live_proven_post_redeploy",
+  "status": "live_proven_post_redeploy",
+  "live_proven_post_redeploy": true,
+  "claim": "Session-allowlisted JIT fixture `.symbotree/fixtures/gc_heavy_app.js` makes inject_usdt_markers / attach_usdt_probes happy-path reachable under FS identity=session. Missing allowlisted JIT returns refuse_code=usdt_source_not_found (O(1) structured) instead of opaque MCP -32000. Unit + daemon_rpc green. Live private-plane tip 41155c4 (merge PR #244) matches main; live_proven_post_redeploy=true.",
   "mathematical_claim": {
     "success": "\u2203 path \u2208 {.symbotree/**, artifacts/**} \u2227 lang \u2208 {java, javascript} \u21d2 inject_usdt_markers \u21d2 (ok=true \u2227 markers\u22651) \u2228 structured refuse (\u2260 -32000)",
     "miss_honesty": "JIT path miss under allowlist \u21d2 ok=false \u2227 refuse_code=usdt_source_not_found \u2227 \u00acfalse_marker_success",
@@ -12,19 +12,19 @@
     "T_refuse": "O(1) fixed-key JSON",
     "proof_sketch": "Language::from_path gates non-JIT via LIVE-0011 usdt_language_unsupported before read. read_source_text miss mapped by is_source_path_miss \u2192 usdt_source_not_found_refuse. Fixture bytes under .symbotree/fixtures/ are plane-checkout readable after tip catch-up. Unit+daemon_rpc prove ok=true marker_count\u22651 / attachment_count\u22651 on absolute fixture path."
   },
-  "measured_at": "2026-08-09T18:50:00Z",
+  "measured_at": "2026-08-09T19:05:00Z",
   "pr_ship": "https://github.com/RiboRabbit/symbotree/pull/244",
   "branch": "cursor/live-0008-usdt-jit-fixture-a535",
   "git_sha_branch": "7c76608986e98535c5e9920a78b97272daa85d94",
-  "git_sha_origin_main": "b676c154c7e5a325a824905b172e9374670bbf63",
-  "git_sha_plane_tip_observed": "b676c154c7e5a325a824905b172e9374670bbf63",
+  "git_sha_origin_main": "41155c48b5210322f87117403d7b8379684d9968",
+  "git_sha_plane_tip_observed": "41155c48b5210322f87117403d7b8379684d9968",
   "tip_lag": {
     "plane_behind_workspace": false,
     "plane_equals_origin_main": true,
-    "plane_has_live_0008": false,
-    "pr_244_state": "OPEN",
-    "lag_kind": "pr_unmerged_fixture_absent_on_main_plane",
-    "call": "Post user redeploy: plane tip_git_sha=b676c15 equals origin/main (PR #243). LIVE-0008 PR #244 remains OPEN / unmerged \u2014 fixture gc_heavy_app.js absent from plane checkout. Live inject/attach on allowlisted JIT still MCP -32000 session-cache-miss. Recovery_hint for usdt_language_unsupported still says LIVE-0008 residual (pre-ship tip). Do NOT claim live_proven_post_redeploy until PR merges AND plane redeploys that tip."
+    "plane_has_live_0008": true,
+    "pr_244_state": "MERGED",
+    "lag_kind": "none",
+    "call": "Plane tip_git_sha=41155c4 equals origin/main (Merge PR #244 LIVE-0008). Live inject/attach on .symbotree/fixtures/gc_heavy_app.js return ok=true; missing JIT returns refuse_code=usdt_source_not_found (not -32000). Tip lag closed."
   },
   "assumptions": {
     "pins": "LOAD=0 for CI; PLASTICITY=0 / plasticity_enabled=false on land; no PROMOTE_AUTHORIZE; no SYNC_PEER/SYNC_RPC; FS_IDENTITY=session/workspace_session; no HUMAN_UNLOCK_3523; no MATURITY_RETRAIN; no DURABLE_WRITE promote; no PLASTIC_CRDT. Do not export SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 (breaks cal_gate).",
@@ -240,14 +240,13 @@
     },
     {
       "metric": "live fixture reachability",
-      "baseline": "plane=main without LIVE-0008",
-      "target": "live ok=true after redeploy",
+      "baseline": "blocked / tip lag",
+      "target": "live ok=true after merge+redeploy",
       "method": "live",
-      "result": "deferred_pr_unmerged"
+      "result": "pass"
     }
   ],
   "residuals": [
-    "Merge PR #244 to main then redeploy plane for live_proven_post_redeploy",
     "LIVE-0007 bpftime allowlisted debug-binary fixture enablement",
     "human_unlock_3523_multi_host_soak absent \u2014 no multi-host claim"
   ],
@@ -261,7 +260,6 @@
     "new MCP tool or new pack_context mode"
   ],
   "non_claims": [
-    "live_proven_post_redeploy",
     "LIVE-0007 complete",
     "multi_host / L5 / promote_ready",
     "autonomy-edge widen / SYMBOTREE_ALLOW_TOOLS=all",
@@ -315,5 +313,75 @@
       }
     },
     "circleci_note": "PR #244 CircleCI statuses all failure at t=0; origin/main tip b676c15 also shows all four CircleCI contexts failure \u2014 likely project-wide CircleCI reporting, not LIVE-0008-specific. Local LOAD=0 cargo fmt/clippy/test --workspace green."
+  },
+  "pr_postdeploy_docs": "PENDING",
+  "branch_postdeploy": "cursor/live-0008-postdeploy-evidence-a535",
+  "git_sha_merge_pr_244": "41155c48b5210322f87117403d7b8379684d9968",
+  "phase3_live_post_redeploy": {
+    "land": {
+      "ok": true,
+      "tip_git_sha": "41155c48b5210322f87117403d7b8379684d9968",
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "e4_fs_stitch": "absent_single_host_poc",
+      "cal_gate_passed": true,
+      "maturity_fs_mutated": false
+    },
+    "chosen_metric_live": {
+      "inject": {
+        "path": ".symbotree/fixtures/gc_heavy_app.js",
+        "ok": true,
+        "language": "javascript",
+        "marker_count": 3,
+        "wrote": false,
+        "zero_logic_change": true,
+        "bytes_source": "plane_checkout"
+      },
+      "attach": {
+        "path": ".symbotree/fixtures/gc_heavy_app.js",
+        "ok": true,
+        "attach_mode": "usdt_marker",
+        "attachment_count": 3,
+        "rootless": true,
+        "live": true
+      },
+      "miss": {
+        "path": ".symbotree/fixtures/no_such_live_0008_jit.js",
+        "ok": false,
+        "refuse_code": "usdt_source_not_found",
+        "ticket": "LIVE-0008",
+        "opaque_32000": false
+      },
+      "false_success": false
+    },
+    "non_regress_live": {
+      "usdt_language_unsupported": {
+        "ok": false,
+        "refuse_code": "usdt_language_unsupported",
+        "recovery_next_call_path": ".symbotree/fixtures/gc_heavy_app.js"
+      },
+      "probe_binary_not_found": {
+        "ok": false,
+        "refuse_code": "probe_binary_not_found"
+      },
+      "language_unsupported_codegen": {
+        "ok": false,
+        "refuse_code": "language_unsupported_codegen"
+      },
+      "query_name_blank": {
+        "ok": false,
+        "refuse_code": "query_name_blank"
+      },
+      "c_surgery_dry_run": {
+        "ok": true,
+        "planned": 1,
+        "applied": 0
+      },
+      "live_0012_path_only": {
+        "selector_absent": true,
+        "named_decl_density": 1.0,
+        "index_rank": "named_decl_priority"
+      }
+    }
   }
 }
