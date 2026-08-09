@@ -6071,7 +6071,7 @@ phases:
         title: Fleet KPI gate + PoA slice (W1–W8)
         epic: WORLD-3600
         priority: 187
-        status: single_host_proven_gate_pass_live_phase0
+        status: single_host_proven_gate_pass_live_proven_post_redeploy
         paths:
           [
             docs/project-files/14-world/WORLD-3600-world-repo-multi-agent-epic.md,
@@ -6088,5 +6088,7 @@ phases:
           Aggregate W1–W8 gate_pass under single_host_proven (unlock 3523
           absent). Fixture-only cannot set gate_pass (3405). Multi-host / E4
           deferred. L5 promote_ready false. Maturity sha256 5e29a6ec… untouched.
-          mcp_tools_new=0. Library+bin symbotree-fleet-kpi-gate.
+          mcp_tools_new=0. Library+bin symbotree-fleet-kpi-gate. Post-redeploy
+          tip e5227ff (PR #231): fleet_kpi_gate roam-hit; evaluate_fleet_gate
+          query; empty_lease_set lease_refuse.
         depends_on: [WORLD-3603, WORLD-3604, WORLD-3605, WORLD-3606]
