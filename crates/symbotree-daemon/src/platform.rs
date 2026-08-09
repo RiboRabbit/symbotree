@@ -1046,9 +1046,9 @@ fn attach_world_schema_prefix(req: &PackContextRequest, payload: &mut Value) {
     // claim a successful world-mode reply.
     if payload.get("ok").and_then(|v| v.as_bool()) == Some(false) {
         if let Some(obj) = payload.as_object_mut() {
-            obj.entry("schema_ref".into())
+            obj.entry("schema_ref".to_string())
                 .or_insert_with(|| json!(PACK_SCHEMA_PREFIX_REF));
-            obj.insert("schema_emitted".into(), json!(false));
+            obj.insert("schema_emitted".to_string(), json!(false));
             obj.remove("schema_prefix");
         }
         return;
