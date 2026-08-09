@@ -109,7 +109,12 @@ pub fn mcp_tools() -> Vec<McpTool> {
             name: "query_ast_node".into(),
             description: "Parse a source file, persist H_node hashes into the \
                 SQLite AST cache, and query a node by structural hash, node id, \
-                or display name. Maps to `symbotree hash` / CACHE-201 lookups."
+                or display name. Maps to `symbotree hash` / CACHE-201 lookups. \
+                COGARCH-3525 optimal locate+edit path: call with `name` (or \
+                hash/node_id), then `pack_context` mode=edit with the returned \
+                hash+node_id — do not treat a bare path-only index dump as a \
+                successful locate (reply carries selector_absent=true / \
+                path_policy=suboptimal_index_dump when no selector is given)."
                 .into(),
             input_schema: json!({
                 "type": "object",
@@ -128,7 +133,9 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     },
                     "name": {
                         "type": "string",
-                        "description": "Named subtree identifier (function / type name)"
+                        "description": "Named subtree identifier (function / type name). \
+                            Preferred selector for the COGARCH-3525 R3 locate path; \
+                            empty name returns ok=false."
                     },
                     "cache": {
                         "type": "string",
@@ -580,7 +587,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 COGARCH-3516 extends the plasticity envelope with ontology σ tint fields (tint_applied / tint_contexts) when LOAD≠0 ∧ PLASTICITY ∧ Cal ∧ overlay; fail-closed under CI pins; not a new mode. \
                 COGARCH-3517 adds durable plastic artifact honesty fields on the same plasticity envelope (durable_loaded / durable_written / promote_ready; separate sigma-weights-plastic-v1.json; never silent maturity overwrite; not a new mode). \
                 COGARCH-3518 extends the plasticity envelope with E4-gated multi-host plastic sync honesty (sync_ticket / sync_applied / sync_mode shared_fs|lww|refused; same-tenant only; never maturity overwrite; not a new mode). \
-                COGARCH-3519 extends the plasticity envelope with remote plane_split plastic RPC / E4 bit-identity honesty (remote_ticket / sync_mode plane_split_rpc / sync_transport / sync_rpc_ok / sync_bit_identical; hash-audited peer-path; never maturity overwrite; not a new mode). COGARCH-3520 extends the plasticity envelope with live CLOUD-1609 session FS-RPC plastic stitch honesty (stitch_ticket / sync_transport=session_fs_rpc / sticky e4_fs_stitch=session_fs_rpc_proven; hash-audited PathResolver get/put; never maturity overwrite; not a new mode). COGARCH-3521 extends the plasticity envelope with element-wise float CRDT plastic merge honesty (crdt_ticket / sync_mode=crdt_ew / crdt_applied / crdt_rule=lww_per_coord / crdt_coords_merged / crdt_clip_ok under SYMBOTREE_PLASTIC_CRDT; same-tenant; clip-bounded; never maturity overwrite; not a new mode). COGARCH-3522 extends the plasticity envelope with offline maturity retrain / hash-rotated calibrated σ pin honesty (retrain_ticket; prior_hash migrate-or-refuse; never silent maturity mutation outside audited rotation; not a new mode). \
+                COGARCH-3519 extends the plasticity envelope with remote plane_split plastic RPC / E4 bit-identity honesty (remote_ticket / sync_mode plane_split_rpc / sync_transport / sync_rpc_ok / sync_bit_identical; hash-audited peer-path; never maturity overwrite; not a new mode). COGARCH-3520 extends the plasticity envelope with live CLOUD-1609 session FS-RPC plastic stitch honesty (stitch_ticket / sync_transport=session_fs_rpc / sticky e4_fs_stitch=session_fs_rpc_proven; hash-audited PathResolver get/put; never maturity overwrite; not a new mode). COGARCH-3521 extends the plasticity envelope with element-wise float CRDT plastic merge honesty (crdt_ticket / sync_mode=crdt_ew / crdt_applied / crdt_rule=lww_per_coord / crdt_coords_merged / crdt_clip_ok under SYMBOTREE_PLASTIC_CRDT; same-tenant; clip-bounded; never maturity overwrite; not a new mode).                 COGARCH-3522 extends the plasticity envelope with offline maturity retrain / hash-rotated calibrated σ pin honesty (retrain_ticket; prior_hash migrate-or-refuse; never silent maturity mutation outside audited rotation; not a new mode). \
+                COGARCH-3525 agent tool-use standard (no new mode): prefer query_ast_node(name)→edit for known symbols; land(budget_tokens>=3600, non-empty world_id)→roam(focus=source FILE not directory)→travel/probe for world nav; skip land for known-file SAST/heal and closed-loop status; keep world_id/session_id stable so schema_prefix emits once; on clamped=true narrow (fewer paths / higher threshold / edit-one-hash) never re-request the same payload; on context_loss=true lower threshold until false. \
                 CACHE-203 secret masking is \
                 applied before any packed payload leaves the daemon. The \
                 static STREAM-304 schema prefix is emitted once per session \
@@ -645,12 +653,15 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "budget_tokens": {
                         "type": "integer",
                         "description": "Per-call response token budget honored by the platform.rs \
-                            dispatch-point clamp (default: daemon-wide response budget)"
+                            dispatch-point clamp (default: daemon-wide response budget). \
+                            COGARCH-3525: land/quest require budget_tokens >= 3600 \
+                            (schema headroom 2200 + body 1400); lower values hard-refuse -32000."
                     },
                     "session_id": {
                         "type": "string",
                         "description": "Stable per-connection identifier scoping the once-per-session \
-                            static schema prefix (default: a single shared session)"
+                            static schema prefix (default: a single shared session). \
+                            COGARCH-3525: keep stable across a job — rotating ids re-emits schema_prefix."
                     },
                     "cache": {
                         "type": "string",
@@ -658,7 +669,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     },
                     "world_id": {
                         "type": "string",
-                        "description": "WORLD-3302: stable world-session key scoping atlas/horizon/H(S) and the once-per-session schema prefix (may alias session_id)"
+                        "description": "WORLD-3302: stable world-session key scoping atlas/horizon/H(S) and the once-per-session schema prefix (may alias session_id). \
+                            COGARCH-3525: must be non-empty when provided (blank refuses -32000); keep stable for the job."
                     },
                     "since": {
                         "type": "string",
@@ -671,7 +683,8 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "focus": {
                         "type": "array",
                         "items": { "type": "string" },
-                        "description": "WORLD-3302/3303: paths / loci for roam, or from/to hints for travel|probe"
+                        "description": "WORLD-3302/3303: source FILE paths / loci for roam, or from/to hints for travel|probe. \
+                            COGARCH-3525: roam focus must be a source file path (not a directory); directories refuse -32000."
                     },
                     "policy": {
                         "type": "string",
@@ -829,11 +842,26 @@ mod tests {
                 || tool.description.contains("e4_fs_stitch")
                 || tool.description.contains("sync_applied")
         );
+        assert!(
+            tool.description.contains("COGARCH-3525")
+                || tool.description.contains("budget_tokens>=3600"),
+            "pack_context must document the COGARCH-3525 agent tool-use standard"
+        );
         assert!(tool.description.contains("H_node"));
         assert!(tool.description.contains("clamped"));
         let props = tool.input_schema["properties"]
             .as_object()
             .expect("object schema");
+        let budget_desc = props["budget_tokens"]["description"].as_str().unwrap();
+        assert!(
+            budget_desc.contains("3600"),
+            "budget_tokens schema must advertise the land floor"
+        );
+        let focus_desc = props["focus"]["description"].as_str().unwrap();
+        assert!(
+            focus_desc.to_ascii_lowercase().contains("file"),
+            "focus schema must say roam focus is a source file"
+        );
         for field in [
             "paths",
             "path",
