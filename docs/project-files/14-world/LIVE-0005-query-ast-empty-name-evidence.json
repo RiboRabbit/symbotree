@@ -6,7 +6,7 @@
   "claim": "Finish empty-name / missing-selector honesty for query_ast_node on the existing tool path: empty/whitespace name ⇒ ok=false refuse_code=query_name_blank + recovery_hint (not masked_parse lie, not index dump); path-only keeps COGARCH-3525 selector_absent; named zero-match ⇒ ok=true not_found=true match_count=0 + recovery_hint. Agent recovery blank→name→edit succeeds under LOAD=0 (unit). No new MCP tool/mode. Unlock absent honesty unchanged. Maturity pin untouched.",
   "measured_at": "2026-08-09T14:02:38Z",
   "pr": "https://github.com/RiboRabbit/symbotree/pull/235",
-  "git_sha_workspace": "29f7f9792144722718a83fae2ad92222de720cb1",
+  "git_sha_workspace": "23443217149cf3b31513bf137d866a84cd7a0103",
   "tip_base": "6f2606c717bb862be06edff38a49836dfcd2d390",
   "tip_contains_55e5c34": true,
   "branch": "cursor/live-0005-query-ast-empty-name-8cae",
