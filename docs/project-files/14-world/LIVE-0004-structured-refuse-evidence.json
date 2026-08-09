@@ -6,7 +6,7 @@
   "claim": "Replace opaque MCP -32000 for three Phase 0\u2013proven pack_context refuses (land budget floor, roam directory focus, blank world_id) with structured ok=false + refuse_code + reason + recovery_hint on the existing pack_context path. No new MCP tool/mode. Agent recovery next-call succeeds under LOAD=0 (unit). Unlock absent honesty unchanged. Maturity pin untouched. Live private-plane post-redeploy reconfirm deferred until plane serves this tip.",
   "measured_at": "2026-08-09T14:30:00Z",
   "pr": "https://github.com/RiboRabbit/symbotree/pull/233",
-  "git_sha_workspace": "7e17cf765d64b8a006b248e35f0ccfc11c0447da",
+  "git_sha_workspace": "550c1494c073ccbd540337df1bcfd9d7d25a903f",
   "git_sha_plane_tip_observed_phase0": "e5227fff63f117e537afa758071cad871f24239c",
   "branch": "cursor/live-0004-structured-refuse-5a8b",
   "tip_contains_e5227ff": true,
@@ -206,5 +206,6 @@
     "observed": "MCP error -32000 still (plane not redeployed)",
     "message": "pack_context land needs budget_tokens >= 3600 ... got 2000",
     "honest_status": "awaiting_plane_redeploy"
-  }
+  },
+  "git_sha_note": "workspace tip at evidence finalize; stamp commits may advance tip by 1"
 }
