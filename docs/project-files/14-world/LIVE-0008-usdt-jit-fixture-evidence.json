@@ -15,7 +15,7 @@
   "measured_at": "2026-08-09T18:30:00Z",
   "pr_ship": "https://github.com/RiboRabbit/symbotree/pull/244",
   "branch": "cursor/live-0008-usdt-jit-fixture-a535",
-  "git_sha_branch": "21f2264f9e5404eab40a5db743c9c39d7fa820ec",
+  "git_sha_branch": "7d6318af64518a3402319d0ff66573790f261581",
   "git_sha_origin_main": "b676c154c7e5a325a824905b172e9374670bbf63",
   "git_sha_plane_tip_observed": "535f1f263ea08b4dfb9fe473c381472dd95c2a97",
   "tip_lag": {
