@@ -445,5 +445,16 @@
     "LIVE-0009",
     "LIVE-0010"
   ],
-  "catalog_status": "ADR+evidence+living-brain updated; COGARCH-3523 left as multi-host charter"
+  "catalog_status": "ADR+evidence+living-brain updated; COGARCH-3523 left as multi-host charter",
+  "pr_url": "https://github.com/RiboRabbit/symbotree/pull/215",
+  "live_post_impl_pre_redeploy": {
+    "note": "Deployed private-plane still pre-fix binary; LIVE-0001..0003 live still fail as Phase 0 until ops redeploy",
+    "query_ast_node_platform_rs_source_hash": "58a7e00ce506d678b570551a10d8623f1c6ad21f867f2a5134fc7cdcf0a57ee2",
+    "expected_post_redeploy_source_hash": "e888ee3f050351a28e8182a9d0249a7d48fba8d59df8d4b0c41e74962f4ed18e",
+    "list_promote_status": "still -32000 absent",
+    "blank_world_id_land": "still accepted",
+    "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "mcp_tools_new": 0,
+    "cal_weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+  }
 }
