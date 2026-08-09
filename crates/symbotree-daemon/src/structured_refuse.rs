@@ -1,4 +1,4 @@
-//! LIVE-0004: structured refuse channel for known `pack_context` hard refuses.
+//! LIVE-0004 / LIVE-0011: structured refuse channel for known client hard refuses.
 //!
 //! Mechanism: return `Ok(json)` with `ok=false` + stable `refuse_code` +
 //! actionable `recovery_hint` so MCP `tools/call` delivers
@@ -9,21 +9,32 @@
 //!
 //! Complexity: refuse construction is \(O(1)\) field assembly (fixed key set,
 //! no continent discovery / hub pack / Merkle). Never \(\Theta(N)\) full-repo
-//! pack as a refuse proof.
+//! pack as a refuse proof. Happy-path `ok=true` pays zero asymptotic tax.
+//!
+//! LIVE-0004 codes (do not re-litigate unless live shows regression):
+//! `land_budget_floor`, `roam_focus_not_file`, `world_id_blank`.
+//!
+//! LIVE-0011 codes (residual agent-error `-32000` → structured):
+//! `surgery_target_not_found`, `roam_focus_absent`, `probe_binary_not_found`,
+//! `usdt_language_unsupported`.
 //!
 //! Non-goals: new MCP tool, new `pack_context` mode, multi-host unlock,
-//! maturity mutation, L5 / promote_ready.
+//! maturity mutation, L5 / promote_ready, LIVE-0012 / LIVE-0010,
+//! LIVE-0007/0008 fixture enablement beyond refuse shape.
 
 use serde_json::{json, Map, Value};
 
 /// Ticket id stamped on every LIVE-0004 refuse envelope.
 pub const STRUCTURED_REFUSE_TICKET: &str = "LIVE-0004";
 
+/// Ticket id stamped on LIVE-0011 residual client-error refuses.
+pub const LIVE_0011_TICKET: &str = "LIVE-0011";
+
 /// Normative claim bound: refuse is recovery guidance, not success.
 pub const STRUCTURED_REFUSE_CLAIM_BOUND: &str =
     "structured_refuse_ok_false_not_success_no_worldcommit_claim";
 
-/// Stable refuse codes proven in Phase 0 live baseline (do not invent extras).
+/// Stable LIVE-0004 refuse codes proven in Phase 0 live baseline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PackRefuseCode {
     /// `land` with `budget_tokens < SCHEMA_HEADROOM + MIN_LAND_BODY` (3600).
@@ -32,6 +43,8 @@ pub enum PackRefuseCode {
     RoamFocusNotFile,
     /// `world_id` provided but blank / whitespace-only.
     WorldIdBlank,
+    /// LIVE-0011: `roam` with world_id set but no focus/path/paths.
+    RoamFocusAbsent,
 }
 
 impl PackRefuseCode {
@@ -40,30 +53,52 @@ impl PackRefuseCode {
             Self::LandBudgetFloor => "land_budget_floor",
             Self::RoamFocusNotFile => "roam_focus_not_file",
             Self::WorldIdBlank => "world_id_blank",
+            Self::RoamFocusAbsent => "roam_focus_absent",
+        }
+    }
+}
+
+/// Stable LIVE-0011 refuse codes for non-`pack_context` tool paths.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClientRefuseCode {
+    /// `execute_ast_surgery` named target missing from AST.
+    SurgeryTargetNotFound,
+    /// `attach_bpftime_probes` binary path is not a file.
+    ProbeBinaryNotFound,
+    /// `attach_usdt_probes` / `inject_usdt_markers` on non-JIT language.
+    UsdtLanguageUnsupported,
+}
+
+impl ClientRefuseCode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::SurgeryTargetNotFound => "surgery_target_not_found",
+            Self::ProbeBinaryNotFound => "probe_binary_not_found",
+            Self::UsdtLanguageUnsupported => "usdt_language_unsupported",
         }
     }
 }
 
 /// Build a minimal honest refuse envelope (\(O(1)\) map insert).
 ///
-/// Required fields: `ok=false`, `refuse_code`, `reason`, `recovery_hint`,
-/// `ticket`, `claim_bound`, `tool=pack_context`, `mode`, plus honesty stamps
+/// Required fields: `ok=false`, `refuse_code`, `reason`, `recovery_hint`
+/// (with `next_call`), `ticket`, `claim_bound`, `tool`, plus honesty stamps
 /// that prevent silent WorldCommit / evolve success claims.
-pub fn pack_refuse(
-    code: PackRefuseCode,
-    mode: &str,
+pub fn tool_refuse(
+    tool: &str,
+    code: &str,
+    ticket: &str,
     reason: impl Into<String>,
     recovery_hint: Value,
     extras: Map<String, Value>,
 ) -> Value {
     let mut obj = Map::new();
     obj.insert("ok".into(), json!(false));
-    obj.insert("tool".into(), json!("pack_context"));
-    obj.insert("mode".into(), json!(mode));
-    obj.insert("refuse_code".into(), json!(code.as_str()));
+    obj.insert("tool".into(), json!(tool));
+    obj.insert("refuse_code".into(), json!(code));
     obj.insert("reason".into(), json!(reason.into()));
     obj.insert("recovery_hint".into(), recovery_hint);
-    obj.insert("ticket".into(), json!(STRUCTURED_REFUSE_TICKET));
+    obj.insert("ticket".into(), json!(ticket));
     obj.insert("claim_bound".into(), json!(STRUCTURED_REFUSE_CLAIM_BOUND));
     // Honesty: refuse never claims durable world / evolve success.
     obj.insert("world_commit_written".into(), json!(false));
@@ -80,6 +115,30 @@ pub fn pack_refuse(
         obj.insert(k, v);
     }
     Value::Object(obj)
+}
+
+/// Build a pack_context refuse (\(O(1)\); LIVE-0004 field contract).
+pub fn pack_refuse(
+    code: PackRefuseCode,
+    mode: &str,
+    reason: impl Into<String>,
+    recovery_hint: Value,
+    extras: Map<String, Value>,
+) -> Value {
+    let ticket = match code {
+        PackRefuseCode::RoamFocusAbsent => LIVE_0011_TICKET,
+        _ => STRUCTURED_REFUSE_TICKET,
+    };
+    let mut extras = extras;
+    extras.insert("mode".into(), json!(mode));
+    tool_refuse(
+        "pack_context",
+        code.as_str(),
+        ticket,
+        reason,
+        recovery_hint,
+        extras,
+    )
 }
 
 /// Land budget floor refuse — recovery: re-call land with \(B \ge\) floor.
@@ -141,6 +200,25 @@ pub fn roam_focus_not_file_refuse(path: &str) -> Value {
     )
 }
 
+/// LIVE-0011: roam with no focus/path/paths — recovery: supply a source file focus.
+pub fn roam_focus_absent_refuse() -> Value {
+    pack_refuse(
+        PackRefuseCode::RoamFocusAbsent,
+        "roam",
+        "pack_context roam mode requires `focus`, `path`, or non-empty `paths`",
+        json!({
+            "action": "retry_roam_with_focus",
+            "next_call": {
+                "tool": "pack_context",
+                "mode": "roam",
+                "focus": ["<source_file_path>"],
+                "note": "after land, pass focus=[source FILE] (not a directory); path/paths aliases also work"
+            }
+        }),
+        Map::new(),
+    )
+}
+
 /// Blank / whitespace `world_id` refuse — recovery: supply non-empty id.
 pub fn world_id_blank_refuse(mode: &str) -> Value {
     let reason = "pack_context world_id must be non-empty when provided (got blank / whitespace)"
@@ -162,22 +240,95 @@ pub fn world_id_blank_refuse(mode: &str) -> Value {
     )
 }
 
+/// LIVE-0011: surgery named target miss — recovery: locate via query_ast_node.
+pub fn surgery_target_not_found_refuse(path: &str, target_name: &str) -> Value {
+    let reason = format!("no AST subtree named `{target_name}` in {path}");
+    let mut extras = Map::new();
+    extras.insert("path".into(), json!(path));
+    extras.insert("target_name".into(), json!(target_name));
+    extras.insert("persisted".into(), json!(false));
+    extras.insert("applied".into(), json!(0));
+    extras.insert("write_pending".into(), json!(false));
+    tool_refuse(
+        "execute_ast_surgery",
+        ClientRefuseCode::SurgeryTargetNotFound.as_str(),
+        LIVE_0011_TICKET,
+        reason,
+        json!({
+            "action": "locate_then_retry_surgery",
+            "next_call": {
+                "tool": "query_ast_node",
+                "path": path,
+                "name": "<existing_symbol>",
+                "note": "named miss: call query_ast_node(path,name) to confirm the symbol, or land→roam(file) to discover names; then retry execute_ast_surgery with a real target_name"
+            }
+        }),
+        extras,
+    )
+}
+
+/// LIVE-0011: bpftime binary missing — recovery: supply an existing binary path.
+pub fn probe_binary_not_found_refuse(binary: &str, sources: &[String]) -> Value {
+    let reason = format!("binary not found: {binary}");
+    let mut extras = Map::new();
+    extras.insert("binary".into(), json!(binary));
+    extras.insert("sources".into(), json!(sources));
+    tool_refuse(
+        "attach_bpftime_probes",
+        ClientRefuseCode::ProbeBinaryNotFound.as_str(),
+        LIVE_0011_TICKET,
+        reason,
+        json!({
+            "action": "retry_with_existing_binary",
+            "next_call": {
+                "tool": "attach_bpftime_probes",
+                "binary": "<existing_compiled_binary>",
+                "path": sources.first().map(|s| s.as_str()).unwrap_or("<source_file>"),
+                "note": "refuse shape only (LIVE-0011); compiling/fixture enablement is LIVE-0007 residual — do not claim attach succeeded"
+            }
+        }),
+        extras,
+    )
+}
+
+/// LIVE-0011: USDT on non-JIT language — recovery: use java/javascript path.
+pub fn usdt_language_unsupported_refuse(tool: &str, path: &str, language: &str) -> Value {
+    let reason = format!("{tool} requires a JIT language (java/javascript); got {language}");
+    let mut extras = Map::new();
+    extras.insert("path".into(), json!(path));
+    extras.insert("language".into(), json!(language));
+    tool_refuse(
+        tool,
+        ClientRefuseCode::UsdtLanguageUnsupported.as_str(),
+        LIVE_0011_TICKET,
+        reason,
+        json!({
+            "action": "retry_with_jit_source",
+            "next_call": {
+                "tool": tool,
+                "path": "<java_or_javascript_source>",
+                "note": "USDT markers/probes require java or javascript; rust/c/cpp refuse is structured skip (LIVE-0011). Fixture enablement is LIVE-0008 residual."
+            }
+        }),
+        extras,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn assert_required_fields(v: &Value, code: &str, mode: &str) {
+    fn assert_required_fields(v: &Value, tool: &str, code: &str, ticket: &str) {
         assert_eq!(v["ok"], false, "A3: no silent success");
-        assert_eq!(v["tool"], "pack_context");
-        assert_eq!(v["mode"], mode);
+        assert_eq!(v["tool"], tool);
         assert_eq!(v["refuse_code"], code);
         assert!(v["reason"].as_str().map(|s| !s.is_empty()).unwrap_or(false));
         assert!(v.get("recovery_hint").is_some());
         assert!(
-            v["recovery_hint"].get("next_call").is_some()
-                || v["recovery_hint"].get("action").is_some()
+            v["recovery_hint"].get("next_call").is_some(),
+            "recovery_hint.next_call required"
         );
-        assert_eq!(v["ticket"], STRUCTURED_REFUSE_TICKET);
+        assert_eq!(v["ticket"], ticket);
         assert_eq!(v["claim_bound"], STRUCTURED_REFUSE_CLAIM_BOUND);
         assert_eq!(v["world_commit_written"], false);
         assert_eq!(v["mcp_tools_new"], 0);
@@ -185,10 +336,20 @@ mod tests {
         assert_eq!(v["complexity"]["full_repo_pack"], "refused");
     }
 
+    fn assert_pack_fields(v: &Value, code: &str, mode: &str) {
+        let ticket = if code == "roam_focus_absent" {
+            LIVE_0011_TICKET
+        } else {
+            STRUCTURED_REFUSE_TICKET
+        };
+        assert_required_fields(v, "pack_context", code, ticket);
+        assert_eq!(v["mode"], mode);
+    }
+
     #[test]
     fn land_budget_floor_emits_required_fields() {
         let v = land_budget_floor_refuse(2000, 3600, 2200, 1400);
-        assert_required_fields(&v, "land_budget_floor", "land");
+        assert_pack_fields(&v, "land_budget_floor", "land");
         assert_eq!(v["advertised_land_floor_tokens"], 3600);
         assert_eq!(v["budget_tokens"], 2000);
         assert_eq!(v["recovery_hint"]["next_call"]["budget_tokens"], 3600);
@@ -197,7 +358,7 @@ mod tests {
     #[test]
     fn roam_focus_not_file_emits_required_fields() {
         let v = roam_focus_not_file_refuse("crates/symbotree-daemon/src");
-        assert_required_fields(&v, "roam_focus_not_file", "roam");
+        assert_pack_fields(&v, "roam_focus_not_file", "roam");
         assert_eq!(v["focus_path"], "crates/symbotree-daemon/src");
         assert_eq!(
             v["recovery_hint"]["rejected_path"],
@@ -208,8 +369,77 @@ mod tests {
     #[test]
     fn world_id_blank_emits_required_fields() {
         let v = world_id_blank_refuse("land");
-        assert_required_fields(&v, "world_id_blank", "land");
+        assert_pack_fields(&v, "world_id_blank", "land");
         assert_eq!(v["recovery_hint"]["action"], "retry_with_nonempty_world_id");
+    }
+
+    #[test]
+    fn roam_focus_absent_emits_required_fields() {
+        let v = roam_focus_absent_refuse();
+        assert_pack_fields(&v, "roam_focus_absent", "roam");
+        assert_eq!(v["recovery_hint"]["next_call"]["mode"], "roam");
+        assert_eq!(v["ticket"], LIVE_0011_TICKET);
+    }
+
+    #[test]
+    fn surgery_target_not_found_emits_required_fields() {
+        let v =
+            surgery_target_not_found_refuse("samples/heal-queue/known_bug.rs", "does_not_exist");
+        assert_required_fields(
+            &v,
+            "execute_ast_surgery",
+            "surgery_target_not_found",
+            LIVE_0011_TICKET,
+        );
+        assert_eq!(v["target_name"], "does_not_exist");
+        assert_eq!(v["persisted"], false);
+        assert_eq!(v["applied"], 0);
+        assert_eq!(v["recovery_hint"]["next_call"]["tool"], "query_ast_node");
+    }
+
+    #[test]
+    fn probe_binary_not_found_emits_required_fields() {
+        let sources = vec!["samples/heal-queue/known_bug.rs".to_string()];
+        let v = probe_binary_not_found_refuse("/tmp/nonexistent-bin", &sources);
+        assert_required_fields(
+            &v,
+            "attach_bpftime_probes",
+            "probe_binary_not_found",
+            LIVE_0011_TICKET,
+        );
+        assert_eq!(v["binary"], "/tmp/nonexistent-bin");
+        assert_eq!(
+            v["recovery_hint"]["next_call"]["tool"],
+            "attach_bpftime_probes"
+        );
+    }
+
+    #[test]
+    fn usdt_language_unsupported_emits_required_fields() {
+        let v = usdt_language_unsupported_refuse(
+            "attach_usdt_probes",
+            "samples/heal-queue/known_bug.rs",
+            "rust",
+        );
+        assert_required_fields(
+            &v,
+            "attach_usdt_probes",
+            "usdt_language_unsupported",
+            LIVE_0011_TICKET,
+        );
+        assert_eq!(v["language"], "rust");
+        let v2 = usdt_language_unsupported_refuse(
+            "inject_usdt_markers",
+            ".symbotree/fixtures/raw_sql.c",
+            "cpp",
+        );
+        assert_required_fields(
+            &v2,
+            "inject_usdt_markers",
+            "usdt_language_unsupported",
+            LIVE_0011_TICKET,
+        );
+        assert_eq!(v2["language"], "cpp");
     }
 
     #[test]
@@ -223,5 +453,21 @@ mod tests {
             "roam_focus_not_file"
         );
         assert_eq!(PackRefuseCode::WorldIdBlank.as_str(), "world_id_blank");
+        assert_eq!(
+            PackRefuseCode::RoamFocusAbsent.as_str(),
+            "roam_focus_absent"
+        );
+        assert_eq!(
+            ClientRefuseCode::SurgeryTargetNotFound.as_str(),
+            "surgery_target_not_found"
+        );
+        assert_eq!(
+            ClientRefuseCode::ProbeBinaryNotFound.as_str(),
+            "probe_binary_not_found"
+        );
+        assert_eq!(
+            ClientRefuseCode::UsdtLanguageUnsupported.as_str(),
+            "usdt_language_unsupported"
+        );
     }
 }

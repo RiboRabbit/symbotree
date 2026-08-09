@@ -55,7 +55,8 @@ use crate::platform::{
 use crate::quotient::greedy_cover;
 use crate::quotient::{build_buckets, emit_hub_rows, stats_json, QuotientInstance, QuotientStats};
 use crate::structured_refuse::{
-    land_budget_floor_refuse, roam_focus_not_file_refuse, world_id_blank_refuse,
+    land_budget_floor_refuse, roam_focus_absent_refuse, roam_focus_not_file_refuse,
+    world_id_blank_refuse,
 };
 use crate::world_commit::{
     attach_world_commit, attach_world_sync, attach_world_to_repo, git_tip_sha, honesty_after_write,
@@ -2363,6 +2364,24 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
 /// `mode=roam`: focus-driven horizon patch; never exceeds B (eviction ≻ clamp).
 pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformError> {
     let world_id = world_id_or_refuse!(req);
+    // LIVE-0011: missing focus is a client error — refuse O(1) before land lookup
+    // so agents get `roam_focus_absent` instead of opaque `-32000` (and instead of
+    // the prior-land error when focus was the actual mistake).
+    let mut focus_paths: Vec<String> = req.focus.clone();
+    for p in &req.paths {
+        if !p.is_empty() && !focus_paths.iter().any(|x| x == p) {
+            focus_paths.push(p.clone());
+        }
+    }
+    if let Some(p) = req.path.as_deref() {
+        if !p.is_empty() && !focus_paths.iter().any(|x| x == p) {
+            focus_paths.push(p.to_string());
+        }
+    }
+    if focus_paths.is_empty() {
+        return Ok(roam_focus_absent_refuse());
+    }
+
     let mut tint_scope = begin_tint_scope(&world_id);
     let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
@@ -2376,23 +2395,6 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
             "pack_context roam requires a prior land for world_id `{world_id}`"
         ))
     })?;
-
-    let mut focus_paths: Vec<String> = req.focus.clone();
-    for p in &req.paths {
-        if !p.is_empty() && !focus_paths.iter().any(|x| x == p) {
-            focus_paths.push(p.clone());
-        }
-    }
-    if let Some(p) = req.path.as_deref() {
-        if !p.is_empty() && !focus_paths.iter().any(|x| x == p) {
-            focus_paths.push(p.to_string());
-        }
-    }
-    if focus_paths.is_empty() {
-        return Err(PlatformError::msg(
-            "pack_context roam mode requires `focus`, `path`, or non-empty `paths`",
-        ));
-    }
 
     let mut cache = open_cache(req.cache.as_deref())?;
     let n_focus = focus_paths.len().max(1) as f64;
@@ -4780,6 +4782,44 @@ mod tests {
             err["recovery_hint"]["action"],
             "retry_roam_with_source_file"
         );
+    }
+
+    /// LIVE-0011: roam with no focus/path/paths → structured refuse (not -32000).
+    #[test]
+    fn live_0011_roam_focus_absent_structured_refuse() {
+        let roam_req = PackContextRequest {
+            paths: vec![],
+            path: None,
+            hash: None,
+            node_id: None,
+            content_hash: None,
+            mode: "roam".into(),
+            threshold: Some(90.0),
+            depth: None,
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            session_id: Some(format!("live-0011-roam-absent-{}", std::process::id())),
+            cache: None,
+            world_id: Some(format!("live-0011-roam-absent-{}", std::process::id())),
+            since: None,
+            h_s: None,
+            focus: vec![],
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
+            context: None,
+            quest: None,
+        };
+        let refuse = pack_context_roam(&roam_req).expect("absent focus → Ok(refuse)");
+        assert_eq!(refuse["ok"], false);
+        assert_eq!(refuse["refuse_code"], "roam_focus_absent");
+        assert_eq!(refuse["ticket"], "LIVE-0011");
+        assert_eq!(refuse["mode"], "roam");
+        assert_eq!(refuse["world_commit_written"], false);
+        assert_eq!(refuse["mcp_tools_new"], 0);
+        assert_eq!(refuse["recovery_hint"]["next_call"]["mode"], "roam");
+        assert!(refuse["recovery_hint"]["next_call"].get("focus").is_some());
     }
 
     #[test]

@@ -66,6 +66,11 @@ use symbotree_stream::{
 };
 use thiserror::Error;
 
+use crate::structured_refuse::{
+    probe_binary_not_found_refuse, surgery_target_not_found_refuse,
+    usdt_language_unsupported_refuse,
+};
+
 #[derive(Debug, Error)]
 pub enum PlatformError {
     #[error("{0}")]
@@ -1524,13 +1529,10 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
     let mut intents = if let Some(batch) = provided_intents.as_ref() {
         batch.clone()
     } else {
-        let target =
-            find_named_subtree(&parsed.root, &masked_text, &req.target_name).ok_or_else(|| {
-                PlatformError::msg(format!(
-                    "no AST subtree named `{}` in {path}",
-                    req.target_name
-                ))
-            })?;
+        // LIVE-0011: named target miss → structured refuse (not opaque -32000).
+        let Some(target) = find_named_subtree(&parsed.root, &masked_text, &req.target_name) else {
+            return Ok(surgery_target_not_found_refuse(&path, &req.target_name));
+        };
         vec![SurgeryIntent {
             target_hash: target.hash.clone(),
             operation: SurgeryOp::Replace {
@@ -2242,10 +2244,8 @@ pub fn attach_bpftime_probes(
     }
     let binary = PathBuf::from(&req.binary);
     if !binary.is_file() {
-        return Err(PlatformError::msg(format!(
-            "binary not found: {}",
-            binary.display()
-        )));
+        // LIVE-0011: missing binary → structured refuse (not opaque -32000).
+        return Ok(probe_binary_not_found_refuse(&req.binary, &sources));
     }
 
     let mut cache = open_cache(req.cache.as_deref())?;
@@ -2482,10 +2482,12 @@ fn drain_telemetry_batch(probes: &ProbeManager, max: usize, tool: &str) -> Value
 pub fn inject_usdt_markers(req: InjectUsdtMarkersRequest) -> Result<Value, PlatformError> {
     let language = Language::from_path(&req.path);
     if !is_jit_language(language) {
-        return Err(PlatformError::msg(format!(
-            "inject_usdt_markers requires a JIT language (java/javascript); got {}",
-            language.as_str()
-        )));
+        // LIVE-0011: non-JIT language → structured refuse (not opaque -32000).
+        return Ok(usdt_language_unsupported_refuse(
+            "inject_usdt_markers",
+            &req.path,
+            language.as_str(),
+        ));
     }
     let source = read_source_text(&req.path)?;
     let mut cache = open_cache(req.cache.as_deref())?;
@@ -2518,10 +2520,12 @@ pub fn attach_usdt_probes(
 ) -> Result<Value, PlatformError> {
     let language = Language::from_path(&req.path);
     if !is_jit_language(language) {
-        return Err(PlatformError::msg(format!(
-            "attach_usdt_probes requires a JIT language (java/javascript); got {}",
-            language.as_str()
-        )));
+        // LIVE-0011: non-JIT language → structured refuse (not opaque -32000).
+        return Ok(usdt_language_unsupported_refuse(
+            "attach_usdt_probes",
+            &req.path,
+            language.as_str(),
+        ));
     }
     let source = read_source_text(&req.path)?;
     let mut cache = open_cache(req.cache.as_deref())?;
@@ -5694,5 +5698,199 @@ mod pack_context_tests {
         assert_eq!(reply["status"]["false_promote_to_main"], 0);
         assert_eq!(reply["status"]["mode"], "absent");
         assert_eq!(reply["status"]["ticket"], CLOSED_LOOP_TICKET);
+    }
+
+    /// LIVE-0011: surgery named-target miss → ok=false + refuse_code (not -32000).
+    #[test]
+    fn live_0011_surgery_target_not_found_structured_refuse() {
+        let root = workspace_root();
+        let path = root
+            .join("samples/heal-queue/known_bug.rs")
+            .to_string_lossy()
+            .into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("live-0011-surgery.db");
+        let reply = execute_ast_surgery(ExecuteAstSurgeryRequest {
+            path: path.clone(),
+            intent_json: None,
+            target_name: "does_not_exist".into(),
+            replacement_kind: "parameterized_query".into(),
+            smt_gate: false,
+            compile: false,
+            cache: Some(cache.to_string_lossy().into_owned()),
+            dry_run: true,
+            apply: false,
+            world_id: None,
+            agent_id: None,
+            caller_tenant_world: None,
+            root: None,
+        })
+        .expect("miss must return Ok(refuse)");
+        assert_eq!(reply["ok"], false, "{reply}");
+        assert_eq!(reply["refuse_code"], "surgery_target_not_found");
+        assert_eq!(reply["ticket"], "LIVE-0011");
+        assert_eq!(reply["persisted"], false);
+        assert_eq!(reply["applied"], 0);
+        assert_eq!(reply["world_commit_written"], false);
+        assert_eq!(
+            reply["recovery_hint"]["next_call"]["tool"],
+            "query_ast_node"
+        );
+    }
+
+    /// LIVE-0011: surgery happy-path dry_run non-regress (raw_sql planned≥1).
+    #[test]
+    fn live_0011_surgery_happy_path_dry_run_holds() {
+        let root = workspace_root();
+        let path = root
+            .join("samples/intent/raw_sql.c")
+            .to_string_lossy()
+            .into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("live-0011-raw-sql.db");
+        let reply = execute_ast_surgery(ExecuteAstSurgeryRequest {
+            path,
+            intent_json: None,
+            target_name: "RawSQLExecution".into(),
+            replacement_kind: "parameterized_query".into(),
+            smt_gate: false,
+            compile: false,
+            cache: Some(cache.to_string_lossy().into_owned()),
+            dry_run: true,
+            apply: false,
+            world_id: None,
+            agent_id: None,
+            caller_tenant_world: None,
+            root: None,
+        })
+        .expect("happy path");
+        assert_eq!(reply["ok"], true, "{reply}");
+        assert_eq!(reply["persisted"], false);
+        assert_eq!(reply["applied"], 0);
+        assert!(
+            reply["planned"].as_u64().unwrap_or(0) >= 1,
+            "planned≥1: {reply}"
+        );
+    }
+
+    /// LIVE-0011: missing bpftime binary → structured refuse.
+    #[test]
+    fn live_0011_probe_binary_not_found_structured_refuse() {
+        let probes = ProbeManager::default();
+        let reply = attach_bpftime_probes(
+            &probes,
+            AttachBpftimeProbesRequest {
+                binary: "/tmp/nonexistent-bin-live-0011".into(),
+                sources: vec![],
+                path: Some("samples/heal-queue/known_bug.rs".into()),
+                pid: None,
+                cache: None,
+            },
+        )
+        .expect("missing binary → Ok(refuse)");
+        assert_eq!(reply["ok"], false, "{reply}");
+        assert_eq!(reply["refuse_code"], "probe_binary_not_found");
+        assert_eq!(reply["ticket"], "LIVE-0011");
+        assert_eq!(
+            reply["recovery_hint"]["next_call"]["tool"],
+            "attach_bpftime_probes"
+        );
+    }
+
+    /// LIVE-0011: USDT on rust/cpp → structured refuse (shared code).
+    #[test]
+    fn live_0011_usdt_language_unsupported_structured_refuse() {
+        let attach = attach_usdt_probes(
+            &ProbeManager::default(),
+            AttachUsdtProbesRequest {
+                path: "samples/heal-queue/known_bug.rs".into(),
+                binary: None,
+                pid: None,
+                cache: None,
+                inject: true,
+            },
+        )
+        .expect("rust → Ok(refuse)");
+        assert_eq!(attach["ok"], false, "{attach}");
+        assert_eq!(attach["refuse_code"], "usdt_language_unsupported");
+        assert_eq!(attach["language"], "rust");
+        assert_eq!(attach["ticket"], "LIVE-0011");
+
+        let inject = inject_usdt_markers(InjectUsdtMarkersRequest {
+            path: ".symbotree/fixtures/raw_sql.c".into(),
+            cache: None,
+            write: false,
+        })
+        .expect("cpp → Ok(refuse)");
+        assert_eq!(inject["ok"], false, "{inject}");
+        assert_eq!(inject["refuse_code"], "usdt_language_unsupported");
+        assert_eq!(inject["language"], "cpp");
+        assert_eq!(inject["ticket"], "LIVE-0011");
+    }
+
+    /// LIVE-0011 integration: dispatch_tool returns structuredContent shape
+    /// (ok=false + refuse_code), never PlatformError for the five named paths.
+    #[test]
+    fn live_0011_dispatch_tool_five_named_client_errors_structured() {
+        let probes = ProbeManager::default();
+        let root = workspace_root();
+        let known_bug = root
+            .join("samples/heal-queue/known_bug.rs")
+            .to_string_lossy()
+            .into_owned();
+        let raw_sql_c = root
+            .join(".symbotree/fixtures/raw_sql.c")
+            .to_string_lossy()
+            .into_owned();
+
+        let surgery = dispatch_tool(
+            "execute_ast_surgery",
+            json!({
+                "path": known_bug.clone(),
+                "target_name": "does_not_exist",
+                "dry_run": true
+            }),
+        )
+        .expect("dispatch Ok");
+        assert_eq!(surgery["ok"], false, "surgery={surgery}");
+        assert_eq!(surgery["refuse_code"], "surgery_target_not_found");
+        assert!(surgery["recovery_hint"]["next_call"].is_object());
+
+        let roam = dispatch_tool(
+            "pack_context",
+            json!({
+                "mode": "roam",
+                "world_id": format!("live-0011-dispatch-{}", std::process::id())
+            }),
+        )
+        .expect("dispatch Ok");
+        assert_eq!(roam["ok"], false);
+        assert_eq!(roam["refuse_code"], "roam_focus_absent");
+
+        let probe = dispatch_tool_with_probes(
+            "attach_bpftime_probes",
+            json!({
+                "binary": "/tmp/nonexistent-bin-live-0011-dispatch",
+                "path": known_bug.clone()
+            }),
+            Some(&probes),
+        )
+        .expect("dispatch Ok");
+        assert_eq!(probe["ok"], false);
+        assert_eq!(probe["refuse_code"], "probe_binary_not_found");
+
+        let usdt_attach = dispatch_tool_with_probes(
+            "attach_usdt_probes",
+            json!({ "path": known_bug }),
+            Some(&probes),
+        )
+        .expect("dispatch Ok");
+        assert_eq!(usdt_attach["ok"], false);
+        assert_eq!(usdt_attach["refuse_code"], "usdt_language_unsupported");
+
+        let usdt_inject = dispatch_tool("inject_usdt_markers", json!({ "path": raw_sql_c }))
+            .expect("dispatch Ok");
+        assert_eq!(usdt_inject["ok"], false);
+        assert_eq!(usdt_inject["refuse_code"], "usdt_language_unsupported");
     }
 }

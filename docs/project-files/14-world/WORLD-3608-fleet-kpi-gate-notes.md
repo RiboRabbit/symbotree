@@ -43,7 +43,8 @@ Aggregate \(O(|W|)\) with fixed \(|W|=8\). Unlock resolve \(O(1)\). Never \(\The
 - L5 / `promote_ready` for main merge
 - LIVE-0004 structured refuse — **live_proven_post_redeploy** (PR #233 → tip `55e5c34…`)
 - LIVE-0005 empty-name / miss honesty — **live_proven_post_redeploy** (PR #235 → tip `bc9c106…`)
-- LIVE-0007..0010 residuals
+- LIVE-0011 residual `-32000` structured refuse — **unit_proven** (PR #238; plane tip lag)
+- LIVE-0007..0010 / LIVE-0012 residuals
 
 ## Do not re-litigate
 
