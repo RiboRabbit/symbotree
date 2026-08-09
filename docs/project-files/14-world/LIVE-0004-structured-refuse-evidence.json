@@ -6,7 +6,7 @@
   "claim": "Replace opaque MCP -32000 for three Phase 0\u2013proven pack_context refuses (land budget floor, roam directory focus, blank world_id) with structured ok=false + refuse_code + reason + recovery_hint on the existing pack_context path. No new MCP tool/mode. Agent recovery next-call succeeds under LOAD=0 (unit + live). Unlock absent honesty unchanged. Maturity pin untouched. Live private-plane post-redeploy reconfirm on tip 55e5c34 (PR #233 merge).",
   "measured_at": "2026-08-09T13:42:00Z",
   "pr": "https://github.com/RiboRabbit/symbotree/pull/233",
-  "git_sha_workspace": "55e5c3488702fc07e5145788006de330b8cdaf8c",
+  "git_sha_workspace": "730c827fcc6f7c538ee9da6069a4649ffb9c18e7",
   "git_sha_plane_tip_observed_phase0": "e5227fff63f117e537afa758071cad871f24239c",
   "branch": "cursor/live-0004-postdeploy-evidence-5a8b",
   "tip_contains_e5227ff": true,
@@ -208,7 +208,7 @@
     "daemon_continent_files": 43,
     "structured_refuse_symbol_query_ok": true
   },
-  "pr_postdeploy_docs": null,
+  "pr_postdeploy_docs": "https://github.com/RiboRabbit/symbotree/pull/234",
   "git_sha_plane_tip_observed": "55e5c3488702fc07e5145788006de330b8cdaf8c",
   "world_id_post_redeploy": "live-0004-redeploy",
   "session_id_post_redeploy": "live-0004-redeploy",
