@@ -12,7 +12,10 @@
 //!
 //! Write allowlist (plane-initiated → agent): `.symbotree/**`, `artifacts/**`.
 //! Hard deny: `crates/**`, `agents/**`, `.git/**` unless `admitted_surgery`.
-//! Byte budgets align with the platform response clamp (8000 tokens × ~4 bytes).
+//! Byte budgets on **chunked** `workspace.fs.read` / stage / write align with the
+//! platform response clamp (8000 tokens × ~4 bytes ≈ 32KB). AST tools use
+//! [`PathResolver::read_full`] / [`PathResolver::read_text`] and must never
+//! silently truncate plane-checkout source (COGARCH-3524 / LIVE-0001).
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -415,6 +418,10 @@ impl PathResolver {
         offset: u64,
         max_len: Option<usize>,
     ) -> Result<Vec<u8>, FsError> {
+        // Chunked `workspace.fs.read` RPC path: honor DEFAULT_FS_BYTE_BUDGET.
+        // AST tools must use [`Self::read_full`] / [`Self::read_text`] — never
+        // this budgeted slice — so files >32KB do not silently become ERROR ASTs
+        // (COGARCH-3524 / LIVE-0001).
         let key = self.resolve_key(path)?;
         read_allowed(&key)?;
         let budget = max_len.unwrap_or_else(max_fs_bytes).min(max_fs_bytes());
@@ -467,8 +474,60 @@ impl PathResolver {
         Ok(bytes[start..end].to_vec())
     }
 
+    /// Full-file read for AST / surgery / pack_context (COGARCH-3524 LIVE-0001).
+    ///
+    /// Unlike [`Self::read`], this never applies `DEFAULT_FS_BYTE_BUDGET` to
+    /// plane-checkout or OS-direct bytes. Session-staged content is returned in
+    /// full (stage admission already enforces the RPC budget).
+    ///
+    /// Complexity: \(O(B)\) in file bytes \(B\). The chunked RPC path stays
+    /// \(O(\min(B, \mathrm{budget}))\).
+    pub fn read_full(&self, path: &str) -> Result<Vec<u8>, FsError> {
+        let key = self.resolve_key(path)?;
+        read_allowed(&key)?;
+        if let Some(sid) = &self.session_id {
+            let staged = with_session(sid, |store| match store.files.get(&key) {
+                Some(file) if file.is_dir => {
+                    Err(FsError::new(-32049, format!("is a directory: {key}")))
+                }
+                Some(file) => Ok(Some(file.bytes.clone())),
+                None => Ok(None),
+            })?;
+            if let Some(bytes) = staged {
+                note_bytes_source(BytesSource::SessionStaged);
+                return Ok(bytes);
+            }
+            if plane_fallback_enabled() {
+                let os = self.os_path(&key);
+                if os.is_file() {
+                    let bytes = std::fs::read(&os)
+                        .map_err(|e| FsError::new(-32047, format!("reading {key}: {e}")))?;
+                    note_bytes_source(BytesSource::PlaneCheckout);
+                    return Ok(bytes);
+                }
+                if os.is_dir() {
+                    return Err(FsError::new(-32049, format!("is a directory: {key}")));
+                }
+            }
+            return Err(FsError::new(
+                -32048,
+                format!(
+                    "session cache miss: path={key} \
+                     allowlist=[.symbotree/**,artifacts/**] \
+                     hint=\"stage with workspace.fs.read then apply; samples/** always denied on session plane\""
+                ),
+            ));
+        }
+        let bytes = std::fs::read(self.os_path(&key))
+            .map_err(|e| FsError::new(-32047, format!("reading {key}: {e}")))?;
+        note_bytes_source(BytesSource::OsDirect);
+        Ok(bytes)
+    }
+
+    /// UTF-8 full-file read used by MCP AST tools (`query_ast_node`,
+    /// `pack_context`, surgery, SAST). Must not silently truncate.
     pub fn read_text(&self, path: &str) -> Result<String, FsError> {
-        let bytes = self.read(path, 0, None)?;
+        let bytes = self.read_full(path)?;
         String::from_utf8(bytes)
             .map_err(|e| FsError::new(-32050, format!("utf-8 decode for {path}: {e}")))
     }
@@ -876,9 +935,12 @@ pub fn handle_workspace_fs_rpc(method: &str, params: Value) -> Result<Value, Val
                 .get("max_bytes")
                 .and_then(|v| v.as_u64())
                 .map(|v| v as usize);
+            let st = resolver.stat(path).map_err(|e| e.to_rpc_error())?;
             let bytes = resolver
                 .read(path, offset, max_len)
                 .map_err(|e| e.to_rpc_error())?;
+            let file_size = st.size;
+            let truncated = offset.saturating_add(bytes.len() as u64) < file_size;
             Ok(json!({
                 "ok": true,
                 "method": "workspace.fs.read",
@@ -886,6 +948,9 @@ pub fn handle_workspace_fs_rpc(method: &str, params: Value) -> Result<Value, Val
                 "offset": offset,
                 "content_b64": encode_b64(&bytes),
                 "size": bytes.len(),
+                "file_size": file_size,
+                "truncated": truncated,
+                "budget_bytes": max_fs_bytes(),
                 "fs_identity": "session",
             }))
         }
@@ -1138,6 +1203,36 @@ mod tests {
             .expect("plane fallback read");
         assert!(!got.is_empty());
         assert_eq!(take_last_bytes_source(), Some(BytesSource::PlaneCheckout));
+        env::remove_var("SYMBOTREE_AGENT_WORKSPACE");
+        env::remove_var(ENV_WORKSPACE_SESSION);
+    }
+
+    /// COGARCH-3524 / LIVE-0001: AST `read_text` must return the full plane
+    /// checkout file, not the 32KB `workspace.fs.read` RPC budget slice.
+    #[test]
+    fn plane_checkout_read_text_does_not_truncate_past_fs_byte_budget() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let root = root.canonicalize().expect("workspace root");
+        env::set_var(ENV_WORKSPACE_SESSION, "test-3524-full-read");
+        env::set_var("SYMBOTREE_AGENT_WORKSPACE", &root);
+        env::remove_var(ENV_SESSION_PLANE_FALLBACK);
+        clear_sessions_for_test();
+        let r = PathResolver::from_env();
+        let rel = "crates/symbotree-daemon/src/platform.rs";
+        let os_bytes = std::fs::read(root.join(rel)).expect("os read platform.rs");
+        assert!(
+            os_bytes.len() > DEFAULT_FS_BYTE_BUDGET,
+            "fixture must exceed RPC budget ({} <= {})",
+            os_bytes.len(),
+            DEFAULT_FS_BYTE_BUDGET
+        );
+        let full = r.read_text(rel).expect("full AST read");
+        assert_eq!(full.as_bytes(), os_bytes.as_slice());
+        assert_eq!(take_last_bytes_source(), Some(BytesSource::PlaneCheckout));
+        // Chunked RPC path still budgets.
+        let chunk = r.read(rel, 0, None).expect("budgeted read");
+        assert_eq!(chunk.len(), DEFAULT_FS_BYTE_BUDGET);
         env::remove_var("SYMBOTREE_AGENT_WORKSPACE");
         env::remove_var(ENV_WORKSPACE_SESSION);
     }
