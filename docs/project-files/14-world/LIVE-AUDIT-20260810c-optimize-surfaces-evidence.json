@@ -472,25 +472,26 @@
   },
   "local_ci": {
     "gate": "LOAD=0 / SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 CircleCI-equivalent",
-    "status": "pending",
-    "fmt_check": null,
-    "clippy_workspace_all_targets_LOAD0_D_warnings": null,
-    "test_workspace_LOAD0_SIGMA_LOAD0": null,
-    "bootstrap_idempotent": null,
-    "sast_diff_changed_rs": null,
-    "sast_finding_count": null,
+    "status": "green",
+    "fmt_check": true,
+    "clippy_workspace_all_targets_LOAD0_D_warnings": true,
+    "test_workspace_LOAD0_SIGMA_LOAD0": true,
+    "bootstrap_idempotent": true,
+    "sast_diff_changed_rs": true,
+    "sast_finding_count": 0,
     "sast_files": [],
-    "py_ruff": null,
-    "py_unit": null,
-    "py_unit_passed": null,
-    "py_unit_deselected_integration": null,
+    "sast_note": "docs-only PR; no *.rs delta vs origin/main ⇒ 0 findings by construction",
+    "py_ruff": true,
+    "py_unit": true,
+    "py_unit_passed": 580,
+    "py_unit_deselected_integration": 18,
     "CircleCI_remote_green": false,
     "note": "CircleCI remote may be red with free-plan-no-credits-available; local suite is the code-quality gate"
   },
   "pr": {
-    "number": null,
+    "number": 262,
     "branch": "cursor/live-audit-20260810c-optimize-surfaces-7f39",
     "base": "main",
-    "url": null
+    "url": "https://github.com/RiboRabbit/symbotree/pull/262"
   }
 }

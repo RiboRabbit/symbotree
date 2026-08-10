@@ -95,9 +95,9 @@ No ≤surgical honesty residual after HEAL-refuse-clamp. Do not force an epic.
 
 ## Local CI (LOAD=0)
 
-Full CircleCI-equivalent under `LOAD=0` / `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0` (stamped in evidence JSON after suite):
+Full CircleCI-equivalent under `LOAD=0` / `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`:
 
-- `cargo fmt --all -- --check` · `clippy --workspace --all-targets -D warnings` · `test --workspace` · bootstrap ×2 · differential SAST · ruff · pytest unit (~580 passed / 18 deselected)
+- `cargo fmt --all -- --check` · `clippy --workspace --all-targets -D warnings` · `test --workspace` · bootstrap ×2 · differential SAST on touched sources (docs-only ⇒ 0 `.rs` / 0 findings) · ruff · pytest unit (**580 passed**, 18 integration deselected) — **green**
 - CircleCI remote not claimed green (credits may be absent).
 
 ## Explicit non-claims
