@@ -2,25 +2,26 @@
   "ticket": "LIVE-AUDIT-20260810",
   "epic": "WORLD-3600",
   "phase": "audit_plus_ship_1",
-  "status": "shipped_unit_proven",
+  "status": "live_proven_post_redeploy",
   "shipped_card": "HEAL-sast-first-parse-delta",
-  "claim": "Fresh live private-plane audit on tip lineage e029f50/6ad3c8f re-ranks residuals after OPT closeout. OPT-pagerank-dense passes reduction≥0.75 with context_loss=0 (document, do not ship). Ranked #1 HEAL-sast-first-parse-delta ships O(1) cold_cache/content_change honesty on run_sast_scan without new MCP tool/mode. Stale OPT residual pointers in LIVE-0009/0014 stamped residual=false. Maturity pin bit-identity held. mcp_tools_new=0.",
+  "claim": "Fresh live private-plane audit on tip lineage e029f50/6ad3c8f re-ranks residuals after OPT closeout. OPT-pagerank-dense passes reduction≥0.75 with context_loss=0 (document, do not ship). Ranked #1 HEAL-sast-first-parse-delta ships O(1) cold_cache/content_change honesty on run_sast_scan without new MCP tool/mode. Live proven post MCP redeploy of PR #258 tip 25150dd. Stale OPT residual pointers in LIVE-0009/0014 stamped residual=false. Maturity pin bit-identity held. mcp_tools_new=0.",
   "claim_bound": "cold_cache_full_tree_added_not_content_delta",
-  "measured_at": "2026-08-10T10:15:00Z",
-  "branch": "cursor/live-audit-20260810-optimize-surfaces-6012",
-  "git_sha_workspace": "e029f507870ce9fe4a44840e2d66d7dee347b79a",
-  "git_sha_plane_tip_observed": "6ad3c8fc09e6a46896518bd6569632afc10d14fc",
+  "measured_at": "2026-08-10T10:31:00Z",
+  "branch": "cursor/heal-sast-postdeploy-evidence-6012",
+  "ship_pr": 258,
+  "git_sha_workspace": "25150dde9f01712364d36f896ec07acc04d70546",
+  "git_sha_plane_tip_observed": "25150dde9f01712364d36f896ec07acc04d70546",
   "tip_lag": {
-    "plane_behind_workspace": true,
-    "lag_kind": "docs_only_postdeploy_stamp",
-    "plane_tip": "6ad3c8f (PR #256 OPT-ringbuf code)",
-    "workspace_tip": "e029f50 (PR #257 OPT-ringbuf live stamp docs)",
+    "plane_behind_workspace": false,
+    "lag_kind": "none",
+    "plane_tip": "25150dd (PR #258 HEAL-sast + LIVE-AUDIT-20260810)",
+    "workspace_tip": "25150dd",
     "LIVE-0014_field": {
       "present": false,
       "lag_kind": "none",
-      "note": "On plane checkout, tip_lag vs plane origin/main matched 6ad3c8f; workspace origin/main is ahead by docs-only PR #257"
+      "note": "Plane tip == origin/main == 25150dd after MCP redeploy"
     },
-    "call": "Code honesty for HEAL-sast requires redeploy after this PR; pre-redeploy live repros use plane tip 6ad3c8f."
+    "call": "HEAL-sast honesty live on plane tip 25150dd."
   },
   "assumptions": {
     "pins": "LOAD=0 / SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 for local CI; plasticity disabled on plane; Cal on H'=57319b31…; unlock absent",
@@ -156,22 +157,27 @@
     "id": "HEAL-sast-first-parse-delta",
     "rank": 1,
     "ship_now": true,
-    "status": "unit_proven",
-    "live_pre_redeploy_gap": {
-      "cold_cache": "/tmp/live-audit-20260810-sast-cold2.sqlite",
-      "path": "crates/symbotree-daemon/src/allowlist.rs",
-      "first_touch": {
+    "status": "live_proven_post_redeploy",
+    "ship_pr": 258,
+    "plane_tip": "25150dde9f01712364d36f896ec07acc04d70546",
+    "live_post_redeploy": {
+      "cold": {
         "was_cached": false,
         "changed": true,
+        "cold_cache": true,
+        "content_change": false,
         "changed_node_count": 8256,
-        "content_change_field_absent": true,
-        "note": "Agents see full-tree Δ without cold vs content disambiguation"
+        "cold_cache_files": 1,
+        "content_change_files": 0
       },
-      "warm_after_refresh": {
+      "warm": {
         "was_cached": true,
         "changed": false,
+        "cold_cache": false,
+        "content_change": false,
         "changed_node_count": 0
-      }
+      },
+      "falsifier_fired": false
     },
     "implementation": {
       "cache_helpers": ["CacheDiff::is_content_change", "CacheDiff::is_cold_cache"],
@@ -188,9 +194,11 @@
       "name": "false_full_tree_delta_implication_rate_on_cold_cache",
       "baseline_live": "1/1 cold paths imply content Δ via changed=true without content_change=false",
       "target": "cold → content_change=false ∧ cold_cache=true; warm identical → changed=false ∧ content_change=false; real edit → content_change=true",
+      "observed_live_post_redeploy": 0.0,
       "method": "unit heal_sast_first_parse_delta_cold_vs_warm_honesty + live post-redeploy"
     },
-    "falsifier": "After ship+redeploy, cold run_sast_scan still lacks content_change=false / cold_cache=true while changed=true"
+    "falsifier": "After ship+redeploy, cold run_sast_scan still lacks content_change=false / cold_cache=true while changed=true",
+    "falsifier_fired": false
   },
   "ranked_candidates": [
     {

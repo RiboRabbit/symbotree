@@ -1,8 +1,7 @@
 # LIVE-AUDIT-20260810 — Optimize surfaces re-rank + HEAL-sast-first-parse-delta
 
-**Status:** `shipped_unit_proven` (HEAL-sast-first-parse-delta); live MCP fields need plane redeploy  
-**Workspace tip:** `e029f50…` (PR #257 OPT-ringbuf docs stamp on `origin/main`)  
-**Plane WorldCommit tip observed:** `6ad3c8f…` (PR #256 OPT-ringbuf code) — **docs-only lag** vs workspace  
+**Status:** `live_proven_post_redeploy` (HEAL-sast-first-parse-delta; PR #258 → tip `25150dd`)  
+**Workspace / plane tip:** `25150dd…` (PR #258 merged; tip_lag none)  
 **Evidence:** `docs/project-files/14-world/LIVE-AUDIT-20260810-optimize-surfaces-evidence.json`  
 **Non-goals held:** `mcp_tools_new=0`; no multi-host / COGARCH-3523 unlock / L5 / `promote_ready`; no edge widen; maturity pin bit-identity held.
 
@@ -87,14 +86,14 @@ Land (platform-clamped with OPT recovery_hint) → roam file → travel/probe �
 
 ## Ranked #1 shipped — HEAL-sast-first-parse-delta
 
-**claim_bound:** `cold_cache_full_tree_added_not_content_delta`
+**claim_bound:** `cold_cache_full_tree_added_not_content_delta`  
+**status:** `live_proven_post_redeploy` (PR #258 → tip `25150dd`)
 
 - `CacheDiff::is_content_change` / `is_cold_cache`
 - MCP `run_sast_scan` row + aggregate honesty (`content_change`, `cold_cache`, `content_change_files`, `cold_cache_files`, ticket, claim_bound, `mcp_tools_new=0`)
 - `SastScanReport` fields mirrored
 - Unit: cold / warm / real Δ
-
-**Pre-redeploy live gap (plane tip `6ad3c8f`):** cold allowlist → `was_cached=false`, `changed=true`, `changed_node_count=8256` with **no** `content_change` field. Warm after refresh → `changed=false`. Post-redeploy must stamp the new fields.
+- **Live post-redeploy:** cold → `cold_cache=true` `content_change=false` `changed=true`; warm → `changed=false` `content_change=false`
 
 ## Local CI (LOAD=0)
 
