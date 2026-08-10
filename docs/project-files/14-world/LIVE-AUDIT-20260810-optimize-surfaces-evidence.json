@@ -408,6 +408,14 @@
   },
   "local_ci": {
     "gate": "LOAD=0 / SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 CircleCI-equivalent",
-    "note": "Filled after suite run"
+    "fmt": true,
+    "clippy_workspace_all_targets_D_warnings": true,
+    "cargo_test_workspace": true,
+    "bootstrap_idempotent_x2": true,
+    "differential_sast_touched_sources_0_findings": true,
+    "ruff": true,
+    "pytest_unit": {"passed": 580, "deselected_integration": 18},
+    "CircleCI_remote_green": false,
+    "note": "CircleCI remote may be red with free-plan-no-credits-available; local suite is the code-quality gate"
   }
 }

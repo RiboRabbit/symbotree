@@ -41,6 +41,15 @@
   },
   "mcp_tools_new": 0,
   "new_pack_context_modes": 0,
+  "local_ci": {
+    "fmt": true,
+    "clippy_LOAD0_D_warnings": true,
+    "test_workspace_LOAD0": true,
+    "bootstrap_x2": true,
+    "differential_sast": true,
+    "ruff": true,
+    "pytest_unit_passed": 580
+  },
   "falsifier": "After redeploy, cold run_sast_scan still lacks content_change=false / cold_cache=true while changed=true",
   "non_claims": [
     "live_proven_post_redeploy before plane shows new fields",

@@ -96,6 +96,13 @@ Land (platform-clamped with OPT recovery_hint) → roam file → travel/probe �
 
 **Pre-redeploy live gap (plane tip `6ad3c8f`):** cold allowlist → `was_cached=false`, `changed=true`, `changed_node_count=8256` with **no** `content_change` field. Warm after refresh → `changed=false`. Post-redeploy must stamp the new fields.
 
+## Local CI (LOAD=0)
+
+Full CircleCI-equivalent under `LOAD=0` / `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`:
+
+- `cargo fmt --all -- --check` · `clippy --workspace --all-targets -D warnings` · `test --workspace` · bootstrap ×2 · differential SAST on touched sources (0 findings) · ruff · pytest unit (**580 passed**, 18 integration deselected) — **green**
+- CircleCI remote not claimed green (credits may be absent).
+
 ## Explicit non-claims
 
 No multi-host / unlock invent; no L5 / `promote_ready`; no edge widen / `SYMBOTREE_ALLOW_TOOLS=all`; no maturity silent mutate; no new MCP tool/mode; OPT-pagerank-dense not re-implemented; CircleCI remote not claimed green (credits may be absent) — local LOAD=0 is the gate.
