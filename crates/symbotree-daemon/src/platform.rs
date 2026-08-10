@@ -1115,7 +1115,7 @@ fn truncate_to_token_budget(text: &str, max_tokens: usize) -> String {
 /// pass through unchanged.
 ///
 /// Claim bound: `clamp_truncation_not_full_intent_prefer_R3_edit_or_higher_threshold`.
-/// Preferred PackAvoid path for mega files (e.g. `platform.rs`): 
+/// Preferred PackAvoid path for mega files (e.g. `platform.rs`):
 /// `query_ast_node(name)` → `pack_context(mode=edit,hash,node_id)` or
 /// comprehend with `threshold >= 95`. Stamp is \(O(1)\) field construction —
 /// never \(\Theta(N)\) full-repo pack. No new MCP tool / pack_context mode.
@@ -6046,8 +6046,7 @@ mod pack_context_tests {
         assert_eq!(clamped["original_tokens"], original_tokens);
         // OPT-platform-pack-clamp: clamp envelope must stamp actionable honesty.
         assert_eq!(
-            clamped["recovery_hint"]["action"],
-            "narrow_pack_or_r3_edit",
+            clamped["recovery_hint"]["action"], "narrow_pack_or_r3_edit",
             "clamped recovery_hint missing: {clamped}"
         );
         assert_eq!(
@@ -6096,10 +6095,7 @@ mod pack_context_tests {
         let clamped = apply_response_budget_clamp(large, Some(40));
         assert_eq!(clamped["clamped"], true);
         assert_eq!(clamped["tool"], "pack_context");
-        assert_eq!(
-            clamped["recovery_hint"]["action"],
-            "narrow_pack_or_r3_edit"
-        );
+        assert_eq!(clamped["recovery_hint"]["action"], "narrow_pack_or_r3_edit");
         assert_eq!(
             clamped["recovery_hint"]["next_call"]["then"]["threshold"],
             95

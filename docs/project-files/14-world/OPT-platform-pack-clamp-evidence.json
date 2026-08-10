@@ -2,16 +2,16 @@
   "ticket": "OPT-platform-pack-clamp",
   "title": "platform.rs pack_context clamp avoidance / recovery_hint honesty",
   "status": "unit_proven",
-  "claim": "Under default response budget B=8000, PackAvoid paths (R3 name→edit or comprehend threshold≥95) keep pack_context(platform.rs) clamped=false across k≥3 live packs. When any reply exceeds B, apply_response_budget_clamp stamps recovery_hint + claim_bound so agents cannot treat truncation as full structural intent. No new MCP tool/mode; stamp is O(1).",
+  "claim": "Under default response budget B=8000, PackAvoid paths (R3 name\u2192edit or comprehend threshold\u226595) keep pack_context(platform.rs) clamped=false across k\u22653 live packs. When any reply exceeds B, apply_response_budget_clamp stamps recovery_hint + claim_bound so agents cannot treat truncation as full structural intent. No new MCP tool/mode; stamp is O(1).",
   "claim_bound": "clamp_truncation_not_full_intent_prefer_R3_edit_or_higher_threshold",
-  "mathematical_claim": "exists PackAvoid s.t. pack(platform.rs) via R3 edit / thr≥τ ⇒ clamped=false ∧ T_edit=O(1) vs named node ∧ no new tool/mode; and clamped=true ⇒ recovery_hint.action=narrow_pack_or_r3_edit",
-  "proof_sketch": "Live measure (tip 97b54b1): platform.rs raw_tokens≈56375; thr=95 stream_tokens=380; thr=80/default stream_tokens=1650; both << B=8000 so outer clamp does not fire (k=3 thr=95 packs identical). Named-decl locate apply_response_budget_clamp / pack_context → edit(hash,node_id) succeeds (hash_match_count=1). Forced budget_tokens=20 on pre-ship plane returned clamped=true with empty preview and no recovery_hint — honesty gap. Surgical fix: when original_tokens > effective_budget, construct fixed-size recovery_hint + claim_bound + ticket + mcp_tools_new=0 inside the clamp envelope (included in overhead before preview truncation). Complexity: tokenize once O(|reply|), stamp O(1) fields; never Θ(N) full-repo pack. Unit tests assert recovery_hint on forced clamp and passthrough when within budget.",
+  "mathematical_claim": "exists PackAvoid s.t. pack(platform.rs) via R3 edit / thr\u2265\u03c4 \u21d2 clamped=false \u2227 T_edit=O(1) vs named node \u2227 no new tool/mode; and clamped=true \u21d2 recovery_hint.action=narrow_pack_or_r3_edit",
+  "proof_sketch": "Live measure (tip 97b54b1): platform.rs raw_tokens\u224856375; thr=95 stream_tokens=380; thr=80/default stream_tokens=1650; both << B=8000 so outer clamp does not fire (k=3 thr=95 packs identical). Named-decl locate apply_response_budget_clamp / pack_context \u2192 edit(hash,node_id) succeeds (hash_match_count=1). Forced budget_tokens=20 on pre-ship plane returned clamped=true with empty preview and no recovery_hint \u2014 honesty gap. Surgical fix: when original_tokens > effective_budget, construct fixed-size recovery_hint + claim_bound + ticket + mcp_tools_new=0 inside the clamp envelope (included in overhead before preview truncation). Complexity: tokenize once O(|reply|), stamp O(1) fields; never \u0398(N) full-repo pack. Unit tests assert recovery_hint on forced clamp and passthrough when within budget.",
   "assumptions": {
     "budget_default": "DEFAULT_RESPONSE_BUDGET_TOKENS = 8000 approx_cl100k",
     "preferred_tau": "threshold >= 95 for whole-file comprehend of platform.rs; R3 edit preferred for named work",
     "pins": "LOAD=0 for CI; PLASTICITY disabled; no PROMOTE_AUTHORIZE; no SYNC_PEER/SYNC_RPC; FS_IDENTITY=session/workspace_session; HUMAN_UNLOCK_3523 absent; no MATURITY_RETRAIN; no DURABLE_WRITE promote; no PLASTIC_CRDT",
     "unlock": "human_unlock_3523_multi_host_soak ABSENT => multi_host_claimed=0 AND e4_fs_stitch=absent_single_host_poc AND fleet_posture=single_host_proven",
-    "scope": "≤surgical clamp honesty + agent-path docs; no multi-host invent; no new MCP tool/mode; no L5; no maturity silent mutate",
+    "scope": "\u2264surgical clamp honesty + agent-path docs; no multi-host invent; no new MCP tool/mode; no L5; no maturity silent mutate",
     "live_plane": "Phase 0 preferred-path matrix measured on live private-plane tip 97b54b1; recovery_hint field requires redeploy of this PR for live_proven_post_redeploy"
   },
   "phase0": {
@@ -38,7 +38,12 @@
       "LIVE-0009_ci_discovery": {
         "pass": true,
         "ci_discovery_ok": true,
-        "ci_gates": ["fmt", "clippy", "test", "sast"],
+        "ci_gates": [
+          "fmt",
+          "clippy",
+          "test",
+          "sast"
+        ],
         "promote_ready": false
       },
       "LIVE-0013_probe_sources_absent": {
@@ -46,8 +51,15 @@
         "refuse_code": "probe_sources_absent",
         "ok": false
       },
-      "LIVE-0014_tip_lag": { "pass": true, "present": false, "lag_kind": "none" },
-      "LIVE-0005_query_name_blank": { "pass": true, "refuse_code": "query_name_blank" },
+      "LIVE-0014_tip_lag": {
+        "pass": true,
+        "present": false,
+        "lag_kind": "none"
+      },
+      "LIVE-0005_query_name_blank": {
+        "pass": true,
+        "refuse_code": "query_name_blank"
+      },
       "LIVE-0012_path_only_named_decl": {
         "pass": true,
         "selector_absent": true,
@@ -120,7 +132,7 @@
           "clamped_observed": true,
           "original_tokens": 2935,
           "pre_ship_recovery_hint": false,
-          "note": "Forced clamp on pre-ship plane: empty preview, no recovery_hint — drove surgical honesty stamp"
+          "note": "Forced clamp on pre-ship plane: empty preview, no recovery_hint \u2014 drove surgical honesty stamp"
         }
       ],
       "k_preferred_unclamped": 3,
@@ -175,7 +187,7 @@
       "clamp_stamp": "O(1) field construction after O(|reply|) tokenize",
       "full_repo_pack": "refused"
     },
-    "given_up": "Agents must use name→edit (or thr≥95) instead of naive whole-file low-threshold comprehend when budgets are tight",
+    "given_up": "Agents must use name\u2192edit (or thr\u226595) instead of naive whole-file low-threshold comprehend when budgets are tight",
     "gained": "clamped=true cannot silently drop structural intent without PackAvoid next_call"
   },
   "what_changed": [
@@ -197,7 +209,7 @@
       "dropped": 0,
       "claim_bound": "attach_under_concurrent_drain_ok_no_drop_p95_not_instrumented_surgical",
       "residual": true,
-      "note": "Attach succeeded; drain ok with 0 events / 0 dropped. p95 latency not instrumented — leave ranked card; not ≤surgical."
+      "note": "Attach succeeded; drain ok with 0 events / 0 dropped. p95 latency not instrumented \u2014 leave ranked card; not \u2264surgical."
     }
   },
   "acceptance": {
@@ -222,9 +234,9 @@
     "clamped=true without recovery_hint after this ship"
   ],
   "stress_test": {
-    "when_raw_read_beats_pack": "R1b carve-out: single small file under ~2300 approx_cl100k (~8KB) one-shot answer — raw Read of a named span can beat pack+schema for that isolated question. For platform.rs (~56k raw tokens) pack/edit always wins vs whole-file raw.",
-    "scale_limit": "If DEFAULT_RESPONSE_BUDGET_TOKENS drops below ~2000, even thr=80 platform.rs comprehend (~1650 stream + JSON envelope) may clamp under default B; PackAvoid (edit / thr≥95) remains the correct path.",
-    "simpler_outperforms": "Hard-coding agents to never comprehend platform.rs (always name→edit) without clamp recovery_hint is simpler policy; recovery_hint earns keep when budgets are tightened or agents ignore docs."
+    "when_raw_read_beats_pack": "R1b carve-out: single small file under ~2300 approx_cl100k (~8KB) one-shot answer \u2014 raw Read of a named span can beat pack+schema for that isolated question. For platform.rs (~56k raw tokens) pack/edit always wins vs whole-file raw.",
+    "scale_limit": "If DEFAULT_RESPONSE_BUDGET_TOKENS drops below ~2000, even thr=80 platform.rs comprehend (~1650 stream + JSON envelope) may clamp under default B; PackAvoid (edit / thr\u226595) remains the correct path.",
+    "simpler_outperforms": "Hard-coding agents to never comprehend platform.rs (always name\u2192edit) without clamp recovery_hint is simpler policy; recovery_hint earns keep when budgets are tightened or agents ignore docs."
   },
   "non_claims": [
     "multi-host / unlock 3523",
@@ -252,9 +264,14 @@
   ],
   "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
   "local_ci": {
-    "fmt": null,
-    "clippy_LOAD0_D_warnings": null,
-    "test_workspace_LOAD0": null,
+    "fmt": true,
+    "clippy_LOAD0_D_warnings": true,
+    "test_workspace_LOAD0": true,
     "unit_clamp_tests": true
+  },
+  "pr": {
+    "number": 255,
+    "branch": "cursor/opt-platform-pack-clamp-a28d",
+    "base": "main"
   }
 }
