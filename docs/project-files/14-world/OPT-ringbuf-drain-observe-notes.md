@@ -2,10 +2,12 @@
 
 ## Status
 
-**unit_proven** (process-local drain-path p95 + drop-counter honesty). Live empty drain
-reconfirmed on private-plane tip `5b0833c` (drained=0 / pending=0 / dropped=0). Live
-reply will carry the new p95 honesty fields after private-plane redeploy of this PR
-→ then `live_proven_post_redeploy`.
+**live_proven_post_redeploy** (process-local drain-path p95 + drop-counter honesty).
+After private-plane redeploy of PR #256 (origin/main tip `6ad3c8f`), live empty
+`drain_probe_telemetry` stamps `drain_latency_ns` / `drain_latency_p95_ns` /
+`drain_observe_samples` / `claim_bound` / `ticket` / `mcp_tools_new=0` (drained=0 /
+pending=0 / dropped=0 — valid observation). Rolling window advanced 1→2 on a
+second call.
 
 ## Claim bound
 
@@ -109,3 +111,14 @@ Full CircleCI-equivalent under `LOAD=0` / `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`:
 - `cargo fmt --all -- --check` · `clippy --workspace --all-targets -D warnings` · `test --workspace` · bootstrap ×2 · differential SAST (0 findings) · ruff · pytest unit (**580 passed**, 18 integration deselected) — **green**
 - Maturity pin bit-identity held: sha256 `5e29a6ec…` / content_hash `57319b31…`
 - CircleCI remote may be red with `free-plan-no-credits-available` — not a code failure.
+
+## Live redeploy measure (tip `6ad3c8f`)
+
+Empty `drain_probe_telemetry` ×2:
+
+| i | drain_latency_ns | p95 | samples | dropped | mcp_tools_new |
+|---|------------------|-----|---------|---------|---------------|
+| 1 | 661 | 661 | 1 | 0 | 0 |
+| 2 | 962 | 962 | 2 | 0 | 0 |
+
+`claim_bound=drain_path_p95_process_local_instrumented_mpsc_wait_free_emit_drop_counter_backpressure`
