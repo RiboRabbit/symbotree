@@ -1,12 +1,23 @@
 {
   "ticket": "HEAL-refuse-clamp-passthrough",
   "parent": "LIVE-AUDIT-20260810b",
-  "status": "shipped_local_awaiting_redeploy",
+  "status": "live_proven_post_redeploy",
   "claim_bound": "structured_refuse_ok_false_not_packavoid_clamped",
-  "claim": "Structured ok=false+refuse_code MCP replies pass apply_response_budget_clamp unchanged so LIVE-0004 land_budget_floor survives tiny budget_tokens (B=20) instead of being PackAvoid-rewritten to OPT-platform-pack-clamp with wrong recovery_hint. O(1) field check; success PackAvoid non-regress. mcp_tools_new=0.",
-  "measured_at": "2026-08-10T10:43:42Z",
-  "branch": "cursor/live-audit-20260810b-optimize-surfaces-68d6",
+  "claim": "Structured ok=false+refuse_code MCP replies pass apply_response_budget_clamp unchanged so LIVE-0004 land_budget_floor survives tiny budget_tokens (B=20) instead of being PackAvoid-rewritten to OPT-platform-pack-clamp with wrong recovery_hint. O(1) field check; success PackAvoid non-regress. Live proven post MCP redeploy of PR #260 tip 6d1f928. mcp_tools_new=0.",
+  "measured_at": "2026-08-10T11:45:07Z",
+  "ship_pr": 260,
   "ship_branch": "cursor/live-audit-20260810b-optimize-surfaces-68d6",
+  "postdeploy_branch": "cursor/heal-refuse-clamp-postdeploy-evidence-68d6",
+  "git_sha_plane_tip_observed": "6d1f92859e2ba61258bf6b611d5cce9aeaeb72da",
+  "git_sha_origin_main": "6d1f92859e2ba61258bf6b611d5cce9aeaeb72da",
+  "tip_lag": {
+    "plane_behind_workspace": false,
+    "lag_kind": "none",
+    "LIVE-0014_field": {
+      "present": false,
+      "lag_kind": "none"
+    }
+  },
   "implementation": {
     "files": [
       "crates/symbotree-daemon/src/platform.rs",
@@ -26,7 +37,8 @@
     "name": "land_floor_refuse_survival_rate_under_tiny_B",
     "baseline_live": 0.0,
     "target": 1.0,
-    "unit_observed": 1.0
+    "unit_observed": 1.0,
+    "live_post_redeploy_observed": 1.0
   },
   "live_pre_ship": {
     "plane_tip": "25150dde9f01712364d36f896ec07acc04d70546",
@@ -36,6 +48,48 @@
       "original_tokens": 247,
       "refuse_code_present": false
     }
+  },
+  "live_post_redeploy": {
+    "proven_at": "2026-08-10T11:45:07Z",
+    "plane_tip": "6d1f92859e2ba61258bf6b611d5cce9aeaeb72da",
+    "merged_pr": 260,
+    "land_b20": {
+      "ok": false,
+      "refuse_code": "land_budget_floor",
+      "ticket": "LIVE-0004",
+      "recovery_hint_action": "retry_land",
+      "next_call_budget_tokens": 3600,
+      "clamped": false,
+      "mcp_tools_new": 0
+    },
+    "land_b50": {
+      "ok": false,
+      "refuse_code": "land_budget_floor",
+      "ticket": "LIVE-0004",
+      "recovery_hint_action": "retry_land"
+    },
+    "comprehend_b20_opt_nonregress": {
+      "ok": true,
+      "clamped": true,
+      "ticket": "OPT-platform-pack-clamp",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "original_tokens": 2742,
+      "recovery_hint_action": "narrow_pack_or_r3_edit",
+      "mcp_tools_new": 0
+    },
+    "drain_observe_hold": {
+      "ok": true,
+      "drained": 0,
+      "drain_latency_p95_ns": 701,
+      "ticket": "OPT-ringbuf-drain-observe",
+      "mcp_tools_new": 0
+    },
+    "maturity": {
+      "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "cal_gate_passed": true,
+      "maturity_fs_mutated": false
+    },
+    "falsifier_fired": false
   },
   "local_ci": {
     "fmt_check": true,
@@ -52,12 +106,17 @@
   "pr": {
     "number": 260,
     "branch": "cursor/live-audit-20260810b-optimize-surfaces-68d6",
-    "url": "https://github.com/RiboRabbit/symbotree/pull/260"
+    "url": "https://github.com/RiboRabbit/symbotree/pull/260",
+    "merged": true,
+    "merge_commit": "6d1f92859e2ba61258bf6b611d5cce9aeaeb72da"
   },
   "non_claims": {
-    "live_proven_post_redeploy": false,
+    "live_proven_post_redeploy": true,
     "new_mcp_tools": 0,
-    "OPT_success_packavoid_removed": false
+    "OPT_success_packavoid_removed": false,
+    "multi_host_claimed": false,
+    "edge_widened": false
   },
-  "falsifier": "After MCP redeploy, land budget_tokens=20 still OPT-clamped without refuse_code=land_budget_floor"
+  "falsifier": "After MCP redeploy, land budget_tokens=20 still OPT-clamped without refuse_code=land_budget_floor",
+  "falsifier_fired": false
 }

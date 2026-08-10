@@ -1,8 +1,7 @@
 # LIVE-AUDIT-20260810b — Optimize surfaces re-rank + HEAL-refuse-clamp-passthrough
 
-**Status:** `shipped_local_awaiting_redeploy` (HEAL-refuse-clamp-passthrough)  
-**Workspace tip (pre-ship base):** `a808ade…` (PR #259 HEAL-sast postdeploy docs)  
-**Plane tip observed:** `25150dd…` (PR #258 HEAL-sast code; docs-only lag vs workspace)  
+**Status:** `live_proven_post_redeploy` (HEAL-refuse-clamp-passthrough; PR #260 → tip `6d1f928`)  
+**Workspace / plane tip:** `6d1f928…` (PR #260 merged; tip_lag none)  
 **Evidence:** `docs/project-files/14-world/LIVE-AUDIT-20260810b-optimize-surfaces-evidence.json`  
 **Non-goals held:** `mcp_tools_new=0`; no multi-host / COGARCH-3523 unlock / L5 / `promote_ready`; no edge widen; maturity pin bit-identity held.
 
@@ -84,12 +83,13 @@ Land → roam file → travel/probe → LIVE-0004×3 → LIVE-0005 blank → LIV
 ## Ranked #1 shipped — HEAL-refuse-clamp-passthrough
 
 **claim_bound:** `structured_refuse_ok_false_not_packavoid_clamped`  
-**status:** `shipped_local_awaiting_redeploy`
+**status:** `live_proven_post_redeploy` (PR #260 → tip `6d1f928`)
 
 - `apply_response_budget_clamp`: early \(O(1)\) passthrough when `ok=false` ∧ non-empty `refuse_code`
 - Unit: synthetic refuse under B=20 identity; dispatch land B=20 → `land_budget_floor`
 - OPT comprehend B=20 non-regress held
 - MCP pack_context description documents the heal
+- **Live post-redeploy:** land \(B=20/50\) → `refuse_code=land_budget_floor` + `retry_land`; comprehend \(B=20\) still PackAvoid
 
 ## Local CI (LOAD=0)
 
@@ -100,7 +100,7 @@ Full CircleCI-equivalent under `LOAD=0` / `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`:
 
 ## Explicit non-claims
 
-No multi-host / unlock invent; no L5 / `promote_ready`; no edge widen / `SYMBOTREE_ALLOW_TOOLS=all`; no maturity silent mutate; no new MCP tool/mode; OPT-pagerank-dense not re-implemented; CircleCI remote not claimed green — local LOAD=0 is the gate. Live `live_proven_post_redeploy` for this heal requires MCP redeploy after merge.
+No multi-host / unlock invent; no L5 / `promote_ready`; no edge widen / `SYMBOTREE_ALLOW_TOOLS=all`; no maturity silent mutate; no new MCP tool/mode; OPT-pagerank-dense not re-implemented; CircleCI remote not claimed green — local LOAD=0 is the gate. Live `live_proven_post_redeploy` stamped after MCP redeploy of PR #260 tip `6d1f928` (land \(B=20\) → `land_budget_floor`).
 
 ## Stress-test
 
