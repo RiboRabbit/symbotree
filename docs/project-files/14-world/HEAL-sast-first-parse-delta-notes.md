@@ -2,9 +2,18 @@
 
 ## Status
 
-**unit_proven** (LIVE-AUDIT-20260810). Live MCP honesty fields require private-plane
-redeploy of this PR; pre-redeploy live cold path on tip `6ad3c8f` still omits
-`content_change` / `cold_cache` (gap that motivated the ship).
+**live_proven_post_redeploy** (LIVE-AUDIT-20260810 → PR #258 → tip `25150dd`).
+
+After private-plane MCP redeploy of merged PR #258, live `run_sast_scan`
+stamps cold/warm honesty:
+
+| Case | was_cached | changed | cold_cache | content_change | cold_cache_files | content_change_files |
+|------|------------|---------|------------|----------------|------------------|----------------------|
+| Cold (`refresh=true`, fresh sqlite) | false | true | **true** | **false** | 1 | 0 |
+| Warm (same cache, `refresh=false`) | true | false | **false** | **false** | 0 | 0 |
+
+`claim_bound=cold_cache_full_tree_added_not_content_delta`, `ticket=HEAL-sast-first-parse-delta`,
+`mcp_tools_new=0`. Plane tip == `origin/main` == `25150dd` (LIVE-0014 `lag_kind=none`).
 
 ## Claim bound
 
@@ -22,18 +31,17 @@ redeploy of this PR; pre-redeploy live cold path on tip `6ad3c8f` still omits
 
 ## Metric
 
-| Case | was_cached | changed | cold_cache | content_change |
-|------|------------|---------|------------|----------------|
-| Cold first touch | false | true | true | false |
-| Warm identical | true | false | false | false |
-| Warm real edit | true | true | false | true |
+Target: false_full_tree_delta_implication_rate_on_cold_cache = 0 — **met live**.
 
-Target: false_full_tree_delta_implication_rate_on_cold_cache = 0.
+## Hold non-regress (post-redeploy)
 
-## Falsifier
+- OPT-platform-pack-clamp: `budget_tokens=20` → `clamped` + `recovery_hint`
+- OPT-ringbuf-drain-observe: empty drain p95 fields present
+- Maturity pin: content_hash `57319b31…` Cal passed; `maturity_fs_mutated=false`
 
-After redeploy, cold `run_sast_scan` still lacks `content_change=false` /
-`cold_cache=true` while `changed=true`.
+## Falsifier (would reopen)
+
+Cold `run_sast_scan` lacks `content_change=false` / `cold_cache=true` while `changed=true`.
 
 ## Non-claims
 
