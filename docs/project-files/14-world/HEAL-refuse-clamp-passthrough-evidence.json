@@ -37,6 +37,23 @@
       "refuse_code_present": false
     }
   },
+  "local_ci": {
+    "fmt_check": true,
+    "clippy_workspace_all_targets_LOAD0_D_warnings": true,
+    "test_workspace_LOAD0_SIGMA_LOAD0": true,
+    "bootstrap_idempotent": true,
+    "sast_diff_changed_rs": true,
+    "sast_finding_count": 0,
+    "py_ruff": true,
+    "py_unit_passed": 580,
+    "py_unit_deselected_integration": 18,
+    "CircleCI_remote_green": false
+  },
+  "pr": {
+    "number": 260,
+    "branch": "cursor/live-audit-20260810b-optimize-surfaces-68d6",
+    "url": "https://github.com/RiboRabbit/symbotree/pull/260"
+  },
   "non_claims": {
     "live_proven_post_redeploy": false,
     "new_mcp_tools": 0,
