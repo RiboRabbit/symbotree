@@ -740,8 +740,16 @@ def run_ingest(
     write_stage: bool = True,
     write_report: bool = True,
     report_path: Path | None = None,
+    committed_sources_only: bool = False,
 ) -> dict[str, Any]:
-    """Run WORLD-3402 ingest end-to-end and return the report dict."""
+    """Run WORLD-3402 ingest end-to-end and return the report dict.
+
+    When ``committed_sources_only`` is True (COGARCH-3522 offline retrain),
+    skip ephemeral gitignored runtime under ``.symbotree/`` (live heal queues,
+    clinic Rx plan, closed-loop verify trail, stage human JSONL). Keep committed
+    fixture seeds, PLATOPT snapshots, and samples so dry retrain can reproduce
+    pin content_hash without silent maturity mutation.
+    """
     schema_failures: list[dict[str, Any]] = []
     parse_errors: list[str] = []
     source_counts: Counter[str] = Counter()
@@ -765,6 +773,8 @@ def run_ingest(
     heal_mapped = 0
     heal_files_seen: list[str] = []
     for rel in HEAL_QUEUE_CANDIDATES:
+        if committed_sources_only and rel.startswith(".symbotree/"):
+            continue
         path = root / rel
         items = load_heal_queue_file(path)
         if not path.is_file():
@@ -805,61 +815,63 @@ def run_ingest(
             soak_mapped += 1
 
     # 4) Closed-loop / clinic Rx plan (dry_run ok) + MCP verify trail.
-    clinic_rows = map_clinic_rx_plan(
-        root / CLINIC_RX_PLAN_REL, world_id="e1-clinic-dry-run"
-    )
     clinic_mapped = 0
-    for mapped in clinic_rows:
-        issues = validate_outcome(mapped)
-        if issues:
-            schema_failures.append(
-                {
-                    "source": "closed_loop_verify",
-                    "locus": mapped.get("locus"),
-                    "issues": issues,
-                }
-            )
-            continue
-        collected.append(mapped)
-        source_counts[str(mapped["source"])] += 1
-        clinic_mapped += 1
-
-    trail_rows = map_closed_loop_trail(
-        root / CLOSED_LOOP_TRAIL_REL, world_id="e1-3402-optimize"
-    )
     trail_mapped = 0
-    for mapped in trail_rows:
-        issues = validate_outcome(mapped)
-        if issues:
-            schema_failures.append(
-                {
-                    "source": "closed_loop_verify",
-                    "locus": mapped.get("locus"),
-                    "issues": issues,
-                }
-            )
-            continue
-        collected.append(mapped)
-        source_counts[str(mapped["source"])] += 1
-        trail_mapped += 1
-        clinic_mapped += 1
+    if not committed_sources_only:
+        clinic_rows = map_clinic_rx_plan(
+            root / CLINIC_RX_PLAN_REL, world_id="e1-clinic-dry-run"
+        )
+        for mapped in clinic_rows:
+            issues = validate_outcome(mapped)
+            if issues:
+                schema_failures.append(
+                    {
+                        "source": "closed_loop_verify",
+                        "locus": mapped.get("locus"),
+                        "issues": issues,
+                    }
+                )
+                continue
+            collected.append(mapped)
+            source_counts[str(mapped["source"])] += 1
+            clinic_mapped += 1
+
+        trail_rows = map_closed_loop_trail(
+            root / CLOSED_LOOP_TRAIL_REL, world_id="e1-3402-optimize"
+        )
+        for mapped in trail_rows:
+            issues = validate_outcome(mapped)
+            if issues:
+                schema_failures.append(
+                    {
+                        "source": "closed_loop_verify",
+                        "locus": mapped.get("locus"),
+                        "issues": issues,
+                    }
+                )
+                continue
+            collected.append(mapped)
+            source_counts[str(mapped["source"])] += 1
+            trail_mapped += 1
+            clinic_mapped += 1
 
     # 5) Optional human JSONL already under stage root.
-    human_rows, herr = collect_human_rows(root)
-    parse_errors.extend(herr)
     human_mapped = 0
-    for raw in human_rows:
-        row = normalize_outcome(raw)
-        row["source"] = "human"
-        issues = validate_outcome(row)
-        if issues:
-            schema_failures.append(
-                {"source": "human", "locus": row.get("locus"), "issues": issues}
-            )
-            continue
-        collected.append(row)
-        source_counts["human"] += 1
-        human_mapped += 1
+    if not committed_sources_only:
+        human_rows, herr = collect_human_rows(root)
+        parse_errors.extend(herr)
+        for raw in human_rows:
+            row = normalize_outcome(raw)
+            row["source"] = "human"
+            issues = validate_outcome(row)
+            if issues:
+                schema_failures.append(
+                    {"source": "human", "locus": row.get("locus"), "issues": issues}
+                )
+                continue
+            collected.append(row)
+            source_counts["human"] += 1
+            human_mapped += 1
 
     collected = dedupe_rows(collected)
     # Recompute source counts after dedupe.

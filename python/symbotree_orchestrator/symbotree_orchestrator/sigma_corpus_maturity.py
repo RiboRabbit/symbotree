@@ -127,10 +127,20 @@ def build_mature_corpus(
     root: Path,
     *,
     write_stage: bool = True,
+    committed_sources_only: bool = False,
 ) -> dict[str, Any]:
-    """Merge base 3402 ingest with maturity labels; stage maturity splits only."""
+    """Merge base 3402 ingest with maturity labels; stage maturity splits only.
+
+    ``committed_sources_only`` (COGARCH-3522) forwards to ingest so offline
+    retrain ignores ephemeral ``.symbotree/`` clinic/trail/live heal pollution.
+    """
     # Base ingest restores Phase 29 splits; do not rewrite 3402 report here.
-    base_report = run_ingest(root, write_stage=True, write_report=False)
+    base_report = run_ingest(
+        root,
+        write_stage=True,
+        write_report=False,
+        committed_sources_only=committed_sources_only,
+    )
     stage = root / STAGE_DIR_REL
     base_path = stage / "corpus.jsonl"
     base_raw, base_err = load_jsonl(base_path)

@@ -1,0 +1,292 @@
+{
+  "ticket": "OPT-platform-pack-clamp",
+  "title": "platform.rs pack_context clamp avoidance / recovery_hint honesty",
+  "status": "unit_proven",
+  "claim": "Under default response budget B=8000, PackAvoid paths (R3 name\u2192edit or comprehend threshold\u226595) keep pack_context(platform.rs) clamped=false across k\u22653 live packs. When any reply exceeds B, apply_response_budget_clamp stamps recovery_hint + claim_bound so agents cannot treat truncation as full structural intent. No new MCP tool/mode; stamp is O(1).",
+  "claim_bound": "clamp_truncation_not_full_intent_prefer_R3_edit_or_higher_threshold",
+  "mathematical_claim": "exists PackAvoid s.t. pack(platform.rs) via R3 edit / thr\u2265\u03c4 \u21d2 clamped=false \u2227 T_edit=O(1) vs named node \u2227 no new tool/mode; and clamped=true \u21d2 recovery_hint.action=narrow_pack_or_r3_edit",
+  "proof_sketch": "Live measure (tip 97b54b1): platform.rs raw_tokens\u224856375; thr=95 stream_tokens=380; thr=80/default stream_tokens=1650; both << B=8000 so outer clamp does not fire (k=3 thr=95 packs identical). Named-decl locate apply_response_budget_clamp / pack_context \u2192 edit(hash,node_id) succeeds (hash_match_count=1). Forced budget_tokens=20 on pre-ship plane returned clamped=true with empty preview and no recovery_hint \u2014 honesty gap. Surgical fix: when original_tokens > effective_budget, construct fixed-size recovery_hint + claim_bound + ticket + mcp_tools_new=0 inside the clamp envelope (included in overhead before preview truncation). Complexity: tokenize once O(|reply|), stamp O(1) fields; never \u0398(N) full-repo pack. Unit tests assert recovery_hint on forced clamp and passthrough when within budget.",
+  "assumptions": {
+    "budget_default": "DEFAULT_RESPONSE_BUDGET_TOKENS = 8000 approx_cl100k",
+    "preferred_tau": "threshold >= 95 for whole-file comprehend of platform.rs; R3 edit preferred for named work",
+    "pins": "LOAD=0 for CI; PLASTICITY disabled; no PROMOTE_AUTHORIZE; no SYNC_PEER/SYNC_RPC; FS_IDENTITY=session/workspace_session; HUMAN_UNLOCK_3523 absent; no MATURITY_RETRAIN; no DURABLE_WRITE promote; no PLASTIC_CRDT",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT => multi_host_claimed=0 AND e4_fs_stitch=absent_single_host_poc AND fleet_posture=single_host_proven",
+    "scope": "\u2264surgical clamp honesty + agent-path docs; no multi-host invent; no new MCP tool/mode; no L5; no maturity silent mutate",
+    "live_plane": "Phase 0 preferred-path matrix measured on live private-plane tip 97b54b1; recovery_hint field requires redeploy of this PR for live_proven_post_redeploy"
+  },
+  "phase0": {
+    "world_id": "opt-platform-pack-clamp-a28d",
+    "session_id": "opt-platform-pack-clamp-a28d",
+    "workspace_tip_git_sha": "97b54b103f023d5b81695f989dfc9810a573bc9f",
+    "plane_tip_git_sha": "97b54b103f023d5b81695f989dfc9810a573bc9f",
+    "origin_main_tip_git_sha": "97b54b103f023d5b81695f989dfc9810a573bc9f",
+    "tip_lag": {
+      "ticket": "LIVE-0014",
+      "present": false,
+      "lag_kind": "none",
+      "sync_applied": false,
+      "claim_bound": "tip_compare_O1_not_sync_success"
+    },
+    "sticky_e4_fs_stitch": "absent_single_host_poc",
+    "plasticity": {
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "maturity_fs_mutated": false,
+      "prior_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+    },
+    "hold_table": {
+      "LIVE-0009_ci_discovery": {
+        "pass": true,
+        "ci_discovery_ok": true,
+        "ci_gates": [
+          "fmt",
+          "clippy",
+          "test",
+          "sast"
+        ],
+        "promote_ready": false
+      },
+      "LIVE-0013_probe_sources_absent": {
+        "pass": true,
+        "refuse_code": "probe_sources_absent",
+        "ok": false
+      },
+      "LIVE-0014_tip_lag": {
+        "pass": true,
+        "present": false,
+        "lag_kind": "none"
+      },
+      "LIVE-0005_query_name_blank": {
+        "pass": true,
+        "refuse_code": "query_name_blank"
+      },
+      "LIVE-0012_path_only_named_decl": {
+        "pass": true,
+        "selector_absent": true,
+        "index_rank": "named_decl_priority",
+        "named_decl_density": 1.0
+      },
+      "LIVE-0011_surgery_target_not_found": {
+        "pass": true,
+        "refuse_code": "surgery_target_not_found"
+      },
+      "LIVE-0010_language_unsupported_codegen": {
+        "pass": true,
+        "refuse_code": "language_unsupported_codegen"
+      },
+      "LIVE-0007_bpftime_allowlisted": {
+        "pass": true,
+        "attachment_count": 7,
+        "ok": true
+      },
+      "LIVE-0008_usdt_allowlisted": {
+        "pass": true,
+        "attachment_count": 3,
+        "ok": true
+      }
+    },
+    "clamp_matrix": {
+      "path": "crates/symbotree-daemon/src/platform.rs",
+      "raw_tokens": 56375,
+      "default_budget": 8000,
+      "runs": [
+        {
+          "i": 1,
+          "threshold": 95,
+          "stream_tokens": 380,
+          "context_loss": false,
+          "clamped_observed": false
+        },
+        {
+          "i": 2,
+          "threshold": 95,
+          "stream_tokens": 380,
+          "context_loss": false,
+          "clamped_observed": false
+        },
+        {
+          "i": 3,
+          "threshold": 95,
+          "stream_tokens": 380,
+          "context_loss": false,
+          "clamped_observed": false
+        },
+        {
+          "i": 4,
+          "threshold": 80,
+          "stream_tokens": 1650,
+          "context_loss": false,
+          "clamped_observed": false
+        },
+        {
+          "i": 5,
+          "threshold": "default(=80)",
+          "stream_tokens": 1650,
+          "context_loss": false,
+          "clamped_observed": false
+        },
+        {
+          "i": 6,
+          "threshold": 80,
+          "budget_tokens": 20,
+          "clamped_observed": true,
+          "original_tokens": 2935,
+          "pre_ship_recovery_hint": false,
+          "note": "Forced clamp on pre-ship plane: empty preview, no recovery_hint \u2014 drove surgical honesty stamp"
+        }
+      ],
+      "k_preferred_unclamped": 3,
+      "preferred_path_claim": "prefer_R3_edit_or_threshold_ge_95_on_platform_rs_clamp_not_fired_this_session"
+    },
+    "change_sites": {
+      "apply_response_budget_clamp": {
+        "path": "crates/symbotree-daemon/src/platform.rs",
+        "name": "apply_response_budget_clamp",
+        "node_id": 9329,
+        "hash": "3291df920ae7f6c5a4d6628887081a7d637ae4a927fd891c65bd0cfc56363a5b",
+        "content_hash": "628faeb9ded36527a2b141202e57ce80c8604550d101f022b3edf5e5d39bf12f"
+      },
+      "pack_context": {
+        "path": "crates/symbotree-daemon/src/platform.rs",
+        "name": "pack_context",
+        "node_id": 8197,
+        "hash": "e405ad21ccbdc82cacb3bbadb45ccefe4ab2e14918894dd708dbd1904c2ca38b",
+        "content_hash": "c381ea20ac0fda6f45617901c16fceba3cee9279835bc1307c75529aa82fa62e"
+      }
+    },
+    "r3_edit_matrix": [
+      {
+        "name": "apply_response_budget_clamp",
+        "node_id": 9329,
+        "hash_match_count": 1,
+        "ok": true,
+        "raw_tokens_span": 583
+      },
+      {
+        "name": "pack_context",
+        "node_id": 8197,
+        "hash_match_count": 1,
+        "ok": true,
+        "raw_tokens_span": 384
+      }
+    ]
+  },
+  "design": {
+    "surface": "apply_response_budget_clamp in platform.rs (+ mcp pack_context description)",
+    "fields_added_on_clamp": [
+      "recovery_hint.action=narrow_pack_or_r3_edit",
+      "recovery_hint.next_call.tool=query_ast_node",
+      "recovery_hint.next_call.then.mode=edit",
+      "recovery_hint.next_call.then.threshold=95",
+      "claim_bound",
+      "ticket=OPT-platform-pack-clamp",
+      "mcp_tools_new=0"
+    ],
+    "complexity": {
+      "preferred_locate_edit": "O(1) named-decl vs cache lookup",
+      "clamp_stamp": "O(1) field construction after O(|reply|) tokenize",
+      "full_repo_pack": "refused"
+    },
+    "given_up": "Agents must use name\u2192edit (or thr\u226595) instead of naive whole-file low-threshold comprehend when budgets are tight",
+    "gained": "clamped=true cannot silently drop structural intent without PackAvoid next_call"
+  },
+  "what_changed": [
+    "platform.rs apply_response_budget_clamp stamps recovery_hint + claim_bound on clamp",
+    "unit tests: existing clamp test asserts hint; new opt_platform_pack_clamp_stamps_recovery_hint_on_forced_clamp",
+    "mcp.rs pack_context description mentions OPT-platform-pack-clamp recovery_hint",
+    "WORLD-3600 / WORLD-3608 residual pointers updated",
+    "evidence + notes under docs/project-files/14-world/OPT-platform-pack-clamp-*"
+  ],
+  "opt_adjacency": {
+    "OPT-ringbuf-drain-observe": {
+      "measured": true,
+      "shipped_this_pr": false,
+      "attach_ok": true,
+      "attachment_count": 7,
+      "drain_ok": true,
+      "drained": 0,
+      "pending": 0,
+      "dropped": 0,
+      "claim_bound": "attach_under_concurrent_drain_ok_no_drop_p95_not_instrumented_surgical",
+      "residual": true,
+      "note": "Attach succeeded; drain ok with 0 events / 0 dropped. p95 latency not instrumented \u2014 leave ranked card; not \u2264surgical."
+    }
+  },
+  "acceptance": {
+    "preferred_path_clamped_false_k_ge_3": true,
+    "r3_named_edit_ok": true,
+    "unit_clamp_recovery_hint": true,
+    "LIVE-0009_non_regress": true,
+    "LIVE-0013_non_regress": true,
+    "LIVE-0014_tip_lag_held": true,
+    "maturity_unchanged": true,
+    "mcp_tools_new_eq_0": true,
+    "no_new_pack_context_mode": true,
+    "live_recovery_hint_post_redeploy": false
+  },
+  "falsifiers": [
+    "invent promote/sync/multi-host",
+    "claim OPT shipped without measure matrix",
+    "regress LIVE-0009/0013/0014",
+    "silent maturity mutate",
+    "add new pack_context mode",
+    "opaque -32000 on empty sources",
+    "clamped=true without recovery_hint after this ship"
+  ],
+  "stress_test": {
+    "when_raw_read_beats_pack": "R1b carve-out: single small file under ~2300 approx_cl100k (~8KB) one-shot answer \u2014 raw Read of a named span can beat pack+schema for that isolated question. For platform.rs (~56k raw tokens) pack/edit always wins vs whole-file raw.",
+    "scale_limit": "If DEFAULT_RESPONSE_BUDGET_TOKENS drops below ~2000, even thr=80 platform.rs comprehend (~1650 stream + JSON envelope) may clamp under default B; PackAvoid (edit / thr\u226595) remains the correct path.",
+    "simpler_outperforms": "Hard-coding agents to never comprehend platform.rs (always name\u2192edit) without clamp recovery_hint is simpler policy; recovery_hint earns keep when budgets are tightened or agents ignore docs."
+  },
+  "non_claims": [
+    "multi-host / unlock 3523",
+    "L5 / promote_ready",
+    "autonomy-edge widen / SYMBOTREE_ALLOW_TOOLS=all",
+    "maturity retrain / silent pin overwrite",
+    "new MCP tool / new pack_context mode",
+    "OPT-ringbuf-drain-observe shipped",
+    "live_proven_post_redeploy for recovery_hint (needs MCP redeploy)"
+  ],
+  "ranked_residuals": [
+    {
+      "rank": 1,
+      "id": "OPT-ringbuf-drain-observe",
+      "class": "latency",
+      "residual": true
+    },
+    {
+      "rank": 2,
+      "id": "OPT-platform-pack-clamp-live-redeploy",
+      "class": "tool_perf",
+      "residual": true,
+      "note": "unit_proven; stamp live_proven_post_redeploy after private-plane redeploy proves recovery_hint on budget_tokens=20"
+    }
+  ],
+  "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+  "local_ci": {
+    "fmt_check": true,
+    "clippy_workspace_all_targets_LOAD0_D_warnings": true,
+    "test_workspace_LOAD0_SIGMA_LOAD0": true,
+    "bootstrap_idempotent": true,
+    "sast_diff_mcp_platform": true,
+    "sast_finding_count": 0,
+    "py_ruff": true,
+    "py_unit_except_preexisting_retrain_bit_identity": true,
+    "py_preexisting_fail": {
+      "id": "test_dry_retrain_to_temp_does_not_clobber_pin",
+      "ticket": "COGARCH-3522",
+      "note": "Dry retrain n_train=128 vs committed pin n_train=125 \u2192 content_hash 4f59934b\u2026 \u2260 EXPECTED 57319b31\u2026; pin bytes not clobbered. Pre-existing corpus/pin drift on main; not introduced by OPT-platform-pack-clamp. No maturity mute.",
+      "maturity_sha256_unchanged": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
+    },
+    "ci_fixes_this_pr": [
+      "index_reply_bounded accepts LIVE-0012 rank_path_only_index_page",
+      "ruff unused import os (fleet_kpi_gate, test_multi_host_soak)",
+      "world_3605/3606 cal_gate.passed honest under SYMBOTREE_SIGMA_WEIGHTS_LOAD=0"
+    ]
+  },
+  "pr": {
+    "number": 255,
+    "branch": "cursor/opt-platform-pack-clamp-a28d",
+    "base": "main"
+  }
+}

@@ -343,9 +343,12 @@ def check_dispatch_and_budget_clamp(root: Path) -> dict[str, Any]:
         )
         required["default_budget_documented"] = "DEFAULT_RESPONSE_BUDGET_TOKENS" in text
         required["schema_prefix_once_per_session"] = "claim_schema_prefix" in text
-        required["index_reply_bounded"] = (
-            "MAX_INDEXED_NODES_REPORTED" in text
-            and ".take(MAX_INDEXED_NODES_REPORTED)" in text
+        # LIVE-0012 replaced path-only `.take(MAX_INDEXED_NODES_REPORTED)` with
+        # `rank_path_only_index_page(..., MAX_INDEXED_NODES_REPORTED)` (named-decl
+        # priority within fixed L). Either form bounds the index reply.
+        required["index_reply_bounded"] = "MAX_INDEXED_NODES_REPORTED" in text and (
+            ".take(MAX_INDEXED_NODES_REPORTED)" in text
+            or "rank_path_only_index_page(" in text
         )
         required["hash_matches_bounded"] = (
             "MAX_HASH_MATCHES_REPORTED" in text

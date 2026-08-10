@@ -50,6 +50,7 @@ from .sigma_outcome_ingest import (
     validate_outcome,
 )
 from .sigma_weight_trainer import (
+    FROZEN_W0,
     content_hash_for,
     run_trainer,
 )
@@ -166,8 +167,14 @@ def load_reconsol_rows(root: Path) -> tuple[list[dict[str, Any]], list[str]]:
 
 
 def build_retrain_splits(root: Path) -> dict[str, Any]:
-    """Merge 3406 mature corpus with 3522 reconsolidation rows (train only)."""
-    corpus = build_mature_corpus(root, write_stage=False)
+    """Merge 3406 mature corpus with 3522 reconsolidation rows (train only).
+
+    Uses committed ingest sources only so ephemeral clinic/trail/live heal
+    files cannot drift dry-retrain content_hash away from the frozen pin.
+    """
+    corpus = build_mature_corpus(
+        root, write_stage=False, committed_sources_only=True
+    )
     reconsol, errs = load_reconsol_rows(root)
     train = list(corpus.get("train") or []) + reconsol
     held = list(corpus.get("held") or [])
@@ -278,11 +285,10 @@ def run_offline_retrain(
         "ridge_lambda": report.get("ridge_lambda", 1.0),
         "max_l2_delta": report.get("max_l2_delta", 1.0),
         "weights": weights,
+        # Pin w0 must match trainer FROZEN_W0 (and canonical content_hash blob).
         "w0": {
-            "explore": [1.2, 0.4, -0.8, 0.1, 0.2, 0.9, -0.6, -1.0, -0.5, 0.15],
-            "security": [-0.5, 1.4, 0.3, -0.2, 0.1, -0.9, 0.7, 0.2, -0.3, 0.05],
-            "heal": [0.1, 0.3, 0.2, 1.5, -0.2, 0.2, 0.3, -0.4, 0.6, 0.1],
-            "latency": [0.3, -0.4, -0.2, -0.1, 1.4, 0.5, -0.3, -0.2, -0.2, 0.25],
+            c: list(FROZEN_W0[c])
+            for c in ("explore", "security", "heal", "latency")
         },
         "delta_w_l2": report.get("delta_w_l2"),
         "content_hash": content_hash_for(weights),
