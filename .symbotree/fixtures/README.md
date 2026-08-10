@@ -69,3 +69,15 @@ Provenance: source + ELF committed under `.symbotree/fixtures/` (session allowli
 `/usr/bin/true` remains a prior partial smoke only; it does **not** close LIVE-0007.
 
 Hard denies unchanged: no public edge allowlist widen; no `SYMBOTREE_ALLOW_TOOLS=all`.
+
+## ANDOM-DEMO — attention-budget mood ledger
+
+Build-demo app (Symbotree loop: land → locate → surgery → verify):
+
+1. Sources: `.symbotree/fixtures/andom/` (mirrors `samples/andom/`).
+2. Vulnerable baseline: `andom_vuln.c` (`RawSQLExecution` via `snprintf` concat).
+3. Healed target: `andom.c` (`execute_sql_bound` / `?` placeholder).
+4. Live surgery proof in the demo session used tipped `.symbotree/fixtures/raw_sql.c`
+   (isomorphic Replace intent); after this tree is on `origin/main`, Andom fixtures
+   are plane-readable without `workspace.fs.read` staging.
+5. Evidence: `samples/andom/evidence/ANDOM-demo-evidence.json`.

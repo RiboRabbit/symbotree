@@ -1,0 +1,183 @@
+{
+  "ticket": "ANDOM-DEMO-20260810",
+  "title": "Andom attention-budget mood ledger — Symbotree build demo",
+  "world_id": "andom-demo-b7d1",
+  "session_id": "andom-demo-b7d1",
+  "date_utc": "2026-08-10",
+  "assumptions": [
+    "Demo app is greenfield C under samples/andom/ so parameterized_query codegen is available",
+    "Private-plane MCP reads plane_checkout for tip files; new agent files need workspace.fs staging or tip catch-up",
+    "Live surgery proof uses allowlisted .symbotree/fixtures/raw_sql.c; Andom receives isomorphic Replace intent"
+  ],
+  "app": {
+    "name": "Andom",
+    "capacity_B": 8,
+    "paths": {
+      "vuln": "samples/andom/andom_vuln.c",
+      "healed": "samples/andom/andom.c",
+      "tests": "samples/andom/andom_test.c",
+      "fixture_mirror": ".symbotree/fixtures/andom/"
+    },
+    "test_result": "all tests passed",
+    "complexity": {
+      "check_in_admit_refuse": "O(1) with n <= B",
+      "mean_energy": "O(n) n<=B",
+      "space_open_set": "O(B)"
+    }
+  },
+  "mcp_loop": [
+    {
+      "step": 1,
+      "tool": "pack_context",
+      "mode": "land",
+      "ok": true,
+      "metrics": {
+        "continents": 12,
+        "LAND_tokens": 1104,
+        "schema_emitted": true,
+        "schema_ref": "symbotree-stream-schema-v1",
+        "H(S)": "f136f8602f99bac4efe837a46ccdafafe7bcfb9b53939ab767832581d7566087"
+      }
+    },
+    {
+      "step": 2,
+      "tool": "pack_context",
+      "mode": "roam",
+      "focus": [".symbotree/fixtures/raw_sql.c"],
+      "ok": true,
+      "metrics": {
+        "horizon_tokens": 388,
+        "homeostasis_coverage": 0.9797979797979798
+      }
+    },
+    {
+      "step": 3,
+      "tool": "pack_context",
+      "mode": "comprehend",
+      "paths": [
+        "samples/intent/raw_sql.c",
+        "samples/vuln-patch/injection_suite.c",
+        "samples/sast/unsafe_exec.c"
+      ],
+      "ok": true,
+      "metrics": {
+        "raw_tokens": 674,
+        "stream_tokens": 64,
+        "reduction_ratio": 0.9050445103857567,
+        "context_loss": false,
+        "clamped": false
+      },
+      "claim": "Token reduction R = 1 - stream/raw ≈ 0.905 on this 3-file batch; target R ≥ 0.75 (STREAM-304 suite floor)"
+    },
+    {
+      "step": 4,
+      "tool": "pack_context",
+      "mode": "quest",
+      "context": "security",
+      "ok": true,
+      "note": "symbotree-sast continent score 0.993 under security σ tint; raw_sql fixture retained as security locus"
+    },
+    {
+      "step": 5,
+      "tool": "query_ast_node",
+      "name": "RawSQLExecution",
+      "path": ".symbotree/fixtures/raw_sql.c",
+      "ok": true,
+      "match": {
+        "node_id": 43,
+        "hash": "7079cace00b831623be0cb8720f91dfcd9a9d15edba5999222eba6fc5def41ab",
+        "content_hash": "8ff162d66157bf1908a61454ce67861798786b89fefeb52fdc6884242a0b093a",
+        "kind": "function_definition",
+        "match_count": 1
+      }
+    },
+    {
+      "step": 6,
+      "tool": "pack_context",
+      "mode": "edit",
+      "path": ".symbotree/fixtures/raw_sql.c",
+      "hash": "7079cace00b831623be0cb8720f91dfcd9a9d15edba5999222eba6fc5def41ab",
+      "node_id": 43,
+      "ok": true,
+      "hash_match_count": 1,
+      "bytes_len": 176,
+      "claim": "edit returns O(span) verbatim bytes for one NodeHash, not whole-file dump"
+    },
+    {
+      "step": 7,
+      "tool": "execute_ast_surgery",
+      "path": ".symbotree/fixtures/raw_sql.c",
+      "target_name": "RawSQLExecution",
+      "replacement_kind": "parameterized_query",
+      "dry_run": true,
+      "ok": true,
+      "result": {
+        "applied": 0,
+        "persisted": false,
+        "planned_replaced": 1,
+        "llm_syntax_bypassed": true,
+        "fidelity_outside_identical": true,
+        "reparsed_ok": true,
+        "node_count_before": 197,
+        "node_count_after": 183,
+        "unified_diff_excerpt": "- snprintf(... \"%s\", user_id); execute_sql(query);\n+ const char *query = \"... id=?\"; execute_sql_bound(query, user_id);"
+      },
+      "claim": "Surgery is Replace against NodeHash; outside AST bytes byte-identical (fidelity.outside_identical)"
+    },
+    {
+      "step": 8,
+      "tool": "agent_isomorphic_transfer",
+      "from": ".symbotree/fixtures/raw_sql.c dry_run modified_source",
+      "to": "samples/andom/andom.c",
+      "reason": "session cache miss on new .symbotree/fixtures/andom/** (not yet on plane tip); isomorphic INSERT parameterized_query applied locally",
+      "healed_body": "const char *query = \"INSERT INTO mood_ledger(tag) VALUES(?)\"; return execute_sql_bound(query, mood_tag);"
+    },
+    {
+      "step": 9,
+      "tool": "ingest_heal_queue",
+      "ok": true,
+      "item_count": 7,
+      "rejected_noise": 0
+    },
+    {
+      "step": 10,
+      "tool": "run_closed_loop",
+      "dry_run": true,
+      "demo": true,
+      "ok": true,
+      "main_untouched": true,
+      "force_push_main": false,
+      "false_promote_to_main": 0,
+      "heal_shadow": {
+        "healed": 2,
+        "optimized": 1,
+        "rolled_back": 0,
+        "shadow_only": true
+      },
+      "ci_gates": ["fmt", "clippy", "test", "sast"]
+    }
+  ],
+  "session_plane_observation": {
+    "samples_denied": true,
+    "allowlist": [".symbotree/**", "artifacts/**"],
+    "new_fixture_path": ".symbotree/fixtures/andom/andom.c",
+    "observed_error": "session cache miss ... hint=stage with workspace.fs.read then apply",
+    "plane_readable_proof_path": ".symbotree/fixtures/raw_sql.c",
+    "bytes_source_on_proof": "plane_checkout"
+  },
+  "acceptance": {
+    "unit_tests_pass": true,
+    "vuln_retains_snprintf": true,
+    "healed_uses_bound_param": true,
+    "surgery_llm_syntax_bypassed": true,
+    "surgery_outside_identical": true,
+    "closed_loop_main_untouched": true,
+    "pack_reduction_ge_0_75": true
+  },
+  "falsifiers": [
+    "If healed andom.c still contains snprintf of mood_tag into SQL text → surgery transfer failed",
+    "If execute_ast_surgery dry_run reports fidelity.outside_identical=false → decoder fidelity gate failed",
+    "If run_closed_loop dry_run reports main_untouched=false → promote safety invariant broken",
+    "If pack_context on the 3-file batch reports reduction_ratio < 0.75 with context_loss=false → STREAM claim missed"
+  ]
+}
