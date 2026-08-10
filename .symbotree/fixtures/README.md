@@ -69,3 +69,11 @@ Provenance: source + ELF committed under `.symbotree/fixtures/` (session allowli
 `/usr/bin/true` remains a prior partial smoke only; it does **not** close LIVE-0007.
 
 Hard denies unchanged: no public edge allowlist widen; no `SYMBOTREE_ALLOW_TOOLS=all`.
+
+## PULSE — Python → native C++ (QUANT-901/902)
+
+1. Sources: `.symbotree/fixtures/pulse/` (mirrors `samples/pulse/`).
+2. Python: `pulse_momentum.py` (`@QuantKernel` MA crossover).
+3. Native: `pulse_momentum.translated.cpp` + `pulse_momentum.module.cpp`.
+4. Regenerate: `symbotree translate … --write` then `symbotree generate-module … --write`.
+5. Evidence: `samples/pulse/evidence/PULSE-py-to-cpp-evidence.json`.

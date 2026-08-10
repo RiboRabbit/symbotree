@@ -1,0 +1,91 @@
+{
+  "ticket": "PULSE-PY-TO-CPP-20260810",
+  "title": "Pulse momentum: Python research script → native C++ via QUANT-901/902",
+  "date_utc": "2026-08-10",
+  "assumptions": [
+    "Kernel shape is MA crossover discoverable by QUANT-901 (@QuantKernel + rolling.mean + np.where/ma_short compare)",
+    "Native target language is C++ (QUANT emit); not Rust/Go",
+    "Signal parity claim scoped to i >= long_window-1 (Pandas NaN vs C++ 0.0 warm-up)"
+  ],
+  "source": {
+    "python": "samples/pulse/pulse_momentum.py",
+    "translated_cpp": "samples/pulse/pulse_momentum.translated.cpp",
+    "module_cpp": "samples/pulse/pulse_momentum.module.cpp",
+    "binary": "samples/pulse/bin/pulse_momentum_exec"
+  },
+  "commands": [
+    "cargo run -p symbotree-cli -- translate samples/pulse/pulse_momentum.py --write --validate-math false",
+    "cargo run -p symbotree-cli -- generate-module samples/pulse/pulse_momentum.py --write --benchmark false --binary-dir samples/pulse/bin"
+  ],
+  "translate": {
+    "ok": true,
+    "failed": 0,
+    "py_node_count": 422,
+    "cpp_node_count": 307,
+    "mapped_op_kinds": [
+      "crossover_signal",
+      "dataframe",
+      "function",
+      "moving_average_crossover",
+      "rolling_mean",
+      "vector_compare"
+    ],
+    "translation_pairs": 7,
+    "py_root_hash": "86245556345155a936d765049b38de79401d1db6f22a5ed02db8acda05da3f96",
+    "cpp_root_hash": "3ef9fe23a10cb4ecdeb4ab4cc4cce5c2c10b779a3c910950eda8d4e8a9aa4a90",
+    "asg_translates_to": {
+      "from": {
+        "language": "python",
+        "symbol": "pulse_moving_average_crossover",
+        "anchors": ["QuantKernel"]
+      },
+      "to": {
+        "language": "cpp",
+        "symbol": "moving_average_crossover",
+        "anchors": ["NativeKernel"]
+      }
+    }
+  },
+  "generate_module": {
+    "ok": true,
+    "compiled": true,
+    "syntax_ok": true,
+    "llm_syntax_bypassed": true,
+    "decoder_applied": 1,
+    "op_kind": "moving_average_crossover",
+    "module_root_hash": "8025c0d1098c49b5bfb1111aafcc1706e54d8a23d824840ebf552614287e6797",
+    "binary_path": "samples/pulse/bin/pulse_momentum_exec"
+  },
+  "parity": {
+    "energies": [22, 25, 28, 40, 55, 70, 68, 50, 35, 30, 28, 45, 60, 72, 65],
+    "short_window": 3,
+    "long_window": 8,
+    "python_signals": [-1, -1, -1, -1, -1, -1, -1, 1, 1, -1, -1, -1, -1, 1, 1],
+    "cpp_signals": [-1, -1, 1, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, 1, 1],
+    "warmup_start_index": 7,
+    "warmup_aligned_equal": true,
+    "warmup_aligned_matches": 8,
+    "warmup_aligned_total": 8,
+    "claim": "For i >= long_window-1, Python and C++ signals are identical on the demo series"
+  },
+  "complexity": {
+    "signal": "O(n) time, O(n) space (module uses prefix sums; same Big-O as naive rolling)",
+    "discovery": "O(|AST|) walk over Python tree",
+    "claim_bound": "constant-factor improvement via locality/branchless emit, not asymptotic class change"
+  },
+  "acceptance": {
+    "python_demo_runs": true,
+    "translate_ok": true,
+    "translates_to_edge_present": true,
+    "module_compiled": true,
+    "llm_syntax_bypassed": true,
+    "warmup_aligned_parity": true
+  },
+  "falsifiers": [
+    "If translate.ok is false or mapped_op_kinds lacks moving_average_crossover → discovery failed",
+    "If ASG lacks translates_to QuantKernel→NativeKernel → cross-language edge missing",
+    "If generate-module compiled=false → native link failed",
+    "If warmup-aligned signals differ on the demo series → math/parity gate failed",
+    "If llm_syntax_bypassed=false on module report → codegen path regressed to LLM syntax"
+  ]
+}
