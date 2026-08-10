@@ -664,7 +664,10 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 (first pack reply) and referenced by id afterwards. Never \
                 mutates source. All tool replies (including this one) are \
                 subject to the platform.rs response budget clamp; oversized \
-                replies come back truncated with `clamped: true`."
+                replies come back truncated with `clamped: true` plus \
+                OPT-platform-pack-clamp `recovery_hint` / `claim_bound` \
+                (prefer query_ast_node(name)→edit or threshold>=95 on mega \
+                files such as platform.rs; never re-request the same payload)."
                 .into(),
             input_schema: json!({
                 "type": "object",
@@ -923,6 +926,11 @@ mod tests {
         );
         assert!(tool.description.contains("H_node"));
         assert!(tool.description.contains("clamped"));
+        assert!(
+            tool.description.contains("OPT-platform-pack-clamp")
+                || tool.description.contains("recovery_hint"),
+            "pack_context must document OPT-platform-pack-clamp clamp recovery_hint"
+        );
         let props = tool.input_schema["properties"]
             .as_object()
             .expect("object schema");

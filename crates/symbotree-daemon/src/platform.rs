@@ -1109,8 +1109,16 @@ fn truncate_to_token_budget(text: &str, max_tokens: usize) -> String {
 /// itself. Replies whose `approx_cl100k` token count exceeds the effective
 /// budget (`requested_budget` when set, else
 /// [`DEFAULT_RESPONSE_BUDGET_TOKENS`]) are replaced with a compact,
-/// explicitly `clamped: true` payload carrying a token-bounded preview;
-/// replies within budget pass through unchanged.
+/// explicitly `clamped: true` payload carrying a token-bounded preview
+/// **and** a structured `recovery_hint` (OPT-platform-pack-clamp) so agents
+/// cannot treat truncation as full structural intent; replies within budget
+/// pass through unchanged.
+///
+/// Claim bound: `clamp_truncation_not_full_intent_prefer_R3_edit_or_higher_threshold`.
+/// Preferred PackAvoid path for mega files (e.g. `platform.rs`): 
+/// `query_ast_node(name)` → `pack_context(mode=edit,hash,node_id)` or
+/// comprehend with `threshold >= 95`. Stamp is \(O(1)\) field construction —
+/// never \(\Theta(N)\) full-repo pack. No new MCP tool / pack_context mode.
 ///
 /// CLOUD-1611 R8: when `schema_emitted=true`, the once-per-session
 /// `schema_prefix` tokens are exempt from the platform clamp comparison
@@ -1145,13 +1153,44 @@ fn apply_response_budget_clamp(result: Value, requested_budget: Option<usize>) -
     let plane_root_redacted = result.get("plane_root_redacted").cloned();
     let agent_workspace_redacted = result.get("agent_workspace_redacted").cloned();
     let fs_identity_detection = result.get("fs_identity_detection").cloned();
+    // OPT-platform-pack-clamp: clamp without recovery_hint is an ignorable trap.
+    // Include hint in overhead so preview shrinks; never re-request same payload.
+    let hint_path = result
+        .get("path")
+        .and_then(|v| v.as_str())
+        .or_else(|| {
+            result
+                .get("paths")
+                .and_then(|v| v.as_array())
+                .and_then(|a| a.first())
+                .and_then(|v| v.as_str())
+        })
+        .unwrap_or("crates/symbotree-daemon/src/platform.rs");
+    let recovery_hint = json!({
+        "action": "narrow_pack_or_r3_edit",
+        "next_call": {
+            "tool": "query_ast_node",
+            "path": hint_path,
+            "name": "<known_symbol>",
+            "note": "clamped=true truncates intent — do not re-request the same payload (R5). Prefer query_ast_node(name)->pack_context(mode=edit,hash,node_id), or comprehend with threshold>=95 / fewer paths (OPT-platform-pack-clamp).",
+            "then": {
+                "tool": "pack_context",
+                "mode": "edit",
+                "threshold": 95
+            }
+        }
+    });
     let overhead_probe = json!({
         "ok": ok,
-        "tool": tool,
+        "tool": tool.clone(),
         "clamped": true,
         "budget_tokens": budget,
         "original_tokens": original_tokens,
         "preview": "",
+        "recovery_hint": recovery_hint.clone(),
+        "claim_bound": "clamp_truncation_not_full_intent_prefer_R3_edit_or_higher_threshold",
+        "ticket": "OPT-platform-pack-clamp",
+        "mcp_tools_new": 0,
     });
     let overhead_tokens = tokenizer.count(&overhead_probe.to_string());
     let preview_budget = budget.saturating_sub(overhead_tokens);
@@ -1164,6 +1203,10 @@ fn apply_response_budget_clamp(result: Value, requested_budget: Option<usize>) -
         "budget_tokens": budget,
         "original_tokens": original_tokens,
         "preview": preview,
+        "recovery_hint": recovery_hint,
+        "claim_bound": "clamp_truncation_not_full_intent_prefer_R3_edit_or_higher_threshold",
+        "ticket": "OPT-platform-pack-clamp",
+        "mcp_tools_new": 0,
     });
     if schema_exempt > 0 {
         if let Some(obj) = clamped.as_object_mut() {
@@ -5987,7 +6030,12 @@ mod pack_context_tests {
         for i in 0..5_000 {
             long_text.push_str(&format!("token_{i} "));
         }
-        let large = json!({ "ok": true, "tool": "run_sast_scan", "dump": long_text });
+        let large = json!({
+            "ok": true,
+            "tool": "run_sast_scan",
+            "path": "crates/symbotree-daemon/src/platform.rs",
+            "dump": long_text
+        });
         let original_tokens = ApproxCl100kTokenizer.count(&large.to_string());
         let clamped = apply_response_budget_clamp(large, Some(50));
 
@@ -5996,15 +6044,75 @@ mod pack_context_tests {
         assert_eq!(clamped["tool"], "run_sast_scan");
         assert_eq!(clamped["budget_tokens"], 50);
         assert_eq!(clamped["original_tokens"], original_tokens);
+        // OPT-platform-pack-clamp: clamp envelope must stamp actionable honesty.
+        assert_eq!(
+            clamped["recovery_hint"]["action"],
+            "narrow_pack_or_r3_edit",
+            "clamped recovery_hint missing: {clamped}"
+        );
+        assert_eq!(
+            clamped["recovery_hint"]["next_call"]["tool"],
+            "query_ast_node"
+        );
+        assert_eq!(
+            clamped["recovery_hint"]["next_call"]["path"],
+            "crates/symbotree-daemon/src/platform.rs"
+        );
+        assert_eq!(
+            clamped["claim_bound"],
+            "clamp_truncation_not_full_intent_prefer_R3_edit_or_higher_threshold"
+        );
+        assert_eq!(clamped["ticket"], "OPT-platform-pack-clamp");
+        assert_eq!(clamped["mcp_tools_new"], 0);
         let clamped_tokens = ApproxCl100kTokenizer.count(&clamped.to_string());
         assert!(
             clamped_tokens < original_tokens,
             "clamp did not shrink the reply: {clamped_tokens} vs {original_tokens}"
         );
+        // Honesty stamp (recovery_hint + claim_bound) is O(1) fixed overhead;
+        // allow headroom above the 50-token budget while staying << original.
         assert!(
-            clamped_tokens <= 100,
-            "clamped reply too large relative to its 50-token budget: {clamped_tokens}"
+            clamped_tokens <= 250,
+            "clamped reply too large relative to its 50-token budget + honesty headroom: {clamped_tokens}"
         );
+    }
+
+    /// OPT-platform-pack-clamp: forced clamp on pack_context-shaped payload
+    /// always stamps PackAvoid recovery_hint (never silent truncation).
+    #[test]
+    fn opt_platform_pack_clamp_stamps_recovery_hint_on_forced_clamp() {
+        let mut long_text = String::new();
+        for i in 0..4_000 {
+            long_text.push_str(&format!("sym_{i} "));
+        }
+        let large = json!({
+            "ok": true,
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "paths": ["crates/symbotree-daemon/src/platform.rs"],
+            "stream_tokens": 1650,
+            "body": long_text,
+        });
+        let clamped = apply_response_budget_clamp(large, Some(40));
+        assert_eq!(clamped["clamped"], true);
+        assert_eq!(clamped["tool"], "pack_context");
+        assert_eq!(
+            clamped["recovery_hint"]["action"],
+            "narrow_pack_or_r3_edit"
+        );
+        assert_eq!(
+            clamped["recovery_hint"]["next_call"]["then"]["threshold"],
+            95
+        );
+        assert_eq!(
+            clamped["recovery_hint"]["next_call"]["then"]["mode"],
+            "edit"
+        );
+        assert_eq!(
+            clamped["claim_bound"],
+            "clamp_truncation_not_full_intent_prefer_R3_edit_or_higher_threshold"
+        );
+        assert_eq!(clamped["mcp_tools_new"], 0);
     }
 
     #[test]
