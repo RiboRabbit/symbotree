@@ -91,6 +91,13 @@ Land → roam file → travel/probe → LIVE-0004×3 → LIVE-0005 blank → LIV
 - OPT comprehend B=20 non-regress held
 - MCP pack_context description documents the heal
 
+## Local CI (LOAD=0)
+
+Full CircleCI-equivalent under `LOAD=0` / `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`:
+
+- `cargo fmt --all -- --check` · `clippy --workspace --all-targets -D warnings` · `test --workspace` · bootstrap ×2 · differential SAST on touched sources (0 findings) · ruff · pytest unit (**580 passed**, 18 integration deselected) — **green**
+- CircleCI remote not claimed green (credits may be absent).
+
 ## Explicit non-claims
 
 No multi-host / unlock invent; no L5 / `promote_ready`; no edge widen / `SYMBOTREE_ALLOW_TOOLS=all`; no maturity silent mutate; no new MCP tool/mode; OPT-pagerank-dense not re-implemented; CircleCI remote not claimed green — local LOAD=0 is the gate. Live `live_proven_post_redeploy` for this heal requires MCP redeploy after merge.
