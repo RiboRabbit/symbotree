@@ -97,7 +97,11 @@ def test_dry_retrain_to_temp_does_not_clobber_pin(
     assert out["ok"] is True
     assert out["hash_rotated"] is True
     assert out["new_maturity_content_hash"] == EXPECTED_MATURITY_HASH
+    assert out["new_maturity_sha256"] == EXPECTED_MATURITY_SHA256
+    assert out["n_train"] == 125
+    assert out["n_held"] == 42
     assert art.is_file()
+    assert hashlib.sha256(art.read_bytes()).hexdigest() == EXPECTED_MATURITY_SHA256
     assert (root / ".symbotree/sigma-weights-maturity-v1.json").read_bytes() == before
 
 
