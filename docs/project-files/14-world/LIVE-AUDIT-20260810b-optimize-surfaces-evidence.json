@@ -2,25 +2,26 @@
   "ticket": "LIVE-AUDIT-20260810b",
   "epic": "WORLD-3600",
   "phase": "audit_plus_ship_1",
-  "status": "shipped_local_awaiting_redeploy",
+  "status": "live_proven_post_redeploy",
   "shipped_card": "HEAL-refuse-clamp-passthrough",
-  "claim": "Fresh live private-plane audit on tip lineage a808ade (workspace) / 25150dd (plane HEAL-sast live). HEAL-sast cold≠content Δ held. OPT-pagerank-dense green_document_not_ship (r̄=0.9708). Ranked #1 HEAL-refuse-clamp-passthrough ships O(1) structured-refuse passthrough in apply_response_budget_clamp so land B=20 keeps refuse_code=land_budget_floor instead of PackAvoid rewrite. mcp_tools_new=0. Awaiting MCP redeploy for live_proven_post_redeploy.",
+  "claim": "Fresh live private-plane audit on tip lineage a808ade (workspace) / 25150dd (plane HEAL-sast live at audit). HEAL-sast cold≠content Δ held. OPT-pagerank-dense green_document_not_ship (r̄=0.9708). Ranked #1 HEAL-refuse-clamp-passthrough ships O(1) structured-refuse passthrough in apply_response_budget_clamp so land B=20 keeps refuse_code=land_budget_floor instead of PackAvoid rewrite. Live proven post MCP redeploy of PR #260 tip 6d1f928. mcp_tools_new=0.",
   "claim_bound": "structured_refuse_ok_false_not_packavoid_clamped",
-  "measured_at": "2026-08-10T10:43:42Z",
-  "branch": "cursor/live-audit-20260810b-optimize-surfaces-68d6",
+  "measured_at": "2026-08-10T11:45:07Z",
+  "branch": "cursor/heal-refuse-clamp-postdeploy-evidence-68d6",
+  "ship_pr": 260,
   "git_sha_workspace_base": "a808adef557d68999dabb5349b620af3c8836fa5",
-  "git_sha_plane_tip_observed": "25150dde9f01712364d36f896ec07acc04d70546",
+  "git_sha_plane_tip_observed": "6d1f92859e2ba61258bf6b611d5cce9aeaeb72da",
   "tip_lag": {
-    "plane_behind_workspace": true,
-    "lag_kind": "docs_only",
-    "plane_tip": "25150dd (PR #258 HEAL-sast)",
-    "workspace_tip": "a808ade (PR #259 HEAL-sast postdeploy docs)",
+    "plane_behind_workspace": false,
+    "lag_kind": "none",
+    "plane_tip": "6d1f928 (PR #260 HEAL-refuse-clamp + LIVE-AUDIT-20260810b)",
+    "workspace_tip": "6d1f928",
     "LIVE-0014_field": {
       "present": false,
       "lag_kind": "none",
-      "note": "Plane tip_lag compares plane tip to plane origin/main (both 25150dd); workspace docs tip not visible on plane"
+      "note": "Plane tip == origin/main == 6d1f928 after MCP redeploy"
     },
-    "call": "Code features for HEAL-sast live on plane; this heal ships in workspace pending redeploy"
+    "call": "HEAL-refuse-clamp honesty live on plane tip 6d1f928."
   },
   "assumptions": {
     "pins": "LOAD=0 / SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 for local CI; plasticity disabled on plane; Cal on H'=57319b31…; unlock absent",
@@ -186,7 +187,9 @@
     "id": "HEAL-refuse-clamp-passthrough",
     "rank": 1,
     "ship_now": true,
-    "status": "shipped_local_awaiting_redeploy",
+    "status": "live_proven_post_redeploy",
+    "ship_pr": 260,
+    "plane_tip": "6d1f92859e2ba61258bf6b611d5cce9aeaeb72da",
     "live_pre_ship": {
       "land_b20": {
         "ok": false,
@@ -200,6 +203,31 @@
       "land_b1": {"same_as_b20": true},
       "land_b500": {"ok": false, "refuse_code": "land_budget_floor"},
       "land_b2000": {"ok": false, "refuse_code": "land_budget_floor"}
+    },
+    "live_post_redeploy": {
+      "proven_at": "2026-08-10T11:45:07Z",
+      "land_b20": {
+        "ok": false,
+        "refuse_code": "land_budget_floor",
+        "ticket": "LIVE-0004",
+        "recovery_hint_action": "retry_land",
+        "next_call_budget_tokens": 3600,
+        "clamped": false,
+        "mcp_tools_new": 0
+      },
+      "land_b50": {
+        "ok": false,
+        "refuse_code": "land_budget_floor",
+        "ticket": "LIVE-0004"
+      },
+      "comprehend_b20_opt_nonregress": {
+        "ok": true,
+        "clamped": true,
+        "ticket": "OPT-platform-pack-clamp",
+        "original_tokens": 2742,
+        "recovery_hint_action": "narrow_pack_or_r3_edit"
+      },
+      "falsifier_fired": false
     },
     "implementation": {
       "file": "crates/symbotree-daemon/src/platform.rs",
@@ -215,6 +243,7 @@
       "name": "land_floor_refuse_survival_rate_under_tiny_B",
       "baseline_live": "0/1 (B=20 land → OPT clamp, refuse_code lost)",
       "target": "1.0 — land B∈{1,20,50} → refuse_code=land_budget_floor; comprehend B=20 still PackAvoid",
+      "observed_live_post_redeploy": 1.0,
       "method": "unit heal_refuse_clamp_passthrough_* + live post-redeploy"
     },
     "falsifier": "After ship+redeploy, land budget_tokens=20 still returns ticket=OPT-platform-pack-clamp without refuse_code=land_budget_floor",
@@ -411,7 +440,7 @@
     "new_pack_context_modes": 0,
     "maturity_mutated": false,
     "OPT-pagerank-dense_code_shipped": false,
-    "HEAL_live_proven_post_redeploy": false,
+    "HEAL_live_proven_post_redeploy": true,
     "CircleCI_remote_green": false
   },
   "stress_test_of_ranking": {
