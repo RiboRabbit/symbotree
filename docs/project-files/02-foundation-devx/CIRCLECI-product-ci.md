@@ -21,10 +21,33 @@ emergency `workflow_dispatch`, but **automatic PR/push triggers are off**.
 
 ### Concurrency
 
-Jobs run **in parallel** (peak Docker concurrency **4**). The RiboRabbit
-org is on CircleCI **Free** (30k credits/mo, up to **30** concurrent jobs,
-resource classes S–L), so serializing the gate is unnecessary. Jobs share no
-artifacts; `requires` chains are omitted on purpose.
+Jobs run **serially** (`bootstrap → py-unit → rust → sast`) so a near-empty
+Free credit pool can complete cheaper jobs instead of blocking four concurrent
+starts. Total credits for a green run are unchanged; peak concurrency is 1.
+`sast` uses a **medium** Rust executor (not `large`) to cut burn further.
+`rust` stays on `large` (medium OOMs on cold workspace clippy/test).
+
+### Out of credits (`free-plan-no-credits-available`)
+
+If every job fails instantly with **no steps**, CircleCI blocked the run before
+checkout — this is **not** a product-test failure. Recovery:
+
+1. [app.circleci.com](https://app.circleci.com) → **Organization Settings → Plan**
+   for `RiboRabbit`: refill Free credits, raise any spending limit of 0, or upgrade.
+2. Re-run the pipeline on the PR branch (or push a commit).
+3. Confirm with the token: job `messages[].reason` should no longer be
+   `free-plan-no-credits-available`.
+
+Agents with `CIRCLECI_TOKEN` can diagnose:
+
+```bash
+curl -sS -H "Circle-Token: $CIRCLECI_TOKEN" \
+  "https://circleci.com/api/v2/project/gh/RiboRabbit/symbotree/job/<N>" \
+  | jq '.status, .messages'
+```
+
+Do **not** treat credit-blocked red checks as code regressions; run local parity
+below until credits are restored.
 
 ## Connect the repo (one-time)
 

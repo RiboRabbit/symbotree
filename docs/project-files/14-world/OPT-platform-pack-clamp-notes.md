@@ -35,5 +35,6 @@ Full CircleCI-equivalent local suite run under `LOAD=0` / `SYMBOTREE_SIGMA_WEIGH
 
 - `cargo fmt --all -- --check` · `clippy --workspace --all-targets -D warnings` · `test --workspace` · bootstrap ×2 · differential SAST · ruff · pytest unit — **green**
 - COGARCH-3522 dry retrain: `committed_sources_only` ingest skips ephemeral `.symbotree/` clinic/trail/live heal so `n_train=125` / pin `57319b31…` bit-reproduces without maturity overwrite
+- CircleCI PR checks red with `free-plan-no-credits-available` (jobs never started) — not a code failure; local suite green. Config: serialize gate + medium SAST executor to cut Free-plan burn; restore credits under org Plan then re-run.
 
 Also fixed CI hygiene discovered while running the suite: LIVE-0012 `index_reply_bounded` validator, ruff unused `os`, WORLD-3605/3606 `cal_gate.passed` under LOAD=0 pin.

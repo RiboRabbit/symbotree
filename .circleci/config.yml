@@ -19,6 +19,18 @@ executors:
       RUST_BACKTRACE: "1"
       CARGO_TERM_PROGRESS_WHEN: never
 
+  # SAST is a single-crate release build + scan — medium avoids burning large
+  # credits when the Free plan is near empty (see CIRCLECI-product-ci.md).
+  rust-sast-executor:
+    docker:
+      - image: cimg/rust:1.85
+    resource_class: medium
+    working_directory: ~/project
+    environment:
+      CARGO_TERM_COLOR: always
+      RUST_BACKTRACE: "1"
+      CARGO_TERM_PROGRESS_WHEN: never
+
   python-executor:
     docker:
       - image: cimg/python:3.12.11
@@ -38,6 +50,18 @@ commands:
       - run:
           name: rustup update stable
           command: |
+            set -euxo pipefail
+            # Skip rustup download when image rustc already meets the floor —
+            # saves Free-plan credits on warm cimg/rust executors.
+            need="1.85.0"
+            cur="$(rustc --version | awk '{print $2}')"
+            lowest="$(printf '%s\n%s\n' "$need" "$cur" | sort -V | head -1)"
+            if [[ "$lowest" == "$need" ]]; then
+              rustup component add rustfmt clippy
+              rustc --version
+              cargo --version
+              exit 0
+            fi
             rustup update stable
             rustup default stable
             rustup component add rustfmt clippy
@@ -206,7 +230,7 @@ jobs:
             echo "second_bootstrap_seconds=$((end-start))"
 
   sast:
-    executor: rust-executor
+    executor: rust-sast-executor
     steps:
       - checkout
       - ensure-recent-rust
@@ -282,10 +306,18 @@ jobs:
             fi
 
 workflows:
-  # Parallel gate — Free plan concurrency is 30; jobs share no artifacts.
+  # Serialized gate: same total work, but only one paid executor at a time so a
+  # near-empty Free credit pool can finish cheap jobs instead of blocking four
+  # concurrent starts with free-plan-no-credits-available.
   ci:
     jobs:
       - bootstrap
-      - py-unit
-      - rust
-      - sast
+      - py-unit:
+          requires:
+            - bootstrap
+      - rust:
+          requires:
+            - py-unit
+      - sast:
+          requires:
+            - rust
