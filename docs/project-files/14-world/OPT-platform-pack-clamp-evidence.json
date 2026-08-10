@@ -264,10 +264,25 @@
   ],
   "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
   "local_ci": {
-    "fmt": true,
-    "clippy_LOAD0_D_warnings": true,
-    "test_workspace_LOAD0": true,
-    "unit_clamp_tests": true
+    "fmt_check": true,
+    "clippy_workspace_all_targets_LOAD0_D_warnings": true,
+    "test_workspace_LOAD0_SIGMA_LOAD0": true,
+    "bootstrap_idempotent": true,
+    "sast_diff_mcp_platform": true,
+    "sast_finding_count": 0,
+    "py_ruff": true,
+    "py_unit_except_preexisting_retrain_bit_identity": true,
+    "py_preexisting_fail": {
+      "id": "test_dry_retrain_to_temp_does_not_clobber_pin",
+      "ticket": "COGARCH-3522",
+      "note": "Dry retrain n_train=128 vs committed pin n_train=125 \u2192 content_hash 4f59934b\u2026 \u2260 EXPECTED 57319b31\u2026; pin bytes not clobbered. Pre-existing corpus/pin drift on main; not introduced by OPT-platform-pack-clamp. No maturity mute.",
+      "maturity_sha256_unchanged": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
+    },
+    "ci_fixes_this_pr": [
+      "index_reply_bounded accepts LIVE-0012 rank_path_only_index_page",
+      "ruff unused import os (fleet_kpi_gate, test_multi_host_soak)",
+      "world_3605/3606 cal_gate.passed honest under SYMBOTREE_SIGMA_WEIGHTS_LOAD=0"
+    ]
   },
   "pr": {
     "number": 255,

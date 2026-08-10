@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-
 from symbotree_orchestrator.multi_host_soak import (
     E4_ABSENT,
     E4_TWO_HOST,

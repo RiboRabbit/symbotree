@@ -120,7 +120,22 @@ fn world_3606_k_agent_orchestrator_matrix() {
         let world_id = format!("tenant:alpha:w3606-k{k}-{}", uuidish());
         let land = land_world(&world_id, &cache);
         assert_eq!(land["ok"], true);
-        assert_eq!(land["plasticity"]["cal_gate"]["passed"], true);
+        // COGARCH-3515: CI pin SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 ⇒ Fixed source ⇒
+        // cal_gate.passed=false; expected_hash still echoes the maturity pin.
+        let sigma_load = std::env::var("SYMBOTREE_SIGMA_WEIGHTS_LOAD").unwrap_or_default();
+        let load0_pin = matches!(
+            sigma_load.trim().to_ascii_lowercase().as_str(),
+            "0" | "false" | "no" | "off"
+        );
+        assert_eq!(
+            land["plasticity"]["cal_gate"]["expected_hash"],
+            "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+        );
+        if load0_pin {
+            assert_eq!(land["plasticity"]["cal_gate"]["passed"], false);
+        } else {
+            assert_eq!(land["plasticity"]["cal_gate"]["passed"], true);
+        }
         assert_eq!(land["plasticity"]["mcp_tools_new"], 0);
         let prior_h_s = land["H(S)"].as_str().unwrap().to_string();
 

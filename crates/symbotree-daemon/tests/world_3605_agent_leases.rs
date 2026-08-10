@@ -81,7 +81,28 @@ fn world_3605_two_agent_disjoint_vs_overlap_matrix() {
 
     let land = land_world(&world_id, &cache);
     assert_eq!(land["ok"], true);
-    assert_eq!(land["plasticity"]["cal_gate"]["passed"], true);
+    // COGARCH-3515: under CI pin SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 the active
+    // WeightSource is Fixed ⇒ cal_gate.passed=false (fail-closed updates).
+    // Pin identity still echoes on expected_hash; default-on LOAD keeps Cal.
+    let sigma_load = std::env::var("SYMBOTREE_SIGMA_WEIGHTS_LOAD").unwrap_or_default();
+    let load0_pin = matches!(
+        sigma_load.trim().to_ascii_lowercase().as_str(),
+        "0" | "false" | "no" | "off"
+    );
+    assert_eq!(
+        land["plasticity"]["cal_gate"]["expected_hash"],
+        "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+    );
+    if load0_pin {
+        assert_eq!(land["plasticity"]["cal_gate"]["passed"], false);
+        let reason = land["plasticity"]["reason"].as_str().unwrap_or("");
+        assert!(
+            reason == "load0_pin" || reason == "plasticity_disabled",
+            "unexpected plasticity reason under LOAD=0: {reason}"
+        );
+    } else {
+        assert_eq!(land["plasticity"]["cal_gate"]["passed"], true);
+    }
     assert_eq!(land["plasticity"]["mcp_tools_new"], 0);
 
     // Agent A: daemon continent write. Agent B: decoder continent write.

@@ -28,3 +28,12 @@ Measured only: attach ok (7), drain ok (0/0 dropped). **p95 not instrumented** �
 ## Non-claims
 
 No multi-host / unlock / L5 / edge widen / maturity mutate / new tool or mode.
+
+## Local CI
+
+Full CircleCI-equivalent local suite run under `LOAD=0` / `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`:
+
+- `cargo fmt --all -- --check` · `clippy --workspace --all-targets -D warnings` · `test --workspace` · bootstrap ×2 · differential SAST · ruff · pytest unit — **green**
+- Pre-existing only: `test_dry_retrain_to_temp_does_not_clobber_pin` (COGARCH-3522 corpus `n_train` 128 vs pin 125); maturity pin untouched
+
+Also fixed CI hygiene discovered while running the suite: LIVE-0012 `index_reply_bounded` validator, ruff unused `os`, WORLD-3605/3606 `cal_gate.passed` under LOAD=0 pin.
