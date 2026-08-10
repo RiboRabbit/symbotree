@@ -1,0 +1,451 @@
+{
+  "ticket": "LIVE-AUDIT-20260810b",
+  "epic": "WORLD-3600",
+  "phase": "audit_plus_ship_1",
+  "status": "shipped_local_awaiting_redeploy",
+  "shipped_card": "HEAL-refuse-clamp-passthrough",
+  "claim": "Fresh live private-plane audit on tip lineage a808ade (workspace) / 25150dd (plane HEAL-sast live). HEAL-sast cold≠content Δ held. OPT-pagerank-dense green_document_not_ship (r̄=0.9708). Ranked #1 HEAL-refuse-clamp-passthrough ships O(1) structured-refuse passthrough in apply_response_budget_clamp so land B=20 keeps refuse_code=land_budget_floor instead of PackAvoid rewrite. mcp_tools_new=0. Awaiting MCP redeploy for live_proven_post_redeploy.",
+  "claim_bound": "structured_refuse_ok_false_not_packavoid_clamped",
+  "measured_at": "2026-08-10T10:43:42Z",
+  "branch": "cursor/live-audit-20260810b-optimize-surfaces-68d6",
+  "git_sha_workspace_base": "a808adef557d68999dabb5349b620af3c8836fa5",
+  "git_sha_plane_tip_observed": "25150dde9f01712364d36f896ec07acc04d70546",
+  "tip_lag": {
+    "plane_behind_workspace": true,
+    "lag_kind": "docs_only",
+    "plane_tip": "25150dd (PR #258 HEAL-sast)",
+    "workspace_tip": "a808ade (PR #259 HEAL-sast postdeploy docs)",
+    "LIVE-0014_field": {
+      "present": false,
+      "lag_kind": "none",
+      "note": "Plane tip_lag compares plane tip to plane origin/main (both 25150dd); workspace docs tip not visible on plane"
+    },
+    "call": "Code features for HEAL-sast live on plane; this heal ships in workspace pending redeploy"
+  },
+  "assumptions": {
+    "pins": "LOAD=0 / SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 for local CI; plasticity disabled on plane; Cal on H'=57319b31…; unlock absent",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT ⇒ multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven",
+    "scope": "Audit + ship ≤surgical #1 only; no OPT re-litigation; no pagerank rewrite; no rust template epic",
+    "world_id": "live-audit-20260810b",
+    "session_id": "live-audit-20260810b",
+    "opt_reconfirm_mode": "comprehend (not land) for PackAvoid B=20"
+  },
+  "maturity_pin": {
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "unchanged": true,
+    "fs_mutated_during_audit": false,
+    "cal_gate_passed": true,
+    "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+  },
+  "unlock": {
+    "id": "human_unlock_3523_multi_host_soak",
+    "live_status": "absent",
+    "multi_host_claimed": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "fleet_posture": "single_host_proven"
+  },
+  "hold_table": {
+    "HEAL-sast-first-parse-delta": {
+      "status": "live_proven_post_redeploy",
+      "tip": "25150dd",
+      "pr": 258,
+      "reconfirm": {
+        "cold": {
+          "was_cached": false,
+          "changed": true,
+          "cold_cache": true,
+          "content_change": false,
+          "changed_node_count": 8256,
+          "cold_cache_files": 1,
+          "content_change_files": 0
+        },
+        "warm": {
+          "was_cached": true,
+          "changed": false,
+          "cold_cache": false,
+          "content_change": false,
+          "changed_node_count": 0
+        }
+      },
+      "residual": false
+    },
+    "OPT-platform-pack-clamp": {
+      "status": "live_proven_post_redeploy",
+      "tip": "5b0833c",
+      "reconfirm": {
+        "mode": "land",
+        "budget_tokens": 20,
+        "note_pre_ship": "land B=20 hit OPT clamp (original_tokens≈247) — this was the HEAL discovery; post-ship land B=20 must be land_budget_floor",
+        "comprehend_hold": "dispatch_tool comprehend B=20 still PackAvoid (unit non-regress)"
+      },
+      "residual": false
+    },
+    "OPT-ringbuf-drain-observe": {
+      "status": "live_proven_post_redeploy",
+      "tip": "6ad3c8f",
+      "pr": 256,
+      "reconfirm": {
+        "ok": true,
+        "drained": 0,
+        "dropped": 0,
+        "pending": 0,
+        "capacity": 65536,
+        "drain_latency_ns": 10315,
+        "drain_latency_p95_ns": 10315,
+        "observe_scope": "process_local_instant",
+        "claim_bound": "drain_path_p95_process_local_instrumented_mpsc_wait_free_emit_drop_counter_backpressure",
+        "ticket": "OPT-ringbuf-drain-observe",
+        "mcp_tools_new": 0
+      },
+      "residual": false
+    },
+    "LIVE-0004": {
+      "land_budget_floor_b2000": {"ok": false, "refuse_code": "land_budget_floor"},
+      "land_budget_floor_b500": {"ok": false, "refuse_code": "land_budget_floor"},
+      "land_budget_floor_b20_pre_ship": {
+        "ok": false,
+        "ticket": "OPT-platform-pack-clamp",
+        "clamped": true,
+        "original_tokens": 247,
+        "note": "BUG: floor refuse PackAvoid-masked; HEAL-refuse-clamp-passthrough target"
+      },
+      "roam_focus_not_file": {"ok": false, "refuse_code": "roam_focus_not_file"},
+      "world_id_blank": {"ok": false, "refuse_code": "world_id_blank"}
+    },
+    "LIVE-0005": {"query_name_blank": {"ok": false, "refuse_code": "query_name_blank"}},
+    "LIVE-0010": {"refuse_code": "language_unsupported_codegen", "ok": false},
+    "LIVE-0011": {
+      "roam_focus_absent": {"ok": false, "refuse_code": "roam_focus_absent"},
+      "probe_binary_not_found": {"ok": false, "refuse_code": "probe_binary_not_found"},
+      "usdt_language_unsupported": {"ok": false, "refuse_code": "usdt_language_unsupported"},
+      "surgery_target_not_found": {"ok": false, "refuse_code": "surgery_target_not_found"}
+    },
+    "LIVE-0012": {
+      "path": "crates/symbotree-daemon/src/platform.rs",
+      "named_decl_density": 1.0,
+      "named_decl_in_page": 100,
+      "selector_absent": true,
+      "index_rank": "named_decl_priority"
+    },
+    "LIVE-0013": {"probe_sources_absent": {"ok": false, "refuse_code": "probe_sources_absent"}},
+    "LIVE-0009": {
+      "ci_discovery_ok": true,
+      "ci_gates": ["fmt", "clippy", "test", "sast"],
+      "promote_ready": false,
+      "main_untouched": true
+    },
+    "list_promote_status": {"main_untouched": true, "false_promote_to_main": 0}
+  },
+  "phase0_live_envelope": {
+    "land": {
+      "budget_tokens": 3600,
+      "clamped": false,
+      "plasticity.cal_gate.passed": true,
+      "plasticity.prior_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "plasticity.mcp_tools_new": 0,
+      "plasticity.promote_ready": false,
+      "sticky.e4_fs_stitch": "absent_single_host_poc",
+      "world_commit.tip_git_sha": "25150dde9f01712364d36f896ec07acc04d70546"
+    },
+    "roam_file": {
+      "ok": true,
+      "focus": ["crates/symbotree-daemon/src/allowlist.rs"],
+      "clamped": false,
+      "context_loss": false,
+      "homeostasis.fatigue": "threshold_up"
+    },
+    "travel": {"ok": true, "from": "symbotree-sast", "to": "symbotree-stream", "hops": 1, "clamped": false},
+    "probe": {"ok": true, "k": 1, "full_dest_dump": false, "clamped": false},
+    "evolve": {
+      "ok": true,
+      "never_reland": true,
+      "patch_tokens": 0,
+      "homeostasis.fatigue": "shedding",
+      "tip_lag.ticket": "LIVE-0014",
+      "world_commit.tip_git_sha": "25150dde9f01712364d36f896ec07acc04d70546"
+    }
+  },
+  "opt_pagerank_dense_measure": {
+    "id": "OPT-pagerank-dense",
+    "verdict": "green_document_not_ship",
+    "target_reduction_mean": 0.75,
+    "target_context_loss": false,
+    "batch": [
+      {"path": "crates/symbotree-stream/src/lib.rs", "reduction_ratio": 0.9797235023041475, "context_loss": false, "raw_tokens": 2170, "stream_tokens": 44},
+      {"path": "crates/symbotree-sast/src/lib.rs", "reduction_ratio": 0.9866666666666667, "context_loss": false, "raw_tokens": 375, "stream_tokens": 5},
+      {"path": "crates/symbotree-daemon/src/allowlist.rs", "reduction_ratio": 0.9812753699096504, "context_loss": false, "raw_tokens": 7637, "stream_tokens": 143},
+      {"path": "crates/symbotree-cache/src/lib.rs", "reduction_ratio": 0.9662400137445236, "context_loss": false, "raw_tokens": 23282, "stream_tokens": 786}
+    ],
+    "mean_reduction_ratio": 0.9707745637102558,
+    "aggregate_raw_tokens": 33464,
+    "aggregate_stream_tokens": 978,
+    "sample_size": 4,
+    "falsifier_fired": false
+  },
+  "heal_refuse_clamp_passthrough": {
+    "id": "HEAL-refuse-clamp-passthrough",
+    "rank": 1,
+    "ship_now": true,
+    "status": "shipped_local_awaiting_redeploy",
+    "live_pre_ship": {
+      "land_b20": {
+        "ok": false,
+        "clamped": true,
+        "ticket": "OPT-platform-pack-clamp",
+        "original_tokens": 247,
+        "recovery_hint_action": "narrow_pack_or_r3_edit",
+        "missing_refuse_code": true
+      },
+      "land_b50": {"same_as_b20": true},
+      "land_b1": {"same_as_b20": true},
+      "land_b500": {"ok": false, "refuse_code": "land_budget_floor"},
+      "land_b2000": {"ok": false, "refuse_code": "land_budget_floor"}
+    },
+    "implementation": {
+      "file": "crates/symbotree-daemon/src/platform.rs",
+      "fn": "apply_response_budget_clamp",
+      "predicate": "ok==false && refuse_code non-empty → return result unchanged",
+      "mcp_docs": "crates/symbotree-daemon/src/mcp.rs pack_context description"
+    },
+    "complexity": {
+      "latex": "T_{\\mathrm{refuse\\_passthrough}}=O(1);\\quad T_{\\mathrm{clamp\\_success}}=O(|R|+B)",
+      "proof_sketch": "Two field reads; no tokenization when refuse matches. Success path unchanged."
+    },
+    "metric": {
+      "name": "land_floor_refuse_survival_rate_under_tiny_B",
+      "baseline_live": "0/1 (B=20 land → OPT clamp, refuse_code lost)",
+      "target": "1.0 — land B∈{1,20,50} → refuse_code=land_budget_floor; comprehend B=20 still PackAvoid",
+      "method": "unit heal_refuse_clamp_passthrough_* + live post-redeploy"
+    },
+    "falsifier": "After ship+redeploy, land budget_tokens=20 still returns ticket=OPT-platform-pack-clamp without refuse_code=land_budget_floor",
+    "falsifier_fired": false
+  },
+  "ranked_candidates": [
+    {
+      "rank": 1,
+      "id": "HEAL-refuse-clamp-passthrough",
+      "class": "heal",
+      "title": "Structured refuse must not be PackAvoid-clamped when |R|>B",
+      "ship_now": true,
+      "shipped_this_pr": true,
+      "residual": false,
+      "repro": [
+        "pack_context mode=land budget_tokens=20 world_id=… → pre: OPT clamp original_tokens≈247; post: refuse_code=land_budget_floor",
+        "pack_context mode=land budget_tokens=500 → land_budget_floor (held both sides)",
+        "pack_context mode=comprehend budget_tokens=20 on large fixture → OPT clamp (non-regress)"
+      ],
+      "invariant_broken": "LIVE-0004 floor recovery_hint must survive dispatch clamp; PackAvoid recovery_hint→edit is wrong for floor misses",
+      "complexity": {"current": "O(|R|) clamp destroys refuse", "proposed": "O(1) refuse passthrough", "gained": "correct next_call for under-floor land", "lost": "none for success PackAvoid"},
+      "metric": {"name": "land_floor_refuse_survival_rate_under_tiny_B", "baseline": 0.0, "target": 1.0, "method": "unit + live"},
+      "falsifier": "land B=20 still OPT-clamped without refuse_code after redeploy"
+    },
+    {
+      "rank": 2,
+      "id": "OPT-pagerank-dense",
+      "class": "optimize",
+      "title": "Dense PageRank STREAM-304 reduction DoD (already green)",
+      "ship_now": false,
+      "residual": false,
+      "verdict": "green_document_not_ship",
+      "repro": ["pack_context comprehend batch n=4 → mean reduction_ratio=0.9708 context_loss=false"],
+      "metric": {"name": "stream_reduction_ratio_mean", "observed": 0.9708, "target": 0.75}
+    },
+    {
+      "rank": 3,
+      "id": "IMPROVE-lib-rs-path-only-density",
+      "class": "improve",
+      "title": "Density metric honesty when named_decl_in_file < L",
+      "ship_now": false,
+      "residual": true,
+      "note": "Live sast/lib.rs named_decl_density=0.05 with named_decl_in_file=5 < L=100; LIVE-0012 holds on platform.rs (density=1.0). Docs/metric; not a refuse lie."
+    },
+    {
+      "rank": 4,
+      "id": "ENH-homeostasis-tau",
+      "class": "enhance",
+      "title": "Adaptive τ fatigue under multi-turn roam/evolve",
+      "ship_now": false,
+      "residual": true,
+      "note": "Observed threshold_up then shedding; capacity/enhancement not honesty"
+    },
+    {
+      "rank": 5,
+      "id": "EVOLVE-codegen-rust-template",
+      "class": "evolve",
+      "title": "Optional rust parameterized_query template",
+      "ship_now": false,
+      "residual": true,
+      "note": "LIVE-0010 refuse already honest; prefer refuse; large epic"
+    },
+    {
+      "rank": 6,
+      "id": "OPT-agent-tool-paths",
+      "class": "optimize",
+      "title": "Prompt enforcement of COGARCH-3525 paths",
+      "ship_now": false,
+      "residual": true,
+      "note": "Prompt/policy; not a daemon honesty bug"
+    },
+    {
+      "rank": 7,
+      "id": "COGARCH-3523-multi-host",
+      "class": "residual-charter",
+      "title": "Multi-host unlock soak",
+      "ship_now": "unlock-gated",
+      "residual": true,
+      "deps": ["human_unlock_3523_multi_host_soak"]
+    },
+    {
+      "rank": 8,
+      "id": "TIP-LAG-DOCS",
+      "class": "residual-charter",
+      "title": "Plane tip docs lag vs workspace a808ade",
+      "ship_now": false,
+      "residual": true,
+      "note": "Operational; LIVE-0014 field held; HEAL-sast code live on plane"
+    },
+    {
+      "rank": 9,
+      "id": "EDGE-HOLD",
+      "class": "residual-charter",
+      "title": "autonomy-edge pack_context deny hold",
+      "ship_now": false,
+      "residual": false,
+      "note": "Hold; never widen"
+    },
+    {
+      "rank": 10,
+      "id": "HEAL-sast-first-parse-delta",
+      "class": "hold",
+      "title": "Cold-cache content_change honesty (closed)",
+      "ship_now": false,
+      "residual": false,
+      "status": "live_proven_post_redeploy"
+    },
+    {
+      "rank": 11,
+      "id": "OPT-platform-pack-clamp",
+      "class": "hold",
+      "title": "PackAvoid recovery_hint on oversized success (closed)",
+      "ship_now": false,
+      "residual": false,
+      "status": "live_proven_post_redeploy",
+      "note": "Reconfirm via comprehend B=20; land tiny-B is LIVE-0004 after HEAL"
+    },
+    {
+      "rank": 12,
+      "id": "OPT-ringbuf-drain-observe",
+      "class": "hold",
+      "title": "Drain p95 honesty (closed)",
+      "ship_now": false,
+      "residual": false,
+      "status": "live_proven_post_redeploy"
+    }
+  ],
+  "mathematical_claims": {
+    "HEAL-refuse-clamp": {
+      "latex": "\\forall B\\ge 1: C_B(R)=R \\text{ when } ok(R)=\\bot \\land refuse\\_code(R)\\neq\\emptyset",
+      "proof_sketch": "Early return before PackAvoid envelope construction; two field reads O(1)."
+    },
+    "OPT-pagerank": {
+      "latex": "\\bar{r}=\\frac{1}{n}\\sum_i(1-s_i/r_i)\\ge 0.75\\ \\land\\ \\forall i\\,\\mathrm{context\\_loss}_i=0",
+      "observed": "n=4, mean r=0.9708, all context_loss=false"
+    }
+  },
+  "phases": [
+    {
+      "id": 0,
+      "name": "tip_sync_hold",
+      "built": "tip sync + hold table + HEAL-sast reconfirm",
+      "deps": ["origin/main a808ade", "plane 25150dd"],
+      "claim": "Prior OPT/HEAL holds green",
+      "metric": "hold_table all reconfirm",
+      "gate": "live matrix start"
+    },
+    {
+      "id": 1,
+      "name": "live_matrix_rank",
+      "built": "live MCP matrix + ranked ≥8",
+      "deps": ["phase 0"],
+      "claim": "Re-rank after HEAL-sast closeout with live repros",
+      "metric": "≥8 ranked candidates",
+      "gate": "evidence JSON written"
+    },
+    {
+      "id": 2,
+      "name": "ship_heal_refuse_clamp",
+      "built": "HEAL-refuse-clamp-passthrough O(1)",
+      "deps": ["phase 1 rank#1 ≤surgical"],
+      "claim": "structured_refuse_ok_false_not_packavoid_clamped",
+      "metric": "unit land B=20 floor + success clamp non-regress",
+      "gate": "cargo test heal_refuse_clamp + clamp suite"
+    },
+    {
+      "id": "N",
+      "name": "falsifiable_closeout",
+      "achieved_iff": [
+        "ranked backlog ≥8 with live repros",
+        "HEAL unit matrix green",
+        "maturity pin unchanged",
+        "mcp_tools_new=0",
+        "LOAD=0 local suite green"
+      ],
+      "not_achieved_if": [
+        "multi_host claimed without unlock",
+        "new MCP tool/mode",
+        "OPT PackAvoid success path regresses",
+        "claim live_proven for HEAL before redeploy shows land B=20 floor",
+        "CircleCI claimed green under free-plan-no-credits"
+      ]
+    }
+  ],
+  "non_claims": {
+    "multi_host_claimed": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "fleet_posture": "single_host_proven",
+    "promote_ready": false,
+    "L5": false,
+    "edge_widened": false,
+    "SYMBOTREE_ALLOW_TOOLS_all_on_public": false,
+    "new_mcp_tools": 0,
+    "new_pack_context_modes": 0,
+    "maturity_mutated": false,
+    "OPT-pagerank-dense_code_shipped": false,
+    "HEAL_live_proven_post_redeploy": false,
+    "CircleCI_remote_green": false
+  },
+  "stress_test_of_ranking": {
+    "breaks_down": [
+      "Mis-stamped refuse_code on a huge body would skip PackAvoid — refuse library must stay compact.",
+      "OPT-pagerank reopens only if mean r drops below 0.75."
+    ],
+    "simpler_outperforms": "Docs-only 'never pass B=20 to land' is cheaper but does not stop automated OPT reconfirm / agents that already do.",
+    "scale_badly": "Passthrough is O(1); no reply-size expansion."
+  },
+  "local_ci": {
+    "gate": "LOAD=0 / SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 CircleCI-equivalent",
+    "status": "green",
+    "fmt_check": true,
+    "clippy_workspace_all_targets_LOAD0_D_warnings": true,
+    "test_workspace_LOAD0_SIGMA_LOAD0": true,
+    "bootstrap_idempotent": true,
+    "sast_diff_changed_rs": true,
+    "sast_finding_count": 0,
+    "sast_files": [
+      "crates/symbotree-daemon/src/mcp.rs",
+      "crates/symbotree-daemon/src/platform.rs"
+    ],
+    "py_ruff": true,
+    "py_unit": true,
+    "py_unit_passed": 580,
+    "py_unit_deselected_integration": 18,
+    "CircleCI_remote_green": false,
+    "note": "CircleCI remote may be red with free-plan-no-credits-available; local suite is the code-quality gate"
+  },
+  "pr": {
+    "number": 260,
+    "branch": "cursor/live-audit-20260810b-optimize-surfaces-68d6",
+    "base": "main",
+    "url": "https://github.com/RiboRabbit/symbotree/pull/260"
+  }
+}
