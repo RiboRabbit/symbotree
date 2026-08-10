@@ -1,0 +1,182 @@
+{
+  "ticket": "OPT-ringbuf-drain-observe",
+  "title": "Ringbuf drain/attach latency observability + drop honesty (p95 instrumented)",
+  "status": "unit_proven",
+  "claim": "Drain path exposes process-local Instant latency (this-call + rolling nearest-rank p95 over W=256) and top-level emitted/dropped/pending/capacity honesty on drain_probe_telemetry / draining list_telemetry_events, without a new MCP tool or pack_context mode. Emit remains wait-free with drop-on-full backpressure. No ring algorithm redesign.",
+  "claim_bound": "drain_path_p95_process_local_instrumented_mpsc_wait_free_emit_drop_counter_backpressure",
+  "mathematical_claim": "T_try_push amortized O(1) CAS (O(1) drop when full); T_try_pop O(1); T_drain(m)=O(min(m,pending)); observe record O(W log W) nearest-rank p95. M/M/1/C loss: Pr(drop)=pi_C; wall-clock drain latency closed form intractable under OS scheduling → LOAD=0 Instant sampling with warm-up discard. Sample-size rule of thumb n≳73 for ε=0.05 coverage on F(q_0.95).",
+  "proof_sketch": "Unit: percentile_nearest_rank order statistic; rolling window stamps DrainObserveSnapshot; full-ring 1k overflows finish <20ms with dropped=1000. Contention harness (8 producers × 500 events, C=4096, batch=32, warm_up=5) → accounting_ok ∧ p95_in_sample_range ∧ sample_count≥20. Platform unit: empty drain + loaded drain (N=64) stamp ticket/claim_bound/mcp_tools_new=0 and latency fields. Live Phase 0: empty drain on tip 5b0833c drained=0 pending=0 dropped=0 (valid observation; no invented probe traffic). Live p95 fields require redeploy of this PR.",
+  "assumptions": {
+    "p95_scope": "process_local Instant of drain path and/or attach-under-concurrent-drain harness — not fleet SLO",
+    "empty_drain_valid": true,
+    "load_ring_in_tests_for_contention_p95": true,
+    "counters_alone_do_not_close_residual": true,
+    "pins": "LOAD=0 for CI; PLASTICITY disabled; no PROMOTE_AUTHORIZE; no SYNC_PEER/SYNC_RPC; FS_IDENTITY=session/workspace_session; HUMAN_UNLOCK_3523 absent; no MATURITY_RETRAIN; no DURABLE_WRITE promote; no PLASTIC_CRDT",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT => multi_host_claimed=0 AND e4_fs_stitch=absent_single_host_poc AND fleet_posture=single_host_proven",
+    "scope": "≤surgical observe honesty; mcp_tools_new=0; no multi-host invent; no L5; no maturity silent mutate; no ring redesign unless wait-free/no-drop claims falsified under stated load",
+    "live_plane": "Phase 0 empty-drain + OPT clamp recovery_hint reconfirmed on tip 5b0833c; ringbuf p95 fields need redeploy for live_proven_post_redeploy"
+  },
+  "phase0": {
+    "world_id": "opt-ringbuf-drain-observe-a28d",
+    "session_id": "opt-ringbuf-drain-a28d",
+    "workspace_tip_git_sha": "5b0833c",
+    "plane_tip_git_sha": "5b0833c",
+    "origin_main_tip_git_sha": "5b0833c",
+    "opt_clamp_live_reconfirm": {
+      "ticket": "OPT-platform-pack-clamp",
+      "pack_context_budget_tokens": 20,
+      "path": "crates/symbotree-daemon/src/platform.rs",
+      "clamped": true,
+      "recovery_hint_action": "narrow_pack_or_r3_edit",
+      "claim_bound": "clamp_truncation_not_full_intent_prefer_R3_edit_or_higher_threshold",
+      "mcp_tools_new": 0,
+      "live_recovery_hint_post_redeploy": true,
+      "status_stamp": "live_proven_post_redeploy"
+    },
+    "live_empty_drain": {
+      "tool": "drain_probe_telemetry",
+      "ok": true,
+      "drained": 0,
+      "pending": 0,
+      "dropped": 0,
+      "emitted": 0,
+      "capacity": 65536,
+      "lock_free": true,
+      "note": "Empty drain is a valid live observation; p95 fields absent on pre-ship tip — expected until redeploy"
+    },
+    "plasticity": {
+      "mcp_tools_new": 0,
+      "promote_ready": false,
+      "maturity_fs_mutated": false,
+      "prior_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+    },
+    "hold_table": {
+      "LIVE-0009_ci_discovery": {
+        "pass": true,
+        "ci_discovery_ok": true,
+        "promote_ready": false
+      },
+      "LIVE-0013_probe_sources_absent": {
+        "pass": true,
+        "refuse_code": "probe_sources_absent"
+      },
+      "LIVE-0014_tip_lag": {
+        "pass": true,
+        "present": false,
+        "lag_kind": "none"
+      },
+      "OPT-platform-pack-clamp": {
+        "pass": true,
+        "live_recovery_hint_post_redeploy": true
+      }
+    }
+  },
+  "design": {
+    "surface": [
+      "crates/symbotree-instrument/src/ringbuf.rs (DrainLatencyWindow, percentile_nearest_rank, observe_drain_under_contention)",
+      "crates/symbotree-daemon/src/platform.rs (drain_telemetry_batch Instant + honesty stamp)",
+      "crates/symbotree-daemon/src/mcp.rs (drain_probe_telemetry description)"
+    ],
+    "fields_added_on_drain": [
+      "drain_latency_ns",
+      "drain_latency_p95_ns",
+      "drain_observe_samples",
+      "drain_observe_window",
+      "emitted",
+      "dropped",
+      "pending",
+      "capacity",
+      "observe_scope=process_local_instant",
+      "claim_bound",
+      "ticket=OPT-ringbuf-drain-observe",
+      "mcp_tools_new=0"
+    ],
+    "complexity": {
+      "try_push": "O(1) amortized CAS; O(1) drop-on-full",
+      "try_pop": "O(1)",
+      "drain_m": "O(min(m, pending))",
+      "observe_record": "O(W log W) sort, W=256",
+      "contention_harness": "O(P·E + D) with P producers, E events/producer, D drain calls"
+    },
+    "given_up": "Fleet-wide p95 SLO; cross-host latency aggregation; inventing live probe traffic for pretty numbers",
+    "gained": "Falsifiable process-local p95 + drop accounting closes ranked residual honesty gap without new MCP surface"
+  },
+  "what_changed": [
+    "ringbuf.rs: DrainObserveSnapshot + rolling window + percentile_nearest_rank + observe_drain_under_contention",
+    "platform.rs drain_telemetry_batch stamps Instant p95 + counters + claim_bound",
+    "mcp.rs drain_probe_telemetry description mentions OPT-ringbuf-drain-observe",
+    "unit + integration tests for percentile, window, contention, platform stamp",
+    "OPT-platform-pack-clamp stamped live_proven_post_redeploy (recovery_hint reconfirmed)",
+    "WORLD-3600 / WORLD-3608 residual pointers updated",
+    "evidence + notes under docs/project-files/14-world/OPT-ringbuf-drain-observe-*"
+  ],
+  "acceptance": {
+    "percentile_unit": true,
+    "window_unit": true,
+    "full_ring_drop_never_blocks": true,
+    "contention_accounting_ok": true,
+    "contention_p95_in_range": true,
+    "platform_empty_and_loaded_stamp": true,
+    "mcp_tools_new_eq_0": true,
+    "no_new_pack_context_mode": true,
+    "maturity_unchanged": true,
+    "opt_clamp_live_proven_post_redeploy": true,
+    "live_ringbuf_p95_post_redeploy": false
+  },
+  "falsifiers": [
+    "invent promote/sync/multi-host",
+    "claim fleet p95 SLO from process-local Instant",
+    "claim OPT-ringbuf live_proven_post_redeploy before redeploy shows p95 fields",
+    "silent maturity mutate",
+    "add new MCP tool / pack_context mode",
+    "absolute wall-clock CI gate that flakes under LOAD=0 shared runners",
+    "counters-only ship claimed as closing p95 residual"
+  ],
+  "stress_test": {
+    "when_counters_alone_suffice": "If residual were only missing top-level dropped/pending aliases, counters without histograms would close it — but ranked card was explicitly p95_not_instrumented.",
+    "scale_limit": "W=256 mixes empty+loaded samples; agents must condition on drained. Multi-host p95 needs unlock 3523 + distributed clock discipline — out of scope.",
+    "simpler_outperforms": "Single drain_latency_ns without rolling p95 is cheaper and often enough for empty-vs-loaded triage; rolling p95 earns keep for the residual wording and contention harness."
+  },
+  "non_claims": [
+    "multi-host / unlock 3523",
+    "L5 / promote_ready",
+    "autonomy-edge widen / SYMBOTREE_ALLOW_TOOLS=all",
+    "maturity retrain / silent pin overwrite",
+    "new MCP tool / new pack_context mode",
+    "fleet-wide latency SLO",
+    "ring algorithm redesign",
+    "live_proven_post_redeploy for ringbuf p95 fields (needs MCP redeploy)"
+  ],
+  "ranked_residuals": [
+    {
+      "rank": 1,
+      "id": "OPT-ringbuf-drain-observe-live-redeploy",
+      "class": "latency",
+      "residual": true,
+      "note": "unit_proven; stamp live_proven_post_redeploy after private-plane redeploy proves drain_latency_p95_ns on tip"
+    }
+  ],
+  "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+  "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+  "local_ci": {
+    "fmt_check": true,
+    "clippy_workspace_all_targets_LOAD0_D_warnings": true,
+    "test_workspace_LOAD0_SIGMA_LOAD0": true,
+    "bootstrap_idempotent": true,
+    "sast_diff_changed_rs": true,
+    "sast_finding_count": 0,
+    "py_ruff": true,
+    "py_unit": true,
+    "py_unit_passed": 580,
+    "py_unit_deselected_integration": 18,
+    "circleci_remote": "may be red free-plan-no-credits-available; local suite is gate",
+    "maturity_sha256_unchanged": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "maturity_content_hash_unchanged": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+  },
+  "pr": {
+    "number": 256,
+    "branch": "cursor/opt-ringbuf-drain-observe-a28d",
+    "base": "main",
+    "url": "https://github.com/RiboRabbit/symbotree/pull/256"
+  }
+}
