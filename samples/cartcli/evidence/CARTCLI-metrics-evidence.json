@@ -1,0 +1,198 @@
+{
+  "ticket": "CARTCLI-MCP-METRICS-20260810",
+  "title": "CartCLI register/login/add-to-cart + Symbotree stream token/perf metrics",
+  "date_utc": "2026-08-10",
+  "assumptions": [
+    "'card' means shopping cart",
+    "Python CLI with JSON file persistence; SHA-256 password hashes (demo only)",
+    "Symbotree private-plane MCP unavailable this session (discovery error); metrics from local symbotree CLI stream --benchmark (same STREAM-304 accounting as pack_context)"
+  ],
+  "mcp_status": {
+    "server": "symbotree-private-plane",
+    "serverStatus": "error",
+    "note": "pack_context unavailable; used local CLI stream --benchmark equivalent"
+  },
+  "app": {
+    "path": "samples/cartcli/cartcli.py",
+    "commands": [
+      "register",
+      "login",
+      "logout",
+      "catalog",
+      "add",
+      "cart",
+      "quit"
+    ],
+    "unit_tests": {
+      "count": 8,
+      "wall_s": 0.0034,
+      "ok": true
+    },
+    "scripted_demo_ok": true,
+    "perf_100_user_cycle": {
+      "users": 100,
+      "wall_s": 0.09970419399996899,
+      "per_user_ms": 0.99704193999969
+    },
+    "complexity": {
+      "register_login": "O(1) dict ops",
+      "add_to_cart": "O(k) over cart lines k",
+      "view_cart": "O(k)",
+      "persist": "O(|users|+|cart_lines|) JSON rewrite"
+    }
+  },
+  "token_savings": {
+    "tokenizer": "approx_cl100k_offline",
+    "formula": "R = 1 - ranked_stream_tokens / source_tokens; tokens_saved = source - stream",
+    "cartcli_py_threshold_80_context_loss_false": {
+      "path": "samples/cartcli/cartcli.py",
+      "threshold_percentile": 80,
+      "source_tokens": 2069,
+      "ranked_stream_tokens": 86,
+      "tokens_saved": 1983,
+      "reduction_ratio": 0.958434026099565,
+      "reduction_percent": 95.8434,
+      "static_prefix_tokens": 1941,
+      "context_loss_errors": 0,
+      "wall_s": 0.2791
+    },
+    "both_files_threshold_40_context_loss_false": {
+      "paths": [
+        "samples/cartcli/cartcli.py",
+        "samples/cartcli/test_cartcli.py"
+      ],
+      "threshold_percentile": 40,
+      "source_tokens": 2722,
+      "ranked_stream_tokens": 403,
+      "tokens_saved": 2319,
+      "reduction_ratio": 0.8519470977222631,
+      "reduction_percent": 85.1947097722263,
+      "prompt_cache_utilization": 0.9017421602787457,
+      "static_prefix_tokens": 1941,
+      "context_loss_errors": 0,
+      "meets_reduction_target": true,
+      "meets_prompt_cache_target": true,
+      "wall_s": 0.3414,
+      "per_file": [
+        {
+          "path": "samples/cartcli/cartcli.py",
+          "source_tokens": 2069,
+          "ranked_stream_tokens": 291,
+          "tokens_saved": 1778,
+          "reduction_ratio": 0.8593523441275979,
+          "context_loss": false,
+          "raw_ttft_us": 25078
+        },
+        {
+          "path": "samples/cartcli/test_cartcli.py",
+          "source_tokens": 653,
+          "ranked_stream_tokens": 112,
+          "tokens_saved": 541,
+          "reduction_ratio": 0.8284839203675345,
+          "context_loss": false,
+          "raw_ttft_us": 25078
+        }
+      ]
+    },
+    "honesty_threshold_80_batch": {
+      "note": "test_cartcli.py reports context_loss=true at threshold>=50; R4b requires lowering threshold until false \u2014 do not reason from lossy streams",
+      "at_80": {
+        "tokens_saved": 2596,
+        "reduction_ratio": 0.9537105069801617,
+        "context_loss_errors": 1
+      }
+    }
+  },
+  "performance": {
+    "stream_benchmark_model": "STREAM-304 simulated local TTFT (12\u00b5s/token class model); measurement_kind=simulated when local_llm_available=false",
+    "cartcli_py_prefill": {
+      "backend": "local",
+      "intent_count": 1,
+      "local_llm_available": false,
+      "local_path_elapsed_us": 214,
+      "measurement_kind": "simulated",
+      "path": "samples/cartcli/cartcli.py",
+      "prefill_accelerated": true,
+      "raw_thermal_work": 51.886382,
+      "raw_tokens": 2069,
+      "raw_ttft_us": 25078,
+      "stream_thermal_work": 0.11025199999999999,
+      "stream_tokens": 86,
+      "stream_ttft_us": 1282,
+      "thermal_reduction_ratio": 0.9978751264638186,
+      "ttft_speedup": 19.561622464898598
+    },
+    "batch_thr40_mean_ttft_speedup": 5.887268330531315,
+    "batch_thr40_mean_thermal_reduction": 0.972601113908246,
+    "batch_thr40_prefill_reports": [
+      {
+        "backend": "local",
+        "intent_count": 1,
+        "local_llm_available": false,
+        "local_path_elapsed_us": 458,
+        "measurement_kind": "simulated",
+        "path": "samples/cartcli/cartcli.py",
+        "prefill_accelerated": true,
+        "raw_thermal_work": 51.886382,
+        "raw_tokens": 2069,
+        "raw_ttft_us": 25078,
+        "stream_thermal_work": 1.088922,
+        "stream_tokens": 291,
+        "stream_ttft_us": 3742,
+        "thermal_reduction_ratio": 0.9790133372567777,
+        "ttft_speedup": 6.701763762693747
+      },
+      {
+        "backend": "local",
+        "intent_count": 1,
+        "local_llm_available": false,
+        "local_path_elapsed_us": 192,
+        "measurement_kind": "simulated",
+        "path": "samples/cartcli/test_cartcli.py",
+        "prefill_accelerated": true,
+        "raw_thermal_work": 5.280158,
+        "raw_tokens": 653,
+        "raw_ttft_us": 8086,
+        "stream_thermal_work": 0.178528,
+        "stream_tokens": 112,
+        "stream_ttft_us": 1594,
+        "thermal_reduction_ratio": 0.9661888905597144,
+        "ttft_speedup": 5.072772898368883
+      }
+    ],
+    "claims": [
+      {
+        "claim": "Streaming cartcli.py at thr=80 saves 1983 approx_cl100k tokens vs raw source body",
+        "target": "tokens_saved >= 1500 and R >= 0.75 with context_loss=false",
+        "observed": "tokens_saved=1983, R\u22480.9584, context_loss=false",
+        "method": "symbotree stream --benchmark --threshold-percentile 80"
+      },
+      {
+        "claim": "Simulated TTFT speedup stream vs raw for cartcli.py",
+        "target": "ttft_speedup >= 2 with prefill_accelerated=true",
+        "observed": "ttft_speedup=19.562, raw_ttft_us=25078, stream_ttft_us=1282",
+        "method": "STREAM-304 prefill report (simulated)"
+      },
+      {
+        "claim": "CartCLI 100x register+login+add+view+logout",
+        "target": "per_user_ms <= 5 on this VM",
+        "observed": "per_user_ms=0.997",
+        "method": "time.perf_counter wall clock"
+      }
+    ]
+  },
+  "acceptance": {
+    "unit_tests_pass": true,
+    "demo_script_pass": true,
+    "cartcli_stream_context_loss_false_at_80": true,
+    "batch_stream_context_loss_false_at_40": true,
+    "tokens_saved_cartcli_ge_1500": true,
+    "ttft_speedup_ge_2": true
+  },
+  "falsifiers": [
+    "context_loss=true used for reasoning without lowering threshold",
+    "R < 0.75 on cartcli.py at thr=80 with context_loss=false",
+    "unit tests fail",
+    "MCP claimed used while serverStatus=error"
+  ]
+}

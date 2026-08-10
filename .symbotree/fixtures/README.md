@@ -69,3 +69,9 @@ Provenance: source + ELF committed under `.symbotree/fixtures/` (session allowli
 `/usr/bin/true` remains a prior partial smoke only; it does **not** close LIVE-0007.
 
 Hard denies unchanged: no public edge allowlist widen; no `SYMBOTREE_ALLOW_TOOLS=all`.
+
+## CARTCLI — register / login / cart metrics demo
+
+1. Sources: `.symbotree/fixtures/cartcli/` (mirrors `samples/cartcli/`).
+2. Metrics: `samples/cartcli/evidence/CARTCLI-metrics-evidence.json`.
+3. MCP pack_context was unavailable in the authoring session; CLI `stream --benchmark` used.

@@ -52,3 +52,4 @@ venv/
 third_party/bpftime/build/
 samples/bpftime/.output/
 samples/bpftime/victim
+samples/cartcli/store.json
