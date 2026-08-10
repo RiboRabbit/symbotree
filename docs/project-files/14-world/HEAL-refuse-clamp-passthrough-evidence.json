@@ -1,0 +1,46 @@
+{
+  "ticket": "HEAL-refuse-clamp-passthrough",
+  "parent": "LIVE-AUDIT-20260810b",
+  "status": "shipped_local_awaiting_redeploy",
+  "claim_bound": "structured_refuse_ok_false_not_packavoid_clamped",
+  "claim": "Structured ok=false+refuse_code MCP replies pass apply_response_budget_clamp unchanged so LIVE-0004 land_budget_floor survives tiny budget_tokens (B=20) instead of being PackAvoid-rewritten to OPT-platform-pack-clamp with wrong recovery_hint. O(1) field check; success PackAvoid non-regress. mcp_tools_new=0.",
+  "measured_at": "2026-08-10T10:43:42Z",
+  "branch": "cursor/live-audit-20260810b-optimize-surfaces-68d6",
+  "ship_branch": "cursor/live-audit-20260810b-optimize-surfaces-68d6",
+  "implementation": {
+    "files": [
+      "crates/symbotree-daemon/src/platform.rs",
+      "crates/symbotree-daemon/src/mcp.rs"
+    ],
+    "fn": "apply_response_budget_clamp",
+    "tests": [
+      "heal_refuse_clamp_passthrough_preserves_land_budget_floor_under_tiny_b",
+      "heal_refuse_clamp_passthrough_dispatch_land_b20_keeps_floor"
+    ]
+  },
+  "complexity": {
+    "latex": "T_{\\mathrm{passthrough}}=O(1)",
+    "proof_sketch": "Two JSON field reads; return before tokenize/PackAvoid construction."
+  },
+  "metric": {
+    "name": "land_floor_refuse_survival_rate_under_tiny_B",
+    "baseline_live": 0.0,
+    "target": 1.0,
+    "unit_observed": 1.0
+  },
+  "live_pre_ship": {
+    "plane_tip": "25150dde9f01712364d36f896ec07acc04d70546",
+    "land_b20": {
+      "clamped": true,
+      "ticket": "OPT-platform-pack-clamp",
+      "original_tokens": 247,
+      "refuse_code_present": false
+    }
+  },
+  "non_claims": {
+    "live_proven_post_redeploy": false,
+    "new_mcp_tools": 0,
+    "OPT_success_packavoid_removed": false
+  },
+  "falsifier": "After MCP redeploy, land budget_tokens=20 still OPT-clamped without refuse_code=land_budget_floor"
+}

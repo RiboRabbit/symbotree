@@ -674,7 +674,10 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 replies come back truncated with `clamped: true` plus \
                 OPT-platform-pack-clamp `recovery_hint` / `claim_bound` \
                 (prefer query_ast_node(name)→edit or threshold>=95 on mega \
-                files such as platform.rs; never re-request the same payload)."
+                files such as platform.rs; never re-request the same payload). \
+                HEAL-refuse-clamp-passthrough: structured `ok=false` + \
+                `refuse_code` replies (e.g. LIVE-0004 land_budget_floor) pass \
+                through even when `|R| > B` — never PackAvoid-rewrite them."
                 .into(),
             input_schema: json!({
                 "type": "object",
@@ -937,6 +940,11 @@ mod tests {
             tool.description.contains("OPT-platform-pack-clamp")
                 || tool.description.contains("recovery_hint"),
             "pack_context must document OPT-platform-pack-clamp clamp recovery_hint"
+        );
+        assert!(
+            tool.description.contains("HEAL-refuse-clamp-passthrough")
+                || tool.description.contains("refuse_code"),
+            "pack_context must document HEAL-refuse-clamp-passthrough for structured refuses"
         );
         let props = tool.input_schema["properties"]
             .as_object()

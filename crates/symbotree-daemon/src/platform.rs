@@ -1121,12 +1121,31 @@ fn truncate_to_token_budget(text: &str, max_tokens: usize) -> String {
 /// comprehend with `threshold >= 95`. Stamp is \(O(1)\) field construction —
 /// never \(\Theta(N)\) full-repo pack. No new MCP tool / pack_context mode.
 ///
+/// HEAL-refuse-clamp-passthrough: structured client refuses
+/// (`ok=false` ∧ non-empty `refuse_code`) always pass through, even when
+/// `|R| > B`. Otherwise PackAvoid rewrites LIVE-0004 `land_budget_floor`
+/// (≈247 tokens) at forced \(B=20\) into OPT clamp with the wrong
+/// recovery_hint (edit instead of raise budget). Claim bound:
+/// `structured_refuse_ok_false_not_packavoid_clamped`. Check is \(O(1)\).
+///
 /// CLOUD-1611 R8: when `schema_emitted=true`, the once-per-session
 /// `schema_prefix` tokens are exempt from the platform clamp comparison
 /// (`effective_budget = B + schema_prefix_tokens`). Land/quest body planning
 /// still uses `reply_cap = max(M, B-H)`; this only stops the outer envelope
 /// from disagreeing with the inner `clamped:false` on first emit.
 fn apply_response_budget_clamp(result: Value, requested_budget: Option<usize>) -> Value {
+    // HEAL-refuse-clamp-passthrough: never PackAvoid-rewrite structured refuses.
+    // LIVE-0004 land_budget_floor at B=20 was observed live as OPT clamp
+    // (original_tokens≈247) with recovery_hint→edit — wrong next action.
+    if result.get("ok").and_then(|v| v.as_bool()) == Some(false)
+        && result
+            .get("refuse_code")
+            .and_then(|v| v.as_str())
+            .is_some_and(|s| !s.is_empty())
+    {
+        return result;
+    }
+
     let budget = requested_budget
         .unwrap_or(DEFAULT_RESPONSE_BUDGET_TOKENS)
         .max(1);
@@ -6232,6 +6251,86 @@ mod pack_context_tests {
             "clamp_truncation_not_full_intent_prefer_R3_edit_or_higher_threshold"
         );
         assert_eq!(clamped["mcp_tools_new"], 0);
+    }
+
+    /// HEAL-refuse-clamp-passthrough: structured ok=false+refuse_code must not
+    /// become OPT PackAvoid when `|R| > B` (live: land B=20 → land_budget_floor
+    /// envelope ≈247 tokens was rewritten to recovery_hint→edit).
+    #[test]
+    fn heal_refuse_clamp_passthrough_preserves_land_budget_floor_under_tiny_b() {
+        let refuse = json!({
+            "ok": false,
+            "tool": "pack_context",
+            "mode": "land",
+            "refuse_code": "land_budget_floor",
+            "ticket": "LIVE-0004",
+            "claim_bound": "structured_refuse_ok_false_not_success_no_worldcommit_claim",
+            "budget_tokens": 20,
+            "advertised_land_floor_tokens": 3600,
+            "schema_headroom_tokens": 2200,
+            "min_land_body_tokens": 1400,
+            "reason": "pack_context land needs budget_tokens >= 3600 (schema headroom 2200 + body 1400); got 20",
+            "recovery_hint": {
+                "action": "retry_land",
+                "next_call": {
+                    "tool": "pack_context",
+                    "mode": "land",
+                    "budget_tokens": 3600,
+                    "note": "raise budget_tokens to at least advertised_land_floor_tokens (3600)"
+                }
+            },
+            "mcp_tools_new": 0,
+            "world_commit_loaded": false,
+            "world_commit_written": false,
+            "complexity": {"refuse_construction": "O(1)", "full_repo_pack": "refused"},
+            // Pad so |R| clearly exceeds B=20 (mirrors live ≈247-token refuse).
+            "pad": "refuse_honesty_token ".repeat(40),
+        });
+        let original_tokens = ApproxCl100kTokenizer.count(&refuse.to_string());
+        assert!(
+            original_tokens > 20,
+            "fixture must exceed B=20: original_tokens={original_tokens}"
+        );
+        let out = apply_response_budget_clamp(refuse.clone(), Some(20));
+        assert_eq!(
+            out.get("clamped"),
+            None,
+            "structured refuse must not be PackAvoid-clamped; out={out}"
+        );
+        assert_eq!(out["ok"], false);
+        assert_eq!(out["refuse_code"], "land_budget_floor");
+        assert_eq!(out["ticket"], "LIVE-0004");
+        assert_eq!(out["recovery_hint"]["action"], "retry_land");
+        assert_eq!(out["recovery_hint"]["next_call"]["budget_tokens"], 3600);
+        assert_eq!(out, refuse, "refuse must pass through byte-identical");
+    }
+
+    /// HEAL-refuse-clamp-passthrough end-to-end: land with B=20 via dispatch
+    /// returns land_budget_floor (not OPT-platform-pack-clamp).
+    #[test]
+    fn heal_refuse_clamp_passthrough_dispatch_land_b20_keeps_floor() {
+        let result = dispatch_tool(
+            "pack_context",
+            json!({
+                "mode": "land",
+                "budget_tokens": 20,
+                "world_id": "heal-refuse-clamp-passthrough-b20",
+                "session_id": "heal-refuse-clamp-passthrough-b20",
+            }),
+        )
+        .expect("land under floor must structured-refuse, not hard-fail");
+        assert_eq!(result["ok"], false, "result={result}");
+        assert_eq!(result["refuse_code"], "land_budget_floor");
+        assert_eq!(result["ticket"], "LIVE-0004");
+        assert_ne!(
+            result.get("ticket"),
+            Some(&json!("OPT-platform-pack-clamp")),
+            "must not mask floor as PackAvoid; result={result}"
+        );
+        assert_eq!(result["recovery_hint"]["action"], "retry_land");
+        assert_eq!(result["recovery_hint"]["next_call"]["budget_tokens"], 3600);
+        assert_eq!(result["mcp_tools_new"], 0);
+        assert_ne!(result.get("clamped"), Some(&json!(true)));
     }
 
     /// OPT-ringbuf-drain-observe: drain reply stamps process-local p95 + drop honesty.
