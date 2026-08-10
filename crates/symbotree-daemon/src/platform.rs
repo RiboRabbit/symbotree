@@ -42,6 +42,7 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+use std::time::Instant;
 use symbotree_bootstrap::{
     default_queue_path, load_heal_queue, load_promote_status, run_closed_loop,
     run_heal_queue_ingest, ClosedLoopOptions, HealClass, HealIngestPaths, HealQueueOptions,
@@ -55,8 +56,8 @@ use symbotree_decoder::{
 };
 use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
 use symbotree_instrument::{
-    discover_high_risk_targets, trace_object_staleness as trace_staleness_on_parsed, ProbeManager,
-    UsdtAttachTarget,
+    discover_high_risk_targets, record_drain_latency_ns,
+    trace_object_staleness as trace_staleness_on_parsed, ProbeManager, UsdtAttachTarget,
 };
 use symbotree_parser::parse_masked_source;
 use symbotree_stream::{
@@ -2701,8 +2702,14 @@ pub fn list_telemetry_events(
 
 fn drain_telemetry_batch(probes: &ProbeManager, max: usize, tool: &str) -> Value {
     let stats_before = probes.ring_stats();
+    let t0 = Instant::now();
     let events = probes.drain_telemetry(max);
+    let drain_latency_ns = u64::try_from(t0.elapsed().as_nanos()).unwrap_or(u64::MAX);
+    let observe = record_drain_latency_ns(drain_latency_ns);
     let stats_after = probes.ring_stats();
+    // OPT-ringbuf-drain-observe: process-local Instant p95 + drop/pending honesty.
+    // Counters alone do not close the residual; p95 fields are the ship target.
+    // mcp_tools_new=0 — no new MCP tool / pack_context mode.
     json!({
         "ok": true,
         "tool": tool,
@@ -2711,6 +2718,18 @@ fn drain_telemetry_batch(probes: &ProbeManager, max: usize, tool: &str) -> Value
         "stats_before": stats_before,
         "stats_after": stats_after,
         "lock_free": true,
+        "emitted": stats_after.emitted,
+        "dropped": stats_after.dropped,
+        "pending": stats_after.pending,
+        "capacity": stats_after.capacity,
+        "drain_latency_ns": observe.drain_latency_ns,
+        "drain_latency_p95_ns": observe.drain_latency_p95_ns,
+        "drain_observe_samples": observe.drain_observe_samples,
+        "drain_observe_window": observe.window_capacity,
+        "observe_scope": observe.observe_scope,
+        "claim_bound": observe.claim_bound,
+        "ticket": observe.ticket,
+        "mcp_tools_new": observe.mcp_tools_new,
     })
 }
 
@@ -6109,6 +6128,54 @@ mod pack_context_tests {
             "clamp_truncation_not_full_intent_prefer_R3_edit_or_higher_threshold"
         );
         assert_eq!(clamped["mcp_tools_new"], 0);
+    }
+
+    /// OPT-ringbuf-drain-observe: drain reply stamps process-local p95 + drop honesty.
+    #[test]
+    fn opt_ringbuf_drain_observe_stamps_p95_and_counters() {
+        use symbotree_core::telemetry::TelemetryEvent;
+        use symbotree_core::NodeHash;
+        use symbotree_instrument::reset_drain_observe_for_tests;
+
+        reset_drain_observe_for_tests();
+        let probes = ProbeManager::new();
+        // Empty drain is a valid observation (live plane often has 0 events).
+        let empty = drain_probe_telemetry(&probes, DrainProbeTelemetryRequest { max: None })
+            .expect("empty drain");
+        assert_eq!(empty["ok"], true);
+        assert_eq!(empty["ticket"], "OPT-ringbuf-drain-observe");
+        assert_eq!(empty["mcp_tools_new"], 0);
+        assert_eq!(
+            empty["claim_bound"],
+            "drain_path_p95_process_local_instrumented_mpsc_wait_free_emit_drop_counter_backpressure"
+        );
+        assert_eq!(empty["observe_scope"], "process_local_instant");
+        assert_eq!(empty["drained"], 0);
+        assert!(empty["drain_latency_ns"].as_u64().is_some());
+        assert!(empty["drain_latency_p95_ns"].as_u64().is_some());
+        assert!(empty["drain_observe_samples"].as_u64().unwrap() >= 1);
+        assert_eq!(empty["dropped"], 0);
+        assert_eq!(empty["pending"], 0);
+
+        // Load the ring deliberately, then drain under Instant timing.
+        for i in 0..64u64 {
+            assert!(probes.emit_telemetry(TelemetryEvent::h_node_failure(
+                NodeHash(format!("{i:064x}")),
+                "opt-ringbuf-load"
+            )));
+        }
+        let loaded = drain_probe_telemetry(&probes, DrainProbeTelemetryRequest { max: Some(64) })
+            .expect("loaded drain");
+        assert_eq!(loaded["drained"], 64);
+        assert_eq!(loaded["emitted"], 64);
+        assert_eq!(loaded["dropped"], 0);
+        assert_eq!(loaded["pending"], 0);
+        let p95 = loaded["drain_latency_p95_ns"].as_u64().unwrap();
+        let this = loaded["drain_latency_ns"].as_u64().unwrap();
+        let empty_ns = empty["drain_latency_ns"].as_u64().unwrap();
+        assert!(p95 >= this.min(empty_ns));
+        assert_eq!(loaded["ticket"], "OPT-ringbuf-drain-observe");
+        assert_eq!(loaded["mcp_tools_new"], 0);
     }
 
     #[test]

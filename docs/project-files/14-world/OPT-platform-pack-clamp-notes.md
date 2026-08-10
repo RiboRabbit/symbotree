@@ -2,7 +2,7 @@
 
 ## Status
 
-**unit_proven** (surgical clamp `recovery_hint` honesty). Preferred PackAvoid path already `clamped=false` on live tip `97b54b1` (k≥3 thr=95; thr=80/default also unclamped under B=8000). Live `recovery_hint` on forced clamp needs private-plane redeploy → then `live_proven_post_redeploy`.
+**live_proven_post_redeploy** (surgical clamp `recovery_hint` honesty). Preferred PackAvoid path already `clamped=false` on live tip under B=8000 (thr≥95 / R3 edit). Forced `budget_tokens=20` on tip `5b0833c` returns `clamped=true` with `recovery_hint.action=narrow_pack_or_r3_edit`, `claim_bound=clamp_truncation_not_full_intent_prefer_R3_edit_or_higher_threshold`, `mcp_tools_new=0`.
 
 ## Claim bound
 
@@ -23,7 +23,7 @@
 
 ## OPT-ringbuf
 
-Measured only: attach ok (7), drain ok (0/0 dropped). **p95 not instrumented** — residual card remains.
+Prior adjacency measure (attach ok / drain 0/0) left **p95 not instrumented**. That residual is shipped separately as **OPT-ringbuf-drain-observe** (`unit_proven`; live p95 fields need redeploy of that PR). This stamp does **not** claim OPT-ringbuf shipped.
 
 ## Non-claims
 

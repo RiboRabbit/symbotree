@@ -418,10 +418,12 @@ pub fn mcp_tools() -> Vec<McpTool> {
         },
         McpTool {
             name: "drain_probe_telemetry".into(),
-            description: "INSTRUMENT-604: asynchronously drain the lock-free eBPF \
-                ring buffer of Stage 4 Z3 failures and staleness / H_node failure \
-                traces for offline post-mortem analysis. Never blocks probe emit \
-                paths."
+            description: "INSTRUMENT-604 / OPT-ringbuf-drain-observe: asynchronously \
+                drain the lock-free eBPF ring buffer of Stage 4 Z3 failures and \
+                staleness / H_node failure traces for offline post-mortem analysis. \
+                Never blocks probe emit paths (drop-on-full backpressure). Reply \
+                stamps process-local Instant drain_latency_ns / drain_latency_p95_ns \
+                plus emitted/dropped/pending honesty (mcp_tools_new=0; no new tool)."
                 .into(),
             input_schema: json!({
                 "type": "object",

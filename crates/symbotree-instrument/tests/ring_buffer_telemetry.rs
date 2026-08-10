@@ -9,7 +9,7 @@ use symbotree_engine::{
 };
 use symbotree_instrument::{
     analyze_exception_leak_fixture, ensure_global_telemetry_sink, global_ring_buffer,
-    stress_ring_buffer_leaks, EbpfRingBuffer, ProbeManager,
+    observe_drain_under_contention, stress_ring_buffer_leaks, EbpfRingBuffer, ProbeManager,
 };
 
 fn leak_fixture() -> std::path::PathBuf {
@@ -166,4 +166,25 @@ fn probe_manager_drains_ring_for_offline_analysis() {
     assert!(drained.iter().any(|e| e.detail == "manual"));
     let snap = probes.snapshot();
     assert!(snap.telemetry_capacity > 0);
+}
+
+#[test]
+fn opt_ringbuf_drain_observe_contention_p95_gate() {
+    // LOAD=0 harness: relative gates only (no absolute wall-clock SLO).
+    // More events → enough post-warmup drain samples even when drains are fat.
+    let report = observe_drain_under_contention(
+        /*capacity*/ 4096, /*producers*/ 8, /*events_per_producer*/ 500,
+        /*drain_batch*/ 32, /*warm_up*/ 5,
+    );
+    eprintln!("OPT-ringbuf-drain-observe contention: {report:?}");
+    assert!(report.accounting_ok, "{report:?}");
+    assert!(
+        report.sample_count >= 20,
+        "sample_count={}",
+        report.sample_count
+    );
+    assert!(report.p95_in_sample_range, "{report:?}");
+    assert!(report.drained > 0);
+    // Adequate capacity → prefer zero drops; if any, they must be counted.
+    assert_eq!(report.emitted + report.dropped, report.produced);
 }

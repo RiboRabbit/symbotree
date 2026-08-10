@@ -56,8 +56,11 @@ pub use object::{
     ObjectTraceStore,
 };
 pub use ringbuf::{
-    ensure_global_telemetry_sink, global_ring_buffer, new_shared_ring, stress_ring_buffer_leaks,
-    EbpfRingBuffer, RingBufferStats, RingStressReport, SharedRingBuffer, DEFAULT_RING_CAPACITY,
+    ensure_global_telemetry_sink, global_ring_buffer, new_shared_ring,
+    observe_drain_under_contention, percentile_nearest_rank, record_drain_latency_ns,
+    reset_drain_observe_for_tests, stress_ring_buffer_leaks, DrainObserveReport,
+    DrainObserveSnapshot, EbpfRingBuffer, RingBufferStats, RingStressReport, SharedRingBuffer,
+    DEFAULT_RING_CAPACITY, DRAIN_OBSERVE_CLAIM_BOUND, DRAIN_OBSERVE_TICKET, DRAIN_OBSERVE_WINDOW,
 };
 pub use risk::{
     classify_quant_latency_name, classify_risk_name, is_crypto_operation_name,
