@@ -101,3 +101,11 @@ fleet-wide latency SLO / ring algorithm redesign.
 Full CircleCI-equivalent under `LOAD=0` / `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0` (fmt,
 clippy `-D warnings`, `cargo test --workspace`, bootstrap×2, differential SAST,
 ruff, pytest). CircleCI remote may be red with `free-plan-no-credits-available`.
+
+## Local CI (this PR)
+
+Full CircleCI-equivalent under `LOAD=0` / `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`:
+
+- `cargo fmt --all -- --check` · `clippy --workspace --all-targets -D warnings` · `test --workspace` · bootstrap ×2 · differential SAST (0 findings) · ruff · pytest unit (**580 passed**, 18 integration deselected) — **green**
+- Maturity pin bit-identity held: sha256 `5e29a6ec…` / content_hash `57319b31…`
+- CircleCI remote may be red with `free-plan-no-credits-available` — not a code failure.
