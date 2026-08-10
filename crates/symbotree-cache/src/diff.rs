@@ -144,6 +144,23 @@ impl CacheDiff {
         self.was_cached && self.changes.is_empty()
     }
 
+    /// HEAL-sast-first-parse-delta: true only when a prior cache entry existed
+    /// and the current parse differs. Cold-cache first touch (`!was_cached`)
+    /// reports a full-tree [`ChangeKind::Added`] for work sizing, but that is
+    /// **not** a content Δ vs a prior version — callers must not treat
+    /// `!is_unchanged()` alone as content drift.
+    ///
+    /// \(T_{\mathrm{cold}}=O(N)\) first parse; \(T_{\Delta}=O(|\Delta|)\) when
+    /// cached. Disambiguation is \(O(1)\): `was_cached ∧ ¬changes.is_empty()`.
+    pub fn is_content_change(&self) -> bool {
+        self.was_cached && !self.changes.is_empty()
+    }
+
+    /// HEAL-sast-first-parse-delta: first-touch / missing-cache baseline.
+    pub fn is_cold_cache(&self) -> bool {
+        !self.was_cached
+    }
+
     /// Current-parse ids of every changed (modified or added) subtree root.
     pub fn changed_node_ids(&self) -> Vec<u64> {
         self.changes.iter().filter_map(|c| c.node_id).collect()
@@ -473,8 +490,47 @@ mod tests {
         );
         let diff = diff_trees("m.py", Some(&tree), &tree, HashMode::Content);
         assert!(diff.is_unchanged());
+        assert!(!diff.is_content_change());
+        assert!(!diff.is_cold_cache());
         assert_eq!(diff.unchanged_subtree_roots, vec![0]);
         assert!(diff.invalidated_node_ids.is_empty());
+    }
+
+    /// HEAL-sast-first-parse-delta: cold full-tree Added is work sizing, not
+    /// content Δ vs a prior version.
+    #[test]
+    fn cold_cache_is_not_content_change() {
+        let tree = branch(
+            0,
+            "module",
+            vec![leaf(1, "stmt", "a"), leaf(2, "stmt", "b")],
+        );
+        let diff = diff_trees("m.py", None, &tree, HashMode::Content);
+        assert!(!diff.was_cached);
+        assert!(diff.is_cold_cache());
+        assert!(!diff.is_unchanged());
+        assert!(!diff.is_content_change());
+        assert_eq!(diff.changes.len(), 1);
+        assert_eq!(diff.changes[0].change, ChangeKind::Added);
+    }
+
+    #[test]
+    fn warm_modified_leaf_is_content_change() {
+        let cached = branch(
+            0,
+            "module",
+            vec![leaf(1, "stmt", "a"), leaf(2, "stmt", "b")],
+        );
+        let current = branch(
+            0,
+            "module",
+            vec![leaf(1, "stmt", "a-prime"), leaf(2, "stmt", "b")],
+        );
+        let diff = diff_trees("m.py", Some(&cached), &current, HashMode::Content);
+        assert!(diff.was_cached);
+        assert!(!diff.is_cold_cache());
+        assert!(!diff.is_unchanged());
+        assert!(diff.is_content_change());
     }
 
     #[test]

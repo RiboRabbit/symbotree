@@ -131,9 +131,11 @@
     "main_untouched": true,
     "false_promote_to_main": 0,
     "claim_bound": "analyze_stage_present_under_LOAD0_dry_run_not_workflow_flake_closed",
-    "residual": true,
+    "residual": false,
+    "status": "live_proven_post_redeploy",
     "shipped_this_pr": false,
-    "note": "dry_run analyze deterministic this session; no surgical CI rewrite (\u2264ROI not proven for workflow flake)."
+    "stamped_by": "LIVE-AUDIT-20260810",
+    "note": "LIVE-0009 live_proven_post_redeploy (PR #252). dry_run analyze deterministic; residual=false — keep regression pin only."
   },
   "acceptance": {
     "tip_lag_unit_match_and_mismatch": true,
@@ -173,20 +175,26 @@
       "id": "LIVE-0009",
       "class": "improve",
       "title": "Closed-loop CI discovery / workflow flake residual",
-      "residual": true,
-      "shipped_this_pr": false
+      "residual": false,
+      "status": "live_proven_post_redeploy",
+      "shipped_this_pr": false,
+      "note": "LIVE-0009 closed live_proven_post_redeploy (PR #252). LIVE-AUDIT-20260810 keeps analyze regression pin only; not an open residual card."
     },
     {
       "rank": 2,
       "id": "OPT-platform-pack-clamp",
       "class": "tool_perf",
-      "residual": true
+      "residual": false,
+      "status": "live_proven_post_redeploy",
+      "stamped_by": "LIVE-AUDIT-20260810"
     },
     {
       "rank": 3,
       "id": "OPT-ringbuf-drain-observe",
       "class": "latency",
-      "residual": true
+      "residual": false,
+      "status": "live_proven_post_redeploy",
+      "stamped_by": "LIVE-AUDIT-20260810"
     }
   ],
   "pr": {

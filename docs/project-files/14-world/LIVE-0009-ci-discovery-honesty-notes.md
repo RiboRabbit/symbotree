@@ -46,16 +46,16 @@ Claim bound: `analyze_ci_discovery_O_workflows_not_ci_green_not_promote`.
 T_{\mathrm{discover}}=O(|W|)\quad(|W|=3\text{ fixed workflows})\qquad\text{full-repo pack refused}
 \]
 
-## OPT adjacency (measure only; residual)
+## OPT adjacency (closed — residual=false)
 
 | Card | Result |
 |------|--------|
-| OPT-platform-pack-clamp | not clamped this session; prefer R3 edit |
-| OPT-ringbuf-drain-observe | attach ok under drain; p95 not instrumented |
+| OPT-platform-pack-clamp | **live_proven_post_redeploy** tip `5b0833c` — residual=false (LIVE-AUDIT-20260810 stamp) |
+| OPT-ringbuf-drain-observe | **live_proven_post_redeploy** PR #256 → tip `6ad3c8f`; docs PR #257 → `e029f50` — residual=false |
 
 ## Non-claims
 
-No multi-host / unlock / L5 / edge widen / maturity retrain / new tool or `pack_context` mode. OPT-* not shipped.
+No multi-host / unlock / L5 / edge widen / maturity retrain / new tool or `pack_context` mode. OPT-* residual pointers cleared by LIVE-AUDIT-20260810 (do not re-litigate).
 
 ## Falsifier
 

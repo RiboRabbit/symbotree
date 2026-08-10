@@ -461,6 +461,8 @@ pub fn audit_package_update(
                 stats: SastScanStats::default(),
                 unchanged: true,
                 was_cached: diff.was_cached,
+                content_change: false,
+                cold_cache: diff.is_cold_cache(),
             }
         } else {
             scan_changed_subtrees(&update_parsed, &update_source, &diff)

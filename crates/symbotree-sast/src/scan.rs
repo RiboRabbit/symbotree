@@ -52,6 +52,10 @@ pub struct SastScanReport {
     pub stats: SastScanStats,
     pub unchanged: bool,
     pub was_cached: bool,
+    /// HEAL-sast-first-parse-delta: true iff prior cache existed and hashes differ.
+    pub content_change: bool,
+    /// HEAL-sast-first-parse-delta: true iff no prior cache entry (first touch).
+    pub cold_cache: bool,
 }
 
 /// Run SAST pattern queries over `diff.changes` only.
@@ -123,6 +127,8 @@ pub fn scan_changed_subtrees(
         },
         unchanged: diff.is_unchanged(),
         was_cached: diff.was_cached,
+        content_change: diff.is_content_change(),
+        cold_cache: diff.is_cold_cache(),
     }
 }
 

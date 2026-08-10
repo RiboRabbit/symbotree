@@ -250,8 +250,11 @@
       "threshold_80_stream_tokens": 1650,
       "clamped": false,
       "claim_bound": "prefer_R3_edit_or_threshold_ge_95_on_platform_rs_clamp_not_fired_this_session",
-      "residual": true,
-      "note": "Clamp did not fire; prefer R3 edit / high threshold remains agent policy — no one-file policy rewrite shipped."
+      "residual": false,
+      "status": "live_proven_post_redeploy",
+      "closed_tip": "5b0833c",
+      "stamped_by": "LIVE-AUDIT-20260810",
+      "note": "Clamp PR closed live_proven_post_redeploy on tip 5b0833c (forced budget_tokens=20 recovery_hint). LIVE-0009 adjacency residual=false."
     },
     "OPT-ringbuf-drain-observe": {
       "measured": true,
@@ -262,9 +265,14 @@
       "drained": 0,
       "pending": 0,
       "dropped": 0,
-      "claim_bound": "attach_under_concurrent_drain_ok_no_drop_p95_not_instrumented_surgical",
-      "residual": true,
-      "note": "Attach succeeded with concurrent drain (0 events / 0 dropped). p95 latency not instrumented — leave ranked card; not ≤surgical."
+      "claim_bound": "drain_path_p95_process_local_instrumented_mpsc_wait_free_emit_drop_counter_backpressure",
+      "residual": false,
+      "status": "live_proven_post_redeploy",
+      "closed_tip": "6ad3c8f",
+      "closed_pr": 256,
+      "docs_stamp_tip": "e029f50",
+      "stamped_by": "LIVE-AUDIT-20260810",
+      "note": "PR #256 → tip 6ad3c8f live empty drain stamps p95 honesty; residual=false."
     }
   },
   "acceptance": {
@@ -305,13 +313,17 @@
       "rank": 1,
       "id": "OPT-platform-pack-clamp",
       "class": "tool_perf",
-      "residual": true
+      "residual": false,
+      "status": "live_proven_post_redeploy",
+      "stamped_by": "LIVE-AUDIT-20260810"
     },
     {
       "rank": 2,
       "id": "OPT-ringbuf-drain-observe",
       "class": "latency",
-      "residual": true
+      "residual": false,
+      "status": "live_proven_post_redeploy",
+      "stamped_by": "LIVE-AUDIT-20260810"
     }
   ],
   "pr": {

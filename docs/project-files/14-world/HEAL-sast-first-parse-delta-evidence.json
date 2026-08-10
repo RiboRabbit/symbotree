@@ -1,0 +1,54 @@
+{
+  "ticket": "HEAL-sast-first-parse-delta",
+  "epic": "WORLD-3600",
+  "parent_audit": "LIVE-AUDIT-20260810",
+  "status": "unit_proven",
+  "claim_bound": "cold_cache_full_tree_added_not_content_delta",
+  "claim": "Cold-cache first-touch SAST reports full-tree Added for work sizing but must stamp cold_cache=true and content_change=false so agents do not treat baseline parse as content Δ. Warm identical → changed=false; real edit → content_change=true. mcp_tools_new=0; no new pack_context mode.",
+  "branch": "cursor/live-audit-20260810-optimize-surfaces-6012",
+  "complexity": {
+    "latex": "T_{\\mathrm{disambiguate}}=O(1);\\ T_{\\mathrm{cold}}=O(N);\\ T_{\\Delta}=O(|\\Delta|)",
+    "proof_sketch": "content_change := was_cached ∧ ¬changes.is_empty(); cold_cache := ¬was_cached on CacheDiff already built by diff_trees."
+  },
+  "metric": {
+    "name": "false_full_tree_delta_implication_rate_on_cold_cache",
+    "baseline_live_pre_ship": 1.0,
+    "target": 0.0,
+    "unit_matrix": {
+      "cold": {"was_cached": false, "changed": true, "cold_cache": true, "content_change": false},
+      "warm": {"was_cached": true, "changed": false, "cold_cache": false, "content_change": false},
+      "delta": {"was_cached": true, "changed": true, "cold_cache": false, "content_change": true}
+    }
+  },
+  "files_touched": [
+    "crates/symbotree-cache/src/diff.rs",
+    "crates/symbotree-cache/tests/differential_scan.rs",
+    "crates/symbotree-daemon/src/platform.rs",
+    "crates/symbotree-daemon/src/mcp.rs",
+    "crates/symbotree-sast/src/scan.rs",
+    "crates/symbotree-sast/src/supply_chain.rs"
+  ],
+  "tests": [
+    "symbotree-cache::diff::tests::cold_cache_is_not_content_change",
+    "symbotree-cache::diff::tests::warm_modified_leaf_is_content_change",
+    "symbotree-cache::differential_scan::cold_cache_reports_the_whole_file_as_one_addition",
+    "symbotree-daemon::platform::pack_context_tests::heal_sast_first_parse_delta_cold_vs_warm_honesty"
+  ],
+  "maturity_pin": {
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "unchanged": true
+  },
+  "mcp_tools_new": 0,
+  "new_pack_context_modes": 0,
+  "falsifier": "After redeploy, cold run_sast_scan still lacks content_change=false / cold_cache=true while changed=true",
+  "non_claims": [
+    "live_proven_post_redeploy before plane shows new fields",
+    "multi-host / unlock 3523",
+    "L5 / promote_ready",
+    "edge widen",
+    "maturity retrain",
+    "OPT-pagerank-dense code ship",
+    "new MCP tool"
+  ]
+}
