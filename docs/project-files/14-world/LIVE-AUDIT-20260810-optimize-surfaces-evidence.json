@@ -1,0 +1,421 @@
+{
+  "ticket": "LIVE-AUDIT-20260810",
+  "epic": "WORLD-3600",
+  "phase": "audit_plus_ship_1",
+  "status": "shipped_unit_proven",
+  "shipped_card": "HEAL-sast-first-parse-delta",
+  "claim": "Fresh live private-plane audit on tip lineage e029f50/6ad3c8f re-ranks residuals after OPT closeout. OPT-pagerank-dense passes reduction≥0.75 with context_loss=0 (document, do not ship). Ranked #1 HEAL-sast-first-parse-delta ships O(1) cold_cache/content_change honesty on run_sast_scan without new MCP tool/mode. Stale OPT residual pointers in LIVE-0009/0014 stamped residual=false. Maturity pin bit-identity held. mcp_tools_new=0.",
+  "claim_bound": "cold_cache_full_tree_added_not_content_delta",
+  "measured_at": "2026-08-10T10:15:00Z",
+  "branch": "cursor/live-audit-20260810-optimize-surfaces-6012",
+  "git_sha_workspace": "e029f507870ce9fe4a44840e2d66d7dee347b79a",
+  "git_sha_plane_tip_observed": "6ad3c8fc09e6a46896518bd6569632afc10d14fc",
+  "tip_lag": {
+    "plane_behind_workspace": true,
+    "lag_kind": "docs_only_postdeploy_stamp",
+    "plane_tip": "6ad3c8f (PR #256 OPT-ringbuf code)",
+    "workspace_tip": "e029f50 (PR #257 OPT-ringbuf live stamp docs)",
+    "LIVE-0014_field": {
+      "present": false,
+      "lag_kind": "none",
+      "note": "On plane checkout, tip_lag vs plane origin/main matched 6ad3c8f; workspace origin/main is ahead by docs-only PR #257"
+    },
+    "call": "Code honesty for HEAL-sast requires redeploy after this PR; pre-redeploy live repros use plane tip 6ad3c8f."
+  },
+  "assumptions": {
+    "pins": "LOAD=0 / SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 for local CI; plasticity disabled on plane; Cal on H'=57319b31…; unlock absent",
+    "unlock": "human_unlock_3523_multi_host_soak ABSENT ⇒ multi_host_claimed=false; e4_fs_stitch=absent_single_host_poc; fleet_posture=single_host_proven",
+    "scope": "Audit + ship ≤surgical #1 only; no OPT re-litigation; no pagerank rewrite; no rust template epic",
+    "world_id": "live-audit-20260810",
+    "session_id": "live-audit-20260810",
+    "simpler_outperforms_eval": "Docs-only OPT residual=false stamps falsify stale-backlog risk but do not discover next shippable defect — live matrix still run"
+  },
+  "maturity_pin": {
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "unchanged": true,
+    "fs_mutated_during_audit": false,
+    "cal_gate_passed": true,
+    "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+  },
+  "unlock": {
+    "id": "human_unlock_3523_multi_host_soak",
+    "live_status": "absent",
+    "multi_host_claimed": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "fleet_posture": "single_host_proven"
+  },
+  "hold_table": {
+    "OPT-platform-pack-clamp": {
+      "status": "live_proven_post_redeploy",
+      "tip": "5b0833c",
+      "reconfirm": {
+        "budget_tokens": 20,
+        "clamped": true,
+        "recovery_hint_present": true,
+        "ticket": "OPT-platform-pack-clamp",
+        "mcp_tools_new": 0
+      },
+      "residual": false
+    },
+    "OPT-ringbuf-drain-observe": {
+      "status": "live_proven_post_redeploy",
+      "tip": "6ad3c8f",
+      "pr": 256,
+      "reconfirm": {
+        "ok": true,
+        "drained": 0,
+        "dropped": 0,
+        "pending": 0,
+        "capacity": 65536,
+        "drain_latency_ns": 732,
+        "drain_latency_p95_ns": 962,
+        "observe_scope": "process_local_instant",
+        "claim_bound": "drain_path_p95_process_local_instrumented_mpsc_wait_free_emit_drop_counter_backpressure",
+        "ticket": "OPT-ringbuf-drain-observe",
+        "mcp_tools_new": 0
+      },
+      "residual": false
+    },
+    "LIVE-0004": {
+      "land_budget_floor": {"ok": false, "refuse_code": "land_budget_floor"},
+      "roam_focus_not_file": {"ok": false, "refuse_code": "roam_focus_not_file"},
+      "world_id_blank": {"ok": false, "refuse_code": "world_id_blank"}
+    },
+    "LIVE-0005": {"query_name_blank": {"ok": false, "refuse_code": "query_name_blank"}},
+    "LIVE-0010": {"refuse_code": "language_unsupported_codegen", "ok": false},
+    "LIVE-0011": {
+      "roam_focus_absent": {"ok": false, "refuse_code": "roam_focus_absent"},
+      "probe_binary_not_found": {"ok": false, "refuse_code": "probe_binary_not_found"},
+      "usdt_language_unsupported": {"ok": false, "refuse_code": "usdt_language_unsupported"},
+      "surgery_target_not_found": {"ok": false, "refuse_code": "surgery_target_not_found"}
+    },
+    "LIVE-0012": {
+      "path": "crates/symbotree-daemon/src/platform.rs",
+      "named_decl_density": 1.0,
+      "named_decl_in_page": 100,
+      "selector_absent": true,
+      "index_rank": "named_decl_priority"
+    },
+    "LIVE-0013": {"probe_sources_absent": {"ok": false, "refuse_code": "probe_sources_absent"}},
+    "LIVE-0009": {
+      "ci_discovery_ok": true,
+      "ci_gates": ["fmt", "clippy", "test", "sast"],
+      "promote_ready": false,
+      "main_untouched": true
+    },
+    "list_promote_status": {"main_untouched": true, "false_promote_to_main": 0}
+  },
+  "phase0_live_envelope": {
+    "land": {
+      "budget_tokens": 3600,
+      "platform_clamped": true,
+      "recovery_hint_ticket": "OPT-platform-pack-clamp",
+      "note": "Outer platform clamp fired (original_tokens≈5058); body preview retained; did not re-request same payload (R5)"
+    },
+    "roam_file": {
+      "ok": true,
+      "focus": ["crates/symbotree-daemon/src/allowlist.rs"],
+      "clamped": false,
+      "context_loss": false,
+      "plasticity.cal_gate.passed": true,
+      "plasticity.prior_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "plasticity.mcp_tools_new": 0,
+      "plasticity.promote_ready": false,
+      "plasticity.maturity_fs_mutated": false
+    },
+    "travel": {"ok": true, "from": "symbotree-sast", "to": "symbotree-stream", "hops": 1, "clamped": false},
+    "probe": {"ok": true, "k": 1, "full_dest_dump": false, "clamped": false},
+    "evolve": {
+      "ok": true,
+      "never_reland": true,
+      "patch_tokens": 0,
+      "tip_lag.ticket": "LIVE-0014",
+      "world_commit.tip_git_sha": "6ad3c8fc09e6a46896518bd6569632afc10d14fc"
+    }
+  },
+  "opt_pagerank_dense_measure": {
+    "id": "OPT-pagerank-dense",
+    "verdict": "green_document_not_ship",
+    "target_reduction_mean": 0.75,
+    "target_context_loss": false,
+    "batch": [
+      {"path": "crates/symbotree-stream/src/lib.rs", "reduction_ratio": 0.9797235023041475, "context_loss": false, "raw_tokens": 2170, "stream_tokens": 44},
+      {"path": "crates/symbotree-sast/src/lib.rs", "reduction_ratio": 0.9866666666666667, "context_loss": false, "raw_tokens": 375, "stream_tokens": 5},
+      {"path": "crates/symbotree-daemon/src/allowlist.rs", "reduction_ratio": 0.9812753699096504, "context_loss": false, "raw_tokens": 7637, "stream_tokens": 143},
+      {"path": "crates/symbotree-cache/src/lib.rs", "reduction_ratio": 0.9662400137445236, "context_loss": false, "raw_tokens": 23282, "stream_tokens": 786}
+    ],
+    "mean_reduction_ratio": 0.9707745637102558,
+    "aggregate_raw_tokens": 33464,
+    "aggregate_stream_tokens": 978,
+    "sample_size": 4,
+    "falsifier_fired": false,
+    "note": "CTXPACK-2302 dense equality tests remain the unit gate; live STREAM-304 batch already exceeds DoD — no code ship"
+  },
+  "heal_sast_first_parse_delta": {
+    "id": "HEAL-sast-first-parse-delta",
+    "rank": 1,
+    "ship_now": true,
+    "status": "unit_proven",
+    "live_pre_redeploy_gap": {
+      "cold_cache": "/tmp/live-audit-20260810-sast-cold2.sqlite",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "first_touch": {
+        "was_cached": false,
+        "changed": true,
+        "changed_node_count": 8256,
+        "content_change_field_absent": true,
+        "note": "Agents see full-tree Δ without cold vs content disambiguation"
+      },
+      "warm_after_refresh": {
+        "was_cached": true,
+        "changed": false,
+        "changed_node_count": 0
+      }
+    },
+    "implementation": {
+      "cache_helpers": ["CacheDiff::is_content_change", "CacheDiff::is_cold_cache"],
+      "mcp_fields_per_row": ["content_change", "cold_cache", "claim_bound", "ticket"],
+      "mcp_aggregates": ["content_change_files", "cold_cache_files", "claim_bound", "ticket", "mcp_tools_new"],
+      "sast_report_fields": ["content_change", "cold_cache"],
+      "changed_semantics_preserved": "changed=!is_unchanged() still true on cold (CACHE-202 work sizing)"
+    },
+    "complexity": {
+      "latex": "T_{\\mathrm{disambiguate}}=O(1);\\quad T_{\\mathrm{cold}}=O(N);\\quad T_{\\Delta}=O(|\\Delta|)",
+      "proof_sketch": "content_change := was_cached ∧ ¬changes.is_empty(); cold_cache := ¬was_cached. No extra tree walk; no Θ(N) false-Δ scan."
+    },
+    "metric": {
+      "name": "false_full_tree_delta_implication_rate_on_cold_cache",
+      "baseline_live": "1/1 cold paths imply content Δ via changed=true without content_change=false",
+      "target": "cold → content_change=false ∧ cold_cache=true; warm identical → changed=false ∧ content_change=false; real edit → content_change=true",
+      "method": "unit heal_sast_first_parse_delta_cold_vs_warm_honesty + live post-redeploy"
+    },
+    "falsifier": "After ship+redeploy, cold run_sast_scan still lacks content_change=false / cold_cache=true while changed=true"
+  },
+  "ranked_candidates": [
+    {
+      "rank": 1,
+      "id": "HEAL-sast-first-parse-delta",
+      "class": "heal",
+      "title": "Cold-cache SAST full-tree Added must not imply content Δ",
+      "ship_now": true,
+      "shipped_this_pr": true,
+      "residual": false,
+      "repro": [
+        "run_sast_scan cache=/tmp/cold.sqlite path=crates/symbotree-daemon/src/allowlist.rs refresh=true → was_cached=false changed=true changed_node_count≈8256 (pre-ship no content_change field)",
+        "same cache refresh=false → was_cached=true changed=false"
+      ],
+      "invariant_broken": "Agents treat changed=true as content Δ; cold baseline is work sizing only",
+      "complexity": {"current": "O(N) cold Added without disambiguation", "proposed": "O(1) content_change/cold_cache stamps", "gained": "heal/Δ pipelines skip false full-tree Δ", "lost": "none asymptotic; one extra bool pair per row"},
+      "metric": {"name": "false_full_tree_delta_implication_rate_on_cold_cache", "baseline": 1.0, "target": 0.0, "method": "unit + live"},
+      "falsifier": "cold row still implies content Δ without honesty fields after redeploy"
+    },
+    {
+      "rank": 2,
+      "id": "OPT-pagerank-dense",
+      "class": "optimize",
+      "title": "Dense PageRank STREAM-304 reduction DoD (already green)",
+      "ship_now": false,
+      "shipped_this_pr": false,
+      "residual": false,
+      "verdict": "green_document_not_ship",
+      "repro": ["pack_context comprehend batch n=4 → mean reduction_ratio=0.9708 context_loss=false"],
+      "metric": {"name": "stream_reduction_ratio_mean", "observed": 0.9708, "target": 0.75, "method": "live STREAM-304 batch"},
+      "falsifier": "mean r < 0.75 or context_loss on batch"
+    },
+    {
+      "rank": 3,
+      "id": "ENH-homeostasis-tau",
+      "class": "enhance",
+      "title": "Adaptive τ fatigue under multi-turn roam",
+      "ship_now": false,
+      "residual": true,
+      "note": "Observed shedding/normal; not a honesty lie; capacity/enhancement"
+    },
+    {
+      "rank": 4,
+      "id": "EVOLVE-codegen-rust-template",
+      "class": "evolve",
+      "title": "Optional rust parameterized_query template",
+      "ship_now": false,
+      "residual": true,
+      "note": "LIVE-0010 refuse already honest; prefer refuse; large epic"
+    },
+    {
+      "rank": 5,
+      "id": "IMPROVE-lib-rs-path-only-density",
+      "class": "improve",
+      "title": "Docs: density metric only when named_decl_in_file≥L",
+      "ship_now": false,
+      "residual": true,
+      "note": "Docs/education; LIVE-0012 holds on platform.rs"
+    },
+    {
+      "rank": 6,
+      "id": "OPT-agent-tool-paths",
+      "class": "optimize",
+      "title": "Prompt enforcement of COGARCH-3525 paths",
+      "ship_now": false,
+      "residual": true,
+      "note": "Prompt/policy; not a daemon honesty bug"
+    },
+    {
+      "rank": 7,
+      "id": "COGARCH-3523-multi-host",
+      "class": "residual-charter",
+      "title": "Multi-host unlock soak",
+      "ship_now": "unlock-gated",
+      "residual": true,
+      "deps": ["human_unlock_3523_multi_host_soak"]
+    },
+    {
+      "rank": 8,
+      "id": "TIP-LAG-DOCS",
+      "class": "residual-charter",
+      "title": "Plane tip docs lag vs workspace e029f50",
+      "ship_now": false,
+      "residual": true,
+      "note": "Operational; LIVE-0014 field held; code lag=0 for OPT features on plane"
+    },
+    {
+      "rank": 9,
+      "id": "EDGE-HOLD",
+      "class": "residual-charter",
+      "title": "autonomy-edge pack_context deny hold",
+      "ship_now": false,
+      "residual": false,
+      "note": "Hold; never widen"
+    },
+    {
+      "rank": 10,
+      "id": "OPT-platform-pack-clamp",
+      "class": "hold",
+      "title": "PackAvoid recovery_hint (closed)",
+      "ship_now": false,
+      "residual": false,
+      "status": "live_proven_post_redeploy"
+    },
+    {
+      "rank": 11,
+      "id": "OPT-ringbuf-drain-observe",
+      "class": "hold",
+      "title": "Drain p95 honesty (closed)",
+      "ship_now": false,
+      "residual": false,
+      "status": "live_proven_post_redeploy"
+    },
+    {
+      "rank": 12,
+      "id": "LIVE-0011-0012-0010-HOLDS",
+      "class": "hold",
+      "title": "Prior LIVE ship_now tickets reconfirmed structured",
+      "ship_now": false,
+      "residual": false
+    }
+  ],
+  "stale_pointer_cleanup": {
+    "LIVE-0009-ci-discovery-honesty-evidence.json": {
+      "OPT-platform-pack-clamp.residual": false,
+      "OPT-ringbuf-drain-observe.residual": false,
+      "citations": ["tip 5b0833c", "PR #256 → 6ad3c8f", "PR #257 docs stamp e029f50"]
+    },
+    "LIVE-0014-tip-lag-honesty-evidence.json": {
+      "OPT-platform-pack-clamp.residual": false,
+      "OPT-ringbuf-drain-observe.residual": false,
+      "LIVE-0009 adjacency residual note": "LIVE-0009 itself live_proven_post_redeploy; keep analyze regression pin only"
+    }
+  },
+  "mathematical_claims": {
+    "HEAL-sast": {
+      "latex": "\\mathrm{content\\_change}\\iff w\\land\\Delta\\neq\\emptyset;\\quad \\mathrm{cold\\_cache}\\iff\\neg w;\\quad T=O(1)",
+      "proof_sketch": "Derived from CacheDiff fields already computed by diff_trees; no additional walk."
+    },
+    "OPT-pagerank": {
+      "latex": "\\bar{r}=\\frac{1}{n}\\sum_i(1-s_i/r_i)\\ge 0.75\\ \\land\\ \\forall i\\,\\mathrm{context\\_loss}_i=0",
+      "observed": "n=4, mean r=0.9708, all context_loss=false"
+    }
+  },
+  "phases": [
+    {
+      "id": 0,
+      "name": "tip_sync_hold_stale_stamp",
+      "built": "tip sync + OPT residual=false + hold table",
+      "deps": ["origin/main e029f50", "OPT live_proven stamps"],
+      "claim": "Stale residual=true pointers no longer claim open OPT work",
+      "metric": "OPT residual flags false with tip/PR citations",
+      "gate": "citations present"
+    },
+    {
+      "id": 1,
+      "name": "live_matrix_rank",
+      "built": "live MCP matrix + ranked ≥8",
+      "deps": ["phase 0"],
+      "claim": "Re-rank after OPT closeout with live repros",
+      "metric": "≥8 ranked candidates with repro OR no-anomaly list",
+      "gate": "evidence JSON written"
+    },
+    {
+      "id": 2,
+      "name": "ship_heal_sast",
+      "built": "HEAL-sast-first-parse-delta O(1) honesty",
+      "deps": ["phase 1 rank#1 ≤surgical"],
+      "claim": "cold_cache_full_tree_added_not_content_delta",
+      "metric": "unit cold/warm/Δ matrix green",
+      "gate": "cargo test heal_sast + cache cold helpers"
+    },
+    {
+      "id": "N",
+      "name": "falsifiable_closeout",
+      "achieved_iff": [
+        "ranked backlog ≥8 with live repros",
+        "OPT residual pointers stamped false",
+        "HEAL unit matrix green OR explicit stop",
+        "maturity pin unchanged",
+        "mcp_tools_new=0",
+        "LOAD=0 local suite green"
+      ],
+      "not_achieved_if": [
+        "multi_host claimed without unlock",
+        "new MCP tool/mode",
+        "OPT re-litigated as residual=true",
+        "claim live_proven for HEAL before redeploy shows content_change fields",
+        "CircleCI claimed green under free-plan-no-credits"
+      ]
+    }
+  ],
+  "non_claims": {
+    "multi_host_claimed": false,
+    "e4_fs_stitch": "absent_single_host_poc",
+    "fleet_posture": "single_host_proven",
+    "promote_ready": false,
+    "L5": false,
+    "edge_widened": false,
+    "SYMBOTREE_ALLOW_TOOLS_all_on_public": false,
+    "new_mcp_tools": 0,
+    "new_pack_context_modes": 0,
+    "maturity_mutated": false,
+    "OPT-pagerank-dense_code_shipped": false,
+    "HEAL_live_proven_post_redeploy": false,
+    "CircleCI_remote_green": false
+  },
+  "stress_test_of_ranking": {
+    "breaks_down": [
+      "If agents already key off was_cached alone, content_change is redundant.",
+      "OPT-pagerank would only reopen if a future threshold/graph change drops mean r below 0.75."
+    ],
+    "simpler_outperforms": "Docs-only residual-pointer cleanup (OPT residual=false) is cheaper than a new audit matrix and was done; it does not discover the HEAL honesty gap — live matrix still required.",
+    "scale_badly": "Raising cold changed_node_ids dump size would re-hit CTXPACK-1905 clamp; honesty fields stay O(1) and must not expand id arrays."
+  },
+  "local_ci": {
+    "gate": "LOAD=0 / SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 CircleCI-equivalent",
+    "fmt": true,
+    "clippy_workspace_all_targets_D_warnings": true,
+    "cargo_test_workspace": true,
+    "bootstrap_idempotent_x2": true,
+    "differential_sast_touched_sources_0_findings": true,
+    "ruff": true,
+    "pytest_unit": {"passed": 580, "deselected_integration": 18},
+    "CircleCI_remote_green": false,
+    "note": "CircleCI remote may be red with free-plan-no-credits-available; local suite is the code-quality gate"
+  }
+}

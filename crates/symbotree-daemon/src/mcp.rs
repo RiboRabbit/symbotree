@@ -178,7 +178,12 @@ pub fn mcp_tools() -> Vec<McpTool> {
             name: "run_sast_scan".into(),
             description: "Differential / SAST-oriented AST scan: report cached \
                 subtrees invalidated by a re-parse (CACHE-202). Maps to \
-                `symbotree scan`."
+                `symbotree scan`. HEAL-sast-first-parse-delta: cold-cache first \
+                touch keeps `changed=true` / full-tree Added for work sizing but \
+                stamps `cold_cache=true` + `content_change=false` (and aggregates \
+                `cold_cache_files` / `content_change_files`) so agents do not treat \
+                baseline parse as content Δ; warm identical re-scan → \
+                `was_cached=true`, `changed=false`, `content_change=false`."
                 .into(),
             input_schema: json!({
                 "type": "object",

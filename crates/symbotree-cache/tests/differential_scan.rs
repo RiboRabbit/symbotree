@@ -308,6 +308,8 @@ fn cold_cache_reports_the_whole_file_as_one_addition() {
 
     let diff = cache.diff_parse(&parsed).unwrap();
     assert!(!diff.was_cached);
+    assert!(diff.is_cold_cache());
+    assert!(!diff.is_content_change());
     assert!(!diff.is_unchanged());
     assert_eq!(diff.changes.len(), 1);
     assert_eq!(diff.changes[0].change, ChangeKind::Added);

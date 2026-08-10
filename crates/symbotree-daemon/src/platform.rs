@@ -2313,6 +2313,8 @@ pub fn run_sast_scan(req: RunSastScanRequest) -> Result<Value, PlatformError> {
 
     let mut results: Vec<ScanRow> = Vec::new();
     let mut changed_files = 0usize;
+    let mut content_change_files = 0usize;
+    let mut cold_cache_files = 0usize;
     let mut failures = 0usize;
     let mut node_ids_truncated = false;
 
@@ -2322,9 +2324,20 @@ pub fn run_sast_scan(req: RunSastScanRequest) -> Result<Value, PlatformError> {
                 let diff = cache
                     .diff_parse_with(&parsed, mode)
                     .map_err(|err| PlatformError::msg(err.to_string()))?;
+                // `changed` keeps CACHE-202 work-sizing semantics (cold = whole
+                // tree Added). HEAL-sast-first-parse-delta stamps content_change
+                // / cold_cache so agents do not treat cold baseline as Δ.
                 let changed = !diff.is_unchanged();
+                let content_change = diff.is_content_change();
+                let cold_cache = diff.is_cold_cache();
                 if changed {
                     changed_files += 1;
+                }
+                if content_change {
+                    content_change_files += 1;
+                }
+                if cold_cache {
+                    cold_cache_files += 1;
                 }
                 if req.refresh {
                     cache
@@ -2342,6 +2355,10 @@ pub fn run_sast_scan(req: RunSastScanRequest) -> Result<Value, PlatformError> {
                     "ok": true,
                     "changed": changed,
                     "was_cached": diff.was_cached,
+                    "content_change": content_change,
+                    "cold_cache": cold_cache,
+                    "claim_bound": "cold_cache_full_tree_added_not_content_delta",
+                    "ticket": "HEAL-sast-first-parse-delta",
                     "changed_subtrees": diff.changes.len(),
                     "changed_node_ids": changed_ids,
                     "changed_node_count": diff.changed_node_count(),
@@ -2413,6 +2430,11 @@ pub fn run_sast_scan(req: RunSastScanRequest) -> Result<Value, PlatformError> {
         "tool": "run_sast_scan",
         "scanned": paths.len(),
         "changed_files": changed_files,
+        "content_change_files": content_change_files,
+        "cold_cache_files": cold_cache_files,
+        "claim_bound": "cold_cache_full_tree_added_not_content_delta",
+        "ticket": "HEAL-sast-first-parse-delta",
+        "mcp_tools_new": 0,
         "failures": failures,
         "structural": req.structural,
         "refresh": req.refresh,
@@ -5410,6 +5432,88 @@ mod pack_context_tests {
             shared_count
         );
         assert!(matches["narrow_with"].as_array().is_some());
+    }
+
+    /// HEAL-sast-first-parse-delta: cold first touch must stamp
+    /// `cold_cache=true` + `content_change=false` (full-tree Added is work
+    /// sizing, not content Δ). Warm identical re-scan must flip both.
+    #[test]
+    fn heal_sast_first_parse_delta_cold_vs_warm_honesty() {
+        let dir = TempDir::new().unwrap();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("heal-sast-cold.db");
+        let path = dir.path().join("allowlist_like.rs");
+        std::fs::write(
+            &path,
+            "pub fn parse() -> bool { true }\npub struct ToolAllowlist;\n",
+        )
+        .unwrap();
+        let path_s = path.to_string_lossy().into_owned();
+        let cache_s = cache.to_string_lossy().into_owned();
+
+        let cold = run_sast_scan(RunSastScanRequest {
+            paths: vec![path_s.clone()],
+            path: None,
+            refresh: true,
+            structural: false,
+            cache: Some(cache_s.clone()),
+        })
+        .expect("cold scan");
+        assert_eq!(cold["ticket"], "HEAL-sast-first-parse-delta");
+        assert_eq!(
+            cold["claim_bound"],
+            "cold_cache_full_tree_added_not_content_delta"
+        );
+        assert_eq!(cold["mcp_tools_new"], 0);
+        assert_eq!(cold["cold_cache_files"], 1);
+        assert_eq!(cold["content_change_files"], 0);
+        assert_eq!(cold["changed_files"], 1);
+        let cold_row = &cold["results"].as_array().unwrap()[0];
+        assert_eq!(cold_row["was_cached"], false);
+        assert_eq!(cold_row["cold_cache"], true);
+        assert_eq!(cold_row["content_change"], false);
+        assert_eq!(cold_row["changed"], true);
+        assert!(cold_row["changed_node_count"].as_u64().unwrap() > 0);
+
+        let warm = run_sast_scan(RunSastScanRequest {
+            paths: vec![path_s.clone()],
+            path: None,
+            refresh: false,
+            structural: false,
+            cache: Some(cache_s.clone()),
+        })
+        .expect("warm scan");
+        assert_eq!(warm["cold_cache_files"], 0);
+        assert_eq!(warm["content_change_files"], 0);
+        assert_eq!(warm["changed_files"], 0);
+        let warm_row = &warm["results"].as_array().unwrap()[0];
+        assert_eq!(warm_row["was_cached"], true);
+        assert_eq!(warm_row["cold_cache"], false);
+        assert_eq!(warm_row["content_change"], false);
+        assert_eq!(warm_row["changed"], false);
+
+        // Real content Δ after warm baseline.
+        std::fs::write(
+            &path,
+            "pub fn parse() -> bool { false }\npub struct ToolAllowlist;\n",
+        )
+        .unwrap();
+        let delta = run_sast_scan(RunSastScanRequest {
+            paths: vec![path_s],
+            path: None,
+            refresh: false,
+            structural: false,
+            cache: Some(cache_s),
+        })
+        .expect("content-delta scan");
+        assert_eq!(delta["cold_cache_files"], 0);
+        assert_eq!(delta["content_change_files"], 1);
+        assert_eq!(delta["changed_files"], 1);
+        let delta_row = &delta["results"].as_array().unwrap()[0];
+        assert_eq!(delta_row["was_cached"], true);
+        assert_eq!(delta_row["cold_cache"], false);
+        assert_eq!(delta_row["content_change"], true);
+        assert_eq!(delta_row["changed"], true);
     }
 
     /// CTXPACK-1905: `run_sast_scan` is a public edge tool whose reply used to
