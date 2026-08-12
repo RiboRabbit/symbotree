@@ -412,10 +412,6 @@ impl WorldToRepoHonesty {
     }
 }
 
-/// Compute W4 sandbox/PR honesty for a closed-loop outcome.
-///
-/// [Algorithmic Master]: O(1) — pure boolean projection; no repo walk.
-
 /// AGENT-3710: unlock resolution (env OR artifact). O(1) file/env check.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum L5UnlockStatus {
@@ -679,6 +675,9 @@ fn apply_l5_honesty(
     };
 }
 
+/// Compute W4 sandbox/PR honesty for a closed-loop outcome.
+///
+/// [Algorithmic Master]: O(1) — pure boolean projection; no repo walk.
 fn w4_sandbox_honesty(
     mode: &str,
     apply: bool,
@@ -1623,10 +1622,8 @@ pub fn run_closed_loop(
         false_promote_to_main: report.false_promote_to_main,
     });
     let human_merge = if decision.promote_ready {
-        match emit_human_merge_artifact(&sandbox_dir, &plan, &decision, &unlock)? {
-            Some(p) => Some(display_under_root(root, &p)),
-            None => None,
-        }
+        emit_human_merge_artifact(&sandbox_dir, &plan, &decision, &unlock)?
+            .map(|p| display_under_root(root, &p))
     } else {
         None
     };
