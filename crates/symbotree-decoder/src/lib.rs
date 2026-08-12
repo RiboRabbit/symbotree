@@ -29,6 +29,7 @@
 //! ([`admit_approved_intents`]); unapproved batches never mutate source.
 
 pub mod admit;
+pub mod ast_splice;
 pub mod codegen;
 pub mod compile;
 pub mod fidelity;
@@ -41,6 +42,11 @@ pub mod topo_lock;
 pub mod usdt;
 
 pub use admit::{admit_approved_intents, AdmissionError, AdmissionGate};
+pub use ast_splice::{
+    compute_h_struct, emit_from_ir, language_from_ir, materialize_cst, prefer_template_over_novel,
+    report_to_json, run_ast_splice_v1, splice_smt_deadline, validate_ir, AstSpliceAttemptReport,
+    AstSpliceError, AstSpliceReport, NOVEL_PLANS, SPLICE_TICKET,
+};
 pub use codegen::{
     cov_k_core, emit_cpp_heal_off_by_one, emit_cpp_pgo_optimized_sort,
     emit_cpp_quant_execution_module, emit_cpp_self_hosted_encoder, emit_cpp_self_hosted_parser,

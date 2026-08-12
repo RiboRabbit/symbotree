@@ -362,6 +362,15 @@ pub fn assert_structural_only(intents: &[SurgeryIntent]) -> Result<(), BackendEr
             SurgeryOp::Inject { replacement_kind } | SurgeryOp::Replace { replacement_kind } => {
                 replacement_kind
             }
+            SurgeryOp::AstSpliceV1 { ir } => {
+                // IR plan/cst_kinds must stay marker-like (no freeform dumps).
+                if ir.plan.contains('{') || ir.plan.contains(';') || ir.plan.contains('\n') {
+                    return Err(BackendError::SyntaxForbidden {
+                        kind: BackendKind::Mock,
+                    });
+                }
+                continue;
+            }
         };
         if kind.contains('{')
             || kind.contains(';')

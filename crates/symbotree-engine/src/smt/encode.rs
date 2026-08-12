@@ -168,6 +168,7 @@ impl StructuralWorld {
                 SurgeryOp::Excise => None,
                 SurgeryOp::Inject { replacement_kind }
                 | SurgeryOp::Replace { replacement_kind } => Some(replacement_kind.as_str()),
+                SurgeryOp::AstSpliceV1 { .. } => Some(symbotree_core::AST_SPLICE_KIND),
             };
 
             let kind_is_risk = kind.is_some_and(is_risk_boundary_name);
@@ -200,6 +201,8 @@ impl StructuralWorld {
                         order.insert(target.to_string());
                     }
                 }
+                // AGENT-3706: novel splice is not a risk/order boundary rewrite.
+                SurgeryOp::AstSpliceV1 { .. } => {}
             }
         }
 

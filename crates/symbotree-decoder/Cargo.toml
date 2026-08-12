@@ -14,9 +14,9 @@ symbotree-core = { path = "../symbotree-core" }
 symbotree-engine = { path = "../symbotree-engine" }
 symbotree-instrument = { path = "../symbotree-instrument" }
 symbotree-parser = { path = "../symbotree-parser" }
+symbotree-stream = { path = "../symbotree-stream" }
 tempfile = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-symbotree-stream = { path = "../symbotree-stream" }

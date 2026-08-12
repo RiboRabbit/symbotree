@@ -171,6 +171,10 @@ pub fn validate_intent(intent: &SurgeryIntent) -> Result<(), SchemaError> {
             }
             Ok(())
         }
+        // Novel splice is not produced by constrained LLM decode (IR path only).
+        SurgeryOp::AstSpliceV1 { .. } => Err(SchemaError::BadReplacementKind(
+            symbotree_core::AST_SPLICE_KIND.into(),
+        )),
     }
 }
 

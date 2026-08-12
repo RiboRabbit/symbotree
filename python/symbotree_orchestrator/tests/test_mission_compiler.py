@@ -78,9 +78,20 @@ def test_force_playbook_and_land_hard_fail():
 
 
 def test_stub_not_yet():
-    r = compile_mission("x", force_playbook="novel_splice")
+    r = compile_mission("x", force_playbook="mutate_via_template")
     assert r["ok"] is False
     assert r["refuse_code"] == "playbook_stub_not_yet"
+
+
+def test_novel_splice_full():
+    r = compile_mission("splice please", force_playbook="novel_splice")
+    assert r["ok"] is True
+    assert r["playbook_id"] == "novel_splice"
+    assert r["playbook_maturity"] == "full"
+    assert r["next_calls"][0]["tool"] == "query_ast_node"
+    assert any(c["tool"] == "execute_ast_surgery" for c in r["next_calls"])
+    assert r["mcp_tools_new"] == 0
+    assert r["land_emitted"] is False
 
 
 def test_greenfield_inject_full():

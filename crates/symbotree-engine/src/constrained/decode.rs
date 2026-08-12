@@ -295,6 +295,11 @@ fn plan_decisions(candidates: &[SurgeryIntent]) -> Vec<String> {
                 plan.push(TOKEN_REPLACE.into());
                 plan.push(replacement_kind.clone());
             }
+            // Constrained decode never emits novel splice (IR rail only).
+            SurgeryOp::AstSpliceV1 { .. } => {
+                plan.push(TOKEN_REPLACE.into());
+                plan.push(symbotree_core::AST_SPLICE_KIND.into());
+            }
         }
         plan.push(intent.rationale.clone());
     }

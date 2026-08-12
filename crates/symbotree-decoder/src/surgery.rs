@@ -27,7 +27,7 @@ use crate::topo_lock::{
 use serde::{Deserialize, Serialize};
 use std::time::Instant;
 use symbotree_cache::AstCache;
-use symbotree_core::{Language, NodeHash, SurgeryIntent, SurgeryOp};
+use symbotree_core::{Language, NodeHash, SurgeryIntent, SurgeryOp, AST_SPLICE_KIND};
 use symbotree_parser::parse_source;
 use thiserror::Error;
 use tracing::{debug, info_span};
@@ -310,10 +310,19 @@ fn apply_surgery_with_race(
                     .map_err(|err| SurgeryError::Codegen(err.to_string()))?;
                 ("replace", Some(replacement_kind.clone()), frag)
             }
+            // AGENT-3706: novel splice rail — IR materialize (not K_core template).
+            SurgeryOp::AstSpliceV1 { ir } => {
+                let frag = crate::ast_splice::emit_from_ir(ir, original).map_err(|err| {
+                    SurgeryError::InvalidIntent {
+                        detail: format!("{} ({})", err, err.refuse_code()),
+                    }
+                })?;
+                ("ast_splice_v1", Some(AST_SPLICE_KIND.to_string()), frag)
+            }
         };
 
         // DECODER-502: interpolate Inject fragments into the original layout
-        // (indent-aware). Replace/Excise write exactly into the mapped span.
+        // (indent-aware). Replace/Excise/AstSplice write exactly into the mapped span.
         let text = match &intent.operation {
             SurgeryOp::Inject { .. } => {
                 prepare_injection_fragment(source, span.end_byte, &raw_replacement)

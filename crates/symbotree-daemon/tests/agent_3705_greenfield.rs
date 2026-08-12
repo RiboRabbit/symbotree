@@ -113,6 +113,7 @@ fn greenfield_req(
         agent_id: None,
         caller_tenant_world: None,
         root: Some(root.to_string_lossy().into_owned()),
+        splice_ir: None,
     }
 }
 
@@ -266,6 +267,7 @@ fn agent_3705_path_escape_refuse_rate_one() {
         agent_id: None,
         caller_tenant_world: None,
         root: Some(root.to_string_lossy().into_owned()),
+        splice_ir: None,
     })
     .expect("escape");
     assert_eq!(reply["ok"], false, "{reply}");

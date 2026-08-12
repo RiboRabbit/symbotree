@@ -49,13 +49,14 @@ use symbotree_bootstrap::{
     CLOSED_LOOP_TICKET,
 };
 use symbotree_cache::{AstCache, CachedNode, HashMode};
-use symbotree_core::{mask_source, Language, NodeHash, SurgeryIntent, SurgeryOp};
+use symbotree_core::{mask_source, Language, NodeHash, SurgeryIntent, SurgeryOp, AST_SPLICE_KIND};
 use symbotree_decoder::{
     decode_with_rollback, find_named_subtree, greenfield_inject_intent,
     inject_usdt_nops_for_jit_source, is_greenfield_request, is_jit_language, is_stage4_deny,
-    localize_intents, materialize_greenfield, parse_intent_batch_str, resolve_under_root,
-    wants_crate_root, DecodeRequest, GreenfieldError, NativeCompiler, CRATE_ROOT_KIND,
-    EMPTY_MODULE_KIND, FILE_ROOT_KIND, GREENFIELD_ANCHOR_NAME, GREENFIELD_TICKET,
+    localize_intents, materialize_greenfield, parse_intent_batch_str, report_to_json,
+    resolve_under_root, run_ast_splice_v1, wants_crate_root, DecodeRequest, GreenfieldError,
+    NativeCompiler, CRATE_ROOT_KIND, EMPTY_MODULE_KIND, FILE_ROOT_KIND, GREENFIELD_ANCHOR_NAME,
+    GREENFIELD_TICKET, SPLICE_TICKET,
 };
 use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
 use symbotree_instrument::{
@@ -127,6 +128,9 @@ pub struct ExecuteAstSurgeryRequest {
     /// Repository root for WorldCommit lease lookup (default `.`).
     #[serde(default)]
     pub root: Option<String>,
+    /// AGENT-3706: optional novel-splice IR (dual-rail; ignored for K_core kinds).
+    #[serde(default)]
+    pub splice_ir: Option<symbotree_core::AstSpliceIr>,
 }
 
 fn default_target_name() -> String {
@@ -2044,6 +2048,48 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
         let Some(target) = find_named_subtree(&parsed.root, &masked_text, &req.target_name) else {
             return Ok(surgery_target_not_found_refuse(&path, &req.target_name));
         };
+        // AGENT-3706: novel splice when kind/IR requested (not K_core template).
+        if req.replacement_kind == AST_SPLICE_KIND || req.splice_ir.is_some() {
+            let Some(ir) = req.splice_ir.clone() else {
+                let mut extras = serde_json::Map::new();
+                extras.insert("path".into(), json!(path));
+                extras.insert("applied".into(), json!(0));
+                extras.insert("persisted".into(), json!(false));
+                extras.insert("dry_run".into(), json!(dry_run));
+                return Ok(crate::structured_refuse::tool_refuse(
+                    "execute_ast_surgery",
+                    "malformed_splice_ir",
+                    SPLICE_TICKET,
+                    "ast_splice_v1 requires splice_ir (IR→CST→H_struct→SMT); freeform dumps refused",
+                    json!({
+                        "action": "retry_with_splice_ir",
+                        "next_call": {
+                            "tool": "execute_ast_surgery",
+                            "replacement_kind": AST_SPLICE_KIND,
+                            "splice_ir": {
+                                "schema": "ast_splice_v1",
+                                "language": language.as_str(),
+                                "plan": "block_wrap"
+                            },
+                            "dry_run": true,
+                            "note": "Prefer K_core template (e.g. parameterized_query) when kind exists — novel splice is the slow rail"
+                        }
+                    }),
+                    extras,
+                ));
+            };
+            let report =
+                run_ast_splice_v1(&path, &masked_text, language, &target.hash, ir, dry_run);
+            let mut value = report_to_json(&report);
+            if let Some(obj) = value.as_object_mut() {
+                obj.insert("tool".into(), json!("execute_ast_surgery"));
+                obj.insert("llm_syntax_bypassed".into(), json!(true));
+                obj.insert("rail".into(), json!("ast_splice_v1"));
+                obj.insert("mcp_tools_new".into(), json!(0));
+            }
+            crate::fs_identity::attach_fs_identity(&mut value);
+            return Ok(value);
+        }
         vec![SurgeryIntent {
             target_hash: target.hash.clone(),
             operation: SurgeryOp::Replace {
@@ -2055,6 +2101,23 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
             ),
         }]
     };
+
+    // AGENT-3706: intent_json may carry AstSpliceV1 directly.
+    if let Some((hash, ir)) = intents.iter().find_map(|i| match &i.operation {
+        SurgeryOp::AstSpliceV1 { ir } => Some((i.target_hash.clone(), ir.clone())),
+        _ => None,
+    }) {
+        let report = run_ast_splice_v1(&path, &masked_text, language, &hash, ir, dry_run);
+        let mut value = report_to_json(&report);
+        if let Some(obj) = value.as_object_mut() {
+            obj.insert("tool".into(), json!("execute_ast_surgery"));
+            obj.insert("llm_syntax_bypassed".into(), json!(true));
+            obj.insert("rail".into(), json!("ast_splice_v1"));
+            obj.insert("mcp_tools_new".into(), json!(0));
+        }
+        crate::fs_identity::attach_fs_identity(&mut value);
+        return Ok(value);
+    }
 
     let mut gatekeeping = None;
     if req.smt_gate {
@@ -6757,6 +6820,7 @@ mod pack_context_tests {
             agent_id: None,
             caller_tenant_world: None,
             root: None,
+            splice_ir: None,
         })
         .expect("miss must return Ok(refuse)");
         assert_eq!(reply["ok"], false, "{reply}");
@@ -6795,6 +6859,7 @@ mod pack_context_tests {
             agent_id: None,
             caller_tenant_world: None,
             root: None,
+            splice_ir: None,
         })
         .expect("happy path");
         assert_eq!(reply["ok"], true, "{reply}");
@@ -6832,6 +6897,7 @@ mod pack_context_tests {
             agent_id: None,
             caller_tenant_world: None,
             root: None,
+            splice_ir: None,
         })
         .expect("codegen miss must return Ok(refuse)");
         assert_eq!(reply["ok"], false, "{reply}");
@@ -6884,6 +6950,7 @@ mod pack_context_tests {
             agent_id: None,
             caller_tenant_world: None,
             root: None,
+            splice_ir: None,
         })
         .expect("rust parameterized_query must admit");
         assert_ne!(
