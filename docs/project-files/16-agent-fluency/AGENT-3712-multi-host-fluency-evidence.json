@@ -6,7 +6,7 @@
   "status": "implemented",
   "measured_at": "2026-08-12T20:42:34Z",
   "branch": "cursor/agent-3712-multi-host-soak-8557",
-  "git_sha_workspace": "f7346ef7f9bb653b1346e5e213634179288f1ec1",
+  "git_sha_workspace": "7be9c8c7dbd62e431152589fdc15971687c7edff",
   "predecessor": {
     "AGENT-3711": "live_proven_post_redeploy",
     "unlock_grant": "AGENT-3712-unlock-grant-evidence.json",
