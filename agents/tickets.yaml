@@ -6386,11 +6386,15 @@ phases:
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            docs/project-files/16-agent-fluency/AGENT-3712-unlock-grant-notes.md,
+            docs/project-files/16-agent-fluency/AGENT-3712-unlock-grant-evidence.json,
             docs/project-files/14-world/WORLD-3607-multi-host-soak-notes.md,
           ]
         notes: >
           Mission+WorldCommit bit-identity across hosts under WORLD-3607 unlock.
-          Unlock-absent honesty retained; cross-tenant leakage=0. Do not fake.
+          human_unlock_3523_multi_host_soak GRANTED (product_owner 2026-08-12;
+          grant_text_sha256 58a3166d…); runtime still needs env/artifact (plane FS
+          isolation honest). Cross-tenant leakage=0. Do not fake two-host.
         depends_on: [AGENT-3702, WORLD-3607]
 
       - id: AGENT-3713

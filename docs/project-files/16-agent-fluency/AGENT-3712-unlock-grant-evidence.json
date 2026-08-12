@@ -1,0 +1,62 @@
+{
+  "ticket": "AGENT-3712",
+  "epic": "AGENT-3700",
+  "phase": 47,
+  "kind": "product_unlock_grant",
+  "status": "unlock_granted_awaiting_implementation",
+  "measured_at": "2026-08-12T20:30:00Z",
+  "tip_sha_at_grant": "8b5913d",
+  "predecessor": {
+    "AGENT-3711": "live_proven_post_redeploy",
+    "merged_prs": [282, 283]
+  },
+  "claim": "Product owner GRANTED human_unlock_3523_multi_host_soak for AGENT-3712 live two-host multi-host fluency soak. Runtime unlock is present tip-locally via .symbotree artifact (gitignored) or SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK=granted. This grant authorizes AGENT-3712 to attempt live two-host proof; it does not itself claim sync_bit_identical or advance e4_fs_stitch. mcp_tools_new=0; maturity pin untouched; do not fake two-host.",
+  "unlock_grant": {
+    "unlock_id": "human_unlock_3523_multi_host_soak",
+    "authority": "product_owner",
+    "granted": true,
+    "granted_at": "2026-08-12T20:30:00Z",
+    "grant_text": "Product unlock (GRANTED this session): human_unlock_3523_multi_host_soak — product owner has authorized live two-host multi-host fluency soak for AGENT-3712.",
+    "grant_text_sha256": "58a3166dc6e6e6ef031f79b0104b1b4b8aadf562298b932303b16624e927a2e9",
+    "env_pin": "SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK",
+    "artifact_rel": ".symbotree/human_unlock_3523_multi_host_soak.json",
+    "artifact_schema": {
+      "unlock_id": "human_unlock_3523_multi_host_soak",
+      "status": "granted",
+      "granted": true,
+      "authority": "product_owner"
+    },
+    "authorizes": ["AGENT-3712", "WORLD-3607_live_two_host"],
+    "not_substitutes": [
+      "human_unlock_3710_l5",
+      "human_unlock_3522_maturity_retrain",
+      "human_unlock_3702_mcp_mission"
+    ],
+    "runtime_note": "Grant recorded in evidence. Unlock artifact is gitignored (not committed). Plane FS isolation: agent-written .symbotree/ may be invisible to private-plane checkout — tip-local / ENV_LOCK grant or plane-side artifact required for live unlock_present. Product verbal grant authorizes AGENT-3712 implement; runtime still requires env or artifact for multi_host_claimed path."
+  },
+  "tip_local_verify": {
+    "resolve_unlock": {
+      "status": "present",
+      "source": "artifact:.symbotree/human_unlock_3523_multi_host_soak.json"
+    },
+    "plane_fs_isolation": "agent_workspace_artifact_not_assumed_visible_to_private_plane"
+  },
+  "assumptions": {
+    "mcp_tools_new": 0,
+    "LOAD": 0,
+    "PLASTICITY_default": "unset_or_0_fail_closed_in_CI",
+    "maturity_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "reuse": [
+      "WORLD-3607 multi_host_soak transports",
+      "COGARCH-3520 session_fs_rpc sticky",
+      "COGARCH-3518/3519 plastic sync honesty"
+    ],
+    "do_not_fake": true,
+    "out_of_scope": ["AGENT-3713", "AGENT-3714", "L5_auto_merge", "new_MCP_tool"]
+  },
+  "handoff": {
+    "next": "AGENT-3712 implementation under granted unlock",
+    "formal_claim_when_done": "same-tenant sync_bit_identical OR documented LWW; cross_tenant_leakage=0; maturity untouched; mcp_tools_new=0; two-host proof JSON"
+  }
+}
