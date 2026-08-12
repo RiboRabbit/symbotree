@@ -2,8 +2,8 @@
 
 use std::path::PathBuf;
 use symbotree_daemon::task_algebra_suite::{
-    estimate_flakiness, published_f, published_f_json, run_suite, AtomClass, COV_T_MIN, FLAKE_REPEATS,
-    FLAKE_SEED, F_MIN, TICKET,
+    estimate_flakiness, published_f, published_f_json, run_suite, AtomClass, COV_T_MIN,
+    FLAKE_REPEATS, FLAKE_SEED, F_MIN, TICKET,
 };
 
 fn workspace_root() -> PathBuf {
@@ -52,9 +52,8 @@ fn agent_3713_task_algebra_suite_gates() {
     assert!(flake["f_hat"].as_f64().unwrap() <= 0.01);
 
     // Published artifact path must exist after this ticket (written in repo).
-    let artifact = workspace_root().join(
-        "docs/project-files/16-agent-fluency/AGENT-3713-task-algebra-suite.json",
-    );
+    let artifact = workspace_root()
+        .join("docs/project-files/16-agent-fluency/AGENT-3713-task-algebra-suite.json");
     assert!(
         artifact.is_file(),
         "missing published suite artifact {}",

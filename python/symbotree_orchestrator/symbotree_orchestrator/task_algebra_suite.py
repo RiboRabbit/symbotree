@@ -16,10 +16,14 @@ from typing import Any
 
 from symbotree_orchestrator.mission_compiler import (
     MATURITY_SHA256_PIN,
-    UNLOCK_ENV as UNLOCK_3702_ENV,
-    UNLOCK_ID as UNLOCK_3702_ID,
     compile_mission,
     harness_optimal_beats_naive,
+)
+from symbotree_orchestrator.mission_compiler import (
+    UNLOCK_ENV as UNLOCK_3702_ENV,
+)
+from symbotree_orchestrator.mission_compiler import (
+    UNLOCK_ID as UNLOCK_3702_ID,
 )
 
 TICKET = "AGENT-3713"

@@ -5,11 +5,11 @@ from __future__ import annotations
 import os
 
 from symbotree_orchestrator.task_algebra_suite import (
+    ATOMS,
     COV_T_MIN,
     F_MIN,
     FLAKE_REPEATS,
     FLAKE_SEED,
-    ATOMS,
     estimate_flakiness,
     published_f,
     run_suite,

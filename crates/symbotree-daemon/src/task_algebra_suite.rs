@@ -167,10 +167,7 @@ pub fn unlock_present_env(unlock_id: &str) -> bool {
         id if id == UNLOCK_3702_ID => UNLOCK_3702_ENV,
         _ => return false,
     };
-    match env::var(env_name) {
-        Ok(v) if env_truthy(&v) => true,
-        _ => false,
-    }
+    matches!(env::var(env_name), Ok(v) if env_truthy(&v))
 }
 
 /// Resolve effective row status given current ENV unlocks.
@@ -236,6 +233,7 @@ pub fn covered(g: &SuiteGoal) -> (bool, Value) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn goal(
     id: &str,
     atoms: &[AtomClass],
@@ -891,19 +889,14 @@ mod tests {
     fn cov_t_gate_under_load0_unlock_absent() {
         // Ensure CI pins: do not require unlocks for gate.
         let report = run_suite();
-        assert!(
-            report["f_size"].as_u64().unwrap() >= F_MIN as u64,
-            "f_size"
-        );
+        assert!(report["f_size"].as_u64().unwrap() >= F_MIN as u64, "f_size");
         assert!(report["atoms_represented"].as_bool().unwrap());
         assert!(
             report["cov_t"].as_f64().unwrap() >= COV_T_MIN,
             "cov_t={}",
             report["cov_t"]
         );
-        assert!(report["land_on_known_hard_fail_caught"]
-            .as_bool()
-            .unwrap());
+        assert!(report["land_on_known_hard_fail_caught"].as_bool().unwrap());
         assert!(report["harness_ok"].as_bool().unwrap());
         assert!(report["gate_pass"].as_bool().unwrap());
         assert_eq!(
@@ -936,7 +929,9 @@ mod tests {
 
     #[test]
     fn select_complexity_bound_documented() {
-        assert!(MAX_PLAYBOOKS <= 32);
+        const {
+            assert!(MAX_PLAYBOOKS <= 32);
+        }
         let report = run_suite();
         assert_eq!(
             report["complexity"]["max_playbooks"].as_u64().unwrap(),
