@@ -5,7 +5,11 @@ implemented — Cal KPI gate fail-closed / runtime weights still default-off;
 E2–E∞ charter opened by COGARCH-3505–3507 product ask; Phase 0 isolation shipped;
 **WORLD-3600** product ask 2026-08-09 opens the **E3+E4+E6 completion path**
 as World↔Repo Multi-Agent Field — see
-[WORLD-3600](./WORLD-3600-world-repo-multi-agent-epic.md))  
+[WORLD-3600](./WORLD-3600-world-repo-multi-agent-epic.md);
+**AGENT-3700** product ask 2026-08-12 opens **Ultimate Agent Fluency** (Phase 47)
+— mission compiler + actuation rails + verify/promote under task algebra
+\(\mathcal{T}\) — see
+[AGENT-3700](../16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md))  
 **Parent:** WORLD-3300 Living World Field  
 
 This epic’s DoD ships **E0** only (now Complete). Evolution **must not stop**;
@@ -52,3 +56,11 @@ shipped (live multi-host not claimed). **WORLD-3608** fleet KPI gate:
 absent; `e4_fs_stitch=absent_single_host_poc`; multi-host / full E4 deferred).
 L5 remains forbidden. Do **not** claim multi-host / E4 two-host from single-host
 sticky PoC.
+
+**AGENT-3700 / Phase 47:** Explicit product ask (2026-08-12) to level Symbotree
+into **Ultimate Agent Fluency** — realize near-optimal \(J\) paths effortless for
+agents (mission compiler + kind catalog + greenfield + novel splice + non-AST
+adapters + scheduled E∞ coverage + verify-on-apply + unlock-gated L5/fleet).
+Child tickets AGENT-3701..3714. Does **not** replace WORLD-3600; does **not**
+widen edge; default `mcp_tools_new=0`. See
+[AGENT-3700 epic](../16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md).

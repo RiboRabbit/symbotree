@@ -24,6 +24,7 @@ artifacts; they are grouped here by role and epic ID.
 | 14 | [`13-platopt/`](13-platopt/) | MCP-strict continuous platform self-heal & optimize (**Phase 25**) |
 | 15 | [`14-world/`](14-world/) | Living World Field — evolve `pack_context` (**Phase 27**, open) |
 | 16 | [`15-cognitive/`](15-cognitive/) | Cognitive Architect — living-brain architecture mapping onto WORLD/ENGINE |
+| 17 | [`16-agent-fluency/`](16-agent-fluency/) | Ultimate Agent Fluency — mission + actuation + verify (**Phase 47**, open) |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
@@ -263,6 +264,15 @@ artifacts; they are grouped here by role and epic ID.
 | `WORLD-3304-ontology-contextual-sigma.md` | `WORLD-3304` | Ontology + contextual σ (implemented) |
 | `WORLD-3305-diff-evolve-kpi-ratchet.md` | `WORLD-3305` | Diff evolve + Merkle + ratchet (implemented) |
 | `WORLD-3306-clinic-ultimate-scope-gate.md` | `WORLD-3306` | Clinic bridge + epic gate (pending) |
+
+## 16 — Ultimate Agent Fluency (AGENT) — Phase 47
+
+| File | Epic / ticket | Content |
+|------|---------------|---------|
+| `AGENT-3700-ultimate-fluency-epic.md` | `AGENT-3700` | Parent epic: mission/actuation/verify; F1–F14; tickets 3701–3714 |
+| `AGENT-3700-agent-prompt-pack.md` | `AGENT-3700` | Ready-to-copy agent prompt |
+| `AGENT-3701-ultimate-fluency-adr.md` | `AGENT-3701` | ADR + gap matrix + \(J\) freeze |
+| `AGENT-3701-ultimate-fluency-evidence.json` | `AGENT-3701` | Charter baselines / portfolio \(\mathbb{E}[\Gamma]\) |
 
 ## Archive
 
