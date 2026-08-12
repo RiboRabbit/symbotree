@@ -2,7 +2,8 @@
   "ticket": "AGENT-3704",
   "epic": "AGENT-3700",
   "phase": 47,
-  "status": "implemented",
+  "status": "live_proven_post_redeploy",
+  "live_proven_post_redeploy": true,
   "claim": "Cov_K=1.0 on declared core L×K matrix; Admit@1=1.0 (N=36 emit probe, ε=0); golden compile pass rate ≥0.99 on toolchain-present fixtures; unsupported (lang,kind) → refuse_code=language_unsupported_codegen with applied=0 persisted=false; rust×parameterized_query dry_run admits (LIVE-0010 capability absorbed); mutate_via_template remains stub_not_yet (Mut next_calls residual); mcp_tools_new=0; maturity pin unchanged.",
   "assumptions": {
     "L_display": ["c", "cpp", "java", "js", "python", "rust"],
@@ -86,10 +87,43 @@
     "harness_optimal_beats_naive": "non_regress"
   },
   "falsifier_result": "Falsifier NOT triggered: Cov_K=1 includes rust×parameterized_query; unsupported pairs refuse with applied=0; dry_run does not claim applied≥1; no silent empty apply.",
-  "live_mcp_note": "Private-plane tip may lag this PR until redeploy. Local unit+dispatch prove rust×parameterized_query admits; live plane still returns language_unsupported_codegen for rust×quant_execution_module (unsupported outside K_core) with applied=0. New fixture samples/intent/raw_sql.rs is workspace-local until plane tip advances.",
+  "live_mcp_note": "Private-plane tip advanced post-redeploy. Live execute_ast_surgery proven below.",
+  "phase3_live_post_redeploy": {
+    "rust_parameterized_query": {
+      "call": "execute_ast_surgery dry_run path=samples/intent/raw_sql.rs target_name=RawSQLExecution replacement_kind=parameterized_query",
+      "ok": true,
+      "planned": 1,
+      "applied": 0,
+      "persisted": false,
+      "reparsed_ok": true,
+      "modified_source_non_empty": true,
+      "contains_bound_marker": "id=?",
+      "refuse_code_absent": true,
+      "outside_identical": true
+    },
+    "unsupported_rust_quant_execution_module": {
+      "call": "execute_ast_surgery dry_run path=samples/heal-queue/known_bug.rs target_name=last_index replacement_kind=quant_execution_module",
+      "ok": false,
+      "refuse_code": "language_unsupported_codegen",
+      "ticket": "LIVE-0010",
+      "language": "rust",
+      "replacement_kind": "quant_execution_module",
+      "applied": 0,
+      "persisted": false,
+      "mcp_tools_new": 0,
+      "has_recovery_hint_next_call": true,
+      "recovery_hint_mentions_agent_3704": true
+    },
+    "c_raw_sql_non_regress": {
+      "ok": true,
+      "planned": 1,
+      "applied": 0,
+      "persisted": false,
+      "reparsed_ok": true
+    }
+  },
   "residuals": [
     "mutate_via_template Full playbook graduation (Mut next_calls)",
-    "specialty kinds outside K_core remain language-scoped",
-    "plane tip redeploy to pick up AGENT-3704 recovery_hint note + rust templates"
+    "specialty kinds outside K_core remain language-scoped"
   ]
 }
