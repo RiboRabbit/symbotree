@@ -30,6 +30,8 @@ pub const ALLOWED_SURGERY_KINDS: &[&str] = &[
     "self_hosted_patcher",
     // AUTONOMY-1505: surgical off-by-one heal for poisoned source fixtures.
     "heal_off_by_one",
+    // AGENT-3705: greenfield empty-module body for Inject(H_file)/CrateRoot.
+    "empty_module",
 ];
 
 /// AGENT-3704 core remediation kinds — Cov_K=1 required on [`L_CORE`].

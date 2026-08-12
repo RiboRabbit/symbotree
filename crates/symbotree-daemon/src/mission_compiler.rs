@@ -1,8 +1,9 @@
 //! AGENT-3703 — Mission compiler playbook DAG + J harness (Phase 47 / AGENT-3700).
 //!
 //! Extends AGENT-3702 `SelectPlaybook(g)` (`|P|≤32`, exact argmin on \(\hat J\))
-//! with Nav/Loc/Mut/New/SAST/Heal/Resume initiation shapes. Mut/New/Verify remain
-//! `stub_not_yet` (3704–3706/3709). MCP tool `mission` stays unregistered
+//! with Nav/Loc/Mut/New/SAST/Heal/Resume initiation shapes. `greenfield_inject`
+//! is Full (AGENT-3705). `mutate_via_template` / novel_splice / verify remain
+//! `stub_not_yet` (3704 Mut wiring / 3706 / 3709). MCP tool `mission` stays unregistered
 //! (`mcp_tools_new=0`). Reply surface fields unchanged.
 //!
 //! Hard rule: known `(path, name)` → NEVER land/roam first; emit
@@ -132,8 +133,8 @@ struct Playbook {
     refuse_if: &'static [&'static str],
 }
 
-/// Finite catalog `|P|≤32`. Phase-1 full rows cover Nav/Loc/SAST/Heal/Resume;
-/// Mut/New/Verify stay stub_not_yet for AGENT-3704..3709.
+/// Finite catalog `|P|≤32`. Phase-1 full rows cover Nav/Loc/SAST/Heal/Resume/New;
+/// Mut template playbook + novel splice + Verify stay stub_not_yet (3704 residual / 3706 / 3709).
 const PLAYBOOKS: &[Playbook] = &[
     Playbook {
         id: "locate_edit_known_symbol",
@@ -246,10 +247,14 @@ const PLAYBOOKS: &[Playbook] = &[
     Playbook {
         id: "greenfield_inject",
         job: None,
-        maturity: PlaybookMaturity::StubNotYet,
-        body_steps: &[MissionStep::Mut],
-        stop_when: "stub — AGENT-3705 FileRoot",
-        refuse_if: &["Inject without FileRoot"],
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Mut, MissionStep::Loc, MissionStep::Read],
+        stop_when: "create→query→edit; evolve added≥1; never_reland",
+        refuse_if: &[
+            "path escape / leave-repo",
+            "overwrite existing without lease",
+            "freeform file dump as New authority",
+        ],
     },
     Playbook {
         id: "novel_splice",
@@ -274,7 +279,10 @@ const _: () = assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
 fn playbook_j_hat(p: &Playbook) -> f64 {
     match p.job {
         Some(job) => optimal_cost(job).j(),
-        None => f64::INFINITY, // stubs never win argmin unless forced
+        // AGENT-3705: Full New rail without Job table row — finite Ĵ so
+        // initiation select + reply J_estimate stay numeric (not INF).
+        None if p.id == "greenfield_inject" => 280.0,
+        None => f64::INFINITY, // remaining stubs never win argmin unless forced
     }
 }
 
@@ -387,7 +395,19 @@ fn initiation_matches(
                 || g.contains("since=h(s)")
                 || g.contains("never_reland")
         }
-        // Stubs never auto-match.
+        // AGENT-3705: New≡Inject(H_file) — Full playbook after roundtrip+evolve gates.
+        "greenfield_inject" => {
+            g.contains("greenfield")
+                || g.contains("fileroot")
+                || g.contains("crate root")
+                || g.contains("crateroot")
+                || g.contains("new file")
+                || g.contains("new module")
+                || g.contains("create module")
+                || g.contains("empty module")
+                || (g.contains("create") && g.contains("file"))
+        }
+        // Remaining stubs never auto-match.
         _ => false,
     }
 }
@@ -416,7 +436,10 @@ fn select_playbook<'a>(
             continue;
         }
         let j = playbook_j_hat(p);
-        if j < best_j {
+        // Full playbooks without a Job table row (e.g. greenfield_inject) use
+        // a finite synthetic Ĵ so initiation match can win argmin; INF only
+        // for stubs filtered above.
+        if best.is_none() || j < best_j {
             best_j = j;
             best = Some(p);
         }
@@ -596,6 +619,48 @@ fn emit_calls_for(
                 "since": "H(S)",
             }),
         }],
+        "greenfield_inject" => {
+            let path = path
+                .as_deref()
+                .unwrap_or(".symbotree/fixtures/agent-3705/new_mod.rs");
+            vec![
+                ToolCall {
+                    tool: "execute_ast_surgery".into(),
+                    arguments: json!({
+                        "path": path,
+                        "target_name": "FileRoot",
+                        "replacement_kind": "empty_module",
+                        "dry_run": true,
+                        "note": "AGENT-3705 New≡Inject(H_file); pass apply=true after dry_run"
+                    }),
+                },
+                ToolCall {
+                    tool: "query_ast_node".into(),
+                    arguments: json!({
+                        "path": path,
+                        "name": "greenfield_anchor",
+                    }),
+                },
+                ToolCall {
+                    tool: "pack_context".into(),
+                    arguments: json!({
+                        "mode": "edit",
+                        "path": path,
+                        "hash": "<H_node_from_query>",
+                        "node_id": "<node_id_from_query>",
+                    }),
+                },
+                ToolCall {
+                    tool: "pack_context".into(),
+                    arguments: json!({
+                        "mode": "evolve",
+                        "world_id": wid,
+                        "since": "H(S)",
+                        "focus": [path],
+                    }),
+                },
+            ]
+        }
         _ => Vec::new(),
     }
 }

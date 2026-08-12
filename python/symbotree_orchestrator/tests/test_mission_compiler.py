@@ -83,6 +83,18 @@ def test_stub_not_yet():
     assert r["refuse_code"] == "playbook_stub_not_yet"
 
 
+def test_greenfield_inject_full():
+    r = compile_mission(
+        "create new module under sandbox", force_playbook="greenfield_inject"
+    )
+    assert r["ok"] is True
+    assert r["playbook_id"] == "greenfield_inject"
+    assert r["playbook_maturity"] == "full"
+    assert any(c["tool"] == "execute_ast_surgery" for c in r["next_calls"])
+    assert r["land_emitted"] is False
+    assert r["mcp_tools_new"] == 0
+
+
 def test_scripted_eval_gates():
     report = run_scripted_eval()
     assert report["land_skip_rate"] == 1.0

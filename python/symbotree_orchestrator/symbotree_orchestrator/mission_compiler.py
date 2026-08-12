@@ -158,11 +158,15 @@ _PLAYBOOKS: list[dict[str, Any]] = [
     },
     {
         "id": "greenfield_inject",
-        "maturity": "stub_not_yet",
-        "steps": ["INIT", "MUT", "DONE"],
-        "stop_when": "stub — AGENT-3705 FileRoot",
-        "refuse_if": ["Inject without FileRoot"],
-        "j_hat": float("inf"),
+        "maturity": "full",
+        "steps": ["INIT", "MUT", "LOC", "READ", "DONE"],
+        "stop_when": "create→query→edit; evolve added≥1; never_reland",
+        "refuse_if": [
+            "path escape / leave-repo",
+            "overwrite existing without lease",
+            "freeform file dump as New authority",
+        ],
+        "j_hat": 280.0,
     },
     {
         "id": "novel_splice",
@@ -289,6 +293,20 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
                 "never_reland",
             )
         )
+    if pid == "greenfield_inject":
+        return any(
+            k in g
+            for k in (
+                "greenfield",
+                "fileroot",
+                "crate root",
+                "crateroot",
+                "new file",
+                "new module",
+                "create module",
+                "empty module",
+            )
+        ) or ("create" in g and "file" in g)
     return False
 
 
@@ -451,6 +469,42 @@ def _emit_calls(
                     "since": "H(S)",
                 },
             }
+        ]
+    if pid == "greenfield_inject":
+        p = path or ".symbotree/fixtures/agent-3705/new_mod.rs"
+        return [
+            {
+                "tool": "execute_ast_surgery",
+                "arguments": {
+                    "path": p,
+                    "target_name": "FileRoot",
+                    "replacement_kind": "empty_module",
+                    "dry_run": True,
+                    "note": "AGENT-3705 New≡Inject(H_file); pass apply=true after dry_run",
+                },
+            },
+            {
+                "tool": "query_ast_node",
+                "arguments": {"path": p, "name": "greenfield_anchor"},
+            },
+            {
+                "tool": "pack_context",
+                "arguments": {
+                    "mode": "edit",
+                    "path": p,
+                    "hash": "<H_node_from_query>",
+                    "node_id": "<node_id_from_query>",
+                },
+            },
+            {
+                "tool": "pack_context",
+                "arguments": {
+                    "mode": "evolve",
+                    "world_id": wid,
+                    "since": "H(S)",
+                    "focus": [p],
+                },
+            },
         ]
     return []
 

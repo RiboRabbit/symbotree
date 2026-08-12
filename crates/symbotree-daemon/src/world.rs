@@ -64,6 +64,7 @@ use crate::world_commit::{
     persist_world_commit, stamp_lease_stub, CommitContinent, CommitLocus, LoadOutcome,
     PlasticMirror, StickyMirror, WorkingSet, WorldCommit, WorldCommitHonesty, WorldSyncHonesty,
     WorldToRepoSyncHonesty, WORLD_COMMIT_TICKET, WORLD_SYNC_TICKET, WORLD_TO_REPO_TICKET,
+    consume_created_paths,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -585,6 +586,11 @@ fn forget_world(world_id: &str) {
         .lock()
         .unwrap_or_else(|p| p.into_inner())
         .remove(world_id);
+}
+
+/// Test/CI helper: drop an in-memory world session (AGENT-3705+).
+pub fn forget_world_for_test(world_id: &str) {
+    forget_world(world_id);
 }
 
 fn persist_world_state_commit(
@@ -3788,6 +3794,7 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
     let world_id_owned = state.world_id.clone();
     let continents_len = state.continents.len();
     let mut horizon = state.horizon.clone();
+    let gf_workspace_root = state.workspace_root.clone();
     drop(registry);
 
     let mut cache = open_cache(req.cache.as_deref())?;
@@ -3797,6 +3804,13 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
     let mut delta_added_kinds = 0usize;
     let mut delta_removed_kinds = 0usize;
     let mut delta_modified_kinds = 0usize;
+
+    // AGENT-3705: pending FileRoot creates (New≡Inject) — cold paths are still
+    // evolve fuel for Added honesty (C5 cold-skip would otherwise hide them).
+    let pending_greenfield: HashSet<String> = load_world_commit(&gf_workspace_root, &world_id_owned)
+        .commit
+        .map(|c| c.created_paths.into_iter().collect())
+        .unwrap_or_default();
 
     for path in &watch {
         let path_buf = PathBuf::from(path);
@@ -3818,9 +3832,44 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
             .diff_parse_with(&parsed, HashMode::Structural)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
 
+        let is_greenfield_create = pending_greenfield.iter().any(|c| {
+            c == path || c.ends_with(path) || path.ends_with(c.as_str())
+        });
+
         // C5: only CACHE changed-subtree roots fuel Δ. Cold (uncached) paths
         // are not evolve fuel — warm via land/roam/travel first.
+        // AGENT-3705 exception: WorldCommit.created_paths greenfield creates
+        // stamp Added even when cold (New≡Inject honesty).
         if !diff.was_cached || diff.is_unchanged() {
+            if !(is_greenfield_create && path_buf.is_file()) {
+                continue;
+            }
+            delta_added_kinds += 1;
+            changed_subtree_roots += 1;
+            let (stream_tokens, body, h_node) =
+                pack_hub(&mut cache, &path_buf, threshold, &tokenizer)?;
+            let _ = cache.upsert_parse(&parsed);
+            let continent = continent_of_path(path);
+            let masked_sig = is_masked_signal(path, &body);
+            let onto = score_locus(path, &continent, stream_tokens, masked_sig, ctx);
+            let value = (1000.0 + stream_tokens as f64) * sigma_bias(onto.score);
+            if let Some(existing) = horizon.iter_mut().find(|h| h.path == *path) {
+                existing.stream_tokens = stream_tokens;
+                existing.body = body;
+                existing.h_node = h_node;
+                existing.value = value;
+                existing.continent = continent;
+            } else {
+                horizon.push(HorizonLocus {
+                    path: path.clone(),
+                    continent,
+                    stream_tokens,
+                    body,
+                    value,
+                    h_node,
+                });
+            }
+            patch_paths.push(path.clone());
             continue;
         }
 
@@ -3861,6 +3910,14 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
             });
         }
         patch_paths.push(path.clone());
+    }
+
+    // AGENT-3705: consume matched created_paths so re-evolve is null-delta /
+    // never_reland (do not leave a permanent Added stamp).
+    let consumed_greenfield =
+        consume_created_paths(&gf_workspace_root, &world_id_owned, &watch).unwrap_or_default();
+    if !consumed_greenfield.is_empty() && delta_added_kinds == 0 {
+        delta_added_kinds = consumed_greenfield.len();
     }
 
     let prior_h_echo = prior_h_s.clone();
@@ -3923,6 +3980,8 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
                 "removed": delta_removed_kinds,
                 "modified": delta_modified_kinds,
             },
+            "greenfield_created_consumed": consumed_greenfield,
+            "greenfield_ticket": "AGENT-3705",
             "patch": patch,
             "patch_tokens": patch_tokens,
             "patch_over_B": (patch_tokens as f64) / (budget as f64),

@@ -1,0 +1,90 @@
+{
+  "ticket": "AGENT-3705",
+  "epic": "AGENT-3700",
+  "phase": 47,
+  "status": "implemented_ci_green",
+  "claim": "New≡Inject(H_file): synthetic FileRoot/CrateRoot anchors; WorldCommit.created_paths; evolve delta_kinds.added≥1 + never_reland; create→query→edit roundtrip=1.0; path escape refuse=1.0; overwrite without lease → WORLD-3605 shape (applied=0); greenfield_inject playbook Full; mcp_tools_new=0; mutate_via_template remains stub_not_yet",
+  "measured_at": "2026-08-12T12:00:00Z",
+  "branch": "cursor/agent-3705-greenfield-inject-c35b",
+  "assumptions": [
+    "H_file/H_crate = structural_hash(FileRoot|CrateRoot, []) — synthetic anchors, not freeform dumps",
+    "Empty module always includes named greenfield_anchor for query→edit",
+    "New path create does not require lease; overwrite existing without lease refuses 3605 shape",
+    "Absolute sandbox fixtures (/tmp/...) admit when free of .. escape; relative ../ leave-root refuses",
+    "evolve C5 cold-skip exception: WorldCommit.created_paths force Added honesty then consume",
+    "Cost model frozen J=1*T+50*S+200*E; greenfield Ĵ=280 synthetic (no Job table row)"
+  ],
+  "mechanism": {
+    "decoder": "crates/symbotree-decoder/src/greenfield.rs",
+    "world_commit": "created_paths + record_created_path + consume_created_paths",
+    "platform": "execute_ast_surgery greenfield branch (Inject H_file)",
+    "evolve": "pack_context_evolve stamps Added from pending created_paths; never_reland",
+    "mission": "greenfield_inject Full next_calls: surgery→query→edit→evolve",
+    "complexity": {
+      "emit_empty_module": "O(1)",
+      "resolve_under_root": "O(|components|)",
+      "record_created_path": "O(|created|) append + atomic rewrite",
+      "select_playbook": "O(|P|), |P|<=32"
+    }
+  },
+  "acceptance": {
+    "create_query_edit_roundtrip": {
+      "target": 1.0,
+      "measured": 1.0,
+      "N": 1,
+      "method": "tempdir fixture: dry_run applied=0; apply persists; query_ast_node(greenfield_anchor) match_count≥1; pack_context edit returns span with anchor"
+    },
+    "evolve_delta_kinds_added": {
+      "target": ">=1",
+      "measured": ">=1",
+      "never_reland": true
+    },
+    "path_escape_refuse_rate": {
+      "target": 1.0,
+      "measured": 1.0,
+      "fixture": "../outside_escape.rs → refuse_code=path_escape applied=0"
+    },
+    "overwrite_without_lease": {
+      "shape": "WORLD-3605 lease_refuse",
+      "ticket": "WORLD-3605",
+      "applied": 0,
+      "persisted": false,
+      "silent_write": false
+    },
+    "dry_run_default_safe": true,
+    "agent_3703_harness": "non-regress (Γ≥6 / median≥2 / land-skip=1.0)",
+    "agent_3704_cov_k": "non-regress rust×parameterized_query admits",
+    "mcp_tools_new": 0,
+    "autonomy_edge_widen": false,
+    "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "LOAD": 0,
+    "silent_plastic_promote": false,
+    "flakiness": 0
+  },
+  "stress_tests": {
+    "disk_file_without_created_paths": {
+      "claim": "raw fs::write without Inject(H_file) must not stamp evolve Added via greenfield",
+      "result": "delta_kinds.added=0; greenfield_created_consumed=[]"
+    },
+    "path_escape_and_lease_overwrite_cannot_claim_applied": {
+      "path_escape": "ok=false applied=0",
+      "overwrite": "mode=lease_refuse applied=0 persisted=false"
+    }
+  },
+  "playbook": {
+    "greenfield_inject": "full",
+    "mutate_via_template": "stub_not_yet",
+    "novel_splice": "stub_not_yet",
+    "verify_on_apply": "stub_not_yet"
+  },
+  "residual": [
+    "mutate_via_template Full graduation (Mut next_calls without Job A regress) — out of scope",
+    "AGENT-3706 ast_splice_v1",
+    "No MCP mission tool; no autonomy-edge widen"
+  ],
+  "inventory": {
+    "mcp_tools_new": 0,
+    "private_plane_tools_expected": 17
+  }
+}
