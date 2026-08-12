@@ -15,6 +15,12 @@ pub enum NativeCompiler {
     /// GNU g++ driver used for QUANT-902 execution-module binaries.
     Gpp,
     Javac,
+    /// AGENT-3704: `rustc --edition=2021 --crate-type=lib` syntax check.
+    Rustc,
+    /// AGENT-3704: `node --check` parse check.
+    Node,
+    /// AGENT-3704: `python3 -m py_compile` syntax check.
+    Python,
 }
 
 impl NativeCompiler {
@@ -23,6 +29,9 @@ impl NativeCompiler {
             Self::Gcc => "gcc",
             Self::Gpp => "g++",
             Self::Javac => "javac",
+            Self::Rustc => "rustc",
+            Self::Node => "node",
+            Self::Python => "python3",
         }
     }
 
@@ -39,6 +48,12 @@ impl NativeCompiler {
             Some(Self::Gcc)
         } else if lower.ends_with(".java") {
             Some(Self::Javac)
+        } else if lower.ends_with(".rs") {
+            Some(Self::Rustc)
+        } else if lower.ends_with(".js") || lower.ends_with(".mjs") || lower.ends_with(".cjs") {
+            Some(Self::Node)
+        } else if lower.ends_with(".py") {
+            Some(Self::Python)
         } else {
             None
         }
@@ -68,8 +83,9 @@ pub struct CompileReport {
     pub binary_path: Option<String>,
 }
 
-/// Compile `source` with `gcc` / `g++` / `javac` without linking a full
-/// project — syntax / type-check only (`-fsyntax-only`, `javac`).
+/// Compile `source` with a native syntax checker (`gcc` / `g++` / `javac` /
+/// `rustc` / `node --check` / `python3 -m py_compile`) without linking a full
+/// project.
 pub fn compile_native(
     compiler: NativeCompiler,
     logical_path: &str,
@@ -90,6 +106,9 @@ pub fn compile_native(
         }
         NativeCompiler::Gpp => ".cpp",
         NativeCompiler::Javac => ".java",
+        NativeCompiler::Rustc => ".rs",
+        NativeCompiler::Node => ".js",
+        NativeCompiler::Python => ".py",
     };
 
     let mut temp = Builder::new()
@@ -121,6 +140,21 @@ pub fn compile_native(
             // public classes; our fixtures use package-private / no public class.
             Command::new("javac").arg(&path).output()
         }
+        NativeCompiler::Rustc => Command::new("rustc")
+            .args([
+                "--edition=2021",
+                "--crate-type=lib",
+                "--emit=metadata",
+                "-o",
+            ])
+            .arg(path.with_extension("rmeta"))
+            .arg(&path)
+            .output(),
+        NativeCompiler::Node => Command::new("node").args(["--check"]).arg(&path).output(),
+        NativeCompiler::Python => Command::new("python3")
+            .args(["-m", "py_compile"])
+            .arg(&path)
+            .output(),
     }
     .map_err(|err| CompileError::Spawn {
         compiler: bin.into(),

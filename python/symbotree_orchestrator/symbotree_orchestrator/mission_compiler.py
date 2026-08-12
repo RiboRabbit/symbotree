@@ -152,8 +152,8 @@ _PLAYBOOKS: list[dict[str, Any]] = [
         "id": "mutate_via_template",
         "maturity": "stub_not_yet",
         "steps": ["INIT", "MUT", "DONE"],
-        "stop_when": "stub — AGENT-3704 kind catalog",
-        "refuse_if": ["emitting Mut before Cov_K=1"],
+        "stop_when": "stub — AGENT-3704 templates green; Mut playbook wiring residual",
+        "refuse_if": ["emitting Mut playbook before next_calls wire"],
         "j_hat": float("inf"),
     },
     {

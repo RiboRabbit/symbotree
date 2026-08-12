@@ -23,9 +23,10 @@
 //! `probe_sources_absent` — `attach_bpftime_probes` with empty `path`/`sources`
 //! must return `Ok(ok=false)` rather than `Err(PlatformError)` → opaque `-32000`.
 //!
-//! LIVE-0010 code (rust surgery codegen honesty):
+//! LIVE-0010 code (surgery codegen honesty):
 //! `language_unsupported_codegen` — no local template for `(language, kind)`
-//! (e.g. rust × `parameterized_query`); dry_run stays `applied=0` /
+//! outside the AGENT-3704 K_core×L_core product (and other specialty emitters);
+//! dry_run stays `applied=0` /
 //! `persisted=false`. Prefer this over inventing a rust template in this
 //! ticket.
 //!
@@ -116,7 +117,8 @@ pub enum ClientRefuseCode {
     /// `attach_usdt_probes` / `inject_usdt_markers` on non-JIT language.
     UsdtLanguageUnsupported,
     /// LIVE-0010: `execute_ast_surgery` has no local codegen template for
-    /// `(language, replacement_kind)` — e.g. rust × parameterized_query.
+    /// `(language, replacement_kind)` — e.g. rust × `quant_execution_module`
+    /// (outside K_core) or typescript × parameterized_query.
     LanguageUnsupportedCodegen,
     /// LIVE-0008: `inject_usdt_markers` / `attach_usdt_probes` JIT path missing
     /// (session cache miss / no plane checkout) — structured, not `-32000`.
@@ -479,7 +481,7 @@ pub fn language_unsupported_codegen_refuse(
                 "target_name": "<existing_symbol>",
                 "replacement_kind": "parameterized_query",
                 "dry_run": true,
-                "note": "LIVE-0010: no rust parameterized_query template yet — retry on a supported language (e.g. samples/intent/raw_sql.c + RawSQLExecution), or use a rust kind that already has a local template (heal_off_by_one). Do not parse free-text; key off refuse_code=language_unsupported_codegen."
+                "note": "LIVE-0010 honesty: (language, replacement_kind) pairs without a local template refuse with refuse_code=language_unsupported_codegen (applied=0, persisted=false). AGENT-3704 covers K_core×{c,cpp,java,js,python,rust} including rust×parameterized_query / secure_copy. Retry a supported pair (e.g. samples/intent/raw_sql.rs + RawSQLExecution + parameterized_query), or pick another supported kind. Do not parse free-text; key off refuse_code."
             }
         }),
         extras,

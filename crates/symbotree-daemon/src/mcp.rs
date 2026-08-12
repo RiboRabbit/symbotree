@@ -75,8 +75,9 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "replacement_kind": {
                         "type": "string",
                         "description": "replacement_kind for constructed Replace intents. \
-                            LIVE-0010: language/kind with no local codegen template \
-                            (e.g. rust×parameterized_query) → ok=false \
+                            LIVE-0010 + AGENT-3704: K_core×{c,cpp,java,js,python,rust} \
+                            (incl. rust×parameterized_query/secure_copy) have local templates; \
+                            unsupported (language,kind) → ok=false \
                             refuse_code=language_unsupported_codegen + recovery_hint \
                             (applied=0, persisted=false; not free-text-only / not -32000).",
                         "default": "parameterized_query"

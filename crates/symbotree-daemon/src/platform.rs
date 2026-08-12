@@ -6543,7 +6543,8 @@ mod pack_context_tests {
         );
     }
 
-    /// LIVE-0010: rust parameterized_query codegen miss → structured refuse.
+    /// LIVE-0010 honesty retained for pairs outside K_core (AGENT-3704 absorbed
+    /// rust×parameterized_query). rust×quant_execution_module still refuses.
     #[test]
     fn live_0010_rust_parameterized_query_language_unsupported_codegen() {
         let root = workspace_root();
@@ -6557,7 +6558,8 @@ mod pack_context_tests {
             path: path.clone(),
             intent_json: None,
             target_name: "last_index".into(),
-            replacement_kind: "parameterized_query".into(),
+            // Outside K_core — must keep structured refuse (not silent apply).
+            replacement_kind: "quant_execution_module".into(),
             smt_gate: false,
             compile: false,
             cache: Some(cache.to_string_lossy().into_owned()),
@@ -6573,7 +6575,7 @@ mod pack_context_tests {
         assert_eq!(reply["refuse_code"], "language_unsupported_codegen");
         assert_eq!(reply["ticket"], "LIVE-0010");
         assert_eq!(reply["language"], "rust");
-        assert_eq!(reply["replacement_kind"], "parameterized_query");
+        assert_eq!(reply["replacement_kind"], "quant_execution_module");
         assert_eq!(reply["persisted"], false);
         assert_eq!(reply["applied"], 0);
         assert_eq!(reply["write_pending"], false);
@@ -6595,7 +6597,48 @@ mod pack_context_tests {
         );
     }
 
-    /// LIVE-0010: dispatch_tool integration — same honesty envelope.
+    /// AGENT-3704: rust×parameterized_query dry_run admits (LIVE-0010 gap closed).
+    #[test]
+    fn agent_3704_rust_parameterized_query_dry_run_admits() {
+        let root = workspace_root();
+        let path = root
+            .join("samples/intent/raw_sql.rs")
+            .to_string_lossy()
+            .into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("agent-3704-rust-pq.db");
+        let reply = execute_ast_surgery(ExecuteAstSurgeryRequest {
+            path: path.clone(),
+            intent_json: None,
+            target_name: "RawSQLExecution".into(),
+            replacement_kind: "parameterized_query".into(),
+            smt_gate: false,
+            compile: false,
+            cache: Some(cache.to_string_lossy().into_owned()),
+            dry_run: true,
+            apply: false,
+            world_id: None,
+            agent_id: None,
+            caller_tenant_world: None,
+            root: None,
+        })
+        .expect("rust parameterized_query must admit");
+        assert_ne!(
+            reply["refuse_code"], "language_unsupported_codegen",
+            "must not refuse rust×parameterized_query after AGENT-3704: {reply}"
+        );
+        assert_eq!(reply["ok"], true, "{reply}");
+        assert_eq!(reply["applied"], 0, "dry_run never claims applied: {reply}");
+        assert_eq!(reply["persisted"], false);
+        let modified = reply["modified_source"].as_str().unwrap_or("");
+        assert!(
+            !modified.trim().is_empty(),
+            "non-empty modified_source: {reply}"
+        );
+        assert!(modified.contains("id=?") || modified.contains("execute_sql_bound"));
+    }
+
+    /// LIVE-0010: dispatch_tool integration — unsupported pair honesty envelope.
     #[test]
     fn live_0010_dispatch_tool_rust_codegen_structured_refuse() {
         let root = workspace_root();
@@ -6608,7 +6651,7 @@ mod pack_context_tests {
             json!({
                 "path": known_bug,
                 "target_name": "last_index",
-                "replacement_kind": "parameterized_query",
+                "replacement_kind": "quant_execution_module",
                 "dry_run": true
             }),
         )
