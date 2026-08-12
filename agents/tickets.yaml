@@ -6293,10 +6293,10 @@ phases:
             docs/project-files/15-cognitive/COGARCH-3514-e-infinity-cov-adr.md,
           ]
         notes: >
-          DONE/implemented_local. Mission playbook scheduled_e_infinity_soak + roam focus
-          soak_force_unseen forces unseen hubs until cum_hub_cov>=0.45 or L_bar>tau_L abort.
-          Offline ≤8 turns on N=12; unique-hub / meets_floor honesty; mcp_tools_new=0;
-          maturity pin untouched. Live post-redeploy trajectory pending (not live_proven yet).
+          DONE/live_proven_post_redeploy. Mission playbook scheduled_e_infinity_soak + roam
+          focus soak_force_unseen. Live 2026-08-12: stall cum≈0.111 → honest L_bar abort
+          (turns 2–5) → force-unseen lift to meets_floor=true (cum≈0.556 turn 9); unique hubs;
+          mcp_tools_new=0; maturity pin untouched. Offline N=12 ≤8 still green.
           Residual: AGENT-3709 Verify bundle; AGENT-3710 L5 unlock-gated.
         depends_on: [AGENT-3702]
 
