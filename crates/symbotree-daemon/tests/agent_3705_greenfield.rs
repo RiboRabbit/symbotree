@@ -114,9 +114,9 @@ fn greenfield_req(
         caller_tenant_world: None,
         root: Some(root.to_string_lossy().into_owned()),
         splice_ir: None,
-            media_patch: None,
-            working_set_cost: None,
-            budget_tokens: None,
+        media_patch: None,
+        working_set_cost: None,
+        budget_tokens: None,
     }
 }
 
@@ -271,9 +271,9 @@ fn agent_3705_path_escape_refuse_rate_one() {
         caller_tenant_world: None,
         root: Some(root.to_string_lossy().into_owned()),
         splice_ir: None,
-            media_patch: None,
-            working_set_cost: None,
-            budget_tokens: None,
+        media_patch: None,
+        working_set_cost: None,
+        budget_tokens: None,
     })
     .expect("escape");
     assert_eq!(reply["ok"], false, "{reply}");

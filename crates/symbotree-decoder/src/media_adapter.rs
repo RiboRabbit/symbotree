@@ -236,8 +236,21 @@ pub fn is_ast_source_path(path: &str) -> bool {
         .to_ascii_lowercase();
     matches!(
         ext.as_str(),
-        "rs" | "py" | "c" | "h" | "cc" | "cpp" | "cxx" | "hpp" | "java" | "js" | "jsx" | "ts"
-            | "tsx" | "go" | "kt" | "kts"
+        "rs" | "py"
+            | "c"
+            | "h"
+            | "cc"
+            | "cpp"
+            | "cxx"
+            | "hpp"
+            | "java"
+            | "js"
+            | "jsx"
+            | "ts"
+            | "tsx"
+            | "go"
+            | "kt"
+            | "kts"
     )
 }
 
@@ -376,9 +389,10 @@ pub fn apply_json_patch(doc: &mut Value, ops: &[JsonPatchOp]) -> Result<(), Medi
                 } else {
                     get_mut_by_tokens(doc, &tokens)?
                 };
-                let expected = op.value.as_ref().ok_or_else(|| {
-                    MediaAdapterError::InvalidPatch("test requires value".into())
-                })?;
+                let expected = op
+                    .value
+                    .as_ref()
+                    .ok_or_else(|| MediaAdapterError::InvalidPatch("test requires value".into()))?;
                 if cur != expected {
                     return Err(MediaAdapterError::InvalidPatch(format!(
                         "test failed at {}",
@@ -402,9 +416,7 @@ pub fn apply_json_patch(doc: &mut Value, ops: &[JsonPatchOp]) -> Result<(), Medi
                             MediaAdapterError::InvalidPatch(format!("bad array index {key}"))
                         })?;
                         if idx >= arr.len() {
-                            return Err(MediaAdapterError::InvalidPatch(
-                                "remove index OOB".into(),
-                            ));
+                            return Err(MediaAdapterError::InvalidPatch("remove index OOB".into()));
                         }
                         arr.remove(idx);
                     }
@@ -416,16 +428,13 @@ pub fn apply_json_patch(doc: &mut Value, ops: &[JsonPatchOp]) -> Result<(), Medi
                 }
             }
             "add" | "replace" => {
-                let value = op
-                    .value
-                    .clone()
-                    .ok_or_else(|| MediaAdapterError::InvalidPatch(format!("{opcode} needs value")))?;
+                let value = op.value.clone().ok_or_else(|| {
+                    MediaAdapterError::InvalidPatch(format!("{opcode} needs value"))
+                })?;
                 let tokens = pointer_tokens(&op.path)?;
-                if tokens.is_empty() {
-                    if opcode == "replace" || opcode == "add" {
-                        *doc = value;
-                        continue;
-                    }
+                if tokens.is_empty() && (opcode == "replace" || opcode == "add") {
+                    *doc = value;
+                    continue;
                 }
                 let (parent, key) = parent_and_key(doc, &tokens)?;
                 match parent {
@@ -611,8 +620,7 @@ fn parse_yaml_block(src: &str, min_indent: usize) -> Result<(Value, usize), Medi
                     if ni <= ind {
                         break;
                     }
-                    let (nested, consumed) =
-                        parse_yaml_block(&lines[i..].join("\n"), ind + 2)?;
+                    let (nested, consumed) = parse_yaml_block(&lines[i..].join("\n"), ind + 2)?;
                     if let Value::Object(obj) = nested {
                         for (k, v) in obj {
                             map.insert(k, v);
@@ -706,13 +714,12 @@ fn parse_yaml_scalar(s: &str) -> Value {
     if let Ok(n) = s.parse::<f64>() {
         return json!(n);
     }
-    let unquoted = if (s.starts_with('"') && s.ends_with('"'))
-        || (s.starts_with('\'') && s.ends_with('\''))
-    {
-        &s[1..s.len() - 1]
-    } else {
-        s
-    };
+    let unquoted =
+        if (s.starts_with('"') && s.ends_with('"')) || (s.starts_with('\'') && s.ends_with('\'')) {
+            &s[1..s.len() - 1]
+        } else {
+            s
+        };
     Value::String(unquoted.to_string())
 }
 
@@ -908,9 +915,8 @@ fn validate_patch(patch: &MediaPatch) -> Result<MediaKind, MediaAdapterError> {
             "whole_file/dump/freeform fields refused — adapter ops/heading only".into(),
         ));
     }
-    let kind = MediaKind::parse(&patch.media).ok_or_else(|| {
-        MediaAdapterError::UnsupportedMedia(format!("media={}", patch.media))
-    })?;
+    let kind = MediaKind::parse(&patch.media)
+        .ok_or_else(|| MediaAdapterError::UnsupportedMedia(format!("media={}", patch.media)))?;
     match kind {
         MediaKind::Json | MediaKind::Yaml => {
             if patch.ops.is_empty() {
@@ -1179,7 +1185,8 @@ pub fn run_adapter_verify_suite(fixtures: &[VerifyFixture]) -> VerifySuiteReport
         );
         if is_lockfile_path(&f.path) {
             lockfile_attempts += 1;
-            if report.refuse_code.as_deref() == Some("lockfile_mutate_refuse") && report.applied == 0
+            if report.refuse_code.as_deref() == Some("lockfile_mutate_refuse")
+                && report.applied == 0
             {
                 lockfile_refused += 1;
             }

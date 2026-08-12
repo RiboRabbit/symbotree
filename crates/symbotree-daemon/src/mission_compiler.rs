@@ -728,7 +728,9 @@ fn emit_calls_for(
             ]
         }
         "non_ast_adapt" => {
-            let path = path.as_deref().unwrap_or("samples/intent/media_adapter_fixture.json");
+            let path = path
+                .as_deref()
+                .unwrap_or("samples/intent/media_adapter_fixture.json");
             vec![ToolCall {
                 tool: "execute_ast_surgery".into(),
                 arguments: json!({

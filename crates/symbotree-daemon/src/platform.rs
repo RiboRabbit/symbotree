@@ -1972,9 +1972,7 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                 extras,
             ));
         };
-        let budget = req
-            .budget_tokens
-            .unwrap_or(DEFAULT_RESPONSE_BUDGET_TOKENS);
+        let budget = req.budget_tokens.unwrap_or(DEFAULT_RESPONSE_BUDGET_TOKENS);
         let sum_c = req.working_set_cost.unwrap_or(0);
         return execute_media_adapter_rail(
             &path,

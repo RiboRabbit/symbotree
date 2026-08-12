@@ -53,7 +53,14 @@
     "lockfile_refuse": true,
     "knapsack_evict_b": true,
     "mission_playbook": true,
-    "non_regress_3703_3706": "pending_full_ci"
+    "non_regress_3703_3706": true,
+    "cargo_fmt": true,
+    "clippy_D_warnings": true,
+    "cargo_test_workspace": true,
+    "ruff": true,
+    "pytest_not_integration": true,
+    "pytest_passed": 592,
+    "live_proven_post_redeploy": false
   },
   "public_surface": {
     "mcp_tools_new": 0,
@@ -65,7 +72,7 @@
     "AGENT-3708 Scheduled E-infinity coverage (soak-then-act) \u2014 not implemented here",
     "AGENT-3709 Verify bundle fail-closed on durable apply \u2014 separate ticket",
     "mutate_via_template remains stub_not_yet",
-    "live_proven_post_redeploy requires post-redeploy MCP dry_run Admit + lockfile refuse"
+    "live_proven_post_redeploy requires post-redeploy MCP: one non-AST dry_run Admit + one lockfile refuse"
   ],
   "falsify_checks": {
     "lockfile_mutate_succeeds": false,
@@ -74,5 +81,12 @@
     "freeform_dump_as_authority": false,
     "new_mcp_tool": false,
     "edge_widen": false
+  },
+  "local_ci": {
+    "fmt": "pass",
+    "clippy": "pass -D warnings",
+    "cargo_test_workspace": "pass",
+    "ruff": "pass",
+    "pytest": "592 passed, 18 deselected (not integration)"
   }
 }

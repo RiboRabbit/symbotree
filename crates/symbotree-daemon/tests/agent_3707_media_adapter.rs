@@ -64,8 +64,8 @@ fn agent_3707_json_dry_run_admit_applied_zero() {
         p.schema_required = vec!["name".into(), "version".into()];
         p
     };
-    let reply = execute_ast_surgery(media_req(&path_s, patch, true, Some(0), Some(8_000)))
-        .expect("dry");
+    let reply =
+        execute_ast_surgery(media_req(&path_s, patch, true, Some(0), Some(8_000))).expect("dry");
     assert_eq!(reply["ok"], true, "{reply}");
     assert_eq!(reply["applied"], 0, "{reply}");
     assert_eq!(reply["persisted"], false, "{reply}");
@@ -114,7 +114,10 @@ fn agent_3707_lockfile_mutate_refuse_rate_one() {
         })
         .expect("lockfile");
         assert_eq!(reply["ok"], false, "{name}: {reply}");
-        assert_eq!(reply["refuse_code"], "lockfile_mutate_refuse", "{name}: {reply}");
+        assert_eq!(
+            reply["refuse_code"], "lockfile_mutate_refuse",
+            "{name}: {reply}"
+        );
         assert_eq!(reply["applied"], 0, "{name}: {reply}");
         assert_eq!(reply["persisted"], false, "{name}: {reply}");
     }
