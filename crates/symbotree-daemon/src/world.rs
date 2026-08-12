@@ -2419,11 +2419,7 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
         schedule_note.l_bar = l_bar;
         let aborted = l_bar > TAU_L_SOAK;
         schedule_note.aborted_overload = aborted;
-        let k = state
-            .homeostasis
-            .hub_cap_effective
-            .unwrap_or(1)
-            .clamp(1, 4);
+        let k = state.homeostasis.hub_cap_effective.unwrap_or(1).clamp(1, 4);
         let noop_focus = state.horizon.first().map(|h| h.path.clone());
         drop(registry);
 

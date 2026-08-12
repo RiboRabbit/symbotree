@@ -165,7 +165,7 @@ def test_catalog_phase40():
     # Chartered plasticity must not reopen closed phases; Phase 47 fluency may be next.
     nxt = catalog.next_open()
     assert nxt is None or str(nxt.id).startswith("CLOUD-16") or str(nxt.id).startswith(
-        "AGENT-370"
+        "AGENT-37"
     )
 
 

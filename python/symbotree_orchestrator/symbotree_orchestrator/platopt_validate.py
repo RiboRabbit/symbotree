@@ -558,14 +558,14 @@ def check_epic_closed(root: Path) -> dict[str, Any]:
     if next_open_id is not None and not (
         str(next_open_id).startswith("WORLD-330")
         or str(next_open_id).startswith("CLOUD-16")
-        or str(next_open_id).startswith("AGENT-370")
+        or str(next_open_id).startswith("AGENT-37")
     ):
         status_issues.append(f"catalog.next_open()={next_open_id}")
 
     successor_ok = next_open_id is None or str(next_open_id).startswith(
         "WORLD-330"
     ) or str(next_open_id).startswith("CLOUD-16") or str(next_open_id).startswith(
-        "AGENT-370"
+        "AGENT-37"
     )
     return {
         "ok": not missing_files

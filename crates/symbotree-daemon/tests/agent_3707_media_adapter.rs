@@ -50,6 +50,8 @@ fn media_req(
         media_patch: Some(patch),
         working_set_cost,
         budget_tokens,
+        force_verify_fail: false,
+        force_verify_timeout: false,
     }
 }
 
@@ -111,6 +113,8 @@ fn agent_3707_lockfile_mutate_refuse_rate_one() {
             media_patch: None,
             working_set_cost: None,
             budget_tokens: None,
+            force_verify_fail: false,
+            force_verify_timeout: false,
         })
         .expect("lockfile");
         assert_eq!(reply["ok"], false, "{name}: {reply}");

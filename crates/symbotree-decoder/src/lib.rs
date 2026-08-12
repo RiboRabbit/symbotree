@@ -41,6 +41,7 @@ pub mod rollback;
 pub mod surgery;
 pub mod topo_lock;
 pub mod usdt;
+pub mod verify_bundle;
 
 pub use admit::{admit_approved_intents, AdmissionError, AdmissionGate};
 pub use ast_splice::{
@@ -107,6 +108,12 @@ pub use usdt::{
     identify_jit_high_risk_targets, inject_usdt_nops, inject_usdt_nops_for_jit_source,
     is_jit_language, java_usdt_helper_source, usdt_attach_key, usdt_probe_name, UsdtInjectReport,
     UsdtMarker, USDT_MARKER_PREFIX, USDT_PROVIDER,
+};
+pub use verify_bundle::{
+    attach_verify_honesty, classify_media, default_escape_fixtures, refuse_durable_on_verify_fail,
+    run_verify_bundle, run_verify_escape_suite, EscapeFixture, EscapeSuiteReport, MediaClass,
+    VerifyBundleReport, VerifyBundleRequest, VerifyStageKind, VerifyStageResult,
+    VERIFY_DEADLINE_MS, VERIFY_TICKET,
 };
 
 use serde::{Deserialize, Serialize};

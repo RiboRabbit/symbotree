@@ -51,13 +51,14 @@ use symbotree_bootstrap::{
 use symbotree_cache::{AstCache, CachedNode, HashMode};
 use symbotree_core::{mask_source, Language, NodeHash, SurgeryIntent, SurgeryOp, AST_SPLICE_KIND};
 use symbotree_decoder::{
-    apply_media_adapter_source, decode_with_rollback, find_named_subtree, greenfield_inject_intent,
-    inject_usdt_nops_for_jit_source, is_greenfield_request, is_jit_language, is_lockfile_path,
-    is_stage4_deny, localize_intents, materialize_greenfield, parse_intent_batch_str,
-    refuse_path_escape, report_to_json, resolve_under_root, run_ast_splice_v1, wants_crate_root,
-    DecodeRequest, GreenfieldError, MediaPatch, NativeCompiler, CRATE_ROOT_KIND, EMPTY_MODULE_KIND,
-    FILE_ROOT_KIND, GREENFIELD_ANCHOR_NAME, GREENFIELD_TICKET, MEDIA_ADAPTER_KIND,
-    MEDIA_ADAPTER_TICKET, SPLICE_TICKET,
+    apply_media_adapter_source, attach_verify_honesty, decode_with_rollback, find_named_subtree,
+    greenfield_inject_intent, inject_usdt_nops_for_jit_source, is_greenfield_request,
+    is_jit_language, is_lockfile_path, is_stage4_deny, localize_intents, materialize_greenfield,
+    parse_intent_batch_str, refuse_durable_on_verify_fail, refuse_path_escape, report_to_json,
+    resolve_under_root, run_ast_splice_v1, run_verify_bundle, wants_crate_root, DecodeRequest,
+    GreenfieldError, MediaPatch, NativeCompiler, VerifyBundleRequest, CRATE_ROOT_KIND,
+    EMPTY_MODULE_KIND, FILE_ROOT_KIND, GREENFIELD_ANCHOR_NAME, GREENFIELD_TICKET,
+    MEDIA_ADAPTER_KIND, MEDIA_ADAPTER_TICKET, SPLICE_TICKET, VERIFY_TICKET,
 };
 use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
 use symbotree_instrument::{
@@ -142,6 +143,12 @@ pub struct ExecuteAstSurgeryRequest {
     /// AGENT-3707: budget B for \(\sum c(v)+c_m\le B\) (defaults to response budget).
     #[serde(default)]
     pub budget_tokens: Option<usize>,
+    /// AGENT-3709 harness: force Verify Deny (fail-closed; applied=0).
+    #[serde(default)]
+    pub force_verify_fail: bool,
+    /// AGENT-3709 harness: force Verify timeout Deny (no soft-admit).
+    #[serde(default)]
+    pub force_verify_timeout: bool,
 }
 
 fn default_target_name() -> String {
@@ -1688,16 +1695,30 @@ fn parse_source_file(
     Ok((language, source, parsed))
 }
 
-/// AGENT-3707: non-AST adapter apply via existing `execute_ast_surgery` surface.
-fn execute_media_adapter_rail(
-    path: &str,
-    patch: &MediaPatch,
+/// AGENT-3707 + AGENT-3709 media-rail apply options (keeps arg count clippy-clean).
+struct MediaAdapterRailOpts<'a> {
+    path: &'a str,
+    patch: &'a MediaPatch,
     dry_run: bool,
-    root: &Path,
+    root: &'a Path,
     working_set_cost: usize,
     budget_tokens: usize,
-    cache: Option<&str>,
-) -> Result<Value, PlatformError> {
+    cache: Option<&'a str>,
+    force_verify_fail: bool,
+    force_verify_timeout: bool,
+}
+
+/// AGENT-3707: non-AST adapter apply via existing `execute_ast_surgery` surface.
+fn execute_media_adapter_rail(opts: MediaAdapterRailOpts<'_>) -> Result<Value, PlatformError> {
+    let path = opts.path;
+    let patch = opts.patch;
+    let dry_run = opts.dry_run;
+    let root = opts.root;
+    let working_set_cost = opts.working_set_cost;
+    let budget_tokens = opts.budget_tokens;
+    let cache = opts.cache;
+    let force_verify_fail = opts.force_verify_fail;
+    let force_verify_timeout = opts.force_verify_timeout;
     let _ = cache;
     if let Err(err) = refuse_path_escape(root, path) {
         let mut extras = serde_json::Map::new();
@@ -1767,12 +1788,16 @@ fn execute_media_adapter_rail(
         obj.insert("tool".into(), json!("execute_ast_surgery"));
         obj.insert("llm_syntax_bypassed".into(), json!(true));
         obj.insert("mcp_tools_new".into(), json!(0));
+        obj.insert("rail".into(), json!("media_adapter_v1"));
     }
     if report.ok {
         if let Some(modified) = report.modified_source.clone() {
-            stamp_surgery_persist_honesty(&mut value, path, &modified, dry_run)?;
-            // Re-read honesty: dry_run must keep applied=0.
-            if dry_run {
+            let mut vreq = VerifyBundleRequest::media(path, &modified, report.verified);
+            vreq.force_fail = force_verify_fail;
+            vreq.force_timeout = force_verify_timeout;
+            stamp_with_verify_gate(&mut value, path, &modified, dry_run, vreq)?;
+            // Re-read honesty: dry_run / Verify-fail must keep applied=0.
+            if dry_run || value.get("verify_passed").and_then(|v| v.as_bool()) == Some(false) {
                 if let Some(obj) = value.as_object_mut() {
                     obj.insert("applied".into(), json!(0));
                     obj.insert("persisted".into(), json!(false));
@@ -1795,6 +1820,8 @@ struct GreenfieldApplyOpts<'a> {
     intents: &'a [SurgeryIntent],
     cache: Option<&'a str>,
     world_id: Option<&'a str>,
+    force_verify_fail: bool,
+    force_verify_timeout: bool,
 }
 
 /// Create a new empty module via \(\mathrm{Inject}(H_{\mathrm{file}})\).
@@ -1855,7 +1882,10 @@ fn execute_greenfield_inject(opts: GreenfieldApplyOpts<'_>) -> Result<Value, Pla
             let _ = std::fs::create_dir_all(parent);
         }
     }
-    stamp_surgery_persist_honesty(&mut value, opts.path, &report.source, opts.dry_run)?;
+    let mut vreq = VerifyBundleRequest::greenfield(opts.path, &report.source);
+    vreq.force_fail = opts.force_verify_fail;
+    vreq.force_timeout = opts.force_verify_timeout;
+    stamp_with_verify_gate(&mut value, opts.path, &report.source, opts.dry_run, vreq)?;
 
     let persisted = value
         .get("persisted")
@@ -1974,15 +2004,17 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
         };
         let budget = req.budget_tokens.unwrap_or(DEFAULT_RESPONSE_BUDGET_TOKENS);
         let sum_c = req.working_set_cost.unwrap_or(0);
-        return execute_media_adapter_rail(
-            &path,
+        return execute_media_adapter_rail(MediaAdapterRailOpts {
+            path: &path,
             patch,
             dry_run,
-            &root,
-            sum_c,
-            budget,
-            req.cache.as_deref(),
-        );
+            root: &root,
+            working_set_cost: sum_c,
+            budget_tokens: budget,
+            cache: req.cache.as_deref(),
+            force_verify_fail: req.force_verify_fail,
+            force_verify_timeout: req.force_verify_timeout,
+        });
     }
 
     // WORLD-3605: durable apply under lease regime (when world_id+agent_id set).
@@ -2164,6 +2196,8 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
             intents: &preview_intents,
             cache: req.cache.as_deref(),
             world_id: req.world_id.as_deref(),
+            force_verify_fail: req.force_verify_fail,
+            force_verify_timeout: req.force_verify_timeout,
         });
     }
 
@@ -2176,6 +2210,8 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
             intents: &preview_intents,
             cache: req.cache.as_deref(),
             world_id: req.world_id.as_deref(),
+            force_verify_fail: req.force_verify_fail,
+            force_verify_timeout: req.force_verify_timeout,
         });
     }
 
@@ -2196,6 +2232,8 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                         intents: &preview_intents,
                         cache: req.cache.as_deref(),
                         world_id: req.world_id.as_deref(),
+                        force_verify_fail: req.force_verify_fail,
+                        force_verify_timeout: req.force_verify_timeout,
                     });
                 }
                 return Ok(json!({
@@ -2266,6 +2304,20 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                 obj.insert("rail".into(), json!("ast_splice_v1"));
                 obj.insert("mcp_tools_new".into(), json!(0));
             }
+            if report.ok {
+                if let Some(modified) = report.modified_source.clone() {
+                    let mut vreq = VerifyBundleRequest::ast(&path, &modified);
+                    vreq.force_fail = req.force_verify_fail;
+                    vreq.force_timeout = req.force_verify_timeout;
+                    // Splice already ran SMT; compile optional via req.compile.
+                    vreq.run_compile = req.compile;
+                    stamp_with_verify_gate(&mut value, &path, &modified, dry_run, vreq)?;
+                }
+            } else if let Some(obj) = value.as_object_mut() {
+                obj.insert("applied".into(), json!(0));
+                obj.insert("persisted".into(), json!(false));
+                obj.insert("escape".into(), json!(0));
+            }
             crate::fs_identity::attach_fs_identity(&mut value);
             return Ok(value);
         }
@@ -2293,6 +2345,19 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
             obj.insert("llm_syntax_bypassed".into(), json!(true));
             obj.insert("rail".into(), json!("ast_splice_v1"));
             obj.insert("mcp_tools_new".into(), json!(0));
+        }
+        if report.ok {
+            if let Some(modified) = report.modified_source.clone() {
+                let mut vreq = VerifyBundleRequest::ast(&path, &modified);
+                vreq.force_fail = req.force_verify_fail;
+                vreq.force_timeout = req.force_verify_timeout;
+                vreq.run_compile = req.compile;
+                stamp_with_verify_gate(&mut value, &path, &modified, dry_run, vreq)?;
+            }
+        } else if let Some(obj) = value.as_object_mut() {
+            obj.insert("applied".into(), json!(0));
+            obj.insert("persisted".into(), json!(false));
+            obj.insert("escape".into(), json!(0));
         }
         crate::fs_identity::attach_fs_identity(&mut value);
         return Ok(value);
@@ -2445,7 +2510,14 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                 obj.insert("planned_injected".into(), json!(decoded.injected));
                 obj.insert("edited".into(), json!(planned));
             }
-            stamp_surgery_persist_honesty(&mut value, &path, &decoded.modified_source, dry_run)?;
+            // AGENT-3709: Verify before durable stamp.
+            // Job A known-symbol: parse required; compile only when req.compile
+            // (media/greenfield policies live on their rails).
+            let mut vreq = VerifyBundleRequest::ast(&path, &decoded.modified_source);
+            vreq.force_fail = req.force_verify_fail;
+            vreq.force_timeout = req.force_verify_timeout;
+            vreq.run_compile = req.compile && !decoded.compile.as_ref().is_some_and(|c| c.success);
+            stamp_with_verify_gate(&mut value, &path, &decoded.modified_source, dry_run, vreq)?;
             Ok(value)
         }
         Err(err) => {
@@ -2476,6 +2548,46 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
 /// accepted into session pending). In-memory splice counts live in `planned` /
 /// `planned_*`. When `persisted=false`, live `replaced`/`edited`/`excised`/
 /// `injected` are zeroed (CLOUD-1611 R3).
+/// AGENT-3709: Verify-before-durable-apply gate.
+///
+/// dry_run: still runs Verify for honesty (`verify_passed` / `verify_stages`) but
+/// never writes. apply: Verify must pass before [`stamp_surgery_persist_honesty`];
+/// on miss/timeout ⇒ `applied=0`, `persisted=false`, escape=0 (fail-closed).
+fn stamp_with_verify_gate(
+    value: &mut Value,
+    path: &str,
+    modified_source: &str,
+    dry_run: bool,
+    verify_req: VerifyBundleRequest<'_>,
+) -> Result<(), PlatformError> {
+    let report = run_verify_bundle(&verify_req);
+    if let Some(obj) = value.as_object_mut() {
+        attach_verify_honesty(obj, &report);
+        obj.insert("verify_ticket".into(), json!(VERIFY_TICKET));
+    }
+    if dry_run {
+        stamp_surgery_persist_honesty(value, path, modified_source, true)?;
+        // Keep Verify honesty visible after dry_run zeroing.
+        if let Some(obj) = value.as_object_mut() {
+            attach_verify_honesty(obj, &report);
+        }
+        return Ok(());
+    }
+    if !report.verify_passed {
+        if let Some(obj) = value.as_object_mut() {
+            refuse_durable_on_verify_fail(obj, &report);
+        }
+        return Ok(());
+    }
+    stamp_surgery_persist_honesty(value, path, modified_source, false)?;
+    if let Some(obj) = value.as_object_mut() {
+        attach_verify_honesty(obj, &report);
+        // Durable apply succeeded under Verify — escape remains 0.
+        obj.insert("escape".into(), json!(0));
+    }
+    Ok(())
+}
+
 fn stamp_surgery_persist_honesty(
     value: &mut Value,
     path: &str,
@@ -7003,6 +7115,8 @@ mod pack_context_tests {
             media_patch: None,
             working_set_cost: None,
             budget_tokens: None,
+            force_verify_fail: false,
+            force_verify_timeout: false,
         })
         .expect("miss must return Ok(refuse)");
         assert_eq!(reply["ok"], false, "{reply}");
@@ -7045,6 +7159,8 @@ mod pack_context_tests {
             media_patch: None,
             working_set_cost: None,
             budget_tokens: None,
+            force_verify_fail: false,
+            force_verify_timeout: false,
         })
         .expect("happy path");
         assert_eq!(reply["ok"], true, "{reply}");
@@ -7086,6 +7202,8 @@ mod pack_context_tests {
             media_patch: None,
             working_set_cost: None,
             budget_tokens: None,
+            force_verify_fail: false,
+            force_verify_timeout: false,
         })
         .expect("codegen miss must return Ok(refuse)");
         assert_eq!(reply["ok"], false, "{reply}");
@@ -7142,6 +7260,8 @@ mod pack_context_tests {
             media_patch: None,
             working_set_cost: None,
             budget_tokens: None,
+            force_verify_fail: false,
+            force_verify_timeout: false,
         })
         .expect("rust parameterized_query must admit");
         assert_ne!(

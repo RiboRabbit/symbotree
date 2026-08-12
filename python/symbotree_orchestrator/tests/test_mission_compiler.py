@@ -134,6 +134,20 @@ def test_scheduled_e_infinity_soak_full():
     assert known["land_emitted"] is False
 
 
+def test_verify_on_apply_full():
+    r = compile_mission(
+        "verify bundle fail-closed on apply", force_playbook="verify_on_apply"
+    )
+    assert r["ok"] is True
+    assert r["playbook_id"] == "verify_on_apply"
+    assert r["playbook_maturity"] == "full"
+    assert any(c["tool"] == "execute_ast_surgery" for c in r["next_calls"])
+    assert r["land_emitted"] is False
+    assert r["mcp_tools_new"] == 0
+    known = compile_mission("edit allowlist.rs::from_names")
+    assert known["playbook_id"] == "locate_edit_known_symbol"
+
+
 def test_greenfield_inject_full():
     r = compile_mission(
         "create new module under sandbox", force_playbook="greenfield_inject"

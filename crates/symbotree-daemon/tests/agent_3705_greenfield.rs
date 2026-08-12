@@ -117,6 +117,8 @@ fn greenfield_req(
         media_patch: None,
         working_set_cost: None,
         budget_tokens: None,
+        force_verify_fail: false,
+        force_verify_timeout: false,
     }
 }
 
@@ -274,6 +276,8 @@ fn agent_3705_path_escape_refuse_rate_one() {
         media_patch: None,
         working_set_cost: None,
         budget_tokens: None,
+        force_verify_fail: false,
+        force_verify_timeout: false,
     })
     .expect("escape");
     assert_eq!(reply["ok"], false, "{reply}");

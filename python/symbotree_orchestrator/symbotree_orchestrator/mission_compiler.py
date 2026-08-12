@@ -210,11 +210,15 @@ _PLAYBOOKS: list[dict[str, Any]] = [
     },
     {
         "id": "verify_on_apply",
-        "maturity": "stub_not_yet",
+        "maturity": "full",
         "steps": ["INIT", "VER", "DONE"],
-        "stop_when": "stub — AGENT-3709 verify bundle",
-        "refuse_if": ["apply without Verify"],
-        "j_hat": float("inf"),
+        "stop_when": "Verify pass ⇒ admit durable apply; Verify fail/timeout ⇒ applied=0 escape=0",
+        "refuse_if": [
+            "apply without Verify",
+            "soft-admit on Verify timeout",
+            "claim escape=0 without suite evidence",
+        ],
+        "j_hat": 160.0,
     },
 ]
 
@@ -373,6 +377,17 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
         )
     if pid == "scheduled_e_infinity_soak":
         return (not known) and soak_intent
+    if pid == "verify_on_apply":
+        return any(
+            k in g
+            for k in (
+                "verify on apply",
+                "verify_on_apply",
+                "verify bundle",
+                "fail-closed verify",
+                "fail closed verify",
+            )
+        ) or ("verify" in g and "apply" in g and not known)
     return False
 
 
@@ -638,6 +653,22 @@ def _emit_calls(
                 }
             )
         return calls
+    if pid == "verify_on_apply":
+        p = path or "samples/intent/raw_sql.rs"
+        n = name or "RawSQLExecution"
+        return [
+            {"tool": "query_ast_node", "arguments": {"path": p, "name": n}},
+            {
+                "tool": "execute_ast_surgery",
+                "arguments": {
+                    "path": p,
+                    "target_name": n,
+                    "replacement_kind": "parameterized_query",
+                    "dry_run": True,
+                    "note": "AGENT-3709: Verify bundle before durable apply; dry_run never writes; Verify-fail/timeout ⇒ applied=0 persisted=false escape=0 (fail-closed). Pass apply=true only after verify_passed.",
+                },
+            },
+        ]
     return []
 
 
