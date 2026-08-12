@@ -195,6 +195,20 @@ _PLAYBOOKS: list[dict[str, Any]] = [
         "j_hat": 340.0,
     },
     {
+        "id": "scheduled_e_infinity_soak",
+        "maturity": "full",
+        "steps": ["INIT", "NAV", "LOC", "READ", "DONE"],
+        "stop_when": "cum_hub_cov>=0.45 OR L_bar>tau_L honest abort; max 8 scheduled turns; meets_floor truthful",
+        "refuse_if": [
+            "known path::name (Job A) — use locate_edit; do not soak forever",
+            "double-count hub ids / fake meets_floor",
+            "ignore overload abort",
+            "blank world_id",
+            "land budget_tokens<3600",
+        ],
+        "j_hat": 2800.0,
+    },
+    {
         "id": "verify_on_apply",
         "maturity": "stub_not_yet",
         "steps": ["INIT", "VER", "DONE"],
@@ -269,6 +283,21 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
         or ("scan" in g and "heal" not in g)
     )
     has_heal = "heal" in g
+    soak_intent = any(
+        k in g
+        for k in (
+            "soak",
+            "cum_hub_cov",
+            "e-infinity",
+            "e∞",
+            "einf",
+            "hub floor",
+            "force unseen",
+            "coverage schedule",
+            "scheduled coverage",
+            "unseen hub",
+        )
+    )
     if pid == "locate_edit_known_symbol":
         return known and (edit_intent or not loc_intent)
     if pid == "locate_known_symbol":
@@ -276,6 +305,7 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
     if pid == "explore_unknown_crate":
         return (
             (not known)
+            and (not soak_intent)
             and any(
                 k in g
                 for k in ("explore", "unknown", "atlas", "crate", "where is", "find file")
@@ -292,9 +322,10 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
     if pid == "heal_sast_known_file":
         return has_heal and ("sast" in g or "scan" in g)
     if pid == "world_navigate":
-        return any(
-            k in g for k in ("navigate", "travel", "probe", "path to")
-        ) or ("roam" in g and "heavy roam" not in g and "roam world.rs" not in g)
+        return (not soak_intent) and (
+            any(k in g for k in ("navigate", "travel", "probe", "path to"))
+            or ("roam" in g and "heavy roam" not in g and "roam world.rs" not in g)
+        )
     if pid == "closed_loop_status":
         return any(
             k in g for k in ("promote", "closed-loop", "closed loop", "status", "list_promote")
@@ -340,6 +371,8 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
                 "lockfile refuse",
             )
         )
+    if pid == "scheduled_e_infinity_soak":
+        return (not known) and soak_intent
     return False
 
 
@@ -581,6 +614,30 @@ def _emit_calls(
                 },
             },
         ]
+    if pid == "scheduled_e_infinity_soak":
+        calls: list[dict[str, Any]] = [
+            {
+                "tool": "pack_context",
+                "arguments": {
+                    "mode": "land",
+                    "budget_tokens": 3600,
+                    "world_id": wid,
+                },
+            }
+        ]
+        for _ in range(7):
+            calls.append(
+                {
+                    "tool": "pack_context",
+                    "arguments": {
+                        "mode": "roam",
+                        "world_id": wid,
+                        "focus": ["soak_force_unseen"],
+                        "note": "AGENT-3708: stop early if e_infinity.meets_floor or soak_aborted_overload; never fake floor",
+                    },
+                }
+            )
+        return calls
     return []
 
 

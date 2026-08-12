@@ -283,6 +283,22 @@ const PLAYBOOKS: &[Playbook] = &[
             "applied=true on Deny/dry_run/schema_miss/path_escape",
         ],
     },
+    // AGENT-3708: scheduled E∞ soak — Full. Prefer over unscheduled roam when
+    // cum_hub_cov < φ and goal is coverage; never on Job A known-symbol paths.
+    Playbook {
+        id: "scheduled_e_infinity_soak",
+        job: None,
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Nav, MissionStep::Loc, MissionStep::Read],
+        stop_when: "cum_hub_cov>=0.45 OR L_bar>tau_L honest abort; max 8 scheduled turns; meets_floor truthful",
+        refuse_if: &[
+            "known path::name (Job A) — use locate_edit; do not soak forever",
+            "double-count hub ids / fake meets_floor",
+            "ignore overload abort",
+            "blank world_id",
+            "land budget_tokens<3600",
+        ],
+    },
     Playbook {
         id: "verify_on_apply",
         job: None,
@@ -306,6 +322,9 @@ fn playbook_j_hat(p: &Playbook) -> f64 {
         None if p.id == "novel_splice" => 520.0,
         // AGENT-3707: media adapter between greenfield and novel (no SMT D).
         None if p.id == "non_ast_adapt" => 340.0,
+        // AGENT-3708: land + ≤7 force-unseen roams; above explore so coverage
+        // keywords win only when matched; known-symbol still prefers Ĵ=220.
+        None if p.id == "scheduled_e_infinity_soak" => 2800.0,
         None => f64::INFINITY, // remaining stubs never win argmin unless forced
     }
 }
@@ -379,11 +398,22 @@ fn initiation_matches(
         || g.contains("security scan")
         || (g.contains("scan") && !g.contains("heal"));
     let has_heal = g.contains("heal");
+    let soak_intent = g.contains("soak")
+        || g.contains("cum_hub_cov")
+        || g.contains("e-infinity")
+        || g.contains("e∞")
+        || g.contains("einf")
+        || g.contains("hub floor")
+        || g.contains("force unseen")
+        || g.contains("coverage schedule")
+        || g.contains("scheduled coverage")
+        || g.contains("unseen hub");
     match p.id {
         "locate_edit_known_symbol" => known && (edit_intent || !loc_intent),
         "locate_known_symbol" => known && loc_intent && !edit_intent,
         "explore_unknown_crate" => {
             !known
+                && !soak_intent
                 && (g.contains("explore")
                     || g.contains("unknown")
                     || g.contains("atlas")
@@ -398,11 +428,14 @@ fn initiation_matches(
         "heal_queue_drain" => has_heal && !has_sast && !g.contains("sast"),
         "heal_sast_known_file" => has_heal && (g.contains("sast") || g.contains("scan")),
         "world_navigate" => {
-            g.contains("navigate")
-                || g.contains("travel")
-                || g.contains("probe")
-                || (g.contains("roam") && !g.contains("heavy roam") && !g.contains("roam world.rs"))
-                || g.contains("path to")
+            !soak_intent
+                && (g.contains("navigate")
+                    || g.contains("travel")
+                    || g.contains("probe")
+                    || (g.contains("roam")
+                        && !g.contains("heavy roam")
+                        && !g.contains("roam world.rs"))
+                    || g.contains("path to"))
         }
         "closed_loop_status" => {
             g.contains("promote")
@@ -444,6 +477,8 @@ fn initiation_matches(
                 || g.contains("rfc6902")
                 || g.contains("lockfile refuse")
         }
+        // AGENT-3708: scheduled E∞ soak — never auto-match known symbols (Job A).
+        "scheduled_e_infinity_soak" => !known && soak_intent,
         // Remaining stubs never auto-match.
         _ => false,
     }
@@ -746,6 +781,30 @@ fn emit_calls_for(
                     "note": "AGENT-3707 NonAst rail; refuse lockfiles; prefer AST Mut for .rs/.py; no freeform dump"
                 }),
             }]
+        }
+        "scheduled_e_infinity_soak" => {
+            // Land once, then ≤7 force-unseen roam turns (total ≤8 soak turns).
+            // Agents stop early when e_infinity.meets_floor or soak_aborted_overload.
+            let mut calls = vec![ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "land",
+                    "budget_tokens": 3600,
+                    "world_id": wid,
+                }),
+            }];
+            for _ in 0..7 {
+                calls.push(ToolCall {
+                    tool: "pack_context".into(),
+                    arguments: json!({
+                        "mode": "roam",
+                        "world_id": wid,
+                        "focus": [crate::e_infinity_cov::SOAK_FORCE_UNSEEN_FOCUS],
+                        "note": "AGENT-3708: stop early if e_infinity.meets_floor or soak_aborted_overload; never fake floor"
+                    }),
+                });
+            }
+            calls
         }
         _ => Vec::new(),
     }
@@ -1581,6 +1640,46 @@ mod tests {
         );
         assert!(!reply.land_emitted);
         assert_eq!(reply.mcp_tools_new, 0);
+    }
+
+    #[test]
+    fn scheduled_e_infinity_soak_full_after_3708() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "scheduled coverage soak to cum_hub_cov floor".into(),
+            force_playbook: Some("scheduled_e_infinity_soak".into()),
+            world_id: Some("mission-3708".into()),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.playbook_id, Some("scheduled_e_infinity_soak"));
+        assert_eq!(reply.playbook_maturity, "full");
+        assert!(reply.land_emitted);
+        assert_eq!(reply.mcp_tools_new, 0);
+        let roam_force = reply
+            .next_calls
+            .iter()
+            .filter(|c| {
+                c.tool == "pack_context"
+                    && c.arguments.get("mode").and_then(|m| m.as_str()) == Some("roam")
+            })
+            .count();
+        assert_eq!(roam_force, 7, "land + 7 force-unseen roams = ≤8 turns");
+        assert!(reply.next_calls.iter().any(|c| {
+            c.arguments
+                .get("focus")
+                .and_then(|f| f.as_array())
+                .is_some_and(|a| {
+                    a.iter()
+                        .any(|v| v.as_str() == Some(crate::e_infinity_cov::SOAK_FORCE_UNSEEN_FOCUS))
+                })
+        }));
+        // Known-symbol must not auto-select soak (Job A prefer locate_edit).
+        let known = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(known.playbook_id, Some("locate_edit_known_symbol"));
+        assert!(!known.land_emitted);
     }
 
     #[test]

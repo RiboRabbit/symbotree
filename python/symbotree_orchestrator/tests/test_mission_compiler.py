@@ -107,6 +107,33 @@ def test_non_ast_adapt_full():
     assert r["mcp_tools_new"] == 0
 
 
+def test_scheduled_e_infinity_soak_full():
+    r = compile_mission(
+        "scheduled coverage soak to cum_hub_cov floor",
+        force_playbook="scheduled_e_infinity_soak",
+        world_id="mission-3708",
+    )
+    assert r["ok"] is True
+    assert r["playbook_id"] == "scheduled_e_infinity_soak"
+    assert r["playbook_maturity"] == "full"
+    assert r["land_emitted"] is True
+    assert r["mcp_tools_new"] == 0
+    roam = [
+        c
+        for c in r["next_calls"]
+        if c["tool"] == "pack_context"
+        and (c.get("arguments") or {}).get("mode") == "roam"
+    ]
+    assert len(roam) == 7
+    assert any(
+        "soak_force_unseen" in ((c.get("arguments") or {}).get("focus") or [])
+        for c in roam
+    )
+    known = compile_mission("edit allowlist.rs::from_names")
+    assert known["playbook_id"] == "locate_edit_known_symbol"
+    assert known["land_emitted"] is False
+
+
 def test_greenfield_inject_full():
     r = compile_mission(
         "create new module under sandbox", force_playbook="greenfield_inject"
