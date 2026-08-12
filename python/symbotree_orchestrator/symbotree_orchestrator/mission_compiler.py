@@ -220,6 +220,19 @@ _PLAYBOOKS: list[dict[str, Any]] = [
         ],
         "j_hat": 160.0,
     },
+    {
+        "id": "l5_promote_human",
+        "maturity": "full",
+        "steps": ["INIT", "VER", "LOC", "READ", "DONE"],
+        "stop_when": "promote_ready only under human_unlock_3710_l5 ∧ verify ∧ CI ∧ lease+OVERSEER ∧ ¬fixture; never auto-merge main",
+        "refuse_if": [
+            "unlock absent ⇒ promote_ready",
+            "fixture-only corpus ⇒ promote_ready",
+            "auto-merge / force-push main",
+            "bypass AGENT-3709 Verify fail-closed",
+        ],
+        "j_hat": 175.0,
+    },
 ]
 
 assert len(_PLAYBOOKS) <= MAX_PLAYBOOKS
@@ -388,6 +401,18 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
                 "fail closed verify",
             )
         ) or ("verify" in g and "apply" in g and not known)
+    if pid == "l5_promote_human":
+        return any(
+            k in g
+            for k in (
+                "l5 promote",
+                "l5_promote",
+                "human_unlock_3710",
+                "promote_ready",
+                "poa merge",
+                "human merge promote",
+            )
+        )
     return False
 
 
@@ -666,6 +691,18 @@ def _emit_calls(
                     "replacement_kind": "parameterized_query",
                     "dry_run": True,
                     "note": "AGENT-3709: Verify bundle before durable apply; dry_run never writes; Verify-fail/timeout ⇒ applied=0 persisted=false escape=0 (fail-closed). Pass apply=true only after verify_passed.",
+                },
+            },
+        ]
+    if pid == "l5_promote_human":
+        return [
+            {"tool": "list_promote_status", "arguments": {}},
+            {
+                "tool": "run_closed_loop",
+                "arguments": {
+                    "dry_run": True,
+                    "demo": True,
+                    "note": "AGENT-3710: unlock-gated L5; dry_run never sets promote_ready; apply only after Verify + human_unlock_3710_l5; never auto-merge main",
                 },
             },
         ]

@@ -6320,23 +6320,31 @@ phases:
         notes: >
           Verify fail-closed before applied=true; escape_rate=0 (N=20);
           force_regression rollback=1.0; dry_run write=0; verify_on_apply Full;
-          mcp_tools_new=0; maturity pin untouched. Residual: AGENT-3710 L5 unlock-gated
-          (not implemented). Live live_proven_post_redeploy pending MCP redeploy.
+          mcp_tools_new=0; maturity pin untouched. Live live_proven_post_redeploy.
+          Residual: AGENT-3710 L5 unlock-gated (implemented separately).
         depends_on: [AGENT-3704, AGENT-3705, AGENT-3706]
 
       - id: AGENT-3710
         title: L5 promote path (human/PoA unlock-gated)
         epic: AGENT-3700
         priority: 197
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
-            docs/project-files/14-world/WORLD-3608-fleet-kpi-gate-notes.md,
+            docs/project-files/16-agent-fluency/AGENT-3710-l5-promote-evidence.json,
+            docs/project-files/16-agent-fluency/AGENT-3710-l5-promote-notes.md,
+            crates/symbotree-bootstrap/src/closed_loop.rs,
+            crates/symbotree-bootstrap/tests/closed_loop.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py,
           ]
         notes: >
-          promote_ready pipeline; false_promote_to_main=0; unlock-absent refuse.
-          Do not fake. Fixture-only cannot set promote_ready (3405).
+          Unlock-gated L5 promote_ready on run_closed_loop / list_promote_status;
+          false_promote_to_main=0; unlock-absent refuse; fixture-only cannot promote;
+          HUMAN_MERGE.json human/PoA only; mcp_tools_new=0; maturity pin untouched.
+          live_mcp_post_redeploy pending. Residual: AGENT-3711 offline Q/σ.
         depends_on: [AGENT-3709]
 
       - id: AGENT-3711

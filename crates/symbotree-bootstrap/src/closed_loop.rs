@@ -56,6 +56,19 @@ pub const CI_DISCOVERY_WORKFLOWS: &[&str] = &[
 pub const CI_DISCOVERY_SOURCE: &str =
     "workflow_files:.github/workflows/{ci.yml,sast-scan.yml,soak-deploy.yml}";
 
+/// AGENT-3710: L5 promote unlock id (human / PoA). Not a substitute for multi-host
+/// (`human_unlock_3523_multi_host_soak`) or maturity-retrain unlocks.
+pub const L5_UNLOCK_ID: &str = "human_unlock_3710_l5";
+
+/// AGENT-3710: env pin for L5 unlock grant.
+pub const L5_UNLOCK_ENV: &str = "SYMBOTREE_HUMAN_UNLOCK_3710_L5";
+
+/// AGENT-3710: unlock artifact relative path (mirror WORLD-3607 / 3702).
+pub const L5_UNLOCK_ARTIFACT_REL: &str = ".symbotree/human_unlock_3710_l5.json";
+
+/// AGENT-3710 ticket stamped into L5 honesty fields.
+pub const L5_PROMOTE_TICKET: &str = "AGENT-3710";
+
 /// Closed-loop mode / promotion controls.
 #[derive(Debug, Clone)]
 pub struct ClosedLoopOptions {
@@ -85,6 +98,9 @@ pub struct ClosedLoopOptions {
     pub world_id: Option<String>,
     /// WORLD-3605: optional agent_id (honesty; gate enforced in daemon tool).
     pub agent_id: Option<String>,
+    /// AGENT-3710: optional promote mappings when `skip_heal` (non-fixture soak /
+    /// evidence). Production demo path leaves this unset.
+    pub promote_mappings: Option<Vec<ArtifactMapping>>,
 }
 
 impl Default for ClosedLoopOptions {
@@ -103,6 +119,7 @@ impl Default for ClosedLoopOptions {
             persist_status: true,
             world_id: None,
             agent_id: None,
+            promote_mappings: None,
         }
     }
 }
@@ -189,6 +206,35 @@ pub struct ClosedLoopReport {
     /// AGENT-3709: force_regression ⇒ rollback rate (target 1.0 when requested).
     #[serde(default)]
     pub force_regression_rollback_rate: f64,
+    /// AGENT-3710: L5 human/PoA promote_ready (never auto-merge main).
+    #[serde(default)]
+    pub promote_ready: bool,
+    /// AGENT-3710: unlock id echoed for honesty.
+    #[serde(default = "default_l5_unlock_id")]
+    pub l5_unlock_id: String,
+    #[serde(default)]
+    pub l5_unlock_present: bool,
+    #[serde(default)]
+    pub l5_unlock_source: Option<String>,
+    /// Honesty refuse code when promote_ready=false (e.g. l5_unlock_absent).
+    #[serde(default)]
+    pub l5_refuse_code: Option<String>,
+    /// WORLD-3405: fixture-only corpus cannot set promote_ready.
+    #[serde(default)]
+    pub fixture_only: bool,
+    /// CI gate green on sandbox dress rehearsal (apply path).
+    #[serde(default)]
+    pub ci_green: bool,
+    /// OVERSEER compliance hook present or hooks disabled.
+    #[serde(default)]
+    pub overseer_ok: bool,
+    /// Human/PoA merge artifact path (set only when promote_ready).
+    #[serde(default)]
+    pub human_merge_artifact: Option<String>,
+}
+
+fn default_l5_unlock_id() -> String {
+    L5_UNLOCK_ID.into()
 }
 
 /// LIVE-0009 analyze-stage CI discovery honesty envelope.
@@ -291,6 +337,27 @@ pub struct PromoteStatus {
     pub false_promote_to_main: u64,
     #[serde(default)]
     pub lease_stub: Option<String>,
+    /// AGENT-3710 L5 honesty (defaults keep older status JSON readable).
+    #[serde(default)]
+    pub promote_ready: bool,
+    #[serde(default = "default_l5_unlock_id")]
+    pub l5_unlock_id: String,
+    #[serde(default)]
+    pub l5_unlock_present: bool,
+    #[serde(default)]
+    pub l5_unlock_source: Option<String>,
+    #[serde(default)]
+    pub l5_refuse_code: Option<String>,
+    #[serde(default)]
+    pub fixture_only: bool,
+    #[serde(default)]
+    pub ci_green: bool,
+    #[serde(default)]
+    pub overseer_ok: bool,
+    #[serde(default)]
+    pub human_merge_artifact: Option<String>,
+    #[serde(default)]
+    pub l5_ticket: Option<String>,
 }
 
 /// WORLD-3604 W4 honesty snapshot derived from a closed-loop report.
@@ -348,6 +415,270 @@ impl WorldToRepoHonesty {
 /// Compute W4 sandbox/PR honesty for a closed-loop outcome.
 ///
 /// [Algorithmic Master]: O(1) — pure boolean projection; no repo walk.
+
+/// AGENT-3710: unlock resolution (env OR artifact). O(1) file/env check.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum L5UnlockStatus {
+    Present { source: String },
+    Absent { reason: &'static str },
+}
+
+impl L5UnlockStatus {
+    pub fn is_present(&self) -> bool {
+        matches!(self, Self::Present { .. })
+    }
+
+    pub fn source(&self) -> Option<&str> {
+        match self {
+            Self::Present { source } => Some(source.as_str()),
+            Self::Absent { .. } => None,
+        }
+    }
+
+    pub fn reason(&self) -> Option<&'static str> {
+        match self {
+            Self::Absent { reason } => Some(*reason),
+            Self::Present { .. } => None,
+        }
+    }
+}
+
+fn env_truthy_l5(v: &str) -> bool {
+    matches!(
+        v.trim().to_ascii_lowercase().as_str(),
+        "1" | "true" | "yes" | "granted" | "on"
+    )
+}
+
+/// Resolve `human_unlock_3710_l5` from env or `.symbotree` artifact.
+pub fn resolve_l5_unlock(root: &Path) -> L5UnlockStatus {
+    if let Ok(v) = std::env::var(L5_UNLOCK_ENV) {
+        if env_truthy_l5(&v) {
+            return L5UnlockStatus::Present {
+                source: format!("env:{L5_UNLOCK_ENV}"),
+            };
+        }
+        if !v.trim().is_empty() {
+            return L5UnlockStatus::Absent {
+                reason: "env_present_but_not_granted",
+            };
+        }
+    }
+    let art = root.join(L5_UNLOCK_ARTIFACT_REL);
+    if art.is_file() {
+        let raw = match fs::read_to_string(&art) {
+            Ok(s) => s,
+            Err(_) => {
+                return L5UnlockStatus::Absent {
+                    reason: "artifact_unreadable",
+                };
+            }
+        };
+        let lower = raw.to_ascii_lowercase();
+        // Accept either status:"granted" or granted:true schema (stable charter).
+        let id_ok = lower.contains(L5_UNLOCK_ID);
+        let granted_ok = lower.contains("\"status\"") && lower.contains("granted")
+            || lower.contains("\"granted\"") && lower.contains("true");
+        if id_ok && granted_ok {
+            return L5UnlockStatus::Present {
+                source: format!("artifact:{L5_UNLOCK_ARTIFACT_REL}"),
+            };
+        }
+        return L5UnlockStatus::Absent {
+            reason: "artifact_present_but_not_granted",
+        };
+    }
+    L5UnlockStatus::Absent {
+        reason: "unlock_artifact_absent",
+    }
+}
+
+fn is_fixture_path(p: &str) -> bool {
+    let n = p.replace('\\', "/").to_ascii_lowercase();
+    n.contains("/samples/")
+        || n.starts_with("samples/")
+        || n.contains("/fixtures/")
+        || n.starts_with("fixtures/")
+        || n.contains("/.symbotree/fixtures/")
+}
+
+/// WORLD-3405 honesty: demo DoD queue and samples/fixtures paths are fixture-only.
+pub fn corpus_fixture_only(demo: bool, mappings: &[ArtifactMapping]) -> bool {
+    if demo {
+        return true;
+    }
+    if mappings.is_empty() {
+        return true;
+    }
+    mappings
+        .iter()
+        .all(|m| is_fixture_path(&m.source_path) || is_fixture_path(&m.artifact_path))
+}
+
+/// Inputs to the AGENT-3710 L5 conjunction gate.
+#[derive(Debug, Clone)]
+pub struct L5GateInput {
+    pub unlock_present: bool,
+    pub verify_bundle_ok: bool,
+    pub ci_green: bool,
+    pub lease_ok: bool,
+    pub overseer_ok: bool,
+    pub fixture_only: bool,
+    pub apply: bool,
+    pub rolled_back: bool,
+    pub force_regression: bool,
+    pub main_untouched: bool,
+    pub false_promote_to_main: u64,
+}
+
+/// Result of L5 unlock-gated promote admission.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct L5GateDecision {
+    pub promote_ready: bool,
+    pub refuse_code: Option<&'static str>,
+}
+
+/// Formal claim:
+/// `1{L5_promote} = 1{unlock} · 1{verify_ok} · 1{CI_green} · 1{lease+OVERSEER} · 1{¬fixture}`
+/// plus apply∧¬rollback∧¬force_regression∧main_untouched∧false_promote=0.
+/// Complexity: O(1) unlock + O(|G|) already paid by CI discovery.
+pub fn evaluate_l5_promote(input: &L5GateInput) -> L5GateDecision {
+    if input.false_promote_to_main != 0 || !input.main_untouched {
+        return L5GateDecision {
+            promote_ready: false,
+            refuse_code: Some("l5_main_touched_or_false_promote"),
+        };
+    }
+    if !input.unlock_present {
+        return L5GateDecision {
+            promote_ready: false,
+            refuse_code: Some("l5_unlock_absent"),
+        };
+    }
+    if !input.apply {
+        return L5GateDecision {
+            promote_ready: false,
+            refuse_code: Some("l5_dry_run_or_plan_only"),
+        };
+    }
+    if input.force_regression || input.rolled_back {
+        return L5GateDecision {
+            promote_ready: false,
+            refuse_code: Some("l5_force_regression_or_rollback"),
+        };
+    }
+    if !input.verify_bundle_ok {
+        return L5GateDecision {
+            promote_ready: false,
+            refuse_code: Some("l5_verify_bundle_not_ok"),
+        };
+    }
+    if !input.ci_green {
+        return L5GateDecision {
+            promote_ready: false,
+            refuse_code: Some("l5_ci_not_green"),
+        };
+    }
+    if !input.lease_ok {
+        return L5GateDecision {
+            promote_ready: false,
+            refuse_code: Some("l5_lease_denied"),
+        };
+    }
+    if !input.overseer_ok {
+        return L5GateDecision {
+            promote_ready: false,
+            refuse_code: Some("l5_overseer_denied"),
+        };
+    }
+    if input.fixture_only {
+        return L5GateDecision {
+            promote_ready: false,
+            refuse_code: Some("l5_fixture_only"),
+        };
+    }
+    L5GateDecision {
+        promote_ready: true,
+        refuse_code: None,
+    }
+}
+
+fn emit_human_merge_artifact(
+    sandbox: &Path,
+    plan: &PromotePlan,
+    decision: &L5GateDecision,
+    unlock: &L5UnlockStatus,
+) -> Result<Option<PathBuf>> {
+    if !decision.promote_ready {
+        return Ok(None);
+    }
+    let path = sandbox
+        .join("branches")
+        .join(&plan.branch)
+        .join("HUMAN_MERGE.json");
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    write_json(
+        &path,
+        &serde_json::json!({
+            "ticket": L5_PROMOTE_TICKET,
+            "kind": "HUMAN_POA_MERGE_REQUEST",
+            "promote_ready": true,
+            "auto_merge": false,
+            "merge_policy": "human_or_poa_only",
+            "force_push_main": false,
+            "false_promote_to_main": 0,
+            "branch": plan.branch,
+            "base": plan.base,
+            "ci_gates": plan.ci_gates,
+            "unlock_id": L5_UNLOCK_ID,
+            "unlock_source": unlock.source(),
+            "note": "AGENT-3710: daemon never merges or pushes main; human/PoA merge only.",
+        }),
+    )?;
+    Ok(Some(path))
+}
+
+fn apply_l5_honesty(
+    _root: &Path,
+    report: &mut ClosedLoopReport,
+    options: &ClosedLoopOptions,
+    unlock: &L5UnlockStatus,
+    ci_green: bool,
+    overseer_ok: bool,
+    human_merge: Option<String>,
+) {
+    let fixture_only = corpus_fixture_only(options.demo, &report.plan.artifact_mappings);
+    let lease_ok = report.lease_stub.is_some() && report.lease_violation_refuse != Some(true);
+    let decision = evaluate_l5_promote(&L5GateInput {
+        unlock_present: unlock.is_present(),
+        verify_bundle_ok: report.verify_bundle_ok,
+        ci_green,
+        lease_ok,
+        overseer_ok,
+        fixture_only,
+        apply: options.apply,
+        rolled_back: report.rolled_back,
+        force_regression: options.force_regression,
+        main_untouched: report.main_untouched,
+        false_promote_to_main: report.false_promote_to_main,
+    });
+    report.promote_ready = decision.promote_ready;
+    report.l5_unlock_id = L5_UNLOCK_ID.into();
+    report.l5_unlock_present = unlock.is_present();
+    report.l5_unlock_source = unlock.source().map(|s| s.to_string());
+    report.l5_refuse_code = decision.refuse_code.map(|s| s.to_string());
+    report.fixture_only = fixture_only;
+    report.ci_green = ci_green;
+    report.overseer_ok = overseer_ok;
+    report.human_merge_artifact = if decision.promote_ready {
+        human_merge
+    } else {
+        None
+    };
+}
+
 fn w4_sandbox_honesty(
     mode: &str,
     apply: bool,
@@ -650,6 +981,10 @@ fn materialize_sandbox(
         "force_push_main": false,
         "artifact_mappings": plan.artifact_mappings,
         "merge_blocked_on_regression": true,
+        "auto_merge": false,
+        "merge_policy": "human_or_poa_only",
+        "l5_ticket": L5_PROMOTE_TICKET,
+        "note": "AGENT-3710: PR artifact only; promote_ready gated by human_unlock_3710_l5",
     });
     write_json(&pr_meta, &meta)?;
 
@@ -761,7 +1096,8 @@ pub fn run_closed_loop(
             let blocked_branch = format!("{}-blocked", options.branch_prefix);
             let (w4_applied, w4_branch, w4_pr, w4_false, w4_lease) =
                 w4_sandbox_honesty(mode, false, false, None, &blocked_branch, true);
-            let report = ClosedLoopReport {
+            let unlock = resolve_l5_unlock(root);
+            let mut report = ClosedLoopReport {
                 ticket: CLOSED_LOOP_TICKET.into(),
                 mode: mode.into(),
                 stages,
@@ -796,7 +1132,25 @@ pub fn run_closed_loop(
                 escape_rate: 0.0,
                 verify_bundle_ok: false,
                 force_regression_rollback_rate: 0.0,
+                promote_ready: false,
+                l5_unlock_id: L5_UNLOCK_ID.into(),
+                l5_unlock_present: unlock.is_present(),
+                l5_unlock_source: unlock.source().map(|s| s.to_string()),
+                l5_refuse_code: None,
+                fixture_only: true,
+                ci_green: false,
+                overseer_ok: !options.overseer_hooks,
+                human_merge_artifact: None,
             };
+            apply_l5_honesty(
+                root,
+                &mut report,
+                options,
+                &unlock,
+                false,
+                !options.overseer_hooks,
+                None,
+            );
             return Ok(report);
         }
     };
@@ -820,6 +1174,7 @@ pub fn run_closed_loop(
             Err(err) => {
                 stages.push(stage("queue", false, false, err.to_string()));
                 return Ok(fail_report(
+                    root,
                     mode,
                     stages,
                     options,
@@ -874,7 +1229,8 @@ pub fn run_closed_loop(
                     };
                     let (w4_applied, w4_branch, w4_pr, w4_false, w4_lease) =
                         w4_sandbox_honesty(mode, false, false, None, &plan.branch, true);
-                    let report = ClosedLoopReport {
+                    let unlock = resolve_l5_unlock(root);
+                    let mut report = ClosedLoopReport {
                         ticket: CLOSED_LOOP_TICKET.into(),
                         mode: mode.into(),
                         stages,
@@ -901,23 +1257,43 @@ pub fn run_closed_loop(
                         escape_rate: 0.0,
                         verify_bundle_ok: true,
                         force_regression_rollback_rate: 0.0,
+                        promote_ready: false,
+                        l5_unlock_id: L5_UNLOCK_ID.into(),
+                        l5_unlock_present: unlock.is_present(),
+                        l5_unlock_source: unlock.source().map(|s| s.to_string()),
+                        l5_refuse_code: None,
+                        fixture_only: true,
+                        ci_green: false,
+                        overseer_ok: !options.overseer_hooks,
+                        human_merge_artifact: None,
                     };
+                    apply_l5_honesty(
+                        root,
+                        &mut report,
+                        options,
+                        &unlock,
+                        false,
+                        !options.overseer_hooks,
+                        None,
+                    );
                     if options.persist_status {
                         let status_path = default_status_path(root);
                         let status = promote_status_from_report(&report);
                         write_json(&status_path, &status)?;
-                        let mut report = report;
                         report.status_path = Some(display_under_root(root, &status_path));
                         return Ok(report);
                     }
                     return Ok(report);
                 }
                 stages.push(stage("queue", false, false, detail.clone()));
-                return Ok(fail_report(mode, stages, options, &ci_gates, None, detail));
+                return Ok(fail_report(
+                    root, mode, stages, options, &ci_gates, None, detail,
+                ));
             }
             Err(err) => {
                 stages.push(stage("queue", false, false, err.to_string()));
                 return Ok(fail_report(
+                    root,
                     mode,
                     stages,
                     options,
@@ -965,6 +1341,7 @@ pub fn run_closed_loop(
                 ));
                 if !ok {
                     return Ok(fail_report(
+                        root,
                         mode,
                         stages,
                         options,
@@ -978,6 +1355,7 @@ pub fn run_closed_loop(
             Err(err) => {
                 stages.push(stage("heal", false, false, err.to_string()));
                 return Ok(fail_report(
+                    root,
                     mode,
                     stages,
                     options,
@@ -989,10 +1367,14 @@ pub fn run_closed_loop(
         }
     };
 
-    let mappings = heal_report
-        .as_ref()
-        .map(mappings_from_heal)
-        .unwrap_or_default();
+    let mappings = if let Some(extra) = options.promote_mappings.as_ref() {
+        extra.clone()
+    } else {
+        heal_report
+            .as_ref()
+            .map(mappings_from_heal)
+            .unwrap_or_default()
+    };
     let plan = build_plan(options, &mappings, &ci_gates);
 
     // --- verify ---
@@ -1021,6 +1403,7 @@ pub fn run_closed_loop(
             "no heal/optimize artifacts available for promotion",
         ));
         return Ok(fail_report(
+            root,
             mode,
             stages,
             options,
@@ -1162,7 +1545,16 @@ pub fn run_closed_loop(
         main_untouched,
     );
 
-    let report = ClosedLoopReport {
+    let unlock = resolve_l5_unlock(root);
+    let overseer_ok = if options.overseer_hooks {
+        overseer_artifact.is_some()
+    } else {
+        true
+    };
+    // CI green only when apply materialized without regression/rollback.
+    let ci_green = options.apply && promote_ok && !rolled_back && !options.force_regression;
+
+    let mut report = ClosedLoopReport {
         ticket: CLOSED_LOOP_TICKET.into(),
         mode: mode.into(),
         stages,
@@ -1203,7 +1595,50 @@ pub fn run_closed_loop(
         } else {
             0.0
         },
+        promote_ready: false,
+        l5_unlock_id: L5_UNLOCK_ID.into(),
+        l5_unlock_present: unlock.is_present(),
+        l5_unlock_source: unlock.source().map(|s| s.to_string()),
+        l5_refuse_code: None,
+        fixture_only: true,
+        ci_green,
+        overseer_ok,
+        human_merge_artifact: None,
     };
+
+    // Pre-evaluate to decide whether to emit human merge artifact.
+    let fixture_only = corpus_fixture_only(options.demo, &report.plan.artifact_mappings);
+    let lease_ok = report.lease_stub.is_some() && report.lease_violation_refuse != Some(true);
+    let decision = evaluate_l5_promote(&L5GateInput {
+        unlock_present: unlock.is_present(),
+        verify_bundle_ok: report.verify_bundle_ok,
+        ci_green,
+        lease_ok,
+        overseer_ok,
+        fixture_only,
+        apply: options.apply,
+        rolled_back: report.rolled_back,
+        force_regression: options.force_regression,
+        main_untouched: report.main_untouched,
+        false_promote_to_main: report.false_promote_to_main,
+    });
+    let human_merge = if decision.promote_ready {
+        match emit_human_merge_artifact(&sandbox_dir, &plan, &decision, &unlock)? {
+            Some(p) => Some(display_under_root(root, &p)),
+            None => None,
+        }
+    } else {
+        None
+    };
+    apply_l5_honesty(
+        root,
+        &mut report,
+        options,
+        &unlock,
+        ci_green,
+        overseer_ok,
+        human_merge,
+    );
 
     if options.persist_status {
         let status = promote_status_from_report(&report);
@@ -1230,10 +1665,21 @@ fn promote_status_from_report(report: &ClosedLoopReport) -> PromoteStatus {
         pr_created: report.pr_created,
         false_promote_to_main: report.false_promote_to_main,
         lease_stub: report.lease_stub.clone(),
+        promote_ready: report.promote_ready,
+        l5_unlock_id: report.l5_unlock_id.clone(),
+        l5_unlock_present: report.l5_unlock_present,
+        l5_unlock_source: report.l5_unlock_source.clone(),
+        l5_refuse_code: report.l5_refuse_code.clone(),
+        fixture_only: report.fixture_only,
+        ci_green: report.ci_green,
+        overseer_ok: report.overseer_ok,
+        human_merge_artifact: report.human_merge_artifact.clone(),
+        l5_ticket: Some(L5_PROMOTE_TICKET.into()),
     }
 }
 
 fn fail_report(
+    root: &Path,
     mode: &str,
     stages: Vec<ClosedLoopStageReport>,
     options: &ClosedLoopOptions,
@@ -1245,7 +1691,8 @@ fn fail_report(
     let plan = build_plan(options, &mappings, ci_gates);
     let (w4_applied, w4_branch, w4_pr, w4_false, w4_lease) =
         w4_sandbox_honesty(mode, false, false, None, &plan.branch, true);
-    ClosedLoopReport {
+    let unlock = resolve_l5_unlock(root);
+    let mut report = ClosedLoopReport {
         ticket: CLOSED_LOOP_TICKET.into(),
         mode: mode.into(),
         stages,
@@ -1277,7 +1724,26 @@ fn fail_report(
         escape_rate: 0.0,
         verify_bundle_ok: false,
         force_regression_rollback_rate: 0.0,
-    }
+        promote_ready: false,
+        l5_unlock_id: L5_UNLOCK_ID.into(),
+        l5_unlock_present: unlock.is_present(),
+        l5_unlock_source: unlock.source().map(|s| s.to_string()),
+        l5_refuse_code: None,
+        fixture_only: true,
+        ci_green: false,
+        overseer_ok: !options.overseer_hooks,
+        human_merge_artifact: None,
+    };
+    apply_l5_honesty(
+        root,
+        &mut report,
+        options,
+        &unlock,
+        false,
+        !options.overseer_hooks,
+        None,
+    );
+    report
 }
 
 /// Load the durable promote-status JSON (MCP `list_promote_status`).
@@ -1373,6 +1839,17 @@ pub fn assert_closed_loop_dod(report: &ClosedLoopReport) -> Result<()> {
     }
     if report.ci_discovery.world_to_repo_applied || report.ci_discovery.promote_ready {
         bail!("LIVE-0009: ci_discovery must never set world_to_repo_applied/promote_ready");
+    }
+    // AGENT-3710: false_promote always 0; unlock-absent never promote_ready;
+    // fixture-only never promote_ready; never force-push main.
+    if report.promote_ready && !report.l5_unlock_present {
+        bail!("AGENT-3710: promote_ready=true with unlock absent");
+    }
+    if report.promote_ready && report.fixture_only {
+        bail!("AGENT-3710: fixture-only cannot set promote_ready");
+    }
+    if report.promote_ready && report.force_push_main {
+        bail!("AGENT-3710: promote_ready cannot coexist with force_push_main");
     }
     if report.ci_discovery.ci_discovery_claim_bound != CI_DISCOVERY_CLAIM_BOUND {
         bail!(

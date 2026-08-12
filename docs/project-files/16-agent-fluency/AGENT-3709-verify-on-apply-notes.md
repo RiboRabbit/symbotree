@@ -75,9 +75,9 @@ Media schema-only skips rustc (adapter already verified keys/heading). Greenfiel
 - Simpler approach that can outperform: parse-only gate without schema/media class — would over-refuse JSON patches or under-refuse AST.
 
 ## Residual roadmap
-- **AGENT-3710** L5 promote path (human/PoA unlock-gated) — next consumer; **not implemented here**.
+- **AGENT-3710** L5 promote path — implemented (unlock-gated; live matrix pending redeploy).
 - Leave `mutate_via_template` stub unless Mut wiring proven non-regressive on Job A \(\Gamma\).
-- Do not start 3711+ in this ticket.
+- Do not start 3711+ in the 3709 ticket.
 
 ## Live post-redeploy (proven)
 

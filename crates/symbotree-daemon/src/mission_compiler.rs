@@ -311,6 +311,21 @@ const PLAYBOOKS: &[Playbook] = &[
             "claim escape=0 without suite evidence",
         ],
     },
+    // AGENT-3710: L5 human/PoA promote — Full. Specific keywords only so bare
+    // "promote" still selects closed_loop_status (Ĵ=180); never steals Job A (Ĵ=220).
+    Playbook {
+        id: "l5_promote_human",
+        job: None,
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Ver, MissionStep::Loc, MissionStep::Read],
+        stop_when: "promote_ready only under human_unlock_3710_l5 ∧ verify ∧ CI ∧ lease+OVERSEER ∧ ¬fixture; never auto-merge main",
+        refuse_if: &[
+            "unlock absent ⇒ promote_ready",
+            "fixture-only corpus ⇒ promote_ready",
+            "auto-merge / force-push main",
+            "bypass AGENT-3709 Verify fail-closed",
+        ],
+    },
 ];
 
 const _: () = assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
@@ -331,6 +346,8 @@ fn playbook_j_hat(p: &Playbook) -> f64 {
         None if p.id == "scheduled_e_infinity_soak" => 2800.0,
         // AGENT-3709: Ver atom — cheaper than Mut; never steals Job A (Ĵ=220).
         None if p.id == "verify_on_apply" => 160.0,
+        // AGENT-3710: between Ver (160) and closed_loop_status Job (180); below Job A (220).
+        None if p.id == "l5_promote_human" => 175.0,
         None => f64::INFINITY, // remaining stubs never win argmin unless forced
     }
 }
@@ -493,6 +510,15 @@ fn initiation_matches(
                 || g.contains("fail-closed verify")
                 || g.contains("fail closed verify")
                 || (g.contains("verify") && g.contains("apply") && !known)
+        }
+        // AGENT-3710: L5 — specific keywords only (not bare "promote").
+        "l5_promote_human" => {
+            g.contains("l5 promote")
+                || g.contains("l5_promote")
+                || g.contains("human_unlock_3710")
+                || g.contains("promote_ready")
+                || g.contains("poa merge")
+                || g.contains("human merge promote")
         }
         // Remaining stubs never auto-match.
         _ => false,
@@ -841,6 +867,20 @@ fn emit_calls_for(
                 },
             ]
         }
+        "l5_promote_human" => vec![
+            ToolCall {
+                tool: "list_promote_status".into(),
+                arguments: json!({}),
+            },
+            ToolCall {
+                tool: "run_closed_loop".into(),
+                arguments: json!({
+                    "dry_run": true,
+                    "demo": true,
+                    "note": "AGENT-3710: unlock-gated L5; dry_run never sets promote_ready; apply only after Verify + human_unlock_3710_l5; never auto-merge main"
+                }),
+            },
+        ],
         _ => Vec::new(),
     }
 }
@@ -1739,6 +1779,33 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(known.playbook_id, Some("locate_edit_known_symbol"));
+    }
+
+    #[test]
+    fn l5_promote_human_full_after_3710() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "l5 promote human unlock".into(),
+            force_playbook: Some("l5_promote_human".into()),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.playbook_id, Some("l5_promote_human"));
+        assert_eq!(reply.playbook_maturity, "full");
+        assert_eq!(reply.j_estimate, Some(175.0));
+        assert_eq!(reply.next_calls[0].tool, "list_promote_status");
+        assert_eq!(reply.next_calls[1].tool, "run_closed_loop");
+        assert_eq!(reply.mcp_tools_new, 0);
+        // Job A still preferred for known symbols; bare "promote" stays closed_loop_status.
+        let known = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(known.playbook_id, Some("locate_edit_known_symbol"));
+        let status = compile_mission(&MissionGoal {
+            goal: "closed-loop promote status".into(),
+            ..Default::default()
+        });
+        assert_eq!(status.playbook_id, Some("closed_loop_status"));
     }
 
     #[test]
