@@ -6344,7 +6344,7 @@ phases:
           Unlock-gated L5 promote_ready on run_closed_loop / list_promote_status;
           false_promote_to_main=0; unlock-absent refuse; fixture-only cannot promote;
           HUMAN_MERGE.json human/PoA only; mcp_tools_new=0; maturity pin untouched.
-          live_mcp_post_redeploy pending. Residual: AGENT-3711 offline Q/σ.
+          live_proven_post_redeploy after MCP redeploy. Residual: AGENT-3711 offline Q/σ.
         depends_on: [AGENT-3709]
 
       - id: AGENT-3711
