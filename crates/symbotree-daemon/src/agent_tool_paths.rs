@@ -372,9 +372,7 @@ pub fn harness_optimal_beats_naive() -> serde_json::Value {
         failures.push(format!("explore Γ={g_explore} < {MIN_EXPLORE_GAMMA}"));
     }
     if med < MIN_SUITE_MEDIAN_GAMMA {
-        failures.push(format!(
-            "suite median Γ={med} < {MIN_SUITE_MEDIAN_GAMMA}"
-        ));
+        failures.push(format!("suite median Γ={med} < {MIN_SUITE_MEDIAN_GAMMA}"));
     }
     if med_wo < MIN_SUITE_MEDIAN_GAMMA {
         failures.push(format!(
@@ -394,9 +392,8 @@ pub fn harness_optimal_beats_naive() -> serde_json::Value {
     let land_regression_caught = land_regressed_gamma < MIN_KNOWN_SYMBOL_GAMMA
         || land_on_known_j > j_n_known / KNOWN_SYMBOL_J_NAIVE_FACTOR;
     if !land_regression_caught {
-        failures.push(
-            "land-on-known ΔJ=+1154 class would not fail known-symbol harness gates".into(),
-        );
+        failures
+            .push("land-on-known ΔJ=+1154 class would not fail known-symbol harness gates".into());
     }
 
     let ok = failures.is_empty();

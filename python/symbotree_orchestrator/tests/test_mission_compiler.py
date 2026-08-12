@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from symbotree_orchestrator.mission_compiler import (
+    _PLAYBOOKS,
     LAND_ON_KNOWN_DELTA_J_FLOOR,
     MATURITY_SHA256_PIN,
     MAX_PLAYBOOKS,
     TICKET,
     UNLOCK_ENV,
-    _PLAYBOOKS,
     ci_gate_report,
     compile_mission,
     harness_optimal_beats_naive,

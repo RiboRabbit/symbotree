@@ -11,9 +11,7 @@
 //! Cost model (frozen): \(J = 1\cdot T + 50\cdot S + 200\cdot E\).
 //! CI gate: `harness_optimal_beats_naive` (known Γ≥6; explore Γ≥1.5; median Γ≥2.0).
 
-use crate::agent_tool_paths::{
-    harness_optimal_beats_naive, optimal_cost, Job, ALPHA, BETA, GAMMA,
-};
+use crate::agent_tool_paths::{harness_optimal_beats_naive, optimal_cost, Job, ALPHA, BETA, GAMMA};
 use crate::allowlist::ToolAllowlist;
 use crate::structured_refuse::tool_refuse;
 use serde::{Deserialize, Serialize};
@@ -155,10 +153,7 @@ const PLAYBOOKS: &[Playbook] = &[
         maturity: PlaybookMaturity::Full,
         body_steps: &[MissionStep::Loc],
         stop_when: "named match returned; Loc only — no land; edit not yet",
-        refuse_if: &[
-            "pack_context mode=land",
-            "bare query_ast_node without name",
-        ],
+        refuse_if: &["pack_context mode=land", "bare query_ast_node without name"],
     },
     Playbook {
         id: "explore_unknown_crate",
@@ -234,10 +229,7 @@ const PLAYBOOKS: &[Playbook] = &[
         maturity: PlaybookMaturity::Full,
         body_steps: &[MissionStep::Nav, MissionStep::Read],
         stop_when: "evolve patch applied or null-delta; never_reland",
-        refuse_if: &[
-            "full re-land on resume",
-            "blank world_id",
-        ],
+        refuse_if: &["full re-land on resume", "blank world_id"],
     },
     // Stubs — AGENT-3704..3709 atoms; force_playbook only until those tickets ship.
     Playbook {
@@ -366,9 +358,7 @@ fn initiation_matches(
                 && !g.contains("heavy roam")
                 && !g.contains("roam world.rs")
         }
-        "heavy_roam_explore" => {
-            !known && (g.contains("heavy roam") || g.contains("roam world.rs"))
-        }
+        "heavy_roam_explore" => !known && (g.contains("heavy roam") || g.contains("roam world.rs")),
         "sast_known_file" => has_sast && !has_heal,
         "heal_queue_drain" => has_heal && !has_sast && !g.contains("sast"),
         "heal_sast_known_file" => has_heal && (g.contains("sast") || g.contains("scan")),
