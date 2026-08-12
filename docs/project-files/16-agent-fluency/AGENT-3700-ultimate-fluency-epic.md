@@ -105,7 +105,7 @@ Mission compiler / skill                ❌ AGENT-3702
 **Playbook CI gate realizing E[Γ]**         ✅ AGENT-3703
 Kind catalog Cov_K=1                    ✅ AGENT-3704
 Greenfield FileRoot                     ✅ AGENT-3705
-Novel splice rail                       ❌ AGENT-3706
+Novel splice rail                       ✅ AGENT-3706
 Non-AST adapters                        ❌ AGENT-3707
 Scheduled E∞ coverage                   ❌ AGENT-3708
 Verify-on-apply bundle                  ❌ AGENT-3709
