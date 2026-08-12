@@ -6251,7 +6251,7 @@ phases:
           DONE/implemented. IR->CST->H_struct RT->SMT->splice; repair<=3. Wilson-95 LB gate:
           Admit@1=0.80 (LB 0.739>=0.70), Admit@3=0.95 (LB 0.910>=0.90), N=200 seed=3706.
           Deny=>rollback=1.0 applied=0. novel_splice Full; mutate_via_template stub.
-          mcp_tools_new=0; maturity pin untouched. Residual: AGENT-3709 Verify bundle.
+          mcp_tools_new=0; maturity pin untouched. Live proven post-redeploy (Admit dry_run, Deny trivia/anchor, malformed IR, template non-regress). Residual: AGENT-3709 Verify bundle.
         depends_on: [AGENT-3704]
 
       - id: AGENT-3707

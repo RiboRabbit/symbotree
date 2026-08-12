@@ -49,3 +49,19 @@ Unit: malformed IR, trivia-only, hash RT. Integration: Deny⇒rollback `applied=
 ## Residual roadmap
 - **AGENT-3709** Verify bundle fail-closed on durable apply (consumer of this Admit path) — not implemented here.
 - Do not start 3707/3708 unless 3706 gates stay green.
+
+
+## Live post-redeploy (private plane)
+
+Status: `live_proven_post_redeploy`.
+
+| Proof | Result |
+|-------|--------|
+| Admit dry_run `block_wrap` on `splice_target` | `ok=true`, `decoder_admitted`, `applied=0`, `persisted=false`, `rail=ast_splice_v1` |
+| Deny `trivia_only` | `refuse_code=trivia_only_drift`, `applied=0`, `rollback=true`, `baseline_restored=true` |
+| Deny `anchor_violating` | `refuse_code=ast_splice_denied`, `applied=0`, rollback honesty |
+| Malformed IR (no `splice_ir`) | `refuse_code=malformed_splice_ir`, `applied=0` |
+| Template non-regress RawSQL→`parameterized_query` | `ok=true`, `applied=0`, nonempty `modified_source` |
+| `mcp_tools_new` | 0 |
+
+AGENT-3709 Verify bundle remains the residual consumer — not implemented here.

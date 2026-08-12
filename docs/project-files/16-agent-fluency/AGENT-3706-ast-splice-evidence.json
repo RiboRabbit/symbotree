@@ -1,21 +1,28 @@
 {
   "ticket": "AGENT-3706",
   "title": "Novel splice rail ast_splice_v1 (Admit@k suite)",
-  "status": "suite_proven",
-  "claim": "No closed-form Admit rate. Estimation protocol N=200 fixed seed=3706; Wilson-95 lower bound gate: Admit@1 LB≥0.70, Admit@3 LB≥0.90; Deny⇒rollback=1.0 with applied=0 on Deny/dry_run; IR→CST→H_struct RT→SMT→splice repair≤3; mcp_tools_new=0; maturity pin unchanged; novel_splice playbook Full; mutate_via_template remains stub_not_yet.",
+  "status": "live_proven_post_redeploy",
+  "claim": "No closed-form Admit rate. Estimation protocol N=200 seed=3706; Wilson-95 LB Admit@1\u22650.70 Admit@3\u22650.90; Deny\u21d2rollback=1.0 applied=0; live_proven_post_redeploy on private plane: Admit dry_run block_wrap, trivia Deny, anchor Deny, malformed IR refuse, rust\u00d7parameterized_query non-regress; mcp_tools_new=0; maturity pin unchanged; novel_splice Full.",
   "assumptions": {
-    "ir_schema": "AstSpliceIr { schema=ast_splice_v1, language, plan∈NOVEL_PLANS, expected_h_struct?, repair_attempt, preserve_anchors, cst_kinds (markers only), force_smt_timeout }",
+    "ir_schema": "AstSpliceIr { schema=ast_splice_v1, language, plan\u2208NOVEL_PLANS, expected_h_struct?, repair_attempt, preserve_anchors, cst_kinds (markers only), force_smt_timeout }",
     "dual_rail": "SurgeryOp::AstSpliceV1 sits beside Replace{K_core}; templates never carry IR; ast_splice_v1 never uses emit_replacement templates",
-    "admit_gate": "Wilson score 95% lower bound ≥ target (not point-only)",
-    "languages_in_N": ["rust", "python"],
+    "admit_gate": "Wilson score 95% lower bound \u2265 target (not point-only)",
+    "languages_in_N": [
+      "rust",
+      "python"
+    ],
     "smt_deadline_D_ms": 50,
     "independence": "IID under fixed fixture generator; force_smt_timeout is explicit plan not wall-clock race",
-    "repair_semantics": "working-memory attempt budget ≤3; HashRoundTrip repairable by recomputing H_struct; no online SGD/plasticity"
+    "repair_semantics": "working-memory attempt budget \u22643; HashRoundTrip repairable by recomputing H_struct; no online SGD/plasticity"
   },
   "protocol": {
     "N": 200,
     "seed": 3706,
-    "mix": { "admit1": 160, "repairable": 30, "hard_deny": 10 },
+    "mix": {
+      "admit1": 160,
+      "repairable": 30,
+      "hard_deny": 10
+    },
     "estimator": "S_k / N",
     "ci": "Wilson score interval 95%",
     "gate": "lower_bound >= target",
@@ -74,8 +81,8 @@
   ],
   "complexity": {
     "materialize_parse_print": "O(n_span)",
-    "smt": "T_SMT(D) with D=50ms ⇒ Deny on timeout",
-    "repair_bound": "≤3·(O(n_span)+T_SMT(D))",
+    "smt": "T_SMT(D) with D=50ms \u21d2 Deny on timeout",
+    "repair_bound": "\u22643\u00b7(O(n_span)+T_SMT(D))",
     "space": "O(n_span) IR/CST buffers; O(1) DECODER-504 baseline pointer restore"
   },
   "playbook": {
@@ -85,25 +92,36 @@
     "template_preference": "K_core (e.g. parameterized_query) strictly preferred over novel splice for latency/Admit@1/SMT cost; encoded in refuse_if + next_calls note"
   },
   "qa": {
-    "unit": ["malformed IR", "trivia-only drift", "hash RT repair"],
-    "integration": ["Deny⇒rollback applied=0", "dry_run applied=0"],
+    "unit": [
+      "malformed IR",
+      "trivia-only drift",
+      "hash RT repair"
+    ],
+    "integration": [
+      "Deny\u21d2rollback applied=0",
+      "dry_run applied=0"
+    ],
     "suite": "agent_3706_ast_splice.rs N=200",
-    "stress": ["anchor_violating Deny", "force_smt_timeout Deny", "repair exhausted structured refuse"]
+    "stress": [
+      "anchor_violating Deny",
+      "force_smt_timeout Deny",
+      "repair exhausted structured refuse"
+    ]
   },
   "non_goals_honoured": [
     "no freeform source dumps as novel splice authority",
     "no closed-form Admit claim",
-    "no applied≥1 on Deny/dry_run",
+    "no applied\u22651 on Deny/dry_run",
     "no 3704 template Admit regress intended",
     "no MCP mission unlock",
     "no AGENT-3707+ scope",
     "no autonomy-edge widen"
   ],
   "residual": {
-    "AGENT-3709": "Verify bundle fail-closed on durable apply — consumer of Admit path; not implemented here",
-    "mutate_via_template": "stub until Mut next_calls wire without stealing Job A Γ"
+    "AGENT-3709": "Verify bundle fail-closed on durable apply \u2014 consumer of Admit path; not implemented here",
+    "mutate_via_template": "stub until Mut next_calls wire without stealing Job A \u0393"
   },
-  "falsifier_result": "Falsifier NOT triggered: Wilson LB clears 0.70/0.90; Deny⇒rollback=1.0; applied=0 on Deny/dry_run; novel_splice Full only after suite green; maturity pin untouched.",
+  "falsifier_result": "Falsifier NOT triggered (suite + live): Wilson LB clears; Deny\u21d2rollback; applied=0 on Deny/dry_run; live Admit/Deny/malformed/template non-regress; mcp_tools_new=0; maturity untouched.",
   "tests": {
     "agent_3706_admit_at_k_estimation_suite": "pass",
     "agent_3706_malformed_ir_structured_refuse": "pass",
@@ -112,5 +130,59 @@
     "agent_3706_hash_mismatch_repairs_within_three": "pass",
     "agent_3706_admit_path_dry_run_applied_zero": "pass",
     "novel_splice_full_after_3706": "pass"
+  },
+  "live_post_redeploy": {
+    "plane": "symbotree-private-plane",
+    "mcp_tools_new": 0,
+    "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "proofs": {
+      "admit_dry_run_block_wrap": {
+        "ok": true,
+        "applied": 0,
+        "persisted": false,
+        "decoder_admitted": true,
+        "rail": "ast_splice_v1",
+        "smt_verdict": "approved",
+        "admitted_at_attempt": 0,
+        "path": "samples/intent/ast_splice_fixture.rs",
+        "target_name": "splice_target",
+        "plan": "block_wrap"
+      },
+      "deny_trivia_only": {
+        "ok": false,
+        "refuse_code": "trivia_only_drift",
+        "applied": 0,
+        "persisted": false,
+        "rollback": true,
+        "baseline_restored": true,
+        "modified_source": null
+      },
+      "deny_anchor_violating": {
+        "ok": false,
+        "refuse_code": "ast_splice_denied",
+        "applied": 0,
+        "persisted": false,
+        "rollback": true,
+        "baseline_restored": true,
+        "modified_source": null
+      },
+      "malformed_ir_refuse": {
+        "ok": false,
+        "refuse_code": "malformed_splice_ir",
+        "applied": 0,
+        "persisted": false
+      },
+      "template_nonregress_parameterized_query": {
+        "path": "samples/intent/raw_sql.rs",
+        "target_name": "RawSQLExecution",
+        "replacement_kind": "parameterized_query",
+        "ok": true,
+        "applied": 0,
+        "persisted": false,
+        "dry_run": true,
+        "modified_source_nonempty": true
+      }
+    },
+    "falsifier_result": "Falsifier NOT triggered post-redeploy."
   }
 }
