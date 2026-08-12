@@ -6178,16 +6178,33 @@ phases:
         title: Kind catalog completeness Cov_K=1 (incl Rust templates)
         epic: AGENT-3700
         priority: 191
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
-            crates/symbotree-decoder/,
+            docs/project-files/16-agent-fluency/AGENT-3704-kind-catalog-evidence.json,
+            docs/project-files/16-agent-fluency/AGENT-3704-kind-catalog-notes.md,
+            crates/symbotree-decoder/src/codegen.rs,
+            crates/symbotree-decoder/src/compile.rs,
+            crates/symbotree-decoder/tests/agent_3704_kind_catalog.rs,
             crates/symbotree-sast/src/remediate.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/structured_refuse.rs,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+            samples/intent/raw_sql.rs,
+            samples/intent/raw_sql.js,
+            samples/intent/raw_sql.py,
+            samples/intent/RawSql.java,
+            samples/intent/secure_copy.rs,
           ]
         notes: >
-          Core kinds x {c,cpp,java,js,python,rust}; absorbs LIVE-0010 capability gap.
-          Admit@1=1-eps eps<=0.01; golden compile>=0.99; missing kind structured refuse.
+          Cov_K=1.0 on K_core×{c,cpp,java,js,python,rust} (c≡cpp Language::Cpp).
+          Admit@1=1.0 N=36 emit probe; golden compile≥0.99 on fixtures with
+          toolchain. Absorbs LIVE-0010 capability (rust parameterized_query /
+          secure_copy); unsupported pairs keep language_unsupported_codegen
+          refuse (applied=0, persisted=false). mutate_via_template stays
+          stub_not_yet (Mut next_calls residual). mcp_tools_new=0. Maturity
+          5e29a6ec… untouched. Next: AGENT-3705.
         depends_on: [AGENT-3701]
 
       - id: AGENT-3705

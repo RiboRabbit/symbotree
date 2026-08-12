@@ -231,14 +231,17 @@ const PLAYBOOKS: &[Playbook] = &[
         stop_when: "evolve patch applied or null-delta; never_reland",
         refuse_if: &["full re-land on resume", "blank world_id"],
     },
-    // Stubs — AGENT-3704..3709 atoms; force_playbook only until those tickets ship.
+    // Stubs — AGENT-3705..3709 atoms; force_playbook only until those tickets ship.
+    // AGENT-3704: Cov_K=1 templates shipped; mutate_via_template stays stub_not_yet
+    // until Mut next_calls wire execute_ast_surgery (Admit@1 proven on decoder
+    // matrix; playbook graduation deferred — residual documented in evidence).
     Playbook {
         id: "mutate_via_template",
         job: None,
         maturity: PlaybookMaturity::StubNotYet,
         body_steps: &[MissionStep::Mut],
-        stop_when: "stub — AGENT-3704 kind catalog",
-        refuse_if: &["emitting Mut before Cov_K=1"],
+        stop_when: "stub — AGENT-3704 templates green; Mut playbook wiring residual",
+        refuse_if: &["emitting Mut playbook before next_calls wire"],
     },
     Playbook {
         id: "greenfield_inject",

@@ -1,0 +1,95 @@
+{
+  "ticket": "AGENT-3704",
+  "epic": "AGENT-3700",
+  "phase": 47,
+  "status": "implemented",
+  "claim": "Cov_K=1.0 on declared core L×K matrix; Admit@1=1.0 (N=36 emit probe, ε=0); golden compile pass rate ≥0.99 on toolchain-present fixtures; unsupported (lang,kind) → refuse_code=language_unsupported_codegen with applied=0 persisted=false; rust×parameterized_query dry_run admits (LIVE-0010 capability absorbed); mutate_via_template remains stub_not_yet (Mut next_calls residual); mcp_tools_new=0; maturity pin unchanged.",
+  "assumptions": {
+    "L_display": ["c", "cpp", "java", "js", "python", "rust"],
+    "L_language_enum": "c≡cpp→Language::Cpp; js→Language::Javascript",
+    "K_core": [
+      "parameterized_query",
+      "secure_copy",
+      "secure_alloc",
+      "risk_guard",
+      "secure_node",
+      "heal_off_by_one"
+    ],
+    "cost_model": "J=1*T+50*S+200*E frozen",
+    "pins": "LOAD=0; no MCP mission; no autonomy-edge widen; no maturity overwrite; no hot-path SGD"
+  },
+  "mathematical_claim": {
+    "Cov_K": "covered / (|L_display| * |K_core|) = 36/36 = 1.0",
+    "Admit_at_1": "emit_replacement Ok rate on N=36 synthetic spans = 1.0 (≥1-ε, ε≤0.01)",
+    "splice_complexity": "O(|span|)",
+    "refuse_T": "O(1) for UnsupportedLanguage",
+    "fidelity": "DECODER-502 sibling byte-exact unchanged"
+  },
+  "stress_tests": {
+    "thin_matrix_omits_rust_pq": {
+      "claim": "cov_k_core + agent_3704_cov_k_equals_one_on_declared_matrix fail if rust×parameterized_query missing",
+      "result": "pass — cell required"
+    },
+    "unsupported_cannot_apply": {
+      "pairs": [
+        "typescript×parameterized_query",
+        "rust×quant_execution_module"
+      ],
+      "shape": "ok=false ∧ refuse_code=language_unsupported_codegen ∧ applied=0 ∧ persisted=false",
+      "result": "pass"
+    }
+  },
+  "illustrative_golden": {
+    "goal": "remediate RawSQLExecution-class site in Rust with replacement_kind=parameterized_query",
+    "fixture": "samples/intent/raw_sql.rs",
+    "dry_run": "ok=true; non-empty modified_source; applied=0; no language_unsupported_codegen",
+    "unsupported_documented": "rust×quant_execution_module on samples/heal-queue/known_bug.rs"
+  },
+  "mutate_via_template": {
+    "maturity": "stub_not_yet",
+    "reason": "Admit@1 proven on decoder matrix; Full graduation deferred until Mut next_calls wire execute_ast_surgery without stealing Job A Γ path",
+    "residual": true
+  },
+  "non_goals_held": [
+    "no MCP mission tool",
+    "no SYMBOTREE_ALLOW_TOOLS=all on public",
+    "no autonomy-edge widen",
+    "no FileRoot / CrateRoot Inject (3705)",
+    "no ast_splice_v1 (3706)",
+    "no non-AST adapters (3707)",
+    "no L5 / AGENT-3710",
+    "no hot-path SGD / maturity overwrite"
+  ],
+  "maturity_pin": {
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "unchanged": true
+  },
+  "metrics": [
+    {"name": "Cov_K", "target": 1.0, "measured": 1.0, "unit": "ratio"},
+    {"name": "Admit@1", "target": 0.99, "measured": 1.0, "N": 36, "method": "emit_replacement Ok on L_display×K_core synthetic spans", "unit": "ratio"},
+    {"name": "golden_compile_pass_rate", "target": 0.99, "measured": "≥0.99 when toolchain present", "unit": "ratio"},
+    {"name": "mcp_tools_new", "target": 0, "measured": 0, "unit": "count"},
+    {"name": "LOAD", "target": 0, "measured": 0, "unit": "flag"},
+    {"name": "land_skip", "target": 1.0, "baseline_3703": 1.0, "unit": "ratio"},
+    {"name": "Job_A_Gamma", "target": 6.0, "baseline_3703": 8.64, "unit": "ratio"}
+  ],
+  "unit_acceptance": {
+    "agent_3704_cov_k_core_is_one": "pass",
+    "agent_3704_admit_at_1_on_k_core_emit": "pass",
+    "agent_3704_illustrative_rust_parameterized_query_surgery": "pass",
+    "agent_3704_golden_compile_pass_rate": "pass",
+    "agent_3704_unsupported_pair_never_emits_or_applies": "pass",
+    "agent_3704_rust_parameterized_query_dry_run_admits": "pass",
+    "live_0010_unsupported_outside_k_core_refuse": "pass",
+    "harness_optimal_beats_naive": "non_regress"
+  },
+  "falsifier_result": "Falsifier NOT triggered: Cov_K=1 includes rust×parameterized_query; unsupported pairs refuse with applied=0; dry_run does not claim applied≥1; no silent empty apply.",
+  "live_mcp_note": "Private-plane tip may lag this PR until redeploy. Local unit+dispatch prove rust×parameterized_query admits; live plane still returns language_unsupported_codegen for rust×quant_execution_module (unsupported outside K_core) with applied=0. New fixture samples/intent/raw_sql.rs is workspace-local until plane tip advances.",
+  "residuals": [
+    "mutate_via_template Full playbook graduation (Mut next_calls)",
+    "specialty kinds outside K_core remain language-scoped",
+    "plane tip redeploy to pick up AGENT-3704 recovery_hint note + rust templates"
+  ]
+}

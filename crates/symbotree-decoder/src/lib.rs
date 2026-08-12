@@ -41,9 +41,11 @@ pub mod usdt;
 
 pub use admit::{admit_approved_intents, AdmissionError, AdmissionGate};
 pub use codegen::{
-    emit_cpp_heal_off_by_one, emit_cpp_pgo_optimized_sort, emit_cpp_quant_execution_module,
-    emit_cpp_self_hosted_encoder, emit_cpp_self_hosted_parser, emit_cpp_self_hosted_patcher,
-    emit_replacement, emit_rust_heal_off_by_one, CodegenError, ALLOWED_SURGERY_KINDS,
+    cov_k_core, emit_cpp_heal_off_by_one, emit_cpp_pgo_optimized_sort,
+    emit_cpp_quant_execution_module, emit_cpp_self_hosted_encoder, emit_cpp_self_hosted_parser,
+    emit_cpp_self_hosted_patcher, emit_replacement, emit_rust_heal_off_by_one,
+    emit_rust_parameterized_query, has_local_template, is_core_kind, language_from_core_display,
+    CodegenError, ALLOWED_SURGERY_KINDS, K_CORE, L_CORE, L_CORE_DISPLAY,
 };
 pub use compile::{
     compile_cpp_binary, compile_native, cpp_toolchain_available, CompileError, CompileReport,

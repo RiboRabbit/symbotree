@@ -32,6 +32,35 @@ pub const ALLOWED_SURGERY_KINDS: &[&str] = &[
     "heal_off_by_one",
 ];
 
+/// AGENT-3704 core remediation kinds — Cov_K=1 required on [`L_CORE`].
+///
+/// Specialty kinds (`pandas_to_native`, `quant_execution_module`,
+/// `self_hosted_*`, `secure_order_gate`, …) stay language-scoped and must
+/// keep structured `language_unsupported_codegen` refuse outside their
+/// templates (LIVE-0010 honesty retained).
+pub const K_CORE: &[&str] = &[
+    "parameterized_query",
+    "secure_copy",
+    "secure_alloc",
+    "risk_guard",
+    "secure_node",
+    "heal_off_by_one",
+];
+
+/// AGENT-3704 core languages. Epic lists `{c,cpp,java,js,python,rust}`;
+/// `.c` / `.cpp` share [`Language::Cpp`] (parser Grammar), so Cov_K counts
+/// both display rows against the same emitter.
+pub const L_CORE: &[Language] = &[
+    Language::Cpp,
+    Language::Java,
+    Language::Javascript,
+    Language::Python,
+    Language::Rust,
+];
+
+/// Display labels for the epic matrix (c and cpp both map to Language::Cpp).
+pub const L_CORE_DISPLAY: &[&str] = &["c", "cpp", "java", "js", "python", "rust"];
+
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum CodegenError {
     #[error("unsupported replacement_kind `{0}` for local codegen")]
@@ -42,6 +71,53 @@ pub enum CodegenError {
 
 pub fn is_allowed_surgery_kind(kind: &str) -> bool {
     ALLOWED_SURGERY_KINDS.contains(&kind)
+}
+
+pub fn is_core_kind(kind: &str) -> bool {
+    K_CORE.contains(&kind)
+}
+
+/// Map epic display language (`c` / `js` / …) onto [`Language`].
+pub fn language_from_core_display(label: &str) -> Option<Language> {
+    match label {
+        "c" | "cpp" => Some(Language::Cpp),
+        "java" => Some(Language::Java),
+        "js" | "javascript" => Some(Language::Javascript),
+        "python" => Some(Language::Python),
+        "rust" => Some(Language::Rust),
+        _ => None,
+    }
+}
+
+/// True iff `(language, kind)` has a local template (O(1) match probe).
+pub fn has_local_template(language: Language, kind: &str) -> bool {
+    emit_replacement(language, kind, "").is_ok()
+}
+
+/// Cov_K on the declared core product: covered / (|L_display| × |K_core|).
+///
+/// Stress: a thin fixture matrix that omits `rust×parameterized_query` cannot
+/// report 1.0 — every display×kind cell must probe [`has_local_template`].
+pub fn cov_k_core() -> (f64, usize, usize, Vec<(String, String)>) {
+    let mut missing = Vec::new();
+    let mut covered = 0usize;
+    let total = L_CORE_DISPLAY.len() * K_CORE.len();
+    for label in L_CORE_DISPLAY {
+        let lang = language_from_core_display(label).expect("L_CORE_DISPLAY label");
+        for kind in K_CORE {
+            if has_local_template(lang, kind) {
+                covered += 1;
+            } else {
+                missing.push(((*label).to_string(), (*kind).to_string()));
+            }
+        }
+    }
+    let ratio = if total == 0 {
+        0.0
+    } else {
+        covered as f64 / total as f64
+    };
+    (ratio, covered, total, missing)
 }
 
 /// Emit a native source fragment for `replacement_kind` in `language`.
@@ -64,21 +140,46 @@ pub fn emit_replacement(
         return Err(CodegenError::UnsupportedKind(replacement_kind.into()));
     }
     match (language, replacement_kind) {
+        // --- K_core × L_core (AGENT-3704 Cov_K=1) ---
         (Language::Cpp, "parameterized_query") => Ok(emit_cpp_parameterized_query(original_span)),
         (Language::Java, "parameterized_query") => Ok(emit_java_parameterized_query(original_span)),
+        (Language::Javascript, "parameterized_query") => {
+            Ok(emit_js_parameterized_query(original_span))
+        }
         (Language::Python, "parameterized_query") => {
             Ok(emit_python_parameterized_query(original_span))
         }
+        (Language::Rust, "parameterized_query") => Ok(emit_rust_parameterized_query(original_span)),
         (Language::Go, "parameterized_query") => Ok(emit_go_parameterized_query(original_span)),
         (Language::Cpp, "secure_copy") => Ok(emit_cpp_secure_copy(original_span)),
+        (Language::Java, "secure_copy") => Ok(emit_java_secure_copy(original_span)),
+        (Language::Javascript, "secure_copy") => Ok(emit_js_secure_copy(original_span)),
         (Language::Python, "secure_copy") => Ok(emit_python_secure_copy(original_span)),
+        (Language::Rust, "secure_copy") => Ok(emit_rust_secure_copy(original_span)),
         (Language::Go, "secure_copy") => Ok(emit_go_secure_copy(original_span)),
         (Language::Cpp, "secure_alloc") => Ok(emit_cpp_secure_alloc(original_span)),
+        (Language::Java, "secure_alloc") => Ok(emit_java_secure_alloc(original_span)),
+        (Language::Javascript, "secure_alloc") => Ok(emit_js_secure_alloc(original_span)),
+        (Language::Python, "secure_alloc") => Ok(emit_python_secure_alloc(original_span)),
+        (Language::Rust, "secure_alloc") => Ok(emit_rust_secure_alloc(original_span)),
         (Language::Cpp, "risk_guard") => Ok(emit_cpp_risk_guard()),
+        (Language::Java, "risk_guard") => Ok(emit_java_risk_guard()),
+        (Language::Javascript, "risk_guard") => Ok(emit_js_risk_guard()),
+        (Language::Python, "risk_guard") => Ok(emit_python_risk_guard()),
+        (Language::Rust, "risk_guard") => Ok(emit_rust_risk_guard()),
         (Language::Cpp, "secure_node") | (Language::Cpp, "secure_order_gate") => {
             Ok(emit_cpp_secure_node(replacement_kind, original_span))
         }
         (Language::Java, "secure_node") => Ok(emit_java_secure_node(original_span)),
+        (Language::Javascript, "secure_node") => Ok(emit_js_secure_node(original_span)),
+        (Language::Python, "secure_node") => Ok(emit_python_secure_node(original_span)),
+        (Language::Rust, "secure_node") => Ok(emit_rust_secure_node(original_span)),
+        (Language::Cpp, "heal_off_by_one") => Ok(emit_cpp_heal_off_by_one(original_span)),
+        (Language::Java, "heal_off_by_one") => Ok(emit_java_heal_off_by_one(original_span)),
+        (Language::Javascript, "heal_off_by_one") => Ok(emit_js_heal_off_by_one(original_span)),
+        (Language::Python, "heal_off_by_one") => Ok(emit_python_heal_off_by_one(original_span)),
+        (Language::Rust, "heal_off_by_one") => Ok(emit_rust_heal_off_by_one(original_span)),
+        // --- Specialty (non-K_core) language-scoped kinds ---
         (Language::Python, "pandas_to_native") => Ok(emit_python_pandas_to_native(original_span)),
         (Language::Cpp, "pandas_to_native") => Ok(emit_cpp_pandas_to_native(original_span)),
         (Language::Go, "pandas_to_native") => Ok(emit_go_pandas_to_native(original_span)),
@@ -89,8 +190,6 @@ pub fn emit_replacement(
         (Language::Cpp, "self_hosted_parser") => Ok(emit_cpp_self_hosted_parser(original_span)),
         (Language::Cpp, "self_hosted_encoder") => Ok(emit_cpp_self_hosted_encoder(original_span)),
         (Language::Cpp, "self_hosted_patcher") => Ok(emit_cpp_self_hosted_patcher(original_span)),
-        (Language::Cpp, "heal_off_by_one") => Ok(emit_cpp_heal_off_by_one(original_span)),
-        (Language::Rust, "heal_off_by_one") => Ok(emit_rust_heal_off_by_one(original_span)),
         (lang, kind) => Err(CodegenError::UnsupportedLanguage(
             lang.as_str().into(),
             kind.into(),
@@ -116,6 +215,180 @@ pub fn emit_rust_heal_off_by_one(original: &str) -> String {
     format!(
         "pub fn {name}(len: usize) -> usize {{\n    // @NativeKernel heal_off_by_one (AUTONOMY-1505)\n    len.saturating_sub(1)\n}}"
     )
+}
+
+/// AGENT-3704: Rust RawSQLExecution → parameterized bound query.
+pub fn emit_rust_parameterized_query(original: &str) -> String {
+    let name = extract_rust_fn_name(original).unwrap_or_else(|| "RawSQLExecution".into());
+    format!(
+        "pub fn {name}(user_id: &str) -> i32 {{\n    // @NativeKernel parameterized_query (AGENT-3704)\n    let query = \"SELECT * FROM users WHERE id=?\";\n    execute_sql_bound(query, user_id)\n}}"
+    )
+}
+
+fn emit_rust_secure_copy(original: &str) -> String {
+    let name = extract_rust_fn_name(original).unwrap_or_else(|| "unsafe_copy".into());
+    format!(
+        "pub fn {name}(dst: &mut [u8], src: &[u8]) -> usize {{\n    // @NativeKernel secure_copy (AGENT-3704)\n    let n = dst.len().min(src.len());\n    dst[..n].copy_from_slice(&src[..n]);\n    n\n}}"
+    )
+}
+
+fn emit_rust_secure_alloc(original: &str) -> String {
+    let name = extract_rust_fn_name(original).unwrap_or_else(|| "secure_alloc".into());
+    format!(
+        "pub fn {name}(n: usize) -> Vec<u8> {{\n    // @NativeKernel secure_alloc (AGENT-3704)\n    vec![0u8; n]\n}}"
+    )
+}
+
+fn emit_rust_risk_guard() -> String {
+    String::from(
+        "pub fn risk_guard(ok: bool) -> i32 {\n    // @NativeKernel risk_guard (AGENT-3704)\n    if !ok {\n        return -1;\n    }\n    0\n}",
+    )
+}
+
+fn emit_rust_secure_node(original: &str) -> String {
+    let name = extract_rust_fn_name(original).unwrap_or_else(|| "secure_node".into());
+    format!("pub fn {name}() -> i32 {{\n    // @NativeKernel secure_node (AGENT-3704)\n    0\n}}")
+}
+
+fn emit_js_parameterized_query(original: &str) -> String {
+    let name = extract_js_fn_name(original).unwrap_or_else(|| "RawSQLExecution".into());
+    format!(
+        "function {name}(userId) {{\n  // @NativeKernel parameterized_query (AGENT-3704)\n  const query = \"SELECT * FROM users WHERE id=?\";\n  return executeSqlBound(query, userId);\n}}\n"
+    )
+}
+
+fn emit_js_secure_copy(original: &str) -> String {
+    let name = extract_js_fn_name(original).unwrap_or_else(|| "unsafeCopy".into());
+    format!(
+        "function {name}(dst, src) {{\n  // @NativeKernel secure_copy (AGENT-3704)\n  if (!dst || !src) {{\n    return dst;\n  }}\n  const n = Math.min(dst.length, src.length);\n  for (let i = 0; i < n; i++) {{\n    dst[i] = src[i];\n  }}\n  return dst;\n}}\n"
+    )
+}
+
+fn emit_js_secure_alloc(original: &str) -> String {
+    let name = extract_js_fn_name(original).unwrap_or_else(|| "secureAlloc".into());
+    format!(
+        "function {name}(n) {{\n  // @NativeKernel secure_alloc (AGENT-3704)\n  return new Uint8Array(n);\n}}\n"
+    )
+}
+
+fn emit_js_risk_guard() -> String {
+    String::from(
+        "function risk_guard(ok) {\n  // @NativeKernel risk_guard (AGENT-3704)\n  if (!ok) {\n    return -1;\n  }\n  return 0;\n}\n",
+    )
+}
+
+fn emit_js_secure_node(original: &str) -> String {
+    let name = extract_js_fn_name(original).unwrap_or_else(|| "secureNode".into());
+    format!("function {name}() {{\n  // @NativeKernel secure_node (AGENT-3704)\n  return 0;\n}}\n")
+}
+
+fn emit_js_heal_off_by_one(original: &str) -> String {
+    let name = extract_js_fn_name(original).unwrap_or_else(|| "last_index".into());
+    format!(
+        "function {name}(len) {{\n  // @NativeKernel heal_off_by_one (AGENT-3704)\n  if (len <= 0) {{\n    return 0;\n  }}\n  return len - 1;\n}}\n"
+    )
+}
+
+fn emit_java_secure_copy(original: &str) -> String {
+    let name = extract_java_method_name(original).unwrap_or_else(|| "UnsafeCopy".into());
+    format!(
+        "static int {name}(byte[] dst, byte[] src) {{\n        // @NativeKernel secure_copy (AGENT-3704)\n        if (dst == null || src == null) {{\n            return 0;\n        }}\n        int n = Math.min(dst.length, src.length);\n        System.arraycopy(src, 0, dst, 0, n);\n        return n;\n    }}"
+    )
+}
+
+fn emit_java_secure_alloc(original: &str) -> String {
+    let name = extract_java_method_name(original).unwrap_or_else(|| "SecureAlloc".into());
+    format!(
+        "static byte[] {name}(int n) {{\n        // @NativeKernel secure_alloc (AGENT-3704)\n        return new byte[Math.max(n, 0)];\n    }}"
+    )
+}
+
+fn emit_java_risk_guard() -> String {
+    String::from(
+        "static int risk_guard(boolean ok) {\n        // @NativeKernel risk_guard (AGENT-3704)\n        if (!ok) {\n            return -1;\n        }\n        return 0;\n    }",
+    )
+}
+
+fn emit_java_heal_off_by_one(original: &str) -> String {
+    let name = extract_java_method_name(original).unwrap_or_else(|| "last_index".into());
+    format!(
+        "static int {name}(int len) {{\n        // @NativeKernel heal_off_by_one (AGENT-3704)\n        if (len <= 0) {{\n            return 0;\n        }}\n        return len - 1;\n    }}"
+    )
+}
+
+fn emit_python_secure_alloc(original: &str) -> String {
+    let name = extract_python_def_name(original).unwrap_or_else(|| "secure_alloc".into());
+    format!(
+        "def {name}(n):\n    # @NativeKernel secure_alloc (AGENT-3704)\n    return bytearray(max(int(n), 0))\n"
+    )
+}
+
+fn emit_python_risk_guard() -> String {
+    String::from(
+        "def risk_guard(ok):\n    # @NativeKernel risk_guard (AGENT-3704)\n    if not ok:\n        return -1\n    return 0\n",
+    )
+}
+
+fn emit_python_secure_node(original: &str) -> String {
+    let name = extract_python_def_name(original).unwrap_or_else(|| "secure_node".into());
+    format!("def {name}():\n    # @NativeKernel secure_node (AGENT-3704)\n    return 0\n")
+}
+
+fn emit_python_heal_off_by_one(original: &str) -> String {
+    let name = extract_python_def_name(original).unwrap_or_else(|| "last_index".into());
+    format!(
+        "def {name}(len):\n    # @NativeKernel heal_off_by_one (AGENT-3704)\n    if len <= 0:\n        return 0\n    return len - 1\n"
+    )
+}
+
+fn extract_js_fn_name(original: &str) -> Option<String> {
+    for line in original.lines() {
+        let trimmed = line.trim_start();
+        if let Some(rest) = trimmed.strip_prefix("function ") {
+            let name: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '$')
+                .collect();
+            if !name.is_empty() {
+                return Some(name);
+            }
+        }
+        // `const foo = (` / `let foo = function`
+        for prefix in ["const ", "let ", "var "] {
+            if let Some(rest) = trimmed.strip_prefix(prefix) {
+                let name: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '$')
+                    .collect();
+                if !name.is_empty() && rest[name.len()..].trim_start().starts_with('=') {
+                    return Some(name);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn extract_java_method_name(original: &str) -> Option<String> {
+    // Best-effort: last identifier before '(' on a line containing '('.
+    for line in original.lines() {
+        let trimmed = line.trim();
+        if let Some(open) = trimmed.find('(') {
+            let before = trimmed[..open].trim_end();
+            let name = before
+                .split_whitespace()
+                .last()
+                .map(|s| s.trim_matches(|c: char| c == '<' || c == '>'))?;
+            let clean: String = name
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if !clean.is_empty() && clean != "if" && clean != "for" && clean != "while" {
+                return Some(clean);
+            }
+        }
+    }
+    None
 }
 
 fn extract_rust_fn_name(original: &str) -> Option<String> {
@@ -808,5 +1081,48 @@ mod tests {
             assert!(out.contains("BOOTSTRAP-703"));
             assert!(out.contains("int main("));
         }
+    }
+
+    #[test]
+    fn agent_3704_cov_k_core_is_one() {
+        let (ratio, covered, total, missing) = cov_k_core();
+        assert!(
+            missing.is_empty(),
+            "Cov_K holes (must include rust×parameterized_query): {missing:?}"
+        );
+        assert_eq!(covered, total);
+        assert!((ratio - 1.0).abs() < f64::EPSILON, "Cov_K={ratio}");
+        // Stress: thin matrix that skipped rust parameterized_query would fail above.
+        assert!(has_local_template(Language::Rust, "parameterized_query"));
+        assert!(has_local_template(Language::Rust, "secure_copy"));
+        assert!(has_local_template(
+            Language::Javascript,
+            "parameterized_query"
+        ));
+    }
+
+    #[test]
+    fn agent_3704_rust_parameterized_query_emits_bound_sql() {
+        let out = emit_replacement(
+            Language::Rust,
+            "parameterized_query",
+            "pub fn RawSQLExecution(user_id: &str) -> i32 {\n    0\n}",
+        )
+        .unwrap();
+        assert!(out.contains("RawSQLExecution"));
+        assert!(out.contains("id=?"));
+        assert!(out.contains("execute_sql_bound"));
+        assert!(!out.contains("format!("));
+    }
+
+    #[test]
+    fn agent_3704_unsupported_outside_k_core_still_refuses() {
+        let err = emit_replacement(Language::Rust, "quant_execution_module", "").unwrap_err();
+        assert_eq!(
+            err,
+            CodegenError::UnsupportedLanguage("rust".into(), "quant_execution_module".into())
+        );
+        let err_ts = emit_replacement(Language::Typescript, "parameterized_query", "").unwrap_err();
+        assert!(matches!(err_ts, CodegenError::UnsupportedLanguage(_, _)));
     }
 }
