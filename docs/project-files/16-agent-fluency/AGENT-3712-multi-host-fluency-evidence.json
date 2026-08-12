@@ -3,17 +3,17 @@
   "epic": "AGENT-3700",
   "phase": 47,
   "kind": "multi_host_fluency_soak",
-  "status": "implemented",
-  "measured_at": "2026-08-12T20:42:34Z",
-  "branch": "cursor/agent-3712-multi-host-soak-8557",
-  "git_sha_workspace": "7be9c8c7dbd62e431152589fdc15971687c7edff",
+  "status": "live_proven_post_redeploy",
+  "measured_at": "2026-08-12T21:23:51Z",
+  "branch": "cursor/agent-3712-live-evidence-8557",
+  "git_sha_workspace": "d2ce882efd52b7e30d369bf171f05fc69c077740",
   "predecessor": {
     "AGENT-3711": "live_proven_post_redeploy",
     "unlock_grant": "AGENT-3712-unlock-grant-evidence.json",
     "unlock_id": "human_unlock_3523_multi_host_soak",
     "grant_text_sha256": "58a3166dc6e6e6ef031f79b0104b1b4b8aadf562298b932303b16624e927a2e9"
   },
-  "claim": "Under granted human_unlock_3523_multi_host_soak, tip-local unlock_present + same-tenant two-host (host-a/host-b) prove mission_select \u2227 WorldCommit sync_bit_identical on shared_fs (or documented LWW). cross_tenant_leakage=0; peer-absent refuse; unlock-absent honesty green; Job A non-steal retained; maturity pin byte-identity unchanged; mcp_tools_new=0. live_multi_host_claimed=false \u2014 plane FS unlock/peers not invented; residual post-redeploy live plane two-host.",
+  "claim": "Under granted human_unlock_3523_multi_host_soak, tip-local ENV unlock_present + same-tenant two-host (host-a/host-b) prove mission_select \u2227 WorldCommit sync_bit_identical on shared_fs (or documented LWW). cross_tenant_leakage=0; peer-absent refuse; unlock-absent honesty green; Job A non-steal retained; maturity pin unchanged; mcp_tools_new=0. live_proven_post_redeploy after MCP redeploy (PR #285 on main tip d2ce882): fluency soak roam-hit on private-plane; unlock ABSENT on plane defaults (plane FS isolation); sticky e4_fs_stitch=absent_single_host_poc; live_multi_host_claimed=false \u2014 do not invent second host.",
   "mathematical_claim": {
     "statement": "unlock=1 \u2227 same_tenant \u2227 peer \u21d2 (WorldCommit bit-id \u2227 mission_select bit-id) \u2228 LWW_documented(stated transport); cross_tenant_leakage=0; maturity_fs_mutated=0; mcp_tools_new=0",
     "complexity": {
@@ -50,8 +50,10 @@
     },
     "plane_fs_isolation": "agent_workspace_artifact_not_assumed_visible_to_private_plane",
     "plane_live": {
-      "status": "absent_or_unknown_on_plane_checkout",
-      "reason": "plane_fs_isolation; do_not_claim_unlock_present_from_evidence_json_alone"
+      "status": "absent",
+      "reason": "unlock_artifact_absent_and_env_unset_on_plane_defaults",
+      "plane_fs_isolation": "agent_workspace_artifact_not_assumed_visible_to_private_plane",
+      "note": "Product grant remains; runtime unlock_present requires plane ENV or plane-side artifact under tip d2ce882"
     }
   },
   "two_host_proof": {
@@ -107,17 +109,31 @@
     "mission_mcp_tool": "absent"
   },
   "live_plane_envelope": {
-    "world_id": "agent-3712-live",
-    "plane_tip_git_sha_observed": "41a086ab0216a8628b56429aafd8877cc7b5cae6",
+    "world_id": "agent-3712-redeploy",
+    "session_id": "agent-3712-redeploy",
+    "measured_at": "2026-08-12T21:23:51Z",
+    "plane_tip_git_sha_observed": "d2ce882efd52b7e30d369bf171f05fc69c077740",
+    "origin_main_tip_git_sha": "d2ce882efd52b7e30d369bf171f05fc69c077740",
+    "tip_lag_present": false,
+    "tip_lag_kind": "none",
+    "daemon_continent_file_count": 55,
+    "fluency_roam_hit": true,
+    "fluency_path": "crates/symbotree-daemon/src/fluency_multi_host_soak.rs",
+    "query_run_fluency_two_host_soak": true,
+    "query_resolve_unlock": true,
     "sticky_e4_fs_stitch": "absent_single_host_poc",
     "sticky_cross_tenant_leakage": 0,
     "plasticity_enabled": false,
+    "plasticity_reason": "plasticity_disabled",
     "maturity_fs_mutated": false,
     "sync_transport": "none",
     "sync_bit_identical": false,
     "cal_gate_passed": true,
     "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
-    "note": "Plane still single-host sticky; tip lags workspace until merge/redeploy; do not invent second host"
+    "mcp_tools_new": 0,
+    "private_plane_tools_observed": 17,
+    "live_multi_host_claimed": false,
+    "note": "Code live on plane tip; unlock absent + single-host sticky retained; two-host live claim still requires plane ENV/artifact + two real peers"
   },
   "ci_pins": {
     "SYMBOTREE_SIGMA_WEIGHTS_LOAD": "0",
@@ -126,7 +142,7 @@
   },
   "handoff": {
     "next": "AGENT-3713",
-    "residual": "live private-plane unlock_present + two real plane hosts after plane ENV/artifact and redeploy \u2014 update evidence; do not invent hosts",
+    "residual": "live_multi_host_claimed still false: set SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK=granted (or plane-side artifact) on private-plane / tip-local CLI under tip d2ce882 AND supply two real same-tenant peers \u2014 do not invent hosts",
     "out_of_scope": [
       "AGENT-3713",
       "AGENT-3714",
@@ -143,5 +159,54 @@
     "cargo_test_workspace": true,
     "ruff": true,
     "pytest_not_integration": "605_passed"
+  },
+  "pr_merged": {
+    "number": 285,
+    "url": "https://github.com/RiboRabbit/symbotree/pull/285",
+    "merged_at": "2026-08-12T21:06:45Z",
+    "merge_commit": "d2ce882efd52b7e30d369bf171f05fc69c077740"
+  },
+  "live_mcp_post_redeploy": {
+    "status": "live_proven_post_redeploy",
+    "plane": "symbotree-private-plane",
+    "merge_pr": 285,
+    "plane_tip": "d2ce882efd52b7e30d369bf171f05fc69c077740",
+    "path": [
+      {
+        "step": 1,
+        "mode": "land",
+        "world_id": "agent-3712-redeploy",
+        "ok": true,
+        "continents": 12,
+        "tip_git_sha": "d2ce882efd52b7e30d369bf171f05fc69c077740",
+        "e4_fs_stitch": "absent_single_host_poc"
+      },
+      {
+        "step": 2,
+        "mode": "roam",
+        "focus": [
+          "crates/symbotree-daemon/src/fluency_multi_host_soak.rs"
+        ],
+        "ok": true,
+        "fluency_hit": true
+      },
+      {
+        "step": 3,
+        "mode": "query_ast_node",
+        "name": "run_fluency_two_host_soak",
+        "ok": true,
+        "match_count": 1
+      },
+      {
+        "step": 4,
+        "mode": "query_ast_node",
+        "name": "resolve_unlock",
+        "path": "crates/symbotree-daemon/src/multi_host_soak.rs",
+        "ok": true
+      }
+    ],
+    "unlock_on_plane_defaults": "absent",
+    "live_multi_host_claimed": false,
+    "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
   }
 }

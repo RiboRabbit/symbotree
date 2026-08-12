@@ -259,7 +259,7 @@ Preferred ship shapes: ADR freeze → mission realizes known \(J\) → actuation
 | **Metric** | two-host proof JSON; unlock-absent path still tested for honesty |
 | **Gate** | unlock present + two-host evidence — **do not fake** live plane hosts |
 | **QA** | peer absent refuse; redeploy lag controls |
-| **Status** | **implemented** (tip-local unlock_present; documented_non_fixture two-host; `live_multi_host_claimed=false` residual) |
+| **Status** | **live_proven_post_redeploy** (PR #285 tip `d2ce882`; plane unlock absent; `live_multi_host_claimed=false`) |
 
 ### AGENT-3713 — Task algebra suite \(\mathcal{F}\) + \(\mathrm{Cov}_{\mathcal{T}}\)
 

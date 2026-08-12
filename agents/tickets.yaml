@@ -6382,7 +6382,7 @@ phases:
         title: Multi-host fluency soak (absorbs fleet residual)
         epic: AGENT-3700
         priority: 199
-        status: implemented
+        status: live_proven_post_redeploy
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
@@ -6398,13 +6398,14 @@ phases:
             python/symbotree_orchestrator/tests/test_fluency_multi_host_soak.py,
           ]
         notes: >
-          Unlock human_unlock_3523_multi_host_soak GRANTED; tip-local unlock_present
-          via artifact/ENV. Thin glue over WORLD-3607 proves mission+WorldCommit
-          sync_bit_identical (or documented LWW) across two same-tenant hosts under
-          shared_fs; peer-absent/cross-tenant refuse; cross_tenant_leakage=0;
-          live_multi_host_claimed=false until plane ENV/artifact + real plane peers
-          (do not invent). Job A non-steal retained; maturity sha256 5e29a6ec…
-          untouched; mcp_tools_new=0. Residual: live plane two-host post-redeploy.
+          Unlock human_unlock_3523_multi_host_soak GRANTED; tip-local ENV unlock_present
+          proves mission+WorldCommit sync_bit_identical (or LWW) across two same-tenant
+          hosts under shared_fs; peer-absent/cross-tenant refuse; cross_tenant_leakage=0.
+          live_proven_post_redeploy after MCP redeploy (PR #285 tip d2ce882): fluency
+          roam-hit; plane unlock ABSENT on defaults; sticky e4_fs_stitch remains
+          absent_single_host_poc; live_multi_host_claimed=false (do not invent peers).
+          Job A non-steal retained; maturity sha256 5e29a6ec… untouched; mcp_tools_new=0.
+          Residual: plane ENV/artifact + two real peers for live multi_host claim.
         depends_on: [AGENT-3702, WORLD-3607]
 
       - id: AGENT-3713
