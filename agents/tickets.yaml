@@ -6211,16 +6211,23 @@ phases:
         title: Greenfield FileRoot / CrateRoot Inject
         epic: AGENT-3700
         priority: 192
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            docs/project-files/16-agent-fluency/AGENT-3705-greenfield-inject-evidence.json,
+            docs/project-files/16-agent-fluency/AGENT-3705-greenfield-inject-notes.md,
             crates/symbotree-decoder/,
             crates/symbotree-daemon/src/world_commit.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+            crates/symbotree-daemon/src/world.rs,
           ]
         notes: >
           Synthetic H_file/H_crate; New=Inject; evolve added>=1; never_reland holds;
-          lease-aware overwrite refuse (3605).
+          lease-aware overwrite refuse (3605). create→query→edit roundtrip=1.0 (N=1).
+          path_escape refuse=1.0. greenfield_inject Full; mutate_via_template stub residual.
+          mcp_tools_new=0. Maturity 5e29a6ec… untouched. Next: AGENT-3706.
         depends_on: [AGENT-3704]
 
       - id: AGENT-3706

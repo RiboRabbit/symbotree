@@ -910,6 +910,23 @@ pub fn gate_durable_mutator_write(
     }
 }
 
+/// WORLD-3605 lease refuse envelope (exported for AGENT-3705 overwrite refuse).
+pub fn lease_refuse_envelope(
+    world_id: &str,
+    agent_id: &str,
+    locus_path: &str,
+    decision: &AdmitDecision,
+    cross_tenant_leakage: u64,
+) -> Value {
+    refuse_envelope(
+        world_id,
+        agent_id,
+        locus_path,
+        decision,
+        cross_tenant_leakage,
+    )
+}
+
 fn refuse_envelope(
     world_id: &str,
     agent_id: &str,

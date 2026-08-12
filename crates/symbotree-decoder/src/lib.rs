@@ -32,6 +32,7 @@ pub mod admit;
 pub mod codegen;
 pub mod compile;
 pub mod fidelity;
+pub mod greenfield;
 pub mod intent;
 pub mod localize;
 pub mod rollback;
@@ -55,6 +56,13 @@ pub use fidelity::{
     assert_diff_local_to_spans, assert_outside_byte_identity, byte_to_point, evaluate_fidelity,
     interpolate_fragment, leading_indent_at, prepare_injection_fragment, unified_diff,
     FidelityError, FidelityReport, SourceSpan, SpanFidelity,
+};
+pub use greenfield::{
+    emit_empty_module, greenfield_inject_intent, h_crate, h_crate_hex, h_file, h_file_hex,
+    is_crate_root_hash, is_file_root_hash, is_greenfield_anchor_hash, is_greenfield_request,
+    materialize_greenfield, resolve_under_root, wants_crate_root, GreenfieldError,
+    GreenfieldReport, CRATE_ROOT_KIND, EMPTY_MODULE_KIND, FILE_ROOT_KIND, GREENFIELD_ANCHOR_NAME,
+    GREENFIELD_TICKET,
 };
 pub use intent::{
     parse_intent_batch, parse_intent_batch_str, parse_surgery_intent, validate_structural_intent,

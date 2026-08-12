@@ -136,6 +136,11 @@ pub struct WorldCommit {
     pub plastic: Option<PlasticMirror>,
     #[serde(default)]
     pub leases: Vec<LeaseRecord>,
+    /// AGENT-3705: paths created via FileRoot/CrateRoot Inject (New≡Inject(H_file)).
+    /// Evolve consumes these to stamp `delta_kinds.added` then clears them so
+    /// a null-delta re-evolve keeps `never_reland`.
+    #[serde(default)]
+    pub created_paths: Vec<String>,
     #[serde(default)]
     pub claim_bound: String,
     #[serde(default)]
@@ -579,6 +584,13 @@ pub fn persist_world_commit(
             .map(|h| h.stream_tokens)
             .sum::<usize>()
     };
+    // AGENT-3705: preserve pending greenfield created_paths across land/evolve/
+    // lease rewrites unless the caller supplies an explicit list via
+    // `record_created_path` / `consume_created_paths`.
+    let prior_created = load_world_commit(root, world_id)
+        .commit
+        .map(|c| c.created_paths)
+        .unwrap_or_default();
     let doc = WorldCommit {
         schema: WORLD_COMMIT_SCHEMA.to_string(),
         world_id: world_id.to_string(),
@@ -588,6 +600,7 @@ pub fn persist_world_commit(
         sticky,
         plastic,
         leases,
+        created_paths: prior_created,
         claim_bound: "working_set_coverage_under_B_not_omniscience".into(),
         written_at: iso8601_now(),
         working_set,
@@ -605,6 +618,86 @@ pub fn persist_world_commit(
         h_s: h_s.to_string(),
         reason: "written",
     })
+}
+
+/// Rewrite an already-validated [`WorldCommit`] document (preserves all fields).
+fn write_world_commit_doc(root: &Path, doc: &WorldCommit) -> Result<PersistResult, String> {
+    let path = commit_abs_path(root, &doc.world_id);
+    if path_is_maturity(&path) {
+        return Err("maturity_path_forbidden".into());
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("world_commit_mkdir_failed: {e}"))?;
+    }
+    let bytes = serde_json::to_vec_pretty(doc)
+        .map_err(|e| format!("world_commit_serialize_failed: {e}"))?;
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, &bytes).map_err(|e| format!("world_commit_write_failed: {e}"))?;
+    fs::rename(&tmp, &path).map_err(|e| format!("world_commit_rename_failed: {e}"))?;
+    Ok(PersistResult {
+        written: true,
+        path,
+        git_sha: doc.git_sha.clone(),
+        h_s: doc.h_s.clone(),
+        reason: "written",
+    })
+}
+
+/// AGENT-3705: append a greenfield-created path to WorldCommit (idempotent).
+///
+/// Requires an existing WorldCommit (land first). Complexity: \(O(|created|)\)
+/// append + single atomic rewrite.
+pub fn record_created_path(root: &Path, world_id: &str, created: &str) -> Result<(), String> {
+    let load = load_world_commit(root, world_id);
+    let mut commit = load
+        .commit
+        .ok_or_else(|| "world_commit_absent_for_created_path".to_string())?;
+    let key = created.trim();
+    if key.is_empty() {
+        return Err("created_path_empty".into());
+    }
+    if !commit.created_paths.iter().any(|p| p == key) {
+        commit.created_paths.push(key.to_string());
+    }
+    write_world_commit_doc(root, &commit)?;
+    Ok(())
+}
+
+/// AGENT-3705: return pending created paths intersecting `watch`, then clear
+/// those entries so a subsequent null-delta evolve keeps `never_reland`.
+pub fn consume_created_paths(
+    root: &Path,
+    world_id: &str,
+    watch: &[String],
+) -> Result<Vec<String>, String> {
+    let load = load_world_commit(root, world_id);
+    let Some(mut commit) = load.commit else {
+        return Ok(Vec::new());
+    };
+    if commit.created_paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut hit = Vec::new();
+    let mut remain = Vec::new();
+    for p in commit.created_paths.drain(..) {
+        let matched = watch.iter().any(|w| w == &p || paths_equivalent(w, &p));
+        if matched {
+            hit.push(p);
+        } else {
+            remain.push(p);
+        }
+    }
+    commit.created_paths = remain;
+    if !hit.is_empty() {
+        write_world_commit_doc(root, &commit)?;
+    }
+    Ok(hit)
+}
+
+fn paths_equivalent(a: &str, b: &str) -> bool {
+    let na = a.replace('\\', "/");
+    let nb = b.replace('\\', "/");
+    na == nb || na.ends_with(&nb) || nb.ends_with(&na)
 }
 
 /// Load WorldCommit and classify outcome vs tip. Never panics on corrupt JSON.

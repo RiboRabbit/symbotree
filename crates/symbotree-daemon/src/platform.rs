@@ -51,8 +51,11 @@ use symbotree_bootstrap::{
 use symbotree_cache::{AstCache, CachedNode, HashMode};
 use symbotree_core::{mask_source, Language, NodeHash, SurgeryIntent, SurgeryOp};
 use symbotree_decoder::{
-    decode_with_rollback, find_named_subtree, inject_usdt_nops_for_jit_source, is_jit_language,
-    is_stage4_deny, localize_intents, parse_intent_batch_str, DecodeRequest, NativeCompiler,
+    decode_with_rollback, find_named_subtree, greenfield_inject_intent,
+    inject_usdt_nops_for_jit_source, is_greenfield_request, is_jit_language, is_stage4_deny,
+    localize_intents, materialize_greenfield, parse_intent_batch_str, resolve_under_root,
+    wants_crate_root, DecodeRequest, GreenfieldError, NativeCompiler, CRATE_ROOT_KIND,
+    EMPTY_MODULE_KIND, FILE_ROOT_KIND, GREENFIELD_ANCHOR_NAME, GREENFIELD_TICKET,
 };
 use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
 use symbotree_instrument::{
@@ -1670,6 +1673,117 @@ fn parse_source_file(
     Ok((language, source, parsed))
 }
 
+/// AGENT-3705 greenfield apply options (Inject against synthetic FileRoot).
+struct GreenfieldApplyOpts<'a> {
+    path: &'a str,
+    dry_run: bool,
+    root: &'a Path,
+    target_name: &'a str,
+    intents: &'a [SurgeryIntent],
+    cache: Option<&'a str>,
+    world_id: Option<&'a str>,
+}
+
+/// Create a new empty module via \(\mathrm{Inject}(H_{\mathrm{file}})\).
+///
+/// dry_run: return source without durable write (`applied=0`).
+/// apply: write bytes, upsert cache, record WorldCommit.created_paths.
+fn execute_greenfield_inject(opts: GreenfieldApplyOpts<'_>) -> Result<Value, PlatformError> {
+    let crate_root =
+        wants_crate_root(opts.target_name, opts.intents) || opts.target_name == CRATE_ROOT_KIND;
+    let report = materialize_greenfield(opts.path, crate_root).map_err(|err| match err {
+        GreenfieldError::UnsupportedLanguage(lang) => PlatformError::msg(format!(
+            "no local codegen template for language `{lang}` / kind `{EMPTY_MODULE_KIND}`"
+        )),
+        other => PlatformError::msg(other.to_string()),
+    })?;
+
+    let language = Language::from_path(opts.path);
+    let masked = mask_source(&report.source);
+    let parsed = parse_masked_source(opts.path, masked, language)
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+
+    let mut cache = open_cache(opts.cache)?;
+    cache
+        .upsert_parse(&parsed)
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+
+    let intent = greenfield_inject_intent(crate_root);
+    let mut value = json!({
+        "ok": true,
+        "tool": "execute_ast_surgery",
+        "ticket": GREENFIELD_TICKET,
+        "path": opts.path,
+        "greenfield": true,
+        "anchor": report.anchor,
+        "target_hash": report.target_hash,
+        "replacement_kind": report.replacement_kind,
+        "anchor_name": report.anchor_name,
+        "llm_syntax_bypassed": true,
+        "claim_bound": report.claim_bound,
+        "modified_source": report.source,
+        "planned": 1,
+        "planned_injected": 1,
+        "planned_replaced": 0,
+        "planned_edited": 1,
+        "planned_excised": 0,
+        "injected": 1,
+        "replaced": 0,
+        "edited": 1,
+        "excised": 0,
+        "reparsed_ok": true,
+        "intents": [intent],
+        "mcp_tools_new": 0,
+    });
+
+    // Ensure parent dirs exist for local OS apply of a brand-new nested path.
+    if !opts.dry_run {
+        if let Some(parent) = Path::new(opts.path).parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+    }
+    stamp_surgery_persist_honesty(&mut value, opts.path, &report.source, opts.dry_run)?;
+
+    let persisted = value
+        .get("persisted")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if persisted {
+        if let Some(wid) = opts.world_id.map(str::trim).filter(|s| !s.is_empty()) {
+            match crate::world_commit::record_created_path(opts.root, wid, opts.path) {
+                Ok(()) => {
+                    if let Some(obj) = value.as_object_mut() {
+                        obj.insert("world_commit_created_path".into(), json!(true));
+                        obj.insert("created_path".into(), json!(opts.path));
+                    }
+                }
+                Err(err) => {
+                    if let Some(obj) = value.as_object_mut() {
+                        obj.insert("world_commit_created_path".into(), json!(false));
+                        obj.insert("world_commit_created_path_error".into(), json!(err));
+                    }
+                }
+            }
+        }
+    }
+
+    if let Some(obj) = value.as_object_mut() {
+        obj.insert(
+            "guidance".into(),
+            json!({
+                "next": format!(
+                    "query_ast_node(path, name={GREENFIELD_ANCHOR_NAME}) → pack_context edit → evolve"
+                ),
+                "never_reland": true,
+                "New": "Inject(H_file)",
+                "file_root_kind": FILE_ROOT_KIND,
+            }),
+        );
+    }
+    crate::fs_identity::attach_fs_identity(&mut value);
+    Ok(value)
+}
+
 /// MCP `execute_ast_surgery` — Local AST Surgery behind optional SMT admission.
 ///
 /// MCP default is `dry_run=true`: compute intents / fidelity / `modified_source`
@@ -1681,7 +1795,10 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
     let dry_run = if req.apply { false } else { req.dry_run };
 
     // WORLD-3605: durable apply under lease regime (when world_id+agent_id set).
-    if !dry_run {
+    // AGENT-3705: New (path absent) is not an overwrite — skip lease gate here;
+    // overwrite of an existing path is refused later with the same 3605 shape.
+    let path_exists_early = Path::new(&path).is_file();
+    if !dry_run && path_exists_early {
         if let (Some(world_id), Some(agent_id)) = (
             req.world_id
                 .as_deref()
@@ -1739,6 +1856,146 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
         }
     }
 
+    // Resolve optional intent batch early so greenfield detection can see
+    // Inject(H_file) before a missing-path parse refuse.
+    let provided_intents = match req.intent_json.as_deref() {
+        Some(spec) => Some(load_intent_payload(spec)?),
+        None => None,
+    };
+    let preview_intents = provided_intents.clone().unwrap_or_default();
+    let greenfield =
+        is_greenfield_request(&req.target_name, &req.replacement_kind, &preview_intents);
+
+    let root = PathBuf::from(
+        req.root
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("."),
+    );
+
+    // AGENT-3705: path escape refuse (traversal / leave-repo) before any write.
+    if greenfield {
+        if let Err(err) = resolve_under_root(&root, &path) {
+            let msg = err.to_string();
+            let mut extras = serde_json::Map::new();
+            extras.insert("path".into(), json!(path));
+            extras.insert("applied".into(), json!(0));
+            extras.insert("persisted".into(), json!(false));
+            extras.insert("dry_run".into(), json!(dry_run));
+            extras.insert("lease_violation_refuse".into(), json!(false));
+            return Ok(crate::structured_refuse::tool_refuse(
+                "execute_ast_surgery",
+                "path_escape",
+                GREENFIELD_TICKET,
+                msg,
+                json!({
+                    "action": "retry_with_path_under_root",
+                    "next_call": {
+                        "tool": "execute_ast_surgery",
+                        "path": "<path_under_repo_root>",
+                        "target_name": FILE_ROOT_KIND,
+                        "replacement_kind": EMPTY_MODULE_KIND,
+                        "dry_run": true,
+                        "note": "AGENT-3705: refuse path traversal / leave-repo; applied=0"
+                    }
+                }),
+                extras,
+            ));
+        }
+    }
+
+    let path_exists = Path::new(&path).is_file()
+        || crate::workspace_fs::PathResolver::from_env()
+            .stat(&path)
+            .map(|s| s.exists && !s.is_dir)
+            .unwrap_or(false);
+
+    // AGENT-3705: overwrite existing via FileRoot Inject without lease →
+    // WORLD-3605-shaped refuse (applied=0 / no silent write).
+    if greenfield && path_exists {
+        let world_id = req
+            .world_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let agent_id = req
+            .agent_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let lease_ok = if let (Some(wid), Some(aid)) = (world_id, agent_id) {
+            matches!(
+                crate::agent_leases::gate_durable_mutator_write(
+                    &root,
+                    wid,
+                    aid,
+                    &path,
+                    req.caller_tenant_world.as_deref(),
+                ),
+                Ok(None)
+            )
+        } else {
+            false
+        };
+        if !lease_ok {
+            let decision = crate::agent_leases::AdmitDecision::refuse(
+                crate::agent_leases::LeaseRefuseReason::NoCoveringWriteLease,
+            );
+            let mut out = if let (Some(wid), Some(aid)) = (world_id, agent_id) {
+                match crate::agent_leases::gate_durable_mutator_write(
+                    &root,
+                    wid,
+                    aid,
+                    &path,
+                    req.caller_tenant_world.as_deref(),
+                ) {
+                    Ok(Some(refuse)) => refuse,
+                    _ => crate::agent_leases::lease_refuse_envelope(wid, aid, &path, &decision, 0),
+                }
+            } else {
+                crate::agent_leases::lease_refuse_envelope("", "", &path, &decision, 0)
+            };
+            if let Some(obj) = out.as_object_mut() {
+                obj.insert("tool".into(), json!("execute_ast_surgery"));
+                obj.insert("path".into(), json!(path));
+                obj.insert("dry_run".into(), json!(dry_run));
+                obj.insert("persisted".into(), json!(false));
+                obj.insert("applied".into(), json!(0));
+                obj.insert("write_pending".into(), json!(false));
+                obj.insert("greenfield_ticket".into(), json!(GREENFIELD_TICKET));
+                obj.insert(
+                    "reason".into(),
+                    json!("overwrite existing without lease (AGENT-3705 / WORLD-3605)"),
+                );
+            }
+            crate::fs_identity::attach_fs_identity(&mut out);
+            return Ok(out);
+        }
+        // Lease admitted: allow overwrite via FileRoot empty-module Inject.
+        return execute_greenfield_inject(GreenfieldApplyOpts {
+            path: &path,
+            dry_run,
+            root: &root,
+            target_name: &req.target_name,
+            intents: &preview_intents,
+            cache: req.cache.as_deref(),
+            world_id: req.world_id.as_deref(),
+        });
+    }
+
+    if greenfield && !path_exists {
+        return execute_greenfield_inject(GreenfieldApplyOpts {
+            path: &path,
+            dry_run,
+            root: &root,
+            target_name: &req.target_name,
+            intents: &preview_intents,
+            cache: req.cache.as_deref(),
+            world_id: req.world_id.as_deref(),
+        });
+    }
+
     let (language, source, parsed) = match parse_source_file(&path) {
         Ok(v) => v,
         Err(err) => {
@@ -1747,6 +2004,17 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                 || msg.contains("No such file")
                 || msg.contains("session read")
             {
+                if greenfield {
+                    return execute_greenfield_inject(GreenfieldApplyOpts {
+                        path: &path,
+                        dry_run,
+                        root: &root,
+                        target_name: &req.target_name,
+                        intents: &preview_intents,
+                        cache: req.cache.as_deref(),
+                        world_id: req.world_id.as_deref(),
+                    });
+                }
                 return Ok(json!({
                     "ok": false,
                     "tool": "execute_ast_surgery",
@@ -1768,11 +2036,6 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
     cache
         .upsert_parse(&parsed)
         .map_err(|err| PlatformError::msg(err.to_string()))?;
-
-    let provided_intents = match req.intent_json.as_deref() {
-        Some(spec) => Some(load_intent_payload(spec)?),
-        None => None,
-    };
 
     let mut intents = if let Some(batch) = provided_intents.as_ref() {
         batch.clone()
