@@ -1,0 +1,72 @@
+{
+  "ticket": "AGENT-3702",
+  "epic": "AGENT-3700",
+  "status": "implemented",
+  "measured_at": "2026-08-12",
+  "claim": "SelectPlaybook O(|P|) + MissionStep SM emits next_calls realizing COGARCH-3525 J_opt rows; known (path,name) never lands first; mcp_tools_new=0",
+  "j_model": { "alpha": 1, "beta": 50, "gamma": 200 },
+  "assumptions": [
+    "Phase-0 catalog = 5 full COGARCH-3525 playbooks + 4 stub_not_yet atoms; |P|<=32",
+    "Known (path,name) from fields or path::name short-circuits to query_ast_node→pack_context edit",
+    "force_playbook overrides; land-emitting force on known symbol → land_on_known_symbol hard fail",
+    "MCP mission tool remains unregistered; unlock only documents refuse path",
+    "Mission J on known-symbol equals bare query→edit J_opt=220"
+  ],
+  "public_surface": {
+    "rust_library": "crates/symbotree-daemon/src/mission_compiler.rs",
+    "bin": "symbotree-mission-compiler",
+    "python": "python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py",
+    "prompt_pack": "docs/project-files/16-agent-fluency/AGENT-3702-agent-prompt-pack.md",
+    "mcp_mission_registered": false
+  },
+  "acceptance": {
+    "known_symbol_land_skip_rate": 1.0,
+    "first_call_optimal_rate_min": 0.95,
+    "follow_rate_min": 0.90,
+    "blank_goal_refuse_code": "goal_blank",
+    "force_playbook": true,
+    "land_on_known_hard_fail": true,
+    "land_on_known_delta_j_floor": 1154.0,
+    "mcp_tools_new": 0,
+    "maturity_sha256_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "load": 0,
+    "silent_plastic_promote": false
+  },
+  "golden": {
+    "goal": "edit allowlist.rs::from_names",
+    "playbook_id": "locate_edit_known_symbol",
+    "next_calls": [
+      "query_ast_node(path,name)",
+      "pack_context(mode=edit,hash,node_id)"
+    ],
+    "must_not_include": ["pack_context mode=land"],
+    "j_estimate": 220.0
+  },
+  "stress_test": {
+    "when_mission_worse": "Prepending land/roam/comprehend on known (path,name)",
+    "delta_j_class": ">= +1154 vs J_opt=220",
+    "proof": "compile_mission golden j_estimate == optimal_cost(LocateEditKnownSymbol).j() == 220; land_emitted=false"
+  },
+  "mcp_refuse": {
+    "unlock_absent_code": "mission_mcp_locked",
+    "unlock_present_unregistered_code": "mission_mcp_not_registered",
+    "unlock_id": "human_unlock_3702_mcp_mission"
+  },
+  "playbook_count": 9,
+  "max_playbooks": 32,
+  "select_complexity": "O(|P|), |P|<=32",
+  "non_goals": [
+    "mcp_mission_default",
+    "edge_widen",
+    "AGENT-3703_plus",
+    "kind_catalog",
+    "FileRoot",
+    "ast_splice",
+    "L5",
+    "multi_host_fake",
+    "hot_path_SGD",
+    "silent_maturity"
+  ],
+  "next": "AGENT-3703"
+}

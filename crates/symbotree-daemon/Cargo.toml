@@ -54,6 +54,11 @@ path = "src/bin/multi_host_soak.rs"
 name = "symbotree-fleet-kpi-gate"
 path = "src/bin/fleet_kpi_gate.rs"
 
+# AGENT-3702 mission compiler (library/CI/skill; MCP mission unlock-gated, not default).
+[[bin]]
+name = "symbotree-mission-compiler"
+path = "src/bin/mission_compiler.rs"
+
 [dependencies]
 anyhow = { workspace = true }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "macros"] }

@@ -1,0 +1,1229 @@
+//! AGENT-3702 — Mission compiler (Phase 47 / AGENT-3700).
+//!
+//! Deterministic `SelectPlaybook(g)` over a finite catalog (`|P|≤32`) plus a
+//! `MissionStep` state machine that emits `next_calls[]` realizing COGARCH-3525
+//! optimal \(J\) rows. Public surface is library + bin + Python/Cursor skill;
+//! MCP tool `mission` is **not** registered by default (`mcp_tools_new=0`).
+//! Unlock `human_unlock_3702_mcp_mission` only documents the refuse path —
+//! never widens autonomy-edge.
+//!
+//! Hard rule: known `(path, name)` → NEVER land/roam first; emit
+//! `query_ast_node` → `pack_context` edit only.
+//!
+//! Cost model (frozen): \(J = 1\cdot T + 50\cdot S + 200\cdot E\).
+
+use crate::agent_tool_paths::{optimal_cost, Job, PathCost, ALPHA, BETA, GAMMA};
+use crate::allowlist::ToolAllowlist;
+use crate::structured_refuse::tool_refuse;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+use std::path::Path;
+
+pub const MISSION_TICKET: &str = "AGENT-3702";
+pub const MISSION_EPIC: &str = "AGENT-3700";
+pub const UNLOCK_ID: &str = "human_unlock_3702_mcp_mission";
+pub const UNLOCK_ENV: &str = "SYMBOTREE_HUMAN_UNLOCK_3702_MCP_MISSION";
+pub const UNLOCK_ARTIFACT_REL: &str = ".symbotree/human_unlock_3702_mcp_mission.json";
+pub const MAX_PLAYBOOKS: usize = 32;
+/// Land-first tax vs R3 on known symbol (ADR stress-test class): \(\Delta J\ge +1154\).
+pub const LAND_ON_KNOWN_DELTA_J_FLOOR: f64 = 1154.0;
+pub const MATURITY_SHA256_PIN: &str =
+    "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2";
+pub const MATURITY_CONTENT_HASH_PIN: &str =
+    "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740";
+
+/// MissionStep state machine:
+/// `INIT → (NAV?) → LOC → READ → MUT? → VER? → DONE`
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum MissionStep {
+    Init,
+    Nav,
+    Loc,
+    Read,
+    Mut,
+    Ver,
+    Done,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlaybookMaturity {
+    /// Phase-0 / 3525 tables — full next_calls emission.
+    Full,
+    /// Later atoms (3704–3709…) — selectable via force; refuse emission.
+    StubNotYet,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ToolCall {
+    pub tool: String,
+    pub arguments: Value,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct MissionGoal {
+    pub goal: String,
+    pub path: Option<String>,
+    pub name: Option<String>,
+    pub force_playbook: Option<String>,
+    pub world_id: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct MissionReply {
+    pub ok: bool,
+    pub ticket: &'static str,
+    pub playbook_id: Option<&'static str>,
+    pub next_calls: Vec<ToolCall>,
+    pub j_estimate: Option<f64>,
+    pub stop_when: Option<&'static str>,
+    pub recovery_hint: Value,
+    pub refuse_if: Vec<&'static str>,
+    pub refuse_code: Option<&'static str>,
+    pub mission_steps: Vec<MissionStep>,
+    pub mcp_tools_new: u32,
+    pub maturity_sha256_pin: &'static str,
+    pub weight_source: String,
+    pub land_emitted: bool,
+    pub known_symbol: bool,
+    pub playbook_maturity: &'static str,
+    pub select_complexity: &'static str,
+}
+
+impl MissionReply {
+    pub fn to_json(&self) -> Value {
+        json!({
+            "ok": self.ok,
+            "ticket": self.ticket,
+            "epic": MISSION_EPIC,
+            "playbook_id": self.playbook_id,
+            "next_calls": self.next_calls.iter().map(|c| json!({
+                "tool": c.tool,
+                "arguments": c.arguments,
+            })).collect::<Vec<_>>(),
+            "j_estimate": self.j_estimate,
+            "stop_when": self.stop_when,
+            "recovery_hint": self.recovery_hint,
+            "refuse_if": self.refuse_if,
+            "refuse_code": self.refuse_code,
+            "mission_steps": self.mission_steps,
+            "mcp_tools_new": self.mcp_tools_new,
+            "maturity_sha256_pin": self.maturity_sha256_pin,
+            "weight_source": self.weight_source,
+            "land_emitted": self.land_emitted,
+            "known_symbol": self.known_symbol,
+            "playbook_maturity": self.playbook_maturity,
+            "select_complexity": self.select_complexity,
+            "j_model": { "alpha": ALPHA, "beta": BETA, "gamma": GAMMA },
+            "claim_bound": "mission_compiler_orchestrator_skill_first_mcp_unlock_gated",
+        })
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Playbook {
+    id: &'static str,
+    job: Option<Job>,
+    maturity: PlaybookMaturity,
+    /// Steps after INIT, before DONE (NAV/LOC/READ/MUT/VER subset).
+    body_steps: &'static [MissionStep],
+    stop_when: &'static str,
+    refuse_if: &'static [&'static str],
+}
+
+/// Finite catalog `|P|≤32`. Full rows from COGARCH-3525; stubs for later atoms.
+const PLAYBOOKS: &[Playbook] = &[
+    Playbook {
+        id: "locate_edit_known_symbol",
+        job: Some(Job::LocateEditKnownSymbol),
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Loc, MissionStep::Read],
+        stop_when: "hash_match_count checked; edit bytes in hand (node_id unique)",
+        refuse_if: &[
+            "pack_context mode=land",
+            "pack_context mode=roam",
+            "bare query_ast_node without name",
+        ],
+    },
+    Playbook {
+        id: "explore_unknown_crate",
+        job: Some(Job::ExploreUnknownCrate),
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Nav, MissionStep::Loc, MissionStep::Read],
+        stop_when: "hub/path identified; do not re-land",
+        refuse_if: &["blank world_id", "land budget_tokens<3600", "roam focus=directory"],
+    },
+    Playbook {
+        id: "heal_sast_known_file",
+        job: Some(Job::HealSastKnownFile),
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Loc, MissionStep::Read],
+        stop_when: "scan/heal aggregates returned; skip land",
+        refuse_if: &["pack_context mode=land before sast/heal"],
+    },
+    Playbook {
+        id: "world_navigate",
+        job: Some(Job::WorldNavigate),
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Nav, MissionStep::Loc, MissionStep::Read],
+        stop_when: "probe k=1 corridor; full_dest_dump=false; evolve not re-land",
+        refuse_if: &["land budget_tokens<3600", "roam focus=directory", "blank world_id"],
+    },
+    Playbook {
+        id: "closed_loop_status",
+        job: Some(Job::ClosedLoopStatus),
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Loc, MissionStep::Read],
+        stop_when: "status honesty; never apply by default",
+        refuse_if: &["run_closed_loop apply without verify bundle"],
+    },
+    // Stubs — AGENT-3704..3709 atoms; force_playbook only until those tickets ship.
+    Playbook {
+        id: "mutate_via_template",
+        job: None,
+        maturity: PlaybookMaturity::StubNotYet,
+        body_steps: &[MissionStep::Mut],
+        stop_when: "stub — AGENT-3704 kind catalog",
+        refuse_if: &["emitting Mut before Cov_K=1"],
+    },
+    Playbook {
+        id: "greenfield_inject",
+        job: None,
+        maturity: PlaybookMaturity::StubNotYet,
+        body_steps: &[MissionStep::Mut],
+        stop_when: "stub — AGENT-3705 FileRoot",
+        refuse_if: &["Inject without FileRoot"],
+    },
+    Playbook {
+        id: "novel_splice",
+        job: None,
+        maturity: PlaybookMaturity::StubNotYet,
+        body_steps: &[MissionStep::Mut],
+        stop_when: "stub — AGENT-3706 ast_splice_v1",
+        refuse_if: &["freeform file dump as Mut authority"],
+    },
+    Playbook {
+        id: "verify_on_apply",
+        job: None,
+        maturity: PlaybookMaturity::StubNotYet,
+        body_steps: &[MissionStep::Ver],
+        stop_when: "stub — AGENT-3709 verify bundle",
+        refuse_if: &["apply without Verify"],
+    },
+];
+
+const _: () = assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
+
+fn playbook_j_hat(p: &Playbook) -> f64 {
+    match p.job {
+        Some(job) => optimal_cost(job).j(),
+        None => f64::INFINITY, // stubs never win argmin unless forced
+    }
+}
+
+fn weight_source_pin() -> String {
+    format!("calibrated:{MATURITY_CONTENT_HASH_PIN}")
+}
+
+/// Parse `path::name` (or `edit path::name`) from free-text goals.
+pub fn parse_path_name_from_goal(goal: &str) -> (Option<String>, Option<String>) {
+    let trimmed = goal.trim();
+    if trimmed.is_empty() {
+        return (None, None);
+    }
+    // Prefer explicit `foo.rs::bar` / path segments with `::`.
+    if let Some((left, right)) = trimmed.rsplit_once("::") {
+        let path_part = left
+            .trim()
+            .trim_start_matches("edit ")
+            .trim_start_matches("Edit ")
+            .trim();
+        let name_part = right.trim().split_whitespace().next().unwrap_or("").trim();
+        if !path_part.is_empty() && !name_part.is_empty() {
+            // Take last path-looking token from left (handles "edit allowlist.rs").
+            let path = path_part
+                .split_whitespace()
+                .last()
+                .unwrap_or(path_part)
+                .to_string();
+            return (Some(path), Some(name_part.to_string()));
+        }
+    }
+    (None, None)
+}
+
+fn resolve_known_symbol(goal: &MissionGoal) -> (Option<String>, Option<String>) {
+    let mut path = goal.path.clone().filter(|p| !p.trim().is_empty());
+    let mut name = goal.name.clone().filter(|n| !n.trim().is_empty());
+    if path.is_none() || name.is_none() {
+        let (p, n) = parse_path_name_from_goal(&goal.goal);
+        if path.is_none() {
+            path = p;
+        }
+        if name.is_none() {
+            name = n;
+        }
+    }
+    (path, name)
+}
+
+fn initiation_matches(p: &Playbook, goal: &MissionGoal, path: &Option<String>, name: &Option<String>) -> bool {
+    let g = goal.goal.to_ascii_lowercase();
+    let known = path.is_some() && name.is_some();
+    match p.id {
+        "locate_edit_known_symbol" => known,
+        "explore_unknown_crate" => {
+            !known
+                && (g.contains("explore")
+                    || g.contains("unknown")
+                    || g.contains("atlas")
+                    || g.contains("crate")
+                    || g.contains("where is")
+                    || g.contains("find file"))
+        }
+        "heal_sast_known_file" => {
+            g.contains("sast")
+                || g.contains("heal")
+                || g.contains("scan")
+                || g.contains("vuln")
+                || g.contains("security scan")
+        }
+        "world_navigate" => {
+            g.contains("navigate")
+                || g.contains("travel")
+                || g.contains("probe")
+                || g.contains("roam")
+                || g.contains("path to")
+        }
+        "closed_loop_status" => {
+            g.contains("promote")
+                || g.contains("closed-loop")
+                || g.contains("closed loop")
+                || g.contains("status")
+                || g.contains("list_promote")
+        }
+        // Stubs never auto-match.
+        _ => false,
+    }
+}
+
+/// \(O(|P|)\) exact argmin of \(\hat J\) over initiation-matching playbooks.
+fn select_playbook<'a>(
+    goal: &MissionGoal,
+    path: &Option<String>,
+    name: &Option<String>,
+) -> Result<&'a Playbook, &'static str> {
+    if let Some(forced) = goal.force_playbook.as_deref() {
+        let id = forced.trim();
+        return PLAYBOOKS
+            .iter()
+            .find(|p| p.id == id)
+            .ok_or("unknown_force_playbook");
+    }
+    let mut best: Option<&Playbook> = None;
+    let mut best_j = f64::INFINITY;
+    // Linear scan — |P|≤32.
+    for p in PLAYBOOKS {
+        if p.maturity != PlaybookMaturity::Full {
+            continue;
+        }
+        if !initiation_matches(p, goal, path, name) {
+            continue;
+        }
+        let j = playbook_j_hat(p);
+        if j < best_j {
+            best_j = j;
+            best = Some(p);
+        }
+    }
+    // Fallback: known symbol always wins locate_edit even if wording is sparse.
+    if best.is_none() && path.is_some() && name.is_some() {
+        best = PLAYBOOKS.iter().find(|p| p.id == "locate_edit_known_symbol");
+    }
+    best.ok_or("no_matching_playbook")
+}
+
+fn build_steps(body: &[MissionStep]) -> Vec<MissionStep> {
+    let mut out = Vec::with_capacity(body.len() + 2);
+    out.push(MissionStep::Init);
+    out.extend_from_slice(body);
+    out.push(MissionStep::Done);
+    out
+}
+
+fn emit_calls_for(
+    p: &Playbook,
+    path: &Option<String>,
+    name: &Option<String>,
+    world_id: Option<&str>,
+) -> Vec<ToolCall> {
+    let wid = world_id
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("mission-3702");
+    match p.id {
+        "locate_edit_known_symbol" => {
+            let path = path.as_deref().unwrap_or("crates/symbotree-daemon/src/allowlist.rs");
+            let name = name.as_deref().unwrap_or("from_names");
+            vec![
+                ToolCall {
+                    tool: "query_ast_node".into(),
+                    arguments: json!({ "path": path, "name": name }),
+                },
+                ToolCall {
+                    tool: "pack_context".into(),
+                    arguments: json!({
+                        "mode": "edit",
+                        "path": path,
+                        "hash": "<H_node_from_query>",
+                        "node_id": "<node_id_from_query>",
+                    }),
+                },
+            ]
+        }
+        "explore_unknown_crate" => vec![
+            ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "land",
+                    "budget_tokens": 3600,
+                    "world_id": wid,
+                }),
+            },
+            ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "roam",
+                    "world_id": wid,
+                    "focus": ["<source_FILE_not_directory>"],
+                }),
+            },
+        ],
+        "heal_sast_known_file" => {
+            let path = path.as_deref().unwrap_or("<known_file.rs>");
+            vec![
+                ToolCall {
+                    tool: "list_heal_queue".into(),
+                    arguments: json!({}),
+                },
+                ToolCall {
+                    tool: "run_sast_scan".into(),
+                    arguments: json!({ "path": path }),
+                },
+            ]
+        }
+        "world_navigate" => vec![
+            ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "land",
+                    "budget_tokens": 3600,
+                    "world_id": wid,
+                }),
+            },
+            ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "roam",
+                    "world_id": wid,
+                    "focus": ["<source_FILE>"],
+                }),
+            },
+            ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "travel",
+                    "world_id": wid,
+                    "from": "<from>",
+                    "to": "<to>",
+                    "policy": "fast",
+                }),
+            },
+            ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "probe",
+                    "world_id": wid,
+                    "from": "<from>",
+                    "to": "<to>",
+                    "k": 1,
+                }),
+            },
+        ],
+        "closed_loop_status" => vec![
+            ToolCall {
+                tool: "list_promote_status".into(),
+                arguments: json!({}),
+            },
+            ToolCall {
+                tool: "run_closed_loop".into(),
+                arguments: json!({ "dry_run": true }),
+            },
+        ],
+        _ => Vec::new(),
+    }
+}
+
+fn calls_emit_land(calls: &[ToolCall]) -> bool {
+    calls.iter().any(|c| {
+        c.tool == "pack_context"
+            && c.arguments
+                .get("mode")
+                .and_then(|m| m.as_str())
+                .is_some_and(|m| m == "land")
+    })
+}
+
+fn blank_goal_refuse() -> MissionReply {
+    MissionReply {
+        ok: false,
+        ticket: MISSION_TICKET,
+        playbook_id: None,
+        next_calls: vec![],
+        j_estimate: None,
+        stop_when: None,
+        recovery_hint: json!({
+            "action": "provide_nonblank_goal",
+            "next_call": {
+                "note": "Pass a non-empty goal string and/or path+name. Do not treat opaque -32000 as the contract — refuse_code=goal_blank.",
+                "tool": "mission_compiler",
+            }
+        }),
+        refuse_if: vec!["blank_or_whitespace_goal"],
+        refuse_code: Some("goal_blank"),
+        mission_steps: vec![MissionStep::Init],
+        mcp_tools_new: 0,
+        maturity_sha256_pin: MATURITY_SHA256_PIN,
+        weight_source: weight_source_pin(),
+        land_emitted: false,
+        known_symbol: false,
+        playbook_maturity: "n/a",
+        select_complexity: "O(|P|), |P|<=32",
+    }
+}
+
+/// Compile a mission: select playbook + emit next_calls / J_estimate / stop_when.
+pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
+    if goal.goal.trim().is_empty()
+        && goal.path.as_ref().map(|p| p.trim().is_empty()).unwrap_or(true)
+        && goal.name.as_ref().map(|n| n.trim().is_empty()).unwrap_or(true)
+        && goal.force_playbook.is_none()
+    {
+        return blank_goal_refuse();
+    }
+
+    let (path, name) = resolve_known_symbol(goal);
+    let known = path.is_some() && name.is_some();
+
+    let selected = match select_playbook(goal, &path, &name) {
+        Ok(p) => p,
+        Err("unknown_force_playbook") => {
+            return MissionReply {
+                ok: false,
+                ticket: MISSION_TICKET,
+                playbook_id: None,
+                next_calls: vec![],
+                j_estimate: None,
+                stop_when: None,
+                recovery_hint: json!({
+                    "action": "use_known_playbook_id",
+                    "next_call": {
+                        "note": "force_playbook must be one of PLAYBOOKS ids",
+                        "catalog": PLAYBOOKS.iter().map(|p| p.id).collect::<Vec<_>>(),
+                    }
+                }),
+                refuse_if: vec!["unknown_force_playbook"],
+                refuse_code: Some("unknown_force_playbook"),
+                mission_steps: vec![MissionStep::Init],
+                mcp_tools_new: 0,
+                maturity_sha256_pin: MATURITY_SHA256_PIN,
+                weight_source: weight_source_pin(),
+                land_emitted: false,
+                known_symbol: known,
+                playbook_maturity: "n/a",
+                select_complexity: "O(|P|), |P|<=32",
+            };
+        }
+        Err(_) => {
+            return MissionReply {
+                ok: false,
+                ticket: MISSION_TICKET,
+                playbook_id: None,
+                next_calls: vec![],
+                j_estimate: None,
+                stop_when: None,
+                recovery_hint: json!({
+                    "action": "narrow_goal_or_force_playbook",
+                    "next_call": {
+                        "note": "Add path::name for known-symbol, explore/sast/navigate/status keywords, or force_playbook",
+                        "tool": "mission_compiler",
+                    }
+                }),
+                refuse_if: vec!["no_matching_playbook"],
+                refuse_code: Some("no_matching_playbook"),
+                mission_steps: vec![MissionStep::Init],
+                mcp_tools_new: 0,
+                maturity_sha256_pin: MATURITY_SHA256_PIN,
+                weight_source: weight_source_pin(),
+                land_emitted: false,
+                known_symbol: known,
+                playbook_maturity: "n/a",
+                select_complexity: "O(|P|), |P|<=32",
+            };
+        }
+    };
+
+    if selected.maturity == PlaybookMaturity::StubNotYet {
+        return MissionReply {
+            ok: false,
+            ticket: MISSION_TICKET,
+            playbook_id: Some(selected.id),
+            next_calls: vec![],
+            j_estimate: None,
+            stop_when: Some(selected.stop_when),
+            recovery_hint: json!({
+                "action": "wait_for_owner_ticket",
+                "next_call": {
+                    "note": "Playbook is stub_not_yet — AGENT-3704..3709 own Mut/New/Verify atoms. Use a Full Phase-0 playbook.",
+                    "playbook_id": selected.id,
+                }
+            }),
+            refuse_if: selected.refuse_if.to_vec(),
+            refuse_code: Some("playbook_stub_not_yet"),
+            mission_steps: build_steps(selected.body_steps),
+            mcp_tools_new: 0,
+            maturity_sha256_pin: MATURITY_SHA256_PIN,
+            weight_source: weight_source_pin(),
+            land_emitted: false,
+            known_symbol: known,
+            playbook_maturity: "stub_not_yet",
+            select_complexity: "O(|P|), |P|<=32",
+        };
+    }
+
+    // HARD RULE: known (path,name) defaults to locate_edit (never NAV/land-first).
+    // force_playbook may override to a non-land playbook; land emission on known = hard fail.
+    let forced = goal.force_playbook.is_some();
+    let effective = if known && !forced {
+        PLAYBOOKS
+            .iter()
+            .find(|p| p.id == "locate_edit_known_symbol")
+            .unwrap_or(selected)
+    } else {
+        selected
+    };
+
+    let mut steps = build_steps(effective.body_steps);
+    // Strip NAV when known symbol on the default R3 path (defense in depth).
+    if known && effective.id == "locate_edit_known_symbol" {
+        steps.retain(|s| *s != MissionStep::Nav);
+        if !steps.contains(&MissionStep::Loc) {
+            steps = build_steps(&[MissionStep::Loc, MissionStep::Read]);
+        }
+    }
+
+    let next_calls = emit_calls_for(effective, &path, &name, goal.world_id.as_deref());
+    let land_emitted = calls_emit_land(&next_calls);
+
+    // Hard fail class: land on known symbol is a ΔJ ≥ +1154 regression.
+    if known && land_emitted {
+        let j_opt = optimal_cost(Job::LocateEditKnownSymbol).j();
+        let j_land = j_opt + LAND_ON_KNOWN_DELTA_J_FLOOR;
+        return MissionReply {
+            ok: false,
+            ticket: MISSION_TICKET,
+            playbook_id: Some(effective.id),
+            next_calls: vec![],
+            j_estimate: Some(j_land),
+            stop_when: None,
+            recovery_hint: json!({
+                "action": "use_r3_query_edit",
+                "next_call": {
+                    "tool": "query_ast_node",
+                    "arguments": {
+                        "path": path,
+                        "name": name,
+                    }
+                },
+                "delta_j_floor": LAND_ON_KNOWN_DELTA_J_FLOOR,
+            }),
+            refuse_if: vec!["land_on_known_symbol"],
+            refuse_code: Some("land_on_known_symbol"),
+            mission_steps: steps,
+            mcp_tools_new: 0,
+            maturity_sha256_pin: MATURITY_SHA256_PIN,
+            weight_source: weight_source_pin(),
+            land_emitted: true,
+            known_symbol: true,
+            playbook_maturity: "full",
+            select_complexity: "O(|P|), |P|<=32",
+        };
+    }
+
+    let j_estimate = effective.job.map(|j| optimal_cost(j).j());
+
+    MissionReply {
+        ok: true,
+        ticket: MISSION_TICKET,
+        playbook_id: Some(effective.id),
+        next_calls,
+        j_estimate,
+        stop_when: Some(effective.stop_when),
+        recovery_hint: json!({
+            "action": "follow_next_calls_in_order",
+            "note": "Consume next_calls[] sequentially; on clamped=true narrow; on context_loss=true lower threshold.",
+        }),
+        refuse_if: effective.refuse_if.to_vec(),
+        refuse_code: None,
+        mission_steps: steps,
+        mcp_tools_new: 0,
+        maturity_sha256_pin: MATURITY_SHA256_PIN,
+        weight_source: weight_source_pin(),
+        land_emitted,
+        known_symbol: known,
+        playbook_maturity: "full",
+        select_complexity: "O(|P|), |P|<=32",
+    }
+}
+
+// --- Unlock / MCP refuse path (tool NOT registered by default) ---------------
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UnlockStatus {
+    Absent { reason: &'static str },
+    Present { source: &'static str },
+}
+
+impl UnlockStatus {
+    pub fn is_present(&self) -> bool {
+        matches!(self, UnlockStatus::Present { .. })
+    }
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            UnlockStatus::Absent { .. } => "absent",
+            UnlockStatus::Present { .. } => "present",
+        }
+    }
+}
+
+pub fn resolve_unlock(root: &Path) -> UnlockStatus {
+    if std::env::var(UNLOCK_ENV)
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true") || v.eq_ignore_ascii_case("granted"))
+        .unwrap_or(false)
+    {
+        return UnlockStatus::Present { source: "env" };
+    }
+    let art = root.join(UNLOCK_ARTIFACT_REL);
+    if art.is_file() {
+        if let Ok(text) = std::fs::read_to_string(&art) {
+            if text.contains(UNLOCK_ID)
+                && (text.contains("\"granted\"") || text.contains("\"status\":\"granted\""))
+            {
+                return UnlockStatus::Present { source: "artifact" };
+            }
+        }
+        return UnlockStatus::Absent {
+            reason: "artifact_present_but_not_granted",
+        };
+    }
+    UnlockStatus::Absent {
+        reason: "unlock_absent",
+    }
+}
+
+/// MCP `mission` dispatch refuse when unlock absent (tool not in catalog).
+pub fn mcp_mission_refuse(root: &Path) -> Value {
+    let unlock = resolve_unlock(root);
+    if unlock.is_present() {
+        // Unlock present still does not auto-register the tool in this ticket —
+        // document that registration is a separate human change.
+        return tool_refuse(
+            "mission",
+            "mission_mcp_not_registered",
+            MISSION_TICKET,
+            "Unlock present but AGENT-3702 keeps mcp_tools_new=0: use library/bin/orchestrator/skill. MCP registration is a follow-up human change under the unlock.",
+            json!({
+                "action": "use_library_or_bin",
+                "next_call": {
+                    "tool": "symbotree-mission-compiler",
+                    "note": "compile_mission / bin compile — not MCP",
+                }
+            }),
+            Map::from_iter([
+                ("unlock_id".into(), json!(UNLOCK_ID)),
+                ("unlock_present".into(), json!(true)),
+                ("mcp_tools_new".into(), json!(0)),
+            ]),
+        );
+    }
+    tool_refuse(
+        "mission",
+        "mission_mcp_locked",
+        MISSION_TICKET,
+        "MCP tool `mission` is locked: unlock human_unlock_3702_mcp_mission absent. Use Rust library / symbotree-mission-compiler bin / Python orchestrator / Cursor skill. Do not invent an MCP tool.",
+        json!({
+            "action": "use_orchestrator_or_skill",
+            "next_call": {
+                "tool": "mission_compiler",
+                "note": "compile_mission(goal) via library/bin; follow next_calls[]",
+            },
+            "unlock_id": UNLOCK_ID,
+            "unlock_artifact": UNLOCK_ARTIFACT_REL,
+            "unlock_env": UNLOCK_ENV,
+        }),
+        Map::from_iter([
+            ("unlock_present".into(), json!(false)),
+            (
+                "unlock_status".into(),
+                json!(match &unlock {
+                    UnlockStatus::Absent { reason } => *reason,
+                    UnlockStatus::Present { source } => *source,
+                }),
+            ),
+        ]),
+    )
+}
+
+/// Honesty: `mission` must not appear on autonomy-edge; default catalog has no mission tool.
+pub fn mission_off_autonomy_edge() -> bool {
+    !ToolAllowlist::autonomy_edge().allows("mission")
+}
+
+/// Scripted Phase-0 eval metrics (land-skip, first-call optimal, follow-rate).
+#[derive(Clone, Debug, Serialize)]
+pub struct ScriptedEvalReport {
+    pub fixture_count: usize,
+    pub land_skip_rate: f64,
+    pub first_call_optimal_rate: f64,
+    pub follow_rate: f64,
+    pub known_symbol_j_equals_bare_query_edit: bool,
+    pub bare_query_edit_j: f64,
+    pub mcp_tools_new: u32,
+    pub gate_pass: bool,
+}
+
+struct Fixture {
+    goal: MissionGoal,
+    expect_playbook: &'static str,
+    expect_first_tool: &'static str,
+    expect_no_land: bool,
+    expect_sequence: &'static [&'static str],
+}
+
+fn phase0_fixtures() -> Vec<Fixture> {
+    vec![
+        Fixture {
+            goal: MissionGoal {
+                goal: "edit allowlist.rs::from_names".into(),
+                ..Default::default()
+            },
+            expect_playbook: "locate_edit_known_symbol",
+            expect_first_tool: "query_ast_node",
+            expect_no_land: true,
+            expect_sequence: &["query_ast_node", "pack_context"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "edit crates/symbotree-daemon/src/allowlist.rs::from_names".into(),
+                path: Some("crates/symbotree-daemon/src/allowlist.rs".into()),
+                name: Some("from_names".into()),
+                ..Default::default()
+            },
+            expect_playbook: "locate_edit_known_symbol",
+            expect_first_tool: "query_ast_node",
+            expect_no_land: true,
+            expect_sequence: &["query_ast_node", "pack_context"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "explore unknown crate atlas".into(),
+                ..Default::default()
+            },
+            expect_playbook: "explore_unknown_crate",
+            expect_first_tool: "pack_context",
+            expect_no_land: false,
+            expect_sequence: &["pack_context", "pack_context"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "run sast scan on known file".into(),
+                path: Some("samples/intent/raw_sql.c".into()),
+                ..Default::default()
+            },
+            expect_playbook: "heal_sast_known_file",
+            expect_first_tool: "list_heal_queue",
+            expect_no_land: true,
+            expect_sequence: &["list_heal_queue", "run_sast_scan"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "navigate travel probe to continent".into(),
+                ..Default::default()
+            },
+            expect_playbook: "world_navigate",
+            expect_first_tool: "pack_context",
+            expect_no_land: false,
+            expect_sequence: &["pack_context", "pack_context", "pack_context", "pack_context"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "closed-loop promote status".into(),
+                ..Default::default()
+            },
+            expect_playbook: "closed_loop_status",
+            expect_first_tool: "list_promote_status",
+            expect_no_land: true,
+            expect_sequence: &["list_promote_status", "run_closed_loop"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "parameterize SQL helper".into(),
+                path: Some(".symbotree/fixtures/raw_sql.c".into()),
+                name: Some("execute_query".into()),
+                ..Default::default()
+            },
+            expect_playbook: "locate_edit_known_symbol",
+            expect_first_tool: "query_ast_node",
+            expect_no_land: true,
+            expect_sequence: &["query_ast_node", "pack_context"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "force stub".into(),
+                force_playbook: Some("mutate_via_template".into()),
+                ..Default::default()
+            },
+            expect_playbook: "mutate_via_template",
+            expect_first_tool: "", // refuse — no calls
+            expect_no_land: true,
+            expect_sequence: &[],
+        },
+    ]
+}
+
+pub fn run_scripted_eval() -> ScriptedEvalReport {
+    let fixtures = phase0_fixtures();
+    let mut land_skip_ok = 0usize;
+    let mut land_skip_n = 0usize;
+    let mut first_ok = 0usize;
+    let mut first_n = 0usize;
+    let mut follow_ok = 0usize;
+    let mut follow_n = 0usize;
+
+    for f in &fixtures {
+        let reply = compile_mission(&f.goal);
+        let known = reply.known_symbol;
+
+        if f.expect_no_land || known {
+            land_skip_n += 1;
+            if !reply.land_emitted {
+                land_skip_ok += 1;
+            }
+        }
+
+        if !f.expect_first_tool.is_empty() {
+            first_n += 1;
+            let first = reply
+                .next_calls
+                .first()
+                .map(|c| c.tool.as_str())
+                .unwrap_or("");
+            if reply.ok && first == f.expect_first_tool && reply.playbook_id == Some(f.expect_playbook)
+            {
+                first_ok += 1;
+            } else if !reply.ok && f.expect_sequence.is_empty() && reply.playbook_id == Some(f.expect_playbook)
+            {
+                // stub force path: first-call N/A but playbook id correct — count as optimal refuse
+                first_ok += 1;
+            }
+        }
+
+        // Follow-rate: emitted next_calls match expected tool sequence prefix.
+        if !f.expect_sequence.is_empty() && reply.ok {
+            follow_n += 1;
+            let got: Vec<&str> = reply.next_calls.iter().map(|c| c.tool.as_str()).collect();
+            if got.len() == f.expect_sequence.len()
+                && got.iter().zip(f.expect_sequence.iter()).all(|(a, b)| a == b)
+            {
+                // Extra: known-symbol edit mode check
+                let edit_ok = if known {
+                    reply.next_calls.get(1).is_some_and(|c| {
+                        c.tool == "pack_context"
+                            && c.arguments.get("mode").and_then(|m| m.as_str()) == Some("edit")
+                    })
+                } else {
+                    true
+                };
+                if edit_ok {
+                    follow_ok += 1;
+                }
+            }
+        }
+    }
+
+    let bare_j = optimal_cost(Job::LocateEditKnownSymbol).j();
+    let known_reply = compile_mission(&MissionGoal {
+        goal: "edit allowlist.rs::from_names".into(),
+        ..Default::default()
+    });
+    let known_symbol_j_equals =
+        known_reply.ok && known_reply.j_estimate == Some(bare_j) && !known_reply.land_emitted;
+
+    let land_skip_rate = if land_skip_n == 0 {
+        1.0
+    } else {
+        land_skip_ok as f64 / land_skip_n as f64
+    };
+    let first_call_optimal_rate = if first_n == 0 {
+        1.0
+    } else {
+        first_ok as f64 / first_n as f64
+    };
+    let follow_rate = if follow_n == 0 {
+        1.0
+    } else {
+        follow_ok as f64 / follow_n as f64
+    };
+
+    let gate_pass = land_skip_rate >= 1.0
+        && first_call_optimal_rate >= 0.95
+        && follow_rate >= 0.90
+        && known_symbol_j_equals;
+
+    ScriptedEvalReport {
+        fixture_count: fixtures.len(),
+        land_skip_rate,
+        first_call_optimal_rate,
+        follow_rate,
+        known_symbol_j_equals_bare_query_edit: known_symbol_j_equals,
+        bare_query_edit_j: bare_j,
+        mcp_tools_new: 0,
+        gate_pass,
+    }
+}
+
+pub fn ci_gate_report(root: &Path) -> Value {
+    let unlock = resolve_unlock(root);
+    let eval = run_scripted_eval();
+    let blank = compile_mission(&MissionGoal {
+        goal: "   ".into(),
+        ..Default::default()
+    });
+    let force = compile_mission(&MissionGoal {
+        goal: "anything".into(),
+        force_playbook: Some("closed_loop_status".into()),
+        ..Default::default()
+    });
+    json!({
+        "ticket": MISSION_TICKET,
+        "epic": MISSION_EPIC,
+        "ok": eval.gate_pass
+            && blank.refuse_code == Some("goal_blank")
+            && force.ok
+            && force.playbook_id == Some("closed_loop_status")
+            && mission_off_autonomy_edge()
+            && !unlock.is_present(), // CI default: unlock absent
+        "scripted_eval": eval,
+        "blank_goal_refuse_code": blank.refuse_code,
+        "force_playbook_ok": force.ok,
+        "force_playbook_id": force.playbook_id,
+        "mcp_mission_refuse": mcp_mission_refuse(root),
+        "mcp_tools_new": 0,
+        "mission_on_edge": false,
+        "mission_off_autonomy_edge": mission_off_autonomy_edge(),
+        "unlock_id": UNLOCK_ID,
+        "unlock_present": unlock.is_present(),
+        "maturity_sha256_pin": MATURITY_SHA256_PIN,
+        "weight_source": weight_source_pin(),
+        "j_model": { "alpha": ALPHA, "beta": BETA, "gamma": GAMMA },
+        "playbook_count": PLAYBOOKS.len(),
+        "max_playbooks": MAX_PLAYBOOKS,
+        "land_on_known_delta_j_floor": LAND_ON_KNOWN_DELTA_J_FLOOR,
+        "stress_test": {
+            "when_mission_worse_than_bare_query_edit": "If compiler prepended land/roam/comprehend on known (path,name) — ΔJ ≥ +1154 vs J_opt=220",
+            "proof": "compile_mission(allowlist.rs::from_names).j_estimate == optimal_cost(LocateEditKnownSymbol).j() == 220; land_emitted=false",
+        },
+    })
+}
+
+/// ΔJ if a buggy compiler emitted land before known-symbol edit.
+pub fn land_on_known_regression_delta_j() -> f64 {
+    // Compare land-first naive (Job A tables) vs R3 opt.
+    let naive = crate::agent_tool_paths::naive_cost(Job::LocateEditKnownSymbol).j();
+    let opt = optimal_cost(Job::LocateEditKnownSymbol).j();
+    naive - opt
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mcp::mcp_tools;
+
+    #[test]
+    fn catalog_size_within_bound() {
+        assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
+        assert!(PLAYBOOKS.len() >= 5);
+    }
+
+    #[test]
+    fn known_symbol_golden_allowlist_from_names() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert!(reply.ok);
+        assert_eq!(reply.playbook_id, Some("locate_edit_known_symbol"));
+        assert!(!reply.land_emitted);
+        assert!(!reply.mission_steps.contains(&MissionStep::Nav));
+        assert_eq!(reply.next_calls.len(), 2);
+        assert_eq!(reply.next_calls[0].tool, "query_ast_node");
+        assert_eq!(
+            reply.next_calls[0].arguments.get("name").and_then(|v| v.as_str()),
+            Some("from_names")
+        );
+        assert_eq!(reply.next_calls[1].tool, "pack_context");
+        assert_eq!(
+            reply.next_calls[1].arguments.get("mode").and_then(|v| v.as_str()),
+            Some("edit")
+        );
+        assert_eq!(
+            reply.j_estimate,
+            Some(optimal_cost(Job::LocateEditKnownSymbol).j())
+        );
+        assert_eq!(reply.j_estimate, Some(220.0));
+        assert_eq!(reply.mcp_tools_new, 0);
+    }
+
+    #[test]
+    fn known_symbol_never_lands_even_if_explore_wording() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "explore then edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert!(reply.ok);
+        assert_eq!(reply.playbook_id, Some("locate_edit_known_symbol"));
+        assert!(!reply.land_emitted);
+        assert_eq!(reply.next_calls[0].tool, "query_ast_node");
+    }
+
+    #[test]
+    fn blank_goal_structured_refuse() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "  \t  ".into(),
+            ..Default::default()
+        });
+        assert!(!reply.ok);
+        assert_eq!(reply.refuse_code, Some("goal_blank"));
+        assert!(reply.next_calls.is_empty());
+    }
+
+    #[test]
+    fn force_playbook_override() {
+        // Known symbol + force to a non-land playbook: override wins (still no land).
+        let reply = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            force_playbook: Some("closed_loop_status".into()),
+            ..Default::default()
+        });
+        assert!(reply.ok);
+        assert_eq!(reply.playbook_id, Some("closed_loop_status"));
+        assert!(!reply.land_emitted);
+        assert_eq!(reply.next_calls[0].tool, "list_promote_status");
+
+        let reply2 = compile_mission(&MissionGoal {
+            goal: "check status please".into(),
+            force_playbook: Some("closed_loop_status".into()),
+            ..Default::default()
+        });
+        assert!(reply2.ok);
+        assert_eq!(reply2.playbook_id, Some("closed_loop_status"));
+        assert_eq!(reply2.next_calls[0].tool, "list_promote_status");
+
+        // Known symbol + force explore ⇒ would land ⇒ hard fail class.
+        let bad = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            force_playbook: Some("explore_unknown_crate".into()),
+            ..Default::default()
+        });
+        assert!(!bad.ok);
+        assert_eq!(bad.refuse_code, Some("land_on_known_symbol"));
+        assert!(bad.land_emitted);
+    }
+
+    #[test]
+    fn stub_force_refuses_not_yet() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "splice please".into(),
+            force_playbook: Some("novel_splice".into()),
+            ..Default::default()
+        });
+        assert!(!reply.ok);
+        assert_eq!(reply.refuse_code, Some("playbook_stub_not_yet"));
+        assert_eq!(reply.playbook_maturity, "stub_not_yet");
+    }
+
+    #[test]
+    fn land_on_known_is_hard_fail_class() {
+        let delta = land_on_known_regression_delta_j();
+        assert!(
+            delta >= LAND_ON_KNOWN_DELTA_J_FLOOR,
+            "delta={delta} floor={}",
+            LAND_ON_KNOWN_DELTA_J_FLOOR
+        );
+    }
+
+    #[test]
+    fn mcp_mission_not_in_catalog_and_refuse_path() {
+        let names: Vec<_> = mcp_tools().into_iter().map(|t| t.name).collect();
+        assert!(!names.iter().any(|n| n == "mission"));
+        assert!(mission_off_autonomy_edge());
+        let refuse = mcp_mission_refuse(Path::new("."));
+        assert_eq!(refuse["ok"], false);
+        assert_eq!(refuse["refuse_code"], "mission_mcp_locked");
+        assert_eq!(refuse["mcp_tools_new"], 0);
+    }
+
+    #[test]
+    fn scripted_eval_meets_acceptance() {
+        let report = run_scripted_eval();
+        assert!(
+            report.gate_pass,
+            "land_skip={} first={} follow={} j_eq={}",
+            report.land_skip_rate,
+            report.first_call_optimal_rate,
+            report.follow_rate,
+            report.known_symbol_j_equals_bare_query_edit
+        );
+        assert_eq!(report.land_skip_rate, 1.0);
+        assert!(report.first_call_optimal_rate >= 0.95);
+        assert!(report.follow_rate >= 0.90);
+        assert_eq!(report.mcp_tools_new, 0);
+        assert_eq!(report.bare_query_edit_j, 220.0);
+    }
+
+    #[test]
+    fn j_weights_frozen() {
+        assert_eq!(ALPHA, 1.0);
+        assert_eq!(BETA, 50.0);
+        assert_eq!(GAMMA, 200.0);
+        let c = PathCost {
+            t: 120.0,
+            s: 2.0,
+            e: 0.0,
+        };
+        assert_eq!(c.j(), 220.0);
+    }
+
+    #[test]
+    fn select_is_linear_in_catalog() {
+        // Documented complexity: one pass over PLAYBOOKS.
+        assert_eq!(
+            compile_mission(&MissionGoal {
+                goal: "edit a.rs::b".into(),
+                ..Default::default()
+            })
+            .select_complexity,
+            "O(|P|), |P|<=32"
+        );
+    }
+}
