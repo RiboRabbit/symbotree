@@ -170,11 +170,15 @@ _PLAYBOOKS: list[dict[str, Any]] = [
     },
     {
         "id": "novel_splice",
-        "maturity": "stub_not_yet",
+        "maturity": "full",
         "steps": ["INIT", "MUT", "DONE"],
-        "stop_when": "stub — AGENT-3706 ast_splice_v1",
-        "refuse_if": ["freeform file dump as Mut authority"],
-        "j_hat": float("inf"),
+        "stop_when": "IR→CST→H_struct RT→SMT→splice; repair≤3; Deny⇒rollback",
+        "refuse_if": [
+            "freeform file dump as Mut authority",
+            "prefer K_core template when kind exists (e.g. RawSQL→parameterized_query)",
+            "applied=true on Deny/dry_run",
+        ],
+        "j_hat": 520.0,
     },
     {
         "id": "verify_on_apply",
@@ -503,6 +507,29 @@ def _emit_calls(
                     "world_id": wid,
                     "since": "H(S)",
                     "focus": [p],
+                },
+            },
+        ]
+    if pid == "novel_splice":
+        p = path or "samples/intent/ast_splice_fixture.rs"
+        n = name or "splice_target"
+        return [
+            {"tool": "query_ast_node", "arguments": {"path": p, "name": n}},
+            {
+                "tool": "execute_ast_surgery",
+                "arguments": {
+                    "path": p,
+                    "target_name": n,
+                    "replacement_kind": "ast_splice_v1",
+                    "dry_run": True,
+                    "smt_gate": True,
+                    "splice_ir": {
+                        "schema": "ast_splice_v1",
+                        "language": "rust",
+                        "plan": "block_wrap",
+                        "cst_kinds": ["block", "expr"],
+                    },
+                    "note": "AGENT-3706 novel rail; Prefer K_core template when kind exists (RawSQL→parameterized_query).",
                 },
             },
         ]

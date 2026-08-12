@@ -91,6 +91,13 @@ pub fn validate_structural_intent(intent: &SurgeryIntent) -> Result<(), IntentPa
             }
             Ok(())
         }
+        // AGENT-3706: novel splice — validate IR; never accept freeform dumps.
+        SurgeryOp::AstSpliceV1 { ir } => {
+            crate::ast_splice::validate_ir(ir).map_err(|err| {
+                IntentParseError::SyntaxArtifact(format!("{} ({})", err, err.refuse_code()))
+            })?;
+            Ok(())
+        }
     }
 }
 

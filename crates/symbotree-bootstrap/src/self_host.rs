@@ -360,6 +360,7 @@ pub fn run_self_host(
                                 }
                                 SurgeryOp::Inject { replacement_kind } => replacement_kind.as_str(),
                                 SurgeryOp::Excise => "excise",
+                                SurgeryOp::AstSpliceV1 { .. } => "ast_splice_v1",
                             })
                             .unwrap_or(kind.surgery_kind())
                     ),

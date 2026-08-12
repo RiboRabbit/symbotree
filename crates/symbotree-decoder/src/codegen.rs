@@ -32,6 +32,8 @@ pub const ALLOWED_SURGERY_KINDS: &[&str] = &[
     "heal_off_by_one",
     // AGENT-3705: greenfield empty-module body for Inject(H_file)/CrateRoot.
     "empty_module",
+    // AGENT-3706: novel splice rail (IR authority; not a K_core template).
+    "ast_splice_v1",
 ];
 
 /// AGENT-3704 core remediation kinds — Cov_K=1 required on [`L_CORE`].

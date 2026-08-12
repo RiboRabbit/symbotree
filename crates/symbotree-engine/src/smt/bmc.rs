@@ -241,6 +241,7 @@ fn matches_boundary_intent(intent: &SurgeryIntent) -> bool {
         SurgeryOp::Inject { replacement_kind } | SurgeryOp::Replace { replacement_kind } => {
             is_risk_boundary_name(replacement_kind) || is_order_execution_name(replacement_kind)
         }
+        SurgeryOp::AstSpliceV1 { .. } => false,
     }
 }
 

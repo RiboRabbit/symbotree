@@ -178,6 +178,59 @@ pub struct ParseResult {
     pub redactions: Vec<Redaction>,
 }
 
+/// AGENT-3706 novel-splice schema id (IR authority; never freeform source dumps).
+pub const AST_SPLICE_SCHEMA: &str = "ast_splice_v1";
+/// Reserved replacement_kind / op tag for the novel splice rail (not in \(K_{\mathrm{core}}\)).
+pub const AST_SPLICE_KIND: &str = "ast_splice_v1";
+/// Working-memory / attempt budget for generate–verify repair (not online SGD).
+pub const MAX_SPLICE_REPAIR: u8 = 3;
+
+/// Structural IR for [`SurgeryOp::AstSpliceV1`] (AGENT-3706).
+///
+/// Dual-rail with \(K_{\mathrm{core}}\): template kinds never carry this IR;
+/// `ast_splice_v1` never uses template emitters. CST authority is `plan` +
+/// `cst_kinds` (kind markers only) — not raw source dumps.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AstSpliceIr {
+    /// Must equal [`AST_SPLICE_SCHEMA`].
+    pub schema: String,
+    /// Language binding (`rust`, `python`, `cpp`, …).
+    pub language: String,
+    /// Closed novel-plan catalog name (see decoder `ast_splice` module).
+    pub plan: String,
+    /// Optional claimed post-materialize structural hash (hex). Mismatch is
+    /// repairable by recomputing within [`MAX_SPLICE_REPAIR`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_h_struct: Option<String>,
+    /// 0-based repair attempt id (attempt budget, not “more intelligence”).
+    #[serde(default)]
+    pub repair_attempt: u8,
+    /// Anchor names that must survive (excising them ⇒ SMT Deny).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub preserve_anchors: Vec<String>,
+    /// CST kind markers only (STREAM-style ops); never freeform source text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cst_kinds: Vec<String>,
+    /// Suite/stress: force ENGINE-403 NP-hard timeout ⇒ Deny.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub force_smt_timeout: bool,
+}
+
+impl AstSpliceIr {
+    pub fn new(language: impl Into<String>, plan: impl Into<String>) -> Self {
+        Self {
+            schema: AST_SPLICE_SCHEMA.into(),
+            language: language.into(),
+            plan: plan.into(),
+            expected_h_struct: None,
+            repair_attempt: 0,
+            preserve_anchors: Vec::new(),
+            cst_kinds: Vec::new(),
+            force_smt_timeout: false,
+        }
+    }
+}
+
 /// Structural surgery intent emitted by the neuro-symbolic engine.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SurgeryIntent {
@@ -192,6 +245,25 @@ pub enum SurgeryOp {
     Excise,
     Inject { replacement_kind: String },
     Replace { replacement_kind: String },
+    /// AGENT-3706 novel splice rail — IR→CST→\(H_{\mathrm{struct}}\) RT→SMT→splice.
+    AstSpliceV1 { ir: AstSpliceIr },
+}
+
+impl SurgeryOp {
+    /// Template / splice kind tag when applicable (`None` for Excise).
+    pub fn kind_tag(&self) -> Option<&str> {
+        match self {
+            Self::Excise => None,
+            Self::Inject { replacement_kind } | Self::Replace { replacement_kind } => {
+                Some(replacement_kind.as_str())
+            }
+            Self::AstSpliceV1 { .. } => Some(AST_SPLICE_KIND),
+        }
+    }
+
+    pub fn is_ast_splice_v1(&self) -> bool {
+        matches!(self, Self::AstSpliceV1 { .. })
+    }
 }
 
 /// Process exit codes defined by CLI-1101.

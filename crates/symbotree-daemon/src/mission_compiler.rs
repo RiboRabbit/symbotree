@@ -2,9 +2,9 @@
 //!
 //! Extends AGENT-3702 `SelectPlaybook(g)` (`|P|≤32`, exact argmin on \(\hat J\))
 //! with Nav/Loc/Mut/New/SAST/Heal/Resume initiation shapes. `greenfield_inject`
-//! is Full (AGENT-3705). `mutate_via_template` / novel_splice / verify remain
-//! `stub_not_yet` (3704 Mut wiring / 3706 / 3709). MCP tool `mission` stays unregistered
-//! (`mcp_tools_new=0`). Reply surface fields unchanged.
+//! is Full (AGENT-3705). `novel_splice` is Full after AGENT-3706 Admit@k suite.
+//! `mutate_via_template` / verify remain `stub_not_yet` (3704 Mut wiring / 3709).
+//! MCP tool `mission` stays unregistered (`mcp_tools_new=0`). Reply surface fields unchanged.
 //!
 //! Hard rule: known `(path, name)` → NEVER land/roam first; emit
 //! `query_ast_node` → `pack_context` edit (or Loc-only query) — never land.
@@ -134,7 +134,8 @@ struct Playbook {
 }
 
 /// Finite catalog `|P|≤32`. Phase-1 full rows cover Nav/Loc/SAST/Heal/Resume/New;
-/// Mut template playbook + novel splice + Verify stay stub_not_yet (3704 residual / 3706 / 3709).
+/// Mut template playbook + Verify stay stub_not_yet (3704 residual / 3709).
+/// Novel splice graduated Full after AGENT-3706 Admit@k suite.
 const PLAYBOOKS: &[Playbook] = &[
     Playbook {
         id: "locate_edit_known_symbol",
@@ -259,10 +260,14 @@ const PLAYBOOKS: &[Playbook] = &[
     Playbook {
         id: "novel_splice",
         job: None,
-        maturity: PlaybookMaturity::StubNotYet,
+        maturity: PlaybookMaturity::Full,
         body_steps: &[MissionStep::Mut],
-        stop_when: "stub — AGENT-3706 ast_splice_v1",
-        refuse_if: &["freeform file dump as Mut authority"],
+        stop_when: "IR→CST→H_struct RT→SMT→splice; repair≤3; Deny⇒rollback",
+        refuse_if: &[
+            "freeform file dump as Mut authority",
+            "prefer K_core template when kind exists (e.g. RawSQL→parameterized_query)",
+            "applied=true on Deny/dry_run",
+        ],
     },
     Playbook {
         id: "verify_on_apply",
@@ -282,6 +287,9 @@ fn playbook_j_hat(p: &Playbook) -> f64 {
         // AGENT-3705: Full New rail without Job table row — finite Ĵ so
         // initiation select + reply J_estimate stay numeric (not INF).
         None if p.id == "greenfield_inject" => 280.0,
+        // AGENT-3706: novel splice is slower than template (SMT D) — finite Ĵ
+        // so force_playbook works; never wins argmin vs locate_edit (Ĵ=220).
+        None if p.id == "novel_splice" => 520.0,
         None => f64::INFINITY, // remaining stubs never win argmin unless forced
     }
 }
@@ -657,6 +665,35 @@ fn emit_calls_for(
                         "world_id": wid,
                         "since": "H(S)",
                         "focus": [path],
+                    }),
+                },
+            ]
+        }
+        "novel_splice" => {
+            let path = path
+                .as_deref()
+                .unwrap_or("samples/intent/ast_splice_fixture.rs");
+            let name = name.as_deref().unwrap_or("splice_target");
+            vec![
+                ToolCall {
+                    tool: "query_ast_node".into(),
+                    arguments: json!({ "path": path, "name": name }),
+                },
+                ToolCall {
+                    tool: "execute_ast_surgery".into(),
+                    arguments: json!({
+                        "path": path,
+                        "target_name": name,
+                        "replacement_kind": "ast_splice_v1",
+                        "dry_run": true,
+                        "smt_gate": true,
+                        "splice_ir": {
+                            "schema": "ast_splice_v1",
+                            "language": "rust",
+                            "plan": "block_wrap",
+                            "cst_kinds": ["block", "expr"]
+                        },
+                        "note": "AGENT-3706 novel rail; Prefer K_core template when kind exists (RawSQL→parameterized_query). Deny⇒rollback applied=0."
                     }),
                 },
             ]
@@ -1434,14 +1471,34 @@ mod tests {
 
     #[test]
     fn stub_force_refuses_not_yet() {
+        // mutate_via_template remains stub (3704 Mut wiring residual).
         let reply = compile_mission(&MissionGoal {
-            goal: "splice please".into(),
-            force_playbook: Some("novel_splice".into()),
+            goal: "mutate via template please".into(),
+            force_playbook: Some("mutate_via_template".into()),
             ..Default::default()
         });
         assert!(!reply.ok);
         assert_eq!(reply.refuse_code, Some("playbook_stub_not_yet"));
         assert_eq!(reply.playbook_maturity, "stub_not_yet");
+    }
+
+    #[test]
+    fn novel_splice_full_after_3706() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "splice please".into(),
+            force_playbook: Some("novel_splice".into()),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.playbook_id, Some("novel_splice"));
+        assert_eq!(reply.playbook_maturity, "full");
+        assert_eq!(reply.next_calls[0].tool, "query_ast_node");
+        assert!(reply
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery"));
+        assert!(!reply.land_emitted);
+        assert_eq!(reply.mcp_tools_new, 0);
     }
 
     #[test]

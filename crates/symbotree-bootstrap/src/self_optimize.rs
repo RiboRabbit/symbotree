@@ -719,6 +719,7 @@ fn apply_in_shadow_graph(
                     SurgeryOp::Replace { replacement_kind } => replacement_kind.as_str(),
                     SurgeryOp::Inject { replacement_kind } => replacement_kind.as_str(),
                     SurgeryOp::Excise => "excise",
+                    SurgeryOp::AstSpliceV1 { .. } => "ast_splice_v1",
                 }
             ),
         },
