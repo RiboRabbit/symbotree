@@ -51,11 +51,11 @@ use symbotree_bootstrap::{
 use symbotree_cache::{AstCache, CachedNode, HashMode};
 use symbotree_core::{mask_source, Language, NodeHash, SurgeryIntent, SurgeryOp};
 use symbotree_decoder::{
-    decode_with_rollback, find_named_subtree, greenfield_inject_intent, inject_usdt_nops_for_jit_source,
-    is_greenfield_request, is_jit_language, is_stage4_deny, localize_intents, materialize_greenfield,
-    parse_intent_batch_str, resolve_under_root, wants_crate_root, DecodeRequest, GreenfieldError,
-    NativeCompiler, CRATE_ROOT_KIND, EMPTY_MODULE_KIND, FILE_ROOT_KIND, GREENFIELD_ANCHOR_NAME,
-    GREENFIELD_TICKET,
+    decode_with_rollback, find_named_subtree, greenfield_inject_intent,
+    inject_usdt_nops_for_jit_source, is_greenfield_request, is_jit_language, is_stage4_deny,
+    localize_intents, materialize_greenfield, parse_intent_batch_str, resolve_under_root,
+    wants_crate_root, DecodeRequest, GreenfieldError, NativeCompiler, CRATE_ROOT_KIND,
+    EMPTY_MODULE_KIND, FILE_ROOT_KIND, GREENFIELD_ANCHOR_NAME, GREENFIELD_TICKET,
 };
 use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
 use symbotree_instrument::{
@@ -1863,11 +1863,8 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
         None => None,
     };
     let preview_intents = provided_intents.clone().unwrap_or_default();
-    let greenfield = is_greenfield_request(
-        &req.target_name,
-        &req.replacement_kind,
-        &preview_intents,
-    );
+    let greenfield =
+        is_greenfield_request(&req.target_name, &req.replacement_kind, &preview_intents);
 
     let root = PathBuf::from(
         req.root
@@ -1954,9 +1951,7 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                     req.caller_tenant_world.as_deref(),
                 ) {
                     Ok(Some(refuse)) => refuse,
-                    _ => crate::agent_leases::lease_refuse_envelope(
-                        wid, aid, &path, &decision, 0,
-                    ),
+                    _ => crate::agent_leases::lease_refuse_envelope(wid, aid, &path, &decision, 0),
                 }
             } else {
                 crate::agent_leases::lease_refuse_envelope("", "", &path, &decision, 0)

@@ -60,11 +60,11 @@ use crate::structured_refuse::{
 };
 use crate::world_commit::{
     attach_tip_lag_for_root, attach_world_commit, attach_world_sync, attach_world_to_repo,
-    git_tip_sha, honesty_after_write, honesty_from_load, load_world_commit, merkle_working_set,
-    persist_world_commit, stamp_lease_stub, CommitContinent, CommitLocus, LoadOutcome,
-    PlasticMirror, StickyMirror, WorkingSet, WorldCommit, WorldCommitHonesty, WorldSyncHonesty,
-    WorldToRepoSyncHonesty, WORLD_COMMIT_TICKET, WORLD_SYNC_TICKET, WORLD_TO_REPO_TICKET,
-    consume_created_paths,
+    consume_created_paths, git_tip_sha, honesty_after_write, honesty_from_load, load_world_commit,
+    merkle_working_set, persist_world_commit, stamp_lease_stub, CommitContinent, CommitLocus,
+    LoadOutcome, PlasticMirror, StickyMirror, WorkingSet, WorldCommit, WorldCommitHonesty,
+    WorldSyncHonesty, WorldToRepoSyncHonesty, WORLD_COMMIT_TICKET, WORLD_SYNC_TICKET,
+    WORLD_TO_REPO_TICKET,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -3807,10 +3807,11 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
 
     // AGENT-3705: pending FileRoot creates (New≡Inject) — cold paths are still
     // evolve fuel for Added honesty (C5 cold-skip would otherwise hide them).
-    let pending_greenfield: HashSet<String> = load_world_commit(&gf_workspace_root, &world_id_owned)
-        .commit
-        .map(|c| c.created_paths.into_iter().collect())
-        .unwrap_or_default();
+    let pending_greenfield: HashSet<String> =
+        load_world_commit(&gf_workspace_root, &world_id_owned)
+            .commit
+            .map(|c| c.created_paths.into_iter().collect())
+            .unwrap_or_default();
 
     for path in &watch {
         let path_buf = PathBuf::from(path);
@@ -3832,9 +3833,9 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
             .diff_parse_with(&parsed, HashMode::Structural)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
 
-        let is_greenfield_create = pending_greenfield.iter().any(|c| {
-            c == path || c.ends_with(path) || path.ends_with(c.as_str())
-        });
+        let is_greenfield_create = pending_greenfield
+            .iter()
+            .any(|c| c == path || c.ends_with(path) || path.ends_with(c.as_str()));
 
         // C5: only CACHE changed-subtree roots fuel Δ. Cold (uncached) paths
         // are not evolve fuel — warm via land/roam/travel first.

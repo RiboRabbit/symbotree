@@ -19,7 +19,7 @@ use symbotree_daemon::world_commit::{
     commit_abs_path, load_world_commit, record_created_path, MATURITY_SHA256_PIN,
 };
 use symbotree_decoder::{
-    h_file_hex, GREENFIELD_ANCHOR_NAME, GREENFIELD_TICKET, EMPTY_MODULE_KIND, FILE_ROOT_KIND,
+    h_file_hex, EMPTY_MODULE_KIND, FILE_ROOT_KIND, GREENFIELD_ANCHOR_NAME, GREENFIELD_TICKET,
 };
 use tempfile::tempdir;
 
@@ -86,7 +86,12 @@ fn evolve_request(
     }
 }
 
-fn greenfield_req(path: &str, apply: bool, root: &Path, world_id: Option<&str>) -> ExecuteAstSurgeryRequest {
+fn greenfield_req(
+    path: &str,
+    apply: bool,
+    root: &Path,
+    world_id: Option<&str>,
+) -> ExecuteAstSurgeryRequest {
     ExecuteAstSurgeryRequest {
         path: path.into(),
         intent_json: Some(
@@ -212,7 +217,10 @@ fn agent_3705_evolve_added_and_never_reland() {
         loaded
             .commit
             .as_ref()
-            .map(|c| c.created_paths.iter().any(|p| p == &path_s || path_s.ends_with(p)))
+            .map(|c| c
+                .created_paths
+                .iter()
+                .any(|p| p == &path_s || path_s.ends_with(p)))
             .unwrap_or(false),
         "created_paths must record greenfield path: {:?}",
         loaded.commit.as_ref().map(|c| &c.created_paths)
@@ -226,7 +234,7 @@ fn agent_3705_evolve_added_and_never_reland() {
     ))
     .expect("evolve");
     assert_eq!(evolved["guidance"]["never_reland"], true, "{evolved}");
-    assert_eq!(evolved["never_reland"].as_bool().unwrap_or(true), true);
+    assert!(evolved["never_reland"].as_bool().unwrap_or(true));
     let added = evolved["delta_kinds"]["added"].as_u64().unwrap_or(0);
     assert!(
         added >= 1,
@@ -284,7 +292,10 @@ fn agent_3705_overwrite_without_lease_refuses_3605_shape() {
     assert_eq!(reply["persisted"], false);
     // No silent rewrite.
     let on_disk = fs::read_to_string(&path).unwrap();
-    assert!(on_disk.contains("existing"), "must not overwrite: {on_disk}");
+    assert!(
+        on_disk.contains("existing"),
+        "must not overwrite: {on_disk}"
+    );
 }
 
 #[test]
@@ -315,8 +326,8 @@ fn agent_3705_stress_disk_file_without_created_paths_does_not_claim_added() {
         "raw dump must not populate created_paths"
     );
 
-    let evolved = pack_context(evolve_request(&world_id, &cache, &h_s, vec![path_s]))
-        .expect("evolve");
+    let evolved =
+        pack_context(evolve_request(&world_id, &cache, &h_s, vec![path_s])).expect("evolve");
     // Cold path without created_paths is C5-skipped → added stays 0.
     let added = evolved["delta_kinds"]["added"].as_u64().unwrap_or(0);
     let consumed = evolved

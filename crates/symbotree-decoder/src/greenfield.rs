@@ -185,11 +185,7 @@ pub fn emit_empty_module(language: Language) -> Result<String, GreenfieldError> 
             "// AGENT-3705 greenfield empty module (FileRoot Inject).\n\
              fun {name}() {{}}\n"
         ),
-        other => {
-            return Err(GreenfieldError::UnsupportedLanguage(
-                other.as_str().into(),
-            ))
-        }
+        other => return Err(GreenfieldError::UnsupportedLanguage(other.as_str().into())),
     };
     Ok(src)
 }
@@ -246,7 +242,7 @@ pub fn resolve_under_root(root: &Path, path: &str) -> Result<PathBuf, Greenfield
                 // Pop only Normal components; never remove RootDir.
                 if normalized
                     .components()
-                    .last()
+                    .next_back()
                     .is_some_and(|c| matches!(c, Component::Normal(_)))
                 {
                     normalized.pop();
@@ -294,10 +290,7 @@ pub fn materialize_greenfield(
 
 /// Prefer crate-root when any intent / name selects CrateRoot.
 pub fn wants_crate_root(target_name: &str, intents: &[SurgeryIntent]) -> bool {
-    target_name == CRATE_ROOT_KIND
-        || intents
-            .iter()
-            .any(|i| is_crate_root_hash(&i.target_hash))
+    target_name == CRATE_ROOT_KIND || intents.iter().any(|i| is_crate_root_hash(&i.target_hash))
 }
 
 #[cfg(test)]
@@ -381,13 +374,21 @@ mod tests {
 
     #[test]
     fn is_greenfield_request_detects_shorthand() {
-        assert!(is_greenfield_request("FileRoot", "parameterized_query", &[]));
+        assert!(is_greenfield_request(
+            "FileRoot",
+            "parameterized_query",
+            &[]
+        ));
         assert!(is_greenfield_request("x", EMPTY_MODULE_KIND, &[]));
         assert!(is_greenfield_request(
             "x",
             "y",
             &[greenfield_inject_intent(false)]
         ));
-        assert!(!is_greenfield_request("RawSQLExecution", "parameterized_query", &[]));
+        assert!(!is_greenfield_request(
+            "RawSQLExecution",
+            "parameterized_query",
+            &[]
+        ));
     }
 }
