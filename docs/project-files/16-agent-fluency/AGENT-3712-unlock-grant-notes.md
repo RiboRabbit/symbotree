@@ -1,8 +1,9 @@
 # AGENT-3712 | Unlock grant — `human_unlock_3523_multi_host_soak`
 
-**Status:** `unlock_granted_awaiting_implementation`  
+**Status:** `unlock_granted_implementation_landed` (see multi-host fluency notes/evidence)  
 **Evidence:** [`AGENT-3712-unlock-grant-evidence.json`](./AGENT-3712-unlock-grant-evidence.json)  
-**Does not claim:** live two-host `sync_bit_identical` / `e4_fs_stitch=two_host_proven` (that is AGENT-3712 implement work)
+**Implementation:** [`AGENT-3712-multi-host-fluency-notes.md`](./AGENT-3712-multi-host-fluency-notes.md)  
+**Live plane second host:** not claimed from this grant alone (`live_multi_host_claimed=false` until plane peers)
 
 ## Product grant (this session)
 

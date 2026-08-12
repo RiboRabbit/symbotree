@@ -219,7 +219,7 @@ def test_catalog_loads_phases():
     assert catalog.get("AGENT-3710").status == "implemented"
     assert catalog.get("AGENT-3711").status == "implemented"
     assert catalog.next_open(47) is not None
-    assert catalog.next_open(47).id == "AGENT-3712"
+    assert catalog.next_open(47).id == "AGENT-3713"
     assert catalog.get("CLOUD-1607").status == "implemented"
     assert catalog.get("CLOUD-1608").status == "implemented"
     assert catalog.get("CLOUD-1609").status == "implemented"

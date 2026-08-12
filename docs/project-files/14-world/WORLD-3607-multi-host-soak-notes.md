@@ -1,8 +1,12 @@
 # WORLD-3607 | Multi-host WorldCommit soak — implementation notes
 
-**Status:** `unlock_absent_honesty_shipped_live_proven_post_redeploy` (absorbs COGARCH-3523; live multi-host **not** claimed)  
+**Status:** `unlock_absent_honesty_shipped_live_proven_post_redeploy` (absorbs COGARCH-3523; live multi-host **not** claimed on plane sticky alone)  
 **Evidence:** [`WORLD-3607-multi-host-soak-evidence.json`](./WORLD-3607-multi-host-soak-evidence.json)  
-**Does not re-litigate:** WORLD-3601..3606
+**Does not re-litigate:** WORLD-3601..3606  
+**AGENT-3712:** fluency thin glue reuses this library under granted unlock — see
+`docs/project-files/16-agent-fluency/AGENT-3712-multi-host-fluency-evidence.json`.
+Tip-local two-host `sync_bit_identical` proven; `live_multi_host_claimed` remains
+false until plane ENV/artifact + real peers (do not fake).
 
 ## Ship shape
 

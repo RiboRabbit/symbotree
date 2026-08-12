@@ -59,6 +59,7 @@ pub mod e3_crdt;
 pub mod e6_sticky;
 pub mod e_infinity_cov;
 pub mod fleet_kpi_gate;
+pub mod fluency_multi_host_soak;
 pub mod fs_identity;
 pub mod homeostasis;
 pub mod mcp;

@@ -6382,19 +6382,29 @@ phases:
         title: Multi-host fluency soak (absorbs fleet residual)
         epic: AGENT-3700
         priority: 199
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            docs/project-files/16-agent-fluency/AGENT-3712-multi-host-fluency-notes.md,
+            docs/project-files/16-agent-fluency/AGENT-3712-multi-host-fluency-evidence.json,
             docs/project-files/16-agent-fluency/AGENT-3712-unlock-grant-notes.md,
             docs/project-files/16-agent-fluency/AGENT-3712-unlock-grant-evidence.json,
             docs/project-files/14-world/WORLD-3607-multi-host-soak-notes.md,
+            crates/symbotree-daemon/src/fluency_multi_host_soak.rs,
+            crates/symbotree-daemon/src/bin/fluency_multi_host_soak.rs,
+            crates/symbotree-daemon/tests/agent_3712_multi_host_fluency.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/fluency_multi_host_soak.py,
+            python/symbotree_orchestrator/tests/test_fluency_multi_host_soak.py,
           ]
         notes: >
-          Mission+WorldCommit bit-identity across hosts under WORLD-3607 unlock.
-          human_unlock_3523_multi_host_soak GRANTED (product_owner 2026-08-12;
-          grant_text_sha256 58a3166d…); runtime still needs env/artifact (plane FS
-          isolation honest). Cross-tenant leakage=0. Do not fake two-host.
+          Unlock human_unlock_3523_multi_host_soak GRANTED; tip-local unlock_present
+          via artifact/ENV. Thin glue over WORLD-3607 proves mission+WorldCommit
+          sync_bit_identical (or documented LWW) across two same-tenant hosts under
+          shared_fs; peer-absent/cross-tenant refuse; cross_tenant_leakage=0;
+          live_multi_host_claimed=false until plane ENV/artifact + real plane peers
+          (do not invent). Job A non-steal retained; maturity sha256 5e29a6ec…
+          untouched; mcp_tools_new=0. Residual: live plane two-host post-redeploy.
         depends_on: [AGENT-3702, WORLD-3607]
 
       - id: AGENT-3713
