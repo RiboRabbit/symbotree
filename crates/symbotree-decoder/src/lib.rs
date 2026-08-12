@@ -87,12 +87,6 @@ pub use media_adapter::{
     MediaAdapterError, MediaAdapterReport, MediaKind, MediaPatch, VerifyFixture, VerifySuiteReport,
     LOCKFILE_BASENAMES, MEDIA_ADAPTER_KIND, MEDIA_ADAPTER_SCHEMA, MEDIA_ADAPTER_TICKET,
 };
-pub use verify_bundle::{
-    attach_verify_honesty, classify_media, default_escape_fixtures, refuse_durable_on_verify_fail,
-    run_verify_bundle, run_verify_escape_suite, EscapeFixture, EscapeSuiteReport, MediaClass,
-    VerifyBundleReport, VerifyBundleRequest, VerifyStageKind, VerifyStageResult, VERIFY_DEADLINE_MS,
-    VERIFY_TICKET,
-};
 pub use rollback::{
     excise_with_stage4_guard, is_stage4_deny, rollback_after_stage4_deny, stage4_deny_reason,
     CachedSubtreePin, RollbackError, RollbackReport, Stage4DenyReason, Stage4GuardOptions,
@@ -114,6 +108,12 @@ pub use usdt::{
     identify_jit_high_risk_targets, inject_usdt_nops, inject_usdt_nops_for_jit_source,
     is_jit_language, java_usdt_helper_source, usdt_attach_key, usdt_probe_name, UsdtInjectReport,
     UsdtMarker, USDT_MARKER_PREFIX, USDT_PROVIDER,
+};
+pub use verify_bundle::{
+    attach_verify_honesty, classify_media, default_escape_fixtures, refuse_durable_on_verify_fail,
+    run_verify_bundle, run_verify_escape_suite, EscapeFixture, EscapeSuiteReport, MediaClass,
+    VerifyBundleReport, VerifyBundleRequest, VerifyStageKind, VerifyStageResult,
+    VERIFY_DEADLINE_MS, VERIFY_TICKET,
 };
 
 use serde::{Deserialize, Serialize};

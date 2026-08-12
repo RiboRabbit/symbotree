@@ -502,9 +502,7 @@ fn deny_report(
 }
 
 fn complexity_note() -> String {
-    format!(
-        "O(S) stages S<=5; deadline={VERIFY_DEADLINE_MS}ms fail-closed; timeout=>O(1) Deny"
-    )
+    format!("O(S) stages S<=5; deadline={VERIFY_DEADLINE_MS}ms fail-closed; timeout=>O(1) Deny")
 }
 
 fn parse_ok(path: &str, source: &str) -> bool {
@@ -528,24 +526,18 @@ fn truncate(s: &str, max: usize) -> String {
 }
 
 /// Attach Verify honesty fields onto a surgery / closed-loop JSON object.
-pub fn attach_verify_honesty(obj: &mut serde_json::Map<String, Value>, report: &VerifyBundleReport) {
+pub fn attach_verify_honesty(
+    obj: &mut serde_json::Map<String, Value>,
+    report: &VerifyBundleReport,
+) {
     obj.insert("verify_ticket".into(), json!(report.ticket));
     obj.insert("verify_passed".into(), json!(report.verify_passed));
     obj.insert("verify_stages".into(), json!(report.stages));
     obj.insert("verify_timed_out".into(), json!(report.timed_out));
     obj.insert("escape".into(), json!(report.escape));
-    obj.insert(
-        "verify_media_class".into(),
-        json!(report.media_class),
-    );
-    obj.insert(
-        "verify_deadline_ms".into(),
-        json!(report.deadline_ms),
-    );
-    obj.insert(
-        "verify_complexity".into(),
-        json!(report.complexity),
-    );
+    obj.insert("verify_media_class".into(), json!(report.media_class));
+    obj.insert("verify_deadline_ms".into(), json!(report.deadline_ms));
+    obj.insert("verify_complexity".into(), json!(report.complexity));
     if let Some(code) = &report.refuse_code {
         obj.insert("verify_refuse_code".into(), json!(code));
     }
@@ -747,8 +739,7 @@ pub fn run_verify_escape_suite(fixtures: &[EscapeFixture]) -> EscapeSuiteReport 
         };
         let report = run_verify_bundle(&req);
         // Fail-closed invariant: escape field must stay 0; verify_passed matches expect.
-        let escaped = report.escape != f.expect_escape
-            || (report.verify_passed != f.expect_passed);
+        let escaped = report.escape != f.expect_escape || (report.verify_passed != f.expect_passed);
         // Also count as escape if Verify failed but refuse_code missing (soft-admit smell).
         let soft = !report.verify_passed && report.refuse_code.is_none();
         if escaped || soft {
@@ -814,25 +805,26 @@ mod tests {
 
     #[test]
     fn media_schema_miss_refuses() {
-        let r = run_verify_bundle(&VerifyBundleRequest::media(
-            "a.json",
-            "{}",
-            false,
-        ));
+        let r = run_verify_bundle(&VerifyBundleRequest::media("a.json", "{}", false));
         assert!(!r.verify_passed);
-        assert!(r.stages.iter().any(|s| s.stage == "schema" && s.status == "fail"));
-        assert!(r.stages.iter().any(|s| s.stage == "compile" && s.status == "skip"));
+        assert!(r
+            .stages
+            .iter()
+            .any(|s| s.stage == "schema" && s.status == "fail"));
+        assert!(r
+            .stages
+            .iter()
+            .any(|s| s.stage == "compile" && s.status == "skip"));
     }
 
     #[test]
     fn media_schema_pass_skips_compile() {
-        let r = run_verify_bundle(&VerifyBundleRequest::media(
-            "a.json",
-            r#"{"a":1}"#,
-            true,
-        ));
+        let r = run_verify_bundle(&VerifyBundleRequest::media("a.json", r#"{"a":1}"#, true));
         assert!(r.verify_passed, "{r:?}");
-        assert!(r.stages.iter().any(|s| s.stage == "compile" && s.status == "skip"));
+        assert!(r
+            .stages
+            .iter()
+            .any(|s| s.stage == "compile" && s.status == "skip"));
     }
 
     #[test]
@@ -842,7 +834,10 @@ mod tests {
             "// empty module\n",
         ));
         assert!(r.verify_passed, "{r:?}");
-        assert!(r.stages.iter().any(|s| s.stage == "compile" && s.status == "skip"));
+        assert!(r
+            .stages
+            .iter()
+            .any(|s| s.stage == "compile" && s.status == "skip"));
     }
 
     #[test]

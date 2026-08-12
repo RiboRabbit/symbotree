@@ -1695,18 +1695,30 @@ fn parse_source_file(
     Ok((language, source, parsed))
 }
 
-/// AGENT-3707: non-AST adapter apply via existing `execute_ast_surgery` surface.
-fn execute_media_adapter_rail(
-    path: &str,
-    patch: &MediaPatch,
+/// AGENT-3707 + AGENT-3709 media-rail apply options (keeps arg count clippy-clean).
+struct MediaAdapterRailOpts<'a> {
+    path: &'a str,
+    patch: &'a MediaPatch,
     dry_run: bool,
-    root: &Path,
+    root: &'a Path,
     working_set_cost: usize,
     budget_tokens: usize,
-    cache: Option<&str>,
+    cache: Option<&'a str>,
     force_verify_fail: bool,
     force_verify_timeout: bool,
-) -> Result<Value, PlatformError> {
+}
+
+/// AGENT-3707: non-AST adapter apply via existing `execute_ast_surgery` surface.
+fn execute_media_adapter_rail(opts: MediaAdapterRailOpts<'_>) -> Result<Value, PlatformError> {
+    let path = opts.path;
+    let patch = opts.patch;
+    let dry_run = opts.dry_run;
+    let root = opts.root;
+    let working_set_cost = opts.working_set_cost;
+    let budget_tokens = opts.budget_tokens;
+    let cache = opts.cache;
+    let force_verify_fail = opts.force_verify_fail;
+    let force_verify_timeout = opts.force_verify_timeout;
     let _ = cache;
     if let Err(err) = refuse_path_escape(root, path) {
         let mut extras = serde_json::Map::new();
@@ -1785,12 +1797,7 @@ fn execute_media_adapter_rail(
             vreq.force_timeout = force_verify_timeout;
             stamp_with_verify_gate(&mut value, path, &modified, dry_run, vreq)?;
             // Re-read honesty: dry_run / Verify-fail must keep applied=0.
-            if dry_run
-                || value
-                    .get("verify_passed")
-                    .and_then(|v| v.as_bool())
-                    == Some(false)
-            {
+            if dry_run || value.get("verify_passed").and_then(|v| v.as_bool()) == Some(false) {
                 if let Some(obj) = value.as_object_mut() {
                     obj.insert("applied".into(), json!(0));
                     obj.insert("persisted".into(), json!(false));
@@ -1878,13 +1885,7 @@ fn execute_greenfield_inject(opts: GreenfieldApplyOpts<'_>) -> Result<Value, Pla
     let mut vreq = VerifyBundleRequest::greenfield(opts.path, &report.source);
     vreq.force_fail = opts.force_verify_fail;
     vreq.force_timeout = opts.force_verify_timeout;
-    stamp_with_verify_gate(
-        &mut value,
-        opts.path,
-        &report.source,
-        opts.dry_run,
-        vreq,
-    )?;
+    stamp_with_verify_gate(&mut value, opts.path, &report.source, opts.dry_run, vreq)?;
 
     let persisted = value
         .get("persisted")
@@ -2003,17 +2004,17 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
         };
         let budget = req.budget_tokens.unwrap_or(DEFAULT_RESPONSE_BUDGET_TOKENS);
         let sum_c = req.working_set_cost.unwrap_or(0);
-        return execute_media_adapter_rail(
-            &path,
+        return execute_media_adapter_rail(MediaAdapterRailOpts {
+            path: &path,
             patch,
             dry_run,
-            &root,
-            sum_c,
-            budget,
-            req.cache.as_deref(),
-            req.force_verify_fail,
-            req.force_verify_timeout,
-        );
+            root: &root,
+            working_set_cost: sum_c,
+            budget_tokens: budget,
+            cache: req.cache.as_deref(),
+            force_verify_fail: req.force_verify_fail,
+            force_verify_timeout: req.force_verify_timeout,
+        });
     }
 
     // WORLD-3605: durable apply under lease regime (when world_id+agent_id set).
@@ -2515,15 +2516,8 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
             let mut vreq = VerifyBundleRequest::ast(&path, &decoded.modified_source);
             vreq.force_fail = req.force_verify_fail;
             vreq.force_timeout = req.force_verify_timeout;
-            vreq.run_compile = req.compile
-                && !decoded.compile.as_ref().is_some_and(|c| c.success);
-            stamp_with_verify_gate(
-                &mut value,
-                &path,
-                &decoded.modified_source,
-                dry_run,
-                vreq,
-            )?;
+            vreq.run_compile = req.compile && !decoded.compile.as_ref().is_some_and(|c| c.success);
+            stamp_with_verify_gate(&mut value, &path, &decoded.modified_source, dry_run, vreq)?;
             Ok(value)
         }
         Err(err) => {

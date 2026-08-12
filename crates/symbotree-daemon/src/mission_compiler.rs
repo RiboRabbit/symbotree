@@ -822,9 +822,7 @@ fn emit_calls_for(
             calls
         }
         "verify_on_apply" => {
-            let path = path
-                .as_deref()
-                .unwrap_or("samples/intent/raw_sql.rs");
+            let path = path.as_deref().unwrap_or("samples/intent/raw_sql.rs");
             let name = name.as_deref().unwrap_or("RawSQLExecution");
             vec![
                 ToolCall {
