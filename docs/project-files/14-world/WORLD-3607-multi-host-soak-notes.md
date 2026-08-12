@@ -23,9 +23,14 @@ human_unlock_3523_multi_host_soak (env or .symbotree artifact) MUST be present
          e4_fs_stitch stays absent_single_host_poc
 ```
 
-Live Phase 0 + post-redeploy: unlock **absent** → honesty path only. Fixture/unit paths may set
-`SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK=granted` under `ENV_LOCK` to prove
-bit-identity / LWW / peer-absent / cross-tenant refuse — **not** a live claim.
+Live Phase 0 + post-redeploy historically: unlock **absent** → honesty path only.
+**AGENT-3712 unlock grant (2026-08-12):** product_owner GRANTED
+`human_unlock_3523_multi_host_soak` (see
+`docs/project-files/16-agent-fluency/AGENT-3712-unlock-grant-evidence.json`).
+Runtime still needs env or gitignored artifact; plane FS isolation applies.
+Fixture/unit paths may set `SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK=granted`
+under `ENV_LOCK` to prove bit-identity / LWW / peer-absent / cross-tenant refuse.
+Live two-host claim only after AGENT-3712 evidence — **do not fake**.
 
 ## Complexity
 
@@ -39,9 +44,10 @@ bit-identity / LWW / peer-absent / cross-tenant refuse — **not** a live claim.
 
 ## Handoff
 
-**WORLD-3608** next (fleet KPI / PoA). With unlock absent, 3608 may mark
-**single-host proven**. Residual: LIVE-0004..0010; L5 forbidden; live two-host
-when unlock granted.
+**WORLD-3608** next (fleet KPI / PoA). Historical unlock-absent → **single-host proven**.
+With product unlock **GRANTED** for AGENT-3712, live two-host is authorized when
+runtime env/artifact is present and two real hosts exist — do not fake.
+Residual: LIVE-0004..0010; L5 still separately gated.
 
 ## Stress-test (honest limits)
 

@@ -53,3 +53,4 @@ third_party/bpftime/build/
 samples/bpftime/.output/
 samples/bpftime/victim
 .symbotree/human_unlock_3710_l5.json
+.symbotree/human_unlock_3523_multi_host_soak.json

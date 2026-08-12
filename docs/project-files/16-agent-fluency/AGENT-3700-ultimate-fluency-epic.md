@@ -16,7 +16,7 @@
 4. **Portfolio baseline (proof docket, measured constants):** under assumed job mix 50/20/15/10/5,
    \(\mathbb{E}[J_{\mathrm{opt}}]\approx 787.6\), \(\mathbb{E}[J_{\mathrm{naive}}]\approx 2087.4\), \(\mathbb{E}[\Gamma]\approx 2.65\) — **realized only if agents follow opt playbooks**.
 5. **Default ship shape:** library + Cursor skill / orchestrator first; **new MCP tool only if AGENT-3702 proves skill insufficient** (explicit unlock). Prefer `mcp_tools_new=0`.
-6. **WORLD-3607 multi-host** remains unlock-gated; this epic tracks fluency-on-fleet as AGENT-3712 residual, does not fake two-host proof.
+6. **WORLD-3607 multi-host** remains unlock-gated at runtime; product grant `human_unlock_3523_multi_host_soak` is **GRANTED** for AGENT-3712 (see unlock-grant evidence) — still do not fake two-host proof.
 7. **Maturity pin** unchanged unless AGENT-3711 audited retrain path (inherits COGARCH-3522 discipline).
 
 ---
@@ -254,9 +254,10 @@ Preferred ship shapes: ADR freeze → mission realizes known \(J\) → actuation
 |--|--|
 | **Builds** | Reuse WORLD-3607 transports; prove mission+WorldCommit bit-identity across hosts under unlock |
 | **Deps** | 3702; WORLD-3607 unlock; sticky/3520 |
+| **Unlock** | `human_unlock_3523_multi_host_soak` **GRANTED** (product_owner; see `AGENT-3712-unlock-grant-evidence.json`) — runtime still requires env/artifact |
 | **Claim** | Same-tenant `sync_bit_identical` (or documented LWW); cross-tenant leakage \(=0\) |
-| **Metric** | two-host proof JSON; unlock-absent honesty retained |
-| **Gate** | unlock + live two-host — **do not fake** |
+| **Metric** | two-host proof JSON; unlock-absent path still tested for honesty |
+| **Gate** | unlock present + live two-host — **do not fake** |
 | **QA** | peer absent refuse; redeploy lag controls |
 
 ### AGENT-3713 — Task algebra suite \(\mathcal{F}\) + \(\mathrm{Cov}_{\mathcal{T}}\)
