@@ -102,7 +102,7 @@ WORLD-3600..3608 field                  ✅ (3607 unlock-absent; L5 forbidden)
 LIVE-0010 codegen honesty               ✅ refuse shape — templates still incomplete
 ─────────────────────────────────────────
 Mission compiler / skill                ❌ AGENT-3702
-Playbook CI gate realizing E[Γ]         ❌ AGENT-3703
+**Playbook CI gate realizing E[Γ]**         ✅ AGENT-3703
 Kind catalog Cov_K=1                    ❌ AGENT-3704
 Greenfield FileRoot                     ❌ AGENT-3705
 Novel splice rail                       ❌ AGENT-3706

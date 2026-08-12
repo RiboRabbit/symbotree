@@ -1,0 +1,312 @@
+{
+  "ticket": "AGENT-3703",
+  "epic": "AGENT-3700",
+  "status": "implemented",
+  "measured_at": "2026-08-12",
+  "claim": "Expanded playbook DAG |P|=14\u226432 covering Nav/Loc/SAST/Heal/Resume (+heavy-roam outlier); Mut/New/Verify stub_not_yet; harness_optimal_beats_naive CI green under LOAD=0; known-symbol land-skip=1.0; mcp_tools_new=0",
+  "j_model": {
+    "alpha": 1,
+    "beta": 50,
+    "gamma": 200
+  },
+  "assumptions": [
+    "Cost model frozen from COGARCH-3525 / AGENT-3701",
+    "Heavy-roam live T=853 (world.rs) is an outlier row in Phase-1 suite, not a median driver",
+    "Mut/New/Verify remain stub_not_yet until AGENT-3704..3709",
+    "Mission reply field surface unchanged from AGENT-3702; ticket id bumped to AGENT-3703",
+    "No MCP mission tool; unlock refuse path retained"
+  ],
+  "playbook_count": 14,
+  "max_playbooks": 32,
+  "select_complexity": "O(|P|), |P|<=32",
+  "full_playbooks": [
+    "locate_edit_known_symbol",
+    "locate_known_symbol",
+    "explore_unknown_crate",
+    "heavy_roam_explore",
+    "world_navigate",
+    "sast_known_file",
+    "heal_queue_drain",
+    "heal_sast_known_file",
+    "closed_loop_status",
+    "resume_null_delta"
+  ],
+  "stub_playbooks": [
+    "mutate_via_template",
+    "greenfield_inject",
+    "novel_splice",
+    "verify_on_apply"
+  ],
+  "acceptance": {
+    "known_symbol_gamma": 8.636363636363637,
+    "known_symbol_gamma_min": 6.0,
+    "known_symbol_j_opt": 220.0,
+    "known_symbol_j_naive": 1900.0,
+    "known_symbol_j_le_naive_third": true,
+    "explore_gamma": 1.6598890942698705,
+    "explore_gamma_min": 1.5,
+    "suite_median_gamma": 8.93961038961039,
+    "suite_median_gamma_without_heavy_roam": 9.242857142857142,
+    "suite_median_gamma_min": 2.0,
+    "heavy_roam_t": 853.0,
+    "heavy_roam_gamma": 1.309674282936315,
+    "heavy_roam_flips_median": false,
+    "known_symbol_land_skip_rate": 1.0,
+    "harness_optimal_beats_naive": true,
+    "land_on_known_delta_j_floor": 1154.0,
+    "land_on_known_regression_caught": true,
+    "mcp_tools_new": 0,
+    "maturity_sha256_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "load": 0,
+    "silent_plastic_promote": false,
+    "flakiness": 0
+  },
+  "golden": {
+    "goal": "edit allowlist.rs::from_names",
+    "playbook_id": "locate_edit_known_symbol",
+    "next_calls": [
+      "query_ast_node(path,name)",
+      "pack_context(mode=edit,hash,node_id)"
+    ],
+    "must_not_include": [
+      "pack_context mode=land"
+    ],
+    "j_estimate": 220.0,
+    "gamma_known": 8.636363636363637
+  },
+  "per_job": [
+    {
+      "job": "locate_edit_known_symbol",
+      "naive": {
+        "T": 1800,
+        "S": 2,
+        "E": 0,
+        "J": 1900
+      },
+      "optimal": {
+        "T": 120,
+        "S": 2,
+        "E": 0,
+        "J": 220
+      },
+      "gamma": 8.636363636363637,
+      "delta_j": -1680,
+      "heavy_roam_outlier": false
+    },
+    {
+      "job": "explore_unknown_crate",
+      "naive": {
+        "T": 2594,
+        "S": 2,
+        "E": 0,
+        "J": 2694
+      },
+      "optimal": {
+        "T": 1523,
+        "S": 2,
+        "E": 0,
+        "J": 1623
+      },
+      "gamma": 1.6598890942698705,
+      "delta_j": -1071,
+      "heavy_roam_outlier": false
+    },
+    {
+      "job": "heal_sast_known_file",
+      "naive": {
+        "T": 1144,
+        "S": 3,
+        "E": 0,
+        "J": 1294
+      },
+      "optimal": {
+        "T": 40,
+        "S": 2,
+        "E": 0,
+        "J": 140
+      },
+      "gamma": 9.242857142857142,
+      "delta_j": -1154,
+      "heavy_roam_outlier": false
+    },
+    {
+      "job": "world_navigate",
+      "naive": {
+        "T": 2070,
+        "S": 6,
+        "E": 2,
+        "J": 2770
+      },
+      "optimal": {
+        "T": 2070,
+        "S": 4,
+        "E": 0,
+        "J": 2270
+      },
+      "gamma": 1.2202643171806167,
+      "delta_j": -500,
+      "heavy_roam_outlier": false
+    },
+    {
+      "job": "closed_loop_status",
+      "naive": {
+        "T": 1184,
+        "S": 3,
+        "E": 0,
+        "J": 1334
+      },
+      "optimal": {
+        "T": 80,
+        "S": 2,
+        "E": 0,
+        "J": 180
+      },
+      "gamma": 7.411111111111111,
+      "delta_j": -1154,
+      "heavy_roam_outlier": false
+    },
+    {
+      "job": "locate_known_symbol",
+      "naive": {
+        "T": 1800,
+        "S": 2,
+        "E": 0,
+        "J": 1900
+      },
+      "optimal": {
+        "T": 80,
+        "S": 1,
+        "E": 0,
+        "J": 130
+      },
+      "gamma": 14.615384615384615,
+      "delta_j": -1770,
+      "heavy_roam_outlier": false
+    },
+    {
+      "job": "sast_known_file",
+      "naive": {
+        "T": 1144,
+        "S": 2,
+        "E": 0,
+        "J": 1244
+      },
+      "optimal": {
+        "T": 40,
+        "S": 1,
+        "E": 0,
+        "J": 90
+      },
+      "gamma": 13.822222222222223,
+      "delta_j": -1154,
+      "heavy_roam_outlier": false
+    },
+    {
+      "job": "heal_queue_drain",
+      "naive": {
+        "T": 1124,
+        "S": 2,
+        "E": 0,
+        "J": 1224
+      },
+      "optimal": {
+        "T": 20,
+        "S": 1,
+        "E": 0,
+        "J": 70
+      },
+      "gamma": 17.485714285714284,
+      "delta_j": -1154,
+      "heavy_roam_outlier": false
+    },
+    {
+      "job": "resume_null_delta",
+      "naive": {
+        "T": 1104,
+        "S": 1,
+        "E": 0,
+        "J": 1154
+      },
+      "optimal": {
+        "T": 50,
+        "S": 1,
+        "E": 0,
+        "J": 100
+      },
+      "gamma": 11.54,
+      "delta_j": -1054,
+      "heavy_roam_outlier": false
+    },
+    {
+      "job": "heavy_roam_explore",
+      "naive": {
+        "T": 2594,
+        "S": 2,
+        "E": 0,
+        "J": 2694
+      },
+      "optimal": {
+        "T": 1957,
+        "S": 2,
+        "E": 0,
+        "J": 2057
+      },
+      "gamma": 1.309674282936315,
+      "delta_j": -637,
+      "heavy_roam_outlier": true
+    }
+  ],
+  "harness_optimal_beats_naive": {
+    "name": "harness_optimal_beats_naive",
+    "ok": true,
+    "ticket": "AGENT-3703",
+    "known_symbol": {
+      "gamma": 8.636363636363637,
+      "J_naive": 1900.0,
+      "J_opt": 220.0,
+      "j_opt_le_naive_third": true
+    },
+    "explore": {
+      "gamma": 1.6598890942698705
+    },
+    "suite_median_gamma": 8.93961038961039,
+    "suite_median_gamma_without_heavy_roam": 9.242857142857142,
+    "heavy_roam_gamma": 1.309674282936315,
+    "heavy_roam_flips_median": false,
+    "land_on_known_regression": {
+      "simulated_j": 1374.0,
+      "simulated_gamma": 1.3828238719068413,
+      "caught_by_harness": true
+    },
+    "failures": []
+  },
+  "scripted_eval": {
+    "fixture_count": 9,
+    "land_skip_rate": 1.0,
+    "first_call_optimal_rate": 1.0,
+    "follow_rate": 1.0,
+    "known_symbol_j_equals_bare_query_edit": true,
+    "bare_query_edit_j": 220.0,
+    "mcp_tools_new": 0,
+    "gate_pass": true
+  },
+  "stress_test": {
+    "scenario": "Expanded DAG keeps suite median \u0393\u22652 while known-symbol land-prepend (\u0394J\u2265+1154) would still look ok on median alone",
+    "proof": "harness checks known \u0393\u22656 and J_opt\u2264J_naive/3 independently; simulated land_on_known J=1374 \u2192 \u0393\u22481.38 fails known gate while median stays \u22652",
+    "caught_by_harness": true
+  },
+  "non_goals": [
+    "mcp_mission_default",
+    "edge_widen",
+    "AGENT-3704_plus",
+    "kind_catalog",
+    "FileRoot",
+    "ast_splice",
+    "L5",
+    "multi_host_fake",
+    "hot_path_SGD",
+    "silent_maturity"
+  ],
+  "next": "AGENT-3704"
+}

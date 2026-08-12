@@ -1,13 +1,17 @@
-"""AGENT-3702 mission compiler unit tests."""
+"""AGENT-3703 mission compiler + J harness unit tests."""
 
 from __future__ import annotations
 
 from symbotree_orchestrator.mission_compiler import (
     LAND_ON_KNOWN_DELTA_J_FLOOR,
     MATURITY_SHA256_PIN,
+    MAX_PLAYBOOKS,
+    TICKET,
     UNLOCK_ENV,
+    _PLAYBOOKS,
     ci_gate_report,
     compile_mission,
+    harness_optimal_beats_naive,
     mcp_mission_refuse,
     run_scripted_eval,
 )
@@ -25,6 +29,32 @@ def test_golden_allowlist_from_names():
     assert r["j_estimate"] == 220.0
     assert r["mcp_tools_new"] == 0
     assert "NAV" not in r["mission_steps"]
+    assert r["ticket"] == TICKET == "AGENT-3703"
+
+
+def test_locate_only_initiation():
+    r = compile_mission("locate symbol allowlist.rs::from_names")
+    assert r["ok"] is True
+    assert r["playbook_id"] == "locate_known_symbol"
+    assert r["land_emitted"] is False
+    assert len(r["next_calls"]) == 1
+    assert r["next_calls"][0]["tool"] == "query_ast_node"
+
+
+def test_sast_heal_resume_shapes():
+    sast = compile_mission("run sast scan on known file", path="samples/intent/raw_sql.c")
+    assert sast["playbook_id"] == "sast_known_file"
+    assert sast["next_calls"][0]["tool"] == "run_sast_scan"
+    assert sast["land_emitted"] is False
+
+    heal = compile_mission("drain heal queue")
+    assert heal["playbook_id"] == "heal_queue_drain"
+    assert heal["next_calls"][0]["tool"] == "list_heal_queue"
+
+    resume = compile_mission("resume null-delta evolve since H(S)")
+    assert resume["playbook_id"] == "resume_null_delta"
+    assert resume["next_calls"][0]["arguments"]["mode"] == "evolve"
+    assert resume["land_emitted"] is False
 
 
 def test_blank_goal_refuse():
@@ -63,7 +93,21 @@ def test_scripted_eval_gates():
     assert report["mcp_tools_new"] == 0
 
 
-def test_mcp_refuse_and_ci_gate(tmp_path, monkeypatch):
+def test_harness_optimal_beats_naive():
+    h = harness_optimal_beats_naive()
+    assert h["ok"] is True
+    assert h["known_symbol"]["gamma"] >= 6.0
+    assert h["explore"]["gamma"] >= 1.5
+    assert h["suite_median_gamma"] >= 2.0
+    assert h["suite_median_gamma_without_heavy_roam"] >= 2.0
+    assert h["heavy_roam_flips_median"] is False
+    assert h["land_on_known_regression"]["caught_by_harness"] is True
+    assert abs(h["known_symbol"]["gamma"] - 1900.0 / 220.0) < 1e-9
+
+
+def test_catalog_bound_and_mcp_refuse(tmp_path, monkeypatch):
+    assert len(_PLAYBOOKS) <= MAX_PLAYBOOKS
+    assert len(_PLAYBOOKS) >= 14
     monkeypatch.delenv(UNLOCK_ENV, raising=False)
     refuse = mcp_mission_refuse(tmp_path)
     assert refuse["ok"] is False
@@ -73,3 +117,4 @@ def test_mcp_refuse_and_ci_gate(tmp_path, monkeypatch):
     assert report["ok"] is True
     assert report["maturity_sha256_pin"] == MATURITY_SHA256_PIN
     assert report["mcp_tools_new"] == 0
+    assert report["harness_optimal_beats_naive"]["ok"] is True

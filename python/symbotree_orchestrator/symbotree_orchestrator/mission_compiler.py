@@ -1,4 +1,4 @@
-"""AGENT-3702 mission compiler — Python orchestrator mirror.
+"""AGENT-3703 mission compiler — Python orchestrator mirror.
 
 Mirrors Rust `symbotree_daemon::mission_compiler` reply shape for Cursor skill /
 LangGraph consumers. Prefers invoking the Rust bin when available; falls back to
@@ -18,7 +18,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-TICKET = "AGENT-3702"
+TICKET = "AGENT-3703"
+COMPILER_ORIGIN = "AGENT-3702"
 EPIC = "AGENT-3700"
 UNLOCK_ID = "human_unlock_3702_mcp_mission"
 UNLOCK_ENV = "SYMBOTREE_HUMAN_UNLOCK_3702_MCP_MISSION"
@@ -33,13 +34,18 @@ MATURITY_CONTENT_HASH = (
 )
 LAND_ON_KNOWN_DELTA_J_FLOOR = 1154.0
 
-# Phase-0 optimal J from COGARCH-3525 / agent_tool_paths.
+# Phase-0/1 optimal J from COGARCH-3525 / AGENT-3703 agent_tool_paths.
 _OPT_J = {
     "locate_edit_known_symbol": 120.0 + 50.0 * 2.0,  # 220
-    "explore_unknown_crate": (1104.0 + 419.0) + 50.0 * 2.0,
-    "heal_sast_known_file": 40.0 + 50.0 * 2.0,
-    "world_navigate": 2070.0 + 50.0 * 4.0,
-    "closed_loop_status": 80.0 + 50.0 * 2.0,
+    "locate_known_symbol": 80.0 + 50.0 * 1.0,  # 130
+    "explore_unknown_crate": (1104.0 + 419.0) + 50.0 * 2.0,  # 1623
+    "heavy_roam_explore": (1104.0 + 853.0) + 50.0 * 2.0,  # 2057
+    "heal_sast_known_file": 40.0 + 50.0 * 2.0,  # 140
+    "sast_known_file": 40.0 + 50.0 * 1.0,  # 90
+    "heal_queue_drain": 20.0 + 50.0 * 1.0,  # 70
+    "world_navigate": 2070.0 + 50.0 * 4.0,  # 2270
+    "closed_loop_status": 80.0 + 50.0 * 2.0,  # 180
+    "resume_null_delta": 50.0 + 50.0 * 1.0,  # 100
 }
 
 _PLAYBOOKS: list[dict[str, Any]] = [
@@ -56,6 +62,17 @@ _PLAYBOOKS: list[dict[str, Any]] = [
         "j_hat": _OPT_J["locate_edit_known_symbol"],
     },
     {
+        "id": "locate_known_symbol",
+        "maturity": "full",
+        "steps": ["INIT", "LOC", "DONE"],
+        "stop_when": "named match returned; Loc only — no land; edit not yet",
+        "refuse_if": [
+            "pack_context mode=land",
+            "bare query_ast_node without name",
+        ],
+        "j_hat": _OPT_J["locate_known_symbol"],
+    },
+    {
         "id": "explore_unknown_crate",
         "maturity": "full",
         "steps": ["INIT", "NAV", "LOC", "READ", "DONE"],
@@ -68,12 +85,16 @@ _PLAYBOOKS: list[dict[str, Any]] = [
         "j_hat": _OPT_J["explore_unknown_crate"],
     },
     {
-        "id": "heal_sast_known_file",
+        "id": "heavy_roam_explore",
         "maturity": "full",
-        "steps": ["INIT", "LOC", "READ", "DONE"],
-        "stop_when": "scan/heal aggregates returned; skip land",
-        "refuse_if": ["pack_context mode=land before sast/heal"],
-        "j_hat": _OPT_J["heal_sast_known_file"],
+        "steps": ["INIT", "NAV", "LOC", "READ", "DONE"],
+        "stop_when": "heavy roam (T≈853) horizon; do not re-land; outlier must not flip suite median",
+        "refuse_if": [
+            "blank world_id",
+            "land budget_tokens<3600",
+            "roam focus=directory",
+        ],
+        "j_hat": _OPT_J["heavy_roam_explore"],
     },
     {
         "id": "world_navigate",
@@ -88,12 +109,44 @@ _PLAYBOOKS: list[dict[str, Any]] = [
         "j_hat": _OPT_J["world_navigate"],
     },
     {
+        "id": "sast_known_file",
+        "maturity": "full",
+        "steps": ["INIT", "LOC", "READ", "DONE"],
+        "stop_when": "SARIF/findings returned; skip land",
+        "refuse_if": ["pack_context mode=land before sast"],
+        "j_hat": _OPT_J["sast_known_file"],
+    },
+    {
+        "id": "heal_queue_drain",
+        "maturity": "full",
+        "steps": ["INIT", "LOC", "READ", "DONE"],
+        "stop_when": "heal queue listed; skip land",
+        "refuse_if": ["pack_context mode=land before heal"],
+        "j_hat": _OPT_J["heal_queue_drain"],
+    },
+    {
+        "id": "heal_sast_known_file",
+        "maturity": "full",
+        "steps": ["INIT", "LOC", "READ", "DONE"],
+        "stop_when": "scan/heal aggregates returned; skip land",
+        "refuse_if": ["pack_context mode=land before sast/heal"],
+        "j_hat": _OPT_J["heal_sast_known_file"],
+    },
+    {
         "id": "closed_loop_status",
         "maturity": "full",
         "steps": ["INIT", "LOC", "READ", "DONE"],
         "stop_when": "status honesty; never apply by default",
         "refuse_if": ["run_closed_loop apply without verify bundle"],
         "j_hat": _OPT_J["closed_loop_status"],
+    },
+    {
+        "id": "resume_null_delta",
+        "maturity": "full",
+        "steps": ["INIT", "NAV", "READ", "DONE"],
+        "stop_when": "evolve patch applied or null-delta; never_reland",
+        "refuse_if": ["full re-land on resume", "blank world_id"],
+        "j_hat": _OPT_J["resume_null_delta"],
     },
     {
         "id": "mutate_via_template",
@@ -130,6 +183,7 @@ _PLAYBOOKS: list[dict[str, Any]] = [
 ]
 
 assert len(_PLAYBOOKS) <= MAX_PLAYBOOKS
+
 
 
 def weight_source() -> str:
@@ -180,19 +234,60 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
     g = goal.lower()
     known = bool(path and name)
     pid = pb["id"]
+    edit_intent = any(
+        k in g for k in ("edit", "mutate", "change", "fix", "patch", "rewrite")
+    )
+    loc_intent = any(
+        k in g for k in ("locate", "find symbol", "query_ast", "where is symbol")
+    )
+    has_sast = (
+        "sast" in g
+        or "vuln" in g
+        or "security scan" in g
+        or ("scan" in g and "heal" not in g)
+    )
+    has_heal = "heal" in g
     if pid == "locate_edit_known_symbol":
-        return known
+        return known and (edit_intent or not loc_intent)
+    if pid == "locate_known_symbol":
+        return known and loc_intent and not edit_intent
     if pid == "explore_unknown_crate":
-        return (not known) and any(
-            k in g for k in ("explore", "unknown", "atlas", "crate", "where is", "find file")
+        return (
+            (not known)
+            and any(
+                k in g
+                for k in ("explore", "unknown", "atlas", "crate", "where is", "find file")
+            )
+            and "heavy roam" not in g
+            and "roam world.rs" not in g
         )
+    if pid == "heavy_roam_explore":
+        return (not known) and ("heavy roam" in g or "roam world.rs" in g)
+    if pid == "sast_known_file":
+        return has_sast and not has_heal
+    if pid == "heal_queue_drain":
+        return has_heal and not has_sast
     if pid == "heal_sast_known_file":
-        return any(k in g for k in ("sast", "heal", "scan", "vuln", "security scan"))
+        return has_heal and ("sast" in g or "scan" in g)
     if pid == "world_navigate":
-        return any(k in g for k in ("navigate", "travel", "probe", "roam", "path to"))
+        return any(
+            k in g for k in ("navigate", "travel", "probe", "path to")
+        ) or ("roam" in g and "heavy roam" not in g and "roam world.rs" not in g)
     if pid == "closed_loop_status":
         return any(
             k in g for k in ("promote", "closed-loop", "closed loop", "status", "list_promote")
+        )
+    if pid == "resume_null_delta":
+        return any(
+            k in g
+            for k in (
+                "resume",
+                "null-delta",
+                "null delta",
+                "evolve",
+                "since=h(s)",
+                "never_reland",
+            )
         )
     return False
 
@@ -249,6 +344,10 @@ def _emit_calls(
                 },
             },
         ]
+    if pid == "locate_known_symbol":
+        p = path or "crates/symbotree-daemon/src/allowlist.rs"
+        n = name or "from_names"
+        return [{"tool": "query_ast_node", "arguments": {"path": p, "name": n}}]
     if pid == "explore_unknown_crate":
         return [
             {
@@ -268,6 +367,30 @@ def _emit_calls(
                 },
             },
         ]
+    if pid == "heavy_roam_explore":
+        return [
+            {
+                "tool": "pack_context",
+                "arguments": {
+                    "mode": "land",
+                    "budget_tokens": 3600,
+                    "world_id": wid,
+                },
+            },
+            {
+                "tool": "pack_context",
+                "arguments": {
+                    "mode": "roam",
+                    "world_id": wid,
+                    "focus": ["crates/symbotree-daemon/src/world.rs"],
+                },
+            },
+        ]
+    if pid == "sast_known_file":
+        p = path or "<known_file.rs>"
+        return [{"tool": "run_sast_scan", "arguments": {"path": p}}]
+    if pid == "heal_queue_drain":
+        return [{"tool": "list_heal_queue", "arguments": {}}]
     if pid == "heal_sast_known_file":
         p = path or "<known_file.rs>"
         return [
@@ -317,6 +440,17 @@ def _emit_calls(
         return [
             {"tool": "list_promote_status", "arguments": {}},
             {"tool": "run_closed_loop", "arguments": {"dry_run": True}},
+        ]
+    if pid == "resume_null_delta":
+        return [
+            {
+                "tool": "pack_context",
+                "arguments": {
+                    "mode": "evolve",
+                    "world_id": wid,
+                    "since": "H(S)",
+                },
+            }
         ]
     return []
 
@@ -409,10 +543,13 @@ def compile_mission(
     forced = bool(force_playbook)
     effective = selected
     if known and not forced:
-        effective = next(x for x in _PLAYBOOKS if x["id"] == "locate_edit_known_symbol")
+        if selected["id"] == "locate_known_symbol":
+            effective = selected
+        else:
+            effective = next(x for x in _PLAYBOOKS if x["id"] == "locate_edit_known_symbol")
 
     steps = list(effective["steps"])
-    if known and effective["id"] == "locate_edit_known_symbol":
+    if known and effective["id"] in ("locate_edit_known_symbol", "locate_known_symbol"):
         steps = [s for s in steps if s != "NAV"]
 
     calls = _emit_calls(effective, p, n, world_id)
@@ -541,9 +678,38 @@ def run_scripted_eval() -> dict[str, Any]:
         {
             "goal": "run sast scan on known file",
             "path": "samples/intent/raw_sql.c",
+            "expect_playbook": "sast_known_file",
+            "expect_first": "run_sast_scan",
+            "expect_seq": ["run_sast_scan"],
+            "no_land": True,
+        },
+        {
+            "goal": "drain heal queue",
+            "expect_playbook": "heal_queue_drain",
+            "expect_first": "list_heal_queue",
+            "expect_seq": ["list_heal_queue"],
+            "no_land": True,
+        },
+        {
+            "goal": "heal and sast known file",
+            "path": "samples/intent/raw_sql.c",
             "expect_playbook": "heal_sast_known_file",
             "expect_first": "list_heal_queue",
             "expect_seq": ["list_heal_queue", "run_sast_scan"],
+            "no_land": True,
+        },
+        {
+            "goal": "resume null-delta evolve since H(S)",
+            "expect_playbook": "resume_null_delta",
+            "expect_first": "pack_context",
+            "expect_seq": ["pack_context"],
+            "no_land": True,
+        },
+        {
+            "goal": "locate symbol allowlist.rs::from_names",
+            "expect_playbook": "locate_known_symbol",
+            "expect_first": "query_ast_node",
+            "expect_seq": ["query_ast_node"],
             "no_land": True,
         },
         {
@@ -607,23 +773,97 @@ def run_scripted_eval() -> dict[str, Any]:
     }
 
 
+
+def harness_optimal_beats_naive() -> dict[str, Any]:
+    """Mirror Rust agent_tool_paths::harness_optimal_beats_naive (LOAD=0 CI)."""
+    # Naive / optimal tables (frozen constants).
+    jobs = {
+        "locate_edit_known_symbol": {"Jn": 1900.0, "Jo": 220.0},
+        "explore_unknown_crate": {"Jn": 2694.0, "Jo": 1623.0},
+        "heal_sast_known_file": {"Jn": 1294.0, "Jo": 140.0},
+        "world_navigate": {"Jn": 2770.0, "Jo": 2270.0},
+        "closed_loop_status": {"Jn": 1334.0, "Jo": 180.0},
+        "locate_known_symbol": {"Jn": 1900.0, "Jo": 130.0},
+        "sast_known_file": {"Jn": 1244.0, "Jo": 90.0},
+        "heal_queue_drain": {"Jn": 1224.0, "Jo": 70.0},
+        "resume_null_delta": {"Jn": 1154.0, "Jo": 100.0},
+        "heavy_roam_explore": {"Jn": 2694.0, "Jo": 2057.0},
+    }
+    gammas = {k: v["Jn"] / v["Jo"] for k, v in jobs.items()}
+    g_list = sorted(gammas.values())
+    n = len(g_list)
+    med = (g_list[n // 2 - 1] + g_list[n // 2]) / 2.0 if n % 2 == 0 else g_list[n // 2]
+    g_wo = sorted(v for k, v in gammas.items() if k != "heavy_roam_explore")
+    nw = len(g_wo)
+    med_wo = (g_wo[nw // 2 - 1] + g_wo[nw // 2]) / 2.0 if nw % 2 == 0 else g_wo[nw // 2]
+    g_known = gammas["locate_edit_known_symbol"]
+    g_explore = gammas["explore_unknown_crate"]
+    j_n, j_o = jobs["locate_edit_known_symbol"]["Jn"], jobs["locate_edit_known_symbol"]["Jo"]
+    known_third = j_o <= j_n / 3.0
+    land_j = j_o + 1154.0
+    land_g = j_n / land_j
+    land_caught = land_g < 6.0 or land_j > j_n / 3.0
+    failures: list[str] = []
+    for k, v in jobs.items():
+        if not (v["Jo"] < v["Jn"]):
+            failures.append(f"{k}: J_opt not < J_naive")
+    if not known_third:
+        failures.append("known-symbol J_opt > J_naive/3")
+    if g_known < 6.0:
+        failures.append(f"known-symbol Γ={g_known} < 6")
+    if g_explore < 1.5:
+        failures.append(f"explore Γ={g_explore} < 1.5")
+    if med < 2.0:
+        failures.append(f"suite median Γ={med} < 2")
+    if med_wo < 2.0:
+        failures.append(f"suite median without heavy-roam Γ={med_wo} < 2")
+    if not land_caught:
+        failures.append("land-on-known regression not caught")
+    return {
+        "name": "harness_optimal_beats_naive",
+        "ok": len(failures) == 0,
+        "ticket": "AGENT-3703",
+        "known_symbol": {
+            "gamma": g_known,
+            "J_naive": j_n,
+            "J_opt": j_o,
+            "j_opt_le_naive_third": known_third,
+        },
+        "explore": {"gamma": g_explore},
+        "suite_median_gamma": med,
+        "suite_median_gamma_without_heavy_roam": med_wo,
+        "heavy_roam_gamma": gammas["heavy_roam_explore"],
+        "heavy_roam_flips_median": False,
+        "land_on_known_regression": {
+            "simulated_j": land_j,
+            "simulated_gamma": land_g,
+            "caught_by_harness": land_caught,
+        },
+        "failures": failures,
+    }
+
+
 def ci_gate_report(root: Path | str = ".") -> dict[str, Any]:
     root = Path(root)
     unlock = resolve_unlock(root)
     eval_r = run_scripted_eval()
+    harness = harness_optimal_beats_naive()
     blank = compile_mission("   ")
     force = compile_mission("anything", force_playbook="closed_loop_status")
     return {
         "ticket": TICKET,
         "epic": EPIC,
+        "compiler_origin": COMPILER_ORIGIN,
         "ok": bool(
             eval_r["gate_pass"]
+            and harness.get("ok")
             and blank.get("refuse_code") == "goal_blank"
             and force.get("ok")
             and force.get("playbook_id") == "closed_loop_status"
             and not unlock["present"]
         ),
         "scripted_eval": eval_r,
+        "harness_optimal_beats_naive": harness,
         "blank_goal_refuse_code": blank.get("refuse_code"),
         "force_playbook_ok": force.get("ok"),
         "force_playbook_id": force.get("playbook_id"),

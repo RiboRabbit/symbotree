@@ -6153,16 +6153,25 @@ phases:
         title: Playbook DAG expansion + J harness CI gate
         epic: AGENT-3700
         priority: 190
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            docs/project-files/16-agent-fluency/AGENT-3703-playbook-harness-notes.md,
+            docs/project-files/16-agent-fluency/AGENT-3703-playbook-harness-evidence.json,
             crates/symbotree-daemon/src/agent_tool_paths.rs,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+            crates/symbotree-daemon/tests/agent_3703_playbook_harness.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py,
+            python/symbotree_orchestrator/tests/test_mission_compiler.py,
             docs/project-files/15-cognitive/COGARCH-3525-agent-tool-use-standard-evidence.json,
           ]
         notes: >
-          Expand P; CI harness_optimal_beats_naive. Known-symbol Gamma>=6;
-          suite-median Gamma>=2.0 Phase-1. Heavy-roam outlier must not flip median.
+          Expanded P to 14 (≤32) covering Nav/Loc/SAST/Heal/Resume + heavy-roam outlier;
+          Mut/New/Verify stay stub_not_yet. harness_optimal_beats_naive CI: known Γ≥6
+          (1900/220≈8.64), explore Γ≥1.5, suite-median Γ≥2.0; heavy-roam T=853 does not
+          flip median; land-skip=1.0; land-on-known ΔJ≥+1154 caught independently of median.
+          mcp_tools_new=0. Maturity 5e29a6ec… untouched. Next: AGENT-3704.
         depends_on: [AGENT-3702]
 
       - id: AGENT-3704

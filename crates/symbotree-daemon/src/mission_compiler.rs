@@ -1,26 +1,29 @@
-//! AGENT-3702 — Mission compiler (Phase 47 / AGENT-3700).
+//! AGENT-3703 — Mission compiler playbook DAG + J harness (Phase 47 / AGENT-3700).
 //!
-//! Deterministic `SelectPlaybook(g)` over a finite catalog (`|P|≤32`) plus a
-//! `MissionStep` state machine that emits `next_calls[]` realizing COGARCH-3525
-//! optimal \(J\) rows. Public surface is library + bin + Python/Cursor skill;
-//! MCP tool `mission` is **not** registered by default (`mcp_tools_new=0`).
-//! Unlock `human_unlock_3702_mcp_mission` only documents the refuse path —
-//! never widens autonomy-edge.
+//! Extends AGENT-3702 `SelectPlaybook(g)` (`|P|≤32`, exact argmin on \(\hat J\))
+//! with Nav/Loc/Mut/New/SAST/Heal/Resume initiation shapes. Mut/New/Verify remain
+//! `stub_not_yet` (3704–3706/3709). MCP tool `mission` stays unregistered
+//! (`mcp_tools_new=0`). Reply surface fields unchanged.
 //!
 //! Hard rule: known `(path, name)` → NEVER land/roam first; emit
-//! `query_ast_node` → `pack_context` edit only.
+//! `query_ast_node` → `pack_context` edit (or Loc-only query) — never land.
 //!
 //! Cost model (frozen): \(J = 1\cdot T + 50\cdot S + 200\cdot E\).
+//! CI gate: `harness_optimal_beats_naive` (known Γ≥6; explore Γ≥1.5; median Γ≥2.0).
 
-use crate::agent_tool_paths::{optimal_cost, Job, ALPHA, BETA, GAMMA};
+use crate::agent_tool_paths::{
+    harness_optimal_beats_naive, optimal_cost, Job, ALPHA, BETA, GAMMA,
+};
 use crate::allowlist::ToolAllowlist;
 use crate::structured_refuse::tool_refuse;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
-pub const MISSION_TICKET: &str = "AGENT-3702";
+pub const MISSION_TICKET: &str = "AGENT-3703";
 pub const MISSION_EPIC: &str = "AGENT-3700";
+/// Prior ticket that shipped the compiler façade (reply shape frozen).
+pub const MISSION_COMPILER_ORIGIN: &str = "AGENT-3702";
 pub const UNLOCK_ID: &str = "human_unlock_3702_mcp_mission";
 pub const UNLOCK_ENV: &str = "SYMBOTREE_HUMAN_UNLOCK_3702_MCP_MISSION";
 pub const UNLOCK_ARTIFACT_REL: &str = ".symbotree/human_unlock_3702_mcp_mission.json";
@@ -131,7 +134,8 @@ struct Playbook {
     refuse_if: &'static [&'static str],
 }
 
-/// Finite catalog `|P|≤32`. Full rows from COGARCH-3525; stubs for later atoms.
+/// Finite catalog `|P|≤32`. Phase-1 full rows cover Nav/Loc/SAST/Heal/Resume;
+/// Mut/New/Verify stay stub_not_yet for AGENT-3704..3709.
 const PLAYBOOKS: &[Playbook] = &[
     Playbook {
         id: "locate_edit_known_symbol",
@@ -142,6 +146,17 @@ const PLAYBOOKS: &[Playbook] = &[
         refuse_if: &[
             "pack_context mode=land",
             "pack_context mode=roam",
+            "bare query_ast_node without name",
+        ],
+    },
+    Playbook {
+        id: "locate_known_symbol",
+        job: Some(Job::LocateKnownSymbol),
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Loc],
+        stop_when: "named match returned; Loc only — no land; edit not yet",
+        refuse_if: &[
+            "pack_context mode=land",
             "bare query_ast_node without name",
         ],
     },
@@ -158,12 +173,16 @@ const PLAYBOOKS: &[Playbook] = &[
         ],
     },
     Playbook {
-        id: "heal_sast_known_file",
-        job: Some(Job::HealSastKnownFile),
+        id: "heavy_roam_explore",
+        job: Some(Job::HeavyRoamExplore),
         maturity: PlaybookMaturity::Full,
-        body_steps: &[MissionStep::Loc, MissionStep::Read],
-        stop_when: "scan/heal aggregates returned; skip land",
-        refuse_if: &["pack_context mode=land before sast/heal"],
+        body_steps: &[MissionStep::Nav, MissionStep::Loc, MissionStep::Read],
+        stop_when: "heavy roam (T≈853) horizon; do not re-land; outlier must not flip suite median",
+        refuse_if: &[
+            "blank world_id",
+            "land budget_tokens<3600",
+            "roam focus=directory",
+        ],
     },
     Playbook {
         id: "world_navigate",
@@ -178,12 +197,47 @@ const PLAYBOOKS: &[Playbook] = &[
         ],
     },
     Playbook {
+        id: "sast_known_file",
+        job: Some(Job::SastKnownFile),
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Loc, MissionStep::Read],
+        stop_when: "SARIF/findings returned; skip land",
+        refuse_if: &["pack_context mode=land before sast"],
+    },
+    Playbook {
+        id: "heal_queue_drain",
+        job: Some(Job::HealQueueDrain),
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Loc, MissionStep::Read],
+        stop_when: "heal queue listed; skip land",
+        refuse_if: &["pack_context mode=land before heal"],
+    },
+    Playbook {
+        id: "heal_sast_known_file",
+        job: Some(Job::HealSastKnownFile),
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Loc, MissionStep::Read],
+        stop_when: "scan/heal aggregates returned; skip land",
+        refuse_if: &["pack_context mode=land before sast/heal"],
+    },
+    Playbook {
         id: "closed_loop_status",
         job: Some(Job::ClosedLoopStatus),
         maturity: PlaybookMaturity::Full,
         body_steps: &[MissionStep::Loc, MissionStep::Read],
         stop_when: "status honesty; never apply by default",
         refuse_if: &["run_closed_loop apply without verify bundle"],
+    },
+    Playbook {
+        id: "resume_null_delta",
+        job: Some(Job::ResumeNullDelta),
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Nav, MissionStep::Read],
+        stop_when: "evolve patch applied or null-delta; never_reland",
+        refuse_if: &[
+            "full re-land on resume",
+            "blank world_id",
+        ],
     },
     // Stubs — AGENT-3704..3709 atoms; force_playbook only until those tickets ship.
     Playbook {
@@ -283,8 +337,24 @@ fn initiation_matches(
 ) -> bool {
     let g = goal.goal.to_ascii_lowercase();
     let known = path.is_some() && name.is_some();
+    let edit_intent = g.contains("edit")
+        || g.contains("mutate")
+        || g.contains("change")
+        || g.contains("fix")
+        || g.contains("patch")
+        || g.contains("rewrite");
+    let loc_intent = g.contains("locate")
+        || g.contains("find symbol")
+        || g.contains("query_ast")
+        || g.contains("where is symbol");
+    let has_sast = g.contains("sast")
+        || g.contains("vuln")
+        || g.contains("security scan")
+        || (g.contains("scan") && !g.contains("heal"));
+    let has_heal = g.contains("heal");
     match p.id {
-        "locate_edit_known_symbol" => known,
+        "locate_edit_known_symbol" => known && (edit_intent || !loc_intent),
+        "locate_known_symbol" => known && loc_intent && !edit_intent,
         "explore_unknown_crate" => {
             !known
                 && (g.contains("explore")
@@ -293,19 +363,20 @@ fn initiation_matches(
                     || g.contains("crate")
                     || g.contains("where is")
                     || g.contains("find file"))
+                && !g.contains("heavy roam")
+                && !g.contains("roam world.rs")
         }
-        "heal_sast_known_file" => {
-            g.contains("sast")
-                || g.contains("heal")
-                || g.contains("scan")
-                || g.contains("vuln")
-                || g.contains("security scan")
+        "heavy_roam_explore" => {
+            !known && (g.contains("heavy roam") || g.contains("roam world.rs"))
         }
+        "sast_known_file" => has_sast && !has_heal,
+        "heal_queue_drain" => has_heal && !has_sast && !g.contains("sast"),
+        "heal_sast_known_file" => has_heal && (g.contains("sast") || g.contains("scan")),
         "world_navigate" => {
             g.contains("navigate")
                 || g.contains("travel")
                 || g.contains("probe")
-                || g.contains("roam")
+                || (g.contains("roam") && !g.contains("heavy roam") && !g.contains("roam world.rs"))
                 || g.contains("path to")
         }
         "closed_loop_status" => {
@@ -314,6 +385,14 @@ fn initiation_matches(
                 || g.contains("closed loop")
                 || g.contains("status")
                 || g.contains("list_promote")
+        }
+        "resume_null_delta" => {
+            g.contains("resume")
+                || g.contains("null-delta")
+                || g.contains("null delta")
+                || g.contains("evolve")
+                || g.contains("since=h(s)")
+                || g.contains("never_reland")
         }
         // Stubs never auto-match.
         _ => false,
@@ -398,6 +477,16 @@ fn emit_calls_for(
                 },
             ]
         }
+        "locate_known_symbol" => {
+            let path = path
+                .as_deref()
+                .unwrap_or("crates/symbotree-daemon/src/allowlist.rs");
+            let name = name.as_deref().unwrap_or("from_names");
+            vec![ToolCall {
+                tool: "query_ast_node".into(),
+                arguments: json!({ "path": path, "name": name }),
+            }]
+        }
         "explore_unknown_crate" => vec![
             ToolCall {
                 tool: "pack_context".into(),
@@ -416,6 +505,35 @@ fn emit_calls_for(
                 }),
             },
         ],
+        "heavy_roam_explore" => vec![
+            ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "land",
+                    "budget_tokens": 3600,
+                    "world_id": wid,
+                }),
+            },
+            ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "roam",
+                    "world_id": wid,
+                    "focus": ["crates/symbotree-daemon/src/world.rs"],
+                }),
+            },
+        ],
+        "sast_known_file" => {
+            let path = path.as_deref().unwrap_or("<known_file.rs>");
+            vec![ToolCall {
+                tool: "run_sast_scan".into(),
+                arguments: json!({ "path": path }),
+            }]
+        }
+        "heal_queue_drain" => vec![ToolCall {
+            tool: "list_heal_queue".into(),
+            arguments: json!({}),
+        }],
         "heal_sast_known_file" => {
             let path = path.as_deref().unwrap_or("<known_file.rs>");
             vec![
@@ -477,6 +595,14 @@ fn emit_calls_for(
                 arguments: json!({ "dry_run": true }),
             },
         ],
+        "resume_null_delta" => vec![ToolCall {
+            tool: "pack_context".into(),
+            arguments: json!({
+                "mode": "evolve",
+                "world_id": wid,
+                "since": "H(S)",
+            }),
+        }],
         _ => Vec::new(),
     }
 }
@@ -627,22 +753,29 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
     }
 
     // HARD RULE: known (path,name) defaults to locate_edit (never NAV/land-first).
-    // force_playbook may override to a non-land playbook; land emission on known = hard fail.
+    // Loc-only playbook may win when initiation selected it; force_playbook may
+    // override to a non-land playbook; land emission on known = hard fail.
     let forced = goal.force_playbook.is_some();
     let effective = if known && !forced {
-        PLAYBOOKS
-            .iter()
-            .find(|p| p.id == "locate_edit_known_symbol")
-            .unwrap_or(selected)
+        if selected.id == "locate_known_symbol" {
+            selected
+        } else {
+            PLAYBOOKS
+                .iter()
+                .find(|p| p.id == "locate_edit_known_symbol")
+                .unwrap_or(selected)
+        }
     } else {
         selected
     };
 
     let mut steps = build_steps(effective.body_steps);
     // Strip NAV when known symbol on the default R3 path (defense in depth).
-    if known && effective.id == "locate_edit_known_symbol" {
+    if known
+        && (effective.id == "locate_edit_known_symbol" || effective.id == "locate_known_symbol")
+    {
         steps.retain(|s| *s != MissionStep::Nav);
-        if !steps.contains(&MissionStep::Loc) {
+        if effective.id == "locate_edit_known_symbol" && !steps.contains(&MissionStep::Loc) {
             steps = build_steps(&[MissionStep::Loc, MissionStep::Read]);
         }
     }
@@ -875,10 +1008,51 @@ fn phase0_fixtures() -> Vec<Fixture> {
                 path: Some("samples/intent/raw_sql.c".into()),
                 ..Default::default()
             },
+            expect_playbook: "sast_known_file",
+            expect_first_tool: "run_sast_scan",
+            expect_no_land: true,
+            expect_sequence: &["run_sast_scan"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "drain heal queue".into(),
+                ..Default::default()
+            },
+            expect_playbook: "heal_queue_drain",
+            expect_first_tool: "list_heal_queue",
+            expect_no_land: true,
+            expect_sequence: &["list_heal_queue"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "heal and sast known file".into(),
+                path: Some("samples/intent/raw_sql.c".into()),
+                ..Default::default()
+            },
             expect_playbook: "heal_sast_known_file",
             expect_first_tool: "list_heal_queue",
             expect_no_land: true,
             expect_sequence: &["list_heal_queue", "run_sast_scan"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "resume null-delta evolve since H(S)".into(),
+                ..Default::default()
+            },
+            expect_playbook: "resume_null_delta",
+            expect_first_tool: "pack_context",
+            expect_no_land: true,
+            expect_sequence: &["pack_context"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "locate symbol allowlist.rs::from_names".into(),
+                ..Default::default()
+            },
+            expect_playbook: "locate_known_symbol",
+            expect_first_tool: "query_ast_node",
+            expect_no_land: true,
+            expect_sequence: &["query_ast_node"],
         },
         Fixture {
             goal: MissionGoal {
@@ -1042,6 +1216,7 @@ pub fn run_scripted_eval() -> ScriptedEvalReport {
 pub fn ci_gate_report(root: &Path) -> Value {
     let unlock = resolve_unlock(root);
     let eval = run_scripted_eval();
+    let harness = harness_optimal_beats_naive();
     let blank = compile_mission(&MissionGoal {
         goal: "   ".into(),
         ..Default::default()
@@ -1051,16 +1226,20 @@ pub fn ci_gate_report(root: &Path) -> Value {
         force_playbook: Some("closed_loop_status".into()),
         ..Default::default()
     });
+    let harness_ok = harness.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
     json!({
         "ticket": MISSION_TICKET,
         "epic": MISSION_EPIC,
+        "compiler_origin": MISSION_COMPILER_ORIGIN,
         "ok": eval.gate_pass
+            && harness_ok
             && blank.refuse_code == Some("goal_blank")
             && force.ok
             && force.playbook_id == Some("closed_loop_status")
             && mission_off_autonomy_edge()
             && !unlock.is_present(), // CI default: unlock absent
         "scripted_eval": eval,
+        "harness_optimal_beats_naive": harness,
         "blank_goal_refuse_code": blank.refuse_code,
         "force_playbook_ok": force.ok,
         "force_playbook_id": force.playbook_id,
@@ -1079,6 +1258,7 @@ pub fn ci_gate_report(root: &Path) -> Value {
         "stress_test": {
             "when_mission_worse_than_bare_query_edit": "If compiler prepended land/roam/comprehend on known (path,name) — ΔJ ≥ +1154 vs J_opt=220",
             "proof": "compile_mission(allowlist.rs::from_names).j_estimate == optimal_cost(LocateEditKnownSymbol).j() == 220; land_emitted=false",
+            "median_gaming_vs_known_symbol": "Expanded DAG can keep suite median Γ≥2 while known-symbol land-prepend (ΔJ≥+1154) still fails harness known Γ≥6 / J≤J_naive/3 independently",
         },
     })
 }
