@@ -573,16 +573,10 @@ fn select_playbook<'a>(
     if matching.is_empty() {
         return Err("no_matching_playbook");
     }
-    let pairs: Vec<(&'static str, f64)> = matching
-        .iter()
-        .map(|p| (p.id, playbook_j_hat(p)))
-        .collect();
-    let state = mission_q::state_flags_from_goal(
-        &goal.goal,
-        path,
-        name,
-        goal.force_playbook.is_some(),
-    );
+    let pairs: Vec<(&'static str, f64)> =
+        matching.iter().map(|p| (p.id, playbook_j_hat(p))).collect();
+    let state =
+        mission_q::state_flags_from_goal(&goal.goal, path, name, goal.force_playbook.is_some());
     let root = Path::new(".");
     let (idx, honesty) = mission_q::select_with_q_tiebreak(&pairs, &state, root);
     Ok((matching[idx], honesty))
@@ -1119,7 +1113,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
             known_symbol: true,
             playbook_maturity: "full",
             select_complexity: "O(|P|), |P|<=32",
-        q: q_honesty.clone(),
+            q: q_honesty.clone(),
         };
     }
 

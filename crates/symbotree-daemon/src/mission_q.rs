@@ -313,7 +313,7 @@ pub struct CandidateScore {
 /// Among matching candidates, argmin Ĵ then optional σ-Q near-Ĵ tie-break.
 /// Returns (selected_index_into_matching, honesty).
 pub fn select_with_q_tiebreak(
-    matching: &[( &'static str, f64)],
+    matching: &[(&'static str, f64)],
     state: &[bool; 16],
     root: &Path,
 ) -> (usize, QHonesty) {
@@ -336,8 +336,7 @@ pub fn select_with_q_tiebreak(
         .filter(|&i| (matching[i].1 - j_star).abs() <= EPSILON_J)
         .collect();
     honesty.candidates = Value::Array(
-        band
-            .iter()
+        band.iter()
             .map(|&i| {
                 json!({
                     "id": matching[i].0,

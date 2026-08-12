@@ -3,8 +3,8 @@
   "epic": "AGENT-3700",
   "phase": 47,
   "status": "implemented",
-  "measured_at": "2026-08-12T19:45:33Z",
-  "tip_sha": null,
+  "measured_at": "2026-08-12T19:56:23Z",
+  "tip_sha": "6a9b517d898bd7451cd77d4d9caa47e0501b18a9",
   "claim": "Offline fit Q(s,o) + near-J sigma softmax tie-break (eps=25 absolute); fixture held-out Delta success >= +5pp at fixed J-budget band; no hot-path SGD; CI LOAD=0/PLASTICITY=0/MISSION_Q_LOAD default-off fail-closed; maturity pin unchanged; mcp_tools_new=0. Not soak-proven / not live_proven.",
   "assumptions": {
     "epsilon_j_absolute": 25.0,
@@ -96,7 +96,13 @@
       "honesty": "fixture_held_out_only",
       "seed": 3711
     },
-    "full_local_ci": "pending"
+    "full_local_ci": {
+      "fmt": "pass",
+      "clippy_D_warnings": "pass",
+      "cargo_test_workspace": "pass",
+      "ruff": "pass",
+      "pytest_not_integration": "601 passed, 18 deselected"
+    }
   },
   "residual": {
     "AGENT-3712": "Multi-host fluency soak \u2014 out of scope",
