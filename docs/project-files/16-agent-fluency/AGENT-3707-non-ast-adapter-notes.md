@@ -52,6 +52,16 @@ Encoded in playbook `refuse_if` + `media_on_ast_path` / lockfile refuse / missio
 - Stress: lockfile attempts refuse 1.0; oversized media vs \(B\).
 - Flakiness target \(=0\).
 
+## Live post-redeploy
+
+Private-plane tip advanced with AGENT-3707 schema (`media_patch` / `budget_tokens` / `working_set_cost` on `execute_ast_surgery`).
+
+| Gate | Result |
+|------|--------|
+| JSON dry_run Admit | `ok=true`, `applied=0`, `verified=true`, `rail=media_adapter_v1`, `c_m=19` |
+| Lockfile refuse | `Cargo.lock` → `refuse_code=lockfile_mutate_refuse`, `applied=0` |
+| mcp_tools_new | 0 |
+
 ## Measured
 
 | Metric | Target | Measured |
