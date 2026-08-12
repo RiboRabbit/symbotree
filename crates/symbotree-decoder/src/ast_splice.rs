@@ -216,7 +216,10 @@ pub fn materialize_cst(ir: &AstSpliceIr, original_span: &str) -> Result<String, 
             format!("#[allow(dead_code)]\n{}", original_span.trim_start())
         }
         (Language::Python, "local_annotate") => {
-            format!("# symbotree-splice-annotate\n{}", original_span.trim_start())
+            format!(
+                "# symbotree-splice-annotate\n{}",
+                original_span.trim_start()
+            )
         }
         (lang, "local_annotate") => block_wrap(lang, original_span),
         (lang, "block_wrap") => block_wrap(lang, original_span),
@@ -254,9 +257,7 @@ fn indent_lines(src: &str, prefix: &str) -> String {
 
 fn is_trivia_only(original: &str, fragment: &str) -> bool {
     fn norm(s: &str) -> String {
-        s.chars()
-            .filter(|c| !c.is_whitespace())
-            .collect::<String>()
+        s.chars().filter(|c| !c.is_whitespace()).collect::<String>()
     }
     norm(original) == norm(fragment)
 }
@@ -476,9 +477,8 @@ fn try_once(
 ) -> Result<(String, NodeHash, GatekeepingReport, SurgeryReport, bool), AstSpliceError> {
     let parsed =
         parse_source(path, source, language).map_err(|e| AstSpliceError::Parse(e.to_string()))?;
-    let node = find_by_hash(&parsed.root, target_hash).ok_or_else(|| {
-        AstSpliceError::TargetMissing(target_hash.as_str().to_string())
-    })?;
+    let node = find_by_hash(&parsed.root, target_hash)
+        .ok_or_else(|| AstSpliceError::TargetMissing(target_hash.as_str().to_string()))?;
     let span = SourceSpan::from_node(node);
     if span.end_byte > source.len() || span.start_byte > span.end_byte {
         return Err(AstSpliceError::TargetMissing(
@@ -510,8 +510,8 @@ fn try_once(
 
     if !smt_admits(&gate) || is_stage4_deny(&gate) {
         // Deny before mutate: bytes already == baseline; stamp rollback honesty.
-        let mut cache = AstCache::open_in_memory()
-            .map_err(|e| AstSpliceError::Surgery(e.to_string()))?;
+        let mut cache =
+            AstCache::open_in_memory().map_err(|e| AstSpliceError::Surgery(e.to_string()))?;
         let mut ws = SurgeryWorkspace::begin(
             &mut cache,
             path,

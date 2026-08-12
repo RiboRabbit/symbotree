@@ -69,7 +69,7 @@ fn python_source() -> &'static str {
 }
 
 fn build_ir(i: usize) -> (Language, String, String, AstSpliceIr) {
-    let lang = if i % 2 == 0 {
+    let lang = if i.is_multiple_of(2) {
         Language::Rust
     } else {
         Language::Python
@@ -135,8 +135,7 @@ fn run_case(i: usize) -> (bool, bool, bool, usize, Option<String>) {
     let (lang, path, source, ir) = build_ir(i);
     let parsed = parse_source(&path, &source, lang).expect("parse fixture");
     let target_name = "splice_target";
-    let node = find_named_subtree(&parsed.root, &source, target_name)
-        .expect("named splice_target");
+    let node = find_named_subtree(&parsed.root, &source, target_name).expect("named splice_target");
     let report = run_ast_splice_v1(&path, &source, lang, &node.hash, ir, true);
     let admit1 = report.admitted_at_attempt == Some(0);
     let admit3 = report
@@ -164,7 +163,9 @@ fn run_case(i: usize) -> (bool, bool, bool, usize, Option<String>) {
 
 #[test]
 fn agent_3706_admit_at_k_estimation_suite() {
-    assert!(N >= 100);
+    const {
+        assert!(N >= 100);
+    }
     assert_eq!(splice_smt_deadline().as_millis(), 50);
 
     let mut admit1 = 0usize;
@@ -267,7 +268,7 @@ fn agent_3706_hash_mismatch_repairs_within_three() {
     let report = run_ast_splice_v1("t.rs", source, Language::Rust, &node.hash, ir, true);
     assert!(report.ok, "refuse={:?}", report.refuse_code);
     let at = report.admitted_at_attempt.expect("admitted");
-    assert!(at >= 1 && at < MAX_SPLICE_REPAIR, "at={at}");
+    assert!((1..MAX_SPLICE_REPAIR).contains(&at), "at={at}");
     assert_eq!(report.applied, 0); // dry_run honesty
 }
 
@@ -287,6 +288,9 @@ fn agent_3706_admit_path_dry_run_applied_zero() {
 
 #[test]
 fn agent_3706_complexity_deadline_documented() {
-    assert_eq!(AstSpliceError::TriviaOnlyDrift.refuse_code(), "trivia_only_drift");
+    assert_eq!(
+        AstSpliceError::TriviaOnlyDrift.refuse_code(),
+        "trivia_only_drift"
+    );
     assert_eq!(splice_smt_deadline().as_millis(), 50);
 }

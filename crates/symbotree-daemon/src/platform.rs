@@ -49,16 +49,14 @@ use symbotree_bootstrap::{
     CLOSED_LOOP_TICKET,
 };
 use symbotree_cache::{AstCache, CachedNode, HashMode};
-use symbotree_core::{
-    mask_source, Language, NodeHash, SurgeryIntent, SurgeryOp, AST_SPLICE_KIND,
-};
+use symbotree_core::{mask_source, Language, NodeHash, SurgeryIntent, SurgeryOp, AST_SPLICE_KIND};
 use symbotree_decoder::{
     decode_with_rollback, find_named_subtree, greenfield_inject_intent,
     inject_usdt_nops_for_jit_source, is_greenfield_request, is_jit_language, is_stage4_deny,
-    localize_intents, materialize_greenfield, parse_intent_batch_str, prefer_template_over_novel,
-    report_to_json, resolve_under_root, run_ast_splice_v1, wants_crate_root, DecodeRequest,
-    GreenfieldError, NativeCompiler, CRATE_ROOT_KIND, EMPTY_MODULE_KIND, FILE_ROOT_KIND,
-    GREENFIELD_ANCHOR_NAME, GREENFIELD_TICKET, SPLICE_TICKET,
+    localize_intents, materialize_greenfield, parse_intent_batch_str, report_to_json,
+    resolve_under_root, run_ast_splice_v1, wants_crate_root, DecodeRequest, GreenfieldError,
+    NativeCompiler, CRATE_ROOT_KIND, EMPTY_MODULE_KIND, FILE_ROOT_KIND, GREENFIELD_ANCHOR_NAME,
+    GREENFIELD_TICKET, SPLICE_TICKET,
 };
 use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
 use symbotree_instrument::{
@@ -2080,14 +2078,8 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                     extras,
                 ));
             };
-            let report = run_ast_splice_v1(
-                &path,
-                &masked_text,
-                language,
-                &target.hash,
-                ir,
-                dry_run,
-            );
+            let report =
+                run_ast_splice_v1(&path, &masked_text, language, &target.hash, ir, dry_run);
             let mut value = report_to_json(&report);
             if let Some(obj) = value.as_object_mut() {
                 obj.insert("tool".into(), json!("execute_ast_surgery"));

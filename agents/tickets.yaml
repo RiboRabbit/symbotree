@@ -6236,7 +6236,7 @@ phases:
         title: Novel splice rail ast_splice_v1 (Admit@k suite)
         epic: AGENT-3700
         priority: 193
-        status: done
+        status: implemented
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
@@ -6248,7 +6248,7 @@ phases:
             crates/symbotree-daemon/,
           ]
         notes: >
-          DONE. IR->CST->H_struct RT->SMT->splice; repair<=3. Wilson-95 LB gate:
+          DONE/implemented. IR->CST->H_struct RT->SMT->splice; repair<=3. Wilson-95 LB gate:
           Admit@1=0.80 (LB 0.739>=0.70), Admit@3=0.95 (LB 0.910>=0.90), N=200 seed=3706.
           Deny=>rollback=1.0 applied=0. novel_splice Full; mutate_via_template stub.
           mcp_tools_new=0; maturity pin untouched. Residual: AGENT-3709 Verify bundle.

@@ -243,10 +243,16 @@ pub struct SurgeryIntent {
 #[serde(rename_all = "snake_case")]
 pub enum SurgeryOp {
     Excise,
-    Inject { replacement_kind: String },
-    Replace { replacement_kind: String },
+    Inject {
+        replacement_kind: String,
+    },
+    Replace {
+        replacement_kind: String,
+    },
     /// AGENT-3706 novel splice rail — IR→CST→\(H_{\mathrm{struct}}\) RT→SMT→splice.
-    AstSpliceV1 { ir: AstSpliceIr },
+    AstSpliceV1 {
+        ir: AstSpliceIr,
+    },
 }
 
 impl SurgeryOp {
