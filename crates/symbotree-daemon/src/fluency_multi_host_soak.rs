@@ -153,20 +153,27 @@ fn job_a_non_steal_ok(local: &FluencyPeerSnapshot, peer: Option<&FluencyPeerSnap
     check(local) && peer.map(check).unwrap_or(true)
 }
 
+struct WrapOpts<'a> {
+    measurement: MeasurementKind,
+    mission_select_bit_identical: bool,
+    world_commit_bit_identical: bool,
+    status_override: Option<&'a str>,
+    sync_bit_identical: bool,
+    sync_mode: &'a str,
+}
+
 fn wrap_world(
     world: SoakResult,
     local: &FluencyPeerSnapshot,
     peer: Option<&FluencyPeerSnapshot>,
-    measurement: MeasurementKind,
-    mission_select_bit_identical: bool,
-    world_commit_bit_identical: bool,
-    status_override: Option<&str>,
-    sync_bit_identical: bool,
-    sync_mode: &str,
+    opts: WrapOpts<'_>,
 ) -> FluencySoakResult {
-    let status = status_override.unwrap_or(world.status.as_str()).to_string();
+    let status = opts
+        .status_override
+        .unwrap_or(world.status.as_str())
+        .to_string();
     let multi = world.multi_host_claimed;
-    let live_claim = multi && matches!(measurement, MeasurementKind::Live);
+    let live_claim = multi && matches!(opts.measurement, MeasurementKind::Live);
     let job_a = job_a_non_steal_ok(local, peer);
     let mut honesty = world.honesty.clone();
     if let Some(obj) = honesty.as_object_mut() {
@@ -177,16 +184,16 @@ fn wrap_world(
         obj.insert("world_claim_bound".into(), json!(MULTI_HOST_CLAIM_BOUND));
         obj.insert(
             "mission_select_bit_identical".into(),
-            json!(mission_select_bit_identical),
+            json!(opts.mission_select_bit_identical),
         );
         obj.insert(
             "world_commit_bit_identical".into(),
-            json!(world_commit_bit_identical),
+            json!(opts.world_commit_bit_identical),
         );
-        obj.insert("sync_bit_identical".into(), json!(sync_bit_identical));
-        obj.insert("sync_mode".into(), json!(sync_mode));
+        obj.insert("sync_bit_identical".into(), json!(opts.sync_bit_identical));
+        obj.insert("sync_mode".into(), json!(opts.sync_mode));
         obj.insert("status".into(), json!(status));
-        obj.insert("measurement_kind".into(), json!(measurement.as_str()));
+        obj.insert("measurement_kind".into(), json!(opts.measurement.as_str()));
         obj.insert("live_multi_host_claimed".into(), json!(live_claim));
         obj.insert("multi_host_claimed".into(), json!(multi));
         obj.insert("job_a_non_steal".into(), json!(job_a));
@@ -217,16 +224,16 @@ fn wrap_world(
         multi_host_claimed: multi,
         live_multi_host_claimed: live_claim,
         status,
-        sync_bit_identical,
-        mission_select_bit_identical,
-        world_commit_bit_identical,
-        sync_mode: sync_mode.into(),
+        sync_bit_identical: opts.sync_bit_identical,
+        mission_select_bit_identical: opts.mission_select_bit_identical,
+        world_commit_bit_identical: opts.world_commit_bit_identical,
+        sync_mode: opts.sync_mode.into(),
         sync_transport: world.sync_transport,
         e4_fs_stitch: world.e4_fs_stitch,
         cross_tenant_leakage: world.cross_tenant_leakage,
         maturity_fs_mutated: false,
         mcp_tools_new: 0,
-        measurement_kind: measurement.as_str().into(),
+        measurement_kind: opts.measurement.as_str().into(),
         job_a_non_steal: job_a,
         honesty,
     }
@@ -246,12 +253,14 @@ pub fn fluency_unlock_absent_honesty(root: &Path) -> FluencySoakResult {
         world,
         &local,
         None,
-        MeasurementKind::FixtureOnly,
-        false,
-        false,
-        None,
-        false,
-        "inactive",
+        WrapOpts {
+            measurement: MeasurementKind::FixtureOnly,
+            mission_select_bit_identical: false,
+            world_commit_bit_identical: false,
+            status_override: None,
+            sync_bit_identical: false,
+            sync_mode: "inactive",
+        },
     )
 }
 
@@ -283,12 +292,14 @@ pub fn run_fluency_two_host_soak(
             world,
             local,
             peer,
-            measurement,
-            false,
-            false,
-            None,
-            false,
-            "refused",
+            WrapOpts {
+                measurement,
+                mission_select_bit_identical: false,
+                world_commit_bit_identical: false,
+                status_override: None,
+                sync_bit_identical: false,
+                sync_mode: "refused",
+            },
         );
     }
 
@@ -298,12 +309,14 @@ pub fn run_fluency_two_host_soak(
             world,
             local,
             None,
-            measurement,
-            false,
-            false,
-            Some("peer_absent_refused"),
-            false,
-            "refused",
+            WrapOpts {
+                measurement,
+                mission_select_bit_identical: false,
+                world_commit_bit_identical: false,
+                status_override: Some("peer_absent_refused"),
+                sync_bit_identical: false,
+                sync_mode: "refused",
+            },
         );
     };
 
@@ -315,12 +328,14 @@ pub fn run_fluency_two_host_soak(
             world,
             local,
             Some(peer),
-            measurement,
-            true,
-            true,
-            Some("sync_bit_identical"),
-            true,
-            "bit_identical",
+            WrapOpts {
+                measurement,
+                mission_select_bit_identical: true,
+                world_commit_bit_identical: true,
+                status_override: Some("sync_bit_identical"),
+                sync_bit_identical: true,
+                sync_mode: "bit_identical",
+            },
         );
     }
 
@@ -330,12 +345,14 @@ pub fn run_fluency_two_host_soak(
             world,
             local,
             Some(peer),
-            measurement,
-            false,
-            true,
-            Some("mission_lww_documented"),
-            false,
-            "lww",
+            WrapOpts {
+                measurement,
+                mission_select_bit_identical: false,
+                world_commit_bit_identical: true,
+                status_override: Some("mission_lww_documented"),
+                sync_bit_identical: false,
+                sync_mode: "lww",
+            },
         );
         if let Some(obj) = r.honesty.as_object_mut() {
             obj.insert("lww_domain".into(), json!("mission_playbook_id"));
@@ -376,12 +393,14 @@ pub fn run_fluency_two_host_soak(
         world,
         local,
         Some(peer),
-        measurement,
-        mission_bit,
-        false,
-        Some(status.as_str()),
-        false,
-        "lww",
+        WrapOpts {
+            measurement,
+            mission_select_bit_identical: mission_bit,
+            world_commit_bit_identical: false,
+            status_override: Some(status.as_str()),
+            sync_bit_identical: false,
+            sync_mode: "lww",
+        },
     )
 }
 

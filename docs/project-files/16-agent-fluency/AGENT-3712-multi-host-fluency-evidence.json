@@ -13,9 +13,9 @@
     "unlock_id": "human_unlock_3523_multi_host_soak",
     "grant_text_sha256": "58a3166dc6e6e6ef031f79b0104b1b4b8aadf562298b932303b16624e927a2e9"
   },
-  "claim": "Under granted human_unlock_3523_multi_host_soak, tip-local unlock_present + same-tenant two-host (host-a/host-b) prove mission_select ∧ WorldCommit sync_bit_identical on shared_fs (or documented LWW). cross_tenant_leakage=0; peer-absent refuse; unlock-absent honesty green; Job A non-steal retained; maturity pin byte-identity unchanged; mcp_tools_new=0. live_multi_host_claimed=false — plane FS unlock/peers not invented; residual post-redeploy live plane two-host.",
+  "claim": "Under granted human_unlock_3523_multi_host_soak, tip-local unlock_present + same-tenant two-host (host-a/host-b) prove mission_select \u2227 WorldCommit sync_bit_identical on shared_fs (or documented LWW). cross_tenant_leakage=0; peer-absent refuse; unlock-absent honesty green; Job A non-steal retained; maturity pin byte-identity unchanged; mcp_tools_new=0. live_multi_host_claimed=false \u2014 plane FS unlock/peers not invented; residual post-redeploy live plane two-host.",
   "mathematical_claim": {
-    "statement": "unlock=1 ∧ same_tenant ∧ peer ⇒ (WorldCommit bit-id ∧ mission_select bit-id) ∨ LWW_documented(stated transport); cross_tenant_leakage=0; maturity_fs_mutated=0; mcp_tools_new=0",
+    "statement": "unlock=1 \u2227 same_tenant \u2227 peer \u21d2 (WorldCommit bit-id \u2227 mission_select bit-id) \u2228 LWW_documented(stated transport); cross_tenant_leakage=0; maturity_fs_mutated=0; mcp_tools_new=0",
     "complexity": {
       "unlock_resolve": "O(1)",
       "tenant_check": "O(1)",
@@ -44,8 +44,9 @@
     "product_granted": true,
     "tip_local": {
       "status": "present",
-      "source": "artifact:.symbotree/human_unlock_3523_multi_host_soak.json",
-      "env_pin": "SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK"
+      "source": "env:SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK=granted",
+      "artifact_rel": ".symbotree/human_unlock_3523_multi_host_soak.json",
+      "artifact_note": "gitignored; place on tip-local/plane FS when needed \u2014 do not leave granted artifact in workspace for CI unlock-absent defaults (WORLD-3607)"
     },
     "plane_fs_isolation": "agent_workspace_artifact_not_assumed_visible_to_private_plane",
     "plane_live": {
@@ -71,7 +72,8 @@
     "job_a_non_steal": true,
     "mission_playbook_id": "locate_edit_known_symbol",
     "fixture_cannot_set_live_multi_host_claimed": true,
-    "note": "Two distinct same-tenant host_ids under shared_fs; not a fabricated live plane second host"
+    "note": "Two distinct same-tenant host_ids under shared_fs; not a fabricated live plane second host",
+    "unlock_source": "env:SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK"
   },
   "refuse_matrix": {
     "peer_absent": {
@@ -124,8 +126,14 @@
   },
   "handoff": {
     "next": "AGENT-3713",
-    "residual": "live private-plane unlock_present + two real plane hosts after plane ENV/artifact and redeploy — update evidence; do not invent hosts",
-    "out_of_scope": ["AGENT-3713", "AGENT-3714", "L5_auto_merge", "new_MCP_tool", "maturity_overwrite"]
+    "residual": "live private-plane unlock_present + two real plane hosts after plane ENV/artifact and redeploy \u2014 update evidence; do not invent hosts",
+    "out_of_scope": [
+      "AGENT-3713",
+      "AGENT-3714",
+      "L5_auto_merge",
+      "new_MCP_tool",
+      "maturity_overwrite"
+    ]
   },
-  "twelve_expert_council": "addressed in AGENT-3712-multi-host-fluency-notes.md §3"
+  "twelve_expert_council": "addressed in AGENT-3712-multi-host-fluency-notes.md \u00a73"
 }

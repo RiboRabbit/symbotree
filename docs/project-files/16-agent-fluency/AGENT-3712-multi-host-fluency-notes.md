@@ -22,7 +22,9 @@
 
 **Live plan (plane FS honesty):**
 
-1. Tip-local: write gitignored unlock artifact (or set ENV) under same tip SHA.  
+1. Tip-local: write gitignored unlock artifact **or** set ENV under same tip SHA.  
+   Do **not** leave a granted artifact in the workspace tree when running CI —
+   WORLD-3607 unlock-absent defaults must stay green (`multi_host_claimed=false`).  
 2. Plane: artifact/ENV must be present **on plane FS / tip-local CLI under that tip** — agent workspace `.symbotree/` is **not** assumed visible to private-plane.  
 3. Two-host claim requires two distinct `host_id` peers, same tenant, stated transport — **never** invent a second host from single-host sticky PoC.  
 4. Fixture ENV_LOCK proves matrix; fixture-only **cannot** set `live_multi_host_claimed`.
