@@ -49,6 +49,11 @@ path = "src/bin/task_orchestrator.rs"
 name = "symbotree-multi-host-soak"
 path = "src/bin/multi_host_soak.rs"
 
+# AGENT-3712 multi-host fluency soak (mission+WorldCommit; library/CI; not an MCP tool).
+[[bin]]
+name = "symbotree-fluency-multi-host-soak"
+path = "src/bin/fluency_multi_host_soak.rs"
+
 # WORLD-3608 fleet KPI gate + PoA slice (library/CI; not an MCP tool).
 [[bin]]
 name = "symbotree-fleet-kpi-gate"

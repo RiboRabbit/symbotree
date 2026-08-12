@@ -1,0 +1,147 @@
+{
+  "ticket": "AGENT-3712",
+  "epic": "AGENT-3700",
+  "phase": 47,
+  "kind": "multi_host_fluency_soak",
+  "status": "implemented",
+  "measured_at": "2026-08-12T20:42:34Z",
+  "branch": "cursor/agent-3712-multi-host-soak-8557",
+  "git_sha_workspace": "7be9c8c7dbd62e431152589fdc15971687c7edff",
+  "predecessor": {
+    "AGENT-3711": "live_proven_post_redeploy",
+    "unlock_grant": "AGENT-3712-unlock-grant-evidence.json",
+    "unlock_id": "human_unlock_3523_multi_host_soak",
+    "grant_text_sha256": "58a3166dc6e6e6ef031f79b0104b1b4b8aadf562298b932303b16624e927a2e9"
+  },
+  "claim": "Under granted human_unlock_3523_multi_host_soak, tip-local unlock_present + same-tenant two-host (host-a/host-b) prove mission_select \u2227 WorldCommit sync_bit_identical on shared_fs (or documented LWW). cross_tenant_leakage=0; peer-absent refuse; unlock-absent honesty green; Job A non-steal retained; maturity pin byte-identity unchanged; mcp_tools_new=0. live_multi_host_claimed=false \u2014 plane FS unlock/peers not invented; residual post-redeploy live plane two-host.",
+  "mathematical_claim": {
+    "statement": "unlock=1 \u2227 same_tenant \u2227 peer \u21d2 (WorldCommit bit-id \u2227 mission_select bit-id) \u2228 LWW_documented(stated transport); cross_tenant_leakage=0; maturity_fs_mutated=0; mcp_tools_new=0",
+    "complexity": {
+      "unlock_resolve": "O(1)",
+      "tenant_check": "O(1)",
+      "hash_compare": "O(|h|)",
+      "mission_select_agree": "O(1)_after_compile",
+      "mission_compile": "O(|P|), |P|<=32",
+      "plastic_lww": "O(d)",
+      "full_repo_pack": "refused"
+    }
+  },
+  "schema": {
+    "library": "crates/symbotree-daemon/src/fluency_multi_host_soak.rs",
+    "bin": "symbotree-fluency-multi-host-soak",
+    "python": "python/symbotree_orchestrator/symbotree_orchestrator/fluency_multi_host_soak.py",
+    "reuses": [
+      "WORLD-3607 multi_host_soak",
+      "COGARCH-3520 session_fs_rpc sticky fields",
+      "mission_compiler / AGENT-3711 Job A non-steal",
+      "WorldCommit honesty"
+    ],
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0
+  },
+  "unlock": {
+    "id": "human_unlock_3523_multi_host_soak",
+    "product_granted": true,
+    "tip_local": {
+      "status": "present",
+      "source": "env:SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK=granted",
+      "artifact_rel": ".symbotree/human_unlock_3523_multi_host_soak.json",
+      "artifact_note": "gitignored; place on tip-local/plane FS when needed \u2014 do not leave granted artifact in workspace for CI unlock-absent defaults (WORLD-3607)"
+    },
+    "plane_fs_isolation": "agent_workspace_artifact_not_assumed_visible_to_private_plane",
+    "plane_live": {
+      "status": "absent_or_unknown_on_plane_checkout",
+      "reason": "plane_fs_isolation; do_not_claim_unlock_present_from_evidence_json_alone"
+    }
+  },
+  "two_host_proof": {
+    "measurement_kind": "documented_non_fixture",
+    "transport": "shared_fs",
+    "local_host_id": "host-a",
+    "peer_host_id": "host-b",
+    "tenant": "alpha",
+    "status": "sync_bit_identical",
+    "sync_bit_identical": true,
+    "mission_select_bit_identical": true,
+    "world_commit_bit_identical": true,
+    "sync_mode": "bit_identical",
+    "e4_fs_stitch": "two_host_soak_proven",
+    "multi_host_claimed": true,
+    "live_multi_host_claimed": false,
+    "cross_tenant_leakage": 0,
+    "job_a_non_steal": true,
+    "mission_playbook_id": "locate_edit_known_symbol",
+    "fixture_cannot_set_live_multi_host_claimed": true,
+    "note": "Two distinct same-tenant host_ids under shared_fs; not a fabricated live plane second host",
+    "unlock_source": "env:SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK"
+  },
+  "refuse_matrix": {
+    "peer_absent": {
+      "status": "peer_absent_refused",
+      "multi_host_claimed": false,
+      "e4_fs_stitch": "absent_single_host_poc"
+    },
+    "cross_tenant": {
+      "status": "cross_tenant_refused",
+      "multi_host_claimed": false,
+      "cross_tenant_leakage": 0,
+      "e4_fs_stitch": "absent_single_host_poc"
+    },
+    "unlock_absent_ci_gate": {
+      "ok": true,
+      "unlock_present": false,
+      "multi_host_claimed": false,
+      "live_multi_host_claimed": false
+    }
+  },
+  "maturity_pin": {
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "unchanged": true,
+    "fs_mutated_during_ticket": false
+  },
+  "inventory": {
+    "mcp_tools_new": 0,
+    "new_pack_context_modes": 0,
+    "private_plane_tools_observed": 17,
+    "mission_mcp_tool": "absent"
+  },
+  "live_plane_envelope": {
+    "world_id": "agent-3712-live",
+    "plane_tip_git_sha_observed": "41a086ab0216a8628b56429aafd8877cc7b5cae6",
+    "sticky_e4_fs_stitch": "absent_single_host_poc",
+    "sticky_cross_tenant_leakage": 0,
+    "plasticity_enabled": false,
+    "maturity_fs_mutated": false,
+    "sync_transport": "none",
+    "sync_bit_identical": false,
+    "cal_gate_passed": true,
+    "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "note": "Plane still single-host sticky; tip lags workspace until merge/redeploy; do not invent second host"
+  },
+  "ci_pins": {
+    "SYMBOTREE_SIGMA_WEIGHTS_LOAD": "0",
+    "SYMBOTREE_PLASTICITY": "unset_or_0",
+    "SYMBOTREE_MISSION_Q_LOAD": "unset_fail_closed"
+  },
+  "handoff": {
+    "next": "AGENT-3713",
+    "residual": "live private-plane unlock_present + two real plane hosts after plane ENV/artifact and redeploy \u2014 update evidence; do not invent hosts",
+    "out_of_scope": [
+      "AGENT-3713",
+      "AGENT-3714",
+      "L5_auto_merge",
+      "new_MCP_tool",
+      "maturity_overwrite"
+    ]
+  },
+  "twelve_expert_council": "addressed in AGENT-3712-multi-host-fluency-notes.md \u00a73",
+  "ci": {
+    "full_local": "green",
+    "fmt": true,
+    "clippy_D_warnings": true,
+    "cargo_test_workspace": true,
+    "ruff": true,
+    "pytest_not_integration": "605_passed"
+  }
+}

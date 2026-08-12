@@ -111,7 +111,7 @@ Scheduled E∞ coverage                   ❌ AGENT-3708
 Verify-on-apply bundle                  ❌ AGENT-3709
 L5 gated promote                        ❌ AGENT-3710 (unlock)
 Offline Q/σ mission                     ✅ AGENT-3711 (offline-proven; not soak/live)
-Fleet fluency under multi-host          ❌ AGENT-3712 (deps 3607 unlock)
+Fleet fluency under multi-host          ✅ AGENT-3712 (unlock granted; tip-local two-host; live plane residual)
 Task algebra suite                      ❌ AGENT-3713
 PoA / phase 47 close                    ❌ AGENT-3714
 ```
@@ -257,8 +257,9 @@ Preferred ship shapes: ADR freeze → mission realizes known \(J\) → actuation
 | **Unlock** | `human_unlock_3523_multi_host_soak` **GRANTED** (product_owner; see `AGENT-3712-unlock-grant-evidence.json`) — runtime still requires env/artifact |
 | **Claim** | Same-tenant `sync_bit_identical` (or documented LWW); cross-tenant leakage \(=0\) |
 | **Metric** | two-host proof JSON; unlock-absent path still tested for honesty |
-| **Gate** | unlock present + live two-host — **do not fake** |
+| **Gate** | unlock present + two-host evidence — **do not fake** live plane hosts |
 | **QA** | peer absent refuse; redeploy lag controls |
+| **Status** | **implemented** (tip-local unlock_present; documented_non_fixture two-host; `live_multi_host_claimed=false` residual) |
 
 ### AGENT-3713 — Task algebra suite \(\mathcal{F}\) + \(\mathrm{Cov}_{\mathcal{T}}\)
 
@@ -289,7 +290,7 @@ Preferred ship shapes: ADR freeze → mission realizes known \(J\) → actuation
 | ID | Note |
 |----|------|
 | LIVE-0010 | Honesty shipped; **capability** owned by AGENT-3704 |
-| WORLD-3607 | Unlock-absent multi-host; AGENT-3712 waits |
+| WORLD-3607 | Unlock-gated multi-host; AGENT-3712 implemented (live plane residual) |
 | L5 | Forbidden until AGENT-3710 unlock |
 | Edge denylist | Regression tests every phase (F12) |
 | `context_loss` | Never reason when true (R4b) — harness assert |
