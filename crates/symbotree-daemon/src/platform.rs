@@ -51,12 +51,13 @@ use symbotree_bootstrap::{
 use symbotree_cache::{AstCache, CachedNode, HashMode};
 use symbotree_core::{mask_source, Language, NodeHash, SurgeryIntent, SurgeryOp, AST_SPLICE_KIND};
 use symbotree_decoder::{
-    decode_with_rollback, find_named_subtree, greenfield_inject_intent,
-    inject_usdt_nops_for_jit_source, is_greenfield_request, is_jit_language, is_stage4_deny,
-    localize_intents, materialize_greenfield, parse_intent_batch_str, report_to_json,
-    resolve_under_root, run_ast_splice_v1, wants_crate_root, DecodeRequest, GreenfieldError,
-    NativeCompiler, CRATE_ROOT_KIND, EMPTY_MODULE_KIND, FILE_ROOT_KIND, GREENFIELD_ANCHOR_NAME,
-    GREENFIELD_TICKET, SPLICE_TICKET,
+    apply_media_adapter_source, decode_with_rollback, find_named_subtree, greenfield_inject_intent,
+    inject_usdt_nops_for_jit_source, is_greenfield_request, is_jit_language, is_lockfile_path,
+    is_stage4_deny, localize_intents, materialize_greenfield, parse_intent_batch_str,
+    refuse_path_escape, report_to_json, resolve_under_root, run_ast_splice_v1, wants_crate_root,
+    DecodeRequest, GreenfieldError, MediaPatch, NativeCompiler, CRATE_ROOT_KIND, EMPTY_MODULE_KIND,
+    FILE_ROOT_KIND, GREENFIELD_ANCHOR_NAME, GREENFIELD_TICKET, MEDIA_ADAPTER_KIND,
+    MEDIA_ADAPTER_TICKET, SPLICE_TICKET,
 };
 use symbotree_engine::{EngineOptions, GateVerdict, NeuralEngine};
 use symbotree_instrument::{
@@ -131,6 +132,16 @@ pub struct ExecuteAstSurgeryRequest {
     /// AGENT-3706: optional novel-splice IR (dual-rail; ignored for K_core kinds).
     #[serde(default)]
     pub splice_ir: Option<symbotree_core::AstSpliceIr>,
+    /// AGENT-3707: non-AST media adapter patch (JSON/YAML/MD). Presence selects
+    /// the media rail beside AST Mut — not a new MCP tool.
+    #[serde(default)]
+    pub media_patch: Option<MediaPatch>,
+    /// AGENT-3707: working-set cost \(\sum c(v)\) already held under B.
+    #[serde(default)]
+    pub working_set_cost: Option<usize>,
+    /// AGENT-3707: budget B for \(\sum c(v)+c_m\le B\) (defaults to response budget).
+    #[serde(default)]
+    pub budget_tokens: Option<usize>,
 }
 
 fn default_target_name() -> String {
@@ -1677,6 +1688,104 @@ fn parse_source_file(
     Ok((language, source, parsed))
 }
 
+/// AGENT-3707: non-AST adapter apply via existing `execute_ast_surgery` surface.
+fn execute_media_adapter_rail(
+    path: &str,
+    patch: &MediaPatch,
+    dry_run: bool,
+    root: &Path,
+    working_set_cost: usize,
+    budget_tokens: usize,
+    cache: Option<&str>,
+) -> Result<Value, PlatformError> {
+    let _ = cache;
+    if let Err(err) = refuse_path_escape(root, path) {
+        let mut extras = serde_json::Map::new();
+        extras.insert("path".into(), json!(path));
+        extras.insert("applied".into(), json!(0));
+        extras.insert("persisted".into(), json!(false));
+        extras.insert("dry_run".into(), json!(dry_run));
+        return Ok(crate::structured_refuse::tool_refuse(
+            "execute_ast_surgery",
+            err.refuse_code(),
+            MEDIA_ADAPTER_TICKET,
+            err.to_string(),
+            json!({
+                "action": "retry_with_path_under_root",
+                "next_call": {
+                    "tool": "execute_ast_surgery",
+                    "path": "<path_under_repo_root>",
+                    "replacement_kind": MEDIA_ADAPTER_KIND,
+                    "media_patch": { "schema": "media_adapter_v1", "media": "json", "ops": [] },
+                    "dry_run": true,
+                    "note": "AGENT-3707: path traversal refuse; applied=0"
+                }
+            }),
+            extras,
+        ));
+    }
+
+    let source = match crate::workspace_fs::PathResolver::from_env().read_text(path) {
+        Ok(s) => s,
+        Err(_) => match std::fs::read_to_string(path) {
+            Ok(s) => s,
+            Err(e) => {
+                let mut extras = serde_json::Map::new();
+                extras.insert("path".into(), json!(path));
+                extras.insert("applied".into(), json!(0));
+                extras.insert("persisted".into(), json!(false));
+                extras.insert("dry_run".into(), json!(dry_run));
+                return Ok(crate::structured_refuse::tool_refuse(
+                    "execute_ast_surgery",
+                    "media_io_error",
+                    MEDIA_ADAPTER_TICKET,
+                    e.to_string(),
+                    json!({
+                        "action": "stage_media_file_then_retry",
+                        "next_call": {
+                            "tool": "execute_ast_surgery",
+                            "replacement_kind": MEDIA_ADAPTER_KIND,
+                            "dry_run": true
+                        }
+                    }),
+                    extras,
+                ));
+            }
+        },
+    };
+
+    let mut report = apply_media_adapter_source(
+        path,
+        &source,
+        patch,
+        dry_run,
+        working_set_cost,
+        budget_tokens,
+    );
+    let mut value = report.to_json();
+    if let Some(obj) = value.as_object_mut() {
+        obj.insert("tool".into(), json!("execute_ast_surgery"));
+        obj.insert("llm_syntax_bypassed".into(), json!(true));
+        obj.insert("mcp_tools_new".into(), json!(0));
+    }
+    if report.ok {
+        if let Some(modified) = report.modified_source.clone() {
+            stamp_surgery_persist_honesty(&mut value, path, &modified, dry_run)?;
+            // Re-read honesty: dry_run must keep applied=0.
+            if dry_run {
+                if let Some(obj) = value.as_object_mut() {
+                    obj.insert("applied".into(), json!(0));
+                    obj.insert("persisted".into(), json!(false));
+                }
+                report.applied = 0;
+                report.persisted = false;
+            }
+        }
+    }
+    crate::fs_identity::attach_fs_identity(&mut value);
+    Ok(value)
+}
+
 /// AGENT-3705 greenfield apply options (Inject against synthetic FileRoot).
 struct GreenfieldApplyOpts<'a> {
     path: &'a str,
@@ -1798,6 +1907,86 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
     let path = req.path;
     let dry_run = if req.apply { false } else { req.dry_run };
 
+    let root = PathBuf::from(
+        req.root
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("."),
+    );
+
+    // AGENT-3707: lockfile mutate refuse = 1.0 (before any AST/media apply).
+    if is_lockfile_path(&path) {
+        let mut extras = serde_json::Map::new();
+        extras.insert("path".into(), json!(path));
+        extras.insert("applied".into(), json!(0));
+        extras.insert("persisted".into(), json!(false));
+        extras.insert("dry_run".into(), json!(dry_run));
+        extras.insert("lockfile_mutate_refuse".into(), json!(true));
+        return Ok(crate::structured_refuse::tool_refuse(
+            "execute_ast_surgery",
+            "lockfile_mutate_refuse",
+            MEDIA_ADAPTER_TICKET,
+            format!("lockfile-class path refused for mutate: {path}"),
+            json!({
+                "action": "do_not_mutate_lockfile",
+                "next_call": {
+                    "tool": "execute_ast_surgery",
+                    "note": "AGENT-3707: Cargo.lock / package-lock / poetry.lock / yarn.lock / pnpm-lock / go.sum class → refuse; applied=0. Prefer regenerating via package manager outside Mut.",
+                    "dry_run": true
+                }
+            }),
+            extras,
+        ));
+    }
+
+    // AGENT-3707: non-AST media adapter rail (same MCP tool; no dual Mut chaos).
+    let wants_media = req.media_patch.is_some() || req.replacement_kind == MEDIA_ADAPTER_KIND;
+    if wants_media {
+        let Some(patch) = req.media_patch.as_ref() else {
+            let mut extras = serde_json::Map::new();
+            extras.insert("path".into(), json!(path));
+            extras.insert("applied".into(), json!(0));
+            extras.insert("persisted".into(), json!(false));
+            extras.insert("dry_run".into(), json!(dry_run));
+            return Ok(crate::structured_refuse::tool_refuse(
+                "execute_ast_surgery",
+                "malformed_media_patch",
+                MEDIA_ADAPTER_TICKET,
+                "media_adapter_v1 requires media_patch (RFC6902 ops or MD heading hub); freeform dumps refused",
+                json!({
+                    "action": "retry_with_media_patch",
+                    "next_call": {
+                        "tool": "execute_ast_surgery",
+                        "replacement_kind": MEDIA_ADAPTER_KIND,
+                        "media_patch": {
+                            "schema": "media_adapter_v1",
+                            "media": "json",
+                            "ops": [{"op":"replace","path":"/version","value":1}],
+                            "schema_required": ["version"]
+                        },
+                        "dry_run": true,
+                        "note": "Prefer AST K_core/ast_splice_v1 for .rs/.py/…; media rail for JSON/YAML/MD only"
+                    }
+                }),
+                extras,
+            ));
+        };
+        let budget = req
+            .budget_tokens
+            .unwrap_or(DEFAULT_RESPONSE_BUDGET_TOKENS);
+        let sum_c = req.working_set_cost.unwrap_or(0);
+        return execute_media_adapter_rail(
+            &path,
+            patch,
+            dry_run,
+            &root,
+            sum_c,
+            budget,
+            req.cache.as_deref(),
+        );
+    }
+
     // WORLD-3605: durable apply under lease regime (when world_id+agent_id set).
     // AGENT-3705: New (path absent) is not an overwrite — skip lease gate here;
     // overwrite of an existing path is refused later with the same 3605 shape.
@@ -1869,14 +2058,6 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
     let preview_intents = provided_intents.clone().unwrap_or_default();
     let greenfield =
         is_greenfield_request(&req.target_name, &req.replacement_kind, &preview_intents);
-
-    let root = PathBuf::from(
-        req.root
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .unwrap_or("."),
-    );
 
     // AGENT-3705: path escape refuse (traversal / leave-repo) before any write.
     if greenfield {
@@ -6821,6 +7002,9 @@ mod pack_context_tests {
             caller_tenant_world: None,
             root: None,
             splice_ir: None,
+            media_patch: None,
+            working_set_cost: None,
+            budget_tokens: None,
         })
         .expect("miss must return Ok(refuse)");
         assert_eq!(reply["ok"], false, "{reply}");
@@ -6860,6 +7044,9 @@ mod pack_context_tests {
             caller_tenant_world: None,
             root: None,
             splice_ir: None,
+            media_patch: None,
+            working_set_cost: None,
+            budget_tokens: None,
         })
         .expect("happy path");
         assert_eq!(reply["ok"], true, "{reply}");
@@ -6898,6 +7085,9 @@ mod pack_context_tests {
             caller_tenant_world: None,
             root: None,
             splice_ir: None,
+            media_patch: None,
+            working_set_cost: None,
+            budget_tokens: None,
         })
         .expect("codegen miss must return Ok(refuse)");
         assert_eq!(reply["ok"], false, "{reply}");
@@ -6951,6 +7141,9 @@ mod pack_context_tests {
             caller_tenant_world: None,
             root: None,
             splice_ir: None,
+            media_patch: None,
+            working_set_cost: None,
+            budget_tokens: None,
         })
         .expect("rust parameterized_query must admit");
         assert_ne!(

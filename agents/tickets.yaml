@@ -6258,14 +6258,22 @@ phases:
         title: Non-AST adapter lattice (YAML/JSON/MD; lockfile refuse)
         epic: AGENT-3700
         priority: 194
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            docs/project-files/16-agent-fluency/AGENT-3707-non-ast-adapter-evidence.json,
+            docs/project-files/16-agent-fluency/AGENT-3707-non-ast-adapter-notes.md,
+            crates/symbotree-decoder/src/media_adapter.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py,
           ]
         notes: >
-          RFC6902-class JSON/YAML + MD section splice; lockfile mutate refuse=1.0;
-          media costs in knapsack; Verify>=0.90.
+          DONE/implemented. media_adapter_v1 rail on execute_ast_surgery (no new MCP tool).
+          JSON/YAML RFC6902 + MD heading splice; lockfile refuse=1.0; c_m in Evict_B knapsack;
+          Verify=1.0 on N=20; non_ast_adapt Full; mutate_via_template stub; maturity pin untouched.
+          Residual: AGENT-3708 E∞ soak; AGENT-3709 Verify bundle; live_proven post-redeploy.
         depends_on: [AGENT-3702]
 
       - id: AGENT-3708

@@ -123,6 +123,24 @@ pub fn mcp_tools() -> Vec<McpTool> {
                     "cache": {
                         "type": "string",
                         "description": "Optional SQLite AST cache path"
+                    },
+                    "media_patch": {
+                        "type": "object",
+                        "description": "AGENT-3707: non-AST media adapter patch (media_adapter_v1). \
+                            RFC6902-class ops for JSON/YAML or Markdown heading-hub splice. \
+                            Lockfile-class paths refuse mutate (applied=0). Not a new MCP tool."
+                    },
+                    "working_set_cost": {
+                        "type": "integer",
+                        "description": "AGENT-3707: sum c(v) already held; media admits iff sum c + c_m <= B"
+                    },
+                    "budget_tokens": {
+                        "type": "integer",
+                        "description": "AGENT-3707: budget B for media cost honesty (default response budget)"
+                    },
+                    "splice_ir": {
+                        "type": "object",
+                        "description": "AGENT-3706: novel splice IR when replacement_kind=ast_splice_v1"
                     }
                 },
                 "required": ["path"]

@@ -36,6 +36,7 @@ pub mod fidelity;
 pub mod greenfield;
 pub mod intent;
 pub mod localize;
+pub mod media_adapter;
 pub mod rollback;
 pub mod surgery;
 pub mod topo_lock;
@@ -69,6 +70,13 @@ pub use greenfield::{
     materialize_greenfield, resolve_under_root, wants_crate_root, GreenfieldError,
     GreenfieldReport, CRATE_ROOT_KIND, EMPTY_MODULE_KIND, FILE_ROOT_KIND, GREENFIELD_ANCHOR_NAME,
     GREENFIELD_TICKET,
+};
+pub use media_adapter::{
+    admit_media_under_budget, apply_media_adapter_source, classify_media_path,
+    default_verify_fixtures, is_ast_source_path, is_lockfile_path, knapsack_evict_b,
+    media_cost_tokens, refuse_path_escape, run_adapter_verify_suite, BudgetItem, JsonPatchOp,
+    MediaAdapterError, MediaAdapterReport, MediaKind, MediaPatch, VerifyFixture, VerifySuiteReport,
+    LOCKFILE_BASENAMES, MEDIA_ADAPTER_KIND, MEDIA_ADAPTER_SCHEMA, MEDIA_ADAPTER_TICKET,
 };
 pub use intent::{
     parse_intent_batch, parse_intent_batch_str, parse_surgery_intent, validate_structural_intent,

@@ -181,6 +181,20 @@ _PLAYBOOKS: list[dict[str, Any]] = [
         "j_hat": 520.0,
     },
     {
+        "id": "non_ast_adapt",
+        "maturity": "full",
+        "steps": ["INIT", "MUT", "DONE"],
+        "stop_when": "adapter patch→schema/heading verify; lockfile refuse=1.0; ∑c+c_m≤B",
+        "refuse_if": [
+            "freeform whole-file dump as NonAst Mut authority",
+            "lockfile mutate (Cargo.lock/package-lock/poetry.lock/yarn.lock/pnpm-lock/go.sum)",
+            "JSON-patch on AST source (.rs/.py/…); prefer K_core/ast_splice_v1",
+            "AST splice on media/lockfile paths",
+            "applied=true on Deny/dry_run/schema_miss/path_escape",
+        ],
+        "j_hat": 340.0,
+    },
+    {
         "id": "verify_on_apply",
         "maturity": "stub_not_yet",
         "steps": ["INIT", "VER", "DONE"],
@@ -311,6 +325,21 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
                 "empty module",
             )
         ) or ("create" in g and "file" in g)
+    if pid == "non_ast_adapt":
+        return any(
+            k in g
+            for k in (
+                "non-ast",
+                "non_ast",
+                "json patch",
+                "yaml patch",
+                "markdown splice",
+                "heading hub",
+                "media adapter",
+                "rfc6902",
+                "lockfile refuse",
+            )
+        )
     return False
 
 
@@ -530,6 +559,25 @@ def _emit_calls(
                         "cst_kinds": ["block", "expr"],
                     },
                     "note": "AGENT-3706 novel rail; Prefer K_core template when kind exists (RawSQL→parameterized_query).",
+                },
+            },
+        ]
+    if pid == "non_ast_adapt":
+        p = path or "samples/intent/media_adapter_fixture.json"
+        return [
+            {
+                "tool": "execute_ast_surgery",
+                "arguments": {
+                    "path": p,
+                    "replacement_kind": "media_adapter_v1",
+                    "dry_run": True,
+                    "media_patch": {
+                        "schema": "media_adapter_v1",
+                        "media": "json",
+                        "ops": [{"op": "replace", "path": "/version", "value": 2}],
+                        "schema_required": ["name", "version"],
+                    },
+                    "note": "AGENT-3707 NonAst rail; refuse lockfiles; prefer AST Mut for .rs/.py; no freeform dump",
                 },
             },
         ]
