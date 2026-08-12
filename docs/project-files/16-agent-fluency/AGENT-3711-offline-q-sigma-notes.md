@@ -122,3 +122,7 @@ Measurable target: Job A known-symbol `j_estimate=220`, `playbook_id=locate_edit
 | Scale \(n,d\) | Closed-form ridge fine for \(n\sim10^3,d\le40\); beyond that use SGD **offline only** (still never hot-path) |
 
 **Residual (out of scope):** AGENT-3712 multi-host fluency soak.
+
+## Live post-redeploy (2026-08-12)
+
+Status: `live_proven_post_redeploy` on tip `41a086a` (PR #282). MCP tools=17 (`mission` absent). Plasticity fail-closed on land; L5 unlock-absent retained; tip-local Job A `q_tiebreak_applied=false` / `j_estimate=220`. Residual: AGENT-3712.

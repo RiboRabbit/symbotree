@@ -2,10 +2,10 @@
   "ticket": "AGENT-3711",
   "epic": "AGENT-3700",
   "phase": 47,
-  "status": "implemented",
-  "measured_at": "2026-08-12T19:56:23Z",
-  "tip_sha": "6a9b517d898bd7451cd77d4d9caa47e0501b18a9",
-  "claim": "Offline fit Q(s,o) + near-J sigma softmax tie-break (eps=25 absolute); fixture held-out Delta success >= +5pp at fixed J-budget band; no hot-path SGD; CI LOAD=0/PLASTICITY=0/MISSION_Q_LOAD default-off fail-closed; maturity pin unchanged; mcp_tools_new=0. Not soak-proven / not live_proven.",
+  "status": "live_proven_post_redeploy",
+  "measured_at": "2026-08-12T20:20:44Z",
+  "tip_sha": "41a086ab0216a8628b56429aafd8877cc7b5cae6",
+  "claim": "Offline fit Q(s,o) + near-J sigma softmax tie-break (eps=25 absolute); fixture held-out Delta success >= +5pp at fixed J-budget band; no hot-path SGD; CI LOAD=0/PLASTICITY=0/MISSION_Q_LOAD default-off fail-closed; maturity pin unchanged; mcp_tools_new=0. live_proven_post_redeploy after MCP redeploy (PR #282 on main).",
   "assumptions": {
     "epsilon_j_absolute": 25.0,
     "cost_model": "J=1*T+50*S+200*E",
@@ -16,7 +16,7 @@
     "maturity_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
     "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
     "mcp_tools_new": 0,
-    "plane_honesty": "implemented offline-proven only until post-redeploy MCP matrix"
+    "plane_honesty": "Mission compiler is not an MCP tool (mcp_tools_new=0 by design). Live MCP proves tool inventory + plasticity fail-closed + maturity pin + L5 non-regress. Job A / q_tiebreak honesty proven tip-local on same tip SHA as plane."
   },
   "complexity": {
     "offline_fit": "O(n d^2 + d^3)",
@@ -107,5 +107,108 @@
   "residual": {
     "AGENT-3712": "Multi-host fluency soak \u2014 out of scope",
     "live_proven": "requires post-redeploy MCP matrix; not claimed"
+  },
+  "merged_pr": 282,
+  "live_mcp_post_redeploy": {
+    "status": "live_proven_post_redeploy",
+    "measured_at": "2026-08-12T20:20:44Z",
+    "tip_sha": "41a086ab0216a8628b56429aafd8877cc7b5cae6",
+    "merged_pr": 282,
+    "mcp_redeploy": "user_confirmed_deployed_latest_mcp_after_pr_282_merge",
+    "plane_tip_git_sha": "41a086ab0216a8628b56429aafd8877cc7b5cae6",
+    "origin_main_tip_git_sha": "41a086ab0216a8628b56429aafd8877cc7b5cae6",
+    "plane_fs_note": "Mission Q is orchestrator/daemon library surface, not a new MCP tool. Live inventory confirms tools=17 and mission absent. Job A q_tiebreak_applied=false proven tip-local on identical tip.",
+    "matrix": [
+      {
+        "case": "mcp_tools_inventory",
+        "surface": "live_mcp",
+        "tool": "GetMcpTools(server=symbotree-private-plane)",
+        "ok": true,
+        "observed": {
+          "tool_count": 17,
+          "mission_tool_present": false,
+          "mcp_tools_new": 0,
+          "tools": [
+            "attach_bpftime_probes",
+            "attach_usdt_probes",
+            "detach_bpftime_probes",
+            "drain_probe_telemetry",
+            "execute_ast_surgery",
+            "ingest_heal_queue",
+            "inject_usdt_markers",
+            "list_heal_queue",
+            "list_probe_targets",
+            "list_promote_status",
+            "list_stale_objects",
+            "list_telemetry_events",
+            "pack_context",
+            "query_ast_node",
+            "run_closed_loop",
+            "run_sast_scan",
+            "trace_object_staleness"
+          ]
+        }
+      },
+      {
+        "case": "plasticity_fail_closed_land",
+        "surface": "live_mcp",
+        "tool": "pack_context",
+        "args": "mode=land budget_tokens=3600 world_id=agent-3711-live",
+        "ok": true,
+        "observed": {
+          "plasticity_enabled": false,
+          "plasticity_applied": false,
+          "maturity_fs_mutated": false,
+          "mcp_tools_new": 0,
+          "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+          "prior_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+          "reason": "plasticity_disabled",
+          "plane_tip_matches_main": true
+        }
+      },
+      {
+        "case": "l5_unlock_absent_non_regress",
+        "surface": "live_mcp",
+        "tool": "list_promote_status",
+        "ok": true,
+        "observed": {
+          "promote_ready": false,
+          "l5_unlock_present": false,
+          "l5_refuse_code": "l5_unlock_absent",
+          "false_promote_to_main": 0,
+          "main_untouched": true
+        }
+      },
+      {
+        "case": "closed_loop_dry_run_unlock_absent",
+        "surface": "live_mcp",
+        "tool": "run_closed_loop",
+        "args": "demo=true dry_run=true apply=false",
+        "ok": true,
+        "observed": {
+          "promote_ready": false,
+          "l5_unlock_present": false,
+          "l5_refuse_code": "l5_unlock_absent",
+          "false_promote_to_main": 0,
+          "main_untouched": true
+        }
+      },
+      {
+        "case": "job_a_q_tiebreak_fail_closed",
+        "surface": "tip_local_python",
+        "tool": "compile_mission",
+        "args": "edit allowlist.rs::from_names",
+        "ok": true,
+        "observed": {
+          "playbook_id": "locate_edit_known_symbol",
+          "j_estimate": 220.0,
+          "q_tiebreak_applied": false,
+          "load_source": "fail_closed",
+          "land_emitted": false,
+          "mcp_tools_new": 0,
+          "maturity_pin_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
+        }
+      }
+    ]
   }
 }

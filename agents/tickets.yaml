@@ -6374,7 +6374,7 @@ phases:
           fields q_tiebreak_applied/candidates/cal_ok/load_source/maturity_pin_*;
           CI LOAD=0/PLASTICITY=0/MISSION_Q_LOAD default-off fail-closed; no hot-path
           SGD; maturity pin untouched; mcp_tools_new=0; Job A non-steal proven.
-          Status implemented (offline-proven); not soak-proven/live_proven.
+          live_proven_post_redeploy after MCP redeploy (PR #282 on main).
           Residual: AGENT-3712 multi-host fluency (out of scope).
         depends_on: [AGENT-3703]
 
