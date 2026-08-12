@@ -1,0 +1,391 @@
+{
+  "ticket": "AGENT-3714",
+  "epic": "AGENT-3700",
+  "phase": 47,
+  "title": "Ultimate Agent Fluency end-state PoA (F1\u2013F14)",
+  "adr": "docs/project-files/16-agent-fluency/AGENT-3701-ultimate-fluency-adr.md",
+  "measured_at": "2026-08-12T22:24:49Z",
+  "claim_bound": "gate_pass_iff_required_Fi_pass_on_non_fixture_and_optional_Fi_pass_or_quarantine_and_mcp_tools_new_eq_0_and_maturity_pin_ok",
+  "j_model": {
+    "alpha": 1,
+    "beta": 50,
+    "gamma": 200
+  },
+  "gate_pass_predicate": {
+    "required": [
+      "F1",
+      "F2",
+      "F3",
+      "F4",
+      "F5",
+      "F6",
+      "F7",
+      "F8",
+      "F9",
+      "F11",
+      "F12",
+      "F13",
+      "F14"
+    ],
+    "optional_unlock_gated": [
+      "F10"
+    ],
+    "formula": "gate_pass <=> all(required==pass) AND all(optional in {pass,quarantine_unlock_absent}) AND mcp_tools_new==0 AND maturity_pin_ok AND unlock_honesty_ok AND not fixture_only_lift",
+    "world_3405": "fixture_only_insufficient on required Fi => gate_pass=false",
+    "adr_d10": "Phase 47 close only on non-fixture F1\u2013F14 gate_pass"
+  },
+  "gate_pass": true,
+  "mcp_tools_new": 0,
+  "maturity_pin": {
+    "sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "unchanged": true
+  },
+  "unlock_posture": {
+    "human_unlock_3710_l5": {
+      "env": "SYMBOTREE_HUMAN_UNLOCK_3710_L5",
+      "present": false,
+      "plane_defaults": "absent"
+    },
+    "human_unlock_3523_multi_host_soak": {
+      "env": "SYMBOTREE_HUMAN_UNLOCK_3523_MULTI_HOST_SOAK",
+      "present": false,
+      "plane_defaults": "absent",
+      "product_granted_tip_local": true
+    },
+    "human_unlock_3702_mcp_mission": {
+      "env": "SYMBOTREE_HUMAN_UNLOCK_3702_MCP_MISSION",
+      "present": false,
+      "plane_defaults": "absent"
+    }
+  },
+  "tip_lag": {
+    "workspace_tip_git_sha": "9d186a399c40c52ad8d902e03dbb52274ae319f3",
+    "origin_main_tip_git_sha": "9d186a399c40c52ad8d902e03dbb52274ae319f3",
+    "plane_tip_git_sha": "c37445453baa201c899ced18434f9bba6dbfc296",
+    "tip_lag_present": true,
+    "tip_lag_kind": "plane_behind_workspace",
+    "compare_ref": "origin/main",
+    "ticket": "LIVE-0014",
+    "note": "Plane tip may lag workspace after merges; re-verify post MCP redeploy. Never invent L5/multi-host pass from tip lag alone."
+  },
+  "rows": [
+    {
+      "id": "F1",
+      "status": "pass",
+      "required": true,
+      "unlock_gated": false,
+      "evidence_class": "ci_harness_non_fixture",
+      "citations": [
+        "docs/project-files/16-agent-fluency/AGENT-3703-playbook-harness-evidence.json",
+        "docs/project-files/16-agent-fluency/AGENT-3702-mission-compiler-evidence.json"
+      ],
+      "metric": {
+        "name": "suite_median_gamma",
+        "target": 2.5,
+        "measured": 8.93961038961039,
+        "known_symbol_gamma": 8.636363636363637,
+        "known_symbol_gamma_min": 6.0
+      },
+      "notes": "median \u0393 from 3703 playbook harness; known-symbol \u0393\u22656 also recorded"
+    },
+    {
+      "id": "F2",
+      "status": "pass",
+      "required": true,
+      "unlock_gated": false,
+      "evidence_class": "ci_harness_non_fixture",
+      "citations": [
+        "docs/project-files/16-agent-fluency/AGENT-3702-mission-compiler-evidence.json",
+        "docs/project-files/16-agent-fluency/AGENT-3703-playbook-harness-evidence.json"
+      ],
+      "metric": {
+        "name": "follow_rate",
+        "target": 0.95,
+        "measured": 1.0
+      },
+      "notes": "scripted agent eval follow-rate on mission next_calls"
+    },
+    {
+      "id": "F3",
+      "status": "pass",
+      "required": true,
+      "unlock_gated": false,
+      "evidence_class": "ci_harness_non_fixture",
+      "citations": [
+        "docs/project-files/16-agent-fluency/AGENT-3702-mission-compiler-evidence.json",
+        "docs/project-files/16-agent-fluency/AGENT-3703-playbook-harness-evidence.json"
+      ],
+      "metric": {
+        "name": "first_call_optimal_rate",
+        "target": 0.95,
+        "measured": 1.0
+      },
+      "notes": "first-call optimal vs ~1/8 random among tools"
+    },
+    {
+      "id": "F4",
+      "status": "pass",
+      "required": true,
+      "unlock_gated": false,
+      "evidence_class": "live_proven_post_redeploy",
+      "citations": [
+        "docs/project-files/16-agent-fluency/AGENT-3704-kind-catalog-evidence.json"
+      ],
+      "metric": {
+        "name": "Cov_K",
+        "target": 1.0,
+        "measured": 1.0
+      },
+      "notes": "core L\u00d7K kind catalog completeness"
+    },
+    {
+      "id": "F5",
+      "status": "pass",
+      "required": true,
+      "unlock_gated": false,
+      "evidence_class": "suite_wilson_non_fixture",
+      "citations": [
+        "docs/project-files/16-agent-fluency/AGENT-3706-ast-splice-evidence.json"
+      ],
+      "metric": {
+        "name": "Admit@3_wilson_lb",
+        "target": 0.9,
+        "measured": 0.9104,
+        "point": 0.95,
+        "N": 200
+      },
+      "notes": "Wilson-95 LB gate on novel splice suite (ADR measurement protocol)"
+    },
+    {
+      "id": "F6",
+      "status": "pass",
+      "required": true,
+      "unlock_gated": false,
+      "evidence_class": "live_proven_post_redeploy",
+      "citations": [
+        "docs/project-files/16-agent-fluency/AGENT-3705-greenfield-inject-evidence.json"
+      ],
+      "metric": {
+        "name": "greenfield_roundtrip",
+        "target": 1.0,
+        "measured": 1.0
+      },
+      "notes": "create\u2192query\u2192edit + evolve added\u22651 / never_reland (3705)"
+    },
+    {
+      "id": "F7",
+      "status": "pass",
+      "required": true,
+      "unlock_gated": false,
+      "evidence_class": "live_proven_post_redeploy",
+      "citations": [
+        "docs/project-files/16-agent-fluency/AGENT-3707-non-ast-adapter-evidence.json"
+      ],
+      "metric": {
+        "name": "non_ast_adapter",
+        "lockfile_mutate_refuse": 1.0,
+        "adapter_verify": 1.0,
+        "targets": {
+          "lockfile_refuse": 1.0,
+          "adapter_verify": 0.9
+        }
+      },
+      "notes": "non-AST adapter Verify + lockfile mutate refuse"
+    },
+    {
+      "id": "F8",
+      "status": "pass",
+      "required": true,
+      "unlock_gated": false,
+      "evidence_class": "live_proven_post_redeploy",
+      "citations": [
+        "docs/project-files/16-agent-fluency/AGENT-3708-scheduled-e-infinity-soak-evidence.json"
+      ],
+      "metric": {
+        "name": "cum_hub_cov_floor",
+        "phi": 0.45,
+        "meets_floor": true,
+        "max_turns": 8,
+        "target": "cum_hub_cov\u22650.45 in \u22648 turns"
+      },
+      "notes": "scheduled unseen-hub soak (AGENT-3708)"
+    },
+    {
+      "id": "F9",
+      "status": "pass",
+      "required": true,
+      "unlock_gated": false,
+      "evidence_class": "live_proven_post_redeploy",
+      "citations": [
+        "docs/project-files/16-agent-fluency/AGENT-3709-verify-on-apply-evidence.json"
+      ],
+      "metric": {
+        "name": "verify_fail_applied",
+        "target": 0,
+        "measured": 0,
+        "escape_rate": 0.0
+      },
+      "notes": "Verify-fail durable apply = 0 (fail-closed bundle)"
+    },
+    {
+      "id": "F10",
+      "status": "quarantine_unlock_absent",
+      "required": false,
+      "unlock_gated": true,
+      "evidence_class": "unlock_gated",
+      "citations": [
+        "docs/project-files/16-agent-fluency/AGENT-3710-l5-promote-evidence.json"
+      ],
+      "metric": {
+        "name": "l5_promote_honesty",
+        "false_promote_to_main": 0,
+        "l5_unlock_present": false,
+        "unlock_absent_refuse": true
+      },
+      "notes": "L5 unlock absent on plane/CI defaults; false_promote_to_main=0; quarantine honesty (does not fail Phase-47 close)"
+    },
+    {
+      "id": "F11",
+      "status": "pass",
+      "required": true,
+      "unlock_gated": false,
+      "evidence_class": "live_proven_post_redeploy",
+      "citations": [
+        "docs/project-files/16-agent-fluency/AGENT-3711-offline-q-sigma-evidence.json"
+      ],
+      "metric": {
+        "name": "maturity_pin",
+        "sha256_target": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+        "content_hash_target": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+        "pin_unchanged": true,
+        "fs_match": true
+      },
+      "notes": "maturity pin hygiene (never overwrite); CI LOAD/PLASTICITY fail-closed"
+    },
+    {
+      "id": "F12",
+      "status": "pass",
+      "required": true,
+      "unlock_gated": false,
+      "evidence_class": "tip_local_allowlist_scan",
+      "citations": [
+        "crates/symbotree-daemon/src/allowlist.rs"
+      ],
+      "metric": {
+        "name": "edge_denylist",
+        "AUTONOMY_EDGE_TOOLS_byte_stable": true,
+        "pack_context_on_edge": false,
+        "mcp_tools_new": 0
+      },
+      "notes": "public autonomy-edge denylist intact; pack_context off edge"
+    },
+    {
+      "id": "F13",
+      "status": "pass",
+      "required": true,
+      "unlock_gated": false,
+      "evidence_class": "live_proven_post_redeploy",
+      "citations": [
+        "docs/project-files/16-agent-fluency/AGENT-3713-task-algebra-suite-evidence.json"
+      ],
+      "metric": {
+        "name": "Cov_T",
+        "target": 0.95,
+        "measured": 1.0,
+        "f_size": 146,
+        "runnable": 133,
+        "quarantined_unlock_absent": 13
+      },
+      "notes": "task-algebra suite Cov_T on F_run (unlock rows quarantined)"
+    },
+    {
+      "id": "F14",
+      "status": "pass",
+      "required": true,
+      "unlock_gated": false,
+      "evidence_class": "live_proven_post_redeploy",
+      "citations": [
+        "docs/project-files/16-agent-fluency/AGENT-3705-greenfield-inject-evidence.json",
+        "docs/project-files/16-agent-fluency/AGENT-3703-playbook-harness-evidence.json"
+      ],
+      "metric": {
+        "name": "null_delta_never_reland",
+        "target": true,
+        "measured": true
+      },
+      "notes": "evolve null-delta keeps never_reland (3705 + resume harness)"
+    }
+  ],
+  "optional_honesty": {
+    "multi_host": {
+      "status": "quarantine_unlock_absent",
+      "unlock_id": "human_unlock_3523_multi_host_soak",
+      "unlock_present": false,
+      "live_multi_host_claimed": false,
+      "citation": "docs/project-files/16-agent-fluency/AGENT-3712-multi-host-fluency-evidence.json",
+      "notes": "Plane defaults unlock-absent; tip-local grant does not invent peers. 3712 residual unless two real same-tenant hosts + plane ENV."
+    },
+    "mcp_mission": {
+      "status": "quarantine_unlock_absent",
+      "unlock_id": "human_unlock_3702_mcp_mission",
+      "unlock_present": false,
+      "notes": "Mission MCP registration remains unlock-gated; mcp_tools_new=0"
+    }
+  },
+  "residuals": [],
+  "quarantine_notes": [
+    "F10:quarantine_unlock_absent",
+    "optional_multi_host:quarantine_unlock_absent",
+    "optional_mcp_mission:quarantine_unlock_absent"
+  ],
+  "complexity": {
+    "aggregate": "O(1) over |F|=14",
+    "evidence_scan": "O(|E_files|)",
+    "edge_allowlist": "O(|E|)",
+    "full_repo_pack": "refused"
+  },
+  "evidence_inventory": {
+    "AGENT-3702_present": true,
+    "cited_tickets": [
+      "AGENT-3702",
+      "AGENT-3703",
+      "AGENT-3704",
+      "AGENT-3705",
+      "AGENT-3706",
+      "AGENT-3707",
+      "AGENT-3708",
+      "AGENT-3709",
+      "AGENT-3710",
+      "AGENT-3711",
+      "AGENT-3712",
+      "AGENT-3713"
+    ]
+  },
+  "catalog": {
+    "AGENT-3714": "implemented",
+    "next_open_47": null
+  },
+  "falsifiers": {
+    "gate_pass_true_requires": [
+      "all required Fi pass on non-fixture evidence",
+      "optional Fi pass or quarantine_unlock_absent",
+      "mcp_tools_new==0",
+      "maturity pin untouched",
+      "no fail_claimed_without_unlock"
+    ],
+    "gate_pass_false_if": [
+      "any required Fi fail or fixture_only_insufficient",
+      "optional Fi fail (including claimed-without-unlock)",
+      "mcp_tools_new!=0 or maturity pin mutated",
+      "fixture-only-only aggregate lift (WORLD-3405)"
+    ],
+    "phase47_closed_iff": "gate_pass==true AND catalog.next_open(47) is None",
+    "phase47_not_closed_if": "gate_pass==false OR AGENT-3714 remains pending/failed with residuals"
+  },
+  "stress_test": {
+    "analogy_break": "PoA cite-and-verify does not re-soak live MCP; tip lag can leave plane evidence older than workspace tip \u2014 re-run after redeploy.",
+    "scale_bad": "If |evidence| grew unbounded, O(|E|) JSON parse would dominate; keep fixed citation set.",
+    "simpler_outperforms": "A single hand-maintained checklist markdown is cheaper for one-off review; the aggregator wins on regression + WORLD-3405 fail-closed."
+  }
+}

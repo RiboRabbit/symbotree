@@ -1,8 +1,8 @@
 # AGENT-3700 | Ultimate Agent Fluency Field
 
-**Status:** Charter (product ask recorded 2026-08-12 — council fluency design + proof docket)  
+**Status:** Phase 47 closed — AGENT-3714 `gate_pass=true` (tip-local PoA; F10/multi-host/MCP quarantine under unlock-absent; plane tip lag residual)  
 **Epic id:** AGENT-3700  
-**Catalog phase:** 47 (3701–3714 pending; close only on PoA gate)  
+**Catalog phase:** 47 (`next_open(47)=None` on non-fixture F1–F14 gate_pass)  
 **Parent lineage:** CTXPACK-1800 → WORLD-3300 E0 → WORLD-3400 E1 → COGARCH-3500..3525 → WORLD-3600 (Phase 46 field) → **this epic turns the field into effortless agent actuation**  
 **Out of scope by default:** public `autonomy-edge` widen; `SYMBOTREE_ALLOW_TOOLS=all` on public; silent maturity overwrite; claiming omniscience / full-repo pack; L5 auto-merge without unlock; unbounded online SGD in pack hot path
 
@@ -101,19 +101,19 @@ COGARCH-3525 tool-use standard + J      ✅ (Job A Γ=8.64 live)
 WORLD-3600..3608 field                  ✅ (3607 unlock-absent; L5 forbidden)
 LIVE-0010 codegen honesty               ✅ refuse shape — capability absorbed by AGENT-3704
 ─────────────────────────────────────────
-Mission compiler / skill                ❌ AGENT-3702
+Mission compiler / skill                ✅ AGENT-3702
 **Playbook CI gate realizing E[Γ]**         ✅ AGENT-3703
 Kind catalog Cov_K=1                    ✅ AGENT-3704
 Greenfield FileRoot                     ✅ AGENT-3705
 Novel splice rail                       ✅ AGENT-3706
 Non-AST adapters                        ✅ AGENT-3707
-Scheduled E∞ coverage                   ❌ AGENT-3708
-Verify-on-apply bundle                  ❌ AGENT-3709
-L5 gated promote                        ❌ AGENT-3710 (unlock)
+Scheduled E∞ coverage                   ✅ AGENT-3708
+Verify-on-apply bundle                  ✅ AGENT-3709
+L5 gated promote                        ✅ AGENT-3710 (unlock-gated; plane unlock-absent quarantine)
 Offline Q/σ mission                     ✅ AGENT-3711 (offline-proven; not soak/live)
-Fleet fluency under multi-host          ✅ AGENT-3712 (unlock granted; tip-local two-host; live plane residual)
+Fleet fluency under multi-host          ✅ AGENT-3712 (unlock granted tip-local; live plane residual; live_multi_host_claimed=false)
 Task algebra suite                      ✅ AGENT-3713
-PoA / phase 47 close                    ❌ AGENT-3714
+PoA / phase 47 close                    ✅ AGENT-3714 (gate_pass=true; next_open(47)=None; F10/multi-host/MCP quarantine)
 ```
 
 ---
@@ -283,6 +283,7 @@ Preferred ship shapes: ADR freeze → mission realizes known \(J\) → actuation
 | **Metric** | `gate_pass` true/false + evidence; L5/multi-host claimed only if unlocked |
 | **Gate** | explicit product review of gate JSON |
 | **QA** | fixture-only lift cannot set gate_pass |
+| **Status** | **implemented** — `gate_pass=true` tip-local (F10/multi-host/MCP `quarantine_unlock_absent`; plane tip lag vs `9d186a3`; `live_multi_host_claimed=false`; `next_open(47)=None`) |
 
 ---
 

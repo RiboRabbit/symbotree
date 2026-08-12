@@ -76,6 +76,7 @@ pub mod session_accounting;
 pub mod structured_refuse;
 pub mod task_algebra_suite;
 pub mod task_orchestrator;
+pub mod ultimate_fluency_poa;
 pub mod workspace_fs;
 pub mod world;
 pub mod world_commit;
