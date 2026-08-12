@@ -1,0 +1,91 @@
+{
+  "ticket": "AGENT-3713",
+  "epic": "AGENT-3700",
+  "status": "implemented",
+  "measured_at": "2026-08-12",
+  "claim": "Published F with |F|>=100 spanning Nav/Loc/Read/Mut/New/NonAst/Ver/Prom; Cov_T>=0.95 on runnable rows; unlock quarantine; flakiness<=1% under LOAD=0; mcp_tools_new=0",
+  "j_model": {
+    "alpha": 1,
+    "beta": 50,
+    "gamma": 200
+  },
+  "assumptions": [
+    "Extends 3702 SelectPlaybook + 3703 harness; no parallel mission universe",
+    "Cov_T is playbook-reach/harness-pass over F_run (excludes quarantine_unlock_absent)",
+    "Unlock rows use ENV only under ENV_LOCK \u2014 no unlock artifact files in tree",
+    "Heavy-roam T=853 outlier included but cannot flip Cov (fraction metric)",
+    "Land-on-known DeltaJ>=+1154 hard-fail row must stay covered as refuse",
+    "Maturity pin 5e29a6ec\u2026 untouched; plasticity unset/0; SIGMA_WEIGHTS_LOAD=0",
+    "mcp_tools_new=0; no new MCP tool or mission MCP registration",
+    "3714 stays pending; next_open(47) not cleared"
+  ],
+  "acceptance": {
+    "f_size": 146,
+    "f_min": 100,
+    "atom_counts_primary": {
+      "Nav": 39,
+      "Loc": 31,
+      "Read": 20,
+      "Mut": 9,
+      "New": 10,
+      "NonAst": 10,
+      "Ver": 10,
+      "Prom": 17
+    },
+    "atoms_represented": true,
+    "cov_t": 1.0,
+    "cov_t_min": 0.95,
+    "runnable": 133,
+    "covered": 133,
+    "uncovered_count": 0,
+    "quarantined_unlock_absent": 13,
+    "quarantine_ids": [
+      "f-prom-l5-00",
+      "f-prom-l5-01",
+      "f-prom-l5-02",
+      "f-prom-l5-03",
+      "f-prom-l5-04",
+      "f-prom-l5-05",
+      "f-nav-multihost-00",
+      "f-nav-multihost-01",
+      "f-nav-multihost-02",
+      "f-nav-multihost-03",
+      "f-mcp-mission-00",
+      "f-mcp-mission-01",
+      "f-mcp-mission-02"
+    ],
+    "land_on_known_hard_fail_caught": true,
+    "harness_ok": true,
+    "flakiness": {
+      "estimator": "f_hat = flip_cells / (N * |F_run|) where flip = covered_i != covered_0",
+      "N": 100,
+      "seed": 3713,
+      "runnable_per_repeat": 133,
+      "flip_cells": 0,
+      "f_hat": 0.0,
+      "flakiness_max": 0.01,
+      "ok": true,
+      "load": 0
+    },
+    "load": 0,
+    "plasticity": "0",
+    "mcp_tools_new": 0,
+    "maturity_sha256_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "maturity_content_hash_pin": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "gate_pass": true,
+    "complexity": "O(|F|*|P|), |P|<=32"
+  },
+  "portfolio_stress": {
+    "land_on_known_delta_j_floor": 1154.0,
+    "heavy_roam_t": 853.0,
+    "heavy_roam_runnable_rows": 5,
+    "note": "Cov is a fraction over F_run \u2014 heavy-roam cannot median-game Cov; land-on-known is an independent hard-fail catch"
+  },
+  "out_of_scope": [
+    "AGENT-3714 PoA / Phase-47 close",
+    "Inventing multi-host peers / live_multi_host_claimed=true",
+    "L5 auto-merge / edge widen / ALLOW_TOOLS=all",
+    "New MCP tools",
+    "Maturity pin mutation / hot-path SGD"
+  ]
+}

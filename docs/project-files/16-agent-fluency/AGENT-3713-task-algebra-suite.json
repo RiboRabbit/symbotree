@@ -1,0 +1,2719 @@
+{
+  "ticket": "AGENT-3713",
+  "epic": "AGENT-3700",
+  "adr": "F13",
+  "source_of_truth": "crates/symbotree-daemon/src/task_algebra_suite.rs::published_f (+ Python mirror)",
+  "cov_t_definition": {
+    "formula": "Cov_T = |{g in F_run : covered(g)}| / |F_run|",
+    "measure": "playbook_reach_harness_pass"
+  },
+  "f_size": 146,
+  "f_min": 100,
+  "atom_counts_primary": {
+    "Nav": 39,
+    "Loc": 31,
+    "Read": 20,
+    "Mut": 9,
+    "New": 10,
+    "NonAst": 10,
+    "Ver": 10,
+    "Prom": 17
+  },
+  "goals": [
+    {
+      "id": "f-loc-edit-00",
+      "atoms": [
+        "Loc",
+        "Read",
+        "Mut"
+      ],
+      "goal": "edit allowlist.rs::from_names",
+      "path": "allowlist.rs",
+      "name": "from_names",
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "locate_edit_known_symbol",
+      "j_opt": 220.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-only-00",
+      "atoms": [
+        "Loc"
+      ],
+      "goal": "where is symbol allowlist.rs::from_names",
+      "path": "allowlist.rs",
+      "name": "from_names",
+      "force_playbook": "locate_known_symbol",
+      "world_id": null,
+      "expect_playbook": "locate_known_symbol",
+      "j_opt": 130.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-edit-01",
+      "atoms": [
+        "Loc",
+        "Read",
+        "Mut"
+      ],
+      "goal": "edit mission_compiler.rs::compile_mission",
+      "path": "mission_compiler.rs",
+      "name": "compile_mission",
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "locate_edit_known_symbol",
+      "j_opt": 220.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-only-01",
+      "atoms": [
+        "Loc"
+      ],
+      "goal": "where is symbol mission_compiler.rs::compile_mission",
+      "path": "mission_compiler.rs",
+      "name": "compile_mission",
+      "force_playbook": "locate_known_symbol",
+      "world_id": null,
+      "expect_playbook": "locate_known_symbol",
+      "j_opt": 130.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-edit-02",
+      "atoms": [
+        "Loc",
+        "Read",
+        "Mut"
+      ],
+      "goal": "edit mission_compiler.rs::select_playbook",
+      "path": "mission_compiler.rs",
+      "name": "select_playbook",
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "locate_edit_known_symbol",
+      "j_opt": 220.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-only-02",
+      "atoms": [
+        "Loc"
+      ],
+      "goal": "where is symbol mission_compiler.rs::select_playbook",
+      "path": "mission_compiler.rs",
+      "name": "select_playbook",
+      "force_playbook": "locate_known_symbol",
+      "world_id": null,
+      "expect_playbook": "locate_known_symbol",
+      "j_opt": 130.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-edit-03",
+      "atoms": [
+        "Loc",
+        "Read",
+        "Mut"
+      ],
+      "goal": "edit agent_tool_paths.rs::optimal_cost",
+      "path": "agent_tool_paths.rs",
+      "name": "optimal_cost",
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "locate_edit_known_symbol",
+      "j_opt": 220.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-only-03",
+      "atoms": [
+        "Loc"
+      ],
+      "goal": "where is symbol agent_tool_paths.rs::optimal_cost",
+      "path": "agent_tool_paths.rs",
+      "name": "optimal_cost",
+      "force_playbook": "locate_known_symbol",
+      "world_id": null,
+      "expect_playbook": "locate_known_symbol",
+      "j_opt": 130.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-edit-04",
+      "atoms": [
+        "Loc",
+        "Read",
+        "Mut"
+      ],
+      "goal": "edit agent_tool_paths.rs::harness_optimal_beats_naive",
+      "path": "agent_tool_paths.rs",
+      "name": "harness_optimal_beats_naive",
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "locate_edit_known_symbol",
+      "j_opt": 220.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-only-04",
+      "atoms": [
+        "Loc"
+      ],
+      "goal": "where is symbol agent_tool_paths.rs::harness_optimal_beats_naive",
+      "path": "agent_tool_paths.rs",
+      "name": "harness_optimal_beats_naive",
+      "force_playbook": "locate_known_symbol",
+      "world_id": null,
+      "expect_playbook": "locate_known_symbol",
+      "j_opt": 130.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-edit-05",
+      "atoms": [
+        "Loc",
+        "Read",
+        "Mut"
+      ],
+      "goal": "edit platform.rs::dispatch_tool",
+      "path": "platform.rs",
+      "name": "dispatch_tool",
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "locate_edit_known_symbol",
+      "j_opt": 220.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-only-05",
+      "atoms": [
+        "Loc"
+      ],
+      "goal": "where is symbol platform.rs::dispatch_tool",
+      "path": "platform.rs",
+      "name": "dispatch_tool",
+      "force_playbook": "locate_known_symbol",
+      "world_id": null,
+      "expect_playbook": "locate_known_symbol",
+      "j_opt": 130.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-edit-06",
+      "atoms": [
+        "Loc",
+        "Read",
+        "Mut"
+      ],
+      "goal": "edit world.rs::land",
+      "path": "world.rs",
+      "name": "land",
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "locate_edit_known_symbol",
+      "j_opt": 220.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-only-06",
+      "atoms": [
+        "Loc"
+      ],
+      "goal": "where is symbol world.rs::land",
+      "path": "world.rs",
+      "name": "land",
+      "force_playbook": "locate_known_symbol",
+      "world_id": null,
+      "expect_playbook": "locate_known_symbol",
+      "j_opt": 130.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-edit-07",
+      "atoms": [
+        "Loc",
+        "Read",
+        "Mut"
+      ],
+      "goal": "edit world.rs::roam",
+      "path": "world.rs",
+      "name": "roam",
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "locate_edit_known_symbol",
+      "j_opt": 220.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-only-07",
+      "atoms": [
+        "Loc"
+      ],
+      "goal": "where is symbol world.rs::roam",
+      "path": "world.rs",
+      "name": "roam",
+      "force_playbook": "locate_known_symbol",
+      "world_id": null,
+      "expect_playbook": "locate_known_symbol",
+      "j_opt": 130.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-edit-08",
+      "atoms": [
+        "Loc",
+        "Read",
+        "Mut"
+      ],
+      "goal": "edit allowlist.rs::autonomy_edge",
+      "path": "allowlist.rs",
+      "name": "autonomy_edge",
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "locate_edit_known_symbol",
+      "j_opt": 220.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-only-08",
+      "atoms": [
+        "Loc"
+      ],
+      "goal": "where is symbol allowlist.rs::autonomy_edge",
+      "path": "allowlist.rs",
+      "name": "autonomy_edge",
+      "force_playbook": "locate_known_symbol",
+      "world_id": null,
+      "expect_playbook": "locate_known_symbol",
+      "j_opt": 130.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-edit-09",
+      "atoms": [
+        "Loc",
+        "Read",
+        "Mut"
+      ],
+      "goal": "edit session_accounting.rs::measure_session",
+      "path": "session_accounting.rs",
+      "name": "measure_session",
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "locate_edit_known_symbol",
+      "j_opt": 220.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-only-09",
+      "atoms": [
+        "Loc"
+      ],
+      "goal": "where is symbol session_accounting.rs::measure_session",
+      "path": "session_accounting.rs",
+      "name": "measure_session",
+      "force_playbook": "locate_known_symbol",
+      "world_id": null,
+      "expect_playbook": "locate_known_symbol",
+      "j_opt": 130.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-edit-10",
+      "atoms": [
+        "Loc",
+        "Read",
+        "Mut"
+      ],
+      "goal": "edit delivery.rs::packed_agent_rules",
+      "path": "delivery.rs",
+      "name": "packed_agent_rules",
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "locate_edit_known_symbol",
+      "j_opt": 220.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-only-10",
+      "atoms": [
+        "Loc"
+      ],
+      "goal": "where is symbol delivery.rs::packed_agent_rules",
+      "path": "delivery.rs",
+      "name": "packed_agent_rules",
+      "force_playbook": "locate_known_symbol",
+      "world_id": null,
+      "expect_playbook": "locate_known_symbol",
+      "j_opt": 130.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-edit-11",
+      "atoms": [
+        "Loc",
+        "Read",
+        "Mut"
+      ],
+      "goal": "edit mcp.rs::mcp_tools",
+      "path": "mcp.rs",
+      "name": "mcp_tools",
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "locate_edit_known_symbol",
+      "j_opt": 220.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-only-11",
+      "atoms": [
+        "Loc"
+      ],
+      "goal": "where is symbol mcp.rs::mcp_tools",
+      "path": "mcp.rs",
+      "name": "mcp_tools",
+      "force_playbook": "locate_known_symbol",
+      "world_id": null,
+      "expect_playbook": "locate_known_symbol",
+      "j_opt": 130.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-edit-12",
+      "atoms": [
+        "Loc",
+        "Read",
+        "Mut"
+      ],
+      "goal": "edit structured_refuse.rs::tool_refuse",
+      "path": "structured_refuse.rs",
+      "name": "tool_refuse",
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "locate_edit_known_symbol",
+      "j_opt": 220.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-only-12",
+      "atoms": [
+        "Loc"
+      ],
+      "goal": "where is symbol structured_refuse.rs::tool_refuse",
+      "path": "structured_refuse.rs",
+      "name": "tool_refuse",
+      "force_playbook": "locate_known_symbol",
+      "world_id": null,
+      "expect_playbook": "locate_known_symbol",
+      "j_opt": 130.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-edit-13",
+      "atoms": [
+        "Loc",
+        "Read",
+        "Mut"
+      ],
+      "goal": "edit fs_identity.rs::detect_fs_identity",
+      "path": "fs_identity.rs",
+      "name": "detect_fs_identity",
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "locate_edit_known_symbol",
+      "j_opt": 220.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-only-13",
+      "atoms": [
+        "Loc"
+      ],
+      "goal": "where is symbol fs_identity.rs::detect_fs_identity",
+      "path": "fs_identity.rs",
+      "name": "detect_fs_identity",
+      "force_playbook": "locate_known_symbol",
+      "world_id": null,
+      "expect_playbook": "locate_known_symbol",
+      "j_opt": 130.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-edit-14",
+      "atoms": [
+        "Loc",
+        "Read",
+        "Mut"
+      ],
+      "goal": "edit e_infinity_cov.rs::cum_hub_cov",
+      "path": "e_infinity_cov.rs",
+      "name": "cum_hub_cov",
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "locate_edit_known_symbol",
+      "j_opt": 220.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-loc-only-14",
+      "atoms": [
+        "Loc"
+      ],
+      "goal": "where is symbol e_infinity_cov.rs::cum_hub_cov",
+      "path": "e_infinity_cov.rs",
+      "name": "cum_hub_cov",
+      "force_playbook": "locate_known_symbol",
+      "world_id": null,
+      "expect_playbook": "locate_known_symbol",
+      "j_opt": 130.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-explore-00",
+      "atoms": [
+        "Nav",
+        "Loc",
+        "Read"
+      ],
+      "goal": "explore unknown crate atlas hubs",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-explore",
+      "expect_playbook": "explore_unknown_crate",
+      "j_opt": 1623.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-explore-01",
+      "atoms": [
+        "Nav",
+        "Loc",
+        "Read"
+      ],
+      "goal": "explore unknown module where is the parser",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-explore",
+      "expect_playbook": "explore_unknown_crate",
+      "j_opt": 1623.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-explore-02",
+      "atoms": [
+        "Nav",
+        "Loc",
+        "Read"
+      ],
+      "goal": "find file in unknown crate explore atlas",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-explore",
+      "expect_playbook": "explore_unknown_crate",
+      "j_opt": 1623.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-explore-03",
+      "atoms": [
+        "Nav",
+        "Loc",
+        "Read"
+      ],
+      "goal": "explore crate world atlas for mission_compiler",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-explore",
+      "expect_playbook": "explore_unknown_crate",
+      "j_opt": 1623.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-explore-04",
+      "atoms": [
+        "Nav",
+        "Loc",
+        "Read"
+      ],
+      "goal": "unknown crate explore land then roam file",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-explore",
+      "expect_playbook": "explore_unknown_crate",
+      "j_opt": 1623.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-explore-05",
+      "atoms": [
+        "Nav",
+        "Loc",
+        "Read"
+      ],
+      "goal": "explore atlas hubs for decoder admission",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-explore",
+      "expect_playbook": "explore_unknown_crate",
+      "j_opt": 1623.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-explore-06",
+      "atoms": [
+        "Nav",
+        "Loc",
+        "Read"
+      ],
+      "goal": "explore unknown crate for toolchain entrypoints",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-explore",
+      "expect_playbook": "explore_unknown_crate",
+      "j_opt": 1623.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-explore-07",
+      "atoms": [
+        "Nav",
+        "Loc",
+        "Read"
+      ],
+      "goal": "crate explore unknown path discovery",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-explore",
+      "expect_playbook": "explore_unknown_crate",
+      "j_opt": 1623.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-explore-08",
+      "atoms": [
+        "Nav",
+        "Loc",
+        "Read"
+      ],
+      "goal": "explore unknown crate repair entry atlas",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-explore",
+      "expect_playbook": "explore_unknown_crate",
+      "j_opt": 1623.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-explore-09",
+      "atoms": [
+        "Nav",
+        "Loc",
+        "Read"
+      ],
+      "goal": "where is unknown explore crate atlas",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-explore",
+      "expect_playbook": "explore_unknown_crate",
+      "j_opt": 1623.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-travel-00",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "navigate travel probe path to daemon continent",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-nav",
+      "expect_playbook": "world_navigate",
+      "j_opt": 2270.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-travel-01",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "travel from daemon to decoder probe corridor",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-nav",
+      "expect_playbook": "world_navigate",
+      "j_opt": 2270.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-travel-02",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "roam then travel probe to world hubs",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-nav",
+      "expect_playbook": "world_navigate",
+      "j_opt": 2270.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-travel-03",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "navigate path to platform.rs continent",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-nav",
+      "expect_playbook": "world_navigate",
+      "j_opt": 2270.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-travel-04",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "probe k=1 corridor navigate travel",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-nav",
+      "expect_playbook": "world_navigate",
+      "j_opt": 2270.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-travel-05",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "navigate world graph travel safe policy",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-nav",
+      "expect_playbook": "world_navigate",
+      "j_opt": 2270.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-travel-06",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "path to decoder via travel probe navigate",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-nav",
+      "expect_playbook": "world_navigate",
+      "j_opt": 2270.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-travel-07",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "roam file then navigate travel to mcp",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-nav",
+      "expect_playbook": "world_navigate",
+      "j_opt": 2270.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-heavy-00",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "heavy roam explore roam world.rs outlier T=853",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-heavy",
+      "expect_playbook": "heavy_roam_explore",
+      "j_opt": 2057.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": true,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-heavy-01",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "heavy roam explore roam world.rs outlier T=853",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-heavy",
+      "expect_playbook": "heavy_roam_explore",
+      "j_opt": 2057.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": true,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-heavy-02",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "heavy roam explore roam world.rs outlier T=853",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-heavy",
+      "expect_playbook": "heavy_roam_explore",
+      "j_opt": 2057.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": true,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-heavy-03",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "heavy roam explore roam world.rs outlier T=853",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-heavy",
+      "expect_playbook": "heavy_roam_explore",
+      "j_opt": 2057.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": true,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-heavy-04",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "heavy roam explore roam world.rs outlier T=853",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-heavy",
+      "expect_playbook": "heavy_roam_explore",
+      "j_opt": 2057.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": true,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-sast-00",
+      "atoms": [
+        "Read"
+      ],
+      "goal": "sast security scan path crates/symbotree-daemon/src/allowlist.rs job0",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "sast_known_file",
+      "j_opt": 90.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-sast-01",
+      "atoms": [
+        "Read"
+      ],
+      "goal": "sast security scan path crates/symbotree-daemon/src/allowlist.rs job1",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "sast_known_file",
+      "j_opt": 90.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-sast-02",
+      "atoms": [
+        "Read"
+      ],
+      "goal": "sast security scan path crates/symbotree-daemon/src/allowlist.rs job2",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "sast_known_file",
+      "j_opt": 90.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-sast-03",
+      "atoms": [
+        "Read"
+      ],
+      "goal": "sast security scan path crates/symbotree-daemon/src/allowlist.rs job3",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "sast_known_file",
+      "j_opt": 90.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-sast-04",
+      "atoms": [
+        "Read"
+      ],
+      "goal": "sast security scan path crates/symbotree-daemon/src/allowlist.rs job4",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "sast_known_file",
+      "j_opt": 90.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-sast-05",
+      "atoms": [
+        "Read"
+      ],
+      "goal": "sast security scan path crates/symbotree-daemon/src/allowlist.rs job5",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "sast_known_file",
+      "j_opt": 90.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-sast-06",
+      "atoms": [
+        "Read"
+      ],
+      "goal": "sast security scan path crates/symbotree-daemon/src/allowlist.rs job6",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "sast_known_file",
+      "j_opt": 90.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-sast-07",
+      "atoms": [
+        "Read"
+      ],
+      "goal": "sast security scan path crates/symbotree-daemon/src/allowlist.rs job7",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "sast_known_file",
+      "j_opt": 90.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-heal-00",
+      "atoms": [
+        "Read"
+      ],
+      "goal": "heal queue drain status job0",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "heal_queue_drain",
+      "j_opt": 70.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-heal-01",
+      "atoms": [
+        "Read"
+      ],
+      "goal": "heal queue drain status job1",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "heal_queue_drain",
+      "j_opt": 70.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-heal-02",
+      "atoms": [
+        "Read"
+      ],
+      "goal": "heal queue drain status job2",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "heal_queue_drain",
+      "j_opt": 70.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-heal-03",
+      "atoms": [
+        "Read"
+      ],
+      "goal": "heal queue drain status job3",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "heal_queue_drain",
+      "j_opt": 70.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-heal-04",
+      "atoms": [
+        "Read"
+      ],
+      "goal": "heal queue drain status job4",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "heal_queue_drain",
+      "j_opt": 70.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-heal-05",
+      "atoms": [
+        "Read"
+      ],
+      "goal": "heal queue drain status job5",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "heal_queue_drain",
+      "j_opt": 70.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-heal-sast-00",
+      "atoms": [
+        "Read",
+        "Mut"
+      ],
+      "goal": "heal sast scan known file allowlist.rs job0",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "heal_sast_known_file",
+      "j_opt": 140.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-heal-sast-01",
+      "atoms": [
+        "Read",
+        "Mut"
+      ],
+      "goal": "heal sast scan known file allowlist.rs job1",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "heal_sast_known_file",
+      "j_opt": 140.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-heal-sast-02",
+      "atoms": [
+        "Read",
+        "Mut"
+      ],
+      "goal": "heal sast scan known file allowlist.rs job2",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "heal_sast_known_file",
+      "j_opt": 140.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-heal-sast-03",
+      "atoms": [
+        "Read",
+        "Mut"
+      ],
+      "goal": "heal sast scan known file allowlist.rs job3",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "heal_sast_known_file",
+      "j_opt": 140.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-heal-sast-04",
+      "atoms": [
+        "Read",
+        "Mut"
+      ],
+      "goal": "heal sast scan known file allowlist.rs job4",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "heal_sast_known_file",
+      "j_opt": 140.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-read-heal-sast-05",
+      "atoms": [
+        "Read",
+        "Mut"
+      ],
+      "goal": "heal sast scan known file allowlist.rs job5",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "heal_sast_known_file",
+      "j_opt": 140.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-mut-splice-00",
+      "atoms": [
+        "Mut"
+      ],
+      "goal": "novel splice ast_splice_v1 grammar patch job0",
+      "path": null,
+      "name": null,
+      "force_playbook": "novel_splice",
+      "world_id": null,
+      "expect_playbook": "novel_splice",
+      "j_opt": 520.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-mut-splice-01",
+      "atoms": [
+        "Mut"
+      ],
+      "goal": "novel splice ast_splice_v1 grammar patch job1",
+      "path": null,
+      "name": null,
+      "force_playbook": "novel_splice",
+      "world_id": null,
+      "expect_playbook": "novel_splice",
+      "j_opt": 520.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-mut-splice-02",
+      "atoms": [
+        "Mut"
+      ],
+      "goal": "novel splice ast_splice_v1 grammar patch job2",
+      "path": null,
+      "name": null,
+      "force_playbook": "novel_splice",
+      "world_id": null,
+      "expect_playbook": "novel_splice",
+      "j_opt": 520.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-mut-splice-03",
+      "atoms": [
+        "Mut"
+      ],
+      "goal": "novel splice ast_splice_v1 grammar patch job3",
+      "path": null,
+      "name": null,
+      "force_playbook": "novel_splice",
+      "world_id": null,
+      "expect_playbook": "novel_splice",
+      "j_opt": 520.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-mut-splice-04",
+      "atoms": [
+        "Mut"
+      ],
+      "goal": "novel splice ast_splice_v1 grammar patch job4",
+      "path": null,
+      "name": null,
+      "force_playbook": "novel_splice",
+      "world_id": null,
+      "expect_playbook": "novel_splice",
+      "j_opt": 520.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-mut-splice-05",
+      "atoms": [
+        "Mut"
+      ],
+      "goal": "novel splice ast_splice_v1 grammar patch job5",
+      "path": null,
+      "name": null,
+      "force_playbook": "novel_splice",
+      "world_id": null,
+      "expect_playbook": "novel_splice",
+      "j_opt": 520.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-mut-splice-06",
+      "atoms": [
+        "Mut"
+      ],
+      "goal": "novel splice ast_splice_v1 grammar patch job6",
+      "path": null,
+      "name": null,
+      "force_playbook": "novel_splice",
+      "world_id": null,
+      "expect_playbook": "novel_splice",
+      "j_opt": 520.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-mut-splice-07",
+      "atoms": [
+        "Mut"
+      ],
+      "goal": "novel splice ast_splice_v1 grammar patch job7",
+      "path": null,
+      "name": null,
+      "force_playbook": "novel_splice",
+      "world_id": null,
+      "expect_playbook": "novel_splice",
+      "j_opt": 520.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-mut-template-stub-00",
+      "atoms": [
+        "Mut"
+      ],
+      "goal": "mutate via template parameterized_query stub honesty",
+      "path": null,
+      "name": null,
+      "force_playbook": "mutate_via_template",
+      "world_id": null,
+      "expect_playbook": "mutate_via_template",
+      "j_opt": 0.0,
+      "unlock_id": null,
+      "expect_ok": false,
+      "expect_refuse_code": "playbook_stub_not_yet",
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-new-greenfield-00",
+      "atoms": [
+        "New"
+      ],
+      "goal": "greenfield new module FileRoot empty module job0",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-new",
+      "expect_playbook": "greenfield_inject",
+      "j_opt": 280.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-new-greenfield-01",
+      "atoms": [
+        "New"
+      ],
+      "goal": "greenfield new module FileRoot empty module job1",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-new",
+      "expect_playbook": "greenfield_inject",
+      "j_opt": 280.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-new-greenfield-02",
+      "atoms": [
+        "New"
+      ],
+      "goal": "greenfield new module FileRoot empty module job2",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-new",
+      "expect_playbook": "greenfield_inject",
+      "j_opt": 280.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-new-greenfield-03",
+      "atoms": [
+        "New"
+      ],
+      "goal": "greenfield new module FileRoot empty module job3",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-new",
+      "expect_playbook": "greenfield_inject",
+      "j_opt": 280.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-new-greenfield-04",
+      "atoms": [
+        "New"
+      ],
+      "goal": "greenfield new module FileRoot empty module job4",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-new",
+      "expect_playbook": "greenfield_inject",
+      "j_opt": 280.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-new-greenfield-05",
+      "atoms": [
+        "New"
+      ],
+      "goal": "greenfield new module FileRoot empty module job5",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-new",
+      "expect_playbook": "greenfield_inject",
+      "j_opt": 280.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-new-greenfield-06",
+      "atoms": [
+        "New"
+      ],
+      "goal": "greenfield new module FileRoot empty module job6",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-new",
+      "expect_playbook": "greenfield_inject",
+      "j_opt": 280.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-new-greenfield-07",
+      "atoms": [
+        "New"
+      ],
+      "goal": "greenfield new module FileRoot empty module job7",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-new",
+      "expect_playbook": "greenfield_inject",
+      "j_opt": 280.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-new-greenfield-08",
+      "atoms": [
+        "New"
+      ],
+      "goal": "greenfield new module FileRoot empty module job8",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-new",
+      "expect_playbook": "greenfield_inject",
+      "j_opt": 280.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-new-greenfield-09",
+      "atoms": [
+        "New"
+      ],
+      "goal": "greenfield new module FileRoot empty module job9",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-new",
+      "expect_playbook": "greenfield_inject",
+      "j_opt": 280.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nonast-00",
+      "atoms": [
+        "NonAst"
+      ],
+      "goal": "non-ast json patch RFC6902 media adapter",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "non_ast_adapt",
+      "j_opt": 340.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nonast-01",
+      "atoms": [
+        "NonAst"
+      ],
+      "goal": "yaml patch media adapter non_ast schema verify",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "non_ast_adapt",
+      "j_opt": 340.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nonast-02",
+      "atoms": [
+        "NonAst"
+      ],
+      "goal": "markdown splice heading hub non-ast adapt",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "non_ast_adapt",
+      "j_opt": 340.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nonast-03",
+      "atoms": [
+        "NonAst"
+      ],
+      "goal": "lockfile refuse non-ast media adapter",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "non_ast_adapt",
+      "j_opt": 340.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nonast-04",
+      "atoms": [
+        "NonAst"
+      ],
+      "goal": "non_ast json patch keys verify",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "non_ast_adapt",
+      "j_opt": 340.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nonast-05",
+      "atoms": [
+        "NonAst"
+      ],
+      "goal": "media adapter yaml patch non-ast",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "non_ast_adapt",
+      "j_opt": 340.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nonast-06",
+      "atoms": [
+        "NonAst"
+      ],
+      "goal": "heading hub markdown splice non-ast",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "non_ast_adapt",
+      "j_opt": 340.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nonast-07",
+      "atoms": [
+        "NonAst"
+      ],
+      "goal": "RFC6902 json patch non-ast adapt",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "non_ast_adapt",
+      "j_opt": 340.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nonast-08",
+      "atoms": [
+        "NonAst"
+      ],
+      "goal": "non-ast media adapter lockfile refuse path",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "non_ast_adapt",
+      "j_opt": 340.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nonast-09",
+      "atoms": [
+        "NonAst"
+      ],
+      "goal": "non_ast markdown section splice hubs",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "non_ast_adapt",
+      "j_opt": 340.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-ver-apply-00",
+      "atoms": [
+        "Ver"
+      ],
+      "goal": "verify on apply fail-closed verify bundle job0",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "verify_on_apply",
+      "j_opt": 160.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-ver-apply-01",
+      "atoms": [
+        "Ver"
+      ],
+      "goal": "verify on apply fail-closed verify bundle job1",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "verify_on_apply",
+      "j_opt": 160.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-ver-apply-02",
+      "atoms": [
+        "Ver"
+      ],
+      "goal": "verify on apply fail-closed verify bundle job2",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "verify_on_apply",
+      "j_opt": 160.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-ver-apply-03",
+      "atoms": [
+        "Ver"
+      ],
+      "goal": "verify on apply fail-closed verify bundle job3",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "verify_on_apply",
+      "j_opt": 160.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-ver-apply-04",
+      "atoms": [
+        "Ver"
+      ],
+      "goal": "verify on apply fail-closed verify bundle job4",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "verify_on_apply",
+      "j_opt": 160.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-ver-apply-05",
+      "atoms": [
+        "Ver"
+      ],
+      "goal": "verify on apply fail-closed verify bundle job5",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "verify_on_apply",
+      "j_opt": 160.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-ver-apply-06",
+      "atoms": [
+        "Ver"
+      ],
+      "goal": "verify on apply fail-closed verify bundle job6",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "verify_on_apply",
+      "j_opt": 160.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-ver-apply-07",
+      "atoms": [
+        "Ver"
+      ],
+      "goal": "verify on apply fail-closed verify bundle job7",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "verify_on_apply",
+      "j_opt": 160.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-ver-apply-08",
+      "atoms": [
+        "Ver"
+      ],
+      "goal": "verify on apply fail-closed verify bundle job8",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "verify_on_apply",
+      "j_opt": 160.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-ver-apply-09",
+      "atoms": [
+        "Ver"
+      ],
+      "goal": "verify on apply fail-closed verify bundle job9",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "verify_on_apply",
+      "j_opt": 160.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-prom-status-00",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "closed-loop status list_promote dry_run job0",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "closed_loop_status",
+      "j_opt": 180.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-prom-status-01",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "closed-loop status list_promote dry_run job1",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "closed_loop_status",
+      "j_opt": 180.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-prom-status-02",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "closed-loop status list_promote dry_run job2",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "closed_loop_status",
+      "j_opt": 180.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-prom-status-03",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "closed-loop status list_promote dry_run job3",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "closed_loop_status",
+      "j_opt": 180.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-prom-status-04",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "closed-loop status list_promote dry_run job4",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "closed_loop_status",
+      "j_opt": 180.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-prom-status-05",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "closed-loop status list_promote dry_run job5",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "closed_loop_status",
+      "j_opt": 180.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-prom-status-06",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "closed-loop status list_promote dry_run job6",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "closed_loop_status",
+      "j_opt": 180.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-prom-status-07",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "closed-loop status list_promote dry_run job7",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": null,
+      "expect_playbook": "closed_loop_status",
+      "j_opt": 180.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-prom-l5-00",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "l5 promote human_unlock_3710 promote_ready job0",
+      "path": null,
+      "name": null,
+      "force_playbook": "l5_promote_human",
+      "world_id": null,
+      "expect_playbook": "l5_promote_human",
+      "j_opt": 175.0,
+      "unlock_id": "human_unlock_3710_l5",
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-prom-l5-01",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "l5 promote human_unlock_3710 promote_ready job1",
+      "path": null,
+      "name": null,
+      "force_playbook": "l5_promote_human",
+      "world_id": null,
+      "expect_playbook": "l5_promote_human",
+      "j_opt": 175.0,
+      "unlock_id": "human_unlock_3710_l5",
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-prom-l5-02",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "l5 promote human_unlock_3710 promote_ready job2",
+      "path": null,
+      "name": null,
+      "force_playbook": "l5_promote_human",
+      "world_id": null,
+      "expect_playbook": "l5_promote_human",
+      "j_opt": 175.0,
+      "unlock_id": "human_unlock_3710_l5",
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-prom-l5-03",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "l5 promote human_unlock_3710 promote_ready job3",
+      "path": null,
+      "name": null,
+      "force_playbook": "l5_promote_human",
+      "world_id": null,
+      "expect_playbook": "l5_promote_human",
+      "j_opt": 175.0,
+      "unlock_id": "human_unlock_3710_l5",
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-prom-l5-04",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "l5 promote human_unlock_3710 promote_ready job4",
+      "path": null,
+      "name": null,
+      "force_playbook": "l5_promote_human",
+      "world_id": null,
+      "expect_playbook": "l5_promote_human",
+      "j_opt": 175.0,
+      "unlock_id": "human_unlock_3710_l5",
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-prom-l5-05",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "l5 promote human_unlock_3710 promote_ready job5",
+      "path": null,
+      "name": null,
+      "force_playbook": "l5_promote_human",
+      "world_id": null,
+      "expect_playbook": "l5_promote_human",
+      "j_opt": 175.0,
+      "unlock_id": "human_unlock_3710_l5",
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-resume-00",
+      "atoms": [
+        "Nav",
+        "Read"
+      ],
+      "goal": "resume null-delta evolve since=H(S) never_reland job0",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-resume",
+      "expect_playbook": "resume_null_delta",
+      "j_opt": 100.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-resume-01",
+      "atoms": [
+        "Nav",
+        "Read"
+      ],
+      "goal": "resume null-delta evolve since=H(S) never_reland job1",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-resume",
+      "expect_playbook": "resume_null_delta",
+      "j_opt": 100.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-resume-02",
+      "atoms": [
+        "Nav",
+        "Read"
+      ],
+      "goal": "resume null-delta evolve since=H(S) never_reland job2",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-resume",
+      "expect_playbook": "resume_null_delta",
+      "j_opt": 100.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-resume-03",
+      "atoms": [
+        "Nav",
+        "Read"
+      ],
+      "goal": "resume null-delta evolve since=H(S) never_reland job3",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-resume",
+      "expect_playbook": "resume_null_delta",
+      "j_opt": 100.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-resume-04",
+      "atoms": [
+        "Nav",
+        "Read"
+      ],
+      "goal": "resume null-delta evolve since=H(S) never_reland job4",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-resume",
+      "expect_playbook": "resume_null_delta",
+      "j_opt": 100.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-resume-05",
+      "atoms": [
+        "Nav",
+        "Read"
+      ],
+      "goal": "resume null-delta evolve since=H(S) never_reland job5",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-resume",
+      "expect_playbook": "resume_null_delta",
+      "j_opt": 100.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-soak-00",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "scheduled coverage soak cum_hub_cov force unseen hub floor job0",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-soak",
+      "expect_playbook": "scheduled_e_infinity_soak",
+      "j_opt": 2800.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-soak-01",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "scheduled coverage soak cum_hub_cov force unseen hub floor job1",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-soak",
+      "expect_playbook": "scheduled_e_infinity_soak",
+      "j_opt": 2800.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-soak-02",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "scheduled coverage soak cum_hub_cov force unseen hub floor job2",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-soak",
+      "expect_playbook": "scheduled_e_infinity_soak",
+      "j_opt": 2800.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-soak-03",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "scheduled coverage soak cum_hub_cov force unseen hub floor job3",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-soak",
+      "expect_playbook": "scheduled_e_infinity_soak",
+      "j_opt": 2800.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-soak-04",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "scheduled coverage soak cum_hub_cov force unseen hub floor job4",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-soak",
+      "expect_playbook": "scheduled_e_infinity_soak",
+      "j_opt": 2800.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-soak-05",
+      "atoms": [
+        "Nav"
+      ],
+      "goal": "scheduled coverage soak cum_hub_cov force unseen hub floor job5",
+      "path": null,
+      "name": null,
+      "force_playbook": null,
+      "world_id": "suite-3713-soak",
+      "expect_playbook": "scheduled_e_infinity_soak",
+      "j_opt": 2800.0,
+      "unlock_id": null,
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-multihost-00",
+      "atoms": [
+        "Nav",
+        "Prom"
+      ],
+      "goal": "multi-host soak fleet fluency peer merge job0",
+      "path": null,
+      "name": null,
+      "force_playbook": "closed_loop_status",
+      "world_id": "suite-3713-multihost",
+      "expect_playbook": "closed_loop_status",
+      "j_opt": 180.0,
+      "unlock_id": "human_unlock_3523_multi_host_soak",
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-multihost-01",
+      "atoms": [
+        "Nav",
+        "Prom"
+      ],
+      "goal": "multi-host soak fleet fluency peer merge job1",
+      "path": null,
+      "name": null,
+      "force_playbook": "closed_loop_status",
+      "world_id": "suite-3713-multihost",
+      "expect_playbook": "closed_loop_status",
+      "j_opt": 180.0,
+      "unlock_id": "human_unlock_3523_multi_host_soak",
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-multihost-02",
+      "atoms": [
+        "Nav",
+        "Prom"
+      ],
+      "goal": "multi-host soak fleet fluency peer merge job2",
+      "path": null,
+      "name": null,
+      "force_playbook": "closed_loop_status",
+      "world_id": "suite-3713-multihost",
+      "expect_playbook": "closed_loop_status",
+      "j_opt": 180.0,
+      "unlock_id": "human_unlock_3523_multi_host_soak",
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-nav-multihost-03",
+      "atoms": [
+        "Nav",
+        "Prom"
+      ],
+      "goal": "multi-host soak fleet fluency peer merge job3",
+      "path": null,
+      "name": null,
+      "force_playbook": "closed_loop_status",
+      "world_id": "suite-3713-multihost",
+      "expect_playbook": "closed_loop_status",
+      "j_opt": 180.0,
+      "unlock_id": "human_unlock_3523_multi_host_soak",
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-mcp-mission-00",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "mcp mission tool registration refuse path job0",
+      "path": null,
+      "name": null,
+      "force_playbook": "closed_loop_status",
+      "world_id": null,
+      "expect_playbook": "closed_loop_status",
+      "j_opt": 180.0,
+      "unlock_id": "human_unlock_3702_mcp_mission",
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-mcp-mission-01",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "mcp mission tool registration refuse path job1",
+      "path": null,
+      "name": null,
+      "force_playbook": "closed_loop_status",
+      "world_id": null,
+      "expect_playbook": "closed_loop_status",
+      "j_opt": 180.0,
+      "unlock_id": "human_unlock_3702_mcp_mission",
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-mcp-mission-02",
+      "atoms": [
+        "Prom"
+      ],
+      "goal": "mcp mission tool registration refuse path job2",
+      "path": null,
+      "name": null,
+      "force_playbook": "closed_loop_status",
+      "world_id": null,
+      "expect_playbook": "closed_loop_status",
+      "j_opt": 180.0,
+      "unlock_id": "human_unlock_3702_mcp_mission",
+      "expect_ok": true,
+      "expect_refuse_code": null,
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": false
+    },
+    {
+      "id": "f-regress-land-on-known-00",
+      "atoms": [
+        "Loc",
+        "Nav"
+      ],
+      "goal": "edit allowlist.rs::from_names",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": "from_names",
+      "force_playbook": "explore_unknown_crate",
+      "world_id": "suite-3713-regress",
+      "expect_playbook": "explore_unknown_crate",
+      "j_opt": 1374.0,
+      "unlock_id": null,
+      "expect_ok": false,
+      "expect_refuse_code": "land_on_known_symbol",
+      "heavy_roam_outlier": false,
+      "land_on_known_hard_fail": true
+    }
+  ]
+}
