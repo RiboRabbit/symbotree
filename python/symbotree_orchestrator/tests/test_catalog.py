@@ -209,9 +209,9 @@ def test_catalog_loads_phases():
     assert nxt is not None and str(nxt.id).startswith("AGENT-370")
     assert catalog.get("AGENT-3701").status == "implemented"
     assert catalog.get("AGENT-3702").status == "implemented"
-    assert catalog.get("AGENT-3703").status == "pending"
+    assert catalog.get("AGENT-3703").status == "implemented"
     assert catalog.next_open(47) is not None
-    assert catalog.next_open(47).id == "AGENT-3703"
+    assert catalog.next_open(47).id == "AGENT-3704"
     assert catalog.get("CLOUD-1607").status == "implemented"
     assert catalog.get("CLOUD-1608").status == "implemented"
     assert catalog.get("CLOUD-1609").status == "implemented"
