@@ -6227,7 +6227,9 @@ phases:
           Synthetic H_file/H_crate; New=Inject; evolve added>=1; never_reland holds;
           lease-aware overwrite refuse (3605). create→query→edit roundtrip=1.0 (N=1).
           path_escape refuse=1.0. greenfield_inject Full; mutate_via_template stub residual.
-          mcp_tools_new=0. Maturity 5e29a6ec… untouched. Next: AGENT-3706.
+          mcp_tools_new=0. Maturity 5e29a6ec… untouched. Live proven post-redeploy
+          (private plane 17 tools): FileRoot apply, query→edit, land→evolve Added,
+          path_escape, WORLD-3605 overwrite refuse. Next: AGENT-3706.
         depends_on: [AGENT-3704]
 
       - id: AGENT-3706
