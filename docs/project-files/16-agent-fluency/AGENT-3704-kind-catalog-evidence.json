@@ -2,7 +2,8 @@
   "ticket": "AGENT-3704",
   "epic": "AGENT-3700",
   "phase": 47,
-  "status": "implemented",
+  "status": "live_proven_post_redeploy",
+  "live_proven_post_redeploy": true,
   "claim": "Cov_K=1.0 on declared core L×K matrix; Admit@1=1.0 (N=36 emit probe, ε=0); golden compile pass rate ≥0.99 on toolchain-present fixtures; unsupported (lang,kind) → refuse_code=language_unsupported_codegen with applied=0 persisted=false; rust×parameterized_query dry_run admits (LIVE-0010 capability absorbed); mutate_via_template remains stub_not_yet (Mut next_calls residual); mcp_tools_new=0; maturity pin unchanged.",
   "assumptions": {
     "L_display": ["c", "cpp", "java", "js", "python", "rust"],

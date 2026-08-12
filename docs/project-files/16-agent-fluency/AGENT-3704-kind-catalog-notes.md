@@ -1,9 +1,17 @@
 # AGENT-3704 — Kind catalog completeness (\(\mathrm{Cov}_K=1\))
 
-**Status:** Implemented  
+**Status:** Live-proven post-redeploy  
 **Depends on:** AGENT-3701 ADR; LIVE-0010 refuse honesty  
 **Public surface:** `symbotree-decoder` codegen (`K_CORE` × `L_CORE`); MCP `execute_ast_surgery` unchanged (no new tool)  
 **MCP:** `mission` still unregistered (`mcp_tools_new=0`)
+
+### Live post-redeploy (private plane)
+
+| Call | Result |
+|------|--------|
+| Rust `raw_sql.rs` × `parameterized_query` dry_run | `ok=true`, non-empty `modified_source`, `id=?`, `applied=0`, `persisted=false` |
+| Rust `known_bug.rs` × `quant_execution_module` | `ok=false`, `refuse_code=language_unsupported_codegen`, `applied=0` |
+| C `raw_sql.c` non-regress | `ok=true`, `planned=1`, `applied=0` |
 
 ---
 
