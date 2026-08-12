@@ -247,9 +247,7 @@ fn emit_rust_risk_guard() -> String {
 
 fn emit_rust_secure_node(original: &str) -> String {
     let name = extract_rust_fn_name(original).unwrap_or_else(|| "secure_node".into());
-    format!(
-        "pub fn {name}() -> i32 {{\n    // @NativeKernel secure_node (AGENT-3704)\n    0\n}}"
-    )
+    format!("pub fn {name}() -> i32 {{\n    // @NativeKernel secure_node (AGENT-3704)\n    0\n}}")
 }
 
 fn emit_js_parameterized_query(original: &str) -> String {
@@ -281,9 +279,7 @@ fn emit_js_risk_guard() -> String {
 
 fn emit_js_secure_node(original: &str) -> String {
     let name = extract_js_fn_name(original).unwrap_or_else(|| "secureNode".into());
-    format!(
-        "function {name}() {{\n  // @NativeKernel secure_node (AGENT-3704)\n  return 0;\n}}\n"
-    )
+    format!("function {name}() {{\n  // @NativeKernel secure_node (AGENT-3704)\n  return 0;\n}}\n")
 }
 
 fn emit_js_heal_off_by_one(original: &str) -> String {
@@ -1097,10 +1093,7 @@ mod tests {
         assert_eq!(covered, total);
         assert!((ratio - 1.0).abs() < f64::EPSILON, "Cov_K={ratio}");
         // Stress: thin matrix that skipped rust parameterized_query would fail above.
-        assert!(has_local_template(
-            Language::Rust,
-            "parameterized_query"
-        ));
+        assert!(has_local_template(Language::Rust, "parameterized_query"));
         assert!(has_local_template(Language::Rust, "secure_copy"));
         assert!(has_local_template(
             Language::Javascript,
@@ -1127,13 +1120,9 @@ mod tests {
         let err = emit_replacement(Language::Rust, "quant_execution_module", "").unwrap_err();
         assert_eq!(
             err,
-            CodegenError::UnsupportedLanguage(
-                "rust".into(),
-                "quant_execution_module".into()
-            )
+            CodegenError::UnsupportedLanguage("rust".into(), "quant_execution_module".into())
         );
-        let err_ts =
-            emit_replacement(Language::Typescript, "parameterized_query", "").unwrap_err();
+        let err_ts = emit_replacement(Language::Typescript, "parameterized_query", "").unwrap_err();
         assert!(matches!(err_ts, CodegenError::UnsupportedLanguage(_, _)));
     }
 }

@@ -209,7 +209,13 @@ fn replace_named(
 #[test]
 fn agent_3704_illustrative_rust_parameterized_query_surgery() {
     let (path, source) = read_fixture("samples/intent/raw_sql.rs");
-    let report = replace_named(&path, &source, Language::Rust, "RawSQLExecution", "parameterized_query");
+    let report = replace_named(
+        &path,
+        &source,
+        Language::Rust,
+        "RawSQLExecution",
+        "parameterized_query",
+    );
     assert!(report.replaced >= 1);
     assert!(report.reparsed_ok, "reparse must succeed");
     assert!(
@@ -233,10 +239,26 @@ fn agent_3704_illustrative_rust_parameterized_query_surgery() {
 fn agent_3704_polyglot_parameterized_query_fixtures_reparse() {
     let cases: &[(&str, Language, &str)] = &[
         ("samples/intent/raw_sql.c", Language::Cpp, "RawSQLExecution"),
-        ("samples/intent/raw_sql.rs", Language::Rust, "RawSQLExecution"),
-        ("samples/intent/raw_sql.js", Language::Javascript, "RawSQLExecution"),
-        ("samples/intent/raw_sql.py", Language::Python, "RawSQLExecution"),
-        ("samples/intent/RawSql.java", Language::Java, "RawSQLExecution"),
+        (
+            "samples/intent/raw_sql.rs",
+            Language::Rust,
+            "RawSQLExecution",
+        ),
+        (
+            "samples/intent/raw_sql.js",
+            Language::Javascript,
+            "RawSQLExecution",
+        ),
+        (
+            "samples/intent/raw_sql.py",
+            Language::Python,
+            "RawSQLExecution",
+        ),
+        (
+            "samples/intent/RawSql.java",
+            Language::Java,
+            "RawSQLExecution",
+        ),
     ];
     for (rel, lang, name) in cases {
         let (path, source) = read_fixture(rel);
@@ -252,11 +274,31 @@ fn agent_3704_golden_compile_pass_rate() {
     // Fixtures that have a NativeCompiler::from_path toolchain.
     let cases: &[(&str, Language, &str)] = &[
         ("samples/intent/raw_sql.c", Language::Cpp, "RawSQLExecution"),
-        ("samples/intent/raw_sql.rs", Language::Rust, "RawSQLExecution"),
-        ("samples/intent/raw_sql.js", Language::Javascript, "RawSQLExecution"),
-        ("samples/intent/raw_sql.py", Language::Python, "RawSQLExecution"),
-        ("samples/intent/RawSql.java", Language::Java, "RawSQLExecution"),
-        ("samples/intent/secure_copy.rs", Language::Rust, "unsafe_copy"),
+        (
+            "samples/intent/raw_sql.rs",
+            Language::Rust,
+            "RawSQLExecution",
+        ),
+        (
+            "samples/intent/raw_sql.js",
+            Language::Javascript,
+            "RawSQLExecution",
+        ),
+        (
+            "samples/intent/raw_sql.py",
+            Language::Python,
+            "RawSQLExecution",
+        ),
+        (
+            "samples/intent/RawSql.java",
+            Language::Java,
+            "RawSQLExecution",
+        ),
+        (
+            "samples/intent/secure_copy.rs",
+            Language::Rust,
+            "unsafe_copy",
+        ),
     ];
     let mut attempted = 0usize;
     let mut passed = 0usize;
