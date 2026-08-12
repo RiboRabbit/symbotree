@@ -2,7 +2,7 @@
   "ticket": "AGENT-3707",
   "epic": "AGENT-3700",
   "title": "Non-AST adapter lattice (YAML/JSON/MD; lockfile refuse)",
-  "status": "ci_proven",
+  "status": "live_proven_post_redeploy",
   "claim": "Adapter Verify>=0.90; lockfile mutate refuse=1.0; sum c(v)+c_m<=B; applied=0 on Deny/dry_run/refuse; mcp_tools_new=0; maturity pin untouched; non_ast_adapt Full; no new MCP tool.",
   "assumptions": {
     "patch_dialect": "RFC6902-class JSON Patch on JSON/YAML Value trees; Markdown ATX heading-hub splice",
@@ -60,7 +60,7 @@
     "ruff": true,
     "pytest_not_integration": true,
     "pytest_passed": 592,
-    "live_proven_post_redeploy": false
+    "live_proven_post_redeploy": true
   },
   "public_surface": {
     "mcp_tools_new": 0,
@@ -71,8 +71,7 @@
   "residual": [
     "AGENT-3708 Scheduled E-infinity coverage (soak-then-act) \u2014 not implemented here",
     "AGENT-3709 Verify bundle fail-closed on durable apply \u2014 separate ticket",
-    "mutate_via_template remains stub_not_yet",
-    "live_proven_post_redeploy requires post-redeploy MCP: one non-AST dry_run Admit + one lockfile refuse"
+    "mutate_via_template remains stub_not_yet"
   ],
   "falsify_checks": {
     "lockfile_mutate_succeeds": false,
@@ -88,5 +87,32 @@
     "cargo_test_workspace": "pass",
     "ruff": "pass",
     "pytest": "592 passed, 18 deselected (not integration)"
+  },
+  "live_post_redeploy": {
+    "when": "2026-08-12",
+    "plane": "symbotree-private-plane",
+    "mcp_tools_new": 0,
+    "non_ast_dry_run_admit": {
+      "path": "samples/intent/media_adapter_fixture.json",
+      "ok": true,
+      "applied": 0,
+      "persisted": false,
+      "dry_run": true,
+      "verified": true,
+      "rail": "media_adapter_v1",
+      "ticket": "AGENT-3707",
+      "c_m": 19,
+      "budget_ok": true,
+      "modified_source_version": 2
+    },
+    "lockfile_refuse": {
+      "path": "Cargo.lock",
+      "ok": false,
+      "refuse_code": "lockfile_mutate_refuse",
+      "applied": 0,
+      "persisted": false,
+      "lockfile_mutate_refuse": true,
+      "ticket": "AGENT-3707"
+    }
   }
 }
