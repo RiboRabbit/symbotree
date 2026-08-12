@@ -6351,15 +6351,31 @@ phases:
         title: Offline mission Q / sigma tie-break (no hot-path SGD)
         epic: AGENT-3700
         priority: 198
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            docs/project-files/16-agent-fluency/AGENT-3711-offline-q-sigma-notes.md,
+            docs/project-files/16-agent-fluency/AGENT-3711-offline-q-sigma-evidence.json,
+            docs/project-files/16-agent-fluency/AGENT-3711-mission-q-fixture-corpus.jsonl,
             docs/project-files/15-cognitive/COGARCH-3522-offline-maturity-retrain-adr.md,
+            crates/symbotree-daemon/src/mission_q.rs,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+            crates/symbotree-daemon/tests/agent_3711_offline_q_sigma.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_q_trainer.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_q_tiebreak.py,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py,
+            python/symbotree_orchestrator/tests/test_agent_3711_offline_q_sigma.py,
+            scripts/mission_q_train_3711.py,
           ]
         notes: >
-          Batch Q from traces; sigma tie-break near-J; +5pp success at same J;
-          Cal gate; CI LOAD=0/PLASTICITY=0 fail-closed; maturity pin discipline.
+          Offline ridge Q(s,o) + near-J (eps=25) sigma softmax tie-break; fixture
+          held-out Delta success +55pp (>=+5pp) at fixed J-budget band; honesty
+          fields q_tiebreak_applied/candidates/cal_ok/load_source/maturity_pin_*;
+          CI LOAD=0/PLASTICITY=0/MISSION_Q_LOAD default-off fail-closed; no hot-path
+          SGD; maturity pin untouched; mcp_tools_new=0; Job A non-steal proven.
+          Status implemented (offline-proven); not soak-proven/live_proven.
+          Residual: AGENT-3712 multi-host fluency (out of scope).
         depends_on: [AGENT-3703]
 
       - id: AGENT-3712

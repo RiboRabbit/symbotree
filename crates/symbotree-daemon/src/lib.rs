@@ -63,6 +63,7 @@ pub mod fs_identity;
 pub mod homeostasis;
 pub mod mcp;
 pub mod mission_compiler;
+pub mod mission_q;
 pub mod multi_host_soak;
 pub mod online_plasticity;
 pub mod ontology;

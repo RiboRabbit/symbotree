@@ -14,6 +14,7 @@
 
 use crate::agent_tool_paths::{harness_optimal_beats_naive, optimal_cost, Job, ALPHA, BETA, GAMMA};
 use crate::allowlist::ToolAllowlist;
+use crate::mission_q::{self, QHonesty};
 use crate::structured_refuse::tool_refuse;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -90,6 +91,8 @@ pub struct MissionReply {
     pub known_symbol: bool,
     pub playbook_maturity: &'static str,
     pub select_complexity: &'static str,
+    /// AGENT-3711 near-Ĵ σ honesty (fail-closed by default).
+    pub q: QHonesty,
 }
 
 impl MissionReply {
@@ -118,6 +121,14 @@ impl MissionReply {
             "select_complexity": self.select_complexity,
             "j_model": { "alpha": ALPHA, "beta": BETA, "gamma": GAMMA },
             "claim_bound": "mission_compiler_orchestrator_skill_first_mcp_unlock_gated",
+            "q_tiebreak_applied": self.q.q_tiebreak_applied,
+            "candidates": self.q.candidates,
+            "cal_ok": self.q.cal_ok,
+            "load_source": self.q.load_source,
+            "maturity_pin_sha256": self.q.maturity_pin_sha256,
+            "maturity_pin_content_hash": self.q.maturity_pin_content_hash,
+            "q_refuse_code": self.q.q_refuse_code,
+            "epsilon_j": self.q.epsilon_j,
         })
     }
 }
@@ -530,16 +541,16 @@ fn select_playbook<'a>(
     goal: &MissionGoal,
     path: &Option<String>,
     name: &Option<String>,
-) -> Result<&'a Playbook, &'static str> {
+) -> Result<(&'a Playbook, QHonesty), &'static str> {
     if let Some(forced) = goal.force_playbook.as_deref() {
         let id = forced.trim();
         return PLAYBOOKS
             .iter()
             .find(|p| p.id == id)
+            .map(|p| (p, QHonesty::default()))
             .ok_or("unknown_force_playbook");
     }
-    let mut best: Option<&Playbook> = None;
-    let mut best_j = f64::INFINITY;
+    let mut matching: Vec<&'a Playbook> = Vec::new();
     // Linear scan — |P|≤32.
     for p in PLAYBOOKS {
         if p.maturity != PlaybookMaturity::Full {
@@ -548,22 +559,33 @@ fn select_playbook<'a>(
         if !initiation_matches(p, goal, path, name) {
             continue;
         }
-        let j = playbook_j_hat(p);
-        // Full playbooks without a Job table row (e.g. greenfield_inject) use
-        // a finite synthetic Ĵ so initiation match can win argmin; INF only
-        // for stubs filtered above.
-        if best.is_none() || j < best_j {
-            best_j = j;
-            best = Some(p);
-        }
+        matching.push(p);
     }
     // Fallback: known symbol always wins locate_edit even if wording is sparse.
-    if best.is_none() && path.is_some() && name.is_some() {
-        best = PLAYBOOKS
+    if matching.is_empty() && path.is_some() && name.is_some() {
+        if let Some(p) = PLAYBOOKS
             .iter()
-            .find(|p| p.id == "locate_edit_known_symbol");
+            .find(|p| p.id == "locate_edit_known_symbol")
+        {
+            matching.push(p);
+        }
     }
-    best.ok_or("no_matching_playbook")
+    if matching.is_empty() {
+        return Err("no_matching_playbook");
+    }
+    let pairs: Vec<(&'static str, f64)> = matching
+        .iter()
+        .map(|p| (p.id, playbook_j_hat(p)))
+        .collect();
+    let state = mission_q::state_flags_from_goal(
+        &goal.goal,
+        path,
+        name,
+        goal.force_playbook.is_some(),
+    );
+    let root = Path::new(".");
+    let (idx, honesty) = mission_q::select_with_q_tiebreak(&pairs, &state, root);
+    Ok((matching[idx], honesty))
 }
 
 fn build_steps(body: &[MissionStep]) -> Vec<MissionStep> {
@@ -920,6 +942,7 @@ fn blank_goal_refuse() -> MissionReply {
         known_symbol: false,
         playbook_maturity: "n/a",
         select_complexity: "O(|P|), |P|<=32",
+        q: QHonesty::default(),
     }
 }
 
@@ -944,8 +967,8 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
     let (path, name) = resolve_known_symbol(goal);
     let known = path.is_some() && name.is_some();
 
-    let selected = match select_playbook(goal, &path, &name) {
-        Ok(p) => p,
+    let (selected, q_honesty) = match select_playbook(goal, &path, &name) {
+        Ok(pair) => pair,
         Err("unknown_force_playbook") => {
             return MissionReply {
                 ok: false,
@@ -971,6 +994,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
                 known_symbol: known,
                 playbook_maturity: "n/a",
                 select_complexity: "O(|P|), |P|<=32",
+                q: QHonesty::default(),
             };
         }
         Err(_) => {
@@ -998,6 +1022,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
                 known_symbol: known,
                 playbook_maturity: "n/a",
                 select_complexity: "O(|P|), |P|<=32",
+                q: QHonesty::default(),
             };
         }
     };
@@ -1027,6 +1052,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
             known_symbol: known,
             playbook_maturity: "stub_not_yet",
             select_complexity: "O(|P|), |P|<=32",
+            q: q_honesty.clone(),
         };
     }
 
@@ -1093,6 +1119,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
             known_symbol: true,
             playbook_maturity: "full",
             select_complexity: "O(|P|), |P|<=32",
+        q: q_honesty.clone(),
         };
     }
 
@@ -1120,6 +1147,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
         known_symbol: known,
         playbook_maturity: "full",
         select_complexity: "O(|P|), |P|<=32",
+        q: q_honesty.clone(),
     }
 }
 

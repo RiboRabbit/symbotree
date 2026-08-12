@@ -110,7 +110,7 @@ Non-AST adapters                        ✅ AGENT-3707
 Scheduled E∞ coverage                   ❌ AGENT-3708
 Verify-on-apply bundle                  ❌ AGENT-3709
 L5 gated promote                        ❌ AGENT-3710 (unlock)
-Offline Q/σ mission                     ❌ AGENT-3711
+Offline Q/σ mission                     ✅ AGENT-3711 (offline-proven; not soak/live)
 Fleet fluency under multi-host          ❌ AGENT-3712 (deps 3607 unlock)
 Task algebra suite                      ❌ AGENT-3713
 PoA / phase 47 close                    ❌ AGENT-3714

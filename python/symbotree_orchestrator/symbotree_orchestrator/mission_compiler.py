@@ -257,6 +257,9 @@ def parse_path_name(goal: str) -> tuple[str | None, str | None]:
 
 
 def _base_reply(**kwargs: Any) -> dict[str, Any]:
+    from symbotree_orchestrator.mission_q_tiebreak import default_honesty
+
+    qh = default_honesty()
     out = {
         "ok": False,
         "ticket": TICKET,
@@ -278,6 +281,14 @@ def _base_reply(**kwargs: Any) -> dict[str, Any]:
         "select_complexity": "O(|P|), |P|<=32",
         "j_model": {"alpha": ALPHA, "beta": BETA, "gamma": GAMMA},
         "claim_bound": "mission_compiler_orchestrator_skill_first_mcp_unlock_gated",
+        "q_tiebreak_applied": qh["q_tiebreak_applied"],
+        "candidates": qh["candidates"],
+        "cal_ok": qh["cal_ok"],
+        "load_source": qh["load_source"],
+        "maturity_pin_sha256": qh["maturity_pin_sha256"],
+        "maturity_pin_content_hash": qh["maturity_pin_content_hash"],
+        "q_refuse_code": qh["q_refuse_code"],
+        "epsilon_j": qh["epsilon_j"],
     }
     out.update(kwargs)
     return out
@@ -421,28 +432,38 @@ def select_playbook(
     path: str | None,
     name: str | None,
     force_playbook: str | None = None,
-) -> dict[str, Any] | None:
-    """O(|P|) argmin J_hat over initiation-matching full playbooks."""
+    *,
+    root: Path | None = None,
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """O(|P|) argmin J_hat, then optional near-Ĵ σ-Q tie-break (AGENT-3711).
+
+    Returns (playbook_or_None, q_honesty). Default pins keep argmin-only.
+    """
+    from symbotree_orchestrator.mission_q_tiebreak import (
+        default_honesty,
+        select_with_q_tiebreak,
+        state_flags_from_goal,
+    )
+
     if force_playbook:
         fid = force_playbook.strip()
         for p in _PLAYBOOKS:
             if p["id"] == fid:
-                return p
-        return None
-    best = None
-    best_j = float("inf")
+                return p, default_honesty()
+        return None, default_honesty()
+    matching: list[dict[str, Any]] = []
     for p in _PLAYBOOKS:
         if p["maturity"] != "full":
             continue
         if not _matches(p, goal, path, name):
             continue
-        j = float(p["j_hat"])
-        if j < best_j:
-            best_j = j
-            best = p
-    if best is None and path and name:
-        best = next(p for p in _PLAYBOOKS if p["id"] == "locate_edit_known_symbol")
-    return best
+        matching.append(p)
+    if not matching and path and name:
+        matching = [next(p for p in _PLAYBOOKS if p["id"] == "locate_edit_known_symbol")]
+    flags = state_flags_from_goal(
+        goal, path=path, name=name, force_playbook=force_playbook
+    )
+    return select_with_q_tiebreak(matching, root=root, state_flags=flags)
 
 
 def _emit_calls(
@@ -751,7 +772,7 @@ def compile_mission(
         n = n or gn
     known = bool(p and n)
 
-    selected = select_playbook(goal, p, n, force_playbook)
+    selected, q_honesty = select_playbook(goal, p, n, force_playbook)
     if force_playbook and selected is None:
         return _base_reply(
             known_symbol=known,
@@ -761,6 +782,16 @@ def compile_mission(
                 "action": "use_known_playbook_id",
                 "next_call": {"catalog": [x["id"] for x in _PLAYBOOKS]},
             },
+            **{k: q_honesty[k] for k in (
+                "q_tiebreak_applied",
+                "candidates",
+                "cal_ok",
+                "load_source",
+                "maturity_pin_sha256",
+                "maturity_pin_content_hash",
+                "q_refuse_code",
+                "epsilon_j",
+            ) if k in q_honesty},
         )
     if selected is None:
         return _base_reply(
@@ -774,6 +805,16 @@ def compile_mission(
                     "tool": "mission_compiler",
                 },
             },
+            **{k: q_honesty[k] for k in (
+                "q_tiebreak_applied",
+                "candidates",
+                "cal_ok",
+                "load_source",
+                "maturity_pin_sha256",
+                "maturity_pin_content_hash",
+                "q_refuse_code",
+                "epsilon_j",
+            ) if k in q_honesty},
         )
 
     if selected["maturity"] == "stub_not_yet":
@@ -792,6 +833,16 @@ def compile_mission(
                     "playbook_id": selected["id"],
                 },
             },
+            **{k: q_honesty[k] for k in (
+                "q_tiebreak_applied",
+                "candidates",
+                "cal_ok",
+                "load_source",
+                "maturity_pin_sha256",
+                "maturity_pin_content_hash",
+                "q_refuse_code",
+                "epsilon_j",
+            ) if k in q_honesty},
         )
 
     forced = bool(force_playbook)
@@ -808,6 +859,20 @@ def compile_mission(
 
     calls = _emit_calls(effective, p, n, world_id)
     land = _land_emitted(calls)
+    q_fields = {
+        k: q_honesty[k]
+        for k in (
+            "q_tiebreak_applied",
+            "candidates",
+            "cal_ok",
+            "load_source",
+            "maturity_pin_sha256",
+            "maturity_pin_content_hash",
+            "q_refuse_code",
+            "epsilon_j",
+        )
+        if k in q_honesty
+    }
     if known and land:
         return _base_reply(
             playbook_id=effective["id"],
@@ -826,6 +891,7 @@ def compile_mission(
                 },
                 "delta_j_floor": LAND_ON_KNOWN_DELTA_J_FLOOR,
             },
+            **q_fields,
         )
 
     j_est = effective["j_hat"] if effective["j_hat"] != float("inf") else None
@@ -844,6 +910,7 @@ def compile_mission(
         land_emitted=land,
         known_symbol=known,
         playbook_maturity="full",
+        **q_fields,
     )
 
 

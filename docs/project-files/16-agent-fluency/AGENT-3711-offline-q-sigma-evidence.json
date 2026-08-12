@@ -1,0 +1,105 @@
+{
+  "ticket": "AGENT-3711",
+  "epic": "AGENT-3700",
+  "phase": 47,
+  "status": "implemented",
+  "measured_at": "2026-08-12T19:45:33Z",
+  "tip_sha": null,
+  "claim": "Offline fit Q(s,o) + near-J sigma softmax tie-break (eps=25 absolute); fixture held-out Delta success >= +5pp at fixed J-budget band; no hot-path SGD; CI LOAD=0/PLASTICITY=0/MISSION_Q_LOAD default-off fail-closed; maturity pin unchanged; mcp_tools_new=0. Not soak-proven / not live_proven.",
+  "assumptions": {
+    "epsilon_j_absolute": 25.0,
+    "cost_model": "J=1*T+50*S+200*E",
+    "trace_source": "docs/project-files/16-agent-fluency/AGENT-3711-mission-q-fixture-corpus.jsonl",
+    "sigma_mechanism": "softmax over near-J candidates; Cal floors from sigma_cal_gate / WORLD-3403 training report",
+    "weight_artifact": ".symbotree/mission-q-weights-v1.json (gitignored; never maturity overwrite)",
+    "load_gate": "SYMBOTREE_MISSION_Q_LOAD=1 opt-in; SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 and SYMBOTREE_PLASTICITY=0 fail-closed in CI",
+    "maturity_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "mcp_tools_new": 0,
+    "plane_honesty": "implemented offline-proven only until post-redeploy MCP matrix"
+  },
+  "complexity": {
+    "offline_fit": "O(n d^2 + d^3)",
+    "inference": "O(d) per candidate",
+    "select": "O(|P|), |P|<=32",
+    "d_max": 40
+  },
+  "kpis": {
+    "held_delta_success_pp": {
+      "target": 5.0,
+      "measured": 55.0,
+      "n_tie_episodes": 20,
+      "argmin_success_rate": 0.45,
+      "q_success_rate": 1.0,
+      "source": "mission_q_trainer.evaluate_held_delta seed=3711",
+      "honesty": "fixture_held_out_only_not_soak_proven"
+    },
+    "job_a_non_steal": {
+      "target": true,
+      "measured": true,
+      "proof": "when Job A is argmin J*=220 band=[220,245] is singleton among Full catalog; gap>eps excludes competitors from band; known-symbol hard rule restores locate_edit",
+      "j_estimate": 220.0
+    },
+    "hot_path_sgd": {
+      "target": 0,
+      "measured": 0
+    },
+    "mcp_tools_new": 0,
+    "maturity_pin_unchanged": true,
+    "fail_closed_ci_pins": {
+      "SYMBOTREE_SIGMA_WEIGHTS_LOAD": "0",
+      "SYMBOTREE_PLASTICITY": "0",
+      "SYMBOTREE_MISSION_Q_LOAD": "default_off"
+    },
+    "flakiness": 0
+  },
+  "honesty_fields": [
+    "q_tiebreak_applied",
+    "candidates",
+    "cal_ok",
+    "load_source",
+    "maturity_pin_sha256",
+    "maturity_pin_content_hash",
+    "q_refuse_code",
+    "epsilon_j"
+  ],
+  "surfaces": {
+    "mcp_tools_new": 0,
+    "new_mcp_tool": false,
+    "rust": "crates/symbotree-daemon/src/mission_q.rs + mission_compiler.rs",
+    "python": "mission_q_trainer.py + mission_q_tiebreak.py + mission_compiler.py",
+    "trainer_cli": "scripts/mission_q_train_3711.py",
+    "corpus": "docs/project-files/16-agent-fluency/AGENT-3711-mission-q-fixture-corpus.jsonl"
+  },
+  "non_regress": {
+    "AGENT-3703": "Job A known-symbol J=220 retained; land-skip=1",
+    "AGENT-3710": "l5_promote_human J=175 retained; unlock semantics untouched",
+    "COGARCH-3522": "maturity pin byte-identity; no silent rotation"
+  },
+  "falsify": {
+    "hot_path_weight_update": false,
+    "job_a_stolen_via_tiebreak_when_gap_gt_eps": false,
+    "maturity_pin_silent_drift": false,
+    "l5_unlock_weakened": false,
+    "live_ab_claimed_without_redeploy": false,
+    "new_mcp_tool": false
+  },
+  "offline_gates": {
+    "python_unit": "tests/test_agent_3711_offline_q_sigma.py",
+    "rust_unit": "crates/symbotree-daemon/tests/agent_3711_offline_q_sigma.rs",
+    "held_out": {
+      "n_tie_episodes": 20,
+      "argmin_success_rate": 0.45,
+      "q_success_rate": 1.0,
+      "delta_success_pp": 55.0,
+      "meets_plus_5pp": true,
+      "honesty": "fixture_held_out_only",
+      "seed": 3711
+    },
+    "full_local_ci": "pending"
+  },
+  "residual": {
+    "AGENT-3712": "Multi-host fluency soak \u2014 out of scope",
+    "live_proven": "requires post-redeploy MCP matrix; not claimed"
+  }
+}
