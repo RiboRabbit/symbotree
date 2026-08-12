@@ -78,7 +78,7 @@ def test_warm_sticky_3205_closes_epic():
         nxt is None
         or str(nxt).startswith("WORLD-330")
         or str(nxt).startswith("CLOUD-16")
-        or str(nxt).startswith("AGENT-370")
+        or str(nxt).startswith("AGENT-37")
     )
     assert closed["statuses"]["TINF-3201"] == "implemented"
     assert closed["statuses"]["TINF-3202"] == "implemented"

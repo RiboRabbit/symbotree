@@ -584,7 +584,17 @@ fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
             .with_context(|| format!("creating parent {}", parent.display()))?;
     }
     let body = serde_json::to_string_pretty(value).context("serializing JSON")?;
-    fs::write(path, format!("{body}\n")).with_context(|| format!("writing {}", path.display()))?;
+    // Atomic replace: avoid concurrent readers seeing a truncated/empty file
+    // (AGENT-3709 flakiness=0 on closed-loop status soak under parallel cargo test).
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, format!("{body}\n")).with_context(|| format!("writing {}", tmp.display()))?;
+    fs::rename(&tmp, path).with_context(|| {
+        format!(
+            "atomically replacing {} ← {}",
+            path.display(),
+            tmp.display()
+        )
+    })?;
     Ok(())
 }
 

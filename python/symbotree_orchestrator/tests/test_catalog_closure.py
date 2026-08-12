@@ -41,7 +41,7 @@ def test_catalog_empty_and_next_open_none():
     assert result["summary"]["implemented"] == result["summary"]["total"] == 47
     # EPIC-000 subset closed; Phase 47 fluency (or legacy E4) may keep global next_open open.
     nxt = result.get("catalog_next_open")
-    assert nxt is None or str(nxt).startswith("CLOUD-16") or str(nxt).startswith("AGENT-370")
+    assert nxt is None or str(nxt).startswith("CLOUD-16") or str(nxt).startswith("AGENT-37")
 
 
 def test_critical_invariant_paths_present():

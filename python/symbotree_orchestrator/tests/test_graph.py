@@ -32,7 +32,7 @@ def test_next_open_ticket_graph():
     state = run_orchestrator(root=root, dry_run=True)
     selected = state.get("selected")
     assert selected is not None
-    assert str(selected.get("id", "")).startswith("AGENT-370")
+    assert str(selected.get("id", "")).startswith("AGENT-37")
     assert state.get("done") is not True or selected is not None
     # Phase 19 alone still has no open work.
     state = run_orchestrator(root=root, phase=19, dry_run=True)

@@ -6304,7 +6304,7 @@ phases:
         title: Verify bundle fail-closed on durable apply
         epic: AGENT-3700
         priority: 196
-        status: done
+        status: implemented
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,

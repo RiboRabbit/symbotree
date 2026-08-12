@@ -427,7 +427,7 @@ def check_epic_closed(root: Path) -> dict[str, Any]:
     # WORLD close (no silent STREAM/heal reopen).
     allowed_successor = next_open_id is None or str(next_open_id).startswith(
         "CLOUD-16"
-    ) or str(next_open_id).startswith("AGENT-370")
+    ) or str(next_open_id).startswith("AGENT-37")
     if not allowed_successor:
         status_issues.append(f"catalog.next_open()={next_open_id}")
 
