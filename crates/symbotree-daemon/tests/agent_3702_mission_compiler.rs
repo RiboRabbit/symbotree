@@ -9,8 +9,8 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use symbotree_daemon::mcp::mcp_tools;
 use symbotree_daemon::mission_compiler::{
-    ci_gate_report, compile_mission, mcp_mission_refuse, run_scripted_eval,
-    MissionGoal, MATURITY_SHA256_PIN, UNLOCK_ENV,
+    ci_gate_report, compile_mission, mcp_mission_refuse, run_scripted_eval, MissionGoal,
+    MATURITY_SHA256_PIN, UNLOCK_ENV,
 };
 use symbotree_daemon::world_commit::MATURITY_SHA256_PIN as WORLD_MATURITY_PIN;
 
@@ -49,7 +49,10 @@ fn agent_3702_mission_compiler_integration_gates() {
     assert!(!golden.land_emitted);
     assert_eq!(golden.next_calls[0].tool, "query_ast_node");
     assert_eq!(
-        golden.next_calls[1].arguments.get("mode").and_then(|m| m.as_str()),
+        golden.next_calls[1]
+            .arguments
+            .get("mode")
+            .and_then(|m| m.as_str()),
         Some("edit")
     );
     assert_eq!(golden.j_estimate, Some(220.0));

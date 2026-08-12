@@ -12,7 +12,7 @@
 //!
 //! Cost model (frozen): \(J = 1\cdot T + 50\cdot S + 200\cdot E\).
 
-use crate::agent_tool_paths::{optimal_cost, Job, PathCost, ALPHA, BETA, GAMMA};
+use crate::agent_tool_paths::{optimal_cost, Job, ALPHA, BETA, GAMMA};
 use crate::allowlist::ToolAllowlist;
 use crate::structured_refuse::tool_refuse;
 use serde::{Deserialize, Serialize};
@@ -151,7 +151,11 @@ const PLAYBOOKS: &[Playbook] = &[
         maturity: PlaybookMaturity::Full,
         body_steps: &[MissionStep::Nav, MissionStep::Loc, MissionStep::Read],
         stop_when: "hub/path identified; do not re-land",
-        refuse_if: &["blank world_id", "land budget_tokens<3600", "roam focus=directory"],
+        refuse_if: &[
+            "blank world_id",
+            "land budget_tokens<3600",
+            "roam focus=directory",
+        ],
     },
     Playbook {
         id: "heal_sast_known_file",
@@ -167,7 +171,11 @@ const PLAYBOOKS: &[Playbook] = &[
         maturity: PlaybookMaturity::Full,
         body_steps: &[MissionStep::Nav, MissionStep::Loc, MissionStep::Read],
         stop_when: "probe k=1 corridor; full_dest_dump=false; evolve not re-land",
-        refuse_if: &["land budget_tokens<3600", "roam focus=directory", "blank world_id"],
+        refuse_if: &[
+            "land budget_tokens<3600",
+            "roam focus=directory",
+            "blank world_id",
+        ],
     },
     Playbook {
         id: "closed_loop_status",
@@ -238,7 +246,7 @@ pub fn parse_path_name_from_goal(goal: &str) -> (Option<String>, Option<String>)
             .trim_start_matches("edit ")
             .trim_start_matches("Edit ")
             .trim();
-        let name_part = right.trim().split_whitespace().next().unwrap_or("").trim();
+        let name_part = right.split_whitespace().next().unwrap_or("").trim();
         if !path_part.is_empty() && !name_part.is_empty() {
             // Take last path-looking token from left (handles "edit allowlist.rs").
             let path = path_part
@@ -267,7 +275,12 @@ fn resolve_known_symbol(goal: &MissionGoal) -> (Option<String>, Option<String>) 
     (path, name)
 }
 
-fn initiation_matches(p: &Playbook, goal: &MissionGoal, path: &Option<String>, name: &Option<String>) -> bool {
+fn initiation_matches(
+    p: &Playbook,
+    goal: &MissionGoal,
+    path: &Option<String>,
+    name: &Option<String>,
+) -> bool {
     let g = goal.goal.to_ascii_lowercase();
     let known = path.is_some() && name.is_some();
     match p.id {
@@ -338,7 +351,9 @@ fn select_playbook<'a>(
     }
     // Fallback: known symbol always wins locate_edit even if wording is sparse.
     if best.is_none() && path.is_some() && name.is_some() {
-        best = PLAYBOOKS.iter().find(|p| p.id == "locate_edit_known_symbol");
+        best = PLAYBOOKS
+            .iter()
+            .find(|p| p.id == "locate_edit_known_symbol");
     }
     best.ok_or("no_matching_playbook")
 }
@@ -363,7 +378,9 @@ fn emit_calls_for(
         .unwrap_or("mission-3702");
     match p.id {
         "locate_edit_known_symbol" => {
-            let path = path.as_deref().unwrap_or("crates/symbotree-daemon/src/allowlist.rs");
+            let path = path
+                .as_deref()
+                .unwrap_or("crates/symbotree-daemon/src/allowlist.rs");
             let name = name.as_deref().unwrap_or("from_names");
             vec![
                 ToolCall {
@@ -505,8 +522,16 @@ fn blank_goal_refuse() -> MissionReply {
 /// Compile a mission: select playbook + emit next_calls / J_estimate / stop_when.
 pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
     if goal.goal.trim().is_empty()
-        && goal.path.as_ref().map(|p| p.trim().is_empty()).unwrap_or(true)
-        && goal.name.as_ref().map(|n| n.trim().is_empty()).unwrap_or(true)
+        && goal
+            .path
+            .as_ref()
+            .map(|p| p.trim().is_empty())
+            .unwrap_or(true)
+        && goal
+            .name
+            .as_ref()
+            .map(|n| n.trim().is_empty())
+            .unwrap_or(true)
         && goal.force_playbook.is_none()
     {
         return blank_goal_refuse();
@@ -863,7 +888,12 @@ fn phase0_fixtures() -> Vec<Fixture> {
             expect_playbook: "world_navigate",
             expect_first_tool: "pack_context",
             expect_no_land: false,
-            expect_sequence: &["pack_context", "pack_context", "pack_context", "pack_context"],
+            expect_sequence: &[
+                "pack_context",
+                "pack_context",
+                "pack_context",
+                "pack_context",
+            ],
         },
         Fixture {
             goal: MissionGoal {
@@ -928,10 +958,14 @@ pub fn run_scripted_eval() -> ScriptedEvalReport {
                 .first()
                 .map(|c| c.tool.as_str())
                 .unwrap_or("");
-            if reply.ok && first == f.expect_first_tool && reply.playbook_id == Some(f.expect_playbook)
+            if reply.ok
+                && first == f.expect_first_tool
+                && reply.playbook_id == Some(f.expect_playbook)
             {
                 first_ok += 1;
-            } else if !reply.ok && f.expect_sequence.is_empty() && reply.playbook_id == Some(f.expect_playbook)
+            } else if !reply.ok
+                && f.expect_sequence.is_empty()
+                && reply.playbook_id == Some(f.expect_playbook)
             {
                 // stub force path: first-call N/A but playbook id correct — count as optimal refuse
                 first_ok += 1;
@@ -943,7 +977,10 @@ pub fn run_scripted_eval() -> ScriptedEvalReport {
             follow_n += 1;
             let got: Vec<&str> = reply.next_calls.iter().map(|c| c.tool.as_str()).collect();
             if got.len() == f.expect_sequence.len()
-                && got.iter().zip(f.expect_sequence.iter()).all(|(a, b)| a == b)
+                && got
+                    .iter()
+                    .zip(f.expect_sequence.iter())
+                    .all(|(a, b)| a == b)
             {
                 // Extra: known-symbol edit mode check
                 let edit_ok = if known {
@@ -1057,6 +1094,7 @@ pub fn land_on_known_regression_delta_j() -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::agent_tool_paths::PathCost;
     use crate::mcp::mcp_tools;
 
     #[test]
@@ -1078,12 +1116,18 @@ mod tests {
         assert_eq!(reply.next_calls.len(), 2);
         assert_eq!(reply.next_calls[0].tool, "query_ast_node");
         assert_eq!(
-            reply.next_calls[0].arguments.get("name").and_then(|v| v.as_str()),
+            reply.next_calls[0]
+                .arguments
+                .get("name")
+                .and_then(|v| v.as_str()),
             Some("from_names")
         );
         assert_eq!(reply.next_calls[1].tool, "pack_context");
         assert_eq!(
-            reply.next_calls[1].arguments.get("mode").and_then(|v| v.as_str()),
+            reply.next_calls[1]
+                .arguments
+                .get("mode")
+                .and_then(|v| v.as_str()),
             Some("edit")
         );
         assert_eq!(

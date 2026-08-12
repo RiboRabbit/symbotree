@@ -162,9 +162,11 @@ def test_catalog_phase40():
     assert catalog.get("COGARCH-3515").status == "implemented"
     assert catalog.get("COGARCH-3515").needs_work is False
     assert catalog.next_open(40) is None
-    # Chartered plasticity must not reopen the global work queue.
+    # Chartered plasticity must not reopen closed phases; Phase 47 fluency may be next.
     nxt = catalog.next_open()
-    assert nxt is None or str(nxt.id).startswith("CLOUD-16")
+    assert nxt is None or str(nxt.id).startswith("CLOUD-16") or str(nxt.id).startswith(
+        "AGENT-370"
+    )
 
 
 def test_build_evidence_schema():

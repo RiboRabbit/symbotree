@@ -204,7 +204,14 @@ def test_catalog_loads_phases():
     # Phase 27 WORLD-3300 Complete; Phase 28 E4 closed (CLOUD-1609 done).
     assert catalog.next_open(27) is None
     assert catalog.next_open(28) is None
-    assert catalog.next_open() is None
+    # Phase 47 Ultimate Agent Fluency is open; global next_open is AGENT-370x.
+    nxt = catalog.next_open()
+    assert nxt is not None and str(nxt.id).startswith("AGENT-370")
+    assert catalog.get("AGENT-3701").status == "implemented"
+    assert catalog.get("AGENT-3702").status == "implemented"
+    assert catalog.get("AGENT-3703").status == "pending"
+    assert catalog.next_open(47) is not None
+    assert catalog.next_open(47).id == "AGENT-3703"
     assert catalog.get("CLOUD-1607").status == "implemented"
     assert catalog.get("CLOUD-1608").status == "implemented"
     assert catalog.get("CLOUD-1609").status == "implemented"
