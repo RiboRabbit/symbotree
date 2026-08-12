@@ -302,10 +302,14 @@ const PLAYBOOKS: &[Playbook] = &[
     Playbook {
         id: "verify_on_apply",
         job: None,
-        maturity: PlaybookMaturity::StubNotYet,
+        maturity: PlaybookMaturity::Full,
         body_steps: &[MissionStep::Ver],
-        stop_when: "stub — AGENT-3709 verify bundle",
-        refuse_if: &["apply without Verify"],
+        stop_when: "Verify pass ⇒ admit durable apply; Verify fail/timeout ⇒ applied=0 escape=0",
+        refuse_if: &[
+            "apply without Verify",
+            "soft-admit on Verify timeout",
+            "claim escape=0 without suite evidence",
+        ],
     },
 ];
 
@@ -325,6 +329,8 @@ fn playbook_j_hat(p: &Playbook) -> f64 {
         // AGENT-3708: land + ≤7 force-unseen roams; above explore so coverage
         // keywords win only when matched; known-symbol still prefers Ĵ=220.
         None if p.id == "scheduled_e_infinity_soak" => 2800.0,
+        // AGENT-3709: Ver atom — cheaper than Mut; never steals Job A (Ĵ=220).
+        None if p.id == "verify_on_apply" => 160.0,
         None => f64::INFINITY, // remaining stubs never win argmin unless forced
     }
 }
@@ -479,6 +485,15 @@ fn initiation_matches(
         }
         // AGENT-3708: scheduled E∞ soak — never auto-match known symbols (Job A).
         "scheduled_e_infinity_soak" => !known && soak_intent,
+        // AGENT-3709: Verify-on-apply — keyword match; does not steal Job A.
+        "verify_on_apply" => {
+            g.contains("verify on apply")
+                || g.contains("verify_on_apply")
+                || g.contains("verify bundle")
+                || g.contains("fail-closed verify")
+                || g.contains("fail closed verify")
+                || (g.contains("verify") && g.contains("apply") && !known)
+        }
         // Remaining stubs never auto-match.
         _ => false,
     }
@@ -805,6 +820,28 @@ fn emit_calls_for(
                 });
             }
             calls
+        }
+        "verify_on_apply" => {
+            let path = path
+                .as_deref()
+                .unwrap_or("samples/intent/raw_sql.rs");
+            let name = name.as_deref().unwrap_or("RawSQLExecution");
+            vec![
+                ToolCall {
+                    tool: "query_ast_node".into(),
+                    arguments: json!({ "path": path, "name": name }),
+                },
+                ToolCall {
+                    tool: "execute_ast_surgery".into(),
+                    arguments: json!({
+                        "path": path,
+                        "target_name": name,
+                        "replacement_kind": "parameterized_query",
+                        "dry_run": true,
+                        "note": "AGENT-3709: Verify bundle before durable apply; dry_run never writes; Verify-fail/timeout ⇒ applied=0 persisted=false escape=0 (fail-closed). Pass apply=true only after verify_passed."
+                    }),
+                },
+            ]
         }
         _ => Vec::new(),
     }
@@ -1680,6 +1717,30 @@ mod tests {
         });
         assert_eq!(known.playbook_id, Some("locate_edit_known_symbol"));
         assert!(!known.land_emitted);
+    }
+
+    #[test]
+    fn verify_on_apply_full_after_3709() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "verify bundle fail-closed on apply".into(),
+            force_playbook: Some("verify_on_apply".into()),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.playbook_id, Some("verify_on_apply"));
+        assert_eq!(reply.playbook_maturity, "full");
+        assert!(reply
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery"));
+        assert!(!reply.land_emitted);
+        assert_eq!(reply.mcp_tools_new, 0);
+        // Job A still preferred over Ver for known symbols.
+        let known = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(known.playbook_id, Some("locate_edit_known_symbol"));
     }
 
     #[test]

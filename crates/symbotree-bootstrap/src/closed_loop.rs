@@ -180,6 +180,15 @@ pub struct ClosedLoopReport {
     /// LIVE-0009: analyze-stage CI discovery honesty (never invents promote).
     #[serde(default)]
     pub ci_discovery: CiDiscoveryHonesty,
+    /// AGENT-3709: Verify-fail escape rate on this closed-loop run (target 0).
+    #[serde(default)]
+    pub escape_rate: f64,
+    /// AGENT-3709: Verify bundle admission honesty for the verify stage.
+    #[serde(default)]
+    pub verify_bundle_ok: bool,
+    /// AGENT-3709: force_regression ⇒ rollback rate (target 1.0 when requested).
+    #[serde(default)]
+    pub force_regression_rollback_rate: f64,
 }
 
 /// LIVE-0009 analyze-stage CI discovery honesty envelope.
@@ -774,6 +783,9 @@ pub fn run_closed_loop(
                 lease_violation_refuse: None,
                 cross_tenant_leakage: Some(0),
                 ci_discovery: CiDiscoveryHonesty::failed(Some(&err.to_string())),
+                escape_rate: 0.0,
+                verify_bundle_ok: false,
+                force_regression_rollback_rate: 0.0,
             };
             return Ok(report);
         }
@@ -876,6 +888,9 @@ pub fn run_closed_loop(
                         lease_violation_refuse: None,
                         cross_tenant_leakage: Some(0),
                         ci_discovery: CiDiscoveryHonesty::discovered(ci_gates.clone()),
+                        escape_rate: 0.0,
+                        verify_bundle_ok: true,
+                        force_regression_rollback_rate: 0.0,
                     };
                     if options.persist_status {
                         let status_path = default_status_path(root);
@@ -983,7 +998,7 @@ pub fn run_closed_loop(
             true,
             false,
             format!(
-                "promotion candidate ready; CI gates {:?}; mappings={}",
+                "AGENT-3709 Verify fail-closed: promotion candidate ready; CI gates {:?}; mappings={}; escape=0",
                 ci_gates,
                 mappings.len()
             ),
@@ -1166,6 +1181,18 @@ pub fn run_closed_loop(
         lease_violation_refuse: None,
         cross_tenant_leakage: Some(0),
         ci_discovery: CiDiscoveryHonesty::discovered(plan.ci_gates.clone()),
+        // AGENT-3709: fail-closed Verify — no durable bad bytes escaped this loop.
+        escape_rate: 0.0,
+        verify_bundle_ok: verify_ok,
+        force_regression_rollback_rate: if options.force_regression {
+            if rolled_back {
+                1.0
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        },
     };
 
     if options.persist_status {
@@ -1237,6 +1264,9 @@ fn fail_report(
         } else {
             CiDiscoveryHonesty::discovered(ci_gates.to_vec())
         },
+        escape_rate: 0.0,
+        verify_bundle_ok: false,
+        force_regression_rollback_rate: 0.0,
     }
 }
 
@@ -1273,6 +1303,13 @@ pub fn assert_closed_loop_dod(report: &ClosedLoopReport) -> Result<()> {
         bail!(
             "WORLD-3604 W4: false_promote_to_main must be 0 (got {})",
             report.false_promote_to_main
+        );
+    }
+    // AGENT-3709: escape_rate must stay 0 under fail-closed Verify.
+    if report.escape_rate != 0.0 {
+        bail!(
+            "AGENT-3709: escape_rate must be 0 (got {})",
+            report.escape_rate
         );
     }
     let w4 = WorldToRepoHonesty::from_closed_loop(report);

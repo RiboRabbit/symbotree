@@ -6304,16 +6304,24 @@ phases:
         title: Verify bundle fail-closed on durable apply
         epic: AGENT-3700
         priority: 196
-        status: pending
+        status: done
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            docs/project-files/16-agent-fluency/AGENT-3709-verify-on-apply-evidence.json,
+            docs/project-files/16-agent-fluency/AGENT-3709-verify-on-apply-notes.md,
             crates/symbotree-bootstrap/src/closed_loop.rs,
-            crates/symbotree-decoder/,
+            crates/symbotree-decoder/src/verify_bundle.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+            crates/symbotree-daemon/tests/agent_3709_verify_on_apply.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py,
           ]
         notes: >
-          compile/test/SAST admission before applied=true; escape rate=0;
-          force_regression rollback=1.0; dry_run never writes.
+          Verify fail-closed before applied=true; escape_rate=0 (N=20);
+          force_regression rollback=1.0; dry_run write=0; verify_on_apply Full;
+          mcp_tools_new=0; maturity pin untouched. Residual: AGENT-3710 L5 unlock-gated
+          (not implemented). Live live_proven_post_redeploy pending MCP redeploy.
         depends_on: [AGENT-3704, AGENT-3705, AGENT-3706]
 
       - id: AGENT-3710

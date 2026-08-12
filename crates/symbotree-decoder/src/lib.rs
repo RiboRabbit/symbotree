@@ -41,6 +41,7 @@ pub mod rollback;
 pub mod surgery;
 pub mod topo_lock;
 pub mod usdt;
+pub mod verify_bundle;
 
 pub use admit::{admit_approved_intents, AdmissionError, AdmissionGate};
 pub use ast_splice::{
@@ -85,6 +86,12 @@ pub use media_adapter::{
     media_cost_tokens, refuse_path_escape, run_adapter_verify_suite, BudgetItem, JsonPatchOp,
     MediaAdapterError, MediaAdapterReport, MediaKind, MediaPatch, VerifyFixture, VerifySuiteReport,
     LOCKFILE_BASENAMES, MEDIA_ADAPTER_KIND, MEDIA_ADAPTER_SCHEMA, MEDIA_ADAPTER_TICKET,
+};
+pub use verify_bundle::{
+    attach_verify_honesty, classify_media, default_escape_fixtures, refuse_durable_on_verify_fail,
+    run_verify_bundle, run_verify_escape_suite, EscapeFixture, EscapeSuiteReport, MediaClass,
+    VerifyBundleReport, VerifyBundleRequest, VerifyStageKind, VerifyStageResult, VERIFY_DEADLINE_MS,
+    VERIFY_TICKET,
 };
 pub use rollback::{
     excise_with_stage4_guard, is_stage4_deny, rollback_after_stage4_deny, stage4_deny_reason,

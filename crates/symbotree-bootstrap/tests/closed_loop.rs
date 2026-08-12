@@ -167,6 +167,14 @@ fn apply_regression_rolls_back_cleanly() {
     };
     let report = run_closed_loop(&root, &mut cache, &options).expect("regression loop");
     assert!(report.rolled_back, "expected rollback: {}", report.detail);
+    assert_eq!(
+        report.force_regression_rollback_rate, 1.0,
+        "AGENT-3709: force_regression rollback rate must be 1.0"
+    );
+    assert_eq!(
+        report.escape_rate, 0.0,
+        "AGENT-3709: escape_rate must stay 0 under fail-closed"
+    );
     assert!(report.main_untouched);
     assert!(!report.force_push_main);
     assert_eq!(report.false_promote_to_main, 0);

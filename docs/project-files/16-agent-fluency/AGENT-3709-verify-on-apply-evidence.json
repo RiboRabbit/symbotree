@@ -1,0 +1,102 @@
+{
+  "ticket": "AGENT-3709",
+  "epic": "AGENT-3700",
+  "phase": 47,
+  "status": "offline_gates_green",
+  "measured_at": "2026-08-12T18:00:00Z",
+  "claim": "Verify bundle fail-closed admission before durable apply: Pr[bad bytes on disk]=p_b·Pr[Verify miss]→0 under fail-closed. Escape suite E/N=0 on N=20; dry_run write=0; Verify-fail/timeout ⇒ applied=0 persisted=false escape=0; force_regression rollback=1.0; verify_on_apply Full; mcp_tools_new=0; maturity pin untouched. No AGENT-3710 L5.",
+  "assumptions": {
+    "stage_policy": {
+      "ast": "parse required; compile when req.compile + toolchain",
+      "media": "schema/heading only; skip rustc",
+      "greenfield": "parse-only"
+    },
+    "deadline_ms": 5000,
+    "timeout_policy": "fail-closed Deny (no soft-admit)",
+    "escape_suite_N": 20,
+    "playbook_id": "verify_on_apply",
+    "j_hat": 160.0,
+    "mcp_tools_new": 0,
+    "LOAD": 0,
+    "maturity_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+  },
+  "kpis": {
+    "escape_rate": {
+      "target": 0.0,
+      "measured": 0.0,
+      "n": 20,
+      "escapes": 0,
+      "gate": "E/N = 0"
+    },
+    "dry_run_write": {
+      "target": 0,
+      "measured": 0
+    },
+    "verify_fail_applied": {
+      "target": 0,
+      "measured": 0,
+      "persisted": false,
+      "escape": 0
+    },
+    "verify_timeout_soft_admit": {
+      "target": false,
+      "measured": false,
+      "refuse_code": "verify_timeout"
+    },
+    "force_regression_rollback_rate": {
+      "target": 1.0,
+      "measured": 1.0,
+      "source": "crates/symbotree-bootstrap/tests/closed_loop.rs"
+    },
+    "verify_on_apply_maturity": "full",
+    "mcp_tools_new": 0,
+    "maturity_pin_unchanged": true,
+    "flakiness": 0
+  },
+  "honesty_fields": [
+    "verify_passed",
+    "verify_stages",
+    "verify_timed_out",
+    "escape",
+    "verify_media_class",
+    "verify_refuse_code",
+    "verify_ticket",
+    "escape_rate",
+    "verify_bundle_ok",
+    "force_regression_rollback_rate"
+  ],
+  "surfaces": {
+    "mcp_tools_new": 0,
+    "new_mcp_tool": false,
+    "execute_ast_surgery_gate": "stamp_with_verify_gate",
+    "closed_loop": "AUTONOMY-1506",
+    "playbook": "verify_on_apply"
+  },
+  "non_regress": {
+    "AGENT-3703": "harness Job A retained (verify_on_apply never steals known-symbol)",
+    "AGENT-3704": "Cov_K / language_unsupported_codegen unchanged",
+    "AGENT-3705": "greenfield Verify parse-only; dry_run applied=0",
+    "AGENT-3706": "SMT Deny⇒rollback retained; splice stamps via Verify gate",
+    "AGENT-3707": "media schema stage; lockfile refuse retained",
+    "AGENT-3708": "scheduled_e_infinity_soak Full retained"
+  },
+  "falsify": {
+    "applied_true_after_verify_fail": false,
+    "dry_run_writes_bytes": false,
+    "soft_admit_on_timeout": false,
+    "new_mcp_tool_without_unlock": false,
+    "verify_on_apply_full_without_escape_evidence": false,
+    "agent_3710_implemented": false
+  },
+  "live_mcp_post_redeploy": {
+    "status": "pending_redeploy",
+    "note": "Do not claim live_proven_post_redeploy until private-plane tip advances and Verify-fail refuse + force_regression rollback=1.0 are re-proven live."
+  },
+  "residual": {
+    "next": "AGENT-3710",
+    "title": "L5 promote path (human/PoA unlock-gated)",
+    "implemented_here": false,
+    "mutate_via_template": "stub_not_yet"
+  }
+}
