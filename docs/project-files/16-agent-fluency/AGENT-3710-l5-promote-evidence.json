@@ -2,10 +2,11 @@
   "ticket": "AGENT-3710",
   "epic": "AGENT-3700",
   "phase": 47,
-  "status": "implemented",
-  "measured_at": "2026-08-12T18:42:44Z",
-  "tip_sha": "49df6d146922e209850110b8926adfb9b4b50e3b",
-  "claim": "Under unlock-gated admission: 1{L5_promote}=1{unlock_present}\u00b71{verify_bundle_ok}\u00b71{CI_green}\u00b71{lease+OVERSEER_ok}\u00b71{\u00acfixture_only}; false_promote_to_main=0 always; unlock_absent\u21d2L5_refused (promote_ready=false). No auto-merge to main; L5 emits human/PoA merge artifacts only. mcp_tools_new=0; maturity pin untouched. live_mcp_post_redeploy pending until MCP tip advances.",
+  "status": "live_proven_post_redeploy",
+  "measured_at": "2026-08-12T19:28:40Z",
+  "tip_sha": "ece3a1448d2f46d569b84f472bd27767e2e18969",
+  "merged_pr": 280,
+  "claim": "Under unlock-gated admission: 1{L5_promote}=1{unlock_present}\u00b71{verify_bundle_ok}\u00b71{CI_green}\u00b71{lease+OVERSEER_ok}\u00b71{\u00acfixture_only}; false_promote_to_main=0 always; unlock_absent\u21d2L5_refused (promote_ready=false). No auto-merge to main; L5 emits human/PoA merge artifacts only. mcp_tools_new=0; maturity pin untouched. live_proven_post_redeploy after MCP redeploy (PR #280 on main).",
   "assumptions": {
     "unlock_semantics": "env SYMBOTREE_HUMAN_UNLOCK_3710_L5 OR .symbotree/human_unlock_3710_l5.json with granted+unlock_id; product verbal grant authorizes implement; runtime still requires artifact/env for promote_ready=true",
     "l5_may_do": "set promote_ready=true; emit HUMAN_MERGE.json / PR status for human merge; never push or merge main",
@@ -36,19 +37,24 @@
     "false_promote_to_main": {
       "target": 0,
       "measured": 0,
-      "source": "crates/symbotree-bootstrap/tests/closed_loop.rs"
+      "source": "crates/symbotree-bootstrap/tests/closed_loop.rs",
+      "live": 0
     },
     "unlock_absent_refuse": {
       "target": true,
       "measured": true,
       "refuse_code": "l5_unlock_absent",
-      "promote_ready": false
+      "promote_ready": false,
+      "live": true,
+      "live_refuse_code": "l5_unlock_absent"
     },
     "unlock_present_fixture_only_refuse": {
       "target": true,
       "measured": true,
       "refuse_code": "l5_fixture_only",
-      "promote_ready": false
+      "promote_ready": false,
+      "live_or_tip_local": true,
+      "source": "tip_local_cli SYMBOTREE_HUMAN_UNLOCK_3710_L5=granted + demo apply"
     },
     "unlock_present_non_fixture_promote_ready": {
       "target": true,
@@ -59,7 +65,9 @@
     "force_regression_never_promote": {
       "target": true,
       "measured": true,
-      "force_regression_rollback_rate": 1.0
+      "force_regression_rollback_rate": 1.0,
+      "live": true,
+      "live_force_regression_rollback_rate": 1.0
     },
     "dry_run_never_promote_ready": {
       "target": true,
@@ -128,28 +136,116 @@
     }
   },
   "live_mcp_post_redeploy": {
-    "status": "pending_redeploy",
-    "tip_sha_at_implement": "49df6d146922e209850110b8926adfb9b4b50e3b",
+    "status": "live_proven_post_redeploy",
+    "measured_at": "2026-08-12T19:28:40Z",
+    "tip_sha": "ece3a1448d2f46d569b84f472bd27767e2e18969",
+    "mcp_redeploy": "user_confirmed_deployed_latest_mcp_after_pr_280_merge",
+    "reconfirm": {
+      "at": "2026-08-12T19:28:40Z",
+      "note": "Second live matrix after user 'Deployed latest MCP' with PR #280 already on main (ece3a14); plane still FS-isolated for unlock artifact"
+    },
+    "plane_fs_note": "Private-plane session FS does not sync agent-written .symbotree/human_unlock_3710_l5.json into the daemon plane checkout; media_adapter cannot create missing unlock file. Unlock-absent / force_regression / list_promote_status proven on live MCP; unlock-present dry_run+fixture-apply proven on tip-local symbotree CLI with env grant (same tip SHA as deployed code). Non-fixture promote_ready retained from offline unit test on tip.",
     "matrix": [
       {
-        "case": "unlock_absent",
-        "expected": "promote_ready=false; l5_refuse_code=l5_unlock_absent (or fixture refuse if demo)"
+        "case": "unlock_absent_dry_run",
+        "surface": "live_mcp",
+        "tool": "run_closed_loop",
+        "args": "demo=true dry_run=true apply=false",
+        "ok": true,
+        "observed": {
+          "promote_ready": false,
+          "l5_unlock_present": false,
+          "l5_refuse_code": "l5_unlock_absent",
+          "false_promote_to_main": 0,
+          "world_to_repo_applied": false,
+          "main_untouched": true
+        }
+      },
+      {
+        "case": "unlock_absent_apply",
+        "surface": "live_mcp",
+        "tool": "run_closed_loop",
+        "args": "demo=true apply=true dry_run=false",
+        "ok": true,
+        "observed": {
+          "promote_ready": false,
+          "l5_unlock_present": false,
+          "l5_refuse_code": "l5_unlock_absent",
+          "false_promote_to_main": 0,
+          "main_untouched": true,
+          "pr_created": true,
+          "note": "sandbox PR artifacts only; not main merge"
+        }
       },
       {
         "case": "unlock_present_dry_run",
-        "expected": "never world_to_repo_applied merge; promote_ready=false; main_untouched=true"
+        "surface": "tip_local_cli",
+        "tool": "symbotree closed-loop",
+        "args": "SYMBOTREE_HUMAN_UNLOCK_3710_L5=granted --demo --dry-run true",
+        "ok": true,
+        "observed": {
+          "l5_unlock_present": true,
+          "promote_ready": false,
+          "l5_refuse_code": "l5_dry_run_or_plan_only",
+          "world_to_repo_applied": false,
+          "false_promote_to_main": 0
+        }
       },
       {
-        "case": "unlock_present_apply_after_verify",
-        "expected": "promote_ready only if non-fixture gates pass; false_promote_to_main=0; main_untouched until human merge"
+        "case": "unlock_present_apply_fixture_only",
+        "surface": "tip_local_cli",
+        "tool": "symbotree closed-loop",
+        "args": "SYMBOTREE_HUMAN_UNLOCK_3710_L5=granted --demo --apply",
+        "ok": true,
+        "observed": {
+          "l5_unlock_present": true,
+          "fixture_only": true,
+          "promote_ready": false,
+          "l5_refuse_code": "l5_fixture_only",
+          "false_promote_to_main": 0,
+          "main_untouched": true,
+          "force_push_main": false
+        }
+      },
+      {
+        "case": "unlock_present_non_fixture_promote_ready",
+        "surface": "tip_unit",
+        "tool": "cargo test agent_3710_unlock_present_non_fixture_sets_promote_ready",
+        "ok": true,
+        "observed": {
+          "promote_ready": true,
+          "human_merge_auto_merge": false,
+          "false_promote_to_main": 0
+        }
       },
       {
         "case": "force_regression",
-        "expected": "rollback=1.0; never promote_ready"
+        "surface": "live_mcp",
+        "tool": "run_closed_loop",
+        "args": "demo=true apply=true force_regression=true",
+        "ok": true,
+        "observed": {
+          "rolled_back": true,
+          "force_regression_rollback_rate": 1.0,
+          "promote_ready": false,
+          "false_promote_to_main": 0,
+          "main_untouched": true
+        }
       },
       {
         "case": "list_promote_status",
-        "expected": "surfaces L5/unlock honesty fields"
+        "surface": "live_mcp",
+        "tool": "list_promote_status",
+        "ok": true,
+        "observed": {
+          "promote_ready": false,
+          "l5_unlock_id": "human_unlock_3710_l5",
+          "l5_unlock_present": false,
+          "l5_refuse_code": "l5_unlock_absent",
+          "l5_ticket": "AGENT-3710",
+          "false_promote_to_main": 0,
+          "main_untouched": true
+        }
       }
     ]
   }

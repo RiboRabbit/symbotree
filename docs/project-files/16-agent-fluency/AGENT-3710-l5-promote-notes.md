@@ -88,6 +88,22 @@ Concrete refuse: agent runs demo apply with unlock absent → `l5_refuse_code=l5
 
 ## Residual
 
-- `live_mcp_post_redeploy` pending MCP tip advance (do not claim live proven).
 - AGENT-3711 offline Q/σ — not in scope.
 - Do not start 3712–3714 here.
+- Ops optional: set daemon-host `SYMBOTREE_HUMAN_UNLOCK_3710_L5` (or plane-local unlock artifact) for live MCP unlock-present without tip-local CLI.
+
+## Live post-redeploy (2026-08-12T19:28:40Z)
+
+PR #280 merged to `main` (`ece3a14`). User redeployed latest MCP; live matrix reconfirmed. Status → `live_proven_post_redeploy`.
+
+| Case | Surface | Observed |
+|------|---------|----------|
+| Unlock absent dry_run | live MCP | `promote_ready=false`, `l5_refuse_code=l5_unlock_absent`, `world_to_repo_applied=false` |
+| Unlock absent apply | live MCP | `promote_ready=false`, refuse unlock; sandbox PR only; `main_untouched=true`; `false_promote=0` |
+| Unlock present dry_run | tip-local CLI (env grant) | unlock present; `promote_ready=false` (`l5_dry_run_or_plan_only`); no main merge |
+| Unlock present demo apply | tip-local CLI | `l5_fixture_only`; `promote_ready=false`; `false_promote=0` |
+| Non-fixture promote_ready | tip unit | `promote_ready=true`; `HUMAN_MERGE` `auto_merge=false` |
+| force_regression | live MCP | rollback=1.0; never `promote_ready` |
+| list_promote_status | live MCP | L5 honesty fields present |
+
+**Plane FS note:** agent-written `.symbotree/human_unlock_3710_l5.json` is not visible to the private-plane checkout; unlock-present cases used tip-local CLI with `SYMBOTREE_HUMAN_UNLOCK_3710_L5=granted` (same tip SHA / code as deployed MCP). Unlock artifact remains gitignored / not committed.
