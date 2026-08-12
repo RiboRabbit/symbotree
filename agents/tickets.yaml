@@ -6127,18 +6127,26 @@ phases:
         title: Mission compiler (skill + orchestrator; MCP optional unlock)
         epic: AGENT-3700
         priority: 189
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            docs/project-files/16-agent-fluency/AGENT-3702-mission-compiler-notes.md,
+            docs/project-files/16-agent-fluency/AGENT-3702-agent-prompt-pack.md,
+            docs/project-files/16-agent-fluency/AGENT-3702-mission-compiler-evidence.json,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+            crates/symbotree-daemon/src/bin/mission_compiler.rs,
+            crates/symbotree-daemon/tests/agent_3702_mission_compiler.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py,
+            python/symbotree_orchestrator/tests/test_mission_compiler.py,
             crates/symbotree-daemon/src/agent_tool_paths.rs,
-            python/symbotree_orchestrator/symbotree_orchestrator/,
           ]
         notes: >
           SelectPlaybook O(|P|) + MissionStep SM; emit next_calls/J_estimate/stop_when.
-          Known (path,name) never land-first. MCP mission only under
-          human_unlock_3702_mcp_mission. Target follow-rate>=0.90 Phase-0;
-          first-call optimal>=0.95. mcp_tools_new=0 default.
+          Known (path,name) never land-first (golden allowlist.rs::from_names → query→edit,
+          J=220). MCP mission locked (mission_mcp_locked); mcp_tools_new=0. Scripted eval:
+          land-skip=1.0, first-call≥0.95, follow-rate≥0.90. Stubs for 3704–3709 atoms.
+          Maturity 5e29a6ec… untouched. Next: AGENT-3703.
         depends_on: [AGENT-3701]
 
       - id: AGENT-3703

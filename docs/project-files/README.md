@@ -273,6 +273,9 @@ artifacts; they are grouped here by role and epic ID.
 | `AGENT-3700-agent-prompt-pack.md` | `AGENT-3700` | Ready-to-copy agent prompt |
 | `AGENT-3701-ultimate-fluency-adr.md` | `AGENT-3701` | ADR + gap matrix + \(J\) freeze |
 | `AGENT-3701-ultimate-fluency-evidence.json` | `AGENT-3701` | Charter baselines / portfolio \(\mathbb{E}[\Gamma]\) |
+| `AGENT-3702-mission-compiler-notes.md` | `AGENT-3702` | Mission compiler notes + MCP refuse path |
+| `AGENT-3702-agent-prompt-pack.md` | `AGENT-3702` | Cursor skill / prompt consuming `next_calls[]` |
+| `AGENT-3702-mission-compiler-evidence.json` | `AGENT-3702` | Land-skip / first-call / follow-rate gates |
 
 ## Archive
 

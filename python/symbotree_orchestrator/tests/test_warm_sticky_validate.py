@@ -72,10 +72,13 @@ def test_warm_sticky_3205_closes_epic():
     assert closed["catalog_next_open_phase26"] is None
     # Phase 25 emptied by PLATOPT-3206; warm_sticky must not demand it open.
     assert closed["catalog_next_open_phase25"] is None
-    # Phase 27 WORLD / Phase 28 E4 may be product-asked next_open.
+    # Phase 27 WORLD / Phase 28 E4 / Phase 47 fluency may be product-asked next_open.
     nxt = closed["catalog_next_open"]
-    assert nxt is None or str(nxt).startswith("WORLD-330") or str(nxt).startswith(
-        "CLOUD-16"
+    assert (
+        nxt is None
+        or str(nxt).startswith("WORLD-330")
+        or str(nxt).startswith("CLOUD-16")
+        or str(nxt).startswith("AGENT-370")
     )
     assert closed["statuses"]["TINF-3201"] == "implemented"
     assert closed["statuses"]["TINF-3202"] == "implemented"

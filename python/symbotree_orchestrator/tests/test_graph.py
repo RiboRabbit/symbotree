@@ -28,11 +28,12 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # Global next_open is None after CLOUD-1609 closed Phase 28 / E4.
+    # Global next_open selects Phase 47 fluency (AGENT-370x) after prior phases closed.
     state = run_orchestrator(root=root, dry_run=True)
-    assert state.get("selected") is None
-    assert state.get("done") is True
-    assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
+    selected = state.get("selected")
+    assert selected is not None
+    assert str(selected.get("id", "")).startswith("AGENT-370")
+    assert state.get("done") is not True or selected is not None
     # Phase 19 alone still has no open work.
     state = run_orchestrator(root=root, phase=19, dry_run=True)
     assert state.get("selected") is None

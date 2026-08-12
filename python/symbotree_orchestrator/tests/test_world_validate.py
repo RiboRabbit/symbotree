@@ -138,7 +138,7 @@ def test_world_validate_3306_closes_epic():
     closed = result["chunks"]["epic_closed"]
     assert closed["catalog_next_open_phase27"] is None
     nxt = closed["catalog_next_open"]
-    assert nxt is None or str(nxt).startswith("CLOUD-16")
+    assert nxt is None or str(nxt).startswith("CLOUD-16") or str(nxt).startswith("AGENT-370")
     for tid in (
         "WORLD-3301",
         "WORLD-3302",
@@ -161,6 +161,8 @@ def test_catalog_phase27_empty_after_3306():
     assert catalog.get("WORLD-3306").status == "implemented"
     assert catalog.get("WORLD-3306").is_done is True
     assert catalog.next_open(27) is None
-    # Product-asked Phase 28 E4 may be global next_open.
+    # Product-asked Phase 47 fluency (or legacy E4) may be global next_open.
     nxt = catalog.next_open()
-    assert nxt is None or str(nxt.id).startswith("CLOUD-16")
+    assert nxt is None or str(nxt.id).startswith("CLOUD-16") or str(nxt.id).startswith(
+        "AGENT-370"
+    )
