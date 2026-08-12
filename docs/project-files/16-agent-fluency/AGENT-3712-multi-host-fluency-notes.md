@@ -1,10 +1,18 @@
 # AGENT-3712 | Multi-host fluency soak (mission + WorldCommit)
 
-**Status:** `implemented` (unlock_present tip-local; two-host sync under stated transport; live plane second host **not** invented)  
+**Status:** `live_proven_post_redeploy` (PR #285 on plane tip `d2ce882`; unlock absent on plane defaults; `live_multi_host_claimed=false`)  
 **Evidence:** [`AGENT-3712-multi-host-fluency-evidence.json`](./AGENT-3712-multi-host-fluency-evidence.json)  
 **Unlock grant:** [`AGENT-3712-unlock-grant-evidence.json`](./AGENT-3712-unlock-grant-evidence.json)  
 **Reuses:** WORLD-3607 `multi_host_soak`, COGARCH-3520 `session_fs_rpc`, WorldCommit honesty, mission compiler (3702/3711)  
 **MCP:** `mcp_tools_new=0` (no new tool / no new `pack_context` mode)
+
+### Post-redeploy (2026-08-12)
+
+Private-plane tip `d2ce882` (merge PR #285). `fluency_multi_host_soak.rs` roam-hit;
+`run_fluency_two_host_soak` query ok; sticky `e4_fs_stitch=absent_single_host_poc`;
+runtime unlock **absent** on plane defaults (ENV/artifact not on plane FS);
+maturity sha256 `5e29a6ec…` unchanged; tools=17. Residual: plane unlock + two real peers
+for `live_multi_host_claimed` — do not invent hosts.
 
 ---
 
@@ -105,4 +113,5 @@ Mission select bit-identity: same `mission_goal` → equal `mission_playbook_id`
 ## 6. Handoff
 
 **Next:** AGENT-3713 task algebra suite \(\mathcal{F}\) + \(\mathrm{Cov}_{\mathcal{T}}\).  
-**Residual:** live private-plane unlock_present + second host after plane ENV/artifact (or tip-aligned CLI) and redeploy — do not invent hosts.
+**Residual:** plane unlock ENV/artifact + two real same-tenant peers for
+`live_multi_host_claimed` — do not invent hosts. Next: AGENT-3713.
