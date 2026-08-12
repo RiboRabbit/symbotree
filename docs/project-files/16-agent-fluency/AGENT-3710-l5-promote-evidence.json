@@ -4,7 +4,7 @@
   "phase": 47,
   "status": "implemented",
   "measured_at": "2026-08-12T18:42:44Z",
-  "tip_sha": "3a0ceba7a8ced4704cdb955f19223241b51d04cd",
+  "tip_sha": "49df6d146922e209850110b8926adfb9b4b50e3b",
   "claim": "Under unlock-gated admission: 1{L5_promote}=1{unlock_present}\u00b71{verify_bundle_ok}\u00b71{CI_green}\u00b71{lease+OVERSEER_ok}\u00b71{\u00acfixture_only}; false_promote_to_main=0 always; unlock_absent\u21d2L5_refused (promote_ready=false). No auto-merge to main; L5 emits human/PoA merge artifacts only. mcp_tools_new=0; maturity pin untouched. live_mcp_post_redeploy pending until MCP tip advances.",
   "assumptions": {
     "unlock_semantics": "env SYMBOTREE_HUMAN_UNLOCK_3710_L5 OR .symbotree/human_unlock_3710_l5.json with granted+unlock_id; product verbal grant authorizes implement; runtime still requires artifact/env for promote_ready=true",
@@ -129,7 +129,7 @@
   },
   "live_mcp_post_redeploy": {
     "status": "pending_redeploy",
-    "tip_sha_at_implement": "3a0ceba7a8ced4704cdb955f19223241b51d04cd",
+    "tip_sha_at_implement": "49df6d146922e209850110b8926adfb9b4b50e3b",
     "matrix": [
       {
         "case": "unlock_absent",
