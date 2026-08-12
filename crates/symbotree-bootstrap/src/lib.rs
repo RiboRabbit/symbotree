@@ -46,11 +46,13 @@ pub use architect_inventory::{
     INVENTORY_SCHEMA_VERSION, INVENTORY_TICKET, REQUIRED_COMPONENTS,
 };
 pub use closed_loop::{
-    assert_closed_loop_dod, check_ci_gate_surface, load_promote_status, run_closed_loop,
-    ArtifactMapping, CiDiscoveryComplexity, CiDiscoveryHonesty, ClosedLoopOptions,
-    ClosedLoopReport, ClosedLoopStageReport, PromotePlan, PromoteStatus, WorldToRepoHonesty,
-    CI_DISCOVERY_CLAIM_BOUND, CI_DISCOVERY_SOURCE, CI_DISCOVERY_TICKET, CI_DISCOVERY_WORKFLOWS,
-    CLOSED_LOOP_TICKET, DEFAULT_LEASE_STUB, DEFAULT_PROMOTE_STATUS_PATH, DEFAULT_SANDBOX_DIR,
+    assert_closed_loop_dod, check_ci_gate_surface, corpus_fixture_only, evaluate_l5_promote,
+    load_promote_status, resolve_l5_unlock, run_closed_loop, ArtifactMapping,
+    CiDiscoveryComplexity, CiDiscoveryHonesty, ClosedLoopOptions, ClosedLoopReport,
+    ClosedLoopStageReport, L5GateDecision, L5GateInput, L5UnlockStatus, PromotePlan, PromoteStatus,
+    WorldToRepoHonesty, CI_DISCOVERY_CLAIM_BOUND, CI_DISCOVERY_SOURCE, CI_DISCOVERY_TICKET,
+    CI_DISCOVERY_WORKFLOWS, CLOSED_LOOP_TICKET, DEFAULT_LEASE_STUB, DEFAULT_PROMOTE_STATUS_PATH,
+    DEFAULT_SANDBOX_DIR, L5_PROMOTE_TICKET, L5_UNLOCK_ARTIFACT_REL, L5_UNLOCK_ENV, L5_UNLOCK_ID,
     REQUIRED_CI_GATES, WORLD_TO_REPO_TICKET,
 };
 pub use heal_queue::{

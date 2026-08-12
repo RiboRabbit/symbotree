@@ -4,9 +4,13 @@
 
 use std::path::PathBuf;
 
+use std::sync::Mutex;
+
 use symbotree_bootstrap::{
-    assert_closed_loop_dod, check_ci_gate_surface, load_promote_status, run_closed_loop,
-    ClosedLoopOptions, CLOSED_LOOP_TICKET, POISONED_BUG_FIXTURE_PATH, REQUIRED_CI_GATES,
+    assert_closed_loop_dod, check_ci_gate_surface, corpus_fixture_only, evaluate_l5_promote,
+    load_promote_status, resolve_l5_unlock, run_closed_loop, ArtifactMapping, ClosedLoopOptions,
+    L5GateInput, L5UnlockStatus, CLOSED_LOOP_TICKET, L5_PROMOTE_TICKET, L5_UNLOCK_ARTIFACT_REL,
+    L5_UNLOCK_ENV, L5_UNLOCK_ID, POISONED_BUG_FIXTURE_PATH, REQUIRED_CI_GATES,
 };
 use symbotree_cache::AstCache;
 
@@ -364,4 +368,283 @@ fn live_0009_ci_discovery_default_is_fail_closed() {
         d.ci_discovery_claim_bound,
         symbotree_bootstrap::CI_DISCOVERY_CLAIM_BOUND
     );
+}
+
+static L5_ENV_LOCK: Mutex<()> = Mutex::new(());
+
+fn clear_l5_unlock_env() {
+    std::env::remove_var(L5_UNLOCK_ENV);
+}
+
+#[test]
+fn agent_3710_evaluate_l5_conjunction_and_falsifiers() {
+    let green = L5GateInput {
+        unlock_present: true,
+        verify_bundle_ok: true,
+        ci_green: true,
+        lease_ok: true,
+        overseer_ok: true,
+        fixture_only: false,
+        apply: true,
+        rolled_back: false,
+        force_regression: false,
+        main_untouched: true,
+        false_promote_to_main: 0,
+    };
+    let ok = evaluate_l5_promote(&green);
+    assert!(ok.promote_ready);
+    assert!(ok.refuse_code.is_none());
+
+    let mut absent = green.clone();
+    absent.unlock_present = false;
+    let d = evaluate_l5_promote(&absent);
+    assert!(!d.promote_ready);
+    assert_eq!(d.refuse_code, Some("l5_unlock_absent"));
+
+    let mut fixture = green.clone();
+    fixture.fixture_only = true;
+    let d = evaluate_l5_promote(&fixture);
+    assert!(!d.promote_ready);
+    assert_eq!(d.refuse_code, Some("l5_fixture_only"));
+
+    let mut dry = green.clone();
+    dry.apply = false;
+    assert!(!evaluate_l5_promote(&dry).promote_ready);
+
+    let mut reg = green.clone();
+    reg.force_regression = true;
+    assert_eq!(
+        evaluate_l5_promote(&reg).refuse_code,
+        Some("l5_force_regression_or_rollback")
+    );
+
+    let mut verify = green.clone();
+    verify.verify_bundle_ok = false;
+    assert_eq!(
+        evaluate_l5_promote(&verify).refuse_code,
+        Some("l5_verify_bundle_not_ok")
+    );
+}
+
+#[test]
+fn agent_3710_unlock_absent_refuses_promote_ready_on_demo_apply() {
+    let _g = L5_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    clear_l5_unlock_env();
+    let root = workspace_root();
+    // Ensure no unlock artifact at workspace root affects this test.
+    let art = root.join(L5_UNLOCK_ARTIFACT_REL);
+    let _had_art = art.is_file();
+    // Do not delete repo artifact if someone added one; prefer env-clear + assert via resolve.
+    let unlock = resolve_l5_unlock(&root);
+    // If a local grant file exists, skip unlock-absent path but still assert fixture refuse below.
+    let tmp = tempfile::tempdir().unwrap();
+    let queue = tmp.path().join("heal-queue.json");
+    let artifacts = tmp.path().join("heal-artifacts");
+    let sandbox = tmp.path().join("sandbox");
+    let mut cache = AstCache::open_in_memory().unwrap();
+    let options = ClosedLoopOptions {
+        dry_run: false,
+        apply: true,
+        demo: true,
+        queue: Some(queue),
+        artifact_dir: Some(artifacts),
+        sandbox_dir: Some(sandbox),
+        force_regression: false,
+        overseer_hooks: true,
+        persist_status: true,
+        ..ClosedLoopOptions::default()
+    };
+    let report = run_closed_loop(&root, &mut cache, &options).expect("apply");
+    assert_eq!(report.false_promote_to_main, 0);
+    assert!(report.main_untouched);
+    assert!(!report.force_push_main);
+    assert!(!report.promote_ready);
+    assert!(report.fixture_only);
+    if !unlock.is_present() {
+        assert!(!report.l5_unlock_present);
+        assert_eq!(report.l5_refuse_code.as_deref(), Some("l5_unlock_absent"));
+    } else {
+        // Unlock present locally still cannot promote fixture-only demo.
+        assert_eq!(report.l5_refuse_code.as_deref(), Some("l5_fixture_only"));
+    }
+    assert_eq!(report.l5_unlock_id, L5_UNLOCK_ID);
+}
+
+#[test]
+fn agent_3710_unlock_present_fixture_only_still_refuses() {
+    let _g = L5_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    clear_l5_unlock_env();
+    std::env::set_var(L5_UNLOCK_ENV, "granted");
+    let root = workspace_root();
+    let tmp = tempfile::tempdir().unwrap();
+    let queue = tmp.path().join("heal-queue.json");
+    let artifacts = tmp.path().join("heal-artifacts");
+    let sandbox = tmp.path().join("sandbox");
+    let mut cache = AstCache::open_in_memory().unwrap();
+    let options = ClosedLoopOptions {
+        dry_run: false,
+        apply: true,
+        demo: true,
+        queue: Some(queue),
+        artifact_dir: Some(artifacts),
+        sandbox_dir: Some(sandbox),
+        force_regression: false,
+        overseer_hooks: true,
+        persist_status: true,
+        ..ClosedLoopOptions::default()
+    };
+    let report = run_closed_loop(&root, &mut cache, &options).expect("apply");
+    assert!(report.l5_unlock_present);
+    assert!(report.fixture_only);
+    assert!(!report.promote_ready);
+    assert_eq!(report.l5_refuse_code.as_deref(), Some("l5_fixture_only"));
+    assert_eq!(report.false_promote_to_main, 0);
+    clear_l5_unlock_env();
+}
+
+#[test]
+fn agent_3710_unlock_present_non_fixture_sets_promote_ready() {
+    let _g = L5_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    clear_l5_unlock_env();
+    std::env::set_var(L5_UNLOCK_ENV, "granted");
+    let root = workspace_root();
+    let tmp = tempfile::tempdir().unwrap();
+    let queue = tmp.path().join("heal-queue.json");
+    // Non-empty queue so apply path proceeds with skip_heal.
+    std::fs::write(
+        &queue,
+        r#"{"ticket":"AUTONOMY-1504","schema_version":1,"queue_path":"heal-queue.json","items":[{"id":"l5-1","fingerprint":"l5-1-fp","classification":"bug_fix","source":"bug_fixture","component":"daemon","title":"l5","detail":"non-fixture","reproduction":[],"path":"src/l5_non_fixture_handler.rs","severity":"medium","status":"open","enqueued_at":"2026-08-12T00:00:00Z"}],"rejected_noise":0,"ok":true,"detail":"l5 non-fixture queue"}"#,
+    )
+    .unwrap();
+    let artifacts = tmp.path().join("heal-artifacts");
+    std::fs::create_dir_all(&artifacts).unwrap();
+    let artifact = artifacts.join("l5_non_fixture_handler.rs");
+    std::fs::write(&artifact, "fn healed() {}\n").unwrap();
+    let sandbox = tmp.path().join("sandbox");
+    let status = tmp.path().join("promote-status.json");
+    // Persist status under tmp by using sandbox parent — closed_loop writes to root/.symbotree.
+    // We assert on the report fields directly (persist to workspace is ok; status is overwritten).
+    let mut cache = AstCache::open_in_memory().unwrap();
+    let options = ClosedLoopOptions {
+        dry_run: false,
+        apply: true,
+        demo: false,
+        queue: Some(queue),
+        artifact_dir: Some(artifacts),
+        sandbox_dir: Some(sandbox.clone()),
+        skip_heal: true,
+        force_regression: false,
+        overseer_hooks: true,
+        persist_status: false,
+        promote_mappings: Some(vec![ArtifactMapping {
+            item_id: "l5-1".into(),
+            source_path: "src/l5_non_fixture_handler.rs".into(),
+            artifact_path: artifact.display().to_string(),
+        }]),
+        ..ClosedLoopOptions::default()
+    };
+    assert!(!corpus_fixture_only(
+        false,
+        options.promote_mappings.as_ref().unwrap()
+    ));
+    let report = run_closed_loop(&root, &mut cache, &options).expect("l5 apply");
+    assert!(report.ok, "{}", report.detail);
+    assert!(report.l5_unlock_present);
+    assert!(!report.fixture_only);
+    assert!(report.ci_green);
+    assert!(report.overseer_ok);
+    assert!(report.verify_bundle_ok);
+    assert!(report.promote_ready, "refuse={:?}", report.l5_refuse_code);
+    assert!(report.human_merge_artifact.is_some());
+    assert_eq!(report.false_promote_to_main, 0);
+    assert!(report.main_untouched);
+    assert!(!report.force_push_main);
+    assert!(!report.world_to_repo_applied || report.pr_created);
+    // Human merge artifact exists under sandbox branch.
+    let merge = sandbox
+        .join("branches")
+        .join(&report.plan.branch)
+        .join("HUMAN_MERGE.json");
+    assert!(merge.is_file(), "missing {}", merge.display());
+    let merge_json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&merge).unwrap()).unwrap();
+    assert_eq!(merge_json["auto_merge"], false);
+    assert_eq!(merge_json["ticket"], L5_PROMOTE_TICKET);
+    let _ = status;
+    clear_l5_unlock_env();
+}
+
+#[test]
+fn agent_3710_force_regression_never_promote_ready() {
+    let _g = L5_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    clear_l5_unlock_env();
+    std::env::set_var(L5_UNLOCK_ENV, "granted");
+    let root = workspace_root();
+    let tmp = tempfile::tempdir().unwrap();
+    let queue = tmp.path().join("heal-queue.json");
+    let artifacts = tmp.path().join("heal-artifacts");
+    let sandbox = tmp.path().join("sandbox");
+    let mut cache = AstCache::open_in_memory().unwrap();
+    let options = ClosedLoopOptions {
+        dry_run: false,
+        apply: true,
+        demo: true,
+        queue: Some(queue),
+        artifact_dir: Some(artifacts),
+        sandbox_dir: Some(sandbox),
+        force_regression: true,
+        overseer_hooks: true,
+        persist_status: false,
+        ..ClosedLoopOptions::default()
+    };
+    let report = run_closed_loop(&root, &mut cache, &options).expect("regression");
+    assert!(report.rolled_back);
+    assert_eq!(report.force_regression_rollback_rate, 1.0);
+    assert!(!report.promote_ready);
+    assert_eq!(report.false_promote_to_main, 0);
+    clear_l5_unlock_env();
+}
+
+#[test]
+fn agent_3710_unlock_artifact_file_grants() {
+    let _g = L5_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    clear_l5_unlock_env();
+    let tmp = tempfile::tempdir().unwrap();
+    let art_dir = tmp.path().join(".symbotree");
+    std::fs::create_dir_all(&art_dir).unwrap();
+    std::fs::write(
+        art_dir.join("human_unlock_3710_l5.json"),
+        format!(
+            r#"{{"unlock_id":"{L5_UNLOCK_ID}","granted":true,"status":"granted","authority":"product_owner","granted_at":"2026-08-12T18:32:00Z"}}"#
+        ),
+    )
+    .unwrap();
+    let u = resolve_l5_unlock(tmp.path());
+    assert!(u.is_present());
+    assert!(matches!(u, L5UnlockStatus::Present { .. }));
+}
+
+#[test]
+fn agent_3710_dry_run_never_promote_ready_even_with_unlock() {
+    let _g = L5_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    clear_l5_unlock_env();
+    std::env::set_var(L5_UNLOCK_ENV, "granted");
+    let root = workspace_root();
+    let tmp = tempfile::tempdir().unwrap();
+    let mut cache = AstCache::open_in_memory().unwrap();
+    let options = ClosedLoopOptions {
+        dry_run: true,
+        apply: false,
+        demo: true,
+        queue: Some(tmp.path().join("q.json")),
+        artifact_dir: Some(tmp.path().join("a")),
+        sandbox_dir: Some(tmp.path().join("s")),
+        persist_status: false,
+        ..ClosedLoopOptions::default()
+    };
+    let report = run_closed_loop(&root, &mut cache, &options).expect("dry");
+    assert!(report.l5_unlock_present);
+    assert!(!report.promote_ready);
+    assert_eq!(report.false_promote_to_main, 0);
+    clear_l5_unlock_env();
 }

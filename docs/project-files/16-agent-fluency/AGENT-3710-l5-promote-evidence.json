@@ -1,0 +1,156 @@
+{
+  "ticket": "AGENT-3710",
+  "epic": "AGENT-3700",
+  "phase": 47,
+  "status": "implemented",
+  "measured_at": "2026-08-12T18:42:44Z",
+  "tip_sha": "49df6d146922e209850110b8926adfb9b4b50e3b",
+  "claim": "Under unlock-gated admission: 1{L5_promote}=1{unlock_present}\u00b71{verify_bundle_ok}\u00b71{CI_green}\u00b71{lease+OVERSEER_ok}\u00b71{\u00acfixture_only}; false_promote_to_main=0 always; unlock_absent\u21d2L5_refused (promote_ready=false). No auto-merge to main; L5 emits human/PoA merge artifacts only. mcp_tools_new=0; maturity pin untouched. live_mcp_post_redeploy pending until MCP tip advances.",
+  "assumptions": {
+    "unlock_semantics": "env SYMBOTREE_HUMAN_UNLOCK_3710_L5 OR .symbotree/human_unlock_3710_l5.json with granted+unlock_id; product verbal grant authorizes implement; runtime still requires artifact/env for promote_ready=true",
+    "l5_may_do": "set promote_ready=true; emit HUMAN_MERGE.json / PR status for human merge; never push or merge main",
+    "l5_must_refuse": "unlock absent; Verify fail; CI regression; fixture-only; lease/OVERSEER deny; force_regression",
+    "complexity": "O(1) unlock + O(|G|) CI gates already discovered; no full-repo pack",
+    "playbook": "l5_promote_human J_hat=175 (does not displace Job A J_hat=220; bare promote stays closed_loop_status J=180)",
+    "mcp_tools_new": 0,
+    "LOAD": 0,
+    "maturity_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+  },
+  "unlock_grant": {
+    "unlock_id": "human_unlock_3710_l5",
+    "authority": "product_owner",
+    "granted": true,
+    "granted_at": "2026-08-12T18:32:00Z",
+    "grant_text": "Product unlock (GRANTED this session): human_unlock_3710_l5 \u2014 product owner has authorized L5.",
+    "grant_text_sha256": "881a48f7f5da8e5982907a7e9d8327196d7b2b3c832b15a6c290e8c8682bd34b",
+    "env_pin": "SYMBOTREE_HUMAN_UNLOCK_3710_L5",
+    "artifact_rel": ".symbotree/human_unlock_3710_l5.json",
+    "not_substitutes": [
+      "human_unlock_3523_multi_host_soak",
+      "human_unlock_3522_maturity_retrain"
+    ],
+    "runtime_note": "Grant recorded in evidence; unlock artifact NOT committed to repo (default unlock-absent honesty). Runtime promote_ready still requires env or artifact."
+  },
+  "kpis": {
+    "false_promote_to_main": {
+      "target": 0,
+      "measured": 0,
+      "source": "crates/symbotree-bootstrap/tests/closed_loop.rs"
+    },
+    "unlock_absent_refuse": {
+      "target": true,
+      "measured": true,
+      "refuse_code": "l5_unlock_absent",
+      "promote_ready": false
+    },
+    "unlock_present_fixture_only_refuse": {
+      "target": true,
+      "measured": true,
+      "refuse_code": "l5_fixture_only",
+      "promote_ready": false
+    },
+    "unlock_present_non_fixture_promote_ready": {
+      "target": true,
+      "measured": true,
+      "human_merge_artifact": true,
+      "auto_merge": false
+    },
+    "force_regression_never_promote": {
+      "target": true,
+      "measured": true,
+      "force_regression_rollback_rate": 1.0
+    },
+    "dry_run_never_promote_ready": {
+      "target": true,
+      "measured": true
+    },
+    "mcp_tools_new": 0,
+    "maturity_pin_unchanged": true,
+    "flakiness": 0,
+    "sandbox_heal_success_floor": {
+      "target": 0.95,
+      "note": "Inherited AUTONOMY-1506 closed-loop demo/soak; L5 gate sits after Verify and does not weaken heal success path"
+    }
+  },
+  "honesty_fields": [
+    "promote_ready",
+    "l5_unlock_id",
+    "l5_unlock_present",
+    "l5_unlock_source",
+    "l5_refuse_code",
+    "fixture_only",
+    "ci_green",
+    "overseer_ok",
+    "human_merge_artifact",
+    "l5_ticket",
+    "false_promote_to_main",
+    "main_untouched",
+    "verify_bundle_ok"
+  ],
+  "surfaces": {
+    "mcp_tools_new": 0,
+    "new_mcp_tool": false,
+    "closed_loop": "AUTONOMY-1506 run_closed_loop",
+    "promote_status": "list_promote_status",
+    "playbook": "l5_promote_human",
+    "j_hat": 175.0
+  },
+  "non_regress": {
+    "AGENT-3709": "Verify fail-closed before durable apply retained; L5 sits after Verify",
+    "AGENT-3703": "Job A known-symbol J=220 retained; l5_promote_human never steals",
+    "WORLD-3604": "false_promote_to_main=0; main_untouched",
+    "WORLD-3405": "fixture-only cannot set promote_ready"
+  },
+  "falsify": {
+    "promote_ready_with_unlock_absent": false,
+    "auto_merge_or_main_bytes": false,
+    "fixture_only_promote_ready": false,
+    "new_mcp_tool_without_unlock_exception": false,
+    "maturity_pin_changed": false,
+    "verify_gate_bypassed": false,
+    "live_proven_claimed_prematurely": false
+  },
+  "offline_gates": {
+    "unit_evaluate_l5": "agent_3710_evaluate_l5_conjunction_and_falsifiers",
+    "unlock_absent": "agent_3710_unlock_absent_refuses_promote_ready_on_demo_apply",
+    "fixture_only": "agent_3710_unlock_present_fixture_only_still_refuses",
+    "promote_ready_path": "agent_3710_unlock_present_non_fixture_sets_promote_ready",
+    "force_regression": "agent_3710_force_regression_never_promote_ready",
+    "dry_run": "agent_3710_dry_run_never_promote_ready_even_with_unlock",
+    "playbook": "l5_promote_human_full_after_3710",
+    "full_local_ci": {
+      "fmt": "pass",
+      "clippy_D_warnings": "pass",
+      "cargo_test_workspace": "pass",
+      "ruff": "pass",
+      "pytest_not_integration": "594 passed, 18 deselected"
+    }
+  },
+  "live_mcp_post_redeploy": {
+    "status": "pending_redeploy",
+    "tip_sha_at_implement": "49df6d146922e209850110b8926adfb9b4b50e3b",
+    "matrix": [
+      {
+        "case": "unlock_absent",
+        "expected": "promote_ready=false; l5_refuse_code=l5_unlock_absent (or fixture refuse if demo)"
+      },
+      {
+        "case": "unlock_present_dry_run",
+        "expected": "never world_to_repo_applied merge; promote_ready=false; main_untouched=true"
+      },
+      {
+        "case": "unlock_present_apply_after_verify",
+        "expected": "promote_ready only if non-fixture gates pass; false_promote_to_main=0; main_untouched until human merge"
+      },
+      {
+        "case": "force_regression",
+        "expected": "rollback=1.0; never promote_ready"
+      },
+      {
+        "case": "list_promote_status",
+        "expected": "surfaces L5/unlock honesty fields"
+      }
+    ]
+  }
+}
