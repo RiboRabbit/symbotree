@@ -78,7 +78,17 @@ Media schema-only skips rustc (adapter already verified keys/heading). Greenfiel
 - **AGENT-3710** L5 promote path (human/PoA unlock-gated) — next consumer; **not implemented here**.
 - Leave `mutate_via_template` stub unless Mut wiring proven non-regressive on Job A \(\Gamma\).
 - Do not start 3711+ in this ticket.
-- Live `live_proven_post_redeploy` requires private-plane MCP redeploy + closed-loop/apply matrix; this commit ships offline gates + evidence scaffolding.
 
-## Live post-redeploy (pending tip advance)
-Do not claim `live_proven` until post-redeploy proofs: Verify-fail refuse + `force_regression` rollback\(=1.0\) on private plane.
+## Live post-redeploy (proven)
+
+Private-plane MCP redeployed on tip `2165b61`. Live matrix (2026-08-12):
+
+| Case | Tool | Observed |
+|------|------|----------|
+| dry_run honesty | `execute_ast_surgery` | `verify_ticket=AGENT-3709`, `verify_passed=true`, `escape=0`, `applied=0`, `persisted=false` |
+| Verify-fail refuse | `force_verify_fail=true` | `applied=0`, `persisted=false`, `escape=0`, `refuse_code=verify_bundle_denied` |
+| Verify timeout Deny | `force_verify_timeout=true` | `refuse_code=verify_timeout`, no soft-admit, `persisted=false` |
+| closed-loop dry_run | `run_closed_loop` | `escape_rate=0.0`, `verify_bundle_ok=true` |
+| force_regression | `apply=true force_regression=true` | `rolled_back=true`, `force_regression_rollback_rate=1.0`, `main_untouched=true` |
+
+Status: **`live_proven_post_redeploy`**. AGENT-3710 / L5 still not implemented.

@@ -2,8 +2,9 @@
   "ticket": "AGENT-3709",
   "epic": "AGENT-3700",
   "phase": 47,
-  "status": "offline_gates_green",
-  "measured_at": "2026-08-12T18:00:00Z",
+  "status": "live_proven_post_redeploy",
+  "measured_at": "2026-08-12T18:30:00Z",
+  "tip_sha": "2165b61a2bc43cea41c746312ecddfa46494dee5",
   "claim": "Verify bundle fail-closed admission before durable apply: Pr[bad bytes on disk]=p_b·Pr[Verify miss]→0 under fail-closed. Escape suite E/N=0 on N=20; dry_run write=0; Verify-fail/timeout ⇒ applied=0 persisted=false escape=0; force_regression rollback=1.0; verify_on_apply Full; mcp_tools_new=0; maturity pin untouched. No AGENT-3710 L5.",
   "assumptions": {
     "stage_policy": {
@@ -27,27 +28,32 @@
       "measured": 0.0,
       "n": 20,
       "escapes": 0,
-      "gate": "E/N = 0"
+      "gate": "E/N = 0",
+      "live_closed_loop": 0.0
     },
     "dry_run_write": {
       "target": 0,
-      "measured": 0
+      "measured": 0,
+      "live": 0
     },
     "verify_fail_applied": {
       "target": 0,
       "measured": 0,
       "persisted": false,
-      "escape": 0
+      "escape": 0,
+      "live_refuse_code": "verify_bundle_denied"
     },
     "verify_timeout_soft_admit": {
       "target": false,
       "measured": false,
-      "refuse_code": "verify_timeout"
+      "refuse_code": "verify_timeout",
+      "live": false
     },
     "force_regression_rollback_rate": {
       "target": 1.0,
       "measured": 1.0,
-      "source": "crates/symbotree-bootstrap/tests/closed_loop.rs"
+      "source": "crates/symbotree-bootstrap/tests/closed_loop.rs",
+      "live": 1.0
     },
     "verify_on_apply_maturity": "full",
     "mcp_tools_new": 0,
@@ -90,8 +96,79 @@
     "agent_3710_implemented": false
   },
   "live_mcp_post_redeploy": {
-    "status": "pending_redeploy",
-    "note": "Do not claim live_proven_post_redeploy until private-plane tip advances and Verify-fail refuse + force_regression rollback=1.0 are re-proven live."
+    "status": "live_proven_post_redeploy",
+    "tip_sha": "2165b61a2bc43cea41c746312ecddfa46494dee5",
+    "measured_at": "2026-08-12T18:30:00Z",
+    "matrix": [
+      {
+        "case": "dry_run_honesty",
+        "tool": "execute_ast_surgery",
+        "args": "dry_run=true path=samples/intent/raw_sql.rs",
+        "ok": true,
+        "observed": {
+          "verify_ticket": "AGENT-3709",
+          "verify_passed": true,
+          "escape": 0,
+          "applied": 0,
+          "persisted": false
+        }
+      },
+      {
+        "case": "force_verify_fail_refuse",
+        "tool": "execute_ast_surgery",
+        "args": "dry_run=false force_verify_fail=true",
+        "ok": true,
+        "observed": {
+          "ok": false,
+          "applied": 0,
+          "persisted": false,
+          "plane_persisted": false,
+          "escape": 0,
+          "refuse_code": "verify_bundle_denied",
+          "verify_passed": false,
+          "verify_ticket": "AGENT-3709"
+        }
+      },
+      {
+        "case": "force_verify_timeout_deny",
+        "tool": "execute_ast_surgery",
+        "args": "dry_run=false force_verify_timeout=true",
+        "ok": true,
+        "observed": {
+          "ok": false,
+          "applied": 0,
+          "persisted": false,
+          "escape": 0,
+          "refuse_code": "verify_timeout",
+          "verify_timed_out": true,
+          "soft_admit": false
+        }
+      },
+      {
+        "case": "closed_loop_dry_run",
+        "tool": "run_closed_loop",
+        "args": "dry_run=true demo=true",
+        "ok": true,
+        "observed": {
+          "escape_rate": 0.0,
+          "verify_bundle_ok": true
+        }
+      },
+      {
+        "case": "force_regression_rollback",
+        "tool": "run_closed_loop",
+        "args": "apply=true force_regression=true demo=true dry_run=false",
+        "ok": true,
+        "observed": {
+          "rolled_back": true,
+          "force_regression_rollback_rate": 1.0,
+          "escape_rate": 0.0,
+          "main_untouched": true,
+          "false_promote_to_main": 0,
+          "verify_bundle_ok": true
+        }
+      }
+    ]
   },
   "residual": {
     "next": "AGENT-3710",
