@@ -2423,8 +2423,7 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
             .homeostasis
             .hub_cap_effective
             .unwrap_or(1)
-            .max(1)
-            .min(4);
+            .clamp(1, 4);
         let noop_focus = state.horizon.first().map(|h| h.path.clone());
         drop(registry);
 
@@ -6031,12 +6030,7 @@ mod tests {
         roam.focus = vec![SOAK_FORCE_UNSEEN_FOCUS.into()];
         roam.budget_tokens = Some(3600);
         let reply = pack_context(roam).expect("force-unseen roam");
-        assert_eq!(
-            reply["ok"],
-            true,
-            "roam refuse={}",
-            reply
-        );
+        assert_eq!(reply["ok"], true, "roam refuse={}", reply);
         assert_eq!(reply["mode"], "roam");
         assert_eq!(reply["guidance"]["soak_force_unseen"], true);
         let einf = reply.get("e_infinity").expect("e_infinity on roam");
@@ -6048,7 +6042,10 @@ mod tests {
             "cov must be monotone: {cum0} → {cum1}"
         );
         // Unique-hub honesty: seen_hubs equals unique_hub_ids length.
-        let unique = einf["unique_hub_ids"].as_array().map(|a| a.len()).unwrap_or(0);
+        let unique = einf["unique_hub_ids"]
+            .as_array()
+            .map(|a| a.len())
+            .unwrap_or(0);
         assert_eq!(einf["seen_hubs"].as_u64().unwrap_or(0) as usize, unique);
         let meets = einf["meets_floor"].as_bool().unwrap_or(false);
         let aborted = einf["soak_aborted_overload"].as_bool().unwrap_or(false);

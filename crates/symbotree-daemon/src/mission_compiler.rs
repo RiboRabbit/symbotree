@@ -1669,9 +1669,8 @@ mod tests {
                 .get("focus")
                 .and_then(|f| f.as_array())
                 .is_some_and(|a| {
-                    a.iter().any(|v| {
-                        v.as_str() == Some(crate::e_infinity_cov::SOAK_FORCE_UNSEEN_FOCUS)
-                    })
+                    a.iter()
+                        .any(|v| v.as_str() == Some(crate::e_infinity_cov::SOAK_FORCE_UNSEEN_FOCUS))
                 })
         }));
         // Known-symbol must not auto-select soak (Job A prefer locate_edit).

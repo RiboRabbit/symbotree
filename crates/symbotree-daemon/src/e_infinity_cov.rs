@@ -233,22 +233,24 @@ pub fn peek_soak_state(world_id: &str) -> Option<SoakState> {
 /// Attach AGENT-3708 schedule honesty before the next `record_soak_turn`.
 pub fn note_soak_schedule(world_id: &str, note: SoakScheduleNote) {
     let mut guard = soak_registry().lock().unwrap_or_else(|p| p.into_inner());
-    let state = guard.entry(world_id.to_string()).or_insert_with(|| SoakState {
-        world_id: world_id.to_string(),
-        corpus: BTreeSet::new(),
-        seen: BTreeSet::new(),
-        turns: 0,
-        horizon_t: DEFAULT_HORIZON_T,
-        trajectory: Vec::new(),
-        cov0: 0.0,
-        last_budget: 0,
-        last_retained: 0,
-        last_clamped: false,
-        last_instant: 0.0,
-        last_continent: 0.0,
-        last_homeostasis: 0.0,
-        schedule: SoakScheduleNote::default(),
-    });
+    let state = guard
+        .entry(world_id.to_string())
+        .or_insert_with(|| SoakState {
+            world_id: world_id.to_string(),
+            corpus: BTreeSet::new(),
+            seen: BTreeSet::new(),
+            turns: 0,
+            horizon_t: DEFAULT_HORIZON_T,
+            trajectory: Vec::new(),
+            cov0: 0.0,
+            last_budget: 0,
+            last_retained: 0,
+            last_clamped: false,
+            last_instant: 0.0,
+            last_continent: 0.0,
+            last_homeostasis: 0.0,
+            schedule: SoakScheduleNote::default(),
+        });
     state.schedule = note;
 }
 
@@ -849,7 +851,7 @@ mod tests {
 
     #[test]
     fn empty_unseen_set_selects_nothing() {
-        let corpus = vec!["a".into(), "b".into()];
+        let corpus = ["a".into(), "b".into()];
         let mut state = SoakState {
             world_id: "empty".into(),
             corpus: corpus.iter().cloned().collect(),
@@ -919,7 +921,8 @@ mod tests {
         );
         assert!(report.aborted_overload);
         assert!(
-            !report.meets_floor || report.trajectory.last().copied().unwrap_or(0.0) >= CUM_HUB_COV_FLOOR,
+            !report.meets_floor
+                || report.trajectory.last().copied().unwrap_or(0.0) >= CUM_HUB_COV_FLOOR,
             "abort must not claim floor falsely: traj={:?}",
             report.trajectory
         );
