@@ -28,12 +28,16 @@ def test_next_open_ticket_graph():
     assert state.get("selected") is None
     assert state.get("done") is True
     assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
-    # Global next_open selects Phase 47 fluency (AGENT-370x) after prior phases closed.
+    # Global catalog empty after Phase 47 fluency PoA close (AGENT-3714).
     state = run_orchestrator(root=root, dry_run=True)
     selected = state.get("selected")
-    assert selected is not None
-    assert str(selected.get("id", "")).startswith("AGENT-37")
-    assert state.get("done") is not True or selected is not None
+    assert selected is None
+    assert state.get("done") is True
+    assert (state.get("execution") or {}).get("catalog_closure", {}).get("ok") is True
+    # Phase 47 alone has no open work after AGENT-3714 gate_pass.
+    state = run_orchestrator(root=root, phase=47, dry_run=True)
+    assert state.get("selected") is None
+    assert state.get("done") is True
     # Phase 19 alone still has no open work.
     state = run_orchestrator(root=root, phase=19, dry_run=True)
     assert state.get("selected") is None

@@ -6432,22 +6432,34 @@ phases:
           seed=3713) LOAD=0; land-on-known hard-fail caught; J=1T+50S+200E;
           maturity 5e29a6ec… untouched; mcp_tools_new=0; plane unlock defaults
           ABSENT; sticky e4_fs_stitch=absent_single_host_poc;
-          live_multi_host_claimed=false (3712 residual). next_open(47)=AGENT-3714.
+          live_multi_host_claimed=false (3712 residual). next_open(47) advanced
+          to AGENT-3714 (now closed by 3714 gate_pass).
         depends_on: [AGENT-3702, AGENT-3703, AGENT-3704, AGENT-3705, AGENT-3706, AGENT-3707, AGENT-3708, AGENT-3709]
 
       - id: AGENT-3714
         title: End-state PoA + catalog Phase 47 close
         epic: AGENT-3700
         priority: 201
-        status: pending
+        status: implemented
         paths:
           [
+            docs/project-files/16-agent-fluency/AGENT-3714-endstate-poa-evidence.json,
+            docs/project-files/16-agent-fluency/AGENT-3714-endstate-poa-notes.md,
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
             docs/project-files/14-world/WORLD-3300-ultimate-epochs.md,
             docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/ultimate_fluency_poa.py,
+            python/symbotree_orchestrator/tests/test_agent_3714_ultimate_fluency_poa.py,
+            crates/symbotree-daemon/src/ultimate_fluency_poa.rs,
+            crates/symbotree-daemon/tests/agent_3714_ultimate_fluency_poa.rs,
           ]
         notes: >
-          Aggregate F1–F14 gate_pass on non-fixture evidence; next_open(47)=None
-          only if gate_pass. L5/multi-host claimed only if unlocked. Fixture-only
-          cannot set gate_pass (3405).
+          gate_pass=true on non-fixture F1–F14 cite-and-verify (WORLD-3405):
+          required Fi pass; F10 + multi-host + MCP-mission
+          quarantine_unlock_absent under plane/CI unlock-absent defaults;
+          live_multi_host_claimed=false; mcp_tools_new=0; maturity 5e29a6ec…
+          untouched; J=1T+50S+200E. Tip lag: plane c374454 behind workspace
+          9d186a3 (re-verify post MCP redeploy). next_open(47)=None.
+          Residual: plane L5/multi-host unlock presence + two-host peers
+          (3712) — never invent.
         depends_on: [AGENT-3703, AGENT-3704, AGENT-3705, AGENT-3706, AGENT-3707, AGENT-3708, AGENT-3709, AGENT-3713]
