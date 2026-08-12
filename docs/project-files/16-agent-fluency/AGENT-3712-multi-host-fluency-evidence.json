@@ -6,7 +6,7 @@
   "status": "implemented",
   "measured_at": "2026-08-12T20:42:34Z",
   "branch": "cursor/agent-3712-multi-host-soak-8557",
-  "git_sha_workspace": "3a45936d27bada3af3b92b0751be36f4f6c12300",
+  "git_sha_workspace": "dfca60624014bc8f4f966f907ce8119940c3e672",
   "predecessor": {
     "AGENT-3711": "live_proven_post_redeploy",
     "unlock_grant": "AGENT-3712-unlock-grant-evidence.json",
@@ -135,5 +135,13 @@
       "maturity_overwrite"
     ]
   },
-  "twelve_expert_council": "addressed in AGENT-3712-multi-host-fluency-notes.md \u00a73"
+  "twelve_expert_council": "addressed in AGENT-3712-multi-host-fluency-notes.md \u00a73",
+  "ci": {
+    "full_local": "green",
+    "fmt": true,
+    "clippy_D_warnings": true,
+    "cargo_test_workspace": true,
+    "ruff": true,
+    "pytest_not_integration": "605_passed"
+  }
 }
