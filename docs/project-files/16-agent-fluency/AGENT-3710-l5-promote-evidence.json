@@ -3,9 +3,10 @@
   "epic": "AGENT-3700",
   "phase": 47,
   "status": "live_proven_post_redeploy",
-  "measured_at": "2026-08-12T19:27:07Z",
-  "tip_sha": "1b16b7f5ae681d2baa8e2a24d966788b2ba9837b",
-  "claim": "Under unlock-gated admission: 1{L5_promote}=1{unlock_present}\u00b71{verify_bundle_ok}\u00b71{CI_green}\u00b71{lease+OVERSEER_ok}\u00b71{\u00acfixture_only}; false_promote_to_main=0 always; unlock_absent\u21d2L5_refused (promote_ready=false). No auto-merge to main; L5 emits human/PoA merge artifacts only. mcp_tools_new=0; maturity pin untouched. live_proven_post_redeploy after MCP redeploy.",
+  "measured_at": "2026-08-12T19:28:40Z",
+  "tip_sha": "ece3a1448d2f46d569b84f472bd27767e2e18969",
+  "merged_pr": 280,
+  "claim": "Under unlock-gated admission: 1{L5_promote}=1{unlock_present}\u00b71{verify_bundle_ok}\u00b71{CI_green}\u00b71{lease+OVERSEER_ok}\u00b71{\u00acfixture_only}; false_promote_to_main=0 always; unlock_absent\u21d2L5_refused (promote_ready=false). No auto-merge to main; L5 emits human/PoA merge artifacts only. mcp_tools_new=0; maturity pin untouched. live_proven_post_redeploy after MCP redeploy (PR #280 on main).",
   "assumptions": {
     "unlock_semantics": "env SYMBOTREE_HUMAN_UNLOCK_3710_L5 OR .symbotree/human_unlock_3710_l5.json with granted+unlock_id; product verbal grant authorizes implement; runtime still requires artifact/env for promote_ready=true",
     "l5_may_do": "set promote_ready=true; emit HUMAN_MERGE.json / PR status for human merge; never push or merge main",
@@ -136,9 +137,13 @@
   },
   "live_mcp_post_redeploy": {
     "status": "live_proven_post_redeploy",
-    "measured_at": "2026-08-12T19:27:07Z",
-    "tip_sha": "1b16b7f5ae681d2baa8e2a24d966788b2ba9837b",
-    "mcp_redeploy": "user_confirmed_deployed_latest_mcp",
+    "measured_at": "2026-08-12T19:28:40Z",
+    "tip_sha": "ece3a1448d2f46d569b84f472bd27767e2e18969",
+    "mcp_redeploy": "user_confirmed_deployed_latest_mcp_after_pr_280_merge",
+    "reconfirm": {
+      "at": "2026-08-12T19:28:40Z",
+      "note": "Second live matrix after user 'Deployed latest MCP' with PR #280 already on main (ece3a14); plane still FS-isolated for unlock artifact"
+    },
     "plane_fs_note": "Private-plane session FS does not sync agent-written .symbotree/human_unlock_3710_l5.json into the daemon plane checkout; media_adapter cannot create missing unlock file. Unlock-absent / force_regression / list_promote_status proven on live MCP; unlock-present dry_run+fixture-apply proven on tip-local symbotree CLI with env grant (same tip SHA as deployed code). Non-fixture promote_ready retained from offline unit test on tip.",
     "matrix": [
       {

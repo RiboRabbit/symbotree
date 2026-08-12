@@ -88,14 +88,13 @@ Concrete refuse: agent runs demo apply with unlock absent → `l5_refuse_code=l5
 
 ## Residual
 
-- `live_mcp_post_redeploy` pending MCP tip advance (do not claim live proven).
 - AGENT-3711 offline Q/σ — not in scope.
 - Do not start 3712–3714 here.
+- Ops optional: set daemon-host `SYMBOTREE_HUMAN_UNLOCK_3710_L5` (or plane-local unlock artifact) for live MCP unlock-present without tip-local CLI.
 
+## Live post-redeploy (2026-08-12T19:28:40Z)
 
-## Live post-redeploy (2026-08-12T19:27:07Z)
-
-MCP tip advanced (user: deployed latest). Status → `live_proven_post_redeploy`.
+PR #280 merged to `main` (`ece3a14`). User redeployed latest MCP; live matrix reconfirmed. Status → `live_proven_post_redeploy`.
 
 | Case | Surface | Observed |
 |------|---------|----------|
