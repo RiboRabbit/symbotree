@@ -3789,6 +3789,7 @@ pub fn run_closed_loop_tool(req: RunClosedLoopRequest) -> Result<Value, Platform
         persist_status: req.persist_status,
         world_id: world_id.clone(),
         agent_id: agent_id.clone(),
+        promote_mappings: None,
     };
     let mut cache = AstCache::open_in_memory()?;
     let mut report = run_closed_loop(&root, &mut cache, &options)?;
@@ -3821,6 +3822,15 @@ pub fn run_closed_loop_tool(req: RunClosedLoopRequest) -> Result<Value, Platform
         "lease_gate": report.lease_gate,
         "lease_violation_refuse": report.lease_violation_refuse,
         "cross_tenant_leakage": report.cross_tenant_leakage.unwrap_or(0),
+        // AGENT-3710 L5 honesty (flat; also nested under report).
+        "promote_ready": report.promote_ready,
+        "l5_unlock_id": report.l5_unlock_id,
+        "l5_unlock_present": report.l5_unlock_present,
+        "l5_refuse_code": report.l5_refuse_code,
+        "fixture_only": report.fixture_only,
+        "ci_green": report.ci_green,
+        "overseer_ok": report.overseer_ok,
+        "human_merge_artifact": report.human_merge_artifact,
         "world_to_repo": symbotree_bootstrap::WorldToRepoHonesty::from_closed_loop(&report),
         // LIVE-0009: flat CiDisc honesty (also nested under report.ci_discovery).
         "ci_discovery": ci_discovery,
