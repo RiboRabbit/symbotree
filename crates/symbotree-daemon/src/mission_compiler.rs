@@ -270,6 +270,20 @@ const PLAYBOOKS: &[Playbook] = &[
         ],
     },
     Playbook {
+        id: "non_ast_adapt",
+        job: None,
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Mut],
+        stop_when: "adapter patch→schema/heading verify; lockfile refuse=1.0; ∑c+c_m≤B",
+        refuse_if: &[
+            "freeform whole-file dump as NonAst Mut authority",
+            "lockfile mutate (Cargo.lock/package-lock/poetry.lock/yarn.lock/pnpm-lock/go.sum)",
+            "JSON-patch on AST source (.rs/.py/…); prefer K_core/ast_splice_v1",
+            "AST splice on media/lockfile paths",
+            "applied=true on Deny/dry_run/schema_miss/path_escape",
+        ],
+    },
+    Playbook {
         id: "verify_on_apply",
         job: None,
         maturity: PlaybookMaturity::StubNotYet,
@@ -290,6 +304,8 @@ fn playbook_j_hat(p: &Playbook) -> f64 {
         // AGENT-3706: novel splice is slower than template (SMT D) — finite Ĵ
         // so force_playbook works; never wins argmin vs locate_edit (Ĵ=220).
         None if p.id == "novel_splice" => 520.0,
+        // AGENT-3707: media adapter between greenfield and novel (no SMT D).
+        None if p.id == "non_ast_adapt" => 340.0,
         None => f64::INFINITY, // remaining stubs never win argmin unless forced
     }
 }
@@ -414,6 +430,19 @@ fn initiation_matches(
                 || g.contains("create module")
                 || g.contains("empty module")
                 || (g.contains("create") && g.contains("file"))
+        }
+        // AGENT-3707: NonAst media adapter — keyword match; does not steal Job A
+        // (requires media-specific wording, not bare path::name edit).
+        "non_ast_adapt" => {
+            g.contains("non-ast")
+                || g.contains("non_ast")
+                || g.contains("json patch")
+                || g.contains("yaml patch")
+                || g.contains("markdown splice")
+                || g.contains("heading hub")
+                || g.contains("media adapter")
+                || g.contains("rfc6902")
+                || g.contains("lockfile refuse")
         }
         // Remaining stubs never auto-match.
         _ => false,
@@ -697,6 +726,26 @@ fn emit_calls_for(
                     }),
                 },
             ]
+        }
+        "non_ast_adapt" => {
+            let path = path
+                .as_deref()
+                .unwrap_or("samples/intent/media_adapter_fixture.json");
+            vec![ToolCall {
+                tool: "execute_ast_surgery".into(),
+                arguments: json!({
+                    "path": path,
+                    "replacement_kind": "media_adapter_v1",
+                    "dry_run": true,
+                    "media_patch": {
+                        "schema": "media_adapter_v1",
+                        "media": "json",
+                        "ops": [{"op": "replace", "path": "/version", "value": 2}],
+                        "schema_required": ["name", "version"]
+                    },
+                    "note": "AGENT-3707 NonAst rail; refuse lockfiles; prefer AST Mut for .rs/.py; no freeform dump"
+                }),
+            }]
         }
         _ => Vec::new(),
     }
@@ -1497,6 +1546,39 @@ mod tests {
             .next_calls
             .iter()
             .any(|c| c.tool == "execute_ast_surgery"));
+        assert!(!reply.land_emitted);
+        assert_eq!(reply.mcp_tools_new, 0);
+    }
+
+    #[test]
+    fn non_ast_adapt_full_after_3707() {
+        let goal = MissionGoal {
+            goal: "json patch media adapter".into(),
+            path: None,
+            name: None,
+            world_id: None,
+            force_playbook: Some("non_ast_adapt".into()),
+        };
+        let reply = compile_mission(&goal);
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.playbook_id, Some("non_ast_adapt"));
+        assert_eq!(reply.playbook_maturity, "full");
+        assert!(
+            reply
+                .next_calls
+                .iter()
+                .any(|c| c.tool == "execute_ast_surgery"),
+            "{:?}",
+            reply.next_calls
+        );
+        assert!(
+            reply
+                .next_calls
+                .iter()
+                .any(|c| c.arguments.get("media_patch").is_some()),
+            "next_calls must carry media_patch: {:?}",
+            reply.next_calls
+        );
         assert!(!reply.land_emitted);
         assert_eq!(reply.mcp_tools_new, 0);
     }

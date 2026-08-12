@@ -36,6 +36,7 @@ pub mod fidelity;
 pub mod greenfield;
 pub mod intent;
 pub mod localize;
+pub mod media_adapter;
 pub mod rollback;
 pub mod surgery;
 pub mod topo_lock;
@@ -77,6 +78,13 @@ pub use intent::{
 pub use localize::{
     find_all_by_hash, find_by_hash, find_by_hash_under_any, find_named_subtree, localize_intent,
     localize_intents, LocalizationError,
+};
+pub use media_adapter::{
+    admit_media_under_budget, apply_media_adapter_source, classify_media_path,
+    default_verify_fixtures, is_ast_source_path, is_lockfile_path, knapsack_evict_b,
+    media_cost_tokens, refuse_path_escape, run_adapter_verify_suite, BudgetItem, JsonPatchOp,
+    MediaAdapterError, MediaAdapterReport, MediaKind, MediaPatch, VerifyFixture, VerifySuiteReport,
+    LOCKFILE_BASENAMES, MEDIA_ADAPTER_KIND, MEDIA_ADAPTER_SCHEMA, MEDIA_ADAPTER_TICKET,
 };
 pub use rollback::{
     excise_with_stage4_guard, is_stage4_deny, rollback_after_stage4_deny, stage4_deny_reason,

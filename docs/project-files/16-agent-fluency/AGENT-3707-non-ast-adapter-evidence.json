@@ -1,0 +1,92 @@
+{
+  "ticket": "AGENT-3707",
+  "epic": "AGENT-3700",
+  "title": "Non-AST adapter lattice (YAML/JSON/MD; lockfile refuse)",
+  "status": "ci_proven",
+  "claim": "Adapter Verify>=0.90; lockfile mutate refuse=1.0; sum c(v)+c_m<=B; applied=0 on Deny/dry_run/refuse; mcp_tools_new=0; maturity pin untouched; non_ast_adapt Full; no new MCP tool.",
+  "assumptions": {
+    "patch_dialect": "RFC6902-class JSON Patch on JSON/YAML Value trees; Markdown ATX heading-hub splice",
+    "lockfile_class": [
+      "Cargo.lock",
+      "package-lock.json",
+      "poetry.lock",
+      "yarn.lock",
+      "pnpm-lock.yaml",
+      "go.sum",
+      "Gemfile.lock",
+      "composer.lock"
+    ],
+    "c_m": "ceil(bytes/4) approx_cl100k proxy",
+    "verify_N": 20,
+    "verify_estimator": "S/N exact count; gate S/N>=0.90 and lockfile_refuse_rate=1.0",
+    "surface": "execute_ast_surgery media_adapter_v1 rail; playbook non_ast_adapt; mcp_tools_new=0"
+  },
+  "metrics": {
+    "adapter_verify": {
+      "target": 0.9,
+      "measured": 1.0,
+      "n": 20,
+      "success": 20
+    },
+    "lockfile_mutate_refuse": {
+      "target": 1.0,
+      "measured": 1.0,
+      "attempts": 6
+    },
+    "budget_invariant": {
+      "claim": "sum c(v)+c_m <= B",
+      "measured": "holds"
+    },
+    "applied_on_dry_run_deny_refuse": 0,
+    "path_escape_refuse": true,
+    "invalid_patch_structured": true,
+    "schema_miss_structured": true,
+    "mcp_tools_new": 0,
+    "maturity_content_hash_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "playbook_non_ast_adapt": "full",
+    "playbook_mutate_via_template": "stub_not_yet",
+    "flakiness": 0
+  },
+  "gates": {
+    "adapter_ci": true,
+    "verify_suite": true,
+    "lockfile_refuse": true,
+    "knapsack_evict_b": true,
+    "mission_playbook": true,
+    "non_regress_3703_3706": true,
+    "cargo_fmt": true,
+    "clippy_D_warnings": true,
+    "cargo_test_workspace": true,
+    "ruff": true,
+    "pytest_not_integration": true,
+    "pytest_passed": 592,
+    "live_proven_post_redeploy": false
+  },
+  "public_surface": {
+    "mcp_tools_new": 0,
+    "tool": "execute_ast_surgery",
+    "rail": "media_adapter_v1",
+    "playbook": "non_ast_adapt"
+  },
+  "residual": [
+    "AGENT-3708 Scheduled E-infinity coverage (soak-then-act) \u2014 not implemented here",
+    "AGENT-3709 Verify bundle fail-closed on durable apply \u2014 separate ticket",
+    "mutate_via_template remains stub_not_yet",
+    "live_proven_post_redeploy requires post-redeploy MCP: one non-AST dry_run Admit + one lockfile refuse"
+  ],
+  "falsify_checks": {
+    "lockfile_mutate_succeeds": false,
+    "verify_without_matrix": false,
+    "applied_true_on_dry_run": false,
+    "freeform_dump_as_authority": false,
+    "new_mcp_tool": false,
+    "edge_widen": false
+  },
+  "local_ci": {
+    "fmt": "pass",
+    "clippy": "pass -D warnings",
+    "cargo_test_workspace": "pass",
+    "ruff": "pass",
+    "pytest": "592 passed, 18 deselected (not integration)"
+  }
+}

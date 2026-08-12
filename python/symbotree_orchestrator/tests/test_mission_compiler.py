@@ -94,6 +94,19 @@ def test_novel_splice_full():
     assert r["land_emitted"] is False
 
 
+
+
+def test_non_ast_adapt_full():
+    r = compile_mission("rfc6902 json patch", force_playbook="non_ast_adapt")
+    assert r["ok"] is True
+    assert r["playbook_id"] == "non_ast_adapt"
+    assert r["playbook_maturity"] == "full"
+    assert any(c["tool"] == "execute_ast_surgery" for c in r["next_calls"])
+    assert any("media_patch" in (c.get("arguments") or {}) for c in r["next_calls"])
+    assert r["land_emitted"] is False
+    assert r["mcp_tools_new"] == 0
+
+
 def test_greenfield_inject_full():
     r = compile_mission(
         "create new module under sandbox", force_playbook="greenfield_inject"

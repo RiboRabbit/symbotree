@@ -106,7 +106,7 @@ Mission compiler / skill                ❌ AGENT-3702
 Kind catalog Cov_K=1                    ✅ AGENT-3704
 Greenfield FileRoot                     ✅ AGENT-3705
 Novel splice rail                       ✅ AGENT-3706
-Non-AST adapters                        ❌ AGENT-3707
+Non-AST adapters                        ✅ AGENT-3707
 Scheduled E∞ coverage                   ❌ AGENT-3708
 Verify-on-apply bundle                  ❌ AGENT-3709
 L5 gated promote                        ❌ AGENT-3710 (unlock)
