@@ -1,0 +1,90 @@
+{
+  "ticket": "AGENT-3708",
+  "epic": "AGENT-3700",
+  "phase": 47,
+  "status": "implemented_local",
+  "measured_at": "2026-08-12T15:45:00Z",
+  "claim": "Scheduled unseen-hub soak (soak-then-act) forces corpus hubs until cum_hub_cov≥φ=0.45 or L_bar>τ_L=1.0 honest abort. Focus token soak_force_unseen on pack_context roam (not a new MCP tool/mode). Offline suite: N=12, k=1, c0=2/12 ⇒ E[T]≤(φ−c0)/(εp)≈3.4 ≤8. Unique-hub honesty (BTreeSet); meets_floor⇔cum≥φ.",
+  "assumptions": {
+    "phi": 0.45,
+    "tau_L": 1.0,
+    "eps": "k/N with k≥1 unseen admitted per successful turn",
+    "p": 1.0,
+    "suite_corpus_N": 12,
+    "live_tip_corpus_note": "live MCP tip may report 13 hubs; suite gate uses N=12",
+    "turn_scheduler": "mission scheduled_e_infinity_soak → land + ≤7 roam(focus=[soak_force_unseen]); stop early on meets_floor or soak_aborted_overload",
+    "playbook_id": "scheduled_e_infinity_soak",
+    "mcp_tools_new": 0,
+    "LOAD": 0,
+    "maturity_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
+  },
+  "design_answers": {
+    "systems_architect": "Force unseen sits on existing land|roam|evolve e_infinity envelope + mission next_calls. Honesty-visible: soak_force_unseen, soak_aborted_overload, L_bar, tau_L, forced_hubs, unseen_remaining_before, turn_budget, unique_hub_ids, meets_floor, trajectory.",
+    "algorithmic_master": "select_unseen O(|C|) scan of corpus\\seen, |C|≤512; Evict_B unchanged O(n log n) after admit; space O(k) forced hubs. Baseline Cov update O(n log n) retained.",
+    "applied_mathematician": "E[T]≤(φ−c0)/(εp); φ=0.45, c0=2/12≈0.167, ε=1/12, p=1 ⇒ T≤3.4; gate T≤8 on fixed corpus. Offline ForcedSoakReport.trajectory is the estimator.",
+    "cognitive_ai_ml": "Directed exploration under working-set capacity B (attention as scarce resource). Overload abort = allostatic brake (L_bar>τ_L). No online SGD; LOAD=0 fail-closed.",
+    "out_of_the_box": "Unscheduled roam better for Job A known-symbol (locate_edit Ĵ=220) and when cum≥φ. Forced soak better when coverage is the goal and cum<φ. Playbook excludes known symbols; explore/world_navigate exclude soak keywords.",
+    "qa_trio": "Unit: double-count refuse, empty unseen, L abort, ≤8-turn gate. Integration: force-unseen roam lifts/monotone + meets_floor honesty. Mission: Full playbook emit. Flakiness target=0 (fixed fixtures/seed)."
+  },
+  "kpis": {
+    "phi": 0.45,
+    "turns_to_phi_offline": {
+      "corpus_N": 12,
+      "land_slots": 2,
+      "per_turn": 1,
+      "max_turns": 8,
+      "meets_floor": true,
+      "expected_t_bound": 3.4,
+      "gate": "turns <= 8"
+    },
+    "meets_floor_honesty": "true iff cum_hub_cov >= 0.45",
+    "overload_abort": "L_bar > 1.0 ⇒ soak_aborted_overload=true; no fake floor",
+    "no_double_count": true,
+    "evict_b": "sum c <= B each turn (unchanged)",
+    "mcp_tools_new": 0,
+    "maturity_pin_unchanged": true,
+    "flakiness": 0
+  },
+  "markers": {
+    "playbook_scheduled_e_infinity_soak": true,
+    "focus_token_soak_force_unseen": true,
+    "e_infinity_schedule_fields": true,
+    "no_new_mcp_tool": true,
+    "no_new_pack_mode": true,
+    "mutate_via_template_still_stub": true,
+    "verify_on_apply_still_stub_3709": true
+  },
+  "tests": [
+    "e_infinity_cov::tests::forced_unseen_reaches_phi_within_eight_on_12_hub_corpus",
+    "e_infinity_cov::tests::overload_abort_stops_without_fake_floor",
+    "e_infinity_cov::tests::double_count_same_hub_does_not_inflate_cov",
+    "e_infinity_cov::tests::empty_unseen_set_selects_nothing",
+    "mission_compiler::tests::scheduled_e_infinity_soak_full_after_3708",
+    "world::tests::agent_3708_force_unseen_roam_lifts_or_honest_abort"
+  ],
+  "live_mcp": {
+    "status": "pending_post_redeploy",
+    "note": "Do not claim live_proven until post-redeploy trajectory reaches φ in ≤8 turns or honest overload abort."
+  },
+  "residual": {
+    "AGENT-3709": "Verify bundle fail-closed on durable apply (next consumer)",
+    "AGENT-3710": "L5 promote path unlock-gated (not implemented here)",
+    "mutate_via_template": "remains stub unless Mut wiring proven non-regressive on Job A Γ"
+  },
+  "falsifiers": [
+    "claiming phi with meets_floor=false",
+    "cov inflated by double-count",
+    "soak ignores L_bar overload",
+    "new MCP tool without unlock",
+    "regress 3706/3707 live gates",
+    "edge widen / SYMBOTREE_ALLOW_TOOLS=all on public",
+    "marking soak Full without trajectory evidence"
+  ],
+  "roadmap": {
+    "phase_0": "forced-unseen one turn lifts cov with unique-hub honesty — DONE",
+    "phase_1": "≤8-turn offline gate + overload abort — DONE",
+    "phase_2": "mission playbook + roam wiring + CI — DONE",
+    "phase_3": "post-redeploy live MCP trajectory OR honest abort — PENDING",
+    "phase_final_falsify": "live meets_floor=true with traj≤8 on operable corpus, or soak_aborted_overload with meets_floor honest; FAIL if fake floor / double-count / new tool"
+  }
+}

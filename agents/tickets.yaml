@@ -6280,16 +6280,24 @@ phases:
         title: Scheduled E-infinity coverage (soak-then-act)
         epic: AGENT-3700
         priority: 195
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            docs/project-files/16-agent-fluency/AGENT-3708-scheduled-e-infinity-soak-evidence.json,
+            docs/project-files/16-agent-fluency/AGENT-3708-scheduled-e-infinity-soak-notes.md,
+            crates/symbotree-daemon/src/e_infinity_cov.rs,
             crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py,
             docs/project-files/15-cognitive/COGARCH-3514-e-infinity-cov-adr.md,
           ]
         notes: >
-          Force unseen hubs until cum_hub_cov>=0.45 or L_bar overload abort.
-          Fixes live stall (cov stayed 0.167). Target <=8 turns on 12-hub corpus.
+          DONE/implemented_local. Mission playbook scheduled_e_infinity_soak + roam focus
+          soak_force_unseen forces unseen hubs until cum_hub_cov>=0.45 or L_bar>tau_L abort.
+          Offline ≤8 turns on N=12; unique-hub / meets_floor honesty; mcp_tools_new=0;
+          maturity pin untouched. Live post-redeploy trajectory pending (not live_proven yet).
+          Residual: AGENT-3709 Verify bundle; AGENT-3710 L5 unlock-gated.
         depends_on: [AGENT-3702]
 
       - id: AGENT-3709

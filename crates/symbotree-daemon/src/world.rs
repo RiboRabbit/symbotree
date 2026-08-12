@@ -40,7 +40,11 @@ use crate::e6_sticky::{
     hub_reuse_fraction, local_host_id, parse_sticky_sources, pin_sticky_atlas, sticky_attach,
     StickyHub, StickyRefuse, BLAST_RADIUS_KIND, STICKY_REUSE_FLOOR,
 };
-use crate::e_infinity_cov::{record_soak_turn, SoakTurnInput};
+use crate::e_infinity_cov::{
+    note_soak_schedule, parse_soak_force_unseen_focus, peek_soak_state, record_soak_turn,
+    select_unseen_hubs, unseen_remaining, SoakScheduleNote, SoakTurnInput, SCHEDULED_TURN_BUDGET,
+    SOAK_FORCE_UNSEEN_FOCUS, TAU_L_SOAK,
+};
 use crate::homeostasis::{attach_homeostasis, HomeostasisState};
 use crate::online_plasticity::{begin_tint_scope, current_e4_fs_stitch, record_plasticity_turn};
 use crate::ontology::{
@@ -2392,6 +2396,75 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
         return Ok(roam_focus_absent_refuse());
     }
 
+    // AGENT-3708: soak_force_unseen focus token → directed exploration of unseen
+    // corpus hubs under B. Not a new mode; strip policy token like sticky:.
+    let (force_unseen, mut file_focus) = parse_soak_force_unseen_focus(&focus_paths);
+    let mut schedule_note = SoakScheduleNote {
+        force_unseen,
+        aborted_overload: false,
+        l_bar: 0.0,
+        tau_l: TAU_L_SOAK,
+        forced_hubs: Vec::new(),
+        unseen_remaining_before: 0,
+        turn_budget: SCHEDULED_TURN_BUDGET,
+    };
+    if force_unseen {
+        let mut registry = world_registry().lock().unwrap_or_else(|p| p.into_inner());
+        let state = registry.get_mut(&world_id).ok_or_else(|| {
+            PlatformError::msg(format!(
+                "pack_context roam requires a prior land for world_id `{world_id}`"
+            ))
+        })?;
+        let l_bar = state.homeostasis.l_bar;
+        schedule_note.l_bar = l_bar;
+        let aborted = l_bar > TAU_L_SOAK;
+        schedule_note.aborted_overload = aborted;
+        let k = state
+            .homeostasis
+            .hub_cap_effective
+            .unwrap_or(1)
+            .max(1)
+            .min(4);
+        let noop_focus = state.horizon.first().map(|h| h.path.clone());
+        drop(registry);
+
+        if let Some(soak) = peek_soak_state(&world_id) {
+            schedule_note.unseen_remaining_before = unseen_remaining(&soak);
+            if !aborted {
+                let forced = select_unseen_hubs(&soak, k);
+                for p in &forced {
+                    if !file_focus.iter().any(|x| x == p) {
+                        file_focus.push(p.clone());
+                    }
+                }
+                schedule_note.forced_hubs = forced;
+            }
+        }
+        // Overload abort or empty unseen: keep a no-op focus so envelope stamps
+        // honest abort / empty-unseen without inventing hubs.
+        if file_focus.is_empty() {
+            if let Some(p) = noop_focus {
+                file_focus.push(p);
+            }
+        }
+        note_soak_schedule(&world_id, schedule_note.clone());
+        focus_paths = file_focus;
+        if focus_paths.is_empty() {
+            return Ok(roam_focus_absent_refuse());
+        }
+    } else {
+        // Non-scheduled roam: clear any stale schedule arm on this world.
+        if peek_soak_state(&world_id).is_some() {
+            note_soak_schedule(
+                &world_id,
+                SoakScheduleNote {
+                    force_unseen: false,
+                    ..SoakScheduleNote::default()
+                },
+            );
+        }
+    }
+
     let mut tint_scope = begin_tint_scope(&world_id);
     let ctx = resolve_quest_context(req)?;
     let budget = effective_budget(req);
@@ -2511,9 +2584,15 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
             "continents_known": continents_len,
             "H(S)": merkle_horizon(hz),
             "guidance": {
-                "policy": "approx_ppr",
+                "policy": if force_unseen {
+                    "soak_force_unseen"
+                } else {
+                    "approx_ppr"
+                },
                 "teleport_alpha": ROAM_TELEPORT_ALPHA,
                 "sigma_bias_beta": SIGMA_BIAS_BETA,
+                "soak_force_unseen": force_unseen,
+                "focus_token": SOAK_FORCE_UNSEEN_FOCUS,
             },
             "raw_tokens": horizon_tokens,
             "stream_tokens": horizon_tokens,
@@ -5925,6 +6004,67 @@ mod tests {
         assert_eq!(einf["complexity"]["full_corpus_rescan"], "refused");
         // Coverage honesty exposes cum_hub_cov alongside continent / hub_stream.
         assert!(reply["coverage"]["cum_hub_cov"].as_f64().is_some());
+        clear_soak_registry_for_tests();
+    }
+
+    #[test]
+    fn agent_3708_force_unseen_roam_lifts_or_honest_abort() {
+        use crate::e_infinity_cov::{
+            clear_soak_registry_for_tests, soak_test_lock, SOAK_FORCE_UNSEEN_FOCUS,
+        };
+        use crate::platform::pack_context;
+        let _guard = soak_test_lock();
+        clear_soak_registry_for_tests();
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("e-inf-3708.db");
+        let world_id = format!("tenant:alpha:einf-3708-{}", std::process::id());
+        let land = pack_context(land_request(&world_id, &cache)).expect("land");
+        assert_eq!(land["ok"], true);
+        let cum0 = land["e_infinity"]["cum_hub_cov"].as_f64().unwrap_or(0.0);
+        let corpus = land["e_infinity"]["corpus_hubs"].as_u64().unwrap_or(0);
+        let seen0 = land["e_infinity"]["seen_hubs"].as_u64().unwrap_or(0);
+
+        let mut roam = land_request(&world_id, &cache);
+        roam.mode = "roam".into();
+        roam.paths.clear(); // land_request seeds workspace root — not a roam file focus
+        roam.path = None;
+        roam.focus = vec![SOAK_FORCE_UNSEEN_FOCUS.into()];
+        roam.budget_tokens = Some(3600);
+        let reply = pack_context(roam).expect("force-unseen roam");
+        assert_eq!(
+            reply["ok"],
+            true,
+            "roam refuse={}",
+            reply
+        );
+        assert_eq!(reply["mode"], "roam");
+        assert_eq!(reply["guidance"]["soak_force_unseen"], true);
+        let einf = reply.get("e_infinity").expect("e_infinity on roam");
+        assert_eq!(einf["soak_force_unseen"], true);
+        assert_eq!(einf["agent_ticket"], "AGENT-3708");
+        let cum1 = einf["cum_hub_cov"].as_f64().unwrap_or(0.0);
+        assert!(
+            cum1 + 1e-12 >= cum0,
+            "cov must be monotone: {cum0} → {cum1}"
+        );
+        // Unique-hub honesty: seen_hubs equals unique_hub_ids length.
+        let unique = einf["unique_hub_ids"].as_array().map(|a| a.len()).unwrap_or(0);
+        assert_eq!(einf["seen_hubs"].as_u64().unwrap_or(0) as usize, unique);
+        let meets = einf["meets_floor"].as_bool().unwrap_or(false);
+        let aborted = einf["soak_aborted_overload"].as_bool().unwrap_or(false);
+        if aborted {
+            assert!(!meets || cum1 + 1e-12 >= 0.45);
+        } else if seen0 < corpus {
+            // Progress or already at floor: forced_hubs nonempty when unseen remained
+            // before the turn, unless RoamOnly refused expansion.
+            let forced = einf["forced_hubs"].as_array().map(|a| a.len()).unwrap_or(0);
+            assert!(
+                forced > 0 || meets || cum1 > cum0 + 1e-12,
+                "expected force progress or floor; einf={einf}"
+            );
+        }
+        // meets_floor honesty
+        assert_eq!(meets, cum1 + 1e-12 >= 0.45);
         clear_soak_registry_for_tests();
     }
 

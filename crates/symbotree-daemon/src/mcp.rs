@@ -678,6 +678,7 @@ pub fn mcp_tools() -> Vec<McpTool> {
                 COGARCH-3513 adds E6 sticky atlas envelope on `land` (host-affinity pin + continent blast-radius \
                 rehydrate via focus `sticky:<world_id>`; single-host PoC when E4 absent; cross-tenant refuse). \
                 COGARCH-3514 adds E∞ Cov soak honesty on land/roam/evolve (cumulative working-set hub coverage under B). \
+AGENT-3708 schedules unseen-hub soak via focus token `soak_force_unseen` on roam (not a new mode): force next unseen corpus hubs until cum_hub_cov≥0.45 or L_bar>τ_L honest abort; unique-hub / meets_floor honesty. \
                 COGARCH-3515 adds guarded online plasticity honesty envelope on land/roam/evolve (Cal gate + LOAD=0 / PLASTICITY=0 fail-closed; session overlay; not a new mode). \
                 COGARCH-3516 extends the plasticity envelope with ontology σ tint fields (tint_applied / tint_contexts) when LOAD≠0 ∧ PLASTICITY ∧ Cal ∧ overlay; fail-closed under CI pins; not a new mode. \
                 COGARCH-3517 adds durable plastic artifact honesty fields on the same plasticity envelope (durable_loaded / durable_written / promote_ready; separate sigma-weights-plastic-v1.json; never silent maturity overwrite; not a new mode). \
