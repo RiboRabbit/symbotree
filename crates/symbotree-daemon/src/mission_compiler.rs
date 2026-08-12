@@ -1096,7 +1096,12 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
         };
     }
 
-    let j_estimate = effective.job.map(|j| optimal_cost(j).j());
+    let j_hat = playbook_j_hat(effective);
+    let j_estimate = if j_hat.is_finite() {
+        Some(j_hat)
+    } else {
+        None
+    };
 
     MissionReply {
         ok: true,
