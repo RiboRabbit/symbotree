@@ -4,8 +4,8 @@
   "phase": 47,
   "status": "implemented",
   "measured_at": "2026-08-12T18:42:44Z",
-  "tip_sha": "12bb943eb009e0dba34893439c776b79b7154c0f",
-  "claim": "Under unlock-gated admission: 1{L5_promote}=1{unlock_present}·1{verify_bundle_ok}·1{CI_green}·1{lease+OVERSEER_ok}·1{¬fixture_only}; false_promote_to_main=0 always; unlock_absent⇒L5_refused (promote_ready=false). No auto-merge to main; L5 emits human/PoA merge artifacts only. mcp_tools_new=0; maturity pin untouched. live_mcp_post_redeploy pending until MCP tip advances.",
+  "tip_sha": "3a0ceba7a8ced4704cdb955f19223241b51d04cd",
+  "claim": "Under unlock-gated admission: 1{L5_promote}=1{unlock_present}\u00b71{verify_bundle_ok}\u00b71{CI_green}\u00b71{lease+OVERSEER_ok}\u00b71{\u00acfixture_only}; false_promote_to_main=0 always; unlock_absent\u21d2L5_refused (promote_ready=false). No auto-merge to main; L5 emits human/PoA merge artifacts only. mcp_tools_new=0; maturity pin untouched. live_mcp_post_redeploy pending until MCP tip advances.",
   "assumptions": {
     "unlock_semantics": "env SYMBOTREE_HUMAN_UNLOCK_3710_L5 OR .symbotree/human_unlock_3710_l5.json with granted+unlock_id; product verbal grant authorizes implement; runtime still requires artifact/env for promote_ready=true",
     "l5_may_do": "set promote_ready=true; emit HUMAN_MERGE.json / PR status for human merge; never push or merge main",
@@ -22,7 +22,7 @@
     "authority": "product_owner",
     "granted": true,
     "granted_at": "2026-08-12T18:32:00Z",
-    "grant_text": "Product unlock (GRANTED this session): human_unlock_3710_l5 — product owner has authorized L5.",
+    "grant_text": "Product unlock (GRANTED this session): human_unlock_3710_l5 \u2014 product owner has authorized L5.",
     "grant_text_sha256": "881a48f7f5da8e5982907a7e9d8327196d7b2b3c832b15a6c290e8c8682bd34b",
     "env_pin": "SYMBOTREE_HUMAN_UNLOCK_3710_L5",
     "artifact_rel": ".symbotree/human_unlock_3710_l5.json",
@@ -118,11 +118,18 @@
     "promote_ready_path": "agent_3710_unlock_present_non_fixture_sets_promote_ready",
     "force_regression": "agent_3710_force_regression_never_promote_ready",
     "dry_run": "agent_3710_dry_run_never_promote_ready_even_with_unlock",
-    "playbook": "l5_promote_human_full_after_3710"
+    "playbook": "l5_promote_human_full_after_3710",
+    "full_local_ci": {
+      "fmt": "pass",
+      "clippy_D_warnings": "pass",
+      "cargo_test_workspace": "pass",
+      "ruff": "pass",
+      "pytest_not_integration": "594 passed, 18 deselected"
+    }
   },
   "live_mcp_post_redeploy": {
     "status": "pending_redeploy",
-    "tip_sha_at_implement": "12bb943eb009e0dba34893439c776b79b7154c0f",
+    "tip_sha_at_implement": "3a0ceba7a8ced4704cdb955f19223241b51d04cd",
     "matrix": [
       {
         "case": "unlock_absent",
