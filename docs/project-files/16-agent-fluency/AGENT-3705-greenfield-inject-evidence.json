@@ -2,9 +2,10 @@
   "ticket": "AGENT-3705",
   "epic": "AGENT-3700",
   "phase": 47,
-  "status": "implemented_ci_green",
+  "status": "live_proven_post_redeploy",
+  "live_proven_post_redeploy": true,
   "claim": "New≡Inject(H_file): synthetic FileRoot/CrateRoot anchors; WorldCommit.created_paths; evolve delta_kinds.added≥1 + never_reland; create→query→edit roundtrip=1.0; path escape refuse=1.0; overwrite without lease → WORLD-3605 shape (applied=0); greenfield_inject playbook Full; mcp_tools_new=0; mutate_via_template remains stub_not_yet",
-  "measured_at": "2026-08-12T12:00:00Z",
+  "measured_at": "2026-08-12T12:11:50Z",
   "branch": "cursor/agent-3705-greenfield-inject-c35b",
   "assumptions": [
     "H_file/H_crate = structural_hash(FileRoot|CrateRoot, []) — synthetic anchors, not freeform dumps",
@@ -53,7 +54,7 @@
     },
     "dry_run_default_safe": true,
     "agent_3703_harness": "non-regress (Γ≥6 / median≥2 / land-skip=1.0)",
-    "agent_3704_cov_k": "non-regress rust×parameterized_query admits",
+    "agent_3704_cov_k": "non-regress c×parameterized_query admits (session plane)",
     "mcp_tools_new": 0,
     "autonomy_edge_widen": false,
     "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
@@ -85,6 +86,104 @@
   ],
   "inventory": {
     "mcp_tools_new": 0,
-    "private_plane_tools_expected": 17
+    "private_plane_tools_expected": 17,
+    "private_plane_tools_observed_live": 17,
+    "mission_tool_registered": false
+  },
+  "live_mcp_note": "Private-plane tip advanced post-redeploy. Live execute_ast_surgery FileRoot Inject + pack_context edit/evolve proven below. H_file=6ab46035d684e3b0f1b978021e866988d6485276570bd390caab3487f3944952.",
+  "phase3_live_post_redeploy": {
+    "file_root_dry_run": {
+      "call": "execute_ast_surgery dry_run path=.symbotree/fixtures/agent-3705-live-roundtrip.rs target_name=FileRoot replacement_kind=empty_module",
+      "ok": true,
+      "ticket": "AGENT-3705",
+      "greenfield": true,
+      "applied": 0,
+      "persisted": false,
+      "anchor_name": "greenfield_anchor",
+      "target_hash": "6ab46035d684e3b0f1b978021e866988d6485276570bd390caab3487f3944952",
+      "modified_source_contains_anchor": true,
+      "mcp_tools_new": 0
+    },
+    "file_root_apply_create": {
+      "call": "execute_ast_surgery apply=true path=.symbotree/fixtures/agent-3705-live-roundtrip.rs target_name=FileRoot replacement_kind=empty_module",
+      "ok": true,
+      "applied": 1,
+      "persisted": true,
+      "injected": 1,
+      "reparsed_ok": true,
+      "write_pending": true
+    },
+    "create_query_edit_roundtrip": {
+      "query_ast_node": {
+        "name": "greenfield_anchor",
+        "match_count": 1,
+        "node_id": 6,
+        "hash": "9b5d11a5262b078054bf23a4cee53cc7031b038319090ec2cb40ef31dfac6b68",
+        "bytes_source": "session_staged"
+      },
+      "pack_context_edit": {
+        "ok": true,
+        "mode": "edit",
+        "node_id": 6,
+        "hash_match_count": 1,
+        "bytes": "pub fn greenfield_anchor() {}",
+        "contains_anchor": true
+      },
+      "roundtrip_rate": 1.0
+    },
+    "land_create_evolve_added": {
+      "world_id": "agent-3705-live-postdeploy",
+      "land": {
+        "ok": true,
+        "H(S)": "f136f8602f99bac4efe837a46ccdafafe7bcfb9b53939ab767832581d7566087",
+        "world_commit_written": true
+      },
+      "create": {
+        "path": ".symbotree/fixtures/agent-3705-live-evolve.rs",
+        "ok": true,
+        "applied": 1,
+        "persisted": true,
+        "world_commit_created_path": true
+      },
+      "evolve": {
+        "ok": true,
+        "delta_kinds": {"added": 1, "modified": 0, "removed": 0},
+        "greenfield_created_consumed": [".symbotree/fixtures/agent-3705-live-evolve.rs"],
+        "never_reland": true,
+        "guidance_never_reland": true,
+        "H(S)": "f4515a405c4dcc0a9d7b42809a457f34c50068387be1bea40b0f8c134e28b55f"
+      }
+    },
+    "path_escape": {
+      "path": "../outside_escape.rs",
+      "ok": false,
+      "refuse_code": "path_escape",
+      "ticket": "AGENT-3705",
+      "applied": 0,
+      "persisted": false,
+      "world_commit_written": false,
+      "has_recovery_hint": true
+    },
+    "overwrite_without_lease": {
+      "path": ".symbotree/fixtures/raw_sql.c",
+      "ok": false,
+      "mode": "lease_refuse",
+      "ticket": "WORLD-3605",
+      "greenfield_ticket": "AGENT-3705",
+      "applied": 0,
+      "persisted": false,
+      "write_pending": false,
+      "lease_violation_refuse": true,
+      "refuse_reason": "no_covering_write_lease"
+    },
+    "c_parameterized_query_non_regress": {
+      "path": ".symbotree/fixtures/raw_sql.c",
+      "ok": true,
+      "planned": 1,
+      "applied": 0,
+      "persisted": false,
+      "reparsed_ok": true,
+      "outside_identical": true
+    }
   }
 }

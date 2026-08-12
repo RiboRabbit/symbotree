@@ -1,9 +1,23 @@
 # AGENT-3705 — Greenfield FileRoot / CrateRoot Inject
 
-**Status:** Implemented (CI green)  
+**Status:** Live proven post-redeploy  
 **Depends on:** AGENT-3704 Cov_K=1 templates  
 **Public surface:** decoder `greenfield` + `execute_ast_surgery` FileRoot path; WorldCommit `created_paths`; mission `greenfield_inject` Full  
-**MCP:** `mission` still unregistered (`mcp_tools_new=0`)
+**MCP:** `mission` still unregistered (`mcp_tools_new=0`; private plane 17 tools observed)
+
+## Live post-redeploy (2026-08-12)
+
+Private-plane tip advanced. Proven on session plane:
+
+| Gate | Result |
+|------|--------|
+| FileRoot dry_run | `ok=true`, `applied=0`, `greenfield_anchor` in `modified_source`, \(H_{\mathrm{file}}=6ab46035…\) |
+| FileRoot apply create | `applied=1`, `persisted=true` |
+| query→edit | `greenfield_anchor` match_count=1; edit bytes `pub fn greenfield_anchor() {}` |
+| land→create→evolve | `world_commit_created_path=true`; `delta_kinds.added=1`; `never_reland`; consumed |
+| path escape `../outside_escape.rs` | `refuse_code=path_escape`, `applied=0` |
+| overwrite `raw_sql.c` w/o lease | `mode=lease_refuse`, `ticket=WORLD-3605`, `applied=0` |
+| c×parameterized_query | dry_run admits (3704 non-regress) |
 
 ## Assumptions
 
