@@ -6092,3 +6092,237 @@ phases:
           tip e5227ff (PR #231): fleet_kpi_gate roam-hit; evaluate_fleet_gate
           query; empty_lease_set lease_refuse.
         depends_on: [WORLD-3603, WORLD-3604, WORLD-3605, WORLD-3606]
+
+  - id: 47
+    name: Ultimate Agent Fluency Field (mission + actuation + verify)
+    goal: >
+      Realize near-optimal J paths for agents under task algebra T: mission
+      compiler (skill/orchestrator), kind catalog Cov_K=1, FileRoot greenfield,
+      novel splice Admit@k, non-AST adapters, scheduled E∞ coverage, verify-on-apply,
+      unlock-gated L5/fleet, task suite Cov_T, PoA close. Finite-B honesty retained.
+      No edge widen; mcp_tools_new=0 by default; no silent maturity overwrite.
+      Product ask 2026-08-12 (council fluency design + proof docket).
+    tickets:
+      - id: AGENT-3701
+        title: Ultimate Fluency ADR + gap matrix + J portfolio freeze
+        epic: AGENT-3700
+        priority: 188
+        status: implemented
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            docs/project-files/16-agent-fluency/AGENT-3700-agent-prompt-pack.md,
+            docs/project-files/16-agent-fluency/AGENT-3701-ultimate-fluency-adr.md,
+            docs/project-files/16-agent-fluency/AGENT-3701-ultimate-fluency-evidence.json,
+            docs/project-files/14-world/WORLD-3300-ultimate-epochs.md,
+            docs/project-files/README.md,
+          ]
+        notes: >
+          ADR Accepted + charter evidence. Freezes F1–F14, J weights (1/50/200),
+          portfolio E[Gamma]~2.65, D1–D10. Gate before feature code in 3702+.
+          mcp_tools_new=0. Maturity untouched. Next: AGENT-3702.
+        depends_on: []
+
+      - id: AGENT-3702
+        title: Mission compiler (skill + orchestrator; MCP optional unlock)
+        epic: AGENT-3700
+        priority: 189
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            crates/symbotree-daemon/src/agent_tool_paths.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/,
+          ]
+        notes: >
+          SelectPlaybook O(|P|) + MissionStep SM; emit next_calls/J_estimate/stop_when.
+          Known (path,name) never land-first. MCP mission only under
+          human_unlock_3702_mcp_mission. Target follow-rate>=0.90 Phase-0;
+          first-call optimal>=0.95. mcp_tools_new=0 default.
+        depends_on: [AGENT-3701]
+
+      - id: AGENT-3703
+        title: Playbook DAG expansion + J harness CI gate
+        epic: AGENT-3700
+        priority: 190
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            crates/symbotree-daemon/src/agent_tool_paths.rs,
+            docs/project-files/15-cognitive/COGARCH-3525-agent-tool-use-standard-evidence.json,
+          ]
+        notes: >
+          Expand P; CI harness_optimal_beats_naive. Known-symbol Gamma>=6;
+          suite-median Gamma>=2.0 Phase-1. Heavy-roam outlier must not flip median.
+        depends_on: [AGENT-3702]
+
+      - id: AGENT-3704
+        title: Kind catalog completeness Cov_K=1 (incl Rust templates)
+        epic: AGENT-3700
+        priority: 191
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            crates/symbotree-decoder/,
+            crates/symbotree-sast/src/remediate.rs,
+          ]
+        notes: >
+          Core kinds x {c,cpp,java,js,python,rust}; absorbs LIVE-0010 capability gap.
+          Admit@1=1-eps eps<=0.01; golden compile>=0.99; missing kind structured refuse.
+        depends_on: [AGENT-3701]
+
+      - id: AGENT-3705
+        title: Greenfield FileRoot / CrateRoot Inject
+        epic: AGENT-3700
+        priority: 192
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            crates/symbotree-decoder/,
+            crates/symbotree-daemon/src/world_commit.rs,
+          ]
+        notes: >
+          Synthetic H_file/H_crate; New=Inject; evolve added>=1; never_reland holds;
+          lease-aware overwrite refuse (3605).
+        depends_on: [AGENT-3704]
+
+      - id: AGENT-3706
+        title: Novel splice rail ast_splice_v1 (Admit@k suite)
+        epic: AGENT-3700
+        priority: 193
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            crates/symbotree-decoder/,
+            crates/symbotree-engine/,
+          ]
+        notes: >
+          IR->CST->roundtrip->SMT->splice; repair<=3. Admit@1>=0.70 Admit@3>=0.90;
+          Deny=>rollback 100%. No closed-form admit claim — N>=100 estimation protocol.
+        depends_on: [AGENT-3704]
+
+      - id: AGENT-3707
+        title: Non-AST adapter lattice (YAML/JSON/MD; lockfile refuse)
+        epic: AGENT-3700
+        priority: 194
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+          ]
+        notes: >
+          RFC6902-class JSON/YAML + MD section splice; lockfile mutate refuse=1.0;
+          media costs in knapsack; Verify>=0.90.
+        depends_on: [AGENT-3702]
+
+      - id: AGENT-3708
+        title: Scheduled E-infinity coverage (soak-then-act)
+        epic: AGENT-3700
+        priority: 195
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            crates/symbotree-daemon/src/world.rs,
+            docs/project-files/15-cognitive/COGARCH-3514-e-infinity-cov-adr.md,
+          ]
+        notes: >
+          Force unseen hubs until cum_hub_cov>=0.45 or L_bar overload abort.
+          Fixes live stall (cov stayed 0.167). Target <=8 turns on 12-hub corpus.
+        depends_on: [AGENT-3702]
+
+      - id: AGENT-3709
+        title: Verify bundle fail-closed on durable apply
+        epic: AGENT-3700
+        priority: 196
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            crates/symbotree-bootstrap/src/closed_loop.rs,
+            crates/symbotree-decoder/,
+          ]
+        notes: >
+          compile/test/SAST admission before applied=true; escape rate=0;
+          force_regression rollback=1.0; dry_run never writes.
+        depends_on: [AGENT-3704, AGENT-3705, AGENT-3706]
+
+      - id: AGENT-3710
+        title: L5 promote path (human/PoA unlock-gated)
+        epic: AGENT-3700
+        priority: 197
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            docs/project-files/14-world/WORLD-3608-fleet-kpi-gate-notes.md,
+          ]
+        notes: >
+          promote_ready pipeline; false_promote_to_main=0; unlock-absent refuse.
+          Do not fake. Fixture-only cannot set promote_ready (3405).
+        depends_on: [AGENT-3709]
+
+      - id: AGENT-3711
+        title: Offline mission Q / sigma tie-break (no hot-path SGD)
+        epic: AGENT-3700
+        priority: 198
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            docs/project-files/15-cognitive/COGARCH-3522-offline-maturity-retrain-adr.md,
+          ]
+        notes: >
+          Batch Q from traces; sigma tie-break near-J; +5pp success at same J;
+          Cal gate; CI LOAD=0/PLASTICITY=0 fail-closed; maturity pin discipline.
+        depends_on: [AGENT-3703]
+
+      - id: AGENT-3712
+        title: Multi-host fluency soak (absorbs fleet residual)
+        epic: AGENT-3700
+        priority: 199
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            docs/project-files/14-world/WORLD-3607-multi-host-soak-notes.md,
+          ]
+        notes: >
+          Mission+WorldCommit bit-identity across hosts under WORLD-3607 unlock.
+          Unlock-absent honesty retained; cross-tenant leakage=0. Do not fake.
+        depends_on: [AGENT-3702, WORLD-3607]
+
+      - id: AGENT-3713
+        title: Task algebra suite F + Cov_T metric
+        epic: AGENT-3700
+        priority: 200
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+          ]
+        notes: >
+          |F|>=100 spanning Nav/Loc/Read/Mut/New/NonAst/Ver/Prom; Cov_T>=0.95;
+          unlock-gated rows quarantined; flakiness<=1% LOAD=0.
+        depends_on: [AGENT-3702, AGENT-3703, AGENT-3704, AGENT-3705, AGENT-3706, AGENT-3707, AGENT-3708, AGENT-3709]
+
+      - id: AGENT-3714
+        title: End-state PoA + catalog Phase 47 close
+        epic: AGENT-3700
+        priority: 201
+        status: pending
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
+            docs/project-files/14-world/WORLD-3300-ultimate-epochs.md,
+            docs/project-files/15-cognitive/COGARCH-3500-living-brain-architecture.md,
+          ]
+        notes: >
+          Aggregate F1–F14 gate_pass on non-fixture evidence; next_open(47)=None
+          only if gate_pass. L5/multi-host claimed only if unlocked. Fixture-only
+          cannot set gate_pass (3405).
+        depends_on: [AGENT-3703, AGENT-3704, AGENT-3705, AGENT-3706, AGENT-3707, AGENT-3708, AGENT-3709, AGENT-3713]
