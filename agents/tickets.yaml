@@ -6412,7 +6412,7 @@ phases:
         title: Task algebra suite F + Cov_T metric
         epic: AGENT-3700
         priority: 200
-        status: implemented
+        status: live_proven_post_redeploy
         paths:
           [
             docs/project-files/16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md,
@@ -6425,12 +6425,14 @@ phases:
             python/symbotree_orchestrator/tests/test_agent_3713_task_algebra_suite.py,
           ]
         notes: >
-          |F|=146 spanning Nav/Loc/Read/Mut/New/NonAst/Ver/Prom (primary counts
-          39/31/20/9/10/10/10/17); Cov_T=1.0 on |F_run|=133 under unlock-absent
-          (13 quarantine_unlock_absent for 3710 L5 / 3523 multi-host / 3702 MCP);
-          flakiness f_hat=0 (N=100, seed=3713) under LOAD=0; land-on-known hard-fail
-          caught; J=1T+50S+200E; maturity 5e29a6ec… untouched; mcp_tools_new=0.
-          next_open(47) remains AGENT-3714 (do not clear here).
+          live_proven_post_redeploy after MCP tip c374454 (PR #287 merge): plane
+          tip_lag=none vs origin/main; task_algebra_suite.rs comprehend-hit;
+          |F|=146; Cov_T=1.0 on |F_run|=133 under unlock-absent (13 quarantine
+          for 3710 L5 / 3523 multi-host / 3702 MCP); flakiness f_hat=0 (N=100,
+          seed=3713) LOAD=0; land-on-known hard-fail caught; J=1T+50S+200E;
+          maturity 5e29a6ec… untouched; mcp_tools_new=0; plane unlock defaults
+          ABSENT; sticky e4_fs_stitch=absent_single_host_poc;
+          live_multi_host_claimed=false (3712 residual). next_open(47)=AGENT-3714.
         depends_on: [AGENT-3702, AGENT-3703, AGENT-3704, AGENT-3705, AGENT-3706, AGENT-3707, AGENT-3708, AGENT-3709]
 
       - id: AGENT-3714

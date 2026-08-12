@@ -271,6 +271,7 @@ Preferred ship shapes: ADR freeze → mission realizes known \(J\) → actuation
 | **Metric** | suite JSON; per-atom pass rates; \(J\) distribution |
 | **Gate** | suite green under LOAD=0 |
 | **QA** | flakiness rate \(\le 1\%\); quarantine unlock-gated rows |
+| **Status** | **live_proven_post_redeploy** (PR #287 tip `c374454`; plane unlock defaults absent; multi-host claim stays 3712 residual) |
 
 ### AGENT-3714 — End-state PoA + catalog Phase 47 close
 

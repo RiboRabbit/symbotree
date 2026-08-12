@@ -1,8 +1,19 @@
 # AGENT-3713 — Task algebra suite \(\mathcal{F}\) + \(\mathrm{Cov}_{\mathcal{T}}\)
 
-**Status:** Implemented  
+**Status:** `live_proven_post_redeploy` (PR #287 on plane tip `c374454`; unlocks absent on plane defaults)  
 **Epic:** AGENT-3700 / ADR F13  
 **Depends on:** AGENT-3702…3709 (3710/3712 optional unlock-gated rows only)
+
+---
+
+## Post-redeploy (2026-08-12)
+
+Private-plane tip `c374454` (merge PR #287) — `tip_lag.kind=none` vs `origin/main` (LIVE-0014).  
+`task_algebra_suite.rs` comprehend-hit on plane (`published_f` / `run_suite` / `Cov` symbols present).  
+Tip-local remeasure under `LOAD=0` unlock-absent: \(\lvert\mathcal{F}\rvert=146\), \(\mathrm{Cov}_{\mathcal{T}}=1.0\), quarantine=13, \(\hat f=0\).  
+`list_promote_status`: `l5_unlock_present=false` (`l5_status_absent`).  
+Sticky `e4_fs_stitch=absent_single_host_poc`; **`live_multi_host_claimed=false`** — suite only references quarantined multi-host rows (3712 residual).  
+`mcp_tools_new=0`; maturity pin untouched; plasticity disabled on plane land envelope.
 
 ---
 

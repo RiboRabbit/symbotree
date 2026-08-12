@@ -219,7 +219,7 @@ def test_catalog_loads_phases():
     assert catalog.get("AGENT-3710").status == "implemented"
     assert catalog.get("AGENT-3711").status == "implemented"
     assert catalog.get("AGENT-3712").status == "live_proven_post_redeploy"
-    assert catalog.get("AGENT-3713").status == "implemented"
+    assert catalog.get("AGENT-3713").status == "live_proven_post_redeploy"
     assert catalog.get("AGENT-3714").status == "pending"
     assert catalog.next_open(47) is not None
     assert catalog.next_open(47).id == "AGENT-3714"

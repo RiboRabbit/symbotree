@@ -1,9 +1,9 @@
 {
   "ticket": "AGENT-3713",
   "epic": "AGENT-3700",
-  "status": "implemented",
+  "status": "live_proven_post_redeploy",
   "measured_at": "2026-08-12",
-  "claim": "Published F with |F|>=100 spanning Nav/Loc/Read/Mut/New/NonAst/Ver/Prom; Cov_T>=0.95 on runnable rows; unlock quarantine; flakiness<=1% under LOAD=0; mcp_tools_new=0",
+  "claim": "Published F with |F|>=100 spanning Nav/Loc/Read/Mut/New/NonAst/Ver/Prom; Cov_T>=0.95 on runnable rows; unlock quarantine; flakiness<=1% under LOAD=0; mcp_tools_new=0. live_proven_post_redeploy after MCP redeploy (PR #287 on main tip c374454): task_algebra_suite.rs roam/comprehend-hit on private-plane; tip_lag=none vs origin/main; unlock-gated rows remain quarantine_unlock_absent on plane defaults (13); Cov_T=1.0 reconfirmed tip-local LOAD=0; live_multi_host_claimed not asserted.",
   "j_model": {
     "alpha": 1,
     "beta": 50,
@@ -12,12 +12,13 @@
   "assumptions": [
     "Extends 3702 SelectPlaybook + 3703 harness; no parallel mission universe",
     "Cov_T is playbook-reach/harness-pass over F_run (excludes quarantine_unlock_absent)",
-    "Unlock rows use ENV only under ENV_LOCK \u2014 no unlock artifact files in tree",
+    "Unlock rows use ENV only under ENV_LOCK — no unlock artifact files in tree",
     "Heavy-roam T=853 outlier included but cannot flip Cov (fraction metric)",
     "Land-on-known DeltaJ>=+1154 hard-fail row must stay covered as refuse",
-    "Maturity pin 5e29a6ec\u2026 untouched; plasticity unset/0; SIGMA_WEIGHTS_LOAD=0",
+    "Maturity pin 5e29a6ec… untouched; plasticity unset/0; SIGMA_WEIGHTS_LOAD=0",
     "mcp_tools_new=0; no new MCP tool or mission MCP registration",
-    "3714 stays pending; next_open(47) not cleared"
+    "3714 stays pending; next_open(47) not cleared",
+    "Plane FS isolation: agent workspace unlock ENV/artifacts not assumed visible to private-plane"
   ],
   "acceptance": {
     "f_size": 146,
@@ -79,7 +80,56 @@
     "land_on_known_delta_j_floor": 1154.0,
     "heavy_roam_t": 853.0,
     "heavy_roam_runnable_rows": 5,
-    "note": "Cov is a fraction over F_run \u2014 heavy-roam cannot median-game Cov; land-on-known is an independent hard-fail catch"
+    "note": "Cov is a fraction over F_run — heavy-roam cannot median-game Cov; land-on-known is an independent hard-fail catch"
+  },
+  "live_mcp_post_redeploy": {
+    "status": "live_proven_post_redeploy",
+    "measured_at": "2026-08-12T22:10:00Z",
+    "world_id": "agent-3713-post-redeploy",
+    "session_id": "agent-3713-post-redeploy",
+    "plane_tip_git_sha": "c37445453baa201c899ced18434f9bba6dbfc296",
+    "origin_main_tip_git_sha": "c37445453baa201c899ced18434f9bba6dbfc296",
+    "tip_lag_present": false,
+    "tip_lag_kind": "none",
+    "compare_ref": "origin/main",
+    "ticket_tip_compare": "LIVE-0014",
+    "bytes_source": "plane_checkout",
+    "suite_on_plane": {
+      "path": "crates/symbotree-daemon/src/task_algebra_suite.rs",
+      "comprehend_ok": true,
+      "context_loss": false,
+      "symbols_observed": ["AtomClass", "published_f", "run_suite", "estimate_flakiness", "covered", "effective_row_status"]
+    },
+    "suite_tip_local_remeasure": {
+      "f_size": 146,
+      "cov_t": 1.0,
+      "runnable": 133,
+      "quarantined_unlock_absent": 13,
+      "flakiness_f_hat": 0.0,
+      "gate_pass": true,
+      "load": 0
+    },
+    "unlock_plane_defaults": {
+      "human_unlock_3710_l5": "absent",
+      "human_unlock_3523_multi_host_soak": "absent",
+      "human_unlock_3702_mcp_mission": "absent",
+      "list_promote_status_l5_unlock_present": false,
+      "l5_refuse_code": "l5_status_absent",
+      "quarantine_posture": "13 rows quarantine_unlock_absent; never CI-red",
+      "note": "Product grants may exist tip-locally; plane defaults remain unlock-absent (ENV/artifact not assumed on plane FS)"
+    },
+    "sticky": {
+      "e4_fs_stitch": "absent_single_host_poc",
+      "live_multi_host_claimed": false,
+      "note": "Multi-host live claim remains AGENT-3712 residual; suite only references quarantined multi-host rows"
+    },
+    "plasticity": {
+      "plasticity_enabled": false,
+      "maturity_fs_mutated": false,
+      "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "mcp_tools_new": 0
+    },
+    "mcp_tools_new": 0
   },
   "out_of_scope": [
     "AGENT-3714 PoA / Phase-47 close",
