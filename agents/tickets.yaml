@@ -6273,7 +6273,7 @@ phases:
           DONE/implemented. media_adapter_v1 rail on execute_ast_surgery (no new MCP tool).
           JSON/YAML RFC6902 + MD heading splice; lockfile refuse=1.0; c_m in Evict_B knapsack;
           Verify=1.0 on N=20; non_ast_adapt Full; mutate_via_template stub; maturity pin untouched.
-          Residual: AGENT-3708 E∞ soak; AGENT-3709 Verify bundle; live_proven post-redeploy.
+          live_proven_post_redeploy (JSON dry_run Admit + Cargo.lock refuse). Residual: AGENT-3708 E∞ soak; AGENT-3709 Verify bundle.
         depends_on: [AGENT-3702]
 
       - id: AGENT-3708
