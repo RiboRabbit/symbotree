@@ -37,10 +37,7 @@ fn agent_3714_fixture_only_refuse_and_unlock_absent_quarantine() {
 
     let happy = evaluate_from_rows(&unlock_absent_happy_rows(), 0, true, true);
     assert!(happy.gate_pass);
-    assert!(happy
-        .quarantine_notes
-        .iter()
-        .any(|n| n.starts_with("F10:")));
+    assert!(happy.quarantine_notes.iter().any(|n| n.starts_with("F10:")));
 }
 
 #[test]

@@ -362,10 +362,7 @@ pub fn evaluate_workspace(root: &Path) -> FluencyGateResult {
         unlock_gated: false,
     });
 
-    let lock_refuse = fnum(
-        &ev3707,
-        &["metrics", "lockfile_mutate_refuse", "measured"],
-    );
+    let lock_refuse = fnum(&ev3707, &["metrics", "lockfile_mutate_refuse", "measured"]);
     let adapter_v = fnum(&ev3707, &["metrics", "adapter_verify", "measured"]);
     rows.push(FiRow {
         id: "F7".into(),
@@ -378,10 +375,7 @@ pub fn evaluate_workspace(root: &Path) -> FluencyGateResult {
         unlock_gated: false,
     });
 
-    let meets = fbool(
-        &ev3708,
-        &["kpis", "turns_to_phi_offline", "meets_floor"],
-    );
+    let meets = fbool(&ev3708, &["kpis", "turns_to_phi_offline", "meets_floor"]);
     rows.push(FiRow {
         id: "F8".into(),
         status: if meets {
@@ -407,10 +401,7 @@ pub fn evaluate_workspace(root: &Path) -> FluencyGateResult {
     });
 
     // F10: unlock absent by default in CI ⇒ quarantine when false_main=0.
-    let false_main = fnum(
-        &ev3710,
-        &["kpis", "false_promote_to_main", "measured"],
-    );
+    let false_main = fnum(&ev3710, &["kpis", "false_promote_to_main", "measured"]);
     let l5_env = std::env::var("SYMBOTREE_HUMAN_UNLOCK_3710_L5")
         .map(|v| v.trim().eq_ignore_ascii_case("granted"))
         .unwrap_or(false);
@@ -428,8 +419,8 @@ pub fn evaluate_workspace(root: &Path) -> FluencyGateResult {
         unlock_gated: true,
     });
 
-    let pin_ok = fbool(&ev3711, &["kpis", "maturity_pin_unchanged"])
-        || ev3711.get("kpis").is_some();
+    let pin_ok =
+        fbool(&ev3711, &["kpis", "maturity_pin_unchanged"]) || ev3711.get("kpis").is_some();
     let maturity_path = root.join(".symbotree/sigma-weights-maturity-v1.json");
     let fs_ok = if maturity_path.is_file() {
         use sha2::{Digest, Sha256};
@@ -477,11 +468,7 @@ pub fn evaluate_workspace(root: &Path) -> FluencyGateResult {
 
     let never = fbool(
         &ev3705,
-        &[
-            "acceptance",
-            "evolve_delta_kinds_added",
-            "never_reland",
-        ],
+        &["acceptance", "evolve_delta_kinds_added", "never_reland"],
     );
     rows.push(FiRow {
         id: "F14".into(),
@@ -537,10 +524,7 @@ mod tests {
     fn unlock_absent_quarantine_still_gate_pass() {
         let r = evaluate_from_rows(&unlock_absent_happy_rows(), 0, true, true);
         assert!(r.gate_pass);
-        assert!(r
-            .quarantine_notes
-            .iter()
-            .any(|n| n.contains("F10")));
+        assert!(r.quarantine_notes.iter().any(|n| n.contains("F10")));
     }
 
     #[test]
