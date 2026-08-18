@@ -6606,10 +6606,28 @@ phases:
           codec=v1. Report schema_prefix_docs, delta_frac, card_p95.
         depends_on: [SYMBODOC-3808, SYMBODOC-3806]
 
+      - id: SYMBODOC-3811
+        title: v2 iso-vocab adaptive prefix + MUST-anchor + PPR roam + evolve delta
+        epic: SYMBODOC-3800
+        priority: 211
+        status: open
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3800-v2-iso-vocab-anchor-ppr.md,
+          ]
+        notes: >
+          Compose in-tree STREAM/WORLD into docs: adaptive prefix (never blind
+          iso-vocab; 12-turn S=1941 costs 4076 vs 588 tiny); MUST as STREAM-303
+          anchor (99% truncation test); Approx-PPR C_q (d=0.85); evolve H(S)
+          empty-Δ; EX05 neighborhood; threshold floor on |C_q|<=32. Live
+          pack_context this session: rank.rs reduction 0.976, schema_ref on
+          call 2. mcp_tools_new=0; do not mutate STREAM prefix.
+        depends_on: [SYMBODOC-3804, SYMBODOC-3808]
+
       - id: SYMBODOC-3810
         title: Edge-case suite + PoA close
         epic: SYMBODOC-3800
-        priority: 211
+        priority: 212
         status: open
         paths:
           [
@@ -6617,6 +6635,6 @@ phases:
             docs/project-files/17-symbodoc/SYMBODOC-3800-documentation-claim-packing-epic.md,
           ]
         notes: >
-          EC1–EC12 + PoA. gate_pass closes phase 48 (next_open=None). Falsifiers:
-          silent MUST drop; rho without Dual-Baseline; edge widen.
-        depends_on: [SYMBODOC-3807, SYMBODOC-3809]
+          EC1–EC12 + PoA + v2: adaptive prefix branch, MUST-anchor@99,
+          floor on 16-card stream, evolve empty-Δ. gate_pass closes phase 48.
+        depends_on: [SYMBODOC-3807, SYMBODOC-3809, SYMBODOC-3811]

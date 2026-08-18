@@ -103,15 +103,17 @@ Fallback: a **single** extra enum `docs` if models ignore focus tokens (still no
 | **SYMBODOC-3807** | Conflict Priority + optional Cheeger/Ising | 208 | Open | EC5/EC11; opt-in spectral/consistency |
 | **SYMBODOC-3808** | MCP docs modes + agent rules + private allowlist | 209 | Open | Delivery path; **not** public edge |
 | **SYMBODOC-3809** | Session accounting harness + committed report | 210 | Open | Dual of CTXPACK-1802 for docs |
-| **SYMBODOC-3810** | Edge-case suite + PoA close | 211 | Open | EC1–EC12 harness; epic gate |
+| **SYMBODOC-3810** | Edge-case suite + PoA close | 212 | Open | EC1–EC12 harness + v2 tests; epic gate |
+| **SYMBODOC-3811** | v2 iso-vocab / anchor / PPR / evolve | 211 | Open | Reuse STREAM/WORLD; adaptive prefix; MUST-as-anchor |
 
 **Dependency DAG**
 
 ```text
 3801
-  ├─► 3802 ─► 3803 ─► 3804 ─► 3808 ─► 3809 ─► 3810
-  │              │       │
-  │              │       └─► 3805 ─► 3809
+  ├─► 3802 ─► 3803 ─► 3804 ─► 3808 ─► 3809 ─┐
+  │              │       │                   ├─► 3810
+  │              │       ├─► 3805 ─► 3809 ─┤
+  │              │       └─► 3811 (v2; after 3804+3808) ─┘
   │              └─► 3806 ─► 3809
   └─► 3807 (after 3804+3805; optional path default-off)
 ```
