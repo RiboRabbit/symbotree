@@ -6,8 +6,8 @@
 //!
 //! [Algorithmic Master]: dispatch is \(O(1)\) focus parse + extract \(O(n)\)
 //! + pack \(O(|C_q|\log|C_q|)\) with \(|C_q|\le 80\). Cite is one ClaimCache
-//! lookup. Approx-PPR is **not** wired this turn — roam uses 3804
-//! `query_neighborhood` (token overlap + P9 rank).
+//!   lookup. Approx-PPR is **not** wired this turn — roam uses 3804
+//!   `query_neighborhood` (token overlap + P9 rank).
 //!
 //! [QA]: land / quest / travel on a docs task refuse
 //! `docs_forbidden_primitive` (LIVE-0004: land floor 3600 ≫ \(B=240\)).
@@ -746,7 +746,7 @@ mod tests {
         let markers = packed["markers"].as_array().expect("markers");
         assert!(!markers.is_empty());
         // Re-extract to get a real H_claim + id.
-        let corpus = extract_corpus(&[path.clone()]).expect("extract");
+        let corpus = extract_corpus(std::slice::from_ref(&path)).expect("extract");
         let claim = corpus
             .claims
             .iter()
@@ -772,7 +772,7 @@ mod tests {
         let path = dir.path().join("dup.md");
         std::fs::write(&path, "# Orders\n\n## Dup\n\nfirst\n\n## Dup\n\nsecond\n").unwrap();
         let path_s = path.to_string_lossy().into_owned();
-        let corpus = extract_corpus(&[path_s.clone()]).expect("extract");
+        let corpus = extract_corpus(std::slice::from_ref(&path_s)).expect("extract");
         let hashes: Vec<_> = corpus.claims.iter().map(|c| c.h_claim.as_str()).collect();
         // Two identical h2:Dup headings share H_claim.
         let dup = corpus
