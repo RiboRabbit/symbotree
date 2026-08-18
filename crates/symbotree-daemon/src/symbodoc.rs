@@ -18,7 +18,7 @@ use std::sync::{Mutex, OnceLock};
 
 use serde_json::{json, Map, Value};
 use symbotree_decoder::symbodoc::{
-    docs_pack_gated, extract_markdown_claims, extract_openapi_claims, Claim, ClaimCache, CiteError,
+    docs_pack_gated, extract_markdown_claims, extract_openapi_claims, CiteError, Claim, ClaimCache,
     DocsPackOpts, EntailLabel, ExtractReport, PackCascade, B_DOCS, CARD_T_DEFAULT,
     DOCS_PREFIX_S_V1, QUERY_NEIGHBORHOOD_CAP,
 };
@@ -456,13 +456,9 @@ fn pack_docs_cite(req: &PackContextRequest) -> Result<Value, PlatformError> {
             let bytes = claim
                 .cite_bytes(source.as_bytes())
                 .map_err(|err| PlatformError::msg(err.to_string()))?;
-            let bytes = crate::platform::secret_guard(
-                std::str::from_utf8(bytes).unwrap_or_default(),
-            );
-            let matches = cache
-                .list_by_h_claim(hash)
-                .map(|v| v.len())
-                .unwrap_or(1);
+            let bytes =
+                crate::platform::secret_guard(std::str::from_utf8(bytes).unwrap_or_default());
+            let matches = cache.list_by_h_claim(hash).map(|v| v.len()).unwrap_or(1);
             let tokenizer = ApproxCl100kTokenizer;
             let mut payload = json!({
                 "ok": true,
@@ -667,7 +663,8 @@ mod tests {
             focus.ends_with(ADDED.trim_start()) || focus.contains(ADDED.trim()),
             "schema Δ baseline assumes the SYMBODOC-3808 focus sentence is present"
         );
-        let now = ApproxCl100kTokenizer.count(&format!("{}\n{}", pack.description, pack.input_schema));
+        let now =
+            ApproxCl100kTokenizer.count(&format!("{}\n{}", pack.description, pack.input_schema));
         let without = focus.replacen(ADDED.trim_start(), "", 1);
         // If ADDED was prefixed with a space in source, also try exact ADDED.
         let without = if without.len() == focus.len() {
@@ -773,11 +770,7 @@ mod tests {
     fn edit_cite_ambiguous_h_claim_refuses_without_node_id() {
         let dir = tempfile::tempdir().expect("tmp");
         let path = dir.path().join("dup.md");
-        std::fs::write(
-            &path,
-            "# Orders\n\n## Dup\n\nfirst\n\n## Dup\n\nsecond\n",
-        )
-        .unwrap();
+        std::fs::write(&path, "# Orders\n\n## Dup\n\nfirst\n\n## Dup\n\nsecond\n").unwrap();
         let path_s = path.to_string_lossy().into_owned();
         let corpus = extract_corpus(&[path_s.clone()]).expect("extract");
         let hashes: Vec<_> = corpus.claims.iter().map(|c| c.h_claim.as_str()).collect();
