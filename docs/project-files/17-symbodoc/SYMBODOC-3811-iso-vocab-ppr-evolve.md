@@ -1,7 +1,7 @@
 # SYMBODOC-3811 | Adaptive iso-vocab + MUST-anchor + PPR roam + evolve Δ
 
 **Type:** Ticket  
-**Status:** Implemented  
+**Status:** `live_proven_post_redeploy`  
 **Priority:** 211  
 **Depends on:** SYMBODOC-3804, SYMBODOC-3808  
 **Epic:** SYMBODOC-3800  
@@ -99,4 +99,25 @@ STREAM prefix edited; new MCP tool/mode; blind iso-vocab on docs-only; `ppr_wire
 
 ## Catalog
 
-`agents/tickets.yaml`: 3811=`implemented`; **`next_open(48)=SYMBODOC-3810`**. Epic not closed. 3810 still needs EC1–EC12 + PoA.
+`agents/tickets.yaml`: 3811=`live_proven_post_redeploy`; **`next_open(48)=SYMBODOC-3810`**. Epic not closed. 3810 still needs EC1–EC12 + PoA.
+
+Committed live matrix: [`SYMBODOC-3811-live-mcp-evidence.json`](./SYMBODOC-3811-live-mcp-evidence.json).
+
+## Live post-redeploy (2026-08-18T12:24:36Z)
+
+PR #297 merged to `main` (`0d73951`). Private-plane MCP redeployed via tinf `n1` [run 32133603034](https://github.com/RiboRabbit/tinf/actions/runs/32133603034) (dispatched 11:48 UTC, after merge). Live `pack_context` against `symbotree-private-plane` (`fs_identity=session`, `bytes_source=plane_checkout`). Public Cloud Run `autonomy-edge` untouched.
+
+| Case | Surface | Observed |
+|------|---------|----------|
+| Docs-first prefix | live MCP comprehend `docs:openapi-only` | `schema_ref=symbodoc-claim-schema-v1`, `schema_emitted=true`, `docs_prefix_s=349` (≤400), `iso_vocab=false` |
+| Second call, same session | live MCP comprehend | `schema_emitted=false`, `docs_prefix_s=0` |
+| Docs roam | live MCP roam | `ppr_wired=true`, `neighborhood_kind=approx_ppr` |
+| MUST-anchor / floor / EX05 | same docs-first reply | `must_anchor_path=pagerank_percentile`, `threshold_floor_applied=true`, `extra_ex05_tokens=24` (≤120) |
+| Code then docs iso-vocab | live MCP comprehend | `iso_vocab=true`, `schema_ref=symbotree-stream-schema-v1`, extra docs \(S=0\); markers `anchor`/`param` |
+| Evolve `since=H(S)` | live MCP evolve | `empty_delta=true`, body empty, `stream_tokens=0`, `envelope_tokens=40` |
+| `land` + `docs:` | live MCP land | `ok=false`, `refuse_code=docs_forbidden_primitive` |
+| `quest` + `docs:` | live MCP quest | `ok=false`, `refuse_code=docs_forbidden_primitive` |
+| Catalog | live tools/list | 17 tools, 9-value mode enum, `mcp_tools_new=0` |
+| Cheeger / Ising | live docs envelope | `cheeger_on=false`, `ising_on=false`, `cheeger_eval=skipped` |
+
+**Not claimed:** 3809 \(\rho\) recook; \(\rho\ge 0.40\); 3810 EC/PoA; public-edge widen.

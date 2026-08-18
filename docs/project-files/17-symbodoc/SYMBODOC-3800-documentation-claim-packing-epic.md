@@ -104,7 +104,7 @@ Fallback: a **single** extra enum `docs` if models ignore focus tokens (still no
 | **SYMBODOC-3808** | MCP docs modes + agent rules + private allowlist | 209 | Open | Delivery path; **not** public edge |
 | **SYMBODOC-3809** | Session accounting harness + committed report | 210 | Open | Dual of CTXPACK-1802 for docs |
 | **SYMBODOC-3810** | Edge-case suite + PoA close | 212 | Open | EC1–EC12 harness + v2 tests; epic gate |
-| **SYMBODOC-3811** | v2 iso-vocab / anchor / PPR / evolve | 211 | Open | Reuse STREAM/WORLD; adaptive prefix; MUST-as-anchor |
+| **SYMBODOC-3811** | v2 iso-vocab / anchor / PPR / evolve | 211 | `live_proven_post_redeploy` | Reuse STREAM/WORLD; adaptive prefix; MUST-as-anchor |
 
 **Dependency DAG**
 

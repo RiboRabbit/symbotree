@@ -6685,10 +6685,11 @@ phases:
         title: v2 iso-vocab adaptive prefix + MUST-anchor + PPR roam + evolve delta
         epic: SYMBODOC-3800
         priority: 211
-        status: implemented
+        status: live_proven_post_redeploy
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3811-iso-vocab-ppr-evolve.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json,
             docs/project-files/17-symbodoc/SYMBODOC-3800-v2-iso-vocab-anchor-ppr.md,
             docs/project-files/17-symbodoc/SYMBODOC-3800-engine-prefill-evict-metrics.md,
             docs/project-files/17-symbodoc/SYMBODOC-3800-engine-physics-chemistry-v3.md,
@@ -6696,15 +6697,17 @@ phases:
             crates/symbotree-daemon/src/symbodoc.rs,
           ]
         notes: >
-          IMPLEMENTED 2026-08-18. N1 adaptive prefix (docs-first S<=400;
+          LIVE_PROVEN_POST_REDEPLOY 2026-08-18 (PR #297 tip 0d73951; tinf n1
+          run 32133603034). N1 adaptive prefix (docs-first S=349<=400;
           mixed code→docs extra S=0 iso-vocab IntentOps; never blind S=1941).
           N3 MUST pagerank+percentile recall=1.0 at thr=80 and 99
           (must_anchor_path=pagerank_percentile). N4 roam Approx-PPR d=0.85
-          α=0.15 k<=43; ppr_wired=true iff ran; |C_q|<=80; MUST-in-C_q>=0.95
-          on fixture. N5 evolve+since=H(S) empty-Δ body<=envelope /seed<=0.20.
-          N6 EX05 extra tokens <=120. N7 |C_q|<=32 threshold_floor_applied.
-          mcp_tools_new=0; 9-value mode; allowlist.rs empty vs origin/main;
-          no CACHE_LINE_*; Cheeger still off; 3809 JSON not recooked
+          α=0.15 k<=43; live ppr_wired=true / neighborhood_kind=approx_ppr.
+          N5 evolve+since=H(S) empty-Δ body empty envelope_tokens=40.
+          N6 EX05 extra_ex05_tokens=24<=120. N7 threshold_floor_applied.
+          Live land/quest+docs: docs_forbidden_primitive. Catalog 17 tools /
+          9-value mode; mcp_tools_new=0; Cheeger/Ising off; public Cloud Run
+          autonomy-edge untouched; 3809 JSON not recooked
           (ρ=0.3836387434554974, Dual-Baseline ok, floor miss).
           next_open(48)=SYMBODOC-3810.
         depends_on: [SYMBODOC-3804, SYMBODOC-3808]

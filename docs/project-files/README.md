@@ -288,6 +288,8 @@ artifacts; they are grouped here by role and epic ID.
 |------|---------------|---------|
 | `SYMBODOC-3800-documentation-claim-packing-epic.md` | `SYMBODOC-3800` | Parent epic: claim pack dual of CTXPACK; tickets 3801–3810 |
 | `SYMBODOC-3800-v2-iso-vocab-anchor-ppr.md` | `SYMBODOC-3811` | Adaptive prefix, MUST-as-anchor, PPR roam, evolve Δ |
+| `SYMBODOC-3811-iso-vocab-ppr-evolve.md` | `SYMBODOC-3811` | Implementation notes + live post-redeploy matrix |
+| `SYMBODOC-3811-live-mcp-evidence.json` | `SYMBODOC-3811` | Live private-plane MCP smoke after n1 redeploy |
 | `SYMBODOC-3800-engine-prefill-evict-metrics.md` | `SYMBODOC-3811` | ENGINE-401 TTFT/thermal + Evict_B numbers |
 | `SYMBODOC-3800-engine-physics-chemistry-v3.md` | `SYMBODOC-3811` | Attention/KV/van't Hoff/Kraft/Q10 ratchet |
 | `SYMBODOC-3800-agent-prompt-pack.md` | `SYMBODOC-3800` | Ready-to-copy agent rules for docs modes |

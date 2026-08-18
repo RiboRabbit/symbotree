@@ -1,0 +1,152 @@
+{
+  "ticket": "SYMBODOC-3811",
+  "epic": "SYMBODOC-3800",
+  "phase": 48,
+  "status": "live_proven_post_redeploy",
+  "measured_at": "2026-08-18T12:24:36Z",
+  "tip_sha": "0d73951e73ae9adffdaf97b565a87053f0bfd385",
+  "merged_pr": 297,
+  "merged_at": "2026-08-18T11:39:17Z",
+  "claim": "After private-plane MCP redeploy of origin/main (PR #297 / 0d73951), live pack_context docs path proves N1/N3–N7 honesty: docs-first S<=400, second-call schema_emitted=false, roam ppr_wired=true, mixed code→docs iso_vocab extra S=0, evolve empty-Δ envelope-only, land/quest+docs: docs_forbidden_primitive. mcp_tools_new=0. Cheeger/Ising remain default OFF. Public Cloud Run autonomy-edge untouched. 3809 ρ not recooked. 3810 still open.",
+  "deploy": {
+    "plane": "symbotree-private-plane",
+    "tinf_n1_run": "https://github.com/RiboRabbit/tinf/actions/runs/32133603034",
+    "tinf_n1_run_id": 32133603034,
+    "n1_dispatched_at": "2026-08-18T11:48:56Z",
+    "n1_step_18": "Start daemon on Tailscale IP + health/tools assert (hold in_progress at attest)",
+    "fs_identity": "session",
+    "plane_root_redacted": "…/tinf/work",
+    "bytes_source": "plane_checkout",
+    "public_cloud_run": "untouched",
+    "allow_tools_public": "autonomy-edge",
+    "SYMBOTREE_ALLOW_TOOLS_all_on_public": false
+  },
+  "catalog": {
+    "mcp_tools_new": 0,
+    "tools": 17,
+    "mode_enum": [
+      "comprehend",
+      "edit",
+      "land",
+      "roam",
+      "travel",
+      "probe",
+      "quest",
+      "evolve",
+      "merge"
+    ]
+  },
+  "smokes": [
+    {
+      "id": "docs_first_prefix",
+      "session_id": "deploy-3811-smoke",
+      "mode": "comprehend",
+      "focus": ["docs:openapi-only"],
+      "path": "samples/symbodoc/openapi-only.json",
+      "pass": true,
+      "schema_ref": "symbodoc-claim-schema-v1",
+      "schema_emitted": true,
+      "docs_prefix_s": 349,
+      "docs_prefix_s_le_400": true,
+      "iso_vocab": false,
+      "ppr_wired": false,
+      "neighborhood_kind": "token_overlap_p9",
+      "must_anchor_path": "pagerank_percentile",
+      "threshold_floor_applied": true,
+      "extra_ex05_tokens": 24,
+      "extra_ex05_tokens_p95_le_120": true,
+      "cheeger_on": false,
+      "ising_on": false,
+      "cheeger_eval": "skipped"
+    },
+    {
+      "id": "docs_second_no_reemit",
+      "session_id": "deploy-3811-smoke",
+      "mode": "comprehend",
+      "pass": true,
+      "schema_emitted": false,
+      "docs_prefix_s": 0,
+      "schema_ref": "symbodoc-claim-schema-v1"
+    },
+    {
+      "id": "docs_roam_ppr",
+      "session_id": "deploy-3811-roam",
+      "mode": "roam",
+      "pass": true,
+      "ppr_wired": true,
+      "neighborhood_kind": "approx_ppr",
+      "query_cap": 80
+    },
+    {
+      "id": "docs_land_forbidden",
+      "session_id": "deploy-3811-land",
+      "mode": "land",
+      "pass": true,
+      "ok": false,
+      "refuse_code": "docs_forbidden_primitive",
+      "ticket": "SYMBODOC-3808"
+    },
+    {
+      "id": "docs_quest_forbidden",
+      "session_id": "deploy-3811-quest",
+      "mode": "quest",
+      "pass": true,
+      "ok": false,
+      "refuse_code": "docs_forbidden_primitive",
+      "ticket": "SYMBODOC-3808"
+    },
+    {
+      "id": "mixed_code_then_docs_iso_vocab",
+      "session_id": "deploy-3811-iso",
+      "mode": "comprehend",
+      "code_path": "crates/symbotree-decoder/src/symbodoc/mod.rs",
+      "docs_path": "samples/symbodoc/openapi-only.json",
+      "pass": true,
+      "iso_vocab": true,
+      "schema_ref": "symbotree-stream-schema-v1",
+      "schema_emitted": false,
+      "docs_prefix_s": 0,
+      "markers_head": [
+        "anchor security:bearerAuth",
+        "anchor GET /health",
+        "param bearerAuth"
+      ]
+    },
+    {
+      "id": "evolve_empty_delta",
+      "session_id": "deploy-3811-smoke",
+      "mode": "evolve",
+      "pass": true,
+      "empty_delta": true,
+      "body": "",
+      "stream_tokens": 0,
+      "envelope_tokens": 40,
+      "H(S)": "1ec912aa64d740785100beb11613ed8d1093f883ea6dc35e7e1c13b6b77722c3",
+      "since": "1ec912aa64d740785100beb11613ed8d1093f883ea6dc35e7e1c13b6b77722c3"
+    }
+  ],
+  "non_regress": {
+    "mcp_tools_new": 0,
+    "mode_enum_len": 9,
+    "cheeger_on": false,
+    "ising_on": false,
+    "public_cloud_run_untouched": true,
+    "allowlist_not_widened": true,
+    "STREAM_304_CACHE_LINE_untouched": true,
+    "SYMBODOC-3809_rho_not_recooked": true,
+    "SYMBODOC-3809_rho": 0.3836387434554974,
+    "SYMBODOC-3810": "still open; EC1–EC12 + PoA not started here"
+  },
+  "falsify": {
+    "new_mcp_tool_or_mode": false,
+    "blind_iso_vocab_s_1941": false,
+    "ppr_wired_true_on_comprehend": false,
+    "docs_land_or_quest_invoked_world": false,
+    "cheeger_on_hot_path": false,
+    "3809_json_rewritten": false,
+    "rho_ge_0.40_claimed_with_hat_p_lt_2": false,
+    "next_open_48_none": false,
+    "3810_implemented_here": false
+  },
+  "next_open_48": "SYMBODOC-3810"
+}
