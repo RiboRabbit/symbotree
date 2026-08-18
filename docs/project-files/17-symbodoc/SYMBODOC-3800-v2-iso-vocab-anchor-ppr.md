@@ -154,8 +154,14 @@ If the claim set is unchanged, evolve \(\Delta=\emptyset\) ⇒ envelope only (\(
 | Deltas | 20% resend | **evolve \(H(S)\)** | Steady later **~40** vs 46.4; 0-Δ honesty |
 | Transport | JSON cards | **encode_dense** cache | Not an LLM-token win |
 | Tool schema | Δ≤80 | unchanged | Live enum still 9 modes; **0 new** |
+| Attention / KV | — | **v3 P9–P10** | MUST +10 dominates simplex; 16 cites occupancy **0.0039** |
+| MUST overflow | osmotic | **v3 van't Hoff \(\pi=Mt/B\)** | Split at \(M=22\); \(M_{\max}=30\) at \(B=240\) |
+| World primitives | comprehend/edit | **forbid land/quest/travel** | land floor 3600 ≫ docs \(B=240\) |
 
 Live pack on the ranker itself: **97.6%** file-body reduction — evidence the shared path is the one to reuse, not fork.
+
+v3 ledger (MCP-verified formulas + calculated gates):
+[`SYMBODOC-3800-engine-physics-chemistry-v3.md`](./SYMBODOC-3800-engine-physics-chemistry-v3.md).
 
 ---
 

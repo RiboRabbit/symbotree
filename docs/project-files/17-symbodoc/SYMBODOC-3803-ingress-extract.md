@@ -13,7 +13,10 @@ Deterministic ingress producing Claim IR. Prefer OpenAPI/schema extract; Markdow
 ## Build
 
 - Normalizers: OpenAPI 3.x → MUST claims (paths, required fields, security schemes)
-- Markdown: section AST (tree-sitter-md **or** heading parser) → candidate claims with evidence offsets
+- Markdown: **reuse** `markdown_sections` / `parse_atx_heading` in
+  `crates/symbotree-decoder/src/media_adapter.rs` (AGENT-3707). Do **not**
+  invent a second Tree-sitter Markdown grammar. HTML → text, then the same
+  sectionizer.
 - HTML → text/MD pipeline (allowlisted)
 - Card token estimator (`approx_cl100k`); **hard cap** p95 \(t\le 16\) (v1 compact codec; EC3)
 - **OpenAPI table IR first** (method, path, required, security) — denser than NL cards

@@ -28,6 +28,14 @@ Unsupported model used in design:
 \(\mathrm{U}\approx h_0(1-R_e)+0.25\cdot\mathrm{FPR}\) with \(h_0=0.18\) **assumed** until measured.  
 **Gate:** measured FPR/FNR on labels; require \(\mathrm{U}\le 0.05\) under measured params before 3809 can claim unsupported target.
 
+**Clocks (do not mix):** `SMT_TIME_BUDGET=50ms` is ENGINE-403. Default Hess for
+OpenAPI is exact schema/hash match inside that envelope. Neural NLI is
+**opt-in** with its own p95 (200 ms) and never claims the SMT 50 ms figure.
+
+**Boltzmann stress:** evaluate ECE at `HALLUCINATION_STRESS_TEMPERATURE=1.5`.
+Logistic gap-2: \(P(1.0)=0.881\), \(P(1.5)=0.791\) (−10.2%). ECE \(\le 0.05\)
+at \(T=1.5\) or stay fail-closed.
+
 ## Metrics / acceptance
 
 | Metric | Target |

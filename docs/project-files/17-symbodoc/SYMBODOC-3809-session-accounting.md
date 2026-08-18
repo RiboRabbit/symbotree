@@ -16,7 +16,7 @@ Dual of CTXPACK-1802: offline session token accounting for docs pack vs naive mu
 - Baseline arm: configured pages/turn \(\hat p\)
 - Packed arm: docs modes + schema/rules premiums
 - Report JSON: `SYMBODOC-3809-session-report.json`
-- Fields: `codec_version` (`v0`/`v1`), `schema_prefix_docs_tokens`, `delta_frac`, `card_p95`, `session_reduction_ratio`, `stretch_target_met`, `break_even_turn`, `short_session`, `must_recall`, `unsupported_rate`, `baseline_pages_per_turn`, `meets_session_target`, `dual_baseline_ok`, `tool_schema_delta`
+- Fields: `codec_version` (`v0`/`v1`), `schema_prefix_docs_tokens`, `delta_frac`, `card_p95`, `session_reduction_ratio`, `stretch_target_met`, `break_even_turn`, `short_session`, `must_recall`, `unsupported_rate`, `baseline_pages_per_turn`, `meets_session_target`, `dual_baseline_ok`, `tool_schema_delta`, `ttft_raw_us`, `ttft_stream_us`, `thermal_reduction_ratio`, `cite_kv_occupancy`, `vant_hoff_pi`, `kraft_ok`
 - Validator script `scripts/validate_symbodoc_session_accounting.sh`
 
 ## Math claim

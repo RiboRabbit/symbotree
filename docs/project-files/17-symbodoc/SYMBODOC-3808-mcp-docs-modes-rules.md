@@ -14,6 +14,9 @@ Delivery path with **schema-Δ discipline**: reuse `comprehend`/`edit` (D16). Do
 
 - `comprehend` + `focus=docs:<corpus_id>` (or paths to MD/OpenAPI)
 - `edit` = cite: `hash=H_claim`, `node_id=claim_id` (1803 dual)
+- Query neighborhood: **`roam`** (Approx-PPR, \(k=4..6\)). **Do not** call
+  `land` / `quest` / `travel` for a docs task: those floors are 3600 / Travel\(B\le0.05\);
+  docs \(B=240\) is refused or the wrong primitive (LIVE-0004).
 - Verify: `focus=docs:verify` or a boolean that does **not** require a new enum
 - Fallback: **one** enum value `docs` only if focus is ignored (schema-Δ still \(\le 80\))
 - Docs schema prefix \(\le 400\) tokens (`symbodoc-claim-schema-v1`); never emit STREAM-304 1941 for docs

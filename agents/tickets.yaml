@@ -6614,6 +6614,8 @@ phases:
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3800-v2-iso-vocab-anchor-ppr.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3800-engine-prefill-evict-metrics.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3800-engine-physics-chemistry-v3.md,
           ]
         notes: >
           Compose in-tree STREAM/WORLD into docs: adaptive prefix (never blind
@@ -6621,7 +6623,11 @@ phases:
           anchor (99% truncation test); Approx-PPR C_q (d=0.85); evolve H(S)
           empty-Δ; EX05 neighborhood; threshold floor on |C_q|<=32. Live
           pack_context this session: rank.rs reduction 0.976, schema_ref on
-          call 2. mcp_tools_new=0; do not mutate STREAM prefix.
+          call 2. ENGINE-401 TTFT=250+12n us; thermal W=n*TTFT*1e-6 (suite
+          >=0.75). MUST cost=0 in knapsack_evict_b. Cite via media_cost_tokens.
+          v3: attention +10 anchor / +20 modified; KV cite occupancy 16/4096;
+          van't Hoff pi=Mt/B; Kraft t>=8; no land/quest/travel for B_docs=240
+          (land floor 3600). mcp_tools_new=0; do not mutate STREAM prefix.
         depends_on: [SYMBODOC-3804, SYMBODOC-3808]
 
       - id: SYMBODOC-3810

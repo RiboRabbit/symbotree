@@ -27,8 +27,14 @@ Implement the default packer: modality order, budget trim, one-shot guard, and M
 
 ## Math claims
 
-1. \(\mathrm{Recall}_{\mathrm{MUST}}=\min(1,\lfloor B/t\rfloor/M)\) without split; with split, \(\mathrm{Recall}_{id}=1\) if \(B\ge 8M\).  
+1. van't Hoff concentration \(\pi=M t/B\). Split iff \(\pi>1\). After split
+   \(t_{\mathrm{id}}=8\), \(\mathrm{Recall}_{id}=1\) iff \(B\ge 8M\)
+   (\(M_{\max}=30\) at \(B=240\)). Without split,
+   \(\mathrm{Recall}_{\mathrm{MUST}}=\min(1,\lfloor B/t\rfloor/M)\).
 2. Doc-R1b: pack expected tokens \(S+\mathrm{body}\); prefer raw when \(N\le S+\mathrm{body}\).
+3. Kraft: \(n\cdot 2^{-t}\le 1\). \(t=12\) and MUST-Split \(t=8\) are OK;
+   \(t=4\) saturates at \(n=16\). Do not shrink below 8.
+4. MUST items enter `knapsack_evict_b` with `cost=0` (density \(+\infty\)).
 
 ## Metrics / acceptance
 
