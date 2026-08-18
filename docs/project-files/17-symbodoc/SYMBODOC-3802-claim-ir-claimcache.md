@@ -1,7 +1,7 @@
 # SYMBODOC-3802 | Claim IR + \(H_{claim}\) + ClaimCache
 
 **Type:** Ticket  
-**Status:** Open  
+**Status:** In progress (Phase 1 implementation)  
 **Priority:** 203  
 **Depends on:** SYMBODOC-3801  
 **Epic:** SYMBODOC-3800

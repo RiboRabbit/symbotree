@@ -6477,20 +6477,21 @@ phases:
         title: ADR + metrics freeze + edge-case ledger
         epic: SYMBODOC-3800
         priority: 202
-        status: open
+        status: accepted
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3800-documentation-claim-packing-epic.md,
             docs/project-files/17-symbodoc/SYMBODOC-3801-architecture-adr.md,
             docs/project-files/17-symbodoc/SYMBODOC-3800-agent-prompt-pack.md,
             docs/project-files/17-symbodoc/SYMBODOC-3800-metric-ratchet-v1.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3800-engine-physics-chemistry-v3.md,
             docs/project-files/README.md,
           ]
         notes: >
-          Charter ADR D1–D18: reuse comprehend/edit (schema-Δ cap);
-          compact markers t<=16; docs prefix<=400; query B=240; delta WS;
-          webhook-first; Dual-Baseline + stretch ρ>=0.70. See metric-ratchet-v1.
-          No implementation code in 3801. next_open(48)=SYMBODOC-3802.
+          ACCEPTED 2026-08-18. D1–D18 frozen; v3 P9–P18 Accepted addendum;
+          EC1–EC12 frozen (no EC13). Zero undecided D-items. Reuse
+          comprehend/edit (D16); mcp_tools_new=0; autonomy-edge byte-stable.
+          next_open(48)=SYMBODOC-3802.
         depends_on: []
 
       - id: SYMBODOC-3802
