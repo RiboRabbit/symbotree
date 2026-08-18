@@ -1,12 +1,13 @@
-//! SYMBODOC-3802/3803/3804/3805 — Claim IR, cache, ingress, pack, Hess gate.
+//! SYMBODOC-3802/3803/3804/3805/3806 — Claim IR, cache, ingress, pack, Hess, freshness.
 //!
 //! Dual of AstCache for documentation claims. Library has no MCP surface
 //! (3808 wires pack_context in the daemon). No STREAM prefix edits, no
-//! land/quest/travel.
+//! land/quest/travel. 3806 webhook/sweep live here — not a new MCP tool.
 
 pub mod budget;
 pub mod cache;
 pub mod claim;
+pub mod freshness;
 pub mod hess;
 pub mod ingress;
 pub mod pack;
@@ -19,6 +20,12 @@ pub use cache::{CiteError, ClaimCache, ClaimCacheError};
 pub use claim::{
     claim_token_cost, compact_marker, compute_evidence_content_hash, compute_h_claim, Claim,
     ClaimModality, EvidenceSpan, SourceKind,
+};
+pub use freshness::{
+    classify_version_pin, decay_rate, eligible_to_serve, freshness_honesty, poisson_stale,
+    thinned_poisson_stale, trust, webhook_soak, PinStore, VersionPinKind, K_EXAMPLE_PER_DAY,
+    K_MUST_PER_DAY, K_SHOULD_PER_DAY, LAMBDA_EDITS_PER_DAY, SOAK_SEED, SOAK_TRIALS, TAU,
+    WEBHOOK_MISS_P,
 };
 pub use hess::{
     admit_claims, docs_pack_gated, entails, EntailLabel, Entailment, GatedPack, QuarantineRecord,

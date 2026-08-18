@@ -6580,14 +6580,27 @@ phases:
         title: Version pins + webhook/sweep freshness
         epic: SYMBODOC-3800
         priority: 207
-        status: open
+        status: implemented
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3806-freshness-pins.md,
+            crates/symbotree-decoder/src/symbodoc/freshness.rs,
+            crates/symbotree-decoder/src/symbodoc/mod.rs,
+            crates/symbotree-daemon/src/symbodoc.rs,
+            docs/project-files/17-symbodoc/scripts/engine_physics_metrics.py,
           ]
         notes: >
-          Poisson stale bound shows polling-only fails 0.01 target; webhook-first
-          required. Arrhenius Trust by modality.
+          IMPLEMENTED 2026-08-18. Webhook-first PinStore in decoder (no new MCP
+          tool). Trust(t)=e^{-kt} with k_MUST=1/d, k_SHOULD=2/d, k_EXAMPLE=4/d,
+          tau=e^{-1} so MUST is sweep-eligible at 24h. Thinned Poisson
+          P_stale(1h,p_m=0.01)≈8.33e-4≤0.01; polling-only ≈0.080 misses.
+          Forced-edit sweep 24h detection=1.0 (hash mismatch and/or Trust≤τ).
+          Unchanged MUST false-stales at 24h — backstop tax; webhook avoids it
+          on the hot path. 3808 comprehend echoes version_pin=["1.0.0"]
+          pin_echoed=true kind=semver + freshness honesty (joules_reported=false).
+          mcp_tools_new=0; allowlist.rs untouched; no STREAM prefix; no measured
+          docs ρ. next_open(48)=SYMBODOC-3809 (session accounting — only ticket
+          allowed to claim docs ρ).
         depends_on: [SYMBODOC-3803]
 
       - id: SYMBODOC-3807
