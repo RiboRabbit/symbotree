@@ -1008,7 +1008,11 @@ mod tests {
         let modes = tool.input_schema["properties"]["mode"]["enum"]
             .as_array()
             .expect("mode enum");
-        assert_eq!(modes.len(), 9, "mcp_tools_new=0: do not add a docs mode enum");
+        assert_eq!(
+            modes.len(),
+            9,
+            "mcp_tools_new=0: do not add a docs mode enum"
+        );
         for mode in [
             "comprehend",
             "edit",
