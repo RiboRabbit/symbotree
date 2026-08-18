@@ -113,6 +113,11 @@ def poisson_stale(lam_per_day: float, hours: float) -> float:
     return 1.0 - math.exp(-lam_per_day * (hours / 24.0))
 
 
+def thinned_poisson_stale(lam_per_day: float, hours: float, p_miss: float) -> float:
+    """Webhook residual: 1 - exp(-λ t p_m). Primary path for SYMBODOC-3806."""
+    return 1.0 - math.exp(-lam_per_day * (hours / 24.0) * p_miss)
+
+
 def row(label: str, n_raw: float, n_packed: float) -> dict:
     tr = thermal_reduction(n_raw, n_packed)
     sp = ttft_speedup(n_raw, n_packed)
@@ -222,6 +227,12 @@ def main() -> dict:
     t_sweep_h = -math.log(0.99) / lam * 24.0
     print(f"  sweep period for P_stale≤0.01 without webhook = {t_sweep_h:.2f} h")
     print("  webhook still required; Q10 only sizes the miss-path sweeper")
+    p_m = 0.01
+    p_wh = thinned_poisson_stale(lam, 1, p_m)
+    print(
+        f"  webhook miss p_m={p_m}  P_stale(1h) thinned={p_wh:.6e}  "
+        f"gate ≤0.01 {'PASS' if p_wh <= 0.01 else 'FAIL'}"
+    )
 
     print()
     print("=== PPR hop mass + mixing (ROAM_TELEPORT_ALPHA=0.15) ===")
@@ -281,6 +292,8 @@ def main() -> dict:
             "p_stale_24h": poisson_stale(lam, 24),
             "p_stale_1h_hot": poisson_stale(lam * q10, 1),
             "sweep_hours_for_1pct": t_sweep_h,
+            "webhook_miss_p": 0.01,
+            "p_stale_1h_webhook": thinned_poisson_stale(lam, 1, 0.01),
         },
         "ppr": {"damping": DAMPING, "hops": hops, "mixing_1e-3": mixing_iters(DAMPING, 1e-3)},
         "land_docs_incompatible": True,
@@ -291,6 +304,8 @@ def main() -> dict:
             "kraft_t4_17_fail": kraft(17, 4) > 1.0,
             "kv_occupancy_pass": occ <= 0.01,
             "docs_b_lt_land_floor": DOCS_TASK_B < LAND_FLOOR,
+            "p_stale_1h_no_webhook_gt_001": poisson_stale(lam, 1) > 0.01,
+            "p_stale_1h_webhook_le_001": thinned_poisson_stale(lam, 1, 0.01) <= 0.01,
         },
     }
 
