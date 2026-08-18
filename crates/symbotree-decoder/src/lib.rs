@@ -38,6 +38,7 @@ pub mod intent;
 pub mod localize;
 pub mod media_adapter;
 pub mod rollback;
+pub mod symbodoc;
 pub mod surgery;
 pub mod topo_lock;
 pub mod usdt;
@@ -83,9 +84,16 @@ pub use localize::{
 pub use media_adapter::{
     admit_media_under_budget, apply_media_adapter_source, classify_media_path,
     default_verify_fixtures, is_ast_source_path, is_lockfile_path, knapsack_evict_b,
-    media_cost_tokens, refuse_path_escape, run_adapter_verify_suite, BudgetItem, JsonPatchOp,
-    MediaAdapterError, MediaAdapterReport, MediaKind, MediaPatch, VerifyFixture, VerifySuiteReport,
+    markdown_sections, media_cost_tokens, parse_atx_heading, refuse_path_escape,
+    run_adapter_verify_suite, BudgetItem, JsonPatchOp, MdSection, MediaAdapterError,
+    MediaAdapterReport, MediaKind, MediaPatch, VerifyFixture, VerifySuiteReport,
     LOCKFILE_BASENAMES, MEDIA_ADAPTER_KIND, MEDIA_ADAPTER_SCHEMA, MEDIA_ADAPTER_TICKET,
+};
+pub use symbodoc::{
+    claim_to_budget_item, claim_token_cost, compact_marker, compute_evidence_content_hash,
+    compute_h_claim, fits_after_must_split, needs_must_split, vant_hoff_pi, Claim, ClaimCache,
+    ClaimModality, CiteError, EvidenceSpan, SourceKind, B_DOCS, CARD_T_DEFAULT, MUST_SPLIT_T,
+    P95_CARD_T,
 };
 pub use rollback::{
     excise_with_stage4_guard, is_stage4_deny, rollback_after_stage4_deny, stage4_deny_reason,

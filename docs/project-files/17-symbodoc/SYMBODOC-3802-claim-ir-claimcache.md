@@ -1,7 +1,8 @@
 # SYMBODOC-3802 | Claim IR + \(H_{claim}\) + ClaimCache
 
 **Type:** Ticket  
-**Status:** In progress (Phase 1 implementation)  
+**Status:** Implemented  
+**Gate to 3803:** met (library + unit tests green; no MCP surface).  
 **Priority:** 203  
 **Depends on:** SYMBODOC-3801  
 **Epic:** SYMBODOC-3800

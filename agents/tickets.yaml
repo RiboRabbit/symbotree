@@ -6498,14 +6498,20 @@ phases:
         title: Claim IR + H_claim + ClaimCache
         epic: SYMBODOC-3800
         priority: 203
-        status: open
+        status: implemented
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3802-claim-ir-claimcache.md,
+            crates/symbotree-decoder/src/symbodoc/,
+            samples/symbodoc/,
           ]
         notes: >
-          Landauer codec substrate. Cite byte-exact; ambiguous H_claim refuse
-          without claim_id (1803 dual). Library only — no MCP yet.
+          IMPLEMENTED 2026-08-18. Claim IR + SQLite ClaimCache in
+          symbotree-decoder::symbodoc. H_claim via CACHE-202 structural_hash;
+          cite refuses ambiguous hash (EC10); MUST cost=0 survives
+          knapsack_evict_b @ B=240; vant_hoff_pi exported; p95 t<=16 on
+          fixtures; flake N=20 hash/cache = 0%. mcp_tools_new=0.
+          next_open(48)=SYMBODOC-3803.
         depends_on: [SYMBODOC-3801]
 
       - id: SYMBODOC-3803
@@ -6518,8 +6524,8 @@ phases:
             docs/project-files/17-symbodoc/SYMBODOC-3803-ingress-extract.md,
           ]
         notes: >
-          OpenAPI-first MUST extract; MD/HTML residual; card token cap t<=56
-          (EC3); samples/symbodoc fixtures.
+          OpenAPI-first MUST extract; MD/HTML residual; card token cap t<=16
+          (EC3); samples/symbodoc fixtures. Reuse markdown_sections.
         depends_on: [SYMBODOC-3802]
 
       - id: SYMBODOC-3804
