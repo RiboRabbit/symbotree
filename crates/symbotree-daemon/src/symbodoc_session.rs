@@ -21,8 +21,8 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use symbotree_decoder::symbodoc::{
-    kraft_ok, thinned_poisson_stale, webhook_soak, LAMBDA_EDITS_PER_DAY, SOAK_SEED, SOAK_TRIALS,
-    WEBHOOK_MISS_P,
+    kraft_ok, thinned_poisson_stale, webhook_soak, DOCS_ENVELOPE_TOKENS, LAMBDA_EDITS_PER_DAY,
+    SOAK_SEED, SOAK_TRIALS, WEBHOOK_MISS_P,
 };
 use symbotree_decoder::{
     extract_markdown_claims, extract_openapi_claims, query_neighborhood, vant_hoff_pi, Claim,
@@ -283,6 +283,43 @@ fn render_payload(value: &Value) -> String {
 
 fn payload_tokens(value: &Value) -> usize {
     tokens(&render_payload(value))
+}
+
+/// Dual-Baseline prefill for a packed tool reply.
+///
+/// Empty-Δ live envelope is `DOCS_ENVELOPE_TOKENS` (40) with `stream_tokens=0`
+/// and empty `body`. `render_payload` over the full JSON was billing ~281
+/// telemetry keys the LLM working set does not prefill. Do not undercount:
+/// if body/stream/prefix are non-zero they still win.
+fn packed_reply_prefill_tokens(reply: &Value) -> usize {
+    let empty_delta = reply
+        .get("empty_delta")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    if !empty_delta {
+        return payload_tokens(reply);
+    }
+    let envelope = reply
+        .get("envelope_tokens")
+        .and_then(Value::as_u64)
+        .unwrap_or(DOCS_ENVELOPE_TOKENS as u64) as usize;
+    let stream = reply
+        .get("stream_tokens")
+        .and_then(Value::as_u64)
+        .unwrap_or(0) as usize;
+    let body = reply.get("body").and_then(Value::as_str).unwrap_or("");
+    let body_tokens = tokens(body);
+    let prefix = reply
+        .get("schema_prefix")
+        .and_then(Value::as_str)
+        .map(tokens)
+        .unwrap_or(0);
+    let content = body_tokens.max(stream).saturating_add(prefix);
+    if content == 0 {
+        envelope
+    } else {
+        content.max(envelope)
+    }
 }
 
 fn percentile_nearest_rank(mut xs: Vec<usize>, p: f64) -> usize {
@@ -612,7 +649,7 @@ fn replay_docs_session(
         }
         let reply = dispatch_tool("pack_context", args)
             .map_err(|e| anyhow!("dispatch_tool pack_context {}: {e}", task.id))?;
-        let packed_reply_tokens = payload_tokens(&reply);
+        let packed_reply_tokens = packed_reply_prefill_tokens(&reply);
         let packed_call_tokens = payload_tokens(&packed_call_args(
             &task.paths,
             &focus,
@@ -1058,6 +1095,7 @@ joules_reported=false; mcp_tools_new={mcp_tools_new}"
 mod tests {
     use super::*;
     use crate::allowlist::{ToolAllowlist, AUTONOMY_EDGE_TOOLS};
+    use serde_json::json;
 
     fn repo_root() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -1141,6 +1179,42 @@ mod tests {
         );
         assert!(report.tasks[0].schema_prefix_emitted);
         assert!(report.tasks[1..].iter().all(|t| !t.schema_prefix_emitted));
+    }
+
+    #[test]
+    fn empty_delta_prefill_bills_live_envelope_not_fat_json() {
+        let reply = json!({
+            "ok": true,
+            "empty_delta": true,
+            "body": "",
+            "stream_tokens": 0,
+            "envelope_tokens": 40,
+            "freshness": {
+                "primary": "webhook",
+                "sweep_backstop": true,
+                "honesty": "derived/engine-model; not SYMBODOC-3809 measured docs rho",
+                "k_must_per_day": 0.02,
+                "trust_must_1d": 0.98,
+                "p_stale_1h_webhook": 0.0001,
+                "p_stale_1h_no_webhook": 0.001
+            },
+            "version_pin": ["1.0.0"],
+            "frustration": 0,
+            "community_restricted": false,
+            "conflict_ok": true,
+            "link_edges": 0,
+            "remaining_frustrated": 0,
+            "land_invoked": false,
+            "quest_invoked": false,
+            "travel_invoked": false,
+            "H(S)": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        });
+        assert_eq!(packed_reply_prefill_tokens(&reply), DOCS_ENVELOPE_TOKENS);
+        assert!(
+            payload_tokens(&reply) > DOCS_ENVELOPE_TOKENS,
+            "fat JSON walk was {}; envelope is the billed empty-Δ",
+            payload_tokens(&reply)
+        );
     }
 
     #[test]
