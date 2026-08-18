@@ -6685,24 +6685,28 @@ phases:
         title: v2 iso-vocab adaptive prefix + MUST-anchor + PPR roam + evolve delta
         epic: SYMBODOC-3800
         priority: 211
-        status: open
+        status: implemented
         paths:
           [
+            docs/project-files/17-symbodoc/SYMBODOC-3811-iso-vocab-ppr-evolve.md,
             docs/project-files/17-symbodoc/SYMBODOC-3800-v2-iso-vocab-anchor-ppr.md,
             docs/project-files/17-symbodoc/SYMBODOC-3800-engine-prefill-evict-metrics.md,
             docs/project-files/17-symbodoc/SYMBODOC-3800-engine-physics-chemistry-v3.md,
+            crates/symbotree-decoder/src/symbodoc/pack.rs,
+            crates/symbotree-daemon/src/symbodoc.rs,
           ]
         notes: >
-          Compose in-tree STREAM/WORLD into docs: adaptive prefix (never blind
-          iso-vocab; 12-turn S=1941 costs 4076 vs 588 tiny); MUST as STREAM-303
-          anchor (99% truncation test); Approx-PPR C_q (d=0.85); evolve H(S)
-          empty-Δ; EX05 neighborhood; threshold floor on |C_q|<=32. Live
-          pack_context this session: rank.rs reduction 0.976, schema_ref on
-          call 2. ENGINE-401 TTFT=250+12n us; thermal W=n*TTFT*1e-6 (suite
-          >=0.75). MUST cost=0 in knapsack_evict_b. Cite via media_cost_tokens.
-          v3: attention +10 anchor / +20 modified; KV cite occupancy 16/4096;
-          van't Hoff pi=Mt/B; Kraft t>=8; no land/quest/travel for B_docs=240
-          (land floor 3600). mcp_tools_new=0; do not mutate STREAM prefix.
+          IMPLEMENTED 2026-08-18. N1 adaptive prefix (docs-first S<=400;
+          mixed code→docs extra S=0 iso-vocab IntentOps; never blind S=1941).
+          N3 MUST pagerank+percentile recall=1.0 at thr=80 and 99
+          (must_anchor_path=pagerank_percentile). N4 roam Approx-PPR d=0.85
+          α=0.15 k<=43; ppr_wired=true iff ran; |C_q|<=80; MUST-in-C_q>=0.95
+          on fixture. N5 evolve+since=H(S) empty-Δ body<=envelope /seed<=0.20.
+          N6 EX05 extra tokens <=120. N7 |C_q|<=32 threshold_floor_applied.
+          mcp_tools_new=0; 9-value mode; allowlist.rs empty vs origin/main;
+          no CACHE_LINE_*; Cheeger still off; 3809 JSON not recooked
+          (ρ=0.3836387434554974, Dual-Baseline ok, floor miss).
+          next_open(48)=SYMBODOC-3810.
         depends_on: [SYMBODOC-3804, SYMBODOC-3808]
 
       - id: SYMBODOC-3810
