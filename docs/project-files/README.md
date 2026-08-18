@@ -24,7 +24,8 @@ artifacts; they are grouped here by role and epic ID.
 | 14 | [`13-platopt/`](13-platopt/) | MCP-strict continuous platform self-heal & optimize (**Phase 25**) |
 | 15 | [`14-world/`](14-world/) | Living World Field — evolve `pack_context` (**Phase 27**, open) |
 | 16 | [`15-cognitive/`](15-cognitive/) | Cognitive Architect — living-brain architecture mapping onto WORLD/ENGINE |
-| 17 | [`16-agent-fluency/`](16-agent-fluency/) | Ultimate Agent Fluency — mission + actuation + verify (**Phase 47**, open) |
+| 17 | [`16-agent-fluency/`](16-agent-fluency/) | Ultimate Agent Fluency — mission + actuation + verify (**Phase 47**) |
+| 18 | [`17-symbodoc/`](17-symbodoc/) | SymboDoc — documentation claim packing for agents (**Phase 48**, open) |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
@@ -62,6 +63,10 @@ artifacts; they are grouped here by role and epic ID.
 7. **Hosted Cursor MCP runtime** — Private image publish + Google Cloud Run edge for Cursor over HTTPS (free-tier guardrails)
 8. **Cursor-driven platform self-optimize** — Private MCP control plane, one full heal iteration, pre-release `v0.0.1-rc3`
 9. **Session context packing** — `pack_context` MCP tool + budget clamp; Cursor sessions consume compact symbol streams by default (measured session-token reduction)
+
+### Post–fluency (Phase 48)
+
+48. **SymboDoc documentation claim packing** — claim-addressed docs context (modes on `pack_context`); session accounting dual of CTXPACK; private plane only
 
 ## 02 — Foundation & DevX
 
@@ -276,6 +281,26 @@ artifacts; they are grouped here by role and epic ID.
 | `AGENT-3702-mission-compiler-notes.md` | `AGENT-3702` | Mission compiler notes + MCP refuse path |
 | `AGENT-3702-agent-prompt-pack.md` | `AGENT-3702` | Cursor skill / prompt consuming `next_calls[]` |
 | `AGENT-3702-mission-compiler-evidence.json` | `AGENT-3702` | Land-skip / first-call / follow-rate gates |
+
+## 17 — SymboDoc Documentation Claim Packing — Phase 48
+
+| File | Epic / ticket | Content |
+|------|---------------|---------|
+| `SYMBODOC-3800-documentation-claim-packing-epic.md` | `SYMBODOC-3800` | Parent epic: claim pack dual of CTXPACK; tickets 3801–3810 |
+| `SYMBODOC-3800-v2-iso-vocab-anchor-ppr.md` | `SYMBODOC-3811` | Adaptive prefix, MUST-as-anchor, PPR roam, evolve Δ |
+| `SYMBODOC-3800-engine-prefill-evict-metrics.md` | `SYMBODOC-3811` | ENGINE-401 TTFT/thermal + Evict_B numbers |
+| `SYMBODOC-3800-engine-physics-chemistry-v3.md` | `SYMBODOC-3811` | Attention/KV/van't Hoff/Kraft/Q10 ratchet |
+| `SYMBODOC-3800-agent-prompt-pack.md` | `SYMBODOC-3800` | Ready-to-copy agent rules for docs modes |
+| `SYMBODOC-3801-architecture-adr.md` | `SYMBODOC-3801` | ADR D1–D12 + metrics freeze + EC ledger |
+| `SYMBODOC-3802-claim-ir-claimcache.md` | `SYMBODOC-3802` | Claim IR + \(H_{claim}\) + ClaimCache |
+| `SYMBODOC-3803-ingress-extract.md` | `SYMBODOC-3803` | OpenAPI/MD/HTML ingress + extract |
+| `SYMBODOC-3804-osmotic-pack-guards.md` | `SYMBODOC-3804` | Osmotic pack + Doc-R1b + MUST-Split |
+| `SYMBODOC-3805-hess-nli-gate.md` | `SYMBODOC-3805` | Fail-closed entailment gate |
+| `SYMBODOC-3806-freshness-pins.md` | `SYMBODOC-3806` | Version pins + webhook freshness |
+| `SYMBODOC-3807-conflict-cheeger-ising.md` | `SYMBODOC-3807` | Conflict priority; optional spectral/Ising |
+| `SYMBODOC-3808-mcp-docs-modes-rules.md` | `SYMBODOC-3808` | MCP modes + rules + private allowlist |
+| `SYMBODOC-3809-session-accounting.md` | `SYMBODOC-3809` | Session harness + Dual-Baseline report |
+| `SYMBODOC-3810-edge-suite-poa.md` | `SYMBODOC-3810` | EC1–EC12 suite + PoA epic close |
 
 ## Archive
 

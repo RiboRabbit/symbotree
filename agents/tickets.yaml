@@ -6463,3 +6463,184 @@ phases:
           Residual: plane L5/multi-host unlock presence + two-host peers
           (3712) — never invent.
         depends_on: [AGENT-3703, AGENT-3704, AGENT-3705, AGENT-3706, AGENT-3707, AGENT-3708, AGENT-3709, AGENT-3713]
+
+  - id: 48
+    name: SymboDoc Documentation Claim Packing
+    goal: >
+      Budgeted, claim-addressed, fidelity-honest documentation context for agents
+      (dual of CTXPACK code pack). Modes on pack_context (docs_comprehend /
+      docs_cite / docs_verify); ClaimCache; osmotic MUST-first pack; Hess gate;
+      webhook freshness; session accounting; EC1–EC12 PoA. Private plane only;
+      autonomy-edge byte-stable; mcp_tools_new=0 by default.
+    tickets:
+      - id: SYMBODOC-3801
+        title: ADR + metrics freeze + edge-case ledger
+        epic: SYMBODOC-3800
+        priority: 202
+        status: open
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3800-documentation-claim-packing-epic.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3801-architecture-adr.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3800-agent-prompt-pack.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3800-metric-ratchet-v1.md,
+            docs/project-files/README.md,
+          ]
+        notes: >
+          Charter ADR D1–D18: reuse comprehend/edit (schema-Δ cap);
+          compact markers t<=16; docs prefix<=400; query B=240; delta WS;
+          webhook-first; Dual-Baseline + stretch ρ>=0.70. See metric-ratchet-v1.
+          No implementation code in 3801. next_open(48)=SYMBODOC-3802.
+        depends_on: []
+
+      - id: SYMBODOC-3802
+        title: Claim IR + H_claim + ClaimCache
+        epic: SYMBODOC-3800
+        priority: 203
+        status: open
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3802-claim-ir-claimcache.md,
+          ]
+        notes: >
+          Landauer codec substrate. Cite byte-exact; ambiguous H_claim refuse
+          without claim_id (1803 dual). Library only — no MCP yet.
+        depends_on: [SYMBODOC-3801]
+
+      - id: SYMBODOC-3803
+        title: Ingress Markdown/OpenAPI/HTML normalize + extract
+        epic: SYMBODOC-3800
+        priority: 204
+        status: open
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3803-ingress-extract.md,
+          ]
+        notes: >
+          OpenAPI-first MUST extract; MD/HTML residual; card token cap t<=56
+          (EC3); samples/symbodoc fixtures.
+        depends_on: [SYMBODOC-3802]
+
+      - id: SYMBODOC-3804
+        title: Osmotic pack + mu-trim + Doc-R1b + MUST-Split
+        epic: SYMBODOC-3800
+        priority: 205
+        status: open
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3804-osmotic-pack-guards.md,
+          ]
+        notes: >
+          Default packer O(|C_q| log |C_q|); compact t<=16; task B=240;
+          working-set delta<=0.20; Doc-R1b uses measured docs S; MUST-Split.
+        depends_on: [SYMBODOC-3803]
+
+      - id: SYMBODOC-3805
+        title: Hess / NLI fail-closed gate
+        epic: SYMBODOC-3800
+        priority: 206
+        status: open
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3805-hess-nli-gate.md,
+          ]
+        notes: >
+          Fail-closed entailment before serve. FPR/FNR labeled gates before
+          3809 may claim unsupported<=0.05.
+        depends_on: [SYMBODOC-3804]
+
+      - id: SYMBODOC-3806
+        title: Version pins + webhook/sweep freshness
+        epic: SYMBODOC-3800
+        priority: 207
+        status: open
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3806-freshness-pins.md,
+          ]
+        notes: >
+          Poisson stale bound shows polling-only fails 0.01 target; webhook-first
+          required. Arrhenius Trust by modality.
+        depends_on: [SYMBODOC-3803]
+
+      - id: SYMBODOC-3807
+        title: Conflict Priority + optional Cheeger/Ising
+        epic: SYMBODOC-3800
+        priority: 208
+        status: open
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3807-conflict-cheeger-ising.md,
+          ]
+        notes: >
+          Default OFF. OpenAPI≻prose; frustration<=0.02; never drop OpenAPI MUST.
+          Opt-in community/consistency for large/conflicted corpora.
+        depends_on: [SYMBODOC-3804, SYMBODOC-3805]
+
+      - id: SYMBODOC-3808
+        title: MCP docs modes + agent rules + private allowlist
+        epic: SYMBODOC-3800
+        priority: 209
+        status: open
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3808-mcp-docs-modes-rules.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3800-agent-prompt-pack.md,
+          ]
+        notes: >
+          Reuse comprehend+focus=docs / edit=cite; mcp_tools_new=0;
+          tool-schema Δ<=80; docs prefix<=400; autonomy-edge byte-stable.
+        depends_on: [SYMBODOC-3804, SYMBODOC-3805]
+
+      - id: SYMBODOC-3809
+        title: Session accounting harness + committed report
+        epic: SYMBODOC-3800
+        priority: 210
+        status: open
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3809-session-accounting.md,
+          ]
+        notes: >
+          Dual of CTXPACK-1802. Floor ρ>=0.40 (p̂>=2); stretch >=0.70 for
+          codec=v1. Report schema_prefix_docs, delta_frac, card_p95.
+        depends_on: [SYMBODOC-3808, SYMBODOC-3806]
+
+      - id: SYMBODOC-3811
+        title: v2 iso-vocab adaptive prefix + MUST-anchor + PPR roam + evolve delta
+        epic: SYMBODOC-3800
+        priority: 211
+        status: open
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3800-v2-iso-vocab-anchor-ppr.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3800-engine-prefill-evict-metrics.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3800-engine-physics-chemistry-v3.md,
+          ]
+        notes: >
+          Compose in-tree STREAM/WORLD into docs: adaptive prefix (never blind
+          iso-vocab; 12-turn S=1941 costs 4076 vs 588 tiny); MUST as STREAM-303
+          anchor (99% truncation test); Approx-PPR C_q (d=0.85); evolve H(S)
+          empty-Δ; EX05 neighborhood; threshold floor on |C_q|<=32. Live
+          pack_context this session: rank.rs reduction 0.976, schema_ref on
+          call 2. ENGINE-401 TTFT=250+12n us; thermal W=n*TTFT*1e-6 (suite
+          >=0.75). MUST cost=0 in knapsack_evict_b. Cite via media_cost_tokens.
+          v3: attention +10 anchor / +20 modified; KV cite occupancy 16/4096;
+          van't Hoff pi=Mt/B; Kraft t>=8; no land/quest/travel for B_docs=240
+          (land floor 3600). mcp_tools_new=0; do not mutate STREAM prefix.
+        depends_on: [SYMBODOC-3804, SYMBODOC-3808]
+
+      - id: SYMBODOC-3810
+        title: Edge-case suite + PoA close
+        epic: SYMBODOC-3800
+        priority: 212
+        status: open
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3810-edge-suite-poa.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3800-documentation-claim-packing-epic.md,
+          ]
+        notes: >
+          EC1–EC12 + PoA + v2: adaptive prefix branch, MUST-anchor@99,
+          floor on 16-card stream, evolve empty-Δ. gate_pass closes phase 48.
+        depends_on: [SYMBODOC-3807, SYMBODOC-3809, SYMBODOC-3811]

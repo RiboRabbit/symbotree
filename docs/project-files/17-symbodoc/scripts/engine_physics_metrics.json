@@ -1,0 +1,225 @@
+{
+  "honesty": "engine-model + derived; not SYMBODOC-3809 live docs \u03c1",
+  "mcp_this_session": {
+    "prefill_rs": {
+      "raw_tokens": 1787,
+      "stream_tokens": 84,
+      "reduction_ratio": 0.952993844432009
+    },
+    "five_file_batch": {
+      "raw_tokens": 8672,
+      "stream_tokens": 384,
+      "reduction_ratio": 0.955719557195572
+    },
+    "schema_prefix_once": true,
+    "bytes_source": "plane_checkout"
+  },
+  "thermal_rows": [
+    {
+      "label": "this session prefill.rs",
+      "n_raw": 1787,
+      "n_packed": 84,
+      "ttft_raw_us": 21694.0,
+      "ttft_stream_us": 1258.0,
+      "ttft_speedup": 17.24483306836248,
+      "thermal_reduction": 0.9972741890059679,
+      "gate_0_75": true
+    },
+    {
+      "label": "this session 5-file batch",
+      "n_raw": 8672,
+      "n_packed": 384,
+      "ttft_raw_us": 104314.0,
+      "ttft_stream_us": 4858.0,
+      "ttft_speedup": 21.472622478386167,
+      "thermal_reduction": 0.9979378185943986,
+      "gate_0_75": true
+    },
+    {
+      "label": "this session combined bodies",
+      "n_raw": 10459,
+      "n_packed": 468,
+      "ttft_raw_us": 125758.0,
+      "ttft_stream_us": 5866.0,
+      "ttft_speedup": 21.438458915785883,
+      "thermal_reduction": 0.9979128093201332,
+      "gate_0_75": true
+    },
+    {
+      "label": "CTXPACK-1802 first-party (prior)",
+      "n_raw": 14560,
+      "n_packed": 571,
+      "ttft_raw_us": 174970.0,
+      "ttft_stream_us": 7102.0,
+      "ttft_speedup": 24.636722050126725,
+      "thermal_reduction": 0.998408187871453,
+      "gate_0_75": true
+    },
+    {
+      "label": "v0 4 pages + prefix",
+      "n_raw": 88800,
+      "n_packed": 3215,
+      "ttft_raw_us": 1065850.0,
+      "ttft_stream_us": 38830.0,
+      "ttft_speedup": 27.449137265001287,
+      "thermal_reduction": 0.99868101665253,
+      "gate_0_75": true
+    },
+    {
+      "label": "v1 4 pages + prefix",
+      "n_raw": 88800,
+      "n_packed": 1092,
+      "ttft_raw_us": 1065850.0,
+      "ttft_stream_us": 13354.0,
+      "ttft_speedup": 79.81503669312565,
+      "thermal_reduction": 0.9998459275619382,
+      "gate_0_75": true
+    },
+    {
+      "label": "1 page vs v0 pack",
+      "n_raw": 1850,
+      "n_packed": 3215,
+      "ttft_raw_us": 22450.0,
+      "ttft_stream_us": 38830.0,
+      "ttft_speedup": 0.5781612155549832,
+      "thermal_reduction": -2.0058014807680733,
+      "gate_0_75": false
+    },
+    {
+      "label": "1 page vs v1 pack",
+      "n_raw": 1850,
+      "n_packed": 512,
+      "ttft_raw_us": 22450.0,
+      "ttft_stream_us": 6394.0,
+      "ttft_speedup": 3.5111041601501407,
+      "thermal_reduction": 0.9211767170288329,
+      "gate_0_75": true
+    },
+    {
+      "label": "v1 query body vs 4 pages",
+      "n_raw": 7400,
+      "n_packed": 232,
+      "ttft_raw_us": 89050.0,
+      "ttft_stream_us": 3034.0,
+      "ttft_speedup": 29.350692155570204,
+      "thermal_reduction": 0.9989318360471645,
+      "gate_0_75": true
+    }
+  ],
+  "attention": {
+    "anchor_bonus": 10.0,
+    "modified_bonus": 20.0,
+    "must_dominates_unit_simplex": true
+  },
+  "kv": {
+    "page_bytes": 262144,
+    "max_resident": 4096,
+    "cite16_occupancy": 0.00390625,
+    "cite16_mib": 4.0,
+    "occupancy_gate": 0.01,
+    "occupancy_pass": true
+  },
+  "vant_hoff": [
+    {
+      "M": 8,
+      "pi_t12": 0.4,
+      "pi_t8": 0.26666666666666666,
+      "must_split": false,
+      "id_fits": true
+    },
+    {
+      "M": 18,
+      "pi_t12": 0.9,
+      "pi_t8": 0.6,
+      "must_split": false,
+      "id_fits": true
+    },
+    {
+      "M": 22,
+      "pi_t12": 1.1,
+      "pi_t8": 0.7333333333333333,
+      "must_split": true,
+      "id_fits": true
+    },
+    {
+      "M": 30,
+      "pi_t12": 1.5,
+      "pi_t8": 1.0,
+      "must_split": true,
+      "id_fits": true
+    },
+    {
+      "M": 31,
+      "pi_t12": 1.55,
+      "pi_t8": 1.0333333333333334,
+      "must_split": true,
+      "id_fits": false
+    }
+  ],
+  "kraft": [
+    {
+      "t": 12,
+      "n": 16,
+      "kraft": 0.00390625,
+      "ok": true
+    },
+    {
+      "t": 8,
+      "n": 16,
+      "kraft": 0.0625,
+      "ok": true
+    },
+    {
+      "t": 8,
+      "n": 30,
+      "kraft": 0.1171875,
+      "ok": true
+    },
+    {
+      "t": 4,
+      "n": 16,
+      "kraft": 1.0,
+      "ok": true
+    },
+    {
+      "t": 4,
+      "n": 17,
+      "kraft": 1.0625,
+      "ok": false
+    }
+  ],
+  "nli_temperature": {
+    "T": 1.5,
+    "p_T1": 0.8807970779778823,
+    "p_T15": 0.791391472673955,
+    "relative_drop": 0.10150533822067509
+  },
+  "q10": {
+    "lambda_per_day": 2.0,
+    "p_stale_1h": 0.07995558537067671,
+    "p_stale_24h": 0.8646647167633873,
+    "p_stale_1h_hot": 0.15351827510938587,
+    "sweep_hours_for_1pct": 0.12060403024201741
+  },
+  "ppr": {
+    "damping": 0.85,
+    "hops": {
+      "1": 0.85,
+      "2": 0.7224999999999999,
+      "3": 0.6141249999999999,
+      "4": 0.5220062499999999,
+      "5": 0.44370531249999995,
+      "6": 0.37714951562499993
+    },
+    "mixing_1e-3": 43
+  },
+  "land_docs_incompatible": true,
+  "asserts": {
+    "combined_thermal_ge_075": true,
+    "one_page_v0_fails": true,
+    "kraft_t8_16_ok": true,
+    "kraft_t4_17_fail": true,
+    "kv_occupancy_pass": true,
+    "docs_b_lt_land_floor": true
+  }
+}
