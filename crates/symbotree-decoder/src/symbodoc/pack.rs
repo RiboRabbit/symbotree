@@ -29,6 +29,7 @@ use crate::media_adapter::knapsack_evict_b;
 
 use super::budget::{claim_to_budget_item, kraft, needs_must_split, CARD_T_DEFAULT, MUST_SPLIT_T};
 use super::claim::{Claim, ClaimModality};
+use super::conflict::conflict_priority;
 
 /// STREAM-303 `symbolic_attention` anchor bonus (MUST ⇒ `is_anchor`).
 pub const ATTENTION_ANCHOR_BONUS: f64 = 10.0;
@@ -139,12 +140,11 @@ fn modality_base(modality: ClaimModality) -> f64 {
     }
 }
 
-fn osmotic_rank(modality: ClaimModality) -> u8 {
-    match modality {
-        ClaimModality::Must => 0,
-        ClaimModality::Should => 1,
-        ClaimModality::Example => 2,
-    }
+/// Osmotic rank is the 3807 conflict-priority stack (D3):
+/// OpenAPI MUST ≻ prose MUST ≻ SHOULD ≻ EXAMPLE. \(O(1)\) per card.
+/// All-Md 3804 fixtures keep the same relative MUST≻SHOULD≻EXAMPLE order.
+fn osmotic_rank(claim: &Claim) -> u8 {
+    conflict_priority(claim)
 }
 
 fn query_hit(claim: &Claim, query: &str) -> bool {
@@ -175,8 +175,8 @@ fn marker_for(claim: &Claim, split: bool) -> String {
 }
 
 fn cmp_pack_order(a: &Claim, b: &Claim, recently_cited: &HashSet<&str>) -> Ordering {
-    osmotic_rank(a.modality)
-        .cmp(&osmotic_rank(b.modality))
+    osmotic_rank(a)
+        .cmp(&osmotic_rank(b))
         .then_with(|| {
             claim_attention_weight(b, recently_cited)
                 .partial_cmp(&claim_attention_weight(a, recently_cited))
