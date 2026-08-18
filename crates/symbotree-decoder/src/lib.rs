@@ -38,8 +38,8 @@ pub mod intent;
 pub mod localize;
 pub mod media_adapter;
 pub mod rollback;
-pub mod symbodoc;
 pub mod surgery;
+pub mod symbodoc;
 pub mod topo_lock;
 pub mod usdt;
 pub mod verify_bundle;
@@ -89,12 +89,6 @@ pub use media_adapter::{
     MediaAdapterReport, MediaKind, MediaPatch, VerifyFixture, VerifySuiteReport,
     LOCKFILE_BASENAMES, MEDIA_ADAPTER_KIND, MEDIA_ADAPTER_SCHEMA, MEDIA_ADAPTER_TICKET,
 };
-pub use symbodoc::{
-    claim_to_budget_item, claim_token_cost, compact_marker, compute_evidence_content_hash,
-    compute_h_claim, extract_markdown_claims, extract_openapi_claims, fits_after_must_split,
-    needs_must_split, vant_hoff_pi, Claim, ClaimCache, ClaimModality, CiteError, EvidenceSpan,
-    ExtractReport, SourceKind, B_DOCS, CARD_T_DEFAULT, MUST_SPLIT_T, P95_CARD_T,
-};
 pub use rollback::{
     excise_with_stage4_guard, is_stage4_deny, rollback_after_stage4_deny, stage4_deny_reason,
     CachedSubtreePin, RollbackError, RollbackReport, Stage4DenyReason, Stage4GuardOptions,
@@ -103,6 +97,12 @@ pub use rollback::{
 pub use surgery::{
     apply_surgery, apply_surgery_cached, apply_surgery_concurrent,
     apply_surgery_same_millisecond_race, SurgeryEdit, SurgeryError, SurgeryReport,
+};
+pub use symbodoc::{
+    claim_to_budget_item, claim_token_cost, compact_marker, compute_evidence_content_hash,
+    compute_h_claim, extract_markdown_claims, extract_openapi_claims, fits_after_must_split,
+    needs_must_split, vant_hoff_pi, CiteError, Claim, ClaimCache, ClaimModality, EvidenceSpan,
+    ExtractReport, SourceKind, B_DOCS, CARD_T_DEFAULT, MUST_SPLIT_T, P95_CARD_T,
 };
 pub use topo_lock::{
     find_parameter_under, index_dag, nest_relation, reorder_intents_topologically,

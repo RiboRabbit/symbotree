@@ -165,7 +165,7 @@ impl ClaimCache {
              FROM claims WHERE id = ?1",
         )?;
         let row = stmt
-            .query_row(params![id as i64], |row| Self::row_to_parts(row))
+            .query_row(params![id as i64], Self::row_to_parts)
             .optional()?;
         match row {
             Some(parts) => Ok(Some(Self::parts_to_claim(parts)?)),
@@ -212,7 +212,7 @@ impl ClaimCache {
                     pred, args_json, compact, evidence_start, evidence_end, token_cost
              FROM claims WHERE h_claim = ?1 ORDER BY id",
         )?;
-        let rows = stmt.query_map(params![h_claim], |row| Self::row_to_parts(row))?;
+        let rows = stmt.query_map(params![h_claim], Self::row_to_parts)?;
         let mut out = Vec::new();
         for row in rows {
             out.push(Self::parts_to_claim(row?)?);
@@ -230,7 +230,7 @@ impl ClaimCache {
                     pred, args_json, compact, evidence_start, evidence_end, token_cost
              FROM claims WHERE path = ?1 AND version_pin = ?2 ORDER BY id",
         )?;
-        let rows = stmt.query_map(params![path, version_pin], |row| Self::row_to_parts(row))?;
+        let rows = stmt.query_map(params![path, version_pin], Self::row_to_parts)?;
         let mut out = Vec::new();
         for row in rows {
             out.push(Self::parts_to_claim(row?)?);

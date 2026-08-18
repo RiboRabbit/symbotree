@@ -71,6 +71,11 @@ pub fn extract_openapi_claims(
     let mut report = ExtractReport::default();
     let mut next_id = id_base;
     let bytes = source.as_bytes();
+    let ctx = EmitCtx {
+        path,
+        version_pin,
+        source,
+    };
 
     // Top-level security schemes → MUST.
     if let Some(components) = doc.get("components").and_then(|c| c.as_object()) {
@@ -80,17 +85,7 @@ pub fn extract_openapi_claims(
         {
             for name in schemes.keys() {
                 let pred = format!("security:{name}");
-                let claim = emit_must(
-                    &mut next_id,
-                    path,
-                    version_pin,
-                    &pred,
-                    vec![name.clone()],
-                    SourceKind::Openapi,
-                    bytes,
-                    source,
-                    &pred,
-                )?;
+                let claim = emit_must(&mut next_id, &ctx, &pred, vec![name.clone()], &pred)?;
                 report.openapi_must_count += 1;
                 report.claims.push(claim);
             }
@@ -151,17 +146,7 @@ pub fn extract_openapi_claims(
             }
 
             let needle = route.as_str();
-            let claim = emit_must(
-                &mut next_id,
-                path,
-                version_pin,
-                &pred,
-                args,
-                SourceKind::Openapi,
-                bytes,
-                source,
-                needle,
-            )?;
+            let claim = emit_must(&mut next_id, &ctx, &pred, args, needle)?;
             report.openapi_must_count += 1;
             report.claims.push(claim);
         }
@@ -180,11 +165,10 @@ pub fn extract_markdown_claims(
 ) -> Result<ExtractReport, IngressError> {
     let sections = markdown_sections(source);
     let mut report = ExtractReport::default();
-    let mut next_id = id_base;
     let lines: Vec<&str> = source.lines().collect();
     let bytes = source.as_bytes();
 
-    for sec in sections {
+    for (next_id, sec) in (id_base..).zip(sections) {
         let start_line = sec.heading_line;
         let end_line = sec.end_line;
         let start_byte = line_start_byte(source, start_line);
@@ -210,7 +194,6 @@ pub fn extract_markdown_claims(
                 content_hash: ch.0,
             },
         );
-        next_id += 1;
         if !card_within_p95(claim.token_cost) {
             return Err(IngressError::CardTooFat {
                 pred: claim.pred,
@@ -225,29 +208,31 @@ pub fn extract_markdown_claims(
     Ok(report)
 }
 
+struct EmitCtx<'a> {
+    path: &'a str,
+    version_pin: &'a str,
+    source: &'a str,
+}
+
 fn emit_must(
     next_id: &mut u64,
-    path: &str,
-    version_pin: &str,
+    ctx: &EmitCtx<'_>,
     pred: &str,
     args: Vec<String>,
-    source_kind: SourceKind,
-    _bytes: &[u8],
-    source: &str,
     needle: &str,
 ) -> Result<Claim, IngressError> {
-    let (start, end) = find_span(source, needle);
-    let span = &source[start..end];
+    let (start, end) = find_span(ctx.source, needle);
+    let span = &ctx.source[start..end];
     let ch = compute_evidence_content_hash(span);
     let claim = Claim::new(
         *next_id,
         ClaimModality::Must,
-        source_kind,
+        SourceKind::Openapi,
         pred,
         args,
-        version_pin,
+        ctx.version_pin,
         EvidenceSpan {
-            path: path.into(),
+            path: ctx.path.into(),
             start_byte: start,
             end_byte: end,
             content_hash: ch.0,
