@@ -1,6 +1,6 @@
 # SYMBODOC v2 — In-tree mechanisms, novel composition, math ledger
 
-**Status:** Open design increment (post metric-ratchet v1)  
+**Status:** Implemented (SYMBODOC-3811; N1, N3–N7 on the 3808 docs path)  
 **Read method:** `pack_context` comprehend on live private-plane (this session)  
 **Does not exist today:** docs packing. **Does exist:** STREAM rank, anchors, encode_dense, session accounting, roam PPR, evolve `H(S)`.  
 **This note:** compose those into **new** SymboDoc controls with proofs. Not Context7, not RAG, not a second MCP tool.

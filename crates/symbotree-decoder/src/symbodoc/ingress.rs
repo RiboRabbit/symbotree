@@ -145,6 +145,16 @@ pub fn extract_openapi_claims(
                 }
             }
 
+            // Error-branch statuses (EX05 `if` keep under retained MUST).
+            if let Some(responses) = op.get("responses").and_then(|v| v.as_object()) {
+                for code in responses.keys() {
+                    let c = code.trim();
+                    if c.starts_with('4') || c.starts_with('5') {
+                        args.push(format!("error:{c}"));
+                    }
+                }
+            }
+
             let needle = route.as_str();
             let claim = emit_must(&mut next_id, &ctx, &pred, args, needle)?;
             report.openapi_must_count += 1;
