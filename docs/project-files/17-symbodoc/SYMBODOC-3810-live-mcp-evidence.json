@@ -3,16 +3,17 @@
   "epic": "SYMBODOC-3800",
   "phase": 48,
   "status": "live_proven_post_redeploy",
-  "measured_at": "2026-08-18T15:22:44Z",
-  "workspace_tip_git_sha": "766f4ba9902e6a8ce1d8c97d601906dd6fc34657",
+  "measured_at": "2026-08-18T19:27:20Z",
+  "workspace_tip_git_sha": "306216f5f6916e7e4a5b4134a3b6b306c88abc3d",
   "draft_pr": 299,
-  "claim": "After private-plane MCP redeploy (tinf n1 run 32150844957), live pack_context docs path still proves 3811 N1/N3–N7 honesty on this 3810 turn: docs-first S=349<=400, second-call schema_emitted=false, roam ppr_wired=true / neighborhood_kind=approx_ppr, mixed code→docs iso_vocab extra S=0, evolve since=H(S) empty-Δ envelope 40 / stream_tokens=0, land/quest/travel+docs: docs_forbidden_primitive. Catalog 17 tools / 9-value mode, mcp_tools_new=0. Cheeger/Ising default OFF. Public autonomy-edge untouched. 3809 ρ not recooked. Dual-Baseline 3810 session ρ=0.3381 still misses 0.40, so gate_pass remains false and Phase 48 stays open.",
+  "claim": "After private-plane MCP redeploy (tinf n1 run 32173631165; prior n1 32150844957 kept in redeploys), live pack_context docs path still proves 3811 N1/N3–N7 honesty on this 3810 turn: docs-first S=349<=400, second-call schema_emitted=false, roam ppr_wired=true / neighborhood_kind=approx_ppr, mixed code→docs iso_vocab extra S=0, evolve since=H(S) empty-Δ envelope 40 / stream_tokens=0, land/quest/travel+docs: docs_forbidden_primitive. Catalog 17 tools / 9-value mode, mcp_tools_new=0. Cheeger/Ising default OFF. Public autonomy-edge untouched. 3809 ρ not recooked. Dual-Baseline 3810 session ρ=0.3381 still misses 0.40, so gate_pass remains false and Phase 48 stays open.",
   "deploy": {
     "plane": "symbotree-private-plane",
-    "tinf_n1_run": "https://github.com/RiboRabbit/tinf/actions/runs/32150844957",
-    "tinf_n1_run_id": 32150844957,
+    "tinf_n1_run": "https://github.com/RiboRabbit/tinf/actions/runs/32173631165",
+    "tinf_n1_run_id": 32173631165,
     "n1_status_at_measure": "in_progress",
-    "n1_created_at": "2026-08-18T14:50:55Z",
+    "n1_created_at": "2026-08-18T18:54:34Z",
+    "n1_head_sha": "84da4395e876fdc276ced4cfa6e01bfe58cf9c76",
     "fs_identity": "session",
     "plane_root_redacted": "…/tinf/work",
     "bytes_source": "plane_checkout",
@@ -20,6 +21,17 @@
     "allow_tools_public": "autonomy-edge",
     "SYMBOTREE_ALLOW_TOOLS_all_on_public": false
   },
+  "redeploys": [
+    {
+      "tinf_n1_run_id": 32150844957,
+      "tinf_n1_run": "https://github.com/RiboRabbit/tinf/actions/runs/32150844957",
+      "n1_created_at": "2026-08-18T14:50:55Z",
+      "measured_at": "2026-08-18T15:22:44Z",
+      "workspace_tip_git_sha": "766f4ba9902e6a8ce1d8c97d601906dd6fc34657",
+      "session_id_prefix": "deploy-3810-live",
+      "smokes_identical": true
+    }
+  ],
   "catalog": {
     "mcp_tools_new": 0,
     "tools": 17,
@@ -38,7 +50,7 @@
   "smokes": [
     {
       "id": "docs_first_prefix",
-      "session_id": "deploy-3810-live",
+      "session_id": "deploy-3810-n1c",
       "mode": "comprehend",
       "focus": ["docs:openapi-only"],
       "path": "samples/symbodoc/openapi-only.json",
@@ -60,7 +72,7 @@
     },
     {
       "id": "docs_second_no_reemit",
-      "session_id": "deploy-3810-live",
+      "session_id": "deploy-3810-n1c",
       "mode": "comprehend",
       "pass": true,
       "schema_emitted": false,
@@ -69,7 +81,7 @@
     },
     {
       "id": "docs_roam_ppr",
-      "session_id": "deploy-3810-roam2",
+      "session_id": "deploy-3810-n1c-roam",
       "mode": "roam",
       "focus": ["docs:openapi-only"],
       "pass": true,
@@ -80,7 +92,7 @@
     },
     {
       "id": "docs_land_forbidden",
-      "session_id": "deploy-3810-land",
+      "session_id": "deploy-3810-n1c-land",
       "mode": "land",
       "pass": true,
       "ok": false,
@@ -89,7 +101,7 @@
     },
     {
       "id": "docs_quest_forbidden",
-      "session_id": "deploy-3810-quest",
+      "session_id": "deploy-3810-n1c-quest",
       "mode": "quest",
       "pass": true,
       "ok": false,
@@ -98,7 +110,7 @@
     },
     {
       "id": "docs_travel_forbidden",
-      "session_id": "deploy-3810-travel",
+      "session_id": "deploy-3810-n1c-travel",
       "mode": "travel",
       "pass": true,
       "ok": false,
@@ -107,7 +119,7 @@
     },
     {
       "id": "mixed_code_then_docs_iso_vocab",
-      "session_id": "deploy-3810-iso",
+      "session_id": "deploy-3810-n1c-iso",
       "mode": "comprehend",
       "code_path": "crates/symbotree-decoder/src/symbodoc/mod.rs",
       "docs_path": "samples/symbodoc/openapi-only.json",
@@ -124,7 +136,7 @@
     },
     {
       "id": "evolve_empty_delta",
-      "session_id": "deploy-3810-live",
+      "session_id": "deploy-3810-n1c",
       "mode": "evolve",
       "since": "H(S)",
       "pass": true,
