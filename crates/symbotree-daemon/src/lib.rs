@@ -40,6 +40,9 @@
 //! baseline over the documented benchmark task list. It is a measurement
 //! surface only: no socket, no network, no GPU.
 //!
+//! SYMBODOC-3809 adds [`symbodoc_session`], the docs dual of that harness
+//! (`focus=docs:` on the existing `pack_context` tool; `mcp_tools_new=0`).
+//!
 //! CTXPACK-2001 adds [`delivery`], which generates the non-Cursor delivery
 //! channels for the packed-context discipline (`InitializeResult.instructions`
 //! and a portable memory file) from the one canonical rules file, so a
@@ -75,6 +78,7 @@ pub mod server;
 pub mod session_accounting;
 pub mod structured_refuse;
 pub mod symbodoc;
+pub mod symbodoc_session;
 pub mod task_algebra_suite;
 pub mod task_orchestrator;
 pub mod ultimate_fluency_poa;

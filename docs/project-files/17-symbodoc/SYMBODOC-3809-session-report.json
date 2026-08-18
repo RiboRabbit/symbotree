@@ -1,0 +1,432 @@
+{
+  "ticket": "SYMBODOC-3809",
+  "suite": "symbodoc-3809-session-suite",
+  "task_list": "samples/symbodoc/session/session-tasks.json",
+  "tokenizer": "approx_cl100k_offline",
+  "codec_version": "v1",
+  "schema_prefix_docs_tokens": 287,
+  "schema_prefix_emissions": 1,
+  "schema_ref": "symbodoc-claim-schema-v1",
+  "packed_rules_tokens": 473,
+  "delta_frac": null,
+  "card_p95": 12,
+  "session_reduction_ratio": 0.3836387434554974,
+  "stretch_target": 0.7,
+  "stretch_target_met": false,
+  "break_even_turn": 1,
+  "break_even_turn_id": "T01",
+  "short_session": {
+    "task_id": "T01",
+    "task_count": 1,
+    "baseline_pages_per_turn": 1,
+    "baseline": {
+      "system_prompt_tokens": 76,
+      "tool_schema_tokens": 7772,
+      "user_message_tokens": 16,
+      "assistant_message_tokens": 120,
+      "tool_call_tokens": 19,
+      "tool_reply_tokens": 357,
+      "session_tokens": 8360,
+      "billed_prompt_tokens": 16123,
+      "cached_prefix_billed_tokens": 8275,
+      "request_count": 2
+    },
+    "packed": {
+      "system_prompt_tokens": 549,
+      "tool_schema_tokens": 7772,
+      "user_message_tokens": 16,
+      "assistant_message_tokens": 120,
+      "tool_call_tokens": 35,
+      "tool_reply_tokens": 566,
+      "session_tokens": 9058,
+      "billed_prompt_tokens": 17310,
+      "cached_prefix_billed_tokens": 8989,
+      "request_count": 2
+    },
+    "session_reduction_ratio": -0.08349282296650729,
+    "packed_costs_more": true,
+    "packed_premium_tokens": 698,
+    "schema_prefix_emissions": 1,
+    "context_loss": false,
+    "honesty": "Doc-R1b short-session arm (hat_p=1, T01 only). Negative rho is allowed; do not stretch-brag."
+  },
+  "must_recall": 1.0,
+  "unsupported_rate": 0.0,
+  "baseline_pages_per_turn": 4,
+  "meets_session_target": false,
+  "dual_baseline_ok": true,
+  "tool_schema_delta": 0,
+  "ttft_raw_us": 47818,
+  "ttft_stream_us": 3682,
+  "thermal_reduction_ratio": 0.9944444793808883,
+  "cite_kv_occupancy": 0.001220703125,
+  "vant_hoff_pi": 0.2,
+  "kraft_ok": true,
+  "honesty": "measured docs session rho via approx_cl100k over the recorded 12-turn suite (hat_p=4); Dual-Baseline ok=true; freshness_soak cited from 3806; TTFT/thermal=simulate_ttft_us/thermal_work (not GPU traces); knapsack_evict_b is greedy; unsupported_rate is hash-quarantine rate not neural FPR/FNR; delta_frac None means 3808 dispatch does not pass prior_selected (full-body resend on the wire); ppr_wired=false; joules_reported=false; mcp_tools_new=0",
+  "mcp_tools_new": 0,
+  "ppr_wired": false,
+  "freshness_soak_stale_must": {
+    "source": "SYMBODOC-3806",
+    "closed_form": 0.0008329862075416861,
+    "monte_carlo": 0.00095,
+    "trials": 20000,
+    "seed": 3806,
+    "target": 0.01,
+    "meets": true,
+    "honesty": "library/derived closed-form + unit MC seed=3806 n=20000; 3809 did not re-simulate webhook events"
+  },
+  "joules_reported": false,
+  "task_count": 12,
+  "file_read_count": 17,
+  "unique_file_count": 4,
+  "response_budget_tokens": 8000,
+  "session_target": 0.4,
+  "context_loss": false,
+  "clamped_replies": 0,
+  "context_loss_silent_must": 0,
+  "baseline": {
+    "system_prompt_tokens": 76,
+    "tool_schema_tokens": 7772,
+    "user_message_tokens": 315,
+    "assistant_message_tokens": 1440,
+    "tool_call_tokens": 279,
+    "tool_reply_tokens": 13038,
+    "session_tokens": 22920,
+    "billed_prompt_tokens": 377102,
+    "cached_prefix_billed_tokens": 196598,
+    "request_count": 24
+  },
+  "packed": {
+    "system_prompt_tokens": 549,
+    "tool_schema_tokens": 7772,
+    "user_message_tokens": 315,
+    "assistant_message_tokens": 1440,
+    "tool_call_tokens": 486,
+    "tool_reply_tokens": 3565,
+    "session_tokens": 14127,
+    "billed_prompt_tokens": 270193,
+    "cached_prefix_billed_tokens": 72496,
+    "request_count": 24
+  },
+  "tasks": [
+    {
+      "id": "T01",
+      "title": "Orders API bearerAuth on write",
+      "paths": [
+        "samples/symbodoc/openapi-only.json"
+      ],
+      "baseline_reply_tokens": 1428,
+      "packed_reply_tokens": 566,
+      "reduction_ratio": 0.6036414565826331,
+      "context_loss": false,
+      "clamped": false,
+      "schema_prefix_emitted": true,
+      "must_markers": 3,
+      "must_recall": 1.0,
+      "silent_must_drops": 0,
+      "card_tokens": [
+        8,
+        8,
+        12
+      ],
+      "delta_frac": null,
+      "quarantined": 0,
+      "cumulative_baseline_tokens": 9431,
+      "cumulative_packed_tokens": 9058,
+      "cumulative_net_tokens": 373
+    },
+    {
+      "id": "T02",
+      "title": "Health liveness contract",
+      "paths": [
+        "samples/symbodoc/openapi-only.json"
+      ],
+      "baseline_reply_tokens": 1428,
+      "packed_reply_tokens": 260,
+      "reduction_ratio": 0.8179271708683473,
+      "context_loss": false,
+      "clamped": false,
+      "schema_prefix_emitted": false,
+      "must_markers": 2,
+      "must_recall": 1.0,
+      "silent_must_drops": 0,
+      "card_tokens": [
+        8,
+        12
+      ],
+      "delta_frac": null,
+      "quarantined": 0,
+      "cumulative_baseline_tokens": 11017,
+      "cumulative_packed_tokens": 9491,
+      "cumulative_net_tokens": 1526
+    },
+    {
+      "id": "T03",
+      "title": "POST /orders required body",
+      "paths": [
+        "samples/symbodoc/openapi-only.json"
+      ],
+      "baseline_reply_tokens": 1428,
+      "packed_reply_tokens": 260,
+      "reduction_ratio": 0.8179271708683473,
+      "context_loss": false,
+      "clamped": false,
+      "schema_prefix_emitted": false,
+      "must_markers": 2,
+      "must_recall": 1.0,
+      "silent_must_drops": 0,
+      "card_tokens": [
+        8,
+        12
+      ],
+      "delta_frac": null,
+      "quarantined": 0,
+      "cumulative_baseline_tokens": 12605,
+      "cumulative_packed_tokens": 9927,
+      "cumulative_net_tokens": 2678
+    },
+    {
+      "id": "T04",
+      "title": "GET order by id path parameter",
+      "paths": [
+        "samples/symbodoc/openapi-only.json"
+      ],
+      "baseline_reply_tokens": 1428,
+      "packed_reply_tokens": 260,
+      "reduction_ratio": 0.8179271708683473,
+      "context_loss": false,
+      "clamped": false,
+      "schema_prefix_emitted": false,
+      "must_markers": 2,
+      "must_recall": 1.0,
+      "silent_must_drops": 0,
+      "card_tokens": [
+        8,
+        12
+      ],
+      "delta_frac": null,
+      "quarantined": 0,
+      "cumulative_baseline_tokens": 14195,
+      "cumulative_packed_tokens": 10367,
+      "cumulative_net_tokens": 3828
+    },
+    {
+      "id": "T05",
+      "title": "Markdown SHOULD vs OpenAPI MUST auth",
+      "paths": [
+        "samples/symbodoc/md-only.md",
+        "samples/symbodoc/openapi-only.json"
+      ],
+      "baseline_reply_tokens": 882,
+      "packed_reply_tokens": 263,
+      "reduction_ratio": 0.7018140589569162,
+      "context_loss": false,
+      "clamped": false,
+      "schema_prefix_emitted": false,
+      "must_markers": 2,
+      "must_recall": 1.0,
+      "silent_must_drops": 0,
+      "card_tokens": [
+        8,
+        8
+      ],
+      "delta_frac": null,
+      "quarantined": 0,
+      "cumulative_baseline_tokens": 15255,
+      "cumulative_packed_tokens": 10824,
+      "cumulative_net_tokens": 4431
+    },
+    {
+      "id": "T06",
+      "title": "EXAMPLE curl from the orders guide",
+      "paths": [
+        "samples/symbodoc/md-only.md"
+      ],
+      "baseline_reply_tokens": 336,
+      "packed_reply_tokens": 231,
+      "reduction_ratio": 0.3125,
+      "context_loss": false,
+      "clamped": false,
+      "schema_prefix_emitted": false,
+      "must_markers": 0,
+      "must_recall": 1.0,
+      "silent_must_drops": 0,
+      "card_tokens": [
+        8
+      ],
+      "delta_frac": null,
+      "quarantined": 0,
+      "cumulative_baseline_tokens": 15752,
+      "cumulative_packed_tokens": 11234,
+      "cumulative_net_tokens": 4518
+    },
+    {
+      "id": "T07",
+      "title": "Mixed-conflict POST /items name required",
+      "paths": [
+        "samples/symbodoc/mixed-conflict/openapi.json",
+        "samples/symbodoc/mixed-conflict/README.md"
+      ],
+      "baseline_reply_tokens": 448,
+      "packed_reply_tokens": 250,
+      "reduction_ratio": 0.4419642857142857,
+      "context_loss": false,
+      "clamped": false,
+      "schema_prefix_emitted": false,
+      "must_markers": 1,
+      "must_recall": 1.0,
+      "silent_must_drops": 0,
+      "card_tokens": [
+        8
+      ],
+      "delta_frac": null,
+      "quarantined": 0,
+      "cumulative_baseline_tokens": 16380,
+      "cumulative_packed_tokens": 11680,
+      "cumulative_net_tokens": 4700
+    },
+    {
+      "id": "T08",
+      "title": "Place-order slice OpenAPI plus guide",
+      "paths": [
+        "samples/symbodoc/openapi-only.json",
+        "samples/symbodoc/md-only.md"
+      ],
+      "baseline_reply_tokens": 882,
+      "packed_reply_tokens": 326,
+      "reduction_ratio": 0.6303854875283447,
+      "context_loss": false,
+      "clamped": false,
+      "schema_prefix_emitted": false,
+      "must_markers": 3,
+      "must_recall": 1.0,
+      "silent_must_drops": 0,
+      "card_tokens": [
+        8,
+        8,
+        12,
+        9,
+        9
+      ],
+      "delta_frac": null,
+      "quarantined": 0,
+      "cumulative_baseline_tokens": 17441,
+      "cumulative_packed_tokens": 12204,
+      "cumulative_net_tokens": 5237
+    },
+    {
+      "id": "T09",
+      "title": "Hess verify Orders OpenAPI",
+      "paths": [
+        "samples/symbodoc/openapi-only.json"
+      ],
+      "baseline_reply_tokens": 1428,
+      "packed_reply_tokens": 296,
+      "reduction_ratio": 0.7927170868347339,
+      "context_loss": false,
+      "clamped": false,
+      "schema_prefix_emitted": false,
+      "must_markers": 4,
+      "must_recall": 1.0,
+      "silent_must_drops": 0,
+      "card_tokens": [
+        8,
+        8,
+        8,
+        12
+      ],
+      "delta_frac": null,
+      "quarantined": 0,
+      "cumulative_baseline_tokens": 19033,
+      "cumulative_packed_tokens": 12676,
+      "cumulative_net_tokens": 6357
+    },
+    {
+      "id": "T10",
+      "title": "Re-read POST /orders after T03",
+      "paths": [
+        "samples/symbodoc/openapi-only.json"
+      ],
+      "baseline_reply_tokens": 1428,
+      "packed_reply_tokens": 260,
+      "reduction_ratio": 0.8179271708683473,
+      "context_loss": false,
+      "clamped": false,
+      "schema_prefix_emitted": false,
+      "must_markers": 2,
+      "must_recall": 1.0,
+      "silent_must_drops": 0,
+      "card_tokens": [
+        8,
+        12
+      ],
+      "delta_frac": null,
+      "quarantined": 0,
+      "cumulative_baseline_tokens": 20631,
+      "cumulative_packed_tokens": 13122,
+      "cumulative_net_tokens": 7509
+    },
+    {
+      "id": "T11",
+      "title": "Cross-corpus required fields orders vs items",
+      "paths": [
+        "samples/symbodoc/openapi-only.json",
+        "samples/symbodoc/mixed-conflict/openapi.json"
+      ],
+      "baseline_reply_tokens": 1040,
+      "packed_reply_tokens": 288,
+      "reduction_ratio": 0.7230769230769231,
+      "context_loss": false,
+      "clamped": false,
+      "schema_prefix_emitted": false,
+      "must_markers": 3,
+      "must_recall": 1.0,
+      "silent_must_drops": 0,
+      "card_tokens": [
+        8,
+        12,
+        8
+      ],
+      "delta_frac": null,
+      "quarantined": 0,
+      "cumulative_baseline_tokens": 21850,
+      "cumulative_packed_tokens": 13609,
+      "cumulative_net_tokens": 8241
+    },
+    {
+      "id": "T12",
+      "title": "Full orders surface security POST GET",
+      "paths": [
+        "samples/symbodoc/openapi-only.json",
+        "samples/symbodoc/md-only.md"
+      ],
+      "baseline_reply_tokens": 882,
+      "packed_reply_tokens": 305,
+      "reduction_ratio": 0.6541950113378685,
+      "context_loss": false,
+      "clamped": false,
+      "schema_prefix_emitted": false,
+      "must_markers": 4,
+      "must_recall": 1.0,
+      "silent_must_drops": 0,
+      "card_tokens": [
+        8,
+        8,
+        8,
+        12
+      ],
+      "delta_frac": null,
+      "quarantined": 0,
+      "cumulative_baseline_tokens": 22920,
+      "cumulative_packed_tokens": 14127,
+      "cumulative_net_tokens": 8793
+    }
+  ],
+  "requires_live_daemon": false,
+  "requires_gpu": false,
+  "requires_network": false,
+  "packed_arm": "in-process dispatch_tool pack_context focus=docs: (3808 wire; clamp included)",
+  "public_edge_allow_tools": "autonomy-edge",
+  "widens_public_cloud_run": false,
+  "ok": true
+}
