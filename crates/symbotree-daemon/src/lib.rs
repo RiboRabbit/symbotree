@@ -78,6 +78,7 @@ pub mod server;
 pub mod session_accounting;
 pub mod structured_refuse;
 pub mod symbodoc;
+pub mod symbodoc_edge_poa;
 pub mod symbodoc_session;
 pub mod task_algebra_suite;
 pub mod task_orchestrator;

@@ -1,0 +1,313 @@
+{
+  "adr": "docs/project-files/17-symbodoc/SYMBODOC-3801-architecture-adr.md",
+  "allowlist_byte_stable": true,
+  "catalog_close_allowed": false,
+  "chaos_quarantine": [
+    "CHAOS_concurrent_cite"
+  ],
+  "cheeger_eval": "skipped",
+  "claim_bound": "gate_pass_iff_ec_12_of_12_and_v2_rows_pass_and_dual_baseline_rho_ge_0_40_hat_p_ge_2_and_mcp_tools_new_eq_0_and_allowlist_stable_and_3809_json_unmodified_and_silent_must_eq_0",
+  "epic": "SYMBODOC-3800",
+  "floors": {
+    "card_p95_ceiling": 16,
+    "docs_prefix_s_ceiling": 400,
+    "must_recall": 0.95,
+    "session_rho": 0.4,
+    "stale_must_ceiling": 0.01,
+    "stretch_is_extra_credit": true,
+    "stretch_rho": 0.7,
+    "tool_schema_delta_ceiling": 80,
+    "unsupported_ceiling": 0.05
+  },
+  "gate_pass": false,
+  "gate_pass_predicate": {
+    "chaos_not_in_ec_12": [
+      "CHAOS_concurrent_cite"
+    ],
+    "forbidden": [
+      "recook SYMBODOC-3809-session-report.json",
+      "raise hat_p to clear 0.40",
+      "omit short-session negative arm",
+      "Cheeger/Ising on default path",
+      "MiniLM/ONNX on hot path",
+      "joules",
+      "new MCP tool or mode",
+      "STREAM-304 / CACHE_LINE_* edit",
+      "widen public autonomy-edge / allowlist.rs"
+    ],
+    "formula": "gate_pass <=> EC1..EC12 pass AND V2 rows pass AND Dual-Baseline rho>=0.40 at hat_p>=2 AND short-session arm present AND mcp_tools_new=0 AND allowlist byte-stable AND 3809 JSON unmodified AND MUST recall>=0.95 AND silent MUST=0",
+    "required_ec": [
+      "EC1",
+      "EC2",
+      "EC3",
+      "EC4",
+      "EC5",
+      "EC6",
+      "EC7",
+      "EC8",
+      "EC9",
+      "EC10",
+      "EC11",
+      "EC12"
+    ],
+    "required_v2": [
+      "V2_adaptive_prefix",
+      "V2_must_anchor_99",
+      "V2_threshold_floor_16",
+      "V2_evolve_empty_delta"
+    ]
+  },
+  "historical_3809": {
+    "dual_baseline_ok": true,
+    "hat_p": 4,
+    "meets_session_target": false,
+    "path": "docs/project-files/17-symbodoc/SYMBODOC-3809-session-report.json",
+    "rho": 0.3836387434554974,
+    "unmodified": true
+  },
+  "joules_reported": false,
+  "live_3811_cited": {
+    "mcp_tools_new": 0,
+    "path": "docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json",
+    "present": true
+  },
+  "mcp_tools_expected": 17,
+  "mcp_tools_new": 0,
+  "mode_enum_len": 9,
+  "neural_nli": "not_shipped_fail_closed",
+  "next_open_48": "SYMBODOC-3810",
+  "pattern": "docs/project-files/16-agent-fluency/AGENT-3714-endstate-poa-notes.md",
+  "phase": 48,
+  "phase48_closed_iff": "gate_pass==true AND catalog.next_open(48) is None AND SYMBODOC-3810 implemented AND epic SYMBODOC-3800 Complete",
+  "phase48_not_closed_if": "gate_pass==false OR 3810 remains open OR rho advertised by cooking hat_p OR 3809 JSON rewritten",
+  "residuals": [
+    "rho=Some(0.33808900523560215) dual=true hat_p=4 floor=0.4"
+  ],
+  "rows": [
+    {
+      "citations": [
+        "crates/symbotree-decoder/src/symbodoc/pack.rs::b400_must_split_id_recall_1",
+        "crates/symbotree-decoder/src/symbodoc/budget.rs::vant_hoff_m22_at_t12_needs_split_m30_fits_at_tid8",
+        "crates/symbotree-daemon/tests/symbodoc_edge_cases.rs::ec1_must_split_id_recall"
+      ],
+      "id": "EC1",
+      "notes": "MUST-Split; Recall_id=1 if B>=8M",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-decoder/src/symbodoc/pack.rs::ec2_tiny_n_prefers_raw",
+        "crates/symbotree-daemon/tests/symbodoc_edge_cases.rs::ec2_doc_r1b_tiny_n"
+      ],
+      "id": "EC2",
+      "notes": "Doc-R1b one-shot tiny N prefers raw",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-decoder/src/symbodoc/pack.rs::m31_tid8_b240_id_recall_fails",
+        "crates/symbotree-daemon/tests/symbodoc_edge_cases.rs::ec3_fat_cards_split_or_fail"
+      ],
+      "id": "EC3",
+      "notes": "Fat cards: fail id-recall when Mt>B without split fit",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "docs/project-files/17-symbodoc/SYMBODOC-3809-session-report.json",
+        "docs/project-files/17-symbodoc/SYMBODOC-3810-session-report.json",
+        "crates/symbotree-daemon/tests/symbodoc_session_accounting.rs"
+      ],
+      "id": "EC4",
+      "notes": "Dual-Baseline: hat_p=4 testable; hat_p=1 short arm present and honest",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-decoder/src/symbodoc/conflict.rs::example_vs_openapi_must_drops_example_ec5",
+        "crates/symbotree-daemon/tests/symbodoc_edge_cases.rs::ec5_example_cannot_drop_openapi_must"
+      ],
+      "id": "EC5",
+      "notes": "Priority stack; EXAMPLE cannot drop OpenAPI MUST. Cheeger default OFF.",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-decoder/src/symbodoc/freshness.rs::webhook_soak_stale_must_le_0_01",
+        "crates/symbotree-daemon/tests/symbodoc_edge_cases.rs::ec6_stale_must_closed_form"
+      ],
+      "id": "EC6",
+      "notes": "P_stale closed-form 8.33e-4 <= 0.01 (3806 webhook math; not re-soaked)",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-decoder/src/symbodoc/hess.rs::hash_mismatch_is_unknown_fail_closed",
+        "crates/symbotree-decoder/src/symbodoc/hess.rs::quarantine_never_served_in_pack",
+        "crates/symbotree-daemon/tests/symbodoc_edge_cases.rs::ec7_hess_fail_closed"
+      ],
+      "id": "EC7",
+      "notes": "Neural NLI not shipped; Hess hash/OpenAPI fail-closed. FPR/FNR/ECE skipped.",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-daemon/src/platform.rs::dispatch_tool_applies_the_clamp_end_to_end_for_every_tool",
+        "crates/symbotree-daemon/tests/symbodoc_edge_cases.rs::ec8_docs_clamp_batch"
+      ],
+      "id": "EC8",
+      "notes": "Dispatch-point clamp; docs batch with tiny B stamps clamped=true",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-decoder/src/symbodoc/pack.rs::ec9_empty_prefers_raw",
+        "crates/symbotree-daemon/tests/symbodoc_edge_cases.rs::ec9_empty_corpus_prefers_raw"
+      ],
+      "id": "EC9",
+      "notes": "Empty corpus prefers raw (Doc-R1b)",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-decoder/src/symbodoc/cache.rs::ambiguous_h_claim_refuses_without_node_id",
+        "crates/symbotree-daemon/src/symbodoc.rs::edit_cite_ambiguous_h_claim_refuses_without_node_id",
+        "crates/symbotree-daemon/tests/symbodoc_edge_cases.rs::ec10_ambiguous_h_claim_refuses"
+      ],
+      "id": "EC10",
+      "notes": "Ambiguous H_claim refuses + ids (1803 dual)",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-decoder/src/symbodoc/conflict.rs::prose_must_vs_openapi_must_openapi_wins_ec11",
+        "crates/symbotree-daemon/src/symbodoc.rs::comprehend_docs_mixed_conflict_retains_openapi_must",
+        "crates/symbotree-daemon/tests/symbodoc_edge_cases.rs::ec11_openapi_wins_over_prose"
+      ],
+      "id": "EC11",
+      "notes": "D9 OpenAPI MUST ≻ prose MUST. Cheeger not reopened.",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-decoder/src/symbodoc/pack.rs::ec12_topic_shift_tv_gt_015_reseeds",
+        "crates/symbotree-daemon/tests/symbodoc_edge_cases.rs::ec12_tv_reseed"
+      ],
+      "id": "EC12",
+      "notes": "TV>0.15 query shift reseeds (prior_selected path). Corpus-level empty-Δ is N5, not TV.",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-daemon/src/symbodoc.rs::docs_schema_prefix_tokens_le_400",
+        "crates/symbotree-daemon/src/symbodoc.rs::mixed_code_then_docs_iso_vocab_extra_prefix_s_is_zero",
+        "docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json"
+      ],
+      "id": "V2_adaptive_prefix",
+      "notes": "docs-first S<=400; mixed extra S=0; never blind S=1941",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-decoder/src/symbodoc/pack.rs::must_survives_99_percent_truncation_on_pagerank_path",
+        "docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json"
+      ],
+      "id": "V2_must_anchor_99",
+      "notes": "must_anchor_path=pagerank_percentile; recall=1.0 at thr=99",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-decoder/src/symbodoc/pack.rs::tiny_stream_threshold_floor_keeps_must_at_thr80",
+        "crates/symbotree-daemon/src/symbodoc.rs::tiny_openapi_stream_echoes_threshold_floor",
+        "docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json"
+      ],
+      "id": "V2_threshold_floor_16",
+      "notes": "16-card stream threshold_floor_applied; MUST not percentile-dropped",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-decoder/src/symbodoc/pack.rs::empty_delta_when_since_matches_h_s",
+        "crates/symbotree-daemon/src/symbodoc.rs::evolve_unchanged_corpus_empty_delta_body_le_envelope",
+        "docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json"
+      ],
+      "id": "V2_evolve_empty_delta",
+      "notes": "since=H(S) empty-Δ body<=envelope 40",
+      "required": true,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-daemon/tests/symbodoc_edge_cases.rs::chaos_mid_session_pin_bump"
+      ],
+      "id": "CHAOS_pin_bump",
+      "notes": "PinStore invalidate+re-extract mid session",
+      "required": false,
+      "status": "pass"
+    },
+    {
+      "citations": [
+        "crates/symbotree-daemon/tests/symbodoc_edge_cases.rs::chaos_concurrent_cite_quarantine_reason"
+      ],
+      "id": "CHAOS_concurrent_cite",
+      "notes": "quarantine: ClaimCache is single-connection rusqlite; MCP dispatch is request-serialized. No concurrent-reindex soak exists. Not counted in EC 12/12.",
+      "required": false,
+      "status": "quarantine"
+    },
+    {
+      "citations": [
+        "crates/symbotree-daemon/tests/symbodoc_edge_cases.rs::chaos_webhook_storm"
+      ],
+      "id": "CHAOS_webhook_storm",
+      "notes": "Burst invalidate N=128; closed-form stale MUST still <=0.01",
+      "required": false,
+      "status": "pass"
+    }
+  ],
+  "session_3810": {
+    "card_p95": 12,
+    "codec_version": "v2-since",
+    "context_loss_silent_must": 0,
+    "dual_baseline_ok": true,
+    "empty_delta_turns": 3,
+    "evolve_turns": 8,
+    "hat_p": 4,
+    "meets_session_target": false,
+    "must_recall": 1.0,
+    "path": "docs/project-files/17-symbodoc/SYMBODOC-3810-session-report.json",
+    "present": true,
+    "rho": 0.33808900523560215,
+    "schema_prefix_docs_tokens": 349,
+    "short_session_present": true,
+    "tool_schema_delta": 0,
+    "unsupported_rate": 0.0
+  },
+  "stress_test": {
+    "empty_delta_cannot_invent_rho": "Empty-Δ cannot create ρ if later turns still re-send the 7772-token tool catalog; report that bound rather than inventing a codec win.",
+    "openapi_only_typed_client": "OpenAPI-only + typed client + code pack_context still beats SymboDoc when prose adds no contracts.",
+    "simpler_wins_when": "corpus is contract-thin (OpenAPI-only)."
+  },
+  "ticket": "SYMBODOC-3810",
+  "title": "SymboDoc edge-case suite + end-state PoA (Phase 48 close)",
+  "warm_p95_pack_ms": {
+    "honesty": "unmeasured this turn; do not invent timers. Epic §8 target ≤200ms; ADR |C_q|≤80 target ≤80ms.",
+    "measured": false
+  },
+  "workspace_tip_git_sha": "43b6e26f1ed309631f6f6e60ffbcad3cc97266e7"
+}

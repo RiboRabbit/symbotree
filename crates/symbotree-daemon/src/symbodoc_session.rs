@@ -83,6 +83,13 @@ pub struct DocsSessionAccountingOptions {
     pub root: PathBuf,
     pub budget_tokens: Option<usize>,
     pub baseline_pages_per_turn: usize,
+    /// SYMBODOC-3810: pass `since=H(S)` / `mode=evolve` on later turns when
+    /// this turn's gold MUST preds already sit in the session working set.
+    /// Default false keeps the 3809 v1 wire (full-body resend; historical JSON).
+    pub pass_since_h_s: bool,
+    /// Report `ticket` stamp. Default SYMBODOC-3809 so the historical harness
+    /// stays bit-stable on headline fields.
+    pub ticket: String,
 }
 
 impl Default for DocsSessionAccountingOptions {
@@ -91,6 +98,8 @@ impl Default for DocsSessionAccountingOptions {
             root: PathBuf::from("."),
             budget_tokens: None,
             baseline_pages_per_turn: DEFAULT_BASELINE_PAGES_PER_TURN,
+            pass_since_h_s: false,
+            ticket: "SYMBODOC-3809".into(),
         }
     }
 }
@@ -140,6 +149,12 @@ pub struct DocsSessionTaskReport {
     pub cumulative_baseline_tokens: usize,
     pub cumulative_packed_tokens: usize,
     pub cumulative_net_tokens: i64,
+    #[serde(default)]
+    pub empty_delta: bool,
+    #[serde(default)]
+    pub since_passed: bool,
+    #[serde(default)]
+    pub packed_mode: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -216,6 +231,13 @@ pub struct DocsSessionAccountingReport {
     pub baseline: SessionTotals,
     pub packed: SessionTotals,
     pub tasks: Vec<DocsSessionTaskReport>,
+    /// 3810: `since=H(S)` lever armed (MUST-safe). 3809 historical path is false.
+    #[serde(default)]
+    pub pass_since_h_s: bool,
+    #[serde(default)]
+    pub empty_delta_turns: usize,
+    #[serde(default)]
+    pub evolve_turns: usize,
     pub requires_live_daemon: bool,
     pub requires_gpu: bool,
     pub requires_network: bool,
@@ -370,15 +392,36 @@ fn baseline_call_args(paths: &[String], hat_p: usize) -> Value {
     })
 }
 
-fn packed_call_args(paths: &[String], focus: &[String], session_id: &str) -> Value {
+fn packed_call_args(
+    paths: &[String],
+    focus: &[String],
+    session_id: &str,
+    mode: &str,
+    since: Option<&str>,
+) -> Value {
+    let mut arguments = json!({
+        "paths": paths,
+        "mode": mode,
+        "focus": focus,
+        "session_id": session_id,
+    });
+    if let Some(s) = since {
+        arguments["since"] = json!(s);
+    }
     json!({
         "name": "pack_context",
-        "arguments": {
-            "paths": paths,
-            "mode": "comprehend",
-            "focus": focus,
-            "session_id": session_id,
-        }
+        "arguments": arguments
+    })
+}
+
+fn gold_covered_by_session(task: &DocsSessionTask, session_markers: &[String]) -> bool {
+    if task.gold_must_preds.is_empty() {
+        return true;
+    }
+    task.gold_must_preds.iter().all(|pred| {
+        session_markers
+            .iter()
+            .any(|m| m.contains(pred.as_str()) || m.contains(&format!("#{pred}")))
     })
 }
 
@@ -468,6 +511,8 @@ struct Replay {
     delta_fracs: Vec<f64>,
     max_selected: usize,
     max_must_markers: usize,
+    empty_delta_turns: usize,
+    evolve_turns: usize,
 }
 
 fn focus_for(task: &DocsSessionTask) -> Vec<String> {
@@ -496,8 +541,13 @@ fn replay_docs_session(
         baseline_system_tokens + packed_rules_tokens,
         tool_schema_tokens,
     );
-    let session_id = format!("symbodoc-3809-{session_suffix}");
+    let session_id = if options.pass_since_h_s {
+        format!("symbodoc-3810-{session_suffix}")
+    } else {
+        format!("symbodoc-3809-{session_suffix}")
+    };
     let mut task_reports = Vec::with_capacity(tasks.len());
+    let mut session_markers: Vec<String> = Vec::new();
     let mut replay = Replay {
         baseline: SessionTotals::default(),
         packed: SessionTotals::default(),
@@ -518,9 +568,11 @@ fn replay_docs_session(
         delta_fracs: Vec::new(),
         max_selected: 0,
         max_must_markers: 0,
+        empty_delta_turns: 0,
+        evolve_turns: 0,
     };
 
-    for task in tasks {
+    for (turn_idx, task) in tasks.iter().enumerate() {
         let abs_paths: Vec<String> = task.paths.iter().map(|p| resolve_path(root, p)).collect();
         replay.file_read_count += task.paths.len();
         let user_tokens = tokens(&task.user_message);
@@ -542,20 +594,32 @@ fn replay_docs_session(
         baseline.push_turn(user_tokens, baseline_call_tokens, baseline_reply_tokens, 0);
 
         let focus = focus_for(task);
+        let gold_covered = gold_covered_by_session(task, &session_markers);
+        let pass_since = options.pass_since_h_s && turn_idx > 0 && !task.verify && gold_covered;
+        let packed_mode = if pass_since { "evolve" } else { "comprehend" };
+        let since_arg = if pass_since { Some("H(S)") } else { None };
         let mut args = json!({
             "paths": abs_paths,
-            "mode": "comprehend",
+            "mode": packed_mode,
             "focus": focus,
             "session_id": session_id,
         });
+        if let Some(since) = since_arg {
+            args["since"] = json!(since);
+        }
         if let Some(budget) = options.budget_tokens {
             args["budget_tokens"] = json!(budget);
         }
         let reply = dispatch_tool("pack_context", args)
             .map_err(|e| anyhow!("dispatch_tool pack_context {}: {e}", task.id))?;
         let packed_reply_tokens = payload_tokens(&reply);
-        let packed_call_tokens =
-            payload_tokens(&packed_call_args(&task.paths, &focus, &session_id));
+        let packed_call_tokens = payload_tokens(&packed_call_args(
+            &task.paths,
+            &focus,
+            &session_id,
+            packed_mode,
+            since_arg,
+        ));
         let reply_prefix_tokens = reply
             .get("schema_prefix")
             .and_then(Value::as_str)
@@ -630,9 +694,27 @@ fn replay_docs_session(
         if let Some(d) = delta_frac {
             replay.delta_fracs.push(d);
         }
+        let empty_delta = reply
+            .get("empty_delta")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        if empty_delta {
+            replay.empty_delta_turns += 1;
+        }
+        if packed_mode == "evolve" {
+            replay.evolve_turns += 1;
+        }
 
         let claims = extract_claims_for_paths(root, &task.paths)?;
-        let (turn_recall, silent) = must_recall_for_task(task, &markers, &claims);
+        let recall_markers: Vec<String> = if empty_delta {
+            session_markers.clone()
+        } else {
+            markers.clone()
+        };
+        let (turn_recall, silent) = must_recall_for_task(task, &recall_markers, &claims);
+        if !empty_delta {
+            session_markers.extend(markers.iter().cloned());
+        }
         if !task.gold_must_preds.is_empty() {
             let cited: HashSet<&str> = HashSet::new();
             let neighborhood =
@@ -678,6 +760,9 @@ fn replay_docs_session(
             cumulative_packed_tokens: packed.session_tokens_so_far(),
             cumulative_net_tokens: baseline.session_tokens_so_far() as i64
                 - packed.session_tokens_so_far() as i64,
+            empty_delta,
+            since_passed: pass_since,
+            packed_mode: packed_mode.to_string(),
         });
     }
 
@@ -855,14 +940,32 @@ pub fn run_docs_session_accounting(
         }
     }
 
-    let honesty = format!(
-        "measured docs session rho via approx_cl100k over the recorded 12-turn suite \
+    let codec_version = if options.pass_since_h_s {
+        "v2-since"
+    } else {
+        "v1"
+    };
+    let honesty = if options.pass_since_h_s {
+        format!(
+            "SYMBODOC-3810 remeasure of the 12-turn suite with MUST-safe since=H(S)/mode=evolve \
+on later turns whose gold MUST already sit in the session working set (not a recook of \
+SYMBODOC-3809-session-report.json). hat_p={hat_p}; Dual-Baseline ok={dual_baseline_ok}; \
+empty_delta_turns={}; evolve_turns={}; freshness_soak cited from 3806; \
+TTFT/thermal=simulate_ttft_us/thermal_work (not GPU traces); knapsack_evict_b is greedy; \
+unsupported_rate is hash-quarantine rate not neural FPR/FNR; ppr_wired=false on comprehend \
+seed turns; joules_reported=false; mcp_tools_new={mcp_tools_new}",
+            full.empty_delta_turns, full.evolve_turns
+        )
+    } else {
+        format!(
+            "measured docs session rho via approx_cl100k over the recorded 12-turn suite \
 (hat_p={hat_p}); Dual-Baseline ok={dual_baseline_ok}; freshness_soak cited from 3806; \
 TTFT/thermal=simulate_ttft_us/thermal_work (not GPU traces); knapsack_evict_b is greedy; \
 unsupported_rate is hash-quarantine rate not neural FPR/FNR; delta_frac None means 3808 \
 dispatch does not pass prior_selected (full-body resend on the wire); ppr_wired=false; \
 joules_reported=false; mcp_tools_new={mcp_tools_new}"
-    );
+        )
+    };
 
     let ok = full.clamped_replies == 0
         && full.silent_must == 0
@@ -878,11 +981,11 @@ joules_reported=false; mcp_tools_new={mcp_tools_new}"
         && !(stretch_target_met && session_reduction_ratio + f64::EPSILON < SESSION_STRETCH_TARGET);
 
     Ok(DocsSessionAccountingReport {
-        ticket: "SYMBODOC-3809".into(),
+        ticket: options.ticket.clone(),
         suite,
         task_list: SESSION_TASKS_REL_PATH.into(),
         tokenizer: ApproxCl100kTokenizer::MODEL_ID.into(),
-        codec_version: "v1".into(),
+        codec_version: codec_version.into(),
         schema_prefix_docs_tokens,
         schema_prefix_emissions: full.schema_prefix_emissions,
         schema_ref: DOCS_SCHEMA_PREFIX_REF.into(),
@@ -938,6 +1041,9 @@ joules_reported=false; mcp_tools_new={mcp_tools_new}"
         baseline: full.baseline,
         packed: full.packed,
         tasks: full.tasks,
+        pass_since_h_s: options.pass_since_h_s,
+        empty_delta_turns: full.empty_delta_turns,
+        evolve_turns: full.evolve_turns,
         requires_live_daemon: false,
         requires_gpu: false,
         requires_network: false,
@@ -966,6 +1072,8 @@ mod tests {
             root: repo_root(),
             budget_tokens: None,
             baseline_pages_per_turn: DEFAULT_BASELINE_PAGES_PER_TURN,
+            pass_since_h_s: false,
+            ticket: "SYMBODOC-3809".into(),
         }
     }
 

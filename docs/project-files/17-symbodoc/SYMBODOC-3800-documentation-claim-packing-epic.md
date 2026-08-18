@@ -103,7 +103,7 @@ Fallback: a **single** extra enum `docs` if models ignore focus tokens (still no
 | **SYMBODOC-3807** | Conflict Priority + optional Cheeger/Ising | 208 | Open | EC5/EC11; opt-in spectral/consistency |
 | **SYMBODOC-3808** | MCP docs modes + agent rules + private allowlist | 209 | Open | Delivery path; **not** public edge |
 | **SYMBODOC-3809** | Session accounting harness + committed report | 210 | Open | Dual of CTXPACK-1802 for docs |
-| **SYMBODOC-3810** | Edge-case suite + PoA close | 212 | Open | EC1–EC12 harness + v2 tests; epic gate |
+| **SYMBODOC-3810** | Edge-case suite + PoA close | 212 | Open (`gate_pass=false`; ρ=0.3381) | EC1–EC12 + v2 suite shipped; Dual-Baseline floor miss; epic not closed |
 | **SYMBODOC-3811** | v2 iso-vocab / anchor / PPR / evolve | 211 | `live_proven_post_redeploy` | Reuse STREAM/WORLD; adaptive prefix; MUST-as-anchor |
 
 **Dependency DAG**
@@ -144,6 +144,8 @@ Fallback: a **single** extra enum `docs` if models ignore focus tokens (still no
 ---
 
 ## 8. Success definition (falsifiable)
+
+**First 3810 PoA (this epic track):** suite + Dual-Baseline remeasure committed; `gate_pass=false` because \(\rho=0.33808900523560215<0.40\) at \(\hat p=4\). Phase 48 stays open. Do not recook 3809.
 
 **Achieved** when SYMBODOC-3810 commits evidence with all of:
 
