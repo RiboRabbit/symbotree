@@ -14,6 +14,7 @@ Use when SymboDoc docs modes are available on `pack_context` (private plane).
 7. **Freshness:** refuse low `trust_min` / stale pin.
 8. **Keep cards tiny.** If a card is a paragraph, the packer is wrong — ask for compact markers.
 9. **Public edge:** if docs pack is absent, say so once — do not invent SymboDoc.
+10. **No new tools/modes.** `mcp_tools_new=0`. Never invent `docs_comprehend` / `docs_cite` / `docs_verify`. land/quest/travel are forbidden on docs tasks (LIVE-0004).
 
 ## Anti-patterns
 
