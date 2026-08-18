@@ -44,19 +44,10 @@ const EIGEN_EPS: f64 = 1e-12;
 
 /// Explicit opt-in for Cheeger / Ising. Default-off path must not allocate
 /// community state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ConflictOpts {
     pub cheeger: bool,
     pub ising: bool,
-}
-
-impl Default for ConflictOpts {
-    fn default() -> Self {
-        Self {
-            cheeger: false,
-            ising: false,
-        }
-    }
 }
 
 /// Honesty envelope echoed on docs replies (D10).
@@ -636,6 +627,7 @@ fn fiedler_jacobi(n: usize, adj: &[Vec<usize>], deg: &[f64]) -> Vec<f64> {
     evecs[idx].clone()
 }
 
+#[allow(clippy::needless_range_loop)]
 fn jacobi_eigh(mut a: Vec<Vec<f64>>) -> (Vec<f64>, Vec<Vec<f64>>) {
     let n = a.len();
     let mut v = vec![vec![0.0; n]; n];
@@ -1057,9 +1049,9 @@ mod tests {
             gated.pack.selected, pack.selected,
             "flag-off gated selected must be bit-identical to 3804 docs_pack"
         );
-        assert_eq!(gated.conflict.cheeger_on, false);
-        assert_eq!(gated.conflict.ising_on, false);
-        assert_eq!(gated.conflict.community_restricted, false);
+        assert!(!gated.conflict.cheeger_on);
+        assert!(!gated.conflict.ising_on);
+        assert!(!gated.conflict.community_restricted);
         assert!(gated.conflict.graph_skipped);
     }
 
