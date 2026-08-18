@@ -6720,9 +6720,17 @@ phases:
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3810-edge-suite-poa.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3810-endstate-poa-evidence.json,
+            docs/project-files/17-symbodoc/SYMBODOC-3810-session-report.json,
             docs/project-files/17-symbodoc/SYMBODOC-3800-documentation-claim-packing-epic.md,
+            crates/symbotree-daemon/tests/symbodoc_edge_cases.rs,
+            crates/symbotree-daemon/src/symbodoc_edge_poa.rs,
           ]
         notes: >
-          EC1–EC12 + PoA + v2: adaptive prefix branch, MUST-anchor@99,
-          floor on 16-card stream, evolve empty-Δ. gate_pass closes phase 48.
+          Suite + PoA shipped; gate_pass=false. EC 12/12 pass; v2 rows pass;
+          Dual-Baseline ρ=0.33808900523560215 at hat_p=4 (floor 0.40 miss);
+          short arm ρ=-0.1039 present; 3809 JSON unmodified
+          (ρ=0.3836387434554974); mcp_tools_new=0; allowlist byte-stable;
+          silent MUST=0; cheeger_eval=skipped; concurrent-cite quarantined.
+          next_open(48)=SYMBODOC-3810. Epic not closed. Do not cook hat_p.
         depends_on: [SYMBODOC-3807, SYMBODOC-3809, SYMBODOC-3811]
