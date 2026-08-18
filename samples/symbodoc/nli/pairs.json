@@ -1,0 +1,26 @@
+{
+  "honesty": "exact hash/OpenAPI equality only; neural NLI not shipped; FPR/FNR/ECE skipped",
+  "backend": "hash_equality",
+  "smt_envelope_ms": 50,
+  "neural_nli": false,
+  "pairs": [
+    {
+      "id": "pos-hash",
+      "label": "support",
+      "backend": "hash_equality",
+      "note": "content_hash(evidence) == claim.evidence.content_hash"
+    },
+    {
+      "id": "neg-mismatch",
+      "label": "unknown",
+      "backend": "hash_equality",
+      "note": "fail-closed: hash mismatch never supports"
+    },
+    {
+      "id": "neg-openapi-wrong-method",
+      "label": "contradict",
+      "backend": "openapi_exact",
+      "note": "path exists, claimed method absent"
+    }
+  ]
+}

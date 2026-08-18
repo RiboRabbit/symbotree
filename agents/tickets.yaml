@@ -6552,21 +6552,28 @@ phases:
           prefer_raw=true; synthetic delta |Δ|/body<=0.20; budget error<=0.02
           on filling corpus; MUST retained after knapsack_evict_b; Kraft t=8
           n=16 OK. EC1/EC2/EC3/EC9. P9 attention bonuses bound, symbolic_attention
-          KV stub (modality-monotone exact). mcp_tools_new=0. next_open(48)=SYMBODOC-3805.
+          KV stub (modality-monotone exact). mcp_tools_new=0. 3805 Hess also
+          green this epic track; next_open(48)=SYMBODOC-3808.
         depends_on: [SYMBODOC-3803]
 
       - id: SYMBODOC-3805
         title: Hess / NLI fail-closed gate
         epic: SYMBODOC-3800
         priority: 206
-        status: open
+        status: implemented
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3805-hess-nli-gate.md,
+            crates/symbotree-decoder/src/symbodoc/hess.rs,
+            samples/symbodoc/nli/,
           ]
         notes: >
-          Fail-closed entailment before serve. FPR/FNR labeled gates before
-          3809 may claim unsupported<=0.05.
+          IMPLEMENTED 2026-08-18. entails() exact hash + OpenAPI method/path
+          lookup; unknown/contradict quarantined and never packed. SMT 50ms
+          envelope honored by hash backend (256 hashes). Neural NLI not
+          shipped; FPR/FNR/ECE skipped honestly. mcp_tools_new=0; no new
+          mode enum. next_open(48)=SYMBODOC-3808 (MCP docs focus); 3806
+          webhook is independently open (depends 3803).
         depends_on: [SYMBODOC-3804]
 
       - id: SYMBODOC-3806

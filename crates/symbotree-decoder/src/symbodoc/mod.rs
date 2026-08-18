@@ -1,4 +1,4 @@
-//! SYMBODOC-3802/3803/3804 — Claim IR, ClaimCache, budget helpers, ingress, pack.
+//! SYMBODOC-3802/3803/3804/3805 — Claim IR, cache, ingress, pack, Hess gate.
 //!
 //! Dual of AstCache for documentation claims. Library only: no MCP surface,
 //! no STREAM prefix edits, no land/quest/travel.
@@ -6,6 +6,7 @@
 pub mod budget;
 pub mod cache;
 pub mod claim;
+pub mod hess;
 pub mod ingress;
 pub mod pack;
 
@@ -17,6 +18,10 @@ pub use cache::{CiteError, ClaimCache, ClaimCacheError};
 pub use claim::{
     claim_token_cost, compact_marker, compute_evidence_content_hash, compute_h_claim, Claim,
     ClaimModality, EvidenceSpan, SourceKind,
+};
+pub use hess::{
+    admit_claims, docs_pack_gated, entails, EntailLabel, Entailment, GatedPack, QuarantineRecord,
+    HESS_SMT_ENVELOPE,
 };
 pub use ingress::{extract_markdown_claims, extract_openapi_claims, ExtractReport, IngressError};
 pub use pack::{
