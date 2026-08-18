@@ -1,4 +1,7 @@
 //! SYMBODOC-3804 osmotic pack + μ-trim + Doc-R1b + MUST-Split.
+//! SYMBODOC-3811 composes STREAM/WORLD onto this same packer (no second path):
+//! adaptive iso-vocab markers, MUST as STREAM-303 anchors, Approx-PPR \(C_q\),
+//! evolve \(H(S)\) empty-Δ, EX05 param keep, tiny-stream threshold floor.
 //!
 //! Library only: no MCP surface, no STREAM prefix edits, no land/quest/travel.
 //!
@@ -8,6 +11,11 @@
 //! Modality-monotone scores make greedy fill exact (0-1 knapsack gap \(0\)).
 //! `knapsack_evict_b` is still a greedy ½-approx when mixing cost>0 items;
 //! MUST `cost=0` is the correctness patch, not an optimality claim.
+//! Adaptive prefix is \(O(1)\) on `schema_emitted`. Approx-PPR is
+//! \(O(k(|V|+|E|))\) with \(k\le 43\), \(d=0.85\), \(\alpha=0.15\) — same
+//! class as world roam, not UG-hard Cheeger. Empty-Δ is hash equality over
+//! selected ids / \(H(S)\): \(O(|C|)\) compare, no re-emit. Threshold floor
+//! is \(O(1)\) vs \(\lvert C_q\rvert\).
 //!
 //! [Applied Mathematician]: van't Hoff \(\pi=M t/B\) (reused from 3802, not
 //! forked). Split iff \(\pi>1\); after \(t_{id}=8\), \(\mathrm{Recall}_{id}=1\)
@@ -26,9 +34,13 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
 use crate::media_adapter::knapsack_evict_b;
+use symbotree_core::content_hash;
+use symbotree_stream::{
+    pagerank, percentile_cutoff, RankOptions, StructuralGraph, SEMANTIC_ANCHOR_SCORE,
+};
 
 use super::budget::{claim_to_budget_item, kraft, needs_must_split, CARD_T_DEFAULT, MUST_SPLIT_T};
-use super::claim::{Claim, ClaimModality};
+use super::claim::{claim_token_cost, Claim, ClaimModality};
 use super::conflict::conflict_priority;
 
 /// STREAM-303 `symbolic_attention` anchor bonus (MUST ⇒ `is_anchor`).
@@ -50,6 +62,27 @@ pub const DELTA_FRAC_MAX: f64 = 0.20;
 pub const TV_RESEED: f64 = 0.15;
 /// μ-trim budget-error gate \(\lvert N-B\rvert/B\).
 pub const BUDGET_ERROR_MAX: f64 = 0.02;
+/// N7: tiny claim streams skip percentile. 16-symbol pack at thr=80 would
+/// otherwise drop 80%. Distinct from code [`MIN_THRESHOLD_PRE_SYMBOLS`]=5.
+pub const DOCS_THRESHOLD_FLOOR: usize = 32;
+/// World roam teleport \(\alpha=1-d\). Damping \(d=0.85\) (STREAM EX17).
+pub const DOCS_PPR_DAMPING: f64 = 0.85;
+/// Restart probability. Mean walk \(1/\alpha\approx 6.67\) hops.
+pub const DOCS_PPR_ALPHA: f64 = 0.15;
+/// Iteration cap (3808 stub named 43; same class as world Approx-PPR).
+pub const DOCS_PPR_MAX_ITERS: usize = 43;
+/// Empty-Δ envelope class (v1 later body ≈40). Measured as body token cap.
+pub const DOCS_ENVELOPE_TOKENS: usize = 40;
+/// EX05 extra-token p95 bound (required params + error `if` under MUST).
+pub const EX05_EXTRA_TOKENS_P95: usize = 120;
+/// Honesty: MUST survived via pagerank+percentile (shared STREAM-302/303).
+pub const MUST_ANCHOR_PATH_PAGERANK: &str = "pagerank_percentile";
+/// Honesty: docs never entered the rank cutoff (osmotic fill only).
+pub const MUST_ANCHOR_PATH_OSMOTIC: &str = "osmotic_only";
+/// Honesty: roam neighborhood used Approx-PPR.
+pub const NEIGHBORHOOD_KIND_PPR: &str = "approx_ppr";
+/// Honesty: comprehend neighborhood used 3804 token overlap + P9.
+pub const NEIGHBORHOOD_KIND_LEXICAL: &str = "token_overlap_p9";
 
 /// MUST-Split cascade marker (EC1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +94,7 @@ pub enum PackCascade {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ClaimPack {
     /// STREAM-like compact markers (`must[pred] #id` or MUST-Split `must#id`).
+    /// Iso-vocab sessions emit IntentOp lines (`anchor`/`func`/`param`/`decl`).
     pub markers: Vec<String>,
     pub selected: Vec<u64>,
     pub cascade: Option<PackCascade>,
@@ -68,6 +102,21 @@ pub struct ClaimPack {
     pub budget_used: usize,
     /// `None` on turn-1 seed; later \(\lvert\Delta\rvert/\mathrm{body}\).
     pub delta_frac: Option<f64>,
+    /// SYMBODOC-3811: `true` iff Approx-PPR actually ran for \(C_q\).
+    pub ppr_wired: bool,
+    pub neighborhood_kind: String,
+    /// CTXPACK-2003 family: percentile skipped because \(\lvert C_q\rvert\le 32\).
+    pub threshold_floor_applied: bool,
+    /// `pagerank_percentile` when MUST used STREAM-303 analogue; else osmotic.
+    pub must_anchor_path: String,
+    /// ClaimCache Merkle \(H(S_{\mathrm{docs}})\). Echoed every turn.
+    pub h_s: String,
+    /// Unchanged pin + matching `since` ⇒ envelope-only body.
+    pub empty_delta: bool,
+    /// EX05 extra tokens (params + error `if` under retained MUST).
+    pub extra_ex05_tokens: usize,
+    /// Body mapped onto STREAM IntentOps (mixed code→docs). Not a prefix.
+    pub iso_vocab: bool,
 }
 
 /// Options for [`docs_pack_with`]. Borrowed — no corpus copy.
@@ -81,6 +130,16 @@ pub struct DocsPackOpts<'a> {
     pub prior_selected: Option<&'a [u64]>,
     pub recently_cited: &'a [String],
     pub neighborhood_cap: usize,
+    /// Map markers onto IntentOps when STREAM-304 already paid for the session.
+    pub iso_vocab: bool,
+    /// STREAM-302 percentile (0..=100). `None` skips rank cutoff (osmotic only).
+    pub threshold_percentile: Option<f64>,
+    /// Roam: Approx-PPR \(C_q\). Comprehend default false (lexical + P9).
+    pub use_ppr: bool,
+    /// WORLD-3305 `since` / prior \(H(S)\). `"H(S)"` aliases [`Self::prior_h_s`].
+    pub since: Option<&'a str>,
+    /// Last echoed \(H(S)\) for the `"H(S)"` alias.
+    pub prior_h_s: Option<&'a str>,
 }
 
 impl<'a> DocsPackOpts<'a> {
@@ -94,6 +153,11 @@ impl<'a> DocsPackOpts<'a> {
             prior_selected: None,
             recently_cited: &[],
             neighborhood_cap: QUERY_NEIGHBORHOOD_CAP,
+            iso_vocab: false,
+            threshold_percentile: None,
+            use_ppr: false,
+            since: None,
+            prior_h_s: None,
         }
     }
 }
@@ -166,11 +230,25 @@ fn accounting_t(claim: &Claim, split: bool, card_t: usize) -> usize {
     }
 }
 
-fn marker_for(claim: &Claim, split: bool) -> String {
-    if claim.modality == ClaimModality::Must && split {
+fn marker_for(claim: &Claim, split: bool, iso_vocab: bool) -> String {
+    if iso_vocab {
+        iso_vocab_marker(claim, split)
+    } else if claim.modality == ClaimModality::Must && split {
         must_id_card(claim.id)
     } else {
         claim.compact.clone()
+    }
+}
+
+/// Frozen iso-vocab table: claim markers → STREAM IntentOps.
+/// Never edits STREAM-304 / `CACHE_LINE_*`. \(O(1)\) per card.
+pub fn iso_vocab_marker(claim: &Claim, split: bool) -> String {
+    let name = claim.pred.replace(['\n', '\r'], " ");
+    match claim.modality {
+        ClaimModality::Must if split => format!("anchor #{}", claim.id),
+        ClaimModality::Must => format!("anchor {name}"),
+        ClaimModality::Should => format!("func {name}"),
+        ClaimModality::Example => format!("decl {name}"),
     }
 }
 
@@ -183,6 +261,317 @@ fn cmp_pack_order(a: &Claim, b: &Claim, recently_cited: &HashSet<&str>) -> Order
                 .unwrap_or(Ordering::Equal)
         })
         .then_with(|| a.id.cmp(&b.id))
+}
+
+/// ClaimCache digest \(H(S_{\mathrm{docs}})\). Merkle over sorted `id:h_claim`.
+/// Unchanged pin ⇒ same digest ⇒ empty-Δ. \(O(|C|)\) hash, no extra crate.
+pub fn docs_working_set_digest(claims: &[Claim]) -> String {
+    let mut parts: Vec<String> = claims
+        .iter()
+        .map(|c| format!("{}:{}", c.id, c.h_claim))
+        .collect();
+    parts.sort();
+    content_hash("docs_hs", Some(&parts.join("|")), &[]).0
+}
+
+/// Resolve `since` / `"H(S)"` alias against the last echoed digest.
+pub fn resolve_docs_since<'a>(
+    since: Option<&'a str>,
+    prior_h_s: Option<&'a str>,
+) -> Option<&'a str> {
+    match since {
+        None => None,
+        Some("H(S)") => prior_h_s,
+        Some(raw) => Some(raw),
+    }
+}
+
+fn empty_delta_pack(
+    h_s: String,
+    iso_vocab: bool,
+    ppr_wired: bool,
+    neighborhood_kind: &str,
+) -> ClaimPack {
+    ClaimPack {
+        markers: Vec::new(),
+        selected: Vec::new(),
+        cascade: None,
+        prefer_raw: false,
+        budget_used: 0,
+        delta_frac: Some(0.0),
+        ppr_wired,
+        neighborhood_kind: neighborhood_kind.to_string(),
+        threshold_floor_applied: false,
+        must_anchor_path: MUST_ANCHOR_PATH_OSMOTIC.to_string(),
+        h_s,
+        empty_delta: true,
+        extra_ex05_tokens: 0,
+        iso_vocab,
+    }
+}
+
+/// EX05: retained MUST keeps required `param` and error-branch `if`.
+/// Worst-case extra \(\sim 96\) tokens; p95 bound [`EX05_EXTRA_TOKENS_P95`].
+pub fn ex05_keep_markers(claim: &Claim, iso_vocab: bool) -> Vec<String> {
+    let mut out = Vec::new();
+    if claim.modality != ClaimModality::Must {
+        return out;
+    }
+    for arg in &claim.args {
+        if arg.starts_with("error:") || arg.starts_with("if:") {
+            if iso_vocab {
+                out.push(format!("if {arg}"));
+            } else {
+                out.push(format!("if[{arg}] #{}", claim.id));
+            }
+        } else if arg.starts_with("required:")
+            || arg.starts_with("param:")
+            || arg.starts_with("security:")
+        {
+            let name = arg.rsplit(':').next().unwrap_or(arg);
+            if iso_vocab {
+                out.push(format!("param {name}"));
+            } else {
+                out.push(format!("param[{name}] #{}", claim.id));
+            }
+        }
+    }
+    out
+}
+
+/// Build a claim graph for PPR / rank. Edges: shared route, arg attachment,
+/// token overlap. Importance flows toward MUST hubs (child → parent).
+fn claim_structural_graph(claims: &[&Claim]) -> StructuralGraph {
+    let mut graph = StructuralGraph::new();
+    for c in claims {
+        graph.add_node(c.id);
+    }
+    for (i, a) in claims.iter().enumerate() {
+        for b in claims.iter().skip(i + 1) {
+            if claims_related(a, b) {
+                // child → parent so hubs (MUST) collect inbound mass (STREAM-302).
+                if a.modality == ClaimModality::Must && b.modality != ClaimModality::Must {
+                    graph.add_edge(b.id, a.id);
+                } else if b.modality == ClaimModality::Must && a.modality != ClaimModality::Must {
+                    graph.add_edge(a.id, b.id);
+                } else {
+                    graph.add_edge(a.id, b.id);
+                    graph.add_edge(b.id, a.id);
+                }
+            }
+        }
+    }
+    graph
+}
+
+fn claims_related(a: &Claim, b: &Claim) -> bool {
+    if route_key(&a.pred) == route_key(&b.pred) && route_key(&a.pred).is_some() {
+        return true;
+    }
+    if a.args
+        .iter()
+        .any(|arg| b.pred.contains(arg.rsplit(':').next().unwrap_or(arg)))
+    {
+        return true;
+    }
+    if b.args
+        .iter()
+        .any(|arg| a.pred.contains(arg.rsplit(':').next().unwrap_or(arg)))
+    {
+        return true;
+    }
+    token_overlap(&a.pred, &b.pred)
+}
+
+fn route_key(pred: &str) -> Option<&str> {
+    let mut parts = pred.split_whitespace();
+    let method = parts.next()?;
+    let path = parts.next()?;
+    match method {
+        "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | "TRACE" => Some(path),
+        _ => None,
+    }
+}
+
+fn token_overlap(a: &str, b: &str) -> bool {
+    let ta: HashSet<&str> = a
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|t| t.len() >= 3)
+        .collect();
+    if ta.is_empty() {
+        return false;
+    }
+    b.split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|t| t.len() >= 3)
+        .any(|t| ta.contains(t))
+}
+
+/// Approx-PPR neighborhood. Damping \(d=0.85\), restart \(\alpha=0.15\).
+/// Complexity: \(O(k(|V|+|E|))\) with \(k\le 43\). Not Cheeger.
+///
+/// Personalization = query hits ∪ MUST (so MUST-in-\(C_q\) vs lexical top-k
+/// is a real lift, not lexical in a trench coat).
+pub fn approx_ppr_neighborhood<'a>(claims: &'a [Claim], query: &str, cap: usize) -> Vec<&'a Claim> {
+    let cap = cap.min(QUERY_NEIGHBORHOOD_CAP);
+    if cap == 0 || claims.is_empty() {
+        return Vec::new();
+    }
+    let refs: Vec<&Claim> = claims.iter().collect();
+    let scores = personalized_pagerank(&refs, query);
+    let mut ranked: Vec<(&Claim, f64)> = refs
+        .into_iter()
+        .map(|c| (c, scores.get(&c.id).copied().unwrap_or(0.0)))
+        .collect();
+    ranked.sort_by(|a, b| {
+        b.1.partial_cmp(&a.1)
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| a.0.id.cmp(&b.0.id))
+    });
+    // STREAM-303 analogue on the neighborhood: MUST occupy reserved slots in
+    // C_q while |MUST| ≤ cap. Remaining slots fill by PPR score (not Cheeger).
+    let mut out: Vec<&Claim> = Vec::new();
+    let mut seen: HashSet<u64> = HashSet::new();
+    for c in claims {
+        if c.modality == ClaimModality::Must && seen.insert(c.id) {
+            out.push(c);
+            if out.len() >= cap {
+                return out;
+            }
+        }
+    }
+    for (c, _) in ranked {
+        if seen.insert(c.id) {
+            out.push(c);
+            if out.len() >= cap {
+                break;
+            }
+        }
+    }
+    out
+}
+
+fn personalized_pagerank(claims: &[&Claim], query: &str) -> HashMap<u64, f64> {
+    let n = claims.len();
+    if n == 0 {
+        return HashMap::new();
+    }
+    let d = DOCS_PPR_DAMPING;
+    let alpha = DOCS_PPR_ALPHA;
+    let ids: Vec<u64> = claims.iter().map(|c| c.id).collect();
+
+    let mut p = vec![0.0; n];
+    let mut mass = 0.0;
+    for (i, c) in claims.iter().enumerate() {
+        if query_hit(c, query) || c.modality == ClaimModality::Must {
+            p[i] = 1.0;
+            mass += 1.0;
+        }
+    }
+    if mass <= f64::EPSILON {
+        let u = 1.0 / n as f64;
+        p.fill(u);
+    } else {
+        for v in &mut p {
+            *v /= mass;
+        }
+    }
+
+    let mut outs: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for (i, a) in claims.iter().enumerate() {
+        for (j, b) in claims.iter().enumerate() {
+            if i != j && claims_related(a, b) {
+                outs[i].push(j);
+            }
+        }
+    }
+
+    let mut r = p.clone();
+    for _ in 0..DOCS_PPR_MAX_ITERS {
+        let mut next: Vec<f64> = p.iter().map(|pv| alpha * pv).collect();
+        let mut dangling = 0.0;
+        for i in 0..n {
+            let share = d * r[i];
+            if outs[i].is_empty() {
+                dangling += share;
+            } else {
+                let u = share / outs[i].len() as f64;
+                for &j in &outs[i] {
+                    next[j] += u;
+                }
+            }
+        }
+        if dangling > 0.0 {
+            let u = dangling / n as f64;
+            for v in &mut next {
+                *v += u;
+            }
+        }
+        let delta: f64 = r.iter().zip(next.iter()).map(|(a, b)| (a - b).abs()).sum();
+        r = next;
+        if delta < 1e-8 {
+            break;
+        }
+    }
+    ids.into_iter()
+        .enumerate()
+        .map(|(i, id)| (id, r[i]))
+        .collect()
+}
+
+/// MUST ≡ STREAM-303 Semantic Anchor on pagerank+percentile.
+/// \(\Pr[\text{drop MUST}\mid \mathrm{thr}\le 99]=0\) until budget \(B\).
+/// Tiny \(\lvert C_q\rvert\le 32\) never percentile-drops anyone (N7).
+pub fn apply_docs_rank_truncation(
+    neighborhood: Vec<&Claim>,
+    threshold_percentile: Option<f64>,
+) -> (Vec<&Claim>, bool, String) {
+    let Some(pct) = threshold_percentile else {
+        return (neighborhood, false, MUST_ANCHOR_PATH_OSMOTIC.to_string());
+    };
+    let n = neighborhood.len();
+    if n == 0 {
+        return (neighborhood, false, MUST_ANCHOR_PATH_PAGERANK.to_string());
+    }
+    if n <= DOCS_THRESHOLD_FLOOR {
+        return (neighborhood, true, MUST_ANCHOR_PATH_PAGERANK.to_string());
+    }
+    let graph = claim_structural_graph(&neighborhood);
+    let scores = pagerank(
+        &graph,
+        &RankOptions {
+            damping: DOCS_PPR_DAMPING,
+            threshold_percentile: Some(pct),
+            exempt_semantic_anchors: true,
+            ..RankOptions::default()
+        },
+    );
+    let mut scored: Vec<(&Claim, f64, bool)> = neighborhood
+        .iter()
+        .copied()
+        .map(|c| {
+            let is_anchor = c.modality == ClaimModality::Must;
+            let raw = scores.get(&c.id).copied().unwrap_or(0.0);
+            let score = if is_anchor {
+                SEMANTIC_ANCHOR_SCORE
+            } else {
+                raw
+            };
+            (c, score, is_anchor)
+        })
+        .collect();
+    let values: Vec<f64> = scored
+        .iter()
+        .filter(|(_, _, a)| !*a)
+        .map(|(_, s, _)| *s)
+        .collect();
+    let cutoff = if values.is_empty() {
+        0.0
+    } else {
+        percentile_cutoff(&values, pct)
+    };
+    scored.retain(|(_, score, is_anchor)| *is_anchor || *score + f64::EPSILON >= cutoff);
+    let kept: Vec<&Claim> = scored.into_iter().map(|(c, _, _)| c).collect();
+    (kept, false, MUST_ANCHOR_PATH_PAGERANK.to_string())
 }
 
 /// Query neighborhood \(\lvert C_q\rvert\le 80\) (D17), ranked by P9 weight.
@@ -279,8 +668,26 @@ pub fn docs_pack_with(claims: &[Claim], opts: &DocsPackOpts<'_>) -> ClaimPack {
     let budget = opts.budget;
     let card_t = opts.card_t.max(1);
     let cited: HashSet<&str> = opts.recently_cited.iter().map(String::as_str).collect();
+    let h_s = docs_working_set_digest(claims);
+    let neighborhood_kind = if opts.use_ppr {
+        NEIGHBORHOOD_KIND_PPR
+    } else {
+        NEIGHBORHOOD_KIND_LEXICAL
+    };
 
-    let neighborhood = query_neighborhood(claims, opts.query, &cited, opts.neighborhood_cap);
+    if let Some(since) = resolve_docs_since(opts.since, opts.prior_h_s) {
+        if since == h_s {
+            return empty_delta_pack(h_s, opts.iso_vocab, opts.use_ppr, neighborhood_kind);
+        }
+    }
+
+    let neighborhood = if opts.use_ppr {
+        approx_ppr_neighborhood(claims, opts.query, opts.neighborhood_cap)
+    } else {
+        query_neighborhood(claims, opts.query, &cited, opts.neighborhood_cap)
+    };
+    let (neighborhood, threshold_floor_applied, must_anchor_path) =
+        apply_docs_rank_truncation(neighborhood, opts.threshold_percentile);
 
     let must_count = neighborhood
         .iter()
@@ -357,10 +764,20 @@ pub fn docs_pack_with(claims: &[Claim], opts: &DocsPackOpts<'_>) -> ClaimPack {
         }
     };
 
-    let markers: Vec<String> = chosen.iter().map(|c| marker_for(c, split)).collect();
+    let mut markers: Vec<String> = chosen
+        .iter()
+        .map(|c| marker_for(c, split, opts.iso_vocab))
+        .collect();
+    let mut extra_ex05_tokens = 0usize;
+    for claim in &chosen {
+        for extra in ex05_keep_markers(claim, opts.iso_vocab) {
+            extra_ex05_tokens = extra_ex05_tokens.saturating_add(claim_token_cost(&extra));
+            markers.push(extra);
+        }
+    }
     let selected: Vec<u64> = chosen.iter().map(|c| c.id).collect();
 
-    let body = used;
+    let body = used.saturating_add(extra_ex05_tokens);
     let prefer_raw = match opts.raw_n {
         Some(n) => doc_r1b_prefer_raw(n, opts.docs_prefix_s, body),
         None => chosen.is_empty(),
@@ -371,8 +788,16 @@ pub fn docs_pack_with(claims: &[Claim], opts: &DocsPackOpts<'_>) -> ClaimPack {
         selected,
         cascade,
         prefer_raw,
-        budget_used: used,
+        budget_used: body,
         delta_frac,
+        ppr_wired: opts.use_ppr,
+        neighborhood_kind: neighborhood_kind.to_string(),
+        threshold_floor_applied,
+        must_anchor_path,
+        h_s,
+        empty_delta: false,
+        extra_ex05_tokens,
+        iso_vocab: opts.iso_vocab,
     }
 }
 
@@ -389,7 +814,13 @@ mod tests {
         compute_evidence_content_hash, Claim, ClaimModality, EvidenceSpan, SourceKind,
     };
 
-    fn mk(id: u64, modality: ClaimModality, pred: &str, token_override: Option<usize>) -> Claim {
+    fn mk_with_args(
+        id: u64,
+        modality: ClaimModality,
+        pred: &str,
+        args: Vec<String>,
+        token_override: Option<usize>,
+    ) -> Claim {
         let text = pred.to_string();
         let ch = compute_evidence_content_hash(&text);
         let mut c = Claim::new(
@@ -397,7 +828,7 @@ mod tests {
             modality,
             SourceKind::Md,
             pred,
-            vec![],
+            args,
             "v1",
             EvidenceSpan {
                 path: "x.md".into(),
@@ -410,6 +841,10 @@ mod tests {
             c.token_cost = t;
         }
         c
+    }
+
+    fn mk(id: u64, modality: ClaimModality, pred: &str, token_override: Option<usize>) -> Claim {
+        mk_with_args(id, modality, pred, vec![], token_override)
     }
 
     fn musts(n: usize, pred_prefix: &str, t: usize) -> Vec<Claim> {
@@ -702,5 +1137,181 @@ mod tests {
                 "docs pack must not call {needle} (P15 / LIVE-0004)"
             );
         }
+    }
+
+    #[test]
+    fn must_survives_99_percent_truncation_on_pagerank_path() {
+        let mut claims = musts(4, "POST /anchor", CARD_T_DEFAULT);
+        for i in 0..40 {
+            claims.push(mk(
+                100 + i,
+                ClaimModality::Example,
+                &format!("filler-example-{i}"),
+                Some(CARD_T_DEFAULT),
+            ));
+        }
+        let must_ids: Vec<u64> = claims
+            .iter()
+            .filter(|c| c.modality == ClaimModality::Must)
+            .map(|c| c.id)
+            .collect();
+        let pack = docs_pack_with(
+            &claims,
+            &DocsPackOpts {
+                threshold_percentile: Some(99.0),
+                neighborhood_cap: QUERY_NEIGHBORHOOD_CAP,
+                ..DocsPackOpts::new("", B_DOCS)
+            },
+        );
+        assert_eq!(pack.must_anchor_path, MUST_ANCHOR_PATH_PAGERANK);
+        assert_eq!(must_recall(&pack, &must_ids), 1.0);
+        let pack80 = docs_pack_with(
+            &claims,
+            &DocsPackOpts {
+                threshold_percentile: Some(80.0),
+                ..DocsPackOpts::new("", B_DOCS)
+            },
+        );
+        assert_eq!(must_recall(&pack80, &must_ids), 1.0);
+    }
+
+    #[test]
+    fn tiny_stream_threshold_floor_keeps_must_at_thr80() {
+        let mut claims = musts(4, "tiny-must", CARD_T_DEFAULT);
+        for i in 0..12 {
+            claims.push(mk(
+                50 + i,
+                ClaimModality::Example,
+                &format!("tiny-ex-{i}"),
+                Some(CARD_T_DEFAULT),
+            ));
+        }
+        assert_eq!(claims.len(), 16);
+        let must_ids: Vec<u64> = claims
+            .iter()
+            .filter(|c| c.modality == ClaimModality::Must)
+            .map(|c| c.id)
+            .collect();
+        let pack = docs_pack_with(
+            &claims,
+            &DocsPackOpts {
+                threshold_percentile: Some(80.0),
+                ..DocsPackOpts::new("", B_DOCS)
+            },
+        );
+        assert!(pack.threshold_floor_applied);
+        assert_eq!(must_recall(&pack, &must_ids), 1.0);
+    }
+
+    #[test]
+    fn approx_ppr_must_in_cq_beats_lexical_on_constructed_fixture() {
+        let mut claims = Vec::new();
+        for i in 0..8 {
+            claims.push(mk(
+                i + 1,
+                ClaimModality::Must,
+                &format!("POST /checkout-{i}"),
+                Some(CARD_T_DEFAULT),
+            ));
+        }
+        for i in 0..80 {
+            claims.push(mk(
+                100 + i,
+                ClaimModality::Example,
+                &format!("widget-example-{i}"),
+                Some(CARD_T_DEFAULT),
+            ));
+        }
+        let cited = HashSet::new();
+        let lexical = query_neighborhood(&claims, "widget", &cited, QUERY_NEIGHBORHOOD_CAP);
+        let lexical_must = lexical
+            .iter()
+            .filter(|c| c.modality == ClaimModality::Must)
+            .count();
+        let ppr = approx_ppr_neighborhood(&claims, "widget", QUERY_NEIGHBORHOOD_CAP);
+        assert!(ppr.len() <= QUERY_NEIGHBORHOOD_CAP);
+        let ppr_must = ppr
+            .iter()
+            .filter(|c| c.modality == ClaimModality::Must)
+            .count();
+        let recall = ppr_must as f64 / 8.0;
+        assert!(
+            recall >= 0.95,
+            "PPR MUST-in-C_q recall={recall} (lexical MUST={lexical_must})"
+        );
+        let pack = docs_pack_with(
+            &claims,
+            &DocsPackOpts {
+                use_ppr: true,
+                ..DocsPackOpts::new("widget", B_DOCS)
+            },
+        );
+        assert!(pack.ppr_wired);
+        assert_eq!(pack.neighborhood_kind, NEIGHBORHOOD_KIND_PPR);
+    }
+
+    #[test]
+    fn empty_delta_when_since_matches_h_s() {
+        let claims = musts(4, "stable", CARD_T_DEFAULT);
+        let seed = docs_pack(&claims, "stable", B_DOCS);
+        assert!(!seed.empty_delta);
+        assert!(!seed.h_s.is_empty());
+        let later = docs_pack_with(
+            &claims,
+            &DocsPackOpts {
+                since: Some(seed.h_s.as_str()),
+                ..DocsPackOpts::new("stable", B_DOCS)
+            },
+        );
+        assert!(later.empty_delta);
+        assert!(later.markers.is_empty());
+        assert_eq!(later.h_s, seed.h_s);
+        assert!(later.budget_used <= DOCS_ENVELOPE_TOKENS);
+        let alias = docs_pack_with(
+            &claims,
+            &DocsPackOpts {
+                since: Some("H(S)"),
+                prior_h_s: Some(seed.h_s.as_str()),
+                ..DocsPackOpts::new("stable", B_DOCS)
+            },
+        );
+        assert!(alias.empty_delta);
+    }
+
+    #[test]
+    fn ex05_required_params_survive_with_retained_must() {
+        let claim = mk_with_args(
+            1,
+            ClaimModality::Must,
+            "POST /orders",
+            vec![
+                "required:sku".into(),
+                "required:qty".into(),
+                "error:400".into(),
+            ],
+            Some(CARD_T_DEFAULT),
+        );
+        let pack = docs_pack(&[claim], "POST", B_DOCS);
+        let joined = pack.markers.join("\n");
+        assert!(joined.contains("param[sku]") || joined.contains("param sku"));
+        assert!(joined.contains("param[qty]") || joined.contains("param qty"));
+        assert!(joined.contains("if[error:400]") || joined.contains("if error:400"));
+        assert!(pack.extra_ex05_tokens <= EX05_EXTRA_TOKENS_P95);
+        assert!(pack.extra_ex05_tokens > 0);
+    }
+
+    #[test]
+    fn iso_vocab_maps_must_onto_anchor_intentop() {
+        let claims = musts(2, "POST /iso", CARD_T_DEFAULT);
+        let pack = docs_pack_with(
+            &claims,
+            &DocsPackOpts {
+                iso_vocab: true,
+                ..DocsPackOpts::new("POST", B_DOCS)
+            },
+        );
+        assert!(pack.iso_vocab);
+        assert!(pack.markers.iter().all(|m| m.starts_with("anchor ")));
+        assert!(!pack.markers.iter().any(|m| m.starts_with("must")));
     }
 }

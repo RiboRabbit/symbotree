@@ -1,5 +1,5 @@
-//! SYMBODOC-3802/3803/3804/3805/3806/3807 — Claim IR, cache, ingress, pack,
-//! Hess, freshness, conflict-priority projection.
+//! SYMBODOC-3802/3803/3804/3805/3806/3807/3811 — Claim IR, cache, ingress, pack,
+//! Hess, freshness, conflict-priority projection, adaptive iso-vocab / PPR / Δ.
 //!
 //! Dual of AstCache for documentation claims. Library has no MCP surface
 //! (3808 wires pack_context in the daemon). No STREAM prefix edits, no
@@ -41,8 +41,12 @@ pub use hess::{
 };
 pub use ingress::{extract_markdown_claims, extract_openapi_claims, ExtractReport, IngressError};
 pub use pack::{
-    claim_attention_weight, doc_r1b_prefer_raw, docs_pack, docs_pack_with, must_id_card,
-    query_neighborhood, ClaimPack, DocsPackOpts, PackCascade, ATTENTION_ANCHOR_BONUS,
-    ATTENTION_MODIFIED_BONUS, BUDGET_ERROR_MAX, DELTA_FRAC_MAX, DOCS_PREFIX_S_MAX,
-    DOCS_PREFIX_S_V0, DOCS_PREFIX_S_V1, QUERY_NEIGHBORHOOD_CAP, TV_RESEED,
+    apply_docs_rank_truncation, approx_ppr_neighborhood, claim_attention_weight,
+    doc_r1b_prefer_raw, docs_pack, docs_pack_with, docs_working_set_digest, ex05_keep_markers,
+    iso_vocab_marker, must_id_card, query_neighborhood, resolve_docs_since, ClaimPack,
+    DocsPackOpts, PackCascade, ATTENTION_ANCHOR_BONUS, ATTENTION_MODIFIED_BONUS, BUDGET_ERROR_MAX,
+    DELTA_FRAC_MAX, DOCS_ENVELOPE_TOKENS, DOCS_PPR_ALPHA, DOCS_PPR_DAMPING, DOCS_PREFIX_S_MAX,
+    DOCS_PREFIX_S_V0, DOCS_PREFIX_S_V1, DOCS_THRESHOLD_FLOOR, EX05_EXTRA_TOKENS_P95,
+    MUST_ANCHOR_PATH_OSMOTIC, MUST_ANCHOR_PATH_PAGERANK, NEIGHBORHOOD_KIND_LEXICAL,
+    NEIGHBORHOOD_KIND_PPR, QUERY_NEIGHBORHOOD_CAP, TV_RESEED,
 };
