@@ -1,9 +1,10 @@
 # SYMBODOC-3801 | ADR — SymboDoc architecture, metrics freeze, edge-case ledger
 
 **Type:** Ticket (epic SYMBODOC-3800)  
-**Status:** Open  
+**Status:** Accepted  
 **Priority:** 202  
-**Depends on:** CTXPACK-1800 complete; AGENT-3700 phase close (fluency invariants referenced, not blocked on L5 unlocks)
+**Depends on:** CTXPACK-1800 complete; AGENT-3700 phase close (fluency invariants referenced, not blocked on L5 unlocks)  
+**Accepted on:** 2026-08-18 (Phase 0 freeze; D1–D18 + v3 P9–P18 + EC1–EC12)
 
 ---
 
@@ -11,15 +12,17 @@
 
 **Accept SymboDoc Core** as the documentation packing architecture for Symbotree agents:
 
-- Extend **`pack_context`** with modes `docs_comprehend` | `docs_cite` | `docs_verify` (**D1**: one read surface; `mcp_tools_new=0` preferred).
+- One read surface: **`pack_context`** (**D1** / **D16**): reuse `comprehend` (`focus=docs:…`) and `edit` as cite (`hash`=\(H_{claim}\), `node_id`). Prefer **zero new mode enum values**; `mcp_tools_new=0`. Schema-Δ ≤ 80 tokens; docs prefix \(S\le 400\).
 - Claim IR + ClaimCache (dual of AstCache), not Markdown-AST thresholding as the product.
-- Private / `autonomy` plane first; **public edge unchanged** (**D2**).
+- Private / `autonomy` plane first; **public edge unchanged** (**D2**). Never widen `autonomy-edge` / `allowlist.rs`. Never `SYMBOTREE_ALLOW_TOOLS=all`.
 
 **Alternative rejected:** New `pack_docs` MCP tool by default — only reopen if 3808 proves mode schemas bloat tool prompts past a measured threshold (document in 3808; require architect sign-off).
 
+**Alternative rejected (names):** `docs_comprehend` / `docs_cite` / `docs_verify` as new mode strings — superseded by D16 reuse of existing modes.
+
 ---
 
-## 2. Decisions register (D1–D12)
+## 2. Decisions register (D1–D18) — FROZEN Accepted
 
 | ID | Decision | Rationale lens |
 |-----|----------|----------------|
@@ -44,6 +47,29 @@
 
 See `SYMBODOC-3800-metric-ratchet-v1.md` for stacked derived \(\rho\approx 0.915\) (unmeasured). Stretch session target \(\ge 0.70\) when \(\hat p\ge 2\); floor remains \(\ge 0.40\).
 
+**Change control:** altering any D-item requires a new ticket. Zero undecided D-items remain.
+
+---
+
+## 2b. Accepted addendum — v3 engine physics (P9–P18)
+
+Frozen from `SYMBODOC-3800-engine-physics-chemistry-v3.md`. These are **Accepted** D-extensions (not a thirteenth epic). Calculator: `scripts/engine_physics_metrics.py`.
+
+| ID | Decision | Metric / target |
+|----|----------|-----------------|
+| P9 | Bind claim rank to `symbolic_attention`: MUST ⇒ anchor (+10); recently cited \(H_{claim}\) ⇒ modified (+20) | MUST precision@\(k\) = 1.0 for \(k\ge\lvert MUST\rvert\) on shared path |
+| P10 | Cite working set = KV pages; refuse cite if occupancy \(>0.01\) | 16 cites ⇒ \(16/4096\le 0.01\) |
+| P11 | SMT 50 ms = OpenAPI Hess only; neural NLI opt-in with own p95 | OpenAPI Hess \(O(1)\)/card inside 50 ms |
+| P12 | NLI stress \(T=1.5\); ECE \(\le 0.05\) or fail-closed | Boltzmann logistic gap calibrated |
+| P13 | van't Hoff \(\pi=Mt/B\); split iff \(\pi>1\); \(t_{id}=8\); \(M_{\max}=\lfloor B/8\rfloor=30\) | At \(t=12,B=240\): \(M=22\) splits; after \(t_{id}=8\), \(M\le 30\) fits |
+| P14 | Kraft: do not shrink cards below \(t=8\) | \(n\cdot 2^{-t}\le 1\); \(t=4,n=17\) FAIL |
+| P15 | Docs primitives: comprehend / edit / roam only. **FORBIDDEN:** land, quest, travel for \(B_{docs}=240\) | land floor \(3600\gg 240\) (LIVE-0004) |
+| P16 | Docs roam hop \(k=4..6\) (PPR mass); cap iters 43 at \(\varepsilon=10^{-3}\) | \(\alpha=0.15\), \(d=0.85\) |
+| P17 | Q10 sizes miss-path sweeper only; webhook mandatory for \(P_{\mathrm{stale}}\le 0.01\) | No Landauer / Arrhenius joules in 3809 |
+| P18 | Le Chatelier for 3807 (default off): never drop OpenAPI MUST | OpenAPI MUST recall 1.0 |
+
+Honesty (frozen): TTFT/thermal are `simulate_ttft_us` / `thermal_work`; `knapsack_evict_b` is greedy ½-approx; docs session \(\rho\) is **derived / engine-model** until 3809 harness runs `approx_cl100k`.
+
 ---
 
 ## 3. Metrics freeze (targets)
@@ -67,7 +93,7 @@ See `SYMBODOC-3800-metric-ratchet-v1.md` for stacked derived \(\rho\approx 0.915
 
 ---
 
-## 4. Edge-case ledger (must be tested in 3810)
+## 4. Edge-case ledger EC1–EC12 — FROZEN
 
 | ID | Edge | Invariant / formula | Owner ticket |
 |----|-------|---------------------|--------------|
@@ -84,19 +110,27 @@ See `SYMBODOC-3800-metric-ratchet-v1.md` for stacked derived \(\rho\approx 0.915
 | EC11 | OpenAPI vs prose | D9 | 3803, 3807 |
 | EC12 | Thrash | TV \(\le 0.15\) session projection | 3808, 3809 |
 
+**No EC13** unless a test forces it.
+
 ---
 
 ## 5. Acceptance
 
-- [ ] ADR Accepted status recorded in this file + catalog `notes`
-- [ ] D1–D12 frozen; change requires new ticket
-- [ ] Edge ledger EC1–EC12 mapped to tickets
-- [ ] No code paths required beyond docs (this ticket is charter)
+- [x] ADR Accepted status recorded in this file + catalog `notes`
+- [x] D1–D18 frozen; change requires new ticket
+- [x] v3 P9–P18 Accepted addendum
+- [x] Edge ledger EC1–EC12 mapped to tickets
+- [x] No undecided D-items; reviewer can implement 3802 without product questions
+- [x] Edge allowlist remains byte-stable (no code change required by this ADR)
 
-**Gate to 3802:** ADR Accepted.
+**Gate to 3802:** ADR Accepted — **met**.
 
 ---
 
 ## 6. Stress-test
 
 If product insists on a separate MCP tool name for UX, that is a **3808 unlock**, not a silent ADR override — measure tool-schema token cost first (MCP schemas are re-sent every turn).
+
+If the corpus is a complete OpenAPI + typed client, skip docs pack; code `pack_context` wins. Claim IR (3802) must still exist so 3803 can no-op prose.
+
+Simpler win still valid: complete OpenAPI + typed client + code pack beats SymboDoc when prose adds no contracts.

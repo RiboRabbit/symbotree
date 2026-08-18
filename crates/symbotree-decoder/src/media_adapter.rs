@@ -794,20 +794,20 @@ pub fn emit_yaml_subset(doc: &Value) -> String {
     out
 }
 
-#[derive(Debug, Clone)]
-struct MdSection {
+/// ATX section span (AGENT-3707). Pub for SYMBODOC-3803 ingress reuse.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MdSection {
     /// Line index of the heading.
-    heading_line: usize,
+    pub heading_line: usize,
     /// Heading level 1..=6 (retained for hub boundary math).
-    #[allow(dead_code)]
-    level: u8,
+    pub level: u8,
     /// Heading text (trimmed, without `#` marks).
-    text: String,
+    pub text: String,
     /// Exclusive end line of section body (next same-or-higher heading or EOF).
-    end_line: usize,
+    pub end_line: usize,
 }
 
-fn parse_atx_heading(line: &str) -> Option<(u8, String)> {
+pub fn parse_atx_heading(line: &str) -> Option<(u8, String)> {
     let trimmed = line.trim_end();
     if !trimmed.starts_with('#') {
         return None;
@@ -840,7 +840,8 @@ fn parse_atx_heading(line: &str) -> Option<(u8, String)> {
     Some((level, rest.to_string()))
 }
 
-fn markdown_sections(src: &str) -> Vec<MdSection> {
+/// Sectionize Markdown via ATX headings only (no Tree-sitter MD grammar).
+pub fn markdown_sections(src: &str) -> Vec<MdSection> {
     let lines: Vec<&str> = src.lines().collect();
     let mut heads: Vec<(usize, u8, String)> = Vec::new();
     for (i, line) in lines.iter().enumerate() {

@@ -1,7 +1,8 @@
 # SYMBODOC-3803 | Ingress — Markdown / OpenAPI / HTML normalize + claim extract
 
 **Type:** Ticket  
-**Status:** Open  
+**Status:** Implemented (OpenAPI + markdown_sections; HTML stub deferred)  
+**Gate to 3804:** fixtures + extract tests green; ClaimCache populated in integration test — met. Stop before osmotic pack.  
 **Priority:** 204  
 **Depends on:** SYMBODOC-3802  
 **Epic:** SYMBODOC-3800

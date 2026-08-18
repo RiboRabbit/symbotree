@@ -291,7 +291,7 @@ artifacts; they are grouped here by role and epic ID.
 | `SYMBODOC-3800-engine-prefill-evict-metrics.md` | `SYMBODOC-3811` | ENGINE-401 TTFT/thermal + Evict_B numbers |
 | `SYMBODOC-3800-engine-physics-chemistry-v3.md` | `SYMBODOC-3811` | Attention/KV/van't Hoff/Kraft/Q10 ratchet |
 | `SYMBODOC-3800-agent-prompt-pack.md` | `SYMBODOC-3800` | Ready-to-copy agent rules for docs modes |
-| `SYMBODOC-3801-architecture-adr.md` | `SYMBODOC-3801` | ADR D1–D12 + metrics freeze + EC ledger |
+| `SYMBODOC-3801-architecture-adr.md` | `SYMBODOC-3801` | ADR Accepted: D1–D18 + v3 P9–P18 + EC1–EC12 freeze |
 | `SYMBODOC-3802-claim-ir-claimcache.md` | `SYMBODOC-3802` | Claim IR + \(H_{claim}\) + ClaimCache |
 | `SYMBODOC-3803-ingress-extract.md` | `SYMBODOC-3803` | OpenAPI/MD/HTML ingress + extract |
 | `SYMBODOC-3804-osmotic-pack-guards.md` | `SYMBODOC-3804` | Osmotic pack + Doc-R1b + MUST-Split |

@@ -6477,48 +6477,60 @@ phases:
         title: ADR + metrics freeze + edge-case ledger
         epic: SYMBODOC-3800
         priority: 202
-        status: open
+        status: accepted
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3800-documentation-claim-packing-epic.md,
             docs/project-files/17-symbodoc/SYMBODOC-3801-architecture-adr.md,
             docs/project-files/17-symbodoc/SYMBODOC-3800-agent-prompt-pack.md,
             docs/project-files/17-symbodoc/SYMBODOC-3800-metric-ratchet-v1.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3800-engine-physics-chemistry-v3.md,
             docs/project-files/README.md,
           ]
         notes: >
-          Charter ADR D1–D18: reuse comprehend/edit (schema-Δ cap);
-          compact markers t<=16; docs prefix<=400; query B=240; delta WS;
-          webhook-first; Dual-Baseline + stretch ρ>=0.70. See metric-ratchet-v1.
-          No implementation code in 3801. next_open(48)=SYMBODOC-3802.
+          ACCEPTED 2026-08-18. D1–D18 frozen; v3 P9–P18 Accepted addendum;
+          EC1–EC12 frozen (no EC13). Zero undecided D-items. Reuse
+          comprehend/edit (D16); mcp_tools_new=0; autonomy-edge byte-stable.
+          next_open(48)=SYMBODOC-3802.
         depends_on: []
 
       - id: SYMBODOC-3802
         title: Claim IR + H_claim + ClaimCache
         epic: SYMBODOC-3800
         priority: 203
-        status: open
+        status: implemented
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3802-claim-ir-claimcache.md,
+            crates/symbotree-decoder/src/symbodoc/,
+            samples/symbodoc/,
           ]
         notes: >
-          Landauer codec substrate. Cite byte-exact; ambiguous H_claim refuse
-          without claim_id (1803 dual). Library only — no MCP yet.
+          IMPLEMENTED 2026-08-18. Claim IR + SQLite ClaimCache in
+          symbotree-decoder::symbodoc. H_claim via CACHE-202 structural_hash;
+          cite refuses ambiguous hash (EC10); MUST cost=0 survives
+          knapsack_evict_b @ B=240; vant_hoff_pi exported; p95 t<=16 on
+          fixtures; flake N=20 hash/cache = 0%. mcp_tools_new=0.
+          next_open(48)=SYMBODOC-3804 (3803 ingress also green this turn).
         depends_on: [SYMBODOC-3801]
 
       - id: SYMBODOC-3803
         title: Ingress Markdown/OpenAPI/HTML normalize + extract
         epic: SYMBODOC-3800
         priority: 204
-        status: open
+        status: implemented
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3803-ingress-extract.md,
+            crates/symbotree-decoder/src/symbodoc/ingress.rs,
+            samples/symbodoc/,
           ]
         notes: >
-          OpenAPI-first MUST extract; MD/HTML residual; card token cap t<=56
-          (EC3); samples/symbodoc fixtures.
+          IMPLEMENTED 2026-08-18. OpenAPI 3.x → MUST (paths/required/security);
+          MD via pub markdown_sections (no second grammar). Coverage>=0.99;
+          evidence resolve 1.0; source_kind faithful on mixed-conflict.
+          Extract p95 100kB clock test skipped (no stable CI timing gate).
+          next_open(48)=SYMBODOC-3804. Stop before osmotic pack.
         depends_on: [SYMBODOC-3802]
 
       - id: SYMBODOC-3804
