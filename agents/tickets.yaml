@@ -6483,13 +6483,14 @@ phases:
             docs/project-files/17-symbodoc/SYMBODOC-3800-documentation-claim-packing-epic.md,
             docs/project-files/17-symbodoc/SYMBODOC-3801-architecture-adr.md,
             docs/project-files/17-symbodoc/SYMBODOC-3800-agent-prompt-pack.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3800-metric-ratchet-v1.md,
             docs/project-files/README.md,
           ]
         notes: >
-          Charter ADR D1–D12: modes on pack_context; private plane; osmotic
-          MUST-first; Doc-R1b; MUST-Split; Hess gate; webhook-first freshness;
-          Dual-Baseline honesty; edge EC1–EC12 ledger. No implementation code
-          in 3801. next_open(48)=SYMBODOC-3802 after ADR Accepted.
+          Charter ADR D1–D18: reuse comprehend/edit (schema-Δ cap);
+          compact markers t<=16; docs prefix<=400; query B=240; delta WS;
+          webhook-first; Dual-Baseline + stretch ρ>=0.70. See metric-ratchet-v1.
+          No implementation code in 3801. next_open(48)=SYMBODOC-3802.
         depends_on: []
 
       - id: SYMBODOC-3802
@@ -6530,8 +6531,8 @@ phases:
             docs/project-files/17-symbodoc/SYMBODOC-3804-osmotic-pack-guards.md,
           ]
         notes: >
-          Default packer O(|C| log |C|); exact for modality-monotone scores.
-          EC1/EC2/EC9 guards. Default B=1200.
+          Default packer O(|C_q| log |C_q|); compact t<=16; task B=240;
+          working-set delta<=0.20; Doc-R1b uses measured docs S; MUST-Split.
         depends_on: [SYMBODOC-3803]
 
       - id: SYMBODOC-3805
@@ -6587,8 +6588,8 @@ phases:
             docs/project-files/17-symbodoc/SYMBODOC-3800-agent-prompt-pack.md,
           ]
         notes: >
-          docs_comprehend/cite/verify on pack_context; mcp_tools_new=0;
-          autonomy-edge byte-stable; clamp-aware batch; Doc-R1b rules.
+          Reuse comprehend+focus=docs / edit=cite; mcp_tools_new=0;
+          tool-schema Δ<=80; docs prefix<=400; autonomy-edge byte-stable.
         depends_on: [SYMBODOC-3804, SYMBODOC-3805]
 
       - id: SYMBODOC-3809
@@ -6601,8 +6602,8 @@ phases:
             docs/project-files/17-symbodoc/SYMBODOC-3809-session-accounting.md,
           ]
         notes: >
-          Dual of CTXPACK-1802. Dual-Baseline honesty (rho>=0.40 only if
-          pages/turn>=2). Short-session negative arm required.
+          Dual of CTXPACK-1802. Floor ρ>=0.40 (p̂>=2); stretch >=0.70 for
+          codec=v1. Report schema_prefix_docs, delta_frac, card_p95.
         depends_on: [SYMBODOC-3808, SYMBODOC-3806]
 
       - id: SYMBODOC-3810

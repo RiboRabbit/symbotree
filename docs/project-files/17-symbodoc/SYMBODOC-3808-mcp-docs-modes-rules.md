@@ -8,36 +8,39 @@
 
 ## Intent
 
-Delivery path: wire `docs_comprehend` / `docs_cite` / `docs_verify` into `pack_context`, agent rules dual of R1–R5, private allowlist only.
+Delivery path with **schema-Δ discipline**: reuse `comprehend`/`edit` (D16). Do not add three mode names. Private allowlist only.
 
 ## Build
 
-- Mode handlers in daemon dispatch; reuse response budget clamp
-- Ambiguity refuse for `docs_cite` (echo candidates + require `claim_id`)
-- Clamp-Aware Batch: max streams \(\lfloor(8000-S)/\mathrm{body}\rfloor\)
-- Session working-set projection optional (TV cap \(0.15\))
-- `.cursor/rules` addition or section: Doc-R1b, never raw-dump when docs pack available, cite for evidence
-- Prompt pack: `SYMBODOC-3800-agent-prompt-pack.md`
+- `comprehend` + `focus=docs:<corpus_id>` (or paths to MD/OpenAPI)
+- `edit` = cite: `hash=H_claim`, `node_id=claim_id` (1803 dual)
+- Verify: `focus=docs:verify` or a boolean that does **not** require a new enum
+- Fallback: **one** enum value `docs` only if focus is ignored (schema-Δ still \(\le 80\))
+- Docs schema prefix \(\le 400\) tokens (`symbodoc-claim-schema-v1`); never emit STREAM-304 1941 for docs
+- Docs agent rules \(\le 500\) tokens
+- Clamp-Aware Batch using **measured** body
+- Session working-set \(\delta\le 0.20\)
 - Allowlist: private/`autonomy` only; **prove** `autonomy-edge` byte-stable
-
-## Complexity
-
-- Dispatch overhead \(O(1)\) beyond pack  
-- Schema prefix once per session (existing CTXPACK-1804 scoping)
+- Prompt pack + ratchet note
 
 ## Math claim
 
-With body \(1274\), \(S=1941\): max unclamped streams \(=\lfloor(8000-1941)/1274\rfloor=4\). Fifth stream must split or raise threshold.
+Tool schema is sent every request. Measured packed billed 245992 over 24 requests. \(\Delta=180\) tokens ⇒ \(+4320\) billed **even on code-only sessions**. Cap \(\Delta\le 80\) (\(\le 1920\) billed) or 0 new enums.
+
+Docs prefix \(S\le 400\) + body \(\sim 232\) ⇒ one-shot \(N=1850\) prefers pack (derived).
 
 ## Metrics / acceptance
 
 | Metric | Target |
 |--------|-------:|
 | Edge allowlist diff | empty |
-| `mcp_tools_new` | \(0\) (modes only) |
-| Cite ambiguity refuse | \(1.0\) |
-| Warm p95 docs_comprehend | \(\le 200\,\mathrm{ms}\) |
-| Smoke: private plane list+call | pass |
+| `mcp_tools_new` | \(0\) |
+| Tool-schema token \(\Delta\) vs main | \(\le 80\) |
+| Docs `schema_prefix` tokens | \(\le 400\) |
+| Docs rules tokens | \(\le 500\) |
+| Cite via `edit` ambiguity refuse | \(1.0\) |
+| Warm p95 query \(\lvert C_q\rvert\le 80\) | \(\le 80\,\mathrm{ms}\) |
+| Smoke: private plane | pass |
 
 ## Gate to 3809
 

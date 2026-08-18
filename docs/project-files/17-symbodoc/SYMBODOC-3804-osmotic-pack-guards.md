@@ -12,10 +12,12 @@ Implement the default packer: modality order, budget trim, one-shot guard, and M
 
 ## Build
 
-- `docs_pack(corpus, q, B)` → ranked claim cards
+- `docs_pack(corpus, q, B)` → ranked **compact** markers; default task \(B=240\)
+- Query neighborhood \(\lvert C_q\rvert\le 80\) (D17)
+- Working-set delta pack: turn 1 full seed; later \(\delta\le 0.20\); TV\(>0.15\) reseed
 - Osmotic fill MUST→SHOULD→EXAMPLE
 - μ-trim / projection onto \(\sum t\le B\) (\(\lvert N-B\rvert/B\le 0.02\))
-- Doc-R1b advisor: return `prefer_raw=true` when \(N\le S+\mathrm{body}\)
+- Doc-R1b advisor: `prefer_raw` iff \(N\le S+\mathrm{body}\) with **measured docs \(S\le 400\)**
 - MUST-Split: if \(M t>B\), emit id-cards (\(t_{id}=8\)) + `cascade=must_split`
 
 ## Complexity
@@ -32,10 +34,12 @@ Implement the default packer: modality order, budget trim, one-shot guard, and M
 
 | Case | Metric | Target |
 |------|--------|-------:|
-| \(B=1200\), \(t=28\), \(M=18\) | MUST recall | \(1.0\) |
+| \(B=240\), \(t=12\), query \(M=8\) | MUST recall | \(1.0\) |
+| \(B=1200\), \(t=28\) (v0 compat) | MUST recall | \(1.0\) |
 | \(B=400\), MUST-Split on | id recall | \(1.0\) |
-| \(N=1850\) one-shot | `prefer_raw` | true |
-| \(N=7400\) | `prefer_raw` | false |
+| \(N=1850\), v1 \(S=280\) body \(\sim 232\) | `prefer_raw` | **false** (pack wins) |
+| \(N=1850\), v0 \(S=1941\) body 1274 | `prefer_raw` | true |
+| Delta turn 2 | \(\lvert\Delta\rvert/\mathrm{body}\) | \(\le 0.20\) |
 | Budget error | \(\lvert N-B\rvert/B\) | \(\le 0.02\) |
 
 ## Gate to 3805 / 3808

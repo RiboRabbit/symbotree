@@ -23,10 +23,10 @@
 
 | ID | Decision | Rationale lens |
 |-----|----------|----------------|
-| D1 | Modes on `pack_context`, not new tool (default) | Systems Architect — one read surface |
+| D1 | One read surface: `pack_context` (no new tool). Prefer **reuse comprehend/edit** over new mode names (D16) | Systems Architect — one read surface + schema-Δ cap |
 | D2 | Private plane only for v1 | R7 / edge threat model |
 | D3 | Osmotic MUST≻SHOULD≻EXAMPLE default rank | Exact for modality-monotone scores |
-| D4 | Default \(B=1200\) claim tokens; clamp still 8000 | Derived operating point; EC8 batching |
+| D4 | Default **task-slice** \(B=240\) (compact \(t=12\)); clamp still 8000; global browse may use \(B=1200\) | v1 ratchet; EC8 headroom |
 | D5 | Doc-R1b: raw when \(N\le S+\mathrm{body}\) | Measured code short-session analogy |
 | D6 | MUST-Split Cite Cascade when \(Mt>B\) | EC1 recall invariant |
 | D7 | Hess/NLI fail-closed before cache admit | Unsupported target |
@@ -35,6 +35,14 @@
 | D10 | Cheeger/Ising **default off** | Hot-path Big-O |
 | D11 | Dual-Baseline: claim \(\rho\ge 0.40\) only if \(\hat p\ge 2\) | EC4 honesty |
 | D12 | No docs surgery / no decoder write on cite | Cite ≠ edit |
+| D13 | Compact claim markers; p95 \(t\le 16\) | STREAM body-share lesson (0.107) |
+| D14 | Docs schema prefix \(\le 400\) tokens; not STREAM-304 1941 | Schema tax is the one-shot killer |
+| D15 | Docs rules \(\le 500\) tokens; do not clone R1–R7 | System-prompt premium |
+| D16 | Prefer **0 new `mode` enum values**: `comprehend`+`focus=docs:…`; `edit` = cite (`hash`+\(H_{claim}\), `node_id`) | Tool schema 4237×N requests; Δ\(\le 80\) tokens |
+| D17 | Query neighborhood \(\lvert C_q\rvert\le 80\); default task \(B=240\) | Rank \(O(\lvert C_q\rvert\log\lvert C_q\rvert)\) |
+| D18 | Working-set \(\delta\le 0.20\) after turn 1; TV\(>0.15\) full reseed | Largest session-ρ lever (derived 0.731→0.851 isolated) |
+
+See `SYMBODOC-3800-metric-ratchet-v1.md` for stacked derived \(\rho\approx 0.915\) (unmeasured). Stretch session target \(\ge 0.70\) when \(\hat p\ge 2\); floor remains \(\ge 0.40\).
 
 ---
 
@@ -42,15 +50,18 @@
 
 | Metric | Target | Measured how |
 |--------|-------:|--------------|
-| Session \(\rho\) | \(\ge 0.40\) | SYMBODOC-3809 harness |
-| MUST recall@1200 | \(\ge 0.95\) | Gold set |
+| Session \(\rho\) | \(\ge 0.40\) (stretch \(\ge 0.70\) v1) | SYMBODOC-3809 harness |
+| Card p95 | \(\le 16\) | 3802/3803 |
+| Docs schema prefix | \(\le 400\) | 3808 |
+| Tool-schema \(\Delta\) | \(\le 80\) | 3808 vs main |
+| MUST recall@\(C_q\) | \(\ge 0.95\) | Gold set |
 | Unsupported | \(\le 0.05\) | NLI on drafts |
 | Cite exact | \(1.0\) | Hash equality |
 | Stale MUST | \(\le 0.01\) | Pin soak |
-| Warm p95 | \(\le 200\,\mathrm{ms}\) | Timers |
+| Warm p95 \(\lvert C_q\rvert\le 80\) | \(\le 80\,\mathrm{ms}\) | Timers |
 | Budget error | \(\le 0.02\) | μ-trim |
 | Frustration | \(\le 0.02\) | Linked pairs |
-| Short-session \(\rho\) | \(<0\) when \(N\) small | Honesty arm |
+| Short-session | honest; v1 may prefer pack at 1 page | 3809 |
 
 **Anchors (MEASURED code — not docs proof):** CTXPACK-1802 session \(\rho=0.4931\), short-session \(-0.368\), schema \(1941\), clamp \(8000\).
 

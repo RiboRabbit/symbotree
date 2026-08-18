@@ -20,7 +20,7 @@
 
 1. Target users are coding agents onboarding to **new frameworks/APIs** (illustrative: broker/trading docs), not general web QA.
 2. SymboDoc is **not yet measured** on live third-party docs; Phase 48 DoD requires a committed accounting report (dual of CTXPACK-1802).
-3. Prefer **one read surface**: extend `pack_context` with docs modes rather than a second MCP tool, unless ADR SYMBODOC-3801 proves mode coupling is worse than `mcp_tools_new=1` on the **private** plane only.
+3. Prefer **one read surface**: `pack_context` **without a second MCP tool**. v1 ratchet (D16): reuse `comprehend`/`edit` + `focus=docs:` rather than three new mode names, unless 3808 cannot meet the tool-schema \(\Delta\le 80\) cap. Private plane only.
 4. Physics/chemistry vocabulary in prior design notes maps to **named controls** (budget \(B\), Trust decay, frustration) — not runtime PDE solvers.
 
 ---
@@ -36,7 +36,7 @@ Cursor ── stdio / private plane (existing bridges)
              │
         symbotreed
              │
-   pack_context { mode: docs_comprehend|docs_cite|docs_verify, ... }
+   pack_context { mode: comprehend|edit, focus: docs:<corpus>, hash/node_id for cite }
              │
    Ingress → Claim extract → Hess gate → Trust/pin
         → (opt) community/consistency → osmotic pack + μ-trim
@@ -50,9 +50,11 @@ Cursor ── stdio / private plane (existing bridges)
 
 | Mode | Returns | Code dual |
 |-------|---------|-----------|
-| `docs_comprehend` | Ranked claim cards under budget \(B\) | `comprehend` |
-| `docs_cite` | Verbatim evidence for one `H_claim` (+ id) | `edit` (bytes only; **no** surgery) |
-| `docs_verify` | Unsupported claims in an agent draft vs cache | Z3-like admit for prose |
+| `comprehend` + `focus=docs:…` | Ranked compact claim markers under \(B\) | `comprehend` |
+| `edit` on \(H_{claim}\)+`node_id` | Verbatim evidence (cite; **no** surgery) | `edit` bytes only |
+| `docs_verify` via flag or `focus=docs:verify` | Unsupported claims in a draft vs cache | Admit for prose |
+
+Fallback: a **single** extra enum `docs` if models ignore focus tokens (still not three modes). See metric ratchet v1.
 
 ---
 
@@ -79,11 +81,12 @@ Cursor ── stdio / private plane (existing bridges)
 ## 4. Mathematical claims (epic-level)
 
 1. **Budget feasibility for MUST cards:**  
-   \(\mathrm{Recall}_{\mathrm{MUST}}=\min(1,\lfloor B/t\rfloor/M)\) for full cards; MUST-Split gives \(\mathrm{Recall}_{\mathrm{id}}=1\) when \(B\ge 8M\).
-2. **Doc-R1b:** Prefer pack iff \(N > S+\mathrm{body}\) (schema tax). Analogous to measured code short-session loss \(-36.8\%\) (CTXPACK-1802).
-3. **Session target:** \(\rho\ge 0.40\) on the frozen 12-turn docs suite **only if** baseline pages/turn \(\hat p\ge 2\) (Dual-Baseline). Derived operating point \(B=1200\), \(\hat p=4\) gave \(\rho\approx 0.73\) — **not** production proof.
-4. **Staleness:** Under Poisson \(\lambda\), \(P(\mathrm{stale})=1-e^{-\lambda\Delta t}\). Polling alone at \(\Delta t=1\mathrm{h}\), \(\lambda=2/\mathrm{day}\) ⇒ \(P\approx 0.08>0.01\); webhook residual required for target \(\le 0.01\).
-5. **Clamp:** Max streams \(=\lfloor(B_{\mathrm{clamp}}-S)/\mathrm{body}\rfloor\) with \(B_{\mathrm{clamp}}=8000\), \(S=1941\).
+   \(\mathrm{Recall}_{\mathrm{MUST}}=\min(1,\lfloor B/t\rfloor/M)\) for full cards; MUST-Split gives \(\mathrm{Recall}_{\mathrm{id}}=1\) when \(B\ge 8M\). v1 compact \(t=12\), query \(M=8\) ⇒ floor **96** tokens; default \(B=240\).
+2. **Doc-R1b:** Prefer pack iff \(N > S+\mathrm{body}\). v0 (\(S=1941\), body \(1274\)) loses at \(N=1850\); **v1** (\(S\le 400\), body \(\sim 232\)) **wins** at one page (derived). Always use **measured** \(S\), never assume 1941.
+3. **Session target:** Floor \(\rho\ge 0.40\) on the frozen 12-turn suite when Dual-Baseline allows. Stretch \(\ge 0.70\) for v1 codec. Derived stacked v1 \(\rho\approx 0.915\) at \(\hat p=4\) is **not** production proof (`SYMBODOC-3800-metric-ratchet-v1.md`).
+4. **Staleness:** Under Poisson \(\lambda\), \(P(\mathrm{stale})=1-e^{-\lambda\Delta t}\). Polling alone at \(\Delta t=1\mathrm{h}\), \(\lambda=2/\mathrm{day}\) ⇒ \(P\approx 0.08>0.01\); webhook residual required.
+5. **Clamp:** v1 body \(\sim 232\) ⇒ many streams fit under 8000; still batch. **Tool-schema \(\Delta\le 80\)** (I8) is a *billed* clamp across *all* sessions.
+6. **Working-set:** After turn 1, \(\lvert\Delta\rvert\le 0.20\cdot\mathrm{body}\); TV\(>0.15\) reseed.
 
 ---
 
@@ -144,7 +147,7 @@ Cursor ── stdio / private plane (existing bridges)
 
 | Metric | Target | Method |
 |--------|-------:|--------|
-| Session reduction \(\rho\) | \(\ge 0.40\) | Offline harness vs naive multi-page baseline, \(\hat p\ge 2\) |
+| Session reduction \(\rho\) | \(\ge 0.40\) (stretch \(\ge 0.70\) v1) | Offline harness vs naive multi-page baseline |
 | MUST recall@\(B=1200\) | \(\ge 0.95\) | Gold claims on frozen corpus |
 | Unsupported rate | \(\le 0.05\) | NLI vs cited evidence on agent drafts |
 | Cite byte-exact | \(=1.0\) | content_hash equality |
@@ -172,3 +175,4 @@ Cursor ── stdio / private plane (existing bridges)
 - Pack rules: `.cursor/rules/symbotree-pack-context.mdc`
 - Non-AST MD adapter: AGENT-3707 (splice only — not claim pack)
 - Catalog: `agents/tickets.yaml` phase 48
+- Metric ratchet: `docs/project-files/17-symbodoc/SYMBODOC-3800-metric-ratchet-v1.md`

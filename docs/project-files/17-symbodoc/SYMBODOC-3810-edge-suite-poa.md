@@ -32,11 +32,14 @@ Falsifiable closeout: EC1–EC12 automated suite + PoA aggregator (pattern after
 | Metric | Target |
 |--------|-------:|
 | EC1–EC12 pass | \(12/12\) |
-| Session \(\rho\) (\(\hat p\ge 2\)) | \(\ge 0.40\) |
-| MUST recall | \(\ge 0.95\) |
+| Session \(\rho\) (\(\hat p\ge 2\)) | \(\ge 0.40\) (stretch \(\ge 0.70\) v1) |
+| Card p95 / docs prefix | \(\le 16\) / \(\le 400\) |
+| Tool-schema \(\Delta\) | \(\le 80\) |
+| MUST recall | \(\ge 0.95\) on \(C_q\) |
 | Unsupported | \(\le 0.05\) |
 | Cite exact | \(1.0\) |
 | Stale MUST | \(\le 0.01\) |
+| Topic-shift reseed (TV\(>0.15\)) | pass |
 | Edge allowlist stable | true |
 | `mcp_tools_new` | \(0\) |
 

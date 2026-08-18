@@ -5,14 +5,15 @@ Use when SymboDoc docs modes are available on `pack_context` (private plane).
 ## Rules (dual of CTXPACK R1–R5)
 
 1. **Docs comprehend by default** for framework/API questions:  
-   `pack_context` mode `docs_comprehend` with explicit `budget` (default 1200).
-2. **Doc-R1b:** If the needed doc region is tiny (roughly ≤ one short page / below schema+body break-even), raw-read once instead of packing.
+   `pack_context` `mode=comprehend` with `focus=docs:<corpus>` (or OpenAPI/MD paths), `budget` default **240** for a task slice.
+2. **Doc-R1b:** Prefer pack when \(N > S+\mathrm{body}\) using the **docs** prefix (target \(S\le 400\)), not the 1941 STREAM prefix.
 3. **Never raw-dump** whole manuals / `llms-full.txt` when docs pack is available.
-4. **Cite for evidence:** `docs_cite` with `H_claim` **and** `claim_id` when verifying or implementing a MUST.
-5. **Verify drafts:** `docs_verify` before claiming an API contract is correct.
-6. **Honour honesty fields:** if `context_loss` / `prefer_raw` / `cascade=must_split` / `clamped`, narrow or cite — do not invent.
-7. **Freshness:** refuse to trust claims with low `trust_min` / stale pin; re-resolve corpus.
-8. **Public edge:** if docs modes are absent, say so once and use allowlisted fetch/`llms.txt` tools — do not invent SymboDoc.
+4. **Cite for evidence:** `mode=edit` with `hash=H_claim` **and** `node_id` (claim id).
+5. **Verify drafts** (`focus=docs:verify`) before claiming an API contract is correct.
+6. **Honour honesty fields:** `context_loss` / `prefer_raw` / `cascade=must_split` / `clamped` / `delta` / `reseed`.
+7. **Freshness:** refuse low `trust_min` / stale pin.
+8. **Keep cards tiny.** If a card is a paragraph, the packer is wrong — ask for compact markers.
+9. **Public edge:** if docs pack is absent, say so once — do not invent SymboDoc.
 
 ## Anti-patterns
 

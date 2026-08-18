@@ -287,6 +287,7 @@ artifacts; they are grouped here by role and epic ID.
 | File | Epic / ticket | Content |
 |------|---------------|---------|
 | `SYMBODOC-3800-documentation-claim-packing-epic.md` | `SYMBODOC-3800` | Parent epic: claim pack dual of CTXPACK; tickets 3801–3810 |
+| `SYMBODOC-3800-metric-ratchet-v1.md` | `SYMBODOC-3800` | Compact codec, tiny prefix, delta WS, schema-Δ cap; derived ρ stack |
 | `SYMBODOC-3800-agent-prompt-pack.md` | `SYMBODOC-3800` | Ready-to-copy agent rules for docs modes |
 | `SYMBODOC-3801-architecture-adr.md` | `SYMBODOC-3801` | ADR D1–D12 + metrics freeze + EC ledger |
 | `SYMBODOC-3802-claim-ir-claimcache.md` | `SYMBODOC-3802` | Claim IR + \(H_{claim}\) + ClaimCache |
