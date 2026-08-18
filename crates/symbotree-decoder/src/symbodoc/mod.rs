@@ -1,4 +1,4 @@
-//! SYMBODOC-3802/3803 — Claim IR, ClaimCache, budget helpers, ingress.
+//! SYMBODOC-3802/3803/3804 — Claim IR, ClaimCache, budget helpers, ingress, pack.
 //!
 //! Dual of AstCache for documentation claims. Library only: no MCP surface,
 //! no STREAM prefix edits, no land/quest/travel.
@@ -7,10 +7,11 @@ pub mod budget;
 pub mod cache;
 pub mod claim;
 pub mod ingress;
+pub mod pack;
 
 pub use budget::{
-    claim_to_budget_item, fits_after_must_split, needs_must_split, vant_hoff_pi, B_DOCS,
-    CARD_T_DEFAULT, MUST_SPLIT_T, P95_CARD_T,
+    claim_to_budget_item, fits_after_must_split, kraft, kraft_ok, needs_must_split, vant_hoff_pi,
+    B_DOCS, CARD_T_DEFAULT, MUST_SPLIT_T, P95_CARD_T,
 };
 pub use cache::{CiteError, ClaimCache, ClaimCacheError};
 pub use claim::{
@@ -18,3 +19,9 @@ pub use claim::{
     ClaimModality, EvidenceSpan, SourceKind,
 };
 pub use ingress::{extract_markdown_claims, extract_openapi_claims, ExtractReport, IngressError};
+pub use pack::{
+    claim_attention_weight, doc_r1b_prefer_raw, docs_pack, docs_pack_with, must_id_card,
+    query_neighborhood, ClaimPack, DocsPackOpts, PackCascade, ATTENTION_ANCHOR_BONUS,
+    ATTENTION_MODIFIED_BONUS, BUDGET_ERROR_MAX, DELTA_FRAC_MAX, DOCS_PREFIX_S_MAX,
+    DOCS_PREFIX_S_V0, DOCS_PREFIX_S_V1, QUERY_NEIGHBORHOOD_CAP, TV_RESEED,
+};

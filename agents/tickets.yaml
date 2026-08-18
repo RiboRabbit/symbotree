@@ -6537,14 +6537,22 @@ phases:
         title: Osmotic pack + mu-trim + Doc-R1b + MUST-Split
         epic: SYMBODOC-3800
         priority: 205
-        status: open
+        status: implemented
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3804-osmotic-pack-guards.md,
+            crates/symbotree-decoder/src/symbodoc/pack.rs,
+            crates/symbotree-decoder/src/symbodoc/budget.rs,
+            crates/symbotree-decoder/src/symbodoc/mod.rs,
           ]
         notes: >
-          Default packer O(|C_q| log |C_q|); compact t<=16; task B=240;
-          working-set delta<=0.20; Doc-R1b uses measured docs S; MUST-Split.
+          IMPLEMENTED 2026-08-18. docs_pack osmotic MUST>SHOULD>EXAMPLE;
+          |C_q|<=80; B=240 t=12; MUST-Split t_id=8 (M=22 cascade, M=31 id-recall
+          FAIL); Doc-R1b N=1850 S=280 body=232 prefer_raw=false / v0 S=1941
+          prefer_raw=true; synthetic delta |Δ|/body<=0.20; budget error<=0.02
+          on filling corpus; MUST retained after knapsack_evict_b; Kraft t=8
+          n=16 OK. EC1/EC2/EC3/EC9. P9 attention bonuses bound, symbolic_attention
+          KV stub (modality-monotone exact). mcp_tools_new=0. next_open(48)=SYMBODOC-3805.
         depends_on: [SYMBODOC-3803]
 
       - id: SYMBODOC-3805
