@@ -199,7 +199,9 @@
     "p_stale_1h": 0.07995558537067671,
     "p_stale_24h": 0.8646647167633873,
     "p_stale_1h_hot": 0.15351827510938587,
-    "sweep_hours_for_1pct": 0.12060403024201741
+    "sweep_hours_for_1pct": 0.12060403024201741,
+    "webhook_miss_p": 0.01,
+    "p_stale_1h_webhook": 0.0008329862075416861
   },
   "ppr": {
     "damping": 0.85,
@@ -220,6 +222,8 @@
     "kraft_t8_16_ok": true,
     "kraft_t4_17_fail": true,
     "kv_occupancy_pass": true,
-    "docs_b_lt_land_floor": true
+    "docs_b_lt_land_floor": true,
+    "p_stale_1h_no_webhook_gt_001": true,
+    "p_stale_1h_webhook_le_001": true
   }
 }

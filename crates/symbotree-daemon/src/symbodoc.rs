@@ -18,9 +18,9 @@ use std::sync::{Mutex, OnceLock};
 
 use serde_json::{json, Map, Value};
 use symbotree_decoder::symbodoc::{
-    docs_pack_gated, extract_markdown_claims, extract_openapi_claims, CiteError, Claim, ClaimCache,
-    DocsPackOpts, EntailLabel, ExtractReport, PackCascade, B_DOCS, CARD_T_DEFAULT,
-    DOCS_PREFIX_S_V1, QUERY_NEIGHBORHOOD_CAP,
+    classify_version_pin, docs_pack_gated, extract_markdown_claims, extract_openapi_claims,
+    freshness_honesty, CiteError, Claim, ClaimCache, DocsPackOpts, EntailLabel, ExtractReport,
+    PackCascade, B_DOCS, CARD_T_DEFAULT, DOCS_PREFIX_S_V1, QUERY_NEIGHBORHOOD_CAP,
 };
 use symbotree_stream::ApproxCl100kTokenizer;
 
@@ -50,6 +50,7 @@ pub const DOCS_SCHEMA_PREFIX: &str = "\
 # Honesty fields on the pack reply:
 #   prefer_raw, cascade=must_split, delta_frac, context_loss, clamped
 #   quarantined ids are Hess-excluded (exact-hash / OpenAPI; not neural NLI)
+#   version_pin + freshness (webhook-first; Trust=e^{-kt} with k in 1/time)
 #
 # Cite: mode=edit hash=H_claim node_id=claim_id. Ambiguous hash refuses.
 # Verify: focus=docs:verify (Hess gate; no new mode enum).
@@ -369,6 +370,13 @@ fn docs_pack_payload(
         "quarantined": quarantined,
         "hess_quarantine_served": false,
         "version_pin": corpus.pins,
+        "pin_echoed": !corpus.pins.is_empty(),
+        "version_pin_kind": corpus
+            .pins
+            .iter()
+            .map(|p| classify_version_pin(p).as_str())
+            .collect::<Vec<_>>(),
+        "freshness": freshness_honesty(),
         "neighborhood_kind": neighborhood_kind,
         "ppr_wired": false,
         "query_cap": QUERY_NEIGHBORHOOD_CAP,
@@ -720,6 +728,22 @@ mod tests {
         assert_eq!(first["land_invoked"], false);
         assert_eq!(first["task_budget"], B_DOCS);
         assert_eq!(first["clamp_budget"], DEFAULT_RESPONSE_BUDGET_TOKENS);
+        assert_eq!(first["version_pin"], json!(["1.0.0"]));
+        assert_eq!(first["pin_echoed"], true);
+        assert_eq!(first["version_pin_kind"], json!(["semver"]));
+        assert_eq!(first["freshness"]["primary"], "webhook");
+        assert_eq!(first["freshness"]["webhook_first"], true);
+        assert_eq!(first["freshness"]["joules_reported"], false);
+        assert_eq!(first["freshness"]["sweep_backstop"], true);
+        let honesty = serde_json::to_string(&first).expect("serialize");
+        assert!(!honesty.contains("Landauer"));
+        let without_flag = honesty.replace("joules_reported", "");
+        assert!(!without_flag.to_lowercase().contains("joule"));
+        let freshness_note = first["freshness"]["honesty"].as_str().unwrap();
+        assert!(
+            freshness_note.contains("not SYMBODOC-3809 measured docs rho"),
+            "{freshness_note}"
+        );
 
         let second = pack_context(docs_req("comprehend", &path, session)).expect("second");
         assert_eq!(second["schema_emitted"], false);
@@ -864,5 +888,30 @@ mod tests {
         assert!(!is_docs_task(&req));
         req.focus = vec!["docs:openapi-only".into()];
         assert!(is_docs_task(&req));
+    }
+
+    #[test]
+    fn comprehend_echoes_version_pin_and_webhook_freshness_honesty() {
+        let path = sample("openapi-only.json");
+        let reply = pack_context(docs_req("comprehend", &path, "symbodoc-3806-pin-echo"))
+            .expect("docs comprehend");
+        assert_eq!(reply["ok"], true);
+        assert_eq!(reply["mcp_tools_new"], 0);
+        assert_eq!(reply["docs"], true);
+        assert_eq!(reply["version_pin"], json!(["1.0.0"]));
+        assert_eq!(reply["pin_echoed"], true);
+        assert_eq!(reply["version_pin_kind"], json!(["semver"]));
+        assert_eq!(reply["freshness"]["primary"], "webhook");
+        assert_eq!(reply["freshness"]["sweep_period_hours"], 24.0);
+        assert_eq!(reply["freshness"]["joules_reported"], false);
+        assert!(reply["freshness"]["p_stale_1h_webhook"].as_f64().unwrap() <= 0.01);
+        assert!(
+            reply["freshness"]["p_stale_1h_no_webhook"]
+                .as_f64()
+                .unwrap()
+                > 0.01
+        );
+        assert_eq!(reply["ppr_wired"], false);
+        assert_eq!(reply["land_invoked"], false);
     }
 }
