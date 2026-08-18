@@ -49,6 +49,8 @@ pub const SESSION_3809_REL: &str =
     "docs/project-files/17-symbodoc/SYMBODOC-3809-session-report.json";
 pub const LIVE_3811_REL: &str =
     "docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json";
+pub const LIVE_3810_REL: &str =
+    "docs/project-files/17-symbodoc/SYMBODOC-3810-live-mcp-evidence.json";
 
 pub const STATUS_PASS: &str = "pass";
 pub const STATUS_FAIL: &str = "fail";
@@ -461,6 +463,7 @@ pub fn evaluate_workspace(root: &Path) -> GateResult {
             "crates/symbotree-daemon/src/symbodoc.rs::docs_schema_prefix_tokens_le_400",
             "crates/symbotree-daemon/src/symbodoc.rs::mixed_code_then_docs_iso_vocab_extra_prefix_s_is_zero",
             LIVE_3811_REL,
+            LIVE_3810_REL,
         ]),
         notes: "docs-first S<=400; mixed extra S=0; never blind S=1941".into(),
     });
@@ -471,6 +474,7 @@ pub fn evaluate_workspace(root: &Path) -> GateResult {
         citations: cite(&[
             "crates/symbotree-decoder/src/symbodoc/pack.rs::must_survives_99_percent_truncation_on_pagerank_path",
             LIVE_3811_REL,
+            LIVE_3810_REL,
         ]),
         notes: "must_anchor_path=pagerank_percentile; recall=1.0 at thr=99".into(),
     });
@@ -482,6 +486,7 @@ pub fn evaluate_workspace(root: &Path) -> GateResult {
             "crates/symbotree-decoder/src/symbodoc/pack.rs::tiny_stream_threshold_floor_keeps_must_at_thr80",
             "crates/symbotree-daemon/src/symbodoc.rs::tiny_openapi_stream_echoes_threshold_floor",
             LIVE_3811_REL,
+            LIVE_3810_REL,
         ]),
         notes: "16-card stream threshold_floor_applied; MUST not percentile-dropped".into(),
     });
@@ -493,6 +498,7 @@ pub fn evaluate_workspace(root: &Path) -> GateResult {
             "crates/symbotree-decoder/src/symbodoc/pack.rs::empty_delta_when_since_matches_h_s",
             "crates/symbotree-daemon/src/symbodoc.rs::evolve_unchanged_corpus_empty_delta_body_le_envelope",
             LIVE_3811_REL,
+            LIVE_3810_REL,
         ]),
         notes: "since=H(S) empty-Δ body<=envelope 40".into(),
     });
@@ -575,6 +581,7 @@ pub fn evidence_document(root: &Path) -> Value {
     let gate = evaluate_workspace(root);
     let session = load_json(&root.join(SESSION_3810_REL));
     let live_3811 = load_json(&root.join(LIVE_3811_REL));
+    let live_3810 = load_json(&root.join(LIVE_3810_REL));
     let catalog_close_allowed = gate.gate_pass;
     let workspace_tip = Command::new("git")
         .args(["rev-parse", "HEAD"])
@@ -646,6 +653,15 @@ pub fn evidence_document(root: &Path) -> Value {
             "path": LIVE_3811_REL,
             "present": live_3811.is_some(),
             "mcp_tools_new": live_3811.as_ref()
+                .and_then(|v| v.get("catalog"))
+                .and_then(|c| c.get("mcp_tools_new"))
+                .cloned(),
+        },
+        "live_3810_cited": {
+            "path": LIVE_3810_REL,
+            "present": live_3810.is_some(),
+            "gate_pass": live_3810.as_ref().and_then(|v| v.get("gate_pass")).cloned(),
+            "mcp_tools_new": live_3810.as_ref()
                 .and_then(|v| v.get("catalog"))
                 .and_then(|c| c.get("mcp_tools_new"))
                 .cloned(),

@@ -10,7 +10,7 @@
 
 Falsifiable closeout: EC1–EC12 automated suite + PoA aggregator (pattern after AGENT-3714). Mark phase 48 `next_open=None` only on `gate_pass=true`.
 
-This turn shipped the suite, the 3810 session remeasure, and the PoA JSON. **It does not close Phase 48.**
+This turn shipped the suite, the 3810 session remeasure, the PoA JSON, and live MCP smokes after tinf n1 `32150844957`. **It does not close Phase 48.** Live docs-path green does not cook Dual-Baseline \(\rho\).
 
 ## Build (shipped)
 
@@ -19,6 +19,7 @@ This turn shipped the suite, the 3810 session remeasure, and the PoA JSON. **It 
 - MUST-safe `since=H(S)` / `mode=evolve` lever on the 3809 harness (`pass_since_h_s`; 3809 default path unchanged)
 - Session remeasure: `docs/project-files/17-symbodoc/SYMBODOC-3810-session-report.json` (**new file**; 3809 JSON not rewritten)
 - PoA: `docs/project-files/17-symbodoc/SYMBODOC-3810-endstate-poa-evidence.json`
+- Live MCP: `docs/project-files/17-symbodoc/SYMBODOC-3810-live-mcp-evidence.json` (post n1 32150844957; does not change `gate_pass`)
 
 ## Measured (Dual-Baseline, \(\hat p=4\ge 2\))
 
