@@ -8,10 +8,10 @@ use thiserror::Error;
 
 use crate::media_adapter::markdown_sections;
 
+use super::budget::P95_CARD_T;
 use super::claim::{
     card_within_p95, compute_evidence_content_hash, Claim, ClaimModality, EvidenceSpan, SourceKind,
 };
-use super::budget::P95_CARD_T;
 
 #[derive(Debug, Error)]
 pub enum IngressError {
@@ -74,7 +74,10 @@ pub fn extract_openapi_claims(
 
     // Top-level security schemes → MUST.
     if let Some(components) = doc.get("components").and_then(|c| c.as_object()) {
-        if let Some(schemes) = components.get("securitySchemes").and_then(|s| s.as_object()) {
+        if let Some(schemes) = components
+            .get("securitySchemes")
+            .and_then(|s| s.as_object())
+        {
             for name in schemes.keys() {
                 let pred = format!("security:{name}");
                 let claim = emit_must(
@@ -311,13 +314,8 @@ mod tests {
     fn openapi_required_coverage_ge_0_99() {
         let path = fixture("openapi-only.json");
         let src = fs::read_to_string(&path).expect("openapi fixture");
-        let report = extract_openapi_claims(
-            &src,
-            "samples/symbodoc/openapi-only.json",
-            "v1",
-            1,
-        )
-        .unwrap();
+        let report =
+            extract_openapi_claims(&src, "samples/symbodoc/openapi-only.json", "v1", 1).unwrap();
         assert!(
             report.openapi_required_coverage() >= 0.99,
             "coverage={}",
@@ -351,7 +349,10 @@ mod tests {
         let md = fs::read_to_string(fixture("mixed-conflict/README.md")).unwrap();
         let o = extract_openapi_claims(&oas, "mixed/openapi.json", "v1", 1).unwrap();
         let m = extract_markdown_claims(&md, "mixed/README.md", "v1", 1000).unwrap();
-        assert!(o.claims.iter().all(|c| c.source_kind == SourceKind::Openapi));
+        assert!(o
+            .claims
+            .iter()
+            .all(|c| c.source_kind == SourceKind::Openapi));
         assert!(m.claims.iter().all(|c| c.source_kind == SourceKind::Md));
         // Conflict: prose may contradict OpenAPI; extract tags faithfully (3807 ranks later).
         let mut cache = ClaimCache::open_in_memory().unwrap();

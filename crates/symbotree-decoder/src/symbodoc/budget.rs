@@ -64,12 +64,7 @@ mod tests {
         compute_evidence_content_hash, Claim, ClaimModality, EvidenceSpan, SourceKind,
     };
 
-    fn mk(
-        id: u64,
-        modality: ClaimModality,
-        pred: &str,
-        token_override: Option<usize>,
-    ) -> Claim {
+    fn mk(id: u64, modality: ClaimModality, pred: &str, token_override: Option<usize>) -> Claim {
         let text = pred.to_string();
         let ch = compute_evidence_content_hash(&text);
         let mut c = Claim::new(

@@ -118,7 +118,8 @@ impl Claim {
 
     /// Resolve evidence bytes from a full source buffer (cite involution).
     pub fn cite_bytes<'a>(&self, source: &'a [u8]) -> Result<&'a [u8], CiteSpanError> {
-        if self.evidence.end_byte > source.len() || self.evidence.start_byte > self.evidence.end_byte
+        if self.evidence.end_byte > source.len()
+            || self.evidence.start_byte > self.evidence.end_byte
         {
             return Err(CiteSpanError::OutOfBounds {
                 start: self.evidence.start_byte,

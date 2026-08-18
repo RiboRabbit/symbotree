@@ -17,6 +17,4 @@ pub use claim::{
     claim_token_cost, compact_marker, compute_evidence_content_hash, compute_h_claim, Claim,
     ClaimModality, EvidenceSpan, SourceKind,
 };
-pub use ingress::{
-    extract_markdown_claims, extract_openapi_claims, ExtractReport, IngressError,
-};
+pub use ingress::{extract_markdown_claims, extract_openapi_claims, ExtractReport, IngressError};
