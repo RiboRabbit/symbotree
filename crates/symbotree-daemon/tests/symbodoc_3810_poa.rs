@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::path::PathBuf;
 use symbotree_daemon::symbodoc_edge_poa::{
     ci_gate_report, evaluate_workspace, evidence_document, historical_3809_unmodified,
-    EVIDENCE_REL, HISTORICAL_3809_RHO, SESSION_3810_REL, SESSION_FLOOR,
+    write_evidence_document, EVIDENCE_REL, HISTORICAL_3809_RHO, SESSION_3810_REL, SESSION_FLOOR,
 };
 use symbotree_daemon::symbodoc_session::{
     run_docs_session_accounting, DocsSessionAccountingOptions, DEFAULT_BASELINE_PAGES_PER_TURN,
@@ -104,6 +104,10 @@ fn poa_evaluator_is_fail_closed_without_cooking_hat_p() {
     if !root.join(SESSION_3810_REL).exists() {
         assert_eq!(doc["gate_pass"], false);
         assert_eq!(doc["catalog_close_allowed"], false);
+    }
+    if std::env::var("SYMBODOC_3810_WRITE_EVIDENCE").as_deref() == Ok("1") {
+        let path = write_evidence_document(&root).expect("write poa json");
+        eprintln!("wrote {}", path.display());
     }
     let _ = EVIDENCE_REL;
 }

@@ -561,6 +561,13 @@ pub fn evidence_document(root: &Path) -> Value {
     let session = load_json(&root.join(SESSION_3810_REL));
     let live_3811 = load_json(&root.join(LIVE_3811_REL));
     let catalog_close_allowed = gate.gate_pass;
+    let workspace_tip = Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(root)
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .map(|s| s.trim().to_string());
     json!({
         "ticket": POA_TICKET,
         "epic": POA_EPIC,
@@ -568,6 +575,7 @@ pub fn evidence_document(root: &Path) -> Value {
         "title": "SymboDoc edge-case suite + end-state PoA (Phase 48 close)",
         "adr": "docs/project-files/17-symbodoc/SYMBODOC-3801-architecture-adr.md",
         "pattern": "docs/project-files/16-agent-fluency/AGENT-3714-endstate-poa-notes.md",
+        "workspace_tip_git_sha": workspace_tip,
         "claim_bound": "gate_pass_iff_ec_12_of_12_and_v2_rows_pass_and_dual_baseline_rho_ge_0_40_hat_p_ge_2_and_mcp_tools_new_eq_0_and_allowlist_stable_and_3809_json_unmodified_and_silent_must_eq_0",
         "gate_pass_predicate": {
             "required_ec": REQUIRED_EC,
