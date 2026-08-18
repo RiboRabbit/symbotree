@@ -481,9 +481,11 @@ mod tests {
 
     #[test]
     fn example_k_gt_must_k_so_example_trust_strictly_below_must_for_t_gt_0() {
-        assert!(K_EXAMPLE_PER_DAY > K_MUST_PER_DAY);
-        assert!(K_SHOULD_PER_DAY > K_MUST_PER_DAY);
-        assert!(K_EXAMPLE_PER_DAY > K_SHOULD_PER_DAY);
+        const {
+            assert!(K_EXAMPLE_PER_DAY > K_MUST_PER_DAY);
+            assert!(K_SHOULD_PER_DAY > K_MUST_PER_DAY);
+            assert!(K_EXAMPLE_PER_DAY > K_SHOULD_PER_DAY);
+        }
         for t in [0.01, 0.5, 1.0, 2.0, 24.0] {
             let tm = trust(t, K_MUST_PER_DAY);
             let te = trust(t, K_EXAMPLE_PER_DAY);
@@ -616,7 +618,7 @@ mod tests {
         assert!(!store.is_empty());
 
         let mut src_b = src_a.clone();
-        src_b.push_str("\n");
+        src_b.push('\n');
         let n = store.invalidate(path);
         assert!(n >= 1);
         assert!(store.path_pin(path).is_none());
