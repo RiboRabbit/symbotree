@@ -131,7 +131,7 @@ fn ec3_fat_cards_split_or_fail() {
 
 #[test]
 fn ec4_dual_baseline_honesty_constants() {
-    assert!(symbotree_daemon::symbodoc_session::DEFAULT_BASELINE_PAGES_PER_TURN >= 2);
+    const { assert!(symbotree_daemon::symbodoc_session::DEFAULT_BASELINE_PAGES_PER_TURN >= 2) };
     assert_eq!(
         symbotree_daemon::symbodoc_session::SHORT_SESSION_PAGES_PER_TURN,
         1
@@ -418,8 +418,8 @@ fn v2_threshold_floor_16_card() {
 
 #[test]
 fn v2_adaptive_prefix_never_blind_1941() {
-    assert!(DOCS_PREFIX_S_V1 <= DOCS_PREFIX_S_MAX);
-    assert!(DOCS_PREFIX_S_V0 > DOCS_PREFIX_S_MAX);
+    const { assert!(DOCS_PREFIX_S_V1 <= DOCS_PREFIX_S_MAX) };
+    const { assert!(DOCS_PREFIX_S_V0 > DOCS_PREFIX_S_MAX) };
     let path = sample("samples/symbodoc/openapi-only.json");
     let path_s = path.to_string_lossy().into_owned();
     let first = dispatch_tool(

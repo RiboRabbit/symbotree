@@ -138,18 +138,31 @@ pub fn historical_3809_unmodified(root: &Path) -> bool {
         && text.contains("\"dual_baseline_ok\": true")
 }
 
-pub fn evaluate_from_rows(
-    rows: &[PoaRow],
-    mcp_tools_new: u32,
-    allowlist_ok: bool,
-    hist_ok: bool,
-    session_rho: Option<f64>,
-    dual_ok: bool,
-    hat_p: u64,
-    short_present: bool,
-    must_recall: Option<f64>,
-    silent_must: u64,
-) -> GateResult {
+#[derive(Debug, Clone, Copy)]
+pub struct GateInputs {
+    pub mcp_tools_new: u32,
+    pub allowlist_ok: bool,
+    pub hist_ok: bool,
+    pub session_rho: Option<f64>,
+    pub dual_ok: bool,
+    pub hat_p: u64,
+    pub short_present: bool,
+    pub must_recall: Option<f64>,
+    pub silent_must: u64,
+}
+
+pub fn evaluate_from_rows(rows: &[PoaRow], inputs: &GateInputs) -> GateResult {
+    let GateInputs {
+        mcp_tools_new,
+        allowlist_ok,
+        hist_ok,
+        session_rho,
+        dual_ok,
+        hat_p,
+        short_present,
+        must_recall,
+        silent_must,
+    } = *inputs;
     let mut by_id = std::collections::HashMap::new();
     for r in rows {
         by_id.insert(r.id.clone(), r.clone());
@@ -511,15 +524,17 @@ pub fn evaluate_workspace(root: &Path) -> GateResult {
 
     let mut gate = evaluate_from_rows(
         &rows,
-        mcp_new,
-        allowlist_ok,
-        hist_ok,
-        rho,
-        dual,
-        hat,
-        short,
-        must_recall,
-        silent,
+        &GateInputs {
+            mcp_tools_new: mcp_new,
+            allowlist_ok,
+            hist_ok,
+            session_rho: rho,
+            dual_ok: dual,
+            hat_p: hat,
+            short_present: short,
+            must_recall,
+            silent_must: silent,
+        },
     );
     if !session_metrics_ok {
         gate.residuals.push("session_metric_ceiling_miss".into());
@@ -693,12 +708,26 @@ mod tests {
         }
     }
 
+    fn green_inputs(rho: f64) -> GateInputs {
+        GateInputs {
+            mcp_tools_new: 0,
+            allowlist_ok: true,
+            hist_ok: true,
+            session_rho: Some(rho),
+            dual_ok: true,
+            hat_p: 4,
+            short_present: true,
+            must_recall: Some(1.0),
+            silent_must: 0,
+        }
+    }
+
     #[test]
     fn required_ec_fail_blocks_gate() {
         let mut rows: Vec<PoaRow> = REQUIRED_EC.iter().map(|id| pass_row(id)).collect();
         rows.extend(REQUIRED_V2.iter().map(|id| pass_row(id)));
         rows[0].status = RowStatus::Fail;
-        let g = evaluate_from_rows(&rows, 0, true, true, Some(0.5), true, 4, true, Some(1.0), 0);
+        let g = evaluate_from_rows(&rows, &green_inputs(0.5));
         assert!(!g.gate_pass);
     }
 
@@ -706,18 +735,7 @@ mod tests {
     fn rho_below_floor_blocks_even_when_ec_green() {
         let mut rows: Vec<PoaRow> = REQUIRED_EC.iter().map(|id| pass_row(id)).collect();
         rows.extend(REQUIRED_V2.iter().map(|id| pass_row(id)));
-        let g = evaluate_from_rows(
-            &rows,
-            0,
-            true,
-            true,
-            Some(HISTORICAL_3809_RHO),
-            true,
-            4,
-            true,
-            Some(1.0),
-            0,
-        );
+        let g = evaluate_from_rows(&rows, &green_inputs(HISTORICAL_3809_RHO));
         assert!(!g.gate_pass);
         assert!(g.residuals.iter().any(|r| r.contains("rho=")));
     }
@@ -726,18 +744,7 @@ mod tests {
     fn happy_path_gate_pass() {
         let mut rows: Vec<PoaRow> = REQUIRED_EC.iter().map(|id| pass_row(id)).collect();
         rows.extend(REQUIRED_V2.iter().map(|id| pass_row(id)));
-        let g = evaluate_from_rows(
-            &rows,
-            0,
-            true,
-            true,
-            Some(0.41),
-            true,
-            4,
-            true,
-            Some(1.0),
-            0,
-        );
+        let g = evaluate_from_rows(&rows, &green_inputs(0.41));
         assert!(g.gate_pass, "residuals={:?}", g.residuals);
     }
 
@@ -752,7 +759,7 @@ mod tests {
             citations: vec![],
             notes: "reason".into(),
         });
-        let g = evaluate_from_rows(&rows, 0, true, true, Some(0.5), true, 4, true, Some(1.0), 0);
+        let g = evaluate_from_rows(&rows, &green_inputs(0.5));
         assert!(g.gate_pass);
     }
 }
