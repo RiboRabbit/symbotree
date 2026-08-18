@@ -6721,7 +6721,7 @@ phases:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3810-edge-suite-poa.md,
             docs/project-files/17-symbodoc/SYMBODOC-3810-endstate-poa-evidence.json,
-            docs/project-files/17-symbodoc/SYMBODOC-3810-session-report.json,
+            docs/project-files/17-symbodoc/SYMBODOC-3810-live-mcp-evidence.json,
             docs/project-files/17-symbodoc/SYMBODOC-3800-documentation-claim-packing-epic.md,
             crates/symbotree-daemon/tests/symbodoc_edge_cases.rs,
             crates/symbotree-daemon/src/symbodoc_edge_poa.rs,
@@ -6732,5 +6732,9 @@ phases:
           short arm ρ=-0.1039 present; 3809 JSON unmodified
           (ρ=0.3836387434554974); mcp_tools_new=0; allowlist byte-stable;
           silent MUST=0; cheeger_eval=skipped; concurrent-cite quarantined.
-          next_open(48)=SYMBODOC-3810. Epic not closed. Do not cook hat_p.
+          Live MCP (tinf n1 32173631165; prior 32150844957): docs-first S=349,
+          second-call schema_emitted=false, roam ppr_wired=true, mixed iso_vocab
+          extra S=0, evolve empty-Δ envelope 40, land/quest/travel+docs:
+          forbidden. Live green does not clear ρ. next_open(48)=SYMBODOC-3810.
+          Epic not closed. Do not cook hat_p.
         depends_on: [SYMBODOC-3807, SYMBODOC-3809, SYMBODOC-3811]

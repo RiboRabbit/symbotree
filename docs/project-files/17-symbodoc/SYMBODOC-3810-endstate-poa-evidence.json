@@ -66,6 +66,12 @@
     "unmodified": true
   },
   "joules_reported": false,
+  "live_3810_cited": {
+    "gate_pass": false,
+    "mcp_tools_new": 0,
+    "path": "docs/project-files/17-symbodoc/SYMBODOC-3810-live-mcp-evidence.json",
+    "present": true
+  },
   "live_3811_cited": {
     "mcp_tools_new": 0,
     "path": "docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json",
@@ -213,7 +219,8 @@
       "citations": [
         "crates/symbotree-daemon/src/symbodoc.rs::docs_schema_prefix_tokens_le_400",
         "crates/symbotree-daemon/src/symbodoc.rs::mixed_code_then_docs_iso_vocab_extra_prefix_s_is_zero",
-        "docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json"
+        "docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json",
+        "docs/project-files/17-symbodoc/SYMBODOC-3810-live-mcp-evidence.json"
       ],
       "id": "V2_adaptive_prefix",
       "notes": "docs-first S<=400; mixed extra S=0; never blind S=1941",
@@ -223,7 +230,8 @@
     {
       "citations": [
         "crates/symbotree-decoder/src/symbodoc/pack.rs::must_survives_99_percent_truncation_on_pagerank_path",
-        "docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json"
+        "docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json",
+        "docs/project-files/17-symbodoc/SYMBODOC-3810-live-mcp-evidence.json"
       ],
       "id": "V2_must_anchor_99",
       "notes": "must_anchor_path=pagerank_percentile; recall=1.0 at thr=99",
@@ -234,7 +242,8 @@
       "citations": [
         "crates/symbotree-decoder/src/symbodoc/pack.rs::tiny_stream_threshold_floor_keeps_must_at_thr80",
         "crates/symbotree-daemon/src/symbodoc.rs::tiny_openapi_stream_echoes_threshold_floor",
-        "docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json"
+        "docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json",
+        "docs/project-files/17-symbodoc/SYMBODOC-3810-live-mcp-evidence.json"
       ],
       "id": "V2_threshold_floor_16",
       "notes": "16-card stream threshold_floor_applied; MUST not percentile-dropped",
@@ -245,7 +254,8 @@
       "citations": [
         "crates/symbotree-decoder/src/symbodoc/pack.rs::empty_delta_when_since_matches_h_s",
         "crates/symbotree-daemon/src/symbodoc.rs::evolve_unchanged_corpus_empty_delta_body_le_envelope",
-        "docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json"
+        "docs/project-files/17-symbodoc/SYMBODOC-3811-live-mcp-evidence.json",
+        "docs/project-files/17-symbodoc/SYMBODOC-3810-live-mcp-evidence.json"
       ],
       "id": "V2_evolve_empty_delta",
       "notes": "since=H(S) empty-Δ body<=envelope 40",
@@ -309,5 +319,5 @@
     "honesty": "unmeasured this turn; do not invent timers. Epic §8 target ≤200ms; ADR |C_q|≤80 target ≤80ms.",
     "measured": false
   },
-  "workspace_tip_git_sha": "43b6e26f1ed309631f6f6e60ffbcad3cc97266e7"
+  "workspace_tip_git_sha": "306216f5f6916e7e4a5b4134a3b6b306c88abc3d"
 }
