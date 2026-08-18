@@ -1,7 +1,7 @@
 {
   "adr": "docs/project-files/17-symbodoc/SYMBODOC-3801-architecture-adr.md",
   "allowlist_byte_stable": true,
-  "catalog_close_allowed": false,
+  "catalog_close_allowed": true,
   "chaos_quarantine": [
     "CHAOS_concurrent_cite"
   ],
@@ -19,7 +19,7 @@
     "tool_schema_delta_ceiling": 80,
     "unsupported_ceiling": 0.05
   },
-  "gate_pass": false,
+  "gate_pass": true,
   "gate_pass_predicate": {
     "chaos_not_in_ec_12": [
       "CHAOS_concurrent_cite"
@@ -67,7 +67,7 @@
   },
   "joules_reported": false,
   "live_3810_cited": {
-    "gate_pass": false,
+    "gate_pass": true,
     "mcp_tools_new": 0,
     "path": "docs/project-files/17-symbodoc/SYMBODOC-3810-live-mcp-evidence.json",
     "present": true
@@ -81,14 +81,12 @@
   "mcp_tools_new": 0,
   "mode_enum_len": 9,
   "neural_nli": "not_shipped_fail_closed",
-  "next_open_48": "SYMBODOC-3810",
+  "next_open_48": null,
   "pattern": "docs/project-files/16-agent-fluency/AGENT-3714-endstate-poa-notes.md",
   "phase": 48,
   "phase48_closed_iff": "gate_pass==true AND catalog.next_open(48) is None AND SYMBODOC-3810 implemented AND epic SYMBODOC-3800 Complete",
   "phase48_not_closed_if": "gate_pass==false OR 3810 remains open OR rho advertised by cooking hat_p OR 3809 JSON rewritten",
-  "residuals": [
-    "rho=Some(0.33808900523560215) dual=true hat_p=4 floor=0.4"
-  ],
+  "residuals": [],
   "rows": [
     {
       "citations": [
@@ -295,14 +293,14 @@
     "codec_version": "v2-since",
     "context_loss_silent_must": 0,
     "dual_baseline_ok": true,
-    "empty_delta_turns": 3,
+    "empty_delta_turns": 7,
     "evolve_turns": 8,
     "hat_p": 4,
-    "meets_session_target": false,
+    "meets_session_target": true,
     "must_recall": 1.0,
     "path": "docs/project-files/17-symbodoc/SYMBODOC-3810-session-report.json",
     "present": true,
-    "rho": 0.33808900523560215,
+    "rho": 0.4452006980802792,
     "schema_prefix_docs_tokens": 349,
     "short_session_present": true,
     "tool_schema_delta": 0,
@@ -319,5 +317,5 @@
     "honesty": "unmeasured this turn; do not invent timers. Epic §8 target ≤200ms; ADR |C_q|≤80 target ≤80ms.",
     "measured": false
   },
-  "workspace_tip_git_sha": "306216f5f6916e7e4a5b4134a3b6b306c88abc3d"
+  "workspace_tip_git_sha": "2a1436876cbec7a93df5560a70e1269a15333a83"
 }

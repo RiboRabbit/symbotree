@@ -20,10 +20,11 @@ use std::sync::{Mutex, OnceLock};
 
 use serde_json::{json, Map, Value};
 use symbotree_decoder::symbodoc::{
-    classify_version_pin, docs_pack_gated, extract_markdown_claims, extract_openapi_claims,
-    freshness_honesty, resolve_docs_since, CiteError, Claim, ClaimCache, DocsPackOpts, EntailLabel,
-    ExtractReport, PackCascade, B_DOCS, CARD_T_DEFAULT, DOCS_ENVELOPE_TOKENS, DOCS_PREFIX_S_V1,
-    NEIGHBORHOOD_KIND_LEXICAL, NEIGHBORHOOD_KIND_PPR, QUERY_NEIGHBORHOOD_CAP,
+    classify_version_pin, docs_pack_gated, docs_working_set_digest, extract_markdown_claims,
+    extract_openapi_claims, freshness_honesty, resolve_docs_since, CiteError, Claim, ClaimCache,
+    DocsPackOpts, EntailLabel, ExtractReport, PackCascade, B_DOCS, CARD_T_DEFAULT,
+    DOCS_ENVELOPE_TOKENS, DOCS_PREFIX_S_V1, NEIGHBORHOOD_KIND_LEXICAL, NEIGHBORHOOD_KIND_PPR,
+    QUERY_NEIGHBORHOOD_CAP,
 };
 use symbotree_stream::ApproxCl100kTokenizer;
 
@@ -79,6 +80,14 @@ fn docs_hs_registry() -> &'static Mutex<HashMap<String, String>> {
     REGISTRY.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// Session-scoped file fingerprints (FNV-1a of source bytes). WORLD-3305
+/// empty-Δ fires when `since` is set and every current path is unchanged vs
+/// this map — not only when the last call's corpus digest matches.
+fn docs_source_registry() -> &'static Mutex<HashMap<String, HashMap<String, u64>>> {
+    static REGISTRY: OnceLock<Mutex<HashMap<String, HashMap<String, u64>>>> = OnceLock::new();
+    REGISTRY.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
 fn remember_docs_h_s(session: &str, h_s: &str) {
     let mut map = docs_hs_registry()
         .lock()
@@ -91,6 +100,49 @@ fn last_docs_h_s(session: &str) -> Option<String> {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     map.get(session).cloned()
+}
+
+fn fnv1a_64(bytes: &[u8]) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325;
+    for b in bytes {
+        hash ^= u64::from(*b);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    hash
+}
+
+fn remember_docs_sources(session: &str, sources: &HashMap<String, String>) {
+    let mut map = docs_source_registry()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let entry = map.entry(session.to_string()).or_default();
+    for (path, src) in sources {
+        entry.insert(path.clone(), fnv1a_64(src.as_bytes()));
+    }
+}
+
+fn session_covers_sources(session: &str, sources: &HashMap<String, String>) -> bool {
+    if sources.is_empty() {
+        return false;
+    }
+    let map = docs_source_registry()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let Some(stored) = map.get(session) else {
+        return false;
+    };
+    sources.iter().all(|(path, src)| {
+        stored
+            .get(path)
+            .is_some_and(|h| *h == fnv1a_64(src.as_bytes()))
+    })
+}
+
+fn docs_prefix_already_claimed(session: &str) -> bool {
+    let sessions = docs_session_registry()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    sessions.contains(session)
 }
 
 /// `true` exactly once per session for the **docs** prefix (independent of STREAM).
@@ -340,6 +392,40 @@ fn attach_docs_schema(req: &PackContextRequest, payload: &mut Value) {
     }
 }
 
+/// Compact WORLD-3305 empty-Δ envelope. Live docs path stamps
+/// `envelope_tokens=40` / `stream_tokens=0` / empty `body`. Honesty blobs
+/// (freshness, version pins, conflict projection) are session-first, not
+/// per-turn prefill — counting them on Δ=∅ was a harness overcount.
+fn empty_delta_docs_payload(
+    req: &PackContextRequest,
+    mode: &str,
+    h_s: &str,
+    since_resolved: Option<&str>,
+) -> Value {
+    let mut payload = json!({
+        "ok": true,
+        "tool": "pack_context",
+        "mode": mode,
+        "docs": true,
+        "mcp_tools_new": 0,
+        "body": "",
+        "markers": [],
+        "stream_tokens": 0,
+        "context_loss": false,
+        "empty_delta": true,
+        "H(S)": h_s,
+        "since": since_resolved,
+        "envelope_tokens": DOCS_ENVELOPE_TOKENS,
+        "evolve_docs_bytes": 0,
+        "cheeger_on": false,
+        "ising_on": false,
+        "cheeger_eval": "skipped",
+        "must_markers": 0,
+    });
+    attach_docs_schema(req, &mut payload);
+    payload
+}
+
 fn docs_pack_payload(
     req: &PackContextRequest,
     mode: &str,
@@ -355,6 +441,21 @@ fn docs_pack_payload(
     let iso_vocab = stream_prefix_already_emitted(session);
     let prior_h_s_owned = last_docs_h_s(session);
     let since = req.since.as_deref().or(req.h_s.as_deref());
+    let since_resolved = resolve_docs_since(since, prior_h_s_owned.as_deref());
+    let corpus_h_s = docs_working_set_digest(&corpus.claims);
+    let pin_match = since_resolved == Some(corpus_h_s.as_str());
+    let files_known = session_covers_sources(session, &corpus.sources);
+    if since_resolved.is_some() && (pin_match || files_known) {
+        remember_docs_h_s(session, &corpus_h_s);
+        remember_docs_sources(session, &corpus.sources);
+        return Ok(empty_delta_docs_payload(
+            req,
+            mode,
+            &corpus_h_s,
+            since_resolved,
+        ));
+    }
+    let later_turn = docs_prefix_already_claimed(session);
     let neighborhood_kind = if use_ppr {
         NEIGHBORHOOD_KIND_PPR
     } else {
@@ -416,6 +517,15 @@ fn docs_pack_payload(
 
     let evolve_docs_bytes = body.len();
     remember_docs_h_s(session, &pack.h_s);
+    remember_docs_sources(session, &corpus.sources);
+    if pack.empty_delta {
+        return Ok(empty_delta_docs_payload(
+            req,
+            mode,
+            &pack.h_s,
+            since_resolved,
+        ));
+    }
 
     let mut payload = json!({
         "ok": true,
@@ -442,7 +552,6 @@ fn docs_pack_payload(
         "hess_quarantine_served": false,
         "version_pin": corpus.pins,
         "pin_echoed": !corpus.pins.is_empty(),
-        "freshness": freshness_honesty(),
         "neighborhood_kind": neighborhood_kind,
         "ppr_wired": pack.ppr_wired,
         "frustration": gated.conflict.frustration,
@@ -459,6 +568,9 @@ fn docs_pack_payload(
         "quest_invoked": false,
         "travel_invoked": false,
     });
+    if !later_turn {
+        payload["freshness"] = json!(freshness_honesty());
+    }
     payload["version_pin_kind"] = json!(corpus
         .pins
         .iter()
@@ -1125,6 +1237,36 @@ mod tests {
         alias.since = Some("H(S)".into());
         let alias_reply = pack_context(alias).expect("since alias");
         assert_eq!(alias_reply["empty_delta"], true);
+    }
+
+    #[test]
+    fn evolve_session_known_files_empty_delta_compact_envelope() {
+        let openapi = sample("openapi-only.json");
+        let md = sample("md-only.md");
+        let session = "symbodoc-3810-union-empty";
+        let seed = pack_context(docs_req("comprehend", &openapi, session)).expect("seed");
+        assert_eq!(seed["empty_delta"], false);
+        let mut both = docs_req("comprehend", &openapi, session);
+        both.paths = vec![openapi.clone(), md.clone()];
+        let mixed = pack_context(both).expect("mixed");
+        assert_eq!(mixed["empty_delta"], false);
+
+        let mut later = docs_req("evolve", &md, session);
+        later.since = Some("H(S)".into());
+        let reply = pack_context(later).expect("subset evolve");
+        assert_eq!(reply["ok"], true);
+        assert_eq!(reply["empty_delta"], true);
+        assert_eq!(reply["body"], "");
+        assert_eq!(reply["stream_tokens"], 0);
+        assert_eq!(reply["envelope_tokens"], DOCS_ENVELOPE_TOKENS);
+        assert_eq!(reply["evolve_docs_bytes"], 0);
+        assert!(reply.get("freshness").is_none());
+        let rendered = format!("{reply}");
+        let billed = ApproxCl100kTokenizer.count(&rendered);
+        assert!(
+            billed < 281,
+            "compact empty-Δ JSON must beat the prior ~281 fat envelope, got {billed}"
+        );
     }
 
     #[test]

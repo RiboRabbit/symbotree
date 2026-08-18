@@ -1,7 +1,7 @@
 # SYMBODOC-3800 | SymboDoc — Documentation Claim Packing for Agents
 
 **Type:** Epic (post–AGENT-3700 / post–CTXPACK-1800)  
-**Status:** Open (charter only — no implementation in this ticket set’s landing commit)  
+**Status:** Complete (`gate_pass=true`; Dual-Baseline \(\rho=0.4452\ge 0.40\) at \(\hat p=4\); `next_open(48)=None`)  
 **Owner role:** Principal Architect  
 **Phase:** 48  
 **Depends on:** CTXPACK-1801..1804 (`pack_context` + session accounting), STREAM-301..304 (`approx_cl100k`), CACHE-201..203 (hash cache patterns), CLI-1102 (`symbotreed`), SELFOPT-1701 (private-plane allowlist discipline), AGENT-3707 (non-AST adapter lattice — MD splice patterns reused, not docs pack)  
