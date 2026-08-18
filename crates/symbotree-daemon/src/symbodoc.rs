@@ -379,6 +379,14 @@ fn docs_pack_payload(
         "freshness": freshness_honesty(),
         "neighborhood_kind": neighborhood_kind,
         "ppr_wired": false,
+        "frustration": gated.conflict.frustration,
+        "community_restricted": gated.conflict.community_restricted,
+        "cheeger_on": gated.conflict.cheeger_on,
+        "ising_on": gated.conflict.ising_on,
+        "cheeger_eval": gated.conflict.cheeger_eval,
+        "conflict_ok": gated.conflict.conflict_ok,
+        "link_edges": gated.conflict.link_edges,
+        "remaining_frustrated": gated.conflict.remaining_frustrated,
         "query_cap": QUERY_NEIGHBORHOOD_CAP,
         "verify": verify,
         "land_invoked": false,
@@ -726,6 +734,12 @@ mod tests {
         assert!(first.get("prefer_raw").is_some());
         assert!(first.get("cascade").is_some());
         assert_eq!(first["land_invoked"], false);
+        assert_eq!(first["ppr_wired"], false);
+        assert_eq!(first["cheeger_on"], false);
+        assert_eq!(first["ising_on"], false);
+        assert_eq!(first["community_restricted"], false);
+        assert_eq!(first["cheeger_eval"], "skipped");
+        assert!(first.get("frustration").is_some());
         assert_eq!(first["task_budget"], B_DOCS);
         assert_eq!(first["clamp_budget"], DEFAULT_RESPONSE_BUDGET_TOKENS);
         assert_eq!(first["version_pin"], json!(["1.0.0"]));
@@ -913,5 +927,45 @@ mod tests {
         );
         assert_eq!(reply["ppr_wired"], false);
         assert_eq!(reply["land_invoked"], false);
+    }
+
+    #[test]
+    fn comprehend_docs_mixed_conflict_retains_openapi_must() {
+        let oa = sample("mixed-conflict/openapi.json");
+        let md = sample("mixed-conflict/README.md");
+        let session = "symbodoc-3807-mixed-conflict";
+        let mut req = docs_req("comprehend", &oa, session);
+        req.paths = vec![oa, md];
+        let first = pack_context(req.clone()).expect("mixed-conflict comprehend");
+        assert_eq!(first["ok"], true);
+        assert_eq!(first["docs"], true);
+        assert_eq!(first["mcp_tools_new"], 0);
+        assert_eq!(first["ppr_wired"], false);
+        assert_eq!(first["cheeger_on"], false);
+        assert_eq!(first["ising_on"], false);
+        assert_eq!(first["community_restricted"], false);
+        assert_eq!(first["schema_emitted"], true);
+        assert_eq!(first["schema_ref"], DOCS_SCHEMA_PREFIX_REF);
+        let markers = first["markers"].as_array().cloned().unwrap_or_default();
+        let joined = markers
+            .iter()
+            .filter_map(|m| m.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            joined.contains("POST /items") && joined.contains("must"),
+            "OpenAPI MUST POST /items must be packed: {joined}"
+        );
+        let frustration = first["frustration"].as_f64().unwrap_or(1.0);
+        assert!(
+            frustration <= 0.02,
+            "frustration={frustration} exceeds 0.02"
+        );
+        assert!(first["must_markers"].as_u64().unwrap() >= 1);
+
+        let second = pack_context(req).expect("second");
+        assert_eq!(second["schema_emitted"], false);
+        assert_eq!(second["schema_ref"], DOCS_SCHEMA_PREFIX_REF);
+        assert!(second.get("schema_prefix").is_none());
     }
 }

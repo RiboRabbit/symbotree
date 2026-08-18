@@ -16,6 +16,7 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::claim::{compute_evidence_content_hash, Claim, SourceKind};
+use super::conflict::{apply_conflict_projection, ConflictHonesty, ConflictOpts};
 use super::pack::{ClaimPack, DocsPackOpts};
 
 /// ENGINE-403 SMT wall copied as documentation of the envelope.
@@ -74,6 +75,8 @@ pub struct QuarantineRecord {
 pub struct GatedPack {
     pub pack: ClaimPack,
     pub quarantined: Vec<QuarantineRecord>,
+    /// SYMBODOC-3807 conflict-priority honesty (Cheeger/Ising default off).
+    pub conflict: ConflictHonesty,
 }
 
 /// Fail-closed entailment: exact hash, then exact OpenAPI schema lookup.
@@ -165,18 +168,36 @@ pub fn admit_claims<'a>(
 }
 
 /// Pack only Hess-admitted claims. Quarantined ids never appear in `selected`.
+///
+/// SYMBODOC-3807: conflict-priority projection runs **after** Hess admit and
+/// **before** osmotic fill, so quarantined cards never re-enter via pairing.
 pub fn docs_pack_gated<'a>(
     claims: &'a [Claim],
     evidence_of: impl Fn(&Claim) -> Option<&'a str>,
     opts: &DocsPackOpts<'_>,
 ) -> GatedPack {
-    let (admitted, quarantined) = admit_claims(claims, evidence_of);
-    let owned: Vec<Claim> = admitted.into_iter().cloned().collect();
+    docs_pack_gated_with(claims, evidence_of, opts, &ConflictOpts::default())
+}
+
+/// [`docs_pack_gated`] with explicit Cheeger/Ising flags (D10, default off).
+pub fn docs_pack_gated_with<'a>(
+    claims: &'a [Claim],
+    evidence_of: impl Fn(&Claim) -> Option<&'a str>,
+    opts: &DocsPackOpts<'_>,
+    conflict_opts: &ConflictOpts,
+) -> GatedPack {
+    let (admitted, quarantined) = admit_claims(claims, &evidence_of);
+    let mut owned: Vec<Claim> = admitted.into_iter().cloned().collect();
+    let honesty = apply_conflict_projection(&mut owned, &evidence_of, conflict_opts, opts.query);
     let pack = super::pack::docs_pack_with(&owned, opts);
     debug_assert!(quarantined
         .iter()
         .all(|q| !pack.selected.contains(&q.claim_id)));
-    GatedPack { pack, quarantined }
+    GatedPack {
+        pack,
+        quarantined,
+        conflict: honesty,
+    }
 }
 
 #[cfg(test)]
@@ -291,6 +312,9 @@ mod tests {
         assert_eq!(gated.quarantined.len(), 1);
         assert_eq!(gated.quarantined[0].claim_id, 2);
         assert_eq!(gated.quarantined[0].label, EntailLabel::Unknown);
+        assert!(!gated.conflict.cheeger_on);
+        assert!(!gated.conflict.ising_on);
+        assert!(!gated.conflict.community_restricted);
     }
 
     #[test]

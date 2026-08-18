@@ -6607,14 +6607,26 @@ phases:
         title: Conflict Priority + optional Cheeger/Ising
         epic: SYMBODOC-3800
         priority: 208
-        status: open
+        status: implemented
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3807-conflict-cheeger-ising.md,
+            crates/symbotree-decoder/src/symbodoc/conflict.rs,
+            crates/symbotree-decoder/src/symbodoc/hess.rs,
+            crates/symbotree-decoder/src/symbodoc/pack.rs,
+            crates/symbotree-daemon/src/symbodoc.rs,
           ]
         notes: >
-          Default OFF. OpenAPI≻prose; frustration<=0.02; never drop OpenAPI MUST.
-          Opt-in community/consistency for large/conflicted corpora.
+          IMPLEMENTED 2026-08-18. Conflict Priority OpenAPI MUST ≻ prose MUST ≻
+          SHOULD ≻ EXAMPLE. Projection after Hess admit, before osmotic fill.
+          mixed-conflict OpenAPI MUST recall=1.0; Frustr=0 after drop (≤0.02).
+          Two OpenAPI MUSTs: neither dropped; conflict_ok=false. Default-off
+          skip graph; openapi-only selected bit-identical to 3804. Cheeger/Ising
+          flags default off (cheeger_eval=skipped; +0.08 F1 not claimed). Release
+          flag-off skip/pack=0.0379 (|C|=80, n=200). mcp_tools_new=0; 9-value
+          mode; allowlist.rs empty; ppr_wired=false; no MiniLM; no STREAM prefix;
+          3809 ρ not recooked. next_open(48)=SYMBODOC-3811 (3810 stays blocked
+          on 3807+3809+3811).
         depends_on: [SYMBODOC-3804, SYMBODOC-3805]
 
       - id: SYMBODOC-3808

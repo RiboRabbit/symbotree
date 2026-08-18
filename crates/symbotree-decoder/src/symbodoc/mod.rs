@@ -1,12 +1,15 @@
-//! SYMBODOC-3802/3803/3804/3805/3806 — Claim IR, cache, ingress, pack, Hess, freshness.
+//! SYMBODOC-3802/3803/3804/3805/3806/3807 — Claim IR, cache, ingress, pack,
+//! Hess, freshness, conflict-priority projection.
 //!
 //! Dual of AstCache for documentation claims. Library has no MCP surface
 //! (3808 wires pack_context in the daemon). No STREAM prefix edits, no
 //! land/quest/travel. 3806 webhook/sweep live here — not a new MCP tool.
+//! 3807 conflict projection is library-first (Cheeger/Ising default OFF).
 
 pub mod budget;
 pub mod cache;
 pub mod claim;
+pub mod conflict;
 pub mod freshness;
 pub mod hess;
 pub mod ingress;
@@ -21,6 +24,11 @@ pub use claim::{
     claim_token_cost, compact_marker, compute_evidence_content_hash, compute_h_claim, Claim,
     ClaimModality, EvidenceSpan, SourceKind,
 };
+pub use conflict::{
+    apply_conflict_projection, conflict_priority, is_openapi_must, project_conflicts,
+    ConflictHonesty, ConflictOpts, ConflictProjection, CONFLICT_RATE_AUTO, FRUSTRATION_MAX,
+    GIBBS_CAP, LANCZOS_K, LARGE_CORPUS,
+};
 pub use freshness::{
     classify_version_pin, decay_rate, eligible_to_serve, freshness_honesty, poisson_stale,
     thinned_poisson_stale, trust, webhook_soak, PinStore, VersionPinKind, K_EXAMPLE_PER_DAY,
@@ -28,8 +36,8 @@ pub use freshness::{
     WEBHOOK_MISS_P,
 };
 pub use hess::{
-    admit_claims, docs_pack_gated, entails, EntailLabel, Entailment, GatedPack, QuarantineRecord,
-    HESS_SMT_ENVELOPE,
+    admit_claims, docs_pack_gated, docs_pack_gated_with, entails, EntailLabel, Entailment,
+    GatedPack, QuarantineRecord, HESS_SMT_ENVELOPE,
 };
 pub use ingress::{extract_markdown_claims, extract_openapi_claims, ExtractReport, IngressError};
 pub use pack::{
