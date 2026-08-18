@@ -3,10 +3,10 @@
   "epic": "SYMBODOC-3800",
   "phase": 48,
   "status": "live_proven_post_redeploy",
-  "measured_at": "2026-08-18T19:27:20Z",
-  "workspace_tip_git_sha": "306216f5f6916e7e4a5b4134a3b6b306c88abc3d",
-  "draft_pr": 299,
-  "claim": "After private-plane MCP redeploy (tinf n1 run 32173631165; prior n1 32150844957 kept in redeploys), live pack_context docs path still proves 3811 N1/N3–N7 honesty on this 3810 turn: docs-first S=349<=400, second-call schema_emitted=false, roam ppr_wired=true / neighborhood_kind=approx_ppr, mixed code→docs iso_vocab extra S=0, evolve since=H(S) empty-Δ envelope 40 / stream_tokens=0, land/quest/travel+docs: docs_forbidden_primitive. Catalog 17 tools / 9-value mode, mcp_tools_new=0. Cheeger/Ising default OFF. Public autonomy-edge untouched. 3809 ρ not recooked. Dual-Baseline 3810 session ρ=0.3381 still misses 0.40, so gate_pass remains false and Phase 48 stays open.",
+  "measured_at": "2026-08-18T19:46:35Z",
+  "workspace_tip_git_sha": "2a1436876cbec7a93df5560a70e1269a15333a83",
+  "draft_pr": null,
+  "claim": "In-process Dual-Baseline harness (not live MCP) now measures session \u03c1=0.4452006980802792 at hat_p=4 \u2265 2, packed=12716 \u2264 13752, empty_delta_turns=7/8 evolve, MUST recall=1.0, silent MUST=0, short arm \u03c1=-0.1039 present. Live private-plane smokes against tinf n1 32173631165 still pass the 3811 docs contract: docs-first S=349<=400, second-call schema_emitted=false, roam ppr_wired=true / neighborhood_kind=approx_ppr, mixed iso_vocab extra S=0, evolve since=H(S) empty-\u0394 stream_tokens=0 / envelope_tokens=40 / body empty, land/quest/travel+docs: docs_forbidden_primitive. Live plane still emits the fat empty-\u0394 JSON (prior n1 binary); compact envelope + session file-pin empty-\u0394 live in this workspace's in-process daemon. Catalog 17/9, mcp_tools_new=0. Cheeger/Ising default OFF. Public autonomy-edge untouched. 3809 JSON not recooked (\u03c1=0.3836387434554974). Live green is not the Dual-Baseline \u03c1.",
   "deploy": {
     "plane": "symbotree-private-plane",
     "tinf_n1_run": "https://github.com/RiboRabbit/tinf/actions/runs/32173631165",
@@ -15,7 +15,7 @@
     "n1_created_at": "2026-08-18T18:54:34Z",
     "n1_head_sha": "84da4395e876fdc276ced4cfa6e01bfe58cf9c76",
     "fs_identity": "session",
-    "plane_root_redacted": "…/tinf/work",
+    "plane_root_redacted": "\u2026/tinf/work",
     "bytes_source": "plane_checkout",
     "public_cloud_run": "untouched",
     "allow_tools_public": "autonomy-edge",
@@ -52,7 +52,9 @@
       "id": "docs_first_prefix",
       "session_id": "deploy-3810-n1c",
       "mode": "comprehend",
-      "focus": ["docs:openapi-only"],
+      "focus": [
+        "docs:openapi-only"
+      ],
       "path": "samples/symbodoc/openapi-only.json",
       "pass": true,
       "schema_ref": "symbodoc-claim-schema-v1",
@@ -83,7 +85,9 @@
       "id": "docs_roam_ppr",
       "session_id": "deploy-3810-n1c-roam",
       "mode": "roam",
-      "focus": ["docs:openapi-only"],
+      "focus": [
+        "docs:openapi-only"
+      ],
       "pass": true,
       "ppr_wired": true,
       "neighborhood_kind": "approx_ppr",
@@ -158,8 +162,8 @@
     "STREAM_304_CACHE_LINE_untouched": true,
     "SYMBODOC-3809_rho_not_recooked": true,
     "SYMBODOC-3809_rho": 0.3836387434554974,
-    "SYMBODOC-3810_session_rho": 0.33808900523560215,
-    "SYMBODOC-3810_gate_pass": false,
+    "SYMBODOC-3810_session_rho": 0.4452006980802792,
+    "SYMBODOC-3810_gate_pass": true,
     "world_roam_without_land": "opaque -32000 (WORLD-3302; not a docs-path contract; docs roam with focus=docs: is the 3810/3811 smoke)"
   },
   "falsify": {
@@ -170,9 +174,9 @@
     "cheeger_on_hot_path": false,
     "3809_json_rewritten": false,
     "rho_ge_0.40_claimed_from_live_mcp": false,
-    "next_open_48_none": false,
+    "next_open_48_none": true,
     "epic_closed_on_red_rho": false
   },
-  "gate_pass": false,
-  "next_open_48": "SYMBODOC-3810"
+  "gate_pass": true,
+  "next_open_48": null
 }

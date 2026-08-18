@@ -302,10 +302,10 @@ artifacts; they are grouped here by role and epic ID.
 | `SYMBODOC-3807-conflict-cheeger-ising.md` | `SYMBODOC-3807` | Conflict priority; optional spectral/Ising |
 | `SYMBODOC-3808-mcp-docs-modes-rules.md` | `SYMBODOC-3808` | MCP modes + rules + private allowlist |
 | `SYMBODOC-3809-session-accounting.md` | `SYMBODOC-3809` | Session harness + Dual-Baseline report |
-| `SYMBODOC-3810-edge-suite-poa.md` | `SYMBODOC-3810` | EC1–EC12 suite + PoA; `gate_pass=false` (ρ floor miss) |
+| `SYMBODOC-3810-edge-suite-poa.md` | `SYMBODOC-3810` | EC1–EC12 suite + PoA; `gate_pass=true` (ρ=0.4452) |
 | `SYMBODOC-3810-endstate-poa-evidence.json` | `SYMBODOC-3810` | Committed PoA aggregator (3714 pattern) |
 | `SYMBODOC-3810-session-report.json` | `SYMBODOC-3810` | v2-since Dual-Baseline remeasure; not a 3809 recook |
-| `SYMBODOC-3810-live-mcp-evidence.json` | `SYMBODOC-3810` | Post-redeploy live docs smokes; does not clear ρ floor |
+| `SYMBODOC-3810-live-mcp-evidence.json` | `SYMBODOC-3810` | Live docs smokes; Dual-Baseline ρ is the harness, not live MCP |
 
 ## Archive
 

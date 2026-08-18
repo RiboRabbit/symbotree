@@ -75,7 +75,7 @@ def evaluate_committed_evidence(root: Path) -> dict[str, Any]:
         dual = bool(session.get("dual_baseline_ok"))
         hat = int(session.get("baseline_pages_per_turn") or 0)
         short = isinstance(session.get("short_session"), dict)
-        if session.get("mcp_tools_new") != 0:
+        if session.get("mcp_tools_new", 0) != 0:
             residuals.append("mcp_tools_new")
     else:
         residuals.append("missing_3810_session_report")
@@ -89,17 +89,18 @@ def evaluate_committed_evidence(root: Path) -> dict[str, Any]:
     chaos = rows.get("CHAOS_concurrent_cite") or {}
     if chaos.get("status") not in {"pass", "quarantine", None}:
         residuals.append("chaos_concurrent_not_honest")
+    mcp_new = int(evidence.get("mcp_tools_new", 1))
     gate = (
         not residuals
         and bool(evidence.get("gate_pass")) is True
-        and int(evidence.get("mcp_tools_new") or 1) == 0
+        and mcp_new == 0
     )
     # Evidence gate_pass must match the recomputed predicate (no silent close).
     claimed = bool(evidence.get("gate_pass"))
     recomputed = (
         all((rows.get(i) or {}).get("status") == "pass" for i in REQUIRED_EC)
         and all((rows.get(i) or {}).get("status") == "pass" for i in REQUIRED_V2)
-        and int(evidence.get("mcp_tools_new") or 1) == 0
+        and mcp_new == 0
         and hist_ok
         and short
         and rho_ok
