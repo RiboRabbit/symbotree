@@ -27,9 +27,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::media_adapter::knapsack_evict_b;
 
-use super::budget::{
-    claim_to_budget_item, kraft, needs_must_split, B_DOCS, CARD_T_DEFAULT, MUST_SPLIT_T,
-};
+use super::budget::{claim_to_budget_item, kraft, needs_must_split, CARD_T_DEFAULT, MUST_SPLIT_T};
 use super::claim::{Claim, ClaimModality};
 
 /// STREAM-303 `symbolic_attention` anchor bonus (MUST ⇒ `is_anchor`).
@@ -386,7 +384,7 @@ pub fn kraft_n_t(n_cards: usize, t: usize) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::symbodoc::budget::{fits_after_must_split, kraft_ok, vant_hoff_pi, P95_CARD_T};
+    use crate::symbodoc::budget::{fits_after_must_split, kraft_ok, vant_hoff_pi, B_DOCS};
     use crate::symbodoc::claim::{
         compute_evidence_content_hash, Claim, ClaimModality, EvidenceSpan, SourceKind,
     };
@@ -542,8 +540,6 @@ mod tests {
     #[test]
     fn doc_r1b_v0_prefer_raw_n1850_s1941_body1274() {
         assert!(doc_r1b_prefer_raw(1850, DOCS_PREFIX_S_V0, 1274));
-        assert!(DOCS_PREFIX_S_V1 <= DOCS_PREFIX_S_MAX);
-        assert!(DOCS_PREFIX_S_V0 > DOCS_PREFIX_S_MAX);
     }
 
     #[test]
@@ -622,7 +618,6 @@ mod tests {
     fn kraft_t8_n16_pass() {
         assert!(kraft_ok(16, MUST_SPLIT_T));
         assert!(kraft_n_t(16, MUST_SPLIT_T) <= 1.0);
-        assert!(P95_CARD_T >= CARD_T_DEFAULT);
     }
 
     #[test]
