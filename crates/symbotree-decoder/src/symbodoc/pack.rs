@@ -1279,6 +1279,43 @@ mod tests {
     }
 
     #[test]
+    fn ec12_topic_shift_tv_gt_015_reseeds() {
+        // Disjoint query neighborhoods (orders vs health) ⇒ TV = 1 > 0.15.
+        // prior_selected sticky fill must not win; reseed to the naive pack.
+        let mut claims = musts(8, "orders", CARD_T_DEFAULT);
+        let health = musts(8, "health", CARD_T_DEFAULT);
+        for (i, mut c) in health.into_iter().enumerate() {
+            c.id = 20 + i as u64;
+            claims.push(c);
+        }
+        let turn1 = docs_pack(&claims, "orders", B_DOCS);
+        assert!(!turn1.selected.is_empty());
+        let prior = turn1.selected.clone();
+        let naive = docs_pack(&claims, "health", B_DOCS);
+        let shifted = docs_pack_with(
+            &claims,
+            &DocsPackOpts {
+                prior_selected: Some(&prior),
+                ..DocsPackOpts::new("health", B_DOCS)
+            },
+        );
+        assert_eq!(
+            shifted.selected, naive.selected,
+            "EC12: TV>0.15 must reseed to naive C_q, not sticky prior"
+        );
+        assert!(
+            shifted.delta_frac.is_some(),
+            "reseed records a delta_frac (D18)"
+        );
+        let overlap = turn1
+            .selected
+            .iter()
+            .filter(|id| naive.selected.contains(id))
+            .count();
+        assert_eq!(overlap, 0, "fixture must be disjoint so TV=1");
+    }
+
+    #[test]
     fn ex05_required_params_survive_with_retained_must() {
         let claim = mk_with_args(
             1,
