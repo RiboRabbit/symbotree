@@ -91,9 +91,9 @@ pub use media_adapter::{
 };
 pub use symbodoc::{
     claim_to_budget_item, claim_token_cost, compact_marker, compute_evidence_content_hash,
-    compute_h_claim, fits_after_must_split, needs_must_split, vant_hoff_pi, Claim, ClaimCache,
-    ClaimModality, CiteError, EvidenceSpan, SourceKind, B_DOCS, CARD_T_DEFAULT, MUST_SPLIT_T,
-    P95_CARD_T,
+    compute_h_claim, extract_markdown_claims, extract_openapi_claims, fits_after_must_split,
+    needs_must_split, vant_hoff_pi, Claim, ClaimCache, ClaimModality, CiteError, EvidenceSpan,
+    ExtractReport, SourceKind, B_DOCS, CARD_T_DEFAULT, MUST_SPLIT_T, P95_CARD_T,
 };
 pub use rollback::{
     excise_with_stage4_guard, is_stage4_deny, rollback_after_stage4_deny, stage4_deny_reason,
