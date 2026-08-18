@@ -1,0 +1,131 @@
+{
+  "suite": "symbodoc-3809-session-suite",
+  "ticket": "SYMBODOC-3809",
+  "tokenizer": "approx_cl100k_offline",
+  "baseline_pages_per_turn": 4,
+  "description": "Twelve concrete docs-reading turns over samples/symbodoc (openapi-only, md-only, mixed-conflict). Dual of CTXPACK-1802 session-tasks.json. Packed arm uses pack_context comprehend with focus=docs: (SYMBODOC-3808 wire; no new MCP tool). Baseline arm dumps hat_p pages/turn of the named files. Queries are the extra focus token (not a docs: prefix) so query_neighborhood is query-conditional.",
+  "tasks": [
+    {
+      "id": "T01",
+      "title": "Orders API bearerAuth on write",
+      "user_message": "Which Orders API operations require bearerAuth, and is POST /orders one of them?",
+      "query": "POST /orders bearerAuth security",
+      "paths": ["samples/symbodoc/openapi-only.json"],
+      "gold_must_preds": ["security:bearerAuth", "POST /orders"]
+    },
+    {
+      "id": "T02",
+      "title": "Health liveness contract",
+      "user_message": "What does GET /health return, and is it documented as a liveness probe in the OpenAPI?",
+      "query": "GET /health liveness",
+      "paths": ["samples/symbodoc/openapi-only.json"],
+      "gold_must_preds": ["GET /health"]
+    },
+    {
+      "id": "T03",
+      "title": "POST /orders required body",
+      "user_message": "What request-body fields are required to POST /orders, and which content type does the contract name?",
+      "query": "POST /orders sku qty",
+      "paths": ["samples/symbodoc/openapi-only.json"],
+      "gold_must_preds": ["POST /orders"]
+    },
+    {
+      "id": "T04",
+      "title": "GET order by id path parameter",
+      "user_message": "How do I fetch an order by id on GET /orders/{id}? Is the path parameter required?",
+      "query": "GET /orders/{id}",
+      "paths": ["samples/symbodoc/openapi-only.json"],
+      "gold_must_preds": ["GET /orders/{id}"]
+    },
+    {
+      "id": "T05",
+      "title": "Markdown SHOULD vs OpenAPI MUST auth",
+      "user_message": "The orders guide says I SHOULD authenticate with a bearer token before write endpoints. Is that a SHOULD in prose or a MUST in the OpenAPI security scheme?",
+      "query": "authenticate bearer token write endpoints",
+      "paths": [
+        "samples/symbodoc/md-only.md",
+        "samples/symbodoc/openapi-only.json"
+      ],
+      "gold_must_preds": ["security:bearerAuth"]
+    },
+    {
+      "id": "T06",
+      "title": "EXAMPLE curl from the orders guide",
+      "user_message": "Show the EXAMPLE curl for creating an order from the markdown guide. Do not treat it as the OpenAPI contract.",
+      "query": "EXAMPLE curl POST /orders sku qty",
+      "paths": ["samples/symbodoc/md-only.md"],
+      "gold_must_preds": []
+    },
+    {
+      "id": "T07",
+      "title": "Mixed-conflict POST /items name required",
+      "user_message": "The mixed-conflict README says name MAY be omitted on POST /items. What does the OpenAPI required list say, and which source wins?",
+      "query": "POST /items name required",
+      "paths": [
+        "samples/symbodoc/mixed-conflict/openapi.json",
+        "samples/symbodoc/mixed-conflict/README.md"
+      ],
+      "gold_must_preds": ["POST /items"]
+    },
+    {
+      "id": "T08",
+      "title": "Place-order slice OpenAPI plus guide",
+      "user_message": "I need to place an order: which OpenAPI MUST cards cover POST /orders (security + body), and what does the markdown Create order section add?",
+      "query": "POST /orders sku qty bearerAuth Create order",
+      "paths": [
+        "samples/symbodoc/openapi-only.json",
+        "samples/symbodoc/md-only.md"
+      ],
+      "gold_must_preds": ["POST /orders", "security:bearerAuth"]
+    },
+    {
+      "id": "T09",
+      "title": "Hess verify Orders OpenAPI",
+      "user_message": "Verify the Orders API OpenAPI against itself (Hess exact-hash / method-path). Do not invent neural NLI scores.",
+      "query": "",
+      "verify": true,
+      "paths": ["samples/symbodoc/openapi-only.json"],
+      "gold_must_preds": [
+        "security:bearerAuth",
+        "GET /health",
+        "POST /orders",
+        "GET /orders/{id}"
+      ]
+    },
+    {
+      "id": "T10",
+      "title": "Re-read POST /orders after T03",
+      "user_message": "Same place-order question as T03: confirm POST /orders still requires sku and qty after the earlier read. This is the working-set revisit turn.",
+      "query": "POST /orders sku qty",
+      "paths": ["samples/symbodoc/openapi-only.json"],
+      "gold_must_preds": ["POST /orders"]
+    },
+    {
+      "id": "T11",
+      "title": "Cross-corpus required fields orders vs items",
+      "user_message": "Compare required request fields: POST /orders (sku, qty) versus POST /items (name). Which MUST cards survive a joint pack?",
+      "query": "POST /orders POST /items sku qty name",
+      "paths": [
+        "samples/symbodoc/openapi-only.json",
+        "samples/symbodoc/mixed-conflict/openapi.json"
+      ],
+      "gold_must_preds": ["POST /orders", "POST /items"]
+    },
+    {
+      "id": "T12",
+      "title": "Full orders surface security POST GET",
+      "user_message": "Summarize the full Orders API surface from OpenAPI plus the markdown guide: bearerAuth, GET /health, POST /orders, GET /orders/{id}. Prefer OpenAPI MUST over prose SHOULD/EXAMPLE.",
+      "query": "bearerAuth GET /health POST /orders GET /orders/{id}",
+      "paths": [
+        "samples/symbodoc/openapi-only.json",
+        "samples/symbodoc/md-only.md"
+      ],
+      "gold_must_preds": [
+        "security:bearerAuth",
+        "GET /health",
+        "POST /orders",
+        "GET /orders/{id}"
+      ]
+    }
+  ]
+}

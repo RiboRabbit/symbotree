@@ -14,6 +14,12 @@ path = "src/main.rs"
 name = "symbotree-session-accounting"
 path = "src/bin/session_accounting.rs"
 
+# SYMBODOC-3809 offline docs session token accounting (dual of CTXPACK-1802).
+# Library/CI entrypoint — not an MCP tool (mcp_tools_new=0).
+[[bin]]
+name = "symbotree-symbodoc-session-accounting"
+path = "src/bin/symbodoc_session_accounting.rs"
+
 # CTXPACK-2001 generated delivery channels (instructions + portable memory file).
 [[bin]]
 name = "symbotree-delivery-channels"

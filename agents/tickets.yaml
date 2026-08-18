@@ -6644,14 +6644,29 @@ phases:
         title: Session accounting harness + committed report
         epic: SYMBODOC-3800
         priority: 210
-        status: open
+        status: implemented
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3809-session-accounting.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3809-session-report.json,
+            docs/project-files/17-symbodoc/scripts/validate_symbodoc_session_accounting.sh,
+            crates/symbotree-daemon/src/symbodoc_session.rs,
+            crates/symbotree-daemon/src/bin/symbodoc_session_accounting.rs,
+            crates/symbotree-daemon/tests/symbodoc_session_accounting.rs,
+            samples/symbodoc/session/,
           ]
         notes: >
-          Dual of CTXPACK-1802. Floor ρ>=0.40 (p̂>=2); stretch >=0.70 for
-          codec=v1. Report schema_prefix_docs, delta_frac, card_p95.
+          IMPLEMENTED 2026-08-18. Dual of CTXPACK-1802. Measured approx_cl100k
+          12-turn suite hat_p=4: rho=0.3836 (floor 0.40 MISS, Dual-Baseline
+          ok=true, meets_session_target=false; do not advertise 0.40). Stretch
+          0.70 / derived 0.915 FALSIFIED. S=287<=400; card_p95=12; must_recall=1.0;
+          silent MUST=0; clamped=0; tool_schema_delta=0 vs origin/main;
+          mcp_tools_new=0; ppr_wired=false; joules_reported=false. Short-session
+          hat_p=1 rho=-0.0835. freshness_soak cited from 3806 (8.33e-4), not
+          re-measured. Packed arm = in-process dispatch_tool focus=docs: (3808
+          wire). Flake N=20 skipped; N=2 identity PASS. next_open(48)=SYMBODOC-3807
+          (Cheeger default OFF). 3811 evolve-delta is the rho lever if we want
+          to clear 0.40 without cooking hat_p; docs S is not binding.
         depends_on: [SYMBODOC-3808, SYMBODOC-3806]
 
       - id: SYMBODOC-3811
