@@ -305,6 +305,7 @@ artifacts; they are grouped here by role and epic ID.
 | `SYMBODOC-3810-edge-suite-poa.md` | `SYMBODOC-3810` | EC1–EC12 suite + PoA; `gate_pass=false` (ρ floor miss) |
 | `SYMBODOC-3810-endstate-poa-evidence.json` | `SYMBODOC-3810` | Committed PoA aggregator (3714 pattern) |
 | `SYMBODOC-3810-session-report.json` | `SYMBODOC-3810` | v2-since Dual-Baseline remeasure; not a 3809 recook |
+| `SYMBODOC-3810-live-mcp-evidence.json` | `SYMBODOC-3810` | Post-redeploy live docs smokes; does not clear ρ floor |
 
 ## Archive
 
