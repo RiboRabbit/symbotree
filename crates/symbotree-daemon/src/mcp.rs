@@ -791,7 +791,8 @@ AGENT-3708 schedules unseen-hub soak via focus token `soak_force_unseen` on roam
                             COGARCH-3525/LIVE-0004: roam focus must be a source file path (not a directory); \
                             directories → ok=false refuse_code=roam_focus_not_file + recovery_hint. \
                             LIVE-0011: roam with no focus/path/paths → ok=false refuse_code=roam_focus_absent \
-                            + recovery_hint (not opaque -32000)."
+                            + recovery_hint (not opaque -32000). \
+                            SYMBODOC-3808: docs tasks use focus docs:<corpus> or docs:verify (Hess); not a new mode."
                     },
                     "policy": {
                         "type": "string",
@@ -885,6 +886,7 @@ mod tests {
     #[test]
     fn catalog_includes_required_tools() {
         let names: Vec<_> = mcp_tools().into_iter().map(|t| t.name).collect();
+        assert_eq!(names.len(), 17, "mcp_tools_new must stay 0");
         assert!(names.contains(&"execute_ast_surgery".into()));
         assert!(names.contains(&"query_ast_node".into()));
         assert!(names.contains(&"run_sast_scan".into()));
@@ -1006,6 +1008,7 @@ mod tests {
         let modes = tool.input_schema["properties"]["mode"]["enum"]
             .as_array()
             .expect("mode enum");
+        assert_eq!(modes.len(), 9, "mcp_tools_new=0: do not add a docs mode enum");
         for mode in [
             "comprehend",
             "edit",

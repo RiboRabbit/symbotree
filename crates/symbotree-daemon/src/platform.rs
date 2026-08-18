@@ -443,7 +443,7 @@ pub(crate) fn schema_prefix_will_emit(session: &str) -> bool {
 /// credential can never leave the daemon even if it somehow survived the
 /// upstream masked-parse boundary. Masking is idempotent (already-masked
 /// text round-trips unchanged), so this is a no-op in the normal case.
-fn secret_guard(text: &str) -> String {
+pub(crate) fn secret_guard(text: &str) -> String {
     mask_source(text).text
 }
 
@@ -1027,7 +1027,13 @@ fn pack_context_edit(req: &PackContextRequest) -> Result<Value, PlatformError> {
 }
 
 /// MCP `pack_context` (CTXPACK-1801): read-only session context packing.
+///
+/// SYMBODOC-3808: `focus=docs:` reuses comprehend/edit/roam. No new mode enum.
+/// land/quest/travel on a docs task refuse (`docs_forbidden_primitive`).
 pub fn pack_context(req: PackContextRequest) -> Result<Value, PlatformError> {
+    if crate::symbodoc::is_docs_task(&req) {
+        return crate::symbodoc::dispatch_docs(&req);
+    }
     match req.mode.as_str() {
         "comprehend" => pack_context_comprehend(&req),
         "edit" => pack_context_edit(&req),

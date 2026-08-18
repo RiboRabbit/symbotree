@@ -1,7 +1,8 @@
 //! SYMBODOC-3802/3803/3804/3805 — Claim IR, cache, ingress, pack, Hess gate.
 //!
-//! Dual of AstCache for documentation claims. Library only: no MCP surface,
-//! no STREAM prefix edits, no land/quest/travel.
+//! Dual of AstCache for documentation claims. Library has no MCP surface
+//! (3808 wires pack_context in the daemon). No STREAM prefix edits, no
+//! land/quest/travel.
 
 pub mod budget;
 pub mod cache;

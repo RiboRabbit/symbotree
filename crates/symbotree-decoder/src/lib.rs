@@ -100,9 +100,11 @@ pub use surgery::{
 };
 pub use symbodoc::{
     claim_to_budget_item, claim_token_cost, compact_marker, compute_evidence_content_hash,
-    compute_h_claim, extract_markdown_claims, extract_openapi_claims, fits_after_must_split,
-    needs_must_split, vant_hoff_pi, CiteError, Claim, ClaimCache, ClaimModality, EvidenceSpan,
-    ExtractReport, SourceKind, B_DOCS, CARD_T_DEFAULT, MUST_SPLIT_T, P95_CARD_T,
+    compute_h_claim, docs_pack, docs_pack_gated, extract_markdown_claims, extract_openapi_claims,
+    fits_after_must_split, needs_must_split, query_neighborhood, vant_hoff_pi, CiteError, Claim,
+    ClaimCache, ClaimModality, ClaimPack, DocsPackOpts, EntailLabel, EvidenceSpan, ExtractReport,
+    SourceKind, B_DOCS, CARD_T_DEFAULT, DOCS_PREFIX_S_V1, MUST_SPLIT_T, P95_CARD_T,
+    QUERY_NEIGHBORHOOD_CAP,
 };
 pub use topo_lock::{
     find_parameter_under, index_dag, nest_relation, reorder_intents_topologically,

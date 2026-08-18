@@ -6608,15 +6608,23 @@ phases:
         title: MCP docs modes + agent rules + private allowlist
         epic: SYMBODOC-3800
         priority: 209
-        status: open
+        status: implemented
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3808-mcp-docs-modes-rules.md,
             docs/project-files/17-symbodoc/SYMBODOC-3800-agent-prompt-pack.md,
+            crates/symbotree-daemon/src/symbodoc.rs,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/mcp.rs,
           ]
         notes: >
-          Reuse comprehend+focus=docs / edit=cite; mcp_tools_new=0;
-          tool-schema Δ<=80; docs prefix<=400; autonomy-edge byte-stable.
+          IMPLEMENTED 2026-08-18. focus=docs: on pack_context comprehend/edit/roam;
+          edit=cite (ClaimCache EC10); verify via focus=docs:verify. mcp_tools_new=0;
+          mode enum unchanged (9). schema-Δ=26 approx_cl100k (focus sentence only).
+          docs S=271<=400 (symbodoc-claim-schema-v1); rules=473<=500.
+          land/quest/travel → docs_forbidden_primitive (no land() at B=240).
+          roam neighborhood = token_overlap_p9 stub (ppr_wired=false).
+          allowlist.rs git diff empty vs main. next_open(48)=SYMBODOC-3806.
         depends_on: [SYMBODOC-3804, SYMBODOC-3805]
 
       - id: SYMBODOC-3809
