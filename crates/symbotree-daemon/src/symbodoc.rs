@@ -1,13 +1,15 @@
-//! SYMBODOC-3808 — MCP docs delivery on existing `pack_context`.
+//! SYMBODOC-3808/3811 — MCP docs delivery on existing `pack_context`.
 //!
-//! Reuses comprehend / edit / roam. Zero new MCP tools. Zero new mode enum
-//! values. Docs-first sessions emit [`DOCS_SCHEMA_PREFIX`] (`S ≤ 400`) once
-//! and never the STREAM-304 1941-token prefix.
+//! Reuses comprehend / edit / roam / evolve. Zero new MCP tools. Zero new
+//! mode enum values. Docs-first sessions emit [`DOCS_SCHEMA_PREFIX`]
+//! (`S ≤ 400`) once. Mixed code→docs maps onto STREAM IntentOps (iso-vocab)
+//! and does **not** emit a second prefix (`S_eff=0`).
 //!
 //! [Algorithmic Master]: dispatch is \(O(1)\) focus parse + extract \(O(n)\)
 //! + pack \(O(|C_q|\log|C_q|)\) with \(|C_q|\le 80\). Cite is one ClaimCache
-//!   lookup. Approx-PPR is **not** wired this turn — roam uses 3804
-//!   `query_neighborhood` (token overlap + P9 rank).
+//!   lookup. Adaptive prefix is \(O(1)\) on `schema_emitted`. Roam uses
+//!   Approx-PPR (\(d=0.85\), \(\alpha=0.15\), \(k\le 43\)). Evolve is the
+//!   WORLD-3305 \(H(S)\) patch primitive (not a new `docs_evolve` mode).
 //!
 //! [QA]: land / quest / travel on a docs task refuse
 //! `docs_forbidden_primitive` (LIVE-0004: land floor 3600 ≫ \(B=240\)).
@@ -19,12 +21,15 @@ use std::sync::{Mutex, OnceLock};
 use serde_json::{json, Map, Value};
 use symbotree_decoder::symbodoc::{
     classify_version_pin, docs_pack_gated, extract_markdown_claims, extract_openapi_claims,
-    freshness_honesty, CiteError, Claim, ClaimCache, DocsPackOpts, EntailLabel, ExtractReport,
-    PackCascade, B_DOCS, CARD_T_DEFAULT, DOCS_PREFIX_S_V1, QUERY_NEIGHBORHOOD_CAP,
+    freshness_honesty, resolve_docs_since, CiteError, Claim, ClaimCache, DocsPackOpts, EntailLabel,
+    ExtractReport, PackCascade, B_DOCS, CARD_T_DEFAULT, DOCS_ENVELOPE_TOKENS, DOCS_PREFIX_S_V1,
+    NEIGHBORHOOD_KIND_LEXICAL, NEIGHBORHOOD_KIND_PPR, QUERY_NEIGHBORHOOD_CAP,
 };
 use symbotree_stream::ApproxCl100kTokenizer;
 
-use crate::platform::{read_source_text, PackContextRequest, PlatformError};
+use crate::platform::{
+    read_source_text, schema_prefix_will_emit, PackContextRequest, PlatformError,
+};
 use crate::structured_refuse::tool_refuse;
 
 /// Docs-first schema id. Dual of `symbotree-stream-schema-v1`; never 1941.
@@ -55,7 +60,9 @@ pub const DOCS_SCHEMA_PREFIX: &str = "\
 # Cite: mode=edit hash=H_claim node_id=claim_id. Ambiguous hash refuses.
 # Verify: focus=docs:verify (Hess gate; no new mode enum).
 # Forbidden on docs tasks: land, quest, travel (LIVE-0004 floor 3600>>240).
-# roam on docs = query neighborhood (token overlap + P9 rank; PPR stub).
+# roam on docs = Approx-PPR (d=0.85, alpha=0.15, |C_q|<=80). ppr_wired=true iff ran.
+# evolve on docs = WORLD-3305 since=H(S) patch; empty Δ is envelope only.
+# Mixed code→docs: iso-vocab onto func/param/anchor/decl (no second prefix).
 #
 <<<CLAIM_BODY>>>
 ";
@@ -67,12 +74,37 @@ fn docs_session_registry() -> &'static Mutex<HashSet<String>> {
     REGISTRY.get_or_init(|| Mutex::new(HashSet::new()))
 }
 
+fn docs_hs_registry() -> &'static Mutex<HashMap<String, String>> {
+    static REGISTRY: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    REGISTRY.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn remember_docs_h_s(session: &str, h_s: &str) {
+    let mut map = docs_hs_registry()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    map.insert(session.to_string(), h_s.to_string());
+}
+
+fn last_docs_h_s(session: &str) -> Option<String> {
+    let map = docs_hs_registry()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    map.get(session).cloned()
+}
+
 /// `true` exactly once per session for the **docs** prefix (independent of STREAM).
 fn claim_docs_schema_prefix(session: &str) -> bool {
     let mut sessions = docs_session_registry()
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     sessions.insert(session.to_string())
+}
+
+/// N1: STREAM-304 already paid for this session ⇒ iso-vocab, extra docs \(S=0\).
+/// \(O(1)\) peek; never claims the STREAM prefix (docs-first must not steal it).
+fn stream_prefix_already_emitted(session: &str) -> bool {
+    !schema_prefix_will_emit(session)
 }
 
 /// A docs task is any `focus` token `docs`, `docs:`, or `docs:<rest>`.
@@ -92,16 +124,18 @@ fn is_verify_focus(req: &PackContextRequest) -> bool {
     })
 }
 
-/// Dispatch comprehend / edit / roam on the docs path. Never calls
-/// `pack_context_land` / `quest` / `travel`.
+/// Dispatch comprehend / edit / roam / evolve on the docs path. Never calls
+/// `pack_context_land` / `quest` / `travel`. `evolve` is WORLD-3305 \(H(S)\)
+/// patch (N5), not a new mode.
 pub fn dispatch_docs(req: &PackContextRequest) -> Result<Value, PlatformError> {
     match req.mode.as_str() {
         "comprehend" => pack_docs_comprehend(req),
         "edit" => pack_docs_cite(req),
         "roam" => pack_docs_roam(req),
+        "evolve" => pack_docs_evolve(req),
         "land" | "quest" | "travel" => Ok(docs_forbidden_primitive_refuse(req.mode.as_str())),
         other => Err(PlatformError::msg(format!(
-            "pack_context docs task uses comprehend/edit/roam; got `{other}` \
+            "pack_context docs task uses comprehend/edit/roam/evolve; got `{other}` \
              (land/quest/travel are forbidden at B=240)"
         ))),
     }
@@ -282,9 +316,25 @@ fn attach_docs_schema(req: &PackContextRequest, payload: &mut Value) {
         return;
     }
     let session = session_id(req);
+    if stream_prefix_already_emitted(session) {
+        // N1 mixed code→docs: STREAM-304 already paid. Map onto IntentOps;
+        // extra docs prefix tokens = 0. Never emit STREAM-304 as the docs dialect.
+        payload["schema_ref"] = json!("symbotree-stream-schema-v1");
+        payload["schema_emitted"] = json!(false);
+        payload["iso_vocab"] = json!(true);
+        payload["docs_prefix_s"] = json!(0);
+        payload.as_object_mut().map(|o| o.remove("schema_prefix"));
+        return;
+    }
     let schema_emitted = claim_docs_schema_prefix(session);
     payload["schema_ref"] = json!(DOCS_SCHEMA_PREFIX_REF);
     payload["schema_emitted"] = json!(schema_emitted);
+    payload["iso_vocab"] = json!(false);
+    payload["docs_prefix_s"] = json!(if schema_emitted {
+        ApproxCl100kTokenizer.count(DOCS_SCHEMA_PREFIX)
+    } else {
+        0
+    });
     if schema_emitted {
         payload["schema_prefix"] = json!(DOCS_SCHEMA_PREFIX);
     }
@@ -294,22 +344,36 @@ fn docs_pack_payload(
     req: &PackContextRequest,
     mode: &str,
     corpus: &ExtractedCorpus,
-    neighborhood_kind: &str,
+    use_ppr: bool,
 ) -> Result<Value, PlatformError> {
     let query = query_from_focus(req);
     let verify = is_verify_focus(req);
     let tokenizer = ApproxCl100kTokenizer;
     let raw_n: usize = corpus.sources.values().map(|s| tokenizer.count(s)).sum();
     let cited: [String; 0] = [];
+    let session = session_id(req);
+    let iso_vocab = stream_prefix_already_emitted(session);
+    let prior_h_s_owned = last_docs_h_s(session);
+    let since = req.since.as_deref().or(req.h_s.as_deref());
+    let neighborhood_kind = if use_ppr {
+        NEIGHBORHOOD_KIND_PPR
+    } else {
+        NEIGHBORHOOD_KIND_LEXICAL
+    };
     let opts = DocsPackOpts {
         query: &query,
         budget: B_DOCS,
         card_t: CARD_T_DEFAULT,
-        docs_prefix_s: DOCS_PREFIX_S_V1,
+        docs_prefix_s: if iso_vocab { 0 } else { DOCS_PREFIX_S_V1 },
         raw_n: Some(raw_n),
         prior_selected: None,
         recently_cited: &cited,
         neighborhood_cap: QUERY_NEIGHBORHOOD_CAP,
+        iso_vocab,
+        threshold_percentile: Some(req.threshold.unwrap_or(80.0)),
+        use_ppr,
+        since,
+        prior_h_s: prior_h_s_owned.as_deref(),
     };
 
     let evidence_of = |claim: &Claim| -> Option<&str> {
@@ -329,10 +393,14 @@ fn docs_pack_payload(
         Some(PackCascade::MustSplit) => Value::String("must_split".into()),
         None => Value::Null,
     };
-    let must_markers = pack
-        .markers
+    let selected: HashSet<u64> = pack.selected.iter().copied().collect();
+    let must_markers = corpus
+        .claims
         .iter()
-        .filter(|m| m.starts_with("must"))
+        .filter(|c| {
+            selected.contains(&c.id)
+                && c.modality == symbotree_decoder::symbodoc::ClaimModality::Must
+        })
         .count();
     let quarantined: Vec<Value> = gated
         .quarantined
@@ -345,6 +413,9 @@ fn docs_pack_payload(
             })
         })
         .collect();
+
+    let evolve_docs_bytes = body.len();
+    remember_docs_h_s(session, &pack.h_s);
 
     let mut payload = json!({
         "ok": true,
@@ -371,14 +442,9 @@ fn docs_pack_payload(
         "hess_quarantine_served": false,
         "version_pin": corpus.pins,
         "pin_echoed": !corpus.pins.is_empty(),
-        "version_pin_kind": corpus
-            .pins
-            .iter()
-            .map(|p| classify_version_pin(p).as_str())
-            .collect::<Vec<_>>(),
         "freshness": freshness_honesty(),
         "neighborhood_kind": neighborhood_kind,
-        "ppr_wired": false,
+        "ppr_wired": pack.ppr_wired,
         "frustration": gated.conflict.frustration,
         "community_restricted": gated.conflict.community_restricted,
         "cheeger_on": gated.conflict.cheeger_on,
@@ -393,6 +459,19 @@ fn docs_pack_payload(
         "quest_invoked": false,
         "travel_invoked": false,
     });
+    payload["version_pin_kind"] = json!(corpus
+        .pins
+        .iter()
+        .map(|p| classify_version_pin(p).as_str())
+        .collect::<Vec<_>>());
+    payload["threshold_floor_applied"] = json!(pack.threshold_floor_applied);
+    payload["must_anchor_path"] = json!(pack.must_anchor_path);
+    payload["H(S)"] = json!(pack.h_s);
+    payload["since"] = json!(resolve_docs_since(since, prior_h_s_owned.as_deref()));
+    payload["empty_delta"] = json!(pack.empty_delta);
+    payload["evolve_docs_bytes"] = json!(evolve_docs_bytes);
+    payload["extra_ex05_tokens"] = json!(pack.extra_ex05_tokens);
+    payload["envelope_tokens"] = json!(DOCS_ENVELOPE_TOKENS);
     if verify {
         payload["hess"] = json!(quarantined);
     }
@@ -411,15 +490,19 @@ fn entail_label(label: EntailLabel) -> &'static str {
 fn pack_docs_comprehend(req: &PackContextRequest) -> Result<Value, PlatformError> {
     let paths = resolve_docs_paths(req)?;
     let corpus = extract_corpus(&paths)?;
-    docs_pack_payload(req, "comprehend", &corpus, "token_overlap_p9")
+    docs_pack_payload(req, "comprehend", &corpus, false)
 }
 
 fn pack_docs_roam(req: &PackContextRequest) -> Result<Value, PlatformError> {
-    // P16 Approx-PPR (k=4..6, 43 iters) is a 3811/world wiring stub.
-    // 3804 query_neighborhood is the neighborhood used inside docs_pack.
     let paths = resolve_docs_paths(req)?;
     let corpus = extract_corpus(&paths)?;
-    docs_pack_payload(req, "roam", &corpus, "token_overlap_p9")
+    docs_pack_payload(req, "roam", &corpus, true)
+}
+
+fn pack_docs_evolve(req: &PackContextRequest) -> Result<Value, PlatformError> {
+    let paths = resolve_docs_paths(req)?;
+    let corpus = extract_corpus(&paths)?;
+    docs_pack_payload(req, "evolve", &corpus, false)
 }
 
 fn pack_docs_cite(req: &PackContextRequest) -> Result<Value, PlatformError> {
@@ -853,15 +936,17 @@ mod tests {
     }
 
     #[test]
-    fn roam_docs_uses_neighborhood_stub_not_world_roam() {
+    fn roam_docs_uses_approx_ppr_not_world_roam() {
         let path = sample("openapi-only.json");
-        let reply = pack_context(docs_req("roam", &path, "symbodoc-3808-roam")).expect("roam");
+        let reply = pack_context(docs_req("roam", &path, "symbodoc-3811-roam")).expect("roam");
         assert_eq!(reply["ok"], true);
         assert_eq!(reply["mode"], "roam");
-        assert_eq!(reply["ppr_wired"], false);
-        assert_eq!(reply["neighborhood_kind"], "token_overlap_p9");
+        assert_eq!(reply["ppr_wired"], true);
+        assert_eq!(reply["neighborhood_kind"], "approx_ppr");
         assert_eq!(reply["land_invoked"], false);
         assert!(reply["must_markers"].as_u64().unwrap() >= 1);
+        let selected = reply["selected"].as_array().map(|a| a.len()).unwrap_or(0);
+        assert!(selected <= 80, "|C_q|={selected}");
     }
 
     #[test]
@@ -967,5 +1052,100 @@ mod tests {
         assert_eq!(second["schema_emitted"], false);
         assert_eq!(second["schema_ref"], DOCS_SCHEMA_PREFIX_REF);
         assert!(second.get("schema_prefix").is_none());
+    }
+
+    #[test]
+    fn mixed_code_then_docs_iso_vocab_extra_prefix_s_is_zero() {
+        let rust = workspace_root()
+            .join("samples/hello/hello.rs")
+            .to_string_lossy()
+            .into_owned();
+        let docs_path = sample("openapi-only.json");
+        let session = "symbodoc-3811-mixed-code-docs";
+        let mut code = docs_req("comprehend", &rust, session);
+        code.focus.clear();
+        let first = pack_context(code).expect("code pack");
+        assert_eq!(first["ok"], true);
+        assert_eq!(first["schema_emitted"], true);
+        assert_eq!(first["schema_ref"], "symbotree-stream-schema-v1");
+        let prefix = first["schema_prefix"].as_str().unwrap_or("");
+        assert!(prefix.contains("CACHE_LINE_068") || prefix.contains("<<<STREAM_BODY>>>"));
+
+        let docs =
+            pack_context(docs_req("comprehend", &docs_path, session)).expect("docs after code");
+        assert_eq!(docs["ok"], true);
+        assert_eq!(docs["docs"], true);
+        assert_eq!(docs["iso_vocab"], true);
+        assert_eq!(docs["schema_emitted"], false);
+        assert_eq!(docs["docs_prefix_s"], 0);
+        assert_eq!(docs["schema_ref"], "symbotree-stream-schema-v1");
+        assert!(docs.get("schema_prefix").is_none());
+        let markers = docs["markers"].as_array().cloned().unwrap_or_default();
+        let joined = markers
+            .iter()
+            .filter_map(|m| m.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            joined.contains("anchor ") || joined.contains("func ") || joined.contains("param "),
+            "iso-vocab body must use IntentOps, got {joined}"
+        );
+        assert!(
+            !joined.contains("<<<STREAM_BODY>>>"),
+            "docs must not emit STREAM-304 as the docs dialect"
+        );
+    }
+
+    #[test]
+    fn evolve_unchanged_corpus_empty_delta_body_le_envelope() {
+        let path = sample("openapi-only.json");
+        let session = "symbodoc-3811-empty-delta";
+        let seed = pack_context(docs_req("comprehend", &path, session)).expect("seed");
+        assert_eq!(seed["empty_delta"], false);
+        let h_s = seed["H(S)"].as_str().expect("H(S)").to_string();
+        let seed_bytes = seed["evolve_docs_bytes"].as_u64().unwrap_or(0);
+        assert!(seed_bytes > 0);
+
+        let mut later = docs_req("evolve", &path, session);
+        later.since = Some(h_s.clone());
+        let reply = pack_context(later).expect("evolve");
+        assert_eq!(reply["ok"], true);
+        assert_eq!(reply["mode"], "evolve");
+        assert_eq!(reply["empty_delta"], true);
+        assert_eq!(reply["H(S)"], h_s);
+        let body = reply["body"].as_str().unwrap_or("x");
+        assert!(body.is_empty());
+        let later_bytes = reply["evolve_docs_bytes"].as_u64().unwrap_or(99);
+        assert!(later_bytes <= DOCS_ENVELOPE_TOKENS as u64);
+        if seed_bytes > 0 {
+            assert!((later_bytes as f64) / (seed_bytes as f64) <= 0.20);
+        }
+
+        let mut alias = docs_req("comprehend", &path, session);
+        alias.since = Some("H(S)".into());
+        let alias_reply = pack_context(alias).expect("since alias");
+        assert_eq!(alias_reply["empty_delta"], true);
+    }
+
+    #[test]
+    fn tiny_openapi_stream_echoes_threshold_floor() {
+        let path = sample("openapi-only.json");
+        let reply =
+            pack_context(docs_req("comprehend", &path, "symbodoc-3811-floor")).expect("floor");
+        assert_eq!(reply["threshold_floor_applied"], true);
+        assert!(reply["must_markers"].as_u64().unwrap() >= 1);
+        assert_eq!(reply["must_anchor_path"], "pagerank_percentile");
+        assert!(reply["extra_ex05_tokens"].as_u64().unwrap() <= 120);
+    }
+
+    #[test]
+    fn land_quest_travel_still_docs_forbidden_after_3811() {
+        let path = sample("openapi-only.json");
+        for mode in ["land", "quest", "travel"] {
+            let mut req = docs_req(mode, &path, &format!("symbodoc-3811-forbid-{mode}"));
+            req.budget_tokens = Some(B_DOCS);
+            let reply = pack_context(req).expect("structured refuse");
+            assert_eq!(reply["refuse_code"], "docs_forbidden_primitive", "{mode}");
+        }
     }
 }
