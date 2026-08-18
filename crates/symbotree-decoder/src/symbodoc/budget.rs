@@ -1,4 +1,4 @@
-//! Budget / van't Hoff helpers for Claim IR (SYMBODOC-3802 / 3804 stub).
+//! Budget / van't Hoff / Kraft helpers for Claim IR (SYMBODOC-3802 / 3804).
 //!
 //! [Applied Mathematician]: osmotic MUST concentration
 //! \(\pi = M\,t / B\). Split when \(\pi > 1\); after \(t_{id}=8\),
@@ -38,6 +38,20 @@ pub fn needs_must_split(must_count: usize, card_t: usize, budget: usize) -> bool
 /// After MUST-Split to \(t_{id}\), full id-set fits iff \(M \cdot t_{id} \le B\).
 pub fn fits_after_must_split(must_count: usize, t_id: usize, budget: usize) -> bool {
     must_count.saturating_mul(t_id) <= budget
+}
+
+/// Kraft inequality term \(n \cdot 2^{-t}\) (P14). Prefix-free cards are
+/// admissible iff the sum over the codebook is \(\le 1\).
+///
+/// [Algorithmic Master]: \(O(1)\). \(t=8,n=16\) ⇒ \(16/256=0.0625\le 1\);
+/// \(t=4,n=17\) saturates (\(17/16>1\)).
+pub fn kraft(n_cards: usize, t: usize) -> f64 {
+    (n_cards as f64) * 2f64.powi(-(t as i32))
+}
+
+/// `true` iff \(n \cdot 2^{-t} \le 1\).
+pub fn kraft_ok(n_cards: usize, t: usize) -> bool {
+    kraft(n_cards, t) <= 1.0
 }
 
 /// Map a claim to a knapsack budget item.
@@ -97,6 +111,14 @@ mod tests {
         assert!(fits_after_must_split(30, MUST_SPLIT_T, B_DOCS));
         assert!(!fits_after_must_split(31, MUST_SPLIT_T, B_DOCS));
         assert!(!needs_must_split(18, CARD_T_DEFAULT, B_DOCS));
+    }
+
+    #[test]
+    fn kraft_t8_n16_ok_t4_n17_fail() {
+        assert!(kraft_ok(16, 8));
+        assert!(kraft(16, 8) <= 1.0);
+        assert!(kraft_ok(16, 12));
+        assert!(!kraft_ok(17, 4), "P14: t=4 n=17 saturates Kraft");
     }
 
     #[test]

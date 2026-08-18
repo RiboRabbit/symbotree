@@ -1,10 +1,11 @@
 # SYMBODOC-3805 | Hess / NLI fail-closed gate
 
 **Type:** Ticket  
-**Status:** Open  
+**Status:** Implemented (OpenAPI / hash equality only; neural NLI not shipped)  
 **Priority:** 206  
 **Depends on:** SYMBODOC-3804  
 **Epic:** SYMBODOC-3800
+**Gate to 3808:** OpenAPI Hess tests green; `mcp_tools_new=0`; no new mode enum. Neural FPR/FNR/ECE skipped honestly.
 
 ## Intent
 
@@ -47,4 +48,22 @@ at \(T=1.5\) or stay fail-closed.
 
 ## Gate to 3809
 
-Labeled eval committed; gate wired before cache serve path.
+Labeled neural eval is **not** committed this turn (FPR/FNR/ECE skipped).
+Exact-hash / OpenAPI Hess is wired as `entails` + `docs_pack_gated`;
+quarantine never served. Neural NLI remains opt-in and must not claim
+the 50 ms SMT envelope.
+
+## Implementation (3805)
+
+`crates/symbotree-decoder/src/symbodoc/hess.rs` + `samples/symbodoc/nli/`.
+
+| Test | Result |
+|------|--------|
+| `exact_hash_match_is_support` | PASS |
+| `hash_mismatch_is_unknown_fail_closed` | PASS |
+| `openapi_wrong_method_is_contradict` | PASS |
+| `quarantine_never_served_in_pack` | PASS |
+| `hash_equality_inside_smt_50ms_envelope` | PASS (256 hashes ≪ 50 ms) |
+
+FPR/FNR/ECE: skipped (no neural labels). Exact-hash FPR on negatives = 0
+by construction. `mcp_tools_new=0`; no mode enum values added.

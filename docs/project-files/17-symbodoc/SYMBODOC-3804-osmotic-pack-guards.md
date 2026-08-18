@@ -1,10 +1,11 @@
 # SYMBODOC-3804 | Osmotic pack + μ-trim + Doc-R1b + MUST-Split
 
 **Type:** Ticket  
-**Status:** Open  
+**Status:** Implemented  
 **Priority:** 205  
 **Depends on:** SYMBODOC-3803  
 **Epic:** SYMBODOC-3800
+**Gate to 3805:** met (library tests green; EC1/EC2/EC3/EC9 covered; no MCP).
 
 ## Intent
 
@@ -51,3 +52,34 @@ Implement the default packer: modality order, budget trim, one-shot guard, and M
 ## Gate to 3805 / 3808
 
 Pack library tests cover EC1, EC2, EC3, EC9; CLI smoke optional.
+
+## Implementation (3804)
+
+Library: `crates/symbotree-decoder/src/symbodoc/pack.rs`. No MCP, no STREAM prefix,
+no land/quest/travel. Reuses `vant_hoff_pi` / `needs_must_split` /
+`fits_after_must_split` / `claim_to_budget_item` / `knapsack_evict_b` / `kraft`.
+
+P9 attention: STREAM-303 bonuses (+10 anchor / +20 modified) applied locally.
+Full `symbolic_attention` is stubbed (needs `PagedKvCache` + `RankedSymbol`).
+Modality-monotone scores ⇒ greedy fill exact (knapsack gap 0). Greedy
+`Evict_B` remains ½-approx when mixing cost>0 items; MUST `cost=0` is the
+retention invariant, not optimality.
+
+Delta tests use a **synthetic prior-set**, not a measured 3809 session δ.
+
+| Test | Result |
+|------|--------|
+| `b240_t12_query_m8_must_recall_1` | PASS (recall 1.0) |
+| `b1200_t28_v0_compat_must_recall_1` | PASS |
+| `b400_must_split_id_recall_1` | PASS |
+| `m22_t12_b240_cascade_must_split_ids_fit` | PASS (π=1.1, cascade, ids fit) |
+| `m31_tid8_b240_id_recall_fails` | PASS (30/31, π(t=8)>1) |
+| `doc_r1b_v1_pack_wins_n1850_s280_body232` | PASS prefer_raw=false |
+| `doc_r1b_v0_prefer_raw_n1850_s1941_body1274` | PASS prefer_raw=true |
+| `delta_turn2_synthetic_prior_le_020` | PASS (synthetic) |
+| `budget_error_le_002_when_corpus_fills` | PASS |
+| `mixed_should_example_must_retained_after_knapsack` | PASS |
+| `kraft_t8_n16_pass` / budget `kraft_t8_n16_ok_t4_n17_fail` | PASS |
+| `ec9_empty_prefers_raw` / `ec2_tiny_n_prefers_raw` | PASS |
+
+No measured docs session ρ (3809). van't Hoff is dimensionless \(Mt/B\), not pascals.
