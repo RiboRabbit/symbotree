@@ -5,9 +5,9 @@
 //! \(M_{\max}=\lfloor B/8\rfloor=30\) at \(B=240\).
 //!
 //! [Algorithmic Master]: helpers are \(O(1)\). Mapping to `BudgetItem` is
-//! \(O(1)\) per claim. MUST `cost=0` ⇒ `value_density=+∞` so greedy
-//! `knapsack_evict_b` never evicts MUST for density reasons (correctness
-//! patch on a ½-approx knapsack — not an optimality claim).
+//! \(O(1)\) per claim. MUST `cost=0` ⇒ `value_density=+∞` so both the exact
+//! DP and density-greedy `knapsack_evict_b` pin MUST (correctness, not a
+//! substitute for OPT on cost>0 items).
 
 use crate::media_adapter::BudgetItem;
 

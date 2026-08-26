@@ -9,8 +9,9 @@
 //! \(\lvert C_q\rvert\le 80\) so comparisons are \(\le 80\log 80\). Space is
 //! the selected id list + compact strings — evidence corpora are never copied.
 //! Modality-monotone scores make greedy fill exact (0-1 knapsack gap \(0\)).
-//! `knapsack_evict_b` is still a greedy ½-approx when mixing cost>0 items;
-//! MUST `cost=0` is the correctness patch, not an optimality claim.
+//! `knapsack_evict_b` runs exact 0-1 DP when \(n(B+1)\) fits the cell cap
+//! (OPT-evict-b-exact); otherwise density-greedy \(\tfrac12\)-approx.
+//! MUST `cost=0` is the correctness patch, not a substitute for OPT.
 //! Adaptive prefix is \(O(1)\) on `schema_emitted`. Approx-PPR is
 //! \(O(k(|V|+|E|))\) with \(k\le 43\), \(d=0.85\), \(\alpha=0.15\) — same
 //! class as world roam, not UG-hard Cheeger. Empty-Δ is hash equality over
@@ -700,8 +701,8 @@ pub fn docs_pack_with(claims: &[Claim], opts: &DocsPackOpts<'_>) -> ClaimPack {
         None
     };
 
-    // MUST cost=0 through claim_to_budget_item then greedy Evict_B.
-    // Knapsack gap is ½-approx on cost>0 items; MUST retention is the invariant.
+    // MUST cost=0 through claim_to_budget_item then Evict_B (exact DP when
+    // n(B+1) fits; greedy fallback otherwise). MUST retention is the invariant.
     let mut items: Vec<_> = neighborhood
         .iter()
         .map(|c| claim_to_budget_item(c))
