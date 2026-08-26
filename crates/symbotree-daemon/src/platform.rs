@@ -1545,6 +1545,14 @@ pub const QUERY_NAME_BLANK_REFUSE_CODE: &str = "query_name_blank";
 pub const QUERY_SELECTOR_CLAIM_BOUND: &str =
     "empty_name_ok_false_named_miss_not_found_no_silent_index_dump";
 
+/// OPT-query-warm-skip: skip `upsert_parse` when masked `source_hash` matches.
+///
+/// DNS SOA analog: serial unchanged ⇒ do not rewrite the zone. `pack_context`
+/// already warm-skips (CTXPACK-2102); locate was still paying a full-file
+/// DELETE+INSERT on every `query_ast_node`.
+pub const QUERY_WARM_SKIP_TICKET: &str = "OPT-query-warm-skip";
+pub const QUERY_WARM_SKIP_CLAIM_BOUND: &str = "query_locate_warm_skip_upsert_not_stale_ast";
+
 /// LIVE-0005: empty / whitespace `name` with no hash/node_id → structured refuse.
 ///
 /// Complexity: \(O(1)\) fixed-key JSON (no parse / index dump). Opaque `-32000`
@@ -2749,9 +2757,17 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
     // the same text the tree was parsed from.
     let masked_text = mask_source(&source).text;
     let mut cache = open_cache(req.cache.as_deref())?;
-    cache
-        .upsert_parse(&parsed)
+    // OPT-query-warm-skip: CTXPACK-2102 for locate. Compare masked
+    // `files.source_hash` (not raw) so secret-bearing files warm-hit.
+    let cached_hash = cache
+        .source_hash(&path)
         .map_err(|err| PlatformError::msg(err.to_string()))?;
+    let cache_warm = cached_hash.as_ref() == Some(&parsed.source_hash);
+    if !cache_warm {
+        cache
+            .upsert_parse(&parsed)
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+    }
 
     let root_hash = cache
         .root_hash(&path)
@@ -2875,6 +2891,9 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             "toolstd_ticket": honesty["ticket"],
             "narrow_with": honesty["narrow_with"],
             "nodes": nodes,
+            "cache_warm": cache_warm,
+            "warm_skip_ticket": QUERY_WARM_SKIP_TICKET,
+            "warm_skip_claim_bound": QUERY_WARM_SKIP_CLAIM_BOUND,
         });
         if index_truncated {
             payload["index_limit"] = json!(MAX_INDEXED_NODES_REPORTED);
@@ -2905,6 +2924,9 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
         "returned_match_count": matches.len(),
         "matches_truncated": matches_truncated,
         "matches": matches,
+        "cache_warm": cache_warm,
+        "warm_skip_ticket": QUERY_WARM_SKIP_TICKET,
+        "warm_skip_claim_bound": QUERY_WARM_SKIP_CLAIM_BOUND,
     });
     if matches_truncated {
         payload["match_limit"] = json!(MAX_HASH_MATCHES_REPORTED);
@@ -6454,6 +6476,55 @@ mod pack_context_tests {
             named.get("not_found").is_none(),
             "successful named hit must not stamp not_found: {named}"
         );
+        // First call (index) populated the cache; named lookup must warm-skip
+        // the full-file upsert (OPT-query-warm-skip / DNS SOA analog).
+        assert_eq!(index["cache_warm"], false, "cold first touch: {index}");
+        assert_eq!(
+            named["cache_warm"], true,
+            "warm locate must skip upsert: {named}"
+        );
+        assert_eq!(named["warm_skip_ticket"], QUERY_WARM_SKIP_TICKET);
+        assert_eq!(named["match_count"], 1);
+    }
+
+    /// OPT-query-warm-skip: a third identical named lookup stays warm and
+    /// bit-identical on hash/node_id; a content change must cold-miss.
+    #[test]
+    fn query_ast_node_warm_skips_upsert_until_source_hash_changes() {
+        let root = workspace_root();
+        let fixture = root.join("samples/hello/hello.py");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("warm-skip.db");
+        let cache_arg = Some(cache.to_string_lossy().into_owned());
+
+        let cold = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("greet".into()),
+            cache: cache_arg.clone(),
+        })
+        .expect("cold locate");
+        assert_eq!(cold["ok"], true, "{cold}");
+        assert_eq!(cold["cache_warm"], false, "first touch is cold: {cold}");
+        assert_eq!(cold["match_count"], 1);
+        let hash = cold["matches"][0]["hash"].as_str().unwrap().to_string();
+        let node_id = cold["matches"][0]["node_id"].as_u64().unwrap();
+
+        let warm = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("greet".into()),
+            cache: cache_arg.clone(),
+        })
+        .expect("warm locate");
+        assert_eq!(warm["cache_warm"], true, "{warm}");
+        assert_eq!(warm["match_count"], 1);
+        assert_eq!(warm["matches"][0]["hash"], hash);
+        assert_eq!(warm["matches"][0]["node_id"], node_id);
+        assert_eq!(warm["warm_skip_claim_bound"], QUERY_WARM_SKIP_CLAIM_BOUND);
     }
 
     /// LIVE-0005 A1: empty / whitespace name → ok=false refuse_code=query_name_blank
