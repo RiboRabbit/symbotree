@@ -4730,26 +4730,34 @@ mod tests {
 
     #[test]
     fn evict_until_fits_with_bank_still_rehydrates_when_last_hub_overflows() {
-        let expensive = test_locus("expensive", 64, 1.0);
-        let cheap = test_locus("cheap", 2, 1.0);
-        let mut horizon = vec![expensive.clone()];
-        let bank = vec![cheap.clone()];
-        let (payload, _evicted, rehydrated) = evict_until_fits_with_bank(
-            &mut horizon,
-            &bank,
-            20,
-            |hz| {
-                let pad: usize = hz.iter().map(|h| h.stream_tokens * 8).sum();
-                json!({ "paths": hz.iter().map(|h| h.path.clone()).collect::<Vec<_>>(), "pad": "token ".repeat(pad) })
-            },
+        fn pad_payload(hz: &[HorizonLocus]) -> Value {
+            let pad: usize = hz.iter().map(|h| h.stream_tokens * 8).sum();
+            json!({
+                "paths": hz.iter().map(|h| h.path.clone()).collect::<Vec<_>>(),
+                "pad": "token ".repeat(pad),
+            })
+        }
+        let expensive = test_locus("expensive", 200, 1.0);
+        let cheap = test_locus("cheap", 4, 1.0);
+        let cheap_tokens = estimate_payload_tokens(&pad_payload(std::slice::from_ref(&cheap)));
+        let expensive_tokens =
+            estimate_payload_tokens(&pad_payload(std::slice::from_ref(&expensive)));
+        assert!(
+            expensive_tokens > cheap_tokens,
+            "fixture: expensive={expensive_tokens} cheap={cheap_tokens}"
         );
+        let budget = cheap_tokens;
+        let mut horizon = vec![expensive];
+        let bank = vec![cheap.clone()];
+        let (payload, _evicted, rehydrated) =
+            evict_until_fits_with_bank(&mut horizon, &bank, budget, pad_payload);
         assert!(
             rehydrated,
-            "bank hub must replace the overflowing singleton"
+            "bank hub must replace the overflowing singleton (budget={budget} cheap={cheap_tokens} expensive={expensive_tokens})"
         );
         assert_eq!(horizon.len(), 1);
         assert_eq!(horizon[0].path, "cheap");
-        assert!(estimate_payload_tokens(&payload) <= 20);
+        assert!(estimate_payload_tokens(&payload) <= budget);
     }
 
     fn land_request(world_id: &str, cache: &Path) -> PackContextRequest {
