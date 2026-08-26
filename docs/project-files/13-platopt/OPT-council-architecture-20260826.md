@@ -1,7 +1,7 @@
 # OPT-council-architecture-20260826
 
 **Type:** Architecture analysis + surgical OPT ship (not a catalog epic)  
-**Status:** Phase 0–2 shipped on this branch (`OPT-evict-b-exact`, `OPT-query-warm-skip`, `OPT-evict-until-fits-k`, `OPT-query-warm-parse-skip`, `OPT-query-nxdomain`)  
+**Status:** Phase 0–3 shipped on this branch (`OPT-evict-b-exact`, `OPT-query-warm-skip`, `OPT-evict-until-fits-k`, `OPT-query-warm-parse-skip`, `OPT-query-nxdomain`, `OPT-pagerank-order`, `OPT-query-ident`). P7 unlocks remain locked.  
 **Plane:** private MCP only. `mcp_tools_new=0`. No `autonomy-edge` widen.  
 **Evidence surface:** live `pack_context` land/roam/travel/edit + `query_ast_node` + `list_*` this session (`world_id=arch-opt-council-2bd9`).  
 **Catalog:** do **not** invent Phase 50. OPT notes follow LIVE-AUDIT / OPT-platform-pack-clamp discipline.
@@ -11,11 +11,11 @@
 ## Assumptions (stated before claims)
 
 1. Live heal queue is empty (`list_heal_queue.item_count=0`). Unsolved work is **algorithmic leftover**, not an open bug ticket.
-2. STREAM-302 dense PageRank (CTXPACK-2300..2303) is **frozen bit-identical**. This note does not reopen damping, CSR layout, or score equality.
+2. STREAM-302 dense PageRank (CTXPACK-2300..2303) freeze stays **bit-identical at \(\varepsilon=10^{-8}\)** for `pagerank` + `RankOptions::default`. Thresholded STREAM keep-sets use the Phase 3 order oracle (\(\varepsilon=10^{-4}\)) with keep-set Jaccard \(=1\).
 3. `pack_context` on public `autonomy-edge` stays forbidden (R7).
 4. TTFT/thermal numbers from `simulate_ttft_us` remain **simulated**, not GPU traces.
 5. Horizon size in production is \(n\lesssim 250\) loci and \(B\le 8000\) tokens unless a caller passes a larger budget.
-6. `nodes.named` in SQLite is a **boolean**, not an identifier string. Named locate still needs source spans.
+6. `nodes.ident` is a **masked** NAME index (v7). `#CRED_*` / secret-shaped names are stored NULL. `nodes.named` remains the tree-sitter boolean.
 
 ---
 
@@ -121,31 +121,27 @@ where \(R=\) `ApproxCl100kTokenizer.count(payload.to_string())`.
 
 ---
 
-### P4 — PageRank mixing is over-tight for rank *order* (parked; freeze)
+### P4 — PageRank mixing is over-tight for rank *order* (SHIPPED order oracle; freeze scores untouched)
 
-Dense Jacobi (edit-pack `pagerank`, node_id 2954): damping \(d=0.85\), stop \(\|x_{t+1}-x_t\|_1<10^{-8}\). Google-matrix contraction \(\lambda\le d\):
+Dense Jacobi (edit-pack `pagerank`): damping \(d=0.85\), freeze stop \(\|x_{t+1}-x_t\|_1<10^{-8}\). Google-matrix contraction \(\lambda\le d\):
 
 \[
 \|x_t-\pi\|_1 \le \frac{\|x_{t+1}-x_t\|_1}{1-d} \le \frac{10^{-8}}{0.15}\approx 6.7\cdot 10^{-8}.
 \]
 
-CTXPACK-2302 after-state pins **38..=55** iterations. Percentile cutoff only needs pairwise order. Inversions require \(|\pi_i-\pi_j|\lesssim 10^{-4}\) at \(\varepsilon=10^{-4}\) stop — far looser.
+CTXPACK-2302 after-state still pins **38..=55** iterations on `RankOptions::default` (freeze). Percentile cutoff only needs pairwise order. Thresholded `rank_symbol_stream` now stops at \(\varepsilon=10^{-4}\) (`STREAM_RANK_ORDER_TOLERANCE`). Cache hashes and `pagerank()` freeze tests stay at \(10^{-8}\). Gauss–Seidel / Anderson still **forbidden** (2303 bit-identical Jacobi).
 
-**[Algorithmic Master]:** Gauss–Seidel / Anderson acceleration typically halves iterations on the same unique \(\pi\) (Perron vector of the column-stochastic Google matrix). **Forbidden here** without a new freeze: 2303 is bit-identical dense vs hashmap Jacobi.
-
-**Metric if ever reopened:** STREAM-304 \(\bar r\ge 0.75\), `context_loss=0`, iteration p95 \(\le 25\), \(\|x^{\mathrm{GS}}-x^{\mathrm{Jacobi}}\|_1\le 2\varepsilon\). Until product asks: **document, do not ship** (LIVE-AUDIT already green).
-
-Personalized docs PPR already caps iters at 43 (SYMBODOC P16). Graph build is \(O(n^2)\) `claims_related`; \(n\le 80\) (neighborhood cap) ⇒ \(6400\) comparisons. Not a hot spot.
+**Metric (shipped):** `opt_pagerank_order_oracle_keep_set_jaccard_one_on_stream_304` — STREAM-304 keep-set Jaccard \(=1\) vs \(\varepsilon=10^{-8}\); order-oracle iters p95 \(\le 25\).
 
 ---
 
-### P5 — Named locate is a zone-file scan, not a NAME index (SHIPPED process LRU; no schema bump)
+### P5 — Named locate is a zone-file scan, not a NAME index (SHIPPED `nodes.ident` + process LRU)
 
-**[Out-of-the-Box / DNS]:** BIND does not walk the zone file for every `A? greet`. Symbotree stores `nodes.named INTEGER` (tree-sitter `is_named`), **not** the identifier.
+**[Out-of-the-Box / DNS]:** BIND does not walk the zone file for every `A? greet`.
 
-**Shipped (simpler path):** process-local map of `(path, source_hash) → Arc<AstNode>` (cap 8, overflow clear). Warm named locate is a tree walk on the cached AST, 0 Tree-sitter. No `ident` column (CACHE schema bump parked: masking would have to redact credential-like names).
+**Shipped:** CACHE schema v7 `nodes.ident TEXT` (masked source only; `#CRED_*` / secret-shaped names stored NULL) + `idx_nodes_path_ident`. Warm `query_ast_node(name)` is a SQLite NAME lookup (`ident_hit=true`) matching `find_named_subtree` preference. Process LRU (cap 8) remains the fallback when ident is NULL (surgical install without source). No unmasked secrets in SQLite.
 
-Honesty: `parse_skipped=true`, `parse_skip_ticket=OPT-query-warm-parse-skip`.
+Honesty: `ident_hit=true`, `ident_ticket=OPT-query-ident`.
 
 ### P6 — Negative caching for named misses (SHIPPED)
 
@@ -169,22 +165,25 @@ Plasticity `eta=0.01`, `lambda=0.1`, clip box \(\varepsilon=0.25\) is fail-close
 |-------|-----------|----------------------|--------|
 | Combinatorial opt | 0-1 knapsack DP | OPT value under integer \(c\) | **shipped** P1 |
 | DNS | SOA serial | skip zone rewrite when serial matches | **shipped** P2 |
-| DNS | NAME index / NXDOMAIN TTL | \(O(\log N)\) locate / \(O(1)\) miss | **shipped** P5 LRU + P6 |
+| DNS | NAME index / NXDOMAIN TTL | \(O(\log N)\) locate / \(O(1)\) miss | **shipped** P5 ident + P6 |
 | Control | homeostasis \(L_t\) vs \(\tau\) | evict ≻ clamp; \(O(\log n)\) rebuilds | **shipped** P3 |
+| Spectral | Jacobi order oracle | STREAM keep-set at \(\varepsilon=10^{-4}\) | **shipped** P4 |
 
 No Arrhenius joules or Landauer \(k_BT\ln 2\) in session accounting (SYMBODOC P17 still holds).
 
 ---
 
-## 3. What this branch ships (Phase 0–2)
+## 3. What this branch ships (Phase 0–3)
 
 1. **`knapsack_evict_b`** — exact DP when \(n(B+1)\le 2\cdot 10^6\); \(O(n\log n)\) greedy otherwise; MUST `cost=0` pinned; original survivor order preserved.
 2. **`query_ast_node` SOA skip-upsert** — skip `upsert_parse` when masked `source_hash` matches; `cache_warm` / `OPT-query-warm-skip`.
 3. **`evict_until_fits` \(k\)-search** — one density sort + monotone binary search with linear fallback; bank path unchanged (`min_keep=1`).
 4. **`query_ast_node` skip-parse** — warm hash/node_id/index are SQL only; warm named uses `subtree_as_ast` + process LRU (cap 8). Honesty: `parse_skipped` / `OPT-query-warm-parse-skip`.
 5. **NXDOMAIN** — `(path, source_hash, name)` miss cache (cap 1024). Honesty: `nxdomain_hit` / `OPT-query-nxdomain`. Never caches `masked_parse`.
+6. **STREAM order oracle** — thresholded `rank_symbol_stream` Jacobi \(\varepsilon=10^{-4}\); 2303 freeze scores stay \(10^{-8}\). Ticket `OPT-pagerank-order`.
+7. **`nodes.ident` NAME index** — CACHE v7; masked names only. Honesty: `ident_hit` / `OPT-query-ident`.
 
-Non-goals held: no new MCP tool/mode; no STREAM-302 change; no `ident` column; no edge allowlist; `main` untouched; P4 PageRank freeze and P7 unlocks not touched.
+Non-goals held: no new MCP tool/mode; no STREAM-302 CSR/damping change; no edge allowlist; `main` untouched; **P7 unlocks not touched**.
 
 ---
 
@@ -205,19 +204,19 @@ Non-goals held: no new MCP tool/mode; no STREAM-302 change; no `ident` column; n
 - **Metric:** `evict_until_fits_binary_search_matches_linear_and_logs_rebuilds`; `query_ast_node_warm_skips_parse_on_hash_node_id_and_index`.  
 - **Falsify:** binary search increases tokens vs linear on any fixture → keep linear (implemented).
 
-### Phase 2 — process LRU + NXDOMAIN (SHIPPED this PR; no `ident` column)
+### Phase 2 — process LRU + NXDOMAIN (SHIPPED this PR)
 
 - **Build:** process LRU of `(path, source_hash) → Arc<AstNode>` (cap 8); negative cache keyed by `(path, source_hash, name)`.  
 - **Claim:** warm named locate is a cached-tree walk; second miss is \(O(1)\).  
 - **Metric:** `query_ast_node_warm_skips_upsert_until_source_hash_changes` now also asserts `parse_skipped`; `query_ast_node_nxdomain_hits_on_second_named_miss`.  
 - **Falsify:** LRU stale after surgical install — cold `source_hash` mismatch forces parse+upsert and invalidates the path.
 
-### Phase 3 — PageRank early-stop *order* oracle (product ask only)
+### Phase 3 — PageRank order oracle + NAME index (SHIPPED this PR)
 
-- **Build:** optional \(\varepsilon=10^{-4}\) for STREAM rank (not cache hashes).  
-- **Deps:** explicit freeze re-ratify vs 2303 **order** (keep-set equality), not bit-identical scores.  
-- **Metric:** keep-set Jaccard \(=1\) vs \(\varepsilon=10^{-8}\) on STREAM-304; iters p95 \(\le 25\).  
-- **Falsify:** any STREAM-304 fixture keep-set changes.
+- **Build:** (a) thresholded STREAM rank \(\varepsilon=10^{-4}\) (`STREAM_RANK_ORDER_TOLERANCE`) without changing freeze `pagerank` default \(10^{-8}\); (b) CACHE v7 `nodes.ident` masked NAME index.  
+- **Claim:** STREAM-304 keep-set Jaccard \(=1\) vs freeze; warm `query_ast_node(name)` is SQL.  
+- **Metric:** `opt_pagerank_order_oracle_keep_set_jaccard_one_on_stream_304`; `query_ast_node_ident_index_matches_find_named_subtree`; `query_ast_node_warm_named_p95_under_5ms`.  
+- **Falsify:** any STREAM-304 fixture keep-set changes; ident `node_id` ≠ `find_named_subtree`; `#CRED_*` stored in `ident`.
 
 ### Phase N — end-state (falsifiable)
 
@@ -254,6 +253,6 @@ Non-goals held: no new MCP tool/mode; no STREAM-302 change; no `ident` column; n
 - **[QA Architect]:** unit gap instance + MUST pin + warm/cold locate; soak stays 3501.  
 - **[QA Engineer]:** `greet` on `samples/hello/hello.py`; blank-name LIVE-0005 non-regress.  
 - **[QA Specialist]:** acceptance = those tests green; defect escape = warm `node_id` drift.  
-- **[Master Roadmapper]:** Phase 0–2 shipped; Phase 3 PageRank only on ask.  
+- **[Master Roadmapper]:** Phase 0–3 shipped; P7 unlocks stay locked.  
 - **[Ultra-Realistic]:** an agent that `query_ast_node`s `knapsack_evict_b` twice in one turn used to wipe/rewrite every node row **and** re-parse; now the second call is a cache read (`parse_skipped=true`).  
 - **[Out-of-the-Box]:** the constraint (integer token costs, tiny \(nB\)) **is** why exact DP is free — the "unnecessary" remark in COGARCH-3501 was the leftover. World \(k\)-search is the same idea for non-additive JSON cost.
