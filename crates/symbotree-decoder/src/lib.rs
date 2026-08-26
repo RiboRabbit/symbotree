@@ -87,7 +87,8 @@ pub use media_adapter::{
     markdown_sections, media_cost_tokens, parse_atx_heading, refuse_path_escape,
     run_adapter_verify_suite, BudgetItem, JsonPatchOp, MdSection, MediaAdapterError,
     MediaAdapterReport, MediaKind, MediaPatch, VerifyFixture, VerifySuiteReport,
-    LOCKFILE_BASENAMES, MEDIA_ADAPTER_KIND, MEDIA_ADAPTER_SCHEMA, MEDIA_ADAPTER_TICKET,
+    KNAPSACK_EXACT_CELL_CAP, LOCKFILE_BASENAMES, MEDIA_ADAPTER_KIND, MEDIA_ADAPTER_SCHEMA,
+    MEDIA_ADAPTER_TICKET,
 };
 pub use rollback::{
     excise_with_stage4_guard, is_stage4_deny, rollback_after_stage4_deny, stage4_deny_reason,

@@ -283,35 +283,145 @@ fn value_density(item: &BudgetItem) -> f64 {
     }
 }
 
-/// Evict lowest value-density items until \(\sum c\le B\).
+/// Max `n · (B+1)` DP cells before falling back to density-greedy.
 ///
-/// [Algorithmic Master]: \(O(n\log n)\) sort per eviction round ⇒ \(O(n^2\log n)\)
-/// worst-case (mirrors daemon `evict_until_fits`); space \(O(n)\).
-/// Guarantee: postcondition \(\sum c\le B\) when no single item has \(c>B\)
-/// after dropping all oversized; otherwise drops until empty or fits.
+/// [Algorithmic Master]: exact 0-1 knapsack is \(O(nB)\) time / \(O(nB)\) bits.
+/// At the live horizon sizes (\(n\lesssim 250\), \(B=8000\)) this is
+/// \(\le 2\cdot 10^6\) cells (~2 MiB choice bits) and microseconds of CPU —
+/// well inside the working-set budget. Larger instances keep the
+/// \(O(n\log n)\) greedy \(\tfrac12\)-approx (Kellerer/Pferschy/Pisinger).
+pub const KNAPSACK_EXACT_CELL_CAP: usize = 2_000_000;
+
+#[cfg(test)]
+thread_local! {
+    static LAST_KNAPSACK_USED_EXACT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Test honesty: whether the last [`knapsack_evict_b`] call ran the exact DP.
+#[cfg(test)]
+pub fn knapsack_last_used_exact() -> bool {
+    LAST_KNAPSACK_USED_EXACT.with(|c| c.get())
+}
+
+fn knapsack_exact_fits(n: usize, budget: usize) -> bool {
+    n.saturating_mul(budget.saturating_add(1)) <= KNAPSACK_EXACT_CELL_CAP && n > 0
+}
+
+/// Exact 0-1 knapsack: keep a feasible subset maximizing \(\sum\) value.
+///
+/// Cost-0 items (MUST / infinite density) are pinned and never enter the DP.
+/// Survivor relative order is the original input order.
+///
+/// Reconstruction stores one take-bit per `(item, capacity)` so the walk-back
+/// is \(O(n)\) after the \(O(nB)\) fill. Values are `f64`; ties prefer *not*
+/// taking (stable vs. an earlier item that already filled the cell).
+fn knapsack_evict_b_exact(items: &mut Vec<BudgetItem>, budget: usize) {
+    let n = items.len();
+    let mut keep = vec![false; n];
+    let mut var_idx: Vec<usize> = Vec::with_capacity(n);
+    for (i, it) in items.iter().enumerate() {
+        if it.cost == 0 {
+            keep[i] = true;
+        } else {
+            var_idx.push(i);
+        }
+    }
+    let m = var_idx.len();
+    if m == 0 {
+        return;
+    }
+    let cols = budget.saturating_add(1);
+    let mut dp = vec![0.0f64; cols];
+    let mut take = vec![0u8; m.saturating_mul(cols)];
+    for (t, &idx) in var_idx.iter().enumerate() {
+        let c = items[idx].cost;
+        let v = items[idx].value;
+        if c >= cols {
+            continue;
+        }
+        for cap in (c..cols).rev() {
+            let cand = dp[cap - c] + v;
+            if cand > dp[cap] {
+                dp[cap] = cand;
+                take[t * cols + cap] = 1;
+            }
+        }
+    }
+    let mut cap = budget;
+    for t in (0..m).rev() {
+        let idx = var_idx[t];
+        let c = items[idx].cost;
+        if cap >= c && take[t * cols + cap] == 1 {
+            keep[idx] = true;
+            cap -= c;
+        }
+    }
+    let mut i = 0;
+    items.retain(|_| {
+        let k = keep[i];
+        i += 1;
+        k
+    });
+}
+
+/// Density-greedy eviction: one \(O(n\log n)\) sort, then drop lowest \(\rho\)
+/// until \(\sum c\le B\). Equivalent to the historical per-round `min_by`
+/// scan (densities are set-independent) but \(O(n\log n)\) not \(O(n^2)\).
+/// Preserves original relative order of survivors.
+fn knapsack_evict_b_greedy(items: &mut Vec<BudgetItem>, budget: usize) {
+    let n = items.len();
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|&i, &j| {
+        value_density(&items[i])
+            .partial_cmp(&value_density(&items[j]))
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| i.cmp(&j))
+    });
+    let mut sum: usize = items.iter().map(|i| i.cost).sum();
+    let mut drop = vec![false; n];
+    for &i in &order {
+        if sum <= budget {
+            break;
+        }
+        drop[i] = true;
+        sum = sum.saturating_sub(items[i].cost);
+    }
+    let mut i = 0;
+    items.retain(|_| {
+        let keep = !drop[i];
+        i += 1;
+        keep
+    });
+}
+
+/// Evict until \(\sum c\le B\), maximizing retained value when exact DP fits.
+///
+/// [Algorithmic Master]:
+/// - Exact 0-1 DP when \(n(B+1)\le\) [`KNAPSACK_EXACT_CELL_CAP`]: \(O(nB)\)
+///   time / space, optimal value (Kellerer et al. DP). Closes the classic
+///   greedy gap of \(\tfrac12\) (item \(v=1,c=1\) vs \(v=1.9,c=2\), \(B=2\)).
+/// - Else density-greedy: \(O(n\log n)\) time / \(O(n)\) space, \(\ge\tfrac12\)
+///   OPT when no leftover item has \(c>B\) (already dropped).
+///
+/// Cost-0 items have density \(+\infty\) and are pinned in both paths.
+/// Postcondition: \(\sum c\le B\) (or the remaining set is empty / all cost-0).
 pub fn knapsack_evict_b(items: &mut Vec<BudgetItem>, budget: usize) -> usize {
     let before = items.len();
     // Drop any single item that alone exceeds B (cannot admit).
     items.retain(|i| i.cost <= budget || budget == 0);
-    loop {
-        let sum: usize = items.iter().map(|i| i.cost).sum();
-        if sum <= budget || items.is_empty() {
-            return before.saturating_sub(items.len());
-        }
-        let victim = items
-            .iter()
-            .enumerate()
-            .min_by(|(_, a), (_, b)| {
-                value_density(a)
-                    .partial_cmp(&value_density(b))
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            })
-            .map(|(i, _)| i);
-        if let Some(i) = victim {
-            items.remove(i);
-        } else {
-            break;
-        }
+    let sum: usize = items.iter().map(|i| i.cost).sum();
+    if sum <= budget || items.is_empty() {
+        #[cfg(test)]
+        LAST_KNAPSACK_USED_EXACT.with(|c| c.set(false));
+        return before.saturating_sub(items.len());
+    }
+    let use_exact = knapsack_exact_fits(items.len(), budget);
+    #[cfg(test)]
+    LAST_KNAPSACK_USED_EXACT.with(|c| c.set(use_exact));
+    if use_exact {
+        knapsack_evict_b_exact(items, budget);
+    } else {
+        knapsack_evict_b_greedy(items, budget);
     }
     before.saturating_sub(items.len())
 }
@@ -1666,6 +1776,100 @@ mod tests {
         let sum: usize = items.iter().map(|i| i.cost).sum();
         assert!(sum <= budget, "sum={sum} B={budget} items={items:?}");
         assert!(admit_media_under_budget(sum, 0, budget));
+    }
+
+    /// Classic density-greedy gap: \(A=(v=1,c=1)\) beats \(B=(v=1.9,c=2)\) on
+    /// \(\rho\) but OPT at \(B=2\) is \(\{B\}\) (value 1.9 vs 1). Exact DP
+    /// must close this \(\tfrac{1}{1.9}\) hole; greedy would keep A.
+    #[test]
+    fn knapsack_evict_b_exact_closes_half_approx_gap() {
+        let mut items = vec![
+            BudgetItem {
+                id: "greedy_bait".into(),
+                cost: 1,
+                value: 1.0,
+            },
+            BudgetItem {
+                id: "opt".into(),
+                cost: 2,
+                value: 1.9,
+            },
+        ];
+        let evicted = knapsack_evict_b(&mut items, 2);
+        assert!(
+            knapsack_last_used_exact(),
+            "n=2 B=2 must take the O(nB) path"
+        );
+        assert_eq!(evicted, 1);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].id, "opt");
+        let sum: usize = items.iter().map(|i| i.cost).sum();
+        assert!(sum <= 2);
+        let value: f64 = items.iter().map(|i| i.value).sum();
+        assert!((value - 1.9).abs() < 1e-12, "value={value}");
+    }
+
+    /// MUST `cost=0` is pinned even when a high-density competitor would be
+    /// the greedy victim-avoider. Exact DP must not trade MUST for value.
+    #[test]
+    fn knapsack_evict_b_exact_pins_cost_zero_must() {
+        let mut items = vec![
+            BudgetItem {
+                id: "MUST".into(),
+                cost: 0,
+                value: 0.1,
+            },
+            BudgetItem {
+                id: "a".into(),
+                cost: 5,
+                value: 50.0,
+            },
+            BudgetItem {
+                id: "b".into(),
+                cost: 5,
+                value: 50.0,
+            },
+        ];
+        knapsack_evict_b(&mut items, 5);
+        assert!(knapsack_last_used_exact());
+        let ids: Vec<&str> = items.iter().map(|i| i.id.as_str()).collect();
+        assert!(ids.contains(&"MUST"), "MUST must survive: {ids:?}");
+        let sum: usize = items.iter().map(|i| i.cost).sum();
+        assert!(sum <= 5);
+        assert_eq!(items.first().map(|i| i.id.as_str()), Some("MUST"));
+    }
+
+    /// When \(n(B+1)\) exceeds the DP cell cap, fall back to \(O(n\log n)\)
+    /// greedy and still honour \(\sum c\le B\).
+    #[test]
+    fn knapsack_evict_b_greedy_fallback_when_dp_cells_exceed_cap() {
+        // 3 · (1_000_000 + 1) > KNAPSACK_EXACT_CELL_CAP (2e6).
+        let budget = 1_000_000;
+        let mut items = vec![
+            BudgetItem {
+                id: "a".into(),
+                cost: 600_000,
+                value: 1.0,
+            },
+            BudgetItem {
+                id: "b".into(),
+                cost: 600_000,
+                value: 1.0,
+            },
+            BudgetItem {
+                id: "c".into(),
+                cost: 600_000,
+                value: 1.0,
+            },
+        ];
+        knapsack_evict_b(&mut items, budget);
+        assert!(
+            !knapsack_last_used_exact(),
+            "oversized B must not attempt the DP table"
+        );
+        let sum: usize = items.iter().map(|i| i.cost).sum();
+        assert!(sum <= budget, "sum={sum} B={budget}");
+        assert_eq!(items.len(), 1);
     }
 
     #[test]
