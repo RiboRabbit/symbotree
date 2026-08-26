@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use symbotree_cache::AstCache;
+use symbotree_cache::{AstCache, SCHEMA_VERSION};
 use symbotree_decoder::cpp_toolchain_available;
 use symbotree_quant::{
     generate_execution_module, generate_execution_module_from_python, translate_python_to_cpp,
@@ -123,7 +123,7 @@ fn schema_v6_persists_execution_module_hashes() {
 
     {
         let mut cache = AstCache::open(db.to_str().unwrap()).unwrap();
-        assert_eq!(cache.schema_version().unwrap(), Some(6));
+        assert_eq!(cache.schema_version().unwrap(), Some(SCHEMA_VERSION));
         let report = generate_execution_module_from_python(
             path_str,
             &source,
@@ -143,7 +143,7 @@ fn schema_v6_persists_execution_module_hashes() {
     }
 
     let cache = AstCache::open(db.to_str().unwrap()).unwrap();
-    assert_eq!(cache.schema_version().unwrap(), Some(6));
+    assert_eq!(cache.schema_version().unwrap(), Some(SCHEMA_VERSION));
     let modules = cache.execution_modules().unwrap();
     assert!(!modules.is_empty());
     assert!(modules

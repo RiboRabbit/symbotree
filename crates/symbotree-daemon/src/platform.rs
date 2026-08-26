@@ -71,7 +71,7 @@ use symbotree_parser::parse_masked_source;
 use symbotree_stream::{
     detect_context_loss, render_compact_stream_body, serialize_ranked_ast, serialize_ranked_cached,
     ApproxCl100kTokenizer, RankOptions, StreamOptions, MIN_THRESHOLD_PRE_SYMBOLS,
-    STATIC_STREAM_SCHEMA_PREFIX,
+    STATIC_STREAM_SCHEMA_PREFIX, STREAM_RANK_ORDER_TOLERANCE,
 };
 use thiserror::Error;
 
@@ -633,6 +633,7 @@ pub(crate) fn pack_file_at_threshold(
         StreamOptions::default(),
         RankOptions {
             threshold_percentile: Some(threshold),
+            tolerance: STREAM_RANK_ORDER_TOLERANCE,
             ..RankOptions::default()
         },
     )
@@ -699,7 +700,7 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
             let parsed = parse_masked_source(path, masked.clone(), language)
                 .map_err(|err| PlatformError::msg(err.to_string()))?;
             cache
-                .upsert_parse(&parsed)
+                .upsert_parse_with_ident_source(&parsed, masked.text.as_str())
                 .map_err(|err| PlatformError::msg(err.to_string()))?;
         }
 
@@ -977,6 +978,7 @@ fn pack_context_edit(req: &PackContextRequest) -> Result<Value, PlatformError> {
     let threshold = req.threshold.unwrap_or(DEFAULT_PACK_THRESHOLD_PERCENTILE);
     let rank_options = RankOptions {
         threshold_percentile: Some(threshold),
+        tolerance: STREAM_RANK_ORDER_TOLERANCE,
         ..RankOptions::default()
     };
     let ranked_neighborhood = serialize_ranked_ast(
@@ -1566,11 +1568,70 @@ pub const QUERY_NXDOMAIN_TICKET: &str = "OPT-query-nxdomain";
 pub const QUERY_NXDOMAIN_CLAIM_BOUND: &str =
     "query_named_miss_negative_cache_until_source_hash_changes";
 
+/// OPT-query-ident: SQLite NAME index for warm named locate (DNS analog).
+/// Values are masked-source identifiers; `#CRED_*` / secret-shaped names are NULL.
+pub const QUERY_IDENT_TICKET: &str = "OPT-query-ident";
+pub const QUERY_IDENT_CLAIM_BOUND: &str =
+    "query_named_ident_index_matches_find_named_subtree_masked_names_only";
+
 const NXDOMAIN_CAP: usize = 1024;
 const WARM_TREE_LRU_CAP: usize = 8;
+const FILE_SERIAL_CAP: usize = 64;
 
 type NxdomainKey = (String, String, String);
 type WarmTreeKey = (String, String);
+
+struct FileSerial {
+    mtime_ns: u128,
+    len: u64,
+    digest: NodeHash,
+}
+
+fn file_serial_map() -> &'static Mutex<HashMap<String, FileSerial>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, FileSerial>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn file_fingerprint(path: &str) -> Option<(u128, u64)> {
+    let meta = std::fs::metadata(path).ok()?;
+    let mtime_ns = meta
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    Some((mtime_ns, meta.len()))
+}
+
+fn file_serial_get(path: &str, mtime_ns: u128, len: u64) -> Option<NodeHash> {
+    let g = file_serial_map().lock().ok()?;
+    let s = g.get(path)?;
+    if s.mtime_ns == mtime_ns && s.len == len {
+        Some(s.digest.clone())
+    } else {
+        None
+    }
+}
+
+fn file_serial_put(path: &str, digest: &NodeHash) {
+    let Some((mtime_ns, len)) = file_fingerprint(path) else {
+        return;
+    };
+    let Ok(mut g) = file_serial_map().lock() else {
+        return;
+    };
+    if g.len() >= FILE_SERIAL_CAP {
+        g.clear();
+    }
+    g.insert(
+        path.to_string(),
+        FileSerial {
+            mtime_ns,
+            len,
+            digest: digest.clone(),
+        },
+    );
+}
 
 fn nxdomain_map() -> &'static Mutex<HashMap<NxdomainKey, ()>> {
     static CACHE: OnceLock<Mutex<HashMap<NxdomainKey, ()>>> = OnceLock::new();
@@ -1657,6 +1718,7 @@ fn stamp_locate_cache_honesty(
     cache_warm: bool,
     parse_skipped: bool,
     nxdomain_hit: bool,
+    ident_hit: bool,
 ) {
     if let Some(obj) = payload.as_object_mut() {
         obj.insert("cache_warm".into(), json!(cache_warm));
@@ -1678,6 +1740,11 @@ fn stamp_locate_cache_honesty(
                 "nxdomain_claim_bound".into(),
                 json!(QUERY_NXDOMAIN_CLAIM_BOUND),
             );
+        }
+        if ident_hit {
+            obj.insert("ident_hit".into(), json!(true));
+            obj.insert("ident_ticket".into(), json!(QUERY_IDENT_TICKET));
+            obj.insert("ident_claim_bound".into(), json!(QUERY_IDENT_CLAIM_BOUND));
         }
     }
 }
@@ -2863,6 +2930,85 @@ fn stamp_surgery_persist_honesty(
     Ok(())
 }
 
+fn try_named_ident_fast_path(
+    cache: &AstCache,
+    path: &str,
+    name: &str,
+    language: Language,
+) -> Result<Option<Value>, PlatformError> {
+    let Some((mtime_ns, len)) = file_fingerprint(path) else {
+        return Ok(None);
+    };
+    let Some(digest) = file_serial_get(path, mtime_ns, len) else {
+        return Ok(None);
+    };
+    let cached_hash = cache
+        .source_hash(path)
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    if cached_hash.as_ref() != Some(&digest) {
+        return Ok(None);
+    }
+    let lang_s = cache.file_language(path).ok().flatten().unwrap_or(language);
+    let root_hash = cache
+        .root_hash(path)
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    let content_root = cache
+        .content_root_hash(path)
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    if nxdomain_contains(path, &digest, name) {
+        let mut payload = json!({
+            "ok": true,
+            "tool": "query_ast_node",
+            "path": path,
+            "language": format!("{lang_s:?}").to_ascii_lowercase(),
+            "root_hash": root_hash.map(|h| h.0),
+            "content_root_hash": content_root.map(|h| h.0),
+            "match_count": 0,
+            "returned_match_count": 0,
+            "matches_truncated": false,
+            "matches": [],
+        });
+        stamp_locate_cache_honesty(&mut payload, true, true, true, false);
+        if let Some(obj) = payload.as_object_mut() {
+            if let Some(miss) = name_lookup_miss_fields(path, name).as_object() {
+                for (k, v) in miss {
+                    obj.insert(k.clone(), v.clone());
+                }
+            }
+        }
+        return Ok(Some(payload));
+    }
+    let Some(node) = cache
+        .node_by_ident(path, name)
+        .map_err(|err| PlatformError::msg(err.to_string()))?
+    else {
+        return Ok(None);
+    };
+    let hit = QueryHit {
+        node_id: node.node_id,
+        kind: node.kind,
+        hash: node.hash.0,
+        content_hash: node.content_hash.0,
+        start_byte: node.start_byte,
+        end_byte: node.end_byte,
+        name: Some(name.to_string()),
+    };
+    let mut payload = json!({
+        "ok": true,
+        "tool": "query_ast_node",
+        "path": path,
+        "language": format!("{lang_s:?}").to_ascii_lowercase(),
+        "root_hash": root_hash.map(|h| h.0),
+        "content_root_hash": content_root.map(|h| h.0),
+        "match_count": 1,
+        "returned_match_count": 1,
+        "matches_truncated": false,
+        "matches": [hit],
+    });
+    stamp_locate_cache_honesty(&mut payload, true, true, false, true);
+    Ok(Some(payload))
+}
+
 /// MCP `query_ast_node` — parse + hash + CACHE-201 lookup.
 pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> {
     let path = req.path;
@@ -2887,19 +3033,7 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             "unsupported language for path: {path}"
         )));
     }
-    let source = read_source_text(&path)?;
-    // CLOUD-1611 R9: AST spans are masked-coordinate; name lookup must use
-    // the same text the tree was parsed from. Masked digest is the SOA serial
-    // (CTXPACK-2102): never compare raw hashes on `#CRED_*` files.
-    let masked = mask_source(&source);
-    let masked_digest = NodeHash::from_bytes(masked.text.as_bytes());
-    let masked_text = masked.text.clone();
     let mut cache = open_cache(req.cache.as_deref())?;
-    let cached_hash = cache
-        .source_hash(&path)
-        .map_err(|err| PlatformError::msg(err.to_string()))?;
-    let cache_warm = cached_hash.as_ref() == Some(&masked_digest);
-
     let named_sel = req
         .name
         .as_deref()
@@ -2907,6 +3041,28 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
         .filter(|s| !s.is_empty())
         .map(str::to_string);
     let need_named_tree = named_sel.is_some() && !has_hash && !has_node_id;
+    if need_named_tree {
+        if let Some(payload) = try_named_ident_fast_path(
+            &cache,
+            &path,
+            named_sel.as_deref().expect("need_named_tree"),
+            language,
+        )? {
+            return Ok(payload);
+        }
+    }
+    let source = read_source_text(&path)?;
+    // CLOUD-1611 R9: AST spans are masked-coordinate; name lookup must use
+    // the same text the tree was parsed from. Masked digest is the SOA serial
+    // (CTXPACK-2102): never compare raw hashes on `#CRED_*` files.
+    let masked = mask_source(&source);
+    let masked_digest = NodeHash::from_bytes(masked.text.as_bytes());
+    let masked_text = masked.text.clone();
+    file_serial_put(&path, &masked_digest);
+    let cached_hash = cache
+        .source_hash(&path)
+        .map_err(|err| PlatformError::msg(err.to_string()))?;
+    let cache_warm = cached_hash.as_ref() == Some(&masked_digest);
     let nxdomain_hit = cache_warm
         && need_named_tree
         && named_sel
@@ -2938,7 +3094,7 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             "matches_truncated": false,
             "matches": [],
         });
-        stamp_locate_cache_honesty(&mut payload, true, true, true);
+        stamp_locate_cache_honesty(&mut payload, true, true, true, false);
         if let Some(obj) = payload.as_object_mut() {
             if let Some(miss) = name_lookup_miss_fields(&path, &name).as_object() {
                 for (k, v) in miss {
@@ -2949,26 +3105,39 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
         return Ok(payload);
     }
 
-    // Warm hash/node_id/index: skip Tree-sitter. Warm named: reassemble from
-    // SQLite / process LRU. Cold or incomplete cache: parse + upsert.
+    // Warm hash/node_id/index: skip Tree-sitter. Warm named: NAME index, else
+    // reassemble from SQLite / process LRU. Cold or incomplete cache: parse + upsert.
     let mut parse_skipped = false;
+    let mut ident_hit = false;
+    let mut ident_node: Option<symbotree_cache::CachedNode> = None;
     let mut parsed: Option<symbotree_core::ParseResult> = None;
     let mut cached_root: Option<Arc<AstNode>> = None;
     if cache_warm && need_named_tree {
-        if let Some(tree) = load_warm_ast(&cache, &path, &masked_digest)? {
-            cached_root = Some(tree);
-            parse_skipped = true;
+        if let Some(name) = named_sel.as_deref() {
+            ident_node = cache
+                .node_by_ident(&path, name)
+                .map_err(|err| PlatformError::msg(err.to_string()))?;
+            if ident_node.is_some() {
+                ident_hit = true;
+                parse_skipped = true;
+            }
+        }
+        if ident_node.is_none() {
+            if let Some(tree) = load_warm_ast(&cache, &path, &masked_digest)? {
+                cached_root = Some(tree);
+                parse_skipped = true;
+            }
         }
     } else if cache_warm {
         parse_skipped = true;
     }
-    if cached_root.is_none() && (!cache_warm || need_named_tree) {
+    if ident_node.is_none() && cached_root.is_none() && (!cache_warm || need_named_tree) {
         // Cold, or warm named with a missing/corrupt tree: parse.
         // Repair upserts even when source_hash matched (incomplete zone).
         let p = parse_masked_source(&path, masked, language)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
         cache
-            .upsert_parse(&p)
+            .upsert_parse_with_ident_source(&p, &masked_text)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
         warm_tree_lru_invalidate_path(&path);
         warm_tree_lru_put(&path, &masked_digest, Arc::new(p.root.clone()));
@@ -3050,58 +3219,71 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             return Ok(query_name_blank_refuse(&path, name));
         }
         named_lookup = Some(trimmed.to_string());
-        let tree: &AstNode = if let Some(ref p) = parsed {
-            &p.root
-        } else if let Some(ref arc) = cached_root {
-            arc.as_ref()
-        } else {
-            return Err(PlatformError::msg(
-                "query_ast_node named locate: no AST tree after parse/cache load",
-            ));
-        };
-        if let Some(target) = find_named_subtree(tree, &masked_text, trimmed) {
+        if let Some(node) = ident_node {
             match_total = 1;
             matches.push(QueryHit {
-                node_id: target.id,
-                kind: target.kind.clone(),
-                hash: target.hash.0.clone(),
-                content_hash: target.content_hash.0.clone(),
-                start_byte: target.start_byte,
-                end_byte: target.end_byte,
+                node_id: node.node_id,
+                kind: node.kind,
+                hash: node.hash.0,
+                content_hash: node.content_hash.0,
+                start_byte: node.start_byte,
+                end_byte: node.end_byte,
                 name: Some(trimmed.to_string()),
             });
-        } else if source.contains(trimmed) {
-            // Honesty: identifier exists in raw text but masked parse missed it.
-            // Guard: trimmed is non-empty so `contains` is not the empty-string
-            // always-true trap that previously mislabeled blank names.
-            // Do NOT NXDOMAIN-cache: the name is in the zone file, masking hid it.
-            let mut payload = json!({
-                "ok": false,
-                "tool": "query_ast_node",
-                "path": path,
-                "name": trimmed,
-                "match_count": 0,
-                "returned_match_count": 0,
-                "matches": [],
-                "masked_parse": true,
-                "ticket": QUERY_SELECTOR_HONESTY_TICKET,
-                "error": format!(
-                    "name `{trimmed}` present in source but not in masked AST index; \
-                     re-parse after staging or narrow with hash/node_id"
-                ),
-                "recovery_hint": {
-                    "action": "narrow_with_hash_or_node_id",
-                    "next_call": {
-                        "tool": "query_ast_node",
-                        "path": path,
-                        "note": "use hash or node_id after staging/re-parse; do not treat as locate success"
-                    }
-                },
-            });
-            stamp_locate_cache_honesty(&mut payload, cache_warm, parse_skipped, false);
-            return Ok(payload);
         } else {
-            nxdomain_insert(&path, &masked_digest, trimmed);
+            let tree: &AstNode = if let Some(ref p) = parsed {
+                &p.root
+            } else if let Some(ref arc) = cached_root {
+                arc.as_ref()
+            } else {
+                return Err(PlatformError::msg(
+                    "query_ast_node named locate: no AST tree after parse/cache load",
+                ));
+            };
+            if let Some(target) = find_named_subtree(tree, &masked_text, trimmed) {
+                match_total = 1;
+                matches.push(QueryHit {
+                    node_id: target.id,
+                    kind: target.kind.clone(),
+                    hash: target.hash.0.clone(),
+                    content_hash: target.content_hash.0.clone(),
+                    start_byte: target.start_byte,
+                    end_byte: target.end_byte,
+                    name: Some(trimmed.to_string()),
+                });
+            } else if source.contains(trimmed) {
+                // Honesty: identifier exists in raw text but masked parse missed it.
+                // Guard: trimmed is non-empty so `contains` is not the empty-string
+                // always-true trap that previously mislabeled blank names.
+                // Do NOT NXDOMAIN-cache: the name is in the zone file, masking hid it.
+                let mut payload = json!({
+                    "ok": false,
+                    "tool": "query_ast_node",
+                    "path": path,
+                    "name": trimmed,
+                    "match_count": 0,
+                    "returned_match_count": 0,
+                    "matches": [],
+                    "masked_parse": true,
+                    "ticket": QUERY_SELECTOR_HONESTY_TICKET,
+                    "error": format!(
+                        "name `{trimmed}` present in source but not in masked AST index; \
+                         re-parse after staging or narrow with hash/node_id"
+                    ),
+                    "recovery_hint": {
+                        "action": "narrow_with_hash_or_node_id",
+                        "next_call": {
+                            "tool": "query_ast_node",
+                            "path": path,
+                            "note": "use hash or node_id after staging/re-parse; do not treat as locate success"
+                        }
+                    },
+                });
+                stamp_locate_cache_honesty(&mut payload, cache_warm, parse_skipped, false, false);
+                return Ok(payload);
+            } else {
+                nxdomain_insert(&path, &masked_digest, trimmed);
+            }
         }
     } else {
         // Default: root identity + a *bounded* node hash index (CTXPACK-1903).
@@ -3135,7 +3317,7 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             "narrow_with": honesty["narrow_with"],
             "nodes": nodes,
         });
-        stamp_locate_cache_honesty(&mut payload, cache_warm, parse_skipped, false);
+        stamp_locate_cache_honesty(&mut payload, cache_warm, parse_skipped, false, false);
         if index_truncated {
             payload["index_limit"] = json!(MAX_INDEXED_NODES_REPORTED);
         }
@@ -3166,7 +3348,7 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
         "matches_truncated": matches_truncated,
         "matches": matches,
     });
-    stamp_locate_cache_honesty(&mut payload, cache_warm, parse_skipped, false);
+    stamp_locate_cache_honesty(&mut payload, cache_warm, parse_skipped, false, ident_hit);
     if matches_truncated {
         payload["match_limit"] = json!(MAX_HASH_MATCHES_REPORTED);
         payload["narrow_with"] = query_narrowing_hints();
@@ -6769,6 +6951,90 @@ mod pack_context_tests {
             "warm named must skip Tree-sitter: {warm}"
         );
         assert_eq!(warm["parse_skip_ticket"], QUERY_PARSE_SKIP_TICKET);
+        assert_eq!(
+            warm["ident_hit"], true,
+            "warm named must hit NAME index: {warm}"
+        );
+        assert_eq!(warm["ident_ticket"], QUERY_IDENT_TICKET);
+    }
+
+    /// OPT-query-ident: SQL NAME index returns the same node_id as `find_named_subtree`.
+    #[test]
+    fn query_ast_node_ident_index_matches_find_named_subtree() {
+        let root = workspace_root();
+        let fixture = root.join("samples/hello/hello.py");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("ident-index.db");
+        let cache_arg = Some(cache.to_string_lossy().into_owned());
+
+        let cold = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("greet".into()),
+            cache: cache_arg.clone(),
+        })
+        .expect("cold");
+        assert_eq!(cold["ok"], true, "{cold}");
+        let node_id = cold["matches"][0]["node_id"].as_u64().unwrap();
+
+        let warm = query_ast_node(QueryAstNodeRequest {
+            path,
+            hash: None,
+            node_id: None,
+            name: Some("greet".into()),
+            cache: cache_arg,
+        })
+        .expect("warm ident");
+        assert_eq!(warm["ident_hit"], true, "{warm}");
+        assert_eq!(warm["parse_skipped"], true);
+        assert_eq!(warm["matches"][0]["node_id"], node_id);
+        assert_eq!(warm["ident_claim_bound"], QUERY_IDENT_CLAIM_BOUND);
+    }
+
+    /// Phase N gate: warm named locate p95 ≤ 5 ms on a first-party file.
+    #[test]
+    fn query_ast_node_warm_named_p95_under_5ms() {
+        let root = workspace_root();
+        let fixture = root.join("crates/symbotree-stream/src/rank.rs");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("warm-p95.db");
+        let cache_arg = Some(cache.to_string_lossy().into_owned());
+
+        let cold = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("pagerank".into()),
+            cache: cache_arg.clone(),
+        })
+        .expect("cold pagerank");
+        assert_eq!(cold["ok"], true, "{cold}");
+        assert_eq!(cold["match_count"], 1, "{cold}");
+
+        let mut samples = Vec::new();
+        for _ in 0..21 {
+            let t0 = std::time::Instant::now();
+            let warm = query_ast_node(QueryAstNodeRequest {
+                path: path.clone(),
+                hash: None,
+                node_id: None,
+                name: Some("pagerank".into()),
+                cache: cache_arg.clone(),
+            })
+            .expect("warm pagerank");
+            samples.push(t0.elapsed());
+            assert_eq!(warm["ident_hit"], true, "{warm}");
+            assert_eq!(warm["parse_skipped"], true);
+        }
+        samples.sort();
+        let p95 = samples[(samples.len() * 95) / 100];
+        assert!(
+            p95.as_secs_f64() * 1000.0 <= 5.0,
+            "warm named p95={p95:?} want ≤ 5ms; samples={samples:?}"
+        );
     }
 
     /// OPT-query-warm-parse-skip: hash / node_id / path-only locate on a warm
@@ -7940,10 +8206,13 @@ mod pack_context_tests {
             std::path::Path::new(&fixture).is_file(),
             "missing LIVE-0008 fixture at {fixture}"
         );
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("live-0008.db");
+        let cache_arg = Some(cache.to_string_lossy().into_owned());
 
         let inject = inject_usdt_markers(InjectUsdtMarkersRequest {
             path: fixture.clone(),
-            cache: None,
+            cache: cache_arg.clone(),
             write: false,
         })
         .expect("inject Ok");
@@ -7964,7 +8233,7 @@ mod pack_context_tests {
                 path: fixture,
                 binary: None,
                 pid: None,
-                cache: None,
+                cache: cache_arg,
                 inject: true,
             },
         )
