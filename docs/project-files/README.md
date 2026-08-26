@@ -284,9 +284,11 @@ artifacts; they are grouped here by role and epic ID.
 | `AGENT-3702-mission-compiler-notes.md` | `AGENT-3702` | Mission compiler notes + MCP refuse path |
 | `AGENT-3702-agent-prompt-pack.md` | `AGENT-3702` | Cursor skill / prompt consuming `next_calls[]` |
 | `AGENT-3702-mission-compiler-evidence.json` | `AGENT-3702` | Land-skip / first-call / follow-rate gates |
-| `FLUENCY.md` | Fluency | Product name + Mut rail (`mutate_via_template` Full, AGENT-3715) |
+| `FLUENCY.md` | Fluency | Product name + Mut rail (AGENT-3715) + continuation rail (AGENT-3716) |
 | `AGENT-3715-fluency-mutate-template-notes.md` | `AGENT-3715` | Graduate K_core Mut playbook Full without stealing Job A |
 | `AGENT-3715-fluency-mutate-template-evidence.json` | `AGENT-3715` | Mut Ĵ=270 / Job A Ĵ=220 / `mcp_tools_new=0` |
+| `AGENT-3716-fluency-continue-notes.md` | `AGENT-3716` | Refuse-as-playbook continuation (`--last-reply`) |
+| `AGENT-3716-fluency-continue-evidence.json` | `AGENT-3716` | bind_edit Ĵ=20 / same_payload_retry / Job A non-regress |
 
 ## 17 — SymboDoc Documentation Claim Packing — Phase 48
 

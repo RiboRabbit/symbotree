@@ -4,6 +4,8 @@
 //! with Nav/Loc/Mut/New/SAST/Heal/Resume initiation shapes. `greenfield_inject`
 //! is Full (AGENT-3705). `novel_splice` is Full after AGENT-3706 Admit@k suite.
 //! `mutate_via_template` is Full after AGENT-3715 (Fluency K_core Mut rail).
+//! AGENT-3716 continuation: `--last-reply` binds query→edit, narrows clamp,
+//! lowers threshold on `context_loss`, and refuses same-payload retry.
 //! MCP tool `mission` stays unregistered (`mcp_tools_new=0`). Reply surface fields unchanged.
 //!
 //! Hard rule: known `(path, name)` → NEVER land/roam first; emit
@@ -34,6 +36,9 @@ pub const MATURITY_SHA256_PIN: &str =
     "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2";
 pub const MATURITY_CONTENT_HASH_PIN: &str =
     "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740";
+/// AGENT-3716: remaining Read after Loc is bound; E=0 vs same-payload retry E=1.
+pub const CONTINUATION_J_HAT: f64 = 20.0;
+pub const CONTINUATION_TICKET: &str = "AGENT-3716";
 
 /// MissionStep state machine:
 /// `INIT → (NAV?) → LOC → READ → MUT? → VER? → DONE`
@@ -57,7 +62,7 @@ pub enum PlaybookMaturity {
     StubNotYet,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 pub struct ToolCall {
     pub tool: String,
     pub arguments: Value,
@@ -70,6 +75,10 @@ pub struct MissionGoal {
     pub name: Option<String>,
     pub force_playbook: Option<String>,
     pub world_id: Option<String>,
+    /// AGENT-3716: last MCP / compiler JSON reply. When set, emit one unique next call.
+    pub last_reply: Option<Value>,
+    /// AGENT-3716: the tool call that produced `last_reply` (optional fingerprint).
+    pub last_call: Option<ToolCall>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -93,6 +102,11 @@ pub struct MissionReply {
     pub select_complexity: &'static str,
     /// AGENT-3711 near-Ĵ σ honesty (fail-closed by default).
     pub q: QHonesty,
+    /// AGENT-3716: true when `last_reply` selected a unique continuation call.
+    pub continued: bool,
+    /// AGENT-3716: bind_edit | bind_surgery | narrow_clamp | lower_threshold
+    /// | recovery_hint | same_payload_retry | done | none
+    pub continuation_kind: Option<&'static str>,
 }
 
 impl MissionReply {
@@ -129,6 +143,13 @@ impl MissionReply {
             "maturity_pin_content_hash": self.q.maturity_pin_content_hash,
             "q_refuse_code": self.q.q_refuse_code,
             "epsilon_j": self.q.epsilon_j,
+            "continued": self.continued,
+            "continuation_kind": self.continuation_kind,
+            "continuation_ticket": if self.continued {
+                Some(CONTINUATION_TICKET)
+            } else {
+                None
+            },
         })
     }
 }
@@ -1026,7 +1047,471 @@ fn blank_goal_refuse() -> MissionReply {
         playbook_maturity: "n/a",
         select_complexity: "O(|P|), |P|<=32",
         q: QHonesty::default(),
+        continued: false,
+        continuation_kind: None,
     }
+}
+
+fn last_reply_present(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Object(m) if m.is_empty() => false,
+        Value::String(s) if s.trim().is_empty() => false,
+        _ => true,
+    }
+}
+
+fn json_bool(v: &Value, k: &str) -> bool {
+    v.get(k).and_then(|x| x.as_bool()).unwrap_or(false)
+}
+
+fn is_placeholder(v: &Value) -> bool {
+    v.as_str()
+        .is_some_and(|s| s.starts_with('<') && s.ends_with('>'))
+}
+
+fn extract_hash_node(last: &Value) -> (Option<String>, Option<i64>) {
+    let from_match = last
+        .get("matches")
+        .and_then(|m| m.as_array())
+        .and_then(|a| a.first());
+    let hash = last
+        .get("hash")
+        .and_then(|h| h.as_str())
+        .filter(|s| !s.is_empty() && !s.starts_with('<'))
+        .map(str::to_string)
+        .or_else(|| {
+            from_match
+                .and_then(|m| m.get("hash"))
+                .and_then(|h| h.as_str())
+                .map(str::to_string)
+        });
+    let node_id = last.get("node_id").and_then(|n| n.as_i64()).or_else(|| {
+        from_match
+            .and_then(|m| m.get("node_id"))
+            .and_then(|n| n.as_i64())
+    });
+    (hash, node_id)
+}
+
+fn bind_placeholders(call: &ToolCall, last: &Value) -> ToolCall {
+    let (hash, node_id) = extract_hash_node(last);
+    let mut args = call.arguments.clone();
+    if let Some(h) = hash {
+        if args.get("hash").is_none() || args.get("hash").is_some_and(is_placeholder) {
+            args["hash"] = json!(h);
+        }
+    }
+    if let Some(nid) = node_id {
+        if args.get("node_id").is_none() || args.get("node_id").is_some_and(is_placeholder) {
+            args["node_id"] = json!(nid);
+        }
+    }
+    ToolCall {
+        tool: call.tool.clone(),
+        arguments: args,
+    }
+}
+
+fn call_fingerprint(call: &ToolCall) -> String {
+    let mut args = call.arguments.clone();
+    if let Some(obj) = args.as_object_mut() {
+        obj.remove("note");
+    }
+    format!("{}:{args}", call.tool)
+}
+
+fn call_mode(call: &ToolCall) -> Option<&str> {
+    call.arguments.get("mode").and_then(|m| m.as_str())
+}
+
+fn infer_last_call(goal: &MissionGoal, last: &Value) -> Option<ToolCall> {
+    if let Some(c) = goal.last_call.as_ref() {
+        if !c.tool.trim().is_empty() {
+            return Some(c.clone());
+        }
+    }
+    if let Some(tool) = last.get("tool").and_then(|t| t.as_str()) {
+        if tool != "mission_compiler" && !tool.is_empty() {
+            let args = last.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            return Some(ToolCall {
+                tool: tool.into(),
+                arguments: args,
+            });
+        }
+    }
+    if last.get("matches").is_some()
+        || (last.get("hash").is_some() && last.get("mode").and_then(|m| m.as_str()) != Some("edit"))
+    {
+        let mut args = json!({});
+        if let Some(p) = last.get("path") {
+            args["path"] = p.clone();
+        }
+        if let Some(n) = last.get("name") {
+            args["name"] = n.clone();
+        }
+        return Some(ToolCall {
+            tool: "query_ast_node".into(),
+            arguments: args,
+        });
+    }
+    if let Some(mode) = last.get("mode").and_then(|m| m.as_str()) {
+        let mut args = json!({ "mode": mode });
+        for k in [
+            "path",
+            "paths",
+            "threshold",
+            "world_id",
+            "focus",
+            "hash",
+            "node_id",
+        ] {
+            if let Some(v) = last.get(k) {
+                args[k] = v.clone();
+            }
+        }
+        return Some(ToolCall {
+            tool: "pack_context".into(),
+            arguments: args,
+        });
+    }
+    None
+}
+
+fn lower_threshold(call: &ToolCall) -> Option<ToolCall> {
+    if call.tool != "pack_context" {
+        return None;
+    }
+    let mut args = call.arguments.clone();
+    let thr = args
+        .get("threshold")
+        .and_then(Value::as_f64)
+        .unwrap_or(80.0);
+    let next = if thr > 60.0 {
+        60.0
+    } else if thr > 40.0 {
+        40.0
+    } else {
+        return None;
+    };
+    args["threshold"] = json!(next);
+    Some(ToolCall {
+        tool: call.tool.clone(),
+        arguments: args,
+    })
+}
+
+fn narrow_clamp(call: &ToolCall) -> Option<ToolCall> {
+    if call.tool != "pack_context" {
+        return None;
+    }
+    let mut args = call.arguments.clone();
+    if let Some(paths) = args.get("paths").and_then(Value::as_array).cloned() {
+        if paths.len() > 1 {
+            args["paths"] = json!([paths[0].clone()]);
+            if let Some(obj) = args.as_object_mut() {
+                obj.remove("path");
+            }
+            return Some(ToolCall {
+                tool: call.tool.clone(),
+                arguments: args,
+            });
+        }
+    }
+    let thr = args
+        .get("threshold")
+        .and_then(Value::as_f64)
+        .unwrap_or(80.0);
+    if thr < 95.0 {
+        args["threshold"] = json!(95.0);
+        return Some(ToolCall {
+            tool: call.tool.clone(),
+            arguments: args,
+        });
+    }
+    None
+}
+
+fn recovery_hint_call(last: &Value) -> Option<ToolCall> {
+    let nc = last.get("recovery_hint")?.get("next_call")?;
+    let tool = nc.get("tool")?.as_str()?;
+    if tool.is_empty() || tool == "mission_compiler" {
+        return None;
+    }
+    let args = nc.get("arguments").cloned().unwrap_or_else(|| json!({}));
+    Some(ToolCall {
+        tool: tool.into(),
+        arguments: args,
+    })
+}
+
+fn planned_index(planned: &[ToolCall], last: &ToolCall) -> Option<usize> {
+    let mode = call_mode(last);
+    planned
+        .iter()
+        .position(|c| c.tool == last.tool && (mode.is_none() || call_mode(c) == mode))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn continuation_reply(
+    playbook_id: Option<&'static str>,
+    next_calls: Vec<ToolCall>,
+    known: bool,
+    q: QHonesty,
+    kind: &'static str,
+    ok: bool,
+    refuse_code: Option<&'static str>,
+    recovery_hint: Value,
+    stop_when: Option<&'static str>,
+    steps: Vec<MissionStep>,
+    maturity: &'static str,
+) -> MissionReply {
+    let land_emitted = calls_emit_land(&next_calls);
+    let j_estimate = match kind {
+        "same_payload_retry" | "done" | "continuation_unavailable" => Some(0.0),
+        _ => Some(CONTINUATION_J_HAT),
+    };
+    MissionReply {
+        ok,
+        ticket: MISSION_TICKET,
+        playbook_id,
+        next_calls,
+        j_estimate,
+        stop_when,
+        recovery_hint,
+        refuse_if: vec!["same_payload_retry", "land_on_known_symbol"],
+        refuse_code,
+        mission_steps: steps,
+        mcp_tools_new: 0,
+        maturity_sha256_pin: MATURITY_SHA256_PIN,
+        weight_source: weight_source_pin(),
+        land_emitted,
+        known_symbol: known,
+        playbook_maturity: maturity,
+        select_complexity: "O(|P|), |P|<=32",
+        q,
+        continued: true,
+        continuation_kind: Some(kind),
+    }
+}
+
+/// AGENT-3716: unique next call from last MCP honesty fields (refuse-as-playbook).
+fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
+    let (path, name) = resolve_known_symbol(goal);
+    let known = path.is_some() && name.is_some();
+    let selected = select_playbook(goal, &path, &name).ok();
+    let (playbook, q) = match selected {
+        Some((p, qh)) => (Some(p), qh),
+        None => (None, QHonesty::default()),
+    };
+    let effective = if known {
+        match playbook {
+            Some(p) if keep_selected_on_known(p.id) || p.id == "locate_known_symbol" => Some(p),
+            Some(_) | None => PLAYBOOKS
+                .iter()
+                .find(|p| p.id == "locate_edit_known_symbol"),
+        }
+    } else {
+        playbook
+    };
+    let planned = effective
+        .map(|p| emit_calls_for(p, &path, &name, goal.world_id.as_deref(), &goal.goal))
+        .unwrap_or_default();
+    let steps = effective
+        .map(|p| build_steps(p.body_steps))
+        .unwrap_or_else(|| vec![MissionStep::Init]);
+    let maturity = if effective.is_some() { "full" } else { "n/a" };
+    let pid = effective.map(|p| p.id);
+    let stop = effective.map(|p| p.stop_when);
+    let last_call = infer_last_call(goal, last);
+
+    let finish = |calls: Vec<ToolCall>,
+                  kind: &'static str,
+                  ok: bool,
+                  refuse: Option<&'static str>,
+                  hint: Value| {
+        let mut reply = continuation_reply(
+            pid,
+            calls,
+            known,
+            q.clone(),
+            kind,
+            ok,
+            refuse,
+            hint,
+            stop,
+            steps.clone(),
+            maturity,
+        );
+        if known && reply.land_emitted {
+            reply.ok = false;
+            reply.refuse_code = Some("land_on_known_symbol");
+            reply.next_calls = vec![];
+            reply.j_estimate =
+                Some(optimal_cost(Job::LocateEditKnownSymbol).j() + LAND_ON_KNOWN_DELTA_J_FLOOR);
+            reply.recovery_hint = json!({
+                "action": "use_r3_query_edit",
+                "next_call": { "tool": "query_ast_node", "arguments": { "path": path, "name": name } },
+                "delta_j_floor": LAND_ON_KNOWN_DELTA_J_FLOOR,
+            });
+        }
+        reply
+    };
+
+    let same_or_emit = |proposed: ToolCall, kind: &'static str, hint: Value| {
+        if let Some(prev) = last_call.as_ref() {
+            if call_fingerprint(prev) == call_fingerprint(&proposed) {
+                return finish(
+                    vec![],
+                    "same_payload_retry",
+                    false,
+                    Some("same_payload_retry"),
+                    json!({
+                        "action": "do_not_retry_same_payload",
+                        "note": "AGENT-3716: clamped/context_loss/refuse must change the call; never re-request the same payload.",
+                        "last_fingerprint": call_fingerprint(prev),
+                    }),
+                );
+            }
+        }
+        finish(vec![proposed], kind, true, None, hint)
+    };
+
+    if json_bool(last, "context_loss") {
+        if let Some(prev) = last_call.as_ref() {
+            if let Some(next) = lower_threshold(prev) {
+                return same_or_emit(
+                    next,
+                    "lower_threshold",
+                    json!({
+                        "action": "follow_next_calls_in_order",
+                        "note": "AGENT-3716 R4b: context_loss=true → lower threshold; never reason from the lossy stream.",
+                    }),
+                );
+            }
+        }
+        return finish(
+            vec![],
+            "same_payload_retry",
+            false,
+            Some("same_payload_retry"),
+            json!({
+                "action": "do_not_retry_same_payload",
+                "note": "context_loss=true at threshold floor 40; do not re-request or reason from the stream.",
+            }),
+        );
+    }
+
+    if json_bool(last, "clamped") {
+        if let Some(prev) = last_call.as_ref() {
+            if let Some(next) = narrow_clamp(prev) {
+                return same_or_emit(
+                    next,
+                    "narrow_clamp",
+                    json!({
+                        "action": "follow_next_calls_in_order",
+                        "note": "AGENT-3716 R5: clamped=true → fewer paths or threshold>=95; never the same payload.",
+                    }),
+                );
+            }
+        }
+        return finish(
+            vec![],
+            "same_payload_retry",
+            false,
+            Some("same_payload_retry"),
+            json!({
+                "action": "do_not_retry_same_payload",
+                "note": "clamped=true with no remaining narrow (single path, threshold>=95). Use query_ast_node(name)→edit, do not re-request.",
+            }),
+        );
+    }
+
+    let looks_like_edit =
+        last.get("bytes").is_some() || last.get("mode").and_then(|m| m.as_str()) == Some("edit");
+    if looks_like_edit {
+        if let Some(surg) = planned.iter().find(|c| c.tool == "execute_ast_surgery") {
+            return same_or_emit(
+                surg.clone(),
+                "bind_surgery",
+                json!({
+                    "action": "follow_next_calls_in_order",
+                    "note": "AGENT-3716: edit bytes in hand → execute_ast_surgery dry_run; apply only after verify.",
+                }),
+            );
+        }
+    }
+
+    let (hash, node_id) = extract_hash_node(last);
+    if hash.is_some() && node_id.is_some() {
+        if let Some(edit) = planned
+            .iter()
+            .find(|c| c.tool == "pack_context" && call_mode(c) == Some("edit"))
+        {
+            return same_or_emit(
+                bind_placeholders(edit, last),
+                "bind_edit",
+                json!({
+                    "action": "follow_next_calls_in_order",
+                    "note": "AGENT-3716: query hash+node_id bound into pack_context mode=edit. Do not land.",
+                }),
+            );
+        }
+    }
+
+    if last.get("ok") == Some(&json!(false)) {
+        if let Some(next) = recovery_hint_call(last) {
+            return same_or_emit(
+                next,
+                "recovery_hint",
+                json!({
+                    "action": "follow_next_calls_in_order",
+                    "note": "AGENT-3716: structured refuse is the next playbook — emit recovery_hint.next_call.",
+                    "from_refuse_code": last.get("refuse_code"),
+                }),
+            );
+        }
+    }
+
+    if let Some(prev) = last_call.as_ref() {
+        if let Some(idx) = planned_index(&planned, prev) {
+            if idx + 1 >= planned.len() {
+                return finish(
+                    vec![],
+                    "done",
+                    true,
+                    None,
+                    json!({
+                        "action": "stop",
+                        "note": "AGENT-3716: playbook next_calls exhausted; stop_when reached.",
+                    }),
+                );
+            }
+            let mut next = planned[idx + 1].clone();
+            if call_mode(&next) == Some("edit") {
+                next = bind_placeholders(&next, last);
+            }
+            return same_or_emit(
+                next,
+                "bind_edit",
+                json!({
+                    "action": "follow_next_calls_in_order",
+                    "note": "AGENT-3716: advanced to the next unique playbook call.",
+                }),
+            );
+        }
+    }
+
+    finish(
+        vec![],
+        "continuation_unavailable",
+        false,
+        Some("continuation_unavailable"),
+        json!({
+            "action": "compile_without_last_reply_or_pass_last_call",
+            "note": "AGENT-3716: last_reply did not bind a unique next call. Pass last_call or compile without last_reply.",
+        }),
+    )
 }
 
 /// Compile a mission: select playbook + emit next_calls / J_estimate / stop_when.
@@ -1043,8 +1528,17 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
             .map(|n| n.trim().is_empty())
             .unwrap_or(true)
         && goal.force_playbook.is_none()
+        && goal
+            .last_reply
+            .as_ref()
+            .is_none_or(|v| !last_reply_present(v))
     {
         return blank_goal_refuse();
+    }
+    if let Some(last) = goal.last_reply.as_ref() {
+        if last_reply_present(last) {
+            return compile_continuation(goal, last);
+        }
     }
 
     let (path, name) = resolve_known_symbol(goal);
@@ -1078,6 +1572,8 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
                 playbook_maturity: "n/a",
                 select_complexity: "O(|P|), |P|<=32",
                 q: QHonesty::default(),
+                continued: false,
+                continuation_kind: None,
             };
         }
         Err(_) => {
@@ -1106,6 +1602,8 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
                 playbook_maturity: "n/a",
                 select_complexity: "O(|P|), |P|<=32",
                 q: QHonesty::default(),
+                continued: false,
+                continuation_kind: None,
             };
         }
     };
@@ -1136,6 +1634,8 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
             playbook_maturity: "stub_not_yet",
             select_complexity: "O(|P|), |P|<=32",
             q: q_honesty.clone(),
+            continued: false,
+            continuation_kind: None,
         };
     }
 
@@ -1209,6 +1709,8 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
             playbook_maturity: "full",
             select_complexity: "O(|P|), |P|<=32",
             q: q_honesty.clone(),
+            continued: false,
+            continuation_kind: None,
         };
     }
 
@@ -1237,6 +1739,8 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
         playbook_maturity: "full",
         select_complexity: "O(|P|), |P|<=32",
         q: q_honesty.clone(),
+        continued: false,
+        continuation_kind: None,
     }
 }
 
@@ -1867,10 +2371,8 @@ mod tests {
     fn non_ast_adapt_full_after_3707() {
         let goal = MissionGoal {
             goal: "json patch media adapter".into(),
-            path: None,
-            name: None,
-            world_id: None,
             force_playbook: Some("non_ast_adapt".into()),
+            ..Default::default()
         };
         let reply = compile_mission(&goal);
         assert!(reply.ok, "{:?}", reply.refuse_code);
@@ -2050,5 +2552,225 @@ mod tests {
             .select_complexity,
             "O(|P|), |P|<=32"
         );
+    }
+
+    #[test]
+    fn fluency_3716_bind_edit_from_query_reply() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            last_reply: Some(json!({
+                "ok": true,
+                "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "node_id": 42,
+                "matches": [{
+                    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "node_id": 42,
+                    "name": "from_names"
+                }]
+            })),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert!(reply.continued);
+        assert_eq!(reply.continuation_kind, Some("bind_edit"));
+        assert_eq!(reply.next_calls.len(), 1);
+        assert_eq!(reply.next_calls[0].tool, "pack_context");
+        assert_eq!(reply.next_calls[0].arguments["mode"], "edit");
+        assert_eq!(
+            reply.next_calls[0].arguments["hash"],
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        );
+        assert_eq!(reply.next_calls[0].arguments["node_id"], 42);
+        assert!(!reply.land_emitted);
+        assert_eq!(reply.j_estimate, Some(CONTINUATION_J_HAT));
+        assert_eq!(reply.mcp_tools_new, 0);
+        assert_eq!(reply.playbook_id, Some("locate_edit_known_symbol"));
+    }
+
+    #[test]
+    fn fluency_3716_narrow_clamp_drops_to_one_path() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "explore unknown crate atlas".into(),
+            last_call: Some(ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "comprehend",
+                    "paths": ["a.rs", "b.rs", "c.rs"],
+                    "threshold": 80
+                }),
+            }),
+            last_reply: Some(json!({
+                "ok": true,
+                "clamped": true,
+                "mode": "comprehend",
+                "paths": ["a.rs", "b.rs", "c.rs"],
+                "threshold": 80
+            })),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.continuation_kind, Some("narrow_clamp"));
+        assert_eq!(reply.next_calls.len(), 1);
+        let paths = reply.next_calls[0].arguments["paths"].as_array().unwrap();
+        assert_eq!(paths.len(), 1);
+        assert_eq!(paths[0], "a.rs");
+        assert!(!reply.land_emitted);
+    }
+
+    #[test]
+    fn fluency_3716_same_payload_retry_refused() {
+        let last = ToolCall {
+            tool: "pack_context".into(),
+            arguments: json!({
+                "mode": "comprehend",
+                "path": "a.rs",
+                "threshold": 95
+            }),
+        };
+        let reply = compile_mission(&MissionGoal {
+            goal: "explore unknown crate atlas".into(),
+            last_call: Some(last.clone()),
+            last_reply: Some(json!({
+                "ok": true,
+                "clamped": true,
+                "mode": "comprehend",
+                "path": "a.rs",
+                "threshold": 95
+            })),
+            ..Default::default()
+        });
+        assert!(!reply.ok);
+        assert_eq!(reply.refuse_code, Some("same_payload_retry"));
+        assert!(reply.next_calls.is_empty());
+        assert_eq!(reply.continuation_kind, Some("same_payload_retry"));
+        assert_eq!(reply.mcp_tools_new, 0);
+    }
+
+    #[test]
+    fn fluency_3716_context_loss_lowers_threshold() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "explore unknown crate atlas".into(),
+            last_call: Some(ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "comprehend",
+                    "path": "crates/symbotree-daemon/src/allowlist.rs",
+                    "threshold": 80
+                }),
+            }),
+            last_reply: Some(json!({
+                "ok": true,
+                "context_loss": true,
+                "mode": "comprehend",
+                "path": "crates/symbotree-daemon/src/allowlist.rs",
+                "threshold": 80
+            })),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.continuation_kind, Some("lower_threshold"));
+        assert_eq!(reply.next_calls[0].arguments["threshold"], 60.0);
+        assert_eq!(reply.next_calls.len(), 1);
+    }
+
+    #[test]
+    fn fluency_3716_recovery_hint_is_the_next_call() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "explore unknown crate atlas".into(),
+            last_reply: Some(json!({
+                "ok": false,
+                "refuse_code": "query_name_blank",
+                "recovery_hint": {
+                    "action": "supply_name",
+                    "next_call": {
+                        "tool": "query_ast_node",
+                        "arguments": {
+                            "path": "crates/symbotree-daemon/src/allowlist.rs",
+                            "name": "from_names"
+                        }
+                    }
+                }
+            })),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.continuation_kind, Some("recovery_hint"));
+        assert_eq!(reply.next_calls[0].tool, "query_ast_node");
+        assert_eq!(reply.next_calls[0].arguments["name"], "from_names");
+        assert!(!reply.land_emitted);
+    }
+
+    #[test]
+    fn fluency_3716_known_symbol_never_continues_to_land() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            last_reply: Some(json!({
+                "ok": false,
+                "refuse_code": "land_budget_floor",
+                "recovery_hint": {
+                    "next_call": {
+                        "tool": "pack_context",
+                        "arguments": { "mode": "land", "budget_tokens": 3600, "world_id": "w" }
+                    }
+                }
+            })),
+            ..Default::default()
+        });
+        assert!(!reply.ok);
+        assert_eq!(reply.refuse_code, Some("land_on_known_symbol"));
+        assert!(reply.next_calls.is_empty());
+        assert!(reply.land_emitted);
+    }
+
+    #[test]
+    fn fluency_3716_job_a_without_last_reply_unchanged() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert!(reply.ok);
+        assert!(!reply.continued);
+        assert_eq!(reply.continuation_kind, None);
+        assert_eq!(reply.j_estimate, Some(220.0));
+        assert_eq!(reply.next_calls.len(), 2);
+    }
+
+    #[test]
+    fn fluency_3716_improve_does_not_land() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "improve fluency: compile recovery next_call".into(),
+            ..Default::default()
+        });
+        assert!(!reply.ok);
+        assert_eq!(reply.refuse_code, Some("no_matching_playbook"));
+        assert!(!reply.land_emitted);
+        assert!(reply.next_calls.is_empty());
+    }
+
+    #[test]
+    fn fluency_3716_mut_query_binds_edit_not_surgery() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "apply parameterized_query template".into(),
+            last_reply: Some(json!({
+                "ok": true,
+                "hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "node_id": 7,
+                "matches": [{
+                    "hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                    "node_id": 7
+                }]
+            })),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.playbook_id, Some("mutate_via_template"));
+        assert_eq!(reply.continuation_kind, Some("bind_edit"));
+        assert_eq!(reply.next_calls[0].tool, "pack_context");
+        assert_eq!(reply.next_calls[0].arguments["mode"], "edit");
+        assert!(!reply
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery"));
+        assert!(!reply.land_emitted);
     }
 }

@@ -225,9 +225,7 @@ fn agent_3707_mission_playbook_and_maturity_pin() {
     let reply = compile_mission(&MissionGoal {
         goal: "rfc6902 json patch".into(),
         path: Some("samples/intent/media_adapter_fixture.json".into()),
-        name: None,
-        world_id: None,
-        force_playbook: None,
+        ..Default::default()
     });
     assert!(reply.ok, "{:?}", reply.refuse_code);
     assert_eq!(reply.playbook_id, Some("non_ast_adapt"));

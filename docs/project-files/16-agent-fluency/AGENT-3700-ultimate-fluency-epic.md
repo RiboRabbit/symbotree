@@ -115,6 +115,7 @@ Fleet fluency under multi-host          ✅ AGENT-3712 (unlock granted tip-local
 Task algebra suite                      ✅ AGENT-3713
 PoA / phase 47 close                    ✅ AGENT-3714 (gate_pass=true; next_open(47)=None; F10/multi-host/MCP quarantine)
 Fluency Mut playbook Full               ✅ AGENT-3715 (`mutate_via_template`; Ĵ=270; Job A non-regress; catalog stays closed)
+Fluency continuation                    ✅ AGENT-3716 (`--last-reply` unique next call; refuse-as-playbook; Phase 50; `next_open(47)` stays None)
 ```
 
 ---
@@ -299,6 +300,20 @@ Follow-on after Phase-47 close. Does **not** reopen `next_open(47)`. Product nam
 | **Gate** | Job A Γ non-regress; `parameterize SQL helper` stays locate_edit; `heal_off_by_one` does not steal heal_queue_drain |
 | **QA** | exact kind tokens only (`parameterized_query`, not substring `parameterize`) |
 | **Status** | **implemented** (catalog closed; no public edge widen; no L5 flip) |
+
+### AGENT-3716 — Fluency continuation (refuse-as-playbook)
+
+Follow-on after AGENT-3715. Does **not** reopen `next_open(47)`. Phase 50.
+
+| | |
+|--|--|
+| **Builds** | `compile --last-reply`: bind query→edit, narrow clamp, lower threshold on `context_loss`, emit `recovery_hint.next_call`; refuse `same_payload_retry` |
+| **Deps** | AGENT-3702/3703 compiler; AGENT-3715 Mut rail |
+| **Claim** | After turn 1, \(H(a\mid g,R)\) collapses to one unique call; \(E=0\) vs same-payload retry; Job A without `last_reply` non-regress; `mcp_tools_new=0` |
+| **Metric** | bind_edit Ĵ=20; clamp drops to 1 path; context_loss 80→60; known-symbol land refuse; improve-fluency does not land |
+| **Gate** | Job A Γ non-regress; `|P|≤32`; maturity pin unchanged |
+| **QA** | never retry same fingerprint; never land on known `path::name` |
+| **Status** | **implemented** |
 
 ---
 

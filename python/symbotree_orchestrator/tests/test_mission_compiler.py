@@ -220,3 +220,137 @@ def test_catalog_bound_and_mcp_refuse(tmp_path, monkeypatch):
     assert report["maturity_sha256_pin"] == MATURITY_SHA256_PIN
     assert report["mcp_tools_new"] == 0
     assert report["harness_optimal_beats_naive"]["ok"] is True
+
+
+def test_fluency_3716_bind_edit_from_query_reply():
+    r = compile_mission(
+        "edit allowlist.rs::from_names",
+        last_reply={
+            "ok": True,
+            "hash": "a" * 64,
+            "node_id": 42,
+            "matches": [{"hash": "a" * 64, "node_id": 42, "name": "from_names"}],
+        },
+    )
+    assert r["ok"] is True
+    assert r["continued"] is True
+    assert r["continuation_kind"] == "bind_edit"
+    assert len(r["next_calls"]) == 1
+    assert r["next_calls"][0]["tool"] == "pack_context"
+    assert r["next_calls"][0]["arguments"]["mode"] == "edit"
+    assert r["next_calls"][0]["arguments"]["hash"] == "a" * 64
+    assert r["next_calls"][0]["arguments"]["node_id"] == 42
+    assert r["land_emitted"] is False
+    assert r["j_estimate"] == 20.0
+    assert r["mcp_tools_new"] == 0
+    assert r["playbook_id"] == "locate_edit_known_symbol"
+
+
+def test_fluency_3716_narrow_clamp_and_same_payload():
+    r = compile_mission(
+        "explore unknown crate atlas",
+        last_call={
+            "tool": "pack_context",
+            "arguments": {
+                "mode": "comprehend",
+                "paths": ["a.rs", "b.rs", "c.rs"],
+                "threshold": 80,
+            },
+        },
+        last_reply={
+            "ok": True,
+            "clamped": True,
+            "mode": "comprehend",
+            "paths": ["a.rs", "b.rs", "c.rs"],
+            "threshold": 80,
+        },
+    )
+    assert r["ok"] is True
+    assert r["continuation_kind"] == "narrow_clamp"
+    assert len(r["next_calls"][0]["arguments"]["paths"]) == 1
+    same = compile_mission(
+        "explore unknown crate atlas",
+        last_call={
+            "tool": "pack_context",
+            "arguments": {"mode": "comprehend", "path": "a.rs", "threshold": 95},
+        },
+        last_reply={
+            "ok": True,
+            "clamped": True,
+            "mode": "comprehend",
+            "path": "a.rs",
+            "threshold": 95,
+        },
+    )
+    assert same["ok"] is False
+    assert same["refuse_code"] == "same_payload_retry"
+    assert same["next_calls"] == []
+
+
+def test_fluency_3716_context_loss_and_recovery_hint():
+    loss = compile_mission(
+        "explore unknown crate atlas",
+        last_call={
+            "tool": "pack_context",
+            "arguments": {
+                "mode": "comprehend",
+                "path": "crates/symbotree-daemon/src/allowlist.rs",
+                "threshold": 80,
+            },
+        },
+        last_reply={
+            "ok": True,
+            "context_loss": True,
+            "mode": "comprehend",
+            "path": "crates/symbotree-daemon/src/allowlist.rs",
+            "threshold": 80,
+        },
+    )
+    assert loss["ok"] is True
+    assert loss["continuation_kind"] == "lower_threshold"
+    assert loss["next_calls"][0]["arguments"]["threshold"] == 60.0
+    rec = compile_mission(
+        "explore unknown crate atlas",
+        last_reply={
+            "ok": False,
+            "refuse_code": "query_name_blank",
+            "recovery_hint": {
+                "next_call": {
+                    "tool": "query_ast_node",
+                    "arguments": {
+                        "path": "crates/symbotree-daemon/src/allowlist.rs",
+                        "name": "from_names",
+                    },
+                }
+            },
+        },
+    )
+    assert rec["ok"] is True
+    assert rec["continuation_kind"] == "recovery_hint"
+    assert rec["next_calls"][0]["tool"] == "query_ast_node"
+
+
+def test_fluency_3716_job_a_unchanged_and_improve_does_not_land():
+    golden = compile_mission("edit allowlist.rs::from_names")
+    assert golden["continued"] is False
+    assert golden["j_estimate"] == 220.0
+    assert len(golden["next_calls"]) == 2
+    improve = compile_mission("improve fluency: compile recovery next_call")
+    assert improve["ok"] is False
+    assert improve["refuse_code"] == "no_matching_playbook"
+    assert improve["land_emitted"] is False
+    land = compile_mission(
+        "edit allowlist.rs::from_names",
+        last_reply={
+            "ok": False,
+            "refuse_code": "land_budget_floor",
+            "recovery_hint": {
+                "next_call": {
+                    "tool": "pack_context",
+                    "arguments": {"mode": "land", "budget_tokens": 3600, "world_id": "w"},
+                }
+            },
+        },
+    )
+    assert land["ok"] is False
+    assert land["refuse_code"] == "land_on_known_symbol"

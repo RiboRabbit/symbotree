@@ -6836,5 +6836,42 @@ phases:
           JSON unmodified. next_open(49)=None; next_open(48)=None.
           Live MCP post-redeploy (n1 32938269248) recorded in
           SYMBODOC-3904-live-mcp-evidence.json; not Dual-Baseline ρ.
-          Do not start Phase 50. Do not advertise session ρ.
+          Phase 50 is the Fluency continuation product ask (AGENT-3716), not a
+          SymboDoc reopen. Do not advertise session ρ.
         depends_on: [SYMBODOC-3902, SYMBODOC-3903]
+
+  - id: 50
+    name: Fluency continuation (refuse-as-playbook)
+    goal: >
+      After the first MCP reply, Fluency emits one unique next call from last_reply
+      honesty fields (bind hash+node_id, narrow clamp, lower threshold, recovery_hint).
+      Same-payload retry is a structured refuse. No new MCP tool. Phase 47/48/49 stay closed.
+      Private plane only; autonomy-edge byte-stable; mcp_tools_new=0.
+    tickets:
+      - id: AGENT-3716
+        title: Fluency continuation from last MCP refuse or clamp
+        epic: AGENT-3700
+        priority: 217
+        status: implemented
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3716-fluency-continue-notes.md,
+            docs/project-files/16-agent-fluency/AGENT-3716-fluency-continue-evidence.json,
+            docs/project-files/16-agent-fluency/FLUENCY.md,
+            .cursor/rules/fluency.mdc,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+            crates/symbotree-daemon/src/bin/mission_compiler.rs,
+            crates/symbotree-daemon/tests/agent_3716_fluency_continue.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py,
+            python/symbotree_orchestrator/tests/test_mission_compiler.py,
+          ]
+        notes: >
+          IMPLEMENTED 2026-08-26. Refuse-as-playbook continuation. compile --last-reply
+          binds query hash+node_id into pack_context edit (Ĵ=20 remaining); narrows
+          clamped multi-path; lowers threshold on context_loss; emits recovery_hint.next_call;
+          same_payload_retry refuse; known path::name never lands. Job A without last_reply
+          stays locate_edit Ĵ=220. Vague "improve fluency" stays no_matching_playbook (does
+          not land). mcp_tools_new=0; |P|<=32; maturity pin 5e29a6ec… untouched.
+          next_open(47)=None; next_open(48)=None; next_open(49)=None; next_open(50)=None.
+        depends_on: [AGENT-3702, AGENT-3703, AGENT-3715]
+

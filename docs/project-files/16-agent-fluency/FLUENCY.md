@@ -12,6 +12,12 @@
 cargo run -p symbotree-daemon --bin symbotree-mission-compiler -- compile --goal "…"
 ```
 
+After an MCP reply, recompile so Fluency binds the unique next call (AGENT-3716):
+
+```text
+cargo run -p symbotree-daemon --bin symbotree-mission-compiler -- compile --goal "…" --last-reply '<json>'
+```
+
 Cursor agents: follow `.cursor/rules/fluency.mdc`.
 
 ## Mut rail (AGENT-3715)
@@ -19,3 +25,7 @@ Cursor agents: follow `.cursor/rules/fluency.mdc`.
 `mutate_via_template` is **Full**. Ĵ=270. `next_calls`: `query_ast_node` → `pack_context` edit → `execute_ast_surgery` (K_core `replacement_kind`, `dry_run=true`).
 
 Job A (`edit path::name`, Ĵ=220) is unchanged. Kind tokens must be exact (`parameterized_query`, not the word “parameterize”).
+
+## Continuation rail (AGENT-3716)
+
+Refuse / clamp / context_loss are the next playbook. `--last-reply` emits **one** unique call: bind `hash`+`node_id` into edit, lower threshold on `context_loss`, drop extra paths on `clamped`, or take `recovery_hint.next_call`. Same-payload retry is a structured refuse (`same_payload_retry`). Remaining Ĵ=20. Known `path::name` still never lands. `mcp_tools_new=0`.

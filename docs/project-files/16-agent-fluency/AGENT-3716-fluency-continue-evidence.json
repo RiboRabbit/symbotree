@@ -1,0 +1,104 @@
+{
+  "ticket": "AGENT-3716",
+  "epic": "AGENT-3700",
+  "product": "Fluency",
+  "phase": 50,
+  "status": "suite_proven",
+  "live_proven_post_redeploy": false,
+  "measured_at": "2026-08-26T21:30:00Z",
+  "branch": "cursor/fluency-continue-from-reply-252a",
+  "claim": "Fluency continuation: compile --last-reply emits one unique next call from MCP honesty fields (bind_edit, narrow_clamp, lower_threshold, recovery_hint). same_payload_retry refuse. Known path::name never lands. Job A without last_reply stays locate_edit Ĵ=220. Vague improve-fluency stays no_matching_playbook (does not land). mcp_tools_new=0; |P|<=32; no autonomy-edge widen; no L5 flip; maturity pin unchanged. next_open(47/48/49/50)=None.",
+  "assumptions": {
+    "j_model": "J=1*T+50*S+200*E",
+    "continuation_j_hat": 20.0,
+    "j_hat_job_a": 220.0,
+    "LOAD": 0,
+    "mcp_tools_new": 0,
+    "maturity_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+  },
+  "kpis": {
+    "bind_edit": {
+      "goal": "edit allowlist.rs::from_names",
+      "continuation_kind": "bind_edit",
+      "next_calls_len": 1,
+      "tool": "pack_context",
+      "mode": "edit",
+      "node_id_bound": 42,
+      "j_estimate": 20.0,
+      "land_emitted": false
+    },
+    "narrow_clamp": {
+      "paths_in": 3,
+      "paths_out": 1,
+      "continuation_kind": "narrow_clamp"
+    },
+    "same_payload_retry": {
+      "ok": false,
+      "refuse_code": "same_payload_retry",
+      "next_calls": []
+    },
+    "context_loss": {
+      "threshold_in": 80.0,
+      "threshold_out": 60.0,
+      "continuation_kind": "lower_threshold"
+    },
+    "recovery_hint": {
+      "continuation_kind": "recovery_hint",
+      "tool": "query_ast_node"
+    },
+    "known_symbol_land_refuse": {
+      "refuse_code": "land_on_known_symbol",
+      "land_emitted": true,
+      "next_calls": []
+    },
+    "job_a_non_regress": {
+      "playbook_id": "locate_edit_known_symbol",
+      "j_estimate": 220.0,
+      "continued": false,
+      "next_calls_len": 2,
+      "land_emitted": false
+    },
+    "improve_fluency_does_not_land": {
+      "refuse_code": "no_matching_playbook",
+      "land_emitted": false
+    },
+    "mcp_tools_new": 0,
+    "autonomy_edge_widen": false,
+    "l5_unlock_flipped": false,
+    "maturity_pin_unchanged": true
+  },
+  "tests": {
+    "rust_mission_compiler": "25 passed (9 AGENT-3716 continuation + Job A / Mut / scripted_eval non-regress)",
+    "rust_agent_3716": "ok",
+    "rust_agent_3702": "ok",
+    "rust_agent_3703": "ok",
+    "python_mission_compiler_and_catalog": "20 passed",
+    "clippy_all_targets_D_warnings": "ok",
+    "ruff": "ok"
+  },
+  "cli_demo": {
+    "job_a_j": 220.0,
+    "bind_edit_j": 20.0,
+    "same_payload_retry": "same_payload_retry",
+    "improve_refuse": "no_matching_playbook"
+  },
+  "surfaces": {
+    "mcp_tools_new": 0,
+    "new_mcp_tool": false,
+    "mission_mcp": "unregistered",
+    "cursor_rule": ".cursor/rules/fluency.mdc",
+    "product_doc": "docs/project-files/16-agent-fluency/FLUENCY.md",
+    "cli_flags": ["--last-reply", "--last-call"]
+  },
+  "out_of_scope": [
+    "Lovable/Bolt preview iframe",
+    "WebContainers",
+    "public pack_context",
+    "daemon merge of main",
+    "MCP tool mission",
+    "SYMBOTREE_ALLOW_TOOLS=all on public",
+    "autonomy-edge widen",
+    "mapping vague 'improve' to land/explore"
+  ]
+}

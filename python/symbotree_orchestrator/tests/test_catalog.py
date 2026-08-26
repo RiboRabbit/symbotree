@@ -274,6 +274,11 @@ def test_catalog_loads_phases():
     assert catalog.get("SYMBODOC-3903").status == "implemented"
     assert catalog.get("SYMBODOC-3904").status == "implemented"
     assert catalog.next_open(49) is None
+    assert catalog.get("AGENT-3716") is not None
+    assert catalog.get("AGENT-3716").epic == "AGENT-3700"
+    assert catalog.get("AGENT-3716").status == "implemented"
+    assert catalog.get("AGENT-3716").is_done is True
+    assert catalog.next_open(50) is None
     nxt49 = catalog.next_open()
     assert is_allowed_successor_next_open(None if nxt49 is None else nxt49.id)
     assert is_allowed_successor_next_open(None)

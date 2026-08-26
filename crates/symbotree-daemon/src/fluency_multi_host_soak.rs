@@ -90,6 +90,7 @@ impl FluencyPeerSnapshot {
             name: name.map(str::to_string),
             force_playbook: None,
             world_id: Some(world.world_id.clone()),
+            ..Default::default()
         });
         Self {
             world,
