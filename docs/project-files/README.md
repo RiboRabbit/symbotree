@@ -256,7 +256,8 @@ artifacts; they are grouped here by role and epic ID.
 | `PLATOPT-3205-blast-radius-policy.md` | `PLATOPT-3205` | Blast-radius / heal policy governor |
 | `PLATOPT-3205-agent-prompt-pack.md` | `PLATOPT-3205` | Agent prompt pack for policy governor |
 | `PLATOPT-3206-cadence-catalog-gate.md` | `PLATOPT-3206` | Continuous cadence + catalog / LangGraph gate |
-| `OPT-council-architecture-20260826.md` | OPT-evict-b-exact / warm-skip / \(k\)-search / nxdomain / pagerank-order / ident | Council analysis + Phase 0–3 OPT ships; P7 locked |
+| `OPT-council-architecture-20260826.md` | OPT-evict-b-exact / warm-skip / \(k\)-search / nxdomain / pagerank-order / ident | Council analysis + Phase 0–3 OPT ships; `live_proven_post_redeploy` on `7128193`; P7 locked |
+| `OPT-live-mcp-post-redeploy-evidence.json` | OPT-council | Live private-plane MCP matrix after tinf n1 redeploy of PR #306 |
 
 ## 14 — Living World Field (WORLD) — Phase 27
 

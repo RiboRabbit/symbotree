@@ -1,9 +1,9 @@
 # OPT-council-architecture-20260826
 
 **Type:** Architecture analysis + surgical OPT ship (not a catalog epic)  
-**Status:** Phase 0–3 shipped on this branch (`OPT-evict-b-exact`, `OPT-query-warm-skip`, `OPT-evict-until-fits-k`, `OPT-query-warm-parse-skip`, `OPT-query-nxdomain`, `OPT-pagerank-order`, `OPT-query-ident`). P7 unlocks remain locked.  
+**Status:** `live_proven_post_redeploy` on plane tip `7128193` (PR #306). Phase 0–3 shipped (`OPT-evict-b-exact`, `OPT-query-warm-skip`, `OPT-evict-until-fits-k`, `OPT-query-warm-parse-skip`, `OPT-query-nxdomain`, `OPT-pagerank-order`, `OPT-query-ident`). P7 unlocks remain locked.  
 **Plane:** private MCP only. `mcp_tools_new=0`. No `autonomy-edge` widen.  
-**Evidence surface:** live `pack_context` land/roam/travel/edit + `query_ast_node` + `list_*` this session (`world_id=arch-opt-council-2bd9`).  
+**Evidence surface:** live `pack_context` land/edit + `query_ast_node` + `list_*` post-redeploy (`world_id=opt-post-redeploy-2bd9`). Matrix: [`OPT-live-mcp-post-redeploy-evidence.json`](OPT-live-mcp-post-redeploy-evidence.json).  
 **Catalog:** do **not** invent Phase 50. OPT notes follow LIVE-AUDIT / OPT-platform-pack-clamp discipline.
 
 ---
@@ -16,6 +16,19 @@
 4. TTFT/thermal numbers from `simulate_ttft_us` remain **simulated**, not GPU traces.
 5. Horizon size in production is \(n\lesssim 250\) loci and \(B\le 8000\) tokens unless a caller passes a larger budget.
 6. `nodes.ident` is a **masked** NAME index (v7). `#CRED_*` / secret-shaped names are stored NULL. `nodes.named` remains the tree-sitter boolean.
+
+## Live post-redeploy (2026-08-26T12:27Z)
+
+PR #306 merged to `main` (`7128193`). User redeployed latest MCP via tinf `n1` [run 32967534136](https://github.com/RiboRabbit/tinf/actions/runs/32967534136) (step 18 hold after health/tools assert). Live `pack_context` land reports `plane_tip_git_sha=7128193`, `lag_kind=none` vs `origin/main`. Public `autonomy-edge` allowlist diff vs pre-306 is empty.
+
+| Case | Observed |
+|------|----------|
+| Warm named `pagerank` | `ident_hit=true`, `parse_skipped=true`, `cache_warm=true`, `node_id=3019` |
+| Second named miss | `nxdomain_hit=true`, `not_found=true`, `match_count=0` |
+| STREAM order oracle | `stream_threshold` + `pagerank_options_for_keep_set` + keep-set Jaccard test present in `rank.rs` stream |
+| L5 / plasticity / P7 | `promote_ready=false`, `l5_unlock_present=false`, `plasticity_enabled=false` |
+| Heal queue | `item_count=0` |
+| Tools | 17, `mcp_tools_new=0` |
 
 ---
 
@@ -253,6 +266,6 @@ Non-goals held: no new MCP tool/mode; no STREAM-302 CSR/damping change; no edge 
 - **[QA Architect]:** unit gap instance + MUST pin + warm/cold locate; soak stays 3501.  
 - **[QA Engineer]:** `greet` on `samples/hello/hello.py`; blank-name LIVE-0005 non-regress.  
 - **[QA Specialist]:** acceptance = those tests green; defect escape = warm `node_id` drift.  
-- **[Master Roadmapper]:** Phase 0–3 shipped; P7 unlocks stay locked.  
+- **[Master Roadmapper]:** Phase 0–3 `live_proven_post_redeploy` on `7128193`; P7 unlocks stay locked.  
 - **[Ultra-Realistic]:** an agent that `query_ast_node`s `knapsack_evict_b` twice in one turn used to wipe/rewrite every node row **and** re-parse; now the second call is a cache read (`parse_skipped=true`).  
 - **[Out-of-the-Box]:** the constraint (integer token costs, tiny \(nB\)) **is** why exact DP is free — the "unnecessary" remark in COGARCH-3501 was the leftover. World \(k\)-search is the same idea for non-additive JSON cost.
