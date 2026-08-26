@@ -7,7 +7,7 @@
   "live_proven_post_redeploy": false,
   "measured_at": "2026-08-26T21:30:00Z",
   "branch": "cursor/fluency-continue-from-reply-252a",
-  "tip_sha": "dd34dbd",
+  "tip_sha": "82c3f08",
   "claim": "Fluency continuation: compile --last-reply emits one unique next call from MCP honesty fields (bind_edit, narrow_clamp, lower_threshold, recovery_hint). same_payload_retry refuse. Known path::name never lands. Job A without last_reply stays locate_edit Ĵ=220. AGENT-3716 product-ask explore is unchanged (improve-fluency compiles). mcp_tools_new=0; |P|<=32; no autonomy-edge widen; no L5 flip; maturity pin unchanged. next_open(47/48/49/50)=None.",
   "assumptions": {
     "j_model": "J=1*T+50*S+200*E",
@@ -75,7 +75,7 @@
     "rust_agent_3717": "ok",
     "rust_agent_3702": "ok",
     "rust_agent_3703": "ok",
-    "python_mission_compiler_and_catalog": "20 passed",
+    "python_mission_compiler_and_catalog": "21 passed",
     "clippy_all_targets_D_warnings": "ok",
     "ruff": "ok"
   },
