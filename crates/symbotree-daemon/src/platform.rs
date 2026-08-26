@@ -39,9 +39,9 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 use symbotree_bootstrap::{
     default_queue_path, load_heal_queue, load_promote_status, run_closed_loop,
@@ -49,7 +49,9 @@ use symbotree_bootstrap::{
     CLOSED_LOOP_TICKET,
 };
 use symbotree_cache::{AstCache, CachedNode, HashMode};
-use symbotree_core::{mask_source, Language, NodeHash, SurgeryIntent, SurgeryOp, AST_SPLICE_KIND};
+use symbotree_core::{
+    mask_source, AstNode, Language, NodeHash, SurgeryIntent, SurgeryOp, AST_SPLICE_KIND,
+};
 use symbotree_decoder::{
     apply_media_adapter_source, attach_verify_honesty, decode_with_rollback, find_named_subtree,
     greenfield_inject_intent, inject_usdt_nops_for_jit_source, is_greenfield_request,
@@ -1553,6 +1555,133 @@ pub const QUERY_SELECTOR_CLAIM_BOUND: &str =
 pub const QUERY_WARM_SKIP_TICKET: &str = "OPT-query-warm-skip";
 pub const QUERY_WARM_SKIP_CLAIM_BOUND: &str = "query_locate_warm_skip_upsert_not_stale_ast";
 
+/// OPT-query-warm-parse-skip: skip Tree-sitter when masked `source_hash` matches
+/// and the SQLite tree can be reassembled (`subtree_as_ast` / process LRU).
+pub const QUERY_PARSE_SKIP_TICKET: &str = "OPT-query-warm-parse-skip";
+pub const QUERY_PARSE_SKIP_CLAIM_BOUND: &str = "query_locate_warm_skip_parse_not_stale_ast";
+
+/// OPT-query-nxdomain: process-local negative cache for named misses.
+/// Keyed by `(path, source_hash, name)` so a content edit invalidates (RFC 2308).
+pub const QUERY_NXDOMAIN_TICKET: &str = "OPT-query-nxdomain";
+pub const QUERY_NXDOMAIN_CLAIM_BOUND: &str =
+    "query_named_miss_negative_cache_until_source_hash_changes";
+
+const NXDOMAIN_CAP: usize = 1024;
+const WARM_TREE_LRU_CAP: usize = 8;
+
+type NxdomainKey = (String, String, String);
+type WarmTreeKey = (String, String);
+
+fn nxdomain_map() -> &'static Mutex<HashMap<NxdomainKey, ()>> {
+    static CACHE: OnceLock<Mutex<HashMap<NxdomainKey, ()>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn warm_tree_lru() -> &'static Mutex<HashMap<WarmTreeKey, Arc<AstNode>>> {
+    static CACHE: OnceLock<Mutex<HashMap<WarmTreeKey, Arc<AstNode>>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn nxdomain_contains(path: &str, source_hash: &NodeHash, name: &str) -> bool {
+    let key = (path.to_string(), source_hash.0.clone(), name.to_string());
+    nxdomain_map()
+        .lock()
+        .map(|g| g.contains_key(&key))
+        .unwrap_or(false)
+}
+
+fn nxdomain_insert(path: &str, source_hash: &NodeHash, name: &str) {
+    let Ok(mut g) = nxdomain_map().lock() else {
+        return;
+    };
+    if g.len() >= NXDOMAIN_CAP {
+        g.clear();
+    }
+    g.insert(
+        (path.to_string(), source_hash.0.clone(), name.to_string()),
+        (),
+    );
+}
+
+fn warm_tree_lru_get(path: &str, source_hash: &NodeHash) -> Option<Arc<AstNode>> {
+    let key = (path.to_string(), source_hash.0.clone());
+    warm_tree_lru()
+        .lock()
+        .ok()
+        .and_then(|g| g.get(&key).cloned())
+}
+
+fn warm_tree_lru_put(path: &str, source_hash: &NodeHash, tree: Arc<AstNode>) {
+    let Ok(mut g) = warm_tree_lru().lock() else {
+        return;
+    };
+    if g.len() >= WARM_TREE_LRU_CAP {
+        g.clear();
+    }
+    g.insert((path.to_string(), source_hash.0.clone()), tree);
+}
+
+fn warm_tree_lru_invalidate_path(path: &str) {
+    if let Ok(mut g) = warm_tree_lru().lock() {
+        g.retain(|(p, _), _| p != path);
+    }
+}
+
+fn load_warm_ast(
+    cache: &AstCache,
+    path: &str,
+    source_hash: &NodeHash,
+) -> Result<Option<Arc<AstNode>>, PlatformError> {
+    if let Some(hit) = warm_tree_lru_get(path, source_hash) {
+        return Ok(Some(hit));
+    }
+    let Some(root_id) = cache
+        .root_node_id(path)
+        .map_err(|err| PlatformError::msg(err.to_string()))?
+    else {
+        return Ok(None);
+    };
+    let Some(tree) = cache
+        .subtree_as_ast(path, root_id)
+        .map_err(|err| PlatformError::msg(err.to_string()))?
+    else {
+        return Ok(None);
+    };
+    let arc = Arc::new(tree);
+    warm_tree_lru_put(path, source_hash, arc.clone());
+    Ok(Some(arc))
+}
+
+fn stamp_locate_cache_honesty(
+    payload: &mut Value,
+    cache_warm: bool,
+    parse_skipped: bool,
+    nxdomain_hit: bool,
+) {
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("cache_warm".into(), json!(cache_warm));
+        obj.insert("warm_skip_ticket".into(), json!(QUERY_WARM_SKIP_TICKET));
+        obj.insert(
+            "warm_skip_claim_bound".into(),
+            json!(QUERY_WARM_SKIP_CLAIM_BOUND),
+        );
+        obj.insert("parse_skipped".into(), json!(parse_skipped));
+        obj.insert("parse_skip_ticket".into(), json!(QUERY_PARSE_SKIP_TICKET));
+        obj.insert(
+            "parse_skip_claim_bound".into(),
+            json!(QUERY_PARSE_SKIP_CLAIM_BOUND),
+        );
+        if nxdomain_hit {
+            obj.insert("nxdomain_hit".into(), json!(true));
+            obj.insert("nxdomain_ticket".into(), json!(QUERY_NXDOMAIN_TICKET));
+            obj.insert(
+                "nxdomain_claim_bound".into(),
+                json!(QUERY_NXDOMAIN_CLAIM_BOUND),
+            );
+        }
+    }
+}
+
 /// LIVE-0005: empty / whitespace `name` with no hash/node_id → structured refuse.
 ///
 /// Complexity: \(O(1)\) fixed-key JSON (no parse / index dump). Opaque `-32000`
@@ -2752,27 +2881,127 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
         }
     }
 
-    let (_language, source, parsed) = parse_source_file(&path)?;
+    let language = Language::from_path(&path);
+    if matches!(language, Language::Unknown) {
+        return Err(PlatformError::msg(format!(
+            "unsupported language for path: {path}"
+        )));
+    }
+    let source = read_source_text(&path)?;
     // CLOUD-1611 R9: AST spans are masked-coordinate; name lookup must use
-    // the same text the tree was parsed from.
-    let masked_text = mask_source(&source).text;
+    // the same text the tree was parsed from. Masked digest is the SOA serial
+    // (CTXPACK-2102): never compare raw hashes on `#CRED_*` files.
+    let masked = mask_source(&source);
+    let masked_digest = NodeHash::from_bytes(masked.text.as_bytes());
+    let masked_text = masked.text.clone();
     let mut cache = open_cache(req.cache.as_deref())?;
-    // OPT-query-warm-skip: CTXPACK-2102 for locate. Compare masked
-    // `files.source_hash` (not raw) so secret-bearing files warm-hit.
     let cached_hash = cache
         .source_hash(&path)
         .map_err(|err| PlatformError::msg(err.to_string()))?;
-    let cache_warm = cached_hash.as_ref() == Some(&parsed.source_hash);
-    if !cache_warm {
-        cache
-            .upsert_parse(&parsed)
+    let cache_warm = cached_hash.as_ref() == Some(&masked_digest);
+
+    let named_sel = req
+        .name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let need_named_tree = named_sel.is_some() && !has_hash && !has_node_id;
+    let nxdomain_hit = cache_warm
+        && need_named_tree
+        && named_sel
+            .as_deref()
+            .is_some_and(|n| nxdomain_contains(&path, &masked_digest, n));
+
+    if nxdomain_hit {
+        let name = named_sel.expect("nxdomain_hit implies named selector");
+        let lang_s = cache
+            .file_language(&path)
+            .ok()
+            .flatten()
+            .unwrap_or(language);
+        let root_hash = cache
+            .root_hash(&path)
             .map_err(|err| PlatformError::msg(err.to_string()))?;
+        let content_root = cache
+            .content_root_hash(&path)
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+        let mut payload = json!({
+            "ok": true,
+            "tool": "query_ast_node",
+            "path": path,
+            "language": format!("{lang_s:?}").to_ascii_lowercase(),
+            "root_hash": root_hash.map(|h| h.0),
+            "content_root_hash": content_root.map(|h| h.0),
+            "match_count": 0,
+            "returned_match_count": 0,
+            "matches_truncated": false,
+            "matches": [],
+        });
+        stamp_locate_cache_honesty(&mut payload, true, true, true);
+        if let Some(obj) = payload.as_object_mut() {
+            if let Some(miss) = name_lookup_miss_fields(&path, &name).as_object() {
+                for (k, v) in miss {
+                    obj.insert(k.clone(), v.clone());
+                }
+            }
+        }
+        return Ok(payload);
+    }
+
+    // Warm hash/node_id/index: skip Tree-sitter. Warm named: reassemble from
+    // SQLite / process LRU. Cold or incomplete cache: parse + upsert.
+    let mut parse_skipped = false;
+    let mut parsed: Option<symbotree_core::ParseResult> = None;
+    let mut cached_root: Option<Arc<AstNode>> = None;
+    if cache_warm && need_named_tree {
+        if let Some(tree) = load_warm_ast(&cache, &path, &masked_digest)? {
+            cached_root = Some(tree);
+            parse_skipped = true;
+        }
+    } else if cache_warm {
+        parse_skipped = true;
+    }
+    if cached_root.is_none() && (!cache_warm || need_named_tree) {
+        // Cold, or warm named with a missing/corrupt tree: parse.
+        // Repair upserts even when source_hash matched (incomplete zone).
+        let p = parse_masked_source(&path, masked, language)
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+        cache
+            .upsert_parse(&p)
+            .map_err(|err| PlatformError::msg(err.to_string()))?;
+        warm_tree_lru_invalidate_path(&path);
+        warm_tree_lru_put(&path, &masked_digest, Arc::new(p.root.clone()));
+        parsed = Some(p);
+        parse_skipped = false;
     }
 
     let root_hash = cache
         .root_hash(&path)
         .map_err(|err| PlatformError::msg(err.to_string()))?;
-    let content_root = parsed.root.content_hash.clone();
+    let content_root = if let Some(ref p) = parsed {
+        p.root.content_hash.clone()
+    } else {
+        cache
+            .content_root_hash(&path)
+            .map_err(|err| PlatformError::msg(err.to_string()))?
+            .unwrap_or_default()
+    };
+    let language_s = if let Some(ref p) = parsed {
+        format!("{:?}", p.language).to_ascii_lowercase()
+    } else {
+        let lang = cache
+            .file_language(&path)
+            .ok()
+            .flatten()
+            .unwrap_or(language);
+        format!("{lang:?}").to_ascii_lowercase()
+    };
+    let source_hash_out = if let Some(ref p) = parsed {
+        p.source_hash.clone()
+    } else {
+        masked_digest.clone()
+    };
 
     let mut matches = Vec::new();
     // CTXPACK-1903: the true total, which stays reported even when the rows are
@@ -2821,7 +3050,16 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             return Ok(query_name_blank_refuse(&path, name));
         }
         named_lookup = Some(trimmed.to_string());
-        if let Some(target) = find_named_subtree(&parsed.root, &masked_text, trimmed) {
+        let tree: &AstNode = if let Some(ref p) = parsed {
+            &p.root
+        } else if let Some(ref arc) = cached_root {
+            arc.as_ref()
+        } else {
+            return Err(PlatformError::msg(
+                "query_ast_node named locate: no AST tree after parse/cache load",
+            ));
+        };
+        if let Some(target) = find_named_subtree(tree, &masked_text, trimmed) {
             match_total = 1;
             matches.push(QueryHit {
                 node_id: target.id,
@@ -2836,7 +3074,8 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             // Honesty: identifier exists in raw text but masked parse missed it.
             // Guard: trimmed is non-empty so `contains` is not the empty-string
             // always-true trap that previously mislabeled blank names.
-            return Ok(json!({
+            // Do NOT NXDOMAIN-cache: the name is in the zone file, masking hid it.
+            let mut payload = json!({
                 "ok": false,
                 "tool": "query_ast_node",
                 "path": path,
@@ -2858,7 +3097,11 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
                         "note": "use hash or node_id after staging/re-parse; do not treat as locate success"
                     }
                 },
-            }));
+            });
+            stamp_locate_cache_honesty(&mut payload, cache_warm, parse_skipped, false);
+            return Ok(payload);
+        } else {
+            nxdomain_insert(&path, &masked_digest, trimmed);
         }
     } else {
         // Default: root identity + a *bounded* node hash index (CTXPACK-1903).
@@ -2877,11 +3120,11 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             "ok": true,
             "tool": "query_ast_node",
             "path": path,
-            "language": format!("{:?}", parsed.language).to_ascii_lowercase(),
+            "language": language_s,
             "root_hash": root_hash.map(|h| h.0),
             "content_root_hash": content_root.0,
-            "source_hash": parsed.source_hash,
-            "node_count": parsed.node_count,
+            "source_hash": source_hash_out,
+            "node_count": parsed.as_ref().map(|p| p.node_count).unwrap_or(total),
             "indexed_node_count": total,
             "returned_node_count": nodes.len(),
             "index_truncated": index_truncated,
@@ -2891,10 +3134,8 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
             "toolstd_ticket": honesty["ticket"],
             "narrow_with": honesty["narrow_with"],
             "nodes": nodes,
-            "cache_warm": cache_warm,
-            "warm_skip_ticket": QUERY_WARM_SKIP_TICKET,
-            "warm_skip_claim_bound": QUERY_WARM_SKIP_CLAIM_BOUND,
         });
+        stamp_locate_cache_honesty(&mut payload, cache_warm, parse_skipped, false);
         if index_truncated {
             payload["index_limit"] = json!(MAX_INDEXED_NODES_REPORTED);
         }
@@ -2915,7 +3156,7 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
         "ok": true,
         "tool": "query_ast_node",
         "path": path,
-        "language": format!("{:?}", parsed.language).to_ascii_lowercase(),
+        "language": language_s,
         "root_hash": root_hash.map(|h| h.0),
         "content_root_hash": content_root.0,
         // `match_count` stays the number of sites that matched, so it never
@@ -2924,10 +3165,8 @@ pub fn query_ast_node(req: QueryAstNodeRequest) -> Result<Value, PlatformError> 
         "returned_match_count": matches.len(),
         "matches_truncated": matches_truncated,
         "matches": matches,
-        "cache_warm": cache_warm,
-        "warm_skip_ticket": QUERY_WARM_SKIP_TICKET,
-        "warm_skip_claim_bound": QUERY_WARM_SKIP_CLAIM_BOUND,
     });
+    stamp_locate_cache_honesty(&mut payload, cache_warm, parse_skipped, false);
     if matches_truncated {
         payload["match_limit"] = json!(MAX_HASH_MATCHES_REPORTED);
         payload["narrow_with"] = query_narrowing_hints();
@@ -6525,6 +6764,128 @@ mod pack_context_tests {
         assert_eq!(warm["matches"][0]["hash"], hash);
         assert_eq!(warm["matches"][0]["node_id"], node_id);
         assert_eq!(warm["warm_skip_claim_bound"], QUERY_WARM_SKIP_CLAIM_BOUND);
+        assert_eq!(
+            warm["parse_skipped"], true,
+            "warm named must skip Tree-sitter: {warm}"
+        );
+        assert_eq!(warm["parse_skip_ticket"], QUERY_PARSE_SKIP_TICKET);
+    }
+
+    /// OPT-query-warm-parse-skip: hash / node_id / path-only locate on a warm
+    /// cache must not parse and must not rewrite SQLite.
+    #[test]
+    fn query_ast_node_warm_skips_parse_on_hash_node_id_and_index() {
+        let root = workspace_root();
+        let fixture = root.join("samples/hello/hello.py");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("warm-parse-skip.db");
+        let cache_arg = Some(cache.to_string_lossy().into_owned());
+
+        let cold = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some("greet".into()),
+            cache: cache_arg.clone(),
+        })
+        .expect("cold");
+        assert_eq!(cold["parse_skipped"], false, "cold pays parse: {cold}");
+        let hash = cold["matches"][0]["hash"].as_str().unwrap().to_string();
+        let node_id = cold["matches"][0]["node_id"].as_u64().unwrap();
+
+        let _ = symbotree_cache::take_last_cache_write_churn();
+        let by_hash = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: Some(hash.clone()),
+            node_id: None,
+            name: None,
+            cache: cache_arg.clone(),
+        })
+        .expect("warm hash");
+        assert_eq!(by_hash["cache_warm"], true);
+        assert_eq!(by_hash["parse_skipped"], true, "{by_hash}");
+        assert_eq!(by_hash["matches"][0]["node_id"], node_id);
+        assert_eq!(
+            symbotree_cache::take_last_cache_write_churn().full_upsert_count,
+            0,
+            "warm hash must not upsert"
+        );
+
+        let by_id = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: Some(node_id),
+            name: None,
+            cache: cache_arg.clone(),
+        })
+        .expect("warm node_id");
+        assert_eq!(by_id["parse_skipped"], true, "{by_id}");
+        assert_eq!(by_id["matches"][0]["hash"], hash);
+
+        let index = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: None,
+            cache: cache_arg,
+        })
+        .expect("warm index");
+        assert_eq!(index["parse_skipped"], true, "{index}");
+        assert_eq!(index["selector_absent"], true);
+    }
+
+    /// OPT-query-nxdomain: second named miss of a typo is O(1) (no parse, no
+    /// tree walk). Masked-parse misses must not be negatively cached.
+    #[test]
+    fn query_ast_node_nxdomain_hits_on_second_named_miss() {
+        let root = workspace_root();
+        let fixture = root.join("samples/hello/hello.py");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("nxdomain.db");
+        let cache_arg = Some(cache.to_string_lossy().into_owned());
+        let typo = "opt_nxdomain_typo_zz9";
+
+        let first = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some(typo.into()),
+            cache: cache_arg.clone(),
+        })
+        .expect("first miss");
+        assert_eq!(first["ok"], true);
+        assert_eq!(first["not_found"], true);
+        assert_eq!(first["match_count"], 0);
+        assert_ne!(first.get("nxdomain_hit"), Some(&json!(true)));
+
+        let second = query_ast_node(QueryAstNodeRequest {
+            path: path.clone(),
+            hash: None,
+            node_id: None,
+            name: Some(typo.into()),
+            cache: cache_arg.clone(),
+        })
+        .expect("second miss");
+        assert_eq!(second["not_found"], true);
+        assert_eq!(second["nxdomain_hit"], true, "{second}");
+        assert_eq!(second["parse_skipped"], true);
+        assert_eq!(second["nxdomain_ticket"], QUERY_NXDOMAIN_TICKET);
+        assert_eq!(second["match_count"], 0);
+
+        // A real name after the miss still locates (negative cache is per-name).
+        let hit = query_ast_node(QueryAstNodeRequest {
+            path,
+            hash: None,
+            node_id: None,
+            name: Some("greet".into()),
+            cache: cache_arg,
+        })
+        .expect("greet after miss");
+        assert_eq!(hit["match_count"], 1);
+        assert_eq!(hit["matches"][0]["name"], "greet");
+        assert_ne!(hit.get("nxdomain_hit"), Some(&json!(true)));
     }
 
     /// LIVE-0005 A1: empty / whitespace name → ok=false refuse_code=query_name_blank
