@@ -300,6 +300,19 @@ Follow-on after Phase-47 close. Does **not** reopen `next_open(47)`. Product nam
 | **QA** | exact kind tokens only (`parameterized_query`, not substring `parameterize`) |
 | **Status** | **implemented** (catalog closed; no public edge widen; no L5 flip) |
 
+### AGENT-3716 — Fluency comprehend known file + product-ask initiation
+
+Follow-on after AGENT-3715 / comprehend-intent. Does **not** reopen `next_open(47)`.
+
+| | |
+|--|--|
+| **Builds** | `comprehend_known_file` Full Ĵ=80; `crates/` word-boundary; improve-without-path explores; Read verbs on `path::name` locate+comprehend |
+| **Deps** | AGENT-3715; #310/#311 comprehend-intent |
+| **Claim** | `"Can we improve the fluency feature"` compiles; FILE-without-`::name` never lands; Job A/Mut non-regress |
+| **Metric** | Ĵ=80 pack-one-file; land_emitted=false on `crates/…/*.rs` Reads; follow-rate 1.0 |
+| **Gate** | Job A Γ non-regress; Mut kind tokens; `mcp_tools_new=0` |
+| **Status** | **implemented** (catalog closed) |
+
 ---
 
 ## 5. Parallel hygiene (track explicitly; not silent)

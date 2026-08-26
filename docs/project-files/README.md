@@ -288,6 +288,8 @@ artifacts; they are grouped here by role and epic ID.
 | `AGENT-3715-fluency-mutate-template-notes.md` | `AGENT-3715` | Graduate K_core Mut playbook Full without stealing Job A |
 | `AGENT-3715-fluency-mutate-template-evidence.json` | `AGENT-3715` | Mut Ĵ=270 / Job A Ĵ=220 / `mcp_tools_new=0` |
 | `AGENT-3715-live-mcp-evidence.json` | `AGENT-3715` | Live private-plane Mut dry_run + Job A after PR #308 redeploy |
+| `AGENT-3716-comprehend-known-file-notes.md` | `AGENT-3716` | Pack known FILE without land; improve-fluency explores |
+| `AGENT-3716-comprehend-known-file-evidence.json` | `AGENT-3716` | Ĵ=80 file pack / follow-rate 1.0 / `mcp_tools_new=0` |
 
 ## 17 — SymboDoc Documentation Claim Packing — Phase 48
 

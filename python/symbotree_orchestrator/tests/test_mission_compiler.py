@@ -130,6 +130,33 @@ def test_comprehend_intent_explores_instead_of_refuse_or_mut():
     edit_docs = compile_mission("edit and understand allowlist.rs::from_names")
     assert edit_docs["playbook_id"] == "locate_edit_known_symbol"
     assert edit_docs["j_estimate"] == 220.0
+    improve = compile_mission("Can we improve the fluency feature in symbotree")
+    assert improve["ok"] is True
+    assert improve["playbook_id"] == "explore_unknown_crate"
+    assert improve["land_emitted"] is True
+    file_how = compile_mission(
+        "how does crates/symbotree-daemon/src/mission_compiler.rs work"
+    )
+    assert file_how["playbook_id"] == "comprehend_known_file"
+    assert file_how["land_emitted"] is False
+    assert file_how["j_estimate"] == 80.0
+    assert file_how["next_calls"][0]["arguments"]["mode"] == "comprehend"
+    assert (
+        file_how["next_calls"][0]["arguments"]["path"]
+        == "crates/symbotree-daemon/src/mission_compiler.rs"
+    )
+    read_known = compile_mission("read allowlist.rs::from_names")
+    assert read_known["playbook_id"] == "locate_known_symbol"
+    assert read_known["j_estimate"] == 130.0
+    assert read_known["next_calls"][1]["arguments"]["mode"] == "comprehend"
+    improve_known = compile_mission(
+        "improve crates/symbotree-daemon/src/mission_compiler.rs::initiation_matches"
+    )
+    assert improve_known["playbook_id"] == "locate_edit_known_symbol"
+    compare = compile_mission("compare locate_edit and mutate_via_template")
+    assert compare["playbook_id"] == "explore_unknown_crate"
+    mut_file = compile_mission("parameterized_query on samples/intent/raw_sql.rs")
+    assert mut_file["playbook_id"] == "mutate_via_template"
 
 
 def test_novel_splice_full():

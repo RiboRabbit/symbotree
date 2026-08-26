@@ -167,6 +167,21 @@ const PLAYBOOKS: &[Playbook] = &[
         stop_when: "named match returned; Loc only — no land; edit not yet",
         refuse_if: &["pack_context mode=land", "bare query_ast_node without name"],
     },
+    // R1 pack a known source FILE (no ::name). Cheaper than land (Ĵ=1623).
+    // Never query_ast_node without a name (LIVE-0012 path-only dump).
+    Playbook {
+        id: "comprehend_known_file",
+        job: None,
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Read],
+        stop_when: "pack_context mode=comprehend on the source FILE; never land; no nameless query",
+        refuse_if: &[
+            "pack_context mode=land",
+            "pack_context mode=roam",
+            "pack_context mode=edit without node_id",
+            "query_ast_node without name (path-only index dump)",
+        ],
+    },
     Playbook {
         id: "explore_unknown_crate",
         job: Some(Job::ExploreUnknownCrate),
@@ -350,6 +365,7 @@ fn playbook_j_hat(p: &Playbook) -> f64 {
         Some(job) => optimal_cost(job).j(),
         // AGENT-3705: Full New rail without Job table row — finite Ĵ so
         // initiation select + reply J_estimate stay numeric (not INF).
+        None if p.id == "comprehend_known_file" => 80.0, // T≈30 S=1 E=0; never land
         None if p.id == "mutate_via_template" => 270.0,
         None if p.id == "greenfield_inject" => 280.0,
         // AGENT-3706: novel splice is slower than template (SMT D) — finite Ĵ
@@ -396,7 +412,59 @@ pub fn parse_path_name_from_goal(goal: &str) -> (Option<String>, Option<String>)
             return (Some(path), Some(name_part.to_string()));
         }
     }
-    (None, None)
+    (parse_source_path_from_goal(trimmed), None)
+}
+
+/// Code file in the goal without `::name` (R1 pack that FILE; never land).
+const SOURCE_EXTS: &[&str] = &[
+    ".rs", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".py", ".js", ".ts", ".jsx", ".tsx",
+    ".java", ".go",
+];
+
+fn is_source_path_token(tok: &str) -> bool {
+    if tok.contains("::") || tok.contains("://") {
+        return false;
+    }
+    if !tok
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "/._-~".contains(c))
+    {
+        return false;
+    }
+    SOURCE_EXTS.iter().any(|ext| tok.ends_with(ext))
+}
+
+fn parse_source_path_from_goal(goal: &str) -> Option<String> {
+    for raw in goal.split_whitespace() {
+        let tok = raw.trim_matches(|c: char| ".,:;!?()[]{}'\"`".contains(c));
+        if is_source_path_token(tok) {
+            return Some(tok.to_string());
+        }
+    }
+    None
+}
+
+/// Word match that does not fire on `crates/` when looking for `crate`.
+fn contains_word(hay: &str, word: &str) -> bool {
+    let h = hay.as_bytes();
+    let w = word.as_bytes();
+    if w.is_empty() || w.len() > h.len() {
+        return false;
+    }
+    let ident = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'/' | b'-' | b'.');
+    let mut i = 0;
+    while i + w.len() <= h.len() {
+        if &h[i..i + w.len()] == w {
+            let before_ok = i == 0 || !ident(h[i - 1]);
+            let after = i + w.len();
+            let after_ok = after == h.len() || !ident(h[after]);
+            if before_ok && after_ok {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
 }
 
 /// AGENT-3704 K_core kind tokens. Do **not** match the substring `parameterize`
@@ -419,10 +487,10 @@ fn k_core_kind_from_goal(g: &str) -> Option<&'static str> {
 }
 
 fn comprehend_intent(g: &str) -> bool {
-    // Natural-language Read/Nav (this session: "understand Fluency", "how does
-    // SelectPlaybook work", "use cases"). No path::name → explore. Known
-    // path::name without edit/fix/patch → locate_known_symbol (never land,
-    // never Job A edit-pack). Must not steal a real Mut.
+    // Natural-language Read/Nav. No path::name → explore. Known path::name
+    // without edit/fix/patch → locate_known_symbol (never land, never Job A
+    // edit-pack). Source FILE without ::name → comprehend_known_file (pack
+    // that file; never land). Must not steal a real Mut.
     g.contains("understand")
         || g.contains("explain")
         || g.contains("how does")
@@ -433,6 +501,69 @@ fn comprehend_intent(g: &str) -> bool {
         || g.contains("use-case")
         || g.contains("usecase")
         || g.contains("benefits")
+        || g.contains("summarize")
+        || g.contains("describe")
+        || g.contains("overview")
+        || g.contains("walk through")
+        || g.contains("walkthrough")
+        || g.contains("tell me about")
+        || g.contains("review")
+        || g.contains("look at")
+        || g.contains("inspect")
+        || g.contains("see how")
+        || g.contains("why is")
+        || g.contains("why does")
+        || g.contains("analyze")
+        || g.contains("audit")
+        || g.contains("compare")
+        || g.contains("document ")
+        || g.contains("read ")
+        || g.starts_with("read ")
+        || g == "read"
+        || g.contains("show ")
+        || g.starts_with("show ")
+        || g == "show"
+}
+
+fn improve_intent(g: &str) -> bool {
+    g.contains("improve")
+        || g.contains("make better")
+        || g.contains("optimize")
+        || g.contains("refactor")
+}
+
+fn edit_intent(g: &str) -> bool {
+    g.contains("edit")
+        || g.contains("mutate")
+        || g.contains("change")
+        || g.contains("fix")
+        || g.contains("patch")
+        || g.contains("rewrite")
+        || improve_intent(g)
+}
+
+fn greenfield_intent(g: &str) -> bool {
+    g.contains("greenfield")
+        || g.contains("fileroot")
+        || g.contains("crate root")
+        || g.contains("crateroot")
+        || g.contains("new file")
+        || g.contains("new module")
+        || g.contains("create module")
+        || g.contains("empty module")
+        || (g.contains("create") && g.contains("file"))
+}
+
+fn non_ast_intent(g: &str) -> bool {
+    g.contains("non-ast")
+        || g.contains("non_ast")
+        || g.contains("json patch")
+        || g.contains("yaml patch")
+        || g.contains("markdown splice")
+        || g.contains("heading hub")
+        || g.contains("media adapter")
+        || g.contains("rfc6902")
+        || g.contains("lockfile refuse")
 }
 
 fn mutate_template_intent(g: &str) -> bool {
@@ -455,6 +586,7 @@ fn keep_selected_on_known(id: &str) -> bool {
     matches!(
         id,
         "locate_known_symbol"
+            | "comprehend_known_file"
             | "mutate_via_template"
             | "novel_splice"
             | "non_ast_adapt"
@@ -486,12 +618,8 @@ fn initiation_matches(
 ) -> bool {
     let g = goal.goal.to_ascii_lowercase();
     let known = path.is_some() && name.is_some();
-    let edit_intent = g.contains("edit")
-        || g.contains("mutate")
-        || g.contains("change")
-        || g.contains("fix")
-        || g.contains("patch")
-        || g.contains("rewrite");
+    let path_only = path.is_some() && name.is_none();
+    let wants_edit = edit_intent(&g);
     let loc_intent = g.contains("locate")
         || g.contains("find symbol")
         || g.contains("query_ast")
@@ -514,23 +642,34 @@ fn initiation_matches(
     match p.id {
         "locate_edit_known_symbol" => {
             known
-                && (edit_intent || !loc_intent)
+                && (wants_edit || !loc_intent)
                 && !mutate_template_intent(&g)
-                && !(comprehend_intent(&g) && !edit_intent)
+                && !(comprehend_intent(&g) && !wants_edit)
         }
         "locate_known_symbol" => {
-            known && !edit_intent && (loc_intent || comprehend_intent(&g))
+            known && !wants_edit && (loc_intent || comprehend_intent(&g))
+        }
+        "comprehend_known_file" => {
+            path_only
+                && !soak_intent
+                && !has_sast
+                && !has_heal
+                && !mutate_template_intent(&g)
+                && !greenfield_intent(&g)
+                && !non_ast_intent(&g)
         }
         "explore_unknown_crate" => {
             !known
+                && !path_only
                 && !soak_intent
                 && (g.contains("explore")
                     || g.contains("unknown")
                     || g.contains("atlas")
-                    || g.contains("crate")
+                    || contains_word(&g, "crate")
                     || g.contains("where is")
                     || g.contains("find file")
-                    || comprehend_intent(&g))
+                    || comprehend_intent(&g)
+                    || improve_intent(&g))
                 && !g.contains("heavy roam")
                 && !g.contains("roam world.rs")
         }
@@ -558,8 +697,10 @@ fn initiation_matches(
             g.contains("promote")
                 || g.contains("closed-loop")
                 || g.contains("closed loop")
-                || g.contains("status")
                 || g.contains("list_promote")
+                || g.contains("status check")
+                || (g.contains("status")
+                    && (g.contains("closed") || g.contains("promote") || g.contains("loop")))
         }
         "resume_null_delta" => {
             g.contains("resume")
@@ -570,30 +711,10 @@ fn initiation_matches(
                 || g.contains("never_reland")
         }
         // AGENT-3705: New≡Inject(H_file) — Full playbook after roundtrip+evolve gates.
-        "greenfield_inject" => {
-            g.contains("greenfield")
-                || g.contains("fileroot")
-                || g.contains("crate root")
-                || g.contains("crateroot")
-                || g.contains("new file")
-                || g.contains("new module")
-                || g.contains("create module")
-                || g.contains("empty module")
-                || (g.contains("create") && g.contains("file"))
-        }
+        "greenfield_inject" => greenfield_intent(&g),
         // AGENT-3707: NonAst media adapter — keyword match; does not steal Job A
         // (requires media-specific wording, not bare path::name edit).
-        "non_ast_adapt" => {
-            g.contains("non-ast")
-                || g.contains("non_ast")
-                || g.contains("json patch")
-                || g.contains("yaml patch")
-                || g.contains("markdown splice")
-                || g.contains("heading hub")
-                || g.contains("media adapter")
-                || g.contains("rfc6902")
-                || g.contains("lockfile refuse")
-        }
+        "non_ast_adapt" => non_ast_intent(&g),
         // AGENT-3708: scheduled E∞ soak — never auto-match known symbols (Job A).
         "scheduled_e_infinity_soak" => !known && soak_intent,
         // AGENT-3709: Verify-on-apply — keyword match; does not steal Job A.
@@ -729,6 +850,16 @@ fn emit_calls_for(
                 });
             }
             calls
+        }
+        "comprehend_known_file" => {
+            let path = path.as_deref().unwrap_or("crates/symbotree-daemon/src/mission_compiler.rs");
+            vec![ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "comprehend",
+                    "path": path,
+                }),
+            }]
         }
         "explore_unknown_crate" => vec![
             ToolCall {
@@ -1577,6 +1708,36 @@ fn phase0_fixtures() -> Vec<Fixture> {
             expect_no_land: true,
             expect_sequence: &["query_ast_node", "pack_context"],
         },
+        Fixture {
+            goal: MissionGoal {
+                goal: "Can we improve the fluency feature in symbotree".into(),
+                ..Default::default()
+            },
+            expect_playbook: "explore_unknown_crate",
+            expect_first_tool: "pack_context",
+            expect_no_land: false,
+            expect_sequence: &["pack_context", "pack_context"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "how does crates/symbotree-daemon/src/mission_compiler.rs work".into(),
+                ..Default::default()
+            },
+            expect_playbook: "comprehend_known_file",
+            expect_first_tool: "pack_context",
+            expect_no_land: true,
+            expect_sequence: &["pack_context"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "read allowlist.rs::from_names".into(),
+                ..Default::default()
+            },
+            expect_playbook: "locate_known_symbol",
+            expect_first_tool: "query_ast_node",
+            expect_no_land: true,
+            expect_sequence: &["query_ast_node", "pack_context"],
+        },
     ]
 }
 
@@ -1977,6 +2138,80 @@ mod tests {
         });
         assert_eq!(edit_docs.playbook_id, Some("locate_edit_known_symbol"));
         assert_eq!(edit_docs.j_estimate, Some(220.0));
+
+        // Product-ask "improve fluency" (this session) explores, not refuse.
+        let improve = compile_mission(&MissionGoal {
+            goal: "Can we improve the fluency feature in symbotree".into(),
+            ..Default::default()
+        });
+        assert!(improve.ok, "{:?}", improve.refuse_code);
+        assert_eq!(improve.playbook_id, Some("explore_unknown_crate"));
+        assert!(improve.land_emitted);
+
+        // Source FILE without ::name packs that file (never land on crates/).
+        let file_how = compile_mission(&MissionGoal {
+            goal: "how does crates/symbotree-daemon/src/mission_compiler.rs work".into(),
+            ..Default::default()
+        });
+        assert_eq!(file_how.playbook_id, Some("comprehend_known_file"));
+        assert!(!file_how.land_emitted);
+        assert_eq!(file_how.j_estimate, Some(80.0));
+        assert_eq!(file_how.next_calls.len(), 1);
+        assert_eq!(file_how.next_calls[0].tool, "pack_context");
+        assert_eq!(
+            file_how.next_calls[0]
+                .arguments
+                .get("mode")
+                .and_then(|v| v.as_str()),
+            Some("comprehend")
+        );
+        assert_eq!(
+            file_how.next_calls[0]
+                .arguments
+                .get("path")
+                .and_then(|v| v.as_str()),
+            Some("crates/symbotree-daemon/src/mission_compiler.rs")
+        );
+
+        // Read verbs on known path::name are Loc+comprehend, not Job A edit-pack.
+        let read_known = compile_mission(&MissionGoal {
+            goal: "read allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(read_known.playbook_id, Some("locate_known_symbol"));
+        assert_eq!(read_known.j_estimate, Some(130.0));
+        assert!(!read_known.land_emitted);
+        assert_eq!(
+            read_known.next_calls[1]
+                .arguments
+                .get("mode")
+                .and_then(|v| v.as_str()),
+            Some("comprehend")
+        );
+
+        // improve + path::name is Job A (edit), not explore/comprehend.
+        let improve_known = compile_mission(&MissionGoal {
+            goal: "improve crates/symbotree-daemon/src/mission_compiler.rs::initiation_matches"
+                .into(),
+            ..Default::default()
+        });
+        assert_eq!(improve_known.playbook_id, Some("locate_edit_known_symbol"));
+        assert_eq!(improve_known.j_estimate, Some(220.0));
+
+        // Compare/walk-through + kind token is Read, not Mut.
+        let compare = compile_mission(&MissionGoal {
+            goal: "compare locate_edit and mutate_via_template".into(),
+            ..Default::default()
+        });
+        assert_eq!(compare.playbook_id, Some("explore_unknown_crate"));
+
+        // Path-only + exact kind still Mut (does not steal to comprehend_known_file).
+        let mut_file = compile_mission(&MissionGoal {
+            goal: "parameterized_query on samples/intent/raw_sql.rs".into(),
+            ..Default::default()
+        });
+        assert_eq!(mut_file.playbook_id, Some("mutate_via_template"));
+        assert!(!mut_file.land_emitted);
     }
 
     #[test]
