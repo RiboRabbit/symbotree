@@ -191,6 +191,6 @@ def test_catalog_3502_phase32_closed():
     assert catalog.next_open(31) is None
     assert catalog.next_open(32) is None
     nxt = catalog.next_open()
-    assert nxt is None or str(nxt.id).startswith("AGENT-37") or str(nxt.id).startswith(
-        "CLOUD-16"
-    )
+    from symbotree_orchestrator.catalog import is_allowed_successor_next_open
+
+    assert is_allowed_successor_next_open(None if nxt is None else nxt.id)

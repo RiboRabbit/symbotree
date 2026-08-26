@@ -12,6 +12,16 @@ ACTIVE = {"pending", "scaffolded", "partial"}
 # cancelled / discontinued are terminal — not work, not counted as pending.
 DONE = {"implemented", "done", "complete", "cancelled", "canceled", "discontinued"}
 
+# Product-asked successor epics may own global next_open after a closed phase.
+# Closed-phase validators reuse this list so a later epic is not treated as a
+# silent STREAM/heal reopen. Append a prefix here when opening a new phase.
+SUCCESSOR_NEXT_OPEN_PREFIXES: tuple[str, ...] = (
+    "WORLD-330",
+    "CLOUD-16",
+    "AGENT-37",
+    "SYMBODOC-39",
+)
+
 
 @dataclass
 class Ticket:
@@ -67,6 +77,14 @@ class Catalog:
             "scaffolded": sum(1 for t in tickets if t.status == "scaffolded"),
             "pending": sum(1 for t in tickets if t.status == "pending"),
         }
+
+
+def is_allowed_successor_next_open(ticket_id: str | None) -> bool:
+    """True when global next_open is empty or a product-asked successor epic."""
+    if ticket_id is None:
+        return True
+    tid = str(ticket_id)
+    return any(tid.startswith(prefix) for prefix in SUCCESSOR_NEXT_OPEN_PREFIXES)
 
 
 def repo_root_from(start: Path | None = None) -> Path:

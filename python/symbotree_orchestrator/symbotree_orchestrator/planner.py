@@ -561,6 +561,22 @@ IMPLEMENTATION_HINTS: dict[str, list[str]] = {
         "Catalog/validate gate; n1 mirror retained; next_open(26) None; edge unchanged",
         "Epic TINF-3200 Complete",
     ],
+    "SYMBODOC-3901": [
+        "Freeze D19–D28 in SYMBODOC-3901-architecture-adr.md; no daemon rewrite",
+        "Measure r=ceil(p95(e/c)) on samples/symbodoc fixtures; commit span-ratio JSON; do not invent r",
+    ],
+    "SYMBODOC-3902": [
+        "Clamp pack_docs_cite after cite_bytes and before secret_guard using pinned CLAMP_RATIO_R",
+        "Tests: wide-cite clamp, holdout unclamped, secret-after-clamp, land+docs refuse first, no heal enqueue",
+    ],
+    "SYMBODOC-3903": [
+        "Session FIFO K=8 of ok=true pack bodies; intercept since=turn:N before world roam",
+        "Never store schema_prefix; out-of-window ok=false; stale if live H(S)≠stored; T=9 window test",
+    ],
+    "SYMBODOC-3904": [
+        "Commit PoA evidence for epic §7 table; next_open(49) None; do not recook 3809/3810",
+        "Mark SYMBODOC-3900 Complete; do not start Phase 50 in the close PR",
+    ],
 }
 
 

@@ -164,9 +164,9 @@ def test_catalog_phase40():
     assert catalog.next_open(40) is None
     # Chartered plasticity must not reopen closed phases; Phase 47 fluency may be next.
     nxt = catalog.next_open()
-    assert nxt is None or str(nxt.id).startswith("CLOUD-16") or str(nxt.id).startswith(
-        "AGENT-37"
-    )
+    from symbotree_orchestrator.catalog import is_allowed_successor_next_open
+
+    assert is_allowed_successor_next_open(None if nxt is None else nxt.id)
 
 
 def test_build_evidence_schema():

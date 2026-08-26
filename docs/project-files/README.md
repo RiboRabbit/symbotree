@@ -25,7 +25,7 @@ artifacts; they are grouped here by role and epic ID.
 | 15 | [`14-world/`](14-world/) | Living World Field — evolve `pack_context` (**Phase 27**, open) |
 | 16 | [`15-cognitive/`](15-cognitive/) | Cognitive Architect — living-brain architecture mapping onto WORLD/ENGINE |
 | 17 | [`16-agent-fluency/`](16-agent-fluency/) | Ultimate Agent Fluency — mission + actuation + verify (**Phase 47**) |
-| 18 | [`17-symbodoc/`](17-symbodoc/) | SymboDoc — documentation claim packing for agents (**Phase 48**, open) |
+| 18 | [`17-symbodoc/`](17-symbodoc/) | SymboDoc — documentation claim packing (**Phase 48** complete) + cite-span / pack journal (**Phase 49**, open) |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
@@ -66,7 +66,8 @@ artifacts; they are grouped here by role and epic ID.
 
 ### Post–fluency (Phase 48)
 
-48. **SymboDoc documentation claim packing** — claim-addressed docs context (modes on `pack_context`); session accounting dual of CTXPACK; private plane only
+48. **SymboDoc documentation claim packing** — claim-addressed docs context (modes on `pack_context`); session accounting dual of CTXPACK; private plane only. **Complete** (`next_open(48)=None`).
+49. **Cite-span honesty + pack-reply journal** — claim-bounded docs cite (`pack_docs_cite`) + session ring of 8 (`since=turn:N`); no new MCP tool/mode
 
 ## 02 — Foundation & DevX
 
@@ -306,6 +307,11 @@ artifacts; they are grouped here by role and epic ID.
 | `SYMBODOC-3810-endstate-poa-evidence.json` | `SYMBODOC-3810` | Committed PoA aggregator (3714 pattern) |
 | `SYMBODOC-3810-session-report.json` | `SYMBODOC-3810` | v2-since Dual-Baseline remeasure; not a 3809 recook |
 | `SYMBODOC-3810-live-mcp-evidence.json` | `SYMBODOC-3810` | Live docs smokes; Dual-Baseline ρ is the harness, not live MCP |
+| `SYMBODOC-3900-cite-span-journal-epic.md` | `SYMBODOC-3900` | Phase 49 epic: cite-span cap + pack-reply ring of 8 |
+| `SYMBODOC-3901-architecture-adr.md` | `SYMBODOC-3901` | ADR D19–D28; measure \(r\); no daemon rewrite |
+| `SYMBODOC-3902-span-ratio-clamp.md` | `SYMBODOC-3902` | Feature D — clamp on `pack_docs_cite` |
+| `SYMBODOC-3903-pack-reply-journal.md` | `SYMBODOC-3903` | Feature C — session ring + `since=turn:N` |
+| `SYMBODOC-3904-edge-suite-poa.md` | `SYMBODOC-3904` | Phase 49 PoA close |
 
 ## Archive
 
