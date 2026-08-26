@@ -691,8 +691,9 @@ impl AstCache {
 
     /// Resolve the preferred named subtree for `ident` on `path` (OPT-query-ident).
     ///
-    /// Preference matches decoder `find_named_subtree`: declaration kinds, then
-    /// call kinds, then identifier leaves; then `start_byte`. Masked /
+    /// Preference matches decoder `find_named_subtree`: named declarations
+    /// (functions, `const_item` catalogs, …), then call kinds, then identifier
+    /// leaves; then `start_byte`. Masked /
     /// credential-shaped names are never stored, so this returns `None` for
     /// `#CRED_*` lookups.
     pub fn node_by_ident(&self, path: &str, ident: &str) -> Result<Option<CachedNode>> {
@@ -710,6 +711,23 @@ impl AstCache {
                 WHEN 'function_item' THEN 0
                 WHEN 'method_declaration' THEN 0
                 WHEN 'method_definition' THEN 0
+                WHEN 'const_item' THEN 0
+                WHEN 'static_item' THEN 0
+                WHEN 'struct_item' THEN 0
+                WHEN 'enum_item' THEN 0
+                WHEN 'type_item' THEN 0
+                WHEN 'trait_item' THEN 0
+                WHEN 'mod_item' THEN 0
+                WHEN 'macro_definition' THEN 0
+                WHEN 'union_item' THEN 0
+                WHEN 'class_definition' THEN 0
+                WHEN 'class_declaration' THEN 0
+                WHEN 'class_specifier' THEN 0
+                WHEN 'interface_declaration' THEN 0
+                WHEN 'type_alias_declaration' THEN 0
+                WHEN 'enum_declaration' THEN 0
+                WHEN 'type_declaration' THEN 0
+                WHEN 'object_declaration' THEN 0
                 WHEN 'call_expression' THEN 1
                 WHEN 'method_invocation' THEN 1
                 ELSE 2
@@ -2249,6 +2267,23 @@ const IDENT_DECL_KINDS: &[&str] = &[
     "function_item",
     "method_declaration",
     "method_definition",
+    "const_item",
+    "static_item",
+    "struct_item",
+    "enum_item",
+    "type_item",
+    "trait_item",
+    "mod_item",
+    "macro_definition",
+    "union_item",
+    "class_definition",
+    "class_declaration",
+    "class_specifier",
+    "interface_declaration",
+    "type_alias_declaration",
+    "enum_declaration",
+    "type_declaration",
+    "object_declaration",
 ];
 const IDENT_CALL_KINDS: &[&str] = &["call_expression", "method_invocation"];
 const IDENT_LEAF_KINDS: &[&str] = &["identifier", "type_identifier", "name", "field_identifier"];
@@ -2829,6 +2864,22 @@ mod tests {
                 .is_none(),
             "masked tokens must not be NAME-indexed"
         );
+    }
+
+    #[test]
+    fn ident_index_prefers_const_item_over_call_expression() {
+        let src = "const PLAYBOOKS: i32 = 1;\nfn use_it() { let _ = PLAYBOOKS; }\n";
+        let parsed =
+            symbotree_parser::parse_source("catalog.rs", src, Language::Rust).unwrap();
+        let mut cache = AstCache::open_in_memory().unwrap();
+        cache
+            .upsert_parse_with_ident_source(&parsed, src)
+            .unwrap();
+        let hit = cache
+            .node_by_ident("catalog.rs", "PLAYBOOKS")
+            .unwrap()
+            .unwrap();
+        assert_eq!(hit.kind, "const_item", "{hit:?}");
     }
 
     #[test]

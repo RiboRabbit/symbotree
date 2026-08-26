@@ -1520,6 +1520,26 @@ fn phase0_fixtures() -> Vec<Fixture> {
             expect_no_land: true,
             expect_sequence: &["query_ast_node", "pack_context", "execute_ast_surgery"],
         },
+        Fixture {
+            goal: MissionGoal {
+                goal: "How does the mission compiler SelectPlaybook work".into(),
+                ..Default::default()
+            },
+            expect_playbook: "explore_unknown_crate",
+            expect_first_tool: "pack_context",
+            expect_no_land: false,
+            expect_sequence: &["pack_context", "pack_context"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "Understand the fluency feature including parameterized_query".into(),
+                ..Default::default()
+            },
+            expect_playbook: "explore_unknown_crate",
+            expect_first_tool: "pack_context",
+            expect_no_land: false,
+            expect_sequence: &["pack_context", "pack_context"],
+        },
     ]
 }
 
@@ -1574,8 +1594,12 @@ pub fn run_scripted_eval() -> ScriptedEvalReport {
                     .zip(f.expect_sequence.iter())
                     .all(|(a, b)| a == b)
             {
-                // Extra: known-symbol edit mode check
-                let edit_ok = if known {
+                // Job A only: known-symbol *edit* must pack mode=edit.
+                // Locate-only (`locate_known_symbol`) is a 1-call sequence;
+                // requiring pack_context there under-counts follow-rate (11/12).
+                let edit_ok = if known
+                    && reply.playbook_id == Some("locate_edit_known_symbol")
+                {
                     reply.next_calls.get(1).is_some_and(|c| {
                         c.tool == "pack_context"
                             && c.arguments.get("mode").and_then(|m| m.as_str()) == Some("edit")
@@ -1616,7 +1640,7 @@ pub fn run_scripted_eval() -> ScriptedEvalReport {
 
     let gate_pass = land_skip_rate >= 1.0
         && first_call_optimal_rate >= 0.95
-        && follow_rate >= 0.90
+        && follow_rate >= 0.95
         && known_symbol_j_equals;
 
     ScriptedEvalReport {
@@ -2069,7 +2093,7 @@ mod tests {
         );
         assert_eq!(report.land_skip_rate, 1.0);
         assert!(report.first_call_optimal_rate >= 0.95);
-        assert!(report.follow_rate >= 0.90);
+        assert!(report.follow_rate >= 0.95);
         assert_eq!(report.mcp_tools_new, 0);
         assert_eq!(report.bare_query_edit_j, 220.0);
     }

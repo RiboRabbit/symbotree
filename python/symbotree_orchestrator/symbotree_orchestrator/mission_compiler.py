@@ -1162,6 +1162,20 @@ def run_scripted_eval() -> dict[str, Any]:
             "expect_seq": ["query_ast_node", "pack_context"],
             "no_land": True,
         },
+        {
+            "goal": "How does the mission compiler SelectPlaybook work",
+            "expect_playbook": "explore_unknown_crate",
+            "expect_first": "pack_context",
+            "expect_seq": ["pack_context", "pack_context"],
+            "no_land": False,
+        },
+        {
+            "goal": "Understand the fluency feature including parameterized_query",
+            "expect_playbook": "explore_unknown_crate",
+            "expect_first": "pack_context",
+            "expect_seq": ["pack_context", "pack_context"],
+            "no_land": False,
+        },
     ]
     land_ok = land_n = first_ok = first_n = follow_ok = follow_n = 0
     for f in fixtures:
@@ -1194,7 +1208,7 @@ def run_scripted_eval() -> dict[str, Any]:
     land_skip = 1.0 if land_n == 0 else land_ok / land_n
     first_rate = 1.0 if first_n == 0 else first_ok / first_n
     follow_rate = 1.0 if follow_n == 0 else follow_ok / follow_n
-    gate = land_skip >= 1.0 and first_rate >= 0.95 and follow_rate >= 0.90 and j_eq
+    gate = land_skip >= 1.0 and first_rate >= 0.95 and follow_rate >= 0.95 and j_eq
     return {
         "fixture_count": len(fixtures),
         "land_skip_rate": land_skip,

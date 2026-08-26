@@ -206,7 +206,7 @@ def test_scripted_eval_gates():
     report = run_scripted_eval()
     assert report["land_skip_rate"] == 1.0
     assert report["first_call_optimal_rate"] >= 0.95
-    assert report["follow_rate"] >= 0.90
+    assert report["follow_rate"] >= 0.95
     assert report["known_symbol_j_equals_bare_query_edit"] is True
     assert report["gate_pass"] is True
     assert report["mcp_tools_new"] == 0

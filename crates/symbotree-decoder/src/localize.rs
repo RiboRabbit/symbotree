@@ -58,6 +58,24 @@ pub fn find_named_subtree<'a>(root: &'a AstNode, source: &str, name: &str) -> Op
             "function_item",
             "method_declaration",
             "method_definition",
+            // Fluency Job A: catalogs like `const PLAYBOOKS` must beat call sites.
+            "const_item",
+            "static_item",
+            "struct_item",
+            "enum_item",
+            "type_item",
+            "trait_item",
+            "mod_item",
+            "macro_definition",
+            "union_item",
+            "class_definition",
+            "class_declaration",
+            "class_specifier",
+            "interface_declaration",
+            "type_alias_declaration",
+            "enum_declaration",
+            "type_declaration",
+            "object_declaration",
         ],
     )
     .or_else(|| {
@@ -193,6 +211,16 @@ mod tests {
         let parsed = parse_source("samples/intent/raw_sql.c", source, Language::Cpp).unwrap();
         let node = find_named_subtree(&parsed.root, source, "RawSQLExecution").unwrap();
         assert_eq!(node.kind, "function_definition");
-        assert!(source[node.start_byte..node.end_byte].contains("snprintf"));
+        assert!(
+            source[node.start_byte..node.end_byte].contains("snprintf")
+        );
+    }
+
+    #[test]
+    fn prefers_const_item_catalog_over_call_expression() {
+        let source = "const PLAYBOOKS: i32 = 1;\nfn use_it() { let _ = PLAYBOOKS; }\n";
+        let parsed = parse_source("catalog.rs", source, Language::Rust).unwrap();
+        let node = find_named_subtree(&parsed.root, source, "PLAYBOOKS").unwrap();
+        assert_eq!(node.kind, "const_item");
     }
 }

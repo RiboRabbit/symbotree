@@ -62,7 +62,7 @@ fn agent_3702_mission_compiler_integration_gates() {
     assert!(eval.gate_pass, "{eval:?}");
     assert_eq!(eval.land_skip_rate, 1.0);
     assert!(eval.first_call_optimal_rate >= 0.95);
-    assert!(eval.follow_rate >= 0.90);
+    assert!(eval.follow_rate >= 0.95);
 
     let root = workspace_root();
     let refuse = mcp_mission_refuse(&root);
