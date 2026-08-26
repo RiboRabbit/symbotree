@@ -105,7 +105,7 @@ fn agent_3703_playbook_dag_and_harness_gates() {
     );
     assert!(!resume.land_emitted);
 
-    // Mut/New: greenfield_inject is Full (AGENT-3705); mutate_via_template stays stub.
+    // Mut/New: greenfield_inject Full (3705); mutate_via_template Full (3715 Fluency).
     let gf = compile_mission(&MissionGoal {
         goal: "create new module under sandbox".into(),
         force_playbook: Some("greenfield_inject".into()),
@@ -123,12 +123,24 @@ fn agent_3703_playbook_dag_and_harness_gates() {
     );
     assert!(!gf.land_emitted);
 
-    let stub = compile_mission(&MissionGoal {
+    let mut_pb = compile_mission(&MissionGoal {
         goal: "x".into(),
         force_playbook: Some("mutate_via_template".into()),
         ..Default::default()
     });
-    assert_eq!(stub.refuse_code, Some("playbook_stub_not_yet"));
+    assert!(mut_pb.ok, "{mut_pb:?}");
+    assert_eq!(mut_pb.playbook_id, Some("mutate_via_template"));
+    assert_eq!(mut_pb.playbook_maturity, "full");
+    assert_eq!(mut_pb.j_estimate, Some(270.0));
+    assert!(
+        mut_pb
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery"),
+        "mutate_via_template next_calls must include execute_ast_surgery: {:?}",
+        mut_pb.next_calls
+    );
+    assert!(!mut_pb.land_emitted);
 
     let eval = run_scripted_eval();
     assert!(eval.gate_pass, "{eval:?}");

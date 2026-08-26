@@ -114,6 +114,7 @@ Offline Q/σ mission                     ✅ AGENT-3711 (offline-proven; not soa
 Fleet fluency under multi-host          ✅ AGENT-3712 (unlock granted tip-local; live plane residual; live_multi_host_claimed=false)
 Task algebra suite                      ✅ AGENT-3713
 PoA / phase 47 close                    ✅ AGENT-3714 (gate_pass=true; next_open(47)=None; F10/multi-host/MCP quarantine)
+Fluency Mut playbook Full               ✅ AGENT-3715 (`mutate_via_template`; Ĵ=270; Job A non-regress; catalog stays closed)
 ```
 
 ---
@@ -284,6 +285,20 @@ Preferred ship shapes: ADR freeze → mission realizes known \(J\) → actuation
 | **Gate** | explicit product review of gate JSON |
 | **QA** | fixture-only lift cannot set gate_pass |
 | **Status** | **implemented** — `gate_pass=true` tip-local (F10/multi-host/MCP `quarantine_unlock_absent`; plane tip lag vs `9d186a3`; `live_multi_host_claimed=false`; `next_open(47)=None`) |
+
+### AGENT-3715 — Fluency Mut playbook Full (`mutate_via_template`)
+
+Follow-on after Phase-47 close. Does **not** reopen `next_open(47)`. Product name: **Fluency**.
+
+| | |
+|--|--|
+| **Builds** | Graduate `mutate_via_template` Full; `next_calls` = query → edit-pack → `execute_ast_surgery` K_core dry_run |
+| **Deps** | AGENT-3704 Cov_K; AGENT-3702/3703 compiler; Job A Γ harness |
+| **Claim** | Kind-token Mut without stealing Job A (`edit path::name` stays Ĵ=220); `mcp_tools_new=0` |
+| **Metric** | Ĵ=270; land_emitted=false on Mut; suite `f-mut-template-00` expect_ok |
+| **Gate** | Job A Γ non-regress; `parameterize SQL helper` stays locate_edit; `heal_off_by_one` does not steal heal_queue_drain |
+| **QA** | exact kind tokens only (`parameterized_query`, not substring `parameterize`) |
+| **Status** | **implemented** (catalog closed; no public edge widen; no L5 flip) |
 
 ---
 

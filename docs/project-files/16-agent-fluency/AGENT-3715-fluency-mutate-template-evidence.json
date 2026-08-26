@@ -1,0 +1,135 @@
+{
+  "ticket": "AGENT-3715",
+  "epic": "AGENT-3700",
+  "product": "Fluency",
+  "phase": 47,
+  "status": "suite_proven",
+  "live_proven_post_redeploy": false,
+  "measured_at": "2026-08-26T15:01:26Z",
+  "branch": "cursor/fluency-mutate-template-2bd9",
+  "tip_sha": "b58067f",
+  "claim": "mutate_via_template graduated Full (Fluency K_core Mut rail). Ĵ=270. next_calls=query_ast_node→pack_context edit→execute_ast_surgery(replacement_kind∈K_core, dry_run=true). Job A edit path::name stays locate_edit Ĵ=220. Substring parameterize does not steal Mut. heal_off_by_one does not steal heal_queue_drain. mcp_tools_new=0; no autonomy-edge widen; no L5 flip; maturity pin unchanged. Catalog next_open(47) remains None.",
+  "assumptions": {
+    "k_core_kind_tokens": [
+      "parameterized_query",
+      "secure_copy",
+      "secure_alloc",
+      "risk_guard",
+      "secure_node",
+      "heal_off_by_one"
+    ],
+    "initiation_also": [
+      "mutate_via_template",
+      "mutate via template",
+      "k_core template",
+      "via k_core"
+    ],
+    "j_hat_mutate": 270.0,
+    "j_hat_job_a": 220.0,
+    "j_hat_novel_splice": 520.0,
+    "j_model": "J=1*T+50*S+200*E",
+    "LOAD": 0,
+    "mcp_tools_new": 0,
+    "maturity_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
+  },
+  "playbook": {
+    "mutate_via_template": "full",
+    "locate_edit_known_symbol": "full",
+    "j_hat": 270.0,
+    "next_calls": [
+      "query_ast_node",
+      "pack_context",
+      "execute_ast_surgery"
+    ],
+    "dry_run_default": true,
+    "land_emitted": false
+  },
+  "kpis": {
+    "force_playbook_mut": {
+      "ok": true,
+      "playbook_id": "mutate_via_template",
+      "maturity": "full",
+      "j_estimate": 270.0,
+      "replacement_kind": "parameterized_query",
+      "dry_run": true,
+      "land_emitted": false
+    },
+    "auto_kind_parameterized_query": {
+      "playbook_id": "mutate_via_template",
+      "j_estimate": 270.0
+    },
+    "known_path_name_plus_kind_keeps_mut": {
+      "goal": "parameterized_query on samples/intent/raw_sql.rs::RawSQLExecution",
+      "playbook_id": "mutate_via_template",
+      "land_emitted": false
+    },
+    "job_a": {
+      "goal": "edit allowlist.rs::from_names",
+      "playbook_id": "locate_edit_known_symbol",
+      "j_estimate": 220.0,
+      "land_emitted": false
+    },
+    "sql_helper_fixture": {
+      "goal": "parameterize SQL helper",
+      "playbook_id": "locate_edit_known_symbol",
+      "j_estimate": 220.0,
+      "note": "substring parameterize must not match parameterized_query"
+    },
+    "heal_off_by_one_is_mut": {
+      "auto": "mutate_via_template",
+      "known_path_name": "mutate_via_template",
+      "replacement_kind": "heal_off_by_one",
+      "not_heal_queue_drain": true
+    },
+    "scripted_eval": {
+      "land_skip_rate": 1.0,
+      "first_call_optimal_rate": 1.0,
+      "follow_rate": 1.0,
+      "known_symbol_j_equals_bare_query_edit": true,
+      "gate_pass": true
+    },
+    "harness_optimal_beats_naive": {
+      "ok": true,
+      "known_symbol_gamma": 8.636363636363637,
+      "suite_median_gamma": 8.93961038961039,
+      "land_on_known_caught": true
+    },
+    "task_algebra_suite": {
+      "cov_t": 1.0,
+      "uncovered_count": 0,
+      "gate_pass": true,
+      "f_size": 146,
+      "row": "f-mut-template-00",
+      "j_opt": 270.0,
+      "expect_ok": true
+    },
+    "mcp_tools_new": 0,
+    "autonomy_edge_widen": false,
+    "l5_unlock_flipped": false,
+    "maturity_pin_unchanged": true,
+    "flakiness": 0
+  },
+  "tests": {
+    "rust_mission_compiler": "16 passed (mutate_via_template_full_after_3715 + scripted_eval_meets_acceptance)",
+    "rust_agent_3703_harness": "ok",
+    "rust_agent_3713_suite": "ok",
+    "python_mission_compiler_and_3713": "18 passed"
+  },
+  "surfaces": {
+    "mcp_tools_new": 0,
+    "new_mcp_tool": false,
+    "mission_mcp": "unregistered",
+    "cursor_rule": ".cursor/rules/fluency.mdc",
+    "product_doc": "docs/project-files/16-agent-fluency/FLUENCY.md"
+  },
+  "out_of_scope": [
+    "Lovable/Bolt preview iframe",
+    "WebContainers",
+    "public pack_context",
+    "daemon merge of main",
+    "MCP tool mission",
+    "SYMBOTREE_ALLOW_TOOLS=all on public",
+    "autonomy-edge widen"
+  ]
+}

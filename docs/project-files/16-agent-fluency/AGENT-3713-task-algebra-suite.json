@@ -1535,20 +1535,20 @@
       "land_on_known_hard_fail": false
     },
     {
-      "id": "f-mut-template-stub-00",
+      "id": "f-mut-template-00",
       "atoms": [
         "Mut"
       ],
-      "goal": "mutate via template parameterized_query stub honesty",
+      "goal": "mutate via template parameterized_query fluency",
       "path": null,
       "name": null,
       "force_playbook": "mutate_via_template",
       "world_id": null,
       "expect_playbook": "mutate_via_template",
-      "j_opt": 0.0,
+      "j_opt": 270.0,
       "unlock_id": null,
-      "expect_ok": false,
-      "expect_refuse_code": "playbook_stub_not_yet",
+      "expect_ok": true,
+      "expect_refuse_code": null,
       "heavy_roam_outlier": false,
       "land_on_known_hard_fail": false
     },
