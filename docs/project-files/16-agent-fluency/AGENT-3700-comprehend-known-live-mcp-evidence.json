@@ -1,0 +1,99 @@
+{
+  "ticket": "AGENT-3700",
+  "epic": "AGENT-3700",
+  "product": "Fluency",
+  "status": "live_proven_post_redeploy",
+  "live_proven_post_redeploy": true,
+  "measured_at": "2026-08-26T20:08:06Z",
+  "open_pr": 311,
+  "tip_sha": "35cd6fec46ed15849ff3c6bc82a239b7c98a29f3",
+  "claim": "After private-plane MCP redeploy of PR #311 tip 35cd6fe, live Fluency comprehend-known rail holds: compile 'how does crates/symbotree-daemon/src/mission_compiler.rs::PLAYBOOKS work' → locate_known_symbol Ĵ=130 land_emitted=false; query_ast_node PLAYBOOKS kind=const_item node_id=1240 match_count=1 (not call_expression); pack_context comprehend context_loss=false. SCHEMA_VERSION edit-pack bytes='pub const SCHEMA_VERSION: i64 = 8;'. IDENT_DECL_KINDS kind=const_item. comprehend_intent function_item found. mcp_tools_new=0. L5 unlock-absent. main_untouched. No MCP tool named mission.",
+  "deploy": {
+    "plane": "symbotree-private-plane",
+    "fs_identity": "session",
+    "plane_root_redacted": "…/tinf/work",
+    "bytes_source": "plane_checkout",
+    "public_cloud_run": "untouched",
+    "SYMBOTREE_ALLOW_TOOLS_all_on_public": false
+  },
+  "catalog": {
+    "mcp_tools_new": 0,
+    "tools": 17,
+    "mission_tool": false
+  },
+  "locks": {
+    "promote_ready": false,
+    "l5_unlock_present": false,
+    "l5_refuse_code": "l5_status_absent",
+    "main_untouched": true
+  },
+  "world_id": "fluency-mcp-deploy-1e35",
+  "compile_local": {
+    "comprehend_known_playbook": "locate_known_symbol",
+    "j_estimate": 130.0,
+    "land_emitted": false,
+    "next_calls": ["query_ast_node", "pack_context"]
+  },
+  "smokes": [
+    {
+      "id": "playbooks_locate",
+      "tool": "query_ast_node",
+      "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+      "name": "PLAYBOOKS",
+      "pass": true,
+      "ok": true,
+      "match_count": 1,
+      "node_id": 1240,
+      "kind": "const_item",
+      "hash": "1e91fb295f224b0ef2a2ef7afad5f35135f3329f92c1e39f796ff96d51f148e4",
+      "prior_kind_before_fix": "call_expression"
+    },
+    {
+      "id": "comprehend_pack",
+      "tool": "pack_context",
+      "mode": "comprehend",
+      "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+      "pass": true,
+      "ok": true,
+      "context_loss": false,
+      "clamped": false,
+      "threshold": 95
+    },
+    {
+      "id": "comprehend_intent_locate",
+      "tool": "query_ast_node",
+      "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+      "name": "comprehend_intent",
+      "pass": true,
+      "ok": true,
+      "match_count": 1,
+      "node_id": 3316,
+      "kind": "function_item"
+    },
+    {
+      "id": "ident_decl_kinds_locate",
+      "tool": "query_ast_node",
+      "path": "crates/symbotree-cache/src/lib.rs",
+      "name": "IDENT_DECL_KINDS",
+      "pass": true,
+      "ok": true,
+      "match_count": 1,
+      "node_id": 16289,
+      "kind": "const_item",
+      "prior_kind_before_fix": "call_expression"
+    },
+    {
+      "id": "schema_version_edit",
+      "tool": "pack_context",
+      "mode": "edit",
+      "path": "crates/symbotree-cache/src/lib.rs",
+      "name": "SCHEMA_VERSION",
+      "pass": true,
+      "ok": true,
+      "node_id": 1528,
+      "kind": "const_item",
+      "hash_match_count": 1,
+      "bytes": "pub const SCHEMA_VERSION: i64 = 8;"
+    }
+  ]
+}
