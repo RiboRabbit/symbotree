@@ -291,8 +291,29 @@ def _k_core_kind_from_goal(goal: str) -> str | None:
     return None
 
 
+def _comprehend_intent(g: str) -> bool:
+    """Natural-language Read/Nav. Does not steal Job A or real Mut wording."""
+    return any(
+        k in g
+        for k in (
+            "understand",
+            "explain",
+            "how does",
+            "how do ",
+            "what is",
+            "what are",
+            "use case",
+            "use-case",
+            "usecase",
+            "benefits",
+        )
+    )
+
+
 def _mutate_template_intent(g: str) -> bool:
     lower = g.lower()
+    if _comprehend_intent(lower):
+        return False
     return _k_core_kind_from_goal(g) is not None or any(
         k in lower
         for k in (
@@ -382,9 +403,19 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
         return (
             (not known)
             and (not soak_intent)
-            and any(
-                k in g
-                for k in ("explore", "unknown", "atlas", "crate", "where is", "find file")
+            and (
+                any(
+                    k in g
+                    for k in (
+                        "explore",
+                        "unknown",
+                        "atlas",
+                        "crate",
+                        "where is",
+                        "find file",
+                    )
+                )
+                or _comprehend_intent(g)
             )
             and "heavy roam" not in g
             and "roam world.rs" not in g
@@ -883,7 +914,7 @@ def compile_mission(
             recovery_hint={
                 "action": "narrow_goal_or_force_playbook",
                 "next_call": {
-                    "note": "Add path::name or explore/sast/navigate/status keywords",
+                    "note": "Add path::name or explore/understand/explain/sast/navigate/status keywords",
                     "tool": "mission_compiler",
                 },
             },
