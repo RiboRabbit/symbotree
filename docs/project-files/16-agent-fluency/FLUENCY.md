@@ -20,6 +20,6 @@ Cursor agents: follow `.cursor/rules/fluency.mdc`.
 
 Job A (`edit path::name`, Ĵ=220) is unchanged. Kind tokens must be exact (`parameterized_query`, not the word “parameterize”).
 
-**Comprehend rail:** goals like “understand / explain / how does / what is / use case / benefits” with no `path::name` select `explore_unknown_crate` (land→roam a **file**). A kind token in that wording does **not** steal Mut. Known `path::name` without edit/fix/patch selects `locate_known_symbol` (query → pack comprehend, Ĵ=130) — never land-first, never Job A edit-pack. Job A stays for `edit path::name`.
+**Comprehend rail:** goals like “understand / explain / how does / what is / use case / benefits / review / read / compare” with no `path::name` select `explore_unknown_crate` (land→roam a **file**). Product-asks (“improve / optimize fluency”) also explore — they no longer `no_matching_playbook`. A kind token in Read wording does **not** steal Mut. Known `path::name` without edit/fix/patch/improve selects `locate_known_symbol` (query → pack comprehend, Ĵ=130) — never land-first, never Job A edit-pack. A source **FILE** without `::name` selects `comprehend_known_file` (Ĵ=80): `pack_context` mode=comprehend on that path; never land because the goal mentioned `crates/`. Job A stays for `edit path::name` (and `improve path::name`).
 
 Live private-plane smoke after PR #308 redeploy: `live_proven_post_redeploy` on tip `85d4728` (lag none). Mut dry_run on `RawSQLExecution` admitted with `applied=0`. See `AGENT-3715-live-mcp-evidence.json`.

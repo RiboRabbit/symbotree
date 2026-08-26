@@ -1,0 +1,51 @@
+{
+  "ticket": "AGENT-3716",
+  "epic": "AGENT-3700",
+  "product": "Fluency",
+  "phase": 47,
+  "status": "suite_proven",
+  "claim": "comprehend_known_file Full (Ĵ=80) packs a source FILE without ::name and never lands. Product-ask improve fluency explores (no longer no_matching_playbook). crates/ is not the crate keyword. Read verbs on path::name locate+comprehend (Ĵ=130), not Job A. improve path::name stays Job A. compare+kind token is Read not Mut. path-only parameterized_query stays Mut. mcp_tools_new=0; next_open(47) remains None.",
+  "assumptions": {
+    "j_hat_comprehend_known_file": 80.0,
+    "j_hat_locate_known_symbol": 130.0,
+    "j_hat_job_a": 220.0,
+    "j_hat_mutate": 270.0,
+    "j_hat_explore": 1623.0,
+    "j_model": "J=1*T+50*S+200*E",
+    "LOAD": 0,
+    "mcp_tools_new": 0,
+    "max_playbooks": 32,
+    "playbook_count": 18
+  },
+  "measured": {
+    "improve_fluency_playbook": "explore_unknown_crate",
+    "improve_fluency_refuse": null,
+    "file_without_name_playbook": "comprehend_known_file",
+    "file_without_name_j": 80.0,
+    "file_without_name_land": false,
+    "read_known_playbook": "locate_known_symbol",
+    "read_known_j": 130.0,
+    "edit_known_playbook": "locate_edit_known_symbol",
+    "edit_known_j": 220.0,
+    "compare_mut_token_playbook": "explore_unknown_crate",
+    "path_only_kind_playbook": "mutate_via_template",
+    "improve_known_playbook": "locate_edit_known_symbol",
+    "scripted_eval": {
+      "fixture_count": 16,
+      "land_skip_rate": 1.0,
+      "first_call_optimal_rate": 1.0,
+      "follow_rate": 1.0,
+      "gate_pass": true,
+      "mcp_tools_new": 0
+    },
+    "rust_mission_compiler_unit_tests": 16,
+    "agent_3702": "ok",
+    "agent_3703": "ok"
+  },
+  "non_goals_held": [
+    "mcp_tools_new=0",
+    "no public autonomy-edge widen",
+    "no L5 auto-merge",
+    "next_open(47) remains None"
+  ]
+}

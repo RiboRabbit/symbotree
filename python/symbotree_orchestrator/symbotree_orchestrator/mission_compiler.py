@@ -73,6 +73,19 @@ _PLAYBOOKS: list[dict[str, Any]] = [
         "j_hat": _OPT_J["locate_known_symbol"],
     },
     {
+        "id": "comprehend_known_file",
+        "maturity": "full",
+        "steps": ["INIT", "READ", "DONE"],
+        "stop_when": "pack_context mode=comprehend on the source FILE; never land; no nameless query",
+        "refuse_if": [
+            "pack_context mode=land",
+            "pack_context mode=roam",
+            "pack_context mode=edit without node_id",
+            "query_ast_node without name (path-only index dump)",
+        ],
+        "j_hat": 80.0,
+    },
+    {
         "id": "explore_unknown_crate",
         "maturity": "full",
         "steps": ["INIT", "NAV", "LOC", "READ", "DONE"],
@@ -251,15 +264,33 @@ def weight_source() -> str:
 
 def parse_path_name(goal: str) -> tuple[str | None, str | None]:
     trimmed = goal.strip()
-    if not trimmed or "::" not in trimmed:
+    if not trimmed:
         return None, None
-    left, right = trimmed.rsplit("::", 1)
-    left = re.sub(r"^(edit|Edit)\s+", "", left.strip())
-    path = left.split()[-1] if left.split() else left
-    name = right.strip().split()[0] if right.strip() else ""
-    if path and name:
-        return path, name
-    return None, None
+    if "::" in trimmed:
+        left, right = trimmed.rsplit("::", 1)
+        left = re.sub(r"^(edit|Edit)\s+", "", left.strip())
+        path = left.split()[-1] if left.split() else left
+        name = right.strip().split()[0] if right.strip() else ""
+        if path and name:
+            return path, name
+    return parse_source_path(trimmed), None
+
+
+_SOURCE_EXT_RE = re.compile(
+    r"(?i)(?<![A-Za-z0-9_./~-])((?:[\w.~-]+/)*[\w.-]+\.(?:rs|c|h|cc|cpp|cxx|hpp|py|js|ts|jsx|tsx|java|go))\b"
+)
+
+
+def parse_source_path(goal: str) -> str | None:
+    for m in _SOURCE_EXT_RE.finditer(goal):
+        p = m.group(1)
+        if "::" not in p and "://" not in p:
+            return p
+    return None
+
+
+def _contains_word(hay: str, word: str) -> bool:
+    return re.search(rf"(?<![\w/._-]){re.escape(word)}(?![\w/._-])", hay) is not None
 
 
 K_CORE_KIND_TOKENS = (
@@ -274,6 +305,7 @@ K_CORE_KIND_TOKENS = (
 KEEP_SELECTED_ON_KNOWN = frozenset(
     {
         "locate_known_symbol",
+        "comprehend_known_file",
         "mutate_via_template",
         "novel_splice",
         "non_ast_adapt",
@@ -295,7 +327,8 @@ def _comprehend_intent(g: str) -> bool:
     """Natural-language Read/Nav.
 
     No path::name → explore. Known path::name without edit/fix/patch →
-    locate_known_symbol (never land, never Job A edit-pack). Does not steal Mut.
+    locate_known_symbol (never land, never Job A edit-pack). Source FILE
+    without ::name → comprehend_known_file. Does not steal Mut.
     """
     return any(
         k in g
@@ -310,6 +343,67 @@ def _comprehend_intent(g: str) -> bool:
             "use-case",
             "usecase",
             "benefits",
+            "summarize",
+            "describe",
+            "overview",
+            "walk through",
+            "walkthrough",
+            "tell me about",
+            "review",
+            "look at",
+            "inspect",
+            "see how",
+            "why is",
+            "why does",
+            "analyze",
+            "audit",
+            "compare",
+            "document ",
+            "read ",
+            "show ",
+        )
+    ) or g.startswith("read ") or g.startswith("show ") or g in ("read", "show")
+
+
+def _improve_intent(g: str) -> bool:
+    return any(k in g for k in ("improve", "make better", "optimize", "refactor"))
+
+
+def _edit_intent(g: str) -> bool:
+    return any(
+        k in g for k in ("edit", "mutate", "change", "fix", "patch", "rewrite")
+    ) or _improve_intent(g)
+
+
+def _greenfield_intent(g: str) -> bool:
+    return any(
+        k in g
+        for k in (
+            "greenfield",
+            "fileroot",
+            "crate root",
+            "crateroot",
+            "new file",
+            "new module",
+            "create module",
+            "empty module",
+        )
+    ) or ("create" in g and "file" in g)
+
+
+def _non_ast_intent(g: str) -> bool:
+    return any(
+        k in g
+        for k in (
+            "non-ast",
+            "non_ast",
+            "json patch",
+            "yaml patch",
+            "markdown splice",
+            "heading hub",
+            "media adapter",
+            "rfc6902",
+            "lockfile refuse",
         )
     )
 
@@ -370,10 +464,9 @@ def _base_reply(**kwargs: Any) -> dict[str, Any]:
 def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) -> bool:
     g = goal.lower()
     known = bool(path and name)
+    path_only = bool(path) and not name
     pid = pb["id"]
-    edit_intent = any(
-        k in g for k in ("edit", "mutate", "change", "fix", "patch", "rewrite")
-    )
+    wants_edit = _edit_intent(g)
     loc_intent = any(
         k in g for k in ("locate", "find symbol", "query_ast", "where is symbol")
     )
@@ -402,15 +495,26 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
     if pid == "locate_edit_known_symbol":
         return (
             known
-            and (edit_intent or not loc_intent)
+            and (wants_edit or not loc_intent)
             and not _mutate_template_intent(g)
-            and not (_comprehend_intent(g) and not edit_intent)
+            and not (_comprehend_intent(g) and not wants_edit)
         )
     if pid == "locate_known_symbol":
-        return known and (not edit_intent) and (loc_intent or _comprehend_intent(g))
+        return known and (not wants_edit) and (loc_intent or _comprehend_intent(g))
+    if pid == "comprehend_known_file":
+        return (
+            path_only
+            and not soak_intent
+            and not has_sast
+            and not has_heal
+            and not _mutate_template_intent(g)
+            and not _greenfield_intent(g)
+            and not _non_ast_intent(g)
+        )
     if pid == "explore_unknown_crate":
         return (
             (not known)
+            and (not path_only)
             and (not soak_intent)
             and (
                 any(
@@ -419,12 +523,13 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
                         "explore",
                         "unknown",
                         "atlas",
-                        "crate",
                         "where is",
                         "find file",
                     )
                 )
+                or _contains_word(g, "crate")
                 or _comprehend_intent(g)
+                or _improve_intent(g)
             )
             and "heavy roam" not in g
             and "roam world.rs" not in g
@@ -448,8 +553,9 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
             or ("roam" in g and "heavy roam" not in g and "roam world.rs" not in g)
         )
     if pid == "closed_loop_status":
-        return any(
-            k in g for k in ("promote", "closed-loop", "closed loop", "status", "list_promote")
+        return (
+            any(k in g for k in ("promote", "closed-loop", "closed loop", "list_promote", "status check"))
+            or ("status" in g and any(k in g for k in ("closed", "promote", "loop")))
         )
     if pid == "resume_null_delta":
         return any(
@@ -464,34 +570,9 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
             )
         )
     if pid == "greenfield_inject":
-        return any(
-            k in g
-            for k in (
-                "greenfield",
-                "fileroot",
-                "crate root",
-                "crateroot",
-                "new file",
-                "new module",
-                "create module",
-                "empty module",
-            )
-        ) or ("create" in g and "file" in g)
+        return _greenfield_intent(g)
     if pid == "non_ast_adapt":
-        return any(
-            k in g
-            for k in (
-                "non-ast",
-                "non_ast",
-                "json patch",
-                "yaml patch",
-                "markdown splice",
-                "heading hub",
-                "media adapter",
-                "rfc6902",
-                "lockfile refuse",
-            )
-        )
+        return _non_ast_intent(g)
     if pid == "scheduled_e_infinity_soak":
         return (not known) and soak_intent
     if pid == "verify_on_apply":
@@ -597,6 +678,14 @@ def _emit_calls(
                 }
             )
         return calls
+    if pid == "comprehend_known_file":
+        p = path or "crates/symbotree-daemon/src/mission_compiler.rs"
+        return [
+            {
+                "tool": "pack_context",
+                "arguments": {"mode": "comprehend", "path": p},
+            }
+        ]
     if pid == "explore_unknown_crate":
         return [
             {
@@ -1202,6 +1291,27 @@ def run_scripted_eval() -> dict[str, Any]:
         },
         {
             "goal": "how does crates/symbotree-daemon/src/allowlist.rs::from_names work",
+            "expect_playbook": "locate_known_symbol",
+            "expect_first": "query_ast_node",
+            "expect_seq": ["query_ast_node", "pack_context"],
+            "no_land": True,
+        },
+        {
+            "goal": "Can we improve the fluency feature in symbotree",
+            "expect_playbook": "explore_unknown_crate",
+            "expect_first": "pack_context",
+            "expect_seq": ["pack_context", "pack_context"],
+            "no_land": False,
+        },
+        {
+            "goal": "how does crates/symbotree-daemon/src/mission_compiler.rs work",
+            "expect_playbook": "comprehend_known_file",
+            "expect_first": "pack_context",
+            "expect_seq": ["pack_context"],
+            "no_land": True,
+        },
+        {
+            "goal": "read allowlist.rs::from_names",
             "expect_playbook": "locate_known_symbol",
             "expect_first": "query_ast_node",
             "expect_seq": ["query_ast_node", "pack_context"],
