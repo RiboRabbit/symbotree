@@ -292,7 +292,11 @@ def _k_core_kind_from_goal(goal: str) -> str | None:
 
 
 def _comprehend_intent(g: str) -> bool:
-    """Natural-language Read/Nav. Does not steal Job A or real Mut wording."""
+    """Natural-language Read/Nav.
+
+    No path::name → explore. Known path::name without edit/fix/patch →
+    locate_known_symbol (never land, never Job A edit-pack). Does not steal Mut.
+    """
     return any(
         k in g
         for k in (
@@ -396,9 +400,14 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
         )
     )
     if pid == "locate_edit_known_symbol":
-        return known and (edit_intent or not loc_intent) and not _mutate_template_intent(g)
+        return (
+            known
+            and (edit_intent or not loc_intent)
+            and not _mutate_template_intent(g)
+            and not (_comprehend_intent(g) and not edit_intent)
+        )
     if pid == "locate_known_symbol":
-        return known and loc_intent and not edit_intent
+        return known and (not edit_intent) and (loc_intent or _comprehend_intent(g))
     if pid == "explore_unknown_crate":
         return (
             (not known)
@@ -579,7 +588,15 @@ def _emit_calls(
     if pid == "locate_known_symbol":
         p = path or "crates/symbotree-daemon/src/allowlist.rs"
         n = name or "from_names"
-        return [{"tool": "query_ast_node", "arguments": {"path": p, "name": n}}]
+        calls = [{"tool": "query_ast_node", "arguments": {"path": p, "name": n}}]
+        if _comprehend_intent(goal.lower()):
+            calls.append(
+                {
+                    "tool": "pack_context",
+                    "arguments": {"mode": "comprehend", "path": p},
+                }
+            )
+        return calls
     if pid == "explore_unknown_crate":
         return [
             {
@@ -1175,6 +1192,20 @@ def run_scripted_eval() -> dict[str, Any]:
             "expect_first": "pack_context",
             "expect_seq": ["pack_context", "pack_context"],
             "no_land": False,
+        },
+        {
+            "goal": "understand allowlist.rs::from_names",
+            "expect_playbook": "locate_known_symbol",
+            "expect_first": "query_ast_node",
+            "expect_seq": ["query_ast_node", "pack_context"],
+            "no_land": True,
+        },
+        {
+            "goal": "how does crates/symbotree-daemon/src/allowlist.rs::from_names work",
+            "expect_playbook": "locate_known_symbol",
+            "expect_first": "query_ast_node",
+            "expect_seq": ["query_ast_node", "pack_context"],
+            "no_land": True,
         },
     ]
     land_ok = land_n = first_ok = first_n = follow_ok = follow_n = 0

@@ -420,8 +420,9 @@ fn k_core_kind_from_goal(g: &str) -> Option<&'static str> {
 
 fn comprehend_intent(g: &str) -> bool {
     // Natural-language Read/Nav (this session: "understand Fluency", "how does
-    // SelectPlaybook work", "use cases"). Must not steal Job A (known path::name
-    // still locate_edit) or a real Mut ("mutate via template parameterized_query").
+    // SelectPlaybook work", "use cases"). No path::name → explore. Known
+    // path::name without edit/fix/patch → locate_known_symbol (never land,
+    // never Job A edit-pack). Must not steal a real Mut.
     g.contains("understand")
         || g.contains("explain")
         || g.contains("how does")
@@ -512,9 +513,14 @@ fn initiation_matches(
         || g.contains("unseen hub");
     match p.id {
         "locate_edit_known_symbol" => {
-            known && (edit_intent || !loc_intent) && !mutate_template_intent(&g)
+            known
+                && (edit_intent || !loc_intent)
+                && !mutate_template_intent(&g)
+                && !(comprehend_intent(&g) && !edit_intent)
         }
-        "locate_known_symbol" => known && loc_intent && !edit_intent,
+        "locate_known_symbol" => {
+            known && !edit_intent && (loc_intent || comprehend_intent(&g))
+        }
         "explore_unknown_crate" => {
             !known
                 && !soak_intent
@@ -708,10 +714,21 @@ fn emit_calls_for(
                 .as_deref()
                 .unwrap_or("crates/symbotree-daemon/src/allowlist.rs");
             let name = name.as_deref().unwrap_or("from_names");
-            vec![ToolCall {
+            let mut calls = vec![ToolCall {
                 tool: "query_ast_node".into(),
                 arguments: json!({ "path": path, "name": name }),
-            }]
+            }];
+            // Comprehend+known: R1 pack after locate. Loc-only stays 1-call.
+            if comprehend_intent(&goal_text.to_ascii_lowercase()) {
+                calls.push(ToolCall {
+                    tool: "pack_context".into(),
+                    arguments: json!({
+                        "mode": "comprehend",
+                        "path": path,
+                    }),
+                });
+            }
+            calls
         }
         "explore_unknown_crate" => vec![
             ToolCall {
@@ -1162,8 +1179,8 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
     }
 
     // HARD RULE: known (path,name) defaults to locate_edit (never NAV/land-first).
-    // Loc-only playbook may win when initiation selected it; force_playbook may
-    // override to a non-land playbook; land emission on known = hard fail.
+    // Loc-only / comprehend-known (`locate_known_symbol`) may keep selection;
+    // force_playbook may override to a non-land playbook; land on known = hard fail.
     let forced = goal.force_playbook.is_some();
     let effective = if known && !forced {
         if keep_selected_on_known(selected.id) {
@@ -1540,6 +1557,26 @@ fn phase0_fixtures() -> Vec<Fixture> {
             expect_no_land: false,
             expect_sequence: &["pack_context", "pack_context"],
         },
+        Fixture {
+            goal: MissionGoal {
+                goal: "understand allowlist.rs::from_names".into(),
+                ..Default::default()
+            },
+            expect_playbook: "locate_known_symbol",
+            expect_first_tool: "query_ast_node",
+            expect_no_land: true,
+            expect_sequence: &["query_ast_node", "pack_context"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "how does crates/symbotree-daemon/src/allowlist.rs::from_names work".into(),
+                ..Default::default()
+            },
+            expect_playbook: "locate_known_symbol",
+            expect_first_tool: "query_ast_node",
+            expect_no_land: true,
+            expect_sequence: &["query_ast_node", "pack_context"],
+        },
     ]
 }
 
@@ -1594,20 +1631,29 @@ pub fn run_scripted_eval() -> ScriptedEvalReport {
                     .zip(f.expect_sequence.iter())
                     .all(|(a, b)| a == b)
             {
-                // Job A only: known-symbol *edit* must pack mode=edit.
-                // Locate-only (`locate_known_symbol`) is a 1-call sequence;
-                // requiring pack_context there under-counts follow-rate (11/12).
-                let edit_ok = if known
+                // Job A: known-symbol *edit* must pack mode=edit.
+                // Locate-only (`locate symbol`) is a 1-call sequence.
+                // Comprehend+known packs mode=comprehend (never edit, never land).
+                let mode_ok = if known
                     && reply.playbook_id == Some("locate_edit_known_symbol")
                 {
                     reply.next_calls.get(1).is_some_and(|c| {
                         c.tool == "pack_context"
                             && c.arguments.get("mode").and_then(|m| m.as_str()) == Some("edit")
                     })
+                } else if known && reply.playbook_id == Some("locate_known_symbol") {
+                    let packs: Vec<&ToolCall> = reply
+                        .next_calls
+                        .iter()
+                        .filter(|c| c.tool == "pack_context")
+                        .collect();
+                    packs.iter().all(|c| {
+                        c.arguments.get("mode").and_then(|m| m.as_str()) == Some("comprehend")
+                    })
                 } else {
                     true
                 };
-                if edit_ok {
+                if mode_ok {
                     follow_ok += 1;
                 }
             }
@@ -1906,14 +1952,31 @@ mod tests {
         assert_eq!(kind_in_docs.playbook_id, Some("explore_unknown_crate"));
         assert!(kind_in_docs.land_emitted);
 
-        // Known path::name + understand still Job A (never land-first).
+        // Known path::name + understand is Loc (query → pack comprehend), not Job A.
         let known_docs = compile_mission(&MissionGoal {
             goal: "understand allowlist.rs::from_names".into(),
             ..Default::default()
         });
-        assert_eq!(known_docs.playbook_id, Some("locate_edit_known_symbol"));
+        assert_eq!(known_docs.playbook_id, Some("locate_known_symbol"));
         assert!(!known_docs.land_emitted);
-        assert_eq!(known_docs.j_estimate, Some(220.0));
+        assert_eq!(known_docs.j_estimate, Some(130.0));
+        assert_eq!(known_docs.next_calls.len(), 2);
+        assert_eq!(known_docs.next_calls[0].tool, "query_ast_node");
+        assert_eq!(known_docs.next_calls[1].tool, "pack_context");
+        assert_eq!(
+            known_docs.next_calls[1]
+                .arguments
+                .get("mode")
+                .and_then(|v| v.as_str()),
+            Some("comprehend")
+        );
+        // Edit wording still wins Job A over comprehend.
+        let edit_docs = compile_mission(&MissionGoal {
+            goal: "edit and understand allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(edit_docs.playbook_id, Some("locate_edit_known_symbol"));
+        assert_eq!(edit_docs.j_estimate, Some(220.0));
     }
 
     #[test]

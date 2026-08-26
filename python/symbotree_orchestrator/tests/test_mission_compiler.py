@@ -122,9 +122,14 @@ def test_comprehend_intent_explores_instead_of_refuse_or_mut():
     )
     assert kind_in_docs["playbook_id"] == "explore_unknown_crate"
     known_docs = compile_mission("understand allowlist.rs::from_names")
-    assert known_docs["playbook_id"] == "locate_edit_known_symbol"
+    assert known_docs["playbook_id"] == "locate_known_symbol"
     assert known_docs["land_emitted"] is False
-    assert known_docs["j_estimate"] == 220.0
+    assert known_docs["j_estimate"] == 130.0
+    assert known_docs["next_calls"][0]["tool"] == "query_ast_node"
+    assert known_docs["next_calls"][1]["arguments"]["mode"] == "comprehend"
+    edit_docs = compile_mission("edit and understand allowlist.rs::from_names")
+    assert edit_docs["playbook_id"] == "locate_edit_known_symbol"
+    assert edit_docs["j_estimate"] == 220.0
 
 
 def test_novel_splice_full():
