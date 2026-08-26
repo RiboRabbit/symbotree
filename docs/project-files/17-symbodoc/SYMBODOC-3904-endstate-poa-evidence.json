@@ -1,0 +1,243 @@
+{
+  "adr": "docs/project-files/17-symbodoc/SYMBODOC-3901-architecture-adr.md",
+  "allowlist_byte_stable": true,
+  "allowlist_diff_vs": "origin/main",
+  "catalog_close_allowed": true,
+  "claim_bound": "gate_pass_iff_epic_s7_rows_cited_and_mcp_tools_new_eq_0_and_allowlist_stable_and_3809_3810_json_unmodified_and_next_open_48_none_and_next_open_49_none",
+  "clamp_ratio_r": 17,
+  "complexity": {
+    "journal_lookup": "O(K)=O(1) with K=8",
+    "journal_push_pop": "O(1)",
+    "journal_space": "O(8*|body|) <= 64k tokens under 8000 dispatch clamp",
+    "span_clamp": "O(|pred|+|cite|) tokenize + linear UTF-8 walk"
+  },
+  "epic": "SYMBODOC-3900",
+  "forbidden_not_achieved": [
+    "rho recooked",
+    "clamp-before-mask",
+    "since=turn:N falls through to roam",
+    "schema_prefix journaled",
+    "new MCP tool or mode",
+    "next_open(48) reopened"
+  ],
+  "gate_pass": true,
+  "gate_pass_predicate": {
+    "forbidden": [
+      "recook SYMBODOC-3809-session-report.json",
+      "recook SYMBODOC-3810-endstate-poa-evidence.json",
+      "advertise session rho",
+      "clamp before secret_guard",
+      "journal schema_prefix",
+      "new MCP tool or mode",
+      "widen public autonomy-edge / allowlist.rs",
+      "reopen next_open(48)",
+      "start Phase 50 in this PR"
+    ],
+    "formula": "gate_pass <=> epic §7 rows cited AND mcp_tools_new=0 AND allowlist byte-stable AND 3809/3810 JSON unmodified AND next_open(48) is None AND next_open(49) is None AND r=ceil(Q_0.95)=17 re-derived"
+  },
+  "historical_3809": {
+    "path": "docs/project-files/17-symbodoc/SYMBODOC-3809-session-report.json",
+    "unmodified": true
+  },
+  "historical_3810": {
+    "path": "docs/project-files/17-symbodoc/SYMBODOC-3810-endstate-poa-evidence.json",
+    "unmodified": true
+  },
+  "json_3809_3810_byte_stable": true,
+  "live_mcp_smokes": "optional and not rho; not run for this close",
+  "mathematical_claim": "r = ceil(Q_0.95(e/c)) = 17 is an empirical robustness quantile (nearest-rank on n=9 fit ratios, holdout excluded), not an information-theoretic optimum. No closed form for best r exists without a loss on false-clamp vs token waste.",
+  "mcp_tools_expected": 17,
+  "mcp_tools_new": 0,
+  "mode_enum_len": 9,
+  "next_open_48": null,
+  "next_open_49": null,
+  "pattern": "docs/project-files/17-symbodoc/SYMBODOC-3810-endstate-poa-evidence.json",
+  "phase": 49,
+  "phase48_still_closed": true,
+  "phase49_closed_iff": "gate_pass==true AND catalog.next_open(49) is None AND SYMBODOC-3904 implemented AND epic SYMBODOC-3900 Complete",
+  "phase50_started": false,
+  "rho_advertised": false,
+  "rows": [
+    {
+      "citations": [
+        "docs/project-files/17-symbodoc/SYMBODOC-3901-span-ratio.json",
+        "docs/project-files/17-symbodoc/scripts/measure_span_ratio.py",
+        "crates/symbotree-decoder/tests/span_ratio_measure.rs::measure_span_ratio_pins_r_ceil_p95",
+        "crates/symbotree-daemon/src/span_clamp.rs::clamp_ratio_r_is_at_least_ceil_p95",
+        "crates/symbotree-daemon/src/span_clamp.rs::CLAMP_RATIO_R=17"
+      ],
+      "id": "r_pinned",
+      "metric": "r pinned = ceil(Q_0.95) on fit corpus",
+      "notes": "n=9 fit; p50=5.25; p95=p100=16.25; r_ceil_p95=17; holdout mixed-conflict/openapi.json excluded from fit",
+      "required": true,
+      "status": "pass",
+      "target": 17
+    },
+    {
+      "citations": [
+        "crates/symbotree-daemon/src/symbodoc.rs::span_clamp_holdout_must_cite_unclamped"
+      ],
+      "id": "holdout_unclamped_recall",
+      "metric": "held-out legit cite unclamped recall",
+      "notes": "samples/symbodoc/mixed-conflict/openapi.json MUST POST /items; span_clamped=false; returned==available",
+      "required": true,
+      "status": "pass",
+      "target": ">=0.95"
+    },
+    {
+      "citations": [
+        "crates/symbotree-daemon/src/span_clamp.rs::wide_cite_clamps_to_b",
+        "crates/symbotree-daemon/src/symbodoc.rs::span_clamp_wide_cite_via_markdown_section"
+      ],
+      "id": "wide_cite_span_clamped",
+      "metric": "wide-cite span_clamped",
+      "notes": "constructed e>r c markdown section; ok=true; returned<=B; span_clamped=true",
+      "required": true,
+      "status": "pass",
+      "target": 1.0
+    },
+    {
+      "citations": [
+        "crates/symbotree-daemon/src/symbodoc.rs::span_clamp_secret_masked_after_clamp",
+        "crates/symbotree-daemon/src/symbodoc.rs::pack_docs_cite"
+      ],
+      "id": "secret_survives_clamp",
+      "metric": "CACHE-203 mask still present after clamp",
+      "notes": "D19: cite_bytes → clamp_cite → secret_guard; mask marker #CRED_",
+      "required": true,
+      "status": "pass",
+      "target": "mask present"
+    },
+    {
+      "citations": [
+        "crates/symbotree-daemon/src/symbodoc.rs::mixed_code_then_docs_iso_vocab_extra_prefix_s_is_zero"
+      ],
+      "id": "extra_docs_s_zero",
+      "metric": "extra docs S on mixed iso-vocab",
+      "notes": "3811 test unchanged; extra prefix S=0",
+      "required": true,
+      "status": "pass",
+      "target": 0
+    },
+    {
+      "citations": [
+        "crates/symbotree-daemon/src/symbodoc.rs::land_quest_travel_still_docs_forbidden_after_3811"
+      ],
+      "id": "land_docs_refuse_before_clamp",
+      "metric": "land/quest/travel + docs refuse before clamp",
+      "notes": "docs_forbidden_primitive; no span_clamped / clamp_ratio_r / code_tokens_returned",
+      "required": true,
+      "status": "pass",
+      "target": "docs_forbidden_primitive"
+    },
+    {
+      "citations": [
+        "crates/symbotree-daemon/src/pack_reply_journal.rs::turn_window_after_nine_packs"
+      ],
+      "id": "ring_window_after_t9",
+      "metric": "ring window after T=9",
+      "notes": "turn:1 miss (turn_journal_miss, empty_delta!=true); turns 2..9 hit; digit since=2 hits",
+      "required": true,
+      "status": "pass",
+      "target": "turn 1 miss; 2..9 hit"
+    },
+    {
+      "citations": [
+        "crates/symbotree-daemon/src/pack_reply_journal.rs::turn_window_after_nine_packs",
+        "crates/symbotree-daemon/src/pack_reply_journal.rs::ok_false_is_not_journaled",
+        "crates/symbotree-daemon/src/pack_reply_journal.rs::parse_rejects_hex_hs_and_out_of_range"
+      ],
+      "id": "out_of_window_ok_false",
+      "metric": "out-of-window",
+      "notes": "ok=false refuse_code=turn_journal_miss; not empty_delta=true; not silent roam",
+      "required": true,
+      "status": "pass",
+      "target": "ok=false"
+    },
+    {
+      "citations": [
+        "crates/symbotree-daemon/src/pack_reply_journal.rs::rewind_after_evolve_delta_is_stale"
+      ],
+      "id": "stale_rewind",
+      "metric": "stale rewind iff live H(S) != stored",
+      "notes": "hash-equality; Merkle H(S) not Shannon; Evict_B snapshot unchanged; rewind does not increment turn_seq",
+      "required": true,
+      "status": "pass",
+      "target": "stale=true"
+    },
+    {
+      "citations": [
+        "crates/symbotree-daemon/src/symbodoc.rs::mcp_tools_new_is_zero_and_mode_enum_unchanged",
+        "crates/symbotree-daemon/src/mcp.rs"
+      ],
+      "id": "mcp_tools_new",
+      "metric": "mcp_tools_new",
+      "notes": "17 tools; 9-value mode enum; mcp.rs byte-stable vs origin/main in this PR",
+      "required": true,
+      "status": "pass",
+      "target": 0
+    },
+    {
+      "citations": [
+        "crates/symbotree-daemon/src/symbodoc.rs::pack_context_schema_delta_vs_main_le_80"
+      ],
+      "id": "tool_schema_delta",
+      "metric": "tool-schema Delta",
+      "notes": "D25: honesty fields are reply JSON; no pack_context schema property added",
+      "required": true,
+      "status": "pass",
+      "target": "<=80"
+    },
+    {
+      "citations": [
+        "docs/project-files/17-symbodoc/SYMBODOC-3809-session-report.json",
+        "docs/project-files/17-symbodoc/SYMBODOC-3810-endstate-poa-evidence.json",
+        "docs/project-files/17-symbodoc/SYMBODOC-3810-session-report.json"
+      ],
+      "id": "json_3809_3810_byte_stable",
+      "metric": "3809 / 3810 JSON",
+      "notes": "git diff --exit-code origin/main on the three files",
+      "required": true,
+      "status": "pass",
+      "target": "byte-stable"
+    },
+    {
+      "citations": [
+        "python/symbotree_orchestrator/tests/test_catalog.py::test_catalog_loads_phases",
+        "agents/tickets.yaml"
+      ],
+      "id": "next_open_49",
+      "metric": "next_open(49)",
+      "notes": "3901 accepted; 3902-3904 implemented; epic Complete; no Phase 50 ticket",
+      "required": true,
+      "status": "pass",
+      "target": null
+    },
+    {
+      "citations": [
+        "python/symbotree_orchestrator/tests/test_catalog.py::test_catalog_loads_phases",
+        "agents/tickets.yaml"
+      ],
+      "id": "next_open_48",
+      "metric": "next_open(48)",
+      "notes": "Phase 48 stays closed (D26)",
+      "required": true,
+      "status": "pass",
+      "target": null
+    }
+  ],
+  "stress_test": [
+    "Miller 7±2 does not prove K=8; keep 8 because acceptance is the T=9 window, not optimality",
+    "K=1 would beat K=8 on RAM for last-pack recall; out of scope",
+    "8000 dispatch clamp already stops mega-cites; D is the claim-relative cap; both stay"
+  ],
+  "supplementary_citations": {
+    "a_gt_B_heal_empty": "crates/symbotree-daemon/src/symbodoc.rs::span_unrecoverable_does_not_ingest_heal",
+    "code_path_frozen": "crates/symbotree-daemon/src/symbodoc.rs::code_comprehend_edit_path_unchanged_hello_rs",
+    "docs_cite_journaled": "crates/symbotree-daemon/src/pack_reply_journal.rs::docs_cite_ok_true_is_journaled",
+    "hex_since_still_roam": "crates/symbotree-daemon/src/pack_reply_journal.rs::hex_since_is_not_intercepted",
+    "ok_false_not_journaled": "crates/symbotree-daemon/src/pack_reply_journal.rs::ok_false_is_not_journaled",
+    "schema_prefix_not_stored": "crates/symbotree-daemon/src/pack_reply_journal.rs::first_pack_schema_prefix_not_stored",
+    "utf8_safe": "crates/symbotree-daemon/src/span_clamp.rs::utf8_never_splits_codepoint"
+  }
+}

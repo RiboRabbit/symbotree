@@ -1,7 +1,7 @@
 # SYMBODOC-3904 | Edge suite + PoA close (Phase 49)
 
 **Type:** Ticket  
-**Status:** Pending  
+**Status:** Implemented (`gate_pass=true`; `next_open(49)=None`)  
 **Priority:** 216  
 **Depends on:** SYMBODOC-3902, SYMBODOC-3903  
 **Epic:** SYMBODOC-3900  
