@@ -178,5 +178,6 @@ Fallback: a **single** extra enum `docs` if models ignore focus tokens (still no
 - Measured code economics: `docs/project-files/08-ctxpack/CTXPACK-1802-session-report.json`
 - Pack rules: `.cursor/rules/symbotree-pack-context.mdc`
 - Non-AST MD adapter: AGENT-3707 (splice only — not claim pack)
-- Catalog: `agents/tickets.yaml` phase 48
+- Catalog: `agents/tickets.yaml` phase 48 (`next_open(48)=None`)
 - Metric ratchet: `docs/project-files/17-symbodoc/SYMBODOC-3800-metric-ratchet-v1.md`
+- Successor (Phase 49, product-asked): `SYMBODOC-3900-cite-span-journal-epic.md`

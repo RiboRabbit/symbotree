@@ -6737,5 +6737,82 @@ phases:
           docs-first S=349, second-call schema_emitted=false, roam ppr_wired,
           mixed iso_vocab extra S=0, evolve empty-Δ envelope 40,
           land/quest/travel+docs: forbidden. Live is not ρ. next_open(48)=None.
-          Epic SYMBODOC-3800 Complete. Do not start Phase 49.
+          Epic SYMBODOC-3800 Complete. Do not start Phase 49 in the 3810 PR.
+          Successor SYMBODOC-3900 (Phase 49) is a later product ask.
         depends_on: [SYMBODOC-3807, SYMBODOC-3809, SYMBODOC-3811]
+
+  - id: 49
+    name: Cite-span honesty + pack-reply journal
+    goal: >
+      Claim-bounded docs cite evidence (span-ratio cap on pack_docs_cite) and a
+      session-local FIFO of the last 8 successful pack_context bodies rewindable
+      via since=turn:N. No new MCP tool or mode. Phase 48 stays closed.
+      Private plane only; autonomy-edge byte-stable; mcp_tools_new=0.
+    tickets:
+      - id: SYMBODOC-3901
+        title: ADR + measure span-ratio r + since=turn:N contract
+        epic: SYMBODOC-3900
+        priority: 213
+        status: pending
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3900-cite-span-journal-epic.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3901-architecture-adr.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3800-documentation-claim-packing-epic.md,
+            docs/project-files/README.md,
+          ]
+        notes: >
+          PENDING. Architecture freeze D19–D28. Measure r = ceil(p95(e/c)) on
+          samples/symbodoc fixtures; do not invent r. No daemon rewrite.
+          next_open(49)=SYMBODOC-3901. next_open(48)=None.
+        depends_on: []
+
+      - id: SYMBODOC-3902
+        title: Span-ratio clamp on pack_docs_cite
+        epic: SYMBODOC-3900
+        priority: 214
+        status: pending
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3902-span-ratio-clamp.md,
+            crates/symbotree-daemon/src/symbodoc.rs,
+            crates/symbotree-decoder/src/symbodoc/claim.rs,
+            crates/symbotree-daemon/src/structured_refuse.rs,
+            crates/symbotree-daemon/tests/symbodoc_edge_cases.rs,
+          ]
+        notes: >
+          PENDING. Feature D. Clamp after cite_bytes, before secret_guard.
+          Refuse docs_span_unrecoverable is not heal-queued. Depends 3901 r pin.
+        depends_on: [SYMBODOC-3901]
+
+      - id: SYMBODOC-3903
+        title: Pack-reply ring of 8 (since=turn:N)
+        epic: SYMBODOC-3900
+        priority: 215
+        status: pending
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3903-pack-reply-journal.md,
+            crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/structured_refuse.rs,
+          ]
+        notes: >
+          PENDING. Feature C. Session-local FIFO K=8 of ok=true pack bodies.
+          Intercept since=turn:N before world roam. Never store schema_prefix.
+          Distinct from roam/evolve since=H(S).
+        depends_on: [SYMBODOC-3901]
+
+      - id: SYMBODOC-3904
+        title: Edge suite + PoA close
+        epic: SYMBODOC-3900
+        priority: 216
+        status: pending
+        paths:
+          [
+            docs/project-files/17-symbodoc/SYMBODOC-3904-edge-suite-poa.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3900-cite-span-journal-epic.md,
+          ]
+        notes: >
+          PENDING. Close Phase 49 only on gate_pass. Do not recook 3809/3810.
+          next_open(49)→None at close. Do not start Phase 50 in the close PR.
+        depends_on: [SYMBODOC-3902, SYMBODOC-3903]

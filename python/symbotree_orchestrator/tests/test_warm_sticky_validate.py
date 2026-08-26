@@ -74,12 +74,9 @@ def test_warm_sticky_3205_closes_epic():
     assert closed["catalog_next_open_phase25"] is None
     # Phase 27 WORLD / Phase 28 E4 / Phase 47 fluency may be product-asked next_open.
     nxt = closed["catalog_next_open"]
-    assert (
-        nxt is None
-        or str(nxt).startswith("WORLD-330")
-        or str(nxt).startswith("CLOUD-16")
-        or str(nxt).startswith("AGENT-37")
-    )
+    from symbotree_orchestrator.catalog import is_allowed_successor_next_open
+
+    assert is_allowed_successor_next_open(nxt)
     assert closed["statuses"]["TINF-3201"] == "implemented"
     assert closed["statuses"]["TINF-3202"] == "implemented"
     assert closed["statuses"]["TINF-3203"] == "implemented"

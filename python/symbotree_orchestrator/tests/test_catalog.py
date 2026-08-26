@@ -1,6 +1,10 @@
 from pathlib import Path
 
-from symbotree_orchestrator.catalog import load_catalog, repo_root_from
+from symbotree_orchestrator.catalog import (
+    is_allowed_successor_next_open,
+    load_catalog,
+    repo_root_from,
+)
 
 
 def test_repo_root_detection():
@@ -260,3 +264,19 @@ def test_catalog_loads_phases():
     assert catalog.next_open(29) is None
     assert catalog.next_open(31) is None
     assert catalog.next_open(32) is None
+    # Phase 48 SymboDoc claim packing closed; Phase 49 successor is open.
+    assert catalog.next_open(48) is None
+    assert catalog.get("SYMBODOC-3810").status == "implemented"
+    assert catalog.get("SYMBODOC-3901") is not None
+    assert catalog.get("SYMBODOC-3901").epic == "SYMBODOC-3900"
+    assert catalog.get("SYMBODOC-3901").status == "pending"
+    assert catalog.get("SYMBODOC-3902").status == "pending"
+    assert catalog.get("SYMBODOC-3903").status == "pending"
+    assert catalog.get("SYMBODOC-3904").status == "pending"
+    assert catalog.next_open(49) is not None
+    assert catalog.next_open(49).id == "SYMBODOC-3901"
+    nxt49 = catalog.next_open()
+    assert nxt49 is not None and nxt49.id == "SYMBODOC-3901"
+    assert is_allowed_successor_next_open("SYMBODOC-3901")
+    assert is_allowed_successor_next_open(None)
+    assert not is_allowed_successor_next_open("STREAM-302")

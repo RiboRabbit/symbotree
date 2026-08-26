@@ -13,7 +13,10 @@ import re
 from pathlib import Path
 from typing import Any
 
-from symbotree_orchestrator.catalog import load_catalog
+from symbotree_orchestrator.catalog import (
+    is_allowed_successor_next_open,
+    load_catalog,
+)
 from symbotree_orchestrator.world_clinic import (
     FROZEN_AUTONOMY_EDGE_TOOLS,
     run_clinic_bridge,
@@ -422,12 +425,9 @@ def check_epic_closed(root: Path) -> dict[str, Any]:
 
     if phase27_id is not None:
         status_issues.append(f"catalog.next_open(27)={phase27_id}")
-    # Phase 28 CLOUD-1607 E4 and/or Phase 47 AGENT-3700 fluency may be open by
-    # product ask; only CLOUD-16* / AGENT-370* allowed as global next_open after
-    # WORLD close (no silent STREAM/heal reopen).
-    allowed_successor = next_open_id is None or str(next_open_id).startswith(
-        "CLOUD-16"
-    ) or str(next_open_id).startswith("AGENT-37")
+    # Product-asked successor epics may own global next_open after WORLD close
+    # (no silent STREAM/heal reopen). Allowlist: catalog.SUCCESSOR_NEXT_OPEN_PREFIXES.
+    allowed_successor = is_allowed_successor_next_open(next_open_id)
     if not allowed_successor:
         status_issues.append(f"catalog.next_open()={next_open_id}")
 

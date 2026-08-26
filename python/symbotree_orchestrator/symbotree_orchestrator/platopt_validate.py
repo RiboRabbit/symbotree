@@ -10,7 +10,10 @@ import json
 from pathlib import Path
 from typing import Any
 
-from symbotree_orchestrator.catalog import load_catalog
+from symbotree_orchestrator.catalog import (
+    is_allowed_successor_next_open,
+    load_catalog,
+)
 
 PLATOPT_TICKETS = {
     "PLATOPT-3201",
@@ -552,21 +555,12 @@ def check_epic_closed(root: Path) -> dict[str, Any]:
         status_issues.append(f"catalog.next_open(25)={phase25_id}")
     if phase26_id is not None:
         status_issues.append(f"catalog.next_open(26)={phase26_id}")
-    # Phase 27 WORLD-3300 / Phase 28 CLOUD-1607 E4 / Phase 47 AGENT-3700 may be
-    # open by product ask. Only WORLD-330* / CLOUD-16* / AGENT-370* allowed as
-    # global next_open after PLATOPT close.
-    if next_open_id is not None and not (
-        str(next_open_id).startswith("WORLD-330")
-        or str(next_open_id).startswith("CLOUD-16")
-        or str(next_open_id).startswith("AGENT-37")
-    ):
+    # Product-asked successor epics may own global next_open after PLATOPT close.
+    # Allowlist: catalog.SUCCESSOR_NEXT_OPEN_PREFIXES.
+    if not is_allowed_successor_next_open(next_open_id):
         status_issues.append(f"catalog.next_open()={next_open_id}")
 
-    successor_ok = next_open_id is None or str(next_open_id).startswith(
-        "WORLD-330"
-    ) or str(next_open_id).startswith("CLOUD-16") or str(next_open_id).startswith(
-        "AGENT-37"
-    )
+    successor_ok = is_allowed_successor_next_open(next_open_id)
     return {
         "ok": not missing_files
         and not missing_symbols
