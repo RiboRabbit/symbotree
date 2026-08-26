@@ -34,7 +34,7 @@ MATURITY_CONTENT_HASH = (
 )
 LAND_ON_KNOWN_DELTA_J_FLOOR = 1154.0
 CONTINUATION_J_HAT = 20.0
-CONTINUATION_TICKET = "AGENT-3716"
+CONTINUATION_TICKET = "AGENT-3717"
 
 # Phase-0/1 optimal J from COGARCH-3525 / AGENT-3703 agent_tool_paths.
 _OPT_J = {
@@ -73,6 +73,19 @@ _PLAYBOOKS: list[dict[str, Any]] = [
             "bare query_ast_node without name",
         ],
         "j_hat": _OPT_J["locate_known_symbol"],
+    },
+    {
+        "id": "comprehend_known_file",
+        "maturity": "full",
+        "steps": ["INIT", "READ", "DONE"],
+        "stop_when": "pack_context mode=comprehend on the source FILE; never land; no nameless query",
+        "refuse_if": [
+            "pack_context mode=land",
+            "pack_context mode=roam",
+            "pack_context mode=edit without node_id",
+            "query_ast_node without name (path-only index dump)",
+        ],
+        "j_hat": 80.0,
     },
     {
         "id": "explore_unknown_crate",
@@ -253,15 +266,33 @@ def weight_source() -> str:
 
 def parse_path_name(goal: str) -> tuple[str | None, str | None]:
     trimmed = goal.strip()
-    if not trimmed or "::" not in trimmed:
+    if not trimmed:
         return None, None
-    left, right = trimmed.rsplit("::", 1)
-    left = re.sub(r"^(edit|Edit)\s+", "", left.strip())
-    path = left.split()[-1] if left.split() else left
-    name = right.strip().split()[0] if right.strip() else ""
-    if path and name:
-        return path, name
-    return None, None
+    if "::" in trimmed:
+        left, right = trimmed.rsplit("::", 1)
+        left = re.sub(r"^(edit|Edit)\s+", "", left.strip())
+        path = left.split()[-1] if left.split() else left
+        name = right.strip().split()[0] if right.strip() else ""
+        if path and name:
+            return path, name
+    return parse_source_path(trimmed), None
+
+
+_SOURCE_EXT_RE = re.compile(
+    r"(?i)(?<![A-Za-z0-9_./~-])((?:[\w.~-]+/)*[\w.-]+\.(?:rs|c|h|cc|cpp|cxx|hpp|py|js|ts|jsx|tsx|java|go))\b"
+)
+
+
+def parse_source_path(goal: str) -> str | None:
+    for m in _SOURCE_EXT_RE.finditer(goal):
+        p = m.group(1)
+        if "::" not in p and "://" not in p:
+            return p
+    return None
+
+
+def _contains_word(hay: str, word: str) -> bool:
+    return re.search(rf"(?<![\w/._-]){re.escape(word)}(?![\w/._-])", hay) is not None
 
 
 K_CORE_KIND_TOKENS = (
@@ -276,6 +307,7 @@ K_CORE_KIND_TOKENS = (
 KEEP_SELECTED_ON_KNOWN = frozenset(
     {
         "locate_known_symbol",
+        "comprehend_known_file",
         "mutate_via_template",
         "novel_splice",
         "non_ast_adapt",
@@ -293,8 +325,95 @@ def _k_core_kind_from_goal(goal: str) -> str | None:
     return None
 
 
+def _comprehend_intent(g: str) -> bool:
+    """Natural-language Read/Nav.
+
+    No path::name → explore. Known path::name without edit/fix/patch →
+    locate_known_symbol (never land, never Job A edit-pack). Source FILE
+    without ::name → comprehend_known_file. Does not steal Mut.
+    """
+    return any(
+        k in g
+        for k in (
+            "understand",
+            "explain",
+            "how does",
+            "how do ",
+            "what is",
+            "what are",
+            "use case",
+            "use-case",
+            "usecase",
+            "benefits",
+            "summarize",
+            "describe",
+            "overview",
+            "walk through",
+            "walkthrough",
+            "tell me about",
+            "review",
+            "look at",
+            "inspect",
+            "see how",
+            "why is",
+            "why does",
+            "analyze",
+            "audit",
+            "compare",
+            "document ",
+            "read ",
+            "show ",
+        )
+    ) or g.startswith("read ") or g.startswith("show ") or g in ("read", "show")
+
+
+def _improve_intent(g: str) -> bool:
+    return any(k in g for k in ("improve", "make better", "optimize", "refactor"))
+
+
+def _edit_intent(g: str) -> bool:
+    return any(
+        k in g for k in ("edit", "mutate", "change", "fix", "patch", "rewrite")
+    ) or _improve_intent(g)
+
+
+def _greenfield_intent(g: str) -> bool:
+    return any(
+        k in g
+        for k in (
+            "greenfield",
+            "fileroot",
+            "crate root",
+            "crateroot",
+            "new file",
+            "new module",
+            "create module",
+            "empty module",
+        )
+    ) or ("create" in g and "file" in g)
+
+
+def _non_ast_intent(g: str) -> bool:
+    return any(
+        k in g
+        for k in (
+            "non-ast",
+            "non_ast",
+            "json patch",
+            "yaml patch",
+            "markdown splice",
+            "heading hub",
+            "media adapter",
+            "rfc6902",
+            "lockfile refuse",
+        )
+    )
+
+
 def _mutate_template_intent(g: str) -> bool:
     lower = g.lower()
+    if _comprehend_intent(lower):
+        return False
     return _k_core_kind_from_goal(g) is not None or any(
         k in lower
         for k in (
@@ -350,10 +469,9 @@ def _base_reply(**kwargs: Any) -> dict[str, Any]:
 def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) -> bool:
     g = goal.lower()
     known = bool(path and name)
+    path_only = bool(path) and not name
     pid = pb["id"]
-    edit_intent = any(
-        k in g for k in ("edit", "mutate", "change", "fix", "patch", "rewrite")
-    )
+    wants_edit = _edit_intent(g)
     loc_intent = any(
         k in g for k in ("locate", "find symbol", "query_ast", "where is symbol")
     )
@@ -380,16 +498,43 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
         )
     )
     if pid == "locate_edit_known_symbol":
-        return known and (edit_intent or not loc_intent) and not _mutate_template_intent(g)
+        return (
+            known
+            and (wants_edit or not loc_intent)
+            and not _mutate_template_intent(g)
+            and not (_comprehend_intent(g) and not wants_edit)
+        )
     if pid == "locate_known_symbol":
-        return known and loc_intent and not edit_intent
+        return known and (not wants_edit) and (loc_intent or _comprehend_intent(g))
+    if pid == "comprehend_known_file":
+        return (
+            path_only
+            and not soak_intent
+            and not has_sast
+            and not has_heal
+            and not _mutate_template_intent(g)
+            and not _greenfield_intent(g)
+            and not _non_ast_intent(g)
+        )
     if pid == "explore_unknown_crate":
         return (
             (not known)
+            and (not path_only)
             and (not soak_intent)
-            and any(
-                k in g
-                for k in ("explore", "unknown", "atlas", "crate", "where is", "find file")
+            and (
+                any(
+                    k in g
+                    for k in (
+                        "explore",
+                        "unknown",
+                        "atlas",
+                        "where is",
+                        "find file",
+                    )
+                )
+                or _contains_word(g, "crate")
+                or _comprehend_intent(g)
+                or _improve_intent(g)
             )
             and "heavy roam" not in g
             and "roam world.rs" not in g
@@ -413,8 +558,9 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
             or ("roam" in g and "heavy roam" not in g and "roam world.rs" not in g)
         )
     if pid == "closed_loop_status":
-        return any(
-            k in g for k in ("promote", "closed-loop", "closed loop", "status", "list_promote")
+        return (
+            any(k in g for k in ("promote", "closed-loop", "closed loop", "list_promote", "status check"))
+            or ("status" in g and any(k in g for k in ("closed", "promote", "loop")))
         )
     if pid == "resume_null_delta":
         return any(
@@ -429,34 +575,9 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
             )
         )
     if pid == "greenfield_inject":
-        return any(
-            k in g
-            for k in (
-                "greenfield",
-                "fileroot",
-                "crate root",
-                "crateroot",
-                "new file",
-                "new module",
-                "create module",
-                "empty module",
-            )
-        ) or ("create" in g and "file" in g)
+        return _greenfield_intent(g)
     if pid == "non_ast_adapt":
-        return any(
-            k in g
-            for k in (
-                "non-ast",
-                "non_ast",
-                "json patch",
-                "yaml patch",
-                "markdown splice",
-                "heading hub",
-                "media adapter",
-                "rfc6902",
-                "lockfile refuse",
-            )
-        )
+        return _non_ast_intent(g)
     if pid == "scheduled_e_infinity_soak":
         return (not known) and soak_intent
     if pid == "verify_on_apply":
@@ -553,7 +674,23 @@ def _emit_calls(
     if pid == "locate_known_symbol":
         p = path or "crates/symbotree-daemon/src/allowlist.rs"
         n = name or "from_names"
-        return [{"tool": "query_ast_node", "arguments": {"path": p, "name": n}}]
+        calls = [{"tool": "query_ast_node", "arguments": {"path": p, "name": n}}]
+        if _comprehend_intent(goal.lower()):
+            calls.append(
+                {
+                    "tool": "pack_context",
+                    "arguments": {"mode": "comprehend", "path": p},
+                }
+            )
+        return calls
+    if pid == "comprehend_known_file":
+        p = path or "crates/symbotree-daemon/src/mission_compiler.rs"
+        return [
+            {
+                "tool": "pack_context",
+                "arguments": {"mode": "comprehend", "path": p},
+            }
+        ]
     if pid == "explore_unknown_crate":
         return [
             {
@@ -1017,7 +1154,7 @@ def _compile_continuation(
                 "same_payload_retry",
                 {
                     "action": "do_not_retry_same_payload",
-                    "note": "AGENT-3716: never re-request the same payload.",
+                    "note": "AGENT-3717: never re-request the same payload.",
                 },
             )
         return finish([proposed], kind, True, None, hint)
@@ -1029,7 +1166,7 @@ def _compile_continuation(
                 return same_or_emit(
                     nxt,
                     "lower_threshold",
-                    {"action": "follow_next_calls_in_order", "note": "AGENT-3716 R4b: lower threshold."},
+                    {"action": "follow_next_calls_in_order", "note": "AGENT-3717 R4b: lower threshold."},
                 )
         return finish(
             [],
@@ -1046,7 +1183,7 @@ def _compile_continuation(
                 return same_or_emit(
                     nxt,
                     "narrow_clamp",
-                    {"action": "follow_next_calls_in_order", "note": "AGENT-3716 R5: narrow clamp."},
+                    {"action": "follow_next_calls_in_order", "note": "AGENT-3717 R5: narrow clamp."},
                 )
         return finish(
             [],
@@ -1063,7 +1200,7 @@ def _compile_continuation(
             return same_or_emit(
                 surg,
                 "bind_surgery",
-                {"action": "follow_next_calls_in_order", "note": "AGENT-3716: edit → surgery dry_run."},
+                {"action": "follow_next_calls_in_order", "note": "AGENT-3717: edit → surgery dry_run."},
             )
 
     h, nid = _extract_hash_node(last_reply)
@@ -1080,7 +1217,7 @@ def _compile_continuation(
             return same_or_emit(
                 _bind_placeholders(edit, last_reply),
                 "bind_edit",
-                {"action": "follow_next_calls_in_order", "note": "AGENT-3716: bound pack_context edit."},
+                {"action": "follow_next_calls_in_order", "note": "AGENT-3717: bound pack_context edit."},
             )
 
     if last_reply.get("ok") is False:
@@ -1089,7 +1226,7 @@ def _compile_continuation(
             return same_or_emit(
                 rec,
                 "recovery_hint",
-                {"action": "follow_next_calls_in_order", "note": "AGENT-3716: refuse is the next playbook."},
+                {"action": "follow_next_calls_in_order", "note": "AGENT-3717: refuse is the next playbook."},
             )
 
     if prev:
@@ -1109,7 +1246,7 @@ def _compile_continuation(
                     "done",
                     True,
                     None,
-                    {"action": "stop", "note": "AGENT-3716: playbook exhausted."},
+                    {"action": "stop", "note": "AGENT-3717: playbook exhausted."},
                 )
             nxt = planned[idx + 1]
             if _call_mode(nxt) == "edit":
@@ -1117,7 +1254,7 @@ def _compile_continuation(
             return same_or_emit(
                 nxt,
                 "bind_edit",
-                {"action": "follow_next_calls_in_order", "note": "AGENT-3716: next unique playbook call."},
+                {"action": "follow_next_calls_in_order", "note": "AGENT-3717: next unique playbook call."},
             )
 
     return finish(
@@ -1201,7 +1338,7 @@ def compile_mission(
             recovery_hint={
                 "action": "narrow_goal_or_force_playbook",
                 "next_call": {
-                    "note": "Add path::name or explore/sast/navigate/status keywords",
+                    "note": "Add path::name or explore/understand/explain/sast/navigate/status keywords",
                     "tool": "mission_compiler",
                 },
             },
@@ -1449,6 +1586,55 @@ def run_scripted_eval() -> dict[str, Any]:
             "expect_seq": ["query_ast_node", "pack_context"],
             "no_land": True,
         },
+        {
+            "goal": "How does the mission compiler SelectPlaybook work",
+            "expect_playbook": "explore_unknown_crate",
+            "expect_first": "pack_context",
+            "expect_seq": ["pack_context", "pack_context"],
+            "no_land": False,
+        },
+        {
+            "goal": "Understand the fluency feature including parameterized_query",
+            "expect_playbook": "explore_unknown_crate",
+            "expect_first": "pack_context",
+            "expect_seq": ["pack_context", "pack_context"],
+            "no_land": False,
+        },
+        {
+            "goal": "understand allowlist.rs::from_names",
+            "expect_playbook": "locate_known_symbol",
+            "expect_first": "query_ast_node",
+            "expect_seq": ["query_ast_node", "pack_context"],
+            "no_land": True,
+        },
+        {
+            "goal": "how does crates/symbotree-daemon/src/allowlist.rs::from_names work",
+            "expect_playbook": "locate_known_symbol",
+            "expect_first": "query_ast_node",
+            "expect_seq": ["query_ast_node", "pack_context"],
+            "no_land": True,
+        },
+        {
+            "goal": "Can we improve the fluency feature in symbotree",
+            "expect_playbook": "explore_unknown_crate",
+            "expect_first": "pack_context",
+            "expect_seq": ["pack_context", "pack_context"],
+            "no_land": False,
+        },
+        {
+            "goal": "how does crates/symbotree-daemon/src/mission_compiler.rs work",
+            "expect_playbook": "comprehend_known_file",
+            "expect_first": "pack_context",
+            "expect_seq": ["pack_context"],
+            "no_land": True,
+        },
+        {
+            "goal": "read allowlist.rs::from_names",
+            "expect_playbook": "locate_known_symbol",
+            "expect_first": "query_ast_node",
+            "expect_seq": ["query_ast_node", "pack_context"],
+            "no_land": True,
+        },
     ]
     land_ok = land_n = first_ok = first_n = follow_ok = follow_n = 0
     for f in fixtures:
@@ -1481,7 +1667,7 @@ def run_scripted_eval() -> dict[str, Any]:
     land_skip = 1.0 if land_n == 0 else land_ok / land_n
     first_rate = 1.0 if first_n == 0 else first_ok / first_n
     follow_rate = 1.0 if follow_n == 0 else follow_ok / follow_n
-    gate = land_skip >= 1.0 and first_rate >= 0.95 and follow_rate >= 0.90 and j_eq
+    gate = land_skip >= 1.0 and first_rate >= 0.95 and follow_rate >= 0.95 and j_eq
     return {
         "fixture_count": len(fixtures),
         "land_skip_rate": land_skip,

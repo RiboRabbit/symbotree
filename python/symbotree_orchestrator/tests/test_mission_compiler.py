@@ -110,6 +110,55 @@ def test_mutate_via_template_full():
     assert heal_known["next_calls"][2]["arguments"]["replacement_kind"] == "heal_off_by_one"
 
 
+def test_comprehend_intent_explores_instead_of_refuse_or_mut():
+    how = compile_mission(
+        "How does the mission compiler SelectPlaybook and emit next_calls"
+    )
+    assert how["ok"] is True
+    assert how["playbook_id"] == "explore_unknown_crate"
+    assert how["land_emitted"] is True
+    kind_in_docs = compile_mission(
+        "Understand the fluency feature including parameterized_query rails"
+    )
+    assert kind_in_docs["playbook_id"] == "explore_unknown_crate"
+    known_docs = compile_mission("understand allowlist.rs::from_names")
+    assert known_docs["playbook_id"] == "locate_known_symbol"
+    assert known_docs["land_emitted"] is False
+    assert known_docs["j_estimate"] == 130.0
+    assert known_docs["next_calls"][0]["tool"] == "query_ast_node"
+    assert known_docs["next_calls"][1]["arguments"]["mode"] == "comprehend"
+    edit_docs = compile_mission("edit and understand allowlist.rs::from_names")
+    assert edit_docs["playbook_id"] == "locate_edit_known_symbol"
+    assert edit_docs["j_estimate"] == 220.0
+    improve = compile_mission("Can we improve the fluency feature in symbotree")
+    assert improve["ok"] is True
+    assert improve["playbook_id"] == "explore_unknown_crate"
+    assert improve["land_emitted"] is True
+    file_how = compile_mission(
+        "how does crates/symbotree-daemon/src/mission_compiler.rs work"
+    )
+    assert file_how["playbook_id"] == "comprehend_known_file"
+    assert file_how["land_emitted"] is False
+    assert file_how["j_estimate"] == 80.0
+    assert file_how["next_calls"][0]["arguments"]["mode"] == "comprehend"
+    assert (
+        file_how["next_calls"][0]["arguments"]["path"]
+        == "crates/symbotree-daemon/src/mission_compiler.rs"
+    )
+    read_known = compile_mission("read allowlist.rs::from_names")
+    assert read_known["playbook_id"] == "locate_known_symbol"
+    assert read_known["j_estimate"] == 130.0
+    assert read_known["next_calls"][1]["arguments"]["mode"] == "comprehend"
+    improve_known = compile_mission(
+        "improve crates/symbotree-daemon/src/mission_compiler.rs::initiation_matches"
+    )
+    assert improve_known["playbook_id"] == "locate_edit_known_symbol"
+    compare = compile_mission("compare locate_edit and mutate_via_template")
+    assert compare["playbook_id"] == "explore_unknown_crate"
+    mut_file = compile_mission("parameterized_query on samples/intent/raw_sql.rs")
+    assert mut_file["playbook_id"] == "mutate_via_template"
+
+
 def test_novel_splice_full():
     r = compile_mission("splice please", force_playbook="novel_splice")
     assert r["ok"] is True
@@ -189,7 +238,7 @@ def test_scripted_eval_gates():
     report = run_scripted_eval()
     assert report["land_skip_rate"] == 1.0
     assert report["first_call_optimal_rate"] >= 0.95
-    assert report["follow_rate"] >= 0.90
+    assert report["follow_rate"] >= 0.95
     assert report["known_symbol_j_equals_bare_query_edit"] is True
     assert report["gate_pass"] is True
     assert report["mcp_tools_new"] == 0
@@ -222,7 +271,7 @@ def test_catalog_bound_and_mcp_refuse(tmp_path, monkeypatch):
     assert report["harness_optimal_beats_naive"]["ok"] is True
 
 
-def test_fluency_3716_bind_edit_from_query_reply():
+def test_fluency_3717_bind_edit_from_query_reply():
     r = compile_mission(
         "edit allowlist.rs::from_names",
         last_reply={
@@ -246,7 +295,7 @@ def test_fluency_3716_bind_edit_from_query_reply():
     assert r["playbook_id"] == "locate_edit_known_symbol"
 
 
-def test_fluency_3716_narrow_clamp_and_same_payload():
+def test_fluency_3717_narrow_clamp_and_same_payload():
     r = compile_mission(
         "explore unknown crate atlas",
         last_call={
@@ -287,7 +336,7 @@ def test_fluency_3716_narrow_clamp_and_same_payload():
     assert same["next_calls"] == []
 
 
-def test_fluency_3716_context_loss_and_recovery_hint():
+def test_fluency_3717_context_loss_and_recovery_hint():
     loss = compile_mission(
         "explore unknown crate atlas",
         last_call={
@@ -330,15 +379,14 @@ def test_fluency_3716_context_loss_and_recovery_hint():
     assert rec["next_calls"][0]["tool"] == "query_ast_node"
 
 
-def test_fluency_3716_job_a_unchanged_and_improve_does_not_land():
+def test_fluency_3717_job_a_unchanged_and_product_ask_explores():
     golden = compile_mission("edit allowlist.rs::from_names")
     assert golden["continued"] is False
     assert golden["j_estimate"] == 220.0
     assert len(golden["next_calls"]) == 2
     improve = compile_mission("improve fluency: compile recovery next_call")
-    assert improve["ok"] is False
-    assert improve["refuse_code"] == "no_matching_playbook"
-    assert improve["land_emitted"] is False
+    assert improve["ok"] is True
+    assert improve["playbook_id"] == "explore_unknown_crate"
     land = compile_mission(
         "edit allowlist.rs::from_names",
         last_reply={

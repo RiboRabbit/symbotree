@@ -115,7 +115,8 @@ Fleet fluency under multi-host          ✅ AGENT-3712 (unlock granted tip-local
 Task algebra suite                      ✅ AGENT-3713
 PoA / phase 47 close                    ✅ AGENT-3714 (gate_pass=true; next_open(47)=None; F10/multi-host/MCP quarantine)
 Fluency Mut playbook Full               ✅ AGENT-3715 (`mutate_via_template`; Ĵ=270; Job A non-regress; catalog stays closed)
-Fluency continuation                    ✅ AGENT-3716 (`--last-reply` unique next call; refuse-as-playbook; Phase 50; `next_open(47)` stays None)
+Fluency comprehend known file           ✅ AGENT-3716 (pack FILE without land; improve-fluency explores; `next_open(47)` stays None)
+Fluency continuation                    ✅ AGENT-3717 (`--last-reply` unique next call; refuse-as-playbook; Phase 50; `next_open(47)` stays None)
 ```
 
 ---
@@ -301,16 +302,29 @@ Follow-on after Phase-47 close. Does **not** reopen `next_open(47)`. Product nam
 | **QA** | exact kind tokens only (`parameterized_query`, not substring `parameterize`) |
 | **Status** | **implemented** (catalog closed; no public edge widen; no L5 flip) |
 
-### AGENT-3716 — Fluency continuation (refuse-as-playbook)
+### AGENT-3716 — Fluency comprehend known file + product-ask initiation
 
-Follow-on after AGENT-3715. Does **not** reopen `next_open(47)`. Phase 50.
+Follow-on after AGENT-3715 / comprehend-intent. Does **not** reopen `next_open(47)`.
+
+| | |
+|--|--|
+| **Builds** | `comprehend_known_file` Full Ĵ=80; `crates/` word-boundary; improve-without-path explores; Read verbs on `path::name` locate+comprehend |
+| **Deps** | AGENT-3715; #310/#311 comprehend-intent |
+| **Claim** | `"Can we improve the fluency feature"` compiles; FILE-without-`::name` never lands; Job A/Mut non-regress |
+| **Metric** | Ĵ=80 pack-one-file; land_emitted=false on `crates/…/*.rs` Reads; follow-rate 1.0 |
+| **Gate** | Job A Γ non-regress; Mut kind tokens; `mcp_tools_new=0` |
+| **Status** | **implemented** (catalog closed) |
+
+### AGENT-3717 — Fluency continuation (refuse-as-playbook)
+
+Follow-on after AGENT-3715/3716. Does **not** reopen `next_open(47)`. Phase 50.
 
 | | |
 |--|--|
 | **Builds** | `compile --last-reply`: bind query→edit, narrow clamp, lower threshold on `context_loss`, emit `recovery_hint.next_call`; refuse `same_payload_retry` |
-| **Deps** | AGENT-3702/3703 compiler; AGENT-3715 Mut rail |
+| **Deps** | AGENT-3702/3703 compiler; AGENT-3715 Mut rail; AGENT-3716 comprehend initiation |
 | **Claim** | After turn 1, \(H(a\mid g,R)\) collapses to one unique call; \(E=0\) vs same-payload retry; Job A without `last_reply` non-regress; `mcp_tools_new=0` |
-| **Metric** | bind_edit Ĵ=20; clamp drops to 1 path; context_loss 80→60; known-symbol land refuse; improve-fluency does not land |
+| **Metric** | bind_edit Ĵ=20; clamp drops to 1 path; context_loss 80→60; known-symbol land refuse |
 | **Gate** | Job A Γ non-regress; `|P|≤32`; maturity pin unchanged |
 | **QA** | never retry same fingerprint; never land on known `path::name` |
 | **Status** | **implemented** |

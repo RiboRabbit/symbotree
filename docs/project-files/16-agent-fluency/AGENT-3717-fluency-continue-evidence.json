@@ -1,5 +1,5 @@
 {
-  "ticket": "AGENT-3716",
+  "ticket": "AGENT-3717",
   "epic": "AGENT-3700",
   "product": "Fluency",
   "phase": 50,
@@ -8,7 +8,7 @@
   "measured_at": "2026-08-26T21:30:00Z",
   "branch": "cursor/fluency-continue-from-reply-252a",
   "tip_sha": "dd34dbd",
-  "claim": "Fluency continuation: compile --last-reply emits one unique next call from MCP honesty fields (bind_edit, narrow_clamp, lower_threshold, recovery_hint). same_payload_retry refuse. Known path::name never lands. Job A without last_reply stays locate_edit Ĵ=220. Vague improve-fluency stays no_matching_playbook (does not land). mcp_tools_new=0; |P|<=32; no autonomy-edge widen; no L5 flip; maturity pin unchanged. next_open(47/48/49/50)=None.",
+  "claim": "Fluency continuation: compile --last-reply emits one unique next call from MCP honesty fields (bind_edit, narrow_clamp, lower_threshold, recovery_hint). same_payload_retry refuse. Known path::name never lands. Job A without last_reply stays locate_edit Ĵ=220. AGENT-3716 product-ask explore is unchanged (improve-fluency compiles). mcp_tools_new=0; |P|<=32; no autonomy-edge widen; no L5 flip; maturity pin unchanged. next_open(47/48/49/50)=None.",
   "assumptions": {
     "j_model": "J=1*T+50*S+200*E",
     "continuation_j_hat": 20.0,
@@ -60,9 +60,10 @@
       "next_calls_len": 2,
       "land_emitted": false
     },
-    "improve_fluency_does_not_land": {
-      "refuse_code": "no_matching_playbook",
-      "land_emitted": false
+    "product_ask_explore_from_3716": {
+      "goal": "improve fluency without last_reply",
+      "playbook_id": "explore_unknown_crate",
+      "note": "AGENT-3716 initiation; continuation does not steal it"
     },
     "mcp_tools_new": 0,
     "autonomy_edge_widen": false,
@@ -70,8 +71,8 @@
     "maturity_pin_unchanged": true
   },
   "tests": {
-    "rust_mission_compiler": "25 passed (9 AGENT-3716 continuation + Job A / Mut / scripted_eval non-regress)",
-    "rust_agent_3716": "ok",
+    "rust_mission_compiler": "continuation tests + Job A / Mut / scripted_eval non-regress",
+    "rust_agent_3717": "ok",
     "rust_agent_3702": "ok",
     "rust_agent_3703": "ok",
     "python_mission_compiler_and_catalog": "20 passed",
@@ -82,7 +83,7 @@
     "job_a_j": 220.0,
     "bind_edit_j": 20.0,
     "same_payload_retry": "same_payload_retry",
-    "improve_refuse": "no_matching_playbook"
+    "improve_explores": "explore_unknown_crate"
   },
   "surfaces": {
     "mcp_tools_new": 0,
@@ -100,6 +101,6 @@
     "MCP tool mission",
     "SYMBOTREE_ALLOW_TOOLS=all on public",
     "autonomy-edge widen",
-    "mapping vague 'improve' to land/explore"
+    "stealing AGENT-3716 product-ask explore without last_reply"
   ]
 }

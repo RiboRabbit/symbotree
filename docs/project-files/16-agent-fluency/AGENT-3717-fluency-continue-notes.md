@@ -1,4 +1,4 @@
-# AGENT-3716 — Fluency continuation (refuse-as-playbook)
+# AGENT-3717 — Fluency continuation (refuse-as-playbook)
 
 **Status:** Implemented  
 **Epic:** AGENT-3700 (follow-on; does **not** reopen `next_open(47)`)  
@@ -36,8 +36,8 @@ dispatch on honesty fields, then at most one planned-call scan):
 Remaining Ĵ after Loc is bound: `CONTINUATION_J_HAT=20` (Read only, \(E=0\)).
 Same-payload retry would have been \(T_{\mathrm{last}}+200\).
 
-Vague “improve fluency” still `no_matching_playbook` — it must **not** land-first
-(explore Ĵ=1623). Continuation is the recovery rail, not a second world.
+Product-asks (“improve fluency”) without `last_reply` follow AGENT-3716 explore
+initiation. Continuation is the recovery rail after an MCP reply, not a second world.
 
 ## Invoke
 

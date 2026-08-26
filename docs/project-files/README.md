@@ -284,11 +284,14 @@ artifacts; they are grouped here by role and epic ID.
 | `AGENT-3702-mission-compiler-notes.md` | `AGENT-3702` | Mission compiler notes + MCP refuse path |
 | `AGENT-3702-agent-prompt-pack.md` | `AGENT-3702` | Cursor skill / prompt consuming `next_calls[]` |
 | `AGENT-3702-mission-compiler-evidence.json` | `AGENT-3702` | Land-skip / first-call / follow-rate gates |
-| `FLUENCY.md` | Fluency | Product name + Mut rail (AGENT-3715) + continuation rail (AGENT-3716) |
+| `FLUENCY.md` | Fluency | Product name + Mut (3715) + comprehend FILE (3716) + continuation (3717) |
 | `AGENT-3715-fluency-mutate-template-notes.md` | `AGENT-3715` | Graduate K_core Mut playbook Full without stealing Job A |
 | `AGENT-3715-fluency-mutate-template-evidence.json` | `AGENT-3715` | Mut Ĵ=270 / Job A Ĵ=220 / `mcp_tools_new=0` |
-| `AGENT-3716-fluency-continue-notes.md` | `AGENT-3716` | Refuse-as-playbook continuation (`--last-reply`) |
-| `AGENT-3716-fluency-continue-evidence.json` | `AGENT-3716` | bind_edit Ĵ=20 / same_payload_retry / Job A non-regress |
+| `AGENT-3715-live-mcp-evidence.json` | `AGENT-3715` | Live private-plane Mut dry_run + Job A after PR #308 redeploy |
+| `AGENT-3716-comprehend-known-file-notes.md` | `AGENT-3716` | Pack known FILE without land; improve-fluency explores |
+| `AGENT-3716-comprehend-known-file-evidence.json` | `AGENT-3716` | Ĵ=80 file pack / follow-rate 1.0 / `mcp_tools_new=0` |
+| `AGENT-3717-fluency-continue-notes.md` | `AGENT-3717` | Refuse-as-playbook continuation (`--last-reply`) |
+| `AGENT-3717-fluency-continue-evidence.json` | `AGENT-3717` | bind_edit Ĵ=20 / same_payload_retry / Job A non-regress |
 
 ## 17 — SymboDoc Documentation Claim Packing — Phase 48
 

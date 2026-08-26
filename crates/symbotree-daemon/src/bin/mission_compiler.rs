@@ -37,10 +37,10 @@ enum Cmd {
         force_playbook: Option<String>,
         #[arg(long)]
         world_id: Option<String>,
-        /// AGENT-3716: JSON object (or path to JSON file) of the last MCP reply.
+        /// AGENT-3717: JSON object (or path to JSON file) of the last MCP reply.
         #[arg(long)]
         last_reply: Option<String>,
-        /// AGENT-3716: JSON object of the tool call that produced last_reply.
+        /// AGENT-3717: JSON object of the tool call that produced last_reply.
         #[arg(long)]
         last_call: Option<String>,
     },

@@ -1,4 +1,4 @@
-//! AGENT-3716 integration: Fluency continuation under LOAD=0.
+//! AGENT-3717 integration: Fluency continuation under LOAD=0.
 //!
 //! Bind query→edit, refuse same-payload retry, never land on known symbols.
 //! mcp_tools_new=0. Does not register MCP `mission`.
@@ -15,7 +15,7 @@ use symbotree_daemon::mission_compiler::{
 static ENV_LOCK: Mutex<()> = Mutex::new(());
 
 #[test]
-fn agent_3716_continuation_gates() {
+fn agent_3717_continuation_gates() {
     let _g = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let names: Vec<_> = mcp_tools().into_iter().map(|t| t.name).collect();
     assert!(!names.iter().any(|n| n == "mission"));
