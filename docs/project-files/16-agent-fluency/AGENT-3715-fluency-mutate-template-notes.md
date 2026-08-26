@@ -18,11 +18,13 @@ Graduate `mutate_via_template` from `stub_not_yet` to **Full** and name the surf
 
 ## Gates
 
-| Metric | Target |
-|--------|--------|
-| force_playbook Mut | ok, maturity=full, surgery in next_calls, dry_run |
-| auto kind | `parameterized_query` → mutate_via_template |
-| Job A | `edit allowlist.rs::from_names` → locate_edit, Ĵ=220 |
-| SQL helper fixture | `parameterize SQL helper` + path::name → locate_edit |
-| land on Mut | false |
-| suite Cov_T | uncovered_count=0 |
+| Metric | Target | Measured |
+|--------|--------|----------|
+| force_playbook Mut | ok, maturity=full, surgery in next_calls, dry_run | ok / full / Ĵ=270 / dry_run |
+| auto kind | `parameterized_query` → mutate_via_template | pass |
+| Job A | `edit allowlist.rs::from_names` → locate_edit, Ĵ=220 | pass (Γ=8.64) |
+| SQL helper fixture | `parameterize SQL helper` + path::name → locate_edit | pass |
+| `heal_off_by_one` | Mut, not heal_queue_drain | pass |
+| land on Mut | false | false |
+| suite Cov_T | uncovered_count=0 | 0 (cov_t=1.0, \|F\|=146) |
+| mcp_tools_new | 0 | 0 |
