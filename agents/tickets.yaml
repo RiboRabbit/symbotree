@@ -6753,18 +6753,23 @@ phases:
         title: ADR + measure span-ratio r + since=turn:N contract
         epic: SYMBODOC-3900
         priority: 213
-        status: pending
+        status: accepted
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3900-cite-span-journal-epic.md,
             docs/project-files/17-symbodoc/SYMBODOC-3901-architecture-adr.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3901-span-ratio.json,
+            docs/project-files/17-symbodoc/scripts/measure_span_ratio.py,
+            crates/symbotree-decoder/tests/span_ratio_measure.rs,
             docs/project-files/17-symbodoc/SYMBODOC-3800-documentation-claim-packing-epic.md,
             docs/project-files/README.md,
           ]
         notes: >
-          PENDING. Architecture freeze D19–D28. Measure r = ceil(p95(e/c)) on
-          samples/symbodoc fixtures; do not invent r. No daemon rewrite.
-          next_open(49)=SYMBODOC-3901. next_open(48)=None.
+          ACCEPTED 2026-08-26. D19–D28 frozen. Measured r=ceil(Q_0.95)=17 on
+          samples/symbodoc (n=9 fit; holdout mixed-conflict/openapi.json MUST).
+          r is an empirical robustness quantile, not an information-theoretic
+          optimum. No daemon rewrite. next_open(49)=SYMBODOC-3902.
+          next_open(48)=None.
         depends_on: []
 
       - id: SYMBODOC-3902

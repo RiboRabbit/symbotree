@@ -1,7 +1,7 @@
 # SYMBODOC-3901 | ADR — Cite-span ratio + pack-reply journal contract
 
 **Type:** Ticket (epic SYMBODOC-3900)  
-**Status:** Pending (architecture freeze; **no daemon rewrite**)  
+**Status:** Accepted (architecture freeze; **no daemon rewrite**; \(r=17\) pinned)  
 **Priority:** 213  
 **Depends on:** SYMBODOC-3800 Complete  
 **Epic:** SYMBODOC-3900  
@@ -120,7 +120,7 @@ Emit `{n, p50, p95, p100, r_ceil_p95, rows[]}`. Pin `CLAMP_RATIO_R` to `r_ceil_p
 | Metric | Target | Status |
 |--------|-------:|--------|
 | D19–D28 written | 10/10 | this file |
-| \(r\) measured + pinned | JSON + constant | **pending script** |
+| \(r\) measured + pinned | JSON + constant | **r=17** (`SYMBODOC-3901-span-ratio.json`; constant lands in 3902) |
 | Daemon / MCP / allowlist / STREAM prefix | empty diff | required |
 | 3809 / 3810 JSON | byte-stable | required |
 | `next_open(49)` | SYMBODOC-3902 after accept | catalog |
