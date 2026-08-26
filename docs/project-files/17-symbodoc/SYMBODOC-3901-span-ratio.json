@@ -1,0 +1,133 @@
+{
+  "c_definition": "count(pred)",
+  "corpora": [
+    "openapi-only",
+    "md-only",
+    "mixed-conflict"
+  ],
+  "e_definition": "count(cite_bytes) unmasked",
+  "holdout_path": "samples/symbodoc/mixed-conflict/openapi.json",
+  "holdout_rule": "one fixture file: samples/symbodoc/mixed-conflict/openapi.json is excluded from the p95 fit (legit OpenAPI MUST). 3902 kill: unclamped recall ≥ 0.95 on that holdout. Not the md-only wide-cite tail — Q_0.95 is designed to clamp that 5% tail.",
+  "mathematical_claim": "r = ceil(Q_0.95(e/c)) is an empirical robustness quantile (tolerate a 5% tail of legitimately wide cites), not an information-theoretic optimum. No closed form for best r exists without a loss on false-clamp vs token waste.",
+  "n": 9,
+  "n_holdout": 1,
+  "n_skipped_c0": 0,
+  "p100": 16.25,
+  "p50": 5.25,
+  "p95": 16.25,
+  "quantile_method": "nearest-rank: Q_p = sorted[ceil(p*n)-1] on fit ratios (c>0, holdout excluded)",
+  "r_ceil_p95": 17,
+  "rows": [
+    {
+      "c": 4,
+      "claim_id": 5,
+      "corpus": "md-only",
+      "e": 65,
+      "h_claim": "735c7b4037092cdcd523e730a7095562fe318fc7a500dbc9e81b7cf6ec15e47c",
+      "holdout": false,
+      "path": "samples/symbodoc/md-only.md",
+      "pred": "h1:Orders guide",
+      "ratio": 16.25
+    },
+    {
+      "c": 4,
+      "claim_id": 6,
+      "corpus": "md-only",
+      "e": 20,
+      "h_claim": "fb2442ed82e41dfb671dac2849b3c9c30d7be511522e3b26697e5af342dd306c",
+      "holdout": false,
+      "path": "samples/symbodoc/md-only.md",
+      "pred": "h2:Create order",
+      "ratio": 5.0
+    },
+    {
+      "c": 3,
+      "claim_id": 7,
+      "corpus": "md-only",
+      "e": 30,
+      "h_claim": "1bd76b4262a373a634d81852854dc4a59438f021c0a888776fce9929f091cb18",
+      "holdout": false,
+      "path": "samples/symbodoc/md-only.md",
+      "pred": "h2:Examples",
+      "ratio": 10.0
+    },
+    {
+      "c": 4,
+      "claim_id": 8,
+      "corpus": "mixed-conflict",
+      "e": 40,
+      "h_claim": "99df647146b23d6cc39fdcf0e24d7f6e0f30a870f6bb146caf80c1e231e07f2f",
+      "holdout": false,
+      "path": "samples/symbodoc/mixed-conflict/README.md",
+      "pred": "h1:Items API",
+      "ratio": 10.0
+    },
+    {
+      "c": 4,
+      "claim_id": 9,
+      "corpus": "mixed-conflict",
+      "e": 21,
+      "h_claim": "a9c5279f999ab9840a9b17b194c260992622065c8887a4cfb15e08c92a1c83ef",
+      "holdout": false,
+      "path": "samples/symbodoc/mixed-conflict/README.md",
+      "pred": "h2:Create item",
+      "ratio": 5.25
+    },
+    {
+      "c": 3,
+      "claim_id": 10,
+      "corpus": "mixed-conflict",
+      "e": 2,
+      "h_claim": "ea7f39e1093bc86e8c4d2075a2b63d92c11adf5c01e4f78129103fce23303cab",
+      "holdout": true,
+      "path": "samples/symbodoc/mixed-conflict/openapi.json",
+      "pred": "POST /items",
+      "ratio": 0.6666666666666666
+    },
+    {
+      "c": 3,
+      "claim_id": 1,
+      "corpus": "openapi-only",
+      "e": 29,
+      "h_claim": "cafb049bd04db86eed6fef9ca5d1015074248d3cc4f29b7d714787b04c8fbf26",
+      "holdout": false,
+      "path": "samples/symbodoc/openapi-only.json",
+      "pred": "security:bearerAuth",
+      "ratio": 9.666666666666666
+    },
+    {
+      "c": 3,
+      "claim_id": 2,
+      "corpus": "openapi-only",
+      "e": 2,
+      "h_claim": "e7b5d26a5c5c276870ce27931ce2d0289e1cd9218aaba737aebd5293b430b3de",
+      "holdout": false,
+      "path": "samples/symbodoc/openapi-only.json",
+      "pred": "GET /health",
+      "ratio": 0.6666666666666666
+    },
+    {
+      "c": 3,
+      "claim_id": 3,
+      "corpus": "openapi-only",
+      "e": 2,
+      "h_claim": "05e39af4dc307641a8721ac43f8f19200466b8cb9a9e6690e3bf299c2ba6a797",
+      "holdout": false,
+      "path": "samples/symbodoc/openapi-only.json",
+      "pred": "POST /orders",
+      "ratio": 0.6666666666666666
+    },
+    {
+      "c": 7,
+      "claim_id": 4,
+      "corpus": "openapi-only",
+      "e": 6,
+      "h_claim": "14383fe6f71243ab898c421357ab76a5654285362c745e4873ff7b5150846bdd",
+      "holdout": false,
+      "path": "samples/symbodoc/openapi-only.json",
+      "pred": "GET /orders/{id}",
+      "ratio": 0.8571428571428571
+    }
+  ],
+  "tokenizer": "ApproxCl100kTokenizer"
+}

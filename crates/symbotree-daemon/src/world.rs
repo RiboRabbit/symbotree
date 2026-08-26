@@ -226,6 +226,30 @@ fn world_registry() -> &'static Mutex<HashMap<String, WorldState>> {
     REGISTRY.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// SYMBODOC-3903: live Merkle \(H(S)\) for rewind staleness. Read-only; does
+/// not roam, evolve, or Evict_B (D28).
+pub(crate) fn peek_live_h_s(world_id: &str) -> Option<String> {
+    world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(world_id)
+        .map(|s| s.h_s.clone())
+}
+
+/// Evict_B snapshot: (horizon_len, retained_stream_tokens). Rewind must not
+/// change this (3903 test 5).
+#[cfg(test)]
+pub(crate) fn peek_evict_b_snapshot(world_id: &str) -> Option<(usize, usize)> {
+    world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(world_id)
+        .map(|s| {
+            let tokens = s.horizon.iter().map(|h| h.stream_tokens).sum();
+            (s.horizon.len(), tokens)
+        })
+}
+
 /// Resolve world session key. LIVE-0004: blank/whitespace `world_id` returns
 /// `Err(structured_refuse)` so callers can `Ok(refuse)` instead of opaque `-32000`.
 fn resolve_world_id(req: &PackContextRequest) -> Result<String, Value> {

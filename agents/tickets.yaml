@@ -6753,66 +6753,85 @@ phases:
         title: ADR + measure span-ratio r + since=turn:N contract
         epic: SYMBODOC-3900
         priority: 213
-        status: pending
+        status: accepted
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3900-cite-span-journal-epic.md,
             docs/project-files/17-symbodoc/SYMBODOC-3901-architecture-adr.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3901-span-ratio.json,
+            docs/project-files/17-symbodoc/scripts/measure_span_ratio.py,
+            crates/symbotree-decoder/tests/span_ratio_measure.rs,
             docs/project-files/17-symbodoc/SYMBODOC-3800-documentation-claim-packing-epic.md,
             docs/project-files/README.md,
           ]
         notes: >
-          PENDING. Architecture freeze D19–D28. Measure r = ceil(p95(e/c)) on
-          samples/symbodoc fixtures; do not invent r. No daemon rewrite.
-          next_open(49)=SYMBODOC-3901. next_open(48)=None.
+          ACCEPTED 2026-08-26. D19–D28 frozen. Measured r=ceil(Q_0.95)=17 on
+          samples/symbodoc (n=9 fit; holdout mixed-conflict/openapi.json MUST).
+          r is an empirical robustness quantile, not an information-theoretic
+          optimum. No daemon rewrite. Phase 49 closed: next_open(49)=None.
+          next_open(48)=None.
         depends_on: []
 
       - id: SYMBODOC-3902
         title: Span-ratio clamp on pack_docs_cite
         epic: SYMBODOC-3900
         priority: 214
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3902-span-ratio-clamp.md,
+            crates/symbotree-daemon/src/span_clamp.rs,
             crates/symbotree-daemon/src/symbodoc.rs,
             crates/symbotree-decoder/src/symbodoc/claim.rs,
             crates/symbotree-daemon/src/structured_refuse.rs,
-            crates/symbotree-daemon/tests/symbodoc_edge_cases.rs,
+            crates/symbotree-daemon/src/lib.rs,
           ]
         notes: >
-          PENDING. Feature D. Clamp after cite_bytes, before secret_guard.
-          Refuse docs_span_unrecoverable is not heal-queued. Depends 3901 r pin.
+          IMPLEMENTED 2026-08-26. D19–D21, D25. CLAMP_RATIO_R=17 from 3901 JSON.
+          pack_docs_cite: cite_bytes → clamp_cite → secret_guard. Honesty fields
+          span_clamped / claim_bound / code_tokens_returned / code_tokens_available /
+          clamp_ratio_r on ok=true. a>B → docs_span_unrecoverable, not heal-queued.
+          land/quest/travel refuse before cite (no clamp honesty). Mixed iso-vocab
+          extra S=0 unchanged. Complexity O(|pred|+|cite|). Phase 49 closed.
         depends_on: [SYMBODOC-3901]
 
       - id: SYMBODOC-3903
         title: Pack-reply ring of 8 (since=turn:N)
         epic: SYMBODOC-3900
         priority: 215
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3903-pack-reply-journal.md,
+            crates/symbotree-daemon/src/pack_reply_journal.rs,
             crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/lib.rs,
             crates/symbotree-daemon/src/structured_refuse.rs,
           ]
         notes: >
-          PENDING. Feature C. Session-local FIFO K=8 of ok=true pack bodies.
-          Intercept since=turn:N before world roam. Never store schema_prefix.
-          Distinct from roam/evolve since=H(S).
+          IMPLEMENTED 2026-08-26. D23, D24, D27, D28. Ring K=8 keyed by session_id.
+          Intercept since=turn:N or all-digit N≤10^6 at top of pack_context
+          (before roam). Miss → turn_journal_miss (not empty_delta). Hex since
+          still roam/evolve. Never store schema_prefix. Rewind does not increment
+          turn_seq. Docs cite ok=true is journaled; ok=false is not.
+          Phase 49 closed.
         depends_on: [SYMBODOC-3901]
 
       - id: SYMBODOC-3904
         title: Edge suite + PoA close
         epic: SYMBODOC-3900
         priority: 216
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3904-edge-suite-poa.md,
+            docs/project-files/17-symbodoc/SYMBODOC-3904-endstate-poa-evidence.json,
             docs/project-files/17-symbodoc/SYMBODOC-3900-cite-span-journal-epic.md,
           ]
         notes: >
-          PENDING. Close Phase 49 only on gate_pass. Do not recook 3809/3810.
-          next_open(49)→None at close. Do not start Phase 50 in the close PR.
+          IMPLEMENTED 2026-08-26. gate_pass=true. Epic §7 rows cited.
+          r=17 re-derived; mcp_tools_new=0; allowlist byte-stable; 3809/3810
+          JSON unmodified. next_open(49)=None; next_open(48)=None.
+          Do not start Phase 50. Do not advertise session ρ.
         depends_on: [SYMBODOC-3902, SYMBODOC-3903]

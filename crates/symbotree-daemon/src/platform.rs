@@ -1030,46 +1030,56 @@ fn pack_context_edit(req: &PackContextRequest) -> Result<Value, PlatformError> {
 ///
 /// SYMBODOC-3808: `focus=docs:` reuses comprehend/edit/roam. No new mode enum.
 /// land/quest/travel on a docs task refuse (`docs_forbidden_primitive`).
+/// SYMBODOC-3903: `since=turn:N` intercepts **before** world roam / docs dispatch.
 pub fn pack_context(req: PackContextRequest) -> Result<Value, PlatformError> {
-    if crate::symbodoc::is_docs_task(&req) {
-        return crate::symbodoc::dispatch_docs(&req);
+    if let Some(n) = crate::pack_reply_journal::parse_turn_since(req.since.as_deref()) {
+        return crate::pack_reply_journal::rewind(&req, n);
+    }
+    let result = pack_context_dispatch(&req)?;
+    crate::pack_reply_journal::record_if_ok(&req, &result);
+    Ok(result)
+}
+
+fn pack_context_dispatch(req: &PackContextRequest) -> Result<Value, PlatformError> {
+    if crate::symbodoc::is_docs_task(req) {
+        return crate::symbodoc::dispatch_docs(req);
     }
     match req.mode.as_str() {
-        "comprehend" => pack_context_comprehend(&req),
-        "edit" => pack_context_edit(&req),
+        "comprehend" => pack_context_comprehend(req),
+        "edit" => pack_context_edit(req),
         "land" => {
-            let mut payload = crate::world::pack_context_land(&req)?;
-            attach_world_schema_prefix(&req, &mut payload);
+            let mut payload = crate::world::pack_context_land(req)?;
+            attach_world_schema_prefix(req, &mut payload);
             Ok(payload)
         }
         "roam" => {
-            let mut payload = crate::world::pack_context_roam(&req)?;
-            attach_world_schema_prefix(&req, &mut payload);
+            let mut payload = crate::world::pack_context_roam(req)?;
+            attach_world_schema_prefix(req, &mut payload);
             Ok(payload)
         }
         "travel" => {
-            let mut payload = crate::world::pack_context_travel(&req)?;
-            attach_world_schema_prefix(&req, &mut payload);
+            let mut payload = crate::world::pack_context_travel(req)?;
+            attach_world_schema_prefix(req, &mut payload);
             Ok(payload)
         }
         "probe" => {
-            let mut payload = crate::world::pack_context_probe(&req)?;
-            attach_world_schema_prefix(&req, &mut payload);
+            let mut payload = crate::world::pack_context_probe(req)?;
+            attach_world_schema_prefix(req, &mut payload);
             Ok(payload)
         }
         "quest" => {
-            let mut payload = crate::world::pack_context_quest(&req)?;
-            attach_world_schema_prefix(&req, &mut payload);
+            let mut payload = crate::world::pack_context_quest(req)?;
+            attach_world_schema_prefix(req, &mut payload);
             Ok(payload)
         }
         "evolve" => {
-            let mut payload = crate::world::pack_context_evolve(&req)?;
-            attach_world_schema_prefix(&req, &mut payload);
+            let mut payload = crate::world::pack_context_evolve(req)?;
+            attach_world_schema_prefix(req, &mut payload);
             Ok(payload)
         }
         "merge" => {
-            let mut payload = crate::world::pack_context_merge(&req)?;
-            attach_world_schema_prefix(&req, &mut payload);
+            let mut payload = crate::world::pack_context_merge(req)?;
+            attach_world_schema_prefix(req, &mut payload);
             Ok(payload)
         }
         other => Err(PlatformError::msg(format!(

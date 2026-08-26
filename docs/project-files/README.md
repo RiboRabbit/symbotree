@@ -309,9 +309,11 @@ artifacts; they are grouped here by role and epic ID.
 | `SYMBODOC-3810-live-mcp-evidence.json` | `SYMBODOC-3810` | Live docs smokes; Dual-Baseline ρ is the harness, not live MCP |
 | `SYMBODOC-3900-cite-span-journal-epic.md` | `SYMBODOC-3900` | Phase 49 epic: cite-span cap + pack-reply ring of 8 |
 | `SYMBODOC-3901-architecture-adr.md` | `SYMBODOC-3901` | ADR D19–D28; measure \(r\); no daemon rewrite |
+| `SYMBODOC-3901-span-ratio.json` | `SYMBODOC-3901` | Empirical \(Q_{0.95}(e/c)\); pinned \(r=17\) |
 | `SYMBODOC-3902-span-ratio-clamp.md` | `SYMBODOC-3902` | Feature D — clamp on `pack_docs_cite` |
 | `SYMBODOC-3903-pack-reply-journal.md` | `SYMBODOC-3903` | Feature C — session ring + `since=turn:N` |
 | `SYMBODOC-3904-edge-suite-poa.md` | `SYMBODOC-3904` | Phase 49 PoA close |
+| `SYMBODOC-3904-endstate-poa-evidence.json` | `SYMBODOC-3904` | Phase 49 Proof of Arrival (`gate_pass=true`; \(r=17\)) |
 
 ## Archive
 

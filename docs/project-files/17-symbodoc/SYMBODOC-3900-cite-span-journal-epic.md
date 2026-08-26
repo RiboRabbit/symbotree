@@ -1,7 +1,7 @@
 # SYMBODOC-3900 | Cite-span honesty + pack-reply journal
 
 **Type:** Epic (post–SYMBODOC-3800 / post–CTXPACK-1800)  
-**Status:** Open (`next_open(49)=SYMBODOC-3901`)  
+**Status:** Complete (`gate_pass=true`; \(r=17\); `next_open(49)=None`)  
 **Owner role:** Principal Architect  
 **Phase:** 49  
 **Depends on:** SYMBODOC-3800 Complete (3810 `gate_pass=true`; `next_open(48)=None`); CTXPACK-1803 edit-ambiguity; CACHE-203 secret masking; WORLD-3305 `since=H(S)` evolve; SYMBODOC-3811 iso-vocab / land+docs refuse  
@@ -89,10 +89,10 @@ Let \(c=\mathrm{count}(\mathrm{pred})\) (claim tokens), \(e=\mathrm{count}(\math
 
 | ID | Title | Priority | Status | Intent |
 |----|--------|----------|--------|--------|
-| **SYMBODOC-3901** | ADR + measure \(r\) + `since=turn:N` contract | 213 | Pending | Freeze D19–D28; pin \(r\); **no daemon rewrite** |
-| **SYMBODOC-3902** | Span-ratio clamp on `pack_docs_cite` | 214 | Pending | Feature D; clamp then mask |
-| **SYMBODOC-3903** | Pack-reply ring of 8 | 215 | Pending | Feature C; `since=turn:N` intercept |
-| **SYMBODOC-3904** | Edge suite + PoA close | 216 | Pending | Cross-ticket falsifiers; `next_open(49)=None` |
+| **SYMBODOC-3901** | ADR + measure \(r\) + `since=turn:N` contract | 213 | Accepted | Freeze D19–D28; pin \(r=17\); **no daemon rewrite** |
+| **SYMBODOC-3902** | Span-ratio clamp on `pack_docs_cite` | 214 | Implemented | Feature D; clamp then mask |
+| **SYMBODOC-3903** | Pack-reply ring of 8 | 215 | Implemented | Feature C; `since=turn:N` intercept |
+| **SYMBODOC-3904** | Edge suite + PoA close | 216 | Implemented | Cross-ticket falsifiers; `next_open(49)=None` |
 
 **Dependency DAG**
 

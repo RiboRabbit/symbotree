@@ -10,7 +10,15 @@ import yaml
 
 ACTIVE = {"pending", "scaffolded", "partial"}
 # cancelled / discontinued are terminal — not work, not counted as pending.
-DONE = {"implemented", "done", "complete", "cancelled", "canceled", "discontinued"}
+DONE = {
+    "implemented",
+    "done",
+    "complete",
+    "accepted",
+    "cancelled",
+    "canceled",
+    "discontinued",
+}
 
 # Product-asked successor epics may own global next_open after a closed phase.
 # Closed-phase validators reuse this list so a later epic is not treated as a
