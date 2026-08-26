@@ -418,8 +418,29 @@ fn k_core_kind_from_goal(g: &str) -> Option<&'static str> {
         .find(|k| lower.contains(k))
 }
 
+fn comprehend_intent(g: &str) -> bool {
+    // Natural-language Read/Nav (this session: "understand Fluency", "how does
+    // SelectPlaybook work", "use cases"). Must not steal Job A (known path::name
+    // still locate_edit) or a real Mut ("mutate via template parameterized_query").
+    g.contains("understand")
+        || g.contains("explain")
+        || g.contains("how does")
+        || g.contains("how do ")
+        || g.contains("what is")
+        || g.contains("what are")
+        || g.contains("use case")
+        || g.contains("use-case")
+        || g.contains("usecase")
+        || g.contains("benefits")
+}
+
 fn mutate_template_intent(g: &str) -> bool {
     let lower = g.to_ascii_lowercase();
+    // Comprehension + a kind token is Read, not Mut (else "understand
+    // parameterized_query" dry-runs surgery on the SQL fixture).
+    if comprehend_intent(&lower) {
+        return false;
+    }
     k_core_kind_from_goal(g).is_some()
         || lower.contains("mutate_via_template")
         || lower.contains("mutate via template")
@@ -502,7 +523,8 @@ fn initiation_matches(
                     || g.contains("atlas")
                     || g.contains("crate")
                     || g.contains("where is")
-                    || g.contains("find file"))
+                    || g.contains("find file")
+                    || comprehend_intent(&g))
                 && !g.contains("heavy roam")
                 && !g.contains("roam world.rs")
         }
@@ -1091,7 +1113,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
                 recovery_hint: json!({
                     "action": "narrow_goal_or_force_playbook",
                     "next_call": {
-                        "note": "Add path::name for known-symbol, explore/sast/navigate/status keywords, or force_playbook",
+                        "note": "Add path::name for known-symbol, explore/understand/explain/sast/navigate/status keywords, or force_playbook",
                         "tool": "mission_compiler",
                     }
                 }),
@@ -1842,6 +1864,32 @@ mod tests {
             heal_known.next_calls[2].arguments["replacement_kind"],
             "heal_off_by_one"
         );
+
+        // Comprehension goals (no path::name) → explore, not no_matching_playbook.
+        let how = compile_mission(&MissionGoal {
+            goal: "How does the mission compiler SelectPlaybook and emit next_calls".into(),
+            ..Default::default()
+        });
+        assert!(how.ok, "{:?}", how.refuse_code);
+        assert_eq!(how.playbook_id, Some("explore_unknown_crate"));
+        assert!(how.land_emitted);
+
+        // Kind token inside an understand/explain goal must not steal Mut.
+        let kind_in_docs = compile_mission(&MissionGoal {
+            goal: "Understand the fluency feature including parameterized_query rails".into(),
+            ..Default::default()
+        });
+        assert_eq!(kind_in_docs.playbook_id, Some("explore_unknown_crate"));
+        assert!(kind_in_docs.land_emitted);
+
+        // Known path::name + understand still Job A (never land-first).
+        let known_docs = compile_mission(&MissionGoal {
+            goal: "understand allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(known_docs.playbook_id, Some("locate_edit_known_symbol"));
+        assert!(!known_docs.land_emitted);
+        assert_eq!(known_docs.j_estimate, Some(220.0));
     }
 
     #[test]

@@ -110,6 +110,23 @@ def test_mutate_via_template_full():
     assert heal_known["next_calls"][2]["arguments"]["replacement_kind"] == "heal_off_by_one"
 
 
+def test_comprehend_intent_explores_instead_of_refuse_or_mut():
+    how = compile_mission(
+        "How does the mission compiler SelectPlaybook and emit next_calls"
+    )
+    assert how["ok"] is True
+    assert how["playbook_id"] == "explore_unknown_crate"
+    assert how["land_emitted"] is True
+    kind_in_docs = compile_mission(
+        "Understand the fluency feature including parameterized_query rails"
+    )
+    assert kind_in_docs["playbook_id"] == "explore_unknown_crate"
+    known_docs = compile_mission("understand allowlist.rs::from_names")
+    assert known_docs["playbook_id"] == "locate_edit_known_symbol"
+    assert known_docs["land_emitted"] is False
+    assert known_docs["j_estimate"] == 220.0
+
+
 def test_novel_splice_full():
     r = compile_mission("splice please", force_playbook="novel_splice")
     assert r["ok"] is True
