@@ -238,10 +238,11 @@ impl Drop for LifecycleTiming {
 /// * v4 -- CACHE-203 (`redactions`).
 /// * v5 -- QUANT-901 (`translations`: \(H_{node\_py}\) ↔ \(H_{node\_cpp}\)).
 /// * v6 -- QUANT-902 (`execution_modules`: generated native module AST hashes).
+/// * v7 -- OPT-query-ident (`nodes.ident`): masked declaration NAME index.
 ///
 /// CACHE-204 (MVCC) adds no schema columns: replicas and CAS live in the
 /// [`mvcc`] layer above this version.
-pub const SCHEMA_VERSION: i64 = 6;
+pub const SCHEMA_VERSION: i64 = 7;
 
 /// Busy timeout (milliseconds) SQLite waits on a lock before returning
 /// `SQLITE_BUSY`, giving concurrent readers/writers a chance to retry
@@ -274,6 +275,7 @@ CREATE TABLE IF NOT EXISTS nodes (
     hash TEXT NOT NULL,
     content_hash TEXT NOT NULL DEFAULT '',
     named INTEGER NOT NULL,
+    ident TEXT,
     FOREIGN KEY(path) REFERENCES files(path) ON DELETE CASCADE
 );
 
@@ -402,6 +404,23 @@ fn migrate_content_hash_columns(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// OPT-query-ident: add `nodes.ident` + NAME index to caches created at v6.
+fn migrate_ident_column(conn: &Connection) -> Result<()> {
+    let mut stmt = conn.prepare("PRAGMA table_info(nodes)")?;
+    let has_column = stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<rusqlite::Result<Vec<_>>>()?
+        .iter()
+        .any(|name| name == "ident");
+    if !has_column {
+        conn.execute_batch("ALTER TABLE nodes ADD COLUMN ident TEXT")?;
+    }
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_nodes_path_ident ON nodes(path, ident) WHERE ident IS NOT NULL",
+    )?;
+    Ok(())
+}
+
 pub struct AstCache {
     conn: Connection,
 }
@@ -424,6 +443,8 @@ impl AstCache {
             .context("instantiating symbotree-cache schema")?;
         migrate_content_hash_columns(&conn)
             .context("migrating symbotree-cache schema to v3 (CACHE-202)")?;
+        migrate_ident_column(&conn)
+            .context("migrating symbotree-cache schema to v7 (OPT-query-ident)")?;
         conn.execute(
             "INSERT INTO metadata (key, value) VALUES ('schema_version', ?1)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')",
@@ -481,7 +502,21 @@ impl AstCache {
     /// Persist a parse result into SQLite (files/nodes/edges/redactions).
     ///
     /// OBS-1301: emits the `sqlite_hash_time` lifecycle span (µs precision).
+    /// Identifiers are indexed only when [`AstCache::upsert_parse_with_ident_source`]
+    /// is given masked source (OPT-query-ident).
     pub fn upsert_parse(&mut self, parsed: &ParseResult) -> Result<()> {
+        self.upsert_parse_with_ident_source(parsed, "")
+    }
+
+    /// Like [`AstCache::upsert_parse`], and store a masked NAME index from `ident_source`.
+    ///
+    /// `ident_source` must be the **masked** text the AST spans refer to
+    /// (CACHE-203). Credential-shaped / `#CRED_*` names are stored NULL.
+    pub fn upsert_parse_with_ident_source(
+        &mut self,
+        parsed: &ParseResult,
+        ident_source: &str,
+    ) -> Result<()> {
         let span = info_span!(
             "sqlite_hash_time",
             path = %parsed.path,
@@ -544,8 +579,8 @@ impl AstCache {
 
         {
             let mut insert_node_stmt = tx.prepare(
-                "INSERT INTO nodes (path, node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                "INSERT INTO nodes (path, node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named, ident)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             )?;
             let mut insert_edge_stmt = tx.prepare(
                 "INSERT INTO edges (path, parent_id, child_id, ordinal, edge_type)
@@ -560,6 +595,7 @@ impl AstCache {
                 None,
                 None,
                 0,
+                ident_source,
             )?;
         }
 
@@ -651,6 +687,40 @@ impl AstCache {
             out.push(row?);
         }
         Ok(out)
+    }
+
+    /// Resolve the preferred named subtree for `ident` on `path` (OPT-query-ident).
+    ///
+    /// Preference matches decoder `find_named_subtree`: declaration kinds, then
+    /// call kinds, then identifier leaves; then `start_byte`. Masked /
+    /// credential-shaped names are never stored, so this returns `None` for
+    /// `#CRED_*` lookups.
+    pub fn node_by_ident(&self, path: &str, ident: &str) -> Result<Option<CachedNode>> {
+        if ident.is_empty() || !ident_admissible(ident) {
+            return Ok(None);
+        }
+        let mut stmt = self.conn.prepare(
+            r#"
+            SELECT node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named, 0
+            FROM nodes
+            WHERE path = ?1 AND ident = ?2
+            ORDER BY CASE kind
+                WHEN 'function_definition' THEN 0
+                WHEN 'function_declaration' THEN 0
+                WHEN 'function_item' THEN 0
+                WHEN 'method_declaration' THEN 0
+                WHEN 'method_definition' THEN 0
+                WHEN 'call_expression' THEN 1
+                WHEN 'method_invocation' THEN 1
+                ELSE 2
+            END, start_byte ASC, node_id ASC
+            LIMIT 1
+            "#,
+        )?;
+        let row = stmt
+            .query_row(params![path, ident], row_to_cached_node)
+            .optional()?;
+        Ok(row)
     }
 
     /// Resolve the first cached node for `hash` on `path`, if any.
@@ -1363,8 +1433,8 @@ impl AstCache {
 
         {
             let mut insert_node_stmt = tx.prepare(
-                "INSERT INTO nodes (path, node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                "INSERT INTO nodes (path, node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named, ident)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             )?;
             let mut insert_edge_stmt = tx.prepare(
                 "INSERT INTO edges (path, parent_id, child_id, ordinal, edge_type)
@@ -1379,6 +1449,7 @@ impl AstCache {
                 parent_node_id,
                 parent_surrogate,
                 ordinal,
+                "",
             )?;
         }
 
@@ -1607,8 +1678,8 @@ impl AstCache {
 
         {
             let mut insert_node_stmt = tx.prepare(
-                "INSERT INTO nodes (path, node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                "INSERT INTO nodes (path, node_id, parent_node_id, kind, start_byte, end_byte, hash, content_hash, named, ident)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             )?;
             let mut insert_edge_stmt = tx.prepare(
                 "INSERT INTO edges (path, parent_id, child_id, ordinal, edge_type)
@@ -1623,6 +1694,7 @@ impl AstCache {
                 Some(parent_node_id),
                 Some(parent_surrogate),
                 ordinal,
+                "",
             )?;
         }
 
@@ -2134,7 +2206,9 @@ fn insert_node(
     parent_node_id: Option<u64>,
     parent_surrogate_id: Option<i64>,
     ordinal: i64,
+    ident_source: &str,
 ) -> Result<()> {
+    let ident = node_ident(node, ident_source);
     insert_node_stmt.execute(params![
         path,
         node.id as i64,
@@ -2144,7 +2218,8 @@ fn insert_node(
         node.end_byte as i64,
         node.hash.as_str(),
         node.content_hash.as_str(),
-        node.named as i64
+        node.named as i64,
+        ident.as_deref()
     ])?;
     let surrogate_id = tx.last_insert_rowid();
 
@@ -2162,9 +2237,66 @@ fn insert_node(
             Some(node.id),
             Some(surrogate_id),
             child_ordinal as i64,
+            ident_source,
         )?;
     }
     Ok(())
+}
+
+const IDENT_DECL_KINDS: &[&str] = &[
+    "function_definition",
+    "function_declaration",
+    "function_item",
+    "method_declaration",
+    "method_definition",
+];
+const IDENT_CALL_KINDS: &[&str] = &["call_expression", "method_invocation"];
+const IDENT_LEAF_KINDS: &[&str] = &["identifier", "type_identifier", "name", "field_identifier"];
+
+fn ident_admissible(name: &str) -> bool {
+    if name.is_empty() || name.len() > 128 {
+        return false;
+    }
+    if name.contains(MASK_PREFIX) {
+        return false;
+    }
+    if name.starts_with("AKIA") || name.starts_with("sk_live") || name.starts_with("sk_test") {
+        return false;
+    }
+    name.len() < 32 || !name.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn primary_identifier(node: &AstNode, source: &str) -> Option<String> {
+    for child in &node.children {
+        if IDENT_LEAF_KINDS.iter().any(|k| child.kind == *k) {
+            return source
+                .get(child.start_byte..child.end_byte)
+                .map(str::to_string);
+        }
+        if let Some(name) = primary_identifier(child, source) {
+            return Some(name);
+        }
+    }
+    None
+}
+
+fn node_ident(node: &AstNode, source: &str) -> Option<String> {
+    if source.is_empty() {
+        return None;
+    }
+    let name = if IDENT_DECL_KINDS.iter().any(|k| node.kind == *k)
+        || IDENT_CALL_KINDS.iter().any(|k| node.kind == *k)
+    {
+        primary_identifier(node, source)?
+    } else if IDENT_LEAF_KINDS.iter().any(|k| node.kind == *k) {
+        source.get(node.start_byte..node.end_byte)?.to_string()
+    } else {
+        return None;
+    };
+    if !ident_admissible(&name) {
+        return None;
+    }
+    Some(name)
 }
 
 #[cfg(test)]
@@ -2680,5 +2812,32 @@ mod tests {
         cache.upsert_parse(&parsed).unwrap();
         cache.validate_schema().unwrap();
         assert_eq!(cache.edges("big.py").unwrap().len(), node_count - 1);
+    }
+
+    #[test]
+    fn ident_index_prefers_function_kind_and_redacts_cred_masks() {
+        let src = "def greet():\n    return 1\n";
+        let parsed = symbotree_parser::parse_source("hello.py", src, Language::Python).unwrap();
+        let mut cache = AstCache::open_in_memory().unwrap();
+        cache.upsert_parse_with_ident_source(&parsed, src).unwrap();
+        let hit = cache.node_by_ident("hello.py", "greet").unwrap().unwrap();
+        assert_eq!(hit.kind, "function_definition");
+        assert!(
+            cache
+                .node_by_ident("hello.py", "#CRED_deadbeef")
+                .unwrap()
+                .is_none(),
+            "masked tokens must not be NAME-indexed"
+        );
+    }
+
+    #[test]
+    fn ident_index_skips_when_source_omitted() {
+        let mut cache = AstCache::open_in_memory().unwrap();
+        cache.upsert_parse(&sample_parse()).unwrap();
+        assert!(
+            cache.node_by_ident("sample.py", "abc").unwrap().is_none(),
+            "no ident_source ⇒ no NAME index"
+        );
     }
 }

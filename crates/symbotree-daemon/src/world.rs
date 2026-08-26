@@ -1603,30 +1603,170 @@ fn value_density(h: &HorizonLocus) -> f64 {
     }
 }
 
+/// Sort indices by increasing value density (stable on equal ρ via index).
+fn density_order(horizon: &[HorizonLocus]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..horizon.len()).collect();
+    order.sort_by(|&i, &j| {
+        value_density(&horizon[i])
+            .partial_cmp(&value_density(&horizon[j]))
+            .unwrap_or(Ordering::Equal)
+            .then(i.cmp(&j))
+    });
+    order
+}
+
+/// Drop the `k` lowest-ρ items. Survivors keep their original relative order.
+fn drop_lowest_k(horizon: &[HorizonLocus], order: &[usize], k: usize) -> Vec<HorizonLocus> {
+    let n = horizon.len();
+    let k = k.min(n);
+    if k == 0 {
+        return horizon.to_vec();
+    }
+    let mut drop = vec![false; n];
+    for &i in order.iter().take(k) {
+        if i < n {
+            drop[i] = true;
+        }
+    }
+    horizon
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| !drop[*i])
+        .map(|(_, h)| h.clone())
+        .collect()
+}
+
+/// Sampled \(T(k)\) is monotone nonincreasing in drops, and once a suffix fits
+/// it stays fitting. JSON token cost is not additive, so this can fail.
+fn eviction_samples_monotone(samples: &[(usize, usize)], budget: usize) -> bool {
+    let mut sorted = samples.to_vec();
+    sorted.sort_by_key(|(k, _)| *k);
+    for w in sorted.windows(2) {
+        let (k1, t1) = w[0];
+        let (k2, t2) = w[1];
+        if k2 <= k1 {
+            continue;
+        }
+        if t2 > t1 {
+            return false;
+        }
+        if t1 <= budget && t2 > budget {
+            return false;
+        }
+    }
+    true
+}
+
+/// One density sort, then binary-search the smallest drop-count \(k\) whose
+/// rebuilt payload fits `budget`, leaving at least `min_keep` loci.
+///
+/// Falls back to the historical drop-one-by-one walk on the same order when
+/// sampled \(T(k)\) is not monotone (JSON tokens are not additive).
+fn evict_by_density(
+    horizon: &mut Vec<HorizonLocus>,
+    budget: usize,
+    min_keep: usize,
+    rebuild: &mut impl FnMut(&[HorizonLocus]) -> Value,
+) -> Value {
+    let n = horizon.len();
+    let payload0 = rebuild(horizon);
+    if estimate_payload_tokens(&payload0) <= budget || n <= min_keep {
+        return payload0;
+    }
+    let max_drop = n.saturating_sub(min_keep);
+    let order = density_order(horizon);
+
+    let mut lo = 0usize;
+    let mut hi = max_drop + 1;
+    let mut best_k: Option<usize> = None;
+    let mut best_payload: Option<Value> = None;
+    let mut samples: Vec<(usize, usize)> = vec![(0, estimate_payload_tokens(&payload0))];
+    let mut use_linear = false;
+
+    while lo + 1 < hi {
+        let mid = lo + (hi - lo) / 2;
+        let trial = drop_lowest_k(horizon, &order, mid);
+        let payload = rebuild(&trial);
+        let t = estimate_payload_tokens(&payload);
+        samples.push((mid, t));
+        if t <= budget {
+            hi = mid;
+            best_k = Some(mid);
+            best_payload = Some(payload);
+        } else {
+            lo = mid;
+        }
+    }
+
+    if !eviction_samples_monotone(&samples, budget) {
+        use_linear = true;
+    }
+
+    if let Some(k_star) = best_k {
+        let t_star = best_payload
+            .as_ref()
+            .map(estimate_payload_tokens)
+            .unwrap_or(usize::MAX);
+        if t_star > budget {
+            use_linear = true;
+        }
+        if k_star > 0 {
+            let sampled_prev = samples
+                .iter()
+                .find(|(k, _)| *k == k_star - 1)
+                .map(|(_, t)| *t);
+            let prev_t = if let Some(t) = sampled_prev {
+                t
+            } else {
+                let prev = drop_lowest_k(horizon, &order, k_star - 1);
+                let payload = rebuild(&prev);
+                let t = estimate_payload_tokens(&payload);
+                samples.push((k_star - 1, t));
+                t
+            };
+            if prev_t <= budget {
+                use_linear = true;
+            }
+        }
+        if !eviction_samples_monotone(&samples, budget) {
+            use_linear = true;
+        }
+        if !use_linear {
+            *horizon = drop_lowest_k(horizon, &order, k_star);
+            return best_payload.expect("k_star implies a fitting payload");
+        }
+    } else {
+        use_linear = true;
+    }
+
+    debug_assert!(use_linear);
+    let mut dropped = 0usize;
+    let mut payload = payload0;
+    while estimate_payload_tokens(&payload) > budget && n.saturating_sub(dropped) > min_keep {
+        dropped += 1;
+        let next = drop_lowest_k(horizon, &order, dropped);
+        payload = rebuild(&next);
+        if dropped >= max_drop {
+            break;
+        }
+    }
+    *horizon = drop_lowest_k(horizon, &order, dropped);
+    payload
+}
+
 /// Evict lowest value-density horizon members until the rebuilt payload fits.
-/// Returns `(payload, evicted_count)`. Victim selection is O(n log n) via a
-/// density-ordered index; surviving locus order is preserved (quest σ ranking).
+/// Returns `(payload, evicted_count)`. One \(O(n\log n)\) density sort plus
+/// \(O(\log n)\) rebuilds when \(T(k)\) is monotone; linear fallback otherwise.
+/// Surviving locus order is preserved (quest σ ranking).
 fn evict_until_fits(
     horizon: &mut Vec<HorizonLocus>,
     budget: usize,
     mut rebuild: impl FnMut(&[HorizonLocus]) -> Value,
 ) -> (Value, usize) {
     let before = horizon.len();
-    loop {
-        let payload = rebuild(horizon);
-        if estimate_payload_tokens(&payload) <= budget || horizon.is_empty() {
-            let evicted = before.saturating_sub(horizon.len());
-            return (payload, evicted);
-        }
-        let mut order: Vec<usize> = (0..horizon.len()).collect();
-        order.sort_by(|&i, &j| {
-            value_density(&horizon[i])
-                .partial_cmp(&value_density(&horizon[j]))
-                .unwrap_or(Ordering::Equal)
-        });
-        // Drop lowest ρ; preserve relative order of survivors.
-        horizon.remove(order[0]);
-    }
+    let payload = evict_by_density(horizon, budget, 0, &mut rebuild);
+    let evicted = before.saturating_sub(horizon.len());
+    (payload, evicted)
 }
 
 /// CLOUD-1611 floor residual: density eviction can leave one *expensive* hub
@@ -1644,23 +1784,10 @@ fn evict_until_fits_with_bank(
     mut rebuild: impl FnMut(&[HorizonLocus]) -> Value,
 ) -> (Value, usize, bool) {
     let before = horizon.len();
-    loop {
-        let payload = rebuild(horizon);
-        let tokens = estimate_payload_tokens(&payload);
-        if tokens <= budget {
-            let evicted = before.saturating_sub(horizon.len());
-            return (payload, evicted, false);
-        }
-        if horizon.len() <= 1 {
-            break;
-        }
-        let mut order: Vec<usize> = (0..horizon.len()).collect();
-        order.sort_by(|&i, &j| {
-            value_density(&horizon[i])
-                .partial_cmp(&value_density(&horizon[j]))
-                .unwrap_or(Ordering::Equal)
-        });
-        horizon.remove(order[0]);
+    let payload = evict_by_density(horizon, budget, 1, &mut rebuild);
+    if estimate_payload_tokens(&payload) <= budget {
+        let evicted = before.saturating_sub(horizon.len());
+        return (payload, evicted, false);
     }
 
     // Terminal fit-preserving rehydrate from the bank (ascending stream cost).
@@ -4484,6 +4611,153 @@ mod tests {
             .join("../..")
             .canonicalize()
             .expect("workspace root")
+    }
+
+    fn test_locus(path: &str, stream_tokens: usize, value: f64) -> HorizonLocus {
+        HorizonLocus {
+            path: path.to_string(),
+            continent: "test".into(),
+            stream_tokens,
+            body: String::new(),
+            value,
+            h_node: "00".into(),
+        }
+    }
+
+    /// Monotone rebuild: tokens grow with retained count (JSON array of paths
+    /// plus a pad of `stream_tokens` words per locus).
+    fn monotone_payload(hz: &[HorizonLocus]) -> Value {
+        let pad_words: usize = hz.iter().map(|h| h.stream_tokens.max(1)).sum();
+        json!({
+            "paths": hz.iter().map(|h| h.path.clone()).collect::<Vec<_>>(),
+            "pad": "token ".repeat(pad_words),
+        })
+    }
+
+    fn linear_evict_reference(
+        horizon: &[HorizonLocus],
+        budget: usize,
+        min_keep: usize,
+    ) -> Vec<String> {
+        let order = density_order(horizon);
+        let n = horizon.len();
+        let mut dropped = 0usize;
+        loop {
+            let trial = drop_lowest_k(horizon, &order, dropped);
+            if estimate_payload_tokens(&monotone_payload(&trial)) <= budget
+                || n.saturating_sub(dropped) <= min_keep
+            {
+                return trial.into_iter().map(|h| h.path).collect();
+            }
+            dropped += 1;
+            if dropped > n {
+                break;
+            }
+        }
+        Vec::new()
+    }
+
+    /// OPT-evict-until-fits-k: monotone T(k) uses O(log n) rebuilds and the
+    /// same survivors as drop-one-by-one.
+    #[test]
+    fn evict_until_fits_binary_search_matches_linear_and_logs_rebuilds() {
+        use std::cell::Cell;
+        let n = 64usize;
+        let mut horizon: Vec<HorizonLocus> = (0..n)
+            .map(|i| {
+                // Distinct densities so victim order is unique: value = i+1,
+                // cost = 8 → ρ increases with i, so we drop low-i first.
+                test_locus(&format!("h{i:02}"), 8, (i + 1) as f64)
+            })
+            .collect();
+        let full = monotone_payload(&horizon);
+        let full_tokens = estimate_payload_tokens(&full);
+        assert!(full_tokens > 32, "fixture must overshoot a small budget");
+        // Fit roughly the upper half (highest ρ).
+        let half = drop_lowest_k(&horizon, &density_order(&horizon), n / 2);
+        let budget = estimate_payload_tokens(&monotone_payload(&half));
+        let expected = linear_evict_reference(&horizon, budget, 0);
+
+        let rebuilds = Cell::new(0u32);
+        let (payload, evicted) = evict_until_fits(&mut horizon, budget, |hz| {
+            rebuilds.set(rebuilds.get() + 1);
+            monotone_payload(hz)
+        });
+        let got: Vec<String> = horizon.iter().map(|h| h.path.clone()).collect();
+        assert_eq!(got, expected, "survivors must match linear drop-one order");
+        assert_eq!(evicted, n - got.len());
+        assert!(estimate_payload_tokens(&payload) <= budget);
+        let r = rebuilds.get();
+        // k=0 + ceil(log2 n) mids + optional T(k*-1) verify ≪ n.
+        assert!(
+            r <= 12,
+            "monotone binary search should rebuild O(log n); got {r} for n={n}"
+        );
+        assert!(
+            (r as usize) < n / 2,
+            "rebuilds {r} should beat linear n={n}"
+        );
+    }
+
+    /// Non-monotone T(k) (a mid-drop spike) must linear-fallback, not keep a
+    /// set that still overflows.
+    #[test]
+    fn evict_until_fits_linear_fallback_when_tokens_are_not_monotone() {
+        use std::cell::Cell;
+        let mut horizon: Vec<HorizonLocus> = (0..8)
+            .map(|i| test_locus(&format!("n{i}"), 4, (i + 1) as f64))
+            .collect();
+        let rebuilds = Cell::new(0u32);
+        let budget = 40usize;
+        let (payload, _evicted) = evict_until_fits(&mut horizon, budget, |hz| {
+            rebuilds.set(rebuilds.get() + 1);
+            // Spike: dropping exactly 3 items inflates tokens so binary search
+            // cannot trust T(k) monotonicity.
+            let spike = if hz.len() == 5 {
+                "token ".repeat(400)
+            } else {
+                "token ".repeat(hz.len() * 4)
+            };
+            json!({ "n": hz.len(), "pad": spike })
+        });
+        assert!(
+            estimate_payload_tokens(&payload) <= budget || horizon.len() <= 1,
+            "fallback must still honor the fit-or-empty contract: tokens={} len={}",
+            estimate_payload_tokens(&payload),
+            horizon.len()
+        );
+    }
+
+    #[test]
+    fn evict_until_fits_with_bank_still_rehydrates_when_last_hub_overflows() {
+        fn pad_payload(hz: &[HorizonLocus]) -> Value {
+            let pad: usize = hz.iter().map(|h| h.stream_tokens * 8).sum();
+            json!({
+                "paths": hz.iter().map(|h| h.path.clone()).collect::<Vec<_>>(),
+                "pad": "token ".repeat(pad),
+            })
+        }
+        let expensive = test_locus("expensive", 200, 1.0);
+        let cheap = test_locus("cheap", 4, 1.0);
+        let cheap_tokens = estimate_payload_tokens(&pad_payload(std::slice::from_ref(&cheap)));
+        let expensive_tokens =
+            estimate_payload_tokens(&pad_payload(std::slice::from_ref(&expensive)));
+        assert!(
+            expensive_tokens > cheap_tokens,
+            "fixture: expensive={expensive_tokens} cheap={cheap_tokens}"
+        );
+        let budget = cheap_tokens;
+        let mut horizon = vec![expensive];
+        let bank = vec![cheap.clone()];
+        let (payload, _evicted, rehydrated) =
+            evict_until_fits_with_bank(&mut horizon, &bank, budget, pad_payload);
+        assert!(
+            rehydrated,
+            "bank hub must replace the overflowing singleton (budget={budget} cheap={cheap_tokens} expensive={expensive_tokens})"
+        );
+        assert_eq!(horizon.len(), 1);
+        assert_eq!(horizon[0].path, "cheap");
+        assert!(estimate_payload_tokens(&payload) <= budget);
     }
 
     fn land_request(world_id: &str, cache: &Path) -> PackContextRequest {

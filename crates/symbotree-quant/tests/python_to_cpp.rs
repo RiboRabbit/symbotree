@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use symbotree_cache::AstCache;
+use symbotree_cache::{AstCache, SCHEMA_VERSION};
 use symbotree_core::{AsgEdgeType, Language};
 use symbotree_parser::parse_source;
 use symbotree_quant::{
@@ -148,7 +148,7 @@ fn schema_v5_records_translation_pairs_on_disk() {
 
     {
         let mut cache = AstCache::open(db.to_str().unwrap()).unwrap();
-        assert_eq!(cache.schema_version().unwrap(), Some(6));
+        assert_eq!(cache.schema_version().unwrap(), Some(SCHEMA_VERSION));
         let report = translate_python_to_cpp(
             path_str,
             &source,
@@ -163,7 +163,7 @@ fn schema_v5_records_translation_pairs_on_disk() {
     }
 
     let cache = AstCache::open(db.to_str().unwrap()).unwrap();
-    assert_eq!(cache.schema_version().unwrap(), Some(6));
+    assert_eq!(cache.schema_version().unwrap(), Some(SCHEMA_VERSION));
     let pairs = cache.translations_for_py(path_str).unwrap();
     assert!(!pairs.is_empty());
     cache.validate_schema().unwrap();
