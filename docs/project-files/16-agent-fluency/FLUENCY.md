@@ -19,3 +19,5 @@ Cursor agents: follow `.cursor/rules/fluency.mdc`.
 `mutate_via_template` is **Full**. Ĵ=270. `next_calls`: `query_ast_node` → `pack_context` edit → `execute_ast_surgery` (K_core `replacement_kind`, `dry_run=true`).
 
 Job A (`edit path::name`, Ĵ=220) is unchanged. Kind tokens must be exact (`parameterized_query`, not the word “parameterize”).
+
+Live private-plane smoke after PR #308 redeploy: `live_proven_post_redeploy` on tip `85d4728` (lag none). Mut dry_run on `RawSQLExecution` admitted with `applied=0`. See `AGENT-3715-live-mcp-evidence.json`.
