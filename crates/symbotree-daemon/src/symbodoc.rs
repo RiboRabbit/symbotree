@@ -102,6 +102,12 @@ fn last_docs_h_s(session: &str) -> Option<String> {
     map.get(session).cloned()
 }
 
+/// SYMBODOC-3903: live docs working-set digest for rewind staleness (D24).
+/// Distinct from mutating [`remember_docs_h_s`] (D28).
+pub(crate) fn peek_docs_h_s(session: &str) -> Option<String> {
+    last_docs_h_s(session)
+}
+
 fn fnv1a_64(bytes: &[u8]) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325;
     for b in bytes {
@@ -306,13 +312,13 @@ fn looks_like_openapi(source: &str) -> bool {
     }
 }
 
-struct ExtractedCorpus {
-    claims: Vec<Claim>,
+pub(crate) struct ExtractedCorpus {
+    pub(crate) claims: Vec<Claim>,
     sources: HashMap<String, String>,
     pins: Vec<String>,
 }
 
-fn extract_corpus(paths: &[String]) -> Result<ExtractedCorpus, PlatformError> {
+pub(crate) fn extract_corpus(paths: &[String]) -> Result<ExtractedCorpus, PlatformError> {
     let mut claims = Vec::new();
     let mut sources = HashMap::new();
     let mut pins = Vec::new();
@@ -667,8 +673,19 @@ fn pack_docs_cite(req: &PackContextRequest) -> Result<Value, PlatformError> {
             let bytes = claim
                 .cite_bytes(source.as_bytes())
                 .map_err(|err| PlatformError::msg(err.to_string()))?;
-            let bytes =
-                crate::platform::secret_guard(std::str::from_utf8(bytes).unwrap_or_default());
+            let cite = std::str::from_utf8(bytes).unwrap_or_default();
+            // D19: clamp after cite_bytes, before secret_guard (CACHE-203 last).
+            let (cite, honesty) = match crate::span_clamp::clamp_cite(&claim.pred, cite) {
+                crate::span_clamp::SpanClampOutcome::Ready { text, honesty } => (text, honesty),
+                crate::span_clamp::SpanClampOutcome::Unrecoverable { a, claim_bound } => {
+                    // D21: not heal-queued.
+                    return Ok(crate::span_clamp::docs_span_unrecoverable_refuse(
+                        a,
+                        claim_bound,
+                    ));
+                }
+            };
+            let bytes = crate::platform::secret_guard(&cite);
             let matches = cache.list_by_h_claim(hash).map(|v| v.len()).unwrap_or(1);
             let tokenizer = ApproxCl100kTokenizer;
             let mut payload = json!({
@@ -693,6 +710,11 @@ fn pack_docs_cite(req: &PackContextRequest) -> Result<Value, PlatformError> {
                 "land_invoked": false,
                 "quest_invoked": false,
                 "travel_invoked": false,
+                "span_clamped": honesty.span_clamped,
+                "claim_bound": honesty.claim_bound,
+                "code_tokens_returned": honesty.code_tokens_returned,
+                "code_tokens_available": honesty.code_tokens_available,
+                "clamp_ratio_r": honesty.clamp_ratio_r,
             });
             attach_docs_schema(req, &mut payload);
             Ok(payload)
@@ -1288,6 +1310,151 @@ mod tests {
             req.budget_tokens = Some(B_DOCS);
             let reply = pack_context(req).expect("structured refuse");
             assert_eq!(reply["refuse_code"], "docs_forbidden_primitive", "{mode}");
+            assert!(
+                reply.get("span_clamped").is_none(),
+                "{mode}: D22 clamp honesty must not appear on forbidden-primitive refuse"
+            );
+            assert!(reply.get("clamp_ratio_r").is_none(), "{mode}");
+            assert!(reply.get("code_tokens_returned").is_none(), "{mode}");
         }
+    }
+
+    fn cite_claim(path: &str, session: &str) -> Value {
+        let path_owned = path.to_string();
+        let corpus = extract_corpus(std::slice::from_ref(&path_owned)).expect("extract");
+        let claim = corpus.claims.first().expect("at least one claim");
+        let mut req = docs_req("edit", path, session);
+        req.hash = Some(claim.h_claim.clone());
+        req.node_id = Some(claim.id);
+        pack_context(req).expect("cite")
+    }
+
+    #[test]
+    fn span_clamp_wide_cite_via_markdown_section() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("wide-cite.md");
+        let mut body = String::from("# Z\n\n");
+        for i in 0..200 {
+            body.push_str(&format!("word{i} "));
+        }
+        std::fs::write(&path, &body).unwrap();
+        let path_s = path.to_string_lossy().into_owned();
+        let cited = cite_claim(&path_s, "symbodoc-3902-wide");
+        assert_eq!(cited["ok"], true);
+        assert_eq!(cited["span_clamped"], true);
+        let returned = cited["code_tokens_returned"].as_u64().unwrap();
+        let bound = cited["claim_bound"].as_u64().unwrap();
+        assert!(returned <= bound, "returned={returned} bound={bound}");
+        assert_eq!(cited["clamp_ratio_r"], crate::span_clamp::CLAMP_RATIO_R);
+        let bytes = cited["bytes"].as_str().unwrap();
+        assert!(ApproxCl100kTokenizer.count(bytes) <= bound as usize);
+    }
+
+    #[test]
+    fn span_clamp_holdout_must_cite_unclamped() {
+        let path = sample("mixed-conflict/openapi.json");
+        let cited = cite_claim(&path, "symbodoc-3902-holdout");
+        assert_eq!(cited["ok"], true);
+        assert_eq!(cited["span_clamped"], false, "{cited}");
+        let returned = cited["code_tokens_returned"].as_u64().unwrap();
+        let available = cited["code_tokens_available"].as_u64().unwrap();
+        assert_eq!(returned, available);
+        // Holdout unclamped recall: this MUST cite is the reserved file.
+        assert!(returned > 0);
+    }
+
+    #[test]
+    fn span_clamp_secret_masked_after_clamp() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("secret-cite.md");
+        let secret = "sk-live-abcdefghijklmnopqrstuvwxyz";
+        let mut body = String::from("# Z\n\n");
+        for i in 0..80 {
+            body.push_str(&format!("word{i} "));
+            if i == 40 {
+                body.push_str(secret);
+                body.push(' ');
+            }
+        }
+        std::fs::write(&path, &body).unwrap();
+        let path_s = path.to_string_lossy().into_owned();
+        let cited = cite_claim(&path_s, "symbodoc-3902-secret");
+        assert_eq!(cited["ok"], true);
+        let bytes = cited["bytes"].as_str().expect("bytes");
+        assert!(
+            !bytes.contains("sk-live-"),
+            "CACHE-203 must still mask after clamp: {bytes}"
+        );
+        assert!(
+            bytes.contains("#CRED_"),
+            "expected mask marker in clamped cite: {bytes}"
+        );
+    }
+
+    #[test]
+    fn span_unrecoverable_does_not_ingest_heal() {
+        let refuse = crate::span_clamp::docs_span_unrecoverable_refuse(1, 0);
+        assert_eq!(refuse["ok"], false);
+        assert_eq!(refuse["refuse_code"], "docs_span_unrecoverable");
+        assert_eq!(refuse["heal_enqueued"], false);
+        let hint = refuse["recovery_hint"].to_string();
+        assert!(hint.contains("do not retry the same hash") || hint.contains("narrow"));
+        let dir = tempfile::tempdir().unwrap();
+        let queue = dir.path().join("heal-queue.json");
+        let listed = crate::platform::list_heal_queue(crate::platform::ListHealQueueRequest {
+            queue: Some(queue.to_string_lossy().into_owned()),
+            root: dir.path().to_string_lossy().into_owned(),
+            classification: None,
+            component: None,
+        })
+        .expect("list");
+        let items = listed["items"].as_array().cloned().unwrap_or_default();
+        assert!(
+            items.is_empty(),
+            "unrecoverable must not heal-enqueue: {listed}"
+        );
+    }
+
+    #[test]
+    fn code_comprehend_edit_path_unchanged_hello_rs() {
+        let rust = workspace_root()
+            .join("samples/hello/hello.rs")
+            .to_string_lossy()
+            .into_owned();
+        let mut req = docs_req("comprehend", &rust, "symbodoc-3902-code-path");
+        req.focus.clear();
+        let packed = pack_context(req).expect("code comprehend");
+        assert_eq!(packed["ok"], true);
+        assert!(packed.get("docs_cite").is_none() || packed["docs_cite"] == false);
+        assert!(packed.get("span_clamped").is_none());
+        let located = crate::platform::query_ast_node(crate::platform::QueryAstNodeRequest {
+            path: rust.clone(),
+            name: Some("main".into()),
+            hash: None,
+            node_id: None,
+            cache: None,
+        })
+        .expect("query main");
+        let hash = located["matches"][0]["hash"]
+            .as_str()
+            .or_else(|| located["hash"].as_str())
+            .expect("hash")
+            .to_string();
+        let node_id = located["matches"][0]["node_id"]
+            .as_u64()
+            .or_else(|| located["node_id"].as_u64())
+            .expect("node_id");
+        let mut edit = docs_req("edit", &rust, "symbodoc-3902-code-edit");
+        edit.focus.clear();
+        edit.hash = Some(hash);
+        edit.node_id = Some(node_id);
+        let cited = pack_context(edit).expect("code edit");
+        assert_eq!(cited["ok"], true);
+        assert!(cited.get("span_clamped").is_none());
+        let bytes = cited["bytes"].as_str().unwrap_or("");
+        assert!(
+            bytes.contains("hello, symbotree"),
+            "code edit bytes changed: {bytes}"
+        );
     }
 }

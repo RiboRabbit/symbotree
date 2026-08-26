@@ -76,6 +76,7 @@ pub mod quotient;
 pub mod real_repo_baseline;
 pub mod server;
 pub mod session_accounting;
+pub mod span_clamp;
 pub mod structured_refuse;
 pub mod symbodoc;
 pub mod symbodoc_edge_poa;

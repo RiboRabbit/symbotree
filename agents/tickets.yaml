@@ -6776,18 +6776,23 @@ phases:
         title: Span-ratio clamp on pack_docs_cite
         epic: SYMBODOC-3900
         priority: 214
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3902-span-ratio-clamp.md,
+            crates/symbotree-daemon/src/span_clamp.rs,
             crates/symbotree-daemon/src/symbodoc.rs,
             crates/symbotree-decoder/src/symbodoc/claim.rs,
             crates/symbotree-daemon/src/structured_refuse.rs,
-            crates/symbotree-daemon/tests/symbodoc_edge_cases.rs,
+            crates/symbotree-daemon/src/lib.rs,
           ]
         notes: >
-          PENDING. Feature D. Clamp after cite_bytes, before secret_guard.
-          Refuse docs_span_unrecoverable is not heal-queued. Depends 3901 r pin.
+          IMPLEMENTED 2026-08-26. D19–D21, D25. CLAMP_RATIO_R=17 from 3901 JSON.
+          pack_docs_cite: cite_bytes → clamp_cite → secret_guard. Honesty fields
+          span_clamped / claim_bound / code_tokens_returned / code_tokens_available /
+          clamp_ratio_r on ok=true. a>B → docs_span_unrecoverable, not heal-queued.
+          land/quest/travel refuse before cite (no clamp honesty). Mixed iso-vocab
+          extra S=0 unchanged. Complexity O(|pred|+|cite|). next_open(49)=3903.
         depends_on: [SYMBODOC-3901]
 
       - id: SYMBODOC-3903

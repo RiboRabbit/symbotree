@@ -270,13 +270,13 @@ def test_catalog_loads_phases():
     assert catalog.get("SYMBODOC-3901") is not None
     assert catalog.get("SYMBODOC-3901").epic == "SYMBODOC-3900"
     assert catalog.get("SYMBODOC-3901").status == "accepted"
-    assert catalog.get("SYMBODOC-3902").status == "pending"
+    assert catalog.get("SYMBODOC-3902").status == "implemented"
     assert catalog.get("SYMBODOC-3903").status == "pending"
     assert catalog.get("SYMBODOC-3904").status == "pending"
     assert catalog.next_open(49) is not None
-    assert catalog.next_open(49).id == "SYMBODOC-3902"
+    assert catalog.next_open(49).id == "SYMBODOC-3903"
     nxt49 = catalog.next_open()
-    assert nxt49 is not None and nxt49.id == "SYMBODOC-3902"
-    assert is_allowed_successor_next_open("SYMBODOC-3902")
+    assert nxt49 is not None and nxt49.id == "SYMBODOC-3903"
+    assert is_allowed_successor_next_open("SYMBODOC-3903")
     assert is_allowed_successor_next_open(None)
     assert not is_allowed_successor_next_open("STREAM-302")

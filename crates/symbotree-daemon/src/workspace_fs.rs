@@ -819,7 +819,7 @@ fn decode_b64(input: &str) -> Result<Vec<u8>, FsError> {
         return Err(FsError::new(-32053, "invalid base64 length"));
     }
     let mut out = Vec::with_capacity(cleaned.len() / 4 * 3);
-    for chunk in cleaned.chunks_exact(4) {
+    for chunk in cleaned.as_chunks::<4>().0 {
         let (a, b, c, d) = (chunk[0], chunk[1], chunk[2], chunk[3]);
         let n0 = val(a)?;
         let n1 = val(b)?;
