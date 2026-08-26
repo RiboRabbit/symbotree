@@ -144,6 +144,7 @@ impl SuiteGoal {
             name: self.name.clone(),
             force_playbook: self.force_playbook.clone(),
             world_id: self.world_id.clone(),
+            ..Default::default()
         }
     }
 

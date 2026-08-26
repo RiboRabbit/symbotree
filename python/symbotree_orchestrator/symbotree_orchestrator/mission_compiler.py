@@ -33,6 +33,8 @@ MATURITY_CONTENT_HASH = (
     "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740"
 )
 LAND_ON_KNOWN_DELTA_J_FLOOR = 1154.0
+CONTINUATION_J_HAT = 20.0
+CONTINUATION_TICKET = "AGENT-3717"
 
 # Phase-0/1 optimal J from COGARCH-3525 / AGENT-3703 agent_tool_paths.
 _OPT_J = {
@@ -456,6 +458,9 @@ def _base_reply(**kwargs: Any) -> dict[str, Any]:
         "maturity_pin_content_hash": qh["maturity_pin_content_hash"],
         "q_refuse_code": qh["q_refuse_code"],
         "epsilon_j": qh["epsilon_j"],
+        "continued": False,
+        "continuation_kind": None,
+        "continuation_ticket": None,
     }
     out.update(kwargs)
     return out
@@ -956,6 +961,311 @@ def _land_emitted(calls: list[dict[str, Any]]) -> bool:
     return False
 
 
+def _last_reply_present(last_reply: Any) -> bool:
+    if last_reply is None:
+        return False
+    return last_reply != {} and last_reply != ""
+
+
+def _is_placeholder(v: Any) -> bool:
+    return isinstance(v, str) and v.startswith("<") and v.endswith(">")
+
+
+def _extract_hash_node(last: dict[str, Any]) -> tuple[str | None, int | None]:
+    matches = last.get("matches")
+    first = matches[0] if isinstance(matches, list) and matches else {}
+    h = last.get("hash") or (first.get("hash") if isinstance(first, dict) else None)
+    if isinstance(h, str) and h.startswith("<"):
+        h = None
+    nid = last.get("node_id")
+    if nid is None and isinstance(first, dict):
+        nid = first.get("node_id")
+    if nid is not None:
+        nid = int(nid)
+    return (h if isinstance(h, str) and h else None), nid
+
+
+def _bind_placeholders(call: dict[str, Any], last: dict[str, Any]) -> dict[str, Any]:
+    h, nid = _extract_hash_node(last)
+    args = dict(call.get("arguments") or {})
+    if h and (args.get("hash") is None or _is_placeholder(args.get("hash"))):
+        args["hash"] = h
+    if nid is not None and (args.get("node_id") is None or _is_placeholder(args.get("node_id"))):
+        args["node_id"] = nid
+    return {"tool": call["tool"], "arguments": args}
+
+
+def _call_fingerprint(call: dict[str, Any]) -> str:
+    args = dict(call.get("arguments") or {})
+    args.pop("note", None)
+    return f"{call.get('tool')}:{json.dumps(args, sort_keys=True, default=str)}"
+
+
+def _call_mode(call: dict[str, Any]) -> str | None:
+    return (call.get("arguments") or {}).get("mode")
+
+
+def _infer_last_call(
+    last_call: dict[str, Any] | None, last: dict[str, Any]
+) -> dict[str, Any] | None:
+    if last_call and last_call.get("tool"):
+        return last_call
+    tool = last.get("tool")
+    if tool and tool != "mission_compiler":
+        return {"tool": tool, "arguments": last.get("arguments") or {}}
+    if last.get("matches") is not None or (
+        last.get("hash") and last.get("mode") != "edit"
+    ):
+        args: dict[str, Any] = {}
+        if "path" in last:
+            args["path"] = last["path"]
+        if "name" in last:
+            args["name"] = last["name"]
+        return {"tool": "query_ast_node", "arguments": args}
+    mode = last.get("mode")
+    if mode:
+        args = {"mode": mode}
+        for k in ("path", "paths", "threshold", "world_id", "focus", "hash", "node_id"):
+            if k in last:
+                args[k] = last[k]
+        return {"tool": "pack_context", "arguments": args}
+    return None
+
+
+def _lower_threshold(call: dict[str, Any]) -> dict[str, Any] | None:
+    if call.get("tool") != "pack_context":
+        return None
+    args = dict(call.get("arguments") or {})
+    thr = float(args.get("threshold", 80))
+    if thr > 60:
+        nxt = 60.0
+    elif thr > 40:
+        nxt = 40.0
+    else:
+        return None
+    args["threshold"] = nxt
+    return {"tool": call["tool"], "arguments": args}
+
+
+def _narrow_clamp(call: dict[str, Any]) -> dict[str, Any] | None:
+    if call.get("tool") != "pack_context":
+        return None
+    args = dict(call.get("arguments") or {})
+    paths = args.get("paths")
+    if isinstance(paths, list) and len(paths) > 1:
+        args["paths"] = [paths[0]]
+        args.pop("path", None)
+        return {"tool": call["tool"], "arguments": args}
+    thr = float(args.get("threshold", 80))
+    if thr < 95:
+        args["threshold"] = 95.0
+        return {"tool": call["tool"], "arguments": args}
+    return None
+
+
+def _recovery_hint_call(last: dict[str, Any]) -> dict[str, Any] | None:
+    nc = (last.get("recovery_hint") or {}).get("next_call") or {}
+    tool = nc.get("tool")
+    if not tool or tool == "mission_compiler":
+        return None
+    return {"tool": tool, "arguments": nc.get("arguments") or {}}
+
+
+def _compile_continuation(
+    goal: str,
+    path: str | None,
+    name: str | None,
+    force_playbook: str | None,
+    world_id: str | None,
+    last_reply: dict[str, Any],
+    last_call: dict[str, Any] | None,
+) -> dict[str, Any]:
+    known = bool(path and name)
+    selected, q_honesty = select_playbook(goal, path, name, force_playbook)
+    if known:
+        if selected and selected["id"] in KEEP_SELECTED_ON_KNOWN | {"locate_known_symbol"}:
+            effective = selected
+        else:
+            effective = next(x for x in _PLAYBOOKS if x["id"] == "locate_edit_known_symbol")
+    else:
+        effective = selected
+    planned = _emit_calls(effective, path, name, world_id, goal) if effective else []
+    prev = _infer_last_call(last_call, last_reply)
+
+    def finish(
+        calls: list[dict[str, Any]],
+        kind: str,
+        ok: bool,
+        refuse: str | None,
+        hint: dict[str, Any],
+    ) -> dict[str, Any]:
+        land = _land_emitted(calls)
+        j_est = 0.0 if kind in ("same_payload_retry", "done", "continuation_unavailable") else CONTINUATION_J_HAT
+        if known and land:
+            return _base_reply(
+                playbook_id=effective["id"] if effective else None,
+                known_symbol=True,
+                land_emitted=True,
+                continued=True,
+                continuation_kind=kind,
+                continuation_ticket=CONTINUATION_TICKET,
+                refuse_code="land_on_known_symbol",
+                refuse_if=["land_on_known_symbol", "same_payload_retry"],
+                j_estimate=_OPT_J["locate_edit_known_symbol"] + LAND_ON_KNOWN_DELTA_J_FLOOR,
+                playbook_maturity="full" if effective else "n/a",
+                recovery_hint={
+                    "action": "use_r3_query_edit",
+                    "next_call": {"tool": "query_ast_node", "arguments": {"path": path, "name": name}},
+                    "delta_j_floor": LAND_ON_KNOWN_DELTA_J_FLOOR,
+                },
+                **{k: q_honesty[k] for k in (
+                    "q_tiebreak_applied", "candidates", "cal_ok", "load_source",
+                    "maturity_pin_sha256", "maturity_pin_content_hash", "q_refuse_code", "epsilon_j",
+                ) if k in q_honesty},
+            )
+        return _base_reply(
+            ok=ok,
+            playbook_id=effective["id"] if effective else None,
+            next_calls=calls,
+            j_estimate=j_est,
+            stop_when=(effective or {}).get("stop_when"),
+            recovery_hint=hint,
+            refuse_if=["same_payload_retry", "land_on_known_symbol"],
+            refuse_code=refuse,
+            mission_steps=list((effective or {}).get("steps") or ["INIT"]),
+            land_emitted=land,
+            known_symbol=known,
+            playbook_maturity="full" if effective else "n/a",
+            continued=True,
+            continuation_kind=kind,
+            continuation_ticket=CONTINUATION_TICKET,
+            **{k: q_honesty[k] for k in (
+                "q_tiebreak_applied", "candidates", "cal_ok", "load_source",
+                "maturity_pin_sha256", "maturity_pin_content_hash", "q_refuse_code", "epsilon_j",
+            ) if k in q_honesty},
+        )
+
+    def same_or_emit(proposed: dict[str, Any], kind: str, hint: dict[str, Any]) -> dict[str, Any]:
+        if prev and _call_fingerprint(prev) == _call_fingerprint(proposed):
+            return finish(
+                [],
+                "same_payload_retry",
+                False,
+                "same_payload_retry",
+                {
+                    "action": "do_not_retry_same_payload",
+                    "note": "AGENT-3717: never re-request the same payload.",
+                },
+            )
+        return finish([proposed], kind, True, None, hint)
+
+    if last_reply.get("context_loss") is True:
+        if prev:
+            nxt = _lower_threshold(prev)
+            if nxt:
+                return same_or_emit(
+                    nxt,
+                    "lower_threshold",
+                    {"action": "follow_next_calls_in_order", "note": "AGENT-3717 R4b: lower threshold."},
+                )
+        return finish(
+            [],
+            "same_payload_retry",
+            False,
+            "same_payload_retry",
+            {"action": "do_not_retry_same_payload", "note": "context_loss at threshold floor 40."},
+        )
+
+    if last_reply.get("clamped") is True:
+        if prev:
+            nxt = _narrow_clamp(prev)
+            if nxt:
+                return same_or_emit(
+                    nxt,
+                    "narrow_clamp",
+                    {"action": "follow_next_calls_in_order", "note": "AGENT-3717 R5: narrow clamp."},
+                )
+        return finish(
+            [],
+            "same_payload_retry",
+            False,
+            "same_payload_retry",
+            {"action": "do_not_retry_same_payload", "note": "clamped with no remaining narrow."},
+        )
+
+    looks_edit = last_reply.get("bytes") is not None or last_reply.get("mode") == "edit"
+    if looks_edit:
+        surg = next((c for c in planned if c.get("tool") == "execute_ast_surgery"), None)
+        if surg:
+            return same_or_emit(
+                surg,
+                "bind_surgery",
+                {"action": "follow_next_calls_in_order", "note": "AGENT-3717: edit → surgery dry_run."},
+            )
+
+    h, nid = _extract_hash_node(last_reply)
+    if h and nid is not None:
+        edit = next(
+            (
+                c
+                for c in planned
+                if c.get("tool") == "pack_context" and _call_mode(c) == "edit"
+            ),
+            None,
+        )
+        if edit:
+            return same_or_emit(
+                _bind_placeholders(edit, last_reply),
+                "bind_edit",
+                {"action": "follow_next_calls_in_order", "note": "AGENT-3717: bound pack_context edit."},
+            )
+
+    if last_reply.get("ok") is False:
+        rec = _recovery_hint_call(last_reply)
+        if rec:
+            return same_or_emit(
+                rec,
+                "recovery_hint",
+                {"action": "follow_next_calls_in_order", "note": "AGENT-3717: refuse is the next playbook."},
+            )
+
+    if prev:
+        mode = _call_mode(prev)
+        idx = next(
+            (
+                i
+                for i, c in enumerate(planned)
+                if c.get("tool") == prev.get("tool") and (mode is None or _call_mode(c) == mode)
+            ),
+            None,
+        )
+        if idx is not None:
+            if idx + 1 >= len(planned):
+                return finish(
+                    [],
+                    "done",
+                    True,
+                    None,
+                    {"action": "stop", "note": "AGENT-3717: playbook exhausted."},
+                )
+            nxt = planned[idx + 1]
+            if _call_mode(nxt) == "edit":
+                nxt = _bind_placeholders(nxt, last_reply)
+            return same_or_emit(
+                nxt,
+                "bind_edit",
+                {"action": "follow_next_calls_in_order", "note": "AGENT-3717: next unique playbook call."},
+            )
+
+    return finish(
+        [],
+        "continuation_unavailable",
+        False,
+        "continuation_unavailable",
+        {"action": "compile_without_last_reply_or_pass_last_call"},
+    )
+
+
 def compile_mission(
     goal: str = "",
     *,
@@ -963,6 +1273,8 @@ def compile_mission(
     name: str | None = None,
     force_playbook: str | None = None,
     world_id: str | None = None,
+    last_reply: dict[str, Any] | None = None,
+    last_call: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """SelectPlaybook + MissionStep → next_calls / J_estimate / stop_when."""
     if (
@@ -970,6 +1282,7 @@ def compile_mission(
         and not (path or "").strip()
         and not (name or "").strip()
         and not force_playbook
+        and not _last_reply_present(last_reply)
     ):
         return _base_reply(
             refuse_code="goal_blank",
@@ -990,6 +1303,11 @@ def compile_mission(
         p = p or gp
         n = n or gn
     known = bool(p and n)
+
+    if _last_reply_present(last_reply) and isinstance(last_reply, dict):
+        return _compile_continuation(
+            goal, p, n, force_playbook, world_id, last_reply, last_call
+        )
 
     selected, q_honesty = select_playbook(goal, p, n, force_playbook)
     if force_playbook and selected is None:

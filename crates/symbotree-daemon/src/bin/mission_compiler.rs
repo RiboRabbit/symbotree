@@ -5,10 +5,11 @@
 //! this ticket keeps `mcp_tools_new=0` (library/bin/skill first).
 
 use clap::{Parser, Subcommand};
-use std::path::PathBuf;
+use serde_json::Value;
+use std::path::{Path, PathBuf};
 use symbotree_daemon::mission_compiler::{
     ci_gate_report, compile_mission, mcp_mission_refuse, resolve_unlock, run_scripted_eval,
-    MissionGoal, MISSION_TICKET, UNLOCK_ID,
+    MissionGoal, ToolCall, MISSION_TICKET, UNLOCK_ID,
 };
 
 #[derive(Parser)]
@@ -36,6 +37,12 @@ enum Cmd {
         force_playbook: Option<String>,
         #[arg(long)]
         world_id: Option<String>,
+        /// AGENT-3717: JSON object (or path to JSON file) of the last MCP reply.
+        #[arg(long)]
+        last_reply: Option<String>,
+        /// AGENT-3717: JSON object of the tool call that produced last_reply.
+        #[arg(long)]
+        last_call: Option<String>,
     },
     /// Phase-0 scripted eval + honesty gate JSON.
     CiGate {
@@ -55,6 +62,23 @@ enum Cmd {
     },
 }
 
+fn parse_json_or_path(raw: &str) -> Value {
+    let p = Path::new(raw);
+    let text = if p.is_file() {
+        std::fs::read_to_string(p).unwrap_or_else(|_| raw.to_string())
+    } else {
+        raw.to_string()
+    };
+    serde_json::from_str(&text).unwrap_or(Value::Null)
+}
+
+fn parse_last_call(raw: &str) -> Option<ToolCall> {
+    let v = parse_json_or_path(raw);
+    let tool = v.get("tool")?.as_str()?.to_string();
+    let arguments = v.get("arguments").cloned().unwrap_or(serde_json::json!({}));
+    Some(ToolCall { tool, arguments })
+}
+
 fn main() {
     let cli = Cli::parse();
     let out = match cli.cmd {
@@ -64,12 +88,16 @@ fn main() {
             name,
             force_playbook,
             world_id,
+            last_reply,
+            last_call,
         } => compile_mission(&MissionGoal {
             goal,
             path,
             name,
             force_playbook,
             world_id,
+            last_reply: last_reply.as_deref().map(parse_json_or_path),
+            last_call: last_call.as_deref().and_then(parse_last_call),
         })
         .to_json(),
         Cmd::CiGate { root } => ci_gate_report(&root),
