@@ -1,0 +1,197 @@
+{
+  "ticket": "OPT-council",
+  "status": "live_proven_post_redeploy",
+  "measured_at": "2026-08-26T12:27:37Z",
+  "merged_pr": 306,
+  "merged_at": "2026-08-26T10:01:47Z",
+  "tip_sha": "71281938badccd5cb85b181084272dd307e48afb",
+  "claim": "After private-plane MCP redeploy of origin/main (PR #306 / 7128193), live query_ast_node + pack_context prove OPT honesty: warm named locate ident_hit+parse_skipped, second named miss nxdomain_hit, STREAM order-oracle helpers present, land tip_lag=none vs origin/main. mcp_tools_new=0. Plasticity fail-closed. L5 unlock-absent. Public Cloud Run autonomy-edge allowlist byte-stable vs pre-306. P7 not unlocked.",
+  "deploy": {
+    "plane": "symbotree-private-plane",
+    "tinf_n1_run": "https://github.com/RiboRabbit/tinf/actions/runs/32967534136",
+    "tinf_n1_run_id": 32967534136,
+    "n1_dispatched_at": "2026-08-26T12:14:46Z",
+    "n1_step_18": "Start daemon on Tailscale IP + health/tools assert (hold in_progress at attest)",
+    "fs_identity": "session",
+    "plane_root_redacted": "…/tinf/work",
+    "bytes_source": "plane_checkout",
+    "public_cloud_run": "untouched",
+    "allow_tools_public": "autonomy-edge",
+    "allowlist_diff_vs_pre_306": 0,
+    "SYMBOTREE_ALLOW_TOOLS_all_on_public": false
+  },
+  "catalog": {
+    "mcp_tools_new": 0,
+    "tools": 17,
+    "mode_enum": [
+      "comprehend",
+      "edit",
+      "land",
+      "roam",
+      "travel",
+      "probe",
+      "quest",
+      "evolve",
+      "merge"
+    ]
+  },
+  "tip_lag": {
+    "ticket": "LIVE-0014",
+    "present": false,
+    "lag_kind": "none",
+    "plane_tip_git_sha": "71281938badccd5cb85b181084272dd307e48afb",
+    "origin_main_tip_git_sha": "71281938badccd5cb85b181084272dd307e48afb",
+    "compare_ref": "origin/main"
+  },
+  "locks": {
+    "plasticity_enabled": false,
+    "promote_ready": false,
+    "l5_unlock_present": false,
+    "l5_refuse_code": "l5_status_absent",
+    "e4_fs_stitch": "absent_single_host_poc",
+    "live_multi_host_claimed": false,
+    "heal_queue_item_count": 0
+  },
+  "world_id": "opt-post-redeploy-2bd9",
+  "session_id": "opt-post-redeploy-2bd9",
+  "smokes": [
+    {
+      "id": "land_tip",
+      "tool": "pack_context",
+      "mode": "land",
+      "pass": true,
+      "ok": true,
+      "clamped": false,
+      "context_loss": false,
+      "schema_emitted": true,
+      "schema_ref": "symbotree-stream-schema-v1",
+      "continents": 12,
+      "plasticity_enabled": false,
+      "mcp_tools_new": 0
+    },
+    {
+      "id": "query_pagerank_cold",
+      "tool": "query_ast_node",
+      "path": "crates/symbotree-stream/src/rank.rs",
+      "name": "pagerank",
+      "pass": true,
+      "ok": true,
+      "match_count": 1,
+      "node_id": 3019,
+      "cache_warm": false,
+      "parse_skipped": false,
+      "parse_skip_ticket": "OPT-query-warm-parse-skip"
+    },
+    {
+      "id": "query_pagerank_warm_ident",
+      "tool": "query_ast_node",
+      "path": "crates/symbotree-stream/src/rank.rs",
+      "name": "pagerank",
+      "pass": true,
+      "ok": true,
+      "match_count": 1,
+      "node_id": 3019,
+      "cache_warm": true,
+      "parse_skipped": true,
+      "ident_hit": true,
+      "ident_ticket": "OPT-query-ident",
+      "parse_skip_ticket": "OPT-query-warm-parse-skip",
+      "warm_skip_ticket": "OPT-query-warm-skip"
+    },
+    {
+      "id": "query_nxdomain_first_miss",
+      "tool": "query_ast_node",
+      "path": "crates/symbotree-stream/src/rank.rs",
+      "name": "ThisFunctionDoesNotExist_OPT_NXDOMAIN",
+      "pass": true,
+      "ok": true,
+      "not_found": true,
+      "match_count": 0,
+      "cache_warm": true,
+      "parse_skipped": true,
+      "ticket": "LIVE-0005"
+    },
+    {
+      "id": "query_nxdomain_second_hit",
+      "tool": "query_ast_node",
+      "path": "crates/symbotree-stream/src/rank.rs",
+      "name": "ThisFunctionDoesNotExist_OPT_NXDOMAIN",
+      "pass": true,
+      "ok": true,
+      "not_found": true,
+      "match_count": 0,
+      "nxdomain_hit": true,
+      "nxdomain_ticket": "OPT-query-nxdomain",
+      "parse_skipped": true
+    },
+    {
+      "id": "comprehend_rank_rs",
+      "tool": "pack_context",
+      "mode": "comprehend",
+      "path": "crates/symbotree-stream/src/rank.rs",
+      "pass": true,
+      "ok": true,
+      "context_loss": false,
+      "schema_emitted": false,
+      "schema_ref": "symbotree-stream-schema-v1",
+      "raw_tokens": 17360,
+      "stream_tokens": 579,
+      "reduction_ratio": 0.966647465437788,
+      "order_oracle_symbols_observed": [
+        "stream_threshold",
+        "pagerank_options_for_keep_set",
+        "opt_pagerank_order_oracle_keep_set_jaccard_one_on_stream_304"
+      ]
+    },
+    {
+      "id": "edit_pagerank",
+      "tool": "pack_context",
+      "mode": "edit",
+      "path": "crates/symbotree-stream/src/rank.rs",
+      "hash": "38819c34b209b127cac6a9f1d5e9ce77b00701979428aeab32e6336d11cdcb54",
+      "node_id": 3019,
+      "pass": true,
+      "ok": true,
+      "hash_match_count": 1,
+      "content_hash": "a431b6366c5580c4df5130cdac2a0d3f0b2d390d514cbc824973701779d0ebac",
+      "schema_emitted": false
+    },
+    {
+      "id": "query_node_by_ident",
+      "tool": "query_ast_node",
+      "path": "crates/symbotree-cache/src/lib.rs",
+      "name": "node_by_ident",
+      "pass": true,
+      "ok": true,
+      "match_count": 1,
+      "node_id": 4170,
+      "parse_skipped": true
+    },
+    {
+      "id": "query_stream_threshold",
+      "tool": "query_ast_node",
+      "path": "crates/symbotree-stream/src/rank.rs",
+      "name": "stream_threshold",
+      "pass": true,
+      "ok": true,
+      "match_count": 1,
+      "node_id": 8757,
+      "parse_skipped": true
+    },
+    {
+      "id": "list_heal_queue_empty",
+      "tool": "list_heal_queue",
+      "pass": true,
+      "item_count": 0
+    },
+    {
+      "id": "list_promote_status_l5_locked",
+      "tool": "list_promote_status",
+      "pass": true,
+      "promote_ready": false,
+      "l5_unlock_present": false,
+      "l5_refuse_code": "l5_status_absent",
+      "main_untouched": true
+    }
+  ]
+}
