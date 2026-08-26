@@ -256,7 +256,7 @@ artifacts; they are grouped here by role and epic ID.
 | `PLATOPT-3205-blast-radius-policy.md` | `PLATOPT-3205` | Blast-radius / heal policy governor |
 | `PLATOPT-3205-agent-prompt-pack.md` | `PLATOPT-3205` | Agent prompt pack for policy governor |
 | `PLATOPT-3206-cadence-catalog-gate.md` | `PLATOPT-3206` | Continuous cadence + catalog / LangGraph gate |
-| `OPT-council-architecture-20260826.md` | OPT-evict-b-exact / OPT-query-warm-skip | Council analysis + exact 0-1 Evict_B DP + locate SOA warm-skip |
+| `OPT-council-architecture-20260826.md` | OPT-evict-b-exact / warm-skip / \(k\)-search / nxdomain | Council analysis + Phase 0–2 OPT ships |
 
 ## 14 — Living World Field (WORLD) — Phase 27
 

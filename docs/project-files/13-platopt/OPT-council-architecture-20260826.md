@@ -1,7 +1,7 @@
 # OPT-council-architecture-20260826
 
 **Type:** Architecture analysis + surgical OPT ship (not a catalog epic)  
-**Status:** Phase 0 shipped on this branch (`OPT-evict-b-exact`, `OPT-query-warm-skip`)  
+**Status:** Phase 0–2 shipped on this branch (`OPT-evict-b-exact`, `OPT-query-warm-skip`, `OPT-evict-until-fits-k`, `OPT-query-warm-parse-skip`, `OPT-query-nxdomain`)  
 **Plane:** private MCP only. `mcp_tools_new=0`. No `autonomy-edge` widen.  
 **Evidence surface:** live `pack_context` land/roam/travel/edit + `query_ast_node` + `list_*` this session (`world_id=arch-opt-council-2bd9`).  
 **Catalog:** do **not** invent Phase 50. OPT notes follow LIVE-AUDIT / OPT-platform-pack-clamp discipline.
@@ -81,15 +81,16 @@ with take-bits for \(O(n)\) reconstruction. Time/space \(\Theta(nB)\).
 \texttt{warm}\iff \texttt{files.source\_hash}=\texttt{masked\_digest}.
 \]
 
-Locate now uses the same predicate and skips upsert when warm. Parse is still paid (named locate walks `find_named_subtree` on the in-memory tree; `nodes.named` is a boolean, not a DNS NAME).
+Warm named now reconstructs the tree from SQLite (`subtree_as_ast`) or a process LRU of 8 `Arc<AstNode>` (DNS resolver cache, TTL = process lifetime). Tree-sitter is not run when `files.source_hash` matches the masked digest. `nodes.named` is still a boolean — there is no `ident` column — but the walk is on a cached tree, not a re-parse.
 
 **Complexity.**
 
-| Path | Before | After (this ship) | Next (Phase 1, not shipped) |
-|------|--------|-------------------|-----------------------------|
+| Path | Before | After Phase 0 | After Phase 1–2 (this ship) |
+|------|--------|---------------|-----------------------------|
 | Cold locate | parse \(\Theta(N)\) + upsert \(\Theta(N)\) writes | same | same |
 | Warm hash/node_id/index | parse + upsert | parse + **0 writes** | **0 parse**, cache queries only |
-| Warm named | parse + upsert + walk | parse + **0 writes** + walk | `cached_tree` \(O(N)\) SQL + walk, 0 parse |
+| Warm named | parse + upsert + walk | parse + **0 writes** + walk | `subtree_as_ast` / LRU + walk, 0 parse |
+| Warm named miss (2nd) | parse + walk | parse + walk | **NXDOMAIN \(O(1)\)** |
 
 **Metric + target.**
 
@@ -97,27 +98,26 @@ Locate now uses the same predicate and skips upsert when warm. Parse is still pa
 |--------|--------|----------------|
 | `cache_warm` on 2nd `query_ast_node(name=greet)` | `true` | unit `query_ast_node_warm_skips_upsert_until_source_hash_changes` |
 | Match `hash`/`node_id` identity warm vs cold | equal | same test |
-| Cold after content change | `cache_warm=false` | Phase 1 (not in this unit; hash mismatch ⇒ upsert) |
+| `parse_skipped` on 2nd named / hash locate | `true` | `query_ast_node_warm_skips_parse_on_hash_node_id_and_index` |
+| `nxdomain_hit` on 2nd typo miss | `true` | `query_ast_node_nxdomain_hits_on_second_named_miss` |
 
 **[Cognitive Neuroscientist]:** this is **working-memory reuse**, not plasticity. Warm skip is hippocampal pattern completion of an unchanged engram (source_hash). It does not update \(\sigma\) weights (`LOAD=0` still fail-closed).
 
 ---
 
-### P3 — World `evict_until_fits` is \(O(n^2 R)\) (NOT shipped)
+### P3 — World `evict_until_fits` is \(O(n^2 R)\) (SHIPPED this branch)
 
-Live code (edit-pack node_id 14869): each victim **re-sorts** and **rebuilds JSON** then tokenizes:
+Live code used to re-sort and rebuild JSON on every victim:
 
 \[
 T = \sum_{k=1}^{n} \bigl(O(k\log k)+R_k\bigr) = O(n^2\log n + n\cdot R)
 \]
 
-where \(R=\) `ApproxCl100kTokenizer.count(payload.to_string())`. COGARCH-3501 already named the preferred fix (one sort + pop) and parked exact DP as "unnecessary." P1 shows DP **is** cheap for additive costs. World payload cost is **not additive** (JSON envelope), so exact knapsack on `c_v` can still overshoot `estimate_payload_tokens`.
+where \(R=\) `ApproxCl100kTokenizer.count(payload.to_string())`.
 
-**[Applied Mathematician] — chemical potential search.** If \(T(\text{drop }k\text{ lowest-}\rho\text{ items})\) is monotone nonincreasing in \(k\), binary search \(k^\star\) with \(O(\log n)\) rebuilds. Monotonicity can fail if compact JSON encoding grows when an array shrinks (rare). Gate: if a midpoint is *larger* than fewer drops, fall back to linear.
+**Shipped:** one density sort + binary search for the smallest drop-count \(k^\star\) with \(O(\log n)\) rebuilds. Gate: sampled \(T(k)\) must be monotone nonincreasing; if a midpoint *grows* when more items drop (JSON envelope is not additive), **linear fallback** on the same precomputed order (behavior = historical drop-one-by-one). `evict_until_fits_with_bank` uses the same search with `min_keep=1`, then the existing cheapest-bank rehydrate.
 
-**Metric (Phase 1):** p95 `evict_until_fits` wall time on \(n=128\) synthetic hubs, \(R\approx 2\) ms/rebuild. Target: \(\le 8\) rebuilds vs \(\le 128\) today (\(\ge 16\times\) fewer tokenizations). Measure via a unit that counts `rebuild` closures.
-
-**Do not ship** in the same PR as P1: world.rs KPI soak (`cogarch_3501_overload_soak_eviction_beats_clamp`) is the freeze. Binary search is a **behavior-preserving** transform only under monotonicity.
+**Metric:** unit `evict_until_fits_binary_search_matches_linear_and_logs_rebuilds` — \(n=64\), rebuilds \(\le 12\) vs linear 64, survivors identical. Non-monotone spike fixture still fits or empties. Bank rehydrate non-regress.
 
 ---
 
@@ -139,27 +139,19 @@ Personalized docs PPR already caps iters at 43 (SYMBODOC P16). Graph build is \(
 
 ---
 
-### P5 — Named locate is a zone-file scan, not a NAME index (parked)
+### P5 — Named locate is a zone-file scan, not a NAME index (SHIPPED process LRU; no schema bump)
 
-**[Out-of-the-Box / DNS]:** BIND does not walk the zone file for every `A? greet`. It has an in-memory NAME index. Symbotree stores `nodes.named INTEGER` (tree-sitter `is_named`), **not** the identifier. `find_named_subtree` walks the tree and slices source at `[start_byte,end_byte)`.
+**[Out-of-the-Box / DNS]:** BIND does not walk the zone file for every `A? greet`. Symbotree stores `nodes.named INTEGER` (tree-sitter `is_named`), **not** the identifier.
 
-A `nodes.ident TEXT` column (or a sidecar `CREATE INDEX idx_nodes_ident ON ident(path, ident)`) would make named locate \(O(\log N)\) after a warm hash check, matching the COGARCH-3525 `query(name)→edit` happy path.
+**Shipped (simpler path):** process-local map of `(path, source_hash) → Arc<AstNode>` (cap 8, overflow clear). Warm named locate is a tree walk on the cached AST, 0 Tree-sitter. No `ident` column (CACHE schema bump parked: masking would have to redact credential-like names).
 
-**Cost of adding it:** CACHE schema bump, Merkle-irrelevant (ident is not in \(H_{node}\)), backfill on upsert, secret masking must hash/redact idents that look like credentials.
+Honesty: `parse_skipped=true`, `parse_skip_ticket=OPT-query-warm-parse-skip`.
 
-**Metric (Phase 2):** p95 named locate on `platform.rs` (~5k+ nodes). Target: warm named \(\le 5\) ms vs current parse+walk. Measure `std::time` in a daemon unit with a fixture copy of a large file.
+### P6 — Negative caching for named misses (SHIPPED)
 
-**Simpler approach that can outperform:** process-local LRU of `(path, source_hash) → Arc<AstNode>` (DNS resolver cache, TTL = process lifetime). No schema change. Hit rate \(\approx 1\) inside a session. Loses across daemon restart (acceptable; SOA re-transfer).
+LIVE-0005 already returns `not_found=true`. RFC 2308 NXDOMAIN: store `(path, source_hash, name) → miss` (cap 1024, overflow clear). Checked **before** tree walk when the zone is warm. Inserted only after a real miss. **Not** cached for `masked_parse` (name in raw source, absent from masked AST).
 
----
-
-### P6 — Negative caching for named misses (parked)
-
-LIVE-0005 already returns `not_found=true` with \(O(N)\) work. RFC 2308 NXDOMAIN caching: store `(path, source_hash, name) → miss` with TTL.
-
-**Bound.** If an agent retries a typo \(k\) times, cost \(k\cdot T_{\mathrm{parse}}\). With negative cache, \(T_{\mathrm{parse}}+ (k-1)\cdot O(1)\). Target: second miss \(\le 0.2\) ms. Invalidate on `source_hash` change (serial).
-
-**Breaks down:** names that appear only after unmasking (`masked_parse` honesty path) must **not** be NXDOMAIN-cached from the masked miss.
+Honesty: `nxdomain_hit=true` on cache hit. Second miss of a typo skips parse **and** `subtree_as_ast`.
 
 ---
 
@@ -177,25 +169,22 @@ Plasticity `eta=0.01`, `lambda=0.1`, clip box \(\varepsilon=0.25\) is fail-close
 |-------|-----------|----------------------|--------|
 | Combinatorial opt | 0-1 knapsack DP | OPT value under integer \(c\) | **shipped** P1 |
 | DNS | SOA serial | skip zone rewrite when serial matches | **shipped** P2 |
-| DNS | NAME index / NXDOMAIN TTL | \(O(\log N)\) locate / \(O(1)\) miss | Phase 2 |
-| Statistical physics | Google-matrix mixing \(1-d=0.15\) | iteration cap / early stop | P4 parked (freeze) |
-| Chemistry | van't Hoff \(\pi=Mt/B\); Kraft \(\sum 2^{-t}\le 1\) | MUST-Split / codec floor | already SYMBODOC-3804 |
-| Chemistry | Le Chatelier (drop lowest-priority species) | conflict priority | already 3807 |
-| Spectral graph | Cheeger / Ising | docs conflict (opt-in) | already 3807 |
-| Neuro | synaptic pruning = percentile cutoff | STREAM-302 | frozen |
-| Neuro | working memory \(K=8\) | pack-reply journal | SYMBODOC-3903 |
-| Control | homeostasis \(L_t\) vs \(\tau\) | evict ≻ clamp | COGARCH-3501 live |
+| DNS | NAME index / NXDOMAIN TTL | \(O(\log N)\) locate / \(O(1)\) miss | **shipped** P5 LRU + P6 |
+| Control | homeostasis \(L_t\) vs \(\tau\) | evict ≻ clamp; \(O(\log n)\) rebuilds | **shipped** P3 |
 
 No Arrhenius joules or Landauer \(k_BT\ln 2\) in session accounting (SYMBODOC P17 still holds).
 
 ---
 
-## 3. What this branch ships (Phase 0)
+## 3. What this branch ships (Phase 0–2)
 
 1. **`knapsack_evict_b`** — exact DP when \(n(B+1)\le 2\cdot 10^6\); \(O(n\log n)\) greedy otherwise; MUST `cost=0` pinned; original survivor order preserved.
-2. **`query_ast_node`** — skip `upsert_parse` when masked `source_hash` matches; honesty fields `cache_warm`, `warm_skip_ticket=OPT-query-warm-skip`, `warm_skip_claim_bound=query_locate_warm_skip_upsert_not_stale_ast`.
+2. **`query_ast_node` SOA skip-upsert** — skip `upsert_parse` when masked `source_hash` matches; `cache_warm` / `OPT-query-warm-skip`.
+3. **`evict_until_fits` \(k\)-search** — one density sort + monotone binary search with linear fallback; bank path unchanged (`min_keep=1`).
+4. **`query_ast_node` skip-parse** — warm hash/node_id/index are SQL only; warm named uses `subtree_as_ast` + process LRU (cap 8). Honesty: `parse_skipped` / `OPT-query-warm-parse-skip`.
+5. **NXDOMAIN** — `(path, source_hash, name)` miss cache (cap 1024). Honesty: `nxdomain_hit` / `OPT-query-nxdomain`. Never caches `masked_parse`.
 
-Non-goals held: no new MCP tool/mode; no STREAM-302 change; no world.rs eviction rewrite; no edge allowlist; `main` untouched.
+Non-goals held: no new MCP tool/mode; no STREAM-302 change; no `ident` column; no edge allowlist; `main` untouched; P4 PageRank freeze and P7 unlocks not touched.
 
 ---
 
@@ -209,23 +198,19 @@ Non-goals held: no new MCP tool/mode; no STREAM-302 change; no world.rs eviction
 - **Metric:** tests named above green; `cargo test -p symbotree-decoder knapsack`; `cargo test -p symbotree-daemon query_ast_node_warm`.  
 - **Gate:** those tests + existing media/docs knapsack MUST recall.
 
-### Phase 1 — world Evict_B rebuilds + skip-parse locate
+### Phase 1 — world Evict_B rebuilds + skip-parse locate (SHIPPED this PR)
 
-- **Build:** (a) `evict_until_fits` one-sort + monotone binary search on \(k\) with linear fallback; (b) warm hash/node_id/index locate without Tree-sitter (`cached_tree` / `nodes_by_hash` only).  
-- **Deps:** Phase 0 in main; COGARCH-3501 soak still green.  
-- **Claim:** rebuild count \(O(\log n)\) when monotone; warm hash locate \(O(\log N)\) SQL.  
-- **Metric:** p95 warm `query_ast_node(hash=…)` on `samples/hello/hello.py` \(\le 2\) ms; world soak `clamped=false`.  
-- **Gate:** 3501 soak + world KPI floors (`LAND*/B`, `TravelEfficiency`).  
-- **Falsify:** binary search increases tokens vs linear on any fixture → keep linear.
+- **Build:** (a) `evict_until_fits` one-sort + monotone binary search on \(k\) with linear fallback; (b) warm hash/node_id/index locate without Tree-sitter (`nodes_by_hash` / `subtree` / `node_hashes` only).  
+- **Claim:** rebuild count \(O(\log n)\) when monotone; warm hash locate is SQL only.  
+- **Metric:** `evict_until_fits_binary_search_matches_linear_and_logs_rebuilds`; `query_ast_node_warm_skips_parse_on_hash_node_id_and_index`.  
+- **Falsify:** binary search increases tokens vs linear on any fixture → keep linear (implemented).
 
-### Phase 2 — DNS NAME index + NXDOMAIN
+### Phase 2 — process LRU + NXDOMAIN (SHIPPED this PR; no `ident` column)
 
-- **Build:** optional `ident` column **or** process LRU of parsed trees; negative cache keyed by `(path, source_hash, name)`.  
-- **Deps:** Phase 1 skip-parse so the index is the hot path, not a second parse.  
-- **Claim:** warm named locate \(O(\log N)\) or \(O(1)\) LRU.  
-- **Metric:** p95 named locate `greet` on a ≥5k-node file \(\le 5\) ms; second miss \(\le 0.2\) ms.  
-- **Gate:** CACHE-203 masking tests; no ident leaking secrets.  
-- **Falsify:** LRU stale after surgical install without invalidation.
+- **Build:** process LRU of `(path, source_hash) → Arc<AstNode>` (cap 8); negative cache keyed by `(path, source_hash, name)`.  
+- **Claim:** warm named locate is a cached-tree walk; second miss is \(O(1)\).  
+- **Metric:** `query_ast_node_warm_skips_upsert_until_source_hash_changes` now also asserts `parse_skipped`; `query_ast_node_nxdomain_hits_on_second_named_miss`.  
+- **Falsify:** LRU stale after surgical install — cold `source_hash` mismatch forces parse+upsert and invalidates the path.
 
 ### Phase 3 — PageRank early-stop *order* oracle (product ask only)
 
@@ -269,6 +254,6 @@ Non-goals held: no new MCP tool/mode; no STREAM-302 change; no world.rs eviction
 - **[QA Architect]:** unit gap instance + MUST pin + warm/cold locate; soak stays 3501.  
 - **[QA Engineer]:** `greet` on `samples/hello/hello.py`; blank-name LIVE-0005 non-regress.  
 - **[QA Specialist]:** acceptance = those tests green; defect escape = warm `node_id` drift.  
-- **[Master Roadmapper]:** Phase 0 now; Phase 1 skip-parse + world \(k\)-search; Phase 2 NAME/NXDOMAIN; Phase 3 PageRank only on ask.  
-- **[Ultra-Realistic]:** an agent that `query_ast_node`s `knapsack_evict_b` twice in one turn used to wipe/rewrite every node row; now the second call is a read.  
-- **[Out-of-the-Box]:** the constraint (integer token costs, tiny \(nB\)) **is** why exact DP is free — the "unnecessary" remark in COGARCH-3501 was the leftover.
+- **[Master Roadmapper]:** Phase 0–2 shipped; Phase 3 PageRank only on ask.  
+- **[Ultra-Realistic]:** an agent that `query_ast_node`s `knapsack_evict_b` twice in one turn used to wipe/rewrite every node row **and** re-parse; now the second call is a cache read (`parse_skipped=true`).  
+- **[Out-of-the-Box]:** the constraint (integer token costs, tiny \(nB\)) **is** why exact DP is free — the "unnecessary" remark in COGARCH-3501 was the leftover. World \(k\)-search is the same idea for non-additive JSON cost.
