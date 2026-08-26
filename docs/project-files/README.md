@@ -314,6 +314,7 @@ artifacts; they are grouped here by role and epic ID.
 | `SYMBODOC-3903-pack-reply-journal.md` | `SYMBODOC-3903` | Feature C — session ring + `since=turn:N` |
 | `SYMBODOC-3904-edge-suite-poa.md` | `SYMBODOC-3904` | Phase 49 PoA close |
 | `SYMBODOC-3904-endstate-poa-evidence.json` | `SYMBODOC-3904` | Phase 49 Proof of Arrival (`gate_pass=true`; \(r=17\)) |
+| `SYMBODOC-3904-live-mcp-evidence.json` | `SYMBODOC-3904` | Live private-plane MCP smokes after n1 redeploy of PR #303; not Dual-Baseline \(\rho\) |
 
 ## Archive
 

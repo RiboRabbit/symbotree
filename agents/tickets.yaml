@@ -6827,11 +6827,14 @@ phases:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3904-edge-suite-poa.md,
             docs/project-files/17-symbodoc/SYMBODOC-3904-endstate-poa-evidence.json,
+            docs/project-files/17-symbodoc/SYMBODOC-3904-live-mcp-evidence.json,
             docs/project-files/17-symbodoc/SYMBODOC-3900-cite-span-journal-epic.md,
           ]
         notes: >
           IMPLEMENTED 2026-08-26. gate_pass=true. Epic §7 rows cited.
           r=17 re-derived; mcp_tools_new=0; allowlist byte-stable; 3809/3810
           JSON unmodified. next_open(49)=None; next_open(48)=None.
+          Live MCP post-redeploy (n1 32938269248) recorded in
+          SYMBODOC-3904-live-mcp-evidence.json; not Dual-Baseline ρ.
           Do not start Phase 50. Do not advertise session ρ.
         depends_on: [SYMBODOC-3902, SYMBODOC-3903]

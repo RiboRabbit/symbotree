@@ -44,7 +44,14 @@
     "unmodified": true
   },
   "json_3809_3810_byte_stable": true,
-  "live_mcp_smokes": "optional and not rho; not run for this close",
+  "live_mcp_smokes": {
+    "path": "docs/project-files/17-symbodoc/SYMBODOC-3904-live-mcp-evidence.json",
+    "status": "live_proven_post_redeploy",
+    "live_proven": true,
+    "rho_advertised": false,
+    "tinf_n1_run_id": 32938269248,
+    "note": "optional and not Dual-Baseline ρ; run after private-plane n1 redeploy of PR #303"
+  },
   "mathematical_claim": "r = ceil(Q_0.95(e/c)) = 17 is an empirical robustness quantile (nearest-rank on n=9 fit ratios, holdout excluded), not an information-theoretic optimum. No closed form for best r exists without a loss on false-clamp vs token waste.",
   "mcp_tools_expected": 17,
   "mcp_tools_new": 0,
@@ -236,6 +243,7 @@
     "code_path_frozen": "crates/symbotree-daemon/src/symbodoc.rs::code_comprehend_edit_path_unchanged_hello_rs",
     "docs_cite_journaled": "crates/symbotree-daemon/src/pack_reply_journal.rs::docs_cite_ok_true_is_journaled",
     "hex_since_still_roam": "crates/symbotree-daemon/src/pack_reply_journal.rs::hex_since_is_not_intercepted",
+    "live_mcp": "docs/project-files/17-symbodoc/SYMBODOC-3904-live-mcp-evidence.json",
     "ok_false_not_journaled": "crates/symbotree-daemon/src/pack_reply_journal.rs::ok_false_is_not_journaled",
     "schema_prefix_not_stored": "crates/symbotree-daemon/src/pack_reply_journal.rs::first_pack_schema_prefix_not_stored",
     "utf8_safe": "crates/symbotree-daemon/src/span_clamp.rs::utf8_never_splits_codepoint"
