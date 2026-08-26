@@ -92,6 +92,19 @@ pub struct RankOptions {
 /// byte-identical.
 pub const MIN_THRESHOLD_PRE_SYMBOLS: usize = 5;
 
+/// STREAM-302 percentile keep-set order oracle (OPT-pagerank-order / Phase 3).
+///
+/// CTXPACK-2303 freeze stays at [`RankOptions::default`] `tolerance = 1e-8`
+/// (bit-identical dense vs HashMap Jacobi). Percentile cutoff only needs
+/// pairwise order: inversions require \(|\pi_i-\pi_j|\lesssim 10^{-4}\).
+/// Thresholded [`rank_symbol_stream`] uses this looser stop; cache hashes
+/// and freeze tests that call [`pagerank`] directly are unchanged.
+pub const STREAM_RANK_ORDER_TOLERANCE: f64 = 1e-4;
+
+/// Cap on Jacobi steps for thresholded STREAM keep-sets (Phase 3 p95 ≤ 25).
+/// Freeze [`pagerank`] calls keep [`RankOptions::default`] `max_iterations = 100`.
+pub const STREAM_RANK_ORDER_MAX_ITERS: usize = 25;
+
 impl Default for RankOptions {
     fn default() -> Self {
         Self {
@@ -719,7 +732,8 @@ pub fn rank_symbol_stream_with_asg(
     options: &RankOptions,
     asg_edges: &[CachedAsgEdge],
 ) -> RankedSymbolStream {
-    let scores = pagerank(graph, options);
+    let pagerank_options = options.pagerank_options_for_keep_set();
+    let scores = pagerank(graph, &pagerank_options);
     // Missing graph nodes (e.g. synthetic ASG anchors) get the teleport floor.
     let floor = if graph.node_count() == 0 {
         0.0
@@ -1008,6 +1022,26 @@ impl RankOptions {
             }
         }
         Ok(())
+    }
+
+    /// STREAM-302 pack / CLI / benchmark thresholding: order oracle, not freeze scores.
+    pub fn stream_threshold(percentile: f64) -> Self {
+        Self {
+            threshold_percentile: Some(percentile),
+            tolerance: STREAM_RANK_ORDER_TOLERANCE,
+            max_iterations: STREAM_RANK_ORDER_MAX_ITERS,
+            ..Self::default()
+        }
+    }
+
+    /// Jacobi stop used for a thresholded STREAM keep-set.
+    fn pagerank_options_for_keep_set(&self) -> Self {
+        let mut opts = self.clone();
+        if self.threshold_percentile.is_some() {
+            opts.tolerance = self.tolerance.max(STREAM_RANK_ORDER_TOLERANCE);
+            opts.max_iterations = self.max_iterations.min(STREAM_RANK_ORDER_MAX_ITERS);
+        }
+        opts
     }
 }
 
@@ -1912,5 +1946,103 @@ void *isolated_alloc(unsigned long n) {
                 ))
                 .collect::<Vec<_>>()
         );
+    }
+
+    /// OPT-pagerank-order: STREAM-304 keep-set at ε=1e-4 equals freeze ε=1e-8;
+    /// order-oracle iteration p95 ≤ 25. CTXPACK-2303 bit-identical scores stay
+    /// on [`pagerank`] + [`RankOptions::default`] (this test does not reopen that).
+    #[test]
+    fn opt_pagerank_order_oracle_keep_set_jaccard_one_on_stream_304() {
+        use std::collections::HashSet;
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(std::path::Path::parent)
+            .expect("workspace root")
+            .to_path_buf();
+        let manifest = std::fs::read_to_string(root.join("samples/benchmark/MANIFEST.txt"))
+            .expect("STREAM-304 manifest");
+
+        fn keep_ids(ranked: &RankedSymbolStream, percentile: f64) -> HashSet<u64> {
+            let values: Vec<f64> = ranked
+                .symbols
+                .iter()
+                .filter(|s| !s.is_anchor)
+                .map(|s| s.score)
+                .collect();
+            let cutoff = percentile_cutoff(&values, percentile);
+            ranked
+                .symbols
+                .iter()
+                .filter(|s| s.is_anchor || s.score + f64::EPSILON >= cutoff)
+                .map(|s| s.symbol.node_id)
+                .collect()
+        }
+
+        let mut iters = Vec::new();
+        let mut min_jaccard = 1.0f64;
+        for rel in manifest.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            let abs = root.join(rel);
+            let path = abs.to_string_lossy().into_owned();
+            let source = std::fs::read_to_string(&abs).expect("fixture");
+            let language = Language::from_path(&path);
+            let parsed = parse_source(&path, &source, language).unwrap();
+            let mut cache = AstCache::open_in_memory().unwrap();
+            cache.upsert_parse(&parsed).unwrap();
+            let root_id = cache.root_node_id(&path).unwrap().expect("root");
+            let ast = cache.subtree_as_ast(&path, root_id).unwrap().expect("ast");
+            let asg = cache.asg_edges().unwrap_or_default();
+            let rank_options = RankOptions::default();
+            let graph = StructuralGraph::from_ast(&ast, &path, Some(&source), &rank_options, &asg);
+            let stream = serialize_from_cached_root(
+                &ast,
+                &path,
+                language,
+                Some(&source),
+                StreamOptions::default(),
+                &asg,
+            )
+            .unwrap();
+
+            let freeze = RankOptions {
+                threshold_percentile: None,
+                tolerance: 1e-8,
+                ..RankOptions::default()
+            };
+            let order = RankOptions {
+                threshold_percentile: None,
+                tolerance: STREAM_RANK_ORDER_TOLERANCE,
+                max_iterations: STREAM_RANK_ORDER_MAX_ITERS,
+                ..RankOptions::default()
+            };
+            let ranked_freeze = rank_symbol_stream_with_asg(&stream, &graph, &freeze, &asg);
+            let ranked_order = rank_symbol_stream_with_asg(&stream, &graph, &order, &asg);
+            let a = keep_ids(&ranked_freeze, 80.0);
+            let b = keep_ids(&ranked_order, 80.0);
+            let inter = a.intersection(&b).count() as f64;
+            let union = a.union(&b).count() as f64;
+            let jaccard = if union == 0.0 { 1.0 } else { inter / union };
+            min_jaccard = min_jaccard.min(jaccard);
+            assert_eq!(
+                a,
+                b,
+                "{rel}: STREAM-304 keep-set changed under order oracle \
+                 (jaccard={jaccard}); freeze {} vs order {}",
+                a.len(),
+                b.len()
+            );
+
+            let _ = pagerank(&graph, &order);
+            let snap = LAST_PAGERANK_CHURN.with(|c| c.get());
+            iters.push(snap.iterations);
+        }
+
+        assert_eq!(iters.len(), 10, "STREAM-304 suite must stay at 10 fixtures");
+        iters.sort_unstable();
+        let p95 = iters[(iters.len() * 95) / 100];
+        assert!(
+            p95 <= 25,
+            "order-oracle iteration p95={p95} (want ≤ 25); iters={iters:?}"
+        );
+        assert_eq!(min_jaccard, 1.0);
     }
 }
