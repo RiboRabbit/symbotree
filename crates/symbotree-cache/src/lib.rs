@@ -239,10 +239,14 @@ impl Drop for LifecycleTiming {
 /// * v5 -- QUANT-901 (`translations`: \(H_{node\_py}\) ↔ \(H_{node\_cpp}\)).
 /// * v6 -- QUANT-902 (`execution_modules`: generated native module AST hashes).
 /// * v7 -- OPT-query-ident (`nodes.ident`): masked declaration NAME index.
+/// * v8 -- IDENT_DECL_KINDS ranking: named decls (`const_item`, structs, …)
+///   rank ahead of `call_expression`. v7 caches that skipped re-parse still
+///   miss catalog consts (e.g. `PLAYBOOKS`); opening a v7 file wipes file
+///   rows so the next parse rebuilds the ident index.
 ///
 /// CACHE-204 (MVCC) adds no schema columns: replicas and CAS live in the
 /// [`mvcc`] layer above this version.
-pub const SCHEMA_VERSION: i64 = 7;
+pub const SCHEMA_VERSION: i64 = 8;
 
 /// Busy timeout (milliseconds) SQLite waits on a lock before returning
 /// `SQLITE_BUSY`, giving concurrent readers/writers a chance to retry
@@ -421,6 +425,28 @@ fn migrate_ident_column(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+fn recorded_schema_version(conn: &Connection) -> Result<Option<i64>> {
+    let value: Option<String> = conn
+        .query_row(
+            "SELECT value FROM metadata WHERE key = 'schema_version'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(value.and_then(|v| v.parse().ok()))
+}
+
+/// v8: wipe cached files so IDENT_DECL_KINDS ranking is rebuilt on next parse.
+/// Warm skip on a v7 ident index still returns `call_expression` for catalogs
+/// like `PLAYBOOKS` because `const_item` was never NAME-indexed.
+fn migrate_ident_decl_rank(conn: &Connection) -> Result<()> {
+    let recorded = recorded_schema_version(conn)?;
+    if recorded.is_some_and(|v| v < 8) {
+        conn.execute_batch("DELETE FROM files;")?;
+    }
+    Ok(())
+}
+
 pub struct AstCache {
     conn: Connection,
 }
@@ -445,6 +471,8 @@ impl AstCache {
             .context("migrating symbotree-cache schema to v3 (CACHE-202)")?;
         migrate_ident_column(&conn)
             .context("migrating symbotree-cache schema to v7 (OPT-query-ident)")?;
+        migrate_ident_decl_rank(&conn)
+            .context("migrating symbotree-cache schema to v8 (ident decl rank)")?;
         conn.execute(
             "INSERT INTO metadata (key, value) VALUES ('schema_version', ?1)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')",
@@ -2880,6 +2908,31 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(hit.kind, "const_item", "{hit:?}");
+    }
+
+    #[test]
+    fn ident_decl_rank_v8_invalidates_v7_file_rows() {
+        let dir = tempfile::tempdir().unwrap();
+        let db_path = dir.path().join("cache.db");
+        {
+            let mut cache = AstCache::open(db_path.to_str().unwrap()).unwrap();
+            cache.upsert_parse(&sample_parse()).unwrap();
+            assert!(cache.root_hash("sample.py").unwrap().is_some());
+            cache
+                .conn
+                .execute(
+                    "UPDATE metadata SET value = '7' WHERE key = 'schema_version'",
+                    [],
+                )
+                .unwrap();
+            assert_eq!(cache.schema_version().unwrap(), Some(7));
+        }
+        let cache = AstCache::open(db_path.to_str().unwrap()).unwrap();
+        assert_eq!(cache.schema_version().unwrap(), Some(SCHEMA_VERSION));
+        assert!(
+            cache.root_hash("sample.py").unwrap().is_none(),
+            "v7→v8 must drop file rows so ident is rebuilt on next parse"
+        );
     }
 
     #[test]
