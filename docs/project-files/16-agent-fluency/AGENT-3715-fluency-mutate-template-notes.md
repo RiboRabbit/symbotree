@@ -1,6 +1,6 @@
 # AGENT-3715 — Fluency Mut playbook Full (`mutate_via_template`)
 
-**Status:** Implemented  
+**Status:** `live_proven_post_redeploy` (PR #308 tip `85d4728`; private-plane MCP lag_kind=none vs `origin/main`)  
 **Epic:** AGENT-3700  
 **Depends on:** AGENT-3704 Cov_K=1; AGENT-3702/3703 compiler; Job A \(\Gamma\) harness  
 
@@ -28,3 +28,8 @@ Graduate `mutate_via_template` from `stub_not_yet` to **Full** and name the surf
 | land on Mut | false | false |
 | suite Cov_T | uncovered_count=0 | 0 (cov_t=1.0, \|F\|=146) |
 | mcp_tools_new | 0 | 0 |
+| live Mut dry_run | applied=0 persisted=false verify_passed | pass (`samples/intent/raw_sql.rs`) |
+| live Job A | query→edit, no land | pass (`allowlist.rs::from_names`) |
+| live tip_lag | none vs origin/main | `85d4728` = `origin/main` |
+
+Live matrix: [`AGENT-3715-live-mcp-evidence.json`](./AGENT-3715-live-mcp-evidence.json).

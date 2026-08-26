@@ -1,0 +1,157 @@
+{
+  "ticket": "AGENT-3715",
+  "epic": "AGENT-3700",
+  "product": "Fluency",
+  "status": "live_proven_post_redeploy",
+  "live_proven_post_redeploy": true,
+  "measured_at": "2026-08-26T19:18:43Z",
+  "merged_pr": 308,
+  "tip_sha": "85d4728f725a65fca3babbd10004306489dadcb7",
+  "claim": "After private-plane MCP redeploy of origin/main (PR #308 / 85d4728), live Fluency Mut rail holds: compile mutate_via_template Ĵ=270; query_ast_node RawSQLExecution match_count=1; pack_context edit hash_match_count=1 node_id=89; execute_ast_surgery parameterized_query dry_run ok applied=0 persisted=false verify_passed=true. Job A from_names locate+edit without land. Plane tip_lag=none vs origin/main. mcp_tools_new=0. Plasticity fail-closed. L5 unlock-absent. No MCP tool named mission.",
+  "deploy": {
+    "plane": "symbotree-private-plane",
+    "fs_identity": "session",
+    "plane_root_redacted": "…/tinf/work",
+    "bytes_source": "plane_checkout",
+    "public_cloud_run": "untouched",
+    "SYMBOTREE_ALLOW_TOOLS_all_on_public": false
+  },
+  "catalog": {
+    "mcp_tools_new": 0,
+    "tools": 17,
+    "mission_tool": false
+  },
+  "tip_lag": {
+    "ticket": "LIVE-0014",
+    "present": false,
+    "lag_kind": "none",
+    "plane_tip_git_sha": "85d4728f725a65fca3babbd10004306489dadcb7",
+    "origin_main_tip_git_sha": "85d4728f725a65fca3babbd10004306489dadcb7",
+    "compare_ref": "origin/main"
+  },
+  "locks": {
+    "plasticity_enabled": false,
+    "promote_ready": false,
+    "l5_unlock_present": false,
+    "l5_refuse_code": "l5_status_absent",
+    "e4_fs_stitch": "absent_single_host_poc",
+    "live_multi_host_claimed": false,
+    "heal_queue_item_count": 0,
+    "main_untouched": true
+  },
+  "world_id": "fluency-3715-live-2bd9",
+  "session_id": "fluency-3715-live-2bd9",
+  "compile_local": {
+    "mut_auto_playbook": "mutate_via_template",
+    "j_estimate": 270.0,
+    "land_emitted": false,
+    "job_a_playbook": "locate_edit_known_symbol",
+    "job_a_j": 220.0
+  },
+  "smokes": [
+    {
+      "id": "land_tip",
+      "tool": "pack_context",
+      "mode": "land",
+      "pass": true,
+      "ok": true,
+      "clamped": false,
+      "context_loss": false,
+      "continents": 12,
+      "plasticity_enabled": false,
+      "mcp_tools_new": 0,
+      "tip_lag": "none"
+    },
+    {
+      "id": "mut_query",
+      "tool": "query_ast_node",
+      "path": "samples/intent/raw_sql.rs",
+      "name": "RawSQLExecution",
+      "pass": true,
+      "ok": true,
+      "match_count": 1,
+      "node_id": 89,
+      "hash": "43e75b76a5470265d294e47cd3154c562c895052d41e3df548d1a36098954434",
+      "kind": "function_item"
+    },
+    {
+      "id": "mut_edit_pack",
+      "tool": "pack_context",
+      "mode": "edit",
+      "path": "samples/intent/raw_sql.rs",
+      "pass": true,
+      "ok": true,
+      "node_id": 89,
+      "hash_match_count": 1,
+      "schema_emitted": false,
+      "schema_ref": "symbotree-stream-schema-v1",
+      "context_loss": false
+    },
+    {
+      "id": "mut_surgery_dry_run",
+      "tool": "execute_ast_surgery",
+      "path": "samples/intent/raw_sql.rs",
+      "target_name": "RawSQLExecution",
+      "replacement_kind": "parameterized_query",
+      "pass": true,
+      "ok": true,
+      "dry_run": true,
+      "applied": 0,
+      "persisted": false,
+      "planned": 1,
+      "verify_passed": true,
+      "verify_timed_out": false,
+      "escape": 0,
+      "llm_syntax_bypassed": true,
+      "fidelity_outside_identical": true,
+      "persist_reason": "dry_run: inspection only; pass apply=true to write"
+    },
+    {
+      "id": "job_a_query",
+      "tool": "query_ast_node",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "name": "from_names",
+      "pass": true,
+      "ok": true,
+      "match_count": 1,
+      "node_id": 599,
+      "land_first": false
+    },
+    {
+      "id": "job_a_edit_pack",
+      "tool": "pack_context",
+      "mode": "edit",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "pass": true,
+      "ok": true,
+      "node_id": 599,
+      "hash_match_count": 1,
+      "land_first": false
+    },
+    {
+      "id": "plane_has_3715_test",
+      "tool": "query_ast_node",
+      "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+      "name": "mutate_via_template_full_after_3715",
+      "pass": true,
+      "ok": true,
+      "match_count": 1,
+      "node_id": 15035
+    },
+    {
+      "id": "promote_status",
+      "tool": "list_promote_status",
+      "pass": true,
+      "l5_unlock_present": false,
+      "l5_refuse_code": "l5_status_absent",
+      "main_untouched": true,
+      "promote_ready": false
+    },
+    {
+      "id": "heal_queue",
+      "tool": "list_heal_queue",
+      "pass": true,
+      "item_count": 0
+    }
+  ]
+}

@@ -287,6 +287,7 @@ artifacts; they are grouped here by role and epic ID.
 | `FLUENCY.md` | Fluency | Product name + Mut rail (`mutate_via_template` Full, AGENT-3715) |
 | `AGENT-3715-fluency-mutate-template-notes.md` | `AGENT-3715` | Graduate K_core Mut playbook Full without stealing Job A |
 | `AGENT-3715-fluency-mutate-template-evidence.json` | `AGENT-3715` | Mut Ĵ=270 / Job A Ĵ=220 / `mcp_tools_new=0` |
+| `AGENT-3715-live-mcp-evidence.json` | `AGENT-3715` | Live private-plane Mut dry_run + Job A after PR #308 redeploy |
 
 ## 17 — SymboDoc Documentation Claim Packing — Phase 48
 
