@@ -1,7 +1,7 @@
 # SYMBODOC-3903 | Pack-reply ring of 8 (`since=turn:N`)
 
 **Type:** Ticket  
-**Status:** Pending  
+**Status:** Implemented (K=8; `since=turn:N` intercept before roam)  
 **Priority:** 215  
 **Depends on:** SYMBODOC-3901  
 **Epic:** SYMBODOC-3900  

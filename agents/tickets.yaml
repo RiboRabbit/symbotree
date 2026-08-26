@@ -6799,17 +6799,23 @@ phases:
         title: Pack-reply ring of 8 (since=turn:N)
         epic: SYMBODOC-3900
         priority: 215
-        status: pending
+        status: implemented
         paths:
           [
             docs/project-files/17-symbodoc/SYMBODOC-3903-pack-reply-journal.md,
+            crates/symbotree-daemon/src/pack_reply_journal.rs,
             crates/symbotree-daemon/src/platform.rs,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/src/lib.rs,
             crates/symbotree-daemon/src/structured_refuse.rs,
           ]
         notes: >
-          PENDING. Feature C. Session-local FIFO K=8 of ok=true pack bodies.
-          Intercept since=turn:N before world roam. Never store schema_prefix.
-          Distinct from roam/evolve since=H(S).
+          IMPLEMENTED 2026-08-26. D23, D24, D27, D28. Ring K=8 keyed by session_id.
+          Intercept since=turn:N or all-digit N≤10^6 at top of pack_context
+          (before roam). Miss → turn_journal_miss (not empty_delta). Hex since
+          still roam/evolve. Never store schema_prefix. Rewind does not increment
+          turn_seq. Docs cite ok=true is journaled; ok=false is not.
+          next_open(49)=SYMBODOC-3904.
         depends_on: [SYMBODOC-3901]
 
       - id: SYMBODOC-3904

@@ -1,7 +1,7 @@
 # SYMBODOC-3902 | Span-ratio clamp on `pack_docs_cite`
 
 **Type:** Ticket  
-**Status:** Pending  
+**Status:** Implemented (`CLAMP_RATIO_R=17`; cite → clamp → mask)  
 **Priority:** 214  
 **Depends on:** SYMBODOC-3901  
 **Epic:** SYMBODOC-3900  
