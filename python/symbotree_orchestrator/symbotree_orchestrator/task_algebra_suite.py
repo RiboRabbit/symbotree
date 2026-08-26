@@ -61,6 +61,7 @@ J_OPT: dict[str, float] = {
     "scheduled_e_infinity_soak": 2800.0,
     "verify_on_apply": 160.0,
     "l5_promote_human": 175.0,
+    "mutate_via_template": 270.0,
 }
 
 
@@ -299,18 +300,18 @@ def published_f() -> list[dict[str, Any]]:
         )
     out.append(
         {
-            "id": "f-mut-template-stub-00",
+            "id": "f-mut-template-00",
             "atoms": ["Mut"],
-            "goal": "mutate via template parameterized_query stub honesty",
+            "goal": "mutate via template parameterized_query fluency",
             "path": None,
             "name": None,
             "force_playbook": "mutate_via_template",
             "world_id": None,
             "expect_playbook": "mutate_via_template",
-            "j_opt": 0.0,
+            "j_opt": J_OPT["mutate_via_template"],
             "unlock_id": None,
-            "expect_ok": False,
-            "expect_refuse_code": "playbook_stub_not_yet",
+            "expect_ok": True,
+            "expect_refuse_code": None,
             "heavy_roam_outlier": False,
             "land_on_known_hard_fail": False,
         }

@@ -21,8 +21,9 @@ Workflow:
    next_calls MUST be query_ast_node(path,name) → pack_context(mode=edit,hash,node_id).
    NEVER land/roam first. Emitting land on known symbol is a ΔJ≥+1154 regression.
 4. On blank goal expect refuse_code=goal_blank (structured, not opaque -32000).
-5. force_playbook=<id> overrides selection; stubs (mutate_via_template, greenfield_inject,
-   novel_splice, verify_on_apply) refuse with playbook_stub_not_yet until 3704–3709.
+5. force_playbook=<id> overrides selection. AGENT-3715: mutate_via_template is Full
+   (Fluency K_core Mut, Ĵ=270). Follow .cursor/rules/fluency.mdc. Historical stubs
+   greenfield_inject / novel_splice / verify_on_apply graduated in 3705–3709.
 6. mcp_tools_new=0; no autonomy-edge widen; maturity pin 5e29a6ec… / calibrated:57319b31… untouched.
 7. Never reason from context_loss=true; on clamped=true narrow — never re-request same payload.
 

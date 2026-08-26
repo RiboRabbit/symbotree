@@ -3,7 +3,7 @@
 //! Extends AGENT-3702 `SelectPlaybook(g)` (`|P|≤32`, exact argmin on \(\hat J\))
 //! with Nav/Loc/Mut/New/SAST/Heal/Resume initiation shapes. `greenfield_inject`
 //! is Full (AGENT-3705). `novel_splice` is Full after AGENT-3706 Admit@k suite.
-//! `mutate_via_template` / verify remain `stub_not_yet` (3704 Mut wiring / 3709).
+//! `mutate_via_template` is Full after AGENT-3715 (Fluency K_core Mut rail).
 //! MCP tool `mission` stays unregistered (`mcp_tools_new=0`). Reply surface fields unchanged.
 //!
 //! Hard rule: known `(path, name)` → NEVER land/roam first; emit
@@ -144,9 +144,8 @@ struct Playbook {
     refuse_if: &'static [&'static str],
 }
 
-/// Finite catalog `|P|≤32`. Phase-1 full rows cover Nav/Loc/SAST/Heal/Resume/New;
-/// Mut template playbook + Verify stay stub_not_yet (3704 residual / 3709).
-/// Novel splice graduated Full after AGENT-3706 Admit@k suite.
+/// Finite catalog `|P|≤32`. Phase-1 full rows cover Nav/Loc/SAST/Heal/Resume/New/Mut.
+/// `mutate_via_template` graduated Full in AGENT-3715 (Fluency Mut rail).
 const PLAYBOOKS: &[Playbook] = &[
     Playbook {
         id: "locate_edit_known_symbol",
@@ -244,17 +243,22 @@ const PLAYBOOKS: &[Playbook] = &[
         stop_when: "evolve patch applied or null-delta; never_reland",
         refuse_if: &["full re-land on resume", "blank world_id"],
     },
-    // Stubs — AGENT-3705..3709 atoms; force_playbook only until those tickets ship.
-    // AGENT-3704: Cov_K=1 templates shipped; mutate_via_template stays stub_not_yet
-    // until Mut next_calls wire execute_ast_surgery (Admit@1 proven on decoder
-    // matrix; playbook graduation deferred — residual documented in evidence).
+    // AGENT-3715 / Fluency: K_core Mut rail. Keyword match only — never
+    // steals Job A (`edit path::name` stays locate_edit, Ĵ=220). Ĵ=270 sits
+    // between Job A and greenfield (280) so templates beat novel_splice (520).
     Playbook {
         id: "mutate_via_template",
         job: None,
-        maturity: PlaybookMaturity::StubNotYet,
-        body_steps: &[MissionStep::Mut],
-        stop_when: "stub — AGENT-3704 templates green; Mut playbook wiring residual",
-        refuse_if: &["emitting Mut playbook before next_calls wire"],
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Loc, MissionStep::Read, MissionStep::Mut],
+        stop_when: "query→edit-pack→execute_ast_surgery K_core dry_run; apply only after verify_passed",
+        refuse_if: &[
+            "freeform file dump as Mut authority",
+            "land/roam before Mut on known path::name",
+            "lockfile mutate",
+            "applied=true on Deny/dry_run",
+            "prefer this rail when a K_core kind exists (else novel_splice)",
+        ],
     },
     Playbook {
         id: "greenfield_inject",
@@ -346,6 +350,7 @@ fn playbook_j_hat(p: &Playbook) -> f64 {
         Some(job) => optimal_cost(job).j(),
         // AGENT-3705: Full New rail without Job table row — finite Ĵ so
         // initiation select + reply J_estimate stay numeric (not INF).
+        None if p.id == "mutate_via_template" => 270.0,
         None if p.id == "greenfield_inject" => 280.0,
         // AGENT-3706: novel splice is slower than template (SMT D) — finite Ĵ
         // so force_playbook works; never wins argmin vs locate_edit (Ĵ=220).
@@ -392,6 +397,48 @@ pub fn parse_path_name_from_goal(goal: &str) -> (Option<String>, Option<String>)
         }
     }
     (None, None)
+}
+
+/// AGENT-3704 K_core kind tokens. Do **not** match the substring `parameterize`
+/// alone — Job A fixture "parameterize SQL helper" must stay locate_edit.
+const K_CORE_KIND_TOKENS: &[&str] = &[
+    "parameterized_query",
+    "secure_copy",
+    "secure_alloc",
+    "risk_guard",
+    "secure_node",
+    "heal_off_by_one",
+];
+
+fn k_core_kind_from_goal(g: &str) -> Option<&'static str> {
+    let lower = g.to_ascii_lowercase();
+    K_CORE_KIND_TOKENS
+        .iter()
+        .copied()
+        .find(|k| lower.contains(k))
+}
+
+fn mutate_template_intent(g: &str) -> bool {
+    let lower = g.to_ascii_lowercase();
+    k_core_kind_from_goal(g).is_some()
+        || lower.contains("mutate_via_template")
+        || lower.contains("mutate via template")
+        || lower.contains("k_core template")
+        || lower.contains("via k_core")
+}
+
+/// Non-NAV Mut/New/Ver rails may keep selection on a known `path::name`.
+/// Land-emitting / status playbooks still restore locate_edit (Job A).
+fn keep_selected_on_known(id: &str) -> bool {
+    matches!(
+        id,
+        "locate_known_symbol"
+            | "mutate_via_template"
+            | "novel_splice"
+            | "non_ast_adapt"
+            | "greenfield_inject"
+            | "verify_on_apply"
+    )
 }
 
 fn resolve_known_symbol(goal: &MissionGoal) -> (Option<String>, Option<String>) {
@@ -443,7 +490,9 @@ fn initiation_matches(
         || g.contains("scheduled coverage")
         || g.contains("unseen hub");
     match p.id {
-        "locate_edit_known_symbol" => known && (edit_intent || !loc_intent),
+        "locate_edit_known_symbol" => {
+            known && (edit_intent || !loc_intent) && !mutate_template_intent(&g)
+        }
         "locate_known_symbol" => known && loc_intent && !edit_intent,
         "explore_unknown_crate" => {
             !known
@@ -458,9 +507,15 @@ fn initiation_matches(
                 && !g.contains("roam world.rs")
         }
         "heavy_roam_explore" => !known && (g.contains("heavy roam") || g.contains("roam world.rs")),
-        "sast_known_file" => has_sast && !has_heal,
-        "heal_queue_drain" => has_heal && !has_sast && !g.contains("sast"),
-        "heal_sast_known_file" => has_heal && (g.contains("sast") || g.contains("scan")),
+        "sast_known_file" => has_sast && !has_heal && !mutate_template_intent(&g),
+        // `heal_off_by_one` is a K_core Mut kind; substring "heal" must not steal
+        // the Ĵ=70 drain rail (or restore Job A on known path::name).
+        "heal_queue_drain" => {
+            has_heal && !has_sast && !g.contains("sast") && !mutate_template_intent(&g)
+        }
+        "heal_sast_known_file" => {
+            has_heal && (g.contains("sast") || g.contains("scan")) && !mutate_template_intent(&g)
+        }
         "world_navigate" => {
             !soak_intent
                 && (g.contains("navigate")
@@ -531,6 +586,9 @@ fn initiation_matches(
                 || g.contains("poa merge")
                 || g.contains("human merge promote")
         }
+        // AGENT-3715 / Fluency: K_core Mut — kind tokens or explicit template wording.
+        // Does not match Job A "edit path::name" or "parameterize SQL helper".
+        "mutate_via_template" => mutate_template_intent(&g),
         // Remaining stubs never auto-match.
         _ => false,
     }
@@ -595,6 +653,7 @@ fn emit_calls_for(
     path: &Option<String>,
     name: &Option<String>,
     world_id: Option<&str>,
+    goal_text: &str,
 ) -> Vec<ToolCall> {
     let wid = world_id
         .map(str::trim)
@@ -748,6 +807,36 @@ fn emit_calls_for(
                 "since": "H(S)",
             }),
         }],
+        "mutate_via_template" => {
+            let path = path.as_deref().unwrap_or("samples/intent/raw_sql.rs");
+            let name = name.as_deref().unwrap_or("RawSQLExecution");
+            let kind = k_core_kind_from_goal(goal_text).unwrap_or("parameterized_query");
+            vec![
+                ToolCall {
+                    tool: "query_ast_node".into(),
+                    arguments: json!({ "path": path, "name": name }),
+                },
+                ToolCall {
+                    tool: "pack_context".into(),
+                    arguments: json!({
+                        "mode": "edit",
+                        "path": path,
+                        "hash": "<H_node_from_query>",
+                        "node_id": "<node_id_from_query>",
+                    }),
+                },
+                ToolCall {
+                    tool: "execute_ast_surgery".into(),
+                    arguments: json!({
+                        "path": path,
+                        "target_name": name,
+                        "replacement_kind": kind,
+                        "dry_run": true,
+                        "note": "AGENT-3715 Fluency K_core Mut; dry_run never writes; apply only after verify_passed. Prefer this rail when kind exists — novel_splice is the slow path."
+                    }),
+                },
+            ]
+        }
         "greenfield_inject" => {
             let path = path
                 .as_deref()
@@ -1055,7 +1144,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
     // override to a non-land playbook; land emission on known = hard fail.
     let forced = goal.force_playbook.is_some();
     let effective = if known && !forced {
-        if selected.id == "locate_known_symbol" {
+        if keep_selected_on_known(selected.id) {
             selected
         } else {
             PLAYBOOKS
@@ -1078,7 +1167,13 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
         }
     }
 
-    let next_calls = emit_calls_for(effective, &path, &name, goal.world_id.as_deref());
+    let next_calls = emit_calls_for(
+        effective,
+        &path,
+        &name,
+        goal.world_id.as_deref(),
+        &goal.goal,
+    );
     let land_emitted = calls_emit_land(&next_calls);
 
     // Hard fail class: land on known symbol is a ΔJ ≥ +1154 regression.
@@ -1394,14 +1489,14 @@ fn phase0_fixtures() -> Vec<Fixture> {
         },
         Fixture {
             goal: MissionGoal {
-                goal: "force stub".into(),
+                goal: "mutate via template parameterized_query".into(),
                 force_playbook: Some("mutate_via_template".into()),
                 ..Default::default()
             },
             expect_playbook: "mutate_via_template",
-            expect_first_tool: "", // refuse — no calls
+            expect_first_tool: "query_ast_node",
             expect_no_land: true,
-            expect_sequence: &[],
+            expect_sequence: &["query_ast_node", "pack_context", "execute_ast_surgery"],
         },
     ]
 }
@@ -1676,16 +1771,77 @@ mod tests {
     }
 
     #[test]
-    fn stub_force_refuses_not_yet() {
-        // mutate_via_template remains stub (3704 Mut wiring residual).
+    fn mutate_via_template_full_after_3715() {
         let reply = compile_mission(&MissionGoal {
-            goal: "mutate via template please".into(),
+            goal: "mutate via template parameterized_query".into(),
             force_playbook: Some("mutate_via_template".into()),
             ..Default::default()
         });
-        assert!(!reply.ok);
-        assert_eq!(reply.refuse_code, Some("playbook_stub_not_yet"));
-        assert_eq!(reply.playbook_maturity, "stub_not_yet");
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.playbook_id, Some("mutate_via_template"));
+        assert_eq!(reply.playbook_maturity, "full");
+        assert_eq!(reply.j_estimate, Some(270.0));
+        assert_eq!(reply.next_calls.len(), 3);
+        assert_eq!(reply.next_calls[0].tool, "query_ast_node");
+        assert_eq!(reply.next_calls[1].tool, "pack_context");
+        assert_eq!(reply.next_calls[2].tool, "execute_ast_surgery");
+        assert_eq!(
+            reply.next_calls[2].arguments["replacement_kind"],
+            "parameterized_query"
+        );
+        assert_eq!(reply.next_calls[2].arguments["dry_run"], true);
+        assert!(!reply.land_emitted);
+        assert_eq!(reply.mcp_tools_new, 0);
+
+        // Auto-select on K_core kind without force_playbook.
+        let auto = compile_mission(&MissionGoal {
+            goal: "apply parameterized_query template".into(),
+            ..Default::default()
+        });
+        assert!(auto.ok, "{:?}", auto.refuse_code);
+        assert_eq!(auto.playbook_id, Some("mutate_via_template"));
+
+        // Known path::name + kind keeps Mut (does not restore Job A).
+        let known_mut = compile_mission(&MissionGoal {
+            goal: "parameterized_query on samples/intent/raw_sql.rs::RawSQLExecution".into(),
+            ..Default::default()
+        });
+        assert_eq!(known_mut.playbook_id, Some("mutate_via_template"));
+        assert!(!known_mut.land_emitted);
+
+        // Job A: bare edit path::name still locate_edit (Ĵ=220).
+        let known = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(known.playbook_id, Some("locate_edit_known_symbol"));
+        assert_eq!(known.j_estimate, Some(220.0));
+
+        // "parameterize SQL helper" fixture must not steal to Mut.
+        let sql_helper = compile_mission(&MissionGoal {
+            goal: "parameterize SQL helper".into(),
+            path: Some(".symbotree/fixtures/raw_sql.c".into()),
+            name: Some("execute_query".into()),
+            ..Default::default()
+        });
+        assert_eq!(sql_helper.playbook_id, Some("locate_edit_known_symbol"));
+
+        // heal_off_by_one is Mut, not heal_queue_drain (Ĵ=70) or Job A restore.
+        let heal_kind = compile_mission(&MissionGoal {
+            goal: "apply heal_off_by_one template".into(),
+            ..Default::default()
+        });
+        assert_eq!(heal_kind.playbook_id, Some("mutate_via_template"));
+        let heal_known = compile_mission(&MissionGoal {
+            goal: "heal_off_by_one on samples/intent/off_by_one.rs::loop_bound".into(),
+            ..Default::default()
+        });
+        assert_eq!(heal_known.playbook_id, Some("mutate_via_template"));
+        assert!(!heal_known.land_emitted);
+        assert_eq!(
+            heal_known.next_calls[2].arguments["replacement_kind"],
+            "heal_off_by_one"
+        );
     }
 
     #[test]

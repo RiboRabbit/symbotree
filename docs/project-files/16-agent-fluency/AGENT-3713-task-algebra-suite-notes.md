@@ -107,4 +107,4 @@ Unlocks: `human_unlock_3710_l5`, `human_unlock_3523_multi_host_soak`, `human_unl
 
 - AGENT-3714 owns PoA / Phase-47 close / `next_open(47)=None`.
 - Live multi-host claim remains 3712 residual unless plane peers + ENV present.
-- `mutate_via_template` stays stub honesty row (Mut atom covered by `novel_splice` + Job A edit).
+- `mutate_via_template` graduated **Full** in AGENT-3715 (Fluency Mut rail; Ĵ=270). Historical suite row `f-mut-template-stub-00` is now `f-mut-template-00` (`expect_ok=true`). Frozen 3704–3709 evidence JSON still records the stub-era claim.

@@ -419,7 +419,7 @@ pub fn published_f() -> Vec<SuiteGoal> {
         ));
     }
 
-    // —— Mut (novel splice Full; stub template honesty) ——
+    // —— Mut (novel splice Full; Fluency template Full AGENT-3715) ——
     for i in 0..8 {
         out.push(goal(
             &format!("f-mut-splice-{i:02}"),
@@ -433,22 +433,17 @@ pub fn published_f() -> Vec<SuiteGoal> {
             520.0,
         ));
     }
-    {
-        let mut g = goal(
-            "f-mut-template-stub-00",
-            &[AtomClass::Mut],
-            "mutate via template parameterized_query stub honesty",
-            None,
-            None,
-            Some("mutate_via_template"),
-            None,
-            "mutate_via_template",
-            0.0,
-        );
-        g.expect_ok = false;
-        g.expect_refuse_code = Some("playbook_stub_not_yet");
-        out.push(g);
-    }
+    out.push(goal(
+        "f-mut-template-00",
+        &[AtomClass::Mut],
+        "mutate via template parameterized_query fluency",
+        None,
+        None,
+        Some("mutate_via_template"),
+        None,
+        "mutate_via_template",
+        270.0,
+    ));
 
     // —— New ——
     for i in 0..10 {

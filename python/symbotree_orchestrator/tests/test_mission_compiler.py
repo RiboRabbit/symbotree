@@ -77,10 +77,37 @@ def test_force_playbook_and_land_hard_fail():
     assert bad["j_estimate"] >= 220.0 + LAND_ON_KNOWN_DELTA_J_FLOOR
 
 
-def test_stub_not_yet():
+def test_mutate_via_template_full():
     r = compile_mission("x", force_playbook="mutate_via_template")
-    assert r["ok"] is False
-    assert r["refuse_code"] == "playbook_stub_not_yet"
+    assert r["ok"] is True
+    assert r["playbook_id"] == "mutate_via_template"
+    assert r["playbook_maturity"] == "full"
+    assert r["j_estimate"] == 270.0
+    assert any(c["tool"] == "execute_ast_surgery" for c in r["next_calls"])
+    assert r["land_emitted"] is False
+    auto = compile_mission("apply parameterized_query template")
+    assert auto["playbook_id"] == "mutate_via_template"
+    known_mut = compile_mission(
+        "parameterized_query on samples/intent/raw_sql.rs::RawSQLExecution"
+    )
+    assert known_mut["playbook_id"] == "mutate_via_template"
+    assert known_mut["land_emitted"] is False
+    known = compile_mission("edit allowlist.rs::from_names")
+    assert known["playbook_id"] == "locate_edit_known_symbol"
+    assert known["j_estimate"] == 220.0
+    sql_helper = compile_mission(
+        "parameterize SQL helper",
+        path=".symbotree/fixtures/raw_sql.c",
+        name="execute_query",
+    )
+    assert sql_helper["playbook_id"] == "locate_edit_known_symbol"
+    heal_kind = compile_mission("apply heal_off_by_one template")
+    assert heal_kind["playbook_id"] == "mutate_via_template"
+    heal_known = compile_mission(
+        "heal_off_by_one on samples/intent/off_by_one.rs::loop_bound"
+    )
+    assert heal_known["playbook_id"] == "mutate_via_template"
+    assert heal_known["next_calls"][2]["arguments"]["replacement_kind"] == "heal_off_by_one"
 
 
 def test_novel_splice_full():
@@ -92,8 +119,6 @@ def test_novel_splice_full():
     assert any(c["tool"] == "execute_ast_surgery" for c in r["next_calls"])
     assert r["mcp_tools_new"] == 0
     assert r["land_emitted"] is False
-
-
 
 
 def test_non_ast_adapt_full():

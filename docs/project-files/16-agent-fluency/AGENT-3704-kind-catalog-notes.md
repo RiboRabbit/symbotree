@@ -57,6 +57,6 @@
 
 ## Residual
 
-- `mutate_via_template` Full graduation (wire Mut → `execute_ast_surgery` next_calls without stealing Job A)
+- `mutate_via_template` Full graduation — **closed by AGENT-3715** (Fluency Mut rail; Job A non-regress)
 - Specialty kinds outside \(K_{\mathrm{core}}\) remain refuse-only on unsupported languages (LIVE-0010 shape)
 - No MCP `mission`; no autonomy-edge widen; no FileRoot / `ast_splice_v1`

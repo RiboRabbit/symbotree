@@ -150,11 +150,17 @@ _PLAYBOOKS: list[dict[str, Any]] = [
     },
     {
         "id": "mutate_via_template",
-        "maturity": "stub_not_yet",
-        "steps": ["INIT", "MUT", "DONE"],
-        "stop_when": "stub — AGENT-3704 templates green; Mut playbook wiring residual",
-        "refuse_if": ["emitting Mut playbook before next_calls wire"],
-        "j_hat": float("inf"),
+        "maturity": "full",
+        "steps": ["INIT", "LOC", "READ", "MUT", "DONE"],
+        "stop_when": "query→edit-pack→execute_ast_surgery K_core dry_run; apply only after verify_passed",
+        "refuse_if": [
+            "freeform file dump as Mut authority",
+            "land/roam before Mut on known path::name",
+            "lockfile mutate",
+            "applied=true on Deny/dry_run",
+            "prefer this rail when a K_core kind exists (else novel_splice)",
+        ],
+        "j_hat": 270.0,
     },
     {
         "id": "greenfield_inject",
@@ -256,6 +262,48 @@ def parse_path_name(goal: str) -> tuple[str | None, str | None]:
     return None, None
 
 
+K_CORE_KIND_TOKENS = (
+    "parameterized_query",
+    "secure_copy",
+    "secure_alloc",
+    "risk_guard",
+    "secure_node",
+    "heal_off_by_one",
+)
+
+KEEP_SELECTED_ON_KNOWN = frozenset(
+    {
+        "locate_known_symbol",
+        "mutate_via_template",
+        "novel_splice",
+        "non_ast_adapt",
+        "greenfield_inject",
+        "verify_on_apply",
+    }
+)
+
+
+def _k_core_kind_from_goal(goal: str) -> str | None:
+    lower = goal.lower()
+    for k in K_CORE_KIND_TOKENS:
+        if k in lower:
+            return k
+    return None
+
+
+def _mutate_template_intent(g: str) -> bool:
+    lower = g.lower()
+    return _k_core_kind_from_goal(g) is not None or any(
+        k in lower
+        for k in (
+            "mutate_via_template",
+            "mutate via template",
+            "k_core template",
+            "via k_core",
+        )
+    )
+
+
 def _base_reply(**kwargs: Any) -> dict[str, Any]:
     from symbotree_orchestrator.mission_q_tiebreak import default_honesty
 
@@ -327,7 +375,7 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
         )
     )
     if pid == "locate_edit_known_symbol":
-        return known and (edit_intent or not loc_intent)
+        return known and (edit_intent or not loc_intent) and not _mutate_template_intent(g)
     if pid == "locate_known_symbol":
         return known and loc_intent and not edit_intent
     if pid == "explore_unknown_crate":
@@ -344,11 +392,16 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
     if pid == "heavy_roam_explore":
         return (not known) and ("heavy roam" in g or "roam world.rs" in g)
     if pid == "sast_known_file":
-        return has_sast and not has_heal
+        return has_sast and not has_heal and not _mutate_template_intent(g)
     if pid == "heal_queue_drain":
-        return has_heal and not has_sast
+        # heal_off_by_one is a K_core Mut kind; do not steal Ĵ=70 drain.
+        return has_heal and not has_sast and not _mutate_template_intent(g)
     if pid == "heal_sast_known_file":
-        return has_heal and ("sast" in g or "scan" in g)
+        return (
+            has_heal
+            and ("sast" in g or "scan" in g)
+            and not _mutate_template_intent(g)
+        )
     if pid == "world_navigate":
         return (not soak_intent) and (
             any(k in g for k in ("navigate", "travel", "probe", "path to"))
@@ -424,6 +477,8 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
                 "human merge promote",
             )
         )
+    if pid == "mutate_via_template":
+        return _mutate_template_intent(g)
     return False
 
 
@@ -471,6 +526,7 @@ def _emit_calls(
     path: str | None,
     name: str | None,
     world_id: str | None,
+    goal: str = "",
 ) -> list[dict[str, Any]]:
     wid = (world_id or "mission-3702").strip() or "mission-3702"
     pid = pb["id"]
@@ -596,6 +652,32 @@ def _emit_calls(
                     "since": "H(S)",
                 },
             }
+        ]
+    if pid == "mutate_via_template":
+        p = path or "samples/intent/raw_sql.rs"
+        n = name or "RawSQLExecution"
+        kind = _k_core_kind_from_goal(goal) or "parameterized_query"
+        return [
+            {"tool": "query_ast_node", "arguments": {"path": p, "name": n}},
+            {
+                "tool": "pack_context",
+                "arguments": {
+                    "mode": "edit",
+                    "path": p,
+                    "hash": "<H_node_from_query>",
+                    "node_id": "<node_id_from_query>",
+                },
+            },
+            {
+                "tool": "execute_ast_surgery",
+                "arguments": {
+                    "path": p,
+                    "target_name": n,
+                    "replacement_kind": kind,
+                    "dry_run": True,
+                    "note": "AGENT-3715 Fluency K_core Mut; dry_run never writes; apply only after verify_passed.",
+                },
+            },
         ]
     if pid == "greenfield_inject":
         p = path or ".symbotree/fixtures/agent-3705/new_mod.rs"
@@ -848,7 +930,7 @@ def compile_mission(
     forced = bool(force_playbook)
     effective = selected
     if known and not forced:
-        if selected["id"] == "locate_known_symbol":
+        if selected["id"] in KEEP_SELECTED_ON_KNOWN:
             effective = selected
         else:
             effective = next(x for x in _PLAYBOOKS if x["id"] == "locate_edit_known_symbol")
@@ -857,7 +939,7 @@ def compile_mission(
     if known and effective["id"] in ("locate_edit_known_symbol", "locate_known_symbol"):
         steps = [s for s in steps if s != "NAV"]
 
-    calls = _emit_calls(effective, p, n, world_id)
+    calls = _emit_calls(effective, p, n, world_id, goal)
     land = _land_emitted(calls)
     q_fields = {
         k: q_honesty[k]
