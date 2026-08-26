@@ -6993,6 +6993,27 @@ mod pack_context_tests {
         assert_eq!(warm["ident_claim_bound"], QUERY_IDENT_CLAIM_BOUND);
     }
 
+    #[test]
+    fn query_ast_node_prefers_playbooks_const_decl_over_call() {
+        let root = workspace_root();
+        let fixture = root.join("crates/symbotree-daemon/src/mission_compiler.rs");
+        let path = fixture.to_string_lossy().into_owned();
+        let cache_dir = TempDir::new().unwrap();
+        let cache = cache_dir.path().join("playbooks-const.db");
+        let cache_arg = Some(cache.to_string_lossy().into_owned());
+        let hit = query_ast_node(QueryAstNodeRequest {
+            path,
+            hash: None,
+            node_id: None,
+            name: Some("PLAYBOOKS".into()),
+            cache: cache_arg,
+        })
+        .expect("PLAYBOOKS locate");
+        assert_eq!(hit["ok"], true, "{hit}");
+        assert_eq!(hit["matches"][0]["kind"], "const_item", "{hit}");
+        assert_eq!(hit["matches"][0]["name"], "PLAYBOOKS");
+    }
+
     /// Phase N gate: warm named locate p95 ≤ 5 ms on a first-party file.
     #[test]
     fn query_ast_node_warm_named_p95_under_5ms() {

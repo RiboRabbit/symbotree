@@ -122,9 +122,14 @@ def test_comprehend_intent_explores_instead_of_refuse_or_mut():
     )
     assert kind_in_docs["playbook_id"] == "explore_unknown_crate"
     known_docs = compile_mission("understand allowlist.rs::from_names")
-    assert known_docs["playbook_id"] == "locate_edit_known_symbol"
+    assert known_docs["playbook_id"] == "locate_known_symbol"
     assert known_docs["land_emitted"] is False
-    assert known_docs["j_estimate"] == 220.0
+    assert known_docs["j_estimate"] == 130.0
+    assert known_docs["next_calls"][0]["tool"] == "query_ast_node"
+    assert known_docs["next_calls"][1]["arguments"]["mode"] == "comprehend"
+    edit_docs = compile_mission("edit and understand allowlist.rs::from_names")
+    assert edit_docs["playbook_id"] == "locate_edit_known_symbol"
+    assert edit_docs["j_estimate"] == 220.0
 
 
 def test_novel_splice_full():
@@ -206,7 +211,7 @@ def test_scripted_eval_gates():
     report = run_scripted_eval()
     assert report["land_skip_rate"] == 1.0
     assert report["first_call_optimal_rate"] >= 0.95
-    assert report["follow_rate"] >= 0.90
+    assert report["follow_rate"] >= 0.95
     assert report["known_symbol_j_equals_bare_query_edit"] is True
     assert report["gate_pass"] is True
     assert report["mcp_tools_new"] == 0

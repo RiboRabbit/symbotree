@@ -19,7 +19,7 @@ Cost model (frozen): \(J = T + 50S + 200E\). Follow `next_calls[]` in order (fol
 
 1. **Job A** — `edit allowlist.rs::from_names` → `locate_edit_known_symbol` (Ĵ=220): `query_ast_node(name)` → `pack_context` mode=edit. Never land/roam.
 2. **Fluency Mut** — K_core kind in the goal (`parameterized_query`, `heal_off_by_one`, `secure_copy`, `secure_alloc`, `secure_node`, `risk_guard`) or “mutate via template” → `mutate_via_template` (Ĵ=270): query → edit-pack → `execute_ast_surgery` **dry_run**. Apply only after verify. Exact tokens only (`parameterized_query`, not “parameterize”). `heal_off_by_one` is Mut, not `heal_queue_drain`. Understand/explain/how-does/use-case goals are **explore**, not Mut, even if a kind token appears.
-2b. **Comprehend** — `understand` / `explain` / `how does` / `what is` / `use case` / `benefits` with no `path::name` → `explore_unknown_crate` (land→roam). Known `path::name` still Job A.
+2b. **Comprehend** — `understand` / `explain` / `how does` / `what is` / `use case` / `benefits` with no `path::name` → `explore_unknown_crate` (land→roam a **file**). Known `path::name` without edit/fix/patch → `locate_known_symbol` (Ĵ=130): `query_ast_node` then `pack_context` mode=**comprehend** (never land, never edit-pack). Job A only when the goal is to edit.
 3. **Novel splice** — no K_core kind → `novel_splice` (slow SMT rail). Prefer templates when a kind exists.
 4. **New file** — `greenfield_inject`. **JSON/YAML/MD** — `non_ast_adapt`. **Lockfiles** — refuse.
 5. On `clamped=true` narrow; never retry the same payload. Never reason from `context_loss=true`.
