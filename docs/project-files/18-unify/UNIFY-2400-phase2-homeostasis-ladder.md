@@ -100,7 +100,7 @@ Ladder / \(V(r)\) claims:
 
 ## Phase 3 boundary (do not build here)
 
-- IB grid-search \(\theta\in\{60,70,80,90,95\}\) vs STREAM-304; freeze fail ⇒ revert to 80; Jaccard \(\ge 0.99\); `context_loss=false`.
+- IB grid-search \(\theta\in\{60,70,80,90,95\}\) vs STREAM-304; freeze fail ⇒ revert to 80; Jaccard \(\ge 0.99\); `context_loss=false`. **Done:** `docs/project-files/18-unify/UNIFY-2400-phase3-ib-threshold.md` (\(\theta^\star=80\)).
 - FORA / QP stay Phase 4 (parked): only if atlas \(\ge 10^5\) nodes **and** wall-clock \(\ge 2\times\) push-only at \(\varepsilon=10^{-6}\).
 - STREAM-302 `pagerank` stays freeze-gated and unwired.
 - No `pending` tickets for Phase 3–4 (`next_open` unstolen).
