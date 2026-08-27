@@ -294,6 +294,7 @@ artifacts; they are grouped here by role and epic ID.
 | `AGENT-3717-fluency-continue-evidence.json` | `AGENT-3717` | bind_edit Ĵ=20 / same_payload_retry / Job A non-regress |
 | `AGENT-3718-fluency-named-miss-notes.md` | `AGENT-3718` | Named miss → comprehend; `advance` not fake `bind_edit` |
 | `AGENT-3718-fluency-named-miss-evidence.json` | `AGENT-3718` | named_miss Ĵ=20 / hash absent / Job A non-regress |
+| `AGENT-3718-live-mcp-evidence.json` | `AGENT-3718` | Live private-plane named-miss + Mut dry_run after PR #314 redeploy |
 
 ## 17 — SymboDoc Documentation Claim Packing — Phase 48
 
