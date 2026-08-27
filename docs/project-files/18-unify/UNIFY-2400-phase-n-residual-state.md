@@ -48,23 +48,39 @@ Phase N claims **interface identity**, not a new solver:
 
 ## Measured tables
 
-Filled after local CI. Placeholder until tests run.
+Method: `global_rank` with \(\alpha=0.15\), per-node \(\varepsilon=10^{-12}\) (tight enough that \(\|r\|_1\le 10^{-6}\) on \(n\sim 2\times 10^3\)), vs `power_iteration` on the same `StructuralGraph` CSR. Eval-only. `pagerank` unwired.
 
 ### STREAM-304 L1 certificate eval (uniform \(t\); not a keep-set caller)
 
+Test: `rank::tests::unify_2400_phase_n_stream_304_l1_certificate_eval`.
+
 | Fixture | \(n\) | \(m\) | \(\|r\|_1\) | \(\|\hat\pi-\pi_{\mathrm{PI}}\|_1\) | bound ok |
 |---|---|---|---|---|---|
-| *(measured in `unify_2400_phase_n_stream_304_l1_certificate_eval`)* | | | | | |
+| `r00_payments_ledger/main.cpp` | 1951 | 1976 | \(6.646\times 10^{-10}\) | \(6.646\times 10^{-10}\) | yes |
+| `r01_risk_gateway/main.cpp` | 1951 | 1976 | \(6.646\times 10^{-10}\) | \(6.646\times 10^{-10}\) | yes |
+| `r02_order_router/main.cpp` | 1951 | 1976 | \(6.646\times 10^{-10}\) | \(6.646\times 10^{-10}\) | yes |
+| `r03_inventory_svc/main.py` | 1771 | 1803 | \(1.017\times 10^{-9}\) | \(1.017\times 10^{-9}\) | yes |
+| `r04_auth_bff/main.js` | 1864 | 1889 | \(1.188\times 10^{-9}\) | \(1.188\times 10^{-9}\) | yes |
+| `r05_settlement_core/SettlementCore.java` | 2117 | 2142 | \(6.654\times 10^{-10}\) | \(6.654\times 10^{-10}\) | yes |
+| `r06_market_data/main.rs` | 1823 | 1848 | \(9.197\times 10^{-10}\) | \(9.197\times 10^{-10}\) | yes |
+| `r07_compliance_rules/main.kt` | 1774 | 1799 | \(1.251\times 10^{-9}\) | \(1.251\times 10^{-9}\) | yes |
+| `r08_reporting_etl/main.py` | 1771 | 1803 | \(1.017\times 10^{-9}\) | \(1.017\times 10^{-9}\) | yes |
+| `r09_shared_memory_bridge/main.cpp` | 1951 | 1976 | \(6.646\times 10^{-10}\) | \(6.646\times 10^{-10}\) | yes |
+
+All 10: \(\|r\|_1\le 1.251\times 10^{-9}\le 10^{-6}\) and \(\|\hat\pi-\pi_{\mathrm{PI}}\|_1\le\|r\|_1+10^{-9}\). Max \(n=2117\ll 10^5\). Do not claim this is faster than STREAM-302 inbound CSR.
 
 ### One-state integration (`samples/benchmark` r00 land+roam)
 
+Test: `world::tests::unify_2400_phase_n_one_state_four_queries_on_benchmark`. Product `pack_context_land` + `pack_context_roam` (focus `samples/benchmark/r00_payments_ledger/main.cpp`).
+
 | Query | Operator | Result |
 |---|---|---|
-| Rank order | ingest \(\pi_{\mathrm{PR}}\) | argsort identity vs STREAM-302 |
-| Roam top-\(k\) | `forward_push`, \(t=\delta_S\) | matches roam `ResidualState` |
+| Rank order | ingest \(\pi_{\mathrm{PR}}\) (\(n=1951\)) | argsort identity vs STREAM-302 |
+| Roam top-\(k\) | `forward_push`, \(t=\delta_S\), `roam_n=14` | matches roam `ResidualState`; `roam_top0=13` |
 | Eviction | reverse(rank) | identity |
-| \(h_{\mathrm{budget}}\) | `budget_keep_set` | \(B-\mathrm{cost}(K)\) |
+| \(h_{\mathrm{budget}}\) | `budget_keep_set`, \(B=n/2\), unit costs | \(0.5=B-\mathrm{cost}(K)\) |
 | Honesty | roam JSON | `kernel=forward_push`; STREAM `threshold_percentile=80` |
+| SMT | `unify_turn` | `smt_allow=false` ⇒ `refuse_decoder=true` |
 
 ---
 
@@ -98,4 +114,31 @@ Filled after local CI. Placeholder until tests run.
 
 Plasticity unset/0. `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`.
 
-Filled after running local CircleCI product parity.
+| Gate | Result |
+|---|---|
+| `cargo fmt --all -- --check` | PASS |
+| `cargo clippy --workspace --all-targets -- -D warnings` | PASS |
+| `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 cargo test --workspace` | PASS (0 failed). Daemon lib **452/452** (Phase 4 was 451 + one-state). Core lib **53/53**. Stream lib **32/32** including Phase 3 IB, CTXPACK-2302, Phase N L1, and `pagerank_unwired`. Parser 55/55 under workspace parallelism. |
+| `cargo test -p symbotree-parser -- --test-threads=1` | PASS 55/55 (env-race flake not "fixed") |
+| ruff + `SYMBOTREE_SKIP_LIVE=1 pytest -m 'not integration'` | PASS 626 passed, 18 deselected |
+| `bootstrap.sh` ×2 | PASS, `second_bootstrap_seconds=0` |
+| differential SAST vs `origin/main` | PASS `finding_count=0` `blocking=0` on 5 changed Rust files (`residual.rs`, `residual_roam.rs`, `world.rs`, `rank.rs`, `lib.rs`) |
+| Allowlist | PASS `ctxpack_1801_leaves_the_public_edge_tool_list_unchanged`; `mcp_tools_new=0` |
+
+Phase 1 / 2 / 3 / 4 / STREAM freeze still hold:
+
+| Claim | Measured | Test |
+|---|---|---|
+| One-state four queries | r00 land+roam: `stream_n=1951`, `roam_n=14`, evict=reverse(rank), \(h_{\mathrm{budget}}=0.5\) | `unify_2400_phase_n_one_state_four_queries_on_benchmark` |
+| STREAM-304 L1 eval | all 10 bound ok; max \(\|r\|_1=1.251\times 10^{-9}\) | `unify_2400_phase_n_stream_304_l1_certificate_eval` |
+| `pagerank` unwired | no `forward_push` / `global_rank` / `ResidualState` in `pagerank` body | `unify_2400_phase_n_pagerank_unwired` |
+| STREAM-302 freeze | dense-vs-HashMap equality green | `ctxpack_2302_dense_vs_hashmap_equality_on_stream_304` |
+| Phase 3 IB | \(\theta^\star=80\); default still 80 | `unify_2400_phase3_ib_theta_grid_vs_stream_304` |
+| Phase 4 atlas | hello and benchmark: \(n=14\), `kernel=forward_push` | `unify_2400_phase4_atlas_nm_hello_and_benchmark` |
+| Clique inequality | \(n=16\), \(\sqrt{240}/10^{-6}\gg O(256)\) | `unify_2400_phase4_fora_bound_loses_on_n_le_20_clique` |
+| Two-continent fixture | \(n=16\), \(m=112\), `nodes_touched=8` | `unify_2400_phase4_two_continent_clique_n_below_fora_gate` |
+| QP soak | 180 turns, 0 mode mismatches | `unify_2400_phase4_qp_soak_zero_mode_disagreement` |
+| Phase 1 locality | `nodes_touched=8` on 16-node two-continent graph | `locality_two_continents_nodes_touched_half_and_b_zero` |
+| Hub ids | bit-stable on `samples/hello` | `roam_hub_ids_bit_stable_on_samples_hello` |
+| Phase 2 | ladder / hysteresis | `ladder_climbs_to_roam_only_under_sustained_overload` / `hysteresis_recovers_from_shedding` |
+| SMT | `smt_allow=false` ⇒ `refuse_decoder=true` | `unify_turn_smt_is_hard_cbf` |
