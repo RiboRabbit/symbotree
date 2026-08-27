@@ -29,6 +29,7 @@ use crate::serialize::{
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use symbotree_cache::{AstCache, CachedAsgEdge};
+use symbotree_core::residual::{ResidualGraph, ResidualState};
 use symbotree_core::{leaf_text, AstNode, Language};
 use thiserror::Error;
 
@@ -244,6 +245,31 @@ impl StructuralGraph {
         if !outs.contains(&to) {
             outs.push(to);
         }
+    }
+
+    /// Dense residual CSR on the same directed edges STREAM-302 `pagerank` uses.
+    ///
+    /// Index \(i\) is `nodes()[i]`. Eval-only / ingest alignment. Does **not**
+    /// replace the inbound-CSR pull loop.
+    pub fn to_residual_graph(&self) -> (ResidualGraph, Vec<u64>) {
+        let ids = self.nodes().to_vec();
+        let n = ids.len();
+        let mut index = HashMap::with_capacity(n);
+        for (i, &id) in ids.iter().enumerate() {
+            index.insert(id, i as u32);
+        }
+        let mut edges = Vec::with_capacity(self.edge_count());
+        for &u in &ids {
+            if let Some(targets) = self.adjacency.get(&u) {
+                let ui = index[&u];
+                for &v in targets {
+                    if let Some(&vi) = index.get(&v) {
+                        edges.push((ui, vi));
+                    }
+                }
+            }
+        }
+        (ResidualGraph::from_edges(n, &edges), ids)
     }
 
     /// Build a graph from an in-memory AST (plus optional ASG edges scoped to `path`).
@@ -708,6 +734,17 @@ pub fn percentile_cutoff(scores: &[f64], percentile: f64) -> f64 {
         let w = rank - lo as f64;
         sorted[lo] * (1.0 - w) + sorted[hi] * w
     }
+}
+
+/// Copy STREAM-302 \(\pi_{\mathrm{PR}}\) onto a [`ResidualState`] in `graph.nodes()`
+/// order. \(r=0\). Time \(O(n)\). Does **not** replace [`pagerank`].
+pub fn ingest_pagerank_state(graph: &StructuralGraph, scores: &HashMap<u64, f64>) -> ResidualState {
+    let reserve: Vec<f64> = graph
+        .nodes()
+        .iter()
+        .map(|id| scores.get(id).copied().unwrap_or(0.0))
+        .collect();
+    ResidualState::ingest_pagerank(&reserve)
 }
 
 /// Attach PageRank scores to an existing STREAM-301 stream and optionally threshold.
@@ -2253,5 +2290,96 @@ void *isolated_alloc(unsigned long n) {
                 "negative result: no feasible θ≠80 strictly beat mean tokens at 80; keep 80"
             );
         }
+    }
+
+    /// UNIFY-2400 Phase N: residual push must not be the STREAM-302 body.
+    /// Identity Jaccard = 1 by not touching `pagerank`.
+    #[test]
+    fn unify_2400_phase_n_pagerank_unwired() {
+        let src = include_str!("rank.rs");
+        let start = src.find("pub fn pagerank(").expect("pagerank must exist");
+        let end = src
+            .find("fn pagerank_hashmap_baseline(")
+            .expect("hashmap baseline follows pagerank");
+        let body = &src[start..end];
+        assert!(
+            !body.contains("forward_push"),
+            "pagerank must not call residual forward_push"
+        );
+        assert!(
+            !body.contains("global_rank"),
+            "pagerank must not call residual global_rank"
+        );
+        assert!(
+            !body.contains("ResidualState"),
+            "pagerank must not construct ResidualState"
+        );
+        assert!(
+            !body.contains("ingest_pagerank"),
+            "pagerank body stays dense pull; ingest is a copy *after* pagerank"
+        );
+    }
+
+    /// UNIFY-2400 Phase N eval-only L1 certificate on STREAM-304.
+    /// \(\hat\pi\) from `global_rank` must **not** feed keep-set.
+    #[test]
+    fn unify_2400_phase_n_stream_304_l1_certificate_eval() {
+        use symbotree_core::residual::{
+            global_rank, l1_distance, power_iteration, PushOptions, DEFAULT_ALPHA,
+        };
+
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(std::path::Path::parent)
+            .expect("workspace root")
+            .to_path_buf();
+        let manifest = std::fs::read_to_string(root.join("samples/benchmark/MANIFEST.txt"))
+            .expect("STREAM-304 manifest");
+        let opt = PushOptions {
+            alpha: DEFAULT_ALPHA,
+            epsilon: 1e-12,
+            max_pushes: 10_000_000,
+        };
+        let mut rows = 0usize;
+        eprintln!("UNIFY-2400 Phase N STREAM-304 L1 eval (pagerank unwired):");
+        eprintln!("fixture\tn\tm\t||r||_1\tL1(hatπ,π_PI)\tbound_ok");
+        for rel in manifest.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            rows += 1;
+            let abs = root.join(rel);
+            let path = abs.to_string_lossy().into_owned();
+            let source = std::fs::read_to_string(&abs).expect("fixture");
+            let language = Language::from_path(&path);
+            let parsed = parse_source(&path, &source, language).unwrap();
+            let mut cache = AstCache::open_in_memory().unwrap();
+            cache.upsert_parse(&parsed).unwrap();
+            let graph =
+                StructuralGraph::from_cache(&cache, &path, Some(&source), &RankOptions::default())
+                    .unwrap();
+            let (rg, _ids) = graph.to_residual_graph();
+            let n = rg.node_count();
+            let m = rg.edge_count();
+            let (state, stats) = global_rank(&rg, &opt);
+            assert!(
+                !stats.stopped_max_pushes,
+                "{rel}: hit max_pushes before ||r||_1 ≤ 1e-6"
+            );
+            let t = vec![1.0; n];
+            let pi_star = power_iteration(&rg, &t, DEFAULT_ALPHA, 2_000, 1e-14);
+            let err = l1_distance(&state.reserve, &pi_star);
+            let bound = state.lyapunov();
+            eprintln!(
+                "{rel}\t{n}\t{m}\t{bound:.3e}\t{err:.3e}\t{}",
+                err <= bound + 1e-9
+            );
+            assert!(
+                err <= bound + 1e-9,
+                "{rel}: L1 error {err} exceeded residual bound {bound}"
+            );
+            assert!(
+                bound <= 1e-6,
+                "{rel}: ||r||_1={bound} > 1e-6 (eval certificate)"
+            );
+        }
+        assert_eq!(rows, 10, "STREAM-304 suite must stay at 10 fixtures");
     }
 }
