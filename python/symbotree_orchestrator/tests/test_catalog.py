@@ -278,6 +278,10 @@ def test_catalog_loads_phases():
     assert catalog.get("AGENT-3717").epic == "AGENT-3700"
     assert catalog.get("AGENT-3717").status == "implemented"
     assert catalog.get("AGENT-3717").is_done is True
+    assert catalog.get("AGENT-3718") is not None
+    assert catalog.get("AGENT-3718").epic == "AGENT-3700"
+    assert catalog.get("AGENT-3718").status == "implemented"
+    assert catalog.get("AGENT-3718").is_done is True
     assert catalog.next_open(50) is None
     nxt49 = catalog.next_open()
     assert is_allowed_successor_next_open(None if nxt49 is None else nxt49.id)

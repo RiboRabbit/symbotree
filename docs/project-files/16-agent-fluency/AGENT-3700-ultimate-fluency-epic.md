@@ -117,6 +117,7 @@ PoA / phase 47 close                    ✅ AGENT-3714 (gate_pass=true; next_ope
 Fluency Mut playbook Full               ✅ AGENT-3715 (`mutate_via_template`; Ĵ=270; Job A non-regress; catalog stays closed)
 Fluency comprehend known file           ✅ AGENT-3716 (pack FILE without land; improve-fluency explores; `next_open(47)` stays None)
 Fluency continuation                    ✅ AGENT-3717 (`--last-reply` unique next call; refuse-as-playbook; Phase 50; `next_open(47)` stays None)
+Fluency named-miss continuation         ✅ AGENT-3718 (LIVE-0005 miss → comprehend; `advance` not fake `bind_edit`; `next_open(47)` stays None)
 ```
 
 ---
@@ -327,6 +328,20 @@ Follow-on after AGENT-3715/3716. Does **not** reopen `next_open(47)`. Phase 50.
 | **Metric** | bind_edit Ĵ=20; clamp drops to 1 path; context_loss 80→60; known-symbol land refuse |
 | **Gate** | Job A Γ non-regress; `|P|≤32`; maturity pin unchanged |
 | **QA** | never retry same fingerprint; never land on known `path::name` |
+
+### AGENT-3718 — Fluency named-miss continuation
+
+Follow-on after AGENT-3717. Does **not** reopen `next_open(47)`. Phase 50.
+
+| | |
+|--|--|
+| **Builds** | LIVE-0005 `ok=true not_found=true` → `pack_context` comprehend on `path`; unbound planned edit → same; non-edit steps `continuation_kind=advance` |
+| **Deps** | AGENT-3717 continuation rail; LIVE-0005 named-miss honesty |
+| **Claim** | Named miss keeps \(E=0\) (no placeholder edit); Job A bind_edit with real hash non-regress; `mcp_tools_new=0` |
+| **Metric** | named_miss Ĵ=20; comprehend path bound; hash absent; advance → `run_closed_loop` dry_run |
+| **Gate** | Job A Γ non-regress; `|P|≤32`; maturity pin unchanged |
+| **QA** | never emit `<H_node_from_query>` after `not_found`; never land on named miss |
+| **Status** | **implemented** (catalog closed) |
 | **Status** | **implemented** |
 
 ---

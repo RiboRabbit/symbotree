@@ -6875,3 +6875,28 @@ phases:
           next_open(47)=None; next_open(48)=None; next_open(49)=None; next_open(50)=None.
         depends_on: [AGENT-3702, AGENT-3703, AGENT-3715]
 
+      - id: AGENT-3718
+        title: Fluency named-miss continuation (comprehend, never unbound edit)
+        epic: AGENT-3700
+        priority: 218
+        status: implemented
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3718-fluency-named-miss-notes.md,
+            docs/project-files/16-agent-fluency/AGENT-3718-fluency-named-miss-evidence.json,
+            docs/project-files/16-agent-fluency/FLUENCY.md,
+            .cursor/rules/fluency.mdc,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+            crates/symbotree-daemon/tests/agent_3718_fluency_named_miss.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py,
+            python/symbotree_orchestrator/tests/test_mission_compiler.py,
+          ]
+        notes: >
+          IMPLEMENTED 2026-08-27. LIVE-0005 ok=true not_found=true is named_miss:
+          pack_context mode=comprehend on last.path (Ĵ=20); never emit
+          <H_node_from_query> placeholders. Non-edit playbook steps use
+          continuation_kind=advance. Job A bind_edit with real hash non-regress.
+          mcp_tools_new=0; |P|<=32; maturity pin 5e29a6ec… untouched.
+          next_open(47)=None; next_open(48)=None; next_open(49)=None; next_open(50)=None.
+        depends_on: [AGENT-3717]
+

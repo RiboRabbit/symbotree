@@ -26,10 +26,12 @@ Workflow:
    greenfield_inject / novel_splice / verify_on_apply graduated in 3705–3709.
 6. mcp_tools_new=0; no autonomy-edge widen; maturity pin 5e29a6ec… / calibrated:57319b31… untouched.
 7. Never reason from context_loss=true; on clamped=true narrow — never re-request same payload.
-8. AGENT-3717 continuation: after each MCP reply recompile with --last-reply (and
+8. AGENT-3717/3718 continuation: after each MCP reply recompile with --last-reply (and
    --last-call when the reply omits tool). Fluency binds hash+node_id, lowers
-   threshold, narrows clamp, and treats recovery_hint.next_call as the next
-   playbook. same_payload_retry means stop. Do not land on known path::name.
+   threshold, narrows clamp, treats recovery_hint.next_call as the next
+   playbook, and on LIVE-0005 not_found=true comprehends the file (named_miss;
+   never unbound edit hashes). Non-edit steps use advance. same_payload_retry
+   means stop. Do not land on known path::name.
 
 Stress-test reminder: mission must equal bare query→edit J (=220) on known-symbol jobs —
 not wrap land.
