@@ -1,7 +1,7 @@
 # UNIFY-2400 | Unified Residual Push with Control Barriers (URP-CBF)
 
-**Type:** Epic (Phase 0 kernel + Phase 1 roam adapter + Phase 2 homeostasis ladder + Phase 3 IB \(\theta^\star=80\) + Phase 4 FORA/QP gate shipped)
-**Status:** Phase 4 implemented (negative: keep `forward_push`; FORA not shipped; QP not built). STREAM-302 `pagerank` is still unused by this kernel.
+**Type:** Epic (Phase 0 kernel + Phase 1 roam adapter + Phase 2 homeostasis ladder + Phase 3 IB \(\theta^\star=80\) + Phase 4 FORA/QP gate + Phase N ResidualState unification shipped)
+**Status:** Phase N implemented (ingest \(\pi_{\mathrm{PR}}\); `pagerank` unwired; eval-only STREAM-304 L1). STREAM-302 `pagerank` is still unused as a residual caller.
 **Depends on:** STREAM-302 (dense PageRank freeze), WORLD-3302/3303/3304, COGARCH homeostasis, ENGINE-402 SMT
 **Out of scope:** new MCP tool, public `autonomy-edge` allowlist, `SYMBOTREE_ALLOW_TOOLS=all`, CTXPACK-2300 retained-set freeze
 
@@ -209,7 +209,13 @@ Wall-clock vs STREAM-302 **is not a Phase 0 claim**. On global rank, dense pull 
 - **Gate:** FORA not merged into `ppr` / `pack_context_roam`; QP not built.
 - **Note:** `docs/project-files/18-unify/UNIFY-2400-phase4-fora-qp.md`.
 
-### Phase N — falsifiable end state
+### Phase N — ResidualState unification (implemented; `pagerank` unwired)
+
+- **Build:** ingest \(\pi_{\mathrm{PR}}\) onto `ResidualState` (\(r=0\)); `PackTurnResidual` four queries; STREAM-304 L1 eval; one-state test on `samples/benchmark`.
+- **Measured:** L1 certificate holds on all 10 STREAM-304 rows (\(\|r\|_1\le 1.3\times 10^{-9}\ll 10^{-6}\)); one-state `stream_n=1951`, `roam_n=14`, `kernel=forward_push`, \(\theta=80\). Jaccard vs freeze \(=1\) because `pagerank` is unwired.
+- **Math:** interface identity, not a new solver. Certificate is Gauss–Southwell vs power iteration on the STREAM graph (eval-only).
+- **Gate:** freeze + Phase 1–4 + local CI green; no residual-in-`pagerank` wire.
+- **Note:** `docs/project-files/18-unify/UNIFY-2400-phase-n-residual-state.md`.
 
 **Achieved iff all of:**
 

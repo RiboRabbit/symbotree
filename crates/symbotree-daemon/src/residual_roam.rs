@@ -16,7 +16,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::{json, Value};
-use symbotree_core::residual::{ppr, PushOptions, ResidualGraph, DEFAULT_ALPHA, DEFAULT_EPSILON};
+use symbotree_core::residual::{
+    ppr, PushOptions, PushStats, ResidualGraph, ResidualState, DEFAULT_ALPHA, DEFAULT_EPSILON,
+};
 
 /// Hub row the adapter understands. Paths are the stable ids; continents
 /// are the disconnect cuts.
@@ -75,10 +77,24 @@ impl ResidualRoamHonesty {
 }
 
 /// Result of one residual push: \(\hat\pi\) keyed by hub path plus honesty.
+///
+/// Phase N keeps the [`ResidualState`] so roam top-\(k\) is a query against
+/// the same type STREAM rank ingests into. Two graphs, one type.
 #[derive(Clone, Debug)]
 pub struct ResidualRoamPush {
     pub pi: HashMap<String, f64>,
+    pub state: ResidualState,
+    pub stats: PushStats,
     pub honesty: ResidualRoamHonesty,
+}
+
+fn skipped_push() -> ResidualRoamPush {
+    ResidualRoamPush {
+        pi: HashMap::new(),
+        state: ResidualState::zeros(0),
+        stats: PushStats::default(),
+        honesty: ResidualRoamHonesty::skipped_empty(),
+    }
 }
 
 /// Intra-continent undirected clique as directed CSR edges.
@@ -137,10 +153,7 @@ pub fn roam_forward_push(
     alpha: f64,
 ) -> ResidualRoamPush {
     if hubs.is_empty() {
-        return ResidualRoamPush {
-            pi: HashMap::new(),
-            honesty: ResidualRoamHonesty::skipped_empty(),
-        };
+        return skipped_push();
     }
     let focus_set: BTreeSet<&str> = focus_paths.iter().map(String::as_str).collect();
     let mut sources: Vec<(u32, f64)> = Vec::new();
@@ -154,10 +167,7 @@ pub fn roam_forward_push(
         }
     }
     if sources.is_empty() {
-        return ResidualRoamPush {
-            pi: HashMap::new(),
-            honesty: ResidualRoamHonesty::skipped_empty(),
-        };
+        return skipped_push();
     }
     let continent_size = hubs
         .iter()
@@ -171,19 +181,23 @@ pub fn roam_forward_push(
     };
     let (state, stats) = ppr(&graph, &sources, &opt);
     let residual_l1 = state.lyapunov();
+    let nodes_touched = stats.nodes_touched;
+    let edges_examined = stats.edges_examined;
     let mut pi = HashMap::with_capacity(paths.len());
-    for (i, path) in paths.into_iter().enumerate() {
-        pi.insert(path, state.reserve[i]);
+    for (i, path) in paths.iter().enumerate() {
+        pi.insert(path.clone(), state.reserve[i]);
     }
     ResidualRoamPush {
         pi,
+        state,
+        stats,
         honesty: ResidualRoamHonesty {
-            nodes_touched: stats.nodes_touched,
+            nodes_touched,
             residual_l1,
             source_hubs,
             continent_size,
             graph_n: hubs.len(),
-            edges_examined: stats.edges_examined,
+            edges_examined,
             epsilon: DEFAULT_EPSILON,
             alpha,
             skipped: false,

@@ -5694,6 +5694,150 @@ mod tests {
         }
     }
 
+    fn snapshot_labeled_union(world_id: &str) -> Vec<LabeledHub> {
+        world_registry()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(world_id)
+            .map(|s| {
+                let hz: Vec<LabeledHub> = s.horizon.iter().map(locus_as_labeled_hub).collect();
+                let bank: Vec<LabeledHub> = s.hub_bank.iter().map(locus_as_labeled_hub).collect();
+                residual_roam::union_hubs(&hz, &bank)
+            })
+            .unwrap_or_default()
+    }
+
+    /// UNIFY-2400 Phase N: one ResidualState type owns four queries after a
+    /// product land+roam on `samples/benchmark`. STREAM π_PR is ingested
+    /// (r=0); roam still `forward_push`. pagerank stays unwired.
+    #[test]
+    fn unify_2400_phase_n_one_state_four_queries_on_benchmark() {
+        use symbotree_cache::AstCache;
+        use symbotree_core::residual::{
+            budget_keep_set, unify_turn, PackTurnResidual, UnifyInputs,
+        };
+        use symbotree_core::Language;
+        use symbotree_parser::parse_source;
+        use symbotree_stream::{
+            ingest_pagerank_state, pagerank, serialize_ranked_cached, RankOptions, StreamOptions,
+            StructuralGraph,
+        };
+
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2400-pn.db");
+        let focus = "samples/benchmark/r00_payments_ledger/main.cpp";
+        assert!(workspace_root().join(focus).is_file(), "{focus} must exist");
+        let world_id = format!("test-unify2400-pn-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![focus.to_string()],
+        ))
+        .expect("roam");
+        let residual = &roam["guidance"]["residual"];
+        assert_eq!(residual["kernel"], "forward_push");
+        assert_eq!(residual["skipped"], false);
+        assert_eq!(residual["alpha"], ROAM_TELEPORT_ALPHA);
+
+        let hubs = snapshot_labeled_union(&world_id);
+        let roam_push =
+            residual_roam::roam_forward_push(&hubs, &[focus.to_string()], ROAM_TELEPORT_ALPHA);
+        assert!(!roam_push.honesty.skipped);
+        assert_eq!(roam_push.honesty.alpha, ROAM_TELEPORT_ALPHA);
+
+        let abs = workspace_root().join(focus);
+        let path = abs.to_string_lossy().into_owned();
+        let source = std::fs::read_to_string(&abs).expect("r00 fixture");
+        let language = Language::from_path(&path);
+        let parsed = parse_source(&path, &source, language).unwrap();
+        let mut ast = AstCache::open_in_memory().unwrap();
+        ast.upsert_parse(&parsed).unwrap();
+        let rank_opts = RankOptions {
+            threshold_percentile: Some(80.0),
+            ..RankOptions::default()
+        };
+        let ranked = serialize_ranked_cached(
+            &ast,
+            &path,
+            Some(&source),
+            StreamOptions::default(),
+            rank_opts.clone(),
+        )
+        .unwrap();
+        assert_eq!(ranked.threshold_percentile, Some(80.0));
+        let graph = StructuralGraph::from_cache(&ast, &path, Some(&source), &rank_opts).unwrap();
+        let scores = pagerank(&graph, &RankOptions::stream_threshold(80.0));
+        let stream_state = ingest_pagerank_state(&graph, &scores);
+        assert!(
+            stream_state.residual.iter().all(|&r| r == 0.0),
+            "ingest copies π_PR; r=0"
+        );
+
+        let n = stream_state.reserve.len();
+        assert_eq!(n, graph.node_count());
+        let mut pr_order: Vec<usize> = (0..n).collect();
+        pr_order.sort_by(|&a, &b| {
+            stream_state.reserve[b]
+                .partial_cmp(&stream_state.reserve[a])
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.cmp(&b))
+        });
+
+        let costs = vec![1.0; n];
+        let must = vec![false; n];
+        let budget = (n as f64 / 2.0).max(1.0);
+        let turn = PackTurnResidual::from_parts(
+            stream_state.clone(),
+            roam_push.state.clone(),
+            roam_push.stats.clone(),
+        );
+        let q = turn.queries(&costs, &must, budget, 1);
+        assert_eq!(q.rank_order, pr_order, "rank = argsort ingested π_PR");
+        let mut rev = q.rank_order.clone();
+        rev.reverse();
+        assert_eq!(q.eviction_order, rev, "evict = reverse(rank)");
+        let keep2 = budget_keep_set(&turn.stream.reserve, &costs, &must, budget);
+        assert_eq!(q.keep.ids, keep2.ids);
+        assert!((q.keep.h_budget - keep2.h_budget).abs() < 1e-12);
+        assert!((q.keep.h_budget - (budget - q.keep.cost)).abs() < 1e-12);
+
+        let k_roam = 1.min(turn.roam.reserve.len());
+        let mut roam_order: Vec<usize> = (0..turn.roam.reserve.len()).collect();
+        roam_order.sort_by(|&a, &b| {
+            turn.roam.reserve[b]
+                .partial_cmp(&turn.roam.reserve[a])
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.cmp(&b))
+        });
+        assert_eq!(&q.roam_topk[..], &roam_order[..k_roam]);
+        assert_eq!(
+            residual["nodes_touched"].as_u64().unwrap() as usize,
+            roam_push.honesty.nodes_touched
+        );
+
+        let unify = unify_turn(&UnifyInputs {
+            load: 0.2,
+            tau: 1.0,
+            h_budget: q.keep.h_budget,
+            residual_energy: q.residual_energy,
+            smt_allow: false,
+            coverage_delta: 0.0,
+        });
+        assert!(unify.refuse_decoder, "SMT deny is a hard CBF");
+
+        forget_world_for_test(&world_id);
+        eprintln!(
+            "UNIFY-2400 Phase N one-state: stream_n={n} roam_n={} rank0={} roam_top0={:?} \
+             h_budget={:.6} kernel=forward_push threshold_percentile=80 pagerank_unwired",
+            turn.roam.reserve.len(),
+            q.rank_order[0],
+            q.roam_topk.first(),
+            q.keep.h_budget
+        );
+    }
+
     #[test]
     fn travel_meets_kpi_floors_on_continent_sample() {
         let cache_dir = tempdir().unwrap();
