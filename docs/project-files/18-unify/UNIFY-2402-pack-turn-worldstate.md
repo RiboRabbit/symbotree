@@ -85,4 +85,40 @@ Then `queries()` is argsort / reverse / `budget_keep_set` / roam top-\(k\) on th
 
 Plasticity unset/0. `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`.
 
-Filled after the local gate run in this PR.
+| Gate | Result |
+|---|---|
+| `cargo fmt --all -- --check` | PASS |
+| `cargo clippy --workspace --all-targets -- -D warnings` | PASS |
+| `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 cargo test --workspace` | PASS (0 failed). Daemon lib **453/453** (Phase N 452 + `unify_2402_*`). Core lib **53/53**. Stream lib **33/33**. Parser 55/55 under workspace parallelism. |
+| `cargo test -p symbotree-parser -- --test-threads=1` | PASS 55/55 (env-race flake not "fixed") |
+| ruff + `SYMBOTREE_SKIP_LIVE=1 pytest -m 'not integration'` | PASS 626 passed, 18 deselected |
+| `bootstrap.sh` ×2 | PASS, `second_bootstrap_seconds=0` |
+| differential SAST vs `origin/main` | PASS `finding_count=0` `blocking=0` on 4 changed Rust files (`platform.rs`, `world.rs`, `lib.rs`, `rank.rs`). MCP `run_sast_scan` on the same four: `failures=0`, `mcp_tools_new=0`. |
+| Allowlist | PASS `ctxpack_1801_leaves_the_public_edge_tool_list_unchanged`; `mcp_tools_new=0` |
+
+Phase 1 / 2 / 3 / 4 / N / STREAM freeze / 2401 still hold:
+
+| Claim | Measured | Test |
+|---|---|---|
+| Live bind | r00 land+roam+comprehend: object present; \(n_{\mathrm{stream}}=1951\); \(n_{\mathrm{roam}}=14\); STREAM \(r=0\); \(\theta=80\); `kernel=forward_push`; 0 query mismatches | `unify_2402_worldstate_holds_pack_turn_residual_after_land_roam_comprehend` |
+| Phase N one-state | still green; live roam `reserve` bit-identity vs `roam_forward_push` | `unify_2400_phase_n_one_state_four_queries_on_benchmark` |
+| Freeze table | 10 rows; \(\min J=0.981308\); `context_loss=false`; `pagerank` unwired | `unify_2401_residual_in_pagerank_freeze_table_vs_stream_304` |
+| STREAM-302 freeze | dense-vs-HashMap equality green | `ctxpack_2302_dense_vs_hashmap_equality_on_stream_304` |
+| Phase N L1 eval | all 10 bound ok | `unify_2400_phase_n_stream_304_l1_certificate_eval` |
+| `pagerank` unwired | no `forward_push` / `global_rank` / `ResidualState` in `pagerank` body | `unify_2400_phase_n_pagerank_unwired` |
+| Phase 3 IB | \(\theta^\star=80\); default still 80 | `unify_2400_phase3_ib_theta_grid_vs_stream_304` |
+| Phase 4 atlas | hello and benchmark: \(n=14\), `kernel=forward_push` | `unify_2400_phase4_atlas_nm_hello_and_benchmark` |
+| Clique inequality | \(n=16\), \(\sqrt{240}/10^{-6}\gg O(256)\) | `unify_2400_phase4_fora_bound_loses_on_n_le_20_clique` |
+| Two-continent fixture | \(n=16\), \(m=112\), `nodes_touched=8` | `unify_2400_phase4_two_continent_clique_n_below_fora_gate` |
+| QP soak | 180 turns, 0 mode mismatches | `unify_2400_phase4_qp_soak_zero_mode_disagreement` |
+| Phase 1 locality | `nodes_touched=8` on 16-node two-continent graph | `locality_two_continents_nodes_touched_half_and_b_zero` |
+| Hub ids | bit-stable on `samples/hello` | `roam_hub_ids_bit_stable_on_samples_hello` |
+| SMT | `smt_allow=false` ⇒ `refuse_decoder=true` | `unify_turn_smt_is_hard_cbf` |
+
+---
+
+## End-state (falsifiable)
+
+**Achieved iff** a product land+roam+comprehend leaves `PackTurnResidual` on `WorldState`, `queries()` matches Phase N reconstruction (0 mismatches on r00), local CI is green, and `pagerank` stayed unwired.
+
+**Failed if** residual-in-`pagerank` lands; \(\theta\) churned; graphs smashed; `next_open` stolen; an MCP tool added; production `on_turn` \(h_{\mathrm{budget}}\) left Phase 2.
