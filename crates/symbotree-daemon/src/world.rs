@@ -2592,7 +2592,16 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
 
     // AGENT-3708: soak_force_unseen focus token → directed exploration of unseen
     // corpus hubs under B. Not a new mode; strip policy token like sticky:.
-    let (force_unseen, mut file_focus) = parse_soak_force_unseen_focus(&focus_paths);
+    // UNIFY-2400: coverage-CBF `soak_unseen` from last unify_turn ORs onto the
+    // same path (only when that turn had L≤τ — already in unify_turn).
+    let (token_force, mut file_focus) = parse_soak_force_unseen_focus(&focus_paths);
+    let homeo_soak = world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(&world_id)
+        .map(|s| s.homeostasis.soak_unseen)
+        .unwrap_or(false);
+    let force_unseen = token_force || homeo_soak;
     let mut schedule_note = SoakScheduleNote {
         force_unseen,
         aborted_overload: false,
@@ -2720,6 +2729,12 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
     let residual_honesty =
         apply_residual_roam_scores(&mut state.horizon, &state.hub_bank, &focus_paths);
     let residual_json = residual_honesty.to_json();
+    // Persist V(r) from this push; skipped (empty focus / no graph) keeps last.
+    if !residual_honesty.skipped {
+        state
+            .homeostasis
+            .ingest_residual_energy(residual_honesty.residual_l1);
+    }
 
     state.homeostasis.continents_refused = continents_refused;
     state.homeostasis.set_hub_cap_from_len(state.horizon.len());
@@ -5436,6 +5451,65 @@ mod tests {
             "residual_l1={residual_l1} > envelope {envelope}"
         );
         assert_eq!(residual["source_hubs"][0], focus);
+        let homeo = &roam["homeostasis"];
+        assert!(
+            (homeo["residual_energy"].as_f64().unwrap() - residual_l1).abs() < 1e-12,
+            "on_turn must ingest guidance.residual.residual_l1"
+        );
+        assert!(homeo["unify_reason"].as_str().is_some());
+        let reason = homeo["unify_reason"].as_str().unwrap();
+        assert!(
+            matches!(
+                reason,
+                "smt_cbf_hard_refuse"
+                    | "load_cbf_roam_only"
+                    | "load_cbf_shedding"
+                    | "budget_cbf_threshold_up"
+                    | "clf_residual_ok"
+            ),
+            "unify_reason={reason} not a kernel string"
+        );
+        assert!(homeo["control_mode"].as_str().is_some());
+        forget_world_for_test(&world_id);
+    }
+
+    #[test]
+    fn evolve_after_roam_reuses_last_residual_l1() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-evolve-residual.db");
+        let world_id = format!("test-evolve-residual-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        assert_eq!(land["homeostasis"]["residual_energy"], 0.0);
+        let focus = land["hubs"][0]["path"]
+            .as_str()
+            .expect("hub path")
+            .to_string();
+        let roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![focus.clone()],
+        ))
+        .expect("roam");
+        let residual_l1 = roam["guidance"]["residual"]["residual_l1"]
+            .as_f64()
+            .unwrap();
+        assert!(
+            (roam["homeostasis"]["residual_energy"].as_f64().unwrap() - residual_l1).abs() < 1e-12
+        );
+        let evolve = pack_context_evolve(&evolve_request(
+            &world_id,
+            &cache,
+            roam["H(S)"].as_str().unwrap(),
+            vec![focus],
+        ))
+        .expect("evolve");
+        assert!(
+            (evolve["homeostasis"]["residual_energy"].as_f64().unwrap() - residual_l1).abs()
+                < 1e-12,
+            "evolve must reuse last roam V(r)"
+        );
+        assert!(evolve["homeostasis"]["unify_reason"].as_str().is_some());
         forget_world_for_test(&world_id);
     }
 

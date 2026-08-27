@@ -490,6 +490,11 @@ pub struct UnifyControl {
 /// Time \(O(1)\). This does not numerically solve a QP; it is the closed-form
 /// projection onto the same constraint order used in production homeostasis.
 pub fn unify_turn(inp: &UnifyInputs) -> UnifyControl {
+    // Phase 2: Lyapunov \(V(r)=\|r\|_1\) is *read* every turn (honesty / CLF
+    // report). It does not add a fatigue rung or a second `threshold_delta`;
+    // SMT / budget / load remain the discrete barriers. Complexity: \(O(1)\).
+    let _v_r = inp.residual_energy.max(0.0);
+
     if !inp.smt_allow {
         return UnifyControl {
             mode: ControlMode::RoamOnly,
@@ -791,6 +796,27 @@ mod tests {
         let mut roam = base;
         roam.load = 2.1;
         assert_eq!(unify_turn(&roam).mode, ControlMode::RoamOnly);
+        assert_eq!(unify_turn(&roam).threshold_delta, THRESHOLD_DELTA);
+    }
+
+    #[test]
+    fn unify_turn_reads_residual_energy_without_climbing() {
+        let base = UnifyInputs {
+            load: 0.5,
+            tau: 1.0,
+            h_budget: 1.0,
+            residual_energy: 0.0,
+            smt_allow: true,
+            coverage_delta: 0.0,
+        };
+        let mut hot = base.clone();
+        hot.residual_energy = 1e3;
+        let a = unify_turn(&base);
+        let b = unify_turn(&hot);
+        assert_eq!(a.mode, b.mode);
+        assert_eq!(a.threshold_delta, b.threshold_delta);
+        assert_eq!(a.reason, "clf_residual_ok");
+        assert!((THRESHOLD_DELTA - 5.0).abs() < 1e-12);
     }
 
     #[test]

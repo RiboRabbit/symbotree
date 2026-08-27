@@ -334,8 +334,9 @@ artifacts; they are grouped here by role and epic ID.
 
 | File | Content |
 |------|---------|
-| `UNIFY-2400-residual-cbf.md` | URP-CBF kernel: one forward-push operator for rank, roam, evict, soak, homeostasis; Phase 0 in `symbotree-core`; Phase 1 roam adapter |
+| `UNIFY-2400-residual-cbf.md` | URP-CBF kernel: one forward-push operator for rank, roam, evict, soak, homeostasis; Phase 0–2 shipped (`unify_turn` live ladder) |
 | `UNIFY-2400-phase1-roam-adapter.md` | Phase 1: WORLD roam + docs neighborhood call residual push; STREAM-302 untouched |
+| `UNIFY-2400-phase2-homeostasis-ladder.md` | Phase 2: homeostasis reads \(V(r)=\|r\|_1\); `unify_turn` is the live mode ladder |
 
 ## Archive
 
