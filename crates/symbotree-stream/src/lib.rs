@@ -42,9 +42,10 @@ pub use encode::{decode_dense, encode_dense};
 pub use filter::{is_punctuation_kind, is_syntactic_sugar};
 pub use rank::{
     ingest_pagerank_state, pagerank, percentile_cutoff, rank_symbol_stream,
-    rank_symbol_stream_with_asg, serialize_ranked_ast, serialize_ranked_cached, RankError,
-    RankOptions, RankedSymbol, RankedSymbolStream, StructuralGraph, MIN_THRESHOLD_PRE_SYMBOLS,
-    STREAM_RANK_ORDER_MAX_ITERS, STREAM_RANK_ORDER_TOLERANCE,
+    rank_symbol_stream_with_asg, serialize_ranked_ast, serialize_ranked_cached,
+    take_last_stream_ingest_reserve, RankError, RankOptions, RankedSymbol, RankedSymbolStream,
+    StructuralGraph, MIN_THRESHOLD_PRE_SYMBOLS, STREAM_RANK_ORDER_MAX_ITERS,
+    STREAM_RANK_ORDER_TOLERANCE,
 };
 pub use serialize::{
     serialize_ast, serialize_cached, serialize_from_cached_root, serialize_parse, StreamError,

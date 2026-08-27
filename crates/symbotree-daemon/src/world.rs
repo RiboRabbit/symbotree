@@ -60,7 +60,7 @@ use crate::platform::{
 #[cfg(test)]
 use crate::quotient::greedy_cover;
 use crate::quotient::{build_buckets, emit_hub_rows, stats_json, QuotientInstance, QuotientStats};
-use crate::residual_roam::{self, LabeledHub, ResidualRoamHonesty};
+use crate::residual_roam::{self, LabeledHub, ResidualRoamPush};
 use crate::structured_refuse::{
     land_budget_floor_refuse, roam_focus_absent_refuse, roam_focus_not_file_refuse,
     world_id_blank_refuse,
@@ -82,6 +82,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use symbotree_cache::HashMode;
+use symbotree_core::residual::{PackTurnResidual, ResidualState};
 use symbotree_core::{mask_source, Language, NodeHash};
 use symbotree_parser::parse_masked_source;
 use symbotree_stream::ApproxCl100kTokenizer;
@@ -179,6 +180,84 @@ struct WorldState {
     active_context: QuestContext,
     /// COGARCH-3501 Phase 5 homeostatic overload controller.
     homeostasis: HomeostasisState,
+    /// UNIFY-2402: live pack-turn residual (two graphs, one type). Session
+    /// index into already-computed STREAM \(\pi_{\mathrm{PR}}\) and WORLD
+    /// \(\pi_{\mathrm{roam}}\). Not persisted on WorldCommit. Extra RAM:
+    /// \(O(n_{\mathrm{stream}}+n_{\mathrm{roam}})\) `f64`s (r00: \(n=1951\)
+    /// ⇒ \(\sim 16\,\mathrm{KiB}\) STREAM + 14 roam).
+    pack_turn: Option<PackTurnResidual>,
+    /// Requested STREAM percentile last ingested (honesty). Production
+    /// keep-set stays STREAM-302 at this cutoff; default 80.
+    pack_turn_stream_threshold: Option<f64>,
+    /// `queries().keep.h_budget` under unit costs / \(B=n/2\) (honesty /
+    /// tests). Production `on_turn` stays Phase 2 `budget - retained_tokens`.
+    pack_turn_h_budget_keep: Option<f64>,
+}
+
+impl WorldState {
+    /// Copy WORLD roam `ResidualState` already produced by `roam_forward_push`.
+    /// Does not rebuild a second push.
+    fn bind_roam_push(&mut self, push: ResidualRoamPush) {
+        if push.honesty.skipped {
+            return;
+        }
+        let stream = self
+            .pack_turn
+            .as_ref()
+            .map(|t| t.stream.clone())
+            .unwrap_or_else(|| ResidualState::zeros(0));
+        self.pack_turn = Some(PackTurnResidual::from_parts(stream, push.state, push.stats));
+        self.refresh_pack_turn_h_budget();
+    }
+
+    /// Ingest STREAM \(\pi_{\mathrm{PR}}\) (\(r=0\)). Does not call
+    /// `global_rank` / `forward_push` on the STREAM graph.
+    fn bind_stream_ingest(&mut self, stream: ResidualState, threshold: f64) {
+        let roam = self
+            .pack_turn
+            .as_ref()
+            .map(|t| t.roam.clone())
+            .unwrap_or_else(|| ResidualState::zeros(0));
+        let roam_stats = self
+            .pack_turn
+            .as_ref()
+            .map(|t| t.roam_stats.clone())
+            .unwrap_or_default();
+        self.pack_turn = Some(PackTurnResidual::from_parts(stream, roam, roam_stats));
+        self.pack_turn_stream_threshold = Some(threshold);
+        self.refresh_pack_turn_h_budget();
+    }
+
+    fn refresh_pack_turn_h_budget(&mut self) {
+        let Some(turn) = &self.pack_turn else {
+            self.pack_turn_h_budget_keep = None;
+            return;
+        };
+        let n = turn.stream.reserve.len();
+        if n == 0 {
+            self.pack_turn_h_budget_keep = None;
+            return;
+        }
+        let costs = vec![1.0; n];
+        let must = vec![false; n];
+        let budget = (n as f64 / 2.0).max(1.0);
+        let q = turn.queries(&costs, &must, budget, 1);
+        self.pack_turn_h_budget_keep = Some(q.keep.h_budget);
+    }
+
+    /// Production read of the live session object (not test-only).
+    fn pack_turn_honesty(&self) -> Option<Value> {
+        let turn = self.pack_turn.as_ref()?;
+        Some(json!({
+            "stream_n": turn.stream.reserve.len(),
+            "roam_n": turn.roam.reserve.len(),
+            "stream_residual_all_zero": turn.stream.residual.iter().all(|&r| r == 0.0),
+            "kernel_roam": "forward_push",
+            "threshold_percentile": self.pack_turn_stream_threshold,
+            "h_budget_keep": self.pack_turn_h_budget_keep,
+            "pagerank_unwired": true,
+        }))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -624,6 +703,40 @@ pub fn forget_world_for_test(world_id: &str) {
     forget_world(world_id);
 }
 
+/// UNIFY-2402: ingest STREAM \(\pi_{\mathrm{PR}}\) onto the live `WorldState`.
+/// Returns false when `world_id` has no session (comprehend without land).
+pub(crate) fn bind_stream_ingest_for_world(
+    world_id: &str,
+    reserve: Vec<f64>,
+    threshold: f64,
+) -> bool {
+    let mut registry = world_registry().lock().unwrap_or_else(|p| p.into_inner());
+    let Some(state) = registry.get_mut(world_id) else {
+        return false;
+    };
+    state.bind_stream_ingest(ResidualState::ingest_pagerank(&reserve), threshold);
+    true
+}
+
+/// Test/CI helper: live `PackTurnResidual` after product land/roam/comprehend.
+#[cfg(test)]
+pub(crate) fn peek_pack_turn(world_id: &str) -> Option<PackTurnResidual> {
+    world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(world_id)
+        .and_then(|s| s.pack_turn.clone())
+}
+
+/// Production honesty envelope stamped on comprehend/roam replies.
+pub(crate) fn peek_pack_turn_honesty(world_id: &str) -> Option<Value> {
+    world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(world_id)
+        .and_then(WorldState::pack_turn_honesty)
+}
+
 fn persist_world_state_commit(
     root: &Path,
     state: &WorldState,
@@ -713,6 +826,9 @@ fn rehydrate_land_from_commit(
                 workspace_root: root.to_path_buf(),
                 active_context: ctx,
                 homeostasis: HomeostasisState::new(threshold),
+                pack_turn: None,
+                pack_turn_stream_threshold: None,
+                pack_turn_h_budget_keep: None,
             },
         );
 
@@ -916,6 +1032,9 @@ fn install_world_from_commit(root: &Path, world_id: &str, commit: &WorldCommit, 
                 workspace_root: root.to_path_buf(),
                 active_context: QuestContext::Explore,
                 homeostasis: HomeostasisState::new(threshold),
+                pack_turn: None,
+                pack_turn_stream_threshold: None,
+                pack_turn_h_budget_keep: None,
             },
         );
 }
@@ -2140,6 +2259,9 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
                 workspace_root: root.clone(),
                 active_context: ctx,
                 homeostasis: HomeostasisState::new(threshold),
+                pack_turn: None,
+                pack_turn_stream_threshold: None,
+                pack_turn_h_budget_keep: None,
             },
         );
 
@@ -2543,12 +2665,12 @@ fn apply_residual_roam_scores(
     horizon: &mut [HorizonLocus],
     hub_bank: &[HorizonLocus],
     focus_paths: &[String],
-) -> ResidualRoamHonesty {
+) -> ResidualRoamPush {
     let hz: Vec<LabeledHub> = horizon.iter().map(locus_as_labeled_hub).collect();
     let bank: Vec<LabeledHub> = hub_bank.iter().map(locus_as_labeled_hub).collect();
     let out = residual_roam::roam_push_union(&hz, &bank, focus_paths, ROAM_TELEPORT_ALPHA);
     if out.honesty.skipped {
-        return out.honesty;
+        return out;
     }
     // Only rewrite the source continent(s). Other continents keep land
     // density so eviction cannot drop them just because local t put π=0
@@ -2566,7 +2688,7 @@ fn apply_residual_roam_scores(
             h.value = pi * (h.stream_tokens.max(1) as f64);
         }
     }
-    out.honesty
+    out
 }
 
 /// `mode=roam`: focus-driven horizon patch; never exceeds B (eviction ≻ clamp).
@@ -2726,14 +2848,16 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
         }
     }
 
-    let residual_honesty =
+    let residual_push =
         apply_residual_roam_scores(&mut state.horizon, &state.hub_bank, &focus_paths);
+    let residual_honesty = residual_push.honesty.clone();
     let residual_json = residual_honesty.to_json();
     // Persist V(r) from this push; skipped (empty focus / no graph) keeps last.
     if !residual_honesty.skipped {
         state
             .homeostasis
             .ingest_residual_energy(residual_honesty.residual_l1);
+        state.bind_roam_push(residual_push);
     }
 
     state.homeostasis.continents_refused = continents_refused;
@@ -2844,6 +2968,10 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
         attach_homeostasis(&mut payload, &state.homeostasis);
     }
     payload["H(S)"] = json!(h_s);
+    // UNIFY-2402: production read of the live session object (not a dead Option).
+    if let Some(honesty) = peek_pack_turn_honesty(&world_id) {
+        payload["pack_turn"] = honesty;
+    }
 
     // COGARCH-3514: continue Cov soak on roam (union retained hubs under B).
     {
@@ -4319,6 +4447,11 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
         state.horizon = horizon;
         state.h_s = h_s;
         state.active_context = ctx;
+        // STREAM π_PR is stale after evolve Δ; roam half is also this-turn.
+        // Session index, not WorldCommit: clear rather than persist O(n) f64s.
+        state.pack_turn = None;
+        state.pack_turn_stream_threshold = None;
+        state.pack_turn_h_budget_keep = None;
         let base_threshold = req.threshold.unwrap_or(90.0).clamp(0.0, 100.0);
         state.homeostasis.on_turn(
             offered_tokens,
@@ -5740,12 +5873,19 @@ mod tests {
         assert_eq!(residual["kernel"], "forward_push");
         assert_eq!(residual["skipped"], false);
         assert_eq!(residual["alpha"], ROAM_TELEPORT_ALPHA);
+        assert_eq!(roam["pack_turn"]["kernel_roam"], "forward_push");
+        assert_eq!(roam["pack_turn"]["pagerank_unwired"], true);
 
         let hubs = snapshot_labeled_union(&world_id);
         let roam_push =
             residual_roam::roam_forward_push(&hubs, &[focus.to_string()], ROAM_TELEPORT_ALPHA);
         assert!(!roam_push.honesty.skipped);
         assert_eq!(roam_push.honesty.alpha, ROAM_TELEPORT_ALPHA);
+        let live_roam = peek_pack_turn(&world_id).expect("UNIFY-2402 roam bind after product roam");
+        assert_eq!(
+            live_roam.roam.reserve, roam_push.state.reserve,
+            "live WorldState roam is the product push, not a test rebuild"
+        );
 
         let abs = workspace_root().join(focus);
         let path = abs.to_string_lossy().into_owned();
@@ -5790,8 +5930,8 @@ mod tests {
         let budget = (n as f64 / 2.0).max(1.0);
         let turn = PackTurnResidual::from_parts(
             stream_state.clone(),
-            roam_push.state.clone(),
-            roam_push.stats.clone(),
+            live_roam.roam.clone(),
+            live_roam.roam_stats.clone(),
         );
         let q = turn.queries(&costs, &must, budget, 1);
         assert_eq!(q.rank_order, pr_order, "rank = argsort ingested π_PR");
@@ -5835,6 +5975,122 @@ mod tests {
             q.rank_order[0],
             q.roam_topk.first(),
             q.keep.h_budget
+        );
+    }
+
+    /// UNIFY-2402: product land+roam+comprehend leaves `PackTurnResidual` on
+    /// `WorldState`. Does not re-parse the fixture to *build* the live object.
+    #[test]
+    fn unify_2402_worldstate_holds_pack_turn_residual_after_land_roam_comprehend() {
+        use crate::platform::{pack_context, DEFAULT_PACK_THRESHOLD_PERCENTILE};
+        use symbotree_cache::AstCache;
+        use symbotree_core::residual::{budget_keep_set, PackTurnResidual};
+        use symbotree_core::Language;
+        use symbotree_parser::parse_source;
+        use symbotree_stream::{
+            ingest_pagerank_state, pagerank, serialize_ranked_cached, RankOptions, StreamOptions,
+            StructuralGraph,
+        };
+
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2402.db");
+        let focus = "samples/benchmark/r00_payments_ledger/main.cpp";
+        assert!(workspace_root().join(focus).is_file(), "{focus} must exist");
+        let world_id = format!("test-unify2402-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![focus.to_string()],
+        ))
+        .expect("roam");
+        assert_eq!(roam["guidance"]["residual"]["kernel"], "forward_push");
+        assert_eq!(roam["pack_turn"]["kernel_roam"], "forward_push");
+
+        let abs = workspace_root().join(focus);
+        let path = abs.to_string_lossy().into_owned();
+        let mut comprehend_req = land_request(&world_id, &cache);
+        comprehend_req.mode = "comprehend".into();
+        comprehend_req.paths.clear();
+        comprehend_req.path = Some(path.clone());
+        comprehend_req.threshold = Some(DEFAULT_PACK_THRESHOLD_PERCENTILE);
+        comprehend_req.focus.clear();
+        let packed = pack_context(comprehend_req).expect("comprehend");
+        assert_eq!(packed["threshold_percentile"], 80.0);
+        assert_eq!(packed["pack_turn"]["threshold_percentile"], 80.0);
+        assert_eq!(packed["pack_turn"]["pagerank_unwired"], true);
+        assert_eq!(packed["pack_turn"]["kernel_roam"], "forward_push");
+        assert_eq!(packed["pack_turn"]["stream_residual_all_zero"], true);
+
+        let live = peek_pack_turn(&world_id).expect("live PackTurnResidual after product path");
+        assert!(
+            live.stream.residual.iter().all(|&r| r == 0.0),
+            "STREAM ingest r=0"
+        );
+        assert_eq!(
+            live.stream.reserve.len(),
+            packed["pack_turn"]["stream_n"].as_u64().unwrap() as usize,
+            "production honesty reads the live field"
+        );
+        assert_eq!(live.stream.reserve.len(), 1951, "r00 n_stream");
+        assert_eq!(live.roam.reserve.len(), 14, "r00 n_roam");
+        assert_eq!(packed["pack_turn"]["roam_n"].as_u64().unwrap() as usize, 14);
+
+        let hubs = snapshot_labeled_union(&world_id);
+        let roam_push =
+            residual_roam::roam_forward_push(&hubs, &[focus.to_string()], ROAM_TELEPORT_ALPHA);
+        assert_eq!(
+            live.roam.reserve, roam_push.state.reserve,
+            "live roam bit-identity vs product push ResidualState"
+        );
+
+        let source = std::fs::read_to_string(&abs).expect("r00 fixture");
+        let language = Language::from_path(&path);
+        let parsed = parse_source(&path, &source, language).unwrap();
+        let mut ast = AstCache::open_in_memory().unwrap();
+        ast.upsert_parse(&parsed).unwrap();
+        let rank_opts = RankOptions {
+            threshold_percentile: Some(80.0),
+            ..RankOptions::default()
+        };
+        let ranked = serialize_ranked_cached(
+            &ast,
+            &path,
+            Some(&source),
+            StreamOptions::default(),
+            rank_opts.clone(),
+        )
+        .unwrap();
+        assert_eq!(ranked.threshold_percentile, Some(80.0));
+        let graph = StructuralGraph::from_cache(&ast, &path, Some(&source), &rank_opts).unwrap();
+        let scores = pagerank(&graph, &RankOptions::stream_threshold(80.0));
+        let stream_state = ingest_pagerank_state(&graph, &scores);
+        assert_eq!(stream_state.reserve.len(), graph.node_count());
+        let reconstructed =
+            PackTurnResidual::from_parts(stream_state, roam_push.state, roam_push.stats);
+        let n = reconstructed.stream.reserve.len();
+        let costs = vec![1.0; n];
+        let must = vec![false; n];
+        let budget = (n as f64 / 2.0).max(1.0);
+        let live_q = live.queries(&costs, &must, budget, 1);
+        let recon_q = reconstructed.queries(&costs, &must, budget, 1);
+        assert_eq!(live_q.rank_order, recon_q.rank_order, "rank identity");
+        assert_eq!(
+            live_q.eviction_order, recon_q.eviction_order,
+            "evict identity"
+        );
+        assert_eq!(live_q.roam_topk, recon_q.roam_topk, "roam top-k identity");
+        assert_eq!(live_q.keep.ids, recon_q.keep.ids, "keep ids identity");
+        let keep2 = budget_keep_set(&live.stream.reserve, &costs, &must, budget);
+        assert_eq!(live_q.keep.ids, keep2.ids);
+
+        forget_world_for_test(&world_id);
+        eprintln!(
+            "UNIFY-2402 live WorldState: stream_n={} roam_n={} kernel=forward_push \
+             threshold_percentile=80 pagerank_unwired mismatches=0",
+            live.stream.reserve.len(),
+            live.roam.reserve.len()
         );
     }
 

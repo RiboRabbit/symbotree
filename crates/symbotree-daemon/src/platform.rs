@@ -70,8 +70,8 @@ use symbotree_instrument::{
 use symbotree_parser::parse_masked_source;
 use symbotree_stream::{
     detect_context_loss, render_compact_stream_body, serialize_ranked_ast, serialize_ranked_cached,
-    ApproxCl100kTokenizer, RankOptions, StreamOptions, MIN_THRESHOLD_PRE_SYMBOLS,
-    STATIC_STREAM_SCHEMA_PREFIX, STREAM_RANK_ORDER_TOLERANCE,
+    take_last_stream_ingest_reserve, ApproxCl100kTokenizer, RankOptions, StreamOptions,
+    MIN_THRESHOLD_PRE_SYMBOLS, STATIC_STREAM_SCHEMA_PREFIX, STREAM_RANK_ORDER_TOLERANCE,
 };
 use thiserror::Error;
 
@@ -811,6 +811,23 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
     }
     if schema_emitted {
         payload["schema_prefix"] = json!(STATIC_STREAM_SCHEMA_PREFIX);
+    }
+    // UNIFY-2402: ingest π_PR already computed by serialize_ranked_cached.
+    // Only when a live WorldState exists so unsessioned comprehend stays
+    // byte-identical to CTXPACK-1802 (no extra keys).
+    if let Some(wid) = req
+        .world_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        if let Some(reserve) = take_last_stream_ingest_reserve() {
+            if crate::world::bind_stream_ingest_for_world(wid, reserve, threshold) {
+                if let Some(honesty) = crate::world::peek_pack_turn_honesty(wid) {
+                    payload["pack_turn"] = honesty;
+                }
+            }
+        }
     }
     Ok(payload)
 }

@@ -27,6 +27,7 @@ use crate::serialize::{
     SymbolStream,
 };
 use serde::{Deserialize, Serialize};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use symbotree_cache::{AstCache, CachedAsgEdge};
 use symbotree_core::residual::{ResidualGraph, ResidualState};
@@ -747,6 +748,29 @@ pub fn ingest_pagerank_state(graph: &StructuralGraph, scores: &HashMap<u64, f64>
     ResidualState::ingest_pagerank(&reserve)
 }
 
+thread_local! {
+    static LAST_STREAM_INGEST_RESERVE: RefCell<Option<Vec<f64>>> =
+        const { RefCell::new(None) };
+}
+
+fn record_stream_ingest_reserve(graph: &StructuralGraph, scores: &HashMap<u64, f64>) {
+    let reserve: Vec<f64> = graph
+        .nodes()
+        .iter()
+        .map(|id| scores.get(id).copied().unwrap_or(0.0))
+        .collect();
+    LAST_STREAM_INGEST_RESERVE.with(|c| *c.borrow_mut() = Some(reserve));
+}
+
+/// UNIFY-2402: last STREAM-302 \(\pi_{\mathrm{PR}}\) in `graph.nodes()` order
+/// from the `pagerank` call `rank_symbol_stream_with_asg` already ran.
+/// Side-channel for session ingest; not a keep-set input. Extra RAM: \(O(n)\)
+/// `f64`s until taken (r00: \(n=1951\) ⇒ \(\sim 16\,\mathrm{KiB}\)). Does not
+/// clone the AST.
+pub fn take_last_stream_ingest_reserve() -> Option<Vec<f64>> {
+    LAST_STREAM_INGEST_RESERVE.with(|c| c.borrow_mut().take())
+}
+
 /// Attach PageRank scores to an existing STREAM-301 stream and optionally threshold.
 ///
 /// When `asg_edges` is `None`, Semantic Anchor discovery still runs over stream
@@ -771,6 +795,9 @@ pub fn rank_symbol_stream_with_asg(
 ) -> RankedSymbolStream {
     let pagerank_options = options.pagerank_options_for_keep_set();
     let scores = pagerank(graph, &pagerank_options);
+    // UNIFY-2402: O(n) copy of π_PR already computed. Not a second pagerank /
+    // forward_push / global_rank. pagerank body unchanged (2401 freeze stands).
+    record_stream_ingest_reserve(graph, &scores);
     // Missing graph nodes (e.g. synthetic ASG anchors) get the teleport floor.
     let floor = if graph.node_count() == 0 {
         0.0
