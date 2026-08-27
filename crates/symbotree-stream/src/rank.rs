@@ -2045,4 +2045,213 @@ void *isolated_alloc(unsigned long n) {
         );
         assert_eq!(min_jaccard, 1.0);
     }
+
+    // UNIFY-2400 Phase 3: deterministic IB encoder X̃ = 1[π ≥ θ]
+    // on STREAM-302 dense PageRank (not residual push). Freeze oracle K_freeze
+    // is the retained node_id keep-set at θ=80 after anchors + EX05.
+    // Grid Θ={60,70,80,90,95} against the STREAM-304 10-fixture suite.
+    // A θ≠80 may ship only if every row has context_loss=false,
+    // Jaccard ≥ 0.99 vs the freeze oracle, and mean stream_tokens is
+    // strictly below the mean at 80. Equal tokens keep 80.
+    #[test]
+    fn unify_2400_phase3_ib_theta_grid_vs_stream_304() {
+        use crate::benchmark::{
+            detect_context_loss, render_compact_stream_body, ApproxCl100kTokenizer,
+            BenchmarkOptions,
+        };
+
+        const GRID: [f64; 5] = [60.0, 70.0, 80.0, 90.0, 95.0];
+        const FREEZE_THETA: f64 = 80.0;
+        const JACCARD_MIN: f64 = 0.99;
+        let freeze_idx = GRID
+            .iter()
+            .position(|t| (*t - FREEZE_THETA).abs() < f64::EPSILON)
+            .expect("80 must be on the IB grid");
+
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(std::path::Path::parent)
+            .expect("workspace root")
+            .to_path_buf();
+        let manifest = std::fs::read_to_string(root.join("samples/benchmark/MANIFEST.txt"))
+            .expect("STREAM-304 manifest");
+        let tok = ApproxCl100kTokenizer;
+
+        fn keep_ids(ranked: &RankedSymbolStream) -> HashSet<u64> {
+            ranked.symbols.iter().map(|s| s.symbol.node_id).collect()
+        }
+        fn jaccard(a: &HashSet<u64>, b: &HashSet<u64>) -> f64 {
+            if a.is_empty() && b.is_empty() {
+                return 1.0;
+            }
+            let inter = a.intersection(b).count() as f64;
+            let union = a.union(b).count() as f64;
+            if union == 0.0 {
+                1.0
+            } else {
+                inter / union
+            }
+        }
+
+        let mut fixture_rels: Vec<String> = Vec::new();
+        let mut tokens = [[0usize; 5]; 10];
+        let mut losses = [[false; 5]; 10];
+        let mut jaccards = [[0.0f64; 5]; 10];
+        let mut keep_ns = [[0usize; 5]; 10];
+        let mut freeze_anchor_miss = [[false; 5]; 10];
+
+        for rel in manifest.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            let row = fixture_rels.len();
+            assert!(row < 10, "STREAM-304 suite must stay at 10 fixtures");
+            let abs = root.join(rel);
+            let path = abs.to_string_lossy().into_owned();
+            let source = std::fs::read_to_string(&abs).expect("fixture");
+            let language = Language::from_path(&path);
+            let parsed = parse_source(&path, &source, language).unwrap();
+            let mut cache = AstCache::open_in_memory().unwrap();
+            cache.upsert_parse(&parsed).unwrap();
+
+            let freeze = serialize_ranked_cached(
+                &cache,
+                &path,
+                Some(&source),
+                StreamOptions::default(),
+                RankOptions {
+                    threshold_percentile: Some(FREEZE_THETA),
+                    ..RankOptions::default()
+                },
+            )
+            .unwrap();
+            let freeze_keep = keep_ids(&freeze);
+            let freeze_anchors: HashSet<u64> = freeze
+                .symbols
+                .iter()
+                .filter(|s| s.is_anchor)
+                .map(|s| s.symbol.node_id)
+                .collect();
+
+            for (col, theta) in GRID.iter().copied().enumerate() {
+                let ranked = if (theta - FREEZE_THETA).abs() < f64::EPSILON {
+                    freeze.clone()
+                } else {
+                    serialize_ranked_cached(
+                        &cache,
+                        &path,
+                        Some(&source),
+                        StreamOptions::default(),
+                        RankOptions {
+                            threshold_percentile: Some(theta),
+                            ..RankOptions::default()
+                        },
+                    )
+                    .unwrap()
+                };
+                let keep = keep_ids(&ranked);
+                tokens[row][col] = tok.count(&render_compact_stream_body(&ranked));
+                losses[row][col] =
+                    detect_context_loss(&ranked, ranked.pre_had_control_flow, ranked.pre_had_func);
+                jaccards[row][col] = jaccard(&keep, &freeze_keep);
+                keep_ns[row][col] = keep.len();
+                freeze_anchor_miss[row][col] = freeze_anchors.iter().any(|id| !keep.contains(id));
+            }
+            fixture_rels.push(rel.to_string());
+        }
+
+        assert_eq!(
+            fixture_rels.len(),
+            10,
+            "STREAM-304 suite must stay at 10 fixtures"
+        );
+
+        let mut means = [0.0f64; 5];
+        let mut feasible = [true; 5];
+        for col in 0..5 {
+            let mut sum = 0.0;
+            for row in 0..10 {
+                sum += tokens[row][col] as f64;
+                if losses[row][col]
+                    || jaccards[row][col] + f64::EPSILON < JACCARD_MIN
+                    || freeze_anchor_miss[row][col]
+                {
+                    feasible[col] = false;
+                }
+            }
+            means[col] = sum / 10.0;
+        }
+
+        eprintln!("UNIFY-2400 Phase 3 IB grid (STREAM-304; freeze oracle θ=80 keep-set)");
+        eprintln!("fixture\tθ\tstream_tokens\tcontext_loss\tJaccard_vs_80\tkeep_n");
+        for (row, rel) in fixture_rels.iter().enumerate() {
+            for col in 0..5 {
+                eprintln!(
+                    "{rel}\t{:.0}\t{}\t{}\t{:.6}\t{}",
+                    GRID[col],
+                    tokens[row][col],
+                    losses[row][col],
+                    jaccards[row][col],
+                    keep_ns[row][col]
+                );
+            }
+        }
+        eprintln!(
+            "mean_tokens\t60={:.1}\t70={:.1}\t80={:.1}\t90={:.1}\t95={:.1}",
+            means[0], means[1], means[2], means[3], means[4]
+        );
+        eprintln!(
+            "feasible_all10\t60={}\t70={}\t80={}\t90={}\t95={}",
+            feasible[0], feasible[1], feasible[2], feasible[3], feasible[4]
+        );
+
+        assert!(
+            feasible[freeze_idx],
+            "θ=80 must stay green: context_loss=false, Jaccard=1, STREAM-303 anchors kept"
+        );
+        for row in 0..10 {
+            assert!(
+                !losses[row][freeze_idx],
+                "{}: context_loss at θ=80",
+                fixture_rels[row]
+            );
+            assert!(
+                (jaccards[row][freeze_idx] - 1.0).abs() < 1e-12,
+                "{}: freeze Jaccard at θ=80 must be 1, got {}",
+                fixture_rels[row],
+                jaccards[row][freeze_idx]
+            );
+            assert!(
+                !freeze_anchor_miss[row][freeze_idx],
+                "{}: STREAM-303 anchors dropped at θ=80",
+                fixture_rels[row]
+            );
+        }
+
+        // θ* = argmin mean tokens among feasible thetas; ties keep 80.
+        let mut winner = FREEZE_THETA;
+        let mut winner_mean = means[freeze_idx];
+        for col in 0..5 {
+            if !feasible[col] {
+                continue;
+            }
+            if means[col] + f64::EPSILON < winner_mean {
+                winner = GRID[col];
+                winner_mean = means[col];
+            }
+        }
+
+        let shipped = BenchmarkOptions::default()
+            .rank
+            .threshold_percentile
+            .expect("STREAM-304 default must be a single percentile, not dual-run");
+        assert!(
+            (shipped - winner).abs() < f64::EPSILON,
+            "shipped STREAM-304 default θ={shipped} must equal IB winner θ={winner} \
+             (mean_tokens={winner_mean}); feasible={feasible:?} means={means:?}"
+        );
+        if (winner - FREEZE_THETA).abs() < f64::EPSILON {
+            assert!(
+                (shipped - 80.0).abs() < f64::EPSILON,
+                "negative result: no feasible θ≠80 strictly beat mean tokens at 80; keep 80"
+            );
+        }
+    }
 }

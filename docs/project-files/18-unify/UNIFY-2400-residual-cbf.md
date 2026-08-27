@@ -191,13 +191,14 @@ Wall-clock vs STREAM-302 **is not a Phase 0 claim**. On global rank, dense pull 
 - **Gate:** no change to `threshold_delta=5` semantics; SMT refuse still bypasses the ladder.
 - **Note:** `docs/project-files/18-unify/UNIFY-2400-phase2-homeostasis-ladder.md`
 
-### Phase 3 — IB threshold (not started)
+### Phase 3 — IB threshold (implemented; negative result \(\theta^\star=80\))
 
 - **Build:** pick percentile \(\theta\) to minimize stream tokens s.t. `context_loss=false` on STREAM-304.
 - **Depends on:** Phase 0 \(\pi\); STREAM-304 fixtures.
 - **Math:** IB with deterministic encoder; no closed form — grid-search \(\theta\in\{60,70,80,90,95\}\) (already the ops knobs).
 - **Metric:** mean `stream_tokens` down vs default 80 with `context_loss=false` on all STREAM-304 rows; retained-set Jaccard vs freeze oracle \(\ge 0.99\).
 - **Gate:** freeze fail ⇒ revert to percentile 80. Do not ship a \(\theta\) that flips anchors.
+- **Measured:** only \(\theta=80\) is feasible (60/70/90/95 all fail Jaccard \(\ge 0.99\); 90 is cheaper on tokens but \(J\in[0.58,0.67]\)). Default stays 80. Note: `docs/project-files/18-unify/UNIFY-2400-phase3-ib-threshold.md`.
 
 ### Phase 4 — FORA hybrid + optional QP (parked)
 
