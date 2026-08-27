@@ -75,6 +75,7 @@ pub mod pack_reply_journal;
 pub mod platform;
 pub mod quotient;
 pub mod real_repo_baseline;
+pub mod residual_roam;
 pub mod server;
 pub mod session_accounting;
 pub mod span_clamp;
