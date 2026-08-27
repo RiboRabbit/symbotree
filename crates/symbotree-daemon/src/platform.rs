@@ -7879,6 +7879,49 @@ mod pack_context_tests {
         assert_eq!(passthrough["tool"], "query_ast_node");
     }
 
+    /// UNIFY-2405: `apply_response_budget_clamp` builds a replacement object.
+    /// `pack_turn` is not in the preserved-key set, so a `clamped=true` reply
+    /// cannot carry `h_budget_phase2`. Do not rewrite the 2404 pre-clamp stamp.
+    #[test]
+    fn unify_2405_clamp_replaces_payload_and_drops_pack_turn() {
+        let payload = json!({
+            "ok": true,
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "stream_tokens": 148,
+            "pack_turn": {
+                "h_budget_phase2": 7852.0,
+                "units_commensurate": false,
+                "h_budget_units": "incommensurate_nodes_vs_tokens",
+            },
+            "pad": "token ".repeat(4000),
+        });
+        assert!(payload.get("pack_turn").is_some());
+        let original_tokens = ApproxCl100kTokenizer.count(&payload.to_string());
+        assert!(
+            original_tokens > 20,
+            "fixture must exceed B=20: original_tokens={original_tokens}"
+        );
+        let out = apply_response_budget_clamp(payload, Some(20));
+        assert_eq!(out["clamped"], true, "out={out}");
+        assert_eq!(out["tool"], "pack_context");
+        assert_eq!(out["budget_tokens"], 20);
+        assert!(
+            out.get("pack_turn").is_none(),
+            "clamp must drop pack_turn; rewriting h_budget_phase2 here would \
+             describe a key the client no longer has. out={out}"
+        );
+        assert_eq!(out["mcp_tools_new"], 0);
+        let delivered = ApproxCl100kTokenizer.count(&out.to_string());
+        assert_ne!(
+            delivered, original_tokens,
+            "R_delivered must be the clamped envelope, not the pre-clamp JSON"
+        );
+        eprintln!(
+            "UNIFY-2405 clamp drop pack_turn\toriginal={original_tokens}\tdelivered={delivered}\tpack_turn=absent"
+        );
+    }
+
     /// COGARCH-3524 / LIVE-0003: absent promote-status.json → structured honesty.
     #[test]
     fn list_promote_status_absent_file_is_structured_honesty() {
