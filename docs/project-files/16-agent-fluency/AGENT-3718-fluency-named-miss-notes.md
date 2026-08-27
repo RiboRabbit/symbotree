@@ -1,6 +1,6 @@
 # AGENT-3718 — Fluency named-miss continuation
 
-**Status:** Implemented  
+**Status:** Implemented (`live_proven_post_redeploy` after PR #314)  
 **Epic:** AGENT-3700 (follow-on; does **not** reopen `next_open(47)`)  
 **Product:** Fluency  
 **Depends on:** AGENT-3717 continuation rail; LIVE-0005 named-miss honesty  
@@ -51,3 +51,7 @@ Python: `compile_mission(goal, last_reply=..., last_call=...)`.
 No MCP `mission` tool. No public `autonomy-edge` widen. No L5 flip.
 No `SYMBOTREE_ALLOW_TOOLS=all`. No land on named miss. Phase 47 stays closed.
 Does not change Mut's first-call default `RawSQLExecution` (named_miss recovers).
+
+## Live MCP (post-redeploy)
+
+After private-plane redeploy of `origin/main` (PR #314 / `06b724e`, LIVE-0014 `lag_kind=none`): named-miss query + comprehend + `last_index` dry_run `verify_passed=true` `applied=0`. See [`AGENT-3718-live-mcp-evidence.json`](./AGENT-3718-live-mcp-evidence.json).

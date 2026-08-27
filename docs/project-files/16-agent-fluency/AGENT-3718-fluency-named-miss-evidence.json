@@ -3,11 +3,12 @@
   "epic": "AGENT-3700",
   "product": "Fluency",
   "phase": 50,
-  "status": "suite_proven",
-  "live_proven_post_redeploy": false,
-  "measured_at": "2026-08-27T04:40:00Z",
+  "status": "live_proven_post_redeploy",
+  "live_proven_post_redeploy": true,
+  "measured_at": "2026-08-27T04:50:00Z",
   "branch": "cursor/fluency-named-miss-continuation-bd4e",
-  "tip_sha": "ac68310",
+  "merged_pr": 314,
+  "tip_sha": "06b724ea8f4ee1ebe9660a18e31e72d312e2e44c",
   "claim": "Fluency named-miss continuation: LIVE-0005 ok=true not_found=true match_count=0 compiles to pack_context mode=comprehend on last.path (continuation_kind=named_miss), never unbound <H_node_from_query> edit. Non-edit playbook steps use continuation_kind=advance. Job A bind_edit with real hash stays Ĵ=20. mcp_tools_new=0; |P|<=32; no autonomy-edge widen; no L5 flip; maturity pin unchanged. next_open(47/48/49/50)=None.",
   "assumptions": {
     "j_model": "J=1*T+50*S+200*E",
@@ -63,7 +64,8 @@
     "rust_agent_3717": "ok",
     "python_mission_compiler_and_catalog": "23 passed",
     "clippy_all_targets_D_warnings": "ok",
-    "ruff": "pre-existing PIE810 on _comprehend_intent; no new 3718 findings"
+    "ruff": "pre-existing PIE810 on _comprehend_intent; no new 3718 findings",
+    "live_mcp_post_redeploy": "AGENT-3718-live-mcp-evidence.json"
   },
   "non_goals": [
     "MCP mission tool",

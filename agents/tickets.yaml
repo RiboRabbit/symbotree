@@ -6884,6 +6884,7 @@ phases:
           [
             docs/project-files/16-agent-fluency/AGENT-3718-fluency-named-miss-notes.md,
             docs/project-files/16-agent-fluency/AGENT-3718-fluency-named-miss-evidence.json,
+            docs/project-files/16-agent-fluency/AGENT-3718-live-mcp-evidence.json,
             docs/project-files/16-agent-fluency/FLUENCY.md,
             .cursor/rules/fluency.mdc,
             crates/symbotree-daemon/src/mission_compiler.rs,
@@ -6898,5 +6899,7 @@ phases:
           continuation_kind=advance. Job A bind_edit with real hash non-regress.
           mcp_tools_new=0; |P|<=32; maturity pin 5e29a6ec… untouched.
           next_open(47)=None; next_open(48)=None; next_open(49)=None; next_open(50)=None.
+          Live MCP post-redeploy 2026-08-27 (PR #314 / 06b724e, lag_kind=none) in
+          AGENT-3718-live-mcp-evidence.json.
         depends_on: [AGENT-3717]
 
