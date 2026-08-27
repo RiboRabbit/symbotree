@@ -107,6 +107,43 @@ All 10: \(\|r\|_1\le 1.251\times 10^{-9}\le 10^{-6}\) and \(\|\hat\pi-\pi_{\math
 
 ---
 
+## Local CI (product parity; cloud GHA/CircleCI billing-blocked; this is the merge gate)
+
+Plasticity unset/0. `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`.
+
+| Gate | Result |
+|---|---|
+| `cargo fmt --all -- --check` | PASS |
+| `cargo clippy --workspace --all-targets -- -D warnings` | PASS |
+| `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 cargo test --workspace` | PASS (0 failed). Daemon lib **452/452**. Core lib **53/53**. Stream lib **33/33** (Phase N 32 + `unify_2401_*`). Parser 55/55 under workspace parallelism. |
+| `cargo test -p symbotree-parser -- --test-threads=1` | PASS 55/55 (env-race flake not "fixed") |
+| ruff + `SYMBOTREE_SKIP_LIVE=1 pytest -m 'not integration'` | PASS 626 passed, 18 deselected |
+| `bootstrap.sh` ×2 | PASS, `second_bootstrap_seconds=0` |
+| differential SAST vs `origin/main` | PASS `finding_count=0` `blocking=0` on 1 changed Rust file (`rank.rs` test-only add) |
+| Allowlist | PASS `ctxpack_1801_leaves_the_public_edge_tool_list_unchanged`; `mcp_tools_new=0` |
+
+Phase 1 / 2 / 3 / 4 / N / STREAM freeze still hold:
+
+| Claim | Measured | Test |
+|---|---|---|
+| Freeze table | 10 rows; \(\min J=0.981308\); `context_loss=false`; `pagerank` unwired | `unify_2401_residual_in_pagerank_freeze_table_vs_stream_304` |
+| STREAM-302 freeze | dense-vs-HashMap equality green | `ctxpack_2302_dense_vs_hashmap_equality_on_stream_304` |
+| Phase N L1 eval | all 10 bound ok | `unify_2400_phase_n_stream_304_l1_certificate_eval` |
+| `pagerank` unwired | no `forward_push` / `global_rank` / `ResidualState` in `pagerank` body | `unify_2400_phase_n_pagerank_unwired` |
+| One-state four queries | r00 land+roam green | `unify_2400_phase_n_one_state_four_queries_on_benchmark` |
+| Phase 3 IB | \(\theta^\star=80\); default still 80 | `unify_2400_phase3_ib_theta_grid_vs_stream_304` |
+| Phase 4 atlas | hello and benchmark: \(n=14\), `kernel=forward_push` | `unify_2400_phase4_atlas_nm_hello_and_benchmark` |
+| Clique inequality | \(n=16\), \(\sqrt{240}/10^{-6}\gg O(256)\) | `unify_2400_phase4_fora_bound_loses_on_n_le_20_clique` |
+| Two-continent fixture | \(n=16\), \(m=112\), `nodes_touched=8` | `unify_2400_phase4_two_continent_clique_n_below_fora_gate` |
+| QP soak | 180 turns, 0 mode mismatches | `unify_2400_phase4_qp_soak_zero_mode_disagreement` |
+| Phase 1 locality | `nodes_touched=8` on 16-node two-continent graph | `locality_two_continents_nodes_touched_half_and_b_zero` |
+| Hub ids | bit-stable on `samples/hello` | `roam_hub_ids_bit_stable_on_samples_hello` |
+| Phase 2 | ladder / hysteresis | `ladder_climbs_to_roam_only_under_sustained_overload` / `hysteresis_recovers_from_shedding` |
+| SMT | `smt_allow=false` ⇒ `refuse_decoder=true` | `unify_turn_smt_is_hard_cbf` |
+| EX05 | `ledger_client.py` at thr=80 still keeps Return | `ex05_keeps_return_under_retained_func_on_ledger_shaped_stream` |
+
+---
+
 ## End-state (falsifiable)
 
 **Achieved iff** the 10-row table exists, local CI is green, and `pagerank` stayed unwired after a failed table (\(\min J<0.99\)).
