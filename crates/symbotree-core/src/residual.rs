@@ -130,6 +130,18 @@ impl ResidualState {
     pub fn l1_reserve(&self) -> f64 {
         self.reserve.iter().copied().map(f64::abs).sum()
     }
+
+    /// Copy STREAM-302 \(\pi_{\mathrm{PR}}\) onto `reserve` with \(r=0\).
+    ///
+    /// Time \(O(n)\), space \(O(n)\). Does **not** run Gauss–Southwell. The
+    /// ingested residual is exact for the copied vector (certificate eval
+    /// against power iteration is a separate, test-only operator).
+    pub fn ingest_pagerank(scores: &[f64]) -> Self {
+        Self {
+            reserve: scores.to_vec(),
+            residual: vec![0.0; scores.len()],
+        }
+    }
 }
 
 /// Forward-push stopping / absorb parameters.
@@ -590,6 +602,79 @@ pub fn multi_query<'a>(
     }
 }
 
+/// Per pack-turn session object. Two graphs, one [`ResidualState`] type.
+///
+/// STREAM rank / eviction / \(h_{\mathrm{budget}}\) read `stream` (ingested
+/// \(\pi_{\mathrm{PR}}\), \(r=0\)). WORLD roam top-\(k\) reads `roam`
+/// (Gauss–Southwell, \(t=\delta_S\)). Do not smash WORLD hubs and STREAM
+/// symbols into one [`ResidualGraph`].
+#[derive(Clone, Debug)]
+pub struct PackTurnResidual {
+    pub stream: ResidualState,
+    pub roam: ResidualState,
+    pub stream_stats: PushStats,
+    pub roam_stats: PushStats,
+}
+
+/// Four queries against [`PackTurnResidual`]: rank/evict/\(h_{\mathrm{budget}}\)
+/// from the STREAM ingest; roam top-\(k\) from the WORLD push.
+#[derive(Clone, Debug)]
+pub struct PackTurnQueries {
+    pub rank_order: Vec<usize>,
+    pub eviction_order: Vec<usize>,
+    pub roam_topk: Vec<usize>,
+    pub keep: KeepSet,
+    pub residual_energy: f64,
+}
+
+impl PackTurnResidual {
+    pub fn from_parts(stream: ResidualState, roam: ResidualState, roam_stats: PushStats) -> Self {
+        Self {
+            stream,
+            roam,
+            stream_stats: PushStats::default(),
+            roam_stats,
+        }
+    }
+
+    /// Rank/evict/keep from STREAM \(\pi_{\mathrm{PR}}\); roam top-\(k\) from
+    /// WORLD \(\pi_{\mathrm{push}}\). Sort is \(O(n\log n)\) per graph.
+    pub fn queries(
+        &self,
+        costs: &[f64],
+        must_keep: &[bool],
+        budget: f64,
+        k: usize,
+    ) -> PackTurnQueries {
+        let stream_q = multi_query(
+            &self.stream,
+            costs,
+            must_keep,
+            budget,
+            k,
+            &self.stream_stats,
+        );
+        let n_roam = self.roam.reserve.len();
+        let roam_costs = vec![1.0; n_roam];
+        let roam_must = vec![false; n_roam];
+        let roam_q = multi_query(
+            &self.roam,
+            &roam_costs,
+            &roam_must,
+            f64::INFINITY,
+            k,
+            &self.roam_stats,
+        );
+        PackTurnQueries {
+            rank_order: stream_q.rank_order,
+            eviction_order: stream_q.eviction_order,
+            roam_topk: roam_q.roam_topk,
+            keep: stream_q.keep,
+            residual_energy: self.roam.lyapunov(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -988,5 +1073,49 @@ mod tests {
         eprintln!(
             "UNIFY-2400 Phase 4 QP soak: turns={turns} mismatches={mismatches} (QP not built)"
         );
+    }
+
+    #[test]
+    fn ingest_pagerank_is_on_copy_with_zero_residual() {
+        let scores = vec![0.4, 0.1, 0.5];
+        let state = ResidualState::ingest_pagerank(&scores);
+        assert_eq!(state.reserve, scores);
+        assert!(state.residual.iter().all(|&r| r == 0.0));
+        assert_eq!(state.lyapunov(), 0.0);
+        let stats = PushStats::default();
+        let costs = vec![1.0; 3];
+        let must = vec![false; 3];
+        let q = multi_query(&state, &costs, &must, 2.0, 2, &stats);
+        assert_eq!(q.rank_order, vec![2, 0, 1]);
+        let mut rev = q.rank_order.clone();
+        rev.reverse();
+        assert_eq!(rev, q.eviction_order);
+        assert!((q.keep.h_budget - (2.0 - q.keep.cost)).abs() < 1e-12);
+        assert!(q.keep.cost <= 2.0 + 1e-12);
+    }
+
+    #[test]
+    fn pack_turn_residual_two_graphs_one_type() {
+        let stream = ResidualState::ingest_pagerank(&[0.2, 0.8, 0.0]);
+        let roam = ResidualState::ingest_pagerank(&[0.05, 0.95]);
+        let turn = PackTurnResidual::from_parts(stream, roam, PushStats::default());
+        let costs = vec![1.0; 3];
+        let must = vec![false; 3];
+        let q = turn.queries(&costs, &must, 1.0, 1);
+        assert_eq!(q.rank_order[0], 1, "STREAM rank from ingested π_PR");
+        assert_eq!(q.eviction_order.last().copied(), Some(q.rank_order[0]));
+        assert_eq!(q.roam_topk, vec![1], "WORLD top-k from roam ResidualState");
+        assert_eq!(turn.stream.reserve.len(), 3);
+        assert_eq!(turn.roam.reserve.len(), 2);
+        let unify = unify_turn(&UnifyInputs {
+            load: 0.2,
+            tau: 1.0,
+            h_budget: q.keep.h_budget,
+            residual_energy: q.residual_energy,
+            smt_allow: true,
+            coverage_delta: 0.0,
+        });
+        assert!(!unify.refuse_decoder);
+        assert_eq!(unify.threshold_delta, 0.0);
     }
 }
