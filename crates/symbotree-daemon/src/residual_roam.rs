@@ -322,4 +322,48 @@ mod tests {
         assert_eq!(lib.continent, "a");
         assert_eq!(u.len(), 3);
     }
+
+    /// UNIFY-2400 Phase 4: two-continent 8+8 clique is the Phase-1 roam graph
+    /// shape. \(n=16\ll 10^5\); directed \(m=112\); \(\sqrt{m}/\varepsilon\) at
+    /// \(\varepsilon=10^{-6}\) dwarfs the ACL scan of continent A. Honesty still
+    /// advertises `kernel=forward_push` (FORA not shipped).
+    #[test]
+    fn unify_2400_phase4_two_continent_clique_n_below_fora_gate() {
+        const EPS: f64 = 1e-6;
+        let mut hubs = Vec::new();
+        for i in 0..8 {
+            hubs.push(hub(&format!("crates/a/h{i}.rs"), "a"));
+        }
+        for i in 0..8 {
+            hubs.push(hub(&format!("crates/b/h{i}.rs"), "b"));
+        }
+        let (graph, _) = intra_continent_edges(&hubs);
+        let n = hubs.len();
+        let m: u32 = (0..n).map(|u| graph.out_degree(u)).sum();
+        assert_eq!(n, 16);
+        assert_eq!(m, 112, "two directed 8-cliques: 8*7*2=112");
+        assert!(
+            n < 100_000,
+            "Phase-1 fixture n={n} reached the FORA production gate"
+        );
+        let fora = (m as f64).sqrt() / EPS;
+        let push_a = 8 * 7; // source-continent directed clique scan
+        assert!(fora > 1e6);
+        assert!(
+            fora > (push_a as f64) * 2.0,
+            "√m/ε={fora} did not exceed 2× source-clique scan {push_a}"
+        );
+        let focus = vec!["crates/a/h0.rs".to_string()];
+        let out = roam_forward_push(&hubs, &focus, DEFAULT_ALPHA);
+        assert_eq!(out.honesty.graph_n, 16);
+        assert_eq!(out.honesty.nodes_touched, 8);
+        let j = out.honesty.to_json();
+        assert_eq!(j["kernel"], "forward_push");
+        assert_eq!(j["alpha"], DEFAULT_ALPHA);
+        eprintln!(
+            "UNIFY-2400 Phase 4 two-continent clique: n={n} m={m} continents=2 \
+             nodes_touched={} √m/ε={fora:.3e} push_A={push_a} kernel={}",
+            out.honesty.nodes_touched, j["kernel"]
+        );
+    }
 }

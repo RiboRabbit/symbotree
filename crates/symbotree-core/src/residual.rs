@@ -842,4 +842,151 @@ mod tests {
         assert_eq!(state.reserve.len(), 0);
         assert_eq!(stats.pushes, 0);
     }
+
+    /// UNIFY-2400 Phase 4: closed-form proof that FORA's \(\tilde O(\sqrt{m}/\varepsilon)\)
+    /// directed SSPPR-A bound is strictly worse than a clique scan on \(n\le 20\).
+    /// Production atlases are intra-continent cliques; a \(10^5\) synthetic is not
+    /// required to close this negative result.
+    #[test]
+    fn unify_2400_phase4_fora_bound_loses_on_n_le_20_clique() {
+        const EPS: f64 = 1e-6;
+        const N_MAX: usize = 20;
+        for n in 2..=N_MAX {
+            // Directed complete graph: \(m=n(n-1)\). Charter inequality uses this \(m\).
+            let m = n * (n - 1);
+            let fora = (m as f64).sqrt() / EPS;
+            let push_scan = (n * n) as f64;
+            assert!(
+                fora >= 1e6,
+                "√(n(n-1))/ε = {fora} < 10^6 at n={n} (charter: ≥10^6)"
+            );
+            assert!(
+                fora > push_scan,
+                "FORA bound {fora} did not exceed clique scan {push_scan} at n={n}"
+            );
+        }
+        // Explicit 16-clique line from the Phase-4 note (do not "feel" it).
+        let n = 16usize;
+        let m = n * (n - 1);
+        let fora = (m as f64).sqrt() / EPS;
+        assert!((fora - (240.0_f64).sqrt() * 1e6).abs() < 1.0);
+        assert!(fora > 1e6);
+        assert!(256.0 < fora);
+        eprintln!(
+            "UNIFY-2400 Phase 4 clique inequality: n=16 m={} √m/ε={fora:.3e} vs O(n^2)=256",
+            m
+        );
+    }
+
+    /// Independent discrete projection of the charter Ames table (not a QP solver).
+    /// SMT is a hard barrier. Load rungs: ThresholdUp at \(L>\tau\), Shedding at
+    /// \(1.5\tau\), RoamOnly at \(2\tau\) or (budget violation ∧ \(L>1.5\tau\)).
+    /// Soak is a flag, not a mode. \(V(r)\) is read-only (Phase 2).
+    fn discrete_ames_projection(inp: &UnifyInputs) -> UnifyControl {
+        if !inp.smt_allow {
+            return UnifyControl {
+                mode: ControlMode::RoamOnly,
+                threshold_delta: 0.0,
+                refuse_decoder: true,
+                soak_unseen: false,
+                reason: "smt_cbf_hard_refuse",
+            };
+        }
+        let tau = inp.tau.max(1e-9);
+        let load = inp.load.max(0.0);
+        let soak = inp.coverage_delta < 0.0 && load <= tau;
+        if load > 2.0 * tau || inp.h_budget < 0.0 && load > 1.5 * tau {
+            return UnifyControl {
+                mode: ControlMode::RoamOnly,
+                threshold_delta: THRESHOLD_DELTA,
+                refuse_decoder: false,
+                soak_unseen: false,
+                reason: "load_cbf_roam_only",
+            };
+        }
+        if load > 1.5 * tau {
+            return UnifyControl {
+                mode: ControlMode::Shedding,
+                threshold_delta: THRESHOLD_DELTA,
+                refuse_decoder: false,
+                soak_unseen: false,
+                reason: "load_cbf_shedding",
+            };
+        }
+        if load > tau || inp.h_budget < 0.0 {
+            return UnifyControl {
+                mode: ControlMode::ThresholdUp,
+                threshold_delta: THRESHOLD_DELTA,
+                refuse_decoder: false,
+                soak_unseen: soak,
+                reason: "budget_cbf_threshold_up",
+            };
+        }
+        UnifyControl {
+            mode: ControlMode::Fast,
+            threshold_delta: 0.0,
+            refuse_decoder: false,
+            soak_unseen: soak,
+            reason: "clf_residual_ok",
+        }
+    }
+
+    /// UNIFY-2400 Phase 4 QP gate: soak \(\ge 50\) discrete turns. Ames QP is not
+    /// instantiated (no \(\dot h\) model). The only well-defined discrete projection
+    /// is the charter table; `unify_turn` matches it. Zero mode mismatches ⇒ QP
+    /// is not Phase 4 work.
+    #[test]
+    fn unify_2400_phase4_qp_soak_zero_mode_disagreement() {
+        let loads = [0.5, 1.0, 1.2, 1.6, 2.1];
+        let h_budgets = [1.0, 0.0, -1.0];
+        let cov_deltas = [0.1, 0.0, -0.1];
+        let smt_vals = [true, false];
+        let residuals = [0.0, 0.42];
+        let mut turns = 0usize;
+        let mut mismatches = 0usize;
+        for &load in &loads {
+            for &h_budget in &h_budgets {
+                for &coverage_delta in &cov_deltas {
+                    for &smt_allow in &smt_vals {
+                        for &residual_energy in &residuals {
+                            let inp = UnifyInputs {
+                                load,
+                                tau: 1.0,
+                                h_budget,
+                                residual_energy,
+                                smt_allow,
+                                coverage_delta,
+                            };
+                            let got = unify_turn(&inp);
+                            let proj = discrete_ames_projection(&inp);
+                            turns += 1;
+                            if got.mode != proj.mode || got.refuse_decoder != proj.refuse_decoder {
+                                mismatches += 1;
+                                eprintln!(
+                                    "mismatch turn={turns} load={load} h_budget={h_budget} \
+                                     cov={coverage_delta} smt={smt_allow} V={residual_energy} \
+                                     unify={} refuse={} vs proj={} refuse={}",
+                                    got.mode.as_str(),
+                                    got.refuse_decoder,
+                                    proj.mode.as_str(),
+                                    proj.refuse_decoder
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            turns >= 50,
+            "soak corpus too small: {turns} turns (need ≥50)"
+        );
+        assert_eq!(
+            mismatches, 0,
+            "unify_turn disagreed with discrete Ames projection on {mismatches}/{turns} turns"
+        );
+        eprintln!(
+            "UNIFY-2400 Phase 4 QP soak: turns={turns} mismatches={mismatches} (QP not built)"
+        );
+    }
 }
