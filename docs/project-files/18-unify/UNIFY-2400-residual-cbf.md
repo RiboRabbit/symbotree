@@ -1,7 +1,7 @@
 # UNIFY-2400 | Unified Residual Push with Control Barriers (URP-CBF)
 
-**Type:** Epic (Phase 0 kernel + Phase 1 roam adapter + Phase 2 homeostasis ladder shipped)
-**Status:** Phase 2 implemented — `HomeostasisState.on_turn` reads \(V(r)=\|r\|_1\) and uses `unify_turn` as the live ladder. STREAM-302 `pagerank` is still unused by this kernel.
+**Type:** Epic (Phase 0 kernel + Phase 1 roam adapter + Phase 2 homeostasis ladder + Phase 3 IB \(\theta^\star=80\) + Phase 4 FORA/QP gate shipped)
+**Status:** Phase 4 implemented (negative: keep `forward_push`; FORA not shipped; QP not built). STREAM-302 `pagerank` is still unused by this kernel.
 **Depends on:** STREAM-302 (dense PageRank freeze), WORLD-3302/3303/3304, COGARCH homeostasis, ENGINE-402 SMT
 **Out of scope:** new MCP tool, public `autonomy-edge` allowlist, `SYMBOTREE_ALLOW_TOOLS=all`, CTXPACK-2300 retained-set freeze
 
@@ -200,13 +200,14 @@ Wall-clock vs STREAM-302 **is not a Phase 0 claim**. On global rank, dense pull 
 - **Gate:** freeze fail ⇒ revert to percentile 80. Do not ship a \(\theta\) that flips anchors.
 - **Measured:** only \(\theta=80\) is feasible (60/70/90/95 all fail Jaccard \(\ge 0.99\); 90 is cheaper on tokens but \(J\in[0.58,0.67]\)). Default stays 80. Note: `docs/project-files/18-unify/UNIFY-2400-phase3-ib-threshold.md`.
 
-### Phase 4 — FORA hybrid + optional QP (parked)
+### Phase 4 — FORA / QP gate (implemented; negative result)
 
-- **Build:** Monte-Carlo completion of leftover \(r\) (FORA); optional micro-QP for `unify_turn` if ladder vs QP disagree on a soak corpus.
-- **Depends on:** a graph large enough that \(\sqrt m/\varepsilon\) matters (multi-repo world atlas, not a file).
-- **Math:** Wei–Yang SSPPR-A bound.
-- **Metric:** same L1 certificate; wall-clock vs push-only on a \(\ge 10^5\)-node synthetic atlas.
-- **Gate:** if wall-clock does not beat push-only by \(\ge 2\times\) at \(\varepsilon=10^{-6}\), **do not merge**. [Algorithmic Master]: FORA is for web graphs, not 2k-node ASTs.
+- **Build:** measure WORLD atlas \(n,m\) on `samples/hello` and `samples/benchmark` land+roam. FORA / QP **only if** gates pass.
+- **Measured:** production \(n=14\ll 10^5\), directed clique \(m=2\); two-continent fixture \(n=16\), \(m=112\). Clique inequality \(\sqrt{n(n-1)}/10^{-6}\ge 10^{6}\) vs \(O(n^2)\) scan. QP soak 180 turns, 0 mode mismatches.
+- **Math:** Wei–Yang \(\tilde O(\sqrt{m}/\varepsilon)\) is the **losing** bound on these graphs; push-only \(O(\#\text{edges examined})\) stays.
+- **Metric:** honesty `kernel=forward_push`; L1 certificate unchanged.
+- **Gate:** FORA not merged into `ppr` / `pack_context_roam`; QP not built.
+- **Note:** `docs/project-files/18-unify/UNIFY-2400-phase4-fora-qp.md`.
 
 ### Phase N — falsifiable end state
 
