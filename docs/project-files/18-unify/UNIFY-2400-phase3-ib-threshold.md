@@ -86,20 +86,34 @@ The regression gate is the new test: if a later change makes some \(\theta\neq 8
 
 ---
 
-## Metrics / gates
+## Metrics actually measured
 
-| Claim | Target | How measured | Result |
-|---|---|---|---|
-| Grid ran | 5 percentiles \(\times\) 10 STREAM-304 rows; each row has `stream_tokens`, `context_loss`, Jaccard vs 80-oracle | `unify_2400_phase3_ib_theta_grid_vs_stream_304` | PASS (table above) |
-| `context_loss` | `false` on all 10 at \(\theta^\star\) and at 80 | `detect_context_loss` | PASS at every grid cell, including 80 |
-| Jaccard | \(\ge 0.99\) vs freeze oracle on all 10 at \(\theta^\star\) | same test | PASS at 80 (\(J=1\)); 60/70/90/95 fail |
-| Tokens | mean \(T(\theta^\star)\le\) mean at 80 | same grid | equality at \(\theta^\star=80\); 90 is cheaper but infeasible |
-| Anchors | STREAM-303 ids present at \(\theta^\star\) | freeze-anchor subset check + existing 99-style probes | PASS |
-| STREAM-302 freeze | `ctxpack_2302_dense_vs_hashmap_equality_on_stream_304` green; `pagerank` unwired to residual | existing stream tests | (local CI) |
-| Phase 1 | locality 8/16 + B \(\pi=0\); hub ids bit-stable on `samples/hello` | residual_roam / world tests | (local CI) |
-| Phase 2 | ladder / hysteresis / residual ingest honesty | `cargo test -p symbotree-daemon homeostasis` + roam residual | (local CI) |
-| Allowlist | `AUTONOMY_EDGE_TOOLS` byte-stable; no new tool | existing allowlist tests | (local CI) |
-| Complexity | cutoff stays \(O(n\log n)\) sort + linear retain; grid is \(O(1)\) extra percentiles in eval only | no new graph walk in `rank.rs` keep-set | PASS (test-only) |
+Local CircleCI product parity (cloud GHA/CircleCI billing-blocked; this is the merge gate). Plasticity unset/0. `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`.
+
+| Gate | Result |
+|------|--------|
+| `cargo fmt --all -- --check` | PASS |
+| `cargo clippy --workspace --all-targets -- -D warnings` | PASS |
+| `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 cargo test --workspace` | PASS (0 failed). First workspace pass hit a pre-existing `closed_loop` rename race on `.symbotree/promote-status.json.tmp` (`agent_3710_unlock_absent_refuses_promote_ready_on_demo_apply`); isolated re-run 16/16, full workspace re-run 0 failed. Daemon lib 449/449. Core lib 49/49. Stream lib **30/30** including `unify_2400_phase3_ib_theta_grid_vs_stream_304` and `ctxpack_2302_dense_vs_hashmap_equality_on_stream_304`. Parser 55/55 even under default `--test-threads` this run. |
+| `cargo test -p symbotree-parser -- --test-threads=1` | PASS 55/55 (env-race flake not "fixed") |
+| ruff + `SYMBOTREE_SKIP_LIVE=1 pytest -m 'not integration'` | PASS 626 passed, 18 deselected |
+| `bootstrap.sh` ×2 | PASS, `second_bootstrap_seconds=0` |
+| differential SAST vs `origin/main` | PASS `finding_count=0` `blocking=0` on 1 changed Rust file (`rank.rs` test-only add) |
+| Allowlist | PASS `ctxpack_1801_leaves_the_public_edge_tool_list_unchanged`; `mcp_tools_new=0` |
+
+Phase 1 / 2 / STREAM freeze still hold:
+
+| Claim | Measured | Test |
+|-------|----------|------|
+| IB grid | 5×10 table; \(\theta^\star=80\); 60/70/90/95 fail Jaccard | `unify_2400_phase3_ib_theta_grid_vs_stream_304` |
+| STREAM-302 freeze | dense-vs-HashMap equality green; `pagerank` unwired | `ctxpack_2302_dense_vs_hashmap_equality_on_stream_304` |
+| CTXPACK-2003 floor | still far below every STREAM-304 fixture | `threshold_floor_sits_far_below_every_stream_304_fixture` |
+| EX05 | `ledger_client.py` at thr=80 still keeps Return | `ex05_keeps_return_under_retained_func_on_ledger_shaped_stream` |
+| Phase 1 locality | `nodes_touched=8` on 16-node two-continent graph | `locality_two_continents_nodes_touched_half_and_b_zero` |
+| Phase 1 hub ids | bit-stable on `samples/hello` | `roam_hub_ids_bit_stable_on_samples_hello` |
+| Phase 2 ladder | after \(K_\star=3\), RoamOnly | `ladder_climbs_to_roam_only_under_sustained_overload` |
+| Phase 2 hysteresis | recovers from shedding | `hysteresis_recovers_from_shedding` |
+| \(\Delta\theta=5\) identity | `DELTA_THETA == THRESHOLD_DELTA == 5.0` | `delta_theta_equals_kernel_threshold_delta` |
 
 ---
 
