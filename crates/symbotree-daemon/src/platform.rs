@@ -5598,12 +5598,37 @@ mod pack_context_tests {
             name: Some("AUTONOMY_EDGE_TOOLS".into()),
             cache: Some(cache_path.to_string_lossy().into_owned()),
         })
-        .expect("query_ast_node locates the edge tool list use");
+        .expect("query_ast_node locates the edge tool list");
         let hit = &located["matches"][0];
-        let node_id = hit["node_id"].as_u64().expect("a located node_id");
-        let hash = hit["hash"].as_str().expect("a located H_node").to_string();
-        let start = hit["start_byte"].as_u64().unwrap() as usize;
-        let end = hit["end_byte"].as_u64().unwrap() as usize;
+        // OPT-query-ident ranks `const_item` over `call_expression`, so a named
+        // locate of AUTONOMY_EDGE_TOOLS is the catalog declaration — not the
+        // `.iter().copied()` use site the CTXPACK-1803 report originally used.
+        assert_eq!(hit["kind"].as_str().unwrap(), "const_item", "{located}");
+        let decl_start = hit["start_byte"].as_u64().unwrap() as usize;
+        let decl_end = hit["end_byte"].as_u64().unwrap() as usize;
+        assert!(
+            raw[decl_start..decl_end].contains("pub const AUTONOMY_EDGE_TOOLS"),
+            "named locate must return the const declaration, not a use-site call"
+        );
+
+        // The report's ambiguous-hash contract still needs the use-site that
+        // shares H_node with AUTONOMY_READONLY_TOOLS.iter().copied(). Ident
+        // ranking must not be reversed to find it — pick the exact bytes from
+        // the warm cache, then edit with that hash + node_id.
+        let use_site = {
+            let cache = open_cache(Some(cache_path.to_str().unwrap())).unwrap();
+            all_cached_nodes(&cache, &path)
+                .into_iter()
+                .find(|node| {
+                    raw.get(node.start_byte..node.end_byte)
+                        == Some("AUTONOMY_EDGE_TOOLS.iter().copied()")
+                })
+                .expect("use-site call_expression still cached")
+        };
+        let node_id = use_site.node_id;
+        let hash = use_site.hash.0.clone();
+        let start = use_site.start_byte;
+        let end = use_site.end_byte;
         assert_eq!(&raw[start..end], "AUTONOMY_EDGE_TOOLS.iter().copied()");
 
         // Before CTXPACK-1803 this returned the first structural twin
