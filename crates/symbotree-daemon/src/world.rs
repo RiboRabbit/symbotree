@@ -192,6 +192,12 @@ struct WorldState {
     /// `queries().keep.h_budget` under unit costs / \(B=n/2\) (honesty /
     /// tests). Production `on_turn` stays Phase 2 `budget - retained_tokens`.
     pack_turn_h_budget_keep: Option<f64>,
+    /// UNIFY-2404: this comprehend's Phase 2 token slack \(B-R\). Honesty
+    /// only. `None` means fall back to last production `UnifyInputs.h_budget`
+    /// (roam/land). Never written from `pack_turn_h_budget_keep`. Cleared on
+    /// the next WORLD `on_turn` so a later roam does not keep a stale pack
+    /// slack. Comprehend does **not** call `on_turn` (double-step refusal).
+    pack_turn_h_budget_phase2_this: Option<f64>,
 }
 
 impl WorldState {
@@ -207,6 +213,8 @@ impl WorldState {
             .map(|t| t.stream.clone())
             .unwrap_or_else(|| ResidualState::zeros(0));
         self.pack_turn = Some(PackTurnResidual::from_parts(stream, push.state, push.stats));
+        // Roam is a WORLD ladder turn; this-pack comprehend slack is stale.
+        self.pack_turn_h_budget_phase2_this = None;
         self.refresh_pack_turn_h_budget();
     }
 
@@ -248,9 +256,14 @@ impl WorldState {
     /// Production read of the live session object (not test-only).
     fn pack_turn_honesty(&self) -> Option<Value> {
         let turn = self.pack_turn.as_ref()?;
-        // UNIFY-2403: sibling keys. \(h^{(k)}\) is a node knapsack residual at
-        // \(B=n/2\); \(h^{(2)}\) is token slack. Not a drop-in. Shadow only.
-        let h_phase2 = self.homeostasis.last_unify_inputs().map(|i| i.h_budget);
+        // UNIFY-2403/2404: sibling keys. \(h^{(k)}\) is a node knapsack residual
+        // at \(B=n/2\); \(h^{(2)}\) is token slack. Not a drop-in. Shadow only.
+        // Prefer this comprehend's \(B-R\) when recorded; otherwise last
+        // production `UnifyInputs.h_budget` (roam/land). `unify_mode_phase2`
+        // stays last production mode — comprehend refused `on_turn`.
+        let h_phase2 = self
+            .pack_turn_h_budget_phase2_this
+            .or_else(|| self.homeostasis.last_unify_inputs().map(|i| i.h_budget));
         let unify_mode_phase2 = self
             .homeostasis
             .last_unify_inputs()
@@ -735,6 +748,22 @@ pub(crate) fn bind_stream_ingest_for_world(
     true
 }
 
+/// UNIFY-2404: record this pack's Phase 2 token slack \(B-R\) without calling
+/// `on_turn`. Never pass `pack_turn_h_budget_keep`. Returns false when no
+/// live session (unsessioned comprehend stays byte-identical).
+pub(crate) fn record_pack_turn_phase2_this(
+    world_id: &str,
+    budget: usize,
+    retained_tokens: usize,
+) -> bool {
+    let mut registry = world_registry().lock().unwrap_or_else(|p| p.into_inner());
+    let Some(state) = registry.get_mut(world_id) else {
+        return false;
+    };
+    state.pack_turn_h_budget_phase2_this = Some((budget as f64) - (retained_tokens as f64));
+    true
+}
+
 /// Test/CI helper: live `PackTurnResidual` after product land/roam/comprehend.
 #[cfg(test)]
 pub(crate) fn peek_pack_turn(world_id: &str) -> Option<PackTurnResidual> {
@@ -868,6 +897,7 @@ fn rehydrate_land_from_commit(
                 pack_turn: None,
                 pack_turn_stream_threshold: None,
                 pack_turn_h_budget_keep: None,
+                pack_turn_h_budget_phase2_this: None,
             },
         );
 
@@ -1074,6 +1104,7 @@ fn install_world_from_commit(root: &Path, world_id: &str, commit: &WorldCommit, 
                 pack_turn: None,
                 pack_turn_stream_threshold: None,
                 pack_turn_h_budget_keep: None,
+                pack_turn_h_budget_phase2_this: None,
             },
         );
 }
@@ -2301,6 +2332,7 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
                 pack_turn: None,
                 pack_turn_stream_threshold: None,
                 pack_turn_h_budget_keep: None,
+                pack_turn_h_budget_phase2_this: None,
             },
         );
 
@@ -2996,6 +3028,8 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
     {
         state.horizon = horizon;
         state.h_s = h_s.clone();
+        // WORLD ladder turn: drop comprehend's this-pack slack override.
+        state.pack_turn_h_budget_phase2_this = None;
         state.homeostasis.on_turn(
             offered_tokens,
             retained_tokens.min(evict_budget),
@@ -4491,6 +4525,7 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
         state.pack_turn = None;
         state.pack_turn_stream_threshold = None;
         state.pack_turn_h_budget_keep = None;
+        state.pack_turn_h_budget_phase2_this = None;
         let base_threshold = req.threshold.unwrap_or(90.0).clamp(0.0, 100.0);
         state.homeostasis.on_turn(
             offered_tokens,
@@ -6348,6 +6383,173 @@ mod tests {
             "UNIFY-2403 M={} (0 ⇒ freeze keep Phase 2; >0 still do not switch)",
             mismatch
         );
+        forget_world_for_test(&world_id);
+    }
+
+    /// UNIFY-2404: after land+roam+comprehend, `h_budget_phase2` is this
+    /// pack's \(B-R\), not last roam's slack. Production `on_turn` did not run.
+    #[test]
+    fn unify_2404_comprehend_stamp_is_this_pack_token_slack() {
+        use crate::platform::pack_context;
+
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2404-honest.db");
+        let r00 = "samples/benchmark/r00_payments_ledger/main.cpp";
+        let r03 = "samples/benchmark/r03_inventory_svc/main.py";
+        assert!(workspace_root().join(r00).is_file(), "{r00} must exist");
+        assert!(workspace_root().join(r03).is_file(), "{r03} must exist");
+        let world_id = format!("test-unify2404-honest-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![r00.to_string()],
+        ))
+        .expect("roam");
+        let roam_h2 = roam["pack_turn"]["h_budget_phase2"]
+            .as_f64()
+            .expect("roam Phase 2 slack");
+        let roam_mode = roam["pack_turn"]["unify_mode_phase2"]
+            .as_str()
+            .expect("roam production mode")
+            .to_string();
+        let roam_inputs = peek_last_unify_inputs(&world_id).expect("roam UnifyInputs");
+        assert!((roam_inputs.h_budget - roam_h2).abs() < 1e-12);
+
+        for (rel, expect_stream_n) in [(r00, 1951u64), (r03, 1771u64)] {
+            let packed =
+                pack_context(comprehend_file_req(&world_id, &cache, rel)).expect("comprehend");
+            let pt = &packed["pack_turn"];
+            assert_eq!(pt["pagerank_unwired"], true);
+            assert_eq!(pt["h_budget_units"], "incommensurate_nodes_vs_tokens");
+            assert_eq!(pt["units_commensurate"], false);
+            assert_eq!(pt["stream_n"].as_u64().unwrap(), expect_stream_n);
+            assert_eq!(pt["roam_n"].as_u64().unwrap(), 14);
+            let r = packed["stream_tokens"]
+                .as_u64()
+                .expect("this pack stream_tokens") as f64;
+            let b = DEFAULT_RESPONSE_BUDGET_TOKENS as f64;
+            let want = b - r;
+            let h2 = pt["h_budget_phase2"]
+                .as_f64()
+                .expect("this pack Phase 2 slack");
+            assert!(
+                (h2 - want).abs() < 1e-12,
+                "{rel}: h_budget_phase2={h2} must equal B-R={want} (B={b} R={r}); \
+                 not last roam slack {roam_h2}"
+            );
+            assert_eq!(
+                pt["unify_mode_phase2"].as_str().unwrap(),
+                roam_mode,
+                "unify_mode_phase2 stays last production mode (no comprehend on_turn)"
+            );
+            let live_mode = peek_control_mode(&world_id)
+                .expect("session control_mode")
+                .as_str();
+            assert_eq!(live_mode, roam_mode, "production control_mode unchanged");
+            let inp = peek_last_unify_inputs(&world_id).expect("production UnifyInputs");
+            assert!(
+                (inp.h_budget - roam_h2).abs() < 1e-12,
+                "last_unify_inputs.h_budget must remain roam Phase 2 slack {roam_h2}, got {}",
+                inp.h_budget
+            );
+            let hk = pt["h_budget_keep"].as_f64().expect("keep h");
+            assert!((hk - h2).abs() > 1.0, "units still incommensurate");
+            eprintln!(
+                "UNIFY-2404 honesty {rel}\tstream_n={expect_stream_n}\troam_h2={roam_h2}\t\
+                 R={r}\tthis_h2={h2}\thk={hk}\tmode={roam_mode}\tcommensurate=false"
+            );
+        }
+
+        forget_world_for_test(&world_id);
+    }
+
+    /// UNIFY-2404: overload-band \(M\) with live `PackTurnResidual`.
+    /// Force ThresholdUp / Shedding / RoamOnly / \(h<0\) on cloned inputs.
+    /// Any \(M\) ⇒ keep Phase 2. Production `on_turn` is not called.
+    #[test]
+    fn unify_2404_overload_band_shadow_with_live_pack_turn() {
+        use crate::platform::pack_context;
+        use symbotree_core::residual::{unify_turn, UnifyInputs};
+
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2404-overload.db");
+        let r00 = "samples/benchmark/r00_payments_ledger/main.cpp";
+        assert!(workspace_root().join(r00).is_file(), "{r00} must exist");
+        let world_id = format!("test-unify2404-overload-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![r00.to_string()],
+        ))
+        .expect("roam");
+        let packed = pack_context(comprehend_file_req(&world_id, &cache, r00)).expect("comprehend");
+        let live = peek_pack_turn(&world_id).expect("live PackTurnResidual");
+        assert_eq!(live.stream.reserve.len(), 1951);
+        assert_eq!(live.roam.reserve.len(), 14);
+        let h2 = packed["pack_turn"]["h_budget_phase2"]
+            .as_f64()
+            .expect("this pack h^(2)");
+        let hk = packed["pack_turn"]["h_budget_keep"]
+            .as_f64()
+            .expect("keep h^(k)");
+        let prod_mode = peek_control_mode(&world_id).expect("production mode");
+        let base = peek_last_unify_inputs(&world_id).expect("last production UnifyInputs");
+        let tau = base.tau;
+
+        let band = |label: &str, mut inp: UnifyInputs, load: f64, prod_h: f64, keep_h: f64| {
+            inp.load = load;
+            let mut p = inp.clone();
+            p.h_budget = prod_h;
+            let mut k = inp;
+            k.h_budget = keep_h;
+            let u2 = unify_turn(&p);
+            let uk = unify_turn(&k);
+            let m = usize::from(u2.mode != uk.mode);
+            (label.to_string(), u2.mode.as_str(), uk.mode.as_str(), m)
+        };
+
+        let rows = [
+            band("fast_live", base.clone(), base.load, h2, hk),
+            band("threshold_up_h_neg", base.clone(), base.load, -1.0, hk),
+            band("threshold_up_load", base.clone(), tau + 0.1, h2, hk),
+            band("shedding", base.clone(), 1.5 * tau + 0.1, h2, hk),
+            band("roam_only_load", base.clone(), 2.0 * tau + 0.1, h2, hk),
+            band(
+                "roam_only_h_neg_and_load",
+                base.clone(),
+                1.6 * tau,
+                -1.0,
+                hk,
+            ),
+        ];
+
+        eprintln!(
+            "UNIFY-2404 overload-band shadow (live PackTurnResidual; production on_turn stays Phase 2):"
+        );
+        eprintln!("band\tu2\tuk\tM\th2\thk\tload_forced");
+        for (label, u2, uk, m) in &rows {
+            eprintln!("{label}\t{u2}\t{uk}\t{m}\t{h2}\t{hk}");
+        }
+        assert_eq!(rows[0].3, 0, "Fast live: both barriers ≥0 and L≤τ ⇒ M=0");
+        assert_eq!(rows[1].3, 1, "h^(2)=-1 vs h^(k)≥0 at L≤τ ⇒ M=1");
+        assert_eq!(rows[2].3, 0, "L>τ dominates both scalars ⇒ M=0");
+        assert_eq!(rows[3].3, 0, "L>1.5τ shedding both ⇒ M=0");
+        assert_eq!(rows[4].3, 0, "L>2τ roam_only both ⇒ M=0");
+        assert_eq!(
+            rows[5].3, 1,
+            "h^(2)=-1 and L>1.5τ ⇒ roam_only vs shedding (keep h≥0) ⇒ M=1"
+        );
+        assert_eq!(
+            peek_control_mode(&world_id).expect("still production"),
+            prod_mode,
+            "overload-band table must not call production on_turn"
+        );
+        assert_eq!(roam["pack_turn"]["kernel_roam"], "forward_push");
+        assert_eq!(packed["pack_turn"]["units_commensurate"], false);
         forget_world_for_test(&world_id);
     }
 

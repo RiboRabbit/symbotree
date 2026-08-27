@@ -823,6 +823,11 @@ fn pack_context_comprehend(req: &PackContextRequest) -> Result<Value, PlatformEr
     {
         if let Some(reserve) = take_last_stream_ingest_reserve() {
             if crate::world::bind_stream_ingest_for_world(wid, reserve, threshold) {
+                // UNIFY-2404: stamp this pack's \(B-R\) without calling
+                // `on_turn` (read-only STREAM pack; double-step refusal).
+                // Never feed `pack_turn_h_budget_keep` into the ladder.
+                let budget = req.budget_tokens.unwrap_or(DEFAULT_RESPONSE_BUDGET_TOKENS);
+                crate::world::record_pack_turn_phase2_this(wid, budget, stream_tokens_total);
                 if let Some(honesty) = crate::world::peek_pack_turn_honesty(wid) {
                     payload["pack_turn"] = honesty;
                 }
