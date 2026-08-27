@@ -2382,4 +2382,301 @@ void *isolated_alloc(unsigned long n) {
         }
         assert_eq!(rows, 10, "STREAM-304 suite must stay at 10 fixtures");
     }
+
+    /// Test-only keep-set: same anchors + EX05 + θ cutoff as
+    /// [`rank_symbol_stream_with_asg`], but the score source is injected.
+    /// Production `pagerank` is not called. Do not call this from
+    /// `serialize_ranked_cached`.
+    fn rank_symbol_stream_with_injected_scores(
+        stream: &SymbolStream,
+        graph: &StructuralGraph,
+        options: &RankOptions,
+        asg_edges: &[CachedAsgEdge],
+        scores: &HashMap<u64, f64>,
+    ) -> RankedSymbolStream {
+        let floor = if graph.node_count() == 0 {
+            0.0
+        } else {
+            (1.0 - options.damping.clamp(0.0, 1.0)) / graph.node_count() as f64
+        };
+
+        let anchors = if options.exempt_semantic_anchors {
+            SemanticAnchorSet::discover_in_language(
+                stream.language,
+                &stream.path,
+                &stream.symbols,
+                asg_edges,
+            )
+        } else {
+            SemanticAnchorSet::new()
+        };
+
+        let mut ranked: Vec<RankedSymbol> = stream
+            .symbols
+            .iter()
+            .map(|symbol| {
+                let raw = scores.get(&symbol.node_id).copied().unwrap_or(floor);
+                let kind = anchors.kind_of(symbol.node_id);
+                let is_anchor = kind.is_some();
+                RankedSymbol {
+                    symbol: symbol.clone(),
+                    score: if is_anchor {
+                        SEMANTIC_ANCHOR_SCORE
+                    } else {
+                        raw
+                    },
+                    is_anchor,
+                    anchor_kind: kind,
+                }
+            })
+            .collect();
+
+        let pre_threshold_count = ranked.len();
+        let pre_had_control_flow = ranked.iter().any(|s| is_control_flow_op(s.symbol.op));
+        let pre_had_func = ranked.iter().any(|s| s.symbol.op == IntentOp::Func);
+        let threshold_floor_applied = options.threshold_percentile.is_some()
+            && pre_threshold_count < MIN_THRESHOLD_PRE_SYMBOLS;
+        let (cutoff_score, threshold_percentile) = match options.threshold_percentile {
+            Some(pct) if !threshold_floor_applied => {
+                let values: Vec<f64> = ranked
+                    .iter()
+                    .filter(|s| !s.is_anchor)
+                    .map(|s| s.score)
+                    .collect();
+                let cutoff = if values.is_empty() {
+                    0.0
+                } else {
+                    percentile_cutoff(&values, pct)
+                };
+                let pre_retain = ranked.clone();
+                ranked.retain(|s| s.is_anchor || s.score + f64::EPSILON >= cutoff);
+                force_keep_ex05_control_flow(&mut ranked, &pre_retain);
+                (Some(cutoff), Some(pct))
+            }
+            _ => (None, None),
+        };
+
+        let anchor_count = ranked.iter().filter(|s| s.is_anchor).count();
+
+        RankedSymbolStream {
+            path: stream.path.clone(),
+            language: stream.language,
+            symbols: ranked,
+            source_node_count: stream.source_node_count,
+            threshold_percentile,
+            cutoff_score,
+            pre_threshold_count,
+            anchor_count,
+            threshold_floor_applied,
+            pre_had_control_flow,
+            pre_had_func,
+        }
+    }
+
+    /// UNIFY-2401: residual-as-score-source vs θ=80 freeze keep-set.
+    /// Eval-only. Expected: Jaccard < 0.99 on at least one fixture; do not wire.
+    #[test]
+    fn unify_2401_residual_in_pagerank_freeze_table_vs_stream_304() {
+        use crate::benchmark::detect_context_loss;
+        use symbotree_core::residual::{
+            global_rank, l1_distance, power_iteration, PushOptions, DEFAULT_ALPHA,
+        };
+
+        const FREEZE_THETA: f64 = 80.0;
+        const JACCARD_MIN: f64 = 0.99;
+
+        fn keep_ids(ranked: &RankedSymbolStream) -> HashSet<u64> {
+            ranked.symbols.iter().map(|s| s.symbol.node_id).collect()
+        }
+        fn jaccard(a: &HashSet<u64>, b: &HashSet<u64>) -> f64 {
+            if a.is_empty() && b.is_empty() {
+                return 1.0;
+            }
+            let inter = a.intersection(b).count() as f64;
+            let union = a.union(b).count() as f64;
+            if union == 0.0 {
+                1.0
+            } else {
+                inter / union
+            }
+        }
+
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(std::path::Path::parent)
+            .expect("workspace root")
+            .to_path_buf();
+        let manifest = std::fs::read_to_string(root.join("samples/benchmark/MANIFEST.txt"))
+            .expect("STREAM-304 manifest");
+        let opt = PushOptions {
+            alpha: DEFAULT_ALPHA,
+            epsilon: 1e-12,
+            max_pushes: 10_000_000,
+        };
+        let rank_options = RankOptions {
+            threshold_percentile: Some(FREEZE_THETA),
+            ..RankOptions::default()
+        };
+        let stream_options = StreamOptions::default();
+
+        let mut fixture_rels: Vec<String> = Vec::new();
+        let mut ns = [0usize; 10];
+        let mut ms = [0usize; 10];
+        let mut r_l1 = [0.0f64; 10];
+        let mut l1_vs_pi = [0.0f64; 10];
+        let mut l1_vs_pr = [0.0f64; 10];
+        let mut jaccards = [0.0f64; 10];
+        let mut losses = [false; 10];
+        let mut keep_n_freeze = [0usize; 10];
+        let mut keep_n_push = [0usize; 10];
+
+        for rel in manifest.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            let row = fixture_rels.len();
+            assert!(row < 10, "STREAM-304 suite must stay at 10 fixtures");
+            let abs = root.join(rel);
+            let path = abs.to_string_lossy().into_owned();
+            let source = std::fs::read_to_string(&abs).expect("fixture");
+            let language = Language::from_path(&path);
+            let parsed = parse_source(&path, &source, language).unwrap();
+            let mut cache = AstCache::open_in_memory().unwrap();
+            cache.upsert_parse(&parsed).unwrap();
+
+            let root_id = cache.root_node_id(&path).unwrap().expect("cached root");
+            let ast_root = cache
+                .subtree_as_ast(&path, root_id)
+                .unwrap()
+                .expect("cached AST");
+            let asg = if ranked_path_needs_asg(&stream_options, &rank_options) {
+                cache.asg_edges().unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            let stream = serialize_from_cached_root(
+                &ast_root,
+                &path,
+                language,
+                Some(&source),
+                StreamOptions::default(),
+                &asg,
+            )
+            .unwrap();
+            let graph =
+                StructuralGraph::from_ast(&ast_root, &path, Some(&source), &rank_options, &asg);
+
+            // Freeze oracle: production STREAM-302 dense pull + anchors + EX05 + θ=80.
+            let freeze = rank_symbol_stream_with_asg(&stream, &graph, &rank_options, &asg);
+            let freeze_keep = keep_ids(&freeze);
+
+            let (rg, ids) = graph.to_residual_graph();
+            let n = rg.node_count();
+            let m = rg.edge_count();
+            let (state, stats) = global_rank(&rg, &opt);
+            assert!(
+                !stats.stopped_max_pushes,
+                "{rel}: hit max_pushes before ||r||_1 ≤ 1e-6"
+            );
+            let t = vec![1.0; n];
+            let pi_star = power_iteration(&rg, &t, DEFAULT_ALPHA, 2_000, 1e-14);
+            let err_pi = l1_distance(&state.reserve, &pi_star);
+            let bound = state.lyapunov();
+            assert!(
+                err_pi <= bound + 1e-9,
+                "{rel}: L1 vs PI {err_pi} exceeded residual bound {bound}"
+            );
+            assert!(
+                bound <= 1e-6,
+                "{rel}: ||r||_1={bound} > 1e-6 (eval certificate)"
+            );
+
+            let pr_scores = pagerank(&graph, &rank_options.pagerank_options_for_keep_set());
+            let pi_pr: Vec<f64> = ids
+                .iter()
+                .map(|id| pr_scores.get(id).copied().unwrap_or(0.0))
+                .collect();
+            let err_pr = l1_distance(&state.reserve, &pi_pr);
+
+            let mut push_scores = HashMap::with_capacity(ids.len());
+            for (i, id) in ids.iter().enumerate() {
+                push_scores.insert(*id, state.reserve[i]);
+            }
+            let push_ranked = rank_symbol_stream_with_injected_scores(
+                &stream,
+                &graph,
+                &rank_options,
+                &asg,
+                &push_scores,
+            );
+            let push_keep = keep_ids(&push_ranked);
+            let loss = detect_context_loss(
+                &push_ranked,
+                push_ranked.pre_had_control_flow,
+                push_ranked.pre_had_func,
+            );
+
+            ns[row] = n;
+            ms[row] = m;
+            r_l1[row] = bound;
+            l1_vs_pi[row] = err_pi;
+            l1_vs_pr[row] = err_pr;
+            jaccards[row] = jaccard(&push_keep, &freeze_keep);
+            losses[row] = loss;
+            keep_n_freeze[row] = freeze_keep.len();
+            keep_n_push[row] = push_keep.len();
+            fixture_rels.push(rel.to_string());
+        }
+
+        assert_eq!(
+            fixture_rels.len(),
+            10,
+            "STREAM-304 suite must stay at 10 fixtures"
+        );
+
+        eprintln!("UNIFY-2401 residual-in-pagerank freeze table (STREAM-304; θ=80)");
+        eprintln!(
+            "fixture\tn\tm\t||r||_1\tL1(hatπ,π_PI)\tL1(hatπ,π_PR)\tJaccard_vs_80\tcontext_loss\tkeep_n_freeze\tkeep_n_push"
+        );
+        let mut min_j = 1.0f64;
+        let mut wire_allowed = true;
+        for (row, rel) in fixture_rels.iter().enumerate() {
+            eprintln!(
+                "{rel}\t{}\t{}\t{:.3e}\t{:.3e}\t{:.3e}\t{:.6}\t{}\t{}\t{}",
+                ns[row],
+                ms[row],
+                r_l1[row],
+                l1_vs_pi[row],
+                l1_vs_pr[row],
+                jaccards[row],
+                losses[row],
+                keep_n_freeze[row],
+                keep_n_push[row]
+            );
+            min_j = min_j.min(jaccards[row]);
+            if jaccards[row] + f64::EPSILON < JACCARD_MIN || losses[row] {
+                wire_allowed = false;
+            }
+        }
+        eprintln!("min_Jaccard={min_j:.6} wire_allowed={wire_allowed}");
+
+        // Ship rule: a failed freeze table is this ticket's success. Never wire.
+        let src = include_str!("rank.rs");
+        let start = src.find("pub fn pagerank(").expect("pagerank must exist");
+        let end = src
+            .find("fn pagerank_hashmap_baseline(")
+            .expect("hashmap baseline follows pagerank");
+        let body = &src[start..end];
+        assert!(
+            !body.contains("forward_push")
+                && !body.contains("global_rank")
+                && !body.contains("ResidualState"),
+            "pagerank must stay unwired (UNIFY-2401 ship rule)"
+        );
+        if wire_allowed {
+            eprintln!(
+                "UNIFY-2401 unexpected: Jaccard≥0.99 and context_loss=false on all 10; \
+                 still not wiring (second freeze-epic review required)"
+            );
+        } else {
+            eprintln!("UNIFY-2401 pagerank unwired (negative result; freeze table failed)");
+        }
+    }
 }
