@@ -30,6 +30,6 @@ Job A (`edit path::name`, Ĵ=220) is unchanged. Kind tokens must be exact (`para
 
 Live private-plane smoke after PR #308 redeploy: `live_proven_post_redeploy` on tip `85d4728` (lag none). Mut dry_run on `RawSQLExecution` admitted with `applied=0`. See `AGENT-3715-live-mcp-evidence.json`.
 
-## Continuation rail (AGENT-3717)
+## Continuation rail (AGENT-3717 / AGENT-3718)
 
-Refuse / clamp / context_loss are the next playbook. `--last-reply` emits **one** unique call: bind `hash`+`node_id` into edit, lower threshold on `context_loss`, drop extra paths on `clamped`, or take `recovery_hint.next_call`. Same-payload retry is a structured refuse (`same_payload_retry`). Remaining Ĵ=20. Known `path::name` still never lands. `mcp_tools_new=0`.
+Refuse / clamp / context_loss / **named miss** are the next playbook. `--last-reply` emits **one** unique call: bind `hash`+`node_id` into edit, lower threshold on `context_loss`, drop extra paths on `clamped`, take `recovery_hint.next_call` on `ok=false`, or **comprehend the file** on LIVE-0005 `not_found=true` (never `<H_node_from_query>` placeholders). Non-edit playbook steps use `advance`, not a fake `bind_edit`. Same-payload retry is a structured refuse (`same_payload_retry`). Remaining Ĵ=20. Known `path::name` still never lands. `mcp_tools_new=0`.

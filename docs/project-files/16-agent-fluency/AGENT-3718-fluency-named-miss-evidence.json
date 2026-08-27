@@ -1,0 +1,76 @@
+{
+  "ticket": "AGENT-3718",
+  "epic": "AGENT-3700",
+  "product": "Fluency",
+  "phase": 50,
+  "status": "suite_proven",
+  "live_proven_post_redeploy": false,
+  "measured_at": "2026-08-27T04:25:00Z",
+  "branch": "cursor/fluency-named-miss-continuation-bd4e",
+  "claim": "Fluency named-miss continuation: LIVE-0005 ok=true not_found=true match_count=0 compiles to pack_context mode=comprehend on last.path (continuation_kind=named_miss), never unbound <H_node_from_query> edit. Non-edit playbook steps use continuation_kind=advance. Job A bind_edit with real hash stays Ĵ=20. mcp_tools_new=0; |P|<=32; no autonomy-edge widen; no L5 flip; maturity pin unchanged. next_open(47/48/49/50)=None.",
+  "assumptions": {
+    "j_model": "J=1*T+50*S+200*E",
+    "continuation_j_hat": 20.0,
+    "j_hat_job_a": 220.0,
+    "LOAD": 0,
+    "mcp_tools_new": 0,
+    "maturity_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "live_session_witness": {
+      "goal": "heal_off_by_one samples/heal-queue/known_bug.rs",
+      "query_name": "RawSQLExecution",
+      "not_found": true,
+      "pre_3718_kind": "bind_edit",
+      "pre_3718_hash": "<H_node_from_query>",
+      "post_3718_kind": "named_miss",
+      "post_3718_mode": "comprehend"
+    }
+  },
+  "kpis": {
+    "named_miss": {
+      "goal": "heal_off_by_one samples/heal-queue/known_bug.rs",
+      "continuation_kind": "named_miss",
+      "next_calls_len": 1,
+      "tool": "pack_context",
+      "mode": "comprehend",
+      "path": "samples/heal-queue/known_bug.rs",
+      "hash_absent": true,
+      "j_estimate": 20.0,
+      "land_emitted": false
+    },
+    "advance": {
+      "goal": "closed loop status",
+      "continuation_kind": "advance",
+      "tool": "run_closed_loop",
+      "dry_run": true,
+      "j_estimate": 20.0
+    },
+    "bind_edit_non_regress": {
+      "goal": "edit allowlist.rs::from_names",
+      "continuation_kind": "bind_edit",
+      "j_estimate": 20.0,
+      "land_emitted": false
+    },
+    "mcp_tools_new": 0,
+    "autonomy_edge_widen": false,
+    "l5_unlock_flipped": false,
+    "maturity_pin_unchanged": true
+  },
+  "tests": {
+    "rust_mission_compiler": "fluency_3718_named_miss_comprehends_not_unbound_edit + fluency_3718_advance_kind_not_bind_edit",
+    "rust_agent_3718": "pending_ci",
+    "rust_agent_3717": "non_regress",
+    "python_mission_compiler": "test_fluency_3718_*",
+    "clippy_all_targets_D_warnings": "pending_ci",
+    "ruff": "pending_ci"
+  },
+  "non_goals": [
+    "MCP mission tool",
+    "public autonomy-edge widen",
+    "L5 auto-merge main",
+    "SYMBOTREE_ALLOW_TOOLS=all",
+    "land on named miss",
+    "changing Mut first-call default RawSQLExecution",
+    "reopening next_open(47/48/49/50)"
+  ]
+}

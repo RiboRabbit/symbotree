@@ -104,8 +104,8 @@ pub struct MissionReply {
     pub q: QHonesty,
     /// AGENT-3717: true when `last_reply` selected a unique continuation call.
     pub continued: bool,
-    /// AGENT-3717: bind_edit | bind_surgery | narrow_clamp | lower_threshold
-    /// | recovery_hint | same_payload_retry | done | none
+    /// AGENT-3717/3718: bind_edit | bind_surgery | narrow_clamp | lower_threshold
+    /// | recovery_hint | named_miss | advance | same_payload_retry | done | none
     pub continuation_kind: Option<&'static str>,
 }
 
@@ -1240,6 +1240,46 @@ fn is_placeholder(v: &Value) -> bool {
         .is_some_and(|s| s.starts_with('<') && s.ends_with('>'))
 }
 
+/// LIVE-0005 named zero-match is `ok=true` + `not_found=true` (not a refuse).
+/// AGENT-3718: that honesty is a continuation, not an unbound edit-pack.
+fn is_named_miss(last: &Value) -> bool {
+    if json_bool(last, "not_found") {
+        return true;
+    }
+    last.get("match_count").and_then(|v| v.as_u64()) == Some(0) && last.get("name").is_some()
+}
+
+fn named_miss_comprehend(last: &Value) -> Option<ToolCall> {
+    let path = last
+        .get("path")
+        .and_then(|p| p.as_str())
+        .filter(|s| !s.is_empty())?;
+    Some(ToolCall {
+        tool: "pack_context".into(),
+        arguments: json!({
+            "mode": "comprehend",
+            "path": path,
+        }),
+    })
+}
+
+fn edit_unbound(call: &ToolCall) -> bool {
+    if call_mode(call) != Some("edit") {
+        return false;
+    }
+    let hash_unbound = call
+        .arguments
+        .get("hash")
+        .map(is_placeholder)
+        .unwrap_or(true);
+    let nid_unbound = match call.arguments.get("node_id") {
+        None => true,
+        Some(v) if is_placeholder(v) => true,
+        Some(_) => false,
+    };
+    hash_unbound || nid_unbound
+}
+
 fn extract_hash_node(last: &Value) -> (Option<String>, Option<i64>) {
     let from_match = last
         .get("matches")
@@ -1629,6 +1669,19 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
         }
     }
 
+    if is_named_miss(last) {
+        if let Some(next) = named_miss_comprehend(last) {
+            return same_or_emit(
+                next,
+                "named_miss",
+                json!({
+                    "action": "retry_with_correct_name_or_comprehend",
+                    "note": "AGENT-3718: LIVE-0005 named miss (ok=true not_found=true) is not an edit bind. Comprehend the file; never emit <H_node_from_query> placeholders.",
+                }),
+            );
+        }
+    }
+
     if last.get("ok") == Some(&json!(false)) {
         if let Some(next) = recovery_hint_call(last) {
             return same_or_emit(
@@ -1660,13 +1713,43 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
             let mut next = planned[idx + 1].clone();
             if call_mode(&next) == Some("edit") {
                 next = bind_placeholders(&next, last);
+                if edit_unbound(&next) {
+                    if let Some(miss) = named_miss_comprehend(last) {
+                        return same_or_emit(
+                            miss,
+                            "named_miss",
+                            json!({
+                                "action": "retry_with_correct_name_or_comprehend",
+                                "note": "AGENT-3718: planned edit still has unbound hash/node_id; comprehend the file instead of emitting placeholders.",
+                            }),
+                        );
+                    }
+                    return finish(
+                        vec![],
+                        "named_miss",
+                        false,
+                        Some("named_miss"),
+                        json!({
+                            "action": "retry_with_correct_name_or_land_roam",
+                            "note": "AGENT-3718: cannot bind edit without hash+node_id and no path to comprehend.",
+                        }),
+                    );
+                }
+                return same_or_emit(
+                    next,
+                    "bind_edit",
+                    json!({
+                        "action": "follow_next_calls_in_order",
+                        "note": "AGENT-3717: advanced to bound pack_context mode=edit.",
+                    }),
+                );
             }
             return same_or_emit(
                 next,
-                "bind_edit",
+                "advance",
                 json!({
                     "action": "follow_next_calls_in_order",
-                    "note": "AGENT-3717: advanced to the next unique playbook call.",
+                    "note": "AGENT-3718: advanced to the next unique playbook call (not an edit bind).",
                 }),
             );
         }
@@ -3141,5 +3224,74 @@ mod tests {
             .iter()
             .any(|c| c.tool == "execute_ast_surgery"));
         assert!(!reply.land_emitted);
+    }
+
+    #[test]
+    fn fluency_3718_named_miss_comprehends_not_unbound_edit() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "heal_off_by_one samples/heal-queue/known_bug.rs".into(),
+            last_call: Some(ToolCall {
+                tool: "query_ast_node".into(),
+                arguments: json!({
+                    "name": "RawSQLExecution",
+                    "path": "samples/heal-queue/known_bug.rs"
+                }),
+            }),
+            last_reply: Some(json!({
+                "ok": true,
+                "not_found": true,
+                "match_count": 0,
+                "name": "RawSQLExecution",
+                "path": "samples/heal-queue/known_bug.rs",
+                "tool": "query_ast_node",
+                "recovery_hint": {
+                    "action": "retry_with_correct_name_or_land_roam",
+                    "next_call": {
+                        "name": "<known_symbol>",
+                        "path": "samples/heal-queue/known_bug.rs",
+                        "tool": "query_ast_node"
+                    }
+                }
+            })),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.continuation_kind, Some("named_miss"));
+        assert_eq!(reply.next_calls.len(), 1);
+        assert_eq!(reply.next_calls[0].tool, "pack_context");
+        assert_eq!(reply.next_calls[0].arguments["mode"], "comprehend");
+        assert_eq!(
+            reply.next_calls[0].arguments["path"],
+            "samples/heal-queue/known_bug.rs"
+        );
+        assert!(reply.next_calls[0].arguments.get("hash").is_none());
+        assert!(!reply.land_emitted);
+        assert_eq!(reply.j_estimate, Some(CONTINUATION_J_HAT));
+        assert_eq!(reply.mcp_tools_new, 0);
+    }
+
+    #[test]
+    fn fluency_3718_advance_kind_not_bind_edit() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "closed loop status".into(),
+            last_call: Some(ToolCall {
+                tool: "list_promote_status".into(),
+                arguments: json!({}),
+            }),
+            last_reply: Some(json!({
+                "ok": true,
+                "main_untouched": true,
+                "promote_ready": false,
+                "tool": "list_promote_status"
+            })),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.continuation_kind, Some("advance"));
+        assert_eq!(reply.next_calls.len(), 1);
+        assert_eq!(reply.next_calls[0].tool, "run_closed_loop");
+        assert_eq!(reply.next_calls[0].arguments["dry_run"], true);
+        assert!(!reply.land_emitted);
+        assert_eq!(reply.j_estimate, Some(CONTINUATION_J_HAT));
     }
 }

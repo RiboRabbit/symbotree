@@ -402,3 +402,61 @@ def test_fluency_3717_job_a_unchanged_and_product_ask_explores():
     )
     assert land["ok"] is False
     assert land["refuse_code"] == "land_on_known_symbol"
+
+
+def test_fluency_3718_named_miss_comprehends_not_unbound_edit():
+    r = compile_mission(
+        "heal_off_by_one samples/heal-queue/known_bug.rs",
+        last_call={
+            "tool": "query_ast_node",
+            "arguments": {
+                "name": "RawSQLExecution",
+                "path": "samples/heal-queue/known_bug.rs",
+            },
+        },
+        last_reply={
+            "ok": True,
+            "not_found": True,
+            "match_count": 0,
+            "name": "RawSQLExecution",
+            "path": "samples/heal-queue/known_bug.rs",
+            "tool": "query_ast_node",
+            "recovery_hint": {
+                "next_call": {
+                    "name": "<known_symbol>",
+                    "path": "samples/heal-queue/known_bug.rs",
+                    "tool": "query_ast_node",
+                }
+            },
+        },
+    )
+    assert r["ok"] is True
+    assert r["continuation_kind"] == "named_miss"
+    assert len(r["next_calls"]) == 1
+    assert r["next_calls"][0]["tool"] == "pack_context"
+    assert r["next_calls"][0]["arguments"]["mode"] == "comprehend"
+    assert r["next_calls"][0]["arguments"]["path"] == "samples/heal-queue/known_bug.rs"
+    assert "hash" not in r["next_calls"][0]["arguments"]
+    assert r["land_emitted"] is False
+    assert r["j_estimate"] == 20.0
+    assert r["mcp_tools_new"] == 0
+
+
+def test_fluency_3718_advance_kind_not_bind_edit():
+    r = compile_mission(
+        "closed loop status",
+        last_call={"tool": "list_promote_status", "arguments": {}},
+        last_reply={
+            "ok": True,
+            "main_untouched": True,
+            "promote_ready": False,
+            "tool": "list_promote_status",
+        },
+    )
+    assert r["ok"] is True
+    assert r["continuation_kind"] == "advance"
+    assert len(r["next_calls"]) == 1
+    assert r["next_calls"][0]["tool"] == "run_closed_loop"
+    assert r["next_calls"][0]["arguments"]["dry_run"] is True
+    assert r["land_emitted"] is False
+    assert r["j_estimate"] == 20.0

@@ -971,6 +971,28 @@ def _is_placeholder(v: Any) -> bool:
     return isinstance(v, str) and v.startswith("<") and v.endswith(">")
 
 
+def _is_named_miss(last: dict[str, Any]) -> bool:
+    if last.get("not_found") is True:
+        return True
+    return last.get("match_count") == 0 and last.get("name") is not None
+
+
+def _named_miss_comprehend(last: dict[str, Any]) -> dict[str, Any] | None:
+    path = last.get("path")
+    if not isinstance(path, str) or not path.strip():
+        return None
+    return {"tool": "pack_context", "arguments": {"mode": "comprehend", "path": path}}
+
+
+def _edit_unbound(call: dict[str, Any]) -> bool:
+    if _call_mode(call) != "edit":
+        return False
+    args = call.get("arguments") or {}
+    h = args.get("hash")
+    nid = args.get("node_id")
+    return h is None or _is_placeholder(h) or nid is None or _is_placeholder(nid)
+
+
 def _extract_hash_node(last: dict[str, Any]) -> tuple[str | None, int | None]:
     matches = last.get("matches")
     first = matches[0] if isinstance(matches, list) and matches else {}
@@ -1220,6 +1242,18 @@ def _compile_continuation(
                 {"action": "follow_next_calls_in_order", "note": "AGENT-3717: bound pack_context edit."},
             )
 
+    if _is_named_miss(last_reply):
+        miss = _named_miss_comprehend(last_reply)
+        if miss:
+            return same_or_emit(
+                miss,
+                "named_miss",
+                {
+                    "action": "retry_with_correct_name_or_comprehend",
+                    "note": "AGENT-3718: LIVE-0005 named miss is not an edit bind; comprehend the file.",
+                },
+            )
+
     if last_reply.get("ok") is False:
         rec = _recovery_hint_call(last_reply)
         if rec:
@@ -1251,10 +1285,39 @@ def _compile_continuation(
             nxt = planned[idx + 1]
             if _call_mode(nxt) == "edit":
                 nxt = _bind_placeholders(nxt, last_reply)
+                if _edit_unbound(nxt):
+                    miss = _named_miss_comprehend(last_reply)
+                    if miss:
+                        return same_or_emit(
+                            miss,
+                            "named_miss",
+                            {
+                                "action": "retry_with_correct_name_or_comprehend",
+                                "note": "AGENT-3718: planned edit still unbound; comprehend the file.",
+                            },
+                        )
+                    return finish(
+                        [],
+                        "named_miss",
+                        False,
+                        "named_miss",
+                        {
+                            "action": "retry_with_correct_name_or_land_roam",
+                            "note": "AGENT-3718: cannot bind edit without hash+node_id.",
+                        },
+                    )
+                return same_or_emit(
+                    nxt,
+                    "bind_edit",
+                    {"action": "follow_next_calls_in_order", "note": "AGENT-3717: advanced to bound pack_context edit."},
+                )
             return same_or_emit(
                 nxt,
-                "bind_edit",
-                {"action": "follow_next_calls_in_order", "note": "AGENT-3717: next unique playbook call."},
+                "advance",
+                {
+                    "action": "follow_next_calls_in_order",
+                    "note": "AGENT-3718: next unique playbook call (not an edit bind).",
+                },
             )
 
     return finish(
