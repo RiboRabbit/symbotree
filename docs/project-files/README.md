@@ -26,6 +26,7 @@ artifacts; they are grouped here by role and epic ID.
 | 16 | [`15-cognitive/`](15-cognitive/) | Cognitive Architect — living-brain architecture mapping onto WORLD/ENGINE |
 | 17 | [`16-agent-fluency/`](16-agent-fluency/) | Ultimate Agent Fluency — mission + actuation + verify (**Phase 47**) |
 | 18 | [`17-symbodoc/`](17-symbodoc/) | SymboDoc — documentation claim packing (**Phase 48** complete) + cite-span / pack journal (**Phase 49**, open) |
+| 19 | [`18-unify/`](18-unify/) | Unified Residual Push + control barriers (UNIFY-2400) — one \((\pi,r)\) operator for rank/roam/evict/soak |
 | — | [`_archive-duplicates/`](_archive-duplicates/) | Byte-identical / text-identical exports |
 
 **Canonical sources of truth**
@@ -328,6 +329,12 @@ artifacts; they are grouped here by role and epic ID.
 | `SYMBODOC-3904-edge-suite-poa.md` | `SYMBODOC-3904` | Phase 49 PoA close |
 | `SYMBODOC-3904-endstate-poa-evidence.json` | `SYMBODOC-3904` | Phase 49 Proof of Arrival (`gate_pass=true`; \(r=17\)) |
 | `SYMBODOC-3904-live-mcp-evidence.json` | `SYMBODOC-3904` | Live private-plane MCP smokes after n1 redeploy of PR #303; not Dual-Baseline \(\rho\) |
+
+## 18 — Unify (residual / CLF–CBF)
+
+| File | Content |
+|------|---------|
+| `UNIFY-2400-residual-cbf.md` | URP-CBF kernel: one forward-push operator for rank, roam, evict, soak, homeostasis; Phase 0 in `symbotree-core` |
 
 ## Archive
 
