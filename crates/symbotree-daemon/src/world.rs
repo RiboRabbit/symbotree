@@ -5584,6 +5584,116 @@ mod tests {
         forget_world_for_test(&world_hello);
     }
 
+    /// Intra-continent directed clique size \(\sum_c k_c(k_c-1)\) from land hubs
+    /// plus a roam focus that is not already a landed hub (unknown continent).
+    fn atlas_clique_nm(land: &Value, focus: &str) -> (usize, usize, usize) {
+        let mut by_c: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
+            std::collections::BTreeMap::new();
+        let hubs = land["hubs"].as_array().expect("land hubs");
+        for h in hubs {
+            let path = h["path"].as_str().expect("hub path").to_string();
+            let continent = h["continent"].as_str().unwrap_or("unknown").to_string();
+            by_c.entry(continent).or_default().insert(path);
+        }
+        let already = by_c.values().any(|s| s.contains(focus));
+        if !already {
+            by_c.entry("unknown".into())
+                .or_default()
+                .insert(focus.to_string());
+        }
+        let n: usize = by_c.values().map(|s| s.len()).sum();
+        let m: usize = by_c
+            .values()
+            .map(|s| {
+                let k = s.len();
+                k.saturating_mul(k.saturating_sub(1))
+            })
+            .sum();
+        (n, m, by_c.len())
+    }
+
+    fn unify_2400_phase4_measure_one(
+        label: &str,
+        focus: &str,
+        cache: &std::path::Path,
+    ) -> (usize, usize, usize, usize, usize) {
+        assert!(workspace_root().join(focus).is_file(), "{focus} must exist");
+        let world_id = format!("test-unify2400-p4-{}-{}", label, std::process::id());
+        let land = pack_context_land(&land_request(&world_id, cache)).expect("land");
+        let land_continents = land["continents"].as_array().map(|a| a.len()).unwrap_or(0);
+        let roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![focus.to_string()],
+        ))
+        .expect("roam");
+        let residual = &roam["guidance"]["residual"];
+        assert_eq!(
+            residual["kernel"], "forward_push",
+            "{label}: honesty must not advertise kernel=fora"
+        );
+        assert_eq!(residual["skipped"], false);
+        assert_eq!(residual["alpha"], ROAM_TELEPORT_ALPHA);
+        let graph_n = residual["graph_n"].as_u64().unwrap() as usize;
+        let nodes_touched = residual["nodes_touched"].as_u64().unwrap() as usize;
+        let continent_size = residual["continent_size"].as_u64().unwrap() as usize;
+        let (recon_n, recon_m, recon_c) = atlas_clique_nm(&land, focus);
+        assert!(
+            graph_n < 100_000,
+            "{label}: production n={graph_n} ≥ 10^5; FORA merge gate opened"
+        );
+        assert!(graph_n >= 1 && recon_n >= 1);
+        assert!(land_continents >= 1 || recon_c >= 1);
+        assert!(nodes_touched <= continent_size);
+        eprintln!(
+            "UNIFY-2400 Phase 4 atlas {label}: land_continents={land_continents} \
+             residual.graph_n={graph_n} recon_n={recon_n} recon_m={recon_m} \
+             recon_continents={recon_c} continent_size={continent_size} \
+             nodes_touched={nodes_touched} kernel={}",
+            residual["kernel"]
+        );
+        forget_world_for_test(&world_id);
+        (
+            graph_n,
+            recon_m,
+            recon_c.max(land_continents),
+            nodes_touched,
+            land_continents,
+        )
+    }
+
+    /// UNIFY-2400 Phase 4 production atlas gate: land+roam on `samples/hello`
+    /// and `samples/benchmark`. FORA may ship as the roam kernel only if some
+    /// production atlas has \(n\ge 10^5\). These corpora do not.
+    #[test]
+    fn unify_2400_phase4_atlas_nm_hello_and_benchmark() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2400-p4.db");
+        let hello = unify_2400_phase4_measure_one("hello", "samples/hello/hello.rs", &cache);
+        let bench = unify_2400_phase4_measure_one(
+            "benchmark",
+            "samples/benchmark/r00_payments_ledger/main.cpp",
+            &cache,
+        );
+        for (label, row) in [("hello", hello), ("benchmark", bench)] {
+            let (n, m, continents, nodes_touched, _) = row;
+            assert!(
+                n < 100_000,
+                "{label}: n={n} opened the FORA production gate"
+            );
+            assert!(m < 100_000 * 100_000);
+            assert!(continents >= 1, "{label}: continent count missing");
+            assert!(nodes_touched <= n);
+            let fora = (m.max(1) as f64).sqrt() / 1e-6;
+            let push = (n * n) as f64;
+            assert!(
+                fora > push,
+                "{label}: √m/ε={fora} did not exceed clique scan {push} (n={n} m={m})"
+            );
+        }
+    }
+
     #[test]
     fn travel_meets_kpi_floors_on_continent_sample() {
         let cache_dir = tempdir().unwrap();
