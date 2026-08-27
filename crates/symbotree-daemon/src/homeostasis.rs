@@ -1,5 +1,6 @@
 //! COGARCH-3501 Phase 5 — homeostatic overload controller.
 //! COGARCH-3511 — adaptive τ schedule + offline/session replay.
+//! UNIFY-2400 Phase 2 — `unify_turn` is the live mode ladder; \(V(r)=\|r\|_1\) ingested.
 //!
 //! Mechanisms (ADR): allostatic load \(L_t\), attentional tunneling (fatigue
 //! ladder), set-point feedback via density eviction. Adaptive τ is a
@@ -7,11 +8,17 @@
 //! **batch consolidation of session outcomes** between turns (evolve path),
 //! borrowing sleep-like reorganization for the engineering property of
 //! re-scoring under residual budget without competing with online perception.
-//! No new MCP tool; lives on the world session only.
+//! Mode / \(\Delta\theta\) / soak / refuse come from [`unify_turn`] only;
+//! streaks, EMA, hysteresis, adaptive τ, and hub_cap stay session state
+//! (inputs + actuators), not a second climb. No new MCP tool; lives on the
+//! world session only.
 
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::env;
+use symbotree_core::residual::{
+    unify_turn, ControlMode, UnifyControl, UnifyInputs, THRESHOLD_DELTA,
+};
 
 /// Soft load: enter Shedding.
 pub const L_SOFT: f64 = 0.85;
@@ -74,6 +81,16 @@ impl FatigueLevel {
             1 => Self::Shedding,
             2 => Self::ThresholdUp,
             _ => Self::RoamOnly,
+        }
+    }
+
+    /// Direct name map. `ControlMode::Fast` ≡ [`FatigueLevel::Normal`].
+    pub fn from_control(mode: ControlMode) -> Self {
+        match mode {
+            ControlMode::Fast => Self::Normal,
+            ControlMode::Shedding => Self::Shedding,
+            ControlMode::ThresholdUp => Self::ThresholdUp,
+            ControlMode::RoamOnly => Self::RoamOnly,
         }
     }
 }
@@ -204,6 +221,21 @@ pub struct HomeostasisState {
     /// Turns to recover τ toward base after overload ended (replay metric).
     pub turns_to_tau_recover: u32,
     pub recovering_tau: bool,
+    /// Last roam Lyapunov \(V(r)=\|r\|_1\). `0.0` until a push; reused on
+    /// land / evolve / quest / merge (never a second global push from land).
+    pub residual_energy: f64,
+    /// Last [`unify_turn`] reason (one of the five kernel strings).
+    pub unify_reason: &'static str,
+    /// Last [`unify_turn`] mode. Honesty: `fast` ≡ fatigue `normal`.
+    pub control_mode: ControlMode,
+    /// SMT GateVerdict analogue. Pack default `true`; never a decoder admission.
+    pub smt_allow: bool,
+    /// `unify_turn` SMT hard CBF. Reported only; engine/sast gatekeep unchanged.
+    pub refuse_decoder: bool,
+    /// Coverage-CBF soak; ORed onto roam `soak_force_unseen` the next turn.
+    pub soak_unseen: bool,
+    /// Prior-turn coverage for \(\mathrm{Cov}_t-\mathrm{Cov}_{t-1}\).
+    prev_coverage: Option<f64>,
 }
 
 /// Resolve adaptive-τ arming. Default ON; `SYMBOTREE_ADAPTIVE_TAU=0` forces fixed.
@@ -245,7 +277,19 @@ impl HomeostasisState {
             turns_in_overload: 0,
             turns_to_tau_recover: 0,
             recovering_tau: false,
+            residual_energy: 0.0,
+            unify_reason: "clf_residual_ok",
+            control_mode: ControlMode::Fast,
+            smt_allow: true,
+            refuse_decoder: false,
+            soak_unseen: false,
+            prev_coverage: None,
         }
+    }
+
+    /// Persist last roam \(V(r)=\|r\|_1\). Non-finite values fail closed to `0.0`.
+    pub fn ingest_residual_energy(&mut self, v: f64) {
+        self.residual_energy = if v.is_finite() { v.max(0.0) } else { 0.0 };
     }
 
     /// Test/helper: force adaptive arm without reading env.
@@ -335,16 +379,19 @@ impl HomeostasisState {
             self.recover_streak = 0;
         }
 
-        // Climb ladder.
-        if self.l_t > L_SOFT || evicted_count > 0 {
-            self.ensure_at_least(FatigueLevel::Shedding);
-        }
-        if still_over || (self.l_t > L_HARD && evicted_count > 0) {
-            self.enter_threshold_up(base_threshold);
-        }
-        if self.overload_streak_k >= K_STAR {
-            self.enter_roam_only();
-        }
+        debug_assert!((DELTA_THETA - THRESHOLD_DELTA).abs() < 1e-12);
+
+        // Mode select is only `unify_turn`. Session streaks / hysteresis /
+        // L_SOFT are encoded into UnifyInputs.load (O(1) map), not a second climb.
+        let cov_now = self.coverage();
+        let coverage_delta = match self.prev_coverage {
+            Some(prev) => cov_now - prev,
+            None => 0.0,
+        };
+        self.prev_coverage = Some(cov_now);
+        let inputs = self.mapped_unify_inputs(still_over, evicted_count, budget, coverage_delta);
+        let ctrl = unify_turn(&inputs);
+        self.apply_unify_control(&ctrl, base_threshold);
 
         // COGARCH-3511: adaptive τ under stated L_t predicates (closed-form).
         self.apply_adaptive_tau_schedule(still_over);
@@ -397,6 +444,66 @@ impl HomeostasisState {
         }
 
         self.record_outcome();
+    }
+
+    /// Map session automaton state into memoryless [`unify_turn`] inputs.
+    ///
+    /// Time \(O(1)\), space \(O(1)\). Streak / hysteresis become load so
+    /// `L>2τ ⇒ RoamOnly` this-turn does not fire on a single 1.5× spike
+    /// (`K_STAR=3` still required). `L_SOFT` / eviction encode as the
+    /// Shedding band; `still_over` encodes as the ThresholdUp band.
+    fn mapped_unify_inputs(
+        &self,
+        still_over: bool,
+        evicted_count: usize,
+        budget: usize,
+        coverage_delta: f64,
+    ) -> UnifyInputs {
+        let tau = L_HARD;
+        let l_t = self.l_t.max(0.0);
+        let load = if self.overload_streak_k >= K_STAR {
+            l_t.max(2.0 * tau + 0.1)
+        } else if still_over || (l_t > L_HARD && evicted_count > 0) {
+            l_t.clamp(tau + 1e-9, 1.5 * tau)
+        } else if l_t > L_SOFT || evicted_count > 0 {
+            (1.5 * tau) + 0.1
+        } else {
+            l_t.min(tau)
+        };
+        UnifyInputs {
+            load,
+            tau,
+            h_budget: (budget as f64) - (self.retained_tokens as f64),
+            residual_energy: self.residual_energy,
+            smt_allow: self.smt_allow,
+            coverage_delta,
+        }
+    }
+
+    /// Apply [`unify_turn`] as the unique mode selector.
+    ///
+    /// Fast does not force Normal (hysteresis `step_down` owns recover).
+    /// `threshold_delta=+5` uses existing first-entry / cap-99 semantics.
+    fn apply_unify_control(&mut self, ctrl: &UnifyControl, base_threshold: f64) {
+        self.unify_reason = ctrl.reason;
+        self.control_mode = ctrl.mode;
+        self.refuse_decoder = ctrl.refuse_decoder;
+        self.soak_unseen = ctrl.soak_unseen;
+        if ctrl.refuse_decoder {
+            self.enter_roam_only();
+            return;
+        }
+        match ctrl.mode {
+            ControlMode::Fast => {}
+            ControlMode::Shedding => self.ensure_at_least(FatigueLevel::Shedding),
+            ControlMode::ThresholdUp => self.enter_threshold_up(base_threshold),
+            ControlMode::RoamOnly => {
+                if self.fatigue.rank() < FatigueLevel::ThresholdUp.rank() {
+                    self.enter_threshold_up(base_threshold);
+                }
+                self.enter_roam_only();
+            }
+        }
     }
 
     /// Closed-form adaptive τ: raise under sustained hard load while already
@@ -543,6 +650,12 @@ impl HomeostasisState {
             "replay_last_delta": self.replay.last_delta,
             "replay_lift_cov": self.replay.last_lift_cov,
             "turns_to_tau_recover": self.turns_to_tau_recover,
+            // UNIFY-2400 Phase 2 honesty (additive; COGARCH-3501 fields retained).
+            "unify_reason": self.unify_reason,
+            "residual_energy": self.residual_energy,
+            "control_mode": self.control_mode.as_str(),
+            "refuse_decoder": self.refuse_decoder,
+            "soak_unseen": self.soak_unseen,
         })
     }
 }
@@ -577,9 +690,17 @@ mod tests {
             h.on_turn(12_000, 8_000, 8_000, 4, 90.0, false);
         }
         assert_eq!(h.fatigue, FatigueLevel::RoamOnly);
+        assert_eq!(h.control_mode, ControlMode::RoamOnly);
+        assert_eq!(
+            h.fatigue,
+            FatigueLevel::from_control(h.control_mode),
+            "fatigue must match ControlMode (Fast≡Normal)"
+        );
+        assert_eq!(h.unify_reason, "load_cbf_roam_only");
         assert!(!h.admit_new_continents);
         assert!(h.policy_force_fast);
         assert!(h.l_t > 1.0);
+        assert!((h.threshold_effective - 95.0).abs() < 1e-9);
     }
 
     #[test]
@@ -739,5 +860,74 @@ mod tests {
         }
         assert_eq!(clamp_proxy, 0);
         assert!((h.coverage() - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn delta_theta_equals_kernel_threshold_delta() {
+        assert!((DELTA_THETA - THRESHOLD_DELTA).abs() < 1e-12);
+        assert!((DELTA_THETA - 5.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn on_turn_ingests_residual_energy_and_reports_unify_reason() {
+        let mut h = HomeostasisState::new(90.0).with_adaptive(false);
+        let v = 3.1e-9;
+        h.ingest_residual_energy(v);
+        h.on_turn(4_000, 4_000, 8_000, 0, 90.0, false);
+        assert!((h.residual_energy - v).abs() < 1e-12);
+        assert_eq!(h.unify_reason, "clf_residual_ok");
+        assert_eq!(h.control_mode, ControlMode::Fast);
+        assert_eq!(h.fatigue, FatigueLevel::from_control(h.control_mode));
+        assert!(!h.refuse_decoder);
+        let j = h.to_json();
+        assert_eq!(j["unify_reason"], "clf_residual_ok");
+        assert!((j["residual_energy"].as_f64().unwrap() - v).abs() < 1e-12);
+        assert_eq!(j["control_mode"], "fast");
+    }
+
+    #[test]
+    fn first_1_5x_turn_is_threshold_up_not_roam_only() {
+        let mut h = HomeostasisState::new(90.0).with_adaptive(false);
+        h.on_turn(12_000, 8_000, 8_000, 4, 90.0, false);
+        assert_eq!(h.fatigue, FatigueLevel::ThresholdUp);
+        assert_eq!(h.control_mode, ControlMode::ThresholdUp);
+        assert_eq!(h.unify_reason, "budget_cbf_threshold_up");
+        assert!((h.threshold_effective - 95.0).abs() < 1e-9);
+        assert_eq!(h.threshold_delta, DELTA_THETA);
+        assert_ne!(h.fatigue, FatigueLevel::RoamOnly);
+    }
+
+    #[test]
+    fn smt_hard_cbf_bypasses_load_ladder() {
+        let mut h = HomeostasisState::new(90.0).with_adaptive(false);
+        h.smt_allow = false;
+        h.on_turn(1_600, 1_600, 8_000, 0, 90.0, false); // L=0.2
+        assert!(h.refuse_decoder);
+        assert_eq!(h.unify_reason, "smt_cbf_hard_refuse");
+        assert_eq!(h.control_mode, ControlMode::RoamOnly);
+        assert_eq!(h.fatigue, FatigueLevel::RoamOnly);
+        assert!((h.threshold_effective - 90.0).abs() < 1e-9); // delta=0 on SMT refuse
+        let j = h.to_json();
+        assert_eq!(j["unify_reason"], "smt_cbf_hard_refuse");
+        assert_eq!(j["refuse_decoder"], true);
+    }
+
+    #[test]
+    fn last_residual_energy_reused_when_no_new_push() {
+        let mut h = HomeostasisState::new(90.0).with_adaptive(false);
+        h.ingest_residual_energy(3.1e-9);
+        h.on_turn(12_000, 8_000, 8_000, 4, 90.0, false);
+        assert!((h.residual_energy - 3.1e-9).abs() < 1e-12);
+        // Evolve-like turn: no ingest, last V(r) reused.
+        h.on_turn(4_000, 4_000, 8_000, 0, 90.0, false);
+        assert!((h.residual_energy - 3.1e-9).abs() < 1e-12);
+    }
+
+    #[test]
+    fn brand_new_session_residual_energy_is_zero() {
+        let mut h = HomeostasisState::new(90.0).with_adaptive(false);
+        h.on_turn(4_000, 4_000, 8_000, 0, 90.0, false);
+        assert_eq!(h.residual_energy, 0.0);
+        assert_eq!(h.to_json()["residual_energy"], 0.0);
     }
 }
