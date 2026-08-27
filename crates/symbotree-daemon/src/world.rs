@@ -248,6 +248,18 @@ impl WorldState {
     /// Production read of the live session object (not test-only).
     fn pack_turn_honesty(&self) -> Option<Value> {
         let turn = self.pack_turn.as_ref()?;
+        // UNIFY-2403: sibling keys. \(h^{(k)}\) is a node knapsack residual at
+        // \(B=n/2\); \(h^{(2)}\) is token slack. Not a drop-in. Shadow only.
+        let h_phase2 = self.homeostasis.last_unify_inputs().map(|i| i.h_budget);
+        let unify_mode_phase2 = self
+            .homeostasis
+            .last_unify_inputs()
+            .map(|_| self.homeostasis.control_mode.as_str());
+        let unify_mode_shadow_keep = self.pack_turn_h_budget_keep.and_then(|hk| {
+            self.homeostasis
+                .shadow_unify_keep(hk)
+                .map(|c| c.mode.as_str())
+        });
         Some(json!({
             "stream_n": turn.stream.reserve.len(),
             "roam_n": turn.roam.reserve.len(),
@@ -255,6 +267,11 @@ impl WorldState {
             "kernel_roam": "forward_push",
             "threshold_percentile": self.pack_turn_stream_threshold,
             "h_budget_keep": self.pack_turn_h_budget_keep,
+            "h_budget_phase2": h_phase2,
+            "unify_mode_phase2": unify_mode_phase2,
+            "unify_mode_shadow_keep": unify_mode_shadow_keep,
+            "h_budget_units": "incommensurate_nodes_vs_tokens",
+            "units_commensurate": false,
             "pagerank_unwired": true,
         }))
     }
@@ -726,6 +743,28 @@ pub(crate) fn peek_pack_turn(world_id: &str) -> Option<PackTurnResidual> {
         .unwrap_or_else(|p| p.into_inner())
         .get(world_id)
         .and_then(|s| s.pack_turn.clone())
+}
+
+/// Test/CI helper: last production `unify_turn` mode (Phase 2 `h_budget`).
+#[cfg(test)]
+pub(crate) fn peek_control_mode(world_id: &str) -> Option<symbotree_core::residual::ControlMode> {
+    world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(world_id)
+        .map(|s| s.homeostasis.control_mode)
+}
+
+/// Test/CI helper: last production [`UnifyInputs`] (Phase 2 barrier).
+#[cfg(test)]
+pub(crate) fn peek_last_unify_inputs(
+    world_id: &str,
+) -> Option<symbotree_core::residual::UnifyInputs> {
+    world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(world_id)
+        .and_then(|s| s.homeostasis.last_unify_inputs().cloned())
 }
 
 /// Production honesty envelope stamped on comprehend/roam replies.
@@ -4977,6 +5016,20 @@ mod tests {
         }
     }
 
+    /// Product `comprehend` request (not a `PackTurnResidual` reconstruction).
+    fn comprehend_file_req(world_id: &str, cache: &Path, rel: &str) -> PackContextRequest {
+        use crate::platform::DEFAULT_PACK_THRESHOLD_PERCENTILE;
+        let abs = workspace_root().join(rel);
+        let path = abs.to_string_lossy().into_owned();
+        let mut req = land_request(world_id, cache);
+        req.mode = "comprehend".into();
+        req.paths.clear();
+        req.path = Some(path);
+        req.threshold = Some(DEFAULT_PACK_THRESHOLD_PERCENTILE);
+        req.focus.clear();
+        req
+    }
+
     fn travel_request(
         world_id: &str,
         cache: &Path,
@@ -6092,6 +6145,210 @@ mod tests {
             live.stream.reserve.len(),
             live.roam.reserve.len()
         );
+    }
+
+    #[test]
+    fn unify_2403_land_only_pack_turn_none() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2403-land.db");
+        let world_id = format!("test-unify2403-land-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        assert!(
+            land.get("pack_turn").is_none(),
+            "land-only must not stamp pack_turn"
+        );
+        assert!(
+            peek_pack_turn(&world_id).is_none(),
+            "land-only live object is None"
+        );
+        assert!(peek_pack_turn_honesty(&world_id).is_none());
+        forget_world_for_test(&world_id);
+    }
+
+    #[test]
+    fn unify_2403_land_roam_stream_n_zero_keep_none() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2403-roam.db");
+        let focus = "samples/benchmark/r00_payments_ledger/main.cpp";
+        assert!(workspace_root().join(focus).is_file(), "{focus} must exist");
+        let world_id = format!("test-unify2403-roam-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![focus.to_string()],
+        ))
+        .expect("roam");
+        assert_eq!(roam["guidance"]["residual"]["kernel"], "forward_push");
+        assert_eq!(roam["pack_turn"]["kernel_roam"], "forward_push");
+        assert_eq!(roam["pack_turn"]["stream_n"].as_u64().unwrap(), 0);
+        assert_eq!(roam["pack_turn"]["roam_n"].as_u64().unwrap(), 14);
+        assert!(roam["pack_turn"]["h_budget_keep"].is_null());
+        assert_eq!(roam["pack_turn"]["pagerank_unwired"], true);
+        assert_eq!(
+            roam["pack_turn"]["h_budget_units"],
+            "incommensurate_nodes_vs_tokens"
+        );
+        assert_eq!(roam["pack_turn"]["units_commensurate"], false);
+        let live = peek_pack_turn(&world_id).expect("roam-only object present");
+        assert_eq!(live.stream.reserve.len(), 0);
+        assert_eq!(live.roam.reserve.len(), 14);
+        forget_world_for_test(&world_id);
+    }
+
+    #[test]
+    fn unify_2403_land_comprehend_roam_n_zero() {
+        use crate::platform::pack_context;
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2403-comp.db");
+        let focus = "samples/benchmark/r00_payments_ledger/main.cpp";
+        assert!(workspace_root().join(focus).is_file(), "{focus} must exist");
+        let world_id = format!("test-unify2403-comp-{}", std::process::id());
+        let _land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let packed =
+            pack_context(comprehend_file_req(&world_id, &cache, focus)).expect("comprehend");
+        assert_eq!(packed["threshold_percentile"], 80.0);
+        assert_eq!(packed["pack_turn"]["threshold_percentile"], 80.0);
+        assert_eq!(packed["pack_turn"]["stream_n"].as_u64().unwrap(), 1951);
+        assert_eq!(packed["pack_turn"]["roam_n"].as_u64().unwrap(), 0);
+        assert_eq!(packed["pack_turn"]["stream_residual_all_zero"], true);
+        assert_eq!(packed["pack_turn"]["pagerank_unwired"], true);
+        let live = peek_pack_turn(&world_id).expect("comprehend-only object");
+        assert!(live.stream.residual.iter().all(|&r| r == 0.0));
+        assert_eq!(live.stream.reserve.len(), 1951);
+        assert_eq!(live.roam.reserve.len(), 0);
+        forget_world_for_test(&world_id);
+    }
+
+    #[test]
+    fn unify_2403_evolve_clears_pack_turn() {
+        use crate::platform::pack_context;
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2403-evolve.db");
+        let focus = "samples/benchmark/r00_payments_ledger/main.cpp";
+        let world_id = format!("test-unify2403-evolve-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![focus.to_string()],
+        ))
+        .expect("roam");
+        let packed =
+            pack_context(comprehend_file_req(&world_id, &cache, focus)).expect("comprehend");
+        assert!(packed.get("pack_turn").is_some());
+        assert!(peek_pack_turn(&world_id).is_some());
+        let evolve = pack_context_evolve(&evolve_request(
+            &world_id,
+            &cache,
+            roam["H(S)"].as_str().unwrap(),
+            vec![focus.to_string()],
+        ))
+        .expect("evolve");
+        assert!(
+            evolve.get("pack_turn").is_none(),
+            "evolve must not stamp pack_turn"
+        );
+        assert!(
+            peek_pack_turn(&world_id).is_none(),
+            "evolve clears PackTurnResidual (π_PR stale after Δ)"
+        );
+        assert!(peek_pack_turn_honesty(&world_id).is_none());
+        forget_world_for_test(&world_id);
+    }
+
+    #[test]
+    fn unify_2403_h_budget_shadow_vs_phase2_on_r00() {
+        use crate::platform::pack_context;
+
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2403-soak.db");
+        let r00 = "samples/benchmark/r00_payments_ledger/main.cpp";
+        let r03 = "samples/benchmark/r03_inventory_svc/main.py";
+        assert!(workspace_root().join(r00).is_file(), "{r00} must exist");
+        assert!(workspace_root().join(r03).is_file(), "{r03} must exist");
+        let world_id = format!("test-unify2403-soak-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![r00.to_string()],
+        ))
+        .expect("roam");
+        assert_eq!(roam["pack_turn"]["kernel_roam"], "forward_push");
+
+        let mut mismatch = 0usize;
+        let mut rows: Vec<(String, u64, f64, f64, String, String, bool)> = Vec::new();
+
+        for (rel, expect_stream_n) in [(r00, 1951u64), (r03, 1771u64)] {
+            let packed =
+                pack_context(comprehend_file_req(&world_id, &cache, rel)).expect("comprehend");
+            let pt = &packed["pack_turn"];
+            assert_eq!(pt["pagerank_unwired"], true);
+            assert_eq!(pt["kernel_roam"], "forward_push");
+            assert_eq!(pt["threshold_percentile"], 80.0);
+            assert_eq!(pt["h_budget_units"], "incommensurate_nodes_vs_tokens");
+            assert_eq!(pt["units_commensurate"], false);
+            assert_eq!(pt["roam_n"].as_u64().unwrap(), 14);
+            assert_eq!(pt["stream_n"].as_u64().unwrap(), expect_stream_n);
+            let h2 = pt["h_budget_phase2"].as_f64().expect("h^(2) token slack");
+            let hk = pt["h_budget_keep"].as_f64().expect("h^(k) node knapsack");
+            let u2 = pt["unify_mode_phase2"].as_str().expect("u^(2)").to_string();
+            let uk = pt["unify_mode_shadow_keep"]
+                .as_str()
+                .expect("u^(k)")
+                .to_string();
+            let bit = u2 != uk;
+            if bit {
+                mismatch += 1;
+            }
+            let live_homeo = peek_control_mode(&world_id)
+                .expect("session control_mode")
+                .as_str();
+            assert_eq!(
+                u2, live_homeo,
+                "u^(2) bit-identity vs production on_turn control_mode"
+            );
+            let inp = peek_last_unify_inputs(&world_id).expect("Phase 2 UnifyInputs");
+            let replay = symbotree_core::residual::unify_turn(&inp);
+            assert_eq!(
+                replay.mode.as_str(),
+                u2,
+                "replaying stored Phase 2 inputs matches u^(2)"
+            );
+            rows.push((rel.to_string(), expect_stream_n, h2, hk, u2, uk, bit));
+        }
+
+        let (r00_rel, r00_n, r00_h2, r00_hk, _, _, _) = &rows[0];
+        assert_eq!(r00_rel, r00);
+        assert_eq!(*r00_n, 1951);
+        let b_keep = (*r00_n as f64) / 2.0;
+        assert!(
+            (*r00_hk - *r00_h2).abs() > 1.0,
+            "r00 unit-scale gap: h^(k)={} (nodes, B_keep={b_keep}) vs h^(2)={} (tokens)",
+            r00_hk,
+            r00_h2
+        );
+        assert!(
+            r00_hk.abs() <= *r00_n as f64,
+            "h^(k) is a node-knapsack residual; |h| ≤ n"
+        );
+
+        eprintln!(
+            "UNIFY-2403 shadow soak table (production on_turn stays Phase 2; pagerank unwired):"
+        );
+        eprintln!("fixture\tstream_n\th2_tokens\thk_nodes\tu2\tuk\tmismatch\tcommensurate");
+        for (rel, n, h2, hk, u2, uk, bit) in &rows {
+            eprintln!("{rel}\t{n}\t{h2}\t{hk}\t{u2}\t{uk}\t{bit}\tfalse");
+        }
+        eprintln!(
+            "UNIFY-2403 M={} (0 ⇒ freeze keep Phase 2; >0 still do not switch)",
+            mismatch
+        );
+        forget_world_for_test(&world_id);
     }
 
     #[test]

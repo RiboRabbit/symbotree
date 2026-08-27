@@ -236,6 +236,9 @@ pub struct HomeostasisState {
     pub soak_unseen: bool,
     /// Prior-turn coverage for \(\mathrm{Cov}_t-\mathrm{Cov}_{t-1}\).
     prev_coverage: Option<f64>,
+    /// UNIFY-2403: last production [`UnifyInputs`] (Phase 2 \(h_{\mathrm{budget}}\)).
+    /// Shadow readout only — never substituted into the live `unify_turn` call.
+    last_unify_inputs: Option<UnifyInputs>,
 }
 
 /// Resolve adaptive-τ arming. Default ON; `SYMBOTREE_ADAPTIVE_TAU=0` forces fixed.
@@ -284,6 +287,7 @@ impl HomeostasisState {
             refuse_decoder: false,
             soak_unseen: false,
             prev_coverage: None,
+            last_unify_inputs: None,
         }
     }
 
@@ -390,6 +394,10 @@ impl HomeostasisState {
         };
         self.prev_coverage = Some(cov_now);
         let inputs = self.mapped_unify_inputs(still_over, evicted_count, budget, coverage_delta);
+        // UNIFY-2403: store production inputs for an O(1) shadow `unify_turn`.
+        // Do not assign keep-set \(h^{(k)}\) into this call. Production \(h\)
+        // stays Phase 2 `budget - retained_tokens` (see `mapped_unify_inputs`).
+        self.last_unify_inputs = Some(inputs.clone());
         let ctrl = unify_turn(&inputs);
         self.apply_unify_control(&ctrl, base_threshold);
 
@@ -478,6 +486,21 @@ impl HomeostasisState {
             smt_allow: self.smt_allow,
             coverage_delta,
         }
+    }
+
+    /// UNIFY-2403: \(O(1)\) shadow `unify_turn` with keep-set \(h^{(k)}\).
+    ///
+    /// Holds \((L_t,\Delta\mathrm{Cov}_t,\mathrm{SMT}_t,V(r)_t)\) at the last
+    /// production values and replaces only the budget barrier. Does **not**
+    /// apply the result. Production `on_turn` stays Phase 2.
+    pub fn shadow_unify_keep(&self, h_keep: f64) -> Option<UnifyControl> {
+        let mut inp = self.last_unify_inputs.clone()?;
+        inp.h_budget = h_keep;
+        Some(unify_turn(&inp))
+    }
+
+    pub(crate) fn last_unify_inputs(&self) -> Option<&UnifyInputs> {
+        self.last_unify_inputs.as_ref()
     }
 
     /// Apply [`unify_turn`] as the unique mode selector.
@@ -883,6 +906,27 @@ mod tests {
         assert_eq!(j["unify_reason"], "clf_residual_ok");
         assert!((j["residual_energy"].as_f64().unwrap() - v).abs() < 1e-12);
         assert_eq!(j["control_mode"], "fast");
+    }
+
+    #[test]
+    fn unify_2403_shadow_unify_keep_does_not_mutate_control_mode() {
+        let mut h = HomeostasisState::new(90.0).with_adaptive(false);
+        h.on_turn(4_000, 4_000, 8_000, 0, 90.0, false);
+        let prod = h.control_mode;
+        assert_eq!(prod, ControlMode::Fast);
+        let inp = h
+            .last_unify_inputs()
+            .expect("on_turn stores Phase 2 inputs");
+        assert!(
+            (inp.h_budget - 4_000.0).abs() < 1e-12,
+            "Phase 2 h = B_tokens - retained"
+        );
+        let same = h.shadow_unify_keep(inp.h_budget).expect("shadow");
+        assert_eq!(same.mode, prod, "identical h ⇒ identical mode");
+        let neg = h.shadow_unify_keep(-1.0).expect("shadow negative keep");
+        assert_eq!(neg.mode, ControlMode::ThresholdUp);
+        assert_eq!(h.control_mode, prod, "shadow must not write the ladder");
+        assert_eq!(h.unify_reason, "clf_residual_ok");
     }
 
     #[test]
