@@ -346,27 +346,27 @@ pub fn power_iteration(
     let mut pi = t.clone();
     let mut next = vec![0.0; n];
     for _ in 0..max_iter {
-        for i in 0..n {
-            next[i] = alpha * t[i];
+        for (next_i, t_i) in next.iter_mut().zip(&t) {
+            *next_i = alpha * t_i;
         }
         let mut dangling = 0.0;
-        for u in 0..n {
+        for (u, &pi_u) in pi.iter().enumerate() {
             let deg = graph.out_degree[u];
             if deg == 0 {
-                dangling += pi[u];
+                dangling += pi_u;
             } else {
-                let share = one_minus * pi[u] / deg as f64;
+                let share = one_minus * pi_u / deg as f64;
                 for &v in graph.neighbors(u) {
                     next[v as usize] += share;
                 }
             }
         }
-        for i in 0..n {
-            next[i] += one_minus * dangling * t[i];
+        for (next_i, t_i) in next.iter_mut().zip(&t) {
+            *next_i += one_minus * dangling * t_i;
         }
         let mut delta = 0.0;
-        for i in 0..n {
-            delta += (next[i] - pi[i]).abs();
+        for (n_i, p_i) in next.iter().zip(&pi) {
+            delta += (n_i - p_i).abs();
         }
         std::mem::swap(&mut pi, &mut next);
         if delta < tol {
