@@ -190,6 +190,8 @@ const PLAYBOOKS: &[Playbook] = &[
     },
     // R1 pack a known source FILE (no ::name). Cheaper than land (Ĵ=1623).
     // Never query_ast_node without a name (LIVE-0012 path-only dump).
+    // Must not steal world_navigate / heavy_roam when the goal names a .rs file
+    // (Ĵ=80 would otherwise beat Ĵ=2270 / Ĵ=2057).
     Playbook {
         id: "comprehend_known_file",
         job: None,
@@ -438,8 +440,8 @@ pub fn parse_path_name_from_goal(goal: &str) -> (Option<String>, Option<String>)
 
 /// Code file in the goal without `::name` (R1 pack that FILE; never land).
 const SOURCE_EXTS: &[&str] = &[
-    ".rs", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".py", ".js", ".ts", ".jsx", ".tsx",
-    ".java", ".go",
+    ".rs", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".py", ".js", ".ts", ".jsx", ".tsx", ".java",
+    ".go",
 ];
 
 fn is_source_path_token(tok: &str) -> bool {
@@ -601,6 +603,18 @@ fn mutate_template_intent(g: &str) -> bool {
         || lower.contains("via k_core")
 }
 
+fn heavy_roam_intent(g: &str) -> bool {
+    g.contains("heavy roam") || g.contains("roam world.rs")
+}
+
+fn world_navigate_intent(g: &str) -> bool {
+    g.contains("navigate")
+        || g.contains("travel")
+        || g.contains("probe")
+        || (g.contains("roam") && !heavy_roam_intent(g))
+        || g.contains("path to")
+}
+
 /// Non-NAV Mut/New/Ver rails may keep selection on a known `path::name`.
 /// Land-emitting / status playbooks still restore locate_edit (Job A).
 fn keep_selected_on_known(id: &str) -> bool {
@@ -667,9 +681,7 @@ fn initiation_matches(
                 && !mutate_template_intent(&g)
                 && !(comprehend_intent(&g) && !wants_edit)
         }
-        "locate_known_symbol" => {
-            known && !wants_edit && (loc_intent || comprehend_intent(&g))
-        }
+        "locate_known_symbol" => known && !wants_edit && (loc_intent || comprehend_intent(&g)),
         "comprehend_known_file" => {
             path_only
                 && !soak_intent
@@ -678,6 +690,8 @@ fn initiation_matches(
                 && !mutate_template_intent(&g)
                 && !greenfield_intent(&g)
                 && !non_ast_intent(&g)
+                && !heavy_roam_intent(&g)
+                && !world_navigate_intent(&g)
         }
         "explore_unknown_crate" => {
             !known
@@ -691,10 +705,9 @@ fn initiation_matches(
                     || g.contains("find file")
                     || comprehend_intent(&g)
                     || improve_intent(&g))
-                && !g.contains("heavy roam")
-                && !g.contains("roam world.rs")
+                && !heavy_roam_intent(&g)
         }
-        "heavy_roam_explore" => !known && (g.contains("heavy roam") || g.contains("roam world.rs")),
+        "heavy_roam_explore" => !known && heavy_roam_intent(&g),
         "sast_known_file" => has_sast && !has_heal && !mutate_template_intent(&g),
         // `heal_off_by_one` is a K_core Mut kind; substring "heal" must not steal
         // the Ĵ=70 drain rail (or restore Job A on known path::name).
@@ -704,16 +717,7 @@ fn initiation_matches(
         "heal_sast_known_file" => {
             has_heal && (g.contains("sast") || g.contains("scan")) && !mutate_template_intent(&g)
         }
-        "world_navigate" => {
-            !soak_intent
-                && (g.contains("navigate")
-                    || g.contains("travel")
-                    || g.contains("probe")
-                    || (g.contains("roam")
-                        && !g.contains("heavy roam")
-                        && !g.contains("roam world.rs"))
-                    || g.contains("path to"))
-        }
+        "world_navigate" => !soak_intent && world_navigate_intent(&g),
         "closed_loop_status" => {
             g.contains("promote")
                 || g.contains("closed-loop")
@@ -873,7 +877,9 @@ fn emit_calls_for(
             calls
         }
         "comprehend_known_file" => {
-            let path = path.as_deref().unwrap_or("crates/symbotree-daemon/src/mission_compiler.rs");
+            let path = path
+                .as_deref()
+                .unwrap_or("crates/symbotree-daemon/src/mission_compiler.rs");
             vec![ToolCall {
                 tool: "pack_context".into(),
                 arguments: json!({
@@ -2382,9 +2388,7 @@ pub fn run_scripted_eval() -> ScriptedEvalReport {
                 // Job A: known-symbol *edit* must pack mode=edit.
                 // Locate-only (`locate symbol`) is a 1-call sequence.
                 // Comprehend+known packs mode=comprehend (never edit, never land).
-                let mode_ok = if known
-                    && reply.playbook_id == Some("locate_edit_known_symbol")
-                {
+                let mode_ok = if known && reply.playbook_id == Some("locate_edit_known_symbol") {
                     reply.next_calls.get(1).is_some_and(|c| {
                         c.tool == "pack_context"
                             && c.arguments.get("mode").and_then(|m| m.as_str()) == Some("edit")
@@ -2799,6 +2803,18 @@ mod tests {
         });
         assert_eq!(mut_file.playbook_id, Some("mutate_via_template"));
         assert!(!mut_file.land_emitted);
+
+        // A source-file token must not steal Nav playbooks (Ĵ=80 vs 2270/2057).
+        let nav_file = compile_mission(&MissionGoal {
+            goal: "navigate path to platform.rs continent".into(),
+            ..Default::default()
+        });
+        assert_eq!(nav_file.playbook_id, Some("world_navigate"));
+        let heavy_file = compile_mission(&MissionGoal {
+            goal: "heavy roam explore roam world.rs outlier T=853".into(),
+            ..Default::default()
+        });
+        assert_eq!(heavy_file.playbook_id, Some("heavy_roam_explore"));
     }
 
     #[test]

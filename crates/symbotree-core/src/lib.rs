@@ -5,6 +5,7 @@
 pub mod asg;
 pub mod hash;
 pub mod mask;
+pub mod residual;
 pub mod telemetry;
 pub mod vault;
 

@@ -1,5 +1,6 @@
 //! INSTRUMENT-604: lock-free eBPF ring buffer telemetry stress + wiring tests.
 
+use std::sync::Mutex;
 use std::time::Duration;
 use symbotree_core::telemetry::{TelemetryEvent, TelemetryKind};
 use symbotree_core::{NodeHash, SurgeryIntent, SurgeryOp};
@@ -15,6 +16,16 @@ use symbotree_instrument::{
 fn leak_fixture() -> std::path::PathBuf {
     std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../samples/instrument/exception_leak.cpp")
+}
+
+/// Tests that drain the process-wide sink must not interleave: another test's
+/// `drain_all` otherwise steals Stage 4 / staleness events (workspace flake).
+static GLOBAL_RING_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+fn lock_global_ring() -> std::sync::MutexGuard<'static, ()> {
+    GLOBAL_RING_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 #[test]
@@ -67,6 +78,7 @@ fn emit_never_blocks_when_ring_full() {
 
 #[test]
 fn staleness_traces_land_in_ring_for_postmortem() {
+    let _guard = lock_global_ring();
     let path = leak_fixture();
     if !path.is_file() {
         return;
@@ -102,6 +114,7 @@ fn staleness_traces_land_in_ring_for_postmortem() {
 
 #[test]
 fn stage4_deny_routes_into_ring_without_gpu_path() {
+    let _guard = lock_global_ring();
     let ring = global_ring_buffer();
     let _ = ring.drain_all();
 
@@ -157,6 +170,7 @@ fn stage4_deny_routes_into_ring_without_gpu_path() {
 
 #[test]
 fn probe_manager_drains_ring_for_offline_analysis() {
+    let _guard = lock_global_ring();
     let probes = ProbeManager::new();
     assert!(probes.emit_telemetry(TelemetryEvent::h_node_failure(
         NodeHash("ff".repeat(32)),

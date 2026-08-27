@@ -364,11 +364,21 @@ def _comprehend_intent(g: str) -> bool:
             "read ",
             "show ",
         )
-    ) or g.startswith("read ") or g.startswith("show ") or g in ("read", "show")
+    ) or g.startswith(("read ", "show ")) or g in ("read", "show")
 
 
 def _improve_intent(g: str) -> bool:
     return any(k in g for k in ("improve", "make better", "optimize", "refactor"))
+
+
+def _heavy_roam_intent(g: str) -> bool:
+    return "heavy roam" in g or "roam world.rs" in g
+
+
+def _world_navigate_intent(g: str) -> bool:
+    return any(k in g for k in ("navigate", "travel", "probe", "path to")) or (
+        "roam" in g and not _heavy_roam_intent(g)
+    )
 
 
 def _edit_intent(g: str) -> bool:
@@ -515,6 +525,8 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
             and not _mutate_template_intent(g)
             and not _greenfield_intent(g)
             and not _non_ast_intent(g)
+            and not _heavy_roam_intent(g)
+            and not _world_navigate_intent(g)
         )
     if pid == "explore_unknown_crate":
         return (
@@ -536,11 +548,10 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
                 or _comprehend_intent(g)
                 or _improve_intent(g)
             )
-            and "heavy roam" not in g
-            and "roam world.rs" not in g
+            and not _heavy_roam_intent(g)
         )
     if pid == "heavy_roam_explore":
-        return (not known) and ("heavy roam" in g or "roam world.rs" in g)
+        return (not known) and _heavy_roam_intent(g)
     if pid == "sast_known_file":
         return has_sast and not has_heal and not _mutate_template_intent(g)
     if pid == "heal_queue_drain":
@@ -553,10 +564,7 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
             and not _mutate_template_intent(g)
         )
     if pid == "world_navigate":
-        return (not soak_intent) and (
-            any(k in g for k in ("navigate", "travel", "probe", "path to"))
-            or ("roam" in g and "heavy roam" not in g and "roam world.rs" not in g)
-        )
+        return (not soak_intent) and _world_navigate_intent(g)
     if pid == "closed_loop_status":
         return (
             any(k in g for k in ("promote", "closed-loop", "closed loop", "list_promote", "status check"))

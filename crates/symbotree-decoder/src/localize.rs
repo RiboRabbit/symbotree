@@ -211,9 +211,7 @@ mod tests {
         let parsed = parse_source("samples/intent/raw_sql.c", source, Language::Cpp).unwrap();
         let node = find_named_subtree(&parsed.root, source, "RawSQLExecution").unwrap();
         assert_eq!(node.kind, "function_definition");
-        assert!(
-            source[node.start_byte..node.end_byte].contains("snprintf")
-        );
+        assert!(source[node.start_byte..node.end_byte].contains("snprintf"));
     }
 
     #[test]
