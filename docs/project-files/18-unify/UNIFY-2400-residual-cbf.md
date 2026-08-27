@@ -1,7 +1,7 @@
 # UNIFY-2400 | Unified Residual Push with Control Barriers (URP-CBF)
 
-**Type:** Epic (Phase 0 kernel + Phase 1 roam adapter shipped)
-**Status:** Phase 1 implemented — roam (and docs neighborhood) call `symbotree_core::residual::{ppr, forward_push}`. STREAM-302 `pagerank` is still unused by this kernel.
+**Type:** Epic (Phase 0 kernel + Phase 1 roam adapter + Phase 2 homeostasis ladder shipped)
+**Status:** Phase 2 implemented — `HomeostasisState.on_turn` reads \(V(r)=\|r\|_1\) and uses `unify_turn` as the live ladder. STREAM-302 `pagerank` is still unused by this kernel.
 **Depends on:** STREAM-302 (dense PageRank freeze), WORLD-3302/3303/3304, COGARCH homeostasis, ENGINE-402 SMT
 **Out of scope:** new MCP tool, public `autonomy-edge` allowlist, `SYMBOTREE_ALLOW_TOOLS=all`, CTXPACK-2300 retained-set freeze
 
@@ -182,13 +182,14 @@ Wall-clock vs STREAM-302 **is not a Phase 0 claim**. On global rank, dense pull 
 - **Gate:** no change to STREAM-304 retained sets (adapter is roam/docs, not `pagerank`).
 - **Note:** `docs/project-files/18-unify/UNIFY-2400-phase1-roam-adapter.md`
 
-### Phase 2 — homeostasis reads \(V(r)\) (not started)
+### Phase 2 — homeostasis reads \(V(r)\) (implemented)
 
-- **Build:** `HomeostasisState.on_turn` takes `residual_energy` from the last pack. `unify_turn` becomes the single ladder.
-- **Depends on:** Phase 1 so a residual exists per turn.
-- **Math:** discrete CBF projection matches today's fatigue tests (`ladder_climbs_to_roam_only_under_sustained_overload`).
+- **Build:** `HomeostasisState.on_turn` reads `residual_energy` from the last roam push. `unify_turn` is the single mode selector.
+- **Depends on:** Phase 1 so a residual exists per roam turn.
+- **Math:** discrete CBF projection with streak/hysteresis mapped into `UnifyInputs.load`; \(K_\star=3\) still required for RoamOnly.
 - **Metric:** existing homeostasis unit tests stay green; `unify_turn` reason strings appear in pack honesty JSON.
 - **Gate:** no change to `threshold_delta=5` semantics; SMT refuse still bypasses the ladder.
+- **Note:** `docs/project-files/18-unify/UNIFY-2400-phase2-homeostasis-ladder.md`
 
 ### Phase 3 — IB threshold (not started)
 
@@ -245,7 +246,7 @@ Trace: [QA Architect] + [Senior Developer].
 | Layer | What exists now | Gap this kernel closes | Remaining gap |
 |-------|-----------------|------------------------|---------------|
 | Unit | residual.rs tests in §4 | Lyapunov, L1, locality, CBF | FP denormals; \(\alpha\to 0\) |
-| Integration | Phase 1 roam adapter + docs `ppr` | Locality, certificate, hub-id golden | Homeostasis still does not read \(V(r)\) (Phase 2) |
+| Integration | Phase 1 roam adapter + docs `ppr`; Phase 2 `on_turn` ← `unify_turn` | Locality, certificate, hub-id golden, \(V(r)\) honesty | IB \(\theta\) retune (Phase 3) |
 | E2E / freeze | STREAM-304, homeostasis ladder | Must stay green without wiring | Do not call kernel from `pagerank` |
 | Chaos/load | CLOUD-1611 soak | Not applicable | FORA only if atlas \(\ge 10^5\) |
 
