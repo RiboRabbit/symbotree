@@ -66,33 +66,35 @@ Honesty (homeostasis JSON): existing COGARCH-3501 fields **plus** `unify_reason`
 
 ## Metrics actually measured
 
-Filled after local CI in this ticket. Cloud GHA/CircleCI is billing-blocked; local product parity is the merge gate.
+Local CircleCI product parity (cloud GHA/CircleCI billing-blocked; this is the merge gate). Plasticity unset/0. `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`.
 
 | Gate | Result |
 |------|--------|
-| `cargo fmt --all -- --check` | (pending) |
-| `cargo clippy --workspace --all-targets -- -D warnings` | (pending) |
-| `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 cargo test --workspace` | (pending) |
-| `cargo test -p symbotree-parser -- --test-threads=1` | (pending; env-race flake not "fixed") |
-| `cargo test -p symbotree-daemon homeostasis` | (pending) |
-| `cargo test -p symbotree-core residual` | (pending) |
-| `cargo test -p symbotree-stream --lib` | (pending) |
-| ruff + `SYMBOTREE_SKIP_LIVE=1 pytest -m 'not integration'` | (pending) |
-| `bootstrap.sh` ×2 | (pending) |
-| differential SAST vs `origin/main` | (pending) |
+| `cargo fmt --all -- --check` | PASS |
+| `cargo clippy --workspace --all-targets -- -D warnings` | PASS |
+| `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 cargo test --workspace` | PASS (0 failed). Daemon lib 449/449. Core lib 49/49. Stream lib 29/29 including `ctxpack_2302_dense_vs_hashmap_equality_on_stream_304`. |
+| `cargo test -p symbotree-core residual` | PASS 10/10 |
+| `cargo test -p symbotree-parser -- --test-threads=1` | PASS 55/55 (env-race flake not "fixed") |
+| ruff + `SYMBOTREE_SKIP_LIVE=1 pytest -m 'not integration'` | PASS 626 passed, 18 deselected |
+| `bootstrap.sh` ×2 | PASS, `second_bootstrap_seconds=0` |
+| differential SAST vs `origin/main` | PASS `finding_count=0` `blocking=0` on 3 changed Rust files |
+| SMT engine gatekeep | PASS `np_hard_triggers_cascading_fallback_without_decoder_admission`; 5/5 `smt_gatekeeping` |
+| Allowlist | PASS `ctxpack_1801_leaves_the_public_edge_tool_list_unchanged`; `mcp_tools_new=0` |
 
-Adapter / ladder claims:
+Ladder / \(V(r)\) claims:
 
-| Claim | Target | Test |
-|-------|--------|------|
-| Single ladder | fatigue matches `ControlMode` (Fast≡Normal) | `ladder_climbs_to_roam_only_under_sustained_overload` |
-| \(V(r)\) ingested | after roam, `residual_energy == residual_l1` within \(10^{-12}\) | `roam_residual_honesty_reports_certificate_and_local_touch`; `on_turn_ingests_residual_energy_and_reports_unify_reason` |
-| Reuse | evolve after roam keeps last \(V(r)\); new land is `0.0` | `evolve_after_roam_reuses_last_residual_l1`; `brand_new_session_residual_energy_is_zero` |
-| Honesty | `unify_reason` ∈ five kernel strings | roam honesty + `to_json` |
-| \(\Delta\theta=5\) | first 1.5× turn ThresholdUp +5, cap 99 | `first_1_5x_turn_is_threshold_up_not_roam_only` |
-| SMT hard CBF | `smt_allow=false`, \(L=0.2\) ⇒ refuse, no +5 | `smt_hard_cbf_bypasses_load_ladder`; `unify_turn_smt_is_hard_cbf` |
-| CLF does not climb | \(V=10^3\) vs \(V=0\) same mode | `unify_turn_reads_residual_energy_without_climbing` |
-| Spike ≠ RoamOnly | one 1.5× turn stays ThresholdUp | `first_1_5x_turn_is_threshold_up_not_roam_only` |
+| Claim | Measured | Test |
+|-------|----------|------|
+| Single ladder | after \(K_\star=3\) of 1.5×B, `fatigue=RoamOnly` and `control_mode=roam_only` | `ladder_climbs_to_roam_only_under_sustained_overload` |
+| Spike ≠ RoamOnly | one 1.5× turn: ThresholdUp, `unify_reason=budget_cbf_threshold_up`, \(\Delta\theta=5\) | `first_1_5x_turn_is_threshold_up_not_roam_only` |
+| \(V(r)\) ingested | roam JSON `homeostasis.residual_energy == guidance.residual.residual_l1` within \(10^{-12}\) | `roam_residual_honesty_reports_certificate_and_local_touch` |
+| Reuse | evolve after roam keeps last \(V(r)\); brand-new land is `0.0` | `evolve_after_roam_reuses_last_residual_l1`; `brand_new_session_residual_energy_is_zero` |
+| Honesty | `unify_reason` ∈ five kernel strings; `control_mode` present | roam honesty + `on_turn_ingests_residual_energy_and_reports_unify_reason` |
+| SMT hard CBF | `smt_allow=false`, \(L=0.2\) ⇒ `refuse_decoder`, no +5 | `smt_hard_cbf_bypasses_load_ladder`; `unify_turn_smt_is_hard_cbf` |
+| CLF does not climb | \(V=10^3\) vs \(V=0\) same Fast mode | `unify_turn_reads_residual_energy_without_climbing` |
+| \(\Delta\theta=5\) identity | `DELTA_THETA == THRESHOLD_DELTA == 5.0` | `delta_theta_equals_kernel_threshold_delta` |
+| Phase 1 still holds | locality 8/16 B \(\pi=0\); hub ids bit-stable on `samples/hello` | `locality_two_continents_nodes_touched_half_and_b_zero`; `roam_hub_ids_bit_stable_on_samples_hello` |
+| STREAM-304 freeze | dense-vs-HashMap equality green | `ctxpack_2302_dense_vs_hashmap_equality_on_stream_304` |
 
 ---
 
