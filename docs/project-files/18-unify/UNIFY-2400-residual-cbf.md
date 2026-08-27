@@ -1,7 +1,7 @@
 # UNIFY-2400 | Unified Residual Push with Control Barriers (URP-CBF)
 
-**Type:** Epic (Phase 0 kernel shipped in `symbotree-core`)
-**Status:** Phase 0 implemented — does **not** replace STREAM-302, WORLD roam, or SMT gatekeeping
+**Type:** Epic (Phase 0 kernel + Phase 1 roam adapter shipped)
+**Status:** Phase 1 implemented — roam (and docs neighborhood) call `symbotree_core::residual::{ppr, forward_push}`. STREAM-302 `pagerank` is still unused by this kernel.
 **Depends on:** STREAM-302 (dense PageRank freeze), WORLD-3302/3303/3304, COGARCH homeostasis, ENGINE-402 SMT
 **Out of scope:** new MCP tool, public `autonomy-edge` allowlist, `SYMBOTREE_ALLOW_TOOLS=all`, CTXPACK-2300 retained-set freeze
 
@@ -25,8 +25,8 @@ Trace: [Systems Architect] + [Algorithmic Master]. Measured from `pack_context` 
 | Dense pull PageRank | `crates/symbotree-stream/src/rank.rs` `pagerank` | STREAM-302 symbol ranking | \(O(I m)\) time, \(O(n+m)\) CSR inbound; \(I\sim 38{-}55\) on STREAM-304 | Freeze: retained-set equality vs HashMap baseline; damping \(d=0.85\) |
 | Percentile cutoff + EX05 CF keep | `rank_symbol_stream_with_asg` | Token budget vs context_loss | \(O(n\log n)\) sort + linear retain | CTXPACK-2003 floor; anchors bypass percentile |
 | Semantic anchors | `crates/symbotree-stream/src/anchor.rs` | Never-drop risk/alloc/cross-lang | \(O(n)\) name scan | STREAM-303: anchors survive 99th percentile |
-| Approx-PPR roam | WORLD-3302 `pack_context` mode=`roam` | Horizon patch under residual budget \(B\) | Approx-PPR, \(\alpha=0.15\) | `teleport_alpha` honesty field |
-| Docs PPR neighborhood | `crates/symbotree-decoder/src/symbodoc/pack.rs` `approx_ppr_neighborhood` | MUST-in-\(C_q\) vs lexical | Power-iteration PPR on claim graph | MUST occupies reserved slots before score fill |
+| Approx-PPR roam | WORLD-3302 `pack_context` mode=`roam` | Horizon patch under residual budget \(B\) | Residual forward-push, \(\alpha=0.15\), \(O(\#\text{edges examined})\) | `teleport_alpha` + `guidance.residual` (`nodes_touched`, \(\|r\|_1\), source hub) |
+| Docs PPR neighborhood | `crates/symbotree-decoder/src/symbodoc/pack.rs` `approx_ppr_neighborhood` | MUST-in-\(C_q\) vs lexical | Residual `ppr` on claim graph | MUST occupies reserved slots before score fill |
 | Dijkstra travel | `crates/symbotree-daemon/src/world.rs` `dijkstra_path` | Least-cost continent path | \(O(m + n\log n)\) | Policies `fast\|safe\|hunt` |
 | \(\sigma(v\mid C)\) tint | `crates/symbotree-daemon/src/ontology.rs` | Explore/security/heal/latency ranking | \(O(d)\) dot product, \(d=10\) frozen | Cal hash pin; fail-closed on dim mismatch |
 | Homeostasis ladder | `crates/symbotree-daemon/src/homeostasis.rs` | Load \(L_t\), threshold fatigue, hub cap | \(O(n\log n)\) hub sort + \(O(1)\) turn | Adaptive \(\tau\), replay buffer; `threshold_delta=5` |
@@ -173,13 +173,14 @@ Wall-clock vs STREAM-302 **is not a Phase 0 claim**. On global rank, dense pull 
 - **Metric:** all tests in §4 green; `cargo test -p symbotree-core residual`.
 - **Gate:** tests pass; STREAM-302 benches unchanged (module is unused by rank.rs).
 
-### Phase 1 — roam adapter (not started)
+### Phase 1 — roam adapter (this follow-up)
 
-- **Build:** WORLD-3302 roam calls `ppr` on the continent meta-graph instead of a second power-iteration copy. Docs `approx_ppr_neighborhood` can share the same crate.
-- **Depends on:** Phase 0; WORLD graph as `ResidualGraph`.
-- **Math:** locality on disconnected continents (already tested).
-- **Metric:** roam `nodes_touched` / continent size \(\le 0.5\) on a two-crate fixture; bit-stable hub ids vs current roam on `samples/hello`.
-- **Gate:** no change to STREAM-304 retained sets (adapter is roam-only).
+- **Build:** WORLD-3302 roam calls `ppr` on the continent hub graph instead of a scalar mix. Docs `approx_ppr_neighborhood` shares `ResidualGraph::from_edges` + `ppr`.
+- **Depends on:** Phase 0; WORLD hubs as `ResidualGraph` (intra-continent edges only).
+- **Math:** locality on disconnected continents (adapter tests + kernel tests).
+- **Metric:** roam `nodes_touched` / `graph_n` \(\le 0.5\) on a two-continent 8+8 fixture; bit-stable hub ids vs current roam on `samples/hello`.
+- **Gate:** no change to STREAM-304 retained sets (adapter is roam/docs, not `pagerank`).
+- **Note:** `docs/project-files/18-unify/UNIFY-2400-phase1-roam-adapter.md`
 
 ### Phase 2 — homeostasis reads \(V(r)\) (not started)
 
@@ -244,7 +245,7 @@ Trace: [QA Architect] + [Senior Developer].
 | Layer | What exists now | Gap this kernel closes | Remaining gap |
 |-------|-----------------|------------------------|---------------|
 | Unit | residual.rs tests in §4 | Lyapunov, L1, locality, CBF | FP denormals; \(\alpha\to 0\) |
-| Integration | none (Phase 0 unused by daemon) | — | Phase 1 roam adapter tests |
+| Integration | Phase 1 roam adapter + docs `ppr` | Locality, certificate, hub-id golden | Homeostasis still does not read \(V(r)\) (Phase 2) |
 | E2E / freeze | STREAM-304, homeostasis ladder | Must stay green without wiring | Do not call kernel from `pagerank` |
 | Chaos/load | CLOUD-1611 soak | Not applicable | FORA only if atlas \(\ge 10^5\) |
 
