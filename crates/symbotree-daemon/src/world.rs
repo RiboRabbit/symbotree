@@ -197,6 +197,8 @@ struct WorldState {
     /// (roam/land). Never written from `pack_turn_h_budget_keep`. Cleared on
     /// the next WORLD `on_turn` so a later roam does not keep a stale pack
     /// slack. Comprehend does **not** call `on_turn` (double-step refusal).
+    /// UNIFY-2405: dispatch clamp **drops** `pack_turn` on `clamped=true`
+    /// (replacement envelope). Do not rewrite this scalar from the clamp site.
     pack_turn_h_budget_phase2_this: Option<f64>,
 }
 
@@ -794,6 +796,17 @@ pub(crate) fn peek_last_unify_inputs(
         .unwrap_or_else(|p| p.into_inner())
         .get(world_id)
         .and_then(|s| s.homeostasis.last_unify_inputs().cloned())
+}
+
+/// Test/CI helper: production overload streak (UNIFY-2405 one-step invariant).
+/// Comprehend / edit must not increment this; clamp is not a ladder turn.
+#[cfg(test)]
+pub(crate) fn peek_overload_streak_k(world_id: &str) -> Option<u32> {
+    world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(world_id)
+        .map(|s| s.homeostasis.overload_streak_k)
 }
 
 /// Production honesty envelope stamped on comprehend/roam replies.
@@ -6550,6 +6563,215 @@ mod tests {
         );
         assert_eq!(roam["pack_turn"]["kernel_roam"], "forward_push");
         assert_eq!(packed["pack_turn"]["units_commensurate"], false);
+        forget_world_for_test(&world_id);
+    }
+
+    /// UNIFY-2405: comprehend (r00 + r03) does not step the production ladder.
+    /// `control_mode`, `overload_streak_k`, and `last_unify_inputs.h_budget`
+    /// stay bit-identical to post-roam. Edit never stamps `pack_turn` and
+    /// also does not call `on_turn`.
+    #[test]
+    fn unify_2405_comprehend_does_not_step_ladder() {
+        use crate::platform::{pack_context, query_ast_node, QueryAstNodeRequest};
+
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2405-invariant.db");
+        let r00 = "samples/benchmark/r00_payments_ledger/main.cpp";
+        let r03 = "samples/benchmark/r03_inventory_svc/main.py";
+        assert!(workspace_root().join(r00).is_file(), "{r00} must exist");
+        assert!(workspace_root().join(r03).is_file(), "{r03} must exist");
+        let world_id = format!("test-unify2405-invariant-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![r00.to_string()],
+        ))
+        .expect("roam");
+        let roam_mode = peek_control_mode(&world_id).expect("roam control_mode");
+        let roam_k = peek_overload_streak_k(&world_id).expect("roam overload_streak_k");
+        let roam_h = peek_last_unify_inputs(&world_id)
+            .expect("roam UnifyInputs")
+            .h_budget;
+        assert_eq!(
+            roam["pack_turn"]["unify_mode_phase2"].as_str().unwrap(),
+            roam_mode.as_str()
+        );
+
+        for (rel, expect_stream_n) in [(r00, 1951u64), (r03, 1771u64)] {
+            let packed =
+                pack_context(comprehend_file_req(&world_id, &cache, rel)).expect("comprehend");
+            let pt = &packed["pack_turn"];
+            assert_eq!(pt["units_commensurate"], false);
+            assert_eq!(pt["h_budget_units"], "incommensurate_nodes_vs_tokens");
+            assert_eq!(pt["stream_n"].as_u64().unwrap(), expect_stream_n);
+            assert_eq!(
+                peek_control_mode(&world_id).expect("post-comprehend mode"),
+                roam_mode,
+                "{rel}: control_mode must stay post-roam (no comprehend on_turn)"
+            );
+            assert_eq!(
+                peek_overload_streak_k(&world_id).expect("post-comprehend streak"),
+                roam_k,
+                "{rel}: overload_streak_k must stay post-roam"
+            );
+            let inp = peek_last_unify_inputs(&world_id).expect("post-comprehend UnifyInputs");
+            assert!(
+                (inp.h_budget - roam_h).abs() < 1e-12,
+                "{rel}: last_unify_inputs.h_budget must stay roam {roam_h}, got {}",
+                inp.h_budget
+            );
+            let r = packed["stream_tokens"]
+                .as_u64()
+                .expect("this pack stream_tokens") as f64;
+            let want = DEFAULT_RESPONSE_BUDGET_TOKENS as f64 - r;
+            let h2 = pt["h_budget_phase2"]
+                .as_f64()
+                .expect("unclamped 2404 stamp");
+            assert!(
+                (h2 - want).abs() < 1e-12,
+                "{rel}: unclamped stamp remains B-R_stream ({want}), got {h2}"
+            );
+            eprintln!(
+                "UNIFY-2405 invariant {rel}\tmode={}\tk={roam_k}\troam_h={roam_h}\tR={r}\tthis_h2={h2}",
+                roam_mode.as_str()
+            );
+        }
+
+        // Phase 0: edit never stamps pack_turn and never calls on_turn.
+        let abs = workspace_root().join(r00);
+        let located = query_ast_node(QueryAstNodeRequest {
+            path: abs.to_string_lossy().into_owned(),
+            hash: None,
+            node_id: None,
+            name: Some("risk_check_0".into()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("locate risk_check_0");
+        assert_eq!(located["ok"], true, "located={located}");
+        assert_eq!(located["match_count"], 1);
+        let node_id = located["matches"][0]["node_id"].as_u64().expect("node_id");
+        let hash = located["matches"][0]["hash"]
+            .as_str()
+            .expect("hash")
+            .to_string();
+        let mut edit_req = comprehend_file_req(&world_id, &cache, r00);
+        edit_req.mode = "edit".into();
+        edit_req.hash = Some(hash);
+        edit_req.node_id = Some(node_id);
+        let edited = pack_context(edit_req).expect("edit");
+        assert_eq!(edited["ok"], true, "edit={edited}");
+        assert_eq!(edited["mode"], "edit");
+        assert!(
+            edited.get("pack_turn").is_none(),
+            "edit must not stamp pack_turn; got {:?}",
+            edited.get("pack_turn")
+        );
+        assert_eq!(
+            peek_control_mode(&world_id).expect("post-edit mode"),
+            roam_mode,
+            "edit must not call on_turn"
+        );
+        assert_eq!(
+            peek_overload_streak_k(&world_id).expect("post-edit streak"),
+            roam_k
+        );
+        let inp = peek_last_unify_inputs(&world_id).expect("post-edit UnifyInputs");
+        assert!((inp.h_budget - roam_h).abs() < 1e-12);
+
+        forget_world_for_test(&world_id);
+    }
+
+    /// UNIFY-2405 refusal: product `dispatch_tool` clamp drops `pack_turn`.
+    /// Tiny \(B\) on **comprehend** after land+roam (not land \(B=20\), which
+    /// is `land_budget_floor`). Ladder fields stay post-roam.
+    #[test]
+    fn unify_2405_dispatch_clamp_drops_pack_turn_and_does_not_step() {
+        use crate::platform::{dispatch_tool, pack_context};
+
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2405-clamp.db");
+        let r00 = "samples/benchmark/r00_payments_ledger/main.cpp";
+        assert!(workspace_root().join(r00).is_file(), "{r00} must exist");
+        let world_id = format!("test-unify2405-clamp-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let _roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![r00.to_string()],
+        ))
+        .expect("roam");
+        let roam_mode = peek_control_mode(&world_id).expect("roam control_mode");
+        let roam_k = peek_overload_streak_k(&world_id).expect("roam overload_streak_k");
+        let roam_h = peek_last_unify_inputs(&world_id)
+            .expect("roam UnifyInputs")
+            .h_budget;
+
+        let abs = workspace_root().join(r00);
+        let clamped = dispatch_tool(
+            "pack_context",
+            json!({
+                "path": abs.to_string_lossy(),
+                "mode": "comprehend",
+                "cache": cache.to_string_lossy(),
+                "world_id": world_id,
+                "session_id": world_id,
+                "budget_tokens": 20,
+            }),
+        )
+        .expect("dispatch comprehend");
+        assert_eq!(clamped["clamped"], true, "clamped={clamped}");
+        assert_eq!(clamped["tool"], "pack_context");
+        assert_eq!(clamped["budget_tokens"], 20);
+        assert!(
+            clamped.get("pack_turn").is_none(),
+            "clamp replaces the payload and drops pack_turn; rewriting \
+             h_budget_phase2 after clamp would lie about a key the client \
+             no longer has. got {:?}",
+            clamped.get("pack_turn")
+        );
+        assert_eq!(
+            peek_control_mode(&world_id).expect("post-clamp mode"),
+            roam_mode,
+            "clamp is not a ladder turn"
+        );
+        assert_eq!(
+            peek_overload_streak_k(&world_id).expect("post-clamp streak"),
+            roam_k
+        );
+        let inp = peek_last_unify_inputs(&world_id).expect("post-clamp UnifyInputs");
+        assert!((inp.h_budget - roam_h).abs() < 1e-12);
+
+        // Unclamped pack-API path still matches UNIFY-2404: h^(2)=8000-R_stream.
+        let packed = pack_context(comprehend_file_req(&world_id, &cache, r00)).expect("unclamped");
+        assert!(packed.get("clamped").is_none() || packed["clamped"] == false);
+        let r = packed["stream_tokens"].as_u64().expect("stream_tokens") as f64;
+        let h2 = packed["pack_turn"]["h_budget_phase2"]
+            .as_f64()
+            .expect("2404 stamp");
+        let want = DEFAULT_RESPONSE_BUDGET_TOKENS as f64 - r;
+        assert!(
+            (h2 - want).abs() < 1e-12,
+            "unclamped r00 h_budget_phase2={h2} must equal B-R={want}"
+        );
+        if (r - 148.0).abs() < 1e-12 {
+            assert!(
+                (h2 - 7852.0).abs() < 1e-12,
+                "r00 R=148 ⇒ h^(2)=7852, got {h2}"
+            );
+        }
+        assert_eq!(packed["pack_turn"]["units_commensurate"], false);
+        assert_eq!(
+            peek_control_mode(&world_id).expect("still roam mode"),
+            roam_mode
+        );
+
+        eprintln!(
+            "UNIFY-2405 clamp refusal\tclamped=true\tpack_turn=absent\tmode={}\tk={roam_k}\troam_h={roam_h}\tunclamped_h2={h2}",
+            roam_mode.as_str()
+        );
         forget_world_for_test(&world_id);
     }
 
