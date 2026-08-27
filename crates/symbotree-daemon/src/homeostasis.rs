@@ -397,6 +397,8 @@ impl HomeostasisState {
         // UNIFY-2403: store production inputs for an O(1) shadow `unify_turn`.
         // Do not assign keep-set \(h^{(k)}\) into this call. Production \(h\)
         // stays Phase 2 `budget - retained_tokens` (see `mapped_unify_inputs`).
+        // UNIFY-2404: comprehend must not call `on_turn` (double-step of this
+        // fatigue automaton on a read-only STREAM pack).
         self.last_unify_inputs = Some(inputs.clone());
         let ctrl = unify_turn(&inputs);
         self.apply_unify_control(&ctrl, base_threshold);
@@ -927,6 +929,74 @@ mod tests {
         assert_eq!(neg.mode, ControlMode::ThresholdUp);
         assert_eq!(h.control_mode, prod, "shadow must not write the ladder");
         assert_eq!(h.unify_reason, "clf_residual_ok");
+    }
+
+    /// UNIFY-2404: Fast-band \(M=0\) is not the overload-band random variable.
+    /// Force ThresholdUp / Shedding / RoamOnly / \(h<0\) on cloned inputs.
+    /// Production `control_mode` must not move.
+    #[test]
+    fn unify_2404_overload_band_shadow_does_not_write_production() {
+        let mut h = HomeostasisState::new(90.0).with_adaptive(false);
+        h.on_turn(4_000, 4_000, 8_000, 0, 90.0, false);
+        let prod = h.control_mode;
+        assert_eq!(prod, ControlMode::Fast);
+        let base = h.last_unify_inputs().expect("Phase 2 inputs").clone();
+        let tau = base.tau;
+        let keep_h = 0.5; // r00 unit-cost leftover (nodes); not assigned to on_turn
+        let phase2_h = base.h_budget;
+        assert!(phase2_h >= 0.0 && keep_h >= 0.0);
+
+        let mut fast_keep = base.clone();
+        fast_keep.h_budget = keep_h;
+        assert_eq!(unify_turn(&base).mode, ControlMode::Fast);
+        assert_eq!(unify_turn(&fast_keep).mode, ControlMode::Fast);
+
+        let mut hneg = base.clone();
+        hneg.h_budget = -1.0;
+        let mut hneg_keep = base.clone();
+        hneg_keep.h_budget = keep_h;
+        assert_eq!(unify_turn(&hneg).mode, ControlMode::ThresholdUp);
+        assert_eq!(unify_turn(&hneg_keep).mode, ControlMode::Fast);
+
+        let mut load_up = base.clone();
+        load_up.load = tau + 0.1;
+        load_up.h_budget = phase2_h;
+        let mut load_up_keep = load_up.clone();
+        load_up_keep.h_budget = keep_h;
+        assert_eq!(unify_turn(&load_up).mode, ControlMode::ThresholdUp);
+        assert_eq!(unify_turn(&load_up_keep).mode, ControlMode::ThresholdUp);
+
+        let mut shed = base.clone();
+        shed.load = 1.5 * tau + 0.1;
+        let mut shed_keep = shed.clone();
+        shed_keep.h_budget = keep_h;
+        assert_eq!(unify_turn(&shed).mode, ControlMode::Shedding);
+        assert_eq!(unify_turn(&shed_keep).mode, ControlMode::Shedding);
+
+        let mut roam = base.clone();
+        roam.load = 2.0 * tau + 0.1;
+        let mut roam_keep = roam.clone();
+        roam_keep.h_budget = keep_h;
+        assert_eq!(unify_turn(&roam).mode, ControlMode::RoamOnly);
+        assert_eq!(unify_turn(&roam_keep).mode, ControlMode::RoamOnly);
+
+        let mut mixed = base.clone();
+        mixed.load = 1.6 * tau;
+        mixed.h_budget = -1.0;
+        let mut mixed_keep = mixed.clone();
+        mixed_keep.h_budget = keep_h;
+        assert_eq!(unify_turn(&mixed).mode, ControlMode::RoamOnly);
+        assert_eq!(unify_turn(&mixed_keep).mode, ControlMode::Shedding);
+
+        assert_eq!(
+            h.control_mode, prod,
+            "overload-band shadow must not on_turn"
+        );
+        assert_eq!(
+            h.last_unify_inputs().unwrap().h_budget,
+            phase2_h,
+            "production h stays Phase 2 token slack"
+        );
     }
 
     #[test]
