@@ -2897,12 +2897,9 @@ mod tests {
     #[test]
     fn ident_index_prefers_const_item_over_call_expression() {
         let src = "const PLAYBOOKS: i32 = 1;\nfn use_it() { let _ = PLAYBOOKS; }\n";
-        let parsed =
-            symbotree_parser::parse_source("catalog.rs", src, Language::Rust).unwrap();
+        let parsed = symbotree_parser::parse_source("catalog.rs", src, Language::Rust).unwrap();
         let mut cache = AstCache::open_in_memory().unwrap();
-        cache
-            .upsert_parse_with_ident_source(&parsed, src)
-            .unwrap();
+        cache.upsert_parse_with_ident_source(&parsed, src).unwrap();
         let hit = cache
             .node_by_ident("catalog.rs", "PLAYBOOKS")
             .unwrap()
