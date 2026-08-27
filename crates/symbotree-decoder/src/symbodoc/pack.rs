@@ -12,9 +12,10 @@
 //! `knapsack_evict_b` runs exact 0-1 DP when \(n(B+1)\) fits the cell cap
 //! (OPT-evict-b-exact); otherwise density-greedy \(\tfrac12\)-approx.
 //! MUST `cost=0` is the correctness patch, not a substitute for OPT.
-//! Adaptive prefix is \(O(1)\) on `schema_emitted`. Approx-PPR is
-//! \(O(k(|V|+|E|))\) with \(k\le 43\), \(d=0.85\), \(\alpha=0.15\) — same
-//! class as world roam, not UG-hard Cheeger. Empty-Δ is hash equality over
+//! Adaptive prefix is \(O(1)\) on `schema_emitted`. Approx-PPR is residual
+//! forward-push (UNIFY-2400 Phase 1) on the claim graph: \(O(\#\text{edges
+//! examined})\) ACL, \(\alpha=0.15\), same kernel as WORLD roam — not UG-hard
+//! Cheeger and not a second power-iteration copy. Empty-Δ is hash equality over
 //! selected ids / \(H(S)\): \(O(|C|)\) compare, no re-emit. Threshold floor
 //! is \(O(1)\) vs \(\lvert C_q\rvert\).
 //!
@@ -36,6 +37,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::media_adapter::knapsack_evict_b;
 use symbotree_core::content_hash;
+use symbotree_core::residual::{ppr, PushOptions, ResidualGraph, DEFAULT_EPSILON};
 use symbotree_stream::{
     pagerank, percentile_cutoff, RankOptions, StructuralGraph, SEMANTIC_ANCHOR_SCORE,
 };
@@ -456,66 +458,33 @@ fn personalized_pagerank(claims: &[&Claim], query: &str) -> HashMap<u64, f64> {
     if n == 0 {
         return HashMap::new();
     }
-    let d = DOCS_PPR_DAMPING;
-    let alpha = DOCS_PPR_ALPHA;
-    let ids: Vec<u64> = claims.iter().map(|c| c.id).collect();
-
-    let mut p = vec![0.0; n];
-    let mut mass = 0.0;
+    // Same adapter as WORLD roam: ResidualGraph::from_edges + ppr. Edges stay
+    // the claim relatedness graph (not a second design); teleport is query/MUST.
+    let mut sources: Vec<(u32, f64)> = Vec::new();
     for (i, c) in claims.iter().enumerate() {
         if query_hit(c, query) || c.modality == ClaimModality::Must {
-            p[i] = 1.0;
-            mass += 1.0;
+            sources.push((i as u32, 1.0));
         }
     }
-    if mass <= f64::EPSILON {
-        let u = 1.0 / n as f64;
-        p.fill(u);
-    } else {
-        for v in &mut p {
-            *v /= mass;
-        }
-    }
-
-    let mut outs: Vec<Vec<usize>> = vec![Vec::new(); n];
+    let mut edges: Vec<(u32, u32)> = Vec::new();
     for (i, a) in claims.iter().enumerate() {
         for (j, b) in claims.iter().enumerate() {
             if i != j && claims_related(a, b) {
-                outs[i].push(j);
+                edges.push((i as u32, j as u32));
             }
         }
     }
-
-    let mut r = p.clone();
-    for _ in 0..DOCS_PPR_MAX_ITERS {
-        let mut next: Vec<f64> = p.iter().map(|pv| alpha * pv).collect();
-        let mut dangling = 0.0;
-        for i in 0..n {
-            let share = d * r[i];
-            if outs[i].is_empty() {
-                dangling += share;
-            } else {
-                let u = share / outs[i].len() as f64;
-                for &j in &outs[i] {
-                    next[j] += u;
-                }
-            }
-        }
-        if dangling > 0.0 {
-            let u = dangling / n as f64;
-            for v in &mut next {
-                *v += u;
-            }
-        }
-        let delta: f64 = r.iter().zip(next.iter()).map(|(a, b)| (a - b).abs()).sum();
-        r = next;
-        if delta < 1e-8 {
-            break;
-        }
-    }
-    ids.into_iter()
+    let graph = ResidualGraph::from_edges(n, &edges);
+    let opt = PushOptions {
+        alpha: DOCS_PPR_ALPHA,
+        epsilon: DEFAULT_EPSILON,
+        max_pushes: 1_000_000,
+    };
+    let (state, _stats) = ppr(&graph, &sources, &opt);
+    claims
+        .iter()
         .enumerate()
-        .map(|(i, id)| (id, r[i]))
+        .map(|(i, c)| (c.id, state.reserve[i]))
         .collect()
 }
 
