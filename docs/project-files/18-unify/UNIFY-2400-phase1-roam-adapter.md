@@ -40,17 +40,30 @@ Honesty (roam `guidance.residual`): `nodes_touched`, `residual_l1` (\(\|r\|_1\))
 
 ## Metrics actually measured
 
-Recorded by `cargo test -p symbotree-daemon residual_roam` and the world roam tests (see local CI log). Targets:
+Local CircleCI product parity (cloud GHA/CircleCI billing-blocked; this is the merge gate):
 
-| Claim | Target | Test |
-|-------|--------|------|
-| Locality | two 8-hub continents: `nodes_touched=8`, B-side \(\pi=0\), `nodes_touched/graph_n ≤ 0.5` | `locality_two_continents_nodes_touched_half_and_b_zero` |
-| Certificate | \(\|r\|_1\) reported and \(\le n\cdot\varepsilon\cdot 7\) on an 8-clique | `certificate_residual_l1_reported_and_at_most_epsilon_envelope` |
-| Uniform-teleport refuse | empty focus ⇒ `skipped`, no B leak | `empty_focus_does_not_uniform_teleport_into_other_continent` |
-| Bit-stable hub ids | roam landed hub: path set unchanged; roam `samples/hello/hello.rs`: path set = land \(\cup\) that file | `roam_hub_ids_bit_stable_on_samples_hello` |
-| Honesty | roam JSON carries `residual_l1`, `nodes_touched`, source hub; \(\|r\|_1\le\) envelope | `roam_residual_honesty_reports_certificate_and_local_touch` |
-| STREAM-304 freeze | unchanged (kernel still unused by `rank.rs`) | existing stream tests |
-| Allowlist | `AUTONOMY_EDGE_TOOLS` byte-stable; `mcp_tools_new=0` | existing allowlist tests |
+| Gate | Result |
+|------|--------|
+| `cargo fmt --all -- --check` | PASS |
+| `cargo clippy --workspace --all-targets -- -D warnings` | PASS |
+| `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 cargo test --workspace` | PASS (parser `from_env_overrides` vs `from_env_ignores` env-race under default parallelism; `--test-threads=1` → 55/55). Daemon lib 442/442. |
+| `cargo test -p symbotree-core residual` | PASS 9/9 |
+| `cargo test -p symbotree-stream --lib` | PASS 29/29 including `ctxpack_2302_dense_vs_hashmap_equality_on_stream_304` |
+| ruff + `SYMBOTREE_SKIP_LIVE=1 pytest -m 'not integration'` | PASS 626 passed, 18 deselected |
+| `bootstrap.sh` ×2 | PASS, `second_bootstrap_seconds=0` |
+| differential SAST vs `origin/main` | PASS `finding_count=0` on 4 changed Rust files |
+
+Adapter claims:
+
+| Claim | Measured | Test |
+|-------|----------|------|
+| Locality | `nodes_touched=8`, `graph_n=16`, ratio \(=0.5\), B-side \(\pi=0\) | `locality_two_continents_nodes_touched_half_and_b_zero` |
+| Certificate | \(\|r\|_1\) reported, \(\ge 0\), \(\le n\cdot\varepsilon\cdot 7\) on an 8-clique | `certificate_residual_l1_reported_and_at_most_epsilon_envelope` |
+| Uniform-teleport refuse | empty focus ⇒ `skipped`, \(\pi\) map empty | `empty_focus_does_not_uniform_teleport_into_other_continent` |
+| Bit-stable hub ids | landed-hub roam: path set unchanged; `samples/hello/hello.rs`: path set = land \(\cup\) that file | `roam_hub_ids_bit_stable_on_samples_hello` |
+| Honesty | roam JSON `guidance.residual` has `residual_l1`, `nodes_touched`, source hub | `roam_residual_honesty_reports_certificate_and_local_touch` |
+| STREAM-304 freeze | keep-set Jaccard / dense-vs-HashMap green; `rank.rs` not a caller | stream lib tests |
+| Allowlist | `AUTONOMY_EDGE_TOOLS` byte-stable; `mcp_tools_new=0` | `ctxpack_1801_leaves_the_public_edge_tool_list_unchanged` |
 
 ---
 
