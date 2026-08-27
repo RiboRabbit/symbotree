@@ -126,14 +126,14 @@ Plasticity unset/0. `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`.
 
 | Gate | Result |
 |---|---|
-| `cargo fmt --all -- --check` | *(filled after CI)* |
-| `cargo clippy --workspace --all-targets -- -D warnings` | *(filled)* |
-| `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 cargo test --workspace` | *(filled)* |
-| `cargo test -p symbotree-parser -- --test-threads=1` | *(filled)* |
-| ruff + `SYMBOTREE_SKIP_LIVE=1 pytest -m 'not integration'` | *(filled)* |
-| `bootstrap.sh` ×2 | *(filled)* |
-| differential SAST vs `origin/main` | *(filled)* |
-| Allowlist | `mcp_tools_new=0`; no `tickets.yaml` pending |
+| `cargo fmt --all -- --check` | PASS |
+| `cargo clippy --workspace --all-targets -- -D warnings` | PASS |
+| `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 cargo test --workspace` | PASS (0 failed). Daemon lib **462/462** (2403 459 + 3 `unify_2404_*`). Core lib **53/53**. Stream lib **33/33**. Parser 55/55 under workspace parallelism. |
+| `cargo test -p symbotree-parser -- --test-threads=1` | PASS 55/55 lib + 3 polyglot (env-race flake not "fixed") |
+| ruff + `SYMBOTREE_SKIP_LIVE=1 pytest -m 'not integration'` | PASS 626 passed, 18 deselected |
+| `bootstrap.sh` ×2 | PASS, `BOOTSTRAP_B_SECONDS=0.003` |
+| differential SAST vs `origin/main` | PASS `finding_count=0` `blocking=0` on 3 changed Rust files (`homeostasis.rs`, `platform.rs`, `world.rs`). MCP `run_sast_scan` on the same three: `failures=0`, `mcp_tools_new=0`. |
+| Allowlist | PASS `ctxpack_1801_leaves_the_public_edge_tool_list_unchanged`; `mcp_tools_new=0`; `tickets.yaml` untouched |
 
 2401 / 2402 / 2403 / Phase 1–4 / STREAM freeze / SMT still hold via existing tests (not deleted).
 
