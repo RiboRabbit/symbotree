@@ -5,8 +5,10 @@
 //!
 //! Continents are Cargo crates under `crates/`. `land` builds a budgeted L0–L1
 //! atlas (every continent + hubs) under LAND*/B ≤ 0.35; `roam` patches the
-//! horizon with Approx-PPR focus under residual B, evicting by value density
-//! before the dispatch-point clamp can amputate a happy-path reply.
+//! horizon with residual forward-push PPR (`symbotree_core::residual`, teleport
+//! \(t=\delta_s\), \(\alpha=0.15\)) under residual B, evicting by value density
+//! before the dispatch-point clamp can amputate a happy-path reply. STREAM-302
+//! dense PageRank is not a roam caller.
 //!
 //! WORLD-3303 adds hierarchical travel on the Cargo continent meta-graph
 //! (Dijkstra/A* with `fast`|`safe`|`hunt` policy) and k-hop corridor probe —
@@ -58,6 +60,7 @@ use crate::platform::{
 #[cfg(test)]
 use crate::quotient::greedy_cover;
 use crate::quotient::{build_buckets, emit_hub_rows, stats_json, QuotientInstance, QuotientStats};
+use crate::residual_roam::{self, LabeledHub, ResidualRoamHonesty};
 use crate::structured_refuse::{
     land_budget_floor_refuse, roam_focus_absent_refuse, roam_focus_not_file_refuse,
     world_id_blank_refuse,
@@ -2526,6 +2529,46 @@ pub fn pack_context_land(req: &PackContextRequest) -> Result<Value, PlatformErro
     Ok(payload)
 }
 
+fn locus_as_labeled_hub(h: &HorizonLocus) -> LabeledHub {
+    LabeledHub {
+        path: h.path.clone(),
+        continent: h.continent.clone(),
+    }
+}
+
+/// Score horizon hubs with residual forward-push. Membership is unchanged
+/// (bank nodes participate in the graph for locality but are not promoted).
+/// Density becomes \(\pi\) so eviction order = reverse(rank) on this turn.
+fn apply_residual_roam_scores(
+    horizon: &mut [HorizonLocus],
+    hub_bank: &[HorizonLocus],
+    focus_paths: &[String],
+) -> ResidualRoamHonesty {
+    let hz: Vec<LabeledHub> = horizon.iter().map(locus_as_labeled_hub).collect();
+    let bank: Vec<LabeledHub> = hub_bank.iter().map(locus_as_labeled_hub).collect();
+    let out = residual_roam::roam_push_union(&hz, &bank, focus_paths, ROAM_TELEPORT_ALPHA);
+    if out.honesty.skipped {
+        return out.honesty;
+    }
+    // Only rewrite the source continent(s). Other continents keep land
+    // density so eviction cannot drop them just because local t put π=0
+    // on a disconnected component (bit-stable hub ids).
+    let source_continents: HashSet<String> = horizon
+        .iter()
+        .filter(|h| focus_paths.iter().any(|p| p == &h.path))
+        .map(|h| h.continent.clone())
+        .collect();
+    for h in horizon.iter_mut() {
+        if !source_continents.contains(&h.continent) {
+            continue;
+        }
+        if let Some(&pi) = out.pi.get(&h.path) {
+            h.value = pi * (h.stream_tokens.max(1) as f64);
+        }
+    }
+    out.honesty
+}
+
 /// `mode=roam`: focus-driven horizon patch; never exceeds B (eviction ≻ clamp).
 pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformError> {
     let world_id = world_id_or_refuse!(req);
@@ -2626,7 +2669,6 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
     })?;
 
     let mut cache = open_cache(req.cache.as_deref())?;
-    let n_focus = focus_paths.len().max(1) as f64;
     state.active_context = ctx;
     let threshold = state.homeostasis.effective_threshold(threshold);
     let admit_new = state.homeostasis.pre_admit_allows_new_continents();
@@ -2655,14 +2697,14 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
         let (stream_tokens, body, h_node) = pack_hub(&mut cache, &path_buf, threshold, &tokenizer)?;
         let masked = is_masked_signal(path, &body);
         let onto = score_locus(path, &continent, stream_tokens, masked, ctx);
-        let teleport = ROAM_TELEPORT_ALPHA / n_focus;
-        // Optional roam bias e^{βσ}; eviction ≻ clamp still holds.
-        let value = (teleport * 1000.0 + stream_tokens as f64) * sigma_bias(onto.score);
+        // Placeholder until residual PPR overwrites density = π (σ tint stays
+        // on the JSON locus row; walk mass is the kernel certificate).
+        let value = (stream_tokens as f64).max(1.0) * sigma_bias(onto.score);
         if let Some(existing) = state.horizon.iter_mut().find(|h| h.path == *path) {
             existing.stream_tokens = stream_tokens;
             existing.body = body;
             existing.h_node = h_node;
-            existing.value = existing.value * (1.0 - ROAM_TELEPORT_ALPHA) + value;
+            existing.value = value;
         } else {
             state.horizon.push(HorizonLocus {
                 path: path.clone(),
@@ -2675,11 +2717,9 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
         }
     }
 
-    for h in &mut state.horizon {
-        if !focus_paths.iter().any(|p| p == &h.path) {
-            h.value *= 1.0 - ROAM_TELEPORT_ALPHA;
-        }
-    }
+    let residual_honesty =
+        apply_residual_roam_scores(&mut state.horizon, &state.hub_bank, &focus_paths);
+    let residual_json = residual_honesty.to_json();
 
     state.homeostasis.continents_refused = continents_refused;
     state.homeostasis.set_hub_cap_from_len(state.horizon.len());
@@ -2739,6 +2779,7 @@ pub fn pack_context_roam(req: &PackContextRequest) -> Result<Value, PlatformErro
                 "sigma_bias_beta": SIGMA_BIAS_BETA,
                 "soak_force_unseen": force_unseen,
                 "focus_token": SOAK_FORCE_UNSEEN_FOCUS,
+                "residual": residual_json.clone(),
             },
             "raw_tokens": horizon_tokens,
             "stream_tokens": horizon_tokens,
@@ -5304,6 +5345,169 @@ mod tests {
         assert!(
             roam["horizon_tokens"].as_u64().unwrap() as usize <= DEFAULT_RESPONSE_BUDGET_TOKENS
         );
+    }
+
+    fn snapshot_horizon_paths(world_id: &str) -> Vec<String> {
+        world_registry()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(world_id)
+            .map(|s| {
+                let mut paths: Vec<String> = s.horizon.iter().map(|h| h.path.clone()).collect();
+                paths.sort();
+                paths
+            })
+            .unwrap_or_default()
+    }
+
+    fn roam_req_for(
+        world_id: &str,
+        cache: &Path,
+        since: Option<String>,
+        focus: Vec<String>,
+    ) -> PackContextRequest {
+        PackContextRequest {
+            paths: vec![],
+            path: None,
+            hash: None,
+            node_id: None,
+            content_hash: None,
+            mode: "roam".into(),
+            threshold: Some(90.0),
+            depth: None,
+            budget_tokens: Some(DEFAULT_RESPONSE_BUDGET_TOKENS),
+            session_id: Some(world_id.to_string()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+            world_id: Some(world_id.to_string()),
+            since,
+            h_s: None,
+            focus,
+            policy: None,
+            from: None,
+            to: None,
+            dest: None,
+            k: None,
+            context: None,
+            quest: None,
+        }
+    }
+
+    /// UNIFY-2400 Phase 1: residual honesty is falsifiable, not flavor.
+    #[test]
+    fn roam_residual_honesty_reports_certificate_and_local_touch() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-roam-residual.db");
+        let world_id = format!("test-roam-residual-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let focus = land["hubs"][0]["path"]
+            .as_str()
+            .expect("hub path")
+            .to_string();
+        let roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![focus.clone()],
+        ))
+        .expect("roam");
+        let residual = &roam["guidance"]["residual"];
+        assert_eq!(residual["kernel"], "forward_push");
+        assert_eq!(residual["certificate"], "l1_error_le_residual_l1");
+        assert_eq!(residual["skipped"], false);
+        assert_eq!(roam["guidance"]["teleport_alpha"], ROAM_TELEPORT_ALPHA);
+        let nodes_touched = residual["nodes_touched"].as_u64().unwrap() as usize;
+        let continent_size = residual["continent_size"].as_u64().unwrap() as usize;
+        let graph_n = residual["graph_n"].as_u64().unwrap() as usize;
+        let residual_l1 = residual["residual_l1"].as_f64().unwrap();
+        assert!(graph_n >= continent_size && continent_size >= 1);
+        assert!(nodes_touched >= 1);
+        assert!(
+            nodes_touched <= continent_size,
+            "nodes_touched={nodes_touched} leaked past continent_size={continent_size}"
+        );
+        assert!(
+            (nodes_touched as f64) / (graph_n as f64) <= 0.5 || graph_n < 2 * continent_size,
+            "nodes_touched/graph_n={nodes_touched}/{graph_n} > 0.5 on a multi-continent graph"
+        );
+        assert!(residual_l1 >= 0.0 && residual_l1.is_finite());
+        let envelope = (graph_n as f64) * residual["epsilon"].as_f64().unwrap() * 64.0;
+        assert!(
+            residual_l1 <= envelope.max(1e-6),
+            "residual_l1={residual_l1} > envelope {envelope}"
+        );
+        assert_eq!(residual["source_hubs"][0], focus);
+        forget_world_for_test(&world_id);
+    }
+
+    /// Hub ids vs current roam: membership is unchanged when roaming an
+    /// already-landed hub, and is land ∪ {samples/hello/hello.rs} when that
+    /// file is admitted under B=8000. If this fails, stop — do not loosen.
+    #[test]
+    fn roam_hub_ids_bit_stable_on_samples_hello() {
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-roam-hello.db");
+        let world_id = format!("test-roam-hello-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let land_paths = snapshot_horizon_paths(&world_id);
+        assert!(!land_paths.is_empty(), "land must retain hubs");
+        let landed_focus = land["hubs"][0]["path"]
+            .as_str()
+            .expect("hub path")
+            .to_string();
+        let roam_same = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![landed_focus],
+        ))
+        .expect("roam landed hub");
+        assert_eq!(roam_same["clamped"], false);
+        assert_eq!(
+            snapshot_horizon_paths(&world_id),
+            land_paths,
+            "roaming an already-landed hub must not change hub ids"
+        );
+        forget_world_for_test(&world_id);
+
+        let world_hello = format!("test-roam-hello-file-{}", std::process::id());
+        let land2 = pack_context_land(&land_request(&world_hello, &cache)).expect("land2");
+        let mut expected = snapshot_horizon_paths(&world_hello);
+        let focus = "samples/hello/hello.rs".to_string();
+        assert!(
+            workspace_root().join(&focus).is_file(),
+            "samples/hello/hello.rs must exist"
+        );
+        let roam_hello = pack_context_roam(&roam_req_for(
+            &world_hello,
+            &cache,
+            land2["H(S)"].as_str().map(str::to_string),
+            vec![focus.clone()],
+        ))
+        .expect("roam hello");
+        assert_eq!(roam_hello["clamped"], false);
+        if !expected.iter().any(|p| p == &focus) {
+            expected.push(focus.clone());
+        }
+        expected.sort();
+        expected.dedup();
+        let got = snapshot_horizon_paths(&world_hello);
+        assert_eq!(
+            got, expected,
+            "hub ids diverged vs current roam membership (land ∪ samples/hello/hello.rs); \
+             do not paper over with a looser compare"
+        );
+        assert_eq!(roam_hello["guidance"]["residual"]["skipped"], false);
+        let patch_paths: Vec<&str> = roam_hello["patch"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|v| v["path"].as_str())
+            .collect();
+        assert!(
+            patch_paths.contains(&focus.as_str()),
+            "roam patch must include samples/hello/hello.rs, got {patch_paths:?}"
+        );
+        forget_world_for_test(&world_hello);
     }
 
     #[test]
