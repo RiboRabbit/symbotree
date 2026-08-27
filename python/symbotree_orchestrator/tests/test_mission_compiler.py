@@ -157,6 +157,12 @@ def test_comprehend_intent_explores_instead_of_refuse_or_mut():
     assert compare["playbook_id"] == "explore_unknown_crate"
     mut_file = compile_mission("parameterized_query on samples/intent/raw_sql.rs")
     assert mut_file["playbook_id"] == "mutate_via_template"
+    nav_file = compile_mission("navigate path to platform.rs continent")
+    assert nav_file["playbook_id"] == "world_navigate"
+    heavy_file = compile_mission(
+        "heavy roam explore roam world.rs outlier T=853"
+    )
+    assert heavy_file["playbook_id"] == "heavy_roam_explore"
 
 
 def test_novel_splice_full():
