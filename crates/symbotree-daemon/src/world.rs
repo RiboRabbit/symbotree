@@ -718,7 +718,8 @@ pub(crate) fn bind_stream_ingest_for_world(
     true
 }
 
-/// Production + test read of the live `PackTurnResidual`.
+/// Test/CI helper: live `PackTurnResidual` after product land/roam/comprehend.
+#[cfg(test)]
 pub(crate) fn peek_pack_turn(world_id: &str) -> Option<PackTurnResidual> {
     world_registry()
         .lock()
