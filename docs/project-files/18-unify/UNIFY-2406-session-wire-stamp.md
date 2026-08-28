@@ -106,16 +106,16 @@ Plasticity unset/0. `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`.
 
 | Gate | Result |
 |---|---|
-| `cargo fmt --all -- --check` | (fill after local CI) |
-| `cargo clippy --workspace --all-targets -- -D warnings` | (fill after local CI) |
-| `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 cargo test --workspace` | (fill after local CI) |
-| `cargo test -p symbotree-parser -- --test-threads=1` | (fill after local CI) |
-| ruff + `SYMBOTREE_SKIP_LIVE=1 pytest -m 'not integration'` | (fill after local CI) |
-| `bootstrap.sh` ×2 | (fill after local CI) |
-| differential SAST vs `origin/main` | (fill after local CI) |
-| Allowlist | `mcp_tools_new=0`; `tickets.yaml` untouched |
+| `cargo fmt --all -- --check` | PASS |
+| `cargo clippy --workspace --all-targets -- -D warnings` | PASS |
+| `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 cargo test --workspace` | PASS (0 failed). Daemon lib **467/467** (2405 465 + 2 `unify_2406_*`). Core lib **53/53**. Stream lib **33/33**. Parser 55/55 under workspace parallelism. |
+| `cargo test -p symbotree-parser -- --test-threads=1` | PASS 55/55 lib + 3 polyglot (env-race flake not "fixed") |
+| ruff + `SYMBOTREE_SKIP_LIVE=1 pytest -m 'not integration'` | PASS 623 passed, 3 skipped, 18 deselected |
+| `bootstrap.sh` ×2 | PASS, `BOOTSTRAP2_SECONDS=0.005` |
+| differential SAST vs `origin/main` | PASS `finding_count=0` `failed=0` `--fail-on-findings` exit 0 on 2 changed Rust files (`platform.rs`, `world.rs`). MCP `run_sast_scan` on the same two: `failures=0`, `mcp_tools_new=0`. |
+| Allowlist | PASS `mcp_tools_new=0`; `tickets.yaml` untouched |
 
-2401 / 2402 / 2403 / 2404 / 2405 / Phase 1–4 / STREAM freeze / SMT still hold via existing tests (not deleted).
+2401 / 2402 / 2403 / 2404 / 2405 / Phase 1–4 / STREAM freeze / SMT still hold via existing tests (not deleted). Measured 2406 rows: dispatch \(B=20\) r00 `clamped=true` `wire.pack_turn=absent` session this-pack `None` honesty fallback `roam_h=4576` mode `fast` \(k=0\); unclamped follow-up \(h^{(2)}=7852\) when \(R=148\); clamped edit `edit_clamped=true` this-pack still `7852`.
 
 ---
 
