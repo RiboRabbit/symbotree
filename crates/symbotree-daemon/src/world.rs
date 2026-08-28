@@ -20,6 +20,8 @@
 //! WORLD-3305 adds `mode=evolve`: CACHE structural Δ (changed subtree roots)
 //! → Pack(Δ) → Merge into S → Evict_B → Merkle H(S)_{t+1}. Patch only — never
 //! a full continent re-land. σ/quest fields stay passive on evolve loci.
+//! WORLD-4003 adds quotient-hot engram replay as an extra Δ source on evolve
+//! (Λ_hot on E2 m=8; Evict_B so ||S||_c+||Λ_hot||_c≤B; never_reland).
 //!
 //! COGARCH-3512 adds `mode=merge`: same-tenant CRDT \(\sqcup\) of peer world
 //! session horizons (G-Set loci × LWW payload) under budget \(B\); cross-tenant
@@ -46,6 +48,10 @@ use crate::e_infinity_cov::{
     note_soak_schedule, parse_soak_force_unseen_focus, peek_soak_state, record_soak_turn,
     select_unseen_hubs, unseen_remaining, SoakScheduleNote, SoakTurnInput, SCHEDULED_TURN_BUDGET,
     SOAK_FORCE_UNSEEN_FOCUS, TAU_L_SOAK,
+};
+use crate::engram_replay::{
+    attach_lambda_hot, replay_lambda_hot, AtlasLocus, ReplayRequest, ENGRAM_E, QUOTIENT_M,
+    REPLAY_D,
 };
 use crate::homeostasis::{attach_homeostasis, HomeostasisState};
 use crate::online_plasticity::{begin_tint_scope, current_e4_fs_stitch, record_plasticity_turn};
@@ -743,6 +749,30 @@ fn forget_world(world_id: &str) {
 pub fn forget_world_for_test(world_id: &str) {
     discard_stream_ingest_snapshot();
     forget_world(world_id);
+}
+
+/// WORLD-4003: land-horizon atlas loci for quotient mapping (H_node + body).
+/// Does not load engrams. Used by evolve replay and by tests to inject ε.
+pub fn peek_horizon_atlas(world_id: &str) -> Vec<AtlasLocus> {
+    world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(world_id)
+        .map(|s| {
+            s.horizon
+                .iter()
+                .map(|h| AtlasLocus {
+                    path: h.path.clone(),
+                    continent: h.continent.clone(),
+                    stream_tokens: h.stream_tokens,
+                    body: h.body.clone(),
+                    h_node: h.h_node.clone(),
+                    node_id: None,
+                    value: h.value,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// UNIFY-2407: one-turn in-memory snapshot of STREAM ingest taken only on the
@@ -4542,6 +4572,36 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
     let patch_path_set: HashSet<String> = patch_paths.iter().cloned().collect();
     let n_watch = watch.len();
 
+    // WORLD-4003: quotient-hot replay as extra Δ. Select m≤8 archetypes from
+    // the land horizon (O(|H|)); load_last(d=8) per representative locus.
+    // Never land. Never load O(E). Hub-hot is a counterfactual, not the set.
+    let atlas: Vec<AtlasLocus> = horizon
+        .iter()
+        .map(|h| AtlasLocus {
+            path: h.path.clone(),
+            continent: h.continent.clone(),
+            stream_tokens: h.stream_tokens,
+            body: h.body.clone(),
+            h_node: h.h_node.clone(),
+            node_id: None,
+            value: h.value,
+        })
+        .collect();
+    let replay = replay_lambda_hot(&ReplayRequest {
+        root: &gf_workspace_root,
+        world_id: &world_id_owned,
+        caller_tenant_world: None,
+        atlas: &atlas,
+        budget,
+        d: REPLAY_D,
+        m: QUOTIENT_M,
+        e: ENGRAM_E,
+        quotient_omitted: false,
+        use_hub_hot: false,
+    });
+    let lambda_tokens = replay.honesty.lambda_hot_tokens;
+    let replay_preview = replay.records_preview();
+
     let build = |hz: &[HorizonLocus]| {
         let patch: Vec<Value> = hz
             .iter()
@@ -4609,6 +4669,8 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
             "removed": removed,
             "retained": retained,
             "watch_count": n_watch,
+            "never_reland": true,
+            "engram_replay": replay_preview.clone(),
             "guidance": {
                 "policy": "cache_structural_diff",
                 "hash_mode": "structural",
@@ -4617,6 +4679,7 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
                 "residual_theta": WORLD_RESIDUAL_THETA,
                 "pyramid_levels": WORLD_PYRAMID_LEVELS,
                 "never_reland": true,
+                "lambda_hot_replay": true,
             },
             "H(S)": merkle_horizon(hz),
             "raw_tokens": patch_tokens,
@@ -4628,9 +4691,14 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
     };
 
     let offered_tokens: usize = horizon.iter().map(|h| h.stream_tokens).sum();
+    // Evict_B over S reserving ||Λ_hot||_c so ||S||_c+||Λ_hot||_c ≤ B.
+    let cap_for_s = reply_cap.min(budget).saturating_sub(lambda_tokens);
     let (mut payload, mut evicted_count) =
-        evict_until_fits(&mut horizon, reply_cap.min(budget), |hz| build(hz));
-    while horizon.iter().map(|h| h.stream_tokens).sum::<usize>() > budget && !horizon.is_empty() {
+        evict_until_fits(&mut horizon, cap_for_s, |hz| build(hz));
+    while horizon.iter().map(|h| h.stream_tokens).sum::<usize>().saturating_add(lambda_tokens)
+        > budget
+        && !horizon.is_empty()
+    {
         horizon.sort_by(|a, b| {
             value_density(a)
                 .partial_cmp(&value_density(b))
@@ -4646,6 +4714,7 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
     payload["H(S)"] = json!(h_s.clone());
     payload["prior_H(S)"] = json!(prior_h_s);
     payload["since"] = json!(prior_h_s);
+    attach_lambda_hot(&mut payload, &replay, retained_tokens);
 
     if let Some(state) = world_registry()
         .lock()
