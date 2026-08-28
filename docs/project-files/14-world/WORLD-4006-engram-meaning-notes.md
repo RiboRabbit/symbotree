@@ -22,7 +22,7 @@ Fail-closed Hess / NLI check on WORLD-4002 engram STREAM summaries so a hallucin
 
 1. WORLD-4005 is on `origin/main` as merge of PR #333 (`72e15e9`). WORLD-4004 is on main as merge of PR #332 / `2e88997`. This ticket branched from that tip so `team_fluency.rs`, `compile_team_missions`, and 4004 `peg.rs` exist.
 2. SYMBODOC-3805 shipped OpenAPI / hash-equality Hess only. Neural NLI is **not** shipped. Reuse `entails(claim, evidence) -> {support, contradict, unknown, score}` and fail-closed unknown/contradict. Do not retune 3805 constants.
-3. First live pass: Cursor Cloud MCP namespace `symbotree-private-plane` failed discovery (`namespaceStatus=error`); used local unix-socket `symbotreed` (`--socket /tmp/world-4006-hess.sock`). `--allow-tools all` is **local UDS only**, not a public endpoint. Follow-up pass: Cursor `symbotree-private-plane` **ready**; land/roam/evolve/query/edit-pack on that plane. Plane checkout is `origin/main` `72e15e9` (WORLD-4005) so `engram_meaning.rs` session-cache-misses — documented, no invented mode.
+3. Live MCP had three honesty windows: (A) Cursor plane discovery failed → local UDS; (B) Cursor plane ready but checkout was WORLD-4005 `72e15e9` (this PR not deployed) → `engram_meaning.rs` session-cache-miss; (C) after merge PR #334 / plane tip `e89ac8a` = `origin/main`, 4006 **is** on `plane_checkout`. Do not invent a mode. Neural NLI still unshipped.
 4. 4006 is optional lag in the epic: it must not block 4002–4005 already-green paths. If Hess/NLI runtime is unavailable, structured skip/refuse with honesty fields; PEG and team Fluency still work. PEG emit does **not** depend on Hess passing.
 
 ## Input / output
@@ -92,33 +92,33 @@ No closed-form proof that exact-hash \(\tau_{\mathrm{hess}}\) is information-the
 | A10 | 3606 overlap refuse; 3702 mission MCP still unregistered | unit |
 | A11 | \(p\to 1\) honesty unchanged: PEG \(K=8\) \(T=17.12>16.67\); meaning layer does not switch to chat | unit |
 
-## Live reconfirm (Cursor private-plane MCP; plus earlier local-UDS pass)
+## Live reconfirm (Cursor private-plane; 4006 on checkout after PR #334)
 
-`world_id` / `session_id` = `world-4006-hess`. Fluency: compile locally (`explore_unknown_crate` land → roam FILE; Job A `locate_edit` Ĵ=220). After each MCP reply, `--last-reply`. Land (`budget_tokens\ge 3600`) → roam plane-visible `crates/symbotree-daemon/src/engram_ledger.rs` → evolve `never_reland`. `mcp_tools_new=0`; no `mission` tool (compiler `mcp-refuse` = `mission_mcp_locked`). Local CI only. No GitHub Actions.
+`world_id` / `session_id` = `world-4006-hess`. Fluency: compile locally (`explore_unknown_crate` land → roam FILE; Job A `locate_edit` Ĵ=220). After each MCP reply, `--last-reply`. Land (`budget_tokens\ge 3600`) → roam `crates/symbotree-daemon/src/engram_meaning.rs` → evolve `never_reland`. `mcp_tools_new=0`; no `mission` tool. Local CI only. No GitHub Actions.
 
-Hess/NLI proven on **unit fixtures**. Plane checkout is WORLD-4005 (`72e15e9`); `engram_meaning.rs` is not on `plane_checkout` and session-cache-misses (`allowlist=[.symbotree/**,artifacts/**]`). Fluency `named_miss` asked comprehend of that path; **do not invent a mode** and do not retry the same payload. Job A live smoke used plane-visible `allowlist.rs::from_names`. Quiet evolve on this plane has **no** `meaning_refused` key — additive parse (gate A5): pre-4006 JSON still loads. Do **not** claim live neural NLI or `live_K_agent_cursor_swarm`.
+Hess/NLI decision rule is still proven on **unit fixtures**. Live plane now **locates** `check_engram_meaning` (library on `plane_checkout`). Quiet evolve stamps `meaning_refused=false` without scoring a live ε (no new MCP tool). Do **not** claim live neural NLI or `live_K_agent_cursor_swarm`.
 
-### Pass B — Cursor `symbotree-private-plane` (namespace ready)
+### Pass C — deployed MCP (PR #334 merged; plane tip `e89ac8a` = `origin/main`)
 
 | Field | Value |
 |---|---|
 | Cursor MCP `symbotree-private-plane` | **ready** |
 | bytes_source | `plane_checkout` |
-| plane / origin/main tip | `72e15e9` (WORLD-4005); lag_kind=`none` vs origin/main; **4006 not on plane** |
+| plane / origin/main tip | `e89ac8a` (merge PR #334); lag_kind=`none`; **4006 on plane** |
+| daemon file_count | 81 (was 79 pre-4006) |
 | LAND_tokens | 592 |
 | clamped | false |
 | context_loss | false |
 | world_commit_written | true (land + evolve) |
 | never_reland | true |
-| roam path | `crates/symbotree-daemon/src/engram_ledger.rs` (indexed hub) |
+| roam path | `crates/symbotree-daemon/src/engram_meaning.rs` (hit; not a cache-miss) |
 | roam horizon_tokens | 3 |
 | H(S) land → roam → evolve | `68ebdf19…bc55` unchanged |
 | evolve added | 0 |
 | peg_emitted / peg_tau | 0 / 0 (quiet); `peg_watch_len=1`, cap 64 |
-| meaning_refused on plane evolve | **absent** (plane is pre-4006; additive) |
-| query `engram_meaning.rs::check_engram_meaning` | session-cache-miss; documented |
-| Job A `from_names` | node_id=599, hash=`86f1ab79…5f92`, `hash_match_count=1`; edit-pack ok; `land_emitted=false` |
-| team compile K=2 (local compiler) | follow-rate 1.0; Job A `land_emitted=false`; explore teammate lands; `chat_used=false`; `mcp_tools_new=0` |
+| meaning_refused on plane evolve | **false** (key present; quiet, no generated prose) |
+| query `check_engram_meaning` | node_id=2395, hash=`e76ade39…e39b`, `hash_match_count=1`, `bytes_source=plane_checkout` |
+| pack_context edit | ok; `context_loss=false`; Fluency `bind_edit`; `land_emitted=false` |
 | mcp_tools_new | 0 |
 | mission in MCP list | false |
 | pack_context modes invented | false |
@@ -128,9 +128,13 @@ Hess/NLI proven on **unit fixtures**. Plane checkout is WORLD-4005 (`72e15e9`); 
 | live_K_agent_cursor_swarm | **false** |
 | neural NLI claimed | **false** |
 
-### Pass A — local unix MCP (Cursor discovery failed; kept as prior honesty)
+### Pass B — plane ready, PR not deployed yet (`72e15e9` WORLD-4005)
 
-Workspace daemon at 4006 sources: LAND_tokens=1712, H(S) land `5f56941b…8af5` then roam/evolve `aa4689e5…227b`, `meaning_refused=false`, query `check_engram_meaning` node_id=2395. `--allow-tools all` was local UDS only.
+`engram_meaning.rs` session-cache-miss; Job A smoke used `allowlist.rs::from_names` node_id=599; evolve had **no** `meaning_refused` key (additive parse). See evidence `prior_pass_b`.
+
+### Pass A — local unix MCP (Cursor discovery failed)
+
+Workspace daemon at 4006 sources: LAND_tokens=1712, query `check_engram_meaning` node_id=2395. `--allow-tools all` was local UDS only.
 
 ## Non-goals (honored)
 

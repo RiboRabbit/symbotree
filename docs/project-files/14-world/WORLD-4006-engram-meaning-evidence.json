@@ -128,9 +128,12 @@
     "allow_tools_all_on_public_endpoint": false,
     "world_id": "world-4006-hess",
     "session_id": "world-4006-hess",
-    "git_sha_world_commit": "72e15e9880237bda85b699b3931af665165f3039",
-    "plane_daemon_tip": "72e15e9 origin/main WORLD-4005; 4006 sources not on plane_checkout",
-    "lag_kind": "none_vs_origin_main; world_4006_not_on_plane",
+    "pass": "C",
+    "git_sha_world_commit": "e89ac8a22985beb2d3c204df76b1cf1126d22f51",
+    "plane_daemon_tip": "e89ac8a origin/main merge PR#334 WORLD-4006 on plane_checkout",
+    "lag_kind": "none_vs_origin_main",
+    "world_4006_on_plane": true,
+    "daemon_file_count": 81,
     "land": {
       "ok": true,
       "LAND_tokens": 592,
@@ -141,12 +144,12 @@
       "h_s": "68ebdf19826fbf183b0d4bebec02fc46c66f6ee411ebaadcba4f46a5d8b5bc55"
     },
     "roam": {
-      "path": "crates/symbotree-daemon/src/engram_ledger.rs",
+      "path": "crates/symbotree-daemon/src/engram_meaning.rs",
       "ok": true,
       "horizon_tokens": 3,
       "h_s": "68ebdf19826fbf183b0d4bebec02fc46c66f6ee411ebaadcba4f46a5d8b5bc55",
-      "session_cache_miss_new_file": true,
-      "note": "roamed already-indexed hub engram_ledger.rs; engram_meaning.rs session-cache-miss allowlist=[.symbotree/**,artifacts/**]; Fluency named_miss comprehend not retried (same_payload_retry)",
+      "session_cache_miss_new_file": false,
+      "note": "roamed engram_meaning.rs on plane_checkout after PR#334 merge; not a cache-miss",
       "clamped": false,
       "context_loss": false
     },
@@ -160,34 +163,30 @@
       "peg_tau": 0,
       "peg_watch_len": 1,
       "peg_watch_cap": 64,
-      "meaning_refused_key_present": false,
-      "note": "plane pre-4006: meaning_refused absent; additive parse still holds",
+      "meaning_refused_key_present": true,
+      "meaning_refused": false,
+      "note": "quiet evolve stamps meaning_refused=false; Hamming emit unchanged; no generated prose",
       "chat_used": false,
       "mcp_tools_new": 0
     },
-    "query_ast_node_4006_file": {
-      "ok": false,
-      "name": "check_engram_meaning",
-      "path": "crates/symbotree-daemon/src/engram_meaning.rs",
-      "refuse": "session_cache_miss",
-      "invented_mode": false
-    },
     "query_ast_node": {
       "ok": true,
-      "name": "from_names",
-      "path": "crates/symbotree-daemon/src/allowlist.rs",
-      "node_id": 599,
-      "hash": "86f1ab7953377f07103fbc883154e15a53af73e5ad4937f6021099c1216f5f92",
-      "hash_match_count": 1
+      "name": "check_engram_meaning",
+      "path": "crates/symbotree-daemon/src/engram_meaning.rs",
+      "node_id": 2395,
+      "hash": "e76ade399e9b3e979163e66f2e0e70d6ea62860348fbb444c21885c97599e39b",
+      "hash_match_count": 1,
+      "bytes_source": "plane_checkout"
     },
     "pack_context_edit": {
       "ok": true,
       "mode": "edit",
-      "node_id": 599,
-      "hash": "86f1ab7953377f07103fbc883154e15a53af73e5ad4937f6021099c1216f5f92",
+      "node_id": 2395,
+      "hash": "e76ade399e9b3e979163e66f2e0e70d6ea62860348fbb444c21885c97599e39b",
       "hash_match_count": 1,
       "context_loss": false,
-      "land_emitted": false
+      "land_emitted": false,
+      "fluency_continuation": "bind_edit"
     },
     "job_a_smoke": {
       "ok": true,
@@ -214,6 +213,15 @@
     "sticky_e4_fs_stitch": "absent_single_host_poc",
     "live_K_agent_cursor_swarm": false,
     "neural_nli_claimed": false,
+    "hess_scored_live_on_plane": false,
+    "hess_proven_on_unit_fixtures": true,
+    "prior_pass_b_plane_ready_pr_not_deployed": {
+      "plane_tip": "72e15e9 WORLD-4005",
+      "world_4006_on_plane": false,
+      "engram_meaning_rs": "session_cache_miss",
+      "meaning_refused_key_present": false,
+      "job_a_from_names_node_id": 599
+    },
     "prior_local_uds_pass": {
       "cursor_mcp_namespace": "error_discovery_failed",
       "transport": "local_unix_mcp",
