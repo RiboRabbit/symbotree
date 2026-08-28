@@ -135,6 +135,28 @@
     "phase_51_complete_iff": "gate_pass==true",
     "note": "next_open(51)=None means no further child ticket; epic Complete because product gate_pass=true. load0_gate() remains false."
   },
+  "local_ci": {
+    "cloud_ci_used": false,
+    "github_actions_used": false,
+    "load": 0,
+    "bref_fleet_gate_lib": "9 passed",
+    "world_4008_bref_fleet_gate": "17 passed",
+    "world_4007_k_agent_eval": "14 passed",
+    "world_4006_engram_meaning": "14 passed",
+    "world_4005_team_fluency": "24 passed",
+    "world_4004_peg": "15 passed",
+    "world_4003_engram_replay": "14 passed",
+    "world_4002_engram_ledger": "14 passed",
+    "world_3606_orchestrator": "1 passed",
+    "world_3605_agent_leases": "1 passed",
+    "agent_3702_mission_compiler": "1 passed",
+    "world_3608_fleet_kpi_gate": "2 passed",
+    "pytest": "67 passed (test_bref_fleet_gate + test_k_agent_eval + test_catalog + test_peg + test_mission_compiler + test_engram_meaning + test_engram_ledger + test_engram_replay)",
+    "load0_gate_pass": false,
+    "private_plane_live_envelope_gate_pass": true,
+    "log": "/opt/cursor/artifacts/world_4000_local_ci.log",
+    "pytest_log": "/opt/cursor/artifacts/world_4000_pytest.log"
+  },
   "live_mcp": {
     "cursor_mcp_namespace": "ready",
     "transport": "cursor_private_plane",
