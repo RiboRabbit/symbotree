@@ -112,32 +112,32 @@ B4: \(640/22400\approx 1/35\le 1/8\). B5 estimator: \(T_{\mathrm{PEG}}(K=8,p=0.2
 
 ## Live reconfirm (Cursor private-plane; same honesty as 4007)
 
-`world_id` / `session_id` = `world-4008-bref-gate`. Fluency: compile locally. After each MCP reply, `--last-reply`. Land (`budget_tokens\ge 3600`) → roam `crates/symbotree-daemon/src/k_agent_eval.rs` (plane-visible; WORLD-4007 is on `plane_checkout`) → evolve `never_reland`. `mcp_tools_new=0`; no `mission` tool. Local CI only. No GitHub Actions.
+`world_id` / `session_id` = `world-4008-bref-gate`. Fluency: compile locally. After each MCP reply, `--last-reply`. Land (`budget_tokens\ge 3600`) → roam a plane-visible source FILE → travel/probe optional → evolve `never_reland`. `mcp_tools_new=0`; no `mission` tool. Local CI only. No GitHub Actions.
 
 `live_K_agent_cursor_swarm=true` **ONLY** if \(K\) Cursor clients were actually timed. This ticket did **not** time them → `false` with `eval_kind=fixture|estimator`.
 
-`gate_pass=true` **ONLY** if non-fixture evidence satisfies the conjunction. Local CI + estimator is not enough → product `gate_pass=false`.
+`gate_pass=true` **ONLY** if non-fixture evidence satisfies the conjunction. Local CI + estimator + quiet evolve is not enough → product `gate_pass=false`.
 
-Plane tip at land was `580e6cd` (WORLD-4007 merge PR #336). Workspace is this 4008 branch. WORLD-4008 sources are **not** on `plane_checkout` until this PR deploys. Document that lag separately from “MCP down.” Session-staged greenfield stub of `bref_fleet_gate.rs` is the AGENT-3705 empty module (`greenfield_anchor` only), not the workspace aggregator. Roam of already-indexed hub `crates/symbotree-daemon/src/k_agent_eval.rs` hit. Do not invent a mode.
+**Pass B (pre-deploy, PR #337 not on plane):** tip `580e6cd` (WORLD-4007). Session-staged `bref_fleet_gate.rs` was AGENT-3705 `empty_module` (`greenfield_anchor` only). Evolve lacked `gate_pass` / `phase_51_complete` keys (additive parse). Lag `workspace_ahead_of_plane_on_4008_sources` — not “MCP down.”
 
-Live evolve: `ok=true`, `never_reland=true`, `added=0`, `peg_emitted=0`, `peg_tau=0`, `chat_used=false`, `mcp_tools_new=0`, `meaning_refused=false`, `eval_kind=fixture`, `live_K_agent_cursor_swarm=false`, H(S) unchanged from roam `fce7932c…7eb8`. Plane tip is still 4007 so `gate_pass` / `phase_51_complete` keys are **absent** (additive parse). This PR stamps them on quiet evolve after deploy (`gate_pass=false` under 3405).
+**Pass C (this reconfirm, MCP deployed):** plane tip = `origin/main` = `c08f27c` (merge PR #337). `lag_kind=none`. Daemon `file_count=87`. Comprehend `crates/symbotree-daemon/src/bref_fleet_gate.rs` is `bytes_source=plane_checkout`, 6718 raw tokens, **not** the stub. `query_ast_node(name=evaluate_bref_gate)` match_count=1, `node_id=3787`. Quiet evolve stamps `gate_pass=false`, `phase_51_complete=false`, `measurement_kind=fixture_only`. Session write of docs/ is outside plane allowlist (`.symbotree/**`, `artifacts/**`); evidence JSON was surgery-verified then written in the git workspace.
 
 | Field | Value |
 |---|---|
 | Cursor MCP `symbotree-private-plane` | **ready** |
 | bytes_source | `plane_checkout` |
-| plane tip | `580e6cd` (4007); workspace this PR |
-| lag_kind | workspace_ahead_of_plane_on_4008_sources |
-| WORLD-4008 on plane | **false** (until this PR deploys) |
-| daemon file_count | 84 |
-| LAND_tokens | 1712 |
+| plane tip | `c08f27c` (PR #337 on `origin/main`) |
+| lag_kind | **none** |
+| WORLD-4008 on plane | **true** |
+| daemon file_count | 87 |
+| LAND_tokens | 592 |
 | clamped / context_loss | false / false |
 | world_commit_written | true (land + evolve) |
 | never_reland | true |
-| roam path | `crates/symbotree-daemon/src/k_agent_eval.rs` (hit) |
-| roam horizon_tokens | 1192 |
-| H(S) land | `5f56941b…8af5` |
-| H(S) roam → evolve | `fce7932c…7eb8` unchanged |
+| roam path | `crates/symbotree-daemon/src/bref_fleet_gate.rs` (PPR patch empty; comprehend hit) |
+| travel / probe | bootstrap→daemon; `k=1`; `full_dest_dump=false` |
+| H(S) land | `68ebdf19…bc55` |
+| H(S) travel → evolve | `cef16d76…b2c0` null-delta |
 | evolve added | 0 |
 | peg_emitted / peg_tau | 0 / 0 (quiet) |
 | mcp_tools_new | 0 |
@@ -148,8 +148,9 @@ Live evolve: `ok=true`, `never_reland=true`, `added=0`, `peg_emitted=0`, `peg_ta
 | promote_ready | **false** |
 | live_K_agent_cursor_swarm | **false** |
 | eval_kind | fixture / estimator (no live swarm timed) |
-| gate_pass (product) | **false** |
-| phase_51_complete | **false** |
+| gate_pass (product, stamped) | **false** |
+| phase_51_complete (stamped) | **false** |
+| measurement_kind | `fixture_only` |
 
 ## Non-goals (honored)
 
