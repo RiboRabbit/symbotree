@@ -6,7 +6,7 @@
 **Parent lineage:** WORLD-3600 World↔Repo Multi-Agent Field (3601–3608 single-host proven) → AGENT-3700 Fluency → **this epic adds site-local agent trails + prediction-error team protocol** without a second MCP tool  
 **Out of scope by default:** new MCP tool / new `pack_context` mode; public `autonomy-edge` widen; `SYMBOTREE_ALLOW_TOOLS=all` on public; L5 auto-merge to `main`; STREAM-302 rewrite; silent maturity overwrite; whole-repo omniscience; Slack-style agent chat as the coordination primitive
 
-**Evidence:** [`WORLD-4001-feasibility-evidence.json`](./WORLD-4001-feasibility-evidence.json)
+**Evidence:** [`WORLD-4001-feasibility-evidence.json`](./WORLD-4001-feasibility-evidence.json) · [`WORLD-4000-final-live-envelope-evidence.json`](./WORLD-4000-final-live-envelope-evidence.json)
 
 ---
 
