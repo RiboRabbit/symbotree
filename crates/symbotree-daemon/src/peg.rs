@@ -610,6 +610,8 @@ pub fn attach_peg(payload: &mut Value, report: &PegReport) {
         obj.insert("chat_used".into(), json!(false));
         obj.insert("mcp_tools_new".into(), json!(0));
         obj.insert("meaning_refused".into(), json!(false));
+        obj.insert("live_K_agent_cursor_swarm".into(), json!(false));
+        obj.entry("eval_kind".to_string()).or_insert(json!("fixture"));
         obj.insert("peg_watch_len".into(), json!(h.watch_len));
         obj.insert("peg_watch_cap".into(), json!(h.watch_cap));
         obj.insert("peg_ticket".into(), json!(h.ticket));
@@ -625,6 +627,8 @@ pub fn attach_peg(payload: &mut Value, report: &PegReport) {
             g.insert("never_reland".into(), json!(true));
             g.insert("peg".into(), json!(true));
             g.insert("chat_used".into(), json!(false));
+            g.insert("live_K_agent_cursor_swarm".into(), json!(false));
+            g.entry("eval_kind".to_string()).or_insert(json!("fixture"));
         }
     }
 }

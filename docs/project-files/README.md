@@ -289,6 +289,8 @@ artifacts; they are grouped here by role and epic ID.
 | `WORLD-4005-team-fluency-evidence.json` | `WORLD-4005` | Fixture follow-rate ≥0.95; Job A non-steal; mcp_tools_new=0 |
 | `WORLD-4006-engram-meaning-notes.md` | `WORLD-4006` | Fail-closed Hess/NLI on engram STREAM summaries; Hamming emit unchanged |
 | `WORLD-4006-engram-meaning-evidence.json` | `WORLD-4006` | Gold fixture admits; hallucinated ε refuse; mcp_tools_new=0 |
+| `WORLD-4007-k-agent-eval-notes.md` | `WORLD-4007` | K-agent PEG vs chat vs solo eval harness (B5); live swarm honesty |
+| `WORLD-4007-k-agent-eval-evidence.json` | `WORLD-4007` | Closed-form W6; p→1 miss; live_K_agent_cursor_swarm=false |
 
 ## 16 — Ultimate Agent Fluency (AGENT) — Phase 47
 
