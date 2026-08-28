@@ -98,16 +98,16 @@ Plasticity unset/0. `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0`.
 
 | Gate | Result |
 |---|---|
-| `cargo fmt --all -- --check` | pending |
-| `cargo clippy --workspace --all-targets -- -D warnings` | pending |
-| `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 cargo test --workspace` | pending |
-| `cargo test -p symbotree-parser -- --test-threads=1` | pending |
-| ruff + `SYMBOTREE_SKIP_LIVE=1 pytest -m 'not integration'` | pending |
-| `bootstrap.sh` ×2 | pending |
-| differential SAST vs `origin/main` | pending |
-| Allowlist | `mcp_tools_new=0`; `tickets.yaml` untouched |
+| `cargo fmt --all -- --check` | PASS |
+| `cargo clippy --workspace --all-targets -- -D warnings` | PASS (thread-local inits `const { Cell::new(false) }` / `const { RefCell::new(None) }`) |
+| `SYMBOTREE_SIGMA_WEIGHTS_LOAD=0 cargo test --workspace` | PASS (0 failed). Daemon lib **469/469** (2406 467 + 2 `unify_2407_*`). Core lib **53/53**. Stream lib **33/33**. Parser 55/55 under workspace parallelism. |
+| `cargo test -p symbotree-parser -- --test-threads=1` | PASS 55/55 lib + 3 polyglot (env-race flake not "fixed") |
+| ruff + `SYMBOTREE_SKIP_LIVE=1 pytest -m 'not integration'` | PASS 626 passed, 18 deselected |
+| `bootstrap.sh` ×2 | PASS, `BOOTSTRAP2_SECONDS≈0.005` |
+| differential SAST vs `origin/main` | PASS `finding_count=0` `failed=0` `--fail-on-findings` exit 0 on 2 changed Rust files (`platform.rs`, `world.rs`). MCP `run_sast_scan` on the same two: `failures=0`, `mcp_tools_new=0`. |
+| Allowlist | PASS `mcp_tools_new=0`; `tickets.yaml` untouched |
 
-2401 / 2402 / 2403 / 2404 / 2405 / 2406 / Phase 1–4 / STREAM freeze / SMT still hold via existing tests (not deleted).
+2401 / 2402 / 2403 / 2404 / 2405 / 2406 / Phase 1–4 / STREAM freeze / SMT still hold via existing tests (not deleted). Measured 2407 rows (snapshot **before** follow-up unclamped `pack_context()`): dispatch \(B=20\) r00 `clamped=true` `wire.pack_turn=absent` this-pack `None` `roam_stream_n=0` `after_clamp_stream_n=0` honesty \(h^{(2)}=4576=\) roam slack mode `fast` \(k=0\); unclamped follow-up \(h^{(2)}=7852\) `stream_n=1951`; clamped edit `edit_clamped=true` `stream_n=1951` keep \(0.5\).
 
 ---
 
