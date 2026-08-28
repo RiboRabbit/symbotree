@@ -7053,14 +7053,23 @@ phases:
         title: K-agent PEG vs chat vs solo eval harness
         epic: WORLD-4000
         priority: 246
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/14-world/WORLD-4000-budgeted-repo-engram-field-epic.md,
+            crates/symbotree-daemon/src/k_agent_eval.rs,
+            crates/symbotree-daemon/src/bin/k_agent_eval.rs,
+            crates/symbotree-daemon/tests/world_4007_k_agent_eval.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/k_agent_eval.py,
+            python/symbotree_orchestrator/tests/test_k_agent_eval.py,
+            docs/project-files/14-world/WORLD-4007-k-agent-eval-notes.md,
+            docs/project-files/14-world/WORLD-4007-k-agent-eval-evidence.json,
           ]
         notes: >
-          PENDING. First ticket allowed to claim live swarm wall-clock. Estimator
-          alone cannot set live_K_agent_cursor_swarm.
+          IMPLEMENTED. Eval harness compares PEG vs forbidden-chat vs solo Job A
+          under frozen W6. PEG K=8 p=0.25 T=13.28 pass; chat K=8 T=56.8 fail;
+          p→1 PEG T=17.12 miss reported. live_K_agent_cursor_swarm=false
+          (fixture/estimator; no timed multi-client Cursor swarm). Hamming τ=0
+          unchanged. mcp_tools_new=0; mission MCP unregistered. next_open → WORLD-4008.
         depends_on: [WORLD-4004, WORLD-3606]
 
       - id: WORLD-4008

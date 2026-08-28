@@ -1,0 +1,16 @@
+{
+  "ticket": "WORLD-4007",
+  "arms": ["peg", "chat", "solo_job_a"],
+  "p": 0.25,
+  "s": 4,
+  "e": 80,
+  "m": 400,
+  "peg_k8_p025": { "T": 13.28, "w6_pass": true },
+  "chat_k8": { "T": 56.8, "w6_pass": false },
+  "peg_k8_p1": { "T": 17.12, "w6_pass": false },
+  "solo_job_a_gamma": 8.64,
+  "live_K_agent_cursor_swarm": false,
+  "eval_kind": "estimator",
+  "mcp_tools_new": 0,
+  "chat_used": false
+}

@@ -128,6 +128,8 @@ impl MissionReply {
             "mission_steps": self.mission_steps,
             "mcp_tools_new": self.mcp_tools_new,
             "meaning_refused": false,
+            "live_K_agent_cursor_swarm": false,
+            "eval_kind": null,
             "hess_ok": null,
             "nli_ok": null,
             "maturity_sha256_pin": self.maturity_sha256_pin,

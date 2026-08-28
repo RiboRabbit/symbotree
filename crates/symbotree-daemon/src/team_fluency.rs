@@ -157,6 +157,7 @@ impl TeamCompileReply {
             "recovery_hint": self.recovery_hint,
             "b5_live_swarm_claimed": self.b5_live_swarm_claimed,
             "live_K_agent_cursor_swarm": false,
+            "eval_kind": "fixture",
             "compiler_k8_not_3606_w6": self.compiler_k8_not_3606_w6,
             "supported_k_3606": self.supported_k_3606,
             "cross_tenant_leakage": self.cross_tenant_leakage,
