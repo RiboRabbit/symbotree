@@ -53,6 +53,7 @@ use crate::engram_replay::{
     attach_lambda_hot, replay_lambda_hot, AtlasLocus, ReplayRequest, ENGRAM_E, QUOTIENT_M,
     REPLAY_D,
 };
+use crate::bref_fleet_gate::attach_bref_gate_quiet;
 use crate::peg::{attach_peg, run_peg, PegRequest};
 use crate::homeostasis::{attach_homeostasis, HomeostasisState};
 use crate::online_plasticity::{begin_tint_scope, current_e4_fs_stitch, record_plasticity_turn};
@@ -4738,6 +4739,7 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
             dry_run: false,
         });
         attach_peg(&mut payload, &peg);
+        attach_bref_gate_quiet(&mut payload);
     }
 
     if let Some(state) = world_registry()
@@ -5110,6 +5112,7 @@ pub fn pack_context_merge(req: &PackContextRequest) -> Result<Value, PlatformErr
                 dry_run: false,
             });
             attach_peg(&mut payload, &peg);
+        attach_bref_gate_quiet(&mut payload);
         }
     }
     let _ = reply_cap;

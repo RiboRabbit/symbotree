@@ -7076,13 +7076,23 @@ phases:
         title: BREF fleet KPI gate (B1–B8)
         epic: WORLD-4000
         priority: 247
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/14-world/WORLD-4000-budgeted-repo-engram-field-epic.md,
+            crates/symbotree-daemon/src/bref_fleet_gate.rs,
+            crates/symbotree-daemon/src/bin/bref_fleet_gate.rs,
+            crates/symbotree-daemon/tests/world_4008_bref_fleet_gate.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/bref_fleet_gate.py,
+            python/symbotree_orchestrator/tests/test_bref_fleet_gate.py,
+            docs/project-files/14-world/WORLD-4008-bref-fleet-gate-notes.md,
+            docs/project-files/14-world/WORLD-4008-bref-fleet-gate-evidence.json,
           ]
         notes: >
-          PENDING. Fixture-only cannot set gate_pass (WORLD-3405). 4006/4007
-          optional with honesty. promote_ready false for L5.
+          IMPLEMENTED. B1–B8 aggregator + WORLD-3405 fail-closed. Fixture-only /
+          LOAD=0 / estimator T=13.28 cannot set gate_pass. Optional B5 live swarm
+          and B7 neural NLI quarantined with honesty. phase_51_complete=false
+          because gate_pass=false (BREF not arrived). next_open(51)=None; no
+          WORLD-4009. mcp_tools_new=0; 3608 W-vector not aliased. promote_ready
+          false for L5.
         depends_on: [WORLD-4003, WORLD-4004, WORLD-4005]
 

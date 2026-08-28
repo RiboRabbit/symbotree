@@ -75,6 +75,11 @@ path = "src/bin/mission_compiler.rs"
 name = "symbotree-k-agent-eval"
 path = "src/bin/k_agent_eval.rs"
 
+# WORLD-4008 BREF fleet KPI gate B1–B8 (library/CI; not an MCP tool).
+[[bin]]
+name = "symbotree-bref-fleet-gate"
+path = "src/bin/bref_fleet_gate.rs"
+
 [dependencies]
 anyhow = { workspace = true }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "macros"] }
