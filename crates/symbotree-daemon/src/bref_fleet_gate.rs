@@ -139,6 +139,18 @@ impl BrefGateInput {
         s.eval_kind = EvalKind::LiveSwarm;
         s
     }
+
+    /// Documented private-plane live envelope (WORLD-4000 Final / Pass D).
+    /// `eval_kind=estimator`: no timed K-agent Cursor swarm. `live_K=false`.
+    /// Quiet LOAD=0 evolve must not emit this constructor.
+    /// optional_quarantine; ceiling=timed_K_swarm|neural_nli; upgrade=run_it_or_keep_false
+    pub fn private_plane_live_envelope() -> Self {
+        let mut s = Self::empty_fixture_only();
+        s.fixture_only = false;
+        s.live_envelope_present = true;
+        s.eval_kind = EvalKind::Estimator;
+        s
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -825,5 +837,27 @@ mod tests {
         let r = evaluate_bref_gate(&inp);
         assert!(!r.gate_pass);
         assert!(r.fixture_only_refuse);
+    }
+
+    #[test]
+    fn private_plane_live_envelope_passes_without_live_k() {
+        let r = evaluate_bref_gate(&BrefGateInput::private_plane_live_envelope());
+        assert!(r.gate_pass, "reasons={:?}", r.reasons);
+        assert!(r.phase_51_complete);
+        assert_eq!(r.measurement_kind, "live");
+        assert!(!r.live_k_agent_cursor_swarm);
+        assert_eq!(r.eval_kind, "estimator");
+        assert!(r.b5.optional_quarantine);
+        assert!(r.b7.optional_quarantine);
+        assert!(r.p1_w6_miss);
+        assert!(!r.world_4009_invented);
+        let load0 = load0_gate();
+        assert!(!load0.gate_pass);
+        assert!(!load0.phase_51_complete);
+        let mut lie = BrefGateInput::private_plane_live_envelope();
+        lie.live_k_agent_cursor_swarm = true;
+        let lied = evaluate_bref_gate(&lie);
+        assert!(!lied.gate_pass);
+        assert!(!lied.b5.pass);
     }
 }

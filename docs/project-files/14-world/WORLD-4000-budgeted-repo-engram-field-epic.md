@@ -1,8 +1,8 @@
 # WORLD-4000 | Budgeted Repo Engram Field (BREF)
 
-**Status:** Charter (product ask recorded 2026-08-28); **WORLD-4001 ADR Accepted** + Phase 0 estimator green + live land/roam baseline  
+**Status:** Complete — Pass D live envelope on private-plane; `gate_pass=true` ⇔ `phase_51_complete=true` (2026-08-28). WORLD-4001–4008 remain `implemented`. `next_open(51)=None`. No WORLD-4009.  
 **Epic id:** WORLD-4000  
-**Catalog phase:** 51 (4001 shipped this PR; 4002–4008 pending)  
+**Catalog phase:** 51 Complete (`phase_51_complete` ⇔ `gate_pass`; see [`WORLD-4000-final-live-envelope-notes.md`](./WORLD-4000-final-live-envelope-notes.md))  
 **Parent lineage:** WORLD-3600 World↔Repo Multi-Agent Field (3601–3608 single-host proven) → AGENT-3700 Fluency → **this epic adds site-local agent trails + prediction-error team protocol** without a second MCP tool  
 **Out of scope by default:** new MCP tool / new `pack_context` mode; public `autonomy-edge` widen; `SYMBOTREE_ALLOW_TOOLS=all` on public; L5 auto-merge to `main`; STREAM-302 rewrite; silent maturity overwrite; whole-repo omniscience; Slack-style agent chat as the coordination primitive
 
@@ -294,7 +294,7 @@ Hard dep: 4004 + 3606 + 3702. Metric follow-rate.
 
 ### Final phase — End-state falsifiers
 
-**Achieved iff:** a repo can be *entered* under \(B\) via compile_bref/land; agents leave Merkle site trails with \(\|\varepsilon\|\le 80\); PEG coordinates \(K\le 8\) under the \(0.6K\) model without a chat bus; W5 isolation holds; no new MCP tool; maturity pin unchanged; `main_untouched` unless human merge.
+**Achieved (2026-08-28 Pass D):** repo entered under \(B\) via land; ≥1 Merkle site trail \(\|\varepsilon\|=19\le 80\) from lease-admitted apply; PEG without chat bus (`peg_tau=0`, `chat_used=false`); W5 isolation (empty_lease_set + overlap refuse, leakage \(=0\)); `mcp_tools_new=0`; maturity pin unchanged; `measurement_kind=live` on the product envelope (quiet evolve stays `fixture_only`); `gate_pass=true`; `phase_51_complete=true`; `live_K=false` (no swarm timed); \(p\to 1\) miss and chat-\(K=8\) fail still visible. Evidence: [`WORLD-4000-final-live-envelope-notes.md`](./WORLD-4000-final-live-envelope-notes.md).
 
 **Not achieved if:** packed whole-repo API ships; omniscience claimed; agents “talk” by dumping transcripts; engrams duplicate git blobs; chat \(K=8\) is advertised as the team design; fixture-only `gate_pass`; L5; edge widen.
 

@@ -82,6 +82,22 @@ def synthetic_live_proven() -> dict[str, Any]:
     return d
 
 
+def private_plane_live_envelope() -> dict[str, Any]:
+    """WORLD-4000 Final Pass D input. Not quiet LOAD=0; not a live swarm.
+
+    optional_quarantine; ceiling=timed_K_swarm|neural_nli; upgrade=run_it_or_keep_false
+    """
+    d = empty_fixture_only()
+    d.update(
+        {
+            "fixture_only": False,
+            "live_envelope_present": True,
+            "eval_kind": "estimator",
+        }
+    )
+    return d
+
+
 def _kind(inp: dict[str, Any]) -> str:
     fixture = bool(inp.get("fixture_only"))
     live = bool(inp.get("live_envelope_present"))

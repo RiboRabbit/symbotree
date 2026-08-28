@@ -597,3 +597,23 @@ fn world_4009_not_invented() {
     let r = load0_gate();
     assert!(!r.world_4009_invented);
 }
+
+#[test]
+fn live_envelope_conjunction_without_live_k() {
+    let r = evaluate_bref_gate(&BrefGateInput::private_plane_live_envelope());
+    assert!(r.gate_pass, "reasons={:?}", r.reasons);
+    assert!(r.phase_51_complete);
+    assert_eq!(r.measurement_kind, "live");
+    assert!(!r.live_k_agent_cursor_swarm);
+    assert_eq!(r.eval_kind, "estimator");
+    assert!(r.b5.optional_quarantine);
+    assert!(r.b7.optional_quarantine);
+    assert!(r.p1_w6_miss);
+    assert!(!r.world_4009_invented);
+    assert!(!load0_gate().gate_pass);
+    let mut lie = BrefGateInput::private_plane_live_envelope();
+    lie.live_k_agent_cursor_swarm = true;
+    let lied = evaluate_bref_gate(&lie);
+    assert!(!lied.gate_pass);
+    assert!(!lied.b5.pass);
+}

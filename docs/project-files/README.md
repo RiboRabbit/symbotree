@@ -293,6 +293,8 @@ artifacts; they are grouped here by role and epic ID.
 | `WORLD-4007-k-agent-eval-evidence.json` | `WORLD-4007` | Closed-form W6; p→1 miss; live_K_agent_cursor_swarm=false |
 | `WORLD-4008-bref-fleet-gate-notes.md` | `WORLD-4008` | BREF fleet KPI gate (B1–B8); 3405 fail-closed; phase_51_complete⇔gate_pass |
 | `WORLD-4008-bref-fleet-gate-evidence.json` | `WORLD-4008` | Conjunction evaluator; fixture-only gate_pass=false; no WORLD-4009 |
+| `WORLD-4000-final-live-envelope-notes.md` | `WORLD-4000` Final | Pass D live envelope; `gate_pass=true`; optional B5/B7 quarantined |
+| `WORLD-4000-final-live-envelope-evidence.json` | `WORLD-4000` Final | Land/roam/lease-apply/evolve; quiet evolve stays fixture_only |
 
 ## 16 — Ultimate Agent Fluency (AGENT) — Phase 47
 
