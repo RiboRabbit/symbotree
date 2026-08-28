@@ -13,7 +13,8 @@ Compile a git repo into a **budgeted dual** (WorldCommit + site engrams) so mult
 3. Mutations: Fluency rails (query → edit → surgery `dry_run`) under WORLD-3605 leases.
 4. After 4002 ships: expect an engram append at the locus; do not write a second copy of source bytes.
 5. After 4004 ships: on surprise, roam the surprising file; do not broadcast a team transcript.
-6. `mcp_tools_new=0`. Honour `clamped` / `context_loss` / structured refuse.
+6. After 4005 ships: each agent follows its own `next_calls[]` on its 3606 lease; PEG `peg_focus_hints` are roam `focus=` FILE paths, not messages. Do not broadcast a team transcript. Job A (`path::name`) stays query→edit; teammates landing must not steal that tape.
+7. `mcp_tools_new=0`. Honour `clamped` / `context_loss` / structured refuse.
 
 ## Do not
 

@@ -285,6 +285,8 @@ artifacts; they are grouped here by role and epic ID.
 | `WORLD-4003-quotient-replay-evidence.json` | `WORLD-4003` | B1 hot-set + never_reland + local CI + live land/roam/evolve |
 | `WORLD-4004-peg-protocol-notes.md` | `WORLD-4004` | Prediction-Error Gossip (not chat): frozen τ, lease-gated emit |
 | `WORLD-4004-peg-protocol-evidence.json` | `WORLD-4004` | B4/B6 fixture + complexity + live land/roam/evolve honesty |
+| `WORLD-4005-team-fluency-notes.md` | `WORLD-4005` | Team Fluency compiler: K next_calls from 3606 plan; PEG focus hints |
+| `WORLD-4005-team-fluency-evidence.json` | `WORLD-4005` | Fixture follow-rate ≥0.95; Job A non-steal; mcp_tools_new=0 |
 
 ## 16 — Ultimate Agent Fluency (AGENT) — Phase 47
 

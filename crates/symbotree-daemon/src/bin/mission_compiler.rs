@@ -11,6 +11,13 @@ use symbotree_daemon::mission_compiler::{
     ci_gate_report, compile_mission, mcp_mission_refuse, resolve_unlock, run_scripted_eval,
     MissionGoal, ToolCall, MISSION_TICKET, UNLOCK_ID,
 };
+use symbotree_daemon::task_orchestrator::{
+    fixture_continent_scores, plan_disjoint_assignments, PlanResult,
+};
+use symbotree_daemon::team_fluency::{
+    compile_team_missions, mixed_fixture_goals, synthetic_k8_plan, TeamAgentGoal, TeamCompileRequest,
+    COMPILER_ONLY_K8,
+};
 
 #[derive(Parser)]
 #[command(
@@ -60,6 +67,29 @@ enum Cmd {
         #[arg(long, default_value = ".")]
         root: PathBuf,
     },
+    /// WORLD-4005: compile K Fluency playbooks from a 3606 plan (not an MCP tool).
+    CompileTeam {
+        #[arg(long, default_value_t = 2)]
+        k: usize,
+        #[arg(long, default_value = "world-4005")]
+        agent_prefix: String,
+        #[arg(long, default_value = "world-4005-team")]
+        world_id: String,
+        /// JSON array of {agent_id, goal, path?, name?, last_reply?, last_call?}.
+        #[arg(long)]
+        goals_json: Option<String>,
+        /// PEG focus hint FILE paths (repeatable).
+        #[arg(long)]
+        peg_hint: Vec<String>,
+        #[arg(long)]
+        caller_tenant_world: Option<String>,
+        /// Compiler-only K=8 fixture (does not expand 3606 SUPPORTED_K / not live swarm).
+        #[arg(long, default_value_t = false)]
+        allow_compiler_k8: bool,
+        /// Optional PlanResult JSON; default is fixture_continent_scores + plan_disjoint.
+        #[arg(long)]
+        plan_json: Option<String>,
+    },
 }
 
 fn parse_json_or_path(raw: &str) -> Value {
@@ -77,6 +107,58 @@ fn parse_last_call(raw: &str) -> Option<ToolCall> {
     let tool = v.get("tool")?.as_str()?.to_string();
     let arguments = v.get("arguments").cloned().unwrap_or(serde_json::json!({}));
     Some(ToolCall { tool, arguments })
+}
+
+fn parse_team_goals(raw: &str, world_id: &str) -> Vec<TeamAgentGoal> {
+    let v = parse_json_or_path(raw);
+    let Some(arr) = v.as_array() else {
+        return vec![];
+    };
+    arr.iter()
+        .filter_map(|item| {
+            let agent_id = item.get("agent_id")?.as_str()?.to_string();
+            let goal = item
+                .get("goal")
+                .and_then(|g| g.as_str())
+                .unwrap_or("")
+                .to_string();
+            let path = item
+                .get("path")
+                .and_then(|p| p.as_str())
+                .map(|s| s.to_string());
+            let name = item
+                .get("name")
+                .and_then(|p| p.as_str())
+                .map(|s| s.to_string());
+            let last_reply = item.get("last_reply").cloned();
+            let last_call = item.get("last_call").and_then(|c| {
+                let tool = c.get("tool")?.as_str()?.to_string();
+                let arguments = c.get("arguments").cloned().unwrap_or(serde_json::json!({}));
+                Some(ToolCall { tool, arguments })
+            });
+            let force_playbook = item
+                .get("force_playbook")
+                .and_then(|p| p.as_str())
+                .map(|s| s.to_string());
+            let wid = item
+                .get("world_id")
+                .and_then(|w| w.as_str())
+                .map(|s| s.to_string())
+                .or_else(|| Some(world_id.to_string()));
+            Some(TeamAgentGoal {
+                agent_id,
+                goal: MissionGoal {
+                    goal,
+                    path,
+                    name,
+                    force_playbook,
+                    world_id: wid,
+                    last_reply,
+                    last_call,
+                },
+            })
+        })
+        .collect()
 }
 
 fn main() {
@@ -100,6 +182,47 @@ fn main() {
             last_call: last_call.as_deref().and_then(parse_last_call),
         })
         .to_json(),
+        Cmd::CompileTeam {
+            k,
+            agent_prefix,
+            world_id,
+            goals_json,
+            peg_hint,
+            caller_tenant_world,
+            allow_compiler_k8,
+            plan_json,
+        } => {
+            let plan: PlanResult = if let Some(raw) = plan_json.as_deref() {
+                serde_json::from_value(parse_json_or_path(raw)).unwrap_or_else(|_| PlanResult {
+                    ok: false,
+                    assignments: vec![],
+                    overlap_refuse: false,
+                    empty_score_set: true,
+                    refuse_reason: Some("plan_json_invalid".into()),
+                    complexity: Default::default(),
+                    honesty: serde_json::json!({}),
+                })
+            } else if allow_compiler_k8 && k == COMPILER_ONLY_K8 {
+                synthetic_k8_plan(&agent_prefix)
+            } else {
+                let scores = fixture_continent_scores(k);
+                plan_disjoint_assignments(&scores, k, &agent_prefix)
+            };
+            let goals = if let Some(raw) = goals_json.as_deref() {
+                parse_team_goals(raw, &world_id)
+            } else {
+                mixed_fixture_goals(k, &agent_prefix, Some(&world_id))
+            };
+            compile_team_missions(&TeamCompileRequest {
+                plan,
+                peg_focus_hints: peg_hint,
+                goals,
+                caller_tenant_world,
+                allow_compiler_only_k8: allow_compiler_k8,
+                world_id: Some(world_id),
+            })
+            .to_json()
+        }
         Cmd::CiGate { root } => ci_gate_report(&root),
         Cmd::Eval => serde_json::to_value(run_scripted_eval()).expect("eval json"),
         Cmd::McpRefuse { root } => mcp_mission_refuse(&root),

@@ -6997,21 +6997,31 @@ phases:
           emit iff d(H_v,Ĥ_v)>τ=0 (Hamming on H_node/content_hash/H(ε)) or new ε.
           Write lease-gated (3605); pointer-only when ε already on 4002 ledger.
           B4 K=4/8 closed-form + tokenizer fixture; chat_used=false; mcp_tools_new=0.
-          Additive peg_* honesty; schema id unchanged. next_open → WORLD-4005.
+          Additive peg_* honesty; schema id unchanged. next_open → WORLD-4005 (then 4006).
         depends_on: [WORLD-4002, WORLD-3605, COGARCH-3512]
 
       - id: WORLD-4005
         title: Team Fluency compiler (K next_calls from 3606 plan)
         epic: WORLD-4000
         priority: 244
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/14-world/WORLD-4000-budgeted-repo-engram-field-epic.md,
+            crates/symbotree-daemon/src/team_fluency.rs,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+            crates/symbotree-daemon/src/bin/mission_compiler.rs,
+            crates/symbotree-daemon/tests/world_4005_team_fluency.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py,
+            python/symbotree_orchestrator/tests/test_mission_compiler.py,
+            docs/project-files/14-world/WORLD-4005-team-fluency-notes.md,
+            docs/project-files/14-world/WORLD-4005-team-fluency-evidence.json,
           ]
         notes: >
-          PENDING. Emit per-agent playbooks; PEG focus hints; Job A non-steal.
-          Still mcp_tools_new=0 (no mission MCP).
+          IMPLEMENTED. compile_team_missions emits K MissionReply tapes from a 3606
+          disjoint plan; PEG peg_focus_hints → roam/evolve focus= FILE; Job A
+          non-steal Ĵ=220 land_emitted=false; fixture follow-rate ≥0.95; overlap /
+          out-of-lease / cross-tenant refuse; mcp_tools_new=0; mission MCP still
+          unregistered. next_open → WORLD-4006.
         depends_on: [WORLD-4004, WORLD-3606, AGENT-3702]
 
       - id: WORLD-4006

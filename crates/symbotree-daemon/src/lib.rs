@@ -88,6 +88,7 @@ pub mod symbodoc_edge_poa;
 pub mod symbodoc_session;
 pub mod task_algebra_suite;
 pub mod task_orchestrator;
+pub mod team_fluency;
 pub mod ultimate_fluency_poa;
 pub mod workspace_fs;
 pub mod world;
