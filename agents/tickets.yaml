@@ -6982,14 +6982,22 @@ phases:
         title: Prediction-Error Gossip protocol (not chat)
         epic: WORLD-4000
         priority: 243
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/14-world/WORLD-4000-budgeted-repo-engram-field-epic.md,
+            crates/symbotree-daemon/src/peg.rs,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/tests/world_4004_peg.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/peg.py,
+            docs/project-files/14-world/WORLD-4004-peg-protocol-notes.md,
+            docs/project-files/14-world/WORLD-4004-peg-protocol-evidence.json,
           ]
         notes: >
-          PENDING. Emit on τ-surprise; write refuse outside lease; cross-tenant
-          refuse. Linear C vs chat quadratic. No new MCP tool.
+          IMPLEMENTED. Predictor Ĥ_v per watched locus (lease ∪ Λ_hot, cap md=64).
+          emit iff d(H_v,Ĥ_v)>τ=0 (Hamming on H_node/content_hash/H(ε)) or new ε.
+          Write lease-gated (3605); pointer-only when ε already on 4002 ledger.
+          B4 K=4/8 closed-form + tokenizer fixture; chat_used=false; mcp_tools_new=0.
+          Additive peg_* honesty; schema id unchanged. next_open → WORLD-4005.
         depends_on: [WORLD-4002, WORLD-3605, COGARCH-3512]
 
       - id: WORLD-4005
