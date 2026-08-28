@@ -65,6 +65,7 @@ pub mod engram_ledger;
 pub mod engram_meaning;
 pub mod engram_replay;
 pub mod k_agent_eval;
+pub mod bref_fleet_gate;
 pub mod peg;
 pub mod fleet_kpi_gate;
 pub mod fluency_multi_host_soak;
