@@ -118,6 +118,7 @@ Fluency Mut playbook Full               ✅ AGENT-3715 (`mutate_via_template`; �
 Fluency comprehend known file           ✅ AGENT-3716 (pack FILE without land; improve-fluency explores; `next_open(47)` stays None)
 Fluency continuation                    ✅ AGENT-3717 (`--last-reply` unique next call; refuse-as-playbook; Phase 50; `next_open(47)` stays None)
 Fluency named-miss continuation         ✅ AGENT-3718 (LIVE-0005 miss → comprehend; `advance` not fake `bind_edit`; `next_open(47)` stays None)
+Fluency Ponytail implement              ✅ AGENT-3719 (`ponytail_implement` Ĵ=240; reuse query+comprehend; Job A / Mut / explore non-regress; `mcp_tools_new=0`)
 ```
 
 ---

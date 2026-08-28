@@ -286,6 +286,24 @@ const PLAYBOOKS: &[Playbook] = &[
         stop_when: "evolve patch applied or null-delta; never_reland",
         refuse_if: &["full re-land on resume", "blank world_id"],
     },
+    // AGENT-3719 / Ponytail: reuse-first implement rail. Ĵ=240 sits between
+    // Job A (220) and Mut (270). Never lands; never surgery-first.
+    // Match is disjoint from Job A / Mut / explore product-asks / Read.
+    Playbook {
+        id: "ponytail_implement",
+        job: None,
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Loc, MissionStep::Read],
+        stop_when: "reuse query→pack comprehend; never land; never surgery-first; upgrade path = Job A / mutate_via_template after the ladder",
+        refuse_if: &[
+            "pack_context mode=land",
+            "pack_context mode=roam",
+            "execute_ast_surgery before reuse query+comprehend",
+            "steal Job A edit path::name",
+            "steal Mut K_core kind",
+            "steal explore product-ask / Read comprehend",
+        ],
+    },
     // AGENT-3715 / Fluency: K_core Mut rail. Keyword match only — never
     // steals Job A (`edit path::name` stays locate_edit, Ĵ=220). Ĵ=270 sits
     // between Job A and greenfield (280) so templates beat novel_splice (520).
@@ -394,6 +412,9 @@ fn playbook_j_hat(p: &Playbook) -> f64 {
         // AGENT-3705: Full New rail without Job table row — finite Ĵ so
         // initiation select + reply J_estimate stay numeric (not INF).
         None if p.id == "comprehend_known_file" => 80.0, // T≈30 S=1 E=0; never land
+        // AGENT-3719: T≈40 S=2 E=0 plus implementation-band margin so Job A
+        // (220) and Mut (270) stay ordered if match sets ever overlap.
+        None if p.id == "ponytail_implement" => 240.0,
         None if p.id == "mutate_via_template" => 270.0,
         None if p.id == "greenfield_inject" => 280.0,
         // AGENT-3706: novel splice is slower than template (SMT D) — finite Ĵ
@@ -594,6 +615,23 @@ fn non_ast_intent(g: &str) -> bool {
         || g.contains("lockfile refuse")
 }
 
+fn ponytail_intent(g: &str) -> bool {
+    // Exact tokens (ponytail / yagni / shortest diff) or the word "implement".
+    // Read / product-ask / K_core Mut / greenfield / media stay other rails.
+    let token = g.contains("ponytail")
+        || g.contains("yagni")
+        || g.contains("shortest diff")
+        || g.contains("shortest working diff")
+        || g.contains("lazy senior");
+    let implement = contains_word(g, "implement");
+    (token || implement)
+        && !comprehend_intent(g)
+        && !improve_intent(g)
+        && !mutate_template_intent(g)
+        && !greenfield_intent(g)
+        && !non_ast_intent(g)
+}
+
 fn mutate_template_intent(g: &str) -> bool {
     let lower = g.to_ascii_lowercase();
     // Comprehension + a kind token is Read, not Mut (else "understand
@@ -627,6 +665,7 @@ fn keep_selected_on_known(id: &str) -> bool {
         id,
         "locate_known_symbol"
             | "comprehend_known_file"
+            | "ponytail_implement"
             | "mutate_via_template"
             | "novel_splice"
             | "non_ast_adapt"
@@ -682,7 +721,7 @@ fn initiation_matches(
     match p.id {
         "locate_edit_known_symbol" => {
             known
-                && (wants_edit || !loc_intent)
+                && (wants_edit || (!loc_intent && !ponytail_intent(&g)))
                 && !mutate_template_intent(&g)
                 && !(comprehend_intent(&g) && !wants_edit)
         }
@@ -765,6 +804,9 @@ fn initiation_matches(
                 || g.contains("poa merge")
                 || g.contains("human merge promote")
         }
+        // AGENT-3719 / Ponytail: implement rail. Never steals Job A (edit
+        // path::name), Mut (K_core), explore product-asks, or Read.
+        "ponytail_implement" => ponytail_intent(&g) && !(known && wants_edit),
         // AGENT-3715 / Fluency: K_core Mut — kind tokens or explicit template wording.
         // Does not match Job A "edit path::name" or "parameterize SQL helper".
         "mutate_via_template" => mutate_template_intent(&g),
@@ -1009,6 +1051,28 @@ fn emit_calls_for(
                 "since": "H(S)",
             }),
         }],
+        "ponytail_implement" => {
+            // Ponytail ladder rung 2 (does it already exist?): query + comprehend.
+            // Surgery is the upgrade path after reuse — never emit it first.
+            let path = path
+                .as_deref()
+                .unwrap_or("crates/symbotree-daemon/src/mission_compiler.rs");
+            let name = name.as_deref().unwrap_or("compile_mission");
+            vec![
+                ToolCall {
+                    tool: "query_ast_node".into(),
+                    arguments: json!({ "path": path, "name": name }),
+                },
+                ToolCall {
+                    tool: "pack_context".into(),
+                    arguments: json!({
+                        "mode": "comprehend",
+                        "path": path,
+                        "note": "AGENT-3719 Ponytail: reuse check before Mut; never land; never surgery-first. Upgrade path = Job A / mutate_via_template after the ladder."
+                    }),
+                },
+            ]
+        }
         "mutate_via_template" => {
             let path = path.as_deref().unwrap_or("samples/intent/raw_sql.rs");
             let name = name.as_deref().unwrap_or("RawSQLExecution");
@@ -3314,5 +3378,94 @@ mod tests {
         assert_eq!(reply.next_calls[0].arguments["dry_run"], true);
         assert!(!reply.land_emitted);
         assert_eq!(reply.j_estimate, Some(CONTINUATION_J_HAT));
+    }
+
+    #[test]
+    fn fluency_3719_ponytail_implement_reuse_before_mut() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "implement via ponytail".into(),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.playbook_id, Some("ponytail_implement"));
+        assert_eq!(reply.playbook_maturity, "full");
+        assert_eq!(reply.j_estimate, Some(240.0));
+        assert_eq!(reply.next_calls.len(), 2);
+        assert_eq!(reply.next_calls[0].tool, "query_ast_node");
+        assert_eq!(reply.next_calls[1].tool, "pack_context");
+        assert_eq!(
+            reply.next_calls[1]
+                .arguments
+                .get("mode")
+                .and_then(|v| v.as_str()),
+            Some("comprehend")
+        );
+        assert!(!reply
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery"));
+        assert!(!reply.land_emitted);
+        assert_eq!(reply.mcp_tools_new, 0);
+
+        let yagni = compile_mission(&MissionGoal {
+            goal: "yagni shortest working diff".into(),
+            ..Default::default()
+        });
+        assert_eq!(yagni.playbook_id, Some("ponytail_implement"));
+        assert!(!yagni.land_emitted);
+
+        // Known path::name without edit verbs stays Ponytail (reuse), not Job A.
+        let known = compile_mission(&MissionGoal {
+            goal: "implement via ponytail on allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(known.playbook_id, Some("ponytail_implement"));
+        assert_eq!(known.j_estimate, Some(240.0));
+        assert!(!known.land_emitted);
+        assert_eq!(
+            known.next_calls[1]
+                .arguments
+                .get("mode")
+                .and_then(|v| v.as_str()),
+            Some("comprehend")
+        );
+
+        // Job A: bare edit path::name still locate_edit (Ĵ=220).
+        let job_a = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(job_a.playbook_id, Some("locate_edit_known_symbol"));
+        assert_eq!(job_a.j_estimate, Some(220.0));
+
+        // Edit + ponytail still Job A (edit wins).
+        let edit_pony = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names via ponytail".into(),
+            ..Default::default()
+        });
+        assert_eq!(edit_pony.playbook_id, Some("locate_edit_known_symbol"));
+
+        // Mut kind is not stolen.
+        let mut_kind = compile_mission(&MissionGoal {
+            goal: "apply parameterized_query template".into(),
+            ..Default::default()
+        });
+        assert_eq!(mut_kind.playbook_id, Some("mutate_via_template"));
+
+        // Product-ask improve still explores (AGENT-3716/3717).
+        let improve = compile_mission(&MissionGoal {
+            goal: "Can we improve the fluency feature in symbotree".into(),
+            ..Default::default()
+        });
+        assert_eq!(improve.playbook_id, Some("explore_unknown_crate"));
+        assert!(improve.land_emitted);
+
+        // Read wording + ponytail stays explore (comprehend_intent wins).
+        let benefits = compile_mission(&MissionGoal {
+            goal: "upgrade prompting fluency by integrating ponytail repo powered capabilities and benefits".into(),
+            ..Default::default()
+        });
+        assert_eq!(benefits.playbook_id, Some("explore_unknown_crate"));
+        assert!(benefits.land_emitted);
     }
 }

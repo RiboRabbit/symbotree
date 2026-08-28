@@ -164,6 +164,21 @@ _PLAYBOOKS: list[dict[str, Any]] = [
         "j_hat": _OPT_J["resume_null_delta"],
     },
     {
+        "id": "ponytail_implement",
+        "maturity": "full",
+        "steps": ["INIT", "LOC", "READ", "DONE"],
+        "stop_when": "reuse query→pack comprehend; never land; never surgery-first; upgrade path = Job A / mutate_via_template after the ladder",
+        "refuse_if": [
+            "pack_context mode=land",
+            "pack_context mode=roam",
+            "execute_ast_surgery before reuse query+comprehend",
+            "steal Job A edit path::name",
+            "steal Mut K_core kind",
+            "steal explore product-ask / Read comprehend",
+        ],
+        "j_hat": 240.0,
+    },
+    {
         "id": "mutate_via_template",
         "maturity": "full",
         "steps": ["INIT", "LOC", "READ", "MUT", "DONE"],
@@ -308,6 +323,7 @@ KEEP_SELECTED_ON_KNOWN = frozenset(
     {
         "locate_known_symbol",
         "comprehend_known_file",
+        "ponytail_implement",
         "mutate_via_template",
         "novel_splice",
         "non_ast_adapt",
@@ -420,6 +436,28 @@ def _non_ast_intent(g: str) -> bool:
     )
 
 
+def _ponytail_intent(g: str) -> bool:
+    token = any(
+        k in g
+        for k in (
+            "ponytail",
+            "yagni",
+            "shortest diff",
+            "shortest working diff",
+            "lazy senior",
+        )
+    )
+    implement = _contains_word(g, "implement")
+    return (
+        (token or implement)
+        and not _comprehend_intent(g)
+        and not _improve_intent(g)
+        and not _mutate_template_intent(g)
+        and not _greenfield_intent(g)
+        and not _non_ast_intent(g)
+    )
+
+
 def _mutate_template_intent(g: str) -> bool:
     lower = g.lower()
     if _comprehend_intent(lower):
@@ -515,7 +553,7 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
     if pid == "locate_edit_known_symbol":
         return (
             known
-            and (wants_edit or not loc_intent)
+            and (wants_edit or (not loc_intent and not _ponytail_intent(g)))
             and not _mutate_template_intent(g)
             and not (_comprehend_intent(g) and not wants_edit)
         )
@@ -616,6 +654,8 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
                 "human merge promote",
             )
         )
+    if pid == "ponytail_implement":
+        return _ponytail_intent(g) and not (known and wants_edit)
     if pid == "mutate_via_template":
         return _mutate_template_intent(g)
     return False
@@ -807,6 +847,20 @@ def _emit_calls(
                     "since": "H(S)",
                 },
             }
+        ]
+    if pid == "ponytail_implement":
+        p = path or "crates/symbotree-daemon/src/mission_compiler.rs"
+        n = name or "compile_mission"
+        return [
+            {"tool": "query_ast_node", "arguments": {"path": p, "name": n}},
+            {
+                "tool": "pack_context",
+                "arguments": {
+                    "mode": "comprehend",
+                    "path": p,
+                    "note": "AGENT-3719 Ponytail: reuse check before Mut; never land; never surgery-first. Upgrade path = Job A / mutate_via_template after the ladder.",
+                },
+            },
         ]
     if pid == "mutate_via_template":
         p = path or "samples/intent/raw_sql.rs"

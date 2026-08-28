@@ -166,6 +166,38 @@ def test_comprehend_intent_explores_instead_of_refuse_or_mut():
     assert heavy_file["playbook_id"] == "heavy_roam_explore"
 
 
+def test_ponytail_implement_reuse_before_mut():
+    r = compile_mission("implement via ponytail")
+    assert r["ok"] is True
+    assert r["playbook_id"] == "ponytail_implement"
+    assert r["playbook_maturity"] == "full"
+    assert r["j_estimate"] == 240.0
+    assert r["next_calls"][0]["tool"] == "query_ast_node"
+    assert r["next_calls"][1]["arguments"]["mode"] == "comprehend"
+    assert not any(c["tool"] == "execute_ast_surgery" for c in r["next_calls"])
+    assert r["land_emitted"] is False
+    assert r["mcp_tools_new"] == 0
+    yagni = compile_mission("yagni shortest working diff")
+    assert yagni["playbook_id"] == "ponytail_implement"
+    known = compile_mission("implement via ponytail on allowlist.rs::from_names")
+    assert known["playbook_id"] == "ponytail_implement"
+    assert known["land_emitted"] is False
+    job_a = compile_mission("edit allowlist.rs::from_names")
+    assert job_a["playbook_id"] == "locate_edit_known_symbol"
+    assert job_a["j_estimate"] == 220.0
+    edit_pony = compile_mission("edit allowlist.rs::from_names via ponytail")
+    assert edit_pony["playbook_id"] == "locate_edit_known_symbol"
+    mut_kind = compile_mission("apply parameterized_query template")
+    assert mut_kind["playbook_id"] == "mutate_via_template"
+    improve = compile_mission("Can we improve the fluency feature in symbotree")
+    assert improve["playbook_id"] == "explore_unknown_crate"
+    benefits = compile_mission(
+        "upgrade prompting fluency by integrating ponytail repo powered capabilities and benefits"
+    )
+    assert benefits["playbook_id"] == "explore_unknown_crate"
+    assert benefits["land_emitted"] is True
+
+
 def test_novel_splice_full():
     r = compile_mission("splice please", force_playbook="novel_splice")
     assert r["ok"] is True
