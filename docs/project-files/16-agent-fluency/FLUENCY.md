@@ -28,6 +28,8 @@ Job A (`edit path::name`, Ĵ=220) is unchanged. Kind tokens must be exact (`para
 
 **Comprehend rail (AGENT-3716):** goals like “understand / explain / how does / what is / use case / benefits / review / read / compare” with no `path::name` select `explore_unknown_crate` (land→roam a **file**). Product-asks (“improve / optimize fluency”) also explore — they no longer `no_matching_playbook`. A kind token in Read wording does **not** steal Mut. Known `path::name` without edit/fix/patch/improve selects `locate_known_symbol` (query → pack comprehend, Ĵ=130) — never land-first, never Job A edit-pack. A source **FILE** without `::name` selects `comprehend_known_file` (Ĵ=80): `pack_context` mode=comprehend on that path; never land because the goal mentioned `crates/`. Job A stays for `edit path::name` (and `improve path::name`).
 
+**Ponytail rail (AGENT-3719):** `ponytail` / `yagni` / `shortest diff` / `implement` selects `ponytail_implement` (Ĵ=240). `next_calls`: `query_ast_node` → `pack_context` comprehend. Never land; never surgery-first. Job A (`edit path::name`), Mut (K_core), product-ask explore, and Read (`benefits`) are unchanged. After the reuse pack the agent climbs YAGNI → in-tree → stdlib → installed dep → one line → minimum code.
+
 Live private-plane smoke after PR #308 redeploy: `live_proven_post_redeploy` on tip `85d4728` (lag none). Mut dry_run on `RawSQLExecution` admitted with `applied=0`. See `AGENT-3715-live-mcp-evidence.json`.
 
 Live private-plane smoke after PR #314 redeploy: `live_proven_post_redeploy` on tip `06b724e` (lag none). Named-miss LIVE-0005 → comprehend; `heal_off_by_one` dry_run on `last_index` `applied=0`. See `AGENT-3718-live-mcp-evidence.json`.
