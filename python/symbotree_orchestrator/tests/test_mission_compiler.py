@@ -11,6 +11,7 @@ from symbotree_orchestrator.mission_compiler import (
     UNLOCK_ENV,
     ci_gate_report,
     compile_mission,
+    compile_team,
     harness_optimal_beats_naive,
     mcp_mission_refuse,
     run_scripted_eval,
@@ -466,3 +467,102 @@ def test_fluency_3718_advance_kind_not_bind_edit():
     assert r["next_calls"][0]["arguments"]["dry_run"] is True
     assert r["land_emitted"] is False
     assert r["j_estimate"] == 20.0
+
+
+def _k2_plan(prefix: str = "world-4005"):
+    return {
+        "ok": True,
+        "assignments": [
+            {
+                "agent_id": f"{prefix}-1",
+                "scope": "continent",
+                "target": "symbotree-daemon",
+                "score": 0.95,
+                "work_units": 10.0,
+                "playbook_job": "explore_unknown_crate",
+            },
+            {
+                "agent_id": f"{prefix}-2",
+                "scope": "continent",
+                "target": "symbotree-decoder",
+                "score": 0.90,
+                "work_units": 10.0,
+                "playbook_job": "explore_unknown_crate",
+            },
+        ],
+        "overlap_refuse": False,
+        "empty_score_set": False,
+    }
+
+
+def test_world_4005_k2_team_compile_job_a_and_peg_hint():
+    plan = _k2_plan()
+    r = compile_team(
+        plan,
+        goals=[
+            {
+                "agent_id": "world-4005-1",
+                "goal": "edit crates/symbotree-daemon/src/allowlist.rs::from_names",
+            },
+            {"agent_id": "world-4005-2", "goal": "explore unknown crate atlas"},
+        ],
+        peg_focus_hints=["crates/symbotree-decoder/src/lib.rs"],
+        world_id="world-4005-team",
+    )
+    assert r["ok"] is True
+    assert r["team_k"] == 2
+    assert r["chat_used"] is False
+    assert r["mcp_tools_new"] == 0
+    assert r["b5_live_swarm_claimed"] is False
+    assert r["follow_rate"] >= 0.95
+    a1, a2 = r["playbooks"]
+    assert a1["playbook_id"] == "locate_edit_known_symbol"
+    assert a1["j_estimate"] == 220.0
+    assert a1["land_emitted"] is False
+    assert a1["q_tiebreak_applied"] is False
+    assert a2["playbook_id"] == "explore_unknown_crate"
+    assert a2["peg_focus_bound"] is True
+    roam = next(
+        c
+        for c in a2["next_calls"]
+        if c["tool"] == "pack_context" and c["arguments"].get("mode") == "roam"
+    )
+    assert roam["arguments"]["focus"] == ["crates/symbotree-decoder/src/lib.rs"]
+    old = compile_mission("edit allowlist.rs::from_names")
+    assert "team_k" not in old
+    assert old["mcp_tools_new"] == 0
+
+
+def test_world_4005_overlap_and_out_of_lease_refuse():
+    ov = _k2_plan("ov")
+    ov["overlap_refuse"] = True
+    ov["ok"] = False
+    ov["refuse_reason"] = "overlap_refuse"
+    r = compile_team(ov, goals=[])
+    assert r["ok"] is False
+    assert r["refuse_code"] == "overlap_refuse"
+    assert r["playbooks"] == []
+    assert r["chat_used"] is False
+
+    plan = _k2_plan("ol")
+    r2 = compile_team(
+        plan,
+        goals=[
+            {"agent_id": "ol-1", "goal": "explore unknown crate atlas"},
+            {"agent_id": "ol-2", "goal": "edit allowlist.rs::from_names"},
+        ],
+    )
+    assert r2["ok"] is False
+    assert r2["refuse_code"] == "out_of_lease_next_calls"
+    assert r2["playbooks"][1]["next_calls"] == []
+
+
+def test_world_4005_mut_substring_does_not_steal():
+    r = compile_mission("please parameterize the SQL helper")
+    assert r["playbook_id"] != "mutate_via_template"
+    mut = compile_mission("apply parameterized_query template")
+    assert mut["playbook_id"] == "mutate_via_template"
+    assert mut["j_estimate"] == 270.0
+    heal = compile_mission("apply heal_off_by_one template")
+    assert heal["playbook_id"] == "mutate_via_template"
+    assert heal["playbook_id"] != "heal_queue_drain"

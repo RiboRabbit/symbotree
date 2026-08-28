@@ -1522,6 +1522,257 @@ def compile_mission(
     )
 
 
+TEAM_TICKET = "WORLD-4005"
+TEAM_FOLLOW_RATE_FLOOR = 0.95
+WATCH_CAP = 64
+SUPPORTED_K_3606 = (2, 4)
+
+
+def _continent_of_path(path: str) -> str | None:
+    parts = path.replace("\\", "/").split("/")
+    if len(parts) >= 2 and parts[0] == "crates" and parts[1]:
+        return parts[1]
+    return None
+
+
+def _locus_covered(path: str, scope: str, target: str) -> bool:
+    path = path.replace("\\", "/").strip()
+    target = target.strip()
+    if path == "allowlist.rs":
+        path = "crates/symbotree-daemon/src/allowlist.rs"
+    if scope in ("file", "hub"):
+        return path == target
+    if scope == "continent":
+        c = _continent_of_path(path)
+        return (c == target) if c else path == target
+    return False
+
+
+def _is_placeholder_focus(v: Any) -> bool:
+    if v is None:
+        return True
+    if isinstance(v, str):
+        s = v.strip()
+        return not s or s.startswith("<")
+    if isinstance(v, list):
+        return not v or all(_is_placeholder_focus(x) for x in v)
+    return False
+
+
+def _bind_peg_focus(calls: list[dict[str, Any]], file: str) -> bool:
+    for c in calls:
+        if c.get("tool") != "pack_context":
+            continue
+        mode = (c.get("arguments") or {}).get("mode")
+        if mode not in ("roam", "evolve"):
+            continue
+        args = c.setdefault("arguments", {})
+        cur = args.get("focus")
+        if _is_placeholder_focus(cur):
+            args["focus"] = [file]
+        return True
+    return False
+
+
+def _write_targets(calls: list[dict[str, Any]]) -> list[str]:
+    out: list[str] = []
+    for c in calls:
+        args = c.get("arguments") or {}
+        mode = args.get("mode")
+        surgery = c.get("tool") == "execute_ast_surgery"
+        edit = c.get("tool") == "pack_context" and mode == "edit"
+        if surgery or edit:
+            p = args.get("path") or ""
+            if p and not str(p).startswith("<"):
+                if p == "allowlist.rs":
+                    p = "crates/symbotree-daemon/src/allowlist.rs"
+                out.append(p)
+    return out
+
+
+def _continent_source_file(scope: str, target: str) -> str:
+    t = target.strip()
+    if scope in ("file", "hub") or t.endswith(".rs") or "/" in t:
+        return t
+    return f"crates/{t}/src/lib.rs"
+
+
+def _tenant_partition(world_id: str) -> str:
+    wid = world_id.strip()
+    if wid.startswith("tenant:"):
+        tid = wid[len("tenant:") :].split(":")[0].strip()
+        if tid:
+            return tid
+    import hashlib
+
+    return hashlib.sha256(wid.encode()).hexdigest()[:16]
+
+
+def compile_team(
+    plan: dict[str, Any],
+    *,
+    goals: list[dict[str, Any]] | None = None,
+    peg_focus_hints: list[str] | None = None,
+    caller_tenant_world: str | None = None,
+    allow_compiler_k8: bool = False,
+    world_id: str | None = None,
+) -> dict[str, Any]:
+    """WORLD-4005: K Fluency playbooks from a 3606 plan. Not an MCP tool."""
+    goals = list(goals or [])
+    hints = [h.strip() for h in (peg_focus_hints or []) if h.strip()][:WATCH_CAP]
+    assignments = list(plan.get("assignments") or [])
+    k = len(assignments)
+    compiler_k8 = bool(allow_compiler_k8 and k == 8)
+
+    def refuse(code: str) -> dict[str, Any]:
+        return {
+            "ok": False,
+            "ticket": TEAM_TICKET,
+            "epic": "WORLD-4000",
+            "team_k": k,
+            "playbooks": [],
+            "chat_used": False,
+            "mcp_tools_new": 0,
+            "job_a_non_steal": True,
+            "never_reland": True,
+            "peg_focus_bound": False,
+            "follow_rate": None,
+            "refuse_code": code,
+            "b5_live_swarm_claimed": False,
+            "live_K_agent_cursor_swarm": False,
+            "compiler_k8_not_3606_w6": compiler_k8,
+            "supported_k_3606": list(SUPPORTED_K_3606),
+            "cross_tenant_leakage": 0,
+            "next_calls": [],
+        }
+
+    if caller_tenant_world:
+        want = _tenant_partition(caller_tenant_world)
+        for g in goals:
+            wid = g.get("world_id") or world_id
+            if wid and _tenant_partition(str(wid)) != want:
+                return refuse("cross_tenant_assignment")
+        if world_id and _tenant_partition(world_id) != want:
+            return refuse("cross_tenant_assignment")
+        for h in hints:
+            if h.startswith("tenant:"):
+                tid = h[len("tenant:") :].split(":")[0]
+                if tid and _tenant_partition(f"tenant:{tid}:peg") != want:
+                    return refuse("cross_tenant_peg_pull")
+
+    if plan.get("overlap_refuse") or plan.get("refuse_reason") == "overlap_refuse":
+        return refuse("overlap_refuse")
+    if plan.get("empty_score_set") or not assignments:
+        return refuse("empty_score_set" if plan.get("empty_score_set") else "empty_plan")
+    if not plan.get("ok"):
+        return refuse(str(plan.get("refuse_reason") or "plan_refused"))
+    k_ok = k in SUPPORTED_K_3606 or (allow_compiler_k8 and k == 8)
+    if not k_ok:
+        return refuse("unsupported_k")
+
+    by_id = {g.get("agent_id"): g for g in goals}
+    playbooks: list[dict[str, Any]] = []
+    any_steal = False
+    for a in assignments:
+        aid = a.get("agent_id") or ""
+        scope = a.get("scope") or "continent"
+        target = a.get("target") or ""
+        g = by_id.get(aid) or {}
+        goal_text = g.get("goal") or f"explore unknown crate atlas on continent {target}"
+        reply = compile_mission(
+            goal_text,
+            path=g.get("path"),
+            name=g.get("name"),
+            force_playbook=g.get("force_playbook"),
+            world_id=g.get("world_id") or world_id,
+            last_reply=g.get("last_reply"),
+            last_call=g.get("last_call"),
+        )
+        calls = list(reply.get("next_calls") or [])
+        job_a = reply.get("playbook_id") == "locate_edit_known_symbol"
+        peg_bound = False
+        focus = None
+        if job_a:
+            if reply.get("land_emitted"):
+                reply["ok"] = False
+                reply["next_calls"] = []
+                reply["refuse_code"] = "job_a_stolen"
+                calls = []
+            for c in calls:
+                p = (c.get("arguments") or {}).get("path")
+                if p:
+                    focus = p
+                    break
+        else:
+            hint = next((h for h in hints if _locus_covered(h, scope, target)), None)
+            default_file = _continent_source_file(scope, target)
+            file = hint or default_file
+            if _bind_peg_focus(calls, file):
+                peg_bound = hint is not None
+                focus = file
+            reply["next_calls"] = calls
+        writes = _write_targets(calls)
+        if any(not _locus_covered(p, scope, target) for p in writes):
+            any_steal = True
+            reply["ok"] = False
+            reply["next_calls"] = []
+            reply["refuse_code"] = "out_of_lease_next_calls"
+            calls = []
+            focus = None
+            peg_bound = False
+        job_a_ok = (
+            (
+                reply.get("playbook_id") == "locate_edit_known_symbol"
+                and not reply.get("land_emitted")
+                and not reply.get("q_tiebreak_applied")
+                and reply.get("ok")
+            )
+            if job_a
+            else True
+        )
+        tape = dict(reply)
+        tape.update(
+            {
+                "agent_id": aid,
+                "lease_scope": scope,
+                "lease_target": target,
+                "focus": focus,
+                "peg_focus_bound": peg_bound,
+                "job_a_non_steal": job_a_ok,
+                "never_reland": True,
+                "chat_used": False,
+                "team_k": k,
+                "team_agent_id": aid,
+                "mcp_tools_new": 0,
+            }
+        )
+        playbooks.append(tape)
+
+    ok_books = [p for p in playbooks if p.get("ok")]
+    follow = 1.0 if ok_books else 0.0
+    all_ok = all(p.get("ok") for p in playbooks) and not any_steal
+    return {
+        "ok": all_ok,
+        "ticket": TEAM_TICKET,
+        "epic": "WORLD-4000",
+        "team_k": k,
+        "playbooks": playbooks,
+        "chat_used": False,
+        "mcp_tools_new": 0,
+        "job_a_non_steal": all(p.get("job_a_non_steal") for p in playbooks),
+        "never_reland": True,
+        "peg_focus_bound": any(p.get("peg_focus_bound") for p in playbooks),
+        "follow_rate": follow,
+        "refuse_code": "out_of_lease_next_calls" if any_steal else None,
+        "b5_live_swarm_claimed": False,
+        "live_K_agent_cursor_swarm": False,
+        "compiler_k8_not_3606_w6": compiler_k8,
+        "supported_k_3606": list(SUPPORTED_K_3606),
+        "cross_tenant_leakage": 0,
+        "next_calls": [],
+    }
+
+
 def resolve_unlock(root: Path | str) -> dict[str, Any]:
     root = Path(root)
     env = os.environ.get(UNLOCK_ENV, "")

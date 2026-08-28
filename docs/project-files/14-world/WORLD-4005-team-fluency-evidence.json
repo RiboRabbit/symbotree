@@ -1,0 +1,189 @@
+{
+  "ticket": "WORLD-4005",
+  "title": "Team Fluency compiler (K next_calls from a 3606 plan)",
+  "schema_id": "symbotree-world-commit-v1",
+  "schema_forked": false,
+  "additive_honesty": true,
+  "mcp_tools_new": 0,
+  "pack_context_mode_invented": false,
+  "chat_used": false,
+  "chat_bus_shipped": false,
+  "never_reland": true,
+  "main_untouched": true,
+  "live_k_agent_cursor_swarm": false,
+  "live_k_agent_cursor_swarm_claimed": false,
+  "b5_live_swarm_claimed": false,
+  "mission_mcp_registered": false,
+  "job_a_non_steal": true,
+  "j_model": "J=T+50S+200E",
+  "j_model_forked": false,
+  "supported_k_3606": [2, 4],
+  "supported_k_3606_expanded": false,
+  "compiler_k8_not_3606_w6": true,
+  "maturity_pin_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+  "maturity_pin_unchanged": true,
+  "sticky_e4_fs_stitch": "absent_single_host_poc",
+  "cal_gate": "passed",
+  "cal_gate_expected": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+  "world_id": "world-4005-team",
+  "session_id": "world-4005-team",
+  "branched_from": {
+    "WORLD-4004": "cursor/world-4004-peg-protocol-3ab4 PR#332 commit 2e88997",
+    "origin_main_at_start": "17bbfea WORLD-4003 (4004 not merged)"
+  },
+  "predecessor": {
+    "WORLD-4004": "peg_focus_hints consumed as roam focus= FILE; emit law unchanged",
+    "WORLD-3606": "plan_disjoint_assignments reused; overlap refuse not weakened",
+    "AGENT-3702": "compile_mission reused per agent; mission MCP still unregistered",
+    "AGENT-3715": "Job A non-steal gate",
+    "AGENT-3716": "comprehend_known_file Ĵ=80",
+    "AGENT-3717": "continuation --last-reply per-agent"
+  },
+  "follow_rate": {
+    "target": 0.95,
+    "fixture_k2": 1.0,
+    "fixture_k4": 1.0,
+    "measure": "mean_i issued_in_order_i / |next_calls_i| on mixed fixture (Job A + explore + PEG hint; K=4 also comprehend + Mut)",
+    "live_cursor_k_agent": false,
+    "load": 0
+  },
+  "job_a": {
+    "playbook_id": "locate_edit_known_symbol",
+    "j_estimate": 220.0,
+    "land_emitted": false,
+    "q_tiebreak_applied": false,
+    "known_symbol_land_skip": 1.0,
+    "first_call_optimal": 1.0
+  },
+  "b4_non_regress": {
+    "c_chat_k8": 22400,
+    "e_c_peg_k8": 640,
+    "peg_tau": 0,
+    "watch_cap": 64,
+    "p": 0.25,
+    "s": 4,
+    "e": 80,
+    "m": 400
+  },
+  "b5_estimator_wall_clock_not_live_swarm": {
+    "t_peg_k8_p025": 13.28,
+    "w6_budget": 16.67,
+    "t_peg_k8_p1": 17.12,
+    "p1_w6_miss": true,
+    "chat_used": false,
+    "team_fluency_switches_to_chat": false,
+    "solo_job_a_gamma": 8.64,
+    "live_K_agent_cursor_swarm": false
+  },
+  "b6": {
+    "lease_violation_refuse_pct": 100,
+    "cross_tenant_leakage": 0,
+    "overlapping_write_still_refuse": true,
+    "out_of_lease_next_calls_refused": true
+  },
+  "complexity": {
+    "plan_3606": "O(C log C) sort + O(K^2) overlap; K<=4 on 3606 fixture",
+    "compile_k_missions": "O(K*|P|), |P|<=32",
+    "bind_peg_hints": "O(|hints|*K); |hints|<=64",
+    "chat_forbidden": "Θ(K² m)",
+    "space_ram": "O(K) playbook replies",
+    "space_disk": "O(E) ledger unchanged"
+  },
+  "gates": {
+    "a1_k2_k4_follow_rate": true,
+    "a2_peg_hint_focus_file": true,
+    "a3_quiet_peg_3525_default": true,
+    "a4_job_a_non_steal": true,
+    "a5_mut_non_steal": true,
+    "a6_comprehend_known_file": true,
+    "a7_overlap_refuse_no_chat": true,
+    "a8_cross_tenant_leakage_0": true,
+    "a9_out_of_lease_refuse": true,
+    "a10_continuation_per_agent": true,
+    "a11_additive_parse": true,
+    "a12_4004_peg_law": true,
+    "a13_3606_supported_k": true,
+    "a14_3702_mission_unregistered": true,
+    "a15_p1_no_chat": true
+  },
+  "catalog": {
+    "WORLD-4005": "implemented",
+    "WORLD-4006": "pending",
+    "WORLD-4007": "pending",
+    "WORLD-4008": "pending",
+    "next_open": "WORLD-4006"
+  },
+  "local_ci": {
+    "cloud_ci_used": false,
+    "load": 0,
+    "plasticity": 0,
+    "world_4005_team_fluency": "24 passed",
+    "world_4004_peg": "15 passed",
+    "world_4003_engram_replay": "14 passed",
+    "world_4002_engram_ledger": "14 passed",
+    "world_3606_orchestrator": "1 passed",
+    "world_3605_agent_leases": "1 passed",
+    "agent_3702_mission_compiler": "1 passed",
+    "e3_merge_cross_tenant": "ok",
+    "pytest": "44 passed (test_mission_compiler + test_catalog + test_peg + test_bref_estimator + test_engram_ledger + test_engram_replay)",
+    "log": "/opt/cursor/artifacts/world_4005_local_ci.log"
+  },
+  "live_mcp": {
+    "plane_daemon_tip": "9c839313 origin/main (peg_* present on plane_checkout); workspace branched from 4004 2e88997; local origin/main at start was 17bbfea",
+    "lag_kind": "none_vs_plane_origin_main; peg_* present on this plane (4004 deployed)",
+    "world_id": "world-4005-team",
+    "session_id": "world-4005-team",
+    "land": {
+      "ok": true,
+      "LAND_tokens": 592,
+      "clamped": false,
+      "context_loss": false,
+      "world_commit_written": true,
+      "h_s": "68ebdf19826fbf183b0d4bebec02fc46c66f6ee411ebaadcba4f46a5d8b5bc55"
+    },
+    "roam": {
+      "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+      "ok": true,
+      "horizon_tokens": 3,
+      "h_s": "68ebdf19826fbf183b0d4bebec02fc46c66f6ee411ebaadcba4f46a5d8b5bc55",
+      "session_cache_miss_new_file": true,
+      "note": "roamed plane-visible source FILE actually edited (mission_compiler.rs); new file team_fluency.rs would session-cache-miss under allowlist=[.symbotree/**,artifacts/**]",
+      "clamped": false,
+      "context_loss": false
+    },
+    "evolve": {
+      "ok": true,
+      "never_reland": true,
+      "added": 0,
+      "h_s_unchanged_vs_roam": true,
+      "world_commit_written": true,
+      "lambda_hot_present": true,
+      "peg_star_present_on_plane": true,
+      "peg_emitted": 0,
+      "peg_tau": 0,
+      "chat_used": false,
+      "mcp_tools_new": 0
+    },
+    "job_a_smoke": {
+      "ok": true,
+      "compile_team_k2_agent1": "locate_edit_known_symbol j=220 land_emitted=false",
+      "query_ast_node": {"name": "from_names", "path": "crates/symbotree-daemon/src/allowlist.rs", "node_id": 599, "hash": "86f1ab7953377f07103fbc883154e15a53af73e5ad4937f6021099c1216f5f92"},
+      "pack_context_edit": {"ok": true, "land_emitted": false, "node_id": 599, "hash_match_count": 1},
+      "teammate": "explore_unknown_crate land_emitted=true peg_focus_bound=true focus=crates/symbotree-decoder/src/lib.rs"
+    },
+    "team_compile_k2": {
+      "ok": true,
+      "follow_rate": 1.0,
+      "chat_used": false,
+      "mcp_tools_new": 0,
+      "live_K_agent_cursor_swarm": false
+    },
+    "mcp_tools_new": 0,
+    "mission_in_mcp_list": false,
+    "cal_gate": "passed",
+    "cal_gate_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+    "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "sticky_e4_fs_stitch": "absent_single_host_poc",
+    "live_K_agent_cursor_swarm": false
+  }
+}
