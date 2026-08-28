@@ -757,9 +757,9 @@ struct StreamIngestSnapshot {
 }
 
 thread_local! {
-    static DISPATCH_STREAM_INGEST_ROLLBACK: Cell<bool> = Cell::new(false);
+    static DISPATCH_STREAM_INGEST_ROLLBACK: Cell<bool> = const { Cell::new(false) };
     static STREAM_INGEST_SNAPSHOT: RefCell<Option<StreamIngestSnapshot>> =
-        RefCell::new(None);
+        const { RefCell::new(None) };
 }
 
 /// Arm dispatch-scoped STREAM ingest snapshot. Library `pack_context()` never
