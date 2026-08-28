@@ -4434,7 +4434,12 @@ pub fn dispatch_tool_with_probes(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_string);
+    // UNIFY-2407: snapshot STREAM ingest only on this dispatch so clamp-drop
+    // can restore the last delivered pack. Library `pack_context()` is unarmed
+    // and still binds immediately. Not a second tokenize; not `on_turn`.
+    let mut ingest_guard = crate::world::DispatchStreamIngestGuard::arm();
     let mut result = dispatch_tool_inner(name, arguments, probes)?;
+    ingest_guard.keep_snapshot();
     // CLOUD-1607: stamp fs_identity on every MCP tool reply before clamp.
     crate::fs_identity::attach_fs_identity(&mut result);
     // CLOUD-1611 R11: one egress path-redact walk over the full JSON DAG
@@ -4446,7 +4451,9 @@ pub fn dispatch_tool_with_probes(
     // override so honesty falls back to last production \(h^{(2)}\). Gate on
     // "this reply dropped `pack_turn`", not `clamped` alone — a clamped
     // query_ast_node / SAST / land / edit never stamped this-pack.
-    // Lyapunov: this is not a ladder turn; do not call `on_turn`.
+    // UNIFY-2407: the same gate restores STREAM ingest (`stream_n` /
+    // `h_budget_keep`) to the last delivered pack. Lyapunov: neither is a
+    // ladder turn; do not call `on_turn`.
     let inner_had_pack_turn = result.get("pack_turn").is_some();
     let clamped = apply_response_budget_clamp(result, budget_tokens);
     if inner_had_pack_turn
@@ -4455,7 +4462,12 @@ pub fn dispatch_tool_with_probes(
     {
         if let Some(wid) = world_id.as_deref() {
             crate::world::clear_pack_turn_phase2_this(wid);
+            crate::world::rollback_stream_ingest_for_world(wid);
+        } else {
+            crate::world::discard_stream_ingest_snapshot();
         }
+    } else {
+        crate::world::discard_stream_ingest_snapshot();
     }
     Ok(clamped)
 }
