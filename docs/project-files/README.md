@@ -287,6 +287,8 @@ artifacts; they are grouped here by role and epic ID.
 | `WORLD-4004-peg-protocol-evidence.json` | `WORLD-4004` | B4/B6 fixture + complexity + live land/roam/evolve honesty |
 | `WORLD-4005-team-fluency-notes.md` | `WORLD-4005` | Team Fluency compiler: K next_calls from 3606 plan; PEG focus hints |
 | `WORLD-4005-team-fluency-evidence.json` | `WORLD-4005` | Fixture follow-rate ≥0.95; Job A non-steal; mcp_tools_new=0 |
+| `WORLD-4006-engram-meaning-notes.md` | `WORLD-4006` | Fail-closed Hess/NLI on engram STREAM summaries; Hamming emit unchanged |
+| `WORLD-4006-engram-meaning-evidence.json` | `WORLD-4006` | Gold fixture admits; hallucinated ε refuse; mcp_tools_new=0 |
 
 ## 16 — Ultimate Agent Fluency (AGENT) — Phase 47
 

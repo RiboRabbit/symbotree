@@ -167,6 +167,9 @@ impl TeamCompileReply {
             "j_model": { "alpha": 1.0, "beta": 50.0, "gamma": 200.0 },
             "next_calls": [],
             "pack_context_mode_invented": false,
+            "meaning_refused": false,
+            "hess_ok": null,
+            "nli_ok": null,
         })
     }
 }

@@ -148,7 +148,7 @@ impl EngramHonesty {
         }
     }
 
-    fn refuse(code: &str, reason: impl Into<String>) -> Self {
+    pub(crate) fn refuse(code: &str, reason: impl Into<String>) -> Self {
         let mut h = Self::base(&reason.into());
         h.ok = false;
         h.refuse_code = Some(code.into());

@@ -1,0 +1,42 @@
+{
+  "ticket": "WORLD-4006",
+  "honesty": "exact hash/3805 equality only; neural NLI not shipped; FPR/FNR/ECE skipped",
+  "backend": "exact_hash_3805",
+  "hess_tau": "exact_equality",
+  "smt_envelope_ms": 50,
+  "neural_nli": false,
+  "neural_nli_p95_ms": 200,
+  "fpr_fnr_ece_claimed": false,
+  "hamming_is_not_hess": true,
+  "peg_tau_unchanged": 0,
+  "mcp_tools_new": 0,
+  "pairs": [
+    {
+      "id": "pos-on-locus",
+      "label": "support",
+      "kind": "parameterized_query",
+      "target_name": "RawSQLExecution",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "note": "ε = summarize_surgery STREAM; gold = compute_evidence_content_hash(ε)"
+    },
+    {
+      "id": "neg-hallucinated",
+      "label": "unknown",
+      "summary": "During the 02:14 UTC deploy, from_names returned Ok(all) after the lease expired and stored the operator password in the engram.",
+      "note": "fail-closed: hash mismatch never supports; do not generate a replacement"
+    },
+    {
+      "id": "neg-off-locus",
+      "label": "contradict",
+      "summary": "op[ parameterized_query]\ncall[ RawSQLExecution]\nident[ crates/other.rs]\n",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
+      "note": "STREAM ident[] path ≠ locus path"
+    },
+    {
+      "id": "neg-empty",
+      "label": "unknown",
+      "summary": "",
+      "refuse_code": "engram_summary_empty"
+    }
+  ]
+}
