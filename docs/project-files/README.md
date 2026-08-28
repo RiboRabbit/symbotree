@@ -22,7 +22,7 @@ artifacts; they are grouped here by role and epic ID.
 | 12 | [`11-mcpops/`](11-mcpops/) | MCP-native find → heal → verify on **tinf** |
 | 13 | [`12-livebpf/`](12-livebpf/) | Live bpftime install on the **tinf** session host |
 | 14 | [`13-platopt/`](13-platopt/) | MCP-strict continuous platform self-heal & optimize (**Phase 25**) |
-| 15 | [`14-world/`](14-world/) | Living World Field — evolve `pack_context` (**Phase 27**, open) |
+| 15 | [`14-world/`](14-world/) | Living World Field — evolve `pack_context` (**Phase 27**); WORLD-3600 multi-agent; WORLD-4000 BREF (Phase 51) |
 | 16 | [`15-cognitive/`](15-cognitive/) | Cognitive Architect — living-brain architecture mapping onto WORLD/ENGINE |
 | 17 | [`16-agent-fluency/`](16-agent-fluency/) | Ultimate Agent Fluency — mission + actuation + verify (**Phase 47**) |
 | 18 | [`17-symbodoc/`](17-symbodoc/) | SymboDoc — documentation claim packing (**Phase 48** complete) + cite-span / pack journal (**Phase 49**, open) |
@@ -273,6 +273,12 @@ artifacts; they are grouped here by role and epic ID.
 | `WORLD-3304-ontology-contextual-sigma.md` | `WORLD-3304` | Ontology + contextual σ (implemented) |
 | `WORLD-3305-diff-evolve-kpi-ratchet.md` | `WORLD-3305` | Diff evolve + Merkle + ratchet (implemented) |
 | `WORLD-3306-clinic-ultimate-scope-gate.md` | `WORLD-3306` | Clinic bridge + epic gate (pending) |
+| `WORLD-3600-world-repo-multi-agent-epic.md` | `WORLD-3600` | World↔Repo multi-agent field (Phase 46; 3608 single-host proven) |
+| `WORLD-4000-budgeted-repo-engram-field-epic.md` | `WORLD-4000` | Budgeted Repo Engram Field — quotient dual + site trails + PEG (Phase 51) |
+| `WORLD-4000-agent-prompt-pack.md` | `WORLD-4000` | Agent rules: no whole-repo pack, no chat bus, no new MCP tool |
+| `WORLD-4001-architecture-adr.md` | `WORLD-4001` | ADR Accepted: QEF + PEG + B1–B8 + estimator gates |
+| `WORLD-4001-feasibility-evidence.json` | `WORLD-4001` | Closed-form + MC + live land/roam baseline |
+| `WORLD-4001-feasibility-notes.md` | `WORLD-4001` | Estimator how-to; 4002+ not in this ticket |
 
 ## 16 — Ultimate Agent Fluency (AGENT) — Phase 47
 

@@ -1,0 +1,371 @@
+{
+  "ticket": "WORLD-4000",
+  "adr": "WORLD-4001",
+  "claim_bound": "working_set_coverage_under_B_not_omniscience_and_peg_linear_not_chat_quadratic",
+  "mcp_tools_new": 0,
+  "new_pack_context_modes": 0,
+  "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+  "maturity_content_hash": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+  "constants": {
+    "bytes_per_token": 3.5136733185513673,
+    "bytes_per_token_source": "CTXPACK-1802 r00 4754/1353",
+    "stream_reduction": 0.8933364183248496,
+    "session_reduction": 0.49305608256811106,
+    "schema_prefix_tokens": 1941,
+    "break_even_turn": 4,
+    "B": 8000,
+    "land_tokens_live": 1712,
+    "roam_horizon_tokens": 1697,
+    "continents": 12,
+    "hubs": 13,
+    "quotient_m": 8,
+    "J": {
+      "alpha": 1.0,
+      "beta": 50.0,
+      "gamma": 200.0,
+      "naive": 1900.0,
+      "opt": 220.0
+    },
+    "job_a_gamma": 8.64,
+    "w6": {
+      "k2": {
+        "leased": 12.0,
+        "solo": 20.0,
+        "j_reduction": 0.6579435783221974
+      },
+      "k4": {
+        "leased": 12.0,
+        "solo": 40.0,
+        "j_reduction": 0.6053266518188567
+      },
+      "efficiency": 0.6
+    },
+    "peg": {
+      "chat_msg_tokens": 400,
+      "engram_tokens": 80,
+      "git_commit_equiv_tokens": 400,
+      "touched_sites": 4,
+      "surprise_p": 0.25,
+      "bandwidth_tokens_per_unit": 500.0
+    },
+    "pinned_source_bytes": 7053322
+  },
+  "attention_law_pinned": {
+    "source_bytes": 7053322,
+    "raw_tokens": 2007392.6516617585,
+    "packed_tokens": 214115.6900546208,
+    "dump_calls_at_B": 26.764461256827598,
+    "land_tokens": 1712,
+    "land_over_B": 0.214,
+    "raw_over_land": 1172.5424367183168,
+    "packed_over_land": 125.06757596648411,
+    "packed_over_B": 26.764461256827598
+  },
+  "attention_law_live": {
+    "source_bytes": 7098189,
+    "raw_tokens": 2020161.9093395036,
+    "packed_tokens": 215477.70481386202,
+    "dump_calls_at_B": 26.93471310173275,
+    "land_tokens": 1712,
+    "land_over_B": 0.214,
+    "raw_over_land": 1180.0011152684017,
+    "packed_over_land": 125.86314533519977,
+    "packed_over_B": 26.93471310173275
+  },
+  "live_bytes": 7098189,
+  "live_bytes_within_tolerance": true,
+  "j_opt_gamma": 8.636363636363637,
+  "engram_vs_git_commit_ratio": 5.0,
+  "quotient_engram_space": {
+    "hubs": 13,
+    "quotient_m": 8,
+    "depth": 8,
+    "engram_tokens": 80,
+    "hot_quotient_tokens": 5120,
+    "hot_hub_tokens": 8320,
+    "fits_B_quotient": true,
+    "fits_B_hub": false,
+    "complexity_hot": "O(m depth)",
+    "complexity_disk": "O(hubs depth) append-only",
+    "complexity_lookup": "O(1) expected by H_node"
+  },
+  "communication": {
+    "chat": {
+      "2": 800,
+      "4": 4800,
+      "8": 22400
+    },
+    "peg_expected": {
+      "2": 160.0,
+      "4": 320.0,
+      "8": 640.0
+    },
+    "peg_worst": {
+      "2": 640,
+      "4": 1280,
+      "8": 2560
+    },
+    "chat_over_peg_expected": {
+      "2": 5.0,
+      "4": 15.0,
+      "8": 35.0
+    }
+  },
+  "amdahl": {
+    "chat": {
+      "2": {
+        "k": 2.0,
+        "solo": 20.0,
+        "compute_parallel": 12.0,
+        "comm_tokens": 800.0,
+        "t_comm_units": 1.6,
+        "wall_clock": 13.6,
+        "speedup": 1.4705882352941178,
+        "bound_0_6K": 16.666666666666668,
+        "meets_0_6K": true,
+        "bound_0_5K": 20.0,
+        "meets_0_5K": true,
+        "beats_solo": true
+      },
+      "4": {
+        "k": 4.0,
+        "solo": 40.0,
+        "compute_parallel": 12.0,
+        "comm_tokens": 4800.0,
+        "t_comm_units": 9.6,
+        "wall_clock": 21.6,
+        "speedup": 1.8518518518518516,
+        "bound_0_6K": 16.666666666666668,
+        "meets_0_6K": false,
+        "bound_0_5K": 20.0,
+        "meets_0_5K": false,
+        "beats_solo": true
+      },
+      "8": {
+        "k": 8.0,
+        "solo": 80.0,
+        "compute_parallel": 12.0,
+        "comm_tokens": 22400.0,
+        "t_comm_units": 44.8,
+        "wall_clock": 56.8,
+        "speedup": 1.4084507042253522,
+        "bound_0_6K": 16.666666666666668,
+        "meets_0_6K": false,
+        "bound_0_5K": 20.0,
+        "meets_0_5K": false,
+        "beats_solo": true
+      }
+    },
+    "peg_expected": {
+      "2": {
+        "k": 2.0,
+        "solo": 20.0,
+        "compute_parallel": 12.0,
+        "comm_tokens": 160.0,
+        "t_comm_units": 0.32,
+        "wall_clock": 12.32,
+        "speedup": 1.6233766233766234,
+        "bound_0_6K": 16.666666666666668,
+        "meets_0_6K": true,
+        "bound_0_5K": 20.0,
+        "meets_0_5K": true,
+        "beats_solo": true
+      },
+      "4": {
+        "k": 4.0,
+        "solo": 40.0,
+        "compute_parallel": 12.0,
+        "comm_tokens": 320.0,
+        "t_comm_units": 0.64,
+        "wall_clock": 12.64,
+        "speedup": 3.1645569620253164,
+        "bound_0_6K": 16.666666666666668,
+        "meets_0_6K": true,
+        "bound_0_5K": 20.0,
+        "meets_0_5K": true,
+        "beats_solo": true
+      },
+      "8": {
+        "k": 8.0,
+        "solo": 80.0,
+        "compute_parallel": 12.0,
+        "comm_tokens": 640.0,
+        "t_comm_units": 1.28,
+        "wall_clock": 13.28,
+        "speedup": 6.024096385542169,
+        "bound_0_6K": 16.666666666666668,
+        "meets_0_6K": true,
+        "bound_0_5K": 20.0,
+        "meets_0_5K": true,
+        "beats_solo": true
+      }
+    },
+    "peg_worst": {
+      "2": {
+        "k": 2.0,
+        "solo": 20.0,
+        "compute_parallel": 12.0,
+        "comm_tokens": 640.0,
+        "t_comm_units": 1.28,
+        "wall_clock": 13.28,
+        "speedup": 1.5060240963855422,
+        "bound_0_6K": 16.666666666666668,
+        "meets_0_6K": true,
+        "bound_0_5K": 20.0,
+        "meets_0_5K": true,
+        "beats_solo": true
+      },
+      "4": {
+        "k": 4.0,
+        "solo": 40.0,
+        "compute_parallel": 12.0,
+        "comm_tokens": 1280.0,
+        "t_comm_units": 2.56,
+        "wall_clock": 14.56,
+        "speedup": 2.7472527472527473,
+        "bound_0_6K": 16.666666666666668,
+        "meets_0_6K": true,
+        "bound_0_5K": 20.0,
+        "meets_0_5K": true,
+        "beats_solo": true
+      },
+      "8": {
+        "k": 8.0,
+        "solo": 80.0,
+        "compute_parallel": 12.0,
+        "comm_tokens": 2560.0,
+        "t_comm_units": 5.12,
+        "wall_clock": 17.12,
+        "speedup": 4.672897196261682,
+        "bound_0_6K": 16.666666666666668,
+        "meets_0_6K": false,
+        "bound_0_5K": 20.0,
+        "meets_0_5K": true,
+        "beats_solo": true
+      }
+    },
+    "crossover_k_chat_exceeds_solo": 13,
+    "surprise_p_max_k8_for_0_6K": 0.9114583333333336
+  },
+  "monte_carlo": {
+    "2": {
+      "k": 2,
+      "rounds": 2000,
+      "seed": 4002,
+      "surprise_p": 0.25,
+      "mean_peg": 163.68,
+      "std_peg": 98.2367426170066,
+      "closed_form_e_peg": 160.0,
+      "chat": 800.0,
+      "mean_ratio_chat_over_peg": 4.887585532746823,
+      "p95_peg": 320.0
+    },
+    "4": {
+      "k": 4,
+      "rounds": 2000,
+      "seed": 4004,
+      "surprise_p": 0.25,
+      "mean_peg": 314.72,
+      "std_peg": 137.51262342054275,
+      "closed_form_e_peg": 320.0,
+      "chat": 4800.0,
+      "mean_ratio_chat_over_peg": 15.251652262328417,
+      "p95_peg": 560.0
+    },
+    "8": {
+      "k": 8,
+      "rounds": 2000,
+      "seed": 4008,
+      "surprise_p": 0.25,
+      "mean_peg": 637.96,
+      "std_peg": 200.39720157726754,
+      "closed_form_e_peg": 640.0,
+      "chat": 22400.0,
+      "mean_ratio_chat_over_peg": 35.11191924258574,
+      "p95_peg": 960.0
+    }
+  },
+  "phase0_gates": {
+    "whole_repo_pack_refused": true,
+    "land_fits_B": true,
+    "peg_k4_meets_0_6K": true,
+    "peg_k8_meets_0_6K": true,
+    "chat_k8_meets_0_6K": false,
+    "chat_k8_beats_solo": true,
+    "quotient_hot_fits_B": true,
+    "hub_hot_fits_B": false,
+    "mcp_tools_new": 0
+  },
+  "not_claimed": [
+    "live_K_agent_cursor_swarm_wall_clock",
+    "engram_nli_entailment",
+    "whole_repo_omniscience",
+    "new_mcp_tool",
+    "L5_auto_merge",
+    "multi_host"
+  ],
+  "phase0_live_baseline": {
+    "plane": "symbotree-private-plane",
+    "measured_at": "2026-08-28T10:41:00Z",
+    "world_id": "world-4000-bref",
+    "session_id": "world-4000-bref",
+    "origin_main_tip_git_sha": "13f32eab116bb6cef4fc96011f098b097085a5b2",
+    "lag_kind": "none",
+    "land": {
+      "ok": true,
+      "LAND_tokens": 1712,
+      "LAND_base": 1716,
+      "budget_tokens": 8000,
+      "clamped": false,
+      "context_loss": false,
+      "schema_emitted": true,
+      "continents": 12,
+      "hubs": 13,
+      "H(S)": "f87dd49f281f771916458f997f678f984fda9c03d076c8bcdf90f50c32099a7a",
+      "world_commit_written": true,
+      "world_commit_git_sha": "13f32eab116bb6cef4fc96011f098b097085a5b2",
+      "claim_bound": "working_set_coverage_under_B_not_omniscience",
+      "weight_source": "calibrated:57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "cal_gate_passed": true,
+      "plasticity_enabled": false,
+      "mcp_tools_new": 0,
+      "sticky_e4_fs_stitch": "absent_single_host_poc",
+      "quotient": {
+        "epoch": "E2",
+        "n": 13,
+        "m": 8,
+        "ratio": 0.996,
+        "ticket": "COGARCH-3509"
+      }
+    },
+    "roam": {
+      "ok": true,
+      "focus": [
+        "crates/symbotree-daemon/src/world_commit.rs",
+        "crates/symbotree-daemon/src/agent_leases.rs",
+        "crates/symbotree-daemon/src/task_orchestrator.rs"
+      ],
+      "horizon_tokens": 1697,
+      "clamped": false,
+      "context_loss": false,
+      "H(S)": "c6d8a2c4794d530e9d1a43297444ad556d78fb739bf207a5465c20806537286a",
+      "schema_emitted": false,
+      "schema_ref": "symbotree-stream-schema-v1",
+      "roam_hit_symbols": [
+        "WorldCommit",
+        "LeaseRecord",
+        "AdmitDecision",
+        "plan_disjoint_assignments"
+      ],
+      "guidance": {
+        "kernel": "forward_push",
+        "edges_examined": 1012,
+        "nodes_touched": 5,
+        "residual_l1": 9.336947581823136e-08
+      },
+      "mcp_tools_new": 0
+    }
+  },
+  "status": "adr_accepted_estimator_green_phase0_live_land_roam",
+  "git_sha_workspace": "13f32eab116bb6cef4fc96011f098b097085a5b2"
+}
