@@ -283,6 +283,8 @@ artifacts; they are grouped here by role and epic ID.
 | `WORLD-4002-site-engram-ledger-evidence.json` | `WORLD-4002` | B2 fixture + complexity + live land/roam/evolve honesty |
 | `WORLD-4003-quotient-replay-notes.md` | `WORLD-4003` | Quotient hot set Λ_hot + evolve replay into Evict_B |
 | `WORLD-4003-quotient-replay-evidence.json` | `WORLD-4003` | B1 hot-set + never_reland + local CI + live land/roam/evolve |
+| `WORLD-4004-peg-protocol-notes.md` | `WORLD-4004` | Prediction-Error Gossip (not chat): frozen τ, lease-gated emit |
+| `WORLD-4004-peg-protocol-evidence.json` | `WORLD-4004` | B4/B6 fixture + complexity + live land/roam/evolve honesty |
 
 ## 16 — Ultimate Agent Fluency (AGENT) — Phase 47
 

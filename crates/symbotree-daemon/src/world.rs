@@ -53,6 +53,7 @@ use crate::engram_replay::{
     attach_lambda_hot, replay_lambda_hot, AtlasLocus, ReplayRequest, ENGRAM_E, QUOTIENT_M,
     REPLAY_D,
 };
+use crate::peg::{attach_peg, run_peg, PegRequest};
 use crate::homeostasis::{attach_homeostasis, HomeostasisState};
 use crate::online_plasticity::{begin_tint_scope, current_e4_fs_stitch, record_plasticity_turn};
 use crate::ontology::{
@@ -4715,6 +4716,29 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
     payload["prior_H(S)"] = json!(prior_h_s);
     payload["since"] = json!(prior_h_s);
     attach_lambda_hot(&mut payload, &replay, retained_tokens);
+    {
+        let leases = crate::agent_leases::load_leases(&gf_workspace_root, &world_id_owned);
+        let git_sha = git_tip_sha(&gf_workspace_root).unwrap_or_default();
+        let agent_id = req
+            .session_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("peg-caller");
+        let peg = run_peg(&PegRequest {
+            root: &gf_workspace_root,
+            world_id: &world_id_owned,
+            agent_id,
+            caller_tenant_world: None,
+            atlas: &atlas,
+            leases: &leases,
+            git_sha: &git_sha,
+            h_s: &h_s,
+            now: 0,
+            dry_run: false,
+        });
+        attach_peg(&mut payload, &peg);
+    }
 
     if let Some(state) = world_registry()
         .lock()
@@ -4959,6 +4983,12 @@ pub fn pack_context_merge(req: &PackContextRequest) -> Result<Value, PlatformErr
             "budget_tokens": budget,
             "retained_tokens": target.horizon.iter().map(|h| h.stream_tokens).sum::<usize>(),
             "evicted_count": 0,
+            "never_reland": true,
+            "chat_used": false,
+            "mcp_tools_new": 0,
+            "peg_cross_tenant_refused": refused.len(),
+            "peg_emitted": 0,
+            "peg_tau": crate::peg::PEG_TAU,
         }));
     }
 
@@ -5045,6 +5075,43 @@ pub fn pack_context_merge(req: &PackContextRequest) -> Result<Value, PlatformErr
         "reduction_ratio": 0.0,
     });
     attach_homeostasis(&mut payload, &homeostasis);
+    {
+        let merge_atlas: Vec<AtlasLocus> = horizon
+            .iter()
+            .map(|h| AtlasLocus {
+                path: h.path.clone(),
+                continent: h.continent.clone(),
+                stream_tokens: h.stream_tokens,
+                body: h.body.clone(),
+                h_node: h.h_node.clone(),
+                node_id: None,
+                value: h.value,
+            })
+            .collect();
+        if let Some(root) = guard.get(&world_id).map(|s| s.workspace_root.clone()) {
+            let leases = crate::agent_leases::load_leases(&root, &world_id);
+            let git_sha = git_tip_sha(&root).unwrap_or_default();
+            let agent_id = req
+                .session_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("peg-caller");
+            let peg = run_peg(&PegRequest {
+                root: &root,
+                world_id: &world_id,
+                agent_id,
+                caller_tenant_world: None,
+                atlas: &merge_atlas,
+                leases: &leases,
+                git_sha: &git_sha,
+                h_s: &h_s,
+                now: 0,
+                dry_run: false,
+            });
+            attach_peg(&mut payload, &peg);
+        }
+    }
     let _ = reply_cap;
 
     // WORLD-3602: persist after successful same-tenant merge (natural write point).
