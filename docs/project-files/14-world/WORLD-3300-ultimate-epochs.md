@@ -69,3 +69,11 @@ WORLD-3600; does **not** widen edge; default `mcp_tools_new=0`. See
 [AGENT-3700 epic](../16-agent-fluency/AGENT-3700-ultimate-fluency-epic.md) and
 [AGENT-3714 evidence](../16-agent-fluency/AGENT-3714-endstate-poa-evidence.json).
 Not a claim of biological consciousness or omniscient full-repo pack.
+
+**WORLD-4000 / Phase 51:** Explicit product ask (2026-08-28) to convert a repo
+into a **budgeted dual** for AI / multi-agent teams with site-local Merkle
+trails and prediction-error coordination (not chat, not whole-repo pack).
+**WORLD-4001 ADR Accepted** + Phase 0 estimator. Child tickets WORLD-4002..4008
+pending. Does **not** replace WORLD-3600; does **not** add an MCP tool; L5
+forbidden. See
+[WORLD-4000 epic](./WORLD-4000-budgeted-repo-engram-field-epic.md).

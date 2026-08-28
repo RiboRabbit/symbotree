@@ -6903,3 +6903,135 @@ phases:
           AGENT-3718-live-mcp-evidence.json.
         depends_on: [AGENT-3717]
 
+  - id: 51
+    name: Budgeted Repo Engram Field (QEF + PEG)
+    goal: >
+      Convert a git repo into a B-bounded dual (WorldCommit + site-local Merkle
+      engrams on the E2 quotient) so multi-agent teams work in parallel, leave
+      git-commit-shaped trails at loci, and coordinate via prediction-error
+      gossip rather than chat or whole-repo pack. No new MCP tool/mode; no edge
+      widen; no L5; no silent maturity overwrite. Product ask 2026-08-28.
+    tickets:
+      - id: WORLD-4001
+        title: BREF ADR + feasibility estimator + live land/roam baseline
+        epic: WORLD-4000
+        priority: 240
+        status: implemented
+        paths:
+          [
+            docs/project-files/14-world/WORLD-4000-budgeted-repo-engram-field-epic.md,
+            docs/project-files/14-world/WORLD-4000-agent-prompt-pack.md,
+            docs/project-files/14-world/WORLD-4001-architecture-adr.md,
+            docs/project-files/14-world/WORLD-4001-feasibility-evidence.json,
+            docs/project-files/14-world/WORLD-4001-feasibility-notes.md,
+            docs/project-files/14-world/WORLD-3300-ultimate-epochs.md,
+            python/symbotree_orchestrator/symbotree_orchestrator/bref_estimator.py,
+            python/symbotree_orchestrator/tests/test_bref_estimator.py,
+          ]
+        notes: >
+          ADR Accepted + Phase 0 estimator (closed-form + MC) + live private-plane
+          land/roam on tip 13f32ea. Freezes QEF+PEG, B1–B8, 4002..4008 order.
+          Whole-repo STREAM dump 26.76×B refused; PEG K=8 meets 0.6K under stated
+          model; chat K=8 does not. mcp_tools_new=0; maturity pin 5e29a6ec….
+          Gate before daemon engram code in 4002+.
+        depends_on: [WORLD-3608, AGENT-3702]
+
+      - id: WORLD-4002
+        title: Site engram ledger (Merkle trail per H_node locus)
+        epic: WORLD-4000
+        priority: 241
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-4000-budgeted-repo-engram-field-epic.md,
+          ]
+        notes: >
+          PENDING. Append-only per-locus engrams bound to git_sha; STREAM summary
+          ≤80 tokens; lease-admitted apply only. Additive WorldCommit digest;
+          no source-byte fork; no new MCP tool.
+        depends_on: [WORLD-4001, WORLD-3602, WORLD-3605]
+
+      - id: WORLD-4003
+        title: Quotient hot set + hippocampal replay into Evict_B
+        epic: WORLD-4000
+        priority: 242
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-4000-budgeted-repo-engram-field-epic.md,
+          ]
+        notes: >
+          PENDING. Hot Λ on E2 quotient (m=8 fits B; hub-hot 8320>B). Evolve
+          consolidates recent engrams; never_reland.
+        depends_on: [WORLD-4002, WORLD-3305, COGARCH-3509]
+
+      - id: WORLD-4004
+        title: Prediction-Error Gossip protocol (not chat)
+        epic: WORLD-4000
+        priority: 243
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-4000-budgeted-repo-engram-field-epic.md,
+          ]
+        notes: >
+          PENDING. Emit on τ-surprise; write refuse outside lease; cross-tenant
+          refuse. Linear C vs chat quadratic. No new MCP tool.
+        depends_on: [WORLD-4002, WORLD-3605, COGARCH-3512]
+
+      - id: WORLD-4005
+        title: Team Fluency compiler (K next_calls from 3606 plan)
+        epic: WORLD-4000
+        priority: 244
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-4000-budgeted-repo-engram-field-epic.md,
+          ]
+        notes: >
+          PENDING. Emit per-agent playbooks; PEG focus hints; Job A non-steal.
+          Still mcp_tools_new=0 (no mission MCP).
+        depends_on: [WORLD-4004, WORLD-3606, AGENT-3702]
+
+      - id: WORLD-4006
+        title: Engram summary meaning (Hess/NLI fail-closed)
+        epic: WORLD-4000
+        priority: 245
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-4000-budgeted-repo-engram-field-epic.md,
+          ]
+        notes: >
+          PENDING. Optional; must not block 4002–4005. Refuse hallucinated
+          summaries. Pattern from SYMBODOC-3805.
+        depends_on: [WORLD-4002]
+
+      - id: WORLD-4007
+        title: K-agent PEG vs chat vs solo eval harness
+        epic: WORLD-4000
+        priority: 246
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-4000-budgeted-repo-engram-field-epic.md,
+          ]
+        notes: >
+          PENDING. First ticket allowed to claim live swarm wall-clock. Estimator
+          alone cannot set live_K_agent_cursor_swarm.
+        depends_on: [WORLD-4004, WORLD-3606]
+
+      - id: WORLD-4008
+        title: BREF fleet KPI gate (B1–B8)
+        epic: WORLD-4000
+        priority: 247
+        status: pending
+        paths:
+          [
+            docs/project-files/14-world/WORLD-4000-budgeted-repo-engram-field-epic.md,
+          ]
+        notes: >
+          PENDING. Fixture-only cannot set gate_pass (WORLD-3405). 4006/4007
+          optional with honesty. promote_ready false for L5.
+        depends_on: [WORLD-4003, WORLD-4004, WORLD-4005]
+
