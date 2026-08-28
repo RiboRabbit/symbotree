@@ -62,6 +62,7 @@ pub mod e3_crdt;
 pub mod e6_sticky;
 pub mod e_infinity_cov;
 pub mod engram_ledger;
+pub mod engram_meaning;
 pub mod engram_replay;
 pub mod peg;
 pub mod fleet_kpi_gate;

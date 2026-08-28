@@ -7028,14 +7028,25 @@ phases:
         title: Engram summary meaning (Hess/NLI fail-closed)
         epic: WORLD-4000
         priority: 245
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/14-world/WORLD-4000-budgeted-repo-engram-field-epic.md,
+            crates/symbotree-daemon/src/engram_meaning.rs,
+            crates/symbotree-daemon/src/engram_ledger.rs,
+            crates/symbotree-daemon/src/peg.rs,
+            crates/symbotree-daemon/tests/world_4006_engram_meaning.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/engram_meaning.py,
+            python/symbotree_orchestrator/tests/test_engram_meaning.py,
+            samples/world/engram-meaning/fixtures.json,
+            docs/project-files/14-world/WORLD-4006-engram-meaning-notes.md,
+            docs/project-files/14-world/WORLD-4006-engram-meaning-evidence.json,
           ]
         notes: >
-          PENDING. Optional; must not block 4002–4005. Refuse hallucinated
-          summaries. Pattern from SYMBODOC-3805.
+          IMPLEMENTED. Fail-closed Hess/NLI on 4002 STREAM summaries wrapping
+          SYMBODOC-3805 entails (exact hash). Hallucinated / off-locus / empty
+          ε refuse with no append and no generated replacement. Neural NLI
+          unshipped. Hamming PEG τ=0 emit law unchanged. Additive hess_* honesty;
+          schema id unchanged; mcp_tools_new=0. next_open → WORLD-4007.
         depends_on: [WORLD-4002]
 
       - id: WORLD-4007

@@ -609,6 +609,7 @@ pub fn attach_peg(payload: &mut Value, report: &PegReport) {
         obj.insert("never_reland".into(), json!(true));
         obj.insert("chat_used".into(), json!(false));
         obj.insert("mcp_tools_new".into(), json!(0));
+        obj.insert("meaning_refused".into(), json!(false));
         obj.insert("peg_watch_len".into(), json!(h.watch_len));
         obj.insert("peg_watch_cap".into(), json!(h.watch_cap));
         obj.insert("peg_ticket".into(), json!(h.ticket));
@@ -623,6 +624,23 @@ pub fn attach_peg(payload: &mut Value, report: &PegReport) {
         if let Some(g) = obj.get_mut("guidance").and_then(|v| v.as_object_mut()) {
             g.insert("never_reland".into(), json!(true));
             g.insert("peg".into(), json!(true));
+            g.insert("chat_used".into(), json!(false));
+        }
+    }
+}
+
+/// Stamp 4006 meaning honesty onto an evolve/PEG JSON object.
+/// Does **not** change `peg_emitted` / `peg_tau` / Hamming emit.
+pub fn consume_meaning(payload: &mut Value, m: &crate::engram_meaning::MeaningHonesty) {
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("hess_ok".into(), json!(m.hess_ok));
+        obj.insert("nli_ok".into(), json!(m.nli_ok));
+        obj.insert("meaning_refused".into(), json!(m.meaning_refused));
+        obj.insert("hess_score".into(), json!(m.score));
+        obj.insert("chat_used".into(), json!(false));
+        obj.insert("mcp_tools_new".into(), json!(0));
+        if let Some(g) = obj.get_mut("guidance").and_then(|v| v.as_object_mut()) {
+            g.insert("meaning_refused".into(), json!(m.meaning_refused));
             g.insert("chat_used".into(), json!(false));
         }
     }
