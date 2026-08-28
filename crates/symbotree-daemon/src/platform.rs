@@ -4425,6 +4425,15 @@ pub fn dispatch_tool_with_probes(
         .get("budget_tokens")
         .and_then(|v| v.as_u64())
         .map(|v| v as usize);
+    // UNIFY-2406: `world_id` is already on the request JSON. Read it before
+    // `arguments` moves into `dispatch_tool_inner`. Existing field — not a
+    // new MCP tool, not a clamp-envelope key.
+    let world_id = arguments
+        .get("world_id")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
     let mut result = dispatch_tool_inner(name, arguments, probes)?;
     // CLOUD-1607: stamp fs_identity on every MCP tool reply before clamp.
     crate::fs_identity::attach_fs_identity(&mut result);
@@ -4432,7 +4441,23 @@ pub fn dispatch_tool_with_probes(
     // (closed-loop / promote-status / heal nested paths included).
     let plane_root = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     crate::fs_identity::relativize_paths_in_json(&mut result, &plane_root);
-    Ok(apply_response_budget_clamp(result, budget_tokens))
+    // UNIFY-2406: clamp is a replacement envelope (2405). If this reply
+    // *had* `pack_turn` and clamp dropped it, clear the session this-pack
+    // override so honesty falls back to last production \(h^{(2)}\). Gate on
+    // "this reply dropped `pack_turn`", not `clamped` alone — a clamped
+    // query_ast_node / SAST / land / edit never stamped this-pack.
+    // Lyapunov: this is not a ladder turn; do not call `on_turn`.
+    let inner_had_pack_turn = result.get("pack_turn").is_some();
+    let clamped = apply_response_budget_clamp(result, budget_tokens);
+    if inner_had_pack_turn
+        && clamped.get("clamped").and_then(|v| v.as_bool()) == Some(true)
+        && clamped.get("pack_turn").is_none()
+    {
+        if let Some(wid) = world_id.as_deref() {
+            crate::world::clear_pack_turn_phase2_this(wid);
+        }
+    }
+    Ok(clamped)
 }
 
 fn dispatch_tool_inner(

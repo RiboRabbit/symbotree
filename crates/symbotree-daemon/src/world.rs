@@ -198,7 +198,11 @@ struct WorldState {
     /// the next WORLD `on_turn` so a later roam does not keep a stale pack
     /// slack. Comprehend does **not** call `on_turn` (double-step refusal).
     /// UNIFY-2405: dispatch clamp **drops** `pack_turn` on `clamped=true`
-    /// (replacement envelope). Do not rewrite this scalar from the clamp site.
+    /// (replacement envelope). Do not rewrite this scalar to
+    /// \(B-R_{\mathrm{delivered}}\).
+    /// UNIFY-2406: when clamp drops `pack_turn` from the **wire**, clear this
+    /// override to `None` (session/wire identity). That is not a restamp and
+    /// not a ladder turn.
     pack_turn_h_budget_phase2_this: Option<f64>,
 }
 
@@ -766,6 +770,19 @@ pub(crate) fn record_pack_turn_phase2_this(
     true
 }
 
+/// UNIFY-2406: drop the this-pack override after clamp removes `pack_turn`
+/// from the wire. \(O(1)\). Does **not** call `on_turn`, does **not** write
+/// `control_mode`, does **not** restamp \(B-R_{\mathrm{delivered}}\). Honesty
+/// then falls back to last production `UnifyInputs.h_budget` (2404 `None`).
+pub(crate) fn clear_pack_turn_phase2_this(world_id: &str) -> bool {
+    let mut registry = world_registry().lock().unwrap_or_else(|p| p.into_inner());
+    let Some(state) = registry.get_mut(world_id) else {
+        return false;
+    };
+    state.pack_turn_h_budget_phase2_this = None;
+    true
+}
+
 /// Test/CI helper: live `PackTurnResidual` after product land/roam/comprehend.
 #[cfg(test)]
 pub(crate) fn peek_pack_turn(world_id: &str) -> Option<PackTurnResidual> {
@@ -807,6 +824,18 @@ pub(crate) fn peek_overload_streak_k(world_id: &str) -> Option<u32> {
         .unwrap_or_else(|p| p.into_inner())
         .get(world_id)
         .map(|s| s.homeostasis.overload_streak_k)
+}
+
+/// Test/CI helper: raw this-pack override. Outer `None` = no live session.
+/// Inner `None` = override cleared (UNIFY-2406 clamp-drop identity / 2404
+/// fallback). Must be read **before** any follow-up unclamped `pack_context()`.
+#[cfg(test)]
+pub(crate) fn peek_pack_turn_h_budget_phase2_this(world_id: &str) -> Option<Option<f64>> {
+    world_registry()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(world_id)
+        .map(|s| s.pack_turn_h_budget_phase2_this)
 }
 
 /// Production honesty envelope stamped on comprehend/roam replies.
@@ -6770,6 +6799,218 @@ mod tests {
 
         eprintln!(
             "UNIFY-2405 clamp refusal\tclamped=true\tpack_turn=absent\tmode={}\tk={roam_k}\troam_h={roam_h}\tunclamped_h2={h2}",
+            roam_mode.as_str()
+        );
+        forget_world_for_test(&world_id);
+    }
+
+    /// UNIFY-2406: session/wire identity after clamp-drop. Snapshot this-pack
+    /// **immediately** after clamped dispatch — before any follow-up unclamped
+    /// `pack_context()` (that overwrite hid the split in 2405).
+    #[test]
+    fn unify_2406_dispatch_clamp_clears_this_pack_session_wire() {
+        use crate::platform::{dispatch_tool, pack_context};
+
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2406-identity.db");
+        let r00 = "samples/benchmark/r00_payments_ledger/main.cpp";
+        assert!(workspace_root().join(r00).is_file(), "{r00} must exist");
+        let world_id = format!("test-unify2406-identity-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let _roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![r00.to_string()],
+        ))
+        .expect("roam");
+        let roam_mode = peek_control_mode(&world_id).expect("roam control_mode");
+        let roam_k = peek_overload_streak_k(&world_id).expect("roam overload_streak_k");
+        let roam_h = peek_last_unify_inputs(&world_id)
+            .expect("roam UnifyInputs")
+            .h_budget;
+
+        let abs = workspace_root().join(r00);
+        let clamped = dispatch_tool(
+            "pack_context",
+            json!({
+                "path": abs.to_string_lossy(),
+                "mode": "comprehend",
+                "cache": cache.to_string_lossy(),
+                "world_id": world_id,
+                "session_id": world_id,
+                "budget_tokens": 20,
+            }),
+        )
+        .expect("dispatch comprehend");
+        assert_eq!(clamped["clamped"], true, "clamped={clamped}");
+        assert_eq!(clamped["tool"], "pack_context");
+        assert!(
+            clamped.get("pack_turn").is_none(),
+            "2405 freeze: wire.pack_turn must stay absent; do not copy pack_turn \
+             onto the clamp envelope. got {:?}",
+            clamped.get("pack_turn")
+        );
+
+        // Session this-pack **before** any unclamped follow-up pack.
+        let this_pack = peek_pack_turn_h_budget_phase2_this(&world_id)
+            .expect("live session after land+roam+clamped dispatch");
+        assert!(
+            this_pack.is_none(),
+            "UNIFY-2406: clamp-drop must None the this-pack override, not leave \
+             Some(B_req-R_stream) and not restamp B-R_delivered. got {this_pack:?}"
+        );
+        let honesty = peek_pack_turn_honesty(&world_id).expect("pack_turn residual still live");
+        let honesty_h2 = honesty["h_budget_phase2"]
+            .as_f64()
+            .expect("2404 None fallback");
+        assert!(
+            (honesty_h2 - roam_h).abs() < 1e-12,
+            "cleared this-pack ⇒ honesty falls back to last production roam slack \
+             {roam_h}, got {honesty_h2}"
+        );
+        assert_eq!(honesty["units_commensurate"], false);
+        assert_eq!(
+            peek_control_mode(&world_id).expect("post-clamp mode"),
+            roam_mode,
+            "clear is not a ladder turn"
+        );
+        assert_eq!(
+            peek_overload_streak_k(&world_id).expect("post-clamp streak"),
+            roam_k
+        );
+        let inp = peek_last_unify_inputs(&world_id).expect("post-clamp UnifyInputs");
+        assert!((inp.h_budget - roam_h).abs() < 1e-12);
+
+        // Unclamped pack-API path still matches UNIFY-2404: h^(2)=8000-R_stream.
+        let packed = pack_context(comprehend_file_req(&world_id, &cache, r00)).expect("unclamped");
+        assert!(packed.get("clamped").is_none() || packed["clamped"] == false);
+        let r = packed["stream_tokens"].as_u64().expect("stream_tokens") as f64;
+        let h2 = packed["pack_turn"]["h_budget_phase2"]
+            .as_f64()
+            .expect("2404 stamp");
+        let want = DEFAULT_RESPONSE_BUDGET_TOKENS as f64 - r;
+        assert!(
+            (h2 - want).abs() < 1e-12,
+            "unclamped r00 h_budget_phase2={h2} must equal B-R={want}"
+        );
+        if (r - 148.0).abs() < 1e-12 {
+            assert!(
+                (h2 - 7852.0).abs() < 1e-12,
+                "r00 R=148 ⇒ h^(2)=7852, got {h2}"
+            );
+        }
+        assert_eq!(packed["pack_turn"]["units_commensurate"], false);
+        assert_eq!(
+            peek_control_mode(&world_id).expect("still roam mode"),
+            roam_mode
+        );
+
+        eprintln!(
+            "UNIFY-2406 identity\tclamped=true\twire.pack_turn=absent\tsession.this_pack=None\thonesty_h2={honesty_h2}\troam_h={roam_h}\tmode={}\tk={roam_k}\tunclamped_h2={h2}",
+            roam_mode.as_str()
+        );
+        forget_world_for_test(&world_id);
+    }
+
+    /// UNIFY-2406 stress-test: do not clear this-pack on every `clamped=true`.
+    /// A clamped **edit** never stamped this-pack; a prior unclamped comprehend's
+    /// override must survive.
+    #[test]
+    fn unify_2406_clamped_edit_does_not_clear_this_pack() {
+        use crate::platform::{dispatch_tool, pack_context, query_ast_node, QueryAstNodeRequest};
+
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2406-gate.db");
+        let r00 = "samples/benchmark/r00_payments_ledger/main.cpp";
+        assert!(workspace_root().join(r00).is_file(), "{r00} must exist");
+        let world_id = format!("test-unify2406-gate-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let _roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![r00.to_string()],
+        ))
+        .expect("roam");
+        let roam_mode = peek_control_mode(&world_id).expect("roam control_mode");
+        let roam_k = peek_overload_streak_k(&world_id).expect("roam overload_streak_k");
+        let roam_h = peek_last_unify_inputs(&world_id)
+            .expect("roam UnifyInputs")
+            .h_budget;
+
+        let packed = pack_context(comprehend_file_req(&world_id, &cache, r00)).expect("unclamped");
+        assert!(packed.get("clamped").is_none() || packed["clamped"] == false);
+        let stamped = peek_pack_turn_h_budget_phase2_this(&world_id)
+            .expect("live session")
+            .expect("unclamped comprehend stamps this-pack");
+        let r = packed["stream_tokens"].as_u64().expect("stream_tokens") as f64;
+        let want = DEFAULT_RESPONSE_BUDGET_TOKENS as f64 - r;
+        assert!(
+            (stamped - want).abs() < 1e-12,
+            "pre-edit this-pack={stamped} must equal B-R={want}"
+        );
+
+        let abs = workspace_root().join(r00);
+        let located = query_ast_node(QueryAstNodeRequest {
+            path: abs.to_string_lossy().into_owned(),
+            hash: None,
+            node_id: None,
+            name: Some("risk_check_0".into()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("locate risk_check_0");
+        assert_eq!(located["ok"], true, "located={located}");
+        let node_id = located["matches"][0]["node_id"].as_u64().expect("node_id");
+        let hash = located["matches"][0]["hash"]
+            .as_str()
+            .expect("hash")
+            .to_string();
+        let edited = dispatch_tool(
+            "pack_context",
+            json!({
+                "path": abs.to_string_lossy(),
+                "mode": "edit",
+                "hash": hash,
+                "node_id": node_id,
+                "cache": cache.to_string_lossy(),
+                "world_id": world_id,
+                "session_id": world_id,
+                "budget_tokens": 20,
+            }),
+        )
+        .expect("dispatch edit");
+        // Edit never stamps pack_turn. Clamp may or may not fire; either way
+        // this-pack from the prior comprehend must survive (gate ≠ clamped alone).
+        assert!(
+            edited.get("pack_turn").is_none(),
+            "edit must not grow a pack_turn key; got {:?}",
+            edited.get("pack_turn")
+        );
+        let still = peek_pack_turn_h_budget_phase2_this(&world_id)
+            .expect("live session after edit dispatch");
+        assert_eq!(
+            still,
+            Some(stamped),
+            "clamped/unclamped edit must not clear a prior comprehend this-pack"
+        );
+        assert_eq!(
+            peek_control_mode(&world_id).expect("post-edit mode"),
+            roam_mode
+        );
+        assert_eq!(
+            peek_overload_streak_k(&world_id).expect("post-edit streak"),
+            roam_k
+        );
+        let inp = peek_last_unify_inputs(&world_id).expect("post-edit UnifyInputs");
+        assert!((inp.h_budget - roam_h).abs() < 1e-12);
+
+        eprintln!(
+            "UNIFY-2406 gate\tedit_clamped={}\tthis_pack={stamped}\tmode={}\tk={roam_k}",
+            edited
+                .get("clamped")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
             roam_mode.as_str()
         );
         forget_world_for_test(&world_id);
