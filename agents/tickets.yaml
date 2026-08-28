@@ -6961,14 +6961,21 @@ phases:
         title: Quotient hot set + hippocampal replay into Evict_B
         epic: WORLD-4000
         priority: 242
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/14-world/WORLD-4000-budgeted-repo-engram-field-epic.md,
+            crates/symbotree-daemon/src/engram_replay.rs,
+            crates/symbotree-daemon/src/world.rs,
+            crates/symbotree-daemon/tests/world_4003_engram_replay.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/engram_replay.py,
+            docs/project-files/14-world/WORLD-4003-quotient-replay-notes.md,
+            docs/project-files/14-world/WORLD-4003-quotient-replay-evidence.json,
           ]
         notes: >
-          PENDING. Hot Λ on E2 quotient (m=8 fits B; hub-hot 8320>B). Evolve
-          consolidates recent engrams; never_reland.
+          IMPLEMENTED. Λ_hot on E2 quotient m=8 (5120≤B); hub-hot 8320>B refused.
+          Evolve consolidates recent engrams as extra Δ; Evict_B so ||S||+||Λ||≤B;
+          never_reland. Working set O(md). Additive honesty; schema id unchanged.
+          next_open → WORLD-4004. mcp_tools_new=0.
         depends_on: [WORLD-4002, WORLD-3305, COGARCH-3509]
 
       - id: WORLD-4004

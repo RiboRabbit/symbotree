@@ -1,0 +1,239 @@
+{
+  "ticket": "WORLD-4003",
+  "title": "Quotient hot set + hippocampal replay into Evict_B",
+  "schema": "symbotree-world-commit-v1",
+  "schema_fork": false,
+  "mcp_tools_new": 0,
+  "maturity_sha256": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+  "maturity_untouched": true,
+  "main_untouched": true,
+  "world_id": "world-4003-replay",
+  "session_id": "world-4003-replay",
+  "tokenizer": "approx_cl100k_offline",
+  "biological_mechanism_named": "sharp-wave-ripple consolidation (lossy compressed replay of recent traces into neocortex-analogue S, then prune)",
+  "biological_fidelity_claimed": false,
+  "borrowed_property": "working-memory capacity: keep m·d hot STREAM summaries in the evolve patch, evict the rest to disk",
+  "claim": {
+    "B1_hot_set": "||Λ_hot||_c ≤ m·d·e = 8·8·80 = 5120 ≤ B=8000 (closed form + measured)",
+    "B1_joint": "||S||_c + ||Λ_hot||_c ≤ B via Evict_B cap_for_s = min(B, reply_cap) − lambda_hot_tokens plus extra while-loop",
+    "hub_hot_illegal": "|H|·d·e = 13·8·80 = 8320 > B; use_hub_hot refused (hub_hot_used=false)",
+    "never_reland": "replay injects STREAM summaries onto the evolve payload, never as horizon hubs; land is not called",
+    "working_set": "O(m d)=O(1) records in RAM; disk remains O(E); no load_all API"
+  },
+  "complexity": {
+    "select_lambda_hot": "O(|H|) using land E2 atlas (n=13 hubs, m=8); not O(N) corpus",
+    "load_last_d": "O(d) after O(1) expected path resolve (WORLD-4002)",
+    "replay_inject": "O(m d) STREAM tokens into evolve Δ",
+    "Evict_B": "O(n log n) existing world eviction; no new class",
+    "space_working_set": "O(m d) = O(1) for frozen m=8,d=8",
+    "space_disk": "O(E) (WORLD-4002 ledger)",
+    "vs_hub_hot": "hub-hot 13·8·80=8320 > B; that design is illegal under B"
+  },
+  "constants": {
+    "m": 8,
+    "d": 8,
+    "e": 80,
+    "B": 8000,
+    "H_live": 13,
+    "lambda_hot_budget": 5120,
+    "hub_hot_budget": 8320
+  },
+  "mapping": {
+    "rule": "E2 signature buckets on land-horizon bodies via quotient::archetype_key; first member of each of ≤m=8 buckets is the arch representative; instance hubs share that chain",
+    "lean_floor_omit": "locus with no archetype → structured miss, empty Λ contribution, not panic",
+    "atlas_source": "peek_horizon_atlas(world_id) from CACHE; never land-first on evolve"
+  },
+  "gates": {
+    "A1": {
+      "id": "lambda_hot_fits_B",
+      "pass": true,
+      "measured": {
+        "lambda_hot_tokens": 128,
+        "lambda_hot_budget": 5120,
+        "B": 8000,
+        "lambda_hot_fits_B": true,
+        "engrams_replayed": 8
+      }
+    },
+    "A2": {
+      "id": "hub_hot_exceeds_B_refused",
+      "pass": true,
+      "measured": {
+        "hub_hot_tokens": 8320,
+        "hub_hot_fits_B": false,
+        "hub_hot_used": false,
+        "reason": "hub_hot_exceeds_B"
+      }
+    },
+    "A3": {
+      "id": "evolve_injected_replay_never_reland",
+      "pass": true,
+      "measured": {
+        "engrams_replayed": 8,
+        "never_reland": true,
+        "land_not_called": true,
+        "lambda_hot_fits_B": true
+      }
+    },
+    "A4": {
+      "id": "evolve_null_delta_never_reland",
+      "pass": true,
+      "measured": {
+        "never_reland": true,
+        "added": 0
+      }
+    },
+    "A5": {
+      "id": "missing_ledger_or_no_archetype_structured_miss",
+      "pass": true
+    },
+    "A6": {
+      "id": "corrupt_engram_structured_refuse",
+      "pass": true
+    },
+    "A7": {
+      "id": "d_cap_at_most_8",
+      "pass": true,
+      "measured": {"loaded": 8, "on_disk": 12}
+    },
+    "A8": {
+      "id": "ram_bound_no_load_all",
+      "pass": true,
+      "note": "load_all API absent; RAM cap m*d enforced"
+    },
+    "A9": {
+      "id": "additive_honesty_old_json_parses",
+      "pass": true,
+      "schema_id_unchanged": "symbotree-world-commit-v1"
+    },
+    "A10": {
+      "id": "cross_tenant_leakage_0",
+      "pass": true,
+      "reuse": "WORLD-3605 tenant_partition"
+    },
+    "A11": {
+      "id": "world_4002_dry_run_no_append_nonregress",
+      "pass": true,
+      "world_4002_tests": "14 passed"
+    },
+    "A12": {
+      "id": "node_id_two_sites_do_not_collapse",
+      "pass": true
+    },
+    "B1": {
+      "id": "closed_form_and_evict_b_joint",
+      "pass": true,
+      "closed_form": "8*8*80=5120<=8000; 13*8*80=8320>8000",
+      "joint": "Evict_B cap_for_s saturating_sub(lambda_hot_tokens); extra while-loop until retained+lambda<=B"
+    }
+  },
+  "local_ci": {
+    "cloud_ci": false,
+    "github_actions": false,
+    "reason": "billing; ticket forbids cloud CI",
+    "LOAD": 0,
+    "PLASTICITY": 0,
+    "commands": [
+      "cargo test --test world_4003_engram_replay -- --test-threads=1",
+      "cargo test --test world_4002_engram_ledger -- --test-threads=1",
+      "cargo test --lib engram_replay::closed_form_tests -- --test-threads=1",
+      "cargo test --lib world::tests::evolve_patch_changes_h_s_when_delta_nonempty_and_idempotent_when_empty -- --test-threads=1",
+      "python3 -m pytest python/symbotree_orchestrator/tests/test_engram_replay.py python/symbotree_orchestrator/tests/test_engram_ledger.py python/symbotree_orchestrator/tests/test_catalog.py python/symbotree_orchestrator/tests/test_bref_estimator.py",
+      "sha256sum docs/project-files/14-world/fixtures/sigma-weights-maturity-v1.json"
+    ],
+    "results": {
+      "world_4003_engram_replay": "14 passed",
+      "world_4002_engram_ledger": "14 passed",
+      "engram_replay_closed_form": "3 passed",
+      "world_evolve_3305": "ok",
+      "pytest": "15 passed",
+      "maturity": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
+    },
+    "log": "/opt/cursor/artifacts/world_4003_local_ci.log"
+  },
+  "live_mcp": {
+    "plane_daemon": "WORLD-4002 at 926d652 (pre-4003); lambda_hot_* absent until this binary is the plane",
+    "land": {
+      "ok": true,
+      "LAND_tokens": 1712,
+      "LAND_base": 1716,
+      "clamped": false,
+      "context_loss": false,
+      "world_commit_written": true,
+      "H_S": "f87dd49f281f771916458f997f678f984fda9c03d076c8bcdf90f50c32099a7a",
+      "quotient": {"m": 8, "n": 13, "ratio": 0.996},
+      "cal_gate": "passed",
+      "cal_expected": "57319b315ba20d4fe6f2178dae4e0cbab68f4ce60e3ae92dbd416dc23de5a740",
+      "sticky_e4_fs_stitch": "absent_single_host_poc",
+      "mcp_tools_new": 0,
+      "lag_kind": "none"
+    },
+    "roam": {
+      "path": "crates/symbotree-daemon/src/world.rs",
+      "ok": true,
+      "horizon_tokens": 2474,
+      "clamped": false,
+      "context_loss": false,
+      "H_S": "76b62e720aff2fa9832c0ba56957c3828fe93ceedff472e462b50f04a39c4ff8",
+      "cache_miss": false
+    },
+    "evolve": {
+      "ok": true,
+      "never_reland": true,
+      "added": 0,
+      "H_S_unchanged": true,
+      "clamped": false,
+      "context_loss": false,
+      "world_commit_written": true,
+      "lambda_hot_fields": "absent_on_plane_daemon_pre_4003",
+      "unit_a3_proves_fields_on_new_binary": true,
+      "mcp_tools_new": 0
+    },
+    "live_8_agent_swarm_claimed": false
+  },
+  "catalog": {
+    "WORLD-4003": "implemented",
+    "WORLD-4004": "pending",
+    "WORLD-4005": "pending",
+    "WORLD-4006": "pending",
+    "WORLD-4007": "pending",
+    "WORLD-4008": "pending",
+    "next_open": "WORLD-4004",
+    "SUCCESSOR_prefix": "WORLD-400"
+  },
+  "out_of_scope_not_shipped": [
+    "new MCP tool",
+    "pack_context mode=engram/replay/chat/mission",
+    "PEG / tau / predictors (WORLD-4004)",
+    "team Fluency (WORLD-4005)",
+    "Hess/NLI (WORLD-4006)",
+    "K-agent eval (WORLD-4007)",
+    "fleet gate (WORLD-4008)",
+    "rebuild 4002 ledger",
+    "unbounded RAM load_all",
+    "L5 auto-merge",
+    "maturity overwrite"
+  ],
+  "stress_test": {
+    "swr_lossy": "biological SWR is lossy/non-Merkle; our replay keeps context_loss honesty and never PackAvoid-rewrites clamp into success",
+    "quotient_miss": "m=8 archetypes can hide a high-value instance hub; git log / roam-focus would outperform",
+    "p_to_1_noise": "when every site is hot, Λ_hot is a FIFO of noise; a single Job A Fluency agent (Γ=8.64) beats replay",
+    "one_file_repo": "a 1-file repo does not need quotient at all; hub-hot would fit B"
+  },
+  "falsifiers": [
+    "evolve that re-lands because engram Δ looks large",
+    "clamp treated as success",
+    "hub-hot silently used when quotient omit at B=3600 lean floor",
+    "new MCP tool or pack_context mode",
+    "schema fork of symbotree-world-commit-v1",
+    "unbounded RAM load of the ledger",
+    "WORLD-4002 or WORLD-4001 tests red",
+    "maturity pin changed",
+    "mcp_tools_new != 0"
+  ],
+  "defect_escape_named": [
+    "evolve that re-lands because engram Δ looks large — mitigated by keeping summaries off horizon membership",
+    "clamp treated as success — attach_lambda_hot does not rewrite clamped/context_loss",
+    "hub-hot silently used when quotient omit at B=3600 lean floor — use_hub_hot refused; empty Λ + structured miss"
+  ]
+}

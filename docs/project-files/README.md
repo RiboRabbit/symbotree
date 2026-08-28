@@ -281,6 +281,8 @@ artifacts; they are grouped here by role and epic ID.
 | `WORLD-4001-feasibility-notes.md` | `WORLD-4001` | Estimator how-to; 4002+ not in this ticket |
 | `WORLD-4002-site-engram-ledger-notes.md` | `WORLD-4002` | Site engram ledger: append-only Merkle trail per H_node |
 | `WORLD-4002-site-engram-ledger-evidence.json` | `WORLD-4002` | B2 fixture + complexity + live land/roam/evolve honesty |
+| `WORLD-4003-quotient-replay-notes.md` | `WORLD-4003` | Quotient hot set Λ_hot + evolve replay into Evict_B |
+| `WORLD-4003-quotient-replay-evidence.json` | `WORLD-4003` | B1 hot-set + never_reland + local CI + live land/roam/evolve |
 
 ## 16 — Ultimate Agent Fluency (AGENT) — Phase 47
 
