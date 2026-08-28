@@ -76,6 +76,7 @@ use crate::world_commit::{
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, BinaryHeap, HashMap, HashSet};
 use std::fs;
@@ -203,6 +204,10 @@ struct WorldState {
     /// UNIFY-2406: when clamp drops `pack_turn` from the **wire**, clear this
     /// override to `None` (session/wire identity). That is not a restamp and
     /// not a ladder turn.
+    /// UNIFY-2407: clamp-drop also restores the pre-comprehend STREAM ingest
+    /// (`pack_turn` / keep / threshold) so session `stream_n` / `h_budget_keep`
+    /// match the last **delivered** pack (post-roam), not the truncated
+    /// preview. This-pack stays `None` (2406). Not a ladder turn.
     pack_turn_h_budget_phase2_this: Option<f64>,
 }
 
@@ -736,7 +741,83 @@ fn forget_world(world_id: &str) {
 
 /// Test/CI helper: drop an in-memory world session (AGENT-3705+).
 pub fn forget_world_for_test(world_id: &str) {
+    discard_stream_ingest_snapshot();
     forget_world(world_id);
+}
+
+/// UNIFY-2407: one-turn in-memory snapshot of STREAM ingest taken only on the
+/// product `dispatch_tool` path so clamp-drop can restore the last delivered
+/// pack. Not `WorldCommit`. Clone of the **prior** object:
+/// \(O(n_{\mathrm{stream,prior}}+n_{\mathrm{roam}})\) (post-roam: \(n_{\mathrm{stream}}=0\)).
+struct StreamIngestSnapshot {
+    world_id: String,
+    pack_turn: Option<PackTurnResidual>,
+    pack_turn_stream_threshold: Option<f64>,
+    pack_turn_h_budget_keep: Option<f64>,
+}
+
+thread_local! {
+    static DISPATCH_STREAM_INGEST_ROLLBACK: Cell<bool> = Cell::new(false);
+    static STREAM_INGEST_SNAPSHOT: RefCell<Option<StreamIngestSnapshot>> =
+        RefCell::new(None);
+}
+
+/// Arm dispatch-scoped STREAM ingest snapshot. Library `pack_context()` never
+/// arms this — it still binds immediately (UNIFY-2402 / 2404).
+pub(crate) struct DispatchStreamIngestGuard {
+    retain_snapshot: bool,
+}
+
+impl DispatchStreamIngestGuard {
+    pub(crate) fn arm() -> Self {
+        DISPATCH_STREAM_INGEST_ROLLBACK.with(|c| c.set(true));
+        STREAM_INGEST_SNAPSHOT.with(|s| *s.borrow_mut() = None);
+        Self {
+            retain_snapshot: false,
+        }
+    }
+
+    /// Inner dispatch succeeded. Stop snapshotting further binds; leave the
+    /// one-turn snapshot for clamp-drop restore or explicit discard.
+    pub(crate) fn keep_snapshot(&mut self) {
+        DISPATCH_STREAM_INGEST_ROLLBACK.with(|c| c.set(false));
+        self.retain_snapshot = true;
+    }
+}
+
+impl Drop for DispatchStreamIngestGuard {
+    fn drop(&mut self) {
+        DISPATCH_STREAM_INGEST_ROLLBACK.with(|c| c.set(false));
+        if !self.retain_snapshot {
+            discard_stream_ingest_snapshot();
+        }
+    }
+}
+
+pub(crate) fn discard_stream_ingest_snapshot() {
+    STREAM_INGEST_SNAPSHOT.with(|s| *s.borrow_mut() = None);
+}
+
+/// UNIFY-2407: restore pre-comprehend STREAM ingest after clamp dropped
+/// `pack_turn`. Same gate as 2406 (`world_id` match). Does **not** call
+/// `on_turn`, does **not** write `control_mode`, does **not** undo the 2406
+/// this-pack `None`. \(O(1)\) pointer swap of the already-cloned prior object.
+pub(crate) fn rollback_stream_ingest_for_world(world_id: &str) -> bool {
+    let snap = STREAM_INGEST_SNAPSHOT.with(|s| s.borrow_mut().take());
+    let Some(snap) = snap else {
+        return false;
+    };
+    if snap.world_id != world_id {
+        return false;
+    }
+    let mut registry = world_registry().lock().unwrap_or_else(|p| p.into_inner());
+    let Some(state) = registry.get_mut(world_id) else {
+        return false;
+    };
+    state.pack_turn = snap.pack_turn;
+    state.pack_turn_stream_threshold = snap.pack_turn_stream_threshold;
+    state.pack_turn_h_budget_keep = snap.pack_turn_h_budget_keep;
+    true
 }
 
 /// UNIFY-2402: ingest STREAM \(\pi_{\mathrm{PR}}\) onto the live `WorldState`.
@@ -750,6 +831,18 @@ pub(crate) fn bind_stream_ingest_for_world(
     let Some(state) = registry.get_mut(world_id) else {
         return false;
     };
+    // UNIFY-2407: snapshot prior ingest only when product dispatch may clamp
+    // the reply. Library `pack_context()` does not arm the flag.
+    if DISPATCH_STREAM_INGEST_ROLLBACK.with(|c| c.get()) {
+        STREAM_INGEST_SNAPSHOT.with(|slot| {
+            *slot.borrow_mut() = Some(StreamIngestSnapshot {
+                world_id: world_id.to_string(),
+                pack_turn: state.pack_turn.clone(),
+                pack_turn_stream_threshold: state.pack_turn_stream_threshold,
+                pack_turn_h_budget_keep: state.pack_turn_h_budget_keep,
+            });
+        });
+    }
     state.bind_stream_ingest(ResidualState::ingest_pagerank(&reserve), threshold);
     true
 }
@@ -7007,6 +7100,262 @@ mod tests {
 
         eprintln!(
             "UNIFY-2406 gate\tedit_clamped={}\tthis_pack={stamped}\tmode={}\tk={roam_k}",
+            edited
+                .get("clamped")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
+            roam_mode.as_str()
+        );
+        forget_world_for_test(&world_id);
+    }
+
+    /// UNIFY-2407: STREAM ingest identity after clamp-drop. Snapshot
+    /// `stream_n` / `h_budget_keep` **immediately** after clamped dispatch —
+    /// before any follow-up unclamped `pack_context()` (that overwrite hid
+    /// the ingest split the same way 2405 hid this-pack \(-128\)).
+    #[test]
+    fn unify_2407_dispatch_clamp_rollbacks_stream_ingest_to_post_roam() {
+        use crate::platform::{dispatch_tool, pack_context};
+
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2407-ingest.db");
+        let r00 = "samples/benchmark/r00_payments_ledger/main.cpp";
+        assert!(workspace_root().join(r00).is_file(), "{r00} must exist");
+        let world_id = format!("test-unify2407-ingest-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let _roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![r00.to_string()],
+        ))
+        .expect("roam");
+        let roam_mode = peek_control_mode(&world_id).expect("roam control_mode");
+        let roam_k = peek_overload_streak_k(&world_id).expect("roam overload_streak_k");
+        let roam_h = peek_last_unify_inputs(&world_id)
+            .expect("roam UnifyInputs")
+            .h_budget;
+        let roam_honesty = peek_pack_turn_honesty(&world_id).expect("post-roam pack_turn");
+        let roam_stream_n = roam_honesty["stream_n"].as_u64().expect("roam stream_n");
+        let roam_keep = roam_honesty["h_budget_keep"].clone();
+        assert_eq!(roam_stream_n, 0, "post-roam STREAM ingest is empty");
+        assert!(
+            roam_keep.is_null(),
+            "post-roam h_budget_keep is None; got {roam_keep}"
+        );
+
+        let abs = workspace_root().join(r00);
+        let clamped = dispatch_tool(
+            "pack_context",
+            json!({
+                "path": abs.to_string_lossy(),
+                "mode": "comprehend",
+                "cache": cache.to_string_lossy(),
+                "world_id": world_id,
+                "session_id": world_id,
+                "budget_tokens": 20,
+            }),
+        )
+        .expect("dispatch comprehend");
+        assert_eq!(clamped["clamped"], true, "clamped={clamped}");
+        assert_eq!(clamped["tool"], "pack_context");
+        assert!(
+            clamped.get("pack_turn").is_none(),
+            "2405 freeze: wire.pack_turn must stay absent; do not copy pack_turn \
+             onto the clamp envelope. got {:?}",
+            clamped.get("pack_turn")
+        );
+
+        // Session ingest **before** any unclamped follow-up pack.
+        let this_pack = peek_pack_turn_h_budget_phase2_this(&world_id)
+            .expect("live session after land+roam+clamped dispatch");
+        assert!(
+            this_pack.is_none(),
+            "UNIFY-2406 stands: this-pack stays None after clamp-drop. got {this_pack:?}"
+        );
+        let honesty = peek_pack_turn_honesty(&world_id).expect("pack_turn residual still live");
+        let stream_n = honesty["stream_n"].as_u64().expect("stream_n");
+        assert_eq!(
+            stream_n, roam_stream_n,
+            "UNIFY-2407: clamp-drop restores STREAM ingest to post-roam \
+             (last delivered pack), not the undelivered comprehend. \
+             post-roam={roam_stream_n} after-clamp={stream_n}"
+        );
+        assert_eq!(
+            honesty["h_budget_keep"], roam_keep,
+            "UNIFY-2407: h_budget_keep must match post-roam, not this pack's keep-set"
+        );
+        let honesty_h2 = honesty["h_budget_phase2"]
+            .as_f64()
+            .expect("2404 None fallback");
+        assert!(
+            (honesty_h2 - roam_h).abs() < 1e-12,
+            "2406 this-pack None ⇒ honesty falls back to roam slack {roam_h}, got {honesty_h2}"
+        );
+        assert_eq!(honesty["units_commensurate"], false);
+        assert_eq!(
+            peek_control_mode(&world_id).expect("post-clamp mode"),
+            roam_mode,
+            "rollback is not a ladder turn"
+        );
+        assert_eq!(
+            peek_overload_streak_k(&world_id).expect("post-clamp streak"),
+            roam_k
+        );
+        let inp = peek_last_unify_inputs(&world_id).expect("post-clamp UnifyInputs");
+        assert!((inp.h_budget - roam_h).abs() < 1e-12);
+
+        // Unclamped pack-API path still binds STREAM ingest (2402) and stamps
+        // 2404 h^(2)=8000-R_stream.
+        let packed = pack_context(comprehend_file_req(&world_id, &cache, r00)).expect("unclamped");
+        assert!(packed.get("clamped").is_none() || packed["clamped"] == false);
+        let r = packed["stream_tokens"].as_u64().expect("stream_tokens") as f64;
+        let h2 = packed["pack_turn"]["h_budget_phase2"]
+            .as_f64()
+            .expect("2404 stamp");
+        let want = DEFAULT_RESPONSE_BUDGET_TOKENS as f64 - r;
+        assert!(
+            (h2 - want).abs() < 1e-12,
+            "unclamped r00 h_budget_phase2={h2} must equal B-R={want}"
+        );
+        if (r - 148.0).abs() < 1e-12 {
+            assert!(
+                (h2 - 7852.0).abs() < 1e-12,
+                "r00 R=148 ⇒ h^(2)=7852, got {h2}"
+            );
+        }
+        let unbound_n = packed["pack_turn"]["stream_n"]
+            .as_u64()
+            .expect("unclamped n");
+        assert_eq!(
+            unbound_n, 1951,
+            "unclamped r00 still binds STREAM ingest; got stream_n={unbound_n}"
+        );
+        let hk = packed["pack_turn"]["h_budget_keep"]
+            .as_f64()
+            .expect("unclamped keep");
+        assert!(
+            (hk - 0.5).abs() < 1e-12,
+            "unclamped r00 h_budget_keep=0.5, got {hk}"
+        );
+        assert_eq!(packed["pack_turn"]["units_commensurate"], false);
+        assert_eq!(
+            peek_control_mode(&world_id).expect("still roam mode"),
+            roam_mode
+        );
+
+        eprintln!(
+            "UNIFY-2407 ingest\tclamped=true\twire.pack_turn=absent\tthis_pack=None\t\
+             roam_stream_n={roam_stream_n}\tafter_clamp_stream_n={stream_n}\t\
+             honesty_h2={honesty_h2}\troam_h={roam_h}\tmode={}\tk={roam_k}\t\
+             unclamped_h2={h2}\tunclamped_stream_n={unbound_n}",
+            roam_mode.as_str()
+        );
+        forget_world_for_test(&world_id);
+    }
+
+    /// UNIFY-2407 stress-test: do not roll back ingest on every `clamped=true`.
+    /// A clamped **edit** never bound STREAM \(\pi_{\mathrm{PR}}\); a prior
+    /// unclamped comprehend's `stream_n` / `h_budget_keep` must survive.
+    #[test]
+    fn unify_2407_clamped_edit_does_not_rollback_stream_ingest() {
+        use crate::platform::{dispatch_tool, pack_context, query_ast_node, QueryAstNodeRequest};
+
+        let cache_dir = tempdir().unwrap();
+        let cache = cache_dir.path().join("world-unify2407-gate.db");
+        let r00 = "samples/benchmark/r00_payments_ledger/main.cpp";
+        assert!(workspace_root().join(r00).is_file(), "{r00} must exist");
+        let world_id = format!("test-unify2407-gate-{}", std::process::id());
+        let land = pack_context_land(&land_request(&world_id, &cache)).expect("land");
+        let _roam = pack_context_roam(&roam_req_for(
+            &world_id,
+            &cache,
+            land["H(S)"].as_str().map(str::to_string),
+            vec![r00.to_string()],
+        ))
+        .expect("roam");
+        let roam_mode = peek_control_mode(&world_id).expect("roam control_mode");
+        let roam_k = peek_overload_streak_k(&world_id).expect("roam overload_streak_k");
+        let roam_h = peek_last_unify_inputs(&world_id)
+            .expect("roam UnifyInputs")
+            .h_budget;
+
+        let packed = pack_context(comprehend_file_req(&world_id, &cache, r00)).expect("unclamped");
+        assert!(packed.get("clamped").is_none() || packed["clamped"] == false);
+        let stamped_n = packed["pack_turn"]["stream_n"].as_u64().expect("stream_n");
+        assert_eq!(stamped_n, 1951);
+        let stamped_keep = packed["pack_turn"]["h_budget_keep"].as_f64().expect("keep");
+        assert!((stamped_keep - 0.5).abs() < 1e-12);
+        let stamped = peek_pack_turn_h_budget_phase2_this(&world_id)
+            .expect("live session")
+            .expect("unclamped comprehend stamps this-pack");
+
+        let abs = workspace_root().join(r00);
+        let located = query_ast_node(QueryAstNodeRequest {
+            path: abs.to_string_lossy().into_owned(),
+            hash: None,
+            node_id: None,
+            name: Some("risk_check_0".into()),
+            cache: Some(cache.to_string_lossy().into_owned()),
+        })
+        .expect("locate risk_check_0");
+        assert_eq!(located["ok"], true, "located={located}");
+        let node_id = located["matches"][0]["node_id"].as_u64().expect("node_id");
+        let hash = located["matches"][0]["hash"]
+            .as_str()
+            .expect("hash")
+            .to_string();
+        let edited = dispatch_tool(
+            "pack_context",
+            json!({
+                "path": abs.to_string_lossy(),
+                "mode": "edit",
+                "hash": hash,
+                "node_id": node_id,
+                "cache": cache.to_string_lossy(),
+                "world_id": world_id,
+                "session_id": world_id,
+                "budget_tokens": 20,
+            }),
+        )
+        .expect("dispatch edit");
+        assert!(
+            edited.get("pack_turn").is_none(),
+            "edit must not grow a pack_turn key; got {:?}",
+            edited.get("pack_turn")
+        );
+        let honesty = peek_pack_turn_honesty(&world_id).expect("residual after edit");
+        assert_eq!(
+            honesty["stream_n"].as_u64().expect("stream_n"),
+            stamped_n,
+            "clamped edit must not roll back a prior unclamped STREAM ingest"
+        );
+        let keep = honesty["h_budget_keep"].as_f64().expect("keep");
+        assert!(
+            (keep - stamped_keep).abs() < 1e-12,
+            "clamped edit must not roll back h_budget_keep; got {keep}"
+        );
+        let still = peek_pack_turn_h_budget_phase2_this(&world_id)
+            .expect("live session after edit dispatch");
+        assert_eq!(
+            still,
+            Some(stamped),
+            "2406 gate: edit must not clear a prior comprehend this-pack"
+        );
+        assert_eq!(
+            peek_control_mode(&world_id).expect("post-edit mode"),
+            roam_mode
+        );
+        assert_eq!(
+            peek_overload_streak_k(&world_id).expect("post-edit streak"),
+            roam_k
+        );
+        let inp = peek_last_unify_inputs(&world_id).expect("post-edit UnifyInputs");
+        assert!((inp.h_budget - roam_h).abs() < 1e-12);
+        assert_eq!(honesty["units_commensurate"], false);
+
+        eprintln!(
+            "UNIFY-2407 gate\tedit_clamped={}\tstream_n={stamped_n}\tkeep={stamped_keep}\tmode={}\tk={roam_k}",
             edited
                 .get("clamped")
                 .and_then(|v| v.as_bool())
