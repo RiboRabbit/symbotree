@@ -6940,15 +6940,21 @@ phases:
         title: Site engram ledger (Merkle trail per H_node locus)
         epic: WORLD-4000
         priority: 241
-        status: pending
+        status: implemented
         paths:
           [
-            docs/project-files/14-world/WORLD-4000-budgeted-repo-engram-field-epic.md,
+            crates/symbotree-daemon/src/engram_ledger.rs,
+            crates/symbotree-daemon/src/world_commit.rs,
+            crates/symbotree-daemon/tests/world_4002_engram_ledger.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/engram_ledger.py,
+            docs/project-files/14-world/WORLD-4002-site-engram-ledger-notes.md,
+            docs/project-files/14-world/WORLD-4002-site-engram-ledger-evidence.json,
           ]
         notes: >
-          PENDING. Append-only per-locus engrams bound to git_sha; STREAM summary
-          ≤80 tokens; lease-admitted apply only. Additive WorldCommit digest;
-          no source-byte fork; no new MCP tool.
+          IMPLEMENTED. Append-only per-locus engrams bound to git_sha; STREAM summary
+          ≤80 approx_cl100k_offline tokens; lease-admitted durable apply only.
+          Additive WorldCommit.engrams_head (schema id unchanged); no source-byte
+          fork; no new MCP tool / pack_context mode. next_open → WORLD-4003.
         depends_on: [WORLD-4001, WORLD-3602, WORLD-3605]
 
       - id: WORLD-4003

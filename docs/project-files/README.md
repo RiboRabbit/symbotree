@@ -279,6 +279,8 @@ artifacts; they are grouped here by role and epic ID.
 | `WORLD-4001-architecture-adr.md` | `WORLD-4001` | ADR Accepted: QEF + PEG + B1–B8 + estimator gates |
 | `WORLD-4001-feasibility-evidence.json` | `WORLD-4001` | Closed-form + MC + live land/roam baseline |
 | `WORLD-4001-feasibility-notes.md` | `WORLD-4001` | Estimator how-to; 4002+ not in this ticket |
+| `WORLD-4002-site-engram-ledger-notes.md` | `WORLD-4002` | Site engram ledger: append-only Merkle trail per H_node |
+| `WORLD-4002-site-engram-ledger-evidence.json` | `WORLD-4002` | B2 fixture + complexity + live land/roam/evolve honesty |
 
 ## 16 — Ultimate Agent Fluency (AGENT) — Phase 47
 
