@@ -141,6 +141,11 @@ pub struct WorldCommit {
     /// a null-delta re-evolve keeps `never_reland`.
     #[serde(default)]
     pub created_paths: Vec<String>,
+    /// WORLD-4002: Merkle / rolling digest of site-engram locus heads.
+    /// Additive: omitted on pre-4002 `commit.json` (`serde default` → None).
+    /// Schema id stays `symbotree-world-commit-v1` (no fork).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engrams_head: Option<String>,
     #[serde(default)]
     pub claim_bound: String,
     #[serde(default)]
@@ -179,7 +184,7 @@ pub struct PersistResult {
     pub reason: &'static str,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct WorldCommitHonesty {
     pub loaded: bool,
     pub written: bool,
@@ -190,6 +195,9 @@ pub struct WorldCommitHonesty {
     pub reason: String,
     pub rehydrated: bool,
     pub maturity_fs_mutated: bool,
+    /// WORLD-4002 honesty (additive; None on pre-4002 artifacts).
+    pub engrams_head: Option<String>,
+    pub engrams_head_present: bool,
 }
 
 impl WorldCommitHonesty {
@@ -204,6 +212,8 @@ impl WorldCommitHonesty {
             reason: "absent".into(),
             rehydrated: false,
             maturity_fs_mutated: false,
+            engrams_head: None,
+            engrams_head_present: false,
         }
     }
 
@@ -220,6 +230,8 @@ impl WorldCommitHonesty {
             "reason": self.reason,
             "rehydrated": self.rehydrated,
             "maturity_fs_mutated": self.maturity_fs_mutated,
+            "engrams_head": self.engrams_head,
+            "engrams_head_present": self.engrams_head_present,
             "claim_bound": WORLD_COMMIT_CLAIM_BOUND,
             "complexity": {
                 "persist": "O(|S|)",
@@ -587,10 +599,14 @@ pub fn persist_world_commit(
     // AGENT-3705: preserve pending greenfield created_paths across land/evolve/
     // lease rewrites unless the caller supplies an explicit list via
     // `record_created_path` / `consume_created_paths`.
-    let prior_created = load_world_commit(root, world_id)
-        .commit
-        .map(|c| c.created_paths)
+    let prior = load_world_commit(root, world_id).commit;
+    let prior_created = prior
+        .as_ref()
+        .map(|c| c.created_paths.clone())
         .unwrap_or_default();
+    // WORLD-4002: preserve additive engrams_head across land/evolve/lease rewrites
+    // (same pattern as created_paths). Schema id unchanged.
+    let prior_engrams_head = prior.and_then(|c| c.engrams_head);
     let doc = WorldCommit {
         schema: WORLD_COMMIT_SCHEMA.to_string(),
         world_id: world_id.to_string(),
@@ -601,6 +617,7 @@ pub fn persist_world_commit(
         plastic,
         leases,
         created_paths: prior_created,
+        engrams_head: prior_engrams_head,
         claim_bound: "working_set_coverage_under_B_not_omniscience".into(),
         written_at: iso8601_now(),
         working_set,
@@ -618,6 +635,22 @@ pub fn persist_world_commit(
         h_s: h_s.to_string(),
         reason: "written",
     })
+}
+
+/// WORLD-4002: stamp additive `engrams_head` onto an existing commit.json.
+/// No-op when the artifact is absent (ledger may exist first). \(O(|commit|)\).
+pub(crate) fn set_engrams_head(
+    root: &Path,
+    world_id: &str,
+    digest: Option<String>,
+) -> Result<(), String> {
+    let load = load_world_commit(root, world_id);
+    let Some(mut commit) = load.commit else {
+        return Ok(());
+    };
+    commit.engrams_head = digest;
+    write_world_commit_doc(root, &commit)?;
+    Ok(())
 }
 
 /// Rewrite an already-validated [`WorldCommit`] document (preserves all fields).
@@ -845,6 +878,8 @@ pub fn honesty_from_load(load: &LoadResult) -> WorldCommitHonesty {
                 reason: "loaded_bit_identical".into(),
                 rehydrated: true,
                 maturity_fs_mutated: false,
+                engrams_head: c.engrams_head.clone(),
+                engrams_head_present: c.engrams_head.is_some(),
             }
         }
         LoadOutcome::GitShaMismatch { artifact, tip } => WorldCommitHonesty {
@@ -857,6 +892,12 @@ pub fn honesty_from_load(load: &LoadResult) -> WorldCommitHonesty {
             reason: "git_sha_mismatch".into(),
             rehydrated: false,
             maturity_fs_mutated: false,
+            engrams_head: load.commit.as_ref().and_then(|c| c.engrams_head.clone()),
+            engrams_head_present: load
+                .commit
+                .as_ref()
+                .and_then(|c| c.engrams_head.as_ref())
+                .is_some(),
         },
         LoadOutcome::Corrupt { reason } => WorldCommitHonesty {
             loaded: false,
@@ -868,6 +909,8 @@ pub fn honesty_from_load(load: &LoadResult) -> WorldCommitHonesty {
             reason: format!("corrupt:{reason}"),
             rehydrated: false,
             maturity_fs_mutated: false,
+            engrams_head: load.commit.as_ref().and_then(|c| c.engrams_head.clone()),
+            engrams_head_present: false,
         },
         LoadOutcome::Absent => WorldCommitHonesty {
             loaded: false,
@@ -879,6 +922,8 @@ pub fn honesty_from_load(load: &LoadResult) -> WorldCommitHonesty {
             reason: "absent".into(),
             rehydrated: false,
             maturity_fs_mutated: false,
+            engrams_head: None,
+            engrams_head_present: false,
         },
     }
 }
@@ -913,6 +958,8 @@ pub fn honesty_after_write(
         },
         rehydrated: prior.rehydrated,
         maturity_fs_mutated: false,
+        engrams_head: prior.engrams_head,
+        engrams_head_present: prior.engrams_head_present,
     }
 }
 
@@ -927,6 +974,11 @@ pub fn attach_world_commit(payload: &mut Value, honesty: &WorldCommitHonesty) {
             json!(honesty.git_sha.clone()),
         );
         obj.insert("world_commit_reason".into(), json!(honesty.reason.clone()));
+        obj.insert("engrams_head".into(), json!(honesty.engrams_head.clone()));
+        obj.insert(
+            "engrams_head_present".into(),
+            json!(honesty.engrams_head_present),
+        );
     }
 }
 
@@ -1242,6 +1294,43 @@ mod tests {
         assert_eq!(loaded.tip_git_sha, tip);
         let honesty = honesty_from_load(&loaded);
         assert_eq!(honesty.reason, "absent");
+    }
+
+    #[test]
+    fn pre4002_commit_without_engrams_head_still_loads() {
+        let dir = tempdir().unwrap();
+        let tip = init_git_repo(dir.path());
+        let horizon = vec![sample_locus("crates/a.rs", "module\nfunc a")];
+        let h_s = merkle_working_set(&horizon);
+        let ws = WorkingSet {
+            horizon,
+            ..Default::default()
+        };
+        persist_world_commit(
+            dir.path(),
+            "w3602-pre4002",
+            &tip,
+            &h_s,
+            ws,
+            None,
+            None,
+            vec![],
+        )
+        .unwrap();
+        let path = commit_abs_path(dir.path(), "w3602-pre4002");
+        let mut doc: serde_json::Value =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        doc.as_object_mut().unwrap().remove("engrams_head");
+        assert!(doc.get("engrams_head").is_none());
+        fs::write(&path, serde_json::to_vec_pretty(&doc).unwrap()).unwrap();
+        let loaded = load_world_commit(dir.path(), "w3602-pre4002");
+        assert_eq!(loaded.outcome, LoadOutcome::MatchTip);
+        let c = loaded.commit.as_ref().expect("commit");
+        assert_eq!(c.schema, WORLD_COMMIT_SCHEMA);
+        assert!(c.engrams_head.is_none());
+        assert_eq!(c.git_sha, tip);
+        let honesty = honesty_from_load(&loaded);
+        assert!(!honesty.engrams_head_present);
     }
 
     #[test]

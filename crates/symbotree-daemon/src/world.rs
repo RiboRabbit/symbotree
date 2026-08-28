@@ -4752,6 +4752,8 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
             reason: "evolve".into(),
             rehydrated: false,
             maturity_fs_mutated: false,
+            engrams_head: None,
+            engrams_head_present: false,
         };
         let honesty = finalize_world_commit_write(&root, &world_id, prior, None);
         attach_world_commit(&mut payload, &honesty);
@@ -4991,6 +4993,8 @@ pub fn pack_context_merge(req: &PackContextRequest) -> Result<Value, PlatformErr
             reason: "merge".into(),
             rehydrated: false,
             maturity_fs_mutated: false,
+            engrams_head: None,
+            engrams_head_present: false,
         };
         let honesty = finalize_world_commit_write(&root, &world_id, prior, None);
         attach_world_commit(&mut payload, &honesty);

@@ -283,19 +283,22 @@ def test_catalog_loads_phases():
     assert catalog.get("AGENT-3718").status == "implemented"
     assert catalog.get("AGENT-3718").is_done is True
     assert catalog.next_open(50) is None
-    # Phase 51 BREF: 4001 implemented; 4002–4008 pending product-asked successor.
+    # Phase 51 BREF: 4001–4002 implemented; 4003–4008 pending product-asked successor.
     assert catalog.get("WORLD-4001") is not None
     assert catalog.get("WORLD-4001").epic == "WORLD-4000"
     assert catalog.get("WORLD-4001").status == "implemented"
     assert catalog.get("WORLD-4001").is_done is True
-    assert catalog.get("WORLD-4002").status == "pending"
+    assert catalog.get("WORLD-4002").status == "implemented"
+    assert catalog.get("WORLD-4002").is_done is True
+    assert catalog.get("WORLD-4003").status == "pending"
     nxt51 = catalog.next_open(51)
     assert nxt51 is not None
-    assert nxt51.id == "WORLD-4002"
+    assert nxt51.id == "WORLD-4003"
     nxt49 = catalog.next_open()
     assert nxt49 is not None
-    assert nxt49.id == "WORLD-4002"
+    assert nxt49.id == "WORLD-4003"
     assert is_allowed_successor_next_open(None if nxt49 is None else nxt49.id)
     assert is_allowed_successor_next_open("WORLD-4002")
+    assert is_allowed_successor_next_open("WORLD-4003")
     assert is_allowed_successor_next_open(None)
     assert not is_allowed_successor_next_open("STREAM-302")

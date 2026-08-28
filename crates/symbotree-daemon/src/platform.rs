@@ -2062,6 +2062,10 @@ struct GreenfieldApplyOpts<'a> {
     intents: &'a [SurgeryIntent],
     cache: Option<&'a str>,
     world_id: Option<&'a str>,
+    agent_id: Option<&'a str>,
+    caller_tenant_world: Option<&'a str>,
+    lease_admitted: bool,
+    replacement_kind: &'a str,
     force_verify_fail: bool,
     force_verify_timeout: bool,
 }
@@ -2166,7 +2170,67 @@ fn execute_greenfield_inject(opts: GreenfieldApplyOpts<'_>) -> Result<Value, Pla
         );
     }
     crate::fs_identity::attach_fs_identity(&mut value);
+    attach_world_4002_engram(
+        &mut value,
+        opts.root,
+        opts.world_id,
+        opts.agent_id,
+        opts.caller_tenant_world,
+        opts.path,
+        opts.replacement_kind,
+        opts.target_name,
+        opts.dry_run,
+        opts.lease_admitted,
+    );
     Ok(value)
+}
+
+/// WORLD-4002: append a site engram IFF lease-admitted durable persist.
+/// Never a new MCP tool / pack_context mode. Fail-closed honesty on the reply.
+fn attach_world_4002_engram(
+    reply: &mut Value,
+    root: &Path,
+    world_id: Option<&str>,
+    agent_id: Option<&str>,
+    caller_tenant: Option<&str>,
+    path: &str,
+    kind: &str,
+    target_name: &str,
+    dry_run: bool,
+    lease_admitted: bool,
+) {
+    let world_id = world_id.map(str::trim).filter(|s| !s.is_empty());
+    let agent_id = agent_id.map(str::trim).filter(|s| !s.is_empty());
+    let (Some(world_id), Some(agent_id)) = (world_id, agent_id) else {
+        if let Some(obj) = reply.as_object_mut() {
+            obj.insert("engram_appended".into(), json!(false));
+            obj.insert("engram_reason".into(), json!("no_world_or_agent"));
+            obj.insert("engram_ticket".into(), json!(crate::engram_ledger::ENGRAM_TICKET));
+            obj.insert("mcp_tools_new".into(), json!(0));
+        }
+        return;
+    };
+    crate::engram_ledger::attach_after_surgery(
+        crate::engram_ledger::EngramAppendRequest {
+            root,
+            world_id,
+            agent_id,
+            caller_tenant_world: caller_tenant,
+            h_node: "",
+            node_id: None,
+            git_sha: "",
+            h_s: "",
+            j: 0,
+            kind,
+            target_name,
+            path,
+            dry_run,
+            lease_admitted,
+            persisted: false,
+            applied: 0,
+        },
+        reply,
+    );
 }
 
 /// MCP `execute_ast_surgery` — Local AST Surgery behind optional SMT admission.
@@ -2186,6 +2250,8 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
             .filter(|s| !s.is_empty())
             .unwrap_or("."),
     );
+    // WORLD-4002: eligibility trace only when the 3605 gate admits this apply.
+    let mut lease_admitted = false;
 
     // AGENT-3707: lockfile mutate refuse = 1.0 (before any AST/media apply).
     if is_lockfile_path(&path) {
@@ -2301,7 +2367,9 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                     crate::fs_identity::attach_fs_identity(&mut out);
                     return Ok(out);
                 }
-                Ok(None) => {}
+                Ok(None) => {
+                    lease_admitted = true;
+                }
                 Err(err) => {
                     return Ok(json!({
                         "ok": false,
@@ -2438,6 +2506,10 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
             intents: &preview_intents,
             cache: req.cache.as_deref(),
             world_id: req.world_id.as_deref(),
+            agent_id: req.agent_id.as_deref(),
+            caller_tenant_world: req.caller_tenant_world.as_deref(),
+            lease_admitted: true,
+            replacement_kind: &req.replacement_kind,
             force_verify_fail: req.force_verify_fail,
             force_verify_timeout: req.force_verify_timeout,
         });
@@ -2452,6 +2524,10 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
             intents: &preview_intents,
             cache: req.cache.as_deref(),
             world_id: req.world_id.as_deref(),
+            agent_id: req.agent_id.as_deref(),
+            caller_tenant_world: req.caller_tenant_world.as_deref(),
+            lease_admitted: false,
+            replacement_kind: &req.replacement_kind,
             force_verify_fail: req.force_verify_fail,
             force_verify_timeout: req.force_verify_timeout,
         });
@@ -2474,6 +2550,10 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                         intents: &preview_intents,
                         cache: req.cache.as_deref(),
                         world_id: req.world_id.as_deref(),
+                        agent_id: req.agent_id.as_deref(),
+                        caller_tenant_world: req.caller_tenant_world.as_deref(),
+                        lease_admitted: false,
+                        replacement_kind: &req.replacement_kind,
                         force_verify_fail: req.force_verify_fail,
                         force_verify_timeout: req.force_verify_timeout,
                     });
@@ -2561,6 +2641,18 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
                 obj.insert("escape".into(), json!(0));
             }
             crate::fs_identity::attach_fs_identity(&mut value);
+            attach_world_4002_engram(
+                &mut value,
+                &root,
+                req.world_id.as_deref(),
+                req.agent_id.as_deref(),
+                req.caller_tenant_world.as_deref(),
+                &path,
+                &req.replacement_kind,
+                &req.target_name,
+                dry_run,
+                lease_admitted,
+            );
             return Ok(value);
         }
         vec![SurgeryIntent {
@@ -2602,6 +2694,18 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
             obj.insert("escape".into(), json!(0));
         }
         crate::fs_identity::attach_fs_identity(&mut value);
+        attach_world_4002_engram(
+            &mut value,
+            &root,
+            req.world_id.as_deref(),
+            req.agent_id.as_deref(),
+            req.caller_tenant_world.as_deref(),
+            &path,
+            &req.replacement_kind,
+            &req.target_name,
+            dry_run,
+            lease_admitted,
+        );
         return Ok(value);
     }
 
@@ -2760,6 +2864,18 @@ pub fn execute_ast_surgery(req: ExecuteAstSurgeryRequest) -> Result<Value, Platf
             vreq.force_timeout = req.force_verify_timeout;
             vreq.run_compile = req.compile && !decoded.compile.as_ref().is_some_and(|c| c.success);
             stamp_with_verify_gate(&mut value, &path, &decoded.modified_source, dry_run, vreq)?;
+            attach_world_4002_engram(
+                &mut value,
+                &root,
+                req.world_id.as_deref(),
+                req.agent_id.as_deref(),
+                req.caller_tenant_world.as_deref(),
+                &path,
+                &req.replacement_kind,
+                &req.target_name,
+                dry_run,
+                lease_admitted,
+            );
             Ok(value)
         }
         Err(err) => {
@@ -4207,6 +4323,8 @@ pub fn run_closed_loop_tool(req: RunClosedLoopRequest) -> Result<Value, Platform
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(|s| s.to_string());
+    let mut lease_admitted_cl = false;
+    let mut closed_loop_locus = "crates/symbotree-daemon/src/lib.rs".to_string();
     if apply {
         if let (Some(wid), Some(aid)) = (world_id.as_deref(), agent_id.as_deref()) {
             let locus = req
@@ -4221,6 +4339,7 @@ pub fn run_closed_loop_tool(req: RunClosedLoopRequest) -> Result<Value, Platform
             } else {
                 "crates/symbotree-daemon/src/lib.rs"
             };
+            closed_loop_locus = locus_path.to_string();
             match crate::agent_leases::gate_durable_mutator_write(
                 &root,
                 wid,
@@ -4236,7 +4355,9 @@ pub fn run_closed_loop_tool(req: RunClosedLoopRequest) -> Result<Value, Platform
                     crate::fs_identity::attach_fs_identity(&mut refuse);
                     return Ok(refuse);
                 }
-                Ok(None) => {}
+                Ok(None) => {
+                    lease_admitted_cl = true;
+                }
                 Err(err) => {
                     return Ok(json!({
                         "ok": false,
@@ -4281,7 +4402,8 @@ pub fn run_closed_loop_tool(req: RunClosedLoopRequest) -> Result<Value, Platform
     }
     // LIVE-0009: clone CiDisc before moving report into the nested envelope.
     let ci_discovery = report.ci_discovery.clone();
-    Ok(json!({
+    let loop_ok = report.ok;
+    let mut out = json!({
         "ok": report.ok,
         "tool": "run_closed_loop",
         "mode": report.mode,
@@ -4316,7 +4438,27 @@ pub fn run_closed_loop_tool(req: RunClosedLoopRequest) -> Result<Value, Platform
         // LIVE-0009: flat CiDisc honesty (also nested under report.ci_discovery).
         "ci_discovery": ci_discovery,
         "report": report,
-    }))
+    });
+    if apply {
+        if let Some(obj) = out.as_object_mut() {
+            obj.insert("dry_run".into(), json!(false));
+            obj.insert("persisted".into(), json!(loop_ok));
+            obj.insert("applied".into(), json!(if loop_ok { 1 } else { 0 }));
+        }
+        attach_world_4002_engram(
+            &mut out,
+            &root,
+            world_id.as_deref(),
+            agent_id.as_deref(),
+            req.caller_tenant_world.as_deref(),
+            &closed_loop_locus,
+            "closed_loop",
+            "run_closed_loop",
+            false,
+            lease_admitted_cl,
+        );
+    }
+    Ok(out)
 }
 
 /// AUTONOMY-1506: query durable promote status (read-only).
