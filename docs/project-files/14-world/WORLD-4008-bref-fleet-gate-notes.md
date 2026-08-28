@@ -116,7 +116,7 @@ B4: \(640/22400\approx 1/35\le 1/8\). B5 estimator: \(T_{\mathrm{PEG}}(K=8,p=0.2
 
 `live_K_agent_cursor_swarm=true` **ONLY** if \(K\) Cursor clients were actually timed. This ticket did **not** time them → `false` with `eval_kind=fixture|estimator`.
 
-`gate_pass=true` **ONLY** if non-fixture evidence satisfies the conjunction. Local CI + estimator + quiet evolve is not enough → product `gate_pass=false`.
+**Pass D (WORLD-4000 Final, `world-4000-final-live`):** lease-admitted apply + dry_run control + overlap refuse on the same plane. Quiet evolve still stamps `gate_pass=false` / `measurement_kind=fixture_only` (LOAD=0 law). Product `gate_pass=true` is `evaluate_bref_gate(private_plane_live_envelope())` after that envelope — see [`WORLD-4000-final-live-envelope-notes.md`](./WORLD-4000-final-live-envelope-notes.md). Additive `live_mcp.pass_d_*` on this evidence JSON.
 
 **Pass B (pre-deploy, PR #337 not on plane):** tip `580e6cd` (WORLD-4007). Session-staged `bref_fleet_gate.rs` was AGENT-3705 `empty_module` (`greenfield_anchor` only). Evolve lacked `gate_pass` / `phase_51_complete` keys (additive parse). Lag `workspace_ahead_of_plane_on_4008_sources` — not “MCP down.”
 

@@ -13,6 +13,7 @@ from symbotree_orchestrator.bref_fleet_gate import (
     empty_fixture_only,
     evaluate_bref_gate,
     load0_gate,
+    private_plane_live_envelope,
     synthetic_live_proven,
 )
 from symbotree_orchestrator.catalog import load_catalog
@@ -202,6 +203,27 @@ def test_synthetic_live_conjunction_not_product():
     product = load0_gate()
     assert product["gate_pass"] is False
     assert product["phase_51_complete"] is False
+
+
+def test_private_plane_live_envelope_passes_without_live_k():
+    r = evaluate_bref_gate(private_plane_live_envelope())
+    assert r["gate_pass"] is True
+    assert r["phase_51_complete"] is True
+    assert r["measurement_kind"] == "live"
+    assert r["live_K_agent_cursor_swarm"] is False
+    assert r["eval_kind"] == "estimator"
+    assert r["b5"]["optional_quarantine"] is True
+    assert r["b7"]["optional_quarantine"] is True
+    assert r["world_4009_invented"] is False
+    load0 = load0_gate()
+    assert load0["gate_pass"] is False
+    lie = private_plane_live_envelope()
+    lie["live_K_agent_cursor_swarm"] = True
+    lied = evaluate_bref_gate(lie)
+    assert lied["gate_pass"] is False
+    catalog = load_catalog()
+    assert catalog.get("WORLD-4009") is None
+    assert catalog.next_open(51) is None
 
 
 def test_live_k_lie_and_neural_claim_fail():

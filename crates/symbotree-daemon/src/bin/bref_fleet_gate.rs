@@ -33,6 +33,7 @@ enum Cmd {
     /// CI report: fixture refuse + conjunction evaluator (not a product claim).
     Report,
     /// Explicit input kind. `fixture` cannot pass. `synthetic-live` is evaluator-only.
+    /// `private-plane-live` is the WORLD-4000 Final product envelope (eval_kind=estimator).
     Eval {
         #[arg(long, value_enum, default_value_t = KindArg::Fixture)]
         kind: KindArg,
@@ -43,6 +44,7 @@ enum Cmd {
 enum KindArg {
     Fixture,
     SyntheticLive,
+    PrivatePlaneLive,
 }
 
 fn main() {
@@ -57,6 +59,16 @@ fn main() {
                 json!({
                     "ticket": BREF_GATE_TICKET,
                     "note": "synthetic live is the conjunction evaluator, not a product claim",
+                    "result": r.to_json(),
+                })
+            }
+            KindArg::PrivatePlaneLive => {
+                let r = evaluate_bref_gate(&BrefGateInput::private_plane_live_envelope());
+                json!({
+                    "ticket": BREF_GATE_TICKET,
+                    "note": "private-plane-live is the WORLD-4000 Final product envelope; quiet LOAD=0 must not emit this",
+                    "eval_kind": "estimator",
+                    "live_K_agent_cursor_swarm": false,
                     "result": r.to_json(),
                 })
             }

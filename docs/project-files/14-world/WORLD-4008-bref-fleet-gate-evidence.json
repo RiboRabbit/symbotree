@@ -198,6 +198,32 @@
         "kind": "function_item"
       }
     },
+    "pass_d_world_4000_final": {
+      "world_id": "world-4000-final-live",
+      "session_id": "world-4000-final-live",
+      "plane_daemon_tip": "c08f27c origin/main merge PR#337 WORLD-4008 library",
+      "workspace_origin_main": "2b6a095 PR#338 Pass C docs",
+      "lag_kind": "docs_338_may_lag_plane_daemon_not_mcp_down",
+      "bytes_source": "plane_checkout",
+      "land_tokens": 1712,
+      "roam_path": "crates/symbotree-daemon/src/bref_fleet_gate.rs",
+      "never_reland": true,
+      "dry_run_engram_appended": false,
+      "apply_engram_appended": true,
+      "engram_summary_tokens": 19,
+      "overlap_refuse": "no_covering_write_lease",
+      "quiet_evolve_gate_pass": false,
+      "quiet_evolve_measurement_kind": "fixture_only",
+      "product_gate_pass": true,
+      "product_measurement_kind": "live",
+      "product_eval_kind": "estimator",
+      "live_K_agent_cursor_swarm": false,
+      "mcp_tools_new": 0,
+      "chat_used": false,
+      "promote_ready": false,
+      "world_4009_invented": false,
+      "note": "Quiet attach_bref_gate_quiet stays fail-closed. Product conjunction is evaluate_bref_gate(private_plane_live_envelope()) after lease-admitted apply. See WORLD-4000-final-live-envelope-evidence.json."
+    },
     "land": {
       "ok": true,
       "LAND_tokens": 592,
