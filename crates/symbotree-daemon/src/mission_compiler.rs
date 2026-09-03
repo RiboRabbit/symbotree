@@ -1379,6 +1379,88 @@ fn extract_hash_node(last: &Value) -> (Option<String>, Option<i64>) {
     (hash, node_id)
 }
 
+/// AGENT-3720 (continuation parity): true for every WORLD-3302/3303/3304/3305
+/// navigation mode. These calls carry `focus`/`budget_tokens`, never `paths`
+/// or `threshold`, so `narrow_clamp`'s path-trim/threshold-raise narrowing is
+/// a silent no-op on them — see the `clamped` guard in `compile_continuation`.
+fn is_world_nav_mode(mode: Option<&str>) -> bool {
+    matches!(
+        mode,
+        Some("land" | "roam" | "travel" | "probe" | "quest" | "evolve" | "merge")
+    )
+}
+
+/// A `focus`/`hubs`/`patch` string is a candidate hub file only when it is a
+/// real source path: not a placeholder token and not the AGENT-3708 soak
+/// scheduling token (consumed by the daemon, never a file to comprehend).
+fn source_file_token(s: &str) -> Option<String> {
+    let t = s.trim();
+    if t.is_empty() || (t.starts_with('<') && t.ends_with('>')) {
+        return None;
+    }
+    if t == crate::e_infinity_cov::SOAK_FORCE_UNSEEN_FOCUS {
+        return None;
+    }
+    if is_source_path_token(t) {
+        Some(t.to_string())
+    } else {
+        None
+    }
+}
+
+fn focus_is_soak(args: &Value) -> bool {
+    args.get("focus")
+        .and_then(|f| f.get(0))
+        .and_then(|v| v.as_str())
+        == Some(crate::e_infinity_cov::SOAK_FORCE_UNSEEN_FOCUS)
+}
+
+/// Pull the next hub/file the daemon actually surfaced out of a land/roam/
+/// evolve reply, in priority order: the atlas' top hub, an E∞ unseen-hub id,
+/// an `evolve` structural patch target, or (last resort) the focus we sent.
+fn hub_file_from_reply(last: &Value) -> Option<String> {
+    let from = |v: &Value| v.as_str().and_then(source_file_token);
+    if let Some(s) = last.pointer("/hubs/0/path").and_then(from) {
+        return Some(s);
+    }
+    if let Some(ids) = last
+        .pointer("/e_infinity/unique_hub_ids")
+        .and_then(Value::as_array)
+    {
+        for id in ids {
+            if let Some(s) = from(id) {
+                return Some(s);
+            }
+        }
+    }
+    if let Some(s) = last.pointer("/patch/0/path").and_then(from) {
+        return Some(s);
+    }
+    last.pointer("/focus/0").and_then(from)
+}
+
+/// AGENT-3718 completion: `Nav, Loc, Read` playbooks (`explore_unknown_crate`,
+/// `heavy_roam_explore`, `world_navigate`, ...) only ever emit the `land` +
+/// `roam` calls in `next_calls[]` — the promised `Read` step is dynamic (it
+/// depends on which hub `roam` actually surfaces), so it is synthesized here
+/// rather than baked into a static playbook body.
+fn comprehend_hub_file(path: &str, last: &Value, goal: &MissionGoal) -> ToolCall {
+    let mut args = json!({ "mode": "comprehend", "path": path });
+    let wid = last
+        .get("world_id")
+        .and_then(|w| w.as_str())
+        .or(goal.world_id.as_deref())
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    if let Some(w) = wid {
+        args["world_id"] = json!(w);
+    }
+    ToolCall {
+        tool: "pack_context".into(),
+        arguments: args,
+    }
+}
+
 fn bind_placeholders(call: &ToolCall, last: &Value) -> ToolCall {
     let (hash, node_id) = extract_hash_node(last);
     let mut args = call.arguments.clone();
@@ -1390,6 +1472,22 @@ fn bind_placeholders(call: &ToolCall, last: &Value) -> ToolCall {
     if let Some(nid) = node_id {
         if args.get("node_id").is_none() || args.get("node_id").is_some_and(is_placeholder) {
             args["node_id"] = json!(nid);
+        }
+    }
+    // AGENT-3720: bind a discovered hub file into a still-placeholder `focus`
+    // (e.g. `world_navigate`'s roam step ships `focus: ["<source_FILE>"]`).
+    // Never overwrite an already-concrete focus and never touch the soak token.
+    if !focus_is_soak(&args) {
+        if let Some(file) = hub_file_from_reply(last) {
+            let needs = match args.get("focus") {
+                None => call_mode(call) == Some("roam"),
+                Some(focus) => focus
+                    .as_array()
+                    .is_some_and(|a| a.is_empty() || a.iter().any(is_placeholder)),
+            };
+            if needs {
+                args["focus"] = json!([file]);
+            }
         }
     }
     ToolCall {
@@ -1418,11 +1516,28 @@ fn infer_last_call(goal: &MissionGoal, last: &Value) -> Option<ToolCall> {
     }
     if let Some(tool) = last.get("tool").and_then(|t| t.as_str()) {
         if tool != "mission_compiler" && !tool.is_empty() {
-            let args = last.get("arguments").cloned().unwrap_or_else(|| json!({}));
-            return Some(ToolCall {
-                tool: tool.into(),
-                arguments: args,
-            });
+            let nested = last.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            let nested_empty = nested.as_object().map(|o| o.is_empty()).unwrap_or(true);
+            // AGENT-3720 root-cause fix: real MCP pack_context/query_ast_node
+            // replies flatten mode/path/focus at the top level — they never
+            // nest a synthetic "arguments" object. Treating `tool` alone as
+            // proof of a fully-described call threw away every real field
+            // (mode/path/threshold/focus/hash/node_id) and reconstructed an
+            // empty ToolCall{arguments:{}}, which made `planned_index` /
+            // `call_fingerprint` / `narrow_clamp` / `lower_threshold` reason
+            // about the wrong step (or emit a call missing its own mode).
+            // Only trust the bare `tool`+`arguments` shape when there is
+            // nothing flattened to rebuild from.
+            let can_rebuild = last.get("mode").is_some()
+                || last.get("path").is_some()
+                || last.get("paths").is_some()
+                || last.get("focus").is_some();
+            if !nested_empty || !can_rebuild {
+                return Some(ToolCall {
+                    tool: tool.into(),
+                    arguments: nested,
+                });
+            }
         }
     }
     if last.get("matches").is_some()
@@ -1450,6 +1565,7 @@ fn infer_last_call(goal: &MissionGoal, last: &Value) -> Option<ToolCall> {
             "focus",
             "hash",
             "node_id",
+            "budget_tokens",
         ] {
             if let Some(v) = last.get(k) {
                 args[k] = v.clone();
@@ -1688,28 +1804,37 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
     }
 
     if json_bool(last, "clamped") {
-        if let Some(prev) = last_call.as_ref() {
-            if let Some(next) = narrow_clamp(prev) {
-                return same_or_emit(
-                    next,
-                    "narrow_clamp",
-                    json!({
-                        "action": "follow_next_calls_in_order",
-                        "note": "AGENT-3717 R5: clamped=true → fewer paths or threshold>=95; never the same payload.",
-                    }),
-                );
+        let last_mode = last.get("mode").and_then(|m| m.as_str());
+        let prev_mode = last_call.as_ref().and_then(call_mode);
+        // AGENT-3720: land/roam/travel/probe/quest/evolve/merge ship `focus` +
+        // `budget_tokens`, never `paths`/`threshold` — narrow_clamp's trim is a
+        // silent no-op on them (it would just tack a meaningless threshold=95
+        // onto a land/roam call and re-emit the same oversized shape). Fall
+        // through to the ordinary advance/continuation path instead.
+        if !is_world_nav_mode(last_mode) && !is_world_nav_mode(prev_mode) {
+            if let Some(prev) = last_call.as_ref() {
+                if let Some(next) = narrow_clamp(prev) {
+                    return same_or_emit(
+                        next,
+                        "narrow_clamp",
+                        json!({
+                            "action": "follow_next_calls_in_order",
+                            "note": "AGENT-3717 R5: clamped=true → fewer paths or threshold>=95; never the same payload.",
+                        }),
+                    );
+                }
             }
+            return finish(
+                vec![],
+                "same_payload_retry",
+                false,
+                Some("same_payload_retry"),
+                json!({
+                    "action": "do_not_retry_same_payload",
+                    "note": "clamped=true with no remaining narrow (single path, threshold>=95). Use query_ast_node(name)→edit, do not re-request.",
+                }),
+            );
         }
-        return finish(
-            vec![],
-            "same_payload_retry",
-            false,
-            Some("same_payload_retry"),
-            json!({
-                "action": "do_not_retry_same_payload",
-                "note": "clamped=true with no remaining narrow (single path, threshold>=95). Use query_ast_node(name)→edit, do not re-request.",
-            }),
-        );
     }
 
     let looks_like_edit =
@@ -1774,6 +1899,29 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
     if let Some(prev) = last_call.as_ref() {
         if let Some(idx) = planned_index(&planned, prev) {
             if idx + 1 >= planned.len() {
+                // AGENT-3720: `Nav, Loc, Read` playbooks (explore_unknown_crate /
+                // heavy_roam_explore / world_navigate) can only ship land+roam
+                // statically in next_calls[] — the Read they promise depends on
+                // which hub roam actually surfaces. Complete it instead of
+                // silently stopping one step short of body_steps.
+                if call_mode(prev) == Some("roam") {
+                    if let Some(file) = hub_file_from_reply(last).or_else(|| {
+                        prev.arguments
+                            .get("focus")
+                            .and_then(|f| f.get(0))
+                            .and_then(|v| v.as_str())
+                            .and_then(source_file_token)
+                    }) {
+                        return same_or_emit(
+                            comprehend_hub_file(&file, last, goal),
+                            "advance",
+                            json!({
+                                "action": "follow_next_calls_in_order",
+                                "note": "AGENT-3720: roam hub identified → pack_context mode=comprehend (READ). Do not re-land.",
+                            }),
+                        );
+                    }
+                }
                 return finish(
                     vec![],
                     "done",
@@ -1786,8 +1934,11 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
                 );
             }
             let mut next = planned[idx + 1].clone();
+            // AGENT-3720: bind hash/node_id/focus placeholders for every mode,
+            // not just `edit` — `world_navigate`'s roam step ships
+            // `focus: ["<source_FILE>"]` and needs the same treatment.
+            next = bind_placeholders(&next, last);
             if call_mode(&next) == Some("edit") {
-                next = bind_placeholders(&next, last);
                 if edit_unbound(&next) {
                     if let Some(miss) = named_miss_comprehend(last) {
                         return same_or_emit(
@@ -3467,5 +3618,129 @@ mod tests {
         });
         assert_eq!(benefits.playbook_id, Some("explore_unknown_crate"));
         assert!(benefits.land_emitted);
+    }
+
+    // AGENT-3720: `explore_unknown_crate` / `heavy_roam_explore` ship land+roam
+    // as their only static next_calls[], but body_steps promises Nav, Loc,
+    // *Read*. Before this fix, once roam's reply exhausted `planned`,
+    // compile_continuation stopped with `"done"` instead of completing the
+    // Read — the agent landed, roamed, and then silently gave up one call
+    // short of ever reading the code it discovered.
+    #[test]
+    fn fluency_mcp_roam_advances_to_comprehend_read() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "explain how fluency uses pack_context".into(),
+            last_reply: Some(json!({
+                "tool": "pack_context",
+                "mode": "roam",
+                "ok": true,
+                "world_id": "mission-3702",
+                "focus": ["crates/symbotree-daemon/src/mission_compiler.rs"],
+                "patch": [{ "path": "crates/symbotree-daemon/src/mission_compiler.rs" }]
+            })),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.continuation_kind, Some("advance"));
+        assert_eq!(reply.next_calls.len(), 1);
+        assert_eq!(reply.next_calls[0].arguments["mode"], "comprehend");
+        assert_eq!(
+            reply.next_calls[0].arguments["path"],
+            "crates/symbotree-daemon/src/mission_compiler.rs"
+        );
+        assert!(!reply.land_emitted);
+    }
+
+    // AGENT-3720: without a hub in the reply, fall back to the roam call's own
+    // `focus[0]` rather than stopping — the agent already named a real file.
+    #[test]
+    fn fluency_mcp_roam_advances_to_comprehend_read_via_own_focus_fallback() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "explain how fluency uses pack_context".into(),
+            last_call: Some(ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "roam",
+                    "world_id": "mission-3702",
+                    "focus": ["crates/symbotree-daemon/src/mission_compiler.rs"],
+                }),
+            }),
+            last_reply: Some(json!({
+                "ok": true,
+                "world_id": "mission-3702",
+            })),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.continuation_kind, Some("advance"));
+        assert_eq!(reply.next_calls[0].arguments["mode"], "comprehend");
+        assert_eq!(
+            reply.next_calls[0].arguments["path"],
+            "crates/symbotree-daemon/src/mission_compiler.rs"
+        );
+    }
+
+    // AGENT-3720: land/roam ship `focus` + `budget_tokens`, never `paths` /
+    // `threshold`. Before this fix, a clamped land/roam reply hit
+    // narrow_clamp, which silently stapled a meaningless `threshold: 95`
+    // onto the *next* land/roam call (land/roam ignore threshold entirely)
+    // instead of advancing the playbook — an infinite non-narrowing loop.
+    #[test]
+    fn fluency_mcp_land_clamped_advances_to_bound_roam_not_threshold_only() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "explain how fluency uses pack_context".into(),
+            last_reply: Some(json!({
+                "tool": "pack_context",
+                "mode": "land",
+                "ok": true,
+                "clamped": true,
+                "world_id": "mission-3702",
+                "hubs": [{ "path": "crates/symbotree-daemon/src/mission_compiler.rs" }]
+            })),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.continuation_kind, Some("advance"));
+        assert_eq!(reply.next_calls.len(), 1);
+        assert_eq!(reply.next_calls[0].arguments["mode"], "roam");
+        assert_eq!(
+            reply.next_calls[0].arguments["focus"][0],
+            "crates/symbotree-daemon/src/mission_compiler.rs"
+        );
+        assert!(reply.next_calls[0].arguments.get("threshold").is_none());
+        assert!(!reply.land_emitted);
+    }
+
+    // AGENT-3720: `world_navigate`'s roam step ships a literal
+    // `focus: ["<source_FILE>"]` placeholder; advancing into it must bind the
+    // hub the preceding land call surfaced, not forward the placeholder text
+    // verbatim into a real tool call (which the daemon would refuse as
+    // `roam_focus_not_file`/`roam_focus_absent`).
+    #[test]
+    fn fluency_mcp_world_navigate_binds_roam_focus_from_land_hub() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "world navigate travel from allowlist to platform".into(),
+            last_reply: Some(json!({
+                "tool": "pack_context",
+                "mode": "land",
+                "ok": true,
+                "world_id": "mission-3702",
+                "hubs": [{ "path": "crates/symbotree-daemon/src/allowlist.rs" }]
+            })),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.playbook_id, Some("world_navigate"));
+        assert_eq!(reply.next_calls[0].arguments["mode"], "roam");
+        assert_eq!(
+            reply.next_calls[0].arguments["focus"][0],
+            "crates/symbotree-daemon/src/allowlist.rs"
+        );
+        assert!(!reply.next_calls[0]
+            .arguments
+            .get("focus")
+            .unwrap()
+            .to_string()
+            .contains('<'));
     }
 }

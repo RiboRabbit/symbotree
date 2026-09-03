@@ -37,3 +37,21 @@ Live private-plane smoke after PR #314 redeploy: `live_proven_post_redeploy` on 
 ## Continuation rail (AGENT-3717 / AGENT-3718)
 
 Refuse / clamp / context_loss / **named miss** are the next playbook. `--last-reply` emits **one** unique call: bind `hash`+`node_id` into edit, lower threshold on `context_loss`, drop extra paths on `clamped`, take `recovery_hint.next_call` on `ok=false`, or **comprehend the file** on LIVE-0005 `not_found=true` (never `<H_node_from_query>` placeholders). Non-edit playbook steps use `advance`, not a fake `bind_edit`. Same-payload retry is a structured refuse (`same_payload_retry`). Remaining Ĵ=20. Known `path::name` still never lands. `mcp_tools_new=0`.
+
+## Continuation root-cause fix + roam→Read completion (AGENT-3720)
+
+`infer_last_call` was discarding the flattened `mode`/`path`/`focus`/`threshold`
+fields of every *real* MCP reply (it only trusted a synthetic nested
+`"arguments"` object), which made `--last-reply` silently reconstruct an empty
+call after any genuine `pack_context`/`query_ast_node` round trip — `clamped`
+on land/roam mis-fired `narrow_clamp`'s `threshold=95` (land/roam ignore
+`threshold`), and once `explore_unknown_crate`/`heavy_roam_explore`/
+`world_navigate` exhausted their static `land`+`roam` `next_calls[]`, the
+promised `Read` step (`body_steps: [Nav, Loc, Read]`) never fired — the agent
+landed, roamed, and stopped one call short of ever reading the code it found.
+Fixed: real replies now rebuild correctly, land/roam clamping advances instead
+of re-narrowing a meaningless `threshold`, `roam`'s hub (or its own `focus`)
+now binds into the next placeholder `focus` for any mode (not just `edit`),
+and playbook exhaustion after `roam` completes the `Read` via
+`pack_context mode=comprehend` on the discovered hub. See
+[`AGENT-3720-continuation-root-cause-and-roam-read-notes.md`](./AGENT-3720-continuation-root-cause-and-roam-read-notes.md).
