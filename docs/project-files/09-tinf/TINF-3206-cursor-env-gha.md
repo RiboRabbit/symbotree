@@ -5,8 +5,13 @@
 
 ## What this is
 
-A **dispatch-only** workflow (`.github/workflows/cursor-env.yml`) that turns a
-GitHub-hosted runner into the combined execution environment:
+A **dispatch-only** workflow that turns a GitHub-hosted runner into the
+combined execution environment.
+
+| Copy | Path | Worker name |
+| --- | --- | --- |
+| Product repo (runnable after this PR merges) | `.github/workflows/cursor-env.yml` | `gha-symbotree` |
+| Infra drop-in for **tinf** (TINF-2500 home) | `docs/project-files/09-tinf/cursor-env.yml` → copy to tinf `.github/workflows/cursor-env.yml` | `gha-cursor-env` |
 
 | Old surface | What this job does instead |
 | --- | --- |

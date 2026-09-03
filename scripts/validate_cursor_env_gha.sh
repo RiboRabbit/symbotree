@@ -10,11 +10,12 @@ ok() { echo "    ok: $*"; }
 bad() { echo "    FAIL: $*" >&2; fail=1; }
 
 WF=".github/workflows/cursor-env.yml"
+TINF_WF="docs/project-files/09-tinf/cursor-env.yml"
 DOC="docs/project-files/09-tinf/TINF-3206-cursor-env-gha.md"
 ENTRY="scripts/cloud_run_entrypoint.sh"
 
 echo "==> files"
-for f in "${WF}" "${DOC}" "scripts/cursor_cloud_install.sh" "scripts/ensure_symbotreed.sh"; do
+for f in "${WF}" "${TINF_WF}" "${DOC}" "scripts/cursor_cloud_install.sh" "scripts/ensure_symbotreed.sh"; do
   if [[ -f "${f}" ]]; then ok "${f}"; else bad "missing ${f}"; fi
 done
 
@@ -53,10 +54,11 @@ do
 done
 
 echo "==> docs + edge freeze"
-if grep -q 'cursor-env.yml' "${DOC}" && grep -q 'gha-symbotree' "${DOC}"; then
-  ok "${DOC}"
+if grep -q 'cursor-env.yml' "${DOC}" && grep -q 'gha-symbotree' "${DOC}" \
+  && grep -q 'gha-cursor-env' "${TINF_WF}" && grep -q 'DEFAULT_SOURCE_REPO' "${TINF_WF}"; then
+  ok "${DOC} + tinf drop-in"
 else
-  bad "${DOC} must name the workflow and worker"
+  bad "docs/tinf drop-in must name both workers and DEFAULT_SOURCE_REPO"
 fi
 if [[ -f "${ENTRY}" ]] && ! grep -qE 'ALLOW_TOOLS=all|allow-tools all' "${ENTRY}"; then
   ok "public entrypoint stays autonomy-edge"
