@@ -53,6 +53,19 @@ do
   fi
 done
 
+echo "==> RDP home dirs need root (GHA runner is not rdp)"
+if grep -nE '^[[:space:]]+install -d' "${WF}" "${TINF_WF}"; then
+  bad "install -d under /home/rdp must be sudo install -d (tinf run 33815464822)"
+else
+  ok "no unsudo'd install -d"
+fi
+if grep -qF 'sudo install -d -o rdp -g rdp' "${WF}" \
+  && grep -qF 'sudo install -d -o rdp -g rdp' "${TINF_WF}"; then
+  ok "sudo install -d for /home/rdp/.config/autostart"
+else
+  bad "both workflows must sudo-create /home/rdp/.config/autostart"
+fi
+
 echo "==> docs + edge freeze"
 if grep -q 'cursor-env.yml' "${DOC}" && grep -q 'gha-symbotree' "${DOC}" \
   && grep -q 'gha-cursor-env' "${TINF_WF}" && grep -q 'DEFAULT_SOURCE_REPO' "${TINF_WF}"; then
