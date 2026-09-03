@@ -45,8 +45,9 @@
     "next_open_50": null
   },
   "tests": {
-    "rust_mission_compiler_fluency_3720": "pending_run",
-    "python_mission_compiler_and_catalog": "pending_run"
+    "rust_mission_compiler": "32 passed (includes fluency_mcp_land_clamped, fluency_mcp_roam_advances_to_comprehend_read, fluency_how_are_you_using_explores, fluency_explore_roam_focus_is_source_file)",
+    "python_mission_compiler_and_catalog": "31 passed (4 new fluency_3720_* + catalog AGENT-3720 / next_open(50) is None)",
+    "langgraph_catalog": "load_catalog().get(AGENT-3720).status=implemented; next_open(50)=None"
   },
   "non_goals": [
     "MCP mission tool",
