@@ -40,12 +40,18 @@ re-runs `ensure_symbotreed.sh` so any checked-out ref gets a matching daemon
 (`symbotree-local`) then autostarts `symbotreed` against `/workspace` and
 forces `SYMBOTREE_FS_IDENTITY=local`.
 
-## Remote control (Cursor web + desktop)
+## Prefer GHA if you do not want Cursor VM credits
 
-Do **not** install xrdp / XFCE / Tailscale from `RiboRabbit/basic-test`.
-On a running Cloud Agent (cursor.com/agents or the desktop Agents window):
-use **Take control** on the agent's remote desktop. That is full workspace
-access to the same VM the agent and `symbotree-local` MCP use.
+Dispatch **Actions → cursor-env** (`.github/workflows/cursor-env.yml`).
+That runner is the combined tinf + basic-test harbor: any `ref`, local
+`symbotreed`, Tailscale MCP, xrdp, and a Cursor **My Machines** worker
+named `gha-symbotree`. Cursor web talks to that runner, not a billed
+Cloud VM. Runbook: `docs/project-files/09-tinf/TINF-3206-cursor-env-gha.md`.
+
+## Remote control on a Cloud Agent VM (uses Cursor credits)
+
+On a running Cloud Agent: **Take control**. Same VM as the agent and
+`symbotree-local` MCP. Skip this path when you are saving Cursor VM credits.
 
 ## One-shot cold path (no env image yet)
 
