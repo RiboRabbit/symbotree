@@ -6,10 +6,10 @@
 
 #![cfg(test)]
 
+use serde_json::json;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use serde_json::json;
 use symbotree_daemon::agent_leases::{
     acquire_lease, admit_write, AcquireLeaseOpts, OverlapPolicy, MODE_WRITE, SCOPE_FILE,
 };
@@ -22,16 +22,16 @@ use symbotree_daemon::engram_replay::{
 use symbotree_daemon::homeostasis::{HomeostasisState, DELTA_TAU_ADAPT};
 use symbotree_daemon::peg::{
     attach_peg, build_watch_set, c_chat, c_peg_expected, mc_peg_tokens, predict_all,
-    refuse_chat_protocol, residue_stream, reset_predictors_for_test, run_peg, surprise_distance,
+    refuse_chat_protocol, reset_predictors_for_test, residue_stream, run_peg, surprise_distance,
     wall_clock_with_comm, LiveObservation, LocusKey, PegHonesty, PegRequest, Predictor,
     PredictorMap, B4_MC_REL_SLACK, CHAT_MSG_TOKENS, MC_ROUNDS, MC_SEED, PEG_SURPRISE_P, PEG_TAU,
     PEG_TICKET, TOUCHED_SITES, WATCH_CAP,
 };
-use symbotree_daemon::platform::{pack_context, PackContextRequest, DEFAULT_RESPONSE_BUDGET_TOKENS};
-use symbotree_daemon::world::forget_world_for_test;
-use symbotree_daemon::world_commit::{
-    git_tip_sha, LeaseRecord, WorldCommit, WORLD_COMMIT_SCHEMA,
+use symbotree_daemon::platform::{
+    pack_context, PackContextRequest, DEFAULT_RESPONSE_BUDGET_TOKENS,
 };
+use symbotree_daemon::world::forget_world_for_test;
+use symbotree_daemon::world_commit::{git_tip_sha, LeaseRecord, WorldCommit, WORLD_COMMIT_SCHEMA};
 use tempfile::tempdir;
 
 fn workspace_root() -> PathBuf {
@@ -74,6 +74,7 @@ fn write_lease(agent: &str, path: &str) -> LeaseRecord {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn admitted_req<'a>(
     root: &'a Path,
     world_id: &'a str,
@@ -222,7 +223,14 @@ fn a1_a2_b4_k4_k8_tokenizer_and_chat_refused() {
     assert_eq!(chat.refuse_code.as_deref(), Some("chat_protocol_forbidden"));
     assert_eq!(c_chat(8, 400), 22400);
 
-    let mc = mc_peg_tokens(4, PEG_SURPRISE_P, TOUCHED_SITES, ENGRAM_E, MC_ROUNDS, MC_SEED);
+    let mc = mc_peg_tokens(
+        4,
+        PEG_SURPRISE_P,
+        TOUCHED_SITES,
+        ENGRAM_E,
+        MC_ROUNDS,
+        MC_SEED,
+    );
     let closed = c_peg_expected(4, PEG_SURPRISE_P, TOUCHED_SITES, ENGRAM_E);
     let rel = (mc - closed).abs() / closed;
     assert!(
@@ -242,16 +250,36 @@ fn a3_surprise_emits_and_lease_gates_append() {
     atlas[0].body = "module\nfunc prior".into();
     let leases = vec![write_lease("agent-A", &atlas[0].path)];
     // First scan sets the prior (no emit).
-    let r0 = run_peg(&peg_req(dir.path(), world, "agent-A", &atlas, &leases, &git_sha));
+    let r0 = run_peg(&peg_req(
+        dir.path(),
+        world,
+        "agent-A",
+        &atlas,
+        &leases,
+        &git_sha,
+    ));
     assert_eq!(r0.honesty.peg_emitted, 0);
-    assert_eq!(locus_engram_count(dir.path(), world, &atlas[0].h_node, None), 0);
+    assert_eq!(
+        locus_engram_count(dir.path(), world, &atlas[0].h_node, None),
+        0
+    );
     // Live H_v / content hash diverges.
     atlas[0].body = "module\nfunc surprise_now".into();
-    let r1 = run_peg(&peg_req(dir.path(), world, "agent-A", &atlas, &leases, &git_sha));
+    let r1 = run_peg(&peg_req(
+        dir.path(),
+        world,
+        "agent-A",
+        &atlas,
+        &leases,
+        &git_sha,
+    ));
     assert!(r1.honesty.peg_emitted >= 1, "{:?}", r1.honesty);
     assert!(r1.honesty.peg_appended >= 1);
     assert!(!r1.honesty.chat_used);
-    assert_eq!(locus_engram_count(dir.path(), world, &atlas[0].h_node, None), 1);
+    assert_eq!(
+        locus_engram_count(dir.path(), world, &atlas[0].h_node, None),
+        1
+    );
 }
 
 /// A4: new ε landed at v (even if H_v unchanged) → peg_emitted≥1 (pointer-only).
@@ -263,7 +291,14 @@ fn a4_new_eps_pointer_emit() {
     reset_predictors_for_test(world);
     let atlas = fixture_atlas(1);
     let leases = vec![write_lease("agent-A", &atlas[0].path)];
-    let r0 = run_peg(&peg_req(dir.path(), world, "agent-A", &atlas, &leases, &git_sha));
+    let r0 = run_peg(&peg_req(
+        dir.path(),
+        world,
+        "agent-A",
+        &atlas,
+        &leases,
+        &git_sha,
+    ));
     assert_eq!(r0.honesty.peg_emitted, 0);
     append_engram(&admitted_req(
         dir.path(),
@@ -275,11 +310,21 @@ fn a4_new_eps_pointer_emit() {
         &atlas[0].path,
     ))
     .unwrap();
-    let r1 = run_peg(&peg_req(dir.path(), world, "agent-A", &atlas, &leases, &git_sha));
+    let r1 = run_peg(&peg_req(
+        dir.path(),
+        world,
+        "agent-A",
+        &atlas,
+        &leases,
+        &git_sha,
+    ));
     assert!(r1.honesty.peg_emitted >= 1);
     assert!(r1.honesty.peg_pointer_only >= 1);
     assert_eq!(r1.honesty.peg_appended, 0, "must not re-append");
-    assert_eq!(locus_engram_count(dir.path(), world, &atlas[0].h_node, None), 1);
+    assert_eq!(
+        locus_engram_count(dir.path(), world, &atlas[0].h_node, None),
+        1
+    );
 }
 
 /// A5: d≤τ and no new ε → peg_emitted=0 (quiet fixture; no full-state gossip).
@@ -294,13 +339,30 @@ fn a5_quiet_no_gossip() {
         .iter()
         .map(|l| write_lease("agent-A", &l.path))
         .collect();
-    let r0 = run_peg(&peg_req(dir.path(), world, "agent-A", &atlas, &leases, &git_sha));
-    let r1 = run_peg(&peg_req(dir.path(), world, "agent-A", &atlas, &leases, &git_sha));
+    let r0 = run_peg(&peg_req(
+        dir.path(),
+        world,
+        "agent-A",
+        &atlas,
+        &leases,
+        &git_sha,
+    ));
+    let r1 = run_peg(&peg_req(
+        dir.path(),
+        world,
+        "agent-A",
+        &atlas,
+        &leases,
+        &git_sha,
+    ));
     assert_eq!(r0.honesty.peg_emitted, 0);
     assert_eq!(r1.honesty.peg_emitted, 0);
     assert!(!r1.honesty.chat_used);
     for loc in &atlas {
-        assert_eq!(locus_engram_count(dir.path(), world, &loc.h_node, loc.node_id), 0);
+        assert_eq!(
+            locus_engram_count(dir.path(), world, &loc.h_node, loc.node_id),
+            0
+        );
     }
 }
 
@@ -314,23 +376,61 @@ fn a6_out_of_lease_and_overlap_refuse() {
     let mut atlas = fixture_atlas(1);
     atlas[0].body = "prior".into();
     // Empty lease set.
-    let r_empty = run_peg(&peg_req(dir.path(), world, "agent-A", &atlas, &[], &git_sha));
+    let r_empty = run_peg(&peg_req(
+        dir.path(),
+        world,
+        "agent-A",
+        &atlas,
+        &[],
+        &git_sha,
+    ));
     atlas[0].body = "surprise".into();
-    let r_empty2 = run_peg(&peg_req(dir.path(), world, "agent-A", &atlas, &[], &git_sha));
+    let r_empty2 = run_peg(&peg_req(
+        dir.path(),
+        world,
+        "agent-A",
+        &atlas,
+        &[],
+        &git_sha,
+    ));
     assert!(r_empty2.honesty.peg_refused_out_of_lease >= 1 || r_empty.honesty.peg_emitted == 0);
-    assert_eq!(locus_engram_count(dir.path(), world, &atlas[0].h_node, None), 0);
+    assert_eq!(
+        locus_engram_count(dir.path(), world, &atlas[0].h_node, None),
+        0
+    );
     assert!(!r_empty2.honesty.chat_used);
 
     reset_predictors_for_test(world);
     atlas[0].body = "prior2".into();
     let leases_a = vec![write_lease("agent-A", &atlas[0].path)];
-    let _ = run_peg(&peg_req(dir.path(), world, "agent-B", &atlas, &leases_a, &git_sha));
+    let _ = run_peg(&peg_req(
+        dir.path(),
+        world,
+        "agent-B",
+        &atlas,
+        &leases_a,
+        &git_sha,
+    ));
     atlas[0].body = "b-surprise".into();
-    let r_b = run_peg(&peg_req(dir.path(), world, "agent-B", &atlas, &leases_a, &git_sha));
-    assert!(r_b.honesty.peg_refused_out_of_lease >= 1, "{:?}", r_b.honesty);
+    let r_b = run_peg(&peg_req(
+        dir.path(),
+        world,
+        "agent-B",
+        &atlas,
+        &leases_a,
+        &git_sha,
+    ));
+    assert!(
+        r_b.honesty.peg_refused_out_of_lease >= 1,
+        "{:?}",
+        r_b.honesty
+    );
     assert_eq!(r_b.honesty.peg_appended, 0);
     assert!(!r_b.honesty.chat_used);
-    assert_eq!(locus_engram_count(dir.path(), world, &atlas[0].h_node, None), 0);
+    assert_eq!(
+        locus_engram_count(dir.path(), world, &atlas[0].h_node, None),
+        0
+    );
 
     let d = admit_write(&leases_a, "agent-B", &atlas[0].path, 1);
     assert!(!d.admitted);
@@ -355,10 +455,7 @@ fn a7_cross_tenant_refuse_leakage_zero() {
     let report = run_peg(&req);
     assert_eq!(report.honesty.cross_tenant_leakage, 0);
     assert!(report.honesty.peg_cross_tenant_refused >= 1 || !report.honesty.ok);
-    assert_eq!(
-        report.honesty.refuse_code.as_deref(),
-        Some("cross_tenant")
-    );
+    assert_eq!(report.honesty.refuse_code.as_deref(), Some("cross_tenant"));
     assert!(!report.honesty.chat_used);
     assert_eq!(
         locus_engram_count(dir.path(), "tenant:alpha:w4004", &atlas[0].h_node, None),
@@ -386,9 +483,23 @@ fn a8_tau_frozen_independent_of_homeostasis() {
     let atlas = fixture_atlas(1);
     let leases = vec![write_lease("agent-A", &atlas[0].path)];
     reset_predictors_for_test(world);
-    let r1 = run_peg(&peg_req(dir.path(), world, "agent-A", &atlas, &leases, &git_sha));
+    let r1 = run_peg(&peg_req(
+        dir.path(),
+        world,
+        "agent-A",
+        &atlas,
+        &leases,
+        &git_sha,
+    ));
     reset_predictors_for_test(world);
-    let r2 = run_peg(&peg_req(dir.path(), world, "agent-A", &atlas, &leases, &git_sha));
+    let r2 = run_peg(&peg_req(
+        dir.path(),
+        world,
+        "agent-A",
+        &atlas,
+        &leases,
+        &git_sha,
+    ));
     assert_eq!(r1.honesty.peg_emitted, r2.honesty.peg_emitted);
     assert_eq!(r1.honesty.peg_tau, r2.honesty.peg_tau);
     assert_eq!(r1.honesty.peg_tau, PEG_TAU);
@@ -526,9 +637,23 @@ fn a12_node_id_two_sites_do_not_collapse() {
         write_lease("agent-A", &atlas[0].path),
         write_lease("agent-A", &atlas[1].path),
     ];
-    let _ = run_peg(&peg_req(dir.path(), world, "agent-A", &atlas, &leases, &git_sha));
+    let _ = run_peg(&peg_req(
+        dir.path(),
+        world,
+        "agent-A",
+        &atlas,
+        &leases,
+        &git_sha,
+    ));
     atlas[0].body = "site-one-changed".into();
-    let r = run_peg(&peg_req(dir.path(), world, "agent-A", &atlas, &leases, &git_sha));
+    let r = run_peg(&peg_req(
+        dir.path(),
+        world,
+        "agent-A",
+        &atlas,
+        &leases,
+        &git_sha,
+    ));
     assert!(r.honesty.peg_emitted >= 1);
     assert_eq!(locus_engram_count(dir.path(), world, &h, Some(1)), 1);
     assert_eq!(locus_engram_count(dir.path(), world, &h, Some(2)), 0);

@@ -2187,6 +2187,7 @@ fn execute_greenfield_inject(opts: GreenfieldApplyOpts<'_>) -> Result<Value, Pla
 
 /// WORLD-4002: append a site engram IFF lease-admitted durable persist.
 /// Never a new MCP tool / pack_context mode. Fail-closed honesty on the reply.
+#[allow(clippy::too_many_arguments)]
 fn attach_world_4002_engram(
     reply: &mut Value,
     root: &Path,
@@ -2205,7 +2206,10 @@ fn attach_world_4002_engram(
         if let Some(obj) = reply.as_object_mut() {
             obj.insert("engram_appended".into(), json!(false));
             obj.insert("engram_reason".into(), json!("no_world_or_agent"));
-            obj.insert("engram_ticket".into(), json!(crate::engram_ledger::ENGRAM_TICKET));
+            obj.insert(
+                "engram_ticket".into(),
+                json!(crate::engram_ledger::ENGRAM_TICKET),
+            );
             obj.insert("mcp_tools_new".into(), json!(0));
         }
         return;

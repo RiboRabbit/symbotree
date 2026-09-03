@@ -259,6 +259,10 @@ fn written_at_now() -> String {
     format!("{secs}")
 }
 
+// EngramHonesty is an intentionally rich structured-refuse payload (mirrors
+// this crate's convention of *Honesty result types everywhere), not an
+// accidental bloat; boxing it would ripple through every call site below.
+#[allow(clippy::result_large_err)]
 fn atomic_write_json(path: &Path, value: &impl Serialize) -> Result<(), EngramHonesty> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| {
@@ -312,11 +316,12 @@ fn locus_key(h_node: &str, node_id: Option<u64>) -> String {
 }
 
 /// STREAM-304-shaped surgery summary (kind, target, path) — not an LLM essay.
+///
+/// Avoid naming the binding `raw`: `&raw` is a Rust 2024 raw-borrow form and
+/// tree-sitter-rust emits an ERROR node on `&raw` (BOOTSTRAP-701 host_parse).
 pub fn summarize_surgery(kind: &str, target_name: &str, path: &str) -> (String, usize, bool) {
-    let raw = format!(
-        "op[ {kind}]\ncall[ {target_name}]\nident[ {path}]\n"
-    );
-    clamp_summary(&raw, SUMMARY_TOKEN_CAP)
+    let stream = format!("op[ {kind}]\ncall[ {target_name}]\nident[ {path}]\n");
+    clamp_summary(&stream, SUMMARY_TOKEN_CAP)
 }
 
 /// Truncate to `cap` approx_cl100k tokens with honesty (`truncated`).
@@ -334,7 +339,7 @@ pub fn clamp_summary(text: &str, cap: usize) -> (String, usize, bool) {
     let mut lo = 0usize;
     let mut hi = chars.len();
     while lo < hi {
-        let mid = (lo + hi + 1) / 2;
+        let mid = (lo + hi).div_ceil(2);
         let prefix: String = chars[..mid].iter().collect();
         if tok.count(&prefix) <= budget {
             lo = mid;
@@ -356,6 +361,7 @@ pub fn count_summary_tokens(text: &str) -> usize {
     ApproxCl100kTokenizer.count(text)
 }
 
+#[allow(clippy::result_large_err)]
 fn assert_same_tenant(world_id: &str, caller: Option<&str>) -> Result<(), EngramHonesty> {
     let Some(caller) = caller.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(());
@@ -371,6 +377,7 @@ fn assert_same_tenant(world_id: &str, caller: Option<&str>) -> Result<(), Engram
     Ok(())
 }
 
+#[allow(clippy::result_large_err)]
 fn reject_source_bytes(value: &Value) -> Result<(), EngramHonesty> {
     let Some(obj) = value.as_object() else {
         return Ok(());
@@ -395,6 +402,7 @@ fn reject_source_bytes(value: &Value) -> Result<(), EngramHonesty> {
     Ok(())
 }
 
+#[allow(clippy::result_large_err)]
 fn parse_record(bytes: &[u8], path: &Path) -> Result<EngramRecord, EngramHonesty> {
     let value: Value = serde_json::from_slice(bytes).map_err(|e| {
         EngramHonesty::refuse(
@@ -409,7 +417,12 @@ fn parse_record(bytes: &[u8], path: &Path) -> Result<EngramRecord, EngramHonesty
             format!("engram_corrupt schema {}: {e}", path.display()),
         )
     })?;
-    let recomputed = hash_engram(&rec.parent_h, &rec.h_node, &rec.summary_stream, &rec.git_sha);
+    let recomputed = hash_engram(
+        &rec.parent_h,
+        &rec.h_node,
+        &rec.summary_stream,
+        &rec.git_sha,
+    );
     if recomputed != rec.h_eps {
         return Err(EngramHonesty::refuse(
             "engram_hash_mismatch",
@@ -468,6 +481,7 @@ pub fn current_engrams_head(root: &Path, world_id: &str) -> Option<String> {
 /// Append is \(O(1)\) amortized: one seq object + HEAD.json + HEADS.json
 /// rolling digest. Does **not** rewrite WorldCommit working-set (\(O(|S|)\));
 /// `engrams_head` is stamped onto an existing commit.json when present.
+#[allow(clippy::result_large_err)]
 pub fn append_engram(req: &EngramAppendRequest<'_>) -> Result<EngramRecord, EngramHonesty> {
     if req.dry_run {
         return Err(EngramHonesty::refuse(
@@ -624,16 +638,15 @@ pub fn load_last(
 }
 
 /// Count seq files at a locus (tests / B2). Does not load bodies into RAM.
-pub fn locus_engram_count(
-    root: &Path,
-    world_id: &str,
-    h_node: &str,
-    node_id: Option<u64>,
-) -> u64 {
+pub fn locus_engram_count(root: &Path, world_id: &str, h_node: &str, node_id: Option<u64>) -> u64 {
     read_locus_head(&locus_dir(root, world_id, h_node, node_id)).seq
 }
 
-fn extract_h_node(reply: &Value, path: &str, target_name: &str) -> (String, Option<u64>, &'static str) {
+fn extract_h_node(
+    reply: &Value,
+    path: &str,
+    target_name: &str,
+) -> (String, Option<u64>, &'static str) {
     if let Some(h) = reply
         .get("hash")
         .and_then(|v| v.as_str())

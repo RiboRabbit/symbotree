@@ -96,7 +96,7 @@ fn a2_peg_hint_binds_agent1_lease_not_chat() {
     // Rank-0 assignment is daemon (score 0.95); rank-1 is decoder.
     // Hint in agent-2 (decoder) lease.
     let hint = "crates/symbotree-decoder/src/lib.rs".to_string();
-    let reply = compile_fixture_team(2, "world-4005", &[hint.clone()]);
+    let reply = compile_fixture_team(2, "world-4005", std::slice::from_ref(&hint));
     assert!(reply.ok, "{:?}", reply.refuse_code);
     let a1 = &reply.playbooks[0];
     let a2 = &reply.playbooks[1];
@@ -112,7 +112,9 @@ fn a2_peg_hint_binds_agent1_lease_not_chat() {
     assert!(!reply.chat_used);
     let a1_json = serde_json::to_string(&a1.to_json()).unwrap();
     assert!(!a1_json.contains("team_transcript"));
-    assert!(!a1_json.contains(&hint) || a1.playbook.playbook_id == Some("locate_edit_known_symbol"));
+    assert!(
+        !a1_json.contains(&hint) || a1.playbook.playbook_id == Some("locate_edit_known_symbol")
+    );
 }
 
 #[test]
@@ -230,7 +232,9 @@ fn a6_comprehend_known_file() {
         c.tool == "pack_context" && c.arguments.get("mode").and_then(|m| m.as_str()) == Some("land")
     });
     assert!(!land);
-    let path = a1.playbook.next_calls[0].arguments["path"].as_str().unwrap();
+    let path = a1.playbook.next_calls[0].arguments["path"]
+        .as_str()
+        .unwrap();
     assert!(path.ends_with("mission_compiler.rs"));
     assert!(!path.ends_with("crates/"));
 }
@@ -438,12 +442,18 @@ fn a10_continuation_per_agent_not_transcript() {
         ..Default::default()
     });
     assert!(miss.ok, "{:?}", miss.refuse_code);
-    assert_eq!(miss.playbooks[0].playbook.continuation_kind, Some("named_miss"));
+    assert_eq!(
+        miss.playbooks[0].playbook.continuation_kind,
+        Some("named_miss")
+    );
     assert_eq!(
         miss.playbooks[0].playbook.next_calls[0].arguments["mode"],
         "comprehend"
     );
-    assert!(miss.playbooks[0].playbook.next_calls[0].arguments.get("hash").is_none());
+    assert!(miss.playbooks[0].playbook.next_calls[0]
+        .arguments
+        .get("hash")
+        .is_none());
     assert_eq!(
         miss.playbooks[1].playbook.playbook_id,
         Some("explore_unknown_crate")
@@ -495,7 +505,9 @@ fn a10b_same_payload_retry_stops() {
     });
     let a1 = &reply.playbooks[0];
     assert_eq!(a1.playbook.continuation_kind, Some("same_payload_retry"));
-    assert!(a1.playbook.next_calls.is_empty() || !a1.playbook.ok || a1.playbook.refuse_code.is_some());
+    assert!(
+        a1.playbook.next_calls.is_empty() || !a1.playbook.ok || a1.playbook.refuse_code.is_some()
+    );
 }
 
 #[test]

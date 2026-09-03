@@ -36,7 +36,7 @@ def test_tokenizer_and_summary_cap():
     assert n == approx_cl100k_count(body)
     assert "SELECT" not in body
     long = "ident[ x] " * 200
-    clamped, tokens, flag = clamp_summary(long)
+    _clamped, tokens, flag = clamp_summary(long)
     assert flag
     assert tokens <= SUMMARY_TOKEN_CAP
 

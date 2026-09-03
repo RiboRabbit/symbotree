@@ -42,9 +42,7 @@ use crate::e3_crdt::tenant_partition;
 use crate::engram_ledger::{
     append_engram, count_summary_tokens, load_last, EngramAppendRequest, TOKENIZER_ID,
 };
-use crate::engram_replay::{
-    select_archetype_loci, AtlasLocus, ENGRAM_E, QUOTIENT_M, REPLAY_D,
-};
+use crate::engram_replay::{select_archetype_loci, AtlasLocus, ENGRAM_E, QUOTIENT_M, REPLAY_D};
 use crate::world_commit::{LeaseRecord, WORLD_COMMIT_SCHEMA};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -55,8 +53,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const PEG_TICKET: &str = "WORLD-4004";
-pub const PEG_CLAIM_BOUND: &str =
-    "peg_linear_not_chat_quadratic_lease_gated_tau_frozen_watch_O_md";
+pub const PEG_CLAIM_BOUND: &str = "peg_linear_not_chat_quadratic_lease_gated_tau_frozen_watch_O_md";
 /// Frozen surprise threshold. Hamming on the \((H_{\mathrm{node}},c,H(\varepsilon))\)
 /// triple; any mismatch is surprise. Not fitted online. Not 3511 adaptive \(\tau\).
 pub const PEG_TAU: u32 = 0;
@@ -135,6 +132,7 @@ impl PredictorMap {
     }
 
     /// Insert with watch-cap. Refuses growth past [`WATCH_CAP`] (not \(O(E)\)).
+    #[allow(clippy::result_large_err)]
     pub fn insert(&mut self, key: LocusKey, pred: Predictor) -> Result<(), PegHonesty> {
         if !self.inner.contains_key(&key) && self.inner.len() >= WATCH_CAP {
             return Err(PegHonesty::refuse(
@@ -226,13 +224,14 @@ impl Default for PegHonesty {
 
 impl PegHonesty {
     pub fn refuse(code: impl Into<String>, reason: impl Into<String>) -> Self {
-        let mut h = Self::default();
-        h.ok = false;
-        h.refuse_code = Some(code.into());
-        h.reason = reason.into();
-        h.chat_used = false;
-        h.never_reland = true;
-        h
+        Self {
+            ok: false,
+            refuse_code: Some(code.into()),
+            reason: reason.into(),
+            chat_used: false,
+            never_reland: true,
+            ..Self::default()
+        }
     }
 }
 
@@ -357,6 +356,7 @@ fn now_secs() -> u64 {
         .unwrap_or(1)
 }
 
+#[allow(clippy::result_large_err)]
 fn tenant_ok(world_id: &str, caller: Option<&str>) -> Result<(), PegHonesty> {
     let Some(caller) = caller.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(());
@@ -474,12 +474,14 @@ pub fn run_peg(req: &PegRequest<'_>) -> PegReport {
     if let Err(h) = tenant_ok(req.world_id, req.caller_tenant_world) {
         return PegReport { honesty: h };
     }
-    let mut honesty = PegHonesty::default();
-    honesty.never_reland = true;
-    honesty.chat_used = false;
-    honesty.mcp_tools_new = 0;
-    honesty.peg_tau = PEG_TAU;
-    honesty.peg_surprise_p = PEG_SURPRISE_P;
+    let mut honesty = PegHonesty {
+        never_reland: true,
+        chat_used: false,
+        mcp_tools_new: 0,
+        peg_tau: PEG_TAU,
+        peg_surprise_p: PEG_SURPRISE_P,
+        ..PegHonesty::default()
+    };
 
     let (watch, capped) = build_watch_set(req.atlas, req.leases, req.agent_id);
     honesty.watch_len = watch.len();
@@ -611,7 +613,8 @@ pub fn attach_peg(payload: &mut Value, report: &PegReport) {
         obj.insert("mcp_tools_new".into(), json!(0));
         obj.insert("meaning_refused".into(), json!(false));
         obj.insert("live_K_agent_cursor_swarm".into(), json!(false));
-        obj.entry("eval_kind".to_string()).or_insert(json!("fixture"));
+        obj.entry("eval_kind".to_string())
+            .or_insert(json!("fixture"));
         obj.insert("peg_watch_len".into(), json!(h.watch_len));
         obj.insert("peg_watch_cap".into(), json!(h.watch_cap));
         obj.insert("peg_ticket".into(), json!(h.ticket));

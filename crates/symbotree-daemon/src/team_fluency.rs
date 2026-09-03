@@ -19,7 +19,9 @@ use crate::e3_crdt::tenant_partition;
 use crate::mission_compiler::{
     compile_mission, MissionGoal, MissionReply, ToolCall, MATURITY_SHA256_PIN,
 };
-use crate::peg::{c_chat, c_peg_expected, wall_clock_with_comm, CHAT_MSG_TOKENS, PEG_SURPRISE_P, WATCH_CAP};
+use crate::peg::{
+    c_chat, c_peg_expected, wall_clock_with_comm, CHAT_MSG_TOKENS, PEG_SURPRISE_P, WATCH_CAP,
+};
 use crate::task_orchestrator::{
     fixture_continent_scores, plan_disjoint_assignments, AgentAssignment, PlanResult, SUPPORTED_K,
 };
@@ -298,11 +300,7 @@ fn default_explore_goal(assignment: &AgentAssignment, world_id: Option<&str>) ->
     }
 }
 
-fn intersecting_hint<'a>(
-    hints: &'a [String],
-    scope: &str,
-    target: &str,
-) -> Option<&'a str> {
+fn intersecting_hint<'a>(hints: &'a [String], scope: &str, target: &str) -> Option<&'a str> {
     hints.iter().find_map(|h| {
         let h = h.trim();
         if h.is_empty() {
@@ -327,7 +325,8 @@ fn is_job_a_goal(g: &MissionGoal) -> bool {
         g.path.as_deref().unwrap_or(""),
         g.name.as_deref().unwrap_or("")
     );
-    blob.contains("::") && (g.goal.to_ascii_lowercase().contains("edit") || (g.path.is_some() && g.name.is_some()))
+    blob.contains("::")
+        && (g.goal.to_ascii_lowercase().contains("edit") || (g.path.is_some() && g.name.is_some()))
 }
 
 /// Fraction of `emitted` that `issued` matches in order (tool + pack mode).
@@ -387,13 +386,21 @@ pub fn compile_team_missions(req: &TeamCompileRequest) -> TeamCompileReply {
         for g in &req.goals {
             if let Some(wid) = g.goal.world_id.as_deref() {
                 if tenant_partition(wid) != want {
-                    return team_refuse("cross_tenant_assignment", req.plan.assignments.len(), compiler_k8);
+                    return team_refuse(
+                        "cross_tenant_assignment",
+                        req.plan.assignments.len(),
+                        compiler_k8,
+                    );
                 }
             }
         }
         if let Some(wid) = req.world_id.as_deref() {
             if tenant_partition(wid) != want {
-                return team_refuse("cross_tenant_assignment", req.plan.assignments.len(), compiler_k8);
+                return team_refuse(
+                    "cross_tenant_assignment",
+                    req.plan.assignments.len(),
+                    compiler_k8,
+                );
             }
         }
         // PEG pull tagged with a foreign tenant world in a hint prefix `tenant:<id>:`.
@@ -401,7 +408,11 @@ pub fn compile_team_missions(req: &TeamCompileRequest) -> TeamCompileReply {
             if let Some(rest) = h.strip_prefix("tenant:") {
                 let tid = rest.split(':').next().unwrap_or("");
                 if !tid.is_empty() && tenant_partition(&format!("tenant:{tid}:peg")) != want {
-                    return team_refuse("cross_tenant_peg_pull", req.plan.assignments.len(), compiler_k8);
+                    return team_refuse(
+                        "cross_tenant_peg_pull",
+                        req.plan.assignments.len(),
+                        compiler_k8,
+                    );
                 }
             }
         }
@@ -413,8 +424,6 @@ pub fn compile_team_missions(req: &TeamCompileRequest) -> TeamCompileReply {
     if req.plan.empty_score_set || req.plan.assignments.is_empty() {
         let code = if req.plan.empty_score_set {
             "empty_score_set"
-        } else if !req.plan.ok {
-            "empty_plan"
         } else {
             "empty_plan"
         };
@@ -468,7 +477,8 @@ pub fn compile_team_missions(req: &TeamCompileRequest) -> TeamCompileReply {
         // PEG hint → roam/evolve focus FILE on this agent's lease neighborhood.
         // Job A (known path::name) stays query→edit; do not land-first.
         let hint = intersecting_hint(&hints, &a.scope, &a.target);
-        let job_a = job_a_playbook(reply.playbook_id) || (reply.known_symbol && is_job_a_goal(&goal));
+        let job_a =
+            job_a_playbook(reply.playbook_id) || (reply.known_symbol && is_job_a_goal(&goal));
         let mut peg_bound = false;
         let mut focus = None;
 
@@ -483,7 +493,10 @@ pub fn compile_team_missions(req: &TeamCompileRequest) -> TeamCompileReply {
             if let Some(p) = reply
                 .next_calls
                 .iter()
-                .find(|c| c.tool == "query_ast_node" || (c.tool == "pack_context" && call_mode(c) == Some("edit")))
+                .find(|c| {
+                    c.tool == "query_ast_node"
+                        || (c.tool == "pack_context" && call_mode(c) == Some("edit"))
+                })
                 .and_then(|c| c.arguments.get("path").and_then(|v| v.as_str()))
             {
                 focus = Some(p.to_string());
@@ -503,7 +516,9 @@ pub fn compile_team_missions(req: &TeamCompileRequest) -> TeamCompileReply {
 
         // Lease isolation of MUT/edit/surgery. Cross-lease → refuse that tape.
         let writes = write_targets_of(&reply.next_calls);
-        let steal = writes.iter().any(|p| !locus_covered(p, &a.scope, &a.target));
+        let steal = writes
+            .iter()
+            .any(|p| !locus_covered(p, &a.scope, &a.target));
         if steal {
             any_out_of_lease = true;
             reply.next_calls.clear();
@@ -556,7 +571,10 @@ pub fn compile_team_missions(req: &TeamCompileRequest) -> TeamCompileReply {
     let all_ok = playbooks.iter().all(|p| p.playbook.ok) && !any_out_of_lease;
     let refuse = if any_out_of_lease {
         Some("out_of_lease_next_calls")
-    } else if playbooks.iter().any(|p| p.playbook.refuse_code == Some("job_a_stolen")) {
+    } else if playbooks
+        .iter()
+        .any(|p| p.playbook.refuse_code == Some("job_a_stolen"))
+    {
         Some("job_a_stolen")
     } else {
         None
@@ -593,7 +611,11 @@ pub fn compile_team_missions(req: &TeamCompileRequest) -> TeamCompileReply {
 }
 
 /// Mixed fixture goals (Job A + explore [+ comprehend + Mut]) on 3606 continents.
-pub fn mixed_fixture_goals(k: usize, agent_prefix: &str, world_id: Option<&str>) -> Vec<TeamAgentGoal> {
+pub fn mixed_fixture_goals(
+    k: usize,
+    agent_prefix: &str,
+    world_id: Option<&str>,
+) -> Vec<TeamAgentGoal> {
     let wid = world_id.map(|s| s.to_string());
     let id = |i: usize| format!("{agent_prefix}-{i}");
     let mut goals = vec![
@@ -697,10 +719,7 @@ pub fn synthetic_k8_plan(agent_prefix: &str) -> PlanResult {
 
 /// p→1 PEG K=8 still misses W6; team Fluency must not switch to chat.
 pub fn p1_noisy_swarm_honesty() -> Value {
-    let (t_p1, bound, pass) = wall_clock_with_comm(
-        8,
-        c_peg_expected(8, 1.0, 4, 80),
-    );
+    let (t_p1, bound, pass) = wall_clock_with_comm(8, c_peg_expected(8, 1.0, 4, 80));
     let (t_chat, _, chat_pass) = wall_clock_with_comm(8, c_chat(8, CHAT_MSG_TOKENS) as f64);
     json!({
         "t_peg_k8_p1": t_p1,
