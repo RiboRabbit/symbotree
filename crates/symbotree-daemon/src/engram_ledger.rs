@@ -316,9 +316,12 @@ fn locus_key(h_node: &str, node_id: Option<u64>) -> String {
 }
 
 /// STREAM-304-shaped surgery summary (kind, target, path) — not an LLM essay.
+///
+/// Avoid naming the binding `raw`: `&raw` is a Rust 2024 raw-borrow form and
+/// tree-sitter-rust emits an ERROR node on `&raw` (BOOTSTRAP-701 host_parse).
 pub fn summarize_surgery(kind: &str, target_name: &str, path: &str) -> (String, usize, bool) {
-    let raw = format!("op[ {kind}]\ncall[ {target_name}]\nident[ {path}]\n");
-    clamp_summary(&raw, SUMMARY_TOKEN_CAP)
+    let stream = format!("op[ {kind}]\ncall[ {target_name}]\nident[ {path}]\n");
+    clamp_summary(&stream, SUMMARY_TOKEN_CAP)
 }
 
 /// Truncate to `cap` approx_cl100k tokens with honesty (`truncated`).
