@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 from .engram_ledger import DEFAULT_D, SUMMARY_TOKEN_CAP, TOKENIZER_ID, load_last
 

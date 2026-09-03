@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
 import pytest
 
+from symbotree_orchestrator.engram_ledger import (
+    TOKENIZER_ID,
+    hash_engram,
+    locus_dir,
+    summarize_surgery,
+)
 from symbotree_orchestrator.engram_replay import (
     ENGRAM_E,
     HUB_HOT_BUDGET,
@@ -19,8 +26,6 @@ from symbotree_orchestrator.engram_replay import (
     lambda_hot_budget_tokens,
     replay_lambda_hot,
 )
-from symbotree_orchestrator.engram_ledger import locus_dir, summarize_surgery, hash_engram, TOKENIZER_ID
-import json
 
 
 @pytest.fixture(autouse=True)

@@ -14,7 +14,6 @@ from symbotree_orchestrator.bref_estimator import (
     PINNED_SOURCE_BYTES,
     RESPONSE_BUDGET_B,
     SURPRISE_P,
-    TOUCHED_SITES,
     attention_law,
     c_chat,
     c_peg,
