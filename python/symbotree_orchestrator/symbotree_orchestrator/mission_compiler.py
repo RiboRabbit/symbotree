@@ -293,6 +293,22 @@ def parse_path_name(goal: str) -> tuple[str | None, str | None]:
     return parse_source_path(trimmed), None
 
 
+_SOURCE_EXTS = (
+    ".rs",
+    ".c",
+    ".h",
+    ".cc",
+    ".cpp",
+    ".cxx",
+    ".hpp",
+    ".py",
+    ".js",
+    ".ts",
+    ".jsx",
+    ".tsx",
+    ".java",
+    ".go",
+)
 _SOURCE_EXT_RE = re.compile(
     r"(?i)(?<![A-Za-z0-9_./~-])((?:[\w.~-]+/)*[\w.-]+\.(?:rs|c|h|cc|cpp|cxx|hpp|py|js|ts|jsx|tsx|java|go))\b"
 )
@@ -380,7 +396,7 @@ def _comprehend_intent(g: str) -> bool:
             "read ",
             "show ",
         )
-    ) or g.startswith(("read ", "show ")) or g in ("read", "show")
+    ) or g.startswith(("read ", "show ", "how ")) or g in ("read", "show")
 
 
 def _improve_intent(g: str) -> bool:
@@ -1074,6 +1090,77 @@ def _extract_hash_node(last: dict[str, Any]) -> tuple[str | None, int | None]:
     return (h if isinstance(h, str) and h else None), nid
 
 
+def _is_world_nav_mode(mode: str | None) -> bool:
+    return mode in ("land", "roam", "travel", "probe", "quest", "evolve", "merge")
+
+
+def _is_source_path_token(tok: str) -> bool:
+    if "::" in tok or "://" in tok:
+        return False
+    if not all(c.isalnum() or c in "/._-~" for c in tok):
+        return False
+    return any(tok.endswith(ext) for ext in _SOURCE_EXTS)
+
+
+def _source_file_token(s: str) -> str | None:
+    t = s.strip()
+    if not t or (t.startswith("<") and t.endswith(">")):
+        return None
+    if t == "soak_force_unseen":
+        return None
+    if _is_source_path_token(t):
+        return t
+    return None
+
+
+def _hub_file_from_reply(last: dict[str, Any]) -> str | None:
+    """Land/roam MCP replies flatten fields (no nested `arguments`). Pick a FILE hub."""
+    hubs = last.get("hubs")
+    if isinstance(hubs, list) and hubs and isinstance(hubs[0], dict):
+        p = hubs[0].get("path")
+        if isinstance(p, str):
+            found = _source_file_token(p)
+            if found:
+                return found
+    inf = last.get("e_infinity")
+    if isinstance(inf, dict):
+        ids = inf.get("unique_hub_ids")
+        if isinstance(ids, list):
+            for item in ids:
+                if isinstance(item, str):
+                    found = _source_file_token(item)
+                    if found:
+                        return found
+    patch = last.get("patch")
+    if isinstance(patch, list) and patch and isinstance(patch[0], dict):
+        p = patch[0].get("path")
+        if isinstance(p, str):
+            found = _source_file_token(p)
+            if found:
+                return found
+    focus = last.get("focus")
+    if isinstance(focus, list) and focus and isinstance(focus[0], str):
+        return _source_file_token(focus[0])
+    return None
+
+
+def _focus_is_soak(args: dict[str, Any]) -> bool:
+    focus = args.get("focus")
+    return isinstance(focus, list) and bool(focus) and focus[0] == "soak_force_unseen"
+
+
+def _comprehend_hub_file(
+    path: str, last: dict[str, Any], world_id: str | None
+) -> dict[str, Any]:
+    args: dict[str, Any] = {"mode": "comprehend", "path": path}
+    wid = last.get("world_id")
+    if not (isinstance(wid, str) and wid.strip()):
+        wid = world_id
+    if isinstance(wid, str) and wid.strip():
+        args["world_id"] = wid.strip()
+    return {"tool": "pack_context", "arguments": args}
+
+
 def _bind_placeholders(call: dict[str, Any], last: dict[str, Any]) -> dict[str, Any]:
     h, nid = _extract_hash_node(last)
     args = dict(call.get("arguments") or {})
@@ -1081,6 +1168,18 @@ def _bind_placeholders(call: dict[str, Any], last: dict[str, Any]) -> dict[str, 
         args["hash"] = h
     if nid is not None and (args.get("node_id") is None or _is_placeholder(args.get("node_id"))):
         args["node_id"] = nid
+    if not _focus_is_soak(args):
+        file = _hub_file_from_reply(last)
+        if file:
+            focus = args.get("focus")
+            if focus is None:
+                needs = _call_mode(call) == "roam"
+            elif isinstance(focus, list):
+                needs = (not focus) or any(_is_placeholder(x) for x in focus)
+            else:
+                needs = False
+            if needs:
+                args["focus"] = [file]
     return {"tool": call["tool"], "arguments": args}
 
 
@@ -1101,7 +1200,14 @@ def _infer_last_call(
         return last_call
     tool = last.get("tool")
     if tool and tool != "mission_compiler":
-        return {"tool": tool, "arguments": last.get("arguments") or {}}
+        nested = last.get("arguments") or {}
+        nested_empty = isinstance(nested, dict) and not nested
+        # MCP pack_context replies flatten mode/path/focus at the top level
+        # (no nested `arguments`). Empty args here would make narrow_clamp
+        # emit `{threshold:95}` and planned_index match the first pack_context.
+        can_rebuild = any(k in last for k in ("mode", "path", "paths", "focus"))
+        if not nested_empty or not can_rebuild:
+            return {"tool": tool, "arguments": nested}
     if last.get("matches") is not None or (
         last.get("hash") and last.get("mode") != "edit"
     ):
@@ -1114,7 +1220,16 @@ def _infer_last_call(
     mode = last.get("mode")
     if mode:
         args = {"mode": mode}
-        for k in ("path", "paths", "threshold", "world_id", "focus", "hash", "node_id"):
+        for k in (
+            "path",
+            "paths",
+            "threshold",
+            "world_id",
+            "focus",
+            "hash",
+            "node_id",
+            "budget_tokens",
+        ):
             if k in last:
                 args[k] = last[k]
         return {"tool": "pack_context", "arguments": args}
@@ -1266,21 +1381,26 @@ def _compile_continuation(
         )
 
     if last_reply.get("clamped") is True:
-        if prev:
-            nxt = _narrow_clamp(prev)
-            if nxt:
-                return same_or_emit(
-                    nxt,
-                    "narrow_clamp",
-                    {"action": "follow_next_calls_in_order", "note": "AGENT-3717 R5: narrow clamp."},
-                )
-        return finish(
-            [],
-            "same_payload_retry",
-            False,
-            "same_payload_retry",
-            {"action": "do_not_retry_same_payload", "note": "clamped with no remaining narrow."},
-        )
+        last_mode = last_reply.get("mode") if isinstance(last_reply.get("mode"), str) else None
+        prev_mode = _call_mode(prev) if prev else None
+        # Land/roam have no `paths` array. narrow_clamp would add threshold=95
+        # onto an empty/flattened call (or re-land). Advance instead; do not re-land.
+        if not _is_world_nav_mode(last_mode) and not _is_world_nav_mode(prev_mode):
+            if prev:
+                nxt = _narrow_clamp(prev)
+                if nxt:
+                    return same_or_emit(
+                        nxt,
+                        "narrow_clamp",
+                        {"action": "follow_next_calls_in_order", "note": "AGENT-3717 R5: narrow clamp."},
+                    )
+            return finish(
+                [],
+                "same_payload_retry",
+                False,
+                "same_payload_retry",
+                {"action": "do_not_retry_same_payload", "note": "clamped with no remaining narrow."},
+            )
 
     looks_edit = last_reply.get("bytes") is not None or last_reply.get("mode") == "edit"
     if looks_edit:
@@ -1342,6 +1462,22 @@ def _compile_continuation(
         )
         if idx is not None:
             if idx + 1 >= len(planned):
+                # Playbook lists land+roam; body_steps still include READ.
+                if _call_mode(prev) == "roam":
+                    file = _hub_file_from_reply(last_reply)
+                    if not file:
+                        foc = (prev.get("arguments") or {}).get("focus")
+                        if isinstance(foc, list) and foc and isinstance(foc[0], str):
+                            file = _source_file_token(foc[0])
+                    if file:
+                        return same_or_emit(
+                            _comprehend_hub_file(file, last_reply, world_id),
+                            "advance",
+                            {
+                                "action": "follow_next_calls_in_order",
+                                "note": "AGENT-3718: roam hub identified → pack_context mode=comprehend (READ). Do not re-land.",
+                            },
+                        )
                 return finish(
                     [],
                     "done",
@@ -1349,9 +1485,8 @@ def _compile_continuation(
                     None,
                     {"action": "stop", "note": "AGENT-3717: playbook exhausted."},
                 )
-            nxt = planned[idx + 1]
+            nxt = _bind_placeholders(planned[idx + 1], last_reply)
             if _call_mode(nxt) == "edit":
-                nxt = _bind_placeholders(nxt, last_reply)
                 if _edit_unbound(nxt):
                     miss = _named_miss_comprehend(last_reply)
                     if miss:
