@@ -74,9 +74,17 @@ public internet.
 Re-dispatch with a different `ref`. Single-flight: a new run cancels the old
 one (`concurrency: cursor-env-session`).
 
+## Troubleshooting
+
+`Create RDP user` / `install: cannot change owner … /home/rdp/.config/autostart`:
+the runner user cannot write `/home/rdp`. The directory create must be
+`sudo install -d -o rdp -g rdp`. Seen on tinf run
+[33815464822](https://github.com/RiboRabbit/tinf/actions/runs/33815464822).
+
 ## Hard denies
 
 - No `SYMBOTREE_ALLOW_TOOLS=all` on public Cloud Run
 - No `push` / `pull_request` trigger on this workflow
 - No Android RE tools from basic-test
 - tinf `n1.yml` remains the cold private-plane escape hatch
+  (if you pasted this drop-in *over* `n1.yml`, keep a copy of the old hatch)
