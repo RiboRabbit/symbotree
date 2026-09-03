@@ -408,21 +408,14 @@ pub fn replay_lambda_hot(req: &ReplayRequest<'_>) -> LambdaHotReport {
     for slot in selected.iter_mut() {
         if loaded >= cap {
             honesty.refuse_code = Some("working_set_O_md_cap".into());
-            honesty.locus_refuses.push(format!(
-                "ram_cap:{}:{}",
-                slot.h_node, cap
-            ));
+            honesty
+                .locus_refuses
+                .push(format!("ram_cap:{}:{}", slot.h_node, cap));
             break;
         }
         let remaining = cap.saturating_sub(loaded);
         let want = d.min(remaining);
-        let loaded_one = load_last(
-            req.root,
-            req.world_id,
-            &slot.h_node,
-            slot.node_id,
-            want,
-        );
+        let loaded_one = load_last(req.root, req.world_id, &slot.h_node, slot.node_id, want);
         match classify_load(&loaded_one.honesty) {
             LoadClass::Ok => {
                 let take = loaded_one.records.len().min(want);
@@ -454,7 +447,9 @@ pub fn replay_lambda_hot(req: &ReplayRequest<'_>) -> LambdaHotReport {
                     .clone()
                     .unwrap_or_else(|| "engram_corrupt".into());
                 slot.miss = Some(code.clone());
-                honesty.locus_refuses.push(format!("{}:{}", slot.h_node, code));
+                honesty
+                    .locus_refuses
+                    .push(format!("{}:{}", slot.h_node, code));
             }
         }
     }
@@ -479,8 +474,8 @@ pub fn replay_lambda_hot(req: &ReplayRequest<'_>) -> LambdaHotReport {
     honesty.lambda_hot_archetypes = selected.len();
     honesty.engrams_replayed = replayed;
     honesty.records_loaded = loaded;
-    honesty.lambda_hot_fits_b = lambda_tokens <= budget
-        && honesty.lambda_hot_budget_tokens <= RESPONSE_BUDGET_B;
+    honesty.lambda_hot_fits_b =
+        lambda_tokens <= budget && honesty.lambda_hot_budget_tokens <= RESPONSE_BUDGET_B;
     honesty.hub_hot_fits_b = honesty.hub_hot_tokens <= budget;
     honesty.s_plus_lambda_tokens = lambda_tokens; // caller adds retained S
     honesty.s_plus_lambda_fits_b = honesty.s_plus_lambda_tokens <= budget;
@@ -540,22 +535,13 @@ pub fn attach_lambda_hot(payload: &mut Value, report: &LambdaHotReport, retained
         obj.insert("never_reland".into(), json!(true));
         obj.insert("lambda_hot_land_invoked".into(), json!(false));
         obj.insert("lambda_hot_hub_hot_used".into(), json!(false));
-        obj.insert(
-            "lambda_hot_working_set".into(),
-            json!(h.records_loaded),
-        );
+        obj.insert("lambda_hot_working_set".into(), json!(h.records_loaded));
         obj.insert(
             "lambda_hot_working_set_bound".into(),
             json!(h.working_set_bound),
         );
-        obj.insert(
-            "s_plus_lambda_tokens".into(),
-            json!(h.s_plus_lambda_tokens),
-        );
-        obj.insert(
-            "s_plus_lambda_fits_B".into(),
-            json!(h.s_plus_lambda_fits_b),
-        );
+        obj.insert("s_plus_lambda_tokens".into(), json!(h.s_plus_lambda_tokens));
+        obj.insert("s_plus_lambda_fits_B".into(), json!(h.s_plus_lambda_fits_b));
         obj.insert("lambda_hot_tokenizer".into(), json!(h.tokenizer));
         obj.insert("lambda_hot_ticket".into(), json!(h.ticket));
         obj.insert("engram_replay".into(), json!(report.records_preview()));
@@ -614,7 +600,10 @@ mod closed_form_tests {
     fn b1_closed_form_5120_leq_b_and_8320_gt_b() {
         // Module-level `const _: ()` already proves the closed form.
         assert_eq!(hub_hot_closed_form(HUBS_LIVE, REPLAY_D, ENGRAM_E), 8320);
-        assert_eq!(lambda_hot_budget_tokens(QUOTIENT_M, REPLAY_D, ENGRAM_E), 5120);
+        assert_eq!(
+            lambda_hot_budget_tokens(QUOTIENT_M, REPLAY_D, ENGRAM_E),
+            5120
+        );
         let live_hub = hub_hot_closed_form(HUBS_LIVE, REPLAY_D, ENGRAM_E);
         let live_lam = lambda_hot_budget_tokens(QUOTIENT_M, REPLAY_D, ENGRAM_E);
         assert!(live_lam <= RESPONSE_BUDGET_B);

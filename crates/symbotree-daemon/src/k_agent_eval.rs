@@ -50,9 +50,7 @@ use crate::peg::{
     c_chat, c_peg_expected, refuse_chat_protocol, wall_clock_with_comm, CHAT_MSG_TOKENS,
     PEG_SURPRISE_P, TOUCHED_SITES,
 };
-use crate::task_orchestrator::{
-    fixture_continent_scores, plan_disjoint_assignments, SUPPORTED_K,
-};
+use crate::task_orchestrator::{fixture_continent_scores, plan_disjoint_assignments, SUPPORTED_K};
 use crate::team_fluency::{
     compile_team_missions, mixed_fixture_goals, synthetic_k8_plan, TeamCompileRequest,
     COMPILER_ONLY_K8,
@@ -312,15 +310,7 @@ pub fn evaluate(req: &EvalRequest) -> EvalReport {
             let _ = refuse_chat_protocol();
             let c = c_chat(req.k.max(1), CHAT_MSG_TOKENS) as f64;
             let (t, b, pass) = wall_clock_with_comm(req.k.max(1), c);
-            (
-                c,
-                t,
-                b,
-                pass,
-                false,
-                None,
-                Some("chat_protocol_forbidden"),
-            )
+            (c, t, b, pass, false, None, Some("chat_protocol_forbidden"))
         }
         EvalArm::SoloJobA => {
             // Γ pin (ratio), compared to p→1 PEG K=8 T=17.12 on the closed form.
@@ -532,8 +522,7 @@ pub fn attach_eval_quiet(payload: &mut Value) {
         obj.entry("mcp_tools_new".to_string()).or_insert(json!(0));
         obj.entry("chat_used".to_string()).or_insert(json!(false));
         if let Some(g) = obj.get_mut("guidance").and_then(|v| v.as_object_mut()) {
-            g.entry("eval_kind".to_string())
-                .or_insert(json!("fixture"));
+            g.entry("eval_kind".to_string()).or_insert(json!("fixture"));
             g.insert("live_K_agent_cursor_swarm".into(), json!(false));
             g.insert("chat_used".into(), json!(false));
         }

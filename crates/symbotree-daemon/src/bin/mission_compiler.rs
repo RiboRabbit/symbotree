@@ -15,8 +15,8 @@ use symbotree_daemon::task_orchestrator::{
     fixture_continent_scores, plan_disjoint_assignments, PlanResult,
 };
 use symbotree_daemon::team_fluency::{
-    compile_team_missions, mixed_fixture_goals, synthetic_k8_plan, TeamAgentGoal, TeamCompileRequest,
-    COMPILER_ONLY_K8,
+    compile_team_missions, mixed_fixture_goals, synthetic_k8_plan, TeamAgentGoal,
+    TeamCompileRequest, COMPILER_ONLY_K8,
 };
 
 #[derive(Parser)]

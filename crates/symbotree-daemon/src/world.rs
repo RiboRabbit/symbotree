@@ -39,6 +39,7 @@
 //! tint when gates pass (`tint_applied` honesty; not a new mode).
 
 use crate::agent_leases::lease_honesty_string;
+use crate::bref_fleet_gate::attach_bref_gate_quiet;
 use crate::e3_crdt::{LocusPayload, LwwClock, MergeRefuse, SessionFragment};
 use crate::e6_sticky::{
     hub_reuse_fraction, local_host_id, parse_sticky_sources, pin_sticky_atlas, sticky_attach,
@@ -50,17 +51,15 @@ use crate::e_infinity_cov::{
     SOAK_FORCE_UNSEEN_FOCUS, TAU_L_SOAK,
 };
 use crate::engram_replay::{
-    attach_lambda_hot, replay_lambda_hot, AtlasLocus, ReplayRequest, ENGRAM_E, QUOTIENT_M,
-    REPLAY_D,
+    attach_lambda_hot, replay_lambda_hot, AtlasLocus, ReplayRequest, ENGRAM_E, QUOTIENT_M, REPLAY_D,
 };
-use crate::bref_fleet_gate::attach_bref_gate_quiet;
-use crate::peg::{attach_peg, run_peg, PegRequest};
 use crate::homeostasis::{attach_homeostasis, HomeostasisState};
 use crate::online_plasticity::{begin_tint_scope, current_e4_fs_stitch, record_plasticity_turn};
 use crate::ontology::{
     attach_locus_ontology, continent_mean_sigma, is_masked_signal, score_locus, sigma_bias,
     QuestContext, SIGMA_BIAS_BETA,
 };
+use crate::peg::{attach_peg, run_peg, PegRequest};
 use crate::platform::{
     open_cache, pack_file_at_threshold, schema_prefix_will_emit, PackContextRequest, PlatformError,
     DEFAULT_PACK_THRESHOLD_PERCENTILE, DEFAULT_RESPONSE_BUDGET_TOKENS,
@@ -4697,7 +4696,11 @@ pub fn pack_context_evolve(req: &PackContextRequest) -> Result<Value, PlatformEr
     let cap_for_s = reply_cap.min(budget).saturating_sub(lambda_tokens);
     let (mut payload, mut evicted_count) =
         evict_until_fits(&mut horizon, cap_for_s, |hz| build(hz));
-    while horizon.iter().map(|h| h.stream_tokens).sum::<usize>().saturating_add(lambda_tokens)
+    while horizon
+        .iter()
+        .map(|h| h.stream_tokens)
+        .sum::<usize>()
+        .saturating_add(lambda_tokens)
         > budget
         && !horizon.is_empty()
     {
@@ -5112,7 +5115,7 @@ pub fn pack_context_merge(req: &PackContextRequest) -> Result<Value, PlatformErr
                 dry_run: false,
             });
             attach_peg(&mut payload, &peg);
-        attach_bref_gate_quiet(&mut payload);
+            attach_bref_gate_quiet(&mut payload);
         }
     }
     let _ = reply_cap;

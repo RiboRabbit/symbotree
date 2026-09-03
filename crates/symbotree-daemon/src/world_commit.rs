@@ -1318,8 +1318,7 @@ mod tests {
         )
         .unwrap();
         let path = commit_abs_path(dir.path(), "w3602-pre4002");
-        let mut doc: serde_json::Value =
-            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        let mut doc: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         doc.as_object_mut().unwrap().remove("engrams_head");
         assert!(doc.get("engrams_head").is_none());
         fs::write(&path, serde_json::to_vec_pretty(&doc).unwrap()).unwrap();
