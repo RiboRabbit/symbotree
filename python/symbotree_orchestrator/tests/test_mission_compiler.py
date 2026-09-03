@@ -501,6 +501,76 @@ def test_fluency_3718_advance_kind_not_bind_edit():
     assert r["j_estimate"] == 20.0
 
 
+def test_fluency_3720_mcp_land_clamped_advances_to_bound_roam():
+    r = compile_mission(
+        "explain how fluency uses pack_context",
+        last_reply={
+            "tool": "pack_context",
+            "mode": "land",
+            "ok": True,
+            "clamped": True,
+            "world_id": "mission-3702",
+            "hubs": [{"path": "crates/symbotree-daemon/src/mission_compiler.rs"}],
+        },
+    )
+    assert r["ok"] is True
+    assert r["continuation_kind"] == "advance"
+    assert len(r["next_calls"]) == 1
+    assert r["next_calls"][0]["arguments"]["mode"] == "roam"
+    assert r["next_calls"][0]["arguments"]["focus"] == [
+        "crates/symbotree-daemon/src/mission_compiler.rs"
+    ]
+    assert "threshold" not in r["next_calls"][0]["arguments"]
+    assert r["land_emitted"] is False
+
+
+def test_fluency_3720_mcp_roam_advances_to_comprehend_read():
+    r = compile_mission(
+        "explain how fluency uses pack_context",
+        last_reply={
+            "tool": "pack_context",
+            "mode": "roam",
+            "ok": True,
+            "world_id": "mission-3702",
+            "focus": ["crates/symbotree-daemon/src/mission_compiler.rs"],
+            "patch": [{"path": "crates/symbotree-daemon/src/mission_compiler.rs"}],
+        },
+    )
+    assert r["ok"] is True
+    assert r["continuation_kind"] == "advance"
+    assert len(r["next_calls"]) == 1
+    assert r["next_calls"][0]["arguments"]["mode"] == "comprehend"
+    assert (
+        r["next_calls"][0]["arguments"]["path"]
+        == "crates/symbotree-daemon/src/mission_compiler.rs"
+    )
+    assert r["land_emitted"] is False
+
+
+def test_fluency_3720_how_are_you_using_explores():
+    r = compile_mission("How are you using the symbotree")
+    assert r["ok"] is True
+    assert r["playbook_id"] == "explore_unknown_crate"
+    assert r["land_emitted"] is True
+
+
+def test_fluency_3720_explore_roam_focus_is_source_file():
+    r = compile_mission(
+        "explain how fluency uses pack_context",
+        last_reply={
+            "tool": "pack_context",
+            "mode": "land",
+            "ok": True,
+            "world_id": "mission-3702",
+            "hubs": [{"path": "crates/symbotree-cache/src/lib.rs"}],
+        },
+    )
+    assert r["ok"] is True
+    assert r["continuation_kind"] == "advance"
+    focus = r["next_calls"][0]["arguments"]["focus"][0]
+    assert focus == "crates/symbotree-cache/src/lib.rs"
+
+
 def _k2_plan(prefix: str = "world-4005"):
     return {
         "ok": True,

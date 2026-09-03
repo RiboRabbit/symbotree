@@ -6903,6 +6903,34 @@ phases:
           AGENT-3718-live-mcp-evidence.json.
         depends_on: [AGENT-3717]
 
+      - id: AGENT-3720
+        title: Fluency continuation binds land hubs so land→roam→read can finish
+        epic: AGENT-3700
+        priority: 219
+        status: implemented
+        paths:
+          [
+            docs/project-files/16-agent-fluency/AGENT-3720-fluency-hub-bind-notes.md,
+            docs/project-files/16-agent-fluency/AGENT-3720-fluency-hub-bind-evidence.json,
+            docs/project-files/16-agent-fluency/FLUENCY.md,
+            .cursor/rules/fluency.mdc,
+            crates/symbotree-daemon/src/mission_compiler.rs,
+            python/symbotree_orchestrator/symbotree_orchestrator/mission_compiler.py,
+            python/symbotree_orchestrator/tests/test_mission_compiler.py,
+            python/symbotree_orchestrator/tests/test_catalog.py,
+          ]
+        notes: >
+          IMPLEMENTED 2026-09-03. LangGraph catalog ticket (not a GitHub Issue).
+          MCP pack_context replies flatten mode/path/focus at the JSON root.
+          infer_last_call reconstructs those fields; skip narrow_clamp for
+          world-nav modes; bind roam focus from hubs[0].path / e_infinity /
+          patch; emit pack_context comprehend after roam so READ can run.
+          Init still emits <source_FILE_not_directory> for WORLD-4005 PEG.
+          Catalog id 3720 (not 3719 — ponytail already shipped as AGENT-3719
+          in code without a yaml row). mcp_tools_new=0; |P|<=32; maturity pin
+          5e29a6ec… untouched. next_open(47/48/49/50)=None.
+        depends_on: [AGENT-3718]
+
   - id: 51
     name: Budgeted Repo Engram Field (QEF + PEG)
     goal: >

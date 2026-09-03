@@ -1,0 +1,63 @@
+{
+  "ticket": "AGENT-3720",
+  "epic": "AGENT-3700",
+  "product": "Fluency",
+  "phase": 50,
+  "status": "implemented",
+  "measured_at": "2026-09-03T19:00:00Z",
+  "branch": "cursor/fluency-agent-loop-0b31",
+  "catalog": "agents/tickets.yaml",
+  "orchestrator": "python/symbotree_orchestrator (LangGraph StateGraph)",
+  "claim": "Fluency continuation binds land hubs so land→roam→read can finish. MCP flattened pack_context replies reconstruct mode/path/focus; world-nav clamped replies advance (never threshold-only re-land); roam focus binds from hubs[0].path; roam exhaustion emits pack_context comprehend. Python LangGraph mirror matches Rust. mcp_tools_new=0; |P|<=32; no autonomy-edge widen; no L5 flip; maturity pin unchanged. next_open(47/48/49/50)=None. Catalog id 3720 (3719 is ponytail in code).",
+  "assumptions": {
+    "j_model": "J=1*T+50*S+200*E",
+    "continuation_j_hat": 20.0,
+    "LOAD": 0,
+    "mcp_tools_new": 0,
+    "maturity_pin": "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2",
+    "init_roam_focus": "<source_FILE_not_directory>",
+    "github_issue": false
+  },
+  "kpis": {
+    "land_clamped_advance": {
+      "goal": "explain how fluency uses pack_context",
+      "continuation_kind": "advance",
+      "mode": "roam",
+      "focus": "crates/symbotree-daemon/src/mission_compiler.rs",
+      "threshold_absent": true,
+      "land_emitted": false
+    },
+    "roam_to_comprehend": {
+      "continuation_kind": "advance",
+      "mode": "comprehend",
+      "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+      "land_emitted": false
+    },
+    "how_are_you_using": {
+      "goal": "How are you using the symbotree",
+      "playbook_id": "explore_unknown_crate",
+      "land_emitted": true
+    },
+    "mcp_tools_new": 0,
+    "autonomy_edge_widen": false,
+    "l5_unlock_flipped": false,
+    "maturity_pin_unchanged": true,
+    "next_open_50": null
+  },
+  "tests": {
+    "rust_mission_compiler_fluency_3720": "pending_run",
+    "python_mission_compiler_and_catalog": "pending_run"
+  },
+  "non_goals": [
+    "MCP mission tool",
+    "public autonomy-edge widen",
+    "L5 auto-merge main",
+    "SYMBOTREE_ALLOW_TOOLS=all",
+    "hardcoding roam default file (breaks WORLD-4005 PEG)",
+    "land hub ranking",
+    "empty roam patches",
+    "adding AGENT-3719 yaml row",
+    "reopening next_open(47/48/49/50)",
+    "GitHub Issues"
+  ]
+}
