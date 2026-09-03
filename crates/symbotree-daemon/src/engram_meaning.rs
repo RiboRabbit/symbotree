@@ -388,6 +388,7 @@ fn honesty_from_meaning(m: &MeaningHonesty) -> EngramHonesty {
 
 /// Check meaning, then append IFF admitted. Does not change 4002 `append_engram`
 /// for callers that skip the check (optional lag).
+#[allow(clippy::result_large_err)]
 pub fn append_engram_checked(
     req: &EngramAppendRequest<'_>,
     meaning: &MeaningCheckRequest<'_>,

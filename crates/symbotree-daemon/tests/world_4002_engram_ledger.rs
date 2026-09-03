@@ -10,8 +10,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use symbotree_daemon::agent_leases::{
-    acquire_lease, gate_durable_mutator_write, AcquireLeaseOpts, OverlapPolicy, SCOPE_FILE,
-    MODE_WRITE,
+    acquire_lease, gate_durable_mutator_write, AcquireLeaseOpts, OverlapPolicy, MODE_WRITE,
+    SCOPE_FILE,
 };
 use symbotree_daemon::engram_ledger::{
     append_engram, clamp_summary, count_summary_tokens, hash_engram, load_last, locus_dir,
@@ -78,6 +78,7 @@ fn append_ok<'a>(req: EngramAppendRequest<'a>) -> symbotree_daemon::engram_ledge
     append_engram(&req).unwrap_or_else(|h| panic!("append refused: {h:?}"))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn admitted_req<'a>(
     root: &'a Path,
     world_id: &'a str,
@@ -204,7 +205,10 @@ fn a3_dry_run_does_not_append() {
     req.dry_run = true;
     let err = append_engram(&req).expect_err("dry_run must refuse");
     assert_eq!(err.refuse_code.as_deref(), Some("engram_dry_run"));
-    assert_eq!(locus_engram_count(dir.path(), "w4002-a3", "hash_g", None), 0);
+    assert_eq!(
+        locus_engram_count(dir.path(), "w4002-a3", "hash_g", None),
+        0
+    );
 }
 
 #[test]
@@ -316,7 +320,10 @@ fn a7_corrupt_json_structured_refuse() {
     fs::write(&p, b"{not json").unwrap();
     let loaded = load_last(dir.path(), "w4002-a7", "hash_c", None, 8);
     assert!(!loaded.honesty.ok);
-    assert_eq!(loaded.honesty.refuse_code.as_deref(), Some("engram_corrupt"));
+    assert_eq!(
+        loaded.honesty.refuse_code.as_deref(),
+        Some("engram_corrupt")
+    );
 }
 
 #[test]

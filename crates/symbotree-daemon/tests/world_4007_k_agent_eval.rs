@@ -32,7 +32,9 @@ use symbotree_daemon::peg::{
     wall_clock_with_comm, PegHonesty, PegRequest, PEG_SURPRISE_P, PEG_TAU, TOUCHED_SITES,
     WATCH_CAP,
 };
-use symbotree_daemon::platform::{pack_context, PackContextRequest, DEFAULT_RESPONSE_BUDGET_TOKENS};
+use symbotree_daemon::platform::{
+    pack_context, PackContextRequest, DEFAULT_RESPONSE_BUDGET_TOKENS,
+};
 use symbotree_daemon::task_orchestrator::{plan_overlapping_assignment, SUPPORTED_K};
 use symbotree_daemon::team_fluency::{
     compile_fixture_team, compile_team_missions, p1_noisy_swarm_honesty, TeamCompileRequest,
@@ -167,6 +169,7 @@ fn write_lease(agent: &str, path: &str) -> symbotree_daemon::world_commit::Lease
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn admitted_req<'a>(
     root: &'a Path,
     world_id: &'a str,
@@ -226,7 +229,11 @@ fn a1_peg_k4_k8_w6_closed_form() {
         eval_kind: EvalKind::Estimator,
         ..Default::default()
     });
-    assert!((k8.wall_clock - T_PEG_K8_P025).abs() < 0.05, "t={}", k8.wall_clock);
+    assert!(
+        (k8.wall_clock - T_PEG_K8_P025).abs() < 0.05,
+        "t={}",
+        k8.wall_clock
+    );
     assert!((k8.w6_bound - W6_BOUND_PIN).abs() < 0.02);
     assert!(k8.w6_pass);
     assert!(!k8.live_k_agent_cursor_swarm);
@@ -245,7 +252,11 @@ fn a2_chat_k8_fails_w6_protocol_refused() {
         ..Default::default()
     });
     assert_eq!(r.arm, "chat");
-    assert!((r.wall_clock - T_CHAT_K8).abs() < 0.05, "t={}", r.wall_clock);
+    assert!(
+        (r.wall_clock - T_CHAT_K8).abs() < 0.05,
+        "t={}",
+        r.wall_clock
+    );
     assert!(!r.w6_pass);
     assert!(!r.chat_used);
     assert_eq!(r.protocol_refused, Some("chat_protocol_forbidden"));
@@ -293,7 +304,11 @@ fn a4_p1_peg_k8_miss_no_chat_switch() {
         eval_kind: EvalKind::Estimator,
         ..Default::default()
     });
-    assert!((r.wall_clock - T_PEG_K8_P1).abs() < 0.05, "t={}", r.wall_clock);
+    assert!(
+        (r.wall_clock - T_PEG_K8_P1).abs() < 0.05,
+        "t={}",
+        r.wall_clock
+    );
     assert!(!r.w6_pass);
     assert!(r.p1_w6_miss);
     assert!(!r.switches_to_chat);
@@ -503,8 +518,7 @@ fn a10_4005_team_job_a_non_steal() {
 #[test]
 fn a11_4006_meaning_and_hess_not_required_for_peg() {
     let path = "crates/foo.rs";
-    let (summary, n, truncated) =
-        summarize_surgery("parameterized_query", "RawSQLExecution", path);
+    let (summary, n, truncated) = summarize_surgery("parameterized_query", "RawSQLExecution", path);
     assert!(!truncated);
     assert!(n <= SUMMARY_TOKEN_CAP);
     let gold = evidence_content_hash(&summary);
@@ -560,8 +574,17 @@ fn a12_3606_overlap_supported_k_and_3702_unregistered() {
         .expect("mode enum");
     let mode_strs: Vec<&str> = modes.iter().filter_map(|v| v.as_str()).collect();
     for forbidden in [
-        "eval", "swarm", "bench", "wall_clock", "hess", "nli", "meaning", "engram",
-        "mission", "chat", "gossip",
+        "eval",
+        "swarm",
+        "bench",
+        "wall_clock",
+        "hess",
+        "nli",
+        "meaning",
+        "engram",
+        "mission",
+        "chat",
+        "gossip",
     ] {
         assert!(
             !mode_strs.contains(&forbidden),

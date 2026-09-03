@@ -214,6 +214,9 @@ fn measurement_kind(input: &BrefGateInput) -> MeasurementKind {
     }
 }
 
+// Named-field row builder for the B1-B8 gate table; a params struct would
+// only move the same 10 fields one level of indirection without adding clarity.
+#[allow(clippy::too_many_arguments)]
 fn bi(
     id: &str,
     name: &str,
@@ -499,7 +502,8 @@ fn score_bi(input: &BrefGateInput) -> (Vec<BiRow>, bool) {
     );
 
     // B8 — edge honesty.
-    let pack_off = pack_context_off_autonomy_edge() && !AUTONOMY_EDGE_TOOLS.contains(&"pack_context");
+    let pack_off =
+        pack_context_off_autonomy_edge() && !AUTONOMY_EDGE_TOOLS.contains(&"pack_context");
     let inventory = mcp_tools_new_inventory();
     let mcp_ok = input.mcp_tools_new == 0 && inventory == 0;
     let b8_pass = mcp_ok && pack_off && input.maturity_pin_ok && !input.world_4009_invented;
@@ -510,7 +514,11 @@ fn score_bi(input: &BrefGateInput) -> (Vec<BiRow>, bool) {
         "mcp_tools_new=0 ∧ pack_context∉AUTONOMY_EDGE_TOOLS ∧ pin 5e29a6ec… ∧ no WORLD-4009",
         &format!(
             "mcp_tools_new={}; inventory={}; pack_off={}; maturity_ok={}; world_4009={}",
-            input.mcp_tools_new, inventory, pack_off, input.maturity_pin_ok, input.world_4009_invented
+            input.mcp_tools_new,
+            inventory,
+            pack_off,
+            input.maturity_pin_ok,
+            input.world_4009_invented
         ),
         b8_pass,
         true,
@@ -523,10 +531,7 @@ fn score_bi(input: &BrefGateInput) -> (Vec<BiRow>, bool) {
         None,
     );
 
-    (
-        vec![b1, b2, b3, b4, b5, b6, b7, b8],
-        p1.p1_w6_miss,
-    )
+    (vec![b1, b2, b3, b4, b5, b6, b7, b8], p1.p1_w6_miss)
 }
 
 /// Conjunction evaluator. Averaging Bi scores is forbidden.
@@ -557,13 +562,9 @@ pub fn evaluate_bref_gate(input: &BrefGateInput) -> BrefGateResult {
         }
     }
 
-    let optional_ok = rows.iter().all(|r| {
-        if r.optional_quarantine {
-            true
-        } else {
-            r.pass
-        }
-    });
+    let optional_ok = rows
+        .iter()
+        .all(|r| if r.optional_quarantine { true } else { r.pass });
     if !optional_ok {
         reasons.push("optional_bi_failed_without_honest_quarantine".into());
     }
@@ -680,7 +681,10 @@ pub fn attach_bref_gate(payload: &mut Value, report: &BrefGateResult) {
         obj.insert("eval_kind".into(), json!(report.eval_kind));
         obj.insert("mcp_tools_new".into(), json!(0));
         obj.insert("chat_used".into(), json!(false));
-        obj.insert("required_vs_optional".into(), report.required_vs_optional.clone());
+        obj.insert(
+            "required_vs_optional".into(),
+            report.required_vs_optional.clone(),
+        );
         obj.insert("b1".into(), json!(report.b1));
         obj.insert("b2".into(), json!(report.b2));
         obj.insert("b3".into(), json!(report.b3));
@@ -699,8 +703,7 @@ pub fn attach_bref_gate(payload: &mut Value, report: &BrefGateResult) {
 
 pub fn attach_bref_gate_quiet(payload: &mut Value) {
     if let Some(obj) = payload.as_object_mut() {
-        obj.entry("gate_pass".to_string())
-            .or_insert(json!(false));
+        obj.entry("gate_pass".to_string()).or_insert(json!(false));
         obj.entry("measurement_kind".to_string())
             .or_insert(json!("fixture_only"));
         obj.entry("phase_51_complete".to_string())

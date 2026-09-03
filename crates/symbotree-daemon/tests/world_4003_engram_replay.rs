@@ -5,13 +5,11 @@
 
 #![cfg(test)]
 
+use serde_json::json;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use serde_json::json;
-use symbotree_daemon::engram_ledger::{
-    append_engram, load_last, EngramAppendRequest,
-};
+use symbotree_daemon::engram_ledger::{append_engram, load_last, EngramAppendRequest};
 use symbotree_daemon::engram_replay::{
     attach_lambda_hot, fixture_atlas, hub_hot_tokens, lambda_hot_budget_tokens, replay_lambda_hot,
     select_archetype_loci, AtlasLocus, LambdaHotHonesty, ReplayRequest, ENGRAM_E, HUBS_LIVE,
@@ -52,6 +50,7 @@ fn init_git_repo(dir: &Path) -> String {
     symbotree_daemon::world_commit::git_tip_sha(dir).expect("tip")
 }
 
+#[allow(clippy::too_many_arguments)]
 fn admitted_req<'a>(
     root: &'a Path,
     world_id: &'a str,
@@ -82,7 +81,13 @@ fn admitted_req<'a>(
     }
 }
 
-fn seed_engrams(root: &Path, world_id: &str, atlas: &[AtlasLocus], per_locus: usize, git_sha: &str) {
+fn seed_engrams(
+    root: &Path,
+    world_id: &str,
+    atlas: &[AtlasLocus],
+    per_locus: usize,
+    git_sha: &str,
+) {
     for loc in atlas {
         for _ in 0..per_locus {
             append_engram(&admitted_req(
@@ -100,11 +105,7 @@ fn seed_engrams(root: &Path, world_id: &str, atlas: &[AtlasLocus], per_locus: us
     }
 }
 
-fn replay_req<'a>(
-    root: &'a Path,
-    world_id: &'a str,
-    atlas: &'a [AtlasLocus],
-) -> ReplayRequest<'a> {
+fn replay_req<'a>(root: &'a Path, world_id: &'a str, atlas: &'a [AtlasLocus]) -> ReplayRequest<'a> {
     ReplayRequest {
         root,
         world_id,
@@ -147,7 +148,12 @@ fn land_request(world_id: &str, cache: &Path) -> PackContextRequest {
     }
 }
 
-fn evolve_request(world_id: &str, cache: &Path, since: &str, focus: Vec<String>) -> PackContextRequest {
+fn evolve_request(
+    world_id: &str,
+    cache: &Path,
+    since: &str,
+    focus: Vec<String>,
+) -> PackContextRequest {
     PackContextRequest {
         paths: vec![],
         path: None,
@@ -218,7 +224,10 @@ fn a2_hub_hot_8320_exceeds_b_and_is_refused() {
     let mut req = replay_req(dir.path(), "w4003-a2", &atlas);
     req.use_hub_hot = true;
     let refused = replay_lambda_hot(&req);
-    assert_eq!(refused.honesty.refuse_code.as_deref(), Some("hub_hot_exceeds_B"));
+    assert_eq!(
+        refused.honesty.refuse_code.as_deref(),
+        Some("hub_hot_exceeds_B")
+    );
     assert!(!refused.honesty.hub_hot_used);
     assert_eq!(refused.honesty.engrams_replayed, 0);
     assert_eq!(refused.honesty.hub_hot_tokens, 8320);
@@ -247,7 +256,8 @@ fn a3_evolve_replays_engrams_and_never_relands() {
     let atlas = peek_horizon_atlas(&world_id);
     assert!(!atlas.is_empty(), "land must leave a horizon atlas");
     let root = find_workspace_root(&workspace_root()).expect("root");
-    let git_sha = symbotree_daemon::world_commit::git_tip_sha(&root).unwrap_or_else(|_| "g".repeat(40));
+    let git_sha =
+        symbotree_daemon::world_commit::git_tip_sha(&root).unwrap_or_else(|_| "g".repeat(40));
     let seeded: Vec<AtlasLocus> = atlas
         .iter()
         .filter(|l| !l.h_node.is_empty())
@@ -266,7 +276,10 @@ fn a3_evolve_replays_engrams_and_never_relands() {
     assert_eq!(evolved["guidance"]["never_reland"], true);
     assert_eq!(evolved["lambda_hot_land_invoked"], false);
     let replayed = evolved["engrams_replayed"].as_u64().unwrap_or(0);
-    assert!(replayed >= 1, "engrams_replayed={replayed} payload={evolved}");
+    assert!(
+        replayed >= 1,
+        "engrams_replayed={replayed} payload={evolved}"
+    );
     assert_eq!(evolved["lambda_hot_fits_B"], true);
     assert_eq!(evolved["hub_hot_fits_B"], false);
     cleanup_world_dir(&world_id);
@@ -304,20 +317,32 @@ fn a5_missing_ledger_and_quotient_omit_are_structured_misses() {
     let missing = replay_lambda_hot(&replay_req(dir.path(), "w4003-a5-absent", &atlas));
     assert!(missing.honesty.ok);
     assert_eq!(missing.honesty.engrams_replayed, 0);
-    assert!(missing.honesty.misses.iter().any(|m| m.contains("ledger_miss")
-        || m.contains("engram_ledger")
-        || m.contains("quotient")));
+    assert!(missing
+        .honesty
+        .misses
+        .iter()
+        .any(|m| m.contains("ledger_miss")
+            || m.contains("engram_ledger")
+            || m.contains("quotient")));
     assert!(missing.honesty.never_reland);
 
     let mut omit = replay_req(dir.path(), "w4003-a5-omit", &atlas);
     omit.quotient_omitted = true;
     let omitted = replay_lambda_hot(&omit);
-    assert!(omitted.honesty.misses.iter().any(|m| m == "quotient_omit_lean_floor"));
+    assert!(omitted
+        .honesty
+        .misses
+        .iter()
+        .any(|m| m == "quotient_omit_lean_floor"));
     assert_eq!(omitted.honesty.engrams_replayed, 0);
     assert_eq!(omitted.honesty.lambda_hot_archetypes, 0);
 
     let empty = replay_lambda_hot(&replay_req(dir.path(), "w4003-a5-empty", &[]));
-    assert!(empty.honesty.misses.iter().any(|m| m == "quotient_atlas_absent"));
+    assert!(empty
+        .honesty
+        .misses
+        .iter()
+        .any(|m| m == "quotient_atlas_absent"));
 }
 
 /// A6: corrupt engram JSON during replay → locus refuse; evolve still never_reland.
@@ -334,14 +359,22 @@ fn a6_corrupt_json_refuses_locus_not_panic() {
         atlas[1].node_id,
     );
     fs::create_dir_all(&loc_dir).unwrap();
-    fs::write(loc_dir.join("HEAD.json"), r#"{"seq":1,"h_eps":"x","parent_h":"0"}"#).unwrap();
+    fs::write(
+        loc_dir.join("HEAD.json"),
+        r#"{"seq":1,"h_eps":"x","parent_h":"0"}"#,
+    )
+    .unwrap();
     fs::write(loc_dir.join("1.json"), "not-json{").unwrap();
     let report = replay_lambda_hot(&replay_req(dir.path(), "w4003-a6", &atlas));
     assert!(report.honesty.ok);
     assert!(report.honesty.never_reland);
     assert!(
         !report.honesty.locus_refuses.is_empty()
-            || report.honesty.misses.iter().any(|m| m.contains("corrupt") || m.contains("ledger")),
+            || report
+                .honesty
+                .misses
+                .iter()
+                .any(|m| m.contains("corrupt") || m.contains("ledger")),
         "expected locus refuse, got {:?}",
         report.honesty
     );
@@ -482,7 +515,10 @@ fn a12_node_id_two_sites_do_not_collapse() {
         .filter(|x| x.node_id == Some(2))
         .map(|x| x.records.len())
         .sum::<usize>();
-    assert!(n1 + n2 >= 3, "replay should not collapse node_id chains: n1={n1} n2={n2}");
+    assert!(
+        n1 + n2 >= 3,
+        "replay should not collapse node_id chains: n1={n1} n2={n2}"
+    );
 }
 
 fn super_body(i: usize) -> String {

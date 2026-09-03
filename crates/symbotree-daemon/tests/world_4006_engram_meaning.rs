@@ -70,6 +70,7 @@ fn init_git_repo(dir: &Path) -> String {
     git_tip_sha(dir).expect("tip")
 }
 
+#[allow(clippy::too_many_arguments)]
 fn admitted_req<'a>(
     root: &'a Path,
     world_id: &'a str,
@@ -294,7 +295,7 @@ fn a2_hallucinated_and_off_locus_refuse_no_append() {
     );
 
     let off =
-        format!("op[ parameterized_query]\ncall[ RawSQLExecution]\nident[ crates/other.rs]\n");
+        "op[ parameterized_query]\ncall[ RawSQLExecution]\nident[ crates/other.rs]\n".to_string();
     let m2 = check_engram_meaning(&MeaningCheckRequest::on_locus(
         &off, h_node, path, &git_sha, &gold,
     ));

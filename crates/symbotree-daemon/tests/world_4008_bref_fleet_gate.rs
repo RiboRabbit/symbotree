@@ -14,7 +14,7 @@ use tempfile::tempdir;
 use symbotree_daemon::agent_leases::{MODE_WRITE, SCOPE_FILE};
 use symbotree_daemon::bref_fleet_gate::{
     attach_bref_gate, attach_bref_gate_quiet, ci_gate_report, evaluate_bref_gate, load0_gate,
-    BrefGateInput, BREF_GATE_TICKET, BI_COUNT, DUMP_CALLS_AT_B, SCHEMA,
+    BrefGateInput, BI_COUNT, BREF_GATE_TICKET, DUMP_CALLS_AT_B, SCHEMA,
 };
 use symbotree_daemon::engram_ledger::{
     append_engram, count_summary_tokens, locus_engram_count, summarize_surgery,
@@ -37,13 +37,17 @@ use symbotree_daemon::peg::{
     wall_clock_with_comm, PegHonesty, PegRequest, PEG_SURPRISE_P, PEG_TAU, TOUCHED_SITES,
     WATCH_CAP,
 };
-use symbotree_daemon::platform::{pack_context, PackContextRequest, DEFAULT_RESPONSE_BUDGET_TOKENS};
+use symbotree_daemon::platform::{
+    pack_context, PackContextRequest, DEFAULT_RESPONSE_BUDGET_TOKENS,
+};
 use symbotree_daemon::task_orchestrator::{plan_overlapping_assignment, SUPPORTED_K};
 use symbotree_daemon::team_fluency::{
     compile_fixture_team, compile_team_missions, p1_noisy_swarm_honesty, TeamCompileRequest,
 };
 use symbotree_daemon::world::forget_world_for_test;
-use symbotree_daemon::world_commit::{git_tip_sha, WorldCommit, MATURITY_SHA256_PIN, WORLD_COMMIT_SCHEMA};
+use symbotree_daemon::world_commit::{
+    git_tip_sha, WorldCommit, MATURITY_SHA256_PIN, WORLD_COMMIT_SCHEMA,
+};
 
 fn workspace_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -172,6 +176,7 @@ fn write_lease(agent: &str, path: &str) -> symbotree_daemon::world_commit::Lease
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn admitted_req<'a>(
     root: &'a Path,
     world_id: &'a str,
@@ -230,9 +235,9 @@ fn a2_required_bi_rows_complete() {
         assert!(row.required);
     }
     assert!(r.b1.pass);
-    assert!(DUMP_CALLS_AT_B > 1.0);
-    assert!(LAMBDA_HOT_BUDGET <= 8000);
-    assert!(HUB_HOT_BUDGET > 8000);
+    const { assert!(DUMP_CALLS_AT_B > 1.0) };
+    const { assert!(LAMBDA_HOT_BUDGET <= 8000) };
+    const { assert!(HUB_HOT_BUDGET > 8000) };
     assert_eq!(r.phase_51_complete, r.gate_pass);
 }
 
@@ -275,8 +280,7 @@ fn a4_b7_optional_neural_quarantine() {
     assert!(r.b7.optional_quarantine);
     assert_eq!(NLI_BACKEND, "unshipped");
     let path = "crates/foo.rs";
-    let (summary, n, truncated) =
-        summarize_surgery("parameterized_query", "RawSQLExecution", path);
+    let (summary, n, truncated) = summarize_surgery("parameterized_query", "RawSQLExecution", path);
     assert!(!truncated);
     assert!(n <= SUMMARY_TOKEN_CAP);
     let gold = evidence_content_hash(&summary);
@@ -386,7 +390,7 @@ fn a7_4007_regression_units() {
         ..Default::default()
     });
     assert!(!chat.w6_pass);
-    assert!(SOLO_JOB_A_GAMMA < T_PEG_K8_P1);
+    const { assert!(SOLO_JOB_A_GAMMA < T_PEG_K8_P1) };
     // 8.64/(0.6*8)=1.8 is not the W6 bound.
     assert!((SOLO_JOB_A_GAMMA / (0.6 * 8.0) - 1.8).abs() < 0.01);
     let suite = load0_suite();
@@ -528,8 +532,8 @@ fn a12_3606_overlap_supported_k_and_3702_unregistered() {
         .expect("mode enum");
     let mode_strs: Vec<&str> = modes.iter().filter_map(|v| v.as_str()).collect();
     for forbidden in [
-        "eval", "swarm", "bench", "gate", "bref", "fleet", "hess", "nli", "meaning",
-        "engram", "mission", "chat", "gossip",
+        "eval", "swarm", "bench", "gate", "bref", "fleet", "hess", "nli", "meaning", "engram",
+        "mission", "chat", "gossip",
     ] {
         assert!(
             !mode_strs.contains(&forbidden),
@@ -557,10 +561,7 @@ fn a13_3608_not_aliased() {
 fn a14_promote_ready_false_maturity_pin() {
     let r = load0_gate();
     assert!(!r.promote_ready);
-    assert_eq!(
-        r.maturity_sha256_pin,
-        MATURITY_SHA256_PIN
-    );
+    assert_eq!(r.maturity_sha256_pin, MATURITY_SHA256_PIN);
     assert_eq!(
         MATURITY_SHA256_PIN,
         "5e29a6ec6683c666280204915ad7a77b70ca7ee23de2606e7d30263a996bc5d2"
