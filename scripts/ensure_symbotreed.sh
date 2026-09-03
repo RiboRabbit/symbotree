@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # CLOUD-1608 — ensure a workspace-local `symbotreed` exists for Option A.
 #
-# Idempotent: prefers an existing release/debug binary, otherwise builds
-# `--release` and installs into `.symbotree/bin/symbotreed` (and optionally
-# `/usr/local/bin/symbotreed` when writable).
+# Idempotent: reuse `.symbotree/bin/symbotreed` when its SHA stamp matches
+# `git rev-parse HEAD`; otherwise `cargo build --release` (incremental) and
+# install. That is how a Cloud Agent on any ref gets a matching daemon
+# without a surprise `cargo run` on the first MCP call.
 #
 # Intended for Cursor Cloud Agent *environment install* (personal/team), or
 # a one-shot cold-path before first `symbotree-local` MCP use:
@@ -25,6 +26,7 @@ cd "${ROOT}"
 
 BIN_DIR="${ROOT}/.symbotree/bin"
 DEST="${BIN_DIR}/symbotreed"
+STAMP="${BIN_DIR}/symbotreed.srcsha"
 FORCE=0
 CHECK_ONLY=0
 
@@ -45,6 +47,15 @@ done
 
 is_exec() {
   [[ -f "$1" && -x "$1" ]]
+}
+
+source_sha() {
+  git -C "${ROOT}" rev-parse HEAD 2>/dev/null || echo "no-git"
+}
+
+write_stamp() {
+  mkdir -p "${BIN_DIR}"
+  source_sha > "${STAMP}"
 }
 
 locate_existing() {
@@ -75,23 +86,18 @@ if [[ "${CHECK_ONLY}" -eq 1 ]]; then
   exit 1
 fi
 
-if [[ "${FORCE}" -eq 0 ]]; then
-  if found="$(locate_existing)"; then
-    # Refresh .symbotree/bin copy when we have a cargo target binary.
-    if [[ "${found}" != "${DEST}" ]] && is_exec "${found}"; then
-      mkdir -p "${BIN_DIR}"
-      install -m 755 "${found}" "${DEST}"
-      echo "ensured ${DEST} (from ${found})"
-      found="${DEST}"
-    else
-      echo "ensured ${found}"
-    fi
+WANT_SHA="$(source_sha)"
+if [[ "${FORCE}" -eq 0 ]] && is_exec "${DEST}"; then
+  HAVE_SHA="$(cat "${STAMP}" 2>/dev/null || true)"
+  if [[ "${HAVE_SHA}" == "${WANT_SHA}" ]]; then
+    echo "ensured ${DEST} (sha=${WANT_SHA})"
     if [[ -w /usr/local/bin ]] && [[ ! -x /usr/local/bin/symbotreed ]]; then
-      install -m 755 "${found}" /usr/local/bin/symbotreed 2>/dev/null \
+      install -m 755 "${DEST}" /usr/local/bin/symbotreed 2>/dev/null \
         && echo "also installed /usr/local/bin/symbotreed" || true
     fi
     exit 0
   fi
+  echo "==> ${DEST} stale (have=${HAVE_SHA:-none} want=${WANT_SHA}); rebuilding"
 fi
 
 if ! command -v cargo >/dev/null 2>&1; then
@@ -110,7 +116,8 @@ fi
 
 mkdir -p "${BIN_DIR}"
 install -m 755 "${SRC}" "${DEST}"
-echo "installed ${DEST}"
+write_stamp
+echo "installed ${DEST} (sha=${WANT_SHA})"
 
 if [[ -w /usr/local/bin ]]; then
   install -m 755 "${SRC}" /usr/local/bin/symbotreed

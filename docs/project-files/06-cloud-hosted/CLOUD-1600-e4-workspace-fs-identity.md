@@ -69,7 +69,9 @@ Session: `SYMBOTREE_WORKSPACE_SESSION` → `fs_identity=session` (CLOUD-1609).
 ## 6. Operator guidance
 
 1. Mutating or packing agent-authored files → prefer **`symbotree-local`** (env
-   install: `bash scripts/ensure_symbotreed.sh`) — Option A  
+   install: `bash scripts/cursor_cloud_install.sh`; start:
+   `bash scripts/cursor_cloud_start.sh`) — Option A  
+
 2. Live bpftime on sticky + live agent bytes → set
    `SYMBOTREE_WORKSPACE_SESSION` on bridge + daemon (Option B / CLOUD-1609)  
 3. Always record `fs_identity` in campaign / world evidence JSON  

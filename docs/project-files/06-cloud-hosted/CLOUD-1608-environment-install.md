@@ -1,21 +1,28 @@
 # CLOUD-1608 | Cursor environment install (Option A co-locate)
 
 **Do not** commit a repo-level `.cursor/environment.json` — it overrides
-personal/team Cursor environments (CTXPACK-1802). Put this snippet in the
-**saved personal or team environment** install command (dashboard or
-`propose-environment-json`).
+personal/team Cursor environments (CTXPACK-1802). Put these snippets in the
+**saved personal or team environment** (dashboard or `propose-environment-json`).
+
+This is the combined Cloud Agent recipe. It folds **tinf** compile/build
+(`n1.yml` rust + daemon) into this VM and substitutes **basic-test**'s
+GHA XFCE+xrdp+Tailscale desktop with Cursor web/desktop **remote control**
+of the same agent VM.
 
 ## Install (idempotent)
 
 ```bash
-bash scripts/ensure_symbotreed.sh
+bash scripts/cursor_cloud_install.sh
 ```
 
 What it does:
 
-1. Reuses `target/release|debug/symbotreed` or `PATH` when present
-2. Otherwise `cargo build --release -p symbotree-daemon --bin symbotreed`
-3. Installs to `.symbotree/bin/symbotreed` (and `/usr/local/bin` when writable)
+1. Installs missing compile packages (`libssl-dev`, `cmake`, `pkg-config`, …)
+2. Runs `scripts/bootstrap.sh` (grammars; bpftime only if
+   `SYMBOTREE_BOOTSTRAP_BPFTIME=1`)
+3. Calls `scripts/ensure_symbotreed.sh` — `cargo build --release` when the
+   SHA stamp (`.symbotree/bin/symbotreed.srcsha`) does not match `git HEAD`
+4. Installs to `.symbotree/bin/symbotreed` (and `/usr/local/bin` when writable)
 
 `scripts/cursor_local_mcp.py` locates `.symbotree/bin/symbotreed` first, so cold
 agents that ran install never fall through to a surprise `cargo run` build on
@@ -23,15 +30,29 @@ the first MCP tool call.
 
 ## Start
 
-Leave **start** empty. The stdio bridge (`symbotree-local`) autostarts
-`symbotreed` against `/workspace` and forces `SYMBOTREE_FS_IDENTITY=local`.
+```bash
+bash scripts/cursor_cloud_start.sh
+```
+
+Environment builds do not rerun install on a feature-branch boot. Start
+re-runs `ensure_symbotreed.sh` so any checked-out ref gets a matching daemon
+(incremental `cargo`; no-op when the stamp matches). The stdio bridge
+(`symbotree-local`) then autostarts `symbotreed` against `/workspace` and
+forces `SYMBOTREE_FS_IDENTITY=local`.
+
+## Remote control (Cursor web + desktop)
+
+Do **not** install xrdp / XFCE / Tailscale from `RiboRabbit/basic-test`.
+On a running Cloud Agent (cursor.com/agents or the desktop Agents window):
+use **Take control** on the agent's remote desktop. That is full workspace
+access to the same VM the agent and `symbotree-local` MCP use.
 
 ## One-shot cold path (no env image yet)
 
 On a VM that has cargo but no binary:
 
 ```bash
-bash scripts/ensure_symbotreed.sh
+bash scripts/cursor_cloud_install.sh
 python3 scripts/smoke_cloud_1608_local_fs_identity.py --cold-path --json
 ```
 
@@ -41,3 +62,5 @@ Expect `fs_identity=local` on the agent-written fixture.
 
 - No `SYMBOTREE_ALLOW_TOOLS=all` on public Cloud Run
 - No pretend-local-on-remote / no sticky auto-pull of dirty `/workspace`
+- No repo-level `.cursor/environment.json`
+- No GHA hold loop / Tailscale RDP on the Cloud Agent
