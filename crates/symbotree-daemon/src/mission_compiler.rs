@@ -544,6 +544,7 @@ fn comprehend_intent(g: &str) -> bool {
         || g.contains("explain")
         || g.contains("how does")
         || g.contains("how do ")
+        || g.starts_with("how ")
         || g.contains("what is")
         || g.contains("what are")
         || g.contains("use case")
@@ -1315,6 +1316,74 @@ fn is_placeholder(v: &Value) -> bool {
         .is_some_and(|s| s.starts_with('<') && s.ends_with('>'))
 }
 
+fn is_world_nav_mode(mode: Option<&str>) -> bool {
+    matches!(
+        mode,
+        Some("land" | "roam" | "travel" | "probe" | "quest" | "evolve" | "merge")
+    )
+}
+
+fn source_file_token(s: &str) -> Option<String> {
+    let t = s.trim();
+    if t.is_empty() || (t.starts_with('<') && t.ends_with('>')) {
+        return None;
+    }
+    if t == crate::e_infinity_cov::SOAK_FORCE_UNSEEN_FOCUS {
+        return None;
+    }
+    if is_source_path_token(t) {
+        Some(t.to_string())
+    } else {
+        None
+    }
+}
+
+/// Land/roam MCP replies flatten fields (no nested `arguments`). Pick a FILE hub.
+fn hub_file_from_reply(last: &Value) -> Option<String> {
+    let from = |v: &Value| v.as_str().and_then(source_file_token);
+    if let Some(s) = last.pointer("/hubs/0/path").and_then(from) {
+        return Some(s);
+    }
+    if let Some(ids) = last
+        .pointer("/e_infinity/unique_hub_ids")
+        .and_then(Value::as_array)
+    {
+        for id in ids {
+            if let Some(s) = from(id) {
+                return Some(s);
+            }
+        }
+    }
+    if let Some(s) = last.pointer("/patch/0/path").and_then(from) {
+        return Some(s);
+    }
+    last.pointer("/focus/0").and_then(from)
+}
+
+fn focus_is_soak(args: &Value) -> bool {
+    args.get("focus")
+        .and_then(|f| f.get(0))
+        .and_then(|v| v.as_str())
+        == Some(crate::e_infinity_cov::SOAK_FORCE_UNSEEN_FOCUS)
+}
+
+fn comprehend_hub_file(path: &str, last: &Value, goal: &MissionGoal) -> ToolCall {
+    let mut args = json!({ "mode": "comprehend", "path": path });
+    let wid = last
+        .get("world_id")
+        .and_then(|w| w.as_str())
+        .or(goal.world_id.as_deref())
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    if let Some(w) = wid {
+        args["world_id"] = json!(w);
+    }
+    ToolCall {
+        tool: "pack_context".into(),
+        arguments: args,
+    }
+}
+
 /// LIVE-0005 named zero-match is `ok=true` + `not_found=true` (not a refuse).
 /// AGENT-3718: that honesty is a continuation, not an unbound edit-pack.
 fn is_named_miss(last: &Value) -> bool {
@@ -1379,88 +1448,6 @@ fn extract_hash_node(last: &Value) -> (Option<String>, Option<i64>) {
     (hash, node_id)
 }
 
-/// AGENT-3720 (continuation parity): true for every WORLD-3302/3303/3304/3305
-/// navigation mode. These calls carry `focus`/`budget_tokens`, never `paths`
-/// or `threshold`, so `narrow_clamp`'s path-trim/threshold-raise narrowing is
-/// a silent no-op on them — see the `clamped` guard in `compile_continuation`.
-fn is_world_nav_mode(mode: Option<&str>) -> bool {
-    matches!(
-        mode,
-        Some("land" | "roam" | "travel" | "probe" | "quest" | "evolve" | "merge")
-    )
-}
-
-/// A `focus`/`hubs`/`patch` string is a candidate hub file only when it is a
-/// real source path: not a placeholder token and not the AGENT-3708 soak
-/// scheduling token (consumed by the daemon, never a file to comprehend).
-fn source_file_token(s: &str) -> Option<String> {
-    let t = s.trim();
-    if t.is_empty() || (t.starts_with('<') && t.ends_with('>')) {
-        return None;
-    }
-    if t == crate::e_infinity_cov::SOAK_FORCE_UNSEEN_FOCUS {
-        return None;
-    }
-    if is_source_path_token(t) {
-        Some(t.to_string())
-    } else {
-        None
-    }
-}
-
-fn focus_is_soak(args: &Value) -> bool {
-    args.get("focus")
-        .and_then(|f| f.get(0))
-        .and_then(|v| v.as_str())
-        == Some(crate::e_infinity_cov::SOAK_FORCE_UNSEEN_FOCUS)
-}
-
-/// Pull the next hub/file the daemon actually surfaced out of a land/roam/
-/// evolve reply, in priority order: the atlas' top hub, an E∞ unseen-hub id,
-/// an `evolve` structural patch target, or (last resort) the focus we sent.
-fn hub_file_from_reply(last: &Value) -> Option<String> {
-    let from = |v: &Value| v.as_str().and_then(source_file_token);
-    if let Some(s) = last.pointer("/hubs/0/path").and_then(from) {
-        return Some(s);
-    }
-    if let Some(ids) = last
-        .pointer("/e_infinity/unique_hub_ids")
-        .and_then(Value::as_array)
-    {
-        for id in ids {
-            if let Some(s) = from(id) {
-                return Some(s);
-            }
-        }
-    }
-    if let Some(s) = last.pointer("/patch/0/path").and_then(from) {
-        return Some(s);
-    }
-    last.pointer("/focus/0").and_then(from)
-}
-
-/// AGENT-3718 completion: `Nav, Loc, Read` playbooks (`explore_unknown_crate`,
-/// `heavy_roam_explore`, `world_navigate`, ...) only ever emit the `land` +
-/// `roam` calls in `next_calls[]` — the promised `Read` step is dynamic (it
-/// depends on which hub `roam` actually surfaces), so it is synthesized here
-/// rather than baked into a static playbook body.
-fn comprehend_hub_file(path: &str, last: &Value, goal: &MissionGoal) -> ToolCall {
-    let mut args = json!({ "mode": "comprehend", "path": path });
-    let wid = last
-        .get("world_id")
-        .and_then(|w| w.as_str())
-        .or(goal.world_id.as_deref())
-        .map(str::trim)
-        .filter(|s| !s.is_empty());
-    if let Some(w) = wid {
-        args["world_id"] = json!(w);
-    }
-    ToolCall {
-        tool: "pack_context".into(),
-        arguments: args,
-    }
-}
-
 fn bind_placeholders(call: &ToolCall, last: &Value) -> ToolCall {
     let (hash, node_id) = extract_hash_node(last);
     let mut args = call.arguments.clone();
@@ -1519,9 +1506,9 @@ fn infer_last_call(goal: &MissionGoal, last: &Value) -> Option<ToolCall> {
             let nested = last.get("arguments").cloned().unwrap_or_else(|| json!({}));
             let nested_empty = nested.as_object().map(|o| o.is_empty()).unwrap_or(true);
             // AGENT-3720 root-cause fix: real MCP pack_context/query_ast_node
-            // replies flatten mode/path/focus at the top level — they never
-            // nest a synthetic "arguments" object. Treating `tool` alone as
-            // proof of a fully-described call threw away every real field
+            // replies flatten mode/path/focus at the top level (no nested
+            // `arguments`). Treating `tool` alone as proof of a
+            // fully-described call threw away every real field
             // (mode/path/threshold/focus/hash/node_id) and reconstructed an
             // empty ToolCall{arguments:{}}, which made `planned_index` /
             // `call_fingerprint` / `narrow_clamp` / `lower_threshold` reason
@@ -1917,7 +1904,7 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
                             "advance",
                             json!({
                                 "action": "follow_next_calls_in_order",
-                                "note": "AGENT-3720: roam hub identified → pack_context mode=comprehend (READ). Do not re-land.",
+                                "note": "AGENT-3718: roam hub identified → pack_context mode=comprehend (READ). Do not re-land.",
                             }),
                         );
                     }
@@ -3742,5 +3729,39 @@ mod tests {
             .unwrap()
             .to_string()
             .contains('<'));
+    }
+
+    #[test]
+    fn fluency_how_are_you_using_explores() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "How are you using the symbotree".into(),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.playbook_id, Some("explore_unknown_crate"));
+        assert!(reply.land_emitted);
+    }
+
+    #[test]
+    fn fluency_explore_roam_focus_is_source_file() {
+        let reply = compile_mission(&MissionGoal {
+            goal: "explain how fluency uses pack_context".into(),
+            last_reply: Some(json!({
+                "tool": "pack_context",
+                "mode": "land",
+                "ok": true,
+                "world_id": "mission-3702",
+                "hubs": [{ "path": "crates/symbotree-cache/src/lib.rs" }]
+            })),
+            ..Default::default()
+        });
+        assert!(reply.ok, "{:?}", reply.refuse_code);
+        assert_eq!(reply.continuation_kind, Some("advance"));
+        let focus = reply.next_calls[0].arguments["focus"][0].as_str().unwrap();
+        assert!(
+            is_source_path_token(focus),
+            "continuation roam focus must be a source file, got {focus}"
+        );
+        assert_eq!(focus, "crates/symbotree-cache/src/lib.rs");
     }
 }

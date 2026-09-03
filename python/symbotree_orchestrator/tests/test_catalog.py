@@ -282,6 +282,10 @@ def test_catalog_loads_phases():
     assert catalog.get("AGENT-3718").epic == "AGENT-3700"
     assert catalog.get("AGENT-3718").status == "implemented"
     assert catalog.get("AGENT-3718").is_done is True
+    assert catalog.get("AGENT-3720") is not None
+    assert catalog.get("AGENT-3720").epic == "AGENT-3700"
+    assert catalog.get("AGENT-3720").status == "implemented"
+    assert catalog.get("AGENT-3720").is_done is True
     assert catalog.next_open(50) is None
     # Phase 51 BREF: 4001–4008 implemented; next_open(51)=None (no WORLD-4009).
     # phase_51_complete ⇔ gate_pass; LOAD=0 fixture-only keeps gate_pass false.
