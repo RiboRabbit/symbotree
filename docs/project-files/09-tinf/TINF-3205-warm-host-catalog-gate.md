@@ -64,7 +64,7 @@ Plus gate-owned assertions:
 | Catalog statuses | TINF-3201..3205 `implemented` |
 | Epic brief | Status **Complete** |
 | Phase 25 | May be empty after PLATOPT-3206; do not reopen TINF work there |
-| Product CI | No Tailscale / long-hold / sticky host workflows under `.github/workflows/` |
+| Product CI | No Tailscale / long-hold / sticky host workflows under `.github/workflows/` except TINF-3206 `cursor-env.yml` (`workflow_dispatch` only; no `push` / `pull_request`) |
 
 ### LangGraph chunks
 
@@ -106,7 +106,7 @@ Graph node: `warm_sticky_validate` (after `livebpf_validate`).
 
 - Private plane only for `--allow-tools all` / Tailscale / bpftime.
 - Do **not** delete or replace ephemeral `n1.yml`.
-- Do **not** move sticky / Tailscale / long-hold workflows into product-repo CI.
+- Do **not** move sticky / Tailscale / long-hold workflows into product-repo **push/PR** CI. TINF-3206 `cursor-env.yml` is the one allowed harbor: `workflow_dispatch` only.
 - Do **not** re-implement bootstrap (3202), refresh (3203), or runbook (3204).
 - Sticky host tracks git refs — uncommitted `/workspace` remains CLOUD-1607.
 - Never commit tokens / Tailscale auth keys; docs name ids only.
@@ -124,4 +124,4 @@ Graph node: `warm_sticky_validate` (after `livebpf_validate`).
 - [x] Phase `next_open(26)` empty; epic TINF-3200 Complete
 - [x] At close, global `next_open` stayed Phase 25 (PLATOPT-3206); Phase 25
       later emptied by PLATOPT-3206 without reopening TINF
-- [x] No product-CI Tailscale / long-hold widen
+- [x] No product-CI Tailscale / long-hold widen (TINF-3206 `cursor-env.yml` stays dispatch-only)
