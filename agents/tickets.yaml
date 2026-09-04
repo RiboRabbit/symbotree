@@ -4715,7 +4715,8 @@ phases:
           validate_warm_sticky_private_plane_host.sh delegates 3202/3203/3204
           validators and asserts ADR + n1 escape hatch + autonomy-edge /
           AUTONOMY_EDGE_TOOLS unchanged + no product-CI Tailscale/long-hold
-          widen. LangGraph warm_sticky_validate (after livebpf_validate):
+          widen except TINF-3206 cursor-env.yml (workflow_dispatch only).
+          LangGraph warm_sticky_validate (after livebpf_validate):
           adr_option_a, bootstrap_once, refresh_path, runbook_url,
           n1_escape_hatch, edge_unchanged, epic_closed. Catalog
           next_open(26) None. At close, global next_open stayed Phase 25

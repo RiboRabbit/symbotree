@@ -135,17 +135,42 @@ else
 fi
 
 note "no product-CI Tailscale / long-hold / sticky widen"
+# TINF-3206: cursor-env.yml is workflow_dispatch-only (not PR/push CI).
+# Exempt that one file after proving it stays dispatch-only and passes the
+# cursor-env structural gate. Every other product workflow is still banned
+# from Tailscale / long-hold / sticky-host automation.
+CURSOR_ENV=".github/workflows/cursor-env.yml"
+if [[ -f "${CURSOR_ENV}" ]]; then
+  if grep -qE '^[[:space:]]+(push|pull_request):' "${CURSOR_ENV}"; then
+    bad "${CURSOR_ENV} must stay dispatch-only (TINF-3206); must not trigger on push/PR"
+  else
+    ok "TINF-3206 ${CURSOR_ENV} is dispatch-only (not product CI)"
+  fi
+  if [[ -x scripts/validate_cursor_env_gha.sh ]]; then
+    if bash scripts/validate_cursor_env_gha.sh; then
+      ok "TINF-3206 cursor-env GHA gate OK"
+    else
+      bad "TINF-3206 cursor-env GHA gate failed"
+    fi
+  else
+    bad "validate_cursor_env_gha.sh missing"
+  fi
+fi
 if [[ -d .github/workflows ]]; then
-  if rg -n -i \
+  mapfile -t wf_ci < <(
+    find .github/workflows -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) \
+      ! -name 'cursor-env.yml' | sort
+  )
+  if [[ ${#wf_ci[@]} -gt 0 ]] && rg -n -i \
     -e 'tailscale' \
     -e 'long[-_ ]?hold' \
     -e 'symbotree-sticky' \
     -e 'refresh_private_plane_host' \
     -e 'bootstrap_sticky_private_plane' \
-    .github/workflows 2>/dev/null; then
+    "${wf_ci[@]}" 2>/dev/null; then
     bad "product-repo CI must not gain Tailscale/long-hold/sticky host workflows"
   else
-    ok ".github/workflows clean of sticky/Tailscale/long-hold"
+    ok ".github/workflows CI paths clean of sticky/Tailscale/long-hold (cursor-env.yml is TINF-3206 dispatch-only)"
   fi
 else
   ok "no .github/workflows directory"

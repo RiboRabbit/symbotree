@@ -60,7 +60,7 @@ Sources: `TINF-2500-ephemeral-private-plane-mcp-sessions.md`,
 ## 4. Non-goals
 
 - Do **not** widen public Cloud Run allowlists / `SYMBOTREE_ALLOW_TOOLS=all` on edge.  
-- Do **not** move sticky/Tailscale long-hold workflows into the **product** repo CI.  
+- Do **not** move sticky/Tailscale long-hold workflows into the **product** repo push/PR CI. TINF-3206 `cursor-env.yml` is dispatch-only.  
 - Do **not** delete or replace TINF-2500 ephemeral sessions.  
 - Do **not** reopen cinf / CIOPS-act.  
 - Do **not** treat sticky refresh as agent↔plane live FS sync (that is CLOUD-1607).  
