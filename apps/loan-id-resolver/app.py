@@ -1,0 +1,365 @@
+#!/usr/bin/env python3
+"""FastAPI UI for loan_id_resolver.py.
+
+Streamlit reran the whole script on every click (O(widgets) Python per
+interaction). This process serves JSON + a static SPA: click-to-paint is
+DOM work; the only server round-trip is a real search/edit/query.
+
+Run
+---
+    pip install -r requirements.txt
+    cp .env.example .env      # fill in PGPASSWORD locally
+    uvicorn app:app --app-dir apps/loan-id-resolver --reload --port 8501
+
+Or from this directory:
+
+    uvicorn app:app --reload --port 8501
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from loan_id_resolver import (
+    ALL_DATABASES,
+    MASTER_DB,
+    MASTER_KEY_COLUMN,
+    MASTER_NON_EDITABLE_COLUMNS,
+    add_edit_history_entry,
+    add_generic_edit_history_entry,
+    add_recent_query,
+    detect_single_table,
+    discover_master_table_columns,
+    fetch_loan_folder_mapping_row,
+    get_edit_history_for_loan,
+    get_generic_edit_history,
+    list_schemas,
+    list_tables,
+    load_recent_queries,
+    load_shared_credentials,
+    remove_edit_history_entry,
+    remove_generic_edit_history_entry,
+    remove_recent_query,
+    run_custom_query,
+    run_search,
+    save_recent_queries,
+    update_generic_row,
+    update_loan_folder_mapping_row,
+)
+
+HERE = Path(__file__).resolve().parent
+STATIC = HERE / "static"
+
+app = FastAPI(title="Loan ID Resolver", version="2.0.0")
+app.add_middleware(GZipMiddleware, minimum_size=800)
+
+
+def _creds() -> Dict[str, Any]:
+    try:
+        return load_shared_credentials()
+    except EnvironmentError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+class SearchRequest(BaseModel):
+    value: str
+    field_name: Optional[str] = None
+    databases: List[str] = Field(default_factory=lambda: [MASTER_DB])
+    max_hops: int = 2
+    search_mode: str = "auto"
+
+
+class LoanUpdateRequest(BaseModel):
+    changes: Dict[str, Any]
+
+
+class QueryRequest(BaseModel):
+    database: str
+    sql: str
+    row_limit: int = 200
+
+
+class RecentQueryRequest(BaseModel):
+    database: str
+    sql: str
+
+
+class GenericUpdateRequest(BaseModel):
+    database: str
+    schema_name: str = Field(alias="schema")
+    table: str
+    key_column: str
+    key_value: str
+    changes: Dict[str, Any]
+    diffs: Optional[Dict[str, Dict[str, Any]]] = None
+
+    model_config = {"populate_by_name": True}
+
+
+class GenericRestoreRequest(BaseModel):
+    database: str
+    schema_name: str = Field(alias="schema")
+    table: str
+    key_column: str
+    key_value: str
+    entry_id: str
+
+    model_config = {"populate_by_name": True}
+
+
+@app.get("/api/health")
+def health() -> Dict[str, Any]:
+    try:
+        load_shared_credentials()
+        creds = True
+        missing = None
+    except EnvironmentError as exc:
+        creds = False
+        missing = str(exc)
+    return {"ok": True, "credentials": creds, "missing": missing}
+
+
+@app.get("/api/meta")
+def meta() -> Dict[str, Any]:
+    return {
+        "databases": ALL_DATABASES,
+        "master_db": MASTER_DB,
+        "master_key_column": MASTER_KEY_COLUMN,
+        "non_editable": sorted(MASTER_NON_EDITABLE_COLUMNS),
+    }
+
+
+@app.get("/api/master-columns")
+def master_columns() -> Dict[str, Any]:
+    cols = discover_master_table_columns(_creds())
+    return {"columns": [c["name"] for c in cols], "detail": cols}
+
+
+@app.post("/api/search")
+def search(req: SearchRequest) -> Dict[str, Any]:
+    value = req.value.strip()
+    if not value:
+        raise HTTPException(status_code=400, detail="Enter a value to search for.")
+    if not req.databases:
+        raise HTTPException(status_code=400, detail="Select at least one database.")
+    if req.search_mode not in ("auto", "static", "dynamic"):
+        raise HTTPException(status_code=400, detail="search_mode must be auto, static, or dynamic.")
+    hops = max(0, min(int(req.max_hops), 3))
+    field = req.field_name.strip() if req.field_name else None
+    try:
+        return run_search(
+            _creds(),
+            value,
+            field_name=field,
+            databases=req.databases,
+            max_hops=hops,
+            search_mode=req.search_mode,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Search failed: {exc}") from exc
+
+
+@app.get("/api/loan/{loan_id}")
+def get_loan(loan_id: str) -> Dict[str, Any]:
+    row = fetch_loan_folder_mapping_row(_creds(), loan_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="No loan_folder_mapping row found.")
+    return {"row": row}
+
+
+def _loan_diffs(row: Dict[str, Any], changes: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    diffs: Dict[str, Dict[str, Any]] = {}
+    for key, new_val in changes.items():
+        if key in MASTER_NON_EDITABLE_COLUMNS:
+            continue
+        old_val = row.get(key)
+        old_s = "" if old_val is None else (old_val if isinstance(old_val, str) else json.dumps(old_val, default=str))
+        if isinstance(new_val, (dict, list)):
+            new_s = json.dumps(new_val, default=str)
+        else:
+            new_s = "" if new_val is None else str(new_val)
+        if str(old_s) != new_s:
+            diffs[key] = {"old": old_s, "new": new_s}
+    return diffs
+
+
+@app.put("/api/loan/{loan_id}")
+def put_loan(loan_id: str, req: LoanUpdateRequest) -> Dict[str, Any]:
+    row = fetch_loan_folder_mapping_row(_creds(), loan_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="No loan_folder_mapping row found.")
+    diffs = _loan_diffs(row, req.changes)
+    if not diffs:
+        return {"updated": 0, "diffs": {}}
+    changes_to_write = {k: d["new"] for k, d in diffs.items()}
+    try:
+        n = update_loan_folder_mapping_row(_creds(), loan_id, changes_to_write)
+        add_edit_history_entry(loan_id, diffs, action="edit")
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Save failed: {exc}") from exc
+    return {"updated": n, "diffs": diffs}
+
+
+@app.get("/api/loan/{loan_id}/history")
+def loan_history(loan_id: str) -> Dict[str, Any]:
+    return {"entries": get_edit_history_for_loan(loan_id)}
+
+
+@app.post("/api/loan/{loan_id}/history/{entry_id}/restore")
+def restore_loan(loan_id: str, entry_id: str) -> Dict[str, Any]:
+    entries = get_edit_history_for_loan(loan_id)
+    entry = next((e for e in entries if e.get("id") == entry_id), None)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="History entry not found.")
+    restore_changes = {fname: d["old"] for fname, d in entry["changes"].items()}
+    restore_diffs = {
+        fname: {"old": d["new"], "new": d["old"]}
+        for fname, d in entry["changes"].items()
+    }
+    try:
+        n = update_loan_folder_mapping_row(_creds(), loan_id, restore_changes)
+        add_edit_history_entry(loan_id, restore_diffs, action="restore")
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Restore failed: {exc}") from exc
+    return {"updated": n, "diffs": restore_diffs}
+
+
+@app.delete("/api/loan/{loan_id}/history/{entry_id}")
+def delete_loan_history(loan_id: str, entry_id: str) -> Dict[str, Any]:
+    remove_edit_history_entry(entry_id)
+    return {"ok": True, "entries": get_edit_history_for_loan(loan_id)}
+
+
+@app.get("/api/schemas")
+def schemas(db: str = Query(..., min_length=1)) -> Dict[str, Any]:
+    try:
+        return {"schemas": list_schemas(_creds(), db)}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not list schemas: {exc}") from exc
+
+
+@app.get("/api/tables")
+def tables(db: str = Query(..., min_length=1), schema: str = Query(..., min_length=1)) -> Dict[str, Any]:
+    try:
+        return {"tables": list_tables(_creds(), db, schema)}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not list tables: {exc}") from exc
+
+
+@app.post("/api/query")
+def custom_query(req: QueryRequest) -> Dict[str, Any]:
+    try:
+        result = run_custom_query(_creds(), req.database, req.sql, row_limit=int(req.row_limit))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Query rejected: {exc}") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Query failed: {exc}") from exc
+    add_recent_query(req.database, req.sql)
+    table_info = detect_single_table(req.sql)
+    result["editable"] = bool(table_info)
+    result["table"] = table_info
+    result["database"] = req.database
+    result["sql"] = req.sql
+    return result
+
+
+@app.get("/api/recents")
+def recents() -> Dict[str, Any]:
+    return {"queries": load_recent_queries()}
+
+
+@app.post("/api/recents")
+def save_recent(req: RecentQueryRequest) -> Dict[str, Any]:
+    if not req.sql.strip():
+        raise HTTPException(status_code=400, detail="Nothing to save — query is empty.")
+    return {"queries": add_recent_query(req.database, req.sql)}
+
+
+@app.delete("/api/recents")
+def clear_recents() -> Dict[str, Any]:
+    save_recent_queries([])
+    return {"queries": []}
+
+
+@app.delete("/api/recents/{query_id}")
+def delete_recent(query_id: str) -> Dict[str, Any]:
+    return {"queries": remove_recent_query(query_id)}
+
+
+@app.put("/api/generic-row")
+def put_generic_row(req: GenericUpdateRequest) -> Dict[str, Any]:
+    try:
+        n = update_generic_row(
+            _creds(), req.database, req.schema_name, req.table,
+            req.key_column, req.key_value, req.changes,
+        )
+        diffs = req.diffs or {k: {"old": None, "new": v} for k, v in req.changes.items()}
+        add_generic_edit_history_entry(
+            req.database, req.schema_name, req.table,
+            req.key_column, req.key_value, diffs, action="edit",
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Save failed: {exc}") from exc
+    return {"updated": n}
+
+
+@app.get("/api/generic-history")
+def generic_history(
+    db: str,
+    schema: str,
+    table: str,
+    key_column: str,
+    key_value: str,
+) -> Dict[str, Any]:
+    return {
+        "entries": get_generic_edit_history(db, schema, table, key_column, key_value)
+    }
+
+
+@app.post("/api/generic-restore")
+def generic_restore(req: GenericRestoreRequest) -> Dict[str, Any]:
+    entries = get_generic_edit_history(
+        req.database, req.schema_name, req.table, req.key_column, req.key_value
+    )
+    entry = next((e for e in entries if e.get("id") == req.entry_id), None)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="History entry not found.")
+    restore_changes = {fname: d["old"] for fname, d in entry["changes"].items()}
+    restore_diffs = {
+        fname: {"old": d["new"], "new": d["old"]}
+        for fname, d in entry["changes"].items()
+    }
+    try:
+        n = update_generic_row(
+            _creds(), req.database, req.schema_name, req.table,
+            req.key_column, req.key_value, restore_changes,
+        )
+        add_generic_edit_history_entry(
+            req.database, req.schema_name, req.table,
+            req.key_column, req.key_value, restore_diffs, action="restore",
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Restore failed: {exc}") from exc
+    return {"updated": n}
+
+
+@app.delete("/api/generic-history/{entry_id}")
+def delete_generic_history(entry_id: str) -> Dict[str, Any]:
+    remove_generic_edit_history_entry(entry_id)
+    return {"ok": True}
+
+
+@app.get("/")
+def index() -> FileResponse:
+    return FileResponse(STATIC / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=STATIC), name="static")

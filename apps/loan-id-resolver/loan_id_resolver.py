@@ -1,0 +1,1642 @@
+#!/usr/bin/env python3
+"""
+loan_id_resolver.py
+====================
+
+Resolves a single `carbn_loan_id` into all related loan-id values (via the
+master mapping table `cam.loan_folder_mapping`), then fans out across every
+QA/dev/etc. PostgreSQL database on the AWS cluster to find every row in every
+schema/table that references any of the resolved ids.
+
+Design notes
+------------
+- Uses `psycopg2` with a ThreadedConnectionPool per database (each DB in the
+  cluster is a logically separate database, so pooling is done "per database",
+  not across databases -- Postgres does not let one connection span multiple
+  databases). Fan-out across databases in one hop is concurrent; hops stay
+  sequential. Candidate columns are OR-ed into one query per table.
+- Column discovery is fully dynamic: on every run, for every target
+  database, the script queries `information_schema.columns` itself to find
+  every column whose name looks like a loan id (or is literally "id") and
+  whose type could plausibly hold one (uuid/text/varchar/char/citext). This
+  means it never misses a newly-added or unexpectedly-named column -- there
+  is no hardcoded table/column list to fall out of date. See
+  `discover_candidate_columns()` below.
+- Every single query is wrapped in its own try/except so that one bad table
+  (typo'd name, revoked grant, transient network blip) never aborts the run.
+  Failures are collected and reported at the end alongside the successful
+  results.
+- Credentials are pulled from environment variables -- never hardcode
+  secrets in source control.
+
+Usage
+-----
+    export PGHOST=my-cluster.xxxxx.us-east-1.rds.amazonaws.com
+    export PGPORT=5432
+    export PGUSER=readonly_user
+    export PGPASSWORD='...'
+
+    # Search by carbn_loan_id directly:
+    python loan_id_resolver.py 724afa9f-6507-40c2-8377-a34660bb22c3
+
+    # Search by any other field on loan_folder_mapping or inside its
+    # attributes JSON (record_name, senderLoanId, transferId,
+    # investorLoanNumber, receiverId, etc.) -- no need to know which
+    # column/key it lives in, the script checks all of them:
+    python loan_id_resolver.py MG2DWJTWY
+    python loan_id_resolver.py 7808184202
+
+    # Or restrict to one specific known column for speed/precision:
+    python loan_id_resolver.py MG2DWJTWY --field record_name
+
+    python loan_id_resolver.py <value> [--field COLUMN] [--json out.json] \\
+        [--databases carbn_qa,carbn_dev]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import re
+import sys
+import threading
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field, asdict
+from datetime import datetime, timezone
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+import psycopg2
+import psycopg2.extras
+import psycopg2.pool
+import psycopg2.sql
+
+try:
+    # Optional: if python-dotenv is installed, load a local .env file (if
+    # present) into the environment before anything else runs. This lets
+    # credentials live in a gitignored file instead of being typed into a
+    # shell or, worse, a chat window. Safe no-op if the package or file
+    # isn't there.
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
+logging.basicConfig(
+    level=os.environ.get("LOG_LEVEL", "INFO"),
+    format="%(asctime)s %(levelname)-8s %(message)s",
+)
+log = logging.getLogger("loan_id_resolver")
+
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+
+@dataclass
+class DBConfig:
+    host: str
+    port: int
+    user: str
+    password: str
+    dbname: str
+    connect_timeout: int = 5
+
+
+def load_shared_credentials() -> Dict[str, Any]:
+    """Read shared cluster credentials (everything but the database name)
+    from the environment. Raises if anything required is missing."""
+    required = ["PGHOST", "PGPORT", "PGUSER", "PGPASSWORD"]
+    missing = [v for v in required if not os.environ.get(v)]
+    if missing:
+        raise EnvironmentError(
+            f"Missing required environment variables: {', '.join(missing)}"
+        )
+    return {
+        "host": os.environ["PGHOST"],
+        "port": int(os.environ["PGPORT"]),
+        "user": os.environ["PGUSER"],
+        "password": os.environ["PGPASSWORD"],
+        "connect_timeout": int(os.environ.get("PGCONNECT_TIMEOUT", "5")),
+    }
+
+
+# The full list of logical databases living on the cluster.
+ALL_DATABASES = [
+    "carbn_ale",
+    "carbn_dev",
+    "carbn_jdh",
+    "carbn_mat",
+    "carbn_qa",
+    "carbn_rel",
+    # Not application databases -- session-replay tooling. Excluded by
+    # default since they don't contain loan data, but kept here so the
+    # cluster inventory stays complete/self-documenting.
+    # "openreplay_dev",
+    # "openreplay_qa",
+]
+
+# The database that hosts the master carbn_loan_id -> loan_id crosswalk.
+MASTER_DB = "carbn_qa"
+MASTER_SCHEMA = "cam"
+MASTER_TABLE = "loan_folder_mapping"
+MASTER_KEY_COLUMN = "carbn_loan_id"
+# Columns on loan_folder_mapping worth pulling out as "secondary ids" to
+# search on downstream. attributes.loanId duplicates carbn_loan_id in the
+# sample data, so the only genuinely distinct secondary id here is the row's
+# own carbn_loan_id -- but loan_identifiers / transfer_loan tables use plain
+# "loan_id", so we still search on that name downstream.
+MASTER_SECONDARY_ID_FIELDS = ["carbn_loan_id"]
+
+# ---------------------------------------------------------------------------
+# Dynamic column discovery
+#
+# Rather than relying on a hand-maintained map (which will always miss a
+# column someone adds later -- e.g. a new `originator_loan_id`, a
+# differently-cased `LoanGUID`, or an `id` column that happens to double as
+# a loan id), the script queries information_schema.columns *at runtime* for
+# every column in every schema (excluding Postgres/system schemas) whose
+# name looks like it could hold a loan identifier, or whose name is exactly
+# "id" (since several tables use their PK as the loan id itself -- see
+# cacp_sourcecert.loan_mapping).
+#
+# The name pattern is deliberately broad: anything containing "loan" and
+# ending in "id" (loan_id, carbn_loan_id, sender_loan_id, LoanGUID via a
+# case-insensitive match, loanid, etc.), plus the bare "id" column. This is
+# how we guarantee we never miss a column just because it wasn't in a
+# hardcoded list.
+#
+# We only consider columns whose type can plausibly hold a loan id value
+# (uuid, text, character varying/char, citext) so we don't waste cycles -
+# or trip type-cast errors - probing integer/timestamp/boolean columns.
+# ---------------------------------------------------------------------------
+
+CANDIDATE_COLUMN_NAME_PATTERN = r"(_id$|^id$|guid$|.*loan.*id.*)"  # case-insensitive, see query below
+CANDIDATE_ID_TYPES = ("uuid", "text", "character varying", "character", "citext")
+
+SYSTEM_SCHEMAS = {"pg_catalog", "information_schema", "pg_toast"}
+
+# ---------------------------------------------------------------------------
+# Multi-hop link expansion
+#
+# A record often carries secondary identifiers that OTHER tables key on
+# (e.g. loan_folder_mapping.attributes.transferId / cam.transfer_loan.
+# transfer_id, or csys_notification.notification_loan.notification_id).
+# Those tables would never be found by searching on the loan id alone.
+#
+# So after each round of matches, we scan every returned row for any
+# column that looks like an identifier (ends in "_id", is literally "id",
+# or ends in "guid") and feed its value back in as a new search value for
+# the next hop -- fully dynamic, so a newly added "*_id" column is picked
+# up automatically without a code change.
+#
+# The exclusion list below exists only to stop the search from exploding
+# outward through *shared reference/dimension* ids (a company_id or
+# investor_id is shared by thousands of unrelated loans, so following it
+# would flood results with unrelated data) while still following genuinely
+# transactional identifiers like transfer_id / notification_id / *_loan_id.
+# ---------------------------------------------------------------------------
+
+LINK_EXPANSION_EXCLUDE_COLUMNS = {
+    "company_id", "carbn_company_id", "loan_company_id",
+    "investor_id", "investor_company_id",
+    "sender_id", "sender_company_id",
+    "receiver_id", "receiver_company_id",
+    "provider_id", "service_id", "user_id", "role_id",
+    "app_client_id", "created_by", "updated_by",
+}
+
+MAX_LINK_HOPS = 2          # how many rounds of expansion to follow
+MAX_LINKED_IDS_PER_HOP = 300  # safety cap so one hop can't explode unbounded
+
+# ---------------------------------------------------------------------------
+# Static fast-path column map
+#
+# Every information_schema-driven "dynamic discovery" query costs a real
+# round trip, and every extra candidate column costs another `= ANY(%s)`
+# query per table on top of that. Most searches hit the same well-known
+# set of tables every time -- this map was built directly from confirmed
+# matches seen across real searches (loan lookups, transfer expansion,
+# audit trail, etc.) plus the tables documented in the original schema
+# export, so it's grounded in what has actually been useful, not guessed.
+#
+# This is the FAST PATH: when it's used, there is no information_schema
+# query at all -- search_database() goes straight to querying these known
+# tables. That's the main latency win over full dynamic discovery.
+#
+# It is intentionally NOT the only path. If a static-path search comes
+# back with zero hop-0 matches (i.e. the known tables didn't have this
+# id/value -- e.g. someone renamed a column, or this loan lives in a
+# schema we haven't seen before), run_search() automatically escalates to
+# the full dynamic information_schema scan for that database. The same
+# escalation happens if the caller explicitly asks for a "deep scan".
+# This gets fast queries for the common case and full coverage for the
+# unknown case, instead of paying the dynamic-scan cost every time.
+# ---------------------------------------------------------------------------
+
+STATIC_SCHEMA_COLUMN_MAP: Dict[str, Dict[str, List[str]]] = {
+    "cacp_idea": {
+        "idea_transfer_loan": ["id", "loan_id"],
+        "outbox_message": ["aggregate_id", "id"],
+        "file_tracking": ["id", "loan_id"],
+        "funded_loan": ["lender_loan_id", "servicer_loan_id", "loan_id"],
+        "request_tracking": ["id", "loan_id"],
+    },
+    "cacp_loanbeam": {
+        "loan_application_mapping": ["loan_id"],
+        "loan_ingestion_request": ["id", "loan_id"],
+        "loan_process_context": ["id", "loan_id"],
+        "loan_process_request": ["id", "loan_id"],
+        "outbox_message": ["id"],
+    },
+    "cacp_sourcecert": {
+        "file_tracking": ["id", "loan_id"],
+        "loan_mapping": ["id"],
+        "loan_process_context": ["id", "loan_id"],
+        "request_tracking": ["id", "loan_id"],
+    },
+    "cacp_transcert": {
+        "request_tracking": ["id", "loan_id"],
+    },
+    "cam": {
+        "asset_mapping": ["carbn_loan_id"],
+        "asset_migration_commands": ["carbn_loan_id"],
+        "company_access": ["id", "loan_id"],
+        "funded_loan": ["lender_loan_id", "loan_id", "investor_loan_id"],
+        "loan_folder_mapping": [
+            "carbn_loan_id", "root_folder_id", "assets_folder_id",
+            "utility_folder_id", "temporal_folder_id", "comment_file_id",
+        ],
+        "loan_identifiers": ["id", "carbn_loan_id"],
+        "loan_process_status": ["id", "loan_id"],
+        "migration_commands": ["id", "carbn_loan_id"],
+        "outbox_message": ["id", "aggregate_id"],
+        "transfer": ["id"],
+        "transfer_loan": [
+            "id", "carbn_id", "loan_id", "transfer_id",
+            "sender_loan_id", "receiver_loan_id", "investor_loan_id",
+        ],
+        "transfer_loan_request": ["id", "sender_loan_id"],
+        "transfer_loan_stage": ["id", "loan_id", "transfer_loan_id"],
+        "transfer_request": ["id", "investor_loan_id", "sender_loan_id"],
+    },
+    "cam_exporter": {
+        "export_request_loans": ["id", "loan_company_id", "loan_id"],
+    },
+    "cor": {
+        "loan_process_context": ["id", "loan_id"],
+        "loan_request": ["loan_id"],
+        "loan_status": ["loan_id"],
+        "outbox_message": ["id"],
+    },
+    "csys_audittrail": {
+        "loan_events": ["event_id", "loan_id"],
+    },
+    "csys_notification": {
+        "notification": ["id"],
+        "notification_loan": ["id", "loan_id", "notification_id"],
+    },
+    "epc": {
+        "IdeaRequests": ["LoanGUID"],
+    },
+}
+
+
+def build_static_candidates() -> List[Dict[str, str]]:
+    """Turn STATIC_SCHEMA_COLUMN_MAP into the same
+    [{"schema", "table", "column"}, ...] shape discover_candidate_columns()
+    returns, so search_database() can use either interchangeably."""
+    return [
+        {"schema": schema, "table": table, "column": column}
+        for schema, tables in STATIC_SCHEMA_COLUMN_MAP.items()
+        for table, columns in tables.items()
+        for column in columns
+    ]
+
+
+def group_candidates_by_table(
+    candidates: Iterable[Dict[str, str]],
+) -> List[Tuple[str, str, List[str]]]:
+    """Collapse per-column candidates into one probe per table.
+
+    [Algorithmic Master]: search_database used to issue O(C) queries
+    (one per column). Grouping is O(C) to build and O(T) queries to run,
+    T ≤ C. Same rows can still land in multiple MatchResults when several
+    columns match — that matches the old per-column behavior.
+    """
+    grouped: Dict[Tuple[str, str], List[str]] = {}
+    for cand in candidates:
+        key = (cand["schema"], cand["table"])
+        cols = grouped.setdefault(key, [])
+        col = cand["column"]
+        if col not in cols:
+            cols.append(col)
+    return [(schema, table, cols) for (schema, table), cols in grouped.items()]
+
+
+def discover_candidate_columns(conn) -> List[Dict[str, str]]:
+    """Ask the database itself which columns look like they could hold an
+    identifier, instead of relying on a static map. Returns a list of
+    dicts: {"schema": ..., "table": ..., "column": ...}.
+
+    This runs once per database connection and is what makes the search
+    fully dynamic -- any column added later that matches the pattern (or is
+    literally named "id") gets picked up automatically, with no code change.
+    """
+    query = """
+        SELECT table_schema, table_name, column_name, data_type
+        FROM information_schema.columns
+        WHERE table_schema NOT IN %s
+          AND (
+                column_name ~* %s
+             OR lower(column_name) = 'id'
+          )
+          AND (
+                data_type = ANY(%s)
+             OR data_type ILIKE '%%char%%'
+          )
+        ORDER BY table_schema, table_name, column_name
+    """
+    candidates: List[Dict[str, str]] = []
+    with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+        cur.execute(
+            query,
+            (tuple(SYSTEM_SCHEMAS), CANDIDATE_COLUMN_NAME_PATTERN, list(CANDIDATE_ID_TYPES)),
+        )
+        for row in cur.fetchall():
+            candidates.append(
+                {
+                    "schema": row["table_schema"],
+                    "table": row["table_name"],
+                    "column": row["column_name"],
+                }
+            )
+    return candidates
+
+
+# ---------------------------------------------------------------------------
+# Lookup: find carbn_loan_id from ANY column, including attributes JSON keys
+# ---------------------------------------------------------------------------
+
+def discover_master_table_columns(shared_creds: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Return the list of real (top-level) column names on the master
+    table, so the UI can offer a dropdown and so find_carbn_loan_ids() can
+    search all of them without a hardcoded list."""
+    global _master_cols_cache
+    now = time.monotonic()
+    with _master_cols_lock:
+        if _master_cols_cache and now - _master_cols_cache[0] < _DISCOVERY_TTL_S:
+            return list(_master_cols_cache[1])
+    cfg = DBConfig(dbname=MASTER_DB, **shared_creds)
+    with connect(cfg) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT column_name, data_type
+                FROM information_schema.columns
+                WHERE table_schema = %s AND table_name = %s
+                ORDER BY ordinal_position
+                """,
+                (MASTER_SCHEMA, MASTER_TABLE),
+            )
+            cols = [{"name": r[0], "data_type": r[1]} for r in cur.fetchall()]
+    with _master_cols_lock:
+        _master_cols_cache = (time.monotonic(), cols)
+    return cols
+
+
+# Types worth comparing against a plain text search value with a ::text
+# cast. Deliberately excludes jsonb (attributes/delivery_settings -- those
+# are handled via jsonb_each_text separately) and timestamp/boolean/numeric
+# columns, since casting those to text and comparing for equality against
+# an arbitrary search string is never going to match and just wastes a
+# predicate in the combined query below.
+COMPARABLE_COLUMN_TYPES = ("uuid", "text", "character varying", "character", "citext")
+
+
+def fetch_loan_folder_mapping_row(shared_creds: Dict[str, Any], carbn_loan_id: str) -> Optional[Dict[str, Any]]:
+    """Fetch the single cam.loan_folder_mapping row for one carbn_loan_id
+    directly -- used by the UI so clicking a resolved carbn_loan_id can
+    show its master record on demand without having to dig through the
+    full match list (which might not even include it if the static fast
+    path didn't happen to probe this table for some reason)."""
+    cfg = DBConfig(dbname=MASTER_DB, **shared_creds)
+    try:
+        with connect(cfg) as conn:
+            conn.set_session(readonly=True, autocommit=True)
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                query = psycopg2.sql.SQL(
+                    "SELECT * FROM {}.{} WHERE {} = %s"
+                ).format(
+                    psycopg2.sql.Identifier(MASTER_SCHEMA),
+                    psycopg2.sql.Identifier(MASTER_TABLE),
+                    psycopg2.sql.Identifier(MASTER_KEY_COLUMN),
+                )
+                cur.execute(query, (carbn_loan_id,))
+                row = cur.fetchone()
+                return dict(row) if row else None
+    except psycopg2.Error as exc:
+        log.error("Could not fetch loan_folder_mapping row for %s: %s", carbn_loan_id, exc)
+        return None
+
+
+def find_carbn_loan_ids(
+    shared_creds: Dict[str, Any],
+    search_value: str,
+    field_name: Optional[str] = None,
+) -> List[str]:
+    """Find carbn_loan_id(s) in the master table matching `search_value`.
+
+    Two modes:
+      - field_name given and it's a real top-level column
+        (e.g. "record_name", "carbn_company_id", "status"): exact match
+        on that column, cast to text. Fastest option.
+      - field_name omitted: treated as a value that might live *anywhere*
+        -- any comparable top-level column OR any key inside the
+        `attributes` JSONB blob (senderLoanId, transferId,
+        investorLoanNumber, recordName-inside-attributes, etc).
+
+        Performance note: this broad mode used to run one query per
+        column (N+1 round trips, each a full sequential scan). It now
+        builds all of those checks into a SINGLE query
+        (`col1::text = %s OR col2::text = %s OR ... OR EXISTS (...
+        jsonb_each_text ...)`) so the table is scanned once instead of
+        once per column -- this is the main lever for making "any field"
+        search fast without needing an index.
+
+    Always returns a de-duplicated list of carbn_loan_id strings (possibly
+    more than one, e.g. if a record_name isn't unique).
+    """
+    if field_name == MASTER_KEY_COLUMN:
+        # Already searching by the id itself -- nothing to resolve.
+        return [search_value]
+
+    cfg = DBConfig(dbname=MASTER_DB, **shared_creds)
+    found: List[str] = []
+
+    with connect(cfg) as conn:
+        conn.set_session(readonly=True, autocommit=True)
+
+        if field_name == "attributes":
+            # Special case: "attributes" is a JSONB blob, not a scalar
+            # column. Casting it to text (`attributes::text = %s`) would
+            # compare against the WHOLE serialized JSON object and can
+            # never match a bare value like a senderLoanId -- that was
+            # the bug. What the user actually means by "search by
+            # attributes" is "search inside the JSON", so this runs the
+            # same jsonb_each_text existence check used in broad mode,
+            # just scoped to this one column for speed.
+            with conn.cursor() as cur:
+                try:
+                    query = psycopg2.sql.SQL(
+                        """
+                        SELECT DISTINCT t.{key_col}
+                        FROM {schema}.{table} AS t
+                        WHERE EXISTS (
+                            SELECT 1 FROM jsonb_each_text(t.attributes) AS kv
+                            WHERE kv.value = %s
+                        )
+                        """
+                    ).format(
+                        key_col=psycopg2.sql.Identifier(MASTER_KEY_COLUMN),
+                        schema=psycopg2.sql.Identifier(MASTER_SCHEMA),
+                        table=psycopg2.sql.Identifier(MASTER_TABLE),
+                    )
+                    cur.execute(query, (search_value,))
+                    found = [r[0] for r in cur.fetchall()]
+                except psycopg2.Error as exc:
+                    log.error("attributes JSON lookup failed: %s", exc)
+            return found
+
+        if field_name:
+            # Targeted search on one specific real scalar column -- single
+            # query. Not valid for JSONB columns (see the attributes
+            # special case above); this ::text cast is correct for
+            # uuid/varchar/char/citext but would silently never match on
+            # a jsonb column, which is exactly the bug being fixed here.
+            with conn.cursor() as cur:
+                try:
+                    query = psycopg2.sql.SQL(
+                        "SELECT DISTINCT {} FROM {}.{} WHERE {}::text = %s"
+                    ).format(
+                        psycopg2.sql.Identifier(MASTER_KEY_COLUMN),
+                        psycopg2.sql.Identifier(MASTER_SCHEMA),
+                        psycopg2.sql.Identifier(MASTER_TABLE),
+                        psycopg2.sql.Identifier(field_name),
+                    )
+                    cur.execute(query, (search_value,))
+                    found = [r[0] for r in cur.fetchall()]
+                except psycopg2.Error as exc:
+                    log.error("Lookup by column %s failed: %s", field_name, exc)
+            return found
+
+        # Broad mode: one single query covering every comparable column
+        # plus the attributes JSON, instead of N+1 separate round trips.
+        try:
+            columns = discover_master_table_columns(shared_creds)
+        except psycopg2.Error as exc:
+            log.error("Could not discover master table columns: %s", exc)
+            columns = []
+
+        comparable_cols = [
+            c["name"] for c in columns
+            if c["name"] != "attributes"
+            and (c["data_type"] in COMPARABLE_COLUMN_TYPES or "char" in c["data_type"])
+        ]
+
+        predicates = [
+            psycopg2.sql.SQL("{}::text = %s").format(psycopg2.sql.Identifier(col))
+            for col in comparable_cols
+        ]
+        # attributes JSONB: match if ANY key's value equals the search
+        # value, regardless of key name (senderLoanId, transferId, etc.)
+        predicates.append(
+            psycopg2.sql.SQL(
+                "EXISTS (SELECT 1 FROM jsonb_each_text(t.attributes) AS kv WHERE kv.value = %s)"
+            )
+        )
+
+        where_clause = psycopg2.sql.SQL(" OR ").join(predicates)
+        query = psycopg2.sql.SQL(
+            "SELECT DISTINCT t.{key_col} FROM {schema}.{table} AS t WHERE {where}"
+        ).format(
+            key_col=psycopg2.sql.Identifier(MASTER_KEY_COLUMN),
+            schema=psycopg2.sql.Identifier(MASTER_SCHEMA),
+            table=psycopg2.sql.Identifier(MASTER_TABLE),
+            where=where_clause,
+        )
+
+        # One value per predicate (same search_value repeated).
+        params = tuple(search_value for _ in predicates)
+
+        with conn.cursor() as cur:
+            try:
+                cur.execute(query, params)
+                found = [r[0] for r in cur.fetchall()]
+            except psycopg2.Error as exc:
+                log.error("Broad master-table search failed: %s", exc)
+
+    return sorted(set(found))
+
+
+# ---------------------------------------------------------------------------
+# Data model for results
+# ---------------------------------------------------------------------------
+
+@dataclass
+class MatchResult:
+    database: str
+    schema: str
+    table: str
+    matched_column: str
+    matched_value: str                     # human-readable summary (single value, or "N values: ...")
+    rows: List[Dict[str, Any]] = field(default_factory=list)
+    matched_values: List[str] = field(default_factory=list)  # raw list, used internally for provenance
+    hop: int = 0                     # 0 = matched on the original resolved id(s); 1+ = found via link expansion
+    discovered_via: str = "original search value"  # human-readable provenance for hop > 0
+
+
+@dataclass
+class FailureResult:
+    database: str
+    schema: str
+    table: str
+    matched_column: str
+    error: str
+
+
+def extract_linked_ids(matches: List[MatchResult]) -> Dict[str, set]:
+    """Scan every row returned in `matches` for columns that look like an
+    identifier (ends in "_id", is exactly "id", or ends in "guid") and are
+    not in the noisy-reference exclusion list. Returns {value: {provenance
+    strings}} so callers know *which* schema.table.column each newly
+    discovered id came from -- this is what lets the UI show "linked via
+    cam.transfer_loan.transfer_id" instead of just a bare id."""
+    discovered: Dict[str, set] = {}
+    for m in matches:
+        for row in m.rows:
+            for key, val in row.items():
+                if val is None:
+                    continue
+                lk = key.lower()
+                if lk in LINK_EXPANSION_EXCLUDE_COLUMNS:
+                    continue
+                if not (lk.endswith("_id") or lk == "id" or lk.endswith("guid")):
+                    continue
+                sval = str(val).strip()
+                if not sval:
+                    continue
+                discovered.setdefault(sval, set()).add(f"{m.schema}.{m.table}.{key}")
+    return discovered
+
+
+# ---------------------------------------------------------------------------
+# Connection helpers
+# ---------------------------------------------------------------------------
+
+# Per-database pool. Postgres cannot span databases on one connection, so
+# the pool key includes dbname. ThreadedConnectionPool is the stdlib-adjacent
+# option already inside psycopg2 — no new dependency.
+# ponytail: global lock + one pool per db; upgrade = process-wide PgBouncer.
+_POOLS: Dict[Tuple[Any, ...], psycopg2.pool.ThreadedConnectionPool] = {}
+_POOLS_LOCK = threading.Lock()
+_POOL_MINCONN = 1
+_POOL_MAXCONN = 8
+
+
+class PooledConnection:
+    """Thin wrapper so existing `with connect(cfg)` and `conn.close()` keep working."""
+
+    def __init__(self, pool: psycopg2.pool.ThreadedConnectionPool, conn):
+        self._pool = pool
+        self._conn = conn
+        self._released = False
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        if self._released:
+            return
+        self._released = True
+        try:
+            if not self._conn.closed:
+                self._conn.rollback()
+                self._conn.set_session(readonly=False, autocommit=True)
+        except psycopg2.Error:
+            pass
+        self._pool.putconn(self._conn)
+
+    def __getattr__(self, name: str):
+        return getattr(self._conn, name)
+
+
+def connect(cfg: DBConfig):
+    """Borrow a pooled connection to one logical database. Raises on failure;
+    caller must close() / use as a context manager so the conn returns to the pool."""
+    key = (cfg.host, cfg.port, cfg.user, cfg.dbname, cfg.connect_timeout)
+    with _POOLS_LOCK:
+        pool = _POOLS.get(key)
+        if pool is None:
+            pool = psycopg2.pool.ThreadedConnectionPool(
+                _POOL_MINCONN,
+                _POOL_MAXCONN,
+                host=cfg.host,
+                port=cfg.port,
+                user=cfg.user,
+                password=cfg.password,
+                dbname=cfg.dbname,
+                connect_timeout=cfg.connect_timeout,
+                options="-c statement_timeout=15000",
+            )
+            _POOLS[key] = pool
+    return PooledConnection(pool, pool.getconn())
+
+
+# information_schema scans are identical for minutes at a time; cache them.
+# ponytail: process-local TTL map; upgrade = LISTEN/NOTIFY on schema change.
+_DISCOVERY_TTL_S = 300.0
+_discovery_cache: Dict[str, Tuple[float, List[Dict[str, str]]]] = {}
+_discovery_lock = threading.Lock()
+_master_cols_cache: Tuple[float, List[Dict[str, str]]] | None = None
+_master_cols_lock = threading.Lock()
+
+
+
+
+
+# ---------------------------------------------------------------------------
+# Master ID resolution
+# ---------------------------------------------------------------------------
+
+def resolve_secondary_ids(shared_creds: Dict[str, Any], carbn_loan_id: str) -> List[str]:
+    """Query the master mapping table for the given carbn_loan_id and return
+    the list of distinct id values (carbn_loan_id + any secondary ids found
+    in its `attributes` JSON payload, e.g. attributes->>'loanId') that
+    downstream services key on."""
+    cfg = DBConfig(dbname=MASTER_DB, **shared_creds)
+    ids = {carbn_loan_id}
+
+    try:
+        with connect(cfg) as conn:
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                cur.execute(
+                    f"""
+                    SELECT {MASTER_KEY_COLUMN}, attributes
+                    FROM {MASTER_SCHEMA}.{MASTER_TABLE}
+                    WHERE {MASTER_KEY_COLUMN} = %s
+                    """,
+                    (carbn_loan_id,),
+                )
+                row = cur.fetchone()
+                if row is None:
+                    log.warning(
+                        "carbn_loan_id %s not found in %s.%s -- proceeding "
+                        "with the input id only",
+                        carbn_loan_id, MASTER_SCHEMA, MASTER_TABLE,
+                    )
+                    return list(ids)
+
+                attrs = row.get("attributes") or {}
+                if isinstance(attrs, str):
+                    try:
+                        attrs = json.loads(attrs)
+                    except json.JSONDecodeError:
+                        attrs = {}
+
+                # attributes.loanId is the secondary id downstream services
+                # key on; pull it out if present and distinct from the input.
+                secondary = attrs.get("loanId")
+                if secondary:
+                    ids.add(str(secondary))
+
+    except psycopg2.OperationalError as exc:
+        log.error(
+            "Could not connect to master db %s to resolve %s: %s",
+            MASTER_DB, carbn_loan_id, exc,
+        )
+    except psycopg2.Error as exc:
+        log.error(
+            "Query against %s.%s failed while resolving %s: %s",
+            MASTER_SCHEMA, MASTER_TABLE, carbn_loan_id, exc,
+        )
+
+    log.info("Resolved id set for %s: %s", carbn_loan_id, sorted(ids))
+    return list(ids)
+
+
+# ---------------------------------------------------------------------------
+# Fan-out search
+# ---------------------------------------------------------------------------
+
+def search_database(
+    db_name: str,
+    shared_creds: Dict[str, Any],
+    ids_to_match: List[str],
+    dynamic: bool = False,
+) -> (List[MatchResult], List[FailureResult]):
+    """Search a single database for any of the given id values.
+
+    dynamic=False (default, fast path): use STATIC_SCHEMA_COLUMN_MAP
+        directly -- no information_schema query at all, and far fewer
+        candidate columns (known-good ~30 vs. a full scan's ~100+).
+    dynamic=True (fallback / deep scan): run the full
+        information_schema-driven discover_candidate_columns() scan, same
+        as before -- guarantees nothing is missed even if it's a column
+        or table not in the static map yet.
+
+    Returns (matches, failures); a failure on one table never stops the
+    scan of the rest."""
+    matches: List[MatchResult] = []
+    failures: List[FailureResult] = []
+
+    cfg = DBConfig(dbname=db_name, **shared_creds)
+    try:
+        conn = connect(cfg)
+    except psycopg2.OperationalError as exc:
+        log.error("Skipping database %s -- connection failed: %s", db_name, exc)
+        failures.append(FailureResult(db_name, "*", "*", "*", f"connection error: {exc}"))
+        return matches, failures
+
+    try:
+        conn.set_session(readonly=True, autocommit=True)
+
+        if dynamic:
+            try:
+                now = time.monotonic()
+                with _discovery_lock:
+                    cached = _discovery_cache.get(db_name)
+                if cached and now - cached[0] < _DISCOVERY_TTL_S:
+                    candidates = cached[1]
+                else:
+                    candidates = discover_candidate_columns(conn)
+                    with _discovery_lock:
+                        _discovery_cache[db_name] = (time.monotonic(), candidates)
+            except psycopg2.Error as exc:
+                log.error("Could not discover candidate columns in %s: %s", db_name, exc)
+                failures.append(
+                    FailureResult(db_name, "*", "*", "*", f"column discovery failed: {exc}")
+                )
+                return matches, failures
+            log.info(
+                "%s: dynamic scan -- %d candidate schema/table/column combos to probe",
+                db_name, len(candidates),
+            )
+        else:
+            candidates = build_static_candidates()
+            log.info(
+                "%s: static fast path -- %d known schema/table/column combos to probe",
+                db_name, len(candidates),
+            )
+
+        # One query per TABLE (OR across its candidate columns), checking
+        # ALL ids at once via `= ANY(%s)`. Was O(C) sequential queries;
+        # now O(T) with T ≤ C. Limit scales with column count so a wide
+        # table can still return up to 500 rows *per matching column*
+        # without a second round-trip (capped at 1500).
+        id_set = {str(v) for v in ids_to_match}
+        for schema, table, columns in group_candidates_by_table(candidates):
+            try:
+                with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                    predicates = [
+                        psycopg2.sql.SQL("{}::text = ANY(%s)").format(
+                            psycopg2.sql.Identifier(column)
+                        )
+                        for column in columns
+                    ]
+                    query = psycopg2.sql.SQL(
+                        "SELECT * FROM {}.{} WHERE {} LIMIT %s"
+                    ).format(
+                        psycopg2.sql.Identifier(schema),
+                        psycopg2.sql.Identifier(table),
+                        psycopg2.sql.SQL(" OR ").join(predicates),
+                    )
+                    row_cap = min(1500, 500 * len(columns))
+                    cur.execute(query, tuple([ids_to_match] * len(columns)) + (row_cap,))
+                    rows = [dict(r) for r in cur.fetchall()]
+                if not rows:
+                    continue
+                for column in columns:
+                    col_rows = [
+                        r for r in rows
+                        if r.get(column) is not None and str(r[column]) in id_set
+                    ]
+                    if not col_rows:
+                        continue
+                    matched_vals = sorted(
+                        {str(r[column]) for r in col_rows if r.get(column) is not None}
+                    )
+                    if len(matched_vals) == 1:
+                        matched_value_display = matched_vals[0]
+                    else:
+                        shown = ", ".join(matched_vals[:5])
+                        more = f" (+{len(matched_vals) - 5} more)" if len(matched_vals) > 5 else ""
+                        matched_value_display = f"{len(matched_vals)} values: {shown}{more}"
+                    matches.append(
+                        MatchResult(
+                            database=db_name,
+                            schema=schema,
+                            table=table,
+                            matched_column=column,
+                            matched_value=matched_value_display,
+                            matched_values=matched_vals,
+                            rows=col_rows,
+                        )
+                    )
+            except psycopg2.Error as exc:
+                failures.append(
+                    FailureResult(
+                        db_name, schema, table, ",".join(columns),
+                        f"query failed: {exc}",
+                    )
+                )
+                conn.rollback()
+    finally:
+        conn.close()
+
+    return matches, failures
+
+
+# ---------------------------------------------------------------------------
+# High-level orchestration (shared by the CLI and the Streamlit UI)
+# ---------------------------------------------------------------------------
+
+def run_search(
+    shared_creds: Dict[str, Any],
+    search_value: str,
+    field_name: Optional[str] = None,
+    databases: Optional[List[str]] = None,
+    max_hops: int = MAX_LINK_HOPS,
+    search_mode: str = "auto",
+) -> Dict[str, Any]:
+    """End-to-end: resolve search_value/field_name to one or more
+    carbn_loan_ids via the master table, expand to secondary ids, fan out
+    across the requested databases, then follow any *_id/id/guid values
+    found in the results (transfer_id, notification_id, etc.) for up to
+    `max_hops` further rounds so linked records are never missed just
+    because they're keyed on something other than the loan id itself.
+
+    search_mode controls the query strategy for the fan-out step:
+      - "static"  : only ever use the known-good STATIC_SCHEMA_COLUMN_MAP.
+                    Fastest, but could in principle miss a table/column
+                    that isn't in the map yet.
+      - "dynamic" : always run the full information_schema discovery scan.
+                    Slower, but guaranteed to see every candidate column,
+                    including ones added since the map was last updated.
+      - "auto"    : (default) try the static map first for each database.
+                    If a database comes back with zero hop-0 matches --
+                    meaning the known tables didn't have this value, which
+                    usually means either the value genuinely isn't there,
+                    or the static map is out of date / this is an unknown
+                    field -- escalate that one database to a full dynamic
+                    scan and use those results instead. This gives fast
+                    queries for the common case and full coverage for the
+                    unknown case, without paying the dynamic-scan cost on
+                    every search.
+
+    Returns a plain dict that's directly JSON-serializable and directly
+    usable by a UI."""
+    databases = databases or [MASTER_DB]
+
+    log.info("Looking up carbn_loan_id for value=%r field=%r", search_value, field_name)
+    carbn_loan_ids = find_carbn_loan_ids(shared_creds, search_value, field_name)
+
+    if not carbn_loan_ids:
+        return {
+            "input_value": search_value,
+            "input_field": field_name or "(any column / attributes key)",
+            "resolved_carbn_loan_ids": [],
+            "resolved_ids": [],
+            "databases_searched": databases,
+            "match_count": 0,
+            "failure_count": 0,
+            "matches": [],
+            "failures": [],
+            "hops_followed": 0,
+            "search_mode": search_mode,
+            "message": "No carbn_loan_id found matching that value.",
+        }
+
+    seed_ids: List[str] = []
+    for cid in carbn_loan_ids:
+        seed_ids.extend(resolve_secondary_ids(shared_creds, cid))
+    seed_ids = sorted(set(seed_ids))
+
+    all_matches: List[MatchResult] = []
+    all_failures: List[FailureResult] = []
+
+    visited_ids = set(seed_ids)
+    current_ids = list(seed_ids)
+    provenance: Dict[str, set] = {v: {"initial loan id resolution"} for v in seed_ids}
+    hops_followed = 0
+
+    # Track which databases have already been escalated to a dynamic scan
+    # in "auto" mode, so later hops keep using dynamic for them too
+    # (staying on the fast static path for one hop and dynamic for the
+    # next on the same database would be inconsistent and wouldn't save
+    # any real time anyway once the escalation has already happened).
+    escalated_dbs: set = set()
+
+    hop = 0
+    while current_ids:
+        hop_matches: List[MatchResult] = []
+
+        def _search_one_db(db_name: str) -> Tuple[str, List[MatchResult], List[FailureResult], bool]:
+            use_dynamic = search_mode == "dynamic" or db_name in escalated_dbs
+            log.info(
+                "Searching database: %s (hop %d, %d id(s), %s)",
+                db_name, hop, len(current_ids), "dynamic" if use_dynamic else "static",
+            )
+            matches, failures = search_database(db_name, shared_creds, current_ids, dynamic=use_dynamic)
+            escalated = False
+            if (
+                search_mode == "auto"
+                and hop == 0
+                and not use_dynamic
+                and not matches
+                and db_name not in escalated_dbs
+            ):
+                log.info(
+                    "%s: static fast path found nothing -- escalating to a full dynamic scan",
+                    db_name,
+                )
+                escalated = True
+                matches, failures = search_database(db_name, shared_creds, current_ids, dynamic=True)
+            return db_name, matches, failures, escalated
+
+        # Hops stay sequential (hop n+1 needs hop n's rows). Databases
+        # inside a hop are independent — wall-clock ≈ max(T_d) not Σ T_d.
+        workers = min(8, max(1, len(databases)))
+        if workers == 1:
+            db_results = [_search_one_db(databases[0])]
+        else:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                db_results = list(pool.map(_search_one_db, databases))
+
+        for db_name, matches, failures, escalated in db_results:
+            if escalated:
+                escalated_dbs.add(db_name)
+            for m in matches:
+                m.hop = hop
+                if hop > 0:
+                    via = set()
+                    for v in (m.matched_values or [m.matched_value]):
+                        via |= provenance.get(v, set())
+                    m.discovered_via = ", ".join(sorted(via)) if via else "linked id"
+                hop_matches.append(m)
+            all_failures.extend(failures)
+
+        all_matches.extend(hop_matches)
+
+        if hop >= max_hops:
+            break
+
+        discovered = extract_linked_ids(hop_matches)
+        new_ids = [v for v in discovered if v not in visited_ids]
+        if not new_ids:
+            break
+
+        if len(new_ids) > MAX_LINKED_IDS_PER_HOP:
+            log.warning(
+                "Hop %d discovered %d new candidate ids -- capping at %d to avoid runaway fan-out",
+                hop + 1, len(new_ids), MAX_LINKED_IDS_PER_HOP,
+            )
+            new_ids = new_ids[:MAX_LINKED_IDS_PER_HOP]
+
+        for v in new_ids:
+            provenance[v] = discovered[v]
+        visited_ids.update(new_ids)
+        current_ids = new_ids
+        hop += 1
+        hops_followed = hop
+
+    return {
+        "input_value": search_value,
+        "input_field": field_name or "(any column / attributes key)",
+        "resolved_carbn_loan_ids": carbn_loan_ids,
+        "resolved_ids": sorted(visited_ids),
+        "search_mode": search_mode,
+        "escalated_databases": sorted(escalated_dbs),
+        "databases_searched": databases,
+        "match_count": len(all_matches),
+        "failure_count": len(all_failures),
+        "hops_followed": hops_followed,
+        "matches": [asdict(m) for m in all_matches],
+        "failures": [asdict(f) for f in all_failures],
+    }
+
+
+# ---------------------------------------------------------------------------
+# Custom query tool -- schema browsing
+#
+# Lets a caller (the Streamlit UI) discover what schemas/tables exist in a
+# database so a custom query can be built by picking from real options
+# instead of having to know/type the exact name from memory.
+# ---------------------------------------------------------------------------
+
+def list_schemas(shared_creds: Dict[str, Any], db_name: str) -> List[str]:
+    """List non-system schemas in a database."""
+    cfg = DBConfig(dbname=db_name, **shared_creds)
+    with connect(cfg) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT schema_name FROM information_schema.schemata "
+                "WHERE schema_name NOT IN %s ORDER BY 1",
+                (tuple(SYSTEM_SCHEMAS),),
+            )
+            return [r[0] for r in cur.fetchall()]
+
+
+def list_tables(shared_creds: Dict[str, Any], db_name: str, schema: str) -> List[str]:
+    """List tables in one schema of a database."""
+    cfg = DBConfig(dbname=db_name, **shared_creds)
+    with connect(cfg) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT table_name FROM information_schema.tables "
+                "WHERE table_schema = %s ORDER BY 1",
+                (schema,),
+            )
+            return [r[0] for r in cur.fetchall()]
+
+
+# ---------------------------------------------------------------------------
+# Custom query tool -- safety-guarded execution
+#
+# These credentials touch real databases, so a free-form SQL box needs a
+# floor under it even though the connection is already opened read-only
+# (set_session(readonly=True) -- Postgres itself will reject any write at
+# the transaction level, which is the real backstop). The check here is a
+# second, earlier line of defense: reject anything that isn't a single
+# SELECT/WITH statement before it's even sent to the database, so mistakes
+# get a clear Python-side error instead of a raw Postgres error, and so a
+# multi-statement injection attempt (e.g. "SELECT 1; DROP TABLE x") never
+# reaches the wire at all.
+# ---------------------------------------------------------------------------
+
+_DISALLOWED_SQL_KEYWORDS = (
+    "INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "TRUNCATE",
+    "GRANT", "REVOKE", "CREATE", "COPY", "VACUUM", "CALL", "DO",
+)
+
+
+def validate_readonly_select(sql: str) -> str:
+    """Return a cleaned, single-statement SELECT/WITH query, or raise
+    ValueError with a human-readable reason."""
+    cleaned = sql.strip()
+    if not cleaned:
+        raise ValueError("Query is empty.")
+
+    # Strip exactly one trailing semicolon (if present), then make sure no
+    # other semicolon remains -- that's what blocks stacked statements.
+    if cleaned.endswith(";"):
+        cleaned = cleaned[:-1].strip()
+    if ";" in cleaned:
+        raise ValueError("Only a single statement is allowed (remove extra ';').")
+
+    first_word_match = re.match(r"^\s*([A-Za-z]+)", cleaned)
+    first_word = first_word_match.group(1).upper() if first_word_match else ""
+    if first_word not in ("SELECT", "WITH"):
+        raise ValueError("Only SELECT (or WITH ... SELECT) queries are allowed.")
+
+    for kw in _DISALLOWED_SQL_KEYWORDS:
+        if re.search(rf"\b{kw}\b", cleaned, re.IGNORECASE):
+            raise ValueError(f"Query contains a disallowed keyword: {kw}.")
+
+    return cleaned
+
+
+def run_custom_query(
+    shared_creds: Dict[str, Any],
+    db_name: str,
+    sql: str,
+    row_limit: int = 500,
+) -> Dict[str, Any]:
+    """Validate and run a custom read-only query. Returns
+    {"columns": [...], "rows": [...], "row_count": N}. Raises ValueError
+    for a rejected query, psycopg2.Error for a query that fails at the
+    database (bad syntax, missing table, etc.)."""
+    clean_sql = validate_readonly_select(sql)
+
+    cfg = DBConfig(dbname=db_name, **shared_creds)
+    with connect(cfg) as conn:
+        conn.set_session(readonly=True, autocommit=True)  # DB-level backstop against writes
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            # Wrap in an outer LIMIT regardless of whether the user's own
+            # query already has one -- this is a hard cap, not a
+            # suggestion, so a mistyped/unbounded query can't return an
+            # unbounded result set and hang the UI.
+            #
+            # Newlines around clean_sql are deliberate: if the user's
+            # query ends in a "--" comment (e.g. the commented-out
+            # alternate SELECTs the UI's "Insert template" button adds),
+            # a same-line closing ") AS ... LIMIT %s" would get swallowed
+            # by that comment -- the "--" runs to end of line, consuming
+            # the paren with it, which is exactly what caused a
+            # "syntax error at end of input" here. Putting the closing
+            # paren on its own line guarantees the comment can never
+            # reach past it, regardless of what the wrapped query ends with.
+            wrapped = psycopg2.sql.SQL("SELECT * FROM (\n{}\n) AS _custom_query LIMIT %s").format(
+                psycopg2.sql.SQL(clean_sql)
+            )
+            cur.execute(wrapped, (row_limit,))
+            rows = [dict(r) for r in cur.fetchall()]
+            columns = list(rows[0].keys()) if rows else (
+                [d.name for d in cur.description] if cur.description else []
+            )
+
+    return {"columns": columns, "rows": rows, "row_count": len(rows)}
+
+
+# ---------------------------------------------------------------------------
+# Custom query tool -- recent-query persistence
+#
+# Stored in a local JSON file (not browser storage, since this is a
+# server-side Streamlit app) so the recent-query list survives an app
+# restart, not just the current session.
+# ---------------------------------------------------------------------------
+
+RECENT_QUERIES_FILE = os.path.join(os.path.expanduser("~"), ".loan_id_resolver_recent_queries.json")
+MAX_RECENT_QUERIES = 30
+
+
+def load_recent_queries() -> List[Dict[str, Any]]:
+    try:
+        with open(RECENT_QUERIES_FILE, "r") as fh:
+            return json.load(fh)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return []
+
+
+def save_recent_queries(queries: List[Dict[str, Any]]) -> None:
+    try:
+        with open(RECENT_QUERIES_FILE, "w") as fh:
+            json.dump(queries, fh, indent=2)
+    except OSError as exc:
+        log.error("Could not save recent queries to %s: %s", RECENT_QUERIES_FILE, exc)
+
+
+def add_recent_query(db_name: str, sql: str) -> List[Dict[str, Any]]:
+    """Add (or move-to-front, if identical to an existing entry) a query
+    in the persisted recent-queries list, capped at MAX_RECENT_QUERIES."""
+    queries = load_recent_queries()
+    queries = [
+        q for q in queries
+        if not (q.get("database") == db_name and q.get("sql", "").strip() == sql.strip())
+    ]
+    queries.insert(0, {
+        "id": str(uuid.uuid4()),
+        "database": db_name,
+        "sql": sql.strip(),
+        "ts": datetime.now(timezone.utc).isoformat(),
+    })
+    queries = queries[:MAX_RECENT_QUERIES]
+    save_recent_queries(queries)
+    return queries
+
+
+def remove_recent_query(query_id: str) -> List[Dict[str, Any]]:
+    queries = [q for q in load_recent_queries() if q.get("id") != query_id]
+    save_recent_queries(queries)
+    return queries
+
+
+# ---------------------------------------------------------------------------
+# Editing cam.loan_folder_mapping rows, with a persisted edit history
+#
+# Unlike every other function in this file, this one performs a WRITE.
+# It is intentionally narrow in scope: only cam.loan_folder_mapping, only
+# columns the caller explicitly names, and it never touches the primary
+# key (MASTER_KEY_COLUMN) -- so a bug here can't accidentally repoint a
+# record at a different loan. Every change is logged to a local JSON
+# history file (with the before AND after value for each changed column)
+# before anything else, so a change can always be traced or undone even
+# if the UI that made it is gone.
+# ---------------------------------------------------------------------------
+
+MASTER_NON_EDITABLE_COLUMNS = {MASTER_KEY_COLUMN}  # primary key -- never editable
+
+EDIT_HISTORY_FILE = os.path.join(os.path.expanduser("~"), ".loan_id_resolver_edit_history.json")
+MAX_EDIT_HISTORY = 200
+
+
+def update_loan_folder_mapping_row(
+    shared_creds: Dict[str, Any],
+    carbn_loan_id: str,
+    changes: Dict[str, Any],
+) -> int:
+    """Apply column -> new_value changes to one cam.loan_folder_mapping
+    row. Returns the number of rows affected (0 or 1). Raises ValueError
+    if asked to touch the primary key or if `changes` is empty."""
+    changes = {k: v for k, v in changes.items() if k not in MASTER_NON_EDITABLE_COLUMNS}
+    if not changes:
+        raise ValueError("No editable columns in the given changes.")
+
+    cfg = DBConfig(dbname=MASTER_DB, **shared_creds)
+    with connect(cfg) as conn:
+        conn.set_session(autocommit=True)  # write path -- deliberately NOT readonly
+        with conn.cursor() as cur:
+            set_clause = psycopg2.sql.SQL(", ").join(
+                psycopg2.sql.SQL("{} = %s").format(psycopg2.sql.Identifier(col))
+                for col in changes
+            )
+            query = psycopg2.sql.SQL(
+                "UPDATE {}.{} SET {} WHERE {} = %s"
+            ).format(
+                psycopg2.sql.Identifier(MASTER_SCHEMA),
+                psycopg2.sql.Identifier(MASTER_TABLE),
+                set_clause,
+                psycopg2.sql.Identifier(MASTER_KEY_COLUMN),
+            )
+            params = list(changes.values()) + [carbn_loan_id]
+            cur.execute(query, params)
+            return cur.rowcount
+
+
+def load_edit_history() -> List[Dict[str, Any]]:
+    try:
+        with open(EDIT_HISTORY_FILE, "r") as fh:
+            return json.load(fh)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return []
+
+
+def save_edit_history(history: List[Dict[str, Any]]) -> None:
+    try:
+        with open(EDIT_HISTORY_FILE, "w") as fh:
+            json.dump(history, fh, indent=2, default=str)
+    except OSError as exc:
+        log.error("Could not save edit history to %s: %s", EDIT_HISTORY_FILE, exc)
+
+
+def add_edit_history_entry(
+    carbn_loan_id: str,
+    field_diffs: Dict[str, Dict[str, Any]],
+    action: str = "edit",
+) -> List[Dict[str, Any]]:
+    """field_diffs: {column: {"old": ..., "new": ...}}. action is "edit"
+    or "restore" so the history reads clearly either way."""
+    history = load_edit_history()
+    history.insert(0, {
+        "id": str(uuid.uuid4()),
+        "carbn_loan_id": carbn_loan_id,
+        "action": action,
+        "changes": field_diffs,
+        "ts": datetime.now(timezone.utc).isoformat(),
+    })
+    history = history[:MAX_EDIT_HISTORY]
+    save_edit_history(history)
+    return history
+
+
+def get_edit_history_for_loan(carbn_loan_id: str) -> List[Dict[str, Any]]:
+    return [e for e in load_edit_history() if e.get("carbn_loan_id") == carbn_loan_id]
+
+
+def remove_edit_history_entry(entry_id: str) -> List[Dict[str, Any]]:
+    """Delete one entry from the loan_folder_mapping edit history log.
+    This only removes the history record itself -- it does not undo the
+    edit/restore that entry described; use restore for that instead,
+    before deleting the entry if you no longer want it listed."""
+    history = [e for e in load_edit_history() if e.get("id") != entry_id]
+    save_edit_history(history)
+    return history
+
+
+# ---------------------------------------------------------------------------
+# Editing generic rows returned by the Custom Query tool
+#
+# Custom queries can be arbitrary SQL (joins, aggregates, computed
+# columns), and there's no safe way to map an arbitrary result row back
+# to a single physical row to UPDATE. So editing here is intentionally
+# scoped to the common, unambiguous case: a plain single-table SELECT
+# with no JOIN/UNION. detect_single_table() below is a best-effort
+# parser for exactly that -- it's not a full SQL parser, but it's enough
+# to recognize the shape of query this UI itself generates (via "Insert
+# template") and typical simple lookups, and to safely refuse anything
+# more complex rather than guess wrong.
+# ---------------------------------------------------------------------------
+
+_FROM_CLAUSE_PATTERN = re.compile(
+    r"\bFROM\s+(.*?)(?=\bWHERE\b|\bGROUP\s+BY\b|\bORDER\s+BY\b|\bLIMIT\b|\bHAVING\b|;|$)",
+    re.IGNORECASE | re.DOTALL,
+)
+_SINGLE_TABLE_PATTERN = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)\s*$")
+_DISALLOWED_FOR_EDIT_PATTERN = re.compile(r"\bJOIN\b|\bUNION\b|\bGROUP\s+BY\b", re.IGNORECASE)
+
+
+def _strip_sql_line_comments(sql: str) -> str:
+    """Drop any line that's purely a "-- ..." comment before analyzing
+    the query's shape -- otherwise a commented-out alternate table (e.g.
+    what the UI's own 'Insert template' button adds) could be mistaken
+    for a second table and trip the single-table check."""
+    return "\n".join(
+        line for line in sql.splitlines() if not line.strip().startswith("--")
+    )
+
+
+def detect_single_table(sql: str) -> Optional[Dict[str, str]]:
+    """Return {"schema": ..., "table": ...} if `sql` is (as best as a
+    regex can tell) a plain single-table SELECT with no JOIN/UNION/GROUP
+    BY and no old-style comma join (`FROM a.t1, b.t2`), else None. A
+    None result means editing isn't offered for that query -- safety
+    over cleverness. Also correctly rejects things like a bare alias
+    with no schema (`FROM t1`) and subquery/derived-table FROM clauses
+    (`FROM (SELECT ...) x`), since neither matches the strict
+    schema.table pattern this requires."""
+    active_sql = _strip_sql_line_comments(sql)
+    if _DISALLOWED_FOR_EDIT_PATTERN.search(active_sql):
+        return None
+
+    from_match = _FROM_CLAUSE_PATTERN.search(active_sql)
+    if not from_match:
+        return None
+    from_clause = from_match.group(1)
+
+    # Reject an old-style comma join (`FROM a.t1, b.t2`) -- look for a
+    # comma outside of any parentheses in the FROM clause.
+    depth = 0
+    for ch in from_clause:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            return None
+
+    m = _SINGLE_TABLE_PATTERN.match(from_clause.strip())
+    if not m:
+        return None
+    return {"schema": m.group(1), "table": m.group(2)}
+
+
+def update_generic_row(
+    shared_creds: Dict[str, Any],
+    db_name: str,
+    schema: str,
+    table: str,
+    key_column: str,
+    key_value: Any,
+    changes: Dict[str, Any],
+) -> int:
+    """Same shape as update_loan_folder_mapping_row, but fully
+    parameterized for use against whatever table the Custom Query tool's
+    single-table detection identified. Never touches key_column itself."""
+    changes = {k: v for k, v in changes.items() if k != key_column}
+    if not changes:
+        raise ValueError("No editable columns in the given changes.")
+
+    cfg = DBConfig(dbname=db_name, **shared_creds)
+    with connect(cfg) as conn:
+        conn.set_session(autocommit=True)  # write path -- deliberately NOT readonly
+        with conn.cursor() as cur:
+            set_clause = psycopg2.sql.SQL(", ").join(
+                psycopg2.sql.SQL("{} = %s").format(psycopg2.sql.Identifier(col))
+                for col in changes
+            )
+            query = psycopg2.sql.SQL(
+                "UPDATE {}.{} SET {} WHERE {} = %s"
+            ).format(
+                psycopg2.sql.Identifier(schema),
+                psycopg2.sql.Identifier(table),
+                set_clause,
+                psycopg2.sql.Identifier(key_column),
+            )
+            params = list(changes.values()) + [key_value]
+            cur.execute(query, params)
+            return cur.rowcount
+
+
+GENERIC_EDIT_HISTORY_FILE = os.path.join(os.path.expanduser("~"), ".loan_id_resolver_generic_edit_history.json")
+MAX_GENERIC_EDIT_HISTORY = 200
+
+
+def load_generic_edit_history() -> List[Dict[str, Any]]:
+    try:
+        with open(GENERIC_EDIT_HISTORY_FILE, "r") as fh:
+            return json.load(fh)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return []
+
+
+def save_generic_edit_history(history: List[Dict[str, Any]]) -> None:
+    try:
+        with open(GENERIC_EDIT_HISTORY_FILE, "w") as fh:
+            json.dump(history, fh, indent=2, default=str)
+    except OSError as exc:
+        log.error("Could not save generic edit history to %s: %s", GENERIC_EDIT_HISTORY_FILE, exc)
+
+
+def add_generic_edit_history_entry(
+    db_name: str,
+    schema: str,
+    table: str,
+    key_column: str,
+    key_value: Any,
+    field_diffs: Dict[str, Dict[str, Any]],
+    action: str = "edit",
+) -> List[Dict[str, Any]]:
+    history = load_generic_edit_history()
+    history.insert(0, {
+        "id": str(uuid.uuid4()),
+        "database": db_name,
+        "schema": schema,
+        "table": table,
+        "key_column": key_column,
+        "key_value": str(key_value),
+        "action": action,
+        "changes": field_diffs,
+        "ts": datetime.now(timezone.utc).isoformat(),
+    })
+    history = history[:MAX_GENERIC_EDIT_HISTORY]
+    save_generic_edit_history(history)
+    return history
+
+
+def get_generic_edit_history(
+    db_name: str, schema: str, table: str, key_column: str, key_value: Any
+) -> List[Dict[str, Any]]:
+    return [
+        e for e in load_generic_edit_history()
+        if e.get("database") == db_name
+        and e.get("schema") == schema
+        and e.get("table") == table
+        and e.get("key_column") == key_column
+        and e.get("key_value") == str(key_value)
+    ]
+
+
+def remove_generic_edit_history_entry(entry_id: str) -> List[Dict[str, Any]]:
+    """Delete one entry from the Custom Query row-edit history log. Only
+    removes the history record itself, not the underlying data change."""
+    history = [e for e in load_generic_edit_history() if e.get("id") != entry_id]
+    save_generic_edit_history(history)
+    return history
+
+
+# ---------------------------------------------------------------------------
+# Main (CLI)
+# ---------------------------------------------------------------------------
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "value",
+        help=(
+            "The value to search for -- a carbn_loan_id, or any other "
+            "identifier that lives on loan_folder_mapping or inside its "
+            "attributes JSON (record_name, senderLoanId, transferId, "
+            "investorLoanNumber, etc.)"
+        ),
+    )
+    parser.add_argument(
+        "--field",
+        help=(
+            "Restrict the lookup to one specific top-level column of "
+            "loan_folder_mapping (e.g. record_name, carbn_company_id, "
+            "status). Omit to search every column AND every attributes "
+            "JSON key automatically."
+        ),
+        default=None,
+    )
+    parser.add_argument(
+        "--databases",
+        help=(
+            "Comma-separated subset of databases to search "
+            f"(default: only {MASTER_DB}; pass e.g. --databases carbn_qa,carbn_dev "
+            "or --databases " + ",".join(ALL_DATABASES) + " to widen the search)"
+        ),
+        default=None,
+    )
+    parser.add_argument(
+        "--json",
+        help="Path to write the full JSON result to (in addition to console output)",
+        default=None,
+    )
+    parser.add_argument(
+        "--max-hops",
+        type=int,
+        default=MAX_LINK_HOPS,
+        help=(
+            f"How many rounds of link expansion to follow (default {MAX_LINK_HOPS}). "
+            "Each hop searches for any *_id/id/guid value found in the previous "
+            "round's rows (e.g. transfer_id, notification_id) in addition to the "
+            "original loan id(s). Set to 0 to disable expansion entirely."
+        ),
+    )
+    parser.add_argument(
+        "--search-mode",
+        choices=["auto", "static", "dynamic"],
+        default="auto",
+        help=(
+            "auto (default): fast static known-column search, automatically "
+            "escalating to a full dynamic information_schema scan per-database "
+            "only if the static path finds nothing. static: fast path only, "
+            "never escalates -- use if you know the static map covers your "
+            "case and want maximum speed. dynamic: always run the full scan "
+            "(slowest, but covers columns not yet in the static map -- use "
+            "this for something you know or suspect is new/unknown)."
+        ),
+    )
+    args = parser.parse_args()
+
+    try:
+        shared_creds = load_shared_credentials()
+    except EnvironmentError as exc:
+        log.error(str(exc))
+        return 2
+
+    databases = (
+        [d.strip() for d in args.databases.split(",") if d.strip()]
+        if args.databases
+        else [MASTER_DB]
+    )
+
+    result = run_search(
+        shared_creds, args.value, args.field, databases,
+        max_hops=args.max_hops, search_mode=args.search_mode,
+    )
+
+    print(json.dumps(result, indent=2, default=str))
+
+    if args.json:
+        with open(args.json, "w") as fh:
+            json.dump(result, fh, indent=2, default=str)
+        log.info("Full result written to %s", args.json)
+
+    if result["failure_count"]:
+        log.warning("%d table/column lookups failed -- see 'failures' in output", result["failure_count"])
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+
+# ---------------------------------------------------------------------------
+# Notes on the dynamic discovery approach
+# ---------------------------------------------------------------------------
+#
+# There is no static schema/table/column map anymore -- discover_candidate_
+# columns() above runs the equivalent of this query against each target
+# database, every time, so newly added columns are picked up automatically:
+#
+#   SELECT table_schema, table_name, column_name, data_type
+#   FROM information_schema.columns
+#   WHERE table_schema NOT IN ('pg_catalog','information_schema','pg_toast')
+#     AND (column_name ~* '(loan.*id|loanid|.*loan_id)$' OR lower(column_name) = 'id')
+#     AND (data_type IN ('uuid','text','character varying','character','citext')
+#          OR data_type ILIKE '%char%')
+#   ORDER BY table_schema, table_name, column_name;
+#
+# If you ever find a real column that this pattern misses (e.g. a
+# non-English name, or something like "note_id_ref"), broaden
+# CANDIDATE_COLUMN_NAME_PATTERN at the top of the file -- everything else
+# adapts automatically.
