@@ -53,6 +53,7 @@ from loan_id_resolver import (
     save_recent_queries,
     update_generic_row,
     update_loan_folder_mapping_row,
+    validate_readonly_select,
 )
 
 HERE = Path(__file__).resolve().parent
@@ -163,6 +164,8 @@ def search(req: SearchRequest) -> Dict[str, Any]:
             max_hops=hops,
             search_mode=req.search_mode,
         )
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Search failed: {exc}") from exc
 
@@ -203,6 +206,8 @@ def put_loan(loan_id: str, req: LoanUpdateRequest) -> Dict[str, Any]:
     try:
         n = update_loan_folder_mapping_row(_creds(), loan_id, changes_to_write)
         add_edit_history_entry(loan_id, diffs, action="edit")
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Save failed: {exc}") from exc
     return {"updated": n, "diffs": diffs}
@@ -227,6 +232,8 @@ def restore_loan(loan_id: str, entry_id: str) -> Dict[str, Any]:
     try:
         n = update_loan_folder_mapping_row(_creds(), loan_id, restore_changes)
         add_edit_history_entry(loan_id, restore_diffs, action="restore")
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Restore failed: {exc}") from exc
     return {"updated": n, "diffs": restore_diffs}
@@ -242,6 +249,8 @@ def delete_loan_history(loan_id: str, entry_id: str) -> Dict[str, Any]:
 def schemas(db: str = Query(..., min_length=1)) -> Dict[str, Any]:
     try:
         return {"schemas": list_schemas(_creds(), db)}
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Could not list schemas: {exc}") from exc
 
@@ -250,6 +259,8 @@ def schemas(db: str = Query(..., min_length=1)) -> Dict[str, Any]:
 def tables(db: str = Query(..., min_length=1), schema: str = Query(..., min_length=1)) -> Dict[str, Any]:
     try:
         return {"tables": list_tables(_creds(), db, schema)}
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Could not list tables: {exc}") from exc
 
@@ -257,9 +268,12 @@ def tables(db: str = Query(..., min_length=1), schema: str = Query(..., min_leng
 @app.post("/api/query")
 def custom_query(req: QueryRequest) -> Dict[str, Any]:
     try:
+        validate_readonly_select(req.sql)
         result = run_custom_query(_creds(), req.database, req.sql, row_limit=int(req.row_limit))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=f"Query rejected: {exc}") from exc
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Query failed: {exc}") from exc
     add_recent_query(req.database, req.sql)
@@ -306,6 +320,8 @@ def put_generic_row(req: GenericUpdateRequest) -> Dict[str, Any]:
             req.database, req.schema_name, req.table,
             req.key_column, req.key_value, diffs, action="edit",
         )
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Save failed: {exc}") from exc
     return {"updated": n}
@@ -346,6 +362,8 @@ def generic_restore(req: GenericRestoreRequest) -> Dict[str, Any]:
             req.database, req.schema_name, req.table,
             req.key_column, req.key_value, restore_diffs, action="restore",
         )
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Restore failed: {exc}") from exc
     return {"updated": n}

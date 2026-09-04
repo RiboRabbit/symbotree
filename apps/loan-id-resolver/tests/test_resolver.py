@@ -118,6 +118,10 @@ def test_health_and_meta_without_database() -> None:
     assert b"Loan ID Resolver" in page.content
     empty = client.post("/api/search", json={"value": "  ", "databases": ["carbn_qa"]})
     assert empty.status_code == 400
+    denied = client.post("/api/query", json={"database": "carbn_qa", "sql": "DELETE FROM x"})
+    assert denied.status_code == 400
+    detail = denied.json()["detail"].lower()
+    assert "select" in detail or "disallowed" in detail or "keyword" in detail
 
 
 def test_recent_queries_roundtrip(tmp_path: Path | None = None) -> None:
