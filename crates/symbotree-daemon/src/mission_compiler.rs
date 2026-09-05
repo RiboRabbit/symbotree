@@ -174,9 +174,9 @@ impl MissionReply {
         let shape = face_shape(self.prompt_ir.as_ref());
         let next_move_plain = face_next_move(&self.next_calls);
         let why_this_j = match (self.playbook_id, self.j_estimate) {
-            (Some(id), Some(j)) => format!(
-                "{id} Ĵ={j}. Follow next_calls; do not invent a parallel graph."
-            ),
+            (Some(id), Some(j)) => {
+                format!("{id} Ĵ={j}. Follow next_calls; do not invent a parallel graph.")
+            }
             (Some(id), None) => {
                 format!("{id}. Follow next_calls; do not invent a parallel graph.")
             }
@@ -4794,7 +4794,10 @@ mod tests {
             "you are chatgpt",
             "openai system prompt",
         ] {
-            assert!(!dumped.contains(banned), "vendor fingerprint in face: {banned}");
+            assert!(
+                !dumped.contains(banned),
+                "vendor fingerprint in face: {banned}"
+            );
         }
 
         let xml = compile_mission(&MissionGoal {
@@ -4803,10 +4806,9 @@ mod tests {
         });
         assert_eq!(xml.playbook_id, Some("council_design"));
         assert_eq!(xml.j_estimate, Some(90.0));
-        assert_eq!(xml.to_json()["face"]["shape"], "xml_shaped");
-        let markup = xml.to_json()["face"]["next_move_markup"]
-            .as_str()
-            .unwrap();
+        let xml_face = xml.to_json()["face"].clone();
+        assert_eq!(xml_face["shape"], "xml_shaped");
+        let markup = xml_face["next_move_markup"].as_str().unwrap();
         assert!(markup.starts_with("<next_call>"));
         assert!(markup.ends_with("</next_call>"));
 
@@ -4820,8 +4822,9 @@ mod tests {
             .next_calls
             .iter()
             .all(|c| c.tool != "execute_ast_surgery"));
-        assert_eq!(skill.to_json()["face"]["shape"], "skill_first");
-        assert!(skill.to_json()["face"]["next_move_markup"]
+        let skill_face = skill.to_json()["face"].clone();
+        assert_eq!(skill_face["shape"], "skill_first");
+        assert!(skill_face["next_move_markup"]
             .as_str()
             .unwrap()
             .contains("symbotree-mission-compiler"));
@@ -4850,7 +4853,10 @@ mod tests {
         });
         assert_eq!(done.continuation_kind, Some("done"));
         assert!(done.next_calls.is_empty());
-        assert_eq!(done.to_json()["face"]["next_move_plain"], "Stop. No next tool call.");
+        assert_eq!(
+            done.to_json()["face"]["next_move_plain"],
+            "Stop. No next tool call."
+        );
         assert_eq!(PLAYBOOKS.len(), 20);
         assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
     }

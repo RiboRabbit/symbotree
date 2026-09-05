@@ -1,0 +1,45 @@
+{
+  "ticket": "AGENT-3722",
+  "phase": 1,
+  "claim": "face envelope on compile_mission JSON is first-party, derived, ΔJ=0, |P|=20. Council last-reply still done. Ponytail never surgery-first. No vendor prompt body. mcp_tools_new=0.",
+  "fluency_rail": {
+    "goal": "implement the Fluency Face envelope on compile_mission",
+    "playbook_id": "ponytail_implement",
+    "steps": [
+      "query_ast_node compile_mission node_id=22088",
+      "pack_context comprehend context_loss=false stream_tokens=950",
+      "continuation_kind=done then YAGNI implement on to_json / _base_reply"
+    ],
+    "land_emitted": false,
+    "surgery_first": false
+  },
+  "live_compile": {
+    "goal": "how should we architect the next fluency rail",
+    "playbook_id": "council_design",
+    "j_estimate": 90.0,
+    "land_emitted": false,
+    "face": {
+      "name": "Fluency",
+      "role": "compiler_colleague",
+      "shape": "plain",
+      "upgrade_path": "ponytail_implement",
+      "next_move_plain": "Call pack_context mode=comprehend path=crates/symbotree-daemon/src/mission_compiler.rs. Do not land. Do not surgery."
+    }
+  },
+  "tests": {
+    "rust": [
+      "fluency_3722_face_envelope_first_party",
+      "fluency_3721_council_design_does_not_steal",
+      "fluency_3721_council_to_ponytail_continuation",
+      "fluency_3721_prompt_ir_golden"
+    ],
+    "python": [
+      "test_fluency_3722_face_envelope_first_party",
+      "test_fluency_3721_council_design_does_not_steal",
+      "test_fluency_3721_council_to_ponytail_continuation",
+      "test_fluency_3721_prompt_ir_golden"
+    ]
+  },
+  "mcp_tools_new": 0,
+  "playbook_count": 20
+}
