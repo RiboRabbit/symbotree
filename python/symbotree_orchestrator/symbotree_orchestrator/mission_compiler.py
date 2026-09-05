@@ -619,6 +619,17 @@ def _face_envelope(reply: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# AGENT-3722 Claim H: Face is one colleague, not named adviser personas.
+_FACE_PERSONA_FINGERPRINTS = (
+    "the contrarian",
+    "stay in character",
+    "chairman's final call",
+    "five-adviser",
+    "five adviser",
+    "anonymous peer review",
+)
+
+
 def _base_reply(**kwargs: Any) -> dict[str, Any]:
     from symbotree_orchestrator.mission_q_tiebreak import default_honesty
 

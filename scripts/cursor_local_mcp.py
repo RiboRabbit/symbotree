@@ -426,6 +426,7 @@ def fluency_ritual() -> dict[str, Any]:
             "vendor leaked prompt bodies",
             "widening public autonomy-edge allowlists",
             "persona playbooks",
+            "persona decision councils",
         ],
     }
 
