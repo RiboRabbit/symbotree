@@ -5134,4 +5134,115 @@ mod tests {
         assert_eq!(report.mcp_tools_new, 0);
         assert_eq!(report.playbook_count, 20);
     }
+
+    #[test]
+    fn fluency_3722_self_evolution_runbook_loop() {
+        let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
+        let design = compile_mission(&MissionGoal {
+            goal: "how should we design the fluency self-evolution loop".into(),
+            ..Default::default()
+        });
+        assert_eq!(design.playbook_id, Some("council_design"));
+        assert_eq!(design.j_estimate, Some(90.0));
+        assert!(!design.land_emitted);
+        assert!(!design
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery"));
+        assert_eq!(
+            design.next_calls.first().map(|c| c.tool.as_str()),
+            Some("pack_context")
+        );
+        assert_eq!(
+            design.next_calls[0]
+                .arguments
+                .get("mode")
+                .and_then(Value::as_str),
+            Some("comprehend")
+        );
+        assert_eq!(
+            design.next_calls[0]
+                .arguments
+                .get("path")
+                .and_then(Value::as_str),
+            Some(compiler)
+        );
+
+        let council_call = ToolCall {
+            tool: "pack_context".into(),
+            arguments: json!({
+                "mode": "comprehend",
+                "path": compiler,
+                "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
+            }),
+        };
+        let council_reply = json!({
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": true,
+            "path": compiler,
+            "clamped": false,
+            "context_loss": false,
+        });
+        let done = compile_mission(&MissionGoal {
+            goal: "how should we design the fluency self-evolution loop".into(),
+            last_call: Some(council_call),
+            last_reply: Some(council_reply),
+            ..Default::default()
+        });
+        assert_eq!(done.continuation_kind, Some("done"));
+        assert!(done.next_calls.is_empty());
+        assert_eq!(
+            done.recovery_hint
+                .get("upgrade_path")
+                .and_then(|v| v.as_str()),
+            Some("ponytail_implement")
+        );
+        assert_eq!(
+            done.to_json()["face"]["next_move_plain"],
+            "Stop. No next tool call."
+        );
+
+        let implement = compile_mission(&MissionGoal {
+            goal: "implement the fluency self-evolution runbook".into(),
+            ..Default::default()
+        });
+        assert_eq!(implement.playbook_id, Some("ponytail_implement"));
+        assert_eq!(implement.j_estimate, Some(240.0));
+        assert!(!implement.land_emitted);
+        assert_ne!(
+            implement.next_calls.first().map(|c| c.tool.as_str()),
+            Some("execute_ast_surgery")
+        );
+        assert_eq!(
+            implement.next_calls.first().map(|c| c.tool.as_str()),
+            Some("query_ast_node")
+        );
+
+        let verify = compile_mission(&MissionGoal {
+            goal: "verify this".into(),
+            ..Default::default()
+        });
+        assert_eq!(verify.playbook_id, Some("verify_on_apply"));
+        assert_eq!(verify.j_estimate, Some(160.0));
+        assert!(!verify.land_emitted);
+
+        let soak = compile_mission(&MissionGoal {
+            goal: "scheduled e-infinity soak for hub coverage".into(),
+            ..Default::default()
+        });
+        assert_eq!(soak.playbook_id, Some("scheduled_e_infinity_soak"));
+        assert_eq!(soak.j_estimate, Some(2800.0));
+        assert!(soak.land_emitted);
+        assert_eq!(
+            soak.next_calls.first().and_then(|c| c
+                .arguments
+                .get("mode")
+                .and_then(Value::as_str)),
+            Some("land")
+        );
+
+        assert_eq!(PLAYBOOKS.len(), 20);
+        assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
+    }
 }

@@ -1,6 +1,6 @@
 # AGENT-3722 | Agent Affinity — personification + playbooks + orchestration
 
-**Status:** Phase 0–3 implemented (charter, Face, print-config ritual, lovability suite). Compiler select is unchanged. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
+**Status:** Phase 0–4 implemented (charter, Face, print-config ritual, lovability suite, self-evolution runbook). Compiler select is unchanged. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`. Phase 5 is **not** opened: Phase 3 F15–F18 all measured 1.0.  
 **Epic:** AGENT-3700 follow-on (same field; not a second world).  
 **Product name:** Agent Affinity — the Face of Fluency.  
 **Ship shape:** library + Cursor skill / orchestrator first. `mcp_tools_new=0`.  
@@ -246,17 +246,16 @@ The corpus stays at `/tmp/prompt-corpora` (or equivalent, out of git). This tick
 **Deps:** Phase 1 Face.  
 **Metric:** F15–F16 \(\ge 0.95\); F17 \(=1.0\); F18 \(\ge 0.95\) (no land on lexicon design/read; first pack is comprehend on the bound FILE).
 
-### Phase 4 — self-evolution runbook
+### Phase 4 — self-evolution runbook — **implemented**
 
-**Build:** a short SOP: product-ask → council → new implement goal → verify → soak. Scheduled, not hot-path.  
-**Deps:** Phase 0 (this doc is the runbook). Optional later: orchestrator node that *refuses* to open implement without a prior council `done` on the same lexicon FILE.  
-**Gate:** L5 / pin / edge unchanged.
+**Build:** [`AGENT-3722-self-evolution-runbook.md`](./AGENT-3722-self-evolution-runbook.md) — product-ask → council (or Read) → `done` → **new** implement goal → verify → scheduled soak. CI lock: `fluency_3722_self_evolution_runbook_loop`.  
+**Deps:** Phase 0 (this charter) + 3721 Council→Ponytail. **Not built:** orchestrator node that refuses fresh implement without a prior council `done` — that would steal legal Ponytail.  
+**Gate:** L5 / pin / edge unchanged. `|P|=20`. `mcp_tools_new=0`.
 
-### Phase 5 — offline \(Q\) on Face-shape bits
+### Phase 5 — offline \(Q\) on Face-shape bits — **not opened**
 
-**Build:** only if Phase 3 shows residual follow-rate miss *explained* by shape mismatch. φ stays \(d=40\). Cal + `SYMBOTREE_MISSION_Q_LOAD` fail-closed. No pin rewrite.  
-**Deps:** 3711 + 3721 Phase 5.  
-**Refuse:** hot-path SGD; persona classifier.
+**Build:** only if Phase 3 shows residual follow-rate miss *explained* by shape mismatch. Phase 3 measured F15=F16=F17=F18\(=1.0\). No residual shape miss.  
+**Refuse:** hot-path SGD; persona classifier; pin rewrite; opening this phase “just in case.”
 
 ---
 

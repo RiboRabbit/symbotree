@@ -326,6 +326,8 @@ artifacts; they are grouped here by role and epic ID.
 | `AGENT-3722-live-sock-evidence.json` | `AGENT-3722` | Local `.symbotree/mcp.sock` pack + council `done` |
 | `AGENT-3722-face-envelope-evidence.json` | `AGENT-3722` | Phase 1 Face on compile JSON; ΔJ=0; \|P\|=20 |
 | `AGENT-3722-lovability-suite-evidence.json` | `AGENT-3722` | Phase 3 F15–F18 scripted eval; all rates 1.0 |
+| `AGENT-3722-self-evolution-runbook.md` | `AGENT-3722` | Phase 4 SOP: product-ask → council → implement → verify → soak |
+| `AGENT-3722-self-evolution-evidence.json` | `AGENT-3722` | Phase 4 compile-loop lock; Ponytail reuse; Phase 5 not opened |
 
 ## 17 — SymboDoc Documentation Claim Packing — Phase 48
 

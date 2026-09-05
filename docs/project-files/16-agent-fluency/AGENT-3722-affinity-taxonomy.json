@@ -60,6 +60,22 @@
     "verify_on_apply after Mut",
     "soak then pin only if Cal passes"
   ],
+  "self_evolution_runbook": {
+    "sop": "AGENT-3722-self-evolution-runbook.md",
+    "scheduled_not_hot_path": true,
+    "steps": [
+      "lexicon product-ask → council_design or comprehend_known_file",
+      "same design goal last-reply → continuation_kind=done",
+      "new implement/yagni goal → ponytail_implement (never surgery-first)",
+      "verify_on_apply",
+      "scheduled_e_infinity_soak; pin only if Cal passes"
+    ],
+    "refuse": [
+      "orchestrator that blocks fresh implement without prior council done",
+      "persona playbook",
+      "phase_5_face_shape_q_without_follow_rate_miss"
+    ]
+  },
   "lovability_invariants": ["F15_compile_first", "F16_unmissable_next", "F17_recovery_playbook", "F18_cheap_first_stream"],
   "non_goals": [
     "mcp_tools_new",

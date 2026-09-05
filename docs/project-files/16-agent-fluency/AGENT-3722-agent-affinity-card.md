@@ -68,4 +68,13 @@ Council designs. Ponytail implements. I will not blend them.
 5. Never widen public `autonomy-edge`. Never `SYMBOTREE_ALLOW_TOOLS=all` on a public endpoint.
 6. Never vendor leaked prompt bodies into this repo.
 
+## Self-evolve this repo
+
+Scheduled, not every turn. Full SOP: [`AGENT-3722-self-evolution-runbook.md`](./AGENT-3722-self-evolution-runbook.md).
+
+1. Lexicon product-ask → council pack (or Read). Same goal + last-reply = `done`.
+2. **New** implement / yagni goal → Ponytail reuse. Never surgery-first.
+3. Verify after Mut. Soak is a separate `scheduled_e_infinity_soak` mission.
+4. Pin only if Cal passes. L5 never auto-merges `main`.
+
 That is the whole Face. If you need more, compile again.
