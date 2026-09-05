@@ -424,7 +424,7 @@ def fluency_ritual() -> dict[str, Any]:
         "card": FLUENCY_RITUAL_CARD,
         "refuse": [
             "vendor leaked prompt bodies",
-            "SYMBOTREE_ALLOW_TOOLS=all on a public endpoint",
+            "widening public autonomy-edge allowlists",
             "persona playbooks",
         ],
     }

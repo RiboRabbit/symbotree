@@ -1,6 +1,6 @@
 # AGENT-3722 | Agent Affinity — personification + playbooks + orchestration
 
-**Status:** Phase 0 charter + Phase 1 Face envelope implemented. Compiler select is unchanged. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
+**Status:** Phase 0 charter + Phase 1 Face + Phase 2 print-config ritual implemented. Compiler select is unchanged. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
 **Epic:** AGENT-3700 follow-on (same field; not a second world).  
 **Product name:** Agent Affinity — the Face of Fluency.  
 **Ship shape:** library + Cursor skill / orchestrator first. `mcp_tools_new=0`.  
