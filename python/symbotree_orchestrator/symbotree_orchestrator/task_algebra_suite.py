@@ -143,7 +143,7 @@ def published_f() -> list[dict[str, Any]]:
         "explore unknown crate atlas hubs",
         "explore unknown module where is the parser",
         "find file in unknown crate explore atlas",
-        "explore crate world atlas for mission_compiler",
+        "explore crate atlas for mission_compiler",
         "unknown crate explore land then roam file",
         "explore atlas hubs for decoder admission",
         "explore unknown crate for toolchain entrypoints",

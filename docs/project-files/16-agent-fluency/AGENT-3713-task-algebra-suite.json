@@ -657,7 +657,7 @@
         "Loc",
         "Read"
       ],
-      "goal": "explore crate world atlas for mission_compiler",
+      "goal": "explore crate atlas for mission_compiler",
       "path": null,
       "name": null,
       "force_playbook": null,

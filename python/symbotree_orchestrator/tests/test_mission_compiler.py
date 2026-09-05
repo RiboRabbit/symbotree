@@ -515,7 +515,7 @@ def test_fluency_3718_advance_kind_not_bind_edit():
 
 def test_fluency_3720_mcp_land_clamped_advances_to_bound_roam():
     r = compile_mission(
-        "explain how the world atlas works",
+        "explain how the atlas works",
         last_reply={
             "tool": "pack_context",
             "mode": "land",
@@ -538,7 +538,7 @@ def test_fluency_3720_mcp_land_clamped_advances_to_bound_roam():
 
 def test_fluency_3720_mcp_roam_advances_to_comprehend_read():
     r = compile_mission(
-        "explain how the world atlas works",
+        "explain how the atlas works",
         last_reply={
             "tool": "pack_context",
             "mode": "roam",
@@ -568,7 +568,7 @@ def test_fluency_3720_how_are_you_using_explores():
 
 def test_fluency_3720_explore_roam_focus_is_source_file():
     r = compile_mission(
-        "explain how the world atlas works",
+        "explain how the atlas works",
         last_reply={
             "tool": "pack_context",
             "mode": "land",
@@ -874,3 +874,50 @@ def test_world_4005_mut_substring_does_not_steal():
     heal = compile_mission("apply heal_off_by_one template")
     assert heal["playbook_id"] == "mutate_via_template"
     assert heal["playbook_id"] != "heal_queue_drain"
+
+
+def test_lexicon_search_sast_verify_slash_and_checklist():
+    world = compile_mission("what is the world field")
+    assert world["playbook_id"] == "comprehend_known_file"
+    assert world["land_emitted"] is False
+    assert world["next_calls"][0]["arguments"]["path"] == (
+        "crates/symbotree-daemon/src/world.rs"
+    )
+    assert world["checklist"] == world["mission_steps"]
+
+    unknown = compile_mission("Can we improve the frobnicator")
+    assert unknown["playbook_id"] == "explore_unknown_crate"
+    assert unknown["land_emitted"] is True
+
+    search = compile_mission("search the repo for from_names")
+    assert search["playbook_id"] == "locate_known_symbol"
+    assert search["land_emitted"] is False
+    assert search["next_calls"][0]["arguments"]["name"] == "from_names"
+    assert "path" not in search["next_calls"][0]["arguments"]
+
+    sec = compile_mission(
+        "security-review crates/symbotree-daemon/src/allowlist.rs"
+    )
+    assert sec["playbook_id"] == "sast_known_file"
+    assert sec["land_emitted"] is False
+
+    simplify = compile_mission("/simplify the helper")
+    assert simplify["playbook_id"] == "ponytail_implement"
+    assert simplify["land_emitted"] is False
+
+    plan = compile_mission("/plan the fluency compiler")
+    assert plan["playbook_id"] == "council_design"
+    assert plan["land_emitted"] is False
+
+    implement = compile_mission(
+        "implement yagni shortest-diff helper for fluency"
+    )
+    assert implement["playbook_id"] == "ponytail_implement"
+    assert implement["j_estimate"] == 240.0
+
+    verify = compile_mission("verify this")
+    assert verify["playbook_id"] == "verify_on_apply"
+    assert verify["land_emitted"] is False
+
+    job_a = compile_mission("edit allowlist.rs::from_names")
+    assert job_a["playbook_id"] == "locate_edit_known_symbol"

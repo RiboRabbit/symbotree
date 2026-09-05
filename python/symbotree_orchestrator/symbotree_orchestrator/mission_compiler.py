@@ -306,7 +306,7 @@ def parse_path_name(goal: str) -> tuple[str | None, str | None]:
         name = right.strip().split()[0] if right.strip() else ""
         if path and name:
             return path, name
-    return parse_source_path(trimmed), None
+    return parse_source_path(trimmed), _search_name_from_goal(trimmed)
 
 
 _SOURCE_EXTS = (
@@ -342,10 +342,19 @@ def parse_source_path(goal: str) -> str | None:
 # Word-boundary via _contains_word. First hit wins. |L|<=64.
 PRODUCT_TERM_LEXICON: tuple[tuple[str, str], ...] = (
     ("fluency", "crates/symbotree-daemon/src/mission_compiler.rs"),
+    ("playbook", "crates/symbotree-daemon/src/mission_compiler.rs"),
     ("pack_context", "crates/symbotree-daemon/src/platform.rs"),
     ("ctxpack", "crates/symbotree-daemon/src/platform.rs"),
-    ("playbook", "crates/symbotree-daemon/src/mission_compiler.rs"),
+    ("allowlist", "crates/symbotree-daemon/src/allowlist.rs"),
+    ("world", "crates/symbotree-daemon/src/world.rs"),
+    ("heal", "crates/symbotree-daemon/src/platform.rs"),
+    ("sast", "crates/symbotree-daemon/src/platform.rs"),
+    ("surgery", "crates/symbotree-daemon/src/platform.rs"),
+    ("soak", "crates/symbotree-daemon/src/e_infinity_cov.rs"),
+    ("daemon", "crates/symbotree-daemon/src/lib.rs"),
+    ("closed_loop", "crates/symbotree-bootstrap/src/lib.rs"),
 )
+assert len(PRODUCT_TERM_LEXICON) <= 64
 
 
 def lexicon_path_from_goal(goal: str) -> str | None:
@@ -415,7 +424,6 @@ def _comprehend_intent(g: str) -> bool:
             "walk through",
             "walkthrough",
             "tell me about",
-            "review",
             "look at",
             "inspect",
             "see how",
@@ -427,7 +435,14 @@ def _comprehend_intent(g: str) -> bool:
             "document ",
             "read ",
             "show ",
+            "compact",
         )
+    ) or (
+        "review" in g
+        and "security-review" not in g
+        and "code-review" not in g
+        and "/security-review" not in g
+        and "/code-review" not in g
     ) or g.startswith(("read ", "show ")) or (
         g.startswith("how ") and "how should we" not in g
     ) or g in ("read", "show")
@@ -486,22 +501,21 @@ def _non_ast_intent(g: str) -> bool:
     )
 
 
-def _ponytail_intent(g: str) -> bool:
-    token = any(
-        k in g
-        for k in (
-            "ponytail",
-            "yagni",
-            "shortest diff",
-            "shortest working diff",
-            "lazy senior",
-        )
-    )
-    implement = _contains_word(g, "implement")
+def _ponytail_strong(g: str) -> bool:
     return (
-        (token or implement)
-        and not _comprehend_intent(g)
-        and not _improve_intent(g)
+        _contains_word(g, "implement")
+        or "yagni" in g
+        or "shortest diff" in g
+        or "shortest working diff" in g
+        or "lazy senior" in g
+        or "/simplify" in g
+    )
+
+
+def _ponytail_intent(g: str) -> bool:
+    soft = "ponytail" in g
+    return (
+        (_ponytail_strong(g) or (soft and not _comprehend_intent(g) and not _improve_intent(g)))
         and not _mutate_template_intent(g)
         and not _greenfield_intent(g)
         and not _non_ast_intent(g)
@@ -539,6 +553,8 @@ def _base_reply(**kwargs: Any) -> dict[str, Any]:
         "refuse_if": [],
         "refuse_code": None,
         "mission_steps": ["INIT"],
+        "checklist": ["INIT"],
+        "checklist_note": "Tick mission_steps in order (TodoWrite analogue). Do not spray parallel tools.",
         "mcp_tools_new": 0,
         "meaning_refused": False,
         "live_K_agent_cursor_swarm": False,
@@ -567,6 +583,7 @@ def _base_reply(**kwargs: Any) -> dict[str, Any]:
         "prompt_ir": None,
     }
     out.update(kwargs)
+    out["checklist"] = list(out.get("mission_steps") or ["INIT"])
     return out
 
 
@@ -579,7 +596,35 @@ def _lexicon_hit(goal: str) -> tuple[str, str] | None:
 
 
 def _loc_intent(g: str) -> bool:
-    return any(k in g for k in ("locate", "find symbol", "query_ast", "where is symbol"))
+    return any(
+        k in g
+        for k in (
+            "locate",
+            "find symbol",
+            "query_ast",
+            "where is symbol",
+            "search the repo",
+            "search repo",
+            "search for",
+            "codebase search",
+            "read-only search",
+            "readonly search",
+        )
+    )
+
+
+def _search_name_from_goal(goal: str) -> str | None:
+    lower = goal.lower()
+    for prefix in ("search the repo for ", "search repo for ", "search for "):
+        idx = lower.find(prefix)
+        if idx < 0:
+            continue
+        rest = goal[idx + len(prefix) :].strip()
+        tok = rest.split()[0] if rest.split() else ""
+        cleaned = "".join(c for c in tok if c.isalnum() or c == "_")
+        if cleaned:
+            return cleaned
+    return None
 
 
 def _sast_intent(g: str) -> bool:
@@ -587,6 +632,11 @@ def _sast_intent(g: str) -> bool:
         "sast" in g
         or "vuln" in g
         or "security scan" in g
+        or "security-review" in g
+        or "security review" in g
+        or "/security-review" in g
+        or "code-review" in g
+        or "/code-review" in g
         or ("scan" in g and "heal" not in g)
     )
 
@@ -637,6 +687,8 @@ def _resume_intent(g: str) -> bool:
 
 
 def _verify_apply_intent(g: str, known: bool) -> bool:
+    if _ponytail_strong(g) or _mutate_template_intent(g):
+        return False
     return any(
         k in g
         for k in (
@@ -646,7 +698,9 @@ def _verify_apply_intent(g: str, known: bool) -> bool:
             "fail-closed verify",
             "fail closed verify",
         )
-    ) or ("verify" in g and "apply" in g and not known)
+    ) or ("verify" in g and "apply" in g and not known) or (
+        _contains_word(g, "verify") and not _edit_intent(g) and not _comprehend_intent(g)
+    )
 
 
 def _l5_intent(g: str) -> bool:
@@ -668,6 +722,12 @@ def _design_intent(g: str) -> bool:
         "how should we" in g
         or _contains_word(g, "architect")
         or _contains_word(g, "design")
+        or "/plan" in g
+        or (
+            _contains_word(g, "plan")
+            and not _ponytail_strong(g)
+            and not _contains_word(g, "implement")
+        )
     )
 
 
@@ -766,7 +826,11 @@ def _matches(pb: dict[str, Any], ir: dict[str, Any]) -> bool:
             and not (ir["comprehend"] and not ir["edit"])
         )
     if pid == "locate_known_symbol":
-        return known and (not ir["edit"]) and (ir["loc"] or ir["comprehend"])
+        return (
+            (known or (ir["loc"] and ir.get("name")))
+            and (not ir["edit"])
+            and (ir["loc"] or ir["comprehend"])
+        )
     if pid == "comprehend_known_file":
         return (
             path_only
@@ -816,7 +880,7 @@ def _matches(pb: dict[str, Any], ir: dict[str, Any]) -> bool:
     if pid == "heavy_roam_explore":
         return (not known) and ir["heavy_roam"]
     if pid == "sast_known_file":
-        return ir["sast"] and not ir["heal"] and not ir["mutate"]
+        return ir["sast"] and not ir["heal"] and not ir["mutate"] and not ir["ponytail"]
     if pid == "heal_queue_drain":
         return ir["heal"] and not ir["sast"] and not ir["mutate"]
     if pid == "heal_sast_known_file":
@@ -834,7 +898,7 @@ def _matches(pb: dict[str, Any], ir: dict[str, Any]) -> bool:
     if pid == "scheduled_e_infinity_soak":
         return (not known) and ir["soak"]
     if pid == "verify_on_apply":
-        return ir["verify_apply"]
+        return ir["verify_apply"] and not ir["ponytail"] and not ir["mutate"]
     if pid == "l5_promote_human":
         return ir["l5"]
     if pid == "ponytail_implement":
@@ -911,14 +975,17 @@ def _emit_calls(
             },
         ]
     if pid == "locate_known_symbol":
-        p = path or "crates/symbotree-daemon/src/allowlist.rs"
         n = name or "from_names"
-        calls = [{"tool": "query_ast_node", "arguments": {"path": p, "name": n}}]
-        if _comprehend_intent(goal.lower()):
+        qargs: dict[str, Any] = {"name": n}
+        pack_path = path or "crates/symbotree-daemon/src/allowlist.rs"
+        if path:
+            qargs["path"] = path
+        calls = [{"tool": "query_ast_node", "arguments": qargs}]
+        if _comprehend_intent(goal.lower()) and path:
             calls.append(
                 {
                     "tool": "pack_context",
-                    "arguments": {"mode": "comprehend", "path": p},
+                    "arguments": {"mode": "comprehend", "path": pack_path},
                 }
             )
         return calls
@@ -1087,6 +1154,17 @@ def _emit_calls(
                     "replacement_kind": kind,
                     "dry_run": True,
                     "note": "AGENT-3715 Fluency K_core Mut; dry_run never writes; apply only after verify_passed.",
+                },
+            },
+            {"tool": "query_ast_node", "arguments": {"path": p, "name": n}},
+            {
+                "tool": "execute_ast_surgery",
+                "arguments": {
+                    "path": p,
+                    "target_name": n,
+                    "replacement_kind": kind,
+                    "dry_run": True,
+                    "note": "AGENT-3709: Verify bundle after Mut dry_run; Verify-fail/timeout ⇒ applied=0. Pass apply=true only after verify_passed.",
                 },
             },
         ]

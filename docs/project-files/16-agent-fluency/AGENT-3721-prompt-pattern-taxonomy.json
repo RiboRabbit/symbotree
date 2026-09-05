@@ -240,14 +240,32 @@
       "j_before_bind": 1623
     },
     {
+      "term": "playbook",
+      "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+      "j_after_bind": 80,
+      "j_before_bind": 1623
+    },
+    {
       "term": "pack_context",
       "path": "crates/symbotree-daemon/src/platform.rs",
       "j_after_bind": 80,
       "j_before_bind": 1623
     },
     {
-      "term": "playbook",
-      "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+      "term": "ctxpack",
+      "path": "crates/symbotree-daemon/src/platform.rs",
+      "j_after_bind": 80,
+      "j_before_bind": 1623
+    },
+    {
+      "term": "world",
+      "path": "crates/symbotree-daemon/src/world.rs",
+      "j_after_bind": 80,
+      "j_before_bind": 1623
+    },
+    {
+      "term": "allowlist",
+      "path": "crates/symbotree-daemon/src/allowlist.rs",
       "j_after_bind": 80,
       "j_before_bind": 1623
     }
