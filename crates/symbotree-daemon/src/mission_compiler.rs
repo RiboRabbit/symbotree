@@ -688,6 +688,7 @@ const PRODUCT_TERM_LEXICON: &[(&str, &str)] = &[
     ("soak", "crates/symbotree-daemon/src/e_infinity_cov.rs"),
     ("daemon", "crates/symbotree-daemon/src/lib.rs"),
     ("closed_loop", "crates/symbotree-bootstrap/src/lib.rs"),
+    ("toolset", "crates/symbotree-toolset/src/lib.rs"),
 ];
 const _: () = assert!(PRODUCT_TERM_LEXICON.len() <= 64);
 
@@ -5575,5 +5576,32 @@ mod tests {
         assert_eq!(report.lexicon_file_count, 5);
         assert_eq!(report.mcp_tools_new, 0);
         assert_eq!(report.playbook_count, 20);
+    }
+
+    #[test]
+    fn fluency_toolset_lexicon_comprehends_atelier_crate() {
+        let path = "crates/symbotree-toolset/src/lib.rs";
+        let read = compile_mission(&MissionGoal {
+            goal: "how does the toolset work".into(),
+            ..Default::default()
+        });
+        assert_eq!(read.playbook_id, Some("comprehend_known_file"));
+        assert_eq!(read.j_estimate, Some(80.0));
+        assert!(!read.land_emitted);
+        assert_eq!(read.next_calls[0].tool, "pack_context");
+        assert_eq!(read.next_calls[0].arguments["mode"], "comprehend");
+        assert_eq!(read.next_calls[0].arguments["path"], path);
+        assert_eq!(read.prompt_ir.as_ref().unwrap()["lexicon_term"], "toolset");
+        assert_eq!(read.mcp_tools_new, 0);
+
+        let implement = compile_mission(&MissionGoal {
+            goal: "implement a new toolset application".into(),
+            ..Default::default()
+        });
+        assert_eq!(implement.playbook_id, Some("ponytail_implement"));
+        assert!(implement
+            .next_calls
+            .iter()
+            .all(|c| c.tool != "execute_ast_surgery"));
     }
 }

@@ -1,0 +1,76 @@
+use assert_cmd::Command;
+use predicates::str::contains;
+use tempfile::tempdir;
+
+fn bin() -> Command {
+    Command::cargo_bin("symbotree-toolset").expect("symbotree-toolset bin")
+}
+
+#[test]
+fn list_prints_ui_and_mcp_tools_new_zero() {
+    bin()
+        .arg("list")
+        .assert()
+        .success()
+        .stdout(contains("\"id\": \"ui\""))
+        .stdout(contains("\"mcp_tools_new\": 0"))
+        .stdout(contains("pack_context"))
+        .stdout(contains("compose"));
+}
+
+#[test]
+fn compile_greenfield_has_no_new_mcp_tool() {
+    bin()
+        .args([
+            "compile",
+            "--app",
+            "ui",
+            "--goal",
+            "compose a nocturne landing page",
+        ])
+        .assert()
+        .success()
+        .stdout(contains("\"mcp_tools_new\": 0"))
+        .stdout(contains("\"tool\": \"compose\""));
+}
+
+#[test]
+fn invoke_compose_writes_html() {
+    let dir = tempdir().unwrap();
+    let out = dir.path().join("page.html");
+    bin()
+        .args([
+            "invoke",
+            "--app",
+            "ui",
+            "--tool",
+            "compose",
+            "--brief",
+            "nocturne landing called \"Still room\" for North Room",
+            "--out",
+        ])
+        .arg(&out)
+        .assert()
+        .success()
+        .stdout(contains("Still room"));
+    let html = std::fs::read_to_string(&out).unwrap();
+    assert!(html.starts_with("<!DOCTYPE html>"));
+    assert!(html.contains("--bg"));
+}
+
+#[test]
+fn invoke_critique_scores_composed_page() {
+    bin()
+        .args([
+            "invoke",
+            "--app",
+            "ui",
+            "--tool",
+            "critique",
+            "--brief",
+            "linen editorial called \"Harbour notes\"",
+        ])
+        .assert()
+        .success()
+        .stdout(contains("\"name\": \"hierarchy\""));
+}
