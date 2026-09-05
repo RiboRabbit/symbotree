@@ -8,6 +8,14 @@
     "land_emitted": false,
     "surgery_first": false
   },
+  "rates": {
+    "fixture_count": 29,
+    "f15_compile_first": 1.0,
+    "f16_unmissable_next": 1.0,
+    "f17_recovery_playbook": 1.0,
+    "f18_cheap_first_stream": 1.0,
+    "gate_pass": true
+  },
   "tests": {
     "rust_lib": ["fluency_3722_lovability_suite_gate", "fluency_3722_face_envelope_first_party"],
     "rust_integration": ["agent_3722_lovability_suite_gates"],

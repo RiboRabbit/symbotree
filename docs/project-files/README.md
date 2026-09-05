@@ -325,6 +325,7 @@ artifacts; they are grouped here by role and epic ID.
 | `AGENT-3722-affinity-taxonomy.json` | `AGENT-3722` | Face shapes; banned persona ids; leak-structure spend |
 | `AGENT-3722-live-sock-evidence.json` | `AGENT-3722` | Local `.symbotree/mcp.sock` pack + council `done` |
 | `AGENT-3722-face-envelope-evidence.json` | `AGENT-3722` | Phase 1 Face on compile JSON; ΔJ=0; \|P\|=20 |
+| `AGENT-3722-lovability-suite-evidence.json` | `AGENT-3722` | Phase 3 F15–F18 scripted eval; all rates 1.0 |
 
 ## 17 — SymboDoc Documentation Claim Packing — Phase 48
 
