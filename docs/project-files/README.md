@@ -324,6 +324,7 @@ artifacts; they are grouped here by role and epic ID.
 | `AGENT-3722-agent-affinity-card.md` | `AGENT-3722` | Portable compile-first SOP for any MCP agent |
 | `AGENT-3722-affinity-taxonomy.json` | `AGENT-3722` | Face shapes; banned persona ids; leak-structure spend |
 | `AGENT-3722-live-sock-evidence.json` | `AGENT-3722` | Local `.symbotree/mcp.sock` pack + council `done` |
+| `AGENT-3722-face-envelope-evidence.json` | `AGENT-3722` | Phase 1 Face on compile JSON; ΔJ=0; \|P\|=20 |
 
 ## 17 — SymboDoc Documentation Claim Packing — Phase 48
 
