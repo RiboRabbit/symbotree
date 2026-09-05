@@ -6,98 +6,196 @@
   <title>Loan ID Resolver</title>
   <style>
     :root {
-      --bg: #f8fafc;
-      --card: #fff;
-      --ink: #0f172a;
-      --muted: #64748b;
-      --line: #e2e8f0;
-      --green: #16a34a;
-      --amber: #d97706;
-      --violet: #7c3aed;
-      --blue: #2563eb;
-      --danger: #dc2626;
-      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+      --navy: #0b1f33;
+      --navy-2: #12344d;
+      --ink: #1a2332;
+      --muted: #5b6775;
+      --bg: #e8edf2;
+      --card: #ffffff;
+      --line: #c5cdd6;
+      --line-soft: #dfe4ea;
+      --primary: #12344d;
+      --primary-hover: #0b1f33;
+      --accent: #1b4f72;
+      --warn-bg: #f7f1e6;
+      --warn-line: #c4a574;
+      --warn-ink: #6b5428;
+      --err-bg: #f6eeee;
+      --err-line: #c9a4a4;
+      --err-ink: #6e2c2c;
+      --ok-bg: #edf2f4;
+      --ok-line: #9bb0bc;
+      --ok-ink: #1b4f72;
+      --mono: "IBM Plex Mono", "Consolas", "ui-monospace", monospace;
+      --sans: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
     }
     * { box-sizing: border-box; }
-    html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14.5px/1.45 ui-sans-serif, system-ui, sans-serif; }
+    html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
     button, input, select, textarea { font: inherit; }
-    header {
-      padding: 20px 24px 12px;
-      border-bottom: 1px solid var(--line);
+    header.appbar {
+      background: var(--navy);
+      color: #fff;
+      padding: 0 28px;
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    header.appbar .brand { display: flex; align-items: baseline; gap: 14px; }
+    header.appbar h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    header.appbar .meta {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #9eb0c0;
+    }
+    header.appbar .env {
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      border: 1px solid #3d5568;
+      padding: 3px 8px;
+      color: #c5d0da;
+    }
+    .subhead {
       background: var(--card);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 28px 0;
     }
-    header h1 { margin: 0 0 4px; font-size: 22px; }
-    header p { margin: 0; color: var(--muted); max-width: 72rem; }
-    .tabs { display: flex; gap: 8px; padding: 12px 24px 0; }
+    .subhead p { margin: 0 0 10px; color: var(--muted); font-size: 13px; max-width: 72rem; }
+    .subhead code, code { font-family: var(--mono); font-size: 12px; }
+    .tabs { display: flex; gap: 0; }
     .tab {
-      border: 1px solid var(--line); background: var(--card); border-radius: 10px 10px 0 0;
-      padding: 8px 14px; cursor: pointer; color: var(--muted);
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      padding: 10px 16px;
+      cursor: pointer;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-size: 12px;
+      font-weight: 600;
     }
-    .tab.active { color: var(--ink); font-weight: 600; border-bottom-color: var(--card); }
-    .layout { display: grid; grid-template-columns: 280px 1fr; gap: 16px; padding: 16px 24px 40px; }
+    .tab.active { color: var(--navy); border-bottom-color: var(--navy); }
+    .tab:hover { color: var(--navy); }
+    .layout { display: grid; grid-template-columns: 260px 1fr; gap: 16px; padding: 20px 28px 48px; }
     @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: var(--shadow); }
-    .sidebar-title { font-weight: 600; margin: 0 0 8px; }
-    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      padding: 14px 16px;
+    }
+    .sidebar-title {
+      font-weight: 600;
+      margin: 0 0 10px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--navy);
+    }
+    label { display: block; font-size: 13px; color: var(--ink); margin: 8px 0 4px; }
+    aside label { font-size: 13px; color: var(--ink); }
     input[type=text], input[type=number], select, textarea {
-      width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff;
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      padding: 7px 10px;
+      background: #fff;
+      color: var(--ink);
     }
-    textarea { min-height: 140px; font-family: ui-monospace, Consolas, monospace; }
+    input:focus, select:focus, textarea:focus {
+      outline: 1px solid var(--accent);
+      border-color: var(--accent);
+    }
+    textarea { min-height: 140px; font-family: var(--mono); font-size: 13px; }
     .btn {
-      border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; background: #e2e8f0; color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      padding: 7px 14px;
+      cursor: pointer;
+      background: #fff;
+      color: var(--ink);
     }
-    .btn.primary { background: var(--green); color: #fff; }
-    .btn.danger { background: #fee2e2; color: #991b1b; }
-    .btn.warn { background: #fef3c7; color: #92400e; }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn:hover { border-color: var(--navy); }
+    .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn.primary:hover { background: var(--primary-hover); }
+    .btn.danger { background: #fff; color: var(--err-ink); border-color: var(--err-line); }
+    .btn.warn { background: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-line); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
     @media (max-width: 700px) { .metrics { grid-template-columns: 1fr 1fr; } }
-    .metric { background: #f1f5f9; border-radius: 10px; padding: 10px; }
-    .metric b { display: block; font-size: 20px; }
+    .metric { background: #f4f6f8; border: 1px solid var(--line-soft); padding: 10px 12px; }
+    .metric span { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+    .metric b { display: block; font-size: 20px; font-weight: 600; margin-top: 2px; }
     .ids { display: flex; flex-wrap: wrap; gap: 8px; }
     .id-chip {
-      font-family: ui-monospace, Consolas, monospace; background: #dcfce7; color: #166534;
-      border: 1px solid #bbf7d0; border-radius: 6px; padding: 4px 10px; cursor: pointer;
+      font-family: var(--mono); background: #fff; color: var(--navy);
+      border: 1px solid var(--line); padding: 4px 10px; cursor: pointer; font-size: 12px;
     }
-    .id-chip.active { background: var(--green); color: #fff; border-color: #15803d; }
-    .badge { color: #fff; border-radius: 12px; padding: 2px 10px; font-size: 11px; font-weight: 600; }
+    .id-chip.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .badge {
+      color: #fff; padding: 2px 8px; font-size: 10px; font-weight: 600;
+      letter-spacing: 0.06em; text-transform: uppercase;
+    }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-    .chip { background: #f1f5f9; color: #334155; border-radius: 6px; padding: 2px 9px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
-    .table-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
-    .tcard { color: #fff; border: 0; border-radius: 10px; padding: 14px 12px; text-align: left; cursor: pointer; min-height: 88px; }
-    .tcard.sel { box-shadow: 0 0 0 3px #fff, 0 0 0 5px currentColor; }
+    .chip { background: #f4f6f8; color: var(--ink); border: 1px solid var(--line-soft); padding: 2px 8px; font-family: var(--mono); font-size: 12px; }
+    .table-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .tcard {
+      background: #fff; color: var(--ink); border: 1px solid var(--line);
+      border-left: 3px solid var(--rail, var(--navy));
+      padding: 12px 12px 12px 14px; text-align: left; cursor: pointer; min-height: 80px;
+    }
+    .tcard:hover { border-color: var(--navy); }
+    .tcard.sel { background: #f4f6f8; box-shadow: inset 0 0 0 1px var(--navy); }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; word-break: break-word; max-width: 28rem; }
+    th { background: #f4f6f8; font-weight: 600; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+    th, td { border-bottom: 1px solid var(--line-soft); padding: 7px 8px; text-align: left; vertical-align: top; word-break: break-word; max-width: 28rem; }
     .muted { color: var(--muted); }
-    .banner { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 12px 16px; }
-    .warnbox { background: #fffbeb; border: 2px solid #f59e0b; border-radius: 10px; padding: 12px; }
-    .err { color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; padding: 10px 12px; border-radius: 8px; }
-    .ok { color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 10px 12px; border-radius: 8px; }
+    .banner { background: var(--ok-bg); border: 1px solid var(--ok-line); padding: 10px 14px; color: var(--ok-ink); }
+    .warnbox { background: var(--warn-bg); border: 1px solid var(--warn-line); padding: 12px; color: var(--warn-ink); }
+    .err { color: var(--err-ink); background: var(--err-bg); border: 1px solid var(--err-line); padding: 10px 12px; }
+    .ok { color: var(--ok-ink); background: var(--ok-bg); border: 1px solid var(--ok-line); padding: 10px 12px; }
     .hidden { display: none; }
     .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     @media (max-width: 700px) { .fields { grid-template-columns: 1fr; } }
-    .hist { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 8px 0; }
+    .hist { border: 1px solid var(--line); padding: 10px; margin: 8px 0; background: #fff; }
     .split { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
     @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
-    .hop { font-size: 13px; font-weight: 600; color: #475569; margin: 12px 0 8px; }
+    .hop { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
+    input[type=range] { width: 100%; accent-color: var(--navy); }
+    #cred-banner .err, #cred-banner .ok { margin: 16px 28px 0; }
   </style>
 </head>
 <body>
-  <header>
-    <h1>🔎 Loan ID Resolver</h1>
-    <p>Search by carbn_loan_id, or by any other field on <code>cam.loan_folder_mapping</code> — including values nested inside its <code>attributes</code> JSON.</p>
+  <header class="appbar">
+    <div class="brand">
+      <h1>Loan ID Resolver</h1>
+      <span class="meta">Operations · Data Services</span>
+    </div>
+    <span class="env">Internal use</span>
   </header>
-  <nav class="tabs">
-    <button class="tab active" data-tab="search" id="tab-search">🔎 Search</button>
-    <button class="tab" data-tab="query" id="tab-query">🛠️ Custom Query</button>
-  </nav>
+  <div class="subhead">
+    <p>Locate a <code>carbn_loan_id</code> from any field on <code>cam.loan_folder_mapping</code>, including values nested in <code>attributes</code>.</p>
+    <nav class="tabs">
+      <button class="tab active" data-tab="search" id="tab-search">Search</button>
+      <button class="tab" data-tab="query" id="tab-query">Custom query</button>
+    </nav>
+  </div>
   <div id="cred-banner"></div>
 
   <section id="panel-search" class="layout">
     <aside>
       <div class="card">
-        <p class="sidebar-title">🎯 Search scope</p>
+        <p class="sidebar-title">Search scope</p>
         <label><input type="radio" name="field_mode" value="any" checked /> Any field (auto-detect)</label>
         <label><input type="radio" name="field_mode" value="col" /> A specific column</label>
         <div id="col-wrap" class="hidden">
@@ -106,16 +204,16 @@
         </div>
       </div>
       <div class="card" style="margin-top:12px">
-        <p class="sidebar-title">🗄️ Databases</p>
+        <p class="sidebar-title">Databases</p>
         <div id="db-list"></div>
       </div>
       <div class="card" style="margin-top:12px">
-        <p class="sidebar-title">🔗 Link expansion</p>
+        <p class="sidebar-title">Link expansion</p>
         <input type="range" id="max-hops" min="0" max="3" value="2" />
         <p class="muted" id="hops-label">2 hop(s) of link expansion</p>
       </div>
       <div class="card" style="margin-top:12px">
-        <p class="sidebar-title">⚡ Query strategy</p>
+        <p class="sidebar-title">Query strategy</p>
         <label><input type="radio" name="search_mode" value="auto" checked /> Auto — fast, escalates if needed</label>
         <label><input type="radio" name="search_mode" value="static" /> Static only — fastest</label>
         <label><input type="radio" name="search_mode" value="dynamic" /> Deep scan — unknown fields</label>
@@ -137,7 +235,7 @@
   <section id="panel-query" class="layout hidden" style="grid-template-columns:1fr">
     <div class="split">
       <div class="card">
-        <p class="sidebar-title">🗂️ Browse schema</p>
+        <p class="sidebar-title">Browse schema</p>
         <label for="cq-db">Database</label>
         <select id="cq-db"></select>
         <label for="cq-schema">Schema</label>
@@ -145,7 +243,7 @@
         <label for="cq-tables">Table(s)</label>
         <select id="cq-tables" multiple size="8"></select>
         <div class="row" style="margin-top:10px">
-          <button class="btn" id="cq-template">📥 Insert template</button>
+          <button class="btn" id="cq-template">Insert template</button>
         </div>
       </div>
       <div class="card">
@@ -153,8 +251,8 @@
         <textarea id="cq-sql">SELECT * FROM cam.loan_folder_mapping LIMIT 100</textarea>
         <div class="row" style="margin-top:10px">
           <label>Row limit <input id="cq-limit" type="number" min="10" max="1000" value="200" step="10" style="width:7rem" /></label>
-          <button class="btn primary" id="cq-run">▶ Run query</button>
-          <button class="btn" id="cq-save">💾 Save to recents</button>
+          <button class="btn primary" id="cq-run">Run query</button>
+          <button class="btn" id="cq-save">Save to recents</button>
         </div>
       </div>
     </div>
@@ -162,16 +260,16 @@
     <div id="cq-results"></div>
     <div class="card" style="margin-top:12px">
       <div class="row">
-        <h3 style="margin:0">🕘 Recent queries</h3>
-        <button class="btn danger" id="cq-clear">🗑 Clear all recents</button>
+        <h3 class="sidebar-title" style="margin:0">Recent queries</h3>
+        <button class="btn danger" id="cq-clear">Clear all</button>
       </div>
       <div id="cq-recents"></div>
     </div>
   </section>
 
 <script>
-const PALETTE = ["#2563eb","#059669","#d97706","#dc2626","#7c3aed","#0891b2","#be185d","#65a30d","#4338ca","#c2410c"];
-const HOP = {0:["Direct match","#16a34a"],1:["Hop 1","#d97706"],2:["Hop 2","#7c3aed"]};
+const PALETTE = ["#0b1f33","#12344d","#1b4f72","#2c4a6e","#3d5a80","#5b6775","#4a5d6e","#1a5276","#154360","#212f3d"];
+const HOP = {0:["Direct","#12344d"],1:["Hop 1","#5b6775"],2:["Hop 2","#8a7355"]};
 const MAX_CELL = 300;
 const state = {
   meta: null,
@@ -330,15 +428,15 @@ function renderSearch(ms) {
   }
   let cards = "";
   for (const hop of Object.keys(hopBuckets).map(Number).sort((a,b)=>a-b)) {
-    const label = hop === 0 ? "🔗 Direct matches" : `🔗 Linked — hop ${hop}`;
+    const label = hop === 0 ? "Direct matches" : `Linked · hop ${hop}`;
     cards += `<div class="hop">${label}</div><div class="table-grid">`;
     hopBuckets[hop].forEach((key, i) => {
       const color = PALETTE[keys.indexOf(key) % PALETTE.length];
       const total = byTable[key].reduce((n, m) => n + m.rows.length, 0);
       const sel = state.selectedTable === key ? "sel" : "";
-      cards += `<button class="tcard ${sel}" data-table="${esc(key)}" style="background:${color}">
-        <div style="font-weight:700">${esc(key)}</div>
-        <div style="opacity:.9;font-size:12px;margin-top:6px">${total} row(s) · ${byTable[key].length} match group(s)</div>
+      cards += `<button class="tcard ${sel}" data-table="${esc(key)}" style="--rail:${color}">
+        <div style="font-weight:600">${esc(key)}</div>
+        <div class="muted" style="font-size:12px;margin-top:6px">${total} row(s) · ${byTable[key].length} match group(s)</div>
       </button>`;
     });
     cards += `</div>`;
@@ -347,16 +445,16 @@ function renderSearch(ms) {
   const selected = state.selectedTable;
   let detail = "";
   if (selected && byTable[selected]) {
-    detail = `<h3>📋 ${esc(selected)}</h3>` + byTable[selected].sort((a,b)=>a.hop-b.hop).map(renderMatch).join("");
+    detail = `<h3>${esc(selected)}</h3>` + byTable[selected].sort((a,b)=>a.hop-b.hop).map(renderMatch).join("");
   } else {
     detail = `<p class="muted">Click a table card to render its rows. Rows stay off-DOM until then so large result sets stay fast.</p>`;
   }
 
   const fail = r.failures?.length
-    ? `<details><summary>⚠️ ${r.failures.length} failure(s)</summary>${tableHTML(r.failures)}</details>` : "";
+    ? `<details><summary>${r.failures.length} failure(s)</summary>${tableHTML(r.failures)}</details>` : "";
 
   out.innerHTML = `
-    <div class="banner">✅ Resolved to carbn_loan_id(s) — click one to view its loan_folder_mapping record</div>
+    <div class="banner">Resolved carbn_loan_id(s). Select one to open the loan_folder_mapping record.</div>
     <div class="ids" style="margin:10px 0">${ids}</div>
     <div id="loan-view"></div>
     <div class="metrics">
@@ -366,11 +464,11 @@ function renderSearch(ms) {
       <div class="metric"><span class="muted">Link hops followed</span><b>${r.hops_followed || 0}</b></div>
     </div>
     <p class="muted">Query strategy: <b>${esc(r.search_mode || "auto")}</b>${r.escalated_databases?.length ? " — escalated: " + esc(r.escalated_databases.join(", ")) : ""}${ms != null ? ` · ${ms} ms` : ""}</p>
-    <details><summary>🔗 ${r.resolved_ids.length} id(s) searched downstream</summary>${chips(r.resolved_ids, 99)}</details>
-    <p><button class="btn" id="dl-json">⬇ Download full result as JSON</button></p>
+    <details><summary>${r.resolved_ids.length} id(s) searched downstream</summary>${chips(r.resolved_ids, 99)}</details>
+    <p><button class="btn" id="dl-json">Download JSON</button></p>
     <h3>Tables</h3>
     <p class="muted">Click a card to show only that table's records. Click again to clear.</p>
-    ${state.selectedTable ? `<p><button class="btn" id="show-all">⟲ Show all tables</button></p>` : ""}
+    ${state.selectedTable ? `<p><button class="btn" id="show-all">Show all tables</button></p>` : ""}
     ${cards}
     <div id="table-detail">${detail}</div>
     ${fail}
@@ -402,7 +500,7 @@ function renderSearch(ms) {
 function renderMatch(m) {
   const values = m.matched_values || [m.matched_value];
   const via = m.hop > 0 ? `<div class="muted">↪ discovered via <code>${esc(m.discovered_via)}</code></div>` : "";
-  const cap = m.rows.length >= 500 ? `<p class="muted">⚠️ Hit the row cap — narrow the search if you need the complete set.</p>` : "";
+  const cap = m.rows.length >= 500 ? `<p class="muted">Row cap reached. Narrow the search for a complete set.</p>` : "";
   return `<div class="card" style="margin:10px 0">
     <div class="row">
       ${hopBadge(m.hop)}
@@ -438,8 +536,8 @@ function renderLoan(box, id, row, history) {
   if (!state.editing) {
     box.innerHTML = `<div class="card">
       <div class="row">
-        <b>📄 cam.loan_folder_mapping — <code>${esc(id)}</code></b>
-        <button class="btn warn" id="edit-loan">✏️ Edit</button>
+        <b>cam.loan_folder_mapping — <code>${esc(id)}</code></b>
+        <button class="btn warn" id="edit-loan">Edit</button>
       </div>
       <div class="split" style="margin-top:10px">
         <div><p class="muted">Top-level columns</p>${tableHTML(Object.entries(top).map(([field,value]) => ({field, value})))}</div>
@@ -455,13 +553,13 @@ function renderLoan(box, id, row, history) {
   const inputs = fields.map(k => `<label>${esc(k)}<input data-field="${esc(k)}" value="${esc(top[k] == null ? "" : top[k])}" /></label>`).join("");
   const attrText = typeof attrsObj === "object" ? JSON.stringify(attrsObj ?? {}, null, 2) : String(attrs ?? "{}");
   box.innerHTML = `<div class="warnbox">
-    <div class="row"><b>📄 cam.loan_folder_mapping — <code>${esc(id)}</code> 🟠 EDIT MODE</b>
-      <button class="btn" id="cancel-edit">✖ Cancel</button></div>
+    <div class="row"><b>cam.loan_folder_mapping — <code>${esc(id)}</code> · Edit mode</b>
+      <button class="btn" id="cancel-edit">Cancel</button></div>
     <p class="muted">Edit any field below, then Save. ${esc(state.meta.master_key_column)} can't be changed here.</p>
     <div class="fields">${inputs}</div>
     <label>${esc(state.meta.master_key_column)}<input value="${esc(id)}" disabled /></label>
     <label>attributes (raw JSON)<textarea id="edit-attrs">${esc(attrText)}</textarea></label>
-    <button class="btn primary" id="save-loan">💾 Save changes</button>
+    <button class="btn primary" id="save-loan">Save changes</button>
     <div id="save-confirm"></div>
     ${renderHistory(history)}
   </div>`;
@@ -485,11 +583,11 @@ function renderLoan(box, id, row, history) {
       return;
     }
     show(document.getElementById("save-confirm"), `<div class="warnbox">
-      <p>⚠️ You're about to update <b>${diffs.length}</b> field(s) in <code>cam.loan_folder_mapping</code> for <code>${esc(id)}</code>.</p>
+      <p>Confirm update of <b>${diffs.length}</b> field(s) in <code>cam.loan_folder_mapping</code> for <code>${esc(id)}</code>.</p>
       <ul>${diffs.map(([k,o,n]) => `<li><b>${esc(k)}</b>: <code>${esc(o)}</code> → <code>${esc(n)}</code></li>`).join("")}</ul>
       <div class="row">
-        <button class="btn primary" id="confirm-save">✅ Yes, save</button>
-        <button class="btn" id="cancel-save">✖ Cancel</button>
+        <button class="btn primary" id="confirm-save">Confirm save</button>
+        <button class="btn" id="cancel-save">Cancel</button>
       </div>
     </div>`);
     document.getElementById("cancel-save").addEventListener("click", () => show(document.getElementById("save-confirm"), ""));
@@ -508,17 +606,17 @@ function renderLoan(box, id, row, history) {
 
 function renderHistory(history) {
   if (!history.length) return "";
-  return `<details open><summary>🕘 Edit history (${history.length})</summary>${history.map(e => {
+  return `<details open><summary>Edit history (${history.length})</summary>${history.map(e => {
     const ts = String(e.ts || "").slice(0,19).replace("T"," ");
-    const label = e.action === "edit" ? "✏️ Edited" : "↩ Restored";
+    const label = e.action === "edit" ? "Edited" : "Restored";
     const changes = Object.entries(e.changes || {}).map(([k,d]) =>
       `<div><b>${esc(k)}</b>: <code>${esc(d.old)}</code> → <code>${esc(d.new)}</code></div>`
     ).join("");
     return `<div class="hist" data-hid="${esc(e.id)}">
       <b>${label}</b> · ${esc(ts)}${changes}
       <div class="row" style="margin-top:6px">
-        <button class="btn" data-restore="${esc(e.id)}">↩ Restore this version</button>
-        <button class="btn danger" data-del="${esc(e.id)}">🗑️ Delete entry</button>
+        <button class="btn" data-restore="${esc(e.id)}">Restore this version</button>
+        <button class="btn danger" data-del="${esc(e.id)}">Delete entry</button>
       </div>
     </div>`;
   }).join("")}</details>`;
@@ -616,9 +714,9 @@ function renderQuery() {
     const cols = Object.keys(r.rows[0]);
     const keyDefault = cols.includes("id") ? "id" : cols[0];
     edit = `<div class="card" style="margin-top:12px">
-      <b>✏️ Edit a row in <code>${esc(r.table.schema)}.${esc(r.table.table)}</code></b>
+      <b>Edit a row in <code>${esc(r.table.schema)}.${esc(r.table.table)}</code></b>
       <div class="warnbox" style="margin-top:8px">
-        <p class="muted">🎯 Choose which row you're editing</p>
+        <p class="muted">Select the row to edit</p>
         <div class="fields">
           <label>Key column<select id="cq-key-col">${cols.map(c => `<option ${c===keyDefault?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
           <label>Row to edit<select id="cq-key-val"></select></label>
@@ -627,10 +725,10 @@ function renderQuery() {
       <div id="cq-edit-fields"></div>
     </div>`;
   } else if (r.rows.length) {
-    edit = `<p class="muted">ℹ️ Editing isn't available — this isn't a plain single-table SELECT.</p>`;
+    edit = `<p class="muted">Editing is available only for a single-table SELECT.</p>`;
   }
   out.innerHTML = `${tableHTML(r.rows)}
-    ${r.rows.length ? `<p><button class="btn" id="cq-dl">⬇ Download results as JSON</button></p>` : ""}
+    ${r.rows.length ? `<p><button class="btn" id="cq-dl">Download JSON</button></p>` : ""}
     ${edit}`;
   const dl = document.getElementById("cq-dl");
   if (dl) dl.addEventListener("click", () => {
@@ -662,7 +760,7 @@ function bindCqEdit() {
       `<label>${esc(k)}<input data-cq="${esc(k)}" value="${esc(row[k] == null ? "" : row[k])}" /></label>`
     ).join("")}</div>
     <label>${esc(col)}<input value="${esc(val)}" disabled /></label>
-    <div class="row"><button class="btn primary" id="cq-save-row">💾 Save changes</button></div>
+    <div class="row"><button class="btn primary" id="cq-save-row">Save changes</button></div>
     <div id="cq-save-confirm"></div>
     <div id="cq-row-hist"></div>`;
     document.getElementById("cq-save-row").addEventListener("click", () => confirmCqSave(row, col, val));
@@ -686,9 +784,9 @@ function confirmCqSave(row, keyCol, keyVal) {
   const box = document.getElementById("cq-save-confirm");
   if (!Object.keys(changes).length) { show(box, `<p class="muted">No changes to save.</p>`); return; }
   show(box, `<div class="warnbox">
-    <p>⚠️ Update <b>${Object.keys(changes).length}</b> field(s) in <code>${esc(state.cq.database)}.${esc(state.cq.table.schema)}.${esc(state.cq.table.table)}</code> where <code>${esc(keyCol)} = ${esc(keyVal)}</code>?</p>
+    <p>Confirm update of <b>${Object.keys(changes).length}</b> field(s) in <code>${esc(state.cq.database)}.${esc(state.cq.table.schema)}.${esc(state.cq.table.table)}</code> where <code>${esc(keyCol)} = ${esc(keyVal)}</code>.</p>
     <ul>${Object.entries(diffs).map(([k,d]) => `<li><b>${esc(k)}</b>: <code>${esc(d.old)}</code> → <code>${esc(d.new)}</code></li>`).join("")}</ul>
-    <div class="row"><button class="btn primary" id="cq-yes">✅ Yes, save</button><button class="btn" id="cq-no">✖ Cancel</button></div>
+    <div class="row"><button class="btn primary" id="cq-yes">Confirm save</button><button class="btn" id="cq-no">Cancel</button></div>
   </div>`);
   document.getElementById("cq-no").addEventListener("click", () => show(box, ""));
   document.getElementById("cq-yes").addEventListener("click", async () => {
@@ -737,8 +835,8 @@ async function loadRecents() {
       <span class="muted">${esc(ts)}</span>
       <pre>${esc(snippet)}</pre>
       <div class="row">
-        <button class="btn" data-load="${esc(q.id)}">▶ Load</button>
-        <button class="btn danger" data-rm="${esc(q.id)}">🗑 Remove</button>
+        <button class="btn" data-load="${esc(q.id)}">Load</button>
+        <button class="btn danger" data-rm="${esc(q.id)}">Remove</button>
       </div>
     </div>`;
   }).join("");
