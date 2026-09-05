@@ -63,3 +63,5 @@ Charter: [`AGENT-3722-agent-affinity-ultimate-fluency.md`](./AGENT-3722-agent-af
 **Phase 1 shipped:** `face` object on `compile_mission` JSON (Rust + Python). Derived from `next_calls` / `recovery_hint` / `prompt_ir.signals`. Select and Ĵ tables unchanged. No new playbook. Council last-reply still `done`. Ponytail still never surgery-first.
 
 **Phase 2 shipped:** `--print-config` on `scripts/cursor_local_mcp.py` emits a first-party `fluency_ritual` object for cursor / gemini / claude / generic. Cursor `mcpServers` entry stays the CTXPACK-2001 shape. No token in the snippet. `mcp_tools_new=0`.
+
+**Phase 3 shipped:** lovability suite F15–F18 (`run_lovability_eval`, next to the 3703 harness). Compile-first / unmissable next move / recovery-as-playbook / cheap first stream. Select unchanged. `|P|=20`. `mcp_tools_new=0`.

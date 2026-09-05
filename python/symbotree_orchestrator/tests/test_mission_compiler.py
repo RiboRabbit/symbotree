@@ -17,6 +17,8 @@ from symbotree_orchestrator.mission_compiler import (
     compile_prompt_ir,
     compile_team,
     harness_optimal_beats_naive,
+    LOVABILITY_MIN_RATE,
+    run_lovability_eval,
     mcp_mission_refuse,
     run_scripted_eval,
 )
@@ -985,3 +987,15 @@ def test_fluency_3722_face_envelope_first_party():
     assert done["face"]["next_move_plain"] == "Stop. No next tool call."
     assert len(_PLAYBOOKS) == 20
     assert len(_PLAYBOOKS) <= MAX_PLAYBOOKS
+
+
+def test_fluency_3722_lovability_suite_gate():
+    report = run_lovability_eval()
+    assert report["gate_pass"] is True, report
+    assert report["f15_compile_first"] >= LOVABILITY_MIN_RATE
+    assert report["f16_unmissable_next"] >= LOVABILITY_MIN_RATE
+    assert report["f17_recovery_playbook"] == 1.0
+    assert report["f18_cheap_first_stream"] >= LOVABILITY_MIN_RATE
+    assert report["mcp_tools_new"] == 0
+    assert report["playbook_count"] == 20
+    assert report["fixture_count"] >= 20

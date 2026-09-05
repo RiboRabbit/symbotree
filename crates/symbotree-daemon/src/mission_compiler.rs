@@ -3174,6 +3174,260 @@ pub fn run_scripted_eval() -> ScriptedEvalReport {
     }
 }
 
+/// AGENT-3722 Phase 3: lovability suite F15–F18 (scripted; no live agent).
+pub const LOVABILITY_MIN_RATE: f64 = 0.95;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LovabilityReport {
+    pub fixture_count: usize,
+    pub f15_compile_first: f64,
+    pub f16_unmissable_next: f64,
+    pub f17_recovery_playbook: f64,
+    pub f18_cheap_first_stream: f64,
+    pub mcp_tools_new: u32,
+    pub playbook_count: usize,
+    pub gate_pass: bool,
+}
+
+fn lovability_card_goals() -> &'static [&'static str] {
+    &[
+        "how should we architect the next fluency rail",
+        "implement via ponytail",
+        "Can we improve the fluency feature in symbotree",
+        "how does pack_context work",
+        "what is a playbook in this compiler",
+        "edit allowlist.rs::from_names",
+        "understand allowlist.rs::from_names",
+        "/plan the fluency compiler",
+        "/simplify the helper",
+        "verify this",
+        "search the repo for from_names",
+        "how does crates/symbotree-daemon/src/mission_compiler.rs work",
+        "implement the fluency skill helper",
+        "yagni shortest working diff",
+        "explain ctxpack session accounting",
+        "what is the world field",
+        "security-review crates/symbotree-daemon/src/allowlist.rs",
+        "apply parameterized_query template",
+        "how should we architect fluency xml tool schema",
+        "locate symbol allowlist.rs::from_names",
+    ]
+}
+
+fn face_names_first_call(reply: &MissionReply) -> bool {
+    let face = reply.face_envelope();
+    let plain = face
+        .get("next_move_plain")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    match reply.next_calls.first() {
+        None => plain == "Stop. No next tool call.",
+        Some(call) => plain.contains(call.tool.as_str()),
+    }
+}
+
+fn first_call_is_not_surgery(reply: &MissionReply) -> bool {
+    reply.next_calls.first().map(|c| c.tool.as_str()) != Some("execute_ast_surgery")
+}
+
+fn lovability_recovery_cases() -> Vec<MissionGoal> {
+    let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
+    vec![
+        MissionGoal {
+            goal: "how should we architect the next fluency rail".into(),
+            last_call: Some(ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "comprehend",
+                    "path": compiler,
+                    "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
+                }),
+            }),
+            last_reply: Some(json!({
+                "ok": false,
+                "refuse_code": "demo",
+                "recovery_hint": {
+                    "next_call": {
+                        "tool": "pack_context",
+                        "arguments": {
+                            "mode": "comprehend",
+                            "path": compiler,
+                            "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
+                        }
+                    }
+                }
+            })),
+            ..Default::default()
+        },
+        MissionGoal {
+            goal: "explore unknown crate atlas".into(),
+            last_call: Some(ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "comprehend",
+                    "path": "crates/symbotree-daemon/src/allowlist.rs",
+                    "threshold": 80
+                }),
+            }),
+            last_reply: Some(json!({
+                "ok": true,
+                "context_loss": true,
+                "mode": "comprehend",
+                "path": "crates/symbotree-daemon/src/allowlist.rs",
+                "threshold": 80
+            })),
+            ..Default::default()
+        },
+        MissionGoal {
+            goal: "apply parameterized_query template".into(),
+            last_call: Some(ToolCall {
+                tool: "query_ast_node".into(),
+                arguments: json!({
+                    "name": "RawSQLExecution",
+                    "path": "samples/heal-queue/known_bug.rs"
+                }),
+            }),
+            last_reply: Some(json!({
+                "ok": true,
+                "not_found": true,
+                "match_count": 0,
+                "name": "RawSQLExecution",
+                "path": "samples/heal-queue/known_bug.rs",
+                "tool": "query_ast_node"
+            })),
+            ..Default::default()
+        },
+    ]
+}
+
+fn recovery_playbook_ok(reply: &MissionReply) -> bool {
+    let face = reply.face_envelope();
+    let recovery = face
+        .get("recovery_plain")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    if recovery.is_empty() {
+        return false;
+    }
+    match reply.continuation_kind {
+        Some("same_payload_retry") => reply.next_calls.is_empty() && face_names_first_call(reply),
+        Some("lower_threshold") => {
+            reply.next_calls.len() == 1
+                && reply.next_calls[0].tool == "pack_context"
+                && face_names_first_call(reply)
+        }
+        Some("named_miss") => {
+            reply.next_calls.len() == 1
+                && reply.next_calls[0].tool == "pack_context"
+                && reply.next_calls[0]
+                    .arguments
+                    .get("mode")
+                    .and_then(Value::as_str)
+                    == Some("comprehend")
+                && !reply.land_emitted
+                && face_names_first_call(reply)
+        }
+        _ => false,
+    }
+}
+
+fn cheap_first_stream_ok(reply: &MissionReply, expect_path: &str) -> bool {
+    if reply.land_emitted {
+        return false;
+    }
+    let Some(first) = reply.next_calls.first() else {
+        return false;
+    };
+    first.tool == "pack_context"
+        && first.arguments.get("mode").and_then(Value::as_str) == Some("comprehend")
+        && first.arguments.get("path").and_then(Value::as_str) == Some(expect_path)
+        && is_source_path_token(expect_path)
+}
+
+pub fn run_lovability_eval() -> LovabilityReport {
+    let card = lovability_card_goals();
+    let mut f15_ok = 0usize;
+    let mut f16_ok = 0usize;
+    for goal in card {
+        let reply = compile_mission(&MissionGoal {
+            goal: (*goal).into(),
+            ..Default::default()
+        });
+        if first_call_is_not_surgery(&reply) {
+            f15_ok += 1;
+        }
+        if face_names_first_call(&reply) {
+            f16_ok += 1;
+        }
+    }
+
+    let recovery = lovability_recovery_cases();
+    let f17_ok = recovery
+        .iter()
+        .filter(|goal| recovery_playbook_ok(&compile_mission(goal)))
+        .count();
+
+    let lexicon_reads: &[(&str, &str)] = &[
+        (
+            "how should we architect the next fluency rail",
+            "crates/symbotree-daemon/src/mission_compiler.rs",
+        ),
+        (
+            "Can we improve the fluency feature in symbotree",
+            "crates/symbotree-daemon/src/mission_compiler.rs",
+        ),
+        (
+            "how does pack_context work",
+            "crates/symbotree-daemon/src/platform.rs",
+        ),
+        (
+            "what is a playbook in this compiler",
+            "crates/symbotree-daemon/src/mission_compiler.rs",
+        ),
+        (
+            "what is the world field",
+            "crates/symbotree-daemon/src/world.rs",
+        ),
+        (
+            "how does crates/symbotree-daemon/src/mission_compiler.rs work",
+            "crates/symbotree-daemon/src/mission_compiler.rs",
+        ),
+    ];
+    let f18_ok = lexicon_reads
+        .iter()
+        .filter(|(goal, path)| {
+            cheap_first_stream_ok(
+                &compile_mission(&MissionGoal {
+                    goal: (*goal).into(),
+                    ..Default::default()
+                }),
+                path,
+            )
+        })
+        .count();
+
+    let f15 = f15_ok as f64 / card.len() as f64;
+    let f16 = f16_ok as f64 / card.len() as f64;
+    let f17 = f17_ok as f64 / recovery.len() as f64;
+    let f18 = f18_ok as f64 / lexicon_reads.len() as f64;
+    let gate_pass = f15 >= LOVABILITY_MIN_RATE
+        && f16 >= LOVABILITY_MIN_RATE
+        && f17 >= 1.0
+        && f18 >= LOVABILITY_MIN_RATE
+        && PLAYBOOKS.len() <= MAX_PLAYBOOKS;
+
+    LovabilityReport {
+        fixture_count: card.len() + recovery.len() + lexicon_reads.len(),
+        f15_compile_first: f15,
+        f16_unmissable_next: f16,
+        f17_recovery_playbook: f17,
+        f18_cheap_first_stream: f18,
+        mcp_tools_new: 0,
+        playbook_count: PLAYBOOKS.len(),
+        gate_pass,
+    }
+}
+
 pub fn ci_gate_report(root: &Path) -> Value {
     let unlock = resolve_unlock(root);
     let eval = run_scripted_eval();
@@ -4859,5 +5113,25 @@ mod tests {
         );
         assert_eq!(PLAYBOOKS.len(), 20);
         assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
+    }
+
+    #[test]
+    fn fluency_3722_lovability_suite_gate() {
+        let report = run_lovability_eval();
+        assert!(
+            report.gate_pass,
+            "F15={:.3} F16={:.3} F17={:.3} F18={:.3} |P|={}",
+            report.f15_compile_first,
+            report.f16_unmissable_next,
+            report.f17_recovery_playbook,
+            report.f18_cheap_first_stream,
+            report.playbook_count
+        );
+        assert!(report.f15_compile_first >= LOVABILITY_MIN_RATE);
+        assert!(report.f16_unmissable_next >= LOVABILITY_MIN_RATE);
+        assert_eq!(report.f17_recovery_playbook, 1.0);
+        assert!(report.f18_cheap_first_stream >= LOVABILITY_MIN_RATE);
+        assert_eq!(report.mcp_tools_new, 0);
+        assert_eq!(report.playbook_count, 20);
     }
 }

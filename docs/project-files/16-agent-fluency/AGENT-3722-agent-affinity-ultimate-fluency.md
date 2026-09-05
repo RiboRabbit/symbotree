@@ -1,6 +1,6 @@
 # AGENT-3722 | Agent Affinity — personification + playbooks + orchestration
 
-**Status:** Phase 0 charter + Phase 1 Face + Phase 2 print-config ritual implemented. Compiler select is unchanged. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
+**Status:** Phase 0–3 implemented (charter, Face, print-config ritual, lovability suite). Compiler select is unchanged. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
 **Epic:** AGENT-3700 follow-on (same field; not a second world).  
 **Product name:** Agent Affinity — the Face of Fluency.  
 **Ship shape:** library + Cursor skill / orchestrator first. `mcp_tools_new=0`.  
@@ -240,11 +240,11 @@ The corpus stays at `/tmp/prompt-corpora` (or equivalent, out of git). This tick
 **Claim:** a second MCP client can compile-first without reading FLUENCY.md end-to-end.  
 **Gate:** `mcp_tools_new=0`; no token in config (1802/2001 hygiene); cursor `mcpServers` entry unchanged.
 
-### Phase 3 — lovability suite F15–F18
+### Phase 3 — lovability suite F15–F18 — **implemented**
 
-**Build:** scripted eval next to 3703 harness.  
-**Deps:** Phase 1.  
-**Metric:** F15–F17 \(\ge 0.95\); F18 = no land on lexicon design/read.
+**Build:** `run_lovability_eval` next to the 3703 `run_scripted_eval` harness (Rust + Python). Integration: `crates/symbotree-daemon/tests/agent_3722_lovability_suite.rs`.  
+**Deps:** Phase 1 Face.  
+**Metric:** F15–F16 \(\ge 0.95\); F17 \(=1.0\); F18 \(\ge 0.95\) (no land on lexicon design/read; first pack is comprehend on the bound FILE).
 
 ### Phase 4 — self-evolution runbook
 
