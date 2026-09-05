@@ -44,4 +44,6 @@ Root-cause trace for the `infer_last_call` fix (why a bare `"tool"` field on a r
 
 Charter: [`AGENT-3721-prompt-ir-fluency-upgrade.md`](./AGENT-3721-prompt-ir-fluency-upgrade.md). Structure-only taxonomy: [`AGENT-3721-prompt-pattern-taxonomy.json`](./AGENT-3721-prompt-pattern-taxonomy.json).
 
-**Phase 1 shipped:** product-term lexicon (word-boundary) binds `fluency` / `playbook` → `crates/symbotree-daemon/src/mission_compiler.rs` and `pack_context` / `ctxpack` → `crates/symbotree-daemon/src/platform.rs`. An explicit source-file token still wins. “improve fluency” compiles to `comprehend_known_file` (Ĵ=80, no land). Unknown product-asks (`improve the frobnicator`) still explore. Job A `improve path::name` stays Ĵ=220. `mcp_tools_new=0`. Does not reopen `next_open(47)`.
+**Phase 1 shipped:** product-term lexicon (word-boundary) binds `fluency` / `playbook` → `crates/symbotree-daemon/src/mission_compiler.rs` and `pack_context` / `ctxpack` → `crates/symbotree-daemon/src/platform.rs`. An explicit source-file token still wins. “improve fluency” compiles to `comprehend_known_file` (Ĵ=80, no land). Unknown product-asks (`improve the frobnicator`) still explore. Job A `improve path::name` stays Ĵ=220.
+
+**Phase 2 shipped:** `PromptIR` gathers intent bits + lexicon + signals; `initiation_matches` reads that record. Select is still \(O(|P|)\) argmin of \(\hat J\). No new playbook. Reply field `prompt_ir`. Golden: [`AGENT-3721-prompt-ir-golden.json`](./AGENT-3721-prompt-ir-golden.json). `mcp_tools_new=0`. Does not reopen `next_open(47)`.

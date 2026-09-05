@@ -1,6 +1,6 @@
 # AGENT-3721 | Fluency Prompt-IR + product-term bind
 
-**Status:** Phase 1 implemented (product-term lexicon, Read-only bind). Phase 2+ not started. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
+**Status:** Phase 2 implemented (`PromptIR` + golden). Phase 3+ (`council_design`) not started. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
 **Epic:** AGENT-3700 follow-on (same field; not a second world).  
 **Product name:** Fluency.  
 **Ship shape:** library + Cursor skill / orchestrator first. `mcp_tools_new=0`.  
@@ -214,9 +214,9 @@ If closed-form Admit for “any English task” is wanted: **intractable**. Subs
 **Gate:** replace the 3716 lock that *requires* land on improve-fluency; keep a fixture that unknown “improve the frobnicator” still explores.  
 **QA:** word-boundary (`contains_word`); “fluency” inside a path token does not double-bind.
 
-### Phase 2 — Prompt-IR struct (no new playbook)
+### Phase 2 — Prompt-IR struct (no new playbook) — **implemented**
 
-**Build:** `PromptIR` filled by existing intent fns + lexicon + signal bits; `initiation_matches` reads IR.  
+**Build:** `PromptIR` filled by existing intent fns + lexicon + signal bits; `initiation_matches` reads IR. Golden: [`AGENT-3721-prompt-ir-golden.json`](./AGENT-3721-prompt-ir-golden.json) (≥30 goals).  
 **Deps:** Phase 1.  
 **Claim:** one struct, same \(|P|\).  
 **Metric:** golden JSON of IR for 30 goals; byte-stable.  

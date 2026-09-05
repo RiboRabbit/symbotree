@@ -6,7 +6,8 @@
 //! `mutate_via_template` is Full after AGENT-3715 (Fluency K_core Mut rail).
 //! AGENT-3717 continuation: `--last-reply` binds query→edit, narrows clamp,
 //! lowers threshold on `context_loss`, and refuses same-payload retry.
-//! MCP tool `mission` stays unregistered (`mcp_tools_new=0`). Reply surface fields unchanged.
+//! MCP tool `mission` stays unregistered (`mcp_tools_new=0`). AGENT-3721 adds
+//! `prompt_ir` on ok compile replies (select still argmin \(\hat J\)).
 //!
 //! Hard rule: known `(path, name)` → NEVER land/roam first; emit
 //! `query_ast_node` → `pack_context` edit (or Loc-only query) — never land.
@@ -107,6 +108,8 @@ pub struct MissionReply {
     /// AGENT-3717/3718: bind_edit | bind_surgery | narrow_clamp | lower_threshold
     /// | recovery_hint | named_miss | advance | same_payload_retry | done | none
     pub continuation_kind: Option<&'static str>,
+    /// AGENT-3721 Phase 2: Prompt-IR (select still argmin Ĵ over matches).
+    pub prompt_ir: Option<Value>,
 }
 
 impl MissionReply {
@@ -155,6 +158,7 @@ impl MissionReply {
             } else {
                 None
             },
+            "prompt_ir": self.prompt_ir,
         })
     }
 }
@@ -507,14 +511,18 @@ const PRODUCT_TERM_LEXICON: &[(&str, &str)] = &[
     ),
 ];
 
-fn lexicon_path_from_goal(goal: &str) -> Option<String> {
+fn lexicon_hit_from_goal(goal: &str) -> Option<(&'static str, &'static str)> {
     let g = goal.to_ascii_lowercase();
     for (term, path) in PRODUCT_TERM_LEXICON {
         if contains_word(&g, term) {
-            return Some((*path).to_string());
+            return Some((*term, *path));
         }
     }
     None
+}
+
+fn lexicon_path_from_goal(goal: &str) -> Option<String> {
+    lexicon_hit_from_goal(goal).map(|(_, p)| p.to_string())
 }
 
 /// Word match that does not fire on `crates/` when looking for `crate`.
@@ -683,6 +691,226 @@ fn world_navigate_intent(g: &str) -> bool {
         || g.contains("path to")
 }
 
+fn loc_intent(g: &str) -> bool {
+    g.contains("locate")
+        || g.contains("find symbol")
+        || g.contains("query_ast")
+        || g.contains("where is symbol")
+}
+
+fn sast_intent(g: &str) -> bool {
+    g.contains("sast")
+        || g.contains("vuln")
+        || g.contains("security scan")
+        || (g.contains("scan") && !g.contains("heal"))
+}
+
+fn heal_intent(g: &str) -> bool {
+    g.contains("heal")
+}
+
+fn soak_intent(g: &str) -> bool {
+    g.contains("soak")
+        || g.contains("cum_hub_cov")
+        || g.contains("e-infinity")
+        || g.contains("e∞")
+        || g.contains("einf")
+        || g.contains("hub floor")
+        || g.contains("force unseen")
+        || g.contains("coverage schedule")
+        || g.contains("scheduled coverage")
+        || g.contains("unseen hub")
+}
+
+fn explore_words(g: &str) -> bool {
+    g.contains("explore")
+        || g.contains("unknown")
+        || g.contains("atlas")
+        || contains_word(g, "crate")
+        || g.contains("where is")
+        || g.contains("find file")
+}
+
+fn closed_loop_intent(g: &str) -> bool {
+    g.contains("promote")
+        || g.contains("closed-loop")
+        || g.contains("closed loop")
+        || g.contains("list_promote")
+        || g.contains("status check")
+        || (g.contains("status")
+            && (g.contains("closed") || g.contains("promote") || g.contains("loop")))
+}
+
+fn resume_intent(g: &str) -> bool {
+    g.contains("resume")
+        || g.contains("null-delta")
+        || g.contains("null delta")
+        || g.contains("evolve")
+        || g.contains("since=h(s)")
+        || g.contains("never_reland")
+}
+
+fn verify_apply_intent(g: &str, known: bool) -> bool {
+    g.contains("verify on apply")
+        || g.contains("verify_on_apply")
+        || g.contains("verify bundle")
+        || g.contains("fail-closed verify")
+        || g.contains("fail closed verify")
+        || (g.contains("verify") && g.contains("apply") && !known)
+}
+
+fn l5_intent(g: &str) -> bool {
+    g.contains("l5 promote")
+        || g.contains("l5_promote")
+        || g.contains("human_unlock_3710")
+        || g.contains("promote_ready")
+        || g.contains("poa merge")
+        || g.contains("human merge promote")
+}
+
+fn design_intent(g: &str) -> bool {
+    g.contains("how should we") || contains_word(g, "architect") || contains_word(g, "design")
+}
+
+fn prompt_signals(g: &str) -> PromptSignals {
+    PromptSignals {
+        plan: contains_word(g, "plan") || g.contains("planning"),
+        verify: g.contains("verify") || g.contains("verification"),
+        memory: contains_word(g, "memory"),
+        refuse: g.contains("refuse") || g.contains("refusal"),
+        skill: contains_word(g, "skill"),
+        loop_bit: contains_word(g, "loop") || g.contains("autonomous-loop"),
+        xml_tools: g.contains("xml") || g.contains("antml") || g.contains("<tool"),
+    }
+}
+
+/// AGENT-3721 Phase 2: one feature record. Select remains \(O(|P|)\) argmin of \(\hat J\).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct PromptSignals {
+    pub plan: bool,
+    pub verify: bool,
+    pub memory: bool,
+    pub refuse: bool,
+    pub skill: bool,
+    #[serde(rename = "loop")]
+    pub loop_bit: bool,
+    pub xml_tools: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct PromptIR {
+    pub mode: &'static str,
+    pub path: Option<String>,
+    pub name: Option<String>,
+    pub lexicon_term: Option<&'static str>,
+    pub kind: Option<&'static str>,
+    pub comprehend: bool,
+    pub improve: bool,
+    pub ponytail: bool,
+    pub edit: bool,
+    pub mutate: bool,
+    pub greenfield: bool,
+    pub non_ast: bool,
+    pub design: bool,
+    pub loc: bool,
+    pub sast: bool,
+    pub scan: bool,
+    pub heal: bool,
+    pub soak: bool,
+    pub heavy_roam: bool,
+    pub world_navigate: bool,
+    pub closed_loop: bool,
+    pub resume: bool,
+    pub verify_apply: bool,
+    pub l5: bool,
+    pub explore_words: bool,
+    pub signals: PromptSignals,
+}
+
+impl PromptIR {
+    pub fn to_json(&self) -> Value {
+        serde_json::to_value(self).unwrap_or(Value::Null)
+    }
+
+    pub fn known(&self) -> bool {
+        self.path.is_some() && self.name.is_some()
+    }
+
+    pub fn path_only(&self) -> bool {
+        self.path.is_some() && self.name.is_none()
+    }
+}
+
+fn prompt_mode(ir: &PromptIR) -> &'static str {
+    if ir.mutate {
+        "Mut"
+    } else if ir.greenfield {
+        "New"
+    } else if ir.non_ast {
+        "NonAst"
+    } else if ir.l5 {
+        "Prom"
+    } else if ir.verify_apply {
+        "Ver"
+    } else if ir.ponytail {
+        "Implement"
+    } else if ir.design && !ir.edit {
+        "Design"
+    } else if ir.comprehend && (ir.path.is_some() || ir.name.is_some() || ir.lexicon_term.is_some())
+    {
+        "Read"
+    } else if ir.comprehend || ir.improve || ir.explore_words {
+        "Explore"
+    } else if ir.loc || ir.sast || ir.heal {
+        "Read"
+    } else if ir.closed_loop || ir.resume {
+        "Ver"
+    } else {
+        "Explore"
+    }
+}
+
+/// Compile Prompt-IR from a goal and already-resolved path/name (Phase 1 lexicon included).
+pub fn compile_prompt_ir(
+    goal_text: &str,
+    path: &Option<String>,
+    name: &Option<String>,
+) -> PromptIR {
+    let g = goal_text.to_ascii_lowercase();
+    let known = path.is_some() && name.is_some();
+    let lexicon_term = lexicon_hit_from_goal(goal_text).map(|(t, _)| t);
+    let mut ir = PromptIR {
+        mode: "Explore",
+        path: path.clone(),
+        name: name.clone(),
+        lexicon_term,
+        kind: k_core_kind_from_goal(goal_text),
+        comprehend: comprehend_intent(&g),
+        improve: improve_intent(&g),
+        ponytail: ponytail_intent(&g),
+        edit: edit_intent(&g),
+        mutate: mutate_template_intent(&g),
+        greenfield: greenfield_intent(&g),
+        non_ast: non_ast_intent(&g),
+        design: design_intent(&g),
+        loc: loc_intent(&g),
+        sast: sast_intent(&g),
+        scan: g.contains("sast") || g.contains("scan"),
+        heal: heal_intent(&g),
+        soak: soak_intent(&g),
+        heavy_roam: heavy_roam_intent(&g),
+        world_navigate: world_navigate_intent(&g),
+        closed_loop: closed_loop_intent(&g),
+        resume: resume_intent(&g),
+        verify_apply: verify_apply_intent(&g, known),
+        l5: l5_intent(&g),
+        explore_words: explore_words(&g),
+        signals: prompt_signals(&g),
+    };
+    ir.mode = prompt_mode(&ir);
+    ir
+}
+
 /// Non-NAV Mut/New/Ver rails may keep selection on a known `path::name`.
 /// Land-emitting / status playbooks still restore locate_edit (Job A).
 fn keep_selected_on_known(id: &str) -> bool {
@@ -714,128 +942,51 @@ fn resolve_known_symbol(goal: &MissionGoal) -> (Option<String>, Option<String>) 
     (path, name)
 }
 
-fn initiation_matches(
-    p: &Playbook,
-    goal: &MissionGoal,
-    path: &Option<String>,
-    name: &Option<String>,
-) -> bool {
-    let g = goal.goal.to_ascii_lowercase();
-    let known = path.is_some() && name.is_some();
-    let path_only = path.is_some() && name.is_none();
-    let wants_edit = edit_intent(&g);
-    let loc_intent = g.contains("locate")
-        || g.contains("find symbol")
-        || g.contains("query_ast")
-        || g.contains("where is symbol");
-    let has_sast = g.contains("sast")
-        || g.contains("vuln")
-        || g.contains("security scan")
-        || (g.contains("scan") && !g.contains("heal"));
-    let has_heal = g.contains("heal");
-    let soak_intent = g.contains("soak")
-        || g.contains("cum_hub_cov")
-        || g.contains("e-infinity")
-        || g.contains("e∞")
-        || g.contains("einf")
-        || g.contains("hub floor")
-        || g.contains("force unseen")
-        || g.contains("coverage schedule")
-        || g.contains("scheduled coverage")
-        || g.contains("unseen hub");
+fn initiation_matches(p: &Playbook, ir: &PromptIR) -> bool {
+    let known = ir.known();
+    let path_only = ir.path_only();
     match p.id {
         "locate_edit_known_symbol" => {
             known
-                && (wants_edit || (!loc_intent && !ponytail_intent(&g)))
-                && !mutate_template_intent(&g)
-                && !(comprehend_intent(&g) && !wants_edit)
+                && (ir.edit || (!ir.loc && !ir.ponytail))
+                && !ir.mutate
+                && !(ir.comprehend && !ir.edit)
         }
-        "locate_known_symbol" => known && !wants_edit && (loc_intent || comprehend_intent(&g)),
+        "locate_known_symbol" => known && !ir.edit && (ir.loc || ir.comprehend),
         "comprehend_known_file" => {
             path_only
-                && !soak_intent
-                && !has_sast
-                && !has_heal
-                && !mutate_template_intent(&g)
-                && !greenfield_intent(&g)
-                && !non_ast_intent(&g)
-                && !heavy_roam_intent(&g)
-                && !world_navigate_intent(&g)
+                && !ir.soak
+                && !ir.sast
+                && !ir.heal
+                && !ir.mutate
+                && !ir.greenfield
+                && !ir.non_ast
+                && !ir.heavy_roam
+                && !ir.world_navigate
         }
         "explore_unknown_crate" => {
             !known
                 && !path_only
-                && !soak_intent
-                && (g.contains("explore")
-                    || g.contains("unknown")
-                    || g.contains("atlas")
-                    || contains_word(&g, "crate")
-                    || g.contains("where is")
-                    || g.contains("find file")
-                    || comprehend_intent(&g)
-                    || improve_intent(&g))
-                && !heavy_roam_intent(&g)
+                && !ir.soak
+                && (ir.explore_words || ir.comprehend || ir.improve)
+                && !ir.heavy_roam
         }
-        "heavy_roam_explore" => !known && heavy_roam_intent(&g),
-        "sast_known_file" => has_sast && !has_heal && !mutate_template_intent(&g),
+        "heavy_roam_explore" => !known && ir.heavy_roam,
+        "sast_known_file" => ir.sast && !ir.heal && !ir.mutate,
         // `heal_off_by_one` is a K_core Mut kind; substring "heal" must not steal
         // the Ĵ=70 drain rail (or restore Job A on known path::name).
-        "heal_queue_drain" => {
-            has_heal && !has_sast && !g.contains("sast") && !mutate_template_intent(&g)
-        }
-        "heal_sast_known_file" => {
-            has_heal && (g.contains("sast") || g.contains("scan")) && !mutate_template_intent(&g)
-        }
-        "world_navigate" => !soak_intent && world_navigate_intent(&g),
-        "closed_loop_status" => {
-            g.contains("promote")
-                || g.contains("closed-loop")
-                || g.contains("closed loop")
-                || g.contains("list_promote")
-                || g.contains("status check")
-                || (g.contains("status")
-                    && (g.contains("closed") || g.contains("promote") || g.contains("loop")))
-        }
-        "resume_null_delta" => {
-            g.contains("resume")
-                || g.contains("null-delta")
-                || g.contains("null delta")
-                || g.contains("evolve")
-                || g.contains("since=h(s)")
-                || g.contains("never_reland")
-        }
-        // AGENT-3705: New≡Inject(H_file) — Full playbook after roundtrip+evolve gates.
-        "greenfield_inject" => greenfield_intent(&g),
-        // AGENT-3707: NonAst media adapter — keyword match; does not steal Job A
-        // (requires media-specific wording, not bare path::name edit).
-        "non_ast_adapt" => non_ast_intent(&g),
-        // AGENT-3708: scheduled E∞ soak — never auto-match known symbols (Job A).
-        "scheduled_e_infinity_soak" => !known && soak_intent,
-        // AGENT-3709: Verify-on-apply — keyword match; does not steal Job A.
-        "verify_on_apply" => {
-            g.contains("verify on apply")
-                || g.contains("verify_on_apply")
-                || g.contains("verify bundle")
-                || g.contains("fail-closed verify")
-                || g.contains("fail closed verify")
-                || (g.contains("verify") && g.contains("apply") && !known)
-        }
-        // AGENT-3710: L5 — specific keywords only (not bare "promote").
-        "l5_promote_human" => {
-            g.contains("l5 promote")
-                || g.contains("l5_promote")
-                || g.contains("human_unlock_3710")
-                || g.contains("promote_ready")
-                || g.contains("poa merge")
-                || g.contains("human merge promote")
-        }
-        // AGENT-3719 / Ponytail: implement rail. Never steals Job A (edit
-        // path::name), Mut (K_core), explore product-asks, or Read.
-        "ponytail_implement" => ponytail_intent(&g) && !(known && wants_edit),
-        // AGENT-3715 / Fluency: K_core Mut — kind tokens or explicit template wording.
-        // Does not match Job A "edit path::name" or "parameterize SQL helper".
-        "mutate_via_template" => mutate_template_intent(&g),
-        // Remaining stubs never auto-match.
+        "heal_queue_drain" => ir.heal && !ir.sast && !ir.mutate,
+        "heal_sast_known_file" => ir.heal && ir.scan && !ir.mutate,
+        "world_navigate" => !ir.soak && ir.world_navigate,
+        "closed_loop_status" => ir.closed_loop,
+        "resume_null_delta" => ir.resume,
+        "greenfield_inject" => ir.greenfield,
+        "non_ast_adapt" => ir.non_ast,
+        "scheduled_e_infinity_soak" => !known && ir.soak,
+        "verify_on_apply" => ir.verify_apply,
+        "l5_promote_human" => ir.l5,
+        "ponytail_implement" => ir.ponytail && !(known && ir.edit),
+        "mutate_via_template" => ir.mutate,
         _ => false,
     }
 }
@@ -854,13 +1005,14 @@ fn select_playbook<'a>(
             .map(|p| (p, QHonesty::default()))
             .ok_or("unknown_force_playbook");
     }
+    let ir = compile_prompt_ir(&goal.goal, path, name);
     let mut matching: Vec<&'a Playbook> = Vec::new();
     // Linear scan — |P|≤32.
     for p in PLAYBOOKS {
         if p.maturity != PlaybookMaturity::Full {
             continue;
         }
-        if !initiation_matches(p, goal, path, name) {
+        if !initiation_matches(p, &ir) {
             continue;
         }
         matching.push(p);
@@ -1319,6 +1471,7 @@ fn blank_goal_refuse() -> MissionReply {
         q: QHonesty::default(),
         continued: false,
         continuation_kind: None,
+        prompt_ir: None,
     }
 }
 
@@ -1704,6 +1857,7 @@ fn continuation_reply(
         q,
         continued: true,
         continuation_kind: Some(kind),
+        prompt_ir: None,
     }
 }
 
@@ -2064,6 +2218,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
                 q: QHonesty::default(),
                 continued: false,
                 continuation_kind: None,
+                prompt_ir: None,
             };
         }
         Err(_) => {
@@ -2094,6 +2249,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
                 q: QHonesty::default(),
                 continued: false,
                 continuation_kind: None,
+                prompt_ir: None,
             };
         }
     };
@@ -2126,6 +2282,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
             q: q_honesty.clone(),
             continued: false,
             continuation_kind: None,
+            prompt_ir: None,
         };
     }
 
@@ -2201,6 +2358,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
             q: q_honesty.clone(),
             continued: false,
             continuation_kind: None,
+            prompt_ir: None,
         };
     }
 
@@ -2231,6 +2389,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
         q: q_honesty.clone(),
         continued: false,
         continuation_kind: None,
+        prompt_ir: Some(compile_prompt_ir(&goal.goal, &path, &name).to_json()),
     }
 }
 
@@ -3880,5 +4039,68 @@ mod tests {
         });
         assert_eq!(embedded.playbook_id, Some("explore_unknown_crate"));
         assert!(embedded.land_emitted);
+    }
+
+    const PROMPT_IR_GOLDEN_GOALS: &[&str] = &[
+        "Can we improve the fluency feature in symbotree",
+        "Can we improve the frobnicator",
+        "how does crates/symbotree-daemon/src/mission_compiler.rs work",
+        "how does pack_context work",
+        "explain ctxpack session accounting",
+        "what is a playbook in this compiler",
+        "improve crates/symbotree-daemon/src/mission_compiler.rs::initiation_matches",
+        "edit allowlist.rs::from_names",
+        "understand allowlist.rs::from_names",
+        "apply parameterized_query template",
+        "implement via ponytail",
+        "yagni shortest working diff",
+        "How does the mission compiler SelectPlaybook and emit next_calls",
+        "Understand the fluency feature including parameterized_query rails",
+        "compare locate_edit and mutate_via_template",
+        "navigate fluency continent",
+        "navigate path to platform.rs continent",
+        "heavy roam explore roam world.rs outlier T=853",
+        "explore unknown crate atlas",
+        "How are you using the symbotree",
+        "explain how the world atlas works",
+        "verify on apply the bundle",
+        "l5 promote human_unlock_3710",
+        "new file empty module",
+        "json patch heading hub",
+        "sast scan known file",
+        "heal queue drain",
+        "heal sast scan known file",
+        "resume null-delta evolve",
+        "read docs/project-files/16-agent-fluency/FLUENCY.md overview",
+        "implement PromptIR struct for fluency Phase 2",
+        "how should we architect the next fluency rail",
+    ];
+
+    #[test]
+    fn fluency_3721_prompt_ir_golden() {
+        let rows: Vec<Value> = PROMPT_IR_GOLDEN_GOALS
+            .iter()
+            .map(|goal| {
+                let (path, name) = parse_path_name_from_goal(goal);
+                let ir = compile_prompt_ir(goal, &path, &name);
+                json!({ "goal": goal, "ir": ir.to_json() })
+            })
+            .collect();
+        let got = serde_json::to_string_pretty(&rows).expect("serialize") + "\n";
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/project-files/16-agent-fluency/AGENT-3721-prompt-ir-golden.json");
+        let want = std::fs::read_to_string(&path).unwrap_or_default();
+        if got != want {
+            let _ = std::fs::write("/tmp/AGENT-3721-prompt-ir-golden.got.json", &got);
+        }
+        assert_eq!(
+            got, want,
+            "Prompt-IR golden drifted; see /tmp/AGENT-3721-prompt-ir-golden.got.json"
+        );
+        assert!(
+            rows.len() >= 30,
+            "need ≥30 golden goals, got {}",
+            rows.len()
+        );
     }
 }

@@ -619,6 +619,26 @@ def test_fluency_3721_product_term_lexicon_binds_file():
     assert embedded["land_emitted"] is True
 
 
+def test_fluency_3721_prompt_ir_golden():
+    from pathlib import Path
+    import json
+    from symbotree_orchestrator.mission_compiler import compile_prompt_ir
+
+    golden_path = (
+        Path(__file__).resolve().parents[3]
+        / "docs/project-files/16-agent-fluency/AGENT-3721-prompt-ir-golden.json"
+    )
+    rows = json.loads(golden_path.read_text())
+    assert len(rows) >= 30
+    for row in rows:
+        ir = compile_prompt_ir(row["goal"])
+        assert ir == row["ir"], row["goal"]
+    improve = compile_mission("Can we improve the fluency feature in symbotree")
+    assert improve["prompt_ir"]["lexicon_term"] == "fluency"
+    assert improve["prompt_ir"]["mode"] == "Explore"
+    assert improve["playbook_id"] == "comprehend_known_file"
+
+
 def _k2_plan(prefix: str = "world-4005"):
     return {
         "ok": True,
