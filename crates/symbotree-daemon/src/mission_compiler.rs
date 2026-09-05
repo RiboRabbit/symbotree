@@ -6,7 +6,10 @@
 //! `mutate_via_template` is Full after AGENT-3715 (Fluency K_core Mut rail).
 //! AGENT-3717 continuation: `--last-reply` binds query→edit, narrows clamp,
 //! lowers threshold on `context_loss`, and refuses same-payload retry.
-//! MCP tool `mission` stays unregistered (`mcp_tools_new=0`). Reply surface fields unchanged.
+//! MCP tool `mission` stays unregistered (`mcp_tools_new=0`). AGENT-3721 adds
+//! `prompt_ir` on ok compile replies, Phase 3 `council_design` (Ĵ=90),
+//! and Phase 4 Council→Ponytail continuation (no auto-Mut).
+//! Select remains argmin \(\hat J\).
 //!
 //! Hard rule: known `(path, name)` → NEVER land/roam first; emit
 //! `query_ast_node` → `pack_context` edit (or Loc-only query) — never land.
@@ -107,6 +110,8 @@ pub struct MissionReply {
     /// AGENT-3717/3718: bind_edit | bind_surgery | narrow_clamp | lower_threshold
     /// | recovery_hint | named_miss | advance | same_payload_retry | done | none
     pub continuation_kind: Option<&'static str>,
+    /// AGENT-3721 Phase 2: Prompt-IR (select still argmin Ĵ over matches).
+    pub prompt_ir: Option<Value>,
 }
 
 impl MissionReply {
@@ -155,6 +160,7 @@ impl MissionReply {
             } else {
                 None
             },
+            "prompt_ir": self.prompt_ir,
         })
     }
 }
@@ -208,6 +214,25 @@ const PLAYBOOKS: &[Playbook] = &[
             "pack_context mode=roam",
             "pack_context mode=edit without node_id",
             "query_ast_node without name (path-only index dump)",
+        ],
+    },
+    // AGENT-3721 Phase 3 / Council: Design-mode pack. Ĵ=90 sits between
+    // comprehend (80) and ponytail (240). Never lands when lexicon/FILE bound.
+    // Never emit execute_ast_surgery. Does not steal Job A / Mut / Ponytail / Read.
+    Playbook {
+        id: "council_design",
+        job: None,
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Read],
+        stop_when: "pack_context mode=comprehend on bound FILE; query only if ::name; never land; never surgery; upgrade path = ponytail_implement / Job A after a new implement/edit goal",
+        refuse_if: &[
+            "pack_context mode=land when lexicon or FILE bound",
+            "pack_context mode=roam",
+            "execute_ast_surgery",
+            "steal Job A edit path::name",
+            "steal Mut K_core kind",
+            "steal Ponytail implement/yagni",
+            "steal Read comprehend/understand",
         ],
     },
     Playbook {
@@ -412,6 +437,8 @@ fn playbook_j_hat(p: &Playbook) -> f64 {
         // AGENT-3705: Full New rail without Job table row — finite Ĵ so
         // initiation select + reply J_estimate stay numeric (not INF).
         None if p.id == "comprehend_known_file" => 80.0, // T≈30 S=1 E=0; never land
+        // AGENT-3721 Phase 3: Design pack above Read (80), below Ponytail (240).
+        None if p.id == "council_design" => 90.0,
         // AGENT-3719: T≈40 S=2 E=0 plus implementation-band margin so Job A
         // (220) and Mut (270) stay ordered if match sets ever overlap.
         None if p.id == "ponytail_implement" => 240.0,
@@ -490,7 +517,35 @@ fn parse_source_path_from_goal(goal: &str) -> Option<String> {
             return Some(tok.to_string());
         }
     }
+    lexicon_path_from_goal(goal)
+}
+
+/// AGENT-3721 Phase 1: product-term → source FILE (Read bind; never invent `::name`).
+/// Explicit `.rs`/source tokens still win. Word-boundary via [`contains_word`] so
+/// `16-agent-fluency/FLUENCY.md` does not bind. First hit wins (`fluency` before
+/// `pack_context`). `|L|≤64`.
+const PRODUCT_TERM_LEXICON: &[(&str, &str)] = &[
+    ("fluency", "crates/symbotree-daemon/src/mission_compiler.rs"),
+    ("pack_context", "crates/symbotree-daemon/src/platform.rs"),
+    ("ctxpack", "crates/symbotree-daemon/src/platform.rs"),
+    (
+        "playbook",
+        "crates/symbotree-daemon/src/mission_compiler.rs",
+    ),
+];
+
+fn lexicon_hit_from_goal(goal: &str) -> Option<(&'static str, &'static str)> {
+    let g = goal.to_ascii_lowercase();
+    for (term, path) in PRODUCT_TERM_LEXICON {
+        if contains_word(&g, term) {
+            return Some((*term, *path));
+        }
+    }
     None
+}
+
+fn lexicon_path_from_goal(goal: &str) -> Option<String> {
+    lexicon_hit_from_goal(goal).map(|(_, p)| p.to_string())
 }
 
 /// Word match that does not fire on `crates/` when looking for `crate`.
@@ -544,7 +599,8 @@ fn comprehend_intent(g: &str) -> bool {
         || g.contains("explain")
         || g.contains("how does")
         || g.contains("how do ")
-        || g.starts_with("how ")
+        // "how should we" is Design (council_design), not Read.
+        || (g.starts_with("how ") && !g.contains("how should we"))
         || g.contains("what is")
         || g.contains("what are")
         || g.contains("use case")
@@ -659,6 +715,226 @@ fn world_navigate_intent(g: &str) -> bool {
         || g.contains("path to")
 }
 
+fn loc_intent(g: &str) -> bool {
+    g.contains("locate")
+        || g.contains("find symbol")
+        || g.contains("query_ast")
+        || g.contains("where is symbol")
+}
+
+fn sast_intent(g: &str) -> bool {
+    g.contains("sast")
+        || g.contains("vuln")
+        || g.contains("security scan")
+        || (g.contains("scan") && !g.contains("heal"))
+}
+
+fn heal_intent(g: &str) -> bool {
+    g.contains("heal")
+}
+
+fn soak_intent(g: &str) -> bool {
+    g.contains("soak")
+        || g.contains("cum_hub_cov")
+        || g.contains("e-infinity")
+        || g.contains("e∞")
+        || g.contains("einf")
+        || g.contains("hub floor")
+        || g.contains("force unseen")
+        || g.contains("coverage schedule")
+        || g.contains("scheduled coverage")
+        || g.contains("unseen hub")
+}
+
+fn explore_words(g: &str) -> bool {
+    g.contains("explore")
+        || g.contains("unknown")
+        || g.contains("atlas")
+        || contains_word(g, "crate")
+        || g.contains("where is")
+        || g.contains("find file")
+}
+
+fn closed_loop_intent(g: &str) -> bool {
+    g.contains("promote")
+        || g.contains("closed-loop")
+        || g.contains("closed loop")
+        || g.contains("list_promote")
+        || g.contains("status check")
+        || (g.contains("status")
+            && (g.contains("closed") || g.contains("promote") || g.contains("loop")))
+}
+
+fn resume_intent(g: &str) -> bool {
+    g.contains("resume")
+        || g.contains("null-delta")
+        || g.contains("null delta")
+        || g.contains("evolve")
+        || g.contains("since=h(s)")
+        || g.contains("never_reland")
+}
+
+fn verify_apply_intent(g: &str, known: bool) -> bool {
+    g.contains("verify on apply")
+        || g.contains("verify_on_apply")
+        || g.contains("verify bundle")
+        || g.contains("fail-closed verify")
+        || g.contains("fail closed verify")
+        || (g.contains("verify") && g.contains("apply") && !known)
+}
+
+fn l5_intent(g: &str) -> bool {
+    g.contains("l5 promote")
+        || g.contains("l5_promote")
+        || g.contains("human_unlock_3710")
+        || g.contains("promote_ready")
+        || g.contains("poa merge")
+        || g.contains("human merge promote")
+}
+
+fn design_intent(g: &str) -> bool {
+    g.contains("how should we") || contains_word(g, "architect") || contains_word(g, "design")
+}
+
+fn prompt_signals(g: &str) -> PromptSignals {
+    PromptSignals {
+        plan: contains_word(g, "plan") || g.contains("planning"),
+        verify: g.contains("verify") || g.contains("verification"),
+        memory: contains_word(g, "memory"),
+        refuse: g.contains("refuse") || g.contains("refusal"),
+        skill: contains_word(g, "skill"),
+        loop_bit: contains_word(g, "loop") || g.contains("autonomous-loop"),
+        xml_tools: g.contains("xml") || g.contains("antml") || g.contains("<tool"),
+    }
+}
+
+/// AGENT-3721 Phase 2: one feature record. Select remains \(O(|P|)\) argmin of \(\hat J\).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct PromptSignals {
+    pub plan: bool,
+    pub verify: bool,
+    pub memory: bool,
+    pub refuse: bool,
+    pub skill: bool,
+    #[serde(rename = "loop")]
+    pub loop_bit: bool,
+    pub xml_tools: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct PromptIR {
+    pub mode: &'static str,
+    pub path: Option<String>,
+    pub name: Option<String>,
+    pub lexicon_term: Option<&'static str>,
+    pub kind: Option<&'static str>,
+    pub comprehend: bool,
+    pub improve: bool,
+    pub ponytail: bool,
+    pub edit: bool,
+    pub mutate: bool,
+    pub greenfield: bool,
+    pub non_ast: bool,
+    pub design: bool,
+    pub loc: bool,
+    pub sast: bool,
+    pub scan: bool,
+    pub heal: bool,
+    pub soak: bool,
+    pub heavy_roam: bool,
+    pub world_navigate: bool,
+    pub closed_loop: bool,
+    pub resume: bool,
+    pub verify_apply: bool,
+    pub l5: bool,
+    pub explore_words: bool,
+    pub signals: PromptSignals,
+}
+
+impl PromptIR {
+    pub fn to_json(&self) -> Value {
+        serde_json::to_value(self).unwrap_or(Value::Null)
+    }
+
+    pub fn known(&self) -> bool {
+        self.path.is_some() && self.name.is_some()
+    }
+
+    pub fn path_only(&self) -> bool {
+        self.path.is_some() && self.name.is_none()
+    }
+}
+
+fn prompt_mode(ir: &PromptIR) -> &'static str {
+    if ir.mutate {
+        "Mut"
+    } else if ir.greenfield {
+        "New"
+    } else if ir.non_ast {
+        "NonAst"
+    } else if ir.l5 {
+        "Prom"
+    } else if ir.verify_apply {
+        "Ver"
+    } else if ir.ponytail {
+        "Implement"
+    } else if ir.design && !ir.edit {
+        "Design"
+    } else if ir.comprehend && (ir.path.is_some() || ir.name.is_some() || ir.lexicon_term.is_some())
+    {
+        "Read"
+    } else if ir.comprehend || ir.improve || ir.explore_words {
+        "Explore"
+    } else if ir.loc || ir.sast || ir.heal {
+        "Read"
+    } else if ir.closed_loop || ir.resume {
+        "Ver"
+    } else {
+        "Explore"
+    }
+}
+
+/// Compile Prompt-IR from a goal and already-resolved path/name (Phase 1 lexicon included).
+pub fn compile_prompt_ir(
+    goal_text: &str,
+    path: &Option<String>,
+    name: &Option<String>,
+) -> PromptIR {
+    let g = goal_text.to_ascii_lowercase();
+    let known = path.is_some() && name.is_some();
+    let lexicon_term = lexicon_hit_from_goal(goal_text).map(|(t, _)| t);
+    let mut ir = PromptIR {
+        mode: "Explore",
+        path: path.clone(),
+        name: name.clone(),
+        lexicon_term,
+        kind: k_core_kind_from_goal(goal_text),
+        comprehend: comprehend_intent(&g),
+        improve: improve_intent(&g),
+        ponytail: ponytail_intent(&g),
+        edit: edit_intent(&g),
+        mutate: mutate_template_intent(&g),
+        greenfield: greenfield_intent(&g),
+        non_ast: non_ast_intent(&g),
+        design: design_intent(&g),
+        loc: loc_intent(&g),
+        sast: sast_intent(&g),
+        scan: g.contains("sast") || g.contains("scan"),
+        heal: heal_intent(&g),
+        soak: soak_intent(&g),
+        heavy_roam: heavy_roam_intent(&g),
+        world_navigate: world_navigate_intent(&g),
+        closed_loop: closed_loop_intent(&g),
+        resume: resume_intent(&g),
+        verify_apply: verify_apply_intent(&g, known),
+        l5: l5_intent(&g),
+        explore_words: explore_words(&g),
+        signals: prompt_signals(&g),
+    };
+    ir.mode = prompt_mode(&ir);
+    ir
+}
+
 /// Non-NAV Mut/New/Ver rails may keep selection on a known `path::name`.
 /// Land-emitting / status playbooks still restore locate_edit (Job A).
 fn keep_selected_on_known(id: &str) -> bool {
@@ -666,6 +942,7 @@ fn keep_selected_on_known(id: &str) -> bool {
         id,
         "locate_known_symbol"
             | "comprehend_known_file"
+            | "council_design"
             | "ponytail_implement"
             | "mutate_via_template"
             | "novel_splice"
@@ -690,128 +967,75 @@ fn resolve_known_symbol(goal: &MissionGoal) -> (Option<String>, Option<String>) 
     (path, name)
 }
 
-fn initiation_matches(
-    p: &Playbook,
-    goal: &MissionGoal,
-    path: &Option<String>,
-    name: &Option<String>,
-) -> bool {
-    let g = goal.goal.to_ascii_lowercase();
-    let known = path.is_some() && name.is_some();
-    let path_only = path.is_some() && name.is_none();
-    let wants_edit = edit_intent(&g);
-    let loc_intent = g.contains("locate")
-        || g.contains("find symbol")
-        || g.contains("query_ast")
-        || g.contains("where is symbol");
-    let has_sast = g.contains("sast")
-        || g.contains("vuln")
-        || g.contains("security scan")
-        || (g.contains("scan") && !g.contains("heal"));
-    let has_heal = g.contains("heal");
-    let soak_intent = g.contains("soak")
-        || g.contains("cum_hub_cov")
-        || g.contains("e-infinity")
-        || g.contains("e∞")
-        || g.contains("einf")
-        || g.contains("hub floor")
-        || g.contains("force unseen")
-        || g.contains("coverage schedule")
-        || g.contains("scheduled coverage")
-        || g.contains("unseen hub");
+fn initiation_matches(p: &Playbook, ir: &PromptIR) -> bool {
+    let known = ir.known();
+    let path_only = ir.path_only();
     match p.id {
         "locate_edit_known_symbol" => {
             known
-                && (wants_edit || (!loc_intent && !ponytail_intent(&g)))
-                && !mutate_template_intent(&g)
-                && !(comprehend_intent(&g) && !wants_edit)
+                && (ir.edit || (!ir.loc && !ir.ponytail))
+                && !ir.mutate
+                && !(ir.comprehend && !ir.edit)
         }
-        "locate_known_symbol" => known && !wants_edit && (loc_intent || comprehend_intent(&g)),
+        "locate_known_symbol" => known && !ir.edit && (ir.loc || ir.comprehend),
         "comprehend_known_file" => {
             path_only
-                && !soak_intent
-                && !has_sast
-                && !has_heal
-                && !mutate_template_intent(&g)
-                && !greenfield_intent(&g)
-                && !non_ast_intent(&g)
-                && !heavy_roam_intent(&g)
-                && !world_navigate_intent(&g)
+                && !ir.soak
+                && !ir.sast
+                && !ir.heal
+                && !ir.mutate
+                && !ir.greenfield
+                && !ir.non_ast
+                && !ir.heavy_roam
+                && !ir.world_navigate
+                && !ir.ponytail
+                // Pure Design (no Read/product-ask) is council_design, Ĵ=90.
+                && !(ir.design && !ir.comprehend && !ir.improve)
+        }
+        "council_design" => {
+            ir.design
+                && !ir.comprehend
+                && !ir.ponytail
+                && !ir.mutate
+                && !ir.improve
+                && !ir.greenfield
+                && !ir.non_ast
+                && !ir.sast
+                && !ir.heal
+                && !ir.soak
+                && !ir.heavy_roam
+                && !ir.world_navigate
+                && !ir.l5
+                && !ir.verify_apply
+                && !(known && ir.edit)
+                && (path_only || known)
         }
         "explore_unknown_crate" => {
             !known
                 && !path_only
-                && !soak_intent
-                && (g.contains("explore")
-                    || g.contains("unknown")
-                    || g.contains("atlas")
-                    || contains_word(&g, "crate")
-                    || g.contains("where is")
-                    || g.contains("find file")
-                    || comprehend_intent(&g)
-                    || improve_intent(&g))
-                && !heavy_roam_intent(&g)
+                && !ir.soak
+                && (ir.explore_words
+                    || ir.comprehend
+                    || ir.improve
+                    || (ir.design && !ir.ponytail && !ir.mutate))
+                && !ir.heavy_roam
         }
-        "heavy_roam_explore" => !known && heavy_roam_intent(&g),
-        "sast_known_file" => has_sast && !has_heal && !mutate_template_intent(&g),
+        "heavy_roam_explore" => !known && ir.heavy_roam,
+        "sast_known_file" => ir.sast && !ir.heal && !ir.mutate,
         // `heal_off_by_one` is a K_core Mut kind; substring "heal" must not steal
         // the Ĵ=70 drain rail (or restore Job A on known path::name).
-        "heal_queue_drain" => {
-            has_heal && !has_sast && !g.contains("sast") && !mutate_template_intent(&g)
-        }
-        "heal_sast_known_file" => {
-            has_heal && (g.contains("sast") || g.contains("scan")) && !mutate_template_intent(&g)
-        }
-        "world_navigate" => !soak_intent && world_navigate_intent(&g),
-        "closed_loop_status" => {
-            g.contains("promote")
-                || g.contains("closed-loop")
-                || g.contains("closed loop")
-                || g.contains("list_promote")
-                || g.contains("status check")
-                || (g.contains("status")
-                    && (g.contains("closed") || g.contains("promote") || g.contains("loop")))
-        }
-        "resume_null_delta" => {
-            g.contains("resume")
-                || g.contains("null-delta")
-                || g.contains("null delta")
-                || g.contains("evolve")
-                || g.contains("since=h(s)")
-                || g.contains("never_reland")
-        }
-        // AGENT-3705: New≡Inject(H_file) — Full playbook after roundtrip+evolve gates.
-        "greenfield_inject" => greenfield_intent(&g),
-        // AGENT-3707: NonAst media adapter — keyword match; does not steal Job A
-        // (requires media-specific wording, not bare path::name edit).
-        "non_ast_adapt" => non_ast_intent(&g),
-        // AGENT-3708: scheduled E∞ soak — never auto-match known symbols (Job A).
-        "scheduled_e_infinity_soak" => !known && soak_intent,
-        // AGENT-3709: Verify-on-apply — keyword match; does not steal Job A.
-        "verify_on_apply" => {
-            g.contains("verify on apply")
-                || g.contains("verify_on_apply")
-                || g.contains("verify bundle")
-                || g.contains("fail-closed verify")
-                || g.contains("fail closed verify")
-                || (g.contains("verify") && g.contains("apply") && !known)
-        }
-        // AGENT-3710: L5 — specific keywords only (not bare "promote").
-        "l5_promote_human" => {
-            g.contains("l5 promote")
-                || g.contains("l5_promote")
-                || g.contains("human_unlock_3710")
-                || g.contains("promote_ready")
-                || g.contains("poa merge")
-                || g.contains("human merge promote")
-        }
-        // AGENT-3719 / Ponytail: implement rail. Never steals Job A (edit
-        // path::name), Mut (K_core), explore product-asks, or Read.
-        "ponytail_implement" => ponytail_intent(&g) && !(known && wants_edit),
-        // AGENT-3715 / Fluency: K_core Mut — kind tokens or explicit template wording.
-        // Does not match Job A "edit path::name" or "parameterize SQL helper".
-        "mutate_via_template" => mutate_template_intent(&g),
-        // Remaining stubs never auto-match.
+        "heal_queue_drain" => ir.heal && !ir.sast && !ir.mutate,
+        "heal_sast_known_file" => ir.heal && ir.scan && !ir.mutate,
+        "world_navigate" => !ir.soak && ir.world_navigate,
+        "closed_loop_status" => ir.closed_loop,
+        "resume_null_delta" => ir.resume,
+        "greenfield_inject" => ir.greenfield,
+        "non_ast_adapt" => ir.non_ast,
+        "scheduled_e_infinity_soak" => !known && ir.soak,
+        "verify_on_apply" => ir.verify_apply,
+        "l5_promote_human" => ir.l5,
+        "ponytail_implement" => ir.ponytail && !(known && ir.edit),
+        "mutate_via_template" => ir.mutate,
         _ => false,
     }
 }
@@ -830,13 +1054,14 @@ fn select_playbook<'a>(
             .map(|p| (p, QHonesty::default()))
             .ok_or("unknown_force_playbook");
     }
+    let ir = compile_prompt_ir(&goal.goal, path, name);
     let mut matching: Vec<&'a Playbook> = Vec::new();
     // Linear scan — |P|≤32.
     for p in PLAYBOOKS {
         if p.maturity != PlaybookMaturity::Full {
             continue;
         }
-        if !initiation_matches(p, goal, path, name) {
+        if !initiation_matches(p, &ir) {
             continue;
         }
         matching.push(p);
@@ -855,8 +1080,15 @@ fn select_playbook<'a>(
     }
     let pairs: Vec<(&'static str, f64)> =
         matching.iter().map(|p| (p.id, playbook_j_hat(p))).collect();
-    let state =
+    let flags =
         mission_q::state_flags_from_goal(&goal.goal, path, name, goal.force_playbook.is_some());
+    let state = mission_q::QState {
+        flags,
+        ir_lexicon: ir.lexicon_term.is_some(),
+        ir_design: ir.design,
+        ir_ponytail: ir.ponytail,
+        ir_comprehend: ir.comprehend,
+    };
     let root = Path::new(".");
     let (idx, honesty) = mission_q::select_with_q_tiebreak(&pairs, &state, root);
     Ok((matching[idx], honesty))
@@ -935,6 +1167,29 @@ fn emit_calls_for(
                     "path": path,
                 }),
             }]
+        }
+        "council_design" => {
+            // Design pack: comprehend the bound FILE. Query only when ::name
+            // is already known. Never land. Never execute_ast_surgery.
+            let path = path
+                .as_deref()
+                .unwrap_or("crates/symbotree-daemon/src/mission_compiler.rs");
+            let mut calls = Vec::new();
+            if let Some(name) = name.as_deref().filter(|n| !n.is_empty()) {
+                calls.push(ToolCall {
+                    tool: "query_ast_node".into(),
+                    arguments: json!({ "path": path, "name": name }),
+                });
+            }
+            calls.push(ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "comprehend",
+                    "path": path,
+                    "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
+                }),
+            });
+            calls
         }
         "explore_unknown_crate" => vec![
             ToolCall {
@@ -1295,6 +1550,7 @@ fn blank_goal_refuse() -> MissionReply {
         q: QHonesty::default(),
         continued: false,
         continuation_kind: None,
+        prompt_ir: None,
     }
 }
 
@@ -1620,6 +1876,32 @@ fn narrow_clamp(call: &ToolCall) -> Option<ToolCall> {
     None
 }
 
+/// AGENT-3721 Phase 4: last pack was Council (note / playbook_id / Design IR).
+/// Used to hand off to ponytail on a *new* implement goal without treating the
+/// Council comprehend as ponytail exhaustion (which would silently `done`).
+fn is_council_pack(last_call: Option<&ToolCall>, last: &Value) -> bool {
+    let note_has_council = |v: &Value| {
+        v.get("note")
+            .and_then(|n| n.as_str())
+            .is_some_and(|n| n.contains("council_design"))
+    };
+    if last_call.is_some_and(|c| note_has_council(&c.arguments)) {
+        return true;
+    }
+    if last.get("playbook_id").and_then(|p| p.as_str()) == Some("council_design") {
+        return true;
+    }
+    if last
+        .get("prompt_ir")
+        .and_then(|p| p.get("mode"))
+        .and_then(|m| m.as_str())
+        == Some("Design")
+    {
+        return true;
+    }
+    note_has_council(last) || last.get("arguments").is_some_and(note_has_council)
+}
+
 fn recovery_hint_call(last: &Value) -> Option<ToolCall> {
     let nc = last.get("recovery_hint")?.get("next_call")?;
     let tool = nc.get("tool")?.as_str()?;
@@ -1680,6 +1962,7 @@ fn continuation_reply(
         q,
         continued: true,
         continuation_kind: Some(kind),
+        prompt_ir: None,
     }
 }
 
@@ -1883,6 +2166,23 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
         }
     }
 
+    // AGENT-3721 Phase 4: new implement/yagni goal after a Council pack starts
+    // ponytail's reuse query. Never surgery. Same design goal does not take
+    // this branch (pid stays council_design → done below).
+    if pid == Some("ponytail_implement") && is_council_pack(last_call.as_ref(), last) {
+        if let Some(first) = planned.first() {
+            return same_or_emit(
+                first.clone(),
+                "advance",
+                json!({
+                    "action": "follow_next_calls_in_order",
+                    "note": "AGENT-3721 Phase 4: Council pack complete → ponytail reuse query. Never surgery-first. Same-payload retry still refused.",
+                    "upgrade_path": "ponytail_implement",
+                }),
+            );
+        }
+    }
+
     if let Some(prev) = last_call.as_ref() {
         if let Some(idx) = planned_index(&planned, prev) {
             if idx + 1 >= planned.len() {
@@ -1909,16 +2209,20 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
                         );
                     }
                 }
-                return finish(
-                    vec![],
-                    "done",
-                    true,
-                    None,
+                let hint = if pid == Some("council_design") {
+                    json!({
+                        "action": "stop",
+                        "note": "AGENT-3721 Phase 4: council_design pack complete; do not auto-implement. Compile a new implement/yagni goal for ponytail_implement. Never emit execute_ast_surgery from this last-reply.",
+                        "upgrade_path": "ponytail_implement",
+                        "upgrade_when": "new goal with implement/yagni (not this design goal)",
+                    })
+                } else {
                     json!({
                         "action": "stop",
                         "note": "AGENT-3717: playbook next_calls exhausted; stop_when reached.",
-                    }),
-                );
+                    })
+                };
+                return finish(vec![], "done", true, None, hint);
             }
             let mut next = planned[idx + 1].clone();
             // AGENT-3720: bind hash/node_id/focus placeholders for every mode,
@@ -2040,6 +2344,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
                 q: QHonesty::default(),
                 continued: false,
                 continuation_kind: None,
+                prompt_ir: None,
             };
         }
         Err(_) => {
@@ -2070,6 +2375,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
                 q: QHonesty::default(),
                 continued: false,
                 continuation_kind: None,
+                prompt_ir: None,
             };
         }
     };
@@ -2102,6 +2408,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
             q: q_honesty.clone(),
             continued: false,
             continuation_kind: None,
+            prompt_ir: None,
         };
     }
 
@@ -2177,11 +2484,26 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
             q: q_honesty.clone(),
             continued: false,
             continuation_kind: None,
+            prompt_ir: None,
         };
     }
 
     let j_hat = playbook_j_hat(effective);
     let j_estimate = if j_hat.is_finite() { Some(j_hat) } else { None };
+
+    let recovery_hint = if effective.id == "council_design" {
+        json!({
+            "action": "follow_next_calls_in_order",
+            "note": "Consume next_calls[] sequentially; on clamped=true narrow; on context_loss=true lower threshold.",
+            "upgrade_path": "ponytail_implement",
+            "upgrade_when": "new goal with implement/yagni; do not auto-implement after this pack",
+        })
+    } else {
+        json!({
+            "action": "follow_next_calls_in_order",
+            "note": "Consume next_calls[] sequentially; on clamped=true narrow; on context_loss=true lower threshold.",
+        })
+    };
 
     MissionReply {
         ok: true,
@@ -2190,10 +2512,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
         next_calls,
         j_estimate,
         stop_when: Some(effective.stop_when),
-        recovery_hint: json!({
-            "action": "follow_next_calls_in_order",
-            "note": "Consume next_calls[] sequentially; on clamped=true narrow; on context_loss=true lower threshold.",
-        }),
+        recovery_hint,
         refuse_if: effective.refuse_if.to_vec(),
         refuse_code: None,
         mission_steps: steps,
@@ -2207,6 +2526,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
         q: q_honesty.clone(),
         continued: false,
         continuation_kind: None,
+        prompt_ir: Some(compile_prompt_ir(&goal.goal, &path, &name).to_json()),
     }
 }
 
@@ -2483,10 +2803,10 @@ fn phase0_fixtures() -> Vec<Fixture> {
                 goal: "Understand the fluency feature including parameterized_query".into(),
                 ..Default::default()
             },
-            expect_playbook: "explore_unknown_crate",
+            expect_playbook: "comprehend_known_file",
             expect_first_tool: "pack_context",
-            expect_no_land: false,
-            expect_sequence: &["pack_context", "pack_context"],
+            expect_no_land: true,
+            expect_sequence: &["pack_context"],
         },
         Fixture {
             goal: MissionGoal {
@@ -2513,10 +2833,10 @@ fn phase0_fixtures() -> Vec<Fixture> {
                 goal: "Can we improve the fluency feature in symbotree".into(),
                 ..Default::default()
             },
-            expect_playbook: "explore_unknown_crate",
+            expect_playbook: "comprehend_known_file",
             expect_first_tool: "pack_context",
-            expect_no_land: false,
-            expect_sequence: &["pack_context", "pack_context"],
+            expect_no_land: true,
+            expect_sequence: &["pack_context"],
         },
         Fixture {
             goal: MissionGoal {
@@ -2524,6 +2844,16 @@ fn phase0_fixtures() -> Vec<Fixture> {
                 ..Default::default()
             },
             expect_playbook: "comprehend_known_file",
+            expect_first_tool: "pack_context",
+            expect_no_land: true,
+            expect_sequence: &["pack_context"],
+        },
+        Fixture {
+            goal: MissionGoal {
+                goal: "how should we architect the next fluency rail".into(),
+                ..Default::default()
+            },
+            expect_playbook: "council_design",
             expect_first_tool: "pack_context",
             expect_no_land: true,
             expect_sequence: &["pack_context"],
@@ -2904,12 +3234,14 @@ mod tests {
         assert!(how.land_emitted);
 
         // Kind token inside an understand/explain goal must not steal Mut.
+        // AGENT-3721: lexicon binds `fluency` → comprehend the compiler FILE.
         let kind_in_docs = compile_mission(&MissionGoal {
             goal: "Understand the fluency feature including parameterized_query rails".into(),
             ..Default::default()
         });
-        assert_eq!(kind_in_docs.playbook_id, Some("explore_unknown_crate"));
-        assert!(kind_in_docs.land_emitted);
+        assert_eq!(kind_in_docs.playbook_id, Some("comprehend_known_file"));
+        assert!(!kind_in_docs.land_emitted);
+        assert_eq!(kind_in_docs.j_estimate, Some(80.0));
 
         // Known path::name + understand is Loc (query → pack comprehend), not Job A.
         let known_docs = compile_mission(&MissionGoal {
@@ -2937,14 +3269,22 @@ mod tests {
         assert_eq!(edit_docs.playbook_id, Some("locate_edit_known_symbol"));
         assert_eq!(edit_docs.j_estimate, Some(220.0));
 
-        // Product-ask "improve fluency" (this session) explores, not refuse.
+        // AGENT-3721: product-term `fluency` binds the compiler FILE (Ĵ=80).
         let improve = compile_mission(&MissionGoal {
             goal: "Can we improve the fluency feature in symbotree".into(),
             ..Default::default()
         });
         assert!(improve.ok, "{:?}", improve.refuse_code);
-        assert_eq!(improve.playbook_id, Some("explore_unknown_crate"));
-        assert!(improve.land_emitted);
+        assert_eq!(improve.playbook_id, Some("comprehend_known_file"));
+        assert!(!improve.land_emitted);
+        assert_eq!(improve.j_estimate, Some(80.0));
+        assert_eq!(
+            improve.next_calls[0]
+                .arguments
+                .get("path")
+                .and_then(|v| v.as_str()),
+            Some("crates/symbotree-daemon/src/mission_compiler.rs")
+        );
 
         // Source FILE without ::name packs that file (never land on crates/).
         let file_how = compile_mission(&MissionGoal {
@@ -3418,7 +3758,9 @@ mod tests {
             ..Default::default()
         });
         assert!(reply.ok, "{:?}", reply.refuse_code);
-        assert_eq!(reply.playbook_id, Some("explore_unknown_crate"));
+        // AGENT-3721: lexicon bind; unknown product-asks still explore (see 3721 test).
+        assert_eq!(reply.playbook_id, Some("comprehend_known_file"));
+        assert!(!reply.land_emitted);
         assert!(!reply.continued);
     }
 
@@ -3590,21 +3932,21 @@ mod tests {
         });
         assert_eq!(mut_kind.playbook_id, Some("mutate_via_template"));
 
-        // Product-ask improve still explores (AGENT-3716/3717).
+        // AGENT-3721: product-term bind; not explore-land and not Ponytail/Mut.
         let improve = compile_mission(&MissionGoal {
             goal: "Can we improve the fluency feature in symbotree".into(),
             ..Default::default()
         });
-        assert_eq!(improve.playbook_id, Some("explore_unknown_crate"));
-        assert!(improve.land_emitted);
+        assert_eq!(improve.playbook_id, Some("comprehend_known_file"));
+        assert!(!improve.land_emitted);
 
-        // Read wording + ponytail stays explore (comprehend_intent wins).
+        // Read wording + ponytail: comprehend_intent wins; lexicon binds FILE.
         let benefits = compile_mission(&MissionGoal {
             goal: "upgrade prompting fluency by integrating ponytail repo powered capabilities and benefits".into(),
             ..Default::default()
         });
-        assert_eq!(benefits.playbook_id, Some("explore_unknown_crate"));
-        assert!(benefits.land_emitted);
+        assert_eq!(benefits.playbook_id, Some("comprehend_known_file"));
+        assert!(!benefits.land_emitted);
     }
 
     // AGENT-3720: `explore_unknown_crate` / `heavy_roam_explore` ship land+roam
@@ -3616,7 +3958,7 @@ mod tests {
     #[test]
     fn fluency_mcp_roam_advances_to_comprehend_read() {
         let reply = compile_mission(&MissionGoal {
-            goal: "explain how fluency uses pack_context".into(),
+            goal: "explain how the world atlas works".into(),
             last_reply: Some(json!({
                 "tool": "pack_context",
                 "mode": "roam",
@@ -3643,7 +3985,7 @@ mod tests {
     #[test]
     fn fluency_mcp_roam_advances_to_comprehend_read_via_own_focus_fallback() {
         let reply = compile_mission(&MissionGoal {
-            goal: "explain how fluency uses pack_context".into(),
+            goal: "explain how the world atlas works".into(),
             last_call: Some(ToolCall {
                 tool: "pack_context".into(),
                 arguments: json!({
@@ -3675,7 +4017,7 @@ mod tests {
     #[test]
     fn fluency_mcp_land_clamped_advances_to_bound_roam_not_threshold_only() {
         let reply = compile_mission(&MissionGoal {
-            goal: "explain how fluency uses pack_context".into(),
+            goal: "explain how the world atlas works".into(),
             last_reply: Some(json!({
                 "tool": "pack_context",
                 "mode": "land",
@@ -3745,7 +4087,7 @@ mod tests {
     #[test]
     fn fluency_explore_roam_focus_is_source_file() {
         let reply = compile_mission(&MissionGoal {
-            goal: "explain how fluency uses pack_context".into(),
+            goal: "explain how the world atlas works".into(),
             last_reply: Some(json!({
                 "tool": "pack_context",
                 "mode": "land",
@@ -3763,5 +4105,402 @@ mod tests {
             "continuation roam focus must be a source file, got {focus}"
         );
         assert_eq!(focus, "crates/symbotree-cache/src/lib.rs");
+    }
+
+    #[test]
+    fn fluency_3721_product_term_lexicon_binds_file() {
+        let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
+        let platform = "crates/symbotree-daemon/src/platform.rs";
+
+        let fluency = compile_mission(&MissionGoal {
+            goal: "Can we improve the fluency feature in symbotree".into(),
+            ..Default::default()
+        });
+        assert_eq!(fluency.playbook_id, Some("comprehend_known_file"));
+        assert_eq!(fluency.j_estimate, Some(80.0));
+        assert!(!fluency.land_emitted);
+        assert_eq!(fluency.next_calls[0].arguments["path"], compiler);
+
+        let unknown = compile_mission(&MissionGoal {
+            goal: "Can we improve the frobnicator".into(),
+            ..Default::default()
+        });
+        assert_eq!(unknown.playbook_id, Some("explore_unknown_crate"));
+        assert!(unknown.land_emitted);
+
+        let pack = compile_mission(&MissionGoal {
+            goal: "how does pack_context work".into(),
+            ..Default::default()
+        });
+        assert_eq!(pack.playbook_id, Some("comprehend_known_file"));
+        assert_eq!(pack.next_calls[0].arguments["path"], platform);
+
+        let ctxpack = compile_mission(&MissionGoal {
+            goal: "explain ctxpack session accounting".into(),
+            ..Default::default()
+        });
+        assert_eq!(ctxpack.next_calls[0].arguments["path"], platform);
+
+        let playbook = compile_mission(&MissionGoal {
+            goal: "what is a playbook in this compiler".into(),
+            ..Default::default()
+        });
+        assert_eq!(playbook.next_calls[0].arguments["path"], compiler);
+
+        // Explicit source path wins over the lexicon term in the same goal.
+        let explicit = compile_mission(&MissionGoal {
+            goal: "how does crates/symbotree-cache/src/lib.rs fluency notes work".into(),
+            ..Default::default()
+        });
+        assert_eq!(explicit.playbook_id, Some("comprehend_known_file"));
+        assert_eq!(
+            explicit.next_calls[0].arguments["path"],
+            "crates/symbotree-cache/src/lib.rs"
+        );
+
+        // Job A / Mut / Nav non-regress.
+        let job_a = compile_mission(&MissionGoal {
+            goal: "improve crates/symbotree-daemon/src/mission_compiler.rs::initiation_matches"
+                .into(),
+            ..Default::default()
+        });
+        assert_eq!(job_a.playbook_id, Some("locate_edit_known_symbol"));
+        assert_eq!(job_a.j_estimate, Some(220.0));
+
+        let mut_kind = compile_mission(&MissionGoal {
+            goal: "apply parameterized_query template".into(),
+            ..Default::default()
+        });
+        assert_eq!(mut_kind.playbook_id, Some("mutate_via_template"));
+
+        let nav = compile_mission(&MissionGoal {
+            goal: "navigate fluency continent".into(),
+            ..Default::default()
+        });
+        assert_eq!(nav.playbook_id, Some("world_navigate"));
+
+        // Path-embedded `fluency` is not a word (ident includes `/` `.` `-`).
+        let embedded = compile_mission(&MissionGoal {
+            goal: "read docs/project-files/16-agent-fluency/FLUENCY.md overview".into(),
+            ..Default::default()
+        });
+        assert_eq!(embedded.playbook_id, Some("explore_unknown_crate"));
+        assert!(embedded.land_emitted);
+    }
+
+    #[test]
+    fn fluency_3721_council_design_does_not_steal() {
+        let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
+
+        let design = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail".into(),
+            ..Default::default()
+        });
+        assert_eq!(design.playbook_id, Some("council_design"));
+        assert_eq!(design.j_estimate, Some(90.0));
+        assert!(!design.land_emitted);
+        assert_eq!(design.next_calls.len(), 1);
+        assert_eq!(design.next_calls[0].tool, "pack_context");
+        assert_eq!(design.next_calls[0].arguments["mode"], "comprehend");
+        assert_eq!(design.next_calls[0].arguments["path"], compiler);
+        assert!(design
+            .next_calls
+            .iter()
+            .all(|c| c.tool != "execute_ast_surgery"));
+        assert_eq!(design.prompt_ir.as_ref().unwrap()["mode"], "Design");
+        assert_eq!(design.prompt_ir.as_ref().unwrap()["comprehend"], false);
+
+        // Unbound Design still explores (does not steal explore-without-lexicon).
+        let unbound = compile_mission(&MissionGoal {
+            goal: "how should we architect the next frobnicator rail".into(),
+            ..Default::default()
+        });
+        assert_eq!(unbound.playbook_id, Some("explore_unknown_crate"));
+        assert!(unbound.land_emitted);
+
+        // "implement council_design" stays Ponytail (`design` is not a word).
+        let implement = compile_mission(&MissionGoal {
+            goal: "implement council_design".into(),
+            ..Default::default()
+        });
+        assert_eq!(implement.playbook_id, Some("ponytail_implement"));
+        assert_eq!(implement.j_estimate, Some(240.0));
+
+        // "understand council_design" stays Read/explore, not Design or Ponytail.
+        let understand = compile_mission(&MissionGoal {
+            goal: "understand council_design".into(),
+            ..Default::default()
+        });
+        assert_eq!(understand.playbook_id, Some("explore_unknown_crate"));
+        assert_ne!(understand.playbook_id, Some("council_design"));
+        assert_ne!(understand.playbook_id, Some("ponytail_implement"));
+
+        // Read + design word + lexicon stays comprehend (Ĵ=80 beats 90).
+        let review = compile_mission(&MissionGoal {
+            goal: "understand the design of fluency".into(),
+            ..Default::default()
+        });
+        assert_eq!(review.playbook_id, Some("comprehend_known_file"));
+        assert_eq!(review.j_estimate, Some(80.0));
+
+        // Product-ask + design word stays lexicon Read, not Council.
+        let improve_design = compile_mission(&MissionGoal {
+            goal: "improve the design of fluency".into(),
+            ..Default::default()
+        });
+        assert_eq!(improve_design.playbook_id, Some("comprehend_known_file"));
+        assert_eq!(improve_design.j_estimate, Some(80.0));
+
+        // Job A: path::name + edit still Ĵ=220.
+        let job_a = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(job_a.playbook_id, Some("locate_edit_known_symbol"));
+        assert_eq!(job_a.j_estimate, Some(220.0));
+
+        // Design + path::name (no edit): query-optional + comprehend, not Job A.
+        let named = compile_mission(&MissionGoal {
+            goal: "how should we architect allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(named.playbook_id, Some("council_design"));
+        assert_eq!(named.j_estimate, Some(90.0));
+        assert_eq!(named.next_calls[0].tool, "query_ast_node");
+        assert_eq!(named.next_calls[1].tool, "pack_context");
+        assert_eq!(named.next_calls[1].arguments["mode"], "comprehend");
+        assert!(named
+            .next_calls
+            .iter()
+            .all(|c| c.tool != "execute_ast_surgery"));
+
+        // Mut kind is not stolen.
+        let mut_kind = compile_mission(&MissionGoal {
+            goal: "design parameterized_query template".into(),
+            ..Default::default()
+        });
+        assert_eq!(mut_kind.playbook_id, Some("mutate_via_template"));
+
+        assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
+    }
+
+    #[test]
+    fn fluency_3721_council_to_ponytail_continuation() {
+        let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
+        let council_call = ToolCall {
+            tool: "pack_context".into(),
+            arguments: json!({
+                "mode": "comprehend",
+                "path": compiler,
+                "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
+            }),
+        };
+        let council_reply = json!({
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": true,
+            "path": compiler,
+            "clamped": false,
+            "context_loss": false,
+        });
+
+        // Same Design goal + last comprehend: done, no surgery, upgrade_path named.
+        let done = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail".into(),
+            last_call: Some(council_call.clone()),
+            last_reply: Some(council_reply.clone()),
+            ..Default::default()
+        });
+        assert!(done.ok, "{:?}", done.refuse_code);
+        assert_eq!(done.playbook_id, Some("council_design"));
+        assert_eq!(done.continuation_kind, Some("done"));
+        assert!(done.next_calls.is_empty());
+        assert!(!done
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery"));
+        assert_eq!(
+            done.recovery_hint
+                .get("upgrade_path")
+                .and_then(|v| v.as_str()),
+            Some("ponytail_implement")
+        );
+
+        // New implement goal + Council last-call note → ponytail reuse query.
+        let handoff = compile_mission(&MissionGoal {
+            goal: "implement the fluency rail we just designed".into(),
+            last_call: Some(council_call.clone()),
+            last_reply: Some(council_reply.clone()),
+            ..Default::default()
+        });
+        assert!(handoff.ok, "{:?}", handoff.refuse_code);
+        assert_eq!(handoff.playbook_id, Some("ponytail_implement"));
+        assert_eq!(handoff.continuation_kind, Some("advance"));
+        assert_eq!(handoff.j_estimate, Some(CONTINUATION_J_HAT));
+        assert_eq!(handoff.next_calls.len(), 1);
+        assert_eq!(handoff.next_calls[0].tool, "query_ast_node");
+        assert!(!handoff
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery"));
+        assert!(!handoff.land_emitted);
+
+        // Fresh implement + fluency (no last-reply) now selects ponytail, not Read-80.
+        let fresh = compile_mission(&MissionGoal {
+            goal: "implement the fluency rail we just designed".into(),
+            ..Default::default()
+        });
+        assert_eq!(fresh.playbook_id, Some("ponytail_implement"));
+        assert_eq!(fresh.j_estimate, Some(240.0));
+        assert!(!fresh
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery"));
+
+        // Ponytail's own comprehend last-call is not a Council pack → done, no loop.
+        let pony_done = compile_mission(&MissionGoal {
+            goal: "implement the fluency rail we just designed".into(),
+            last_call: Some(ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "comprehend",
+                    "path": compiler,
+                    "note": "AGENT-3719 Ponytail: reuse check before Mut; never land; never surgery-first."
+                }),
+            }),
+            last_reply: Some(council_reply.clone()),
+            ..Default::default()
+        });
+        assert_eq!(pony_done.playbook_id, Some("ponytail_implement"));
+        assert_eq!(pony_done.continuation_kind, Some("done"));
+        assert!(pony_done.next_calls.is_empty());
+
+        // same_payload_retry: re-emit the identical Council comprehend.
+        let retry = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail".into(),
+            last_call: Some(council_call.clone()),
+            last_reply: Some(json!({
+                "tool": "pack_context",
+                "mode": "comprehend",
+                "ok": true,
+                "path": compiler,
+                "clamped": true,
+                "context_loss": false,
+            })),
+            ..Default::default()
+        });
+        // clamped comprehend with no paths array raises threshold; if the
+        // narrowed call matches the last fingerprint → same_payload_retry.
+        assert!(
+            retry.refuse_code == Some("same_payload_retry")
+                || retry.continuation_kind == Some("narrow_clamp")
+                || retry.continuation_kind == Some("same_payload_retry"),
+            "got kind={:?} refuse={:?}",
+            retry.continuation_kind,
+            retry.refuse_code
+        );
+        assert!(!retry
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery"));
+
+        // Explicit same-fingerprint retry (no clamp) after Council pack.
+        let same = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail".into(),
+            last_call: Some(council_call.clone()),
+            last_reply: Some(json!({
+                "ok": false,
+                "refuse_code": "demo",
+                "recovery_hint": {
+                    "next_call": {
+                        "tool": "pack_context",
+                        "arguments": {
+                            "mode": "comprehend",
+                            "path": compiler,
+                            "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
+                        }
+                    }
+                }
+            })),
+            ..Default::default()
+        });
+        assert_eq!(same.refuse_code, Some("same_payload_retry"));
+        assert_eq!(same.continuation_kind, Some("same_payload_retry"));
+        assert!(same.next_calls.is_empty());
+
+        // Init Council names the upgrade path.
+        let init = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail".into(),
+            ..Default::default()
+        });
+        assert_eq!(
+            init.recovery_hint
+                .get("upgrade_path")
+                .and_then(|v| v.as_str()),
+            Some("ponytail_implement")
+        );
+    }
+
+    const PROMPT_IR_GOLDEN_GOALS: &[&str] = &[
+        "Can we improve the fluency feature in symbotree",
+        "Can we improve the frobnicator",
+        "how does crates/symbotree-daemon/src/mission_compiler.rs work",
+        "how does pack_context work",
+        "explain ctxpack session accounting",
+        "what is a playbook in this compiler",
+        "improve crates/symbotree-daemon/src/mission_compiler.rs::initiation_matches",
+        "edit allowlist.rs::from_names",
+        "understand allowlist.rs::from_names",
+        "apply parameterized_query template",
+        "implement via ponytail",
+        "yagni shortest working diff",
+        "How does the mission compiler SelectPlaybook and emit next_calls",
+        "Understand the fluency feature including parameterized_query rails",
+        "compare locate_edit and mutate_via_template",
+        "navigate fluency continent",
+        "navigate path to platform.rs continent",
+        "heavy roam explore roam world.rs outlier T=853",
+        "explore unknown crate atlas",
+        "How are you using the symbotree",
+        "explain how the world atlas works",
+        "verify on apply the bundle",
+        "l5 promote human_unlock_3710",
+        "new file empty module",
+        "json patch heading hub",
+        "sast scan known file",
+        "heal queue drain",
+        "heal sast scan known file",
+        "resume null-delta evolve",
+        "read docs/project-files/16-agent-fluency/FLUENCY.md overview",
+        "implement PromptIR struct for fluency Phase 2",
+        "how should we architect the next fluency rail",
+    ];
+
+    #[test]
+    fn fluency_3721_prompt_ir_golden() {
+        let rows: Vec<Value> = PROMPT_IR_GOLDEN_GOALS
+            .iter()
+            .map(|goal| {
+                let (path, name) = parse_path_name_from_goal(goal);
+                let ir = compile_prompt_ir(goal, &path, &name);
+                json!({ "goal": goal, "ir": ir.to_json() })
+            })
+            .collect();
+        let got = serde_json::to_string_pretty(&rows).expect("serialize") + "\n";
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/project-files/16-agent-fluency/AGENT-3721-prompt-ir-golden.json");
+        let want = std::fs::read_to_string(&path).unwrap_or_default();
+        if got != want {
+            let _ = std::fs::write("/tmp/AGENT-3721-prompt-ir-golden.got.json", &got);
+        }
+        assert_eq!(
+            got, want,
+            "Prompt-IR golden drifted; see /tmp/AGENT-3721-prompt-ir-golden.got.json"
+        );
+        assert!(
+            rows.len() >= 30,
+            "need ≥30 golden goals, got {}",
+            rows.len()
+        );
     }
 }

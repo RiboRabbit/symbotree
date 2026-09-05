@@ -13,7 +13,10 @@ from symbotree_orchestrator.mission_q_tiebreak import (
 )
 from symbotree_orchestrator.mission_q_trainer import (
     EPSILON_J,
+    FEATURE_DIM,
     MATURITY_SHA256_PIN,
+    features,
+    run_ir_trainer,
     run_trainer,
     verify_mission_q_trainer,
 )
@@ -86,3 +89,59 @@ def test_trainer_write_does_not_touch_maturity(tmp_path, monkeypatch):
     assert report["ok"] is True
     after = maturity.read_bytes() if maturity.is_file() else b""
     assert before == after
+
+
+def test_fluency_3721_ir_bits_leave_3711_phi_and_held_pp():
+    """Phase 5: IR overlay is OR-only; 3711 +pp and maturity pin stay put."""
+    flags_3711 = {
+        "edit_intent": False,
+        "explore": False,
+        "force": False,
+        "greenfield": False,
+        "heal": False,
+        "known_symbol": False,
+        "l5": False,
+        "loc_intent": False,
+        "media": False,
+        "navigate": False,
+        "promote": True,
+        "resume": False,
+        "sast": False,
+        "soak": False,
+        "status": True,
+        "verify": False,
+    }
+    phi_bare = features(flags_3711, "closed_loop_status")
+    phi_ir_off = features(
+        {**flags_3711, "ir_design": False, "ir_lexicon": False, "ir_ponytail": False},
+        "closed_loop_status",
+    )
+    assert phi_bare == phi_ir_off
+    assert len(phi_bare) == FEATURE_DIM
+    ir_phi = features(
+        {
+            **flags_3711,
+            "ir_design": True,
+            "ir_lexicon": True,
+            "ir_ponytail": False,
+            "ir_comprehend": False,
+        },
+        "council_design",
+    )
+    assert ir_phi[34] == 1.0
+    assert ir_phi[36] == 1.0
+    report_3711 = verify_mission_q_trainer(ROOT)
+    assert report_3711["held_eval"]["meets_plus_5pp"] is True
+    assert report_3711["maturity_pin_unchanged"] is True
+    ir = run_ir_trainer(ROOT)
+    assert ir["hot_path_sgd"] is False
+    assert ir["maturity_mutated"] is False
+    assert ir["feature_dim"] == FEATURE_DIM
+    assert ir["held_eval"]["n_tie_episodes"] >= 1
+    assert ir["held_eval"]["meets_plus_5pp"] is True
+    assert ir["held_eval"]["delta_success_pp"] >= 5.0
+    reply = compile_mission("how should we architect the next fluency rail")
+    assert reply["playbook_id"] == "council_design"
+    assert reply["q_tiebreak_applied"] is False
+    assert reply["load_source"] == "fail_closed"
+    assert reply["maturity_pin_sha256"] == MATURITY_SHA256_PIN

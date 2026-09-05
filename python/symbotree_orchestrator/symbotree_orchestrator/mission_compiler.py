@@ -88,6 +88,22 @@ _PLAYBOOKS: list[dict[str, Any]] = [
         "j_hat": 80.0,
     },
     {
+        "id": "council_design",
+        "maturity": "full",
+        "steps": ["INIT", "READ", "DONE"],
+        "stop_when": "pack_context mode=comprehend on bound FILE; query only if ::name; never land; never surgery; upgrade path = ponytail_implement / Job A after a new implement/edit goal",
+        "refuse_if": [
+            "pack_context mode=land when lexicon or FILE bound",
+            "pack_context mode=roam",
+            "execute_ast_surgery",
+            "steal Job A edit path::name",
+            "steal Mut K_core kind",
+            "steal Ponytail implement/yagni",
+            "steal Read comprehend/understand",
+        ],
+        "j_hat": 90.0,
+    },
+    {
         "id": "explore_unknown_crate",
         "maturity": "full",
         "steps": ["INIT", "NAV", "LOC", "READ", "DONE"],
@@ -319,7 +335,22 @@ def parse_source_path(goal: str) -> str | None:
         p = m.group(1)
         if "::" not in p and "://" not in p:
             return p
-    return None
+    return lexicon_path_from_goal(goal)
+
+
+# AGENT-3721 Phase 1: product-term → source FILE. Explicit source tokens win.
+# Word-boundary via _contains_word. First hit wins. |L|<=64.
+PRODUCT_TERM_LEXICON: tuple[tuple[str, str], ...] = (
+    ("fluency", "crates/symbotree-daemon/src/mission_compiler.rs"),
+    ("pack_context", "crates/symbotree-daemon/src/platform.rs"),
+    ("ctxpack", "crates/symbotree-daemon/src/platform.rs"),
+    ("playbook", "crates/symbotree-daemon/src/mission_compiler.rs"),
+)
+
+
+def lexicon_path_from_goal(goal: str) -> str | None:
+    hit = _lexicon_hit(goal)
+    return hit[1] if hit else None
 
 
 def _contains_word(hay: str, word: str) -> bool:
@@ -339,6 +370,7 @@ KEEP_SELECTED_ON_KNOWN = frozenset(
     {
         "locate_known_symbol",
         "comprehend_known_file",
+        "council_design",
         "ponytail_implement",
         "mutate_via_template",
         "novel_splice",
@@ -396,7 +428,9 @@ def _comprehend_intent(g: str) -> bool:
             "read ",
             "show ",
         )
-    ) or g.startswith(("read ", "show ", "how ")) or g in ("read", "show")
+    ) or g.startswith(("read ", "show ")) or (
+        g.startswith("how ") and "how should we" not in g
+    ) or g in ("read", "show")
 
 
 def _improve_intent(g: str) -> bool:
@@ -530,28 +564,35 @@ def _base_reply(**kwargs: Any) -> dict[str, Any]:
         "continued": False,
         "continuation_kind": None,
         "continuation_ticket": None,
+        "prompt_ir": None,
     }
     out.update(kwargs)
     return out
 
 
-def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) -> bool:
+def _lexicon_hit(goal: str) -> tuple[str, str] | None:
     g = goal.lower()
-    known = bool(path and name)
-    path_only = bool(path) and not name
-    pid = pb["id"]
-    wants_edit = _edit_intent(g)
-    loc_intent = any(
-        k in g for k in ("locate", "find symbol", "query_ast", "where is symbol")
-    )
-    has_sast = (
+    for term, path in PRODUCT_TERM_LEXICON:
+        if _contains_word(g, term):
+            return term, path
+    return None
+
+
+def _loc_intent(g: str) -> bool:
+    return any(k in g for k in ("locate", "find symbol", "query_ast", "where is symbol"))
+
+
+def _sast_intent(g: str) -> bool:
+    return (
         "sast" in g
         or "vuln" in g
         or "security scan" in g
         or ("scan" in g and "heal" not in g)
     )
-    has_heal = "heal" in g
-    soak_intent = any(
+
+
+def _soak_intent(g: str) -> bool:
+    return any(
         k in g
         for k in (
             "soak",
@@ -566,114 +607,240 @@ def _matches(pb: dict[str, Any], goal: str, path: str | None, name: str | None) 
             "unseen hub",
         )
     )
+
+
+def _explore_words(g: str) -> bool:
+    return any(
+        k in g for k in ("explore", "unknown", "atlas", "where is", "find file")
+    ) or _contains_word(g, "crate")
+
+
+def _closed_loop_intent(g: str) -> bool:
+    return any(
+        k in g
+        for k in ("promote", "closed-loop", "closed loop", "list_promote", "status check")
+    ) or ("status" in g and any(k in g for k in ("closed", "promote", "loop")))
+
+
+def _resume_intent(g: str) -> bool:
+    return any(
+        k in g
+        for k in (
+            "resume",
+            "null-delta",
+            "null delta",
+            "evolve",
+            "since=h(s)",
+            "never_reland",
+        )
+    )
+
+
+def _verify_apply_intent(g: str, known: bool) -> bool:
+    return any(
+        k in g
+        for k in (
+            "verify on apply",
+            "verify_on_apply",
+            "verify bundle",
+            "fail-closed verify",
+            "fail closed verify",
+        )
+    ) or ("verify" in g and "apply" in g and not known)
+
+
+def _l5_intent(g: str) -> bool:
+    return any(
+        k in g
+        for k in (
+            "l5 promote",
+            "l5_promote",
+            "human_unlock_3710",
+            "promote_ready",
+            "poa merge",
+            "human merge promote",
+        )
+    )
+
+
+def _design_intent(g: str) -> bool:
+    return (
+        "how should we" in g
+        or _contains_word(g, "architect")
+        or _contains_word(g, "design")
+    )
+
+
+def _prompt_signals(g: str) -> dict[str, bool]:
+    return {
+        "plan": _contains_word(g, "plan") or "planning" in g,
+        "verify": "verify" in g or "verification" in g,
+        "memory": _contains_word(g, "memory"),
+        "refuse": "refuse" in g or "refusal" in g,
+        "skill": _contains_word(g, "skill"),
+        "loop": _contains_word(g, "loop") or "autonomous-loop" in g,
+        "xml_tools": "xml" in g or "antml" in g or "<tool" in g,
+    }
+
+
+def _prompt_mode(ir: dict[str, Any]) -> str:
+    if ir["mutate"]:
+        return "Mut"
+    if ir["greenfield"]:
+        return "New"
+    if ir["non_ast"]:
+        return "NonAst"
+    if ir["l5"]:
+        return "Prom"
+    if ir["verify_apply"]:
+        return "Ver"
+    if ir["ponytail"]:
+        return "Implement"
+    if ir["design"] and not ir["edit"]:
+        return "Design"
+    if ir["comprehend"] and (ir["path"] or ir["name"] or ir["lexicon_term"]):
+        return "Read"
+    if ir["comprehend"] or ir["improve"] or ir["explore_words"]:
+        return "Explore"
+    if ir["loc"] or ir["sast"] or ir["heal"]:
+        return "Read"
+    if ir["closed_loop"] or ir["resume"]:
+        return "Ver"
+    return "Explore"
+
+
+def compile_prompt_ir(
+    goal: str, path: str | None = None, name: str | None = None
+) -> dict[str, Any]:
+    """AGENT-3721 Phase 2: one feature record. Select stays argmin J."""
+    p = (path or "").strip() or None
+    n = (name or "").strip() or None
+    if not p or not n:
+        gp, gn = parse_path_name(goal)
+        p = p or gp
+        n = n or gn
+    g = goal.lower()
+    known = bool(p and n)
+    hit = _lexicon_hit(goal)
+    ir = {
+        "mode": "Explore",
+        "path": p,
+        "name": n,
+        "lexicon_term": hit[0] if hit else None,
+        "kind": _k_core_kind_from_goal(goal),
+        "comprehend": _comprehend_intent(g),
+        "improve": _improve_intent(g),
+        "ponytail": _ponytail_intent(g),
+        "edit": _edit_intent(g),
+        "mutate": _mutate_template_intent(g),
+        "greenfield": _greenfield_intent(g),
+        "non_ast": _non_ast_intent(g),
+        "design": _design_intent(g),
+        "loc": _loc_intent(g),
+        "sast": _sast_intent(g),
+        "scan": "sast" in g or "scan" in g,
+        "heal": "heal" in g,
+        "soak": _soak_intent(g),
+        "heavy_roam": _heavy_roam_intent(g),
+        "world_navigate": _world_navigate_intent(g),
+        "closed_loop": _closed_loop_intent(g),
+        "resume": _resume_intent(g),
+        "verify_apply": _verify_apply_intent(g, known),
+        "l5": _l5_intent(g),
+        "explore_words": _explore_words(g),
+        "signals": _prompt_signals(g),
+    }
+    ir["mode"] = _prompt_mode(ir)
+    return ir
+
+
+def _matches(pb: dict[str, Any], ir: dict[str, Any]) -> bool:
+    known = bool(ir.get("path") and ir.get("name"))
+    path_only = bool(ir.get("path")) and not ir.get("name")
+    pid = pb["id"]
     if pid == "locate_edit_known_symbol":
         return (
             known
-            and (wants_edit or (not loc_intent and not _ponytail_intent(g)))
-            and not _mutate_template_intent(g)
-            and not (_comprehend_intent(g) and not wants_edit)
+            and (ir["edit"] or (not ir["loc"] and not ir["ponytail"]))
+            and not ir["mutate"]
+            and not (ir["comprehend"] and not ir["edit"])
         )
     if pid == "locate_known_symbol":
-        return known and (not wants_edit) and (loc_intent or _comprehend_intent(g))
+        return known and (not ir["edit"]) and (ir["loc"] or ir["comprehend"])
     if pid == "comprehend_known_file":
         return (
             path_only
-            and not soak_intent
-            and not has_sast
-            and not has_heal
-            and not _mutate_template_intent(g)
-            and not _greenfield_intent(g)
-            and not _non_ast_intent(g)
-            and not _heavy_roam_intent(g)
-            and not _world_navigate_intent(g)
+            and not ir["soak"]
+            and not ir["sast"]
+            and not ir["heal"]
+            and not ir["mutate"]
+            and not ir["greenfield"]
+            and not ir["non_ast"]
+            and not ir["heavy_roam"]
+            and not ir["world_navigate"]
+            and not ir["ponytail"]
+            and not (ir["design"] and not ir["comprehend"] and not ir["improve"])
+        )
+    if pid == "council_design":
+        return (
+            ir["design"]
+            and not ir["comprehend"]
+            and not ir["ponytail"]
+            and not ir["mutate"]
+            and not ir["improve"]
+            and not ir["greenfield"]
+            and not ir["non_ast"]
+            and not ir["sast"]
+            and not ir["heal"]
+            and not ir["soak"]
+            and not ir["heavy_roam"]
+            and not ir["world_navigate"]
+            and not ir["l5"]
+            and not ir["verify_apply"]
+            and not (known and ir["edit"])
+            and (path_only or known)
         )
     if pid == "explore_unknown_crate":
         return (
             (not known)
             and (not path_only)
-            and (not soak_intent)
+            and (not ir["soak"])
             and (
-                any(
-                    k in g
-                    for k in (
-                        "explore",
-                        "unknown",
-                        "atlas",
-                        "where is",
-                        "find file",
-                    )
-                )
-                or _contains_word(g, "crate")
-                or _comprehend_intent(g)
-                or _improve_intent(g)
+                ir["explore_words"]
+                or ir["comprehend"]
+                or ir["improve"]
+                or (ir["design"] and not ir["ponytail"] and not ir["mutate"])
             )
-            and not _heavy_roam_intent(g)
+            and not ir["heavy_roam"]
         )
     if pid == "heavy_roam_explore":
-        return (not known) and _heavy_roam_intent(g)
+        return (not known) and ir["heavy_roam"]
     if pid == "sast_known_file":
-        return has_sast and not has_heal and not _mutate_template_intent(g)
+        return ir["sast"] and not ir["heal"] and not ir["mutate"]
     if pid == "heal_queue_drain":
-        # heal_off_by_one is a K_core Mut kind; do not steal Ĵ=70 drain.
-        return has_heal and not has_sast and not _mutate_template_intent(g)
+        return ir["heal"] and not ir["sast"] and not ir["mutate"]
     if pid == "heal_sast_known_file":
-        return (
-            has_heal
-            and ("sast" in g or "scan" in g)
-            and not _mutate_template_intent(g)
-        )
+        return ir["heal"] and ir["scan"] and not ir["mutate"]
     if pid == "world_navigate":
-        return (not soak_intent) and _world_navigate_intent(g)
+        return (not ir["soak"]) and ir["world_navigate"]
     if pid == "closed_loop_status":
-        return (
-            any(k in g for k in ("promote", "closed-loop", "closed loop", "list_promote", "status check"))
-            or ("status" in g and any(k in g for k in ("closed", "promote", "loop")))
-        )
+        return ir["closed_loop"]
     if pid == "resume_null_delta":
-        return any(
-            k in g
-            for k in (
-                "resume",
-                "null-delta",
-                "null delta",
-                "evolve",
-                "since=h(s)",
-                "never_reland",
-            )
-        )
+        return ir["resume"]
     if pid == "greenfield_inject":
-        return _greenfield_intent(g)
+        return ir["greenfield"]
     if pid == "non_ast_adapt":
-        return _non_ast_intent(g)
+        return ir["non_ast"]
     if pid == "scheduled_e_infinity_soak":
-        return (not known) and soak_intent
+        return (not known) and ir["soak"]
     if pid == "verify_on_apply":
-        return any(
-            k in g
-            for k in (
-                "verify on apply",
-                "verify_on_apply",
-                "verify bundle",
-                "fail-closed verify",
-                "fail closed verify",
-            )
-        ) or ("verify" in g and "apply" in g and not known)
+        return ir["verify_apply"]
     if pid == "l5_promote_human":
-        return any(
-            k in g
-            for k in (
-                "l5 promote",
-                "l5_promote",
-                "human_unlock_3710",
-                "promote_ready",
-                "poa merge",
-                "human merge promote",
-            )
-        )
+        return ir["l5"]
     if pid == "ponytail_implement":
-        return _ponytail_intent(g) and not (known and wants_edit)
+        return ir["ponytail"] and not (known and ir["edit"])
     if pid == "mutate_via_template":
-        return _mutate_template_intent(g)
+        return ir["mutate"]
     return False
 
 
@@ -694,6 +861,7 @@ def select_playbook(
         select_with_q_tiebreak,
         state_flags_from_goal,
     )
+    from symbotree_orchestrator.mission_q_trainer import ir_state_bits
 
     if force_playbook:
         fid = force_playbook.strip()
@@ -701,11 +869,12 @@ def select_playbook(
             if p["id"] == fid:
                 return p, default_honesty()
         return None, default_honesty()
+    ir = compile_prompt_ir(goal, path, name)
     matching: list[dict[str, Any]] = []
     for p in _PLAYBOOKS:
         if p["maturity"] != "full":
             continue
-        if not _matches(p, goal, path, name):
+        if not _matches(p, ir):
             continue
         matching.append(p)
     if not matching and path and name:
@@ -713,6 +882,7 @@ def select_playbook(
     flags = state_flags_from_goal(
         goal, path=path, name=name, force_playbook=force_playbook
     )
+    flags.update(ir_state_bits(ir))
     return select_with_q_tiebreak(matching, root=root, state_flags=flags)
 
 
@@ -760,6 +930,22 @@ def _emit_calls(
                 "arguments": {"mode": "comprehend", "path": p},
             }
         ]
+    if pid == "council_design":
+        p = path or "crates/symbotree-daemon/src/mission_compiler.rs"
+        calls: list[dict[str, Any]] = []
+        if name:
+            calls.append({"tool": "query_ast_node", "arguments": {"path": p, "name": name}})
+        calls.append(
+            {
+                "tool": "pack_context",
+                "arguments": {
+                    "mode": "comprehend",
+                    "path": p,
+                    "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
+                },
+            }
+        )
+        return calls
     if pid == "explore_unknown_crate":
         return [
             {
@@ -1267,6 +1453,25 @@ def _narrow_clamp(call: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
+def _is_council_pack(last_call: dict[str, Any] | None, last: dict[str, Any]) -> bool:
+    """AGENT-3721 Phase 4: last pack was Council (note / playbook_id / Design IR)."""
+
+    def note_has_council(v: Any) -> bool:
+        if not isinstance(v, dict):
+            return False
+        note = v.get("note")
+        return isinstance(note, str) and "council_design" in note
+
+    if last_call and note_has_council(last_call.get("arguments") or {}):
+        return True
+    if last.get("playbook_id") == "council_design":
+        return True
+    mode = (last.get("prompt_ir") or {}).get("mode") if isinstance(last.get("prompt_ir"), dict) else None
+    if mode == "Design":
+        return True
+    return note_has_council(last) or note_has_council(last.get("arguments") or {})
+
+
 def _recovery_hint_call(last: dict[str, Any]) -> dict[str, Any] | None:
     nc = (last.get("recovery_hint") or {}).get("next_call") or {}
     tool = nc.get("tool")
@@ -1450,6 +1655,21 @@ def _compile_continuation(
                 {"action": "follow_next_calls_in_order", "note": "AGENT-3717: refuse is the next playbook."},
             )
 
+    if (
+        (effective or {}).get("id") == "ponytail_implement"
+        and _is_council_pack(prev, last_reply)
+        and planned
+    ):
+        return same_or_emit(
+            planned[0],
+            "advance",
+            {
+                "action": "follow_next_calls_in_order",
+                "note": "AGENT-3721 Phase 4: Council pack complete → ponytail reuse query. Never surgery-first. Same-payload retry still refused.",
+                "upgrade_path": "ponytail_implement",
+            },
+        )
+
     if prev:
         mode = _call_mode(prev)
         idx = next(
@@ -1478,6 +1698,19 @@ def _compile_continuation(
                                 "note": "AGENT-3718: roam hub identified → pack_context mode=comprehend (READ). Do not re-land.",
                             },
                         )
+                if (effective or {}).get("id") == "council_design":
+                    return finish(
+                        [],
+                        "done",
+                        True,
+                        None,
+                        {
+                            "action": "stop",
+                            "note": "AGENT-3721 Phase 4: council_design pack complete; do not auto-implement. Compile a new implement/yagni goal for ponytail_implement. Never emit execute_ast_surgery from this last-reply.",
+                            "upgrade_path": "ponytail_implement",
+                            "upgrade_when": "new goal with implement/yagni (not this design goal)",
+                        },
+                    )
                 return finish(
                     [],
                     "done",
@@ -1697,21 +1930,29 @@ def compile_mission(
         )
 
     j_est = effective["j_hat"] if effective["j_hat"] != float("inf") else None
+    hint = {
+        "action": "follow_next_calls_in_order",
+        "note": "Consume next_calls[] sequentially; on clamped=true narrow; on context_loss=true lower threshold.",
+    }
+    if effective["id"] == "council_design":
+        hint = {
+            **hint,
+            "upgrade_path": "ponytail_implement",
+            "upgrade_when": "new goal with implement/yagni; do not auto-implement after this pack",
+        }
     return _base_reply(
         ok=True,
         playbook_id=effective["id"],
         next_calls=calls,
         j_estimate=j_est,
         stop_when=effective["stop_when"],
-        recovery_hint={
-            "action": "follow_next_calls_in_order",
-            "note": "Consume next_calls[] sequentially; on clamped=true narrow; on context_loss=true lower threshold.",
-        },
+        recovery_hint=hint,
         refuse_if=list(effective["refuse_if"]),
         mission_steps=steps,
         land_emitted=land,
         known_symbol=known,
         playbook_maturity="full",
+        prompt_ir=compile_prompt_ir(goal, p, n),
         **q_fields,
     )
 
@@ -2119,10 +2360,10 @@ def run_scripted_eval() -> dict[str, Any]:
         },
         {
             "goal": "Understand the fluency feature including parameterized_query",
-            "expect_playbook": "explore_unknown_crate",
+            "expect_playbook": "comprehend_known_file",
             "expect_first": "pack_context",
-            "expect_seq": ["pack_context", "pack_context"],
-            "no_land": False,
+            "expect_seq": ["pack_context"],
+            "no_land": True,
         },
         {
             "goal": "understand allowlist.rs::from_names",
@@ -2140,14 +2381,21 @@ def run_scripted_eval() -> dict[str, Any]:
         },
         {
             "goal": "Can we improve the fluency feature in symbotree",
-            "expect_playbook": "explore_unknown_crate",
+            "expect_playbook": "comprehend_known_file",
             "expect_first": "pack_context",
-            "expect_seq": ["pack_context", "pack_context"],
-            "no_land": False,
+            "expect_seq": ["pack_context"],
+            "no_land": True,
         },
         {
             "goal": "how does crates/symbotree-daemon/src/mission_compiler.rs work",
             "expect_playbook": "comprehend_known_file",
+            "expect_first": "pack_context",
+            "expect_seq": ["pack_context"],
+            "no_land": True,
+        },
+        {
+            "goal": "how should we architect the next fluency rail",
+            "expect_playbook": "council_design",
             "expect_first": "pack_context",
             "expect_seq": ["pack_context"],
             "no_land": True,

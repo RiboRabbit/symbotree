@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from symbotree_orchestrator.mission_compiler import (
     _PLAYBOOKS,
     LAND_ON_KNOWN_DELTA_J_FLOOR,
@@ -11,6 +14,7 @@ from symbotree_orchestrator.mission_compiler import (
     UNLOCK_ENV,
     ci_gate_report,
     compile_mission,
+    compile_prompt_ir,
     compile_team,
     harness_optimal_beats_naive,
     mcp_mission_refuse,
@@ -121,7 +125,9 @@ def test_comprehend_intent_explores_instead_of_refuse_or_mut():
     kind_in_docs = compile_mission(
         "Understand the fluency feature including parameterized_query rails"
     )
-    assert kind_in_docs["playbook_id"] == "explore_unknown_crate"
+    assert kind_in_docs["playbook_id"] == "comprehend_known_file"
+    assert kind_in_docs["land_emitted"] is False
+    assert kind_in_docs["j_estimate"] == 80.0
     known_docs = compile_mission("understand allowlist.rs::from_names")
     assert known_docs["playbook_id"] == "locate_known_symbol"
     assert known_docs["land_emitted"] is False
@@ -133,8 +139,13 @@ def test_comprehend_intent_explores_instead_of_refuse_or_mut():
     assert edit_docs["j_estimate"] == 220.0
     improve = compile_mission("Can we improve the fluency feature in symbotree")
     assert improve["ok"] is True
-    assert improve["playbook_id"] == "explore_unknown_crate"
-    assert improve["land_emitted"] is True
+    assert improve["playbook_id"] == "comprehend_known_file"
+    assert improve["land_emitted"] is False
+    assert improve["j_estimate"] == 80.0
+    assert (
+        improve["next_calls"][0]["arguments"]["path"]
+        == "crates/symbotree-daemon/src/mission_compiler.rs"
+    )
     file_how = compile_mission(
         "how does crates/symbotree-daemon/src/mission_compiler.rs work"
     )
@@ -190,12 +201,12 @@ def test_ponytail_implement_reuse_before_mut():
     mut_kind = compile_mission("apply parameterized_query template")
     assert mut_kind["playbook_id"] == "mutate_via_template"
     improve = compile_mission("Can we improve the fluency feature in symbotree")
-    assert improve["playbook_id"] == "explore_unknown_crate"
+    assert improve["playbook_id"] == "comprehend_known_file"
     benefits = compile_mission(
         "upgrade prompting fluency by integrating ponytail repo powered capabilities and benefits"
     )
-    assert benefits["playbook_id"] == "explore_unknown_crate"
-    assert benefits["land_emitted"] is True
+    assert benefits["playbook_id"] == "comprehend_known_file"
+    assert benefits["land_emitted"] is False
 
 
 def test_novel_splice_full():
@@ -425,7 +436,8 @@ def test_fluency_3717_job_a_unchanged_and_product_ask_explores():
     assert len(golden["next_calls"]) == 2
     improve = compile_mission("improve fluency: compile recovery next_call")
     assert improve["ok"] is True
-    assert improve["playbook_id"] == "explore_unknown_crate"
+    assert improve["playbook_id"] == "comprehend_known_file"
+    assert improve["land_emitted"] is False
     land = compile_mission(
         "edit allowlist.rs::from_names",
         last_reply={
@@ -503,7 +515,7 @@ def test_fluency_3718_advance_kind_not_bind_edit():
 
 def test_fluency_3720_mcp_land_clamped_advances_to_bound_roam():
     r = compile_mission(
-        "explain how fluency uses pack_context",
+        "explain how the world atlas works",
         last_reply={
             "tool": "pack_context",
             "mode": "land",
@@ -526,7 +538,7 @@ def test_fluency_3720_mcp_land_clamped_advances_to_bound_roam():
 
 def test_fluency_3720_mcp_roam_advances_to_comprehend_read():
     r = compile_mission(
-        "explain how fluency uses pack_context",
+        "explain how the world atlas works",
         last_reply={
             "tool": "pack_context",
             "mode": "roam",
@@ -556,7 +568,7 @@ def test_fluency_3720_how_are_you_using_explores():
 
 def test_fluency_3720_explore_roam_focus_is_source_file():
     r = compile_mission(
-        "explain how fluency uses pack_context",
+        "explain how the world atlas works",
         last_reply={
             "tool": "pack_context",
             "mode": "land",
@@ -569,6 +581,200 @@ def test_fluency_3720_explore_roam_focus_is_source_file():
     assert r["continuation_kind"] == "advance"
     focus = r["next_calls"][0]["arguments"]["focus"][0]
     assert focus == "crates/symbotree-cache/src/lib.rs"
+
+
+def test_fluency_3721_product_term_lexicon_binds_file():
+    compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
+    platform = "crates/symbotree-daemon/src/platform.rs"
+    fluency = compile_mission("Can we improve the fluency feature in symbotree")
+    assert fluency["playbook_id"] == "comprehend_known_file"
+    assert fluency["j_estimate"] == 80.0
+    assert fluency["land_emitted"] is False
+    assert fluency["next_calls"][0]["arguments"]["path"] == compiler
+    unknown = compile_mission("Can we improve the frobnicator")
+    assert unknown["playbook_id"] == "explore_unknown_crate"
+    assert unknown["land_emitted"] is True
+    pack = compile_mission("how does pack_context work")
+    assert pack["playbook_id"] == "comprehend_known_file"
+    assert pack["next_calls"][0]["arguments"]["path"] == platform
+    ctxpack = compile_mission("explain ctxpack session accounting")
+    assert ctxpack["next_calls"][0]["arguments"]["path"] == platform
+    playbook = compile_mission("what is a playbook in this compiler")
+    assert playbook["next_calls"][0]["arguments"]["path"] == compiler
+    explicit = compile_mission(
+        "how does crates/symbotree-cache/src/lib.rs fluency notes work"
+    )
+    assert explicit["next_calls"][0]["arguments"]["path"] == (
+        "crates/symbotree-cache/src/lib.rs"
+    )
+    job_a = compile_mission(
+        "improve crates/symbotree-daemon/src/mission_compiler.rs::initiation_matches"
+    )
+    assert job_a["playbook_id"] == "locate_edit_known_symbol"
+    assert job_a["j_estimate"] == 220.0
+    mut_kind = compile_mission("apply parameterized_query template")
+    assert mut_kind["playbook_id"] == "mutate_via_template"
+    nav = compile_mission("navigate fluency continent")
+    assert nav["playbook_id"] == "world_navigate"
+    embedded = compile_mission(
+        "read docs/project-files/16-agent-fluency/FLUENCY.md overview"
+    )
+    assert embedded["playbook_id"] == "explore_unknown_crate"
+    assert embedded["land_emitted"] is True
+
+
+def test_fluency_3721_prompt_ir_golden():
+    golden_path = (
+        Path(__file__).resolve().parents[3]
+        / "docs/project-files/16-agent-fluency/AGENT-3721-prompt-ir-golden.json"
+    )
+    rows = json.loads(golden_path.read_text())
+    assert len(rows) >= 30
+    for row in rows:
+        ir = compile_prompt_ir(row["goal"])
+        assert ir == row["ir"], row["goal"]
+    improve = compile_mission("Can we improve the fluency feature in symbotree")
+    assert improve["prompt_ir"]["lexicon_term"] == "fluency"
+    assert improve["prompt_ir"]["mode"] == "Explore"
+    assert improve["playbook_id"] == "comprehend_known_file"
+
+
+def test_fluency_3721_council_design_does_not_steal():
+    compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
+    design = compile_mission("how should we architect the next fluency rail")
+    assert design["playbook_id"] == "council_design"
+    assert design["j_estimate"] == 90.0
+    assert design["land_emitted"] is False
+    assert len(design["next_calls"]) == 1
+    assert design["next_calls"][0]["tool"] == "pack_context"
+    assert design["next_calls"][0]["arguments"]["mode"] == "comprehend"
+    assert design["next_calls"][0]["arguments"]["path"] == compiler
+    assert all(c["tool"] != "execute_ast_surgery" for c in design["next_calls"])
+    assert design["prompt_ir"]["mode"] == "Design"
+    assert design["prompt_ir"]["comprehend"] is False
+
+    unbound = compile_mission("how should we architect the next frobnicator rail")
+    assert unbound["playbook_id"] == "explore_unknown_crate"
+    assert unbound["land_emitted"] is True
+
+    implement = compile_mission("implement council_design")
+    assert implement["playbook_id"] == "ponytail_implement"
+    assert implement["j_estimate"] == 240.0
+
+    understand = compile_mission("understand council_design")
+    assert understand["playbook_id"] == "explore_unknown_crate"
+    assert understand["playbook_id"] != "council_design"
+    assert understand["playbook_id"] != "ponytail_implement"
+
+    review = compile_mission("understand the design of fluency")
+    assert review["playbook_id"] == "comprehend_known_file"
+    assert review["j_estimate"] == 80.0
+
+    improve_design = compile_mission("improve the design of fluency")
+    assert improve_design["playbook_id"] == "comprehend_known_file"
+    assert improve_design["j_estimate"] == 80.0
+
+    job_a = compile_mission("edit allowlist.rs::from_names")
+    assert job_a["playbook_id"] == "locate_edit_known_symbol"
+    assert job_a["j_estimate"] == 220.0
+
+    named = compile_mission("how should we architect allowlist.rs::from_names")
+    assert named["playbook_id"] == "council_design"
+    assert named["j_estimate"] == 90.0
+    assert named["next_calls"][0]["tool"] == "query_ast_node"
+    assert named["next_calls"][1]["tool"] == "pack_context"
+    assert named["next_calls"][1]["arguments"]["mode"] == "comprehend"
+    assert all(c["tool"] != "execute_ast_surgery" for c in named["next_calls"])
+
+    mut_kind = compile_mission("design parameterized_query template")
+    assert mut_kind["playbook_id"] == "mutate_via_template"
+
+
+def test_fluency_3721_council_to_ponytail_continuation():
+    compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
+    council_call = {
+        "tool": "pack_context",
+        "arguments": {
+            "mode": "comprehend",
+            "path": compiler,
+            "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
+        },
+    }
+    council_reply = {
+        "tool": "pack_context",
+        "mode": "comprehend",
+        "ok": True,
+        "path": compiler,
+        "clamped": False,
+        "context_loss": False,
+    }
+    done = compile_mission(
+        "how should we architect the next fluency rail",
+        last_call=council_call,
+        last_reply=council_reply,
+    )
+    assert done["ok"] is True
+    assert done["playbook_id"] == "council_design"
+    assert done["continuation_kind"] == "done"
+    assert done["next_calls"] == []
+    assert done["recovery_hint"]["upgrade_path"] == "ponytail_implement"
+
+    handoff = compile_mission(
+        "implement the fluency rail we just designed",
+        last_call=council_call,
+        last_reply=council_reply,
+    )
+    assert handoff["ok"] is True
+    assert handoff["playbook_id"] == "ponytail_implement"
+    assert handoff["continuation_kind"] == "advance"
+    assert handoff["next_calls"][0]["tool"] == "query_ast_node"
+    assert all(c["tool"] != "execute_ast_surgery" for c in handoff["next_calls"])
+    assert handoff["land_emitted"] is False
+
+    fresh = compile_mission("implement the fluency rail we just designed")
+    assert fresh["playbook_id"] == "ponytail_implement"
+    assert fresh["j_estimate"] == 240.0
+
+    pony_done = compile_mission(
+        "implement the fluency rail we just designed",
+        last_call={
+            "tool": "pack_context",
+            "arguments": {
+                "mode": "comprehend",
+                "path": compiler,
+                "note": "AGENT-3719 Ponytail: reuse check before Mut; never land; never surgery-first.",
+            },
+        },
+        last_reply=council_reply,
+    )
+    assert pony_done["playbook_id"] == "ponytail_implement"
+    assert pony_done["continuation_kind"] == "done"
+    assert pony_done["next_calls"] == []
+
+    same = compile_mission(
+        "how should we architect the next fluency rail",
+        last_call=council_call,
+        last_reply={
+            "ok": False,
+            "refuse_code": "demo",
+            "recovery_hint": {
+                "next_call": {
+                    "tool": "pack_context",
+                    "arguments": {
+                        "mode": "comprehend",
+                        "path": compiler,
+                        "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
+                    },
+                }
+            },
+        },
+    )
+    assert same["refuse_code"] == "same_payload_retry"
+    assert same["continuation_kind"] == "same_payload_retry"
+    assert same["next_calls"] == []
+
+    init = compile_mission("how should we architect the next fluency rail")
+    assert init["recovery_hint"]["upgrade_path"] == "ponytail_implement"
 
 
 def _k2_plan(prefix: str = "world-4005"):
