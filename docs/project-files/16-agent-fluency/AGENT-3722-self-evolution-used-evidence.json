@@ -1,0 +1,31 @@
+{
+  "ticket": "AGENT-3722",
+  "phase": 4,
+  "used_recipe_on": "symbotree / Fluency",
+  "claim": "Ran the self-evolution recipe on this repo. Council design pack done. New implement shipped run_self_evolution_eval + Face fingerprint lock + print-config self_evolve. Fresh implement without prior council still Ponytail. |P|=20. mcp_tools_new=0. Phase 5 not opened.",
+  "recipe": {
+    "design_goal": "how should we design the next fluency self-evolution on symbotree",
+    "design_playbook": "council_design",
+    "j_estimate": 90.0,
+    "pack": {
+      "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+      "context_loss": false,
+      "stream_tokens": 1076
+    },
+    "same_goal_last_reply": "done",
+    "upgrade_path": "ponytail_implement",
+    "implement_goal": "implement the fluency self-evolution eval harness and AGENT-3722 fingerprint lock",
+    "implement_playbook": "ponytail_implement",
+    "query_compile_mission_node_id": 23193,
+    "continuation_kind_after_pack": "done",
+    "surgery_first": false,
+    "land_emitted": false
+  },
+  "yagni_apply": [
+    "run_self_evolution_eval (Rust + Python)",
+    "Face vendor-fingerprint lock on compile replies",
+    "fluency_ritual.self_evolve five-step list"
+  ],
+  "mcp_tools_new": 0,
+  "playbook_count": 20
+}

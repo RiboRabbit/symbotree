@@ -2804,6 +2804,242 @@ def run_lovability_eval() -> dict[str, Any]:
     }
 
 
+_FACE_VENDOR_FINGERPRINTS = (
+    "act as claude",
+    "act as devin",
+    "you are chatgpt",
+    "openai system prompt",
+)
+
+
+def _face_fingerprint_clean(reply: dict[str, Any]) -> bool:
+    dumped = json.dumps(reply.get("face") or {}).lower()
+    return all(banned not in dumped for banned in _FACE_VENDOR_FINGERPRINTS) and all(
+        c.get("tool") != "face" for c in (reply.get("next_calls") or [])
+    )
+
+
+def run_self_evolution_eval() -> dict[str, Any]:
+    """AGENT-3722: scripted self-evolution loop (scheduled CI; not hot-path)."""
+    compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
+    design = compile_mission("how should we design the fluency self-evolution loop")
+    design_calls = design.get("next_calls") or []
+    design_first = design_calls[0] if design_calls else {}
+    design_args = design_first.get("arguments") or {}
+    design_council = (
+        design.get("playbook_id") == "council_design"
+        and design.get("j_estimate") == 90.0
+        and design.get("land_emitted") is False
+        and design_first.get("tool") == "pack_context"
+        and design_args.get("mode") == "comprehend"
+        and design_args.get("path") == compiler
+        and all(c.get("tool") != "execute_ast_surgery" for c in design_calls)
+    )
+
+    done = compile_mission(
+        "how should we design the fluency self-evolution loop",
+        last_call={
+            "tool": "pack_context",
+            "arguments": {
+                "mode": "comprehend",
+                "path": compiler,
+                "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
+            },
+        },
+        last_reply={
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": True,
+            "path": compiler,
+            "clamped": False,
+            "context_loss": False,
+        },
+    )
+    council_done = (
+        done.get("continuation_kind") == "done"
+        and done.get("next_calls") == []
+        and (done.get("recovery_hint") or {}).get("upgrade_path") == "ponytail_implement"
+        and (done.get("face") or {}).get("next_move_plain") == "Stop. No next tool call."
+    )
+
+    implement = compile_mission("implement the fluency self-evolution runbook")
+    implement_calls = implement.get("next_calls") or []
+    implement_surgery_first = bool(implement_calls) and implement_calls[0].get(
+        "tool"
+    ) == "execute_ast_surgery"
+    implement_ponytail = (
+        implement.get("playbook_id") == "ponytail_implement"
+        and implement.get("j_estimate") == 240.0
+        and implement.get("land_emitted") is False
+        and bool(implement_calls)
+        and implement_calls[0].get("tool") == "query_ast_node"
+        and not implement_surgery_first
+    )
+
+    fresh = compile_mission("implement the fluency rail we just designed")
+    fresh_implement_without_council = (
+        fresh.get("playbook_id") == "ponytail_implement"
+        and fresh.get("j_estimate") == 240.0
+        and all(
+            c.get("tool") != "execute_ast_surgery" for c in (fresh.get("next_calls") or [])
+        )
+    )
+
+    verify = compile_mission("verify this")
+    verify_on_apply = (
+        verify.get("playbook_id") == "verify_on_apply"
+        and verify.get("j_estimate") == 160.0
+        and verify.get("land_emitted") is False
+    )
+
+    soak = compile_mission("scheduled e-infinity soak for hub coverage")
+    soak_first = (soak.get("next_calls") or [{}])[0]
+    soak_scheduled = (
+        soak.get("playbook_id") == "scheduled_e_infinity_soak"
+        and soak.get("j_estimate") == 2800.0
+        and soak.get("land_emitted") is True
+        and (soak_first.get("arguments") or {}).get("mode") == "land"
+    )
+
+    face_ok = all(
+        _face_fingerprint_clean(r)
+        for r in (design, done, implement, fresh, verify, soak)
+    )
+
+    # Design + last-reply `done` on lexicon FILEs that do not steal soak/heal/sast/Mut.
+    lexicon_design: tuple[tuple[str, str], ...] = (
+        (
+            "how should we design pack_context for the recipe",
+            "crates/symbotree-daemon/src/platform.rs",
+        ),
+        (
+            "how should we design the world field",
+            "crates/symbotree-daemon/src/world.rs",
+        ),
+        (
+            "how should we design allowlist",
+            "crates/symbotree-daemon/src/allowlist.rs",
+        ),
+        (
+            "how should we design the daemon",
+            "crates/symbotree-daemon/src/lib.rs",
+        ),
+        (
+            "how should we design closed_loop",
+            "crates/symbotree-bootstrap/src/lib.rs",
+        ),
+    )
+    lexicon_faces: list[dict[str, Any]] = []
+    lexicon_design_ok = True
+    for goal, path in lexicon_design:
+        start = compile_mission(goal)
+        finished = compile_mission(
+            goal,
+            last_call={
+                "tool": "pack_context",
+                "arguments": {
+                    "mode": "comprehend",
+                    "path": path,
+                    "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
+                },
+            },
+            last_reply={
+                "tool": "pack_context",
+                "mode": "comprehend",
+                "ok": True,
+                "path": path,
+                "clamped": False,
+                "context_loss": False,
+            },
+        )
+        lexicon_faces.extend((start, finished))
+        start_calls = start.get("next_calls") or []
+        start_first = start_calls[0] if start_calls else {}
+        start_args = start_first.get("arguments") or {}
+        if not (
+            start.get("playbook_id") == "council_design"
+            and start.get("j_estimate") == 90.0
+            and start.get("land_emitted") is False
+            and start_first.get("tool") == "pack_context"
+            and start_args.get("mode") == "comprehend"
+            and start_args.get("path") == path
+            and all(c.get("tool") != "execute_ast_surgery" for c in start_calls)
+            and finished.get("continuation_kind") == "done"
+            and finished.get("next_calls") == []
+            and (finished.get("recovery_hint") or {}).get("upgrade_path")
+            == "ponytail_implement"
+            and _face_fingerprint_clean(start)
+            and _face_fingerprint_clean(finished)
+        ):
+            lexicon_design_ok = False
+            break
+
+    lexicon_implement: tuple[tuple[str, str], ...] = (
+        (
+            "implement pack_context recipe coverage",
+            "crates/symbotree-daemon/src/platform.rs",
+        ),
+        (
+            "implement world recipe coverage",
+            "crates/symbotree-daemon/src/world.rs",
+        ),
+        (
+            "implement allowlist recipe coverage",
+            "crates/symbotree-daemon/src/allowlist.rs",
+        ),
+    )
+    lexicon_implement_ok = True
+    for goal, path in lexicon_implement:
+        reply = compile_mission(goal)
+        lexicon_faces.append(reply)
+        reply_calls = reply.get("next_calls") or []
+        reply_first = reply_calls[0] if reply_calls else {}
+        reply_args = reply_first.get("arguments") or {}
+        if not (
+            reply.get("playbook_id") == "ponytail_implement"
+            and reply.get("j_estimate") == 240.0
+            and reply.get("land_emitted") is False
+            and reply_first.get("tool") == "query_ast_node"
+            and reply_args.get("path") == path
+            and all(c.get("tool") != "execute_ast_surgery" for c in reply_calls)
+            and _face_fingerprint_clean(reply)
+        ):
+            lexicon_implement_ok = False
+            break
+
+    face_ok = face_ok and all(_face_fingerprint_clean(r) for r in lexicon_faces)
+    gate_pass = (
+        design_council
+        and council_done
+        and implement_ponytail
+        and not implement_surgery_first
+        and fresh_implement_without_council
+        and verify_on_apply
+        and soak_scheduled
+        and face_ok
+        and lexicon_design_ok
+        and lexicon_implement_ok
+        and len(_PLAYBOOKS) == 20
+        and len(_PLAYBOOKS) <= MAX_PLAYBOOKS
+    )
+    return {
+        "design_council": design_council,
+        "council_done": council_done,
+        "implement_ponytail": implement_ponytail,
+        "implement_surgery_first": implement_surgery_first,
+        "fresh_implement_without_council": fresh_implement_without_council,
+        "verify_on_apply": verify_on_apply,
+        "soak_scheduled": soak_scheduled,
+        "face_fingerprint_clean": face_ok,
+        "lexicon_design_ok": lexicon_design_ok,
+        "lexicon_implement_ok": lexicon_implement_ok,
+        "lexicon_file_count": len(lexicon_design),
+        "mcp_tools_new": 0,
+        "playbook_count": len(_PLAYBOOKS),
+        "gate_pass": gate_pass,
+    }
+
+
 def harness_optimal_beats_naive() -> dict[str, Any]:
     """Mirror Rust agent_tool_paths::harness_optimal_beats_naive (LOAD=0 CI)."""
     # Naive / optimal tables (frozen constants).

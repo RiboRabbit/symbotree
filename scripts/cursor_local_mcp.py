@@ -422,6 +422,13 @@ def fluency_ritual() -> dict[str, Any]:
         ),
         "follow": "next_calls[] in order; do not spray parallel tools",
         "card": FLUENCY_RITUAL_CARD,
+        "self_evolve": [
+            "lexicon product-ask (fluency/pack_context/world/allowlist/daemon/closed_loop) → council or Read",
+            "same design last-reply → done",
+            "new implement/yagni goal → ponytail (never surgery-first)",
+            "verify_on_apply after Mut",
+            "scheduled soak; pin only if Cal passes",
+        ],
         "refuse": [
             "vendor leaked prompt bodies",
             "widening public autonomy-edge allowlists",

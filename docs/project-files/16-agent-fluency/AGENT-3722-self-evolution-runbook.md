@@ -139,6 +139,6 @@ Land here is correct: soak is not a known `path::name` and not a lexicon Design/
 
 ## CI lock
 
-Rust `fluency_3722_self_evolution_runbook_loop` and Python `test_fluency_3722_self_evolution_runbook_loop` compile the five goals above and assert playbook / land / surgery-first / `done` / `|P|=20`. They do not open a live soak and do not apply.
+`run_self_evolution_eval` (Rust + Python) compiles the five Fluency goals above plus a fresh implement without a prior Council pack, then the same Design → `done` loop on every non-stealing lexicon FILE (`pack_context`/`platform.rs`, `world`, `allowlist`, `daemon`, `closed_loop`) and Ponytail implement on `pack_context` / `world` / `allowlist`. It asserts playbook / land / surgery-first / `done` / Face fingerprint clean / `lexicon_design_ok` / `lexicon_implement_ok` / `lexicon_file_count=5` / `|P|=20`. Tests: `fluency_3722_self_evolution_runbook_loop`. They do not open a live soak and do not apply. Skip design goals that say `soak` / `heal` / `sast` / `surgery` — those steal other playbooks.
 
-This AGENT-3722 session already walked Design → pack → `done` → new implement → query `compile_mission` (`node_id=23193`) → comprehend (`context_loss=false`) → `done` → YAGNI (this document + the CI lock).
+This AGENT-3722 session walked the recipe on Fluency, then on `pack_context` (`platform.rs`): Design → pack → `done` → new implement (named miss on `compile_mission` → comprehend FILE → `done`) → YAGNI generalized the eval so the recipe is not Fluency-only.

@@ -72,7 +72,7 @@ Council designs. Ponytail implements. I will not blend them.
 
 Scheduled, not every turn. Full SOP: [`AGENT-3722-self-evolution-runbook.md`](./AGENT-3722-self-evolution-runbook.md).
 
-1. Lexicon product-ask → council pack (or Read). Same goal + last-reply = `done`.
+1. Lexicon product-ask (`fluency` / `pack_context` / `world` / `allowlist` / `daemon` / `closed_loop`) → council pack (or Read). Same goal + last-reply = `done`.
 2. **New** implement / yagni goal → Ponytail reuse. Never surgery-first.
 3. Verify after Mut. Soak is a separate `scheduled_e_infinity_soak` mission.
 4. Pin only if Cal passes. L5 never auto-merges `main`.
