@@ -233,12 +233,12 @@ The corpus stays at `/tmp/prompt-corpora` (or equivalent, out of git). This tick
 **Gate:** no Ĵ table change; no new playbook (`|P|=20`); fingerprint grep clean.  
 **QA:** Council last-reply still `done`; Ponytail still never surgery-first.
 
-### Phase 2 — portable card + print-config ritual
+### Phase 2 — portable card + print-config ritual — **implemented**
 
-**Build:** keep `AGENT-3722-agent-affinity-card.md` as the canonical SOP; `--print-config` grows a `fluency_ritual` comment block (Cursor / Gemini / Claude / generic already exist in `cursor_local_mcp.py`).  
-**Deps:** Phase 1 or can ship docs-only earlier (this PR already ships the card).  
+**Build:** `AGENT-3722-agent-affinity-card.md` stays the canonical SOP; `--print-config` emits a first-party `fluency_ritual` **JSON object** (stdout must stay parseable — not a comment block). Cursor / Gemini / Claude / generic already exist in `cursor_local_mcp.py`.  
+**Deps:** Phase 0 card + Phase 1 Face.  
 **Claim:** a second MCP client can compile-first without reading FLUENCY.md end-to-end.  
-**Gate:** `mcp_tools_new=0`; no token in config (1802/2001 hygiene).
+**Gate:** `mcp_tools_new=0`; no token in config (1802/2001 hygiene); cursor `mcpServers` entry unchanged.
 
 ### Phase 3 — lovability suite F15–F18
 

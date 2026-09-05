@@ -399,6 +399,36 @@ SERVER_NAME = "symbotree-local"
 #: a full debug build on the first tool call, so the default 600s stays.
 GEMINI_TIMEOUT_MS = 600_000
 
+#: AGENT-3722: first-party compile-first ritual. Attached to every --print-config
+#: snippet as JSON (stdout must stay parseable; not a comment block).
+FLUENCY_RITUAL_CARD = (
+    "docs/project-files/16-agent-fluency/AGENT-3722-agent-affinity-card.md"
+)
+
+
+def fluency_ritual() -> dict[str, Any]:
+    """Portable SOP so a second MCP client can compile-first without FLUENCY.md."""
+    return {
+        "name": "Fluency",
+        "role": "compiler_colleague",
+        "mcp_tools_new": 0,
+        "compile_first": [
+            'cargo run -p symbotree-daemon --bin symbotree-mission-compiler -- compile --goal "…"',
+            "symbotree_orchestrator.mission_compiler.compile_mission(...)",
+        ],
+        "after_each_reply": (
+            'cargo run -p symbotree-daemon --bin symbotree-mission-compiler -- '
+            'compile --goal "…" --last-reply \'<json>\''
+        ),
+        "follow": "next_calls[] in order; do not spray parallel tools",
+        "card": FLUENCY_RITUAL_CARD,
+        "refuse": [
+            "vendor leaked prompt bodies",
+            "SYMBOTREE_ALLOW_TOOLS=all on a public endpoint",
+            "persona playbooks",
+        ],
+    }
+
 
 def config_snippet(root: Path, client: str = "cursor") -> str:
     """Ready-to-paste MCP config for `client`, without secrets (CTXPACK-2001).
@@ -418,6 +448,10 @@ def config_snippet(root: Path, client: str = "cursor") -> str:
 
     No client needs auth wiring: the bridge reads the gitignored 0600
     `.symbotree/rpc-token` itself, so no token ever reaches a config file.
+
+    AGENT-3722: every client also receives a first-party `fluency_ritual`
+    object (compile-first SOP). Cursor/Gemini/Claude `mcpServers` entries stay
+    the CTXPACK-2001 shapes; the ritual is a sibling key so stdout stays JSON.
     """
     script = str((root / "scripts" / "cursor_local_mcp.py").resolve())
     workspace = str(root.resolve())
@@ -455,12 +489,16 @@ def config_snippet(root: Path, client: str = "cursor") -> str:
                 "auth": "none required; the bridge reads the gitignored 0600 "
                 ".symbotree/rpc-token itself",
                 "tools": "pack_context (read-only) plus the CLI-1102 catalog",
+                "fluency_ritual": fluency_ritual(),
             },
             indent=2,
         )
     else:  # pragma: no cover - argparse restricts the choices
         raise ValueError(f"unknown config client: {client}")
-    return json.dumps({"mcpServers": {SERVER_NAME: entry}}, indent=2)
+    return json.dumps(
+        {"mcpServers": {SERVER_NAME: entry}, "fluency_ritual": fluency_ritual()},
+        indent=2,
+    )
 
 
 async def run(args: argparse.Namespace) -> int:

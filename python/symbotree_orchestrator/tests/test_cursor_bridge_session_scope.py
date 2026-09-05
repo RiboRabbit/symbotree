@@ -12,6 +12,7 @@ These are pure argument-shaping tests: no daemon, no socket, no network.
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -107,3 +108,41 @@ def test_scopes_carry_no_secret_material():
     for bridge in BRIDGES:
         scope = bridge.default_session_id()
         assert "/" not in scope and len(scope) <= 40
+
+
+def test_fluency_3722_print_config_ritual_on_every_client():
+    """AGENT-3722 Phase 2: compile-first ritual travels with --print-config."""
+    root = ROOT
+    for client in LOCAL.CONFIG_CLIENTS:
+        raw = LOCAL.config_snippet(root, client)
+        parsed = json.loads(raw)
+        ritual = parsed["fluency_ritual"]
+        assert ritual["name"] == "Fluency"
+        assert ritual["role"] == "compiler_colleague"
+        assert ritual["mcp_tools_new"] == 0
+        assert any("symbotree-mission-compiler" in step for step in ritual["compile_first"])
+        assert "--last-reply" in ritual["after_each_reply"]
+        assert ritual["card"].endswith("AGENT-3722-agent-affinity-card.md")
+        assert "persona playbooks" in ritual["refuse"]
+        assert "SYMBOTREE_RPC_TOKEN=" not in raw
+        assert "SYMBOTREE_ALLOW_TOOLS=all" not in raw
+        dumped = json.dumps(ritual).lower()
+        for banned in ("act as claude", "act as devin", "you are chatgpt"):
+            assert banned not in dumped
+
+    cursor = json.loads(LOCAL.config_snippet(root, "cursor"))
+    entry = cursor["mcpServers"]["symbotree-local"]
+    assert entry["command"] in ("python3", "python")
+    assert any("${workspaceFolder}" in str(a) for a in entry["args"])
+    assert "fluency_ritual" not in entry
+
+    gemini = json.loads(LOCAL.config_snippet(root, "gemini"))["mcpServers"]["symbotree-local"]
+    assert "type" not in gemini
+    assert all("${workspaceFolder}" not in str(a) for a in gemini["args"])
+
+    claude = json.loads(LOCAL.config_snippet(root, "claude"))["mcpServers"]["symbotree-local"]
+    assert claude["type"] == "stdio"
+
+    generic = json.loads(LOCAL.config_snippet(root, "generic"))
+    assert generic["transport"] == "stdio"
+    assert "fluency_ritual" in generic

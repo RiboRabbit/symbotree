@@ -16,6 +16,17 @@ There is **no** MCP tool named `mission` (`mcp_tools_new=0`). If you see `refuse
 
 Local daemon (this plane): UNIX socket `.symbotree/mcp.sock` via `scripts/cursor_local_mcp.py`. Read code with `pack_context` (R1–R7), not raw file dumps.
 
+Any MCP client can print this card’s compile-first ritual with the config snippet:
+
+```text
+python3 scripts/cursor_local_mcp.py --print-config            # cursor
+python3 scripts/cursor_local_mcp.py --print-config gemini
+python3 scripts/cursor_local_mcp.py --print-config claude
+python3 scripts/cursor_local_mcp.py --print-config generic
+```
+
+The JSON includes `fluency_ritual`. The `mcpServers` entry stays the CTXPACK-2001 client shape.
+
 ## After every MCP reply
 
 ```text
