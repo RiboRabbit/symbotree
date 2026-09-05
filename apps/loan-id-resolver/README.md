@@ -13,15 +13,15 @@ Open the app — the browser opens, and you are ready to search. No Docker.
 
 Put a `.env` (from `.env.example`) **in the same folder as the app** before the first launch. The browser never sees `PGPASSWORD`.
 
-To build a folder you can zip and send (recipients do not need Python or Docker):
+To build a zip you can send (recipients do not need Python or Docker):
 
 ```bash
 cd apps/loan-id-resolver
 ./build_desktop.sh
-# share dist/LoanIDResolver/  — include your .env next to the executable
+# send dist/LoanIDResolver-linux.zip  (or -macos / -windows)
 ```
 
-Build that folder on the OS you will share to (Windows / macOS / Linux). The CLI is still available as `loan-id-resolver` after `pip install -e .`.
+They unzip, put `.env` next to `LoanIDResolver`, and double-click. Build the zip on the OS you will share to. The CLI is still available as `loan-id-resolver` after `pip install -e .`.
 
 ## 1. One-time setup (source / developers)
 

@@ -251,6 +251,38 @@ def test_desktop_main_starts_server_and_opens_browser() -> None:
                 os.environ[key] = value
 
 
+def test_zip_share_skips_live_env() -> None:
+    import zipfile
+
+    from zip_share import platform_tag, zip_share
+
+    assert platform_tag("Darwin") == "macos"
+    assert platform_tag("Windows") == "windows"
+    root = Path(tempfile.mkdtemp(prefix="lir-zip-"))
+    share = root / "LoanIDResolver"
+    share.mkdir()
+    (share / "LoanIDResolver").write_text("exe", encoding="utf-8")
+    (share / ".env").write_text("PGPASSWORD=secret\n", encoding="utf-8")
+    (share / ".env.example").write_text("PGPASSWORD=\n", encoding="utf-8")
+    (share / "README.txt").write_text("unzip me\n", encoding="utf-8")
+    try:
+        archive = zip_share(share, dest_dir=root)
+        assert archive.name.startswith("LoanIDResolver-")
+        assert archive.suffix == ".zip"
+        names = zipfile.ZipFile(archive).namelist()
+        assert "LoanIDResolver/LoanIDResolver" in names
+        assert "LoanIDResolver/.env.example" in names
+        assert "LoanIDResolver/README.txt" in names
+        assert "LoanIDResolver/.env" not in names
+    finally:
+        for path in sorted(root.rglob("*"), reverse=True):
+            if path.is_file():
+                path.unlink()
+            elif path.is_dir():
+                path.rmdir()
+        root.rmdir()
+
+
 def test_desktop_opens_browser_url() -> None:
     import desktop
 
@@ -330,6 +362,7 @@ def main() -> int:
         test_load_env_files_reads_app_dir_when_cwd_elsewhere,
         test_standalone_app_dir_and_serve_entrypoint,
         test_desktop_opens_browser_url,
+        test_zip_share_skips_live_env,
         test_desktop_main_starts_server_and_opens_browser,
         test_health_and_meta_without_database,
     ]
