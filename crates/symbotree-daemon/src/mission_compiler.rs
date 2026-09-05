@@ -209,16 +209,6 @@ impl MissionReply {
     }
 }
 
-/// AGENT-3722 Claim H: Face is one colleague, not named adviser personas.
-const FACE_PERSONA_FINGERPRINTS: &[&str] = &[
-    "the contrarian",
-    "stay in character",
-    "chairman's final call",
-    "five-adviser",
-    "five adviser",
-    "anonymous peer review",
-];
-
 fn face_shape(prompt_ir: Option<&Value>) -> &'static str {
     let signals = prompt_ir.and_then(|v| v.get("signals"));
     let xml = signals
@@ -3501,6 +3491,16 @@ mod tests {
     use super::*;
     use crate::agent_tool_paths::PathCost;
     use crate::mcp::mcp_tools;
+
+    /// AGENT-3722 Claim H: Face is one colleague, not named adviser personas.
+    const FACE_PERSONA_FINGERPRINTS: &[&str] = &[
+        "the contrarian",
+        "stay in character",
+        "chairman's final call",
+        "five-adviser",
+        "five adviser",
+        "anonymous peer review",
+    ];
 
     #[test]
     fn catalog_size_within_bound() {
