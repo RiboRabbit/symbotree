@@ -52,6 +52,7 @@ exe = EXE(
     upx=False,
     console=False,
     disable_windowed_traceback=False,
+    # On Windows this file is LoanIDResolver.exe (PyInstaller adds .exe).
 )
 
 coll = COLLECT(

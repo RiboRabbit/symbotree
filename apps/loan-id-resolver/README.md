@@ -4,24 +4,26 @@ Internal operations tool. It resolves a `carbn_loan_id` from any field on `cam.l
 
 Open the app — the browser opens, and you are ready to search. No Docker.
 
+**Windows (usual):** double-click `LoanIDResolver.exe`. That is the file inside `LoanIDResolver-windows.zip`.
+
 | What you have | What to open |
 |---|---|
-| Shared `LoanIDResolver` folder | Double-click `LoanIDResolver` (Windows: `LoanIDResolver.exe`) |
+| Shared Windows zip | Unzip, then double-click `LoanIDResolver.exe` |
+| This source folder on Windows | `build_desktop.bat` to make the exe, or `Launch Loan ID Resolver.bat` |
 | This source folder on a Mac | Double-click `Launch Loan ID Resolver.command` |
-| This source folder on Windows | Double-click `Launch Loan ID Resolver.bat` |
 | This source folder on Linux | Double-click `loan-id-resolver.desktop`, or run `python3 desktop.py` |
 
-Put a `.env` (from `.env.example`) **in the same folder as the app** before the first launch. The browser never sees `PGPASSWORD`.
+Put a `.env` (from `.env.example`) **in the same folder as the exe** before the first launch. The browser never sees `PGPASSWORD`.
 
-To build a zip you can send (recipients do not need Python or Docker):
+To build the Windows zip + exe (run this on a Windows machine — PyInstaller cannot cross-compile from Linux):
 
-```bash
-cd apps/loan-id-resolver
-./build_desktop.sh
-# send dist/LoanIDResolver-linux.zip  (or -macos / -windows)
+```bat
+cd apps\loan-id-resolver
+build_desktop.bat
+:: send dist\LoanIDResolver-windows.zip
 ```
 
-They unzip, put `.env` next to `LoanIDResolver`, and double-click. Build the zip on the OS you will share to. The CLI is still available as `loan-id-resolver` after `pip install -e .`.
+Recipients unzip and double-click `LoanIDResolver.exe`. On Linux/macOS, `./build_desktop.sh` still makes that OS’s zip. The CLI is available as `loan-id-resolver` after `pip install -e .`.
 
 ## 1. One-time setup (source / developers)
 

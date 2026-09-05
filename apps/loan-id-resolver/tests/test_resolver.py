@@ -214,7 +214,11 @@ def test_standalone_app_dir_and_serve_entrypoint() -> None:
     assert HERE.name == "loan-id-resolver"
     assert (HERE / "app.py").is_file()
     assert (HERE / "desktop.py").is_file()
+    assert (HERE / "build_desktop.bat").is_file()
     assert (HERE / "pyproject.toml").is_file()
+    spec = (HERE / "loan_id_resolver.spec").read_text(encoding="utf-8")
+    assert 'name="LoanIDResolver"' in spec
+    assert "LoanIDResolver.exe" in spec
     assert static_dir().is_dir()
     assert (STATIC / "index.html").is_file()
     assert callable(serve)
@@ -254,10 +258,12 @@ def test_desktop_main_starts_server_and_opens_browser() -> None:
 def test_zip_share_skips_live_env() -> None:
     import zipfile
 
-    from zip_share import platform_tag, zip_share
+    from zip_share import exe_name, finish_share, platform_tag, zip_share
 
     assert platform_tag("Darwin") == "macos"
     assert platform_tag("Windows") == "windows"
+    assert exe_name("Windows") == "LoanIDResolver.exe"
+    assert exe_name("Linux") == "LoanIDResolver"
     root = Path(tempfile.mkdtemp(prefix="lir-zip-"))
     share = root / "LoanIDResolver"
     share.mkdir()
@@ -266,14 +272,20 @@ def test_zip_share_skips_live_env() -> None:
     (share / ".env.example").write_text("PGPASSWORD=\n", encoding="utf-8")
     (share / "README.txt").write_text("unzip me\n", encoding="utf-8")
     try:
-        archive = zip_share(share, dest_dir=root)
+        (share / "LoanIDResolver.exe").write_text("pe", encoding="utf-8")
+        example = root / "src.env.example"
+        example.write_text("PGHOST=\n", encoding="utf-8")
+        archive = finish_share(share, example_env=example, dest_dir=root)
         assert archive.name.startswith("LoanIDResolver-")
         assert archive.suffix == ".zip"
         names = zipfile.ZipFile(archive).namelist()
         assert "LoanIDResolver/LoanIDResolver" in names
+        assert "LoanIDResolver/LoanIDResolver.exe" in names
         assert "LoanIDResolver/.env.example" in names
         assert "LoanIDResolver/README.txt" in names
         assert "LoanIDResolver/.env" not in names
+        readme = zipfile.ZipFile(archive).read("LoanIDResolver/README.txt").decode("utf-8")
+        assert "LoanIDResolver.exe" in readme
     finally:
         for path in sorted(root.rglob("*"), reverse=True):
             if path.is_file():

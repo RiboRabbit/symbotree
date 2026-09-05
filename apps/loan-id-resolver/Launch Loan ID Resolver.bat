@@ -13,5 +13,5 @@ if %ERRORLEVEL%==0 (
   start "" python desktop.py
   exit /b 0
 )
-echo Install Python 3.10+ or run build_desktop.sh on this machine.
+echo Install Python 3.10+ or run build_desktop.bat to make LoanIDResolver.exe.
 pause
