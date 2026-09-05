@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Loan ID Resolver</title>
+  <style>
+    :root {
+      --navy: #0b1f33;
+      --navy-2: #12344d;
+      --ink: #1a2332;
+      --muted: #5b6775;
+      --bg: #e8edf2;
+      --card: #ffffff;
+      --line: #c5cdd6;
+      --line-soft: #dfe4ea;
+      --primary: #12344d;
+      --primary-hover: #0b1f33;
+      --accent: #1b4f72;
+      --warn-bg: #f7f1e6;
+      --warn-line: #c4a574;
+      --warn-ink: #6b5428;
+      --err-bg: #f6eeee;
+      --err-line: #c9a4a4;
+      --err-ink: #6e2c2c;
+      --ok-bg: #edf2f4;
+      --ok-line: #9bb0bc;
+      --ok-ink: #1b4f72;
+      --mono: "IBM Plex Mono", "Consolas", "ui-monospace", monospace;
+      --sans: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+    button, input, select, textarea { font: inherit; }
+    header.appbar {
+      background: var(--navy);
+      color: #fff;
+      padding: 0 28px;
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    header.appbar .brand { display: flex; align-items: baseline; gap: 14px; }
+    header.appbar h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    header.appbar .meta {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #9eb0c0;
+    }
+    header.appbar .env {
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      border: 1px solid #3d5568;
+      padding: 3px 8px;
+      color: #c5d0da;
+    }
+    .subhead {
+      background: var(--card);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 28px 0;
+    }
+    .subhead p { margin: 0 0 10px; color: var(--muted); font-size: 13px; max-width: 72rem; }
+    .subhead code, code { font-family: var(--mono); font-size: 12px; }
+    .tabs { display: flex; gap: 0; }
+    .tab {
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      padding: 10px 16px;
+      cursor: pointer;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .tab.active { color: var(--navy); border-bottom-color: var(--navy); }
+    .tab:hover { color: var(--navy); }
+    .layout { display: grid; grid-template-columns: 260px 1fr; gap: 16px; padding: 20px 28px 48px; }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      padding: 14px 16px;
+    }
+    .sidebar-title {
+      font-weight: 600;
+      margin: 0 0 10px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--navy);
+    }
+    label { display: block; font-size: 13px; color: var(--ink); margin: 8px 0 4px; }
+    aside label { font-size: 13px; color: var(--ink); }
+    input[type=text], input[type=number], select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      padding: 7px 10px;
+      background: #fff;
+      color: var(--ink);
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: 1px solid var(--accent);
+      border-color: var(--accent);
+    }
+    textarea { min-height: 140px; font-family: var(--mono); font-size: 13px; }
+    .btn {
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      padding: 7px 14px;
+      cursor: pointer;
+      background: #fff;
+      color: var(--ink);
+    }
+    .btn:hover { border-color: var(--navy); }
+    .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn.primary:hover { background: var(--primary-hover); }
+    .btn.danger { background: #fff; color: var(--err-ink); border-color: var(--err-line); }
+    .btn.warn { background: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-line); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+    @media (max-width: 700px) { .metrics { grid-template-columns: 1fr 1fr; } }
+    .metric { background: #f4f6f8; border: 1px solid var(--line-soft); padding: 10px 12px; }
+    .metric span { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+    .metric b { display: block; font-size: 20px; font-weight: 600; margin-top: 2px; }
+    .ids { display: flex; flex-wrap: wrap; gap: 8px; }
+    .id-chip {
+      font-family: var(--mono); background: #fff; color: var(--navy);
+      border: 1px solid var(--line); padding: 4px 10px; cursor: pointer; font-size: 12px;
+    }
+    .id-chip.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .badge {
+      color: #fff; padding: 2px 8px; font-size: 10px; font-weight: 600;
+      letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+    .chip { background: #f4f6f8; color: var(--ink); border: 1px solid var(--line-soft); padding: 2px 8px; font-family: var(--mono); font-size: 12px; }
+    .table-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .tcard {
+      background: #fff; color: var(--ink); border: 1px solid var(--line);
+      border-left: 3px solid var(--rail, var(--navy));
+      padding: 12px 12px 12px 14px; text-align: left; cursor: pointer; min-height: 80px;
+    }
+    .tcard:hover { border-color: var(--navy); }
+    .tcard.sel { background: #f4f6f8; box-shadow: inset 0 0 0 1px var(--navy); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: #f4f6f8; font-weight: 600; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+    th, td { border-bottom: 1px solid var(--line-soft); padding: 7px 8px; text-align: left; vertical-align: top; word-break: break-word; max-width: 28rem; }
+    .muted { color: var(--muted); }
+    .banner { background: var(--ok-bg); border: 1px solid var(--ok-line); padding: 10px 14px; color: var(--ok-ink); }
+    .warnbox { background: var(--warn-bg); border: 1px solid var(--warn-line); padding: 12px; color: var(--warn-ink); }
+    .err { color: var(--err-ink); background: var(--err-bg); border: 1px solid var(--err-line); padding: 10px 12px; }
+    .ok { color: var(--ok-ink); background: var(--ok-bg); border: 1px solid var(--ok-line); padding: 10px 12px; }
+    .hidden { display: none; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    @media (max-width: 700px) { .fields { grid-template-columns: 1fr; } }
+    .hist { border: 1px solid var(--line); padding: 10px; margin: 8px 0; background: #fff; }
+    .split { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
+    @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+    .hop { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
+    input[type=range] { width: 100%; accent-color: var(--navy); }
+    #cred-banner .err, #cred-banner .ok { margin: 16px 28px 0; }
+  </style>
+</head>
+<body>
+  <header class="appbar">
+    <div class="brand">
+      <h1>Loan ID Resolver</h1>
+      <span class="meta">Operations · Data Services</span>
+    </div>
+    <span class="env">Internal use</span>
+  </header>
+  <div class="subhead">
+    <p>Locate a <code>carbn_loan_id</code> from any field on <code>cam.loan_folder_mapping</code>, including values nested in <code>attributes</code>.</p>
+    <nav class="tabs">
+      <button class="tab active" data-tab="search" id="tab-search">Search</button>
+      <button class="tab" data-tab="query" id="tab-query">Custom query</button>
+    </nav>
+  </div>
+  <div id="cred-banner"></div>
+
+  <section id="panel-search" class="layout">
+    <aside>
+      <div class="card">
+        <p class="sidebar-title">Search scope</p>
+        <label><input type="radio" name="field_mode" value="any" checked /> Any field (auto-detect)</label>
+        <label><input type="radio" name="field_mode" value="col" /> A specific column</label>
+        <div id="col-wrap" class="hidden">
+          <label for="field-name">Column</label>
+          <select id="field-name"></select>
+        </div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <p class="sidebar-title">Databases</p>
+        <div id="db-list"></div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <p class="sidebar-title">Link expansion</p>
+        <input type="range" id="max-hops" min="0" max="3" value="2" />
+        <p class="muted" id="hops-label">2 hop(s) of link expansion</p>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <p class="sidebar-title">Query strategy</p>
+        <label><input type="radio" name="search_mode" value="auto" checked /> Auto — fast, escalates if needed</label>
+        <label><input type="radio" name="search_mode" value="static" /> Static only — fastest</label>
+        <label><input type="radio" name="search_mode" value="dynamic" /> Deep scan — unknown fields</label>
+      </div>
+    </aside>
+    <main>
+      <div class="card">
+        <label for="search-value">Value to search for</label>
+        <div class="row">
+          <input id="search-value" type="text" placeholder="e.g. 724afa9f-6507-40c2-8377-a34660bb22c3, MG2DWJTWY …" style="flex:1" />
+          <button class="btn primary" id="search-btn">Search</button>
+        </div>
+      </div>
+      <div id="search-status" style="margin-top:12px"></div>
+      <div id="search-results"></div>
+    </main>
+  </section>
+
+  <section id="panel-query" class="layout hidden" style="grid-template-columns:1fr">
+    <div class="split">
+      <div class="card">
+        <p class="sidebar-title">Browse schema</p>
+        <label for="cq-db">Database</label>
+        <select id="cq-db"></select>
+        <label for="cq-schema">Schema</label>
+        <select id="cq-schema"></select>
+        <label for="cq-tables">Table(s)</label>
+        <select id="cq-tables" multiple size="8"></select>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" id="cq-template">Insert template</button>
+        </div>
+      </div>
+      <div class="card">
+        <p class="sidebar-title">Query</p>
+        <textarea id="cq-sql">SELECT * FROM cam.loan_folder_mapping LIMIT 100</textarea>
+        <div class="row" style="margin-top:10px">
+          <label>Row limit <input id="cq-limit" type="number" min="10" max="1000" value="200" step="10" style="width:7rem" /></label>
+          <button class="btn primary" id="cq-run">Run query</button>
+          <button class="btn" id="cq-save">Save to recents</button>
+        </div>
+      </div>
+    </div>
+    <div id="cq-status" style="margin-top:12px"></div>
+    <div id="cq-results"></div>
+    <div class="card" style="margin-top:12px">
+      <div class="row">
+        <h3 class="sidebar-title" style="margin:0">Recent queries</h3>
+        <button class="btn danger" id="cq-clear">Clear all</button>
+      </div>
+      <div id="cq-recents"></div>
+    </div>
+  </section>
+
+<script>
+const PALETTE = ["#0b1f33","#12344d","#1b4f72","#2c4a6e","#3d5a80","#5b6775","#4a5d6e","#1a5276","#154360","#212f3d"];
+const HOP = {0:["Direct","#12344d"],1:["Hop 1","#5b6775"],2:["Hop 2","#8a7355"]};
+const MAX_CELL = 300;
+const state = {
+  meta: null,
+  result: null,
+  viewing: null,
+  selectedTable: null,
+  editing: false,
+  cq: null,
+};
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"'`]/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;","`":"&#96;"
+  }[c]));
+}
+function cell(v) {
+  if (v == null) return "";
+  if (typeof v === "object") v = JSON.stringify(v);
+  const s = String(v);
+  return s.length > MAX_CELL ? s.slice(0, MAX_CELL) + `... [${s.length - MAX_CELL} more chars]` : s;
+}
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    headers: {"Content-Type": "application/json", ...(opts.headers || {})},
+    ...opts,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const d = data.detail;
+    throw new Error(typeof d === "string" ? d : (d ? JSON.stringify(d) : res.statusText));
+  }
+  return data;
+}
+function show(el, html) { el.innerHTML = html; }
+function setBanner(kind, msg) {
+  show(document.getElementById("cred-banner"), msg ? `<div class="${kind}" style="margin:12px 24px">${esc(msg)}</div>` : "");
+}
+
+function hopBadge(hop) {
+  const [label, color] = HOP[hop] || [`Hop ${hop}`, "#7c3aed"];
+  return `<span class="badge" style="background:${color}">${esc(label)}</span>`;
+}
+function chips(values, maxShow = 4) {
+  const list = values || [];
+  const shown = list.slice(0, maxShow).map(v => `<span class="chip">${esc(v)}</span>`).join("");
+  const extra = list.length > maxShow ? `<span class="muted">+${list.length - maxShow} more</span>` : "";
+  return `<div class="chips">${shown}${extra}</div>`;
+}
+function tableHTML(rows) {
+  if (!rows.length) return `<p class="muted">No rows.</p>`;
+  const cols = Object.keys(rows[0]);
+  const head = cols.map(c => `<th>${esc(c)}</th>`).join("");
+  const body = rows.map(r => `<tr>${cols.map(c => `<td>${esc(cell(r[c]))}</td>`).join("")}</tr>`).join("");
+  return `<div style="overflow:auto"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+async function boot() {
+  const health = await api("/api/health");
+  if (!health.credentials) {
+    setBanner("err", "Missing database credentials: " + (health.missing || "") + " Set PGHOST / PGPORT / PGUSER / PGPASSWORD, then restart.");
+  }
+  state.meta = await api("/api/meta");
+  document.getElementById("db-list").innerHTML = state.meta.databases.map(db =>
+    `<label><input type="checkbox" class="db-box" value="${esc(db)}" ${db === state.meta.master_db ? "checked" : ""}/> ${esc(db)}</label>`
+  ).join("");
+  const cqDb = document.getElementById("cq-db");
+  cqDb.innerHTML = state.meta.databases.map(db =>
+    `<option ${db === state.meta.master_db ? "selected" : ""}>${esc(db)}</option>`
+  ).join("");
+  try {
+    const cols = await api("/api/master-columns");
+    const sel = document.getElementById("field-name");
+    sel.innerHTML = cols.columns.map(c =>
+      `<option ${c === state.meta.master_key_column ? "selected" : ""}>${esc(c)}</option>`
+    ).join("");
+  } catch (e) {
+    document.getElementById("field-name").innerHTML = `<option>${esc(state.meta.master_key_column)}</option>`;
+  }
+  await loadSchemas();
+  await loadRecents();
+}
+
+document.querySelectorAll('input[name="field_mode"]').forEach(el => {
+  el.addEventListener("change", () => {
+    document.getElementById("col-wrap").classList.toggle("hidden", document.querySelector('input[name="field_mode"]:checked').value !== "col");
+  });
+});
+document.getElementById("max-hops").addEventListener("input", e => {
+  const n = Number(e.target.value);
+  document.getElementById("hops-label").textContent = n ? `${n} hop(s) of link expansion` : "No link expansion — original id(s) only";
+});
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    const tab = btn.dataset.tab;
+    document.getElementById("panel-search").classList.toggle("hidden", tab !== "search");
+    document.getElementById("panel-query").classList.toggle("hidden", tab !== "query");
+  });
+});
+
+function selectedDbs() {
+  return [...document.querySelectorAll(".db-box:checked")].map(x => x.value);
+}
+
+async function runSearch() {
+  const status = document.getElementById("search-status");
+  const value = document.getElementById("search-value").value;
+  show(status, `<p class="muted">Resolving id and searching databases…</p>`);
+  try {
+    const fieldMode = document.querySelector('input[name="field_mode"]:checked').value;
+    const body = {
+      value,
+      field_name: fieldMode === "col" ? document.getElementById("field-name").value : null,
+      databases: selectedDbs(),
+      max_hops: Number(document.getElementById("max-hops").value),
+      search_mode: document.querySelector('input[name="search_mode"]:checked').value,
+    };
+    const t0 = performance.now();
+    state.result = await api("/api/search", {method: "POST", body: JSON.stringify(body)});
+    state.viewing = null;
+    state.selectedTable = null;
+    state.editing = false;
+    const ms = Math.round(performance.now() - t0);
+    renderSearch(ms);
+  } catch (e) {
+    show(status, `<div class="err">${esc(e.message)}</div>`);
+  }
+}
+document.getElementById("search-btn").addEventListener("click", runSearch);
+document.getElementById("search-value").addEventListener("keydown", e => { if (e.key === "Enter") runSearch(); });
+
+function renderSearch(ms) {
+  const r = state.result;
+  const status = document.getElementById("search-status");
+  const out = document.getElementById("search-results");
+  if (!r.resolved_carbn_loan_ids.length) {
+    show(status, `<div class="err">${esc(r.message || "No match found.")}</div>`);
+    show(out, "");
+    return;
+  }
+  show(status, "");
+  const ids = r.resolved_carbn_loan_ids.map(id =>
+    `<button class="id-chip ${state.viewing === id ? "active" : ""}" data-id="${esc(id)}">${esc(id)}</button>`
+  ).join("");
+  const byTable = {};
+  for (const m of r.matches) {
+    const key = `${m.schema}.${m.table}`;
+    (byTable[key] ||= []).push(m);
+  }
+  const keys = Object.keys(byTable).sort();
+  const hopBuckets = {};
+  for (const key of keys) {
+    const hop = Math.min(...byTable[key].map(m => m.hop));
+    (hopBuckets[hop] ||= []).push(key);
+  }
+  let cards = "";
+  for (const hop of Object.keys(hopBuckets).map(Number).sort((a,b)=>a-b)) {
+    const label = hop === 0 ? "Direct matches" : `Linked · hop ${hop}`;
+    cards += `<div class="hop">${label}</div><div class="table-grid">`;
+    hopBuckets[hop].forEach((key, i) => {
+      const color = PALETTE[keys.indexOf(key) % PALETTE.length];
+      const total = byTable[key].reduce((n, m) => n + m.rows.length, 0);
+      const sel = state.selectedTable === key ? "sel" : "";
+      cards += `<button class="tcard ${sel}" data-table="${esc(key)}" style="--rail:${color}">
+        <div style="font-weight:600">${esc(key)}</div>
+        <div class="muted" style="font-size:12px;margin-top:6px">${total} row(s) · ${byTable[key].length} match group(s)</div>
+      </button>`;
+    });
+    cards += `</div>`;
+  }
+
+  const selected = state.selectedTable;
+  let detail = "";
+  if (selected && byTable[selected]) {
+    detail = `<h3>${esc(selected)}</h3>` + byTable[selected].sort((a,b)=>a.hop-b.hop).map(renderMatch).join("");
+  } else {
+    detail = `<p class="muted">Click a table card to render its rows. Rows stay off-DOM until then so large result sets stay fast.</p>`;
+  }
+
+  const fail = r.failures?.length
+    ? `<details><summary>${r.failures.length} failure(s)</summary>${tableHTML(r.failures)}</details>` : "";
+
+  out.innerHTML = `
+    <div class="banner">Resolved carbn_loan_id(s). Select one to open the loan_folder_mapping record.</div>
+    <div class="ids" style="margin:10px 0">${ids}</div>
+    <div id="loan-view"></div>
+    <div class="metrics">
+      <div class="metric"><span class="muted">Matches found</span><b>${r.match_count}</b></div>
+      <div class="metric"><span class="muted">Failures</span><b>${r.failure_count}</b></div>
+      <div class="metric"><span class="muted">Databases searched</span><b>${r.databases_searched.length}</b></div>
+      <div class="metric"><span class="muted">Link hops followed</span><b>${r.hops_followed || 0}</b></div>
+    </div>
+    <p class="muted">Query strategy: <b>${esc(r.search_mode || "auto")}</b>${r.escalated_databases?.length ? " — escalated: " + esc(r.escalated_databases.join(", ")) : ""}${ms != null ? ` · ${ms} ms` : ""}</p>
+    <details><summary>${r.resolved_ids.length} id(s) searched downstream</summary>${chips(r.resolved_ids, 99)}</details>
+    <p><button class="btn" id="dl-json">Download JSON</button></p>
+    <h3>Tables</h3>
+    <p class="muted">Click a card to show only that table's records. Click again to clear.</p>
+    ${state.selectedTable ? `<p><button class="btn" id="show-all">Show all tables</button></p>` : ""}
+    ${cards}
+    <div id="table-detail">${detail}</div>
+    ${fail}
+  `;
+  out.querySelectorAll(".id-chip").forEach(btn => btn.addEventListener("click", () => {
+    const id = btn.dataset.id;
+    state.viewing = state.viewing === id ? null : id;
+    state.editing = false;
+    renderSearch();
+    if (state.viewing) loadLoan(state.viewing);
+  }));
+  out.querySelectorAll(".tcard").forEach(btn => btn.addEventListener("click", () => {
+    const key = btn.dataset.table;
+    state.selectedTable = state.selectedTable === key ? null : key;
+    renderSearch();
+  }));
+  const showAll = document.getElementById("show-all");
+  if (showAll) showAll.addEventListener("click", () => { state.selectedTable = null; renderSearch(); });
+  document.getElementById("dl-json").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(r, null, 2)], {type: "application/json"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `loan_search_${r.resolved_carbn_loan_ids[0]}.json`;
+    a.click();
+  });
+  if (state.viewing) loadLoan(state.viewing);
+}
+
+function renderMatch(m) {
+  const values = m.matched_values || [m.matched_value];
+  const via = m.hop > 0 ? `<div class="muted">↪ discovered via <code>${esc(m.discovered_via)}</code></div>` : "";
+  const cap = m.rows.length >= 500 ? `<p class="muted">Row cap reached. Narrow the search for a complete set.</p>` : "";
+  return `<div class="card" style="margin:10px 0">
+    <div class="row">
+      ${hopBadge(m.hop)}
+      <code><b>${esc(m.schema)}.${esc(m.table)}.${esc(m.matched_column)}</b></code>
+      <span class="muted">${m.rows.length} row(s)</span>
+    </div>
+    ${chips(values)}
+    ${via}
+    <details><summary>Show ${m.rows.length} row(s)</summary>${tableHTML(m.rows)}${cap}</details>
+  </div>`;
+}
+
+async function loadLoan(id) {
+  const box = document.getElementById("loan-view");
+  if (!box) return;
+  show(box, `<p class="muted">Fetching record…</p>`);
+  try {
+    const {row} = await api(`/api/loan/${encodeURIComponent(id)}`);
+    const hist = await api(`/api/loan/${encodeURIComponent(id)}/history`);
+    renderLoan(box, id, row, hist.entries || []);
+  } catch (e) {
+    show(box, `<div class="err">${esc(e.message)}</div>`);
+  }
+}
+
+function renderLoan(box, id, row, history) {
+  const attrs = row.attributes;
+  let attrsObj = attrs;
+  if (typeof attrs === "string") {
+    try { attrsObj = JSON.parse(attrs); } catch { attrsObj = attrs; }
+  }
+  const top = Object.fromEntries(Object.entries(row).filter(([k]) => k !== "attributes"));
+  if (!state.editing) {
+    box.innerHTML = `<div class="card">
+      <div class="row">
+        <b>cam.loan_folder_mapping — <code>${esc(id)}</code></b>
+        <button class="btn warn" id="edit-loan">Edit</button>
+      </div>
+      <div class="split" style="margin-top:10px">
+        <div><p class="muted">Top-level columns</p>${tableHTML(Object.entries(top).map(([field,value]) => ({field, value})))}</div>
+        <div><p class="muted">attributes (JSON)</p><pre style="white-space:pre-wrap">${esc(JSON.stringify(attrsObj ?? {}, null, 2))}</pre></div>
+      </div>
+      ${renderHistory(history)}
+    </div>`;
+    document.getElementById("edit-loan").addEventListener("click", () => { state.editing = true; renderLoan(box, id, row, history); });
+    bindHistory(box, id);
+    return;
+  }
+  const fields = Object.keys(top).filter(k => !(state.meta.non_editable || []).includes(k));
+  const inputs = fields.map(k => `<label>${esc(k)}<input data-field="${esc(k)}" value="${esc(top[k] == null ? "" : top[k])}" /></label>`).join("");
+  const attrText = typeof attrsObj === "object" ? JSON.stringify(attrsObj ?? {}, null, 2) : String(attrs ?? "{}");
+  box.innerHTML = `<div class="warnbox">
+    <div class="row"><b>cam.loan_folder_mapping — <code>${esc(id)}</code> · Edit mode</b>
+      <button class="btn" id="cancel-edit">Cancel</button></div>
+    <p class="muted">Edit any field below, then Save. ${esc(state.meta.master_key_column)} can't be changed here.</p>
+    <div class="fields">${inputs}</div>
+    <label>${esc(state.meta.master_key_column)}<input value="${esc(id)}" disabled /></label>
+    <label>attributes (raw JSON)<textarea id="edit-attrs">${esc(attrText)}</textarea></label>
+    <button class="btn primary" id="save-loan">Save changes</button>
+    <div id="save-confirm"></div>
+    ${renderHistory(history)}
+  </div>`;
+  document.getElementById("cancel-edit").addEventListener("click", () => { state.editing = false; renderLoan(box, id, row, history); });
+  document.getElementById("save-loan").addEventListener("click", () => {
+    const changes = {};
+    box.querySelectorAll("input[data-field]").forEach(inp => { changes[inp.dataset.field] = inp.value; });
+    const raw = document.getElementById("edit-attrs").value;
+    try { JSON.parse(raw); } catch (e) {
+      show(document.getElementById("save-confirm"), `<div class="err">attributes is not valid JSON: ${esc(e.message)}</div>`);
+      return;
+    }
+    changes.attributes = raw;
+    const diffs = [];
+    for (const [k, v] of Object.entries(changes)) {
+      const old = k === "attributes" ? attrText : (top[k] == null ? "" : String(top[k]));
+      if (String(v).trim() !== String(old).trim()) diffs.push([k, old, v]);
+    }
+    if (!diffs.length) {
+      show(document.getElementById("save-confirm"), `<p class="muted">No changes to save.</p>`);
+      return;
+    }
+    show(document.getElementById("save-confirm"), `<div class="warnbox">
+      <p>Confirm update of <b>${diffs.length}</b> field(s) in <code>cam.loan_folder_mapping</code> for <code>${esc(id)}</code>.</p>
+      <ul>${diffs.map(([k,o,n]) => `<li><b>${esc(k)}</b>: <code>${esc(o)}</code> → <code>${esc(n)}</code></li>`).join("")}</ul>
+      <div class="row">
+        <button class="btn primary" id="confirm-save">Confirm save</button>
+        <button class="btn" id="cancel-save">Cancel</button>
+      </div>
+    </div>`);
+    document.getElementById("cancel-save").addEventListener("click", () => show(document.getElementById("save-confirm"), ""));
+    document.getElementById("confirm-save").addEventListener("click", async () => {
+      try {
+        await api(`/api/loan/${encodeURIComponent(id)}`, {method: "PUT", body: JSON.stringify({changes})});
+        state.editing = false;
+        loadLoan(id);
+      } catch (e) {
+        show(document.getElementById("save-confirm"), `<div class="err">${esc(e.message)}</div>`);
+      }
+    });
+  });
+  bindHistory(box, id);
+}
+
+function renderHistory(history) {
+  if (!history.length) return "";
+  return `<details open><summary>Edit history (${history.length})</summary>${history.map(e => {
+    const ts = String(e.ts || "").slice(0,19).replace("T"," ");
+    const label = e.action === "edit" ? "Edited" : "Restored";
+    const changes = Object.entries(e.changes || {}).map(([k,d]) =>
+      `<div><b>${esc(k)}</b>: <code>${esc(d.old)}</code> → <code>${esc(d.new)}</code></div>`
+    ).join("");
+    return `<div class="hist" data-hid="${esc(e.id)}">
+      <b>${label}</b> · ${esc(ts)}${changes}
+      <div class="row" style="margin-top:6px">
+        <button class="btn" data-restore="${esc(e.id)}">Restore this version</button>
+        <button class="btn danger" data-del="${esc(e.id)}">Delete entry</button>
+      </div>
+    </div>`;
+  }).join("")}</details>`;
+}
+function bindHistory(box, id) {
+  box.querySelectorAll("[data-restore]").forEach(btn => btn.addEventListener("click", async () => {
+    if (!confirm("Restore these field(s) to the left-hand values? This overwrites the current database row.")) return;
+    try {
+      await api(`/api/loan/${encodeURIComponent(id)}/history/${btn.dataset.restore}/restore`, {method: "POST"});
+      loadLoan(id);
+    } catch (e) { alert(e.message); }
+  }));
+  box.querySelectorAll("[data-del]").forEach(btn => btn.addEventListener("click", async () => {
+    if (!confirm("Delete this history entry? This does not undo the change.")) return;
+    try {
+      await api(`/api/loan/${encodeURIComponent(id)}/history/${btn.dataset.del}`, {method: "DELETE"});
+      loadLoan(id);
+    } catch (e) { alert(e.message); }
+  }));
+}
+
+async function loadSchemas() {
+  const db = document.getElementById("cq-db").value;
+  const schemaSel = document.getElementById("cq-schema");
+  try {
+    const data = await api(`/api/schemas?db=${encodeURIComponent(db)}`);
+    schemaSel.innerHTML = data.schemas.map(s => `<option>${esc(s)}</option>`).join("");
+    await loadTables();
+  } catch (e) {
+    schemaSel.innerHTML = "";
+    document.getElementById("cq-tables").innerHTML = "";
+  }
+}
+async function loadTables() {
+  const db = document.getElementById("cq-db").value;
+  const schema = document.getElementById("cq-schema").value;
+  const tsel = document.getElementById("cq-tables");
+  if (!schema) { tsel.innerHTML = ""; return; }
+  try {
+    const data = await api(`/api/tables?db=${encodeURIComponent(db)}&schema=${encodeURIComponent(schema)}`);
+    tsel.innerHTML = data.tables.map(t => `<option>${esc(t)}</option>`).join("");
+  } catch { tsel.innerHTML = ""; }
+}
+document.getElementById("cq-db").addEventListener("change", loadSchemas);
+document.getElementById("cq-schema").addEventListener("change", loadTables);
+document.getElementById("cq-template").addEventListener("click", () => {
+  const schema = document.getElementById("cq-schema").value;
+  const picked = [...document.getElementById("cq-tables").selectedOptions].map(o => o.value);
+  if (!picked.length) return;
+  const [primary, ...rest] = picked;
+  let sql = `SELECT * FROM ${schema}.${primary} LIMIT 100`;
+  for (const t of rest) sql += `\n-- Or:\n-- SELECT * FROM ${schema}.${t} LIMIT 100`;
+  document.getElementById("cq-sql").value = sql;
+});
+
+async function runQuery() {
+  const status = document.getElementById("cq-status");
+  show(status, `<p class="muted">Running query…</p>`);
+  try {
+    state.cq = await api("/api/query", {
+      method: "POST",
+      body: JSON.stringify({
+        database: document.getElementById("cq-db").value,
+        sql: document.getElementById("cq-sql").value,
+        row_limit: Number(document.getElementById("cq-limit").value),
+      }),
+    });
+    renderQuery();
+    loadRecents();
+  } catch (e) {
+    show(status, `<div class="err">${esc(e.message)}</div>`);
+  }
+}
+document.getElementById("cq-run").addEventListener("click", runQuery);
+document.getElementById("cq-save").addEventListener("click", async () => {
+  try {
+    await api("/api/recents", {method: "POST", body: JSON.stringify({
+      database: document.getElementById("cq-db").value,
+      sql: document.getElementById("cq-sql").value,
+    })});
+    loadRecents();
+    show(document.getElementById("cq-status"), `<div class="ok">Saved to recents.</div>`);
+  } catch (e) {
+    show(document.getElementById("cq-status"), `<div class="err">${esc(e.message)}</div>`);
+  }
+});
+
+function renderQuery() {
+  const r = state.cq;
+  const status = document.getElementById("cq-status");
+  const out = document.getElementById("cq-results");
+  show(status, `<p class="muted">${r.row_count} row(s) returned (capped at the row limit).</p>`);
+  let edit = "";
+  if (r.editable && r.rows.length) {
+    const cols = Object.keys(r.rows[0]);
+    const keyDefault = cols.includes("id") ? "id" : cols[0];
+    edit = `<div class="card" style="margin-top:12px">
+      <b>Edit a row in <code>${esc(r.table.schema)}.${esc(r.table.table)}</code></b>
+      <div class="warnbox" style="margin-top:8px">
+        <p class="muted">Select the row to edit</p>
+        <div class="fields">
+          <label>Key column<select id="cq-key-col">${cols.map(c => `<option ${c===keyDefault?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
+          <label>Row to edit<select id="cq-key-val"></select></label>
+        </div>
+      </div>
+      <div id="cq-edit-fields"></div>
+    </div>`;
+  } else if (r.rows.length) {
+    edit = `<p class="muted">Editing is available only for a single-table SELECT.</p>`;
+  }
+  out.innerHTML = `${tableHTML(r.rows)}
+    ${r.rows.length ? `<p><button class="btn" id="cq-dl">Download JSON</button></p>` : ""}
+    ${edit}`;
+  const dl = document.getElementById("cq-dl");
+  if (dl) dl.addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(r.rows, null, 2)], {type:"application/json"}));
+    a.download = "custom_query_results.json";
+    a.click();
+  });
+  if (r.editable && r.rows.length) bindCqEdit();
+}
+
+function bindCqEdit() {
+  const r = state.cq;
+  const keyCol = document.getElementById("cq-key-col");
+  const keyVal = document.getElementById("cq-key-val");
+  const fields = document.getElementById("cq-edit-fields");
+  function refreshVals() {
+    const col = keyCol.value;
+    keyVal.innerHTML = r.rows.map(row => `<option>${esc(row[col])}</option>`).join("");
+    refreshFields();
+  }
+  function refreshFields() {
+    const col = keyCol.value;
+    const val = keyVal.value;
+    const row = r.rows.find(x => String(x[col]) === String(val));
+    if (!row) { fields.innerHTML = ""; return; }
+    const names = Object.keys(row).filter(k => k !== col);
+    fields.innerHTML = `<div class="fields">${names.map(k =>
+      `<label>${esc(k)}<input data-cq="${esc(k)}" value="${esc(row[k] == null ? "" : row[k])}" /></label>`
+    ).join("")}</div>
+    <label>${esc(col)}<input value="${esc(val)}" disabled /></label>
+    <div class="row"><button class="btn primary" id="cq-save-row">Save changes</button></div>
+    <div id="cq-save-confirm"></div>
+    <div id="cq-row-hist"></div>`;
+    document.getElementById("cq-save-row").addEventListener("click", () => confirmCqSave(row, col, val));
+    loadCqHist(col, val);
+  }
+  keyCol.addEventListener("change", refreshVals);
+  keyVal.addEventListener("change", refreshFields);
+  refreshVals();
+}
+
+function confirmCqSave(row, keyCol, keyVal) {
+  const changes = {}, diffs = {};
+  document.querySelectorAll("input[data-cq]").forEach(inp => {
+    const k = inp.dataset.cq;
+    const old = row[k] == null ? "" : String(row[k]);
+    if (inp.value !== old) {
+      changes[k] = inp.value;
+      diffs[k] = {old, new: inp.value};
+    }
+  });
+  const box = document.getElementById("cq-save-confirm");
+  if (!Object.keys(changes).length) { show(box, `<p class="muted">No changes to save.</p>`); return; }
+  show(box, `<div class="warnbox">
+    <p>Confirm update of <b>${Object.keys(changes).length}</b> field(s) in <code>${esc(state.cq.database)}.${esc(state.cq.table.schema)}.${esc(state.cq.table.table)}</code> where <code>${esc(keyCol)} = ${esc(keyVal)}</code>.</p>
+    <ul>${Object.entries(diffs).map(([k,d]) => `<li><b>${esc(k)}</b>: <code>${esc(d.old)}</code> → <code>${esc(d.new)}</code></li>`).join("")}</ul>
+    <div class="row"><button class="btn primary" id="cq-yes">Confirm save</button><button class="btn" id="cq-no">Cancel</button></div>
+  </div>`);
+  document.getElementById("cq-no").addEventListener("click", () => show(box, ""));
+  document.getElementById("cq-yes").addEventListener("click", async () => {
+    try {
+      await api("/api/generic-row", {method: "PUT", body: JSON.stringify({
+        database: state.cq.database, schema: state.cq.table.schema, table: state.cq.table.table,
+        key_column: keyCol, key_value: keyVal, changes, diffs,
+      })});
+      show(box, `<div class="ok">Saved ${Object.keys(changes).length} field(s).</div>`);
+      loadCqHist(keyCol, keyVal);
+    } catch (e) { show(box, `<div class="err">${esc(e.message)}</div>`); }
+  });
+}
+
+async function loadCqHist(keyCol, keyVal) {
+  const box = document.getElementById("cq-row-hist");
+  if (!box) return;
+  const t = state.cq.table;
+  const data = await api(`/api/generic-history?db=${encodeURIComponent(state.cq.database)}&schema=${encodeURIComponent(t.schema)}&table=${encodeURIComponent(t.table)}&key_column=${encodeURIComponent(keyCol)}&key_value=${encodeURIComponent(keyVal)}`);
+  if (!data.entries.length) { box.innerHTML = ""; return; }
+  box.innerHTML = renderHistory(data.entries);
+  box.querySelectorAll("[data-restore]").forEach(btn => btn.addEventListener("click", async () => {
+    if (!confirm("Restore these field(s)?")) return;
+    await api("/api/generic-restore", {method: "POST", body: JSON.stringify({
+      database: state.cq.database, schema: t.schema, table: t.table,
+      key_column: keyCol, key_value: keyVal, entry_id: btn.dataset.restore,
+    })});
+    loadCqHist(keyCol, keyVal);
+  }));
+  box.querySelectorAll("[data-del]").forEach(btn => btn.addEventListener("click", async () => {
+    if (!confirm("Delete this history entry?")) return;
+    await api(`/api/generic-history/${btn.dataset.del}`, {method: "DELETE"});
+    loadCqHist(keyCol, keyVal);
+  }));
+}
+
+async function loadRecents() {
+  const data = await api("/api/recents");
+  const box = document.getElementById("cq-recents");
+  if (!data.queries.length) { show(box, `<p class="muted">No saved queries yet.</p>`); return; }
+  box.innerHTML = data.queries.map(q => {
+    const snippet = q.sql.length > 140 ? q.sql.slice(0,140) + "..." : q.sql;
+    const ts = String(q.ts || "").slice(0,19).replace("T"," ");
+    return `<div class="hist">
+      <span class="chip" style="background:#e0e7ff;color:#3730a3">${esc(q.database)}</span>
+      <span class="muted">${esc(ts)}</span>
+      <pre>${esc(snippet)}</pre>
+      <div class="row">
+        <button class="btn" data-load="${esc(q.id)}">Load</button>
+        <button class="btn danger" data-rm="${esc(q.id)}">Remove</button>
+      </div>
+    </div>`;
+  }).join("");
+  box.querySelectorAll("[data-load]").forEach(btn => btn.addEventListener("click", () => {
+    const q = data.queries.find(x => x.id === btn.dataset.load);
+    if (!q) return;
+    document.getElementById("cq-sql").value = q.sql;
+    document.getElementById("cq-db").value = q.database;
+    loadSchemas();
+  }));
+  box.querySelectorAll("[data-rm]").forEach(btn => btn.addEventListener("click", async () => {
+    await api(`/api/recents/${btn.dataset.rm}`, {method: "DELETE"});
+    loadRecents();
+  }));
+}
+document.getElementById("cq-clear").addEventListener("click", async () => {
+  await api("/api/recents", {method: "DELETE"});
+  loadRecents();
+});
+
+boot().catch(e => setBanner("err", e.message));
+</script>
+</body>
+</html>
