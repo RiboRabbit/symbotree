@@ -7,18 +7,19 @@ DOM work; the only server round-trip is a real search/edit/query.
 
 Run
 ---
-    pip install -r requirements.txt
+    pip install -e .
     cp .env.example .env      # fill in PGPASSWORD locally
-    uvicorn app:app --app-dir apps/loan-id-resolver --reload --port 8501
+    loan-id-resolver-serve
 
 Or from this directory:
 
-    uvicorn app:app --reload --port 8501
+    python app.py
 """
 
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -57,10 +58,30 @@ from loan_id_resolver import (
 )
 
 HERE = Path(__file__).resolve().parent
-STATIC = HERE / "static"
+
+
+def static_dir() -> Path:
+    """UI files next to this module, or `./static` when the wheel omitted them."""
+    candidates = (HERE / "static", Path.cwd() / "static")
+    for candidate in candidates:
+        if (candidate / "index.html").is_file():
+            return candidate
+    return HERE / "static"
+
+
+STATIC = static_dir()
 
 app = FastAPI(title="Loan ID Resolver", version="2.0.0")
 app.add_middleware(GZipMiddleware, minimum_size=800)
+
+
+def serve() -> None:
+    """Console entry: `loan-id-resolver-serve` or `python app.py`."""
+    import uvicorn
+
+    host = os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", "8501"))
+    uvicorn.run(app, host=host, port=port)
 
 
 def _creds() -> Dict[str, Any]:
@@ -381,3 +402,7 @@ def index() -> FileResponse:
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+if __name__ == "__main__":
+    serve()

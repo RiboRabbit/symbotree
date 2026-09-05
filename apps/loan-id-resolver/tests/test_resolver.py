@@ -18,6 +18,7 @@ sys.path.insert(0, str(HERE))
 
 from loan_id_resolver import (  # noqa: E402
     BLOB_COLUMN_TYPES,
+    HERE,
     MatchResult,
     build_probe_sql,
     build_static_candidates,
@@ -25,6 +26,7 @@ from loan_id_resolver import (  # noqa: E402
     extract_linked_ids,
     group_candidates_by_table,
     invalidate_schema_cache,
+    load_env_files,
     pooler_mode,
     select_columns_for_probe,
     validate_readonly_select,
@@ -171,6 +173,52 @@ def test_extract_linked_ids_skips_noisy_reference_columns() -> None:
     assert "cam.transfer_loan.transfer_id" in found["t-1"]
 
 
+def test_load_env_files_reads_app_dir_when_cwd_elsewhere() -> None:
+    import loan_id_resolver as lir
+
+    old_here = lir.HERE
+    old_cwd = os.getcwd()
+    marker = "LOAN_ID_RESOLVER_STANDALONE_TEST"
+    old_marker = os.environ.get(marker)
+    app_dir = Path(tempfile.mkdtemp(prefix="lir-app-"))
+    cwd_dir = Path(tempfile.mkdtemp(prefix="lir-cwd-"))
+    try:
+        (app_dir / ".env").write_text(f"{marker}=from-app-dir\n", encoding="utf-8")
+        lir.HERE = app_dir
+        os.chdir(cwd_dir)
+        os.environ.pop(marker, None)
+        load_env_files()
+        assert os.environ.get(marker) == "from-app-dir"
+    finally:
+        lir.HERE = old_here
+        os.chdir(old_cwd)
+        if old_marker is None:
+            os.environ.pop(marker, None)
+        else:
+            os.environ[marker] = old_marker
+        for path in (app_dir / ".env", app_dir, cwd_dir):
+            try:
+                if path.is_file():
+                    path.unlink()
+                elif path.is_dir():
+                    path.rmdir()
+            except OSError:
+                pass
+
+
+def test_standalone_app_dir_and_serve_entrypoint() -> None:
+    from app import STATIC, serve, static_dir
+
+    assert HERE.name == "loan-id-resolver"
+    assert (HERE / "app.py").is_file()
+    assert (HERE / "pyproject.toml").is_file()
+    assert (HERE / "Dockerfile").is_file()
+    assert static_dir().is_dir()
+    assert (STATIC / "index.html").is_file()
+    assert callable(serve)
+    assert callable(load_env_files)
+
+
 def test_health_and_meta_without_database() -> None:
     os.environ.pop("PGHOST", None)
     os.environ.pop("PGPASSWORD", None)
@@ -235,6 +283,8 @@ def main() -> int:
         test_detect_single_table,
         test_extract_linked_ids_skips_noisy_reference_columns,
         test_recent_queries_roundtrip,
+        test_load_env_files_reads_app_dir_when_cwd_elsewhere,
+        test_standalone_app_dir_and_serve_entrypoint,
         test_health_and_meta_without_database,
     ]
     failed = 0

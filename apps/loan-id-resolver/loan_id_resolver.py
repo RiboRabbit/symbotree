@@ -68,6 +68,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import psycopg2
@@ -76,16 +77,24 @@ import psycopg2.extras
 import psycopg2.pool
 import psycopg2.sql
 
-try:
-    # Optional: if python-dotenv is installed, load a local .env file (if
-    # present) into the environment before anything else runs. This lets
-    # credentials live in a gitignored file instead of being typed into a
-    # shell or, worse, a chat window. Safe no-op if the package or file
-    # isn't there.
-    from dotenv import load_dotenv
+HERE = Path(__file__).resolve().parent
+
+
+def load_env_files() -> None:
+    """Load `.env` from cwd, then from this app directory (missing keys only).
+
+    Standalone installs start from any working directory; credentials still
+    resolve when `.env` sits next to this file.
+    """
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
     load_dotenv()
-except ImportError:
-    pass
+    load_dotenv(HERE / ".env")
+
+
+load_env_files()
 
 logging.basicConfig(
     level=os.environ.get("LOG_LEVEL", "INFO"),
