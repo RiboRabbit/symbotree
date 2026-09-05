@@ -10,10 +10,15 @@
 
 pub mod catalog;
 pub mod compile;
+pub mod craft;
 pub mod ui;
 
 pub use catalog::{application, catalog, known_app_ids, ApplicationSpec, ToolSpec, POWERED_BY_MCP};
 pub use compile::{compile_toolset, CompileReply, ToolCall};
+pub use craft::{
+    compile_recipe, ingredient_atlas, mechanical_gate, select_wow, DesignRecipe, IdentityAxes,
+    IngredientRepo, WowId,
+};
 pub use ui::{
     compose, compose_from_goal, critique_html, parse_brief, Archetype, Critique, DesignDocument,
     Theme, TokenSystem, UiBrief,

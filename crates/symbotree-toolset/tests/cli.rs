@@ -59,6 +59,25 @@ fn invoke_compose_writes_html() {
 }
 
 #[test]
+fn invoke_recipe_names_wow_and_atlas() {
+    bin()
+        .args([
+            "invoke",
+            "--app",
+            "ui",
+            "--tool",
+            "recipe",
+            "--brief",
+            "glacier product called \"Packed stream\"",
+        ])
+        .assert()
+        .success()
+        .stdout(contains("\"wow\""))
+        .stdout(contains("higgsfield-websites"))
+        .stdout(contains("\"mcp_tools_new\": 0"));
+}
+
+#[test]
 fn invoke_critique_scores_composed_page() {
     bin()
         .args([

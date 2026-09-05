@@ -56,7 +56,23 @@ pub fn catalog() -> Vec<ApplicationSpec> {
                 ToolSpec {
                     name: "critique".into(),
                     description: "Score hierarchy, contrast, rhythm, whitespace, \
-                         and originality. Penalise generic AI-slop patterns."
+                         and originality, plus a mechanical craft gate."
+                        .into(),
+                },
+                ToolSpec {
+                    name: "recipe".into(),
+                    description: "Compile a design recipe: spine, one Tier-1 wow, \
+                         identity axes, and the ingredient atlas."
+                        .into(),
+                },
+                ToolSpec {
+                    name: "wow".into(),
+                    description: "Select a CSS-safe Tier-1 technique for the brief."
+                        .into(),
+                },
+                ToolSpec {
+                    name: "ledger".into(),
+                    description: "Anti-convergence check against a previous build's axes."
                         .into(),
                 },
             ],
@@ -84,6 +100,8 @@ mod tests {
         assert!(apps[0].tools.iter().any(|t| t.name == "compose"));
         assert!(apps[0].tools.iter().any(|t| t.name == "critique"));
         assert!(apps[0].tools.iter().any(|t| t.name == "tokens"));
+        assert!(apps[0].tools.iter().any(|t| t.name == "recipe"));
+        assert!(apps[0].tools.iter().any(|t| t.name == "wow"));
         assert_eq!(POWERED_BY_MCP.len(), 3);
     }
 }

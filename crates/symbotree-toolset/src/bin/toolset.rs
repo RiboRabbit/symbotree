@@ -9,8 +9,9 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
 use symbotree_toolset::{
-    catalog, compile_toolset, compose, compose_from_goal, critique_html, parse_brief, Archetype,
-    Theme, TokenSystem, UiBrief, POWERED_BY_MCP, TOOLSET_TICKET,
+    catalog, compile_recipe, compile_toolset, compose, compose_from_goal, critique_html,
+    ingredient_atlas, parse_brief, select_wow, Archetype, Theme, TokenSystem, UiBrief,
+    POWERED_BY_MCP, TOOLSET_TICKET,
 };
 
 #[derive(Parser)]
@@ -115,6 +116,27 @@ fn main() -> Result<()> {
                         anyhow::bail!("critique needs --html-in or --brief");
                     };
                     serde_json::to_value(critique_html(&html))?
+                }
+                "recipe" => {
+                    let mut parsed = parse_brief(brief.as_deref().unwrap_or(""));
+                    apply_overrides(&mut parsed, theme.as_deref(), archetype.as_deref(), title.as_deref(), brand.as_deref());
+                    serde_json::to_value(compile_recipe(&parsed, None))?
+                }
+                "wow" => {
+                    let mut parsed = parse_brief(brief.as_deref().unwrap_or(""));
+                    apply_overrides(&mut parsed, theme.as_deref(), archetype.as_deref(), title.as_deref(), brand.as_deref());
+                    let wow = select_wow(&parsed, None);
+                    json!({
+                        "wow": wow,
+                        "family": wow.family(),
+                        "why": wow.why(&parsed.title),
+                        "atlas": ingredient_atlas(),
+                    })
+                }
+                "ledger" => {
+                    let mut parsed = parse_brief(brief.as_deref().unwrap_or(""));
+                    apply_overrides(&mut parsed, theme.as_deref(), archetype.as_deref(), title.as_deref(), brand.as_deref());
+                    serde_json::to_value(compile_recipe(&parsed, None))?
                 }
                 other => anyhow::bail!("unknown tool {other} for app ui"),
             };

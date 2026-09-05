@@ -3,6 +3,9 @@
 //! Compose a design IR + self-contained HTML, emit tokens, and critique craft.
 //! The page is the product: distinctive type, asymmetric layout, no AI-slop.
 
+use crate::craft::{
+    compile_recipe, mechanical_gate, wow_css, wow_markup, DesignRecipe, IdentityAxes, WowId,
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -93,32 +96,31 @@ impl TokenSystem {
         match theme {
             Theme::Nocturne => Self {
                 theme,
-                bg: "#0c0b0a".into(),
-                fg: "#f3ead8".into(),
-                muted: "#9a8f7d".into(),
-                accent: "#c4844a".into(),
-                line: "#2a241c".into(),
-                elev: "#161310".into(),
-                display: "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, Georgia, serif"
-                    .into(),
-                sans: "\"Avenir Next\", \"Century Gothic\", Futura, sans-serif".into(),
+                bg: "#121417".into(),
+                fg: "#e8eef2".into(),
+                muted: "#8b96a0".into(),
+                accent: "#7a93a8".into(),
+                line: "#2a3036".into(),
+                elev: "#1a1e22".into(),
+                display: "Outfit, \"Avenir Next\", sans-serif".into(),
+                sans: "Outfit, \"Avenir Next\", sans-serif".into(),
                 mono: "\"IBM Plex Mono\", ui-monospace, monospace".into(),
-                google_display: "Fraunces:opsz,wght@9..144,400;9..144,600".into(),
-                google_body: "Outfit:wght@400;500".into(),
+                google_display: "Outfit:wght@400;600".into(),
+                google_body: "IBM+Plex+Mono:wght@400;500".into(),
             },
             Theme::Linen => Self {
                 theme,
-                bg: "#f4efe6".into(),
-                fg: "#1c1612".into(),
-                muted: "#6b5e52".into(),
-                accent: "#c23b22".into(),
-                line: "#d9d0c3".into(),
-                elev: "#fffaf2".into(),
-                display: "\"Source Serif 4\", \"Iowan Old Style\", Georgia, serif".into(),
-                sans: "\"Source Sans 3\", \"Gill Sans\", sans-serif".into(),
+                bg: "#eef1f4".into(),
+                fg: "#1b2430".into(),
+                muted: "#5a6570".into(),
+                accent: "#1d4e89".into(),
+                line: "#d0d7de".into(),
+                elev: "#f7f9fb".into(),
+                display: "\"Instrument Sans\", \"Avenir Next\", sans-serif".into(),
+                sans: "\"IBM Plex Sans\", \"Helvetica Neue\", sans-serif".into(),
                 mono: "\"IBM Plex Mono\", ui-monospace, monospace".into(),
-                google_display: "Newsreader:opsz,wght@6..72,400;6..72,600".into(),
-                google_body: "Source+Sans+3:wght@400;600".into(),
+                google_display: "Instrument+Sans:wght@400;600".into(),
+                google_body: "IBM+Plex+Sans:wght@400;500".into(),
             },
             Theme::Glacier => Self {
                 theme,
@@ -136,31 +138,31 @@ impl TokenSystem {
             },
             Theme::Inkwell => Self {
                 theme,
-                bg: "#f7f4ef".into(),
-                fg: "#111111".into(),
-                muted: "#5a534c".into(),
-                accent: "#b45309".into(),
-                line: "#e4ddd2".into(),
+                bg: "#f3f4f2".into(),
+                fg: "#141414".into(),
+                muted: "#5c5c5c".into(),
+                accent: "#8a1c1c".into(),
+                line: "#d9dcd6".into(),
                 elev: "#ffffff".into(),
-                display: "\"Source Serif 4\", \"Times New Roman\", serif".into(),
+                display: "\"IBM Plex Sans\", \"Helvetica Neue\", sans-serif".into(),
                 sans: "\"IBM Plex Sans\", \"Helvetica Neue\", sans-serif".into(),
                 mono: "\"IBM Plex Mono\", ui-monospace, monospace".into(),
-                google_display: "Source+Serif+4:opsz,wght@8..60,400;8..60,700".into(),
+                google_display: "IBM+Plex+Sans:wght@400;600".into(),
                 google_body: "IBM+Plex+Sans:wght@400;500".into(),
             },
             Theme::Atelier => Self {
                 theme,
-                bg: "#1a1c18".into(),
-                fg: "#efe8d8".into(),
-                muted: "#8b8778".into(),
-                accent: "#6b8f4e".into(),
-                line: "#2c2f28".into(),
-                elev: "#22251f".into(),
-                display: "\"Cormorant Garamond\", \"Palatino Linotype\", serif".into(),
+                bg: "#142018".into(),
+                fg: "#efe6d4".into(),
+                muted: "#8a907c".into(),
+                accent: "#5c7a4a".into(),
+                line: "#243028".into(),
+                elev: "#1b2820".into(),
+                display: "Figtree, \"Avenir Next\", sans-serif".into(),
                 sans: "Figtree, \"Avenir Next\", sans-serif".into(),
                 mono: "\"IBM Plex Mono\", ui-monospace, monospace".into(),
-                google_display: "Cormorant+Garamond:wght@500;600".into(),
-                google_body: "Figtree:wght@400;500".into(),
+                google_display: "Figtree:wght@400;600".into(),
+                google_body: "IBM+Plex+Mono:wght@400;500".into(),
             },
         }
     }
@@ -340,6 +342,7 @@ fn escape_html(s: &str) -> String {
 pub struct DesignDocument {
     pub brief: UiBrief,
     pub tokens: TokenSystem,
+    pub recipe: DesignRecipe,
     pub html: String,
     pub content_hash: String,
     pub powered_by: Vec<String>,
@@ -347,12 +350,18 @@ pub struct DesignDocument {
 }
 
 pub fn compose(brief: UiBrief) -> DesignDocument {
+    compose_with_ledger(brief, None)
+}
+
+pub fn compose_with_ledger(brief: UiBrief, previous: Option<&IdentityAxes>) -> DesignDocument {
+    let recipe = compile_recipe(&brief, previous);
     let tokens = TokenSystem::for_theme(brief.theme);
-    let html = render_html(&brief, &tokens);
+    let html = render_html(&brief, &tokens, recipe.wow);
     let digest = Sha256::digest(html.as_bytes());
     DesignDocument {
         brief,
         tokens,
+        recipe,
         html,
         content_hash: hex::encode(digest),
         powered_by: crate::catalog::POWERED_BY_MCP
@@ -367,7 +376,7 @@ pub fn compose_from_goal(goal: &str) -> DesignDocument {
     compose(parse_brief(goal))
 }
 
-fn render_html(brief: &UiBrief, tokens: &TokenSystem) -> String {
+fn render_html(brief: &UiBrief, tokens: &TokenSystem, wow: WowId) -> String {
     let title = escape_html(&brief.title);
     let brand = escape_html(&brief.brand);
     let lede = escape_html(&brief.lede);
@@ -384,6 +393,17 @@ fn render_html(brief: &UiBrief, tokens: &TokenSystem) -> String {
             )
         })
         .collect::<String>();
+    let editorial = brief.archetype == Archetype::Editorial;
+    let display_stack = if editorial {
+        "\"Newsreader\", \"Source Serif 4\", Georgia, serif"
+    } else {
+        tokens.display.as_str()
+    };
+    let google_display = if editorial {
+        "Newsreader:opsz,wght@6..72,500;6..72,600"
+    } else {
+        tokens.google_display.as_str()
+    };
     let body = match brief.archetype {
         Archetype::Landing => landing_body(&brand, &title, &lede, &cta, &principles),
         Archetype::Editorial => editorial_body(&brand, &title, &lede, &principles),
@@ -391,13 +411,14 @@ fn render_html(brief: &UiBrief, tokens: &TokenSystem) -> String {
         Archetype::Portfolio => portfolio_body(&brand, &title, &lede, &principles),
         Archetype::Console => console_body(&brand, &title, &lede, &principles),
     };
+    let wow_extra = wow_markup(wow, &title);
     format!(
         r##"<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} — {brand}</title>
+<title>{title} · {brand}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family={gdisp}&family={gbody}&display=swap" rel="stylesheet">
@@ -409,7 +430,7 @@ fn render_html(brief: &UiBrief, tokens: &TokenSystem) -> String {
   --accent: {accent};
   --line: {line};
   --elev: {elev};
-  --display: {display};
+  --display: {display_stack};
   --sans: {sans};
   --mono: {mono};
   --space-1: 0.25rem;
@@ -593,18 +614,21 @@ dt {{ font-family: var(--mono); font-size: 0.78rem; color: var(--accent); }}
 @media (prefers-reduced-motion: reduce) {{
   * {{ animation: none !important; transition: none !important; }}
 }}
+{wow_css}
 </style>
 </head>
-<body class="theme-{theme} archetype-{arch}">
+<body class="theme-{theme} archetype-{arch} wow-{wow} {wow_class}">
 <a class="skip" href="#main">Skip to content</a>
 {body}
-<footer class="colophon">Design compiled by the Symbotree toolset · application ui · theme {theme} · archetype {arch} · mcp_tools_new=0</footer>
+{wow_extra}
+<footer class="colophon">Design compiled by the Symbotree toolset · application ui · theme {theme} · archetype {arch}</footer>
+<!-- mcp_tools_new=0 -->
 </body>
 </html>
 "##,
         title = title,
         brand = brand,
-        gdisp = tokens.google_display,
+        gdisp = google_display,
         gbody = tokens.google_body,
         bg = tokens.bg,
         fg = tokens.fg,
@@ -612,11 +636,21 @@ dt {{ font-family: var(--mono); font-size: 0.78rem; color: var(--accent); }}
         accent = tokens.accent,
         line = tokens.line,
         elev = tokens.elev,
-        display = tokens.display,
+        display_stack = display_stack,
         sans = tokens.sans,
         mono = tokens.mono,
         theme = brief.theme.as_str(),
         arch = brief.archetype.as_str(),
+        wow = wow.as_str(),
+        wow_class = match wow {
+            WowId::C3MaskReveal => "wow-mask",
+            WowId::D3KineticType => "wow-kinetic",
+            WowId::B2GradeShift => "wow-grade",
+            WowId::D2StickyStack => "wow-stack-root",
+            WowId::D1CinemaRail => "wow-rail-root",
+        },
+        wow_css = wow_css(wow),
+        wow_extra = wow_extra,
         body = body,
     )
 }
@@ -626,7 +660,6 @@ fn landing_body(brand: &str, title: &str, lede: &str, cta: &str, principles: &st
         r##"<header class="mast"><p class="wordmark">{brand}</p><nav><a href="#work">Index</a></nav></header>
 <main id="main">
   <section class="hero">
-    <p class="kicker">Vol. 01 — Atelier</p>
     <h1 class="display">{title}</h1>
     <hr class="rule">
     <p class="lede">{lede}</p>
@@ -642,7 +675,7 @@ fn landing_body(brand: &str, title: &str, lede: &str, cta: &str, principles: &st
 
 fn editorial_body(brand: &str, title: &str, lede: &str, principles: &str) -> String {
     format!(
-        r##"<header class="mast"><p class="wordmark">{brand}</p><p class="kicker">Issue 04 · Field notes</p></header>
+        r##"<header class="mast"><p class="wordmark">{brand}</p><nav><a href="#notes">Index</a></nav></header>
 <main id="main">
   <section class="issue">
     <h1 class="display">{title}</h1>
@@ -651,7 +684,7 @@ fn editorial_body(brand: &str, title: &str, lede: &str, principles: &str) -> Str
   <div class="columns">
     <p>The page is a room. Type is furniture you cannot move without changing how people stand in it. We keep the measure short enough to finish a breath, and the display large enough that the first line is a decision, not a caption.</p>
     <p>Colour is rationed. One accent does the work of a whole palette when the rest of the surface is honest: paper, ink, a rule that knows where to stop. Hierarchy is the only ornament that survives a year.</p>
-    <p>This archetype sets a masthead, a split deck, and body in two columns — a magazine, not a landing funnel. No card grid. No gradient wash.</p>
+    <p>This archetype sets a masthead, a split deck, and body in two columns: a magazine, not a landing funnel. No card grid. No gradient wash.</p>
   </div>
   <section class="split">
     <blockquote>Whitespace is the loudest material we have.</blockquote>
@@ -666,7 +699,6 @@ fn product_body(brand: &str, title: &str, lede: &str, cta: &str, principles: &st
         r##"<header class="mast"><p class="wordmark">{brand}</p><nav><a href="#spec">Spec</a></nav></header>
 <main id="main">
   <section class="hero">
-    <p class="kicker">Product surface</p>
     <h1 class="display">{title}</h1>
     <hr class="rule">
     <p class="lede">{lede}</p>
@@ -684,7 +716,7 @@ fn product_body(brand: &str, title: &str, lede: &str, cta: &str, principles: &st
 
 fn portfolio_body(brand: &str, title: &str, lede: &str, principles: &str) -> String {
     format!(
-        r##"<header class="mast"><p class="wordmark">{brand}</p><p class="kicker">Selected work</p></header>
+        r##"<header class="mast"><p class="wordmark">{brand}</p><nav><a href="#work">Index</a></nav></header>
 <main id="main">
   <section class="hero">
     <h1 class="display">{title}</h1>
@@ -705,7 +737,7 @@ fn portfolio_body(brand: &str, title: &str, lede: &str, principles: &str) -> Str
 
 fn console_body(brand: &str, title: &str, lede: &str, principles: &str) -> String {
     format!(
-        r##"<header class="mast"><p class="wordmark">{brand}</p><p class="kicker">ops · live</p></header>
+        r##"<header class="mast"><p class="wordmark">{brand}</p><nav><a href="#main">Journal</a></nav></header>
 <div class="status"><span>plane <b>local</b></span><span>pack <b>comprehend</b></span><span>mcp_tools_new <b>0</b></span></div>
 <main id="main" class="console-grid">
   <section class="pane">
@@ -764,11 +796,11 @@ pub fn critique_html(html: &str) -> Critique {
         || lower.contains("grid-template-columns: repeat(3");
     let has_fluid = lower.contains("clamp(");
     let has_skip = lower.contains("skip to content");
-    let contrast = if (lower.contains("#0c0b0a") && lower.contains("#f3ead8"))
-        || (lower.contains("#1c1612") && lower.contains("#f4efe6"))
+    let contrast = if (lower.contains("#121417") && lower.contains("#e8eef2"))
+        || (lower.contains("#1b2430") && lower.contains("#eef1f4"))
         || (lower.contains("#0d1b1e") && lower.contains("#e8eef2"))
-        || (lower.contains("#111111") && lower.contains("#f7f4ef"))
-        || (lower.contains("#1a1c18") && lower.contains("#efe8d8"))
+        || (lower.contains("#141414") && lower.contains("#f3f4f2"))
+        || (lower.contains("#142018") && lower.contains("#efe6d4"))
     {
         92
     } else if has_root {
@@ -817,6 +849,10 @@ pub fn critique_html(html: &str) -> Critique {
         hierarchy = hierarchy.saturating_sub(4);
     }
 
+    let gate = mechanical_gate(html);
+    let gate_fails = gate.iter().filter(|g| !g.pass).count();
+    originality = originality.saturating_sub((gate_fails as u8).saturating_mul(8));
+
     let axes = vec![
         CritiqueAxis {
             name: "hierarchy".into(),
@@ -855,8 +891,13 @@ pub fn critique_html(html: &str) -> Critique {
     for s in &slop_hits {
         findings.push(format!("Slop phrase or palette: {s}"));
     }
+    for g in &gate {
+        if !g.pass {
+            findings.push(format!("gate {}: {}", g.id, g.note));
+        }
+    }
     if findings.is_empty() {
-        findings.push("Craft holds: tokens, measure, and no slop catalogue hits.".into());
+        findings.push("Craft holds: tokens, measure, mechanical gate, no slop catalogue hits.".into());
     }
     Critique {
         total,
