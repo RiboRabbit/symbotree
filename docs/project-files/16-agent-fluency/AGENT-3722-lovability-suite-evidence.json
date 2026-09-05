@@ -1,0 +1,16 @@
+{
+  "ticket": "AGENT-3722",
+  "phase": 3,
+  "claim": "run_lovability_eval next to the 3703 harness. F15/F16>=0.95, F17=1.0, F18>=0.95. Select unchanged. |P|=20. mcp_tools_new=0.",
+  "fluency_rail": {
+    "goal": "implement the Fluency lovability suite F15 F16 F17 F18 next to the 3703 playbook harness",
+    "playbook_id": "ponytail_implement",
+    "land_emitted": false,
+    "surgery_first": false
+  },
+  "tests": {
+    "rust_lib": ["fluency_3722_lovability_suite_gate", "fluency_3722_face_envelope_first_party"],
+    "rust_integration": ["agent_3722_lovability_suite_gates"],
+    "python": ["test_fluency_3722_lovability_suite_gate", "test_scripted_eval_gates"]
+  }
+}
