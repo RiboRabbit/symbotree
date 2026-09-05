@@ -690,6 +690,93 @@ def test_fluency_3721_council_design_does_not_steal():
     assert mut_kind["playbook_id"] == "mutate_via_template"
 
 
+def test_fluency_3721_council_to_ponytail_continuation():
+    compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
+    council_call = {
+        "tool": "pack_context",
+        "arguments": {
+            "mode": "comprehend",
+            "path": compiler,
+            "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
+        },
+    }
+    council_reply = {
+        "tool": "pack_context",
+        "mode": "comprehend",
+        "ok": True,
+        "path": compiler,
+        "clamped": False,
+        "context_loss": False,
+    }
+    done = compile_mission(
+        "how should we architect the next fluency rail",
+        last_call=council_call,
+        last_reply=council_reply,
+    )
+    assert done["ok"] is True
+    assert done["playbook_id"] == "council_design"
+    assert done["continuation_kind"] == "done"
+    assert done["next_calls"] == []
+    assert done["recovery_hint"]["upgrade_path"] == "ponytail_implement"
+
+    handoff = compile_mission(
+        "implement the fluency rail we just designed",
+        last_call=council_call,
+        last_reply=council_reply,
+    )
+    assert handoff["ok"] is True
+    assert handoff["playbook_id"] == "ponytail_implement"
+    assert handoff["continuation_kind"] == "advance"
+    assert handoff["next_calls"][0]["tool"] == "query_ast_node"
+    assert all(c["tool"] != "execute_ast_surgery" for c in handoff["next_calls"])
+    assert handoff["land_emitted"] is False
+
+    fresh = compile_mission("implement the fluency rail we just designed")
+    assert fresh["playbook_id"] == "ponytail_implement"
+    assert fresh["j_estimate"] == 240.0
+
+    pony_done = compile_mission(
+        "implement the fluency rail we just designed",
+        last_call={
+            "tool": "pack_context",
+            "arguments": {
+                "mode": "comprehend",
+                "path": compiler,
+                "note": "AGENT-3719 Ponytail: reuse check before Mut; never land; never surgery-first.",
+            },
+        },
+        last_reply=council_reply,
+    )
+    assert pony_done["playbook_id"] == "ponytail_implement"
+    assert pony_done["continuation_kind"] == "done"
+    assert pony_done["next_calls"] == []
+
+    same = compile_mission(
+        "how should we architect the next fluency rail",
+        last_call=council_call,
+        last_reply={
+            "ok": False,
+            "refuse_code": "demo",
+            "recovery_hint": {
+                "next_call": {
+                    "tool": "pack_context",
+                    "arguments": {
+                        "mode": "comprehend",
+                        "path": compiler,
+                        "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
+                    },
+                }
+            },
+        },
+    )
+    assert same["refuse_code"] == "same_payload_retry"
+    assert same["continuation_kind"] == "same_payload_retry"
+    assert same["next_calls"] == []
+
+    init = compile_mission("how should we architect the next fluency rail")
+    assert init["recovery_hint"]["upgrade_path"] == "ponytail_implement"
+
+
 def _k2_plan(prefix: str = "world-4005"):
     return {
         "ok": True,

@@ -778,6 +778,7 @@ def _matches(pb: dict[str, Any], ir: dict[str, Any]) -> bool:
             and not ir["non_ast"]
             and not ir["heavy_roam"]
             and not ir["world_navigate"]
+            and not ir["ponytail"]
             and not (ir["design"] and not ir["comprehend"] and not ir["improve"])
         )
     if pid == "council_design":
@@ -1450,6 +1451,25 @@ def _narrow_clamp(call: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
+def _is_council_pack(last_call: dict[str, Any] | None, last: dict[str, Any]) -> bool:
+    """AGENT-3721 Phase 4: last pack was Council (note / playbook_id / Design IR)."""
+
+    def note_has_council(v: Any) -> bool:
+        if not isinstance(v, dict):
+            return False
+        note = v.get("note")
+        return isinstance(note, str) and "council_design" in note
+
+    if last_call and note_has_council(last_call.get("arguments") or {}):
+        return True
+    if last.get("playbook_id") == "council_design":
+        return True
+    mode = (last.get("prompt_ir") or {}).get("mode") if isinstance(last.get("prompt_ir"), dict) else None
+    if mode == "Design":
+        return True
+    return note_has_council(last) or note_has_council(last.get("arguments") or {})
+
+
 def _recovery_hint_call(last: dict[str, Any]) -> dict[str, Any] | None:
     nc = (last.get("recovery_hint") or {}).get("next_call") or {}
     tool = nc.get("tool")
@@ -1633,6 +1653,18 @@ def _compile_continuation(
                 {"action": "follow_next_calls_in_order", "note": "AGENT-3717: refuse is the next playbook."},
             )
 
+    if (effective or {}).get("id") == "ponytail_implement" and _is_council_pack(prev, last_reply):
+        if planned:
+            return same_or_emit(
+                planned[0],
+                "advance",
+                {
+                    "action": "follow_next_calls_in_order",
+                    "note": "AGENT-3721 Phase 4: Council pack complete → ponytail reuse query. Never surgery-first. Same-payload retry still refused.",
+                    "upgrade_path": "ponytail_implement",
+                },
+            )
+
     if prev:
         mode = _call_mode(prev)
         idx = next(
@@ -1661,6 +1693,19 @@ def _compile_continuation(
                                 "note": "AGENT-3718: roam hub identified → pack_context mode=comprehend (READ). Do not re-land.",
                             },
                         )
+                if (effective or {}).get("id") == "council_design":
+                    return finish(
+                        [],
+                        "done",
+                        True,
+                        None,
+                        {
+                            "action": "stop",
+                            "note": "AGENT-3721 Phase 4: council_design pack complete; do not auto-implement. Compile a new implement/yagni goal for ponytail_implement. Never emit execute_ast_surgery from this last-reply.",
+                            "upgrade_path": "ponytail_implement",
+                            "upgrade_when": "new goal with implement/yagni (not this design goal)",
+                        },
+                    )
                 return finish(
                     [],
                     "done",
@@ -1880,16 +1925,23 @@ def compile_mission(
         )
 
     j_est = effective["j_hat"] if effective["j_hat"] != float("inf") else None
+    hint = {
+        "action": "follow_next_calls_in_order",
+        "note": "Consume next_calls[] sequentially; on clamped=true narrow; on context_loss=true lower threshold.",
+    }
+    if effective["id"] == "council_design":
+        hint = {
+            **hint,
+            "upgrade_path": "ponytail_implement",
+            "upgrade_when": "new goal with implement/yagni; do not auto-implement after this pack",
+        }
     return _base_reply(
         ok=True,
         playbook_id=effective["id"],
         next_calls=calls,
         j_estimate=j_est,
         stop_when=effective["stop_when"],
-        recovery_hint={
-            "action": "follow_next_calls_in_order",
-            "note": "Consume next_calls[] sequentially; on clamped=true narrow; on context_loss=true lower threshold.",
-        },
+        recovery_hint=hint,
         refuse_if=list(effective["refuse_if"]),
         mission_steps=steps,
         land_emitted=land,

@@ -7,7 +7,8 @@
 //! AGENT-3717 continuation: `--last-reply` binds query→edit, narrows clamp,
 //! lowers threshold on `context_loss`, and refuses same-payload retry.
 //! MCP tool `mission` stays unregistered (`mcp_tools_new=0`). AGENT-3721 adds
-//! `prompt_ir` on ok compile replies and Phase 3 `council_design` (Ĵ=90).
+//! `prompt_ir` on ok compile replies, Phase 3 `council_design` (Ĵ=90),
+//! and Phase 4 Council→Ponytail continuation (no auto-Mut).
 //! Select remains argmin \(\hat J\).
 //!
 //! Hard rule: known `(path, name)` → NEVER land/roam first; emit
@@ -987,6 +988,7 @@ fn initiation_matches(p: &Playbook, ir: &PromptIR) -> bool {
                 && !ir.non_ast
                 && !ir.heavy_roam
                 && !ir.world_navigate
+                && !ir.ponytail
                 // Pure Design (no Read/product-ask) is council_design, Ĵ=90.
                 && !(ir.design && !ir.comprehend && !ir.improve)
         }
@@ -1867,6 +1869,35 @@ fn narrow_clamp(call: &ToolCall) -> Option<ToolCall> {
     None
 }
 
+/// AGENT-3721 Phase 4: last pack was Council (note / playbook_id / Design IR).
+/// Used to hand off to ponytail on a *new* implement goal without treating the
+/// Council comprehend as ponytail exhaustion (which would silently `done`).
+fn is_council_pack(last_call: Option<&ToolCall>, last: &Value) -> bool {
+    let note_has_council = |v: &Value| {
+        v.get("note")
+            .and_then(|n| n.as_str())
+            .is_some_and(|n| n.contains("council_design"))
+    };
+    if last_call.is_some_and(|c| note_has_council(&c.arguments)) {
+        return true;
+    }
+    if last.get("playbook_id").and_then(|p| p.as_str()) == Some("council_design") {
+        return true;
+    }
+    if last
+        .get("prompt_ir")
+        .and_then(|p| p.get("mode"))
+        .and_then(|m| m.as_str())
+        == Some("Design")
+    {
+        return true;
+    }
+    note_has_council(last)
+        || last
+            .get("arguments")
+            .is_some_and(note_has_council)
+}
+
 fn recovery_hint_call(last: &Value) -> Option<ToolCall> {
     let nc = last.get("recovery_hint")?.get("next_call")?;
     let tool = nc.get("tool")?.as_str()?;
@@ -2131,6 +2162,23 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
         }
     }
 
+    // AGENT-3721 Phase 4: new implement/yagni goal after a Council pack starts
+    // ponytail's reuse query. Never surgery. Same design goal does not take
+    // this branch (pid stays council_design → done below).
+    if pid == Some("ponytail_implement") && is_council_pack(last_call.as_ref(), last) {
+        if let Some(first) = planned.first() {
+            return same_or_emit(
+                first.clone(),
+                "advance",
+                json!({
+                    "action": "follow_next_calls_in_order",
+                    "note": "AGENT-3721 Phase 4: Council pack complete → ponytail reuse query. Never surgery-first. Same-payload retry still refused.",
+                    "upgrade_path": "ponytail_implement",
+                }),
+            );
+        }
+    }
+
     if let Some(prev) = last_call.as_ref() {
         if let Some(idx) = planned_index(&planned, prev) {
             if idx + 1 >= planned.len() {
@@ -2157,16 +2205,20 @@ fn compile_continuation(goal: &MissionGoal, last: &Value) -> MissionReply {
                         );
                     }
                 }
-                return finish(
-                    vec![],
-                    "done",
-                    true,
-                    None,
+                let hint = if pid == Some("council_design") {
+                    json!({
+                        "action": "stop",
+                        "note": "AGENT-3721 Phase 4: council_design pack complete; do not auto-implement. Compile a new implement/yagni goal for ponytail_implement. Never emit execute_ast_surgery from this last-reply.",
+                        "upgrade_path": "ponytail_implement",
+                        "upgrade_when": "new goal with implement/yagni (not this design goal)",
+                    })
+                } else {
                     json!({
                         "action": "stop",
                         "note": "AGENT-3717: playbook next_calls exhausted; stop_when reached.",
-                    }),
-                );
+                    })
+                };
+                return finish(vec![], "done", true, None, hint);
             }
             let mut next = planned[idx + 1].clone();
             // AGENT-3720: bind hash/node_id/focus placeholders for every mode,
@@ -2435,6 +2487,20 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
     let j_hat = playbook_j_hat(effective);
     let j_estimate = if j_hat.is_finite() { Some(j_hat) } else { None };
 
+    let recovery_hint = if effective.id == "council_design" {
+        json!({
+            "action": "follow_next_calls_in_order",
+            "note": "Consume next_calls[] sequentially; on clamped=true narrow; on context_loss=true lower threshold.",
+            "upgrade_path": "ponytail_implement",
+            "upgrade_when": "new goal with implement/yagni; do not auto-implement after this pack",
+        })
+    } else {
+        json!({
+            "action": "follow_next_calls_in_order",
+            "note": "Consume next_calls[] sequentially; on clamped=true narrow; on context_loss=true lower threshold.",
+        })
+    };
+
     MissionReply {
         ok: true,
         ticket: MISSION_TICKET,
@@ -2442,10 +2508,7 @@ pub fn compile_mission(goal: &MissionGoal) -> MissionReply {
         next_calls,
         j_estimate,
         stop_when: Some(effective.stop_when),
-        recovery_hint: json!({
-            "action": "follow_next_calls_in_order",
-            "note": "Consume next_calls[] sequentially; on clamped=true narrow; on context_loss=true lower threshold.",
-        }),
+        recovery_hint,
         refuse_if: effective.refuse_if.to_vec(),
         refuse_code: None,
         mission_steps: steps,
@@ -4215,6 +4278,161 @@ mod tests {
         assert_eq!(mut_kind.playbook_id, Some("mutate_via_template"));
 
         assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
+    }
+
+    #[test]
+    fn fluency_3721_council_to_ponytail_continuation() {
+        let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
+        let council_call = ToolCall {
+            tool: "pack_context".into(),
+            arguments: json!({
+                "mode": "comprehend",
+                "path": compiler,
+                "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
+            }),
+        };
+        let council_reply = json!({
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": true,
+            "path": compiler,
+            "clamped": false,
+            "context_loss": false,
+        });
+
+        // Same Design goal + last comprehend: done, no surgery, upgrade_path named.
+        let done = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail".into(),
+            last_call: Some(council_call.clone()),
+            last_reply: Some(council_reply.clone()),
+            ..Default::default()
+        });
+        assert!(done.ok, "{:?}", done.refuse_code);
+        assert_eq!(done.playbook_id, Some("council_design"));
+        assert_eq!(done.continuation_kind, Some("done"));
+        assert!(done.next_calls.is_empty());
+        assert!(!done
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery"));
+        assert_eq!(
+            done.recovery_hint.get("upgrade_path").and_then(|v| v.as_str()),
+            Some("ponytail_implement")
+        );
+
+        // New implement goal + Council last-call note → ponytail reuse query.
+        let handoff = compile_mission(&MissionGoal {
+            goal: "implement the fluency rail we just designed".into(),
+            last_call: Some(council_call.clone()),
+            last_reply: Some(council_reply.clone()),
+            ..Default::default()
+        });
+        assert!(handoff.ok, "{:?}", handoff.refuse_code);
+        assert_eq!(handoff.playbook_id, Some("ponytail_implement"));
+        assert_eq!(handoff.continuation_kind, Some("advance"));
+        assert_eq!(handoff.j_estimate, Some(CONTINUATION_J_HAT));
+        assert_eq!(handoff.next_calls.len(), 1);
+        assert_eq!(handoff.next_calls[0].tool, "query_ast_node");
+        assert!(!handoff
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery"));
+        assert!(!handoff.land_emitted);
+
+        // Fresh implement + fluency (no last-reply) now selects ponytail, not Read-80.
+        let fresh = compile_mission(&MissionGoal {
+            goal: "implement the fluency rail we just designed".into(),
+            ..Default::default()
+        });
+        assert_eq!(fresh.playbook_id, Some("ponytail_implement"));
+        assert_eq!(fresh.j_estimate, Some(240.0));
+        assert!(!fresh
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery"));
+
+        // Ponytail's own comprehend last-call is not a Council pack → done, no loop.
+        let pony_done = compile_mission(&MissionGoal {
+            goal: "implement the fluency rail we just designed".into(),
+            last_call: Some(ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "comprehend",
+                    "path": compiler,
+                    "note": "AGENT-3719 Ponytail: reuse check before Mut; never land; never surgery-first."
+                }),
+            }),
+            last_reply: Some(council_reply.clone()),
+            ..Default::default()
+        });
+        assert_eq!(pony_done.playbook_id, Some("ponytail_implement"));
+        assert_eq!(pony_done.continuation_kind, Some("done"));
+        assert!(pony_done.next_calls.is_empty());
+
+        // same_payload_retry: re-emit the identical Council comprehend.
+        let retry = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail".into(),
+            last_call: Some(council_call.clone()),
+            last_reply: Some(json!({
+                "tool": "pack_context",
+                "mode": "comprehend",
+                "ok": true,
+                "path": compiler,
+                "clamped": true,
+                "context_loss": false,
+            })),
+            ..Default::default()
+        });
+        // clamped comprehend with no paths array raises threshold; if the
+        // narrowed call matches the last fingerprint → same_payload_retry.
+        assert!(
+            retry.refuse_code == Some("same_payload_retry")
+                || retry.continuation_kind == Some("narrow_clamp")
+                || retry.continuation_kind == Some("same_payload_retry"),
+            "got kind={:?} refuse={:?}",
+            retry.continuation_kind,
+            retry.refuse_code
+        );
+        assert!(!retry
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery"));
+
+        // Explicit same-fingerprint retry (no clamp) after Council pack.
+        let same = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail".into(),
+            last_call: Some(council_call.clone()),
+            last_reply: Some(json!({
+                "ok": false,
+                "refuse_code": "demo",
+                "recovery_hint": {
+                    "next_call": {
+                        "tool": "pack_context",
+                        "arguments": {
+                            "mode": "comprehend",
+                            "path": compiler,
+                            "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
+                        }
+                    }
+                }
+            })),
+            ..Default::default()
+        });
+        assert_eq!(same.refuse_code, Some("same_payload_retry"));
+        assert_eq!(same.continuation_kind, Some("same_payload_retry"));
+        assert!(same.next_calls.is_empty());
+
+        // Init Council names the upgrade path.
+        let init = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail".into(),
+            ..Default::default()
+        });
+        assert_eq!(
+            init.recovery_hint
+                .get("upgrade_path")
+                .and_then(|v| v.as_str()),
+            Some("ponytail_implement")
+        );
     }
 
     const PROMPT_IR_GOLDEN_GOALS: &[&str] = &[

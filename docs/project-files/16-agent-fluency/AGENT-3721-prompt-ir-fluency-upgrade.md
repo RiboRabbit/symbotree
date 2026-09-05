@@ -1,6 +1,6 @@
 # AGENT-3721 | Fluency Prompt-IR + product-term bind
 
-**Status:** Phase 3 implemented (`council_design` Ĵ=90). Phase 4+ (Council→Ponytail continuation) not started. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
+**Status:** Phase 4 implemented (Council→Ponytail continuation; no auto-Mut). Phase 5 (offline \(Q\)) not started. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
 **Epic:** AGENT-3700 follow-on (same field; not a second world).  
 **Product name:** Fluency.  
 **Ship shape:** library + Cursor skill / orchestrator first. `mcp_tools_new=0`.  
@@ -155,7 +155,7 @@ The user’s master prompt is a **prompt-pattern**, not a new daemon mode.
 
 | User mode | Fluency compile | Ĵ |
 |-----------|-----------------|---|
-| MODE 1 Council (design / architect / how should we) | Phase 3: `council_design` = query-optional + `pack_context` comprehend. Never land if lexicon or FILE bound. Never surgery. | 90 (proposed; above file-80, below ponytail-240) |
+| MODE 1 Council (design / architect / how should we) | `council_design` = query-optional + `pack_context` comprehend. Never land if lexicon or FILE bound. Never surgery. | 90 |
 | MODE 2 Ponytail (implement / yagni) | `ponytail_implement` (AGENT-3719) | 240 |
 | MODE 3 Five-adviser (should I / stuck between) | **Out of \(\mathcal{T}\)** — do not add a playbook. Suite marks N/A. Agents answer in prose. | — |
 | Product-ask without lexicon | `explore_unknown_crate` (keep) | 1623 |
@@ -231,12 +231,12 @@ If closed-form Admit for “any English task” is wanted: **intractable**. Subs
 **Gate:** `|P|<=32` still (20 Full rows; no stub dropped).  
 **QA:** “implement council_design” stays Ponytail; “understand council_design” stays Read/explore; “how should we architect fluency” → `council_design` Ĵ=90. Unbound Design still explores.
 
-### Phase 4 — Council→Ponytail continuation (optional)
+### Phase 4 — Council→Ponytail continuation — **implemented**
 
-**Build:** `--last-reply` after council comprehend does **not** auto-implement. New goal with `implement` selects ponytail. Optional: `recovery_hint` names the upgrade path (already in ponytail `stop_when`).  
+**Build:** `--last-reply` after council comprehend does **not** auto-implement (`continuation_kind=done`, `upgrade_path` named). A new `implement`/`yagni` goal selects `ponytail_implement` (Ĵ=240), including when a lexicon FILE is bound (no longer stolen by Read-80). If `--last-call` still carries the Council pack note (or last-reply `playbook_id=council_design` / Design IR), continuation `advance`s to ponytail’s reuse query — never surgery.  
 **Deps:** Phase 3.  
 **Claim:** \(E=0\) vs silent Mut after design.  
-**Metric:** same_payload_retry still refused.
+**Metric:** same_payload_retry still refused on the identical Council comprehend.
 
 ### Phase 5 — offline \(Q\) on IR bits (optional, 3711 hygiene)
 
