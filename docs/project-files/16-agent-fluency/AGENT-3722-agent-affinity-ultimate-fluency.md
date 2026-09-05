@@ -1,6 +1,6 @@
 # AGENT-3722 | Agent Affinity — personification + playbooks + orchestration
 
-**Status:** Phase 0 charter (design + plan). Compiler select is unchanged. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
+**Status:** Phase 0 charter + Phase 1 Face envelope implemented. Compiler select is unchanged. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
 **Epic:** AGENT-3700 follow-on (same field; not a second world).  
 **Product name:** Agent Affinity — the Face of Fluency.  
 **Ship shape:** library + Cursor skill / orchestrator first. `mcp_tools_new=0`.  
@@ -225,12 +225,12 @@ The corpus stays at `/tmp/prompt-corpora` (or equivalent, out of git). This tick
 **Gate:** docs review. **No** `tickets.yaml` pending row.  
 **QA:** compiler still `council_design` → pack → `done` for this design goal.
 
-### Phase 1 — Face envelope (select unchanged)
+### Phase 1 — Face envelope (select unchanged) — **implemented**
 
-**Build:** `face` object on `compile_mission` JSON (Rust + Python mirror). Strings first-party.  
+**Build:** `face` object on `compile_mission` JSON (Rust `MissionReply::to_json` + Python `_base_reply`). Strings first-party.  
 **Deps:** Phase 0.  
-**Claim:** \(\Delta J=0\); golden Face for the 3721 IR golden goals.  
-**Gate:** no Ĵ table change; no new playbook; fingerprint grep clean.  
+**Claim:** \(\Delta J=0\); Face present on every compile reply; 3721 IR golden unchanged.  
+**Gate:** no Ĵ table change; no new playbook (`|P|=20`); fingerprint grep clean.  
 **QA:** Council last-reply still `done`; Ponytail still never surgery-first.
 
 ### Phase 2 — portable card + print-config ritual

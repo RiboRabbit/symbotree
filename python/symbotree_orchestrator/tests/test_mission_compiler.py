@@ -921,3 +921,67 @@ def test_lexicon_search_sast_verify_slash_and_checklist():
 
     job_a = compile_mission("edit allowlist.rs::from_names")
     assert job_a["playbook_id"] == "locate_edit_known_symbol"
+
+
+def test_fluency_3722_face_envelope_first_party():
+    compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
+    design = compile_mission("how should we architect the next fluency rail")
+    assert design["playbook_id"] == "council_design"
+    assert design["j_estimate"] == 90.0
+    assert all(c["tool"] not in ("face", "execute_ast_surgery") for c in design["next_calls"])
+    face = design["face"]
+    assert face["name"] == "Fluency"
+    assert face["role"] == "compiler_colleague"
+    assert face["shape"] == "plain"
+    assert "pack_context" in face["next_move_plain"]
+    assert "comprehend" in face["next_move_plain"]
+    assert compiler in face["next_move_plain"]
+    assert face["upgrade_path"] == "ponytail_implement"
+    assert face["next_move_markup"] is None
+    dumped = json.dumps(face).lower()
+    for banned in (
+        "act as claude",
+        "act as devin",
+        "you are chatgpt",
+        "openai system prompt",
+    ):
+        assert banned not in dumped
+
+    xml = compile_mission("how should we architect fluency xml tool schema")
+    assert xml["playbook_id"] == "council_design"
+    assert xml["j_estimate"] == 90.0
+    assert xml["face"]["shape"] == "xml_shaped"
+    assert xml["face"]["next_move_markup"].startswith("<next_call>")
+    assert xml["face"]["next_move_markup"].endswith("</next_call>")
+
+    skill = compile_mission("implement the fluency skill helper")
+    assert skill["playbook_id"] == "ponytail_implement"
+    assert skill["j_estimate"] == 240.0
+    assert all(c["tool"] != "execute_ast_surgery" for c in skill["next_calls"])
+    assert skill["face"]["shape"] == "skill_first"
+    assert "symbotree-mission-compiler" in skill["face"]["next_move_markup"]
+
+    done = compile_mission(
+        "how should we architect the next fluency rail",
+        last_call={
+            "tool": "pack_context",
+            "arguments": {
+                "mode": "comprehend",
+                "path": compiler,
+                "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
+            },
+        },
+        last_reply={
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": True,
+            "path": compiler,
+            "clamped": False,
+            "context_loss": False,
+        },
+    )
+    assert done["continuation_kind"] == "done"
+    assert done["next_calls"] == []
+    assert done["face"]["next_move_plain"] == "Stop. No next tool call."
+    assert len(_PLAYBOOKS) == 20
+    assert len(_PLAYBOOKS) <= MAX_PLAYBOOKS

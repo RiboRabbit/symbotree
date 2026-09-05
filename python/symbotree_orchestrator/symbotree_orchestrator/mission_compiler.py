@@ -537,6 +537,88 @@ def _mutate_template_intent(g: str) -> bool:
     )
 
 
+def _face_shape(prompt_ir: Any) -> str:
+    signals = prompt_ir.get("signals") if isinstance(prompt_ir, dict) else None
+    if not isinstance(signals, dict):
+        return "plain"
+    if signals.get("xml_tools"):
+        return "xml_shaped"
+    if signals.get("skill"):
+        return "skill_first"
+    return "plain"
+
+
+def _face_next_move(calls: Any) -> str:
+    if not isinstance(calls, list) or not calls:
+        return "Stop. No next tool call."
+    first = calls[0] if isinstance(calls[0], dict) else {}
+    tool = str(first.get("tool") or "")
+    args = first.get("arguments") if isinstance(first.get("arguments"), dict) else {}
+    mode = args.get("mode")
+    path = args.get("path")
+    name = args.get("name")
+    parts = [f"Call {tool}"]
+    if mode:
+        parts.append(f"mode={mode}")
+    if path:
+        parts.append(f"path={path}")
+    if name:
+        parts.append(f"name={name}")
+    s = " ".join(parts) + "."
+    if tool == "pack_context" and mode != "edit":
+        s += " Do not land. Do not surgery."
+    if len(calls) > 1:
+        s += " Then follow remaining next_calls in order."
+    return s
+
+
+def _face_recovery_plain(hint: Any) -> str:
+    if isinstance(hint, dict):
+        note = hint.get("note")
+        if isinstance(note, str) and note:
+            return note
+        action = hint.get("action")
+        if action == "stop":
+            return "Stop. Playbook next_calls are exhausted."
+        if isinstance(action, str) and action:
+            return f"Recovery action: {action}."
+    return "Follow refuse_if and recovery_hint. Do not retry the same payload."
+
+
+def _face_envelope(reply: dict[str, Any]) -> dict[str, Any]:
+    """AGENT-3722: first-party Face. Derived; never a playbook or next_calls row."""
+    shape = _face_shape(reply.get("prompt_ir"))
+    next_move_plain = _face_next_move(reply.get("next_calls"))
+    playbook_id = reply.get("playbook_id")
+    j_estimate = reply.get("j_estimate")
+    if playbook_id is not None and j_estimate is not None:
+        why = f"{playbook_id} Ĵ={j_estimate}. Follow next_calls; do not invent a parallel graph."
+    elif playbook_id is not None:
+        why = f"{playbook_id}. Follow next_calls; do not invent a parallel graph."
+    else:
+        why = "Follow next_calls or stop. Do not invent a parallel graph."
+    hint = reply.get("recovery_hint") if isinstance(reply.get("recovery_hint"), dict) else {}
+    upgrade = hint.get("upgrade_path")
+    if shape == "xml_shaped":
+        markup = f"<next_call>{next_move_plain}</next_call>"
+    elif shape == "skill_first":
+        markup = (
+            "cargo run -p symbotree-daemon --bin symbotree-mission-compiler -- compile --goal \"…\""
+        )
+    else:
+        markup = None
+    return {
+        "name": "Fluency",
+        "role": "compiler_colleague",
+        "next_move_plain": next_move_plain,
+        "why_this_j": why,
+        "recovery_plain": _face_recovery_plain(hint),
+        "shape": shape,
+        "upgrade_path": upgrade,
+        "next_move_markup": markup,
+    }
+
+
 def _base_reply(**kwargs: Any) -> dict[str, Any]:
     from symbotree_orchestrator.mission_q_tiebreak import default_honesty
 
@@ -584,6 +666,7 @@ def _base_reply(**kwargs: Any) -> dict[str, Any]:
     }
     out.update(kwargs)
     out["checklist"] = list(out.get("mission_steps") or ["INIT"])
+    out["face"] = _face_envelope(out)
     return out
 
 

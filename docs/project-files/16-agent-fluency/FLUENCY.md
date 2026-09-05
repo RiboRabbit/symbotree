@@ -58,4 +58,6 @@ Charter: [`AGENT-3721-prompt-ir-fluency-upgrade.md`](./AGENT-3721-prompt-ir-flue
 
 Charter: [`AGENT-3722-agent-affinity-ultimate-fluency.md`](./AGENT-3722-agent-affinity-ultimate-fluency.md). Portable SOP: [`AGENT-3722-agent-affinity-card.md`](./AGENT-3722-agent-affinity-card.md). Taxonomy: [`AGENT-3722-affinity-taxonomy.json`](./AGENT-3722-affinity-taxonomy.json).
 
-**Phase 0 (this charter):** personification is the first-party **Face** of Fluency, not vendor “act as” playbooks. Leaked-prompt *structure* stays in 3721; bodies stay out of git. Playbooks are unchanged (\(|P|=20\le 32\)). Orchestration is the existing compile → `next_calls[]` → `--last-reply` loop, including Council `done` → new implement goal for Ponytail. `mcp_tools_new=0`. Compiler select is not flipped in Phase 0.
+**Phase 0 (charter):** personification is the first-party **Face** of Fluency, not vendor “act as” playbooks. Leaked-prompt *structure* stays in 3721; bodies stay out of git. Playbooks are unchanged (\(|P|=20\le 32\)). Orchestration is the existing compile → `next_calls[]` → `--last-reply` loop, including Council `done` → new implement goal for Ponytail. `mcp_tools_new=0`.
+
+**Phase 1 shipped:** `face` object on `compile_mission` JSON (Rust + Python). Derived from `next_calls` / `recovery_hint` / `prompt_ir.signals`. Select and Ĵ tables unchanged. No new playbook. Council last-reply still `done`. Ponytail still never surgery-first.
