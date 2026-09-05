@@ -131,6 +131,8 @@ impl MissionReply {
             "refuse_if": self.refuse_if,
             "refuse_code": self.refuse_code,
             "mission_steps": self.mission_steps,
+            "checklist": self.mission_steps,
+            "checklist_note": "Tick mission_steps in order (TodoWrite analogue). Do not spray parallel tools.",
             "mcp_tools_new": self.mcp_tools_new,
             "meaning_refused": false,
             "live_K_agent_cursor_swarm": false,
@@ -488,7 +490,10 @@ pub fn parse_path_name_from_goal(goal: &str) -> (Option<String>, Option<String>)
             return (Some(path), Some(name_part.to_string()));
         }
     }
-    (parse_source_path_from_goal(trimmed), None)
+    (
+        parse_source_path_from_goal(trimmed),
+        search_name_from_goal(trimmed),
+    )
 }
 
 /// Code file in the goal without `::name` (R1 pack that FILE; never land).
@@ -526,13 +531,22 @@ fn parse_source_path_from_goal(goal: &str) -> Option<String> {
 /// `pack_context`). `|L|≤64`.
 const PRODUCT_TERM_LEXICON: &[(&str, &str)] = &[
     ("fluency", "crates/symbotree-daemon/src/mission_compiler.rs"),
-    ("pack_context", "crates/symbotree-daemon/src/platform.rs"),
-    ("ctxpack", "crates/symbotree-daemon/src/platform.rs"),
     (
         "playbook",
         "crates/symbotree-daemon/src/mission_compiler.rs",
     ),
+    ("pack_context", "crates/symbotree-daemon/src/platform.rs"),
+    ("ctxpack", "crates/symbotree-daemon/src/platform.rs"),
+    ("allowlist", "crates/symbotree-daemon/src/allowlist.rs"),
+    ("world", "crates/symbotree-daemon/src/world.rs"),
+    ("heal", "crates/symbotree-daemon/src/platform.rs"),
+    ("sast", "crates/symbotree-daemon/src/platform.rs"),
+    ("surgery", "crates/symbotree-daemon/src/platform.rs"),
+    ("soak", "crates/symbotree-daemon/src/e_infinity_cov.rs"),
+    ("daemon", "crates/symbotree-daemon/src/lib.rs"),
+    ("closed_loop", "crates/symbotree-bootstrap/src/lib.rs"),
 ];
+const _: () = assert!(PRODUCT_TERM_LEXICON.len() <= 64);
 
 fn lexicon_hit_from_goal(goal: &str) -> Option<(&'static str, &'static str)> {
     let g = goal.to_ascii_lowercase();
@@ -613,7 +627,12 @@ fn comprehend_intent(g: &str) -> bool {
         || g.contains("walk through")
         || g.contains("walkthrough")
         || g.contains("tell me about")
-        || g.contains("review")
+        || (g.contains("review")
+            && !g.contains("security-review")
+            && !g.contains("code-review")
+            && !g.contains("/security-review")
+            && !g.contains("/code-review"))
+        || g.contains("compact")
         || g.contains("look at")
         || g.contains("inspect")
         || g.contains("see how")
@@ -672,18 +691,21 @@ fn non_ast_intent(g: &str) -> bool {
         || g.contains("lockfile refuse")
 }
 
-fn ponytail_intent(g: &str) -> bool {
-    // Exact tokens (ponytail / yagni / shortest diff) or the word "implement".
-    // Read / product-ask / K_core Mut / greenfield / media stay other rails.
-    let token = g.contains("ponytail")
+fn ponytail_strong(g: &str) -> bool {
+    contains_word(g, "implement")
         || g.contains("yagni")
         || g.contains("shortest diff")
         || g.contains("shortest working diff")
-        || g.contains("lazy senior");
-    let implement = contains_word(g, "implement");
-    (token || implement)
-        && !comprehend_intent(g)
-        && !improve_intent(g)
+        || g.contains("lazy senior")
+        || g.contains("/simplify")
+}
+
+fn ponytail_intent(g: &str) -> bool {
+    // Strong tokens (implement / yagni / /simplify) win over Read wording so
+    // "implement … security-review" stays Ponytail (AGENT-3721 Phase 4).
+    // Bare "ponytail" mention + benefits/review stays Read.
+    let soft = g.contains("ponytail");
+    (ponytail_strong(g) || (soft && !comprehend_intent(g) && !improve_intent(g)))
         && !mutate_template_intent(g)
         && !greenfield_intent(g)
         && !non_ast_intent(g)
@@ -720,12 +742,41 @@ fn loc_intent(g: &str) -> bool {
         || g.contains("find symbol")
         || g.contains("query_ast")
         || g.contains("where is symbol")
+        || g.contains("search the repo")
+        || g.contains("search repo")
+        || g.contains("search for")
+        || g.contains("codebase search")
+        || g.contains("read-only search")
+        || g.contains("readonly search")
+}
+
+fn search_name_from_goal(goal: &str) -> Option<String> {
+    let lower = goal.to_ascii_lowercase();
+    for prefix in ["search the repo for ", "search repo for ", "search for "] {
+        if let Some(idx) = lower.find(prefix) {
+            let rest = goal[idx + prefix.len()..].trim();
+            let tok = rest.split_whitespace().next()?;
+            let cleaned: String = tok
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if !cleaned.is_empty() {
+                return Some(cleaned);
+            }
+        }
+    }
+    None
 }
 
 fn sast_intent(g: &str) -> bool {
     g.contains("sast")
         || g.contains("vuln")
         || g.contains("security scan")
+        || g.contains("security-review")
+        || g.contains("security review")
+        || g.contains("/security-review")
+        || g.contains("code-review")
+        || g.contains("/code-review")
         || (g.contains("scan") && !g.contains("heal"))
 }
 
@@ -775,12 +826,16 @@ fn resume_intent(g: &str) -> bool {
 }
 
 fn verify_apply_intent(g: &str, known: bool) -> bool {
+    if ponytail_strong(g) || mutate_template_intent(g) {
+        return false;
+    }
     g.contains("verify on apply")
         || g.contains("verify_on_apply")
         || g.contains("verify bundle")
         || g.contains("fail-closed verify")
         || g.contains("fail closed verify")
         || (g.contains("verify") && g.contains("apply") && !known)
+        || (contains_word(g, "verify") && !edit_intent(g) && !comprehend_intent(g))
 }
 
 fn l5_intent(g: &str) -> bool {
@@ -793,7 +848,11 @@ fn l5_intent(g: &str) -> bool {
 }
 
 fn design_intent(g: &str) -> bool {
-    g.contains("how should we") || contains_word(g, "architect") || contains_word(g, "design")
+    g.contains("how should we")
+        || contains_word(g, "architect")
+        || contains_word(g, "design")
+        || g.contains("/plan")
+        || (contains_word(g, "plan") && !ponytail_strong(g) && !contains_word(g, "implement"))
 }
 
 fn prompt_signals(g: &str) -> PromptSignals {
@@ -964,6 +1023,9 @@ fn resolve_known_symbol(goal: &MissionGoal) -> (Option<String>, Option<String>) 
             name = n;
         }
     }
+    if name.is_none() {
+        name = search_name_from_goal(&goal.goal);
+    }
     (path, name)
 }
 
@@ -977,7 +1039,9 @@ fn initiation_matches(p: &Playbook, ir: &PromptIR) -> bool {
                 && !ir.mutate
                 && !(ir.comprehend && !ir.edit)
         }
-        "locate_known_symbol" => known && !ir.edit && (ir.loc || ir.comprehend),
+        "locate_known_symbol" => {
+            (known || (ir.loc && ir.name.is_some())) && !ir.edit && (ir.loc || ir.comprehend)
+        }
         "comprehend_known_file" => {
             path_only
                 && !ir.soak
@@ -1021,7 +1085,7 @@ fn initiation_matches(p: &Playbook, ir: &PromptIR) -> bool {
                 && !ir.heavy_roam
         }
         "heavy_roam_explore" => !known && ir.heavy_roam,
-        "sast_known_file" => ir.sast && !ir.heal && !ir.mutate,
+        "sast_known_file" => ir.sast && !ir.heal && !ir.mutate && !ir.ponytail,
         // `heal_off_by_one` is a K_core Mut kind; substring "heal" must not steal
         // the Ĵ=70 drain rail (or restore Job A on known path::name).
         "heal_queue_drain" => ir.heal && !ir.sast && !ir.mutate,
@@ -1032,7 +1096,7 @@ fn initiation_matches(p: &Playbook, ir: &PromptIR) -> bool {
         "greenfield_inject" => ir.greenfield,
         "non_ast_adapt" => ir.non_ast,
         "scheduled_e_infinity_soak" => !known && ir.soak,
-        "verify_on_apply" => ir.verify_apply,
+        "verify_on_apply" => ir.verify_apply && !ir.ponytail && !ir.mutate,
         "l5_promote_human" => ir.l5,
         "ponytail_implement" => ir.ponytail && !(known && ir.edit),
         "mutate_via_template" => ir.mutate,
@@ -1136,21 +1200,25 @@ fn emit_calls_for(
             ]
         }
         "locate_known_symbol" => {
-            let path = path
-                .as_deref()
-                .unwrap_or("crates/symbotree-daemon/src/allowlist.rs");
             let name = name.as_deref().unwrap_or("from_names");
+            let mut qargs = json!({ "name": name });
+            let pack_path = if let Some(p) = path.as_deref() {
+                qargs["path"] = json!(p);
+                p
+            } else {
+                "crates/symbotree-daemon/src/allowlist.rs"
+            };
             let mut calls = vec![ToolCall {
                 tool: "query_ast_node".into(),
-                arguments: json!({ "path": path, "name": name }),
+                arguments: qargs,
             }];
-            // Comprehend+known: R1 pack after locate. Loc-only stays 1-call.
-            if comprehend_intent(&goal_text.to_ascii_lowercase()) {
+            // Comprehend+known: R1 pack after locate. Name-only search stays 1-call.
+            if comprehend_intent(&goal_text.to_ascii_lowercase()) && path.is_some() {
                 calls.push(ToolCall {
                     tool: "pack_context".into(),
                     arguments: json!({
                         "mode": "comprehend",
-                        "path": path,
+                        "path": pack_path,
                     }),
                 });
             }
@@ -1355,6 +1423,20 @@ fn emit_calls_for(
                         "replacement_kind": kind,
                         "dry_run": true,
                         "note": "AGENT-3715 Fluency K_core Mut; dry_run never writes; apply only after verify_passed. Prefer this rail when kind exists — novel_splice is the slow path."
+                    }),
+                },
+                ToolCall {
+                    tool: "query_ast_node".into(),
+                    arguments: json!({ "path": path, "name": name }),
+                },
+                ToolCall {
+                    tool: "execute_ast_surgery".into(),
+                    arguments: json!({
+                        "path": path,
+                        "target_name": name,
+                        "replacement_kind": kind,
+                        "dry_run": true,
+                        "note": "AGENT-3709: Verify bundle after Mut dry_run; Verify-fail/timeout ⇒ applied=0. Pass apply=true only after verify_passed."
                     }),
                 },
             ]
@@ -3162,10 +3244,12 @@ mod tests {
         assert_eq!(reply.playbook_id, Some("mutate_via_template"));
         assert_eq!(reply.playbook_maturity, "full");
         assert_eq!(reply.j_estimate, Some(270.0));
-        assert_eq!(reply.next_calls.len(), 3);
+        assert_eq!(reply.next_calls.len(), 5);
         assert_eq!(reply.next_calls[0].tool, "query_ast_node");
         assert_eq!(reply.next_calls[1].tool, "pack_context");
         assert_eq!(reply.next_calls[2].tool, "execute_ast_surgery");
+        assert_eq!(reply.next_calls[3].tool, "query_ast_node");
+        assert_eq!(reply.next_calls[4].tool, "execute_ast_surgery");
         assert_eq!(
             reply.next_calls[2].arguments["replacement_kind"],
             "parameterized_query"
@@ -3958,7 +4042,7 @@ mod tests {
     #[test]
     fn fluency_mcp_roam_advances_to_comprehend_read() {
         let reply = compile_mission(&MissionGoal {
-            goal: "explain how the world atlas works".into(),
+            goal: "explain how the atlas works".into(),
             last_reply: Some(json!({
                 "tool": "pack_context",
                 "mode": "roam",
@@ -3985,7 +4069,7 @@ mod tests {
     #[test]
     fn fluency_mcp_roam_advances_to_comprehend_read_via_own_focus_fallback() {
         let reply = compile_mission(&MissionGoal {
-            goal: "explain how the world atlas works".into(),
+            goal: "explain how the atlas works".into(),
             last_call: Some(ToolCall {
                 tool: "pack_context".into(),
                 arguments: json!({
@@ -4017,7 +4101,7 @@ mod tests {
     #[test]
     fn fluency_mcp_land_clamped_advances_to_bound_roam_not_threshold_only() {
         let reply = compile_mission(&MissionGoal {
-            goal: "explain how the world atlas works".into(),
+            goal: "explain how the atlas works".into(),
             last_reply: Some(json!({
                 "tool": "pack_context",
                 "mode": "land",
@@ -4087,7 +4171,7 @@ mod tests {
     #[test]
     fn fluency_explore_roam_focus_is_source_file() {
         let reply = compile_mission(&MissionGoal {
-            goal: "explain how the world atlas works".into(),
+            goal: "explain how the atlas works".into(),
             last_reply: Some(json!({
                 "tool": "pack_context",
                 "mode": "land",
@@ -4439,6 +4523,78 @@ mod tests {
                 .and_then(|v| v.as_str()),
             Some("ponytail_implement")
         );
+    }
+
+    #[test]
+    fn fluency_lexicon_search_sast_verify_slash_and_checklist() {
+        let world = compile_mission(&MissionGoal {
+            goal: "what is the world field".into(),
+            ..Default::default()
+        });
+        assert_eq!(world.playbook_id, Some("comprehend_known_file"));
+        assert!(!world.land_emitted);
+        assert_eq!(
+            world.next_calls[0].arguments["path"],
+            "crates/symbotree-daemon/src/world.rs"
+        );
+        assert!(world.to_json().get("checklist").is_some());
+
+        let unknown = compile_mission(&MissionGoal {
+            goal: "Can we improve the frobnicator".into(),
+            ..Default::default()
+        });
+        assert_eq!(unknown.playbook_id, Some("explore_unknown_crate"));
+        assert!(unknown.land_emitted);
+
+        let search = compile_mission(&MissionGoal {
+            goal: "search the repo for from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(search.playbook_id, Some("locate_known_symbol"));
+        assert!(!search.land_emitted);
+        assert_eq!(search.next_calls[0].arguments["name"], "from_names");
+        assert!(search.next_calls[0].arguments.get("path").is_none());
+
+        let sec = compile_mission(&MissionGoal {
+            goal: "security-review crates/symbotree-daemon/src/allowlist.rs".into(),
+            ..Default::default()
+        });
+        assert_eq!(sec.playbook_id, Some("sast_known_file"));
+        assert!(!sec.land_emitted);
+
+        let simplify = compile_mission(&MissionGoal {
+            goal: "/simplify the helper".into(),
+            ..Default::default()
+        });
+        assert_eq!(simplify.playbook_id, Some("ponytail_implement"));
+        assert!(!simplify.land_emitted);
+
+        let plan = compile_mission(&MissionGoal {
+            goal: "/plan the fluency compiler".into(),
+            ..Default::default()
+        });
+        assert_eq!(plan.playbook_id, Some("council_design"));
+        assert!(!plan.land_emitted);
+
+        let implement = compile_mission(&MissionGoal {
+            goal: "implement yagni shortest-diff helper for fluency".into(),
+            ..Default::default()
+        });
+        assert_eq!(implement.playbook_id, Some("ponytail_implement"));
+        assert_eq!(implement.j_estimate, Some(240.0));
+
+        let verify = compile_mission(&MissionGoal {
+            goal: "verify this".into(),
+            ..Default::default()
+        });
+        assert_eq!(verify.playbook_id, Some("verify_on_apply"));
+        assert!(!verify.land_emitted);
+
+        let job_a = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(job_a.playbook_id, Some("locate_edit_known_symbol"));
     }
 
     const PROMPT_IR_GOLDEN_GOALS: &[&str] = &[
