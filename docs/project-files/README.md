@@ -319,6 +319,11 @@ artifacts; they are grouped here by role and epic ID.
 | `AGENT-3718-fluency-named-miss-evidence.json` | `AGENT-3718` | named_miss Ĵ=20 / hash absent / Job A non-regress |
 | `AGENT-3718-live-mcp-evidence.json` | `AGENT-3718` | Live private-plane named-miss + Mut dry_run after PR #314 redeploy |
 | `FLUENCY.md` (Ponytail rail) | `AGENT-3719` | `ponytail_implement` Ĵ=240; reuse query+comprehend; Job A / Mut / explore non-regress |
+| `AGENT-3721-prompt-ir-fluency-upgrade.md` | `AGENT-3721` | Prompt-IR + lexicon + Council/Ponytail; structure-only leak harvest |
+| `AGENT-3722-agent-affinity-ultimate-fluency.md` | `AGENT-3722` | Face + playbooks + orchestration charter (no persona playbooks) |
+| `AGENT-3722-agent-affinity-card.md` | `AGENT-3722` | Portable compile-first SOP for any MCP agent |
+| `AGENT-3722-affinity-taxonomy.json` | `AGENT-3722` | Face shapes; banned persona ids; leak-structure spend |
+| `AGENT-3722-live-sock-evidence.json` | `AGENT-3722` | Local `.symbotree/mcp.sock` pack + council `done` |
 
 ## 17 — SymboDoc Documentation Claim Packing — Phase 48
 
