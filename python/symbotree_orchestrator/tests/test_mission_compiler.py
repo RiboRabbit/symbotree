@@ -21,6 +21,7 @@ from symbotree_orchestrator.mission_compiler import (
     mcp_mission_refuse,
     run_lovability_eval,
     run_scripted_eval,
+    run_self_evolution_eval,
 )
 
 
@@ -1002,56 +1003,16 @@ def test_fluency_3722_lovability_suite_gate():
 
 
 def test_fluency_3722_self_evolution_runbook_loop():
-    compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
-    design = compile_mission("how should we design the fluency self-evolution loop")
-    assert design["playbook_id"] == "council_design"
-    assert design["j_estimate"] == 90.0
-    assert design["land_emitted"] is False
-    assert all(c["tool"] != "execute_ast_surgery" for c in design["next_calls"])
-    assert design["next_calls"][0]["tool"] == "pack_context"
-    assert design["next_calls"][0]["arguments"]["mode"] == "comprehend"
-    assert design["next_calls"][0]["arguments"]["path"] == compiler
-
-    done = compile_mission(
-        "how should we design the fluency self-evolution loop",
-        last_call={
-            "tool": "pack_context",
-            "arguments": {
-                "mode": "comprehend",
-                "path": compiler,
-                "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
-            },
-        },
-        last_reply={
-            "tool": "pack_context",
-            "mode": "comprehend",
-            "ok": True,
-            "path": compiler,
-            "clamped": False,
-            "context_loss": False,
-        },
-    )
-    assert done["continuation_kind"] == "done"
-    assert done["next_calls"] == []
-    assert done["recovery_hint"]["upgrade_path"] == "ponytail_implement"
-    assert done["face"]["next_move_plain"] == "Stop. No next tool call."
-
-    implement = compile_mission("implement the fluency self-evolution runbook")
-    assert implement["playbook_id"] == "ponytail_implement"
-    assert implement["j_estimate"] == 240.0
-    assert implement["land_emitted"] is False
-    assert implement["next_calls"][0]["tool"] == "query_ast_node"
-    assert all(c["tool"] != "execute_ast_surgery" for c in implement["next_calls"])
-
-    verify = compile_mission("verify this")
-    assert verify["playbook_id"] == "verify_on_apply"
-    assert verify["j_estimate"] == 160.0
-    assert verify["land_emitted"] is False
-
-    soak = compile_mission("scheduled e-infinity soak for hub coverage")
-    assert soak["playbook_id"] == "scheduled_e_infinity_soak"
-    assert soak["j_estimate"] == 2800.0
-    assert soak["land_emitted"] is True
-    assert soak["next_calls"][0]["arguments"]["mode"] == "land"
-    assert len(_PLAYBOOKS) == 20
+    report = run_self_evolution_eval()
+    assert report["gate_pass"] is True, report
+    assert report["design_council"] is True
+    assert report["council_done"] is True
+    assert report["implement_ponytail"] is True
+    assert report["implement_surgery_first"] is False
+    assert report["fresh_implement_without_council"] is True
+    assert report["verify_on_apply"] is True
+    assert report["soak_scheduled"] is True
+    assert report["face_fingerprint_clean"] is True
+    assert report["mcp_tools_new"] == 0
+    assert report["playbook_count"] == 20
     assert len(_PLAYBOOKS) <= MAX_PLAYBOOKS

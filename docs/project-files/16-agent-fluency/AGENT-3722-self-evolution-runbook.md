@@ -139,6 +139,6 @@ Land here is correct: soak is not a known `path::name` and not a lexicon Design/
 
 ## CI lock
 
-Rust `fluency_3722_self_evolution_runbook_loop` and Python `test_fluency_3722_self_evolution_runbook_loop` compile the five goals above and assert playbook / land / surgery-first / `done` / `|P|=20`. They do not open a live soak and do not apply.
+`run_self_evolution_eval` (Rust + Python) compiles the five goals above plus a fresh implement without a prior Council pack. It asserts playbook / land / surgery-first / `done` / Face fingerprint clean / `|P|=20`. Tests: `fluency_3722_self_evolution_runbook_loop`. They do not open a live soak and do not apply.
 
-This AGENT-3722 session already walked Design → pack → `done` → new implement → query `compile_mission` (`node_id=23193`) → comprehend (`context_loss=false`) → `done` → YAGNI (this document + the CI lock).
+This AGENT-3722 session walked the recipe on Fluency itself: Design → pack → `done` → new implement (`run_self_evolution_eval` + Face fingerprint lock) → query `compile_mission` (`node_id=23193`) → comprehend (`context_loss=false`) → `done` → YAGNI apply.
