@@ -61,7 +61,15 @@ HERE = Path(__file__).resolve().parent
 
 
 def static_dir() -> Path:
-    """UI files next to this module, or `./static` when the wheel omitted them."""
+    """UI files from the installed `static` package, then next to this module."""
+    try:
+        import static as static_pkg
+
+        packaged = Path(static_pkg.__file__).resolve().parent
+        if (packaged / "index.html").is_file():
+            return packaged
+    except ImportError:
+        pass
     candidates = (HERE / "static", Path.cwd() / "static")
     for candidate in candidates:
         if (candidate / "index.html").is_file():
@@ -401,7 +409,8 @@ def index() -> FileResponse:
     return FileResponse(STATIC / "index.html")
 
 
-app.mount("/static", StaticFiles(directory=STATIC), name="static")
+if STATIC.is_dir():
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
 if __name__ == "__main__":
