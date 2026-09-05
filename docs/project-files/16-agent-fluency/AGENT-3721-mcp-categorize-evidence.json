@@ -1,0 +1,141 @@
+{
+  "ticket": "AGENT-3721",
+  "session": "cursor-cloud-bc-9b7a5e67",
+  "mcp_posture": {
+    "cursor_namespace_symbotree_private_plane": "discovery_error_auth_skipped",
+    "local_daemon": "up",
+    "listen": "100.91.244.115:8741",
+    "socket": ".symbotree/mcp.sock",
+    "tools_count": 17,
+    "tools": [
+      "execute_ast_surgery",
+      "query_ast_node",
+      "run_sast_scan",
+      "attach_bpftime_probes",
+      "list_probe_targets",
+      "detach_bpftime_probes",
+      "trace_object_staleness",
+      "list_stale_objects",
+      "inject_usdt_markers",
+      "attach_usdt_probes",
+      "drain_probe_telemetry",
+      "list_telemetry_events",
+      "list_heal_queue",
+      "ingest_heal_queue",
+      "run_closed_loop",
+      "pack_context",
+      "list_promote_status"
+    ],
+    "mcp_tools_new": 0,
+    "note": "Packed context via Cursor MCP tool list was unavailable; categorization used local JSON-RPC pack_context (R1). Markdown/JSON charter files are unsupported_language for pack_context (expected NonAst); Rust Fluency sources were packed instead."
+  },
+  "fluency_compile": {
+    "goal": "improve fluency feature using prompt pattern corpora",
+    "playbook_id": "explore_unknown_crate",
+    "j_estimate": 1623.0,
+    "land_emitted": true,
+    "next_calls_init": [
+      {
+        "tool": "pack_context",
+        "arguments": {
+          "mode": "land",
+          "world_id": "mission-3702",
+          "budget_tokens": 3600
+        }
+      },
+      {
+        "tool": "pack_context",
+        "arguments": {
+          "mode": "roam",
+          "world_id": "mission-3702",
+          "focus": ["<source_FILE_not_directory>"]
+        }
+      }
+    ]
+  },
+  "mcp_calls_in_order": [
+    {
+      "step": "land",
+      "ok": true,
+      "clamped": false,
+      "context_loss": false,
+      "world_id": "mission-3702",
+      "hubs0_path": "crates/symbotree-bootstrap/src/lib.rs",
+      "hubs0_score": 0.94,
+      "H_S": "68ebdf19826fbf183b0d4bebec02fc46c66f6ee411ebaadcba4f46a5d8b5bc55",
+      "raw_tokens": 592,
+      "stream_tokens": 592
+    },
+    {
+      "step": "recompile_after_land",
+      "continuation_kind": "advance",
+      "j_estimate": 20.0,
+      "next_call": {
+        "tool": "pack_context",
+        "arguments": {
+          "mode": "roam",
+          "world_id": "mission-3702",
+          "focus": ["crates/symbotree-bootstrap/src/lib.rs"]
+        }
+      }
+    },
+    {
+      "step": "roam",
+      "ok": true,
+      "clamped": false,
+      "context_loss": false,
+      "raw_tokens": 1,
+      "stream_tokens": 1,
+      "H_S": "8a0800ca209bba75f7b22e164d84d407eb2bd1ee0090bb99d5581946de26e69d"
+    },
+    {
+      "step": "recompile_after_roam",
+      "continuation_kind": "advance",
+      "j_estimate": 20.0,
+      "next_call": {
+        "tool": "pack_context",
+        "arguments": {
+          "mode": "comprehend",
+          "path": "crates/symbotree-bootstrap/src/lib.rs",
+          "world_id": "mission-3702"
+        }
+      }
+    },
+    {
+      "step": "comprehend_land_hub",
+      "ok": true,
+      "context_loss": false,
+      "path": "crates/symbotree-bootstrap/src/lib.rs",
+      "raw_tokens": 820,
+      "stream_tokens": 5,
+      "reduction_ratio": 0.9939024390243902,
+      "gap": "world default hub, not Fluency compiler"
+    },
+    {
+      "step": "comprehend_actual_fluency_compiler",
+      "ok": true,
+      "context_loss": false,
+      "paths": [
+        "crates/symbotree-daemon/src/mission_compiler.rs",
+        "crates/symbotree-daemon/src/bin/mission_compiler.rs"
+      ],
+      "raw_tokens": 32830,
+      "stream_tokens": 826,
+      "reduction_ratio": 0.9748400852878465,
+      "retained_markers_include": [
+        "improve_intent",
+        "ponytail_intent",
+        "comprehend_intent",
+        "initiation_matches",
+        "select_playbook",
+        "PLAYBOOKS"
+      ]
+    }
+  ],
+  "gamma_lexicon_claim": {
+    "j_explore_land": 1623.0,
+    "j_comprehend_file": 80.0,
+    "gamma": 20.2875,
+    "formula": "1623/80"
+  }
+}
