@@ -1,6 +1,6 @@
 # AGENT-3721 | Fluency Prompt-IR + product-term bind
 
-**Status:** Charter freeze (Council design). Not implemented. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
+**Status:** Phase 1 implemented (product-term lexicon, Read-only bind). Phase 2+ not started. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
 **Epic:** AGENT-3700 follow-on (same field; not a second world).  
 **Product name:** Fluency.  
 **Ship shape:** library + Cursor skill / orchestrator first. `mcp_tools_new=0`.  
@@ -198,9 +198,9 @@ If closed-form Admit for “any English task” is wanted: **intractable**. Subs
 **Gate:** docs review. **No** `tickets.yaml` pending row (would flip `next_open`).  
 **QA:** compiler still emits `explore_unknown_crate` for the locked improve-fluency string.
 
-### Phase 1 — product-term lexicon (read-only bind)
+### Phase 1 — product-term lexicon (read-only bind) — **implemented**
 
-**Build:** `LEXICON: &[(&str, &str)]` in `mission_compiler.rs` + Python mirror. Seed:
+**Build:** `PRODUCT_TERM_LEXICON` in `mission_compiler.rs` + Python mirror. Seed:
 
 | term (word-boundary) | path |
 |----------------------|------|

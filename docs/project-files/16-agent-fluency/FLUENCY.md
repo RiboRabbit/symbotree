@@ -40,10 +40,8 @@ Refuse / clamp / context_loss / **named miss** / **land hub bind** are the next 
 
 Root-cause trace for the `infer_last_call` fix (why a bare `"tool"` field on a real MCP reply was silently discarding `mode`/`path`/`focus`/`threshold`/`hash`/`node_id`, and how that broke `planned_index`/`call_fingerprint`/`narrow_clamp`) is in [`AGENT-3720-continuation-root-cause-and-roam-read-notes.md`](./AGENT-3720-continuation-root-cause-and-roam-read-notes.md). **Ticket-number note:** that doc and `AGENT-3720-fluency-hub-bind-notes.md` were filed independently under the same `AGENT-3720` number by two branches fixing overlapping parts of this same regression before either saw the other; the number is reused, not a typo — see this PR's conflict report for the reconciliation.
 
-## Prompt-IR charter (AGENT-3721)
+## Prompt-IR (AGENT-3721)
 
-Next-level Fluency is **not** a new MCP tool. Product-asks like “improve fluency” still compile to `explore_unknown_crate` (Ĵ=1623) and land on the world default hub. Continuation (3717–3720) then roams/comprehends that hub — the wrong file for Fluency work.
+Charter: [`AGENT-3721-prompt-ir-fluency-upgrade.md`](./AGENT-3721-prompt-ir-fluency-upgrade.md). Structure-only taxonomy: [`AGENT-3721-prompt-pattern-taxonomy.json`](./AGENT-3721-prompt-pattern-taxonomy.json).
 
-Charter: [`AGENT-3721-prompt-ir-fluency-upgrade.md`](./AGENT-3721-prompt-ir-fluency-upgrade.md). Structure-only prompt taxonomy (no vendor prompt bodies): [`AGENT-3721-prompt-pattern-taxonomy.json`](./AGENT-3721-prompt-pattern-taxonomy.json). Live MCP categorize evidence: [`AGENT-3721-mcp-categorize-evidence.json`](./AGENT-3721-mcp-categorize-evidence.json).
-
-Phase 1 (not in this PR): product-term lexicon binds `fluency` → `crates/symbotree-daemon/src/mission_compiler.rs` as `comprehend_known_file` (Ĵ=80, \(\Gamma=1623/80\approx 20.3\)). `mcp_tools_new=0`. Does not reopen `next_open(47)`.
+**Phase 1 shipped:** product-term lexicon (word-boundary) binds `fluency` / `playbook` → `crates/symbotree-daemon/src/mission_compiler.rs` and `pack_context` / `ctxpack` → `crates/symbotree-daemon/src/platform.rs`. An explicit source-file token still wins. “improve fluency” compiles to `comprehend_known_file` (Ĵ=80, no land). Unknown product-asks (`improve the frobnicator`) still explore. Job A `improve path::name` stays Ĵ=220. `mcp_tools_new=0`. Does not reopen `next_open(47)`.

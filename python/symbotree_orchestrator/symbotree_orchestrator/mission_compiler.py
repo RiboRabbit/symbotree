@@ -319,6 +319,24 @@ def parse_source_path(goal: str) -> str | None:
         p = m.group(1)
         if "::" not in p and "://" not in p:
             return p
+    return lexicon_path_from_goal(goal)
+
+
+# AGENT-3721 Phase 1: product-term → source FILE. Explicit source tokens win.
+# Word-boundary via _contains_word. First hit wins. |L|<=64.
+PRODUCT_TERM_LEXICON: tuple[tuple[str, str], ...] = (
+    ("fluency", "crates/symbotree-daemon/src/mission_compiler.rs"),
+    ("pack_context", "crates/symbotree-daemon/src/platform.rs"),
+    ("ctxpack", "crates/symbotree-daemon/src/platform.rs"),
+    ("playbook", "crates/symbotree-daemon/src/mission_compiler.rs"),
+)
+
+
+def lexicon_path_from_goal(goal: str) -> str | None:
+    g = goal.lower()
+    for term, path in PRODUCT_TERM_LEXICON:
+        if _contains_word(g, term):
+            return path
     return None
 
 
@@ -2119,10 +2137,10 @@ def run_scripted_eval() -> dict[str, Any]:
         },
         {
             "goal": "Understand the fluency feature including parameterized_query",
-            "expect_playbook": "explore_unknown_crate",
+            "expect_playbook": "comprehend_known_file",
             "expect_first": "pack_context",
-            "expect_seq": ["pack_context", "pack_context"],
-            "no_land": False,
+            "expect_seq": ["pack_context"],
+            "no_land": True,
         },
         {
             "goal": "understand allowlist.rs::from_names",
@@ -2140,10 +2158,10 @@ def run_scripted_eval() -> dict[str, Any]:
         },
         {
             "goal": "Can we improve the fluency feature in symbotree",
-            "expect_playbook": "explore_unknown_crate",
+            "expect_playbook": "comprehend_known_file",
             "expect_first": "pack_context",
-            "expect_seq": ["pack_context", "pack_context"],
-            "no_land": False,
+            "expect_seq": ["pack_context"],
+            "no_land": True,
         },
         {
             "goal": "how does crates/symbotree-daemon/src/mission_compiler.rs work",

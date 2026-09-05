@@ -490,6 +490,30 @@ fn parse_source_path_from_goal(goal: &str) -> Option<String> {
             return Some(tok.to_string());
         }
     }
+    lexicon_path_from_goal(goal)
+}
+
+/// AGENT-3721 Phase 1: product-term → source FILE (Read bind; never invent `::name`).
+/// Explicit `.rs`/source tokens still win. Word-boundary via [`contains_word`] so
+/// `16-agent-fluency/FLUENCY.md` does not bind. First hit wins (`fluency` before
+/// `pack_context`). `|L|≤64`.
+const PRODUCT_TERM_LEXICON: &[(&str, &str)] = &[
+    ("fluency", "crates/symbotree-daemon/src/mission_compiler.rs"),
+    ("pack_context", "crates/symbotree-daemon/src/platform.rs"),
+    ("ctxpack", "crates/symbotree-daemon/src/platform.rs"),
+    (
+        "playbook",
+        "crates/symbotree-daemon/src/mission_compiler.rs",
+    ),
+];
+
+fn lexicon_path_from_goal(goal: &str) -> Option<String> {
+    let g = goal.to_ascii_lowercase();
+    for (term, path) in PRODUCT_TERM_LEXICON {
+        if contains_word(&g, term) {
+            return Some((*path).to_string());
+        }
+    }
     None
 }
 
@@ -2483,10 +2507,10 @@ fn phase0_fixtures() -> Vec<Fixture> {
                 goal: "Understand the fluency feature including parameterized_query".into(),
                 ..Default::default()
             },
-            expect_playbook: "explore_unknown_crate",
+            expect_playbook: "comprehend_known_file",
             expect_first_tool: "pack_context",
-            expect_no_land: false,
-            expect_sequence: &["pack_context", "pack_context"],
+            expect_no_land: true,
+            expect_sequence: &["pack_context"],
         },
         Fixture {
             goal: MissionGoal {
@@ -2513,10 +2537,10 @@ fn phase0_fixtures() -> Vec<Fixture> {
                 goal: "Can we improve the fluency feature in symbotree".into(),
                 ..Default::default()
             },
-            expect_playbook: "explore_unknown_crate",
+            expect_playbook: "comprehend_known_file",
             expect_first_tool: "pack_context",
-            expect_no_land: false,
-            expect_sequence: &["pack_context", "pack_context"],
+            expect_no_land: true,
+            expect_sequence: &["pack_context"],
         },
         Fixture {
             goal: MissionGoal {
@@ -2904,12 +2928,14 @@ mod tests {
         assert!(how.land_emitted);
 
         // Kind token inside an understand/explain goal must not steal Mut.
+        // AGENT-3721: lexicon binds `fluency` → comprehend the compiler FILE.
         let kind_in_docs = compile_mission(&MissionGoal {
             goal: "Understand the fluency feature including parameterized_query rails".into(),
             ..Default::default()
         });
-        assert_eq!(kind_in_docs.playbook_id, Some("explore_unknown_crate"));
-        assert!(kind_in_docs.land_emitted);
+        assert_eq!(kind_in_docs.playbook_id, Some("comprehend_known_file"));
+        assert!(!kind_in_docs.land_emitted);
+        assert_eq!(kind_in_docs.j_estimate, Some(80.0));
 
         // Known path::name + understand is Loc (query → pack comprehend), not Job A.
         let known_docs = compile_mission(&MissionGoal {
@@ -2937,14 +2963,22 @@ mod tests {
         assert_eq!(edit_docs.playbook_id, Some("locate_edit_known_symbol"));
         assert_eq!(edit_docs.j_estimate, Some(220.0));
 
-        // Product-ask "improve fluency" (this session) explores, not refuse.
+        // AGENT-3721: product-term `fluency` binds the compiler FILE (Ĵ=80).
         let improve = compile_mission(&MissionGoal {
             goal: "Can we improve the fluency feature in symbotree".into(),
             ..Default::default()
         });
         assert!(improve.ok, "{:?}", improve.refuse_code);
-        assert_eq!(improve.playbook_id, Some("explore_unknown_crate"));
-        assert!(improve.land_emitted);
+        assert_eq!(improve.playbook_id, Some("comprehend_known_file"));
+        assert!(!improve.land_emitted);
+        assert_eq!(improve.j_estimate, Some(80.0));
+        assert_eq!(
+            improve.next_calls[0]
+                .arguments
+                .get("path")
+                .and_then(|v| v.as_str()),
+            Some("crates/symbotree-daemon/src/mission_compiler.rs")
+        );
 
         // Source FILE without ::name packs that file (never land on crates/).
         let file_how = compile_mission(&MissionGoal {
@@ -3418,7 +3452,9 @@ mod tests {
             ..Default::default()
         });
         assert!(reply.ok, "{:?}", reply.refuse_code);
-        assert_eq!(reply.playbook_id, Some("explore_unknown_crate"));
+        // AGENT-3721: lexicon bind; unknown product-asks still explore (see 3721 test).
+        assert_eq!(reply.playbook_id, Some("comprehend_known_file"));
+        assert!(!reply.land_emitted);
         assert!(!reply.continued);
     }
 
@@ -3590,21 +3626,21 @@ mod tests {
         });
         assert_eq!(mut_kind.playbook_id, Some("mutate_via_template"));
 
-        // Product-ask improve still explores (AGENT-3716/3717).
+        // AGENT-3721: product-term bind; not explore-land and not Ponytail/Mut.
         let improve = compile_mission(&MissionGoal {
             goal: "Can we improve the fluency feature in symbotree".into(),
             ..Default::default()
         });
-        assert_eq!(improve.playbook_id, Some("explore_unknown_crate"));
-        assert!(improve.land_emitted);
+        assert_eq!(improve.playbook_id, Some("comprehend_known_file"));
+        assert!(!improve.land_emitted);
 
-        // Read wording + ponytail stays explore (comprehend_intent wins).
+        // Read wording + ponytail: comprehend_intent wins; lexicon binds FILE.
         let benefits = compile_mission(&MissionGoal {
             goal: "upgrade prompting fluency by integrating ponytail repo powered capabilities and benefits".into(),
             ..Default::default()
         });
-        assert_eq!(benefits.playbook_id, Some("explore_unknown_crate"));
-        assert!(benefits.land_emitted);
+        assert_eq!(benefits.playbook_id, Some("comprehend_known_file"));
+        assert!(!benefits.land_emitted);
     }
 
     // AGENT-3720: `explore_unknown_crate` / `heavy_roam_explore` ship land+roam
@@ -3616,7 +3652,7 @@ mod tests {
     #[test]
     fn fluency_mcp_roam_advances_to_comprehend_read() {
         let reply = compile_mission(&MissionGoal {
-            goal: "explain how fluency uses pack_context".into(),
+            goal: "explain how the world atlas works".into(),
             last_reply: Some(json!({
                 "tool": "pack_context",
                 "mode": "roam",
@@ -3643,7 +3679,7 @@ mod tests {
     #[test]
     fn fluency_mcp_roam_advances_to_comprehend_read_via_own_focus_fallback() {
         let reply = compile_mission(&MissionGoal {
-            goal: "explain how fluency uses pack_context".into(),
+            goal: "explain how the world atlas works".into(),
             last_call: Some(ToolCall {
                 tool: "pack_context".into(),
                 arguments: json!({
@@ -3675,7 +3711,7 @@ mod tests {
     #[test]
     fn fluency_mcp_land_clamped_advances_to_bound_roam_not_threshold_only() {
         let reply = compile_mission(&MissionGoal {
-            goal: "explain how fluency uses pack_context".into(),
+            goal: "explain how the world atlas works".into(),
             last_reply: Some(json!({
                 "tool": "pack_context",
                 "mode": "land",
@@ -3745,7 +3781,7 @@ mod tests {
     #[test]
     fn fluency_explore_roam_focus_is_source_file() {
         let reply = compile_mission(&MissionGoal {
-            goal: "explain how fluency uses pack_context".into(),
+            goal: "explain how the world atlas works".into(),
             last_reply: Some(json!({
                 "tool": "pack_context",
                 "mode": "land",
@@ -3763,5 +3799,86 @@ mod tests {
             "continuation roam focus must be a source file, got {focus}"
         );
         assert_eq!(focus, "crates/symbotree-cache/src/lib.rs");
+    }
+
+    #[test]
+    fn fluency_3721_product_term_lexicon_binds_file() {
+        let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
+        let platform = "crates/symbotree-daemon/src/platform.rs";
+
+        let fluency = compile_mission(&MissionGoal {
+            goal: "Can we improve the fluency feature in symbotree".into(),
+            ..Default::default()
+        });
+        assert_eq!(fluency.playbook_id, Some("comprehend_known_file"));
+        assert_eq!(fluency.j_estimate, Some(80.0));
+        assert!(!fluency.land_emitted);
+        assert_eq!(fluency.next_calls[0].arguments["path"], compiler);
+
+        let unknown = compile_mission(&MissionGoal {
+            goal: "Can we improve the frobnicator".into(),
+            ..Default::default()
+        });
+        assert_eq!(unknown.playbook_id, Some("explore_unknown_crate"));
+        assert!(unknown.land_emitted);
+
+        let pack = compile_mission(&MissionGoal {
+            goal: "how does pack_context work".into(),
+            ..Default::default()
+        });
+        assert_eq!(pack.playbook_id, Some("comprehend_known_file"));
+        assert_eq!(pack.next_calls[0].arguments["path"], platform);
+
+        let ctxpack = compile_mission(&MissionGoal {
+            goal: "explain ctxpack session accounting".into(),
+            ..Default::default()
+        });
+        assert_eq!(ctxpack.next_calls[0].arguments["path"], platform);
+
+        let playbook = compile_mission(&MissionGoal {
+            goal: "what is a playbook in this compiler".into(),
+            ..Default::default()
+        });
+        assert_eq!(playbook.next_calls[0].arguments["path"], compiler);
+
+        // Explicit source path wins over the lexicon term in the same goal.
+        let explicit = compile_mission(&MissionGoal {
+            goal: "how does crates/symbotree-cache/src/lib.rs fluency notes work".into(),
+            ..Default::default()
+        });
+        assert_eq!(explicit.playbook_id, Some("comprehend_known_file"));
+        assert_eq!(
+            explicit.next_calls[0].arguments["path"],
+            "crates/symbotree-cache/src/lib.rs"
+        );
+
+        // Job A / Mut / Nav non-regress.
+        let job_a = compile_mission(&MissionGoal {
+            goal: "improve crates/symbotree-daemon/src/mission_compiler.rs::initiation_matches"
+                .into(),
+            ..Default::default()
+        });
+        assert_eq!(job_a.playbook_id, Some("locate_edit_known_symbol"));
+        assert_eq!(job_a.j_estimate, Some(220.0));
+
+        let mut_kind = compile_mission(&MissionGoal {
+            goal: "apply parameterized_query template".into(),
+            ..Default::default()
+        });
+        assert_eq!(mut_kind.playbook_id, Some("mutate_via_template"));
+
+        let nav = compile_mission(&MissionGoal {
+            goal: "navigate fluency continent".into(),
+            ..Default::default()
+        });
+        assert_eq!(nav.playbook_id, Some("world_navigate"));
+
+        // Path-embedded `fluency` is not a word (ident includes `/` `.` `-`).
+        let embedded = compile_mission(&MissionGoal {
+            goal: "read docs/project-files/16-agent-fluency/FLUENCY.md overview".into(),
+            ..Default::default()
+        });
+        assert_eq!(embedded.playbook_id, Some("explore_unknown_crate"));
+        assert!(embedded.land_emitted);
     }
 }

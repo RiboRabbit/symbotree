@@ -121,7 +121,9 @@ def test_comprehend_intent_explores_instead_of_refuse_or_mut():
     kind_in_docs = compile_mission(
         "Understand the fluency feature including parameterized_query rails"
     )
-    assert kind_in_docs["playbook_id"] == "explore_unknown_crate"
+    assert kind_in_docs["playbook_id"] == "comprehend_known_file"
+    assert kind_in_docs["land_emitted"] is False
+    assert kind_in_docs["j_estimate"] == 80.0
     known_docs = compile_mission("understand allowlist.rs::from_names")
     assert known_docs["playbook_id"] == "locate_known_symbol"
     assert known_docs["land_emitted"] is False
@@ -133,8 +135,13 @@ def test_comprehend_intent_explores_instead_of_refuse_or_mut():
     assert edit_docs["j_estimate"] == 220.0
     improve = compile_mission("Can we improve the fluency feature in symbotree")
     assert improve["ok"] is True
-    assert improve["playbook_id"] == "explore_unknown_crate"
-    assert improve["land_emitted"] is True
+    assert improve["playbook_id"] == "comprehend_known_file"
+    assert improve["land_emitted"] is False
+    assert improve["j_estimate"] == 80.0
+    assert (
+        improve["next_calls"][0]["arguments"]["path"]
+        == "crates/symbotree-daemon/src/mission_compiler.rs"
+    )
     file_how = compile_mission(
         "how does crates/symbotree-daemon/src/mission_compiler.rs work"
     )
@@ -190,12 +197,12 @@ def test_ponytail_implement_reuse_before_mut():
     mut_kind = compile_mission("apply parameterized_query template")
     assert mut_kind["playbook_id"] == "mutate_via_template"
     improve = compile_mission("Can we improve the fluency feature in symbotree")
-    assert improve["playbook_id"] == "explore_unknown_crate"
+    assert improve["playbook_id"] == "comprehend_known_file"
     benefits = compile_mission(
         "upgrade prompting fluency by integrating ponytail repo powered capabilities and benefits"
     )
-    assert benefits["playbook_id"] == "explore_unknown_crate"
-    assert benefits["land_emitted"] is True
+    assert benefits["playbook_id"] == "comprehend_known_file"
+    assert benefits["land_emitted"] is False
 
 
 def test_novel_splice_full():
@@ -425,7 +432,8 @@ def test_fluency_3717_job_a_unchanged_and_product_ask_explores():
     assert len(golden["next_calls"]) == 2
     improve = compile_mission("improve fluency: compile recovery next_call")
     assert improve["ok"] is True
-    assert improve["playbook_id"] == "explore_unknown_crate"
+    assert improve["playbook_id"] == "comprehend_known_file"
+    assert improve["land_emitted"] is False
     land = compile_mission(
         "edit allowlist.rs::from_names",
         last_reply={
@@ -503,7 +511,7 @@ def test_fluency_3718_advance_kind_not_bind_edit():
 
 def test_fluency_3720_mcp_land_clamped_advances_to_bound_roam():
     r = compile_mission(
-        "explain how fluency uses pack_context",
+        "explain how the world atlas works",
         last_reply={
             "tool": "pack_context",
             "mode": "land",
@@ -526,7 +534,7 @@ def test_fluency_3720_mcp_land_clamped_advances_to_bound_roam():
 
 def test_fluency_3720_mcp_roam_advances_to_comprehend_read():
     r = compile_mission(
-        "explain how fluency uses pack_context",
+        "explain how the world atlas works",
         last_reply={
             "tool": "pack_context",
             "mode": "roam",
@@ -556,7 +564,7 @@ def test_fluency_3720_how_are_you_using_explores():
 
 def test_fluency_3720_explore_roam_focus_is_source_file():
     r = compile_mission(
-        "explain how fluency uses pack_context",
+        "explain how the world atlas works",
         last_reply={
             "tool": "pack_context",
             "mode": "land",
@@ -569,6 +577,46 @@ def test_fluency_3720_explore_roam_focus_is_source_file():
     assert r["continuation_kind"] == "advance"
     focus = r["next_calls"][0]["arguments"]["focus"][0]
     assert focus == "crates/symbotree-cache/src/lib.rs"
+
+
+def test_fluency_3721_product_term_lexicon_binds_file():
+    compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
+    platform = "crates/symbotree-daemon/src/platform.rs"
+    fluency = compile_mission("Can we improve the fluency feature in symbotree")
+    assert fluency["playbook_id"] == "comprehend_known_file"
+    assert fluency["j_estimate"] == 80.0
+    assert fluency["land_emitted"] is False
+    assert fluency["next_calls"][0]["arguments"]["path"] == compiler
+    unknown = compile_mission("Can we improve the frobnicator")
+    assert unknown["playbook_id"] == "explore_unknown_crate"
+    assert unknown["land_emitted"] is True
+    pack = compile_mission("how does pack_context work")
+    assert pack["playbook_id"] == "comprehend_known_file"
+    assert pack["next_calls"][0]["arguments"]["path"] == platform
+    ctxpack = compile_mission("explain ctxpack session accounting")
+    assert ctxpack["next_calls"][0]["arguments"]["path"] == platform
+    playbook = compile_mission("what is a playbook in this compiler")
+    assert playbook["next_calls"][0]["arguments"]["path"] == compiler
+    explicit = compile_mission(
+        "how does crates/symbotree-cache/src/lib.rs fluency notes work"
+    )
+    assert explicit["next_calls"][0]["arguments"]["path"] == (
+        "crates/symbotree-cache/src/lib.rs"
+    )
+    job_a = compile_mission(
+        "improve crates/symbotree-daemon/src/mission_compiler.rs::initiation_matches"
+    )
+    assert job_a["playbook_id"] == "locate_edit_known_symbol"
+    assert job_a["j_estimate"] == 220.0
+    mut_kind = compile_mission("apply parameterized_query template")
+    assert mut_kind["playbook_id"] == "mutate_via_template"
+    nav = compile_mission("navigate fluency continent")
+    assert nav["playbook_id"] == "world_navigate"
+    embedded = compile_mission(
+        "read docs/project-files/16-agent-fluency/FLUENCY.md overview"
+    )
+    assert embedded["playbook_id"] == "explore_unknown_crate"
+    assert embedded["land_emitted"] is True
 
 
 def _k2_plan(prefix: str = "world-4005"):
