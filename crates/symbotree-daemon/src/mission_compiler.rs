@@ -205,8 +205,49 @@ impl MissionReply {
             "shape": shape,
             "upgrade_path": upgrade_path,
             "next_move_markup": next_move_markup,
+            "lower": face_lower(
+                self.playbook_id,
+                &self.next_calls,
+                &self.mission_steps,
+                self.land_emitted,
+                self.prompt_ir.as_ref(),
+            ),
         })
     }
+}
+
+/// Progressive-disclosure hint when land won only because the goal named no lexicon FILE.
+const FACE_CHEAPER_IF_EXPLORE: &str = "Name a lexicon FILE (fluency, pack_context, world, allowlist, daemon, closed_loop) to pack at Ĵ=80-90 instead of land.";
+
+/// HTN lowering already encoded by playbooks: method = playbook, primitives = next_calls.
+/// ToT / GoT / self-consistency-k / parallel spray stay refused (they explode S).
+fn face_lower(
+    playbook_id: Option<&str>,
+    next_calls: &[ToolCall],
+    mission_steps: &[MissionStep],
+    land_emitted: bool,
+    prompt_ir: Option<&Value>,
+) -> Value {
+    let method = playbook_id.unwrap_or("none");
+    let primitives: Vec<&str> = next_calls.iter().map(|c| c.tool.as_str()).collect();
+    let lexicon = prompt_ir
+        .and_then(|v| v.get("lexicon_term"))
+        .and_then(Value::as_str);
+    let cheaper_if = if land_emitted
+        && lexicon.is_none()
+        && matches!(method, "explore_unknown_crate" | "heavy_roam_explore")
+    {
+        Value::String(FACE_CHEAPER_IF_EXPLORE.to_string())
+    } else {
+        Value::Null
+    };
+    json!({
+        "technique": "htn",
+        "method": method,
+        "primitives": primitives,
+        "compound": mission_steps,
+        "cheaper_if": cheaper_if,
+    })
 }
 
 fn face_shape(prompt_ir: Option<&Value>) -> &'static str {
@@ -5347,6 +5388,27 @@ mod tests {
         assert!(next.contains(compiler), "{next}");
         assert_eq!(face["upgrade_path"], "ponytail_implement");
         assert!(face["next_move_markup"].is_null());
+        assert_eq!(face["lower"]["technique"], "htn");
+        assert_eq!(face["lower"]["method"], "council_design");
+        assert_eq!(face["lower"]["primitives"][0], "pack_context");
+        assert!(face["lower"]["cheaper_if"].is_null());
+
+        let unbound = compile_mission(&MissionGoal {
+            goal: "How self evolution recipe works?".into(),
+            ..Default::default()
+        });
+        assert_eq!(unbound.playbook_id, Some("explore_unknown_crate"));
+        let unbound_face = unbound.to_json()["face"].clone();
+        assert_eq!(unbound_face["lower"]["technique"], "htn");
+        assert_eq!(unbound_face["lower"]["method"], "explore_unknown_crate");
+        assert!(
+            unbound_face["lower"]["cheaper_if"]
+                .as_str()
+                .unwrap()
+                .contains("lexicon FILE"),
+            "{}",
+            unbound_face["lower"]["cheaper_if"]
+        );
         let dumped = serde_json::to_string(&face).unwrap().to_lowercase();
         for banned in [
             "act as claude",

@@ -616,6 +616,43 @@ def _face_envelope(reply: dict[str, Any]) -> dict[str, Any]:
         "shape": shape,
         "upgrade_path": upgrade,
         "next_move_markup": markup,
+        "lower": _face_lower(reply),
+    }
+
+
+_FACE_CHEAPER_IF_EXPLORE = (
+    "Name a lexicon FILE (fluency, pack_context, world, allowlist, daemon, "
+    "closed_loop) to pack at Ĵ=80-90 instead of land."
+)
+
+
+def _face_lower(reply: dict[str, Any]) -> dict[str, Any]:
+    """HTN lowering: playbook is the method, next_calls are primitives.
+
+    ToT / GoT / self-consistency-k / parallel spray stay refused (they explode S).
+    """
+    method = reply.get("playbook_id") or "none"
+    calls = reply.get("next_calls") if isinstance(reply.get("next_calls"), list) else []
+    primitives = [
+        str(c.get("tool") or "")
+        for c in calls
+        if isinstance(c, dict)
+    ]
+    ir = reply.get("prompt_ir") if isinstance(reply.get("prompt_ir"), dict) else {}
+    lexicon = ir.get("lexicon_term")
+    cheaper_if = None
+    if (
+        reply.get("land_emitted") is True
+        and not lexicon
+        and method in ("explore_unknown_crate", "heavy_roam_explore")
+    ):
+        cheaper_if = _FACE_CHEAPER_IF_EXPLORE
+    return {
+        "technique": "htn",
+        "method": method,
+        "primitives": primitives,
+        "compound": reply.get("mission_steps") or [],
+        "cheaper_if": cheaper_if,
     }
 
 
