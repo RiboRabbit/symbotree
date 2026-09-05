@@ -7,7 +7,7 @@
 use std::sync::Mutex;
 use symbotree_daemon::mcp::mcp_tools;
 use symbotree_daemon::mission_compiler::{
-    run_lovability_eval, LOVABILITY_MIN_RATE, MAX_PLAYBOOKS, UNLOCK_ENV,
+    run_lovability_eval, run_self_evolution_eval, LOVABILITY_MIN_RATE, MAX_PLAYBOOKS, UNLOCK_ENV,
 };
 
 static ENV_LOCK: Mutex<()> = Mutex::new(());
@@ -42,4 +42,17 @@ fn agent_3722_lovability_suite_gates() {
     assert!(report.playbook_count <= MAX_PLAYBOOKS);
     assert_eq!(report.playbook_count, 20);
     assert!(report.fixture_count >= 20);
+
+    let evo = run_self_evolution_eval();
+    assert!(
+        evo.gate_pass,
+        "self-evolution loop failed: design={} done={} pony={} surgery_first={} fresh={}",
+        evo.design_council,
+        evo.council_done,
+        evo.implement_ponytail,
+        evo.implement_surgery_first,
+        evo.fresh_implement_without_council
+    );
+    assert!(evo.face_fingerprint_clean);
+    assert_eq!(evo.mcp_tools_new, 0);
 }

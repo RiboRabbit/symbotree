@@ -125,6 +125,8 @@ def test_fluency_3722_print_config_ritual_on_every_client():
         assert ritual["card"].endswith("AGENT-3722-agent-affinity-card.md")
         assert "persona playbooks" in ritual["refuse"]
         assert "widening public autonomy-edge allowlists" in ritual["refuse"]
+        assert ritual["self_evolve"][0].startswith("lexicon product-ask")
+        assert any("ponytail" in step for step in ritual["self_evolve"])
         assert "SYMBOTREE_RPC_TOKEN=" not in raw
         assert "SYMBOTREE_ALLOW_TOOLS=all" not in raw
         dumped = json.dumps(ritual).lower()

@@ -3428,6 +3428,178 @@ pub fn run_lovability_eval() -> LovabilityReport {
     }
 }
 
+/// AGENT-3722 Claim H: first-party Face / ritual strings only.
+const FACE_VENDOR_FINGERPRINTS: &[&str] = &[
+    "act as claude",
+    "act as devin",
+    "you are chatgpt",
+    "openai system prompt",
+];
+
+fn face_fingerprint_clean(reply: &MissionReply) -> bool {
+    let dumped = serde_json::to_string(&reply.face_envelope())
+        .unwrap_or_default()
+        .to_lowercase();
+    FACE_VENDOR_FINGERPRINTS
+        .iter()
+        .all(|banned| !dumped.contains(banned))
+        && reply.next_calls.iter().all(|c| c.tool != "face")
+}
+
+/// Scripted self-evolution loop (scheduled CI; not hot-path SGD).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SelfEvolutionReport {
+    pub design_council: bool,
+    pub council_done: bool,
+    pub implement_ponytail: bool,
+    pub implement_surgery_first: bool,
+    pub fresh_implement_without_council: bool,
+    pub verify_on_apply: bool,
+    pub soak_scheduled: bool,
+    pub face_fingerprint_clean: bool,
+    pub mcp_tools_new: u32,
+    pub playbook_count: usize,
+    pub gate_pass: bool,
+}
+
+pub fn run_self_evolution_eval() -> SelfEvolutionReport {
+    let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
+    let design = compile_mission(&MissionGoal {
+        goal: "how should we design the fluency self-evolution loop".into(),
+        ..Default::default()
+    });
+    let design_council = design.playbook_id == Some("council_design")
+        && design.j_estimate == Some(90.0)
+        && !design.land_emitted
+        && design
+            .next_calls
+            .first()
+            .is_some_and(|c| c.tool == "pack_context")
+        && design.next_calls[0]
+            .arguments
+            .get("mode")
+            .and_then(Value::as_str)
+            == Some("comprehend")
+        && design.next_calls[0]
+            .arguments
+            .get("path")
+            .and_then(Value::as_str)
+            == Some(compiler)
+        && !design
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery");
+
+    let council_call = ToolCall {
+        tool: "pack_context".into(),
+        arguments: json!({
+            "mode": "comprehend",
+            "path": compiler,
+            "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
+        }),
+    };
+    let council_reply = json!({
+        "tool": "pack_context",
+        "mode": "comprehend",
+        "ok": true,
+        "path": compiler,
+        "clamped": false,
+        "context_loss": false,
+    });
+    let done = compile_mission(&MissionGoal {
+        goal: "how should we design the fluency self-evolution loop".into(),
+        last_call: Some(council_call),
+        last_reply: Some(council_reply),
+        ..Default::default()
+    });
+    let council_done = done.continuation_kind == Some("done")
+        && done.next_calls.is_empty()
+        && done
+            .recovery_hint
+            .get("upgrade_path")
+            .and_then(|v| v.as_str())
+            == Some("ponytail_implement")
+        && done.to_json()["face"]["next_move_plain"] == "Stop. No next tool call.";
+
+    let implement = compile_mission(&MissionGoal {
+        goal: "implement the fluency self-evolution runbook".into(),
+        ..Default::default()
+    });
+    let implement_surgery_first = implement
+        .next_calls
+        .first()
+        .is_some_and(|c| c.tool == "execute_ast_surgery");
+    let implement_ponytail = implement.playbook_id == Some("ponytail_implement")
+        && implement.j_estimate == Some(240.0)
+        && !implement.land_emitted
+        && implement
+            .next_calls
+            .first()
+            .is_some_and(|c| c.tool == "query_ast_node")
+        && !implement_surgery_first;
+
+    let fresh = compile_mission(&MissionGoal {
+        goal: "implement the fluency rail we just designed".into(),
+        ..Default::default()
+    });
+    let fresh_implement_without_council = fresh.playbook_id == Some("ponytail_implement")
+        && fresh.j_estimate == Some(240.0)
+        && !fresh
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery");
+
+    let verify = compile_mission(&MissionGoal {
+        goal: "verify this".into(),
+        ..Default::default()
+    });
+    let verify_on_apply = verify.playbook_id == Some("verify_on_apply")
+        && verify.j_estimate == Some(160.0)
+        && !verify.land_emitted;
+
+    let soak = compile_mission(&MissionGoal {
+        goal: "scheduled e-infinity soak for hub coverage".into(),
+        ..Default::default()
+    });
+    let soak_scheduled = soak.playbook_id == Some("scheduled_e_infinity_soak")
+        && soak.j_estimate == Some(2800.0)
+        && soak.land_emitted
+        && soak
+            .next_calls
+            .first()
+            .and_then(|c| c.arguments.get("mode").and_then(Value::as_str))
+            == Some("land");
+
+    let face_ok = [&design, &done, &implement, &fresh, &verify, &soak]
+        .iter()
+        .all(|r| face_fingerprint_clean(r));
+
+    let gate_pass = design_council
+        && council_done
+        && implement_ponytail
+        && !implement_surgery_first
+        && fresh_implement_without_council
+        && verify_on_apply
+        && soak_scheduled
+        && face_ok
+        && PLAYBOOKS.len() == 20
+        && PLAYBOOKS.len() <= MAX_PLAYBOOKS;
+
+    SelfEvolutionReport {
+        design_council,
+        council_done,
+        implement_ponytail,
+        implement_surgery_first,
+        fresh_implement_without_council,
+        verify_on_apply,
+        soak_scheduled,
+        face_fingerprint_clean: face_ok,
+        mcp_tools_new: 0,
+        playbook_count: PLAYBOOKS.len(),
+        gate_pass,
+    }
+}
+
 pub fn ci_gate_report(root: &Path) -> Value {
     let unlock = resolve_unlock(root);
     let eval = run_scripted_eval();
@@ -5137,111 +5309,29 @@ mod tests {
 
     #[test]
     fn fluency_3722_self_evolution_runbook_loop() {
-        let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
-        let design = compile_mission(&MissionGoal {
-            goal: "how should we design the fluency self-evolution loop".into(),
-            ..Default::default()
-        });
-        assert_eq!(design.playbook_id, Some("council_design"));
-        assert_eq!(design.j_estimate, Some(90.0));
-        assert!(!design.land_emitted);
-        assert!(!design
-            .next_calls
-            .iter()
-            .any(|c| c.tool == "execute_ast_surgery"));
-        assert_eq!(
-            design.next_calls.first().map(|c| c.tool.as_str()),
-            Some("pack_context")
+        let report = run_self_evolution_eval();
+        assert!(
+            report.gate_pass,
+            "design={} done={} pony={} surgery_first={} fresh={} ver={} soak={} face={} |P|={}",
+            report.design_council,
+            report.council_done,
+            report.implement_ponytail,
+            report.implement_surgery_first,
+            report.fresh_implement_without_council,
+            report.verify_on_apply,
+            report.soak_scheduled,
+            report.face_fingerprint_clean,
+            report.playbook_count
         );
-        assert_eq!(
-            design.next_calls[0]
-                .arguments
-                .get("mode")
-                .and_then(Value::as_str),
-            Some("comprehend")
-        );
-        assert_eq!(
-            design.next_calls[0]
-                .arguments
-                .get("path")
-                .and_then(Value::as_str),
-            Some(compiler)
-        );
-
-        let council_call = ToolCall {
-            tool: "pack_context".into(),
-            arguments: json!({
-                "mode": "comprehend",
-                "path": compiler,
-                "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
-            }),
-        };
-        let council_reply = json!({
-            "tool": "pack_context",
-            "mode": "comprehend",
-            "ok": true,
-            "path": compiler,
-            "clamped": false,
-            "context_loss": false,
-        });
-        let done = compile_mission(&MissionGoal {
-            goal: "how should we design the fluency self-evolution loop".into(),
-            last_call: Some(council_call),
-            last_reply: Some(council_reply),
-            ..Default::default()
-        });
-        assert_eq!(done.continuation_kind, Some("done"));
-        assert!(done.next_calls.is_empty());
-        assert_eq!(
-            done.recovery_hint
-                .get("upgrade_path")
-                .and_then(|v| v.as_str()),
-            Some("ponytail_implement")
-        );
-        assert_eq!(
-            done.to_json()["face"]["next_move_plain"],
-            "Stop. No next tool call."
-        );
-
-        let implement = compile_mission(&MissionGoal {
-            goal: "implement the fluency self-evolution runbook".into(),
-            ..Default::default()
-        });
-        assert_eq!(implement.playbook_id, Some("ponytail_implement"));
-        assert_eq!(implement.j_estimate, Some(240.0));
-        assert!(!implement.land_emitted);
-        assert_ne!(
-            implement.next_calls.first().map(|c| c.tool.as_str()),
-            Some("execute_ast_surgery")
-        );
-        assert_eq!(
-            implement.next_calls.first().map(|c| c.tool.as_str()),
-            Some("query_ast_node")
-        );
-
-        let verify = compile_mission(&MissionGoal {
-            goal: "verify this".into(),
-            ..Default::default()
-        });
-        assert_eq!(verify.playbook_id, Some("verify_on_apply"));
-        assert_eq!(verify.j_estimate, Some(160.0));
-        assert!(!verify.land_emitted);
-
-        let soak = compile_mission(&MissionGoal {
-            goal: "scheduled e-infinity soak for hub coverage".into(),
-            ..Default::default()
-        });
-        assert_eq!(soak.playbook_id, Some("scheduled_e_infinity_soak"));
-        assert_eq!(soak.j_estimate, Some(2800.0));
-        assert!(soak.land_emitted);
-        assert_eq!(
-            soak.next_calls
-                .first()
-                .and_then(|c| c.arguments.get("mode").and_then(Value::as_str)),
-            Some("land")
-        );
-
-        assert_eq!(PLAYBOOKS.len(), 20);
-        assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
+        assert!(report.design_council);
+        assert!(report.council_done);
+        assert!(report.implement_ponytail);
+        assert!(!report.implement_surgery_first);
+        assert!(report.fresh_implement_without_council);
+        assert!(report.verify_on_apply);
+        assert!(report.soak_scheduled);
+        assert!(report.face_fingerprint_clean);
+        assert_eq!(report.mcp_tools_new, 0);
+        assert_eq!(report.playbook_count, 20);
     }
 }

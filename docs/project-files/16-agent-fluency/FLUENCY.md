@@ -66,4 +66,4 @@ Charter: [`AGENT-3722-agent-affinity-ultimate-fluency.md`](./AGENT-3722-agent-af
 
 **Phase 3 shipped:** lovability suite F15–F18 (`run_lovability_eval`, next to the 3703 harness). Compile-first / unmissable next move / recovery-as-playbook / cheap first stream. Select unchanged. `|P|=20`. `mcp_tools_new=0`.
 
-**Phase 4 shipped:** self-evolution runbook — product-ask → council (or Read) → `done` → new implement goal → verify → scheduled soak. SOP: [`AGENT-3722-self-evolution-runbook.md`](./AGENT-3722-self-evolution-runbook.md). CI lock `fluency_3722_self_evolution_runbook_loop`. Does not steal Ponytail. Does not open Phase 5 (F15–F18 all 1.0). L5 / pin / edge unchanged.
+**Phase 4 shipped:** self-evolution runbook — product-ask → council (or Read) → `done` → new implement goal → verify → scheduled soak. SOP: [`AGENT-3722-self-evolution-runbook.md`](./AGENT-3722-self-evolution-runbook.md). CI lock `run_self_evolution_eval` / `fluency_3722_self_evolution_runbook_loop`. Face fingerprint lock (Claim H) is on compile replies, not charter prose. Does not steal Ponytail. Does not open Phase 5 (F15–F18 all 1.0). L5 / pin / edge unchanged.
