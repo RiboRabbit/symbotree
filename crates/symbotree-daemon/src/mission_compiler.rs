@@ -205,8 +205,49 @@ impl MissionReply {
             "shape": shape,
             "upgrade_path": upgrade_path,
             "next_move_markup": next_move_markup,
+            "lower": face_lower(
+                self.playbook_id,
+                &self.next_calls,
+                &self.mission_steps,
+                self.land_emitted,
+                self.prompt_ir.as_ref(),
+            ),
         })
     }
+}
+
+/// Progressive-disclosure hint when land won only because the goal named no lexicon FILE.
+const FACE_CHEAPER_IF_EXPLORE: &str = "Name a lexicon FILE (fluency, pack_context, world, allowlist, daemon, closed_loop) to pack at Ĵ=80-90 instead of land.";
+
+/// HTN lowering already encoded by playbooks: method = playbook, primitives = next_calls.
+/// ToT / GoT / self-consistency-k / parallel spray stay refused (they explode S).
+fn face_lower(
+    playbook_id: Option<&str>,
+    next_calls: &[ToolCall],
+    mission_steps: &[MissionStep],
+    land_emitted: bool,
+    prompt_ir: Option<&Value>,
+) -> Value {
+    let method = playbook_id.unwrap_or("none");
+    let primitives: Vec<&str> = next_calls.iter().map(|c| c.tool.as_str()).collect();
+    let lexicon = prompt_ir
+        .and_then(|v| v.get("lexicon_term"))
+        .and_then(Value::as_str);
+    let cheaper_if = if land_emitted
+        && lexicon.is_none()
+        && matches!(method, "explore_unknown_crate" | "heavy_roam_explore")
+    {
+        Value::String(FACE_CHEAPER_IF_EXPLORE.to_string())
+    } else {
+        Value::Null
+    };
+    json!({
+        "technique": "htn",
+        "method": method,
+        "primitives": primitives,
+        "compound": mission_steps,
+        "cheaper_if": cheaper_if,
+    })
 }
 
 fn face_shape(prompt_ir: Option<&Value>) -> &'static str {
@@ -3428,6 +3469,312 @@ pub fn run_lovability_eval() -> LovabilityReport {
     }
 }
 
+/// AGENT-3722 Claim H: first-party Face / ritual strings only.
+const FACE_VENDOR_FINGERPRINTS: &[&str] = &[
+    "act as claude",
+    "act as devin",
+    "you are chatgpt",
+    "openai system prompt",
+];
+
+fn face_fingerprint_clean(reply: &MissionReply) -> bool {
+    let dumped = serde_json::to_string(&reply.face_envelope())
+        .unwrap_or_default()
+        .to_lowercase();
+    FACE_VENDOR_FINGERPRINTS
+        .iter()
+        .all(|banned| !dumped.contains(banned))
+        && reply.next_calls.iter().all(|c| c.tool != "face")
+}
+
+/// Scripted self-evolution loop (scheduled CI; not hot-path SGD).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SelfEvolutionReport {
+    pub design_council: bool,
+    pub council_done: bool,
+    pub implement_ponytail: bool,
+    pub implement_surgery_first: bool,
+    pub fresh_implement_without_council: bool,
+    pub verify_on_apply: bool,
+    pub soak_scheduled: bool,
+    pub face_fingerprint_clean: bool,
+    pub lexicon_design_ok: bool,
+    pub lexicon_implement_ok: bool,
+    pub lexicon_file_count: usize,
+    pub mcp_tools_new: u32,
+    pub playbook_count: usize,
+    pub gate_pass: bool,
+}
+
+pub fn run_self_evolution_eval() -> SelfEvolutionReport {
+    let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
+    let design = compile_mission(&MissionGoal {
+        goal: "how should we design the fluency self-evolution loop".into(),
+        ..Default::default()
+    });
+    let design_council = design.playbook_id == Some("council_design")
+        && design.j_estimate == Some(90.0)
+        && !design.land_emitted
+        && design
+            .next_calls
+            .first()
+            .is_some_and(|c| c.tool == "pack_context")
+        && design.next_calls[0]
+            .arguments
+            .get("mode")
+            .and_then(Value::as_str)
+            == Some("comprehend")
+        && design.next_calls[0]
+            .arguments
+            .get("path")
+            .and_then(Value::as_str)
+            == Some(compiler)
+        && !design
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery");
+
+    let council_call = ToolCall {
+        tool: "pack_context".into(),
+        arguments: json!({
+            "mode": "comprehend",
+            "path": compiler,
+            "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
+        }),
+    };
+    let council_reply = json!({
+        "tool": "pack_context",
+        "mode": "comprehend",
+        "ok": true,
+        "path": compiler,
+        "clamped": false,
+        "context_loss": false,
+    });
+    let done = compile_mission(&MissionGoal {
+        goal: "how should we design the fluency self-evolution loop".into(),
+        last_call: Some(council_call),
+        last_reply: Some(council_reply),
+        ..Default::default()
+    });
+    let council_done = done.continuation_kind == Some("done")
+        && done.next_calls.is_empty()
+        && done
+            .recovery_hint
+            .get("upgrade_path")
+            .and_then(|v| v.as_str())
+            == Some("ponytail_implement")
+        && done.to_json()["face"]["next_move_plain"] == "Stop. No next tool call.";
+
+    let implement = compile_mission(&MissionGoal {
+        goal: "implement the fluency self-evolution runbook".into(),
+        ..Default::default()
+    });
+    let implement_surgery_first = implement
+        .next_calls
+        .first()
+        .is_some_and(|c| c.tool == "execute_ast_surgery");
+    let implement_ponytail = implement.playbook_id == Some("ponytail_implement")
+        && implement.j_estimate == Some(240.0)
+        && !implement.land_emitted
+        && implement
+            .next_calls
+            .first()
+            .is_some_and(|c| c.tool == "query_ast_node")
+        && !implement_surgery_first;
+
+    let fresh = compile_mission(&MissionGoal {
+        goal: "implement the fluency rail we just designed".into(),
+        ..Default::default()
+    });
+    let fresh_implement_without_council = fresh.playbook_id == Some("ponytail_implement")
+        && fresh.j_estimate == Some(240.0)
+        && !fresh
+            .next_calls
+            .iter()
+            .any(|c| c.tool == "execute_ast_surgery");
+
+    let verify = compile_mission(&MissionGoal {
+        goal: "verify this".into(),
+        ..Default::default()
+    });
+    let verify_on_apply = verify.playbook_id == Some("verify_on_apply")
+        && verify.j_estimate == Some(160.0)
+        && !verify.land_emitted;
+
+    let soak = compile_mission(&MissionGoal {
+        goal: "scheduled e-infinity soak for hub coverage".into(),
+        ..Default::default()
+    });
+    let soak_scheduled = soak.playbook_id == Some("scheduled_e_infinity_soak")
+        && soak.j_estimate == Some(2800.0)
+        && soak.land_emitted
+        && soak
+            .next_calls
+            .first()
+            .and_then(|c| c.arguments.get("mode").and_then(Value::as_str))
+            == Some("land");
+
+    let face_ok = [&design, &done, &implement, &fresh, &verify, &soak]
+        .iter()
+        .all(|r| face_fingerprint_clean(r));
+
+    // Design + last-reply `done` on lexicon FILEs that do not steal soak/heal/sast/Mut.
+    let lexicon_design: &[(&str, &str)] = &[
+        (
+            "how should we design pack_context for the recipe",
+            "crates/symbotree-daemon/src/platform.rs",
+        ),
+        (
+            "how should we design the world field",
+            "crates/symbotree-daemon/src/world.rs",
+        ),
+        (
+            "how should we design allowlist",
+            "crates/symbotree-daemon/src/allowlist.rs",
+        ),
+        (
+            "how should we design the daemon",
+            "crates/symbotree-daemon/src/lib.rs",
+        ),
+        (
+            "how should we design closed_loop",
+            "crates/symbotree-bootstrap/src/lib.rs",
+        ),
+    ];
+    let mut lexicon_faces: Vec<MissionReply> = Vec::new();
+    let lexicon_design_ok = lexicon_design.iter().all(|(goal, path)| {
+        let start = compile_mission(&MissionGoal {
+            goal: (*goal).into(),
+            ..Default::default()
+        });
+        let call = ToolCall {
+            tool: "pack_context".into(),
+            arguments: json!({
+                "mode": "comprehend",
+                "path": path,
+                "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
+            }),
+        };
+        let reply = json!({
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": true,
+            "path": path,
+            "clamped": false,
+            "context_loss": false,
+        });
+        let finished = compile_mission(&MissionGoal {
+            goal: (*goal).into(),
+            last_call: Some(call),
+            last_reply: Some(reply),
+            ..Default::default()
+        });
+        lexicon_faces.push(start.clone());
+        lexicon_faces.push(finished.clone());
+        start.playbook_id == Some("council_design")
+            && start.j_estimate == Some(90.0)
+            && !start.land_emitted
+            && start
+                .next_calls
+                .first()
+                .is_some_and(|c| c.tool == "pack_context")
+            && start.next_calls[0]
+                .arguments
+                .get("mode")
+                .and_then(Value::as_str)
+                == Some("comprehend")
+            && start.next_calls[0]
+                .arguments
+                .get("path")
+                .and_then(Value::as_str)
+                == Some(*path)
+            && !start
+                .next_calls
+                .iter()
+                .any(|c| c.tool == "execute_ast_surgery")
+            && finished.continuation_kind == Some("done")
+            && finished.next_calls.is_empty()
+            && finished
+                .recovery_hint
+                .get("upgrade_path")
+                .and_then(|v| v.as_str())
+                == Some("ponytail_implement")
+            && face_fingerprint_clean(&start)
+            && face_fingerprint_clean(&finished)
+    });
+
+    let lexicon_implement: &[(&str, &str)] = &[
+        (
+            "implement pack_context recipe coverage",
+            "crates/symbotree-daemon/src/platform.rs",
+        ),
+        (
+            "implement world recipe coverage",
+            "crates/symbotree-daemon/src/world.rs",
+        ),
+        (
+            "implement allowlist recipe coverage",
+            "crates/symbotree-daemon/src/allowlist.rs",
+        ),
+    ];
+    let lexicon_implement_ok = lexicon_implement.iter().all(|(goal, path)| {
+        let reply = compile_mission(&MissionGoal {
+            goal: (*goal).into(),
+            ..Default::default()
+        });
+        lexicon_faces.push(reply.clone());
+        reply.playbook_id == Some("ponytail_implement")
+            && reply.j_estimate == Some(240.0)
+            && !reply.land_emitted
+            && reply
+                .next_calls
+                .first()
+                .is_some_and(|c| c.tool == "query_ast_node")
+            && reply.next_calls[0]
+                .arguments
+                .get("path")
+                .and_then(Value::as_str)
+                == Some(*path)
+            && !reply
+                .next_calls
+                .iter()
+                .any(|c| c.tool == "execute_ast_surgery")
+            && face_fingerprint_clean(&reply)
+    });
+
+    let face_ok = face_ok && lexicon_faces.iter().all(face_fingerprint_clean);
+
+    let gate_pass = design_council
+        && council_done
+        && implement_ponytail
+        && !implement_surgery_first
+        && fresh_implement_without_council
+        && verify_on_apply
+        && soak_scheduled
+        && face_ok
+        && lexicon_design_ok
+        && lexicon_implement_ok
+        && PLAYBOOKS.len() == 20
+        && PLAYBOOKS.len() <= MAX_PLAYBOOKS;
+
+    SelfEvolutionReport {
+        design_council,
+        council_done,
+        implement_ponytail,
+        implement_surgery_first,
+        fresh_implement_without_council,
+        verify_on_apply,
+        soak_scheduled,
+        face_fingerprint_clean: face_ok,
+        lexicon_design_ok,
+        lexicon_implement_ok,
+        lexicon_file_count: lexicon_design.len(),
+        mcp_tools_new: 0,
+        playbook_count: PLAYBOOKS.len(),
+        gate_pass,
+    }
+}
+
 pub fn ci_gate_report(root: &Path) -> Value {
     let unlock = resolve_unlock(root);
     let eval = run_scripted_eval();
@@ -5051,6 +5398,27 @@ mod tests {
         assert!(next.contains(compiler), "{next}");
         assert_eq!(face["upgrade_path"], "ponytail_implement");
         assert!(face["next_move_markup"].is_null());
+        assert_eq!(face["lower"]["technique"], "htn");
+        assert_eq!(face["lower"]["method"], "council_design");
+        assert_eq!(face["lower"]["primitives"][0], "pack_context");
+        assert!(face["lower"]["cheaper_if"].is_null());
+
+        let unbound = compile_mission(&MissionGoal {
+            goal: "How self evolution recipe works?".into(),
+            ..Default::default()
+        });
+        assert_eq!(unbound.playbook_id, Some("explore_unknown_crate"));
+        let unbound_face = unbound.to_json()["face"].clone();
+        assert_eq!(unbound_face["lower"]["technique"], "htn");
+        assert_eq!(unbound_face["lower"]["method"], "explore_unknown_crate");
+        assert!(
+            unbound_face["lower"]["cheaper_if"]
+                .as_str()
+                .unwrap()
+                .contains("lexicon FILE"),
+            "{}",
+            unbound_face["lower"]["cheaper_if"]
+        );
         let dumped = serde_json::to_string(&face).unwrap().to_lowercase();
         for banned in [
             "act as claude",
@@ -5177,111 +5545,35 @@ mod tests {
 
     #[test]
     fn fluency_3722_self_evolution_runbook_loop() {
-        let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
-        let design = compile_mission(&MissionGoal {
-            goal: "how should we design the fluency self-evolution loop".into(),
-            ..Default::default()
-        });
-        assert_eq!(design.playbook_id, Some("council_design"));
-        assert_eq!(design.j_estimate, Some(90.0));
-        assert!(!design.land_emitted);
-        assert!(!design
-            .next_calls
-            .iter()
-            .any(|c| c.tool == "execute_ast_surgery"));
-        assert_eq!(
-            design.next_calls.first().map(|c| c.tool.as_str()),
-            Some("pack_context")
+        let report = run_self_evolution_eval();
+        assert!(
+            report.gate_pass,
+            "design={} done={} pony={} surgery_first={} fresh={} ver={} soak={} face={} lex_d={} lex_i={} files={} |P|={}",
+            report.design_council,
+            report.council_done,
+            report.implement_ponytail,
+            report.implement_surgery_first,
+            report.fresh_implement_without_council,
+            report.verify_on_apply,
+            report.soak_scheduled,
+            report.face_fingerprint_clean,
+            report.lexicon_design_ok,
+            report.lexicon_implement_ok,
+            report.lexicon_file_count,
+            report.playbook_count
         );
-        assert_eq!(
-            design.next_calls[0]
-                .arguments
-                .get("mode")
-                .and_then(Value::as_str),
-            Some("comprehend")
-        );
-        assert_eq!(
-            design.next_calls[0]
-                .arguments
-                .get("path")
-                .and_then(Value::as_str),
-            Some(compiler)
-        );
-
-        let council_call = ToolCall {
-            tool: "pack_context".into(),
-            arguments: json!({
-                "mode": "comprehend",
-                "path": compiler,
-                "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
-            }),
-        };
-        let council_reply = json!({
-            "tool": "pack_context",
-            "mode": "comprehend",
-            "ok": true,
-            "path": compiler,
-            "clamped": false,
-            "context_loss": false,
-        });
-        let done = compile_mission(&MissionGoal {
-            goal: "how should we design the fluency self-evolution loop".into(),
-            last_call: Some(council_call),
-            last_reply: Some(council_reply),
-            ..Default::default()
-        });
-        assert_eq!(done.continuation_kind, Some("done"));
-        assert!(done.next_calls.is_empty());
-        assert_eq!(
-            done.recovery_hint
-                .get("upgrade_path")
-                .and_then(|v| v.as_str()),
-            Some("ponytail_implement")
-        );
-        assert_eq!(
-            done.to_json()["face"]["next_move_plain"],
-            "Stop. No next tool call."
-        );
-
-        let implement = compile_mission(&MissionGoal {
-            goal: "implement the fluency self-evolution runbook".into(),
-            ..Default::default()
-        });
-        assert_eq!(implement.playbook_id, Some("ponytail_implement"));
-        assert_eq!(implement.j_estimate, Some(240.0));
-        assert!(!implement.land_emitted);
-        assert_ne!(
-            implement.next_calls.first().map(|c| c.tool.as_str()),
-            Some("execute_ast_surgery")
-        );
-        assert_eq!(
-            implement.next_calls.first().map(|c| c.tool.as_str()),
-            Some("query_ast_node")
-        );
-
-        let verify = compile_mission(&MissionGoal {
-            goal: "verify this".into(),
-            ..Default::default()
-        });
-        assert_eq!(verify.playbook_id, Some("verify_on_apply"));
-        assert_eq!(verify.j_estimate, Some(160.0));
-        assert!(!verify.land_emitted);
-
-        let soak = compile_mission(&MissionGoal {
-            goal: "scheduled e-infinity soak for hub coverage".into(),
-            ..Default::default()
-        });
-        assert_eq!(soak.playbook_id, Some("scheduled_e_infinity_soak"));
-        assert_eq!(soak.j_estimate, Some(2800.0));
-        assert!(soak.land_emitted);
-        assert_eq!(
-            soak.next_calls
-                .first()
-                .and_then(|c| c.arguments.get("mode").and_then(Value::as_str)),
-            Some("land")
-        );
-
-        assert_eq!(PLAYBOOKS.len(), 20);
-        assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
+        assert!(report.design_council);
+        assert!(report.council_done);
+        assert!(report.implement_ponytail);
+        assert!(!report.implement_surgery_first);
+        assert!(report.fresh_implement_without_council);
+        assert!(report.verify_on_apply);
+        assert!(report.soak_scheduled);
+        assert!(report.face_fingerprint_clean);
+        assert!(report.lexicon_design_ok);
+        assert!(report.lexicon_implement_ok);
+        assert_eq!(report.lexicon_file_count, 5);
+        assert_eq!(report.mcp_tools_new, 0);
+        assert_eq!(report.playbook_count, 20);
     }
 }

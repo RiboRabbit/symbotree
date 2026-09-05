@@ -51,6 +51,8 @@ Pass `--last-call` when the reply omits `tool`. Follow the new `next_calls[]` in
 
 Council designs. Ponytail implements. I will not blend them. I do not role-play a five-person decision council. Fail-first, assumptions, upside, the obvious question, and Monday morning are already `refuse_if`, `prompt_ir`, `upgrade_path`, lexicon bind, and `next_move_plain`.
 
+`face.lower` is the same mission as an HTN: one method (the playbook), then primitives (`next_calls`). If I landed only because you named no lexicon FILE, `cheaper_if` tells you the Ĵ=80–90 rewrite. I will not open Tree-of-Thoughts, Graph-of-Thoughts, or parallel tool sprays.
+
 ## Recovery
 
 - `context_loss=true` → re-pack lower threshold. Do not reason from the lost stream.
@@ -72,7 +74,7 @@ Council designs. Ponytail implements. I will not blend them. I do not role-play 
 
 Scheduled, not every turn. Full SOP: [`AGENT-3722-self-evolution-runbook.md`](./AGENT-3722-self-evolution-runbook.md).
 
-1. Lexicon product-ask → council pack (or Read). Same goal + last-reply = `done`.
+1. Lexicon product-ask (`fluency` / `pack_context` / `world` / `allowlist` / `daemon` / `closed_loop`) → council pack (or Read). Same goal + last-reply = `done`.
 2. **New** implement / yagni goal → Ponytail reuse. Never surgery-first.
 3. Verify after Mut. Soak is a separate `scheduled_e_infinity_soak` mission.
 4. Pin only if Cal passes. L5 never auto-merges `main`.
