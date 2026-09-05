@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from symbotree_orchestrator.mission_compiler import (
+    _FACE_PERSONA_FINGERPRINTS,
     _PLAYBOOKS,
     LAND_ON_KNOWN_DELTA_J_FLOOR,
     LOVABILITY_MIN_RATE,
@@ -957,6 +958,7 @@ def test_fluency_3722_face_envelope_first_party():
         "act as devin",
         "you are chatgpt",
         "openai system prompt",
+        *_FACE_PERSONA_FINGERPRINTS,
     ):
         assert banned not in dumped
 
@@ -998,6 +1000,20 @@ def test_fluency_3722_face_envelope_first_party():
     assert done["face"]["next_move_plain"] == "Stop. No next tool call."
     assert len(_PLAYBOOKS) == 20
     assert len(_PLAYBOOKS) <= MAX_PLAYBOOKS
+
+
+def test_fluency_3722_face_refuses_adviser_personas():
+    assert len(_PLAYBOOKS) == 20
+    assert all("adviser" not in p["id"] and "advisor" not in p["id"] for p in _PLAYBOOKS)
+    for goal in (
+        "how should we design fluency given a five-adviser decision council addition",
+        "help me decide between shipping and waiting",
+    ):
+        reply = compile_mission(goal)
+        dumped = json.dumps(reply.get("face") or {}).lower()
+        for banned in _FACE_PERSONA_FINGERPRINTS:
+            assert banned not in dumped, (goal, banned)
+        assert reply.get("playbook_id") != "five_adviser_council"
 
 
 def test_fluency_3722_lovability_suite_gate():

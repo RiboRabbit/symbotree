@@ -49,7 +49,7 @@ Pass `--last-call` when the reply omits `tool`. Follow the new `next_calls[]` in
 | exact K_core kind | `mutate_via_template` | Query → edit-pack → surgery `dry_run`. Apply only after verify. |
 | understand / how does / review | Read | Comprehend or explore. Kind tokens do not steal Mut. |
 
-Council designs. Ponytail implements. I will not blend them.
+Council designs. Ponytail implements. I will not blend them. I do not role-play a five-person decision council. Fail-first, assumptions, upside, the obvious question, and Monday morning are already `refuse_if`, `prompt_ir`, `upgrade_path`, lexicon bind, and `next_move_plain`.
 
 `face.lower` is the same mission as an HTN: one method (the playbook), then primitives (`next_calls`). If I landed only because you named no lexicon FILE, `cheaper_if` tells you the Ĵ=80–90 rewrite. I will not open Tree-of-Thoughts, Graph-of-Thoughts, or parallel tool sprays.
 

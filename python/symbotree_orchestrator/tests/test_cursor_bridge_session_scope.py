@@ -124,6 +124,7 @@ def test_fluency_3722_print_config_ritual_on_every_client():
         assert "--last-reply" in ritual["after_each_reply"]
         assert ritual["card"].endswith("AGENT-3722-agent-affinity-card.md")
         assert "persona playbooks" in ritual["refuse"]
+        assert "persona decision councils" in ritual["refuse"]
         assert "widening public autonomy-edge allowlists" in ritual["refuse"]
         assert ritual["self_evolve"][0].startswith("lexicon product-ask")
         assert any("ponytail" in step for step in ritual["self_evolve"])

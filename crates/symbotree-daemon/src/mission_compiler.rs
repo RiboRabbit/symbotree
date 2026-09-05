@@ -3839,6 +3839,16 @@ mod tests {
     use crate::agent_tool_paths::PathCost;
     use crate::mcp::mcp_tools;
 
+    /// AGENT-3722 Claim H: Face is one colleague, not named adviser personas.
+    const FACE_PERSONA_FINGERPRINTS: &[&str] = &[
+        "the contrarian",
+        "stay in character",
+        "chairman's final call",
+        "five-adviser",
+        "five adviser",
+        "anonymous peer review",
+    ];
+
     #[test]
     fn catalog_size_within_bound() {
         assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
@@ -5415,7 +5425,10 @@ mod tests {
             "act as devin",
             "you are chatgpt",
             "openai system prompt",
-        ] {
+        ]
+        .iter()
+        .chain(FACE_PERSONA_FINGERPRINTS.iter())
+        {
             assert!(
                 !dumped.contains(banned),
                 "vendor fingerprint in face: {banned}"
@@ -5481,6 +5494,33 @@ mod tests {
         );
         assert_eq!(PLAYBOOKS.len(), 20);
         assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
+    }
+
+    #[test]
+    fn fluency_3722_face_refuses_adviser_personas() {
+        assert_eq!(PLAYBOOKS.len(), 20);
+        assert!(PLAYBOOKS
+            .iter()
+            .all(|p| !p.id.contains("adviser") && !p.id.contains("advisor")));
+        for goal in [
+            "how should we design fluency given a five-adviser decision council addition",
+            "help me decide between shipping and waiting",
+        ] {
+            let reply = compile_mission(&MissionGoal {
+                goal: goal.into(),
+                ..Default::default()
+            });
+            let dumped = serde_json::to_string(&reply.to_json()["face"])
+                .unwrap()
+                .to_lowercase();
+            for banned in FACE_PERSONA_FINGERPRINTS {
+                assert!(
+                    !dumped.contains(banned),
+                    "persona fingerprint in face for {goal}: {banned}"
+                );
+            }
+            assert_ne!(reply.playbook_id, Some("five_adviser_council"));
+        }
     }
 
     #[test]
