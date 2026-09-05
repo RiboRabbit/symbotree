@@ -1013,6 +1013,9 @@ def test_fluency_3722_self_evolution_runbook_loop():
     assert report["verify_on_apply"] is True
     assert report["soak_scheduled"] is True
     assert report["face_fingerprint_clean"] is True
+    assert report["lexicon_design_ok"] is True
+    assert report["lexicon_implement_ok"] is True
+    assert report["lexicon_file_count"] == 5
     assert report["mcp_tools_new"] == 0
     assert report["playbook_count"] == 20
     assert len(_PLAYBOOKS) <= MAX_PLAYBOOKS

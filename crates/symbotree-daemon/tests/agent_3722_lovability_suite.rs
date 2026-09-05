@@ -54,5 +54,8 @@ fn agent_3722_lovability_suite_gates() {
         evo.fresh_implement_without_council
     );
     assert!(evo.face_fingerprint_clean);
+    assert!(evo.lexicon_design_ok);
+    assert!(evo.lexicon_implement_ok);
+    assert_eq!(evo.lexicon_file_count, 5);
     assert_eq!(evo.mcp_tools_new, 0);
 }

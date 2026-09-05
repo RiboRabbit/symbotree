@@ -248,7 +248,7 @@ The corpus stays at `/tmp/prompt-corpora` (or equivalent, out of git). This tick
 
 ### Phase 4 — self-evolution runbook — **implemented**
 
-**Build:** [`AGENT-3722-self-evolution-runbook.md`](./AGENT-3722-self-evolution-runbook.md) — product-ask → council (or Read) → `done` → **new** implement goal → verify → scheduled soak. CI lock: `run_self_evolution_eval` / `fluency_3722_self_evolution_runbook_loop`. Face fingerprint lock on compile replies (Claim H).  
+**Build:** [`AGENT-3722-self-evolution-runbook.md`](./AGENT-3722-self-evolution-runbook.md) — product-ask → council (or Read) → `done` → **new** implement goal → verify → scheduled soak. CI lock: `run_self_evolution_eval` / `fluency_3722_self_evolution_runbook_loop` on Fluency **and** every non-stealing lexicon FILE (`pack_context`, `world`, `allowlist`, `daemon`, `closed_loop`). Face fingerprint lock on compile replies (Claim H).  
 **Deps:** Phase 0 (this charter) + 3721 Council→Ponytail. **Not built:** orchestrator node that refuses fresh implement without a prior council `done` — that would steal legal Ponytail.  
 **Gate:** L5 / pin / edge unchanged. `|P|=20`. `mcp_tools_new=0`.
 

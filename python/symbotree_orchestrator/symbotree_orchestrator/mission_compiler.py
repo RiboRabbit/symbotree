@@ -2905,6 +2905,109 @@ def run_self_evolution_eval() -> dict[str, Any]:
         _face_fingerprint_clean(r)
         for r in (design, done, implement, fresh, verify, soak)
     )
+
+    # Design + last-reply `done` on lexicon FILEs that do not steal soak/heal/sast/Mut.
+    lexicon_design: tuple[tuple[str, str], ...] = (
+        (
+            "how should we design pack_context for the recipe",
+            "crates/symbotree-daemon/src/platform.rs",
+        ),
+        (
+            "how should we design the world field",
+            "crates/symbotree-daemon/src/world.rs",
+        ),
+        (
+            "how should we design allowlist",
+            "crates/symbotree-daemon/src/allowlist.rs",
+        ),
+        (
+            "how should we design the daemon",
+            "crates/symbotree-daemon/src/lib.rs",
+        ),
+        (
+            "how should we design closed_loop",
+            "crates/symbotree-bootstrap/src/lib.rs",
+        ),
+    )
+    lexicon_faces: list[dict[str, Any]] = []
+    lexicon_design_ok = True
+    for goal, path in lexicon_design:
+        start = compile_mission(goal)
+        finished = compile_mission(
+            goal,
+            last_call={
+                "tool": "pack_context",
+                "arguments": {
+                    "mode": "comprehend",
+                    "path": path,
+                    "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
+                },
+            },
+            last_reply={
+                "tool": "pack_context",
+                "mode": "comprehend",
+                "ok": True,
+                "path": path,
+                "clamped": False,
+                "context_loss": False,
+            },
+        )
+        lexicon_faces.extend((start, finished))
+        start_calls = start.get("next_calls") or []
+        start_first = start_calls[0] if start_calls else {}
+        start_args = start_first.get("arguments") or {}
+        if not (
+            start.get("playbook_id") == "council_design"
+            and start.get("j_estimate") == 90.0
+            and start.get("land_emitted") is False
+            and start_first.get("tool") == "pack_context"
+            and start_args.get("mode") == "comprehend"
+            and start_args.get("path") == path
+            and all(c.get("tool") != "execute_ast_surgery" for c in start_calls)
+            and finished.get("continuation_kind") == "done"
+            and finished.get("next_calls") == []
+            and (finished.get("recovery_hint") or {}).get("upgrade_path")
+            == "ponytail_implement"
+            and _face_fingerprint_clean(start)
+            and _face_fingerprint_clean(finished)
+        ):
+            lexicon_design_ok = False
+            break
+
+    lexicon_implement: tuple[tuple[str, str], ...] = (
+        (
+            "implement pack_context recipe coverage",
+            "crates/symbotree-daemon/src/platform.rs",
+        ),
+        (
+            "implement world recipe coverage",
+            "crates/symbotree-daemon/src/world.rs",
+        ),
+        (
+            "implement allowlist recipe coverage",
+            "crates/symbotree-daemon/src/allowlist.rs",
+        ),
+    )
+    lexicon_implement_ok = True
+    for goal, path in lexicon_implement:
+        reply = compile_mission(goal)
+        lexicon_faces.append(reply)
+        reply_calls = reply.get("next_calls") or []
+        reply_first = reply_calls[0] if reply_calls else {}
+        reply_args = reply_first.get("arguments") or {}
+        if not (
+            reply.get("playbook_id") == "ponytail_implement"
+            and reply.get("j_estimate") == 240.0
+            and reply.get("land_emitted") is False
+            and reply_first.get("tool") == "query_ast_node"
+            and reply_args.get("path") == path
+            and all(c.get("tool") != "execute_ast_surgery" for c in reply_calls)
+            and _face_fingerprint_clean(reply)
+        ):
+            lexicon_implement_ok = False
+            break
+
+    face_ok = face_ok and all(_face_fingerprint_clean(r) for r in lexicon_faces)
     gate_pass = (
         design_council
         and council_done
@@ -2914,6 +3017,8 @@ def run_self_evolution_eval() -> dict[str, Any]:
         and verify_on_apply
         and soak_scheduled
         and face_ok
+        and lexicon_design_ok
+        and lexicon_implement_ok
         and len(_PLAYBOOKS) == 20
         and len(_PLAYBOOKS) <= MAX_PLAYBOOKS
     )
@@ -2926,6 +3031,9 @@ def run_self_evolution_eval() -> dict[str, Any]:
         "verify_on_apply": verify_on_apply,
         "soak_scheduled": soak_scheduled,
         "face_fingerprint_clean": face_ok,
+        "lexicon_design_ok": lexicon_design_ok,
+        "lexicon_implement_ok": lexicon_implement_ok,
+        "lexicon_file_count": len(lexicon_design),
         "mcp_tools_new": 0,
         "playbook_count": len(_PLAYBOOKS),
         "gate_pass": gate_pass,

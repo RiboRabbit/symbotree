@@ -1,0 +1,42 @@
+{
+  "ticket": "AGENT-3722",
+  "phase": 4,
+  "used_recipe_on": "symbotree lexicon FILEs, not just Fluency",
+  "claim": "Ran the self-evolution recipe on pack_context (platform.rs), then locked Design→done on every non-stealing lexicon FILE and Ponytail implement on pack_context/world/allowlist. Fluency-only first apply is not the whole recipe. |P|=20. mcp_tools_new=0. Phase 5 not opened.",
+  "skipped_steal_terms": ["soak", "heal", "sast", "surgery"],
+  "recipe": {
+    "design_goal": "how should we design pack_context so the self-evolution recipe covers every lexicon file",
+    "design_playbook": "council_design",
+    "j_estimate": 90.0,
+    "pack": {
+      "path": "crates/symbotree-daemon/src/platform.rs",
+      "context_loss": false,
+      "named_miss_on": "compile_mission"
+    },
+    "same_goal_last_reply": "done",
+    "upgrade_path": "ponytail_implement",
+    "implement_goal": "implement pack_context self-evolution recipe coverage for every lexicon file",
+    "implement_playbook": "ponytail_implement",
+    "continuation_kind_after_named_miss": "done",
+    "surgery_first": false,
+    "land_emitted": false
+  },
+  "lexicon_design_files": [
+    "crates/symbotree-daemon/src/platform.rs",
+    "crates/symbotree-daemon/src/world.rs",
+    "crates/symbotree-daemon/src/allowlist.rs",
+    "crates/symbotree-daemon/src/lib.rs",
+    "crates/symbotree-bootstrap/src/lib.rs"
+  ],
+  "lexicon_implement_files": [
+    "crates/symbotree-daemon/src/platform.rs",
+    "crates/symbotree-daemon/src/world.rs",
+    "crates/symbotree-daemon/src/allowlist.rs"
+  ],
+  "yagni_apply": [
+    "run_self_evolution_eval lexicon_design_ok / lexicon_implement_ok / lexicon_file_count=5",
+    "fluency_ritual.self_evolve names lexicon FILEs beyond fluency"
+  ],
+  "mcp_tools_new": 0,
+  "playbook_count": 20
+}

@@ -3457,6 +3457,9 @@ pub struct SelfEvolutionReport {
     pub verify_on_apply: bool,
     pub soak_scheduled: bool,
     pub face_fingerprint_clean: bool,
+    pub lexicon_design_ok: bool,
+    pub lexicon_implement_ok: bool,
+    pub lexicon_file_count: usize,
     pub mcp_tools_new: u32,
     pub playbook_count: usize,
     pub gate_pass: bool,
@@ -3574,6 +3577,132 @@ pub fn run_self_evolution_eval() -> SelfEvolutionReport {
         .iter()
         .all(|r| face_fingerprint_clean(r));
 
+    // Design + last-reply `done` on lexicon FILEs that do not steal soak/heal/sast/Mut.
+    let lexicon_design: &[(&str, &str)] = &[
+        (
+            "how should we design pack_context for the recipe",
+            "crates/symbotree-daemon/src/platform.rs",
+        ),
+        (
+            "how should we design the world field",
+            "crates/symbotree-daemon/src/world.rs",
+        ),
+        (
+            "how should we design allowlist",
+            "crates/symbotree-daemon/src/allowlist.rs",
+        ),
+        (
+            "how should we design the daemon",
+            "crates/symbotree-daemon/src/lib.rs",
+        ),
+        (
+            "how should we design closed_loop",
+            "crates/symbotree-bootstrap/src/lib.rs",
+        ),
+    ];
+    let mut lexicon_faces: Vec<MissionReply> = Vec::new();
+    let lexicon_design_ok = lexicon_design.iter().all(|(goal, path)| {
+        let start = compile_mission(&MissionGoal {
+            goal: (*goal).into(),
+            ..Default::default()
+        });
+        let call = ToolCall {
+            tool: "pack_context".into(),
+            arguments: json!({
+                "mode": "comprehend",
+                "path": path,
+                "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
+            }),
+        };
+        let reply = json!({
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": true,
+            "path": path,
+            "clamped": false,
+            "context_loss": false,
+        });
+        let finished = compile_mission(&MissionGoal {
+            goal: (*goal).into(),
+            last_call: Some(call),
+            last_reply: Some(reply),
+            ..Default::default()
+        });
+        lexicon_faces.push(start.clone());
+        lexicon_faces.push(finished.clone());
+        start.playbook_id == Some("council_design")
+            && start.j_estimate == Some(90.0)
+            && !start.land_emitted
+            && start
+                .next_calls
+                .first()
+                .is_some_and(|c| c.tool == "pack_context")
+            && start.next_calls[0]
+                .arguments
+                .get("mode")
+                .and_then(Value::as_str)
+                == Some("comprehend")
+            && start.next_calls[0]
+                .arguments
+                .get("path")
+                .and_then(Value::as_str)
+                == Some(*path)
+            && !start
+                .next_calls
+                .iter()
+                .any(|c| c.tool == "execute_ast_surgery")
+            && finished.continuation_kind == Some("done")
+            && finished.next_calls.is_empty()
+            && finished
+                .recovery_hint
+                .get("upgrade_path")
+                .and_then(|v| v.as_str())
+                == Some("ponytail_implement")
+            && face_fingerprint_clean(&start)
+            && face_fingerprint_clean(&finished)
+    });
+
+    let lexicon_implement: &[(&str, &str)] = &[
+        (
+            "implement pack_context recipe coverage",
+            "crates/symbotree-daemon/src/platform.rs",
+        ),
+        (
+            "implement world recipe coverage",
+            "crates/symbotree-daemon/src/world.rs",
+        ),
+        (
+            "implement allowlist recipe coverage",
+            "crates/symbotree-daemon/src/allowlist.rs",
+        ),
+    ];
+    let lexicon_implement_ok = lexicon_implement.iter().all(|(goal, path)| {
+        let reply = compile_mission(&MissionGoal {
+            goal: (*goal).into(),
+            ..Default::default()
+        });
+        lexicon_faces.push(reply.clone());
+        reply.playbook_id == Some("ponytail_implement")
+            && reply.j_estimate == Some(240.0)
+            && !reply.land_emitted
+            && reply
+                .next_calls
+                .first()
+                .is_some_and(|c| c.tool == "query_ast_node")
+            && reply.next_calls[0]
+                .arguments
+                .get("path")
+                .and_then(Value::as_str)
+                == Some(*path)
+            && !reply
+                .next_calls
+                .iter()
+                .any(|c| c.tool == "execute_ast_surgery")
+            && face_fingerprint_clean(&reply)
+    });
+
+    let face_ok = face_ok && lexicon_faces.iter().all(face_fingerprint_clean);
+
     let gate_pass = design_council
         && council_done
         && implement_ponytail
@@ -3582,6 +3711,8 @@ pub fn run_self_evolution_eval() -> SelfEvolutionReport {
         && verify_on_apply
         && soak_scheduled
         && face_ok
+        && lexicon_design_ok
+        && lexicon_implement_ok
         && PLAYBOOKS.len() == 20
         && PLAYBOOKS.len() <= MAX_PLAYBOOKS;
 
@@ -3594,6 +3725,9 @@ pub fn run_self_evolution_eval() -> SelfEvolutionReport {
         verify_on_apply,
         soak_scheduled,
         face_fingerprint_clean: face_ok,
+        lexicon_design_ok,
+        lexicon_implement_ok,
+        lexicon_file_count: lexicon_design.len(),
         mcp_tools_new: 0,
         playbook_count: PLAYBOOKS.len(),
         gate_pass,
@@ -5312,7 +5446,7 @@ mod tests {
         let report = run_self_evolution_eval();
         assert!(
             report.gate_pass,
-            "design={} done={} pony={} surgery_first={} fresh={} ver={} soak={} face={} |P|={}",
+            "design={} done={} pony={} surgery_first={} fresh={} ver={} soak={} face={} lex_d={} lex_i={} files={} |P|={}",
             report.design_council,
             report.council_done,
             report.implement_ponytail,
@@ -5321,6 +5455,9 @@ mod tests {
             report.verify_on_apply,
             report.soak_scheduled,
             report.face_fingerprint_clean,
+            report.lexicon_design_ok,
+            report.lexicon_implement_ok,
+            report.lexicon_file_count,
             report.playbook_count
         );
         assert!(report.design_council);
@@ -5331,6 +5468,9 @@ mod tests {
         assert!(report.verify_on_apply);
         assert!(report.soak_scheduled);
         assert!(report.face_fingerprint_clean);
+        assert!(report.lexicon_design_ok);
+        assert!(report.lexicon_implement_ok);
+        assert_eq!(report.lexicon_file_count, 5);
         assert_eq!(report.mcp_tools_new, 0);
         assert_eq!(report.playbook_count, 20);
     }
