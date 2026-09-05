@@ -5235,10 +5235,9 @@ mod tests {
         assert_eq!(soak.j_estimate, Some(2800.0));
         assert!(soak.land_emitted);
         assert_eq!(
-            soak.next_calls.first().and_then(|c| c
-                .arguments
-                .get("mode")
-                .and_then(Value::as_str)),
+            soak.next_calls
+                .first()
+                .and_then(|c| c.arguments.get("mode").and_then(Value::as_str)),
             Some("land")
         );
 
