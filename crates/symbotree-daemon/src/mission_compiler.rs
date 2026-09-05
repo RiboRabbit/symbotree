@@ -1899,10 +1899,7 @@ fn is_council_pack(last_call: Option<&ToolCall>, last: &Value) -> bool {
     {
         return true;
     }
-    note_has_council(last)
-        || last
-            .get("arguments")
-            .is_some_and(note_has_council)
+    note_has_council(last) || last.get("arguments").is_some_and(note_has_council)
 }
 
 fn recovery_hint_call(last: &Value) -> Option<ToolCall> {
@@ -4323,7 +4320,9 @@ mod tests {
             .iter()
             .any(|c| c.tool == "execute_ast_surgery"));
         assert_eq!(
-            done.recovery_hint.get("upgrade_path").and_then(|v| v.as_str()),
+            done.recovery_hint
+                .get("upgrade_path")
+                .and_then(|v| v.as_str()),
             Some("ponytail_implement")
         );
 

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from symbotree_orchestrator.mission_compiler import (
     _PLAYBOOKS,
     LAND_ON_KNOWN_DELTA_J_FLOOR,
@@ -11,6 +14,7 @@ from symbotree_orchestrator.mission_compiler import (
     UNLOCK_ENV,
     ci_gate_report,
     compile_mission,
+    compile_prompt_ir,
     compile_team,
     harness_optimal_beats_naive,
     mcp_mission_refuse,
@@ -620,10 +624,6 @@ def test_fluency_3721_product_term_lexicon_binds_file():
 
 
 def test_fluency_3721_prompt_ir_golden():
-    from pathlib import Path
-    import json
-    from symbotree_orchestrator.mission_compiler import compile_prompt_ir
-
     golden_path = (
         Path(__file__).resolve().parents[3]
         / "docs/project-files/16-agent-fluency/AGENT-3721-prompt-ir-golden.json"

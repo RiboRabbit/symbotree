@@ -209,11 +209,7 @@ fn features(state: &QState, playbook_id: &str) -> [f64; FEATURE_DIM] {
     features_from_flags(&state.flags, playbook_id, state)
 }
 
-fn features_from_flags(
-    flags: &[bool; 16],
-    playbook_id: &str,
-    ir: &QState,
-) -> [f64; FEATURE_DIM] {
+fn features_from_flags(flags: &[bool; 16], playbook_id: &str, ir: &QState) -> [f64; FEATURE_DIM] {
     let mut phi = [0.0; FEATURE_DIM];
     for (i, on) in flags.iter().enumerate() {
         if i < STATE_KEYS.len() {

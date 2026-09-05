@@ -1655,17 +1655,20 @@ def _compile_continuation(
                 {"action": "follow_next_calls_in_order", "note": "AGENT-3717: refuse is the next playbook."},
             )
 
-    if (effective or {}).get("id") == "ponytail_implement" and _is_council_pack(prev, last_reply):
-        if planned:
-            return same_or_emit(
-                planned[0],
-                "advance",
-                {
-                    "action": "follow_next_calls_in_order",
-                    "note": "AGENT-3721 Phase 4: Council pack complete → ponytail reuse query. Never surgery-first. Same-payload retry still refused.",
-                    "upgrade_path": "ponytail_implement",
-                },
-            )
+    if (
+        (effective or {}).get("id") == "ponytail_implement"
+        and _is_council_pack(prev, last_reply)
+        and planned
+    ):
+        return same_or_emit(
+            planned[0],
+            "advance",
+            {
+                "action": "follow_next_calls_in_order",
+                "note": "AGENT-3721 Phase 4: Council pack complete → ponytail reuse query. Never surgery-first. Same-payload retry still refused.",
+                "upgrade_path": "ponytail_implement",
+            },
+        )
 
     if prev:
         mode = _call_mode(prev)
