@@ -53,3 +53,17 @@ Charter: [`AGENT-3721-prompt-ir-fluency-upgrade.md`](./AGENT-3721-prompt-ir-flue
 **Phase 4 shipped:** Council→Ponytail handoff. After the Design pack, `--last-reply` on the *same* design goal is `done` (no surgery); `recovery_hint.upgrade_path=ponytail_implement`. A **new** `implement`/`yagni` goal selects Ponytail (Ĵ=240) even when `fluency` binds a FILE. Passing the Council `--last-call` (note contains `council_design`) `advance`s to the reuse query. `same_payload_retry` still refused. \(E=0\) vs silent Mut.
 
 **Phase 5 shipped:** Offline \(Q\) on Prompt-IR bits (3711 hygiene). φ stays \(d=40\); IR flags OR into slots 34–36 so the 3711 corpus is unchanged. Cal gate + `SYMBOTREE_MISSION_Q_LOAD` fail-closed stay. Maturity pin unchanged. No hot-path SGD. Default compile is still argmin-Ĵ.
+
+## Agent Affinity (AGENT-3722)
+
+Charter: [`AGENT-3722-agent-affinity-ultimate-fluency.md`](./AGENT-3722-agent-affinity-ultimate-fluency.md). Portable SOP: [`AGENT-3722-agent-affinity-card.md`](./AGENT-3722-agent-affinity-card.md). Taxonomy: [`AGENT-3722-affinity-taxonomy.json`](./AGENT-3722-affinity-taxonomy.json).
+
+**Phase 0 (charter):** personification is the first-party **Face** of Fluency, not vendor “act as” playbooks. Leaked-prompt *structure* stays in 3721; bodies stay out of git. Playbooks are unchanged (\(|P|=20\le 32\)). Orchestration is the existing compile → `next_calls[]` → `--last-reply` loop, including Council `done` → new implement goal for Ponytail. `mcp_tools_new=0`.
+
+**Phase 1 shipped:** `face` object on `compile_mission` JSON (Rust + Python). Derived from `next_calls` / `recovery_hint` / `prompt_ir.signals`. Select and Ĵ tables unchanged. No new playbook. Council last-reply still `done`. Ponytail still never surgery-first.
+
+**Phase 2 shipped:** `--print-config` on `scripts/cursor_local_mcp.py` emits a first-party `fluency_ritual` object for cursor / gemini / claude / generic. Cursor `mcpServers` entry stays the CTXPACK-2001 shape. No token in the snippet. `mcp_tools_new=0`.
+
+**Phase 3 shipped:** lovability suite F15–F18 (`run_lovability_eval`, next to the 3703 harness). Compile-first / unmissable next move / recovery-as-playbook / cheap first stream. Select unchanged. `|P|=20`. `mcp_tools_new=0`.
+
+**Phase 4 shipped:** self-evolution runbook — product-ask → council (or Read) → `done` → new implement goal → verify → scheduled soak. SOP: [`AGENT-3722-self-evolution-runbook.md`](./AGENT-3722-self-evolution-runbook.md). CI lock `fluency_3722_self_evolution_runbook_loop`. Does not steal Ponytail. Does not open Phase 5 (F15–F18 all 1.0). L5 / pin / edge unchanged.

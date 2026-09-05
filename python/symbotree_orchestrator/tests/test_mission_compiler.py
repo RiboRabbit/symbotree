@@ -8,6 +8,7 @@ from pathlib import Path
 from symbotree_orchestrator.mission_compiler import (
     _PLAYBOOKS,
     LAND_ON_KNOWN_DELTA_J_FLOOR,
+    LOVABILITY_MIN_RATE,
     MATURITY_SHA256_PIN,
     MAX_PLAYBOOKS,
     TICKET,
@@ -18,6 +19,7 @@ from symbotree_orchestrator.mission_compiler import (
     compile_team,
     harness_optimal_beats_naive,
     mcp_mission_refuse,
+    run_lovability_eval,
     run_scripted_eval,
 )
 
@@ -921,3 +923,135 @@ def test_lexicon_search_sast_verify_slash_and_checklist():
 
     job_a = compile_mission("edit allowlist.rs::from_names")
     assert job_a["playbook_id"] == "locate_edit_known_symbol"
+
+
+def test_fluency_3722_face_envelope_first_party():
+    compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
+    design = compile_mission("how should we architect the next fluency rail")
+    assert design["playbook_id"] == "council_design"
+    assert design["j_estimate"] == 90.0
+    assert all(c["tool"] not in ("face", "execute_ast_surgery") for c in design["next_calls"])
+    face = design["face"]
+    assert face["name"] == "Fluency"
+    assert face["role"] == "compiler_colleague"
+    assert face["shape"] == "plain"
+    assert "pack_context" in face["next_move_plain"]
+    assert "comprehend" in face["next_move_plain"]
+    assert compiler in face["next_move_plain"]
+    assert face["upgrade_path"] == "ponytail_implement"
+    assert face["next_move_markup"] is None
+    dumped = json.dumps(face).lower()
+    for banned in (
+        "act as claude",
+        "act as devin",
+        "you are chatgpt",
+        "openai system prompt",
+    ):
+        assert banned not in dumped
+
+    xml = compile_mission("how should we architect fluency xml tool schema")
+    assert xml["playbook_id"] == "council_design"
+    assert xml["j_estimate"] == 90.0
+    assert xml["face"]["shape"] == "xml_shaped"
+    assert xml["face"]["next_move_markup"].startswith("<next_call>")
+    assert xml["face"]["next_move_markup"].endswith("</next_call>")
+
+    skill = compile_mission("implement the fluency skill helper")
+    assert skill["playbook_id"] == "ponytail_implement"
+    assert skill["j_estimate"] == 240.0
+    assert all(c["tool"] != "execute_ast_surgery" for c in skill["next_calls"])
+    assert skill["face"]["shape"] == "skill_first"
+    assert "symbotree-mission-compiler" in skill["face"]["next_move_markup"]
+
+    done = compile_mission(
+        "how should we architect the next fluency rail",
+        last_call={
+            "tool": "pack_context",
+            "arguments": {
+                "mode": "comprehend",
+                "path": compiler,
+                "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
+            },
+        },
+        last_reply={
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": True,
+            "path": compiler,
+            "clamped": False,
+            "context_loss": False,
+        },
+    )
+    assert done["continuation_kind"] == "done"
+    assert done["next_calls"] == []
+    assert done["face"]["next_move_plain"] == "Stop. No next tool call."
+    assert len(_PLAYBOOKS) == 20
+    assert len(_PLAYBOOKS) <= MAX_PLAYBOOKS
+
+
+def test_fluency_3722_lovability_suite_gate():
+    report = run_lovability_eval()
+    assert report["gate_pass"] is True, report
+    assert report["f15_compile_first"] >= LOVABILITY_MIN_RATE
+    assert report["f16_unmissable_next"] >= LOVABILITY_MIN_RATE
+    assert report["f17_recovery_playbook"] == 1.0
+    assert report["f18_cheap_first_stream"] >= LOVABILITY_MIN_RATE
+    assert report["mcp_tools_new"] == 0
+    assert report["playbook_count"] == 20
+    assert report["fixture_count"] >= 20
+
+
+def test_fluency_3722_self_evolution_runbook_loop():
+    compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
+    design = compile_mission("how should we design the fluency self-evolution loop")
+    assert design["playbook_id"] == "council_design"
+    assert design["j_estimate"] == 90.0
+    assert design["land_emitted"] is False
+    assert all(c["tool"] != "execute_ast_surgery" for c in design["next_calls"])
+    assert design["next_calls"][0]["tool"] == "pack_context"
+    assert design["next_calls"][0]["arguments"]["mode"] == "comprehend"
+    assert design["next_calls"][0]["arguments"]["path"] == compiler
+
+    done = compile_mission(
+        "how should we design the fluency self-evolution loop",
+        last_call={
+            "tool": "pack_context",
+            "arguments": {
+                "mode": "comprehend",
+                "path": compiler,
+                "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
+            },
+        },
+        last_reply={
+            "tool": "pack_context",
+            "mode": "comprehend",
+            "ok": True,
+            "path": compiler,
+            "clamped": False,
+            "context_loss": False,
+        },
+    )
+    assert done["continuation_kind"] == "done"
+    assert done["next_calls"] == []
+    assert done["recovery_hint"]["upgrade_path"] == "ponytail_implement"
+    assert done["face"]["next_move_plain"] == "Stop. No next tool call."
+
+    implement = compile_mission("implement the fluency self-evolution runbook")
+    assert implement["playbook_id"] == "ponytail_implement"
+    assert implement["j_estimate"] == 240.0
+    assert implement["land_emitted"] is False
+    assert implement["next_calls"][0]["tool"] == "query_ast_node"
+    assert all(c["tool"] != "execute_ast_surgery" for c in implement["next_calls"])
+
+    verify = compile_mission("verify this")
+    assert verify["playbook_id"] == "verify_on_apply"
+    assert verify["j_estimate"] == 160.0
+    assert verify["land_emitted"] is False
+
+    soak = compile_mission("scheduled e-infinity soak for hub coverage")
+    assert soak["playbook_id"] == "scheduled_e_infinity_soak"
+    assert soak["j_estimate"] == 2800.0
+    assert soak["land_emitted"] is True
+    assert soak["next_calls"][0]["arguments"]["mode"] == "land"
+    assert len(_PLAYBOOKS) == 20
+    assert len(_PLAYBOOKS) <= MAX_PLAYBOOKS

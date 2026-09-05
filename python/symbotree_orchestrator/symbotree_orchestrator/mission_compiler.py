@@ -537,6 +537,88 @@ def _mutate_template_intent(g: str) -> bool:
     )
 
 
+def _face_shape(prompt_ir: Any) -> str:
+    signals = prompt_ir.get("signals") if isinstance(prompt_ir, dict) else None
+    if not isinstance(signals, dict):
+        return "plain"
+    if signals.get("xml_tools"):
+        return "xml_shaped"
+    if signals.get("skill"):
+        return "skill_first"
+    return "plain"
+
+
+def _face_next_move(calls: Any) -> str:
+    if not isinstance(calls, list) or not calls:
+        return "Stop. No next tool call."
+    first = calls[0] if isinstance(calls[0], dict) else {}
+    tool = str(first.get("tool") or "")
+    args = first.get("arguments") if isinstance(first.get("arguments"), dict) else {}
+    mode = args.get("mode")
+    path = args.get("path")
+    name = args.get("name")
+    parts = [f"Call {tool}"]
+    if mode:
+        parts.append(f"mode={mode}")
+    if path:
+        parts.append(f"path={path}")
+    if name:
+        parts.append(f"name={name}")
+    s = " ".join(parts) + "."
+    if tool == "pack_context" and mode != "edit":
+        s += " Do not land. Do not surgery."
+    if len(calls) > 1:
+        s += " Then follow remaining next_calls in order."
+    return s
+
+
+def _face_recovery_plain(hint: Any) -> str:
+    if isinstance(hint, dict):
+        note = hint.get("note")
+        if isinstance(note, str) and note:
+            return note
+        action = hint.get("action")
+        if action == "stop":
+            return "Stop. Playbook next_calls are exhausted."
+        if isinstance(action, str) and action:
+            return f"Recovery action: {action}."
+    return "Follow refuse_if and recovery_hint. Do not retry the same payload."
+
+
+def _face_envelope(reply: dict[str, Any]) -> dict[str, Any]:
+    """AGENT-3722: first-party Face. Derived; never a playbook or next_calls row."""
+    shape = _face_shape(reply.get("prompt_ir"))
+    next_move_plain = _face_next_move(reply.get("next_calls"))
+    playbook_id = reply.get("playbook_id")
+    j_estimate = reply.get("j_estimate")
+    if playbook_id is not None and j_estimate is not None:
+        why = f"{playbook_id} Ĵ={j_estimate}. Follow next_calls; do not invent a parallel graph."
+    elif playbook_id is not None:
+        why = f"{playbook_id}. Follow next_calls; do not invent a parallel graph."
+    else:
+        why = "Follow next_calls or stop. Do not invent a parallel graph."
+    hint = reply.get("recovery_hint") if isinstance(reply.get("recovery_hint"), dict) else {}
+    upgrade = hint.get("upgrade_path")
+    if shape == "xml_shaped":
+        markup = f"<next_call>{next_move_plain}</next_call>"
+    elif shape == "skill_first":
+        markup = (
+            "cargo run -p symbotree-daemon --bin symbotree-mission-compiler -- compile --goal \"…\""
+        )
+    else:
+        markup = None
+    return {
+        "name": "Fluency",
+        "role": "compiler_colleague",
+        "next_move_plain": next_move_plain,
+        "why_this_j": why,
+        "recovery_plain": _face_recovery_plain(hint),
+        "shape": shape,
+        "upgrade_path": upgrade,
+        "next_move_markup": markup,
+    }
+
+
 def _base_reply(**kwargs: Any) -> dict[str, Any]:
     from symbotree_orchestrator.mission_q_tiebreak import default_honesty
 
@@ -584,6 +666,7 @@ def _base_reply(**kwargs: Any) -> dict[str, Any]:
     }
     out.update(kwargs)
     out["checklist"] = list(out.get("mission_steps") or ["INIT"])
+    out["face"] = _face_envelope(out)
     return out
 
 
@@ -2529,6 +2612,196 @@ def run_scripted_eval() -> dict[str, Any]:
         "gate_pass": gate,
     }
 
+
+LOVABILITY_MIN_RATE = 0.95
+
+_LOVABILITY_CARD_GOALS = (
+    "how should we architect the next fluency rail",
+    "implement via ponytail",
+    "Can we improve the fluency feature in symbotree",
+    "how does pack_context work",
+    "what is a playbook in this compiler",
+    "edit allowlist.rs::from_names",
+    "understand allowlist.rs::from_names",
+    "/plan the fluency compiler",
+    "/simplify the helper",
+    "verify this",
+    "search the repo for from_names",
+    "how does crates/symbotree-daemon/src/mission_compiler.rs work",
+    "implement the fluency skill helper",
+    "yagni shortest working diff",
+    "explain ctxpack session accounting",
+    "what is the world field",
+    "security-review crates/symbotree-daemon/src/allowlist.rs",
+    "apply parameterized_query template",
+    "how should we architect fluency xml tool schema",
+    "locate symbol allowlist.rs::from_names",
+)
+
+
+def _face_names_first_call(reply: dict[str, Any]) -> bool:
+    face = reply.get("face") or {}
+    plain = face.get("next_move_plain") or ""
+    calls = reply.get("next_calls") or []
+    if not calls:
+        return plain == "Stop. No next tool call."
+    return (calls[0].get("tool") or "") in plain
+
+
+def _first_call_is_not_surgery(reply: dict[str, Any]) -> bool:
+    calls = reply.get("next_calls") or []
+    if not calls:
+        return True
+    return calls[0].get("tool") != "execute_ast_surgery"
+
+
+def run_lovability_eval() -> dict[str, Any]:
+    """AGENT-3722 Phase 3: lovability suite F15–F18 (scripted; no live agent)."""
+    compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
+    f15_ok = f16_ok = 0
+    for goal in _LOVABILITY_CARD_GOALS:
+        reply = compile_mission(goal)
+        if _first_call_is_not_surgery(reply):
+            f15_ok += 1
+        if _face_names_first_call(reply):
+            f16_ok += 1
+
+    recovery_goals = [
+        compile_mission(
+            "how should we architect the next fluency rail",
+            last_call={
+                "tool": "pack_context",
+                "arguments": {
+                    "mode": "comprehend",
+                    "path": compiler,
+                    "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
+                },
+            },
+            last_reply={
+                "ok": False,
+                "refuse_code": "demo",
+                "recovery_hint": {
+                    "next_call": {
+                        "tool": "pack_context",
+                        "arguments": {
+                            "mode": "comprehend",
+                            "path": compiler,
+                            "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
+                        }
+                    }
+                },
+            },
+        ),
+        compile_mission(
+            "explore unknown crate atlas",
+            last_call={
+                "tool": "pack_context",
+                "arguments": {
+                    "mode": "comprehend",
+                    "path": "crates/symbotree-daemon/src/allowlist.rs",
+                    "threshold": 80,
+                },
+            },
+            last_reply={
+                "ok": True,
+                "context_loss": True,
+                "mode": "comprehend",
+                "path": "crates/symbotree-daemon/src/allowlist.rs",
+                "threshold": 80,
+            },
+        ),
+        compile_mission(
+            "apply parameterized_query template",
+            last_call={
+                "tool": "query_ast_node",
+                "arguments": {
+                    "name": "RawSQLExecution",
+                    "path": "samples/heal-queue/known_bug.rs",
+                },
+            },
+            last_reply={
+                "ok": True,
+                "not_found": True,
+                "match_count": 0,
+                "name": "RawSQLExecution",
+                "path": "samples/heal-queue/known_bug.rs",
+                "tool": "query_ast_node",
+            },
+        ),
+    ]
+
+    def _recovery_ok(reply: dict[str, Any]) -> bool:
+        face = reply.get("face") or {}
+        if not (face.get("recovery_plain") or ""):
+            return False
+        kind = reply.get("continuation_kind")
+        calls = reply.get("next_calls") or []
+        if kind == "same_payload_retry":
+            return calls == [] and _face_names_first_call(reply)
+        if kind == "lower_threshold":
+            return (
+                len(calls) == 1
+                and calls[0].get("tool") == "pack_context"
+                and _face_names_first_call(reply)
+            )
+        if kind == "named_miss":
+            args = calls[0].get("arguments") if calls else {}
+            return (
+                len(calls) == 1
+                and calls[0].get("tool") == "pack_context"
+                and args.get("mode") == "comprehend"
+                and not reply.get("land_emitted")
+                and _face_names_first_call(reply)
+            )
+        return False
+
+    f17_ok = sum(1 for reply in recovery_goals if _recovery_ok(reply))
+    lexicon = (
+        ("how should we architect the next fluency rail", compiler),
+        ("Can we improve the fluency feature in symbotree", compiler),
+        ("how does pack_context work", "crates/symbotree-daemon/src/platform.rs"),
+        ("what is a playbook in this compiler", compiler),
+        ("what is the world field", "crates/symbotree-daemon/src/world.rs"),
+        (
+            "how does crates/symbotree-daemon/src/mission_compiler.rs work",
+            compiler,
+        ),
+    )
+    f18_ok = 0
+    for goal, path in lexicon:
+        reply = compile_mission(goal)
+        calls = reply.get("next_calls") or []
+        first = calls[0] if calls else {}
+        args = first.get("arguments") or {}
+        if (
+            not reply.get("land_emitted")
+            and first.get("tool") == "pack_context"
+            and args.get("mode") == "comprehend"
+            and args.get("path") == path
+            and _is_source_path_token(path)
+        ):
+            f18_ok += 1
+
+    f15 = f15_ok / len(_LOVABILITY_CARD_GOALS)
+    f16 = f16_ok / len(_LOVABILITY_CARD_GOALS)
+    f17 = f17_ok / len(recovery_goals)
+    f18 = f18_ok / len(lexicon)
+    return {
+        "fixture_count": len(_LOVABILITY_CARD_GOALS) + len(recovery_goals) + len(lexicon),
+        "f15_compile_first": f15,
+        "f16_unmissable_next": f16,
+        "f17_recovery_playbook": f17,
+        "f18_cheap_first_stream": f18,
+        "mcp_tools_new": 0,
+        "playbook_count": len(_PLAYBOOKS),
+        "gate_pass": (
+            f15 >= LOVABILITY_MIN_RATE
+            and f16 >= LOVABILITY_MIN_RATE
+            and f17 >= 1.0
+            and f18 >= LOVABILITY_MIN_RATE
+            and len(_PLAYBOOKS) <= MAX_PLAYBOOKS
+        ),
+    }
 
 
 def harness_optimal_beats_naive() -> dict[str, Any]:

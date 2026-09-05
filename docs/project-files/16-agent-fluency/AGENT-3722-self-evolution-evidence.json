@@ -1,0 +1,71 @@
+{
+  "ticket": "AGENT-3722",
+  "phase": 4,
+  "claim": "Self-evolution runbook is a scheduled SOP over existing selects. product-ask → council/Read → done → new implement → verify → scheduled soak. No 21st playbook. Fresh implement without prior council still selects ponytail_implement. Phase 5 not opened (F15–F18 all 1.0). L5 / pin / edge unchanged. |P|=20. mcp_tools_new=0.",
+  "fluency_rail": {
+    "goal": "implement the Fluency self-evolution runbook scheduled product-ask council implement verify soak",
+    "playbook_id": "ponytail_implement",
+    "j_estimate": 240.0,
+    "land_emitted": false,
+    "surgery_first": false,
+    "steps": [
+      "query_ast_node compile_mission node_id=23193 hash=b72ed71855929eec95b8477183ab771f5f10ce8db23ef5deffece9086f57dc15",
+      "pack_context comprehend context_loss=false raw_tokens=42910 stream_tokens=1067 reduction_ratio=0.9751340013982754",
+      "continuation_kind=done then YAGNI runbook + CI lock"
+    ]
+  },
+  "loop_compiles": {
+    "design": {
+      "goal": "how should we design the fluency self-evolution loop",
+      "playbook_id": "council_design",
+      "j_estimate": 90.0,
+      "land_emitted": false,
+      "first_tool": "pack_context",
+      "first_mode": "comprehend"
+    },
+    "council_done": {
+      "same_goal": true,
+      "continuation_kind": "done",
+      "upgrade_path": "ponytail_implement",
+      "surgery_emitted": false
+    },
+    "implement": {
+      "goal": "implement the fluency self-evolution runbook",
+      "playbook_id": "ponytail_implement",
+      "j_estimate": 240.0,
+      "land_emitted": false,
+      "first_tool": "query_ast_node",
+      "surgery_first": false
+    },
+    "verify": {
+      "goal": "verify this",
+      "playbook_id": "verify_on_apply",
+      "j_estimate": 160.0,
+      "land_emitted": false
+    },
+    "soak": {
+      "goal": "scheduled e-infinity soak for hub coverage",
+      "playbook_id": "scheduled_e_infinity_soak",
+      "j_estimate": 2800.0,
+      "land_emitted": true,
+      "note": "scheduled coverage mission; not chained onto compile"
+    }
+  },
+  "phase_5": {
+    "opened": false,
+    "reason": "Phase 3 lovability F15=F16=F17=F18=1.0; no residual Face-shape follow-rate miss"
+  },
+  "refused": {
+    "orchestrator_blocks_fresh_implement_without_council": true,
+    "persona_playbook": true,
+    "new_mcp_tool": true,
+    "hot_path_sgd": true,
+    "maturity_pin_rewrite": true
+  },
+  "tests": {
+    "rust": ["fluency_3722_self_evolution_runbook_loop"],
+    "python": ["test_fluency_3722_self_evolution_runbook_loop"]
+  },
+  "mcp_tools_new": 0,
+  "playbook_count": 20
+}

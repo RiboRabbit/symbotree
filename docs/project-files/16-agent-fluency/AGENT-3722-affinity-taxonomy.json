@@ -1,0 +1,89 @@
+{
+  "ticket": "AGENT-3722",
+  "copyright_posture": "structure_only_no_verbatim_system_prompts",
+  "note": "First-party Face shapes only. No vendor prompt bodies. Reuses AGENT-3721 signal bits; does not re-ingest leak corpora.",
+  "parent_taxonomy": "AGENT-3721-prompt-pattern-taxonomy.json",
+  "personification_lock": {
+    "compiler_personas_forbidden": true,
+    "modes_not_characters": ["council_design", "ponytail_implement"],
+    "first_party_identity": "Fluency",
+    "role": "compiler_colleague",
+    "banned_playbook_ids": [
+      "act_as_claude",
+      "act_as_cursor",
+      "act_as_devin",
+      "act_as_grok",
+      "act_as_codex",
+      "act_as_gemini"
+    ]
+  },
+  "face_shapes": [
+    {
+      "id": "plain",
+      "when": "default",
+      "render": "next_move_plain + recovery_plain"
+    },
+    {
+      "id": "xml_shaped",
+      "when": "prompt_ir.signals.xml_tools",
+      "render": "first-party tags wrapping our next_call and stop_when",
+      "invented_tag_names_only": ["next_call", "stop_when", "recovery"]
+    },
+    {
+      "id": "json_shaped",
+      "when": "prompt_ir.signals.schema and not xml_tools",
+      "render": "same fields, JSON-only (today's compile reply)"
+    },
+    {
+      "id": "skill_first",
+      "when": "prompt_ir.signals.skill",
+      "render": "lead with compile-bin / compile_mission invocation"
+    }
+  ],
+  "leak_structure_spend": {
+    "mode_routing": "council_design vs ponytail_implement; Face names the mode",
+    "system_reminder": "recovery_plain from recovery_hint",
+    "xml_tool_schemas": "xml_shaped wrapper; never vendor schemas",
+    "autonomous_loop": "run_closed_loop + verify_on_apply; Face never skips Admit",
+    "memory_filesystem": "refuse new MCP",
+    "maximize_parallel_tool_calls": "reject; sequential next_calls (cost S)",
+    "by_proxy_act_as": "reject as playbook; Face is first-party",
+    "skills_sops": "affinity card + fluency.mdc + 3702 pack",
+    "verification_headings": "verify_on_apply after Mut"
+  },
+  "orchestration_loop": [
+    "compile_mission(goal)",
+    "follow next_calls[0]",
+    "compile_mission(goal, last_reply)",
+    "stop on continuation_kind=done or same_payload_retry",
+    "new implement/yagni goal to upgrade_path ponytail_implement",
+    "verify_on_apply after Mut",
+    "soak then pin only if Cal passes"
+  ],
+  "self_evolution_runbook": {
+    "sop": "AGENT-3722-self-evolution-runbook.md",
+    "scheduled_not_hot_path": true,
+    "steps": [
+      "lexicon product-ask → council_design or comprehend_known_file",
+      "same design goal last-reply → continuation_kind=done",
+      "new implement/yagni goal → ponytail_implement (never surgery-first)",
+      "verify_on_apply",
+      "scheduled_e_infinity_soak; pin only if Cal passes"
+    ],
+    "refuse": [
+      "orchestrator that blocks fresh implement without prior council done",
+      "persona playbook",
+      "phase_5_face_shape_q_without_follow_rate_miss"
+    ]
+  },
+  "lovability_invariants": ["F15_compile_first", "F16_unmissable_next", "F17_recovery_playbook", "F18_cheap_first_stream"],
+  "non_goals": [
+    "mcp_tools_new",
+    "tickets.yaml pending row",
+    "vendor prompt bodies",
+    "persona playbooks",
+    "public autonomy-edge widen",
+    "hot_path_sgd",
+    "unconstrained_self_rewrite"
+  ]
+}

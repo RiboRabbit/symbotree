@@ -1,0 +1,101 @@
+{
+  "ticket": "AGENT-3722",
+  "session": "cursor-cloud-bc-8630c206",
+  "mcp_posture": {
+    "cursor_namespace_pack_context": "absent_from_session_tool_list",
+    "local_daemon": "up",
+    "pid": 10418,
+    "socket": ".symbotree/mcp.sock",
+    "auth": "MCP_BEARER_TOKEN via Authorization Bearer on HTTP/1.1 POST /rpc",
+    "tools_count": 17,
+    "tools": [
+      "execute_ast_surgery",
+      "query_ast_node",
+      "run_sast_scan",
+      "attach_bpftime_probes",
+      "list_probe_targets",
+      "detach_bpftime_probes",
+      "trace_object_staleness",
+      "list_stale_objects",
+      "inject_usdt_markers",
+      "attach_usdt_probes",
+      "drain_probe_telemetry",
+      "list_telemetry_events",
+      "list_heal_queue",
+      "ingest_heal_queue",
+      "run_closed_loop",
+      "pack_context",
+      "list_promote_status"
+    ],
+    "mcp_tools_new": 0
+  },
+  "fluency_compile_init": {
+    "goal": "how should we design fluency playbook personification orchestration so AI agents love and self-evolve symbotree",
+    "playbook_id": "council_design",
+    "j_estimate": 90.0,
+    "land_emitted": false,
+    "lexicon_term": "fluency",
+    "bound_path": "crates/symbotree-daemon/src/mission_compiler.rs",
+    "next_calls": [
+      {
+        "tool": "pack_context",
+        "arguments": {
+          "mode": "comprehend",
+          "path": "crates/symbotree-daemon/src/mission_compiler.rs"
+        }
+      }
+    ]
+  },
+  "mcp_calls_in_order": [
+    {
+      "step": "tools/list",
+      "ok": true,
+      "tool_count": 17
+    },
+    {
+      "step": "pack_context",
+      "mode": "comprehend",
+      "path": "crates/symbotree-daemon/src/mission_compiler.rs",
+      "session_id": "council-design-3722-e20a",
+      "ok": true,
+      "context_loss": false,
+      "clamped": false,
+      "raw_tokens": 39069,
+      "stream_tokens": 950,
+      "reduction_ratio": 0.9756840461747165,
+      "retained_symbols": 645,
+      "pre_threshold_symbols": 3223,
+      "schema_ref": "symbotree-stream-schema-v1",
+      "schema_emitted": true,
+      "language": "rust",
+      "retained_marker_examples": [
+        "class Playbook",
+        "decl PLAYBOOKS",
+        "decl PRODUCT_TERM_LEXICON",
+        "class PromptIR",
+        "func select_playbook",
+        "func compile_continuation",
+        "func compile_mission",
+        "func fluency_3721_council_design_does_not_steal",
+        "func fluency_3721_council_to_ponytail_continuation"
+      ]
+    }
+  ],
+  "fluency_compile_continuation": {
+    "same_goal": true,
+    "playbook_id": "council_design",
+    "continuation_kind": "done",
+    "j_estimate": 0.0,
+    "next_calls": [],
+    "upgrade_path": "ponytail_implement",
+    "surgery_emitted": false,
+    "same_payload_retry": false
+  },
+  "claims": {
+    "used_local_mcp_sock": true,
+    "no_vendor_prompt_body_in_tree": true,
+    "no_persona_playbook": true,
+    "mcp_tools_new": 0,
+    "next_open_47_through_51": "unchanged_closed"
+  }
+}
