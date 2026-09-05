@@ -1,0 +1,5021 @@
+{
+  "ticket": "TOOLSET-0100",
+  "title": "Software techniques catalog",
+  "count": 1000,
+  "mcp_tools_new": 0,
+  "note": "Titles only. Named techniques, patterns, principles, algorithms, and system-design rules.",
+  "famous_sample": [
+    "Singleton",
+    "Observer",
+    "Factory Method",
+    "Model-View-Controller",
+    "Hexagonal Architecture",
+    "Microservices",
+    "CQRS",
+    "Circuit Breaker",
+    "Raft",
+    "MapReduce"
+  ],
+  "techniques": [
+    {
+      "id": 1,
+      "title": "Abstract Factory",
+      "domain": "gof_creational"
+    },
+    {
+      "id": 2,
+      "title": "Builder",
+      "domain": "gof_creational"
+    },
+    {
+      "id": 3,
+      "title": "Factory Method",
+      "domain": "gof_creational"
+    },
+    {
+      "id": 4,
+      "title": "Prototype",
+      "domain": "gof_creational"
+    },
+    {
+      "id": 5,
+      "title": "Singleton",
+      "domain": "gof_creational"
+    },
+    {
+      "id": 6,
+      "title": "Adapter",
+      "domain": "gof_structural"
+    },
+    {
+      "id": 7,
+      "title": "Bridge",
+      "domain": "gof_structural"
+    },
+    {
+      "id": 8,
+      "title": "Composite",
+      "domain": "gof_structural"
+    },
+    {
+      "id": 9,
+      "title": "Decorator",
+      "domain": "gof_structural"
+    },
+    {
+      "id": 10,
+      "title": "Facade",
+      "domain": "gof_structural"
+    },
+    {
+      "id": 11,
+      "title": "Flyweight",
+      "domain": "gof_structural"
+    },
+    {
+      "id": 12,
+      "title": "Proxy",
+      "domain": "gof_structural"
+    },
+    {
+      "id": 13,
+      "title": "Chain of Responsibility",
+      "domain": "gof_behavioral"
+    },
+    {
+      "id": 14,
+      "title": "Command",
+      "domain": "gof_behavioral"
+    },
+    {
+      "id": 15,
+      "title": "Interpreter",
+      "domain": "gof_behavioral"
+    },
+    {
+      "id": 16,
+      "title": "Iterator",
+      "domain": "gof_behavioral"
+    },
+    {
+      "id": 17,
+      "title": "Mediator",
+      "domain": "gof_behavioral"
+    },
+    {
+      "id": 18,
+      "title": "Memento",
+      "domain": "gof_behavioral"
+    },
+    {
+      "id": 19,
+      "title": "Observer",
+      "domain": "gof_behavioral"
+    },
+    {
+      "id": 20,
+      "title": "State",
+      "domain": "gof_behavioral"
+    },
+    {
+      "id": 21,
+      "title": "Strategy",
+      "domain": "gof_behavioral"
+    },
+    {
+      "id": 22,
+      "title": "Template Method",
+      "domain": "gof_behavioral"
+    },
+    {
+      "id": 23,
+      "title": "Visitor",
+      "domain": "gof_behavioral"
+    },
+    {
+      "id": 24,
+      "title": "Information Expert",
+      "domain": "grasp"
+    },
+    {
+      "id": 25,
+      "title": "Creator",
+      "domain": "grasp"
+    },
+    {
+      "id": 26,
+      "title": "Controller",
+      "domain": "grasp"
+    },
+    {
+      "id": 27,
+      "title": "Low Coupling",
+      "domain": "grasp"
+    },
+    {
+      "id": 28,
+      "title": "High Cohesion",
+      "domain": "grasp"
+    },
+    {
+      "id": 29,
+      "title": "Polymorphism Principle",
+      "domain": "grasp"
+    },
+    {
+      "id": 30,
+      "title": "Pure Fabrication",
+      "domain": "grasp"
+    },
+    {
+      "id": 31,
+      "title": "Indirection",
+      "domain": "grasp"
+    },
+    {
+      "id": 32,
+      "title": "Protected Variations",
+      "domain": "grasp"
+    },
+    {
+      "id": 33,
+      "title": "Single Responsibility Principle",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 34,
+      "title": "Open Closed Principle",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 35,
+      "title": "Liskov Substitution Principle",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 36,
+      "title": "Interface Segregation Principle",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 37,
+      "title": "Dependency Inversion Principle",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 38,
+      "title": "Composition over Inheritance",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 39,
+      "title": "Program to an Interface",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 40,
+      "title": "Don't Repeat Yourself",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 41,
+      "title": "Keep It Simple",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 42,
+      "title": "You Aren't Gonna Need It",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 43,
+      "title": "Law of Demeter",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 44,
+      "title": "Tell Don't Ask",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 45,
+      "title": "Separation of Concerns",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 46,
+      "title": "Inversion of Control",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 47,
+      "title": "Dependency Injection",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 48,
+      "title": "Hollywood Principle",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 49,
+      "title": "Principle of Least Astonishment",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 50,
+      "title": "Principle of Least Privilege",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 51,
+      "title": "Fail Fast",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 52,
+      "title": "Fail Closed",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 53,
+      "title": "Design by Contract",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 54,
+      "title": "Postel's Law",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 55,
+      "title": "Rule of Three",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 56,
+      "title": "Boy Scout Rule",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 57,
+      "title": "Pierce's Law",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 58,
+      "title": "Gall's Law",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 59,
+      "title": "Conway's Law",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 60,
+      "title": "Brooks's Law",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 61,
+      "title": "Pareto Principle in Software",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 62,
+      "title": "Occam's Razor in Design",
+      "domain": "solid_principles"
+    },
+    {
+      "id": 63,
+      "title": "Layered Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 64,
+      "title": "Hexagonal Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 65,
+      "title": "Onion Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 66,
+      "title": "Clean Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 67,
+      "title": "Ports and Adapters",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 68,
+      "title": "Modular Monolith",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 69,
+      "title": "Microservices",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 70,
+      "title": "Service-Oriented Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 71,
+      "title": "Event-Driven Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 72,
+      "title": "Space-Based Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 73,
+      "title": "Pipeline Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 74,
+      "title": "Microkernel Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 75,
+      "title": "Blackboard Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 76,
+      "title": "Broker Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 77,
+      "title": "Peer-to-Peer Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 78,
+      "title": "Client-Server Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 79,
+      "title": "Three-Tier Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 80,
+      "title": "N-Tier Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 81,
+      "title": "Model-View-Controller",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 82,
+      "title": "Model-View-Presenter",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 83,
+      "title": "Model-View-ViewModel",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 84,
+      "title": "Model-View-Adapter",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 85,
+      "title": "Hierarchical MVC",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 86,
+      "title": "Presentation-Abstraction-Control",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 87,
+      "title": "Document-View",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 88,
+      "title": "C4 Model",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 89,
+      "title": "4+1 View Model",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 90,
+      "title": "Arc42",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 91,
+      "title": "TOGAF ADM",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 92,
+      "title": "Zachman Framework",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 93,
+      "title": "Federation Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 94,
+      "title": "Cell-Based Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 95,
+      "title": "Service Mesh Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 96,
+      "title": "Data Mesh",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 97,
+      "title": "Data Fabric",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 98,
+      "title": "Lambda Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 99,
+      "title": "Kappa Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 100,
+      "title": "Delta Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 101,
+      "title": "CQRS",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 102,
+      "title": "Event Sourcing",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 103,
+      "title": "Command Query Separation",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 104,
+      "title": "Backends for Frontends",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 105,
+      "title": "API Gateway",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 106,
+      "title": "Backend for Mobile",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 107,
+      "title": "Strangler Fig",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 108,
+      "title": "Anti-Corruption Layer",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 109,
+      "title": "Shared Kernel",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 110,
+      "title": "Customer-Supplier",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 111,
+      "title": "Conformist",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 112,
+      "title": "Open-Host Service",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 113,
+      "title": "Published Language",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 114,
+      "title": "Separate Ways",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 115,
+      "title": "Partnership Bounded Context",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 116,
+      "title": "Core Domain",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 117,
+      "title": "Supporting Subdomain",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 118,
+      "title": "Generic Subdomain",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 119,
+      "title": "Bounded Context",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 120,
+      "title": "Context Map",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 121,
+      "title": "Aggregate",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 122,
+      "title": "Entity",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 123,
+      "title": "Value Object",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 124,
+      "title": "Domain Event",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 125,
+      "title": "Domain Service",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 126,
+      "title": "Application Service",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 127,
+      "title": "Repository Pattern",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 128,
+      "title": "Unit of Work",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 129,
+      "title": "Specification Pattern",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 130,
+      "title": "Factory in DDD",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 131,
+      "title": "Ubiquitous Language",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 132,
+      "title": "Circuit Breaker",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 133,
+      "title": "Bulkhead",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 134,
+      "title": "Retry with Jitter",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 135,
+      "title": "Exponential Backoff",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 136,
+      "title": "Timeout",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 137,
+      "title": "Deadline Propagation",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 138,
+      "title": "Rate Limiting",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 139,
+      "title": "Token Bucket",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 140,
+      "title": "Leaky Bucket",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 141,
+      "title": "Sliding Window Counter",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 142,
+      "title": "Concurrency Limit",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 143,
+      "title": "Load Shedding",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 144,
+      "title": "Backpressure",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 145,
+      "title": "Hedged Requests",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 146,
+      "title": "Request Coalescing",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 147,
+      "title": "Cache-Aside",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 148,
+      "title": "Read-Through Cache",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 149,
+      "title": "Write-Through Cache",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 150,
+      "title": "Write-Behind Cache",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 151,
+      "title": "Refresh-Ahead Cache",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 152,
+      "title": "Thundering Herd Protection",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 153,
+      "title": "Stampede Control",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 154,
+      "title": "Idempotency Key",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 155,
+      "title": "Outbox Pattern",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 156,
+      "title": "Inbox Pattern",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 157,
+      "title": "Transactional Outbox",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 158,
+      "title": "Saga Orchestration",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 159,
+      "title": "Saga Choreography",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 160,
+      "title": "Process Manager",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 161,
+      "title": "Compensating Transaction",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 162,
+      "title": "Two-Phase Commit",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 163,
+      "title": "Three-Phase Commit",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 164,
+      "title": "Try-Confirm/Cancel",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 165,
+      "title": "Pessimistic Offline Lock",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 166,
+      "title": "Optimistic Offline Lock",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 167,
+      "title": "Coarse-Grained Lock",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 168,
+      "title": "Implicit Lock",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 169,
+      "title": "Sidecar",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 170,
+      "title": "Ambassador",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 171,
+      "title": "Adapter Microservice",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 172,
+      "title": "Anti-Corruption Gateway",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 173,
+      "title": "Gateway Aggregation",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 174,
+      "title": "Gateway Offloading",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 175,
+      "title": "Gateway Routing",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 176,
+      "title": "Gateway Fan-Out",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 177,
+      "title": "Backend for Frontend per Channel",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 178,
+      "title": "Service Registry",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 179,
+      "title": "Health Endpoint Monitoring",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 180,
+      "title": "External Configuration Store",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 181,
+      "title": "Runtime Reconfiguration",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 182,
+      "title": "Feature Toggle",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 183,
+      "title": "Canary Release",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 184,
+      "title": "Blue-Green Deployment",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 185,
+      "title": "Rolling Update",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 186,
+      "title": "Shadow Traffic",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 187,
+      "title": "Dark Launch",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 188,
+      "title": "A/B Deployment",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 189,
+      "title": "Progressive Delivery",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 190,
+      "title": "Leader Election",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 191,
+      "title": "Lease",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 192,
+      "title": "Fencing Token",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 193,
+      "title": "Quorum",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 194,
+      "title": "Read Repair",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 195,
+      "title": "Hinted Handoff",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 196,
+      "title": "Anti-Entropy Repair",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 197,
+      "title": "Gossip Protocol",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 198,
+      "title": "Phi Accrual Failure Detection",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 199,
+      "title": "Heartbeat",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 200,
+      "title": "Watchdog",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 201,
+      "title": "Supervisor Tree",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 202,
+      "title": "Let It Crash",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 203,
+      "title": "Bulk Synchronous Parallel",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 204,
+      "title": "MapReduce",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 205,
+      "title": "Scatter-Gather",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 206,
+      "title": "Fork-Join",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 207,
+      "title": "Work Stealing",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 208,
+      "title": "Actor Model",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 209,
+      "title": "Communicating Sequential Processes",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 210,
+      "title": "Staged Event-Driven Architecture",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 211,
+      "title": "Reactor",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 212,
+      "title": "Proactor",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 213,
+      "title": "Half-Sync Half-Async",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 214,
+      "title": "Leader-Followers",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 215,
+      "title": "Active Object",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 216,
+      "title": "Monitor Object",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 217,
+      "title": "Thread Pool",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 218,
+      "title": "Object Pool",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 219,
+      "title": "Resource Pool",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 220,
+      "title": "Connection Pool",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 221,
+      "title": "Disruptor Ring Buffer",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 222,
+      "title": "LMAX Disruptor",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 223,
+      "title": "Copy-on-Write",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 224,
+      "title": "Immutable Snapshot",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 225,
+      "title": "MVCC",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 226,
+      "title": "Software Transactional Memory",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 227,
+      "title": "Lock-Free Algorithm",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 228,
+      "title": "Wait-Free Algorithm",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 229,
+      "title": "Compare-and-Swap Loop",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 230,
+      "title": "Sequence Lock",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 231,
+      "title": "Read-Copy-Update",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 232,
+      "title": "Hazard Pointer",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 233,
+      "title": "Epoch-Based Reclamation",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 234,
+      "title": "Double-Checked Locking",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 235,
+      "title": "Initialization-on-Demand Holder",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 236,
+      "title": "Balking",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 237,
+      "title": "Guarded Suspension",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 238,
+      "title": "Scheduler Pattern",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 239,
+      "title": "Thread-Specific Storage",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 240,
+      "title": "Future and Promise",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 241,
+      "title": "Completable Pipeline",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 242,
+      "title": "Async Await",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 243,
+      "title": "Continuation-Passing Style",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 244,
+      "title": "Trampoline",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 245,
+      "title": "Generator Coroutine",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 246,
+      "title": "Structured Concurrency",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 247,
+      "title": "Nursery",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 248,
+      "title": "Structured Task Scope",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 249,
+      "title": "Cancellation Token",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 250,
+      "title": "Context Propagation",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 251,
+      "title": "OpenTelemetry Trace Context",
+      "domain": "cloud_resilience"
+    },
+    {
+      "id": 252,
+      "title": "Paxos",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 253,
+      "title": "Multi-Paxos",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 254,
+      "title": "Raft",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 255,
+      "title": "Zab",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 256,
+      "title": "Viewstamped Replication",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 257,
+      "title": "Practical Byzantine Fault Tolerance",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 258,
+      "title": "HotStuff",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 259,
+      "title": "Tendermint",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 260,
+      "title": "Nakamoto Consensus",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 261,
+      "title": "Proof of Work",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 262,
+      "title": "Proof of Stake",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 263,
+      "title": "Proof of Authority",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 264,
+      "title": "Federated Byzantine Agreement",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 265,
+      "title": "Avalanche Consensus",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 266,
+      "title": "CRDT State-Based",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 267,
+      "title": "CRDT Operation-Based",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 268,
+      "title": "Delta CRDT",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 269,
+      "title": "Operational Transformation",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 270,
+      "title": "Differential Synchronization",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 271,
+      "title": "Vector Clock",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 272,
+      "title": "Hybrid Logical Clock",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 273,
+      "title": "Lamport Timestamp",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 274,
+      "title": "Version Vector",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 275,
+      "title": "Dotted Version Vector",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 276,
+      "title": "Happened-Before",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 277,
+      "title": "Causal Consistency",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 278,
+      "title": "Sequential Consistency",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 279,
+      "title": "Linearizability",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 280,
+      "title": "Serializability",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 281,
+      "title": "Snapshot Isolation",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 282,
+      "title": "Read Committed",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 283,
+      "title": "Read Uncommitted",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 284,
+      "title": "Repeatable Read",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 285,
+      "title": "Cursor Stability",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 286,
+      "title": "CAP Theorem Tradeoff",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 287,
+      "title": "PACELC Tradeoff",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 288,
+      "title": "BASE",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 289,
+      "title": "ACID",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 290,
+      "title": "CALM Theorem",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 291,
+      "title": "FLP Impossibility Awareness",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 292,
+      "title": "Two Generals Problem Awareness",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 293,
+      "title": "Byzantine Generals Awareness",
+      "domain": "distributed_consensus"
+    },
+    {
+      "id": 294,
+      "title": "B-Tree Index",
+      "domain": "data_storage"
+    },
+    {
+      "id": 295,
+      "title": "B+ Tree Index",
+      "domain": "data_storage"
+    },
+    {
+      "id": 296,
+      "title": "LSM Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 297,
+      "title": "Fractal Tree Index",
+      "domain": "data_storage"
+    },
+    {
+      "id": 298,
+      "title": "GiST",
+      "domain": "data_storage"
+    },
+    {
+      "id": 299,
+      "title": "SP-GiST",
+      "domain": "data_storage"
+    },
+    {
+      "id": 300,
+      "title": "GIN Index",
+      "domain": "data_storage"
+    },
+    {
+      "id": 301,
+      "title": "BRIN Index",
+      "domain": "data_storage"
+    },
+    {
+      "id": 302,
+      "title": "R-Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 303,
+      "title": "Quadtree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 304,
+      "title": "Octree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 305,
+      "title": "k-d Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 306,
+      "title": "Ball Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 307,
+      "title": "Cover Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 308,
+      "title": "VP-Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 309,
+      "title": "Bloom Filter",
+      "domain": "data_storage"
+    },
+    {
+      "id": 310,
+      "title": "Counting Bloom Filter",
+      "domain": "data_storage"
+    },
+    {
+      "id": 311,
+      "title": "Cuckoo Filter",
+      "domain": "data_storage"
+    },
+    {
+      "id": 312,
+      "title": "Quotient Filter",
+      "domain": "data_storage"
+    },
+    {
+      "id": 313,
+      "title": "Xor Filter",
+      "domain": "data_storage"
+    },
+    {
+      "id": 314,
+      "title": "HyperLogLog",
+      "domain": "data_storage"
+    },
+    {
+      "id": 315,
+      "title": "Count-Min Sketch",
+      "domain": "data_storage"
+    },
+    {
+      "id": 316,
+      "title": "T-Digest",
+      "domain": "data_storage"
+    },
+    {
+      "id": 317,
+      "title": "Q-Digest",
+      "domain": "data_storage"
+    },
+    {
+      "id": 318,
+      "title": "MinHash",
+      "domain": "data_storage"
+    },
+    {
+      "id": 319,
+      "title": "SimHash",
+      "domain": "data_storage"
+    },
+    {
+      "id": 320,
+      "title": "LSH",
+      "domain": "data_storage"
+    },
+    {
+      "id": 321,
+      "title": "Skip List",
+      "domain": "data_storage"
+    },
+    {
+      "id": 322,
+      "title": "Splay Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 323,
+      "title": "Red-Black Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 324,
+      "title": "AVL Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 325,
+      "title": "Treap",
+      "domain": "data_storage"
+    },
+    {
+      "id": 326,
+      "title": "Scapegoat Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 327,
+      "title": "B-Heap",
+      "domain": "data_storage"
+    },
+    {
+      "id": 328,
+      "title": "Fibonacci Heap",
+      "domain": "data_storage"
+    },
+    {
+      "id": 329,
+      "title": "Pairing Heap",
+      "domain": "data_storage"
+    },
+    {
+      "id": 330,
+      "title": "Binomial Heap",
+      "domain": "data_storage"
+    },
+    {
+      "id": 331,
+      "title": "Leftist Heap",
+      "domain": "data_storage"
+    },
+    {
+      "id": 332,
+      "title": "Soft Heap",
+      "domain": "data_storage"
+    },
+    {
+      "id": 333,
+      "title": "Union-Find",
+      "domain": "data_storage"
+    },
+    {
+      "id": 334,
+      "title": "Disjoint Set with Path Compression",
+      "domain": "data_storage"
+    },
+    {
+      "id": 335,
+      "title": "Fenwick Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 336,
+      "title": "Segment Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 337,
+      "title": "Sparse Table",
+      "domain": "data_storage"
+    },
+    {
+      "id": 338,
+      "title": "Cartesian Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 339,
+      "title": "Suffix Array",
+      "domain": "data_storage"
+    },
+    {
+      "id": 340,
+      "title": "Suffix Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 341,
+      "title": "Suffix Automaton",
+      "domain": "data_storage"
+    },
+    {
+      "id": 342,
+      "title": "FM-Index",
+      "domain": "data_storage"
+    },
+    {
+      "id": 343,
+      "title": "Burrows-Wheeler Transform",
+      "domain": "data_storage"
+    },
+    {
+      "id": 344,
+      "title": "Wavelet Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 345,
+      "title": "Rope",
+      "domain": "data_storage"
+    },
+    {
+      "id": 346,
+      "title": "Gap Buffer",
+      "domain": "data_storage"
+    },
+    {
+      "id": 347,
+      "title": "Piece Table",
+      "domain": "data_storage"
+    },
+    {
+      "id": 348,
+      "title": "Persistent Array",
+      "domain": "data_storage"
+    },
+    {
+      "id": 349,
+      "title": "Persistent Map",
+      "domain": "data_storage"
+    },
+    {
+      "id": 350,
+      "title": "HAMT",
+      "domain": "data_storage"
+    },
+    {
+      "id": 351,
+      "title": "CHAMP",
+      "domain": "data_storage"
+    },
+    {
+      "id": 352,
+      "title": "Radix Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 353,
+      "title": "Patricia Trie",
+      "domain": "data_storage"
+    },
+    {
+      "id": 354,
+      "title": "Ternary Search Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 355,
+      "title": "DAWG",
+      "domain": "data_storage"
+    },
+    {
+      "id": 356,
+      "title": "Aho-Corasick Automaton",
+      "domain": "data_storage"
+    },
+    {
+      "id": 357,
+      "title": "Write-Ahead Log",
+      "domain": "data_storage"
+    },
+    {
+      "id": 358,
+      "title": "Checkpointing",
+      "domain": "data_storage"
+    },
+    {
+      "id": 359,
+      "title": "Fuzzy Checkpoint",
+      "domain": "data_storage"
+    },
+    {
+      "id": 360,
+      "title": "ARIES Recovery",
+      "domain": "data_storage"
+    },
+    {
+      "id": 361,
+      "title": "Steal No-Force",
+      "domain": "data_storage"
+    },
+    {
+      "id": 362,
+      "title": "No-Steal Force",
+      "domain": "data_storage"
+    },
+    {
+      "id": 363,
+      "title": "Shadow Paging",
+      "domain": "data_storage"
+    },
+    {
+      "id": 364,
+      "title": "Copy-on-Write Storage",
+      "domain": "data_storage"
+    },
+    {
+      "id": 365,
+      "title": "Log-Structured File System",
+      "domain": "data_storage"
+    },
+    {
+      "id": 366,
+      "title": "Copy-on-Write B-Tree",
+      "domain": "data_storage"
+    },
+    {
+      "id": 367,
+      "title": "Time-Travel Query",
+      "domain": "data_storage"
+    },
+    {
+      "id": 368,
+      "title": "Change Data Capture",
+      "domain": "data_storage"
+    },
+    {
+      "id": 369,
+      "title": "Binlog Replication",
+      "domain": "data_storage"
+    },
+    {
+      "id": 370,
+      "title": "Logical Replication",
+      "domain": "data_storage"
+    },
+    {
+      "id": 371,
+      "title": "Physical Replication",
+      "domain": "data_storage"
+    },
+    {
+      "id": 372,
+      "title": "Synchronous Replication",
+      "domain": "data_storage"
+    },
+    {
+      "id": 373,
+      "title": "Asynchronous Replication",
+      "domain": "data_storage"
+    },
+    {
+      "id": 374,
+      "title": "Semi-Synchronous Replication",
+      "domain": "data_storage"
+    },
+    {
+      "id": 375,
+      "title": "Statement-Based Replication",
+      "domain": "data_storage"
+    },
+    {
+      "id": 376,
+      "title": "Row-Based Replication",
+      "domain": "data_storage"
+    },
+    {
+      "id": 377,
+      "title": "Sharding by Hash",
+      "domain": "data_storage"
+    },
+    {
+      "id": 378,
+      "title": "Sharding by Range",
+      "domain": "data_storage"
+    },
+    {
+      "id": 379,
+      "title": "Sharding by Directory",
+      "domain": "data_storage"
+    },
+    {
+      "id": 380,
+      "title": "Consistent Hashing",
+      "domain": "data_storage"
+    },
+    {
+      "id": 381,
+      "title": "Rendezvous Hashing",
+      "domain": "data_storage"
+    },
+    {
+      "id": 382,
+      "title": "Jump Consistent Hash",
+      "domain": "data_storage"
+    },
+    {
+      "id": 383,
+      "title": "Virtual Nodes",
+      "domain": "data_storage"
+    },
+    {
+      "id": 384,
+      "title": "Hot-Key Splitting",
+      "domain": "data_storage"
+    },
+    {
+      "id": 385,
+      "title": "Secondary Index Fan-Out",
+      "domain": "data_storage"
+    },
+    {
+      "id": 386,
+      "title": "Materialized View",
+      "domain": "data_storage"
+    },
+    {
+      "id": 387,
+      "title": "Covering Index",
+      "domain": "data_storage"
+    },
+    {
+      "id": 388,
+      "title": "Partial Index",
+      "domain": "data_storage"
+    },
+    {
+      "id": 389,
+      "title": "Expression Index",
+      "domain": "data_storage"
+    },
+    {
+      "id": 390,
+      "title": "Clustered Index",
+      "domain": "data_storage"
+    },
+    {
+      "id": 391,
+      "title": "Heap Table",
+      "domain": "data_storage"
+    },
+    {
+      "id": 392,
+      "title": "Columnar Store",
+      "domain": "data_storage"
+    },
+    {
+      "id": 393,
+      "title": "Wide-Column Store",
+      "domain": "data_storage"
+    },
+    {
+      "id": 394,
+      "title": "Document Store",
+      "domain": "data_storage"
+    },
+    {
+      "id": 395,
+      "title": "Key-Value Store",
+      "domain": "data_storage"
+    },
+    {
+      "id": 396,
+      "title": "Graph Store",
+      "domain": "data_storage"
+    },
+    {
+      "id": 397,
+      "title": "Time-Series Store",
+      "domain": "data_storage"
+    },
+    {
+      "id": 398,
+      "title": "Object Store",
+      "domain": "data_storage"
+    },
+    {
+      "id": 399,
+      "title": "Polyglot Persistence",
+      "domain": "data_storage"
+    },
+    {
+      "id": 400,
+      "title": "CQRS Read Model",
+      "domain": "data_storage"
+    },
+    {
+      "id": 401,
+      "title": "Star Schema",
+      "domain": "data_storage"
+    },
+    {
+      "id": 402,
+      "title": "Snowflake Schema",
+      "domain": "data_storage"
+    },
+    {
+      "id": 403,
+      "title": "Data Vault",
+      "domain": "data_storage"
+    },
+    {
+      "id": 404,
+      "title": "Kimball Dimensional Modeling",
+      "domain": "data_storage"
+    },
+    {
+      "id": 405,
+      "title": "Inmon Corporate Information Factory",
+      "domain": "data_storage"
+    },
+    {
+      "id": 406,
+      "title": "Slowly Changing Dimension Type 1",
+      "domain": "data_storage"
+    },
+    {
+      "id": 407,
+      "title": "Slowly Changing Dimension Type 2",
+      "domain": "data_storage"
+    },
+    {
+      "id": 408,
+      "title": "Slowly Changing Dimension Type 3",
+      "domain": "data_storage"
+    },
+    {
+      "id": 409,
+      "title": "Factless Fact Table",
+      "domain": "data_storage"
+    },
+    {
+      "id": 410,
+      "title": "Bridge Table",
+      "domain": "data_storage"
+    },
+    {
+      "id": 411,
+      "title": "Late-Arriving Fact",
+      "domain": "data_storage"
+    },
+    {
+      "id": 412,
+      "title": "Late-Arriving Dimension",
+      "domain": "data_storage"
+    },
+    {
+      "id": 413,
+      "title": "Divide and Conquer",
+      "domain": "algorithm"
+    },
+    {
+      "id": 414,
+      "title": "Dynamic Programming",
+      "domain": "algorithm"
+    },
+    {
+      "id": 415,
+      "title": "Memoization",
+      "domain": "algorithm"
+    },
+    {
+      "id": 416,
+      "title": "Tabulation",
+      "domain": "algorithm"
+    },
+    {
+      "id": 417,
+      "title": "Greedy Algorithm",
+      "domain": "algorithm"
+    },
+    {
+      "id": 418,
+      "title": "Backtracking",
+      "domain": "algorithm"
+    },
+    {
+      "id": 419,
+      "title": "Branch and Bound",
+      "domain": "algorithm"
+    },
+    {
+      "id": 420,
+      "title": "Meet in the Middle",
+      "domain": "algorithm"
+    },
+    {
+      "id": 421,
+      "title": "Sliding Window",
+      "domain": "algorithm"
+    },
+    {
+      "id": 422,
+      "title": "Two Pointers",
+      "domain": "algorithm"
+    },
+    {
+      "id": 423,
+      "title": "Fast and Slow Pointers",
+      "domain": "algorithm"
+    },
+    {
+      "id": 424,
+      "title": "Prefix Sum",
+      "domain": "algorithm"
+    },
+    {
+      "id": 425,
+      "title": "Difference Array",
+      "domain": "algorithm"
+    },
+    {
+      "id": 426,
+      "title": "Binary Search on Answer",
+      "domain": "algorithm"
+    },
+    {
+      "id": 427,
+      "title": "Ternary Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 428,
+      "title": "Exponential Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 429,
+      "title": "Interpolation Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 430,
+      "title": "Jump Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 431,
+      "title": "Fibonacci Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 432,
+      "title": "Quicksort",
+      "domain": "algorithm"
+    },
+    {
+      "id": 433,
+      "title": "Mergesort",
+      "domain": "algorithm"
+    },
+    {
+      "id": 434,
+      "title": "Heapsort",
+      "domain": "algorithm"
+    },
+    {
+      "id": 435,
+      "title": "Introsort",
+      "domain": "algorithm"
+    },
+    {
+      "id": 436,
+      "title": "Timsort",
+      "domain": "algorithm"
+    },
+    {
+      "id": 437,
+      "title": "Insertion Sort",
+      "domain": "algorithm"
+    },
+    {
+      "id": 438,
+      "title": "Selection Sort",
+      "domain": "algorithm"
+    },
+    {
+      "id": 439,
+      "title": "Bubble Sort",
+      "domain": "algorithm"
+    },
+    {
+      "id": 440,
+      "title": "Shell Sort",
+      "domain": "algorithm"
+    },
+    {
+      "id": 441,
+      "title": "Counting Sort",
+      "domain": "algorithm"
+    },
+    {
+      "id": 442,
+      "title": "Radix Sort",
+      "domain": "algorithm"
+    },
+    {
+      "id": 443,
+      "title": "Bucket Sort",
+      "domain": "algorithm"
+    },
+    {
+      "id": 444,
+      "title": "Pigeonhole Sort",
+      "domain": "algorithm"
+    },
+    {
+      "id": 445,
+      "title": "Cycle Sort",
+      "domain": "algorithm"
+    },
+    {
+      "id": 446,
+      "title": "Patience Sort",
+      "domain": "algorithm"
+    },
+    {
+      "id": 447,
+      "title": "Topological Sort Kahn",
+      "domain": "algorithm"
+    },
+    {
+      "id": 448,
+      "title": "Topological Sort DFS",
+      "domain": "algorithm"
+    },
+    {
+      "id": 449,
+      "title": "Dijkstra",
+      "domain": "algorithm"
+    },
+    {
+      "id": 450,
+      "title": "A-Star",
+      "domain": "algorithm"
+    },
+    {
+      "id": 451,
+      "title": "Bellman-Ford",
+      "domain": "algorithm"
+    },
+    {
+      "id": 452,
+      "title": "SPFA",
+      "domain": "algorithm"
+    },
+    {
+      "id": 453,
+      "title": "Floyd-Warshall",
+      "domain": "algorithm"
+    },
+    {
+      "id": 454,
+      "title": "Johnson Algorithm",
+      "domain": "algorithm"
+    },
+    {
+      "id": 455,
+      "title": "Prim",
+      "domain": "algorithm"
+    },
+    {
+      "id": 456,
+      "title": "Kruskal",
+      "domain": "algorithm"
+    },
+    {
+      "id": 457,
+      "title": "Boruvka",
+      "domain": "algorithm"
+    },
+    {
+      "id": 458,
+      "title": "Edmonds Blossom",
+      "domain": "algorithm"
+    },
+    {
+      "id": 459,
+      "title": "Hopcroft-Karp",
+      "domain": "algorithm"
+    },
+    {
+      "id": 460,
+      "title": "Ford-Fulkerson",
+      "domain": "algorithm"
+    },
+    {
+      "id": 461,
+      "title": "Edmonds-Karp",
+      "domain": "algorithm"
+    },
+    {
+      "id": 462,
+      "title": "Dinic",
+      "domain": "algorithm"
+    },
+    {
+      "id": 463,
+      "title": "Push-Relabel",
+      "domain": "algorithm"
+    },
+    {
+      "id": 464,
+      "title": "Min-Cost Max-Flow",
+      "domain": "algorithm"
+    },
+    {
+      "id": 465,
+      "title": "Hungarian Algorithm",
+      "domain": "algorithm"
+    },
+    {
+      "id": 466,
+      "title": "Kuhn-Munkres",
+      "domain": "algorithm"
+    },
+    {
+      "id": 467,
+      "title": "Tarjan SCC",
+      "domain": "algorithm"
+    },
+    {
+      "id": 468,
+      "title": "Kosaraju SCC",
+      "domain": "algorithm"
+    },
+    {
+      "id": 469,
+      "title": "Tarjan Bridges",
+      "domain": "algorithm"
+    },
+    {
+      "id": 470,
+      "title": "Articulation Points",
+      "domain": "algorithm"
+    },
+    {
+      "id": 471,
+      "title": "Euler Tour",
+      "domain": "algorithm"
+    },
+    {
+      "id": 472,
+      "title": "Hierholzer",
+      "domain": "algorithm"
+    },
+    {
+      "id": 473,
+      "title": "Fleury",
+      "domain": "algorithm"
+    },
+    {
+      "id": 474,
+      "title": "LCA Binary Lifting",
+      "domain": "algorithm"
+    },
+    {
+      "id": 475,
+      "title": "LCA Euler RMQ",
+      "domain": "algorithm"
+    },
+    {
+      "id": 476,
+      "title": "Centroid Decomposition",
+      "domain": "algorithm"
+    },
+    {
+      "id": 477,
+      "title": "Heavy-Light Decomposition",
+      "domain": "algorithm"
+    },
+    {
+      "id": 478,
+      "title": "Link-Cut Tree",
+      "domain": "algorithm"
+    },
+    {
+      "id": 479,
+      "title": "Euler Tour Tree",
+      "domain": "algorithm"
+    },
+    {
+      "id": 480,
+      "title": "Mo's Algorithm",
+      "domain": "algorithm"
+    },
+    {
+      "id": 481,
+      "title": "Mo's on Trees",
+      "domain": "algorithm"
+    },
+    {
+      "id": 482,
+      "title": "Sqrt Decomposition",
+      "domain": "algorithm"
+    },
+    {
+      "id": 483,
+      "title": "Square-Root Trick",
+      "domain": "algorithm"
+    },
+    {
+      "id": 484,
+      "title": "Parallel Binary Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 485,
+      "title": "Alien Trick",
+      "domain": "algorithm"
+    },
+    {
+      "id": 486,
+      "title": "Li Chao Tree",
+      "domain": "algorithm"
+    },
+    {
+      "id": 487,
+      "title": "Convex Hull Trick",
+      "domain": "algorithm"
+    },
+    {
+      "id": 488,
+      "title": "Knuth Optimization",
+      "domain": "algorithm"
+    },
+    {
+      "id": 489,
+      "title": "Divide and Conquer Optimization",
+      "domain": "algorithm"
+    },
+    {
+      "id": 490,
+      "title": "Monotone Queue Optimization",
+      "domain": "algorithm"
+    },
+    {
+      "id": 491,
+      "title": "Slope Trick",
+      "domain": "algorithm"
+    },
+    {
+      "id": 492,
+      "title": "SOS DP",
+      "domain": "algorithm"
+    },
+    {
+      "id": 493,
+      "title": "Digit DP",
+      "domain": "algorithm"
+    },
+    {
+      "id": 494,
+      "title": "Bitmask DP",
+      "domain": "algorithm"
+    },
+    {
+      "id": 495,
+      "title": "Tree DP",
+      "domain": "algorithm"
+    },
+    {
+      "id": 496,
+      "title": "Rerooting DP",
+      "domain": "algorithm"
+    },
+    {
+      "id": 497,
+      "title": "Knapsack DP",
+      "domain": "algorithm"
+    },
+    {
+      "id": 498,
+      "title": "LIS Patience",
+      "domain": "algorithm"
+    },
+    {
+      "id": 499,
+      "title": "LCS DP",
+      "domain": "algorithm"
+    },
+    {
+      "id": 500,
+      "title": "Edit Distance",
+      "domain": "algorithm"
+    },
+    {
+      "id": 501,
+      "title": "Hirschberg",
+      "domain": "algorithm"
+    },
+    {
+      "id": 502,
+      "title": "KMP",
+      "domain": "algorithm"
+    },
+    {
+      "id": 503,
+      "title": "Z-Algorithm",
+      "domain": "algorithm"
+    },
+    {
+      "id": 504,
+      "title": "Rabin-Karp",
+      "domain": "algorithm"
+    },
+    {
+      "id": 505,
+      "title": "Boyer-Moore",
+      "domain": "algorithm"
+    },
+    {
+      "id": 506,
+      "title": "Boyer-Moore-Horspool",
+      "domain": "algorithm"
+    },
+    {
+      "id": 507,
+      "title": "Sunday Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 508,
+      "title": "Manacher",
+      "domain": "algorithm"
+    },
+    {
+      "id": 509,
+      "title": "Palindromic Tree",
+      "domain": "algorithm"
+    },
+    {
+      "id": 510,
+      "title": "Lyndon Factorization",
+      "domain": "algorithm"
+    },
+    {
+      "id": 511,
+      "title": "Duval Algorithm",
+      "domain": "algorithm"
+    },
+    {
+      "id": 512,
+      "title": "SA-IS",
+      "domain": "algorithm"
+    },
+    {
+      "id": 513,
+      "title": "DC3 Suffix Array",
+      "domain": "algorithm"
+    },
+    {
+      "id": 514,
+      "title": "Kasai LCP",
+      "domain": "algorithm"
+    },
+    {
+      "id": 515,
+      "title": "FFT",
+      "domain": "algorithm"
+    },
+    {
+      "id": 516,
+      "title": "NTT",
+      "domain": "algorithm"
+    },
+    {
+      "id": 517,
+      "title": "FWHT",
+      "domain": "algorithm"
+    },
+    {
+      "id": 518,
+      "title": "Karatsuba",
+      "domain": "algorithm"
+    },
+    {
+      "id": 519,
+      "title": "Toom-Cook",
+      "domain": "algorithm"
+    },
+    {
+      "id": 520,
+      "title": "Sch\u00f6nhage-Strassen",
+      "domain": "algorithm"
+    },
+    {
+      "id": 521,
+      "title": "Miller-Rabin",
+      "domain": "algorithm"
+    },
+    {
+      "id": 522,
+      "title": "Pollard's Rho",
+      "domain": "algorithm"
+    },
+    {
+      "id": 523,
+      "title": "Sieve of Eratosthenes",
+      "domain": "algorithm"
+    },
+    {
+      "id": 524,
+      "title": "Linear Sieve",
+      "domain": "algorithm"
+    },
+    {
+      "id": 525,
+      "title": "Segmented Sieve",
+      "domain": "algorithm"
+    },
+    {
+      "id": 526,
+      "title": "Extended Euclidean",
+      "domain": "algorithm"
+    },
+    {
+      "id": 527,
+      "title": "Chinese Remainder Theorem",
+      "domain": "algorithm"
+    },
+    {
+      "id": 528,
+      "title": "Garner's Algorithm",
+      "domain": "algorithm"
+    },
+    {
+      "id": 529,
+      "title": "Baby-Step Giant-Step",
+      "domain": "algorithm"
+    },
+    {
+      "id": 530,
+      "title": "Pohlig-Hellman",
+      "domain": "algorithm"
+    },
+    {
+      "id": 531,
+      "title": "Tonelli-Shanks",
+      "domain": "algorithm"
+    },
+    {
+      "id": 532,
+      "title": "Berlekamp-Massey",
+      "domain": "algorithm"
+    },
+    {
+      "id": 533,
+      "title": "Gaussian Elimination",
+      "domain": "algorithm"
+    },
+    {
+      "id": 534,
+      "title": "Bareiss Algorithm",
+      "domain": "algorithm"
+    },
+    {
+      "id": 535,
+      "title": "Simplex Algorithm",
+      "domain": "algorithm"
+    },
+    {
+      "id": 536,
+      "title": "Interior Point Method",
+      "domain": "algorithm"
+    },
+    {
+      "id": 537,
+      "title": "Hungarian for Assignment",
+      "domain": "algorithm"
+    },
+    {
+      "id": 538,
+      "title": "Gale-Shapley",
+      "domain": "algorithm"
+    },
+    {
+      "id": 539,
+      "title": "Stable Marriage",
+      "domain": "algorithm"
+    },
+    {
+      "id": 540,
+      "title": "Maximum Independent Set Heuristic",
+      "domain": "algorithm"
+    },
+    {
+      "id": 541,
+      "title": "2-SAT",
+      "domain": "algorithm"
+    },
+    {
+      "id": 542,
+      "title": "DPLL",
+      "domain": "algorithm"
+    },
+    {
+      "id": 543,
+      "title": "CDCL",
+      "domain": "algorithm"
+    },
+    {
+      "id": 544,
+      "title": "Resolution Theorem Proving",
+      "domain": "algorithm"
+    },
+    {
+      "id": 545,
+      "title": "Unification",
+      "domain": "algorithm"
+    },
+    {
+      "id": 546,
+      "title": "Robinson Unification",
+      "domain": "algorithm"
+    },
+    {
+      "id": 547,
+      "title": "Occurs Check",
+      "domain": "algorithm"
+    },
+    {
+      "id": 548,
+      "title": "Alpha-Beta Pruning",
+      "domain": "algorithm"
+    },
+    {
+      "id": 549,
+      "title": "Negamax",
+      "domain": "algorithm"
+    },
+    {
+      "id": 550,
+      "title": "Minimax",
+      "domain": "algorithm"
+    },
+    {
+      "id": 551,
+      "title": "Expectimax",
+      "domain": "algorithm"
+    },
+    {
+      "id": 552,
+      "title": "Monte Carlo Tree Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 553,
+      "title": "UCB1",
+      "domain": "algorithm"
+    },
+    {
+      "id": 554,
+      "title": "Thompson Sampling",
+      "domain": "algorithm"
+    },
+    {
+      "id": 555,
+      "title": "Simulated Annealing",
+      "domain": "algorithm"
+    },
+    {
+      "id": 556,
+      "title": "Genetic Algorithm",
+      "domain": "algorithm"
+    },
+    {
+      "id": 557,
+      "title": "Differential Evolution",
+      "domain": "algorithm"
+    },
+    {
+      "id": 558,
+      "title": "Particle Swarm Optimization",
+      "domain": "algorithm"
+    },
+    {
+      "id": 559,
+      "title": "Ant Colony Optimization",
+      "domain": "algorithm"
+    },
+    {
+      "id": 560,
+      "title": "Tabu Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 561,
+      "title": "Iterated Local Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 562,
+      "title": "Variable Neighborhood Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 563,
+      "title": "Beam Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 564,
+      "title": "Iterative Deepening",
+      "domain": "algorithm"
+    },
+    {
+      "id": 565,
+      "title": "IDA-Star",
+      "domain": "algorithm"
+    },
+    {
+      "id": 566,
+      "title": "SMA-Star",
+      "domain": "algorithm"
+    },
+    {
+      "id": 567,
+      "title": "Bidirectional Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 568,
+      "title": "Uniform Cost Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 569,
+      "title": "Breadth-First Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 570,
+      "title": "Depth-First Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 571,
+      "title": "Depth-Limited Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 572,
+      "title": "Iterative Deepening DFS",
+      "domain": "algorithm"
+    },
+    {
+      "id": 573,
+      "title": "Best-First Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 574,
+      "title": "Hill Climbing",
+      "domain": "algorithm"
+    },
+    {
+      "id": 575,
+      "title": "Random Restart Hill Climbing",
+      "domain": "algorithm"
+    },
+    {
+      "id": 576,
+      "title": "Gradient Descent",
+      "domain": "algorithm"
+    },
+    {
+      "id": 577,
+      "title": "Stochastic Gradient Descent",
+      "domain": "algorithm"
+    },
+    {
+      "id": 578,
+      "title": "Adam Optimizer",
+      "domain": "algorithm"
+    },
+    {
+      "id": 579,
+      "title": "Newton-Raphson",
+      "domain": "algorithm"
+    },
+    {
+      "id": 580,
+      "title": "Secant Method",
+      "domain": "algorithm"
+    },
+    {
+      "id": 581,
+      "title": "Bisection Method",
+      "domain": "algorithm"
+    },
+    {
+      "id": 582,
+      "title": "Golden Section Search",
+      "domain": "algorithm"
+    },
+    {
+      "id": 583,
+      "title": "Nelder-Mead",
+      "domain": "algorithm"
+    },
+    {
+      "id": 584,
+      "title": "Levenberg-Marquardt",
+      "domain": "algorithm"
+    },
+    {
+      "id": 585,
+      "title": "Conjugate Gradient",
+      "domain": "algorithm"
+    },
+    {
+      "id": 586,
+      "title": "L-BFGS",
+      "domain": "algorithm"
+    },
+    {
+      "id": 587,
+      "title": "Coordinate Descent",
+      "domain": "algorithm"
+    },
+    {
+      "id": 588,
+      "title": "Proximal Gradient",
+      "domain": "algorithm"
+    },
+    {
+      "id": 589,
+      "title": "ADMM",
+      "domain": "algorithm"
+    },
+    {
+      "id": 590,
+      "title": "Expectation-Maximization",
+      "domain": "algorithm"
+    },
+    {
+      "id": 591,
+      "title": "Gibbs Sampling",
+      "domain": "algorithm"
+    },
+    {
+      "id": 592,
+      "title": "Metropolis-Hastings",
+      "domain": "algorithm"
+    },
+    {
+      "id": 593,
+      "title": "Hamiltonian Monte Carlo",
+      "domain": "algorithm"
+    },
+    {
+      "id": 594,
+      "title": "NUTS",
+      "domain": "algorithm"
+    },
+    {
+      "id": 595,
+      "title": "Kalman Filter",
+      "domain": "algorithm"
+    },
+    {
+      "id": 596,
+      "title": "Extended Kalman Filter",
+      "domain": "algorithm"
+    },
+    {
+      "id": 597,
+      "title": "Particle Filter",
+      "domain": "algorithm"
+    },
+    {
+      "id": 598,
+      "title": "Viterbi",
+      "domain": "algorithm"
+    },
+    {
+      "id": 599,
+      "title": "Forward-Backward",
+      "domain": "algorithm"
+    },
+    {
+      "id": 600,
+      "title": "Baum-Welch",
+      "domain": "algorithm"
+    },
+    {
+      "id": 601,
+      "title": "CYK",
+      "domain": "algorithm"
+    },
+    {
+      "id": 602,
+      "title": "Earley Parser",
+      "domain": "algorithm"
+    },
+    {
+      "id": 603,
+      "title": "Recursive Descent",
+      "domain": "algorithm"
+    },
+    {
+      "id": 604,
+      "title": "Pratt Parser",
+      "domain": "algorithm"
+    },
+    {
+      "id": 605,
+      "title": "Shunting Yard",
+      "domain": "algorithm"
+    },
+    {
+      "id": 606,
+      "title": "LR Parser",
+      "domain": "algorithm"
+    },
+    {
+      "id": 607,
+      "title": "LALR Parser",
+      "domain": "algorithm"
+    },
+    {
+      "id": 608,
+      "title": "GLR Parser",
+      "domain": "algorithm"
+    },
+    {
+      "id": 609,
+      "title": "Packrat Parser",
+      "domain": "algorithm"
+    },
+    {
+      "id": 610,
+      "title": "PEG Parser",
+      "domain": "algorithm"
+    },
+    {
+      "id": 611,
+      "title": "Lexer Generator",
+      "domain": "algorithm"
+    },
+    {
+      "id": 612,
+      "title": "Visitor Tree Walk",
+      "domain": "algorithm"
+    },
+    {
+      "id": 613,
+      "title": "Single-Pass Compiler",
+      "domain": "algorithm"
+    },
+    {
+      "id": 614,
+      "title": "Multi-Pass Compiler",
+      "domain": "algorithm"
+    },
+    {
+      "id": 615,
+      "title": "SSA Form",
+      "domain": "algorithm"
+    },
+    {
+      "id": 616,
+      "title": "Register Allocation Graph Coloring",
+      "domain": "algorithm"
+    },
+    {
+      "id": 617,
+      "title": "Linear Scan Register Allocation",
+      "domain": "algorithm"
+    },
+    {
+      "id": 618,
+      "title": "Instruction Scheduling",
+      "domain": "algorithm"
+    },
+    {
+      "id": 619,
+      "title": "Peephole Optimization",
+      "domain": "algorithm"
+    },
+    {
+      "id": 620,
+      "title": "Constant Folding",
+      "domain": "algorithm"
+    },
+    {
+      "id": 621,
+      "title": "Constant Propagation",
+      "domain": "algorithm"
+    },
+    {
+      "id": 622,
+      "title": "Dead Code Elimination",
+      "domain": "algorithm"
+    },
+    {
+      "id": 623,
+      "title": "Common Subexpression Elimination",
+      "domain": "algorithm"
+    },
+    {
+      "id": 624,
+      "title": "Loop-Invariant Code Motion",
+      "domain": "algorithm"
+    },
+    {
+      "id": 625,
+      "title": "Strength Reduction",
+      "domain": "algorithm"
+    },
+    {
+      "id": 626,
+      "title": "Tail Call Elimination",
+      "domain": "algorithm"
+    },
+    {
+      "id": 627,
+      "title": "Inliner",
+      "domain": "algorithm"
+    },
+    {
+      "id": 628,
+      "title": "Devirtualization",
+      "domain": "algorithm"
+    },
+    {
+      "id": 629,
+      "title": "Escape Analysis",
+      "domain": "algorithm"
+    },
+    {
+      "id": 630,
+      "title": "Points-To Analysis",
+      "domain": "algorithm"
+    },
+    {
+      "id": 631,
+      "title": "Dataflow Analysis",
+      "domain": "algorithm"
+    },
+    {
+      "id": 632,
+      "title": "Abstract Interpretation",
+      "domain": "algorithm"
+    },
+    {
+      "id": 633,
+      "title": "Symbolic Execution",
+      "domain": "algorithm"
+    },
+    {
+      "id": 634,
+      "title": "Concolic Testing",
+      "domain": "algorithm"
+    },
+    {
+      "id": 635,
+      "title": "Bounded Model Checking",
+      "domain": "algorithm"
+    },
+    {
+      "id": 636,
+      "title": "K-Induction",
+      "domain": "algorithm"
+    },
+    {
+      "id": 637,
+      "title": "IC3 PDR",
+      "domain": "algorithm"
+    },
+    {
+      "id": 638,
+      "title": "Craig Interpolation",
+      "domain": "algorithm"
+    },
+    {
+      "id": 639,
+      "title": "SMT Solving",
+      "domain": "algorithm"
+    },
+    {
+      "id": 640,
+      "title": "SAT Solving",
+      "domain": "algorithm"
+    },
+    {
+      "id": 641,
+      "title": "Resolution Proof",
+      "domain": "algorithm"
+    },
+    {
+      "id": 642,
+      "title": "CDCL Learning",
+      "domain": "algorithm"
+    },
+    {
+      "id": 643,
+      "title": "Watched Literals",
+      "domain": "algorithm"
+    },
+    {
+      "id": 644,
+      "title": "Two-Watched Literal",
+      "domain": "algorithm"
+    },
+    {
+      "id": 645,
+      "title": "VSIDS",
+      "domain": "algorithm"
+    },
+    {
+      "id": 646,
+      "title": "Phase Saving",
+      "domain": "algorithm"
+    },
+    {
+      "id": 647,
+      "title": "Restarts in SAT",
+      "domain": "algorithm"
+    },
+    {
+      "id": 648,
+      "title": "Pipes and Filters",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 649,
+      "title": "Message Channel",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 650,
+      "title": "Point-to-Point Channel",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 651,
+      "title": "Publish-Subscribe Channel",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 652,
+      "title": "Datatype Channel",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 653,
+      "title": "Invalid Message Channel",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 654,
+      "title": "Dead Letter Channel",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 655,
+      "title": "Guaranteed Delivery",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 656,
+      "title": "Channel Adapter",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 657,
+      "title": "Messaging Bridge",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 658,
+      "title": "Message Bus",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 659,
+      "title": "Message Router",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 660,
+      "title": "Content-Based Router",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 661,
+      "title": "Message Filter",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 662,
+      "title": "Dynamic Router",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 663,
+      "title": "Recipient List",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 664,
+      "title": "Splitter",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 665,
+      "title": "Aggregator",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 666,
+      "title": "Resequencer",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 667,
+      "title": "Composed Message Processor",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 668,
+      "title": "Scatter-Gather Messaging",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 669,
+      "title": "Routing Slip",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 670,
+      "title": "Process Manager EIP",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 671,
+      "title": "Message Broker",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 672,
+      "title": "Message Translator",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 673,
+      "title": "Envelope Wrapper",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 674,
+      "title": "Content Enricher",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 675,
+      "title": "Content Filter",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 676,
+      "title": "Claim Check",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 677,
+      "title": "Normalizer",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 678,
+      "title": "Canonical Data Model",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 679,
+      "title": "Messaging Mapper",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 680,
+      "title": "Message Endpoint",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 681,
+      "title": "Messaging Gateway",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 682,
+      "title": "Messaging Mapper Gateway",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 683,
+      "title": "Transactional Client",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 684,
+      "title": "Polling Consumer",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 685,
+      "title": "Event-Driven Consumer",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 686,
+      "title": "Competing Consumers",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 687,
+      "title": "Message Dispatcher",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 688,
+      "title": "Selective Consumer",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 689,
+      "title": "Durable Subscriber",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 690,
+      "title": "Idempotent Receiver",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 691,
+      "title": "Service Activator",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 692,
+      "title": "Request-Reply",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 693,
+      "title": "Return Address",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 694,
+      "title": "Correlation Identifier",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 695,
+      "title": "Message Sequence",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 696,
+      "title": "Message Expiration",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 697,
+      "title": "Format Indicator",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 698,
+      "title": "Wire Tap",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 699,
+      "title": "Control Bus",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 700,
+      "title": "Detour",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 701,
+      "title": "Channel Purger",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 702,
+      "title": "Test Message",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 703,
+      "title": "Smart Proxy",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 704,
+      "title": "Channel Interceptor",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 705,
+      "title": "Store and Forward",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 706,
+      "title": "Competing Consumer Autoscaling",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 707,
+      "title": "Poison Message Handling",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 708,
+      "title": "Exactly-Once Delivery Attempt",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 709,
+      "title": "At-Least-Once Delivery",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 710,
+      "title": "At-Most-Once Delivery",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 711,
+      "title": "Effective Once Processing",
+      "domain": "integration_eip"
+    },
+    {
+      "id": 712,
+      "title": "Atomic Design",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 713,
+      "title": "Design Tokens",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 714,
+      "title": "BEM",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 715,
+      "title": "SMACSS",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 716,
+      "title": "OOCSS",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 717,
+      "title": "ITCSS",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 718,
+      "title": "CUBE CSS",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 719,
+      "title": "Utility-First CSS",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 720,
+      "title": "CSS Modules",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 721,
+      "title": "CSS-in-JS",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 722,
+      "title": "Shadow DOM Encapsulation",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 723,
+      "title": "Web Components",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 724,
+      "title": "Virtual DOM",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 725,
+      "title": "Incremental DOM",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 726,
+      "title": "Fine-Grained Reactivity",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 727,
+      "title": "Signals",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 728,
+      "title": "Unidirectional Data Flow",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 729,
+      "title": "Flux",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 730,
+      "title": "Redux",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 731,
+      "title": "Elm Architecture",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 732,
+      "title": "Model-View-Intent",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 733,
+      "title": "Container Presenter Split",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 734,
+      "title": "Smart and Dumb Components",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 735,
+      "title": "Compound Component",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 736,
+      "title": "Render Props",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 737,
+      "title": "Higher-Order Component",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 738,
+      "title": "Custom Hook",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 739,
+      "title": "Controlled Component",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 740,
+      "title": "Uncontrolled Component",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 741,
+      "title": "Lifting State Up",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 742,
+      "title": "State Colocation",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 743,
+      "title": "Server Components",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 744,
+      "title": "Islands Architecture",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 745,
+      "title": "Resumability",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 746,
+      "title": "Partial Hydration",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 747,
+      "title": "Progressive Hydration",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 748,
+      "title": "Streaming SSR",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 749,
+      "title": "Static Site Generation",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 750,
+      "title": "Incremental Static Regeneration",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 751,
+      "title": "Prerendering",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 752,
+      "title": "Progressive Enhancement",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 753,
+      "title": "Graceful Degradation",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 754,
+      "title": "Mobile First",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 755,
+      "title": "Responsive Web Design",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 756,
+      "title": "Adaptive Layout",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 757,
+      "title": "Intrinsic Layout",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 758,
+      "title": "Container Queries",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 759,
+      "title": "Fluid Type",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 760,
+      "title": "Modular Scale Typography",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 761,
+      "title": "8-Point Grid",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 762,
+      "title": "Baseline Grid",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 763,
+      "title": "Optical Alignment",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 764,
+      "title": "F-Pattern Layout",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 765,
+      "title": "Z-Pattern Layout",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 766,
+      "title": "Holy Grail Layout",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 767,
+      "title": "Card Layout",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 768,
+      "title": "Bento Grid",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 769,
+      "title": "Masonry Grid",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 770,
+      "title": "Split Screen Hero",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 771,
+      "title": "Sticky Stack Chapters",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 772,
+      "title": "Horizontal Cinema Rail",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 773,
+      "title": "Kinetic Type",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 774,
+      "title": "Mask Reveal",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 775,
+      "title": "Parallax Layers",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 776,
+      "title": "Scroll Scrub",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 777,
+      "title": "Grade-Shift Interaction",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 778,
+      "title": "Skeleton Screen",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 779,
+      "title": "Optimistic UI",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 780,
+      "title": "Pessimistic UI Lock",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 781,
+      "title": "Infinite Scroll",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 782,
+      "title": "Virtualized List",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 783,
+      "title": "Windowing",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 784,
+      "title": "Pagination",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 785,
+      "title": "Cursor Pagination UI",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 786,
+      "title": "Command Palette",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 787,
+      "title": "Keyboard-First Navigation",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 788,
+      "title": "Focus Trap",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 789,
+      "title": "Skip Link",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 790,
+      "title": "Live Region",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 791,
+      "title": "ARIA Disclosure",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 792,
+      "title": "Roving Tabindex",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 793,
+      "title": "Prefers Reduced Motion",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 794,
+      "title": "Color Contrast AA",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 795,
+      "title": "Color Contrast AAA",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 796,
+      "title": "Dark Mode Tokens",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 797,
+      "title": "Theming via CSS Variables",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 798,
+      "title": "Anti-Convergence Ledger",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 799,
+      "title": "One Accent Rule",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 800,
+      "title": "Hero Discipline",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 801,
+      "title": "Bespoke Chrome",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 802,
+      "title": "Eyebrow Ration",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 803,
+      "title": "Measure Cap",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 804,
+      "title": "Type Pairing",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 805,
+      "title": "Material World Palette",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 806,
+      "title": "REST",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 807,
+      "title": "HATEOAS",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 808,
+      "title": "JSON:API",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 809,
+      "title": "GraphQL",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 810,
+      "title": "gRPC",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 811,
+      "title": "tRPC",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 812,
+      "title": "SOAP",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 813,
+      "title": "XML-RPC",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 814,
+      "title": "JSON-RPC",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 815,
+      "title": "XMLHttpRequest Era Pattern",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 816,
+      "title": "WebSocket",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 817,
+      "title": "Server-Sent Events",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 818,
+      "title": "Long Polling",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 819,
+      "title": "Short Polling",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 820,
+      "title": "Webhook",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 821,
+      "title": "Callback URL",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 822,
+      "title": "OAuth 2 Authorization Code",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 823,
+      "title": "OAuth 2 PKCE",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 824,
+      "title": "OAuth 2 Client Credentials",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 825,
+      "title": "OAuth 2 Device Code",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 826,
+      "title": "OpenID Connect",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 827,
+      "title": "SAML",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 828,
+      "title": "JWT Bearer",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 829,
+      "title": "mTLS",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 830,
+      "title": "API Key",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 831,
+      "title": "HMAC Request Signing",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 832,
+      "title": "Idempotent PUT",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 833,
+      "title": "Safe GET",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 834,
+      "title": "Conditional Request",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 835,
+      "title": "ETag",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 836,
+      "title": "Last-Modified",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 837,
+      "title": "Optimistic Concurrency HTTP",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 838,
+      "title": "Problem Details RFC 7807",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 839,
+      "title": "Pagination Cursor",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 840,
+      "title": "Pagination Offset",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 841,
+      "title": "Sparse Fieldsets",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 842,
+      "title": "Bulk Endpoint",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 843,
+      "title": "Batch Request",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 844,
+      "title": "Versioning by URL",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 845,
+      "title": "Versioning by Header",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 846,
+      "title": "Versioning by Content Type",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 847,
+      "title": "Deprecation Header",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 848,
+      "title": "Rate-Limit Headers",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 849,
+      "title": "Traceparent",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 850,
+      "title": "Correlation ID Header",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 851,
+      "title": "Idempotency-Key Header",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 852,
+      "title": "Content Negotiation",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 853,
+      "title": "Hypermedia Control",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 854,
+      "title": "RPC over HTTP",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 855,
+      "title": "Cap'n Proto",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 856,
+      "title": "Protocol Buffers",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 857,
+      "title": "Avro",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 858,
+      "title": "Thrift",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 859,
+      "title": "MessagePack",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 860,
+      "title": "CBOR",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 861,
+      "title": "FlatBuffers",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 862,
+      "title": "SBE",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 863,
+      "title": "Defense in Depth",
+      "domain": "security"
+    },
+    {
+      "id": 864,
+      "title": "Zero Trust",
+      "domain": "security"
+    },
+    {
+      "id": 865,
+      "title": "Assume Breach",
+      "domain": "security"
+    },
+    {
+      "id": 866,
+      "title": "Least Privilege",
+      "domain": "security"
+    },
+    {
+      "id": 867,
+      "title": "Need to Know",
+      "domain": "security"
+    },
+    {
+      "id": 868,
+      "title": "Separation of Duties",
+      "domain": "security"
+    },
+    {
+      "id": 869,
+      "title": "Secure by Default",
+      "domain": "security"
+    },
+    {
+      "id": 870,
+      "title": "Secure by Design",
+      "domain": "security"
+    },
+    {
+      "id": 871,
+      "title": "Threat Modeling STRIDE",
+      "domain": "security"
+    },
+    {
+      "id": 872,
+      "title": "Threat Modeling PASTA",
+      "domain": "security"
+    },
+    {
+      "id": 873,
+      "title": "Attack Tree",
+      "domain": "security"
+    },
+    {
+      "id": 874,
+      "title": "Abuse Case",
+      "domain": "security"
+    },
+    {
+      "id": 875,
+      "title": "Security Champion",
+      "domain": "security"
+    },
+    {
+      "id": 876,
+      "title": "Input Validation",
+      "domain": "security"
+    },
+    {
+      "id": 877,
+      "title": "Output Encoding",
+      "domain": "security"
+    },
+    {
+      "id": 878,
+      "title": "Parameterized Query",
+      "domain": "security"
+    },
+    {
+      "id": 879,
+      "title": "Prepared Statement",
+      "domain": "security"
+    },
+    {
+      "id": 880,
+      "title": "Allowlist Validation",
+      "domain": "security"
+    },
+    {
+      "id": 881,
+      "title": "Denylist Avoidance",
+      "domain": "security"
+    },
+    {
+      "id": 882,
+      "title": "Canonicalization",
+      "domain": "security"
+    },
+    {
+      "id": 883,
+      "title": "Path Traversal Guard",
+      "domain": "security"
+    },
+    {
+      "id": 884,
+      "title": "CSRF Synchronizer Token",
+      "domain": "security"
+    },
+    {
+      "id": 885,
+      "title": "SameSite Cookie",
+      "domain": "security"
+    },
+    {
+      "id": 886,
+      "title": "Content Security Policy",
+      "domain": "security"
+    },
+    {
+      "id": 887,
+      "title": "Trusted Types",
+      "domain": "security"
+    },
+    {
+      "id": 888,
+      "title": "Subresource Integrity",
+      "domain": "security"
+    },
+    {
+      "id": 889,
+      "title": "CORS Least Privilege",
+      "domain": "security"
+    },
+    {
+      "id": 890,
+      "title": "Clickjacking Frame Guard",
+      "domain": "security"
+    },
+    {
+      "id": 891,
+      "title": "Password Hashing Argon2",
+      "domain": "security"
+    },
+    {
+      "id": 892,
+      "title": "Password Hashing bcrypt",
+      "domain": "security"
+    },
+    {
+      "id": 893,
+      "title": "Password Hashing scrypt",
+      "domain": "security"
+    },
+    {
+      "id": 894,
+      "title": "Salted Hash",
+      "domain": "security"
+    },
+    {
+      "id": 895,
+      "title": "Pepper",
+      "domain": "security"
+    },
+    {
+      "id": 896,
+      "title": "Key Stretching",
+      "domain": "security"
+    },
+    {
+      "id": 897,
+      "title": "Envelope Encryption",
+      "domain": "security"
+    },
+    {
+      "id": 898,
+      "title": "Envelope Key Wrapping",
+      "domain": "security"
+    },
+    {
+      "id": 899,
+      "title": "KEK DEK Split",
+      "domain": "security"
+    },
+    {
+      "id": 900,
+      "title": "HSM Offload",
+      "domain": "security"
+    },
+    {
+      "id": 901,
+      "title": "KMS Envelope",
+      "domain": "security"
+    },
+    {
+      "id": 902,
+      "title": "Secret Rotation",
+      "domain": "security"
+    },
+    {
+      "id": 903,
+      "title": "Short-Lived Credentials",
+      "domain": "security"
+    },
+    {
+      "id": 904,
+      "title": "Workload Identity",
+      "domain": "security"
+    },
+    {
+      "id": 905,
+      "title": "SPIFFE SVID",
+      "domain": "security"
+    },
+    {
+      "id": 906,
+      "title": "Mutual TLS Mesh",
+      "domain": "security"
+    },
+    {
+      "id": 907,
+      "title": "Certificate Pinning",
+      "domain": "security"
+    },
+    {
+      "id": 908,
+      "title": "OCSP Stapling",
+      "domain": "security"
+    },
+    {
+      "id": 909,
+      "title": "Certificate Transparency",
+      "domain": "security"
+    },
+    {
+      "id": 910,
+      "title": "Secure Random",
+      "domain": "security"
+    },
+    {
+      "id": 911,
+      "title": "Constant-Time Compare",
+      "domain": "security"
+    },
+    {
+      "id": 912,
+      "title": "Timing-Safe Equality",
+      "domain": "security"
+    },
+    {
+      "id": 913,
+      "title": "Memory Zeroization",
+      "domain": "security"
+    },
+    {
+      "id": 914,
+      "title": "ASLR",
+      "domain": "security"
+    },
+    {
+      "id": 915,
+      "title": "DEP NX",
+      "domain": "security"
+    },
+    {
+      "id": 916,
+      "title": "CFI",
+      "domain": "security"
+    },
+    {
+      "id": 917,
+      "title": "Stack Canary",
+      "domain": "security"
+    },
+    {
+      "id": 918,
+      "title": "Safe Stack",
+      "domain": "security"
+    },
+    {
+      "id": 919,
+      "title": "Bounds Sanitizer",
+      "domain": "security"
+    },
+    {
+      "id": 920,
+      "title": "Fuzzing",
+      "domain": "security"
+    },
+    {
+      "id": 921,
+      "title": "Coverage-Guided Fuzzing",
+      "domain": "security"
+    },
+    {
+      "id": 922,
+      "title": "Property-Based Testing",
+      "domain": "security"
+    },
+    {
+      "id": 923,
+      "title": "Fault Injection",
+      "domain": "security"
+    },
+    {
+      "id": 924,
+      "title": "Chaos Engineering",
+      "domain": "security"
+    },
+    {
+      "id": 925,
+      "title": "Red Team Exercise",
+      "domain": "security"
+    },
+    {
+      "id": 926,
+      "title": "Purple Team",
+      "domain": "security"
+    },
+    {
+      "id": 927,
+      "title": "Tabletop Incident",
+      "domain": "security"
+    },
+    {
+      "id": 928,
+      "title": "SBOM",
+      "domain": "security"
+    },
+    {
+      "id": 929,
+      "title": "SLSA Provenance",
+      "domain": "security"
+    },
+    {
+      "id": 930,
+      "title": "Reproducible Build",
+      "domain": "security"
+    },
+    {
+      "id": 931,
+      "title": "Signed Commit",
+      "domain": "security"
+    },
+    {
+      "id": 932,
+      "title": "Signed Artifact",
+      "domain": "security"
+    },
+    {
+      "id": 933,
+      "title": "Supply-Chain Leveling",
+      "domain": "security"
+    },
+    {
+      "id": 934,
+      "title": "Dependency Pinning",
+      "domain": "security"
+    },
+    {
+      "id": 935,
+      "title": "Vendoring",
+      "domain": "security"
+    },
+    {
+      "id": 936,
+      "title": "Sandboxing",
+      "domain": "security"
+    },
+    {
+      "id": 937,
+      "title": "Capability-Based Security",
+      "domain": "security"
+    },
+    {
+      "id": 938,
+      "title": "Object Capabilities",
+      "domain": "security"
+    },
+    {
+      "id": 939,
+      "title": "W^X",
+      "domain": "security"
+    },
+    {
+      "id": 940,
+      "title": "Seccomp",
+      "domain": "security"
+    },
+    {
+      "id": 941,
+      "title": "AppArmor",
+      "domain": "security"
+    },
+    {
+      "id": 942,
+      "title": "SELinux MAC",
+      "domain": "security"
+    },
+    {
+      "id": 943,
+      "title": "Landlock",
+      "domain": "security"
+    },
+    {
+      "id": 944,
+      "title": "Test Pyramid",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 945,
+      "title": "Test Diamond",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 946,
+      "title": "Testing Trophy",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 947,
+      "title": "Arrange-Act-Assert",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 948,
+      "title": "Given-When-Then",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 949,
+      "title": "Four-Phase Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 950,
+      "title": "Humble Object",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 951,
+      "title": "Test Double",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 952,
+      "title": "Dummy",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 953,
+      "title": "Fake",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 954,
+      "title": "Stub",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 955,
+      "title": "Spy",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 956,
+      "title": "Mock",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 957,
+      "title": "Contract Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 958,
+      "title": "Consumer-Driven Contract",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 959,
+      "title": "Pact Testing",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 960,
+      "title": "Characterization Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 961,
+      "title": "Golden Master",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 962,
+      "title": "Approval Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 963,
+      "title": "Snapshot Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 964,
+      "title": "Property Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 965,
+      "title": "Metamorphic Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 966,
+      "title": "Mutation Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 967,
+      "title": "Fuzz Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 968,
+      "title": "Soak Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 969,
+      "title": "Load Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 970,
+      "title": "Stress Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 971,
+      "title": "Spike Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 972,
+      "title": "Break-Point Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 973,
+      "title": "Endurance Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 974,
+      "title": "Smoke Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 975,
+      "title": "Sanity Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 976,
+      "title": "Regression Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 977,
+      "title": "Canary Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 978,
+      "title": "Exploratory Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 979,
+      "title": "Session-Based Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 980,
+      "title": "Pair Testing",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 981,
+      "title": "Bug Bash",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 982,
+      "title": "Chaos Test",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 983,
+      "title": "Game Day",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 984,
+      "title": "Error Budget",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 985,
+      "title": "SLO",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 986,
+      "title": "SLI",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 987,
+      "title": "SLA",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 988,
+      "title": "Toil Reduction",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 989,
+      "title": "Blameless Postmortem",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 990,
+      "title": "Five Whys",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 991,
+      "title": "Fishbone Diagram",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 992,
+      "title": "Fault Tree Analysis",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 993,
+      "title": "FMEA",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 994,
+      "title": "Hazard Analysis",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 995,
+      "title": "Static Analysis",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 996,
+      "title": "Linter Rule",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 997,
+      "title": "Type-Driven Design",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 998,
+      "title": "Parse Don't Validate",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 999,
+      "title": "Make Illegal States Unrepresentable",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1000,
+      "title": "Newtype Pattern",
+      "domain": "testing_quality"
+    }
+  ]
+}
