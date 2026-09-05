@@ -18,14 +18,18 @@ sys.path.insert(0, str(HERE))
 
 from loan_id_resolver import (  # noqa: E402
     BLOB_COLUMN_TYPES,
+    HERE,
     MatchResult,
+    app_dir,
     build_probe_sql,
     build_static_candidates,
     detect_single_table,
     extract_linked_ids,
     group_candidates_by_table,
     invalidate_schema_cache,
+    load_env_files,
     pooler_mode,
+    resource_dir,
     select_columns_for_probe,
     validate_readonly_select,
 )
@@ -171,6 +175,138 @@ def test_extract_linked_ids_skips_noisy_reference_columns() -> None:
     assert "cam.transfer_loan.transfer_id" in found["t-1"]
 
 
+def test_load_env_files_reads_app_dir_when_cwd_elsewhere() -> None:
+    import loan_id_resolver as lir
+
+    old_here = lir.HERE
+    old_cwd = os.getcwd()
+    marker = "LOAN_ID_RESOLVER_STANDALONE_TEST"
+    old_marker = os.environ.get(marker)
+    app_dir = Path(tempfile.mkdtemp(prefix="lir-app-"))
+    cwd_dir = Path(tempfile.mkdtemp(prefix="lir-cwd-"))
+    try:
+        (app_dir / ".env").write_text(f"{marker}=from-app-dir\n", encoding="utf-8")
+        lir.HERE = app_dir
+        os.chdir(cwd_dir)
+        os.environ.pop(marker, None)
+        load_env_files()
+        assert os.environ.get(marker) == "from-app-dir"
+    finally:
+        lir.HERE = old_here
+        os.chdir(old_cwd)
+        if old_marker is None:
+            os.environ.pop(marker, None)
+        else:
+            os.environ[marker] = old_marker
+        for path in (app_dir / ".env", app_dir, cwd_dir):
+            try:
+                if path.is_file():
+                    path.unlink()
+                elif path.is_dir():
+                    path.rmdir()
+            except OSError:
+                pass
+
+
+def test_standalone_app_dir_and_serve_entrypoint() -> None:
+    from app import STATIC, serve, static_dir
+
+    assert HERE.name == "loan-id-resolver"
+    assert (HERE / "app.py").is_file()
+    assert (HERE / "desktop.py").is_file()
+    assert (HERE / "build_desktop.bat").is_file()
+    assert (HERE / "pyproject.toml").is_file()
+    spec = (HERE / "loan_id_resolver.spec").read_text(encoding="utf-8")
+    assert 'name="LoanIDResolver"' in spec
+    assert "LoanIDResolver.exe" in spec
+    assert static_dir().is_dir()
+    assert (STATIC / "index.html").is_file()
+    assert callable(serve)
+    assert callable(load_env_files)
+    assert app_dir() == HERE
+    assert (resource_dir() / "static" / "index.html").is_file()
+
+
+def test_desktop_main_starts_server_and_opens_browser() -> None:
+    import desktop
+
+    sock = __import__("socket").socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    opened: list[str] = []
+    old = {k: os.environ.get(k) for k in ("HOST", "PORT", "LOAN_ID_RESOLVER_ONCE")}
+    real_open = desktop.open_browser
+    try:
+        os.environ["HOST"] = "127.0.0.1"
+        os.environ["PORT"] = str(port)
+        os.environ["LOAN_ID_RESOLVER_ONCE"] = "1"
+        desktop.open_browser = lambda url, opener=None: opened.append(url)  # type: ignore[method-assign]
+        rc = desktop.main([])
+        assert rc == 0
+        assert opened == [f"http://127.0.0.1:{port}"]
+        assert desktop.health_ok(f"http://127.0.0.1:{port}")
+    finally:
+        desktop.open_browser = real_open
+        for key, value in old.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
+def test_zip_share_skips_live_env() -> None:
+    import zipfile
+
+    from zip_share import exe_name, finish_share, platform_tag, zip_share
+
+    assert platform_tag("Darwin") == "macos"
+    assert platform_tag("Windows") == "windows"
+    assert exe_name("Windows") == "LoanIDResolver.exe"
+    assert exe_name("Linux") == "LoanIDResolver"
+    root = Path(tempfile.mkdtemp(prefix="lir-zip-"))
+    share = root / "LoanIDResolver"
+    share.mkdir()
+    (share / "LoanIDResolver").write_text("exe", encoding="utf-8")
+    (share / ".env").write_text("PGPASSWORD=secret\n", encoding="utf-8")
+    (share / ".env.example").write_text("PGPASSWORD=\n", encoding="utf-8")
+    (share / "README.txt").write_text("unzip me\n", encoding="utf-8")
+    try:
+        (share / "LoanIDResolver.exe").write_text("pe", encoding="utf-8")
+        example = root / "src.env.example"
+        example.write_text("PGHOST=\n", encoding="utf-8")
+        archive = finish_share(share, example_env=example, dest_dir=root)
+        assert archive.name.startswith("LoanIDResolver-")
+        assert archive.suffix == ".zip"
+        names = zipfile.ZipFile(archive).namelist()
+        assert "LoanIDResolver/LoanIDResolver" in names
+        assert "LoanIDResolver/LoanIDResolver.exe" in names
+        assert "LoanIDResolver/.env.example" in names
+        assert "LoanIDResolver/README.txt" in names
+        assert "LoanIDResolver/.env" not in names
+        readme = zipfile.ZipFile(archive).read("LoanIDResolver/README.txt").decode("utf-8")
+        assert "LoanIDResolver.exe" in readme
+    finally:
+        for path in sorted(root.rglob("*"), reverse=True):
+            if path.is_file():
+                path.unlink()
+            elif path.is_dir():
+                path.rmdir()
+        root.rmdir()
+
+
+def test_desktop_opens_browser_url() -> None:
+    import desktop
+
+    assert desktop.browse_url("0.0.0.0", 8501) == "http://127.0.0.1:8501"
+    assert desktop.browse_url("127.0.0.1", 9000) == "http://127.0.0.1:9000"
+    opened: list[str] = []
+    desktop.open_browser("http://127.0.0.1:8501", opener=opened.append)
+    assert opened == ["http://127.0.0.1:8501"]
+    assert desktop.health_ok("http://127.0.0.1:1") is False
+    assert desktop.wait_until_healthy("http://127.0.0.1:1", timeout_s=0.2) is False
+
+
 def test_health_and_meta_without_database() -> None:
     os.environ.pop("PGHOST", None)
     os.environ.pop("PGPASSWORD", None)
@@ -235,6 +371,11 @@ def main() -> int:
         test_detect_single_table,
         test_extract_linked_ids_skips_noisy_reference_columns,
         test_recent_queries_roundtrip,
+        test_load_env_files_reads_app_dir_when_cwd_elsewhere,
+        test_standalone_app_dir_and_serve_entrypoint,
+        test_desktop_opens_browser_url,
+        test_zip_share_skips_live_env,
+        test_desktop_main_starts_server_and_opens_browser,
         test_health_and_meta_without_database,
     ]
     failed = 0

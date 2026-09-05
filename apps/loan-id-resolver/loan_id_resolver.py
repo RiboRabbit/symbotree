@@ -68,6 +68,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import psycopg2
@@ -76,16 +77,39 @@ import psycopg2.extras
 import psycopg2.pool
 import psycopg2.sql
 
-try:
-    # Optional: if python-dotenv is installed, load a local .env file (if
-    # present) into the environment before anything else runs. This lets
-    # credentials live in a gitignored file instead of being typed into a
-    # shell or, worse, a chat window. Safe no-op if the package or file
-    # isn't there.
-    from dotenv import load_dotenv
+def app_dir() -> Path:
+    """Directory the user double-clicked (next to the .exe / binary / .env)."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def resource_dir() -> Path:
+    """Bundled files inside a PyInstaller app (`sys._MEIPASS`)."""
+    meipass = getattr(sys, "_MEIPASS", None)
+    if getattr(sys, "frozen", False) and meipass:
+        return Path(meipass)
+    return Path(__file__).resolve().parent
+
+
+HERE = app_dir()
+
+
+def load_env_files() -> None:
+    """Load `.env` from cwd, then from the app directory (missing keys only).
+
+    Double-click / frozen builds keep credentials next to the executable.
+    """
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
     load_dotenv()
-except ImportError:
-    pass
+    load_dotenv(HERE / ".env")
+    load_dotenv(app_dir() / ".env")
+
+
+load_env_files()
 
 logging.basicConfig(
     level=os.environ.get("LOG_LEVEL", "INFO"),

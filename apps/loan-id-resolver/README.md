@@ -2,14 +2,30 @@
 
 Internal operations tool. It resolves a `carbn_loan_id` from any field on `cam.loan_folder_mapping` (including keys nested in `attributes`), then finds related rows across the cluster databases.
 
-Two ways to run it:
+Open the app — the browser opens, and you are ready to search. No Docker.
 
-- **Browser UI** — FastAPI + static page on port `8501`
-- **CLI** — same engine, JSON on stdout
+**Windows (usual):** double-click `LoanIDResolver.exe`. That is the file inside `LoanIDResolver-windows.zip`.
 
-Credentials stay in `.env` on the server. The browser never sees `PGPASSWORD`.
+| What you have | What to open |
+|---|---|
+| Shared Windows zip | Unzip, then double-click `LoanIDResolver.exe` |
+| This source folder on Windows | `build_desktop.bat` to make the exe, or `Launch Loan ID Resolver.bat` |
+| This source folder on a Mac | Double-click `Launch Loan ID Resolver.command` |
+| This source folder on Linux | Double-click `loan-id-resolver.desktop`, or run `python3 desktop.py` |
 
-## 1. One-time setup
+Put a `.env` (from `.env.example`) **in the same folder as the exe** before the first launch. The browser never sees `PGPASSWORD`.
+
+To build the Windows zip + exe (run this on a Windows machine — PyInstaller cannot cross-compile from Linux):
+
+```bat
+cd apps\loan-id-resolver
+build_desktop.bat
+:: send dist\LoanIDResolver-windows.zip
+```
+
+Recipients unzip and double-click `LoanIDResolver.exe`. On Linux/macOS, `./build_desktop.sh` still makes that OS’s zip. The CLI is available as `loan-id-resolver` after `pip install -e .`.
+
+## 1. One-time setup (source / developers)
 
 Needs Python 3.10+ and network reachability to the Postgres cluster.
 
@@ -17,8 +33,10 @@ Needs Python 3.10+ and network reachability to the Postgres cluster.
 cd apps/loan-id-resolver
 python3 -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -e .
 ```
+
+`pip install -e .` installs the same dependencies as `requirements.txt` and adds two commands: `loan-id-resolver` (CLI) and `loan-id-resolver-serve` (UI).
 
 Reuse the `.env` that already worked with the previous Streamlit app. Copy it into this directory (or start from the example):
 
@@ -44,20 +62,51 @@ Optional: `PGCONNECT_TIMEOUT` (default `5`), `LOG_LEVEL` (default `INFO`).
 
 Leave the `PGBOUNCER*` / `PGPOOL_MODE` lines commented unless you sit behind a pooler. See [Optional: PgBouncer](#optional-pgbouncer).
 
-Do not commit `.env`. Keep it next to `app.py` so `load_dotenv()` finds it when you start the process from this directory.
+Do not commit `.env`. Keep it next to `app.py`. The process also loads that file when the working directory is elsewhere.
 
 ## 2. Start the UI
 
-From `apps/loan-id-resolver`:
+Double-click the launcher for your OS, or:
+
+```bash
+python3 desktop.py
+# or, after pip install -e .
+loan-id-resolver-app
+```
+
+That starts the local server (port `8501`) and opens your default browser. Close the status window to quit. If the UI is already running, it just re-opens the browser.
+
+Developer-only (no browser):
+
+```bash
+loan-id-resolver-serve
+```
+
+`HOST` (default `127.0.0.1`) and `PORT` (default `8501`) come from the environment. For a reload loop during UI work:
 
 ```bash
 uvicorn app:app --reload --port 8501
 ```
 
-From the repo root:
+From the repo root without installing:
 
 ```bash
 uvicorn app:app --app-dir apps/loan-id-resolver --reload --port 8501
+```
+
+### Docker (optional)
+
+From this directory, with a filled-in `.env`:
+
+```bash
+docker compose up --build
+```
+
+Or:
+
+```bash
+docker build -t loan-id-resolver .
+docker run --rm -p 8501:8501 --env-file .env -e HOST=0.0.0.0 loan-id-resolver
 ```
 
 Open [http://127.0.0.1:8501](http://127.0.0.1:8501).
@@ -148,17 +197,18 @@ cd apps/loan-id-resolver
 source .venv/bin/activate
 
 # Any field on loan_folder_mapping or inside attributes
-python loan_id_resolver.py MG2DWJTWY
+loan-id-resolver MG2DWJTWY
+# equivalent: python loan_id_resolver.py MG2DWJTWY
 
 # Pin a column
-python loan_id_resolver.py MG2DWJTWY --field record_name
+loan-id-resolver MG2DWJTWY --field record_name
 
 # Widen beyond carbn_qa
-python loan_id_resolver.py 724afa9f-6507-40c2-8377-a34660bb22c3 \
+loan-id-resolver 724afa9f-6507-40c2-8377-a34660bb22c3 \
   --databases carbn_qa,carbn_dev --max-hops 2 --search-mode auto
 
 # Also write a file
-python loan_id_resolver.py 7808184202 --json /tmp/loan.json
+loan-id-resolver 7808184202 --json /tmp/loan.json
 ```
 
 Exit code `2` means a required `PG*` variable is missing.
@@ -232,7 +282,7 @@ python3 tests/test_resolver.py
 
 | Symptom | What to check |
 |---|---|
-| Banner / health says credentials missing | `.env` is in `apps/loan-id-resolver` and you started uvicorn from there (or exported `PG*` in the shell) |
+| Banner / health says credentials missing | `.env` is next to `app.py` (or you exported `PG*` in the shell) |
 | Search or query returns 503 | Same as above |
 | Search returns 500 / connection errors | Host, security group, VPN, user grants on the selected databases |
 | Custom query rejected with “Only SELECT” | Statement is not a single `SELECT` / `WITH` |

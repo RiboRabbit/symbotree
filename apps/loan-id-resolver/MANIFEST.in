@@ -1,0 +1,4 @@
+include static/index.html
+include .env.example
+include requirements.txt
+include README.md
