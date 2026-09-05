@@ -8,6 +8,7 @@ from pathlib import Path
 from symbotree_orchestrator.mission_compiler import (
     _PLAYBOOKS,
     LAND_ON_KNOWN_DELTA_J_FLOOR,
+    LOVABILITY_MIN_RATE,
     MATURITY_SHA256_PIN,
     MAX_PLAYBOOKS,
     TICKET,
@@ -17,9 +18,8 @@ from symbotree_orchestrator.mission_compiler import (
     compile_prompt_ir,
     compile_team,
     harness_optimal_beats_naive,
-    LOVABILITY_MIN_RATE,
-    run_lovability_eval,
     mcp_mission_refuse,
+    run_lovability_eval,
     run_scripted_eval,
 )
 
