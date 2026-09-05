@@ -17,11 +17,16 @@ HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
 
 from loan_id_resolver import (  # noqa: E402
+    BLOB_COLUMN_TYPES,
     MatchResult,
+    build_probe_sql,
     build_static_candidates,
     detect_single_table,
     extract_linked_ids,
     group_candidates_by_table,
+    invalidate_schema_cache,
+    pooler_mode,
+    select_columns_for_probe,
     validate_readonly_select,
 )
 
@@ -40,6 +45,74 @@ def test_group_candidates_collapses_columns_per_table() -> None:
     assert "transfer_id" in cam_transfer
     # no duplicate columns
     assert len(cam_transfer) == len(set(cam_transfer))
+
+
+def test_select_columns_for_probe_drops_blobs_keeps_ids() -> None:
+    available = [
+        {"name": "loan_id", "data_type": "uuid"},
+        {"name": "status", "data_type": "text"},
+        {"name": "attributes", "data_type": "jsonb"},
+        {"name": "payload", "data_type": "bytea"},
+    ]
+    cols = select_columns_for_probe(available, ["loan_id"])
+    assert cols[0] == "loan_id"
+    assert "status" in cols
+    assert "attributes" not in cols
+    assert "payload" not in cols
+    assert select_columns_for_probe([], ["loan_id", "id"]) == ["loan_id", "id"]
+    assert "jsonb" in BLOB_COLUMN_TYPES
+
+
+def test_build_probe_sql_has_no_star() -> None:
+    from psycopg2.sql import Composed, Identifier, SQL
+
+    sql = build_probe_sql("cam", "transfer_loan", ["loan_id", "transfer_id"], ["loan_id"])
+    chunks: list[str] = []
+
+    def walk(obj: object) -> None:
+        if isinstance(obj, Composed):
+            for part in obj.seq:
+                walk(part)
+        elif isinstance(obj, SQL):
+            chunks.append(obj.string)
+        elif isinstance(obj, Identifier):
+            chunks.append(".".join(obj.strings))
+
+    walk(sql)
+    rendered = " ".join(chunks)
+    assert "*" not in rendered
+    assert "SELECT" in rendered
+    assert "LIMIT" in rendered
+
+
+def test_pooler_mode_and_cache_invalidate(monkeypatch=None) -> None:
+    import loan_id_resolver as lir
+
+    old = os.environ.get("PGBOUNCER")
+    old_mode = os.environ.get("PGPOOL_MODE")
+    try:
+        os.environ.pop("PGBOUNCER", None)
+        os.environ.pop("PGPOOL_MODE", None)
+        assert pooler_mode() == "session"
+        os.environ["PGBOUNCER"] = "1"
+        assert pooler_mode() == "transaction"
+        os.environ.pop("PGBOUNCER", None)
+        os.environ["PGPOOL_MODE"] = "transaction"
+        assert pooler_mode() == "transaction"
+        lir._discovery_cache["carbn_qa"] = (0.0, [{"schema": "cam", "table": "t", "column": "id"}])
+        lir._column_cache[("carbn_qa", "cam", "t")] = (0.0, [{"name": "id", "data_type": "uuid"}])
+        invalidate_schema_cache("carbn_qa")
+        assert "carbn_qa" not in lir._discovery_cache
+        assert ("carbn_qa", "cam", "t") not in lir._column_cache
+    finally:
+        if old is None:
+            os.environ.pop("PGBOUNCER", None)
+        else:
+            os.environ["PGBOUNCER"] = old
+        if old_mode is None:
+            os.environ.pop("PGPOOL_MODE", None)
+        else:
+            os.environ["PGPOOL_MODE"] = old_mode
 
 
 def test_validate_readonly_select_accepts_select_and_with() -> None:
@@ -154,6 +227,9 @@ def test_recent_queries_roundtrip(tmp_path: Path | None = None) -> None:
 def main() -> int:
     tests = [
         test_group_candidates_collapses_columns_per_table,
+        test_select_columns_for_probe_drops_blobs_keeps_ids,
+        test_build_probe_sql_has_no_star,
+        test_pooler_mode_and_cache_invalidate,
         test_validate_readonly_select_accepts_select_and_with,
         test_validate_readonly_select_rejects_writes_and_stacks,
         test_detect_single_table,

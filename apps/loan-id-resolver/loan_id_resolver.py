@@ -60,6 +60,7 @@ import json
 import logging
 import os
 import re
+import select as io_select
 import sys
 import threading
 import time
@@ -70,6 +71,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import psycopg2
+import psycopg2.extensions
 import psycopg2.extras
 import psycopg2.pool
 import psycopg2.sql
@@ -637,23 +639,40 @@ def extract_linked_ids(matches: List[MatchResult]) -> Dict[str, set]:
 # Connection helpers
 # ---------------------------------------------------------------------------
 
-# Per-database pool. Postgres cannot span databases on one connection, so
-# the pool key includes dbname. ThreadedConnectionPool is the stdlib-adjacent
-# option already inside psycopg2 — no new dependency.
-# ponytail: global lock + one pool per db; upgrade = process-wide PgBouncer.
+# Process-wide pool. Postgres cannot span databases on one connection, so
+# the key includes dbname. When PGBOUNCER=1 or PGPOOL_MODE=transaction the
+# local pool stays tiny and skips session SET (transaction pooling). Point
+# PGHOST / PGBOUNCER_HOST at the pooler.
 _POOLS: Dict[Tuple[Any, ...], psycopg2.pool.ThreadedConnectionPool] = {}
 _POOLS_LOCK = threading.Lock()
-_POOL_MINCONN = 1
-_POOL_MAXCONN = 8
+_TABLE_WORKERS = 4
+SCHEMA_NOTIFY_CHANNEL = "loan_id_resolver_schema"
+BLOB_COLUMN_TYPES = frozenset({"jsonb", "json", "bytea", "xml"})
+
+
+def pooler_mode() -> str:
+    flag = os.environ.get("PGBOUNCER", "").strip().lower()
+    if flag in {"1", "true", "yes", "on"}:
+        return "transaction"
+    mode = os.environ.get("PGPOOL_MODE", "session").strip().lower()
+    return mode if mode in {"session", "transaction"} else "session"
+
+
+def pool_endpoint(cfg: DBConfig) -> Tuple[str, int]:
+    host = os.environ.get("PGBOUNCER_HOST") or cfg.host
+    port_raw = os.environ.get("PGBOUNCER_PORT")
+    port = int(port_raw) if port_raw else cfg.port
+    return host, port
 
 
 class PooledConnection:
     """Thin wrapper so existing `with connect(cfg)` and `conn.close()` keep working."""
 
-    def __init__(self, pool: psycopg2.pool.ThreadedConnectionPool, conn):
+    def __init__(self, pool: psycopg2.pool.ThreadedConnectionPool, conn, *, session_reset: bool):
         self._pool = pool
         self._conn = conn
         self._released = False
+        self._session_reset = session_reset
 
     def __enter__(self):
         return self
@@ -668,7 +687,8 @@ class PooledConnection:
         try:
             if not self._conn.closed:
                 self._conn.rollback()
-                self._conn.set_session(readonly=False, autocommit=True)
+                if self._session_reset:
+                    self._conn.set_session(readonly=False, autocommit=True)
         except psycopg2.Error:
             pass
         self._pool.putconn(self._conn)
@@ -677,35 +697,192 @@ class PooledConnection:
         return getattr(self._conn, name)
 
 
-def connect(cfg: DBConfig):
-    """Borrow a pooled connection to one logical database. Raises on failure;
+def connect(cfg: DBConfig, *, readonly: bool = False):
+    """Borrow a process-wide pooled connection. Raises on failure;
     caller must close() / use as a context manager so the conn returns to the pool."""
-    key = (cfg.host, cfg.port, cfg.user, cfg.dbname, cfg.connect_timeout)
+    host, port = pool_endpoint(cfg)
+    mode = pooler_mode()
+    minconn, maxconn = (0, 2) if mode == "transaction" else (1, 8)
+    options = "-c statement_timeout=15000"
+    if readonly and mode == "transaction":
+        options += " -c default_transaction_read_only=on"
+    key = (host, port, cfg.user, cfg.dbname, cfg.connect_timeout, mode, readonly)
     with _POOLS_LOCK:
         pool = _POOLS.get(key)
         if pool is None:
             pool = psycopg2.pool.ThreadedConnectionPool(
-                _POOL_MINCONN,
-                _POOL_MAXCONN,
-                host=cfg.host,
-                port=cfg.port,
+                minconn,
+                maxconn,
+                host=host,
+                port=port,
                 user=cfg.user,
                 password=cfg.password,
                 dbname=cfg.dbname,
                 connect_timeout=cfg.connect_timeout,
-                options="-c statement_timeout=15000",
+                options=options,
             )
             _POOLS[key] = pool
-    return PooledConnection(pool, pool.getconn())
+            if mode == "session":
+                _ensure_schema_listener(cfg)
+    conn = PooledConnection(pool, pool.getconn(), session_reset=(mode == "session"))
+    if readonly and mode == "session":
+        try:
+            conn.set_session(readonly=True, autocommit=True)
+        except psycopg2.Error:
+            pass
+    return conn
 
 
-# information_schema scans are identical for minutes at a time; cache them.
-# ponytail: process-local TTL map; upgrade = LISTEN/NOTIFY on schema change.
+# Discovery / column catalogs: TTL fallback + LISTEN loan_id_resolver_schema.
 _DISCOVERY_TTL_S = 300.0
 _discovery_cache: Dict[str, Tuple[float, List[Dict[str, str]]]] = {}
 _discovery_lock = threading.Lock()
 _master_cols_cache: Tuple[float, List[Dict[str, str]]] | None = None
 _master_cols_lock = threading.Lock()
+_column_cache: Dict[Tuple[str, str, str], Tuple[float, List[Dict[str, str]]]] = {}
+_column_lock = threading.Lock()
+_listen_threads: Dict[str, threading.Thread] = {}
+_listen_stop = threading.Event()
+
+
+def invalidate_schema_cache(db_name: Optional[str] = None) -> None:
+    """Drop cached information_schema results (NOTIFY or explicit)."""
+    global _master_cols_cache
+    with _discovery_lock:
+        if db_name:
+            _discovery_cache.pop(db_name, None)
+        else:
+            _discovery_cache.clear()
+    with _column_lock:
+        if db_name:
+            for key in [k for k in _column_cache if k[0] == db_name]:
+                _column_cache.pop(key, None)
+        else:
+            _column_cache.clear()
+    if db_name in (None, MASTER_DB):
+        with _master_cols_lock:
+            _master_cols_cache = None
+
+
+def _ensure_schema_listener(cfg: DBConfig) -> None:
+    if pooler_mode() == "transaction":
+        return
+    db = cfg.dbname
+    with _POOLS_LOCK:
+        existing = _listen_threads.get(db)
+        if existing is not None and existing.is_alive():
+            return
+        thread = threading.Thread(
+            target=_schema_listen_loop,
+            args=(cfg,),
+            name=f"schema-listen-{db}",
+            daemon=True,
+        )
+        _listen_threads[db] = thread
+        thread.start()
+
+
+def _schema_listen_loop(cfg: DBConfig) -> None:
+    host, port = pool_endpoint(cfg)
+    raw = None
+    try:
+        raw = psycopg2.connect(
+            host=host,
+            port=port,
+            user=cfg.user,
+            password=cfg.password,
+            dbname=cfg.dbname,
+            connect_timeout=cfg.connect_timeout,
+        )
+        raw.set_isolation_level(psycopg2.extensions.ISOLATION_LEVEL_AUTOCOMMIT)
+        with raw.cursor() as cur:
+            cur.execute("LISTEN " + SCHEMA_NOTIFY_CHANNEL)
+        log.info("LISTEN %s on %s", SCHEMA_NOTIFY_CHANNEL, cfg.dbname)
+        while not _listen_stop.is_set():
+            ready, _, _ = io_select.select([raw], [], [], 1.0)
+            if not ready:
+                continue
+            raw.poll()
+            drained = False
+            while raw.notifies:
+                raw.notifies.pop(0)
+                drained = True
+            if drained:
+                invalidate_schema_cache(cfg.dbname)
+    except Exception as exc:
+        log.warning("schema LISTEN on %s stopped: %s", cfg.dbname, exc)
+    finally:
+        if raw is not None:
+            try:
+                raw.close()
+            except psycopg2.Error:
+                pass
+
+
+def select_columns_for_probe(
+    available: List[Dict[str, str]],
+    required: List[str],
+) -> List[str]:
+    """Never SELECT *: required id columns plus non-blob scalars."""
+    required_cols = list(dict.fromkeys(required))
+    if not available:
+        return required_cols
+    keep = list(required_cols)
+    seen = set(required_cols)
+    for col in available:
+        name = col["name"]
+        if name in seen:
+            continue
+        if (col.get("data_type") or "").lower() in BLOB_COLUMN_TYPES:
+            continue
+        keep.append(name)
+        seen.add(name)
+    return keep
+
+
+def list_table_columns(conn, db_name: str, schema: str, table: str) -> List[Dict[str, str]]:
+    now = time.monotonic()
+    key = (db_name, schema, table)
+    with _column_lock:
+        hit = _column_cache.get(key)
+        if hit and now - hit[0] < _DISCOVERY_TTL_S:
+            return list(hit[1])
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT column_name, data_type
+                FROM information_schema.columns
+                WHERE table_schema = %s AND table_name = %s
+                ORDER BY ordinal_position
+                """,
+                (schema, table),
+            )
+            cols = [{"name": r[0], "data_type": r[1]} for r in cur.fetchall()]
+    except psycopg2.Error:
+        return []
+    with _column_lock:
+        _column_cache[key] = (time.monotonic(), cols)
+    return cols
+
+
+def build_probe_sql(
+    schema: str, table: str, select_cols: List[str], pred_cols: List[str]
+):
+    """Parameterized probe: listed columns only, OR of id predicates, LIMIT last."""
+    select_list = psycopg2.sql.SQL(", ").join(
+        psycopg2.sql.Identifier(c) for c in select_cols
+    )
+    predicates = [
+        psycopg2.sql.SQL("{}::text = ANY(%s)").format(psycopg2.sql.Identifier(c))
+        for c in pred_cols
+    ]
+    return psycopg2.sql.SQL("SELECT {} FROM {}.{} WHERE {} LIMIT %s").format(
+        select_list,
+        psycopg2.sql.Identifier(schema),
+        psycopg2.sql.Identifier(table),
+        psycopg2.sql.SQL(" OR ").join(predicates),
+    )
 
 
 
@@ -797,108 +974,105 @@ def search_database(
     failures: List[FailureResult] = []
 
     cfg = DBConfig(dbname=db_name, **shared_creds)
-    try:
-        conn = connect(cfg)
-    except psycopg2.OperationalError as exc:
-        log.error("Skipping database %s -- connection failed: %s", db_name, exc)
-        failures.append(FailureResult(db_name, "*", "*", "*", f"connection error: {exc}"))
-        return matches, failures
-
-    try:
-        conn.set_session(readonly=True, autocommit=True)
-
-        if dynamic:
+    if dynamic:
+        now = time.monotonic()
+        with _discovery_lock:
+            cached = _discovery_cache.get(db_name)
+        if cached and now - cached[0] < _DISCOVERY_TTL_S:
+            candidates = cached[1]
+        else:
             try:
-                now = time.monotonic()
-                with _discovery_lock:
-                    cached = _discovery_cache.get(db_name)
-                if cached and now - cached[0] < _DISCOVERY_TTL_S:
-                    candidates = cached[1]
-                else:
+                with connect(cfg, readonly=True) as conn:
                     candidates = discover_candidate_columns(conn)
-                    with _discovery_lock:
-                        _discovery_cache[db_name] = (time.monotonic(), candidates)
+            except psycopg2.OperationalError as exc:
+                log.error("Skipping database %s -- connection failed: %s", db_name, exc)
+                failures.append(FailureResult(db_name, "*", "*", "*", f"connection error: {exc}"))
+                return matches, failures
             except psycopg2.Error as exc:
                 log.error("Could not discover candidate columns in %s: %s", db_name, exc)
                 failures.append(
                     FailureResult(db_name, "*", "*", "*", f"column discovery failed: {exc}")
                 )
                 return matches, failures
-            log.info(
-                "%s: dynamic scan -- %d candidate schema/table/column combos to probe",
-                db_name, len(candidates),
-            )
-        else:
-            candidates = build_static_candidates()
-            log.info(
-                "%s: static fast path -- %d known schema/table/column combos to probe",
-                db_name, len(candidates),
-            )
+            with _discovery_lock:
+                _discovery_cache[db_name] = (time.monotonic(), candidates)
+        log.info(
+            "%s: dynamic scan -- %d candidate schema/table/column combos to probe",
+            db_name, len(candidates),
+        )
+    else:
+        candidates = build_static_candidates()
+        log.info(
+            "%s: static fast path -- %d known schema/table/column combos to probe",
+            db_name, len(candidates),
+        )
 
-        # One query per TABLE (OR across its candidate columns), checking
-        # ALL ids at once via `= ANY(%s)`. Was O(C) sequential queries;
-        # now O(T) with T ≤ C. Limit scales with column count so a wide
-        # table can still return up to 500 rows *per matching column*
-        # without a second round-trip (capped at 1500).
-        id_set = {str(v) for v in ids_to_match}
-        for schema, table, columns in group_candidates_by_table(candidates):
-            try:
-                with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                    predicates = [
-                        psycopg2.sql.SQL("{}::text = ANY(%s)").format(
-                            psycopg2.sql.Identifier(column)
-                        )
-                        for column in columns
-                    ]
-                    query = psycopg2.sql.SQL(
-                        "SELECT * FROM {}.{} WHERE {} LIMIT %s"
-                    ).format(
-                        psycopg2.sql.Identifier(schema),
-                        psycopg2.sql.Identifier(table),
-                        psycopg2.sql.SQL(" OR ").join(predicates),
-                    )
-                    row_cap = min(1500, 500 * len(columns))
+    # One query per TABLE; tables run concurrently on pooled connections
+    # so wall-clock is ~ceil(T/W)*RTT, not T*RTT. Never SELECT *.
+    grouped = group_candidates_by_table(candidates)
+    id_set = {str(v) for v in ids_to_match}
+    pool_cap = 2 if pooler_mode() == "transaction" else 8
+    workers = min(_TABLE_WORKERS, pool_cap, max(1, len(grouped)))
+
+    def _probe(spec: Tuple[str, str, List[str]]) -> Tuple[List[MatchResult], List[FailureResult]]:
+        schema, table, columns = spec
+        local_matches: List[MatchResult] = []
+        local_failures: List[FailureResult] = []
+        try:
+            with connect(cfg, readonly=True) as probe_conn:
+                catalog = list_table_columns(probe_conn, db_name, schema, table)
+                select_cols = select_columns_for_probe(catalog, columns)
+                query = build_probe_sql(schema, table, select_cols, columns)
+                row_cap = min(1500, 500 * len(columns))
+                with probe_conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
                     cur.execute(query, tuple([ids_to_match] * len(columns)) + (row_cap,))
                     rows = [dict(r) for r in cur.fetchall()]
-                if not rows:
+            if not rows:
+                return local_matches, local_failures
+            for column in columns:
+                col_rows = [
+                    r for r in rows
+                    if r.get(column) is not None and str(r[column]) in id_set
+                ]
+                if not col_rows:
                     continue
-                for column in columns:
-                    col_rows = [
-                        r for r in rows
-                        if r.get(column) is not None and str(r[column]) in id_set
-                    ]
-                    if not col_rows:
-                        continue
-                    matched_vals = sorted(
-                        {str(r[column]) for r in col_rows if r.get(column) is not None}
-                    )
-                    if len(matched_vals) == 1:
-                        matched_value_display = matched_vals[0]
-                    else:
-                        shown = ", ".join(matched_vals[:5])
-                        more = f" (+{len(matched_vals) - 5} more)" if len(matched_vals) > 5 else ""
-                        matched_value_display = f"{len(matched_vals)} values: {shown}{more}"
-                    matches.append(
-                        MatchResult(
-                            database=db_name,
-                            schema=schema,
-                            table=table,
-                            matched_column=column,
-                            matched_value=matched_value_display,
-                            matched_values=matched_vals,
-                            rows=col_rows,
-                        )
-                    )
-            except psycopg2.Error as exc:
-                failures.append(
-                    FailureResult(
-                        db_name, schema, table, ",".join(columns),
-                        f"query failed: {exc}",
+                matched_vals = sorted(
+                    {str(r[column]) for r in col_rows if r.get(column) is not None}
+                )
+                if len(matched_vals) == 1:
+                    matched_value_display = matched_vals[0]
+                else:
+                    shown = ", ".join(matched_vals[:5])
+                    more = f" (+{len(matched_vals) - 5} more)" if len(matched_vals) > 5 else ""
+                    matched_value_display = f"{len(matched_vals)} values: {shown}{more}"
+                local_matches.append(
+                    MatchResult(
+                        database=db_name,
+                        schema=schema,
+                        table=table,
+                        matched_column=column,
+                        matched_value=matched_value_display,
+                        matched_values=matched_vals,
+                        rows=col_rows,
                     )
                 )
-                conn.rollback()
-    finally:
-        conn.close()
+        except psycopg2.Error as exc:
+            local_failures.append(
+                FailureResult(
+                    db_name, schema, table, ",".join(columns),
+                    f"query failed: {exc}",
+                )
+            )
+        return local_matches, local_failures
+
+    if workers == 1:
+        probe_results = [_probe(grouped[0])] if grouped else []
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            probe_results = list(pool.map(_probe, grouped))
+    for got, failed in probe_results:
+        matches.extend(got)
+        failures.extend(failed)
 
     return matches, failures
 
