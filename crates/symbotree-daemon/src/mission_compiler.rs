@@ -1080,8 +1080,15 @@ fn select_playbook<'a>(
     }
     let pairs: Vec<(&'static str, f64)> =
         matching.iter().map(|p| (p.id, playbook_j_hat(p))).collect();
-    let state =
+    let flags =
         mission_q::state_flags_from_goal(&goal.goal, path, name, goal.force_playbook.is_some());
+    let state = mission_q::QState {
+        flags,
+        ir_lexicon: ir.lexicon_term.is_some(),
+        ir_design: ir.design,
+        ir_ponytail: ir.ponytail,
+        ir_comprehend: ir.comprehend,
+    };
     let root = Path::new(".");
     let (idx, honesty) = mission_q::select_with_q_tiebreak(&pairs, &state, root);
     Ok((matching[idx], honesty))

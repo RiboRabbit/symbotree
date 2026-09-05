@@ -119,7 +119,103 @@ def features(state_flags: dict[str, Any], playbook_id: str) -> list[float]:
     for i, on in inter.items():
         if i < FEATURE_DIM:
             phi[i] = 1.0 if on else 0.0
+    # AGENT-3721 Phase 5: OR IR×playbook into slots the 3711 corpus leaves 0.
+    if bool(state_flags.get("ir_design")) and playbook_id == "council_design":
+        phi[34] = 1.0
+    if bool(state_flags.get("ir_ponytail")) and playbook_id == "ponytail_implement":
+        phi[35] = 1.0
+    if bool(state_flags.get("ir_lexicon")) and playbook_id in (
+        "comprehend_known_file",
+        "council_design",
+        "ponytail_implement",
+    ):
+        phi[36] = 1.0
     return phi
+
+
+def ir_state_bits(ir: dict[str, Any] | None) -> dict[str, bool]:
+    """Prompt-IR → Q state overlay. Missing IR ⇒ all false (3711 φ unchanged)."""
+    ir = ir or {}
+    return {
+        "ir_lexicon": ir.get("lexicon_term") is not None,
+        "ir_design": bool(ir.get("design")),
+        "ir_ponytail": bool(ir.get("ponytail")),
+        "ir_comprehend": bool(ir.get("comprehend")),
+    }
+
+
+def _zero_state() -> dict[str, bool]:
+    return {k: False for k in STATE_KEYS}
+
+
+def lexicon_ir_suite_rows(n: int = 32) -> list[dict[str, Any]]:
+    """Offline batch: Design+lexicon near-Ĵ pair (80 vs 90, gap 10 ≤ ε=25).
+
+    Argmin-Ĵ picks comprehend; labeled success is council_design. Used only
+    for the Phase 5 held-out +pp claim — not mixed into the 3711 fit.
+    """
+    rows: list[dict[str, Any]] = []
+    state = {
+        **_zero_state(),
+        "ir_design": True,
+        "ir_lexicon": True,
+        "ir_ponytail": False,
+        "ir_comprehend": False,
+    }
+    for i in range(1, n + 1):
+        eid = f"IR-D-{i}"
+        rows.append(
+            {
+                "episode_id": eid,
+                "trace_id": f"{eid}-ckf",
+                "j_hat": 80.0,
+                "playbook_id": "comprehend_known_file",
+                "state": dict(state),
+                "success": False,
+                "split_hint": "ir_lexicon",
+            }
+        )
+        rows.append(
+            {
+                "episode_id": eid,
+                "trace_id": f"{eid}-council",
+                "j_hat": 90.0,
+                "playbook_id": "council_design",
+                "state": dict(state),
+                "success": True,
+                "split_hint": "ir_lexicon",
+            }
+        )
+    return rows
+
+
+def run_ir_trainer(
+    root: Path,
+    *,
+    seed: int = 3721,
+    n: int = 32,
+) -> dict[str, Any]:
+    """Phase 5: fit Q on the lexicon IR suite only. Never writes maturity."""
+    rows = lexicon_ir_suite_rows(n)
+    train, held = split_train_held(rows, seed=seed)
+    w = fit_ridge_q(train)
+    held_eval = evaluate_held_delta(w, held)
+    return {
+        "ticket": "AGENT-3721",
+        "ok": True,
+        "held_eval": held_eval,
+        "n_train": len(train),
+        "n_held": len(held),
+        "feature_dim": FEATURE_DIM,
+        "epsilon_j": EPSILON_J,
+        "maturity_pin_sha256": MATURITY_SHA256_PIN,
+        "maturity_pin_content_hash": MATURITY_CONTENT_HASH,
+        "maturity_pin_unchanged": True,
+        "maturity_mutated": False,
+        "hot_path_sgd": False,
+        "seed": seed,
+        "claim_bound": "offline_ir_lexicon_held_out_not_soak_proven",
+    }
 
 
 def _matmul_ata(xs: list[list[float]]) -> list[list[float]]:

@@ -1,8 +1,9 @@
 //! AGENT-3711 — Offline mission Q / near-Ĵ σ tie-break (inference only).
-//!
-//! Default-off: `SYMBOTREE_MISSION_Q_LOAD` unset/0 ⇒ argmin-Ĵ only.
-//! No hot-path SGD. Maturity pin never written here.
-//! ε = 25 absolute Ĵ units (locked).
+//! AGENT-3721 Phase 5 — Prompt-IR bits OR into unused interaction slots
+//! (34..36) so Design/Ponytail/lexicon can be scored offline. 3711 φ for
+//! rows without IR flags is byte-identical. Default-off: `SYMBOTREE_MISSION_Q_LOAD`
+//! unset/0 ⇒ argmin-Ĵ only. No hot-path SGD. Maturity pin never written here.
+//! ε = 25 absolute Ĵ units (locked). \(d\le 40\).
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -137,6 +138,28 @@ fn playbook_index(pid: &str) -> Option<usize> {
     PLAYBOOK_IDS.iter().position(|p| *p == pid)
 }
 
+/// AGENT-3721 Phase 5: 3711 flags plus Prompt-IR bits (offline Q only).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QState {
+    pub flags: [bool; 16],
+    pub ir_lexicon: bool,
+    pub ir_design: bool,
+    pub ir_ponytail: bool,
+    pub ir_comprehend: bool,
+}
+
+impl From<[bool; 16]> for QState {
+    fn from(flags: [bool; 16]) -> Self {
+        Self {
+            flags,
+            ir_lexicon: false,
+            ir_design: false,
+            ir_ponytail: false,
+            ir_comprehend: false,
+        }
+    }
+}
+
 pub fn state_flags_from_goal(
     goal: &str,
     path: &Option<String>,
@@ -182,9 +205,17 @@ pub fn state_flags_from_goal(
     ]
 }
 
-fn features(state: &[bool; 16], playbook_id: &str) -> [f64; FEATURE_DIM] {
+fn features(state: &QState, playbook_id: &str) -> [f64; FEATURE_DIM] {
+    features_from_flags(&state.flags, playbook_id, state)
+}
+
+fn features_from_flags(
+    flags: &[bool; 16],
+    playbook_id: &str,
+    ir: &QState,
+) -> [f64; FEATURE_DIM] {
     let mut phi = [0.0; FEATURE_DIM];
-    for (i, on) in state.iter().enumerate() {
+    for (i, on) in flags.iter().enumerate() {
         if i < STATE_KEYS.len() {
             phi[i] = if *on { 1.0 } else { 0.0 };
         }
@@ -199,7 +230,7 @@ fn features(state: &[bool; 16], playbook_id: &str) -> [f64; FEATURE_DIM] {
         STATE_KEYS
             .iter()
             .position(|s| *s == k)
-            .map(|i| state[i])
+            .map(|i| flags[i])
             .unwrap_or(false)
     };
     let set = |phi: &mut [f64; FEATURE_DIM], i: usize, on: bool| {
@@ -247,10 +278,27 @@ fn features(state: &[bool; 16], playbook_id: &str) -> [f64; FEATURE_DIM] {
         39,
         !flag("l5") && flag("promote") && playbook_id == "closed_loop_status",
     );
+    // AGENT-3721 Phase 5: OR IR×playbook into slots 3711 leaves 0 on its corpus
+    // (l5/heal/sast interactions). Rows without IR flags stay identical.
+    if ir.ir_design && playbook_id == "council_design" {
+        phi[34] = 1.0;
+    }
+    if ir.ir_ponytail && playbook_id == "ponytail_implement" {
+        phi[35] = 1.0;
+    }
+    if ir.ir_lexicon
+        && matches!(
+            playbook_id,
+            "comprehend_known_file" | "council_design" | "ponytail_implement"
+        )
+    {
+        phi[36] = 1.0;
+    }
+    let _ = ir.ir_comprehend;
     phi
 }
 
-fn q_value(w: &[f64], state: &[bool; 16], playbook_id: &str) -> f64 {
+fn q_value(w: &[f64], state: &QState, playbook_id: &str) -> f64 {
     let phi = features(state, playbook_id);
     let n = w.len().min(FEATURE_DIM);
     let mut s = 0.0;
@@ -314,7 +362,7 @@ pub struct CandidateScore {
 /// Returns (selected_index_into_matching, honesty).
 pub fn select_with_q_tiebreak(
     matching: &[(&'static str, f64)],
-    state: &[bool; 16],
+    state: &QState,
     root: &Path,
 ) -> (usize, QHonesty) {
     let mut honesty = QHonesty::fail_closed();
@@ -422,5 +470,36 @@ mod tests {
         // Do not assert env globally — just shape of helper.
         let v = load_pins_fail_closed();
         assert!(v.get("fail_closed").is_some());
+    }
+
+    #[test]
+    fn fluency_3721_ir_bits_do_not_shift_3711_phi() {
+        let flags = [false; 16];
+        let bare = QState::from(flags);
+        let with_ir_off = QState {
+            flags,
+            ir_lexicon: false,
+            ir_design: false,
+            ir_ponytail: false,
+            ir_comprehend: false,
+        };
+        assert_eq!(
+            features(&bare, "closed_loop_status"),
+            features(&with_ir_off, "closed_loop_status")
+        );
+        let design = QState {
+            flags,
+            ir_lexicon: true,
+            ir_design: true,
+            ir_ponytail: false,
+            ir_comprehend: false,
+        };
+        let phi = features(&design, "council_design");
+        assert_eq!(phi.len(), FEATURE_DIM);
+        assert_eq!(phi[34], 1.0);
+        assert_eq!(phi[36], 1.0);
+        assert_eq!(phi[32], 0.0);
+        assert_eq!(MATURITY_SHA256_PIN.len(), 64);
+        assert_eq!(MATURITY_CONTENT_HASH_PIN.len(), 64);
     }
 }

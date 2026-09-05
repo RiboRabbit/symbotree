@@ -861,6 +861,7 @@ def select_playbook(
         select_with_q_tiebreak,
         state_flags_from_goal,
     )
+    from symbotree_orchestrator.mission_q_trainer import ir_state_bits
 
     if force_playbook:
         fid = force_playbook.strip()
@@ -881,6 +882,7 @@ def select_playbook(
     flags = state_flags_from_goal(
         goal, path=path, name=name, force_playbook=force_playbook
     )
+    flags.update(ir_state_bits(ir))
     return select_with_q_tiebreak(matching, root=root, state_flags=flags)
 
 

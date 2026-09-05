@@ -1,6 +1,6 @@
 # AGENT-3721 | Fluency Prompt-IR + product-term bind
 
-**Status:** Phase 4 implemented (Council→Ponytail continuation; no auto-Mut). Phase 5 (offline \(Q\)) not started. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
+**Status:** Phase 5 implemented (offline \(Q\) on Prompt-IR bits; no hot-path SGD). Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
 **Epic:** AGENT-3700 follow-on (same field; not a second world).  
 **Product name:** Fluency.  
 **Ship shape:** library + Cursor skill / orchestrator first. `mcp_tools_new=0`.  
@@ -238,11 +238,11 @@ If closed-form Admit for “any English task” is wanted: **intractable**. Subs
 **Claim:** \(E=0\) vs silent Mut after design.  
 **Metric:** same_payload_retry still refused on the identical Council comprehend.
 
-### Phase 5 — offline \(Q\) on IR bits (optional, 3711 hygiene)
+### Phase 5 — offline \(Q\) on IR bits — **implemented**
 
-**Build:** batch features; Cal gate; maturity pin unchanged unless audited.  
+**Build:** Prompt-IR bits (`ir_design` / `ir_ponytail` / `ir_lexicon`) OR into φ slots 34–36 (unused on the 3711 corpus). \(d=40\) unchanged. Cal gate + fail-closed LOAD unchanged. Maturity pin unchanged (not audited, not rewritten). Lexicon suite = 32 Design near-Ĵ pairs (80 vs 90); ridge fit is offline only (`run_ir_trainer`).  
 **Deps:** Phase 2 + 3711.  
-**Claim:** +pp on held-out lexicon suite at same \(J\). **No hot-path SGD.**
+**Claim:** +pp on held-out lexicon suite at same \(J\) band (\(\varepsilon=25\)). **No hot-path SGD.** Default compile stays argmin-Ĵ (`q_tiebreak_applied=false`).
 
 ### Final falsification
 
