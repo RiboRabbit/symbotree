@@ -7,7 +7,8 @@
 //! AGENT-3717 continuation: `--last-reply` binds query→edit, narrows clamp,
 //! lowers threshold on `context_loss`, and refuses same-payload retry.
 //! MCP tool `mission` stays unregistered (`mcp_tools_new=0`). AGENT-3721 adds
-//! `prompt_ir` on ok compile replies (select still argmin \(\hat J\)).
+//! `prompt_ir` on ok compile replies and Phase 3 `council_design` (Ĵ=90).
+//! Select remains argmin \(\hat J\).
 //!
 //! Hard rule: known `(path, name)` → NEVER land/roam first; emit
 //! `query_ast_node` → `pack_context` edit (or Loc-only query) — never land.
@@ -214,6 +215,25 @@ const PLAYBOOKS: &[Playbook] = &[
             "query_ast_node without name (path-only index dump)",
         ],
     },
+    // AGENT-3721 Phase 3 / Council: Design-mode pack. Ĵ=90 sits between
+    // comprehend (80) and ponytail (240). Never lands when lexicon/FILE bound.
+    // Never emit execute_ast_surgery. Does not steal Job A / Mut / Ponytail / Read.
+    Playbook {
+        id: "council_design",
+        job: None,
+        maturity: PlaybookMaturity::Full,
+        body_steps: &[MissionStep::Read],
+        stop_when: "pack_context mode=comprehend on bound FILE; query only if ::name; never land; never surgery; upgrade path = ponytail_implement / Job A after a new implement/edit goal",
+        refuse_if: &[
+            "pack_context mode=land when lexicon or FILE bound",
+            "pack_context mode=roam",
+            "execute_ast_surgery",
+            "steal Job A edit path::name",
+            "steal Mut K_core kind",
+            "steal Ponytail implement/yagni",
+            "steal Read comprehend/understand",
+        ],
+    },
     Playbook {
         id: "explore_unknown_crate",
         job: Some(Job::ExploreUnknownCrate),
@@ -416,6 +436,8 @@ fn playbook_j_hat(p: &Playbook) -> f64 {
         // AGENT-3705: Full New rail without Job table row — finite Ĵ so
         // initiation select + reply J_estimate stay numeric (not INF).
         None if p.id == "comprehend_known_file" => 80.0, // T≈30 S=1 E=0; never land
+        // AGENT-3721 Phase 3: Design pack above Read (80), below Ponytail (240).
+        None if p.id == "council_design" => 90.0,
         // AGENT-3719: T≈40 S=2 E=0 plus implementation-band margin so Job A
         // (220) and Mut (270) stay ordered if match sets ever overlap.
         None if p.id == "ponytail_implement" => 240.0,
@@ -576,7 +598,8 @@ fn comprehend_intent(g: &str) -> bool {
         || g.contains("explain")
         || g.contains("how does")
         || g.contains("how do ")
-        || g.starts_with("how ")
+        // "how should we" is Design (council_design), not Read.
+        || (g.starts_with("how ") && !g.contains("how should we"))
         || g.contains("what is")
         || g.contains("what are")
         || g.contains("use case")
@@ -918,6 +941,7 @@ fn keep_selected_on_known(id: &str) -> bool {
         id,
         "locate_known_symbol"
             | "comprehend_known_file"
+            | "council_design"
             | "ponytail_implement"
             | "mutate_via_template"
             | "novel_splice"
@@ -963,12 +987,35 @@ fn initiation_matches(p: &Playbook, ir: &PromptIR) -> bool {
                 && !ir.non_ast
                 && !ir.heavy_roam
                 && !ir.world_navigate
+                // Pure Design (no Read/product-ask) is council_design, Ĵ=90.
+                && !(ir.design && !ir.comprehend && !ir.improve)
+        }
+        "council_design" => {
+            ir.design
+                && !ir.comprehend
+                && !ir.ponytail
+                && !ir.mutate
+                && !ir.improve
+                && !ir.greenfield
+                && !ir.non_ast
+                && !ir.sast
+                && !ir.heal
+                && !ir.soak
+                && !ir.heavy_roam
+                && !ir.world_navigate
+                && !ir.l5
+                && !ir.verify_apply
+                && !(known && ir.edit)
+                && (path_only || known)
         }
         "explore_unknown_crate" => {
             !known
                 && !path_only
                 && !ir.soak
-                && (ir.explore_words || ir.comprehend || ir.improve)
+                && (ir.explore_words
+                    || ir.comprehend
+                    || ir.improve
+                    || (ir.design && !ir.ponytail && !ir.mutate))
                 && !ir.heavy_roam
         }
         "heavy_roam_explore" => !known && ir.heavy_roam,
@@ -1111,6 +1158,29 @@ fn emit_calls_for(
                     "path": path,
                 }),
             }]
+        }
+        "council_design" => {
+            // Design pack: comprehend the bound FILE. Query only when ::name
+            // is already known. Never land. Never execute_ast_surgery.
+            let path = path
+                .as_deref()
+                .unwrap_or("crates/symbotree-daemon/src/mission_compiler.rs");
+            let mut calls = Vec::new();
+            if let Some(name) = name.as_deref().filter(|n| !n.is_empty()) {
+                calls.push(ToolCall {
+                    tool: "query_ast_node".into(),
+                    arguments: json!({ "path": path, "name": name }),
+                });
+            }
+            calls.push(ToolCall {
+                tool: "pack_context".into(),
+                arguments: json!({
+                    "mode": "comprehend",
+                    "path": path,
+                    "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal."
+                }),
+            });
+            calls
         }
         "explore_unknown_crate" => vec![
             ToolCall {
@@ -2713,6 +2783,16 @@ fn phase0_fixtures() -> Vec<Fixture> {
         },
         Fixture {
             goal: MissionGoal {
+                goal: "how should we architect the next fluency rail".into(),
+                ..Default::default()
+            },
+            expect_playbook: "council_design",
+            expect_first_tool: "pack_context",
+            expect_no_land: true,
+            expect_sequence: &["pack_context"],
+        },
+        Fixture {
+            goal: MissionGoal {
                 goal: "read allowlist.rs::from_names".into(),
                 ..Default::default()
             },
@@ -4039,6 +4119,102 @@ mod tests {
         });
         assert_eq!(embedded.playbook_id, Some("explore_unknown_crate"));
         assert!(embedded.land_emitted);
+    }
+
+    #[test]
+    fn fluency_3721_council_design_does_not_steal() {
+        let compiler = "crates/symbotree-daemon/src/mission_compiler.rs";
+
+        let design = compile_mission(&MissionGoal {
+            goal: "how should we architect the next fluency rail".into(),
+            ..Default::default()
+        });
+        assert_eq!(design.playbook_id, Some("council_design"));
+        assert_eq!(design.j_estimate, Some(90.0));
+        assert!(!design.land_emitted);
+        assert_eq!(design.next_calls.len(), 1);
+        assert_eq!(design.next_calls[0].tool, "pack_context");
+        assert_eq!(design.next_calls[0].arguments["mode"], "comprehend");
+        assert_eq!(design.next_calls[0].arguments["path"], compiler);
+        assert!(design
+            .next_calls
+            .iter()
+            .all(|c| c.tool != "execute_ast_surgery"));
+        assert_eq!(design.prompt_ir.as_ref().unwrap()["mode"], "Design");
+        assert_eq!(design.prompt_ir.as_ref().unwrap()["comprehend"], false);
+
+        // Unbound Design still explores (does not steal explore-without-lexicon).
+        let unbound = compile_mission(&MissionGoal {
+            goal: "how should we architect the next frobnicator rail".into(),
+            ..Default::default()
+        });
+        assert_eq!(unbound.playbook_id, Some("explore_unknown_crate"));
+        assert!(unbound.land_emitted);
+
+        // "implement council_design" stays Ponytail (`design` is not a word).
+        let implement = compile_mission(&MissionGoal {
+            goal: "implement council_design".into(),
+            ..Default::default()
+        });
+        assert_eq!(implement.playbook_id, Some("ponytail_implement"));
+        assert_eq!(implement.j_estimate, Some(240.0));
+
+        // "understand council_design" stays Read/explore, not Design or Ponytail.
+        let understand = compile_mission(&MissionGoal {
+            goal: "understand council_design".into(),
+            ..Default::default()
+        });
+        assert_eq!(understand.playbook_id, Some("explore_unknown_crate"));
+        assert_ne!(understand.playbook_id, Some("council_design"));
+        assert_ne!(understand.playbook_id, Some("ponytail_implement"));
+
+        // Read + design word + lexicon stays comprehend (Ĵ=80 beats 90).
+        let review = compile_mission(&MissionGoal {
+            goal: "understand the design of fluency".into(),
+            ..Default::default()
+        });
+        assert_eq!(review.playbook_id, Some("comprehend_known_file"));
+        assert_eq!(review.j_estimate, Some(80.0));
+
+        // Product-ask + design word stays lexicon Read, not Council.
+        let improve_design = compile_mission(&MissionGoal {
+            goal: "improve the design of fluency".into(),
+            ..Default::default()
+        });
+        assert_eq!(improve_design.playbook_id, Some("comprehend_known_file"));
+        assert_eq!(improve_design.j_estimate, Some(80.0));
+
+        // Job A: path::name + edit still Ĵ=220.
+        let job_a = compile_mission(&MissionGoal {
+            goal: "edit allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(job_a.playbook_id, Some("locate_edit_known_symbol"));
+        assert_eq!(job_a.j_estimate, Some(220.0));
+
+        // Design + path::name (no edit): query-optional + comprehend, not Job A.
+        let named = compile_mission(&MissionGoal {
+            goal: "how should we architect allowlist.rs::from_names".into(),
+            ..Default::default()
+        });
+        assert_eq!(named.playbook_id, Some("council_design"));
+        assert_eq!(named.j_estimate, Some(90.0));
+        assert_eq!(named.next_calls[0].tool, "query_ast_node");
+        assert_eq!(named.next_calls[1].tool, "pack_context");
+        assert_eq!(named.next_calls[1].arguments["mode"], "comprehend");
+        assert!(named
+            .next_calls
+            .iter()
+            .all(|c| c.tool != "execute_ast_surgery"));
+
+        // Mut kind is not stolen.
+        let mut_kind = compile_mission(&MissionGoal {
+            goal: "design parameterized_query template".into(),
+            ..Default::default()
+        });
+        assert_eq!(mut_kind.playbook_id, Some("mutate_via_template"));
+
+        assert!(PLAYBOOKS.len() <= MAX_PLAYBOOKS);
     }
 
     const PROMPT_IR_GOLDEN_GOALS: &[&str] = &[

@@ -1212,7 +1212,7 @@
     "goal": "how should we architect the next fluency rail",
     "ir": {
       "closed_loop": false,
-      "comprehend": true,
+      "comprehend": false,
       "design": true,
       "edit": false,
       "explore_words": false,

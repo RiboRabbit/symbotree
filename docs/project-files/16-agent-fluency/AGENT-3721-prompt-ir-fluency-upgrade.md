@@ -1,6 +1,6 @@
 # AGENT-3721 | Fluency Prompt-IR + product-term bind
 
-**Status:** Phase 2 implemented (`PromptIR` + golden). Phase 3+ (`council_design`) not started. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
+**Status:** Phase 3 implemented (`council_design` Ĵ=90). Phase 4+ (Council→Ponytail continuation) not started. Does **not** reopen `next_open(47)` / `48` / `49` / `50` / `51`.  
 **Epic:** AGENT-3700 follow-on (same field; not a second world).  
 **Product name:** Fluency.  
 **Ship shape:** library + Cursor skill / orchestrator first. `mcp_tools_new=0`.  
@@ -222,14 +222,14 @@ If closed-form Admit for “any English task” is wanted: **intractable**. Subs
 **Metric:** golden JSON of IR for 30 goals; byte-stable.  
 **Gate:** no Ĵ table change except documentation.
 
-### Phase 3 — `council_design` playbook
+### Phase 3 — `council_design` playbook — **implemented**
 
-**Build:** Full playbook Ĵ=90; match design/architect/“how should we” **without** implement/yagni; lexicon or FILE ⇒ no land.  
+**Build:** Full playbook Ĵ=90; match design/architect/“how should we” **without** implement/yagni/Read; lexicon or FILE ⇒ no land. Catalog was 19/32; now 20.  
 **Deps:** Phase 2.  
 **Claim:** Council≠Ponytail≠Mut.  
 **Metric:** `land_emitted=false`; `execute_ast_surgery` absent from `next_calls`.  
-**Gate:** `|P|<=32` still (drop or merge a stub if at cap — count before adding).  
-**QA:** “implement council_design” stays Ponytail; “understand council_design” stays Read.
+**Gate:** `|P|<=32` still (20 Full rows; no stub dropped).  
+**QA:** “implement council_design” stays Ponytail; “understand council_design” stays Read/explore; “how should we architect fluency” → `council_design` Ĵ=90. Unbound Design still explores.
 
 ### Phase 4 — Council→Ponytail continuation (optional)
 

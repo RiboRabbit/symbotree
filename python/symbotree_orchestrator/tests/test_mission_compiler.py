@@ -639,6 +639,57 @@ def test_fluency_3721_prompt_ir_golden():
     assert improve["playbook_id"] == "comprehend_known_file"
 
 
+def test_fluency_3721_council_design_does_not_steal():
+    compiler = "crates/symbotree-daemon/src/mission_compiler.rs"
+    design = compile_mission("how should we architect the next fluency rail")
+    assert design["playbook_id"] == "council_design"
+    assert design["j_estimate"] == 90.0
+    assert design["land_emitted"] is False
+    assert len(design["next_calls"]) == 1
+    assert design["next_calls"][0]["tool"] == "pack_context"
+    assert design["next_calls"][0]["arguments"]["mode"] == "comprehend"
+    assert design["next_calls"][0]["arguments"]["path"] == compiler
+    assert all(c["tool"] != "execute_ast_surgery" for c in design["next_calls"])
+    assert design["prompt_ir"]["mode"] == "Design"
+    assert design["prompt_ir"]["comprehend"] is False
+
+    unbound = compile_mission("how should we architect the next frobnicator rail")
+    assert unbound["playbook_id"] == "explore_unknown_crate"
+    assert unbound["land_emitted"] is True
+
+    implement = compile_mission("implement council_design")
+    assert implement["playbook_id"] == "ponytail_implement"
+    assert implement["j_estimate"] == 240.0
+
+    understand = compile_mission("understand council_design")
+    assert understand["playbook_id"] == "explore_unknown_crate"
+    assert understand["playbook_id"] != "council_design"
+    assert understand["playbook_id"] != "ponytail_implement"
+
+    review = compile_mission("understand the design of fluency")
+    assert review["playbook_id"] == "comprehend_known_file"
+    assert review["j_estimate"] == 80.0
+
+    improve_design = compile_mission("improve the design of fluency")
+    assert improve_design["playbook_id"] == "comprehend_known_file"
+    assert improve_design["j_estimate"] == 80.0
+
+    job_a = compile_mission("edit allowlist.rs::from_names")
+    assert job_a["playbook_id"] == "locate_edit_known_symbol"
+    assert job_a["j_estimate"] == 220.0
+
+    named = compile_mission("how should we architect allowlist.rs::from_names")
+    assert named["playbook_id"] == "council_design"
+    assert named["j_estimate"] == 90.0
+    assert named["next_calls"][0]["tool"] == "query_ast_node"
+    assert named["next_calls"][1]["tool"] == "pack_context"
+    assert named["next_calls"][1]["arguments"]["mode"] == "comprehend"
+    assert all(c["tool"] != "execute_ast_surgery" for c in named["next_calls"])
+
+    mut_kind = compile_mission("design parameterized_query template")
+    assert mut_kind["playbook_id"] == "mutate_via_template"
+
+
 def _k2_plan(prefix: str = "world-4005"):
     return {
         "ok": True,

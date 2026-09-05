@@ -88,6 +88,22 @@ _PLAYBOOKS: list[dict[str, Any]] = [
         "j_hat": 80.0,
     },
     {
+        "id": "council_design",
+        "maturity": "full",
+        "steps": ["INIT", "READ", "DONE"],
+        "stop_when": "pack_context mode=comprehend on bound FILE; query only if ::name; never land; never surgery; upgrade path = ponytail_implement / Job A after a new implement/edit goal",
+        "refuse_if": [
+            "pack_context mode=land when lexicon or FILE bound",
+            "pack_context mode=roam",
+            "execute_ast_surgery",
+            "steal Job A edit path::name",
+            "steal Mut K_core kind",
+            "steal Ponytail implement/yagni",
+            "steal Read comprehend/understand",
+        ],
+        "j_hat": 90.0,
+    },
+    {
         "id": "explore_unknown_crate",
         "maturity": "full",
         "steps": ["INIT", "NAV", "LOC", "READ", "DONE"],
@@ -354,6 +370,7 @@ KEEP_SELECTED_ON_KNOWN = frozenset(
     {
         "locate_known_symbol",
         "comprehend_known_file",
+        "council_design",
         "ponytail_implement",
         "mutate_via_template",
         "novel_splice",
@@ -411,7 +428,9 @@ def _comprehend_intent(g: str) -> bool:
             "read ",
             "show ",
         )
-    ) or g.startswith(("read ", "show ", "how ")) or g in ("read", "show")
+    ) or g.startswith(("read ", "show ")) or (
+        g.startswith("how ") and "how should we" not in g
+    ) or g in ("read", "show")
 
 
 def _improve_intent(g: str) -> bool:
@@ -759,13 +778,38 @@ def _matches(pb: dict[str, Any], ir: dict[str, Any]) -> bool:
             and not ir["non_ast"]
             and not ir["heavy_roam"]
             and not ir["world_navigate"]
+            and not (ir["design"] and not ir["comprehend"] and not ir["improve"])
+        )
+    if pid == "council_design":
+        return (
+            ir["design"]
+            and not ir["comprehend"]
+            and not ir["ponytail"]
+            and not ir["mutate"]
+            and not ir["improve"]
+            and not ir["greenfield"]
+            and not ir["non_ast"]
+            and not ir["sast"]
+            and not ir["heal"]
+            and not ir["soak"]
+            and not ir["heavy_roam"]
+            and not ir["world_navigate"]
+            and not ir["l5"]
+            and not ir["verify_apply"]
+            and not (known and ir["edit"])
+            and (path_only or known)
         )
     if pid == "explore_unknown_crate":
         return (
             (not known)
             and (not path_only)
             and (not ir["soak"])
-            and (ir["explore_words"] or ir["comprehend"] or ir["improve"])
+            and (
+                ir["explore_words"]
+                or ir["comprehend"]
+                or ir["improve"]
+                or (ir["design"] and not ir["ponytail"] and not ir["mutate"])
+            )
             and not ir["heavy_roam"]
         )
     if pid == "heavy_roam_explore":
@@ -883,6 +927,22 @@ def _emit_calls(
                 "arguments": {"mode": "comprehend", "path": p},
             }
         ]
+    if pid == "council_design":
+        p = path or "crates/symbotree-daemon/src/mission_compiler.rs"
+        calls: list[dict[str, Any]] = []
+        if name:
+            calls.append({"tool": "query_ast_node", "arguments": {"path": p, "name": name}})
+        calls.append(
+            {
+                "tool": "pack_context",
+                "arguments": {
+                    "mode": "comprehend",
+                    "path": p,
+                    "note": "AGENT-3721 council_design: Design pack; never land; never execute_ast_surgery. Upgrade path = ponytail_implement / Job A after a new implement/edit goal.",
+                },
+            }
+        )
+        return calls
     if pid == "explore_unknown_crate":
         return [
             {
@@ -2272,6 +2332,13 @@ def run_scripted_eval() -> dict[str, Any]:
         {
             "goal": "how does crates/symbotree-daemon/src/mission_compiler.rs work",
             "expect_playbook": "comprehend_known_file",
+            "expect_first": "pack_context",
+            "expect_seq": ["pack_context"],
+            "no_land": True,
+        },
+        {
+            "goal": "how should we architect the next fluency rail",
+            "expect_playbook": "council_design",
             "expect_first": "pack_context",
             "expect_seq": ["pack_context"],
             "no_land": True,
