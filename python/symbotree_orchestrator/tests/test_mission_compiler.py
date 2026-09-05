@@ -941,6 +941,16 @@ def test_fluency_3722_face_envelope_first_party():
     assert compiler in face["next_move_plain"]
     assert face["upgrade_path"] == "ponytail_implement"
     assert face["next_move_markup"] is None
+    assert face["lower"]["technique"] == "htn"
+    assert face["lower"]["method"] == "council_design"
+    assert face["lower"]["primitives"][0] == "pack_context"
+    assert face["lower"]["cheaper_if"] is None
+
+    unbound = compile_mission("How self evolution recipe works?")
+    assert unbound["playbook_id"] == "explore_unknown_crate"
+    assert unbound["face"]["lower"]["technique"] == "htn"
+    assert unbound["face"]["lower"]["method"] == "explore_unknown_crate"
+    assert "lexicon FILE" in (unbound["face"]["lower"]["cheaper_if"] or "")
     dumped = json.dumps(face).lower()
     for banned in (
         "act as claude",
