@@ -20,6 +20,7 @@ from loan_id_resolver import (  # noqa: E402
     BLOB_COLUMN_TYPES,
     HERE,
     MatchResult,
+    app_dir,
     build_probe_sql,
     build_static_candidates,
     detect_single_table,
@@ -28,6 +29,7 @@ from loan_id_resolver import (  # noqa: E402
     invalidate_schema_cache,
     load_env_files,
     pooler_mode,
+    resource_dir,
     select_columns_for_probe,
     validate_readonly_select,
 )
@@ -211,12 +213,54 @@ def test_standalone_app_dir_and_serve_entrypoint() -> None:
 
     assert HERE.name == "loan-id-resolver"
     assert (HERE / "app.py").is_file()
+    assert (HERE / "desktop.py").is_file()
     assert (HERE / "pyproject.toml").is_file()
-    assert (HERE / "Dockerfile").is_file()
     assert static_dir().is_dir()
     assert (STATIC / "index.html").is_file()
     assert callable(serve)
     assert callable(load_env_files)
+    assert app_dir() == HERE
+    assert (resource_dir() / "static" / "index.html").is_file()
+
+
+def test_desktop_main_starts_server_and_opens_browser() -> None:
+    import desktop
+
+    sock = __import__("socket").socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    opened: list[str] = []
+    old = {k: os.environ.get(k) for k in ("HOST", "PORT", "LOAN_ID_RESOLVER_ONCE")}
+    real_open = desktop.open_browser
+    try:
+        os.environ["HOST"] = "127.0.0.1"
+        os.environ["PORT"] = str(port)
+        os.environ["LOAN_ID_RESOLVER_ONCE"] = "1"
+        desktop.open_browser = lambda url, opener=None: opened.append(url)  # type: ignore[method-assign]
+        rc = desktop.main([])
+        assert rc == 0
+        assert opened == [f"http://127.0.0.1:{port}"]
+        assert desktop.health_ok(f"http://127.0.0.1:{port}")
+    finally:
+        desktop.open_browser = real_open
+        for key, value in old.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
+def test_desktop_opens_browser_url() -> None:
+    import desktop
+
+    assert desktop.browse_url("0.0.0.0", 8501) == "http://127.0.0.1:8501"
+    assert desktop.browse_url("127.0.0.1", 9000) == "http://127.0.0.1:9000"
+    opened: list[str] = []
+    desktop.open_browser("http://127.0.0.1:8501", opener=opened.append)
+    assert opened == ["http://127.0.0.1:8501"]
+    assert desktop.health_ok("http://127.0.0.1:1") is False
+    assert desktop.wait_until_healthy("http://127.0.0.1:1", timeout_s=0.2) is False
 
 
 def test_health_and_meta_without_database() -> None:
@@ -285,6 +329,8 @@ def main() -> int:
         test_recent_queries_roundtrip,
         test_load_env_files_reads_app_dir_when_cwd_elsewhere,
         test_standalone_app_dir_and_serve_entrypoint,
+        test_desktop_opens_browser_url,
+        test_desktop_main_starts_server_and_opens_browser,
         test_health_and_meta_without_database,
     ]
     failed = 0

@@ -77,14 +77,28 @@ import psycopg2.extras
 import psycopg2.pool
 import psycopg2.sql
 
-HERE = Path(__file__).resolve().parent
+def app_dir() -> Path:
+    """Directory the user double-clicked (next to the .exe / binary / .env)."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def resource_dir() -> Path:
+    """Bundled files inside a PyInstaller app (`sys._MEIPASS`)."""
+    meipass = getattr(sys, "_MEIPASS", None)
+    if getattr(sys, "frozen", False) and meipass:
+        return Path(meipass)
+    return Path(__file__).resolve().parent
+
+
+HERE = app_dir()
 
 
 def load_env_files() -> None:
-    """Load `.env` from cwd, then from this app directory (missing keys only).
+    """Load `.env` from cwd, then from the app directory (missing keys only).
 
-    Standalone installs start from any working directory; credentials still
-    resolve when `.env` sits next to this file.
+    Double-click / frozen builds keep credentials next to the executable.
     """
     try:
         from dotenv import load_dotenv
@@ -92,6 +106,7 @@ def load_env_files() -> None:
         return
     load_dotenv()
     load_dotenv(HERE / ".env")
+    load_dotenv(app_dir() / ".env")
 
 
 load_env_files()

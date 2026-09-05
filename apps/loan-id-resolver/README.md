@@ -2,14 +2,28 @@
 
 Internal operations tool. It resolves a `carbn_loan_id` from any field on `cam.loan_folder_mapping` (including keys nested in `attributes`), then finds related rows across the cluster databases.
 
-Two ways to run it:
+Open the app — the browser opens, and you are ready to search. No Docker.
 
-- **Browser UI** — FastAPI + static page on port `8501`
-- **CLI** — same engine, JSON on stdout
+| What you have | What to open |
+|---|---|
+| Shared `LoanIDResolver` folder | Double-click `LoanIDResolver` (Windows: `LoanIDResolver.exe`) |
+| This source folder on a Mac | Double-click `Launch Loan ID Resolver.command` |
+| This source folder on Windows | Double-click `Launch Loan ID Resolver.bat` |
+| This source folder on Linux | Double-click `loan-id-resolver.desktop`, or run `python3 desktop.py` |
 
-This directory is a **standalone app**. Copy it out of the monorepo, `pip install -e .`, and run the console scripts. No other repo crates or services are required. Credentials stay in `.env` on the server. The browser never sees `PGPASSWORD`.
+Put a `.env` (from `.env.example`) **in the same folder as the app** before the first launch. The browser never sees `PGPASSWORD`.
 
-## 1. One-time setup
+To build a folder you can zip and send (recipients do not need Python or Docker):
+
+```bash
+cd apps/loan-id-resolver
+./build_desktop.sh
+# share dist/LoanIDResolver/  — include your .env next to the executable
+```
+
+Build that folder on the OS you will share to (Windows / macOS / Linux). The CLI is still available as `loan-id-resolver` after `pip install -e .`.
+
+## 1. One-time setup (source / developers)
 
 Needs Python 3.10+ and network reachability to the Postgres cluster.
 
@@ -50,16 +64,20 @@ Do not commit `.env`. Keep it next to `app.py`. The process also loads that file
 
 ## 2. Start the UI
 
-From `apps/loan-id-resolver` (after `pip install -e .`):
+Double-click the launcher for your OS, or:
+
+```bash
+python3 desktop.py
+# or, after pip install -e .
+loan-id-resolver-app
+```
+
+That starts the local server (port `8501`) and opens your default browser. Close the status window to quit. If the UI is already running, it just re-opens the browser.
+
+Developer-only (no browser):
 
 ```bash
 loan-id-resolver-serve
-```
-
-Same thing without the console script:
-
-```bash
-python app.py
 ```
 
 `HOST` (default `127.0.0.1`) and `PORT` (default `8501`) come from the environment. For a reload loop during UI work:

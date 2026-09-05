@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Loan ID Resolver
+Comment=Open the loan ID resolver in your browser
+Exec=sh -c "cd \"$(dirname %k)\" && if [ -x ./dist/LoanIDResolver/LoanIDResolver ]; then ./dist/LoanIDResolver/LoanIDResolver; elif [ -x ./LoanIDResolver ]; then ./LoanIDResolver; else python3 desktop.py; fi"
+Path=
+Terminal=false
+Categories=Utility;

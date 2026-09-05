@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Double-click entry for Loan ID Resolver.
+
+Starts the local UI (if it is not already running), opens the default browser,
+and keeps a small status window open so closing it stops the app.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+import webbrowser
+from typing import Callable, Optional
+
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8501
+HEALTH_TIMEOUT_S = 20.0
+
+
+def browse_url(host: str, port: int) -> str:
+    shown = "127.0.0.1" if host in ("0.0.0.0", "::") else host
+    return f"http://{shown}:{port}"
+
+
+def health_ok(url: str, timeout: float = 0.4) -> bool:
+    try:
+        with urllib.request.urlopen(url.rstrip("/") + "/api/health", timeout=timeout) as resp:
+            return 200 <= getattr(resp, "status", 200) < 300
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return False
+
+
+def wait_until_healthy(url: str, *, timeout_s: float = HEALTH_TIMEOUT_S) -> bool:
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        if health_ok(url):
+            return True
+        time.sleep(0.15)
+    return health_ok(url)
+
+
+def open_browser(url: str, opener: Callable[[str], object] = webbrowser.open) -> None:
+    opener(url)
+
+
+def start_server(host: str, port: int) -> None:
+    import uvicorn
+    from app import app
+
+    uvicorn.run(app, host=host, port=port, log_level="info")
+
+
+def show_status_window(url: str) -> bool:
+    """Blocking status window. Returns False when a GUI is not available."""
+    try:
+        import tkinter as tk
+    except ImportError:
+        return False
+
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        return False
+
+    root.title("Loan ID Resolver")
+    root.resizable(False, False)
+    frame = tk.Frame(root, padx=24, pady=18)
+    frame.pack()
+    tk.Label(frame, text="Loan ID Resolver is running", font=("Helvetica", 14, "bold")).pack(
+        anchor="w"
+    )
+    tk.Label(frame, text=url, fg="#1d4ed8").pack(anchor="w", pady=(4, 10))
+    tk.Label(
+        frame,
+        text="The browser should already be open.\nClose this window to stop the app.",
+        justify="left",
+    ).pack(anchor="w")
+
+    def reopen() -> None:
+        open_browser(url)
+
+    tk.Button(frame, text="Open browser", command=reopen).pack(anchor="w", pady=(12, 0))
+    root.protocol("WM_DELETE_WINDOW", root.destroy)
+    root.mainloop()
+    return True
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    del argv
+    from loan_id_resolver import load_env_files
+
+    load_env_files()
+    host = os.environ.get("HOST", DEFAULT_HOST)
+    port = int(os.environ.get("PORT", str(DEFAULT_PORT)))
+    url = browse_url(host, port)
+
+    already = health_ok(url)
+    if not already:
+        worker = threading.Thread(target=start_server, args=(host, port), daemon=True)
+        worker.start()
+        if not wait_until_healthy(url):
+            print(f"Server did not become ready at {url}", file=sys.stderr)
+            return 1
+
+    open_browser(url)
+    if os.environ.get("LOAN_ID_RESOLVER_ONCE"):
+        return 0
+    if not show_status_window(url):
+        print(f"Loan ID Resolver is running at {url}")
+        print("Press Ctrl+C to stop.")
+        try:
+            while True:
+                time.sleep(3600)
+        except KeyboardInterrupt:
+            print()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

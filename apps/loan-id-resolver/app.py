@@ -34,6 +34,7 @@ from loan_id_resolver import (
     MASTER_DB,
     MASTER_KEY_COLUMN,
     MASTER_NON_EDITABLE_COLUMNS,
+    resource_dir,
     add_edit_history_entry,
     add_generic_edit_history_entry,
     add_recent_query,
@@ -61,7 +62,10 @@ HERE = Path(__file__).resolve().parent
 
 
 def static_dir() -> Path:
-    """UI files from the installed `static` package, then next to this module."""
+    """UI files from the PyInstaller bundle, the `static` package, then disk."""
+    bundled = resource_dir() / "static"
+    if (bundled / "index.html").is_file():
+        return bundled
     try:
         import static as static_pkg
 
@@ -414,4 +418,6 @@ if STATIC.is_dir():
 
 
 if __name__ == "__main__":
-    serve()
+    from desktop import main as desktop_main
+
+    raise SystemExit(desktop_main())
