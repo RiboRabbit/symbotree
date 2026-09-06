@@ -1573,9 +1573,10 @@ def build_crud_templates(
             "hint": "Import Read, run it, then Save changes on the selected row.",
         },
         "delete": {
-            "sql": f"DELETE FROM {ident} WHERE {quote_sql_ident(key)} = NULL",
+            "sql": f"-- Row delete only for {ident}. Tables cannot be dropped.\n-- Run Read, pick a key, then type DELETE + the key to confirm.",
             "runnable": False,
-            "hint": "Import Read, run it, then Delete row with typed DELETE + key.",
+            "row_only": True,
+            "hint": "Deletes one row after typed DELETE + key. Tables cannot be dropped.",
         },
     }
     return {
@@ -1961,6 +1962,8 @@ def delete_generic_row(
     """Parameterized DELETE of one key. Identifiers are never interpolated."""
     if key_value is None or str(key_value) == "":
         raise ValueError("Delete requires a key value.")
+    if not (key_column or "").strip():
+        raise ValueError("Delete requires a key column. Tables cannot be dropped.")
     cfg = DBConfig(dbname=db_name, **shared_creds)
     with connect(cfg) as conn:
         conn.set_session(autocommit=True)  # write path -- deliberately NOT readonly

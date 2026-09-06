@@ -675,7 +675,7 @@
           <button class="btn" id="cq-template" data-crud="read" disabled>Read</button>
           <button class="btn" id="cq-tpl-create" data-crud="create" disabled>Create</button>
           <button class="btn" id="cq-tpl-update" data-crud="update" disabled>Update</button>
-          <button class="btn" id="cq-tpl-delete" data-crud="delete" disabled>Delete</button>
+          <button class="btn danger" id="cq-tpl-delete" data-crud="delete" disabled>Delete row</button>
         </div>
         <div id="cq-insert-form"></div>
         <div id="cq-crud-confirm"></div>
@@ -1226,7 +1226,7 @@ async function refreshCrudTemplates() {
   if (!schema || !picked.length) {
     crudTemplates = null;
     setCrudButtonsEnabled(false);
-    if (hint) hint.textContent = "Select a table, then import a template.";
+    if (hint) hint.textContent = "Select a table, then import a template. Delete is row-only.";
     const hist = document.getElementById("cq-table-hist");
     if (hist) hist.innerHTML = "";
     return;
@@ -1296,12 +1296,16 @@ function bindCrudHistory(box, db, schema, table, surface) {
 function importCrudTemplate(verb) {
   if (!crudTemplates?.templates?.[verb]) return;
   const pack = crudTemplates.templates[verb];
+  const hint = document.getElementById("cq-tpl-hint");
+  if (hint) hint.textContent = pack.hint || "";
+  if (verb === "delete") {
+    renderRowDeleteForm();
+    return;
+  }
   document.getElementById("cq-sql").value = pack.sql;
   lintQuery();
   refreshConsoleChrome();
   persistConsoleDraft(false);
-  const hint = document.getElementById("cq-tpl-hint");
-  if (hint) hint.textContent = pack.hint || "";
   if (verb === "create") renderInsertForm();
   else {
     const form = document.getElementById("cq-insert-form");
@@ -1349,6 +1353,72 @@ function renderInsertForm() {
       loadTableHist();
     } catch (e) { show(status, `<div class="err">${esc(e.message)}</div>`); }
   });
+}
+
+function matchingQueryRows() {
+  const t = crudTemplates;
+  if (!t || !state.cq?.rows?.length || !state.cq.table) return [];
+  if (state.cq.database !== document.getElementById("cq-db").value) return [];
+  if (state.cq.table.schema !== t.schema || state.cq.table.table !== t.table) return [];
+  return state.cq.rows;
+}
+
+function renderRowDeleteForm() {
+  const box = document.getElementById("cq-insert-form");
+  if (!box || !crudTemplates) return;
+  const table = crudTemplates.table;
+  const schema = crudTemplates.schema;
+  const rows = matchingQueryRows();
+  const cols = crudTemplates.columns.length ? crudTemplates.columns : (rows[0] ? Object.keys(rows[0]) : ["id"]);
+  const keyDefault = crudTemplates.key_column || (cols.includes("id") ? "id" : cols[0]);
+  box.innerHTML = `<div class="warnbox" style="margin-top:10px">
+    <p class="sidebar-title">Delete row</p>
+    <p class="muted">Deletes <b>one row</b> from <code>${esc(schema)}.${esc(table)}</code>. Tables cannot be dropped. Type <code>DELETE</code> and the key value to confirm.</p>
+    ${rows.length ? `
+    <div class="fields">
+      <label>Key column<select id="cq-rowdel-col">${cols.map(c => `<option ${c===keyDefault?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
+      <label>Row to delete<select id="cq-rowdel-val"></select></label>
+    </div>
+    <div class="fields">
+      <label>Type DELETE<input id="cq-rowdel-phrase" autocomplete="off" spellcheck="false" /></label>
+      <label>Type key<input id="cq-rowdel-key" autocomplete="off" spellcheck="false" /></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn danger" id="cq-rowdel-yes" disabled>Confirm delete row</button>
+    </div>` : `<p>Run <b>Read</b> for this table first, then pick a row. The console cannot DROP or truncate a table.</p>`}
+    <div id="cq-rowdel-status"></div>
+  </div>`;
+  if (!rows.length) return;
+  const keyCol = document.getElementById("cq-rowdel-col");
+  const keyVal = document.getElementById("cq-rowdel-val");
+  function selectedRow() {
+    return rows.find(r => String(r[keyCol.value]) === String(keyVal.value));
+  }
+  function refreshVals() {
+    keyVal.innerHTML = rows.map(r => `<option>${esc(r[keyCol.value])}</option>`).join("");
+    bindTypedConfirm(box, "cq-rowdel-phrase", "cq-rowdel-key", "cq-rowdel-yes", "DELETE", keyVal.value, async () => {
+      const row = selectedRow();
+      const status = document.getElementById("cq-rowdel-status");
+      if (!row) { show(status, `<div class="err">Pick a row from the last Read result.</div>`); return; }
+      try {
+        await api("/api/generic-row/delete", {method: "POST", body: JSON.stringify({
+          database: document.getElementById("cq-db").value,
+          schema,
+          table,
+          key_column: keyCol.value,
+          key_value: String(keyVal.value),
+          confirm_phrase: document.getElementById("cq-rowdel-phrase").value,
+          confirm_key: document.getElementById("cq-rowdel-key").value,
+          row,
+        })});
+        show(status, `<div class="ok">Deleted row ${esc(keyCol.value)}=${esc(keyVal.value)}. Tables were not changed. Restore from Table history.</div>`);
+        loadTableHist();
+      } catch (e) { show(status, `<div class="err">${esc(e.message)}</div>`); }
+    });
+  }
+  keyCol.addEventListener("change", refreshVals);
+  keyVal.addEventListener("change", refreshVals);
+  refreshVals();
 }
 
 function splitConsoleStatements(text) {
@@ -2155,10 +2225,10 @@ function bindTypedConfirm(box, phraseId, keyId, goId, expectedPhrase, expectedKe
   function sync() {
     go.disabled = phrase.value !== expectedPhrase || key.value !== String(expectedKey);
   }
-  phrase.addEventListener("input", sync);
-  key.addEventListener("input", sync);
+  phrase.oninput = sync;
+  key.oninput = sync;
   sync();
-  go.addEventListener("click", onGo);
+  go.onclick = onGo;
 }
 
 function confirmCqDelete(row, keyCol, keyVal) {
@@ -2166,7 +2236,7 @@ function confirmCqDelete(row, keyCol, keyVal) {
   const cols = Object.keys(row);
   show(box, `<div class="warnbox">
     <p><b>Delete this row permanently</b> from <code>${esc(state.cq.database)}.${esc(state.cq.table.schema)}.${esc(state.cq.table.table)}</code> where <code>${esc(keyCol)} = ${esc(keyVal)}</code>.</p>
-    <p class="muted">Type <code>DELETE</code> and the key value to enable confirm. The full row is stored in history so it can be restored.</p>
+    <p class="muted">Type <code>DELETE</code> and the key value to enable confirm. This removes one row, not the table. The full row is stored in history so it can be restored.</p>
     <pre>${esc(JSON.stringify(row, null, 2))}</pre>
     <div class="fields">
       <label>Type DELETE<input id="cq-del-phrase" autocomplete="off" spellcheck="false" /></label>

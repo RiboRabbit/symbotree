@@ -40,6 +40,7 @@ from loan_id_resolver import (  # noqa: E402
     load_local_credentials,
     save_local_credentials,
     validate_readonly_select,
+    delete_generic_row,
 )
 
 
@@ -181,7 +182,9 @@ def test_build_crud_templates_quotes_and_verbs() -> None:
     assert create_sql.startswith('INSERT INTO "cam"."loan_folder_mapping"')
     assert pack["templates"]["create"]["runnable"] is False
     assert "UPDATE" in pack["templates"]["update"]["sql"]
-    assert "DELETE FROM" in pack["templates"]["delete"]["sql"]
+    assert pack["templates"]["delete"]["row_only"] is True
+    assert "DELETE FROM" not in pack["templates"]["delete"]["sql"]
+    assert "Tables cannot be dropped" in pack["templates"]["delete"]["sql"]
     try:
         build_crud_templates("", "t")
     except ValueError:
@@ -454,7 +457,11 @@ def test_health_and_meta_without_database() -> None:
         templates = client.get("/api/query/templates", params={"schema": "cam", "table": "loan_folder_mapping"})
         assert templates.status_code == 200
         assert templates.json()["templates"]["read"]["runnable"] is True
-        assert templates.json()["templates"]["delete"]["sql"].startswith("DELETE")
+        assert templates.json()["templates"]["delete"]["row_only"] is True
+        assert "DELETE FROM" not in templates.json()["templates"]["delete"]["sql"]
+        assert b"Delete row" in page.content
+        assert b"renderRowDeleteForm" in page.content
+        assert b"Tables cannot be dropped" in page.content
         detail = denied.json()["detail"].lower()
         assert "select" in detail or "disallowed" in detail or "keyword" in detail
     finally:
@@ -654,6 +661,12 @@ def test_generic_delete_restore_integration() -> None:
                 json={**body, "row": {}, "confirm_phrase": "DELETE", "confirm_key": "L-99"},
             )
             assert missing_row.status_code == 400
+            no_col = client.post(
+                "/api/generic-row/delete",
+                json={**body, "key_column": "", "confirm_phrase": "DELETE", "confirm_key": "L-99"},
+            )
+            assert no_col.status_code == 400
+            assert "key column" in no_col.json()["detail"].lower()
 
             ok = client.post("/api/generic-row/delete", json={**body, "confirm_phrase": "DELETE", "confirm_key": "L-99"})
             assert ok.status_code == 200, ok.text
@@ -832,6 +845,21 @@ def test_generic_create_update_restore_integration() -> None:
         os.unlink(path)
 
 
+def test_delete_generic_row_refuses_blank_key() -> None:
+    try:
+        delete_generic_row({}, "db", "s", "t", "", "1")
+    except ValueError as exc:
+        assert "key column" in str(exc).lower()
+    else:
+        raise AssertionError("blank key column must fail")
+    try:
+        delete_generic_row({}, "db", "s", "t", "id", "")
+    except ValueError as exc:
+        assert "key value" in str(exc).lower()
+    else:
+        raise AssertionError("blank key value must fail")
+
+
 def test_require_typed_confirmation_and_snapshot() -> None:
     from loan_id_resolver import (
         DELETE_CONFIRM_PHRASE,
@@ -876,6 +904,7 @@ def main() -> int:
         test_generic_delete_restore_integration,
         test_resolve_row_key,
         test_generic_create_update_restore_integration,
+        test_delete_generic_row_refuses_blank_key,
         test_require_typed_confirmation_and_snapshot,
     ]
     failed = 0
