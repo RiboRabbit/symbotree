@@ -38,6 +38,8 @@ from loan_id_resolver import (
     add_edit_history_entry,
     add_generic_edit_history_entry,
     add_recent_query,
+    DELETE_CONFIRM_PHRASE,
+    RESTORE_CONFIRM_PHRASE,
     detect_single_table,
     discover_master_table_columns,
     fetch_loan_folder_mapping_row,
@@ -50,7 +52,11 @@ from loan_id_resolver import (
     remove_edit_history_entry,
     remove_generic_edit_history_entry,
     remove_recent_query,
+    delete_generic_row,
+    insert_generic_row,
     lint_readonly_select,
+    require_typed_confirmation,
+    snapshot_row_diffs,
     run_custom_query,
     run_search,
     save_recent_queries,
@@ -150,6 +156,21 @@ class GenericRestoreRequest(BaseModel):
     key_column: str
     key_value: str
     entry_id: str
+    confirm_phrase: str = ""
+    confirm_key: str = ""
+
+    model_config = {"populate_by_name": True}
+
+
+class GenericDeleteRequest(BaseModel):
+    database: str
+    schema_name: str = Field(alias="schema")
+    table: str
+    key_column: str
+    key_value: str
+    confirm_phrase: str = ""
+    confirm_key: str = ""
+    row: Dict[str, Any] = Field(default_factory=dict)
 
     model_config = {"populate_by_name": True}
 
@@ -371,6 +392,32 @@ def put_generic_row(req: GenericUpdateRequest) -> Dict[str, Any]:
     return {"updated": n}
 
 
+@app.post("/api/generic-row/delete")
+def delete_generic_row_endpoint(req: GenericDeleteRequest) -> Dict[str, Any]:
+    try:
+        require_typed_confirmation(
+            req.confirm_phrase, DELETE_CONFIRM_PHRASE, req.confirm_key, req.key_value
+        )
+        if not req.row:
+            raise ValueError("Delete requires the current row snapshot for history.")
+        n = delete_generic_row(
+            _creds(), req.database, req.schema_name, req.table,
+            req.key_column, req.key_value,
+        )
+        diffs = snapshot_row_diffs(req.row)
+        add_generic_edit_history_entry(
+            req.database, req.schema_name, req.table,
+            req.key_column, req.key_value, diffs, action="delete",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Delete failed: {exc}") from exc
+    return {"deleted": n}
+
+
 @app.get("/api/generic-history")
 def generic_history(
     db: str,
@@ -392,25 +439,37 @@ def generic_restore(req: GenericRestoreRequest) -> Dict[str, Any]:
     entry = next((e for e in entries if e.get("id") == req.entry_id), None)
     if entry is None:
         raise HTTPException(status_code=404, detail="History entry not found.")
-    restore_changes = {fname: d["old"] for fname, d in entry["changes"].items()}
+    restore_changes = {fname: d["old"] for fname, d in (entry.get("changes") or {}).items()}
     restore_diffs = {
-        fname: {"old": d["new"], "new": d["old"]}
-        for fname, d in entry["changes"].items()
+        fname: {"old": d.get("new"), "new": d.get("old")}
+        for fname, d in (entry.get("changes") or {}).items()
     }
     try:
-        n = update_generic_row(
-            _creds(), req.database, req.schema_name, req.table,
-            req.key_column, req.key_value, restore_changes,
-        )
+        if entry.get("action") == "delete":
+            require_typed_confirmation(
+                req.confirm_phrase, RESTORE_CONFIRM_PHRASE, req.confirm_key, req.key_value
+            )
+            values = dict(restore_changes)
+            values.setdefault(req.key_column, req.key_value)
+            n = insert_generic_row(
+                _creds(), req.database, req.schema_name, req.table, values,
+            )
+        else:
+            n = update_generic_row(
+                _creds(), req.database, req.schema_name, req.table,
+                req.key_column, req.key_value, restore_changes,
+            )
         add_generic_edit_history_entry(
             req.database, req.schema_name, req.table,
             req.key_column, req.key_value, restore_diffs, action="restore",
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except HTTPException:
         raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Restore failed: {exc}") from exc
-    return {"updated": n}
+    return {"updated": n, "action": entry.get("action")}
 
 
 @app.delete("/api/generic-history/{entry_id}")

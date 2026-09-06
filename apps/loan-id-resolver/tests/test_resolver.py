@@ -12,6 +12,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
@@ -356,6 +357,8 @@ def test_health_and_meta_without_database() -> None:
     assert lint_ok.status_code == 200
     assert lint_ok.json()["ok"] is True
     assert b"cq-lint" in page.content
+    assert b"confirmCqDelete" in page.content
+    assert b"cq-delete-row" in page.content
     detail = denied.json()["detail"].lower()
     assert "select" in detail or "disallowed" in detail or "keyword" in detail
 
@@ -387,6 +390,145 @@ def test_recent_queries_roundtrip(tmp_path: Path | None = None) -> None:
         os.unlink(path)
 
 
+class _FakeCur:
+    def __init__(self, rowcount: int = 1) -> None:
+        self.rowcount = rowcount
+        self.executed: list[tuple[object, object]] = []
+
+    def __enter__(self) -> "_FakeCur":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+    def execute(self, query: object, params: object = None) -> None:
+        self.executed.append((query, params))
+
+
+class _FakeConn:
+    def __init__(self, cur: _FakeCur) -> None:
+        self._cur = cur
+        self.session: dict[str, object] = {}
+
+    def __enter__(self) -> "_FakeConn":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+    def set_session(self, **kwargs: object) -> None:
+        self.session.update(kwargs)
+        self._cur.session = self.session
+
+    def cursor(self) -> _FakeCur:
+        return self._cur
+
+
+def test_generic_delete_restore_integration() -> None:
+    """HTTP delete → history → restore, with typed confirm and a fake DB."""
+    from fastapi.testclient import TestClient
+    import app as appmod
+    import loan_id_resolver as lir
+
+    handle, path = tempfile.mkstemp(suffix=".json")
+    os.close(handle)
+    old_hist = lir.GENERIC_EDIT_HISTORY_FILE
+    cur = _FakeCur(rowcount=1)
+    creds = {"host": "h", "port": 5432, "user": "u", "password": "p", "connect_timeout": 5}
+    row = {"id": "L-99", "status": "open", "note": "keep"}
+    body = {
+        "database": "carbn_qa",
+        "schema": "cam",
+        "table": "loan_folder_mapping",
+        "key_column": "id",
+        "key_value": "L-99",
+        "row": row,
+    }
+    try:
+        lir.GENERIC_EDIT_HISTORY_FILE = path
+        lir.save_generic_edit_history([])
+        with patch.object(appmod, "_creds", return_value=creds), patch.object(
+            lir, "connect", side_effect=lambda cfg: _FakeConn(cur)
+        ):
+            client = TestClient(appmod.app)
+            denied = client.post("/api/generic-row/delete", json={**body, "confirm_phrase": "delete", "confirm_key": "L-99"})
+            assert denied.status_code == 400
+            assert "DELETE" in denied.json()["detail"]
+            wrong_key = client.post("/api/generic-row/delete", json={**body, "confirm_phrase": "DELETE", "confirm_key": "nope"})
+            assert wrong_key.status_code == 400
+            missing_row = client.post(
+                "/api/generic-row/delete",
+                json={**body, "row": {}, "confirm_phrase": "DELETE", "confirm_key": "L-99"},
+            )
+            assert missing_row.status_code == 400
+
+            ok = client.post("/api/generic-row/delete", json={**body, "confirm_phrase": "DELETE", "confirm_key": "L-99"})
+            assert ok.status_code == 200, ok.text
+            assert ok.json()["deleted"] == 1
+            assert cur.executed, "delete must hit the fake cursor"
+            assert cur.session.get("autocommit") is True
+
+            hist = client.get(
+                "/api/generic-history",
+                params={"db": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping", "key_column": "id", "key_value": "L-99"},
+            )
+            assert hist.status_code == 200
+            entries = hist.json()["entries"]
+            assert len(entries) == 1
+            assert entries[0]["action"] == "delete"
+            assert entries[0]["changes"]["status"]["old"] == "open"
+            entry_id = entries[0]["id"]
+
+            no_typed = client.post(
+                "/api/generic-restore",
+                json={**{k: body[k] for k in ("database", "schema", "table", "key_column", "key_value")}, "entry_id": entry_id},
+            )
+            assert no_typed.status_code == 400
+
+            restored = client.post(
+                "/api/generic-restore",
+                json={
+                    **{k: body[k] for k in ("database", "schema", "table", "key_column", "key_value")},
+                    "entry_id": entry_id,
+                    "confirm_phrase": "RESTORE",
+                    "confirm_key": "L-99",
+                },
+            )
+            assert restored.status_code == 200, restored.text
+            assert restored.json()["action"] == "delete"
+            assert len(cur.executed) >= 2
+
+            hist2 = client.get(
+                "/api/generic-history",
+                params={"db": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping", "key_column": "id", "key_value": "L-99"},
+            )
+            actions = [e["action"] for e in hist2.json()["entries"]]
+            assert actions[0] == "restore"
+            assert "delete" in actions
+    finally:
+        lir.GENERIC_EDIT_HISTORY_FILE = old_hist
+        os.unlink(path)
+
+
+def test_require_typed_confirmation_and_snapshot() -> None:
+    from loan_id_resolver import (
+        DELETE_CONFIRM_PHRASE,
+        require_typed_confirmation,
+        snapshot_row_diffs,
+    )
+
+    require_typed_confirmation("DELETE", DELETE_CONFIRM_PHRASE, "k1", "k1")
+    try:
+        require_typed_confirmation("delete", DELETE_CONFIRM_PHRASE, "k1", "k1")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("lowercase phrase must fail")
+    diffs = snapshot_row_diffs({"id": 1, "name": "a"})
+    assert diffs["id"]["old"] == 1
+    assert diffs["name"]["new"] is None
+
+
 def main() -> int:
     tests = [
         test_group_candidates_collapses_columns_per_table,
@@ -405,6 +547,8 @@ def main() -> int:
         test_zip_share_skips_live_env,
         test_desktop_main_starts_server_and_opens_browser,
         test_health_and_meta_without_database,
+        test_generic_delete_restore_integration,
+        test_require_typed_confirmation_and_snapshot,
     ]
     failed = 0
     for fn in tests:

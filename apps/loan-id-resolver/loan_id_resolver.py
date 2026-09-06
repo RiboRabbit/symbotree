@@ -1683,6 +1683,74 @@ def update_generic_row(
             return cur.rowcount
 
 
+DELETE_CONFIRM_PHRASE = "DELETE"
+RESTORE_CONFIRM_PHRASE = "RESTORE"
+
+
+def require_typed_confirmation(phrase: str, expected_phrase: str, confirm_key: str, key_value: Any) -> None:
+    """Strict type-to-confirm for destructive generic-row actions."""
+    if (phrase or "").strip() != expected_phrase:
+        raise ValueError(f"Type {expected_phrase} (all caps) to confirm.")
+    if str(confirm_key) != str(key_value):
+        raise ValueError("Typed key does not match the selected row key.")
+
+
+def snapshot_row_diffs(row: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    """Full-row snapshot for delete history (old values, new=None)."""
+    return {str(k): {"old": v, "new": None} for k, v in row.items()}
+
+
+def delete_generic_row(
+    shared_creds: Dict[str, Any],
+    db_name: str,
+    schema: str,
+    table: str,
+    key_column: str,
+    key_value: Any,
+) -> int:
+    """Parameterized DELETE of one key. Identifiers are never interpolated."""
+    if key_value is None or str(key_value) == "":
+        raise ValueError("Delete requires a key value.")
+    cfg = DBConfig(dbname=db_name, **shared_creds)
+    with connect(cfg) as conn:
+        conn.set_session(autocommit=True)  # write path -- deliberately NOT readonly
+        with conn.cursor() as cur:
+            query = psycopg2.sql.SQL("DELETE FROM {}.{} WHERE {} = %s").format(
+                psycopg2.sql.Identifier(schema),
+                psycopg2.sql.Identifier(table),
+                psycopg2.sql.Identifier(key_column),
+            )
+            cur.execute(query, [key_value])
+            if cur.rowcount < 1:
+                raise ValueError("No row deleted — key not found.")
+            return cur.rowcount
+
+
+def insert_generic_row(
+    shared_creds: Dict[str, Any],
+    db_name: str,
+    schema: str,
+    table: str,
+    values: Dict[str, Any],
+) -> int:
+    """Parameterized INSERT used to restore a deleted generic row."""
+    if not values:
+        raise ValueError("No columns to insert.")
+    cols = list(values)
+    cfg = DBConfig(dbname=db_name, **shared_creds)
+    with connect(cfg) as conn:
+        conn.set_session(autocommit=True)  # write path -- deliberately NOT readonly
+        with conn.cursor() as cur:
+            query = psycopg2.sql.SQL("INSERT INTO {}.{} ({}) VALUES ({})").format(
+                psycopg2.sql.Identifier(schema),
+                psycopg2.sql.Identifier(table),
+                psycopg2.sql.SQL(", ").join(psycopg2.sql.Identifier(c) for c in cols),
+                psycopg2.sql.SQL(", ").join(psycopg2.sql.Placeholder() for _ in cols),
+            )
+            cur.execute(query, [values[c] for c in cols])
+            return cur.rowcount
+
+
 GENERIC_EDIT_HISTORY_FILE = os.path.join(os.path.expanduser("~"), ".loan_id_resolver_generic_edit_history.json")
 MAX_GENERIC_EDIT_HISTORY = 200
 
