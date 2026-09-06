@@ -23,7 +23,10 @@
       </div>
       <div class="spacer"></div>
       <button type="button" class="ghost" id="btn-new">New</button>
+      <button type="button" class="ghost" id="btn-dup">Duplicate</button>
       <button type="button" class="ghost" id="btn-open">Open file</button>
+      <button type="button" class="ghost" id="btn-undo">Undo</button>
+      <button type="button" class="ghost" id="btn-theme">Theme</button>
       <button type="button" class="ghost" id="btn-share">Share</button>
       <button type="button" class="ghost" id="btn-notes">Notes</button>
       <button type="button" class="ghost" id="btn-full">Full</button>
@@ -34,6 +37,7 @@
         <div>
           <b id="glance-num">0</b><br />
           <span id="glance-label">no points yet</span>
+          <span class="beat" id="beat"></span>
         </div>
       </div>
     </header>
@@ -53,8 +57,10 @@
     </nav>
 
     <div class="stage">
-      <aside class="rail">
+      <aside class="rail" id="rail">
+        <button type="button" class="rail-toggle" id="rail-toggle">Stories</button>
         <h2>Stories on this host</h2>
+        <input id="lib-search" class="lib-search" type="search" placeholder="Find a story" />
         <ul class="library" id="library"></ul>
         <h2>Outline</h2>
         <ul class="outline" id="outline"></ul>
@@ -117,9 +123,14 @@
   </div>
 
   <aside class="notes-tray" id="notes-tray" hidden>
-    <h2>Speaker notes</h2>
+    <h2>Speaker notes <span id="notes-beat"></span></h2>
     <p id="notes-body">No notes on this beat.</p>
   </aside>
+  <div class="conflict" id="conflict" hidden>
+    <p>This story changed on another device.</p>
+    <button type="button" class="ghost" id="conflict-reload">Reload theirs</button>
+    <button type="button" class="solid" id="conflict-keep">Keep mine</button>
+  </div>
   <div class="status" id="status">Ready</div>
   <script src="js/model.js"></script>
   <script src="js/api.js"></script>

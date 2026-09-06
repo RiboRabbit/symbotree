@@ -11,6 +11,9 @@
   let slashAt = null;
   let showNotes = false;
   let swipeX = 0;
+  let undoStack = [];
+  let typingUndo = false;
+  let conflictStory = null;
 
   function hashId() {
     const raw = (location.hash || "").replace(/^#/, "");
@@ -37,6 +40,50 @@
     API.remember(doc.id);
   }
 
+  function pushUndo() {
+    undoStack.push(M.snapshot(doc));
+    if (undoStack.length > 30) undoStack.shift();
+  }
+
+  function noteTyping() {
+    if (!typingUndo) {
+      pushUndo();
+      typingUndo = true;
+    }
+  }
+
+  function hideConflict() {
+    conflictStory = null;
+    $("#conflict").hidden = true;
+  }
+
+  function showConflict(story) {
+    conflictStory = story;
+    $("#conflict").hidden = false;
+  }
+
+  function applyTheme() {
+    const theme = doc.theme || "stage";
+    document.body.dataset.theme = theme;
+    $("#btn-theme").textContent = theme.charAt(0).toUpperCase() + theme.slice(1);
+  }
+
+  function paintBeat() {
+    const beats = walkable();
+    const idx = Math.max(0, beats.findIndex((b) => b.id === selectedBlock));
+    const label = beats.length ? `${idx + 1} / ${beats.length}` : "";
+    $("#beat").textContent = label;
+    $("#notes-beat").textContent = label;
+  }
+
+  function isNarrow() {
+    return window.matchMedia("(max-width: 860px)").matches;
+  }
+
+  function collapseRail() {
+    document.body.classList.toggle("rail-min", isNarrow());
+  }
+
   async function persist() {
     doc.updatedAt = M.now();
     persistLocal();
@@ -44,10 +91,19 @@
     let where = "this browser";
     if (API.available) {
       try {
-        await API.put(doc);
+        const saved = await API.put(doc);
+        doc.revision = saved.revision;
+        if (saved.updatedAt) doc.updatedAt = saved.updatedAt;
+        persistLocal();
+        hideConflict();
         where = "this host";
       } catch (err) {
-        where = "browser only · " + err.message;
+        if (err && err.status === 409 && err.payload && err.payload.story) {
+          showConflict(err.payload.story);
+          where = "conflict · another device saved first";
+        } else {
+          where = "browser only · " + err.message;
+        }
       }
     }
     $("#status").textContent = `Saved on ${where} · ${stats.covered}/${stats.total} covered`;
@@ -55,8 +111,10 @@
   }
 
   function scheduleSave() {
+    noteTyping();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
+      typingUndo = false;
       persist();
     }, 280);
   }
@@ -75,6 +133,7 @@
       if (node) node.scrollIntoView({ behavior: "smooth", block: "center" });
     }
     paintNotes();
+    paintBeat();
   }
 
   function stepFocus(delta) {
@@ -91,15 +150,24 @@
     document.body.classList.toggle("present", mode === "present");
     $("#mode-edit").classList.toggle("on", mode === "edit");
     $("#mode-present").classList.toggle("on", mode === "present");
-    if (mode === "present" && !selectedBlock) {
-      const first = walkable()[0];
-      if (first) selectedBlock = first.id;
+    if (mode === "present") {
+      if (!selectedBlock) {
+        const first = walkable()[0];
+        if (first) selectedBlock = first.id;
+      }
+      const current = doc.blocks.find((b) => b.id === selectedBlock);
+      if (current && current.notes) {
+        showNotes = true;
+        $("#btn-notes").classList.add("on");
+      }
     }
     scheduleSave();
     render();
   }
 
   async function replaceDoc(next, syncCreate) {
+    undoStack = [];
+    hideConflict();
     doc = M.migrate(next);
     if (!doc.id) doc.id = M.uid("doc");
     selectedBlock = doc.focusId || (doc.blocks[0] && doc.blocks[0].id);
@@ -216,8 +284,10 @@
       paper.appendChild(empty);
     }
     hidePop();
+    applyTheme();
     focusBlock(selectedBlock || doc.focusId, false);
     paintNotes();
+    paintBeat();
   }
 
   function groupMetrics(blocks) {
@@ -246,13 +316,26 @@
     el.dataset.id = block.id;
     if (block.tone) el.dataset.tone = block.tone;
     if (doc.mode === "edit") {
-      const handle = document.createElement("button");
-      handle.className = "handle";
-      handle.type = "button";
-      handle.title = "Remove block";
-      handle.textContent = "×";
-      handle.addEventListener("click", () => removeBlock(block.id));
-      el.appendChild(handle);
+      const handles = document.createElement("div");
+      handles.className = "handles";
+      handles.innerHTML = `<button type="button" class="handle" data-move="-1" title="Move up">↑</button>
+        <button type="button" class="handle" data-move="1" title="Move down">↓</button>
+        <button type="button" class="handle" data-rm title="Remove block">×</button>`;
+      handles.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const move = ev.target.closest("[data-move]");
+        if (move) {
+          pushUndo();
+          if (M.moveBlock(doc, block.id, Number(move.dataset.move))) {
+            selectedBlock = block.id;
+            persist();
+            render();
+          }
+          return;
+        }
+        if (ev.target.closest("[data-rm]")) removeBlock(block.id);
+      });
+      el.appendChild(handles);
     }
     el.addEventListener("click", () => focusBlock(block.id, false));
 
@@ -291,6 +374,7 @@
           box.type = "checkbox";
           box.checked = (doc.coverage.checked || []).includes(pointId);
           box.addEventListener("change", () => {
+            pushUndo();
             M.toggleCovered(doc, pointId);
             persist();
             render();
@@ -351,12 +435,14 @@
     const text = (block && block.notes) || "";
     tray.hidden = !(showNotes && doc.mode === "present");
     $("#notes-body").textContent = text || "No notes on this beat.";
+    paintBeat();
   }
 
   function bindFields(el, block) {
     $$("[data-ed]", el).forEach((node) => {
       node.contentEditable = doc.mode === "edit" ? "true" : "false";
       node.addEventListener("input", () => {
+        noteTyping();
         block[node.dataset.ed] = node.textContent;
         if (block.type === "title" && node.dataset.ed === "text") doc.title = block.text;
         scheduleSave();
@@ -366,6 +452,7 @@
 
   function bindEditable(node, block, itemId) {
     node.addEventListener("input", () => {
+      noteTyping();
       const text = node.innerText.replace(/\u00a0/g, " ");
       if (text === "/" && !itemId && block.type === "paragraph") {
         slashAt = block.id;
@@ -427,12 +514,14 @@
 
   function removeBlock(id) {
     if (doc.blocks.length === 1) return;
+    pushUndo();
     doc.blocks = doc.blocks.filter((b) => b.id !== id);
     persist();
     render();
   }
 
   function insertBlock(type, afterId) {
+    pushUndo();
     const block = M.newBlock(type);
     const idx = afterId ? doc.blocks.findIndex((b) => b.id === afterId) : doc.blocks.length - 1;
     doc.blocks.splice(Math.max(0, idx) + 1, 0, block);
@@ -493,6 +582,7 @@
     const block = doc.blocks.find((b) => b.id === payload.blockId);
     if (!block) return;
     if (kind === "highlight") {
+      pushUndo();
       block.marks.push({
         id: M.uid("mk"),
         kind: "highlight",
@@ -575,6 +665,7 @@
       return;
     }
     const seq = M.newSequence($("#seq-label").value || payload.text, frames);
+    pushUndo();
     doc.sequences.push(seq);
     const block = doc.blocks.find((b) => b.id === payload.blockId);
     block.marks.push({
@@ -631,9 +722,16 @@
 
   function importDoc(file) {
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
-        replaceDoc(JSON.parse(reader.result), true);
+        const raw = JSON.parse(reader.result);
+        if (API.available) {
+          const story = await API.importStory(raw, false);
+          await openStory(story.id);
+          $("#status").textContent = "Imported onto this host";
+        } else {
+          await replaceDoc(raw, false);
+        }
       } catch (err) {
         $("#status").textContent = String(err.message || err);
       }
@@ -649,14 +747,36 @@
     }
     try {
       const stories = await API.list();
-      list.innerHTML = stories
-        .map(
-          (story) => `<li data-open="${story.id}" class="${story.id === doc.id ? "on" : ""}">
-            <span>${escapeHtml(story.title || "Untitled")}</span>
-            <button type="button" data-del="${story.id}" title="Delete">×</button>
-          </li>`
-        )
-        .join("") || `<li class="muted">No stories on this host yet.</li>`;
+      const q = ($("#lib-search").value || "").trim().toLowerCase();
+      const shown = stories.filter(
+        (story) =>
+          !q ||
+          (story.title || "").toLowerCase().includes(q) ||
+          String(story.id || "").toLowerCase().includes(q)
+      );
+      list.innerHTML =
+        shown
+          .map((story) => {
+            const cover = story.coverage || {};
+            const meta = [
+              `${story.blockCount || 0} blocks`,
+              cover.total ? `${cover.covered}/${cover.total}` : "",
+              story.sequenceCount ? `${story.sequenceCount} seq` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            return `<li data-open="${story.id}" class="${story.id === doc.id ? "on" : ""}">
+            <div>
+              <span>${escapeHtml(story.title || "Untitled")}</span>
+              <small>${escapeHtml(meta)}</small>
+            </div>
+            <span class="lib-actions">
+              <button type="button" data-copy="${story.id}" title="Duplicate">⧉</button>
+              <button type="button" data-del="${story.id}" title="Delete">×</button>
+            </span>
+          </li>`;
+          })
+          .join("") || `<li class="muted">${q ? "No stories match." : "No stories on this host yet."}</li>`;
     } catch (err) {
       list.innerHTML = `<li class="muted">${escapeHtml(err.message)}</li>`;
     }
@@ -664,13 +784,47 @@
 
   async function openStory(id) {
     if (!API.available) return;
+    hideConflict();
+    undoStack = [];
     const story = await API.get(id);
     doc = M.migrate(story);
     selectedBlock = doc.focusId || (doc.blocks[0] && doc.blocks[0].id);
     setHash(doc.id);
     persistLocal();
+    collapseRail();
     render();
+    renderLibrary();
     $("#status").textContent = "Opened from this host";
+  }
+
+  async function duplicateStory(id) {
+    const source = id || doc.id;
+    if (API.available) {
+      const story = await API.copy(source);
+      await openStory(story.id);
+      $("#status").textContent = "Duplicated on this host";
+      return;
+    }
+    const copy = M.migrate(JSON.parse(M.snapshot(doc)));
+    copy.id = M.uid("doc");
+    copy.title = "Copy of " + (copy.title || "Untitled");
+    copy.revision = 0;
+    await replaceDoc(copy, false);
+  }
+
+  function undo() {
+    const raw = undoStack.pop();
+    if (!raw) {
+      $("#status").textContent = "Nothing to undo";
+      return;
+    }
+    typingUndo = false;
+    const revision = doc.revision;
+    doc = M.migrate(JSON.parse(raw));
+    doc.revision = revision;
+    selectedBlock = doc.focusId || selectedBlock;
+    persist();
+    render();
   }
 
   async function shareLink() {
@@ -691,8 +845,12 @@
     }
     const go = ev.target.closest("[data-go]");
     if (go) focusBlock(go.dataset.go, true);
-    const open = ev.target.closest("[data-open]");
-    if (open) openStory(open.dataset.open);
+    const copy = ev.target.closest("[data-copy]");
+    if (copy) {
+      ev.stopPropagation();
+      duplicateStory(copy.dataset.copy);
+      return;
+    }
     const del = ev.target.closest("[data-del]");
     if (del) {
       ev.stopPropagation();
@@ -702,7 +860,10 @@
           else renderLibrary();
         });
       }
+      return;
     }
+    const open = ev.target.closest("[data-open]");
+    if (open) openStory(open.dataset.open);
   });
 
   $("#mode-edit").addEventListener("click", () => setMode("edit"));
@@ -714,6 +875,31 @@
   });
   $("#btn-export").addEventListener("click", exportDoc);
   $("#btn-open").addEventListener("click", () => $("#file-open").click());
+  $("#btn-dup").addEventListener("click", () => duplicateStory(doc.id));
+  $("#btn-undo").addEventListener("click", undo);
+  $("#btn-theme").addEventListener("click", () => {
+    pushUndo();
+    doc.theme = M.nextTheme(doc.theme);
+    applyTheme();
+    persist();
+  });
+  $("#lib-search").addEventListener("input", () => renderLibrary());
+  $("#rail-toggle").addEventListener("click", () => {
+    document.body.classList.toggle("rail-min");
+  });
+  $("#conflict-reload").addEventListener("click", () => {
+    if (!conflictStory) return;
+    doc = M.migrate(conflictStory);
+    hideConflict();
+    persistLocal();
+    render();
+    $("#status").textContent = "Reloaded the host copy";
+  });
+  $("#conflict-keep").addEventListener("click", () => {
+    if (conflictStory) doc.revision = conflictStory.revision;
+    hideConflict();
+    persist();
+  });
   $("#btn-share").addEventListener("click", shareLink);
   $("#btn-notes").addEventListener("click", () => {
     showNotes = !showNotes;
@@ -739,6 +925,7 @@
       if (target) {
         const block = doc.blocks.find((b) => b.id === target);
         if (block && block.type === "paragraph" && !(block.text || "").trim()) {
+          pushUndo();
           block.type = btn.dataset.insert;
           Object.assign(block, M.newBlock(btn.dataset.insert), { id: block.id });
           persist();
@@ -762,6 +949,20 @@
 
   document.addEventListener("keydown", (ev) => {
     const typing = /INPUT|TEXTAREA/.test((ev.target && ev.target.tagName) || "") || ev.target.isContentEditable;
+    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "z") {
+      ev.preventDefault();
+      undo();
+      return;
+    }
+    if (ev.altKey && (ev.key === "ArrowUp" || ev.key === "ArrowDown") && doc.mode === "edit") {
+      ev.preventDefault();
+      pushUndo();
+      if (M.moveBlock(doc, selectedBlock, ev.key === "ArrowUp" ? -1 : 1)) {
+        persist();
+        render();
+      }
+      return;
+    }
     if (!$("#lightbox").hidden) {
       if (ev.key === "ArrowRight") moveLightbox(1);
       if (ev.key === "ArrowLeft") moveLightbox(-1);

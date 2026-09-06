@@ -3,6 +3,7 @@
   const SCHEMA = "story-canvas";
   const VERSION = 1;
   const STORE_KEY = "story-canvas.v1";
+  const THEMES = ["stage", "paper", "dusk"];
 
   const BLOCK_TYPES = [
     "title",
@@ -33,6 +34,7 @@
       title: "",
       createdAt: now(),
       updatedAt: now(),
+      revision: 0,
       mode: "edit",
       theme: "stage",
       blocks: [
@@ -62,6 +64,8 @@
       ? { checked: raw.coverage.checked.slice() }
       : { checked: [] };
     if (typeof doc.focusId !== "string") doc.focusId = "";
+    doc.revision = Number.isInteger(doc.revision) ? doc.revision : 0;
+    if (!THEMES.includes(doc.theme)) doc.theme = "stage";
     doc.blocks.forEach((block) => {
       if (!block.id) block.id = uid("blk");
       if (!BLOCK_TYPES.includes(block.type)) block.type = "paragraph";
@@ -191,6 +195,25 @@
     };
   }
 
+  function moveBlock(doc, id, delta) {
+    const idx = doc.blocks.findIndex((block) => block.id === id);
+    const next = idx + delta;
+    if (idx < 0 || next < 0 || next >= doc.blocks.length) return false;
+    const [block] = doc.blocks.splice(idx, 1);
+    doc.blocks.splice(next, 0, block);
+    doc.updatedAt = now();
+    return true;
+  }
+
+  function nextTheme(theme) {
+    const idx = THEMES.indexOf(theme);
+    return THEMES[(idx + 1) % THEMES.length];
+  }
+
+  function snapshot(doc) {
+    return JSON.stringify(doc);
+  }
+
   function frameName(index) {
     const words = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
     return "img " + (words[index] || String(index + 1));
@@ -209,6 +232,7 @@
   function sampleDoc() {
     const title = newBlock("title");
     title.text = "Retry on 429";
+    title.notes = "Open with the user-visible failure, not the status code.";
     const sub = newBlock("subtitle");
     sub.text = "Dev → QA  ·  checkout payments  ·  12 min walkthrough";
     const m1 = newBlock("metric");
@@ -226,6 +250,7 @@
     const para = newBlock("paragraph");
     para.text =
       "When the processor returns 429, we no longer fail the charge. The client follows this timeline and retries with the same idempotency key.";
+    para.notes = "Click timeline when they ask what the client actually does.";
     const seq = newSequence("timeline", [
       { src: svg("#1c1917", "1  ·  request", "POST /v2/charges  ·  key=idem_9f"), caption: "First attempt leaves the checkout." },
       { src: svg("#3f2a1d", "2  ·  429", "Retry-After: 400ms  ·  do not create a new key"), caption: "Backoff. Same key. Same body." },
@@ -251,9 +276,11 @@
       { id: uid("it"), text: "Hard-refresh mid-retry — still one charge." },
       { id: uid("it"), text: "Receipt matches the processor dashboard." },
     ];
+    checks.notes = "Tick each as QA reproduces. Do not skip the hard-refresh.";
     const call = newBlock("callout");
     call.tone = "warn";
     call.text = "Do not generate a new idempotency key on retry. That is the regression.";
+    call.notes = "Pause here. This is the only regression that matters.";
     const doc = emptyDoc();
     doc.title = title.text;
     doc.blocks = [title, sub, m1, m2, m3, para, bullets, drop, checks, call];
@@ -272,6 +299,7 @@
       const call = newBlock("callout");
       call.tone = "warn";
       call.text = "Severity and owner go here. Keep the page to the failures.";
+      call.notes = "Say who owns the fix before walking the repro.";
       const checks = newBlock("checklist");
       checks.items = [
         { id: uid("it"), text: "Finding one — attach a repro sequence to the control name." },
@@ -285,6 +313,7 @@
       const doc = emptyDoc();
       const title = newBlock("title");
       title.text = "Lecture notes";
+      title.notes = "One claim. Then the picture. Then what they try tonight.";
       const sub = newBlock("subtitle");
       sub.text = "One idea per page. Select the term, attach the diagram frames.";
       const metric = newBlock("metric");
@@ -308,6 +337,7 @@
     SCHEMA,
     VERSION,
     STORE_KEY,
+    THEMES,
     BLOCK_TYPES,
     uid,
     now,
@@ -321,6 +351,9 @@
     applyText,
     newBlock,
     newSequence,
+    moveBlock,
+    nextTheme,
+    snapshot,
     frameName,
     sampleDoc,
     starter,

@@ -64,7 +64,10 @@ See `schema/v1.md`.
 8. New, Open (`.story.json`), Export, Sample, Reset.
 9. Autosave to `localStorage` under `story-canvas.v1`.
 
-Out of MVP (next): multi-page boards, remote sync, video frames, speaker notes window, PDF export, collaboration.
+Out of MVP (later): multi-page boards, video frames, PDF export, live collaboration.
+
+Now on the host: copy, import, revision conflicts, media list/delete.
+Now on the canvas: block reorder, undo, library search, theme cycle, present beat counter.
 
 ## User workflows
 

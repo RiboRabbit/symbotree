@@ -1,26 +1,39 @@
 (function (global) {
   const CURRENT_KEY = "story-canvas.current";
 
+  class ApiError extends Error {
+    constructor(message, status, payload) {
+      super(message);
+      this.name = "ApiError";
+      this.status = status;
+      this.payload = payload || {};
+    }
+  }
+
   async function request(path, options) {
     const response = await fetch(path, options);
     const data = await response.json().catch(() => ({}));
     if (!response.ok || data.ok === false) {
-      throw new Error(data.error || `HTTP ${response.status}`);
+      throw new ApiError(data.error || `HTTP ${response.status}`, response.status, data);
     }
     return data;
   }
 
   const API = {
     available: false,
+    features: [],
     currentKey: CURRENT_KEY,
+    ApiError,
 
     async probe() {
       try {
         const health = await request("/api/health");
         API.available = Boolean(health.ok);
+        API.features = health.features || [];
         return health;
       } catch (err) {
         API.available = false;
+        API.features = [];
         return null;
       }
     },
@@ -51,6 +64,33 @@
 
     remove(id) {
       return request("/api/stories/" + encodeURIComponent(id), { method: "DELETE" });
+    },
+
+    copy(id, title) {
+      return request("/api/stories/" + encodeURIComponent(id) + "/copy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(title ? { title } : {}),
+      }).then((data) => data.story);
+    },
+
+    importStory(story, replace) {
+      return request("/api/stories/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ story, replace: Boolean(replace) }),
+      }).then((data) => data.story);
+    },
+
+    media(id) {
+      return request("/api/stories/" + encodeURIComponent(id) + "/media").then((data) => data.media || []);
+    },
+
+    removeMedia(id, name) {
+      return request(
+        "/api/stories/" + encodeURIComponent(id) + "/media/" + encodeURIComponent(name),
+        { method: "DELETE" }
+      );
     },
 
     async upload(storyId, file) {

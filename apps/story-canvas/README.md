@@ -25,11 +25,14 @@ one `.story.json` file.
 
 On this host after `serve.py` is up:
 
-- Stories: create, open, delete in the left rail
+- Stories: create, open, duplicate, delete, and search in the left rail
 - Images: uploaded to `/media/<story>/…` (not stuffed into localStorage)
 - Share: copies `…/#doc_…` for the same host
 - Present: `j` / `n` / ↓ next beat, `k` / `p` / ↑ previous, swipe the lightbox
 - Notes: per-block speaker notes, shown with **Notes** in Present
+- Revisions: two devices editing the same talk get a reload/keep banner
+- Import: **Open file** writes a new story onto the host
+- Reorder: hover a block → ↑ ↓, or `Alt+↑` / `Alt+↓`. **Undo** or `Ctrl+Z`
 
 ## Core actions
 
