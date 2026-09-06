@@ -9,9 +9,9 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
 use symbotree_toolset::{
-    catalog, compile_recipe, compile_toolset, compose, compose_from_goal, critique_html,
-    ingredient_atlas, parse_brief, select_wow, Archetype, Theme, TokenSystem, UiBrief,
-    POWERED_BY_MCP, TOOLSET_TICKET,
+    advise, catalog, compile_recipe, compile_toolset, compose, compose_from_goal, critique_html,
+    domains_report, ingredient_atlas, match_report, parse_brief, select_wow, AdviseOpts, Archetype,
+    Theme, TokenSystem, UiBrief, POWERED_BY_MCP, TOOLSET_TICKET,
 };
 
 #[derive(Parser)]
@@ -35,7 +35,7 @@ enum Cmd {
         #[arg(long)]
         goal: String,
     },
-    /// Invoke an application tool (compose / tokens / critique).
+    /// Invoke an application tool (ui compose / dev advise / …).
     Invoke {
         #[arg(long, default_value = "ui")]
         app: String,
@@ -55,6 +55,19 @@ enum Cmd {
         html_in: Option<PathBuf>,
         #[arg(long)]
         out: Option<PathBuf>,
+        #[arg(long)]
+        domain: Option<String>,
+        #[arg(long, default_value_t = 7)]
+        limit: usize,
+    },
+    /// Rank techniques.json for a repo-building goal (app=dev, tool=advise).
+    Advise {
+        #[arg(long)]
+        goal: String,
+        #[arg(long)]
+        domain: Option<String>,
+        #[arg(long, default_value_t = 7)]
+        limit: usize,
     },
 }
 
@@ -84,62 +97,22 @@ fn main() -> Result<()> {
             brand,
             html_in,
             out,
+            domain,
+            limit,
         } => {
-            if app != "ui" {
-                anyhow::bail!("unknown application {app}; known: ui");
-            }
-            let payload = match tool.as_str() {
-                "compose" => {
-                    let mut parsed = parse_brief(brief.as_deref().unwrap_or(""));
-                    apply_overrides(&mut parsed, theme.as_deref(), archetype.as_deref(), title.as_deref(), brand.as_deref());
-                    let doc = compose(parsed);
-                    if let Some(path) = out.as_ref() {
-                        fs::write(path, &doc.html)
-                            .with_context(|| format!("write {}", path.display()))?;
-                    }
-                    serde_json::to_value(&doc)?
-                }
-                "tokens" => {
-                    let t = theme
-                        .as_deref()
-                        .and_then(Theme::parse)
-                        .unwrap_or(Theme::Nocturne);
-                    serde_json::to_value(TokenSystem::for_theme(t))?
-                }
-                "critique" => {
-                    let html = if let Some(path) = html_in.as_ref() {
-                        fs::read_to_string(path)
-                            .with_context(|| format!("read {}", path.display()))?
-                    } else if let Some(goal) = brief.as_deref() {
-                        compose_from_goal(goal).html
-                    } else {
-                        anyhow::bail!("critique needs --html-in or --brief");
-                    };
-                    serde_json::to_value(critique_html(&html))?
-                }
-                "recipe" => {
-                    let mut parsed = parse_brief(brief.as_deref().unwrap_or(""));
-                    apply_overrides(&mut parsed, theme.as_deref(), archetype.as_deref(), title.as_deref(), brand.as_deref());
-                    serde_json::to_value(compile_recipe(&parsed, None))?
-                }
-                "wow" => {
-                    let mut parsed = parse_brief(brief.as_deref().unwrap_or(""));
-                    apply_overrides(&mut parsed, theme.as_deref(), archetype.as_deref(), title.as_deref(), brand.as_deref());
-                    let wow = select_wow(&parsed, None);
-                    json!({
-                        "wow": wow,
-                        "family": wow.family(),
-                        "why": wow.why(&parsed.title),
-                        "atlas": ingredient_atlas(),
-                    })
-                }
-                "ledger" => {
-                    let mut parsed = parse_brief(brief.as_deref().unwrap_or(""));
-                    apply_overrides(&mut parsed, theme.as_deref(), archetype.as_deref(), title.as_deref(), brand.as_deref());
-                    serde_json::to_value(compile_recipe(&parsed, None))?
-                }
-                other => anyhow::bail!("unknown tool {other} for app ui"),
-            };
+            let payload = invoke_tool(
+                &app,
+                &tool,
+                brief.as_deref(),
+                theme.as_deref(),
+                archetype.as_deref(),
+                title.as_deref(),
+                brand.as_deref(),
+                html_in.as_deref(),
+                out.as_deref(),
+                domain.as_deref(),
+                limit,
+            )?;
             print_json(&json!({
                 "ok": true,
                 "app": app,
@@ -149,8 +122,99 @@ fn main() -> Result<()> {
                 "result": payload,
             }))?;
         }
+        Cmd::Advise {
+            goal,
+            domain,
+            limit,
+        } => {
+            let payload = advise(
+                &goal,
+                AdviseOpts {
+                    limit,
+                    domain: domain.as_deref(),
+                },
+            );
+            print_json(&json!({
+                "ok": true,
+                "app": "dev",
+                "tool": "advise",
+                "mcp_tools_new": 0,
+                "powered_by": POWERED_BY_MCP,
+                "result": payload,
+            }))?;
+        }
     }
     Ok(())
+}
+
+fn invoke_tool(
+    app: &str,
+    tool: &str,
+    brief: Option<&str>,
+    theme: Option<&str>,
+    archetype: Option<&str>,
+    title: Option<&str>,
+    brand: Option<&str>,
+    html_in: Option<&std::path::Path>,
+    out: Option<&std::path::Path>,
+    domain: Option<&str>,
+    limit: usize,
+) -> Result<Value> {
+    match (app, tool) {
+        ("dev", "advise") => Ok(serde_json::to_value(advise(
+            brief.unwrap_or(""),
+            AdviseOpts { limit, domain },
+        ))?),
+        ("dev", "match") => Ok(match_report(brief.unwrap_or(""), domain, limit)),
+        ("dev", "domains") => Ok(domains_report()),
+        ("dev", other) => anyhow::bail!("unknown tool {other} for app dev"),
+        ("ui", "compose") => {
+            let mut parsed = parse_brief(brief.unwrap_or(""));
+            apply_overrides(&mut parsed, theme, archetype, title, brand);
+            let doc = compose(parsed);
+            if let Some(path) = out {
+                fs::write(path, &doc.html).with_context(|| format!("write {}", path.display()))?;
+            }
+            Ok(serde_json::to_value(&doc)?)
+        }
+        ("ui", "tokens") => {
+            let t = theme.and_then(Theme::parse).unwrap_or(Theme::Nocturne);
+            Ok(serde_json::to_value(TokenSystem::for_theme(t))?)
+        }
+        ("ui", "critique") => {
+            let html = if let Some(path) = html_in {
+                fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?
+            } else if let Some(goal) = brief {
+                compose_from_goal(goal).html
+            } else {
+                anyhow::bail!("critique needs --html-in or --brief");
+            };
+            Ok(serde_json::to_value(critique_html(&html))?)
+        }
+        ("ui", "recipe") => {
+            let mut parsed = parse_brief(brief.unwrap_or(""));
+            apply_overrides(&mut parsed, theme, archetype, title, brand);
+            Ok(serde_json::to_value(compile_recipe(&parsed, None))?)
+        }
+        ("ui", "wow") => {
+            let mut parsed = parse_brief(brief.unwrap_or(""));
+            apply_overrides(&mut parsed, theme, archetype, title, brand);
+            let wow = select_wow(&parsed, None);
+            Ok(json!({
+                "wow": wow,
+                "family": wow.family(),
+                "why": wow.why(&parsed.title),
+                "atlas": ingredient_atlas(),
+            }))
+        }
+        ("ui", "ledger") => {
+            let mut parsed = parse_brief(brief.unwrap_or(""));
+            apply_overrides(&mut parsed, theme, archetype, title, brand);
+            Ok(serde_json::to_value(compile_recipe(&parsed, None))?)
+        }
+        ("ui", other) => anyhow::bail!("unknown tool {other} for app ui"),
+        (other, _) => anyhow::bail!("unknown application {other}; known: ui, dev"),
+    }
 }
 
 fn apply_overrides(

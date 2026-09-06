@@ -13,9 +13,11 @@ fn list_prints_ui_and_mcp_tools_new_zero() {
         .assert()
         .success()
         .stdout(contains("\"id\": \"ui\""))
+        .stdout(contains("\"id\": \"dev\""))
         .stdout(contains("\"mcp_tools_new\": 0"))
         .stdout(contains("pack_context"))
-        .stdout(contains("compose"));
+        .stdout(contains("compose"))
+        .stdout(contains("advise"));
 }
 
 #[test]
@@ -92,4 +94,54 @@ fn invoke_critique_scores_composed_page() {
         .assert()
         .success()
         .stdout(contains("\"name\": \"hierarchy\""));
+}
+
+#[test]
+fn advise_ranks_named_technique_and_stays_mcp_frozen() {
+    bin()
+        .args([
+            "advise",
+            "--goal",
+            "timeouts and retries: add a circuit breaker to the payment client",
+        ])
+        .assert()
+        .success()
+        .stdout(contains("\"title\": \"Circuit Breaker\""))
+        .stdout(contains("\"mcp_tools_new\": 0"))
+        .stdout(contains("\"intent\": \"scale\""));
+}
+
+#[test]
+fn invoke_dev_match_finds_singleton() {
+    bin()
+        .args([
+            "invoke",
+            "--app",
+            "dev",
+            "--tool",
+            "match",
+            "--brief",
+            "Singleton",
+        ])
+        .assert()
+        .success()
+        .stdout(contains("\"title\": \"Singleton\""))
+        .stdout(contains("\"mcp_tools_new\": 0"));
+}
+
+#[test]
+fn compile_dev_packs_named_source() {
+    bin()
+        .args([
+            "compile",
+            "--app",
+            "dev",
+            "--goal",
+            "fix sql injection in crates/symbotree-daemon/src/platform.rs",
+        ])
+        .assert()
+        .success()
+        .stdout(contains("\"tool\": \"advise\""))
+        .stdout(contains("\"tool\": \"pack_context\""))
+        .stdout(contains("\"mcp_tools_new\": 0"));
 }

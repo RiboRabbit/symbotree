@@ -7,11 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Existing MCP primitives that power every application. Do not invent new ones.
-pub const POWERED_BY_MCP: &[&str] = &[
-    "pack_context",
-    "query_ast_node",
-    "execute_ast_surgery",
-];
+pub const POWERED_BY_MCP: &[&str] = &["pack_context", "query_ast_node", "execute_ast_surgery"];
 
 /// One agent-callable tool inside an application.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -67,17 +63,41 @@ pub fn catalog() -> Vec<ApplicationSpec> {
                 },
                 ToolSpec {
                     name: "wow".into(),
-                    description: "Select a CSS-safe Tier-1 technique for the brief."
-                        .into(),
+                    description: "Select a CSS-safe Tier-1 technique for the brief.".into(),
                 },
                 ToolSpec {
                     name: "ledger".into(),
-                    description: "Anti-convergence check against a previous build's axes."
-                        .into(),
+                    description: "Anti-convergence check against a previous build's axes.".into(),
                 },
             ],
         },
-        // Future applications register here. Same powered-by contract.
+        ApplicationSpec {
+            id: "dev".into(),
+            title: "Counsel".into(),
+            purpose: "Rank the 1000-title techniques.json catalog against a \
+                 repo-building situation so the agent picks the next move \
+                 (pack / reuse / YAGNI / dry-run apply) instead of guessing. \
+                 Powered by packed context and AST surgery, not a new MCP tool."
+                .into(),
+            tools: vec![
+                ToolSpec {
+                    name: "advise".into(),
+                    description: "Classify the goal, rank techniques, and emit \
+                         a decision play plus existing-MCP next_calls."
+                        .into(),
+                },
+                ToolSpec {
+                    name: "match".into(),
+                    description: "Search techniques.json by title tokens and \
+                         optional domain filter."
+                        .into(),
+                },
+                ToolSpec {
+                    name: "domains".into(),
+                    description: "List catalog domains with counts and purpose.".into(),
+                },
+            ],
+        },
     ]
 }
 
@@ -102,6 +122,8 @@ mod tests {
         assert!(apps[0].tools.iter().any(|t| t.name == "tokens"));
         assert!(apps[0].tools.iter().any(|t| t.name == "recipe"));
         assert!(apps[0].tools.iter().any(|t| t.name == "wow"));
+        assert_eq!(apps[1].id, "dev");
+        assert!(apps[1].tools.iter().any(|t| t.name == "advise"));
         assert_eq!(POWERED_BY_MCP.len(), 3);
     }
 }
