@@ -2264,6 +2264,70 @@ def remove_generic_edit_history_entry(entry_id: str) -> List[Dict[str, Any]]:
     return history
 
 
+def build_overall_history(
+    kind: str = "",
+    query: str = "",
+    limit: int = 200,
+) -> Dict[str, Any]:
+    """One timeline from loan edits, row CRUD, and recent queries."""
+    wanted = (kind or "all").strip().lower()
+    if wanted not in {"all", "loan", "row", "query"}:
+        wanted = "all"
+    needle = (query or "").strip().lower()
+    items: List[Dict[str, Any]] = []
+    for e in load_edit_history():
+        items.append({
+            **e,
+            "kind": "loan",
+            "source": "Loan mapping",
+            "target": e.get("carbn_loan_id") or "",
+        })
+    for e in load_generic_edit_history():
+        loc = ".".join(str(e.get(k) or "") for k in ("database", "schema", "table"))
+        items.append({
+            **e,
+            "kind": "row",
+            "source": "Row edit",
+            "target": loc,
+        })
+    for e in load_recent_queries():
+        items.append({
+            **e,
+            "kind": "query",
+            "source": "Query",
+            "action": "query",
+            "target": e.get("database") or "",
+            "changes": {},
+        })
+
+    def haystack(entry: Dict[str, Any]) -> str:
+        bits = [
+            entry.get("kind"), entry.get("source"), entry.get("action"),
+            entry.get("target"), entry.get("carbn_loan_id"),
+            entry.get("database"), entry.get("schema"), entry.get("table"),
+            entry.get("key_column"), entry.get("key_value"), entry.get("sql"),
+        ]
+        return " ".join(str(b or "") for b in bits).lower()
+
+    if needle:
+        items = [e for e in items if needle in haystack(e)]
+    items.sort(key=lambda e: str(e.get("ts") or ""), reverse=True)
+    counts = {
+        "all": len(items),
+        "loan": sum(1 for e in items if e.get("kind") == "loan"),
+        "row": sum(1 for e in items if e.get("kind") == "row"),
+        "query": sum(1 for e in items if e.get("kind") == "query"),
+    }
+    shown = items if wanted == "all" else [e for e in items if e.get("kind") == wanted]
+    cap = max(1, min(int(limit or 200), 500))
+    return {
+        "entries": shown[:cap],
+        "counts": counts,
+        "kind": wanted,
+        "query": query or "",
+    }
+
+
 # ---------------------------------------------------------------------------
 # Main (CLI)
 # ---------------------------------------------------------------------------

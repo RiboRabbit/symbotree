@@ -340,6 +340,19 @@
       .fields, .fields-creds { grid-template-columns: 1fr; }
     }
     .hist { border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin: 8px 0; background: #fff; }
+    .oh-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .oh-kind {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-family: var(--mono);
+    }
+    .oh-kind-loan { background: #eff6ff; color: #1d4ed8; }
+    .oh-kind-row { background: #ecfdf3; color: #067647; }
+    .oh-kind-query { background: #fff7ed; color: #9a3412; }
+    .oh-sql { margin: 8px 0 0; max-height: 5.5rem; overflow: auto; font-size: 12px; }
     .split { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
     @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
     .hop { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
@@ -628,6 +641,7 @@
     <nav class="tabs">
       <button class="tab active" data-tab="search" id="tab-search">Search</button>
       <button class="tab" data-tab="query" id="tab-query">Custom query</button>
+      <button class="tab" data-tab="history" id="tab-history">History</button>
     </nav>
   </div>
   <div id="cred-banner"></div>
@@ -750,6 +764,27 @@
         <button class="btn danger" id="cq-clear">Clear all</button>
       </div>
       <div id="cq-recents"></div>
+    </div>
+  </section>
+
+  <section id="panel-history" class="layout hidden" style="grid-template-columns:1fr">
+    <div class="card">
+      <p class="sidebar-title">Overall history</p>
+      <p class="muted">Loan mapping edits, confirmed row changes, and saved queries in one timeline. Newest first.</p>
+      <div class="oh-toolbar">
+        <button class="btn" data-oh-kind="all" id="oh-all">All</button>
+        <button class="btn" data-oh-kind="loan" id="oh-loan">Loans</button>
+        <button class="btn" data-oh-kind="row" id="oh-row">Rows</button>
+        <button class="btn" data-oh-kind="query" id="oh-query">Queries</button>
+        <label class="field" style="margin:0; min-width:16rem; flex:1">
+          <span class="muted">Filter</span>
+          <input id="oh-q" spellcheck="false" autocomplete="off" placeholder="id, table, SQL, action…" />
+        </label>
+        <button class="btn" id="oh-reload">Refresh</button>
+      </div>
+      <div id="oh-counts" class="muted"></div>
+      <div id="oh-confirm"></div>
+      <div id="oh-list"></div>
     </div>
   </section>
   <div id="cq-pop-layer"></div>
@@ -958,6 +993,9 @@ document.querySelectorAll(".tab").forEach(btn => {
     const tab = btn.dataset.tab;
     document.getElementById("panel-search").classList.toggle("hidden", tab !== "search");
     document.getElementById("panel-query").classList.toggle("hidden", tab !== "query");
+    const histPanel = document.getElementById("panel-history");
+    if (histPanel) histPanel.classList.toggle("hidden", tab !== "history");
+    if (tab === "history") loadOverallHistory();
     if (tab === "query") {
       lintQuery();
       const sql = document.getElementById("cq-sql");
@@ -2370,7 +2408,10 @@ function confirmCqTypedRestore(entryId, keyCol, keyVal, action, loc) {
   const table = loc?.table || state.cq?.table?.table;
   const tableTarget = document.getElementById("cq-crud-confirm") || document.getElementById("cq-table-hist");
   const rowTarget = document.getElementById("cq-save-confirm");
-  const target = loc?.surface === "table" ? tableTarget : (rowTarget || tableTarget);
+  const overallTarget = document.getElementById("oh-confirm");
+  const target = loc?.surface === "overall" ? overallTarget
+    : loc?.surface === "table" ? tableTarget
+    : (rowTarget || tableTarget);
   const copy = action === "create"
     ? "Undo this create by deleting the inserted row."
     : "Re-insert the deleted row.";
@@ -2398,6 +2439,7 @@ function confirmCqTypedRestore(entryId, keyCol, keyVal, action, loc) {
       show(target, `<div class="ok">Restored ${esc(action)} for ${esc(keyCol)}=${esc(keyVal)}.</div>`);
       if (document.getElementById("cq-row-hist")) loadCqHist(keyCol, keyVal);
       if (crudTemplates) loadTableHist();
+      if (!document.getElementById("panel-history")?.classList.contains("hidden")) loadOverallHistory();
     } catch (e) { show(target, `<div class="err">${esc(e.message)}</div>`); }
   });
 }
@@ -2450,6 +2492,118 @@ async function loadRecents() {
 document.getElementById("cq-clear").addEventListener("click", async () => {
   await api("/api/recents", {method: "DELETE"});
   loadRecents();
+});
+
+const ohState = {kind: "all", timer: null};
+function ohKindLabel(kind, action) {
+  if (kind === "query") return "Ran query";
+  if (action === "delete") return "Deleted";
+  if (action === "create") return "Created";
+  if (action === "edit") return "Edited";
+  if (action === "restore") return "Restored";
+  return action || "Changed";
+}
+async function loadOverallHistory() {
+  const list = document.getElementById("oh-list");
+  const counts = document.getElementById("oh-counts");
+  if (!list) return;
+  const q = document.getElementById("oh-q")?.value || "";
+  const data = await api(`/api/overall-history?kind=${encodeURIComponent(ohState.kind)}&q=${encodeURIComponent(q)}&limit=200`);
+  const c = data.counts || {};
+  if (counts) {
+    counts.textContent = `${c.all || 0} total · ${c.loan || 0} loan · ${c.row || 0} row · ${c.query || 0} query`;
+  }
+  document.querySelectorAll("[data-oh-kind]").forEach(btn => {
+    btn.classList.toggle("primary", btn.dataset.ohKind === ohState.kind);
+  });
+  if (!data.entries.length) {
+    list.innerHTML = `<p class="muted">No history yet. Search edits, row changes, and saved queries will appear here.</p>`;
+    return;
+  }
+  list.innerHTML = data.entries.map(e => {
+    const ts = String(e.ts || "").slice(0, 19).replace("T", " ");
+    const kind = e.kind || "row";
+    const target = e.kind === "loan"
+      ? (e.carbn_loan_id || e.target || "")
+      : e.kind === "query"
+      ? (e.database || e.target || "")
+      : `${e.database || ""}.${e.schema || ""}.${e.table || ""} ${e.key_column || ""}=${e.key_value || ""}`;
+    const changes = Object.entries(e.changes || {}).slice(0, 8).map(([k, d]) => {
+      if (e.action === "delete") return `<div><b>${esc(k)}</b>: <code>${esc(d.old)}</code></div>`;
+      if (e.action === "create") return `<div><b>${esc(k)}</b>: <code>${esc(d.new)}</code></div>`;
+      return `<div><b>${esc(k)}</b>: <code>${esc(d.old)}</code> → <code>${esc(d.new)}</code></div>`;
+    }).join("");
+    const sql = e.sql ? `<pre class="oh-sql">${esc(e.sql)}</pre>` : "";
+    const actions = e.kind === "query"
+      ? `<button class="btn" data-oh-open="${esc(e.id)}">Open in console</button>
+         <button class="btn danger" data-oh-del-query="${esc(e.id)}">Remove</button>`
+      : e.kind === "loan"
+      ? `<button class="btn" data-oh-loan="${esc(e.carbn_loan_id || "")}">Open loan</button>
+         <button class="btn" data-oh-restore-loan="${esc(e.id)}" data-loan="${esc(e.carbn_loan_id || "")}">Restore</button>
+         <button class="btn danger" data-oh-del-loan="${esc(e.id)}" data-loan="${esc(e.carbn_loan_id || "")}">Delete entry</button>`
+      : `<button class="btn" data-oh-restore-row="${esc(e.id)}" data-action="${esc(e.action || "edit")}" data-db="${esc(e.database || "")}" data-schema="${esc(e.schema || "")}" data-table="${esc(e.table || "")}" data-key-col="${esc(e.key_column || "")}" data-key-val="${esc(e.key_value || "")}">Restore</button>
+         <button class="btn danger" data-oh-del-row="${esc(e.id)}">Delete entry</button>`;
+    return `<div class="hist">
+      <span class="oh-kind oh-kind-${esc(kind)}">${esc(e.source || kind)}</span>
+      <b>${esc(ohKindLabel(kind, e.action))}</b> · <code>${esc(target)}</code> · ${esc(ts)}
+      ${changes}${sql}
+      <div class="row" style="margin-top:8px">${actions}</div>
+    </div>`;
+  }).join("");
+  list.querySelectorAll("[data-oh-open]").forEach(btn => btn.addEventListener("click", () => {
+    const e = data.entries.find(x => x.id === btn.dataset.ohOpen);
+    if (!e) return;
+    document.getElementById("tab-query").click();
+    document.getElementById("cq-sql").value = e.sql || "";
+    if (e.database) document.getElementById("cq-db").value = e.database;
+    loadSchemas();
+    lintQuery();
+    refreshConsoleChrome();
+  }));
+  list.querySelectorAll("[data-oh-loan]").forEach(btn => btn.addEventListener("click", () => {
+    if (!btn.dataset.ohLoan) return;
+    document.getElementById("tab-search").click();
+    document.getElementById("search-value").value = btn.dataset.ohLoan;
+    loadLoan(btn.dataset.ohLoan);
+  }));
+  list.querySelectorAll("[data-oh-restore-loan]").forEach(btn => btn.addEventListener("click", async () => {
+    if (!confirm("Restore these field(s) to the left-hand values? This overwrites the current database row.")) return;
+    try {
+      await api(`/api/loan/${encodeURIComponent(btn.dataset.loan)}/history/${btn.dataset.ohRestoreLoan}/restore`, {method: "POST"});
+      loadOverallHistory();
+    } catch (err) { show(document.getElementById("oh-confirm"), `<div class="err">${esc(err.message)}</div>`); }
+  }));
+  list.querySelectorAll("[data-oh-del-loan]").forEach(btn => btn.addEventListener("click", async () => {
+    if (!confirm("Delete this history entry? This does not undo the change.")) return;
+    await api(`/api/loan/${encodeURIComponent(btn.dataset.loan)}/history/${btn.dataset.ohDelLoan}`, {method: "DELETE"});
+    loadOverallHistory();
+  }));
+  list.querySelectorAll("[data-oh-restore-row]").forEach(btn => btn.addEventListener("click", () => {
+    confirmCqTypedRestore(btn.dataset.ohRestoreRow, btn.dataset.keyCol, btn.dataset.keyVal, btn.dataset.action, {
+      surface: "overall",
+      db: btn.dataset.db,
+      schema: btn.dataset.schema,
+      table: btn.dataset.table,
+    });
+  }));
+  list.querySelectorAll("[data-oh-del-row]").forEach(btn => btn.addEventListener("click", async () => {
+    if (!confirm("Delete this history entry?")) return;
+    await api(`/api/generic-history/${btn.dataset.ohDelRow}`, {method: "DELETE"});
+    loadOverallHistory();
+  }));
+  list.querySelectorAll("[data-oh-del-query]").forEach(btn => btn.addEventListener("click", async () => {
+    await api(`/api/recents/${btn.dataset.ohDelQuery}`, {method: "DELETE"});
+    loadOverallHistory();
+    loadRecents();
+  }));
+}
+document.querySelectorAll("[data-oh-kind]").forEach(btn => {
+  btn.addEventListener("click", () => { ohState.kind = btn.dataset.ohKind; loadOverallHistory(); });
+});
+document.getElementById("oh-reload")?.addEventListener("click", () => loadOverallHistory());
+document.getElementById("oh-q")?.addEventListener("input", () => {
+  clearTimeout(ohState.timer);
+  ohState.timer = setTimeout(loadOverallHistory, 220);
 });
 
 boot().catch(e => setBanner("err", e.message));

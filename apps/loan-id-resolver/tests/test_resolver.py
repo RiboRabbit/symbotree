@@ -495,6 +495,9 @@ def test_health_and_meta_without_database() -> None:
         assert b"id=\"cred-engine\"" in page.content
         assert b"fillDatabaseLists" in page.content
         assert b"MySQL" in page.content
+        assert b"id=\"tab-history\"" in page.content
+        assert b"loadOverallHistory" in page.content
+        assert b"/api/overall-history" in page.content
         detail = denied.json()["detail"].lower()
         assert "select" in detail or "disallowed" in detail or "keyword" in detail
     finally:
@@ -956,6 +959,59 @@ def test_delete_generic_row_refuses_blank_key() -> None:
         raise AssertionError("blank key value must fail")
 
 
+def test_overall_history_merges_sources() -> None:
+    from fastapi.testclient import TestClient
+    import app as appmod
+    import loan_id_resolver as lir
+    from loan_id_resolver import (
+        add_edit_history_entry,
+        add_generic_edit_history_entry,
+        add_recent_query,
+        build_overall_history,
+    )
+
+    files = {}
+    old = {}
+    for attr in ("EDIT_HISTORY_FILE", "GENERIC_EDIT_HISTORY_FILE", "RECENT_QUERIES_FILE"):
+        handle, path = tempfile.mkstemp(suffix=".json")
+        os.close(handle)
+        os.unlink(path)
+        files[attr] = path
+        old[attr] = getattr(lir, attr)
+        setattr(lir, attr, path)
+    try:
+        add_edit_history_entry("L-1", {"status": {"old": "open", "new": "closed"}})
+        add_generic_edit_history_entry(
+            "carbn_qa", "cam", "loan_folder_mapping", "id", "L-9",
+            {"note": {"old": "a", "new": "b"}}, action="edit",
+        )
+        add_recent_query("carbn_qa", "SELECT 1")
+        pack = build_overall_history()
+        assert pack["counts"]["all"] == 3
+        assert pack["counts"]["loan"] == 1
+        assert pack["counts"]["row"] == 1
+        assert pack["counts"]["query"] == 1
+        kinds = {e["kind"] for e in pack["entries"]}
+        assert kinds == {"loan", "row", "query"}
+        loans = build_overall_history(kind="loan")
+        assert all(e["kind"] == "loan" for e in loans["entries"])
+        found = build_overall_history(query="SELECT")
+        assert found["counts"]["query"] == 1
+        assert found["counts"]["loan"] == 0
+        client = TestClient(appmod.app)
+        http = client.get("/api/overall-history", params={"kind": "all"})
+        assert http.status_code == 200
+        assert http.json()["counts"]["all"] == 3
+        assert any(e.get("kind") == "query" for e in http.json()["entries"])
+    finally:
+        for attr, path in files.items():
+            setattr(lir, attr, old[attr])
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
+
 def test_require_typed_confirmation_and_snapshot() -> None:
     from loan_id_resolver import (
         DELETE_CONFIRM_PHRASE,
@@ -1002,6 +1058,7 @@ def main() -> int:
         test_generic_create_update_restore_integration,
         test_mysql_engine_quote_and_search_blocked,
         test_delete_generic_row_refuses_blank_key,
+        test_overall_history_merges_sources,
         test_require_typed_confirmation_and_snapshot,
     ]
     failed = 0

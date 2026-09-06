@@ -37,6 +37,7 @@ from loan_id_resolver import (
     add_edit_history_entry,
     add_generic_edit_history_entry,
     add_recent_query,
+    build_overall_history,
     CREATE_CONFIRM_PHRASE,
     DELETE_CONFIRM_PHRASE,
     RESTORE_CONFIRM_PHRASE,
@@ -578,6 +579,15 @@ def insert_generic_row_endpoint(req: GenericInsertRequest) -> Dict[str, Any]:
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Insert failed: {exc}") from exc
     return {"inserted": n, "key_column": key_col, "key_value": str(key_val)}
+
+
+@app.get("/api/overall-history")
+def overall_history(
+    kind: str = "",
+    q: str = "",
+    limit: int = 200,
+) -> Dict[str, Any]:
+    return build_overall_history(kind=kind, query=q, limit=limit)
 
 
 @app.get("/api/generic-history")
