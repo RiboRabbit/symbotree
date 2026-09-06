@@ -1,0 +1,604 @@
+(function () {
+  const M = window.StoryModel;
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+  let doc = load();
+  let selectedBlock = null;
+  let lightbox = null;
+  let saveTimer = 0;
+  let slashAt = null;
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(M.STORE_KEY);
+      if (!raw) return M.emptyDoc();
+      return M.migrate(JSON.parse(raw));
+    } catch (err) {
+      console.warn(err);
+      return M.emptyDoc();
+    }
+  }
+
+  function persist() {
+    doc.updatedAt = M.now();
+    localStorage.setItem(M.STORE_KEY, JSON.stringify(doc));
+    const stats = M.coverageStats(doc);
+    $("#status").textContent = `Saved · ${stats.covered}/${stats.total} covered`;
+  }
+
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(persist, 200);
+  }
+
+  function setMode(mode) {
+    doc.mode = mode;
+    document.body.classList.toggle("present", mode === "present");
+    $("#mode-edit").classList.toggle("on", mode === "edit");
+    $("#mode-present").classList.toggle("on", mode === "present");
+    scheduleSave();
+    render();
+  }
+
+  function replaceDoc(next) {
+    doc = M.migrate(next);
+    persist();
+    render();
+  }
+
+  function isEmptyStory() {
+    return doc.blocks.every((b) => {
+      const text = (b.text || "").trim();
+      const items = (b.items || []).every((it) => !(it.text || "").trim());
+      return !text && items && b.type !== "divider";
+    }) && doc.sequences.length === 0;
+  }
+
+  function outlineLabel(block) {
+    if (block.type === "divider") return "—";
+    if (block.type === "metric") return (block.value || "") + " " + (block.text || "metric");
+    if (block.items && block.items[0]) return (block.items[0].text || block.type).slice(0, 36);
+    return (block.text || block.type).slice(0, 36) || block.type;
+  }
+
+  function wrapMarks(text, marks, itemId) {
+    const relevant = (marks || [])
+      .filter((m) => (itemId ? m.itemId === itemId : !m.itemId))
+      .slice()
+      .sort((a, b) => a.start - b.start);
+    if (!relevant.length) return escapeHtml(text || "");
+    let html = "";
+    let cursor = 0;
+    const src = text || "";
+    relevant.forEach((mark) => {
+      const start = Math.max(0, Math.min(src.length, mark.start));
+      const end = Math.max(start, Math.min(src.length, mark.end));
+      html += escapeHtml(src.slice(cursor, start));
+      const inner = escapeHtml(src.slice(start, end)) || "…";
+      if (mark.kind === "sequence") {
+        html += `<button type="button" class="seq" data-seq="${mark.sequenceId}">${inner}</button>`;
+      } else {
+        html += `<mark class="hl">${inner}</mark>`;
+      }
+      cursor = end;
+    });
+    html += escapeHtml(src.slice(cursor));
+    return html;
+  }
+
+  function escapeHtml(value) {
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function render() {
+    document.body.classList.toggle("present", doc.mode === "present");
+    $("#mode-edit").classList.toggle("on", doc.mode === "edit");
+    $("#mode-present").classList.toggle("on", doc.mode === "present");
+    const stats = M.coverageStats(doc);
+    $("#ring").style.setProperty("--pct", stats.pct);
+    $("#glance-num").textContent = stats.total ? `${stats.covered}/${stats.total}` : "0";
+    $("#glance-label").textContent = stats.total ? `${stats.pct}% covered` : "no points yet";
+    $("#outline").innerHTML = doc.blocks
+      .map(
+        (b) =>
+          `<li data-go="${b.id}" class="${b.id === selectedBlock ? "on" : ""}">${escapeHtml(outlineLabel(b))}</li>`
+      )
+      .join("");
+    $("#points").innerHTML = stats.points
+      .map((p) => {
+        const done = (doc.coverage.checked || []).includes(p.id);
+        return `<div class="point"><span>${escapeHtml(p.label || "Point")}</span><em>${done ? "covered" : "open"}</em></div>`;
+      })
+      .join("") || `<div class="point"><span>Add a checklist to track points.</span></div>`;
+
+    const paper = $("#paper");
+    paper.innerHTML = "";
+    groupMetrics(doc.blocks).forEach((group) => {
+      if (group.kind === "metrics") {
+        const wrap = document.createElement("div");
+        wrap.className = "metrics";
+        group.blocks.forEach((block) => wrap.appendChild(renderBlock(block)));
+        paper.appendChild(wrap);
+        return;
+      }
+      paper.appendChild(renderBlock(group.block));
+    });
+
+    if (isEmptyStory()) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.innerHTML = `
+        <p>The stage is empty. Name the story, then drop in the pieces you will talk through.</p>
+        <div class="starters">
+          <button type="button" data-starter="feature">Feature walkthrough</button>
+          <button type="button" data-starter="qa">QA findings</button>
+          <button type="button" data-starter="lecture">Lecture notes</button>
+        </div>`;
+      paper.appendChild(empty);
+    }
+    hidePop();
+  }
+
+  function groupMetrics(blocks) {
+    const out = [];
+    let bucket = [];
+    const flush = () => {
+      if (bucket.length === 1) out.push({ kind: "block", block: bucket[0] });
+      else if (bucket.length > 1) out.push({ kind: "metrics", blocks: bucket.slice() });
+      bucket = [];
+    };
+    blocks.forEach((block) => {
+      if (block.type === "metric") bucket.push(block);
+      else {
+        flush();
+        out.push({ kind: "block", block });
+      }
+    });
+    flush();
+    return out;
+  }
+
+  function renderBlock(block) {
+    const el = document.createElement("div");
+    el.className = "block";
+    el.dataset.type = block.type;
+    el.dataset.id = block.id;
+    if (block.tone) el.dataset.tone = block.tone;
+    if (doc.mode === "edit") {
+      const handle = document.createElement("button");
+      handle.className = "handle";
+      handle.type = "button";
+      handle.title = "Remove block";
+      handle.textContent = "×";
+      handle.addEventListener("click", () => removeBlock(block.id));
+      el.appendChild(handle);
+    }
+
+    if (block.type === "divider") {
+      el.appendChild(document.createElement("hr"));
+      return el;
+    }
+    if (block.type === "metric") {
+      el.className += " metric";
+      el.innerHTML = `<div class="k" data-ed="text" contenteditable="${doc.mode === "edit"}">${escapeHtml(block.text || "")}</div>
+        <div class="v" data-ed="value" contenteditable="${doc.mode === "edit"}">${escapeHtml(block.value || "")}</div>
+        <div class="h" data-ed="hint" contenteditable="${doc.mode === "edit"}">${escapeHtml(block.hint || "")}</div>`;
+      bindFields(el, block);
+      return el;
+    }
+    if (block.type === "dropdown") {
+      const det = document.createElement("details");
+      det.className = "dropdown";
+      det.open = doc.mode === "edit";
+      det.innerHTML = `<summary class="editable" data-ed="text" data-ph="Reveal heading">${wrapMarks(block.text, block.marks)}</summary>
+        <div class="detail editable" data-ed="detail" data-ph="Hidden until opened">${escapeHtml(block.detail || "")}</div>`;
+      el.appendChild(det);
+      bindFields(el, block);
+      bindSeqButtons(el);
+      return el;
+    }
+    if (["bullets", "numbered", "checklist"].includes(block.type)) {
+      const list = document.createElement(block.type === "numbered" ? "ol" : "ul");
+      list.className = block.type === "checklist" ? "checks" : "list";
+      (block.items || []).forEach((item) => {
+        const li = document.createElement("li");
+        const pointId = `${block.id}:${item.id}`;
+        if (block.type === "checklist") {
+          const box = document.createElement("input");
+          box.type = "checkbox";
+          box.checked = (doc.coverage.checked || []).includes(pointId);
+          box.addEventListener("change", () => {
+            M.toggleCovered(doc, pointId);
+            persist();
+            render();
+          });
+          li.appendChild(box);
+        }
+        const span = document.createElement("div");
+        span.className = "editable item";
+        span.dataset.item = item.id;
+        span.dataset.ph = "List item";
+        span.contentEditable = doc.mode === "edit" ? "true" : "false";
+        span.innerHTML = wrapMarks(item.text, block.marks, item.id);
+        bindEditable(span, block, item.id);
+        li.appendChild(span);
+        list.appendChild(li);
+      });
+      el.appendChild(list);
+      bindSeqButtons(el);
+      return el;
+    }
+
+    const node = document.createElement("div");
+    node.className = "editable";
+    node.dataset.ed = "text";
+    node.dataset.ph =
+      block.type === "title"
+        ? "Name this story…"
+        : block.type === "subtitle"
+          ? "Audience, time, or one-line intent"
+          : "Write the next beat. Type / for blocks.";
+    node.contentEditable = doc.mode === "edit" ? "true" : "false";
+    node.innerHTML = wrapMarks(block.text, block.marks);
+    el.appendChild(node);
+    bindEditable(node, block);
+    bindSeqButtons(el);
+    return el;
+  }
+
+  function bindFields(el, block) {
+    $$("[data-ed]", el).forEach((node) => {
+      node.contentEditable = doc.mode === "edit" ? "true" : "false";
+      node.addEventListener("input", () => {
+        block[node.dataset.ed] = node.textContent;
+        if (block.type === "title" && node.dataset.ed === "text") doc.title = block.text;
+        scheduleSave();
+      });
+    });
+  }
+
+  function bindEditable(node, block, itemId) {
+    node.addEventListener("input", () => {
+      if (node.querySelector(".seq, .hl")) {
+        /* keep structured marks; read text only */
+      }
+      const text = node.innerText.replace(/\u00a0/g, " ");
+      if (text === "/" && !itemId && block.type === "paragraph") {
+        slashAt = block.id;
+        showSlash(node);
+      } else {
+        hideSlash();
+      }
+      M.applyText(block, text.replace(/^\//, ""), itemId);
+      if (block.type === "title") doc.title = block.text;
+      scheduleSave();
+    });
+    node.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && !ev.shiftKey && itemId) {
+        ev.preventDefault();
+        const items = block.items;
+        const idx = items.findIndex((it) => it.id === itemId);
+        items.splice(idx + 1, 0, { id: M.uid("it"), text: "" });
+        persist();
+        render();
+        focusItem(block.id, items[idx + 1].id);
+      }
+      if (ev.key === "Backspace" && itemId && !(block.items.find((it) => it.id === itemId).text || "")) {
+        if (block.items.length > 1) {
+          ev.preventDefault();
+          block.items = block.items.filter((it) => it.id !== itemId);
+          persist();
+          render();
+        }
+      }
+    });
+    node.addEventListener("mouseup", () => onSelect(block, itemId));
+    node.addEventListener("keyup", () => onSelect(block, itemId));
+  }
+
+  function bindSeqButtons(root) {
+    $$(".seq", root).forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openLightbox(btn.dataset.seq, 0);
+      });
+    });
+  }
+
+  function focusItem(blockId, itemId) {
+    const node = document.querySelector(`[data-id="${blockId}"] [data-item="${itemId}"]`);
+    if (node) placeCaret(node);
+  }
+
+  function placeCaret(node) {
+    node.focus();
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    range.collapse(false);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function removeBlock(id) {
+    if (doc.blocks.length === 1) return;
+    doc.blocks = doc.blocks.filter((b) => b.id !== id);
+    persist();
+    render();
+  }
+
+  function insertBlock(type, afterId) {
+    const block = M.newBlock(type);
+    const idx = afterId ? doc.blocks.findIndex((b) => b.id === afterId) : doc.blocks.length - 1;
+    doc.blocks.splice(Math.max(0, idx) + 1, 0, block);
+    selectedBlock = block.id;
+    persist();
+    render();
+  }
+
+  function onSelect(block, itemId) {
+    if (doc.mode !== "edit") return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.toString().trim()) {
+      hidePop();
+      return;
+    }
+    const text = sel.toString();
+    const range = sel.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+    const host = range.startContainer.parentElement.closest(".editable");
+    if (!host) return;
+    const full = host.innerText;
+    const start = Math.max(0, full.indexOf(text));
+    showPop(rect, {
+      text,
+      start,
+      end: start + text.length,
+      blockId: block.id,
+      itemId,
+    });
+  }
+
+  function showPop(rect, payload) {
+    const pop = $("#pop");
+    pop.hidden = false;
+    pop.style.left = `${rect.left + window.scrollX}px`;
+    pop.style.top = `${rect.top + window.scrollY - 44}px`;
+    pop.dataset.payload = JSON.stringify(payload);
+  }
+  function hidePop() {
+    $("#pop").hidden = true;
+  }
+
+  function showSlash(node) {
+    const box = $("#slash");
+    const rect = node.getBoundingClientRect();
+    box.hidden = false;
+    box.style.left = `${rect.left + window.scrollX}px`;
+    box.style.top = `${rect.bottom + window.scrollY + 6}px`;
+  }
+  function hideSlash() {
+    $("#slash").hidden = true;
+    slashAt = null;
+  }
+
+  function addMark(kind) {
+    const pop = $("#pop");
+    const payload = JSON.parse(pop.dataset.payload || "null");
+    if (!payload) return;
+    const block = doc.blocks.find((b) => b.id === payload.blockId);
+    if (!block) return;
+    if (kind === "highlight") {
+      block.marks.push({
+        id: M.uid("mk"),
+        kind: "highlight",
+        start: payload.start,
+        end: payload.end,
+        itemId: payload.itemId,
+      });
+      persist();
+      hidePop();
+      render();
+      return;
+    }
+    openSequenceEditor(payload);
+  }
+
+  function openSequenceEditor(payload) {
+    hidePop();
+    const dlg = $("#seq-modal");
+    dlg.hidden = false;
+    dlg.dataset.payload = JSON.stringify(payload);
+    $("#seq-label").value = payload.text.trim();
+    $("#frames").innerHTML = "";
+    addFrameRow();
+  }
+
+  function addFrameRow(frame) {
+    const row = document.createElement("div");
+    row.className = "frame";
+    const idx = $$("#frames .frame").length;
+    row.innerHTML = `
+      <img alt="" />
+      <div>
+        <strong>${M.frameName(idx)}</strong>
+        <input type="file" accept="image/*" />
+        <input type="text" class="cap" placeholder="Caption (optional)" value="${escapeHtml(frame && frame.caption || "")}" />
+      </div>
+      <button type="button" class="ghost rm">Remove</button>`;
+    const img = $("img", row);
+    if (frame && frame.src) img.src = frame.src;
+    $("input[type=file]", row).addEventListener("change", (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        img.src = reader.result;
+        row.dataset.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+    $(".rm", row).addEventListener("click", () => row.remove());
+    $("#frames").appendChild(row);
+  }
+
+  function commitSequence() {
+    const payload = JSON.parse($("#seq-modal").dataset.payload || "null");
+    if (!payload) return;
+    const frames = $$("#frames .frame")
+      .map((row, i) => ({
+        name: M.frameName(i),
+        src: row.dataset.src || $("img", row).src,
+        caption: $(".cap", row).value,
+      }))
+      .filter((f) => f.src && f.src.startsWith("data:image"));
+    if (!frames.length) {
+      $("#seq-error").textContent = "Add at least one image.";
+      return;
+    }
+    const seq = M.newSequence($("#seq-label").value || payload.text, frames);
+    doc.sequences.push(seq);
+    const block = doc.blocks.find((b) => b.id === payload.blockId);
+    block.marks.push({
+      id: M.uid("mk"),
+      kind: "sequence",
+      start: payload.start,
+      end: payload.end,
+      itemId: payload.itemId,
+      sequenceId: seq.id,
+    });
+    $("#seq-modal").hidden = true;
+    persist();
+    render();
+  }
+
+  function openLightbox(seqId, index) {
+    const seq = doc.sequences.find((s) => s.id === seqId);
+    if (!seq || !seq.frames.length) return;
+    lightbox = { seq, index: index || 0 };
+    paintLightbox();
+    $("#lightbox").hidden = false;
+  }
+
+  function paintLightbox() {
+    if (!lightbox) return;
+    const frame = lightbox.seq.frames[lightbox.index];
+    $("#lb-img").src = frame.src;
+    $("#lb-name").textContent = frame.name;
+    $("#lb-cap").textContent = frame.caption || lightbox.seq.label;
+    $("#lb-count").textContent = `${lightbox.index + 1} / ${lightbox.seq.frames.length}`;
+  }
+
+  function moveLightbox(delta) {
+    if (!lightbox) return;
+    const next = lightbox.index + delta;
+    if (next < 0 || next >= lightbox.seq.frames.length) return;
+    lightbox.index = next;
+    paintLightbox();
+  }
+
+  function exportDoc() {
+    const blob = new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (doc.title || "story").replace(/\s+/g, "-").toLowerCase() + ".story.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function importDoc(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        replaceDoc(JSON.parse(reader.result));
+      } catch (err) {
+        $("#status").textContent = String(err.message || err);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  document.addEventListener("click", (ev) => {
+    const starter = ev.target.closest("[data-starter]");
+    if (starter) {
+      replaceDoc(M.starter(starter.dataset.starter));
+      return;
+    }
+    const go = ev.target.closest("[data-go]");
+    if (go) {
+      selectedBlock = go.dataset.go;
+      const node = document.querySelector(`[data-id="${selectedBlock}"]`);
+      if (node) node.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  });
+
+  $("#mode-edit").addEventListener("click", () => setMode("edit"));
+  $("#mode-present").addEventListener("click", () => setMode("present"));
+  $("#btn-new").addEventListener("click", () => {
+    if (isEmptyStory() || confirm("Replace the current story with an empty canvas?")) {
+      replaceDoc(M.emptyDoc());
+    }
+  });
+  $("#btn-export").addEventListener("click", exportDoc);
+  $("#btn-open").addEventListener("click", () => $("#file-open").click());
+  $("#file-open").addEventListener("change", (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (file) importDoc(file);
+    ev.target.value = "";
+  });
+  $$("[data-insert]").forEach((btn) => {
+    btn.addEventListener("click", () => insertBlock(btn.dataset.insert, selectedBlock));
+  });
+  $$("#slash [data-insert]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = slashAt;
+      hideSlash();
+      if (target) {
+        const block = doc.blocks.find((b) => b.id === target);
+        if (block && block.type === "paragraph" && !(block.text || "").trim()) {
+          block.type = btn.dataset.insert;
+          Object.assign(block, M.newBlock(btn.dataset.insert), { id: block.id });
+          persist();
+          render();
+          return;
+        }
+      }
+      insertBlock(btn.dataset.insert, target);
+    });
+  });
+  $("#pop-hl").addEventListener("click", () => addMark("highlight"));
+  $("#pop-seq").addEventListener("click", () => addMark("sequence"));
+  $("#seq-add").addEventListener("click", () => addFrameRow());
+  $("#seq-save").addEventListener("click", commitSequence);
+  $("#seq-cancel").addEventListener("click", () => {
+    $("#seq-modal").hidden = true;
+  });
+  $("#lb-prev").addEventListener("click", () => moveLightbox(-1));
+  $("#lb-next").addEventListener("click", () => moveLightbox(1));
+  $("#lb-close").addEventListener("click", () => {
+    lightbox = null;
+    $("#lightbox").hidden = true;
+  });
+
+  document.addEventListener("keydown", (ev) => {
+    if ($("#lightbox").hidden) return;
+    if (ev.key === "ArrowRight") moveLightbox(1);
+    if (ev.key === "ArrowLeft") moveLightbox(-1);
+    if (ev.key === "Escape") {
+      lightbox = null;
+      $("#lightbox").hidden = true;
+    }
+  });
+  document.addEventListener("selectionchange", () => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) hidePop();
+  });
+
+  setMode(doc.mode || "edit");
+})();

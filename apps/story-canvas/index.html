@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Story Canvas</title>
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand"><span class="mark">SC</span> Story Canvas</div>
+      <div class="modes" role="tablist">
+        <button type="button" id="mode-edit" class="on">Edit</button>
+        <button type="button" id="mode-present">Present</button>
+      </div>
+      <div class="spacer"></div>
+      <button type="button" class="ghost" id="btn-new">New</button>
+      <button type="button" class="ghost" id="btn-open">Open</button>
+      <button type="button" class="solid" id="btn-export">Export</button>
+      <input id="file-open" type="file" accept=".json,application/json" hidden />
+      <div class="glance" title="Points covered">
+        <div class="ring" id="ring"></div>
+        <div>
+          <b id="glance-num">0</b><br />
+          <span id="glance-label">no points yet</span>
+        </div>
+      </div>
+    </header>
+
+    <nav class="insertbar" aria-label="Insert">
+      <button type="button" data-insert="title">Title</button>
+      <button type="button" data-insert="subtitle">Subtitle</button>
+      <button type="button" data-insert="paragraph">Text</button>
+      <button type="button" data-insert="bullets">Bullets</button>
+      <button type="button" data-insert="numbered">Numbers</button>
+      <button type="button" data-insert="checklist">Checklist</button>
+      <button type="button" data-insert="dropdown">Reveal</button>
+      <button type="button" data-insert="callout">Callout</button>
+      <button type="button" data-insert="metric">Metric</button>
+      <button type="button" data-insert="divider">Rule</button>
+      <span class="hint">Select any word → Image sequence. Type / on a blank line.</span>
+    </nav>
+
+    <div class="stage">
+      <aside class="rail">
+        <h2>Outline</h2>
+        <ul class="outline" id="outline"></ul>
+        <h2>Glance</h2>
+        <div class="points" id="points"></div>
+      </aside>
+      <main class="canvas">
+        <article class="paper" id="paper"></article>
+      </main>
+    </div>
+  </div>
+
+  <div class="pop" id="pop" hidden>
+    <button type="button" id="pop-hl">Highlight</button>
+    <button type="button" id="pop-seq">Image sequence</button>
+  </div>
+
+  <div class="slash" id="slash" hidden>
+    <button type="button" data-insert="title">Title</button>
+    <button type="button" data-insert="subtitle">Subtitle</button>
+    <button type="button" data-insert="bullets">Bullets</button>
+    <button type="button" data-insert="checklist">Checklist</button>
+    <button type="button" data-insert="dropdown">Reveal</button>
+    <button type="button" data-insert="callout">Callout</button>
+    <button type="button" data-insert="metric">Metric</button>
+  </div>
+
+  <div class="modal" id="seq-modal" hidden>
+    <div class="sheet">
+      <h3>Image sequence</h3>
+      <p>These frames play when someone clicks the selected word. Name them in order — img one, img two.</p>
+      <label>Word / label<br /><input id="seq-label" type="text" style="width:100%;margin:6px 0 12px;padding:8px;border:1px solid var(--paper-edge);border-radius:8px;background:#fffaf0;color:var(--ink)" /></label>
+      <div class="frames" id="frames"></div>
+      <p id="seq-error" style="color:var(--warn)"></p>
+      <div class="row">
+        <button type="button" class="ghost" id="seq-add" style="color:var(--ink);border-color:var(--paper-edge)">Add frame</button>
+        <span class="spacer"></span>
+        <button type="button" class="ghost" id="seq-cancel" style="color:var(--ink);border-color:var(--paper-edge)">Cancel</button>
+        <button type="button" class="solid" id="seq-save">Attach</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="lightbox" id="lightbox" hidden>
+    <div class="lightbox-card">
+      <img id="lb-img" alt="" />
+      <div class="meta">
+        <div>
+          <div class="name" id="lb-name">img one</div>
+          <div class="cap" id="lb-cap"></div>
+        </div>
+        <div class="nav">
+          <button type="button" id="lb-prev">←</button>
+          <span id="lb-count">1 / 1</span>
+          <button type="button" id="lb-next">→</button>
+          <button type="button" class="x" id="lb-close">Esc</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="status" id="status">Ready</div>
+  <script src="js/model.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
