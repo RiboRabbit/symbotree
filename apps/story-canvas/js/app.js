@@ -64,6 +64,22 @@
     }
   }
 
+  function setStatus(text) {
+    const el = $("#status");
+    if (!el || el.textContent === text) return;
+    el.textContent = text;
+    el.classList.remove("is-flash");
+    void el.offsetWidth;
+    el.classList.add("is-flash");
+  }
+
+  function markEnter(id) {
+    const node = document.querySelector(`[data-id="${id}"]`);
+    if (!node) return;
+    node.classList.add("is-enter");
+    node.addEventListener("animationend", () => node.classList.remove("is-enter"), { once: true });
+  }
+
   function hideConflict() {
     conflictStory = null;
     $("#conflict").hidden = true;
@@ -111,7 +127,7 @@
     const stats = M.coverageStats(doc);
     let where = "this browser";
     if (conflictStory) {
-      $("#status").textContent = `Paused · resolve the conflict · ${stats.covered}/${stats.total} covered`;
+      setStatus(`Paused · resolve the conflict · ${stats.covered}/${stats.total} covered`);
       return;
     }
     if (API.available) {
@@ -142,7 +158,7 @@
         }
       }
     }
-    $("#status").textContent = `Saved on ${where} · ${stats.covered}/${stats.total} covered`;
+    setStatus(`Saved on ${where} · ${stats.covered}/${stats.total} covered`);
     renderLibrary();
   }
 
@@ -598,6 +614,7 @@
     selectedBlock = block.id;
     persist();
     render();
+    markEnter(block.id);
   }
 
   function onSelect(block, itemId) {
@@ -762,7 +779,11 @@
   function paintLightbox() {
     if (!lightbox) return;
     const frame = lightbox.seq.frames[lightbox.index];
-    $("#lb-img").src = frame.src;
+    const img = $("#lb-img");
+    img.classList.remove("is-swap");
+    void img.offsetWidth;
+    img.classList.add("is-swap");
+    img.src = frame.src;
     $("#lb-name").textContent = frame.name;
     $("#lb-cap").textContent = frame.caption || lightbox.seq.label;
     $("#lb-count").textContent = `${lightbox.index + 1} / ${lightbox.seq.frames.length}`;
@@ -798,12 +819,12 @@
         if (API.available) {
           const story = await API.importStory(raw, false);
           await openStory(story.id);
-          $("#status").textContent = "Imported onto this host";
+          setStatus("Imported onto this host");
         } else {
           await replaceDoc(raw, false);
         }
       } catch (err) {
-        $("#status").textContent = String(err.message || err);
+        setStatus(String(err.message || err));
       }
     };
     reader.readAsText(file);
@@ -866,7 +887,7 @@
     collapseRail();
     render();
     renderLibrary();
-    $("#status").textContent = "Opened from this host";
+    setStatus("Opened from this host");
   }
 
   async function duplicateStory(id) {
@@ -880,7 +901,7 @@
       if (match) sourceTitle = match.title;
       const story = await API.copy(source, M.nextCopyTitle(sourceTitle, titles));
       await openStory(story.id);
-      $("#status").textContent = "Duplicated on this host";
+      setStatus("Duplicated on this host");
       return;
     }
     const copy = M.migrate(JSON.parse(M.snapshot(doc)));
@@ -893,7 +914,7 @@
   function undo() {
     const raw = undoStack.pop();
     if (!raw) {
-      $("#status").textContent = "Nothing to undo";
+      setStatus("Nothing to undo");
       return;
     }
     typingUndo = false;
@@ -909,7 +930,7 @@
     const url = `${location.origin}/${location.pathname}#${doc.id}`.replace(/\/+#/, "/#");
     try {
       await navigator.clipboard.writeText(url);
-      $("#status").textContent = "Link copied · same host, any Tailscale device";
+      setStatus("Link copied · same host, any Tailscale device");
     } catch (err) {
       prompt("Copy this story link", url);
     }
@@ -985,7 +1006,7 @@
     hideConflict();
     persistLocal();
     render();
-    $("#status").textContent = "Reloaded the host copy";
+    setStatus("Reloaded the host copy");
   });
   $("#conflict-keep").addEventListener("click", () => {
     if (conflictStory) doc.revision = conflictStory.revision;
@@ -1157,7 +1178,8 @@
     persistLocal();
     render();
     renderLibrary();
-    $("#status").textContent = API.available ? "Host store ready · devices share this talk" : "Ready · this browser only";
+    setStatus(API.available ? "Host store ready · devices share this talk" : "Ready · this browser only");
+    window.setTimeout(() => document.body.classList.remove("is-boot"), 800);
   }
 
   boot();

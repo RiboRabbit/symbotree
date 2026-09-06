@@ -60,6 +60,8 @@ class UiContractTests(unittest.TestCase):
             "--font-doc",
             "--rail",
             "--ease",
+            "--move",
+            "--move-slow",
         ):
             self.assertIn(token, CSS, token)
 
@@ -121,6 +123,22 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("Speaker notes", APP)
         self.assertIn('data-go="${escapeHtml(blockId)}"', APP)
         self.assertIn(".point", CSS)
+
+    def test_motion_system(self) -> None:
+        for needle in (
+            "@property --pct",
+            "enter-block",
+            "pop-in",
+            "tray-up",
+            "drop-center",
+            "body.present .block",
+            "body.is-boot .topbar",
+            "markEnter",
+            "setStatus",
+            "is-flash",
+            "is-enter",
+        ):
+            self.assertTrue(needle in CSS or needle in APP or needle in HTML, needle)
 
     def test_no_inline_seq_styles(self) -> None:
         self.assertIsNone(re.search(r'id="seq-label"[^>]*style=', HTML))
