@@ -42,43 +42,54 @@
     }
     button, input, select, textarea { font: inherit; }
     header.appbar {
-      background: var(--navy);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 42%),
+        linear-gradient(105deg, #071525 0%, #0b1f33 42%, #16324d 100%);
       color: #fff;
-      padding: 0 28px;
-      min-height: 56px;
+      padding: 0 32px;
+      min-height: 64px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 24px;
-      border-bottom: 1px solid #16324d;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 1px 0 #2563eb, 0 10px 28px rgba(7, 21, 37, 0.22);
       position: sticky;
       top: 0;
       z-index: 20;
     }
-    header.appbar .brand { display: flex; align-items: center; gap: 12px; }
+    header.appbar .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
     header.appbar .mark {
       display: grid;
       place-items: center;
-      width: 32px;
-      height: 32px;
-      border-radius: 6px;
-      background: var(--accent);
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #60a5fa 0%, #2563eb 55%, #1d4ed8 100%);
       color: #fff;
-      font: 600 11px/1 var(--mono);
-      letter-spacing: 0.06em;
+      font: 700 12px/1 var(--mono);
+      letter-spacing: 0.08em;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 16px rgba(37, 99, 235, 0.28);
+    }
+    header.appbar .brand-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
     }
     header.appbar h1 {
       margin: 0;
-      font-size: 15px;
-      font-weight: 600;
-      letter-spacing: 0;
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
     }
     header.appbar .meta {
       display: block;
-      font-size: 11px;
-      letter-spacing: 0.08em;
+      font-size: 10px;
+      letter-spacing: 0.16em;
       text-transform: uppercase;
-      color: #94a3b8;
+      color: #93c5fd;
     }
     header.appbar .appbar-status {
       display: flex;
@@ -88,28 +99,43 @@
       justify-content: flex-end;
     }
     .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       font-size: 11px;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-      border: 1px solid #334155;
-      border-radius: 4px;
-      padding: 3px 8px;
-      color: #cbd5e1;
-      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 999px;
+      padding: 5px 10px;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.06);
       font-family: var(--mono);
     }
-    .pill-ok { border-color: #166534; color: #bbf7d0; background: rgba(6, 118, 71, 0.22); }
-    .pill-bad { border-color: #991b1b; color: #fecaca; background: rgba(180, 35, 24, 0.28); }
-    .pill-unknown { border-color: #475569; color: #cbd5e1; }
+    #health-pill::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+    }
+    .pill-ok { border-color: rgba(74, 222, 128, 0.35); color: #bbf7d0; background: rgba(6, 118, 71, 0.28); }
+    .pill-bad { border-color: rgba(252, 165, 165, 0.4); color: #fecaca; background: rgba(180, 35, 24, 0.3); }
+    .pill-unknown { border-color: rgba(148, 163, 184, 0.28); color: #cbd5e1; }
     .pill-quiet { color: #cbd5e1; }
     header.appbar .env {
       font-size: 11px;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      border: 1px solid #334155;
-      border-radius: 4px;
-      padding: 3px 8px;
-      color: #94a3b8;
+      border: 1px solid rgba(147, 197, 253, 0.28);
+      border-radius: 999px;
+      padding: 5px 10px;
+      color: #bfdbfe;
+      background: rgba(37, 99, 235, 0.16);
+    }
+    @media (max-width: 720px) {
+      header.appbar { padding: 10px 16px; min-height: 0; flex-wrap: wrap; }
     }
     .subhead {
       background: var(--card);
@@ -586,9 +612,9 @@
   <header class="appbar">
     <div class="brand">
       <span class="mark" aria-hidden="true">ID</span>
-      <div>
-        <h1>Loan ID Resolver</h1>
+      <div class="brand-copy">
         <span class="meta">Enterprise data services</span>
+        <h1>Loan ID Resolver</h1>
       </div>
     </div>
     <div class="appbar-status">

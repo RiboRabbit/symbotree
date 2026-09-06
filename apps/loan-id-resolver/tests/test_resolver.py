@@ -426,6 +426,8 @@ def test_health_and_meta_without_database() -> None:
         assert b"class=\"compose\"" in page.content or b"class=\"field\"" in page.content
         assert b"input[type=password]" in page.content
         assert b"Enterprise data services" in page.content
+        assert b"brand-copy" in page.content
+        assert b"#health-pill::before" in page.content
         assert b"id=\"cred-host\"" in page.content
         assert b"id=\"cred-save\"" in page.content
         assert b"renderCredPanel" in page.content
