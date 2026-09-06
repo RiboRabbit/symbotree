@@ -573,6 +573,10 @@ def test_health_and_meta_without_database() -> None:
         assert b"id=\"health-pill\"" in page.content
         assert b"id=\"master-pill\"" in page.content
         assert b"command-well" in page.content
+        assert b"search-workspace" in page.content
+        assert b"search-stage" in page.content
+        assert b"id=\"search-results\"" in page.content
+        assert b"overscroll-behavior: contain" in page.content
         assert b"Checking cluster" in page.content
         assert b"system-ui" in page.content
         assert b"fonts.googleapis.com" not in page.content
