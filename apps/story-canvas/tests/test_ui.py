@@ -127,7 +127,8 @@ class UiContractTests(unittest.TestCase):
     def test_present_hug_and_title_stage(self) -> None:
         self.assertIn("body.present .app", CSS)
         self.assertIn("body.present .paper", CSS)
-        self.assertIn("min-height: 0", CSS)
+        self.assertIn("body.present .rail", CSS)
+        self.assertIn("justify-content: center", CSS)
         self.assertIn('.block.on-stage:not([data-type="title"])', CSS)
         self.assertIn('["title", "subtitle", "divider", "metric"]', APP)
         self.assertIn("body.present .status", CSS)
