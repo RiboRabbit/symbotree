@@ -9,14 +9,24 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <div class="brand"><span class="mark">SC</span> Story Canvas</div>
+      <div class="brand">
+        <span class="mark">SC</span>
+        <div>
+          Story Canvas
+          <small id="story-title">Untitled story</small>
+        </div>
+        <i class="host-dot" id="host-dot" title="Host store"></i>
+      </div>
       <div class="modes" role="tablist">
         <button type="button" id="mode-edit" class="on">Edit</button>
         <button type="button" id="mode-present">Present</button>
       </div>
       <div class="spacer"></div>
       <button type="button" class="ghost" id="btn-new">New</button>
-      <button type="button" class="ghost" id="btn-open">Open</button>
+      <button type="button" class="ghost" id="btn-open">Open file</button>
+      <button type="button" class="ghost" id="btn-share">Share</button>
+      <button type="button" class="ghost" id="btn-notes">Notes</button>
+      <button type="button" class="ghost" id="btn-full">Full</button>
       <button type="button" class="solid" id="btn-export">Export</button>
       <input id="file-open" type="file" accept=".json,application/json" hidden />
       <div class="glance" title="Points covered">
@@ -44,6 +54,8 @@
 
     <div class="stage">
       <aside class="rail">
+        <h2>Stories on this host</h2>
+        <ul class="library" id="library"></ul>
         <h2>Outline</h2>
         <ul class="outline" id="outline"></ul>
         <h2>Glance</h2>
@@ -104,8 +116,13 @@
     </div>
   </div>
 
+  <aside class="notes-tray" id="notes-tray" hidden>
+    <h2>Speaker notes</h2>
+    <p id="notes-body">No notes on this beat.</p>
+  </aside>
   <div class="status" id="status">Ready</div>
   <script src="js/model.js"></script>
+  <script src="js/api.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -17,8 +17,19 @@ python3 serve.py
 Opens [http://127.0.0.1:8765](http://127.0.0.1:8765).
 You can also open `index.html` in a browser.
 
-No npm. No Docker. No login. The document autosaves in this browser
-and exports as one `.story.json` file.
+No npm. No Docker. No login.
+
+The host stores stories under `data/` so every Tailscale device sees
+the same talk. The browser still keeps a local cache. Export remains
+one `.story.json` file.
+
+On this host after `serve.py` is up:
+
+- Stories: create, open, delete in the left rail
+- Images: uploaded to `/media/<story>/…` (not stuffed into localStorage)
+- Share: copies `…/#doc_…` for the same host
+- Present: `j` / `n` / ↓ next beat, `k` / `p` / ↑ previous, swipe the lightbox
+- Notes: per-block speaker notes, shown with **Notes** in Present
 
 ## Core actions
 

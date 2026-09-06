@@ -1,15 +1,27 @@
 (function () {
   const M = window.StoryModel;
+  const API = window.StoryAPI;
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
-  let doc = load();
+  let doc = M.emptyDoc();
   let selectedBlock = null;
   let lightbox = null;
   let saveTimer = 0;
   let slashAt = null;
+  let showNotes = false;
+  let swipeX = 0;
 
-  function load() {
+  function hashId() {
+    const raw = (location.hash || "").replace(/^#/, "");
+    return raw && raw.indexOf("doc_") === 0 ? raw : "";
+  }
+
+  function setHash(id) {
+    if (id && location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+  }
+
+  function loadLocal() {
     try {
       const raw = localStorage.getItem(M.STORE_KEY);
       if (!raw) return M.emptyDoc();
@@ -20,16 +32,58 @@
     }
   }
 
-  function persist() {
-    doc.updatedAt = M.now();
+  function persistLocal() {
     localStorage.setItem(M.STORE_KEY, JSON.stringify(doc));
+    API.remember(doc.id);
+  }
+
+  async function persist() {
+    doc.updatedAt = M.now();
+    persistLocal();
     const stats = M.coverageStats(doc);
-    $("#status").textContent = `Saved · ${stats.covered}/${stats.total} covered`;
+    let where = "this browser";
+    if (API.available) {
+      try {
+        await API.put(doc);
+        where = "this host";
+      } catch (err) {
+        where = "browser only · " + err.message;
+      }
+    }
+    $("#status").textContent = `Saved on ${where} · ${stats.covered}/${stats.total} covered`;
+    renderLibrary();
   }
 
   function scheduleSave() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(persist, 200);
+    saveTimer = setTimeout(() => {
+      persist();
+    }, 280);
+  }
+
+  function walkable() {
+    return doc.blocks.filter((b) => b.type !== "divider");
+  }
+
+  function focusBlock(id, scroll) {
+    selectedBlock = id;
+    doc.focusId = id || "";
+    $$(".block").forEach((el) => el.classList.toggle("on-stage", el.dataset.id === id));
+    $$("#outline li").forEach((el) => el.classList.toggle("on", el.dataset.go === id));
+    if (scroll && id) {
+      const node = document.querySelector(`[data-id="${id}"]`);
+      if (node) node.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    paintNotes();
+  }
+
+  function stepFocus(delta) {
+    const list = walkable();
+    if (!list.length) return;
+    const idx = Math.max(0, list.findIndex((b) => b.id === selectedBlock));
+    const next = list[Math.min(list.length - 1, Math.max(0, idx + delta))];
+    focusBlock(next.id, true);
+    scheduleSave();
   }
 
   function setMode(mode) {
@@ -37,22 +91,39 @@
     document.body.classList.toggle("present", mode === "present");
     $("#mode-edit").classList.toggle("on", mode === "edit");
     $("#mode-present").classList.toggle("on", mode === "present");
+    if (mode === "present" && !selectedBlock) {
+      const first = walkable()[0];
+      if (first) selectedBlock = first.id;
+    }
     scheduleSave();
     render();
   }
 
-  function replaceDoc(next) {
+  async function replaceDoc(next, syncCreate) {
     doc = M.migrate(next);
-    persist();
+    if (!doc.id) doc.id = M.uid("doc");
+    selectedBlock = doc.focusId || (doc.blocks[0] && doc.blocks[0].id);
+    setHash(doc.id);
+    API.remember(doc.id);
+    if (API.available && syncCreate) {
+      try {
+        doc = M.migrate(await API.create(doc));
+      } catch (err) {
+        console.warn(err);
+      }
+    }
+    await persist();
     render();
   }
 
   function isEmptyStory() {
-    return doc.blocks.every((b) => {
-      const text = (b.text || "").trim();
-      const items = (b.items || []).every((it) => !(it.text || "").trim());
-      return !text && items && b.type !== "divider";
-    }) && doc.sequences.length === 0;
+    return (
+      doc.blocks.every((b) => {
+        const text = (b.text || "").trim();
+        const items = (b.items || []).every((it) => !(it.text || "").trim());
+        return !text && items && b.type !== "divider";
+      }) && doc.sequences.length === 0
+    );
   }
 
   function outlineLabel(block) {
@@ -97,8 +168,10 @@
 
   function render() {
     document.body.classList.toggle("present", doc.mode === "present");
+    document.body.classList.toggle("notes-on", showNotes);
     $("#mode-edit").classList.toggle("on", doc.mode === "edit");
     $("#mode-present").classList.toggle("on", doc.mode === "present");
+    $("#story-title").textContent = doc.title || "Untitled story";
     const stats = M.coverageStats(doc);
     $("#ring").style.setProperty("--pct", stats.pct);
     $("#glance-num").textContent = stats.total ? `${stats.covered}/${stats.total}` : "0";
@@ -109,12 +182,13 @@
           `<li data-go="${b.id}" class="${b.id === selectedBlock ? "on" : ""}">${escapeHtml(outlineLabel(b))}</li>`
       )
       .join("");
-    $("#points").innerHTML = stats.points
-      .map((p) => {
-        const done = (doc.coverage.checked || []).includes(p.id);
-        return `<div class="point"><span>${escapeHtml(p.label || "Point")}</span><em>${done ? "covered" : "open"}</em></div>`;
-      })
-      .join("") || `<div class="point"><span>Add a checklist to track points.</span></div>`;
+    $("#points").innerHTML =
+      stats.points
+        .map((p) => {
+          const done = (doc.coverage.checked || []).includes(p.id);
+          return `<div class="point"><span>${escapeHtml(p.label || "Point")}</span><em>${done ? "covered" : "open"}</em></div>`;
+        })
+        .join("") || `<div class="point"><span>Add a checklist to track points.</span></div>`;
 
     const paper = $("#paper");
     paper.innerHTML = "";
@@ -142,6 +216,8 @@
       paper.appendChild(empty);
     }
     hidePop();
+    focusBlock(selectedBlock || doc.focusId, false);
+    paintNotes();
   }
 
   function groupMetrics(blocks) {
@@ -178,6 +254,7 @@
       handle.addEventListener("click", () => removeBlock(block.id));
       el.appendChild(handle);
     }
+    el.addEventListener("click", () => focusBlock(block.id, false));
 
     if (block.type === "divider") {
       el.appendChild(document.createElement("hr"));
@@ -200,6 +277,7 @@
       el.appendChild(det);
       bindFields(el, block);
       bindSeqButtons(el);
+      appendNotes(el, block);
       return el;
     }
     if (["bullets", "numbered", "checklist"].includes(block.type)) {
@@ -231,6 +309,7 @@
       });
       el.appendChild(list);
       bindSeqButtons(el);
+      appendNotes(el, block);
       return el;
     }
 
@@ -248,7 +327,30 @@
     el.appendChild(node);
     bindEditable(node, block);
     bindSeqButtons(el);
+    appendNotes(el, block);
     return el;
+  }
+
+  function appendNotes(el, block) {
+    if (doc.mode !== "edit") return;
+    const notes = document.createElement("textarea");
+    notes.className = "notes-field";
+    notes.placeholder = "Speaker notes — only you see these in Present";
+    notes.value = block.notes || "";
+    notes.addEventListener("input", () => {
+      block.notes = notes.value;
+      scheduleSave();
+      paintNotes();
+    });
+    el.appendChild(notes);
+  }
+
+  function paintNotes() {
+    const tray = $("#notes-tray");
+    const block = doc.blocks.find((b) => b.id === selectedBlock);
+    const text = (block && block.notes) || "";
+    tray.hidden = !(showNotes && doc.mode === "present");
+    $("#notes-body").textContent = text || "No notes on this beat.";
   }
 
   function bindFields(el, block) {
@@ -264,9 +366,6 @@
 
   function bindEditable(node, block, itemId) {
     node.addEventListener("input", () => {
-      if (node.querySelector(".seq, .hl")) {
-        /* keep structured marks; read text only */
-      }
       const text = node.innerText.replace(/\u00a0/g, " ");
       if (text === "/" && !itemId && block.type === "paragraph") {
         slashAt = block.id;
@@ -352,7 +451,7 @@
     const text = sel.toString();
     const range = sel.getRangeAt(0);
     const rect = range.getBoundingClientRect();
-    const host = range.startContainer.parentElement.closest(".editable");
+    const host = range.startContainer.parentElement && range.startContainer.parentElement.closest(".editable");
     if (!host) return;
     const full = host.innerText;
     const start = Math.max(0, full.indexOf(text));
@@ -375,7 +474,6 @@
   function hidePop() {
     $("#pop").hidden = true;
   }
-
   function showSlash(node) {
     const box = $("#slash");
     const rect = node.getBoundingClientRect();
@@ -416,6 +514,7 @@
     dlg.hidden = false;
     dlg.dataset.payload = JSON.stringify(payload);
     $("#seq-label").value = payload.text.trim();
+    $("#seq-error").textContent = "";
     $("#frames").innerHTML = "";
     addFrameRow();
   }
@@ -428,21 +527,34 @@
       <img alt="" />
       <div>
         <strong>${M.frameName(idx)}</strong>
-        <input type="file" accept="image/*" />
-        <input type="text" class="cap" placeholder="Caption (optional)" value="${escapeHtml(frame && frame.caption || "")}" />
+        <input type="file" accept="image/*" capture="environment" />
+        <input type="text" class="cap" placeholder="Caption (optional)" value="${escapeHtml((frame && frame.caption) || "")}" />
       </div>
       <button type="button" class="ghost rm">Remove</button>`;
     const img = $("img", row);
-    if (frame && frame.src) img.src = frame.src;
-    $("input[type=file]", row).addEventListener("change", (ev) => {
+    if (frame && frame.src) {
+      img.src = frame.src;
+      row.dataset.src = frame.src;
+    }
+    $("input[type=file]", row).addEventListener("change", async (ev) => {
       const file = ev.target.files && ev.target.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        img.src = reader.result;
-        row.dataset.src = reader.result;
-      };
-      reader.readAsDataURL(file);
+      try {
+        if (API.available) {
+          const src = await API.upload(doc.id, file);
+          img.src = src;
+          row.dataset.src = src;
+        } else {
+          const reader = new FileReader();
+          reader.onload = () => {
+            img.src = reader.result;
+            row.dataset.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        }
+      } catch (err) {
+        $("#seq-error").textContent = err.message;
+      }
     });
     $(".rm", row).addEventListener("click", () => row.remove());
     $("#frames").appendChild(row);
@@ -457,7 +569,7 @@
         src: row.dataset.src || $("img", row).src,
         caption: $(".cap", row).value,
       }))
-      .filter((f) => f.src && f.src.startsWith("data:image"));
+      .filter((f) => f.src && (f.src.startsWith("data:image") || f.src.startsWith("/media/")));
     if (!frames.length) {
       $("#seq-error").textContent = "Add at least one image.";
       return;
@@ -503,6 +615,11 @@
     paintLightbox();
   }
 
+  function closeLightbox() {
+    lightbox = null;
+    $("#lightbox").hidden = true;
+  }
+
   function exportDoc() {
     const blob = new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
@@ -516,7 +633,7 @@
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        replaceDoc(JSON.parse(reader.result));
+        replaceDoc(JSON.parse(reader.result), true);
       } catch (err) {
         $("#status").textContent = String(err.message || err);
       }
@@ -524,29 +641,89 @@
     reader.readAsText(file);
   }
 
+  async function renderLibrary() {
+    const list = $("#library");
+    if (!API.available) {
+      list.innerHTML = `<li class="muted">Host store offline — this browser only.</li>`;
+      return;
+    }
+    try {
+      const stories = await API.list();
+      list.innerHTML = stories
+        .map(
+          (story) => `<li data-open="${story.id}" class="${story.id === doc.id ? "on" : ""}">
+            <span>${escapeHtml(story.title || "Untitled")}</span>
+            <button type="button" data-del="${story.id}" title="Delete">×</button>
+          </li>`
+        )
+        .join("") || `<li class="muted">No stories on this host yet.</li>`;
+    } catch (err) {
+      list.innerHTML = `<li class="muted">${escapeHtml(err.message)}</li>`;
+    }
+  }
+
+  async function openStory(id) {
+    if (!API.available) return;
+    const story = await API.get(id);
+    doc = M.migrate(story);
+    selectedBlock = doc.focusId || (doc.blocks[0] && doc.blocks[0].id);
+    setHash(doc.id);
+    persistLocal();
+    render();
+    $("#status").textContent = "Opened from this host";
+  }
+
+  async function shareLink() {
+    const url = `${location.origin}/${location.pathname}#${doc.id}`.replace(/\/+#/, "/#");
+    try {
+      await navigator.clipboard.writeText(url);
+      $("#status").textContent = "Link copied · same host, any Tailscale device";
+    } catch (err) {
+      prompt("Copy this story link", url);
+    }
+  }
+
   document.addEventListener("click", (ev) => {
     const starter = ev.target.closest("[data-starter]");
     if (starter) {
-      replaceDoc(M.starter(starter.dataset.starter));
+      replaceDoc(M.starter(starter.dataset.starter), true);
       return;
     }
     const go = ev.target.closest("[data-go]");
-    if (go) {
-      selectedBlock = go.dataset.go;
-      const node = document.querySelector(`[data-id="${selectedBlock}"]`);
-      if (node) node.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (go) focusBlock(go.dataset.go, true);
+    const open = ev.target.closest("[data-open]");
+    if (open) openStory(open.dataset.open);
+    const del = ev.target.closest("[data-del]");
+    if (del) {
+      ev.stopPropagation();
+      if (confirm("Delete this story from the host?")) {
+        API.remove(del.dataset.del).then(() => {
+          if (del.dataset.del === doc.id) replaceDoc(M.emptyDoc(), true);
+          else renderLibrary();
+        });
+      }
     }
   });
 
   $("#mode-edit").addEventListener("click", () => setMode("edit"));
   $("#mode-present").addEventListener("click", () => setMode("present"));
   $("#btn-new").addEventListener("click", () => {
-    if (isEmptyStory() || confirm("Replace the current story with an empty canvas?")) {
-      replaceDoc(M.emptyDoc());
+    if (isEmptyStory() || confirm("Start a new story on this host?")) {
+      replaceDoc(M.emptyDoc(), true);
     }
   });
   $("#btn-export").addEventListener("click", exportDoc);
   $("#btn-open").addEventListener("click", () => $("#file-open").click());
+  $("#btn-share").addEventListener("click", shareLink);
+  $("#btn-notes").addEventListener("click", () => {
+    showNotes = !showNotes;
+    $("#btn-notes").classList.toggle("on", showNotes);
+    paintNotes();
+  });
+  $("#btn-full").addEventListener("click", () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen();
+  });
   $("#file-open").addEventListener("change", (ev) => {
     const file = ev.target.files && ev.target.files[0];
     if (file) importDoc(file);
@@ -581,24 +758,87 @@
   });
   $("#lb-prev").addEventListener("click", () => moveLightbox(-1));
   $("#lb-next").addEventListener("click", () => moveLightbox(1));
-  $("#lb-close").addEventListener("click", () => {
-    lightbox = null;
-    $("#lightbox").hidden = true;
-  });
+  $("#lb-close").addEventListener("click", closeLightbox);
 
   document.addEventListener("keydown", (ev) => {
-    if ($("#lightbox").hidden) return;
-    if (ev.key === "ArrowRight") moveLightbox(1);
-    if (ev.key === "ArrowLeft") moveLightbox(-1);
-    if (ev.key === "Escape") {
-      lightbox = null;
-      $("#lightbox").hidden = true;
+    const typing = /INPUT|TEXTAREA/.test((ev.target && ev.target.tagName) || "") || ev.target.isContentEditable;
+    if (!$("#lightbox").hidden) {
+      if (ev.key === "ArrowRight") moveLightbox(1);
+      if (ev.key === "ArrowLeft") moveLightbox(-1);
+      if (ev.key === "Escape") closeLightbox();
+      return;
+    }
+    if (doc.mode === "present" && !typing) {
+      if (ev.key === "ArrowDown" || ev.key === "j" || ev.key === "n") {
+        ev.preventDefault();
+        stepFocus(1);
+      }
+      if (ev.key === "ArrowUp" || ev.key === "k" || ev.key === "p") {
+        ev.preventDefault();
+        stepFocus(-1);
+      }
+      if (ev.key === "Escape") setMode("edit");
     }
   });
+
+  const lb = $("#lightbox");
+  lb.addEventListener("touchstart", (ev) => {
+    swipeX = ev.changedTouches[0].clientX;
+  }, { passive: true });
+  lb.addEventListener("touchend", (ev) => {
+    const dx = ev.changedTouches[0].clientX - swipeX;
+    if (dx > 50) moveLightbox(-1);
+    if (dx < -50) moveLightbox(1);
+  }, { passive: true });
+
   document.addEventListener("selectionchange", () => {
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed) hidePop();
   });
 
-  setMode(doc.mode || "edit");
+  async function boot() {
+    await API.probe();
+    $("#host-dot").classList.toggle("on", API.available);
+    $("#host-dot").title = API.available ? "Host store is on" : "Host store offline";
+    let loaded = null;
+    const want = hashId() || API.remembered();
+    if (API.available && want) {
+      try {
+        loaded = await API.get(want);
+      } catch (err) {
+        loaded = null;
+      }
+    }
+    if (!loaded && API.available) {
+      const stories = await API.list();
+      if (stories[0]) {
+        try {
+          loaded = await API.get(stories[0].id);
+        } catch (err) {
+          loaded = null;
+        }
+      }
+    }
+    if (!loaded) loaded = loadLocal();
+    doc = M.migrate(loaded);
+    selectedBlock = doc.focusId || (doc.blocks[0] && doc.blocks[0].id);
+    setHash(doc.id);
+    if (API.available) {
+      try {
+        await API.put(doc);
+      } catch (err) {
+        try {
+          doc = M.migrate(await API.create(doc));
+        } catch (createErr) {
+          console.warn(createErr);
+        }
+      }
+    }
+    persistLocal();
+    render();
+    renderLibrary();
+    $("#status").textContent = API.available ? "Host store ready · devices share this talk" : "Ready · this browser only";
+  }
+
+  boot();
 })();

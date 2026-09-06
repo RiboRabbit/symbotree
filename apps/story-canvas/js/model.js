@@ -36,10 +36,11 @@
       mode: "edit",
       theme: "stage",
       blocks: [
-        { id: uid("blk"), type: "title", text: "", marks: [], coverable: false },
+        { id: uid("blk"), type: "title", text: "", notes: "", marks: [], coverable: false },
       ],
       sequences: [],
       coverage: { checked: [] },
+      focusId: "",
     };
   }
 
@@ -60,10 +61,12 @@
     doc.coverage = raw.coverage && Array.isArray(raw.coverage.checked)
       ? { checked: raw.coverage.checked.slice() }
       : { checked: [] };
+    if (typeof doc.focusId !== "string") doc.focusId = "";
     doc.blocks.forEach((block) => {
       if (!block.id) block.id = uid("blk");
       if (!BLOCK_TYPES.includes(block.type)) block.type = "paragraph";
       if (!Array.isArray(block.marks)) block.marks = [];
+      if (typeof block.notes !== "string") block.notes = "";
       if (Array.isArray(block.items)) {
         block.items.forEach((item) => {
           if (typeof item === "string") {
@@ -147,7 +150,14 @@
   }
 
   function newBlock(type) {
-    const block = { id: uid("blk"), type, text: "", marks: [], coverable: type === "checklist" };
+    const block = {
+      id: uid("blk"),
+      type,
+      text: "",
+      notes: "",
+      marks: [],
+      coverable: type === "checklist",
+    };
     if (["bullets", "numbered", "checklist"].includes(type)) {
       block.items = [{ id: uid("it"), text: "" }];
     }

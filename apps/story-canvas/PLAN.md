@@ -45,7 +45,7 @@ Rules:
 
 1. Field names never rename without a `version` bump and a `migrate()`.
 2. Autosave writes the same shape as **Export**. Import replaces the store.
-3. Images live inside the document as `data:` URLs for MVP (one file, no backend).
+3. Images live on the host at `/media/<story>/…` (fallback: `data:` URLs if the host API is down).
 4. A word sequence is a **mark** (`start`/`end` on a block) + a **sequence** id.
 5. Coverage is derived: checklist items + any block flagged `coverable`.
 6. Edit mode mutates the document. Present mode only mutates `coverage` and `mode`.
