@@ -110,6 +110,44 @@ def test_scopes_carry_no_secret_material():
         assert "/" not in scope and len(scope) <= 40
 
 
+def test_token_candidates_prefer_env_then_file_then_cursor_env(tmp_path, monkeypatch):
+    monkeypatch.delenv("SYMBOTREE_RPC_TOKEN", raising=False)
+    token_file = tmp_path / "rpc-token"
+    token_file.write_text("file-token\n", encoding="utf-8")
+    env_bearer = tmp_path / "mcp.bearer"
+    env_bearer.write_text("cursor-env-token\n", encoding="utf-8")
+    monkeypatch.setattr(LOCAL, "cursor_env_token_files", lambda: [env_bearer])
+    assert LOCAL.token_candidates(token_file) == ["file-token", "cursor-env-token"]
+    monkeypatch.setenv("SYMBOTREE_RPC_TOKEN", "env-token")
+    assert LOCAL.token_candidates(token_file) == [
+        "env-token",
+        "file-token",
+        "cursor-env-token",
+    ]
+
+
+def test_probe_missing_socket_is_fail_closed(tmp_path, capsys):
+    missing = tmp_path / "no.sock"
+    token_file = tmp_path / "rpc-token"
+    rc = LOCAL.main(
+        [
+            "--probe",
+            "--socket",
+            str(missing),
+            "--token-file",
+            str(token_file),
+            "--workspace",
+            str(ROOT),
+        ]
+    )
+    assert rc == 2
+    report = json.loads(capsys.readouterr().out)
+    assert report["ok"] is False
+    assert report["pack_context"] is False
+    assert report["error"] == "no_socket"
+    assert "token" not in json.dumps(report).lower()
+
+
 def test_fluency_3722_print_config_ritual_on_every_client():
     """AGENT-3722 Phase 2: compile-first ritual travels with --print-config."""
     root = ROOT

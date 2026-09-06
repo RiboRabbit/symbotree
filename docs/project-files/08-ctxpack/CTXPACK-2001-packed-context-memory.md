@@ -49,11 +49,14 @@ that `pack_context` can pack. Raw reads are permitted only for:
 - non-code text the tool does not parse (Markdown, JSON, YAML, lockfiles),
 - files whose language `pack_context` reports as unsupported,
 - an explicit user instruction to show verbatim file contents,
-- **sessions where `pack_context` is not in your tool list** — read normally and
-  say once that packed context is unavailable. Never stall waiting for a tool
-  the session does not have. (Cloud Agents load repo rules but not repo MCP
-  config, so this case is real; see
-  `docs/project-files/08-ctxpack/CTXPACK-1802-cursor-default-on-session-accounting.md`.)
+- **after a failed local-soak probe** — missing `pack_context` from the Cursor
+  tool list is **not** a skip. Probe once with
+  `python3 scripts/cursor_local_mcp.py --probe --no-autostart` (recipe in
+  Fluency / `AGENTS.md`). If that lists `pack_context`, use it for the rest of
+  the session (R1–R7). Do not ask the user to re-check. Raw-read only if the
+  probe fails; say so once. Never stall. (Cloud Agents load repo rules but not
+  repo MCP config; the workspace daemon is often already up on
+  `.symbotree/mcp.sock`.)
 
 Grep/search for *locating* files is fine; read what you found with
 `pack_context`.

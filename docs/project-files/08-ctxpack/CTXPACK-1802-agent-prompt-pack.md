@@ -68,9 +68,11 @@ R2 NEVER RAW-READ WHEN pack_context IS AVAILABLE. No cat / head / tail /
    sed -n / whole-file read_file on parseable source. Raw reads are only for
    the measured single-small-file carve-out in R1b, non-code text (Markdown,
    JSON, YAML, lockfiles), languages pack_context reports as unsupported, an
-   explicit user request for verbatim contents, or a session where
-   pack_context is not in your tool list at all — then read normally, say so
-   once, and never stall waiting for a missing tool.
+   explicit user request for verbatim contents, or a failed local-soak probe.
+   Missing pack_context from the Cursor tool list is not a skip: probe once
+   with `python3 scripts/cursor_local_mcp.py --probe --no-autostart`. If that
+   lists pack_context, use it for the rest of the session. Do not ask the
+   user to re-check. Raw-read only if the probe fails; say so once; never stall.
    Grep/search to LOCATE files; pack_context to READ them.
 
 R3 EDIT MODE NEEDS EXACTLY ONE H_node HASH, NAMED BY ITS node_id. To touch a
