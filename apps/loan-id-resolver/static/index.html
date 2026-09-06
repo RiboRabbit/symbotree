@@ -4,9 +4,6 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Loan ID Resolver</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
       --navy: #0b1f33;
@@ -32,8 +29,8 @@
       --ok-ink: #067647;
       --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
       --radius: 8px;
-      --mono: "IBM Plex Mono", "ui-monospace", "SFMono-Regular", Consolas, monospace;
-      --sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -423,6 +420,7 @@
       color: var(--ink);
       pointer-events: none;
       z-index: 0;
+      contain: layout style;
     }
     .console textarea {
       position: relative;
@@ -506,6 +504,8 @@
       border: 1px solid var(--line);
       border-radius: 6px;
       background: #fff;
+      content-visibility: auto;
+      contain-intrinsic-size: 240px 400px;
     }
     .result-wrap.expanded { max-height: none; }
     .result-table {
@@ -1500,6 +1500,19 @@ function highlightSql(text) {
   return html;
 }
 
+const HL_PLAIN_LIMIT = 32000;
+let lastHl = {text: "", a: -1, b: -1};
+let chromeRaf = 0;
+let playMetrics = null;
+
+function syncConsoleScroll() {
+  const ta = document.getElementById("cq-sql");
+  const pre = document.getElementById("cq-hl");
+  if (!ta || !pre) return;
+  pre.scrollTop = ta.scrollTop;
+  pre.scrollLeft = ta.scrollLeft;
+}
+
 function highlightConsole() {
   const ta = document.getElementById("cq-sql");
   const pre = document.getElementById("cq-hl");
@@ -1510,19 +1523,40 @@ function highlightConsole() {
   if (lead < 0) lead = 0;
   const a = Math.min(text.length, st.start + lead);
   const b = Math.min(text.length, st.end);
-  pre.innerHTML = (
-    highlightSql(text.slice(0, a)) +
-    `<span class="cq-stmt-active">${highlightSql(text.slice(a, b))}</span>` +
-    highlightSql(text.slice(b)) +
-    "\n"
-  );
-  pre.scrollTop = ta.scrollTop;
-  pre.scrollLeft = ta.scrollLeft;
+  if (lastHl.text === text && lastHl.a === a && lastHl.b === b) {
+    syncConsoleScroll();
+    return;
+  }
+  lastHl = {text, a, b};
+  if (text.length > HL_PLAIN_LIMIT) {
+    pre.textContent = text + "\n";
+  } else {
+    pre.innerHTML = (
+      highlightSql(text.slice(0, a)) +
+      `<span class="cq-stmt-active">${highlightSql(text.slice(a, b))}</span>` +
+      highlightSql(text.slice(b)) +
+      "\n"
+    );
+  }
+  syncConsoleScroll();
+}
+
+function scheduleConsoleChrome(kind) {
+  if (kind === "scroll") {
+    syncConsoleScroll();
+    placePlayButton();
+    return;
+  }
+  if (chromeRaf) return;
+  chromeRaf = requestAnimationFrame(() => {
+    chromeRaf = 0;
+    highlightConsole();
+    placePlayButton();
+  });
 }
 
 function refreshConsoleChrome() {
-  highlightConsole();
-  placePlayButton();
+  scheduleConsoleChrome();
 }
 
 function placePlayButton() {
@@ -1534,13 +1568,15 @@ function placePlayButton() {
   const lead = ta.value.slice(st.start).search(/\S/);
   const vis = st.start + (lead < 0 ? 0 : lead);
   const line = ta.value.slice(0, vis).split("\n").length;
-  const cs = getComputedStyle(ta);
-  let lineHeight = parseFloat(cs.lineHeight);
-  if (!Number.isFinite(lineHeight)) {
-    lineHeight = parseFloat(cs.fontSize) * 1.5 || 21;
+  if (!playMetrics) {
+    const cs = getComputedStyle(ta);
+    let lineHeight = parseFloat(cs.lineHeight);
+    if (!Number.isFinite(lineHeight)) {
+      lineHeight = parseFloat(cs.fontSize) * 1.5 || 21;
+    }
+    playMetrics = {lineHeight, pad: parseFloat(cs.paddingTop) || 10};
   }
-  const pad = parseFloat(cs.paddingTop) || 10;
-  const top = Math.max(6, pad + (line - 1) * lineHeight - ta.scrollTop);
+  const top = Math.max(6, playMetrics.pad + (line - 1) * playMetrics.lineHeight - ta.scrollTop);
   play.style.top = `${top}px`;
   play.hidden = !st.sql;
   if (pop) {
@@ -1856,8 +1892,8 @@ let lintTimer = null;
 let draftTimer = null;
 function scheduleLint() {
   clearTimeout(lintTimer);
-  lintTimer = setTimeout(lintQuery, 280);
-  refreshConsoleChrome();
+  lintTimer = setTimeout(lintQuery, 650);
+  scheduleConsoleChrome();
   scheduleConsoleDraft();
   scheduleConsoleComplete();
 }
@@ -1912,6 +1948,7 @@ function setConsoleFullscreen(on) {
   document.body.classList.toggle("cq-fs-on", on);
   const btn = document.getElementById("cq-fs");
   if (btn) btn.textContent = on ? "Exit full screen" : "Full screen";
+  playMetrics = null;
   refreshConsoleChrome();
 }
 function renderLint(report) {
@@ -1942,12 +1979,13 @@ async function lintQuery() {
   }
 }
 document.getElementById("cq-sql").addEventListener("input", scheduleLint);
-["click", "keyup", "mouseup", "select", "scroll", "focus"].forEach(ev => {
-  document.getElementById("cq-sql").addEventListener(ev, () => requestAnimationFrame(() => {
-    refreshConsoleChrome();
+document.getElementById("cq-sql").addEventListener("scroll", () => scheduleConsoleChrome("scroll"));
+["click", "keyup", "mouseup", "select", "focus"].forEach(ev => {
+  document.getElementById("cq-sql").addEventListener(ev, () => {
+    scheduleConsoleChrome();
     if (ev === "click" || ev === "keyup" || ev === "mouseup") scheduleConsoleComplete();
     else if (cqComplete.open) placeConsoleComplete();
-  }));
+  });
 });
 refreshConsoleChrome();
 document.getElementById("cq-sql").addEventListener("keydown", e => {

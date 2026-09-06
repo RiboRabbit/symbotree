@@ -74,7 +74,7 @@ python3 desktop.py
 loan-id-resolver-app
 ```
 
-That starts the local server (port `8501`) and opens your default browser. Close the status window to quit. If the UI is already running, it just re-opens the browser.
+That starts the local server (port `8501`) and opens a **lightweight** browser (Firefox, then Midori/Epiphany). Chromium is not the default. Override with `LOAN_ID_RESOLVER_BROWSER`. Close the status window to quit. If the UI is already running, it just re-opens the browser.
 
 Developer-only (no browser):
 
@@ -279,6 +279,22 @@ Otherwise the `information_schema` cache expires on its own (300s TTL).
 cd apps/loan-id-resolver
 python3 tests/test_resolver.py
 ```
+
+## Performance
+
+Keep the UI in Firefox (or Midori/Epiphany), not Chromium. The page uses system fonts and paints the SQL overlay once per frame.
+
+Already in this build:
+- No Google Fonts network fetch
+- Desktop opener skips Chromium unless `LOAN_ID_RESOLVER_BROWSER` is set
+- Console highlight is rAF-coalesced and skipped when the text/selection did not change
+- Scroll only syncs the overlay; lint waits 650ms after typing
+- Result tables use `content-visibility`
+
+Later, if a table or query still feels heavy:
+- Cap visible result rows (virtualize) instead of painting every cell
+- Split the 2k-line `index.html` into cached CSS/JS
+- Move SQL tokenization off the UI thread
 
 | Symptom | What to check |
 |---|---|

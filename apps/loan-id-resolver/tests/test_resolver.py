@@ -359,6 +359,28 @@ def test_desktop_opens_browser_url() -> None:
     assert opened == ["http://127.0.0.1:8501"]
     assert desktop.health_ok("http://127.0.0.1:1") is False
     assert desktop.wait_until_healthy("http://127.0.0.1:1", timeout_s=0.2) is False
+    assert desktop._browser_is_heavy("/usr/bin/chromium-browser") is True
+    assert desktop._browser_is_heavy("/usr/bin/firefox") is False
+    old = os.environ.get("LOAN_ID_RESOLVER_BROWSER")
+    try:
+        os.environ["LOAN_ID_RESOLVER_BROWSER"] = "firefox"
+        assert desktop.pick_light_browser() == "firefox"
+        os.environ.pop("LOAN_ID_RESOLVER_BROWSER", None)
+        with patch.object(desktop.shutil, "which", side_effect=lambda name: {
+            "firefox": "/usr/bin/firefox",
+            "midori": None,
+            "epiphany": None,
+            "firefox-esr": None,
+            "gnome-www-browser": None,
+        }.get(name)):
+            assert desktop.pick_light_browser() == "/usr/bin/firefox"
+        with patch.object(desktop.shutil, "which", return_value=None):
+            assert desktop.pick_light_browser() == ""
+    finally:
+        if old is None:
+            os.environ.pop("LOAN_ID_RESOLVER_BROWSER", None)
+        else:
+            os.environ["LOAN_ID_RESOLVER_BROWSER"] = old
 
 
 def test_health_and_meta_without_database() -> None:
@@ -396,7 +418,9 @@ def test_health_and_meta_without_database() -> None:
         assert b"id=\"master-pill\"" in page.content
         assert b"command-well" in page.content
         assert b"Checking cluster" in page.content
-        assert b"IBM Plex Sans" in page.content
+        assert b"system-ui" in page.content
+        assert b"fonts.googleapis.com" not in page.content
+        assert b"scheduleConsoleChrome" in page.content
         assert b"--primary: #1d4ed8" in page.content
         assert b"fields-creds" in page.content
         assert b"class=\"compose\"" in page.content or b"class=\"field\"" in page.content

@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Double-click entry for Loan ID Resolver.
 
-Starts the local UI (if it is not already running), opens the default browser,
-and keeps a small status window open so closing it stops the app.
+Starts the local UI (if it is not already running), opens a lightweight
+browser (Firefox first), and keeps a small status window open so closing
+it stops the app.
 """
 
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -43,7 +46,47 @@ def wait_until_healthy(url: str, *, timeout_s: float = HEALTH_TIMEOUT_S) -> bool
     return health_ok(url)
 
 
-def open_browser(url: str, opener: Callable[[str], object] = webbrowser.open) -> None:
+LIGHT_BROWSERS = (
+    "firefox",
+    "firefox-esr",
+    "midori",
+    "epiphany",
+    "gnome-www-browser",
+)
+
+
+def _browser_is_heavy(path: str) -> bool:
+    name = os.path.basename(os.path.realpath(path)).lower()
+    return "chrom" in name
+
+
+def pick_light_browser() -> str:
+    """Prefer Firefox / Midori / Epiphany. Chromium is last-resort only."""
+    forced = (os.environ.get("LOAN_ID_RESOLVER_BROWSER") or "").strip()
+    if forced:
+        return forced
+    for name in LIGHT_BROWSERS:
+        path = shutil.which(name)
+        if path and not _browser_is_heavy(path):
+            return path
+    return ""
+
+
+def _default_opener(url: str) -> object:
+    path = pick_light_browser()
+    if path:
+        return subprocess.Popen(
+            [path, url],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    return webbrowser.open(url)
+
+
+def open_browser(url: str, opener: Optional[Callable[[str], object]] = None) -> None:
+    if opener is None:
+        opener = _default_opener
     opener(url)
 
 
