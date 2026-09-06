@@ -54,6 +54,7 @@ from loan_id_resolver import (
     resolve_row_key,
     list_schemas,
     list_tables,
+    list_columns,
     load_recent_queries,
     load_console_draft,
     save_console_draft,
@@ -395,6 +396,20 @@ def tables(db: str = Query(..., min_length=1), schema: str = Query(..., min_leng
         raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Could not list tables: {exc}") from exc
+
+
+@app.get("/api/columns")
+def columns(
+    db: str = Query(..., min_length=1),
+    schema: str = Query(..., min_length=1),
+    table: str = Query(..., min_length=1),
+) -> Dict[str, Any]:
+    try:
+        return {"columns": list_columns(_creds(), db, schema, table)}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not list columns: {exc}") from exc
 
 
 @app.get("/api/query/templates")

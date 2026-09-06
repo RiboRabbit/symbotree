@@ -1416,6 +1416,15 @@ def list_tables(shared_creds: Dict[str, Any], db_name: str, schema: str) -> List
             return [r[0] for r in cur.fetchall()]
 
 
+def list_columns(
+    shared_creds: Dict[str, Any], db_name: str, schema: str, table: str
+) -> List[Dict[str, str]]:
+    """Column names and types for one table — same catalog as Browse schema."""
+    cfg = DBConfig(dbname=db_name, **shared_creds)
+    with connect(cfg) as conn:
+        return list_table_columns(conn, db_name, schema, table)
+
+
 # ---------------------------------------------------------------------------
 # Custom query tool -- safety-guarded execution
 #

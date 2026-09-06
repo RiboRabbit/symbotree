@@ -412,6 +412,8 @@ def test_health_and_meta_without_database() -> None:
         lint_ok = client.post("/api/query/lint", json={"sql": "SELECT 1 LIMIT 1"})
         assert lint_ok.status_code == 200
         assert lint_ok.json()["ok"] is True
+        cols_need = client.get("/api/columns")
+        assert cols_need.status_code == 422
         assert b"cq-lint" in page.content
         assert b"confirmCqDelete" in page.content
         assert b"cq-delete-row" in page.content
@@ -437,6 +439,10 @@ def test_health_and_meta_without_database() -> None:
         assert b"result-wrap" in page.content
         assert b"saveConsoleDraft" in page.content or b"persistConsoleDraft" in page.content
         assert b"openResultPopup" in page.content
+        assert b"identPathAt" in page.content
+        assert b"openConsoleComplete" in page.content
+        assert b"id=\"cq-complete\"" in page.content or b'id="cq-complete"' in page.content
+        assert b"/api/columns" in page.content
         assert b"inset 3px 0 0" not in page.content
         assert b"ctrlKey" in page.content
         draft = client.put("/api/console-draft", json={"sql": "SELECT 2", "database": "carbn_qa", "row_limit": 50})

@@ -452,6 +452,52 @@
       box-decoration-break: clone;
       -webkit-box-decoration-break: clone;
     }
+    .cq-complete {
+      position: fixed;
+      z-index: 45;
+      min-width: 240px;
+      max-width: min(420px, calc(100vw - 24px));
+      max-height: 280px;
+      overflow: auto;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.12);
+      padding: 4px 0;
+    }
+    .cq-complete-h {
+      padding: 6px 12px 4px;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .cq-complete button {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      width: 100%;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      padding: 6px 12px;
+      min-height: 0;
+      cursor: pointer;
+      color: var(--ink);
+      font: 13px/1.4 var(--mono);
+    }
+    .cq-complete button[aria-selected="true"],
+    .cq-complete button:hover { background: #eff6ff; color: var(--primary); }
+    .cq-complete .kind {
+      flex: 0 0 auto;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-family: var(--sans);
+      min-width: 3.6rem;
+    }
+    .cq-complete .meta { margin-left: auto; color: var(--muted); font-size: 11px; font-family: var(--sans); }
     .result-card { margin-top: 12px; }
     .result-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 8px; }
     .result-wrap {
@@ -651,10 +697,11 @@
           </div>
           <div class="console-editor">
             <pre class="console-hl" id="cq-hl" aria-hidden="true"></pre>
-            <textarea id="cq-sql" spellcheck="false" autocomplete="off" autocapitalize="off" aria-keyshortcuts="Control+Enter Meta+Enter Control+s Meta+s">SELECT * FROM cam.loan_folder_mapping LIMIT 100</textarea>
+            <textarea id="cq-sql" spellcheck="false" autocomplete="off" autocapitalize="off" aria-keyshortcuts="Control+Enter Meta+Enter Control+s Meta+s Control+Space">SELECT * FROM cam.loan_folder_mapping LIMIT 100</textarea>
           </div>
         </div>
-        <p class="console-hint muted" id="cq-console-hint">Select a statement, then click play, the pop-up run icon, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. <kbd>Ctrl</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.</p>
+        <div id="cq-complete" class="cq-complete hidden" role="listbox" hidden></div>
+        <p class="console-hint muted" id="cq-console-hint">Select a statement, then click play, the pop-up run icon, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. Type <code>schema.</code> or <kbd>Ctrl</kbd>+<kbd>Space</kbd> for tables. <kbd>Ctrl</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.</p>
         <p class="muted" id="cq-draft-status" style="margin:4px 0 0;font-size:12px"></p>
         <div id="cq-lint" class="lint-box muted" aria-live="polite">Linting…</div>
         <div class="toolbar">
@@ -1432,6 +1479,309 @@ function placePlayButton() {
   }
 }
 
+const completeCache = {schemas: {}, tables: {}, columns: {}};
+const cqComplete = {open: false, items: [], index: 0, ctx: null, req: 0};
+
+function readIdentBack(text, end) {
+  if (end <= 0) return null;
+  if (text[end - 1] === "\"") {
+    let j = end - 2;
+    while (j >= 0 && text[j] !== "\"") j -= 1;
+    if (j < 0) return null;
+    return {raw: text.slice(j, end), name: text.slice(j + 1, end - 1), start: j, end};
+  }
+  let j = end;
+  while (j > 0 && /[A-Za-z0-9_$]/.test(text[j - 1])) j -= 1;
+  if (j === end || !/^[A-Za-z_]/.test(text[j])) return null;
+  return {raw: text.slice(j, end), name: text.slice(j, end), start: j, end};
+}
+
+function identPathAt(text, cursor) {
+  const pos = Math.max(0, Math.min(cursor ?? 0, text.length));
+  let i = pos;
+  let filter = "";
+  const tail = readIdentBack(text, i);
+  if (tail && (tail.start === 0 || text[tail.start - 1] !== ".")) {
+    if (/(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+$/i.test(text.slice(0, tail.start))) {
+      return {parts: [], filter: tail.name, start: tail.start, end: pos, dotted: false, forced: true};
+    }
+    return null;
+  }
+  if (tail) {
+    filter = tail.name;
+    i = tail.start;
+  }
+  const parts = [];
+  while (i > 0 && text[i - 1] === ".") {
+    const ident = readIdentBack(text, i - 1);
+    if (!ident) break;
+    parts.unshift(ident);
+    i = ident.start;
+  }
+  if (!parts.length && !filter && text[pos - 1] !== ".") {
+    if (/(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+$/i.test(text.slice(0, pos))) {
+      return {parts: [], filter: "", start: pos, end: pos, dotted: false, forced: true};
+    }
+    return null;
+  }
+  if (!parts.length && text[pos - 1] !== "." && !filter) return null;
+  const start = parts.length ? parts[0].start : (tail ? tail.start : pos);
+  return {parts, filter, start, end: pos, dotted: true, forced: false};
+}
+
+function quoteCompleteIdent(name) {
+  return /^[A-Za-z_][\w$]*$/.test(name) ? name : `"${String(name).replace(/"/g, "\"\"")}"`;
+}
+
+function caretClientPoint(ta) {
+  const mir = document.createElement("div");
+  const cs = getComputedStyle(ta);
+  const rect = ta.getBoundingClientRect();
+  Object.assign(mir.style, {
+    position: "absolute",
+    left: `${rect.left + window.scrollX}px`,
+    top: `${rect.top + window.scrollY}px`,
+    width: `${ta.clientWidth}px`,
+    visibility: "hidden",
+    pointerEvents: "none",
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+    wordBreak: "break-word",
+    font: cs.font,
+    fontSize: cs.fontSize,
+    lineHeight: cs.lineHeight,
+    padding: cs.padding,
+    boxSizing: cs.boxSizing,
+  });
+  mir.textContent = ta.value.slice(0, ta.selectionStart);
+  const mark = document.createElement("span");
+  mark.textContent = "\u200b";
+  mir.appendChild(mark);
+  document.body.appendChild(mir);
+  const m = mark.getBoundingClientRect();
+  mir.remove();
+  return {left: m.left, top: m.bottom};
+}
+
+function hideConsoleComplete() {
+  cqComplete.open = false;
+  cqComplete.items = [];
+  cqComplete.ctx = null;
+  const box = document.getElementById("cq-complete");
+  if (!box) return;
+  box.innerHTML = "";
+  box.hidden = true;
+  box.classList.add("hidden");
+}
+
+function placeConsoleComplete() {
+  const box = document.getElementById("cq-complete");
+  const ta = document.getElementById("cq-sql");
+  if (!box || !ta || !cqComplete.open) return;
+  const pt = caretClientPoint(ta);
+  const pad = 8;
+  const width = Math.min(420, window.innerWidth - pad * 2);
+  let left = Math.min(Math.max(pad, pt.left), window.innerWidth - width - pad);
+  let top = pt.top + 4;
+  box.style.left = `${left}px`;
+  box.style.top = `${top}px`;
+  box.hidden = false;
+  box.classList.remove("hidden");
+  const h = box.offsetHeight;
+  if (top + h > window.innerHeight - pad) {
+    box.style.top = `${Math.max(pad, pt.top - h - 8)}px`;
+  }
+}
+
+function renderConsoleComplete() {
+  const box = document.getElementById("cq-complete");
+  if (!box || !cqComplete.open) return;
+  const ctx = cqComplete.ctx || {};
+  const items = cqComplete.items;
+  if (!items.length) {
+    box.innerHTML = `<div class="cq-complete-h">${esc(ctx.title || "No matches")}</div><p class="muted" style="margin:4px 12px 8px">Nothing to insert.</p>`;
+    placeConsoleComplete();
+    return;
+  }
+  box.innerHTML = `<div class="cq-complete-h">${esc(ctx.title || "Insert")}</div>` + items.map((it, i) =>
+    `<button type="button" role="option" aria-selected="${i === cqComplete.index}" data-i="${i}"><span class="kind">${esc(it.kind)}</span><span>${esc(it.label)}</span>${it.meta ? `<span class="meta">${esc(it.meta)}</span>` : ""}</button>`
+  ).join("");
+  box.querySelectorAll("button[data-i]").forEach(btn => {
+    btn.addEventListener("mousedown", ev => {
+      ev.preventDefault();
+      acceptConsoleComplete(Number(btn.dataset.i));
+    });
+  });
+  placeConsoleComplete();
+  const sel = box.querySelector(`button[data-i="${cqComplete.index}"]`);
+  if (sel) sel.scrollIntoView({block: "nearest"});
+}
+
+async function catalogSchemas(db) {
+  const key = db || "";
+  if (!completeCache.schemas[key]) {
+    const data = await api(`/api/schemas?db=${encodeURIComponent(db)}`);
+    completeCache.schemas[key] = data.schemas || [];
+  }
+  return completeCache.schemas[key];
+}
+async function catalogTables(db, schema) {
+  const key = `${db}.${schema}`;
+  if (!completeCache.tables[key]) {
+    const data = await api(`/api/tables?db=${encodeURIComponent(db)}&schema=${encodeURIComponent(schema)}`);
+    completeCache.tables[key] = data.tables || [];
+  }
+  return completeCache.tables[key];
+}
+async function catalogColumns(db, schema, table) {
+  const key = `${db}.${schema}.${table}`;
+  if (!completeCache.columns[key]) {
+    const data = await api(`/api/columns?db=${encodeURIComponent(db)}&schema=${encodeURIComponent(schema)}&table=${encodeURIComponent(table)}`);
+    completeCache.columns[key] = data.columns || [];
+  }
+  return completeCache.columns[key];
+}
+
+function filterCompleteItems(items, filter) {
+  const q = (filter || "").toLowerCase();
+  if (!q) return items.slice(0, 80);
+  const pref = items.filter(it => it.label.toLowerCase().startsWith(q));
+  const mid = items.filter(it => !it.label.toLowerCase().startsWith(q) && it.label.toLowerCase().includes(q));
+  return pref.concat(mid).slice(0, 80);
+}
+
+async function resolveConsoleComplete(path) {
+  const dbSel = document.getElementById("cq-db").value;
+  const databases = state.meta?.databases || [];
+  const names = path.parts.map(p => p.name);
+  if (!names.length) {
+    const schemas = await catalogSchemas(dbSel);
+    const dbs = databases.map(name => ({kind: "database", label: name, insert: name, chain: true, db: name}));
+    const sch = schemas.map(name => ({kind: "schema", label: name, insert: name, chain: true, db: dbSel, schema: name}));
+    return {title: "Schemas and databases", items: filterCompleteItems(dbs.concat(sch), path.filter)};
+  }
+  if (names.length === 1) {
+    const a = names[0];
+    if (databases.includes(a)) {
+      const schemas = await catalogSchemas(a);
+      return {
+        title: `Schemas in ${a}`,
+        items: filterCompleteItems(schemas.map(name => ({kind: "schema", label: name, insert: name, chain: true, db: a, schema: name})), path.filter),
+      };
+    }
+    const tables = await catalogTables(dbSel, a);
+    return {
+      title: `Tables in ${a}`,
+      items: filterCompleteItems(tables.map(name => ({kind: "table", label: name, insert: name, chain: false, db: dbSel, schema: a, table: name})), path.filter),
+    };
+  }
+  if (names.length === 2) {
+    const [a, b] = names;
+    if (databases.includes(a)) {
+      const tables = await catalogTables(a, b);
+      return {
+        title: `Tables in ${a}.${b}`,
+        items: filterCompleteItems(tables.map(name => ({kind: "table", label: name, insert: name, chain: false, db: a, schema: b, table: name})), path.filter),
+      };
+    }
+    const cols = await catalogColumns(dbSel, a, b);
+    return {
+      title: `Columns in ${a}.${b}`,
+      items: filterCompleteItems(cols.map(c => ({kind: "column", label: c.name, insert: c.name, chain: false, meta: c.data_type, db: dbSel, schema: a, table: b})), path.filter),
+    };
+  }
+  const [a, b, c] = names;
+  const cols = await catalogColumns(a, b, c);
+  return {
+    title: `Columns in ${a}.${b}.${c}`,
+    items: filterCompleteItems(cols.map(col => ({kind: "column", label: col.name, insert: col.name, chain: false, meta: col.data_type, db: a, schema: b, table: c})), path.filter),
+  };
+}
+
+async function openConsoleComplete(force) {
+  const ta = document.getElementById("cq-sql");
+  if (!ta) return;
+  let path = identPathAt(ta.value, ta.selectionStart);
+  if (!path && force) {
+    path = {parts: [], filter: "", start: ta.selectionStart, end: ta.selectionStart, dotted: false, forced: true};
+  }
+  if (!path) { hideConsoleComplete(); return; }
+  const req = ++cqComplete.req;
+  cqComplete.ctx = path;
+  try {
+    const resolved = await resolveConsoleComplete(path);
+    if (req !== cqComplete.req) return;
+    cqComplete.items = resolved.items;
+    cqComplete.index = 0;
+    cqComplete.open = true;
+    cqComplete.ctx = Object.assign(path, {title: resolved.title});
+    renderConsoleComplete();
+  } catch (e) {
+    if (req !== cqComplete.req) return;
+    cqComplete.items = [];
+    cqComplete.open = true;
+    cqComplete.ctx = Object.assign(path, {title: e.message || "Catalog unavailable"});
+    renderConsoleComplete();
+  }
+}
+
+function acceptConsoleComplete(index) {
+  const ta = document.getElementById("cq-sql");
+  const item = cqComplete.items[index];
+  const ctx = cqComplete.ctx;
+  if (!ta || !item || !ctx) return;
+  const insert = quoteCompleteIdent(item.insert) + (item.chain ? "." : "");
+  ta.setRangeText(insert, ctx.end - (ctx.filter || "").length, ctx.end, "end");
+  if (item.db && document.getElementById("cq-db").value !== item.db) {
+    document.getElementById("cq-db").value = item.db;
+    loadSchemas().then(() => {
+      if (item.schema) {
+        document.getElementById("cq-schema").value = item.schema;
+        loadTables().then(() => {
+          if (item.table) {
+            const opt = [...document.getElementById("cq-tables").options].find(o => o.value === item.table);
+            if (opt) opt.selected = true;
+            refreshCrudTemplates();
+          }
+        });
+      }
+    });
+  } else if (item.schema) {
+    const schemaSel = document.getElementById("cq-schema");
+    if (schemaSel.value !== item.schema) {
+      schemaSel.value = item.schema;
+      loadTables().then(() => {
+        if (item.table) {
+          const opt = [...document.getElementById("cq-tables").options].find(o => o.value === item.table);
+          if (opt) opt.selected = true;
+          refreshCrudTemplates();
+        }
+      });
+    } else if (item.table) {
+      const opt = [...document.getElementById("cq-tables").options].find(o => o.value === item.table);
+      if (opt) opt.selected = true;
+      refreshCrudTemplates();
+    }
+  }
+  hideConsoleComplete();
+  scheduleLint();
+  if (item.chain) openConsoleComplete(true);
+}
+
+function moveConsoleComplete(delta) {
+  if (!cqComplete.open || !cqComplete.items.length) return;
+  cqComplete.index = (cqComplete.index + delta + cqComplete.items.length) % cqComplete.items.length;
+  renderConsoleComplete();
+}
+
+function scheduleConsoleComplete() {
+  const ta = document.getElementById("cq-sql");
+  if (!ta) return;
+  const path = identPathAt(ta.value, ta.selectionStart);
+  if (path) openConsoleComplete(false);
+  else hideConsoleComplete();
+}
+
 let lintTimer = null;
 let draftTimer = null;
 function scheduleLint() {
@@ -1439,6 +1789,7 @@ function scheduleLint() {
   lintTimer = setTimeout(lintQuery, 280);
   refreshConsoleChrome();
   scheduleConsoleDraft();
+  scheduleConsoleComplete();
 }
 function scheduleConsoleDraft() {
   clearTimeout(draftTimer);
@@ -1522,10 +1873,34 @@ async function lintQuery() {
 }
 document.getElementById("cq-sql").addEventListener("input", scheduleLint);
 ["click", "keyup", "mouseup", "select", "scroll", "focus"].forEach(ev => {
-  document.getElementById("cq-sql").addEventListener(ev, () => requestAnimationFrame(refreshConsoleChrome));
+  document.getElementById("cq-sql").addEventListener(ev, () => requestAnimationFrame(() => {
+    refreshConsoleChrome();
+    if (ev === "click" || ev === "keyup" || ev === "mouseup") scheduleConsoleComplete();
+    else if (cqComplete.open) placeConsoleComplete();
+  }));
 });
 refreshConsoleChrome();
 document.getElementById("cq-sql").addEventListener("keydown", e => {
+  if (cqComplete.open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    e.preventDefault();
+    moveConsoleComplete(e.key === "ArrowDown" ? 1 : -1);
+    return;
+  }
+  if (cqComplete.open && (e.key === "Enter" || e.key === "Tab") && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    acceptConsoleComplete(cqComplete.index);
+    return;
+  }
+  if (cqComplete.open && e.key === "Escape") {
+    e.preventDefault();
+    hideConsoleComplete();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === " ") {
+    e.preventDefault();
+    openConsoleComplete(true);
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
     e.preventDefault();
     runQuery();
@@ -1545,13 +1920,21 @@ document.getElementById("cq-sql").addEventListener("keydown", e => {
   }
 });
 document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && cqComplete.open) {
+    hideConsoleComplete();
+    return;
+  }
   if (e.key === "Escape" && document.body.classList.contains("cq-fs-on")) {
     setConsoleFullscreen(false);
   }
 });
+document.addEventListener("mousedown", e => {
+  const box = document.getElementById("cq-complete");
+  if (cqComplete.open && box && !box.contains(e.target) && e.target.id !== "cq-sql") hideConsoleComplete();
+});
 if (/Mac|iPhone|iPad/.test(navigator.platform || "")) {
   const hint = document.getElementById("cq-console-hint");
-  if (hint) hint.innerHTML = "Select a statement, then click play, the pop-up run icon, or <kbd>⌘</kbd>+<kbd>Enter</kbd>. <kbd>⌘</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.";
+  if (hint) hint.innerHTML = "Select a statement, then click play, the pop-up run icon, or <kbd>⌘</kbd>+<kbd>Enter</kbd>. Type <code>schema.</code> or <kbd>⌃</kbd>+<kbd>Space</kbd> for tables. <kbd>⌘</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.";
   const play = document.getElementById("cq-play");
   if (play) play.title = "Run selected query (⌘+Enter)";
 }
