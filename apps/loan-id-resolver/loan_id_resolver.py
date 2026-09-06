@@ -1382,6 +1382,30 @@ def lint_readonly_select(sql: str) -> Dict[str, Any]:
     return {"ok": True, "cleaned": cleaned, "issues": issues}
 
 
+def select_console_statement(sql: str, cursor: int = 0) -> str:
+    """Pick the semicolon-delimited statement under `cursor`, like Dev Tools."""
+    text = sql or ""
+    parts: List[tuple] = []
+    start = 0
+    for i, ch in enumerate(text):
+        if ch != ";":
+            continue
+        chunk = text[start:i]
+        if chunk.strip():
+            parts.append((start, i, chunk.strip()))
+        start = i + 1
+    tail = text[start:]
+    if tail.strip():
+        parts.append((start, len(text), tail.strip()))
+    if not parts:
+        return text.strip()
+    pos = max(0, min(cursor, len(text)))
+    for begin, end, stmt in parts:
+        if begin <= pos <= end:
+            return stmt
+    return parts[-1][2]
+
+
 def quote_sql_ident(name: str) -> str:
     return '"' + str(name).replace('"', '""') + '"'
 

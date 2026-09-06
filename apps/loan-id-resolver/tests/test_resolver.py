@@ -34,6 +34,7 @@ from loan_id_resolver import (  # noqa: E402
     select_columns_for_probe,
     build_crud_templates,
     lint_readonly_select,
+    select_console_statement,
     validate_readonly_select,
 )
 
@@ -155,6 +156,14 @@ def test_lint_readonly_select_reports_errors_and_warnings() -> None:
     assert any(i["code"] == "select_star" for i in star["issues"])
     unlimited = lint_readonly_select("SELECT carbn_loan_id FROM cam.loan_folder_mapping")
     assert any(i["code"] == "missing_limit" for i in unlimited["issues"])
+
+
+def test_select_console_statement() -> None:
+    buf = "SELECT 1;\nSELECT 2"
+    assert select_console_statement(buf, 0) == "SELECT 1"
+    assert select_console_statement(buf, buf.index("SELECT 2")) == "SELECT 2"
+    assert select_console_statement("SELECT 1") == "SELECT 1"
+    assert select_console_statement("  \n  ") == ""
 
 
 def test_build_crud_templates_quotes_and_verbs() -> None:
@@ -389,6 +398,10 @@ def test_health_and_meta_without_database() -> None:
     assert b"id=\"cq-crud-confirm\"" in page.content
     assert b"loadTableHist" in page.content
     assert b"confirmCqTypedRestore" in page.content
+    assert b"id=\"cq-play\"" in page.content
+    assert b"id=\"cq-console\"" in page.content
+    assert b"selectConsoleStatement" in page.content
+    assert b"ctrlKey" in page.content
     templates = client.get("/api/query/templates", params={"schema": "cam", "table": "loan_folder_mapping"})
     assert templates.status_code == 200
     assert templates.json()["templates"]["read"]["runnable"] is True
@@ -701,6 +714,7 @@ def main() -> int:
         test_validate_readonly_select_accepts_select_and_with,
         test_validate_readonly_select_rejects_writes_and_stacks,
         test_lint_readonly_select_reports_errors_and_warnings,
+        test_select_console_statement,
         test_build_crud_templates_quotes_and_verbs,
         test_detect_single_table,
         test_extract_linked_ids_skips_noisy_reference_columns,

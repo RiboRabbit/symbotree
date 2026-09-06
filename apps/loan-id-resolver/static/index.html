@@ -241,6 +241,70 @@
     .lint-item.warn { color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-line); }
     .lint-ok { color: var(--ok-ink); }
     details summary { cursor: pointer; font-weight: 600; color: var(--ink-soft); }
+    .console {
+      position: relative;
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      align-items: stretch;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      overflow: hidden;
+    }
+    .console:hover, .console:focus-within {
+      border-color: var(--accent);
+    }
+    .console:focus-within {
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+    }
+    .console-rail {
+      position: relative;
+      background: #f8fafc;
+      border-right: 1px solid var(--line);
+    }
+    .console-play {
+      position: absolute;
+      left: 4px;
+      top: 8px;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border: 0;
+      border-radius: 4px;
+      background: var(--primary);
+      color: #fff;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      display: grid;
+      place-items: center;
+    }
+    .console:hover .console-play,
+    .console:focus-within .console-play {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .console-play:hover { background: var(--primary-hover); }
+    .console-play:disabled { opacity: 0.4; cursor: not-allowed; }
+    .console textarea {
+      border: 0;
+      border-radius: 0;
+      min-height: 220px;
+      resize: vertical;
+      padding: 10px 12px;
+    }
+    .console textarea:focus { outline: none; box-shadow: none; border-color: transparent; }
+    .console-hint { margin: 8px 0 0; font-size: 12px; }
+    kbd {
+      font-family: var(--mono);
+      font-size: 11px;
+      border: 1px solid var(--line);
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      padding: 0 5px;
+      background: #f8fafc;
+      color: var(--ink-soft);
+    }
   </style>
 </head>
 <body>
@@ -331,8 +395,16 @@
         <div id="cq-table-hist"></div>
       </div>
       <div class="card">
-        <p class="sidebar-title">Query</p>
-        <textarea id="cq-sql" spellcheck="false" autocomplete="off">SELECT * FROM cam.loan_folder_mapping LIMIT 100</textarea>
+        <p class="sidebar-title">Query console</p>
+        <div class="console" id="cq-console">
+          <div class="console-rail">
+            <button type="button" id="cq-play" class="console-play" title="Run selected query (Ctrl+Enter)" aria-label="Run selected query">
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path fill="currentColor" d="M2 1.2v7.6L8.6 5z"/></svg>
+            </button>
+          </div>
+          <textarea id="cq-sql" spellcheck="false" autocomplete="off" autocapitalize="off" aria-keyshortcuts="Control+Enter Meta+Enter">SELECT * FROM cam.loan_folder_mapping LIMIT 100</textarea>
+        </div>
+        <p class="console-hint muted" id="cq-console-hint">Select a statement, then click the play icon or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to run it. Console stays SELECT-only.</p>
         <div id="cq-lint" class="lint-box muted" aria-live="polite">Linting…</div>
         <div class="row" style="margin-top:10px">
           <label>Row limit <input id="cq-limit" type="number" min="10" max="1000" value="200" step="10" style="width:7rem" /></label>
@@ -468,7 +540,12 @@ document.querySelectorAll(".tab").forEach(btn => {
     const tab = btn.dataset.tab;
     document.getElementById("panel-search").classList.toggle("hidden", tab !== "search");
     document.getElementById("panel-query").classList.toggle("hidden", tab !== "query");
-    if (tab === "query") lintQuery();
+    if (tab === "query") {
+      lintQuery();
+      const sql = document.getElementById("cq-sql");
+      sql.focus();
+      placePlayButton();
+    }
   });
 });
 
@@ -861,6 +938,7 @@ function importCrudTemplate(verb) {
   const pack = crudTemplates.templates[verb];
   document.getElementById("cq-sql").value = pack.sql;
   lintQuery();
+  placePlayButton();
   const hint = document.getElementById("cq-tpl-hint");
   if (hint) hint.textContent = pack.hint || "";
   if (verb === "create") renderInsertForm();
@@ -912,10 +990,46 @@ function renderInsertForm() {
   });
 }
 
+function splitConsoleStatements(text) {
+  const out = [];
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] !== ";") continue;
+    if (text.slice(start, i).trim()) out.push({start, end: i, sql: text.slice(start, i).trim()});
+    start = i + 1;
+  }
+  if (text.slice(start).trim()) out.push({start, end: text.length, sql: text.slice(start).trim()});
+  if (!out.length && text.trim()) out.push({start: 0, end: text.length, sql: text.trim()});
+  return out;
+}
+function selectConsoleStatement(text, cursor) {
+  const parts = splitConsoleStatements(text);
+  if (!parts.length) return {start: 0, end: 0, sql: ""};
+  const pos = Math.max(0, Math.min(cursor ?? 0, text.length));
+  return parts.find(p => pos >= p.start && pos <= p.end) || parts[parts.length - 1];
+}
+function consoleSql() {
+  const ta = document.getElementById("cq-sql");
+  return selectConsoleStatement(ta.value, ta.selectionStart).sql;
+}
+function placePlayButton() {
+  const ta = document.getElementById("cq-sql");
+  const play = document.getElementById("cq-play");
+  if (!ta || !play) return;
+  const st = selectConsoleStatement(ta.value, ta.selectionStart);
+  const line = ta.value.slice(0, st.start).split("\n").length;
+  const cs = getComputedStyle(ta);
+  const lineHeight = parseFloat(cs.lineHeight) || 21;
+  const pad = parseFloat(cs.paddingTop) || 10;
+  play.style.top = `${Math.max(6, pad + (line - 1) * lineHeight - ta.scrollTop)}px`;
+  play.hidden = !st.sql;
+}
+
 let lintTimer = null;
 function scheduleLint() {
   clearTimeout(lintTimer);
   lintTimer = setTimeout(lintQuery, 280);
+  placePlayButton();
 }
 function renderLint(report) {
   const box = document.getElementById("cq-lint");
@@ -937,7 +1051,7 @@ async function lintQuery() {
   try {
     const report = await api("/api/query/lint", {
       method: "POST",
-      body: JSON.stringify({sql: document.getElementById("cq-sql").value}),
+      body: JSON.stringify({sql: consoleSql()}),
     });
     renderLint(report);
   } catch (e) {
@@ -945,16 +1059,41 @@ async function lintQuery() {
   }
 }
 document.getElementById("cq-sql").addEventListener("input", scheduleLint);
+document.getElementById("cq-sql").addEventListener("click", placePlayButton);
+document.getElementById("cq-sql").addEventListener("keyup", placePlayButton);
+document.getElementById("cq-sql").addEventListener("scroll", placePlayButton);
+document.getElementById("cq-sql").addEventListener("focus", placePlayButton);
+document.getElementById("cq-sql").addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    runQuery();
+    return;
+  }
+  if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    const ta = e.target;
+    const a = ta.selectionStart, b = ta.selectionEnd;
+    ta.setRangeText("  ", a, b, "end");
+    scheduleLint();
+  }
+});
+if (/Mac|iPhone|iPad/.test(navigator.platform || "")) {
+  const hint = document.getElementById("cq-console-hint");
+  if (hint) hint.innerHTML = "Select a statement, then click the play icon or press <kbd>⌘</kbd>+<kbd>Enter</kbd> to run it. Console stays SELECT-only.";
+  const play = document.getElementById("cq-play");
+  if (play) play.title = "Run selected query (⌘+Enter)";
+}
 
 async function runQuery() {
   const status = document.getElementById("cq-status");
+  const sql = consoleSql();
   show(status, `<p class="muted">Running query…</p>`);
   try {
     state.cq = await api("/api/query", {
       method: "POST",
       body: JSON.stringify({
         database: document.getElementById("cq-db").value,
-        sql: document.getElementById("cq-sql").value,
+        sql,
         row_limit: Number(document.getElementById("cq-limit").value),
       }),
     });
@@ -965,6 +1104,7 @@ async function runQuery() {
   }
 }
 document.getElementById("cq-run").addEventListener("click", runQuery);
+document.getElementById("cq-play").addEventListener("click", runQuery);
 document.getElementById("cq-save").addEventListener("click", async () => {
   try {
     await api("/api/recents", {method: "POST", body: JSON.stringify({
@@ -1205,6 +1345,7 @@ async function loadRecents() {
     document.getElementById("cq-db").value = q.database;
     loadSchemas();
     lintQuery();
+    placePlayButton();
   }));
   box.querySelectorAll("[data-rm]").forEach(btn => btn.addEventListener("click", async () => {
     await api(`/api/recents/${btn.dataset.rm}`, {method: "DELETE"});
