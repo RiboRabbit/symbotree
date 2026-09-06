@@ -351,6 +351,42 @@ def test_desktop_safe_main_writes_startup_log() -> None:
         root.rmdir()
 
 
+def test_ensure_stdio_and_windowed_uvicorn() -> None:
+    import types
+
+    import desktop
+
+    old_out, old_err = sys.stdout, sys.stderr
+    old_frozen = getattr(sys, "frozen", None)
+    captured: dict = {}
+    fake = types.SimpleNamespace(run=lambda app, **kw: captured.update(kw))
+    old_uv = sys.modules.get("uvicorn")
+    try:
+        sys.stdout = None
+        sys.stderr = None
+        desktop._ensure_stdio()
+        assert sys.stdout is not None
+        assert sys.stderr is not None
+        assert sys.stdout.isatty() is False
+        sys.modules["uvicorn"] = fake
+        sys.frozen = True  # type: ignore[attr-defined]
+        desktop.start_server("127.0.0.1", 8501)
+        assert captured.get("log_config") is None
+        assert captured.get("use_colors") is False
+        assert captured.get("access_log") is False
+    finally:
+        sys.stdout, sys.stderr = old_out, old_err
+        if old_frozen is None:
+            if hasattr(sys, "frozen"):
+                delattr(sys, "frozen")
+        else:
+            sys.frozen = old_frozen  # type: ignore[attr-defined]
+        if old_uv is None:
+            sys.modules.pop("uvicorn", None)
+        else:
+            sys.modules["uvicorn"] = old_uv
+
+
 def test_zip_share_skips_live_env() -> None:
     import zipfile
 
@@ -1099,6 +1135,7 @@ def main() -> int:
         test_standalone_app_dir_and_serve_entrypoint,
         test_desktop_opens_browser_url,
         test_desktop_safe_main_writes_startup_log,
+        test_ensure_stdio_and_windowed_uvicorn,
         test_zip_share_skips_live_env,
         test_desktop_main_starts_server_and_opens_browser,
         test_health_and_meta_without_database,

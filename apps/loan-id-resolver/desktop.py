@@ -43,6 +43,14 @@ def write_startup_log(text: str) -> Path:
     return path
 
 
+def _ensure_stdio() -> None:
+    """Windowed PyInstaller leaves stdout/stderr as None. uvicorn then crashes."""
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8", errors="replace")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8", errors="replace")
+
+
 def show_fatal(message: str, *, title: str = "Loan ID Resolver") -> None:
     """Windowed exe has no console — surface the reason it did not open."""
     log = startup_log_path()
@@ -134,10 +142,17 @@ def open_browser(url: str, opener: Optional[Callable[[str], object]] = None) -> 
 
 
 def start_server(host: str, port: int) -> None:
+    _ensure_stdio()
     import uvicorn
     from app import app
 
-    uvicorn.run(app, host=host, port=port, log_level="info")
+    # DefaultFormatter calls sys.stdout.isatty(); that is None in a windowed exe.
+    run_kw: dict = {"host": host, "port": port, "log_level": "info"}
+    if getattr(sys, "frozen", False):
+        run_kw["log_config"] = None
+        run_kw["access_log"] = False
+        run_kw["use_colors"] = False
+    uvicorn.run(app, **run_kw)
 
 
 def start_server_logged(host: str, port: int, errors: list[str]) -> None:
@@ -230,6 +245,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
 def _safe_main() -> int:
     try:
+        _ensure_stdio()
         return main()
     except Exception:
         text = traceback.format_exc()
