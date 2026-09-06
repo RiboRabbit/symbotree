@@ -583,6 +583,8 @@ def test_health_and_meta_without_database() -> None:
         assert b"scheduleConsoleChrome" in page.content
         assert b"--primary: #1d4ed8" in page.content
         assert b"fields-creds" in page.content
+        assert b"minmax(8.5rem, 0.9fr) minmax(0, 2.2fr) 7.5rem minmax(0, 1.1fr) minmax(0, 1.3fr)" in page.content
+        assert b"details[open]" in page.content
         assert b"class=\"compose\"" in page.content or b"class=\"field\"" in page.content
         assert b"input[type=password]" in page.content
         assert b"Enterprise data services" in page.content
