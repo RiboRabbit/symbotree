@@ -54,7 +54,7 @@
     </header>
 
     <nav class="insertbar" aria-label="Insert">
-      <button type="button" class="rail-toggle" id="rail-toggle" title="Toggle board">Board</button>
+      <button type="button" class="rail-toggle" id="rail-toggle" title="Show board">Board</button>
       <div class="palette">
         <button type="button" data-insert="title"><i>Aa</i>Title</button>
         <button type="button" data-insert="subtitle"><i>Sb</i>Subtitle</button>
@@ -73,7 +73,10 @@
     <div class="stage">
       <aside class="rail" id="rail">
         <section class="rail-card">
-          <h2>Library</h2>
+          <div class="rail-head">
+            <h2>Library</h2>
+            <button type="button" class="rail-hide" id="rail-hide" title="Hide board">Hide</button>
+          </div>
           <input id="lib-search" class="lib-search" type="search" placeholder="Find a story" />
           <ul class="library" id="library"></ul>
         </section>
@@ -175,6 +178,7 @@
     <p>This story changed on another device.</p>
     <button type="button" class="ghost" id="conflict-reload">Reload theirs</button>
     <button type="button" class="solid" id="conflict-keep">Keep mine</button>
+    <button type="button" class="ghost" id="conflict-later">Later</button>
   </div>
   <div class="status" id="status">Ready</div>
   <script src="js/model.js"></script>

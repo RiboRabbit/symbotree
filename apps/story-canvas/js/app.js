@@ -105,11 +105,15 @@
     document.body.classList.toggle("rail-min", isNarrow());
   }
 
-  async function persist() {
+  async function persist(retry) {
     doc.updatedAt = M.now();
     persistLocal();
     const stats = M.coverageStats(doc);
     let where = "this browser";
+    if (conflictStory) {
+      $("#status").textContent = `Paused · resolve the conflict · ${stats.covered}/${stats.total} covered`;
+      return;
+    }
     if (API.available) {
       try {
         const saved = await API.put(doc);
@@ -120,8 +124,19 @@
         where = "this host";
       } catch (err) {
         if (err && err.status === 409 && err.payload && err.payload.story) {
-          showConflict(err.payload.story);
-          where = "conflict · another device saved first";
+          const theirs = err.payload.story;
+          if (M.sameContent(doc, theirs)) {
+            doc.revision = theirs.revision;
+            persistLocal();
+            if (!retry) {
+              await persist(true);
+              return;
+            }
+            where = "this host";
+          } else {
+            showConflict(theirs);
+            where = "conflict · another device saved first";
+          }
         } else {
           where = "browser only · " + err.message;
         }
@@ -217,9 +232,9 @@
 
   function outlineLabel(block) {
     if (block.type === "divider") return "—";
-    if (block.type === "metric") return (block.value || "") + " " + (block.text || "metric");
-    if (block.items && block.items[0]) return (block.items[0].text || block.type).slice(0, 36);
-    return (block.text || block.type).slice(0, 36) || block.type;
+    if (block.type === "metric") return ((block.value || "") + " " + (block.text || "metric")).trim();
+    if (block.items && block.items[0]) return block.items[0].text || block.type;
+    return block.text || block.type;
   }
 
   function wrapMarks(text, marks, itemId) {
@@ -462,7 +477,7 @@
 
   function appendNotes(el, block) {
     if (doc.mode !== "edit") return;
-    if ((block.notes || "").trim()) {
+    if ((block.notes || "").trim() && !["title", "subtitle"].includes(block.type)) {
       const tick = document.createElement("div");
       tick.className = "notes-tick";
       tick.textContent = "Notes";
@@ -852,15 +867,21 @@
 
   async function duplicateStory(id) {
     const source = id || doc.id;
+    let sourceTitle = doc.title;
+    let titles = [doc.title];
     if (API.available) {
-      const story = await API.copy(source);
+      const stories = await API.list();
+      titles = stories.map((story) => story.title);
+      const match = stories.find((story) => story.id === source);
+      if (match) sourceTitle = match.title;
+      const story = await API.copy(source, M.nextCopyTitle(sourceTitle, titles));
       await openStory(story.id);
       $("#status").textContent = "Duplicated on this host";
       return;
     }
     const copy = M.migrate(JSON.parse(M.snapshot(doc)));
     copy.id = M.uid("doc");
-    copy.title = "Copy of " + (copy.title || "Untitled");
+    copy.title = M.nextCopyTitle(sourceTitle, titles);
     copy.revision = 0;
     await replaceDoc(copy, false);
   }
@@ -938,7 +959,14 @@
   });
   $("#lib-search").addEventListener("input", () => renderLibrary());
   $("#rail-toggle").addEventListener("click", () => {
-    document.body.classList.toggle("rail-min");
+    document.body.classList.remove("rail-min");
+  });
+  $("#rail-hide").addEventListener("click", () => {
+    document.body.classList.add("rail-min");
+  });
+  $("#conflict-later").addEventListener("click", () => {
+    if (conflictStory) doc.revision = conflictStory.revision;
+    hideConflict();
   });
   $("#conflict-reload").addEventListener("click", () => {
     if (!conflictStory) return;
@@ -1079,10 +1107,12 @@
     $("#host-dot").classList.toggle("on", API.available);
     $("#host-dot").title = API.available ? "Host store is on" : "Host store offline";
     let loaded = null;
+    let fromHost = false;
     const want = hashId() || API.remembered();
     if (API.available && want) {
       try {
         loaded = await API.get(want);
+        fromHost = Boolean(loaded);
       } catch (err) {
         loaded = null;
       }
@@ -1092,6 +1122,7 @@
       if (stories[0]) {
         try {
           loaded = await API.get(stories[0].id);
+          fromHost = Boolean(loaded);
         } catch (err) {
           loaded = null;
         }
@@ -1101,7 +1132,7 @@
     doc = M.migrate(loaded);
     selectedBlock = doc.focusId || (doc.blocks[0] && doc.blocks[0].id);
     setHash(doc.id);
-    if (API.available) {
+    if (API.available && !fromHost) {
       try {
         await API.put(doc);
       } catch (err) {

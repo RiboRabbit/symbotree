@@ -42,6 +42,8 @@ class UiContractTests(unittest.TestCase):
             "beat",
             "notes-tray",
             "conflict",
+            "conflict-later",
+            "rail-hide",
             "status",
             "keys",
         ):
@@ -76,6 +78,8 @@ class UiContractTests(unittest.TestCase):
             "appendTones",
             ".palette [data-insert]",
             "cover-bar",
+            "nextCopyTitle",
+            "sameContent",
         ):
             self.assertIn(needle, APP, needle)
 

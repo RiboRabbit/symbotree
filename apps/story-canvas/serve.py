@@ -213,12 +213,34 @@ def delete_story(story_id: str) -> None:
             shutil.rmtree(media)
 
 
+def base_title(title: str) -> str:
+    text = str(title or "Untitled").strip()
+    while text.lower().startswith("copy of "):
+        text = text[8:].strip()
+    text = re.sub(r"\s+\(\d+\)$", "", text).strip()
+    return text or "Untitled"
+
+
+def next_copy_title(title: str, existing: list[str] | None = None) -> str:
+    base = base_title(title)
+    taken = set(existing or [])
+    n = 2
+    candidate = f"{base} ({n})"
+    while candidate in taken:
+        n += 1
+        candidate = f"{base} ({n})"
+    return candidate
+
+
 def copy_story(story_id: str, title: str | None = None) -> dict[str, Any]:
     doc = load_story(story_id)
     new_id = f"doc_{uuid.uuid4().hex[:12]}"
     copied = rewrite_media(doc, story_id, new_id)
     copied["id"] = new_id
-    copied["title"] = title or f"Copy of {doc.get('title') or 'Untitled'}"
+    copied["title"] = title or next_copy_title(
+        str(doc.get("title") or "Untitled"),
+        [str(row.get("title") or "") for row in list_stories()],
+    )
     copied["createdAt"] = now_iso()
     copied["updatedAt"] = copied["createdAt"]
     copied["revision"] = 0

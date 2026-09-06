@@ -71,6 +71,7 @@
       if (!BLOCK_TYPES.includes(block.type)) block.type = "paragraph";
       if (!Array.isArray(block.marks)) block.marks = [];
       if (typeof block.notes !== "string") block.notes = "";
+      if (block.type === "metric") block.coverable = false;
       if (Array.isArray(block.items)) {
         block.items.forEach((item) => {
           if (typeof item === "string") {
@@ -97,8 +98,8 @@
         block.items.forEach((item) => {
           points.push({ id: `${block.id}:${item.id}`, label: item.text || "Untitled check" });
         });
-      } else if (block.coverable) {
-        points.push({ id: block.id, label: (block.text || block.type).slice(0, 48) });
+      } else if (block.coverable && block.type !== "metric") {
+        points.push({ id: block.id, label: (block.text || block.type).slice(0, 72) });
       }
     });
     return points;
@@ -173,7 +174,7 @@
       block.text = "Acceptance";
       block.value = "3";
       block.hint = "must-pass checks";
-      block.coverable = true;
+      block.coverable = false;
     }
     if (type === "callout") {
       block.text = "";
@@ -212,6 +213,38 @@
 
   function snapshot(doc) {
     return JSON.stringify(doc);
+  }
+
+  function baseTitle(title) {
+    let text = String(title || "Untitled").trim();
+    while (/^copy of\s+/i.test(text)) text = text.replace(/^copy of\s+/i, "").trim();
+    text = text.replace(/\s+\(\d+\)$/, "").trim();
+    return text || "Untitled";
+  }
+
+  function nextCopyTitle(title, existing) {
+    const base = baseTitle(title);
+    const taken = new Set((existing || []).map((item) => String(item || "")));
+    let n = 2;
+    let next = `${base} (${n})`;
+    while (taken.has(next)) {
+      n += 1;
+      next = `${base} (${n})`;
+    }
+    return next;
+  }
+
+  function sameContent(a, b) {
+    if (!a || !b) return false;
+    const pick = (doc) =>
+      JSON.stringify({
+        title: doc.title || "",
+        theme: doc.theme || "stage",
+        blocks: doc.blocks || [],
+        sequences: doc.sequences || [],
+        coverage: (doc.coverage && doc.coverage.checked) || [],
+      });
+    return pick(a) === pick(b);
   }
 
   function frameName(index) {
@@ -354,6 +387,9 @@
     moveBlock,
     nextTheme,
     snapshot,
+    baseTitle,
+    nextCopyTitle,
+    sameContent,
     frameName,
     sampleDoc,
     starter,

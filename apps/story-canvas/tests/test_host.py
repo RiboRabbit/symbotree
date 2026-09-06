@@ -84,6 +84,13 @@ class HostTests(unittest.TestCase):
             body = json.loads(exc.read().decode("utf-8") or "{}")
             return exc.code, body
 
+    def test_copy_titles_do_not_nest(self) -> None:
+        self.assertEqual(serve.next_copy_title("Retry on 429", ["Retry on 429"]), "Retry on 429 (2)")
+        self.assertEqual(
+            serve.next_copy_title("Copy of Copy of Retry on 429", ["Retry on 429", "Retry on 429 (2)"]),
+            "Retry on 429 (3)",
+        )
+
     def test_health_lists_features(self) -> None:
         status, body = self.req("/api/health")
         self.assertEqual(status, 200)
@@ -119,7 +126,7 @@ class HostTests(unittest.TestCase):
         copy_status, copied = self.req(f"/api/stories/{doc['id']}/copy", "POST", {})
         self.assertEqual(copy_status, 201)
         self.assertNotEqual(copied["story"]["id"], doc["id"])
-        self.assertTrue(copied["story"]["title"].startswith("Copy of "))
+        self.assertEqual(copied["story"]["title"], "Retry on 429 (2)")
 
         imported_status, imported = self.req("/api/stories/import", "POST", {"story": story("Imported", "doc_testhost01")})
         self.assertEqual(imported_status, 201)
