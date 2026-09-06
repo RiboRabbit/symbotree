@@ -234,7 +234,8 @@
     @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
     .hop { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
     input[type=range] { width: 100%; accent-color: var(--primary); }
-    #cred-banner .err, #cred-banner .ok { margin: 16px 28px 0; }
+    #cred-banner .err, #cred-banner .ok { margin: 0 0 8px; }
+    .cred-card { margin: 16px 28px 0; }
     .lint-box { margin-top: 10px; font-size: 12px; }
     .lint-item { border-radius: 6px; padding: 8px 10px; margin: 6px 0 0; }
     .lint-item.error { color: var(--err-ink); background: var(--err-bg); border: 1px solid var(--err-line); }
@@ -491,11 +492,65 @@ function setHealthPill(kind, label) {
   pill.textContent = label;
 }
 
+function renderCredPanel(status) {
+  const box = document.getElementById("cred-banner");
+  if (!box) return;
+  const missing = !status.credentials;
+  const saved = status.saved_locally;
+  const intro = missing
+    ? `<div class="err">Missing database credentials. Save them here — they persist on this machine when .env is missing or not working.</div>`
+    : `<div class="ok">Cluster credentials loaded${status.source === "local" ? " from local save" : ""}${saved ? " · saved on this machine" : ""}.</div>`;
+  box.innerHTML = `<div class="card cred-card">
+    ${intro}
+    <details ${missing ? "open" : ""}>
+      <summary class="sidebar-title" style="margin:10px 0 0">Cluster credentials</summary>
+      <p class="muted">PGHOST, PGPORT, PGUSER, PGPASSWORD. Stored only on this host (mode 0600). Leave password blank to keep the current value.</p>
+      <div class="fields">
+        <label>Host<input id="cred-host" spellcheck="false" autocomplete="off" value="${esc(status.host || "")}" /></label>
+        <label>Port<input id="cred-port" type="number" min="1" max="65535" value="${esc(status.port || "5432")}" /></label>
+        <label>User<input id="cred-user" spellcheck="false" autocomplete="off" value="${esc(status.user || "")}" /></label>
+        <label>Password<input id="cred-pass" type="password" autocomplete="new-password" placeholder="${status.password_set ? "unchanged" : ""}" /></label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" id="cred-save">Save locally</button>
+        <button class="btn" id="cred-clear"${saved ? "" : " disabled"}>Clear saved</button>
+      </div>
+      <div id="cred-status"></div>
+    </details>
+  </div>`;
+  document.getElementById("cred-save").addEventListener("click", saveCreds);
+  document.getElementById("cred-clear").addEventListener("click", clearCreds);
+}
+
+async function saveCreds() {
+  const box = document.getElementById("cred-status");
+  try {
+    const out = await api("/api/credentials", {method: "POST", body: JSON.stringify({
+      host: document.getElementById("cred-host").value,
+      port: Number(document.getElementById("cred-port").value || 5432),
+      user: document.getElementById("cred-user").value,
+      password: document.getElementById("cred-pass").value,
+    })});
+    renderCredPanel(out);
+    setHealthPill(out.credentials ? "pill-ok" : "pill-bad", out.credentials ? "Cluster ready" : "Credentials missing");
+    show(document.getElementById("cred-status"), `<div class="ok">Saved locally. Search and query can run without restart.</div>`);
+  } catch (e) {
+    show(box, `<div class="err">${esc(e.message)}</div>`);
+  }
+}
+
+async function clearCreds() {
+  if (!confirm("Clear locally saved credentials?")) return;
+  const out = await api("/api/credentials", {method: "DELETE"});
+  renderCredPanel(out);
+  setHealthPill(out.credentials ? "pill-ok" : "pill-bad", out.credentials ? "Cluster ready" : "Credentials missing");
+}
+
 async function boot() {
   const health = await api("/api/health");
+  renderCredPanel(health);
   if (!health.credentials) {
     setHealthPill("pill-bad", "Credentials missing");
-    setBanner("err", "Missing database credentials: " + (health.missing || "") + " Set PGHOST / PGPORT / PGUSER / PGPASSWORD, then restart.");
   } else {
     setHealthPill("pill-ok", "Cluster ready");
   }

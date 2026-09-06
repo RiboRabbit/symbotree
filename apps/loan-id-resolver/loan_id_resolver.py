@@ -111,6 +111,9 @@ def load_env_files() -> None:
 
 load_env_files()
 
+CREDENTIALS_FILE = os.path.join(os.path.expanduser("~"), ".loan_id_resolver_credentials.env")
+CREDENTIAL_KEYS = ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGCONNECT_TIMEOUT")
+
 logging.basicConfig(
     level=os.environ.get("LOG_LEVEL", "INFO"),
     format="%(asctime)s %(levelname)-8s %(message)s",
@@ -148,6 +151,115 @@ def load_shared_credentials() -> Dict[str, Any]:
         "password": os.environ["PGPASSWORD"],
         "connect_timeout": int(os.environ.get("PGCONNECT_TIMEOUT", "5")),
     }
+
+
+def load_local_credentials() -> Dict[str, str]:
+    """Read UI-saved cluster creds from the local persist file (not git)."""
+    out: Dict[str, str] = {}
+    try:
+        with open(CREDENTIALS_FILE, "r", encoding="utf-8") as fh:
+            lines = fh.readlines()
+    except (FileNotFoundError, OSError):
+        return out
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if key in CREDENTIAL_KEYS and value:
+            out[key] = value
+    return out
+
+
+def _dotenv_escape(value: str) -> str:
+    if any(ch in value for ch in " \t#\"'\\$"):
+        return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return value
+
+
+def save_local_credentials(values: Dict[str, str]) -> str:
+    """Write PG* keys to the local persist file with mode 0600."""
+    merged = load_local_credentials()
+    for key in CREDENTIAL_KEYS:
+        if key in values and values[key] not in (None, ""):
+            merged[key] = str(values[key])
+    required = ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD")
+    missing = [k for k in required if not merged.get(k)]
+    if missing:
+        raise ValueError("Need " + ", ".join(missing) + " to save credentials.")
+    path = CREDENTIALS_FILE
+    body = (
+        "# Local Loan ID Resolver credentials. Not for git.\n"
+        + "".join(f"{k}={_dotenv_escape(merged[k])}\n" for k in CREDENTIAL_KEYS if merged.get(k))
+    )
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(body)
+    os.replace(tmp, path)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return path
+
+
+def apply_local_credentials(*, override: bool = False) -> None:
+    """Copy persist-file keys into the process env (fill gaps, or replace)."""
+    stored = load_local_credentials()
+    if not stored:
+        return
+    for key, value in stored.items():
+        if override or not (os.environ.get(key) or "").strip():
+            os.environ[key] = value
+
+
+def clear_local_credentials() -> None:
+    try:
+        os.remove(CREDENTIALS_FILE)
+    except FileNotFoundError:
+        return
+
+
+def credentials_status() -> Dict[str, Any]:
+    """Health-shaped status. Never includes the password value."""
+    stored = load_local_credentials()
+    try:
+        load_shared_credentials()
+        ok = True
+        missing = None
+    except EnvironmentError as exc:
+        ok = False
+        missing = str(exc)
+    host = stored.get("PGHOST") or (os.environ.get("PGHOST") if ok else "") or ""
+    port = stored.get("PGPORT") or (os.environ.get("PGPORT") if ok else "") or ""
+    user = stored.get("PGUSER") or (os.environ.get("PGUSER") if ok else "") or ""
+    return {
+        "ok": True,
+        "credentials": ok,
+        "missing": missing,
+        "source": ("local" if stored else "env") if ok else None,
+        "saved_locally": bool(stored),
+        "host": host,
+        "port": str(port),
+        "user": user,
+        "password_set": bool(stored.get("PGPASSWORD") or (ok and os.environ.get("PGPASSWORD"))),
+    }
+
+
+def reload_shared_credentials() -> None:
+    """Re-read .env then local persist. Persist wins when that file exists."""
+    for key in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD"):
+        os.environ.pop(key, None)
+    load_env_files()
+    apply_local_credentials(override=bool(load_local_credentials()))
+
+
+apply_local_credentials(override=bool(load_local_credentials()))
 
 
 # The full list of logical databases living on the cluster.

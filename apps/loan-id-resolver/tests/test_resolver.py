@@ -35,6 +35,10 @@ from loan_id_resolver import (  # noqa: E402
     build_crud_templates,
     lint_readonly_select,
     select_console_statement,
+    apply_local_credentials,
+    credentials_status,
+    load_local_credentials,
+    save_local_credentials,
     validate_readonly_select,
 )
 
@@ -355,59 +359,141 @@ def test_desktop_opens_browser_url() -> None:
 
 
 def test_health_and_meta_without_database() -> None:
+    import loan_id_resolver as lir
+
+    handle, path = tempfile.mkstemp(suffix=".env")
+    os.close(handle)
+    os.unlink(path)
+    old_file = lir.CREDENTIALS_FILE
+    lir.CREDENTIALS_FILE = path
     os.environ.pop("PGHOST", None)
     os.environ.pop("PGPASSWORD", None)
     from fastapi.testclient import TestClient
     from app import app
 
     client = TestClient(app)
-    health = client.get("/api/health")
-    assert health.status_code == 200
-    body = health.json()
-    assert body["ok"] is True
-    assert body["credentials"] is False
-    meta = client.get("/api/meta")
-    assert meta.status_code == 200
-    assert "carbn_qa" in meta.json()["databases"]
-    page = client.get("/")
-    assert page.status_code == 200
-    assert b"Loan ID Resolver" in page.content
-    assert b"id=\"health-pill\"" in page.content
-    assert b"id=\"master-pill\"" in page.content
-    assert b"command-well" in page.content
-    assert b"Checking cluster" in page.content
-    assert b"IBM Plex Sans" in page.content
-    assert b"--primary: #1d4ed8" in page.content
-    assert b"Enterprise data services" in page.content
-    empty = client.post("/api/search", json={"value": "  ", "databases": ["carbn_qa"]})
-    assert empty.status_code == 400
-    denied = client.post("/api/query", json={"database": "carbn_qa", "sql": "DELETE FROM x"})
-    assert denied.status_code == 400
-    lint_denied = client.post("/api/query/lint", json={"sql": "DELETE FROM x"})
-    assert lint_denied.status_code == 200
-    assert lint_denied.json()["ok"] is False
-    lint_ok = client.post("/api/query/lint", json={"sql": "SELECT 1 LIMIT 1"})
-    assert lint_ok.status_code == 200
-    assert lint_ok.json()["ok"] is True
-    assert b"cq-lint" in page.content
-    assert b"confirmCqDelete" in page.content
-    assert b"cq-delete-row" in page.content
-    assert b"data-crud=\"create\"" in page.content
-    assert b"id=\"cq-tpl-create\"" in page.content
-    assert b"id=\"cq-table-hist\"" in page.content
-    assert b"id=\"cq-crud-confirm\"" in page.content
-    assert b"loadTableHist" in page.content
-    assert b"confirmCqTypedRestore" in page.content
-    assert b"id=\"cq-play\"" in page.content
-    assert b"id=\"cq-console\"" in page.content
-    assert b"selectConsoleStatement" in page.content
-    assert b"ctrlKey" in page.content
-    templates = client.get("/api/query/templates", params={"schema": "cam", "table": "loan_folder_mapping"})
-    assert templates.status_code == 200
-    assert templates.json()["templates"]["read"]["runnable"] is True
-    assert templates.json()["templates"]["delete"]["sql"].startswith("DELETE")
-    detail = denied.json()["detail"].lower()
-    assert "select" in detail or "disallowed" in detail or "keyword" in detail
+    try:
+        health = client.get("/api/health")
+        assert health.status_code == 200
+        body = health.json()
+        assert body["ok"] is True
+        assert body["credentials"] is False
+        meta = client.get("/api/meta")
+        assert meta.status_code == 200
+        assert "carbn_qa" in meta.json()["databases"]
+        page = client.get("/")
+        assert page.status_code == 200
+        assert b"Loan ID Resolver" in page.content
+        assert b"id=\"health-pill\"" in page.content
+        assert b"id=\"master-pill\"" in page.content
+        assert b"command-well" in page.content
+        assert b"Checking cluster" in page.content
+        assert b"IBM Plex Sans" in page.content
+        assert b"--primary: #1d4ed8" in page.content
+        assert b"Enterprise data services" in page.content
+        assert b"id=\"cred-host\"" in page.content
+        assert b"id=\"cred-save\"" in page.content
+        assert b"renderCredPanel" in page.content
+        empty = client.post("/api/search", json={"value": "  ", "databases": ["carbn_qa"]})
+        assert empty.status_code == 400
+        denied = client.post("/api/query", json={"database": "carbn_qa", "sql": "DELETE FROM x"})
+        assert denied.status_code == 400
+        lint_denied = client.post("/api/query/lint", json={"sql": "DELETE FROM x"})
+        assert lint_denied.status_code == 200
+        assert lint_denied.json()["ok"] is False
+        lint_ok = client.post("/api/query/lint", json={"sql": "SELECT 1 LIMIT 1"})
+        assert lint_ok.status_code == 200
+        assert lint_ok.json()["ok"] is True
+        assert b"cq-lint" in page.content
+        assert b"confirmCqDelete" in page.content
+        assert b"cq-delete-row" in page.content
+        assert b"data-crud=\"create\"" in page.content
+        assert b"id=\"cq-tpl-create\"" in page.content
+        assert b"id=\"cq-table-hist\"" in page.content
+        assert b"id=\"cq-crud-confirm\"" in page.content
+        assert b"loadTableHist" in page.content
+        assert b"confirmCqTypedRestore" in page.content
+        assert b"id=\"cq-play\"" in page.content
+        assert b"id=\"cq-console\"" in page.content
+        assert b"selectConsoleStatement" in page.content
+        assert b"ctrlKey" in page.content
+        templates = client.get("/api/query/templates", params={"schema": "cam", "table": "loan_folder_mapping"})
+        assert templates.status_code == 200
+        assert templates.json()["templates"]["read"]["runnable"] is True
+        assert templates.json()["templates"]["delete"]["sql"].startswith("DELETE")
+        detail = denied.json()["detail"].lower()
+        assert "select" in detail or "disallowed" in detail or "keyword" in detail
+    finally:
+        lir.CREDENTIALS_FILE = old_file
+
+
+def test_local_credentials_persist_and_http() -> None:
+    import app as appmod
+    import loan_id_resolver as lir
+    from fastapi.testclient import TestClient
+
+    handle, path = tempfile.mkstemp(suffix=".env")
+    os.close(handle)
+    os.unlink(path)
+    old_file = lir.CREDENTIALS_FILE
+    old_env = {k: os.environ.get(k) for k in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD")}
+    for key in old_env:
+        os.environ.pop(key, None)
+    lir.CREDENTIALS_FILE = path
+    try:
+        saved = save_local_credentials({
+            "PGHOST": "db.example",
+            "PGPORT": "5432",
+            "PGUSER": "reader",
+            "PGPASSWORD": "s3cret",
+        })
+        assert saved == path
+        assert os.path.exists(path)
+        loaded = load_local_credentials()
+        assert loaded["PGHOST"] == "db.example"
+        assert loaded["PGPASSWORD"] == "s3cret"
+        apply_local_credentials(override=True)
+        assert os.environ["PGHOST"] == "db.example"
+        status = credentials_status()
+        assert status["credentials"] is True
+        assert status["saved_locally"] is True
+        assert status["source"] == "local"
+        assert "s3cret" not in json.dumps(status)
+
+        client = TestClient(appmod.app)
+        http = client.get("/api/credentials")
+        assert http.status_code == 200
+        assert http.json()["host"] == "db.example"
+        assert "password" not in http.json() or http.json().get("password") in (None, "")
+        assert "s3cret" not in http.text
+
+        denied = client.post("/api/credentials", json={"host": "", "user": "x", "password": "p"})
+        assert denied.status_code == 400
+        ok = client.post(
+            "/api/credentials",
+            json={"host": "db2.example", "port": 6543, "user": "u2", "password": "p2"},
+        )
+        assert ok.status_code == 200, ok.text
+        assert ok.json()["host"] == "db2.example"
+        assert ok.json()["credentials"] is True
+        assert os.environ["PGHOST"] == "db2.example"
+        assert load_local_credentials()["PGPASSWORD"] == "p2"
+
+        cleared = client.delete("/api/credentials")
+        assert cleared.status_code == 200
+        assert cleared.json()["saved_locally"] is False
+        assert not os.path.exists(path)
+    finally:
+        lir.CREDENTIALS_FILE = old_file
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        for key, value in old_env.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
 
 def test_recent_queries_roundtrip(tmp_path: Path | None = None) -> None:
@@ -725,6 +811,7 @@ def main() -> int:
         test_zip_share_skips_live_env,
         test_desktop_main_starts_server_and_opens_browser,
         test_health_and_meta_without_database,
+        test_local_credentials_persist_and_http,
         test_generic_delete_restore_integration,
         test_resolve_row_key,
         test_generic_create_update_restore_integration,

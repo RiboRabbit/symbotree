@@ -55,7 +55,12 @@ from loan_id_resolver import (
     list_schemas,
     list_tables,
     load_recent_queries,
+    apply_local_credentials,
+    clear_local_credentials,
+    credentials_status,
     load_shared_credentials,
+    reload_shared_credentials,
+    save_local_credentials,
     remove_edit_history_entry,
     remove_generic_edit_history_entry,
     remove_recent_query,
@@ -144,6 +149,14 @@ class RecentQueryRequest(BaseModel):
     sql: str
 
 
+class CredentialsRequest(BaseModel):
+    host: str
+    port: int = 5432
+    user: str
+    password: str = ""
+    connect_timeout: int = 5
+
+
 class GenericUpdateRequest(BaseModel):
     database: str
     schema_name: str = Field(alias="schema")
@@ -196,14 +209,47 @@ class GenericInsertRequest(BaseModel):
 
 @app.get("/api/health")
 def health() -> Dict[str, Any]:
+    return credentials_status()
+
+
+@app.get("/api/credentials")
+def get_credentials() -> Dict[str, Any]:
+    return credentials_status()
+
+
+@app.post("/api/credentials")
+def put_credentials(req: CredentialsRequest) -> Dict[str, Any]:
+    host = (req.host or "").strip()
+    user = (req.user or "").strip()
+    password = req.password or ""
+    if not host or not user:
+        raise HTTPException(status_code=400, detail="Host and user are required.")
+    if req.port < 1 or req.port > 65535:
+        raise HTTPException(status_code=400, detail="Port must be between 1 and 65535.")
+    values = {
+        "PGHOST": host,
+        "PGPORT": str(req.port),
+        "PGUSER": user,
+        "PGCONNECT_TIMEOUT": str(req.connect_timeout or 5),
+    }
+    if password:
+        values["PGPASSWORD"] = password
     try:
+        save_local_credentials(values)
+        apply_local_credentials(override=True)
         load_shared_credentials()
-        creds = True
-        missing = None
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except EnvironmentError as exc:
-        creds = False
-        missing = str(exc)
-    return {"ok": True, "credentials": creds, "missing": missing}
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return credentials_status()
+
+
+@app.delete("/api/credentials")
+def delete_credentials() -> Dict[str, Any]:
+    clear_local_credentials()
+    reload_shared_credentials()
+    return credentials_status()
 
 
 @app.get("/api/meta")
