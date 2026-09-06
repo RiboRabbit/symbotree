@@ -316,6 +316,8 @@
           <button class="btn" id="cq-tpl-delete" data-crud="delete" disabled>Delete</button>
         </div>
         <div id="cq-insert-form"></div>
+        <div id="cq-crud-confirm"></div>
+        <div id="cq-table-hist"></div>
       </div>
       <div class="card">
         <p class="sidebar-title">Query</p>
@@ -694,19 +696,21 @@ function renderLoan(box, id, row, history) {
 
 function renderHistory(history) {
   if (!history.length) return "";
-  return `<details open><summary>Edit history (${history.length})</summary>${history.map(e => {
+  return `<details open><summary>History (${history.length})</summary>${history.map(e => {
     const ts = String(e.ts || "").slice(0,19).replace("T"," ");
     const label = e.action === "delete" ? "Deleted" : e.action === "create" ? "Created" : e.action === "edit" ? "Edited" : e.action === "restore" ? "Restored" : esc(e.action || "Changed");
     const changes = Object.entries(e.changes || {}).map(([k,d]) =>
       e.action === "delete"
         ? `<div><b>${esc(k)}</b>: <code>${esc(d.old)}</code></div>`
+        : e.action === "create"
+        ? `<div><b>${esc(k)}</b>: <code>${esc(d.new)}</code></div>`
         : `<div><b>${esc(k)}</b>: <code>${esc(d.old)}</code> → <code>${esc(d.new)}</code></div>`
     ).join("");
     return `<div class="hist" data-hid="${esc(e.id)}">
-      <b>${label}</b> · ${esc(ts)}${changes}
+      <b>${label}</b> · <code>${esc(e.key_column || "")}=${esc(e.key_value || "")}</code> · ${esc(ts)}${changes}
       <div class="row" style="margin-top:6px">
-        <button class="btn" data-restore="${esc(e.id)}" data-action="${esc(e.action || "edit")}">Restore this version</button>
-        <button class="btn danger" data-del="${esc(e.id)}">Delete entry</button>
+        <button class="btn" data-restore="${esc(e.id)}" data-action="${esc(e.action || "edit")}" data-key-col="${esc(e.key_column || "")}" data-key-val="${esc(e.key_value || "")}">Restore this version</button>
+        <button class="btn danger" data-del="${esc(e.id)}" data-key-col="${esc(e.key_column || "")}" data-key-val="${esc(e.key_value || "")}">Delete entry</button>
       </div>
     </div>`;
   }).join("")}</details>`;
@@ -775,6 +779,8 @@ async function refreshCrudTemplates() {
     crudTemplates = null;
     setCrudButtonsEnabled(false);
     if (hint) hint.textContent = "Select a table, then import a template.";
+    const hist = document.getElementById("cq-table-hist");
+    if (hist) hist.innerHTML = "";
     return;
   }
   const [primary, ...rest] = picked;
@@ -785,11 +791,58 @@ async function refreshCrudTemplates() {
     crudTemplates = await api(q);
     setCrudButtonsEnabled(true);
     if (hint) hint.textContent = `Templates for ${schema}.${primary}` + (crudTemplates.columns?.length ? ` · ${crudTemplates.columns.length} column(s)` : "");
+    loadTableHist();
   } catch (e) {
     crudTemplates = null;
     setCrudButtonsEnabled(false);
     if (hint) hint.textContent = e.message;
+    const hist = document.getElementById("cq-table-hist");
+    if (hist) hist.innerHTML = "";
   }
+}
+
+async function loadTableHist() {
+  const box = document.getElementById("cq-table-hist");
+  if (!box || !crudTemplates) return;
+  const db = document.getElementById("cq-db").value;
+  try {
+    const data = await api(`/api/generic-history?db=${encodeURIComponent(db)}&schema=${encodeURIComponent(crudTemplates.schema)}&table=${encodeURIComponent(crudTemplates.table)}`);
+    if (!data.entries.length) {
+      box.innerHTML = `<div class="card" style="margin-top:12px"><p class="sidebar-title">Table history</p><p class="muted">Create, update, and delete for this table are logged here with restore.</p></div>`;
+      return;
+    }
+    box.innerHTML = `<div class="card" style="margin-top:12px"><p class="sidebar-title">Table history</p>${renderHistory(data.entries)}</div>`;
+    bindCrudHistory(box, db, crudTemplates.schema, crudTemplates.table, "table");
+  } catch (e) {
+    box.innerHTML = `<div class="card" style="margin-top:12px"><p class="sidebar-title">Table history</p><p class="err">${esc(e.message)}</p></div>`;
+  }
+}
+
+function bindCrudHistory(box, db, schema, table, surface) {
+  box.querySelectorAll("[data-restore]").forEach(btn => btn.addEventListener("click", async () => {
+    const keyCol = btn.dataset.keyCol || "";
+    const keyVal = btn.dataset.keyVal || "";
+    const action = btn.dataset.action || "edit";
+    const loc = {db, schema, table, surface: surface || "row"};
+    if (action === "delete" || action === "create") {
+      confirmCqTypedRestore(btn.dataset.restore, keyCol, keyVal, action, loc);
+      return;
+    }
+    if (!confirm("Restore these field(s)?")) return;
+    await api("/api/generic-restore", {method: "POST", body: JSON.stringify({
+      database: db, schema, table,
+      key_column: keyCol, key_value: keyVal, entry_id: btn.dataset.restore,
+    })});
+    if (crudTemplates) loadTableHist();
+    if (document.getElementById("cq-row-hist")) loadCqHist(keyCol, keyVal);
+  }));
+  box.querySelectorAll("[data-del]").forEach(btn => btn.addEventListener("click", async () => {
+    if (!confirm("Delete this history entry?")) return;
+    await api(`/api/generic-history/${btn.dataset.del}`, {method: "DELETE"});
+    if (crudTemplates) loadTableHist();
+    const rowBox = document.getElementById("cq-row-hist");
+    if (rowBox && btn.dataset.keyCol) loadCqHist(btn.dataset.keyCol, btn.dataset.keyVal);
+  }));
 }
 
 function importCrudTemplate(verb) {
@@ -837,11 +890,13 @@ function renderInsertForm() {
         database: document.getElementById("cq-db").value,
         schema: crudTemplates.schema,
         table,
+        key_column: crudTemplates.key_column || "",
         confirm_phrase: document.getElementById("cq-ins-phrase").value,
         confirm_table: document.getElementById("cq-ins-table").value,
         values,
       })});
-      show(status, `<div class="ok">Inserted into ${esc(crudTemplates.schema)}.${esc(table)}.</div>`);
+      show(status, `<div class="ok">Inserted into ${esc(crudTemplates.schema)}.${esc(table)}. Restore from Table history.</div>`);
+      loadTableHist();
     } catch (e) { show(status, `<div class="err">${esc(e.message)}</div>`); }
   });
 }
@@ -1007,8 +1062,9 @@ function confirmCqSave(row, keyCol, keyVal) {
         database: state.cq.database, schema: state.cq.table.schema, table: state.cq.table.table,
         key_column: keyCol, key_value: keyVal, changes, diffs,
       })});
-      show(box, `<div class="ok">Saved ${Object.keys(changes).length} field(s).</div>`);
+      show(box, `<div class="ok">Saved ${Object.keys(changes).length} field(s). Restore from Row history or Table history.</div>`);
       loadCqHist(keyCol, keyVal);
+      if (crudTemplates) loadTableHist();
     } catch (e) { show(box, `<div class="err">${esc(e.message)}</div>`); }
   });
 }
@@ -1052,17 +1108,29 @@ function confirmCqDelete(row, keyCol, keyVal) {
         confirm_key: document.getElementById("cq-del-key").value,
         row,
       })});
-      show(box, `<div class="ok">Deleted row ${esc(keyCol)}=${esc(keyVal)}. Restore it from Row history.</div>`);
+      show(box, `<div class="ok">Deleted row ${esc(keyCol)}=${esc(keyVal)}. Restore it from Row history or Table history.</div>`);
       loadCqHist(keyCol, keyVal);
+      if (crudTemplates) loadTableHist();
     } catch (e) { show(box, `<div class="err">${esc(e.message)}</div>`); }
   });
 }
 
 function confirmCqRestoreDelete(entryId, keyCol, keyVal) {
-  const box = document.getElementById("cq-save-confirm");
-  const t = state.cq.table;
-  show(box, `<div class="warnbox">
-    <p><b>Re-insert the deleted row</b> into <code>${esc(state.cq.database)}.${esc(t.schema)}.${esc(t.table)}</code>.</p>
+  confirmCqTypedRestore(entryId, keyCol, keyVal, "delete");
+}
+
+function confirmCqTypedRestore(entryId, keyCol, keyVal, action, loc) {
+  const db = loc?.db || state.cq?.database;
+  const schema = loc?.schema || state.cq?.table?.schema;
+  const table = loc?.table || state.cq?.table?.table;
+  const tableTarget = document.getElementById("cq-crud-confirm") || document.getElementById("cq-table-hist");
+  const rowTarget = document.getElementById("cq-save-confirm");
+  const target = loc?.surface === "table" ? tableTarget : (rowTarget || tableTarget);
+  const copy = action === "create"
+    ? "Undo this create by deleting the inserted row."
+    : "Re-insert the deleted row.";
+  show(target, `<div class="warnbox">
+    <p><b>${copy}</b> <code>${esc(db)}.${esc(schema)}.${esc(table)}</code> where <code>${esc(keyCol)} = ${esc(keyVal)}</code>.</p>
     <p class="muted">Type <code>RESTORE</code> and the key value to enable confirm.</p>
     <div class="fields">
       <label>Type RESTORE<input id="cq-rst-phrase" autocomplete="off" spellcheck="false" /></label>
@@ -1073,18 +1141,19 @@ function confirmCqRestoreDelete(entryId, keyCol, keyVal) {
       <button class="btn" id="cq-rst-no">Cancel</button>
     </div>
   </div>`);
-  document.getElementById("cq-rst-no").addEventListener("click", () => show(box, ""));
-  bindTypedConfirm(box, "cq-rst-phrase", "cq-rst-key", "cq-rst-yes", "RESTORE", keyVal, async () => {
+  document.getElementById("cq-rst-no").addEventListener("click", () => show(target, ""));
+  bindTypedConfirm(target, "cq-rst-phrase", "cq-rst-key", "cq-rst-yes", "RESTORE", keyVal, async () => {
     try {
       await api("/api/generic-restore", {method: "POST", body: JSON.stringify({
-        database: state.cq.database, schema: t.schema, table: t.table,
+        database: db, schema, table,
         key_column: keyCol, key_value: String(keyVal), entry_id: entryId,
         confirm_phrase: document.getElementById("cq-rst-phrase").value,
         confirm_key: document.getElementById("cq-rst-key").value,
       })});
-      show(box, `<div class="ok">Restored deleted row ${esc(keyCol)}=${esc(keyVal)}.</div>`);
-      loadCqHist(keyCol, keyVal);
-    } catch (e) { show(box, `<div class="err">${esc(e.message)}</div>`); }
+      show(target, `<div class="ok">Restored ${esc(action)} for ${esc(keyCol)}=${esc(keyVal)}.</div>`);
+      if (document.getElementById("cq-row-hist")) loadCqHist(keyCol, keyVal);
+      if (crudTemplates) loadTableHist();
+    } catch (e) { show(target, `<div class="err">${esc(e.message)}</div>`); }
   });
 }
 
@@ -1098,23 +1167,7 @@ async function loadCqHist(keyCol, keyVal) {
     return;
   }
   box.innerHTML = `<div class="card" style="margin-top:12px"><p class="sidebar-title">Row history</p>${renderHistory(data.entries)}</div>`;
-  box.querySelectorAll("[data-restore]").forEach(btn => btn.addEventListener("click", async () => {
-    if (btn.dataset.action === "delete") {
-      confirmCqRestoreDelete(btn.dataset.restore, keyCol, keyVal);
-      return;
-    }
-    if (!confirm("Restore these field(s)?")) return;
-    await api("/api/generic-restore", {method: "POST", body: JSON.stringify({
-      database: state.cq.database, schema: t.schema, table: t.table,
-      key_column: keyCol, key_value: keyVal, entry_id: btn.dataset.restore,
-    })});
-    loadCqHist(keyCol, keyVal);
-  }));
-  box.querySelectorAll("[data-del]").forEach(btn => btn.addEventListener("click", async () => {
-    if (!confirm("Delete this history entry?")) return;
-    await api(`/api/generic-history/${btn.dataset.del}`, {method: "DELETE"});
-    loadCqHist(keyCol, keyVal);
-  }));
+  bindCrudHistory(box, state.cq.database, t.schema, t.table, "row");
 }
 
 async function loadRecents() {

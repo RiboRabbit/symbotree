@@ -1871,6 +1871,31 @@ def get_generic_edit_history(
     ]
 
 
+def get_generic_edit_history_for_table(
+    db_name: str, schema: str, table: str
+) -> List[Dict[str, Any]]:
+    return [
+        e for e in load_generic_edit_history()
+        if e.get("database") == db_name
+        and e.get("schema") == schema
+        and e.get("table") == table
+    ]
+
+
+def resolve_row_key(
+    values: Dict[str, Any], preferred: Optional[str] = None
+) -> tuple:
+    """Pick a stable key so create/update/delete share one history row."""
+    if preferred and preferred in values and values[preferred] not in (None, ""):
+        return preferred, values[preferred]
+    if "id" in values and values["id"] not in (None, ""):
+        return "id", values["id"]
+    for key, val in values.items():
+        if val not in (None, ""):
+            return key, val
+    raise ValueError("Need a non-empty key value to record history and restore.")
+
+
 def remove_generic_edit_history_entry(entry_id: str) -> List[Dict[str, Any]]:
     """Delete one entry from the Custom Query row-edit history log. Only
     removes the history record itself, not the underlying data change."""

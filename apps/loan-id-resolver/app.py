@@ -50,6 +50,8 @@ from loan_id_resolver import (
     fetch_loan_folder_mapping_row,
     get_edit_history_for_loan,
     get_generic_edit_history,
+    get_generic_edit_history_for_table,
+    resolve_row_key,
     list_schemas,
     list_tables,
     load_recent_queries,
@@ -186,6 +188,7 @@ class GenericInsertRequest(BaseModel):
     table: str
     confirm_phrase: str = ""
     confirm_table: str = ""
+    key_column: str = ""
     values: Dict[str, Any] = Field(default_factory=dict)
 
     model_config = {"populate_by_name": True}
@@ -468,8 +471,7 @@ def insert_generic_row_endpoint(req: GenericInsertRequest) -> Dict[str, Any]:
             raise ValueError("Insert requires at least one column value.")
         n = insert_generic_row(_creds(), req.database, req.schema_name, req.table, values)
         diffs = {k: {"old": None, "new": v} for k, v in values.items()}
-        key_col = next(iter(values))
-        key_val = values.get(key_col, req.table)
+        key_col, key_val = resolve_row_key(values, req.key_column or None)
         add_generic_edit_history_entry(
             req.database, req.schema_name, req.table,
             key_col, key_val, diffs, action="create",
@@ -480,7 +482,7 @@ def insert_generic_row_endpoint(req: GenericInsertRequest) -> Dict[str, Any]:
         raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Insert failed: {exc}") from exc
-    return {"inserted": n}
+    return {"inserted": n, "key_column": key_col, "key_value": str(key_val)}
 
 
 @app.get("/api/generic-history")
@@ -488,12 +490,14 @@ def generic_history(
     db: str,
     schema: str,
     table: str,
-    key_column: str,
-    key_value: str,
+    key_column: str = "",
+    key_value: str = "",
 ) -> Dict[str, Any]:
-    return {
-        "entries": get_generic_edit_history(db, schema, table, key_column, key_value)
-    }
+    if key_column and key_value != "":
+        entries = get_generic_edit_history(db, schema, table, key_column, key_value)
+    else:
+        entries = get_generic_edit_history_for_table(db, schema, table)
+    return {"entries": entries}
 
 
 @app.post("/api/generic-restore")
@@ -503,30 +507,51 @@ def generic_restore(req: GenericRestoreRequest) -> Dict[str, Any]:
     )
     entry = next((e for e in entries if e.get("id") == req.entry_id), None)
     if entry is None:
+        entry = next(
+            (
+                e
+                for e in get_generic_edit_history_for_table(
+                    req.database, req.schema_name, req.table
+                )
+                if e.get("id") == req.entry_id
+            ),
+            None,
+        )
+    if entry is None:
         raise HTTPException(status_code=404, detail="History entry not found.")
+    key_col = str(entry.get("key_column") or req.key_column)
+    key_val = str(entry.get("key_value") if entry.get("key_value") is not None else req.key_value)
     restore_changes = {fname: d["old"] for fname, d in (entry.get("changes") or {}).items()}
     restore_diffs = {
         fname: {"old": d.get("new"), "new": d.get("old")}
         for fname, d in (entry.get("changes") or {}).items()
     }
     try:
-        if entry.get("action") == "delete":
+        action = entry.get("action")
+        if action == "delete":
             require_typed_confirmation(
-                req.confirm_phrase, RESTORE_CONFIRM_PHRASE, req.confirm_key, req.key_value
+                req.confirm_phrase, RESTORE_CONFIRM_PHRASE, req.confirm_key, key_val
             )
             values = dict(restore_changes)
-            values.setdefault(req.key_column, req.key_value)
+            values.setdefault(key_col, key_val)
             n = insert_generic_row(
                 _creds(), req.database, req.schema_name, req.table, values,
+            )
+        elif action == "create":
+            require_typed_confirmation(
+                req.confirm_phrase, RESTORE_CONFIRM_PHRASE, req.confirm_key, key_val
+            )
+            n = delete_generic_row(
+                _creds(), req.database, req.schema_name, req.table, key_col, key_val,
             )
         else:
             n = update_generic_row(
                 _creds(), req.database, req.schema_name, req.table,
-                req.key_column, req.key_value, restore_changes,
+                key_col, key_val, restore_changes,
             )
         add_generic_edit_history_entry(
             req.database, req.schema_name, req.table,
-            req.key_column, req.key_value, restore_diffs, action="restore",
+            key_col, key_val, restore_diffs, action="restore",
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -534,7 +559,7 @@ def generic_restore(req: GenericRestoreRequest) -> Dict[str, Any]:
         raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Restore failed: {exc}") from exc
-    return {"updated": n, "action": entry.get("action")}
+    return {"updated": n, "action": entry.get("action"), "key_column": key_col, "key_value": key_val}
 
 
 @app.delete("/api/generic-history/{entry_id}")

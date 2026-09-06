@@ -382,6 +382,10 @@ def test_health_and_meta_without_database() -> None:
     assert b"cq-delete-row" in page.content
     assert b"data-crud=\"create\"" in page.content
     assert b"id=\"cq-tpl-create\"" in page.content
+    assert b"id=\"cq-table-hist\"" in page.content
+    assert b"id=\"cq-crud-confirm\"" in page.content
+    assert b"loadTableHist" in page.content
+    assert b"confirmCqTypedRestore" in page.content
     templates = client.get("/api/query/templates", params={"schema": "cam", "table": "loan_folder_mapping"})
     assert templates.status_code == 200
     assert templates.json()["templates"]["read"]["runnable"] is True
@@ -549,6 +553,123 @@ def test_generic_delete_restore_integration() -> None:
         os.unlink(path)
 
 
+def test_resolve_row_key() -> None:
+    from loan_id_resolver import resolve_row_key
+
+    assert resolve_row_key({"id": "1", "name": "a"}, "name") == ("name", "a")
+    assert resolve_row_key({"id": "1", "name": "a"}) == ("id", "1")
+    assert resolve_row_key({"name": "a", "note": ""}) == ("name", "a")
+    try:
+        resolve_row_key({"name": "", "note": None})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("empty values must fail")
+
+
+def test_generic_create_update_restore_integration() -> None:
+    """Create and update write table history; restore undoes each like delete."""
+    from fastapi.testclient import TestClient
+    import app as appmod
+    import loan_id_resolver as lir
+
+    handle, path = tempfile.mkstemp(suffix=".json")
+    os.close(handle)
+    old_hist = lir.GENERIC_EDIT_HISTORY_FILE
+    cur = _FakeCur(rowcount=1)
+    creds = {"host": "h", "port": 5432, "user": "u", "password": "p", "connect_timeout": 5}
+    loc = {"database": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping"}
+    try:
+        lir.GENERIC_EDIT_HISTORY_FILE = path
+        lir.save_generic_edit_history([])
+        with patch.object(appmod, "_creds", return_value=creds), patch.object(
+            lir, "connect", side_effect=lambda cfg: _FakeConn(cur)
+        ):
+            client = TestClient(appmod.app)
+            ins = client.post(
+                "/api/generic-row/insert",
+                json={
+                    **loc,
+                    "confirm_phrase": "CREATE",
+                    "confirm_table": "loan_folder_mapping",
+                    "values": {"id": "N-1", "status": "new"},
+                },
+            )
+            assert ins.status_code == 200, ins.text
+            assert ins.json()["inserted"] == 1
+            assert ins.json()["key_column"] == "id"
+            assert ins.json()["key_value"] == "N-1"
+
+            table_hist = client.get(
+                "/api/generic-history",
+                params={"db": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping"},
+            )
+            assert table_hist.status_code == 200
+            created = table_hist.json()["entries"]
+            assert len(created) == 1
+            assert created[0]["action"] == "create"
+            create_id = created[0]["id"]
+
+            no_typed = client.post(
+                "/api/generic-restore",
+                json={**loc, "key_column": "id", "key_value": "N-1", "entry_id": create_id},
+            )
+            assert no_typed.status_code == 400
+            assert "RESTORE" in no_typed.json()["detail"]
+
+            undone = client.post(
+                "/api/generic-restore",
+                json={
+                    **loc,
+                    "key_column": "id",
+                    "key_value": "N-1",
+                    "entry_id": create_id,
+                    "confirm_phrase": "RESTORE",
+                    "confirm_key": "N-1",
+                },
+            )
+            assert undone.status_code == 200, undone.text
+            assert undone.json()["action"] == "create"
+            assert undone.json()["key_column"] == "id"
+            assert len(cur.executed) >= 2
+
+            edited = client.put(
+                "/api/generic-row",
+                json={
+                    **loc,
+                    "key_column": "id",
+                    "key_value": "N-1",
+                    "changes": {"status": "closed"},
+                    "diffs": {"status": {"old": "new", "new": "closed"}},
+                },
+            )
+            assert edited.status_code == 200, edited.text
+            hist = client.get(
+                "/api/generic-history",
+                params={"db": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping"},
+            )
+            actions = [e["action"] for e in hist.json()["entries"]]
+            assert actions[0] == "edit"
+            assert "create" in actions
+            assert "restore" in actions
+            edit_id = hist.json()["entries"][0]["id"]
+
+            restored_edit = client.post(
+                "/api/generic-restore",
+                json={**loc, "key_column": "id", "key_value": "N-1", "entry_id": edit_id},
+            )
+            assert restored_edit.status_code == 200, restored_edit.text
+            assert restored_edit.json()["action"] == "edit"
+            after = client.get(
+                "/api/generic-history",
+                params={"db": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping"},
+            )
+            assert after.json()["entries"][0]["action"] == "restore"
+    finally:
+        lir.GENERIC_EDIT_HISTORY_FILE = old_hist
+        os.unlink(path)
+
+
 def test_require_typed_confirmation_and_snapshot() -> None:
     from loan_id_resolver import (
         DELETE_CONFIRM_PHRASE,
@@ -588,6 +709,8 @@ def main() -> int:
         test_desktop_main_starts_server_and_opens_browser,
         test_health_and_meta_without_database,
         test_generic_delete_restore_integration,
+        test_resolve_row_key,
+        test_generic_create_update_restore_integration,
         test_require_typed_confirmation_and_snapshot,
     ]
     failed = 0
