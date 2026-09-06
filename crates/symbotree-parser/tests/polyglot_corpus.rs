@@ -29,9 +29,22 @@ fn expected_root_kind(language: Language) -> &'static str {
         | Language::Typescript
         | Language::Tsx
         | Language::Java
-        | Language::Sql => "program",
+        | Language::Sql
+        | Language::Php => "program",
         Language::Cpp => "translation_unit",
-        Language::Xml => "document",
+        Language::Xml | Language::Html | Language::Json => "document",
+        Language::Css => "stylesheet",
+        Language::Yaml => "stream",
+        Language::Ruby | Language::Bash | Language::Groovy => "program",
+        Language::Csharp | Language::Scala => "compilation_unit",
+        Language::Elixir => "source",
+        Language::Lua => "chunk",
+        Language::Toml | Language::Markdown | Language::Svelte | Language::Ini => "document",
+        Language::Protobuf => "source_file",
+        Language::Haskell => "haskell",
+        Language::EmbeddedTemplate => "template",
+        Language::Make => "makefile",
+        Language::Properties => "file",
         Language::Unknown => "unknown",
     }
 }
@@ -99,15 +112,24 @@ fn assert_positions_consistent(node: &AstNode, source: &str) {
 fn source_has_comment_marker(source: &str, language: Language) -> bool {
     // Avoid false positives from URLs (`https://...`) and C/C++ preprocessor
     // lines (`#include`) by requiring grammar-appropriate comment markers.
-    if source.contains("<!--") || source.contains("/*") {
+    if source.contains("<!--") || source.contains("/*") || source.contains("<%#") {
         return true;
     }
     source.lines().any(|line| {
         let trimmed = line.trim_start();
         match language {
-            Language::Python => trimmed.starts_with('#'),
-            Language::Sql => trimmed.starts_with("--"),
-            Language::Xml => false, // XML comments are only `<!-- ... -->`
+            Language::Python
+            | Language::Yaml
+            | Language::Ruby
+            | Language::Elixir
+            | Language::Bash
+            | Language::Toml
+            | Language::Make
+            | Language::Properties
+            | Language::Ini => trimmed.starts_with('#'),
+            Language::Sql | Language::Lua | Language::Haskell => trimmed.starts_with("--"),
+            Language::EmbeddedTemplate => trimmed.starts_with("<%#"),
+            Language::Xml | Language::Html | Language::Json | Language::Markdown => false,
             _ => trimmed.starts_with("//"),
         }
     })
@@ -197,6 +219,27 @@ fn polyglot_corpus_has_ten_files_per_target_language() {
         Language::Javascript,
         Language::Typescript,
         Language::Tsx,
+        Language::Html,
+        Language::Css,
+        Language::Json,
+        Language::Yaml,
+        Language::Php,
+        Language::Ruby,
+        Language::Csharp,
+        Language::Elixir,
+        Language::Scala,
+        Language::Lua,
+        Language::Bash,
+        Language::Toml,
+        Language::Markdown,
+        Language::Protobuf,
+        Language::Svelte,
+        Language::EmbeddedTemplate,
+        Language::Make,
+        Language::Properties,
+        Language::Groovy,
+        Language::Ini,
+        Language::Haskell,
     ];
     for language in required {
         let (_, files) = by_lang
@@ -227,7 +270,10 @@ fn polyglot_corpus_parses_with_positions_and_graph_sizes() {
                 panic!("failed to parse corpus fixture {path_str}: {e:#}");
             });
 
-            assert_eq!(result.language, language);
+            assert_eq!(
+                result.language, language,
+                "language mismatch for {path_str}"
+            );
             assert_eq!(
                 result.root.kind, expected_root,
                 "unexpected root kind for {path_str}"
@@ -243,7 +289,11 @@ fn polyglot_corpus_parses_with_positions_and_graph_sizes() {
                 result.root.children.len()
             );
             assert_eq!(result.root.start_byte, 0);
-            assert_eq!(result.root.end_byte, source.len());
+            assert_eq!(
+                result.root.end_byte,
+                source.len(),
+                "root span does not cover source for {path_str}"
+            );
             assert_eq!(result.root.start_row, 0);
             assert_eq!(result.root.start_column, 0);
 

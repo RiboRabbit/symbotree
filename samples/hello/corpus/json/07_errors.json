@@ -1,0 +1,6 @@
+{
+  "errors": [
+    { "code": "AUTH_REQUIRED", "status": 401 },
+    { "code": "NOT_FOUND", "status": 404 }
+  ]
+}

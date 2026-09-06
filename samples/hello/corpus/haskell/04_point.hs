@@ -1,0 +1,2 @@
+-- Point.
+data Point = Point { x :: Int, y :: Int }

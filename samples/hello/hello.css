@@ -1,0 +1,9 @@
+/* Greeting theme. */
+body {
+  color: #222;
+  font-family: sans-serif;
+}
+
+h1 {
+  letter-spacing: 0.02em;
+}

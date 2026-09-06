@@ -1,0 +1,3 @@
+// Clamp.
+syntax = "proto3";
+message Clamp { int32 value = 1; int32 lo = 2; int32 hi = 3; }

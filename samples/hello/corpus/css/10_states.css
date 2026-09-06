@@ -1,0 +1,9 @@
+/* Button states. */
+.btn[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn.is-busy::after {
+  content: "...";
+}

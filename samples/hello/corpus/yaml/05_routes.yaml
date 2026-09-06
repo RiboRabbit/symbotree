@@ -1,0 +1,8 @@
+# Route table
+routes:
+  - path: /
+    handler: home
+  - path: /health
+    handler: healthz
+  - path: /login
+    handler: login

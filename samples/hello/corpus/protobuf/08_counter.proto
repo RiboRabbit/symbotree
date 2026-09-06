@@ -1,0 +1,3 @@
+// Counter.
+syntax = "proto3";
+message Counter { int32 value = 1; }

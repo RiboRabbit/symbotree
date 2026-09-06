@@ -1,0 +1,3 @@
+// Constants-ish.
+syntax = "proto3";
+message Config { string service = 1; int32 port = 2; }

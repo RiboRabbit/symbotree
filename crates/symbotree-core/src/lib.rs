@@ -60,12 +60,55 @@ pub enum Language {
     Kotlin,
     Xml,
     Sql,
+    /// `.html` / `.htm` markup (PARSER-105).
+    Html,
+    /// `.css` stylesheets (PARSER-105).
+    Css,
+    /// `.json` / `.webmanifest` payloads and web manifests (PARSER-105).
+    Json,
+    /// `.yaml` / `.yml` deploy and API config (PARSER-105).
+    Yaml,
+    /// `.php` / `.phtml` server-rendered web backends (PARSER-105).
+    Php,
+    /// `.rb` / `.rake` — Rails and other Ruby web backends (PARSER-105).
+    Ruby,
+    /// `.cs` — ASP.NET / C# web backends (PARSER-105).
+    Csharp,
+    /// `.ex` / `.exs` — Phoenix (PARSER-105).
+    Elixir,
+    /// `.scala` / `.sc` — Play / Akka HTTP (PARSER-105).
+    Scala,
+    /// `.lua` — OpenResty / Nginx Lua (PARSER-105).
+    Lua,
+    /// `.sh` / `.bash` — deploy and CI scripts (PARSER-105).
+    Bash,
+    /// `.toml` — Cargo / pyproject / service config (PARSER-105).
+    Toml,
+    /// `.md` / `.markdown` — docs and READMEs (PARSER-105).
+    Markdown,
+    /// `.proto` — gRPC / Connect API contracts (PARSER-105).
+    Protobuf,
+    /// `.svelte` — Svelte components (PARSER-105).
+    Svelte,
+    /// `.erb` / `.ejs` — embedded HTML templates (PARSER-105).
+    EmbeddedTemplate,
+    /// `Makefile` / `.mk` (PARSER-105).
+    Make,
+    /// `.properties` — Spring / Java web config (PARSER-105).
+    Properties,
+    /// `.groovy` / `.gradle` — Gradle build scripts (PARSER-105).
+    Groovy,
+    /// `.ini` — service and PHP-style config (PARSER-105).
+    Ini,
+    /// `.hs` — Yesod / Servant (PARSER-105).
+    Haskell,
     Unknown,
 }
 
 impl Language {
     pub fn from_path(path: &str) -> Self {
         let lower = path.to_ascii_lowercase();
+        let file_name = lower.rsplit(['/', '\\']).next().unwrap_or(&lower);
         if lower.ends_with(".py") {
             Self::Python
         } else if lower.ends_with(".rs") {
@@ -94,6 +137,48 @@ impl Language {
             Self::Xml
         } else if lower.ends_with(".sql") {
             Self::Sql
+        } else if lower.ends_with(".html") || lower.ends_with(".htm") {
+            Self::Html
+        } else if lower.ends_with(".css") {
+            Self::Css
+        } else if lower.ends_with(".json") || lower.ends_with(".webmanifest") {
+            Self::Json
+        } else if lower.ends_with(".yaml") || lower.ends_with(".yml") {
+            Self::Yaml
+        } else if lower.ends_with(".php") || lower.ends_with(".phtml") {
+            Self::Php
+        } else if lower.ends_with(".rb") || lower.ends_with(".rake") {
+            Self::Ruby
+        } else if lower.ends_with(".cs") {
+            Self::Csharp
+        } else if lower.ends_with(".ex") || lower.ends_with(".exs") {
+            Self::Elixir
+        } else if lower.ends_with(".scala") || lower.ends_with(".sc") {
+            Self::Scala
+        } else if lower.ends_with(".lua") {
+            Self::Lua
+        } else if lower.ends_with(".sh") || lower.ends_with(".bash") {
+            Self::Bash
+        } else if lower.ends_with(".toml") {
+            Self::Toml
+        } else if lower.ends_with(".md") || lower.ends_with(".markdown") {
+            Self::Markdown
+        } else if lower.ends_with(".proto") {
+            Self::Protobuf
+        } else if lower.ends_with(".svelte") {
+            Self::Svelte
+        } else if lower.ends_with(".erb") || lower.ends_with(".ejs") {
+            Self::EmbeddedTemplate
+        } else if file_name == "makefile" || file_name == "gnumakefile" || lower.ends_with(".mk") {
+            Self::Make
+        } else if lower.ends_with(".properties") {
+            Self::Properties
+        } else if lower.ends_with(".groovy") || lower.ends_with(".gradle") {
+            Self::Groovy
+        } else if lower.ends_with(".ini") {
+            Self::Ini
+        } else if lower.ends_with(".hs") {
+            Self::Haskell
         } else {
             Self::Unknown
         }
@@ -112,6 +197,27 @@ impl Language {
             Self::Kotlin => "kotlin",
             Self::Xml => "xml",
             Self::Sql => "sql",
+            Self::Html => "html",
+            Self::Css => "css",
+            Self::Json => "json",
+            Self::Yaml => "yaml",
+            Self::Php => "php",
+            Self::Ruby => "ruby",
+            Self::Csharp => "csharp",
+            Self::Elixir => "elixir",
+            Self::Scala => "scala",
+            Self::Lua => "lua",
+            Self::Bash => "bash",
+            Self::Toml => "toml",
+            Self::Markdown => "markdown",
+            Self::Protobuf => "protobuf",
+            Self::Svelte => "svelte",
+            Self::EmbeddedTemplate => "embedded_template",
+            Self::Make => "make",
+            Self::Properties => "properties",
+            Self::Groovy => "groovy",
+            Self::Ini => "ini",
+            Self::Haskell => "haskell",
             Self::Unknown => "unknown",
         }
     }
@@ -297,6 +403,37 @@ mod tests {
         assert_eq!(Language::from_path("build.gradle.kts"), Language::Kotlin);
         assert_eq!(Language::from_path("pom.xml"), Language::Xml);
         assert_eq!(Language::from_path("schema.sql"), Language::Sql);
+        assert_eq!(Language::from_path("index.html"), Language::Html);
+        assert_eq!(Language::from_path("legacy.htm"), Language::Html);
+        assert_eq!(Language::from_path("app.css"), Language::Css);
+        assert_eq!(Language::from_path("package.json"), Language::Json);
+        assert_eq!(Language::from_path("site.webmanifest"), Language::Json);
+        assert_eq!(Language::from_path("compose.yaml"), Language::Yaml);
+        assert_eq!(Language::from_path("ci.yml"), Language::Yaml);
+        assert_eq!(Language::from_path("index.php"), Language::Php);
+        assert_eq!(Language::from_path("form.phtml"), Language::Php);
+        assert_eq!(Language::from_path("app.rb"), Language::Ruby);
+        assert_eq!(Language::from_path("Home.cs"), Language::Csharp);
+        assert_eq!(Language::from_path("router.ex"), Language::Elixir);
+        assert_eq!(Language::from_path("mix.exs"), Language::Elixir);
+        assert_eq!(Language::from_path("Api.scala"), Language::Scala);
+        assert_eq!(Language::from_path("access.lua"), Language::Lua);
+        assert_eq!(Language::from_path("deploy.sh"), Language::Bash);
+        assert_eq!(Language::from_path("Cargo.toml"), Language::Toml);
+        assert_eq!(Language::from_path("README.md"), Language::Markdown);
+        assert_eq!(Language::from_path("api.proto"), Language::Protobuf);
+        assert_eq!(Language::from_path("Widget.svelte"), Language::Svelte);
+        assert_eq!(
+            Language::from_path("show.html.erb"),
+            Language::EmbeddedTemplate
+        );
+        assert_eq!(Language::from_path("page.ejs"), Language::EmbeddedTemplate);
+        assert_eq!(Language::from_path("Makefile"), Language::Make);
+        assert_eq!(Language::from_path("rules.mk"), Language::Make);
+        assert_eq!(Language::from_path("app.properties"), Language::Properties);
+        assert_eq!(Language::from_path("build.gradle"), Language::Groovy);
+        assert_eq!(Language::from_path("php.ini"), Language::Ini);
+        assert_eq!(Language::from_path("Main.hs"), Language::Haskell);
         assert_eq!(Language::from_path("README"), Language::Unknown);
     }
 

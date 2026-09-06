@@ -1,0 +1,7 @@
+{
+  "id": "svc-1",
+  "ready": true,
+  "replicas": 3,
+  "tags": ["web", "api"],
+  "meta": null
+}

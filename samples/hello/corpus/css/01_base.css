@@ -1,0 +1,9 @@
+/* Base document theme. */
+:root {
+  --ink: #222;
+}
+
+body {
+  color: var(--ink);
+  font-family: sans-serif;
+}

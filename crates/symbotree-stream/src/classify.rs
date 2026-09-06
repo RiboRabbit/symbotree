@@ -92,7 +92,16 @@ impl IntentOp {
 pub fn classify_kind(kind: &str) -> Option<IntentOp> {
     match kind {
         "translation_unit" | "module" | "source_file" | "program" | "document"
-        | "compilation_unit" => Some(IntentOp::Module),
+        | "compilation_unit"
+        // PARSER-105: CSS / YAML roots. Do not reuse kinds already owned by
+        // the existing polyglot set (e.g. XML `element`, JS `object`).
+        | "stylesheet"
+        | "stream"
+        | "chunk"
+        | "template"
+        | "makefile"
+        | "source"
+        | "haskell" => Some(IntentOp::Module),
 
         "function_definition"
         | "function_item"
@@ -180,7 +189,13 @@ pub fn classify_kind(kind: &str) -> Option<IntentOp> {
         | "import_from_statement"
         | "use_declaration"
         | "mod_item"
-        | "namespace_definition" => Some(IntentOp::Decl),
+        | "namespace_definition"
+        // PARSER-105 web markup / stylesheet / API kinds that do not collide
+        // with the existing PARSER-101 / CTXPACK-1901 grammars.
+        | "start_tag"
+        | "self_closing_tag"
+        | "pair"
+        | "block_mapping_pair" => Some(IntentOp::Decl),
 
         "primitive_type"
         | "type_identifier"
@@ -210,7 +225,14 @@ pub fn classify_kind(kind: &str) -> Option<IntentOp> {
         | "trait_item"
         | "impl_item"
         | "object_declaration"
-        | "companion_object" => Some(IntentOp::Class),
+        | "companion_object"
+        | "script_element"
+        | "style_element"
+        | "rule_set"
+        | "media_statement"
+        | "keyframes_statement"
+        | "block_mapping"
+        | "flow_mapping" => Some(IntentOp::Class),
 
         "match_expression" | "match_statement" | "switch_statement" | "switch_expression"
         | "when_expression" | "case_statement" => Some(IntentOp::Match),
@@ -225,7 +247,11 @@ pub fn classify_kind(kind: &str) -> Option<IntentOp> {
         | "property_identifier"
         | "shorthand_property_identifier"
         | "name"
-        | "property_identifier_pattern" => Some(IntentOp::Ident),
+        | "property_identifier_pattern"
+        | "tag_name"
+        | "attribute_name"
+        | "property_name"
+        | "class_name" => Some(IntentOp::Ident),
 
         "number_literal"
         | "integer_literal"
@@ -241,7 +267,13 @@ pub fn classify_kind(kind: &str) -> Option<IntentOp> {
         | "none"
         | "boolean_literal"
         | "raw_string_literal"
-        | "interpreted_string_literal" => Some(IntentOp::Lit),
+        | "interpreted_string_literal"
+        // PARSER-105: CSS / YAML literals. Do not classify JS/TS `number`.
+        | "integer_value"
+        | "float_value"
+        | "color_value"
+        | "plain_value"
+        | "plain_scalar" => Some(IntentOp::Lit),
 
         "#MACRO" => Some(IntentOp::Macro),
 
@@ -289,5 +321,29 @@ mod tests {
             classify_kind("abstract_method_signature"),
             Some(IntentOp::Func)
         );
+    }
+
+    /// PARSER-105: web markup / stylesheet / API kinds classify without
+    /// stealing XML `element` or JS/TS `object` / `number`.
+    #[test]
+    fn classifies_web_application_kinds() {
+        assert_eq!(classify_kind("stylesheet"), Some(IntentOp::Module));
+        assert_eq!(classify_kind("stream"), Some(IntentOp::Module));
+        assert_eq!(classify_kind("chunk"), Some(IntentOp::Module));
+        assert_eq!(classify_kind("template"), Some(IntentOp::Module));
+        assert_eq!(classify_kind("makefile"), Some(IntentOp::Module));
+        assert_eq!(classify_kind("source"), Some(IntentOp::Module));
+        assert_eq!(classify_kind("haskell"), Some(IntentOp::Module));
+        assert_eq!(classify_kind("rule_set"), Some(IntentOp::Class));
+        assert_eq!(classify_kind("script_element"), Some(IntentOp::Class));
+        assert_eq!(classify_kind("start_tag"), Some(IntentOp::Decl));
+        assert_eq!(classify_kind("pair"), Some(IntentOp::Decl));
+        assert_eq!(classify_kind("tag_name"), Some(IntentOp::Ident));
+        assert_eq!(classify_kind("property_name"), Some(IntentOp::Ident));
+        assert_eq!(classify_kind("color_value"), Some(IntentOp::Lit));
+        assert_eq!(classify_kind("plain_scalar"), Some(IntentOp::Lit));
+        assert_eq!(classify_kind("element"), None);
+        assert_eq!(classify_kind("object"), None);
+        assert_eq!(classify_kind("number"), None);
     }
 }

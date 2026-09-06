@@ -1,0 +1,6 @@
+# Mixed scalars
+service: web
+ready: true
+replicas: 3
+notes: >
+  hello,  symbotree

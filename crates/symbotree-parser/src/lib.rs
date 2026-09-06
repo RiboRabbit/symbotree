@@ -88,6 +88,27 @@ fn language_grammar(language: Language) -> Result<tree_sitter::Language> {
         Language::Kotlin => Ok(tree_sitter_kotlin_ng::LANGUAGE.into()),
         Language::Xml => Ok(tree_sitter_xml::LANGUAGE_XML.into()),
         Language::Sql => Ok(tree_sitter_sequel::LANGUAGE.into()),
+        Language::Html => Ok(tree_sitter_html::LANGUAGE.into()),
+        Language::Css => Ok(tree_sitter_css::LANGUAGE.into()),
+        Language::Json => Ok(tree_sitter_json::LANGUAGE.into()),
+        Language::Yaml => Ok(tree_sitter_yaml::LANGUAGE.into()),
+        Language::Php => Ok(tree_sitter_php::LANGUAGE_PHP.into()),
+        Language::Ruby => Ok(tree_sitter_ruby::LANGUAGE.into()),
+        Language::Csharp => Ok(tree_sitter_c_sharp::LANGUAGE.into()),
+        Language::Elixir => Ok(tree_sitter_elixir::LANGUAGE.into()),
+        Language::Scala => Ok(tree_sitter_scala::LANGUAGE.into()),
+        Language::Lua => Ok(tree_sitter_lua::LANGUAGE.into()),
+        Language::Bash => Ok(tree_sitter_bash::LANGUAGE.into()),
+        Language::Toml => Ok(tree_sitter_toml_ng::LANGUAGE.into()),
+        Language::Markdown => Ok(tree_sitter_md::LANGUAGE.into()),
+        Language::Protobuf => Ok(tree_sitter_proto::LANGUAGE.into()),
+        Language::Svelte => Ok(tree_sitter_svelte_ng::LANGUAGE.into()),
+        Language::EmbeddedTemplate => Ok(tree_sitter_embedded_template::LANGUAGE.into()),
+        Language::Make => Ok(tree_sitter_make::LANGUAGE.into()),
+        Language::Properties => Ok(tree_sitter_properties::LANGUAGE.into()),
+        Language::Groovy => Ok(tree_sitter_groovy::LANGUAGE.into()),
+        Language::Ini => Ok(tree_sitter_ini::LANGUAGE.into()),
+        Language::Haskell => Ok(tree_sitter_haskell::LANGUAGE.into()),
         Language::Unknown => Err(anyhow!("cannot load grammar for unknown language")),
     }
 }
@@ -461,6 +482,145 @@ mod tests {
         let result = parse_source("query.sql", src, Language::Sql).unwrap();
         assert_eq!(result.root.kind, "program");
         assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_html_document() {
+        let src = "<!DOCTYPE html><html><body><h1>hello</h1></body></html>\n";
+        let result = parse_source("index.html", src, Language::Html).unwrap();
+        assert_eq!(result.root.kind, "document");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_css_stylesheet() {
+        let src = "body { color: #222; }\n";
+        let result = parse_source("app.css", src, Language::Css).unwrap();
+        assert_eq!(result.root.kind, "stylesheet");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_json_object() {
+        let src = r#"{"ok": true, "count": 2}"#;
+        let result = parse_source("payload.json", src, Language::Json).unwrap();
+        assert_eq!(result.root.kind, "document");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_yaml_mapping() {
+        let src = "service: api\nreplicas: 2\n";
+        let result = parse_source("compose.yaml", src, Language::Yaml).unwrap();
+        assert_eq!(result.root.kind, "stream");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_php_function() {
+        let src = "<?php function greet($name) { return $name; }\n";
+        let result = parse_source("index.php", src, Language::Php).unwrap();
+        assert_eq!(result.root.kind, "program");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_fullstack_web_snippets() {
+        let cases = [
+            (
+                Language::Ruby,
+                "app.rb",
+                "def greet(name)\n  \"hello, #{name}\"\nend\n",
+            ),
+            (
+                Language::Csharp,
+                "Home.cs",
+                "public class Home { public string Greet() { return \"hello\"; } }\n",
+            ),
+            (
+                Language::Elixir,
+                "router.ex",
+                "defmodule Hello do\n  def greet, do: \"hello\"\nend\n",
+            ),
+            (
+                Language::Scala,
+                "Api.scala",
+                "object Api { def greet: String = \"hello\" }\n",
+            ),
+            (
+                Language::Lua,
+                "access.lua",
+                "local function greet(name)\n  return name\nend\n",
+            ),
+            (Language::Bash, "deploy.sh", "greet() {\n  echo hello\n}\n"),
+            (
+                Language::Toml,
+                "app.toml",
+                "[package]\nname = \"hello\"\nversion = \"0.1.0\"\n",
+            ),
+            (
+                Language::Markdown,
+                "README.md",
+                "# Hello\n\n<!-- note -->\n\nhello, symbotree\n",
+            ),
+            (
+                Language::Protobuf,
+                "api.proto",
+                "syntax = \"proto3\";\nmessage Hello { string name = 1; }\n",
+            ),
+            (
+                Language::Svelte,
+                "Widget.svelte",
+                "<script>let name = \"symbotree\";</script>\n<h1>hello, {name}</h1>\n",
+            ),
+            (
+                Language::EmbeddedTemplate,
+                "show.erb",
+                "<h1><%= greet %></h1>\n",
+            ),
+            (Language::Make, "hello.mk", "all:\n\t@echo hello\n"),
+            (
+                Language::Properties,
+                "app.properties",
+                "app.name=hello\napp.port=8080\n",
+            ),
+            (
+                Language::Groovy,
+                "build.gradle",
+                "task greet { doLast { println 'hello' } }\n",
+            ),
+            (Language::Ini, "php.ini", "[php]\nmemory_limit = 128M\n"),
+            (
+                Language::Haskell,
+                "Main.hs",
+                "greet :: String -> String\ngreet name = name\n",
+            ),
+        ];
+        let mut failures = Vec::new();
+        for (language, path, src) in cases {
+            match parse_source(path, src, language) {
+                Ok(result) if result.node_count > 1 => {
+                    eprintln!(
+                        "OK {} root={} nodes={}",
+                        language.as_str(),
+                        result.root.kind,
+                        result.node_count
+                    );
+                }
+                Ok(result) => failures.push(format!(
+                    "{} root={} nodes={}",
+                    language.as_str(),
+                    result.root.kind,
+                    result.node_count
+                )),
+                Err(err) => failures.push(format!("{}: {err:#}", language.as_str())),
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "fullstack grammar failures:\n{}",
+            failures.join("\n")
+        );
     }
 
     #[test]
@@ -864,6 +1024,31 @@ int main() {\n    return add(1, 2);\n}\n";
     }
 
     #[test]
+    fn fixture_html() {
+        assert_parse_fixture("samples/hello/hello.html", "document");
+    }
+
+    #[test]
+    fn fixture_css() {
+        assert_parse_fixture("samples/hello/hello.css", "stylesheet");
+    }
+
+    #[test]
+    fn fixture_json() {
+        assert_parse_fixture("samples/hello/hello.json", "document");
+    }
+
+    #[test]
+    fn fixture_yaml() {
+        assert_parse_fixture("samples/hello/hello.yaml", "stream");
+    }
+
+    #[test]
+    fn fixture_php() {
+        assert_parse_fixture("samples/hello/hello.php", "program");
+    }
+
+    #[test]
     fn fixture_cpp_nested_ifdef() {
         let path = workspace_root().join("samples/cpp-macros/nested_ifdef.hpp");
         let result = parse_file(path.to_str().unwrap()).unwrap();
@@ -902,6 +1087,94 @@ int main() {\n    return add(1, 2);\n}\n";
         assert_eq!(
             Language::from_path(root.join("samples/hello/query.sql").to_str().unwrap()),
             Language::Sql
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.html").to_str().unwrap()),
+            Language::Html
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.css").to_str().unwrap()),
+            Language::Css
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.json").to_str().unwrap()),
+            Language::Json
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.yaml").to_str().unwrap()),
+            Language::Yaml
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.php").to_str().unwrap()),
+            Language::Php
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.rb").to_str().unwrap()),
+            Language::Ruby
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.cs").to_str().unwrap()),
+            Language::Csharp
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.ex").to_str().unwrap()),
+            Language::Elixir
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.scala").to_str().unwrap()),
+            Language::Scala
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.lua").to_str().unwrap()),
+            Language::Lua
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.sh").to_str().unwrap()),
+            Language::Bash
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.toml").to_str().unwrap()),
+            Language::Toml
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.md").to_str().unwrap()),
+            Language::Markdown
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.proto").to_str().unwrap()),
+            Language::Protobuf
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.svelte").to_str().unwrap()),
+            Language::Svelte
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.erb").to_str().unwrap()),
+            Language::EmbeddedTemplate
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.mk").to_str().unwrap()),
+            Language::Make
+        );
+        assert_eq!(
+            Language::from_path(
+                root.join("samples/hello/hello.properties")
+                    .to_str()
+                    .unwrap()
+            ),
+            Language::Properties
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.groovy").to_str().unwrap()),
+            Language::Groovy
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.ini").to_str().unwrap()),
+            Language::Ini
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.hs").to_str().unwrap()),
+            Language::Haskell
         );
         assert_eq!(
             Language::from_path(

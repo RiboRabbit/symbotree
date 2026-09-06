@@ -1,0 +1,4 @@
+# Counter
+
+
+`inc` adds one.
