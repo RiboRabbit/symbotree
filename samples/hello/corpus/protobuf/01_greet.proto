@@ -1,0 +1,3 @@
+// Greeting message.
+syntax = "proto3";
+message Hello { string name = 1; }

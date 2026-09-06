@@ -1,0 +1,4 @@
+# Mixed
+name = "hello"
+ready = true
+replicas = 2

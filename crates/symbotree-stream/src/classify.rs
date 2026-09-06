@@ -96,7 +96,12 @@ pub fn classify_kind(kind: &str) -> Option<IntentOp> {
         // PARSER-105: CSS / YAML roots. Do not reuse kinds already owned by
         // the existing polyglot set (e.g. XML `element`, JS `object`).
         | "stylesheet"
-        | "stream" => Some(IntentOp::Module),
+        | "stream"
+        | "chunk"
+        | "template"
+        | "makefile"
+        | "source"
+        | "haskell" => Some(IntentOp::Module),
 
         "function_definition"
         | "function_item"
@@ -324,6 +329,11 @@ mod tests {
     fn classifies_web_application_kinds() {
         assert_eq!(classify_kind("stylesheet"), Some(IntentOp::Module));
         assert_eq!(classify_kind("stream"), Some(IntentOp::Module));
+        assert_eq!(classify_kind("chunk"), Some(IntentOp::Module));
+        assert_eq!(classify_kind("template"), Some(IntentOp::Module));
+        assert_eq!(classify_kind("makefile"), Some(IntentOp::Module));
+        assert_eq!(classify_kind("source"), Some(IntentOp::Module));
+        assert_eq!(classify_kind("haskell"), Some(IntentOp::Module));
         assert_eq!(classify_kind("rule_set"), Some(IntentOp::Class));
         assert_eq!(classify_kind("script_element"), Some(IntentOp::Class));
         assert_eq!(classify_kind("start_tag"), Some(IntentOp::Decl));

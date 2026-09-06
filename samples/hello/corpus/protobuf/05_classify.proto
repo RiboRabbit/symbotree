@@ -1,0 +1,3 @@
+// Status.
+syntax = "proto3";
+enum Status { OK = 0; ERR = 1; }

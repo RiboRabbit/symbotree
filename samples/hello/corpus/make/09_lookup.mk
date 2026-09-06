@@ -1,0 +1,3 @@
+# Lookup.
+print-%:
+	@echo $*

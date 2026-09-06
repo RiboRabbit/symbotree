@@ -290,6 +290,14 @@ fn collect_symbols(
         (Language::Javascript, "function_declaration") => Some(LspSymbolKind::Function),
         (Language::Php, "function_definition") => Some(LspSymbolKind::Function),
         (Language::Php, "method_declaration") => Some(LspSymbolKind::Method),
+        (Language::Ruby, "method") => Some(LspSymbolKind::Function),
+        (Language::Ruby, "singleton_method") => Some(LspSymbolKind::Method),
+        (Language::Csharp, "method_declaration") => Some(LspSymbolKind::Method),
+        (Language::Lua, "function_declaration") => Some(LspSymbolKind::Function),
+        (Language::Bash, "function_definition") => Some(LspSymbolKind::Function),
+        (Language::Scala, "function_definition") => Some(LspSymbolKind::Function),
+        (Language::Haskell, "function") => Some(LspSymbolKind::Function),
+        (Language::Groovy, "function_declaration") => Some(LspSymbolKind::Function),
         // CTXPACK-1901: TypeScript/TSX share the JavaScript declaration rule
         // and add class members as `method_definition`.
         (Language::Typescript | Language::Tsx, "function_declaration") => {

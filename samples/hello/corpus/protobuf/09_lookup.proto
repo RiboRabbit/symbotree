@@ -1,0 +1,3 @@
+// Lookup.
+syntax = "proto3";
+message Lookup { string key = 1; }

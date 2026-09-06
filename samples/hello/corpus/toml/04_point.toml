@@ -1,0 +1,4 @@
+# Features
+[features]
+default = ["web"]
+web = []

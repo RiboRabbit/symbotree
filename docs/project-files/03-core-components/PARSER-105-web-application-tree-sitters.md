@@ -21,14 +21,32 @@ The workspace pins `tree-sitter = "0.24"`. Grammar crates must expose the
 | JSON | `tree-sitter-json` | 0.24.x | `package.json`, manifests, API payloads; exact 0.24 match |
 | YAML | `tree-sitter-yaml` | 0.7.0 | Compose / CI / OpenAPI. Pinned `=0.7.0` — 0.7.2 targets tree-sitter 0.25 |
 | PHP | `tree-sitter-php` | 0.23.11 | Server-rendered backends; last ABI-14 `LANGUAGE_PHP` crate |
+| Ruby | `tree-sitter-ruby` | 0.23.1 | Rails / Rack backends |
+| C# | `tree-sitter-c-sharp` | 0.23.1 | ASP.NET |
+| Elixir | `tree-sitter-elixir` | 0.3.5 | Phoenix |
+| Scala | `tree-sitter-scala` | 0.24.1 | Play / Akka HTTP |
+| Lua | `tree-sitter-lua` | 0.2.0 | OpenResty |
+| Bash | `tree-sitter-bash` | 0.23.3 | deploy / CI scripts |
+| TOML | `tree-sitter-toml-ng` | 0.7.0 | Cargo / pyproject / service config |
+| Markdown | `tree-sitter-md` | 0.3.2 | docs (0.5.1 is ABI 15) |
+| Protobuf | `tree-sitter-proto` | 0.2.0 | gRPC / Connect contracts |
+| Svelte | `tree-sitter-svelte-ng` | 1.0.2 | Svelte components |
+| ERB / EJS | `tree-sitter-embedded-template` | 0.23.2 | server-rendered HTML templates |
+| Make | `tree-sitter-make` | 1.1.1 | build / deploy |
+| Properties | `tree-sitter-properties` | 0.3.0 | Spring config |
+| Groovy | `tree-sitter-groovy` | 0.1.2 | Gradle |
+| INI | `tree-sitter-ini` | 1.3.0 | service / PHP-style config |
+| Haskell | `tree-sitter-haskell` | 0.23.1 | Yesod / Servant |
 
 Deferred (incompatible or too immature for this pin):
 
 - `tree-sitter-css` 0.25, `tree-sitter-yaml` 0.7.2, `tree-sitter-php` 0.24.2 — ABI 15 / tree-sitter 0.25
 - `tree-sitter-graphql` 0.2.1 — ABI 15 only; 0.0.1 is the old 0.20 API
 - `tree-sitter-scss` 1.0.0 — old `language()` API
-- Vue / Svelte crates — 0.0.x / 0.25-only bindings
-- `tree-sitter-toml` 0.20 — old ABI
+- Vue crates — 0.0.x / 0.26-only bindings
+- `tree-sitter-swift` 0.7.3, `tree-sitter-jinja2` 0.0.13, `tree-sitter-md` 0.5.1 — ABI 15
+- `tree-sitter-containerfile` / HCL / Nginx / Prisma / PowerShell — ABI 15+ or old 0.20 API
+- `tree-sitter-toml` 0.20 — old ABI (use `tree-sitter-toml-ng`)
 
 ## Integration
 
