@@ -119,7 +119,24 @@ A sequence mark is offsets into `text` (or item `text` with `itemId`):
 
 `start`/`end` must spell the word exactly. `kind` may also be `highlight`.
 
-Frames need a real `src`: `/media/<docId>/file.png` or a `data:image/…` URL. Do not invent http image links. If there are no pictures, do not fake a sequence — tell them to select the word in the app and attach frames.
+Frames are either a picture or a typed card (same 16:9 stage):
+
+```json
+{ "kind": "image", "src": "/media/<docId>/file.png", "caption": "First attempt." }
+```
+
+```json
+{
+  "kind": "card",
+  "title": "Same key",
+  "body": "Request → wait → retry. Same body.",
+  "mark": "loop",
+  "svg": "",
+  "caption": "Say this if they ask why a new key double-charges."
+}
+```
+
+`mark` is one of `to` `from` `both` `loop` `up` `down` `ok` `warn` `same` `add` `break`. `svg` is optional inline `<svg>…</svg>` — no scripts. Picture `src` must be `/media/<docId>/…` or `data:image/…`. If they have no pictures, write cards instead of inventing image URLs.
 
 ## Coverage
 

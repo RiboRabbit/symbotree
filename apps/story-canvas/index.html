@@ -128,15 +128,16 @@
 
   <div class="modal" id="seq-modal" hidden>
     <div class="sheet">
-      <h3>Image sequence</h3>
-      <p>These frames play when someone clicks the selected word. Name them in order — img one, img two.</p>
+      <h3>Sequence</h3>
+      <p>Pictures and cards play when someone clicks the word. Mix them. Cards hold extra type, arrows, or a small SVG.</p>
       <label class="field">Word / label
         <input id="seq-label" type="text" />
       </label>
       <div class="frames" id="frames"></div>
       <p id="seq-error" class="error"></p>
       <div class="row">
-        <button type="button" class="ghost ink" id="seq-add">Add frame</button>
+        <button type="button" class="ghost ink" id="seq-add">Add picture</button>
+        <button type="button" class="ghost ink" id="seq-add-card">Add card</button>
         <span class="spacer"></span>
         <button type="button" class="ghost ink" id="seq-cancel">Cancel</button>
         <button type="button" class="solid" id="seq-save">Attach</button>
@@ -147,6 +148,12 @@
   <div class="lightbox" id="lightbox" hidden>
     <div class="lightbox-card">
       <img id="lb-img" alt="" />
+      <div class="lb-card" id="lb-card" hidden>
+        <div class="lb-mark" id="lb-mark" aria-hidden="true"></div>
+        <h3 id="lb-card-title"></h3>
+        <p id="lb-card-body"></p>
+        <div class="lb-svg" id="lb-card-svg"></div>
+      </div>
       <div class="meta">
         <div>
           <div class="name" id="lb-name">img one</div>

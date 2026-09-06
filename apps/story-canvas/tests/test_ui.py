@@ -53,6 +53,11 @@ class UiContractTests(unittest.TestCase):
             "fold-coverage",
             "status",
             "keys",
+            "seq-add-card",
+            "lb-card",
+            "lb-card-title",
+            "lb-card-body",
+            "lb-card-svg",
         ):
             self.assertIn(f'id="{ident}"', HTML, ident)
 
@@ -85,6 +90,7 @@ class UiContractTests(unittest.TestCase):
             "TYPE_MARK",
             "toggleKeys",
             "toggleSkill",
+            "addCardRow",
             "appendTones",
             ".palette [data-insert]",
             "cover-bar",

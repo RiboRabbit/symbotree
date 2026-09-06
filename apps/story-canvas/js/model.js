@@ -60,6 +60,11 @@
     doc.version = VERSION;
     doc.blocks = Array.isArray(raw.blocks) ? raw.blocks : doc.blocks;
     doc.sequences = Array.isArray(raw.sequences) ? raw.sequences : [];
+    doc.sequences.forEach((seq) => {
+      seq.frames = Array.isArray(seq.frames)
+        ? seq.frames.map((frame, i) => normalizeFrame(frame, i))
+        : [];
+    });
     doc.coverage = raw.coverage && Array.isArray(raw.coverage.checked)
       ? { checked: raw.coverage.checked.slice() }
       : { checked: [] };
@@ -183,16 +188,60 @@
     return block;
   }
 
+  const CARD_MARKS = [
+    { id: "to", glyph: "→", label: "to" },
+    { id: "from", glyph: "←", label: "from" },
+    { id: "both", glyph: "↔", label: "both" },
+    { id: "loop", glyph: "↻", label: "loop" },
+    { id: "up", glyph: "↑", label: "up" },
+    { id: "down", glyph: "↓", label: "down" },
+    { id: "ok", glyph: "✓", label: "ok" },
+    { id: "warn", glyph: "!", label: "warn" },
+    { id: "same", glyph: "=", label: "same" },
+    { id: "add", glyph: "+", label: "add" },
+    { id: "break", glyph: "×", label: "break" },
+  ];
+
+  function markGlyph(id) {
+    const row = CARD_MARKS.find((item) => item.id === id);
+    return row ? row.glyph : "";
+  }
+
+  function sanitizeSvg(raw) {
+    if (!raw || typeof raw !== "string") return "";
+    const svg = raw.trim().slice(0, 8000);
+    if (!/^<svg[\s>]/i.test(svg) || !/<\/svg>\s*$/i.test(svg)) return "";
+    if (/<(script|foreignObject|iframe|object|embed)\b/i.test(svg)) return "";
+    if (/javascript:|data:text\/html/i.test(svg)) return "";
+    return svg.replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+  }
+
+  function normalizeFrame(frame, index) {
+    const src = (frame && frame.src) || "";
+    let kind = frame && frame.kind;
+    if (kind !== "card" && kind !== "image") {
+      kind = src || !(frame && (frame.title || frame.body || frame.mark || frame.svg))
+        ? "image"
+        : "card";
+    }
+    return {
+      id: (frame && frame.id) || uid("frm"),
+      name: (frame && frame.name) || (kind === "card" ? cardName(index) : frameName(index)),
+      kind,
+      src: kind === "image" ? src : "",
+      caption: (frame && frame.caption) || "",
+      title: (frame && frame.title) || "",
+      body: (frame && frame.body) || "",
+      mark: (frame && frame.mark) || "",
+      svg: sanitizeSvg((frame && frame.svg) || ""),
+    };
+  }
+
   function newSequence(label, frames) {
     return {
       id: uid("seq"),
       label: label || "sequence",
-      frames: (frames || []).map((frame, i) => ({
-        id: frame.id || uid("frm"),
-        name: frame.name || frameName(i),
-        src: frame.src,
-        caption: frame.caption || "",
-      })),
+      frames: (frames || []).map((frame, i) => normalizeFrame(frame, i)),
     };
   }
 
@@ -252,6 +301,11 @@
     return "img " + (words[index] || String(index + 1));
   }
 
+  function cardName(index) {
+    const words = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+    return "card " + (words[index] || String(index + 1));
+  }
+
   const svg = (bg, label, sub) =>
     "data:image/svg+xml," +
     encodeURIComponent(
@@ -288,6 +342,13 @@
       { src: svg("#1c1917", "1  ·  request", "POST /v2/charges  ·  key=idem_9f"), caption: "First attempt leaves the checkout." },
       { src: svg("#3f2a1d", "2  ·  429", "Retry-After: 400ms  ·  do not create a new key"), caption: "Backoff. Same key. Same body." },
       { src: svg("#1d3228", "3  ·  201", "Charge created once. UI shows paid."), caption: "Success path QA must see in the network panel." },
+      {
+        kind: "card",
+        title: "Same key",
+        body: "Request → wait → retry. Same body. Same key. That is the whole relationship.",
+        mark: "loop",
+        caption: "Say this if they ask why a new key would double-charge.",
+      },
     ]);
     const start = para.text.indexOf("timeline");
     para.marks = [
@@ -383,6 +444,10 @@
     remapMarks,
     applyText,
     newBlock,
+    CARD_MARKS,
+    markGlyph,
+    sanitizeSvg,
+    normalizeFrame,
     newSequence,
     moveBlock,
     nextTheme,
@@ -391,6 +456,7 @@
     nextCopyTitle,
     sameContent,
     frameName,
+    cardName,
     sampleDoc,
     starter,
   };

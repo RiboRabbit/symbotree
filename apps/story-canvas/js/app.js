@@ -704,8 +704,13 @@
   }
 
   function addFrameRow(frame) {
+    if (frame && frame.kind === "card") {
+      addCardRow(frame);
+      return;
+    }
     const row = document.createElement("div");
     row.className = "frame";
+    row.dataset.kind = "image";
     const idx = $$("#frames .frame").length;
     row.innerHTML = `
       <img alt="" />
@@ -714,7 +719,7 @@
         <input type="file" accept="image/*" capture="environment" />
         <input type="text" class="cap" placeholder="Caption (optional)" value="${escapeHtml((frame && frame.caption) || "")}" />
       </div>
-      <button type="button" class="ghost rm">Remove</button>`;
+      <button type="button" class="ghost ink rm">Remove</button>`;
     const img = $("img", row);
     if (frame && frame.src) {
       img.src = frame.src;
@@ -744,18 +749,73 @@
     $("#frames").appendChild(row);
   }
 
+  function addCardRow(frame) {
+    const row = document.createElement("div");
+    row.className = "frame is-card";
+    row.dataset.kind = "card";
+    row.dataset.mark = (frame && frame.mark) || "";
+    const idx = $$("#frames .frame").length;
+    const marks = M.CARD_MARKS.map(
+      (item) =>
+        `<button type="button" class="mark-chip${row.dataset.mark === item.id ? " on" : ""}" data-mark="${item.id}" title="${item.label}">${item.glyph}</button>`
+    ).join("");
+    row.innerHTML = `
+      <div class="card-preview" aria-hidden="true">${M.markGlyph(row.dataset.mark) || "◇"}</div>
+      <div>
+        <strong>${M.cardName(idx)}</strong>
+        <div class="mark-row">${marks}</div>
+        <input type="text" class="card-title" placeholder="Card title — the relationship" value="${escapeHtml((frame && frame.title) || "")}" />
+        <textarea class="card-body" placeholder="Type the extra beat. Arrows live in the marks above.">${escapeHtml((frame && frame.body) || "")}</textarea>
+        <textarea class="card-svg" placeholder="Optional SVG — a path, an arrow, a small diagram">${escapeHtml((frame && frame.svg) || "")}</textarea>
+        <input type="text" class="cap" placeholder="Caption (optional)" value="${escapeHtml((frame && frame.caption) || "")}" />
+      </div>
+      <button type="button" class="ghost ink rm">Remove</button>`;
+    const preview = $(".card-preview", row);
+    $$(".mark-chip", row).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = row.dataset.mark === btn.dataset.mark ? "" : btn.dataset.mark;
+        row.dataset.mark = next;
+        $$(".mark-chip", row).forEach((chip) => chip.classList.toggle("on", chip.dataset.mark === next));
+        preview.textContent = M.markGlyph(next) || "◇";
+      });
+    });
+    $(".rm", row).addEventListener("click", () => row.remove());
+    $("#frames").appendChild(row);
+  }
+
+  function readFrameRow(row, i) {
+    if (row.dataset.kind === "card") {
+      const title = ($(".card-title", row) && $(".card-title", row).value.trim()) || "";
+      const body = ($(".card-body", row) && $(".card-body", row).value.trim()) || "";
+      const svg = M.sanitizeSvg(($(".card-svg", row) && $(".card-svg", row).value) || "");
+      const mark = row.dataset.mark || "";
+      if (!title && !body && !mark && !svg) return null;
+      return {
+        kind: "card",
+        name: M.cardName(i),
+        title,
+        body,
+        mark,
+        svg,
+        caption: ($(".cap", row) && $(".cap", row).value) || "",
+      };
+    }
+    const src = row.dataset.src || ($("img", row) && $("img", row).src) || "";
+    if (!src || !(src.startsWith("data:image") || src.startsWith("/media/"))) return null;
+    return {
+      kind: "image",
+      name: M.frameName(i),
+      src,
+      caption: ($(".cap", row) && $(".cap", row).value) || "",
+    };
+  }
+
   function commitSequence() {
     const payload = JSON.parse($("#seq-modal").dataset.payload || "null");
     if (!payload) return;
-    const frames = $$("#frames .frame")
-      .map((row, i) => ({
-        name: M.frameName(i),
-        src: row.dataset.src || $("img", row).src,
-        caption: $(".cap", row).value,
-      }))
-      .filter((f) => f.src && (f.src.startsWith("data:image") || f.src.startsWith("/media/")));
+    const frames = $$("#frames .frame").map(readFrameRow).filter(Boolean);
     if (!frames.length) {
-      $("#seq-error").textContent = "Add at least one image.";
+      $("#seq-error").textContent = "Add a picture or a card.";
       return;
     }
     const seq = M.newSequence($("#seq-label").value || payload.text, frames);
@@ -787,12 +847,26 @@
     if (!lightbox) return;
     const frame = lightbox.seq.frames[lightbox.index];
     const img = $("#lb-img");
-    img.classList.remove("is-swap");
-    void img.offsetWidth;
-    img.classList.add("is-swap");
-    img.src = frame.src;
+    const card = $("#lb-card");
+    const isCard = frame.kind === "card";
+    img.hidden = isCard;
+    card.hidden = !isCard;
+    if (isCard) {
+      $("#lb-mark").textContent = M.markGlyph(frame.mark) || "";
+      $("#lb-card-title").textContent = frame.title || "Card";
+      $("#lb-card-body").textContent = frame.body || "";
+      $("#lb-card-svg").innerHTML = M.sanitizeSvg(frame.svg);
+      card.classList.remove("is-swap");
+      void card.offsetWidth;
+      card.classList.add("is-swap");
+    } else {
+      img.classList.remove("is-swap");
+      void img.offsetWidth;
+      img.classList.add("is-swap");
+      img.src = frame.src;
+    }
     $("#lb-name").textContent = frame.name;
-    $("#lb-cap").textContent = frame.caption || lightbox.seq.label;
+    $("#lb-cap").textContent = frame.caption || frame.title || lightbox.seq.label;
     $("#lb-count").textContent = `${lightbox.index + 1} / ${lightbox.seq.frames.length}`;
   }
 
@@ -1090,6 +1164,7 @@
   $("#pop-hl").addEventListener("click", () => addMark("highlight"));
   $("#pop-seq").addEventListener("click", () => addMark("sequence"));
   $("#seq-add").addEventListener("click", () => addFrameRow());
+  $("#seq-add-card").addEventListener("click", () => addFrameRow({ kind: "card" }));
   $("#seq-save").addEventListener("click", commitSequence);
   $("#seq-cancel").addEventListener("click", () => {
     $("#seq-modal").hidden = true;

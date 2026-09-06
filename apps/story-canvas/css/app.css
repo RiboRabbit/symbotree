@@ -966,13 +966,19 @@ body.is-boot .rail { animation: slide-rail 560ms 90ms var(--ease) both; }
 .sheet h3 { margin: 0 0 6px; font: 700 24px var(--font-doc); }
 .sheet p { margin: 0 0 14px; color: var(--ink-soft); }
 .field { display: grid; gap: 6px; font-weight: 550; margin-bottom: 14px; }
-.field input, .cap, .frame input[type="text"] {
+.field input, .cap, .frame input[type="text"], .frame textarea {
   width: 100%;
   padding: 9px 10px;
   border: 1px solid var(--paper-edge);
   border-radius: 10px;
   background: var(--paper-2);
   color: var(--ink);
+}
+.frame textarea {
+  min-height: 64px;
+  resize: vertical;
+  margin-top: 6px;
+  font: 14px/1.4 var(--font-ui);
 }
 .error { color: var(--warn); min-height: 1.2em; }
 .frames { display: grid; gap: 10px; margin: 0 0 14px; }
@@ -986,12 +992,49 @@ body.is-boot .rail { animation: slide-rail 560ms 90ms var(--ease) both; }
   border-radius: 12px;
   padding: 8px;
 }
-.frame img { width: 88px; height: 56px; object-fit: cover; border-radius: 8px; background: #ddd; }
+.frame.is-card { align-items: start; }
+.frame img, .card-preview {
+  width: 88px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #ddd;
+}
+.card-preview {
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  color: var(--copper);
+  font: 700 28px/1 var(--font-doc);
+}
+.mark-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0;
+}
+.mark-chip {
+  width: 28px;
+  height: 26px;
+  border: 1px solid var(--paper-edge);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 7px;
+  padding: 0;
+  font-size: 14px;
+}
+.mark-chip.on {
+  background: var(--copper-soft);
+  border-color: var(--copper);
+  color: var(--copper-deep);
+}
 .row { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
 
 .lightbox { background: rgba(6, 6, 8, 0.82); }
 .lightbox-card { width: min(980px, 100%); text-align: center; animation: rise 320ms var(--ease); }
-.lightbox-card img {
+.lightbox-card img,
+.lb-card {
   width: 100%;
   max-height: 68vh;
   object-fit: contain;
@@ -999,7 +1042,43 @@ body.is-boot .rail { animation: slide-rail 560ms 90ms var(--ease) both; }
   border-radius: 16px;
   box-shadow: var(--shadow);
 }
-.lightbox-card img.is-swap { animation: fade-in 280ms var(--ease); }
+.lightbox-card img.is-swap,
+.lb-card.is-swap { animation: fade-in 280ms var(--ease); }
+.lb-card {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  min-height: min(56vh, 520px);
+  aspect-ratio: 16 / 9;
+  padding: 36px 48px;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.4), transparent 90px),
+    var(--paper);
+  color: var(--ink);
+  text-align: center;
+}
+.lb-card[hidden] { display: none !important; }
+.lb-mark {
+  font: 700 42px/1 var(--font-doc);
+  color: var(--copper);
+  min-height: 0.8em;
+}
+.lb-card h3 {
+  margin: 0;
+  font: 700 clamp(28px, 4vw, 40px)/1.15 var(--font-doc);
+}
+.lb-card p {
+  margin: 0;
+  max-width: 28em;
+  font: 400 18px/1.5 var(--font-ui);
+  color: var(--ink-soft);
+}
+.lb-svg {
+  width: min(420px, 100%);
+  margin-top: 8px;
+}
+.lb-svg svg { width: 100%; height: auto; display: block; }
 .lightbox-card .meta {
   display: flex;
   align-items: center;
