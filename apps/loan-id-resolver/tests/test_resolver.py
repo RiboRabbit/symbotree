@@ -32,6 +32,7 @@ from loan_id_resolver import (  # noqa: E402
     pooler_mode,
     resource_dir,
     select_columns_for_probe,
+    build_crud_templates,
     lint_readonly_select,
     validate_readonly_select,
 )
@@ -154,6 +155,26 @@ def test_lint_readonly_select_reports_errors_and_warnings() -> None:
     assert any(i["code"] == "select_star" for i in star["issues"])
     unlimited = lint_readonly_select("SELECT carbn_loan_id FROM cam.loan_folder_mapping")
     assert any(i["code"] == "missing_limit" for i in unlimited["issues"])
+
+
+def test_build_crud_templates_quotes_and_verbs() -> None:
+    pack = build_crud_templates("cam", "loan_folder_mapping", ["id", "status"], extra_tables=["xfer"])
+    assert pack["key_column"] == "id"
+    read_sql = pack["templates"]["read"]["sql"]
+    assert 'SELECT "id", "status" FROM "cam"."loan_folder_mapping" LIMIT 100' in read_sql
+    assert "-- Or:" in read_sql
+    assert pack["templates"]["read"]["runnable"] is True
+    create_sql = pack["templates"]["create"]["sql"]
+    assert create_sql.startswith('INSERT INTO "cam"."loan_folder_mapping"')
+    assert pack["templates"]["create"]["runnable"] is False
+    assert "UPDATE" in pack["templates"]["update"]["sql"]
+    assert "DELETE FROM" in pack["templates"]["delete"]["sql"]
+    try:
+        build_crud_templates("", "t")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("empty schema must fail")
 
 
 def test_detect_single_table() -> None:
@@ -359,6 +380,12 @@ def test_health_and_meta_without_database() -> None:
     assert b"cq-lint" in page.content
     assert b"confirmCqDelete" in page.content
     assert b"cq-delete-row" in page.content
+    assert b"data-crud=\"create\"" in page.content
+    assert b"id=\"cq-tpl-create\"" in page.content
+    templates = client.get("/api/query/templates", params={"schema": "cam", "table": "loan_folder_mapping"})
+    assert templates.status_code == 200
+    assert templates.json()["templates"]["read"]["runnable"] is True
+    assert templates.json()["templates"]["delete"]["sql"].startswith("DELETE")
     detail = denied.json()["detail"].lower()
     assert "select" in detail or "disallowed" in detail or "keyword" in detail
 
@@ -505,6 +532,18 @@ def test_generic_delete_restore_integration() -> None:
             actions = [e["action"] for e in hist2.json()["entries"]]
             assert actions[0] == "restore"
             assert "delete" in actions
+
+            bad_ins = client.post(
+                "/api/generic-row/insert",
+                json={"database": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping", "confirm_phrase": "create", "confirm_table": "loan_folder_mapping", "values": {"id": "N-1"}},
+            )
+            assert bad_ins.status_code == 400
+            ins = client.post(
+                "/api/generic-row/insert",
+                json={"database": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping", "confirm_phrase": "CREATE", "confirm_table": "loan_folder_mapping", "values": {"id": "N-1", "status": "new"}},
+            )
+            assert ins.status_code == 200, ins.text
+            assert ins.json()["inserted"] == 1
     finally:
         lir.GENERIC_EDIT_HISTORY_FILE = old_hist
         os.unlink(path)
@@ -538,6 +577,7 @@ def main() -> int:
         test_validate_readonly_select_accepts_select_and_with,
         test_validate_readonly_select_rejects_writes_and_stacks,
         test_lint_readonly_select_reports_errors_and_warnings,
+        test_build_crud_templates_quotes_and_verbs,
         test_detect_single_table,
         test_extract_linked_ids_skips_noisy_reference_columns,
         test_recent_queries_roundtrip,

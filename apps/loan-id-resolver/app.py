@@ -38,9 +38,14 @@ from loan_id_resolver import (
     add_edit_history_entry,
     add_generic_edit_history_entry,
     add_recent_query,
+    CREATE_CONFIRM_PHRASE,
     DELETE_CONFIRM_PHRASE,
     RESTORE_CONFIRM_PHRASE,
+    build_crud_templates,
+    connect,
+    DBConfig,
     detect_single_table,
+    list_table_columns,
     discover_master_table_columns,
     fetch_loan_folder_mapping_row,
     get_edit_history_for_loan,
@@ -171,6 +176,17 @@ class GenericDeleteRequest(BaseModel):
     confirm_phrase: str = ""
     confirm_key: str = ""
     row: Dict[str, Any] = Field(default_factory=dict)
+
+    model_config = {"populate_by_name": True}
+
+
+class GenericInsertRequest(BaseModel):
+    database: str
+    schema_name: str = Field(alias="schema")
+    table: str
+    confirm_phrase: str = ""
+    confirm_table: str = ""
+    values: Dict[str, Any] = Field(default_factory=dict)
 
     model_config = {"populate_by_name": True}
 
@@ -324,6 +340,29 @@ def tables(db: str = Query(..., min_length=1), schema: str = Query(..., min_leng
         raise HTTPException(status_code=500, detail=f"Could not list tables: {exc}") from exc
 
 
+@app.get("/api/query/templates")
+def query_templates(
+    schema: str = Query(..., min_length=1),
+    table: str = Query(..., min_length=1),
+    db: str = Query(""),
+    extra: str = Query(""),
+) -> Dict[str, Any]:
+    cols: List[str] = []
+    if db:
+        try:
+            creds = load_shared_credentials()
+            cfg = DBConfig(dbname=db, **creds)
+            with connect(cfg) as conn:
+                cols = [c["name"] for c in list_table_columns(conn, db, schema, table)]
+        except Exception:
+            cols = []
+    extras = [part for part in extra.split(",") if part.strip()]
+    try:
+        return build_crud_templates(schema, table, cols, extra_tables=extras)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.post("/api/query")
 def custom_query(req: QueryRequest) -> Dict[str, Any]:
     try:
@@ -416,6 +455,32 @@ def delete_generic_row_endpoint(req: GenericDeleteRequest) -> Dict[str, Any]:
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Delete failed: {exc}") from exc
     return {"deleted": n}
+
+
+@app.post("/api/generic-row/insert")
+def insert_generic_row_endpoint(req: GenericInsertRequest) -> Dict[str, Any]:
+    try:
+        require_typed_confirmation(
+            req.confirm_phrase, CREATE_CONFIRM_PHRASE, req.confirm_table, req.table
+        )
+        values = {k: v for k, v in req.values.items() if k}
+        if not values:
+            raise ValueError("Insert requires at least one column value.")
+        n = insert_generic_row(_creds(), req.database, req.schema_name, req.table, values)
+        diffs = {k: {"old": None, "new": v} for k, v in values.items()}
+        key_col = next(iter(values))
+        key_val = values.get(key_col, req.table)
+        add_generic_edit_history_entry(
+            req.database, req.schema_name, req.table,
+            key_col, key_val, diffs, action="create",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Insert failed: {exc}") from exc
+    return {"inserted": n}
 
 
 @app.get("/api/generic-history")

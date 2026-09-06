@@ -1382,6 +1382,66 @@ def lint_readonly_select(sql: str) -> Dict[str, Any]:
     return {"ok": True, "cleaned": cleaned, "issues": issues}
 
 
+def quote_sql_ident(name: str) -> str:
+    return '"' + str(name).replace('"', '""') + '"'
+
+
+def build_crud_templates(
+    schema: str,
+    table: str,
+    columns: Optional[List[str]] = None,
+    key_column: Optional[str] = None,
+    extra_tables: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """SQL snippets imported into the query console for one schema.table."""
+    schema = (schema or "").strip()
+    table = (table or "").strip()
+    if not schema or not table:
+        raise ValueError("Select a schema and table first.")
+    ident = f"{quote_sql_ident(schema)}.{quote_sql_ident(table)}"
+    cols = [c for c in (columns or []) if str(c).strip()]
+    key = key_column or ("id" if "id" in cols else (cols[0] if cols else "id"))
+    col_sql = ", ".join(quote_sql_ident(c) for c in cols) if cols else "*"
+    insert_cols = cols or ["col"]
+    insert_list = ", ".join(quote_sql_ident(c) for c in insert_cols)
+    insert_vals = ", ".join("NULL" for _ in insert_cols)
+    set_cols = [c for c in cols if c != key] or (["col"] if not cols else cols)
+    set_sql = ", ".join(f"{quote_sql_ident(c)} = NULL" for c in set_cols)
+    extras = []
+    for other in extra_tables or []:
+        extras.append(f"-- Or:\n-- SELECT * FROM {quote_sql_ident(schema)}.{quote_sql_ident(other)} LIMIT 100")
+    extra_block = ("\n" + "\n".join(extras)) if extras else ""
+    templates = {
+        "read": {
+            "sql": f"SELECT {col_sql} FROM {ident} LIMIT 100{extra_block}",
+            "runnable": True,
+            "hint": "Runnable in the console. Then use Edit or Delete on the result.",
+        },
+        "create": {
+            "sql": f"INSERT INTO {ident} ({insert_list}) VALUES ({insert_vals})",
+            "runnable": False,
+            "hint": "Write SQL is not runnable here. Use Insert row below (type CREATE + table).",
+        },
+        "update": {
+            "sql": f"UPDATE {ident} SET {set_sql} WHERE {quote_sql_ident(key)} = NULL",
+            "runnable": False,
+            "hint": "Import Read, run it, then Save changes on the selected row.",
+        },
+        "delete": {
+            "sql": f"DELETE FROM {ident} WHERE {quote_sql_ident(key)} = NULL",
+            "runnable": False,
+            "hint": "Import Read, run it, then Delete row with typed DELETE + key.",
+        },
+    }
+    return {
+        "schema": schema,
+        "table": table,
+        "key_column": key,
+        "columns": cols,
+        "templates": templates,
+    }
+
+
 def run_custom_query(
     shared_creds: Dict[str, Any],
     db_name: str,
@@ -1685,6 +1745,7 @@ def update_generic_row(
 
 DELETE_CONFIRM_PHRASE = "DELETE"
 RESTORE_CONFIRM_PHRASE = "RESTORE"
+CREATE_CONFIRM_PHRASE = "CREATE"
 
 
 def require_typed_confirmation(phrase: str, expected_phrase: str, confirm_key: str, key_value: Any) -> None:

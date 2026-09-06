@@ -307,9 +307,15 @@
         <select id="cq-schema"></select>
         <label for="cq-tables">Table(s)</label>
         <select id="cq-tables" multiple size="8"></select>
-        <div class="row" style="margin-top:10px">
-          <button class="btn" id="cq-template">Insert template</button>
+        <p class="sidebar-title" style="margin-top:12px">CRUD templates</p>
+        <p class="muted" id="cq-tpl-hint">Select a table, then import a template.</p>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" id="cq-template" data-crud="read" disabled>Read</button>
+          <button class="btn" id="cq-tpl-create" data-crud="create" disabled>Create</button>
+          <button class="btn" id="cq-tpl-update" data-crud="update" disabled>Update</button>
+          <button class="btn" id="cq-tpl-delete" data-crud="delete" disabled>Delete</button>
         </div>
+        <div id="cq-insert-form"></div>
       </div>
       <div class="card">
         <p class="sidebar-title">Query</p>
@@ -690,7 +696,7 @@ function renderHistory(history) {
   if (!history.length) return "";
   return `<details open><summary>Edit history (${history.length})</summary>${history.map(e => {
     const ts = String(e.ts || "").slice(0,19).replace("T"," ");
-    const label = e.action === "delete" ? "Deleted" : e.action === "edit" ? "Edited" : e.action === "restore" ? "Restored" : esc(e.action || "Changed");
+    const label = e.action === "delete" ? "Deleted" : e.action === "create" ? "Created" : e.action === "edit" ? "Edited" : e.action === "restore" ? "Restored" : esc(e.action || "Changed");
     const changes = Object.entries(e.changes || {}).map(([k,d]) =>
       e.action === "delete"
         ? `<div><b>${esc(k)}</b>: <code>${esc(d.old)}</code></div>`
@@ -743,19 +749,102 @@ async function loadTables() {
     const data = await api(`/api/tables?db=${encodeURIComponent(db)}&schema=${encodeURIComponent(schema)}`);
     tsel.innerHTML = data.tables.map(t => `<option>${esc(t)}</option>`).join("");
   } catch { tsel.innerHTML = ""; }
+  refreshCrudTemplates();
 }
 document.getElementById("cq-db").addEventListener("change", loadSchemas);
 document.getElementById("cq-schema").addEventListener("change", loadTables);
-document.getElementById("cq-template").addEventListener("click", () => {
+document.getElementById("cq-tables").addEventListener("change", refreshCrudTemplates);
+
+let crudTemplates = null;
+
+function selectedTables() {
+  return [...document.getElementById("cq-tables").selectedOptions].map(o => o.value);
+}
+
+function setCrudButtonsEnabled(on) {
+  document.querySelectorAll("[data-crud]").forEach(btn => { btn.disabled = !on; });
+}
+
+async function refreshCrudTemplates() {
   const schema = document.getElementById("cq-schema").value;
-  const picked = [...document.getElementById("cq-tables").selectedOptions].map(o => o.value);
-  if (!picked.length) return;
+  const picked = selectedTables();
+  const hint = document.getElementById("cq-tpl-hint");
+  const form = document.getElementById("cq-insert-form");
+  if (form) form.innerHTML = "";
+  if (!schema || !picked.length) {
+    crudTemplates = null;
+    setCrudButtonsEnabled(false);
+    if (hint) hint.textContent = "Select a table, then import a template.";
+    return;
+  }
   const [primary, ...rest] = picked;
-  let sql = `SELECT * FROM ${schema}.${primary} LIMIT 100`;
-  for (const t of rest) sql += `\n-- Or:\n-- SELECT * FROM ${schema}.${t} LIMIT 100`;
-  document.getElementById("cq-sql").value = sql;
+  const db = document.getElementById("cq-db").value;
+  const extra = rest.join(",");
+  try {
+    const q = `/api/query/templates?schema=${encodeURIComponent(schema)}&table=${encodeURIComponent(primary)}&db=${encodeURIComponent(db)}&extra=${encodeURIComponent(extra)}`;
+    crudTemplates = await api(q);
+    setCrudButtonsEnabled(true);
+    if (hint) hint.textContent = `Templates for ${schema}.${primary}` + (crudTemplates.columns?.length ? ` · ${crudTemplates.columns.length} column(s)` : "");
+  } catch (e) {
+    crudTemplates = null;
+    setCrudButtonsEnabled(false);
+    if (hint) hint.textContent = e.message;
+  }
+}
+
+function importCrudTemplate(verb) {
+  if (!crudTemplates?.templates?.[verb]) return;
+  const pack = crudTemplates.templates[verb];
+  document.getElementById("cq-sql").value = pack.sql;
   lintQuery();
+  const hint = document.getElementById("cq-tpl-hint");
+  if (hint) hint.textContent = pack.hint || "";
+  if (verb === "create") renderInsertForm();
+  else {
+    const form = document.getElementById("cq-insert-form");
+    if (form) form.innerHTML = "";
+  }
+}
+
+document.querySelectorAll("[data-crud]").forEach(btn => {
+  btn.addEventListener("click", () => importCrudTemplate(btn.dataset.crud));
 });
+
+function renderInsertForm() {
+  const box = document.getElementById("cq-insert-form");
+  if (!box || !crudTemplates) return;
+  const cols = crudTemplates.columns.length ? crudTemplates.columns : ["col"];
+  const table = crudTemplates.table;
+  box.innerHTML = `<div class="warnbox" style="margin-top:10px">
+    <p class="sidebar-title">Insert row</p>
+    <p class="muted">Type <code>CREATE</code> and the table name to insert. Console Run stays read-only.</p>
+    <div class="fields">${cols.map(c => `<label>${esc(c)}<input data-ins="${esc(c)}" /></label>`).join("")}</div>
+    <div class="fields">
+      <label>Type CREATE<input id="cq-ins-phrase" autocomplete="off" spellcheck="false" /></label>
+      <label>Type table<input id="cq-ins-table" autocomplete="off" spellcheck="false" placeholder="${esc(table)}" /></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn primary" id="cq-ins-yes" disabled>Confirm insert</button>
+    </div>
+    <div id="cq-ins-status"></div>
+  </div>`;
+  bindTypedConfirm(box, "cq-ins-phrase", "cq-ins-table", "cq-ins-yes", "CREATE", table, async () => {
+    const values = {};
+    box.querySelectorAll("input[data-ins]").forEach(inp => { values[inp.dataset.ins] = inp.value; });
+    const status = document.getElementById("cq-ins-status");
+    try {
+      await api("/api/generic-row/insert", {method: "POST", body: JSON.stringify({
+        database: document.getElementById("cq-db").value,
+        schema: crudTemplates.schema,
+        table,
+        confirm_phrase: document.getElementById("cq-ins-phrase").value,
+        confirm_table: document.getElementById("cq-ins-table").value,
+        values,
+      })});
+      show(status, `<div class="ok">Inserted into ${esc(crudTemplates.schema)}.${esc(table)}.</div>`);
+    } catch (e) { show(status, `<div class="err">${esc(e.message)}</div>`); }
+  });
+}
 
 let lintTimer = null;
 function scheduleLint() {
