@@ -222,13 +222,120 @@ async def daemon_alive(socket_path: str, token: str, *, timeout_s: float = 2.0) 
     return "error" not in reply or reply.get("error") is None
 
 
-def read_token(token_file: Path) -> str:
-    env_token = os.environ.get("SYMBOTREE_RPC_TOKEN", "").strip()
-    if env_token:
-        return env_token
+#: Cloud Agent harbor for the workspace daemon bearer (never logged).
+DEFAULT_CURSOR_ENV_BEARER = Path("/home/runner/work/_temp/cursor-env/mcp.bearer")
+
+
+def cursor_env_token_files() -> list[Path]:
+    """Extra token files the local soak may already be using.
+
+    Cloud Agents often start `symbotreed` with `--token-file …/mcp.bearer`
+    while `.symbotree/rpc-token` is empty. Probe those before declaring the
+    soak down.
+    """
+    paths: list[Path] = []
+    env_dir = os.environ.get("CURSOR_ENV_DIR", "").strip()
+    if env_dir:
+        paths.append(Path(env_dir).expanduser() / "mcp.bearer")
+    if DEFAULT_CURSOR_ENV_BEARER not in paths:
+        paths.append(DEFAULT_CURSOR_ENV_BEARER)
+    return paths
+
+
+def token_candidates(token_file: Path) -> list[str]:
+    """Bearer values to try, first-wins, secrets never included in the list name."""
+    seen: set[str] = set()
+    out: list[str] = []
+
+    def add(raw: str) -> None:
+        token = raw.strip()
+        if token and token not in seen:
+            seen.add(token)
+            out.append(token)
+
+    add(os.environ.get("SYMBOTREE_RPC_TOKEN", ""))
     if token_file.is_file():
-        return token_file.read_text(encoding="utf-8").strip()
+        add(token_file.read_text(encoding="utf-8"))
+    for path in cursor_env_token_files():
+        if path.is_file():
+            add(path.read_text(encoding="utf-8"))
+    return out
+
+
+def read_token(token_file: Path) -> str:
+    candidates = token_candidates(token_file)
+    return candidates[0] if candidates else ""
+
+
+def _tool_names(reply: dict[str, Any]) -> list[str]:
+    result = reply.get("result")
+    if not isinstance(result, dict):
+        return []
+    names: list[str] = []
+    for item in result.get("tools") or []:
+        if isinstance(item, dict):
+            name = item.get("name")
+            if isinstance(name, str) and name:
+                names.append(name)
+        elif isinstance(item, str) and item:
+            names.append(item)
+    return names
+
+
+async def first_live_token(
+    socket_path: Path,
+    token_file: Path,
+    *,
+    timeout_s: float = 2.0,
+) -> str:
+    """Return the first candidate that can ping a live soak, else ''."""
+    if not socket_path.exists():
+        return ""
+    for token in token_candidates(token_file):
+        if await daemon_alive(str(socket_path), token, timeout_s=timeout_s):
+            return token
     return ""
+
+
+async def probe_local_soak(
+    socket_path: Path,
+    token_file: Path,
+    *,
+    timeout_s: float = 5.0,
+) -> dict[str, Any]:
+    """One-shot local-soak check. Never prints or returns the bearer."""
+    report: dict[str, Any] = {
+        "ok": False,
+        "socket": str(socket_path),
+        "socket_exists": socket_path.exists(),
+        "pack_context": False,
+        "query_ast_node": False,
+        "tools": [],
+        "error": None,
+    }
+    if not socket_path.exists():
+        report["error"] = "no_socket"
+        return report
+    token = await first_live_token(socket_path, token_file, timeout_s=min(2.0, timeout_s))
+    if not token:
+        report["error"] = "no_live_token" if token_candidates(token_file) else "no_token"
+        return report
+    reply = await local_rpc(
+        str(socket_path), token, "tools/list", {}, 1, timeout_s=timeout_s
+    )
+    if reply.get("error"):
+        err = reply["error"]
+        report["error"] = (
+            err.get("message") if isinstance(err, dict) else "tools/list failed"
+        )
+        return report
+    tools = _tool_names(reply)
+    report["ok"] = True
+    report["tools"] = tools
+    report["pack_context"] = "pack_context" in tools
+    report["query_ast_node"] = "query_ast_node" in tools
+    report["error"] = None
+    return report
 
 
 async def ensure_daemon(
@@ -240,8 +347,8 @@ async def ensure_daemon(
     startup_timeout_s: float,
 ) -> tuple[str, subprocess.Popen[bytes] | None]:
     """Return a usable bearer token, starting `symbotreed` when needed."""
-    token = read_token(token_file)
-    if token and await daemon_alive(str(socket_path), token):
+    token = await first_live_token(socket_path, token_file)
+    if token:
         return token, None
     if not autostart:
         raise BridgeError(
@@ -510,11 +617,14 @@ def config_snippet(root: Path, client: str = "cursor") -> str:
     )
 
 
-async def run(args: argparse.Namespace) -> int:
+def _resolve_paths(args: argparse.Namespace) -> tuple[Path, Path, Path]:
     root = workspace_root(args.workspace)
+    env_socket = os.environ.get("SYMBOTREE_MCP_SOCKET", "").strip()
     socket_path = (
         Path(args.socket).expanduser()
         if args.socket
+        else Path(env_socket).expanduser()
+        if env_socket
         else root / RUNTIME_DIR / DEFAULT_SOCKET_NAME
     )
     token_file = (
@@ -522,6 +632,50 @@ async def run(args: argparse.Namespace) -> int:
         if args.token_file
         else root / RUNTIME_DIR / DEFAULT_TOKEN_NAME
     )
+    return root, socket_path, token_file
+
+
+async def run_probe(args: argparse.Namespace) -> int:
+    _root, socket_path, token_file = _resolve_paths(args)
+    report = await probe_local_soak(socket_path, token_file)
+    print(json.dumps(report, indent=2))
+    if report.get("ok") and report.get("pack_context"):
+        return 0
+    if report.get("ok"):
+        return 1
+    return 2
+
+
+async def run_rpc(args: argparse.Namespace) -> int:
+    _root, socket_path, token_file = _resolve_paths(args)
+    try:
+        params = json.loads(args.params)
+    except json.JSONDecodeError as exc:
+        print(json.dumps({"error": f"bad --params: {exc}"}), file=sys.stderr)
+        return 2
+    if not isinstance(params, dict):
+        print(json.dumps({"error": "--params must be a JSON object"}), file=sys.stderr)
+        return 2
+    token = await first_live_token(socket_path, token_file)
+    if not token:
+        print(
+            json.dumps(
+                {
+                    "error": "local daemon unavailable",
+                    "socket": str(socket_path),
+                    "socket_exists": socket_path.exists(),
+                }
+            ),
+            file=sys.stderr,
+        )
+        return 2
+    reply = await local_rpc(str(socket_path), token, args.rpc, params, 1)
+    print(json.dumps(reply, indent=2))
+    return 0 if reply.get("error") is None else 1
+
+
+async def run(args: argparse.Namespace) -> int:
+    root, socket_path, token_file = _resolve_paths(args)
     started: subprocess.Popen[bytes] | None = None
     try:
         token, started = await ensure_daemon(
@@ -586,10 +740,35 @@ def main(argv: list[str] | None = None) -> int:
             f"({'|'.join(CONFIG_CLIENTS)}; default: cursor)"
         ),
     )
+    parser.add_argument(
+        "--probe",
+        action="store_true",
+        help=(
+            "Check the local MCP soak once (tools/list over the workspace "
+            "socket, no autostart) and print JSON: ok, pack_context, tools"
+        ),
+    )
+    parser.add_argument(
+        "--rpc",
+        default=None,
+        metavar="METHOD",
+        help="One-shot JSON-RPC method against the live soak (no autostart)",
+    )
+    parser.add_argument(
+        "--params",
+        default="{}",
+        help="JSON object for --rpc (default: {})",
+    )
     args = parser.parse_args(argv)
     if args.print_config:
         print(config_snippet(workspace_root(args.workspace), args.print_config))
         return 0
+    if args.probe:
+        args.autostart = False
+        return asyncio.run(run_probe(args))
+    if args.rpc:
+        args.autostart = False
+        return asyncio.run(run_rpc(args))
     return asyncio.run(run(args))
 
 

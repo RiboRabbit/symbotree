@@ -71,6 +71,8 @@ if [[ -f "${BRIDGE}" && -x "${BRIDGE}" ]] \
   && grep -q 'symbotreed' "${BRIDGE}" \
   && grep -q 'tools/call' "${BRIDGE}" \
   && grep -q -- '--print-config' "${BRIDGE}" \
+  && grep -q -- '--probe' "${BRIDGE}" \
+  && grep -q 'probe_local_soak' "${BRIDGE}" \
   && grep -q 'scope_pack_session' "${BRIDGE}" \
   && grep -q 'default_session_id' "${BRIDGE}" \
   && ! grep -q 'asyncio.start_server' "${BRIDGE}"; then

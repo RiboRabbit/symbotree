@@ -8,8 +8,7 @@ DOM work; the only server round-trip is a real search/edit/query.
 Run
 ---
     pip install -e .
-    cp .env.example .env      # fill in PGPASSWORD locally
-    loan-id-resolver-serve
+    loan-id-resolver-serve    # .env is optional; enter creds in the UI
 
 Or from this directory:
 
@@ -30,7 +29,6 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from loan_id_resolver import (
-    ALL_DATABASES,
     MASTER_DB,
     MASTER_KEY_COLUMN,
     MASTER_NON_EDITABLE_COLUMNS,
@@ -38,18 +36,43 @@ from loan_id_resolver import (
     add_edit_history_entry,
     add_generic_edit_history_entry,
     add_recent_query,
+    build_overall_history,
+    CREATE_CONFIRM_PHRASE,
+    DELETE_CONFIRM_PHRASE,
+    RESTORE_CONFIRM_PHRASE,
+    build_crud_templates,
+    connect,
+    db_engine,
+    listed_databases,
+    DBConfig,
     detect_single_table,
+    list_table_columns,
     discover_master_table_columns,
     fetch_loan_folder_mapping_row,
     get_edit_history_for_loan,
     get_generic_edit_history,
+    get_generic_edit_history_for_table,
+    resolve_row_key,
     list_schemas,
     list_tables,
+    list_columns,
     load_recent_queries,
+    load_console_draft,
+    save_console_draft,
+    apply_local_credentials,
+    clear_local_credentials,
+    credentials_status,
     load_shared_credentials,
+    reload_shared_credentials,
+    save_local_credentials,
     remove_edit_history_entry,
     remove_generic_edit_history_entry,
     remove_recent_query,
+    delete_generic_row,
+    insert_generic_row,
+    lint_readonly_select,
+    require_typed_confirmation,
+    snapshot_row_diffs,
     run_custom_query,
     run_search,
     save_recent_queries,
@@ -121,9 +144,28 @@ class QueryRequest(BaseModel):
     row_limit: int = 200
 
 
+class LintRequest(BaseModel):
+    sql: str = ""
+
+
 class RecentQueryRequest(BaseModel):
     database: str
     sql: str
+
+
+class ConsoleDraftRequest(BaseModel):
+    sql: str = ""
+    database: str = ""
+    row_limit: int = 200
+
+
+class CredentialsRequest(BaseModel):
+    host: str
+    port: int = 5432
+    user: str
+    password: str = ""
+    connect_timeout: int = 5
+    engine: str = "postgres"
 
 
 class GenericUpdateRequest(BaseModel):
@@ -145,26 +187,95 @@ class GenericRestoreRequest(BaseModel):
     key_column: str
     key_value: str
     entry_id: str
+    confirm_phrase: str = ""
+    confirm_key: str = ""
+
+    model_config = {"populate_by_name": True}
+
+
+class GenericDeleteRequest(BaseModel):
+    database: str
+    schema_name: str = Field(alias="schema")
+    table: str
+    key_column: str
+    key_value: str
+    confirm_phrase: str = ""
+    confirm_key: str = ""
+    row: Dict[str, Any] = Field(default_factory=dict)
+
+    model_config = {"populate_by_name": True}
+
+
+class GenericInsertRequest(BaseModel):
+    database: str
+    schema_name: str = Field(alias="schema")
+    table: str
+    confirm_phrase: str = ""
+    confirm_table: str = ""
+    key_column: str = ""
+    values: Dict[str, Any] = Field(default_factory=dict)
 
     model_config = {"populate_by_name": True}
 
 
 @app.get("/api/health")
 def health() -> Dict[str, Any]:
+    return credentials_status()
+
+
+@app.get("/api/credentials")
+def get_credentials() -> Dict[str, Any]:
+    return credentials_status()
+
+
+@app.post("/api/credentials")
+def put_credentials(req: CredentialsRequest) -> Dict[str, Any]:
+    host = (req.host or "").strip()
+    user = (req.user or "").strip()
+    password = req.password or ""
+    if not host or not user:
+        raise HTTPException(status_code=400, detail="Host and user are required.")
+    if req.port < 1 or req.port > 65535:
+        raise HTTPException(status_code=400, detail="Port must be between 1 and 65535.")
+    engine = (req.engine or "postgres").strip().lower()
+    if engine in {"mysql", "mariadb"}:
+        engine = "mysql"
+    elif engine in {"postgres", "postgresql", "pg"}:
+        engine = "postgres"
+    else:
+        raise HTTPException(status_code=400, detail="Engine must be postgres or mysql.")
+    values = {
+        "PGHOST": host,
+        "PGPORT": str(req.port),
+        "PGUSER": user,
+        "PGCONNECT_TIMEOUT": str(req.connect_timeout or 5),
+        "DB_ENGINE": engine,
+    }
+    if password:
+        values["PGPASSWORD"] = password
     try:
+        save_local_credentials(values)
+        apply_local_credentials(override=True)
         load_shared_credentials()
-        creds = True
-        missing = None
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except EnvironmentError as exc:
-        creds = False
-        missing = str(exc)
-    return {"ok": True, "credentials": creds, "missing": missing}
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return credentials_status()
+
+
+@app.delete("/api/credentials")
+def delete_credentials() -> Dict[str, Any]:
+    clear_local_credentials()
+    reload_shared_credentials()
+    return credentials_status()
 
 
 @app.get("/api/meta")
 def meta() -> Dict[str, Any]:
     return {
-        "databases": ALL_DATABASES,
+        "databases": listed_databases(),
+        "engine": db_engine(),
         "master_db": MASTER_DB,
         "master_key_column": MASTER_KEY_COLUMN,
         "non_editable": sorted(MASTER_NON_EDITABLE_COLUMNS),
@@ -182,6 +293,11 @@ def search(req: SearchRequest) -> Dict[str, Any]:
     value = req.value.strip()
     if not value:
         raise HTTPException(status_code=400, detail="Enter a value to search for.")
+    if db_engine() == "mysql":
+        raise HTTPException(
+            status_code=400,
+            detail="Loan search uses Postgres cam.loan_folder_mapping. Use Custom query for MySQL.",
+        )
     if not req.databases:
         raise HTTPException(status_code=400, detail="Select at least one database.")
     if req.search_mode not in ("auto", "static", "dynamic"):
@@ -298,6 +414,43 @@ def tables(db: str = Query(..., min_length=1), schema: str = Query(..., min_leng
         raise HTTPException(status_code=500, detail=f"Could not list tables: {exc}") from exc
 
 
+@app.get("/api/columns")
+def columns(
+    db: str = Query(..., min_length=1),
+    schema: str = Query(..., min_length=1),
+    table: str = Query(..., min_length=1),
+) -> Dict[str, Any]:
+    try:
+        return {"columns": list_columns(_creds(), db, schema, table)}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not list columns: {exc}") from exc
+
+
+@app.get("/api/query/templates")
+def query_templates(
+    schema: str = Query(..., min_length=1),
+    table: str = Query(..., min_length=1),
+    db: str = Query(""),
+    extra: str = Query(""),
+) -> Dict[str, Any]:
+    cols: List[str] = []
+    if db:
+        try:
+            creds = load_shared_credentials()
+            cfg = DBConfig(dbname=db, **creds)
+            with connect(cfg) as conn:
+                cols = [c["name"] for c in list_table_columns(conn, db, schema, table)]
+        except Exception:
+            cols = []
+    extras = [part for part in extra.split(",") if part.strip()]
+    try:
+        return build_crud_templates(schema, table, cols, extra_tables=extras)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.post("/api/query")
 def custom_query(req: QueryRequest) -> Dict[str, Any]:
     try:
@@ -316,6 +469,12 @@ def custom_query(req: QueryRequest) -> Dict[str, Any]:
     result["database"] = req.database
     result["sql"] = req.sql
     return result
+
+
+@app.post("/api/query/lint")
+def lint_query(req: LintRequest) -> Dict[str, Any]:
+    """Live lint for the query console. No database round-trip."""
+    return lint_readonly_select(req.sql)
 
 
 @app.get("/api/recents")
@@ -341,6 +500,16 @@ def delete_recent(query_id: str) -> Dict[str, Any]:
     return {"queries": remove_recent_query(query_id)}
 
 
+@app.get("/api/console-draft")
+def get_console_draft() -> Dict[str, Any]:
+    return {"draft": load_console_draft()}
+
+
+@app.put("/api/console-draft")
+def put_console_draft(req: ConsoleDraftRequest) -> Dict[str, Any]:
+    return {"draft": save_console_draft(req.sql, req.database, req.row_limit)}
+
+
 @app.put("/api/generic-row")
 def put_generic_row(req: GenericUpdateRequest) -> Dict[str, Any]:
     try:
@@ -360,17 +529,79 @@ def put_generic_row(req: GenericUpdateRequest) -> Dict[str, Any]:
     return {"updated": n}
 
 
+@app.post("/api/generic-row/delete")
+def delete_generic_row_endpoint(req: GenericDeleteRequest) -> Dict[str, Any]:
+    try:
+        require_typed_confirmation(
+            req.confirm_phrase, DELETE_CONFIRM_PHRASE, req.confirm_key, req.key_value
+        )
+        if not req.row:
+            raise ValueError("Delete requires the current row snapshot for history.")
+        n = delete_generic_row(
+            _creds(), req.database, req.schema_name, req.table,
+            req.key_column, req.key_value,
+        )
+        diffs = snapshot_row_diffs(req.row)
+        add_generic_edit_history_entry(
+            req.database, req.schema_name, req.table,
+            req.key_column, req.key_value, diffs, action="delete",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Delete failed: {exc}") from exc
+    return {"deleted": n}
+
+
+@app.post("/api/generic-row/insert")
+def insert_generic_row_endpoint(req: GenericInsertRequest) -> Dict[str, Any]:
+    try:
+        require_typed_confirmation(
+            req.confirm_phrase, CREATE_CONFIRM_PHRASE, req.confirm_table, req.table
+        )
+        values = {k: v for k, v in req.values.items() if k}
+        if not values:
+            raise ValueError("Insert requires at least one column value.")
+        n = insert_generic_row(_creds(), req.database, req.schema_name, req.table, values)
+        diffs = {k: {"old": None, "new": v} for k, v in values.items()}
+        key_col, key_val = resolve_row_key(values, req.key_column or None)
+        add_generic_edit_history_entry(
+            req.database, req.schema_name, req.table,
+            key_col, key_val, diffs, action="create",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Insert failed: {exc}") from exc
+    return {"inserted": n, "key_column": key_col, "key_value": str(key_val)}
+
+
+@app.get("/api/overall-history")
+def overall_history(
+    kind: str = "",
+    q: str = "",
+    limit: int = 200,
+) -> Dict[str, Any]:
+    return build_overall_history(kind=kind, query=q, limit=limit)
+
+
 @app.get("/api/generic-history")
 def generic_history(
     db: str,
     schema: str,
     table: str,
-    key_column: str,
-    key_value: str,
+    key_column: str = "",
+    key_value: str = "",
 ) -> Dict[str, Any]:
-    return {
-        "entries": get_generic_edit_history(db, schema, table, key_column, key_value)
-    }
+    if key_column and key_value != "":
+        entries = get_generic_edit_history(db, schema, table, key_column, key_value)
+    else:
+        entries = get_generic_edit_history_for_table(db, schema, table)
+    return {"entries": entries}
 
 
 @app.post("/api/generic-restore")
@@ -380,26 +611,59 @@ def generic_restore(req: GenericRestoreRequest) -> Dict[str, Any]:
     )
     entry = next((e for e in entries if e.get("id") == req.entry_id), None)
     if entry is None:
+        entry = next(
+            (
+                e
+                for e in get_generic_edit_history_for_table(
+                    req.database, req.schema_name, req.table
+                )
+                if e.get("id") == req.entry_id
+            ),
+            None,
+        )
+    if entry is None:
         raise HTTPException(status_code=404, detail="History entry not found.")
-    restore_changes = {fname: d["old"] for fname, d in entry["changes"].items()}
+    key_col = str(entry.get("key_column") or req.key_column)
+    key_val = str(entry.get("key_value") if entry.get("key_value") is not None else req.key_value)
+    restore_changes = {fname: d["old"] for fname, d in (entry.get("changes") or {}).items()}
     restore_diffs = {
-        fname: {"old": d["new"], "new": d["old"]}
-        for fname, d in entry["changes"].items()
+        fname: {"old": d.get("new"), "new": d.get("old")}
+        for fname, d in (entry.get("changes") or {}).items()
     }
     try:
-        n = update_generic_row(
-            _creds(), req.database, req.schema_name, req.table,
-            req.key_column, req.key_value, restore_changes,
-        )
+        action = entry.get("action")
+        if action == "delete":
+            require_typed_confirmation(
+                req.confirm_phrase, RESTORE_CONFIRM_PHRASE, req.confirm_key, key_val
+            )
+            values = dict(restore_changes)
+            values.setdefault(key_col, key_val)
+            n = insert_generic_row(
+                _creds(), req.database, req.schema_name, req.table, values,
+            )
+        elif action == "create":
+            require_typed_confirmation(
+                req.confirm_phrase, RESTORE_CONFIRM_PHRASE, req.confirm_key, key_val
+            )
+            n = delete_generic_row(
+                _creds(), req.database, req.schema_name, req.table, key_col, key_val,
+            )
+        else:
+            n = update_generic_row(
+                _creds(), req.database, req.schema_name, req.table,
+                key_col, key_val, restore_changes,
+            )
         add_generic_edit_history_entry(
             req.database, req.schema_name, req.table,
-            req.key_column, req.key_value, restore_diffs, action="restore",
+            key_col, key_val, restore_diffs, action="restore",
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except HTTPException:
         raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Restore failed: {exc}") from exc
-    return {"updated": n}
+    return {"updated": n, "action": entry.get("action"), "key_column": key_col, "key_value": key_val}
 
 
 @app.delete("/api/generic-history/{entry_id}")

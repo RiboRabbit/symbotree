@@ -111,6 +111,19 @@ def load_env_files() -> None:
 
 load_env_files()
 
+CREDENTIALS_FILE = os.path.join(os.path.expanduser("~"), ".loan_id_resolver_credentials.env")
+CREDENTIAL_KEYS = ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGCONNECT_TIMEOUT", "DB_ENGINE")
+ENGINE_POSTGRES = "postgres"
+ENGINE_MYSQL = "mysql"
+try:
+    import pymysql
+    import pymysql.cursors
+except ImportError:  # optional until MySQL is selected
+    pymysql = None  # type: ignore
+    pymysql_cursors = None  # type: ignore
+else:
+    pymysql_cursors = pymysql.cursors
+
 logging.basicConfig(
     level=os.environ.get("LOG_LEVEL", "INFO"),
     format="%(asctime)s %(levelname)-8s %(message)s",
@@ -132,6 +145,18 @@ class DBConfig:
     connect_timeout: int = 5
 
 
+def db_engine() -> str:
+    raw = (os.environ.get("DB_ENGINE") or "").strip().lower()
+    if raw in {"mysql", "mariadb"}:
+        return ENGINE_MYSQL
+    return ENGINE_POSTGRES
+
+
+def require_mysql_driver() -> None:
+    if pymysql is None:
+        raise RuntimeError("MySQL support needs PyMySQL. Install it with: pip install pymysql")
+
+
 def load_shared_credentials() -> Dict[str, Any]:
     """Read shared cluster credentials (everything but the database name)
     from the environment. Raises if anything required is missing."""
@@ -148,6 +173,121 @@ def load_shared_credentials() -> Dict[str, Any]:
         "password": os.environ["PGPASSWORD"],
         "connect_timeout": int(os.environ.get("PGCONNECT_TIMEOUT", "5")),
     }
+
+
+def load_local_credentials() -> Dict[str, str]:
+    """Read UI-saved cluster creds from the local persist file (not git)."""
+    out: Dict[str, str] = {}
+    try:
+        with open(CREDENTIALS_FILE, "r", encoding="utf-8") as fh:
+            lines = fh.readlines()
+    except (FileNotFoundError, OSError):
+        return out
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if key in CREDENTIAL_KEYS and value:
+            out[key] = value
+    return out
+
+
+def _dotenv_escape(value: str) -> str:
+    if any(ch in value for ch in " \t#\"'\\$"):
+        return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return value
+
+
+def save_local_credentials(values: Dict[str, str]) -> str:
+    """Write PG* keys to the local persist file with mode 0600."""
+    merged = load_local_credentials()
+    for key in CREDENTIAL_KEYS:
+        if key in values and values[key] not in (None, ""):
+            merged[key] = str(values[key])
+    engine = (merged.get("DB_ENGINE") or "postgres").strip().lower()
+    merged["DB_ENGINE"] = "mysql" if engine in {"mysql", "mariadb"} else "postgres"
+    required = ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD")
+    missing = [k for k in required if not merged.get(k)]
+    if missing:
+        raise ValueError("Need " + ", ".join(missing) + " to save credentials.")
+    path = CREDENTIALS_FILE
+    body = (
+        "# Local Loan ID Resolver credentials. Not for git.\n"
+        + "".join(f"{k}={_dotenv_escape(merged[k])}\n" for k in CREDENTIAL_KEYS if merged.get(k))
+    )
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(body)
+    os.replace(tmp, path)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return path
+
+
+def apply_local_credentials(*, override: bool = False) -> None:
+    """Copy persist-file keys into the process env (fill gaps, or replace)."""
+    stored = load_local_credentials()
+    if not stored:
+        return
+    for key, value in stored.items():
+        if override or not (os.environ.get(key) or "").strip():
+            os.environ[key] = value
+
+
+def clear_local_credentials() -> None:
+    try:
+        os.remove(CREDENTIALS_FILE)
+    except FileNotFoundError:
+        return
+
+
+def credentials_status() -> Dict[str, Any]:
+    """Health-shaped status. Never includes the password value."""
+    stored = load_local_credentials()
+    try:
+        load_shared_credentials()
+        ok = True
+        missing = None
+    except EnvironmentError as exc:
+        ok = False
+        missing = str(exc)
+    host = stored.get("PGHOST") or (os.environ.get("PGHOST") if ok else "") or ""
+    port = stored.get("PGPORT") or (os.environ.get("PGPORT") if ok else "") or ""
+    user = stored.get("PGUSER") or (os.environ.get("PGUSER") if ok else "") or ""
+    engine = db_engine()
+    if not port:
+        port = "3306" if engine == ENGINE_MYSQL else "5432"
+    return {
+        "ok": True,
+        "credentials": ok,
+        "missing": missing,
+        "source": ("local" if stored else "env") if ok else None,
+        "saved_locally": bool(stored),
+        "host": host,
+        "port": str(port),
+        "user": user,
+        "engine": engine,
+        "password_set": bool(stored.get("PGPASSWORD") or (ok and os.environ.get("PGPASSWORD"))),
+    }
+
+
+def reload_shared_credentials() -> None:
+    """Re-read .env then local persist. Persist wins when that file exists."""
+    for key in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "DB_ENGINE"):
+        os.environ.pop(key, None)
+    load_env_files()
+    apply_local_credentials(override=bool(load_local_credentials()))
+
+
+apply_local_credentials(override=bool(load_local_credentials()))
 
 
 # The full list of logical databases living on the cluster.
@@ -721,7 +861,76 @@ class PooledConnection:
         return getattr(self._conn, name)
 
 
+class MysqlConnection:
+    """Context-manager wrapper so `with connect(cfg)` works for PyMySQL."""
+
+    def __init__(self, conn: Any):
+        self._conn = conn
+
+    def __enter__(self) -> "MysqlConnection":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        try:
+            if getattr(self._conn, "open", False):
+                self._conn.rollback()
+        except Exception:
+            pass
+        try:
+            self._conn.close()
+        except Exception:
+            pass
+
+    def cursor(self, cursor_factory: Any = None):
+        if cursor_factory is not None and pymysql_cursors is not None:
+            return self._conn.cursor(pymysql_cursors.DictCursor)
+        return self._conn.cursor()
+
+    def set_session(self, **kwargs: Any) -> None:
+        if "autocommit" in kwargs:
+            self._conn.autocommit(bool(kwargs["autocommit"]))
+        if kwargs.get("readonly"):
+            with self._conn.cursor() as cur:
+                cur.execute("SET SESSION TRANSACTION READ ONLY")
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._conn, name)
+
+
+def connect_mysql(cfg: DBConfig, *, readonly: bool = False) -> MysqlConnection:
+    require_mysql_driver()
+    conn = pymysql.connect(
+        host=cfg.host,
+        port=int(cfg.port),
+        user=cfg.user,
+        password=cfg.password,
+        database=cfg.dbname,
+        connect_timeout=cfg.connect_timeout,
+        charset="utf8mb4",
+        autocommit=True,
+        read_timeout=15,
+        write_timeout=15,
+    )
+    wrapped = MysqlConnection(conn)
+    if readonly:
+        try:
+            wrapped.set_session(readonly=True, autocommit=True)
+        except Exception:
+            pass
+    return wrapped
+
+
 def connect(cfg: DBConfig, *, readonly: bool = False):
+    """Borrow a connection. Postgres uses the process pool; MySQL opens PyMySQL."""
+    if db_engine() == ENGINE_MYSQL:
+        return connect_mysql(cfg, readonly=readonly)
+    return connect_postgres(cfg, readonly=readonly)
+
+
+def connect_postgres(cfg: DBConfig, *, readonly: bool = False):
     """Borrow a process-wide pooled connection. Raises on failure;
     caller must close() / use as a context manager so the conn returns to the pool."""
     host, port = pool_endpoint(cfg)
@@ -883,11 +1092,34 @@ def list_table_columns(conn, db_name: str, schema: str, table: str) -> List[Dict
                 (schema, table),
             )
             cols = [{"name": r[0], "data_type": r[1]} for r in cur.fetchall()]
-    except psycopg2.Error:
+    except Exception:
         return []
     with _column_lock:
         _column_cache[key] = (time.monotonic(), cols)
     return cols
+
+
+def listed_databases() -> List[str]:
+    """Postgres: the known cluster list. MySQL: live SHOW-equivalent catalog."""
+    if db_engine() != ENGINE_MYSQL:
+        return list(ALL_DATABASES)
+    try:
+        return list_cluster_databases(load_shared_credentials())
+    except Exception:
+        return []
+
+
+def list_cluster_databases(shared_creds: Dict[str, Any]) -> List[str]:
+    cfg = DBConfig(dbname="information_schema", **shared_creds)
+    with connect(cfg) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT schema_name FROM information_schema.schemata "
+                "WHERE schema_name NOT IN "
+                "('information_schema','mysql','performance_schema','sys') "
+                "ORDER BY 1"
+            )
+            return [r[0] for r in cur.fetchall()]
 
 
 def build_probe_sql(
@@ -1280,6 +1512,18 @@ def run_search(
 
 def list_schemas(shared_creds: Dict[str, Any], db_name: str) -> List[str]:
     """List non-system schemas in a database."""
+    if db_engine() == ENGINE_MYSQL:
+        cfg = DBConfig(dbname=db_name, **shared_creds)
+        with connect(cfg) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT schema_name FROM information_schema.schemata "
+                    "WHERE schema_name NOT IN "
+                    "('information_schema','mysql','performance_schema','sys') "
+                    "ORDER BY 1"
+                )
+                names = [r[0] for r in cur.fetchall()]
+        return names or [db_name]
     cfg = DBConfig(dbname=db_name, **shared_creds)
     with connect(cfg) as conn:
         with conn.cursor() as cur:
@@ -1302,6 +1546,15 @@ def list_tables(shared_creds: Dict[str, Any], db_name: str, schema: str) -> List
                 (schema,),
             )
             return [r[0] for r in cur.fetchall()]
+
+
+def list_columns(
+    shared_creds: Dict[str, Any], db_name: str, schema: str, table: str
+) -> List[Dict[str, str]]:
+    """Column names and types for one table — same catalog as Browse schema."""
+    cfg = DBConfig(dbname=db_name, **shared_creds)
+    with connect(cfg) as conn:
+        return list_table_columns(conn, db_name, schema, table)
 
 
 # ---------------------------------------------------------------------------
@@ -1350,6 +1603,125 @@ def validate_readonly_select(sql: str) -> str:
     return cleaned
 
 
+def lint_readonly_select(sql: str) -> Dict[str, Any]:
+    """Structured lint for the query console. Reuses validate_readonly_select."""
+    try:
+        cleaned = validate_readonly_select(sql)
+    except ValueError as exc:
+        return {
+            "ok": False,
+            "cleaned": None,
+            "issues": [
+                {"severity": "error", "code": "readonly_select", "message": str(exc)}
+            ],
+        }
+    issues: List[Dict[str, str]] = []
+    if re.search(r"(?is)\bselect\s+\*", cleaned):
+        issues.append(
+            {
+                "severity": "warning",
+                "code": "select_star",
+                "message": "SELECT * pulls every column; prefer an explicit list on wide tables.",
+            }
+        )
+    if not re.search(r"(?is)\blimit\b", cleaned):
+        issues.append(
+            {
+                "severity": "warning",
+                "code": "missing_limit",
+                "message": "No LIMIT clause; the console still caps rows, but a LIMIT keeps the plan cheap.",
+            }
+        )
+    return {"ok": True, "cleaned": cleaned, "issues": issues}
+
+
+def select_console_statement(sql: str, cursor: int = 0) -> str:
+    """Pick the semicolon-delimited statement under `cursor`, like Dev Tools."""
+    text = sql or ""
+    parts: List[tuple] = []
+    start = 0
+    for i, ch in enumerate(text):
+        if ch != ";":
+            continue
+        chunk = text[start:i]
+        if chunk.strip():
+            parts.append((start, i, chunk.strip()))
+        start = i + 1
+    tail = text[start:]
+    if tail.strip():
+        parts.append((start, len(text), tail.strip()))
+    if not parts:
+        return text.strip()
+    pos = max(0, min(cursor, len(text)))
+    for begin, end, stmt in parts:
+        if begin <= pos <= end:
+            return stmt
+    return parts[-1][2]
+
+
+def quote_sql_ident(name: str) -> str:
+    if db_engine() == ENGINE_MYSQL:
+        return "`" + str(name).replace("`", "``") + "`"
+    return '"' + str(name).replace('"', '""') + '"'
+
+
+def build_crud_templates(
+    schema: str,
+    table: str,
+    columns: Optional[List[str]] = None,
+    key_column: Optional[str] = None,
+    extra_tables: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """SQL snippets imported into the query console for one schema.table."""
+    schema = (schema or "").strip()
+    table = (table or "").strip()
+    if not schema or not table:
+        raise ValueError("Select a schema and table first.")
+    ident = f"{quote_sql_ident(schema)}.{quote_sql_ident(table)}"
+    cols = [c for c in (columns or []) if str(c).strip()]
+    key = key_column or ("id" if "id" in cols else (cols[0] if cols else "id"))
+    col_sql = ", ".join(quote_sql_ident(c) for c in cols) if cols else "*"
+    insert_cols = cols or ["col"]
+    insert_list = ", ".join(quote_sql_ident(c) for c in insert_cols)
+    insert_vals = ", ".join("NULL" for _ in insert_cols)
+    set_cols = [c for c in cols if c != key] or (["col"] if not cols else cols)
+    set_sql = ", ".join(f"{quote_sql_ident(c)} = NULL" for c in set_cols)
+    extras = []
+    for other in extra_tables or []:
+        extras.append(f"-- Or:\n-- SELECT * FROM {quote_sql_ident(schema)}.{quote_sql_ident(other)} LIMIT 100")
+    extra_block = ("\n" + "\n".join(extras)) if extras else ""
+    templates = {
+        "read": {
+            "sql": f"SELECT {col_sql} FROM {ident} LIMIT 100{extra_block}",
+            "runnable": True,
+            "hint": "Runnable in the console. Then use Edit or Delete on the result.",
+        },
+        "create": {
+            "sql": f"INSERT INTO {ident} ({insert_list}) VALUES ({insert_vals})",
+            "runnable": False,
+            "hint": "Write SQL is not runnable here. Use Insert row below (type CREATE + table).",
+        },
+        "update": {
+            "sql": f"UPDATE {ident} SET {set_sql} WHERE {quote_sql_ident(key)} = NULL",
+            "runnable": False,
+            "hint": "Import Read, run it, then Save changes on the selected row.",
+        },
+        "delete": {
+            "sql": f"-- Row delete only for {ident}. Tables cannot be dropped.\n-- Run Read, pick a key, then type DELETE + the key to confirm.",
+            "runnable": False,
+            "row_only": True,
+            "hint": "Deletes one row after typed DELETE + key. Tables cannot be dropped.",
+        },
+    }
+    return {
+        "schema": schema,
+        "table": table,
+        "key_column": key,
+        "columns": cols,
+        "templates": templates,
+    }
+
+
 def run_custom_query(
     shared_creds: Dict[str, Any],
     db_name: str,
@@ -1365,6 +1737,16 @@ def run_custom_query(
     cfg = DBConfig(dbname=db_name, **shared_creds)
     with connect(cfg) as conn:
         conn.set_session(readonly=True, autocommit=True)  # DB-level backstop against writes
+        if db_engine() == ENGINE_MYSQL:
+            wrapped = "SELECT * FROM (\n" + clean_sql + "\n) AS _custom_query LIMIT %s"
+            with conn.cursor(cursor_factory=True) as cur:
+                cur.execute(wrapped, (row_limit,))
+                fetched = cur.fetchall()
+                rows = [dict(r) for r in fetched]
+                columns = list(rows[0].keys()) if rows else (
+                    [d[0] for d in (cur.description or [])]
+                )
+            return {"columns": columns, "rows": rows, "row_count": len(rows)}
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             # Wrap in an outer LIMIT regardless of whether the user's own
             # query already has one -- this is a hard cap, not a
@@ -1443,6 +1825,50 @@ def remove_recent_query(query_id: str) -> List[Dict[str, Any]]:
     queries = [q for q in load_recent_queries() if q.get("id") != query_id]
     save_recent_queries(queries)
     return queries
+
+
+CONSOLE_DRAFT_FILE = os.path.join(os.path.expanduser("~"), ".loan_id_resolver_console.json")
+
+
+def load_console_draft() -> Dict[str, Any]:
+    """Last query-console work. Empty dict when nothing is saved."""
+    try:
+        with open(CONSOLE_DRAFT_FILE, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {
+        "sql": str(data.get("sql") or ""),
+        "database": str(data.get("database") or ""),
+        "row_limit": int(data.get("row_limit") or 200),
+        "ts": str(data.get("ts") or ""),
+    }
+
+
+def save_console_draft(sql: str, database: str = "", row_limit: int = 200) -> Dict[str, Any]:
+    """Persist the current console so a reload restores last work."""
+    try:
+        limit = int(row_limit)
+    except (TypeError, ValueError):
+        limit = 200
+    if limit < 10:
+        limit = 10
+    if limit > 1000:
+        limit = 1000
+    draft = {
+        "sql": str(sql or ""),
+        "database": str(database or ""),
+        "row_limit": limit,
+        "ts": datetime.now(timezone.utc).isoformat(),
+    }
+    try:
+        with open(CONSOLE_DRAFT_FILE, "w", encoding="utf-8") as fh:
+            json.dump(draft, fh, indent=2)
+    except OSError as exc:
+        log.error("Could not save console draft to %s: %s", CONSOLE_DRAFT_FILE, exc)
+    return draft
 
 
 # ---------------------------------------------------------------------------
@@ -1631,9 +2057,18 @@ def update_generic_row(
         raise ValueError("No editable columns in the given changes.")
 
     cfg = DBConfig(dbname=db_name, **shared_creds)
+    params = list(changes.values()) + [key_value]
     with connect(cfg) as conn:
         conn.set_session(autocommit=True)  # write path -- deliberately NOT readonly
         with conn.cursor() as cur:
+            if db_engine() == ENGINE_MYSQL:
+                sets = ", ".join(f"{quote_sql_ident(col)} = %s" for col in changes)
+                query = (
+                    f"UPDATE {quote_sql_ident(schema)}.{quote_sql_ident(table)} "
+                    f"SET {sets} WHERE {quote_sql_ident(key_column)} = %s"
+                )
+                cur.execute(query, params)
+                return cur.rowcount
             set_clause = psycopg2.sql.SQL(", ").join(
                 psycopg2.sql.SQL("{} = %s").format(psycopg2.sql.Identifier(col))
                 for col in changes
@@ -1646,8 +2081,94 @@ def update_generic_row(
                 set_clause,
                 psycopg2.sql.Identifier(key_column),
             )
-            params = list(changes.values()) + [key_value]
             cur.execute(query, params)
+            return cur.rowcount
+
+
+DELETE_CONFIRM_PHRASE = "DELETE"
+RESTORE_CONFIRM_PHRASE = "RESTORE"
+CREATE_CONFIRM_PHRASE = "CREATE"
+
+
+def require_typed_confirmation(phrase: str, expected_phrase: str, confirm_key: str, key_value: Any) -> None:
+    """Strict type-to-confirm for destructive generic-row actions."""
+    if (phrase or "").strip() != expected_phrase:
+        raise ValueError(f"Type {expected_phrase} (all caps) to confirm.")
+    if str(confirm_key) != str(key_value):
+        raise ValueError("Typed key does not match the selected row key.")
+
+
+def snapshot_row_diffs(row: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    """Full-row snapshot for delete history (old values, new=None)."""
+    return {str(k): {"old": v, "new": None} for k, v in row.items()}
+
+
+def delete_generic_row(
+    shared_creds: Dict[str, Any],
+    db_name: str,
+    schema: str,
+    table: str,
+    key_column: str,
+    key_value: Any,
+) -> int:
+    """Parameterized DELETE of one key. Identifiers are never interpolated."""
+    if key_value is None or str(key_value) == "":
+        raise ValueError("Delete requires a key value.")
+    if not (key_column or "").strip():
+        raise ValueError("Delete requires a key column. Tables cannot be dropped.")
+    cfg = DBConfig(dbname=db_name, **shared_creds)
+    with connect(cfg) as conn:
+        conn.set_session(autocommit=True)  # write path -- deliberately NOT readonly
+        with conn.cursor() as cur:
+            if db_engine() == ENGINE_MYSQL:
+                query = (
+                    f"DELETE FROM {quote_sql_ident(schema)}.{quote_sql_ident(table)} "
+                    f"WHERE {quote_sql_ident(key_column)} = %s"
+                )
+                cur.execute(query, [key_value])
+            else:
+                query = psycopg2.sql.SQL("DELETE FROM {}.{} WHERE {} = %s").format(
+                    psycopg2.sql.Identifier(schema),
+                    psycopg2.sql.Identifier(table),
+                    psycopg2.sql.Identifier(key_column),
+                )
+                cur.execute(query, [key_value])
+            if cur.rowcount < 1:
+                raise ValueError("No row deleted — key not found.")
+            return cur.rowcount
+
+
+def insert_generic_row(
+    shared_creds: Dict[str, Any],
+    db_name: str,
+    schema: str,
+    table: str,
+    values: Dict[str, Any],
+) -> int:
+    """Parameterized INSERT used to restore a deleted generic row."""
+    if not values:
+        raise ValueError("No columns to insert.")
+    cols = list(values)
+    cfg = DBConfig(dbname=db_name, **shared_creds)
+    with connect(cfg) as conn:
+        conn.set_session(autocommit=True)  # write path -- deliberately NOT readonly
+        with conn.cursor() as cur:
+            if db_engine() == ENGINE_MYSQL:
+                col_sql = ", ".join(quote_sql_ident(c) for c in cols)
+                placeholders = ", ".join(["%s"] * len(cols))
+                query = (
+                    f"INSERT INTO {quote_sql_ident(schema)}.{quote_sql_ident(table)} "
+                    f"({col_sql}) VALUES ({placeholders})"
+                )
+                cur.execute(query, [values[c] for c in cols])
+                return cur.rowcount
+            query = psycopg2.sql.SQL("INSERT INTO {}.{} ({}) VALUES ({})").format(
+                psycopg2.sql.Identifier(schema),
+                psycopg2.sql.Identifier(table),
+                psycopg2.sql.SQL(", ").join(psycopg2.sql.Identifier(c) for c in cols),
+                psycopg2.sql.SQL(", ").join(psycopg2.sql.Placeholder() for _ in cols),
+            )
+            cur.execute(query, [values[c] for c in cols])
             return cur.rowcount
 
 
@@ -1710,12 +2231,101 @@ def get_generic_edit_history(
     ]
 
 
+def get_generic_edit_history_for_table(
+    db_name: str, schema: str, table: str
+) -> List[Dict[str, Any]]:
+    return [
+        e for e in load_generic_edit_history()
+        if e.get("database") == db_name
+        and e.get("schema") == schema
+        and e.get("table") == table
+    ]
+
+
+def resolve_row_key(
+    values: Dict[str, Any], preferred: Optional[str] = None
+) -> tuple:
+    """Pick a stable key so create/update/delete share one history row."""
+    if preferred and preferred in values and values[preferred] not in (None, ""):
+        return preferred, values[preferred]
+    if "id" in values and values["id"] not in (None, ""):
+        return "id", values["id"]
+    for key, val in values.items():
+        if val not in (None, ""):
+            return key, val
+    raise ValueError("Need a non-empty key value to record history and restore.")
+
+
 def remove_generic_edit_history_entry(entry_id: str) -> List[Dict[str, Any]]:
     """Delete one entry from the Custom Query row-edit history log. Only
     removes the history record itself, not the underlying data change."""
     history = [e for e in load_generic_edit_history() if e.get("id") != entry_id]
     save_generic_edit_history(history)
     return history
+
+
+def build_overall_history(
+    kind: str = "",
+    query: str = "",
+    limit: int = 200,
+) -> Dict[str, Any]:
+    """One timeline from loan edits, row CRUD, and recent queries."""
+    wanted = (kind or "all").strip().lower()
+    if wanted not in {"all", "loan", "row", "query"}:
+        wanted = "all"
+    needle = (query or "").strip().lower()
+    items: List[Dict[str, Any]] = []
+    for e in load_edit_history():
+        items.append({
+            **e,
+            "kind": "loan",
+            "source": "Loan mapping",
+            "target": e.get("carbn_loan_id") or "",
+        })
+    for e in load_generic_edit_history():
+        loc = ".".join(str(e.get(k) or "") for k in ("database", "schema", "table"))
+        items.append({
+            **e,
+            "kind": "row",
+            "source": "Row edit",
+            "target": loc,
+        })
+    for e in load_recent_queries():
+        items.append({
+            **e,
+            "kind": "query",
+            "source": "Query",
+            "action": "query",
+            "target": e.get("database") or "",
+            "changes": {},
+        })
+
+    def haystack(entry: Dict[str, Any]) -> str:
+        bits = [
+            entry.get("kind"), entry.get("source"), entry.get("action"),
+            entry.get("target"), entry.get("carbn_loan_id"),
+            entry.get("database"), entry.get("schema"), entry.get("table"),
+            entry.get("key_column"), entry.get("key_value"), entry.get("sql"),
+        ]
+        return " ".join(str(b or "") for b in bits).lower()
+
+    if needle:
+        items = [e for e in items if needle in haystack(e)]
+    items.sort(key=lambda e: str(e.get("ts") or ""), reverse=True)
+    counts = {
+        "all": len(items),
+        "loan": sum(1 for e in items if e.get("kind") == "loan"),
+        "row": sum(1 for e in items if e.get("kind") == "row"),
+        "query": sum(1 for e in items if e.get("kind") == "query"),
+    }
+    shown = items if wanted == "all" else [e for e in items if e.get("kind") == wanted]
+    cap = max(1, min(int(limit or 200), 500))
+    return {
+        "entries": shown[:cap],
+        "counts": counts,
+        "kind": wanted,
+        "query": query or "",
+    }
 
 
 # ---------------------------------------------------------------------------

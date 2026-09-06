@@ -12,6 +12,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
@@ -31,7 +32,17 @@ from loan_id_resolver import (  # noqa: E402
     pooler_mode,
     resource_dir,
     select_columns_for_probe,
+    build_crud_templates,
+    lint_readonly_select,
+    select_console_statement,
+    apply_local_credentials,
+    credentials_status,
+    load_local_credentials,
+    save_local_credentials,
     validate_readonly_select,
+    delete_generic_row,
+    db_engine,
+    quote_sql_ident,
 )
 
 
@@ -139,6 +150,51 @@ def test_validate_readonly_select_rejects_writes_and_stacks() -> None:
         raise AssertionError(f"expected reject: {bad!r}")
 
 
+def test_lint_readonly_select_reports_errors_and_warnings() -> None:
+    denied = lint_readonly_select("DELETE FROM x")
+    assert denied["ok"] is False
+    assert denied["issues"][0]["severity"] == "error"
+    assert denied["issues"][0]["code"] == "readonly_select"
+    clean = lint_readonly_select("SELECT carbn_loan_id FROM cam.loan_folder_mapping LIMIT 10")
+    assert clean["ok"] is True
+    assert clean["issues"] == []
+    star = lint_readonly_select("SELECT * FROM cam.loan_folder_mapping LIMIT 100")
+    assert star["ok"] is True
+    assert any(i["code"] == "select_star" for i in star["issues"])
+    unlimited = lint_readonly_select("SELECT carbn_loan_id FROM cam.loan_folder_mapping")
+    assert any(i["code"] == "missing_limit" for i in unlimited["issues"])
+
+
+def test_select_console_statement() -> None:
+    buf = "SELECT 1;\nSELECT 2"
+    assert select_console_statement(buf, 0) == "SELECT 1"
+    assert select_console_statement(buf, buf.index("SELECT 2")) == "SELECT 2"
+    assert select_console_statement("SELECT 1") == "SELECT 1"
+    assert select_console_statement("  \n  ") == ""
+
+
+def test_build_crud_templates_quotes_and_verbs() -> None:
+    pack = build_crud_templates("cam", "loan_folder_mapping", ["id", "status"], extra_tables=["xfer"])
+    assert pack["key_column"] == "id"
+    read_sql = pack["templates"]["read"]["sql"]
+    assert 'SELECT "id", "status" FROM "cam"."loan_folder_mapping" LIMIT 100' in read_sql
+    assert "-- Or:" in read_sql
+    assert pack["templates"]["read"]["runnable"] is True
+    create_sql = pack["templates"]["create"]["sql"]
+    assert create_sql.startswith('INSERT INTO "cam"."loan_folder_mapping"')
+    assert pack["templates"]["create"]["runnable"] is False
+    assert "UPDATE" in pack["templates"]["update"]["sql"]
+    assert pack["templates"]["delete"]["row_only"] is True
+    assert "DELETE FROM" not in pack["templates"]["delete"]["sql"]
+    assert "Tables cannot be dropped" in pack["templates"]["delete"]["sql"]
+    try:
+        build_crud_templates("", "t")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("empty schema must fail")
+
+
 def test_detect_single_table() -> None:
     assert detect_single_table("SELECT * FROM cam.loan_folder_mapping LIMIT 100") == {
         "schema": "cam",
@@ -215,16 +271,97 @@ def test_standalone_app_dir_and_serve_entrypoint() -> None:
     assert (HERE / "app.py").is_file()
     assert (HERE / "desktop.py").is_file()
     assert (HERE / "build_desktop.bat").is_file()
+    bat = (HERE / "build_desktop.bat").read_text(encoding="utf-8")
+    assert r".venv\Scripts\python.exe" in bat
+    assert "python -m pip install" not in bat
+    sh = (HERE / "build_desktop.sh").read_text(encoding="utf-8")
+    assert ".venv/bin/python" in sh
     assert (HERE / "pyproject.toml").is_file()
     spec = (HERE / "loan_id_resolver.spec").read_text(encoding="utf-8")
     assert 'name="LoanIDResolver"' in spec
     assert "LoanIDResolver.exe" in spec
+    assert '"psycopg2"' in spec
+    assert '"tkinter"' in spec
+    assert '"tkinter.ttk"' in spec
     assert static_dir().is_dir()
     assert (STATIC / "index.html").is_file()
+    assert (HERE / "app.ico").is_file()
+    ico = (HERE / "app.ico").read_bytes()
+    assert ico[:4] == b"\x00\x00\x01\x00"
+    assert int.from_bytes(ico[4:6], "little") >= 4
+    assert (STATIC / "app-icon.png").is_file()
+    assert (STATIC / "app-icon.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+    assert 'icon="app.ico"' in spec
+    assert '"static/app-icon.png"' in spec
+    assert '"static/app-icon-32.png"' in spec
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    assert 'rel="icon"' in html
+    assert "/static/app-icon.png" in html
+    desktop_src = (HERE / "desktop.py").read_text(encoding="utf-8")
+    assert "apply_window_icon" in desktop_src
+    assert "apply_status_theme" in desktop_src
+    assert "_primary_button" in desktop_src
+    assert "_rounded_rect" in desktop_src
+    assert "clam" in desktop_src
+    assert (STATIC / "app-icon-32.png").is_file()
+    linux = (HERE / "loan-id-resolver.desktop").read_text(encoding="utf-8")
+    assert "Icon=static/app-icon.png" in linux
     assert callable(serve)
     assert callable(load_env_files)
     assert app_dir() == HERE
     assert (resource_dir() / "static" / "index.html").is_file()
+    import desktop
+
+    assert desktop.STATUS_PALETTE["navy"] == "#0b1f33"
+    assert desktop.STATUS_PALETTE["primary"] == "#1d4ed8"
+    assert callable(desktop.build_status_chrome)
+    ico_path, png_path = desktop.window_icon_paths()
+    assert ico_path.is_file()
+    assert png_path.is_file()
+
+
+def test_build_status_chrome_when_display_available() -> None:
+    import desktop
+
+    try:
+        import tkinter as tk
+
+        root = tk.Tk()
+    except Exception:
+        return
+    try:
+        root.withdraw()
+        desktop.build_status_chrome(root, "http://127.0.0.1:8501")
+        assert root.title() == "Loan ID Resolver"
+        texts: list[str] = []
+
+        def walk(widget: object) -> None:
+            try:
+                texts.append(str(widget.cget("text")))  # type: ignore[attr-defined]
+            except Exception:
+                pass
+            try:
+                if str(widget.winfo_class()) == "Canvas":  # type: ignore[attr-defined]
+                    for item in widget.find_all():  # type: ignore[attr-defined]
+                        try:
+                            drawn = str(widget.itemcget(item, "text"))  # type: ignore[attr-defined]
+                        except Exception:
+                            continue
+                        if drawn:
+                            texts.append(drawn)
+            except Exception:
+                pass
+            for child in widget.winfo_children():  # type: ignore[attr-defined]
+                walk(child)
+
+        walk(root)
+        assert "Loan ID Resolver" in texts
+        assert "Open browser" in texts
+        assert "RUNNING" in texts
+        assert "ENTERPRISE DATA SERVICES" in texts
+        assert "http://127.0.0.1:8501" in texts
+    finally:
+        root.destroy()
 
 
 def test_desktop_main_starts_server_and_opens_browser() -> None:
@@ -253,6 +390,75 @@ def test_desktop_main_starts_server_and_opens_browser() -> None:
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = value
+
+
+def test_desktop_safe_main_writes_startup_log() -> None:
+    import desktop
+
+    root = Path(tempfile.mkdtemp(prefix="lir-desk-"))
+    old_home = desktop.app_home
+    old_main = desktop.main
+    old_fatal = desktop.show_fatal
+    old_server = desktop.start_server
+    shown: list[str] = []
+    try:
+        desktop.app_home = lambda: root  # type: ignore[method-assign]
+        desktop.main = lambda argv=None: (_ for _ in ()).throw(RuntimeError("no window"))  # type: ignore[method-assign]
+        desktop.show_fatal = lambda message, title="Loan ID Resolver": shown.append(message)  # type: ignore[method-assign]
+        assert desktop._safe_main() == 1
+        log = (root / desktop.STARTUP_LOG_NAME).read_text(encoding="utf-8")
+        assert "no window" in log
+        assert shown and "no window" in shown[0]
+        desktop.start_server = lambda host, port: (_ for _ in ()).throw(RuntimeError("server down"))  # type: ignore[method-assign]
+        errors: list[str] = []
+        desktop.start_server_logged("127.0.0.1", 1, errors)
+        assert errors and "server down" in errors[0]
+    finally:
+        desktop.app_home = old_home
+        desktop.main = old_main
+        desktop.show_fatal = old_fatal
+        desktop.start_server = old_server
+        try:
+            (root / desktop.STARTUP_LOG_NAME).unlink()
+        except OSError:
+            pass
+        root.rmdir()
+
+
+def test_ensure_stdio_and_windowed_uvicorn() -> None:
+    import types
+
+    import desktop
+
+    old_out, old_err = sys.stdout, sys.stderr
+    old_frozen = getattr(sys, "frozen", None)
+    captured: dict = {}
+    fake = types.SimpleNamespace(run=lambda app, **kw: captured.update(kw))
+    old_uv = sys.modules.get("uvicorn")
+    try:
+        sys.stdout = None
+        sys.stderr = None
+        desktop._ensure_stdio()
+        assert sys.stdout is not None
+        assert sys.stderr is not None
+        assert sys.stdout.isatty() is False
+        sys.modules["uvicorn"] = fake
+        sys.frozen = True  # type: ignore[attr-defined]
+        desktop.start_server("127.0.0.1", 8501)
+        assert captured.get("log_config") is None
+        assert captured.get("use_colors") is False
+        assert captured.get("access_log") is False
+    finally:
+        sys.stdout, sys.stderr = old_out, old_err
+        if old_frozen is None:
+            if hasattr(sys, "frozen"):
+                delattr(sys, "frozen")
+        else:
+            sys.frozen = old_frozen  # type: ignore[attr-defined]
+        if old_uv is None:
+            sys.modules.pop("uvicorn", None)
+        else:
+            sys.modules["uvicorn"] = old_uv
 
 
 def test_zip_share_skips_live_env() -> None:
@@ -286,6 +492,8 @@ def test_zip_share_skips_live_env() -> None:
         assert "LoanIDResolver/.env" not in names
         readme = zipfile.ZipFile(archive).read("LoanIDResolver/README.txt").decode("utf-8")
         assert "LoanIDResolver.exe" in readme
+        assert "optional" in readme.lower()
+        assert "Copy .env.example" not in readme
     finally:
         for path in sorted(root.rglob("*"), reverse=True):
             if path.is_file():
@@ -305,32 +513,231 @@ def test_desktop_opens_browser_url() -> None:
     assert opened == ["http://127.0.0.1:8501"]
     assert desktop.health_ok("http://127.0.0.1:1") is False
     assert desktop.wait_until_healthy("http://127.0.0.1:1", timeout_s=0.2) is False
+    assert desktop._browser_is_heavy("/usr/bin/chromium-browser") is True
+    assert desktop._browser_is_heavy("/usr/bin/firefox") is False
+    old = os.environ.get("LOAN_ID_RESOLVER_BROWSER")
+    try:
+        os.environ["LOAN_ID_RESOLVER_BROWSER"] = "firefox"
+        assert desktop.pick_light_browser() == "firefox"
+        os.environ.pop("LOAN_ID_RESOLVER_BROWSER", None)
+        with patch.object(desktop.shutil, "which", side_effect=lambda name: {
+            "firefox": "/usr/bin/firefox",
+            "midori": None,
+            "epiphany": None,
+            "firefox-esr": None,
+            "gnome-www-browser": None,
+        }.get(name)):
+            assert desktop.pick_light_browser() == "/usr/bin/firefox"
+        with patch.object(desktop.shutil, "which", return_value=None):
+            assert desktop.pick_light_browser() == ""
+    finally:
+        if old is None:
+            os.environ.pop("LOAN_ID_RESOLVER_BROWSER", None)
+        else:
+            os.environ["LOAN_ID_RESOLVER_BROWSER"] = old
 
 
 def test_health_and_meta_without_database() -> None:
-    os.environ.pop("PGHOST", None)
-    os.environ.pop("PGPASSWORD", None)
+    import loan_id_resolver as lir
+
+    handle, path = tempfile.mkstemp(suffix=".env")
+    os.close(handle)
+    os.unlink(path)
+    old_file = lir.CREDENTIALS_FILE
+    old_draft = lir.CONSOLE_DRAFT_FILE
+    draft_handle, draft_path = tempfile.mkstemp(suffix=".json")
+    os.close(draft_handle)
+    os.unlink(draft_path)
+    lir.CREDENTIALS_FILE = path
+    lir.CONSOLE_DRAFT_FILE = draft_path
+    old_pg = {k: os.environ.get(k) for k in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "DB_ENGINE")}
+    for key in old_pg:
+        os.environ.pop(key, None)
     from fastapi.testclient import TestClient
     from app import app
 
     client = TestClient(app)
-    health = client.get("/api/health")
-    assert health.status_code == 200
-    body = health.json()
-    assert body["ok"] is True
-    assert body["credentials"] is False
-    meta = client.get("/api/meta")
-    assert meta.status_code == 200
-    assert "carbn_qa" in meta.json()["databases"]
-    page = client.get("/")
-    assert page.status_code == 200
-    assert b"Loan ID Resolver" in page.content
-    empty = client.post("/api/search", json={"value": "  ", "databases": ["carbn_qa"]})
-    assert empty.status_code == 400
-    denied = client.post("/api/query", json={"database": "carbn_qa", "sql": "DELETE FROM x"})
-    assert denied.status_code == 400
-    detail = denied.json()["detail"].lower()
-    assert "select" in detail or "disallowed" in detail or "keyword" in detail
+    try:
+        health = client.get("/api/health")
+        assert health.status_code == 200
+        body = health.json()
+        assert body["ok"] is True
+        assert body["credentials"] is False
+        meta = client.get("/api/meta")
+        assert meta.status_code == 200
+        assert "carbn_qa" in meta.json()["databases"]
+        assert meta.json().get("engine") in (None, "postgres")
+        page = client.get("/")
+        assert page.status_code == 200
+        assert b"Loan ID Resolver" in page.content
+        assert b"id=\"health-pill\"" in page.content
+        assert b"id=\"master-pill\"" in page.content
+        assert b"command-well" in page.content
+        assert b"search-workspace" in page.content
+        assert b"search-stage" in page.content
+        assert b"id=\"search-results\"" in page.content
+        assert b"overscroll-behavior: contain" in page.content
+        assert b"Checking cluster" in page.content
+        assert b"system-ui" in page.content
+        assert b"fonts.googleapis.com" not in page.content
+        assert b"scheduleConsoleChrome" in page.content
+        assert b"--primary: #1d4ed8" in page.content
+        assert b"fields-creds" in page.content
+        assert b"class=\"compose\"" in page.content or b"class=\"field\"" in page.content
+        assert b"input[type=password]" in page.content
+        assert b"Enterprise data services" in page.content
+        assert b"brand-copy" in page.content
+        assert b"#health-pill::before" in page.content
+        assert b"id=\"cred-host\"" in page.content
+        assert b"id=\"cred-save\"" in page.content
+        assert b"renderCredPanel" in page.content
+        assert b"optional" in page.content
+        assert b"without a .env" in page.content
+        empty = client.post("/api/search", json={"value": "  ", "databases": ["carbn_qa"]})
+        assert empty.status_code == 400
+        denied = client.post("/api/query", json={"database": "carbn_qa", "sql": "DELETE FROM x"})
+        assert denied.status_code == 400
+        lint_denied = client.post("/api/query/lint", json={"sql": "DELETE FROM x"})
+        assert lint_denied.status_code == 200
+        assert lint_denied.json()["ok"] is False
+        lint_ok = client.post("/api/query/lint", json={"sql": "SELECT 1 LIMIT 1"})
+        assert lint_ok.status_code == 200
+        assert lint_ok.json()["ok"] is True
+        cols_need = client.get("/api/columns")
+        assert cols_need.status_code == 422
+        assert b"cq-lint" in page.content
+        assert b"confirmCqDelete" in page.content
+        assert b"cq-delete-row" in page.content
+        assert b"data-crud=\"create\"" in page.content
+        assert b"id=\"cq-tpl-create\"" in page.content
+        assert b"id=\"cq-table-hist\"" in page.content
+        assert b"id=\"cq-crud-confirm\"" in page.content
+        assert b"loadTableHist" in page.content
+        assert b"confirmCqTypedRestore" in page.content
+        assert b"id=\"cq-play\"" in page.content
+        assert b"id=\"cq-hl\"" in page.content
+        assert b"id=\"cq-console\"" in page.content
+        assert b"selectConsoleStatement" in page.content
+        assert b"highlightSql" in page.content
+        assert b"highlightConsole" in page.content
+        assert b"refreshConsoleChrome" in page.content
+        assert b"cq-stmt-active" in page.content
+        assert b"sql-kw" in page.content
+        assert b"id=\"cq-hl\"" in page.content or b'id="cq-hl"' in page.content
+        assert b"id=\"cq-popup-run\"" in page.content or b'id="cq-popup-run"' in page.content
+        assert b"id=\"cq-fs\"" in page.content or b'id="cq-fs"' in page.content
+        assert b"id=\"cq-pop-layer\"" in page.content or b'id="cq-pop-layer"' in page.content
+        assert b"result-wrap" in page.content
+        assert b"saveConsoleDraft" in page.content or b"persistConsoleDraft" in page.content
+        assert b"openResultPopup" in page.content
+        assert b"identPathAt" in page.content
+        assert b"openConsoleComplete" in page.content
+        assert b"id=\"cq-complete\"" in page.content or b'id="cq-complete"' in page.content
+        assert b"/api/columns" in page.content
+        assert b"inset 3px 0 0" not in page.content
+        assert b"ctrlKey" in page.content
+        draft = client.put("/api/console-draft", json={"sql": "SELECT 2", "database": "carbn_qa", "row_limit": 50})
+        assert draft.status_code == 200
+        assert draft.json()["draft"]["sql"] == "SELECT 2"
+        got = client.get("/api/console-draft")
+        assert got.status_code == 200
+        assert got.json()["draft"]["sql"] == "SELECT 2"
+        templates = client.get("/api/query/templates", params={"schema": "cam", "table": "loan_folder_mapping"})
+        assert templates.status_code == 200
+        assert templates.json()["templates"]["read"]["runnable"] is True
+        assert templates.json()["templates"]["delete"]["row_only"] is True
+        assert "DELETE FROM" not in templates.json()["templates"]["delete"]["sql"]
+        assert b"Delete row" in page.content
+        assert b"renderRowDeleteForm" in page.content
+        assert b"Tables cannot be dropped" in page.content
+        assert b"id=\"cred-engine\"" in page.content
+        assert b"fillDatabaseLists" in page.content
+        assert b"MySQL" in page.content
+        assert b"id=\"tab-history\"" in page.content
+        assert b"loadOverallHistory" in page.content
+        assert b"/api/overall-history" in page.content
+        detail = denied.json()["detail"].lower()
+        assert "select" in detail or "disallowed" in detail or "keyword" in detail
+    finally:
+        lir.CREDENTIALS_FILE = old_file
+        lir.CONSOLE_DRAFT_FILE = old_draft
+        if os.path.exists(draft_path):
+            os.unlink(draft_path)
+        for key, value in old_pg.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
+def test_local_credentials_persist_and_http() -> None:
+    import app as appmod
+    import loan_id_resolver as lir
+    from fastapi.testclient import TestClient
+
+    handle, path = tempfile.mkstemp(suffix=".env")
+    os.close(handle)
+    os.unlink(path)
+    old_file = lir.CREDENTIALS_FILE
+    old_env = {k: os.environ.get(k) for k in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "DB_ENGINE")}
+    for key in old_env:
+        os.environ.pop(key, None)
+    lir.CREDENTIALS_FILE = path
+    try:
+        saved = save_local_credentials({
+            "PGHOST": "db.example",
+            "PGPORT": "5432",
+            "PGUSER": "reader",
+            "PGPASSWORD": "s3cret",
+        })
+        assert saved == path
+        assert os.path.exists(path)
+        loaded = load_local_credentials()
+        assert loaded["PGHOST"] == "db.example"
+        assert loaded["PGPASSWORD"] == "s3cret"
+        apply_local_credentials(override=True)
+        assert os.environ["PGHOST"] == "db.example"
+        status = credentials_status()
+        assert status["credentials"] is True
+        assert status["saved_locally"] is True
+        assert status["source"] == "local"
+        assert status["engine"] == "postgres"
+        assert "s3cret" not in json.dumps(status)
+
+        client = TestClient(appmod.app)
+        http = client.get("/api/credentials")
+        assert http.status_code == 200
+        assert http.json()["host"] == "db.example"
+        assert "password" not in http.json() or http.json().get("password") in (None, "")
+        assert "s3cret" not in http.text
+
+        denied = client.post("/api/credentials", json={"host": "", "user": "x", "password": "p"})
+        assert denied.status_code == 400
+        ok = client.post(
+            "/api/credentials",
+            json={"host": "db2.example", "port": 6543, "user": "u2", "password": "p2"},
+        )
+        assert ok.status_code == 200, ok.text
+        assert ok.json()["host"] == "db2.example"
+        assert ok.json()["credentials"] is True
+        assert os.environ["PGHOST"] == "db2.example"
+        assert load_local_credentials()["PGPASSWORD"] == "p2"
+
+        cleared = client.delete("/api/credentials")
+        assert cleared.status_code == 200
+        assert cleared.json()["saved_locally"] is False
+        assert not os.path.exists(path)
+    finally:
+        lir.CREDENTIALS_FILE = old_file
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        for key, value in old_env.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
 
 def test_recent_queries_roundtrip(tmp_path: Path | None = None) -> None:
@@ -360,6 +767,433 @@ def test_recent_queries_roundtrip(tmp_path: Path | None = None) -> None:
         os.unlink(path)
 
 
+def test_console_draft_roundtrip() -> None:
+    import loan_id_resolver as lir
+    from loan_id_resolver import load_console_draft, save_console_draft
+
+    handle, path = tempfile.mkstemp(suffix=".json")
+    os.close(handle)
+    os.unlink(path)
+    old = lir.CONSOLE_DRAFT_FILE
+    try:
+        lir.CONSOLE_DRAFT_FILE = path
+        assert load_console_draft() == {}
+        saved = save_console_draft("SELECT 9", "carbn_qa", 80)
+        assert saved["sql"] == "SELECT 9"
+        assert saved["row_limit"] == 80
+        got = load_console_draft()
+        assert got["database"] == "carbn_qa"
+        assert got["sql"] == "SELECT 9"
+    finally:
+        lir.CONSOLE_DRAFT_FILE = old
+        if os.path.exists(path):
+            os.unlink(path)
+
+
+class _FakeCur:
+    def __init__(self, rowcount: int = 1) -> None:
+        self.rowcount = rowcount
+        self.executed: list[tuple[object, object]] = []
+
+    def __enter__(self) -> "_FakeCur":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+    def execute(self, query: object, params: object = None) -> None:
+        self.executed.append((query, params))
+
+
+class _FakeConn:
+    def __init__(self, cur: _FakeCur) -> None:
+        self._cur = cur
+        self.session: dict[str, object] = {}
+
+    def __enter__(self) -> "_FakeConn":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+    def set_session(self, **kwargs: object) -> None:
+        self.session.update(kwargs)
+        self._cur.session = self.session
+
+    def cursor(self) -> _FakeCur:
+        return self._cur
+
+
+def test_generic_delete_restore_integration() -> None:
+    """HTTP delete → history → restore, with typed confirm and a fake DB."""
+    from fastapi.testclient import TestClient
+    import app as appmod
+    import loan_id_resolver as lir
+
+    handle, path = tempfile.mkstemp(suffix=".json")
+    os.close(handle)
+    old_hist = lir.GENERIC_EDIT_HISTORY_FILE
+    cur = _FakeCur(rowcount=1)
+    creds = {"host": "h", "port": 5432, "user": "u", "password": "p", "connect_timeout": 5}
+    row = {"id": "L-99", "status": "open", "note": "keep"}
+    body = {
+        "database": "carbn_qa",
+        "schema": "cam",
+        "table": "loan_folder_mapping",
+        "key_column": "id",
+        "key_value": "L-99",
+        "row": row,
+    }
+    try:
+        lir.GENERIC_EDIT_HISTORY_FILE = path
+        lir.save_generic_edit_history([])
+        with patch.object(appmod, "_creds", return_value=creds), patch.object(
+            lir, "connect", side_effect=lambda cfg: _FakeConn(cur)
+        ):
+            client = TestClient(appmod.app)
+            denied = client.post("/api/generic-row/delete", json={**body, "confirm_phrase": "delete", "confirm_key": "L-99"})
+            assert denied.status_code == 400
+            assert "DELETE" in denied.json()["detail"]
+            wrong_key = client.post("/api/generic-row/delete", json={**body, "confirm_phrase": "DELETE", "confirm_key": "nope"})
+            assert wrong_key.status_code == 400
+            missing_row = client.post(
+                "/api/generic-row/delete",
+                json={**body, "row": {}, "confirm_phrase": "DELETE", "confirm_key": "L-99"},
+            )
+            assert missing_row.status_code == 400
+            no_col = client.post(
+                "/api/generic-row/delete",
+                json={**body, "key_column": "", "confirm_phrase": "DELETE", "confirm_key": "L-99"},
+            )
+            assert no_col.status_code == 400
+            assert "key column" in no_col.json()["detail"].lower()
+
+            ok = client.post("/api/generic-row/delete", json={**body, "confirm_phrase": "DELETE", "confirm_key": "L-99"})
+            assert ok.status_code == 200, ok.text
+            assert ok.json()["deleted"] == 1
+            assert cur.executed, "delete must hit the fake cursor"
+            assert cur.session.get("autocommit") is True
+
+            hist = client.get(
+                "/api/generic-history",
+                params={"db": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping", "key_column": "id", "key_value": "L-99"},
+            )
+            assert hist.status_code == 200
+            entries = hist.json()["entries"]
+            assert len(entries) == 1
+            assert entries[0]["action"] == "delete"
+            assert entries[0]["changes"]["status"]["old"] == "open"
+            entry_id = entries[0]["id"]
+
+            no_typed = client.post(
+                "/api/generic-restore",
+                json={**{k: body[k] for k in ("database", "schema", "table", "key_column", "key_value")}, "entry_id": entry_id},
+            )
+            assert no_typed.status_code == 400
+
+            restored = client.post(
+                "/api/generic-restore",
+                json={
+                    **{k: body[k] for k in ("database", "schema", "table", "key_column", "key_value")},
+                    "entry_id": entry_id,
+                    "confirm_phrase": "RESTORE",
+                    "confirm_key": "L-99",
+                },
+            )
+            assert restored.status_code == 200, restored.text
+            assert restored.json()["action"] == "delete"
+            assert len(cur.executed) >= 2
+
+            hist2 = client.get(
+                "/api/generic-history",
+                params={"db": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping", "key_column": "id", "key_value": "L-99"},
+            )
+            actions = [e["action"] for e in hist2.json()["entries"]]
+            assert actions[0] == "restore"
+            assert "delete" in actions
+
+            bad_ins = client.post(
+                "/api/generic-row/insert",
+                json={"database": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping", "confirm_phrase": "create", "confirm_table": "loan_folder_mapping", "values": {"id": "N-1"}},
+            )
+            assert bad_ins.status_code == 400
+            ins = client.post(
+                "/api/generic-row/insert",
+                json={"database": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping", "confirm_phrase": "CREATE", "confirm_table": "loan_folder_mapping", "values": {"id": "N-1", "status": "new"}},
+            )
+            assert ins.status_code == 200, ins.text
+            assert ins.json()["inserted"] == 1
+    finally:
+        lir.GENERIC_EDIT_HISTORY_FILE = old_hist
+        os.unlink(path)
+
+
+def test_resolve_row_key() -> None:
+    from loan_id_resolver import resolve_row_key
+
+    assert resolve_row_key({"id": "1", "name": "a"}, "name") == ("name", "a")
+    assert resolve_row_key({"id": "1", "name": "a"}) == ("id", "1")
+    assert resolve_row_key({"name": "a", "note": ""}) == ("name", "a")
+    try:
+        resolve_row_key({"name": "", "note": None})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("empty values must fail")
+
+
+def test_generic_create_update_restore_integration() -> None:
+    """Create and update write table history; restore undoes each like delete."""
+    from fastapi.testclient import TestClient
+    import app as appmod
+    import loan_id_resolver as lir
+
+    handle, path = tempfile.mkstemp(suffix=".json")
+    os.close(handle)
+    old_hist = lir.GENERIC_EDIT_HISTORY_FILE
+    cur = _FakeCur(rowcount=1)
+    creds = {"host": "h", "port": 5432, "user": "u", "password": "p", "connect_timeout": 5}
+    loc = {"database": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping"}
+    try:
+        lir.GENERIC_EDIT_HISTORY_FILE = path
+        lir.save_generic_edit_history([])
+        with patch.object(appmod, "_creds", return_value=creds), patch.object(
+            lir, "connect", side_effect=lambda cfg: _FakeConn(cur)
+        ):
+            client = TestClient(appmod.app)
+            ins = client.post(
+                "/api/generic-row/insert",
+                json={
+                    **loc,
+                    "confirm_phrase": "CREATE",
+                    "confirm_table": "loan_folder_mapping",
+                    "values": {"id": "N-1", "status": "new"},
+                },
+            )
+            assert ins.status_code == 200, ins.text
+            assert ins.json()["inserted"] == 1
+            assert ins.json()["key_column"] == "id"
+            assert ins.json()["key_value"] == "N-1"
+
+            table_hist = client.get(
+                "/api/generic-history",
+                params={"db": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping"},
+            )
+            assert table_hist.status_code == 200
+            created = table_hist.json()["entries"]
+            assert len(created) == 1
+            assert created[0]["action"] == "create"
+            create_id = created[0]["id"]
+
+            no_typed = client.post(
+                "/api/generic-restore",
+                json={**loc, "key_column": "id", "key_value": "N-1", "entry_id": create_id},
+            )
+            assert no_typed.status_code == 400
+            assert "RESTORE" in no_typed.json()["detail"]
+
+            undone = client.post(
+                "/api/generic-restore",
+                json={
+                    **loc,
+                    "key_column": "id",
+                    "key_value": "N-1",
+                    "entry_id": create_id,
+                    "confirm_phrase": "RESTORE",
+                    "confirm_key": "N-1",
+                },
+            )
+            assert undone.status_code == 200, undone.text
+            assert undone.json()["action"] == "create"
+            assert undone.json()["key_column"] == "id"
+            assert len(cur.executed) >= 2
+
+            edited = client.put(
+                "/api/generic-row",
+                json={
+                    **loc,
+                    "key_column": "id",
+                    "key_value": "N-1",
+                    "changes": {"status": "closed"},
+                    "diffs": {"status": {"old": "new", "new": "closed"}},
+                },
+            )
+            assert edited.status_code == 200, edited.text
+            hist = client.get(
+                "/api/generic-history",
+                params={"db": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping"},
+            )
+            actions = [e["action"] for e in hist.json()["entries"]]
+            assert actions[0] == "edit"
+            assert "create" in actions
+            assert "restore" in actions
+            edit_id = hist.json()["entries"][0]["id"]
+
+            restored_edit = client.post(
+                "/api/generic-restore",
+                json={**loc, "key_column": "id", "key_value": "N-1", "entry_id": edit_id},
+            )
+            assert restored_edit.status_code == 200, restored_edit.text
+            assert restored_edit.json()["action"] == "edit"
+            after = client.get(
+                "/api/generic-history",
+                params={"db": "carbn_qa", "schema": "cam", "table": "loan_folder_mapping"},
+            )
+            assert after.json()["entries"][0]["action"] == "restore"
+    finally:
+        lir.GENERIC_EDIT_HISTORY_FILE = old_hist
+        os.unlink(path)
+
+
+def test_mysql_engine_quote_and_search_blocked() -> None:
+    import app as appmod
+    from fastapi.testclient import TestClient
+
+    old = os.environ.get("DB_ENGINE")
+    handle, path = tempfile.mkstemp(suffix=".env")
+    os.close(handle)
+    os.unlink(path)
+    old_file = None
+    import loan_id_resolver as lir
+    old_file = lir.CREDENTIALS_FILE
+    old_pg = {k: os.environ.get(k) for k in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "DB_ENGINE")}
+    try:
+        os.environ.pop("DB_ENGINE", None)
+        assert db_engine() == "postgres"
+        assert quote_sql_ident("cam") == '"cam"'
+        os.environ["DB_ENGINE"] = "mysql"
+        assert db_engine() == "mysql"
+        assert quote_sql_ident("cam") == "`cam`"
+        assert quote_sql_ident("a`b") == "`a``b`"
+        lir.CREDENTIALS_FILE = path
+        save_local_credentials({
+            "PGHOST": "mysql.example",
+            "PGPORT": "3306",
+            "PGUSER": "reader",
+            "PGPASSWORD": "s3cret",
+            "DB_ENGINE": "mysql",
+        })
+        apply_local_credentials(override=True)
+        status = credentials_status()
+        assert status["engine"] == "mysql"
+        assert status["port"] == "3306"
+        client = TestClient(appmod.app)
+        denied = client.post("/api/search", json={"value": "x", "databases": ["app"]})
+        assert denied.status_code == 400
+        assert "mysql" in denied.json()["detail"].lower()
+        creds = client.post(
+            "/api/credentials",
+            json={"host": "mysql2.example", "port": 3306, "user": "u", "password": "p", "engine": "mysql"},
+        )
+        assert creds.status_code == 200, creds.text
+        assert creds.json()["engine"] == "mysql"
+        meta = client.get("/api/meta")
+        assert meta.status_code == 200
+        assert meta.json()["engine"] == "mysql"
+    finally:
+        lir.CREDENTIALS_FILE = old_file
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        for key, value in old_pg.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        if old is None:
+            os.environ.pop("DB_ENGINE", None)
+        else:
+            os.environ["DB_ENGINE"] = old
+
+
+def test_delete_generic_row_refuses_blank_key() -> None:
+    try:
+        delete_generic_row({}, "db", "s", "t", "", "1")
+    except ValueError as exc:
+        assert "key column" in str(exc).lower()
+    else:
+        raise AssertionError("blank key column must fail")
+    try:
+        delete_generic_row({}, "db", "s", "t", "id", "")
+    except ValueError as exc:
+        assert "key value" in str(exc).lower()
+    else:
+        raise AssertionError("blank key value must fail")
+
+
+def test_overall_history_merges_sources() -> None:
+    from fastapi.testclient import TestClient
+    import app as appmod
+    import loan_id_resolver as lir
+    from loan_id_resolver import (
+        add_edit_history_entry,
+        add_generic_edit_history_entry,
+        add_recent_query,
+        build_overall_history,
+    )
+
+    files = {}
+    old = {}
+    for attr in ("EDIT_HISTORY_FILE", "GENERIC_EDIT_HISTORY_FILE", "RECENT_QUERIES_FILE"):
+        handle, path = tempfile.mkstemp(suffix=".json")
+        os.close(handle)
+        os.unlink(path)
+        files[attr] = path
+        old[attr] = getattr(lir, attr)
+        setattr(lir, attr, path)
+    try:
+        add_edit_history_entry("L-1", {"status": {"old": "open", "new": "closed"}})
+        add_generic_edit_history_entry(
+            "carbn_qa", "cam", "loan_folder_mapping", "id", "L-9",
+            {"note": {"old": "a", "new": "b"}}, action="edit",
+        )
+        add_recent_query("carbn_qa", "SELECT 1")
+        pack = build_overall_history()
+        assert pack["counts"]["all"] == 3
+        assert pack["counts"]["loan"] == 1
+        assert pack["counts"]["row"] == 1
+        assert pack["counts"]["query"] == 1
+        kinds = {e["kind"] for e in pack["entries"]}
+        assert kinds == {"loan", "row", "query"}
+        loans = build_overall_history(kind="loan")
+        assert all(e["kind"] == "loan" for e in loans["entries"])
+        found = build_overall_history(query="SELECT")
+        assert found["counts"]["query"] == 1
+        assert found["counts"]["loan"] == 0
+        client = TestClient(appmod.app)
+        http = client.get("/api/overall-history", params={"kind": "all"})
+        assert http.status_code == 200
+        assert http.json()["counts"]["all"] == 3
+        assert any(e.get("kind") == "query" for e in http.json()["entries"])
+    finally:
+        for attr, path in files.items():
+            setattr(lir, attr, old[attr])
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
+
+def test_require_typed_confirmation_and_snapshot() -> None:
+    from loan_id_resolver import (
+        DELETE_CONFIRM_PHRASE,
+        require_typed_confirmation,
+        snapshot_row_diffs,
+    )
+
+    require_typed_confirmation("DELETE", DELETE_CONFIRM_PHRASE, "k1", "k1")
+    try:
+        require_typed_confirmation("delete", DELETE_CONFIRM_PHRASE, "k1", "k1")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("lowercase phrase must fail")
+    diffs = snapshot_row_diffs({"id": 1, "name": "a"})
+    assert diffs["id"]["old"] == 1
+    assert diffs["name"]["new"] is None
+
+
 def main() -> int:
     tests = [
         test_group_candidates_collapses_columns_per_table,
@@ -368,15 +1202,30 @@ def main() -> int:
         test_pooler_mode_and_cache_invalidate,
         test_validate_readonly_select_accepts_select_and_with,
         test_validate_readonly_select_rejects_writes_and_stacks,
+        test_lint_readonly_select_reports_errors_and_warnings,
+        test_select_console_statement,
+        test_build_crud_templates_quotes_and_verbs,
         test_detect_single_table,
         test_extract_linked_ids_skips_noisy_reference_columns,
         test_recent_queries_roundtrip,
+        test_console_draft_roundtrip,
         test_load_env_files_reads_app_dir_when_cwd_elsewhere,
         test_standalone_app_dir_and_serve_entrypoint,
+        test_build_status_chrome_when_display_available,
         test_desktop_opens_browser_url,
+        test_desktop_safe_main_writes_startup_log,
+        test_ensure_stdio_and_windowed_uvicorn,
         test_zip_share_skips_live_env,
         test_desktop_main_starts_server_and_opens_browser,
         test_health_and_meta_without_database,
+        test_local_credentials_persist_and_http,
+        test_generic_delete_restore_integration,
+        test_resolve_row_key,
+        test_generic_create_update_restore_integration,
+        test_mysql_engine_quote_and_search_blocked,
+        test_delete_generic_row_refuses_blank_key,
+        test_overall_history_merges_sources,
+        test_require_typed_confirmation_and_snapshot,
     ]
     failed = 0
     for fn in tests:

@@ -1,4 +1,8 @@
 include static/index.html
+include static/app-icon.png
+include static/app-icon-32.png
+include static/app-icon-master.png
+include app.ico
 include .env.example
 include requirements.txt
 include README.md

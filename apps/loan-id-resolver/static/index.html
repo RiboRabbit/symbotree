@@ -4,94 +4,247 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Loan ID Resolver</title>
+  <link rel="icon" type="image/png" sizes="256x256" href="/static/app-icon.png" />
+  <link rel="apple-touch-icon" href="/static/app-icon.png" />
   <style>
     :root {
       --navy: #0b1f33;
-      --navy-2: #12344d;
-      --ink: #1a2332;
-      --muted: #5b6775;
-      --bg: #e8edf2;
+      --navy-2: #16324d;
+      --ink: #0f172a;
+      --ink-soft: #334155;
+      --muted: #64748b;
+      --bg: #f4f6f9;
       --card: #ffffff;
-      --line: #c5cdd6;
-      --line-soft: #dfe4ea;
-      --primary: #12344d;
-      --primary-hover: #0b1f33;
-      --accent: #1b4f72;
-      --warn-bg: #f7f1e6;
-      --warn-line: #c4a574;
-      --warn-ink: #6b5428;
-      --err-bg: #f6eeee;
-      --err-line: #c9a4a4;
-      --err-ink: #6e2c2c;
-      --ok-bg: #edf2f4;
-      --ok-line: #9bb0bc;
-      --ok-ink: #1b4f72;
-      --mono: "IBM Plex Mono", "Consolas", "ui-monospace", monospace;
-      --sans: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      --line: #e2e8f0;
+      --line-soft: #edf1f6;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --accent: #2563eb;
+      --warn-bg: #fff7ed;
+      --warn-line: #fdba74;
+      --warn-ink: #9a3412;
+      --err-bg: #fef2f2;
+      --err-line: #fecaca;
+      --err-ink: #b42318;
+      --ok-bg: #ecfdf3;
+      --ok-line: #abefc6;
+      --ok-ink: #067647;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
+      --radius: 8px;
+      --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
     }
     * { box-sizing: border-box; }
-    html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.5 var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
     button, input, select, textarea { font: inherit; }
     header.appbar {
-      background: var(--navy);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 42%),
+        linear-gradient(105deg, #071525 0%, #0b1f33 42%, #16324d 100%);
       color: #fff;
-      padding: 0 28px;
+      padding: 0 32px;
+      flex: 0 0 auto;
       min-height: 56px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 24px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 1px 0 #2563eb, 0 8px 20px rgba(7, 21, 37, 0.16);
+      position: relative;
+      z-index: 20;
     }
-    header.appbar .brand { display: flex; align-items: baseline; gap: 14px; }
+    header.appbar .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    header.appbar .mark {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #60a5fa 0%, #2563eb 55%, #1d4ed8 100%);
+      color: #fff;
+      font: 700 12px/1 var(--mono);
+      letter-spacing: 0.08em;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 16px rgba(37, 99, 235, 0.28);
+    }
+    header.appbar .brand-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
     header.appbar h1 {
       margin: 0;
       font-size: 16px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
     }
     header.appbar .meta {
+      display: block;
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #93c5fd;
+    }
+    header.appbar .appbar-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 999px;
+      padding: 5px 10px;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.06);
+      font-family: var(--mono);
+    }
+    #health-pill::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+    }
+    .pill-ok { border-color: rgba(74, 222, 128, 0.35); color: #bbf7d0; background: rgba(6, 118, 71, 0.28); }
+    .pill-bad { border-color: rgba(252, 165, 165, 0.4); color: #fecaca; background: rgba(180, 35, 24, 0.3); }
+    .pill-unknown { border-color: rgba(148, 163, 184, 0.28); color: #cbd5e1; }
+    .pill-quiet { color: #cbd5e1; }
+    header.appbar .env {
       font-size: 11px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: #9eb0c0;
+      border: 1px solid rgba(147, 197, 253, 0.28);
+      border-radius: 999px;
+      padding: 5px 10px;
+      color: #bfdbfe;
+      background: rgba(37, 99, 235, 0.16);
     }
-    header.appbar .env {
-      font-size: 11px;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      border: 1px solid #3d5568;
-      padding: 3px 8px;
-      color: #c5d0da;
+    @media (max-width: 720px) {
+      header.appbar { padding: 10px 16px; min-height: 0; flex-wrap: wrap; }
     }
     .subhead {
+      flex: 0 0 auto;
       background: var(--card);
       border-bottom: 1px solid var(--line);
-      padding: 10px 28px 0;
+      padding: 0 20px;
     }
-    .subhead p { margin: 0 0 10px; color: var(--muted); font-size: 13px; max-width: 72rem; }
-    .subhead code, code { font-family: var(--mono); font-size: 12px; }
-    .tabs { display: flex; gap: 0; }
+    .subhead p { display: none; }
+    .subhead code, code { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
+    .tabs { display: flex; gap: 4px; }
     .tab {
       border: 0;
       border-bottom: 2px solid transparent;
       background: transparent;
-      padding: 10px 16px;
+      padding: 10px 14px;
       cursor: pointer;
       color: var(--muted);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 500;
     }
-    .tab.active { color: var(--navy); border-bottom-color: var(--navy); }
-    .tab:hover { color: var(--navy); }
-    .layout { display: grid; grid-template-columns: 260px 1fr; gap: 16px; padding: 20px 28px 48px; }
-    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+    .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+    .tab:hover { color: var(--ink); }
+    .layout { display: grid; grid-template-columns: 272px 1fr; gap: 16px; padding: 20px 28px 48px; }
+    #panel-search,
+    #panel-query,
+    #panel-history {
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    #panel-search.search-workspace {
+      display: grid;
+      grid-template-columns: 228px minmax(0, 1fr);
+      gap: 12px;
+      padding: 12px 20px 16px;
+      overflow: hidden;
+    }
+    #panel-search .search-rail {
+      min-height: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+    }
+    #panel-search .search-stage {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      gap: 10px;
+    }
+    #search-status { flex: 0 0 auto; }
+    #search-results {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+      padding-right: 2px;
+    }
+    #panel-query,
+    #panel-history {
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    .hidden { display: none !important; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      #panel-search.search-workspace { grid-template-columns: 1fr; }
+      #panel-search .search-rail { max-height: 30vh; }
+    }
     .card {
       background: var(--card);
       border: 1px solid var(--line);
-      border-radius: 2px;
-      padding: 14px 16px;
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .command-well {
+      flex: 0 0 auto;
+      border-color: #c7d7f5;
+      box-shadow: none;
+      background: linear-gradient(180deg, #f8faff 0%, var(--card) 56%);
+      padding: 12px 14px;
+    }
+    .command-well .sidebar-title { margin-bottom: 4px; }
+    .search-hint { margin: 0 0 8px; font-size: 12px; }
+    .filter-card { padding: 12px 14px; box-shadow: none; }
+    .filter-block { margin: 0 0 12px; }
+    .filter-block:last-child { margin-bottom: 0; }
+    .filter-label {
+      margin: 0 0 6px;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    #db-list.db-list-scroll {
+      max-height: 11.5rem;
+      overflow: auto;
+      overscroll-behavior: contain;
     }
     .sidebar-title {
       font-weight: 600;
@@ -99,135 +252,534 @@
       font-size: 11px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: var(--navy);
+      color: var(--ink-soft);
     }
-    label { display: block; font-size: 13px; color: var(--ink); margin: 8px 0 4px; }
-    aside label { font-size: 13px; color: var(--ink); }
-    input[type=text], input[type=number], select, textarea {
+    label { display: block; font-size: 12px; color: var(--ink-soft); margin: 0 0 6px; font-weight: 500; letter-spacing: 0.02em; }
+    aside label { font-size: 13px; color: var(--ink); font-weight: 400; letter-spacing: 0; }
+    input[type=text],
+    input[type=number],
+    input[type=password],
+    input:not([type]),
+    select,
+    textarea {
       width: 100%;
+      min-height: 40px;
       border: 1px solid var(--line);
-      border-radius: 2px;
-      padding: 7px 10px;
-      background: #fff;
+      border-radius: 8px;
+      padding: 9px 12px;
+      background: #f8fafc;
       color: var(--ink);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
     }
+    select {
+      appearance: none;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%2364748b' d='M1.2 1.2L6 6l4.8-4.8'/></svg>");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 34px;
+    }
+    select[multiple] {
+      appearance: auto;
+      background-image: none;
+      min-height: 10.5rem;
+      padding-right: 12px;
+    }
+    input[type=number] { font-variant-numeric: tabular-nums; }
+    input:hover, select:hover, textarea:hover { border-color: #cbd5e1; background: #fff; }
     input:focus, select:focus, textarea:focus {
-      outline: 1px solid var(--accent);
+      outline: none;
       border-color: var(--accent);
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
     }
     textarea { min-height: 140px; font-family: var(--mono); font-size: 13px; }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 0;
+      min-width: 0;
+    }
+    .field > label, .fields > label { margin: 0; }
+    .compose { display: flex; gap: 10px; align-items: stretch; }
+    .compose input { flex: 1 1 auto; min-width: 0; }
+    .compose .btn { flex: 0 0 auto; min-height: 40px; padding: 0 18px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+      margin-top: 12px;
+    }
+    .field-compact { width: 7.5rem; }
+    .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .choice-list { display: flex; flex-direction: column; gap: 4px; }
+    .choice-list label,
+    #db-list label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      padding: 5px 8px;
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      background: #f8fafc;
+      cursor: pointer;
+    }
+    .choice-list label:hover,
+    #db-list label:hover { border-color: #cbd5e1; background: #fff; }
+    .choice-list label:has(input:checked),
+    #db-list label:has(input:checked) {
+      border-color: #bfdbfe;
+      background: #eff6ff;
+      color: var(--navy);
+    }
     .btn {
       border: 1px solid var(--line);
-      border-radius: 2px;
-      padding: 7px 14px;
+      border-radius: 8px;
+      padding: 8px 14px;
+      min-height: 40px;
       cursor: pointer;
       background: #fff;
       color: var(--ink);
+      font-weight: 500;
     }
-    .btn:hover { border-color: var(--navy); }
+    .btn:hover { border-color: #94a3b8; background: #f8fafc; }
     .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .btn.primary:hover { background: var(--primary-hover); }
+    .btn.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
     .btn.danger { background: #fff; color: var(--err-ink); border-color: var(--err-line); }
+    .btn.danger:hover { background: var(--err-bg); }
     .btn.warn { background: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-line); }
-    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
     @media (max-width: 700px) { .metrics { grid-template-columns: 1fr 1fr; } }
-    .metric { background: #f4f6f8; border: 1px solid var(--line-soft); padding: 10px 12px; }
+    .metric { background: #f8fafc; border: 1px solid var(--line-soft); border-radius: 6px; padding: 10px 12px; }
     .metric span { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-    .metric b { display: block; font-size: 20px; font-weight: 600; margin-top: 2px; }
+    .metric b { display: block; font-size: 20px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
     .ids { display: flex; flex-wrap: wrap; gap: 8px; }
     .id-chip {
       font-family: var(--mono); background: #fff; color: var(--navy);
-      border: 1px solid var(--line); padding: 4px 10px; cursor: pointer; font-size: 12px;
+      border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 12px;
+      font-variant-numeric: tabular-nums;
     }
-    .id-chip.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .id-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .badge {
       color: #fff; padding: 2px 8px; font-size: 10px; font-weight: 600;
-      letter-spacing: 0.06em; text-transform: uppercase;
+      letter-spacing: 0.06em; text-transform: uppercase; border-radius: 4px;
     }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-    .chip { background: #f4f6f8; color: var(--ink); border: 1px solid var(--line-soft); padding: 2px 8px; font-family: var(--mono); font-size: 12px; }
+    .chip { background: #f1f5f9; color: var(--ink-soft); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; font-family: var(--mono); font-size: 12px; }
+    .chip-db { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
     .table-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
     .tcard {
       background: #fff; color: var(--ink); border: 1px solid var(--line);
-      border-left: 3px solid var(--rail, var(--navy));
+      border-left: 3px solid var(--rail, var(--primary));
+      border-radius: 6px;
       padding: 12px 12px 12px 14px; text-align: left; cursor: pointer; min-height: 80px;
     }
-    .tcard:hover { border-color: var(--navy); }
-    .tcard.sel { background: #f4f6f8; box-shadow: inset 0 0 0 1px var(--navy); }
+    .tcard:hover { border-color: #94a3b8; }
+    .tcard.sel { background: #eff6ff; box-shadow: inset 0 0 0 1px var(--primary); }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th { background: #f4f6f8; font-weight: 600; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
-    th, td { border-bottom: 1px solid var(--line-soft); padding: 7px 8px; text-align: left; vertical-align: top; word-break: break-word; max-width: 28rem; }
+    th { background: #f8fafc; font-weight: 600; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+    th, td { border-bottom: 1px solid var(--line-soft); padding: 8px 10px; text-align: left; vertical-align: top; word-break: break-word; max-width: 28rem; }
+    td { font-variant-numeric: tabular-nums; }
+    tr:hover td { background: #f8fafc; }
     .muted { color: var(--muted); }
-    .banner { background: var(--ok-bg); border: 1px solid var(--ok-line); padding: 10px 14px; color: var(--ok-ink); }
-    .warnbox { background: var(--warn-bg); border: 1px solid var(--warn-line); padding: 12px; color: var(--warn-ink); }
-    .err { color: var(--err-ink); background: var(--err-bg); border: 1px solid var(--err-line); padding: 10px 12px; }
-    .ok { color: var(--ok-ink); background: var(--ok-bg); border: 1px solid var(--ok-line); padding: 10px 12px; }
-    .hidden { display: none; }
-    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    @media (max-width: 700px) { .fields { grid-template-columns: 1fr; } }
-    .hist { border: 1px solid var(--line); padding: 10px; margin: 8px 0; background: #fff; }
+    .banner { background: var(--ok-bg); border: 1px solid var(--ok-line); border-radius: 6px; padding: 10px 14px; color: var(--ok-ink); }
+    .warnbox { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 6px; padding: 12px; color: var(--warn-ink); }
+    .err { color: var(--err-ink); background: var(--err-bg); border: 1px solid var(--err-line); border-radius: 6px; padding: 10px 12px; }
+    .ok { color: var(--ok-ink); background: var(--ok-bg); border: 1px solid var(--ok-line); border-radius: 6px; padding: 10px 12px; }
+    .hidden { display: none !important; }
+    .fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px 16px;
+      align-items: stretch;
+    }
+    .fields > label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 0;
+      min-width: 0;
+    }
+    .fields-creds {
+      grid-template-columns: minmax(0, 2.2fr) 7.5rem minmax(0, 1.2fr) minmax(0, 1.4fr);
+      margin-top: 14px;
+    }
+    @media (max-width: 900px) {
+      .fields-creds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 700px) {
+      .fields, .fields-creds { grid-template-columns: 1fr; }
+    }
+    .hist { border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin: 8px 0; background: #fff; }
+    .oh-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .oh-kind {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-family: var(--mono);
+    }
+    .oh-kind-loan { background: #eff6ff; color: #1d4ed8; }
+    .oh-kind-row { background: #ecfdf3; color: #067647; }
+    .oh-kind-query { background: #fff7ed; color: #9a3412; }
+    .oh-sql { margin: 8px 0 0; max-height: 5.5rem; overflow: auto; font-size: 12px; }
     .split { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
     @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
     .hop { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
-    input[type=range] { width: 100%; accent-color: var(--navy); }
-    #cred-banner .err, #cred-banner .ok { margin: 16px 28px 0; }
+    input[type=range] { width: 100%; accent-color: var(--primary); }
+    #cred-banner { flex: 0 0 auto; }
+    #cred-banner .err, #cred-banner .ok { margin: 0; }
+    .cred-card { margin: 8px 20px 0; padding: 10px 12px; box-shadow: none; }
+    .cred-card.cred-ready {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 16px;
+      padding: 6px 12px;
+    }
+    .cred-card.cred-ready > .ok {
+      flex: 1 1 auto;
+      background: transparent;
+      border: 0;
+      padding: 0;
+    }
+    .cred-card .muted { margin: 8px 0 0; }
+    .cred-card details summary { list-style: none; }
+    .cred-card details summary::-webkit-details-marker { display: none; }
+    .lint-box { margin-top: 10px; font-size: 12px; }
+    .lint-item { border-radius: 6px; padding: 8px 10px; margin: 6px 0 0; }
+    .lint-item.error { color: var(--err-ink); background: var(--err-bg); border: 1px solid var(--err-line); }
+    .lint-item.warn { color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-line); }
+    .lint-ok { color: var(--ok-ink); }
+    details summary { cursor: pointer; font-weight: 600; color: var(--ink-soft); }
+    .console {
+      position: relative;
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      align-items: stretch;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      overflow: hidden;
+    }
+    body.cq-fs-on { overflow: hidden; }
+    body.cq-fs-on #cq-work {
+      position: fixed;
+      inset: 56px 0 0;
+      z-index: 30;
+      margin: 0;
+      border-radius: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    body.cq-fs-on #cq-work .console { flex: 1; min-height: 0; }
+    body.cq-fs-on #cq-work .console-editor,
+    body.cq-fs-on #cq-work textarea { min-height: 100%; height: 100%; resize: none; }
+    body.cq-fs-on .split > .card:first-child,
+    body.cq-fs-on #cq-recents-card { display: none; }
+    .console:hover, .console:focus-within {
+      border-color: var(--accent);
+    }
+    .console:focus-within {
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18);
+    }
+    .console-rail {
+      position: relative;
+      background: #f8fafc;
+      border-right: 1px solid var(--line);
+    }
+    .console-play {
+      position: absolute;
+      left: 4px;
+      top: 8px;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border: 0;
+      border-radius: 4px;
+      background: var(--primary);
+      color: #fff;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      display: grid;
+      place-items: center;
+    }
+    .console:hover .console-play,
+    .console:focus-within .console-play {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .console-play:hover { background: var(--primary-hover); }
+    .console-play:disabled { opacity: 0.4; cursor: not-allowed; }
+    .console-popup {
+      background: #fff;
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+    .console-popup:hover { background: #eff6ff; color: var(--primary-hover); }
+    .console:hover .console-popup,
+    .console:focus-within .console-popup {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .console-editor {
+      position: relative;
+      min-height: 220px;
+    }
+    .console-hl {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      padding: 10px 12px;
+      overflow: hidden;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--ink);
+      pointer-events: none;
+      z-index: 0;
+      contain: layout style;
+    }
+    .console textarea {
+      position: relative;
+      z-index: 1;
+      border: 0;
+      border-radius: 0;
+      min-height: 220px;
+      width: 100%;
+      resize: vertical;
+      padding: 10px 12px;
+      line-height: 1.5;
+      background: transparent;
+      color: transparent;
+      caret-color: var(--ink);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .console textarea:focus { outline: none; box-shadow: none; border-color: transparent; }
+    .sql-kw { color: #1d4ed8; font-weight: 400; }
+    .sql-str { color: #047857; }
+    .sql-cmt { color: #64748b; font-style: italic; }
+    .sql-num { color: #b45309; }
+    .cq-stmt-active {
+      background: rgba(37, 99, 235, 0.10);
+      border-radius: 2px;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+    .cq-complete {
+      position: fixed;
+      z-index: 45;
+      min-width: 240px;
+      max-width: min(420px, calc(100vw - 24px));
+      max-height: 280px;
+      overflow: auto;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.12);
+      padding: 4px 0;
+    }
+    .cq-complete-h {
+      padding: 6px 12px 4px;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .cq-complete button {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      width: 100%;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      padding: 6px 12px;
+      min-height: 0;
+      cursor: pointer;
+      color: var(--ink);
+      font: 13px/1.4 var(--mono);
+    }
+    .cq-complete button[aria-selected="true"],
+    .cq-complete button:hover { background: #eff6ff; color: var(--primary); }
+    .cq-complete .kind {
+      flex: 0 0 auto;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-family: var(--sans);
+      min-width: 3.6rem;
+    }
+    .cq-complete .meta { margin-left: auto; color: var(--muted); font-size: 11px; font-family: var(--sans); }
+    .result-card { margin-top: 0; margin-bottom: 10px; box-shadow: none; }
+    #search-results .card { box-shadow: none; }
+    .result-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 8px; }
+    .result-wrap {
+      overflow: auto;
+      max-height: min(56vh, 28rem);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      content-visibility: auto;
+      contain-intrinsic-size: 240px 400px;
+    }
+    .result-wrap.expanded { max-height: none; }
+    .result-table {
+      width: 100%;
+      min-width: max-content;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .result-table th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #f1f5f9;
+      box-shadow: 0 1px 0 var(--line);
+    }
+    .result-table th, .result-table td {
+      white-space: nowrap;
+      max-width: 22rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .result-table td:hover { white-space: normal; overflow: visible; }
+    #cq-pop-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+    }
+    .cq-pop {
+      pointer-events: auto;
+      position: absolute;
+      width: min(920px, calc(100vw - 32px));
+      max-height: min(72vh, 640px);
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+    .cq-pop.expanded {
+      inset: 72px 16px 16px !important;
+      width: auto;
+      max-height: none;
+    }
+    .cq-pop-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+      background: #f8fafc;
+      cursor: move;
+    }
+    .cq-pop-head .btn,
+    .result-toolbar .btn {
+      min-height: 32px;
+      padding: 4px 10px;
+    }
+    .cq-pop-head b { font-size: 12px; font-weight: 600; }
+    .cq-pop-head .muted { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 11px; }
+    .cq-pop-body { overflow: auto; flex: 1; padding: 10px; min-height: 0; }
+    .cq-pop-body .result-wrap { max-height: min(52vh, 24rem); }
+    .console-hint { margin: 8px 0 0; font-size: 12px; }
+    kbd {
+      font-family: var(--mono);
+      font-size: 11px;
+      border: 1px solid var(--line);
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      padding: 0 5px;
+      background: #f8fafc;
+      color: var(--ink-soft);
+    }
   </style>
 </head>
 <body>
   <header class="appbar">
     <div class="brand">
-      <h1>Loan ID Resolver</h1>
-      <span class="meta">Operations · Data Services</span>
+      <span class="mark" aria-hidden="true">ID</span>
+      <div class="brand-copy">
+        <span class="meta">Enterprise data services</span>
+        <h1>Loan ID Resolver</h1>
+      </div>
     </div>
-    <span class="env">Internal use</span>
+    <div class="appbar-status">
+      <span id="health-pill" class="pill pill-unknown">Checking cluster…</span>
+      <span id="master-pill" class="pill pill-quiet">Master db</span>
+      <span class="env">Internal use</span>
+    </div>
   </header>
   <div class="subhead">
-    <p>Locate a <code>carbn_loan_id</code> from any field on <code>cam.loan_folder_mapping</code>, including values nested in <code>attributes</code>.</p>
+    <p>Locate a <code>carbn_loan_id</code> from any field on <code>cam.loan_folder_mapping</code>, including values nested in <code>attributes</code>. Resolve first; edit and restore stay confirm-gated.</p>
     <nav class="tabs">
       <button class="tab active" data-tab="search" id="tab-search">Search</button>
       <button class="tab" data-tab="query" id="tab-query">Custom query</button>
+      <button class="tab" data-tab="history" id="tab-history">History</button>
     </nav>
   </div>
   <div id="cred-banner"></div>
 
-  <section id="panel-search" class="layout">
-    <aside>
-      <div class="card">
-        <p class="sidebar-title">Search scope</p>
-        <label><input type="radio" name="field_mode" value="any" checked /> Any field (auto-detect)</label>
-        <label><input type="radio" name="field_mode" value="col" /> A specific column</label>
-        <div id="col-wrap" class="hidden">
-          <label for="field-name">Column</label>
-          <select id="field-name"></select>
+  <section id="panel-search" class="layout search-workspace">
+    <aside class="search-rail">
+      <div class="card filter-card">
+        <p class="sidebar-title">Filters</p>
+        <div class="filter-block">
+          <p class="filter-label">Scope</p>
+          <div class="choice-list">
+            <label><input type="radio" name="field_mode" value="any" checked /> Any field</label>
+            <label><input type="radio" name="field_mode" value="col" /> Specific column</label>
+          </div>
+          <div id="col-wrap" class="field hidden" style="margin-top:8px">
+            <label for="field-name">Column</label>
+            <select id="field-name"></select>
+          </div>
+        </div>
+        <div class="filter-block">
+          <p class="filter-label">Databases</p>
+          <div id="db-list" class="db-list-scroll"></div>
+        </div>
+        <div class="filter-block">
+          <p class="filter-label">Link expansion</p>
+          <input type="range" id="max-hops" min="0" max="3" value="2" />
+          <p class="muted" id="hops-label">2 hop(s)</p>
+        </div>
+        <div class="filter-block">
+          <p class="filter-label">Strategy</p>
+          <div class="choice-list">
+            <label><input type="radio" name="search_mode" value="auto" checked /> Auto</label>
+            <label><input type="radio" name="search_mode" value="static" /> Static only</label>
+            <label><input type="radio" name="search_mode" value="dynamic" /> Deep scan</label>
+          </div>
         </div>
       </div>
-      <div class="card" style="margin-top:12px">
-        <p class="sidebar-title">Databases</p>
-        <div id="db-list"></div>
-      </div>
-      <div class="card" style="margin-top:12px">
-        <p class="sidebar-title">Link expansion</p>
-        <input type="range" id="max-hops" min="0" max="3" value="2" />
-        <p class="muted" id="hops-label">2 hop(s) of link expansion</p>
-      </div>
-      <div class="card" style="margin-top:12px">
-        <p class="sidebar-title">Query strategy</p>
-        <label><input type="radio" name="search_mode" value="auto" checked /> Auto — fast, escalates if needed</label>
-        <label><input type="radio" name="search_mode" value="static" /> Static only — fastest</label>
-        <label><input type="radio" name="search_mode" value="dynamic" /> Deep scan — unknown fields</label>
-      </div>
     </aside>
-    <main>
-      <div class="card">
-        <label for="search-value">Value to search for</label>
-        <div class="row">
-          <input id="search-value" type="text" placeholder="e.g. 724afa9f-6507-40c2-8377-a34660bb22c3, MG2DWJTWY …" style="flex:1" />
+    <main class="search-stage">
+      <div class="card command-well">
+        <p class="sidebar-title">Search</p>
+        <p class="search-hint muted">Any mapping field, including values nested in <code>attributes</code>.</p>
+        <div class="compose">
+          <input id="search-value" type="text" placeholder="Loan id, folder key, MG2DWJTWY…" spellcheck="false" autocomplete="off" />
           <button class="btn primary" id="search-btn">Search</button>
         </div>
       </div>
-      <div id="search-status" style="margin-top:12px"></div>
+      <div id="search-status"></div>
       <div id="search-results"></div>
     </main>
   </section>
@@ -236,29 +788,68 @@
     <div class="split">
       <div class="card">
         <p class="sidebar-title">Browse schema</p>
-        <label for="cq-db">Database</label>
-        <select id="cq-db"></select>
-        <label for="cq-schema">Schema</label>
-        <select id="cq-schema"></select>
-        <label for="cq-tables">Table(s)</label>
-        <select id="cq-tables" multiple size="8"></select>
-        <div class="row" style="margin-top:10px">
-          <button class="btn" id="cq-template">Insert template</button>
+        <div class="field" style="margin-bottom:12px">
+          <label for="cq-db">Database</label>
+          <select id="cq-db"></select>
         </div>
+        <div class="field" style="margin-bottom:12px">
+          <label for="cq-schema">Schema</label>
+          <select id="cq-schema"></select>
+        </div>
+        <div class="field">
+          <label for="cq-tables">Table(s)</label>
+          <select id="cq-tables" multiple size="8"></select>
+        </div>
+        <p class="sidebar-title" style="margin-top:12px">CRUD templates</p>
+        <p class="muted" id="cq-tpl-hint">Select a table, then import a template.</p>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" id="cq-template" data-crud="read" disabled>Read</button>
+          <button class="btn" id="cq-tpl-create" data-crud="create" disabled>Create</button>
+          <button class="btn" id="cq-tpl-update" data-crud="update" disabled>Update</button>
+          <button class="btn danger" id="cq-tpl-delete" data-crud="delete" disabled>Delete row</button>
+        </div>
+        <div id="cq-insert-form"></div>
+        <div id="cq-crud-confirm"></div>
+        <div id="cq-table-hist"></div>
       </div>
-      <div class="card">
-        <p class="sidebar-title">Query</p>
-        <textarea id="cq-sql">SELECT * FROM cam.loan_folder_mapping LIMIT 100</textarea>
-        <div class="row" style="margin-top:10px">
-          <label>Row limit <input id="cq-limit" type="number" min="10" max="1000" value="200" step="10" style="width:7rem" /></label>
-          <button class="btn primary" id="cq-run">Run query</button>
-          <button class="btn" id="cq-save">Save to recents</button>
+      <div class="card" id="cq-work">
+        <div class="row" style="justify-content:space-between">
+          <p class="sidebar-title" style="margin:0">Query console</p>
+          <button type="button" class="btn" id="cq-fs" title="Full screen (Esc to exit)">Full screen</button>
+        </div>
+        <div class="console" id="cq-console">
+          <div class="console-rail">
+            <button type="button" id="cq-play" class="console-play" title="Run selected query (Ctrl+Enter)" aria-label="Run selected query">
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path fill="currentColor" d="M2 1.2v7.6L8.6 5z"/></svg>
+            </button>
+            <button type="button" id="cq-popup-run" class="console-play console-popup" title="Run selected query in a result pop-up" aria-label="Run selected query in a pop-up">
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" d="M3.2 2.2h4.6v4.6H3.2z"/><path fill="currentColor" d="M1.6 3.8h1.2v4.6H6.2V9.6H1.6z"/></svg>
+            </button>
+          </div>
+          <div class="console-editor">
+            <pre class="console-hl" id="cq-hl" aria-hidden="true"></pre>
+            <textarea id="cq-sql" spellcheck="false" autocomplete="off" autocapitalize="off" aria-keyshortcuts="Control+Enter Meta+Enter Control+s Meta+s Control+Space">SELECT * FROM cam.loan_folder_mapping LIMIT 100</textarea>
+          </div>
+        </div>
+        <div id="cq-complete" class="cq-complete hidden" role="listbox" hidden></div>
+        <p class="console-hint muted" id="cq-console-hint">Select a statement, then click play, the pop-up run icon, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. Type <code>schema.</code> or <kbd>Ctrl</kbd>+<kbd>Space</kbd> for tables. <kbd>Ctrl</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.</p>
+        <p class="muted" id="cq-draft-status" style="margin:4px 0 0;font-size:12px"></p>
+        <div id="cq-lint" class="lint-box muted" aria-live="polite">Linting…</div>
+        <div class="toolbar">
+          <label class="field field-compact">Row limit
+            <input id="cq-limit" type="number" min="10" max="1000" value="200" step="10" />
+          </label>
+          <div class="toolbar-actions">
+            <button class="btn primary" id="cq-run">Run query</button>
+            <button class="btn" id="cq-run-pop">Run in pop-up</button>
+            <button class="btn" id="cq-save">Save</button>
+          </div>
         </div>
       </div>
     </div>
     <div id="cq-status" style="margin-top:12px"></div>
     <div id="cq-results"></div>
-    <div class="card" style="margin-top:12px">
+    <div class="card" id="cq-recents-card" style="margin-top:12px">
       <div class="row">
         <h3 class="sidebar-title" style="margin:0">Recent queries</h3>
         <button class="btn danger" id="cq-clear">Clear all</button>
@@ -267,9 +858,31 @@
     </div>
   </section>
 
+  <section id="panel-history" class="layout hidden" style="grid-template-columns:1fr">
+    <div class="card">
+      <p class="sidebar-title">Overall history</p>
+      <p class="muted">Loan mapping edits, confirmed row changes, and saved queries in one timeline. Newest first.</p>
+      <div class="oh-toolbar">
+        <button class="btn" data-oh-kind="all" id="oh-all">All</button>
+        <button class="btn" data-oh-kind="loan" id="oh-loan">Loans</button>
+        <button class="btn" data-oh-kind="row" id="oh-row">Rows</button>
+        <button class="btn" data-oh-kind="query" id="oh-query">Queries</button>
+        <label class="field" style="margin:0; min-width:16rem; flex:1">
+          <span class="muted">Filter</span>
+          <input id="oh-q" spellcheck="false" autocomplete="off" placeholder="id, table, SQL, action…" />
+        </label>
+        <button class="btn" id="oh-reload">Refresh</button>
+      </div>
+      <div id="oh-counts" class="muted"></div>
+      <div id="oh-confirm"></div>
+      <div id="oh-list"></div>
+    </div>
+  </section>
+  <div id="cq-pop-layer"></div>
+
 <script>
-const PALETTE = ["#0b1f33","#12344d","#1b4f72","#2c4a6e","#3d5a80","#5b6775","#4a5d6e","#1a5276","#154360","#212f3d"];
-const HOP = {0:["Direct","#12344d"],1:["Hop 1","#5b6775"],2:["Hop 2","#8a7355"]};
+const PALETTE = ["#0b1f33","#1d4ed8","#2563eb","#334155","#0f4c81","#475569","#1e3a5f","#16324d","#64748b","#0f172a"];
+const HOP = {0:["Direct","#1d4ed8"],1:["Hop 1","#475569"],2:["Hop 2","#0f4c81"]};
 const MAX_CELL = 300;
 const state = {
   meta: null,
@@ -322,23 +935,127 @@ function tableHTML(rows) {
   if (!rows.length) return `<p class="muted">No rows.</p>`;
   const cols = Object.keys(rows[0]);
   const head = cols.map(c => `<th>${esc(c)}</th>`).join("");
-  const body = rows.map(r => `<tr>${cols.map(c => `<td>${esc(cell(r[c]))}</td>`).join("")}</tr>`).join("");
-  return `<div style="overflow:auto"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  const body = rows.map(r => `<tr>${cols.map(c => `<td title="${esc(cell(r[c]))}">${esc(cell(r[c]))}</td>`).join("")}</tr>`).join("");
+  return `<div class="result-wrap"><table class="result-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+function setHealthPill(kind, label) {
+  const pill = document.getElementById("health-pill");
+  if (!pill) return;
+  pill.className = "pill " + kind;
+  pill.textContent = label;
+}
+
+function renderCredPanel(status) {
+  const box = document.getElementById("cred-banner");
+  if (!box) return;
+  const missing = !status.credentials;
+  const saved = status.saved_locally;
+  const intro = missing
+    ? `<p class="muted">Enter host, user, and password below. The app starts without a .env file — that file is optional.</p>`
+    : `<div class="ok">Cluster credentials loaded${status.source === "local" ? " from local save" : ""}${saved ? " · saved on this machine" : ""}.</div>`;
+  box.innerHTML = `<div class="card cred-card${missing ? " cred-needed" : " cred-ready"}">
+    ${intro}
+    <details ${missing ? "open" : ""}>
+      <summary class="sidebar-title" style="margin:10px 0 0">Cluster credentials</summary>
+      <p class="muted">Host, port, user, password, and engine (PostgreSQL or MySQL). Saved on this machine only. A .env file is optional. Leave password blank to keep the current value.</p>
+      <div class="fields fields-creds">
+        <label>Engine<select id="cred-engine">
+          <option value="postgres" ${status.engine === "mysql" ? "" : "selected"}>PostgreSQL</option>
+          <option value="mysql" ${status.engine === "mysql" ? "selected" : ""}>MySQL</option>
+        </select></label>
+        <label>Host<input id="cred-host" spellcheck="false" autocomplete="off" value="${esc(status.host || "")}" /></label>
+        <label>Port<input id="cred-port" type="number" min="1" max="65535" value="${esc(status.port || (status.engine === "mysql" ? "3306" : "5432"))}" /></label>
+        <label>User<input id="cred-user" spellcheck="false" autocomplete="off" value="${esc(status.user || "")}" /></label>
+        <label>Password<input id="cred-pass" type="password" autocomplete="new-password" placeholder="${status.password_set ? "unchanged" : ""}" /></label>
+      </div>
+      <div class="toolbar-actions" style="margin-top:14px">
+        <button class="btn primary" id="cred-save">Save locally</button>
+        <button class="btn" id="cred-clear"${saved ? "" : " disabled"}>Clear saved</button>
+      </div>
+      <div id="cred-status"></div>
+    </details>
+  </div>`;
+  document.getElementById("cred-save").addEventListener("click", saveCreds);
+  document.getElementById("cred-clear").addEventListener("click", clearCreds);
+  const engineSel = document.getElementById("cred-engine");
+  const portInp = document.getElementById("cred-port");
+  if (engineSel && portInp) {
+    engineSel.addEventListener("change", () => {
+      if (engineSel.value === "mysql" && (portInp.value === "5432" || !portInp.value)) portInp.value = "3306";
+      if (engineSel.value === "postgres" && (portInp.value === "3306" || !portInp.value)) portInp.value = "5432";
+    });
+  }
+}
+
+async function saveCreds() {
+  const box = document.getElementById("cred-status");
+  try {
+    const engine = document.getElementById("cred-engine").value || "postgres";
+    const out = await api("/api/credentials", {method: "POST", body: JSON.stringify({
+      host: document.getElementById("cred-host").value,
+      port: Number(document.getElementById("cred-port").value || (engine === "mysql" ? 3306 : 5432)),
+      user: document.getElementById("cred-user").value,
+      password: document.getElementById("cred-pass").value,
+      engine,
+    })});
+    renderCredPanel(out);
+    const ready = engine === "mysql" ? "MySQL ready" : "Cluster ready";
+    setHealthPill(out.credentials ? "pill-ok" : "pill-bad", out.credentials ? ready : "Credentials missing");
+    try {
+      state.meta = await api("/api/meta");
+      fillDatabaseLists();
+    } catch (e) { /* catalog fills after a live connect */ }
+    show(document.getElementById("cred-status"), `<div class="ok">Saved locally. ${engine === "mysql" ? "Use Custom query for MySQL. Loan search stays Postgres." : "Search and query can run without restart."}</div>`);
+  } catch (e) {
+    show(box, `<div class="err">${esc(e.message)}</div>`);
+  }
+}
+
+async function clearCreds() {
+  if (!confirm("Clear locally saved credentials?")) return;
+  const out = await api("/api/credentials", {method: "DELETE"});
+  renderCredPanel(out);
+  setHealthPill(out.credentials ? "pill-ok" : "pill-bad", out.credentials ? "Cluster ready" : "Credentials missing");
+}
+
+function fillDatabaseLists() {
+  const dbs = (state.meta && state.meta.databases) || [];
+  const master = state.meta && state.meta.master_db;
+  const dbList = document.getElementById("db-list");
+  if (dbList) {
+    dbList.innerHTML = dbs.length
+      ? dbs.map(db =>
+        `<label><input type="checkbox" class="db-box" value="${esc(db)}" ${db === master ? "checked" : ""}/> ${esc(db)}</label>`
+      ).join("")
+      : `<p class="muted">${state.meta && state.meta.engine === "mysql" ? "Save MySQL credentials, then reopen Custom query to load databases." : "No databases listed."}</p>`;
+  }
+  const cqDb = document.getElementById("cq-db");
+  if (cqDb) {
+    cqDb.innerHTML = dbs.map(db =>
+      `<option ${db === master ? "selected" : ""}>${esc(db)}</option>`
+    ).join("");
+  }
 }
 
 async function boot() {
   const health = await api("/api/health");
+  renderCredPanel(health);
   if (!health.credentials) {
-    setBanner("err", "Missing database credentials: " + (health.missing || "") + " Set PGHOST / PGPORT / PGUSER / PGPASSWORD, then restart.");
+    setHealthPill("pill-bad", "Credentials missing");
+  } else {
+    setHealthPill("pill-ok", health.engine === "mysql" ? "MySQL ready" : "Cluster ready");
   }
-  state.meta = await api("/api/meta");
-  document.getElementById("db-list").innerHTML = state.meta.databases.map(db =>
-    `<label><input type="checkbox" class="db-box" value="${esc(db)}" ${db === state.meta.master_db ? "checked" : ""}/> ${esc(db)}</label>`
-  ).join("");
-  const cqDb = document.getElementById("cq-db");
-  cqDb.innerHTML = state.meta.databases.map(db =>
-    `<option ${db === state.meta.master_db ? "selected" : ""}>${esc(db)}</option>`
-  ).join("");
+  try {
+    state.meta = await api("/api/meta");
+  } catch (e) {
+    state.meta = {databases: [], engine: "postgres", master_db: "", master_key_column: "loan_id"};
+  }
+  const masterPill = document.getElementById("master-pill");
+  if (masterPill && state.meta.master_db) {
+    masterPill.textContent = state.meta.engine === "mysql" ? "MySQL" : state.meta.master_db;
+  }
+  fillDatabaseLists();
   try {
     const cols = await api("/api/master-columns");
     const sel = document.getElementById("field-name");
@@ -348,8 +1065,11 @@ async function boot() {
   } catch (e) {
     document.getElementById("field-name").innerHTML = `<option>${esc(state.meta.master_key_column)}</option>`;
   }
-  await loadSchemas();
-  await loadRecents();
+  try { await loadSchemas(); } catch (e) { /* catalog fills after credentials */ }
+  try { await loadRecents(); } catch (e) { /* recents are optional */ }
+  try { await restoreConsoleDraft(); } catch (e) { /* draft is optional */ }
+  lintQuery();
+  refreshConsoleChrome();
 }
 
 document.querySelectorAll('input[name="field_mode"]').forEach(el => {
@@ -359,7 +1079,7 @@ document.querySelectorAll('input[name="field_mode"]').forEach(el => {
 });
 document.getElementById("max-hops").addEventListener("input", e => {
   const n = Number(e.target.value);
-  document.getElementById("hops-label").textContent = n ? `${n} hop(s) of link expansion` : "No link expansion — original id(s) only";
+    document.getElementById("hops-label").textContent = n ? `${n} hop(s)` : "No expansion";
 });
 document.querySelectorAll(".tab").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -368,6 +1088,15 @@ document.querySelectorAll(".tab").forEach(btn => {
     const tab = btn.dataset.tab;
     document.getElementById("panel-search").classList.toggle("hidden", tab !== "search");
     document.getElementById("panel-query").classList.toggle("hidden", tab !== "query");
+    const histPanel = document.getElementById("panel-history");
+    if (histPanel) histPanel.classList.toggle("hidden", tab !== "history");
+    if (tab === "history") loadOverallHistory();
+    if (tab === "query") {
+      lintQuery();
+      const sql = document.getElementById("cq-sql");
+      sql.focus();
+      refreshConsoleChrome();
+    }
   });
 });
 
@@ -606,17 +1335,21 @@ function renderLoan(box, id, row, history) {
 
 function renderHistory(history) {
   if (!history.length) return "";
-  return `<details open><summary>Edit history (${history.length})</summary>${history.map(e => {
+  return `<details open><summary>History (${history.length})</summary>${history.map(e => {
     const ts = String(e.ts || "").slice(0,19).replace("T"," ");
-    const label = e.action === "edit" ? "Edited" : "Restored";
+    const label = e.action === "delete" ? "Deleted" : e.action === "create" ? "Created" : e.action === "edit" ? "Edited" : e.action === "restore" ? "Restored" : esc(e.action || "Changed");
     const changes = Object.entries(e.changes || {}).map(([k,d]) =>
-      `<div><b>${esc(k)}</b>: <code>${esc(d.old)}</code> → <code>${esc(d.new)}</code></div>`
+      e.action === "delete"
+        ? `<div><b>${esc(k)}</b>: <code>${esc(d.old)}</code></div>`
+        : e.action === "create"
+        ? `<div><b>${esc(k)}</b>: <code>${esc(d.new)}</code></div>`
+        : `<div><b>${esc(k)}</b>: <code>${esc(d.old)}</code> → <code>${esc(d.new)}</code></div>`
     ).join("");
     return `<div class="hist" data-hid="${esc(e.id)}">
-      <b>${label}</b> · ${esc(ts)}${changes}
+      <b>${label}</b> · <code>${esc(e.key_column || "")}=${esc(e.key_value || "")}</code> · ${esc(ts)}${changes}
       <div class="row" style="margin-top:6px">
-        <button class="btn" data-restore="${esc(e.id)}">Restore this version</button>
-        <button class="btn danger" data-del="${esc(e.id)}">Delete entry</button>
+        <button class="btn" data-restore="${esc(e.id)}" data-action="${esc(e.action || "edit")}" data-key-col="${esc(e.key_column || "")}" data-key-val="${esc(e.key_value || "")}">Restore this version</button>
+        <button class="btn danger" data-del="${esc(e.id)}" data-key-col="${esc(e.key_column || "")}" data-key-val="${esc(e.key_value || "")}">Delete entry</button>
       </div>
     </div>`;
   }).join("")}</details>`;
@@ -659,51 +1392,911 @@ async function loadTables() {
     const data = await api(`/api/tables?db=${encodeURIComponent(db)}&schema=${encodeURIComponent(schema)}`);
     tsel.innerHTML = data.tables.map(t => `<option>${esc(t)}</option>`).join("");
   } catch { tsel.innerHTML = ""; }
+  refreshCrudTemplates();
 }
 document.getElementById("cq-db").addEventListener("change", loadSchemas);
 document.getElementById("cq-schema").addEventListener("change", loadTables);
-document.getElementById("cq-template").addEventListener("click", () => {
+document.getElementById("cq-tables").addEventListener("change", refreshCrudTemplates);
+
+let crudTemplates = null;
+
+function selectedTables() {
+  return [...document.getElementById("cq-tables").selectedOptions].map(o => o.value);
+}
+
+function setCrudButtonsEnabled(on) {
+  document.querySelectorAll("[data-crud]").forEach(btn => { btn.disabled = !on; });
+}
+
+async function refreshCrudTemplates() {
   const schema = document.getElementById("cq-schema").value;
-  const picked = [...document.getElementById("cq-tables").selectedOptions].map(o => o.value);
-  if (!picked.length) return;
+  const picked = selectedTables();
+  const hint = document.getElementById("cq-tpl-hint");
+  const form = document.getElementById("cq-insert-form");
+  if (form) form.innerHTML = "";
+  if (!schema || !picked.length) {
+    crudTemplates = null;
+    setCrudButtonsEnabled(false);
+    if (hint) hint.textContent = "Select a table, then import a template. Delete is row-only.";
+    const hist = document.getElementById("cq-table-hist");
+    if (hist) hist.innerHTML = "";
+    return;
+  }
   const [primary, ...rest] = picked;
-  let sql = `SELECT * FROM ${schema}.${primary} LIMIT 100`;
-  for (const t of rest) sql += `\n-- Or:\n-- SELECT * FROM ${schema}.${t} LIMIT 100`;
-  document.getElementById("cq-sql").value = sql;
+  const db = document.getElementById("cq-db").value;
+  const extra = rest.join(",");
+  try {
+    const q = `/api/query/templates?schema=${encodeURIComponent(schema)}&table=${encodeURIComponent(primary)}&db=${encodeURIComponent(db)}&extra=${encodeURIComponent(extra)}`;
+    crudTemplates = await api(q);
+    setCrudButtonsEnabled(true);
+    if (hint) hint.textContent = `Templates for ${schema}.${primary}` + (crudTemplates.columns?.length ? ` · ${crudTemplates.columns.length} column(s)` : "");
+    loadTableHist();
+  } catch (e) {
+    crudTemplates = null;
+    setCrudButtonsEnabled(false);
+    if (hint) hint.textContent = e.message;
+    const hist = document.getElementById("cq-table-hist");
+    if (hist) hist.innerHTML = "";
+  }
+}
+
+async function loadTableHist() {
+  const box = document.getElementById("cq-table-hist");
+  if (!box || !crudTemplates) return;
+  const db = document.getElementById("cq-db").value;
+  try {
+    const data = await api(`/api/generic-history?db=${encodeURIComponent(db)}&schema=${encodeURIComponent(crudTemplates.schema)}&table=${encodeURIComponent(crudTemplates.table)}`);
+    if (!data.entries.length) {
+      box.innerHTML = `<div class="card" style="margin-top:12px"><p class="sidebar-title">Table history</p><p class="muted">Create, update, and delete for this table are logged here with restore.</p></div>`;
+      return;
+    }
+    box.innerHTML = `<div class="card" style="margin-top:12px"><p class="sidebar-title">Table history</p>${renderHistory(data.entries)}</div>`;
+    bindCrudHistory(box, db, crudTemplates.schema, crudTemplates.table, "table");
+  } catch (e) {
+    box.innerHTML = `<div class="card" style="margin-top:12px"><p class="sidebar-title">Table history</p><p class="err">${esc(e.message)}</p></div>`;
+  }
+}
+
+function bindCrudHistory(box, db, schema, table, surface) {
+  box.querySelectorAll("[data-restore]").forEach(btn => btn.addEventListener("click", async () => {
+    const keyCol = btn.dataset.keyCol || "";
+    const keyVal = btn.dataset.keyVal || "";
+    const action = btn.dataset.action || "edit";
+    const loc = {db, schema, table, surface: surface || "row"};
+    if (action === "delete" || action === "create") {
+      confirmCqTypedRestore(btn.dataset.restore, keyCol, keyVal, action, loc);
+      return;
+    }
+    if (!confirm("Restore these field(s)?")) return;
+    await api("/api/generic-restore", {method: "POST", body: JSON.stringify({
+      database: db, schema, table,
+      key_column: keyCol, key_value: keyVal, entry_id: btn.dataset.restore,
+    })});
+    if (crudTemplates) loadTableHist();
+    if (document.getElementById("cq-row-hist")) loadCqHist(keyCol, keyVal);
+  }));
+  box.querySelectorAll("[data-del]").forEach(btn => btn.addEventListener("click", async () => {
+    if (!confirm("Delete this history entry?")) return;
+    await api(`/api/generic-history/${btn.dataset.del}`, {method: "DELETE"});
+    if (crudTemplates) loadTableHist();
+    const rowBox = document.getElementById("cq-row-hist");
+    if (rowBox && btn.dataset.keyCol) loadCqHist(btn.dataset.keyCol, btn.dataset.keyVal);
+  }));
+}
+
+function importCrudTemplate(verb) {
+  if (!crudTemplates?.templates?.[verb]) return;
+  const pack = crudTemplates.templates[verb];
+  const hint = document.getElementById("cq-tpl-hint");
+  if (hint) hint.textContent = pack.hint || "";
+  if (verb === "delete") {
+    renderRowDeleteForm();
+    return;
+  }
+  document.getElementById("cq-sql").value = pack.sql;
+  lintQuery();
+  refreshConsoleChrome();
+  persistConsoleDraft(false);
+  if (verb === "create") renderInsertForm();
+  else {
+    const form = document.getElementById("cq-insert-form");
+    if (form) form.innerHTML = "";
+  }
+}
+
+document.querySelectorAll("[data-crud]").forEach(btn => {
+  btn.addEventListener("click", () => importCrudTemplate(btn.dataset.crud));
 });
 
-async function runQuery() {
+function renderInsertForm() {
+  const box = document.getElementById("cq-insert-form");
+  if (!box || !crudTemplates) return;
+  const cols = crudTemplates.columns.length ? crudTemplates.columns : ["col"];
+  const table = crudTemplates.table;
+  box.innerHTML = `<div class="warnbox" style="margin-top:10px">
+    <p class="sidebar-title">Insert row</p>
+    <p class="muted">Type <code>CREATE</code> and the table name to insert. Console Run stays read-only.</p>
+    <div class="fields">${cols.map(c => `<label>${esc(c)}<input data-ins="${esc(c)}" /></label>`).join("")}</div>
+    <div class="fields">
+      <label>Type CREATE<input id="cq-ins-phrase" autocomplete="off" spellcheck="false" /></label>
+      <label>Type table<input id="cq-ins-table" autocomplete="off" spellcheck="false" placeholder="${esc(table)}" /></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn primary" id="cq-ins-yes" disabled>Confirm insert</button>
+    </div>
+    <div id="cq-ins-status"></div>
+  </div>`;
+  bindTypedConfirm(box, "cq-ins-phrase", "cq-ins-table", "cq-ins-yes", "CREATE", table, async () => {
+    const values = {};
+    box.querySelectorAll("input[data-ins]").forEach(inp => { values[inp.dataset.ins] = inp.value; });
+    const status = document.getElementById("cq-ins-status");
+    try {
+      await api("/api/generic-row/insert", {method: "POST", body: JSON.stringify({
+        database: document.getElementById("cq-db").value,
+        schema: crudTemplates.schema,
+        table,
+        key_column: crudTemplates.key_column || "",
+        confirm_phrase: document.getElementById("cq-ins-phrase").value,
+        confirm_table: document.getElementById("cq-ins-table").value,
+        values,
+      })});
+      show(status, `<div class="ok">Inserted into ${esc(crudTemplates.schema)}.${esc(table)}. Restore from Table history.</div>`);
+      loadTableHist();
+    } catch (e) { show(status, `<div class="err">${esc(e.message)}</div>`); }
+  });
+}
+
+function matchingQueryRows() {
+  const t = crudTemplates;
+  if (!t || !state.cq?.rows?.length || !state.cq.table) return [];
+  if (state.cq.database !== document.getElementById("cq-db").value) return [];
+  if (state.cq.table.schema !== t.schema || state.cq.table.table !== t.table) return [];
+  return state.cq.rows;
+}
+
+function renderRowDeleteForm() {
+  const box = document.getElementById("cq-insert-form");
+  if (!box || !crudTemplates) return;
+  const table = crudTemplates.table;
+  const schema = crudTemplates.schema;
+  const rows = matchingQueryRows();
+  const cols = crudTemplates.columns.length ? crudTemplates.columns : (rows[0] ? Object.keys(rows[0]) : ["id"]);
+  const keyDefault = crudTemplates.key_column || (cols.includes("id") ? "id" : cols[0]);
+  box.innerHTML = `<div class="warnbox" style="margin-top:10px">
+    <p class="sidebar-title">Delete row</p>
+    <p class="muted">Deletes <b>one row</b> from <code>${esc(schema)}.${esc(table)}</code>. Tables cannot be dropped. Type <code>DELETE</code> and the key value to confirm.</p>
+    ${rows.length ? `
+    <div class="fields">
+      <label>Key column<select id="cq-rowdel-col">${cols.map(c => `<option ${c===keyDefault?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
+      <label>Row to delete<select id="cq-rowdel-val"></select></label>
+    </div>
+    <div class="fields">
+      <label>Type DELETE<input id="cq-rowdel-phrase" autocomplete="off" spellcheck="false" /></label>
+      <label>Type key<input id="cq-rowdel-key" autocomplete="off" spellcheck="false" /></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn danger" id="cq-rowdel-yes" disabled>Confirm delete row</button>
+    </div>` : `<p>Run <b>Read</b> for this table first, then pick a row. The console cannot DROP or truncate a table.</p>`}
+    <div id="cq-rowdel-status"></div>
+  </div>`;
+  if (!rows.length) return;
+  const keyCol = document.getElementById("cq-rowdel-col");
+  const keyVal = document.getElementById("cq-rowdel-val");
+  function selectedRow() {
+    return rows.find(r => String(r[keyCol.value]) === String(keyVal.value));
+  }
+  function refreshVals() {
+    keyVal.innerHTML = rows.map(r => `<option>${esc(r[keyCol.value])}</option>`).join("");
+    bindTypedConfirm(box, "cq-rowdel-phrase", "cq-rowdel-key", "cq-rowdel-yes", "DELETE", keyVal.value, async () => {
+      const row = selectedRow();
+      const status = document.getElementById("cq-rowdel-status");
+      if (!row) { show(status, `<div class="err">Pick a row from the last Read result.</div>`); return; }
+      try {
+        await api("/api/generic-row/delete", {method: "POST", body: JSON.stringify({
+          database: document.getElementById("cq-db").value,
+          schema,
+          table,
+          key_column: keyCol.value,
+          key_value: String(keyVal.value),
+          confirm_phrase: document.getElementById("cq-rowdel-phrase").value,
+          confirm_key: document.getElementById("cq-rowdel-key").value,
+          row,
+        })});
+        show(status, `<div class="ok">Deleted row ${esc(keyCol.value)}=${esc(keyVal.value)}. Tables were not changed. Restore from Table history.</div>`);
+        loadTableHist();
+      } catch (e) { show(status, `<div class="err">${esc(e.message)}</div>`); }
+    });
+  }
+  keyCol.addEventListener("change", refreshVals);
+  keyVal.addEventListener("change", refreshVals);
+  refreshVals();
+}
+
+function splitConsoleStatements(text) {
+  const out = [];
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] !== ";") continue;
+    if (text.slice(start, i).trim()) out.push({start, end: i, sql: text.slice(start, i).trim()});
+    start = i + 1;
+  }
+  if (text.slice(start).trim()) out.push({start, end: text.length, sql: text.slice(start).trim()});
+  if (!out.length && text.trim()) out.push({start: 0, end: text.length, sql: text.trim()});
+  return out;
+}
+function selectConsoleStatement(text, cursor) {
+  const parts = splitConsoleStatements(text);
+  if (!parts.length) return {start: 0, end: 0, sql: ""};
+  const pos = Math.max(0, Math.min(cursor ?? 0, text.length));
+  return parts.find(p => pos >= p.start && pos <= p.end) || parts[parts.length - 1];
+}
+function consoleSql() {
+  const ta = document.getElementById("cq-sql");
+  return selectConsoleStatement(ta.value, ta.selectionStart).sql;
+}
+const SQL_KEYWORDS = new Set((
+  "SELECT FROM WHERE AND OR NOT IN IS NULL JOIN LEFT RIGHT INNER OUTER FULL CROSS ON AS " +
+  "LIMIT OFFSET ORDER GROUP BY HAVING WITH DISTINCT INSERT INTO VALUES UPDATE SET DELETE " +
+  "CREATE TABLE VIEW UNION ALL CASE WHEN THEN ELSE END LIKE BETWEEN EXISTS CAST TRUE FALSE " +
+  "ASC DESC COUNT SUM AVG MIN MAX COALESCE NULLIF INNER"
+).split(/\s+/));
+
+function highlightSql(text) {
+  let i = 0;
+  let html = "";
+  while (i < text.length) {
+    if (text.startsWith("--", i)) {
+      const n = text.indexOf("\n", i);
+      const end = n < 0 ? text.length : n;
+      html += `<span class="sql-cmt">${esc(text.slice(i, end))}</span>`;
+      i = end;
+      continue;
+    }
+    if (text.startsWith("/*", i)) {
+      const n = text.indexOf("*/", i + 2);
+      const end = n < 0 ? text.length : n + 2;
+      html += `<span class="sql-cmt">${esc(text.slice(i, end))}</span>`;
+      i = end;
+      continue;
+    }
+    const q = text[i];
+    if (q === "'" || q === "\"") {
+      let j = i + 1;
+      while (j < text.length) {
+        if (text[j] === q) { j += 1; break; }
+        j += text[j] === "\\" ? 2 : 1;
+      }
+      html += `<span class="sql-str">${esc(text.slice(i, j))}</span>`;
+      i = j;
+      continue;
+    }
+    const word = text.slice(i).match(/^[A-Za-z_][\w$]*/);
+    if (word) {
+      const w = word[0];
+      html += SQL_KEYWORDS.has(w.toUpperCase())
+        ? `<span class="sql-kw">${esc(w)}</span>`
+        : esc(w);
+      i += w.length;
+      continue;
+    }
+    const num = text.slice(i).match(/^\d+(?:\.\d+)?/);
+    if (num) {
+      html += `<span class="sql-num">${esc(num[0])}</span>`;
+      i += num[0].length;
+      continue;
+    }
+    html += esc(text[i]);
+    i += 1;
+  }
+  return html;
+}
+
+const HL_PLAIN_LIMIT = 32000;
+let lastHl = {text: "", a: -1, b: -1};
+let chromeRaf = 0;
+let playMetrics = null;
+
+function syncConsoleScroll() {
+  const ta = document.getElementById("cq-sql");
+  const pre = document.getElementById("cq-hl");
+  if (!ta || !pre) return;
+  pre.scrollTop = ta.scrollTop;
+  pre.scrollLeft = ta.scrollLeft;
+}
+
+function highlightConsole() {
+  const ta = document.getElementById("cq-sql");
+  const pre = document.getElementById("cq-hl");
+  if (!ta || !pre) return;
+  const text = ta.value;
+  const st = selectConsoleStatement(text, ta.selectionStart);
+  let lead = text.slice(st.start).search(/\S/);
+  if (lead < 0) lead = 0;
+  const a = Math.min(text.length, st.start + lead);
+  const b = Math.min(text.length, st.end);
+  if (lastHl.text === text && lastHl.a === a && lastHl.b === b) {
+    syncConsoleScroll();
+    return;
+  }
+  lastHl = {text, a, b};
+  if (text.length > HL_PLAIN_LIMIT) {
+    pre.textContent = text + "\n";
+  } else {
+    pre.innerHTML = (
+      highlightSql(text.slice(0, a)) +
+      `<span class="cq-stmt-active">${highlightSql(text.slice(a, b))}</span>` +
+      highlightSql(text.slice(b)) +
+      "\n"
+    );
+  }
+  syncConsoleScroll();
+}
+
+function scheduleConsoleChrome(kind) {
+  if (kind === "scroll") {
+    syncConsoleScroll();
+    placePlayButton();
+    return;
+  }
+  if (chromeRaf) return;
+  chromeRaf = requestAnimationFrame(() => {
+    chromeRaf = 0;
+    highlightConsole();
+    placePlayButton();
+  });
+}
+
+function refreshConsoleChrome() {
+  scheduleConsoleChrome();
+}
+
+function placePlayButton() {
+  const ta = document.getElementById("cq-sql");
+  const play = document.getElementById("cq-play");
+  const pop = document.getElementById("cq-popup-run");
+  if (!ta || !play) return;
+  const st = selectConsoleStatement(ta.value, ta.selectionStart);
+  const lead = ta.value.slice(st.start).search(/\S/);
+  const vis = st.start + (lead < 0 ? 0 : lead);
+  const line = ta.value.slice(0, vis).split("\n").length;
+  if (!playMetrics) {
+    const cs = getComputedStyle(ta);
+    let lineHeight = parseFloat(cs.lineHeight);
+    if (!Number.isFinite(lineHeight)) {
+      lineHeight = parseFloat(cs.fontSize) * 1.5 || 21;
+    }
+    playMetrics = {lineHeight, pad: parseFloat(cs.paddingTop) || 10};
+  }
+  const top = Math.max(6, playMetrics.pad + (line - 1) * playMetrics.lineHeight - ta.scrollTop);
+  play.style.top = `${top}px`;
+  play.hidden = !st.sql;
+  if (pop) {
+    pop.style.top = `${top + 24}px`;
+    pop.hidden = !st.sql;
+  }
+}
+
+const completeCache = {schemas: {}, tables: {}, columns: {}};
+const cqComplete = {open: false, items: [], index: 0, ctx: null, req: 0};
+
+function readIdentBack(text, end) {
+  if (end <= 0) return null;
+  if (text[end - 1] === "\"") {
+    let j = end - 2;
+    while (j >= 0 && text[j] !== "\"") j -= 1;
+    if (j < 0) return null;
+    return {raw: text.slice(j, end), name: text.slice(j + 1, end - 1), start: j, end};
+  }
+  let j = end;
+  while (j > 0 && /[A-Za-z0-9_$]/.test(text[j - 1])) j -= 1;
+  if (j === end || !/^[A-Za-z_]/.test(text[j])) return null;
+  return {raw: text.slice(j, end), name: text.slice(j, end), start: j, end};
+}
+
+function identPathAt(text, cursor) {
+  const pos = Math.max(0, Math.min(cursor ?? 0, text.length));
+  let i = pos;
+  let filter = "";
+  const tail = readIdentBack(text, i);
+  if (tail && (tail.start === 0 || text[tail.start - 1] !== ".")) {
+    if (/(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+$/i.test(text.slice(0, tail.start))) {
+      return {parts: [], filter: tail.name, start: tail.start, end: pos, dotted: false, forced: true};
+    }
+    return null;
+  }
+  if (tail) {
+    filter = tail.name;
+    i = tail.start;
+  }
+  const parts = [];
+  while (i > 0 && text[i - 1] === ".") {
+    const ident = readIdentBack(text, i - 1);
+    if (!ident) break;
+    parts.unshift(ident);
+    i = ident.start;
+  }
+  if (!parts.length && !filter && text[pos - 1] !== ".") {
+    if (/(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+$/i.test(text.slice(0, pos))) {
+      return {parts: [], filter: "", start: pos, end: pos, dotted: false, forced: true};
+    }
+    return null;
+  }
+  if (!parts.length && text[pos - 1] !== "." && !filter) return null;
+  const start = parts.length ? parts[0].start : (tail ? tail.start : pos);
+  return {parts, filter, start, end: pos, dotted: true, forced: false};
+}
+
+function quoteCompleteIdent(name) {
+  return /^[A-Za-z_][\w$]*$/.test(name) ? name : `"${String(name).replace(/"/g, "\"\"")}"`;
+}
+
+function caretClientPoint(ta) {
+  const mir = document.createElement("div");
+  const cs = getComputedStyle(ta);
+  const rect = ta.getBoundingClientRect();
+  Object.assign(mir.style, {
+    position: "absolute",
+    left: `${rect.left + window.scrollX}px`,
+    top: `${rect.top + window.scrollY}px`,
+    width: `${ta.clientWidth}px`,
+    visibility: "hidden",
+    pointerEvents: "none",
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+    wordBreak: "break-word",
+    font: cs.font,
+    fontSize: cs.fontSize,
+    lineHeight: cs.lineHeight,
+    padding: cs.padding,
+    boxSizing: cs.boxSizing,
+  });
+  mir.textContent = ta.value.slice(0, ta.selectionStart);
+  const mark = document.createElement("span");
+  mark.textContent = "\u200b";
+  mir.appendChild(mark);
+  document.body.appendChild(mir);
+  const m = mark.getBoundingClientRect();
+  mir.remove();
+  return {left: m.left, top: m.bottom};
+}
+
+function hideConsoleComplete() {
+  cqComplete.open = false;
+  cqComplete.items = [];
+  cqComplete.ctx = null;
+  const box = document.getElementById("cq-complete");
+  if (!box) return;
+  box.innerHTML = "";
+  box.hidden = true;
+  box.classList.add("hidden");
+}
+
+function placeConsoleComplete() {
+  const box = document.getElementById("cq-complete");
+  const ta = document.getElementById("cq-sql");
+  if (!box || !ta || !cqComplete.open) return;
+  const pt = caretClientPoint(ta);
+  const pad = 8;
+  const width = Math.min(420, window.innerWidth - pad * 2);
+  let left = Math.min(Math.max(pad, pt.left), window.innerWidth - width - pad);
+  let top = pt.top + 4;
+  box.style.left = `${left}px`;
+  box.style.top = `${top}px`;
+  box.hidden = false;
+  box.classList.remove("hidden");
+  const h = box.offsetHeight;
+  if (top + h > window.innerHeight - pad) {
+    box.style.top = `${Math.max(pad, pt.top - h - 8)}px`;
+  }
+}
+
+function renderConsoleComplete() {
+  const box = document.getElementById("cq-complete");
+  if (!box || !cqComplete.open) return;
+  const ctx = cqComplete.ctx || {};
+  const items = cqComplete.items;
+  if (!items.length) {
+    box.innerHTML = `<div class="cq-complete-h">${esc(ctx.title || "No matches")}</div><p class="muted" style="margin:4px 12px 8px">Nothing to insert.</p>`;
+    placeConsoleComplete();
+    return;
+  }
+  box.innerHTML = `<div class="cq-complete-h">${esc(ctx.title || "Insert")}</div>` + items.map((it, i) =>
+    `<button type="button" role="option" aria-selected="${i === cqComplete.index}" data-i="${i}"><span class="kind">${esc(it.kind)}</span><span>${esc(it.label)}</span>${it.meta ? `<span class="meta">${esc(it.meta)}</span>` : ""}</button>`
+  ).join("");
+  box.querySelectorAll("button[data-i]").forEach(btn => {
+    btn.addEventListener("mousedown", ev => {
+      ev.preventDefault();
+      acceptConsoleComplete(Number(btn.dataset.i));
+    });
+  });
+  placeConsoleComplete();
+  const sel = box.querySelector(`button[data-i="${cqComplete.index}"]`);
+  if (sel) sel.scrollIntoView({block: "nearest"});
+}
+
+async function catalogSchemas(db) {
+  const key = db || "";
+  if (!completeCache.schemas[key]) {
+    const data = await api(`/api/schemas?db=${encodeURIComponent(db)}`);
+    completeCache.schemas[key] = data.schemas || [];
+  }
+  return completeCache.schemas[key];
+}
+async function catalogTables(db, schema) {
+  const key = `${db}.${schema}`;
+  if (!completeCache.tables[key]) {
+    const data = await api(`/api/tables?db=${encodeURIComponent(db)}&schema=${encodeURIComponent(schema)}`);
+    completeCache.tables[key] = data.tables || [];
+  }
+  return completeCache.tables[key];
+}
+async function catalogColumns(db, schema, table) {
+  const key = `${db}.${schema}.${table}`;
+  if (!completeCache.columns[key]) {
+    const data = await api(`/api/columns?db=${encodeURIComponent(db)}&schema=${encodeURIComponent(schema)}&table=${encodeURIComponent(table)}`);
+    completeCache.columns[key] = data.columns || [];
+  }
+  return completeCache.columns[key];
+}
+
+function filterCompleteItems(items, filter) {
+  const q = (filter || "").toLowerCase();
+  if (!q) return items.slice(0, 80);
+  const pref = items.filter(it => it.label.toLowerCase().startsWith(q));
+  const mid = items.filter(it => !it.label.toLowerCase().startsWith(q) && it.label.toLowerCase().includes(q));
+  return pref.concat(mid).slice(0, 80);
+}
+
+async function resolveConsoleComplete(path) {
+  const dbSel = document.getElementById("cq-db").value;
+  const databases = state.meta?.databases || [];
+  const names = path.parts.map(p => p.name);
+  if (!names.length) {
+    const schemas = await catalogSchemas(dbSel);
+    const dbs = databases.map(name => ({kind: "database", label: name, insert: name, chain: true, db: name}));
+    const sch = schemas.map(name => ({kind: "schema", label: name, insert: name, chain: true, db: dbSel, schema: name}));
+    return {title: "Schemas and databases", items: filterCompleteItems(dbs.concat(sch), path.filter)};
+  }
+  if (names.length === 1) {
+    const a = names[0];
+    if (databases.includes(a)) {
+      const schemas = await catalogSchemas(a);
+      return {
+        title: `Schemas in ${a}`,
+        items: filterCompleteItems(schemas.map(name => ({kind: "schema", label: name, insert: name, chain: true, db: a, schema: name})), path.filter),
+      };
+    }
+    const tables = await catalogTables(dbSel, a);
+    return {
+      title: `Tables in ${a}`,
+      items: filterCompleteItems(tables.map(name => ({kind: "table", label: name, insert: name, chain: false, db: dbSel, schema: a, table: name})), path.filter),
+    };
+  }
+  if (names.length === 2) {
+    const [a, b] = names;
+    if (databases.includes(a)) {
+      const tables = await catalogTables(a, b);
+      return {
+        title: `Tables in ${a}.${b}`,
+        items: filterCompleteItems(tables.map(name => ({kind: "table", label: name, insert: name, chain: false, db: a, schema: b, table: name})), path.filter),
+      };
+    }
+    const cols = await catalogColumns(dbSel, a, b);
+    return {
+      title: `Columns in ${a}.${b}`,
+      items: filterCompleteItems(cols.map(c => ({kind: "column", label: c.name, insert: c.name, chain: false, meta: c.data_type, db: dbSel, schema: a, table: b})), path.filter),
+    };
+  }
+  const [a, b, c] = names;
+  const cols = await catalogColumns(a, b, c);
+  return {
+    title: `Columns in ${a}.${b}.${c}`,
+    items: filterCompleteItems(cols.map(col => ({kind: "column", label: col.name, insert: col.name, chain: false, meta: col.data_type, db: a, schema: b, table: c})), path.filter),
+  };
+}
+
+async function openConsoleComplete(force) {
+  const ta = document.getElementById("cq-sql");
+  if (!ta) return;
+  let path = identPathAt(ta.value, ta.selectionStart);
+  if (!path && force) {
+    path = {parts: [], filter: "", start: ta.selectionStart, end: ta.selectionStart, dotted: false, forced: true};
+  }
+  if (!path) { hideConsoleComplete(); return; }
+  const req = ++cqComplete.req;
+  cqComplete.ctx = path;
+  try {
+    const resolved = await resolveConsoleComplete(path);
+    if (req !== cqComplete.req) return;
+    cqComplete.items = resolved.items;
+    cqComplete.index = 0;
+    cqComplete.open = true;
+    cqComplete.ctx = Object.assign(path, {title: resolved.title});
+    renderConsoleComplete();
+  } catch (e) {
+    if (req !== cqComplete.req) return;
+    cqComplete.items = [];
+    cqComplete.open = true;
+    cqComplete.ctx = Object.assign(path, {title: e.message || "Catalog unavailable"});
+    renderConsoleComplete();
+  }
+}
+
+function acceptConsoleComplete(index) {
+  const ta = document.getElementById("cq-sql");
+  const item = cqComplete.items[index];
+  const ctx = cqComplete.ctx;
+  if (!ta || !item || !ctx) return;
+  const insert = quoteCompleteIdent(item.insert) + (item.chain ? "." : "");
+  ta.setRangeText(insert, ctx.end - (ctx.filter || "").length, ctx.end, "end");
+  if (item.db && document.getElementById("cq-db").value !== item.db) {
+    document.getElementById("cq-db").value = item.db;
+    loadSchemas().then(() => {
+      if (item.schema) {
+        document.getElementById("cq-schema").value = item.schema;
+        loadTables().then(() => {
+          if (item.table) {
+            const opt = [...document.getElementById("cq-tables").options].find(o => o.value === item.table);
+            if (opt) opt.selected = true;
+            refreshCrudTemplates();
+          }
+        });
+      }
+    });
+  } else if (item.schema) {
+    const schemaSel = document.getElementById("cq-schema");
+    if (schemaSel.value !== item.schema) {
+      schemaSel.value = item.schema;
+      loadTables().then(() => {
+        if (item.table) {
+          const opt = [...document.getElementById("cq-tables").options].find(o => o.value === item.table);
+          if (opt) opt.selected = true;
+          refreshCrudTemplates();
+        }
+      });
+    } else if (item.table) {
+      const opt = [...document.getElementById("cq-tables").options].find(o => o.value === item.table);
+      if (opt) opt.selected = true;
+      refreshCrudTemplates();
+    }
+  }
+  hideConsoleComplete();
+  scheduleLint();
+  if (item.chain) openConsoleComplete(true);
+}
+
+function moveConsoleComplete(delta) {
+  if (!cqComplete.open || !cqComplete.items.length) return;
+  cqComplete.index = (cqComplete.index + delta + cqComplete.items.length) % cqComplete.items.length;
+  renderConsoleComplete();
+}
+
+function scheduleConsoleComplete() {
+  const ta = document.getElementById("cq-sql");
+  if (!ta) return;
+  const path = identPathAt(ta.value, ta.selectionStart);
+  if (path) openConsoleComplete(false);
+  else hideConsoleComplete();
+}
+
+let lintTimer = null;
+let draftTimer = null;
+function scheduleLint() {
+  clearTimeout(lintTimer);
+  lintTimer = setTimeout(lintQuery, 650);
+  scheduleConsoleChrome();
+  scheduleConsoleDraft();
+  scheduleConsoleComplete();
+}
+function scheduleConsoleDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => persistConsoleDraft(false), 900);
+}
+function consoleDraftPayload() {
+  return {
+    sql: document.getElementById("cq-sql").value,
+    database: document.getElementById("cq-db").value,
+    row_limit: Number(document.getElementById("cq-limit").value) || 200,
+  };
+}
+async function persistConsoleDraft(alsoRecent) {
+  const payload = consoleDraftPayload();
+  try {
+    await api("/api/console-draft", {method: "PUT", body: JSON.stringify(payload)});
+    const stamp = document.getElementById("cq-draft-status");
+    if (stamp) stamp.textContent = alsoRecent ? "Saved last work and recents." : "Last work saved.";
+    if (alsoRecent && payload.sql.trim()) {
+      await api("/api/recents", {method: "POST", body: JSON.stringify({
+        database: payload.database,
+        sql: payload.sql,
+      })});
+      loadRecents();
+    }
+  } catch (e) {
+    const stamp = document.getElementById("cq-draft-status");
+    if (stamp) stamp.textContent = e.message;
+  }
+}
+async function restoreConsoleDraft() {
+  try {
+    const data = await api("/api/console-draft");
+    const draft = data.draft || {};
+    if (!draft.sql) return;
+    document.getElementById("cq-sql").value = draft.sql;
+    if (draft.row_limit) document.getElementById("cq-limit").value = draft.row_limit;
+    const db = document.getElementById("cq-db");
+    if (draft.database && [...db.options].some(o => o.value === draft.database)) {
+      db.value = draft.database;
+      await loadSchemas();
+    }
+    const stamp = document.getElementById("cq-draft-status");
+    if (stamp) stamp.textContent = "Restored last work.";
+  } catch (e) {
+    /* first visit has no draft */
+  }
+}
+function setConsoleFullscreen(on) {
+  document.body.classList.toggle("cq-fs-on", on);
+  const btn = document.getElementById("cq-fs");
+  if (btn) btn.textContent = on ? "Exit full screen" : "Full screen";
+  playMetrics = null;
+  refreshConsoleChrome();
+}
+function renderLint(report) {
+  const box = document.getElementById("cq-lint");
+  if (!box) return;
+  const issues = report.issues || [];
+  if (!issues.length && report.ok) {
+    show(box, `<span class="lint-ok">Lint clean — SELECT/WITH only, single statement.</span>`);
+    return;
+  }
+  box.innerHTML = issues.map(i => {
+    const kind = i.severity === "error" ? "error" : "warn";
+    const label = i.severity === "error" ? "Error" : "Warning";
+    return `<div class="lint-item ${kind}"><b>${esc(label)}</b> · ${esc(i.code || "")} — ${esc(i.message)}</div>`;
+  }).join("");
+}
+async function lintQuery() {
+  const box = document.getElementById("cq-lint");
+  if (!box) return;
+  try {
+    const report = await api("/api/query/lint", {
+      method: "POST",
+      body: JSON.stringify({sql: consoleSql()}),
+    });
+    renderLint(report);
+  } catch (e) {
+    show(box, `<div class="lint-item error">${esc(e.message)}</div>`);
+  }
+}
+document.getElementById("cq-sql").addEventListener("input", scheduleLint);
+document.getElementById("cq-sql").addEventListener("scroll", () => scheduleConsoleChrome("scroll"));
+["click", "keyup", "mouseup", "select", "focus"].forEach(ev => {
+  document.getElementById("cq-sql").addEventListener(ev, () => {
+    scheduleConsoleChrome();
+    if (ev === "click" || ev === "keyup" || ev === "mouseup") scheduleConsoleComplete();
+    else if (cqComplete.open) placeConsoleComplete();
+  });
+});
+refreshConsoleChrome();
+document.getElementById("cq-sql").addEventListener("keydown", e => {
+  if (cqComplete.open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    e.preventDefault();
+    moveConsoleComplete(e.key === "ArrowDown" ? 1 : -1);
+    return;
+  }
+  if (cqComplete.open && (e.key === "Enter" || e.key === "Tab") && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    acceptConsoleComplete(cqComplete.index);
+    return;
+  }
+  if (cqComplete.open && e.key === "Escape") {
+    e.preventDefault();
+    hideConsoleComplete();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === " ") {
+    e.preventDefault();
+    openConsoleComplete(true);
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    runQuery();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) {
+    e.preventDefault();
+    persistConsoleDraft(true);
+    return;
+  }
+  if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    const ta = e.target;
+    const a = ta.selectionStart, b = ta.selectionEnd;
+    ta.setRangeText("  ", a, b, "end");
+    scheduleLint();
+  }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && cqComplete.open) {
+    hideConsoleComplete();
+    return;
+  }
+  if (e.key === "Escape" && document.body.classList.contains("cq-fs-on")) {
+    setConsoleFullscreen(false);
+  }
+});
+document.addEventListener("mousedown", e => {
+  const box = document.getElementById("cq-complete");
+  if (cqComplete.open && box && !box.contains(e.target) && e.target.id !== "cq-sql") hideConsoleComplete();
+});
+if (/Mac|iPhone|iPad/.test(navigator.platform || "")) {
+  const hint = document.getElementById("cq-console-hint");
+  if (hint) hint.innerHTML = "Select a statement, then click play, the pop-up run icon, or <kbd>⌘</kbd>+<kbd>Enter</kbd>. Type <code>schema.</code> or <kbd>⌃</kbd>+<kbd>Space</kbd> for tables. <kbd>⌘</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.";
+  const play = document.getElementById("cq-play");
+  if (play) play.title = "Run selected query (⌘+Enter)";
+}
+
+async function runQuery(opts = {}) {
+  const popup = !!opts.popup || document.body.classList.contains("cq-fs-on");
   const status = document.getElementById("cq-status");
+  const sql = consoleSql();
   show(status, `<p class="muted">Running query…</p>`);
   try {
     state.cq = await api("/api/query", {
       method: "POST",
       body: JSON.stringify({
         database: document.getElementById("cq-db").value,
-        sql: document.getElementById("cq-sql").value,
+        sql,
         row_limit: Number(document.getElementById("cq-limit").value),
       }),
     });
-    renderQuery();
+    persistConsoleDraft(false);
+    if (popup) {
+      openResultPopup(state.cq);
+      show(status, `<p class="muted">${state.cq.row_count} row(s) in pop-up.</p>`);
+    } else {
+      renderQuery();
+      const out = document.getElementById("cq-results");
+      if (out) out.scrollIntoView({behavior: "smooth", block: "nearest"});
+    }
     loadRecents();
   } catch (e) {
     show(status, `<div class="err">${esc(e.message)}</div>`);
   }
 }
-document.getElementById("cq-run").addEventListener("click", runQuery);
-document.getElementById("cq-save").addEventListener("click", async () => {
-  try {
-    await api("/api/recents", {method: "POST", body: JSON.stringify({
-      database: document.getElementById("cq-db").value,
-      sql: document.getElementById("cq-sql").value,
-    })});
-    loadRecents();
-    show(document.getElementById("cq-status"), `<div class="ok">Saved to recents.</div>`);
-  } catch (e) {
-    show(document.getElementById("cq-status"), `<div class="err">${esc(e.message)}</div>`);
-  }
+document.getElementById("cq-run").addEventListener("click", () => runQuery());
+document.getElementById("cq-play").addEventListener("click", () => runQuery());
+document.getElementById("cq-popup-run").addEventListener("click", () => runQuery({popup: true}));
+document.getElementById("cq-run-pop").addEventListener("click", () => runQuery({popup: true}));
+document.getElementById("cq-save").addEventListener("click", () => persistConsoleDraft(true));
+document.getElementById("cq-fs").addEventListener("click", () => {
+  setConsoleFullscreen(!document.body.classList.contains("cq-fs-on"));
 });
+document.getElementById("cq-limit").addEventListener("change", () => persistConsoleDraft(false));
+document.getElementById("cq-db").addEventListener("change", () => persistConsoleDraft(false));
 
+let popZ = 50;
+let popN = 0;
+function downloadRows(rows, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(rows, null, 2)], {type:"application/json"}));
+  a.download = name || "custom_query_results.json";
+  a.click();
+}
+function bindResultToolbar(root, rows) {
+  const wrap = root.querySelector(".result-wrap");
+  const exp = root.querySelector("[data-expand-table]");
+  if (exp && wrap) exp.addEventListener("click", () => {
+    wrap.classList.toggle("expanded");
+    exp.textContent = wrap.classList.contains("expanded") ? "Collapse table" : "Expand table";
+  });
+  const pop = root.querySelector("[data-pop-table]");
+  if (pop) pop.addEventListener("click", () => openResultPopup(state.cq));
+  const dl = root.querySelector("[data-dl-table]");
+  if (dl) dl.addEventListener("click", () => downloadRows(rows));
+}
 function renderQuery() {
   const r = state.cq;
   const status = document.getElementById("cq-status");
@@ -714,7 +2307,7 @@ function renderQuery() {
     const cols = Object.keys(r.rows[0]);
     const keyDefault = cols.includes("id") ? "id" : cols[0];
     edit = `<div class="card" style="margin-top:12px">
-      <b>Edit a row in <code>${esc(r.table.schema)}.${esc(r.table.table)}</code></b>
+      <b>Edit or delete a row in <code>${esc(r.table.schema)}.${esc(r.table.table)}</code></b>
       <div class="warnbox" style="margin-top:8px">
         <p class="muted">Select the row to edit</p>
         <div class="fields">
@@ -727,17 +2320,65 @@ function renderQuery() {
   } else if (r.rows.length) {
     edit = `<p class="muted">Editing is available only for a single-table SELECT.</p>`;
   }
-  out.innerHTML = `${tableHTML(r.rows)}
-    ${r.rows.length ? `<p><button class="btn" id="cq-dl">Download JSON</button></p>` : ""}
-    ${edit}`;
-  const dl = document.getElementById("cq-dl");
-  if (dl) dl.addEventListener("click", () => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(r.rows, null, 2)], {type:"application/json"}));
-    a.download = "custom_query_results.json";
-    a.click();
-  });
+  out.innerHTML = `<div class="card result-card">
+    <div class="result-toolbar">
+      <button class="btn" data-expand-table>Expand table</button>
+      <button class="btn" data-pop-table>Pop out</button>
+      ${r.rows.length ? `<button class="btn" data-dl-table>Download JSON</button>` : ""}
+    </div>
+    ${tableHTML(r.rows)}
+  </div>${edit}`;
+  bindResultToolbar(out, r.rows);
   if (r.editable && r.rows.length) bindCqEdit();
+}
+function openResultPopup(result) {
+  const layer = document.getElementById("cq-pop-layer");
+  if (!layer || !result) return;
+  popN += 1;
+  popZ += 1;
+  const id = `cq-pop-${popN}`;
+  const left = 24 + ((popN - 1) % 5) * 28;
+  const top = 80 + ((popN - 1) % 5) * 28;
+  const snippet = (result.sql || "").replace(/\s+/g, " ").slice(0, 80);
+  const el = document.createElement("div");
+  el.className = "cq-pop";
+  el.id = id;
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
+  el.style.zIndex = String(popZ);
+  el.innerHTML = `<div class="cq-pop-head">
+    <b>${esc(result.database || "result")}</b>
+    <span class="muted" title="${esc(result.sql || "")}">${esc(snippet)} · ${esc(result.row_count)} row(s)</span>
+    <button type="button" class="btn" data-pop-expand>Expand</button>
+    <button type="button" class="btn" data-pop-dl>JSON</button>
+    <button type="button" class="btn" data-pop-close>Close</button>
+  </div>
+  <div class="cq-pop-body">${tableHTML(result.rows || [])}</div>`;
+  layer.appendChild(el);
+  el.addEventListener("mousedown", () => { popZ += 1; el.style.zIndex = String(popZ); });
+  el.querySelector("[data-pop-close]").addEventListener("click", () => el.remove());
+  el.querySelector("[data-pop-expand]").addEventListener("click", ev => {
+    el.classList.toggle("expanded");
+    ev.currentTarget.textContent = el.classList.contains("expanded") ? "Restore" : "Expand";
+  });
+  el.querySelector("[data-pop-dl]").addEventListener("click", () => downloadRows(result.rows || []));
+  const head = el.querySelector(".cq-pop-head");
+  head.addEventListener("mousedown", ev => {
+    if (ev.target.closest("button") || el.classList.contains("expanded")) return;
+    const x = ev.clientX - el.offsetLeft;
+    const y = ev.clientY - el.offsetTop;
+    function move(e) {
+      el.style.left = `${Math.max(8, e.clientX - x)}px`;
+      el.style.top = `${Math.max(8, e.clientY - y)}px`;
+    }
+    function up() {
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", up);
+    }
+    document.addEventListener("mousemove", move);
+    document.addEventListener("mouseup", up);
+  });
+  el.scrollIntoView({behavior: "smooth", block: "nearest"});
 }
 
 function bindCqEdit() {
@@ -760,10 +2401,14 @@ function bindCqEdit() {
       `<label>${esc(k)}<input data-cq="${esc(k)}" value="${esc(row[k] == null ? "" : row[k])}" /></label>`
     ).join("")}</div>
     <label>${esc(col)}<input value="${esc(val)}" disabled /></label>
-    <div class="row"><button class="btn primary" id="cq-save-row">Save changes</button></div>
+    <div class="row">
+      <button class="btn primary" id="cq-save-row">Save changes</button>
+      <button class="btn danger" id="cq-delete-row">Delete row</button>
+    </div>
     <div id="cq-save-confirm"></div>
     <div id="cq-row-hist"></div>`;
     document.getElementById("cq-save-row").addEventListener("click", () => confirmCqSave(row, col, val));
+    document.getElementById("cq-delete-row").addEventListener("click", () => confirmCqDelete(row, col, val));
     loadCqHist(col, val);
   }
   keyCol.addEventListener("change", refreshVals);
@@ -795,9 +2440,102 @@ function confirmCqSave(row, keyCol, keyVal) {
         database: state.cq.database, schema: state.cq.table.schema, table: state.cq.table.table,
         key_column: keyCol, key_value: keyVal, changes, diffs,
       })});
-      show(box, `<div class="ok">Saved ${Object.keys(changes).length} field(s).</div>`);
+      show(box, `<div class="ok">Saved ${Object.keys(changes).length} field(s). Restore from Row history or Table history.</div>`);
       loadCqHist(keyCol, keyVal);
+      if (crudTemplates) loadTableHist();
     } catch (e) { show(box, `<div class="err">${esc(e.message)}</div>`); }
+  });
+}
+
+function bindTypedConfirm(box, phraseId, keyId, goId, expectedPhrase, expectedKey, onGo) {
+  const phrase = document.getElementById(phraseId);
+  const key = document.getElementById(keyId);
+  const go = document.getElementById(goId);
+  function sync() {
+    go.disabled = phrase.value !== expectedPhrase || key.value !== String(expectedKey);
+  }
+  phrase.oninput = sync;
+  key.oninput = sync;
+  sync();
+  go.onclick = onGo;
+}
+
+function confirmCqDelete(row, keyCol, keyVal) {
+  const box = document.getElementById("cq-save-confirm");
+  const cols = Object.keys(row);
+  show(box, `<div class="warnbox">
+    <p><b>Delete this row permanently</b> from <code>${esc(state.cq.database)}.${esc(state.cq.table.schema)}.${esc(state.cq.table.table)}</code> where <code>${esc(keyCol)} = ${esc(keyVal)}</code>.</p>
+    <p class="muted">Type <code>DELETE</code> and the key value to enable confirm. This removes one row, not the table. The full row is stored in history so it can be restored.</p>
+    <pre>${esc(JSON.stringify(row, null, 2))}</pre>
+    <div class="fields">
+      <label>Type DELETE<input id="cq-del-phrase" autocomplete="off" spellcheck="false" /></label>
+      <label>Type ${esc(keyCol)}<input id="cq-del-key" autocomplete="off" spellcheck="false" /></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn danger" id="cq-del-yes" disabled>Confirm delete</button>
+      <button class="btn" id="cq-del-no">Cancel</button>
+    </div>
+  </div>`);
+  document.getElementById("cq-del-no").addEventListener("click", () => show(box, ""));
+  bindTypedConfirm(box, "cq-del-phrase", "cq-del-key", "cq-del-yes", "DELETE", keyVal, async () => {
+    try {
+      await api("/api/generic-row/delete", {method: "POST", body: JSON.stringify({
+        database: state.cq.database, schema: state.cq.table.schema, table: state.cq.table.table,
+        key_column: keyCol, key_value: String(keyVal),
+        confirm_phrase: document.getElementById("cq-del-phrase").value,
+        confirm_key: document.getElementById("cq-del-key").value,
+        row,
+      })});
+      show(box, `<div class="ok">Deleted row ${esc(keyCol)}=${esc(keyVal)}. Restore it from Row history or Table history.</div>`);
+      loadCqHist(keyCol, keyVal);
+      if (crudTemplates) loadTableHist();
+    } catch (e) { show(box, `<div class="err">${esc(e.message)}</div>`); }
+  });
+}
+
+function confirmCqRestoreDelete(entryId, keyCol, keyVal) {
+  confirmCqTypedRestore(entryId, keyCol, keyVal, "delete");
+}
+
+function confirmCqTypedRestore(entryId, keyCol, keyVal, action, loc) {
+  const db = loc?.db || state.cq?.database;
+  const schema = loc?.schema || state.cq?.table?.schema;
+  const table = loc?.table || state.cq?.table?.table;
+  const tableTarget = document.getElementById("cq-crud-confirm") || document.getElementById("cq-table-hist");
+  const rowTarget = document.getElementById("cq-save-confirm");
+  const overallTarget = document.getElementById("oh-confirm");
+  const target = loc?.surface === "overall" ? overallTarget
+    : loc?.surface === "table" ? tableTarget
+    : (rowTarget || tableTarget);
+  const copy = action === "create"
+    ? "Undo this create by deleting the inserted row."
+    : "Re-insert the deleted row.";
+  show(target, `<div class="warnbox">
+    <p><b>${copy}</b> <code>${esc(db)}.${esc(schema)}.${esc(table)}</code> where <code>${esc(keyCol)} = ${esc(keyVal)}</code>.</p>
+    <p class="muted">Type <code>RESTORE</code> and the key value to enable confirm.</p>
+    <div class="fields">
+      <label>Type RESTORE<input id="cq-rst-phrase" autocomplete="off" spellcheck="false" /></label>
+      <label>Type ${esc(keyCol)}<input id="cq-rst-key" autocomplete="off" spellcheck="false" /></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn primary" id="cq-rst-yes" disabled>Confirm restore</button>
+      <button class="btn" id="cq-rst-no">Cancel</button>
+    </div>
+  </div>`);
+  document.getElementById("cq-rst-no").addEventListener("click", () => show(target, ""));
+  bindTypedConfirm(target, "cq-rst-phrase", "cq-rst-key", "cq-rst-yes", "RESTORE", keyVal, async () => {
+    try {
+      await api("/api/generic-restore", {method: "POST", body: JSON.stringify({
+        database: db, schema, table,
+        key_column: keyCol, key_value: String(keyVal), entry_id: entryId,
+        confirm_phrase: document.getElementById("cq-rst-phrase").value,
+        confirm_key: document.getElementById("cq-rst-key").value,
+      })});
+      show(target, `<div class="ok">Restored ${esc(action)} for ${esc(keyCol)}=${esc(keyVal)}.</div>`);
+      if (document.getElementById("cq-row-hist")) loadCqHist(keyCol, keyVal);
+      if (crudTemplates) loadTableHist();
+      if (!document.getElementById("panel-history")?.classList.contains("hidden")) loadOverallHistory();
+    } catch (e) { show(target, `<div class="err">${esc(e.message)}</div>`); }
   });
 }
 
@@ -806,21 +2544,12 @@ async function loadCqHist(keyCol, keyVal) {
   if (!box) return;
   const t = state.cq.table;
   const data = await api(`/api/generic-history?db=${encodeURIComponent(state.cq.database)}&schema=${encodeURIComponent(t.schema)}&table=${encodeURIComponent(t.table)}&key_column=${encodeURIComponent(keyCol)}&key_value=${encodeURIComponent(keyVal)}`);
-  if (!data.entries.length) { box.innerHTML = ""; return; }
-  box.innerHTML = renderHistory(data.entries);
-  box.querySelectorAll("[data-restore]").forEach(btn => btn.addEventListener("click", async () => {
-    if (!confirm("Restore these field(s)?")) return;
-    await api("/api/generic-restore", {method: "POST", body: JSON.stringify({
-      database: state.cq.database, schema: t.schema, table: t.table,
-      key_column: keyCol, key_value: keyVal, entry_id: btn.dataset.restore,
-    })});
-    loadCqHist(keyCol, keyVal);
-  }));
-  box.querySelectorAll("[data-del]").forEach(btn => btn.addEventListener("click", async () => {
-    if (!confirm("Delete this history entry?")) return;
-    await api(`/api/generic-history/${btn.dataset.del}`, {method: "DELETE"});
-    loadCqHist(keyCol, keyVal);
-  }));
+  if (!data.entries.length) {
+    box.innerHTML = `<div class="card" style="margin-top:12px"><p class="sidebar-title">Row history</p><p class="muted">No history yet for this key.</p></div>`;
+    return;
+  }
+  box.innerHTML = `<div class="card" style="margin-top:12px"><p class="sidebar-title">Row history</p>${renderHistory(data.entries)}</div>`;
+  bindCrudHistory(box, state.cq.database, t.schema, t.table, "row");
 }
 
 async function loadRecents() {
@@ -831,7 +2560,7 @@ async function loadRecents() {
     const snippet = q.sql.length > 140 ? q.sql.slice(0,140) + "..." : q.sql;
     const ts = String(q.ts || "").slice(0,19).replace("T"," ");
     return `<div class="hist">
-      <span class="chip" style="background:#e0e7ff;color:#3730a3">${esc(q.database)}</span>
+      <span class="chip chip-db">${esc(q.database)}</span>
       <span class="muted">${esc(ts)}</span>
       <pre>${esc(snippet)}</pre>
       <div class="row">
@@ -846,6 +2575,9 @@ async function loadRecents() {
     document.getElementById("cq-sql").value = q.sql;
     document.getElementById("cq-db").value = q.database;
     loadSchemas();
+    lintQuery();
+    refreshConsoleChrome();
+    persistConsoleDraft(false);
   }));
   box.querySelectorAll("[data-rm]").forEach(btn => btn.addEventListener("click", async () => {
     await api(`/api/recents/${btn.dataset.rm}`, {method: "DELETE"});
@@ -855,6 +2587,118 @@ async function loadRecents() {
 document.getElementById("cq-clear").addEventListener("click", async () => {
   await api("/api/recents", {method: "DELETE"});
   loadRecents();
+});
+
+const ohState = {kind: "all", timer: null};
+function ohKindLabel(kind, action) {
+  if (kind === "query") return "Ran query";
+  if (action === "delete") return "Deleted";
+  if (action === "create") return "Created";
+  if (action === "edit") return "Edited";
+  if (action === "restore") return "Restored";
+  return action || "Changed";
+}
+async function loadOverallHistory() {
+  const list = document.getElementById("oh-list");
+  const counts = document.getElementById("oh-counts");
+  if (!list) return;
+  const q = document.getElementById("oh-q")?.value || "";
+  const data = await api(`/api/overall-history?kind=${encodeURIComponent(ohState.kind)}&q=${encodeURIComponent(q)}&limit=200`);
+  const c = data.counts || {};
+  if (counts) {
+    counts.textContent = `${c.all || 0} total · ${c.loan || 0} loan · ${c.row || 0} row · ${c.query || 0} query`;
+  }
+  document.querySelectorAll("[data-oh-kind]").forEach(btn => {
+    btn.classList.toggle("primary", btn.dataset.ohKind === ohState.kind);
+  });
+  if (!data.entries.length) {
+    list.innerHTML = `<p class="muted">No history yet. Search edits, row changes, and saved queries will appear here.</p>`;
+    return;
+  }
+  list.innerHTML = data.entries.map(e => {
+    const ts = String(e.ts || "").slice(0, 19).replace("T", " ");
+    const kind = e.kind || "row";
+    const target = e.kind === "loan"
+      ? (e.carbn_loan_id || e.target || "")
+      : e.kind === "query"
+      ? (e.database || e.target || "")
+      : `${e.database || ""}.${e.schema || ""}.${e.table || ""} ${e.key_column || ""}=${e.key_value || ""}`;
+    const changes = Object.entries(e.changes || {}).slice(0, 8).map(([k, d]) => {
+      if (e.action === "delete") return `<div><b>${esc(k)}</b>: <code>${esc(d.old)}</code></div>`;
+      if (e.action === "create") return `<div><b>${esc(k)}</b>: <code>${esc(d.new)}</code></div>`;
+      return `<div><b>${esc(k)}</b>: <code>${esc(d.old)}</code> → <code>${esc(d.new)}</code></div>`;
+    }).join("");
+    const sql = e.sql ? `<pre class="oh-sql">${esc(e.sql)}</pre>` : "";
+    const actions = e.kind === "query"
+      ? `<button class="btn" data-oh-open="${esc(e.id)}">Open in console</button>
+         <button class="btn danger" data-oh-del-query="${esc(e.id)}">Remove</button>`
+      : e.kind === "loan"
+      ? `<button class="btn" data-oh-loan="${esc(e.carbn_loan_id || "")}">Open loan</button>
+         <button class="btn" data-oh-restore-loan="${esc(e.id)}" data-loan="${esc(e.carbn_loan_id || "")}">Restore</button>
+         <button class="btn danger" data-oh-del-loan="${esc(e.id)}" data-loan="${esc(e.carbn_loan_id || "")}">Delete entry</button>`
+      : `<button class="btn" data-oh-restore-row="${esc(e.id)}" data-action="${esc(e.action || "edit")}" data-db="${esc(e.database || "")}" data-schema="${esc(e.schema || "")}" data-table="${esc(e.table || "")}" data-key-col="${esc(e.key_column || "")}" data-key-val="${esc(e.key_value || "")}">Restore</button>
+         <button class="btn danger" data-oh-del-row="${esc(e.id)}">Delete entry</button>`;
+    return `<div class="hist">
+      <span class="oh-kind oh-kind-${esc(kind)}">${esc(e.source || kind)}</span>
+      <b>${esc(ohKindLabel(kind, e.action))}</b> · <code>${esc(target)}</code> · ${esc(ts)}
+      ${changes}${sql}
+      <div class="row" style="margin-top:8px">${actions}</div>
+    </div>`;
+  }).join("");
+  list.querySelectorAll("[data-oh-open]").forEach(btn => btn.addEventListener("click", () => {
+    const e = data.entries.find(x => x.id === btn.dataset.ohOpen);
+    if (!e) return;
+    document.getElementById("tab-query").click();
+    document.getElementById("cq-sql").value = e.sql || "";
+    if (e.database) document.getElementById("cq-db").value = e.database;
+    loadSchemas();
+    lintQuery();
+    refreshConsoleChrome();
+  }));
+  list.querySelectorAll("[data-oh-loan]").forEach(btn => btn.addEventListener("click", () => {
+    if (!btn.dataset.ohLoan) return;
+    document.getElementById("tab-search").click();
+    document.getElementById("search-value").value = btn.dataset.ohLoan;
+    loadLoan(btn.dataset.ohLoan);
+  }));
+  list.querySelectorAll("[data-oh-restore-loan]").forEach(btn => btn.addEventListener("click", async () => {
+    if (!confirm("Restore these field(s) to the left-hand values? This overwrites the current database row.")) return;
+    try {
+      await api(`/api/loan/${encodeURIComponent(btn.dataset.loan)}/history/${btn.dataset.ohRestoreLoan}/restore`, {method: "POST"});
+      loadOverallHistory();
+    } catch (err) { show(document.getElementById("oh-confirm"), `<div class="err">${esc(err.message)}</div>`); }
+  }));
+  list.querySelectorAll("[data-oh-del-loan]").forEach(btn => btn.addEventListener("click", async () => {
+    if (!confirm("Delete this history entry? This does not undo the change.")) return;
+    await api(`/api/loan/${encodeURIComponent(btn.dataset.loan)}/history/${btn.dataset.ohDelLoan}`, {method: "DELETE"});
+    loadOverallHistory();
+  }));
+  list.querySelectorAll("[data-oh-restore-row]").forEach(btn => btn.addEventListener("click", () => {
+    confirmCqTypedRestore(btn.dataset.ohRestoreRow, btn.dataset.keyCol, btn.dataset.keyVal, btn.dataset.action, {
+      surface: "overall",
+      db: btn.dataset.db,
+      schema: btn.dataset.schema,
+      table: btn.dataset.table,
+    });
+  }));
+  list.querySelectorAll("[data-oh-del-row]").forEach(btn => btn.addEventListener("click", async () => {
+    if (!confirm("Delete this history entry?")) return;
+    await api(`/api/generic-history/${btn.dataset.ohDelRow}`, {method: "DELETE"});
+    loadOverallHistory();
+  }));
+  list.querySelectorAll("[data-oh-del-query]").forEach(btn => btn.addEventListener("click", async () => {
+    await api(`/api/recents/${btn.dataset.ohDelQuery}`, {method: "DELETE"});
+    loadOverallHistory();
+    loadRecents();
+  }));
+}
+document.querySelectorAll("[data-oh-kind]").forEach(btn => {
+  btn.addEventListener("click", () => { ohState.kind = btn.dataset.ohKind; loadOverallHistory(); });
+});
+document.getElementById("oh-reload")?.addEventListener("click", () => loadOverallHistory());
+document.getElementById("oh-q")?.addEventListener("input", () => {
+  clearTimeout(ohState.timer);
+  ohState.timer = setTimeout(loadOverallHistory, 220);
 });
 
 boot().catch(e => setBanner("err", e.message));
