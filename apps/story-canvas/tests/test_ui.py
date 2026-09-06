@@ -115,7 +115,7 @@ class UiContractTests(unittest.TestCase):
     def test_glance_is_coverage_not_beat(self) -> None:
         self.assertIn('`${stats.covered} of ${stats.total}`', APP)
         self.assertIn('`Beat ${idx + 1}/${beats.length}`', APP)
-        self.assertIn("body:not(.present) #beat", CSS)
+        self.assertIn("#beat { display: none; }", CSS)
 
     def test_notes_and_coverage_sync(self) -> None:
         self.assertIn("notes-wrap", APP)
@@ -123,6 +123,14 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("Speaker notes", APP)
         self.assertIn('data-go="${escapeHtml(blockId)}"', APP)
         self.assertIn(".point", CSS)
+
+    def test_present_hug_and_title_stage(self) -> None:
+        self.assertIn("body.present .app", CSS)
+        self.assertIn("body.present .paper", CSS)
+        self.assertIn("min-height: 0", CSS)
+        self.assertIn('.block.on-stage:not([data-type="title"])', CSS)
+        self.assertIn('["title", "subtitle", "divider", "metric"]', APP)
+        self.assertIn("body.present .status", CSS)
 
     def test_motion_system(self) -> None:
         for needle in (

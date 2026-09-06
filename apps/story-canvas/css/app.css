@@ -71,7 +71,9 @@ kbd {
   min-height: 100%;
   display: grid;
   grid-template-rows: auto auto 1fr;
+  transition: grid-template-rows 280ms var(--ease);
 }
+body.present .app { grid-template-rows: auto 0fr 1fr; }
 
 .topbar {
   display: flex;
@@ -233,7 +235,7 @@ kbd {
 .glance b { font-variant-numeric: tabular-nums; font-size: 15px; }
 .glance span, .beat { color: var(--chrome-dim); font-size: 11px; }
 .beat { letter-spacing: 0.04em; }
-body:not(.present) #beat { display: none; }
+#beat { display: none; }
 
 .insertbar {
   display: flex;
@@ -475,18 +477,24 @@ button.rail-head.fold {
   background:
     radial-gradient(700px 280px at 50% 0%, rgba(255,255,255,0.03), transparent 60%);
 }
+body.present .canvas {
+  padding: 22px 6vw 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
 .present-hud {
-  width: min(880px, 100%);
-  margin: 0 auto 18px;
+  width: min(860px, 100%);
+  margin: 0 auto 14px;
   display: grid;
-  gap: 8px;
+  gap: 10px;
   animation: fade-up 360ms var(--ease);
 }
 .present-kicker {
-  font: 560 13px/1.2 var(--font-ui);
-  letter-spacing: 0.08em;
+  font: 650 15px/1.2 var(--font-ui);
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--chrome-dim);
+  color: #e0a06a;
 }
 .present-progress {
   height: 3px;
@@ -504,13 +512,13 @@ button.rail-head.fold {
 .present-meta {
   display: flex;
   justify-content: space-between;
-  color: var(--chrome-dim);
+  color: #c8c0b4;
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: 14px;
 }
 .paper {
   width: min(860px, 100%);
-  min-height: calc(100vh - 210px);
+  min-height: calc(100vh - 250px);
   margin: 0 auto;
   background:
     linear-gradient(180deg, rgba(255,255,255,0.42), transparent 110px),
@@ -556,8 +564,8 @@ button.rail-head.fold {
   transition: background 220ms var(--ease), box-shadow 220ms var(--ease), opacity var(--move-slow) var(--ease), transform var(--move-slow) var(--ease), filter var(--move-slow) var(--ease);
 }
 .block.is-enter { animation: enter-block 420ms var(--ease); }
-.block[data-type="title"] { margin-bottom: 6px; padding-left: 0; }
-.block[data-type="subtitle"] { margin-bottom: 30px; padding-left: 0; }
+.block[data-type="title"] { margin-bottom: 10px; padding: 4px 48px 10px 0; }
+.block[data-type="subtitle"] { margin-bottom: 28px; padding: 2px 48px 4px 0; }
 .block[data-type="divider"] hr {
   border: 0;
   border-top: 1px solid var(--line);
@@ -716,7 +724,7 @@ button.rail-head.fold {
   opacity: 1;
   transform: none;
 }
-.block.on-stage {
+.block.on-stage:not([data-type="title"]):not([data-type="subtitle"]) {
   background: var(--copper-soft);
   box-shadow: inset 0 0 0 1px rgba(196, 92, 38, 0.2);
 }
@@ -736,16 +744,19 @@ body.present .rail {
 }
 body.present .insertbar {
   min-height: 0;
-  padding-top: 0;
-  padding-bottom: 0;
+  height: 0;
+  max-height: 0;
+  padding: 0;
   opacity: 0;
   overflow: hidden;
-  border-bottom-color: transparent;
+  border: 0;
   pointer-events: none;
 }
-body.present .paper { padding: 80px 84px 120px; min-height: calc(100vh - 240px); }
-body.present .block[data-type="title"] .editable { font-size: 64px; }
-body.present .canvas { padding-bottom: 150px; }
+body.present .paper {
+  min-height: 0;
+  padding: 52px 68px 56px;
+}
+body.present .block[data-type="title"] .editable { font-size: clamp(40px, 6vw, 64px); }
 body.present .block {
   opacity: 0.4;
   transform: translateY(8px) scale(0.992);
@@ -755,6 +766,8 @@ body.present .block.on-stage {
   opacity: 1;
   transform: none;
   filter: none;
+  background: transparent;
+  box-shadow: none;
 }
 
 .notes-wrap {
@@ -1057,6 +1070,7 @@ body.is-boot .rail { animation: slide-rail 560ms 90ms var(--ease) both; }
   z-index: 12;
 }
 .status.is-flash { animation: status-in 420ms var(--ease); }
+body.present .status { display: none; }
 .conflict {
   position: fixed;
   left: 50%;
@@ -1127,7 +1141,7 @@ body[data-theme="dusk"] {
   .metrics, .starters { grid-template-columns: 1fr; }
   .insertbar .hint { display: none; }
   .handles { right: 4px; top: 4px; }
-  body.present .paper { padding: 48px 22px 120px; }
+  body.present .paper { padding: 36px 22px 48px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

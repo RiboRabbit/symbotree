@@ -496,6 +496,7 @@
 
   function appendNotes(el, block) {
     if (doc.mode !== "edit") return;
+    if (["title", "subtitle", "divider", "metric"].includes(block.type)) return;
     const wrap = document.createElement("div");
     wrap.className = "notes-wrap";
     const lab = document.createElement("span");
