@@ -193,6 +193,16 @@
       "source_bytes": 606
     },
     {
+      "path": "crates/symbotree-toolset/Cargo.toml",
+      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
+      "source_bytes": 607
+    },
+    {
+      "path": "crates/symbotree-toolset/data/techniques.json",
+      "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
+      "source_bytes": 183584
+    },
+    {
       "path": "python/symbotree_orchestrator/README.md",
       "reason": "Language::from_path does not recognise this extension, so pack_context cannot pack it",
       "source_bytes": 2610
