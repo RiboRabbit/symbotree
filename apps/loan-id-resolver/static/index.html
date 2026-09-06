@@ -54,6 +54,9 @@
       justify-content: space-between;
       gap: 24px;
       border-bottom: 1px solid #16324d;
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
     header.appbar .brand { display: flex; align-items: center; gap: 12px; }
     header.appbar .mark {
@@ -296,7 +299,7 @@
         <p class="sidebar-title">Resolve a loan</p>
         <label for="search-value">Value to search for</label>
         <div class="row">
-          <input id="search-value" type="text" placeholder="e.g. 724afa9f-6507-40c2-8377-a34660bb22c3, MG2DWJTWY …" style="flex:1" />
+          <input id="search-value" type="text" placeholder="e.g. 724afa9f-6507-40c2-8377-a34660bb22c3, MG2DWJTWY …" style="flex:1" spellcheck="false" autocomplete="off" />
           <button class="btn primary" id="search-btn">Search</button>
         </div>
       </div>
