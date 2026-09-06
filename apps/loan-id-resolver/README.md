@@ -57,8 +57,9 @@ Required variables:
 | `PGPORT` | Port (usually `5432`) |
 | `PGUSER` | Database user |
 | `PGPASSWORD` | Password |
+| `DB_ENGINE` | `postgres` (default) or `mysql` |
 
-Optional: `PGCONNECT_TIMEOUT` (default `5`), `LOG_LEVEL` (default `INFO`).
+Optional: `PGCONNECT_TIMEOUT` (default `5`), `LOG_LEVEL` (default `INFO`). MySQL uses the same host/user/password fields; default port is `3306`. Loan search stays Postgres-only. Custom query, catalog, and confirmed row edits work on both engines.
 
 Leave the `PGBOUNCER*` / `PGPOOL_MODE` lines commented unless you sit behind a pooler. See [Optional: PgBouncer](#optional-pgbouncer).
 

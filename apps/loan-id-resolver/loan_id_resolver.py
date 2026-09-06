@@ -112,7 +112,17 @@ def load_env_files() -> None:
 load_env_files()
 
 CREDENTIALS_FILE = os.path.join(os.path.expanduser("~"), ".loan_id_resolver_credentials.env")
-CREDENTIAL_KEYS = ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGCONNECT_TIMEOUT")
+CREDENTIAL_KEYS = ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGCONNECT_TIMEOUT", "DB_ENGINE")
+ENGINE_POSTGRES = "postgres"
+ENGINE_MYSQL = "mysql"
+try:
+    import pymysql
+    import pymysql.cursors
+except ImportError:  # optional until MySQL is selected
+    pymysql = None  # type: ignore
+    pymysql_cursors = None  # type: ignore
+else:
+    pymysql_cursors = pymysql.cursors
 
 logging.basicConfig(
     level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -133,6 +143,18 @@ class DBConfig:
     password: str
     dbname: str
     connect_timeout: int = 5
+
+
+def db_engine() -> str:
+    raw = (os.environ.get("DB_ENGINE") or "").strip().lower()
+    if raw in {"mysql", "mariadb"}:
+        return ENGINE_MYSQL
+    return ENGINE_POSTGRES
+
+
+def require_mysql_driver() -> None:
+    if pymysql is None:
+        raise RuntimeError("MySQL support needs PyMySQL. Install it with: pip install pymysql")
 
 
 def load_shared_credentials() -> Dict[str, Any]:
@@ -187,6 +209,8 @@ def save_local_credentials(values: Dict[str, str]) -> str:
     for key in CREDENTIAL_KEYS:
         if key in values and values[key] not in (None, ""):
             merged[key] = str(values[key])
+    engine = (merged.get("DB_ENGINE") or "postgres").strip().lower()
+    merged["DB_ENGINE"] = "mysql" if engine in {"mysql", "mariadb"} else "postgres"
     required = ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD")
     missing = [k for k in required if not merged.get(k)]
     if missing:
@@ -238,6 +262,9 @@ def credentials_status() -> Dict[str, Any]:
     host = stored.get("PGHOST") or (os.environ.get("PGHOST") if ok else "") or ""
     port = stored.get("PGPORT") or (os.environ.get("PGPORT") if ok else "") or ""
     user = stored.get("PGUSER") or (os.environ.get("PGUSER") if ok else "") or ""
+    engine = db_engine()
+    if not port:
+        port = "3306" if engine == ENGINE_MYSQL else "5432"
     return {
         "ok": True,
         "credentials": ok,
@@ -247,13 +274,14 @@ def credentials_status() -> Dict[str, Any]:
         "host": host,
         "port": str(port),
         "user": user,
+        "engine": engine,
         "password_set": bool(stored.get("PGPASSWORD") or (ok and os.environ.get("PGPASSWORD"))),
     }
 
 
 def reload_shared_credentials() -> None:
     """Re-read .env then local persist. Persist wins when that file exists."""
-    for key in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD"):
+    for key in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "DB_ENGINE"):
         os.environ.pop(key, None)
     load_env_files()
     apply_local_credentials(override=bool(load_local_credentials()))
@@ -833,7 +861,76 @@ class PooledConnection:
         return getattr(self._conn, name)
 
 
+class MysqlConnection:
+    """Context-manager wrapper so `with connect(cfg)` works for PyMySQL."""
+
+    def __init__(self, conn: Any):
+        self._conn = conn
+
+    def __enter__(self) -> "MysqlConnection":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        try:
+            if getattr(self._conn, "open", False):
+                self._conn.rollback()
+        except Exception:
+            pass
+        try:
+            self._conn.close()
+        except Exception:
+            pass
+
+    def cursor(self, cursor_factory: Any = None):
+        if cursor_factory is not None and pymysql_cursors is not None:
+            return self._conn.cursor(pymysql_cursors.DictCursor)
+        return self._conn.cursor()
+
+    def set_session(self, **kwargs: Any) -> None:
+        if "autocommit" in kwargs:
+            self._conn.autocommit(bool(kwargs["autocommit"]))
+        if kwargs.get("readonly"):
+            with self._conn.cursor() as cur:
+                cur.execute("SET SESSION TRANSACTION READ ONLY")
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._conn, name)
+
+
+def connect_mysql(cfg: DBConfig, *, readonly: bool = False) -> MysqlConnection:
+    require_mysql_driver()
+    conn = pymysql.connect(
+        host=cfg.host,
+        port=int(cfg.port),
+        user=cfg.user,
+        password=cfg.password,
+        database=cfg.dbname,
+        connect_timeout=cfg.connect_timeout,
+        charset="utf8mb4",
+        autocommit=True,
+        read_timeout=15,
+        write_timeout=15,
+    )
+    wrapped = MysqlConnection(conn)
+    if readonly:
+        try:
+            wrapped.set_session(readonly=True, autocommit=True)
+        except Exception:
+            pass
+    return wrapped
+
+
 def connect(cfg: DBConfig, *, readonly: bool = False):
+    """Borrow a connection. Postgres uses the process pool; MySQL opens PyMySQL."""
+    if db_engine() == ENGINE_MYSQL:
+        return connect_mysql(cfg, readonly=readonly)
+    return connect_postgres(cfg, readonly=readonly)
+
+
+def connect_postgres(cfg: DBConfig, *, readonly: bool = False):
     """Borrow a process-wide pooled connection. Raises on failure;
     caller must close() / use as a context manager so the conn returns to the pool."""
     host, port = pool_endpoint(cfg)
@@ -995,11 +1092,34 @@ def list_table_columns(conn, db_name: str, schema: str, table: str) -> List[Dict
                 (schema, table),
             )
             cols = [{"name": r[0], "data_type": r[1]} for r in cur.fetchall()]
-    except psycopg2.Error:
+    except Exception:
         return []
     with _column_lock:
         _column_cache[key] = (time.monotonic(), cols)
     return cols
+
+
+def listed_databases() -> List[str]:
+    """Postgres: the known cluster list. MySQL: live SHOW-equivalent catalog."""
+    if db_engine() != ENGINE_MYSQL:
+        return list(ALL_DATABASES)
+    try:
+        return list_cluster_databases(load_shared_credentials())
+    except Exception:
+        return []
+
+
+def list_cluster_databases(shared_creds: Dict[str, Any]) -> List[str]:
+    cfg = DBConfig(dbname="information_schema", **shared_creds)
+    with connect(cfg) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT schema_name FROM information_schema.schemata "
+                "WHERE schema_name NOT IN "
+                "('information_schema','mysql','performance_schema','sys') "
+                "ORDER BY 1"
+            )
+            return [r[0] for r in cur.fetchall()]
 
 
 def build_probe_sql(
@@ -1392,6 +1512,18 @@ def run_search(
 
 def list_schemas(shared_creds: Dict[str, Any], db_name: str) -> List[str]:
     """List non-system schemas in a database."""
+    if db_engine() == ENGINE_MYSQL:
+        cfg = DBConfig(dbname=db_name, **shared_creds)
+        with connect(cfg) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT schema_name FROM information_schema.schemata "
+                    "WHERE schema_name NOT IN "
+                    "('information_schema','mysql','performance_schema','sys') "
+                    "ORDER BY 1"
+                )
+                names = [r[0] for r in cur.fetchall()]
+        return names or [db_name]
     cfg = DBConfig(dbname=db_name, **shared_creds)
     with connect(cfg) as conn:
         with conn.cursor() as cur:
@@ -1528,6 +1660,8 @@ def select_console_statement(sql: str, cursor: int = 0) -> str:
 
 
 def quote_sql_ident(name: str) -> str:
+    if db_engine() == ENGINE_MYSQL:
+        return "`" + str(name).replace("`", "``") + "`"
     return '"' + str(name).replace('"', '""') + '"'
 
 
@@ -1603,6 +1737,16 @@ def run_custom_query(
     cfg = DBConfig(dbname=db_name, **shared_creds)
     with connect(cfg) as conn:
         conn.set_session(readonly=True, autocommit=True)  # DB-level backstop against writes
+        if db_engine() == ENGINE_MYSQL:
+            wrapped = "SELECT * FROM (\n" + clean_sql + "\n) AS _custom_query LIMIT %s"
+            with conn.cursor(cursor_factory=True) as cur:
+                cur.execute(wrapped, (row_limit,))
+                fetched = cur.fetchall()
+                rows = [dict(r) for r in fetched]
+                columns = list(rows[0].keys()) if rows else (
+                    [d[0] for d in (cur.description or [])]
+                )
+            return {"columns": columns, "rows": rows, "row_count": len(rows)}
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             # Wrap in an outer LIMIT regardless of whether the user's own
             # query already has one -- this is a hard cap, not a
@@ -1913,9 +2057,18 @@ def update_generic_row(
         raise ValueError("No editable columns in the given changes.")
 
     cfg = DBConfig(dbname=db_name, **shared_creds)
+    params = list(changes.values()) + [key_value]
     with connect(cfg) as conn:
         conn.set_session(autocommit=True)  # write path -- deliberately NOT readonly
         with conn.cursor() as cur:
+            if db_engine() == ENGINE_MYSQL:
+                sets = ", ".join(f"{quote_sql_ident(col)} = %s" for col in changes)
+                query = (
+                    f"UPDATE {quote_sql_ident(schema)}.{quote_sql_ident(table)} "
+                    f"SET {sets} WHERE {quote_sql_ident(key_column)} = %s"
+                )
+                cur.execute(query, params)
+                return cur.rowcount
             set_clause = psycopg2.sql.SQL(", ").join(
                 psycopg2.sql.SQL("{} = %s").format(psycopg2.sql.Identifier(col))
                 for col in changes
@@ -1928,7 +2081,6 @@ def update_generic_row(
                 set_clause,
                 psycopg2.sql.Identifier(key_column),
             )
-            params = list(changes.values()) + [key_value]
             cur.execute(query, params)
             return cur.rowcount
 
@@ -1968,12 +2120,19 @@ def delete_generic_row(
     with connect(cfg) as conn:
         conn.set_session(autocommit=True)  # write path -- deliberately NOT readonly
         with conn.cursor() as cur:
-            query = psycopg2.sql.SQL("DELETE FROM {}.{} WHERE {} = %s").format(
-                psycopg2.sql.Identifier(schema),
-                psycopg2.sql.Identifier(table),
-                psycopg2.sql.Identifier(key_column),
-            )
-            cur.execute(query, [key_value])
+            if db_engine() == ENGINE_MYSQL:
+                query = (
+                    f"DELETE FROM {quote_sql_ident(schema)}.{quote_sql_ident(table)} "
+                    f"WHERE {quote_sql_ident(key_column)} = %s"
+                )
+                cur.execute(query, [key_value])
+            else:
+                query = psycopg2.sql.SQL("DELETE FROM {}.{} WHERE {} = %s").format(
+                    psycopg2.sql.Identifier(schema),
+                    psycopg2.sql.Identifier(table),
+                    psycopg2.sql.Identifier(key_column),
+                )
+                cur.execute(query, [key_value])
             if cur.rowcount < 1:
                 raise ValueError("No row deleted — key not found.")
             return cur.rowcount
@@ -1994,6 +2153,15 @@ def insert_generic_row(
     with connect(cfg) as conn:
         conn.set_session(autocommit=True)  # write path -- deliberately NOT readonly
         with conn.cursor() as cur:
+            if db_engine() == ENGINE_MYSQL:
+                col_sql = ", ".join(quote_sql_ident(c) for c in cols)
+                placeholders = ", ".join(["%s"] * len(cols))
+                query = (
+                    f"INSERT INTO {quote_sql_ident(schema)}.{quote_sql_ident(table)} "
+                    f"({col_sql}) VALUES ({placeholders})"
+                )
+                cur.execute(query, [values[c] for c in cols])
+                return cur.rowcount
             query = psycopg2.sql.SQL("INSERT INTO {}.{} ({}) VALUES ({})").format(
                 psycopg2.sql.Identifier(schema),
                 psycopg2.sql.Identifier(table),

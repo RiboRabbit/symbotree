@@ -30,7 +30,6 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from loan_id_resolver import (
-    ALL_DATABASES,
     MASTER_DB,
     MASTER_KEY_COLUMN,
     MASTER_NON_EDITABLE_COLUMNS,
@@ -43,6 +42,8 @@ from loan_id_resolver import (
     RESTORE_CONFIRM_PHRASE,
     build_crud_templates,
     connect,
+    db_engine,
+    listed_databases,
     DBConfig,
     detect_single_table,
     list_table_columns,
@@ -164,6 +165,7 @@ class CredentialsRequest(BaseModel):
     user: str
     password: str = ""
     connect_timeout: int = 5
+    engine: str = "postgres"
 
 
 class GenericUpdateRequest(BaseModel):
@@ -235,11 +237,19 @@ def put_credentials(req: CredentialsRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail="Host and user are required.")
     if req.port < 1 or req.port > 65535:
         raise HTTPException(status_code=400, detail="Port must be between 1 and 65535.")
+    engine = (req.engine or "postgres").strip().lower()
+    if engine in {"mysql", "mariadb"}:
+        engine = "mysql"
+    elif engine in {"postgres", "postgresql", "pg"}:
+        engine = "postgres"
+    else:
+        raise HTTPException(status_code=400, detail="Engine must be postgres or mysql.")
     values = {
         "PGHOST": host,
         "PGPORT": str(req.port),
         "PGUSER": user,
         "PGCONNECT_TIMEOUT": str(req.connect_timeout or 5),
+        "DB_ENGINE": engine,
     }
     if password:
         values["PGPASSWORD"] = password
@@ -264,7 +274,8 @@ def delete_credentials() -> Dict[str, Any]:
 @app.get("/api/meta")
 def meta() -> Dict[str, Any]:
     return {
-        "databases": ALL_DATABASES,
+        "databases": listed_databases(),
+        "engine": db_engine(),
         "master_db": MASTER_DB,
         "master_key_column": MASTER_KEY_COLUMN,
         "non_editable": sorted(MASTER_NON_EDITABLE_COLUMNS),
@@ -282,6 +293,11 @@ def search(req: SearchRequest) -> Dict[str, Any]:
     value = req.value.strip()
     if not value:
         raise HTTPException(status_code=400, detail="Enter a value to search for.")
+    if db_engine() == "mysql":
+        raise HTTPException(
+            status_code=400,
+            detail="Loan search uses Postgres cam.loan_folder_mapping. Use Custom query for MySQL.",
+        )
     if not req.databases:
         raise HTTPException(status_code=400, detail="Select at least one database.")
     if req.search_mode not in ("auto", "static", "dynamic"):

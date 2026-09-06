@@ -832,10 +832,14 @@ function renderCredPanel(status) {
     ${intro}
     <details ${missing ? "open" : ""}>
       <summary class="sidebar-title" style="margin:10px 0 0">Cluster credentials</summary>
-      <p class="muted">PGHOST, PGPORT, PGUSER, PGPASSWORD. Stored only on this host (mode 0600). Leave password blank to keep the current value.</p>
+      <p class="muted">Host, port, user, password, and engine (PostgreSQL or MySQL). Stored only on this host (mode 0600). Leave password blank to keep the current value.</p>
       <div class="fields fields-creds">
+        <label>Engine<select id="cred-engine">
+          <option value="postgres" ${status.engine === "mysql" ? "" : "selected"}>PostgreSQL</option>
+          <option value="mysql" ${status.engine === "mysql" ? "selected" : ""}>MySQL</option>
+        </select></label>
         <label>Host<input id="cred-host" spellcheck="false" autocomplete="off" value="${esc(status.host || "")}" /></label>
-        <label>Port<input id="cred-port" type="number" min="1" max="65535" value="${esc(status.port || "5432")}" /></label>
+        <label>Port<input id="cred-port" type="number" min="1" max="65535" value="${esc(status.port || (status.engine === "mysql" ? "3306" : "5432"))}" /></label>
         <label>User<input id="cred-user" spellcheck="false" autocomplete="off" value="${esc(status.user || "")}" /></label>
         <label>Password<input id="cred-pass" type="password" autocomplete="new-password" placeholder="${status.password_set ? "unchanged" : ""}" /></label>
       </div>
@@ -848,20 +852,35 @@ function renderCredPanel(status) {
   </div>`;
   document.getElementById("cred-save").addEventListener("click", saveCreds);
   document.getElementById("cred-clear").addEventListener("click", clearCreds);
+  const engineSel = document.getElementById("cred-engine");
+  const portInp = document.getElementById("cred-port");
+  if (engineSel && portInp) {
+    engineSel.addEventListener("change", () => {
+      if (engineSel.value === "mysql" && (portInp.value === "5432" || !portInp.value)) portInp.value = "3306";
+      if (engineSel.value === "postgres" && (portInp.value === "3306" || !portInp.value)) portInp.value = "5432";
+    });
+  }
 }
 
 async function saveCreds() {
   const box = document.getElementById("cred-status");
   try {
+    const engine = document.getElementById("cred-engine").value || "postgres";
     const out = await api("/api/credentials", {method: "POST", body: JSON.stringify({
       host: document.getElementById("cred-host").value,
-      port: Number(document.getElementById("cred-port").value || 5432),
+      port: Number(document.getElementById("cred-port").value || (engine === "mysql" ? 3306 : 5432)),
       user: document.getElementById("cred-user").value,
       password: document.getElementById("cred-pass").value,
+      engine,
     })});
     renderCredPanel(out);
-    setHealthPill(out.credentials ? "pill-ok" : "pill-bad", out.credentials ? "Cluster ready" : "Credentials missing");
-    show(document.getElementById("cred-status"), `<div class="ok">Saved locally. Search and query can run without restart.</div>`);
+    const ready = engine === "mysql" ? "MySQL ready" : "Cluster ready";
+    setHealthPill(out.credentials ? "pill-ok" : "pill-bad", out.credentials ? ready : "Credentials missing");
+    try {
+      state.meta = await api("/api/meta");
+      fillDatabaseLists();
+    } catch (e) { /* catalog fills after a live connect */ }
+    show(document.getElementById("cred-status"), `<div class="ok">Saved locally. ${engine === "mysql" ? "Use Custom query for MySQL. Loan search stays Postgres." : "Search and query can run without restart."}</div>`);
   } catch (e) {
     show(box, `<div class="err">${esc(e.message)}</div>`);
   }
@@ -874,26 +893,39 @@ async function clearCreds() {
   setHealthPill(out.credentials ? "pill-ok" : "pill-bad", out.credentials ? "Cluster ready" : "Credentials missing");
 }
 
+function fillDatabaseLists() {
+  const dbs = (state.meta && state.meta.databases) || [];
+  const master = state.meta && state.meta.master_db;
+  const dbList = document.getElementById("db-list");
+  if (dbList) {
+    dbList.innerHTML = dbs.length
+      ? dbs.map(db =>
+        `<label><input type="checkbox" class="db-box" value="${esc(db)}" ${db === master ? "checked" : ""}/> ${esc(db)}</label>`
+      ).join("")
+      : `<p class="muted">${state.meta && state.meta.engine === "mysql" ? "Save MySQL credentials, then reopen Custom query to load databases." : "No databases listed."}</p>`;
+  }
+  const cqDb = document.getElementById("cq-db");
+  if (cqDb) {
+    cqDb.innerHTML = dbs.map(db =>
+      `<option ${db === master ? "selected" : ""}>${esc(db)}</option>`
+    ).join("");
+  }
+}
+
 async function boot() {
   const health = await api("/api/health");
   renderCredPanel(health);
   if (!health.credentials) {
     setHealthPill("pill-bad", "Credentials missing");
   } else {
-    setHealthPill("pill-ok", "Cluster ready");
+    setHealthPill("pill-ok", health.engine === "mysql" ? "MySQL ready" : "Cluster ready");
   }
   state.meta = await api("/api/meta");
   const masterPill = document.getElementById("master-pill");
   if (masterPill && state.meta.master_db) {
-    masterPill.textContent = state.meta.master_db;
+    masterPill.textContent = state.meta.engine === "mysql" ? "MySQL" : state.meta.master_db;
   }
-  document.getElementById("db-list").innerHTML = state.meta.databases.map(db =>
-    `<label><input type="checkbox" class="db-box" value="${esc(db)}" ${db === state.meta.master_db ? "checked" : ""}/> ${esc(db)}</label>`
-  ).join("");
-  const cqDb = document.getElementById("cq-db");
-  cqDb.innerHTML = state.meta.databases.map(db =>
-    `<option ${db === state.meta.master_db ? "selected" : ""}>${esc(db)}</option>`
-  ).join("");
+  fillDatabaseLists();
   try {
     const cols = await api("/api/master-columns");
     const sel = document.getElementById("field-name");

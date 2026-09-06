@@ -41,6 +41,8 @@ from loan_id_resolver import (  # noqa: E402
     save_local_credentials,
     validate_readonly_select,
     delete_generic_row,
+    db_engine,
+    quote_sql_ident,
 )
 
 
@@ -398,6 +400,7 @@ def test_health_and_meta_without_database() -> None:
     lir.CONSOLE_DRAFT_FILE = draft_path
     os.environ.pop("PGHOST", None)
     os.environ.pop("PGPASSWORD", None)
+    os.environ.pop("DB_ENGINE", None)
     from fastapi.testclient import TestClient
     from app import app
 
@@ -411,6 +414,7 @@ def test_health_and_meta_without_database() -> None:
         meta = client.get("/api/meta")
         assert meta.status_code == 200
         assert "carbn_qa" in meta.json()["databases"]
+        assert meta.json().get("engine") in (None, "postgres")
         page = client.get("/")
         assert page.status_code == 200
         assert b"Loan ID Resolver" in page.content
@@ -488,6 +492,9 @@ def test_health_and_meta_without_database() -> None:
         assert b"Delete row" in page.content
         assert b"renderRowDeleteForm" in page.content
         assert b"Tables cannot be dropped" in page.content
+        assert b"id=\"cred-engine\"" in page.content
+        assert b"fillDatabaseLists" in page.content
+        assert b"MySQL" in page.content
         detail = denied.json()["detail"].lower()
         assert "select" in detail or "disallowed" in detail or "keyword" in detail
     finally:
@@ -506,7 +513,7 @@ def test_local_credentials_persist_and_http() -> None:
     os.close(handle)
     os.unlink(path)
     old_file = lir.CREDENTIALS_FILE
-    old_env = {k: os.environ.get(k) for k in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD")}
+    old_env = {k: os.environ.get(k) for k in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "DB_ENGINE")}
     for key in old_env:
         os.environ.pop(key, None)
     lir.CREDENTIALS_FILE = path
@@ -528,6 +535,7 @@ def test_local_credentials_persist_and_http() -> None:
         assert status["credentials"] is True
         assert status["saved_locally"] is True
         assert status["source"] == "local"
+        assert status["engine"] == "postgres"
         assert "s3cret" not in json.dumps(status)
 
         client = TestClient(appmod.app)
@@ -871,6 +879,68 @@ def test_generic_create_update_restore_integration() -> None:
         os.unlink(path)
 
 
+def test_mysql_engine_quote_and_search_blocked() -> None:
+    import app as appmod
+    from fastapi.testclient import TestClient
+
+    old = os.environ.get("DB_ENGINE")
+    handle, path = tempfile.mkstemp(suffix=".env")
+    os.close(handle)
+    os.unlink(path)
+    old_file = None
+    import loan_id_resolver as lir
+    old_file = lir.CREDENTIALS_FILE
+    old_pg = {k: os.environ.get(k) for k in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "DB_ENGINE")}
+    try:
+        os.environ.pop("DB_ENGINE", None)
+        assert db_engine() == "postgres"
+        assert quote_sql_ident("cam") == '"cam"'
+        os.environ["DB_ENGINE"] = "mysql"
+        assert db_engine() == "mysql"
+        assert quote_sql_ident("cam") == "`cam`"
+        assert quote_sql_ident("a`b") == "`a``b`"
+        lir.CREDENTIALS_FILE = path
+        save_local_credentials({
+            "PGHOST": "mysql.example",
+            "PGPORT": "3306",
+            "PGUSER": "reader",
+            "PGPASSWORD": "s3cret",
+            "DB_ENGINE": "mysql",
+        })
+        apply_local_credentials(override=True)
+        status = credentials_status()
+        assert status["engine"] == "mysql"
+        assert status["port"] == "3306"
+        client = TestClient(appmod.app)
+        denied = client.post("/api/search", json={"value": "x", "databases": ["app"]})
+        assert denied.status_code == 400
+        assert "mysql" in denied.json()["detail"].lower()
+        creds = client.post(
+            "/api/credentials",
+            json={"host": "mysql2.example", "port": 3306, "user": "u", "password": "p", "engine": "mysql"},
+        )
+        assert creds.status_code == 200, creds.text
+        assert creds.json()["engine"] == "mysql"
+        meta = client.get("/api/meta")
+        assert meta.status_code == 200
+        assert meta.json()["engine"] == "mysql"
+    finally:
+        lir.CREDENTIALS_FILE = old_file
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        for key, value in old_pg.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        if old is None:
+            os.environ.pop("DB_ENGINE", None)
+        else:
+            os.environ["DB_ENGINE"] = old
+
+
 def test_delete_generic_row_refuses_blank_key() -> None:
     try:
         delete_generic_row({}, "db", "s", "t", "", "1")
@@ -930,6 +1000,7 @@ def main() -> int:
         test_generic_delete_restore_integration,
         test_resolve_row_key,
         test_generic_create_update_restore_integration,
+        test_mysql_engine_quote_and_search_blocked,
         test_delete_generic_row_refuses_blank_key,
         test_require_typed_confirmation_and_snapshot,
     ]
