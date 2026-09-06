@@ -275,7 +275,9 @@
     document.body.classList.toggle("notes-on", showNotes);
     $("#mode-edit").classList.toggle("on", doc.mode === "edit");
     $("#mode-present").classList.toggle("on", doc.mode === "present");
-    $("#story-title").textContent = doc.title || "Untitled story";
+    if ($("#host-label")) {
+      $("#host-label").textContent = API.available ? "On this host" : "This browser";
+    }
     document.title = (doc.title || "Untitled") + " · Story Canvas";
     const stats = M.coverageStats(doc);
     $("#ring").style.setProperty("--pct", stats.pct);
@@ -477,12 +479,6 @@
 
   function appendNotes(el, block) {
     if (doc.mode !== "edit") return;
-    if ((block.notes || "").trim() && !["title", "subtitle"].includes(block.type)) {
-      const tick = document.createElement("div");
-      tick.className = "notes-tick";
-      tick.textContent = "Notes";
-      el.appendChild(tick);
-    }
     const notes = document.createElement("textarea");
     notes.className = "notes-field";
     notes.placeholder = "Speaker notes — only you see these in Present";
@@ -963,6 +959,13 @@
   });
   $("#rail-hide").addEventListener("click", () => {
     document.body.classList.add("rail-min");
+  });
+  $$("[data-fold]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const card = btn.closest(".rail-card");
+      const folded = card.classList.toggle("is-folded");
+      btn.setAttribute("aria-expanded", folded ? "false" : "true");
+    });
   });
   $("#conflict-later").addEventListener("click", () => {
     if (conflictStory) doc.revision = conflictStory.revision;

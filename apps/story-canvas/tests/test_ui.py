@@ -16,7 +16,7 @@ APP = (ROOT / "js" / "app.js").read_text(encoding="utf-8")
 class UiContractTests(unittest.TestCase):
     def test_required_ids_exist(self) -> None:
         for ident in (
-            "story-title",
+            "host-label",
             "host-dot",
             "mode-edit",
             "mode-present",
@@ -44,6 +44,8 @@ class UiContractTests(unittest.TestCase):
             "conflict",
             "conflict-later",
             "rail-hide",
+            "fold-outline",
+            "fold-coverage",
             "status",
             "keys",
         ):
@@ -80,8 +82,27 @@ class UiContractTests(unittest.TestCase):
             "cover-bar",
             "nextCopyTitle",
             "sameContent",
+            "data-fold",
+            "is-folded",
         ):
             self.assertIn(needle, APP, needle)
+
+    def test_notes_tick_is_gone(self) -> None:
+        self.assertNotIn("notes-tick", APP)
+        self.assertNotIn("notes-tick", CSS)
+        self.assertNotIn('id="story-title"', HTML)
+
+    def test_tones_only_on_selected_block(self) -> None:
+        self.assertIn(".tones { display: none", CSS)
+        self.assertIn(".block.on-stage .tones", CSS)
+
+    def test_header_stays_one_row(self) -> None:
+        self.assertIn("flex-wrap: nowrap", CSS)
+
+    def test_fold_and_handle_space(self) -> None:
+        self.assertIn(".rail-card.is-folded .outline", CSS)
+        self.assertIn("padding: 4px 48px 4px 8px", CSS)
+        self.assertIn("margin: 10px 0 36px", CSS)
 
     def test_css_has_present_and_themes(self) -> None:
         self.assertIn('body.present .rail', CSS)
