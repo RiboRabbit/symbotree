@@ -292,6 +292,7 @@
       min-height: 220px;
       resize: vertical;
       padding: 10px 12px;
+      line-height: 1.5;
     }
     .console textarea:focus { outline: none; box-shadow: none; border-color: transparent; }
     .console-hint { margin: 8px 0 0; font-size: 12px; }
@@ -1017,9 +1018,14 @@ function placePlayButton() {
   const play = document.getElementById("cq-play");
   if (!ta || !play) return;
   const st = selectConsoleStatement(ta.value, ta.selectionStart);
-  const line = ta.value.slice(0, st.start).split("\n").length;
+  const lead = ta.value.slice(st.start).search(/\S/);
+  const vis = st.start + (lead < 0 ? 0 : lead);
+  const line = ta.value.slice(0, vis).split("\n").length;
   const cs = getComputedStyle(ta);
-  const lineHeight = parseFloat(cs.lineHeight) || 21;
+  let lineHeight = parseFloat(cs.lineHeight);
+  if (!Number.isFinite(lineHeight)) {
+    lineHeight = parseFloat(cs.fontSize) * 1.5 || 21;
+  }
   const pad = parseFloat(cs.paddingTop) || 10;
   play.style.top = `${Math.max(6, pad + (line - 1) * lineHeight - ta.scrollTop)}px`;
   play.hidden = !st.sql;
@@ -1059,10 +1065,9 @@ async function lintQuery() {
   }
 }
 document.getElementById("cq-sql").addEventListener("input", scheduleLint);
-document.getElementById("cq-sql").addEventListener("click", placePlayButton);
-document.getElementById("cq-sql").addEventListener("keyup", placePlayButton);
-document.getElementById("cq-sql").addEventListener("scroll", placePlayButton);
-document.getElementById("cq-sql").addEventListener("focus", placePlayButton);
+["click", "keyup", "mouseup", "select", "scroll", "focus"].forEach(ev => {
+  document.getElementById("cq-sql").addEventListener(ev, () => requestAnimationFrame(placePlayButton));
+});
 document.getElementById("cq-sql").addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
     e.preventDefault();
