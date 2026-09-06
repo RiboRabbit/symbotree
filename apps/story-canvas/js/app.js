@@ -182,7 +182,12 @@
     $$("#outline li").forEach((el) => el.classList.toggle("on", el.dataset.go === id));
     if (scroll && id) {
       const node = document.querySelector(`[data-id="${id}"]`);
-      if (node) node.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (node) {
+        node.scrollIntoView({
+          behavior: "smooth",
+          block: doc.mode === "present" ? "nearest" : "center",
+        });
+      }
     }
     paintNotes();
     paintBeat();

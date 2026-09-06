@@ -483,13 +483,15 @@ button.rail-head.fold {
 body.present .canvas {
   height: 100%;
   min-height: 0;
-  padding: 28px 6vw;
+  padding: 28px 6vw 88px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
 }
+body.present.notes-on .canvas { padding-bottom: 168px; }
 .present-hud {
+  flex: 0 0 auto;
   width: min(880px, 100%);
   margin: 0 auto 18px;
   display: grid;
@@ -748,22 +750,22 @@ body.present .stage {
 body.present .rail,
 body.present .insertbar { display: none; }
 body.present .paper {
+  flex: 0 0 auto;
   width: min(880px, 100%);
   min-height: min(46vh, 520px);
-  padding: 68px 80px 72px;
+  padding: 68px 80px 88px;
+  overflow: visible;
 }
 body.present .block[data-type="title"] .editable { font-size: clamp(40px, 6vw, 64px); }
 body.present .block {
-  opacity: 0.4;
-  transform: translateY(8px) scale(0.992);
-  filter: saturate(0.82);
-}
-body.present .block.on-stage {
   opacity: 1;
-  transform: none;
   filter: none;
+  margin-bottom: 22px;
+}
+body.present .block.on-stage,
+body.present .block.on-stage:not([data-type="title"]):not([data-type="subtitle"]) {
   background: transparent;
-  box-shadow: none;
+  box-shadow: inset 3px 0 0 var(--copper);
 }
 
 .notes-wrap {
