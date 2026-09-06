@@ -125,18 +125,187 @@ Frames are either a picture or a typed card (same 16:9 stage):
 { "kind": "image", "src": "/media/<docId>/file.png", "caption": "First attempt." }
 ```
 
+Picture `src` must be `/media/<docId>/…` or `data:image/…`. If they have no pictures, write cards. Never invent image URLs.
+
+## Cards
+
+Cards are how you draw a relationship when there is no screenshot. Pick a layout for the idea, a tone for the feeling, and a mark for the arrow. One idea per card. Three outstanding cards beat eight grey ones.
+
+### When to pick a layout
+
+| layout | use it when | the stage shows |
+|---|---|---|
+| `stage` | One claim. One mark. Default. | Hero glyph, title, body. |
+| `split` | The mark *is* the idea; type explains it. | Glyph rail + copy. |
+| `quote` | Someone said the rule. Pause on the line. | Huge body. Title is the attribution. |
+| `diagram` | You drew the path. | SVG first, then a sentence. |
+| `compare` | Naive vs correct. The fork. | Two columns (`left` / `right`). |
+| `steps` | An ordered chain. What happens in time. | Marked list, max 6. |
+
+### Tone
+
+| tone | use |
+|---|---|
+| `neutral` | Paper. Default. |
+| `warn` | The regression, the trap. |
+| `ok` | The passing path. |
+| `ink` | Night card. One relationship, high contrast. |
+| `copper` | Emphasis. The card they should remember. |
+
+Do not use `ink` for a warning — use `warn`. Do not use `copper` on every card.
+
+### Mark
+
+`to` →  `from` ←  `both` ↔  `loop` ↻  `up` ↑  `down` ↓  `ok` ✓  `warn` !  `same` =  `add` +  `break` ×  `wait` …  `key` ⌘
+
+The mark is the relationship, not decoration. `loop` for “same key / same body”. `wait` for backoff. `key` for a shortcut or token. `break` for the thing that must not happen.
+
+### Fields
+
+Every card may set:
+
+| field | notes |
+|---|---|
+| `kind` | `"card"` |
+| `layout` | one of the six. Missing → `stage`. |
+| `tone` | one of the five. Missing → `neutral`. |
+| `kicker` | Small uppercase line. Audience or the rule name. |
+| `title` | The relationship in a few words. On `quote`, who said it. |
+| `body` | One breath. On `quote`, the large line. |
+| `footer` | The line they should remember. |
+| `mark` | Glyph id. |
+| `markLabel` | Caption under the glyph. |
+| `items` | `steps` only. `{id, mark, text}` × 1–6. |
+| `left` / `right` | `compare` only. `{kicker, title, body, mark}`. |
+| `svg` | Optional complete `<svg>…</svg>`. No scripts, no `on*`. |
+| `caption` | Spoken aside under the stage. Not a repeat of `title`. |
+
+### Do / don’t
+
+- Do write cards when they have no pictures.
+- Do pick `compare` for naive vs correct, `steps` for a timeline, `quote` for a sentence they must hear.
+- Do keep `items` to 6. Prefix is the mark id in the editor; in JSON use `"mark": "to"`.
+- Don’t invent `/media/…` or `https://` screenshots.
+- Don’t put eight claims on a `stage` card — split or steps.
+- Don’t leave `compare` without both `left` and `right`.
+- Don’t paste markdown tables into `body`. Cards are type, not slides.
+- `svg` must be a single `<svg>…</svg>` (viewBox, paths). Scripts are stripped.
+
+### Examples
+
+**Stage** — one relationship.
+
 ```json
 {
+  "id": "frm_stage01",
   "kind": "card",
+  "layout": "stage",
+  "tone": "copper",
+  "kicker": "The rule",
   "title": "Same key",
-  "body": "Request → wait → retry. Same body.",
+  "body": "A new key is a second charge.",
   "mark": "loop",
-  "svg": "",
+  "markLabel": "one charge",
+  "footer": "Retry the body. Never mint a second key.",
   "caption": "Say this if they ask why a new key double-charges."
 }
 ```
 
-`mark` is one of `to` `from` `both` `loop` `up` `down` `ok` `warn` `same` `add` `break`. `svg` is optional inline `<svg>…</svg>` — no scripts. Picture `src` must be `/media/<docId>/…` or `data:image/…`. If they have no pictures, write cards instead of inventing image URLs.
+**Split** — the mark is the idea.
+
+```json
+{
+  "id": "frm_split01",
+  "kind": "card",
+  "layout": "split",
+  "tone": "ink",
+  "kicker": "Checkout",
+  "title": "Wait, then retry",
+  "body": "The receipt stays up. The client owns the key until 201 or the budget is gone.",
+  "mark": "wait",
+  "markLabel": "Retry-After",
+  "footer": "Do not open a second tab."
+}
+```
+
+**Quote** — body is the line, title is who said it.
+
+```json
+{
+  "id": "frm_quote01",
+  "kind": "card",
+  "layout": "quote",
+  "tone": "warn",
+  "body": "Do not generate a new idempotency key on retry.",
+  "title": "The only regression that matters",
+  "footer": "Pause. Let them write it down."
+}
+```
+
+**Compare** — naive vs correct.
+
+```json
+{
+  "id": "frm_cmp01",
+  "kind": "card",
+  "layout": "compare",
+  "tone": "neutral",
+  "kicker": "The fork",
+  "title": "What the client does on 429",
+  "left": {
+    "kicker": "Naive",
+    "title": "Mint a new key",
+    "body": "Looks like a retry. The processor sees a second charge.",
+    "mark": "break"
+  },
+  "right": {
+    "kicker": "Correct",
+    "title": "Same key, same body",
+    "body": "Backoff, then POST again. One charge. Receipt waits.",
+    "mark": "ok"
+  },
+  "footer": "A new key is not a retry."
+}
+```
+
+**Steps** — the chain.
+
+```json
+{
+  "id": "frm_steps01",
+  "kind": "card",
+  "layout": "steps",
+  "tone": "ink",
+  "kicker": "The relationship",
+  "title": "Same key",
+  "body": "A new key is a second charge.",
+  "items": [
+    { "id": "it_s1", "mark": "to", "text": "POST /v2/charges with idem_9f" },
+    { "id": "it_s2", "mark": "wait", "text": "429 · Retry-After 400ms" },
+    { "id": "it_s3", "mark": "ok", "text": "Retry the same body · 201" }
+  ],
+  "footer": "Do not mint a second key.",
+  "caption": "Click through if they ask what the client actually does."
+}
+```
+
+**Diagram** — you drew it. Keep the SVG tiny: a path, an arrow, three boxes.
+
+```json
+{
+  "id": "frm_dia01",
+  "kind": "card",
+  "layout": "diagram",
+  "tone": "neutral",
+  "kicker": "Network",
+  "title": "One charge",
+  "body": "The second POST is the same bytes as the first.",
+  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 80\"><path d=\"M20 40 H300\" stroke=\"#c45c26\" stroke-width=\"3\" fill=\"none\"/><circle cx=\"20\" cy=\"40\" r=\"6\" fill=\"#c45c26\"/><circle cx=\"160\" cy=\"40\" r=\"6\" fill=\"#9a4318\"/><circle cx=\"300\" cy=\"40\" r=\"6\" fill=\"#2b6a4d\"/></svg>",
+  "footer": "Same key on every hop."
+}
+```
+
+A sequence that teaches a relationship is usually: picture (if they have one) → `steps` or `compare` → `quote` or `stage` for the line they remember.
 
 ## Coverage
 

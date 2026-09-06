@@ -10,7 +10,64 @@
   "theme": "stage",
   "focusId": "blk_title01",
   "coverage": { "checked": [] },
-  "sequences": [],
+  "sequences": [
+    {
+      "id": "seq_retry01",
+      "label": "retries",
+      "frames": [
+        {
+          "id": "frm_cmp01",
+          "kind": "card",
+          "layout": "compare",
+          "tone": "neutral",
+          "kicker": "The fork",
+          "title": "What the client does on 429",
+          "body": "",
+          "footer": "A new key is not a retry.",
+          "mark": "",
+          "left": {
+            "kicker": "Naive",
+            "title": "Mint a new key",
+            "body": "Looks like a retry. The processor sees a second charge.",
+            "mark": "break"
+          },
+          "right": {
+            "kicker": "Correct",
+            "title": "Same key, same body",
+            "body": "Backoff, then POST again. One charge. Receipt waits.",
+            "mark": "ok"
+          },
+          "caption": "Start here if they ask what a retry is."
+        },
+        {
+          "id": "frm_steps01",
+          "kind": "card",
+          "layout": "steps",
+          "tone": "ink",
+          "kicker": "The relationship",
+          "title": "Same key",
+          "body": "A new key is a second charge.",
+          "footer": "Do not mint a second key.",
+          "items": [
+            { "id": "it_s1", "mark": "to", "text": "POST /v2/charges with idem_9f" },
+            { "id": "it_s2", "mark": "wait", "text": "429 · Retry-After 400ms" },
+            { "id": "it_s3", "mark": "ok", "text": "Retry the same body · 201" }
+          ],
+          "caption": "Click through if they ask what the client actually does."
+        },
+        {
+          "id": "frm_quote01",
+          "kind": "card",
+          "layout": "quote",
+          "tone": "warn",
+          "title": "The only regression that matters",
+          "body": "Do not generate a new idempotency key on retry.",
+          "footer": "Pause. Let them write it down.",
+          "caption": "Leave this up while they write it."
+        }
+      ]
+    }
+  ],
   "blocks": [
     {
       "id": "blk_title01",
@@ -63,7 +120,9 @@
       "type": "paragraph",
       "text": "When the processor returns 429, we no longer fail the charge. The client retries with the same idempotency key.",
       "notes": "Stay on the receipt. Do not open a second checkout.",
-      "marks": [],
+      "marks": [
+        { "id": "mk_retry01", "kind": "sequence", "start": 73, "end": 80, "sequenceId": "seq_retry01" }
+      ],
       "coverable": false
     },
     {

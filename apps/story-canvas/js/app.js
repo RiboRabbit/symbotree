@@ -749,36 +749,129 @@
     $("#frames").appendChild(row);
   }
 
+  function chipRow(kind, items, current) {
+    return items
+      .map((item) => {
+        const id = item.id || item;
+        const label = item.label || item;
+        const glyph = item.glyph || item;
+        return `<button type="button" class="mark-chip${current === id ? " on" : ""}" data-${kind}="${id}" title="${label}">${glyph}</button>`;
+      })
+      .join("");
+  }
+
+  function markOptions(current) {
+    const selected = current || "";
+    const blank = `<option value=""${selected ? "" : " selected"}>No mark</option>`;
+    const opts = M.CARD_MARKS.map((item) =>
+      `<option value="${item.id}"${selected === item.id ? " selected" : ""}>${item.glyph} ${item.label}</option>`
+    ).join("");
+    return blank + opts;
+  }
+
   function addCardRow(frame) {
     const row = document.createElement("div");
+    const layout = (frame && frame.layout) || "stage";
+    const tone = (frame && frame.tone) || "neutral";
     row.className = "frame is-card";
     row.dataset.kind = "card";
     row.dataset.mark = (frame && frame.mark) || "";
+    row.dataset.layout = layout;
+    row.dataset.tone = tone;
     const idx = $$("#frames .frame").length;
-    const marks = M.CARD_MARKS.map(
-      (item) =>
-        `<button type="button" class="mark-chip${row.dataset.mark === item.id ? " on" : ""}" data-mark="${item.id}" title="${item.label}">${item.glyph}</button>`
-    ).join("");
+    const layouts = M.CARD_LAYOUT_INFO.map((item) => ({ id: item.id, label: item.label, glyph: item.label }));
+    const tones = M.CARD_TONE_INFO.map((item) => ({ id: item.id, label: item.label, glyph: item.label }));
+    const items = ((frame && frame.items) || [])
+      .map((item) => (item.mark ? `${item.mark} ${item.text}` : item.text))
+      .join("\n");
+    const left = (frame && frame.left) || {};
+    const right = (frame && frame.right) || {};
     row.innerHTML = `
-      <div class="card-preview" aria-hidden="true">${M.markGlyph(row.dataset.mark) || "◇"}</div>
+      <div class="card-preview" aria-hidden="true" data-layout="${layout}" data-tone="${tone}">${M.markGlyph(row.dataset.mark) || "◇"}</div>
       <div>
         <strong>${M.cardName(idx)}</strong>
-        <div class="mark-row">${marks}</div>
-        <input type="text" class="card-title" placeholder="Card title — the relationship" value="${escapeHtml((frame && frame.title) || "")}" />
-        <textarea class="card-body" placeholder="Type the extra beat. Arrows live in the marks above.">${escapeHtml((frame && frame.body) || "")}</textarea>
+        <div class="mark-row" data-row="layout">${chipRow("layout", layouts, layout)}</div>
+        <div class="mark-row" data-row="tone">${chipRow("tone", tones, tone)}</div>
+        <div class="mark-row" data-row="mark">${chipRow("mark", M.CARD_MARKS, row.dataset.mark)}</div>
+        <input type="text" class="card-kicker" placeholder="Kicker — AUDIENCE or THE RULE" value="${escapeHtml((frame && frame.kicker) || "")}" />
+        <input type="text" class="card-title" placeholder="Title — the relationship in a few words" value="${escapeHtml((frame && frame.title) || "")}" />
+        <input type="text" class="card-mark-label" placeholder="Mark label — under the glyph" value="${escapeHtml((frame && frame.markLabel) || "")}" />
+        <textarea class="card-body" placeholder="Body — one breath. What to say while this card is up.">${escapeHtml((frame && frame.body) || "")}</textarea>
+        <div class="card-extra compare-grid" data-for="compare">
+          <div>
+            <select class="card-left-mark">${markOptions(left.mark)}</select>
+            <input type="text" class="card-left-kicker" placeholder="Left kicker — Naive" value="${escapeHtml(left.kicker || "")}" />
+            <input type="text" class="card-left-title" placeholder="Left title — the naive path" value="${escapeHtml(left.title || "")}" />
+            <input type="text" class="card-left-body" placeholder="Left body" value="${escapeHtml(left.body || "")}" />
+          </div>
+          <div>
+            <select class="card-right-mark">${markOptions(right.mark)}</select>
+            <input type="text" class="card-right-kicker" placeholder="Right kicker — Correct" value="${escapeHtml(right.kicker || "")}" />
+            <input type="text" class="card-right-title" placeholder="Right title — the correct path" value="${escapeHtml(right.title || "")}" />
+            <input type="text" class="card-right-body" placeholder="Right body" value="${escapeHtml(right.body || "")}" />
+          </div>
+        </div>
+        <div class="card-extra" data-for="steps">
+          <textarea class="card-items" placeholder="Steps, one per line. Prefix with a mark: to Checkout sends POST">${escapeHtml(items)}</textarea>
+        </div>
         <textarea class="card-svg" placeholder="Optional SVG — a path, an arrow, a small diagram">${escapeHtml((frame && frame.svg) || "")}</textarea>
-        <input type="text" class="cap" placeholder="Caption (optional)" value="${escapeHtml((frame && frame.caption) || "")}" />
+        <input type="text" class="card-footer" placeholder="Footer — the line they should remember" value="${escapeHtml((frame && frame.footer) || "")}" />
+        <input type="text" class="cap" placeholder="Caption under the stage" value="${escapeHtml((frame && frame.caption) || "")}" />
       </div>
       <button type="button" class="ghost ink rm">Remove</button>`;
     const preview = $(".card-preview", row);
-    $$(".mark-chip", row).forEach((btn) => {
+    const titleEl = $(".card-title", row);
+    const bodyEl = $(".card-body", row);
+    const syncChrome = () => {
+      $$(".card-extra", row).forEach((el) => {
+        el.hidden = el.dataset.for !== row.dataset.layout;
+      });
+      preview.dataset.layout = row.dataset.layout;
+      preview.dataset.tone = row.dataset.tone;
+      preview.textContent = M.markGlyph(row.dataset.mark) || "◇";
+      if (row.dataset.layout === "quote") {
+        titleEl.placeholder = "Attribution — who said the rule";
+        bodyEl.placeholder = "The line. Large. One breath.";
+      } else if (row.dataset.layout === "compare") {
+        titleEl.placeholder = "The fork — naive vs correct";
+        bodyEl.placeholder = "Optional setup. The columns do the work.";
+      } else if (row.dataset.layout === "steps") {
+        titleEl.placeholder = "The chain — what happens in order";
+        bodyEl.placeholder = "Optional. The steps carry the talk.";
+      } else if (row.dataset.layout === "diagram") {
+        titleEl.placeholder = "Name the picture";
+        bodyEl.placeholder = "One sentence under the SVG.";
+      } else if (row.dataset.layout === "split") {
+        titleEl.placeholder = "The relationship";
+        bodyEl.placeholder = "The mark is the idea. This explains it.";
+      } else {
+        titleEl.placeholder = "Title — the relationship in a few words";
+        bodyEl.placeholder = "Body — one breath. What to say while this card is up.";
+      }
+    };
+    $$("[data-layout]", row).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        row.dataset.layout = btn.dataset.layout;
+        $$("[data-layout]", row).forEach((chip) => chip.classList.toggle("on", chip === btn));
+        syncChrome();
+      });
+    });
+    $$("[data-tone]", row).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        row.dataset.tone = btn.dataset.tone;
+        $$("[data-tone]", row).forEach((chip) => chip.classList.toggle("on", chip === btn));
+        syncChrome();
+      });
+    });
+    $$("[data-mark]", row).forEach((btn) => {
       btn.addEventListener("click", () => {
         const next = row.dataset.mark === btn.dataset.mark ? "" : btn.dataset.mark;
         row.dataset.mark = next;
-        $$(".mark-chip", row).forEach((chip) => chip.classList.toggle("on", chip.dataset.mark === next));
-        preview.textContent = M.markGlyph(next) || "◇";
+        $$("[data-mark]", row).forEach((chip) => chip.classList.toggle("on", chip.dataset.mark === next));
+        syncChrome();
       });
     });
+    syncChrome();
     $(".rm", row).addEventListener("click", () => row.remove());
     $("#frames").appendChild(row);
   }
@@ -787,15 +880,39 @@
     if (row.dataset.kind === "card") {
       const title = ($(".card-title", row) && $(".card-title", row).value.trim()) || "";
       const body = ($(".card-body", row) && $(".card-body", row).value.trim()) || "";
+      const kicker = ($(".card-kicker", row) && $(".card-kicker", row).value.trim()) || "";
+      const footer = ($(".card-footer", row) && $(".card-footer", row).value.trim()) || "";
+      const markLabel = ($(".card-mark-label", row) && $(".card-mark-label", row).value.trim()) || "";
       const svg = M.sanitizeSvg(($(".card-svg", row) && $(".card-svg", row).value) || "");
       const mark = row.dataset.mark || "";
-      if (!title && !body && !mark && !svg) return null;
+      const items = M.parseCardItemLines($(".card-items", row) && $(".card-items", row).value);
+      const left = {
+        mark: ($(".card-left-mark", row) && $(".card-left-mark", row).value) || "",
+        kicker: ($(".card-left-kicker", row) && $(".card-left-kicker", row).value.trim()) || "",
+        title: ($(".card-left-title", row) && $(".card-left-title", row).value.trim()) || "",
+        body: ($(".card-left-body", row) && $(".card-left-body", row).value.trim()) || "",
+      };
+      const right = {
+        mark: ($(".card-right-mark", row) && $(".card-right-mark", row).value) || "",
+        kicker: ($(".card-right-kicker", row) && $(".card-right-kicker", row).value.trim()) || "",
+        title: ($(".card-right-title", row) && $(".card-right-title", row).value.trim()) || "",
+        body: ($(".card-right-body", row) && $(".card-right-body", row).value.trim()) || "",
+      };
+      if (!M.cardHasContent({ title, body, mark, svg, kicker, items, left, right })) return null;
       return {
         kind: "card",
         name: M.cardName(i),
+        layout: row.dataset.layout || "stage",
+        tone: row.dataset.tone || "neutral",
         title,
         body,
+        kicker,
+        footer,
         mark,
+        markLabel,
+        items,
+        left,
+        right,
         svg,
         caption: ($(".cap", row) && $(".cap", row).value) || "",
       };
@@ -852,14 +969,16 @@
     img.hidden = isCard;
     card.hidden = !isCard;
     if (isCard) {
-      $("#lb-mark").textContent = M.markGlyph(frame.mark) || "";
-      $("#lb-card-title").textContent = frame.title || "Card";
-      $("#lb-card-body").textContent = frame.body || "";
-      $("#lb-card-svg").innerHTML = M.sanitizeSvg(frame.svg);
+      card.dataset.layout = frame.layout || "stage";
+      card.dataset.tone = frame.tone || "neutral";
+      card.innerHTML = M.renderCardHtml(frame);
       card.classList.remove("is-swap");
       void card.offsetWidth;
       card.classList.add("is-swap");
     } else {
+      card.replaceChildren();
+      delete card.dataset.layout;
+      delete card.dataset.tone;
       img.classList.remove("is-swap");
       void img.offsetWidth;
       img.classList.add("is-swap");

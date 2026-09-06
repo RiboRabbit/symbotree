@@ -23,6 +23,10 @@ class SkillContractTests(unittest.TestCase):
         self.assertIn("coverable", text)
         self.assertIn(".story.json", text)
         self.assertIn("## Recipes", text)
+        self.assertIn("## Cards", text)
+        self.assertIn('"layout": "compare"', text)
+        self.assertIn('"layout": "steps"', text)
+        self.assertIn('"tone": "ink"', text)
 
     def test_example_is_v1(self) -> None:
         doc = json.loads(EXAMPLE.read_text(encoding="utf-8"))
@@ -41,6 +45,11 @@ class SkillContractTests(unittest.TestCase):
         checks = next(b for b in doc["blocks"] if b["type"] == "checklist")
         self.assertGreaterEqual(len(checks["items"]), 2)
         self.assertEqual(doc["coverage"]["checked"], [])
+        self.assertTrue(doc["sequences"])
+        kinds = [frame["kind"] for seq in doc["sequences"] for frame in seq["frames"]]
+        self.assertIn("card", kinds)
+        layouts = {frame.get("layout") for seq in doc["sequences"] for frame in seq["frames"]}
+        self.assertTrue({"compare", "steps", "quote"} <= layouts)
 
     def test_ui_points_at_skill_files(self) -> None:
         self.assertIn('href="skill/story-canvas-author/SKILL.md"', HTML)

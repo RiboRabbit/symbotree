@@ -200,11 +200,41 @@
     { id: "same", glyph: "=", label: "same" },
     { id: "add", glyph: "+", label: "add" },
     { id: "break", glyph: "×", label: "break" },
+    { id: "wait", glyph: "…", label: "wait" },
+    { id: "key", glyph: "⌘", label: "key" },
+  ];
+  const CARD_LAYOUTS = ["stage", "split", "quote", "diagram", "compare", "steps"];
+  const CARD_TONES = ["neutral", "warn", "ok", "ink", "copper"];
+  const CARD_LAYOUT_INFO = [
+    { id: "stage", label: "Stage" },
+    { id: "split", label: "Split" },
+    { id: "quote", label: "Quote" },
+    { id: "diagram", label: "Diagram" },
+    { id: "compare", label: "Compare" },
+    { id: "steps", label: "Steps" },
+  ];
+  const CARD_TONE_INFO = [
+    { id: "neutral", label: "Neutral" },
+    { id: "warn", label: "Warn" },
+    { id: "ok", label: "Ok" },
+    { id: "ink", label: "Ink" },
+    { id: "copper", label: "Copper" },
   ];
 
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function cardMark(id) {
+    return CARD_MARKS.find((item) => item.id === id) || { id: "", glyph: "", label: "" };
+  }
+
   function markGlyph(id) {
-    const row = CARD_MARKS.find((item) => item.id === id);
-    return row ? row.glyph : "";
+    return cardMark(id).glyph;
   }
 
   function sanitizeSvg(raw) {
@@ -216,14 +246,113 @@
     return svg.replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
   }
 
+  function normalizeSide(side) {
+    if (!side || typeof side !== "object") return { kicker: "", title: "", body: "", mark: "" };
+    return {
+      kicker: String(side.kicker || ""),
+      title: String(side.title || ""),
+      body: String(side.body || ""),
+      mark: String(side.mark || ""),
+    };
+  }
+
+  function normalizeCardItems(items) {
+    if (!Array.isArray(items)) return [];
+    return items.slice(0, 6).map((item) => ({
+      id: (item && item.id) || uid("it"),
+      mark: (item && item.mark) || "",
+      text: String((item && (item.text || item.label)) || ""),
+    })).filter((item) => item.text);
+  }
+
+  function cardHasContent(frame) {
+    if (!frame) return false;
+    const sideHas = (side) => side && (side.title || side.body || side.kicker || side.mark);
+    return Boolean(
+      frame.title ||
+        frame.body ||
+        frame.mark ||
+        frame.svg ||
+        frame.kicker ||
+        frame.footer ||
+        frame.markLabel ||
+        (frame.items && frame.items.length) ||
+        sideHas(frame.left) ||
+        sideHas(frame.right)
+    );
+  }
+
+  function parseCardItemLines(text) {
+    return String(text || "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .slice(0, 6)
+      .map((line) => {
+        const known = CARD_MARKS.find((item) => line === item.id || line.startsWith(item.id + " "));
+        if (!known) return { mark: "", text: line };
+        const rest = line.slice(known.id.length).trim();
+        return { mark: known.id, text: rest || known.label };
+      });
+  }
+
+  function renderCardHtml(frame) {
+    const f = frame || {};
+    const layout = CARD_LAYOUTS.includes(f.layout) ? f.layout : "stage";
+    const mark = cardMark(f.mark);
+    const kicker = f.kicker ? `<p class="card-kicker">${escapeHtml(f.kicker)}</p>` : "";
+    const title = f.title ? `<h3 class="card-title">${escapeHtml(f.title)}</h3>` : "";
+    const body = f.body ? `<p class="card-body">${escapeHtml(f.body)}</p>` : "";
+    const footer = f.footer ? `<p class="card-footer">${escapeHtml(f.footer)}</p>` : "";
+    const markLabel = f.markLabel
+      ? `<span class="card-mark-label">${escapeHtml(f.markLabel)}</span>`
+      : "";
+    const badge = f.mark
+      ? `<div class="card-mark is-on" aria-hidden="true"><span>${escapeHtml(mark.glyph)}</span>${markLabel}</div>`
+      : "";
+    const svg = f.svg ? `<div class="card-svg">${sanitizeSvg(f.svg)}</div>` : "";
+    if (layout === "quote") {
+      const cite = f.title ? `<cite class="card-cite">${escapeHtml(f.title)}</cite>` : "";
+      return `${kicker}<blockquote class="card-quote">${escapeHtml(f.body || "")}</blockquote>${cite}${footer}`;
+    }
+    if (layout === "diagram") {
+      return `${kicker}${title}${svg}${body}${footer}`;
+    }
+    if (layout === "compare") {
+      const col = (side, label) => {
+        const s = side || {};
+        const m = cardMark(s.mark);
+        const mk = s.mark ? `<span class="card-col-mark">${escapeHtml(m.glyph)}</span>` : "";
+        return `<div class="card-col" data-side="${label}">${
+          s.kicker ? `<p class="card-kicker">${escapeHtml(s.kicker)}</p>` : ""
+        }<h4 class="card-col-title">${mk}${escapeHtml(s.title || "")}</h4><p class="card-body">${escapeHtml(s.body || "")}</p></div>`;
+      };
+      return `${kicker}${title}${body}<div class="card-cols">${col(f.left, "left")}${col(f.right, "right")}</div>${footer}`;
+    }
+    if (layout === "steps") {
+      const items = (Array.isArray(f.items) ? f.items : [])
+        .map((it, i) => {
+          const m = cardMark(it && it.mark);
+          const glyph = it && it.mark ? escapeHtml(m.glyph) : String(i + 1);
+          return `<li class="card-step"><span class="card-step-mark">${glyph}</span><span class="card-step-text">${escapeHtml((it && it.text) || "")}</span></li>`;
+        })
+        .join("");
+      return `${kicker}${title}${body}<ol class="card-steps">${items}</ol>${footer}`;
+    }
+    if (layout === "split") {
+      return `<div class="card-split">${badge}<div class="card-copy">${kicker}${title}${body}${footer}</div></div>${svg}`;
+    }
+    return `${badge}${kicker}${title}${body}${svg}${footer}`;
+  }
+
   function normalizeFrame(frame, index) {
     const src = (frame && frame.src) || "";
     let kind = frame && frame.kind;
     if (kind !== "card" && kind !== "image") {
-      kind = src || !(frame && (frame.title || frame.body || frame.mark || frame.svg))
-        ? "image"
-        : "card";
+      kind = src || !cardHasContent(frame) ? "image" : "card";
     }
+    const layout = frame && CARD_LAYOUTS.includes(frame.layout) ? frame.layout : "stage";
+    const tone = frame && CARD_TONES.includes(frame.tone) ? frame.tone : "neutral";
     return {
       id: (frame && frame.id) || uid("frm"),
       name: (frame && frame.name) || (kind === "card" ? cardName(index) : frameName(index)),
@@ -232,7 +361,15 @@
       caption: (frame && frame.caption) || "",
       title: (frame && frame.title) || "",
       body: (frame && frame.body) || "",
+      kicker: (frame && frame.kicker) || "",
+      footer: (frame && frame.footer) || "",
       mark: (frame && frame.mark) || "",
+      markLabel: (frame && frame.markLabel) || "",
+      layout,
+      tone,
+      items: normalizeCardItems(frame && frame.items),
+      left: normalizeSide(frame && frame.left),
+      right: normalizeSide(frame && frame.right),
       svg: sanitizeSvg((frame && frame.svg) || ""),
     };
   }
@@ -344,9 +481,19 @@
       { src: svg("#1d3228", "3  ·  201", "Charge created once. UI shows paid."), caption: "Success path QA must see in the network panel." },
       {
         kind: "card",
+        layout: "steps",
+        tone: "ink",
+        kicker: "The relationship",
         title: "Same key",
-        body: "Request → wait → retry. Same body. Same key. That is the whole relationship.",
+        body: "A new key is a second charge.",
         mark: "loop",
+        markLabel: "one charge",
+        items: [
+          { mark: "to", text: "POST /v2/charges with idem_9f" },
+          { mark: "wait", text: "429 · Retry-After 400ms" },
+          { mark: "ok", text: "Retry the same body · 201" },
+        ],
+        footer: "Do not mint a second key.",
         caption: "Say this if they ask why a new key would double-charge.",
       },
     ]);
@@ -445,7 +592,16 @@
     applyText,
     newBlock,
     CARD_MARKS,
+    CARD_LAYOUTS,
+    CARD_TONES,
+    CARD_LAYOUT_INFO,
+    CARD_TONE_INFO,
+    escapeHtml,
+    cardMark,
     markGlyph,
+    cardHasContent,
+    parseCardItemLines,
+    renderCardHtml,
     sanitizeSvg,
     normalizeFrame,
     newSequence,

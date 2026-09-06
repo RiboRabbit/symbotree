@@ -18,6 +18,11 @@ class FrameCardTests(unittest.TestCase):
     def test_skill_documents_cards(self) -> None:
         self.assertIn('"kind": "card"', SKILL)
         self.assertIn("loop", SKILL)
+        self.assertIn("## Cards", SKILL)
+        for layout in ("stage", "split", "quote", "diagram", "compare", "steps"):
+            self.assertIn(layout, SKILL)
+        for tone in ("neutral", "warn", "ok", "ink", "copper"):
+            self.assertIn(tone, SKILL)
 
     def test_normalize_and_sanitize(self) -> None:
         script = r"""
@@ -36,13 +41,39 @@ const migrated = M.migrate({
   version: 1,
   sequences: [{ id: "seq_a", frames: [{ src: "/media/doc_x/a.png" }, { title: "Link", mark: "to" }] }],
 });
+const steps = M.normalizeFrame({
+  kind: "card",
+  layout: "steps",
+  tone: "ink",
+  items: [{ mark: "to", text: "POST" }, { mark: "wait", text: "429" }],
+}, 2);
+const html = M.renderCardHtml({
+  layout: "compare",
+  tone: "warn",
+  title: "The fork",
+  left: { title: "Naive", body: "New key", mark: "break" },
+  right: { title: "Correct", body: "Same key", mark: "ok" },
+});
+const quote = M.renderCardHtml({ layout: "quote", body: "Hold the key.", title: "QA" });
+const parsed = M.parseCardItemLines("to Checkout\nwait 429\nbare line");
 console.log(JSON.stringify({
   imageKind: image.kind,
   cardKind: card.kind,
   cardMark: card.mark,
+  cardLayout: card.layout,
+  cardTone: card.tone,
   dirty: dirty,
   cleanHasPath: clean.includes("path"),
   migratedKinds: migrated.sequences[0].frames.map((f) => f.kind),
+  migratedDefaults: migrated.sequences[0].frames[1],
+  stepsLayout: steps.layout,
+  stepsTone: steps.tone,
+  stepsCount: steps.items.length,
+  hasContent: M.cardHasContent({ footer: "Remember" }),
+  htmlHasCols: html.includes("card-cols") && html.includes("Naive"),
+  quoteHasCite: quote.includes("card-quote") && quote.includes("QA"),
+  parsedMarks: parsed.map((item) => item.mark),
+  parsedTexts: parsed.map((item) => item.text),
 }));
 """
         env = os.environ.copy()
@@ -58,9 +89,21 @@ console.log(JSON.stringify({
         self.assertEqual(data["imageKind"], "image")
         self.assertEqual(data["cardKind"], "card")
         self.assertEqual(data["cardMark"], "loop")
+        self.assertEqual(data["cardLayout"], "stage")
+        self.assertEqual(data["cardTone"], "neutral")
         self.assertEqual(data["dirty"], "")
         self.assertTrue(data["cleanHasPath"])
         self.assertEqual(data["migratedKinds"], ["image", "card"])
+        self.assertEqual(data["migratedDefaults"]["layout"], "stage")
+        self.assertEqual(data["migratedDefaults"]["tone"], "neutral")
+        self.assertEqual(data["stepsLayout"], "steps")
+        self.assertEqual(data["stepsTone"], "ink")
+        self.assertEqual(data["stepsCount"], 2)
+        self.assertTrue(data["hasContent"])
+        self.assertTrue(data["htmlHasCols"])
+        self.assertTrue(data["quoteHasCite"])
+        self.assertEqual(data["parsedMarks"], ["to", "wait", ""])
+        self.assertEqual(data["parsedTexts"], ["Checkout", "429", "bare line"])
 
 
 if __name__ == "__main__":

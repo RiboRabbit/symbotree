@@ -55,9 +55,6 @@ class UiContractTests(unittest.TestCase):
             "keys",
             "seq-add-card",
             "lb-card",
-            "lb-card-title",
-            "lb-card-body",
-            "lb-card-svg",
         ):
             self.assertIn(f'id="{ident}"', HTML, ident)
 
@@ -91,6 +88,9 @@ class UiContractTests(unittest.TestCase):
             "toggleKeys",
             "toggleSkill",
             "addCardRow",
+            "renderCardHtml",
+            "data-layout",
+            "data-tone",
             "appendTones",
             ".palette [data-insert]",
             "cover-bar",
@@ -166,6 +166,19 @@ class UiContractTests(unittest.TestCase):
 
     def test_no_inline_seq_styles(self) -> None:
         self.assertIsNone(re.search(r'id="seq-label"[^>]*style=', HTML))
+
+    def test_card_layouts_are_styled(self) -> None:
+        for needle in (
+            'data-layout="split"',
+            'data-layout="quote"',
+            'data-layout="diagram"',
+            'data-layout="compare"',
+            'data-tone="ink"',
+            ".card-cols",
+            ".card-steps",
+            ".card-quote",
+        ):
+            self.assertIn(needle, CSS, needle)
 
 
 if __name__ == "__main__":
