@@ -19,6 +19,7 @@ class FrameCardTests(unittest.TestCase):
         self.assertIn('"kind": "card"', SKILL)
         self.assertIn("loop", SKILL)
         self.assertIn("## Cards", SKILL)
+        self.assertIn("href", SKILL)
         for layout in ("stage", "split", "quote", "diagram", "compare", "steps"):
             self.assertIn(layout, SKILL)
         for tone in ("neutral", "warn", "ok", "ink", "copper"):
@@ -56,6 +57,9 @@ const html = M.renderCardHtml({
 });
 const quote = M.renderCardHtml({ layout: "quote", body: "Hold the key.", title: "QA" });
 const parsed = M.parseCardItemLines("to Checkout\nwait 429\nbare line");
+const linked = M.normalizeFrame({ src: "/media/doc_x/a.png", href: "https://example.com/docs" }, 3);
+const badHref = M.sanitizeHref("javascript:alert(1)");
+const goodHref = M.sanitizeHref("https://example.com/path");
 console.log(JSON.stringify({
   imageKind: image.kind,
   cardKind: card.kind,
@@ -74,6 +78,9 @@ console.log(JSON.stringify({
   quoteHasCite: quote.includes("card-quote") && quote.includes("QA"),
   parsedMarks: parsed.map((item) => item.mark),
   parsedTexts: parsed.map((item) => item.text),
+  href: linked.href,
+  badHref: badHref,
+  goodHref: goodHref,
 }));
 """
         env = os.environ.copy()
@@ -104,6 +111,9 @@ console.log(JSON.stringify({
         self.assertTrue(data["quoteHasCite"])
         self.assertEqual(data["parsedMarks"], ["to", "wait", ""])
         self.assertEqual(data["parsedTexts"], ["Checkout", "429", "bare line"])
+        self.assertEqual(data["href"], "https://example.com/docs")
+        self.assertEqual(data["badHref"], "")
+        self.assertEqual(data["goodHref"], "https://example.com/path")
 
 
 if __name__ == "__main__":

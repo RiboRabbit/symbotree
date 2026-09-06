@@ -209,7 +209,14 @@ body.present .app {
 .ghost.ink {
   color: var(--ink);
   border-color: var(--paper-edge);
+  transition: background var(--move) var(--ease), border-color var(--move) var(--ease), transform 160ms var(--ease);
 }
+.ghost.ink:hover {
+  background: var(--chip);
+  border-color: var(--copper);
+  transform: translateY(-1px);
+}
+.ghost.ink:active { transform: translateY(0) scale(0.98); }
 
 .glance {
   display: flex;
@@ -561,6 +568,10 @@ body.present.notes-on .canvas { padding-bottom: 168px; }
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes frame-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
 
@@ -971,7 +982,7 @@ body.is-boot .rail { animation: slide-rail 560ms 90ms var(--ease) both; }
 .sheet h3 { margin: 0 0 6px; font: 700 24px var(--font-doc); }
 .sheet p { margin: 0 0 14px; color: var(--ink-soft); }
 .field { display: grid; gap: 6px; font-weight: 550; margin-bottom: 14px; }
-.field input, .cap, .frame input[type="text"], .frame textarea {
+.field input, .cap, .frame input[type="text"], .frame input[type="url"], .frame textarea {
   width: 100%;
   padding: 9px 10px;
   border: 1px solid var(--paper-edge);
@@ -996,7 +1007,37 @@ body.is-boot .rail { animation: slide-rail 560ms 90ms var(--ease) both; }
   border: 1px solid var(--paper-edge);
   border-radius: 12px;
   padding: 8px;
+  transition: border-color var(--move) var(--ease), box-shadow var(--move) var(--ease), transform var(--move) var(--ease);
 }
+.frame.is-enter { animation: frame-in 360ms var(--ease); }
+.dropzone {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  margin: 6px 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--paper-edge);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink-soft);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color var(--move) var(--ease), background var(--move) var(--ease), color var(--move) var(--ease), box-shadow var(--move) var(--ease), transform 160ms var(--ease);
+}
+.dropzone em { font-style: normal; color: var(--copper-deep); font-weight: 650; }
+.dropzone:hover, .dropzone:focus-visible {
+  border-color: var(--copper);
+  color: var(--ink);
+  box-shadow: 0 0 0 3px var(--copper-soft);
+}
+.dropzone.is-drag {
+  border-style: solid;
+  border-color: var(--copper);
+  background: var(--copper-soft);
+  color: var(--copper-deep);
+  transform: scale(1.01);
+}
+.dropzone.is-set { border-style: solid; }
 .frame.is-card { align-items: start; }
 .frame img, .card-preview {
   width: 88px;
@@ -1028,7 +1069,9 @@ body.is-boot .rail { animation: slide-rail 560ms 90ms var(--ease) both; }
   border-radius: 7px;
   padding: 0;
   font-size: 14px;
+  transition: background 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease), transform 160ms var(--ease);
 }
+.mark-chip:hover { transform: translateY(-1px); }
 .mark-chip.on {
   background: var(--copper-soft);
   border-color: var(--copper);
@@ -1239,6 +1282,16 @@ body.is-boot .rail { animation: slide-rail 560ms 90ms var(--ease) both; }
 }
 .lightbox-card .name { font: 700 22px var(--font-doc); }
 .lightbox-card .cap { color: #c8c0b4; }
+.lb-link {
+  display: inline-flex;
+  margin-top: 8px;
+  color: #e8d9c4;
+  text-decoration: none;
+  font: 650 13px/1.4 var(--font-ui);
+  border-bottom: 1px solid rgba(196, 92, 38, 0.45);
+  transition: color 160ms var(--ease), border-color 160ms var(--ease);
+}
+.lb-link:hover { color: #f0a05a; border-color: var(--copper); }
 .nav { display: flex; gap: 8px; }
 .nav button, .lightbox-card .x {
   border: 1px solid var(--hair-strong);
@@ -1246,6 +1299,14 @@ body.is-boot .rail { animation: slide-rail 560ms 90ms var(--ease) both; }
   color: #efe8da;
   border-radius: 9px;
   padding: 8px 12px;
+  transition: transform 160ms var(--ease), background 160ms var(--ease);
+}
+.nav button:hover, .lightbox-card .x:hover { transform: translateY(-1px); }
+@media (hover: hover) and (pointer: fine) {
+  .frame:hover {
+    border-color: rgba(196, 92, 38, 0.38);
+    box-shadow: 0 10px 22px rgba(27, 23, 20, 0.07);
+  }
 }
 
 .slash {

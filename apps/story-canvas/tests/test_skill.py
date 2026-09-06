@@ -27,6 +27,7 @@ class SkillContractTests(unittest.TestCase):
         self.assertIn('"layout": "compare"', text)
         self.assertIn('"layout": "steps"', text)
         self.assertIn('"tone": "ink"', text)
+        self.assertIn('"href":', text)
 
     def test_example_is_v1(self) -> None:
         doc = json.loads(EXAMPLE.read_text(encoding="utf-8"))

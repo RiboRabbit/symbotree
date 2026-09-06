@@ -237,6 +237,14 @@
     return cardMark(id).glyph;
   }
 
+  function sanitizeHref(raw) {
+    if (!raw || typeof raw !== "string") return "";
+    const text = raw.trim().slice(0, 2000);
+    if (!/^https?:\/\/[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]+$/i.test(text)) return "";
+    if (/javascript:|data:/i.test(text)) return "";
+    return text;
+  }
+
   function sanitizeSvg(raw) {
     if (!raw || typeof raw !== "string") return "";
     const svg = raw.trim().slice(0, 8000);
@@ -359,6 +367,7 @@
       kind,
       src: kind === "image" ? src : "",
       caption: (frame && frame.caption) || "",
+      href: sanitizeHref((frame && frame.href) || ""),
       title: (frame && frame.title) || "",
       body: (frame && frame.body) || "",
       kicker: (frame && frame.kicker) || "",
@@ -602,6 +611,7 @@
     cardHasContent,
     parseCardItemLines,
     renderCardHtml,
+    sanitizeHref,
     sanitizeSvg,
     normalizeFrame,
     newSequence,

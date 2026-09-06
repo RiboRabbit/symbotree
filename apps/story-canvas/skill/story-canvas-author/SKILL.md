@@ -179,6 +179,7 @@ Every card may set:
 | `left` / `right` | `compare` only. `{kicker, title, body, mark}`. |
 | `svg` | Optional complete `<svg>…</svg>`. No scripts, no `on*`. |
 | `caption` | Spoken aside under the stage. Not a repeat of `title`. |
+| `href` | Optional `https://…` or `http://…` the presenter can open from the stage. |
 
 ### Do / don’t
 
@@ -207,7 +208,8 @@ Every card may set:
   "mark": "loop",
   "markLabel": "one charge",
   "footer": "Retry the body. Never mint a second key.",
-  "caption": "Say this if they ask why a new key double-charges."
+  "caption": "Say this if they ask why a new key double-charges.",
+  "href": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429"
 }
 ```
 

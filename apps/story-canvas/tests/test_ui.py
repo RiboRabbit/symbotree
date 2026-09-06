@@ -55,6 +55,7 @@ class UiContractTests(unittest.TestCase):
             "keys",
             "seq-add-card",
             "lb-card",
+            "lb-link",
         ):
             self.assertIn(f'id="{ident}"', HTML, ident)
         self.assertIn('rel="icon"', HTML)
@@ -90,6 +91,9 @@ class UiContractTests(unittest.TestCase):
             "toggleKeys",
             "toggleSkill",
             "addCardRow",
+            "bindDropzone",
+            "sanitizeHref",
+            "dropzone",
             "renderCardHtml",
             "data-layout",
             "data-tone",
@@ -163,6 +167,8 @@ class UiContractTests(unittest.TestCase):
             "setStatus",
             "is-flash",
             "is-enter",
+            "frame-in",
+            "dropzone",
         ):
             self.assertTrue(needle in CSS or needle in APP or needle in HTML, needle)
 

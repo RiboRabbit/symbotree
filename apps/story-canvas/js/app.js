@@ -696,11 +696,86 @@
     hidePop();
     const dlg = $("#seq-modal");
     dlg.hidden = false;
+    dlg.classList.remove("is-open");
+    void dlg.offsetWidth;
+    dlg.classList.add("is-open");
     dlg.dataset.payload = JSON.stringify(payload);
     $("#seq-label").value = payload.text.trim();
     $("#seq-error").textContent = "";
     $("#frames").innerHTML = "";
     addFrameRow();
+  }
+
+  async function assignFrameImage(row, file) {
+    if (!file || !String(file.type || "").startsWith("image/")) {
+      $("#seq-error").textContent = "Drop an image file.";
+      return;
+    }
+    const img = $("img", row);
+    try {
+      if (API.available) {
+        const src = await API.upload(doc.id, file);
+        img.src = src;
+        row.dataset.src = src;
+      } else {
+        const src = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error("Could not read that file."));
+          reader.readAsDataURL(file);
+        });
+        img.src = src;
+        row.dataset.src = src;
+      }
+      $("#seq-error").textContent = "";
+      syncDropzone(row);
+    } catch (err) {
+      $("#seq-error").textContent = err.message;
+    }
+  }
+
+  function syncDropzone(row) {
+    const zone = $(".dropzone", row);
+    const copy = $(".dropzone-copy", row);
+    if (!zone || !copy) return;
+    const set = Boolean(row.dataset.src);
+    zone.classList.toggle("is-set", set);
+    copy.innerHTML = set ? "Replace picture — drop or <em>browse</em>" : "Drop a picture or <em>browse</em>";
+  }
+
+  function bindDropzone(row) {
+    const zone = $(".dropzone", row);
+    const input = $("input[type=file]", row);
+    if (!zone || !input) return;
+    const pick = () => input.click();
+    zone.addEventListener("click", (ev) => {
+      if (ev.target === input) return;
+      pick();
+    });
+    zone.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        pick();
+      }
+    });
+    input.addEventListener("change", (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (file) assignFrameImage(row, file);
+    });
+    ["dragenter", "dragover"].forEach((name) => {
+      zone.addEventListener(name, (ev) => {
+        ev.preventDefault();
+        zone.classList.add("is-drag");
+      });
+    });
+    zone.addEventListener("dragleave", () => zone.classList.remove("is-drag"));
+    zone.addEventListener("drop", (ev) => {
+      ev.preventDefault();
+      zone.classList.remove("is-drag");
+      const file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+      if (file) assignFrameImage(row, file);
+    });
+    syncDropzone(row);
   }
 
   function addFrameRow(frame) {
@@ -709,15 +784,19 @@
       return;
     }
     const row = document.createElement("div");
-    row.className = "frame";
+    row.className = "frame is-enter";
     row.dataset.kind = "image";
     const idx = $$("#frames .frame").length;
     row.innerHTML = `
       <img alt="" />
       <div>
         <strong>${M.frameName(idx)}</strong>
-        <input type="file" accept="image/*" capture="environment" />
+        <div class="dropzone" tabindex="0" role="button">
+          <input type="file" accept="image/*" hidden />
+          <span class="dropzone-copy">Drop a picture or <em>browse</em></span>
+        </div>
         <input type="text" class="cap" placeholder="Caption (optional)" value="${escapeHtml((frame && frame.caption) || "")}" />
+        <input type="url" class="href" placeholder="Link — https://…" value="${escapeHtml((frame && frame.href) || "")}" />
       </div>
       <button type="button" class="ghost ink rm">Remove</button>`;
     const img = $("img", row);
@@ -725,26 +804,7 @@
       img.src = frame.src;
       row.dataset.src = frame.src;
     }
-    $("input[type=file]", row).addEventListener("change", async (ev) => {
-      const file = ev.target.files && ev.target.files[0];
-      if (!file) return;
-      try {
-        if (API.available) {
-          const src = await API.upload(doc.id, file);
-          img.src = src;
-          row.dataset.src = src;
-        } else {
-          const reader = new FileReader();
-          reader.onload = () => {
-            img.src = reader.result;
-            row.dataset.src = reader.result;
-          };
-          reader.readAsDataURL(file);
-        }
-      } catch (err) {
-        $("#seq-error").textContent = err.message;
-      }
-    });
+    bindDropzone(row);
     $(".rm", row).addEventListener("click", () => row.remove());
     $("#frames").appendChild(row);
   }
@@ -773,7 +833,7 @@
     const row = document.createElement("div");
     const layout = (frame && frame.layout) || "stage";
     const tone = (frame && frame.tone) || "neutral";
-    row.className = "frame is-card";
+    row.className = "frame is-card is-enter";
     row.dataset.kind = "card";
     row.dataset.mark = (frame && frame.mark) || "";
     row.dataset.layout = layout;
@@ -817,6 +877,7 @@
         <textarea class="card-svg" placeholder="Optional SVG — a path, an arrow, a small diagram">${escapeHtml((frame && frame.svg) || "")}</textarea>
         <input type="text" class="card-footer" placeholder="Footer — the line they should remember" value="${escapeHtml((frame && frame.footer) || "")}" />
         <input type="text" class="cap" placeholder="Caption under the stage" value="${escapeHtml((frame && frame.caption) || "")}" />
+        <input type="url" class="href" placeholder="Link — https://…" value="${escapeHtml((frame && frame.href) || "")}" />
       </div>
       <button type="button" class="ghost ink rm">Remove</button>`;
     const preview = $(".card-preview", row);
@@ -915,6 +976,7 @@
         right,
         svg,
         caption: ($(".cap", row) && $(".cap", row).value) || "",
+        href: M.sanitizeHref(($(".href", row) && $(".href", row).value) || ""),
       };
     }
     const src = row.dataset.src || ($("img", row) && $("img", row).src) || "";
@@ -924,6 +986,7 @@
       name: M.frameName(i),
       src,
       caption: ($(".cap", row) && $(".cap", row).value) || "",
+      href: M.sanitizeHref(($(".href", row) && $(".href", row).value) || ""),
     };
   }
 
@@ -986,6 +1049,14 @@
     }
     $("#lb-name").textContent = frame.name;
     $("#lb-cap").textContent = frame.caption || frame.title || lightbox.seq.label;
+    const link = $("#lb-link");
+    if (frame.href) {
+      link.hidden = false;
+      link.href = frame.href;
+    } else {
+      link.hidden = true;
+      link.removeAttribute("href");
+    }
     $("#lb-count").textContent = `${lightbox.index + 1} / ${lightbox.seq.frames.length}`;
   }
 
