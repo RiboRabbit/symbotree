@@ -4,3 +4,7 @@ __pycache__/
 .DS_Store
 data/stories/
 data/media/
+dist/
+build/
+*.egg-info/
+.pytest_cache/

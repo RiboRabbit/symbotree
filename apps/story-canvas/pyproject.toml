@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "story-canvas"
+version = "1.0.0"
+description = "A storytelling document on a local stage — standalone desktop app"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+story-canvas = "desktop:main"
+story-canvas-serve = "serve:main"
+
+[project.optional-dependencies]
+desktop = ["pyinstaller>=6.3", "pillow>=10.0"]
+
+[tool.setuptools]
+py-modules = ["serve", "desktop", "zip_share", "make_icons"]
+include-package-data = true

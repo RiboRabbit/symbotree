@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Story Canvas
+Comment=Open Story Canvas as a local standalone app
+Exec=sh -c "cd \"$(dirname %k)\" && if [ -x ./dist/StoryCanvas/StoryCanvas ]; then ./dist/StoryCanvas/StoryCanvas; elif [ -x ./StoryCanvas ]; then ./StoryCanvas; else python3 desktop.py; fi"
+Path=
+Terminal=false
+Icon=icons/app-icon.png
+Categories=Office;Education;
+StartupWMClass=StoryCanvas

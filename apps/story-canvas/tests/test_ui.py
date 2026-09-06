@@ -57,6 +57,8 @@ class UiContractTests(unittest.TestCase):
             "lb-card",
         ):
             self.assertIn(f'id="{ident}"', HTML, ident)
+        self.assertIn('rel="icon"', HTML)
+        self.assertIn("icons/app-icon.png", HTML)
 
     def test_design_tokens_exist(self) -> None:
         for token in (
