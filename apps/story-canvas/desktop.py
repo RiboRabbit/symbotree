@@ -63,7 +63,9 @@ def resource_root() -> Path:
 
 def window_icon_paths() -> tuple[Path, Path]:
     root = resource_root()
-    return root / "app.ico", root / "icons" / "app-icon.png"
+    mark = root / "icons" / "app-icon-32.png"
+    png = mark if mark.is_file() else root / "icons" / "app-icon.png"
+    return root / "app.ico", png
 
 
 def apply_window_icon(root: object) -> None:
@@ -162,10 +164,51 @@ def pick_app_browser() -> str:
     return ""
 
 
+def app_browser_args(path: str, url: str) -> list[str]:
+    return [path, f"--app={url}", "--start-maximized", "--window-position=0,0"]
+
+
+def maximize_app_windows() -> int:
+    """Maximize any visible Story Canvas / stage window (Windows)."""
+    if sys.platform != "win32":
+        return 0
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+        sw_maximize = 3
+        found: list[int] = []
+
+        def callback(hwnd: int, _lparam: int) -> bool:
+            if not user32.IsWindowVisible(hwnd):
+                return True
+            length = user32.GetWindowTextLengthW(hwnd)
+            buf = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(hwnd, buf, length + 1)
+            title = buf.value or ""
+            if "Story Canvas" in title or "127.0.0.1:" in title:
+                found.append(hwnd)
+            return True
+
+        wndenum = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+        user32.EnumWindows(wndenum(callback), 0)
+        for hwnd in found:
+            user32.ShowWindow(hwnd, sw_maximize)
+        return len(found)
+    except Exception:
+        return 0
+
+
+def _maximize_soon() -> None:
+    time.sleep(0.7)
+    maximize_app_windows()
+
+
 def _default_opener(url: str) -> object:
     path = pick_app_browser()
     if path:
-        args = [path, f"--app={url}", "--new-window"]
+        args = app_browser_args(path, url)
         popen_kw: dict = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
         if sys.platform == "win32":
             popen_kw["creationflags"] = getattr(subprocess, "DETACHED_PROCESS", 0)
@@ -185,6 +228,8 @@ def open_browser(url: str, opener: Optional[Callable[[str], object]] = None) -> 
     if opener is None:
         opener = _default_opener
     opener(url)
+    if opener is _default_opener or getattr(opener, "__name__", "") == "_default_opener":
+        threading.Thread(target=_maximize_soon, daemon=True).start()
 
 
 def prepare_runtime() -> None:
@@ -302,7 +347,7 @@ def _primary_button(parent: object, text: str, command: Callable[..., None], bg:
     import tkinter as tk
 
     p = STATUS_PALETTE
-    width, height = 148, 36
+    width, height = 138, 36
     canvas = tk.Canvas(parent, width=width, height=height, bg=bg, highlightthickness=0, bd=0, cursor="hand2")
 
     def paint(fill: str) -> None:
@@ -344,8 +389,20 @@ def build_status_chrome(root: object, url: str) -> None:
     _header_mark(header, p["stage"]).pack(side="left")
     brand = tk.Frame(header, bg=p["stage"])
     brand.pack(side="left", padx=12)
-    tk.Label(brand, text=APP_NAME, bg=p["stage"], fg=p["white"], font=ui_font(12, "bold")).pack(anchor="w")
-    tk.Label(brand, text="LOCAL STAGE", bg=p["stage"], fg=p["meta"], font=ui_font(7)).pack(anchor="w")
+    tk.Label(
+        brand,
+        text=APP_NAME,
+        bg=p["stage"],
+        fg=p["white"],
+        font=ui_font(12, "bold"),
+    ).pack(anchor="w")
+    tk.Label(
+        brand,
+        text="LOCAL STAGE",
+        bg=p["stage"],
+        fg=p["meta"],
+        font=ui_font(7),
+    ).pack(anchor="w")
     _live_pill(header, p["stage"]).pack(side="right")
 
     accent = tk.Frame(root, bg=p["copper"], height=2)
@@ -359,34 +416,45 @@ def build_status_chrome(root: object, url: str) -> None:
     def reopen(_event: object = None) -> None:
         open_browser(url)
 
-    url_chip = tk.Frame(body, bg=p["copper_soft"], padx=10, pady=5)
-    url_chip.pack(anchor="w", pady=(8, 10))
-    url_lab = tk.Label(url_chip, text=url, bg=p["copper_soft"], fg=p["copper_deep"], font=ui_font(10), cursor="hand2")
-    url_lab.pack()
+    url_lab = tk.Label(
+        body,
+        text=url,
+        bg=p["paper_2"],
+        fg=p["copper"],
+        font=ui_font(10),
+        cursor="hand2",
+    )
+    url_lab.pack(anchor="w", pady=(8, 10))
     url_lab.bind("<Button-1>", reopen)
-    url_chip.bind("<Button-1>", reopen)
     ttk.Label(
         body,
-        text="A standalone window should already be open.\nClose this panel to stop the app.",
+        text="The stage should already be open.\nClose this window to stop the app.",
         style="Body.TLabel",
     ).pack(anchor="w")
-    actions = tk.Frame(body, bg=p["paper_2"])
-    actions.pack(anchor="w", pady=(14, 0))
-    _primary_button(actions, "Open stage", reopen, p["paper_2"]).pack(side="left")
-    _primary_button(actions, "Stories folder", open_stories_folder, p["paper_2"]).pack(side="left", padx=(10, 0))
+    _primary_button(body, "Open stage", reopen, p["paper_2"]).pack(anchor="w", pady=(14, 0))
+    folder = tk.Label(
+        body,
+        text="Stories folder",
+        bg=p["paper_2"],
+        fg=p["muted"],
+        font=ui_font(9),
+        cursor="hand2",
+    )
+    folder.pack(anchor="w", pady=(8, 0))
+    folder.bind("<Button-1>", lambda _e: open_stories_folder())
 
     footer = tk.Frame(root, bg=p["paper"], padx=20, pady=8)
     footer.pack(fill="x")
     tk.Label(
         footer,
-        text="Talks live on this machine. Keep this window open while you present.",
+        text="Keep this window open while you present.",
         bg=p["paper"],
         fg=p["muted"],
         font=ui_font(8),
     ).pack(anchor="w")
 
     root.update_idletasks()  # type: ignore[attr-defined]
-    width, height = 500, 288
+    width, height = 460, 286
     screen_w = int(root.winfo_screenwidth())  # type: ignore[attr-defined]
     screen_h = int(root.winfo_screenheight())  # type: ignore[attr-defined]
     x = max(0, (screen_w - width) // 2)

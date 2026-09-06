@@ -44,7 +44,11 @@ class DesktopContractTests(unittest.TestCase):
         png = ROOT / "icons" / "app-icon.png"
         self.assertTrue(png.is_file())
         self.assertEqual(png.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
-        self.assertTrue((ROOT / "icons" / "app-icon-32.png").is_file())
+        mark = ROOT / "icons" / "app-icon-32.png"
+        self.assertTrue(mark.is_file())
+        raw = mark.read_bytes()
+        self.assertEqual(raw[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertLess(mark.stat().st_size, 8_000)
         self.assertTrue((ROOT / "app.icns").is_file())
         self.assertEqual((ROOT / "app.icns").read_bytes()[:4], b"icns")
         html = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -66,12 +70,22 @@ class DesktopContractTests(unittest.TestCase):
         self.assertTrue(desktop._is_app_browser("/usr/bin/google-chrome"))
         self.assertTrue(desktop._is_app_browser(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"))
         self.assertFalse(desktop._is_app_browser("/usr/bin/firefox"))
+        args = desktop.app_browser_args("/usr/bin/msedge", "http://127.0.0.1:8765")
+        self.assertEqual(args[0], "/usr/bin/msedge")
+        self.assertIn("--app=http://127.0.0.1:8765", args)
+        self.assertIn("--start-maximized", args)
+        self.assertNotIn("--new-window", args)
+        src = (ROOT / "desktop.py").read_text(encoding="utf-8")
+        self.assertIn("460, 286", src)
+        self.assertIn("Close this window to stop the app.", src)
+        self.assertIn("Keep this window open while you present.", src)
         opened: list[str] = []
         desktop.open_browser("http://127.0.0.1:8765", opener=opened.append)
         self.assertEqual(opened, ["http://127.0.0.1:8765"])
         ico, png = desktop.window_icon_paths()
         self.assertTrue(ico.is_file())
         self.assertTrue(png.is_file())
+        self.assertTrue(png.name.endswith("app-icon-32.png"))
         self.assertTrue(str(serve.user_data_dir()).endswith("StoryCanvas") or "story-canvas" in str(serve.user_data_dir()))
 
     def test_zip_share_writes_readme(self) -> None:

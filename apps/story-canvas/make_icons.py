@@ -50,6 +50,30 @@ def _draw_fallback(size: int = 1024):
     return img
 
 
+def _draw_header_mark(size: int = 32):
+    """Opaque copper tile for the status header. Tk PhotoImage turns alpha into white."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    copper = (196, 92, 38)
+    ink = (27, 23, 20)
+    img = Image.new("RGB", (size, size), copper)
+    draw = ImageDraw.Draw(img)
+    try:
+        font = ImageFont.truetype("DejaVuSerif-Bold.ttf", max(12, int(size * 0.42)))
+    except OSError:
+        font = ImageFont.load_default()
+    text = "SC"
+    bbox = draw.textbbox((0, 0), text, font=font)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    draw.text(
+        ((size - tw) / 2 - bbox[0], (size - th) / 2 - bbox[1] - size * 0.04),
+        text,
+        fill=ink,
+        font=font,
+    )
+    return img
+
+
 def _load_master():
     from PIL import Image
 
@@ -98,8 +122,8 @@ def main() -> int:
     for size in SIZES:
         resized[size] = master.resize((size, size), Image.Resampling.LANCZOS)
     resized[512].save(ICONS / "app-icon.png")
-    resized[32].save(ICONS / "app-icon-32.png")
     resized[256].save(ICONS / "app-icon-256.png")
+    _draw_header_mark(32).save(ICONS / "app-icon-32.png")
     write_svg(ICONS / "app-icon.svg")
     resized[256].save(
         HERE / "app.ico",
