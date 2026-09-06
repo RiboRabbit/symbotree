@@ -601,6 +601,13 @@ def test_fluency_3721_product_term_lexicon_binds_file():
     pack = compile_mission("how does pack_context work")
     assert pack["playbook_id"] == "comprehend_known_file"
     assert pack["next_calls"][0]["arguments"]["path"] == platform
+    toolset = compile_mission("how does the toolset work")
+    assert toolset["playbook_id"] == "comprehend_known_file"
+    assert toolset["next_calls"][0]["arguments"]["path"] == (
+        "crates/symbotree-toolset/src/lib.rs"
+    )
+    assert toolset["prompt_ir"]["lexicon_term"] == "toolset"
+    assert toolset["mcp_tools_new"] == 0
     ctxpack = compile_mission("explain ctxpack session accounting")
     assert ctxpack["next_calls"][0]["arguments"]["path"] == platform
     playbook = compile_mission("what is a playbook in this compiler")

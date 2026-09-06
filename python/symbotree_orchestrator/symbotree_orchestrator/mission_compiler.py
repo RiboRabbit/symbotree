@@ -353,6 +353,7 @@ PRODUCT_TERM_LEXICON: tuple[tuple[str, str], ...] = (
     ("soak", "crates/symbotree-daemon/src/e_infinity_cov.rs"),
     ("daemon", "crates/symbotree-daemon/src/lib.rs"),
     ("closed_loop", "crates/symbotree-bootstrap/src/lib.rs"),
+    ("toolset", "crates/symbotree-toolset/src/lib.rs"),
 )
 assert len(PRODUCT_TERM_LEXICON) <= 64
 
