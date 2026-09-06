@@ -14,6 +14,18 @@
   let undoStack = [];
   let typingUndo = false;
   let conflictStory = null;
+  const TYPE_MARK = {
+    title: "Aa",
+    subtitle: "Sb",
+    paragraph: "¶",
+    bullets: "•",
+    numbered: "1.",
+    checklist: "✓",
+    dropdown: "▾",
+    callout: "!",
+    metric: "#",
+    divider: "—",
+  };
 
   function hashId() {
     const raw = (location.hash || "").replace(/^#/, "");
@@ -72,8 +84,17 @@
     const beats = walkable();
     const idx = Math.max(0, beats.findIndex((b) => b.id === selectedBlock));
     const label = beats.length ? `${idx + 1} / ${beats.length}` : "";
+    const stats = M.coverageStats(doc);
     $("#beat").textContent = label;
     $("#notes-beat").textContent = label;
+    const hud = $("#present-hud");
+    if (hud) {
+      hud.hidden = doc.mode !== "present";
+      $("#present-title").textContent = doc.title || "Untitled story";
+      $("#present-beat").textContent = label ? `Beat ${label}` : "";
+      $("#present-cover").textContent = stats.total ? `${stats.pct}% covered` : "No coverage points";
+      $("#present-bar").style.width = beats.length ? `${((idx + 1) / beats.length) * 100}%` : "0%";
+    }
   }
 
   function isNarrow() {
@@ -240,6 +261,7 @@
     $("#mode-edit").classList.toggle("on", doc.mode === "edit");
     $("#mode-present").classList.toggle("on", doc.mode === "present");
     $("#story-title").textContent = doc.title || "Untitled story";
+    document.title = (doc.title || "Untitled") + " · Story Canvas";
     const stats = M.coverageStats(doc);
     $("#ring").style.setProperty("--pct", stats.pct);
     $("#glance-num").textContent = stats.total ? `${stats.covered}/${stats.total}` : "0";
@@ -247,16 +269,16 @@
     $("#outline").innerHTML = doc.blocks
       .map(
         (b) =>
-          `<li data-go="${b.id}" class="${b.id === selectedBlock ? "on" : ""}">${escapeHtml(outlineLabel(b))}</li>`
+          `<li data-go="${b.id}" class="${b.id === selectedBlock ? "on" : ""}"><i class="kind">${escapeHtml(TYPE_MARK[b.type] || "·")}</i><span>${escapeHtml(outlineLabel(b))}</span></li>`
       )
       .join("");
     $("#points").innerHTML =
       stats.points
         .map((p) => {
           const done = (doc.coverage.checked || []).includes(p.id);
-          return `<div class="point"><span>${escapeHtml(p.label || "Point")}</span><em>${done ? "covered" : "open"}</em></div>`;
+          return `<div class="point" data-done="${done}"><span>${escapeHtml(p.label || "Point")}</span><em>${done ? "covered" : "open"}</em></div>`;
         })
-        .join("") || `<div class="point"><span>Add a checklist to track points.</span></div>`;
+        .join("") || `<div class="point"><span>Add a checklist to track the walk.</span></div>`;
 
     const paper = $("#paper");
     paper.innerHTML = "";
@@ -277,9 +299,9 @@
       empty.innerHTML = `
         <p>The stage is empty. Name the story, then drop in the pieces you will talk through.</p>
         <div class="starters">
-          <button type="button" data-starter="feature">Feature walkthrough</button>
-          <button type="button" data-starter="qa">QA findings</button>
-          <button type="button" data-starter="lecture">Lecture notes</button>
+          <button type="button" data-starter="feature"><strong>Feature walkthrough</strong><em>Dev → QA. Metrics, a timeline, and the checks that must pass.</em></button>
+          <button type="button" data-starter="qa"><strong>QA findings</strong><em>QA → Dev. Severity first, then the repro sequence.</em></button>
+          <button type="button" data-starter="lecture"><strong>Lecture notes</strong><em>One claim, one picture, one thing to try tonight.</em></button>
         </div>`;
       paper.appendChild(empty);
     }
@@ -411,12 +433,41 @@
     el.appendChild(node);
     bindEditable(node, block);
     bindSeqButtons(el);
+    if (block.type === "callout") appendTones(el, block);
     appendNotes(el, block);
     return el;
   }
 
+  function appendTones(el, block) {
+    if (doc.mode !== "edit") return;
+    const tones = document.createElement("div");
+    tones.className = "tones";
+    ["neutral", "warn", "ok"].forEach((tone) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tone" + ((block.tone || "neutral") === tone ? " on" : "");
+      btn.dataset.tone = tone;
+      btn.title = tone;
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        pushUndo();
+        block.tone = tone;
+        persist();
+        render();
+      });
+      tones.appendChild(btn);
+    });
+    el.appendChild(tones);
+  }
+
   function appendNotes(el, block) {
     if (doc.mode !== "edit") return;
+    if ((block.notes || "").trim()) {
+      const tick = document.createElement("div");
+      tick.className = "notes-tick";
+      tick.textContent = "Notes";
+      el.appendChild(tick);
+    }
     const notes = document.createElement("textarea");
     notes.className = "notes-field";
     notes.placeholder = "Speaker notes — only you see these in Present";
@@ -765,10 +816,12 @@
             ]
               .filter(Boolean)
               .join(" · ");
+            const pct = cover.pct || 0;
             return `<li data-open="${story.id}" class="${story.id === doc.id ? "on" : ""}">
             <div>
               <span>${escapeHtml(story.title || "Untitled")}</span>
               <small>${escapeHtml(meta)}</small>
+              <span class="cover-bar" style="--pct:${pct}%"><i></i></span>
             </div>
             <span class="lib-actions">
               <button type="button" data-copy="${story.id}" title="Duplicate">⧉</button>
@@ -910,12 +963,22 @@
     if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
     else document.exitFullscreen();
   });
+  function toggleKeys() {
+    $("#keys").hidden = !$("#keys").hidden;
+  }
+  $("#btn-keys").addEventListener("click", toggleKeys);
+  $("#keys-close").addEventListener("click", () => {
+    $("#keys").hidden = true;
+  });
+  $("#keys").addEventListener("click", (ev) => {
+    if (ev.target.id === "keys") $("#keys").hidden = true;
+  });
   $("#file-open").addEventListener("change", (ev) => {
     const file = ev.target.files && ev.target.files[0];
     if (file) importDoc(file);
     ev.target.value = "";
   });
-  $$("[data-insert]").forEach((btn) => {
+  $$(".palette [data-insert]").forEach((btn) => {
     btn.addEventListener("click", () => insertBlock(btn.dataset.insert, selectedBlock));
   });
   $$("#slash [data-insert]").forEach((btn) => {
@@ -949,6 +1012,20 @@
 
   document.addEventListener("keydown", (ev) => {
     const typing = /INPUT|TEXTAREA/.test((ev.target && ev.target.tagName) || "") || ev.target.isContentEditable;
+    if (!$("#keys").hidden && ev.key === "Escape") {
+      $("#keys").hidden = true;
+      return;
+    }
+    if (!typing && ev.key === "?" && $("#lightbox").hidden) {
+      ev.preventDefault();
+      toggleKeys();
+      return;
+    }
+    if (!typing && ev.key === "[" && doc.mode === "edit") {
+      ev.preventDefault();
+      document.body.classList.toggle("rail-min");
+      return;
+    }
     if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "z") {
       ev.preventDefault();
       undo();

@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""UI contract tests: landmarks, ids, and design tokens stay wired."""
+
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+HTML = (ROOT / "index.html").read_text(encoding="utf-8")
+CSS = (ROOT / "css" / "app.css").read_text(encoding="utf-8")
+APP = (ROOT / "js" / "app.js").read_text(encoding="utf-8")
+
+
+class UiContractTests(unittest.TestCase):
+    def test_required_ids_exist(self) -> None:
+        for ident in (
+            "story-title",
+            "host-dot",
+            "mode-edit",
+            "mode-present",
+            "btn-new",
+            "btn-dup",
+            "btn-open",
+            "btn-undo",
+            "btn-theme",
+            "btn-share",
+            "btn-notes",
+            "btn-full",
+            "btn-export",
+            "btn-keys",
+            "rail-toggle",
+            "lib-search",
+            "library",
+            "outline",
+            "points",
+            "paper",
+            "present-hud",
+            "present-bar",
+            "ring",
+            "beat",
+            "notes-tray",
+            "conflict",
+            "status",
+            "keys",
+        ):
+            self.assertIn(f'id="{ident}"', HTML, ident)
+
+    def test_design_tokens_exist(self) -> None:
+        for token in (
+            "--stage",
+            "--paper",
+            "--copper",
+            "--font-ui",
+            "--font-doc",
+            "--rail",
+            "--ease",
+        ):
+            self.assertIn(token, CSS, token)
+
+    def test_layout_landmarks(self) -> None:
+        self.assertIn('class="topbar"', HTML)
+        self.assertIn('class="insertbar"', HTML)
+        self.assertIn('class="rail"', HTML)
+        self.assertIn('class="paper"', HTML)
+        self.assertIn('class="present-hud"', HTML)
+        self.assertIn("cluster", HTML)
+        self.assertIn("palette", HTML)
+
+    def test_js_still_binds_new_chrome(self) -> None:
+        for needle in (
+            "present-hud",
+            "TYPE_MARK",
+            "toggleKeys",
+            "appendTones",
+            ".palette [data-insert]",
+            "cover-bar",
+        ):
+            self.assertIn(needle, APP, needle)
+
+    def test_css_has_present_and_themes(self) -> None:
+        self.assertIn('body.present .rail', CSS)
+        self.assertIn('body[data-theme="paper"]', CSS)
+        self.assertIn('body[data-theme="dusk"]', CSS)
+        self.assertIn("@media (prefers-reduced-motion: reduce)", CSS)
+
+    def test_no_inline_seq_styles(self) -> None:
+        self.assertIsNone(re.search(r'id="seq-label"[^>]*style=', HTML))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -33,6 +33,8 @@ On this host after `serve.py` is up:
 - Revisions: two devices editing the same talk get a reload/keep banner
 - Import: **Open file** writes a new story onto the host
 - Reorder: hover a block → ↑ ↓, or `Alt+↑` / `Alt+↓`. **Undo** or `Ctrl+Z`
+- Board: **Board** or `[` hides the left rail. **?** shows keys
+- Present: rail recedes; a HUD shows beat and coverage; notes sit on the stage
 
 ## Core actions
 

@@ -4,38 +4,49 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Story Canvas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,700&family=Outfit:wght@400;500;600;650&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/app.css" />
 </head>
-<body>
+<body data-theme="stage">
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="mark">SC</span>
+        <span class="mark" aria-hidden="true">SC</span>
         <div>
-          Story Canvas
+          <span class="product">Story Canvas</span>
           <small id="story-title">Untitled story</small>
         </div>
         <i class="host-dot" id="host-dot" title="Host store"></i>
       </div>
-      <div class="modes" role="tablist">
+      <div class="modes" role="tablist" aria-label="Mode">
         <button type="button" id="mode-edit" class="on">Edit</button>
         <button type="button" id="mode-present">Present</button>
       </div>
-      <div class="spacer"></div>
-      <button type="button" class="ghost" id="btn-new">New</button>
-      <button type="button" class="ghost" id="btn-dup">Duplicate</button>
-      <button type="button" class="ghost" id="btn-open">Open file</button>
-      <button type="button" class="ghost" id="btn-undo">Undo</button>
-      <button type="button" class="ghost" id="btn-theme">Theme</button>
-      <button type="button" class="ghost" id="btn-share">Share</button>
-      <button type="button" class="ghost" id="btn-notes">Notes</button>
-      <button type="button" class="ghost" id="btn-full">Full</button>
-      <button type="button" class="solid" id="btn-export">Export</button>
+      <div class="actions">
+        <div class="cluster" data-cluster="file">
+          <button type="button" class="ghost" id="btn-new">New</button>
+          <button type="button" class="ghost" id="btn-open">Open</button>
+          <button type="button" class="ghost" id="btn-dup">Duplicate</button>
+        </div>
+        <div class="cluster" data-cluster="edit">
+          <button type="button" class="ghost" id="btn-undo">Undo</button>
+          <button type="button" class="ghost" id="btn-theme">Stage</button>
+        </div>
+        <div class="cluster" data-cluster="show">
+          <button type="button" class="ghost" id="btn-share">Share</button>
+          <button type="button" class="ghost" id="btn-notes">Notes</button>
+          <button type="button" class="ghost" id="btn-full">Full</button>
+          <button type="button" class="ghost" id="btn-keys" title="Keyboard">?</button>
+        </div>
+        <button type="button" class="solid" id="btn-export">Export</button>
+      </div>
       <input id="file-open" type="file" accept=".json,application/json" hidden />
-      <div class="glance" title="Points covered">
+      <div class="glance" title="Coverage">
         <div class="ring" id="ring"></div>
-        <div>
-          <b id="glance-num">0</b><br />
+        <div class="glance-copy">
+          <b id="glance-num">0</b>
           <span id="glance-label">no points yet</span>
           <span class="beat" id="beat"></span>
         </div>
@@ -43,31 +54,47 @@
     </header>
 
     <nav class="insertbar" aria-label="Insert">
-      <button type="button" data-insert="title">Title</button>
-      <button type="button" data-insert="subtitle">Subtitle</button>
-      <button type="button" data-insert="paragraph">Text</button>
-      <button type="button" data-insert="bullets">Bullets</button>
-      <button type="button" data-insert="numbered">Numbers</button>
-      <button type="button" data-insert="checklist">Checklist</button>
-      <button type="button" data-insert="dropdown">Reveal</button>
-      <button type="button" data-insert="callout">Callout</button>
-      <button type="button" data-insert="metric">Metric</button>
-      <button type="button" data-insert="divider">Rule</button>
-      <span class="hint">Select any word → Image sequence. Type / on a blank line.</span>
+      <button type="button" class="rail-toggle" id="rail-toggle" title="Toggle board">Board</button>
+      <div class="palette">
+        <button type="button" data-insert="title"><i>Aa</i>Title</button>
+        <button type="button" data-insert="subtitle"><i>Sb</i>Subtitle</button>
+        <button type="button" data-insert="paragraph"><i>¶</i>Text</button>
+        <button type="button" data-insert="bullets"><i>•</i>Bullets</button>
+        <button type="button" data-insert="numbered"><i>1.</i>Numbers</button>
+        <button type="button" data-insert="checklist"><i>✓</i>Checks</button>
+        <button type="button" data-insert="dropdown"><i>▾</i>Reveal</button>
+        <button type="button" data-insert="callout"><i>!</i>Callout</button>
+        <button type="button" data-insert="metric"><i>#</i>Metric</button>
+        <button type="button" data-insert="divider"><i>—</i>Rule</button>
+      </div>
+      <span class="hint">Select a word for a sequence. Type <kbd>/</kbd> on a blank line. <kbd>?</kbd> keys.</span>
     </nav>
 
     <div class="stage">
       <aside class="rail" id="rail">
-        <button type="button" class="rail-toggle" id="rail-toggle">Stories</button>
-        <h2>Stories on this host</h2>
-        <input id="lib-search" class="lib-search" type="search" placeholder="Find a story" />
-        <ul class="library" id="library"></ul>
-        <h2>Outline</h2>
-        <ul class="outline" id="outline"></ul>
-        <h2>Glance</h2>
-        <div class="points" id="points"></div>
+        <section class="rail-card">
+          <h2>Library</h2>
+          <input id="lib-search" class="lib-search" type="search" placeholder="Find a story" />
+          <ul class="library" id="library"></ul>
+        </section>
+        <section class="rail-card">
+          <h2>Outline</h2>
+          <ul class="outline" id="outline"></ul>
+        </section>
+        <section class="rail-card glance-card">
+          <h2>Coverage</h2>
+          <div class="points" id="points"></div>
+        </section>
       </aside>
       <main class="canvas">
+        <div class="present-hud" id="present-hud" hidden>
+          <div class="present-kicker" id="present-title">Untitled story</div>
+          <div class="present-progress" aria-hidden="true"><i id="present-bar"></i></div>
+          <div class="present-meta">
+            <span id="present-beat"></span>
+            <span id="present-cover"></span>
+          </div>
+        </div>
         <article class="paper" id="paper"></article>
       </main>
     </div>
@@ -79,26 +106,29 @@
   </div>
 
   <div class="slash" id="slash" hidden>
-    <button type="button" data-insert="title">Title</button>
-    <button type="button" data-insert="subtitle">Subtitle</button>
-    <button type="button" data-insert="bullets">Bullets</button>
-    <button type="button" data-insert="checklist">Checklist</button>
-    <button type="button" data-insert="dropdown">Reveal</button>
-    <button type="button" data-insert="callout">Callout</button>
-    <button type="button" data-insert="metric">Metric</button>
+    <p>Insert a beat</p>
+    <button type="button" data-insert="title"><b>Title</b><span>Name the talk</span></button>
+    <button type="button" data-insert="subtitle"><b>Subtitle</b><span>Audience and time</span></button>
+    <button type="button" data-insert="bullets"><b>Bullets</b><span>Claims in a list</span></button>
+    <button type="button" data-insert="checklist"><b>Checklist</b><span>Coverage points</span></button>
+    <button type="button" data-insert="dropdown"><b>Reveal</b><span>Hide the long part</span></button>
+    <button type="button" data-insert="callout"><b>Callout</b><span>Warn or confirm</span></button>
+    <button type="button" data-insert="metric"><b>Metric</b><span>The number to remember</span></button>
   </div>
 
   <div class="modal" id="seq-modal" hidden>
     <div class="sheet">
       <h3>Image sequence</h3>
       <p>These frames play when someone clicks the selected word. Name them in order — img one, img two.</p>
-      <label>Word / label<br /><input id="seq-label" type="text" style="width:100%;margin:6px 0 12px;padding:8px;border:1px solid var(--paper-edge);border-radius:8px;background:#fffaf0;color:var(--ink)" /></label>
+      <label class="field">Word / label
+        <input id="seq-label" type="text" />
+      </label>
       <div class="frames" id="frames"></div>
-      <p id="seq-error" style="color:var(--warn)"></p>
+      <p id="seq-error" class="error"></p>
       <div class="row">
-        <button type="button" class="ghost" id="seq-add" style="color:var(--ink);border-color:var(--paper-edge)">Add frame</button>
+        <button type="button" class="ghost ink" id="seq-add">Add frame</button>
         <span class="spacer"></span>
-        <button type="button" class="ghost" id="seq-cancel" style="color:var(--ink);border-color:var(--paper-edge)">Cancel</button>
+        <button type="button" class="ghost ink" id="seq-cancel">Cancel</button>
         <button type="button" class="solid" id="seq-save">Attach</button>
       </div>
     </div>
@@ -126,6 +156,21 @@
     <h2>Speaker notes <span id="notes-beat"></span></h2>
     <p id="notes-body">No notes on this beat.</p>
   </aside>
+  <div class="modal" id="keys" hidden>
+    <div class="sheet">
+      <h3>On this stage</h3>
+      <dl class="keys-list">
+        <div><dt>/</dt><dd>Insert a block on a blank line</dd></div>
+        <div><dt>[</dt><dd>Show or hide the board</dd></div>
+        <div><dt>Alt ↑ ↓</dt><dd>Move the selected block</dd></div>
+        <div><dt>Ctrl Z</dt><dd>Undo the last change</dd></div>
+        <div><dt>j k</dt><dd>Walk beats in Present</dd></div>
+        <div><dt>← →</dt><dd>Move a sequence</dd></div>
+        <div><dt>Esc</dt><dd>Leave Present or close a picture</dd></div>
+      </dl>
+      <button type="button" class="ghost ink" id="keys-close">Close</button>
+    </div>
+  </div>
   <div class="conflict" id="conflict" hidden>
     <p>This story changed on another device.</p>
     <button type="button" class="ghost" id="conflict-reload">Reload theirs</button>
