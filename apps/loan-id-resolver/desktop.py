@@ -196,6 +196,225 @@ def start_server_logged(host: str, port: int, errors: list[str]) -> None:
         write_startup_log(text)
 
 
+STATUS_PALETTE = {
+    "navy": "#0b1f33",
+    "navy_deep": "#071525",
+    "navy_2": "#16324d",
+    "mark": "#2563eb",
+    "mark_top": "#60a5fa",
+    "meta": "#93c5fd",
+    "ink": "#0f172a",
+    "muted": "#64748b",
+    "bg": "#f4f6f9",
+    "card": "#ffffff",
+    "line": "#e2e8f0",
+    "primary": "#1d4ed8",
+    "primary_hover": "#1e40af",
+    "primary_pressed": "#1e3a8a",
+    "ok": "#bbf7d0",
+    "ok_fill": "#166534",
+    "white": "#ffffff",
+}
+
+
+def ui_font(size: int, weight: str = "normal") -> tuple:
+    family = "Segoe UI" if sys.platform == "win32" else "Helvetica"
+    if weight == "normal":
+        return (family, size)
+    return (family, size, weight)
+
+
+def apply_status_theme(style: object) -> None:
+    """Flat clam theme using the same navy / primary tokens as the web appbar."""
+    p = STATUS_PALETTE
+    try:
+        style.theme_use("clam")  # type: ignore[attr-defined]
+    except Exception:
+        pass
+    style.configure("Status.TFrame", background=p["bg"])  # type: ignore[attr-defined]
+    style.configure("Card.TFrame", background=p["card"])  # type: ignore[attr-defined]
+    style.configure(  # type: ignore[attr-defined]
+        "Heading.TLabel",
+        background=p["card"],
+        foreground=p["ink"],
+        font=ui_font(13, "bold"),
+    )
+    style.configure(  # type: ignore[attr-defined]
+        "Body.TLabel",
+        background=p["card"],
+        foreground=p["muted"],
+        font=ui_font(10),
+    )
+    style.configure(  # type: ignore[attr-defined]
+        "Url.TLabel",
+        background=p["card"],
+        foreground=p["primary"],
+        font=ui_font(10),
+    )
+    style.configure(  # type: ignore[attr-defined]
+        "Primary.TButton",
+        background=p["primary"],
+        foreground=p["white"],
+        bordercolor=p["primary"],
+        darkcolor=p["primary"],
+        lightcolor=p["primary"],
+        focusthickness=0,
+        focuscolor=p["primary"],
+        padding=(16, 8),
+        font=ui_font(10, "bold"),
+    )
+    style.map(  # type: ignore[attr-defined]
+        "Primary.TButton",
+        background=[("pressed", p["primary_pressed"]), ("active", p["primary_hover"])],
+        foreground=[("disabled", "#94a3b8"), ("pressed", p["white"]), ("active", p["white"])],
+        bordercolor=[("active", p["primary_hover"]), ("pressed", p["primary_pressed"])],
+    )
+
+
+def _rounded_rect(canvas: object, x1: int, y1: int, x2: int, y2: int, radius: int, **kwargs: object) -> None:
+    fill = kwargs.get("fill")
+    outline = kwargs.get("outline", fill)
+    r = max(1, min(radius, (x2 - x1) // 2, (y2 - y1) // 2))
+    canvas.create_rectangle(x1 + r, y1, x2 - r, y2, fill=fill, outline=fill)  # type: ignore[attr-defined]
+    canvas.create_rectangle(x1, y1 + r, x2, y2 - r, fill=fill, outline=fill)  # type: ignore[attr-defined]
+    canvas.create_oval(x1, y1, x1 + 2 * r, y1 + 2 * r, fill=fill, outline=outline)  # type: ignore[attr-defined]
+    canvas.create_oval(x2 - 2 * r, y1, x2, y1 + 2 * r, fill=fill, outline=outline)  # type: ignore[attr-defined]
+    canvas.create_oval(x1, y2 - 2 * r, x1 + 2 * r, y2, fill=fill, outline=outline)  # type: ignore[attr-defined]
+    canvas.create_oval(x2 - 2 * r, y2 - 2 * r, x2, y2, fill=fill, outline=outline)  # type: ignore[attr-defined]
+
+
+def _header_mark(parent: object, bg: str) -> object:
+    import tkinter as tk
+
+    mark = resource_root() / "static" / "app-icon-32.png"
+    if mark.is_file():
+        try:
+            img = tk.PhotoImage(file=str(mark))
+            lab = tk.Label(parent, image=img, bg=bg, bd=0, highlightthickness=0)
+            lab.image = img
+            return lab
+        except Exception:
+            pass
+    canvas = tk.Canvas(parent, width=32, height=32, bg=bg, highlightthickness=0, bd=0)
+    _rounded_rect(canvas, 1, 1, 31, 31, 8, fill=STATUS_PALETTE["mark"], outline=STATUS_PALETTE["mark_top"])
+    canvas.create_text(16, 17, text="ID", fill=STATUS_PALETTE["white"], font=ui_font(8, "bold"))
+    return canvas
+
+
+def _live_pill(parent: object, bg: str) -> object:
+    import tkinter as tk
+
+    p = STATUS_PALETTE
+    canvas = tk.Canvas(parent, width=96, height=26, bg=bg, highlightthickness=0, bd=0)
+    _rounded_rect(canvas, 0, 2, 96, 24, 11, fill=p["ok_fill"], outline=p["ok_fill"])
+    canvas.create_oval(10, 9, 18, 17, fill=p["ok"], outline=p["ok"])
+    canvas.create_text(54, 13, text="RUNNING", fill=p["ok"], font=ui_font(8, "bold"))
+    return canvas
+
+
+def _primary_button(parent: object, text: str, command: Callable[..., None], bg: str) -> object:
+    import tkinter as tk
+
+    p = STATUS_PALETTE
+    width, height = 138, 36
+    canvas = tk.Canvas(parent, width=width, height=height, bg=bg, highlightthickness=0, bd=0, cursor="hand2")
+
+    def paint(fill: str) -> None:
+        canvas.delete("all")
+        _rounded_rect(canvas, 0, 0, width, height, 10, fill=fill, outline=fill)
+        canvas.create_text(width // 2, height // 2, text=text, fill=p["white"], font=ui_font(10, "bold"))
+
+    paint(p["primary"])
+    canvas.bind("<Enter>", lambda _e: paint(p["primary_hover"]))
+    canvas.bind("<Leave>", lambda _e: paint(p["primary"]))
+    canvas.bind("<ButtonPress-1>", lambda _e: paint(p["primary_pressed"]))
+    canvas.bind("<ButtonRelease-1>", lambda _e: (paint(p["primary_hover"]), command()))
+    return canvas
+
+
+def build_status_chrome(root: object, url: str) -> None:
+    """Paint the status window. Does not start the event loop."""
+    import tkinter as tk
+    from tkinter import ttk
+
+    p = STATUS_PALETTE
+    apply_window_icon(root)
+    apply_status_theme(ttk.Style(root))
+    root.title("Loan ID Resolver")  # type: ignore[attr-defined]
+    root.configure(bg=p["navy_deep"])  # type: ignore[attr-defined]
+    root.resizable(False, False)  # type: ignore[attr-defined]
+
+    header = tk.Frame(root, bg=p["navy"], padx=16, pady=12)
+    header.pack(fill="x")
+    _header_mark(header, p["navy"]).pack(side="left")
+    brand = tk.Frame(header, bg=p["navy"])
+    brand.pack(side="left", padx=12)
+    tk.Label(
+        brand,
+        text="Loan ID Resolver",
+        bg=p["navy"],
+        fg=p["white"],
+        font=ui_font(12, "bold"),
+    ).pack(anchor="w")
+    tk.Label(
+        brand,
+        text="ENTERPRISE DATA SERVICES",
+        bg=p["navy"],
+        fg=p["meta"],
+        font=ui_font(7),
+    ).pack(anchor="w")
+    _live_pill(header, p["navy"]).pack(side="right")
+
+    accent = tk.Frame(root, bg=p["mark"], height=2)
+    accent.pack(fill="x")
+    accent.pack_propagate(False)
+
+    body = tk.Frame(root, bg=p["card"], padx=20, pady=16)
+    body.pack(fill="both", expand=True)
+    ttk.Label(body, text="Console is running", style="Heading.TLabel").pack(anchor="w")
+
+    def reopen(_event: object = None) -> None:
+        open_browser(url)
+
+    url_chip = tk.Frame(body, bg="#eff6ff", padx=10, pady=5)
+    url_chip.pack(anchor="w", pady=(8, 10))
+    url_lab = tk.Label(
+        url_chip,
+        text=url,
+        bg="#eff6ff",
+        fg=p["primary"],
+        font=ui_font(10),
+        cursor="hand2",
+    )
+    url_lab.pack()
+    url_lab.bind("<Button-1>", reopen)
+    url_chip.bind("<Button-1>", reopen)
+    ttk.Label(
+        body,
+        text="The browser should already be open.\nClose this window to stop the app.",
+        style="Body.TLabel",
+    ).pack(anchor="w")
+    _primary_button(body, "Open browser", reopen, p["card"]).pack(anchor="w", pady=(14, 0))
+
+    footer = tk.Frame(root, bg=p["bg"], padx=20, pady=8)
+    footer.pack(fill="x")
+    tk.Label(
+        footer,
+        text="Keep this window open while you work.",
+        bg=p["bg"],
+        fg=p["muted"],
+        font=ui_font(8),
+    ).pack(anchor="w")
+
+    root.update_idletasks()  # type: ignore[attr-defined]
+    width, height = 460, 264
+    screen_w = int(root.winfo_screenwidth())  # type: ignore[attr-defined]
+    screen_h = int(root.winfo_screenheight())  # type: ignore[attr-defined]
+    x = max(0, (screen_w - width) // 2)
+    y = max(0, (screen_h - height) // 3)
+    root.geometry(f"{width}x{height}+{x}+{y}")  # type: ignore[attr-defined]
+
+
 def show_status_window(url: str) -> bool:
     """Blocking status window. Returns False when a GUI is not available."""
     try:
@@ -208,25 +427,7 @@ def show_status_window(url: str) -> bool:
     except tk.TclError:
         return False
 
-    root.title("Loan ID Resolver")
-    apply_window_icon(root)
-    root.resizable(False, False)
-    frame = tk.Frame(root, padx=24, pady=18)
-    frame.pack()
-    tk.Label(frame, text="Loan ID Resolver is running", font=("Helvetica", 14, "bold")).pack(
-        anchor="w"
-    )
-    tk.Label(frame, text=url, fg="#1d4ed8").pack(anchor="w", pady=(4, 10))
-    tk.Label(
-        frame,
-        text="The browser should already be open.\nClose this window to stop the app.",
-        justify="left",
-    ).pack(anchor="w")
-
-    def reopen() -> None:
-        open_browser(url)
-
-    tk.Button(frame, text="Open browser", command=reopen).pack(anchor="w", pady=(12, 0))
+    build_status_chrome(root, url)
     root.protocol("WM_DELETE_WINDOW", root.destroy)
     root.mainloop()
     return True

@@ -6,6 +6,7 @@ from PyInstaller.utils.hooks import collect_all
 datas = [
     ("static/index.html", "static"),
     ("static/app-icon.png", "static"),
+    ("static/app-icon-32.png", "static"),
     ("app.ico", "."),
     (".env.example", "."),
 ]
@@ -16,6 +17,7 @@ hiddenimports = [
     "loan_id_resolver",
     "static",
     "tkinter",
+    "tkinter.ttk",
     "_tkinter",
     "psycopg2",
     "psycopg2._psycopg",

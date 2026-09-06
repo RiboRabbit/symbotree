@@ -282,6 +282,7 @@ def test_standalone_app_dir_and_serve_entrypoint() -> None:
     assert "LoanIDResolver.exe" in spec
     assert '"psycopg2"' in spec
     assert '"tkinter"' in spec
+    assert '"tkinter.ttk"' in spec
     assert static_dir().is_dir()
     assert (STATIC / "index.html").is_file()
     assert (HERE / "app.ico").is_file()
@@ -292,11 +293,17 @@ def test_standalone_app_dir_and_serve_entrypoint() -> None:
     assert (STATIC / "app-icon.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
     assert 'icon="app.ico"' in spec
     assert '"static/app-icon.png"' in spec
+    assert '"static/app-icon-32.png"' in spec
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     assert 'rel="icon"' in html
     assert "/static/app-icon.png" in html
     desktop_src = (HERE / "desktop.py").read_text(encoding="utf-8")
     assert "apply_window_icon" in desktop_src
+    assert "apply_status_theme" in desktop_src
+    assert "_primary_button" in desktop_src
+    assert "_rounded_rect" in desktop_src
+    assert "clam" in desktop_src
+    assert (STATIC / "app-icon-32.png").is_file()
     linux = (HERE / "loan-id-resolver.desktop").read_text(encoding="utf-8")
     assert "Icon=static/app-icon.png" in linux
     assert callable(serve)
@@ -305,9 +312,56 @@ def test_standalone_app_dir_and_serve_entrypoint() -> None:
     assert (resource_dir() / "static" / "index.html").is_file()
     import desktop
 
+    assert desktop.STATUS_PALETTE["navy"] == "#0b1f33"
+    assert desktop.STATUS_PALETTE["primary"] == "#1d4ed8"
+    assert callable(desktop.build_status_chrome)
     ico_path, png_path = desktop.window_icon_paths()
     assert ico_path.is_file()
     assert png_path.is_file()
+
+
+def test_build_status_chrome_when_display_available() -> None:
+    import desktop
+
+    try:
+        import tkinter as tk
+
+        root = tk.Tk()
+    except Exception:
+        return
+    try:
+        root.withdraw()
+        desktop.build_status_chrome(root, "http://127.0.0.1:8501")
+        assert root.title() == "Loan ID Resolver"
+        texts: list[str] = []
+
+        def walk(widget: object) -> None:
+            try:
+                texts.append(str(widget.cget("text")))  # type: ignore[attr-defined]
+            except Exception:
+                pass
+            try:
+                if str(widget.winfo_class()) == "Canvas":  # type: ignore[attr-defined]
+                    for item in widget.find_all():  # type: ignore[attr-defined]
+                        try:
+                            drawn = str(widget.itemcget(item, "text"))  # type: ignore[attr-defined]
+                        except Exception:
+                            continue
+                        if drawn:
+                            texts.append(drawn)
+            except Exception:
+                pass
+            for child in widget.winfo_children():  # type: ignore[attr-defined]
+                walk(child)
+
+        walk(root)
+        assert "Loan ID Resolver" in texts
+        assert "Open browser" in texts
+        assert "RUNNING" in texts
+        assert "ENTERPRISE DATA SERVICES" in texts
+        assert "http://127.0.0.1:8501" in texts
+    finally:
+        root.destroy()
 
 
 def test_desktop_main_starts_server_and_opens_browser() -> None:
@@ -1153,6 +1207,7 @@ def main() -> int:
         test_console_draft_roundtrip,
         test_load_env_files_reads_app_dir_when_cwd_elsewhere,
         test_standalone_app_dir_and_serve_entrypoint,
+        test_build_status_chrome_when_display_available,
         test_desktop_opens_browser_url,
         test_desktop_safe_main_writes_startup_log,
         test_ensure_stdio_and_windowed_uvicorn,
