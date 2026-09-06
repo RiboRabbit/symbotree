@@ -147,6 +147,7 @@ fn main() -> Result<()> {
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn invoke_tool(
     app: &str,
     tool: &str,

@@ -212,7 +212,7 @@ pub fn parse_brief(goal: &str) -> UiBrief {
         brief.title = q;
     } else if let Some(rest) = strip_prefix_ci(goal, "called ") {
         brief.title = rest
-            .split(|c: char| c == '.' || c == ';' || c == ',')
+            .split(['.', ';', ','])
             .next()
             .unwrap_or(rest)
             .trim()
@@ -297,11 +297,7 @@ fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
 fn after_keyword(lower: &str, original: &str, key: &str) -> Option<String> {
     let idx = lower.find(key)?;
     let rest = original[idx + key.len()..].trim();
-    let cut = rest
-        .split(|c: char| c == '.' || c == ';' || c == '\n')
-        .next()
-        .unwrap_or(rest)
-        .trim();
+    let cut = rest.split(['.', ';', '\n']).next().unwrap_or(rest).trim();
     if cut.is_empty() {
         None
     } else {
@@ -791,7 +787,8 @@ pub fn critique_html(html: &str) -> Critique {
     let has_root = lower.contains(":root") && lower.contains("--bg");
     let has_display = lower.contains("--display") || lower.contains("font-family: var(--display)");
     let has_measure = lower.contains("--measure") || lower.contains("66ch");
-    let has_rule = lower.contains("class=\"rule\"") || lower.contains("border-top: 1px solid var(--accent)");
+    let has_rule =
+        lower.contains("class=\"rule\"") || lower.contains("border-top: 1px solid var(--accent)");
     let has_three_cards = lower.matches("class=\"card\"").count() >= 3
         || lower.contains("grid-template-columns: repeat(3");
     let has_fluid = lower.contains("clamp(");
@@ -897,7 +894,8 @@ pub fn critique_html(html: &str) -> Critique {
         }
     }
     if findings.is_empty() {
-        findings.push("Craft holds: tokens, measure, mechanical gate, no slop catalogue hits.".into());
+        findings
+            .push("Craft holds: tokens, measure, mechanical gate, no slop catalogue hits.".into());
     }
     Critique {
         total,
@@ -936,9 +934,11 @@ mod tests {
                 Archetype::Portfolio,
                 Archetype::Console,
             ] {
-                let mut brief = UiBrief::default();
-                brief.theme = theme;
-                brief.archetype = archetype;
+                let brief = UiBrief {
+                    theme,
+                    archetype,
+                    ..Default::default()
+                };
                 let doc = compose(brief);
                 assert!(doc.html.starts_with("<!DOCTYPE html>"));
                 assert!(doc.html.contains(":root"));

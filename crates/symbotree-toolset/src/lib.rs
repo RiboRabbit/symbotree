@@ -43,7 +43,7 @@ mod tests {
         assert_eq!(apps.len(), 2);
         assert_eq!(apps[0].id, "ui");
         assert_eq!(apps[1].id, "dev");
-        assert_eq!(POWERED_BY_MCP.contains(&"pack_context"), true);
+        assert!(POWERED_BY_MCP.contains(&"pack_context"));
     }
 
     #[test]

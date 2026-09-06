@@ -109,18 +109,18 @@ impl WowId {
 
     pub fn why(self, spine: &str) -> String {
         match self {
-            Self::D2StickyStack => format!(
-                "Sticky-stack chapters enact '{spine}' as stacked rooms the visitor peels."
-            ),
-            Self::D3KineticType => format!(
-                "Kinetic type enacts '{spine}' when the voice is the product."
-            ),
-            Self::C3MaskReveal => format!(
-                "Mask reveal enacts '{spine}' by opening the page through the headline."
-            ),
-            Self::D1CinemaRail => format!(
-                "Horizontal rail enacts '{spine}' by rotating the scroll axis."
-            ),
+            Self::D2StickyStack => {
+                format!("Sticky-stack chapters enact '{spine}' as stacked rooms the visitor peels.")
+            }
+            Self::D3KineticType => {
+                format!("Kinetic type enacts '{spine}' when the voice is the product.")
+            }
+            Self::C3MaskReveal => {
+                format!("Mask reveal enacts '{spine}' by opening the page through the headline.")
+            }
+            Self::D1CinemaRail => {
+                format!("Horizontal rail enacts '{spine}' by rotating the scroll axis.")
+            }
             Self::B2GradeShift => {
                 format!("Grade-shift enacts '{spine}' because the surface notices the cursor.")
             }
@@ -312,14 +312,19 @@ pub fn mechanical_gate(html: &str) -> Vec<GateHit> {
             id: "filler_verbs".into(),
             pass: !contains_any(
                 &visible.to_ascii_lowercase(),
-                &["elevate your", "seamless experience", "unleash", "next-gen", "revolutionize"],
+                &[
+                    "elevate your",
+                    "seamless experience",
+                    "unleash",
+                    "next-gen",
+                    "revolutionize",
+                ],
             ),
             note: "No filler-verb marketing.".into(),
         },
         GateHit {
             id: "three_card_row".into(),
-            pass: lower.matches("class=\"card\"").count() < 3
-                && !lower.contains("repeat(3"),
+            pass: lower.matches("class=\"card\"").count() < 3 && !lower.contains("repeat(3"),
             note: "No equal three-card feature row.".into(),
         },
         GateHit {
@@ -372,32 +377,42 @@ fn contains_any(hay: &str, needles: &[&str]) -> bool {
 
 pub fn wow_css(wow: WowId) -> &'static str {
     match wow {
-        WowId::D2StickyStack => r#"
+        WowId::D2StickyStack => {
+            r#"
 .wow-stack { display: block; }
 .wow-stack article { position: sticky; top: 0; min-height: 70vh; padding: clamp(2rem, 6vw, 5rem) clamp(1.25rem, 4vw, 4rem); background: var(--elev); border-top: 1px solid var(--line); }
-"#,
-        WowId::D3KineticType => r#"
+"#
+        }
+        WowId::D3KineticType => {
+            r#"
 .wow-kinetic .display { display: inline-block; animation: kinetic-shift 7s ease-in-out infinite alternate; }
 @keyframes kinetic-shift { from { letter-spacing: -0.04em; transform: translateY(0); } to { letter-spacing: 0.01em; transform: translateY(-0.04em); } }
 @media (prefers-reduced-motion: reduce) { .wow-kinetic .display { animation: none; } }
-"#,
-        WowId::C3MaskReveal => r#"
+"#
+        }
+        WowId::C3MaskReveal => {
+            r#"
 .wow-mask .display { -webkit-background-clip: text; background-clip: text; color: transparent; background-image: linear-gradient(180deg, var(--fg) 40%, var(--accent)); }
 .hero { position: relative; }
 .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 20% 20%, transparent 40%, var(--bg) 78%); mix-blend-mode: multiply; opacity: 0.35; }
 @media (prefers-reduced-motion: reduce) { .hero::after { display: none; } .wow-mask .display { color: var(--fg); background: none; } }
-"#,
-        WowId::D1CinemaRail => r#"
+"#
+        }
+        WowId::D1CinemaRail => {
+            r#"
 .wow-rail { display: flex; gap: var(--space-6); overflow-x: auto; scroll-snap-type: x mandatory; padding: var(--space-6) clamp(1.25rem, 4vw, 4rem) var(--space-8); }
 .wow-rail figure { flex: 0 0 min(78vw, 36rem); scroll-snap-align: start; min-height: 16rem; margin: 0; padding: var(--space-6); background: var(--elev); border: 1px solid var(--line); }
-"#,
-        WowId::B2GradeShift => r#"
+"#
+        }
+        WowId::B2GradeShift => {
+            r#"
 .wow-grade { transition: background-color 240ms ease, color 240ms ease; }
 .wow-grade:hover { background: var(--elev); }
 .wow-grade .cta a { box-shadow: inset 0 0 0 1px var(--accent); padding: 0.35em 0.7em; text-decoration: none; border-bottom: 0; }
 .wow-grade:hover .cta a { background: var(--accent); color: var(--bg); }
 @media (prefers-reduced-motion: reduce) { .wow-grade { transition: none; } }
-"#,
+"#
+        }
     }
 }
 
@@ -434,13 +449,17 @@ mod tests {
 
     #[test]
     fn consecutive_builds_differ_on_four_axes() {
-        let mut a = UiBrief::default();
-        a.theme = Theme::Nocturne;
-        a.archetype = Archetype::Landing;
+        let a = UiBrief {
+            theme: Theme::Nocturne,
+            archetype: Archetype::Landing,
+            ..Default::default()
+        };
         let r1 = compile_recipe(&a, None);
-        let mut b = a.clone();
-        b.theme = Theme::Glacier;
-        b.archetype = Archetype::Product;
+        let b = UiBrief {
+            theme: Theme::Glacier,
+            archetype: Archetype::Product,
+            ..a.clone()
+        };
         let r2 = compile_recipe(&b, Some(&r1.axes));
         assert!(r2.ledger_ok);
         assert!(r2.differ_count >= 4);
