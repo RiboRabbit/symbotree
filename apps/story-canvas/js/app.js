@@ -338,6 +338,7 @@
       empty.innerHTML = `
         <p>The stage is empty. Name the story, then drop in the pieces you will talk through.</p>
         <div class="starters">
+          <button type="button" data-skill="open"><strong>Write with AI</strong><em>Download the skill. Your AI writes a .story.json you Open here.</em></button>
           <button type="button" data-starter="feature"><strong>Feature walkthrough</strong><em>Dev → QA. Metrics, a timeline, and the checks that must pass.</em></button>
           <button type="button" data-starter="qa"><strong>QA findings</strong><em>QA → Dev. Severity first, then the repro sequence.</em></button>
           <button type="button" data-starter="lecture"><strong>Lecture notes</strong><em>One claim, one picture, one thing to try tonight.</em></button>
@@ -943,6 +944,11 @@
   }
 
   document.addEventListener("click", (ev) => {
+    const skillOpen = ev.target.closest("[data-skill]");
+    if (skillOpen) {
+      toggleSkill(true);
+      return;
+    }
     const starter = ev.target.closest("[data-starter]");
     if (starter) {
       replaceDoc(M.starter(starter.dataset.starter), true);
@@ -1032,7 +1038,23 @@
   function toggleKeys() {
     $("#keys").hidden = !$("#keys").hidden;
   }
+  function toggleSkill(forceOpen) {
+    const sheet = $("#skill");
+    sheet.hidden = forceOpen === true ? false : !sheet.hidden;
+    if (!sheet.hidden) $("#keys").hidden = true;
+  }
   $("#btn-keys").addEventListener("click", toggleKeys);
+  $("#btn-skill").addEventListener("click", () => toggleSkill());
+  $("#keys-skill").addEventListener("click", () => toggleSkill(true));
+  $("#skill-close").addEventListener("click", () => {
+    $("#skill").hidden = true;
+  });
+  $("#skill").addEventListener("click", (ev) => {
+    if (ev.target.id === "skill") $("#skill").hidden = true;
+  });
+  $("#skill-download").addEventListener("click", () => {
+    setStatus("Skill downloaded · give it to your AI, then Open the .story.json");
+  });
   $("#keys-close").addEventListener("click", () => {
     $("#keys").hidden = true;
   });
@@ -1080,6 +1102,10 @@
     const typing = /INPUT|TEXTAREA/.test((ev.target && ev.target.tagName) || "") || ev.target.isContentEditable;
     if (!$("#keys").hidden && ev.key === "Escape") {
       $("#keys").hidden = true;
+      return;
+    }
+    if (!$("#skill").hidden && ev.key === "Escape") {
+      $("#skill").hidden = true;
       return;
     }
     if (!typing && ev.key === "?" && $("#lightbox").hidden) {

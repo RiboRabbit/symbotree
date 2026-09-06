@@ -1,0 +1,105 @@
+{
+  "schema": "story-canvas",
+  "version": 1,
+  "id": "doc_skilldemo01",
+  "title": "Retry on 429",
+  "createdAt": "2026-09-06T18:00:00.000Z",
+  "updatedAt": "2026-09-06T18:00:00.000Z",
+  "revision": 0,
+  "mode": "edit",
+  "theme": "stage",
+  "focusId": "blk_title01",
+  "coverage": { "checked": [] },
+  "sequences": [],
+  "blocks": [
+    {
+      "id": "blk_title01",
+      "type": "title",
+      "text": "Retry on 429",
+      "notes": "Open with the user-visible failure, not the status code.",
+      "marks": [],
+      "coverable": false
+    },
+    {
+      "id": "blk_sub01",
+      "type": "subtitle",
+      "text": "Dev → QA · checkout payments · 12 min walkthrough",
+      "notes": "",
+      "marks": [],
+      "coverable": false
+    },
+    {
+      "id": "blk_met01",
+      "type": "metric",
+      "text": "Must pass",
+      "value": "3",
+      "hint": "acceptance checks",
+      "notes": "",
+      "marks": [],
+      "coverable": false
+    },
+    {
+      "id": "blk_met02",
+      "type": "metric",
+      "text": "Risk",
+      "value": "Med",
+      "hint": "double-charge if replay is naive",
+      "notes": "",
+      "marks": [],
+      "coverable": false
+    },
+    {
+      "id": "blk_met03",
+      "type": "metric",
+      "text": "Surface",
+      "value": "API",
+      "hint": "POST /v2/charges",
+      "notes": "",
+      "marks": [],
+      "coverable": false
+    },
+    {
+      "id": "blk_para01",
+      "type": "paragraph",
+      "text": "When the processor returns 429, we no longer fail the charge. The client retries with the same idempotency key.",
+      "notes": "Stay on the receipt. Do not open a second checkout.",
+      "marks": [],
+      "coverable": false
+    },
+    {
+      "id": "blk_bul01",
+      "type": "bullets",
+      "text": "",
+      "items": [
+        { "id": "it_b1", "text": "Retry budget is three attempts, then a typed error." },
+        { "id": "it_b2", "text": "The idempotency key is created once, on the first click." },
+        { "id": "it_b3", "text": "The receipt page waits; it does not double-submit." }
+      ],
+      "notes": "",
+      "marks": [],
+      "coverable": false
+    },
+    {
+      "id": "blk_call01",
+      "type": "callout",
+      "text": "Do not generate a new idempotency key on retry. That is the regression.",
+      "tone": "warn",
+      "notes": "Pause here.",
+      "marks": [],
+      "coverable": false
+    },
+    {
+      "id": "blk_chk01",
+      "type": "checklist",
+      "text": "",
+      "items": [
+        { "id": "it_c1", "text": "Throttle the sandbox; confirm three attempts in DevTools." },
+        { "id": "it_c2", "text": "Hard-refresh mid-retry — still one charge." },
+        { "id": "it_c3", "text": "Receipt matches the processor dashboard." }
+      ],
+      "notes": "Tick each as they reproduce.",
+      "marks": [],
+      "coverable": true
+    }
+  ]
+}

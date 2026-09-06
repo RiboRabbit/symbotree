@@ -159,6 +159,21 @@ class HostTests(unittest.TestCase):
         self.assertEqual(listed_status, 200)
         self.assertEqual(listed["media"], [])
 
+    def test_skill_is_served(self) -> None:
+        request = urllib.request.Request(self.url("/skill/story-canvas-author/SKILL.md"))
+        with urllib.request.urlopen(request) as response:
+            body = response.read().decode("utf-8")
+            self.assertEqual(response.status, 200)
+            self.assertIn("name: story-canvas-author", body)
+            self.assertIn("story-canvas", body)
+        example = urllib.request.Request(self.url("/skill/story-canvas-author/example.story.json"))
+        with urllib.request.urlopen(example) as response:
+            doc = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(response.status, 200)
+            self.assertEqual(doc["schema"], "story-canvas")
+            self.assertEqual(doc["version"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
+

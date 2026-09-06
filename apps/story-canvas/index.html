@@ -39,6 +39,7 @@
           <button type="button" class="ghost" id="btn-notes">Notes</button>
           <button type="button" class="ghost" id="btn-full">Full</button>
           <button type="button" class="ghost" id="btn-keys" title="Keyboard">?</button>
+          <button type="button" class="ghost" id="btn-skill" title="AI skill">AI</button>
         </div>
         <button type="button" class="solid" id="btn-export">Export</button>
       </div>
@@ -177,7 +178,25 @@
         <div><dt>← →</dt><dd>Move a sequence</dd></div>
         <div><dt>Esc</dt><dd>Leave Present or close a picture</dd></div>
       </dl>
+      <p class="skill-nudge">An AI can write a talk if it has the Story Canvas skill. <button type="button" class="ghost ink" id="keys-skill">Open AI skill</button></p>
       <button type="button" class="ghost ink" id="keys-close">Close</button>
+    </div>
+  </div>
+  <div class="modal" id="skill" hidden>
+    <div class="sheet skill-sheet">
+      <h3>Write with AI</h3>
+      <p>Download the Story Canvas skill. Give it to Cursor, Claude, or any assistant with your brief. Open the <code>.story.json</code> it writes.</p>
+      <ol class="skill-steps">
+        <li>Download <code>story-canvas-author.SKILL.md</code>.</li>
+        <li>Drop it in the AI’s skills folder, or attach it to the chat.</li>
+        <li>Ask for the talk you need. Then <b>Open</b> the file here.</li>
+      </ol>
+      <div class="row">
+        <a class="solid" id="skill-download" href="skill/story-canvas-author/SKILL.md" download="story-canvas-author.SKILL.md">Download the skill</a>
+        <a class="ghost ink" id="skill-example" href="skill/story-canvas-author/example.story.json" download="example.story.json">Example JSON</a>
+        <span class="spacer"></span>
+        <button type="button" class="ghost ink" id="skill-close">Close</button>
+      </div>
     </div>
   </div>
   <div class="conflict" id="conflict" hidden>

@@ -900,7 +900,7 @@ body.is-boot .rail { animation: slide-rail 560ms 90ms var(--ease) both; }
 }
 .starters {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 10px;
   margin-top: 22px;
 }
@@ -1058,6 +1058,31 @@ body.is-boot .rail { animation: slide-rail 560ms 90ms var(--ease) both; }
   color: var(--copper-deep);
 }
 .keys-list dd { margin: 0; color: var(--ink-soft); }
+.skill-nudge {
+  margin: 0 0 14px;
+  color: var(--ink-soft);
+}
+.skill-nudge button { margin-left: 6px; }
+.skill-sheet .skill-steps {
+  margin: 0 0 18px;
+  padding-left: 1.2em;
+  color: var(--ink-soft);
+  display: grid;
+  gap: 8px;
+}
+.skill-sheet code {
+  font-size: 12px;
+  background: var(--chip);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+.skill-sheet .row { justify-content: flex-start; flex-wrap: wrap; }
+.skill-sheet .solid,
+.skill-sheet a.solid {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
 
 .status {
   position: fixed;
