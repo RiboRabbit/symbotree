@@ -13,6 +13,15 @@ hiddenimports = [
     "desktop",
     "loan_id_resolver",
     "static",
+    "tkinter",
+    "_tkinter",
+    "psycopg2",
+    "psycopg2._psycopg",
+    "psycopg2.extensions",
+    "psycopg2.extras",
+    "psycopg2.pool",
+    "pymysql",
+    "dotenv",
     "uvicorn.logging",
     "uvicorn.loops.auto",
     "uvicorn.protocols.http.auto",
@@ -20,7 +29,7 @@ hiddenimports = [
     "uvicorn.lifespan.on",
 ]
 
-for pkg in ("uvicorn", "fastapi", "starlette", "anyio", "pydantic"):
+for pkg in ("uvicorn", "fastapi", "starlette", "anyio", "pydantic", "psycopg2"):
     pkg_datas, pkg_bins, pkg_hidden = collect_all(pkg)
     datas += pkg_datas
     binaries += pkg_bins

@@ -280,6 +280,8 @@ def test_standalone_app_dir_and_serve_entrypoint() -> None:
     spec = (HERE / "loan_id_resolver.spec").read_text(encoding="utf-8")
     assert 'name="LoanIDResolver"' in spec
     assert "LoanIDResolver.exe" in spec
+    assert '"psycopg2"' in spec
+    assert '"tkinter"' in spec
     assert static_dir().is_dir()
     assert (STATIC / "index.html").is_file()
     assert callable(serve)
@@ -314,6 +316,39 @@ def test_desktop_main_starts_server_and_opens_browser() -> None:
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = value
+
+
+def test_desktop_safe_main_writes_startup_log() -> None:
+    import desktop
+
+    root = Path(tempfile.mkdtemp(prefix="lir-desk-"))
+    old_home = desktop.app_home
+    old_main = desktop.main
+    old_fatal = desktop.show_fatal
+    old_server = desktop.start_server
+    shown: list[str] = []
+    try:
+        desktop.app_home = lambda: root  # type: ignore[method-assign]
+        desktop.main = lambda argv=None: (_ for _ in ()).throw(RuntimeError("no window"))  # type: ignore[method-assign]
+        desktop.show_fatal = lambda message, title="Loan ID Resolver": shown.append(message)  # type: ignore[method-assign]
+        assert desktop._safe_main() == 1
+        log = (root / desktop.STARTUP_LOG_NAME).read_text(encoding="utf-8")
+        assert "no window" in log
+        assert shown and "no window" in shown[0]
+        desktop.start_server = lambda host, port: (_ for _ in ()).throw(RuntimeError("server down"))  # type: ignore[method-assign]
+        errors: list[str] = []
+        desktop.start_server_logged("127.0.0.1", 1, errors)
+        assert errors and "server down" in errors[0]
+    finally:
+        desktop.app_home = old_home
+        desktop.main = old_main
+        desktop.show_fatal = old_fatal
+        desktop.start_server = old_server
+        try:
+            (root / desktop.STARTUP_LOG_NAME).unlink()
+        except OSError:
+            pass
+        root.rmdir()
 
 
 def test_zip_share_skips_live_env() -> None:
@@ -1054,6 +1089,7 @@ def main() -> int:
         test_load_env_files_reads_app_dir_when_cwd_elsewhere,
         test_standalone_app_dir_and_serve_entrypoint,
         test_desktop_opens_browser_url,
+        test_desktop_safe_main_writes_startup_log,
         test_zip_share_skips_live_env,
         test_desktop_main_starts_server_and_opens_browser,
         test_health_and_meta_without_database,
