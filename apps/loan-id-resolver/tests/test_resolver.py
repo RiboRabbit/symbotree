@@ -271,6 +271,11 @@ def test_standalone_app_dir_and_serve_entrypoint() -> None:
     assert (HERE / "app.py").is_file()
     assert (HERE / "desktop.py").is_file()
     assert (HERE / "build_desktop.bat").is_file()
+    bat = (HERE / "build_desktop.bat").read_text(encoding="utf-8")
+    assert r".venv\Scripts\python.exe" in bat
+    assert "python -m pip install" not in bat
+    sh = (HERE / "build_desktop.sh").read_text(encoding="utf-8")
+    assert ".venv/bin/python" in sh
     assert (HERE / "pyproject.toml").is_file()
     spec = (HERE / "loan_id_resolver.spec").read_text(encoding="utf-8")
     assert 'name="LoanIDResolver"' in spec

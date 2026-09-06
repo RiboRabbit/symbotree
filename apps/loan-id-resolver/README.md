@@ -20,6 +20,7 @@ To build the Windows zip + exe (run this on a Windows machine — PyInstaller ca
 ```bat
 cd apps\loan-id-resolver
 build_desktop.bat
+:: uses a local .venv — does not write into C:\Python312\Scripts
 :: send dist\LoanIDResolver-windows.zip
 ```
 
