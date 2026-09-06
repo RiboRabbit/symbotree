@@ -225,6 +225,11 @@
     .hop { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
     input[type=range] { width: 100%; accent-color: var(--primary); }
     #cred-banner .err, #cred-banner .ok { margin: 16px 28px 0; }
+    .lint-box { margin-top: 10px; font-size: 12px; }
+    .lint-item { border-radius: 8px; padding: 8px 10px; margin: 6px 0 0; }
+    .lint-item.error { color: var(--err-ink); background: var(--err-bg); border: 1px solid var(--err-line); }
+    .lint-item.warn { color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-line); }
+    .lint-ok { color: var(--ok-ink); }
   </style>
 </head>
 <body>
@@ -309,6 +314,7 @@
       <div class="card">
         <p class="sidebar-title">Query</p>
         <textarea id="cq-sql">SELECT * FROM cam.loan_folder_mapping LIMIT 100</textarea>
+        <div id="cq-lint" class="lint-box muted" aria-live="polite">Linting…</div>
         <div class="row" style="margin-top:10px">
           <label>Row limit <input id="cq-limit" type="number" min="10" max="1000" value="200" step="10" style="width:7rem" /></label>
           <button class="btn primary" id="cq-run">Run query</button>
@@ -424,6 +430,7 @@ async function boot() {
   }
   await loadSchemas();
   await loadRecents();
+  lintQuery();
 }
 
 document.querySelectorAll('input[name="field_mode"]').forEach(el => {
@@ -442,6 +449,7 @@ document.querySelectorAll(".tab").forEach(btn => {
     const tab = btn.dataset.tab;
     document.getElementById("panel-search").classList.toggle("hidden", tab !== "search");
     document.getElementById("panel-query").classList.toggle("hidden", tab !== "query");
+    if (tab === "query") lintQuery();
   });
 });
 
@@ -744,7 +752,42 @@ document.getElementById("cq-template").addEventListener("click", () => {
   let sql = `SELECT * FROM ${schema}.${primary} LIMIT 100`;
   for (const t of rest) sql += `\n-- Or:\n-- SELECT * FROM ${schema}.${t} LIMIT 100`;
   document.getElementById("cq-sql").value = sql;
+  lintQuery();
 });
+
+let lintTimer = null;
+function scheduleLint() {
+  clearTimeout(lintTimer);
+  lintTimer = setTimeout(lintQuery, 280);
+}
+function renderLint(report) {
+  const box = document.getElementById("cq-lint");
+  if (!box) return;
+  const issues = report.issues || [];
+  if (!issues.length && report.ok) {
+    show(box, `<span class="lint-ok">Lint clean — SELECT/WITH only, single statement.</span>`);
+    return;
+  }
+  box.innerHTML = issues.map(i => {
+    const kind = i.severity === "error" ? "error" : "warn";
+    const label = i.severity === "error" ? "Error" : "Warning";
+    return `<div class="lint-item ${kind}"><b>${esc(label)}</b> · ${esc(i.code || "")} — ${esc(i.message)}</div>`;
+  }).join("");
+}
+async function lintQuery() {
+  const box = document.getElementById("cq-lint");
+  if (!box) return;
+  try {
+    const report = await api("/api/query/lint", {
+      method: "POST",
+      body: JSON.stringify({sql: document.getElementById("cq-sql").value}),
+    });
+    renderLint(report);
+  } catch (e) {
+    show(box, `<div class="lint-item error">${esc(e.message)}</div>`);
+  }
+}
+document.getElementById("cq-sql").addEventListener("input", scheduleLint);
 
 async function runQuery() {
   const status = document.getElementById("cq-status");
@@ -920,6 +963,7 @@ async function loadRecents() {
     document.getElementById("cq-sql").value = q.sql;
     document.getElementById("cq-db").value = q.database;
     loadSchemas();
+    lintQuery();
   }));
   box.querySelectorAll("[data-rm]").forEach(btn => btn.addEventListener("click", async () => {
     await api(`/api/recents/${btn.dataset.rm}`, {method: "DELETE"});

@@ -31,6 +31,7 @@ from loan_id_resolver import (  # noqa: E402
     pooler_mode,
     resource_dir,
     select_columns_for_probe,
+    lint_readonly_select,
     validate_readonly_select,
 )
 
@@ -137,6 +138,21 @@ def test_validate_readonly_select_rejects_writes_and_stacks() -> None:
         except ValueError:
             continue
         raise AssertionError(f"expected reject: {bad!r}")
+
+
+def test_lint_readonly_select_reports_errors_and_warnings() -> None:
+    denied = lint_readonly_select("DELETE FROM x")
+    assert denied["ok"] is False
+    assert denied["issues"][0]["severity"] == "error"
+    assert denied["issues"][0]["code"] == "readonly_select"
+    clean = lint_readonly_select("SELECT carbn_loan_id FROM cam.loan_folder_mapping LIMIT 10")
+    assert clean["ok"] is True
+    assert clean["issues"] == []
+    star = lint_readonly_select("SELECT * FROM cam.loan_folder_mapping LIMIT 100")
+    assert star["ok"] is True
+    assert any(i["code"] == "select_star" for i in star["issues"])
+    unlimited = lint_readonly_select("SELECT carbn_loan_id FROM cam.loan_folder_mapping")
+    assert any(i["code"] == "missing_limit" for i in unlimited["issues"])
 
 
 def test_detect_single_table() -> None:
@@ -333,6 +349,13 @@ def test_health_and_meta_without_database() -> None:
     assert empty.status_code == 400
     denied = client.post("/api/query", json={"database": "carbn_qa", "sql": "DELETE FROM x"})
     assert denied.status_code == 400
+    lint_denied = client.post("/api/query/lint", json={"sql": "DELETE FROM x"})
+    assert lint_denied.status_code == 200
+    assert lint_denied.json()["ok"] is False
+    lint_ok = client.post("/api/query/lint", json={"sql": "SELECT 1 LIMIT 1"})
+    assert lint_ok.status_code == 200
+    assert lint_ok.json()["ok"] is True
+    assert b"cq-lint" in page.content
     detail = denied.json()["detail"].lower()
     assert "select" in detail or "disallowed" in detail or "keyword" in detail
 
@@ -372,6 +395,7 @@ def main() -> int:
         test_pooler_mode_and_cache_invalidate,
         test_validate_readonly_select_accepts_select_and_with,
         test_validate_readonly_select_rejects_writes_and_stacks,
+        test_lint_readonly_select_reports_errors_and_warnings,
         test_detect_single_table,
         test_extract_linked_ids_skips_noisy_reference_columns,
         test_recent_queries_roundtrip,

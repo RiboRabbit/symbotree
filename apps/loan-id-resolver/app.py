@@ -50,6 +50,7 @@ from loan_id_resolver import (
     remove_edit_history_entry,
     remove_generic_edit_history_entry,
     remove_recent_query,
+    lint_readonly_select,
     run_custom_query,
     run_search,
     save_recent_queries,
@@ -119,6 +120,10 @@ class QueryRequest(BaseModel):
     database: str
     sql: str
     row_limit: int = 200
+
+
+class LintRequest(BaseModel):
+    sql: str = ""
 
 
 class RecentQueryRequest(BaseModel):
@@ -316,6 +321,12 @@ def custom_query(req: QueryRequest) -> Dict[str, Any]:
     result["database"] = req.database
     result["sql"] = req.sql
     return result
+
+
+@app.post("/api/query/lint")
+def lint_query(req: LintRequest) -> Dict[str, Any]:
+    """Live lint for the query console. No database round-trip."""
+    return lint_readonly_select(req.sql)
 
 
 @app.get("/api/recents")

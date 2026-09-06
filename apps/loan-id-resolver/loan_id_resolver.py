@@ -1350,6 +1350,38 @@ def validate_readonly_select(sql: str) -> str:
     return cleaned
 
 
+def lint_readonly_select(sql: str) -> Dict[str, Any]:
+    """Structured lint for the query console. Reuses validate_readonly_select."""
+    try:
+        cleaned = validate_readonly_select(sql)
+    except ValueError as exc:
+        return {
+            "ok": False,
+            "cleaned": None,
+            "issues": [
+                {"severity": "error", "code": "readonly_select", "message": str(exc)}
+            ],
+        }
+    issues: List[Dict[str, str]] = []
+    if re.search(r"(?is)\bselect\s+\*", cleaned):
+        issues.append(
+            {
+                "severity": "warning",
+                "code": "select_star",
+                "message": "SELECT * pulls every column; prefer an explicit list on wide tables.",
+            }
+        )
+    if not re.search(r"(?is)\blimit\b", cleaned):
+        issues.append(
+            {
+                "severity": "warning",
+                "code": "missing_limit",
+                "message": "No LIMIT clause; the console still caps rows, but a LIMIT keeps the plan cheap.",
+            }
+        )
+    return {"ok": True, "cleaned": cleaned, "issues": issues}
+
+
 def run_custom_query(
     shared_creds: Dict[str, Any],
     db_name: str,
