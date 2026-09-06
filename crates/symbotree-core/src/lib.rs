@@ -60,6 +60,16 @@ pub enum Language {
     Kotlin,
     Xml,
     Sql,
+    /// `.html` / `.htm` markup (PARSER-105).
+    Html,
+    /// `.css` stylesheets (PARSER-105).
+    Css,
+    /// `.json` / `.webmanifest` payloads and web manifests (PARSER-105).
+    Json,
+    /// `.yaml` / `.yml` deploy and API config (PARSER-105).
+    Yaml,
+    /// `.php` / `.phtml` server-rendered web backends (PARSER-105).
+    Php,
     Unknown,
 }
 
@@ -94,6 +104,16 @@ impl Language {
             Self::Xml
         } else if lower.ends_with(".sql") {
             Self::Sql
+        } else if lower.ends_with(".html") || lower.ends_with(".htm") {
+            Self::Html
+        } else if lower.ends_with(".css") {
+            Self::Css
+        } else if lower.ends_with(".json") || lower.ends_with(".webmanifest") {
+            Self::Json
+        } else if lower.ends_with(".yaml") || lower.ends_with(".yml") {
+            Self::Yaml
+        } else if lower.ends_with(".php") || lower.ends_with(".phtml") {
+            Self::Php
         } else {
             Self::Unknown
         }
@@ -112,6 +132,11 @@ impl Language {
             Self::Kotlin => "kotlin",
             Self::Xml => "xml",
             Self::Sql => "sql",
+            Self::Html => "html",
+            Self::Css => "css",
+            Self::Json => "json",
+            Self::Yaml => "yaml",
+            Self::Php => "php",
             Self::Unknown => "unknown",
         }
     }
@@ -297,6 +322,15 @@ mod tests {
         assert_eq!(Language::from_path("build.gradle.kts"), Language::Kotlin);
         assert_eq!(Language::from_path("pom.xml"), Language::Xml);
         assert_eq!(Language::from_path("schema.sql"), Language::Sql);
+        assert_eq!(Language::from_path("index.html"), Language::Html);
+        assert_eq!(Language::from_path("legacy.htm"), Language::Html);
+        assert_eq!(Language::from_path("app.css"), Language::Css);
+        assert_eq!(Language::from_path("package.json"), Language::Json);
+        assert_eq!(Language::from_path("site.webmanifest"), Language::Json);
+        assert_eq!(Language::from_path("compose.yaml"), Language::Yaml);
+        assert_eq!(Language::from_path("ci.yml"), Language::Yaml);
+        assert_eq!(Language::from_path("index.php"), Language::Php);
+        assert_eq!(Language::from_path("form.phtml"), Language::Php);
         assert_eq!(Language::from_path("README"), Language::Unknown);
     }
 

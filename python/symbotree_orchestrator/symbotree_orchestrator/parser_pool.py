@@ -37,6 +37,11 @@ PARSER_FIXTURE_FILES: list[str] = [
     "samples/hello/hello.kt",
     "samples/hello/hello.xml",
     "samples/hello/query.sql",
+    "samples/hello/hello.html",
+    "samples/hello/hello.css",
+    "samples/hello/hello.json",
+    "samples/hello/hello.yaml",
+    "samples/hello/hello.php",
     "samples/cpp-macros/nested_ifdef.hpp",
     "samples/cpp-macros/header_guard.h",
     "samples/cpp-macros/defines_and_if.cpp",
@@ -53,6 +58,11 @@ POLYGLOT_CORPUS_LANGUAGES: tuple[str, ...] = (
     "xml",
     "sql",
     "javascript",
+    "html",
+    "css",
+    "json",
+    "yaml",
+    "php",
 )
 
 POLYGLOT_CORPUS_ROOT = Path("samples/hello/corpus")

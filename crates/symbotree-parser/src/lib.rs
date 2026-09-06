@@ -88,6 +88,11 @@ fn language_grammar(language: Language) -> Result<tree_sitter::Language> {
         Language::Kotlin => Ok(tree_sitter_kotlin_ng::LANGUAGE.into()),
         Language::Xml => Ok(tree_sitter_xml::LANGUAGE_XML.into()),
         Language::Sql => Ok(tree_sitter_sequel::LANGUAGE.into()),
+        Language::Html => Ok(tree_sitter_html::LANGUAGE.into()),
+        Language::Css => Ok(tree_sitter_css::LANGUAGE.into()),
+        Language::Json => Ok(tree_sitter_json::LANGUAGE.into()),
+        Language::Yaml => Ok(tree_sitter_yaml::LANGUAGE.into()),
+        Language::Php => Ok(tree_sitter_php::LANGUAGE_PHP.into()),
         Language::Unknown => Err(anyhow!("cannot load grammar for unknown language")),
     }
 }
@@ -459,6 +464,46 @@ mod tests {
     fn parses_sql_select() {
         let src = "SELECT id FROM users WHERE active = true;\n";
         let result = parse_source("query.sql", src, Language::Sql).unwrap();
+        assert_eq!(result.root.kind, "program");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_html_document() {
+        let src = "<!DOCTYPE html><html><body><h1>hello</h1></body></html>\n";
+        let result = parse_source("index.html", src, Language::Html).unwrap();
+        assert_eq!(result.root.kind, "document");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_css_stylesheet() {
+        let src = "body { color: #222; }\n";
+        let result = parse_source("app.css", src, Language::Css).unwrap();
+        assert_eq!(result.root.kind, "stylesheet");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_json_object() {
+        let src = r#"{"ok": true, "count": 2}"#;
+        let result = parse_source("payload.json", src, Language::Json).unwrap();
+        assert_eq!(result.root.kind, "document");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_yaml_mapping() {
+        let src = "service: api\nreplicas: 2\n";
+        let result = parse_source("compose.yaml", src, Language::Yaml).unwrap();
+        assert_eq!(result.root.kind, "stream");
+        assert!(result.node_count > 1);
+    }
+
+    #[test]
+    fn parses_php_function() {
+        let src = "<?php function greet($name) { return $name; }\n";
+        let result = parse_source("index.php", src, Language::Php).unwrap();
         assert_eq!(result.root.kind, "program");
         assert!(result.node_count > 1);
     }
@@ -864,6 +909,31 @@ int main() {\n    return add(1, 2);\n}\n";
     }
 
     #[test]
+    fn fixture_html() {
+        assert_parse_fixture("samples/hello/hello.html", "document");
+    }
+
+    #[test]
+    fn fixture_css() {
+        assert_parse_fixture("samples/hello/hello.css", "stylesheet");
+    }
+
+    #[test]
+    fn fixture_json() {
+        assert_parse_fixture("samples/hello/hello.json", "document");
+    }
+
+    #[test]
+    fn fixture_yaml() {
+        assert_parse_fixture("samples/hello/hello.yaml", "stream");
+    }
+
+    #[test]
+    fn fixture_php() {
+        assert_parse_fixture("samples/hello/hello.php", "program");
+    }
+
+    #[test]
     fn fixture_cpp_nested_ifdef() {
         let path = workspace_root().join("samples/cpp-macros/nested_ifdef.hpp");
         let result = parse_file(path.to_str().unwrap()).unwrap();
@@ -902,6 +972,26 @@ int main() {\n    return add(1, 2);\n}\n";
         assert_eq!(
             Language::from_path(root.join("samples/hello/query.sql").to_str().unwrap()),
             Language::Sql
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.html").to_str().unwrap()),
+            Language::Html
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.css").to_str().unwrap()),
+            Language::Css
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.json").to_str().unwrap()),
+            Language::Json
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.yaml").to_str().unwrap()),
+            Language::Yaml
+        );
+        assert_eq!(
+            Language::from_path(root.join("samples/hello/hello.php").to_str().unwrap()),
+            Language::Php
         );
         assert_eq!(
             Language::from_path(

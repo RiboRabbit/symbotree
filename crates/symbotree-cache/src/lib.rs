@@ -2095,6 +2095,11 @@ fn language_from_cached(lang: &str) -> Language {
         "kotlin" => Language::Kotlin,
         "xml" => Language::Xml,
         "sql" => Language::Sql,
+        "html" => Language::Html,
+        "css" => Language::Css,
+        "json" => Language::Json,
+        "yaml" => Language::Yaml,
+        "php" => Language::Php,
         _ => Language::Unknown,
     }
 }

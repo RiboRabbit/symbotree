@@ -1,0 +1,4 @@
+# Greeting service
+service: hello
+message: hello, symbotree
+replicas: 1

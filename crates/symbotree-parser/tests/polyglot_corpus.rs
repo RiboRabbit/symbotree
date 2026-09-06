@@ -29,9 +29,12 @@ fn expected_root_kind(language: Language) -> &'static str {
         | Language::Typescript
         | Language::Tsx
         | Language::Java
-        | Language::Sql => "program",
+        | Language::Sql
+        | Language::Php => "program",
         Language::Cpp => "translation_unit",
-        Language::Xml => "document",
+        Language::Xml | Language::Html | Language::Json => "document",
+        Language::Css => "stylesheet",
+        Language::Yaml => "stream",
         Language::Unknown => "unknown",
     }
 }
@@ -105,9 +108,9 @@ fn source_has_comment_marker(source: &str, language: Language) -> bool {
     source.lines().any(|line| {
         let trimmed = line.trim_start();
         match language {
-            Language::Python => trimmed.starts_with('#'),
+            Language::Python | Language::Yaml => trimmed.starts_with('#'),
             Language::Sql => trimmed.starts_with("--"),
-            Language::Xml => false, // XML comments are only `<!-- ... -->`
+            Language::Xml | Language::Html | Language::Json => false,
             _ => trimmed.starts_with("//"),
         }
     })
@@ -197,6 +200,11 @@ fn polyglot_corpus_has_ten_files_per_target_language() {
         Language::Javascript,
         Language::Typescript,
         Language::Tsx,
+        Language::Html,
+        Language::Css,
+        Language::Json,
+        Language::Yaml,
+        Language::Php,
     ];
     for language in required {
         let (_, files) = by_lang

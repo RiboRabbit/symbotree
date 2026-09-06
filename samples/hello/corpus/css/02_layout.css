@@ -1,0 +1,6 @@
+/* App shell layout. */
+.shell {
+  display:  grid;
+  grid-template-columns: 240px 1fr;
+  gap: 1.5rem;
+}

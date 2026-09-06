@@ -85,6 +85,7 @@ artifacts; they are grouped here by role and epic ID.
 | File | Epic | Component |
 |------|------|-----------|
 | `01-PARSER-100-multi-grammar-tree-sitter.docx` | `PARSER-100` | Multi-grammar Tree-sitter ingestion & ASG |
+| `PARSER-105-web-application-tree-sitters.md` | `PARSER-105` | Web-application Tree-sitter grammars (HTML/CSS/JSON/YAML/PHP) |
 | `02-CACHE-200-sqlite-ast-hash-cache.docx` | `CACHE-200` | Deterministic SQLite AST node hash cache |
 | `03-STREAM-300-thresholded-symbol-ranking.docx` | `STREAM-300` | Thresholded symbol ranking / compression stream |
 | `04-ENGINE-400-neuro-symbolic-reasoning.docx` | `ENGINE-400` | LLM + Z3 neuro-symbolic reasoning engine |

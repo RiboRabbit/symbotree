@@ -1,0 +1,6 @@
+/* Local display face. */
+@font-face {
+  font-family: "Symbo";
+  src: url("/fonts/symbo.woff2") format("woff2");
+  font-weight: 600;
+}

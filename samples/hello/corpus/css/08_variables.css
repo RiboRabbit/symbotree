@@ -1,0 +1,10 @@
+/* Theme tokens. */
+.theme-dark {
+  --bg: #111;
+  --fg: #f5f5f5;
+}
+
+.theme-dark body {
+  background: var(--bg);
+  color: var(--fg);
+}

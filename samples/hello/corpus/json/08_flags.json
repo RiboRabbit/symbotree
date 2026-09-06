@@ -1,0 +1,7 @@
+{
+  "features": {
+    "pack_context": true,
+    "query_ast_node": true,
+    "edit_mode": false
+  }
+}

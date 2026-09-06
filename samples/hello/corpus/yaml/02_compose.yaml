@@ -1,0 +1,10 @@
+# Local web stack
+services:
+  web:
+    build: .
+    ports:
+      - "3000:3000"
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: app

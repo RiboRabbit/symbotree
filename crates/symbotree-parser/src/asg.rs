@@ -288,6 +288,8 @@ fn collect_symbols(
         (Language::Java, "method_declaration") => Some(LspSymbolKind::Method),
         (Language::Kotlin, "function_declaration") => Some(LspSymbolKind::Function),
         (Language::Javascript, "function_declaration") => Some(LspSymbolKind::Function),
+        (Language::Php, "function_definition") => Some(LspSymbolKind::Function),
+        (Language::Php, "method_declaration") => Some(LspSymbolKind::Method),
         // CTXPACK-1901: TypeScript/TSX share the JavaScript declaration rule
         // and add class members as `method_definition`.
         (Language::Typescript | Language::Tsx, "function_declaration") => {
@@ -331,6 +333,10 @@ fn function_name_node(node: &AstNode, language: Language) -> Option<&AstNode> {
         | Language::Rust
         | Language::Javascript
         | Language::Kotlin => node.children.iter().find(|c| c.kind == "identifier"),
+        Language::Php => node
+            .children
+            .iter()
+            .find(|c| c.kind == "name" || c.kind == "identifier"),
         // TypeScript/TSX name plain functions with `identifier` and class
         // members with `property_identifier`.
         Language::Typescript | Language::Tsx => node

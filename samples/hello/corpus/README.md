@@ -4,7 +4,8 @@ Open-source-style benchmark fixtures for the unified Tree-sitter API.
 
 Each language directory contains **10** files. The corpus covers the PARSER-101
 target stack (Python, C++, Go, Kotlin, Java, Rust, XML, SQL) plus the already
-wired JavaScript grammar and the CTXPACK-1901 TypeScript / TSX grammars.
+wired JavaScript grammar, the CTXPACK-1901 TypeScript / TSX grammars, and the
+PARSER-105 web-application grammars (HTML, CSS, JSON, YAML, PHP).
 
 The `typescript/` and `tsx/` fixtures exercise TS-specific structure —
 interfaces, type aliases, enums, generics, decorators, abstract classes,

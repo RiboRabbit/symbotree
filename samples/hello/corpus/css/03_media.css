@@ -1,0 +1,6 @@
+/* Narrow viewport collapse. */
+@media  (max-width: 640px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+}

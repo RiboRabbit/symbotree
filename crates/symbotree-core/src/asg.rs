@@ -224,6 +224,11 @@ fn display_language(language: Language) -> &'static str {
         Language::Kotlin => "Kotlin",
         Language::Xml => "XML",
         Language::Sql => "SQL",
+        Language::Html => "HTML",
+        Language::Css => "CSS",
+        Language::Json => "JSON",
+        Language::Yaml => "YAML",
+        Language::Php => "PHP",
         Language::Unknown => "Unknown",
     }
 }

@@ -64,6 +64,15 @@ tree-sitter-java = "0.23"
 tree-sitter-kotlin-ng = "1.1"
 tree-sitter-xml = "0.7"
 tree-sitter-sequel = "0.3.11"
+# PARSER-105: web-application grammars. Pin the 0.23/0.24 series so they
+# stay compatible with the workspace `tree-sitter = "0.24"` (css 0.25 and
+# yaml 0.7.2's *latest* line target tree-sitter 0.25).
+tree-sitter-html = "0.23"
+tree-sitter-css = "0.23"
+tree-sitter-json = "0.24"
+tree-sitter-yaml = "=0.7.0"
+# 0.24.2 emits ABI 15 (tree-sitter 0.25). 0.23.11 is the last ABI-14 crate.
+tree-sitter-php = "=0.23.11"
 assert_cmd = "=2.0.16"
 predicates = "=3.1.2"
 tempfile = "3"

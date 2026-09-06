@@ -1,0 +1,8 @@
+# Ingress rules
+ingress:
+  class: nginx
+  hosts:
+    - host: app.example.com
+      paths:
+        - /
+        - /api

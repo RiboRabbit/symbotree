@@ -24,6 +24,11 @@ tree-sitter-java = { workspace = true }
 tree-sitter-kotlin-ng = { workspace = true }
 tree-sitter-xml = { workspace = true }
 tree-sitter-sequel = { workspace = true }
+tree-sitter-html = { workspace = true }
+tree-sitter-css = { workspace = true }
+tree-sitter-json = { workspace = true }
+tree-sitter-yaml = { workspace = true }
+tree-sitter-php = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

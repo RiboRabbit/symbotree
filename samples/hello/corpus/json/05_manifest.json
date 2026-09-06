@@ -1,0 +1,8 @@
+{
+  "name": "Symbotree",
+  "short_name": "Symbo",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#0b57d0"
+}
