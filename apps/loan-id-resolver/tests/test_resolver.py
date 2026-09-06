@@ -325,6 +325,10 @@ def test_health_and_meta_without_database() -> None:
     page = client.get("/")
     assert page.status_code == 200
     assert b"Loan ID Resolver" in page.content
+    assert b"id=\"health-pill\"" in page.content
+    assert b"id=\"master-pill\"" in page.content
+    assert b"command-well" in page.content
+    assert b"Checking cluster" in page.content
     empty = client.post("/api/search", json={"value": "  ", "databases": ["carbn_qa"]})
     assert empty.status_code == 400
     denied = client.post("/api/query", json={"database": "carbn_qa", "sql": "DELETE FROM x"})

@@ -6,67 +6,114 @@
   <title>Loan ID Resolver</title>
   <style>
     :root {
-      --navy: #0b1f33;
-      --navy-2: #12344d;
-      --ink: #1a2332;
-      --muted: #5b6775;
-      --bg: #e8edf2;
-      --card: #ffffff;
-      --line: #c5cdd6;
-      --line-soft: #dfe4ea;
-      --primary: #12344d;
-      --primary-hover: #0b1f33;
-      --accent: #1b4f72;
-      --warn-bg: #f7f1e6;
-      --warn-line: #c4a574;
-      --warn-ink: #6b5428;
-      --err-bg: #f6eeee;
-      --err-line: #c9a4a4;
-      --err-ink: #6e2c2c;
-      --ok-bg: #edf2f4;
-      --ok-line: #9bb0bc;
-      --ok-ink: #1b4f72;
+      --navy: #102632;
+      --navy-2: #1a3a48;
+      --ink: #12202b;
+      --ink-soft: #3d4f5c;
+      --muted: #6b7a86;
+      --bg: #efe8d9;
+      --card: #fffdf8;
+      --line: #d4cbb6;
+      --line-soft: #e6decc;
+      --primary: #0f6e67;
+      --primary-hover: #0b5853;
+      --accent: #1a8a82;
+      --warn-bg: #f8eedc;
+      --warn-line: #d2b27a;
+      --warn-ink: #6d5224;
+      --err-bg: #f7ebe8;
+      --err-line: #d2a49a;
+      --err-ink: #7a3328;
+      --ok-bg: #e7f3f1;
+      --ok-line: #9cc4be;
+      --ok-ink: #0f6e67;
+      --shadow: 0 1px 0 rgba(16, 38, 50, 0.04), 0 10px 28px rgba(16, 38, 50, 0.07);
+      --radius: 10px;
       --mono: "IBM Plex Mono", "Consolas", "ui-monospace", monospace;
       --sans: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
     }
     * { box-sizing: border-box; }
-    html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+    html, body {
+      margin: 0;
+      background:
+        radial-gradient(1200px 420px at 10% -10%, rgba(15, 110, 103, 0.08), transparent 55%),
+        var(--bg);
+      color: var(--ink);
+      font: 14px/1.45 var(--sans);
+    }
     button, input, select, textarea { font: inherit; }
     header.appbar {
-      background: var(--navy);
+      background: linear-gradient(180deg, #16323f 0%, var(--navy) 100%);
       color: #fff;
       padding: 0 28px;
-      min-height: 56px;
+      min-height: 64px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 24px;
+      border-bottom: 3px solid var(--accent);
     }
-    header.appbar .brand { display: flex; align-items: baseline; gap: 14px; }
+    header.appbar .brand { display: flex; align-items: center; gap: 14px; }
+    header.appbar .mark {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font: 700 12px/1 var(--mono);
+      letter-spacing: 0.04em;
+    }
     header.appbar h1 {
       margin: 0;
       font-size: 16px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
+      font-weight: 650;
+      letter-spacing: 0.01em;
     }
     header.appbar .meta {
+      display: block;
       font-size: 11px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: #9eb0c0;
+      color: #b7c8c5;
     }
+    header.appbar .appbar-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .pill {
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border: 1px solid #3d5568;
+      border-radius: 999px;
+      padding: 4px 10px;
+      color: #d5e0e4;
+      background: rgba(255, 255, 255, 0.04);
+      font-family: var(--mono);
+    }
+    .pill-ok { border-color: #3d9b8f; color: #b8efe6; background: rgba(26, 138, 130, 0.18); }
+    .pill-bad { border-color: #d2a49a; color: #ffd4cc; background: rgba(122, 51, 40, 0.35); }
+    .pill-unknown { border-color: #6b7a86; color: #c5d0da; }
+    .pill-quiet { color: #c5d0da; }
     header.appbar .env {
       font-size: 11px;
       letter-spacing: 0.06em;
       text-transform: uppercase;
       border: 1px solid #3d5568;
-      padding: 3px 8px;
+      border-radius: 999px;
+      padding: 4px 10px;
       color: #c5d0da;
     }
     .subhead {
       background: var(--card);
       border-bottom: 1px solid var(--line);
-      padding: 10px 28px 0;
+      padding: 12px 28px 0;
+      box-shadow: 0 1px 0 rgba(16, 38, 50, 0.03);
     }
     .subhead p { margin: 0 0 10px; color: var(--muted); font-size: 13px; max-width: 72rem; }
     .subhead code, code { font-family: var(--mono); font-size: 12px; }
@@ -83,16 +130,18 @@
       font-size: 12px;
       font-weight: 600;
     }
-    .tab.active { color: var(--navy); border-bottom-color: var(--navy); }
+    .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
     .tab:hover { color: var(--navy); }
     .layout { display: grid; grid-template-columns: 260px 1fr; gap: 16px; padding: 20px 28px 48px; }
     @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
     .card {
       background: var(--card);
       border: 1px solid var(--line);
-      border-radius: 2px;
+      border-radius: var(--radius);
       padding: 14px 16px;
+      box-shadow: var(--shadow);
     }
+    .command-well { border-color: #c9e4df; background: linear-gradient(180deg, #f6fffd 0%, var(--card) 48%); }
     .sidebar-title {
       font-weight: 600;
       margin: 0 0 10px;
@@ -106,20 +155,20 @@
     input[type=text], input[type=number], select, textarea {
       width: 100%;
       border: 1px solid var(--line);
-      border-radius: 2px;
-      padding: 7px 10px;
+      border-radius: 8px;
+      padding: 8px 10px;
       background: #fff;
       color: var(--ink);
     }
     input:focus, select:focus, textarea:focus {
-      outline: 1px solid var(--accent);
+      outline: 2px solid rgba(26, 138, 130, 0.28);
       border-color: var(--accent);
     }
     textarea { min-height: 140px; font-family: var(--mono); font-size: 13px; }
     .btn {
       border: 1px solid var(--line);
-      border-radius: 2px;
-      padding: 7px 14px;
+      border-radius: 8px;
+      padding: 8px 14px;
       cursor: pointer;
       background: #fff;
       color: var(--ink);
@@ -133,58 +182,68 @@
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
     @media (max-width: 700px) { .metrics { grid-template-columns: 1fr 1fr; } }
-    .metric { background: #f4f6f8; border: 1px solid var(--line-soft); padding: 10px 12px; }
+    .metric { background: #f6f1e6; border: 1px solid var(--line-soft); border-radius: 8px; padding: 10px 12px; }
     .metric span { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-    .metric b { display: block; font-size: 20px; font-weight: 600; margin-top: 2px; }
+    .metric b { display: block; font-size: 20px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
     .ids { display: flex; flex-wrap: wrap; gap: 8px; }
     .id-chip {
       font-family: var(--mono); background: #fff; color: var(--navy);
-      border: 1px solid var(--line); padding: 4px 10px; cursor: pointer; font-size: 12px;
+      border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; cursor: pointer; font-size: 12px;
+      font-variant-numeric: tabular-nums;
     }
-    .id-chip.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .id-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .badge {
       color: #fff; padding: 2px 8px; font-size: 10px; font-weight: 600;
-      letter-spacing: 0.06em; text-transform: uppercase;
+      letter-spacing: 0.06em; text-transform: uppercase; border-radius: 999px;
     }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-    .chip { background: #f4f6f8; color: var(--ink); border: 1px solid var(--line-soft); padding: 2px 8px; font-family: var(--mono); font-size: 12px; }
+    .chip { background: #f6f1e6; color: var(--ink); border: 1px solid var(--line-soft); border-radius: 999px; padding: 2px 8px; font-family: var(--mono); font-size: 12px; }
     .table-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
     .tcard {
       background: #fff; color: var(--ink); border: 1px solid var(--line);
-      border-left: 3px solid var(--rail, var(--navy));
+      border-left: 3px solid var(--rail, var(--primary));
+      border-radius: 8px;
       padding: 12px 12px 12px 14px; text-align: left; cursor: pointer; min-height: 80px;
     }
     .tcard:hover { border-color: var(--navy); }
-    .tcard.sel { background: #f4f6f8; box-shadow: inset 0 0 0 1px var(--navy); }
+    .tcard.sel { background: #eef8f6; box-shadow: inset 0 0 0 1px var(--primary); }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th { background: #f4f6f8; font-weight: 600; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+    th { background: #f6f1e6; font-weight: 600; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
     th, td { border-bottom: 1px solid var(--line-soft); padding: 7px 8px; text-align: left; vertical-align: top; word-break: break-word; max-width: 28rem; }
+    td { font-variant-numeric: tabular-nums; }
     .muted { color: var(--muted); }
-    .banner { background: var(--ok-bg); border: 1px solid var(--ok-line); padding: 10px 14px; color: var(--ok-ink); }
-    .warnbox { background: var(--warn-bg); border: 1px solid var(--warn-line); padding: 12px; color: var(--warn-ink); }
-    .err { color: var(--err-ink); background: var(--err-bg); border: 1px solid var(--err-line); padding: 10px 12px; }
-    .ok { color: var(--ok-ink); background: var(--ok-bg); border: 1px solid var(--ok-line); padding: 10px 12px; }
+    .banner { background: var(--ok-bg); border: 1px solid var(--ok-line); border-radius: 8px; padding: 10px 14px; color: var(--ok-ink); }
+    .warnbox { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 8px; padding: 12px; color: var(--warn-ink); }
+    .err { color: var(--err-ink); background: var(--err-bg); border: 1px solid var(--err-line); border-radius: 8px; padding: 10px 12px; }
+    .ok { color: var(--ok-ink); background: var(--ok-bg); border: 1px solid var(--ok-line); border-radius: 8px; padding: 10px 12px; }
     .hidden { display: none; }
     .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     @media (max-width: 700px) { .fields { grid-template-columns: 1fr; } }
-    .hist { border: 1px solid var(--line); padding: 10px; margin: 8px 0; background: #fff; }
+    .hist { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 8px 0; background: #fff; }
     .split { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
     @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
     .hop { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
-    input[type=range] { width: 100%; accent-color: var(--navy); }
+    input[type=range] { width: 100%; accent-color: var(--primary); }
     #cred-banner .err, #cred-banner .ok { margin: 16px 28px 0; }
   </style>
 </head>
 <body>
   <header class="appbar">
     <div class="brand">
-      <h1>Loan ID Resolver</h1>
-      <span class="meta">Operations · Data Services</span>
+      <span class="mark" aria-hidden="true">ID</span>
+      <div>
+        <h1>Loan ID Resolver</h1>
+        <span class="meta">Operations · Data Services</span>
+      </div>
     </div>
-    <span class="env">Internal use</span>
+    <div class="appbar-status">
+      <span id="health-pill" class="pill pill-unknown">Checking cluster…</span>
+      <span id="master-pill" class="pill pill-quiet">Master db</span>
+      <span class="env">Internal use</span>
+    </div>
   </header>
   <div class="subhead">
-    <p>Locate a <code>carbn_loan_id</code> from any field on <code>cam.loan_folder_mapping</code>, including values nested in <code>attributes</code>.</p>
+    <p>Locate a <code>carbn_loan_id</code> from any field on <code>cam.loan_folder_mapping</code>, including values nested in <code>attributes</code>. Resolve first; edit and restore stay confirm-gated.</p>
     <nav class="tabs">
       <button class="tab active" data-tab="search" id="tab-search">Search</button>
       <button class="tab" data-tab="query" id="tab-query">Custom query</button>
@@ -220,7 +279,8 @@
       </div>
     </aside>
     <main>
-      <div class="card">
+      <div class="card command-well">
+        <p class="sidebar-title">Resolve a loan</p>
         <label for="search-value">Value to search for</label>
         <div class="row">
           <input id="search-value" type="text" placeholder="e.g. 724afa9f-6507-40c2-8377-a34660bb22c3, MG2DWJTWY …" style="flex:1" />
@@ -268,8 +328,8 @@
   </section>
 
 <script>
-const PALETTE = ["#0b1f33","#12344d","#1b4f72","#2c4a6e","#3d5a80","#5b6775","#4a5d6e","#1a5276","#154360","#212f3d"];
-const HOP = {0:["Direct","#12344d"],1:["Hop 1","#5b6775"],2:["Hop 2","#8a7355"]};
+const PALETTE = ["#102632","#0f6e67","#1a8a82","#245c56","#3d5a58","#6b7a86","#8a7355","#1a3a48","#4a5d6e","#12202b"];
+const HOP = {0:["Direct","#0f6e67"],1:["Hop 1","#6b7a86"],2:["Hop 2","#8a7355"]};
 const MAX_CELL = 300;
 const state = {
   meta: null,
@@ -326,12 +386,26 @@ function tableHTML(rows) {
   return `<div style="overflow:auto"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
+function setHealthPill(kind, label) {
+  const pill = document.getElementById("health-pill");
+  if (!pill) return;
+  pill.className = "pill " + kind;
+  pill.textContent = label;
+}
+
 async function boot() {
   const health = await api("/api/health");
   if (!health.credentials) {
+    setHealthPill("pill-bad", "Credentials missing");
     setBanner("err", "Missing database credentials: " + (health.missing || "") + " Set PGHOST / PGPORT / PGUSER / PGPASSWORD, then restart.");
+  } else {
+    setHealthPill("pill-ok", "Cluster ready");
   }
   state.meta = await api("/api/meta");
+  const masterPill = document.getElementById("master-pill");
+  if (masterPill && state.meta.master_db) {
+    masterPill.textContent = state.meta.master_db;
+  }
   document.getElementById("db-list").innerHTML = state.meta.databases.map(db =>
     `<label><input type="checkbox" class="db-box" value="${esc(db)}" ${db === state.meta.master_db ? "checked" : ""}/> ${esc(db)}</label>`
   ).join("");
