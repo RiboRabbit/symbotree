@@ -74,7 +74,7 @@ pub fn catalog() -> Vec<ApplicationSpec> {
         ApplicationSpec {
             id: "dev".into(),
             title: "Counsel".into(),
-            purpose: "Rank the 1000-title techniques.json catalog against a \
+            purpose: "Rank the techniques.json catalog against a \
                  repo-building situation so the agent picks the next move \
                  (pack / reuse / YAGNI / dry-run apply) instead of guessing. \
                  Powered by packed context and AST surgery, not a new MCP tool."

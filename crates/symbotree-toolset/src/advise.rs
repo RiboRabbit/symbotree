@@ -447,6 +447,22 @@ fn domain_weights_from(tokens: &[String], lower: &str, intent: Intent) -> Vec<(S
         ("consensus", "distributed_consensus", 4),
         ("quorum", "distributed_consensus", 3),
         ("replica", "distributed_consensus", 2),
+        ("rag", "ai_agents", 5),
+        ("llm", "ai_agents", 4),
+        ("agent", "ai_agents", 4),
+        ("embedding", "ai_agents", 3),
+        ("prompt", "ai_agents", 3),
+        ("gitops", "devops_sre", 4),
+        ("kubernetes", "devops_sre", 3),
+        ("sre", "devops_sre", 3),
+        ("platform", "devops_sre", 2),
+        ("slsa", "security", 4),
+        ("sbom", "security", 3),
+        ("passkey", "security", 4),
+        ("webauthn", "security", 4),
+        ("iceberg", "data_storage", 3),
+        ("lakehouse", "data_storage", 3),
+        ("htmx", "frontend_ui", 3),
     ];
 
     for tok in tokens {
@@ -738,7 +754,7 @@ mod tests {
             AdviseOpts::default(),
         );
         assert_eq!(r.mcp_tools_new, 0);
-        assert_eq!(r.catalog_count, 1000);
+        assert!(r.catalog_count >= 1000);
         assert_eq!(r.play.primary.as_ref().unwrap().title, "Circuit Breaker");
         assert_eq!(r.situation.intent, Intent::Scale);
     }
@@ -767,6 +783,19 @@ mod tests {
         assert_eq!(r.situation.source_paths.len(), 1);
         assert_eq!(r.next_calls[0].tool, "pack_context");
         assert!(r.ranked.iter().any(|t| t.domain == "security"));
+    }
+
+    #[test]
+    fn advise_ranks_rag() {
+        let r = advise(
+            "add retrieval-augmented generation to the search path",
+            AdviseOpts::default(),
+        );
+        assert_eq!(
+            r.play.primary.as_ref().unwrap().title,
+            "Retrieval-Augmented Generation"
+        );
+        assert_eq!(r.play.primary.as_ref().unwrap().domain, "ai_agents");
     }
 
     #[test]

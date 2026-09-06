@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a 1000-title catalog of software techniques (titles only)."""
+"""Build the software-techniques catalog (titles only; floor 1000)."""
 
 from __future__ import annotations
 
@@ -1435,6 +1435,166 @@ add(
     "GRPC Keepalive",
     "Backoff on UNAVAILABLE",
 )
+add(
+    "ai_agents",
+    "Retrieval-Augmented Generation",
+    "Agentic RAG",
+    "GraphRAG",
+    "Hypothetical Document Embeddings",
+    "Query Rewriting",
+    "Dense Retrieval",
+    "ReAct",
+    "Chain of Thought",
+    "Tree of Thoughts",
+    "Self-Consistency Decoding",
+    "Reflexion",
+    "Plan-and-Solve",
+    "Least-to-Most Prompting",
+    "Constitutional AI",
+    "RLHF",
+    "Direct Preference Optimization",
+    "ORPO",
+    "LoRA",
+    "QLoRA",
+    "DoRA",
+    "Flash Attention",
+    "PagedAttention",
+    "Speculative Decoding",
+    "Medusa Decoding",
+    "Mixture of Experts",
+    "Mixture of Depths",
+    "Model Context Protocol",
+    "Agent-to-Agent Protocol",
+    "Function Calling",
+    "Tool Use",
+    "Structured Output",
+    "Constrained Decoding",
+    "Grammar-Constrained Generation",
+    "JSON Schema Decoding",
+    "KV Cache",
+    "Prompt Caching",
+    "Prefix Caching",
+    "Semantic Cache",
+    "LLM-as-Judge",
+    "Pairwise LLM Judge",
+    "Eval Harness",
+    "RAGAS",
+    "Guardrails",
+    "Prompt Injection Defense",
+    "Indirect Prompt Injection Defense",
+    "Jailbreak Classifier",
+    "Groundedness Check",
+    "Citation Required Generation",
+    "Agentic Loop",
+    "Computer Use",
+    "Multi-Agent Debate",
+    "Supervisor Agent",
+    "Router Agent",
+    "Memory Stream",
+    "Scratchpad Memory",
+    "Episodic Agent Memory",
+    "Context Distillation",
+)
+add(
+    "devops_sre",
+    "Platform Engineering",
+    "Internal Developer Platform",
+    "Golden Path",
+    "Paved Road",
+    "Backstage Software Catalog",
+    "Scorecards",
+    "Software Templates",
+    "Argo CD",
+    "Argo Rollouts",
+    "SLSA Provenance",
+    "Sigstore",
+    "Cosign",
+    "In-Toto Attestation",
+    "CycloneDX SBOM",
+    "SPDX SBOM",
+    "VEX Advisory",
+    "Reproducible Builds",
+    "Hermetic Build",
+    "Nix Flakes",
+    "Bazel Remote Cache",
+    "Distroless Image",
+    "Kubernetes Gateway API",
+    "Karpenter Provisioning",
+    "Cilium Network Policy",
+    "eBPF Observability",
+    "FinOps Showback",
+    "Carbon-Aware Scheduling",
+    "Green Software Pattern",
+    "DORA Metrics",
+    "SPACE Framework",
+)
+add(
+    "architecture_style",
+    "Team Topologies",
+    "Stream-aligned Team",
+    "Enabling Team",
+    "Platform Team",
+    "Team API",
+    "Inverse Conway Maneuver",
+    "Wardley Mapping",
+    "Architecture Decision Record",
+    "Request for Comments",
+    "Evolutionary Architecture",
+    "Architectural Fitness Function",
+    "Quality Attribute Scenario",
+)
+add(
+    "api_protocol",
+    "OpenAPI",
+    "AsyncAPI",
+    "JSON Schema",
+    "Connect RPC",
+    "GraphQL Federation",
+    "Supergraph",
+    "Data Contract",
+)
+add(
+    "data_storage",
+    "Lakehouse",
+    "Medallion Architecture",
+    "Apache Iceberg",
+    "Delta Lake",
+    "Apache Hudi",
+    "Apache Arrow",
+    "Apache DataFusion",
+    "DuckDB",
+    "Polars Lazy Frame",
+    "dbt Transformation",
+    "Semantic Layer",
+    "Reverse ETL",
+)
+add(
+    "frontend_ui",
+    "React Server Actions",
+    "React Compiler Memo",
+    "View Transitions API",
+    "HTMX",
+    "Hypermedia-Driven Application",
+    "Astro Content Collections",
+)
+add(
+    "security",
+    "Passkeys",
+    "WebAuthn",
+    "SPIFFE",
+    "SPIRE Workload Identity",
+    "Zanzibar Authorization",
+    "ReBAC",
+    "Open Policy Agent",
+    "Policy as Code",
+    "Cedar Policy",
+    "Confidential Computing",
+    "Trusted Execution Environment",
+    "Post-Quantum Cryptography",
+    "ML-KEM",
+    "ML-DSA",
+    "Hybrid TLS Post-Quantum",
+)
 
 # Deduplicate while preserving order; pad from extras if needed.
 seen: set[str] = set()
@@ -1446,7 +1606,7 @@ for title, domain in RAW:
     seen.add(key)
     ordered.append((title, domain))
 
-# Extra named techniques to reach 1000 if short.
+# Extra named techniques appended after the first-class domains.
 EXTRA = [
     ("Write Skew Control", "data_storage"),
     ("Phantom Read Control", "data_storage"),
@@ -1866,22 +2026,21 @@ for title, domain in extra_norm:
     seen.add(key)
     ordered.append((title, domain))
 
-TARGET = 1000
-if len(ordered) < TARGET:
-    raise SystemExit(f"only {len(ordered)} unique titles, need {TARGET}")
-ordered = ordered[:TARGET]
+FLOOR = 1000
+if len(ordered) < FLOOR:
+    raise SystemExit(f"only {len(ordered)} unique titles, need {FLOOR}")
 
 FAMOUS = [
     "Singleton",
     "Observer",
-    "Factory Method",
-    "Model-View-Controller",
     "Hexagonal Architecture",
-    "Microservices",
-    "CQRS",
     "Circuit Breaker",
     "Raft",
-    "MapReduce",
+    "Retrieval-Augmented Generation",
+    "Model Context Protocol",
+    "GitOps",
+    "Zero Trust",
+    "Team Topologies",
 ]
 
 out = {

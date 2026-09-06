@@ -1,4 +1,4 @@
-//! Embedded 1000-title software-technique catalog (`data/techniques.json`).
+//! Embedded software-technique catalog (`data/techniques.json`).
 //!
 //! Titles only. Agents rank and decide locally; the daemon catalog stays
 //! frozen (`mcp_tools_new=0`).
@@ -60,6 +60,14 @@ pub fn domain_purpose(domain: &str) -> &'static str {
         "security" => "Auth, crypto, and defensive coding",
         "testing_quality" => "Test design, doubles, and quality gates",
         "distributed_consensus" => "Consensus, replication, and quorum",
+        "ai_agents" => "LLM systems, RAG, agents, and eval",
+        "devops_sre" => "Platform engineering, GitOps, and SRE",
+        "refactoring" => "Named Fowler refactorings",
+        "system_design_product" => "Product-scale system design",
+        "network_os" => "Transport, kernel, and isolation techniques",
+        "performance" => "Runtime, memory, and GPU performance",
+        "networking_game" => "Realtime and game-netcode techniques",
+        "concurrency" => "Locks, atomics, and memory-order techniques",
         _ => "Software technique",
     }
 }
@@ -267,10 +275,14 @@ mod tests {
     #[test]
     fn catalog_has_one_thousand_titles() {
         let c = technique_catalog();
-        assert_eq!(c.count, 1000);
-        assert_eq!(c.techniques.len(), 1000);
+        assert_eq!(c.count, c.techniques.len());
+        assert!(c.count >= 1000);
         assert!(find_title_case_insensitive("Circuit Breaker").is_some());
         assert!(find_title_case_insensitive("You Aren't Gonna Need It").is_some());
+        assert!(find_title_case_insensitive("Retrieval-Augmented Generation").is_some());
+        assert!(find_title_case_insensitive("Model Context Protocol").is_some());
+        assert!(find_title_case_insensitive("Team Topologies").is_some());
+        assert!(find_title_case_insensitive("Passkeys").is_some());
     }
 
     #[test]

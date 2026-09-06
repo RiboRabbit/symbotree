@@ -1,20 +1,20 @@
 {
   "ticket": "TOOLSET-0100",
   "title": "Software techniques catalog",
-  "count": 1000,
+  "count": 1902,
   "mcp_tools_new": 0,
   "note": "Titles only. Named techniques, patterns, principles, algorithms, and system-design rules.",
   "famous_sample": [
     "Singleton",
     "Observer",
-    "Factory Method",
-    "Model-View-Controller",
     "Hexagonal Architecture",
-    "Microservices",
-    "CQRS",
     "Circuit Breaker",
     "Raft",
-    "MapReduce"
+    "Retrieval-Augmented Generation",
+    "Model Context Protocol",
+    "GitOps",
+    "Zero Trust",
+    "Team Topologies"
   ],
   "techniques": [
     {
@@ -5016,6 +5016,4516 @@
       "id": 1000,
       "title": "Newtype Pattern",
       "domain": "testing_quality"
+    },
+    {
+      "id": 1001,
+      "title": "Phantom Type",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1002,
+      "title": "Typestate Pattern",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1003,
+      "title": "Builder with Typestate",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1004,
+      "title": "Smart Constructor",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1005,
+      "title": "Total Function",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1006,
+      "title": "Partial Function Isolation",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1007,
+      "title": "Referential Transparency",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1008,
+      "title": "Equational Reasoning",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1009,
+      "title": "Algebraic Data Type",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1010,
+      "title": "Tagged Union",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1011,
+      "title": "Option Type",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1012,
+      "title": "Result Type",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1013,
+      "title": "Either",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1014,
+      "title": "Validation Applicative",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1015,
+      "title": "Monad",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1016,
+      "title": "Functor",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1017,
+      "title": "Applicative",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1018,
+      "title": "Traversable",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1019,
+      "title": "Fold",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1020,
+      "title": "Catamorphism",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1021,
+      "title": "Anamorphism",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1022,
+      "title": "Hylomorphism",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1023,
+      "title": "Free Monad",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1024,
+      "title": "Finally Tagless",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1025,
+      "title": "Interpreter Pattern FP",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1026,
+      "title": "MTL Style",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1027,
+      "title": "Reader Pattern",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1028,
+      "title": "Writer Pattern",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1029,
+      "title": "State Monad",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1030,
+      "title": "IO Boundary",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1031,
+      "title": "Hexagonal Ports in FP",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1032,
+      "title": "Effect System",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1033,
+      "title": "Algebraic Effects",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1034,
+      "title": "Capability Passing",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1035,
+      "title": "Dependency Rejection",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1036,
+      "title": "Cake Pattern",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1037,
+      "title": "Tagless Final",
+      "domain": "testing_quality"
+    },
+    {
+      "id": 1038,
+      "title": "Extract Function",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1039,
+      "title": "Inline Function",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1040,
+      "title": "Extract Variable",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1041,
+      "title": "Inline Variable",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1042,
+      "title": "Change Function Declaration",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1043,
+      "title": "Encapsulate Variable",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1044,
+      "title": "Rename Variable",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1045,
+      "title": "Introduce Parameter Object",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1046,
+      "title": "Combine Functions into Class",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1047,
+      "title": "Combine Functions into Transform",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1048,
+      "title": "Split Phase",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1049,
+      "title": "Slide Statements",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1050,
+      "title": "Split Loop",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1051,
+      "title": "Replace Loop with Pipeline",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1052,
+      "title": "Remove Dead Code",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1053,
+      "title": "Move Function",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1054,
+      "title": "Move Field",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1055,
+      "title": "Move Statements into Function",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1056,
+      "title": "Move Statements to Callers",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1057,
+      "title": "Replace Inline Code with Function Call",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1058,
+      "title": "Slide Function",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1059,
+      "title": "Split Variable",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1060,
+      "title": "Rename Field",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1061,
+      "title": "Encapsulate Collection",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1062,
+      "title": "Replace Primitive with Object",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1063,
+      "title": "Replace Type Code with Subclasses",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1064,
+      "title": "Replace Conditional with Polymorphism",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1065,
+      "title": "Introduce Special Case",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1066,
+      "title": "Introduce Assertion",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1067,
+      "title": "Replace Constructor with Factory Function",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1068,
+      "title": "Replace Function with Command",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1069,
+      "title": "Replace Command with Function",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1070,
+      "title": "Separate Query from Modifier",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1071,
+      "title": "Parameterize Function",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1072,
+      "title": "Remove Flag Argument",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1073,
+      "title": "Preserve Whole Object",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1074,
+      "title": "Replace Parameter with Query",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1075,
+      "title": "Replace Query with Parameter",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1076,
+      "title": "Remove Setting Method",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1077,
+      "title": "Hide Delegate",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1078,
+      "title": "Remove Middle Man",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1079,
+      "title": "Substitute Algorithm",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1080,
+      "title": "Replace Superclass with Delegate",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1081,
+      "title": "Replace Subclass with Delegate",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1082,
+      "title": "Decompose Conditional",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1083,
+      "title": "Consolidate Conditional Expression",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1084,
+      "title": "Replace Nested Conditional with Guard Clauses",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1085,
+      "title": "Replace Conditional with Guard",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1086,
+      "title": "Introduce Null Object",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1087,
+      "title": "Extract Superclass",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1088,
+      "title": "Extract Interface",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1089,
+      "title": "Collapse Hierarchy",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1090,
+      "title": "Pull Up Method",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1091,
+      "title": "Push Down Method",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1092,
+      "title": "Pull Up Field",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1093,
+      "title": "Push Down Field",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1094,
+      "title": "Pull Up Constructor Body",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1095,
+      "title": "Replace Inheritance with Delegation",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1096,
+      "title": "Replace Delegation with Inheritance",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1097,
+      "title": "Extract Class",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1098,
+      "title": "Inline Class",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1099,
+      "title": "Hide Method",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1100,
+      "title": "Remove Setting Method Encapsulation",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1101,
+      "title": "Replace Magic Number with Constant",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1102,
+      "title": "Encapsulate Record",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1103,
+      "title": "Replace Temp with Query",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1104,
+      "title": "Split Temporary Variable",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1105,
+      "title": "Remove Assignments to Parameters",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1106,
+      "title": "Replace Method with Method Object",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1107,
+      "title": "Substitute Algorithm Variant",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1108,
+      "title": "Form Template Method",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1109,
+      "title": "Replace Conditional Dispatcher with Command",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1110,
+      "title": "Replace Implicit Language with Interpreter",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1111,
+      "title": "Replace State-Altering Conditionals with State",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1112,
+      "title": "Replace Type Code with Class",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1113,
+      "title": "Replace Type Code with State",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1114,
+      "title": "Replace Type Code with Strategy",
+      "domain": "refactoring"
+    },
+    {
+      "id": 1115,
+      "title": "Infrastructure as Code",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1116,
+      "title": "GitOps",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1117,
+      "title": "Immutable Infrastructure",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1118,
+      "title": "Phoenix Server",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1119,
+      "title": "Snowflakes Avoidance",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1120,
+      "title": "Cattle not Pets",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1121,
+      "title": "Golden Image",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1122,
+      "title": "Bake Don't Fry",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1123,
+      "title": "Configuration Drift Detection",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1124,
+      "title": "Desired State Reconciliation",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1125,
+      "title": "Operator Pattern",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1126,
+      "title": "Controller Reconciliation Loop",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1127,
+      "title": "Admission Webhook",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1128,
+      "title": "Mutating Admission",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1129,
+      "title": "Validating Admission",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1130,
+      "title": "Pod Disruption Budget",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1131,
+      "title": "Horizontal Pod Autoscaler",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1132,
+      "title": "Vertical Pod Autoscaler",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1133,
+      "title": "Cluster Autoscaler",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1134,
+      "title": "KEDA Event Autoscaling",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1135,
+      "title": "Job Queue Scaling",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1136,
+      "title": "Warm Pool",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1137,
+      "title": "Pre-Warm Cache",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1138,
+      "title": "CDN Edge Cache",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1139,
+      "title": "Origin Shield",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1140,
+      "title": "Stale-While-Revalidate",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1141,
+      "title": "Stale-If-Error",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1142,
+      "title": "Cache Key Normalization",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1143,
+      "title": "Surrogate Key Purge",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1144,
+      "title": "Soft Purge",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1145,
+      "title": "Hard Purge",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1146,
+      "title": "Multi-Region Active-Active",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1147,
+      "title": "Multi-Region Active-Passive",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1148,
+      "title": "Pilot Light",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1149,
+      "title": "Warm Standby",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1150,
+      "title": "Hot Standby",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1151,
+      "title": "Cold Standby",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1152,
+      "title": "Disaster Recovery Runbook",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1153,
+      "title": "RPO Planning",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1154,
+      "title": "RTO Planning",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1155,
+      "title": "Backup 3-2-1",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1156,
+      "title": "Point-in-Time Recovery",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1157,
+      "title": "Logical Backup",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1158,
+      "title": "Physical Backup",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1159,
+      "title": "Continuous Archiving",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1160,
+      "title": "Chaos Monkey",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1161,
+      "title": "Latency Injection",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1162,
+      "title": "Fault Injection as Code",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1163,
+      "title": "Synthetic Monitoring",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1164,
+      "title": "Real User Monitoring",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1165,
+      "title": "Distributed Tracing",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1166,
+      "title": "RED Method",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1167,
+      "title": "USE Method",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1168,
+      "title": "Four Golden Signals",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1169,
+      "title": "Wide Event",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1170,
+      "title": "Canonical Log Line",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1171,
+      "title": "Structured Logging",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1172,
+      "title": "Correlation Logging",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1173,
+      "title": "Tail Sampling",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1174,
+      "title": "Head Sampling",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1175,
+      "title": "Exemplars",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1176,
+      "title": "SLI Burn Rate Alert",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1177,
+      "title": "Multi-Window Multi-Burn",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1178,
+      "title": "Page on Symptom",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1179,
+      "title": "Alert Fatigue Control",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1180,
+      "title": "On-Call Rotation",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1181,
+      "title": "Follow-the-Sun",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1182,
+      "title": "Incident Commander",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1183,
+      "title": "Scribe",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1184,
+      "title": "Communications Lead",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1185,
+      "title": "Severity Rubric",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1186,
+      "title": "Status Page",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1187,
+      "title": "Customer Notification Matrix",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1188,
+      "title": "Consistent Hashing Ring",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1189,
+      "title": "Virtual Shard",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1190,
+      "title": "Cell Architecture",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1191,
+      "title": "Bulkhead by Tenant",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1192,
+      "title": "Shard per Customer",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1193,
+      "title": "Pooled Multi-Tenant",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1194,
+      "title": "Silo Multi-Tenant",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1195,
+      "title": "Bridge Multi-Tenant",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1196,
+      "title": "Row-Level Security",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1197,
+      "title": "Tenant Context",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1198,
+      "title": "Request Hedging",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1199,
+      "title": "Adaptive Concurrency",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1200,
+      "title": "CoDel Queue",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1201,
+      "title": "PI Controller Load Shed",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1202,
+      "title": "Priority Queue Admission",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1203,
+      "title": "Lottery Scheduling",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1204,
+      "title": "Weighted Fair Queueing",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1205,
+      "title": "Deficit Round Robin",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1206,
+      "title": "Consistent Hash Load Balance",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1207,
+      "title": "Maglev Hashing",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1208,
+      "title": "Power of Two Choices",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1209,
+      "title": "Least Connections",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1210,
+      "title": "Least Response Time",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1211,
+      "title": "Round Robin",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1212,
+      "title": "Weighted Round Robin",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1213,
+      "title": "IP Hash Affinity",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1214,
+      "title": "Sticky Session",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1215,
+      "title": "Session Replication",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1216,
+      "title": "External Session Store",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1217,
+      "title": "JWT Stateless Session",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1218,
+      "title": "Refresh Token Rotation",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1219,
+      "title": "Sliding Session",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1220,
+      "title": "Absolute Session Timeout",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1221,
+      "title": "Device Binding",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1222,
+      "title": "Step-Up Authentication",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1223,
+      "title": "Risk-Based Auth",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1224,
+      "title": "CAPTCHA Gate",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1225,
+      "title": "Proof of Work Gate",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1226,
+      "title": "Anomaly Detection Gate",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1227,
+      "title": "Bot Management",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1228,
+      "title": "WAF Rule",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1229,
+      "title": "Edge Auth",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1230,
+      "title": "BFF Auth Cookie",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1231,
+      "title": "Token Exchange",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1232,
+      "title": "On-Behalf-Of Flow",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1233,
+      "title": "Delegation Grant",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1234,
+      "title": "Impersonation Guard",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1235,
+      "title": "Audit Log Append-Only",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1236,
+      "title": "Hash Chained Audit",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1237,
+      "title": "Merkle Audit Tree",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1238,
+      "title": "Tamper-Evident Log",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1239,
+      "title": "Event Store",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1240,
+      "title": "Snapshot Store",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1241,
+      "title": "Projection Rebuilder",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1242,
+      "title": "Catch-Up Subscription",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1243,
+      "title": "Persistent Subscription",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1244,
+      "title": "Competing Consumer Group",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1245,
+      "title": "Partition Key Design",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1246,
+      "title": "Hot Partition Avoidance",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1247,
+      "title": "Fan-Out on Write",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1248,
+      "title": "Fan-Out on Read",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1249,
+      "title": "Timeline Cache",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1250,
+      "title": "Celebrity Problem Isolation",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1251,
+      "title": "Inbox for Social Graph",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1252,
+      "title": "Newsfeed Precompute",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1253,
+      "title": "Search Inverted Index",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1254,
+      "title": "Search Forward Index",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1255,
+      "title": "BM25",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1256,
+      "title": "TF-IDF",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1257,
+      "title": "Vector Search",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1258,
+      "title": "HNSW",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1259,
+      "title": "IVF-PQ",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1260,
+      "title": "Annoy",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1261,
+      "title": "ScaNN",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1262,
+      "title": "Hybrid Search",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1263,
+      "title": "Reranking",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1264,
+      "title": "Learning to Rank",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1265,
+      "title": "Query Expansion",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1266,
+      "title": "Synonym Graph",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1267,
+      "title": "N-Gram Index",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1268,
+      "title": "Edge N-Gram",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1269,
+      "title": "Autocomplete Trie",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1270,
+      "title": "Typeahead",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1271,
+      "title": "Did-You-Mean",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1272,
+      "title": "Spell Correction",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1273,
+      "title": "Phonetic Match",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1274,
+      "title": "Geo Hash",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1275,
+      "title": "S2 Cell",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1276,
+      "title": "H3 Index",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1277,
+      "title": "Quadkey",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1278,
+      "title": "Geofence",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1279,
+      "title": "Proximity Search",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1280,
+      "title": "Time-Decay Ranking",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1281,
+      "title": "Exploration vs Exploitation",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1282,
+      "title": "Multi-Armed Bandit",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1283,
+      "title": "Contextual Bandit",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1284,
+      "title": "Collaborative Filtering",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1285,
+      "title": "Content-Based Filter",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1286,
+      "title": "Matrix Factorization",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1287,
+      "title": "Two-Tower Retrieval",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1288,
+      "title": "ANN Candidate Generation",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1289,
+      "title": "Feature Store",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1290,
+      "title": "Online Feature Serving",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1291,
+      "title": "Point-in-Time Correctness",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1292,
+      "title": "Training-Serving Skew Control",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1293,
+      "title": "Data Leakage Guard",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1294,
+      "title": "Champion-Challenger Model",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1295,
+      "title": "Shadow Model",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1296,
+      "title": "Model Card",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1297,
+      "title": "Dataset Card",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1298,
+      "title": "Drift Detection",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1299,
+      "title": "Concept Drift Watch",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1300,
+      "title": "Data Drift Watch",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1301,
+      "title": "Canary Model",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1302,
+      "title": "Batch Inference",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1303,
+      "title": "Online Inference",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1304,
+      "title": "Streaming Inference",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1305,
+      "title": "Feature Flag for Model",
+      "domain": "system_design_product"
+    },
+    {
+      "id": 1306,
+      "title": "TCP Slow Start",
+      "domain": "network_os"
+    },
+    {
+      "id": 1307,
+      "title": "Congestion Avoidance",
+      "domain": "network_os"
+    },
+    {
+      "id": 1308,
+      "title": "Fast Retransmit",
+      "domain": "network_os"
+    },
+    {
+      "id": 1309,
+      "title": "Fast Recovery",
+      "domain": "network_os"
+    },
+    {
+      "id": 1310,
+      "title": "BBR",
+      "domain": "network_os"
+    },
+    {
+      "id": 1311,
+      "title": "CUBIC",
+      "domain": "network_os"
+    },
+    {
+      "id": 1312,
+      "title": "QUIC",
+      "domain": "network_os"
+    },
+    {
+      "id": 1313,
+      "title": "HTTP/2 Multiplex",
+      "domain": "network_os"
+    },
+    {
+      "id": 1314,
+      "title": "HTTP/3",
+      "domain": "network_os"
+    },
+    {
+      "id": 1315,
+      "title": "Head-of-Line Avoidance",
+      "domain": "network_os"
+    },
+    {
+      "id": 1316,
+      "title": "Nagle Algorithm",
+      "domain": "network_os"
+    },
+    {
+      "id": 1317,
+      "title": "Delayed ACK",
+      "domain": "network_os"
+    },
+    {
+      "id": 1318,
+      "title": "Keepalive",
+      "domain": "network_os"
+    },
+    {
+      "id": 1319,
+      "title": "Zero-Copy Sendfile",
+      "domain": "network_os"
+    },
+    {
+      "id": 1320,
+      "title": "io_uring",
+      "domain": "network_os"
+    },
+    {
+      "id": 1321,
+      "title": "epoll",
+      "domain": "network_os"
+    },
+    {
+      "id": 1322,
+      "title": "kqueue",
+      "domain": "network_os"
+    },
+    {
+      "id": 1323,
+      "title": "IOCP",
+      "domain": "network_os"
+    },
+    {
+      "id": 1324,
+      "title": "Select Multiplex",
+      "domain": "network_os"
+    },
+    {
+      "id": 1325,
+      "title": "Busy Polling",
+      "domain": "network_os"
+    },
+    {
+      "id": 1326,
+      "title": "Kernel Bypass DPDK",
+      "domain": "network_os"
+    },
+    {
+      "id": 1327,
+      "title": "XDP",
+      "domain": "network_os"
+    },
+    {
+      "id": 1328,
+      "title": "eBPF Probe",
+      "domain": "network_os"
+    },
+    {
+      "id": 1329,
+      "title": "USDT Probe",
+      "domain": "network_os"
+    },
+    {
+      "id": 1330,
+      "title": "Uprobe",
+      "domain": "network_os"
+    },
+    {
+      "id": 1331,
+      "title": "Kprobe",
+      "domain": "network_os"
+    },
+    {
+      "id": 1332,
+      "title": "Tracepoint",
+      "domain": "network_os"
+    },
+    {
+      "id": 1333,
+      "title": "Perf Event",
+      "domain": "network_os"
+    },
+    {
+      "id": 1334,
+      "title": "Ring Buffer Drain",
+      "domain": "network_os"
+    },
+    {
+      "id": 1335,
+      "title": "Per-CPU Map",
+      "domain": "network_os"
+    },
+    {
+      "id": 1336,
+      "title": "CO-RE Reloc",
+      "domain": "network_os"
+    },
+    {
+      "id": 1337,
+      "title": "BTF",
+      "domain": "network_os"
+    },
+    {
+      "id": 1338,
+      "title": "Cgroup Limit",
+      "domain": "network_os"
+    },
+    {
+      "id": 1339,
+      "title": "Namespace Isolation",
+      "domain": "network_os"
+    },
+    {
+      "id": 1340,
+      "title": "Overlay Network",
+      "domain": "network_os"
+    },
+    {
+      "id": 1341,
+      "title": "VXLAN",
+      "domain": "network_os"
+    },
+    {
+      "id": 1342,
+      "title": "WireGuard Mesh",
+      "domain": "network_os"
+    },
+    {
+      "id": 1343,
+      "title": "mTLS Service Identity",
+      "domain": "network_os"
+    },
+    {
+      "id": 1344,
+      "title": "East-West Auth",
+      "domain": "network_os"
+    },
+    {
+      "id": 1345,
+      "title": "North-South Gateway",
+      "domain": "network_os"
+    },
+    {
+      "id": 1346,
+      "title": "Service Discovery DNS",
+      "domain": "network_os"
+    },
+    {
+      "id": 1347,
+      "title": "Service Discovery Gossip",
+      "domain": "network_os"
+    },
+    {
+      "id": 1348,
+      "title": "Anycast",
+      "domain": "network_os"
+    },
+    {
+      "id": 1349,
+      "title": "Unicast",
+      "domain": "network_os"
+    },
+    {
+      "id": 1350,
+      "title": "Multicast",
+      "domain": "network_os"
+    },
+    {
+      "id": 1351,
+      "title": "Broadcast Storm Control",
+      "domain": "network_os"
+    },
+    {
+      "id": 1352,
+      "title": "Spanning Tree",
+      "domain": "network_os"
+    },
+    {
+      "id": 1353,
+      "title": "ECMP",
+      "domain": "network_os"
+    },
+    {
+      "id": 1354,
+      "title": "BGP Anycast",
+      "domain": "network_os"
+    },
+    {
+      "id": 1355,
+      "title": "DNS TTL Tuning",
+      "domain": "network_os"
+    },
+    {
+      "id": 1356,
+      "title": "Split-Horizon DNS",
+      "domain": "network_os"
+    },
+    {
+      "id": 1357,
+      "title": "DNS Prefetch",
+      "domain": "network_os"
+    },
+    {
+      "id": 1358,
+      "title": "Happy Eyeballs",
+      "domain": "network_os"
+    },
+    {
+      "id": 1359,
+      "title": "Connection Warmup",
+      "domain": "network_os"
+    },
+    {
+      "id": 1360,
+      "title": "HTTP Keep-Alive Pool",
+      "domain": "network_os"
+    },
+    {
+      "id": 1361,
+      "title": "HTTP/2 PING",
+      "domain": "network_os"
+    },
+    {
+      "id": 1362,
+      "title": "GRPC Keepalive",
+      "domain": "network_os"
+    },
+    {
+      "id": 1363,
+      "title": "Backoff on UNAVAILABLE",
+      "domain": "network_os"
+    },
+    {
+      "id": 1364,
+      "title": "Retrieval-Augmented Generation",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1365,
+      "title": "Agentic RAG",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1366,
+      "title": "GraphRAG",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1367,
+      "title": "Hypothetical Document Embeddings",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1368,
+      "title": "Query Rewriting",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1369,
+      "title": "Dense Retrieval",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1370,
+      "title": "ReAct",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1371,
+      "title": "Chain of Thought",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1372,
+      "title": "Tree of Thoughts",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1373,
+      "title": "Self-Consistency Decoding",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1374,
+      "title": "Reflexion",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1375,
+      "title": "Plan-and-Solve",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1376,
+      "title": "Least-to-Most Prompting",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1377,
+      "title": "Constitutional AI",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1378,
+      "title": "RLHF",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1379,
+      "title": "Direct Preference Optimization",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1380,
+      "title": "ORPO",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1381,
+      "title": "LoRA",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1382,
+      "title": "QLoRA",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1383,
+      "title": "DoRA",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1384,
+      "title": "Flash Attention",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1385,
+      "title": "PagedAttention",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1386,
+      "title": "Speculative Decoding",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1387,
+      "title": "Medusa Decoding",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1388,
+      "title": "Mixture of Experts",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1389,
+      "title": "Mixture of Depths",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1390,
+      "title": "Model Context Protocol",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1391,
+      "title": "Agent-to-Agent Protocol",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1392,
+      "title": "Function Calling",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1393,
+      "title": "Tool Use",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1394,
+      "title": "Structured Output",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1395,
+      "title": "Constrained Decoding",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1396,
+      "title": "Grammar-Constrained Generation",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1397,
+      "title": "JSON Schema Decoding",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1398,
+      "title": "KV Cache",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1399,
+      "title": "Prompt Caching",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1400,
+      "title": "Prefix Caching",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1401,
+      "title": "Semantic Cache",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1402,
+      "title": "LLM-as-Judge",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1403,
+      "title": "Pairwise LLM Judge",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1404,
+      "title": "Eval Harness",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1405,
+      "title": "RAGAS",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1406,
+      "title": "Guardrails",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1407,
+      "title": "Prompt Injection Defense",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1408,
+      "title": "Indirect Prompt Injection Defense",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1409,
+      "title": "Jailbreak Classifier",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1410,
+      "title": "Groundedness Check",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1411,
+      "title": "Citation Required Generation",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1412,
+      "title": "Agentic Loop",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1413,
+      "title": "Computer Use",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1414,
+      "title": "Multi-Agent Debate",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1415,
+      "title": "Supervisor Agent",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1416,
+      "title": "Router Agent",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1417,
+      "title": "Memory Stream",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1418,
+      "title": "Scratchpad Memory",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1419,
+      "title": "Episodic Agent Memory",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1420,
+      "title": "Context Distillation",
+      "domain": "ai_agents"
+    },
+    {
+      "id": 1421,
+      "title": "Platform Engineering",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1422,
+      "title": "Internal Developer Platform",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1423,
+      "title": "Golden Path",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1424,
+      "title": "Paved Road",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1425,
+      "title": "Backstage Software Catalog",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1426,
+      "title": "Scorecards",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1427,
+      "title": "Software Templates",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1428,
+      "title": "Argo CD",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1429,
+      "title": "Argo Rollouts",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1430,
+      "title": "Sigstore",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1431,
+      "title": "Cosign",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1432,
+      "title": "In-Toto Attestation",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1433,
+      "title": "CycloneDX SBOM",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1434,
+      "title": "SPDX SBOM",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1435,
+      "title": "VEX Advisory",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1436,
+      "title": "Reproducible Builds",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1437,
+      "title": "Hermetic Build",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1438,
+      "title": "Nix Flakes",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1439,
+      "title": "Bazel Remote Cache",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1440,
+      "title": "Distroless Image",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1441,
+      "title": "Kubernetes Gateway API",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1442,
+      "title": "Karpenter Provisioning",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1443,
+      "title": "Cilium Network Policy",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1444,
+      "title": "eBPF Observability",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1445,
+      "title": "FinOps Showback",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1446,
+      "title": "Carbon-Aware Scheduling",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1447,
+      "title": "Green Software Pattern",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1448,
+      "title": "DORA Metrics",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1449,
+      "title": "SPACE Framework",
+      "domain": "devops_sre"
+    },
+    {
+      "id": 1450,
+      "title": "Team Topologies",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 1451,
+      "title": "Stream-aligned Team",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 1452,
+      "title": "Enabling Team",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 1453,
+      "title": "Platform Team",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 1454,
+      "title": "Team API",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 1455,
+      "title": "Inverse Conway Maneuver",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 1456,
+      "title": "Wardley Mapping",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 1457,
+      "title": "Architecture Decision Record",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 1458,
+      "title": "Request for Comments",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 1459,
+      "title": "Evolutionary Architecture",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 1460,
+      "title": "Architectural Fitness Function",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 1461,
+      "title": "Quality Attribute Scenario",
+      "domain": "architecture_style"
+    },
+    {
+      "id": 1462,
+      "title": "OpenAPI",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 1463,
+      "title": "AsyncAPI",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 1464,
+      "title": "JSON Schema",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 1465,
+      "title": "Connect RPC",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 1466,
+      "title": "GraphQL Federation",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 1467,
+      "title": "Supergraph",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 1468,
+      "title": "Data Contract",
+      "domain": "api_protocol"
+    },
+    {
+      "id": 1469,
+      "title": "Lakehouse",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1470,
+      "title": "Medallion Architecture",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1471,
+      "title": "Apache Iceberg",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1472,
+      "title": "Delta Lake",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1473,
+      "title": "Apache Hudi",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1474,
+      "title": "Apache Arrow",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1475,
+      "title": "Apache DataFusion",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1476,
+      "title": "DuckDB",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1477,
+      "title": "Polars Lazy Frame",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1478,
+      "title": "dbt Transformation",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1479,
+      "title": "Semantic Layer",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1480,
+      "title": "Reverse ETL",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1481,
+      "title": "React Server Actions",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 1482,
+      "title": "React Compiler Memo",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 1483,
+      "title": "View Transitions API",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 1484,
+      "title": "HTMX",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 1485,
+      "title": "Hypermedia-Driven Application",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 1486,
+      "title": "Astro Content Collections",
+      "domain": "frontend_ui"
+    },
+    {
+      "id": 1487,
+      "title": "Passkeys",
+      "domain": "security"
+    },
+    {
+      "id": 1488,
+      "title": "WebAuthn",
+      "domain": "security"
+    },
+    {
+      "id": 1489,
+      "title": "SPIFFE",
+      "domain": "security"
+    },
+    {
+      "id": 1490,
+      "title": "SPIRE Workload Identity",
+      "domain": "security"
+    },
+    {
+      "id": 1491,
+      "title": "Zanzibar Authorization",
+      "domain": "security"
+    },
+    {
+      "id": 1492,
+      "title": "ReBAC",
+      "domain": "security"
+    },
+    {
+      "id": 1493,
+      "title": "Open Policy Agent",
+      "domain": "security"
+    },
+    {
+      "id": 1494,
+      "title": "Policy as Code",
+      "domain": "security"
+    },
+    {
+      "id": 1495,
+      "title": "Cedar Policy",
+      "domain": "security"
+    },
+    {
+      "id": 1496,
+      "title": "Confidential Computing",
+      "domain": "security"
+    },
+    {
+      "id": 1497,
+      "title": "Trusted Execution Environment",
+      "domain": "security"
+    },
+    {
+      "id": 1498,
+      "title": "Post-Quantum Cryptography",
+      "domain": "security"
+    },
+    {
+      "id": 1499,
+      "title": "ML-KEM",
+      "domain": "security"
+    },
+    {
+      "id": 1500,
+      "title": "ML-DSA",
+      "domain": "security"
+    },
+    {
+      "id": 1501,
+      "title": "Hybrid TLS Post-Quantum",
+      "domain": "security"
+    },
+    {
+      "id": 1502,
+      "title": "Write Skew Control",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1503,
+      "title": "Phantom Read Control",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1504,
+      "title": "Lost Update Control",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1505,
+      "title": "Dirty Read Control",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1506,
+      "title": "Predicate Lock",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1507,
+      "title": "Next-Key Lock",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1508,
+      "title": "Gap Lock",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1509,
+      "title": "Intention Lock",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1510,
+      "title": "Hierarchical Locking",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1511,
+      "title": "Escalation Lock",
+      "domain": "data_storage"
+    },
+    {
+      "id": 1512,
+      "title": "Deadlock Detection",
+      "domain": "concurrency"
+    },
+    {
+      "id": 1513,
+      "title": "Deadlock Prevention",
+      "domain": "concurrency"
+    },
+    {
+      "id": 1514,
+      "title": "Wait-Die",
+      "domain": "concurrency"
+    },
+    {
+      "id": 1515,
+      "title": "Wound-Wait",
+      "domain": "concurrency"
+    },
+    {
+      "id": 1516,
+      "title": "Banker's Algorithm",
+      "domain": "concurrency"
+    },
+    {
+      "id": 1517,
+      "title": "Dining Philosophers Avoidance",
+      "domain": "concurrency"
+    },
+    {
+      "id": 1518,
+      "title": "Priority Inheritance",
+      "domain": "concurrency"
+    },
+    {
+      "id": 1519,
+      "title": "Priority Ceiling",
+      "domain": "concurrency"
+    },
+    {
+      "id": 1520,
+      "title": "Convoy Avoidance",
+      "domain": "concurrency"
+    },
+    {
+      "id": 1521,
+      "title": "Lock Convoy Break",
+      "domain": "concurrency"
+    },
+    {
+      "id": 1522,
+      "title": "False Sharing Avoidance",
+      "domain": "concurrency"
+    },
+    {
+      "id": 1523,
+      "title": "Cache Line Padding",
+      "domain": "concurrency"
+    },
+    {
+      "id": 1524,
+      "title": "NUMA Awareness",
+      "domain": "concurrency"
+    },
+    {
+      "id": 1525,
+      "title": "Thread Affinity",
+      "domain": "concurrency"
+    },
+    {
+      "id": 1526,
+      "title": "CPU Pinning",
+      "domain": "concurrency"
+    },
+    {
+      "id": 1527,
+      "title": "Huge Pages",
+      "domain": "performance"
+    },
+    {
+      "id": 1528,
+      "title": "Transparent Huge Pages Tune",
+      "domain": "performance"
+    },
+    {
+      "id": 1529,
+      "title": "Prefetch Intrinsic",
+      "domain": "performance"
+    },
+    {
+      "id": 1530,
+      "title": "Branchless Programming",
+      "domain": "performance"
+    },
+    {
+      "id": 1531,
+      "title": "SIMD Vectorization",
+      "domain": "performance"
+    },
+    {
+      "id": 1532,
+      "title": "Auto-Vectorization",
+      "domain": "performance"
+    },
+    {
+      "id": 1533,
+      "title": "Loop Unrolling",
+      "domain": "performance"
+    },
+    {
+      "id": 1534,
+      "title": "Loop Tiling",
+      "domain": "performance"
+    },
+    {
+      "id": 1535,
+      "title": "Loop Fusion",
+      "domain": "performance"
+    },
+    {
+      "id": 1536,
+      "title": "Loop Fission",
+      "domain": "performance"
+    },
+    {
+      "id": 1537,
+      "title": "Software Pipelining",
+      "domain": "performance"
+    },
+    {
+      "id": 1538,
+      "title": "Memory Pool Arena",
+      "domain": "performance"
+    },
+    {
+      "id": 1539,
+      "title": "Slab Allocator",
+      "domain": "performance"
+    },
+    {
+      "id": 1540,
+      "title": "Buddy Allocator",
+      "domain": "performance"
+    },
+    {
+      "id": 1541,
+      "title": "Jemalloc Tuning",
+      "domain": "performance"
+    },
+    {
+      "id": 1542,
+      "title": "Tcmalloc Tuning",
+      "domain": "performance"
+    },
+    {
+      "id": 1543,
+      "title": "Region-Based Allocation",
+      "domain": "performance"
+    },
+    {
+      "id": 1544,
+      "title": "Stack Allocation Preference",
+      "domain": "performance"
+    },
+    {
+      "id": 1545,
+      "title": "Small Object Optimization",
+      "domain": "performance"
+    },
+    {
+      "id": 1546,
+      "title": "SSO String",
+      "domain": "performance"
+    },
+    {
+      "id": 1547,
+      "title": "COW String Avoidance",
+      "domain": "performance"
+    },
+    {
+      "id": 1548,
+      "title": "Interning",
+      "domain": "performance"
+    },
+    {
+      "id": 1549,
+      "title": "String Intern Pool",
+      "domain": "performance"
+    },
+    {
+      "id": 1550,
+      "title": "Object Interning",
+      "domain": "performance"
+    },
+    {
+      "id": 1551,
+      "title": "Flyweight Intern",
+      "domain": "performance"
+    },
+    {
+      "id": 1552,
+      "title": "Packed Struct",
+      "domain": "performance"
+    },
+    {
+      "id": 1553,
+      "title": "Bit Field Packing",
+      "domain": "performance"
+    },
+    {
+      "id": 1554,
+      "title": "SoA Layout",
+      "domain": "performance"
+    },
+    {
+      "id": 1555,
+      "title": "AoS Layout",
+      "domain": "performance"
+    },
+    {
+      "id": 1556,
+      "title": "AoSoA Layout",
+      "domain": "performance"
+    },
+    {
+      "id": 1557,
+      "title": "Data-Oriented Design",
+      "domain": "performance"
+    },
+    {
+      "id": 1558,
+      "title": "ECS Architecture",
+      "domain": "performance"
+    },
+    {
+      "id": 1559,
+      "title": "Entity Component System",
+      "domain": "performance"
+    },
+    {
+      "id": 1560,
+      "title": "Dirty Flag",
+      "domain": "performance"
+    },
+    {
+      "id": 1561,
+      "title": "Spatial Hash",
+      "domain": "performance"
+    },
+    {
+      "id": 1562,
+      "title": "Sweep and Prune",
+      "domain": "performance"
+    },
+    {
+      "id": 1563,
+      "title": "BVH",
+      "domain": "performance"
+    },
+    {
+      "id": 1564,
+      "title": "Octree Culling",
+      "domain": "performance"
+    },
+    {
+      "id": 1565,
+      "title": "Frustum Culling",
+      "domain": "performance"
+    },
+    {
+      "id": 1566,
+      "title": "Occlusion Culling",
+      "domain": "performance"
+    },
+    {
+      "id": 1567,
+      "title": "LOD",
+      "domain": "performance"
+    },
+    {
+      "id": 1568,
+      "title": "Impostor Rendering",
+      "domain": "performance"
+    },
+    {
+      "id": 1569,
+      "title": "Instanced Draw",
+      "domain": "performance"
+    },
+    {
+      "id": 1570,
+      "title": "Indirect Draw",
+      "domain": "performance"
+    },
+    {
+      "id": 1571,
+      "title": "Compute Cull",
+      "domain": "performance"
+    },
+    {
+      "id": 1572,
+      "title": "GPU Driven Pipeline",
+      "domain": "performance"
+    },
+    {
+      "id": 1573,
+      "title": "Bindless Resources",
+      "domain": "performance"
+    },
+    {
+      "id": 1574,
+      "title": "Descriptor Indexing",
+      "domain": "performance"
+    },
+    {
+      "id": 1575,
+      "title": "Ring Buffer GPU",
+      "domain": "performance"
+    },
+    {
+      "id": 1576,
+      "title": "Triple Buffering",
+      "domain": "performance"
+    },
+    {
+      "id": 1577,
+      "title": "VSync",
+      "domain": "performance"
+    },
+    {
+      "id": 1578,
+      "title": "Frame Pacing",
+      "domain": "performance"
+    },
+    {
+      "id": 1579,
+      "title": "Fixed Timestep",
+      "domain": "performance"
+    },
+    {
+      "id": 1580,
+      "title": "Semi-Fixed Timestep",
+      "domain": "performance"
+    },
+    {
+      "id": 1581,
+      "title": "Spiral of Death Guard",
+      "domain": "performance"
+    },
+    {
+      "id": 1582,
+      "title": "Interpolation Render",
+      "domain": "performance"
+    },
+    {
+      "id": 1583,
+      "title": "Extrapolation Render",
+      "domain": "performance"
+    },
+    {
+      "id": 1584,
+      "title": "Client-Side Prediction",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1585,
+      "title": "Server Reconciliation",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1586,
+      "title": "Entity Interpolation",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1587,
+      "title": "Lag Compensation",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1588,
+      "title": "Snapshot Interpolation",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1589,
+      "title": "Delta Compression",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1590,
+      "title": "Interest Management",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1591,
+      "title": "Area of Interest",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1592,
+      "title": "Deterministic Lockstep",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1593,
+      "title": "Rollback Netcode",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1594,
+      "title": "GGPO Style Rollback",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1595,
+      "title": "Input Delay",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1596,
+      "title": "Command Frame",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1597,
+      "title": "Tick Rate Design",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1598,
+      "title": "Fixed-Point Sim",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1599,
+      "title": "Checksum Desync Detect",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1600,
+      "title": "Replay Determinism",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1601,
+      "title": "Seeded RNG",
+      "domain": "networking_game"
+    },
+    {
+      "id": 1602,
+      "title": "XORShift",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1603,
+      "title": "PCG Random",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1604,
+      "title": "xoshiro256",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1605,
+      "title": "Mersenne Twister",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1606,
+      "title": "ChaCha20 CSPRNG",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1607,
+      "title": "HMAC-DRBG",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1608,
+      "title": "Hash-DRBG",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1609,
+      "title": "Fortuna CSPRNG",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1610,
+      "title": "Reservoir Sampling",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1611,
+      "title": "Weighted Reservoir",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1612,
+      "title": "Vitter Algorithm",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1613,
+      "title": "Alias Method",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1614,
+      "title": "Walker Alias",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1615,
+      "title": "Rejection Sampling",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1616,
+      "title": "Inverse Transform Sample",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1617,
+      "title": "Box-Muller",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1618,
+      "title": "Ziggurat",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1619,
+      "title": "Marsaglia Polar",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1620,
+      "title": "Kahan Summation",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1621,
+      "title": "Neumaier Sum",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1622,
+      "title": "Pairwise Sum",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1623,
+      "title": "Compensated Horner",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1624,
+      "title": "Fast Inverse Square Root Awareness",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1625,
+      "title": "CORDIC",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1626,
+      "title": "Quake Fast InvSqrt Historical",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1627,
+      "title": "Softmax Stable",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1628,
+      "title": "Log-Sum-Exp Trick",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1629,
+      "title": "Log1p Expm1",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1630,
+      "title": "Fused Multiply-Add",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1631,
+      "title": "Welford Online Variance",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1632,
+      "title": "Parallel Welford",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1633,
+      "title": "Chan Covariance",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1634,
+      "title": "Streaming Percentile",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1635,
+      "title": "P2 Algorithm",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1636,
+      "title": "Greenwald-Khanna",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1637,
+      "title": "CKMS Quantile",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1638,
+      "title": "DDSketch",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1639,
+      "title": "HdrHistogram",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1640,
+      "title": "Exponential Histogram",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1641,
+      "title": "DDSketch Mapping",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1642,
+      "title": "T-Digest Merge",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1643,
+      "title": "Count-Min Conservative",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1644,
+      "title": "Count Sketch",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1645,
+      "title": "AMS Sketch",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1646,
+      "title": "Flajolet-Martin",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1647,
+      "title": "Stochastic Averaging HLL",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1648,
+      "title": "HyperLogLog++",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1649,
+      "title": "Sliding HLL",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1650,
+      "title": "Heavy Hitters",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1651,
+      "title": "Space-Saving",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1652,
+      "title": "Lossy Counting",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1653,
+      "title": "Sticky Sampling",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1654,
+      "title": "Misra-Gries",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1655,
+      "title": "Frequent Items",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1656,
+      "title": "Top-K Heap",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1657,
+      "title": "Count-Min Top-K",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1658,
+      "title": "Reservoir Top-K",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1659,
+      "title": "Priority Sampling",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1660,
+      "title": "VarOpt Sampling",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1661,
+      "title": "Systematic Sampling",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1662,
+      "title": "Stratified Sampling",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1663,
+      "title": "Cluster Sampling",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1664,
+      "title": "Importance Sampling",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1665,
+      "title": "Control Variates",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1666,
+      "title": "Antithetic Variates",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1667,
+      "title": "Quasi-Monte Carlo",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1668,
+      "title": "Sobol Sequence",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1669,
+      "title": "Halton Sequence",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1670,
+      "title": "Latin Hypercube",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1671,
+      "title": "Bootstrap Resample",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1672,
+      "title": "Jackknife",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1673,
+      "title": "Cross-Validation k-Fold",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1674,
+      "title": "Leave-One-Out CV",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1675,
+      "title": "Nested CV",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1676,
+      "title": "Time-Series CV",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1677,
+      "title": "Walk-Forward Validation",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1678,
+      "title": "Purged K-Fold",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1679,
+      "title": "Combinatorial Purged CV",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1680,
+      "title": "Embargo Period",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1681,
+      "title": "Triple Barrier Label",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1682,
+      "title": "Meta-Labeling",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1683,
+      "title": "Fractionally Differentiated Features",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1684,
+      "title": "Stationarity Test ADF",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1685,
+      "title": "KPSS Test",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1686,
+      "title": "Cointegration Engle-Granger",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1687,
+      "title": "Johansen Test",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1688,
+      "title": "Kalman Pairs",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1689,
+      "title": "OU Process Fit",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1690,
+      "title": "Half-Life Estimate",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1691,
+      "title": "Risk Parity",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1692,
+      "title": "Black-Litterman",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1693,
+      "title": "Mean-Variance Markowitz",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1694,
+      "title": "Kelly Criterion",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1695,
+      "title": "Fractional Kelly",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1696,
+      "title": "VaR Historical",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1697,
+      "title": "VaR Parametric",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1698,
+      "title": "CVaR",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1699,
+      "title": "Expected Shortfall",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1700,
+      "title": "Stress Scenario",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1701,
+      "title": "Reverse Stress",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1702,
+      "title": "Monte Carlo VaR",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1703,
+      "title": "Filtered Historical Simulation",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1704,
+      "title": "GARCH(1,1)",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1705,
+      "title": "EWMA Volatility",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1706,
+      "title": "Parkinson Estimator",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1707,
+      "title": "Garman-Klass",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1708,
+      "title": "Yang-Zhang",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1709,
+      "title": "Realized Variance",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1710,
+      "title": "Bipower Variation",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1711,
+      "title": "Jump Detection",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1712,
+      "title": "Hawkes Process",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1713,
+      "title": "Order Book Imbalance",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1714,
+      "title": "VPIN",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1715,
+      "title": "Kyle Lambda",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1716,
+      "title": "Almgren-Chriss",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1717,
+      "title": "TWAP",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1718,
+      "title": "VWAP",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1719,
+      "title": "POV Execution",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1720,
+      "title": "Implementation Shortfall",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1721,
+      "title": "Arrival Price",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1722,
+      "title": "Smart Order Router",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1723,
+      "title": "Midpoint Peg",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1724,
+      "title": "Iceberg Order",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1725,
+      "title": "Hidden Liquidity",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1726,
+      "title": "Queue Position Model",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1727,
+      "title": "Maker-Taker",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1728,
+      "title": "Payment for Order Flow Awareness",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1729,
+      "title": "Best Execution",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1730,
+      "title": "Reg NMS Awareness",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1731,
+      "title": "SIP vs Direct Feed",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1732,
+      "title": "Clock Sync PTP",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1733,
+      "title": "NTP Stratum",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1734,
+      "title": "GPS Time",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1735,
+      "title": "Leap Second Handling",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1736,
+      "title": "Monotonic Clock",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1737,
+      "title": "Wall Clock vs Mono",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1738,
+      "title": "TSC Calibration",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1739,
+      "title": "RDTSC Fence",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1740,
+      "title": "mfence lfence",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1741,
+      "title": "Memory Barrier",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1742,
+      "title": "Acquire-Release",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1743,
+      "title": "Seq-Cst",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1744,
+      "title": "Relaxed Atom",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1745,
+      "title": "Consume Ordering",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1746,
+      "title": "ABA Problem Guard",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1747,
+      "title": "Tagged Pointer",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1748,
+      "title": "DCAS",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1749,
+      "title": "LL/SC",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1750,
+      "title": "Transactional Memory HTM",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1751,
+      "title": "RTM Fallback",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1752,
+      "title": "Lock Elision",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1753,
+      "title": "Adaptive Lock",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1754,
+      "title": "Ticket Lock",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1755,
+      "title": "MCS Lock",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1756,
+      "title": "CLH Lock",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1757,
+      "title": "Anderson Array Lock",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1758,
+      "title": "Queue Lock",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1759,
+      "title": "Reader-Writer Lock",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1760,
+      "title": "Seqlock",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1761,
+      "title": "RCU",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1762,
+      "title": "QSBR",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1763,
+      "title": "EBR",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1764,
+      "title": "PEBR",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1765,
+      "title": "Hazard Pointer Retire",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1766,
+      "title": "Pass The Buck",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1767,
+      "title": "Interval-Based Reclamation",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1768,
+      "title": "Drop-the-Mark",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1769,
+      "title": "New-After-Free Guard",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1770,
+      "title": "Use-After-Free Sanitizer",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1771,
+      "title": "ASan",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1772,
+      "title": "TSan",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1773,
+      "title": "MSan",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1774,
+      "title": "UBSan",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1775,
+      "title": "LSan",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1776,
+      "title": "HWASan",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1777,
+      "title": "Valgrind Memcheck",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1778,
+      "title": "Helgrind",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1779,
+      "title": "DRD",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1780,
+      "title": "rr Debugger",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1781,
+      "title": "Time-Travel Debug",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1782,
+      "title": "Record Replay",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1783,
+      "title": "Deterministic Replay",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1784,
+      "title": "Core Dump Pipeline",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1785,
+      "title": "Minidump",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1786,
+      "title": "Breakpad",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1787,
+      "title": "Crashpad",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1788,
+      "title": "Sentry Breadcrumb",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1789,
+      "title": "Error Tracking",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1790,
+      "title": "Release Health",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1791,
+      "title": "Session Replay Privacy",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1792,
+      "title": "PII Scrubbing",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1793,
+      "title": "Tokenization of Secrets",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1794,
+      "title": "Format-Preserving Encryption",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1795,
+      "title": "Homomorphic Encryption Awareness",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1796,
+      "title": "Secure Multiparty Computation",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1797,
+      "title": "Differential Privacy",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1798,
+      "title": "k-Anonymity",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1799,
+      "title": "l-Diversity",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1800,
+      "title": "t-Closeness",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1801,
+      "title": "Purpose Limitation",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1802,
+      "title": "Data Minimization",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1803,
+      "title": "Right to Erasure Pipeline",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1804,
+      "title": "Consent Ledger",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1805,
+      "title": "Privacy by Design",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1806,
+      "title": "Privacy by Default",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1807,
+      "title": "Data Protection Impact Assessment",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1808,
+      "title": "Records of Processing",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1809,
+      "title": "Cross-Border Transfer SCC",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1810,
+      "title": "Field-Level Encryption",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1811,
+      "title": "Application-Level Encryption",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1812,
+      "title": "Transparent Data Encryption",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1813,
+      "title": "Column Encryption",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1814,
+      "title": "Always Encrypted",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1815,
+      "title": "Client-Side Encryption",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1816,
+      "title": "Zero-Knowledge Proof",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1817,
+      "title": "zk-SNARK Awareness",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1818,
+      "title": "zk-STARK Awareness",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1819,
+      "title": "Merkle Proof",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1820,
+      "title": "Inclusion Proof",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1821,
+      "title": "Accumulator",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1822,
+      "title": "Verkle Tree Awareness",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1823,
+      "title": "Sparse Merkle Tree",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1824,
+      "title": "Patricia Merkle Trie",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1825,
+      "title": "State Root",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1826,
+      "title": "Receipt Root",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1827,
+      "title": "Uncle/Ommer Awareness",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1828,
+      "title": "Finality Gadget",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1829,
+      "title": "Casper FFG Awareness",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1830,
+      "title": "LMD-GHOST",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1831,
+      "title": "Longest Chain",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1832,
+      "title": "GHOST",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1833,
+      "title": "Selfish Mining Awareness",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1834,
+      "title": "Nothing-at-Stake Awareness",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1835,
+      "title": "Slashing",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1836,
+      "title": "Weak Subjectivity",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1837,
+      "title": "Light Client",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1838,
+      "title": "Fraud Proof",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1839,
+      "title": "Validity Proof",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1840,
+      "title": "Optimistic Rollup",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1841,
+      "title": "ZK Rollup",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1842,
+      "title": "Validium",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1843,
+      "title": "Plasma Awareness",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1844,
+      "title": "State Channel",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1845,
+      "title": "Payment Channel",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1846,
+      "title": "HTLC",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1847,
+      "title": "Atomic Swap",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1848,
+      "title": "Hashed Timelock",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1849,
+      "title": "Watchtower",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1850,
+      "title": "Watchdog Channel",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1851,
+      "title": "Commit-Reveal",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1852,
+      "title": "Vickrey Auction",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1853,
+      "title": "English Auction",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1854,
+      "title": "Dutch Auction",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1855,
+      "title": "Sealed Bid",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1856,
+      "title": "Second Price",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1857,
+      "title": "Mechanism Design",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1858,
+      "title": "Incentive Compatibility",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1859,
+      "title": "Strategy-Proofness",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1860,
+      "title": "Revelation Principle",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1861,
+      "title": "Myerson Auction",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1862,
+      "title": "Reserve Price",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1863,
+      "title": "Clearing Price",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1864,
+      "title": "Uniform Price Auction",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1865,
+      "title": "Discriminatory Auction",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1866,
+      "title": "Batch Auction",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1867,
+      "title": "Frequent Batch Auction",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1868,
+      "title": "Continuous Double Auction",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1869,
+      "title": "Order Matching Price-Time",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1870,
+      "title": "Pro-Rata Match",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1871,
+      "title": "Size-Time Priority",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1872,
+      "title": "Self-Match Prevention",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1873,
+      "title": "Cancel-Replace",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1874,
+      "title": "Mass Quote",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1875,
+      "title": "Market Maker Protection",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1876,
+      "title": "Fat Finger Collar",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1877,
+      "title": "Price Band",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1878,
+      "title": "Trading Halt",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1879,
+      "title": "Circuit Breaker Market",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1880,
+      "title": "Kill Switch",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1881,
+      "title": "Drop Copy",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1882,
+      "title": "FIX Session",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1883,
+      "title": "SBE Encoding",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1884,
+      "title": "Simple Binary Encoding",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1885,
+      "title": "SOFH",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1886,
+      "title": "FAST Protocol",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1887,
+      "title": "ITCH",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1888,
+      "title": "OUCH",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1889,
+      "title": "PITCH",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1890,
+      "title": "Multicast Market Data",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1891,
+      "title": "Gap Fill Retransmit",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1892,
+      "title": "Sequence Gap Detect",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1893,
+      "title": "HeartbtInt",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1894,
+      "title": "Test Request",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1895,
+      "title": "Resend Request",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1896,
+      "title": "PossDupFlag",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1897,
+      "title": "PossResend",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1898,
+      "title": "BeginString",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1899,
+      "title": "SenderCompID",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1900,
+      "title": "TargetCompID",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1901,
+      "title": "MsgSeqNum Discipline",
+      "domain": "algorithm"
+    },
+    {
+      "id": 1902,
+      "title": "Admin vs App Messages",
+      "domain": "algorithm"
     }
   ]
 }
