@@ -252,6 +252,22 @@
       background: #fff;
       overflow: hidden;
     }
+    body.cq-fs-on { overflow: hidden; }
+    body.cq-fs-on #cq-work {
+      position: fixed;
+      inset: 56px 0 0;
+      z-index: 30;
+      margin: 0;
+      border-radius: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    body.cq-fs-on #cq-work .console { flex: 1; min-height: 0; }
+    body.cq-fs-on #cq-work .console-editor,
+    body.cq-fs-on #cq-work textarea { min-height: 100%; height: 100%; resize: none; }
+    body.cq-fs-on .split > .card:first-child,
+    body.cq-fs-on #cq-recents-card { display: none; }
     .console:hover, .console:focus-within {
       border-color: var(--accent);
     }
@@ -287,6 +303,17 @@
     }
     .console-play:hover { background: var(--primary-hover); }
     .console-play:disabled { opacity: 0.4; cursor: not-allowed; }
+    .console-popup {
+      background: #fff;
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+    .console-popup:hover { background: #eff6ff; color: var(--primary-hover); }
+    .console:hover .console-popup,
+    .console:focus-within .console-popup {
+      opacity: 1;
+      pointer-events: auto;
+    }
     .console-editor {
       position: relative;
       min-height: 220px;
@@ -325,17 +352,82 @@
       word-break: break-word;
     }
     .console textarea:focus { outline: none; box-shadow: none; border-color: transparent; }
-    .sql-kw { color: #1d4ed8; font-weight: 600; }
+    .sql-kw { color: #1d4ed8; font-weight: 400; }
     .sql-str { color: #047857; }
     .sql-cmt { color: #64748b; font-style: italic; }
     .sql-num { color: #b45309; }
     .cq-stmt-active {
       background: rgba(37, 99, 235, 0.10);
-      box-shadow: inset 3px 0 0 var(--primary);
       border-radius: 2px;
       box-decoration-break: clone;
       -webkit-box-decoration-break: clone;
     }
+    .result-card { margin-top: 12px; }
+    .result-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 8px; }
+    .result-wrap {
+      overflow: auto;
+      max-height: min(56vh, 28rem);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+    }
+    .result-wrap.expanded { max-height: none; }
+    .result-table {
+      width: 100%;
+      min-width: max-content;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .result-table th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #f1f5f9;
+      box-shadow: 0 1px 0 var(--line);
+    }
+    .result-table th, .result-table td {
+      white-space: nowrap;
+      max-width: 22rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .result-table td:hover { white-space: normal; overflow: visible; }
+    #cq-pop-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+    }
+    .cq-pop {
+      pointer-events: auto;
+      position: absolute;
+      width: min(920px, calc(100vw - 32px));
+      max-height: min(72vh, 640px);
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+    .cq-pop.expanded {
+      inset: 72px 16px 16px !important;
+      width: auto;
+      max-height: none;
+    }
+    .cq-pop-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+      background: #f8fafc;
+      cursor: move;
+    }
+    .cq-pop-head b { font-size: 12px; font-weight: 600; }
+    .cq-pop-head .muted { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 11px; }
+    .cq-pop-body { overflow: auto; flex: 1; padding: 10px; min-height: 0; }
+    .cq-pop-body .result-wrap { max-height: min(52vh, 24rem); }
     .console-hint { margin: 8px 0 0; font-size: 12px; }
     kbd {
       font-family: var(--mono);
@@ -436,31 +528,39 @@
         <div id="cq-crud-confirm"></div>
         <div id="cq-table-hist"></div>
       </div>
-      <div class="card">
-        <p class="sidebar-title">Query console</p>
+      <div class="card" id="cq-work">
+        <div class="row" style="justify-content:space-between">
+          <p class="sidebar-title" style="margin:0">Query console</p>
+          <button type="button" class="btn" id="cq-fs" title="Full screen (Esc to exit)">Full screen</button>
+        </div>
         <div class="console" id="cq-console">
           <div class="console-rail">
             <button type="button" id="cq-play" class="console-play" title="Run selected query (Ctrl+Enter)" aria-label="Run selected query">
               <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path fill="currentColor" d="M2 1.2v7.6L8.6 5z"/></svg>
             </button>
+            <button type="button" id="cq-popup-run" class="console-play console-popup" title="Run selected query in a result pop-up" aria-label="Run selected query in a pop-up">
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" d="M3.2 2.2h4.6v4.6H3.2z"/><path fill="currentColor" d="M1.6 3.8h1.2v4.6H6.2V9.6H1.6z"/></svg>
+            </button>
           </div>
           <div class="console-editor">
             <pre class="console-hl" id="cq-hl" aria-hidden="true"></pre>
-            <textarea id="cq-sql" spellcheck="false" autocomplete="off" autocapitalize="off" aria-keyshortcuts="Control+Enter Meta+Enter">SELECT * FROM cam.loan_folder_mapping LIMIT 100</textarea>
+            <textarea id="cq-sql" spellcheck="false" autocomplete="off" autocapitalize="off" aria-keyshortcuts="Control+Enter Meta+Enter Control+s Meta+s">SELECT * FROM cam.loan_folder_mapping LIMIT 100</textarea>
           </div>
         </div>
-        <p class="console-hint muted" id="cq-console-hint">Select a statement, then click the play icon or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to run it. Console stays SELECT-only.</p>
+        <p class="console-hint muted" id="cq-console-hint">Select a statement, then click play, the pop-up run icon, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. <kbd>Ctrl</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.</p>
+        <p class="muted" id="cq-draft-status" style="margin:4px 0 0;font-size:12px"></p>
         <div id="cq-lint" class="lint-box muted" aria-live="polite">Linting…</div>
         <div class="row" style="margin-top:10px">
           <label>Row limit <input id="cq-limit" type="number" min="10" max="1000" value="200" step="10" style="width:7rem" /></label>
           <button class="btn primary" id="cq-run">Run query</button>
-          <button class="btn" id="cq-save">Save to recents</button>
+          <button class="btn" id="cq-run-pop">Run in pop-up</button>
+          <button class="btn" id="cq-save">Save</button>
         </div>
       </div>
     </div>
     <div id="cq-status" style="margin-top:12px"></div>
     <div id="cq-results"></div>
-    <div class="card" style="margin-top:12px">
+    <div class="card" id="cq-recents-card" style="margin-top:12px">
       <div class="row">
         <h3 class="sidebar-title" style="margin:0">Recent queries</h3>
         <button class="btn danger" id="cq-clear">Clear all</button>
@@ -468,6 +568,7 @@
       <div id="cq-recents"></div>
     </div>
   </section>
+  <div id="cq-pop-layer"></div>
 
 <script>
 const PALETTE = ["#0b1f33","#1d4ed8","#2563eb","#334155","#0f4c81","#475569","#1e3a5f","#16324d","#64748b","#0f172a"];
@@ -524,8 +625,8 @@ function tableHTML(rows) {
   if (!rows.length) return `<p class="muted">No rows.</p>`;
   const cols = Object.keys(rows[0]);
   const head = cols.map(c => `<th>${esc(c)}</th>`).join("");
-  const body = rows.map(r => `<tr>${cols.map(c => `<td>${esc(cell(r[c]))}</td>`).join("")}</tr>`).join("");
-  return `<div style="overflow:auto"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  const body = rows.map(r => `<tr>${cols.map(c => `<td title="${esc(cell(r[c]))}">${esc(cell(r[c]))}</td>`).join("")}</tr>`).join("");
+  return `<div class="result-wrap"><table class="result-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
 function setHealthPill(kind, label) {
@@ -620,6 +721,7 @@ async function boot() {
   }
   await loadSchemas();
   await loadRecents();
+  await restoreConsoleDraft();
   lintQuery();
   refreshConsoleChrome();
 }
@@ -1039,6 +1141,7 @@ function importCrudTemplate(verb) {
   document.getElementById("cq-sql").value = pack.sql;
   lintQuery();
   refreshConsoleChrome();
+  persistConsoleDraft(false);
   const hint = document.getElementById("cq-tpl-hint");
   if (hint) hint.textContent = pack.hint || "";
   if (verb === "create") renderInsertForm();
@@ -1197,6 +1300,7 @@ function refreshConsoleChrome() {
 function placePlayButton() {
   const ta = document.getElementById("cq-sql");
   const play = document.getElementById("cq-play");
+  const pop = document.getElementById("cq-popup-run");
   if (!ta || !play) return;
   const st = selectConsoleStatement(ta.value, ta.selectionStart);
   const lead = ta.value.slice(st.start).search(/\S/);
@@ -1208,14 +1312,74 @@ function placePlayButton() {
     lineHeight = parseFloat(cs.fontSize) * 1.5 || 21;
   }
   const pad = parseFloat(cs.paddingTop) || 10;
-  play.style.top = `${Math.max(6, pad + (line - 1) * lineHeight - ta.scrollTop)}px`;
+  const top = Math.max(6, pad + (line - 1) * lineHeight - ta.scrollTop);
+  play.style.top = `${top}px`;
   play.hidden = !st.sql;
+  if (pop) {
+    pop.style.top = `${top + 24}px`;
+    pop.hidden = !st.sql;
+  }
 }
 
 let lintTimer = null;
+let draftTimer = null;
 function scheduleLint() {
   clearTimeout(lintTimer);
   lintTimer = setTimeout(lintQuery, 280);
+  refreshConsoleChrome();
+  scheduleConsoleDraft();
+}
+function scheduleConsoleDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => persistConsoleDraft(false), 900);
+}
+function consoleDraftPayload() {
+  return {
+    sql: document.getElementById("cq-sql").value,
+    database: document.getElementById("cq-db").value,
+    row_limit: Number(document.getElementById("cq-limit").value) || 200,
+  };
+}
+async function persistConsoleDraft(alsoRecent) {
+  const payload = consoleDraftPayload();
+  try {
+    await api("/api/console-draft", {method: "PUT", body: JSON.stringify(payload)});
+    const stamp = document.getElementById("cq-draft-status");
+    if (stamp) stamp.textContent = alsoRecent ? "Saved last work and recents." : "Last work saved.";
+    if (alsoRecent && payload.sql.trim()) {
+      await api("/api/recents", {method: "POST", body: JSON.stringify({
+        database: payload.database,
+        sql: payload.sql,
+      })});
+      loadRecents();
+    }
+  } catch (e) {
+    const stamp = document.getElementById("cq-draft-status");
+    if (stamp) stamp.textContent = e.message;
+  }
+}
+async function restoreConsoleDraft() {
+  try {
+    const data = await api("/api/console-draft");
+    const draft = data.draft || {};
+    if (!draft.sql) return;
+    document.getElementById("cq-sql").value = draft.sql;
+    if (draft.row_limit) document.getElementById("cq-limit").value = draft.row_limit;
+    const db = document.getElementById("cq-db");
+    if (draft.database && [...db.options].some(o => o.value === draft.database)) {
+      db.value = draft.database;
+      await loadSchemas();
+    }
+    const stamp = document.getElementById("cq-draft-status");
+    if (stamp) stamp.textContent = "Restored last work.";
+  } catch (e) {
+    /* first visit has no draft */
+  }
+}
+function setConsoleFullscreen(on) {
+  document.body.classList.toggle("cq-fs-on", on);
+  const btn = document.getElementById("cq-fs");
+  if (btn) btn.textContent = on ? "Exit full screen" : "Full screen";
   refreshConsoleChrome();
 }
 function renderLint(report) {
@@ -1256,6 +1420,11 @@ document.getElementById("cq-sql").addEventListener("keydown", e => {
     runQuery();
     return;
   }
+  if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) {
+    e.preventDefault();
+    persistConsoleDraft(true);
+    return;
+  }
   if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault();
     const ta = e.target;
@@ -1264,14 +1433,20 @@ document.getElementById("cq-sql").addEventListener("keydown", e => {
     scheduleLint();
   }
 });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && document.body.classList.contains("cq-fs-on")) {
+    setConsoleFullscreen(false);
+  }
+});
 if (/Mac|iPhone|iPad/.test(navigator.platform || "")) {
   const hint = document.getElementById("cq-console-hint");
-  if (hint) hint.innerHTML = "Select a statement, then click the play icon or press <kbd>⌘</kbd>+<kbd>Enter</kbd> to run it. Console stays SELECT-only.";
+  if (hint) hint.innerHTML = "Select a statement, then click play, the pop-up run icon, or <kbd>⌘</kbd>+<kbd>Enter</kbd>. <kbd>⌘</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.";
   const play = document.getElementById("cq-play");
   if (play) play.title = "Run selected query (⌘+Enter)";
 }
 
-async function runQuery() {
+async function runQuery(opts = {}) {
+  const popup = !!opts.popup || document.body.classList.contains("cq-fs-on");
   const status = document.getElementById("cq-status");
   const sql = consoleSql();
   show(status, `<p class="muted">Running query…</p>`);
@@ -1284,27 +1459,51 @@ async function runQuery() {
         row_limit: Number(document.getElementById("cq-limit").value),
       }),
     });
-    renderQuery();
+    persistConsoleDraft(false);
+    if (popup) {
+      openResultPopup(state.cq);
+      show(status, `<p class="muted">${state.cq.row_count} row(s) in pop-up.</p>`);
+    } else {
+      renderQuery();
+      const out = document.getElementById("cq-results");
+      if (out) out.scrollIntoView({behavior: "smooth", block: "nearest"});
+    }
     loadRecents();
   } catch (e) {
     show(status, `<div class="err">${esc(e.message)}</div>`);
   }
 }
-document.getElementById("cq-run").addEventListener("click", runQuery);
-document.getElementById("cq-play").addEventListener("click", runQuery);
-document.getElementById("cq-save").addEventListener("click", async () => {
-  try {
-    await api("/api/recents", {method: "POST", body: JSON.stringify({
-      database: document.getElementById("cq-db").value,
-      sql: document.getElementById("cq-sql").value,
-    })});
-    loadRecents();
-    show(document.getElementById("cq-status"), `<div class="ok">Saved to recents.</div>`);
-  } catch (e) {
-    show(document.getElementById("cq-status"), `<div class="err">${esc(e.message)}</div>`);
-  }
+document.getElementById("cq-run").addEventListener("click", () => runQuery());
+document.getElementById("cq-play").addEventListener("click", () => runQuery());
+document.getElementById("cq-popup-run").addEventListener("click", () => runQuery({popup: true}));
+document.getElementById("cq-run-pop").addEventListener("click", () => runQuery({popup: true}));
+document.getElementById("cq-save").addEventListener("click", () => persistConsoleDraft(true));
+document.getElementById("cq-fs").addEventListener("click", () => {
+  setConsoleFullscreen(!document.body.classList.contains("cq-fs-on"));
 });
+document.getElementById("cq-limit").addEventListener("change", () => persistConsoleDraft(false));
+document.getElementById("cq-db").addEventListener("change", () => persistConsoleDraft(false));
 
+let popZ = 50;
+let popN = 0;
+function downloadRows(rows, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(rows, null, 2)], {type:"application/json"}));
+  a.download = name || "custom_query_results.json";
+  a.click();
+}
+function bindResultToolbar(root, rows) {
+  const wrap = root.querySelector(".result-wrap");
+  const exp = root.querySelector("[data-expand-table]");
+  if (exp && wrap) exp.addEventListener("click", () => {
+    wrap.classList.toggle("expanded");
+    exp.textContent = wrap.classList.contains("expanded") ? "Collapse table" : "Expand table";
+  });
+  const pop = root.querySelector("[data-pop-table]");
+  if (pop) pop.addEventListener("click", () => openResultPopup(state.cq));
+  const dl = root.querySelector("[data-dl-table]");
+  if (dl) dl.addEventListener("click", () => downloadRows(rows));
+}
 function renderQuery() {
   const r = state.cq;
   const status = document.getElementById("cq-status");
@@ -1328,17 +1527,65 @@ function renderQuery() {
   } else if (r.rows.length) {
     edit = `<p class="muted">Editing is available only for a single-table SELECT.</p>`;
   }
-  out.innerHTML = `${tableHTML(r.rows)}
-    ${r.rows.length ? `<p><button class="btn" id="cq-dl">Download JSON</button></p>` : ""}
-    ${edit}`;
-  const dl = document.getElementById("cq-dl");
-  if (dl) dl.addEventListener("click", () => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(r.rows, null, 2)], {type:"application/json"}));
-    a.download = "custom_query_results.json";
-    a.click();
-  });
+  out.innerHTML = `<div class="card result-card">
+    <div class="result-toolbar">
+      <button class="btn" data-expand-table>Expand table</button>
+      <button class="btn" data-pop-table>Pop out</button>
+      ${r.rows.length ? `<button class="btn" data-dl-table>Download JSON</button>` : ""}
+    </div>
+    ${tableHTML(r.rows)}
+  </div>${edit}`;
+  bindResultToolbar(out, r.rows);
   if (r.editable && r.rows.length) bindCqEdit();
+}
+function openResultPopup(result) {
+  const layer = document.getElementById("cq-pop-layer");
+  if (!layer || !result) return;
+  popN += 1;
+  popZ += 1;
+  const id = `cq-pop-${popN}`;
+  const left = 24 + ((popN - 1) % 5) * 28;
+  const top = 80 + ((popN - 1) % 5) * 28;
+  const snippet = (result.sql || "").replace(/\s+/g, " ").slice(0, 80);
+  const el = document.createElement("div");
+  el.className = "cq-pop";
+  el.id = id;
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
+  el.style.zIndex = String(popZ);
+  el.innerHTML = `<div class="cq-pop-head">
+    <b>${esc(result.database || "result")}</b>
+    <span class="muted" title="${esc(result.sql || "")}">${esc(snippet)} · ${esc(result.row_count)} row(s)</span>
+    <button type="button" class="btn" data-pop-expand>Expand</button>
+    <button type="button" class="btn" data-pop-dl>JSON</button>
+    <button type="button" class="btn" data-pop-close>Close</button>
+  </div>
+  <div class="cq-pop-body">${tableHTML(result.rows || [])}</div>`;
+  layer.appendChild(el);
+  el.addEventListener("mousedown", () => { popZ += 1; el.style.zIndex = String(popZ); });
+  el.querySelector("[data-pop-close]").addEventListener("click", () => el.remove());
+  el.querySelector("[data-pop-expand]").addEventListener("click", ev => {
+    el.classList.toggle("expanded");
+    ev.currentTarget.textContent = el.classList.contains("expanded") ? "Restore" : "Expand";
+  });
+  el.querySelector("[data-pop-dl]").addEventListener("click", () => downloadRows(result.rows || []));
+  const head = el.querySelector(".cq-pop-head");
+  head.addEventListener("mousedown", ev => {
+    if (ev.target.closest("button") || el.classList.contains("expanded")) return;
+    const x = ev.clientX - el.offsetLeft;
+    const y = ev.clientY - el.offsetTop;
+    function move(e) {
+      el.style.left = `${Math.max(8, e.clientX - x)}px`;
+      el.style.top = `${Math.max(8, e.clientY - y)}px`;
+    }
+    function up() {
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", up);
+    }
+    document.addEventListener("mousemove", move);
+    document.addEventListener("mouseup", up);
+  });
+  el.scrollIntoView({behavior: "smooth", block: "nearest"});
 }
 
 function bindCqEdit() {
@@ -1533,6 +1780,7 @@ async function loadRecents() {
     loadSchemas();
     lintQuery();
     refreshConsoleChrome();
+    persistConsoleDraft(false);
   }));
   box.querySelectorAll("[data-rm]").forEach(btn => btn.addEventListener("click", async () => {
     await api(`/api/recents/${btn.dataset.rm}`, {method: "DELETE"});

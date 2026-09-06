@@ -55,6 +55,8 @@ from loan_id_resolver import (
     list_schemas,
     list_tables,
     load_recent_queries,
+    load_console_draft,
+    save_console_draft,
     apply_local_credentials,
     clear_local_credentials,
     credentials_status,
@@ -147,6 +149,12 @@ class LintRequest(BaseModel):
 class RecentQueryRequest(BaseModel):
     database: str
     sql: str
+
+
+class ConsoleDraftRequest(BaseModel):
+    sql: str = ""
+    database: str = ""
+    row_limit: int = 200
 
 
 class CredentialsRequest(BaseModel):
@@ -459,6 +467,16 @@ def clear_recents() -> Dict[str, Any]:
 @app.delete("/api/recents/{query_id}")
 def delete_recent(query_id: str) -> Dict[str, Any]:
     return {"queries": remove_recent_query(query_id)}
+
+
+@app.get("/api/console-draft")
+def get_console_draft() -> Dict[str, Any]:
+    return {"draft": load_console_draft()}
+
+
+@app.put("/api/console-draft")
+def put_console_draft(req: ConsoleDraftRequest) -> Dict[str, Any]:
+    return {"draft": save_console_draft(req.sql, req.database, req.row_limit)}
 
 
 @app.put("/api/generic-row")

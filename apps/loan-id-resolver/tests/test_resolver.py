@@ -365,7 +365,12 @@ def test_health_and_meta_without_database() -> None:
     os.close(handle)
     os.unlink(path)
     old_file = lir.CREDENTIALS_FILE
+    old_draft = lir.CONSOLE_DRAFT_FILE
+    draft_handle, draft_path = tempfile.mkstemp(suffix=".json")
+    os.close(draft_handle)
+    os.unlink(draft_path)
     lir.CREDENTIALS_FILE = path
+    lir.CONSOLE_DRAFT_FILE = draft_path
     os.environ.pop("PGHOST", None)
     os.environ.pop("PGPASSWORD", None)
     from fastapi.testclient import TestClient
@@ -422,7 +427,21 @@ def test_health_and_meta_without_database() -> None:
         assert b"refreshConsoleChrome" in page.content
         assert b"cq-stmt-active" in page.content
         assert b"sql-kw" in page.content
+        assert b"id=\"cq-hl\"" in page.content or b'id="cq-hl"' in page.content
+        assert b"id=\"cq-popup-run\"" in page.content or b'id="cq-popup-run"' in page.content
+        assert b"id=\"cq-fs\"" in page.content or b'id="cq-fs"' in page.content
+        assert b"id=\"cq-pop-layer\"" in page.content or b'id="cq-pop-layer"' in page.content
+        assert b"result-wrap" in page.content
+        assert b"saveConsoleDraft" in page.content or b"persistConsoleDraft" in page.content
+        assert b"openResultPopup" in page.content
+        assert b"inset 3px 0 0" not in page.content
         assert b"ctrlKey" in page.content
+        draft = client.put("/api/console-draft", json={"sql": "SELECT 2", "database": "carbn_qa", "row_limit": 50})
+        assert draft.status_code == 200
+        assert draft.json()["draft"]["sql"] == "SELECT 2"
+        got = client.get("/api/console-draft")
+        assert got.status_code == 200
+        assert got.json()["draft"]["sql"] == "SELECT 2"
         templates = client.get("/api/query/templates", params={"schema": "cam", "table": "loan_folder_mapping"})
         assert templates.status_code == 200
         assert templates.json()["templates"]["read"]["runnable"] is True
@@ -431,6 +450,9 @@ def test_health_and_meta_without_database() -> None:
         assert "select" in detail or "disallowed" in detail or "keyword" in detail
     finally:
         lir.CREDENTIALS_FILE = old_file
+        lir.CONSOLE_DRAFT_FILE = old_draft
+        if os.path.exists(draft_path):
+            os.unlink(draft_path)
 
 
 def test_local_credentials_persist_and_http() -> None:
@@ -527,6 +549,29 @@ def test_recent_queries_roundtrip(tmp_path: Path | None = None) -> None:
     finally:
         lir.RECENT_QUERIES_FILE = RECENT_QUERIES_FILE
         os.unlink(path)
+
+
+def test_console_draft_roundtrip() -> None:
+    import loan_id_resolver as lir
+    from loan_id_resolver import load_console_draft, save_console_draft
+
+    handle, path = tempfile.mkstemp(suffix=".json")
+    os.close(handle)
+    os.unlink(path)
+    old = lir.CONSOLE_DRAFT_FILE
+    try:
+        lir.CONSOLE_DRAFT_FILE = path
+        assert load_console_draft() == {}
+        saved = save_console_draft("SELECT 9", "carbn_qa", 80)
+        assert saved["sql"] == "SELECT 9"
+        assert saved["row_limit"] == 80
+        got = load_console_draft()
+        assert got["database"] == "carbn_qa"
+        assert got["sql"] == "SELECT 9"
+    finally:
+        lir.CONSOLE_DRAFT_FILE = old
+        if os.path.exists(path):
+            os.unlink(path)
 
 
 class _FakeCur:
@@ -811,6 +856,7 @@ def main() -> int:
         test_detect_single_table,
         test_extract_linked_ids_skips_noisy_reference_columns,
         test_recent_queries_roundtrip,
+        test_console_draft_roundtrip,
         test_load_env_files_reads_app_dir_when_cwd_elsewhere,
         test_standalone_app_dir_and_serve_entrypoint,
         test_desktop_opens_browser_url,

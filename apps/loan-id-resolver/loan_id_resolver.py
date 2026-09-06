@@ -1673,6 +1673,50 @@ def remove_recent_query(query_id: str) -> List[Dict[str, Any]]:
     return queries
 
 
+CONSOLE_DRAFT_FILE = os.path.join(os.path.expanduser("~"), ".loan_id_resolver_console.json")
+
+
+def load_console_draft() -> Dict[str, Any]:
+    """Last query-console work. Empty dict when nothing is saved."""
+    try:
+        with open(CONSOLE_DRAFT_FILE, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {
+        "sql": str(data.get("sql") or ""),
+        "database": str(data.get("database") or ""),
+        "row_limit": int(data.get("row_limit") or 200),
+        "ts": str(data.get("ts") or ""),
+    }
+
+
+def save_console_draft(sql: str, database: str = "", row_limit: int = 200) -> Dict[str, Any]:
+    """Persist the current console so a reload restores last work."""
+    try:
+        limit = int(row_limit)
+    except (TypeError, ValueError):
+        limit = 200
+    if limit < 10:
+        limit = 10
+    if limit > 1000:
+        limit = 1000
+    draft = {
+        "sql": str(sql or ""),
+        "database": str(database or ""),
+        "row_limit": limit,
+        "ts": datetime.now(timezone.utc).isoformat(),
+    }
+    try:
+        with open(CONSOLE_DRAFT_FILE, "w", encoding="utf-8") as fh:
+            json.dump(draft, fh, indent=2)
+    except OSError as exc:
+        log.error("Could not save console draft to %s: %s", CONSOLE_DRAFT_FILE, exc)
+    return draft
+
+
 # ---------------------------------------------------------------------------
 # Editing cam.loan_folder_mapping rows, with a persisted edit history
 #
