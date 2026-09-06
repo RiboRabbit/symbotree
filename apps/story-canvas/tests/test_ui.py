@@ -110,6 +110,18 @@ class UiContractTests(unittest.TestCase):
         self.assertIn('body[data-theme="dusk"]', CSS)
         self.assertIn("@media (prefers-reduced-motion: reduce)", CSS)
 
+    def test_glance_is_coverage_not_beat(self) -> None:
+        self.assertIn('`${stats.covered} of ${stats.total}`', APP)
+        self.assertIn('`Beat ${idx + 1}/${beats.length}`', APP)
+        self.assertIn("body:not(.present) #beat", CSS)
+
+    def test_notes_and_coverage_sync(self) -> None:
+        self.assertIn("notes-wrap", APP)
+        self.assertIn("notes-lab", APP)
+        self.assertIn("Speaker notes", APP)
+        self.assertIn('data-go="${escapeHtml(blockId)}"', APP)
+        self.assertIn(".point", CSS)
+
     def test_no_inline_seq_styles(self) -> None:
         self.assertIsNone(re.search(r'id="seq-label"[^>]*style=', HTML))
 

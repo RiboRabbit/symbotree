@@ -83,15 +83,15 @@
   function paintBeat() {
     const beats = walkable();
     const idx = Math.max(0, beats.findIndex((b) => b.id === selectedBlock));
-    const label = beats.length ? `${idx + 1} / ${beats.length}` : "";
+    const label = beats.length ? `Beat ${idx + 1}/${beats.length}` : "";
     const stats = M.coverageStats(doc);
-    $("#beat").textContent = label;
+    $("#beat").textContent = doc.mode === "present" ? label : "";
     $("#notes-beat").textContent = label;
     const hud = $("#present-hud");
     if (hud) {
       hud.hidden = doc.mode !== "present";
       $("#present-title").textContent = doc.title || "Untitled story";
-      $("#present-beat").textContent = label ? `Beat ${label}` : "";
+      $("#present-beat").textContent = label;
       $("#present-cover").textContent = stats.total ? `${stats.pct}% covered` : "No coverage points";
       $("#present-bar").style.width = beats.length ? `${((idx + 1) / beats.length) * 100}%` : "0%";
     }
@@ -281,7 +281,7 @@
     document.title = (doc.title || "Untitled") + " · Story Canvas";
     const stats = M.coverageStats(doc);
     $("#ring").style.setProperty("--pct", stats.pct);
-    $("#glance-num").textContent = stats.total ? `${stats.covered}/${stats.total}` : "0";
+    $("#glance-num").textContent = stats.total ? `${stats.covered} of ${stats.total}` : "0";
     $("#glance-label").textContent = stats.total ? `${stats.pct}% covered` : "no points yet";
     $("#outline").innerHTML = doc.blocks
       .map(
@@ -293,7 +293,8 @@
       stats.points
         .map((p) => {
           const done = (doc.coverage.checked || []).includes(p.id);
-          return `<div class="point" data-done="${done}"><span>${escapeHtml(p.label || "Point")}</span><em>${done ? "covered" : "open"}</em></div>`;
+          const blockId = String(p.id || "").split(":")[0];
+          return `<div class="point" data-done="${done}" data-go="${escapeHtml(blockId)}"><span>${escapeHtml(p.label || "Point")}</span><em>${done ? "covered" : "open"}</em></div>`;
         })
         .join("") || `<div class="point"><span>Add a checklist to track the walk.</span></div>`;
 
@@ -479,16 +480,23 @@
 
   function appendNotes(el, block) {
     if (doc.mode !== "edit") return;
+    const wrap = document.createElement("div");
+    wrap.className = "notes-wrap";
+    const lab = document.createElement("span");
+    lab.className = "notes-lab";
+    lab.textContent = "Speaker notes";
     const notes = document.createElement("textarea");
     notes.className = "notes-field";
-    notes.placeholder = "Speaker notes — only you see these in Present";
+    notes.placeholder = "Only you see these in Present";
     notes.value = block.notes || "";
     notes.addEventListener("input", () => {
       block.notes = notes.value;
       scheduleSave();
       paintNotes();
     });
-    el.appendChild(notes);
+    wrap.appendChild(lab);
+    wrap.appendChild(notes);
+    el.appendChild(wrap);
   }
 
   function paintNotes() {
@@ -822,7 +830,7 @@
             const cover = story.coverage || {};
             const meta = [
               `${story.blockCount || 0} blocks`,
-              cover.total ? `${cover.covered}/${cover.total}` : "",
+              cover.total ? `${cover.covered}/${cover.total} covered` : "",
               story.sequenceCount ? `${story.sequenceCount} seq` : "",
             ]
               .filter(Boolean)
