@@ -414,8 +414,14 @@ def test_health_and_meta_without_database() -> None:
         assert b"loadTableHist" in page.content
         assert b"confirmCqTypedRestore" in page.content
         assert b"id=\"cq-play\"" in page.content
+        assert b"id=\"cq-hl\"" in page.content
         assert b"id=\"cq-console\"" in page.content
         assert b"selectConsoleStatement" in page.content
+        assert b"highlightSql" in page.content
+        assert b"highlightConsole" in page.content
+        assert b"refreshConsoleChrome" in page.content
+        assert b"cq-stmt-active" in page.content
+        assert b"sql-kw" in page.content
         assert b"ctrlKey" in page.content
         templates = client.get("/api/query/templates", params={"schema": "cam", "table": "loan_folder_mapping"})
         assert templates.status_code == 200

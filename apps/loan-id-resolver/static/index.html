@@ -287,15 +287,55 @@
     }
     .console-play:hover { background: var(--primary-hover); }
     .console-play:disabled { opacity: 0.4; cursor: not-allowed; }
+    .console-editor {
+      position: relative;
+      min-height: 220px;
+    }
+    .console-hl {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      padding: 10px 12px;
+      overflow: hidden;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--ink);
+      pointer-events: none;
+      z-index: 0;
+    }
     .console textarea {
+      position: relative;
+      z-index: 1;
       border: 0;
       border-radius: 0;
       min-height: 220px;
+      width: 100%;
       resize: vertical;
       padding: 10px 12px;
       line-height: 1.5;
+      background: transparent;
+      color: transparent;
+      caret-color: var(--ink);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
     .console textarea:focus { outline: none; box-shadow: none; border-color: transparent; }
+    .sql-kw { color: #1d4ed8; font-weight: 600; }
+    .sql-str { color: #047857; }
+    .sql-cmt { color: #64748b; font-style: italic; }
+    .sql-num { color: #b45309; }
+    .cq-stmt-active {
+      background: rgba(37, 99, 235, 0.10);
+      box-shadow: inset 3px 0 0 var(--primary);
+      border-radius: 2px;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
     .console-hint { margin: 8px 0 0; font-size: 12px; }
     kbd {
       font-family: var(--mono);
@@ -404,7 +444,10 @@
               <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path fill="currentColor" d="M2 1.2v7.6L8.6 5z"/></svg>
             </button>
           </div>
-          <textarea id="cq-sql" spellcheck="false" autocomplete="off" autocapitalize="off" aria-keyshortcuts="Control+Enter Meta+Enter">SELECT * FROM cam.loan_folder_mapping LIMIT 100</textarea>
+          <div class="console-editor">
+            <pre class="console-hl" id="cq-hl" aria-hidden="true"></pre>
+            <textarea id="cq-sql" spellcheck="false" autocomplete="off" autocapitalize="off" aria-keyshortcuts="Control+Enter Meta+Enter">SELECT * FROM cam.loan_folder_mapping LIMIT 100</textarea>
+          </div>
         </div>
         <p class="console-hint muted" id="cq-console-hint">Select a statement, then click the play icon or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to run it. Console stays SELECT-only.</p>
         <div id="cq-lint" class="lint-box muted" aria-live="polite">Linting…</div>
@@ -578,6 +621,7 @@ async function boot() {
   await loadSchemas();
   await loadRecents();
   lintQuery();
+  refreshConsoleChrome();
 }
 
 document.querySelectorAll('input[name="field_mode"]').forEach(el => {
@@ -600,7 +644,7 @@ document.querySelectorAll(".tab").forEach(btn => {
       lintQuery();
       const sql = document.getElementById("cq-sql");
       sql.focus();
-      placePlayButton();
+      refreshConsoleChrome();
     }
   });
 });
@@ -994,7 +1038,7 @@ function importCrudTemplate(verb) {
   const pack = crudTemplates.templates[verb];
   document.getElementById("cq-sql").value = pack.sql;
   lintQuery();
-  placePlayButton();
+  refreshConsoleChrome();
   const hint = document.getElementById("cq-tpl-hint");
   if (hint) hint.textContent = pack.hint || "";
   if (verb === "create") renderInsertForm();
@@ -1068,6 +1112,88 @@ function consoleSql() {
   const ta = document.getElementById("cq-sql");
   return selectConsoleStatement(ta.value, ta.selectionStart).sql;
 }
+const SQL_KEYWORDS = new Set((
+  "SELECT FROM WHERE AND OR NOT IN IS NULL JOIN LEFT RIGHT INNER OUTER FULL CROSS ON AS " +
+  "LIMIT OFFSET ORDER GROUP BY HAVING WITH DISTINCT INSERT INTO VALUES UPDATE SET DELETE " +
+  "CREATE TABLE VIEW UNION ALL CASE WHEN THEN ELSE END LIKE BETWEEN EXISTS CAST TRUE FALSE " +
+  "ASC DESC COUNT SUM AVG MIN MAX COALESCE NULLIF INNER"
+).split(/\s+/));
+
+function highlightSql(text) {
+  let i = 0;
+  let html = "";
+  while (i < text.length) {
+    if (text.startsWith("--", i)) {
+      const n = text.indexOf("\n", i);
+      const end = n < 0 ? text.length : n;
+      html += `<span class="sql-cmt">${esc(text.slice(i, end))}</span>`;
+      i = end;
+      continue;
+    }
+    if (text.startsWith("/*", i)) {
+      const n = text.indexOf("*/", i + 2);
+      const end = n < 0 ? text.length : n + 2;
+      html += `<span class="sql-cmt">${esc(text.slice(i, end))}</span>`;
+      i = end;
+      continue;
+    }
+    const q = text[i];
+    if (q === "'" || q === "\"") {
+      let j = i + 1;
+      while (j < text.length) {
+        if (text[j] === q) { j += 1; break; }
+        j += text[j] === "\\" ? 2 : 1;
+      }
+      html += `<span class="sql-str">${esc(text.slice(i, j))}</span>`;
+      i = j;
+      continue;
+    }
+    const word = text.slice(i).match(/^[A-Za-z_][\w$]*/);
+    if (word) {
+      const w = word[0];
+      html += SQL_KEYWORDS.has(w.toUpperCase())
+        ? `<span class="sql-kw">${esc(w)}</span>`
+        : esc(w);
+      i += w.length;
+      continue;
+    }
+    const num = text.slice(i).match(/^\d+(?:\.\d+)?/);
+    if (num) {
+      html += `<span class="sql-num">${esc(num[0])}</span>`;
+      i += num[0].length;
+      continue;
+    }
+    html += esc(text[i]);
+    i += 1;
+  }
+  return html;
+}
+
+function highlightConsole() {
+  const ta = document.getElementById("cq-sql");
+  const pre = document.getElementById("cq-hl");
+  if (!ta || !pre) return;
+  const text = ta.value;
+  const st = selectConsoleStatement(text, ta.selectionStart);
+  let lead = text.slice(st.start).search(/\S/);
+  if (lead < 0) lead = 0;
+  const a = Math.min(text.length, st.start + lead);
+  const b = Math.min(text.length, st.end);
+  pre.innerHTML = (
+    highlightSql(text.slice(0, a)) +
+    `<span class="cq-stmt-active">${highlightSql(text.slice(a, b))}</span>` +
+    highlightSql(text.slice(b)) +
+    "\n"
+  );
+  pre.scrollTop = ta.scrollTop;
+  pre.scrollLeft = ta.scrollLeft;
+}
+
+function refreshConsoleChrome() {
+  highlightConsole();
+  placePlayButton();
+}
+
 function placePlayButton() {
   const ta = document.getElementById("cq-sql");
   const play = document.getElementById("cq-play");
@@ -1090,7 +1216,7 @@ let lintTimer = null;
 function scheduleLint() {
   clearTimeout(lintTimer);
   lintTimer = setTimeout(lintQuery, 280);
-  placePlayButton();
+  refreshConsoleChrome();
 }
 function renderLint(report) {
   const box = document.getElementById("cq-lint");
@@ -1121,8 +1247,9 @@ async function lintQuery() {
 }
 document.getElementById("cq-sql").addEventListener("input", scheduleLint);
 ["click", "keyup", "mouseup", "select", "scroll", "focus"].forEach(ev => {
-  document.getElementById("cq-sql").addEventListener(ev, () => requestAnimationFrame(placePlayButton));
+  document.getElementById("cq-sql").addEventListener(ev, () => requestAnimationFrame(refreshConsoleChrome));
 });
+refreshConsoleChrome();
 document.getElementById("cq-sql").addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
     e.preventDefault();
@@ -1405,7 +1532,7 @@ async function loadRecents() {
     document.getElementById("cq-db").value = q.database;
     loadSchemas();
     lintQuery();
-    placePlayButton();
+    refreshConsoleChrome();
   }));
   box.querySelectorAll("[data-rm]").forEach(btn => btn.addEventListener("click", async () => {
     await api(`/api/recents/${btn.dataset.rm}`, {method: "DELETE"});
