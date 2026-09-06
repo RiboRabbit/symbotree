@@ -395,6 +395,9 @@ def test_health_and_meta_without_database() -> None:
         assert b"Checking cluster" in page.content
         assert b"IBM Plex Sans" in page.content
         assert b"--primary: #1d4ed8" in page.content
+        assert b"fields-creds" in page.content
+        assert b"class=\"compose\"" in page.content or b"class=\"field\"" in page.content
+        assert b"input[type=password]" in page.content
         assert b"Enterprise data services" in page.content
         assert b"id=\"cred-host\"" in page.content
         assert b"id=\"cred-save\"" in page.content
