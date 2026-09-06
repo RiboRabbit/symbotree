@@ -284,10 +284,30 @@ def test_standalone_app_dir_and_serve_entrypoint() -> None:
     assert '"tkinter"' in spec
     assert static_dir().is_dir()
     assert (STATIC / "index.html").is_file()
+    assert (HERE / "app.ico").is_file()
+    ico = (HERE / "app.ico").read_bytes()
+    assert ico[:4] == b"\x00\x00\x01\x00"
+    assert int.from_bytes(ico[4:6], "little") >= 4
+    assert (STATIC / "app-icon.png").is_file()
+    assert (STATIC / "app-icon.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+    assert 'icon="app.ico"' in spec
+    assert '"static/app-icon.png"' in spec
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    assert 'rel="icon"' in html
+    assert "/static/app-icon.png" in html
+    desktop_src = (HERE / "desktop.py").read_text(encoding="utf-8")
+    assert "apply_window_icon" in desktop_src
+    linux = (HERE / "loan-id-resolver.desktop").read_text(encoding="utf-8")
+    assert "Icon=static/app-icon.png" in linux
     assert callable(serve)
     assert callable(load_env_files)
     assert app_dir() == HERE
     assert (resource_dir() / "static" / "index.html").is_file()
+    import desktop
+
+    ico_path, png_path = desktop.window_icon_paths()
+    assert ico_path.is_file()
+    assert png_path.is_file()
 
 
 def test_desktop_main_starts_server_and_opens_browser() -> None:

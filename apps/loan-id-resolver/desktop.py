@@ -33,6 +33,38 @@ def app_home() -> Path:
     return Path(__file__).resolve().parent
 
 
+def resource_root() -> Path:
+    """Bundled assets (`sys._MEIPASS`) or the source folder."""
+    meipass = getattr(sys, "_MEIPASS", None)
+    if getattr(sys, "frozen", False) and meipass:
+        return Path(meipass)
+    return Path(__file__).resolve().parent
+
+
+def window_icon_paths() -> tuple[Path, Path]:
+    root = resource_root()
+    return root / "app.ico", root / "static" / "app-icon.png"
+
+
+def apply_window_icon(root: object) -> None:
+    """Set the status-window icon. Missing assets or Tk backends are ignored."""
+    ico, png = window_icon_paths()
+    try:
+        if ico.is_file() and sys.platform == "win32":
+            root.iconbitmap(default=str(ico))  # type: ignore[attr-defined]
+    except Exception:
+        pass
+    try:
+        if png.is_file():
+            import tkinter as tk
+
+            img = tk.PhotoImage(file=str(png))
+            root.iconphoto(True, img)  # type: ignore[attr-defined]
+            root._loan_icon = img  # type: ignore[attr-defined]
+    except Exception:
+        pass
+
+
 def startup_log_path() -> Path:
     return app_home() / STARTUP_LOG_NAME
 
@@ -177,6 +209,7 @@ def show_status_window(url: str) -> bool:
         return False
 
     root.title("Loan ID Resolver")
+    apply_window_icon(root)
     root.resizable(False, False)
     frame = tk.Frame(root, padx=24, pady=18)
     frame.pack()

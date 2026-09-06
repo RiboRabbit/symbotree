@@ -5,6 +5,8 @@ from PyInstaller.utils.hooks import collect_all
 
 datas = [
     ("static/index.html", "static"),
+    ("static/app-icon.png", "static"),
+    ("app.ico", "."),
     (".env.example", "."),
 ]
 binaries = []
@@ -61,6 +63,7 @@ exe = EXE(
     upx=False,
     console=False,
     disable_windowed_traceback=False,
+    icon="app.ico",
     # On Windows this file is LoanIDResolver.exe (PyInstaller adds .exe).
 )
 

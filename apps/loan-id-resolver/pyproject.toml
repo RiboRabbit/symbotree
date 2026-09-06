@@ -32,4 +32,4 @@ packages = ["static"]
 include-package-data = true
 
 [tool.setuptools.package-data]
-static = ["*.html"]
+static = ["*.html", "*.png"]
