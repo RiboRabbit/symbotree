@@ -382,6 +382,8 @@ def test_zip_share_skips_live_env() -> None:
         assert "LoanIDResolver/.env" not in names
         readme = zipfile.ZipFile(archive).read("LoanIDResolver/README.txt").decode("utf-8")
         assert "LoanIDResolver.exe" in readme
+        assert "optional" in readme.lower()
+        assert "Copy .env.example" not in readme
     finally:
         for path in sorted(root.rglob("*"), reverse=True):
             if path.is_file():
@@ -438,9 +440,9 @@ def test_health_and_meta_without_database() -> None:
     os.unlink(draft_path)
     lir.CREDENTIALS_FILE = path
     lir.CONSOLE_DRAFT_FILE = draft_path
-    os.environ.pop("PGHOST", None)
-    os.environ.pop("PGPASSWORD", None)
-    os.environ.pop("DB_ENGINE", None)
+    old_pg = {k: os.environ.get(k) for k in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "DB_ENGINE")}
+    for key in old_pg:
+        os.environ.pop(key, None)
     from fastapi.testclient import TestClient
     from app import app
 
@@ -475,6 +477,8 @@ def test_health_and_meta_without_database() -> None:
         assert b"id=\"cred-host\"" in page.content
         assert b"id=\"cred-save\"" in page.content
         assert b"renderCredPanel" in page.content
+        assert b"optional" in page.content
+        assert b"without a .env" in page.content
         empty = client.post("/api/search", json={"value": "  ", "databases": ["carbn_qa"]})
         assert empty.status_code == 400
         denied = client.post("/api/query", json={"database": "carbn_qa", "sql": "DELETE FROM x"})
@@ -545,6 +549,11 @@ def test_health_and_meta_without_database() -> None:
         lir.CONSOLE_DRAFT_FILE = old_draft
         if os.path.exists(draft_path):
             os.unlink(draft_path)
+        for key, value in old_pg.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
 
 def test_local_credentials_persist_and_http() -> None:

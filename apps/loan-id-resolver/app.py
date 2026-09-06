@@ -8,8 +8,7 @@ DOM work; the only server round-trip is a real search/edit/query.
 Run
 ---
     pip install -e .
-    cp .env.example .env      # fill in PGPASSWORD locally
-    loan-id-resolver-serve
+    loan-id-resolver-serve    # .env is optional; enter creds in the UI
 
 Or from this directory:
 

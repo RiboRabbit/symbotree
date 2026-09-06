@@ -10,13 +10,11 @@ SHARE_README = """Loan ID Resolver
 ================
 
 1. Unzip this archive.
-2. Copy .env.example to .env (same folder as the app).
-3. Fill in PGHOST, PGPORT, PGUSER, PGPASSWORD.
-4. Double-click LoanIDResolver.exe (Windows).
+2. Double-click LoanIDResolver.exe (Windows).
    On Mac/Linux, double-click LoanIDResolver.
    Your browser opens. Close the small status window to quit.
-
-No Docker. No terminal. Keep .env in this folder — do not email the password file.
+3. In the UI, enter host / port / user / password and Save locally.
+   A .env file is optional. Do not email a password file.
 """
 
 

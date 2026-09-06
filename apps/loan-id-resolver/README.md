@@ -13,7 +13,7 @@ Open the app — the browser opens, and you are ready to search. No Docker.
 | This source folder on a Mac | Double-click `Launch Loan ID Resolver.command` |
 | This source folder on Linux | Double-click `loan-id-resolver.desktop`, or run `python3 desktop.py` |
 
-Put a `.env` (from `.env.example`) **in the same folder as the exe** before the first launch. The browser never sees `PGPASSWORD`.
+A `.env` file is **optional**. Double-click the app, then enter host / user / password in the Cluster credentials panel. Those persist on this machine. A `.env` next to the exe is only a convenience if you already have one. The browser never sees `PGPASSWORD`.
 
 To build the Windows zip + exe (run this on a Windows machine — PyInstaller cannot cross-compile from Linux):
 
@@ -39,7 +39,7 @@ pip install -e .
 
 `pip install -e .` installs the same dependencies as `requirements.txt` and adds two commands: `loan-id-resolver` (CLI) and `loan-id-resolver-serve` (UI).
 
-Reuse the `.env` that already worked with the previous Streamlit app. Copy it into this directory (or start from the example):
+The UI asks for credentials on first use. You do not need a `.env` to start. If you already have one from the previous Streamlit app, you may copy it here:
 
 ```bash
 # Preferred: copy the .env that already works
@@ -119,10 +119,10 @@ The header banner tells you if credentials loaded. Confirm with:
 curl -s http://127.0.0.1:8501/api/health
 ```
 
-- `"credentials": true` — `.env` is complete; searches can run
-- `"credentials": false` — a required `PG*` variable is missing (the UI still loads)
+- `"credentials": true` — UI save or `.env` is complete; searches can run
+- `"credentials": false` — enter host / user / password in the UI (the app still loads)
 
-Search and custom query return **503** until credentials are present. The process itself stays up.
+Search and custom query return **503** until credentials are present. The process itself stays up. A `.env` file is never required to start.
 
 ## 3. Search tab
 
@@ -300,7 +300,7 @@ Later, if a table or query still feels heavy:
 
 | Symptom | What to check |
 |---|---|
-| Banner / health says credentials missing | `.env` is next to `app.py` (or you exported `PG*` in the shell) |
+| Banner / health says credentials missing | Enter host / user / password in Cluster credentials and Save locally (`.env` is optional) |
 | Search or query returns 503 | Same as above |
 | Search returns 500 / connection errors | Host, security group, VPN, user grants on the selected databases |
 | Custom query rejected with “Only SELECT” | Statement is not a single `SELECT` / `WITH` |

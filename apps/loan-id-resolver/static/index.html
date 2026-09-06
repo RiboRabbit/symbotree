@@ -861,13 +861,13 @@ function renderCredPanel(status) {
   const missing = !status.credentials;
   const saved = status.saved_locally;
   const intro = missing
-    ? `<div class="err">Missing database credentials. Save them here — they persist on this machine when .env is missing or not working.</div>`
+    ? `<p class="muted">Enter host, user, and password below. The app starts without a .env file — that file is optional.</p>`
     : `<div class="ok">Cluster credentials loaded${status.source === "local" ? " from local save" : ""}${saved ? " · saved on this machine" : ""}.</div>`;
   box.innerHTML = `<div class="card cred-card">
     ${intro}
     <details ${missing ? "open" : ""}>
       <summary class="sidebar-title" style="margin:10px 0 0">Cluster credentials</summary>
-      <p class="muted">Host, port, user, password, and engine (PostgreSQL or MySQL). Stored only on this host (mode 0600). Leave password blank to keep the current value.</p>
+      <p class="muted">Host, port, user, password, and engine (PostgreSQL or MySQL). Saved on this machine only. A .env file is optional. Leave password blank to keep the current value.</p>
       <div class="fields fields-creds">
         <label>Engine<select id="cred-engine">
           <option value="postgres" ${status.engine === "mysql" ? "" : "selected"}>PostgreSQL</option>
@@ -955,7 +955,11 @@ async function boot() {
   } else {
     setHealthPill("pill-ok", health.engine === "mysql" ? "MySQL ready" : "Cluster ready");
   }
-  state.meta = await api("/api/meta");
+  try {
+    state.meta = await api("/api/meta");
+  } catch (e) {
+    state.meta = {databases: [], engine: "postgres", master_db: "", master_key_column: "loan_id"};
+  }
   const masterPill = document.getElementById("master-pill");
   if (masterPill && state.meta.master_db) {
     masterPill.textContent = state.meta.engine === "mysql" ? "MySQL" : state.meta.master_db;
@@ -970,9 +974,9 @@ async function boot() {
   } catch (e) {
     document.getElementById("field-name").innerHTML = `<option>${esc(state.meta.master_key_column)}</option>`;
   }
-  await loadSchemas();
-  await loadRecents();
-  await restoreConsoleDraft();
+  try { await loadSchemas(); } catch (e) { /* catalog fills after credentials */ }
+  try { await loadRecents(); } catch (e) { /* recents are optional */ }
+  try { await restoreConsoleDraft(); } catch (e) { /* draft is optional */ }
   lintQuery();
   refreshConsoleChrome();
 }
