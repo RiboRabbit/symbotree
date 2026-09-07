@@ -1807,6 +1807,8 @@ def _unquote_sql_ident(raw: str) -> str:
     raw = (raw or "").strip()
     if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"':
         return raw[1:-1].replace('""', '"')
+    if len(raw) >= 2 and raw[0] == "`" and raw[-1] == "`":
+        return raw[1:-1].replace("``", "`")
     return raw
 
 
@@ -2165,7 +2167,11 @@ _FROM_CLAUSE_PATTERN = re.compile(
     r"\bFROM\s+(.*?)(?=\bWHERE\b|\bGROUP\s+BY\b|\bORDER\s+BY\b|\bLIMIT\b|\bHAVING\b|;|$)",
     re.IGNORECASE | re.DOTALL,
 )
-_SINGLE_TABLE_PATTERN = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)\s*$")
+_SQL_IDENT = r'(?:"(?:[^"]|"")+"|`(?:[^`]|``)+`|[A-Za-z_][A-Za-z0-9_]*)'
+_SINGLE_TABLE_PATTERN = re.compile(
+    rf"^\s*({_SQL_IDENT})\s*\.\s*({_SQL_IDENT})(?:\s+(?:AS\s+)?{_SQL_IDENT})?\s*$",
+    re.IGNORECASE,
+)
 _DISALLOWED_FOR_EDIT_PATTERN = re.compile(r"\bJOIN\b|\bUNION\b|\bGROUP\s+BY\b", re.IGNORECASE)
 
 
@@ -2187,7 +2193,9 @@ def detect_single_table(sql: str) -> Optional[Dict[str, str]]:
     over cleverness. Also correctly rejects things like a bare alias
     with no schema (`FROM t1`) and subquery/derived-table FROM clauses
     (`FROM (SELECT ...) x`), since neither matches the strict
-    schema.table pattern this requires."""
+    schema.table pattern this requires. Quoted Postgres (`"cam"."t"`) and
+    MySQL (`` `cam`.`t` ``) names from Run Read are accepted, with an
+    optional alias."""
     active_sql = _strip_sql_line_comments(sql)
     if _DISALLOWED_FOR_EDIT_PATTERN.search(active_sql):
         return None
@@ -2211,7 +2219,11 @@ def detect_single_table(sql: str) -> Optional[Dict[str, str]]:
     m = _SINGLE_TABLE_PATTERN.match(from_clause.strip())
     if not m:
         return None
-    return {"schema": m.group(1), "table": m.group(2)}
+    schema = _unquote_sql_ident(m.group(1))
+    table = _unquote_sql_ident(m.group(2))
+    if not schema or not table:
+        return None
+    return {"schema": schema, "table": table}
 
 
 def update_generic_row(
