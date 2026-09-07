@@ -151,7 +151,8 @@ fn benign_hashed_stream_does_not_invent_secure_node() {
         pre_had_func: false,
     };
 
-    let err = route_structural_intents(&stream).expect_err("benign stream must not invent a repair");
+    let err =
+        route_structural_intents(&stream).expect_err("benign stream must not invent a repair");
     match err {
         EngineError::Backend(BackendError::EmptyIntents {
             kind: BackendKind::Mock,
