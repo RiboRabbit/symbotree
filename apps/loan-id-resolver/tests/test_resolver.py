@@ -900,6 +900,12 @@ def test_health_and_meta_without_database() -> None:
         assert b"id=\"cell-tip\"" in page.content
         assert b"id=\"cell-pop\"" in page.content
         assert b"data-insert-sql" in page.content
+        assert b"data-insert-row" in page.content
+        assert b"function parseTypedValue" in page.content
+        assert b"function startCellEdit" in page.content
+        assert b"function confirmInlineSave" in page.content
+        assert b"data-row-save" in page.content
+        assert b"data-row-del" in page.content
         assert b"data-find-toggle" in page.content
         assert b"cycleColumnSort" in page.content
         assert b"compareValues" in page.content
@@ -1503,6 +1509,13 @@ function valueText(v) {
   }
   return String(v);
 }
+function displayRowValue(store, ri, col) {
+  if (store.edits && store.edits[ri] && Object.prototype.hasOwnProperty.call(store.edits[ri], col)) {
+    return store.edits[ri][col];
+  }
+  const row = store.rows[ri];
+  return row ? row[col] : null;
+}
 """ + helpers + r"""
 const rows = [
   {id: "L-1002", amount: 1202, record_name: "Folder 2"},
@@ -1621,6 +1634,30 @@ console.log("ok");
         raise AssertionError(proc.stderr or proc.stdout)
 
 
+def test_parse_typed_value_and_key_guess_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("function guessKeyCol")
+    end = html.index("function cellEditorHTML")
+    script = html[start:end] + r"""
+const cols = ["carbn_loan_id", "status", "amount"];
+if (guessKeyCol(cols) !== "carbn_loan_id") throw new Error("key " + guessKeyCol(cols));
+if (guessKeyCol(["name", "loan_id"]) !== "loan_id") throw new Error("idish");
+if (parseTypedValue("bool", "true", false) !== true) throw new Error("bool true");
+if (parseTypedValue("bool", "FALSE", false) !== false) throw new Error("bool false");
+if (parseTypedValue("bool", "x", true) !== null) throw new Error("bool null");
+if (parseTypedValue("number", "12.5", false) !== 12.5) throw new Error("number");
+const obj = parseTypedValue("json", '{"a":1}', false);
+if (obj.a !== 1) throw new Error("json");
+if (parseTypedValue("text", "hi", false) !== "hi") throw new Error("text");
+if (!valuesEqual(null, null)) throw new Error("null eq");
+if (valuesEqual(1, 2)) throw new Error("num ne");
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
 def main() -> int:
     tests = [
         test_group_candidates_collapses_columns_per_table,
@@ -1663,6 +1700,7 @@ def main() -> int:
         test_column_sort_cycle_js,
         test_demo_sort_rows_are_unsorted,
         test_sql_column_complete_js,
+        test_parse_typed_value_and_key_guess_js,
     ]
     failed = 0
     for fn in tests:
