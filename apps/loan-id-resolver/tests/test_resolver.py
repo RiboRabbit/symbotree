@@ -604,7 +604,7 @@ def test_build_status_chrome_when_display_available() -> None:
     try:
         root.withdraw()
         desktop.build_status_chrome(root, "http://127.0.0.1:8501")
-        assert root.title() == "Loan ID Resolver"
+        assert root.title() == "Carbn Console"
         texts: list[str] = []
 
         def walk(widget: object) -> None:
@@ -627,7 +627,7 @@ def test_build_status_chrome_when_display_available() -> None:
                 walk(child)
 
         walk(root)
-        assert "Loan ID Resolver" in texts
+        assert "Carbn Console" in texts
         assert "Open browser" in texts
         assert "RUNNING" in texts
         assert "ENTERPRISE DATA SERVICES" in texts
@@ -676,7 +676,7 @@ def test_desktop_safe_main_writes_startup_log() -> None:
     try:
         desktop.app_home = lambda: root  # type: ignore[method-assign]
         desktop.main = lambda argv=None: (_ for _ in ()).throw(RuntimeError("no window"))  # type: ignore[method-assign]
-        desktop.show_fatal = lambda message, title="Loan ID Resolver": shown.append(message)  # type: ignore[method-assign]
+        desktop.show_fatal = lambda message, title="Carbn Console": shown.append(message)  # type: ignore[method-assign]
         assert desktop._safe_main() == 1
         log = (root / desktop.STARTUP_LOG_NAME).read_text(encoding="utf-8")
         assert "no window" in log
@@ -841,7 +841,7 @@ def test_health_and_meta_without_database() -> None:
         assert meta.json().get("engine") in (None, "postgres")
         page = client.get("/")
         assert page.status_code == 200
-        assert b"Loan ID Resolver" in page.content
+        assert b"Carbn Console" in page.content
         assert b"id=\"health-pill\"" in page.content
         assert b"id=\"master-pill\"" in page.content
         assert b"command-well" in page.content
@@ -973,7 +973,12 @@ def test_health_and_meta_without_database() -> None:
         assert b"cycleColumnSort" in page.content
         assert b"compareValues" in page.content
         assert b"Click to sort" in page.content
-        assert b"th:first-child { z-index: 3; background: #f1f5f9; }" in page.content
+        assert b"th:first-child { z-index: 3; background: var(--chip-bg); }" in page.content
+        assert b'id="theme-toggle"' in page.content
+        assert b'html[data-theme="dark"]' in page.content
+        assert b'lir-theme' in page.content
+        assert b"function applyTheme" in page.content
+        assert b"function bindThemeToggle" in page.content
         assert b"id=\"cq-demo-table\"" in page.content
         assert b"function demoSortRows" in page.content
         assert b"function loadDemoSortTable" in page.content
@@ -1019,7 +1024,7 @@ def test_health_and_meta_without_database() -> None:
         assert b"apiErrorMessage" in page.content
         assert b"id=\"cq-schema-status\"" in page.content or b"id='cq-schema-status'" in page.content
         assert b"timeoutMs" in page.content
-        assert b"could not reach the Loan ID Resolver service" in page.content
+        assert b"could not reach the Carbn Console service" in page.content
         assert b"Loading schemas" in page.content
         assert b"MySQL" in page.content
         assert b"id=\"tab-history\"" in page.content
@@ -1860,6 +1865,44 @@ console.log("ok");
         raise AssertionError(proc.stderr or proc.stdout)
 
 
+def test_theme_toggle_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("const THEME_KEY")
+    end = html.index("function flashCopied")
+    script = html[start:end] + r"""
+const store = {};
+const localStorage = {
+  getItem(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+  setItem(k, v) { store[k] = String(v); },
+};
+const attrs = {};
+const document = {
+  documentElement: {
+    style: {},
+    setAttribute(k, v) { attrs[k] = String(v); },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+  },
+  getElementById() { return null; },
+};
+function matchMedia() { return { matches: false }; }
+applyTheme("dark");
+if (attrs["data-theme"] !== "dark") throw new Error("dark attr " + attrs["data-theme"]);
+if (store[THEME_KEY] !== "dark") throw new Error("persist dark");
+if (document.documentElement.style.colorScheme !== "dark") throw new Error("scheme dark");
+if (currentTheme() !== "dark") throw new Error("current dark");
+applyTheme("light");
+if (attrs["data-theme"] !== "light") throw new Error("light attr");
+if (store[THEME_KEY] !== "light") throw new Error("persist light");
+if (themeFromStorage() !== "light") throw new Error("read stored");
+applyTheme("nope");
+if (attrs["data-theme"] !== "light") throw new Error("invalid falls back");
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
 def test_complete_index_keeps_selection_js() -> None:
     html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
     start = html.index("function completeIndexForItems")
@@ -1925,6 +1968,7 @@ def main() -> int:
         test_detect_single_table_js,
         test_console_zoom_js,
         test_copy_tick_js,
+        test_theme_toggle_js,
         test_complete_index_keeps_selection_js,
     ]
     failed = 0
