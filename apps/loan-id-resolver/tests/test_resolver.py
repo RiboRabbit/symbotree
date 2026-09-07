@@ -921,6 +921,9 @@ def test_health_and_meta_without_database() -> None:
         assert b"function detectSingleTable" in page.content
         assert b"function queryTableLoc" in page.content
         assert b"function flashCopied" in page.content
+        assert b"function flashCopyTick" in page.content
+        assert b"COPY_TICK_MS = 1000" in page.content
+        assert b"copy-tick" in page.content
         assert b"data-expand-table" in page.content
         assert b"function setTableExpanded" in page.content
         assert b"preferTableExpanded" in page.content
@@ -1809,6 +1812,31 @@ console.log("ok");
         raise AssertionError(proc.stderr or proc.stdout)
 
 
+def test_copy_tick_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("const COPY_TICK_MS")
+    end = html.index("function guessKeyCol")
+    script = html[start:end] + r"""
+if (COPY_TICK_MS !== 1000) throw new Error("tick ms " + COPY_TICK_MS);
+const classes = new Set();
+const btn = {
+  dataset: {},
+  innerHTML: "Copy",
+  classList: { add(c) { classes.add(c); }, remove(c) { classes.delete(c); } },
+  setAttribute() {},
+  removeAttribute() {},
+};
+flashCopyTick(btn);
+if (!classes.has("copied")) throw new Error("missing copied class");
+if (!String(btn.innerHTML).includes("copy-tick") || !String(btn.innerHTML).includes("✓")) throw new Error("tick html " + btn.innerHTML);
+if (btn.dataset.copyLabel !== "Copy") throw new Error("label");
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
 def main() -> int:
     tests = [
         test_group_candidates_collapses_columns_per_table,
@@ -1856,6 +1884,7 @@ def main() -> int:
         test_grid_template_sql_js,
         test_detect_single_table_js,
         test_console_zoom_js,
+        test_copy_tick_js,
     ]
     failed = 0
     for fn in tests:
