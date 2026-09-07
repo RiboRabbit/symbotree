@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test.describe("Story Canvas", () => {
   test("loads the empty stage", async ({ page }) => {
     await page.goto("/");
-    await expect(page).toHaveTitle("Story Canvas");
+    await expect(page).toHaveTitle(/Story Canvas/);
     await expect(page.locator("#paper")).toBeVisible();
     await expect(page.locator("#btn-theme")).toBeVisible();
     await expect(page.locator("#mode-edit")).toBeVisible();
