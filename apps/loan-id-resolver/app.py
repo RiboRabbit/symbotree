@@ -107,7 +107,7 @@ def static_dir() -> Path:
 
 STATIC = static_dir()
 
-app = FastAPI(title="Loan ID Resolver", version="2.0.0")
+app = FastAPI(title="Carbn Console", version="2.0.0")
 app.add_middleware(GZipMiddleware, minimum_size=800)
 
 

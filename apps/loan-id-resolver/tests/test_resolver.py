@@ -604,7 +604,7 @@ def test_build_status_chrome_when_display_available() -> None:
     try:
         root.withdraw()
         desktop.build_status_chrome(root, "http://127.0.0.1:8501")
-        assert root.title() == "Loan ID Resolver"
+        assert root.title() == "Carbn Console"
         texts: list[str] = []
 
         def walk(widget: object) -> None:
@@ -627,7 +627,7 @@ def test_build_status_chrome_when_display_available() -> None:
                 walk(child)
 
         walk(root)
-        assert "Loan ID Resolver" in texts
+        assert "Carbn Console" in texts
         assert "Open browser" in texts
         assert "RUNNING" in texts
         assert "ENTERPRISE DATA SERVICES" in texts
@@ -676,7 +676,7 @@ def test_desktop_safe_main_writes_startup_log() -> None:
     try:
         desktop.app_home = lambda: root  # type: ignore[method-assign]
         desktop.main = lambda argv=None: (_ for _ in ()).throw(RuntimeError("no window"))  # type: ignore[method-assign]
-        desktop.show_fatal = lambda message, title="Loan ID Resolver": shown.append(message)  # type: ignore[method-assign]
+        desktop.show_fatal = lambda message, title="Carbn Console": shown.append(message)  # type: ignore[method-assign]
         assert desktop._safe_main() == 1
         log = (root / desktop.STARTUP_LOG_NAME).read_text(encoding="utf-8")
         assert "no window" in log
@@ -841,7 +841,7 @@ def test_health_and_meta_without_database() -> None:
         assert meta.json().get("engine") in (None, "postgres")
         page = client.get("/")
         assert page.status_code == 200
-        assert b"Loan ID Resolver" in page.content
+        assert b"Carbn Console" in page.content
         assert b"id=\"health-pill\"" in page.content
         assert b"id=\"master-pill\"" in page.content
         assert b"command-well" in page.content
@@ -1022,7 +1022,7 @@ def test_health_and_meta_without_database() -> None:
         assert b"apiErrorMessage" in page.content
         assert b"id=\"cq-schema-status\"" in page.content or b"id='cq-schema-status'" in page.content
         assert b"timeoutMs" in page.content
-        assert b"could not reach the Loan ID Resolver service" in page.content
+        assert b"could not reach the Carbn Console service" in page.content
         assert b"Loading schemas" in page.content
         assert b"MySQL" in page.content
         assert b"id=\"tab-history\"" in page.content

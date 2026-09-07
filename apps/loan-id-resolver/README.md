@@ -1,6 +1,6 @@
-# Loan ID Resolver — usage guide
+# Carbn Console — usage guide
 
-Internal operations tool. It resolves a `carbn_loan_id` from any field on `cam.loan_folder_mapping` (including keys nested in `attributes`), then finds related rows across the cluster databases.
+Internal operations tool for the Carbn cluster: search a `carbn_loan_id` from any field on `cam.loan_folder_mapping` (including keys nested in `attributes`), run custom SQL, edit result rows, and review history.
 
 Open the app — the browser opens, and you are ready to search. No Docker.
 

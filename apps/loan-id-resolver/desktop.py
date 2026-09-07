@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Double-click entry for Loan ID Resolver.
+"""Double-click entry for Carbn Console.
 
 Starts the local UI (if it is not already running), opens a lightweight
 browser (Firefox first), and keeps a small status window open so closing
@@ -83,7 +83,7 @@ def _ensure_stdio() -> None:
         sys.stderr = open(os.devnull, "w", encoding="utf-8", errors="replace")
 
 
-def show_fatal(message: str, *, title: str = "Loan ID Resolver") -> None:
+def show_fatal(message: str, *, title: str = "Carbn Console") -> None:
     """Windowed exe has no console — surface the reason it did not open."""
     log = startup_log_path()
     body = f"{message}\n\nLog file:\n{log}"
@@ -340,7 +340,7 @@ def build_status_chrome(root: object, url: str) -> None:
     p = STATUS_PALETTE
     apply_window_icon(root)
     apply_status_theme(ttk.Style(root))
-    root.title("Loan ID Resolver")  # type: ignore[attr-defined]
+    root.title("Carbn Console")  # type: ignore[attr-defined]
     root.configure(bg=p["navy_deep"])  # type: ignore[attr-defined]
     root.resizable(False, False)  # type: ignore[attr-defined]
 
@@ -351,7 +351,7 @@ def build_status_chrome(root: object, url: str) -> None:
     brand.pack(side="left", padx=12)
     tk.Label(
         brand,
-        text="Loan ID Resolver",
+        text="Carbn Console",
         bg=p["navy"],
         fg=p["white"],
         font=ui_font(12, "bold"),
@@ -467,7 +467,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     if os.environ.get("LOAN_ID_RESOLVER_ONCE"):
         return 0
     if not show_status_window(url):
-        print(f"Loan ID Resolver is running at {url}")
+        print(f"Carbn Console is running at {url}")
         print("Press Ctrl+C to stop.")
         try:
             while True:

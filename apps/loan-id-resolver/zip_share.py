@@ -6,8 +6,8 @@ import platform
 from pathlib import Path
 import zipfile
 
-SHARE_README = """Loan ID Resolver
-================
+SHARE_README = """Carbn Console
+=============
 
 1. Unzip this archive.
 2. Double-click LoanIDResolver.exe (Windows).

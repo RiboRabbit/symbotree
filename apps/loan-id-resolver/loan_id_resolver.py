@@ -217,7 +217,7 @@ def save_local_credentials(values: Dict[str, str]) -> str:
         raise ValueError("Need " + ", ".join(missing) + " to save credentials.")
     path = CREDENTIALS_FILE
     body = (
-        "# Local Loan ID Resolver credentials. Not for git.\n"
+        "# Local Carbn Console credentials. Not for git.\n"
         + "".join(f"{k}={_dotenv_escape(merged[k])}\n" for k in CREDENTIAL_KEYS if merged.get(k))
     )
     tmp = path + ".tmp"

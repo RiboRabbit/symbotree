@@ -1,4 +1,4 @@
-# Standalone Loan ID Resolver. Build from this directory:
+# Standalone Carbn Console. Build from this directory:
 #   docker build -t loan-id-resolver .
 #   docker run --rm -p 8501:8501 --env-file .env -e HOST=0.0.0.0 loan-id-resolver
 FROM python:3.12-slim

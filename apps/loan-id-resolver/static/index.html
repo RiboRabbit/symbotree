@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Loan ID Resolver</title>
+  <title>Carbn Console</title>
   <link rel="icon" type="image/png" sizes="256x256" href="/static/app-icon.png" />
   <link rel="apple-touch-icon" href="/static/app-icon.png" />
   <script>
@@ -1147,7 +1147,7 @@
       <span class="mark" aria-hidden="true">ID</span>
       <div class="brand-copy">
         <span class="meta">Enterprise data services</span>
-        <h1>Loan ID Resolver</h1>
+        <h1>Carbn Console</h1>
       </div>
     </div>
     <div class="appbar-status">
@@ -2635,10 +2635,10 @@ function apiErrorMessage(err) {
   const name = err && err.name;
   const msg = String((err && err.message) || err || "");
   if (name === "AbortError" || /aborted|timed out/i.test(msg)) {
-    return "Request timed out. The cluster did not respond in time. Check VPN, credentials, and that Loan ID Resolver is still running, then retry.";
+    return "Request timed out. The cluster did not respond in time. Check VPN, credentials, and that Carbn Console is still running, then retry.";
   }
   if (/failed to fetch|networkerror|network error|load failed/i.test(msg)) {
-    return "Network error: could not reach the Loan ID Resolver service. Restart the app if it stayed on “loading”, then retry.";
+    return "Network error: could not reach the Carbn Console service. Restart the app if it stayed on “loading”, then retry.";
   }
   return msg || "Request failed.";
 }
