@@ -48,6 +48,13 @@ venv/
 .pre-commit-cache/
 .ccache/
 
+# Playwright (agent e2e — see e2e/ and AGENTS.md)
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+e2e/playwright/.cache/
+
 # Vendored bpftime build trees (source is a git submodule at third_party/bpftime)
 third_party/bpftime/build/
 samples/bpftime/.output/

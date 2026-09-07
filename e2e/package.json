@@ -1,0 +1,16 @@
+{
+  "name": "tinf-e2e",
+  "private": true,
+  "description": "Playwright browser tests for Cloud Agents. Covers Carbn Console and Story Canvas.",
+  "scripts": {
+    "test": "playwright test",
+    "test:loan": "playwright test --project=loan-id-resolver",
+    "test:canvas": "playwright test --project=story-canvas",
+    "install-browsers": "playwright install chromium",
+    "codegen:loan": "playwright codegen http://127.0.0.1:8501",
+    "codegen:canvas": "playwright codegen http://127.0.0.1:8765"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0"
+  }
+}
