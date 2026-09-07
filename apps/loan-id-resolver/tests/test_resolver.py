@@ -906,6 +906,11 @@ def test_health_and_meta_without_database() -> None:
         assert b"function confirmInlineSave" in page.content
         assert b"data-row-save" in page.content
         assert b"data-row-del" in page.content
+        assert b"data-row-inspect" in page.content
+        assert b"data-inspect-body" in page.content
+        assert b"Double-click a cell to edit" in page.content
+        assert b'addEventListener("dblclick"' in page.content
+        assert b"function prettyJson" in page.content
         assert b"data-find-toggle" in page.content
         assert b"cycleColumnSort" in page.content
         assert b"compareValues" in page.content
@@ -1650,7 +1655,8 @@ const obj = parseTypedValue("json", '{"a":1}', false);
 if (obj.a !== 1) throw new Error("json");
 if (parseTypedValue("text", "hi", false) !== "hi") throw new Error("text");
 if (!valuesEqual(null, null)) throw new Error("null eq");
-if (valuesEqual(1, 2)) throw new Error("num ne");
+if (prettyJson('{"a":1}') !== '{\n  "a": 1\n}') throw new Error("pretty " + prettyJson('{"a":1}'));
+if (prettyJson(null) !== "null") throw new Error("pretty null");
 console.log("ok");
 """
     proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)

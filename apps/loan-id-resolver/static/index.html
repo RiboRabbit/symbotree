@@ -709,16 +709,12 @@
       max-width: 16rem;
     }
     .result-table th:first-child { z-index: 3; background: #f1f5f9; }
-    .result-table td.row-actions, .result-table th.row-actions {
-      min-width: 9rem;
-      max-width: 14rem;
-      overflow: visible;
-      white-space: nowrap;
-      cursor: default;
-    }
-    .result-table td.row-actions .btn { margin-right: 4px; }
+    .result-table tr.selected td { background: #eff6ff; }
+    .result-table tr.selected td:first-child { background: #eff6ff; }
     .result-table tr.dirty td { background: #fff7ed; }
+    .result-table tr.selected.dirty td { background: #ffedd5; }
     .result-table tr.draft td { background: #f0fdf4; }
+    .result-table td.cell-sel { box-shadow: inset 0 0 0 1px var(--primary); }
     .result-table td.editing {
       max-width: 22rem;
       overflow: visible;
@@ -734,7 +730,44 @@
       font: inherit;
     }
     .result-table td.editing textarea { min-height: 4.5rem; }
+    .result-inspect {
+      margin-top: 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #f8fafc;
+      min-height: 0;
+    }
+    .result-inspect-head {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--line);
+      font-size: 12px;
+    }
+    .result-inspect pre {
+      margin: 0;
+      padding: 8px 10px;
+      max-height: 12rem;
+      overflow: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
     .result-confirm { margin-top: 8px; }
+    .result-confirm .warnbox { padding: 8px 10px; }
+    .result-confirm pre {
+      max-height: 8rem;
+      overflow: auto;
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .result-confirm details { margin-top: 6px; }
+    .btn.icon { min-width: 2rem; padding: 0 8px; font-weight: 700; }
     .result-table th.sortable { cursor: pointer; user-select: none; }
     .result-table th.sortable:hover { color: var(--primary); }
     .result-table th .sort-ind { font-size: 10px; color: var(--muted); }
@@ -1149,6 +1182,17 @@ function columnKinds(rows, cols) {
   }
   return kinds;
 }
+function prettyJson(v) {
+  if (v == null || v === "") return "null";
+  if (typeof v === "string") {
+    const t = v.trim();
+    if ((t.startsWith("{") && t.endsWith("}")) || (t.startsWith("[") && t.endsWith("]"))) {
+      try { return JSON.stringify(JSON.parse(t), null, 2); } catch { return v; }
+    }
+    return v;
+  }
+  try { return JSON.stringify(v, null, 2); } catch { return String(v); }
+}
 function parseTypedValue(kind, text, isNull) {
   if (isNull) return null;
   const raw = text == null ? "" : String(text);
@@ -1249,17 +1293,35 @@ function tableHTML(rows, opts = {}) {
     kinds: columnKinds(rows || [], cols),
     edits: {},
     draft: null,
+    selectedRi: null,
+    selectedCi: null,
+    inspectMode: "row",
   });
   const jump = cols.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join("");
-  const actHead = editable ? `<th class="row-actions" title="Row actions"></th>` : "";
   const head = cols.map((c, i) => `<th data-c="${i}" class="sortable" title="Click to sort">${esc(c)}<span class="sort-ind"></span></th>`).join("");
   const store = tableStore.get(id);
   const body = resultBodyHTML(store);
   const popBtn = opts.pop ? `<button type="button" class="btn" data-pop-table>Pop out</button>` : "";
-  const insertSqlBtn = `<button type="button" class="btn" data-insert-sql>INSERT</button>`;
-  const insertRowBtn = editable ? `<button type="button" class="btn primary" data-insert-row>Insert row</button>` : "";
+  const insertSqlBtn = `<button type="button" class="btn" data-insert-sql title="Copy INSERT SQL">INSERT</button>`;
+  const gridBtns = editable ? `
+      <button type="button" class="btn icon" data-insert-row title="Add row">+</button>
+      <button type="button" class="btn" data-row-insert hidden>Submit insert</button>
+      <button type="button" class="btn" data-row-cancel hidden>Cancel</button>
+      <button type="button" class="btn icon danger" data-row-del title="Delete selected row" disabled>−</button>
+      <button type="button" class="btn primary" data-row-save disabled>Submit</button>
+      <button type="button" class="btn" data-row-revert disabled>Revert</button>` : "";
   const keySel = editable ? `<label class="muted">Key <select data-key-col>${cols.map(c => `<option${c === store.keyCol ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>` : "";
-  const hint = editable ? `<p class="muted" data-edit-hint>Click a cell to edit (${esc(loc.schema)}.${esc(loc.table)}). Alt-click previews. Insert, save, and delete keep history and restore.</p>` : "";
+  const hint = editable ? `<p class="muted" data-edit-hint>Click a row to inspect JSON. Double-click a cell to edit. + adds a row, − deletes the selection. Submit writes history.</p>` : "";
+  const inspect = editable ? `<div class="result-inspect" data-row-inspect>
+      <div class="result-inspect-head">
+        <button type="button" class="btn primary" data-inspect-mode="row">Row</button>
+        <button type="button" class="btn" data-inspect-mode="cell">Cell</button>
+        <span class="muted" data-inspect-title>Select a row</span>
+        <span class="grow"></span>
+        <button type="button" class="btn" data-inspect-copy>Copy</button>
+      </div>
+      <pre data-inspect-body></pre>
+    </div>` : "";
   return `<div class="result-frame" data-result-table="${id}">
     <div class="result-toolbar">
       <button type="button" class="btn" data-col-prev title="Previous columns">‹</button>
@@ -1278,7 +1340,7 @@ function tableHTML(rows, opts = {}) {
         </div>
       </div>
       ${insertSqlBtn}
-      ${insertRowBtn}
+      ${gridBtns}
       <button type="button" class="btn" data-expand-table>Expand</button>
       ${popBtn}
     </div>
@@ -1287,7 +1349,8 @@ function tableHTML(rows, opts = {}) {
       <input data-find type="search" placeholder="Search these rows" />
       <span class="muted" data-find-count></span>
     </div>
-    <div class="result-wrap"><table class="result-table"><thead><tr>${actHead}${head}</tr></thead><tbody>${body}</tbody></table></div>
+    <div class="result-wrap"><table class="result-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    ${inspect}
     <div class="result-confirm" data-row-confirm></div>
   </div>`;
 }
@@ -1300,17 +1363,14 @@ function displayRowValue(store, ri, col) {
 }
 function resultRowHTML(store, ri) {
   const dirty = !!(store.edits && store.edits[ri] && Object.keys(store.edits[ri]).length);
-  const act = store.editable ? `<td class="row-actions" data-actions>${
-    dirty
-      ? `<button type="button" class="btn primary" data-row-save>Save</button><button type="button" class="btn" data-row-revert>Revert</button>`
-      : ""
-  }<button type="button" class="btn danger" data-row-del>Delete</button></td>` : "";
+  const selected = store.selectedRi === ri;
   const cells = store.cols.map((c, ci) => {
     const val = displayRowValue(store, ri, c);
     const info = classifyValue(val);
-    return `<td data-r="${ri}" data-c="${ci}" data-kind="${esc(info.kind)}">${cellMarkup(val)}</td>`;
+    const sel = selected && store.selectedCi === ci ? " cell-sel" : "";
+    return `<td data-r="${ri}" data-c="${ci}" data-kind="${esc(info.kind)}" class="${sel.trim()}">${cellMarkup(val)}</td>`;
   }).join("");
-  return `<tr data-r="${ri}" class="${dirty ? "dirty" : ""}">${act}${cells}</tr>`;
+  return `<tr data-r="${ri}" class="${dirty ? "dirty" : ""} ${selected ? "selected" : ""}">${cells}</tr>`;
 }
 function draftRowHTML(store) {
   const cells = store.cols.map((c, ci) => {
@@ -1318,10 +1378,7 @@ function draftRowHTML(store) {
     const info = classifyValue(val);
     return `<td data-c="${ci}" data-kind="${esc(info.kind)}">${cellMarkup(val)}</td>`;
   }).join("");
-  return `<tr data-draft="1" class="draft"><td class="row-actions" data-actions>
-    <button type="button" class="btn primary" data-row-insert>Insert</button>
-    <button type="button" class="btn" data-row-cancel>Cancel</button>
-  </td>${cells}</tr>`;
+  return `<tr data-draft="1" class="draft">${cells}</tr>`;
 }
 function resultBodyHTML(store) {
   return (store.draft ? draftRowHTML(store) : "") + store.rows.map((_, ri) => resultRowHTML(store, ri)).join("");
@@ -1333,6 +1390,78 @@ function paintTableBody(frame) {
   tbody.innerHTML = resultBodyHTML(store);
   const count = frame.querySelector("[data-row-count]");
   if (count) count.textContent = `${store.cols.length} col · ${store.rows.length} row`;
+  syncGridToolbar(frame);
+  updateRowInspect(frame);
+}
+function rowInspectObject(store, ri) {
+  const row = store.rows[ri];
+  if (!row) return {};
+  const out = {};
+  for (const c of store.cols) out[c] = displayRowValue(store, ri, c);
+  return out;
+}
+function updateRowInspect(frame) {
+  const store = tableStoreOf(frame);
+  const box = frame.querySelector("[data-row-inspect]");
+  if (!store || !box) return;
+  const title = box.querySelector("[data-inspect-title]");
+  const body = box.querySelector("[data-inspect-body]");
+  const ri = store.selectedRi;
+  const mode = store.inspectMode || "row";
+  box.querySelectorAll("[data-inspect-mode]").forEach(btn => {
+    btn.classList.toggle("primary", btn.dataset.inspectMode === mode);
+  });
+  if (!Number.isInteger(ri) || !store.rows[ri]) {
+    if (title) title.textContent = "Select a row";
+    if (body) body.textContent = "";
+    return;
+  }
+  const col = store.cols[store.selectedCi];
+  if (mode === "cell" && col != null) {
+    if (title) title.textContent = col;
+    if (body) body.textContent = prettyJson(displayRowValue(store, ri, col));
+    return;
+  }
+  const key = store.rows[ri][store.keyCol];
+  if (title) title.textContent = `${store.keyCol}=${key == null ? "null" : key}`;
+  if (body) body.textContent = prettyJson(rowInspectObject(store, ri));
+}
+function syncGridToolbar(frame) {
+  const store = tableStoreOf(frame);
+  if (!store || !store.editable) return;
+  const selected = Number.isInteger(store.selectedRi) && !!store.rows[store.selectedRi];
+  const dirty = selected && store.edits && store.edits[store.selectedRi] && Object.keys(store.edits[store.selectedRi]).length;
+  const del = frame.querySelector("[data-row-del]");
+  const save = frame.querySelector("[data-row-save]");
+  const revert = frame.querySelector("[data-row-revert]");
+  const submitIns = frame.querySelector("[data-row-insert]");
+  const cancelIns = frame.querySelector("[data-row-cancel]");
+  if (del) del.disabled = !selected || !!store.draft;
+  if (save) save.disabled = !dirty;
+  if (revert) revert.disabled = !dirty;
+  if (submitIns) submitIns.hidden = !store.draft;
+  if (cancelIns) cancelIns.hidden = !store.draft;
+}
+function selectResultRow(frame, ri, ci) {
+  const store = tableStoreOf(frame);
+  if (!store) return;
+  store.selectedRi = Number.isInteger(ri) ? ri : null;
+  store.selectedCi = Number.isInteger(ci) ? ci : 0;
+  const kind = store.cols[store.selectedCi] ? (store.kinds[store.cols[store.selectedCi]] || "") : "";
+  if (kind === "json" || kind === "xml") store.inspectMode = "cell";
+  else store.inspectMode = "row";
+  frame.querySelectorAll("tbody tr").forEach(tr => {
+    tr.classList.toggle("selected", Number(tr.dataset.r) === store.selectedRi);
+  });
+  frame.querySelectorAll("td.cell-sel").forEach(td => td.classList.remove("cell-sel"));
+  const td = frame.querySelector(`td[data-r="${store.selectedRi}"][data-c="${store.selectedCi}"]`);
+  if (td) td.classList.add("cell-sel");
+  syncGridToolbar(frame);
+  updateRowInspect(frame);
+  if (store.rows[store.selectedRi] && document.getElementById("cq-row-hist")) {
+    const keyVal = store.rows[store.selectedRi][store.keyCol];
+    loadCqHist(store.keyCol, keyVal == null ? "" : String(keyVal));
+  }
 }
 
 function tableStoreOf(frame) {
@@ -1372,25 +1501,22 @@ function openCellPop(td) {
   const ri = Number(td.dataset.r);
   const ci = Number(td.dataset.c);
   const col = store.cols[ci];
-  const raw = store.rows[ri] ? store.rows[ri][col] : null;
+  const raw = displayRowValue(store, ri, col);
   const info = classifyValue(raw);
   const pop = document.getElementById("cell-pop");
   if (!pop) return;
   let body = "";
-  if (info.kind === "json" && info.parsed && typeof info.parsed === "object" && !Array.isArray(info.parsed)) {
-    const entries = Object.entries(info.parsed);
-    if (entries.length && entries.length <= 80) {
-      body += `<div class="cell-kv">${entries.map(([k, v]) => `<div class="cell-kv-row"><code>${esc(k)}</code><span title="${esc(valueText(v))}">${esc(valueText(v).slice(0, 120))}</span><button type="button" class="btn" data-copy-part="${esc(valueText(v))}">Copy</button></div>`).join("")}</div>`;
-    }
-    body += `<pre>${esc(JSON.stringify(info.parsed, null, 2))}</pre>`;
+  const pretty = prettyJson(info.parsed != null ? info.parsed : raw);
+  if (info.kind === "json") {
+    body = `<pre>${esc(pretty)}</pre>`;
   } else if (info.kind === "xml") {
-    body = `<pre>${esc(info.pretty || info.text)}</pre>`;
+    body = `<pre>${esc(info.pretty || prettyXml(info.text) || info.text)}</pre>`;
   } else if (info.kind === "bool") {
     body = `<p>Boolean value: <b>${info.bool ? "true" : "false"}</b></p>`;
   } else if (info.kind === "empty") {
     body = `<p class="muted">NULL</p>`;
   } else {
-    body = `<pre>${esc(info.text)}</pre>`;
+    body = `<pre>${esc(pretty === "null" ? info.text : pretty)}</pre>`;
   }
   pop.innerHTML = `<div class="cell-pop-head">
     <span class="cell-kind">${esc(info.kind)}</span>
@@ -1545,6 +1671,7 @@ function bindOneTable(frame) {
   });
   frame.querySelector("[data-pop-table]")?.addEventListener("click", () => openResultPopup(state.cq));
   frame.addEventListener("mouseover", (ev) => {
+    if (store.editable) return;
     const td = ev.target.closest("td[data-r]");
     if (!td || !frame.contains(td)) return;
     const tip = document.getElementById("cell-tip");
@@ -1562,20 +1689,34 @@ function bindOneTable(frame) {
   frame.addEventListener("click", (ev) => {
     if (store.editable) {
       if (ev.target.closest("[data-insert-row]")) { beginDraftRow(frame); return; }
-      if (ev.target.closest("[data-row-cancel]")) { store.draft = null; paintTableBody(frame); return; }
+      if (ev.target.closest("[data-row-cancel]")) {
+        store.draft = null;
+        paintTableBody(frame);
+        return;
+      }
       if (ev.target.closest("[data-row-insert]")) { confirmInlineInsert(frame); return; }
       if (ev.target.closest("[data-row-save]")) {
-        confirmInlineSave(frame, Number(ev.target.closest("tr")?.dataset.r));
+        confirmInlineSave(frame, store.selectedRi);
         return;
       }
       if (ev.target.closest("[data-row-revert]")) {
-        const ri = Number(ev.target.closest("tr")?.dataset.r);
-        if (store.edits) delete store.edits[ri];
+        if (Number.isInteger(store.selectedRi) && store.edits) delete store.edits[store.selectedRi];
         paintTableBody(frame);
         return;
       }
       if (ev.target.closest("[data-row-del]")) {
-        confirmInlineDelete(frame, Number(ev.target.closest("tr")?.dataset.r));
+        confirmInlineDelete(frame, store.selectedRi);
+        return;
+      }
+      const modeBtn = ev.target.closest("[data-inspect-mode]");
+      if (modeBtn) {
+        store.inspectMode = modeBtn.dataset.inspectMode || "row";
+        updateRowInspect(frame);
+        return;
+      }
+      if (ev.target.closest("[data-inspect-copy]")) {
+        const body = frame.querySelector("[data-inspect-body]");
+        if (body) copyText(body.textContent || "");
         return;
       }
     }
@@ -1586,9 +1727,25 @@ function bindOneTable(frame) {
     }
     if (ev.target.closest("button, select, input, a, textarea, label")) return;
     const td = ev.target.closest("td[data-c]");
-    if (!td || td.classList.contains("row-actions")) return;
-    if (store.editable && !ev.altKey) startCellEdit(frame, td);
-    else openCellPop(td);
+    if (!td) return;
+    hideCellPop();
+    const tr = td.closest("tr");
+    if (tr && tr.hasAttribute("data-draft")) return;
+    const ri = Number(td.dataset.r);
+    const ci = Number(td.dataset.c);
+    if (store.editable) {
+      selectResultRow(frame, ri, ci);
+      if (ev.altKey) openCellPop(td);
+    } else {
+      openCellPop(td);
+    }
+  });
+  frame.addEventListener("dblclick", (ev) => {
+    if (ev.target.closest("button, select, input, a, textarea, label, th")) return;
+    const td = ev.target.closest("td[data-c]");
+    if (!td || !store.editable) return;
+    ev.preventDefault();
+    startCellEdit(frame, td);
   });
 }
 function bindTables(root) {
@@ -1782,6 +1939,9 @@ function confirmInlineInsert(frame) {
       const inserted = {...store.draft, ...values};
       store.rows.unshift(inserted);
       store.draft = null;
+      store.selectedRi = 0;
+      store.selectedCi = 0;
+      store.inspectMode = "row";
       paintTableBody(frame);
       show(box, `<div class="ok">Inserted into ${esc(loc.schema)}.${esc(table)}. Restore from Table history.</div>`);
       loadCqHist(data.key_column || store.keyCol, data.key_value == null ? "" : String(data.key_value));
@@ -1808,6 +1968,8 @@ function confirmInlineDelete(frame, ri) {
       });
       store.edits = next;
     }
+    if (store.selectedRi === ri) store.selectedRi = null;
+    else if (Number.isInteger(store.selectedRi) && store.selectedRi > ri) store.selectedRi -= 1;
     paintTableBody(frame);
   });
 }
@@ -3609,8 +3771,11 @@ function confirmCqDelete(row, keyCol, keyVal, box, loc, onDone) {
   if (!box) return;
   show(box, `<div class="warnbox">
     <p><b>Delete this row permanently</b> from <code>${esc(loc.database)}.${esc(loc.schema)}.${esc(loc.table)}</code> where <code>${esc(keyCol)} = ${esc(keyVal)}</code>.</p>
-    <p class="muted">Type <code>DELETE</code> and the key value to enable confirm. This removes one row, not the table. The full row is stored in history so it can be restored.</p>
-    <pre>${esc(JSON.stringify(row, null, 2))}</pre>
+    <p class="muted">Type <code>DELETE</code> and the key value to confirm. One row is removed; history can restore it.</p>
+    <details>
+      <summary class="muted">Row snapshot</summary>
+      <pre>${esc(prettyJson(row))}</pre>
+    </details>
     <div class="fields">
       <label>Type DELETE<input id="cq-del-phrase" autocomplete="off" spellcheck="false" /></label>
       <label>Type ${esc(keyCol)}<input id="cq-del-key" autocomplete="off" spellcheck="false" /></label>
