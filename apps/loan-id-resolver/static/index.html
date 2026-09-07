@@ -841,7 +841,9 @@
     .dl-menu-pop[hidden] { display: none; }
     .dl-menu-pop button { display: block; width: 100%; text-align: left; }
     .btn.copied, .dl-menu-pop button.copied { color: var(--ok-ink); font-weight: 650; }
-    [data-tpl-status] { font-size: 12px; color: var(--ok-ink); font-weight: 650; white-space: nowrap; }
+    [data-tpl-status], #cq-tpl-copied {
+      font-size: 12px; color: var(--ok-ink); font-weight: 650; white-space: nowrap; margin: 6px 0 0;
+    }
     #cq-pop-layer {
       position: fixed;
       inset: 0;
@@ -986,14 +988,23 @@
           <select id="cq-tables" multiple size="8"></select>
         </div>
         <div id="cq-schema-status"></div>
-        <p class="sidebar-title" style="margin-top:12px">CRUD templates</p>
-        <p class="muted" id="cq-tpl-hint">Select a table, then import a template.</p>
-        <div class="row" style="margin-top:8px">
-          <button class="btn" id="cq-template" data-crud="read" disabled>Read</button>
-          <button class="btn" id="cq-tpl-create" data-crud="create" disabled>Create</button>
-          <button class="btn" id="cq-tpl-update" data-crud="update" disabled>Update</button>
-          <button class="btn danger" id="cq-tpl-delete" data-crud="delete" disabled>Delete row</button>
+        <p class="sidebar-title" style="margin-top:12px">Table actions</p>
+        <p class="muted" id="cq-tpl-hint">Select a table. Run Read loads an editable grid. Copy SQL, or insert and delete in popups.</p>
+        <div class="row" style="margin-top:8px; flex-wrap:wrap">
+          <button class="btn primary" id="cq-template" data-crud="read" disabled>Run Read</button>
+          <div class="dl-menu">
+            <button class="btn" id="cq-tpl-copy" data-crud="copy" disabled title="Copy a SQL template">Copy SQL</button>
+            <div class="dl-menu-pop" hidden id="cq-tpl-copy-pop">
+              <button type="button" class="btn" data-crud-copy="select">SELECT</button>
+              <button type="button" class="btn" data-crud-copy="insert">INSERT</button>
+              <button type="button" class="btn" id="cq-tpl-update" data-crud-copy="update">UPDATE</button>
+              <button type="button" class="btn" data-crud-copy="delete">DELETE</button>
+            </div>
+          </div>
+          <button class="btn" id="cq-tpl-create" data-crud="create" disabled>Insert</button>
+          <button class="btn danger" id="cq-tpl-delete" data-crud="delete" disabled>Delete</button>
         </div>
+        <p id="cq-tpl-copied" hidden></p>
         <div id="cq-insert-form"></div>
         <div id="cq-crud-confirm"></div>
         <div id="cq-table-hist"></div>
@@ -2831,7 +2842,7 @@ async function refreshCrudTemplates() {
   if (!schema || !picked.length) {
     crudTemplates = null;
     setCrudButtonsEnabled(false);
-    if (hint) hint.textContent = "Select a table, then import a template. Delete is row-only.";
+    if (hint) hint.textContent = "Select a table. Run Read loads an editable grid. Copy SQL, or insert and delete in popups.";
     const hist = document.getElementById("cq-table-hist");
     if (hist) hist.innerHTML = "";
     return;
@@ -2843,7 +2854,7 @@ async function refreshCrudTemplates() {
     const q = `/api/query/templates?schema=${encodeURIComponent(schema)}&table=${encodeURIComponent(primary)}&db=${encodeURIComponent(db)}&extra=${encodeURIComponent(extra)}`;
     crudTemplates = await api(q);
     setCrudButtonsEnabled(true);
-    if (hint) hint.textContent = `Templates for ${schema}.${primary}` + (crudTemplates.columns?.length ? ` · ${crudTemplates.columns.length} column(s)` : "");
+    if (hint) hint.textContent = `${schema}.${primary}` + (crudTemplates.columns?.length ? ` · ${crudTemplates.columns.length} column(s). Run Read to edit in the grid.` : ". Run Read to load rows.");
     loadTableHist();
   } catch (e) {
     crudTemplates = null;
@@ -2898,68 +2909,173 @@ function bindCrudHistory(box, db, schema, table, surface) {
   }));
 }
 
+function sidebarLoc() {
+  if (!crudTemplates) return null;
+  return {
+    database: document.getElementById("cq-db").value,
+    schema: crudTemplates.schema,
+    table: crudTemplates.table,
+  };
+}
+function sidebarTemplateSql(kind) {
+  if (!crudTemplates) return "";
+  const loc = sidebarLoc();
+  const cols = crudTemplates.columns || [];
+  const pack = crudTemplates.templates || {};
+  if (kind === "select" || kind === "read") return pack.read?.sql || sqlSelectForLoc(loc, cols);
+  if (kind === "insert" || kind === "create") return pack.create?.sql || sqlInsertBlank(cols, loc);
+  if (kind === "update") return pack.update?.sql || sqlUpdateForRow(null, loc, crudTemplates.key_column, cols);
+  if (kind === "delete") return sqlDeleteForRow(null, loc, crudTemplates.key_column, cols) || pack.delete?.sql || "";
+  return "";
+}
+function flashSidebarCopied(label) {
+  const btn = document.getElementById("cq-tpl-copy");
+  const status = document.getElementById("cq-tpl-copied");
+  if (btn) {
+    btn.textContent = "Copied";
+    btn.classList.add("copied");
+  }
+  if (status) {
+    status.hidden = false;
+    status.textContent = `Copied ${label}`;
+  }
+  setTimeout(() => {
+    if (btn) {
+      btn.textContent = "Copy SQL";
+      btn.classList.remove("copied");
+    }
+    if (status) status.hidden = true;
+  }, 1400);
+}
+function matchingResultFrame() {
+  if (!matchingQueryRows().length) return null;
+  return document.querySelector("#cq-results [data-result-table]") || document.querySelector("[data-result-table]");
+}
 function importCrudTemplate(verb) {
-  if (!crudTemplates?.templates?.[verb]) return;
-  const pack = crudTemplates.templates[verb];
+  if (!crudTemplates) return;
   const hint = document.getElementById("cq-tpl-hint");
-  if (hint) hint.textContent = pack.hint || "";
-  if (verb === "delete") {
-    renderRowDeleteForm();
+  const form = document.getElementById("cq-insert-form");
+  if (form) form.innerHTML = "";
+  if (verb === "read") {
+    const sql = sidebarTemplateSql("select");
+    if (!sql) return;
+    const ta = document.getElementById("cq-sql");
+    if (ta) ta.value = sql;
+    lintQuery();
+    refreshConsoleChrome();
+    persistConsoleDraft(false);
+    if (hint) hint.textContent = "Running Read into the result grid. Double-click a cell to edit in a popup.";
+    runQuery();
     return;
   }
-  document.getElementById("cq-sql").value = pack.sql;
-  lintQuery();
-  refreshConsoleChrome();
-  persistConsoleDraft(false);
-  if (verb === "create") renderInsertForm();
-  else {
-    const form = document.getElementById("cq-insert-form");
-    if (form) form.innerHTML = "";
+  if (verb === "create") {
+    openSidebarInsert();
+    return;
+  }
+  if (verb === "update") {
+    copySidebarSql("update", "UPDATE");
+    if (hint) hint.textContent = "Copied UPDATE. Console Run is SELECT-only — paste elsewhere, or double-click a cell in the grid to edit.";
+    return;
+  }
+  if (verb === "delete") {
+    openSidebarDelete();
   }
 }
-
-document.querySelectorAll("[data-crud]").forEach(btn => {
-  btn.addEventListener("click", () => importCrudTemplate(btn.dataset.crud));
-});
-
-function renderInsertForm() {
-  const box = document.getElementById("cq-insert-form");
-  if (!box || !crudTemplates) return;
-  const cols = crudTemplates.columns.length ? crudTemplates.columns : ["col"];
-  const table = crudTemplates.table;
-  box.innerHTML = `<div class="warnbox" style="margin-top:10px">
-    <p class="sidebar-title">Insert row</p>
-    <p class="muted">Type <code>CREATE</code> and the table name to insert. Console Run stays read-only.</p>
-    <div class="fields">${cols.map(c => `<label>${esc(c)}<input data-ins="${esc(c)}" /></label>`).join("")}</div>
-    <div class="fields">
-      <label>Type CREATE<input id="cq-ins-phrase" autocomplete="off" spellcheck="false" /></label>
-      <label>Type table<input id="cq-ins-table" autocomplete="off" spellcheck="false" placeholder="${esc(table)}" /></label>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <button class="btn primary" id="cq-ins-yes" disabled>Confirm insert</button>
-    </div>
-    <div id="cq-ins-status"></div>
-  </div>`;
-  bindTypedConfirm(box, "cq-ins-phrase", "cq-ins-table", "cq-ins-yes", "CREATE", table, async () => {
-    const values = {};
-    box.querySelectorAll("input[data-ins]").forEach(inp => { values[inp.dataset.ins] = inp.value; });
-    const status = document.getElementById("cq-ins-status");
+async function copySidebarSql(kind, label) {
+  const sql = sidebarTemplateSql(kind);
+  if (!sql) return;
+  const pop = document.getElementById("cq-tpl-copy-pop");
+  if (pop) pop.hidden = true;
+  await copyText(sql);
+  flashSidebarCopied(label || kind.toUpperCase());
+}
+function openSidebarInsert() {
+  const frame = matchingResultFrame();
+  if (frame) {
+    beginDraftRow(frame);
+    return;
+  }
+  if (!crudTemplates) return;
+  const loc = sidebarLoc();
+  const cols = crudTemplates.columns.length ? crudTemplates.columns : ["id"];
+  const table = loc.table;
+  const fields = cols.map(c => `<div class="pop-field" data-edit-col="${esc(c)}"><span>${esc(c)}</span>${cellEditorHTML("text", null)}</div>`).join("");
+  const pop = openActionPop({
+    kind: "insert",
+    mode: "insert",
+    title: `Insert ${loc.schema}.${table}`,
+    anchor: document.getElementById("cq-tpl-create"),
+    wide: true,
+    body: `<p class="muted">Popup insert for this table. Console Run stays read-only.</p>
+      ${fields}
+      <div class="row" style="margin-top:8px">
+        <button type="button" class="btn primary" data-pop-next>Review insert</button>
+        <button type="button" class="btn" data-pop-close>Cancel</button>
+      </div>`,
+  });
+  if (!pop) return;
+  pop.querySelector("[data-pop-next]")?.addEventListener("click", () => {
     try {
-      await api("/api/generic-row/insert", {method: "POST", body: JSON.stringify({
-        database: document.getElementById("cq-db").value,
-        schema: crudTemplates.schema,
-        table,
-        key_column: crudTemplates.key_column || "",
-        confirm_phrase: document.getElementById("cq-ins-phrase").value,
-        confirm_table: document.getElementById("cq-ins-table").value,
-        values,
-      })});
-      show(status, `<div class="ok">Inserted into ${esc(crudTemplates.schema)}.${esc(table)}. Restore from Table history.</div>`);
-      loadTableHist();
-    } catch (e) { show(status, `<div class="err">${esc(e.message)}</div>`); }
+      const values = {};
+      pop.querySelectorAll("[data-edit-col]").forEach(wrap => {
+        const parsed = readTypedEditor(wrap, "text");
+        if (parsed !== null && parsed !== undefined && parsed !== "") values[wrap.dataset.editCol] = parsed;
+      });
+      confirmSidebarInsert(values, loc, table);
+    } catch (e) {
+      const host = pop.querySelector(".cell-pop-body");
+      if (host) {
+        const msg = document.createElement("div");
+        msg.className = "err";
+        msg.textContent = e.message || String(e);
+        host.prepend(msg);
+      }
+    }
   });
 }
-
+function confirmSidebarInsert(values, loc, table) {
+  if (!Object.keys(values).length) {
+    openActionPop({
+      kind: "insert", title: "Insert row",
+      anchor: document.getElementById("cq-tpl-create"),
+      body: `<div class="err">Insert needs at least one column value.</div>`,
+    });
+    return;
+  }
+  const pop = openActionPop({
+    kind: "insert", mode: "insert", title: "Confirm insert",
+    anchor: document.getElementById("cq-tpl-create"),
+    wide: true, focus: "#cq-ins-phrase",
+    body: `<div class="warnbox">
+      <p>Insert one row into <code>${esc(loc.database)}.${esc(loc.schema)}.${esc(table)}</code>.</p>
+      <ul>${Object.entries(values).map(([k, v]) => `<li><b>${esc(k)}</b>: <code>${esc(valueText(v))}</code></li>`).join("")}</ul>
+      <div class="fields">
+        <label>Type CREATE<input id="cq-ins-phrase" autocomplete="off" spellcheck="false" /></label>
+        <label>Type table<input id="cq-ins-table" autocomplete="off" spellcheck="false" placeholder="${esc(table)}" /></label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn primary" id="cq-ins-yes" disabled>Confirm insert</button>
+        <button class="btn" id="cq-ins-no">Cancel</button>
+      </div>
+    </div>`,
+  });
+  if (!pop) return;
+  const box = pop.querySelector(".cell-pop-body") || pop;
+  pop.querySelector("#cq-ins-no")?.addEventListener("click", hideCellPop);
+  bindTypedConfirm(box, "cq-ins-phrase", "cq-ins-table", "cq-ins-yes", "CREATE", table, async () => {
+    try {
+      await api("/api/generic-row/insert", {method: "POST", body: JSON.stringify({
+        database: loc.database, schema: loc.schema, table,
+        key_column: crudTemplates.key_column || "",
+        confirm_phrase: box.querySelector("#cq-ins-phrase").value,
+        confirm_table: box.querySelector("#cq-ins-table").value,
+        values,
+      })});
+      box.innerHTML = `<div class="ok">Inserted into ${esc(loc.schema)}.${esc(table)}. Restore from Table history.</div>`;
+      loadTableHist();
+    } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  });
+}
 function matchingQueryRows() {
   const t = crudTemplates;
   if (!t || !state.cq?.rows?.length || !state.cq.table) return [];
@@ -2967,64 +3083,48 @@ function matchingQueryRows() {
   if (state.cq.table.schema !== t.schema || state.cq.table.table !== t.table) return [];
   return state.cq.rows;
 }
-
-function renderRowDeleteForm() {
-  const box = document.getElementById("cq-insert-form");
-  if (!box || !crudTemplates) return;
-  const table = crudTemplates.table;
-  const schema = crudTemplates.schema;
-  const rows = matchingQueryRows();
-  const cols = crudTemplates.columns.length ? crudTemplates.columns : (rows[0] ? Object.keys(rows[0]) : ["id"]);
-  const keyDefault = crudTemplates.key_column || (cols.includes("id") ? "id" : cols[0]);
-  box.innerHTML = `<div class="warnbox" style="margin-top:10px">
-    <p class="sidebar-title">Delete row</p>
-    <p class="muted">Deletes <b>one row</b> from <code>${esc(schema)}.${esc(table)}</code>. Tables cannot be dropped. Type <code>DELETE</code> and the key value to confirm.</p>
-    ${rows.length ? `
-    <div class="fields">
-      <label>Key column<select id="cq-rowdel-col">${cols.map(c => `<option ${c===keyDefault?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
-      <label>Row to delete<select id="cq-rowdel-val"></select></label>
-    </div>
-    <div class="fields">
-      <label>Type DELETE<input id="cq-rowdel-phrase" autocomplete="off" spellcheck="false" /></label>
-      <label>Type key<input id="cq-rowdel-key" autocomplete="off" spellcheck="false" /></label>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <button class="btn danger" id="cq-rowdel-yes" disabled>Confirm delete row</button>
-    </div>` : `<p>Run <b>Read</b> for this table first, then pick a row. The console cannot DROP or truncate a table.</p>`}
-    <div id="cq-rowdel-status"></div>
-  </div>`;
-  if (!rows.length) return;
-  const keyCol = document.getElementById("cq-rowdel-col");
-  const keyVal = document.getElementById("cq-rowdel-val");
-  function selectedRow() {
-    return rows.find(r => String(r[keyCol.value]) === String(keyVal.value));
+function openSidebarDelete() {
+  const frame = matchingResultFrame();
+  const store = frame && tableStoreOf(frame);
+  if (store && store.rows.length) {
+    const ri = Number.isInteger(store.selectedRi) ? store.selectedRi : 0;
+    selectResultRow(frame, ri, 0);
+    confirmInlineDelete(frame, ri);
+    return;
   }
-  function refreshVals() {
-    keyVal.innerHTML = rows.map(r => `<option>${esc(r[keyCol.value])}</option>`).join("");
-    bindTypedConfirm(box, "cq-rowdel-phrase", "cq-rowdel-key", "cq-rowdel-yes", "DELETE", keyVal.value, async () => {
-      const row = selectedRow();
-      const status = document.getElementById("cq-rowdel-status");
-      if (!row) { show(status, `<div class="err">Pick a row from the last Read result.</div>`); return; }
-      try {
-        await api("/api/generic-row/delete", {method: "POST", body: JSON.stringify({
-          database: document.getElementById("cq-db").value,
-          schema,
-          table,
-          key_column: keyCol.value,
-          key_value: String(keyVal.value),
-          confirm_phrase: document.getElementById("cq-rowdel-phrase").value,
-          confirm_key: document.getElementById("cq-rowdel-key").value,
-          row,
-        })});
-        show(status, `<div class="ok">Deleted row ${esc(keyCol.value)}=${esc(keyVal.value)}. Tables were not changed. Restore from Table history.</div>`);
-        loadTableHist();
-      } catch (e) { show(status, `<div class="err">${esc(e.message)}</div>`); }
-    });
-  }
-  keyCol.addEventListener("change", refreshVals);
-  keyVal.addEventListener("change", refreshVals);
-  refreshVals();
+  const hint = document.getElementById("cq-tpl-hint");
+  if (hint) hint.textContent = "Run Read, select a row in the grid, then Delete. Or copy DELETE SQL.";
+  const pop = openActionPop({
+    kind: "delete",
+    title: "Delete row",
+    anchor: document.getElementById("cq-tpl-delete"),
+    body: `<p class="muted">Load the table with <b>Run Read</b>, select a row, then Delete. Tables cannot be dropped. The console cannot DROP a table.</p>
+      <div class="row">
+        <button type="button" class="btn" data-copy-del>Copy DELETE SQL</button>
+        <button type="button" class="btn" data-pop-close>Close</button>
+      </div>`,
+  });
+  pop?.querySelector("[data-copy-del]")?.addEventListener("click", () => copySidebarSql("delete", "DELETE"));
 }
+function renderRowDeleteForm() { openSidebarDelete(); }
+
+document.querySelectorAll("[data-crud]").forEach(btn => {
+  btn.addEventListener("click", (ev) => {
+    if (btn.dataset.crud === "copy") {
+      ev.stopPropagation();
+      const menu = document.getElementById("cq-tpl-copy-pop");
+      if (menu) menu.hidden = !menu.hidden;
+      return;
+    }
+    importCrudTemplate(btn.dataset.crud);
+  });
+});
+document.querySelectorAll("[data-crud-copy]").forEach(btn => {
+  btn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    copySidebarSql(btn.dataset.crudCopy, btn.textContent.trim());
+  });
+});
 
 function splitConsoleStatements(text) {
   const out = [];

@@ -873,6 +873,10 @@ def test_health_and_meta_without_database() -> None:
         assert b"cq-delete-row" in page.content
         assert b"data-crud=\"create\"" in page.content
         assert b"id=\"cq-tpl-create\"" in page.content
+        assert b"id=\"cq-tpl-copy\"" in page.content
+        assert b"function openSidebarInsert" in page.content
+        assert b"function flashSidebarCopied" in page.content
+        assert b"Run Read" in page.content
         assert b"id=\"cq-table-hist\"" in page.content
         assert b"id=\"cq-crud-confirm\"" in page.content
         assert b"loadTableHist" in page.content
