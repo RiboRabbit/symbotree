@@ -152,12 +152,16 @@ def smoke_test(api_key: str | None = None) -> dict[str, Any]:
     """Verify the key, then make one `gpt-6-astra` Chat Completions call."""
     key = api_key or require_api_key()
     identity = whoami(key)
+    # gpt-6-astra's catalog max output (128k) exceeds the free daily output
+    # cap (100k), so an uncapped request is 429 free_limit_reached even at
+    # zero usage. Cap the smoke call so it fits the free lane.
     completion = chat_completions(
         [{"role": "user", "content": "Reply with the single word pong."}],
         api_key=key,
         model=MODEL_ID,
         stream=False,
         tools=None,
+        extra={"max_tokens": 32},
     )
     return {
         "ok": True,

@@ -128,9 +128,12 @@ def test_chat_completions_http_error(monkeypatch):
 
 def test_smoke_test_returns_reply_and_usage(monkeypatch):
     calls: list[str] = []
+    bodies: list[dict] = []
 
     def fake_urlopen(request, timeout=None):
         calls.append(request.full_url)
+        if request.data:
+            bodies.append(json.loads(request.data.decode("utf-8")))
         if request.full_url.endswith("/api/whoami"):
             return _FakeResponse({"subject": "key-ok"})
         return _FakeResponse(
@@ -152,6 +155,8 @@ def test_smoke_test_returns_reply_and_usage(monkeypatch):
     assert result["whoami"] == {"subject": "key-ok"}
     assert any(url.endswith("/api/whoami") for url in calls)
     assert any(url.endswith("/v1/chat/completions") for url in calls)
+    assert bodies[-1]["max_tokens"] == 32
+    assert bodies[-1]["model"] == "gpt-6-astra"
 
 
 def test_main_whoami_missing_key(monkeypatch, capsys):
