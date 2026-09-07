@@ -223,6 +223,24 @@
       min-width: 0;
       max-width: 100%;
     }
+    #cq-recents-card {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      max-height: min(40vh, 22rem);
+    }
+    #cq-recents-card > .row {
+      flex: 0 0 auto;
+    }
+    #cq-recents {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable;
+      padding-right: 2px;
+    }
     .hidden { display: none !important; }
     @media (max-width: 900px) {
       .layout { grid-template-columns: 1fr; }
