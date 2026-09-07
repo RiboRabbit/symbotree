@@ -738,7 +738,7 @@ def test_health_and_meta_without_database() -> None:
         assert b"apiErrorMessage" in page.content
         assert b"id=\"cq-schema-status\"" in page.content or b"id='cq-schema-status'" in page.content
         assert b"timeoutMs" in page.content
-        assert b"Could not reach the Loan ID Resolver service" in page.content
+        assert b"could not reach the Loan ID Resolver service" in page.content
         assert b"Loading schemas" in page.content
         assert b"MySQL" in page.content
         assert b"id=\"tab-history\"" in page.content
