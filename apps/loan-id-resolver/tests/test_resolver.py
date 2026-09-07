@@ -906,8 +906,11 @@ def test_health_and_meta_without_database() -> None:
         assert b"function confirmInlineSave" in page.content
         assert b"data-row-save" in page.content
         assert b"data-row-del" in page.content
+        assert b"function openActionPop" in page.content
+        assert b"popKeepUntil" in page.content
         assert b"function focusConfirmBox" in page.content
         assert b'focusConfirmBox(box, "#cq-del-phrase")' in page.content
+        assert b"Double-click a cell to edit in a popup" in page.content
         assert b"data-row-inspect" in page.content
         assert b"data-inspect-body" in page.content
         assert b"Double-click a cell to edit" in page.content
