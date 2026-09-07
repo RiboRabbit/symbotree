@@ -1736,7 +1736,7 @@ function tableHTML(rows, opts = {}) {
       <button type="button" class="btn icon danger" data-row-del title="Delete selected row" disabled>−</button>
       <button type="button" class="btn primary" data-row-save disabled>Submit</button>
       <button type="button" class="btn" data-row-revert disabled>Revert</button>` : "";
-  const hint = editable ? `<p class="muted" data-edit-hint>${opts.demo}
+  const hint = editable ? `<p class="muted" data-edit-hint>${opts.demo
     ? "Demo table — click JSON or XML for a popup. Double-click a cell to edit in a popup. + / − and Submit also use popups and stay in the browser."
     : "Click JSON or XML for a popup. Double-click a cell to edit in a popup. + inserts, − deletes, and Submit saves — each in a popup."}</p>` : "";
   const inspect = editable ? `<div class="result-inspect" data-row-inspect>

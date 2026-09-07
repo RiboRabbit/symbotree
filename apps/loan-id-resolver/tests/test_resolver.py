@@ -1772,6 +1772,8 @@ def test_result_table_has_no_key_dropdown() -> None:
     assert "Key <select data-key-col>" not in html
     toolbar = html[html.index("class=\"result-toolbar\"") : html.index("data-find-toggle")]
     assert "data-key-col" not in toolbar
+    assert "${opts.demo}" not in html
+    assert "${opts.demo" in html
 
 
 def test_parse_typed_value_and_key_guess_js() -> None:
