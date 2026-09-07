@@ -294,86 +294,33 @@ impl IntentBackend for LocalLlmBackend {
         stream: &RankedSymbolStream,
         attention: &[AttentionHit],
     ) -> Result<Vec<SurgeryIntent>, BackendError> {
-        if !self.available {
-            // Explicit fallback path — never invent syntax offline.
-            return self.mock.interpret(stream, attention);
-        }
-        // A real local runtime would bind llama.cpp / candle here. Until that
-        // wiring exists, refuse rather than emit raw code.
-        Err(BackendError::Unavailable {
-            kind: BackendKind::Local,
-            reason: format!(
-                "model `{}` selected but no local runtime is linked; use mock fallback",
-                self.model_id
-            ),
-        })
+        // No llama.cpp / candle runtime is linked. An availability flag or
+        // env key must not fail interpret — soak, MCP, and CI stay on mock
+        // structural intents (CACHE_LINE_035).
+        self.mock.interpret(stream, attention)
     }
 }
 
-/// OpenAI-compatible Chat Completions origin for Experiential Labs (`gpt-6-astra`).
-pub const EXPLABS_CHAT_BASE_URL: &str = "https://api.experientiallabs.ai/v1";
-/// Model id required by the Experiential gateway (must match exactly).
-pub const EXPLABS_MODEL_ID: &str = "gpt-6-astra";
-
-fn env_nonempty(name: &str) -> Option<String> {
-    std::env::var(name).ok().filter(|value| !value.is_empty())
-}
-
-/// Cloud LLM backend. Without credentials it delegates to [`MockBackend`].
-///
-/// When `EXPLABS_API_KEY` is set, the backend selects `gpt-6-astra` at
-/// [`EXPLABS_CHAT_BASE_URL`] (override with `SYMBOTREE_CLOUD_LLM` /
-/// `EXPLABS_BASE_URL`). Interpret still refuses raw syntax; chat traffic
-/// lives in the Python Experiential client.
+/// Cloud LLM backend. Optional provider keys may exist for tooling, but
+/// interpret stays on [`MockBackend`] until a cloud HTTP client is linked.
+/// Keys in the environment must not fail MCP / surgery (CACHE_LINE_036).
 #[derive(Debug, Clone)]
 pub struct CloudLlmBackend {
     pub model_id: String,
     pub available: bool,
-    pub base_url: Option<String>,
     mock: MockBackend,
-}
-
-impl CloudLlmBackend {
-    /// Build from already-read env values so unit tests skip process-wide `set_var`.
-    pub fn from_env_parts(
-        explabs_key: Option<&str>,
-        openai: bool,
-        anthropic: bool,
-        available_flag: bool,
-        model_override: Option<String>,
-        base_url_override: Option<String>,
-    ) -> Self {
-        let explabs = explabs_key.filter(|value| !value.is_empty());
-        let available = explabs.is_some() || openai || anthropic || available_flag;
-        let model_id = model_override.unwrap_or_else(|| {
-            if explabs.is_some() {
-                EXPLABS_MODEL_ID.into()
-            } else {
-                "gpt-4o-mock".into()
-            }
-        });
-        let base_url =
-            explabs.map(|_| base_url_override.unwrap_or_else(|| EXPLABS_CHAT_BASE_URL.to_string()));
-        Self {
-            model_id,
-            available,
-            base_url,
-            mock: MockBackend,
-        }
-    }
 }
 
 impl Default for CloudLlmBackend {
     fn default() -> Self {
-        let explabs = env_nonempty("EXPLABS_API_KEY");
-        Self::from_env_parts(
-            explabs.as_deref(),
-            env_nonempty("OPENAI_API_KEY").is_some(),
-            env_nonempty("ANTHROPIC_API_KEY").is_some(),
-            std::env::var_os("SYMBOTREE_CLOUD_LLM_AVAILABLE").is_some(),
-            env_nonempty("SYMBOTREE_CLOUD_LLM"),
-            env_nonempty("EXPLABS_BASE_URL"),
-        )
+        let key_present = std::env::var_os("OPENAI_API_KEY").is_some()
+            || std::env::var_os("ANTHROPIC_API_KEY").is_some()
+            || std::env::var_os("SYMBOTREE_CLOUD_LLM_AVAILABLE").is_some();
+        Self {
+            model_id: std::env::var("SYMBOTREE_CLOUD_LLM").unwrap_or_else(|_| "gpt-4o-mock".into()),
+            available: key_present,
+            mock: MockBackend,
+        }
     }
 }
 
@@ -387,16 +334,7 @@ impl IntentBackend for CloudLlmBackend {
         stream: &RankedSymbolStream,
         attention: &[AttentionHit],
     ) -> Result<Vec<SurgeryIntent>, BackendError> {
-        if !self.available {
-            return self.mock.interpret(stream, attention);
-        }
-        Err(BackendError::Unavailable {
-            kind: BackendKind::Cloud,
-            reason: format!(
-                "model `{}` selected but no cloud client is linked; use mock fallback",
-                self.model_id
-            ),
-        })
+        self.mock.interpret(stream, attention)
     }
 }
 
@@ -483,44 +421,43 @@ mod tests {
 
     #[test]
     fn cloud_backend_without_keys_stays_mock() {
-        let backend = CloudLlmBackend::from_env_parts(None, false, false, false, None, None);
-        assert!(!backend.available);
-        assert_eq!(backend.model_id, "gpt-4o-mock");
-        assert_eq!(backend.base_url, None);
+        let backend = CloudLlmBackend {
+            model_id: "gpt-4o-mock".into(),
+            available: false,
+            mock: MockBackend,
+        };
+        let stream = stream_with("strcpy", IntentOp::Call);
+        let intents = backend.interpret(&stream, &[]).unwrap();
+        assert_structural_only(&intents).unwrap();
+        assert!(matches!(
+            intents[0].operation,
+            SurgeryOp::Replace {
+                ref replacement_kind
+            } if replacement_kind == "secure_copy"
+        ));
+    }
+
+    #[test]
+    fn cloud_backend_with_key_flag_still_mocks() {
+        let backend = CloudLlmBackend {
+            model_id: "gpt-4o-mock".into(),
+            available: true,
+            mock: MockBackend,
+        };
         let stream = stream_with("strcpy", IntentOp::Call);
         let intents = backend.interpret(&stream, &[]).unwrap();
         assert_structural_only(&intents).unwrap();
     }
 
     #[test]
-    fn cloud_backend_explabs_selects_gpt_6_astra() {
-        let backend = CloudLlmBackend::from_env_parts(
-            Some("explabs-test-key"),
-            false,
-            false,
-            false,
-            None,
-            None,
-        );
-        assert!(backend.available);
-        assert_eq!(backend.model_id, EXPLABS_MODEL_ID);
-        assert_eq!(backend.base_url.as_deref(), Some(EXPLABS_CHAT_BASE_URL));
-    }
-
-    #[test]
-    fn cloud_backend_explabs_honours_model_and_base_overrides() {
-        let backend = CloudLlmBackend::from_env_parts(
-            Some("explabs-test-key"),
-            false,
-            false,
-            false,
-            Some("gpt-6-astra".into()),
-            Some("https://api.experientiallabs.ai/v1".into()),
-        );
-        assert_eq!(backend.model_id, "gpt-6-astra");
-        assert_eq!(
-            backend.base_url.as_deref(),
-            Some("https://api.experientiallabs.ai/v1")
-        );
+    fn local_backend_with_runtime_flag_still_mocks() {
+        let backend = LocalLlmBackend {
+            model_id: "llama-3-mock".into(),
+            available: true,
+            mock: MockBackend,
+        };
+        let stream = stream_with("strcpy", IntentOp::Call);
+        let intents = backend.interpret(&stream, &[]).unwrap();
+        assert_structural_only(&intents).unwrap();
     }
 }
