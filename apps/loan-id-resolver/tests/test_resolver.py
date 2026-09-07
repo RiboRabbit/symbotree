@@ -282,15 +282,26 @@ def test_build_crud_templates_quotes_and_verbs() -> None:
 
 
 def test_detect_single_table() -> None:
-    assert detect_single_table("SELECT * FROM cam.loan_folder_mapping LIMIT 100") == {
-        "schema": "cam",
-        "table": "loan_folder_mapping",
-    }
+    expected = {"schema": "cam", "table": "loan_folder_mapping"}
+    assert detect_single_table("SELECT * FROM cam.loan_folder_mapping LIMIT 100") == expected
     assert detect_single_table(
         "SELECT * FROM cam.loan_folder_mapping LIMIT 100\n-- Or:\n-- SELECT * FROM cam.transfer LIMIT 100"
-    ) == {"schema": "cam", "table": "loan_folder_mapping"}
+    ) == expected
+    quoted = build_crud_templates("cam", "loan_folder_mapping", ["id", "status"])["templates"]["read"]["sql"]
+    assert detect_single_table(quoted) == expected
+    assert detect_single_table(
+        'SELECT "id", "status" FROM "cam"."loan_folder_mapping" LIMIT 100'
+    ) == expected
+    assert detect_single_table(
+        "SELECT id, status FROM `cam`.`loan_folder_mapping` LIMIT 100"
+    ) == expected
+    assert detect_single_table(
+        'SELECT * FROM "cam"."loan_folder_mapping" AS t LIMIT 10'
+    ) == expected
+    assert detect_single_table("SELECT * FROM cam.loan_folder_mapping t") == expected
     assert detect_single_table("SELECT * FROM cam.a JOIN cam.b ON true") is None
     assert detect_single_table("SELECT * FROM loan_folder_mapping") is None
+    assert detect_single_table('SELECT * FROM "loan_folder_mapping"') is None
     assert detect_single_table("SELECT * FROM cam.a, cam.b") is None
 
 
@@ -902,6 +913,8 @@ def test_health_and_meta_without_database() -> None:
         assert b"sqlInsertForRows" in page.content
         assert b"function sqlInsertBlank" in page.content
         assert b"function gridTemplateSql" in page.content
+        assert b"function detectSingleTable" in page.content
+        assert b"function queryTableLoc" in page.content
         assert b"function flashCopied" in page.content
         assert b"data-expand-table" in page.content
         assert b"function setTableExpanded" in page.content
@@ -1738,6 +1751,28 @@ console.log("ok");
         raise AssertionError(proc.stderr or proc.stdout)
 
 
+def test_detect_single_table_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("function unquoteSqlIdent")
+    end = html.index("function renderQuery")
+    script = html[start:end] + r"""
+const want = {schema: "cam", table: "loan_folder_mapping"};
+const quoted = 'SELECT "id", "status" FROM "cam"."loan_folder_mapping" LIMIT 100';
+const got = detectSingleTable(quoted);
+if (!got || got.schema !== want.schema || got.table !== want.table) throw new Error("quoted " + JSON.stringify(got));
+const loc = queryTableLoc({sql: quoted, database: "carbn_dev"});
+if (!loc || loc.database !== "carbn_dev" || loc.schema !== "cam") throw new Error("loc " + JSON.stringify(loc));
+if (detectSingleTable("SELECT * FROM cam.a JOIN cam.b ON true")) throw new Error("join");
+if (detectSingleTable("SELECT * FROM loan_folder_mapping")) throw new Error("bare");
+const ticks = detectSingleTable("SELECT * FROM `cam`.`loan_folder_mapping` AS t");
+if (!ticks || ticks.table !== "loan_folder_mapping") throw new Error("ticks " + JSON.stringify(ticks));
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
 def main() -> int:
     tests = [
         test_group_candidates_collapses_columns_per_table,
@@ -1783,6 +1818,7 @@ def main() -> int:
         test_parse_typed_value_and_key_guess_js,
         test_structured_pop_body_js,
         test_grid_template_sql_js,
+        test_detect_single_table_js,
     ]
     failed = 0
     for fn in tests:
