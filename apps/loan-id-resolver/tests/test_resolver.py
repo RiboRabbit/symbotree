@@ -903,6 +903,11 @@ def test_health_and_meta_without_database() -> None:
         assert b"function sqlInsertBlank" in page.content
         assert b"function gridTemplateSql" in page.content
         assert b"function flashCopied" in page.content
+        assert b"data-expand-table" in page.content
+        assert b"function setTableExpanded" in page.content
+        assert b"preferTableExpanded" in page.content
+        assert b".cq-pop-body .result-wrap.expanded" in page.content
+        assert b".cq-pop.expanded .result-wrap" in page.content
         assert b"data-tpl-menu" in page.content
         assert b"data-tpl=\"insert\"" in page.content
         assert b"data-insert-sql" not in page.content

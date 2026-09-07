@@ -678,7 +678,6 @@
       contain-intrinsic-size: 240px 400px;
       overscroll-behavior: contain;
     }
-    .result-wrap.expanded { max-height: none; }
     .result-table {
       width: max-content;
       min-width: 100%;
@@ -885,6 +884,23 @@
     .cq-pop-head .muted { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 11px; }
     .cq-pop-body { overflow: auto; flex: 1; padding: 10px; min-height: 0; }
     .cq-pop-body .result-wrap { max-height: min(52vh, 24rem); }
+    .result-wrap.expanded,
+    .cq-pop-body .result-wrap.expanded,
+    .result-frame.expanded .result-wrap,
+    .cq-pop.expanded .result-wrap {
+      max-height: none !important;
+      height: auto;
+      content-visibility: visible;
+      contain-intrinsic-size: none;
+    }
+    .result-frame.expanded .result-table th,
+    .result-frame.expanded .result-table td,
+    .result-frame.expanded .result-table th:first-child,
+    .result-frame.expanded .result-table td:first-child {
+      max-width: none;
+      white-space: pre-wrap;
+      overflow: visible;
+    }
     .console-hint { margin: 8px 0 0; font-size: 12px; }
     kbd {
       font-family: var(--mono);
@@ -1378,6 +1394,19 @@ async function copyText(text) {
 
 const tableStore = new Map();
 let tableSeq = 0;
+let preferTableExpanded = false;
+function setTableExpanded(frame, on) {
+  if (!frame) return;
+  preferTableExpanded = !!on;
+  const wrap = frame.querySelector(".result-wrap");
+  const exp = frame.querySelector("[data-expand-table]");
+  frame.classList.toggle("expanded", preferTableExpanded);
+  if (wrap) wrap.classList.toggle("expanded", preferTableExpanded);
+  if (exp) {
+    exp.textContent = preferTableExpanded ? "Collapse" : "Expand";
+    exp.setAttribute("aria-expanded", preferTableExpanded ? "true" : "false");
+  }
+}
 let tipCell = null;
 
 function tableHTML(rows, opts = {}) {
@@ -1457,7 +1486,7 @@ function tableHTML(rows, opts = {}) {
       </div>
       ${templateMenu}
       ${gridBtns}
-      <button type="button" class="btn" data-expand-table>Expand</button>
+      <button type="button" class="btn" data-expand-table aria-expanded="false">Expand</button>
       ${popBtn}
     </div>
     ${hint}
@@ -1848,10 +1877,12 @@ function bindOneTable(frame) {
     }
   });
   const exp = frame.querySelector("[data-expand-table]");
-  exp?.addEventListener("click", () => {
-    wrap.classList.toggle("expanded");
-    exp.textContent = wrap.classList.contains("expanded") ? "Collapse" : "Expand";
+  exp?.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    setTableExpanded(frame, !frame.classList.contains("expanded"));
   });
+  if (preferTableExpanded) setTableExpanded(frame, true);
   frame.querySelector("[data-pop-table]")?.addEventListener("click", () => openResultPopup(state.cq));
   frame.addEventListener("mouseover", (ev) => {
     if (store.editable) return;
@@ -4022,8 +4053,10 @@ function openResultPopup(result) {
   el.addEventListener("mousedown", () => { popZ += 1; el.style.zIndex = String(popZ); });
   el.querySelector("[data-pop-close]").addEventListener("click", () => el.remove());
   el.querySelector("[data-pop-expand]").addEventListener("click", ev => {
-    el.classList.toggle("expanded");
-    ev.currentTarget.textContent = el.classList.contains("expanded") ? "Restore" : "Expand";
+    const on = !el.classList.contains("expanded");
+    el.classList.toggle("expanded", on);
+    ev.currentTarget.textContent = on ? "Restore" : "Expand";
+    el.querySelectorAll(".result-frame").forEach((fr) => setTableExpanded(fr, on));
   });
   el.querySelector("[data-pop-dl]").addEventListener("click", () => downloadRows(result.rows || []));
   const head = el.querySelector(".cq-pop-head");
