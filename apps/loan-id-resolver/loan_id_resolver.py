@@ -1731,6 +1731,15 @@ def select_console_statement(sql: str, cursor: int = 0) -> str:
     if not parts:
         return text.strip()
     pos = max(0, min(cursor, len(text)))
+    i = pos
+    while i > 0 and text[i - 1].isspace():
+        i -= 1
+    if i > 0 and text[i - 1] == ";":
+        rest = text[pos:]
+        if rest != rest.lstrip() or not rest.strip():
+            for begin, end, stmt in reversed(parts):
+                if end <= i:
+                    return stmt
     for begin, end, stmt in parts:
         if begin <= pos <= end:
             return stmt
