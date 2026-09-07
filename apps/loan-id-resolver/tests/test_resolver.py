@@ -971,7 +971,12 @@ def test_health_and_meta_without_database() -> None:
         assert b"cycleColumnSort" in page.content
         assert b"compareValues" in page.content
         assert b"Click to sort" in page.content
-        assert b"th:first-child { z-index: 3; background: #f1f5f9; }" in page.content
+        assert b"th:first-child { z-index: 3; background: var(--chip-bg); }" in page.content
+        assert b'id="theme-toggle"' in page.content
+        assert b'html[data-theme="dark"]' in page.content
+        assert b'lir-theme' in page.content
+        assert b"function applyTheme" in page.content
+        assert b"function bindThemeToggle" in page.content
         assert b"id=\"cq-demo-table\"" in page.content
         assert b"function demoSortRows" in page.content
         assert b"function loadDemoSortTable" in page.content
@@ -1858,6 +1863,44 @@ console.log("ok");
         raise AssertionError(proc.stderr or proc.stdout)
 
 
+def test_theme_toggle_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("const THEME_KEY")
+    end = html.index("function flashCopied")
+    script = html[start:end] + r"""
+const store = {};
+const localStorage = {
+  getItem(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+  setItem(k, v) { store[k] = String(v); },
+};
+const attrs = {};
+const document = {
+  documentElement: {
+    style: {},
+    setAttribute(k, v) { attrs[k] = String(v); },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+  },
+  getElementById() { return null; },
+};
+function matchMedia() { return { matches: false }; }
+applyTheme("dark");
+if (attrs["data-theme"] !== "dark") throw new Error("dark attr " + attrs["data-theme"]);
+if (store[THEME_KEY] !== "dark") throw new Error("persist dark");
+if (document.documentElement.style.colorScheme !== "dark") throw new Error("scheme dark");
+if (currentTheme() !== "dark") throw new Error("current dark");
+applyTheme("light");
+if (attrs["data-theme"] !== "light") throw new Error("light attr");
+if (store[THEME_KEY] !== "light") throw new Error("persist light");
+if (themeFromStorage() !== "light") throw new Error("read stored");
+applyTheme("nope");
+if (attrs["data-theme"] !== "light") throw new Error("invalid falls back");
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
 def test_complete_index_keeps_selection_js() -> None:
     html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
     start = html.index("function completeIndexForItems")
@@ -1923,6 +1966,7 @@ def main() -> int:
         test_detect_single_table_js,
         test_console_zoom_js,
         test_copy_tick_js,
+        test_theme_toggle_js,
         test_complete_index_keeps_selection_js,
     ]
     failed = 0
