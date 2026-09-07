@@ -12,6 +12,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+import subprocess
 import threading
 from unittest.mock import patch
 
@@ -717,6 +718,10 @@ def test_health_and_meta_without_database() -> None:
         assert b"id=\"cell-pop\"" in page.content
         assert b"data-insert-sql" in page.content
         assert b"data-find-toggle" in page.content
+        assert b"cycleColumnSort" in page.content
+        assert b"compareValues" in page.content
+        assert b"Click to sort" in page.content
+        assert b"th:first-child { z-index: 3; background: #f1f5f9; }" in page.content
         assert b"saveConsoleDraft" in page.content or b"persistConsoleDraft" in page.content
         assert b"openResultPopup" in page.content
         assert b"identPathAt" in page.content
@@ -1289,6 +1294,80 @@ def test_require_typed_confirmation_and_snapshot() -> None:
     assert diffs["name"]["new"] is None
 
 
+def test_column_sort_cycle_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("function compareValues")
+    end = html.index("function bindOneTable")
+    helpers = html[start:end]
+    script = r"""
+function valueText(v) {
+  if (v == null) return "";
+  if (typeof v === "object") {
+    try { return JSON.stringify(v); } catch { return String(v); }
+  }
+  return String(v);
+}
+""" + helpers + r"""
+const rows = [
+  {id: "L-1002", amount: 1202, record_name: "Folder 2"},
+  {id: "L-1000", amount: 1200, record_name: "Folder 0"},
+  {id: "L-1001", amount: 1201, record_name: "Folder 1"},
+];
+const cols = ["id", "amount", "record_name"];
+const store = {rows, cols};
+const ths = cols.map((name, i) => {
+  const attrs = {};
+  return {
+    dataset: {c: String(i)},
+    setAttribute(k, v) { attrs[k] = v; },
+    removeAttribute(k) { delete attrs[k]; },
+    getAttribute(k) { return attrs[k]; },
+  };
+});
+const trs = rows.map((_, i) => ({dataset: {r: String(i)}}));
+const tbody = {
+  nodes: [...trs],
+  querySelectorAll() { return this.nodes; },
+  appendChild(tr) {
+    this.nodes = this.nodes.filter((n) => n !== tr);
+    this.nodes.push(tr);
+    return tr;
+  },
+};
+const frame = {
+  dataset: {},
+  querySelector(sel) { if (sel === "tbody") return tbody; return null; },
+  querySelectorAll(sel) { if (sel === "th[data-c]") return ths; return []; },
+};
+function tableStoreOf() { return store; }
+function ids() { return tbody.nodes.map((tr) => rows[Number(tr.dataset.r)].id); }
+
+cycleColumnSort(frame, 1);
+if (ids().join(",") !== "L-1000,L-1001,L-1002") throw new Error("asc amount: " + ids());
+if (ths[1].getAttribute("aria-sort") !== "ascending") throw new Error("asc aria");
+cycleColumnSort(frame, 1);
+if (ids().join(",") !== "L-1002,L-1001,L-1000") throw new Error("desc amount: " + ids());
+if (ths[1].getAttribute("aria-sort") !== "descending") throw new Error("desc aria");
+cycleColumnSort(frame, 1);
+if (ids().join(",") !== "L-1002,L-1000,L-1001") throw new Error("original: " + ids());
+if (ths[1].getAttribute("aria-sort")) throw new Error("cleared aria");
+cycleColumnSort(frame, 2);
+if (ids().join(",") !== "L-1000,L-1001,L-1002") throw new Error("asc name: " + ids());
+cycleColumnSort(frame, 0);
+if (ids().join(",") !== "L-1000,L-1001,L-1002") throw new Error("switch col: " + ids());
+console.log("ok");
+"""
+    proc = subprocess.run(
+        ["node", "-e", script],
+        cwd=str(HERE),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
 def main() -> int:
     tests = [
         test_group_candidates_collapses_columns_per_table,
@@ -1322,6 +1401,7 @@ def main() -> int:
         test_delete_generic_row_refuses_blank_key,
         test_overall_history_merges_sources,
         test_require_typed_confirmation_and_snapshot,
+        test_column_sort_cycle_js,
     ]
     failed = 0
     for fn in tests:

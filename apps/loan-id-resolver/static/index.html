@@ -691,6 +691,11 @@
       max-width: 16rem;
     }
     .result-table th:first-child { z-index: 3; background: #f1f5f9; }
+    .result-table th.sortable { cursor: pointer; user-select: none; }
+    .result-table th.sortable:hover { color: var(--primary); }
+    .result-table th .sort-ind { font-size: 10px; color: var(--muted); }
+    .result-table th[aria-sort="ascending"] .sort-ind::after { content: " ▲"; color: var(--primary); }
+    .result-table th[aria-sort="descending"] .sort-ind::after { content: " ▼"; color: var(--primary); }
     .result-table td { cursor: pointer; }
     .result-table tr.result-hit td { background: #eff6ff; }
     .cell-kind {
@@ -1122,7 +1127,7 @@ function tableHTML(rows, opts = {}) {
     pop: !!opts.pop,
   });
   const jump = cols.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join("");
-  const head = cols.map((c, i) => `<th data-c="${i}">${esc(c)}</th>`).join("");
+  const head = cols.map((c, i) => `<th data-c="${i}" class="sortable" title="Click to sort">${esc(c)}<span class="sort-ind"></span></th>`).join("");
   const body = rows.map((r, ri) => `<tr data-r="${ri}">${cols.map((c, ci) => {
     const info = classifyValue(r[c]);
     return `<td data-r="${ri}" data-c="${ci}" data-kind="${esc(info.kind)}">${cellMarkup(r[c])}</td>`;
@@ -1163,8 +1168,10 @@ function tableStoreOf(frame) {
 function visibleTableRows(frame) {
   const store = tableStoreOf(frame);
   if (!store) return [];
-  const hidden = new Set([...frame.querySelectorAll("tbody tr[hidden]")].map(tr => Number(tr.dataset.r)));
-  return store.rows.filter((_, i) => !hidden.has(i));
+  return [...frame.querySelectorAll("tbody tr")]
+    .filter((tr) => !tr.hidden)
+    .map((tr) => store.rows[Number(tr.dataset.r)])
+    .filter((row) => row != null);
 }
 function placeFloating(el, x, y, width) {
   const w = width || el.offsetWidth || 280;
@@ -1240,6 +1247,54 @@ function searchInFrame(frame, q) {
     findBox.dispatchEvent(new Event("input"));
     findBox.focus();
   }
+}
+function compareValues(a, b) {
+  const ea = a == null || a === "";
+  const eb = b == null || b === "";
+  if (ea && eb) return 0;
+  if (ea) return 1;
+  if (eb) return -1;
+  if (typeof a === "boolean" && typeof b === "boolean") return a === b ? 0 : (a ? 1 : -1);
+  if (typeof a === "number" && typeof b === "number" && Number.isFinite(a) && Number.isFinite(b)) return a - b;
+  return valueText(a).localeCompare(valueText(b), undefined, {numeric: true, sensitivity: "base"});
+}
+function applyColumnSort(frame) {
+  const store = tableStoreOf(frame);
+  const tbody = frame.querySelector("tbody");
+  if (!store || !tbody) return;
+  const colIndex = frame.dataset.sortCol === undefined ? -1 : Number(frame.dataset.sortCol);
+  const dir = Number(frame.dataset.sortDir) || 1;
+  const rows = [...tbody.querySelectorAll("tr")];
+  if (colIndex < 0) {
+    rows.sort((a, b) => Number(a.dataset.r) - Number(b.dataset.r));
+  } else {
+    const col = store.cols[colIndex];
+    rows.sort((trA, trB) => {
+      const a = store.rows[Number(trA.dataset.r)][col];
+      const b = store.rows[Number(trB.dataset.r)][col];
+      return compareValues(a, b) * dir;
+    });
+  }
+  rows.forEach(tr => tbody.appendChild(tr));
+  frame.querySelectorAll("th[data-c]").forEach(th => {
+    const i = Number(th.dataset.c);
+    if (i === colIndex) th.setAttribute("aria-sort", dir === 1 ? "ascending" : "descending");
+    else th.removeAttribute("aria-sort");
+  });
+}
+function cycleColumnSort(frame, colIndex) {
+  const prev = frame.dataset.sortCol === undefined ? -1 : Number(frame.dataset.sortCol);
+  const prevDir = Number(frame.dataset.sortDir) || 1;
+  if (prev !== colIndex) {
+    frame.dataset.sortCol = String(colIndex);
+    frame.dataset.sortDir = "1";
+  } else if (prevDir === 1) {
+    frame.dataset.sortDir = "-1";
+  } else {
+    delete frame.dataset.sortCol;
+    delete frame.dataset.sortDir;
+  }
+  applyColumnSort(frame);
 }
 function bindOneTable(frame) {
   if (!frame || frame.dataset.bound === "1") return;
@@ -1321,6 +1376,11 @@ function bindOneTable(frame) {
     hideCellTip();
   });
   frame.addEventListener("click", (ev) => {
+    const th = ev.target.closest("th.sortable");
+    if (th && frame.contains(th)) {
+      cycleColumnSort(frame, Number(th.dataset.c));
+      return;
+    }
     if (ev.target.closest("button, select, input, a")) return;
     const td = ev.target.closest("td[data-r]");
     if (td) openCellPop(td);
