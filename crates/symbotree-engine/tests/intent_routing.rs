@@ -3,8 +3,9 @@
 use symbotree_cache::AstCache;
 use symbotree_core::{Language, SurgeryOp};
 use symbotree_engine::{
-    assert_structural_only, route_structural_intents, run_autonomous_edit_loop, BackendKind,
-    EngineOptions, NeuralEngine, RouterConfig, AUTONOMOUS_LOOP_ITERATIONS, VRAM_HARD_CEILING_BYTES,
+    assert_structural_only, route_structural_intents, run_autonomous_edit_loop, BackendError,
+    BackendKind, EngineError, EngineOptions, NeuralEngine, RouterConfig,
+    AUTONOMOUS_LOOP_ITERATIONS, VRAM_HARD_CEILING_BYTES,
 };
 use symbotree_parser::parse_source;
 use symbotree_stream::{serialize_ranked_cached, RankOptions, StreamOptions};
@@ -116,4 +117,45 @@ fn autonomous_edit_loop_1000_iters_stays_under_24gib() {
     let last = report.last.expect("last report");
     assert!(!last.emitted_syntax);
     assert_structural_only(&last.intents).unwrap();
+}
+
+#[test]
+fn benign_hashed_stream_does_not_invent_secure_node() {
+    use symbotree_core::NodeHash;
+    use symbotree_stream::{IntentOp, RankedSymbol, StreamSymbol};
+
+    let stream = symbotree_stream::RankedSymbolStream {
+        path: "samples/intent/benign.cpp".into(),
+        language: Language::Cpp,
+        symbols: vec![RankedSymbol {
+            symbol: StreamSymbol {
+                op: IntentOp::Call,
+                kind: "call_expression".into(),
+                node_id: 3,
+                depth: 2,
+                named: true,
+                name: Some("printf".into()),
+                hash: Some(NodeHash::from_bytes(b"printf")),
+            },
+            score: 0.9,
+            is_anchor: false,
+            anchor_kind: None,
+        }],
+        source_node_count: 4,
+        threshold_percentile: Some(40.0),
+        cutoff_score: Some(0.1),
+        pre_threshold_count: 4,
+        anchor_count: 0,
+        threshold_floor_applied: false,
+        pre_had_control_flow: false,
+        pre_had_func: false,
+    };
+
+    let err = route_structural_intents(&stream).expect_err("benign stream must not invent a repair");
+    match err {
+        EngineError::Backend(BackendError::EmptyIntents {
+            kind: BackendKind::Mock,
+        }) => {}
+        other => panic!("expected EmptyIntents, got {other}"),
+    }
 }
