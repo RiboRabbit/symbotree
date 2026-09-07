@@ -47,7 +47,7 @@ pub mod vram;
 pub use attention::{symbolic_attention, AttentionHit, AttentionPass};
 pub use backend::{
     assert_structural_only, BackendError, BackendKind, CapabilityRequirements, CloudLlmBackend,
-    IntentBackend, LocalLlmBackend, MockBackend,
+    IntentBackend, LocalLlmBackend, MockBackend, EXPLABS_CHAT_BASE_URL, EXPLABS_MODEL_ID,
 };
 pub use constrained::{
     constrained_interpret, constrained_interpret_with, schema_compliant, validate_intent_batch,

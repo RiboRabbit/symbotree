@@ -1,0 +1,54 @@
+# Drop-in GitHub Actions workflow for Experiential Labs gpt-6-astra.
+# Copy to `.github/workflows/explabs-llm.yml` with a token that has the
+# `workflow` scope, then add repository secret EXPLABS_API_KEY
+# (Settings → Secrets and variables → Actions) from
+# https://platform.experientiallabs.ai/ Settings → API Keys.
+#
+# Dispatch-only so this does not widen product CI billing.
+name: explabs-llm
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: explabs-llm-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gpt-6-astra:
+    name: whoami + gpt-6-astra smoke
+    runs-on: ubuntu-latest
+    env:
+      EXPLABS_API_KEY: ${{ secrets.EXPLABS_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require EXPLABS_API_KEY secret
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${EXPLABS_API_KEY}" ]]; then
+            echo "::error::Secret EXPLABS_API_KEY is not set."
+            echo "Create a key at https://platform.experientiallabs.ai/ (Settings → API Keys)"
+            echo "then add it as a repository Actions secret named EXPLABS_API_KEY."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify key (whoami)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 python/symbotree_orchestrator/symbotree_orchestrator/explabs_llm.py whoami
+
+      - name: Smoke gpt-6-astra chat completion
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 python/symbotree_orchestrator/symbotree_orchestrator/explabs_llm.py smoke
