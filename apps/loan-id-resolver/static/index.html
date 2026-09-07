@@ -3460,6 +3460,15 @@ function selectConsoleStatement(text, cursor) {
   const parts = splitConsoleStatements(text);
   if (!parts.length) return {start: 0, end: 0, sql: ""};
   const pos = Math.max(0, Math.min(cursor ?? 0, text.length));
+  let i = pos;
+  while (i > 0 && /\s/.test(text[i - 1])) i -= 1;
+  if (i > 0 && text[i - 1] === ";") {
+    const rest = text.slice(pos);
+    if (rest !== rest.trimStart() || rest.trim() === "") {
+      const prev = [...parts].reverse().find(p => p.end <= i);
+      if (prev) return prev;
+    }
+  }
   return parts.find(p => pos >= p.start && pos <= p.end) || parts[parts.length - 1];
 }
 function consoleSql() {
@@ -3821,6 +3830,30 @@ function tablesFromSql(sql) {
   return out;
 }
 
+function currentSelectSql(text, cursor) {
+  const pos = Math.max(0, Math.min(cursor ?? 0, (text || "").length));
+  let begin = 0;
+  for (let i = pos - 1; i >= 0; i -= 1) {
+    if (text[i] === ";") { begin = i + 1; break; }
+  }
+  const chunk = text.slice(begin, pos);
+  const re = /\bSELECT\b/gi;
+  let start = begin;
+  let m;
+  while ((m = re.exec(chunk))) start = begin + m.index;
+  const after = text.slice(pos);
+  const semi = after.indexOf(";");
+  const nextSel = after.search(/\bSELECT\b/i);
+  let end = text.length;
+  if (semi >= 0 && (nextSel < 0 || semi < nextSel)) end = pos + semi;
+  else if (nextSel >= 0) end = pos + nextSel;
+  else {
+    const restSemi = text.indexOf(";", pos);
+    end = restSemi < 0 ? text.length : restSemi;
+  }
+  return text.slice(start, end);
+}
+
 function databaseForSql(sql) {
   const named = [...new Set(tablesFromSql(sql).map((loc) => loc.db).filter(Boolean))];
   if (named.length === 1) return named[0];
@@ -3828,7 +3861,10 @@ function databaseForSql(sql) {
 }
 
 function quoteCompleteIdent(name) {
-  return /^[A-Za-z_][\w$]*$/.test(name) ? name : `"${String(name).replace(/"/g, "\"\"")}"`;
+  return String(name || "").split(".").map((part) => {
+    if (!part) return part;
+    return /^[A-Za-z_][\w$]*$/.test(part) ? part : `"${part.replace(/"/g, "\"\"")}"`;
+  }).join(".");
 }
 
 function caretClientPoint(ta) {
@@ -3977,11 +4013,14 @@ function columnItemsFor(cols, db, loc, qualify) {
 async function resolveColumnComplete(path) {
   const dbSel = document.getElementById("cq-db")?.value || "";
   const schemaSel = document.getElementById("cq-schema")?.value || "";
-  let locs = tablesFromSql(consoleSql());
+  const ta = typeof document !== "undefined" ? document.getElementById("cq-sql") : null;
+  const sql = ta ? currentSelectSql(ta.value, ta.selectionStart) : consoleSql();
+  let locs = tablesFromSql(sql);
   if (!locs.length) locs = uiCompleteTables();
   locs = locs
     .map((loc) => ({...loc, schema: loc.schema || schemaSel}))
     .filter((loc) => loc.schema && loc.table);
+  if (locs.length > 1) locs = [locs[0]];
   if (!locs.length) {
     return {title: "Columns — add FROM schema.table or pick a table", items: []};
   }
@@ -3989,7 +4028,7 @@ async function resolveColumnComplete(path) {
   const items = [];
   for (const loc of locs.slice(0, 8)) {
     const cols = await columnsForLoc(loc.db || dbSel, loc.schema, loc.table);
-    const qualify = locs.length > 1;
+    const qualify = false;
     for (const it of columnItemsFor(cols, loc.db || dbSel, loc, qualify)) {
       const key = it.insert.toLowerCase();
       if (seen.has(key)) continue;
@@ -4016,7 +4055,8 @@ async function resolveConsoleComplete(path) {
   const dbSel = document.getElementById("cq-db").value;
   const databases = catalogDatabaseNames();
   const names = path.parts.map(p => p.name);
-  const sqlLocs = tablesFromSql(consoleSql());
+  const ta = typeof document !== "undefined" ? document.getElementById("cq-sql") : null;
+  const sqlLocs = tablesFromSql(ta ? currentSelectSql(ta.value, ta.selectionStart) : consoleSql());
   if (!names.length) {
     const schemas = await catalogSchemas(dbSel);
     const dbs = databases.map(name => ({kind: "database", label: name, insert: name, chain: true, db: name}));

@@ -255,6 +255,8 @@ def test_select_console_statement() -> None:
     buf = "SELECT 1;\nSELECT 2"
     assert select_console_statement(buf, 0) == "SELECT 1"
     assert select_console_statement(buf, buf.index("SELECT 2")) == "SELECT 2"
+    assert select_console_statement(buf, buf.index(";") + 1) == "SELECT 1"
+    assert select_console_statement("SELECT 1;") == "SELECT 1"
     assert select_console_statement("SELECT 1") == "SELECT 1"
     assert select_console_statement("  \n  ") == ""
 
@@ -1006,6 +1008,8 @@ def test_health_and_meta_without_database() -> None:
         assert b"identPathAt" in page.content
         assert b"columnClauseAt" in page.content
         assert b"completePathAt" in page.content
+        assert b"function currentSelectSql" in page.content
+        assert b"const qualify = false;" in page.content
         assert b"function knownDatabase" in page.content
         assert b"if (rest.startsWith(\".\")) continue" in page.content
         assert b"resolveColumnComplete" in page.content
@@ -1691,7 +1695,7 @@ def test_demo_sort_rows_are_unsorted() -> None:
 def test_sql_column_complete_js() -> None:
     html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
     start = html.index("function readIdentBack")
-    end = html.index("function quoteCompleteIdent")
+    end = html.index("function caretClientPoint")
     script = "const state = {meta: {databases: ['carbn_qa', 'carbn_dev']}};\n" + html[start:end] + r"""
 function check(name, cond) { if (!cond) throw new Error(name); }
 const where = "SELECT * FROM cam.loan_folder_mapping WHERE ";
@@ -1727,6 +1731,32 @@ const locs = tablesFromSql("SELECT * FROM cam.loan_folder_mapping m JOIN other.f
 check("tables", locs.length === 2 && locs[0].alias === "m" && locs[1].table === "foo" && locs[1].schema === "other");
 const three = tablesFromSql("select * from carbn_dev.cam.loan_folder_mapping order by created_at desc limit 5");
 check("three-part", three.length === 1 && three[0].db === "carbn_dev" && three[0].schema === "cam" && three[0].table === "loan_folder_mapping");
+const multi = ["SELECT * FROM cam.foo", "SELECT * FROM cam.loan_folder_mapping", "ORDER BY "].join("\n");
+const cur = currentSelectSql(multi, multi.length);
+check("current select", /loan_folder_mapping/.test(cur) && cur.indexOf("cam.foo") < 0);
+const onlyCur = tablesFromSql(cur);
+check("current tables", onlyCur.length === 1 && onlyCur[0].table === "loan_folder_mapping");
+check("quote plain", quoteCompleteIdent("amount") === "amount");
+check("quote dotted", quoteCompleteIdent("loan_folder_mapping.amount") === "loan_folder_mapping.amount");
+check("quote odd", quoteCompleteIdent("odd-name") === '"odd-name"');
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
+def test_select_console_statement_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("function splitConsoleStatements")
+    end = html.index("function consoleSql")
+    script = html[start:end] + r"""
+function check(name, cond) { if (!cond) throw new Error(name); }
+const buf = "SELECT 1;\nSELECT 2";
+check("first", selectConsoleStatement(buf, 0).sql === "SELECT 1");
+check("second", selectConsoleStatement(buf, buf.indexOf("SELECT 2")).sql === "SELECT 2");
+check("after semi", selectConsoleStatement(buf, buf.indexOf(";") + 1).sql === "SELECT 1");
+check("eof semi", selectConsoleStatement("SELECT 1;", 8).sql === "SELECT 1");
 console.log("ok");
 """
     proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
@@ -1977,6 +2007,7 @@ def main() -> int:
         test_column_sort_cycle_js,
         test_demo_sort_rows_are_unsorted,
         test_sql_column_complete_js,
+        test_select_console_statement_js,
         test_parse_typed_value_and_key_guess_js,
         test_structured_pop_body_js,
         test_grid_template_sql_js,
