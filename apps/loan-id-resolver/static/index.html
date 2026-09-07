@@ -945,7 +945,7 @@
           </div>
         </div>
         <div id="cq-complete" class="cq-complete hidden" role="listbox" hidden></div>
-        <p class="console-hint muted" id="cq-console-hint">Select a statement, then click play, the pop-up run icon, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. Type <code>schema.</code> or <kbd>Ctrl</kbd>+<kbd>Space</kbd> for tables. <kbd>Ctrl</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.</p>
+        <p class="console-hint muted" id="cq-console-hint">Select a statement, then click play, the pop-up run icon, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. Type <code>schema.</code> for tables, or a column after <code>WHERE</code> / <code>ORDER BY</code>. <kbd>Ctrl</kbd>+<kbd>Space</kbd> opens suggestions. <kbd>Ctrl</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.</p>
         <p class="muted" id="cq-draft-status" style="margin:4px 0 0;font-size:12px"></p>
         <div id="cq-lint" class="lint-box muted" aria-live="polite">Linting…</div>
         <div class="toolbar">
@@ -2396,6 +2396,49 @@ function identPathAt(text, cursor) {
   return {parts, filter, start, end: pos, dotted: true, forced: false};
 }
 
+const COLUMN_CLAUSE_RE = /(?:(?:\bWHERE|\bHAVING|\bAND|\bOR|\bON|\bSET|\bBY|\bSELECT|\bDISTINCT)|,|\()\s+$/i;
+const COMPLETE_TAIL_KW = /^(WHERE|HAVING|AND|OR|ON|SET|BY|SELECT|DISTINCT|FROM|JOIN|ORDER|GROUP|LIMIT|OFFSET|ASC|DESC|INNER|LEFT|RIGHT|OUTER|FULL|CROSS)$/i;
+
+function columnClauseAt(text, cursor) {
+  const pos = Math.max(0, Math.min(cursor ?? 0, text.length));
+  const tail = readIdentBack(text, pos);
+  if (tail && tail.start > 0 && text[tail.start - 1] === ".") return null;
+  if (tail && COMPLETE_TAIL_KW.test(tail.name)) return null;
+  let filter = "";
+  let start = pos;
+  if (tail) {
+    filter = tail.name;
+    start = tail.start;
+  }
+  const before = text.slice(0, start);
+  if (!COLUMN_CLAUSE_RE.test(before)) return null;
+  if (/\*\s+$/.test(before)) return null;
+  return {parts: [], filter, start, end: pos, dotted: false, forced: true, kind: "column"};
+}
+
+function completePathAt(text, cursor) {
+  const ident = identPathAt(text, cursor);
+  const col = columnClauseAt(text, cursor);
+  if (ident && (ident.dotted || ident.forced)) return ident;
+  return col || ident;
+}
+
+function tablesFromSql(sql) {
+  const out = [];
+  const re = /\b(?:FROM|JOIN)\s+(?:((?:"[^"]+"|[A-Za-z_][\w$]*))\.)?((?:"[^"]+"|[A-Za-z_][\w$]*))(?:\s+(?:AS\s+)?((?:"[^"]+"|[A-Za-z_][\w$]*)))?/gi;
+  const stop = /^(WHERE|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|CROSS|ON|SELECT|ORDER|GROUP|LIMIT|HAVING|SET|AND|OR|UNION|WHEN|AS)$/i;
+  let m;
+  while ((m = re.exec(sql || ""))) {
+    const schema = m[1] ? m[1].replace(/"/g, "") : "";
+    const table = m[2].replace(/"/g, "");
+    if (stop.test(table)) continue;
+    let alias = m[3] ? m[3].replace(/"/g, "") : "";
+    if (!alias || stop.test(alias)) alias = table;
+    out.push({schema, table, alias});
+  }
+  return out;
+}
+
 function quoteCompleteIdent(name) {
   return /^[A-Za-z_][\w$]*$/.test(name) ? name : `"${String(name).replace(/"/g, "\"\"")}"`;
 }
@@ -2509,6 +2552,69 @@ async function catalogColumns(db, schema, table) {
   return completeCache.columns[key];
 }
 
+async function columnsForLoc(db, schema, table) {
+  try {
+    const cols = await catalogColumns(db, schema, table);
+    if (cols.length) return cols;
+  } catch {
+    /* fall through to the browse-schema template list */
+  }
+  if (crudTemplates && crudTemplates.schema === schema && crudTemplates.table === table && crudTemplates.columns?.length) {
+    return crudTemplates.columns.map((name) => ({name, data_type: ""}));
+  }
+  return [];
+}
+
+function uiCompleteTables() {
+  const schema = document.getElementById("cq-schema")?.value || "";
+  return selectedTables().map((table) => ({schema, table, alias: table}));
+}
+
+function columnItemsFor(cols, db, loc, qualify) {
+  return cols.map((c) => {
+    const insert = qualify ? `${loc.table}.${c.name}` : c.name;
+    return {
+      kind: "column",
+      label: insert,
+      insert,
+      chain: false,
+      meta: c.data_type || `${loc.schema}.${loc.table}`,
+      db,
+      schema: loc.schema,
+      table: loc.table,
+    };
+  });
+}
+
+async function resolveColumnComplete(path) {
+  const dbSel = document.getElementById("cq-db")?.value || "";
+  const schemaSel = document.getElementById("cq-schema")?.value || "";
+  let locs = tablesFromSql(consoleSql());
+  if (!locs.length) locs = uiCompleteTables();
+  locs = locs
+    .map((loc) => ({...loc, schema: loc.schema || schemaSel}))
+    .filter((loc) => loc.schema && loc.table);
+  if (!locs.length) {
+    return {title: "Columns — add FROM schema.table or pick a table", items: []};
+  }
+  const seen = new Set();
+  const items = [];
+  for (const loc of locs.slice(0, 8)) {
+    const cols = await columnsForLoc(dbSel, loc.schema, loc.table);
+    const qualify = locs.length > 1;
+    for (const it of columnItemsFor(cols, dbSel, loc, qualify)) {
+      const key = it.insert.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      items.push(it);
+    }
+  }
+  const title = locs.length === 1
+    ? `Columns in ${locs[0].schema}.${locs[0].table}`
+    : "Columns";
+  return {title, items: filterCompleteItems(items, path.filter)};
+}
+
 function filterCompleteItems(items, filter) {
   const q = (filter || "").toLowerCase();
   if (!q) return items.slice(0, 80);
@@ -2518,9 +2624,24 @@ function filterCompleteItems(items, filter) {
 }
 
 async function resolveConsoleComplete(path) {
+  if (path.kind === "column") return resolveColumnComplete(path);
   const dbSel = document.getElementById("cq-db").value;
   const databases = state.meta?.databases || [];
   const names = path.parts.map(p => p.name);
+  const sqlLocs = tablesFromSql(consoleSql());
+  if (names.length === 1) {
+    const aliasHit = sqlLocs.find((loc) => loc.alias === names[0] || loc.table === names[0]);
+    if (aliasHit) {
+      const schema = aliasHit.schema || document.getElementById("cq-schema")?.value || "";
+      if (schema) {
+        const cols = await columnsForLoc(dbSel, schema, aliasHit.table);
+        return {
+          title: `Columns in ${schema}.${aliasHit.table}`,
+          items: filterCompleteItems(columnItemsFor(cols, dbSel, {...aliasHit, schema}, false), path.filter),
+        };
+      }
+    }
+  }
   if (!names.length) {
     const schemas = await catalogSchemas(dbSel);
     const dbs = databases.map(name => ({kind: "database", label: name, insert: name, chain: true, db: name}));
@@ -2568,7 +2689,7 @@ async function resolveConsoleComplete(path) {
 async function openConsoleComplete(force) {
   const ta = document.getElementById("cq-sql");
   if (!ta) return;
-  let path = identPathAt(ta.value, ta.selectionStart);
+  let path = completePathAt(ta.value, ta.selectionStart);
   if (!path && force) {
     path = {parts: [], filter: "", start: ta.selectionStart, end: ta.selectionStart, dotted: false, forced: true};
   }
@@ -2644,7 +2765,7 @@ function moveConsoleComplete(delta) {
 function scheduleConsoleComplete() {
   const ta = document.getElementById("cq-sql");
   if (!ta) return;
-  const path = identPathAt(ta.value, ta.selectionStart);
+  const path = completePathAt(ta.value, ta.selectionStart);
   if (path) openConsoleComplete(false);
   else hideConsoleComplete();
 }
@@ -2803,7 +2924,7 @@ document.addEventListener("mousedown", e => {
 });
 if (/Mac|iPhone|iPad/.test(navigator.platform || "")) {
   const hint = document.getElementById("cq-console-hint");
-  if (hint) hint.innerHTML = "Select a statement, then click play, the pop-up run icon, or <kbd>⌘</kbd>+<kbd>Enter</kbd>. Type <code>schema.</code> or <kbd>⌃</kbd>+<kbd>Space</kbd> for tables. <kbd>⌘</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.";
+  if (hint) hint.innerHTML = "Select a statement, then click play, the pop-up run icon, or <kbd>⌘</kbd>+<kbd>Enter</kbd>. Type <code>schema.</code> for tables, or a column after <code>WHERE</code> / <code>ORDER BY</code>. <kbd>⌃</kbd>+<kbd>Space</kbd> opens suggestions. <kbd>⌘</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.";
   const play = document.getElementById("cq-play");
   if (play) play.title = "Run selected query (⌘+Enter)";
 }

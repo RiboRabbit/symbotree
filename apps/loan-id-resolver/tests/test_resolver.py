@@ -733,6 +733,9 @@ def test_health_and_meta_without_database() -> None:
         assert b"saveConsoleDraft" in page.content or b"persistConsoleDraft" in page.content
         assert b"openResultPopup" in page.content
         assert b"identPathAt" in page.content
+        assert b"columnClauseAt" in page.content
+        assert b"completePathAt" in page.content
+        assert b"resolveColumnComplete" in page.content
         assert b"openConsoleComplete" in page.content
         assert b"id=\"cq-complete\"" in page.content or b'id="cq-complete"' in page.content
         assert b"/api/columns" in page.content
@@ -1394,6 +1397,43 @@ def test_demo_sort_rows_are_unsorted() -> None:
     assert "L-1000" in ids and "Zebra" in names and 1207 in amounts
 
 
+def test_sql_column_complete_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("function readIdentBack")
+    end = html.index("function quoteCompleteIdent")
+    script = html[start:end] + r"""
+function check(name, cond) { if (!cond) throw new Error(name); }
+const where = "SELECT * FROM cam.loan_folder_mapping WHERE ";
+const wp = completePathAt(where, where.length);
+check("where kind", wp && wp.kind === "column" && wp.filter === "");
+const whereCol = "SELECT * FROM cam.loan_folder_mapping WHERE amo";
+const wc = completePathAt(whereCol, whereCol.length);
+check("where filter", wc && wc.kind === "column" && wc.filter === "amo");
+const order = "SELECT * FROM cam.t ORDER BY amount";
+const op = completePathAt(order, order.length);
+check("order by", op && op.kind === "column" && op.filter === "amount");
+const order2 = "SELECT * FROM cam.t ORDER BY amount, ";
+check("order comma", completePathAt(order2, order2.length)?.kind === "column");
+const grp = "SELECT * FROM cam.t GROUP BY ";
+check("group by", completePathAt(grp, grp.length)?.kind === "column");
+const and = "SELECT * FROM cam.t WHERE id = 1 AND ";
+check("and", completePathAt(and, and.length)?.kind === "column");
+const fromDot = "SELECT * FROM cam.";
+const fd = completePathAt(fromDot, fromDot.length);
+check("from dotted", fd && fd.dotted && fd.kind !== "column");
+const sel = "SELECT nam";
+check("select list", completePathAt(sel, sel.length)?.filter === "nam");
+const star = "SELECT * ";
+check("select star", completePathAt(star, star.length) == null);
+const locs = tablesFromSql("SELECT * FROM cam.loan_folder_mapping m JOIN other.foo f ON f.id = m.id");
+check("tables", locs.length === 2 && locs[0].alias === "m" && locs[1].table === "foo" && locs[1].schema === "other");
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
 def main() -> int:
     tests = [
         test_group_candidates_collapses_columns_per_table,
@@ -1429,6 +1469,7 @@ def main() -> int:
         test_require_typed_confirmation_and_snapshot,
         test_column_sort_cycle_js,
         test_demo_sort_rows_are_unsorted,
+        test_sql_column_complete_js,
     ]
     failed = 0
     for fn in tests:
