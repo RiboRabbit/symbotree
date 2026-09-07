@@ -173,6 +173,8 @@
     #panel-history {
       flex: 1 1 auto;
       min-height: 0;
+      min-width: 0;
+      max-width: 100%;
     }
     #panel-search.search-workspace {
       display: grid;
@@ -198,15 +200,28 @@
     #search-results {
       flex: 1 1 auto;
       min-height: 0;
-      overflow: auto;
+      min-width: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
       overscroll-behavior: contain;
       scrollbar-gutter: stable;
       padding-right: 2px;
     }
+    #panel-query.layout,
+    #panel-history.layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
     #panel-query,
     #panel-history {
-      overflow: auto;
+      overflow-x: hidden;
+      overflow-y: auto;
       overscroll-behavior: contain;
+    }
+    #cq-results,
+    #cq-status,
+    #cq-recents-card {
+      min-width: 0;
+      max-width: 100%;
     }
     .hidden { display: none !important; }
     @media (max-width: 900px) {
@@ -433,8 +448,8 @@
     .oh-kind-row { background: #ecfdf3; color: #067647; }
     .oh-kind-query { background: #fff7ed; color: #9a3412; }
     .oh-sql { margin: 8px 0 0; max-height: 5.5rem; overflow: auto; font-size: 12px; }
-    .split { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
-    @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; min-width: 0; max-width: 100%; }
+    @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
     .hop { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
     input[type=range] { width: 100%; accent-color: var(--primary); }
     #cred-banner { flex: 0 0 auto; }
@@ -640,7 +655,7 @@
     .cq-complete .meta { margin-left: auto; color: var(--muted); font-size: 11px; font-family: var(--sans); }
     .result-card { margin-top: 0; margin-bottom: 10px; box-shadow: none; }
     #search-results .card { box-shadow: none; }
-    .result-frame { position: relative; }
+    .result-frame { position: relative; min-width: 0; max-width: 100%; }
     .result-toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 0 0 8px; }
     .result-toolbar .grow, .cell-pop-head .grow { flex: 1; min-width: 8px; }
     .result-toolbar select { min-height: 32px; font-size: 12px; max-width: 12rem; }
@@ -651,7 +666,10 @@
     .result-find[hidden] { display: none; }
     .result-find input { flex: 1; min-width: 8rem; }
     .result-wrap {
-      overflow: auto;
+      overflow-x: auto;
+      overflow-y: auto;
+      width: 100%;
+      max-width: 100%;
       max-height: min(56vh, 28rem);
       border: 1px solid var(--line);
       border-radius: 6px;
@@ -878,7 +896,7 @@
     </main>
   </section>
 
-  <section id="panel-query" class="layout hidden" style="grid-template-columns:1fr">
+  <section id="panel-query" class="layout hidden">
     <div class="split">
       <div class="card">
         <p class="sidebar-title">Browse schema</p>
@@ -954,7 +972,7 @@
     </div>
   </section>
 
-  <section id="panel-history" class="layout hidden" style="grid-template-columns:1fr">
+  <section id="panel-history" class="layout hidden">
     <div class="card">
       <p class="sidebar-title">Overall history</p>
       <p class="muted">Loan mapping edits, confirmed row changes, and saved queries in one timeline. Newest first.</p>

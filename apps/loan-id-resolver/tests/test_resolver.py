@@ -711,6 +711,9 @@ def test_health_and_meta_without_database() -> None:
         assert b"id=\"cq-fs\"" in page.content or b'id="cq-fs"' in page.content
         assert b"id=\"cq-pop-layer\"" in page.content or b'id="cq-pop-layer"' in page.content
         assert b"result-wrap" in page.content
+        assert b"overflow-x: auto" in page.content
+        assert b"grid-template-columns: minmax(0, 1fr)" in page.content
+        assert b'style="grid-template-columns:1fr"' not in page.content
         assert b"classifyValue" in page.content
         assert b"sqlInsertForRows" in page.content
         assert b"data-result-table" in page.content
