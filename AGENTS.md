@@ -34,3 +34,41 @@ python3 scripts/cursor_local_mcp.py --rpc tools/call --no-autostart --params '{"
   that packed context is unavailable and raw-read. Never stall.
 - Do not start a second daemon. Do not widen public `autonomy-edge`. Never
   set `SYMBOTREE_ALLOW_TOOLS=all` on a public endpoint.
+
+## Browser tests (Playwright)
+
+Use Playwright for scripted UI checks on the web apps. Computer-use is
+for exploratory desktop work, not repeatable regressions.
+
+| App | Specs | Default test URL |
+|---|---|---|
+| Carbn Console | `e2e/tests/loan-id-resolver.spec.ts` | `http://127.0.0.1:18501` |
+| Story Canvas | `e2e/tests/story-canvas.spec.ts` | `http://127.0.0.1:18765` |
+
+Install once per machine:
+
+```bash
+bash scripts/install_playwright.sh
+# if Chromium system libs are missing:
+bash scripts/install_playwright.sh --with-deps
+```
+
+Run:
+
+```bash
+bash scripts/run_playwright.sh
+bash scripts/run_playwright.sh --project loan-id-resolver
+bash scripts/run_playwright.sh --project story-canvas
+```
+
+The runner starts each app itself. To hit a server you already launched:
+
+```bash
+LOAN_ID_RESOLVER_URL=http://127.0.0.1:8501 bash scripts/run_playwright.sh --project loan-id-resolver
+STORY_CANVAS_URL=http://127.0.0.1:8765 bash scripts/run_playwright.sh --project story-canvas
+```
+
+Record a new flow with `npm --prefix e2e run codegen:loan` (or
+`codegen:canvas`) after the app is up. Add specs under `e2e/tests/`.
+Do not add this suite to CircleCI — `apps/` stays off the product gate.
+See `e2e/README.md`.
