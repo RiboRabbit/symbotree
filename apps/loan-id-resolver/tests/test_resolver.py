@@ -904,6 +904,11 @@ def test_health_and_meta_without_database() -> None:
         assert b"id=\"cq-hl\"" in page.content or b'id="cq-hl"' in page.content
         assert b"id=\"cq-popup-run\"" in page.content or b'id="cq-popup-run"' in page.content
         assert b"id=\"cq-fs\"" in page.content or b'id="cq-fs"' in page.content
+        assert b"id=\"cq-zoom-in\"" in page.content
+        assert b"function clampConsoleZoom" in page.content
+        assert b"function nextConsoleZoom" in page.content
+        assert b"function bindConsoleZoom" in page.content
+        assert b"--cq-font-size" in page.content
         assert b"id=\"cq-pop-layer\"" in page.content or b'id="cq-pop-layer"' in page.content
         assert b"result-wrap" in page.content
         assert b"overflow-x: auto" in page.content
@@ -1773,6 +1778,28 @@ console.log("ok");
         raise AssertionError(proc.stderr or proc.stdout)
 
 
+def test_console_zoom_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("const CQ_ZOOM_MIN")
+    end = html.index("function applyConsoleZoom")
+    script = html[start:end] + r"""
+if (clampConsoleZoom(9) !== 10) throw new Error("min " + clampConsoleZoom(9));
+if (clampConsoleZoom(40) !== 32) throw new Error("max " + clampConsoleZoom(40));
+if (clampConsoleZoom("nope") !== 13) throw new Error("nan");
+if (consoleZoomPercent(13) !== 100) throw new Error("pct default");
+if (consoleZoomPercent(26) !== 200) throw new Error("pct 200 " + consoleZoomPercent(26));
+const smaller = nextConsoleZoom(13, 100, 0);
+if (!(smaller < 13)) throw new Error("wheel out " + smaller);
+const bigger = nextConsoleZoom(13, -100, 0);
+if (!(bigger > 13)) throw new Error("wheel in " + bigger);
+if (nextConsoleZoom(13, 0, 0) !== 13) throw new Error("zero delta");
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
 def main() -> int:
     tests = [
         test_group_candidates_collapses_columns_per_table,
@@ -1819,6 +1846,7 @@ def main() -> int:
         test_structured_pop_body_js,
         test_grid_template_sql_js,
         test_detect_single_table_js,
+        test_console_zoom_js,
     ]
     failed = 0
     for fn in tests:

@@ -495,6 +495,20 @@
       border-radius: 6px;
       background: #fff;
       overflow: hidden;
+      --cq-font-size: 13px;
+    }
+    .cq-zoom {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .cq-zoom .btn { min-width: 32px; }
+    #cq-zoom-label {
+      min-width: 3.4rem;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      user-select: none;
     }
     body.cq-fs-on { overflow: hidden; }
     body.cq-fs-on #cq-work {
@@ -572,7 +586,7 @@
       overflow-wrap: anywhere;
       word-break: break-word;
       font-family: var(--mono);
-      font-size: 13px;
+      font-size: var(--cq-font-size);
       line-height: 1.5;
       color: var(--ink);
       pointer-events: none;
@@ -589,6 +603,7 @@
       resize: vertical;
       padding: 10px 12px;
       line-height: 1.5;
+      font-size: var(--cq-font-size);
       background: transparent;
       color: transparent;
       caret-color: var(--ink);
@@ -1028,6 +1043,11 @@
       <div class="card" id="cq-work">
         <div class="row" style="justify-content:space-between">
           <p class="sidebar-title" style="margin:0">Query console</p>
+          <span class="cq-zoom" title="Pinch or Ctrl+scroll to zoom the console">
+            <button type="button" class="btn" id="cq-zoom-out" aria-label="Zoom out">−</button>
+            <span id="cq-zoom-label" class="muted" role="button" tabindex="0" title="Reset zoom">100%</span>
+            <button type="button" class="btn" id="cq-zoom-in" aria-label="Zoom in">+</button>
+          </span>
           <button type="button" class="btn" id="cq-fs" title="Full screen (Esc to exit)">Full screen</button>
         </div>
         <div class="console" id="cq-console">
@@ -1045,7 +1065,7 @@
           </div>
         </div>
         <div id="cq-complete" class="cq-complete hidden" role="listbox" hidden></div>
-        <p class="console-hint muted" id="cq-console-hint">Select a statement, then click play, the pop-up run icon, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. Type <code>schema.</code> for tables, or a column after <code>WHERE</code> / <code>ORDER BY</code>. <kbd>Ctrl</kbd>+<kbd>Space</kbd> opens suggestions. <kbd>Ctrl</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.</p>
+        <p class="console-hint muted" id="cq-console-hint">Select a statement, then click play, the pop-up run icon, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. Pinch or <kbd>Ctrl</kbd>+scroll to zoom. Type <code>schema.</code> for tables, or a column after <code>WHERE</code> / <code>ORDER BY</code>. <kbd>Ctrl</kbd>+<kbd>Space</kbd> opens suggestions. <kbd>Ctrl</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.</p>
         <p class="muted" id="cq-draft-status" style="margin:4px 0 0;font-size:12px"></p>
         <div id="cq-lint" class="lint-box muted" aria-live="polite">Linting…</div>
         <div class="toolbar">
@@ -3240,6 +3260,74 @@ const HL_PLAIN_LIMIT = 32000;
 let lastHl = {text: "", a: -1, b: -1};
 let chromeRaf = 0;
 let playMetrics = null;
+const CQ_ZOOM_MIN = 10;
+const CQ_ZOOM_MAX = 32;
+const CQ_ZOOM_DEFAULT = 13;
+const CQ_ZOOM_KEY = "lir-cq-font-px";
+let cqFontSize = CQ_ZOOM_DEFAULT;
+
+function clampConsoleZoom(px) {
+  const n = Number(px);
+  if (!Number.isFinite(n)) return CQ_ZOOM_DEFAULT;
+  return Math.min(CQ_ZOOM_MAX, Math.max(CQ_ZOOM_MIN, Math.round(n * 10) / 10));
+}
+function consoleZoomPercent(px) {
+  return Math.round((clampConsoleZoom(px) / CQ_ZOOM_DEFAULT) * 100);
+}
+function nextConsoleZoom(px, deltaY, deltaMode) {
+  const cur = clampConsoleZoom(px);
+  if (!Number.isFinite(deltaY) || deltaY === 0) return cur;
+  let dy = deltaY;
+  if (deltaMode === 1) dy *= 16;
+  else if (deltaMode === 2) dy *= 120;
+  return clampConsoleZoom(cur - dy * 0.025);
+}
+function applyConsoleZoom(px, persist) {
+  cqFontSize = clampConsoleZoom(px);
+  const consoleEl = document.getElementById("cq-console");
+  if (consoleEl) consoleEl.style.setProperty("--cq-font-size", `${cqFontSize}px`);
+  const label = document.getElementById("cq-zoom-label");
+  if (label) label.textContent = `${consoleZoomPercent(cqFontSize)}%`;
+  playMetrics = null;
+  if (typeof scheduleConsoleChrome === "function") scheduleConsoleChrome();
+  if (persist !== false) {
+    try { localStorage.setItem(CQ_ZOOM_KEY, String(cqFontSize)); } catch { /* ignore */ }
+  }
+}
+function bindConsoleZoom() {
+  const el = document.getElementById("cq-console");
+  if (!el || el.dataset.zoomBound === "1") return;
+  el.dataset.zoomBound = "1";
+  try {
+    const saved = Number(localStorage.getItem(CQ_ZOOM_KEY));
+    if (Number.isFinite(saved) && saved > 0) applyConsoleZoom(saved, false);
+    else applyConsoleZoom(CQ_ZOOM_DEFAULT, false);
+  } catch {
+    applyConsoleZoom(CQ_ZOOM_DEFAULT, false);
+  }
+  el.addEventListener("wheel", (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    applyConsoleZoom(nextConsoleZoom(cqFontSize, e.deltaY, e.deltaMode));
+  }, {passive: false});
+  let gestureBase = CQ_ZOOM_DEFAULT;
+  el.addEventListener("gesturestart", (e) => {
+    e.preventDefault();
+    gestureBase = cqFontSize;
+  });
+  el.addEventListener("gesturechange", (e) => {
+    e.preventDefault();
+    applyConsoleZoom(gestureBase * (Number(e.scale) || 1));
+  });
+  document.getElementById("cq-zoom-in")?.addEventListener("click", () => applyConsoleZoom(cqFontSize + 1));
+  document.getElementById("cq-zoom-out")?.addEventListener("click", () => applyConsoleZoom(cqFontSize - 1));
+  const label = document.getElementById("cq-zoom-label");
+  const reset = () => applyConsoleZoom(CQ_ZOOM_DEFAULT);
+  label?.addEventListener("click", reset);
+  label?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); reset(); }
+  });
+}
 
 function syncConsoleScroll() {
   const ta = document.getElementById("cq-sql");
@@ -3869,6 +3957,7 @@ document.getElementById("cq-sql").addEventListener("scroll", () => scheduleConso
   });
 });
 refreshConsoleChrome();
+bindConsoleZoom();
 document.getElementById("cq-sql").addEventListener("keydown", e => {
   if (cqComplete.open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
     e.preventDefault();
@@ -3900,6 +3989,21 @@ document.getElementById("cq-sql").addEventListener("keydown", e => {
     persistConsoleDraft(true);
     return;
   }
+  if ((e.ctrlKey || e.metaKey) && (e.key === "=" || e.key === "+" || e.code === "NumpadAdd")) {
+    e.preventDefault();
+    applyConsoleZoom(cqFontSize + 1);
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && (e.key === "-" || e.key === "_" || e.code === "NumpadSubtract")) {
+    e.preventDefault();
+    applyConsoleZoom(cqFontSize - 1);
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && (e.key === "0" || e.code === "Numpad0")) {
+    e.preventDefault();
+    applyConsoleZoom(CQ_ZOOM_DEFAULT);
+    return;
+  }
   if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault();
     const ta = e.target;
@@ -3923,7 +4027,7 @@ document.addEventListener("mousedown", e => {
 });
 if (/Mac|iPhone|iPad/.test(navigator.platform || "")) {
   const hint = document.getElementById("cq-console-hint");
-  if (hint) hint.innerHTML = "Select a statement, then click play, the pop-up run icon, or <kbd>⌘</kbd>+<kbd>Enter</kbd>. Type <code>schema.</code> for tables, or a column after <code>WHERE</code> / <code>ORDER BY</code>. <kbd>⌃</kbd>+<kbd>Space</kbd> opens suggestions. <kbd>⌘</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.";
+  if (hint) hint.innerHTML = "Select a statement, then click play, the pop-up run icon, or <kbd>⌘</kbd>+<kbd>Enter</kbd>. Pinch or <kbd>⌘</kbd>+scroll to zoom. Type <code>schema.</code> for tables, or a column after <code>WHERE</code> / <code>ORDER BY</code>. <kbd>⌃</kbd>+<kbd>Space</kbd> opens suggestions. <kbd>⌘</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.";
   const play = document.getElementById("cq-play");
   if (play) play.title = "Run selected query (⌘+Enter)";
 }
