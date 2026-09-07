@@ -904,6 +904,11 @@ def test_health_and_meta_without_database() -> None:
         assert b"id=\"cq-hl\"" in page.content or b'id="cq-hl"' in page.content
         assert b"id=\"cq-popup-run\"" in page.content or b'id="cq-popup-run"' in page.content
         assert b"id=\"cq-fs\"" in page.content or b'id="cq-fs"' in page.content
+        assert b"id=\"cq-zoom-in\"" in page.content
+        assert b"function clampConsoleZoom" in page.content
+        assert b"function nextConsoleZoom" in page.content
+        assert b"function bindConsoleZoom" in page.content
+        assert b"--cq-font-size" in page.content
         assert b"id=\"cq-pop-layer\"" in page.content or b'id="cq-pop-layer"' in page.content
         assert b"result-wrap" in page.content
         assert b"overflow-x: auto" in page.content
@@ -916,9 +921,21 @@ def test_health_and_meta_without_database() -> None:
         assert b"function detectSingleTable" in page.content
         assert b"function queryTableLoc" in page.content
         assert b"function flashCopied" in page.content
+        assert b"function flashCopyTick" in page.content
+        assert b"COPY_TICK_MS = 1000" in page.content
+        assert b"copy-tick" in page.content
         assert b"data-expand-table" in page.content
         assert b"function setTableExpanded" in page.content
         assert b"preferTableExpanded" in page.content
+        assert b"data-focus-console" in page.content
+        assert b"function focusQueryConsole" in page.content
+        assert b"function setResultFullscreen" in page.content
+        assert b"cq-result-fs-on" in page.content
+        assert b"flex: 1 1 0" in page.content
+        assert b'store.inspectMode = opts.inspectMode || "cell"' in page.content
+        assert b"#cq-recents-card" in page.content
+        assert b"#cq-recents {" in page.content
+        assert b"max-height: min(40vh, 22rem)" in page.content
         assert b".cq-pop-body .result-wrap.expanded" in page.content
         assert b".cq-pop.expanded .result-wrap" in page.content
         assert b"data-tpl-menu" in page.content
@@ -933,6 +950,8 @@ def test_health_and_meta_without_database() -> None:
         assert b"data-row-del" in page.content
         assert b"function openActionPop" in page.content
         assert b"popKeepUntil" in page.content
+        assert b'querySelectorAll("[data-pop-close]")' in page.content
+        assert b'querySelector("[data-pop-close]")?.addEventListener("click", hideCellPop)' not in page.content
         assert b"function focusConfirmBox" in page.content
         assert b'focusConfirmBox(box, "#cq-del-phrase")' in page.content
         assert b"Double-click a cell to edit in a popup" in page.content
@@ -961,6 +980,8 @@ def test_health_and_meta_without_database() -> None:
         assert b"identPathAt" in page.content
         assert b"columnClauseAt" in page.content
         assert b"completePathAt" in page.content
+        assert b"function knownDatabase" in page.content
+        assert b"if (rest.startsWith(\".\")) continue" in page.content
         assert b"resolveColumnComplete" in page.content
         assert b"resolved_id_databases" in page.content
         assert b'value="static" checked' in page.content
@@ -1639,7 +1660,7 @@ def test_sql_column_complete_js() -> None:
     html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
     start = html.index("function readIdentBack")
     end = html.index("function quoteCompleteIdent")
-    script = html[start:end] + r"""
+    script = "const state = {meta: {databases: ['carbn_qa', 'carbn_dev']}};\n" + html[start:end] + r"""
 function check(name, cond) { if (!cond) throw new Error(name); }
 const where = "SELECT * FROM cam.loan_folder_mapping WHERE ";
 const wp = completePathAt(where, where.length);
@@ -1659,6 +1680,13 @@ check("and", completePathAt(and, and.length)?.kind === "column");
 const fromDot = "SELECT * FROM cam.";
 const fd = completePathAt(fromDot, fromDot.length);
 check("from dotted", fd && fd.dotted && fd.kind !== "column");
+const dbDot = "select * from carbn_qa.";
+const dp = completePathAt(dbDot, dbDot.length);
+check("db dotted path", dp && dp.dotted && dp.parts.length === 1 && dp.parts[0].name === "carbn_qa");
+check("db dotted not column", dp.kind !== "column");
+check("incomplete from db", tablesFromSql(dbDot).length === 0);
+check("incomplete from schema", tablesFromSql(fromDot).length === 0);
+check("known db", knownDatabase("CARBN_QA") === "carbn_qa");
 const sel = "SELECT nam";
 check("select list", completePathAt(sel, sel.length)?.filter === "nam");
 const star = "SELECT * ";
@@ -1773,6 +1801,53 @@ console.log("ok");
         raise AssertionError(proc.stderr or proc.stdout)
 
 
+def test_console_zoom_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("const CQ_ZOOM_MIN")
+    end = html.index("function applyConsoleZoom")
+    script = html[start:end] + r"""
+if (clampConsoleZoom(9) !== 10) throw new Error("min " + clampConsoleZoom(9));
+if (clampConsoleZoom(40) !== 32) throw new Error("max " + clampConsoleZoom(40));
+if (clampConsoleZoom("nope") !== 13) throw new Error("nan");
+if (consoleZoomPercent(13) !== 100) throw new Error("pct default");
+if (consoleZoomPercent(26) !== 200) throw new Error("pct 200 " + consoleZoomPercent(26));
+const smaller = nextConsoleZoom(13, 100, 0);
+if (!(smaller < 13)) throw new Error("wheel out " + smaller);
+const bigger = nextConsoleZoom(13, -100, 0);
+if (!(bigger > 13)) throw new Error("wheel in " + bigger);
+if (nextConsoleZoom(13, 0, 0) !== 13) throw new Error("zero delta");
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
+def test_copy_tick_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("const COPY_TICK_MS")
+    end = html.index("function guessKeyCol")
+    script = html[start:end] + r"""
+if (COPY_TICK_MS !== 1000) throw new Error("tick ms " + COPY_TICK_MS);
+const classes = new Set();
+const btn = {
+  dataset: {},
+  innerHTML: "Copy",
+  classList: { add(c) { classes.add(c); }, remove(c) { classes.delete(c); } },
+  setAttribute() {},
+  removeAttribute() {},
+};
+flashCopyTick(btn);
+if (!classes.has("copied")) throw new Error("missing copied class");
+if (!String(btn.innerHTML).includes("copy-tick") || !String(btn.innerHTML).includes("✓")) throw new Error("tick html " + btn.innerHTML);
+if (btn.dataset.copyLabel !== "Copy") throw new Error("label");
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
 def main() -> int:
     tests = [
         test_group_candidates_collapses_columns_per_table,
@@ -1819,6 +1894,8 @@ def main() -> int:
         test_structured_pop_body_js,
         test_grid_template_sql_js,
         test_detect_single_table_js,
+        test_console_zoom_js,
+        test_copy_tick_js,
     ]
     failed = 0
     for fn in tests:
