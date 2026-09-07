@@ -911,6 +911,9 @@ def test_health_and_meta_without_database() -> None:
         assert b"Double-click a cell to edit" in page.content
         assert b'addEventListener("dblclick"' in page.content
         assert b"function prettyJson" in page.content
+        assert b"function structuredPopBody" in page.content
+        assert b"function placeNearRect" in page.content
+        assert b"if (info.kind === \"json\" || info.kind === \"xml\") openCellPop(td)" in page.content
         assert b"data-find-toggle" in page.content
         assert b"cycleColumnSort" in page.content
         assert b"compareValues" in page.content
@@ -1666,6 +1669,32 @@ console.log("ok");
         raise AssertionError(proc.stderr or proc.stdout)
 
 
+def test_structured_pop_body_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    esc = html[html.index("function esc("):html.index("function cell(")]
+    classify = html[html.index("function classifyValue"):html.index("function cellMarkup")]
+    pretty = html[html.index("function prettyJson"):html.index("function parseTypedValue")]
+    body = html[html.index("function structuredPopBody"):html.index("function openCellPop")]
+    script = esc + classify + pretty + body + r"""
+const json = classifyValue({senderLoanId: "S0", flags: {ok: true}, tags: ["qa"]});
+const jsonHtml = structuredPopBody(json);
+if (json.kind !== "json") throw new Error("kind " + json.kind);
+if (!jsonHtml.includes("cell-kv")) throw new Error("missing kv");
+if (!jsonHtml.includes("senderLoanId")) throw new Error("missing key");
+if (!jsonHtml.includes("flags")) throw new Error("missing flags");
+if (!jsonHtml.includes("[1]")) throw new Error("missing tags preview");
+const xml = classifyValue('<loan id="1"><status>open</status></loan>');
+const xmlHtml = structuredPopBody(xml);
+if (xml.kind !== "xml") throw new Error("xml kind " + xml.kind);
+if (!xmlHtml.includes("&lt;status&gt;")) throw new Error("xml body " + xmlHtml);
+if (xmlHtml.includes("cell-kv")) throw new Error("xml should not use kv");
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
 def main() -> int:
     tests = [
         test_group_candidates_collapses_columns_per_table,
@@ -1709,6 +1738,7 @@ def main() -> int:
         test_demo_sort_rows_are_unsorted,
         test_sql_column_complete_js,
         test_parse_typed_value_and_key_guess_js,
+        test_structured_pop_body_js,
     ]
     failed = 0
     for fn in tests:

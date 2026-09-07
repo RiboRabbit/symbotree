@@ -801,7 +801,7 @@
     }
     .cell-tip[hidden], .cell-pop[hidden] { display: none; }
     .cell-tip .btn, .cell-pop .btn { min-height: 28px; padding: 2px 8px; font-size: 12px; }
-    .cell-pop { width: min(28rem, calc(100vw - 24px)); max-height: min(70vh, 28rem); display: flex; flex-direction: column; }
+    .cell-pop { width: min(26rem, calc(100vw - 24px)); max-height: min(48vh, 22rem); display: flex; flex-direction: column; }
     .cell-pop-head {
       display: flex; gap: 6px; align-items: center; padding: 8px 10px;
       border-bottom: 1px solid var(--line); background: #f8fafc;
@@ -1313,8 +1313,8 @@ function tableHTML(rows, opts = {}) {
       <button type="button" class="btn" data-row-revert disabled>Revert</button>` : "";
   const keySel = editable ? `<label class="muted">Key <select data-key-col>${cols.map(c => `<option${c === store.keyCol ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>` : "";
   const hint = editable ? `<p class="muted" data-edit-hint>${opts.demo
-    ? "Demo table — click a row to inspect JSON. Double-click a cell to edit. + / − stay in the browser and do not write to the database."
-    : "Click a row to inspect JSON. Double-click a cell to edit. + adds a row, − deletes the selection. Submit writes history."}</p>` : "";
+    ? "Demo table — click JSON or XML for a popup. Double-click a cell to edit. + / − stay in the browser and do not write to the database."
+    : "Click JSON or XML for a popup. Double-click a cell to edit. + adds a row, − deletes the selection. Submit writes history."}</p>` : "";
   const inspect = editable ? `<div class="result-inspect" data-row-inspect>
       <div class="result-inspect-head">
         <button type="button" class="btn primary" data-inspect-mode="row">Row</button>
@@ -1450,9 +1450,7 @@ function selectResultRow(frame, ri, ci) {
   if (!store) return;
   store.selectedRi = Number.isInteger(ri) ? ri : null;
   store.selectedCi = Number.isInteger(ci) ? ci : 0;
-  const kind = store.cols[store.selectedCi] ? (store.kinds[store.cols[store.selectedCi]] || "") : "";
-  if (kind === "json" || kind === "xml") store.inspectMode = "cell";
-  else store.inspectMode = "row";
+  store.inspectMode = "row";
   frame.querySelectorAll("tbody tr").forEach(tr => {
     tr.classList.toggle("selected", Number(tr.dataset.r) === store.selectedRi);
   });
@@ -1480,8 +1478,19 @@ function visibleTableRows(frame) {
 }
 function placeFloating(el, x, y, width) {
   const w = width || el.offsetWidth || 280;
+  const h = el.offsetHeight || 48;
   const left = Math.max(8, Math.min(x, window.innerWidth - w - 8));
-  const top = Math.max(8, Math.min(y, window.innerHeight - 48));
+  const top = Math.max(8, Math.min(y, window.innerHeight - h - 8));
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
+}
+function placeNearRect(el, rect, width) {
+  const w = width || el.offsetWidth || 280;
+  el.style.width = `${Math.min(w, window.innerWidth - 16)}px`;
+  const h = el.offsetHeight || 160;
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - w - 8));
+  let top = rect.bottom + 6;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, rect.top - h - 6);
   el.style.left = `${left}px`;
   el.style.top = `${top}px`;
 }
@@ -1496,6 +1505,28 @@ function hideCellPop() {
     pop.hidden = true;
     pop.innerHTML = "";
   }
+  document.querySelectorAll("[data-row-inspect]").forEach(el => { el.hidden = false; });
+}
+function structuredPopBody(info) {
+  if (info.kind === "json" && info.parsed != null && typeof info.parsed === "object") {
+    const entries = Array.isArray(info.parsed)
+      ? info.parsed.map((v, i) => [String(i), v])
+      : Object.keys(info.parsed).map(k => [k, info.parsed[k]]);
+    const kv = entries.map(([k, v]) => {
+      const child = classifyValue(v);
+      return `<div class="cell-kv-row">
+        <span title="${esc(k)}"><b>${esc(k)}</b></span>
+        <span title="${esc(child.text)}">${esc(child.preview)}</span>
+        <button type="button" class="btn" data-copy-part="${esc(child.text)}">Copy</button>
+      </div>`;
+    }).join("");
+    return `<div class="cell-kv">${kv}</div><pre>${esc(prettyJson(info.parsed))}</pre>`;
+  }
+  if (info.kind === "json") return `<pre>${esc(prettyJson(info.parsed != null ? info.parsed : info.text))}</pre>`;
+  if (info.kind === "xml") return `<pre>${esc(info.pretty || prettyXml(info.text) || info.text)}</pre>`;
+  if (info.kind === "bool") return `<p>Boolean value: <b>${info.bool ? "true" : "false"}</b></p>`;
+  if (info.kind === "empty") return `<p class="muted">NULL</p>`;
+  return `<pre>${esc(info.text)}</pre>`;
 }
 function openCellPop(td) {
   const frame = td.closest("[data-result-table]");
@@ -1508,19 +1539,6 @@ function openCellPop(td) {
   const info = classifyValue(raw);
   const pop = document.getElementById("cell-pop");
   if (!pop) return;
-  let body = "";
-  const pretty = prettyJson(info.parsed != null ? info.parsed : raw);
-  if (info.kind === "json") {
-    body = `<pre>${esc(pretty)}</pre>`;
-  } else if (info.kind === "xml") {
-    body = `<pre>${esc(info.pretty || prettyXml(info.text) || info.text)}</pre>`;
-  } else if (info.kind === "bool") {
-    body = `<p>Boolean value: <b>${info.bool ? "true" : "false"}</b></p>`;
-  } else if (info.kind === "empty") {
-    body = `<p class="muted">NULL</p>`;
-  } else {
-    body = `<pre>${esc(pretty === "null" ? info.text : pretty)}</pre>`;
-  }
   pop.innerHTML = `<div class="cell-pop-head">
     <span class="cell-kind">${esc(info.kind)}</span>
     <b>${esc(col || "")}</b>
@@ -1529,12 +1547,13 @@ function openCellPop(td) {
     <button type="button" class="btn" data-pop-search>Search</button>
     <button type="button" class="btn" data-pop-close>Close</button>
   </div>
-  <div class="cell-pop-body">${body}</div>`;
+  <div class="cell-pop-body">${structuredPopBody(info)}</div>`;
   pop.hidden = false;
-  const rect = td.getBoundingClientRect();
-  placeFloating(pop, rect.left, rect.bottom + 6, 448);
+  const inspect = frame.querySelector("[data-row-inspect]");
+  if (inspect) inspect.hidden = true;
+  placeNearRect(pop, td.getBoundingClientRect(), 416);
   pop.querySelector("[data-pop-close]").addEventListener("click", hideCellPop);
-  pop.querySelector("[data-pop-copy]").addEventListener("click", () => copyText(info.text));
+  pop.querySelector("[data-pop-copy]").addEventListener("click", () => copyText(info.kind === "xml" ? (info.pretty || info.text) : prettyJson(info.parsed != null ? info.parsed : info.text)));
   pop.querySelector("[data-pop-search]").addEventListener("click", () => searchInFrame(frame, info.text));
   pop.querySelectorAll("[data-copy-part]").forEach(btn => {
     btn.addEventListener("click", () => copyText(btn.dataset.copyPart));
@@ -1731,17 +1750,15 @@ function bindOneTable(frame) {
     if (ev.target.closest("button, select, input, a, textarea, label")) return;
     const td = ev.target.closest("td[data-c]");
     if (!td) return;
-    hideCellPop();
     const tr = td.closest("tr");
     if (tr && tr.hasAttribute("data-draft")) return;
     const ri = Number(td.dataset.r);
     const ci = Number(td.dataset.c);
-    if (store.editable) {
-      selectResultRow(frame, ri, ci);
-      if (ev.altKey) openCellPop(td);
-    } else {
-      openCellPop(td);
-    }
+    const col = store.cols[ci];
+    const info = classifyValue(displayRowValue(store, ri, col));
+    if (store.editable) selectResultRow(frame, ri, ci);
+    if (info.kind === "json" || info.kind === "xml") openCellPop(td);
+    else hideCellPop();
   });
   frame.addEventListener("dblclick", (ev) => {
     if (ev.target.closest("button, select, input, a, textarea, label, th")) return;
@@ -4055,7 +4072,7 @@ function loadDemoSortTable() {
   const queryTab = document.querySelector('.tab[data-tab="query"]');
   if (queryTab) queryTab.click();
   const status = document.getElementById("cq-status");
-  if (status) status.innerHTML = `<p class="muted">Demo table — click a row to inspect JSON. Double-click a cell to edit. + / − stay in the browser. No database required.</p>`;
+  if (status) status.innerHTML = `<p class="muted">Demo table — click JSON or XML for a popup. Double-click a cell to edit. + / − stay in the browser. No database required.</p>`;
   const out = document.getElementById("cq-results");
   if (out) {
     const rows = demoSortRows();
