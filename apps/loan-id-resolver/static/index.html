@@ -839,7 +839,12 @@
     }
     .dl-menu-pop[hidden] { display: none; }
     .dl-menu-pop button { display: block; width: 100%; text-align: left; }
-    .btn.copied, .dl-menu-pop button.copied { color: var(--ok-ink); font-weight: 650; }
+    .btn.copied, .dl-menu-pop button.copied {
+      color: var(--ok-ink);
+      font-weight: 650;
+      min-width: 2.5rem;
+    }
+    .copy-tick { font-size: 16px; line-height: 1; font-weight: 700; }
     [data-tpl-status], #cq-tpl-copied {
       font-size: 12px; color: var(--ok-ink); font-weight: 650; white-space: nowrap; margin: 6px 0 0;
     }
@@ -1252,34 +1257,27 @@ function gridTemplateSql(frame, kind) {
   if (kind === "delete") return sqlDeleteForRow(row, loc, store.keyCol, cols);
   return "";
 }
+const COPY_TICK_MS = 1000;
+function flashCopyTick(btn) {
+  if (!btn) return;
+  const prev = flashCopyTick.timers.get(btn);
+  if (prev) clearTimeout(prev);
+  if (!btn.dataset.copyLabel) btn.dataset.copyLabel = btn.innerHTML;
+  btn.classList.add("copied");
+  btn.setAttribute("aria-label", "Copied");
+  btn.innerHTML = `<span class="copy-tick" aria-hidden="true">✓</span>`;
+  const timer = setTimeout(() => {
+    btn.innerHTML = btn.dataset.copyLabel || "";
+    delete btn.dataset.copyLabel;
+    btn.classList.remove("copied");
+    btn.removeAttribute("aria-label");
+    flashCopyTick.timers.delete(btn);
+  }, COPY_TICK_MS);
+  flashCopyTick.timers.set(btn, timer);
+}
+flashCopyTick.timers = new WeakMap();
 function flashCopied(frame, label, itemBtn) {
-  const menuBtn = frame.querySelector("[data-tpl-menu]");
-  const status = frame.querySelector("[data-tpl-status]");
-  const itemLabel = label || (itemBtn && itemBtn.textContent) || "template";
-  if (menuBtn) {
-    menuBtn.textContent = "Copied";
-    menuBtn.classList.add("copied");
-  }
-  if (itemBtn) {
-    itemBtn.dataset.prevLabel = itemBtn.textContent;
-    itemBtn.textContent = "Copied";
-    itemBtn.classList.add("copied");
-  }
-  if (status) {
-    status.hidden = false;
-    status.textContent = `Copied ${itemLabel}`;
-  }
-  setTimeout(() => {
-    if (menuBtn) {
-      menuBtn.textContent = "Templates";
-      menuBtn.classList.remove("copied");
-    }
-    if (itemBtn) {
-      itemBtn.textContent = itemBtn.dataset.prevLabel || itemLabel;
-      itemBtn.classList.remove("copied");
-    }
-    if (status) status.hidden = true;
-  }, 1400);
+  flashCopyTick(itemBtn || (frame && frame.querySelector("[data-tpl-menu]")));
 }
 function guessKeyCol(cols) {
   if (!cols || !cols.length) return "";
@@ -1376,11 +1374,10 @@ function rowsToDelimited(rows, sep) {
   };
   return [cols.map(q).join(sep), ...rows.map(row => cols.map(c => q(row[c])).join(sep))].join("\n");
 }
-async function copyText(text) {
+async function copyText(text, btn) {
   const s = String(text ?? "");
   try {
     await navigator.clipboard.writeText(s);
-    return true;
   } catch {
     const ta = document.createElement("textarea");
     ta.value = s;
@@ -1388,8 +1385,9 @@ async function copyText(text) {
     ta.select();
     try { document.execCommand("copy"); } catch { /* ignore */ }
     ta.remove();
-    return true;
   }
+  flashCopyTick(btn);
+  return true;
 }
 
 const tableStore = new Map();
@@ -1726,10 +1724,10 @@ function openCellPop(td) {
     body: structuredPopBody(info),
   });
   if (!pop) return;
-  pop.querySelector("[data-pop-copy]")?.addEventListener("click", () => copyText(info.kind === "xml" ? (info.pretty || info.text) : prettyJson(info.parsed != null ? info.parsed : info.text)));
+  pop.querySelector("[data-pop-copy]")?.addEventListener("click", (ev) => copyText(info.kind === "xml" ? (info.pretty || info.text) : prettyJson(info.parsed != null ? info.parsed : info.text), ev.currentTarget));
   pop.querySelector("[data-pop-search]")?.addEventListener("click", () => searchInFrame(frame, info.text));
   pop.querySelectorAll("[data-copy-part]").forEach(btn => {
-    btn.addEventListener("click", () => copyText(btn.dataset.copyPart));
+    btn.addEventListener("click", () => copyText(btn.dataset.copyPart, btn));
   });
 }
 function searchInFrame(frame, q) {
@@ -1863,10 +1861,8 @@ function bindOneTable(frame) {
       ev.stopPropagation();
       const sql = gridTemplateSql(frame, btn.dataset.tpl);
       if (!sql) return;
-      const label = btn.textContent.trim();
       closeGridMenus();
-      await copyText(sql);
-      flashCopied(frame, label, btn);
+      await copyText(sql, btn);
     });
   });
   frame.querySelector("[data-key-col]")?.addEventListener("change", (ev) => {
@@ -1930,7 +1926,7 @@ function bindOneTable(frame) {
       }
       if (ev.target.closest("[data-inspect-copy]")) {
         const body = frame.querySelector("[data-inspect-body]");
-        if (body) copyText(body.textContent || "");
+        if (body) copyText(body.textContent || "", ev.target.closest("[data-inspect-copy]"));
         return;
       }
     }
@@ -2263,13 +2259,13 @@ function bindCellUi() {
   if (!tip || tip.dataset.bound === "1") return;
   tip.dataset.bound = "1";
   tip.addEventListener("mouseleave", hideCellTip);
-  tip.querySelector("[data-tip-copy]")?.addEventListener("click", () => {
+  tip.querySelector("[data-tip-copy]")?.addEventListener("click", (ev) => {
     if (!tipCell) return;
     const frame = tipCell.closest("[data-result-table]");
     const store = tableStoreOf(frame);
     if (!store) return;
     const col = store.cols[Number(tipCell.dataset.c)];
-    copyText(valueText(store.rows[Number(tipCell.dataset.r)][col]));
+    copyText(valueText(store.rows[Number(tipCell.dataset.r)][col]), ev.currentTarget);
   });
   tip.querySelector("[data-tip-search]")?.addEventListener("click", () => {
     if (!tipCell) return;
@@ -2959,24 +2955,8 @@ function sidebarTemplateSql(kind) {
   if (kind === "delete") return sqlDeleteForRow(null, loc, crudTemplates.key_column, cols) || pack.delete?.sql || "";
   return "";
 }
-function flashSidebarCopied(label) {
-  const btn = document.getElementById("cq-tpl-copy");
-  const status = document.getElementById("cq-tpl-copied");
-  if (btn) {
-    btn.textContent = "Copied";
-    btn.classList.add("copied");
-  }
-  if (status) {
-    status.hidden = false;
-    status.textContent = `Copied ${label}`;
-  }
-  setTimeout(() => {
-    if (btn) {
-      btn.textContent = "Copy SQL";
-      btn.classList.remove("copied");
-    }
-    if (status) status.hidden = true;
-  }, 1400);
+function flashSidebarCopied(label, btn) {
+  flashCopyTick(btn || document.getElementById("cq-tpl-copy"));
 }
 function matchingResultFrame() {
   if (!matchingQueryRows().length) return null;
@@ -3004,7 +2984,7 @@ function importCrudTemplate(verb) {
     return;
   }
   if (verb === "update") {
-    copySidebarSql("update", "UPDATE");
+    copySidebarSql("update", "UPDATE", document.getElementById("cq-tpl-update") || document.getElementById("cq-tpl-copy"));
     if (hint) hint.textContent = "Copied UPDATE. Console Run is SELECT-only — paste elsewhere, or double-click a cell in the grid to edit.";
     return;
   }
@@ -3012,13 +2992,12 @@ function importCrudTemplate(verb) {
     openSidebarDelete();
   }
 }
-async function copySidebarSql(kind, label) {
+async function copySidebarSql(kind, label, btn) {
   const sql = sidebarTemplateSql(kind);
   if (!sql) return;
   const pop = document.getElementById("cq-tpl-copy-pop");
   if (pop) pop.hidden = true;
-  await copyText(sql);
-  flashSidebarCopied(label || kind.toUpperCase());
+  await copyText(sql, btn || document.getElementById("cq-tpl-copy"));
 }
 function openSidebarInsert() {
   const frame = matchingResultFrame();
@@ -3135,7 +3114,7 @@ function openSidebarDelete() {
         <button type="button" class="btn" data-pop-close>Close</button>
       </div>`,
   });
-  pop?.querySelector("[data-copy-del]")?.addEventListener("click", () => copySidebarSql("delete", "DELETE"));
+  pop?.querySelector("[data-copy-del]")?.addEventListener("click", (ev) => copySidebarSql("delete", "DELETE", ev.currentTarget));
 }
 function renderRowDeleteForm() { openSidebarDelete(); }
 
@@ -3153,7 +3132,7 @@ document.querySelectorAll("[data-crud]").forEach(btn => {
 document.querySelectorAll("[data-crud-copy]").forEach(btn => {
   btn.addEventListener("click", (ev) => {
     ev.stopPropagation();
-    copySidebarSql(btn.dataset.crudCopy, btn.textContent.trim());
+    copySidebarSql(btn.dataset.crudCopy, btn.textContent.trim(), btn);
   });
 });
 
