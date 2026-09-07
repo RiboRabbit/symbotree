@@ -315,18 +315,8 @@
       min-width: 0;
       max-width: 100%;
     }
-    #cq-recents-card {
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      max-height: min(40vh, 22rem);
-    }
-    #cq-recents-card > .row {
-      flex: 0 0 auto;
-    }
     #cq-recents {
-      flex: 1 1 auto;
-      min-height: 0;
+      max-height: min(40vh, 22rem);
       overflow-x: hidden;
       overflow-y: auto;
       overscroll-behavior: contain;
@@ -544,7 +534,13 @@
     @media (max-width: 700px) {
       .fields, .fields-creds { grid-template-columns: 1fr; }
     }
-    .hist { border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin: 8px 0; background: var(--card); }
+    .hist { border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin: 8px 0; background: var(--surface-muted); }
+    .hist pre {
+      margin: 8px 0 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font: 12px/1.45 var(--mono);
+    }
     .oh-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
     .oh-kind {
       font-size: 10px;

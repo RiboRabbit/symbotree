@@ -938,6 +938,10 @@ def test_health_and_meta_without_database() -> None:
         assert b"#cq-recents-card" in page.content
         assert b"#cq-recents {" in page.content
         assert b"max-height: min(40vh, 22rem)" in page.content
+        assert b"#cq-recents-card {\n      display: flex" not in page.content
+        recents_css = page.content.split(b"#cq-recents {", 1)[1].split(b"}", 1)[0]
+        assert b"max-height: min(40vh, 22rem)" in recents_css
+        assert b"min-height: 0" not in recents_css
         assert b".cq-pop-body .result-wrap.expanded" in page.content
         assert b".cq-pop.expanded .result-wrap" in page.content
         assert b"data-tpl-menu" in page.content
