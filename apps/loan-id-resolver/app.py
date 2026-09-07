@@ -74,6 +74,7 @@ from loan_id_resolver import (
     require_typed_confirmation,
     snapshot_row_diffs,
     run_custom_query,
+    bind_query_catalog,
     run_search,
     save_recent_queries,
     update_generic_row,
@@ -131,11 +132,12 @@ class SearchRequest(BaseModel):
     field_name: Optional[str] = None
     databases: List[str] = Field(default_factory=lambda: [MASTER_DB])
     max_hops: int = 2
-    search_mode: str = "auto"
+    search_mode: str = "static"
 
 
 class LoanUpdateRequest(BaseModel):
     changes: Dict[str, Any]
+    database: Optional[str] = None
 
 
 class QueryRequest(BaseModel):
@@ -319,12 +321,42 @@ def search(req: SearchRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=500, detail=f"Search failed: {exc}") from exc
 
 
+def _split_db_names(*groups: Any) -> List[str]:
+    """Accept comma-separated `databases=carbn_dev,carbn_qa` or repeated params."""
+    names: List[str] = []
+    for group in groups:
+        if not group:
+            continue
+        if isinstance(group, str):
+            parts = group.replace(";", ",").split(",")
+        else:
+            parts = []
+            for item in group:
+                parts.extend(str(item).replace(";", ",").split(","))
+        for part in parts:
+            name = part.strip()
+            if name and name not in names:
+                names.append(name)
+    return names
+
+
 @app.get("/api/loan/{loan_id}")
-def get_loan(loan_id: str) -> Dict[str, Any]:
-    row = fetch_loan_folder_mapping_row(_creds(), loan_id)
+def get_loan(
+    loan_id: str,
+    db: str = Query(""),
+    databases: str = Query(""),
+) -> Dict[str, Any]:
+    fallback = _split_db_names(databases)
+    row = fetch_loan_folder_mapping_row(
+        _creds(),
+        loan_id,
+        db_name=db.strip() or None,
+        fallback_dbs=fallback,
+    )
     if row is None:
         raise HTTPException(status_code=404, detail="No loan_folder_mapping row found.")
-    return {"row": row}
+    used = row.pop("_database", db.strip() or (fallback[0] if fallback else MASTER_DB))
+    return {"row": row, "database": used}
 
 
 def _loan_diffs(row: Dict[str, Any], changes: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
@@ -345,15 +377,17 @@ def _loan_diffs(row: Dict[str, Any], changes: Dict[str, Any]) -> Dict[str, Dict[
 
 @app.put("/api/loan/{loan_id}")
 def put_loan(loan_id: str, req: LoanUpdateRequest) -> Dict[str, Any]:
-    row = fetch_loan_folder_mapping_row(_creds(), loan_id)
+    target_db = (req.database or "").strip() or None
+    row = fetch_loan_folder_mapping_row(_creds(), loan_id, db_name=target_db)
     if row is None:
         raise HTTPException(status_code=404, detail="No loan_folder_mapping row found.")
     diffs = _loan_diffs(row, req.changes)
     if not diffs:
         return {"updated": 0, "diffs": {}}
     changes_to_write = {k: d["new"] for k, d in diffs.items()}
+    used_db = row.pop("_database", target_db)
     try:
-        n = update_loan_folder_mapping_row(_creds(), loan_id, changes_to_write)
+        n = update_loan_folder_mapping_row(_creds(), loan_id, changes_to_write, db_name=used_db)
         add_edit_history_entry(loan_id, diffs, action="edit")
     except HTTPException:
         raise
@@ -462,11 +496,13 @@ def custom_query(req: QueryRequest) -> Dict[str, Any]:
         raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Query failed: {exc}") from exc
-    add_recent_query(req.database, req.sql)
-    table_info = detect_single_table(req.sql)
+    used_db = result.get("database") or req.database
+    add_recent_query(used_db, req.sql)
+    _, exec_sql = bind_query_catalog(req.sql, req.database)
+    table_info = detect_single_table(exec_sql)
     result["editable"] = bool(table_info)
     result["table"] = table_info
-    result["database"] = req.database
+    result["database"] = used_db
     result["sql"] = req.sql
     return result
 

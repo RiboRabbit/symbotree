@@ -173,6 +173,8 @@
     #panel-history {
       flex: 1 1 auto;
       min-height: 0;
+      min-width: 0;
+      max-width: 100%;
     }
     #panel-search.search-workspace {
       display: grid;
@@ -198,15 +200,28 @@
     #search-results {
       flex: 1 1 auto;
       min-height: 0;
-      overflow: auto;
+      min-width: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
       overscroll-behavior: contain;
       scrollbar-gutter: stable;
       padding-right: 2px;
     }
+    #panel-query.layout,
+    #panel-history.layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
     #panel-query,
     #panel-history {
-      overflow: auto;
+      overflow-x: hidden;
+      overflow-y: auto;
       overscroll-behavior: contain;
+    }
+    #cq-results,
+    #cq-status,
+    #cq-recents-card {
+      min-width: 0;
+      max-width: 100%;
     }
     .hidden { display: none !important; }
     @media (max-width: 900px) {
@@ -433,8 +448,8 @@
     .oh-kind-row { background: #ecfdf3; color: #067647; }
     .oh-kind-query { background: #fff7ed; color: #9a3412; }
     .oh-sql { margin: 8px 0 0; max-height: 5.5rem; overflow: auto; font-size: 12px; }
-    .split { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
-    @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; min-width: 0; max-width: 100%; }
+    @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
     .hop { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
     input[type=range] { width: 100%; accent-color: var(--primary); }
     #cred-banner { flex: 0 0 auto; }
@@ -640,37 +655,194 @@
     .cq-complete .meta { margin-left: auto; color: var(--muted); font-size: 11px; font-family: var(--sans); }
     .result-card { margin-top: 0; margin-bottom: 10px; box-shadow: none; }
     #search-results .card { box-shadow: none; }
-    .result-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 8px; }
+    .result-frame { position: relative; min-width: 0; max-width: 100%; }
+    .result-toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 0 0 8px; }
+    .result-toolbar .grow, .cell-pop-head .grow { flex: 1; min-width: 8px; }
+    .result-toolbar select { min-height: 32px; font-size: 12px; max-width: 12rem; }
+    .result-find {
+      display: flex; gap: 8px; align-items: center; margin: 0 0 8px;
+      padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #f8fafc;
+    }
+    .result-find[hidden] { display: none; }
+    .result-find input { flex: 1; min-width: 8rem; }
     .result-wrap {
-      overflow: auto;
+      overflow-x: auto;
+      overflow-y: auto;
+      width: 100%;
+      max-width: 100%;
       max-height: min(56vh, 28rem);
       border: 1px solid var(--line);
       border-radius: 6px;
       background: #fff;
       content-visibility: auto;
       contain-intrinsic-size: 240px 400px;
+      overscroll-behavior: contain;
     }
-    .result-wrap.expanded { max-height: none; }
     .result-table {
-      width: 100%;
-      min-width: max-content;
+      width: max-content;
+      min-width: 100%;
       border-collapse: separate;
       border-spacing: 0;
+      font-size: 13px;
     }
     .result-table th {
       position: sticky;
       top: 0;
-      z-index: 1;
+      z-index: 2;
       background: #f1f5f9;
       box-shadow: 0 1px 0 var(--line);
     }
     .result-table th, .result-table td {
       white-space: nowrap;
-      max-width: 22rem;
+      max-width: 14rem;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .result-table td:hover { white-space: normal; overflow: visible; }
+    .result-table th:first-child, .result-table td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      background: #fff;
+      box-shadow: 1px 0 0 var(--line);
+      min-width: 7rem;
+      max-width: 16rem;
+    }
+    .result-table th:first-child { z-index: 3; background: #f1f5f9; }
+    .result-table tr.selected td { background: #eff6ff; }
+    .result-table tr.selected td:first-child { background: #eff6ff; }
+    .result-table tr.dirty td { background: #fff7ed; }
+    .result-table tr.selected.dirty td { background: #ffedd5; }
+    .result-table tr.draft td { background: #f0fdf4; }
+    .result-table td.cell-sel { box-shadow: inset 0 0 0 1px var(--primary); }
+    .result-table td.editing {
+      max-width: 22rem;
+      overflow: visible;
+      white-space: normal;
+      background: #fff;
+      vertical-align: top;
+    }
+    .result-table td.editing input,
+    .result-table td.editing textarea,
+    .result-table td.editing select {
+      width: 100%;
+      min-width: 8rem;
+      font: inherit;
+    }
+    .result-table td.editing textarea { min-height: 4.5rem; }
+    .result-inspect {
+      margin-top: 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #f8fafc;
+      min-height: 0;
+    }
+    .result-inspect-head {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--line);
+      font-size: 12px;
+    }
+    .result-inspect pre {
+      margin: 0;
+      padding: 8px 10px;
+      max-height: 12rem;
+      overflow: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .result-confirm:empty { display: none; }
+    .result-confirm { margin: 8px 0; }
+    .result-confirm .warnbox {
+      padding: 8px 10px;
+      outline: none;
+    }
+    .result-confirm:focus-within .warnbox {
+      box-shadow: 0 0 0 2px #93c5fd;
+    }
+    .result-confirm pre {
+      max-height: 8rem;
+      overflow: auto;
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .result-confirm details { margin-top: 6px; }
+    .btn.icon { min-width: 2rem; padding: 0 8px; font-weight: 700; }
+    .result-table th.sortable { cursor: pointer; user-select: none; }
+    .result-table th.sortable:hover { color: var(--primary); }
+    .result-table th .sort-ind { font-size: 10px; color: var(--muted); }
+    .result-table th[aria-sort="ascending"] .sort-ind::after { content: " ▲"; color: var(--primary); }
+    .result-table th[aria-sort="descending"] .sort-ind::after { content: " ▼"; color: var(--primary); }
+    .result-table td { cursor: pointer; }
+    .result-table tr.result-hit td { background: #eff6ff; }
+    .cell-kind {
+      display: inline-block;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--primary);
+      font-weight: 650;
+      margin-right: 4px;
+    }
+    .cell-bool.on { color: var(--ok-ink); font-weight: 650; }
+    .cell-bool.off { color: var(--muted); }
+    .cell-tip, .cell-pop {
+      position: fixed;
+      z-index: 60;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+    .cell-tip {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+    }
+    .cell-tip[hidden], .cell-pop[hidden] { display: none; }
+    .cell-tip .btn, .cell-pop .btn { min-height: 28px; padding: 2px 8px; font-size: 12px; }
+    .cell-pop { width: min(26rem, calc(100vw - 24px)); max-height: min(48vh, 22rem); display: flex; flex-direction: column; }
+    .cell-pop.pop-wide { width: min(32rem, calc(100vw - 24px)); max-height: min(72vh, 36rem); }
+    .cell-pop-body .warnbox { margin: 0; border: 0; box-shadow: none; background: transparent; padding: 0; }
+    .pop-field { display: grid; gap: 4px; margin-bottom: 8px; font-size: 12px; }
+    .pop-field > span { color: var(--muted); font-weight: 650; }
+    .pop-field [data-edit-input] { width: 100%; min-height: 32px; }
+    .cell-pop-head {
+      display: flex; gap: 6px; align-items: center; padding: 8px 10px;
+      border-bottom: 1px solid var(--line); background: #f8fafc;
+    }
+    .cell-pop-head b { font-size: 12px; }
+    .cell-pop-body { overflow: auto; padding: 10px; flex: 1; min-height: 0; }
+    .cell-pop-body pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 12px; }
+    .cell-kv { display: grid; gap: 4px; margin-bottom: 10px; }
+    .cell-kv-row {
+      display: grid;
+      grid-template-columns: minmax(5rem, 0.8fr) minmax(0, 1.4fr) auto;
+      gap: 8px;
+      align-items: center;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--line-soft);
+      font-size: 12px;
+    }
+    .cell-kv-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dl-menu { position: relative; }
+    .dl-menu-pop {
+      position: absolute; right: 0; top: calc(100% + 4px); z-index: 5;
+      background: #fff; border: 1px solid var(--line); border-radius: 6px;
+      box-shadow: var(--shadow); min-width: 11rem; padding: 4px;
+    }
+    .dl-menu-pop[hidden] { display: none; }
+    .dl-menu-pop button { display: block; width: 100%; text-align: left; }
+    .btn.copied, .dl-menu-pop button.copied { color: var(--ok-ink); font-weight: 650; }
+    [data-tpl-status], #cq-tpl-copied {
+      font-size: 12px; color: var(--ok-ink); font-weight: 650; white-space: nowrap; margin: 6px 0 0;
+    }
     #cq-pop-layer {
       position: fixed;
       inset: 0;
@@ -712,6 +884,23 @@
     .cq-pop-head .muted { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 11px; }
     .cq-pop-body { overflow: auto; flex: 1; padding: 10px; min-height: 0; }
     .cq-pop-body .result-wrap { max-height: min(52vh, 24rem); }
+    .result-wrap.expanded,
+    .cq-pop-body .result-wrap.expanded,
+    .result-frame.expanded .result-wrap,
+    .cq-pop.expanded .result-wrap {
+      max-height: none !important;
+      height: auto;
+      content-visibility: visible;
+      contain-intrinsic-size: none;
+    }
+    .result-frame.expanded .result-table th,
+    .result-frame.expanded .result-table td,
+    .result-frame.expanded .result-table th:first-child,
+    .result-frame.expanded .result-table td:first-child {
+      max-width: none;
+      white-space: pre-wrap;
+      overflow: visible;
+    }
     .console-hint { margin: 8px 0 0; font-size: 12px; }
     kbd {
       font-family: var(--mono);
@@ -777,8 +966,8 @@
         <div class="filter-block">
           <p class="filter-label">Strategy</p>
           <div class="choice-list">
-            <label><input type="radio" name="search_mode" value="auto" checked /> Auto</label>
-            <label><input type="radio" name="search_mode" value="static" /> Static only</label>
+            <label><input type="radio" name="search_mode" value="auto" /> Auto</label>
+            <label><input type="radio" name="search_mode" value="static" checked /> Static only</label>
             <label><input type="radio" name="search_mode" value="dynamic" /> Deep scan</label>
           </div>
         </div>
@@ -798,7 +987,7 @@
     </main>
   </section>
 
-  <section id="panel-query" class="layout hidden" style="grid-template-columns:1fr">
+  <section id="panel-query" class="layout hidden">
     <div class="split">
       <div class="card">
         <p class="sidebar-title">Browse schema</p>
@@ -814,14 +1003,24 @@
           <label for="cq-tables">Table(s)</label>
           <select id="cq-tables" multiple size="8"></select>
         </div>
-        <p class="sidebar-title" style="margin-top:12px">CRUD templates</p>
-        <p class="muted" id="cq-tpl-hint">Select a table, then import a template.</p>
-        <div class="row" style="margin-top:8px">
-          <button class="btn" id="cq-template" data-crud="read" disabled>Read</button>
-          <button class="btn" id="cq-tpl-create" data-crud="create" disabled>Create</button>
-          <button class="btn" id="cq-tpl-update" data-crud="update" disabled>Update</button>
-          <button class="btn danger" id="cq-tpl-delete" data-crud="delete" disabled>Delete row</button>
+        <div id="cq-schema-status"></div>
+        <p class="sidebar-title" style="margin-top:12px">Table actions</p>
+        <p class="muted" id="cq-tpl-hint">Select a table. Run Read loads an editable grid. Copy SQL, or insert and delete in popups.</p>
+        <div class="row" style="margin-top:8px; flex-wrap:wrap">
+          <button class="btn primary" id="cq-template" data-crud="read" disabled>Run Read</button>
+          <div class="dl-menu">
+            <button class="btn" id="cq-tpl-copy" data-crud="copy" disabled title="Copy a SQL template">Copy SQL</button>
+            <div class="dl-menu-pop" hidden id="cq-tpl-copy-pop">
+              <button type="button" class="btn" data-crud-copy="select">SELECT</button>
+              <button type="button" class="btn" data-crud-copy="insert">INSERT</button>
+              <button type="button" class="btn" id="cq-tpl-update" data-crud-copy="update">UPDATE</button>
+              <button type="button" class="btn" data-crud-copy="delete">DELETE</button>
+            </div>
+          </div>
+          <button class="btn" id="cq-tpl-create" data-crud="create" disabled>Insert</button>
+          <button class="btn danger" id="cq-tpl-delete" data-crud="delete" disabled>Delete</button>
         </div>
+        <p id="cq-tpl-copied" hidden></p>
         <div id="cq-insert-form"></div>
         <div id="cq-crud-confirm"></div>
         <div id="cq-table-hist"></div>
@@ -846,7 +1045,7 @@
           </div>
         </div>
         <div id="cq-complete" class="cq-complete hidden" role="listbox" hidden></div>
-        <p class="console-hint muted" id="cq-console-hint">Select a statement, then click play, the pop-up run icon, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. Type <code>schema.</code> or <kbd>Ctrl</kbd>+<kbd>Space</kbd> for tables. <kbd>Ctrl</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.</p>
+        <p class="console-hint muted" id="cq-console-hint">Select a statement, then click play, the pop-up run icon, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. Type <code>schema.</code> for tables, or a column after <code>WHERE</code> / <code>ORDER BY</code>. <kbd>Ctrl</kbd>+<kbd>Space</kbd> opens suggestions. <kbd>Ctrl</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.</p>
         <p class="muted" id="cq-draft-status" style="margin:4px 0 0;font-size:12px"></p>
         <div id="cq-lint" class="lint-box muted" aria-live="polite">Linting…</div>
         <div class="toolbar">
@@ -857,6 +1056,7 @@
             <button class="btn primary" id="cq-run">Run query</button>
             <button class="btn" id="cq-run-pop">Run in pop-up</button>
             <button class="btn" id="cq-save">Save</button>
+            <button class="btn" id="cq-demo-table" type="button" title="Load a demo grid to try inspect, sort, and edit">Demo table</button>
           </div>
         </div>
       </div>
@@ -872,7 +1072,7 @@
     </div>
   </section>
 
-  <section id="panel-history" class="layout hidden" style="grid-template-columns:1fr">
+  <section id="panel-history" class="layout hidden">
     <div class="card">
       <p class="sidebar-title">Overall history</p>
       <p class="muted">Loan mapping edits, confirmed row changes, and saved queries in one timeline. Newest first.</p>
@@ -893,6 +1093,11 @@
     </div>
   </section>
   <div id="cq-pop-layer"></div>
+  <div id="cell-tip" class="cell-tip" hidden>
+    <button type="button" class="btn" data-tip-copy>Copy</button>
+    <button type="button" class="btn" data-tip-search>Search</button>
+  </div>
+  <div id="cell-pop" class="cell-pop" hidden></div>
 
 <script>
 const PALETTE = ["#0b1f33","#1d4ed8","#2563eb","#334155","#0f4c81","#475569","#1e3a5f","#16324d","#64748b","#0f172a"];
@@ -918,19 +1123,1231 @@ function cell(v) {
   const s = String(v);
   return s.length > MAX_CELL ? s.slice(0, MAX_CELL) + `... [${s.length - MAX_CELL} more chars]` : s;
 }
-async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    headers: {"Content-Type": "application/json", ...(opts.headers || {})},
-    ...opts,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const d = data.detail;
-    throw new Error(typeof d === "string" ? d : (d ? JSON.stringify(d) : res.statusText));
+function valueText(v) {
+  if (v == null) return "";
+  if (typeof v === "object") {
+    try { return JSON.stringify(v); } catch { return String(v); }
   }
-  return data;
+  return String(v);
+}
+function classifyValue(v) {
+  if (v == null || v === "") return {kind: "empty", text: "", preview: "NULL", parsed: null};
+  if (typeof v === "boolean") return {kind: "bool", bool: v, text: v ? "true" : "false", preview: v ? "true" : "false", parsed: v};
+  if (typeof v === "number" && Number.isFinite(v)) {
+    const text = String(v);
+    return {kind: "number", text, preview: text, parsed: v};
+  }
+  if (typeof v === "object") {
+    let text = "";
+    try { text = JSON.stringify(v); } catch { text = String(v); }
+    const preview = Array.isArray(v) ? `[${v.length}]` : `{${Object.keys(v).length} keys}`;
+    return {kind: "json", text, preview, parsed: v};
+  }
+  const text = String(v);
+  const t = text.trim();
+  if (/^(true|false)$/i.test(t)) {
+    const bool = /^true$/i.test(t);
+    return {kind: "bool", bool, text, preview: bool ? "true" : "false", parsed: bool};
+  }
+  if ((t.startsWith("{") && t.endsWith("}")) || (t.startsWith("[") && t.endsWith("]"))) {
+    try {
+      const parsed = JSON.parse(t);
+      const preview = Array.isArray(parsed) ? `[${parsed.length}]` : `{${Object.keys(parsed).length} keys}`;
+      return {kind: "json", text, preview, parsed};
+    } catch { /* keep as text */ }
+  }
+  if (t.startsWith("<") && /<\/?[A-Za-z][\s\S]*>/.test(t)) {
+    return {kind: "xml", text, preview: t.slice(0, 48), parsed: null, pretty: prettyXml(t)};
+  }
+  const preview = text.length > 48 ? text.slice(0, 48) + "…" : text;
+  return {kind: "text", text, preview, parsed: null};
+}
+function prettyXml(xml) {
+  const flat = String(xml).replace(/>\s+</g, "><").trim();
+  let pad = 0;
+  return flat.replace(/(>)(<)(\/*)/g, "$1\n$2$3").split("\n").map(line => {
+    if (/^<\//.test(line)) pad = Math.max(0, pad - 1);
+    const out = "  ".repeat(pad) + line;
+    if (/^<[^!?/\s][^>]*[^/]>$/.test(line)) pad += 1;
+    return out;
+  }).join("\n");
+}
+function cellMarkup(v) {
+  const info = classifyValue(v);
+  if (info.kind === "empty") return `<span class="muted">NULL</span>`;
+  if (info.kind === "bool") return `<span class="cell-bool ${info.bool ? "on" : "off"}">${info.bool ? "true" : "false"}</span>`;
+  if (info.kind === "json" || info.kind === "xml") {
+    return `<span class="cell-kind">${esc(info.kind)}</span><span class="cell-preview">${esc(info.preview)}</span>`;
+  }
+  return esc(info.preview);
+}
+function sqlIdent(name) {
+  const mysql = state.meta && state.meta.engine === "mysql";
+  const s = String(name ?? "");
+  return mysql ? "`" + s.replace(/`/g, "``") + "`" : '"' + s.replace(/"/g, '""') + '"';
+}
+function sqlLiteral(v) {
+  if (v == null) return "NULL";
+  if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
+  if (typeof v === "number" && Number.isFinite(v)) return String(v);
+  const s = typeof v === "object" ? JSON.stringify(v) : String(v);
+  return "'" + s.replace(/'/g, "''") + "'";
+}
+function sqlInsertForRows(rows, loc) {
+  if (!rows.length) return "";
+  const cols = Object.keys(rows[0]);
+  const schema = (loc && loc.schema) || "schema";
+  const table = (loc && loc.table) || "table";
+  const ident = `${sqlIdent(schema)}.${sqlIdent(table)}`;
+  const colSql = cols.map(sqlIdent).join(", ");
+  const values = rows.map(row => `(${cols.map(c => sqlLiteral(row[c])).join(", ")})`).join(",\n");
+  return `INSERT INTO ${ident} (${colSql})\nVALUES\n${values};`;
+}
+function sqlInsertBlank(cols, loc) {
+  const schema = (loc && loc.schema) || "schema";
+  const table = (loc && loc.table) || "table";
+  const ident = `${sqlIdent(schema)}.${sqlIdent(table)}`;
+  const names = (cols && cols.length) ? cols : ["col"];
+  return `INSERT INTO ${ident} (${names.map(sqlIdent).join(", ")})\nVALUES\n(${names.map(() => "NULL").join(", ")});`;
+}
+function sqlSelectForLoc(loc, cols) {
+  const schema = (loc && loc.schema) || "schema";
+  const table = (loc && loc.table) || "table";
+  const ident = `${sqlIdent(schema)}.${sqlIdent(table)}`;
+  const colSql = (cols && cols.length) ? cols.map(sqlIdent).join(", ") : "*";
+  return `SELECT ${colSql} FROM ${ident} LIMIT 100;`;
+}
+function sqlUpdateForRow(row, loc, keyCol, cols) {
+  const schema = (loc && loc.schema) || "schema";
+  const table = (loc && loc.table) || "table";
+  const ident = `${sqlIdent(schema)}.${sqlIdent(table)}`;
+  const keys = row ? Object.keys(row) : (cols || []);
+  if (!keys.length) return "";
+  const key = keyCol || guessKeyCol(keys);
+  const setCols = keys.filter(c => c !== key);
+  const sets = (setCols.length ? setCols : keys).map(c => `${sqlIdent(c)} = ${row ? sqlLiteral(row[c]) : "NULL"}`).join(", ");
+  return `UPDATE ${ident} SET ${sets} WHERE ${sqlIdent(key)} = ${row ? sqlLiteral(row[key]) : "NULL"};`;
+}
+function sqlDeleteForRow(row, loc, keyCol, cols) {
+  const schema = (loc && loc.schema) || "schema";
+  const table = (loc && loc.table) || "table";
+  const ident = `${sqlIdent(schema)}.${sqlIdent(table)}`;
+  const keys = row ? Object.keys(row) : (cols || []);
+  if (!keys.length) return "";
+  const key = keyCol || guessKeyCol(keys);
+  return `DELETE FROM ${ident} WHERE ${sqlIdent(key)} = ${row ? sqlLiteral(row[key]) : "NULL"};`;
+}
+function gridTemplateSql(frame, kind) {
+  const store = tableStoreOf(frame);
+  if (!store) return "";
+  const loc = store.loc || {};
+  const rows = visibleTableRows(frame);
+  const selected = Number.isInteger(store.selectedRi) ? store.rows[store.selectedRi] : null;
+  const row = selected || rows[0] || store.rows[0] || null;
+  const cols = store.cols || [];
+  if (kind === "insert") return sqlInsertForRows(rows.length ? rows : (row ? [row] : []), loc) || sqlInsertBlank(cols, loc);
+  if (kind === "insert-blank") return sqlInsertBlank(cols, loc);
+  if (kind === "select") return sqlSelectForLoc(loc, cols);
+  if (kind === "update") return sqlUpdateForRow(row, loc, store.keyCol, cols);
+  if (kind === "delete") return sqlDeleteForRow(row, loc, store.keyCol, cols);
+  return "";
+}
+function flashCopied(frame, label, itemBtn) {
+  const menuBtn = frame.querySelector("[data-tpl-menu]");
+  const status = frame.querySelector("[data-tpl-status]");
+  const itemLabel = label || (itemBtn && itemBtn.textContent) || "template";
+  if (menuBtn) {
+    menuBtn.textContent = "Copied";
+    menuBtn.classList.add("copied");
+  }
+  if (itemBtn) {
+    itemBtn.dataset.prevLabel = itemBtn.textContent;
+    itemBtn.textContent = "Copied";
+    itemBtn.classList.add("copied");
+  }
+  if (status) {
+    status.hidden = false;
+    status.textContent = `Copied ${itemLabel}`;
+  }
+  setTimeout(() => {
+    if (menuBtn) {
+      menuBtn.textContent = "Templates";
+      menuBtn.classList.remove("copied");
+    }
+    if (itemBtn) {
+      itemBtn.textContent = itemBtn.dataset.prevLabel || itemLabel;
+      itemBtn.classList.remove("copied");
+    }
+    if (status) status.hidden = true;
+  }, 1400);
+}
+function guessKeyCol(cols) {
+  if (!cols || !cols.length) return "";
+  const lower = cols.map(c => String(c).toLowerCase());
+  for (const name of ["id", "carbn_loan_id", "uuid", "pk"]) {
+    const i = lower.indexOf(name);
+    if (i >= 0) return cols[i];
+  }
+  return cols.find(c => /(_id|id)$/i.test(c)) || cols[0];
+}
+function columnKinds(rows, cols) {
+  const kinds = {};
+  for (const c of cols) {
+    kinds[c] = "text";
+    for (const row of rows || []) {
+      const k = classifyValue(row[c]).kind;
+      if (k !== "empty") { kinds[c] = k; break; }
+    }
+  }
+  return kinds;
+}
+function prettyJson(v) {
+  if (v == null || v === "") return "null";
+  if (typeof v === "string") {
+    const t = v.trim();
+    if ((t.startsWith("{") && t.endsWith("}")) || (t.startsWith("[") && t.endsWith("]"))) {
+      try { return JSON.stringify(JSON.parse(t), null, 2); } catch { return v; }
+    }
+    return v;
+  }
+  try { return JSON.stringify(v, null, 2); } catch { return String(v); }
+}
+function parseTypedValue(kind, text, isNull) {
+  if (isNull) return null;
+  const raw = text == null ? "" : String(text);
+  if (kind === "bool") {
+    const t = raw.trim().toLowerCase();
+    if (t === "true" || t === "t" || t === "1") return true;
+    if (t === "false" || t === "f" || t === "0") return false;
+    if (t === "null" || t === "") return null;
+    throw new Error("Boolean must be true, false, or NULL");
+  }
+  if (kind === "number") {
+    const n = Number(raw.trim());
+    if (!Number.isFinite(n)) throw new Error("Not a number");
+    return n;
+  }
+  if (kind === "json") {
+    if (!raw.trim()) return null;
+    return JSON.parse(raw);
+  }
+  return raw;
+}
+function valuesEqual(a, b) {
+  if (a == null && b == null) return true;
+  if (typeof a === "object" || typeof b === "object") return valueText(a) === valueText(b);
+  return a === b || String(a) === String(b);
+}
+function apiCellValue(v) {
+  if (v !== null && typeof v === "object") {
+    try { return JSON.stringify(v); } catch { return String(v); }
+  }
+  return v;
+}
+function cellEditorHTML(kind, value) {
+  const info = classifyValue(value);
+  const isNull = value == null;
+  const useKind = kind && kind !== "empty" ? kind : info.kind;
+  if (useKind === "bool") {
+    const cur = isNull ? "null" : (info.bool ? "true" : "false");
+    return `<select data-edit-input>
+      <option value="true"${cur === "true" ? " selected" : ""}>true</option>
+      <option value="false"${cur === "false" ? " selected" : ""}>false</option>
+      <option value="null"${cur === "null" ? " selected" : ""}>NULL</option>
+    </select>`;
+  }
+  if (useKind === "json" || useKind === "xml") {
+    return `<textarea data-edit-input rows="4">${esc(info.text)}</textarea>
+      <label class="muted"><input type="checkbox" data-edit-null${isNull ? " checked" : ""} /> NULL</label>`;
+  }
+  const type = useKind === "number" ? "number" : "text";
+  return `<input data-edit-input type="${type}" value="${esc(isNull ? "" : info.text)}" />
+    <label class="muted"><input type="checkbox" data-edit-null${isNull ? " checked" : ""} /> NULL</label>`;
+}
+function rowsToDelimited(rows, sep) {
+  if (!rows.length) return "";
+  const cols = Object.keys(rows[0]);
+  const q = (v) => {
+    const s = valueText(v);
+    if (s.includes('"') || s.includes("\n") || s.includes("\r") || s.includes(sep)) {
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    return s;
+  };
+  return [cols.map(q).join(sep), ...rows.map(row => cols.map(c => q(row[c])).join(sep))].join("\n");
+}
+async function copyText(text) {
+  const s = String(text ?? "");
+  try {
+    await navigator.clipboard.writeText(s);
+    return true;
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = s;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch { /* ignore */ }
+    ta.remove();
+    return true;
+  }
+}
+
+const tableStore = new Map();
+let tableSeq = 0;
+let preferTableExpanded = false;
+function setTableExpanded(frame, on) {
+  if (!frame) return;
+  preferTableExpanded = !!on;
+  const wrap = frame.querySelector(".result-wrap");
+  const exp = frame.querySelector("[data-expand-table]");
+  frame.classList.toggle("expanded", preferTableExpanded);
+  if (wrap) wrap.classList.toggle("expanded", preferTableExpanded);
+  if (exp) {
+    exp.textContent = preferTableExpanded ? "Collapse" : "Expand";
+    exp.setAttribute("aria-expanded", preferTableExpanded ? "true" : "false");
+  }
+}
+let tipCell = null;
+
+function tableHTML(rows, opts = {}) {
+  const cols = (rows && rows.length) ? Object.keys(rows[0]) : (opts.columns || []);
+  if (!cols.length) return `<p class="muted">No rows.</p>`;
+  const id = `rt${++tableSeq}`;
+  const loc = opts.loc || null;
+  const editable = !!(opts.editable && loc && loc.schema && loc.table);
+  tableStore.set(id, {
+    rows: rows || [],
+    cols,
+    loc,
+    pop: !!opts.pop,
+    editable,
+    keyCol: guessKeyCol(cols),
+    kinds: columnKinds(rows || [], cols),
+    edits: {},
+    draft: null,
+    selectedRi: null,
+    selectedCi: null,
+    inspectMode: "row",
+    demo: !!opts.demo,
+  });
+  const jump = cols.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join("");
+  const head = cols.map((c, i) => `<th data-c="${i}" class="sortable" title="Click to sort">${esc(c)}<span class="sort-ind"></span></th>`).join("");
+  const store = tableStore.get(id);
+  const body = resultBodyHTML(store);
+  const popBtn = opts.pop ? `<button type="button" class="btn" data-pop-table>Pop out</button>` : "";
+  const templateMenu = `<div class="dl-menu">
+        <button type="button" class="btn" data-tpl-menu title="Copy a SQL template for this table">Templates</button>
+        <div class="dl-menu-pop" hidden data-tpl-pop>
+          <button type="button" class="btn" data-tpl="insert">INSERT rows</button>
+          <button type="button" class="btn" data-tpl="insert-blank">INSERT blank</button>
+          <button type="button" class="btn" data-tpl="select">SELECT</button>
+          <button type="button" class="btn" data-tpl="update">UPDATE row</button>
+          <button type="button" class="btn" data-tpl="delete">DELETE row</button>
+        </div>
+      </div>
+      <span data-tpl-status hidden>Copied</span>`;
+  const gridBtns = editable ? `
+      <button type="button" class="btn icon" data-insert-row title="Add row">+</button>
+      <button type="button" class="btn" data-row-insert hidden>Submit insert</button>
+      <button type="button" class="btn" data-row-cancel hidden>Cancel</button>
+      <button type="button" class="btn icon danger" data-row-del title="Delete selected row" disabled>−</button>
+      <button type="button" class="btn primary" data-row-save disabled>Submit</button>
+      <button type="button" class="btn" data-row-revert disabled>Revert</button>` : "";
+  const keySel = editable ? `<label class="muted">Key <select data-key-col>${cols.map(c => `<option${c === store.keyCol ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>` : "";
+  const hint = editable ? `<p class="muted" data-edit-hint>${opts.demo
+    ? "Demo table — click JSON or XML for a popup. Double-click a cell to edit in a popup. + / − and Submit also use popups and stay in the browser."
+    : "Click JSON or XML for a popup. Double-click a cell to edit in a popup. + inserts, − deletes, and Submit saves — each in a popup."}</p>` : "";
+  const inspect = editable ? `<div class="result-inspect" data-row-inspect>
+      <div class="result-inspect-head">
+        <button type="button" class="btn primary" data-inspect-mode="row">Row</button>
+        <button type="button" class="btn" data-inspect-mode="cell">Cell</button>
+        <span class="muted" data-inspect-title>Select a row</span>
+        <span class="grow"></span>
+        <button type="button" class="btn" data-inspect-copy>Copy</button>
+      </div>
+      <pre data-inspect-body></pre>
+    </div>` : "";
+  return `<div class="result-frame" data-result-table="${id}">
+    <div class="result-toolbar">
+      <button type="button" class="btn" data-col-prev title="Previous columns">‹</button>
+      <button type="button" class="btn" data-col-next title="Next columns">›</button>
+      <select data-col-jump title="Jump to column">${jump}</select>
+      <span class="muted" data-row-count>${cols.length} col · ${(rows || []).length} row</span>
+      ${keySel}
+      <span class="grow"></span>
+      <button type="button" class="btn" data-find-toggle>Find</button>
+      <div class="dl-menu">
+        <button type="button" class="btn" data-dl-menu>Download</button>
+        <div class="dl-menu-pop" hidden>
+          <button type="button" class="btn" data-dl="json">JSON</button>
+          <button type="button" class="btn" data-dl="csv">CSV</button>
+          <button type="button" class="btn" data-dl="tsv">TSV</button>
+        </div>
+      </div>
+      ${templateMenu}
+      ${gridBtns}
+      <button type="button" class="btn" data-expand-table aria-expanded="false">Expand</button>
+      ${popBtn}
+    </div>
+    ${hint}
+    <div class="result-confirm" data-row-confirm></div>
+    <div class="result-find" hidden>
+      <input data-find type="search" placeholder="Search these rows" />
+      <span class="muted" data-find-count></span>
+    </div>
+    <div class="result-wrap"><table class="result-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    ${inspect}
+  </div>`;
+}
+function displayRowValue(store, ri, col) {
+  if (store.edits && store.edits[ri] && Object.prototype.hasOwnProperty.call(store.edits[ri], col)) {
+    return store.edits[ri][col];
+  }
+  const row = store.rows[ri];
+  return row ? row[col] : null;
+}
+function resultRowHTML(store, ri) {
+  const dirty = !!(store.edits && store.edits[ri] && Object.keys(store.edits[ri]).length);
+  const selected = store.selectedRi === ri;
+  const cells = store.cols.map((c, ci) => {
+    const val = displayRowValue(store, ri, c);
+    const info = classifyValue(val);
+    const sel = selected && store.selectedCi === ci ? " cell-sel" : "";
+    return `<td data-r="${ri}" data-c="${ci}" data-kind="${esc(info.kind)}" class="${sel.trim()}">${cellMarkup(val)}</td>`;
+  }).join("");
+  return `<tr data-r="${ri}" class="${dirty ? "dirty" : ""} ${selected ? "selected" : ""}">${cells}</tr>`;
+}
+function draftRowHTML(store) {
+  const cells = store.cols.map((c, ci) => {
+    const val = store.draft ? store.draft[c] : null;
+    const info = classifyValue(val);
+    return `<td data-c="${ci}" data-kind="${esc(info.kind)}">${cellMarkup(val)}</td>`;
+  }).join("");
+  return `<tr data-draft="1" class="draft">${cells}</tr>`;
+}
+function resultBodyHTML(store) {
+  return (store.draft ? draftRowHTML(store) : "") + store.rows.map((_, ri) => resultRowHTML(store, ri)).join("");
+}
+function paintTableBody(frame) {
+  const store = tableStoreOf(frame);
+  const tbody = frame.querySelector("tbody");
+  if (!store || !tbody) return;
+  tbody.innerHTML = resultBodyHTML(store);
+  const count = frame.querySelector("[data-row-count]");
+  if (count) count.textContent = `${store.cols.length} col · ${store.rows.length} row`;
+  syncGridToolbar(frame);
+  updateRowInspect(frame);
+}
+function rowInspectObject(store, ri) {
+  const row = store.rows[ri];
+  if (!row) return {};
+  const out = {};
+  for (const c of store.cols) out[c] = displayRowValue(store, ri, c);
+  return out;
+}
+function updateRowInspect(frame) {
+  const store = tableStoreOf(frame);
+  const box = frame.querySelector("[data-row-inspect]");
+  if (!store || !box) return;
+  const title = box.querySelector("[data-inspect-title]");
+  const body = box.querySelector("[data-inspect-body]");
+  const ri = store.selectedRi;
+  const mode = store.inspectMode || "row";
+  box.querySelectorAll("[data-inspect-mode]").forEach(btn => {
+    btn.classList.toggle("primary", btn.dataset.inspectMode === mode);
+  });
+  if (!Number.isInteger(ri) || !store.rows[ri]) {
+    if (title) title.textContent = "Select a row";
+    if (body) body.textContent = "";
+    return;
+  }
+  const col = store.cols[store.selectedCi];
+  if (mode === "cell" && col != null) {
+    if (title) title.textContent = col;
+    if (body) body.textContent = prettyJson(displayRowValue(store, ri, col));
+    return;
+  }
+  const key = store.rows[ri][store.keyCol];
+  if (title) title.textContent = `${store.keyCol}=${key == null ? "null" : key}`;
+  if (body) body.textContent = prettyJson(rowInspectObject(store, ri));
+}
+function syncGridToolbar(frame) {
+  const store = tableStoreOf(frame);
+  if (!store || !store.editable) return;
+  const selected = Number.isInteger(store.selectedRi) && !!store.rows[store.selectedRi];
+  const dirty = selected && store.edits && store.edits[store.selectedRi] && Object.keys(store.edits[store.selectedRi]).length;
+  const del = frame.querySelector("[data-row-del]");
+  const save = frame.querySelector("[data-row-save]");
+  const revert = frame.querySelector("[data-row-revert]");
+  const submitIns = frame.querySelector("[data-row-insert]");
+  const cancelIns = frame.querySelector("[data-row-cancel]");
+  if (del) del.disabled = !selected || !!store.draft;
+  if (save) save.disabled = !dirty;
+  if (revert) revert.disabled = !dirty;
+  if (submitIns) submitIns.hidden = !store.draft;
+  if (cancelIns) cancelIns.hidden = !store.draft;
+}
+function selectResultRow(frame, ri, ci) {
+  const store = tableStoreOf(frame);
+  if (!store) return;
+  store.selectedRi = Number.isInteger(ri) ? ri : null;
+  store.selectedCi = Number.isInteger(ci) ? ci : 0;
+  store.inspectMode = "row";
+  frame.querySelectorAll("tbody tr").forEach(tr => {
+    tr.classList.toggle("selected", Number(tr.dataset.r) === store.selectedRi);
+  });
+  frame.querySelectorAll("td.cell-sel").forEach(td => td.classList.remove("cell-sel"));
+  const td = frame.querySelector(`td[data-r="${store.selectedRi}"][data-c="${store.selectedCi}"]`);
+  if (td) td.classList.add("cell-sel");
+  syncGridToolbar(frame);
+  updateRowInspect(frame);
+  if (store.rows[store.selectedRi] && document.getElementById("cq-row-hist")) {
+    const keyVal = store.rows[store.selectedRi][store.keyCol];
+    loadCqHist(store.keyCol, keyVal == null ? "" : String(keyVal));
+  }
+}
+
+function tableStoreOf(frame) {
+  return tableStore.get(frame && frame.dataset.resultTable);
+}
+function visibleTableRows(frame) {
+  const store = tableStoreOf(frame);
+  if (!store) return [];
+  return [...frame.querySelectorAll("tbody tr")]
+    .filter((tr) => !tr.hidden)
+    .map((tr) => store.rows[Number(tr.dataset.r)])
+    .filter((row) => row != null);
+}
+function placeFloating(el, x, y, width) {
+  const w = width || el.offsetWidth || 280;
+  const h = el.offsetHeight || 48;
+  const left = Math.max(8, Math.min(x, window.innerWidth - w - 8));
+  const top = Math.max(8, Math.min(y, window.innerHeight - h - 8));
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
+}
+function placeNearRect(el, rect, width) {
+  const w = width || el.offsetWidth || 280;
+  el.style.width = `${Math.min(w, window.innerWidth - 16)}px`;
+  const h = el.offsetHeight || 160;
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - w - 8));
+  let top = rect.bottom + 6;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, rect.top - h - 6);
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
+}
+function hideCellTip() {
+  const tip = document.getElementById("cell-tip");
+  if (tip) tip.hidden = true;
+  tipCell = null;
+}
+let popKeepUntil = 0;
+function hideCellPop() {
+  const pop = document.getElementById("cell-pop");
+  if (pop) {
+    pop.hidden = true;
+    pop.innerHTML = "";
+    pop.classList.remove("pop-wide");
+    delete pop.dataset.mode;
+    delete pop.dataset.frame;
+  }
+  document.querySelectorAll("[data-row-inspect]").forEach(el => { el.hidden = false; });
+}
+function openActionPop(opts = {}) {
+  const pop = document.getElementById("cell-pop");
+  if (!pop) return null;
+  const kind = opts.kind || "";
+  const title = opts.title || "";
+  pop.classList.toggle("pop-wide", !!opts.wide);
+  pop.innerHTML = `<div class="cell-pop-head">
+    ${kind ? `<span class="cell-kind">${esc(kind)}</span>` : ""}
+    <b>${esc(title)}</b>
+    <span class="grow"></span>
+    ${opts.headExtra || ""}
+    <button type="button" class="btn" data-pop-close>Close</button>
+  </div>
+  <div class="cell-pop-body">${opts.body || ""}</div>`;
+  pop.hidden = false;
+  pop.dataset.mode = opts.mode || kind || "view";
+  if (opts.frame && opts.frame.dataset.resultTable) pop.dataset.frame = opts.frame.dataset.resultTable;
+  popKeepUntil = Date.now() + 500;
+  const inspect = opts.frame && opts.frame.querySelector("[data-row-inspect]");
+  if (inspect) inspect.hidden = true;
+  const width = opts.width || (opts.wide ? 512 : 416);
+  const anchor = opts.anchor;
+  if (anchor && anchor.getBoundingClientRect) placeNearRect(pop, anchor.getBoundingClientRect(), width);
+  else placeFloating(pop, Math.max(24, (window.innerWidth - width) / 2), 72, width);
+  pop.querySelector("[data-pop-close]")?.addEventListener("click", hideCellPop);
+  const focusEl = opts.focus ? pop.querySelector(opts.focus) : pop.querySelector("[data-edit-input], input:not([type=hidden]), textarea, button.primary, button.danger");
+  if (focusEl && typeof focusEl.focus === "function") {
+    try { focusEl.focus({preventScroll: true}); } catch (_) { focusEl.focus(); }
+  }
+  return pop;
+}
+function structuredPopBody(info) {
+  if (info.kind === "json" && info.parsed != null && typeof info.parsed === "object") {
+    const entries = Array.isArray(info.parsed)
+      ? info.parsed.map((v, i) => [String(i), v])
+      : Object.keys(info.parsed).map(k => [k, info.parsed[k]]);
+    const kv = entries.map(([k, v]) => {
+      const child = classifyValue(v);
+      return `<div class="cell-kv-row">
+        <span title="${esc(k)}"><b>${esc(k)}</b></span>
+        <span title="${esc(child.text)}">${esc(child.preview)}</span>
+        <button type="button" class="btn" data-copy-part="${esc(child.text)}">Copy</button>
+      </div>`;
+    }).join("");
+    return `<div class="cell-kv">${kv}</div><pre>${esc(prettyJson(info.parsed))}</pre>`;
+  }
+  if (info.kind === "json") return `<pre>${esc(prettyJson(info.parsed != null ? info.parsed : info.text))}</pre>`;
+  if (info.kind === "xml") return `<pre>${esc(info.pretty || prettyXml(info.text) || info.text)}</pre>`;
+  if (info.kind === "bool") return `<p>Boolean value: <b>${info.bool ? "true" : "false"}</b></p>`;
+  if (info.kind === "empty") return `<p class="muted">NULL</p>`;
+  return `<pre>${esc(info.text)}</pre>`;
+}
+function openCellPop(td) {
+  const frame = td.closest("[data-result-table]");
+  const store = tableStoreOf(frame);
+  if (!store) return;
+  const ri = Number(td.dataset.r);
+  const ci = Number(td.dataset.c);
+  const col = store.cols[ci];
+  const raw = displayRowValue(store, ri, col);
+  const info = classifyValue(raw);
+  const pop = openActionPop({
+    frame,
+    kind: info.kind,
+    mode: "view",
+    title: col || "",
+    anchor: td,
+    width: 416,
+    headExtra: `<button type="button" class="btn" data-pop-copy>Copy</button>
+      <button type="button" class="btn" data-pop-search>Search</button>`,
+    body: structuredPopBody(info),
+  });
+  if (!pop) return;
+  pop.querySelector("[data-pop-copy]")?.addEventListener("click", () => copyText(info.kind === "xml" ? (info.pretty || info.text) : prettyJson(info.parsed != null ? info.parsed : info.text)));
+  pop.querySelector("[data-pop-search]")?.addEventListener("click", () => searchInFrame(frame, info.text));
+  pop.querySelectorAll("[data-copy-part]").forEach(btn => {
+    btn.addEventListener("click", () => copyText(btn.dataset.copyPart));
+  });
+}
+function searchInFrame(frame, q) {
+  const findBox = frame.querySelector("[data-find]");
+  const panel = frame.querySelector(".result-find");
+  if (panel) panel.hidden = false;
+  if (findBox) {
+    findBox.value = q || "";
+    findBox.dispatchEvent(new Event("input"));
+    findBox.focus();
+  }
+}
+function compareValues(a, b) {
+  const ea = a == null || a === "";
+  const eb = b == null || b === "";
+  if (ea && eb) return 0;
+  if (ea) return 1;
+  if (eb) return -1;
+  if (typeof a === "boolean" && typeof b === "boolean") return a === b ? 0 : (a ? 1 : -1);
+  if (typeof a === "number" && typeof b === "number" && Number.isFinite(a) && Number.isFinite(b)) return a - b;
+  return valueText(a).localeCompare(valueText(b), undefined, {numeric: true, sensitivity: "base"});
+}
+function applyColumnSort(frame) {
+  const store = tableStoreOf(frame);
+  const tbody = frame.querySelector("tbody");
+  if (!store || !tbody) return;
+  const colIndex = frame.dataset.sortCol === undefined ? -1 : Number(frame.dataset.sortCol);
+  const dir = Number(frame.dataset.sortDir) || 1;
+  const allRows = [...tbody.querySelectorAll("tr")];
+  const isDraftRow = (tr) => !!(tr && (tr.dataset?.draft || (typeof tr.hasAttribute === "function" && tr.hasAttribute("data-draft"))));
+  const draft = allRows.find(isDraftRow) || null;
+  const rows = allRows.filter(tr => !isDraftRow(tr));
+  if (colIndex < 0) {
+    rows.sort((a, b) => Number(a.dataset.r) - Number(b.dataset.r));
+  } else {
+    const col = store.cols[colIndex];
+    rows.sort((trA, trB) => {
+      const a = displayRowValue(store, Number(trA.dataset.r), col);
+      const b = displayRowValue(store, Number(trB.dataset.r), col);
+      return compareValues(a, b) * dir;
+    });
+  }
+  rows.forEach(tr => tbody.appendChild(tr));
+  if (draft && typeof tbody.insertBefore === "function") tbody.insertBefore(draft, tbody.firstChild);
+  frame.querySelectorAll("th[data-c]").forEach(th => {
+    const i = Number(th.dataset.c);
+    if (i === colIndex) th.setAttribute("aria-sort", dir === 1 ? "ascending" : "descending");
+    else th.removeAttribute("aria-sort");
+  });
+}
+function cycleColumnSort(frame, colIndex) {
+  const prev = frame.dataset.sortCol === undefined ? -1 : Number(frame.dataset.sortCol);
+  const prevDir = Number(frame.dataset.sortDir) || 1;
+  if (prev !== colIndex) {
+    frame.dataset.sortCol = String(colIndex);
+    frame.dataset.sortDir = "1";
+  } else if (prevDir === 1) {
+    frame.dataset.sortDir = "-1";
+  } else {
+    delete frame.dataset.sortCol;
+    delete frame.dataset.sortDir;
+  }
+  applyColumnSort(frame);
+}
+function bindOneTable(frame) {
+  if (!frame || frame.dataset.bound === "1") return;
+  frame.dataset.bound = "1";
+  const store = tableStoreOf(frame);
+  if (!store) return;
+  const wrap = frame.querySelector(".result-wrap");
+  const jump = frame.querySelector("[data-col-jump]");
+  frame.querySelector("[data-col-prev]")?.addEventListener("click", () => {
+    wrap.scrollBy({left: -(wrap.clientWidth * 0.7), behavior: "smooth"});
+  });
+  frame.querySelector("[data-col-next]")?.addEventListener("click", () => {
+    wrap.scrollBy({left: wrap.clientWidth * 0.7, behavior: "smooth"});
+  });
+  jump?.addEventListener("change", () => {
+    const th = frame.querySelector(`th[data-c="${jump.value}"]`);
+    if (th) th.scrollIntoView({inline: "start", block: "nearest", behavior: "smooth"});
+  });
+  const findToggle = frame.querySelector("[data-find-toggle]");
+  const findPanel = frame.querySelector(".result-find");
+  const findInput = frame.querySelector("[data-find]");
+  const findCount = frame.querySelector("[data-find-count]");
+  findToggle?.addEventListener("click", () => {
+    findPanel.hidden = !findPanel.hidden;
+    if (!findPanel.hidden) findInput.focus();
+  });
+  findInput?.addEventListener("input", () => {
+    const q = findInput.value.trim().toLowerCase();
+    let n = 0;
+    frame.querySelectorAll("tbody tr").forEach(tr => {
+      const ri = Number(tr.dataset.r);
+      const row = store.rows[ri] || {};
+      const hit = !q || Object.values(row).some(v => valueText(v).toLowerCase().includes(q));
+      tr.hidden = !hit;
+      tr.classList.toggle("result-hit", !!(q && hit));
+      if (hit) n += 1;
+    });
+    if (findCount) findCount.textContent = q ? `${n} of ${store.rows.length}` : "";
+  });
+  const dlBtn = frame.querySelector("[data-dl-menu]");
+  const dlPop = dlBtn && dlBtn.parentElement.querySelector(".dl-menu-pop");
+  const tplBtn = frame.querySelector("[data-tpl-menu]");
+  const tplPop = frame.querySelector("[data-tpl-pop]");
+  const closeGridMenus = () => {
+    if (dlPop) dlPop.hidden = true;
+    if (tplPop) tplPop.hidden = true;
+  };
+  dlBtn?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const open = dlPop && dlPop.hidden;
+    closeGridMenus();
+    if (dlPop) dlPop.hidden = !open;
+  });
+  frame.querySelectorAll("[data-dl]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      closeGridMenus();
+      downloadRows(store.rows, undefined, btn.dataset.dl);
+    });
+  });
+  tplBtn?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const open = tplPop && tplPop.hidden;
+    closeGridMenus();
+    if (tplPop) tplPop.hidden = !open;
+  });
+  frame.querySelectorAll("[data-tpl]").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      const sql = gridTemplateSql(frame, btn.dataset.tpl);
+      if (!sql) return;
+      const label = btn.textContent.trim();
+      closeGridMenus();
+      await copyText(sql);
+      flashCopied(frame, label, btn);
+    });
+  });
+  frame.querySelector("[data-key-col]")?.addEventListener("change", (ev) => {
+    store.keyCol = ev.target.value;
+    const row = store.rows[0];
+    if (row && document.getElementById("cq-row-hist")) {
+      loadCqHist(store.keyCol, row[store.keyCol] == null ? "" : String(row[store.keyCol]));
+    }
+  });
+  const exp = frame.querySelector("[data-expand-table]");
+  exp?.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    setTableExpanded(frame, !frame.classList.contains("expanded"));
+  });
+  if (preferTableExpanded) setTableExpanded(frame, true);
+  frame.querySelector("[data-pop-table]")?.addEventListener("click", () => openResultPopup(state.cq));
+  frame.addEventListener("mouseover", (ev) => {
+    if (store.editable) return;
+    const td = ev.target.closest("td[data-r]");
+    if (!td || !frame.contains(td)) return;
+    const tip = document.getElementById("cell-tip");
+    if (!tip) return;
+    tipCell = td;
+    tip.hidden = false;
+    const rect = td.getBoundingClientRect();
+    placeFloating(tip, rect.left, rect.top - 36, 160);
+  });
+  frame.addEventListener("mouseleave", (ev) => {
+    const tip = document.getElementById("cell-tip");
+    if (tip && ev.relatedTarget && tip.contains(ev.relatedTarget)) return;
+    hideCellTip();
+  });
+  frame.addEventListener("click", (ev) => {
+    if (store.editable) {
+      if (ev.target.closest("[data-insert-row]")) { beginDraftRow(frame); return; }
+      if (ev.target.closest("[data-row-cancel]")) {
+        store.draft = null;
+        paintTableBody(frame);
+        return;
+      }
+      if (ev.target.closest("[data-row-insert]")) { confirmInlineInsert(frame); return; }
+      if (ev.target.closest("[data-row-save]")) {
+        confirmInlineSave(frame, store.selectedRi);
+        return;
+      }
+      if (ev.target.closest("[data-row-revert]")) {
+        if (Number.isInteger(store.selectedRi) && store.edits) delete store.edits[store.selectedRi];
+        paintTableBody(frame);
+        return;
+      }
+      if (ev.target.closest("[data-row-del]")) {
+        confirmInlineDelete(frame, store.selectedRi);
+        return;
+      }
+      const modeBtn = ev.target.closest("[data-inspect-mode]");
+      if (modeBtn) {
+        store.inspectMode = modeBtn.dataset.inspectMode || "row";
+        updateRowInspect(frame);
+        return;
+      }
+      if (ev.target.closest("[data-inspect-copy]")) {
+        const body = frame.querySelector("[data-inspect-body]");
+        if (body) copyText(body.textContent || "");
+        return;
+      }
+    }
+    const th = ev.target.closest("th.sortable");
+    if (th && frame.contains(th)) {
+      cycleColumnSort(frame, Number(th.dataset.c));
+      return;
+    }
+    if (ev.target.closest("button, select, input, a, textarea, label")) return;
+    const td = ev.target.closest("td[data-c]");
+    if (!td) return;
+    const tr = td.closest("tr");
+    if (tr && tr.hasAttribute("data-draft")) return;
+    const ri = Number(td.dataset.r);
+    const ci = Number(td.dataset.c);
+    const col = store.cols[ci];
+    const info = classifyValue(displayRowValue(store, ri, col));
+    if (store.editable) selectResultRow(frame, ri, ci);
+    if (info.kind === "json" || info.kind === "xml") openCellPop(td);
+    else hideCellPop();
+  });
+  frame.addEventListener("dblclick", (ev) => {
+    if (ev.target.closest("button, select, input, a, textarea, label, th")) return;
+    const td = ev.target.closest("td[data-c]");
+    if (!td || !store.editable) return;
+    ev.preventDefault();
+    startCellEdit(frame, td);
+  });
+}
+function bindTables(root) {
+  (root || document).querySelectorAll("[data-result-table]").forEach(bindOneTable);
+}
+
+function readTypedEditor(root, kind) {
+  const input = root.querySelector("[data-edit-input]");
+  if (!input) throw new Error("Missing editor");
+  const nullBox = root.querySelector("[data-edit-null]");
+  const isNull = (input.tagName === "SELECT" && input.value === "null") || !!(nullBox && nullBox.checked);
+  return parseTypedValue(kind === "xml" ? "text" : kind, input.value, isNull);
+}
+function stageRowEdit(store, ri, col, parsed) {
+  const orig = store.rows[ri] ? store.rows[ri][col] : null;
+  if (!store.edits) store.edits = {};
+  if (!store.edits[ri]) store.edits[ri] = {};
+  if (valuesEqual(parsed, orig)) delete store.edits[ri][col];
+  else store.edits[ri][col] = parsed;
+  if (!Object.keys(store.edits[ri]).length) delete store.edits[ri];
+}
+function applyCellEditor(frame, td) {
+  const store = tableStoreOf(frame);
+  const input = td && td.querySelector("[data-edit-input]");
+  if (!store || !input) return;
+  const tr = td.closest("tr");
+  const isDraft = tr && tr.hasAttribute("data-draft");
+  const ci = Number(td.dataset.c);
+  const col = store.cols[ci];
+  const kind = store.kinds[col] || td.dataset.kind || "text";
+  let parsed;
+  try { parsed = readTypedEditor(td, kind); }
+  catch (err) {
+    td.querySelector("[data-edit-err]")?.remove();
+    const msg = document.createElement("div");
+    msg.className = "err";
+    msg.dataset.editErr = "1";
+    msg.textContent = err.message || String(err);
+    td.appendChild(msg);
+    throw err;
+  }
+  if (isDraft) {
+    if (!store.draft) store.draft = {};
+    store.draft[col] = parsed;
+    paintTableBody(frame);
+    return;
+  }
+  stageRowEdit(store, Number(td.dataset.r), col, parsed);
+  paintTableBody(frame);
+}
+function startCellEdit(frame, td) {
+  const store = tableStoreOf(frame);
+  if (!store || !store.editable || !td) return;
+  const tr = td.closest("tr");
+  const isDraft = tr && tr.hasAttribute("data-draft");
+  const col = store.cols[Number(td.dataset.c)];
+  if (!isDraft && col === store.keyCol) {
+    openCellPop(td);
+    return;
+  }
+  const ri = Number(td.dataset.r);
+  const value = isDraft ? (store.draft ? store.draft[col] : null) : displayRowValue(store, ri, col);
+  const kind = store.kinds[col] || classifyValue(value).kind;
+  const errId = "pop-edit-err";
+  const pop = openActionPop({
+    frame,
+    kind: "edit",
+    mode: "edit",
+    title: col,
+    anchor: td,
+    wide: kind === "json" || kind === "xml",
+    focus: "[data-edit-input]",
+    body: `${cellEditorHTML(kind, value)}
+      <p class="err" id="${errId}" hidden></p>
+      <div class="row" style="margin-top:8px">
+        <button type="button" class="btn primary" data-pop-apply>Apply</button>
+        <button type="button" class="btn" data-pop-close>Cancel</button>
+      </div>`,
+  });
+  if (!pop) return;
+  const err = pop.querySelector("#" + errId);
+  const apply = () => {
+    try {
+      const parsed = readTypedEditor(pop, kind);
+      if (isDraft) {
+        if (!store.draft) store.draft = {};
+        store.draft[col] = parsed;
+      } else {
+        stageRowEdit(store, ri, col, parsed);
+      }
+      paintTableBody(frame);
+      hideCellPop();
+    } catch (e) {
+      if (err) { err.hidden = false; err.textContent = e.message || String(e); }
+    }
+  };
+  pop.querySelector("[data-pop-apply]")?.addEventListener("click", apply);
+  pop.querySelector("[data-edit-input]")?.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" && !(ev.shiftKey && ev.target.tagName === "TEXTAREA")) {
+      ev.preventDefault();
+      apply();
+    }
+  });
+}
+function beginDraftRow(frame) {
+  const store = tableStoreOf(frame);
+  if (!store) return;
+  const fields = store.cols.map(c => {
+    const kind = store.kinds[c] || "text";
+    return `<div class="pop-field" data-edit-col="${esc(c)}"><span>${esc(c)}</span>${cellEditorHTML(kind, null)}</div>`;
+  }).join("");
+  const pop = openActionPop({
+    frame,
+    kind: "insert",
+    mode: "insert",
+    title: "Insert row",
+    anchor: frame.querySelector("[data-insert-row]") || frame,
+    wide: true,
+    body: `${fields}
+      <div class="row" style="margin-top:8px">
+        <button type="button" class="btn primary" data-pop-next>Review insert</button>
+        <button type="button" class="btn" data-pop-close>Cancel</button>
+      </div>`,
+  });
+  if (!pop) return;
+  pop.querySelector("[data-pop-next]")?.addEventListener("click", () => {
+    try {
+      const values = {};
+      pop.querySelectorAll("[data-edit-col]").forEach(wrap => {
+        const col = wrap.dataset.editCol;
+        const parsed = readTypedEditor(wrap, store.kinds[col] || "text");
+        if (parsed !== null && parsed !== undefined && parsed !== "") values[col] = parsed;
+      });
+      store.draft = {...values};
+      confirmInlineInsert(frame, {anchor: pop, values});
+    } catch (e) {
+      const host = pop.querySelector(".cell-pop-body");
+      if (host) {
+        const msg = document.createElement("div");
+        msg.className = "err";
+        msg.textContent = e.message || String(e);
+        host.prepend(msg);
+      }
+    }
+  });
+}
+function inlineConfirmBox(frame) {
+  return frame.querySelector("[data-row-confirm]") || document.getElementById("cq-inline-confirm") || document.getElementById("cq-save-confirm");
+}
+function confirmInlineSave(frame, ri) {
+  const store = tableStoreOf(frame);
+  if (!store || !Number.isInteger(ri) || !store.rows[ri]) return;
+  const row = store.rows[ri];
+  const edits = (store.edits && store.edits[ri]) || {};
+  const changes = {};
+  const diffs = {};
+  for (const [k, v] of Object.entries(edits)) {
+    if (k === store.keyCol) continue;
+    changes[k] = apiCellValue(v);
+    diffs[k] = {old: row[k] == null ? "" : valueText(row[k]), new: v == null ? "" : valueText(v)};
+  }
+  const anchor = frame.querySelector("[data-row-save]") || frame;
+  if (!Object.keys(changes).length) {
+    openActionPop({
+      frame, kind: "save", mode: "save", title: "Save", anchor,
+      body: `<p class="muted">No changes to save. Double-click a cell to edit in a popup, then Submit.</p>`,
+    });
+    return;
+  }
+  const keyCol = store.keyCol;
+  const keyVal = String(row[keyCol]);
+  const loc = store.loc;
+  const pop = openActionPop({
+    frame, kind: "save", mode: "save", title: "Confirm save", anchor, wide: true,
+    focus: "#cq-yes",
+    body: `<div class="warnbox">
+      <p>Confirm update of <b>${Object.keys(changes).length}</b> field(s) in <code>${esc(loc.database)}.${esc(loc.schema)}.${esc(loc.table)}</code> where <code>${esc(keyCol)} = ${esc(keyVal)}</code>.</p>
+      <ul>${Object.entries(diffs).map(([k, d]) => `<li><b>${esc(k)}</b>: <code>${esc(d.old)}</code> → <code>${esc(d.new)}</code></li>`).join("")}</ul>
+      <div class="row"><button class="btn primary" id="cq-yes">Confirm save</button><button class="btn" id="cq-no">Cancel</button></div>
+    </div>`,
+  });
+  if (!pop) return;
+  pop.querySelector("#cq-no")?.addEventListener("click", hideCellPop);
+  pop.querySelector("#cq-yes")?.addEventListener("click", async () => {
+    try {
+      if (!store.demo) {
+        await api("/api/generic-row", {method: "PUT", body: JSON.stringify({
+          database: loc.database, schema: loc.schema, table: loc.table,
+          key_column: keyCol, key_value: keyVal, changes, diffs,
+        })});
+      }
+      Object.assign(row, edits);
+      if (store.edits) delete store.edits[ri];
+      paintTableBody(frame);
+      const body = pop.querySelector(".cell-pop-body");
+      if (body) body.innerHTML = store.demo
+        ? `<div class="ok">Demo save only — not written to the database.</div>`
+        : `<div class="ok">Saved ${Object.keys(changes).length} field(s). Restore from Row history or Table history.</div>`;
+      if (!store.demo) {
+        loadCqHist(keyCol, keyVal);
+        if (crudTemplates) loadTableHist();
+      }
+    } catch (e) {
+      const body = pop.querySelector(".cell-pop-body");
+      if (body) body.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+    }
+  });
+}
+function confirmInlineInsert(frame, opts = {}) {
+  const store = tableStoreOf(frame);
+  if (!store) return;
+  const values = {};
+  const src = opts.values || store.draft || {};
+  for (const c of store.cols) {
+    const v = src[c];
+    if (v === null || v === undefined || v === "") continue;
+    values[c] = apiCellValue(v);
+  }
+  const loc = store.loc;
+  const table = loc.table;
+  const anchor = opts.anchor || frame.querySelector("[data-insert-row]") || frame;
+  if (!Object.keys(values).length) {
+    openActionPop({
+      frame, kind: "insert", mode: "insert", title: "Insert row", anchor,
+      body: `<div class="err">Insert needs at least one column value.</div>`,
+    });
+    return;
+  }
+  const pop = openActionPop({
+    frame, kind: "insert", mode: "insert", title: "Confirm insert", anchor, wide: true,
+    focus: "#cq-ins-phrase",
+    body: `<div class="warnbox">
+      <p>Insert one row into <code>${esc(loc.database)}.${esc(loc.schema)}.${esc(table)}</code>. Console Run stays read-only.</p>
+      <ul>${Object.entries(values).map(([k, v]) => `<li><b>${esc(k)}</b>: <code>${esc(valueText(v))}</code></li>`).join("")}</ul>
+      <div class="fields">
+        <label>Type CREATE<input id="cq-ins-phrase" autocomplete="off" spellcheck="false" /></label>
+        <label>Type table<input id="cq-ins-table" autocomplete="off" spellcheck="false" placeholder="${esc(table)}" /></label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn primary" id="cq-ins-yes" disabled>Confirm insert</button>
+        <button class="btn" id="cq-ins-no">Cancel</button>
+      </div>
+    </div>`,
+  });
+  if (!pop) return;
+  const box = pop.querySelector(".cell-pop-body") || pop;
+  pop.querySelector("#cq-ins-no")?.addEventListener("click", hideCellPop);
+  bindTypedConfirm(box, "cq-ins-phrase", "cq-ins-table", "cq-ins-yes", "CREATE", table, async () => {
+    try {
+      let data = {key_column: store.keyCol || "", key_value: values[store.keyCol] ?? ""};
+      if (!store.demo) {
+        data = await api("/api/generic-row/insert", {method: "POST", body: JSON.stringify({
+          database: loc.database, schema: loc.schema, table,
+          key_column: store.keyCol || "",
+          confirm_phrase: box.querySelector("#cq-ins-phrase").value,
+          confirm_table: box.querySelector("#cq-ins-table").value,
+          values,
+        })});
+      }
+      const inserted = {...(store.draft || {}), ...values};
+      store.rows.unshift(inserted);
+      store.draft = null;
+      store.selectedRi = 0;
+      store.selectedCi = 0;
+      store.inspectMode = "row";
+      paintTableBody(frame);
+      box.innerHTML = store.demo
+        ? `<div class="ok">Demo insert only — not written to the database.</div>`
+        : `<div class="ok">Inserted into ${esc(loc.schema)}.${esc(table)}. Restore from Table history.</div>`;
+      if (!store.demo) {
+        loadCqHist(data.key_column || store.keyCol, data.key_value == null ? "" : String(data.key_value));
+        if (crudTemplates) loadTableHist();
+      }
+    } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  });
+}
+function confirmInlineDelete(frame, ri) {
+  const store = tableStoreOf(frame);
+  if (!store || !Number.isInteger(ri) || !store.rows[ri]) return;
+  const row = store.rows[ri];
+  const keyCol = store.keyCol;
+  const keyVal = row[keyCol] == null ? "" : String(row[keyCol]);
+  const loc = store.loc;
+  confirmCqDelete(row, keyCol, keyVal, null, {...loc, demo: !!store.demo}, () => {
+    store.rows.splice(ri, 1);
+    if (store.edits) {
+      const next = {};
+      Object.keys(store.edits).forEach(k => {
+        const idx = Number(k);
+        if (idx === ri) return;
+        next[idx > ri ? idx - 1 : idx] = store.edits[k];
+      });
+      store.edits = next;
+    }
+    if (store.selectedRi === ri) store.selectedRi = null;
+    else if (Number.isInteger(store.selectedRi) && store.selectedRi > ri) store.selectedRi -= 1;
+    paintTableBody(frame);
+  }, {frame, anchor: frame.querySelector("[data-row-del]") || frame});
+}
+
+function bindCellUi() {
+  const tip = document.getElementById("cell-tip");
+  if (!tip || tip.dataset.bound === "1") return;
+  tip.dataset.bound = "1";
+  tip.addEventListener("mouseleave", hideCellTip);
+  tip.querySelector("[data-tip-copy]")?.addEventListener("click", () => {
+    if (!tipCell) return;
+    const frame = tipCell.closest("[data-result-table]");
+    const store = tableStoreOf(frame);
+    if (!store) return;
+    const col = store.cols[Number(tipCell.dataset.c)];
+    copyText(valueText(store.rows[Number(tipCell.dataset.r)][col]));
+  });
+  tip.querySelector("[data-tip-search]")?.addEventListener("click", () => {
+    if (!tipCell) return;
+    const frame = tipCell.closest("[data-result-table]");
+    const store = tableStoreOf(frame);
+    if (!store) return;
+    const col = store.cols[Number(tipCell.dataset.c)];
+    searchInFrame(frame, valueText(store.rows[Number(tipCell.dataset.r)][col]));
+    hideCellTip();
+  });
+  document.addEventListener("click", (ev) => {
+    const pop = document.getElementById("cell-pop");
+    if (pop && pop.dataset.bound !== "1") {
+      pop.dataset.bound = "1";
+      pop.addEventListener("click", e => e.stopPropagation());
+    }
+    if (pop && !pop.hidden
+      && Date.now() >= popKeepUntil
+      && !pop.contains(ev.target)
+      && !ev.target.closest("td[data-r], [data-row-del], [data-row-save], [data-row-insert], [data-insert-row]")) {
+      hideCellPop();
+    }
+    document.querySelectorAll(".dl-menu-pop").forEach(m => {
+      if (!m.hidden && !m.parentElement.contains(ev.target)) m.hidden = true;
+    });
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") { hideCellPop(); hideCellTip(); }
+  });
+}
+
+async function api(path, opts = {}) {
+  const timeoutMs = Number.isFinite(opts.timeoutMs) ? opts.timeoutMs : 30000;
+  const {timeoutMs: _timeoutMs, signal: userSignal, headers, ...fetchOpts} = opts;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  if (userSignal) {
+    if (userSignal.aborted) ctrl.abort();
+    else userSignal.addEventListener("abort", () => ctrl.abort(), {once: true});
+  }
+  try {
+    const res = await fetch(path, {
+      headers: {"Content-Type": "application/json", ...(headers || {})},
+      ...fetchOpts,
+      signal: ctrl.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const d = data.detail;
+      throw new Error(typeof d === "string" ? d : (d ? JSON.stringify(d) : res.statusText));
+    }
+    return data;
+  } catch (e) {
+    throw new Error(apiErrorMessage(e));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function apiErrorMessage(err) {
+  const name = err && err.name;
+  const msg = String((err && err.message) || err || "");
+  if (name === "AbortError" || /aborted|timed out/i.test(msg)) {
+    return "Request timed out. The cluster did not respond in time. Check VPN, credentials, and that Loan ID Resolver is still running, then retry.";
+  }
+  if (/failed to fetch|networkerror|network error|load failed/i.test(msg)) {
+    return "Network error: could not reach the Loan ID Resolver service. Restart the app if it stayed on “loading”, then retry.";
+  }
+  return msg || "Request failed.";
 }
 function show(el, html) { el.innerHTML = html; }
+function focusConfirmBox(box, selector) {
+  if (!box) return;
+  try { box.scrollIntoView({behavior: "smooth", block: "nearest"}); } catch (_) {}
+  const el = (selector && box.querySelector(selector)) || box.querySelector("input:not([type=hidden]), textarea, button");
+  if (el && typeof el.focus === "function") {
+    try { el.focus({preventScroll: true}); } catch (_) { el.focus(); }
+  }
+}
 function setBanner(kind, msg) {
   show(document.getElementById("cred-banner"), msg ? `<div class="${kind}" style="margin:12px 24px">${esc(msg)}</div>` : "");
 }
@@ -944,13 +2361,6 @@ function chips(values, maxShow = 4) {
   const shown = list.slice(0, maxShow).map(v => `<span class="chip">${esc(v)}</span>`).join("");
   const extra = list.length > maxShow ? `<span class="muted">+${list.length - maxShow} more</span>` : "";
   return `<div class="chips">${shown}${extra}</div>`;
-}
-function tableHTML(rows) {
-  if (!rows.length) return `<p class="muted">No rows.</p>`;
-  const cols = Object.keys(rows[0]);
-  const head = cols.map(c => `<th>${esc(c)}</th>`).join("");
-  const body = rows.map(r => `<tr>${cols.map(c => `<td title="${esc(cell(r[c]))}">${esc(cell(r[c]))}</td>`).join("")}</tr>`).join("");
-  return `<div class="result-wrap"><table class="result-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
 function setHealthPill(kind, label) {
@@ -1084,6 +2494,7 @@ async function boot() {
   try { await restoreConsoleDraft(); } catch (e) { /* draft is optional */ }
   lintQuery();
   refreshConsoleChrome();
+  bindCellUi();
 }
 
 document.querySelectorAll('input[name="field_mode"]').forEach(el => {
@@ -1132,7 +2543,7 @@ async function runSearch() {
       search_mode: document.querySelector('input[name="search_mode"]:checked').value,
     };
     const t0 = performance.now();
-    state.result = await api("/api/search", {method: "POST", body: JSON.stringify(body)});
+    state.result = await api("/api/search", {method: "POST", body: JSON.stringify(body), timeoutMs: 120000});
     state.viewing = null;
     state.selectedTable = null;
     state.editing = false;
@@ -1160,7 +2571,7 @@ function renderSearch(ms) {
   ).join("");
   const byTable = {};
   for (const m of r.matches) {
-    const key = `${m.schema}.${m.table}`;
+    const key = `${m.database || ""}.${m.schema}.${m.table}`;
     (byTable[key] ||= []).push(m);
   }
   const keys = Object.keys(byTable).sort();
@@ -1206,7 +2617,7 @@ function renderSearch(ms) {
       <div class="metric"><span class="muted">Databases searched</span><b>${r.databases_searched.length}</b></div>
       <div class="metric"><span class="muted">Link hops followed</span><b>${r.hops_followed || 0}</b></div>
     </div>
-    <p class="muted">Query strategy: <b>${esc(r.search_mode || "auto")}</b>${r.escalated_databases?.length ? " — escalated: " + esc(r.escalated_databases.join(", ")) : ""}${ms != null ? ` · ${ms} ms` : ""}</p>
+    <p class="muted">Query strategy: <b>${esc(r.search_mode || "static")}</b>${r.escalated_databases?.length ? " — escalated: " + esc(r.escalated_databases.join(", ")) : ""}${ms != null ? ` · ${ms} ms` : ""}</p>
     <details><summary>${r.resolved_ids.length} id(s) searched downstream</summary>${chips(r.resolved_ids, 99)}</details>
     <p><button class="btn" id="dl-json">Download JSON</button></p>
     <h3>Tables</h3>
@@ -1238,6 +2649,7 @@ function renderSearch(ms) {
     a.click();
   });
   if (state.viewing) loadLoan(state.viewing);
+  bindTables(out);
 }
 
 function renderMatch(m) {
@@ -1252,7 +2664,7 @@ function renderMatch(m) {
     </div>
     ${chips(values)}
     ${via}
-    <details><summary>Show ${m.rows.length} row(s)</summary>${tableHTML(m.rows)}${cap}</details>
+    <details><summary>Show ${m.rows.length} row(s)</summary>${tableHTML(m.rows, {loc: {database: m.database, schema: m.schema, table: m.table}})}${cap}</details>
   </div>`;
 }
 
@@ -1261,35 +2673,56 @@ async function loadLoan(id) {
   if (!box) return;
   show(box, `<p class="muted">Fetching record…</p>`);
   try {
-    const {row} = await api(`/api/loan/${encodeURIComponent(id)}`);
+    const origin = (state.result && state.result.resolved_id_databases && state.result.resolved_id_databases[id]) || "";
+    const checked = selectedDbs();
+    const searched = (state.result && state.result.databases_searched) || [];
+    const dbs = [];
+    const addDb = (name) => { if (name && !dbs.includes(name)) dbs.push(name); };
+    // Honor the current Search filter checkboxes. A DEV-only selection
+    // must not pick up carbn_qa from a stale origin or prior search.
+    if (checked.length) {
+      checked.forEach(addDb);
+    } else {
+      addDb(origin);
+      (searched || []).forEach(addDb);
+    }
+    const q = new URLSearchParams();
+    const primary = (origin && dbs.includes(origin) && origin) || dbs[0] || origin || "";
+    if (primary) q.set("db", primary);
+    if (dbs.length) q.set("databases", dbs.join(","));
+    const qs = q.toString();
+    const {row, database} = await api(`/api/loan/${encodeURIComponent(id)}${qs ? `?${qs}` : ""}`);
     const hist = await api(`/api/loan/${encodeURIComponent(id)}/history`);
-    renderLoan(box, id, row, hist.entries || []);
+    renderLoan(box, id, row, hist.entries || [], database || origin);
   } catch (e) {
     show(box, `<div class="err">${esc(e.message)}</div>`);
   }
 }
 
-function renderLoan(box, id, row, history) {
+function renderLoan(box, id, row, history, database) {
   const attrs = row.attributes;
   let attrsObj = attrs;
   if (typeof attrs === "string") {
     try { attrsObj = JSON.parse(attrs); } catch { attrsObj = attrs; }
   }
-  const top = Object.fromEntries(Object.entries(row).filter(([k]) => k !== "attributes"));
+  const top = Object.fromEntries(Object.entries(row).filter(([k]) => k !== "attributes" && k !== "_database"));
+  const loc = {database: database || "", schema: "cam", table: "loan_folder_mapping"};
+  const titleDb = database ? `${esc(database)}.` : "";
   if (!state.editing) {
     box.innerHTML = `<div class="card">
       <div class="row">
-        <b>cam.loan_folder_mapping — <code>${esc(id)}</code></b>
+        <b>${titleDb}cam.loan_folder_mapping — <code>${esc(id)}</code></b>
         <button class="btn warn" id="edit-loan">Edit</button>
       </div>
       <div class="split" style="margin-top:10px">
-        <div><p class="muted">Top-level columns</p>${tableHTML(Object.entries(top).map(([field,value]) => ({field, value})))}</div>
-        <div><p class="muted">attributes (JSON)</p><pre style="white-space:pre-wrap">${esc(JSON.stringify(attrsObj ?? {}, null, 2))}</pre></div>
+        <div><p class="muted">Top-level columns</p>${tableHTML(Object.entries(top).map(([field,value]) => ({field, value})), {loc})}</div>
+        <div><p class="muted">attributes (JSON)</p>${tableHTML([{attributes: attrsObj}], {loc})}</div>
       </div>
       ${renderHistory(history)}
     </div>`;
-    document.getElementById("edit-loan").addEventListener("click", () => { state.editing = true; renderLoan(box, id, row, history); });
+    document.getElementById("edit-loan").addEventListener("click", () => { state.editing = true; renderLoan(box, id, row, history, database); });
     bindHistory(box, id);
+    bindTables(box);
     return;
   }
   const fields = Object.keys(top).filter(k => !(state.meta.non_editable || []).includes(k));
@@ -1306,7 +2739,7 @@ function renderLoan(box, id, row, history) {
     <div id="save-confirm"></div>
     ${renderHistory(history)}
   </div>`;
-  document.getElementById("cancel-edit").addEventListener("click", () => { state.editing = false; renderLoan(box, id, row, history); });
+  document.getElementById("cancel-edit").addEventListener("click", () => { state.editing = false; renderLoan(box, id, row, history, database); });
   document.getElementById("save-loan").addEventListener("click", () => {
     const changes = {};
     box.querySelectorAll("input[data-field]").forEach(inp => { changes[inp.dataset.field] = inp.value; });
@@ -1336,7 +2769,7 @@ function renderLoan(box, id, row, history) {
     document.getElementById("cancel-save").addEventListener("click", () => show(document.getElementById("save-confirm"), ""));
     document.getElementById("confirm-save").addEventListener("click", async () => {
       try {
-        await api(`/api/loan/${encodeURIComponent(id)}`, {method: "PUT", body: JSON.stringify({changes})});
+        await api(`/api/loan/${encodeURIComponent(id)}`, {method: "PUT", body: JSON.stringify({changes, database})});
         state.editing = false;
         loadLoan(id);
       } catch (e) {
@@ -1388,24 +2821,33 @@ function bindHistory(box, id) {
 async function loadSchemas() {
   const db = document.getElementById("cq-db").value;
   const schemaSel = document.getElementById("cq-schema");
+  const status = document.getElementById("cq-schema-status");
+  if (status) status.innerHTML = `<p class="muted">Loading schemas…</p>`;
   try {
     const data = await api(`/api/schemas?db=${encodeURIComponent(db)}`);
-    schemaSel.innerHTML = data.schemas.map(s => `<option>${esc(s)}</option>`).join("");
+    schemaSel.innerHTML = (data.schemas || []).map(s => `<option>${esc(s)}</option>`).join("");
+    if (status) status.innerHTML = data.schemas && data.schemas.length ? "" : `<p class="muted">No schemas in ${esc(db)}.</p>`;
     await loadTables();
   } catch (e) {
     schemaSel.innerHTML = "";
     document.getElementById("cq-tables").innerHTML = "";
+    if (status) status.innerHTML = `<div class="err">${esc(e.message)}</div>`;
   }
 }
 async function loadTables() {
   const db = document.getElementById("cq-db").value;
   const schema = document.getElementById("cq-schema").value;
   const tsel = document.getElementById("cq-tables");
+  const status = document.getElementById("cq-schema-status");
   if (!schema) { tsel.innerHTML = ""; return; }
   try {
     const data = await api(`/api/tables?db=${encodeURIComponent(db)}&schema=${encodeURIComponent(schema)}`);
-    tsel.innerHTML = data.tables.map(t => `<option>${esc(t)}</option>`).join("");
-  } catch { tsel.innerHTML = ""; }
+    tsel.innerHTML = (data.tables || []).map(t => `<option>${esc(t)}</option>`).join("");
+    if (status && !status.querySelector(".err")) status.innerHTML = "";
+  } catch (e) {
+    tsel.innerHTML = "";
+    if (status) status.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+  }
   refreshCrudTemplates();
 }
 document.getElementById("cq-db").addEventListener("change", loadSchemas);
@@ -1431,7 +2873,7 @@ async function refreshCrudTemplates() {
   if (!schema || !picked.length) {
     crudTemplates = null;
     setCrudButtonsEnabled(false);
-    if (hint) hint.textContent = "Select a table, then import a template. Delete is row-only.";
+    if (hint) hint.textContent = "Select a table. Run Read loads an editable grid. Copy SQL, or insert and delete in popups.";
     const hist = document.getElementById("cq-table-hist");
     if (hist) hist.innerHTML = "";
     return;
@@ -1443,7 +2885,7 @@ async function refreshCrudTemplates() {
     const q = `/api/query/templates?schema=${encodeURIComponent(schema)}&table=${encodeURIComponent(primary)}&db=${encodeURIComponent(db)}&extra=${encodeURIComponent(extra)}`;
     crudTemplates = await api(q);
     setCrudButtonsEnabled(true);
-    if (hint) hint.textContent = `Templates for ${schema}.${primary}` + (crudTemplates.columns?.length ? ` · ${crudTemplates.columns.length} column(s)` : "");
+    if (hint) hint.textContent = `${schema}.${primary}` + (crudTemplates.columns?.length ? ` · ${crudTemplates.columns.length} column(s). Run Read to edit in the grid.` : ". Run Read to load rows.");
     loadTableHist();
   } catch (e) {
     crudTemplates = null;
@@ -1498,68 +2940,173 @@ function bindCrudHistory(box, db, schema, table, surface) {
   }));
 }
 
+function sidebarLoc() {
+  if (!crudTemplates) return null;
+  return {
+    database: document.getElementById("cq-db").value,
+    schema: crudTemplates.schema,
+    table: crudTemplates.table,
+  };
+}
+function sidebarTemplateSql(kind) {
+  if (!crudTemplates) return "";
+  const loc = sidebarLoc();
+  const cols = crudTemplates.columns || [];
+  const pack = crudTemplates.templates || {};
+  if (kind === "select" || kind === "read") return pack.read?.sql || sqlSelectForLoc(loc, cols);
+  if (kind === "insert" || kind === "create") return pack.create?.sql || sqlInsertBlank(cols, loc);
+  if (kind === "update") return pack.update?.sql || sqlUpdateForRow(null, loc, crudTemplates.key_column, cols);
+  if (kind === "delete") return sqlDeleteForRow(null, loc, crudTemplates.key_column, cols) || pack.delete?.sql || "";
+  return "";
+}
+function flashSidebarCopied(label) {
+  const btn = document.getElementById("cq-tpl-copy");
+  const status = document.getElementById("cq-tpl-copied");
+  if (btn) {
+    btn.textContent = "Copied";
+    btn.classList.add("copied");
+  }
+  if (status) {
+    status.hidden = false;
+    status.textContent = `Copied ${label}`;
+  }
+  setTimeout(() => {
+    if (btn) {
+      btn.textContent = "Copy SQL";
+      btn.classList.remove("copied");
+    }
+    if (status) status.hidden = true;
+  }, 1400);
+}
+function matchingResultFrame() {
+  if (!matchingQueryRows().length) return null;
+  return document.querySelector("#cq-results [data-result-table]") || document.querySelector("[data-result-table]");
+}
 function importCrudTemplate(verb) {
-  if (!crudTemplates?.templates?.[verb]) return;
-  const pack = crudTemplates.templates[verb];
+  if (!crudTemplates) return;
   const hint = document.getElementById("cq-tpl-hint");
-  if (hint) hint.textContent = pack.hint || "";
-  if (verb === "delete") {
-    renderRowDeleteForm();
+  const form = document.getElementById("cq-insert-form");
+  if (form) form.innerHTML = "";
+  if (verb === "read") {
+    const sql = sidebarTemplateSql("select");
+    if (!sql) return;
+    const ta = document.getElementById("cq-sql");
+    if (ta) ta.value = sql;
+    lintQuery();
+    refreshConsoleChrome();
+    persistConsoleDraft(false);
+    if (hint) hint.textContent = "Running Read into the result grid. Double-click a cell to edit in a popup.";
+    runQuery();
     return;
   }
-  document.getElementById("cq-sql").value = pack.sql;
-  lintQuery();
-  refreshConsoleChrome();
-  persistConsoleDraft(false);
-  if (verb === "create") renderInsertForm();
-  else {
-    const form = document.getElementById("cq-insert-form");
-    if (form) form.innerHTML = "";
+  if (verb === "create") {
+    openSidebarInsert();
+    return;
+  }
+  if (verb === "update") {
+    copySidebarSql("update", "UPDATE");
+    if (hint) hint.textContent = "Copied UPDATE. Console Run is SELECT-only — paste elsewhere, or double-click a cell in the grid to edit.";
+    return;
+  }
+  if (verb === "delete") {
+    openSidebarDelete();
   }
 }
-
-document.querySelectorAll("[data-crud]").forEach(btn => {
-  btn.addEventListener("click", () => importCrudTemplate(btn.dataset.crud));
-});
-
-function renderInsertForm() {
-  const box = document.getElementById("cq-insert-form");
-  if (!box || !crudTemplates) return;
-  const cols = crudTemplates.columns.length ? crudTemplates.columns : ["col"];
-  const table = crudTemplates.table;
-  box.innerHTML = `<div class="warnbox" style="margin-top:10px">
-    <p class="sidebar-title">Insert row</p>
-    <p class="muted">Type <code>CREATE</code> and the table name to insert. Console Run stays read-only.</p>
-    <div class="fields">${cols.map(c => `<label>${esc(c)}<input data-ins="${esc(c)}" /></label>`).join("")}</div>
-    <div class="fields">
-      <label>Type CREATE<input id="cq-ins-phrase" autocomplete="off" spellcheck="false" /></label>
-      <label>Type table<input id="cq-ins-table" autocomplete="off" spellcheck="false" placeholder="${esc(table)}" /></label>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <button class="btn primary" id="cq-ins-yes" disabled>Confirm insert</button>
-    </div>
-    <div id="cq-ins-status"></div>
-  </div>`;
-  bindTypedConfirm(box, "cq-ins-phrase", "cq-ins-table", "cq-ins-yes", "CREATE", table, async () => {
-    const values = {};
-    box.querySelectorAll("input[data-ins]").forEach(inp => { values[inp.dataset.ins] = inp.value; });
-    const status = document.getElementById("cq-ins-status");
+async function copySidebarSql(kind, label) {
+  const sql = sidebarTemplateSql(kind);
+  if (!sql) return;
+  const pop = document.getElementById("cq-tpl-copy-pop");
+  if (pop) pop.hidden = true;
+  await copyText(sql);
+  flashSidebarCopied(label || kind.toUpperCase());
+}
+function openSidebarInsert() {
+  const frame = matchingResultFrame();
+  if (frame) {
+    beginDraftRow(frame);
+    return;
+  }
+  if (!crudTemplates) return;
+  const loc = sidebarLoc();
+  const cols = crudTemplates.columns.length ? crudTemplates.columns : ["id"];
+  const table = loc.table;
+  const fields = cols.map(c => `<div class="pop-field" data-edit-col="${esc(c)}"><span>${esc(c)}</span>${cellEditorHTML("text", null)}</div>`).join("");
+  const pop = openActionPop({
+    kind: "insert",
+    mode: "insert",
+    title: `Insert ${loc.schema}.${table}`,
+    anchor: document.getElementById("cq-tpl-create"),
+    wide: true,
+    body: `<p class="muted">Popup insert for this table. Console Run stays read-only.</p>
+      ${fields}
+      <div class="row" style="margin-top:8px">
+        <button type="button" class="btn primary" data-pop-next>Review insert</button>
+        <button type="button" class="btn" data-pop-close>Cancel</button>
+      </div>`,
+  });
+  if (!pop) return;
+  pop.querySelector("[data-pop-next]")?.addEventListener("click", () => {
     try {
-      await api("/api/generic-row/insert", {method: "POST", body: JSON.stringify({
-        database: document.getElementById("cq-db").value,
-        schema: crudTemplates.schema,
-        table,
-        key_column: crudTemplates.key_column || "",
-        confirm_phrase: document.getElementById("cq-ins-phrase").value,
-        confirm_table: document.getElementById("cq-ins-table").value,
-        values,
-      })});
-      show(status, `<div class="ok">Inserted into ${esc(crudTemplates.schema)}.${esc(table)}. Restore from Table history.</div>`);
-      loadTableHist();
-    } catch (e) { show(status, `<div class="err">${esc(e.message)}</div>`); }
+      const values = {};
+      pop.querySelectorAll("[data-edit-col]").forEach(wrap => {
+        const parsed = readTypedEditor(wrap, "text");
+        if (parsed !== null && parsed !== undefined && parsed !== "") values[wrap.dataset.editCol] = parsed;
+      });
+      confirmSidebarInsert(values, loc, table);
+    } catch (e) {
+      const host = pop.querySelector(".cell-pop-body");
+      if (host) {
+        const msg = document.createElement("div");
+        msg.className = "err";
+        msg.textContent = e.message || String(e);
+        host.prepend(msg);
+      }
+    }
   });
 }
-
+function confirmSidebarInsert(values, loc, table) {
+  if (!Object.keys(values).length) {
+    openActionPop({
+      kind: "insert", title: "Insert row",
+      anchor: document.getElementById("cq-tpl-create"),
+      body: `<div class="err">Insert needs at least one column value.</div>`,
+    });
+    return;
+  }
+  const pop = openActionPop({
+    kind: "insert", mode: "insert", title: "Confirm insert",
+    anchor: document.getElementById("cq-tpl-create"),
+    wide: true, focus: "#cq-ins-phrase",
+    body: `<div class="warnbox">
+      <p>Insert one row into <code>${esc(loc.database)}.${esc(loc.schema)}.${esc(table)}</code>.</p>
+      <ul>${Object.entries(values).map(([k, v]) => `<li><b>${esc(k)}</b>: <code>${esc(valueText(v))}</code></li>`).join("")}</ul>
+      <div class="fields">
+        <label>Type CREATE<input id="cq-ins-phrase" autocomplete="off" spellcheck="false" /></label>
+        <label>Type table<input id="cq-ins-table" autocomplete="off" spellcheck="false" placeholder="${esc(table)}" /></label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn primary" id="cq-ins-yes" disabled>Confirm insert</button>
+        <button class="btn" id="cq-ins-no">Cancel</button>
+      </div>
+    </div>`,
+  });
+  if (!pop) return;
+  const box = pop.querySelector(".cell-pop-body") || pop;
+  pop.querySelector("#cq-ins-no")?.addEventListener("click", hideCellPop);
+  bindTypedConfirm(box, "cq-ins-phrase", "cq-ins-table", "cq-ins-yes", "CREATE", table, async () => {
+    try {
+      await api("/api/generic-row/insert", {method: "POST", body: JSON.stringify({
+        database: loc.database, schema: loc.schema, table,
+        key_column: crudTemplates.key_column || "",
+        confirm_phrase: box.querySelector("#cq-ins-phrase").value,
+        confirm_table: box.querySelector("#cq-ins-table").value,
+        values,
+      })});
+      box.innerHTML = `<div class="ok">Inserted into ${esc(loc.schema)}.${esc(table)}. Restore from Table history.</div>`;
+      loadTableHist();
+    } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  });
+}
 function matchingQueryRows() {
   const t = crudTemplates;
   if (!t || !state.cq?.rows?.length || !state.cq.table) return [];
@@ -1567,64 +3114,48 @@ function matchingQueryRows() {
   if (state.cq.table.schema !== t.schema || state.cq.table.table !== t.table) return [];
   return state.cq.rows;
 }
-
-function renderRowDeleteForm() {
-  const box = document.getElementById("cq-insert-form");
-  if (!box || !crudTemplates) return;
-  const table = crudTemplates.table;
-  const schema = crudTemplates.schema;
-  const rows = matchingQueryRows();
-  const cols = crudTemplates.columns.length ? crudTemplates.columns : (rows[0] ? Object.keys(rows[0]) : ["id"]);
-  const keyDefault = crudTemplates.key_column || (cols.includes("id") ? "id" : cols[0]);
-  box.innerHTML = `<div class="warnbox" style="margin-top:10px">
-    <p class="sidebar-title">Delete row</p>
-    <p class="muted">Deletes <b>one row</b> from <code>${esc(schema)}.${esc(table)}</code>. Tables cannot be dropped. Type <code>DELETE</code> and the key value to confirm.</p>
-    ${rows.length ? `
-    <div class="fields">
-      <label>Key column<select id="cq-rowdel-col">${cols.map(c => `<option ${c===keyDefault?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
-      <label>Row to delete<select id="cq-rowdel-val"></select></label>
-    </div>
-    <div class="fields">
-      <label>Type DELETE<input id="cq-rowdel-phrase" autocomplete="off" spellcheck="false" /></label>
-      <label>Type key<input id="cq-rowdel-key" autocomplete="off" spellcheck="false" /></label>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <button class="btn danger" id="cq-rowdel-yes" disabled>Confirm delete row</button>
-    </div>` : `<p>Run <b>Read</b> for this table first, then pick a row. The console cannot DROP or truncate a table.</p>`}
-    <div id="cq-rowdel-status"></div>
-  </div>`;
-  if (!rows.length) return;
-  const keyCol = document.getElementById("cq-rowdel-col");
-  const keyVal = document.getElementById("cq-rowdel-val");
-  function selectedRow() {
-    return rows.find(r => String(r[keyCol.value]) === String(keyVal.value));
+function openSidebarDelete() {
+  const frame = matchingResultFrame();
+  const store = frame && tableStoreOf(frame);
+  if (store && store.rows.length) {
+    const ri = Number.isInteger(store.selectedRi) ? store.selectedRi : 0;
+    selectResultRow(frame, ri, 0);
+    confirmInlineDelete(frame, ri);
+    return;
   }
-  function refreshVals() {
-    keyVal.innerHTML = rows.map(r => `<option>${esc(r[keyCol.value])}</option>`).join("");
-    bindTypedConfirm(box, "cq-rowdel-phrase", "cq-rowdel-key", "cq-rowdel-yes", "DELETE", keyVal.value, async () => {
-      const row = selectedRow();
-      const status = document.getElementById("cq-rowdel-status");
-      if (!row) { show(status, `<div class="err">Pick a row from the last Read result.</div>`); return; }
-      try {
-        await api("/api/generic-row/delete", {method: "POST", body: JSON.stringify({
-          database: document.getElementById("cq-db").value,
-          schema,
-          table,
-          key_column: keyCol.value,
-          key_value: String(keyVal.value),
-          confirm_phrase: document.getElementById("cq-rowdel-phrase").value,
-          confirm_key: document.getElementById("cq-rowdel-key").value,
-          row,
-        })});
-        show(status, `<div class="ok">Deleted row ${esc(keyCol.value)}=${esc(keyVal.value)}. Tables were not changed. Restore from Table history.</div>`);
-        loadTableHist();
-      } catch (e) { show(status, `<div class="err">${esc(e.message)}</div>`); }
-    });
-  }
-  keyCol.addEventListener("change", refreshVals);
-  keyVal.addEventListener("change", refreshVals);
-  refreshVals();
+  const hint = document.getElementById("cq-tpl-hint");
+  if (hint) hint.textContent = "Run Read, select a row in the grid, then Delete. Or copy DELETE SQL.";
+  const pop = openActionPop({
+    kind: "delete",
+    title: "Delete row",
+    anchor: document.getElementById("cq-tpl-delete"),
+    body: `<p class="muted">Load the table with <b>Run Read</b>, select a row, then Delete. Tables cannot be dropped. The console cannot DROP a table.</p>
+      <div class="row">
+        <button type="button" class="btn" data-copy-del>Copy DELETE SQL</button>
+        <button type="button" class="btn" data-pop-close>Close</button>
+      </div>`,
+  });
+  pop?.querySelector("[data-copy-del]")?.addEventListener("click", () => copySidebarSql("delete", "DELETE"));
 }
+function renderRowDeleteForm() { openSidebarDelete(); }
+
+document.querySelectorAll("[data-crud]").forEach(btn => {
+  btn.addEventListener("click", (ev) => {
+    if (btn.dataset.crud === "copy") {
+      ev.stopPropagation();
+      const menu = document.getElementById("cq-tpl-copy-pop");
+      if (menu) menu.hidden = !menu.hidden;
+      return;
+    }
+    importCrudTemplate(btn.dataset.crud);
+  });
+});
+document.querySelectorAll("[data-crud-copy]").forEach(btn => {
+  btn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    copySidebarSql(btn.dataset.crudCopy, btn.textContent.trim());
+  });
+});
 
 function splitConsoleStatements(text) {
   const out = [];
@@ -1840,6 +3371,73 @@ function identPathAt(text, cursor) {
   return {parts, filter, start, end: pos, dotted: true, forced: false};
 }
 
+const COLUMN_CLAUSE_RE = /(?:(?:\bWHERE|\bHAVING|\bAND|\bOR|\bON|\bSET|\bBY|\bSELECT|\bDISTINCT)|,|\()\s+$/i;
+const COMPLETE_TAIL_KW = /^(WHERE|HAVING|AND|OR|ON|SET|BY|SELECT|DISTINCT|FROM|JOIN|ORDER|GROUP|LIMIT|OFFSET|ASC|DESC|INNER|LEFT|RIGHT|OUTER|FULL|CROSS)$/i;
+
+function columnClauseAt(text, cursor) {
+  const pos = Math.max(0, Math.min(cursor ?? 0, text.length));
+  const tail = readIdentBack(text, pos);
+  if (tail && tail.start > 0 && text[tail.start - 1] === ".") return null;
+  if (tail && COMPLETE_TAIL_KW.test(tail.name)) return null;
+  let filter = "";
+  let start = pos;
+  if (tail) {
+    filter = tail.name;
+    start = tail.start;
+  }
+  const before = text.slice(0, start);
+  if (!COLUMN_CLAUSE_RE.test(before)) return null;
+  if (/\*\s+$/.test(before)) return null;
+  return {parts: [], filter, start, end: pos, dotted: false, forced: true, kind: "column"};
+}
+
+function completePathAt(text, cursor) {
+  const ident = identPathAt(text, cursor);
+  const col = columnClauseAt(text, cursor);
+  if (ident && (ident.dotted || ident.forced)) return ident;
+  return col || ident;
+}
+
+function tablesFromSql(sql) {
+  const out = [];
+  const re = /\b(?:FROM|JOIN)\s+(?:((?:"[^"]+"|[A-Za-z_][\w$]*))\.)?((?:"[^"]+"|[A-Za-z_][\w$]*))(?:\.((?:"[^"]+"|[A-Za-z_][\w$]*)))?(?:\s+(?:AS\s+)?((?:"[^"]+"|[A-Za-z_][\w$]*)))?/gi;
+  const stop = /^(WHERE|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|CROSS|ON|SELECT|ORDER|GROUP|LIMIT|HAVING|SET|AND|OR|UNION|WHEN|AS)$/i;
+  const dbs = new Set((typeof state !== "undefined" && state.meta && state.meta.databases) || []);
+  const unquote = (s) => (s || "").replace(/"/g, "");
+  let m;
+  while ((m = re.exec(sql || ""))) {
+    const a = unquote(m[1]);
+    const b = unquote(m[2]);
+    const c = unquote(m[3]);
+    if (stop.test(b) || (c && stop.test(c))) continue;
+    let db = "";
+    let schema = "";
+    let table = "";
+    if (c) {
+      db = a;
+      schema = b;
+      table = c;
+    } else if (a && dbs.has(a)) {
+      db = a;
+      table = b;
+    } else {
+      schema = a;
+      table = b;
+    }
+    if (!table || stop.test(table)) continue;
+    let alias = unquote(m[4]);
+    if (!alias || stop.test(alias)) alias = table;
+    out.push({db, schema, table, alias});
+  }
+  return out;
+}
+
+function databaseForSql(sql) {
+  const named = [...new Set(tablesFromSql(sql).map((loc) => loc.db).filter(Boolean))];
+  if (named.length === 1) return named[0];
+  return document.getElementById("cq-db")?.value || "";
+}
+
 function quoteCompleteIdent(name) {
   return /^[A-Za-z_][\w$]*$/.test(name) ? name : `"${String(name).replace(/"/g, "\"\"")}"`;
 }
@@ -1953,6 +3551,69 @@ async function catalogColumns(db, schema, table) {
   return completeCache.columns[key];
 }
 
+async function columnsForLoc(db, schema, table) {
+  try {
+    const cols = await catalogColumns(db, schema, table);
+    if (cols.length) return cols;
+  } catch {
+    /* fall through to the browse-schema template list */
+  }
+  if (crudTemplates && crudTemplates.schema === schema && crudTemplates.table === table && crudTemplates.columns?.length) {
+    return crudTemplates.columns.map((name) => ({name, data_type: ""}));
+  }
+  return [];
+}
+
+function uiCompleteTables() {
+  const schema = document.getElementById("cq-schema")?.value || "";
+  return selectedTables().map((table) => ({schema, table, alias: table}));
+}
+
+function columnItemsFor(cols, db, loc, qualify) {
+  return cols.map((c) => {
+    const insert = qualify ? `${loc.table}.${c.name}` : c.name;
+    return {
+      kind: "column",
+      label: insert,
+      insert,
+      chain: false,
+      meta: c.data_type || `${loc.schema}.${loc.table}`,
+      db,
+      schema: loc.schema,
+      table: loc.table,
+    };
+  });
+}
+
+async function resolveColumnComplete(path) {
+  const dbSel = document.getElementById("cq-db")?.value || "";
+  const schemaSel = document.getElementById("cq-schema")?.value || "";
+  let locs = tablesFromSql(consoleSql());
+  if (!locs.length) locs = uiCompleteTables();
+  locs = locs
+    .map((loc) => ({...loc, schema: loc.schema || schemaSel}))
+    .filter((loc) => loc.schema && loc.table);
+  if (!locs.length) {
+    return {title: "Columns — add FROM schema.table or pick a table", items: []};
+  }
+  const seen = new Set();
+  const items = [];
+  for (const loc of locs.slice(0, 8)) {
+    const cols = await columnsForLoc(loc.db || dbSel, loc.schema, loc.table);
+    const qualify = locs.length > 1;
+    for (const it of columnItemsFor(cols, loc.db || dbSel, loc, qualify)) {
+      const key = it.insert.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      items.push(it);
+    }
+  }
+  const title = locs.length === 1
+    ? `Columns in ${locs[0].schema}.${locs[0].table}`
+    : "Columns";
+  return {title, items: filterCompleteItems(items, path.filter)};
+}
+
 function filterCompleteItems(items, filter) {
   const q = (filter || "").toLowerCase();
   if (!q) return items.slice(0, 80);
@@ -1962,9 +3623,24 @@ function filterCompleteItems(items, filter) {
 }
 
 async function resolveConsoleComplete(path) {
+  if (path.kind === "column") return resolveColumnComplete(path);
   const dbSel = document.getElementById("cq-db").value;
   const databases = state.meta?.databases || [];
   const names = path.parts.map(p => p.name);
+  const sqlLocs = tablesFromSql(consoleSql());
+  if (names.length === 1) {
+    const aliasHit = sqlLocs.find((loc) => loc.alias === names[0] || loc.table === names[0]);
+    if (aliasHit) {
+      const schema = aliasHit.schema || document.getElementById("cq-schema")?.value || "";
+      if (schema) {
+        const cols = await columnsForLoc(aliasHit.db || dbSel, schema, aliasHit.table);
+        return {
+          title: `Columns in ${schema}.${aliasHit.table}`,
+          items: filterCompleteItems(columnItemsFor(cols, aliasHit.db || dbSel, {...aliasHit, schema}, false), path.filter),
+        };
+      }
+    }
+  }
   if (!names.length) {
     const schemas = await catalogSchemas(dbSel);
     const dbs = databases.map(name => ({kind: "database", label: name, insert: name, chain: true, db: name}));
@@ -2012,7 +3688,7 @@ async function resolveConsoleComplete(path) {
 async function openConsoleComplete(force) {
   const ta = document.getElementById("cq-sql");
   if (!ta) return;
-  let path = identPathAt(ta.value, ta.selectionStart);
+  let path = completePathAt(ta.value, ta.selectionStart);
   if (!path && force) {
     path = {parts: [], filter: "", start: ta.selectionStart, end: ta.selectionStart, dotted: false, forced: true};
   }
@@ -2088,7 +3764,7 @@ function moveConsoleComplete(delta) {
 function scheduleConsoleComplete() {
   const ta = document.getElementById("cq-sql");
   if (!ta) return;
-  const path = identPathAt(ta.value, ta.selectionStart);
+  const path = completePathAt(ta.value, ta.selectionStart);
   if (path) openConsoleComplete(false);
   else hideConsoleComplete();
 }
@@ -2247,7 +3923,7 @@ document.addEventListener("mousedown", e => {
 });
 if (/Mac|iPhone|iPad/.test(navigator.platform || "")) {
   const hint = document.getElementById("cq-console-hint");
-  if (hint) hint.innerHTML = "Select a statement, then click play, the pop-up run icon, or <kbd>⌘</kbd>+<kbd>Enter</kbd>. Type <code>schema.</code> or <kbd>⌃</kbd>+<kbd>Space</kbd> for tables. <kbd>⌘</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.";
+  if (hint) hint.innerHTML = "Select a statement, then click play, the pop-up run icon, or <kbd>⌘</kbd>+<kbd>Enter</kbd>. Type <code>schema.</code> for tables, or a column after <code>WHERE</code> / <code>ORDER BY</code>. <kbd>⌃</kbd>+<kbd>Space</kbd> opens suggestions. <kbd>⌘</kbd>+<kbd>S</kbd> keeps last work. Console stays SELECT-only.";
   const play = document.getElementById("cq-play");
   if (play) play.title = "Run selected query (⌘+Enter)";
 }
@@ -2256,16 +3932,27 @@ async function runQuery(opts = {}) {
   const popup = !!opts.popup || document.body.classList.contains("cq-fs-on");
   const status = document.getElementById("cq-status");
   const sql = consoleSql();
+  const dbSel = document.getElementById("cq-db");
+  const database = databaseForSql(sql) || (dbSel && dbSel.value) || "";
+  if (dbSel && database && dbSel.value !== database && [...dbSel.options].some((o) => o.value === database)) {
+    dbSel.value = database;
+    loadSchemas();
+  }
   show(status, `<p class="muted">Running query…</p>`);
   try {
     state.cq = await api("/api/query", {
       method: "POST",
       body: JSON.stringify({
-        database: document.getElementById("cq-db").value,
+        database,
         sql,
         row_limit: Number(document.getElementById("cq-limit").value),
       }),
+      timeoutMs: 60000,
     });
+    if (state.cq.database && dbSel && dbSel.value !== state.cq.database && [...dbSel.options].some((o) => o.value === state.cq.database)) {
+      dbSel.value = state.cq.database;
+      loadSchemas();
+    }
     persistConsoleDraft(false);
     if (popup) {
       openResultPopup(state.cq);
@@ -2293,57 +3980,50 @@ document.getElementById("cq-db").addEventListener("change", () => persistConsole
 
 let popZ = 50;
 let popN = 0;
-function downloadRows(rows, name) {
+function downloadRows(rows, name, format) {
+  const kind = format || "json";
+  let body = "";
+  let type = "application/json";
+  let file = name || "custom_query_results.json";
+  if (kind === "csv") {
+    body = rowsToDelimited(rows, ",");
+    type = "text/csv";
+    file = file.replace(/\.json$/i, "") + ".csv";
+  } else if (kind === "tsv") {
+    body = rowsToDelimited(rows, "\t");
+    type = "text/tab-separated-values";
+    file = file.replace(/\.json$/i, "") + ".tsv";
+  } else {
+    body = JSON.stringify(rows, null, 2);
+  }
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(rows, null, 2)], {type:"application/json"}));
-  a.download = name || "custom_query_results.json";
+  a.href = URL.createObjectURL(new Blob([body], {type}));
+  a.download = file;
   a.click();
 }
 function bindResultToolbar(root, rows) {
-  const wrap = root.querySelector(".result-wrap");
-  const exp = root.querySelector("[data-expand-table]");
-  if (exp && wrap) exp.addEventListener("click", () => {
-    wrap.classList.toggle("expanded");
-    exp.textContent = wrap.classList.contains("expanded") ? "Collapse table" : "Expand table";
-  });
-  const pop = root.querySelector("[data-pop-table]");
-  if (pop) pop.addEventListener("click", () => openResultPopup(state.cq));
-  const dl = root.querySelector("[data-dl-table]");
-  if (dl) dl.addEventListener("click", () => downloadRows(rows));
+  bindTables(root);
 }
 function renderQuery() {
   const r = state.cq;
   const status = document.getElementById("cq-status");
   const out = document.getElementById("cq-results");
   show(status, `<p class="muted">${r.row_count} row(s) returned (capped at the row limit).</p>`);
-  let edit = "";
-  if (r.editable && r.rows.length) {
-    const cols = Object.keys(r.rows[0]);
-    const keyDefault = cols.includes("id") ? "id" : cols[0];
-    edit = `<div class="card" style="margin-top:12px">
-      <b>Edit or delete a row in <code>${esc(r.table.schema)}.${esc(r.table.table)}</code></b>
-      <div class="warnbox" style="margin-top:8px">
-        <p class="muted">Select the row to edit</p>
-        <div class="fields">
-          <label>Key column<select id="cq-key-col">${cols.map(c => `<option ${c===keyDefault?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
-          <label>Row to edit<select id="cq-key-val"></select></label>
-        </div>
-      </div>
-      <div id="cq-edit-fields"></div>
-    </div>`;
-  } else if (r.rows.length) {
-    edit = `<p class="muted">Editing is available only for a single-table SELECT.</p>`;
-  }
+  const loc = r.table ? {database: r.database, schema: r.table.schema, table: r.table.table} : null;
+  const editable = !!(r.editable && loc);
+  let extra = "";
+  if (editable) extra = `<div id="cq-inline-confirm"></div><div id="cq-row-hist"></div>`;
+  else if ((r.rows || []).length) extra = `<p class="muted">Editing is available only for a single-table SELECT.</p>`;
   out.innerHTML = `<div class="card result-card">
-    <div class="result-toolbar">
-      <button class="btn" data-expand-table>Expand table</button>
-      <button class="btn" data-pop-table>Pop out</button>
-      ${r.rows.length ? `<button class="btn" data-dl-table>Download JSON</button>` : ""}
-    </div>
-    ${tableHTML(r.rows)}
-  </div>${edit}`;
-  bindResultToolbar(out, r.rows);
-  if (r.editable && r.rows.length) bindCqEdit();
+    ${tableHTML(r.rows || [], {pop: true, loc, editable, columns: r.columns || []})}
+  </div>${extra}`;
+  bindTables(out);
+  if (editable) {
+    const store = tableStoreOf(out.querySelector("[data-result-table]"));
+    const keyCol = store?.keyCol;
+    const keyVal = store?.rows?.[0] ? store.rows[0][keyCol] : "";
+    if (keyCol) loadCqHist(keyCol, keyVal == null ? "" : String(keyVal));
+  }
 }
 function openResultPopup(result) {
   const layer = document.getElementById("cq-pop-layer");
@@ -2367,13 +4047,16 @@ function openResultPopup(result) {
     <button type="button" class="btn" data-pop-dl>JSON</button>
     <button type="button" class="btn" data-pop-close>Close</button>
   </div>
-  <div class="cq-pop-body">${tableHTML(result.rows || [])}</div>`;
+  <div class="cq-pop-body">${tableHTML(result.rows || [], {loc: result.table ? {database: result.database, schema: result.table.schema, table: result.table.table} : null, editable: !!(result.editable && result.table), columns: result.columns || []})}</div>`;
   layer.appendChild(el);
+  bindTables(el);
   el.addEventListener("mousedown", () => { popZ += 1; el.style.zIndex = String(popZ); });
   el.querySelector("[data-pop-close]").addEventListener("click", () => el.remove());
   el.querySelector("[data-pop-expand]").addEventListener("click", ev => {
-    el.classList.toggle("expanded");
-    ev.currentTarget.textContent = el.classList.contains("expanded") ? "Restore" : "Expand";
+    const on = !el.classList.contains("expanded");
+    el.classList.toggle("expanded", on);
+    ev.currentTarget.textContent = on ? "Restore" : "Expand";
+    el.querySelectorAll(".result-frame").forEach((fr) => setTableExpanded(fr, on));
   });
   el.querySelector("[data-pop-dl]").addEventListener("click", () => downloadRows(result.rows || []));
   const head = el.querySelector(".cq-pop-head");
@@ -2462,9 +4145,9 @@ function confirmCqSave(row, keyCol, keyVal) {
 }
 
 function bindTypedConfirm(box, phraseId, keyId, goId, expectedPhrase, expectedKey, onGo) {
-  const phrase = document.getElementById(phraseId);
-  const key = document.getElementById(keyId);
-  const go = document.getElementById(goId);
+  const phrase = (box && box.querySelector("#" + phraseId)) || document.getElementById(phraseId);
+  const key = (box && box.querySelector("#" + keyId)) || document.getElementById(keyId);
+  const go = (box && box.querySelector("#" + goId)) || document.getElementById(goId);
   function sync() {
     go.disabled = phrase.value !== expectedPhrase || key.value !== String(expectedKey);
   }
@@ -2474,13 +4157,16 @@ function bindTypedConfirm(box, phraseId, keyId, goId, expectedPhrase, expectedKe
   go.onclick = onGo;
 }
 
-function confirmCqDelete(row, keyCol, keyVal) {
-  const box = document.getElementById("cq-save-confirm");
-  const cols = Object.keys(row);
-  show(box, `<div class="warnbox">
-    <p><b>Delete this row permanently</b> from <code>${esc(state.cq.database)}.${esc(state.cq.table.schema)}.${esc(state.cq.table.table)}</code> where <code>${esc(keyCol)} = ${esc(keyVal)}</code>.</p>
-    <p class="muted">Type <code>DELETE</code> and the key value to enable confirm. This removes one row, not the table. The full row is stored in history so it can be restored.</p>
-    <pre>${esc(JSON.stringify(row, null, 2))}</pre>
+function confirmCqDelete(row, keyCol, keyVal, box, loc, onDone, opts = {}) {
+  loc = loc || {database: state.cq?.database, schema: state.cq?.table?.schema, table: state.cq?.table?.table};
+  const frame = opts.frame || (box && box.closest("[data-result-table]")) || document.querySelector("[data-result-table]");
+  const body = `<div class="warnbox">
+    <p><b>Delete this row permanently</b> from <code>${esc(loc.database)}.${esc(loc.schema)}.${esc(loc.table)}</code> where <code>${esc(keyCol)} = ${esc(keyVal)}</code>.</p>
+    <p class="muted">Type <code>DELETE</code> and the key value to confirm. One row is removed; history can restore it.</p>
+    <details>
+      <summary class="muted">Row snapshot</summary>
+      <pre>${esc(prettyJson(row))}</pre>
+    </details>
     <div class="fields">
       <label>Type DELETE<input id="cq-del-phrase" autocomplete="off" spellcheck="false" /></label>
       <label>Type ${esc(keyCol)}<input id="cq-del-key" autocomplete="off" spellcheck="false" /></label>
@@ -2489,22 +4175,42 @@ function confirmCqDelete(row, keyCol, keyVal) {
       <button class="btn danger" id="cq-del-yes" disabled>Confirm delete</button>
       <button class="btn" id="cq-del-no">Cancel</button>
     </div>
-  </div>`);
-  document.getElementById("cq-del-no").addEventListener("click", () => show(box, ""));
+  </div>`;
+  const pop = openActionPop({
+    frame,
+    kind: "delete",
+    mode: "delete",
+    title: "Confirm delete",
+    anchor: opts.anchor || document.querySelector("[data-row-del]") || box,
+    wide: true,
+    focus: "#cq-del-phrase",
+    body,
+  });
+  box = (pop && (pop.querySelector(".cell-pop-body") || pop)) || box;
+  if (!box) return;
+  box.querySelector("#cq-del-no")?.addEventListener("click", hideCellPop);
   bindTypedConfirm(box, "cq-del-phrase", "cq-del-key", "cq-del-yes", "DELETE", keyVal, async () => {
     try {
-      await api("/api/generic-row/delete", {method: "POST", body: JSON.stringify({
-        database: state.cq.database, schema: state.cq.table.schema, table: state.cq.table.table,
-        key_column: keyCol, key_value: String(keyVal),
-        confirm_phrase: document.getElementById("cq-del-phrase").value,
-        confirm_key: document.getElementById("cq-del-key").value,
-        row,
-      })});
-      show(box, `<div class="ok">Deleted row ${esc(keyCol)}=${esc(keyVal)}. Restore it from Row history or Table history.</div>`);
-      loadCqHist(keyCol, keyVal);
-      if (crudTemplates) loadTableHist();
-    } catch (e) { show(box, `<div class="err">${esc(e.message)}</div>`); }
+      if (!loc.demo) {
+        await api("/api/generic-row/delete", {method: "POST", body: JSON.stringify({
+          database: loc.database, schema: loc.schema, table: loc.table,
+          key_column: keyCol, key_value: String(keyVal),
+          confirm_phrase: box.querySelector("#cq-del-phrase").value,
+          confirm_key: box.querySelector("#cq-del-key").value,
+          row,
+        })});
+      }
+      box.innerHTML = loc.demo
+        ? `<div class="ok">Demo delete only — not written to the database.</div>`
+        : `<div class="ok">Deleted row ${esc(keyCol)}=${esc(keyVal)}. Restore it from Row history or Table history.</div>`;
+      if (typeof onDone === "function") onDone();
+      if (!loc.demo) {
+        loadCqHist(keyCol, keyVal);
+        if (crudTemplates) loadTableHist();
+      }
+    } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
   });
+  focusConfirmBox(box, "#cq-del-phrase");
 }
 
 function confirmCqRestoreDelete(entryId, keyCol, keyVal) {
@@ -2715,6 +4421,48 @@ document.getElementById("oh-q")?.addEventListener("input", () => {
   ohState.timer = setTimeout(loadOverallHistory, 220);
 });
 
+bindCellUi();
+function demoSortRows() {
+  const ids = [1004, 1001, 1007, 1000, 1006, 1002, 1005, 1003];
+  const names = ["Zebra", "Apple", "Middle", "Oak", "Birch", "Peak", "Lake", "Canyon"];
+  const amounts = [50, 1207, 3, 999, 88, 1500, 12, 400];
+  const active = [false, true, true, false, true, false, false, true];
+  return ids.map((id, i) => ({
+    id: `L-${id}`,
+    record_name: names[i],
+    active: active[i],
+    amount: amounts[i],
+    payload: {senderLoanId: `S${i}`, flags: {ok: true, hop: i}, tags: ["qa", "cam"]},
+    extra_xml: `<loan id="${id}"><status>open</status><note>Nested value ${i}</note></loan>`,
+    note: "Demo rows — click a column header to sort.",
+    c7: `col7-${i}`, c8: `col8-${i}`, c9: `col9-${i}`, c10: `col10-${i}`,
+    c11: `col11-${i}`, c12: `col12-${i}`, c13: `col13-${i}`, c14: `col14-${i}`,
+  }));
+}
+function loadDemoSortTable() {
+  const queryTab = document.querySelector('.tab[data-tab="query"]');
+  if (queryTab) queryTab.click();
+  const status = document.getElementById("cq-status");
+  if (status) status.innerHTML = `<p class="muted">Demo table — click JSON or XML for a popup. Double-click a cell to edit in a popup. + / − and Submit use popups. No database required.</p>`;
+  const out = document.getElementById("cq-results");
+  if (out) {
+    const rows = demoSortRows();
+    const loc = {database: "demo", schema: "cam", table: "loan_folder_mapping"};
+    state.cq = {
+      rows,
+      columns: Object.keys(rows[0] || {}),
+      editable: true,
+      table: {schema: loc.schema, table: loc.table},
+      database: loc.database,
+      row_count: rows.length,
+      sql: "-- demo table",
+    };
+    out.innerHTML = tableHTML(rows, {loc, editable: true, demo: true, pop: true});
+    bindTables(out);
+  }
+}
+document.getElementById("cq-demo-table")?.addEventListener("click", loadDemoSortTable);
+if (/[?&]demo=wide\b/.test(location.search || "")) loadDemoSortTable();
 boot().catch(e => setBanner("err", e.message));
 </script>
 </body>

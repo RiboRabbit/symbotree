@@ -12,6 +12,8 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+import subprocess
+import threading
 from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parents[1]
@@ -20,11 +22,16 @@ sys.path.insert(0, str(HERE))
 from loan_id_resolver import (  # noqa: E402
     BLOB_COLUMN_TYPES,
     HERE,
+    MASTER_DB,
     MatchResult,
+    mapping_lookup_databases,
+    run_search,
+    find_carbn_loan_ids,
     app_dir,
     build_probe_sql,
     build_static_candidates,
     detect_single_table,
+    bind_query_catalog,
     extract_linked_ids,
     group_candidates_by_table,
     invalidate_schema_cache,
@@ -130,6 +137,85 @@ def test_pooler_mode_and_cache_invalidate(monkeypatch=None) -> None:
             os.environ["PGPOOL_MODE"] = old_mode
 
 
+def test_connect_postgres_session_listener_does_not_deadlock() -> None:
+    """First session-mode checkout used to hold _POOLS_LOCK while starting
+    the schema LISTEN thread, which re-acquired the same lock and hung
+    search / custom query / schema browse forever."""
+    import loan_id_resolver as lir
+
+    class FakeConn:
+        closed = False
+
+        def rollback(self) -> None:
+            return None
+
+        def set_session(self, **kwargs: object) -> None:
+            return None
+
+        def close(self) -> None:
+            return None
+
+    class FakePool:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            self._conn = FakeConn()
+
+        def getconn(self) -> FakeConn:
+            return self._conn
+
+        def putconn(self, conn: object) -> None:
+            return None
+
+        def closeall(self) -> None:
+            return None
+
+    started: list[str] = []
+
+    def fake_ensure(cfg: object) -> None:
+        # Reproduces the old listener: it takes _POOLS_LOCK. Must not run
+        # while connect_postgres still holds that lock.
+        with lir._POOLS_LOCK:
+            started.append(getattr(cfg, "dbname", ""))
+
+    lir._POOLS.clear()
+    old_bouncer = os.environ.get("PGBOUNCER")
+    old_mode = os.environ.get("PGPOOL_MODE")
+    os.environ.pop("PGBOUNCER", None)
+    os.environ["PGPOOL_MODE"] = "session"
+    try:
+        with patch.object(lir.psycopg2.pool, "ThreadedConnectionPool", FakePool), patch.object(
+            lir, "_ensure_schema_listener", fake_ensure
+        ):
+            cfg = lir.DBConfig(host="127.0.0.1", port=5432, user="u", password="p", dbname="carbn_qa")
+            done = threading.Event()
+            holder: list[object] = []
+            error: list[BaseException] = []
+
+            def worker() -> None:
+                try:
+                    holder.append(lir.connect_postgres(cfg))
+                    done.set()
+                except BaseException as exc:  # noqa: BLE001
+                    error.append(exc)
+                    done.set()
+
+            thread = threading.Thread(target=worker)
+            thread.start()
+            assert done.wait(2.0), "connect_postgres deadlocked on schema listener lock"
+            assert not error, error[0] if error else None
+            assert started == ["carbn_qa"]
+            holder[0].close()  # type: ignore[union-attr]
+    finally:
+        lir._POOLS.clear()
+        if old_bouncer is None:
+            os.environ.pop("PGBOUNCER", None)
+        else:
+            os.environ["PGBOUNCER"] = old_bouncer
+        if old_mode is None:
+            os.environ.pop("PGPOOL_MODE", None)
+        else:
+            os.environ["PGPOOL_MODE"] = old_mode
+
+
 def test_validate_readonly_select_accepts_select_and_with() -> None:
     assert validate_readonly_select("SELECT 1") == "SELECT 1"
     assert "SELECT" in validate_readonly_select("WITH x AS (SELECT 1) SELECT * FROM x")
@@ -206,6 +292,181 @@ def test_detect_single_table() -> None:
     assert detect_single_table("SELECT * FROM cam.a JOIN cam.b ON true") is None
     assert detect_single_table("SELECT * FROM loan_folder_mapping") is None
     assert detect_single_table("SELECT * FROM cam.a, cam.b") is None
+
+
+def test_bind_query_catalog_strips_cluster_database() -> None:
+    db, sql = bind_query_catalog(
+        "select * from carbn_dev.cam.loan_folder_mapping order by created_at desc limit 5",
+        "carbn_qa",
+    )
+    assert db == "carbn_dev"
+    assert "carbn_dev." not in sql
+    assert "cam.loan_folder_mapping" in sql
+    db2, sql2 = bind_query_catalog("select * from cam.loan_folder_mapping", "carbn_qa")
+    assert db2 == "carbn_qa"
+    assert "cam.loan_folder_mapping" in sql2
+    db3, sql3 = bind_query_catalog(
+        'select * from "carbn_dev".cam.loan_folder_mapping',
+        "carbn_qa",
+    )
+    assert db3 == "carbn_dev"
+    assert sql3 == "select * from cam.loan_folder_mapping"
+    db4, sql4 = bind_query_catalog(
+        "select 'carbn_dev.cam.x' as label from cam.t",
+        "carbn_qa",
+    )
+    assert db4 == "carbn_qa"
+    assert "carbn_dev.cam.x" in sql4
+    try:
+        bind_query_catalog(
+            "select * from carbn_dev.cam.a join carbn_qa.cam.b on true",
+            "carbn_qa",
+        )
+    except ValueError as exc:
+        assert "more than one database" in str(exc)
+    else:
+        raise AssertionError("mixed databases must fail")
+    rewritten = bind_query_catalog(
+        "select * from carbn_dev.cam.loan_folder_mapping order by created_at desc limit 5",
+        "carbn_dev",
+    )[1]
+    assert detect_single_table(rewritten) == {
+        "schema": "cam",
+        "table": "loan_folder_mapping",
+    }
+
+
+def test_find_carbn_loan_ids_key_column_skips_lookup() -> None:
+    ids, origins = find_carbn_loan_ids({}, "L-DEV-1", "carbn_loan_id")
+    assert ids == ["L-DEV-1"]
+    assert origins == {}
+
+
+def test_run_search_fans_out_when_master_mapping_misses() -> None:
+    import loan_id_resolver as lir
+
+    hit = MatchResult(
+        database="carbn_dev",
+        schema="cam",
+        table="loan_folder_mapping",
+        matched_column="carbn_loan_id",
+        matched_value="L-DEV-1",
+        rows=[{"carbn_loan_id": "L-DEV-1"}],
+        matched_values=["L-DEV-1"],
+    )
+
+    def fake_search(db_name, shared_creds, ids_to_match, dynamic=False):
+        if db_name == "carbn_dev":
+            return [hit], []
+        return [], []
+
+    with patch.object(lir, "find_carbn_loan_ids", return_value=([], {})), \
+            patch.object(lir, "search_database", side_effect=fake_search):
+        result = lir.run_search(
+            {},
+            "L-DEV-1",
+            databases=["carbn_qa", "carbn_dev"],
+            max_hops=0,
+            search_mode="static",
+        )
+    assert result["match_count"] == 1
+    assert "No carbn_loan_id found" not in (result.get("message") or "")
+    assert "L-DEV-1" in result["resolved_carbn_loan_ids"]
+    assert result["resolved_id_databases"].get("L-DEV-1") == "carbn_dev"
+    assert result["databases_searched"] == ["carbn_qa", "carbn_dev"]
+
+
+def test_mapping_lookup_databases_honors_selected_filters() -> None:
+    assert mapping_lookup_databases(fallback_dbs=["carbn_dev"]) == ["carbn_dev"]
+    assert mapping_lookup_databases(db_name="carbn_dev") == ["carbn_dev"]
+    assert mapping_lookup_databases(
+        db_name="carbn_dev", fallback_dbs=["carbn_qa", "carbn_dev"],
+    ) == ["carbn_dev", "carbn_qa"]
+    assert mapping_lookup_databases() == [MASTER_DB]
+
+
+def test_fetch_loan_folder_mapping_row_skips_qa_when_dev_selected() -> None:
+    import loan_id_resolver as lir
+
+    seen: list[str] = []
+
+    class FakeCursor:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc: object) -> bool:
+            return False
+
+        def execute(self, *args: object, **kwargs: object) -> None:
+            return None
+
+        def fetchone(self):
+            return {"carbn_loan_id": "L-DEV-1"} if seen[-1] == "carbn_dev" else None
+
+    class FakeConn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc: object) -> bool:
+            return False
+
+        def set_session(self, **kwargs: object) -> None:
+            return None
+
+        def cursor(self, **kwargs: object) -> FakeCursor:
+            return FakeCursor()
+
+    def fake_connect(cfg):
+        seen.append(cfg.dbname)
+        return FakeConn()
+
+    creds = {"host": "h", "port": 5432, "user": "u", "password": "p"}
+    with patch.object(lir, "connect", side_effect=fake_connect):
+        row = lir.fetch_loan_folder_mapping_row(
+            creds, "L-DEV-1", db_name=None, fallback_dbs=["carbn_dev"],
+        )
+    assert seen == ["carbn_dev"]
+    assert row is not None
+    assert row["_database"] == "carbn_dev"
+
+    seen.clear()
+    with patch.object(lir, "connect", side_effect=fake_connect):
+        lir.fetch_loan_folder_mapping_row(creds, "L-QA", db_name=None, fallback_dbs=None)
+    assert seen == [MASTER_DB]
+
+
+def test_get_loan_http_uses_comma_separated_selected_databases() -> None:
+    import app as appmod
+    from fastapi.testclient import TestClient
+
+    captured: dict[str, object] = {}
+
+    def fake_creds():
+        return {"host": "h", "port": 5432, "user": "u", "password": "p"}
+
+    def fake_fetch(creds, loan_id, db_name=None, fallback_dbs=None):
+        captured["db_name"] = db_name
+        captured["fallback"] = list(fallback_dbs or [])
+        return {"carbn_loan_id": loan_id, "status": "open", "_database": db_name or "carbn_dev"}
+
+    with patch.object(appmod, "_creds", fake_creds), \
+            patch.object(appmod, "fetch_loan_folder_mapping_row", side_effect=fake_fetch):
+        client = TestClient(appmod.app)
+        resp = client.get(
+            "/api/loan/L-DEV-1",
+            params={"db": "carbn_dev", "databases": "carbn_dev"},
+        )
+        assert resp.status_code == 200
+        assert captured["db_name"] == "carbn_dev"
+        assert captured["fallback"] == ["carbn_dev"]
+        assert MASTER_DB not in captured["fallback"]
+        assert resp.json()["database"] == "carbn_dev"
+        assert resp.json()["row"]["carbn_loan_id"] == "L-DEV-1"
+        empty = client.get("/api/loan/L-QA")
+        assert empty.status_code == 200
+        assert captured["db_name"] is None
+        assert captured["fallback"] == []
+    assert appmod.SearchRequest(value="x").search_mode == "static"
 
 
 def test_extract_linked_ids_skips_noisy_reference_columns() -> None:
@@ -612,6 +873,10 @@ def test_health_and_meta_without_database() -> None:
         assert b"cq-delete-row" in page.content
         assert b"data-crud=\"create\"" in page.content
         assert b"id=\"cq-tpl-create\"" in page.content
+        assert b"id=\"cq-tpl-copy\"" in page.content
+        assert b"function openSidebarInsert" in page.content
+        assert b"function flashSidebarCopied" in page.content
+        assert b"Run Read" in page.content
         assert b"id=\"cq-table-hist\"" in page.content
         assert b"id=\"cq-crud-confirm\"" in page.content
         assert b"loadTableHist" in page.content
@@ -630,9 +895,65 @@ def test_health_and_meta_without_database() -> None:
         assert b"id=\"cq-fs\"" in page.content or b'id="cq-fs"' in page.content
         assert b"id=\"cq-pop-layer\"" in page.content or b'id="cq-pop-layer"' in page.content
         assert b"result-wrap" in page.content
+        assert b"overflow-x: auto" in page.content
+        assert b"grid-template-columns: minmax(0, 1fr)" in page.content
+        assert b'style="grid-template-columns:1fr"' not in page.content
+        assert b"classifyValue" in page.content
+        assert b"sqlInsertForRows" in page.content
+        assert b"function sqlInsertBlank" in page.content
+        assert b"function gridTemplateSql" in page.content
+        assert b"function flashCopied" in page.content
+        assert b"data-expand-table" in page.content
+        assert b"function setTableExpanded" in page.content
+        assert b"preferTableExpanded" in page.content
+        assert b".cq-pop-body .result-wrap.expanded" in page.content
+        assert b".cq-pop.expanded .result-wrap" in page.content
+        assert b"data-tpl-menu" in page.content
+        assert b"data-tpl=\"insert\"" in page.content
+        assert b"data-insert-sql" not in page.content
+        assert b"data-result-table" in page.content
+        assert b"data-insert-row" in page.content
+        assert b"function parseTypedValue" in page.content
+        assert b"function startCellEdit" in page.content
+        assert b"function confirmInlineSave" in page.content
+        assert b"data-row-save" in page.content
+        assert b"data-row-del" in page.content
+        assert b"function openActionPop" in page.content
+        assert b"popKeepUntil" in page.content
+        assert b"function focusConfirmBox" in page.content
+        assert b'focusConfirmBox(box, "#cq-del-phrase")' in page.content
+        assert b"Double-click a cell to edit in a popup" in page.content
+        assert b"data-row-inspect" in page.content
+        assert b"data-inspect-body" in page.content
+        assert b"Double-click a cell to edit" in page.content
+        assert b'addEventListener("dblclick"' in page.content
+        assert b"function prettyJson" in page.content
+        assert b"function structuredPopBody" in page.content
+        assert b"function placeNearRect" in page.content
+        assert b"if (info.kind === \"json\" || info.kind === \"xml\") openCellPop(td)" in page.content
+        assert b"data-find-toggle" in page.content
+        assert b"cycleColumnSort" in page.content
+        assert b"compareValues" in page.content
+        assert b"Click to sort" in page.content
+        assert b"th:first-child { z-index: 3; background: #f1f5f9; }" in page.content
+        assert b"id=\"cq-demo-table\"" in page.content
+        assert b"function demoSortRows" in page.content
+        assert b"function loadDemoSortTable" in page.content
+        assert b"editable: true, demo: true" in page.content or b"editable: true, demo: true, pop: true" in page.content
+        assert b'database: "demo"' in page.content or b"database: \"demo\"" in page.content
+        assert b"Zebra" in page.content
+        assert b"1207" in page.content
         assert b"saveConsoleDraft" in page.content or b"persistConsoleDraft" in page.content
         assert b"openResultPopup" in page.content
         assert b"identPathAt" in page.content
+        assert b"columnClauseAt" in page.content
+        assert b"completePathAt" in page.content
+        assert b"resolveColumnComplete" in page.content
+        assert b"resolved_id_databases" in page.content
+        assert b'value="static" checked' in page.content
+        assert b'value="auto" checked' not in page.content
+        assert b'q.set("databases", dbs.join(","))' in page.content
+        assert b"databaseForSql" in page.content
         assert b"openConsoleComplete" in page.content
         assert b"id=\"cq-complete\"" in page.content or b'id="cq-complete"' in page.content
         assert b"/api/columns" in page.content
@@ -654,6 +975,12 @@ def test_health_and_meta_without_database() -> None:
         assert b"Tables cannot be dropped" in page.content
         assert b"id=\"cred-engine\"" in page.content
         assert b"fillDatabaseLists" in page.content
+        assert b"AbortController" in page.content
+        assert b"apiErrorMessage" in page.content
+        assert b"id=\"cq-schema-status\"" in page.content or b"id='cq-schema-status'" in page.content
+        assert b"timeoutMs" in page.content
+        assert b"could not reach the Loan ID Resolver service" in page.content
+        assert b"Loading schemas" in page.content
         assert b"MySQL" in page.content
         assert b"id=\"tab-history\"" in page.content
         assert b"loadOverallHistory" in page.content
@@ -1196,18 +1523,240 @@ def test_require_typed_confirmation_and_snapshot() -> None:
     assert diffs["name"]["new"] is None
 
 
+def test_column_sort_cycle_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("function compareValues")
+    end = html.index("function bindOneTable")
+    helpers = html[start:end]
+    script = r"""
+function valueText(v) {
+  if (v == null) return "";
+  if (typeof v === "object") {
+    try { return JSON.stringify(v); } catch { return String(v); }
+  }
+  return String(v);
+}
+function displayRowValue(store, ri, col) {
+  if (store.edits && store.edits[ri] && Object.prototype.hasOwnProperty.call(store.edits[ri], col)) {
+    return store.edits[ri][col];
+  }
+  const row = store.rows[ri];
+  return row ? row[col] : null;
+}
+""" + helpers + r"""
+const rows = [
+  {id: "L-1002", amount: 1202, record_name: "Folder 2"},
+  {id: "L-1000", amount: 1200, record_name: "Folder 0"},
+  {id: "L-1001", amount: 1201, record_name: "Folder 1"},
+];
+const cols = ["id", "amount", "record_name"];
+const store = {rows, cols};
+const ths = cols.map((name, i) => {
+  const attrs = {};
+  return {
+    dataset: {c: String(i)},
+    setAttribute(k, v) { attrs[k] = v; },
+    removeAttribute(k) { delete attrs[k]; },
+    getAttribute(k) { return attrs[k]; },
+  };
+});
+const trs = rows.map((_, i) => ({dataset: {r: String(i)}}));
+const tbody = {
+  nodes: [...trs],
+  querySelectorAll() { return this.nodes; },
+  appendChild(tr) {
+    this.nodes = this.nodes.filter((n) => n !== tr);
+    this.nodes.push(tr);
+    return tr;
+  },
+};
+const frame = {
+  dataset: {},
+  querySelector(sel) { if (sel === "tbody") return tbody; return null; },
+  querySelectorAll(sel) { if (sel === "th[data-c]") return ths; return []; },
+};
+function tableStoreOf() { return store; }
+function ids() { return tbody.nodes.map((tr) => rows[Number(tr.dataset.r)].id); }
+
+cycleColumnSort(frame, 1);
+if (ids().join(",") !== "L-1000,L-1001,L-1002") throw new Error("asc amount: " + ids());
+if (ths[1].getAttribute("aria-sort") !== "ascending") throw new Error("asc aria");
+cycleColumnSort(frame, 1);
+if (ids().join(",") !== "L-1002,L-1001,L-1000") throw new Error("desc amount: " + ids());
+if (ths[1].getAttribute("aria-sort") !== "descending") throw new Error("desc aria");
+cycleColumnSort(frame, 1);
+if (ids().join(",") !== "L-1002,L-1000,L-1001") throw new Error("original: " + ids());
+if (ths[1].getAttribute("aria-sort")) throw new Error("cleared aria");
+cycleColumnSort(frame, 2);
+if (ids().join(",") !== "L-1000,L-1001,L-1002") throw new Error("asc name: " + ids());
+cycleColumnSort(frame, 0);
+if (ids().join(",") !== "L-1000,L-1001,L-1002") throw new Error("switch col: " + ids());
+console.log("ok");
+"""
+    proc = subprocess.run(
+        ["node", "-e", script],
+        cwd=str(HERE),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
+def test_demo_sort_rows_are_unsorted() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("function demoSortRows")
+    end = html.index("function loadDemoSortTable")
+    script = html[start:end] + "const rows = demoSortRows(); console.log(JSON.stringify(rows.map(r => [r.id, r.amount, r.record_name])));"
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+    rows = json.loads(proc.stdout.strip().splitlines()[-1])
+    ids = [r[0] for r in rows]
+    amounts = [r[1] for r in rows]
+    names = [r[2] for r in rows]
+    assert ids != sorted(ids)
+    assert amounts != sorted(amounts)
+    assert names != sorted(names)
+    assert "L-1000" in ids and "Zebra" in names and 1207 in amounts
+
+
+def test_sql_column_complete_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("function readIdentBack")
+    end = html.index("function quoteCompleteIdent")
+    script = html[start:end] + r"""
+function check(name, cond) { if (!cond) throw new Error(name); }
+const where = "SELECT * FROM cam.loan_folder_mapping WHERE ";
+const wp = completePathAt(where, where.length);
+check("where kind", wp && wp.kind === "column" && wp.filter === "");
+const whereCol = "SELECT * FROM cam.loan_folder_mapping WHERE amo";
+const wc = completePathAt(whereCol, whereCol.length);
+check("where filter", wc && wc.kind === "column" && wc.filter === "amo");
+const order = "SELECT * FROM cam.t ORDER BY amount";
+const op = completePathAt(order, order.length);
+check("order by", op && op.kind === "column" && op.filter === "amount");
+const order2 = "SELECT * FROM cam.t ORDER BY amount, ";
+check("order comma", completePathAt(order2, order2.length)?.kind === "column");
+const grp = "SELECT * FROM cam.t GROUP BY ";
+check("group by", completePathAt(grp, grp.length)?.kind === "column");
+const and = "SELECT * FROM cam.t WHERE id = 1 AND ";
+check("and", completePathAt(and, and.length)?.kind === "column");
+const fromDot = "SELECT * FROM cam.";
+const fd = completePathAt(fromDot, fromDot.length);
+check("from dotted", fd && fd.dotted && fd.kind !== "column");
+const sel = "SELECT nam";
+check("select list", completePathAt(sel, sel.length)?.filter === "nam");
+const star = "SELECT * ";
+check("select star", completePathAt(star, star.length) == null);
+const locs = tablesFromSql("SELECT * FROM cam.loan_folder_mapping m JOIN other.foo f ON f.id = m.id");
+check("tables", locs.length === 2 && locs[0].alias === "m" && locs[1].table === "foo" && locs[1].schema === "other");
+const three = tablesFromSql("select * from carbn_dev.cam.loan_folder_mapping order by created_at desc limit 5");
+check("three-part", three.length === 1 && three[0].db === "carbn_dev" && three[0].schema === "cam" && three[0].table === "loan_folder_mapping");
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
+def test_parse_typed_value_and_key_guess_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("function guessKeyCol")
+    end = html.index("function cellEditorHTML")
+    script = html[start:end] + r"""
+const cols = ["carbn_loan_id", "status", "amount"];
+if (guessKeyCol(cols) !== "carbn_loan_id") throw new Error("key " + guessKeyCol(cols));
+if (guessKeyCol(["name", "loan_id"]) !== "loan_id") throw new Error("idish");
+if (parseTypedValue("bool", "true", false) !== true) throw new Error("bool true");
+if (parseTypedValue("bool", "FALSE", false) !== false) throw new Error("bool false");
+if (parseTypedValue("bool", "x", true) !== null) throw new Error("bool null");
+if (parseTypedValue("number", "12.5", false) !== 12.5) throw new Error("number");
+const obj = parseTypedValue("json", '{"a":1}', false);
+if (obj.a !== 1) throw new Error("json");
+if (parseTypedValue("text", "hi", false) !== "hi") throw new Error("text");
+if (!valuesEqual(null, null)) throw new Error("null eq");
+if (prettyJson('{"a":1}') !== '{\n  "a": 1\n}') throw new Error("pretty " + prettyJson('{"a":1}'));
+if (prettyJson(null) !== "null") throw new Error("pretty null");
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
+def test_structured_pop_body_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    esc = html[html.index("function esc("):html.index("function cell(")]
+    classify = html[html.index("function classifyValue"):html.index("function cellMarkup")]
+    pretty = html[html.index("function prettyJson"):html.index("function parseTypedValue")]
+    body = html[html.index("function structuredPopBody"):html.index("function openCellPop")]
+    script = esc + classify + pretty + body + r"""
+const json = classifyValue({senderLoanId: "S0", flags: {ok: true}, tags: ["qa"]});
+const jsonHtml = structuredPopBody(json);
+if (json.kind !== "json") throw new Error("kind " + json.kind);
+if (!jsonHtml.includes("cell-kv")) throw new Error("missing kv");
+if (!jsonHtml.includes("senderLoanId")) throw new Error("missing key");
+if (!jsonHtml.includes("flags")) throw new Error("missing flags");
+if (!jsonHtml.includes("[1]")) throw new Error("missing tags preview");
+const xml = classifyValue('<loan id="1"><status>open</status></loan>');
+const xmlHtml = structuredPopBody(xml);
+if (xml.kind !== "xml") throw new Error("xml kind " + xml.kind);
+if (!xmlHtml.includes("&lt;status&gt;")) throw new Error("xml body " + xmlHtml);
+if (xmlHtml.includes("cell-kv")) throw new Error("xml should not use kv");
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
+def test_grid_template_sql_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("function sqlIdent")
+    end = html.index("function columnKinds")
+    script = "const state = {meta: {engine: 'postgres'}};\n" + html[start:end] + r"""
+const loc = {schema: "cam", table: "loan_folder_mapping"};
+const row = {id: "L-1", status: "open"};
+const blank = sqlInsertBlank(["id", "status"], loc);
+if (!blank.includes('INSERT INTO "cam"."loan_folder_mapping"')) throw new Error("blank insert " + blank);
+if (!blank.includes("NULL, NULL")) throw new Error("blank vals " + blank);
+const sel = sqlSelectForLoc(loc, ["id", "status"]);
+if (!sel.startsWith('SELECT "id", "status" FROM "cam"."loan_folder_mapping"')) throw new Error("select " + sel);
+const upd = sqlUpdateForRow(row, loc, "id");
+if (!upd.includes('UPDATE "cam"."loan_folder_mapping" SET "status" = \'open\'')) throw new Error("update " + upd);
+if (!upd.includes('WHERE "id" = \'L-1\'')) throw new Error("update where " + upd);
+const del = sqlDeleteForRow(row, loc, "id");
+if (del !== 'DELETE FROM "cam"."loan_folder_mapping" WHERE "id" = \'L-1\';') throw new Error("delete " + del);
+const ins = sqlInsertForRows([row], loc);
+if (!ins.includes("VALUES")) throw new Error("insert rows " + ins);
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
 def main() -> int:
     tests = [
         test_group_candidates_collapses_columns_per_table,
         test_select_columns_for_probe_drops_blobs_keeps_ids,
         test_build_probe_sql_has_no_star,
         test_pooler_mode_and_cache_invalidate,
+        test_connect_postgres_session_listener_does_not_deadlock,
         test_validate_readonly_select_accepts_select_and_with,
         test_validate_readonly_select_rejects_writes_and_stacks,
         test_lint_readonly_select_reports_errors_and_warnings,
         test_select_console_statement,
         test_build_crud_templates_quotes_and_verbs,
         test_detect_single_table,
+        test_bind_query_catalog_strips_cluster_database,
+        test_find_carbn_loan_ids_key_column_skips_lookup,
+        test_run_search_fans_out_when_master_mapping_misses,
+        test_mapping_lookup_databases_honors_selected_filters,
+        test_fetch_loan_folder_mapping_row_skips_qa_when_dev_selected,
+        test_get_loan_http_uses_comma_separated_selected_databases,
         test_extract_linked_ids_skips_noisy_reference_columns,
         test_recent_queries_roundtrip,
         test_console_draft_roundtrip,
@@ -1228,6 +1777,12 @@ def main() -> int:
         test_delete_generic_row_refuses_blank_key,
         test_overall_history_merges_sources,
         test_require_typed_confirmation_and_snapshot,
+        test_column_sort_cycle_js,
+        test_demo_sort_rows_are_unsorted,
+        test_sql_column_complete_js,
+        test_parse_typed_value_and_key_guess_js,
+        test_structured_pop_body_js,
+        test_grid_template_sql_js,
     ]
     failed = 0
     for fn in tests:
