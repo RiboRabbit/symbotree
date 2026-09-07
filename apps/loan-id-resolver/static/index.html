@@ -1770,7 +1770,7 @@ function tableHTML(rows, opts = {}) {
       ${templateMenu}
       ${gridBtns}
       ${consoleBtn}
-      <button type="button" class="btn" data-expand-table aria-expanded="false">Expand</button>
+      ${opts.inPopup ? "" : `<button type="button" class="btn" data-expand-table aria-expanded="false">Expand</button>`}
       ${popBtn}
     </div>
     ${hint}
@@ -2175,7 +2175,7 @@ function bindOneTable(frame) {
     }
     setTableExpanded(frame, !frame.classList.contains("expanded"));
   });
-  if (preferTableExpanded) setTableExpanded(frame, true);
+  if (preferTableExpanded && !frame.closest(".cq-pop")) setTableExpanded(frame, true);
   frame.querySelector("[data-pop-table]")?.addEventListener("click", () => openResultPopup(state.cq));
   frame.addEventListener("mouseover", (ev) => {
     if (store.editable) return;
@@ -4491,7 +4491,7 @@ function openResultPopup(result) {
     <button type="button" class="btn" data-pop-dl>JSON</button>
     <button type="button" class="btn" data-pop-close>Close</button>
   </div>
-  <div class="cq-pop-body">${tableHTML(result.rows || [], {loc: queryTableLoc(result), editable: !!queryTableLoc(result), columns: result.columns || []})}</div>`;
+  <div class="cq-pop-body">${tableHTML(result.rows || [], {loc: queryTableLoc(result), editable: !!queryTableLoc(result), columns: result.columns || [], inPopup: true})}</div>`;
   layer.appendChild(el);
   bindTables(el);
   el.addEventListener("mousedown", () => { popZ += 1; el.style.zIndex = String(popZ); });

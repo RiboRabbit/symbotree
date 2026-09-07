@@ -929,6 +929,10 @@ def test_health_and_meta_without_database() -> None:
         assert b"data-expand-table" in page.content
         assert b"function setTableExpanded" in page.content
         assert b"preferTableExpanded" in page.content
+        assert b"opts.inPopup" in page.content
+        assert b"inPopup: true" in page.content
+        assert b'data-pop-expand' in page.content
+        assert b"preferTableExpanded && !frame.closest(\".cq-pop\")" in page.content
         assert b"data-focus-console" in page.content
         assert b"function focusQueryConsole" in page.content
         assert b"function setResultFullscreen" in page.content
