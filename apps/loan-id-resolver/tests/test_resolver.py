@@ -27,6 +27,7 @@ from loan_id_resolver import (  # noqa: E402
     build_probe_sql,
     build_static_candidates,
     detect_single_table,
+    bind_query_catalog,
     extract_linked_ids,
     group_candidates_by_table,
     invalidate_schema_cache,
@@ -287,6 +288,48 @@ def test_detect_single_table() -> None:
     assert detect_single_table("SELECT * FROM cam.a JOIN cam.b ON true") is None
     assert detect_single_table("SELECT * FROM loan_folder_mapping") is None
     assert detect_single_table("SELECT * FROM cam.a, cam.b") is None
+
+
+def test_bind_query_catalog_strips_cluster_database() -> None:
+    db, sql = bind_query_catalog(
+        "select * from carbn_dev.cam.loan_folder_mapping order by created_at desc limit 5",
+        "carbn_qa",
+    )
+    assert db == "carbn_dev"
+    assert "carbn_dev." not in sql
+    assert "cam.loan_folder_mapping" in sql
+    db2, sql2 = bind_query_catalog("select * from cam.loan_folder_mapping", "carbn_qa")
+    assert db2 == "carbn_qa"
+    assert "cam.loan_folder_mapping" in sql2
+    db3, sql3 = bind_query_catalog(
+        'select * from "carbn_dev".cam.loan_folder_mapping',
+        "carbn_qa",
+    )
+    assert db3 == "carbn_dev"
+    assert sql3 == "select * from cam.loan_folder_mapping"
+    db4, sql4 = bind_query_catalog(
+        "select 'carbn_dev.cam.x' as label from cam.t",
+        "carbn_qa",
+    )
+    assert db4 == "carbn_qa"
+    assert "carbn_dev.cam.x" in sql4
+    try:
+        bind_query_catalog(
+            "select * from carbn_dev.cam.a join carbn_qa.cam.b on true",
+            "carbn_qa",
+        )
+    except ValueError as exc:
+        assert "more than one database" in str(exc)
+    else:
+        raise AssertionError("mixed databases must fail")
+    rewritten = bind_query_catalog(
+        "select * from carbn_dev.cam.loan_folder_mapping order by created_at desc limit 5",
+        "carbn_dev",
+    )[1]
+    assert detect_single_table(rewritten) == {
+        "schema": "cam",
+        "table": "loan_folder_mapping",
+    }
 
 
 def test_extract_linked_ids_skips_noisy_reference_columns() -> None:
@@ -736,6 +779,7 @@ def test_health_and_meta_without_database() -> None:
         assert b"columnClauseAt" in page.content
         assert b"completePathAt" in page.content
         assert b"resolveColumnComplete" in page.content
+        assert b"databaseForSql" in page.content
         assert b"openConsoleComplete" in page.content
         assert b"id=\"cq-complete\"" in page.content or b'id="cq-complete"' in page.content
         assert b"/api/columns" in page.content
@@ -1427,6 +1471,8 @@ const star = "SELECT * ";
 check("select star", completePathAt(star, star.length) == null);
 const locs = tablesFromSql("SELECT * FROM cam.loan_folder_mapping m JOIN other.foo f ON f.id = m.id");
 check("tables", locs.length === 2 && locs[0].alias === "m" && locs[1].table === "foo" && locs[1].schema === "other");
+const three = tablesFromSql("select * from carbn_dev.cam.loan_folder_mapping order by created_at desc limit 5");
+check("three-part", three.length === 1 && three[0].db === "carbn_dev" && three[0].schema === "cam" && three[0].table === "loan_folder_mapping");
 console.log("ok");
 """
     proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
@@ -1447,6 +1493,7 @@ def main() -> int:
         test_select_console_statement,
         test_build_crud_templates_quotes_and_verbs,
         test_detect_single_table,
+        test_bind_query_catalog_strips_cluster_database,
         test_extract_linked_ids_skips_noisy_reference_columns,
         test_recent_queries_roundtrip,
         test_console_draft_roundtrip,

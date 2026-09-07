@@ -74,6 +74,7 @@ from loan_id_resolver import (
     require_typed_confirmation,
     snapshot_row_diffs,
     run_custom_query,
+    bind_query_catalog,
     run_search,
     save_recent_queries,
     update_generic_row,
@@ -462,11 +463,13 @@ def custom_query(req: QueryRequest) -> Dict[str, Any]:
         raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Query failed: {exc}") from exc
-    add_recent_query(req.database, req.sql)
-    table_info = detect_single_table(req.sql)
+    used_db = result.get("database") or req.database
+    add_recent_query(used_db, req.sql)
+    _, exec_sql = bind_query_catalog(req.sql, req.database)
+    table_info = detect_single_table(exec_sql)
     result["editable"] = bool(table_info)
     result["table"] = table_info
-    result["database"] = req.database
+    result["database"] = used_db
     result["sql"] = req.sql
     return result
 

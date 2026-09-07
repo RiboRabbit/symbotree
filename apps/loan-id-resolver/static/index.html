@@ -2425,18 +2425,42 @@ function completePathAt(text, cursor) {
 
 function tablesFromSql(sql) {
   const out = [];
-  const re = /\b(?:FROM|JOIN)\s+(?:((?:"[^"]+"|[A-Za-z_][\w$]*))\.)?((?:"[^"]+"|[A-Za-z_][\w$]*))(?:\s+(?:AS\s+)?((?:"[^"]+"|[A-Za-z_][\w$]*)))?/gi;
+  const re = /\b(?:FROM|JOIN)\s+(?:((?:"[^"]+"|[A-Za-z_][\w$]*))\.)?((?:"[^"]+"|[A-Za-z_][\w$]*))(?:\.((?:"[^"]+"|[A-Za-z_][\w$]*)))?(?:\s+(?:AS\s+)?((?:"[^"]+"|[A-Za-z_][\w$]*)))?/gi;
   const stop = /^(WHERE|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|CROSS|ON|SELECT|ORDER|GROUP|LIMIT|HAVING|SET|AND|OR|UNION|WHEN|AS)$/i;
+  const dbs = new Set((typeof state !== "undefined" && state.meta && state.meta.databases) || []);
+  const unquote = (s) => (s || "").replace(/"/g, "");
   let m;
   while ((m = re.exec(sql || ""))) {
-    const schema = m[1] ? m[1].replace(/"/g, "") : "";
-    const table = m[2].replace(/"/g, "");
-    if (stop.test(table)) continue;
-    let alias = m[3] ? m[3].replace(/"/g, "") : "";
+    const a = unquote(m[1]);
+    const b = unquote(m[2]);
+    const c = unquote(m[3]);
+    if (stop.test(b) || (c && stop.test(c))) continue;
+    let db = "";
+    let schema = "";
+    let table = "";
+    if (c) {
+      db = a;
+      schema = b;
+      table = c;
+    } else if (a && dbs.has(a)) {
+      db = a;
+      table = b;
+    } else {
+      schema = a;
+      table = b;
+    }
+    if (!table || stop.test(table)) continue;
+    let alias = unquote(m[4]);
     if (!alias || stop.test(alias)) alias = table;
-    out.push({schema, table, alias});
+    out.push({db, schema, table, alias});
   }
   return out;
+}
+
+function databaseForSql(sql) {
+  const named = [...new Set(tablesFromSql(sql).map((loc) => loc.db).filter(Boolean))];
+  if (named.length === 1) return named[0];
+  return document.getElementById("cq-db")?.value || "";
 }
 
 function quoteCompleteIdent(name) {
@@ -2600,9 +2624,9 @@ async function resolveColumnComplete(path) {
   const seen = new Set();
   const items = [];
   for (const loc of locs.slice(0, 8)) {
-    const cols = await columnsForLoc(dbSel, loc.schema, loc.table);
+    const cols = await columnsForLoc(loc.db || dbSel, loc.schema, loc.table);
     const qualify = locs.length > 1;
-    for (const it of columnItemsFor(cols, dbSel, loc, qualify)) {
+    for (const it of columnItemsFor(cols, loc.db || dbSel, loc, qualify)) {
       const key = it.insert.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
@@ -2634,10 +2658,10 @@ async function resolveConsoleComplete(path) {
     if (aliasHit) {
       const schema = aliasHit.schema || document.getElementById("cq-schema")?.value || "";
       if (schema) {
-        const cols = await columnsForLoc(dbSel, schema, aliasHit.table);
+        const cols = await columnsForLoc(aliasHit.db || dbSel, schema, aliasHit.table);
         return {
           title: `Columns in ${schema}.${aliasHit.table}`,
-          items: filterCompleteItems(columnItemsFor(cols, dbSel, {...aliasHit, schema}, false), path.filter),
+          items: filterCompleteItems(columnItemsFor(cols, aliasHit.db || dbSel, {...aliasHit, schema}, false), path.filter),
         };
       }
     }
@@ -2933,17 +2957,27 @@ async function runQuery(opts = {}) {
   const popup = !!opts.popup || document.body.classList.contains("cq-fs-on");
   const status = document.getElementById("cq-status");
   const sql = consoleSql();
+  const dbSel = document.getElementById("cq-db");
+  const database = databaseForSql(sql) || (dbSel && dbSel.value) || "";
+  if (dbSel && database && dbSel.value !== database && [...dbSel.options].some((o) => o.value === database)) {
+    dbSel.value = database;
+    loadSchemas();
+  }
   show(status, `<p class="muted">Running query…</p>`);
   try {
     state.cq = await api("/api/query", {
       method: "POST",
       body: JSON.stringify({
-        database: document.getElementById("cq-db").value,
+        database,
         sql,
         row_limit: Number(document.getElementById("cq-limit").value),
       }),
       timeoutMs: 60000,
     });
+    if (state.cq.database && dbSel && dbSel.value !== state.cq.database && [...dbSel.options].some((o) => o.value === state.cq.database)) {
+      dbSel.value = state.cq.database;
+      loadSchemas();
+    }
     persistConsoleDraft(false);
     if (popup) {
       openResultPopup(state.cq);

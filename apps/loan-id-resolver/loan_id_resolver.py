@@ -1738,6 +1738,100 @@ def build_crud_templates(
     }
 
 
+_CATALOG_IDENT_RE = re.compile(r'(?:"(?:[^"]|"")+"|[A-Za-z_][\w$]*)')
+
+
+def _unquote_sql_ident(raw: str) -> str:
+    raw = (raw or "").strip()
+    if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"':
+        return raw[1:-1].replace('""', '"')
+    return raw
+
+
+def bind_query_catalog(
+    sql: str,
+    selected_db: str,
+    databases: Optional[Iterable[str]] = None,
+) -> Tuple[str, str]:
+    """Postgres cannot run ``db.schema.table`` (cross-database references).
+
+    If the statement names a known cluster database, connect there and drop
+    that qualifier so ``carbn_dev.cam.loan_folder_mapping`` becomes
+    ``cam.loan_folder_mapping`` on a ``carbn_dev`` connection. MySQL already
+    accepts a database prefix, so it is left unchanged.
+    """
+    if db_engine() == ENGINE_MYSQL:
+        return selected_db, sql
+    known = {name for name in (databases or []) if name}
+    known.update(listed_databases())
+    known.update(ALL_DATABASES)
+    if selected_db:
+        known.add(selected_db)
+
+    named: List[str] = []
+    out: List[str] = []
+    i = 0
+    n = len(sql or "")
+    while i < n:
+        if sql.startswith("--", i):
+            j = sql.find("\n", i)
+            j = n if j < 0 else j
+            out.append(sql[i:j])
+            i = j
+            continue
+        if sql.startswith("/*", i):
+            j = sql.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append(sql[i:j])
+            i = j
+            continue
+        if sql[i] == "'":
+            j = i + 1
+            while j < n:
+                if sql[j] == "'":
+                    if j + 1 < n and sql[j + 1] == "'":
+                        j += 2
+                        continue
+                    j += 1
+                    break
+                j += 1
+            out.append(sql[i:j])
+            i = j
+            continue
+        ident = _CATALOG_IDENT_RE.match(sql, i)
+        if ident:
+            j = ident.end()
+            if j < n and sql[j] == ".":
+                ident2 = _CATALOG_IDENT_RE.match(sql, j + 1)
+                if ident2:
+                    k = ident2.end()
+                    if k < n and sql[k] == ".":
+                        ident3 = _CATALOG_IDENT_RE.match(sql, k + 1)
+                        if ident3:
+                            db_name = _unquote_sql_ident(ident.group(0))
+                            if db_name in known:
+                                named.append(db_name)
+                                out.append(sql[j + 1:ident3.end()])
+                                i = ident3.end()
+                                continue
+            out.append(ident.group(0))
+            i = ident.end()
+            continue
+        out.append(sql[i])
+        i += 1
+
+    rewritten = "".join(out)
+    unique = list(dict.fromkeys(named))
+    if len(unique) > 1:
+        raise ValueError(
+            "This statement names more than one database ("
+            + ", ".join(unique)
+            + "). Postgres cannot query two databases in one statement; "
+            "run each SELECT separately."
+        )
+    return (unique[0] if unique else selected_db), rewritten
+
+
 def run_custom_query(
     shared_creds: Dict[str, Any],
     db_name: str,
@@ -1748,9 +1842,10 @@ def run_custom_query(
     {"columns": [...], "rows": [...], "row_count": N}. Raises ValueError
     for a rejected query, psycopg2.Error for a query that fails at the
     database (bad syntax, missing table, etc.)."""
-    clean_sql = validate_readonly_select(sql)
+    target_db, exec_sql = bind_query_catalog(sql, db_name)
+    clean_sql = validate_readonly_select(exec_sql)
 
-    cfg = DBConfig(dbname=db_name, **shared_creds)
+    cfg = DBConfig(dbname=target_db, **shared_creds)
     with connect(cfg) as conn:
         conn.set_session(readonly=True, autocommit=True)  # DB-level backstop against writes
         if db_engine() == ENGINE_MYSQL:
@@ -1762,7 +1857,7 @@ def run_custom_query(
                 columns = list(rows[0].keys()) if rows else (
                     [d[0] for d in (cur.description or [])]
                 )
-            return {"columns": columns, "rows": rows, "row_count": len(rows)}
+            return {"columns": columns, "rows": rows, "row_count": len(rows), "database": target_db}
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             # Wrap in an outer LIMIT regardless of whether the user's own
             # query already has one -- this is a hard cap, not a
@@ -1787,7 +1882,7 @@ def run_custom_query(
                 [d.name for d in cur.description] if cur.description else []
             )
 
-    return {"columns": columns, "rows": rows, "row_count": len(rows)}
+    return {"columns": columns, "rows": rows, "row_count": len(rows), "database": target_db}
 
 
 # ---------------------------------------------------------------------------
