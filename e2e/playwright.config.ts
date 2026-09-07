@@ -10,11 +10,15 @@ const loanUrl =
 const canvasUrl = process.env.STORY_CANVAS_URL || `http://127.0.0.1:${canvasPort}`;
 const startLoan = !process.env.LOAN_ID_RESOLVER_URL;
 const startCanvas = !process.env.STORY_CANVAS_URL;
-const canvasData = path.join(os.tmpdir(), "story-canvas-e2e");
+const canvasData = path.join(
+  os.tmpdir(),
+  `story-canvas-e2e-${process.pid}-${Date.now()}`,
+);
 
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: false,
+  workers: 1,
   forbidOnly: !!process.env.CI,
   retries: 0,
   timeout: 30_000,
