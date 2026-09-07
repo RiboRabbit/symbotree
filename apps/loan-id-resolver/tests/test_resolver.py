@@ -940,6 +940,8 @@ def test_health_and_meta_without_database() -> None:
         assert b"max-height: min(40vh, 22rem)" in page.content
         assert b".cq-pop-body .result-wrap.expanded" in page.content
         assert b".cq-pop.expanded .result-wrap" in page.content
+        assert b".cq-pop:not(.expanded) .result-wrap.expanded" in page.content
+        assert b"max-height: min(52vh, 24rem) !important" in page.content
         assert b"data-tpl-menu" in page.content
         assert b"data-tpl=\"insert\"" in page.content
         assert b"data-insert-sql" not in page.content
