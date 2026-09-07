@@ -938,6 +938,7 @@
             <button class="btn primary" id="cq-run">Run query</button>
             <button class="btn" id="cq-run-pop">Run in pop-up</button>
             <button class="btn" id="cq-save">Save</button>
+            <button class="btn" id="cq-demo-table" type="button" title="Load unsorted demo rows to try column sort">Demo table</button>
           </div>
         </div>
       </div>
@@ -3257,29 +3258,36 @@ document.getElementById("oh-q")?.addEventListener("input", () => {
 });
 
 bindCellUi();
-if (/[?&]demo=wide\b/.test(location.search || "")) {
+function demoSortRows() {
+  const ids = [1004, 1001, 1007, 1000, 1006, 1002, 1005, 1003];
+  const names = ["Zebra", "Apple", "Middle", "Oak", "Birch", "Peak", "Lake", "Canyon"];
+  const amounts = [50, 1207, 3, 999, 88, 1500, 12, 400];
+  const active = [false, true, true, false, true, false, false, true];
+  return ids.map((id, i) => ({
+    id: `L-${id}`,
+    record_name: names[i],
+    active: active[i],
+    amount: amounts[i],
+    payload: {senderLoanId: `S${i}`, flags: {ok: true, hop: i}, tags: ["qa", "cam"]},
+    extra_xml: `<loan id="${id}"><status>open</status><note>Nested value ${i}</note></loan>`,
+    note: "Demo rows — click a column header to sort.",
+    c7: `col7-${i}`, c8: `col8-${i}`, c9: `col9-${i}`, c10: `col10-${i}`,
+    c11: `col11-${i}`, c12: `col12-${i}`, c13: `col13-${i}`, c14: `col14-${i}`,
+  }));
+}
+function loadDemoSortTable() {
   const queryTab = document.querySelector('.tab[data-tab="query"]');
   if (queryTab) queryTab.click();
-  const rows = [];
-  for (let i = 0; i < 8; i += 1) {
-    rows.push({
-      id: `L-${1000 + i}`,
-      record_name: `Folder ${i}`,
-      active: i % 2 === 0,
-      amount: 1200 + i,
-      payload: {senderLoanId: `S${i}`, flags: {ok: true, hop: i}, tags: ["qa", "cam"]},
-      extra_xml: `<loan id="${i}"><status>open</status><note>Nested value ${i}</note></loan>`,
-      note: "Wide row preview — click JSON/XML cells, hover for Copy/Search.",
-      c7: `col7-${i}`, c8: `col8-${i}`, c9: `col9-${i}`, c10: `col10-${i}`,
-      c11: `col11-${i}`, c12: `col12-${i}`, c13: `col13-${i}`, c14: `col14-${i}`,
-    });
-  }
+  const status = document.getElementById("cq-status");
+  if (status) status.innerHTML = `<p class="muted">Demo table — click any column header to sort (asc, desc, original). No database required.</p>`;
   const out = document.getElementById("cq-results");
   if (out) {
-    out.innerHTML = tableHTML(rows, {loc: {schema: "cam", table: "loan_folder_mapping"}});
+    out.innerHTML = tableHTML(demoSortRows(), {loc: {schema: "cam", table: "loan_folder_mapping"}});
     bindTables(out);
   }
 }
+document.getElementById("cq-demo-table")?.addEventListener("click", loadDemoSortTable);
+if (/[?&]demo=wide\b/.test(location.search || "")) loadDemoSortTable();
 boot().catch(e => setBanner("err", e.message));
 </script>
 </body>

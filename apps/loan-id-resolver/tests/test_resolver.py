@@ -722,6 +722,11 @@ def test_health_and_meta_without_database() -> None:
         assert b"compareValues" in page.content
         assert b"Click to sort" in page.content
         assert b"th:first-child { z-index: 3; background: #f1f5f9; }" in page.content
+        assert b"id=\"cq-demo-table\"" in page.content
+        assert b"function demoSortRows" in page.content
+        assert b"function loadDemoSortTable" in page.content
+        assert b"Zebra" in page.content
+        assert b"1207" in page.content
         assert b"saveConsoleDraft" in page.content or b"persistConsoleDraft" in page.content
         assert b"openResultPopup" in page.content
         assert b"identPathAt" in page.content
@@ -1368,6 +1373,24 @@ console.log("ok");
         raise AssertionError(proc.stderr or proc.stdout)
 
 
+def test_demo_sort_rows_are_unsorted() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("function demoSortRows")
+    end = html.index("function loadDemoSortTable")
+    script = html[start:end] + "const rows = demoSortRows(); console.log(JSON.stringify(rows.map(r => [r.id, r.amount, r.record_name])));"
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+    rows = json.loads(proc.stdout.strip().splitlines()[-1])
+    ids = [r[0] for r in rows]
+    amounts = [r[1] for r in rows]
+    names = [r[2] for r in rows]
+    assert ids != sorted(ids)
+    assert amounts != sorted(amounts)
+    assert names != sorted(names)
+    assert "L-1000" in ids and "Zebra" in names and 1207 in amounts
+
+
 def main() -> int:
     tests = [
         test_group_candidates_collapses_columns_per_table,
@@ -1402,6 +1425,7 @@ def main() -> int:
         test_overall_history_merges_sources,
         test_require_typed_confirmation_and_snapshot,
         test_column_sort_cycle_js,
+        test_demo_sort_rows_are_unsorted,
     ]
     failed = 0
     for fn in tests:
