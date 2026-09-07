@@ -80,6 +80,13 @@ impl CapabilityRequirements {
 pub trait IntentBackend: Send + Sync {
     fn kind(&self) -> BackendKind;
 
+    /// Backend that actually produced intents. Defaults to [`Self::kind`].
+    /// Cloud/Local override this to [`BackendKind::Mock`] while interpret
+    /// still delegates (ENGINE-405: no authority laundering).
+    fn actual_kind(&self) -> BackendKind {
+        self.kind()
+    }
+
     /// Interpret a ranked/thresholded symbol stream into abstract surgery intents.
     fn interpret(
         &self,
@@ -124,13 +131,9 @@ impl IntentBackend for MockBackend {
             push_symbol_intent(ranked, &mut seen, &mut intents);
         }
 
-        // A hash or rank is not a vulnerability. Inventing secure_node on the
-        // highest-ranked symbol would ask SMT to prove a fabricated repair.
-        if intents.is_empty() {
-            return Err(BackendError::EmptyIntents {
-                kind: BackendKind::Mock,
-            });
-        }
+        // ENGINE-405: a completed search with no supported pattern is success,
+        // not a backend crash and not a proof of safety. Callers read
+        // `no_supported_match` on the routing report.
         Ok(intents)
     }
 }
@@ -264,6 +267,10 @@ impl IntentBackend for LocalLlmBackend {
         BackendKind::Local
     }
 
+    fn actual_kind(&self) -> BackendKind {
+        BackendKind::Mock
+    }
+
     fn interpret(
         &self,
         stream: &RankedSymbolStream,
@@ -309,6 +316,10 @@ impl Default for CloudLlmBackend {
 impl IntentBackend for CloudLlmBackend {
     fn kind(&self) -> BackendKind {
         BackendKind::Cloud
+    }
+
+    fn actual_kind(&self) -> BackendKind {
+        BackendKind::Mock
     }
 
     fn interpret(
@@ -428,13 +439,11 @@ mod tests {
     fn mock_refuses_invented_intent_on_benign_hashed_symbol() {
         let backend = MockBackend;
         let stream = stream_with("printf", IntentOp::Call);
-        let err = backend.interpret(&stream, &[]).unwrap_err();
-        assert!(matches!(
-            err,
-            BackendError::EmptyIntents {
-                kind: BackendKind::Mock
-            }
-        ));
-        assert!(!format!("{err}").contains("secure_node"));
+        let intents = backend.interpret(&stream, &[]).unwrap();
+        assert!(
+            intents.is_empty(),
+            "expected no invented repair, got {intents:?}"
+        );
+        assert_eq!(backend.actual_kind(), BackendKind::Mock);
     }
 }

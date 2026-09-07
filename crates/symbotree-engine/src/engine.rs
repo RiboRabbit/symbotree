@@ -88,14 +88,28 @@ impl Default for EngineOptions {
     }
 }
 
+fn default_actual_backend() -> BackendKind {
+    BackendKind::Mock
+}
+
 /// Full report from one routing pass (CLI / orchestrator facing).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IntentRoutingReport {
     pub path: String,
     pub language: String,
+    /// Requested / selected backend (router decision).
     pub backend: BackendKind,
+    /// Interpreter that actually produced intents (ENGINE-405).
+    #[serde(default = "default_actual_backend")]
+    pub actual_backend: BackendKind,
     pub routing: RoutingDecision,
     pub intents: Vec<SurgeryIntent>,
+    /// Successful empty search: no supported insecure/alloc/risk pattern.
+    #[serde(default)]
+    pub no_supported_match: bool,
+    /// STREAM-302 dropped nodes; the ranked view is not the whole program.
+    #[serde(default)]
+    pub observation_partial: bool,
     pub attention: AttentionPass,
     pub vram: VramSnapshot,
     pub symbol_count: usize,
@@ -264,7 +278,10 @@ impl NeuralEngine {
             path: stream.path.clone(),
             language: stream.language.as_str().to_string(),
             backend: backend.kind(),
+            actual_backend: backend.actual_kind(),
             routing: decision,
+            no_supported_match: intents.is_empty(),
+            observation_partial: stream.pre_threshold_count > stream.symbols.len(),
             intents,
             attention,
             vram: self.kv.snapshot(),
