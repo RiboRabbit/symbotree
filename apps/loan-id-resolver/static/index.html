@@ -757,8 +757,15 @@
       white-space: pre-wrap;
       word-break: break-word;
     }
-    .result-confirm { margin-top: 8px; }
-    .result-confirm .warnbox { padding: 8px 10px; }
+    .result-confirm:empty { display: none; }
+    .result-confirm { margin: 8px 0; }
+    .result-confirm .warnbox {
+      padding: 8px 10px;
+      outline: none;
+    }
+    .result-confirm:focus-within .warnbox {
+      box-shadow: 0 0 0 2px #93c5fd;
+    }
     .result-confirm pre {
       max-height: 8rem;
       overflow: auto;
@@ -1348,13 +1355,13 @@ function tableHTML(rows, opts = {}) {
       ${popBtn}
     </div>
     ${hint}
+    <div class="result-confirm" data-row-confirm></div>
     <div class="result-find" hidden>
       <input data-find type="search" placeholder="Search these rows" />
       <span class="muted" data-find-count></span>
     </div>
     <div class="result-wrap"><table class="result-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
     ${inspect}
-    <div class="result-confirm" data-row-confirm></div>
   </div>`;
 }
 function displayRowValue(store, ri, col) {
@@ -2080,6 +2087,23 @@ function apiErrorMessage(err) {
   return msg || "Request failed.";
 }
 function show(el, html) { el.innerHTML = html; }
+function focusConfirmBox(box, selector) {
+  if (!box) return;
+  hideCellPop();
+  const frame = box.closest("[data-result-table]");
+  const inspect = frame && frame.querySelector("[data-row-inspect]");
+  if (inspect) inspect.hidden = true;
+  try { box.scrollIntoView({behavior: "smooth", block: "nearest"}); } catch (_) {}
+  const el = (selector && box.querySelector(selector)) || box.querySelector("input:not([type=hidden]), textarea, button");
+  if (el && typeof el.focus === "function") {
+    try { el.focus({preventScroll: true}); } catch (_) { el.focus(); }
+  }
+}
+function restoreInspect(box) {
+  const frame = box && box.closest("[data-result-table]");
+  const inspect = frame && frame.querySelector("[data-row-inspect]");
+  if (inspect) inspect.hidden = false;
+}
 function setBanner(kind, msg) {
   show(document.getElementById("cred-banner"), msg ? `<div class="${kind}" style="margin:12px 24px">${esc(msg)}</div>` : "");
 }
@@ -3818,7 +3842,7 @@ function confirmCqDelete(row, keyCol, keyVal, box, loc, onDone) {
       <button class="btn" id="cq-del-no">Cancel</button>
     </div>
   </div>`);
-  box.querySelector("#cq-del-no").addEventListener("click", () => show(box, ""));
+  box.querySelector("#cq-del-no").addEventListener("click", () => { show(box, ""); restoreInspect(box); });
   bindTypedConfirm(box, "cq-del-phrase", "cq-del-key", "cq-del-yes", "DELETE", keyVal, async () => {
     try {
       if (!loc.demo) {
@@ -3833,13 +3857,16 @@ function confirmCqDelete(row, keyCol, keyVal, box, loc, onDone) {
       show(box, loc.demo
         ? `<div class="ok">Demo delete only — not written to the database.</div>`
         : `<div class="ok">Deleted row ${esc(keyCol)}=${esc(keyVal)}. Restore it from Row history or Table history.</div>`);
+      restoreInspect(box);
       if (typeof onDone === "function") onDone();
+      try { box.scrollIntoView({behavior: "smooth", block: "nearest"}); } catch (_) {}
       if (!loc.demo) {
         loadCqHist(keyCol, keyVal);
         if (crudTemplates) loadTableHist();
       }
     } catch (e) { show(box, `<div class="err">${esc(e.message)}</div>`); }
   });
+  focusConfirmBox(box, "#cq-del-phrase");
 }
 
 function confirmCqRestoreDelete(entryId, keyCol, keyVal) {
