@@ -1764,6 +1764,16 @@ console.log("ok");
         raise AssertionError(proc.stderr or proc.stdout)
 
 
+def test_result_table_has_no_key_dropdown() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    assert "function guessKeyCol" in html
+    assert "keyCol: guessKeyCol(cols)" in html
+    assert '<select data-key-col>' not in html
+    assert "Key <select data-key-col>" not in html
+    toolbar = html[html.index("class=\"result-toolbar\"") : html.index("data-find-toggle")]
+    assert "data-key-col" not in toolbar
+
+
 def test_parse_typed_value_and_key_guess_js() -> None:
     html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
     start = html.index("function guessKeyCol")
@@ -2008,6 +2018,7 @@ def main() -> int:
         test_demo_sort_rows_are_unsorted,
         test_sql_column_complete_js,
         test_select_console_statement_js,
+        test_result_table_has_no_key_dropdown,
         test_parse_typed_value_and_key_guess_js,
         test_structured_pop_body_js,
         test_grid_template_sql_js,

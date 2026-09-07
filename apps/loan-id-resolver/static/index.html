@@ -1736,8 +1736,7 @@ function tableHTML(rows, opts = {}) {
       <button type="button" class="btn icon danger" data-row-del title="Delete selected row" disabled>−</button>
       <button type="button" class="btn primary" data-row-save disabled>Submit</button>
       <button type="button" class="btn" data-row-revert disabled>Revert</button>` : "";
-  const keySel = editable ? `<label class="muted">Key <select data-key-col>${cols.map(c => `<option${c === store.keyCol ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>` : "";
-  const hint = editable ? `<p class="muted" data-edit-hint>${opts.demo
+  const hint = editable ? `<p class="muted" data-edit-hint>${opts.demo}
     ? "Demo table — click JSON or XML for a popup. Double-click a cell to edit in a popup. + / − and Submit also use popups and stay in the browser."
     : "Click JSON or XML for a popup. Double-click a cell to edit in a popup. + inserts, − deletes, and Submit saves — each in a popup."}</p>` : "";
   const inspect = editable ? `<div class="result-inspect" data-row-inspect>
@@ -1756,7 +1755,6 @@ function tableHTML(rows, opts = {}) {
       <button type="button" class="btn" data-col-next title="Next columns">›</button>
       <select data-col-jump title="Jump to column">${jump}</select>
       <span class="muted" data-row-count>${cols.length} col · ${(rows || []).length} row</span>
-      ${keySel}
       <span class="grow"></span>
       <button type="button" class="btn" data-find-toggle>Find</button>
       <div class="dl-menu">
@@ -2152,13 +2150,6 @@ function bindOneTable(frame) {
       closeGridMenus();
       await copyText(sql, btn);
     });
-  });
-  frame.querySelector("[data-key-col]")?.addEventListener("change", (ev) => {
-    store.keyCol = ev.target.value;
-    const row = store.rows[0];
-    if (row && document.getElementById("cq-row-hist")) {
-      loadCqHist(store.keyCol, row[store.keyCol] == null ? "" : String(row[store.keyCol]));
-    }
   });
   frame.querySelector("[data-focus-console]")?.addEventListener("click", (ev) => {
     ev.preventDefault();
