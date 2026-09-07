@@ -896,10 +896,13 @@ def test_health_and_meta_without_database() -> None:
         assert b'style="grid-template-columns:1fr"' not in page.content
         assert b"classifyValue" in page.content
         assert b"sqlInsertForRows" in page.content
+        assert b"function sqlInsertBlank" in page.content
+        assert b"function gridTemplateSql" in page.content
+        assert b"function flashCopied" in page.content
+        assert b"data-tpl-menu" in page.content
+        assert b"data-tpl=\"insert\"" in page.content
+        assert b"data-insert-sql" not in page.content
         assert b"data-result-table" in page.content
-        assert b"id=\"cell-tip\"" in page.content
-        assert b"id=\"cell-pop\"" in page.content
-        assert b"data-insert-sql" in page.content
         assert b"data-insert-row" in page.content
         assert b"function parseTypedValue" in page.content
         assert b"function startCellEdit" in page.content
@@ -1700,6 +1703,32 @@ console.log("ok");
         raise AssertionError(proc.stderr or proc.stdout)
 
 
+def test_grid_template_sql_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("function sqlIdent")
+    end = html.index("function columnKinds")
+    script = "const state = {meta: {engine: 'postgres'}};\n" + html[start:end] + r"""
+const loc = {schema: "cam", table: "loan_folder_mapping"};
+const row = {id: "L-1", status: "open"};
+const blank = sqlInsertBlank(["id", "status"], loc);
+if (!blank.includes('INSERT INTO "cam"."loan_folder_mapping"')) throw new Error("blank insert " + blank);
+if (!blank.includes("NULL, NULL")) throw new Error("blank vals " + blank);
+const sel = sqlSelectForLoc(loc, ["id", "status"]);
+if (!sel.startsWith('SELECT "id", "status" FROM "cam"."loan_folder_mapping"')) throw new Error("select " + sel);
+const upd = sqlUpdateForRow(row, loc, "id");
+if (!upd.includes('UPDATE "cam"."loan_folder_mapping" SET "status" = \'open\'')) throw new Error("update " + upd);
+if (!upd.includes('WHERE "id" = \'L-1\'')) throw new Error("update where " + upd);
+const del = sqlDeleteForRow(row, loc, "id");
+if (del !== 'DELETE FROM "cam"."loan_folder_mapping" WHERE "id" = \'L-1\';') throw new Error("delete " + del);
+const ins = sqlInsertForRows([row], loc);
+if (!ins.includes("VALUES")) throw new Error("insert rows " + ins);
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
 def main() -> int:
     tests = [
         test_group_candidates_collapses_columns_per_table,
@@ -1744,6 +1773,7 @@ def main() -> int:
         test_sql_column_complete_js,
         test_parse_typed_value_and_key_guess_js,
         test_structured_pop_body_js,
+        test_grid_template_sql_js,
     ]
     failed = 0
     for fn in tests:

@@ -836,10 +836,12 @@
     .dl-menu-pop {
       position: absolute; right: 0; top: calc(100% + 4px); z-index: 5;
       background: #fff; border: 1px solid var(--line); border-radius: 6px;
-      box-shadow: var(--shadow); min-width: 9rem; padding: 4px;
+      box-shadow: var(--shadow); min-width: 11rem; padding: 4px;
     }
     .dl-menu-pop[hidden] { display: none; }
     .dl-menu-pop button { display: block; width: 100%; text-align: left; }
+    .btn.copied, .dl-menu-pop button.copied { color: var(--ok-ink); font-weight: 650; }
+    [data-tpl-status] { font-size: 12px; color: var(--ok-ink); font-weight: 650; white-space: nowrap; }
     #cq-pop-layer {
       position: fixed;
       inset: 0;
@@ -1174,6 +1176,84 @@ function sqlInsertForRows(rows, loc) {
   const values = rows.map(row => `(${cols.map(c => sqlLiteral(row[c])).join(", ")})`).join(",\n");
   return `INSERT INTO ${ident} (${colSql})\nVALUES\n${values};`;
 }
+function sqlInsertBlank(cols, loc) {
+  const schema = (loc && loc.schema) || "schema";
+  const table = (loc && loc.table) || "table";
+  const ident = `${sqlIdent(schema)}.${sqlIdent(table)}`;
+  const names = (cols && cols.length) ? cols : ["col"];
+  return `INSERT INTO ${ident} (${names.map(sqlIdent).join(", ")})\nVALUES\n(${names.map(() => "NULL").join(", ")});`;
+}
+function sqlSelectForLoc(loc, cols) {
+  const schema = (loc && loc.schema) || "schema";
+  const table = (loc && loc.table) || "table";
+  const ident = `${sqlIdent(schema)}.${sqlIdent(table)}`;
+  const colSql = (cols && cols.length) ? cols.map(sqlIdent).join(", ") : "*";
+  return `SELECT ${colSql} FROM ${ident} LIMIT 100;`;
+}
+function sqlUpdateForRow(row, loc, keyCol, cols) {
+  const schema = (loc && loc.schema) || "schema";
+  const table = (loc && loc.table) || "table";
+  const ident = `${sqlIdent(schema)}.${sqlIdent(table)}`;
+  const keys = row ? Object.keys(row) : (cols || []);
+  if (!keys.length) return "";
+  const key = keyCol || guessKeyCol(keys);
+  const setCols = keys.filter(c => c !== key);
+  const sets = (setCols.length ? setCols : keys).map(c => `${sqlIdent(c)} = ${row ? sqlLiteral(row[c]) : "NULL"}`).join(", ");
+  return `UPDATE ${ident} SET ${sets} WHERE ${sqlIdent(key)} = ${row ? sqlLiteral(row[key]) : "NULL"};`;
+}
+function sqlDeleteForRow(row, loc, keyCol, cols) {
+  const schema = (loc && loc.schema) || "schema";
+  const table = (loc && loc.table) || "table";
+  const ident = `${sqlIdent(schema)}.${sqlIdent(table)}`;
+  const keys = row ? Object.keys(row) : (cols || []);
+  if (!keys.length) return "";
+  const key = keyCol || guessKeyCol(keys);
+  return `DELETE FROM ${ident} WHERE ${sqlIdent(key)} = ${row ? sqlLiteral(row[key]) : "NULL"};`;
+}
+function gridTemplateSql(frame, kind) {
+  const store = tableStoreOf(frame);
+  if (!store) return "";
+  const loc = store.loc || {};
+  const rows = visibleTableRows(frame);
+  const selected = Number.isInteger(store.selectedRi) ? store.rows[store.selectedRi] : null;
+  const row = selected || rows[0] || store.rows[0] || null;
+  const cols = store.cols || [];
+  if (kind === "insert") return sqlInsertForRows(rows.length ? rows : (row ? [row] : []), loc) || sqlInsertBlank(cols, loc);
+  if (kind === "insert-blank") return sqlInsertBlank(cols, loc);
+  if (kind === "select") return sqlSelectForLoc(loc, cols);
+  if (kind === "update") return sqlUpdateForRow(row, loc, store.keyCol, cols);
+  if (kind === "delete") return sqlDeleteForRow(row, loc, store.keyCol, cols);
+  return "";
+}
+function flashCopied(frame, label, itemBtn) {
+  const menuBtn = frame.querySelector("[data-tpl-menu]");
+  const status = frame.querySelector("[data-tpl-status]");
+  const itemLabel = label || (itemBtn && itemBtn.textContent) || "template";
+  if (menuBtn) {
+    menuBtn.textContent = "Copied";
+    menuBtn.classList.add("copied");
+  }
+  if (itemBtn) {
+    itemBtn.dataset.prevLabel = itemBtn.textContent;
+    itemBtn.textContent = "Copied";
+    itemBtn.classList.add("copied");
+  }
+  if (status) {
+    status.hidden = false;
+    status.textContent = `Copied ${itemLabel}`;
+  }
+  setTimeout(() => {
+    if (menuBtn) {
+      menuBtn.textContent = "Templates";
+      menuBtn.classList.remove("copied");
+    }
+    if (itemBtn) {
+      itemBtn.textContent = itemBtn.dataset.prevLabel || itemLabel;
+      itemBtn.classList.remove("copied");
+    }
+    if (status) status.hidden = true;
+  }, 1400);
+}
 function guessKeyCol(cols) {
   if (!cols || !cols.length) return "";
   const lower = cols.map(c => String(c).toLowerCase());
@@ -1315,7 +1395,17 @@ function tableHTML(rows, opts = {}) {
   const store = tableStore.get(id);
   const body = resultBodyHTML(store);
   const popBtn = opts.pop ? `<button type="button" class="btn" data-pop-table>Pop out</button>` : "";
-  const insertSqlBtn = `<button type="button" class="btn" data-insert-sql title="Copy INSERT SQL">INSERT</button>`;
+  const templateMenu = `<div class="dl-menu">
+        <button type="button" class="btn" data-tpl-menu title="Copy a SQL template for this table">Templates</button>
+        <div class="dl-menu-pop" hidden data-tpl-pop>
+          <button type="button" class="btn" data-tpl="insert">INSERT rows</button>
+          <button type="button" class="btn" data-tpl="insert-blank">INSERT blank</button>
+          <button type="button" class="btn" data-tpl="select">SELECT</button>
+          <button type="button" class="btn" data-tpl="update">UPDATE row</button>
+          <button type="button" class="btn" data-tpl="delete">DELETE row</button>
+        </div>
+      </div>
+      <span data-tpl-status hidden>Copied</span>`;
   const gridBtns = editable ? `
       <button type="button" class="btn icon" data-insert-row title="Add row">+</button>
       <button type="button" class="btn" data-row-insert hidden>Submit insert</button>
@@ -1354,7 +1444,7 @@ function tableHTML(rows, opts = {}) {
           <button type="button" class="btn" data-dl="tsv">TSV</button>
         </div>
       </div>
-      ${insertSqlBtn}
+      ${templateMenu}
       ${gridBtns}
       <button type="button" class="btn" data-expand-table>Expand</button>
       ${popBtn}
@@ -1702,25 +1792,42 @@ function bindOneTable(frame) {
     });
     if (findCount) findCount.textContent = q ? `${n} of ${store.rows.length}` : "";
   });
-  const menuBtn = frame.querySelector("[data-dl-menu]");
-  const menuPop = frame.querySelector(".dl-menu-pop");
-  menuBtn?.addEventListener("click", (ev) => {
+  const dlBtn = frame.querySelector("[data-dl-menu]");
+  const dlPop = dlBtn && dlBtn.parentElement.querySelector(".dl-menu-pop");
+  const tplBtn = frame.querySelector("[data-tpl-menu]");
+  const tplPop = frame.querySelector("[data-tpl-pop]");
+  const closeGridMenus = () => {
+    if (dlPop) dlPop.hidden = true;
+    if (tplPop) tplPop.hidden = true;
+  };
+  dlBtn?.addEventListener("click", (ev) => {
     ev.stopPropagation();
-    menuPop.hidden = !menuPop.hidden;
+    const open = dlPop && dlPop.hidden;
+    closeGridMenus();
+    if (dlPop) dlPop.hidden = !open;
   });
   frame.querySelectorAll("[data-dl]").forEach(btn => {
     btn.addEventListener("click", () => {
-      menuPop.hidden = true;
+      closeGridMenus();
       downloadRows(store.rows, undefined, btn.dataset.dl);
     });
   });
-  frame.querySelector("[data-insert-sql]")?.addEventListener("click", async () => {
-    const sql = sqlInsertForRows(visibleTableRows(frame), store.loc);
-    if (!sql) return;
-    const btn = frame.querySelector("[data-insert-sql]");
-    if (btn) btn.textContent = "Copied";
-    await copyText(sql);
-    if (btn) setTimeout(() => { btn.textContent = "INSERT"; }, 1200);
+  tplBtn?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const open = tplPop && tplPop.hidden;
+    closeGridMenus();
+    if (tplPop) tplPop.hidden = !open;
+  });
+  frame.querySelectorAll("[data-tpl]").forEach(btn => {
+    btn.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      const sql = gridTemplateSql(frame, btn.dataset.tpl);
+      if (!sql) return;
+      const label = btn.textContent.trim();
+      closeGridMenus();
+      await copyText(sql);
+      flashCopied(frame, label, btn);
+    });
   });
   frame.querySelector("[data-key-col]")?.addEventListener("change", (ev) => {
     store.keyCol = ev.target.value;
