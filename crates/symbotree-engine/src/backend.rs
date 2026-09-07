@@ -124,33 +124,8 @@ impl IntentBackend for MockBackend {
             push_symbol_intent(ranked, &mut seen, &mut intents);
         }
 
-        if intents.is_empty() {
-            // Still produce a no-op-free structural intent against the highest
-            // ranked hashed symbol so the DoD path always exercises SurgeryIntent.
-            if let Some(ranked) = stream
-                .symbols
-                .iter()
-                .filter(|s| s.symbol.hash.is_some())
-                .max_by(|a, b| {
-                    a.score
-                        .partial_cmp(&b.score)
-                        .unwrap_or(std::cmp::Ordering::Equal)
-                })
-            {
-                let hash = ranked.symbol.hash.clone().expect("filtered");
-                intents.push(SurgeryIntent {
-                    target_hash: hash,
-                    operation: SurgeryOp::Replace {
-                        replacement_kind: "secure_node".into(),
-                    },
-                    rationale: format!(
-                        "fallback structural replace on highest-rank symbol `{}`",
-                        ranked.symbol.name.as_deref().unwrap_or(&ranked.symbol.kind)
-                    ),
-                });
-            }
-        }
-
+        // A hash or rank is not a vulnerability. Inventing secure_node on the
+        // highest-ranked symbol would ask SMT to prove a fabricated repair.
         if intents.is_empty() {
             return Err(BackendError::EmptyIntents {
                 kind: BackendKind::Mock,
@@ -433,5 +408,33 @@ mod tests {
                 ref replacement_kind
             } if replacement_kind == "secure_copy"
         ));
+    }
+
+    #[test]
+    fn mock_emits_replace_for_malloc() {
+        let backend = MockBackend;
+        let stream = stream_with("malloc", IntentOp::Call);
+        let intents = backend.interpret(&stream, &[]).unwrap();
+        assert_structural_only(&intents).unwrap();
+        assert!(matches!(
+            intents[0].operation,
+            SurgeryOp::Replace {
+                ref replacement_kind
+            } if replacement_kind == "secure_alloc"
+        ));
+    }
+
+    #[test]
+    fn mock_refuses_invented_intent_on_benign_hashed_symbol() {
+        let backend = MockBackend;
+        let stream = stream_with("printf", IntentOp::Call);
+        let err = backend.interpret(&stream, &[]).unwrap_err();
+        assert!(matches!(
+            err,
+            BackendError::EmptyIntents {
+                kind: BackendKind::Mock
+            }
+        ));
+        assert!(!format!("{err}").contains("secure_node"));
     }
 }
