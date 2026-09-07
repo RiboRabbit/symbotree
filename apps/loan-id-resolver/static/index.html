@@ -814,6 +814,7 @@
           <label for="cq-tables">Table(s)</label>
           <select id="cq-tables" multiple size="8"></select>
         </div>
+        <div id="cq-schema-status"></div>
         <p class="sidebar-title" style="margin-top:12px">CRUD templates</p>
         <p class="muted" id="cq-tpl-hint">Select a table, then import a template.</p>
         <div class="row" style="margin-top:8px">
@@ -919,16 +920,42 @@ function cell(v) {
   return s.length > MAX_CELL ? s.slice(0, MAX_CELL) + `... [${s.length - MAX_CELL} more chars]` : s;
 }
 async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    headers: {"Content-Type": "application/json", ...(opts.headers || {})},
-    ...opts,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const d = data.detail;
-    throw new Error(typeof d === "string" ? d : (d ? JSON.stringify(d) : res.statusText));
+  const timeoutMs = Number.isFinite(opts.timeoutMs) ? opts.timeoutMs : 30000;
+  const {timeoutMs: _timeoutMs, signal: userSignal, headers, ...fetchOpts} = opts;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  if (userSignal) {
+    if (userSignal.aborted) ctrl.abort();
+    else userSignal.addEventListener("abort", () => ctrl.abort(), {once: true});
   }
-  return data;
+  try {
+    const res = await fetch(path, {
+      headers: {"Content-Type": "application/json", ...(headers || {})},
+      ...fetchOpts,
+      signal: ctrl.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const d = data.detail;
+      throw new Error(typeof d === "string" ? d : (d ? JSON.stringify(d) : res.statusText));
+    }
+    return data;
+  } catch (e) {
+    throw new Error(apiErrorMessage(e));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function apiErrorMessage(err) {
+  const name = err && err.name;
+  const msg = String((err && err.message) || err || "");
+  if (name === "AbortError" || /aborted|timed out/i.test(msg)) {
+    return "Request timed out. The cluster did not respond in time. Check VPN, credentials, and that Loan ID Resolver is still running, then retry.";
+  }
+  if (/failed to fetch|networkerror|network error|load failed/i.test(msg)) {
+    return "Network error: could not reach the Loan ID Resolver service. Restart the app if it stayed on “loading”, then retry.";
+  }
+  return msg || "Request failed.";
 }
 function show(el, html) { el.innerHTML = html; }
 function setBanner(kind, msg) {
@@ -1132,7 +1159,7 @@ async function runSearch() {
       search_mode: document.querySelector('input[name="search_mode"]:checked').value,
     };
     const t0 = performance.now();
-    state.result = await api("/api/search", {method: "POST", body: JSON.stringify(body)});
+    state.result = await api("/api/search", {method: "POST", body: JSON.stringify(body), timeoutMs: 120000});
     state.viewing = null;
     state.selectedTable = null;
     state.editing = false;
@@ -1388,24 +1415,33 @@ function bindHistory(box, id) {
 async function loadSchemas() {
   const db = document.getElementById("cq-db").value;
   const schemaSel = document.getElementById("cq-schema");
+  const status = document.getElementById("cq-schema-status");
+  if (status) status.innerHTML = `<p class="muted">Loading schemas…</p>`;
   try {
     const data = await api(`/api/schemas?db=${encodeURIComponent(db)}`);
-    schemaSel.innerHTML = data.schemas.map(s => `<option>${esc(s)}</option>`).join("");
+    schemaSel.innerHTML = (data.schemas || []).map(s => `<option>${esc(s)}</option>`).join("");
+    if (status) status.innerHTML = data.schemas && data.schemas.length ? "" : `<p class="muted">No schemas in ${esc(db)}.</p>`;
     await loadTables();
   } catch (e) {
     schemaSel.innerHTML = "";
     document.getElementById("cq-tables").innerHTML = "";
+    if (status) status.innerHTML = `<div class="err">${esc(e.message)}</div>`;
   }
 }
 async function loadTables() {
   const db = document.getElementById("cq-db").value;
   const schema = document.getElementById("cq-schema").value;
   const tsel = document.getElementById("cq-tables");
+  const status = document.getElementById("cq-schema-status");
   if (!schema) { tsel.innerHTML = ""; return; }
   try {
     const data = await api(`/api/tables?db=${encodeURIComponent(db)}&schema=${encodeURIComponent(schema)}`);
-    tsel.innerHTML = data.tables.map(t => `<option>${esc(t)}</option>`).join("");
-  } catch { tsel.innerHTML = ""; }
+    tsel.innerHTML = (data.tables || []).map(t => `<option>${esc(t)}</option>`).join("");
+    if (status && !status.querySelector(".err")) status.innerHTML = "";
+  } catch (e) {
+    tsel.innerHTML = "";
+    if (status) status.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+  }
   refreshCrudTemplates();
 }
 document.getElementById("cq-db").addEventListener("change", loadSchemas);
@@ -2265,6 +2301,7 @@ async function runQuery(opts = {}) {
         sql,
         row_limit: Number(document.getElementById("cq-limit").value),
       }),
+      timeoutMs: 60000,
     });
     persistConsoleDraft(false);
     if (popup) {

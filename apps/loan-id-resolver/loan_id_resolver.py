@@ -809,6 +809,7 @@ def extract_linked_ids(matches: List[MatchResult]) -> Dict[str, set]:
 # PGHOST / PGBOUNCER_HOST at the pooler.
 _POOLS: Dict[Tuple[Any, ...], psycopg2.pool.ThreadedConnectionPool] = {}
 _POOLS_LOCK = threading.Lock()
+_LISTEN_LOCK = threading.Lock()
 _TABLE_WORKERS = 4
 SCHEMA_NOTIFY_CHANNEL = "loan_id_resolver_schema"
 BLOB_COLUMN_TYPES = frozenset({"jsonb", "json", "bytea", "xml"})
@@ -940,23 +941,38 @@ def connect_postgres(cfg: DBConfig, *, readonly: bool = False):
     if readonly and mode == "transaction":
         options += " -c default_transaction_read_only=on"
     key = (host, port, cfg.user, cfg.dbname, cfg.connect_timeout, mode, readonly)
+    # Never TCP-connect or start the LISTEN thread while holding _POOLS_LOCK.
+    # The listener used to re-acquire that same non-reentrant lock, which
+    # deadlocked the first session-mode checkout so search/query/schema
+    # hung forever with no HTTP error.
     with _POOLS_LOCK:
         pool = _POOLS.get(key)
-        if pool is None:
-            pool = psycopg2.pool.ThreadedConnectionPool(
-                minconn,
-                maxconn,
-                host=host,
-                port=port,
-                user=cfg.user,
-                password=cfg.password,
-                dbname=cfg.dbname,
-                connect_timeout=cfg.connect_timeout,
-                options=options,
-            )
-            _POOLS[key] = pool
-            if mode == "session":
-                _ensure_schema_listener(cfg)
+    start_listener = False
+    if pool is None:
+        new_pool = psycopg2.pool.ThreadedConnectionPool(
+            minconn,
+            maxconn,
+            host=host,
+            port=port,
+            user=cfg.user,
+            password=cfg.password,
+            dbname=cfg.dbname,
+            connect_timeout=cfg.connect_timeout,
+            options=options,
+        )
+        with _POOLS_LOCK:
+            pool = _POOLS.get(key)
+            if pool is None:
+                _POOLS[key] = new_pool
+                pool = new_pool
+                start_listener = mode == "session"
+            else:
+                try:
+                    new_pool.closeall()
+                except Exception:
+                    pass
+    if start_listener:
+        _ensure_schema_listener(cfg)
     conn = PooledConnection(pool, pool.getconn(), session_reset=(mode == "session"))
     if readonly and mode == "session":
         try:
@@ -1001,7 +1017,7 @@ def _ensure_schema_listener(cfg: DBConfig) -> None:
     if pooler_mode() == "transaction":
         return
     db = cfg.dbname
-    with _POOLS_LOCK:
+    with _LISTEN_LOCK:
         existing = _listen_threads.get(db)
         if existing is not None and existing.is_alive():
             return

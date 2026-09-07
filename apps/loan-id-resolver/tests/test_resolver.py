@@ -12,6 +12,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+import threading
 from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parents[1]
@@ -124,6 +125,85 @@ def test_pooler_mode_and_cache_invalidate(monkeypatch=None) -> None:
             os.environ.pop("PGBOUNCER", None)
         else:
             os.environ["PGBOUNCER"] = old
+        if old_mode is None:
+            os.environ.pop("PGPOOL_MODE", None)
+        else:
+            os.environ["PGPOOL_MODE"] = old_mode
+
+
+def test_connect_postgres_session_listener_does_not_deadlock() -> None:
+    """First session-mode checkout used to hold _POOLS_LOCK while starting
+    the schema LISTEN thread, which re-acquired the same lock and hung
+    search / custom query / schema browse forever."""
+    import loan_id_resolver as lir
+
+    class FakeConn:
+        closed = False
+
+        def rollback(self) -> None:
+            return None
+
+        def set_session(self, **kwargs: object) -> None:
+            return None
+
+        def close(self) -> None:
+            return None
+
+    class FakePool:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            self._conn = FakeConn()
+
+        def getconn(self) -> FakeConn:
+            return self._conn
+
+        def putconn(self, conn: object) -> None:
+            return None
+
+        def closeall(self) -> None:
+            return None
+
+    started: list[str] = []
+
+    def fake_ensure(cfg: object) -> None:
+        # Reproduces the old listener: it takes _POOLS_LOCK. Must not run
+        # while connect_postgres still holds that lock.
+        with lir._POOLS_LOCK:
+            started.append(getattr(cfg, "dbname", ""))
+
+    lir._POOLS.clear()
+    old_bouncer = os.environ.get("PGBOUNCER")
+    old_mode = os.environ.get("PGPOOL_MODE")
+    os.environ.pop("PGBOUNCER", None)
+    os.environ["PGPOOL_MODE"] = "session"
+    try:
+        with patch.object(lir.psycopg2.pool, "ThreadedConnectionPool", FakePool), patch.object(
+            lir, "_ensure_schema_listener", fake_ensure
+        ):
+            cfg = lir.DBConfig(host="127.0.0.1", port=5432, user="u", password="p", dbname="carbn_qa")
+            done = threading.Event()
+            holder: list[object] = []
+            error: list[BaseException] = []
+
+            def worker() -> None:
+                try:
+                    holder.append(lir.connect_postgres(cfg))
+                    done.set()
+                except BaseException as exc:  # noqa: BLE001
+                    error.append(exc)
+                    done.set()
+
+            thread = threading.Thread(target=worker)
+            thread.start()
+            assert done.wait(2.0), "connect_postgres deadlocked on schema listener lock"
+            assert not error, error[0] if error else None
+            assert started == ["carbn_qa"]
+            holder[0].close()  # type: ignore[union-attr]
+    finally:
+        lir._POOLS.clear()
+        if old_bouncer is None:
+            os.environ.pop("PGBOUNCER", None)
+        else:
+            os.environ["PGBOUNCER"] = old_bouncer
         if old_mode is None:
             os.environ.pop("PGPOOL_MODE", None)
         else:
@@ -654,6 +734,12 @@ def test_health_and_meta_without_database() -> None:
         assert b"Tables cannot be dropped" in page.content
         assert b"id=\"cred-engine\"" in page.content
         assert b"fillDatabaseLists" in page.content
+        assert b"AbortController" in page.content
+        assert b"apiErrorMessage" in page.content
+        assert b"id=\"cq-schema-status\"" in page.content or b"id='cq-schema-status'" in page.content
+        assert b"timeoutMs" in page.content
+        assert b"Could not reach the Loan ID Resolver service" in page.content
+        assert b"Loading schemas" in page.content
         assert b"MySQL" in page.content
         assert b"id=\"tab-history\"" in page.content
         assert b"loadOverallHistory" in page.content
@@ -1202,6 +1288,7 @@ def main() -> int:
         test_select_columns_for_probe_drops_blobs_keeps_ids,
         test_build_probe_sql_has_no_star,
         test_pooler_mode_and_cache_invalidate,
+        test_connect_postgres_session_listener_does_not_deadlock,
         test_validate_readonly_select_accepts_select_and_with,
         test_validate_readonly_select_rejects_writes_and_stacks,
         test_lint_readonly_select_reports_errors_and_warnings,
