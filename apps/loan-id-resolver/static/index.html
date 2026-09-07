@@ -1795,7 +1795,9 @@ function openActionPop(opts = {}) {
   const anchor = opts.anchor;
   if (anchor && anchor.getBoundingClientRect) placeNearRect(pop, anchor.getBoundingClientRect(), width);
   else placeFloating(pop, Math.max(24, (window.innerWidth - width) / 2), 72, width);
-  pop.querySelector("[data-pop-close]")?.addEventListener("click", hideCellPop);
+  pop.querySelectorAll("[data-pop-close]").forEach((btn) => {
+    btn.addEventListener("click", hideCellPop);
+  });
   const focusEl = opts.focus ? pop.querySelector(opts.focus) : pop.querySelector("[data-edit-input], input:not([type=hidden]), textarea, button.primary, button.danger");
   if (focusEl && typeof focusEl.focus === "function") {
     try { focusEl.focus({preventScroll: true}); } catch (_) { focusEl.focus(); }
