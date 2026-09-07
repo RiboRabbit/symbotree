@@ -866,6 +866,66 @@
       width: auto;
       max-height: none;
     }
+    body.cq-result-fs-on { overflow: hidden; }
+    body.cq-result-fs-on #cq-results {
+      position: fixed;
+      inset: 72px 16px 16px;
+      z-index: 35;
+      width: auto;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      overflow: auto;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    body.cq-result-fs-on #cq-results > .result-card,
+    body.cq-result-fs-on #cq-results > .result-frame {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    body.cq-result-fs-on #cq-results .result-card {
+      margin: 0;
+      padding: 0;
+      border: none;
+      box-shadow: none;
+      background: transparent;
+    }
+    body.cq-result-fs-on #cq-results .result-frame {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    body.cq-result-fs-on #cq-results .result-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #fff;
+      flex: 0 0 auto;
+    }
+    body.cq-result-fs-on #cq-results .result-wrap,
+    body.cq-result-fs-on #cq-results .result-wrap.expanded,
+    body.cq-result-fs-on #cq-results .result-frame.expanded .result-wrap {
+      max-height: none !important;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+    }
+    body.cq-result-fs-on #cq-results #cq-inline-confirm,
+    body.cq-result-fs-on #cq-results #cq-row-hist,
+    body.cq-result-fs-on #cq-results > .muted {
+      display: none;
+    }
     .cq-pop-head {
       display: flex;
       align-items: center;
@@ -1395,17 +1455,37 @@ async function copyText(text) {
 const tableStore = new Map();
 let tableSeq = 0;
 let preferTableExpanded = false;
-function setTableExpanded(frame, on) {
+function setTableExpanded(frame, on, opts = {}) {
   if (!frame) return;
-  preferTableExpanded = !!on;
+  const persist = opts.persist !== false;
+  if (persist) preferTableExpanded = !!on;
+  const expanded = persist ? preferTableExpanded : !!on;
   const wrap = frame.querySelector(".result-wrap");
   const exp = frame.querySelector("[data-expand-table]");
-  frame.classList.toggle("expanded", preferTableExpanded);
-  if (wrap) wrap.classList.toggle("expanded", preferTableExpanded);
+  frame.classList.toggle("expanded", expanded);
+  if (wrap) wrap.classList.toggle("expanded", expanded);
   if (exp) {
-    exp.textContent = preferTableExpanded ? "Collapse" : "Expand";
-    exp.setAttribute("aria-expanded", preferTableExpanded ? "true" : "false");
+    exp.textContent = expanded ? "Collapse" : "Expand";
+    exp.setAttribute("aria-expanded", expanded ? "true" : "false");
   }
+}
+function setResultFullscreen(on) {
+  on = !!on;
+  document.body.classList.toggle("cq-result-fs-on", on);
+  document.querySelectorAll("#cq-results .result-frame").forEach((fr) => {
+    setTableExpanded(fr, on, { persist: false });
+  });
+  document.querySelectorAll("#cq-results [data-expand-table]").forEach((exp) => {
+    exp.textContent = on ? "Restore" : "Expand";
+    exp.setAttribute("aria-expanded", on ? "true" : "false");
+  });
+}
+function focusQueryConsole() {
+  setResultFullscreen(false);
+  const work = document.getElementById("cq-work") || document.getElementById("cq-console");
+  if (work) work.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  const ta = document.getElementById("cq-sql");
+  if (ta) ta.focus();
 }
 let tipCell = null;
 
@@ -1435,6 +1515,7 @@ function tableHTML(rows, opts = {}) {
   const store = tableStore.get(id);
   const body = resultBodyHTML(store);
   const popBtn = opts.pop ? `<button type="button" class="btn" data-pop-table>Pop out</button>` : "";
+  const consoleBtn = opts.pop ? `<button type="button" class="btn" data-focus-console title="Jump to the SQL console">Console</button>` : "";
   const templateMenu = `<div class="dl-menu">
         <button type="button" class="btn" data-tpl-menu title="Copy a SQL template for this table">Templates</button>
         <div class="dl-menu-pop" hidden data-tpl-pop>
@@ -1486,6 +1567,7 @@ function tableHTML(rows, opts = {}) {
       </div>
       ${templateMenu}
       ${gridBtns}
+      ${consoleBtn}
       <button type="button" class="btn" data-expand-table aria-expanded="false">Expand</button>
       ${popBtn}
     </div>
@@ -1876,10 +1958,19 @@ function bindOneTable(frame) {
       loadCqHist(store.keyCol, row[store.keyCol] == null ? "" : String(row[store.keyCol]));
     }
   });
+  frame.querySelector("[data-focus-console]")?.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    focusQueryConsole();
+  });
   const exp = frame.querySelector("[data-expand-table]");
   exp?.addEventListener("click", (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
+    if (frame.closest("#cq-results") && !frame.closest(".cq-pop")) {
+      setResultFullscreen(!document.body.classList.contains("cq-result-fs-on"));
+      return;
+    }
     setTableExpanded(frame, !frame.classList.contains("expanded"));
   });
   if (preferTableExpanded) setTableExpanded(frame, true);
@@ -3913,6 +4004,10 @@ document.addEventListener("keydown", e => {
     hideConsoleComplete();
     return;
   }
+  if (e.key === "Escape" && document.body.classList.contains("cq-result-fs-on")) {
+    setResultFullscreen(false);
+    return;
+  }
   if (e.key === "Escape" && document.body.classList.contains("cq-fs-on")) {
     setConsoleFullscreen(false);
   }
@@ -3929,6 +4024,7 @@ if (/Mac|iPhone|iPad/.test(navigator.platform || "")) {
 }
 
 async function runQuery(opts = {}) {
+  setResultFullscreen(false);
   const popup = !!opts.popup || document.body.classList.contains("cq-fs-on");
   const status = document.getElementById("cq-status");
   const sql = consoleSql();
@@ -4005,6 +4101,7 @@ function bindResultToolbar(root, rows) {
   bindTables(root);
 }
 function renderQuery() {
+  setResultFullscreen(false);
   const r = state.cq;
   const status = document.getElementById("cq-status");
   const out = document.getElementById("cq-results");
@@ -4440,6 +4537,7 @@ function demoSortRows() {
   }));
 }
 function loadDemoSortTable() {
+  setResultFullscreen(false);
   const queryTab = document.querySelector('.tab[data-tab="query"]');
   if (queryTab) queryTab.click();
   const status = document.getElementById("cq-status");
