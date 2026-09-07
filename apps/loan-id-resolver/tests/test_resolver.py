@@ -22,7 +22,9 @@ sys.path.insert(0, str(HERE))
 from loan_id_resolver import (  # noqa: E402
     BLOB_COLUMN_TYPES,
     HERE,
+    MASTER_DB,
     MatchResult,
+    mapping_lookup_databases,
     run_search,
     find_carbn_loan_ids,
     app_dir,
@@ -372,6 +374,99 @@ def test_run_search_fans_out_when_master_mapping_misses() -> None:
     assert "L-DEV-1" in result["resolved_carbn_loan_ids"]
     assert result["resolved_id_databases"].get("L-DEV-1") == "carbn_dev"
     assert result["databases_searched"] == ["carbn_qa", "carbn_dev"]
+
+
+def test_mapping_lookup_databases_honors_selected_filters() -> None:
+    assert mapping_lookup_databases(fallback_dbs=["carbn_dev"]) == ["carbn_dev"]
+    assert mapping_lookup_databases(db_name="carbn_dev") == ["carbn_dev"]
+    assert mapping_lookup_databases(
+        db_name="carbn_dev", fallback_dbs=["carbn_qa", "carbn_dev"],
+    ) == ["carbn_dev", "carbn_qa"]
+    assert mapping_lookup_databases() == [MASTER_DB]
+
+
+def test_fetch_loan_folder_mapping_row_skips_qa_when_dev_selected() -> None:
+    import loan_id_resolver as lir
+
+    seen: list[str] = []
+
+    class FakeCursor:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc: object) -> bool:
+            return False
+
+        def execute(self, *args: object, **kwargs: object) -> None:
+            return None
+
+        def fetchone(self):
+            return {"carbn_loan_id": "L-DEV-1"} if seen[-1] == "carbn_dev" else None
+
+    class FakeConn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc: object) -> bool:
+            return False
+
+        def set_session(self, **kwargs: object) -> None:
+            return None
+
+        def cursor(self, **kwargs: object) -> FakeCursor:
+            return FakeCursor()
+
+    def fake_connect(cfg):
+        seen.append(cfg.dbname)
+        return FakeConn()
+
+    creds = {"host": "h", "port": 5432, "user": "u", "password": "p"}
+    with patch.object(lir, "connect", side_effect=fake_connect):
+        row = lir.fetch_loan_folder_mapping_row(
+            creds, "L-DEV-1", db_name=None, fallback_dbs=["carbn_dev"],
+        )
+    assert seen == ["carbn_dev"]
+    assert row is not None
+    assert row["_database"] == "carbn_dev"
+
+    seen.clear()
+    with patch.object(lir, "connect", side_effect=fake_connect):
+        lir.fetch_loan_folder_mapping_row(creds, "L-QA", db_name=None, fallback_dbs=None)
+    assert seen == [MASTER_DB]
+
+
+def test_get_loan_http_uses_comma_separated_selected_databases() -> None:
+    import app as appmod
+    from fastapi.testclient import TestClient
+
+    captured: dict[str, object] = {}
+
+    def fake_creds():
+        return {"host": "h", "port": 5432, "user": "u", "password": "p"}
+
+    def fake_fetch(creds, loan_id, db_name=None, fallback_dbs=None):
+        captured["db_name"] = db_name
+        captured["fallback"] = list(fallback_dbs or [])
+        return {"carbn_loan_id": loan_id, "status": "open", "_database": db_name or "carbn_dev"}
+
+    with patch.object(appmod, "_creds", fake_creds), \
+            patch.object(appmod, "fetch_loan_folder_mapping_row", side_effect=fake_fetch):
+        client = TestClient(appmod.app)
+        resp = client.get(
+            "/api/loan/L-DEV-1",
+            params={"db": "carbn_dev", "databases": "carbn_dev"},
+        )
+        assert resp.status_code == 200
+        assert captured["db_name"] == "carbn_dev"
+        assert captured["fallback"] == ["carbn_dev"]
+        assert MASTER_DB not in captured["fallback"]
+        assert resp.json()["database"] == "carbn_dev"
+        assert resp.json()["row"]["carbn_loan_id"] == "L-DEV-1"
+        empty = client.get("/api/loan/L-QA")
+        assert empty.status_code == 200
+        assert captured["db_name"] is None
+        assert captured["fallback"] == []
+    assert appmod.SearchRequest(value="x").search_mode == "static"
 
 
 def test_extract_linked_ids_skips_noisy_reference_columns() -> None:
@@ -822,6 +917,9 @@ def test_health_and_meta_without_database() -> None:
         assert b"completePathAt" in page.content
         assert b"resolveColumnComplete" in page.content
         assert b"resolved_id_databases" in page.content
+        assert b'value="static" checked' in page.content
+        assert b'value="auto" checked' not in page.content
+        assert b'q.set("databases", dbs.join(","))' in page.content
         assert b"databaseForSql" in page.content
         assert b"openConsoleComplete" in page.content
         assert b"id=\"cq-complete\"" in page.content or b'id="cq-complete"' in page.content

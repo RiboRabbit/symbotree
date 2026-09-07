@@ -875,8 +875,8 @@
         <div class="filter-block">
           <p class="filter-label">Strategy</p>
           <div class="choice-list">
-            <label><input type="radio" name="search_mode" value="auto" checked /> Auto</label>
-            <label><input type="radio" name="search_mode" value="static" /> Static only</label>
+            <label><input type="radio" name="search_mode" value="auto" /> Auto</label>
+            <label><input type="radio" name="search_mode" value="static" checked /> Static only</label>
             <label><input type="radio" name="search_mode" value="dynamic" /> Deep scan</label>
           </div>
         </div>
@@ -1751,7 +1751,7 @@ function renderSearch(ms) {
       <div class="metric"><span class="muted">Databases searched</span><b>${r.databases_searched.length}</b></div>
       <div class="metric"><span class="muted">Link hops followed</span><b>${r.hops_followed || 0}</b></div>
     </div>
-    <p class="muted">Query strategy: <b>${esc(r.search_mode || "auto")}</b>${r.escalated_databases?.length ? " — escalated: " + esc(r.escalated_databases.join(", ")) : ""}${ms != null ? ` · ${ms} ms` : ""}</p>
+    <p class="muted">Query strategy: <b>${esc(r.search_mode || "static")}</b>${r.escalated_databases?.length ? " — escalated: " + esc(r.escalated_databases.join(", ")) : ""}${ms != null ? ` · ${ms} ms` : ""}</p>
     <details><summary>${r.resolved_ids.length} id(s) searched downstream</summary>${chips(r.resolved_ids, 99)}</details>
     <p><button class="btn" id="dl-json">Download JSON</button></p>
     <h3>Tables</h3>
@@ -1808,10 +1808,22 @@ async function loadLoan(id) {
   show(box, `<p class="muted">Fetching record…</p>`);
   try {
     const origin = (state.result && state.result.resolved_id_databases && state.result.resolved_id_databases[id]) || "";
-    const dbs = (state.result && state.result.databases_searched) || selectedDbs();
+    const checked = selectedDbs();
+    const searched = (state.result && state.result.databases_searched) || [];
+    const dbs = [];
+    const addDb = (name) => { if (name && !dbs.includes(name)) dbs.push(name); };
+    // Honor the current Search filter checkboxes. A DEV-only selection
+    // must not pick up carbn_qa from a stale origin or prior search.
+    if (checked.length) {
+      checked.forEach(addDb);
+    } else {
+      addDb(origin);
+      (searched || []).forEach(addDb);
+    }
     const q = new URLSearchParams();
-    if (origin) q.set("db", origin);
-    (dbs || []).forEach((db) => q.append("databases", db));
+    const primary = (origin && dbs.includes(origin) && origin) || dbs[0] || origin || "";
+    if (primary) q.set("db", primary);
+    if (dbs.length) q.set("databases", dbs.join(","));
     const qs = q.toString();
     const {row, database} = await api(`/api/loan/${encodeURIComponent(id)}${qs ? `?${qs}` : ""}`);
     const hist = await api(`/api/loan/${encodeURIComponent(id)}/history`);
@@ -1891,7 +1903,7 @@ function renderLoan(box, id, row, history, database) {
     document.getElementById("cancel-save").addEventListener("click", () => show(document.getElementById("save-confirm"), ""));
     document.getElementById("confirm-save").addEventListener("click", async () => {
       try {
-        await api(`/api/loan/${encodeURIComponent(id)}`, {method: "PUT", body: JSON.stringify({changes})});
+        await api(`/api/loan/${encodeURIComponent(id)}`, {method: "PUT", body: JSON.stringify({changes, database})});
         state.editing = false;
         loadLoan(id);
       } catch (e) {

@@ -587,6 +587,26 @@ def discover_master_table_columns(
 COMPARABLE_COLUMN_TYPES = ("uuid", "text", "character varying", "character", "citext")
 
 
+def mapping_lookup_databases(
+    db_name: Optional[str] = None,
+    fallback_dbs: Optional[Iterable[str]] = None,
+) -> List[str]:
+    """Catalogs to try for one cam.loan_folder_mapping row.
+
+    Uses the explicit origin, then caller-selected fallbacks. ``carbn_qa``
+    is only the last-resort default when nothing was specified, so a
+    DEV-only Search filter never silently queries QA.
+    """
+    names: List[str] = []
+    for name in (db_name, *(fallback_dbs or [])):
+        if not name or name in names:
+            continue
+        names.append(name)
+    if not names:
+        names.append(MASTER_DB)
+    return names
+
+
 def fetch_loan_folder_mapping_row(
     shared_creds: Dict[str, Any],
     carbn_loan_id: str,
@@ -598,11 +618,7 @@ def fetch_loan_folder_mapping_row(
     show its master record on demand without having to dig through the
     full match list (which might not even include it if the static fast
     path didn't happen to probe this table for some reason)."""
-    tried: List[str] = []
-    for name in (db_name, MASTER_DB, *(fallback_dbs or [])):
-        if not name or name in tried:
-            continue
-        tried.append(name)
+    for name in mapping_lookup_databases(db_name, fallback_dbs):
         cfg = DBConfig(dbname=name, **shared_creds)
         try:
             with connect(cfg) as conn:
@@ -1373,7 +1389,7 @@ def run_search(
     field_name: Optional[str] = None,
     databases: Optional[List[str]] = None,
     max_hops: int = MAX_LINK_HOPS,
-    search_mode: str = "auto",
+    search_mode: str = "static",
 ) -> Dict[str, Any]:
     """End-to-end: resolve search_value/field_name to one or more
     carbn_loan_ids via the master table, expand to secondary ids, fan out
@@ -1383,13 +1399,13 @@ def run_search(
     because they're keyed on something other than the loan id itself.
 
     search_mode controls the query strategy for the fan-out step:
-      - "static"  : only ever use the known-good STATIC_SCHEMA_COLUMN_MAP.
+      - "static"  : (default) only ever use the known-good STATIC_SCHEMA_COLUMN_MAP.
                     Fastest, but could in principle miss a table/column
                     that isn't in the map yet.
       - "dynamic" : always run the full information_schema discovery scan.
                     Slower, but guaranteed to see every candidate column,
                     including ones added since the map was last updated.
-      - "auto"    : (default) try the static map first for each database.
+      - "auto"    : try the static map first for each database.
                     If a database comes back with zero hop-0 matches --
                     meaning the known tables didn't have this value, which
                     usually means either the value genuinely isn't there,
@@ -2051,6 +2067,7 @@ def update_loan_folder_mapping_row(
     shared_creds: Dict[str, Any],
     carbn_loan_id: str,
     changes: Dict[str, Any],
+    db_name: Optional[str] = None,
 ) -> int:
     """Apply column -> new_value changes to one cam.loan_folder_mapping
     row. Returns the number of rows affected (0 or 1). Raises ValueError
@@ -2059,7 +2076,7 @@ def update_loan_folder_mapping_row(
     if not changes:
         raise ValueError("No editable columns in the given changes.")
 
-    cfg = DBConfig(dbname=MASTER_DB, **shared_creds)
+    cfg = DBConfig(dbname=db_name or MASTER_DB, **shared_creds)
     with connect(cfg) as conn:
         conn.set_session(autocommit=True)  # write path -- deliberately NOT readonly
         with conn.cursor() as cur:
@@ -2538,13 +2555,13 @@ def main() -> int:
     parser.add_argument(
         "--search-mode",
         choices=["auto", "static", "dynamic"],
-        default="auto",
+        default="static",
         help=(
-            "auto (default): fast static known-column search, automatically "
-            "escalating to a full dynamic information_schema scan per-database "
-            "only if the static path finds nothing. static: fast path only, "
-            "never escalates -- use if you know the static map covers your "
-            "case and want maximum speed. dynamic: always run the full scan "
+            "static (default): fast path only, never escalates -- use if you "
+            "know the static map covers your case and want maximum speed. "
+            "auto: fast static known-column search, automatically escalating "
+            "to a full dynamic information_schema scan per-database only if "
+            "the static path finds nothing. dynamic: always run the full scan "
             "(slowest, but covers columns not yet in the static map -- use "
             "this for something you know or suspect is new/unknown)."
         ),
