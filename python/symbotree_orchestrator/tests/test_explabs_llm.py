@@ -90,8 +90,25 @@ def test_chat_completions_posts_model_and_passthrough(monkeypatch):
     assert captured["auth"] == "Bearer k"
     body = captured["body"]
     assert body["model"] == "gpt-6-astra"
-    assert body["stream"] is False or "stream" not in body
+    assert "stream" not in body
     assert body["tools"][0]["function"]["name"] == "lookup"
+
+
+def test_chat_completions_forwards_stream_flag(monkeypatch):
+    captured: dict[str, object] = {}
+
+    def fake_urlopen(request, timeout=None):
+        captured["body"] = json.loads(request.data.decode("utf-8"))
+        return _FakeResponse({"choices": [{"message": {"content": "ok"}}]})
+
+    monkeypatch.setattr(explabs_llm.urllib.request, "urlopen", fake_urlopen)
+    explabs_llm.chat_completions(
+        [{"role": "user", "content": "ping"}],
+        api_key="k",
+        stream=True,
+    )
+    assert captured["body"]["stream"] is True
+    assert captured["body"]["model"] == "gpt-6-astra"
 
 
 def test_chat_completions_http_error(monkeypatch):
