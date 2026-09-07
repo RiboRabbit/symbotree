@@ -569,7 +569,7 @@ def put_generic_row(req: GenericUpdateRequest) -> Dict[str, Any]:
 def delete_generic_row_endpoint(req: GenericDeleteRequest) -> Dict[str, Any]:
     try:
         require_typed_confirmation(
-            req.confirm_phrase, DELETE_CONFIRM_PHRASE, req.confirm_key, req.key_value
+            req.confirm_phrase, DELETE_CONFIRM_PHRASE, require_key=False
         )
         if not req.row:
             raise ValueError("Delete requires the current row snapshot for history.")
