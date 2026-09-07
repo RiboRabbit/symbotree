@@ -983,6 +983,13 @@ def test_health_and_meta_without_database() -> None:
         assert b'lir-theme' in page.content
         assert b"function applyTheme" in page.content
         assert b"function bindThemeToggle" in page.content
+        assert b"input:hover, select:hover, textarea:hover { border-color: var(--line-hover); background-color: var(--card); }" in page.content
+        assert b"input:focus, select:focus, textarea:focus" in page.content
+        assert b"background-color: var(--card);" in page.content
+        assert b"input:hover, select:hover, textarea:hover { border-color: var(--line-hover); background: var(--card); }" not in page.content
+        dark_select = page.content.split(b'html[data-theme="dark"] select:not([multiple]) {', 1)[1].split(b"}", 1)[0]
+        assert b"background-repeat: no-repeat" in dark_select
+        assert b"background-position: right 12px center" in dark_select
         assert b"id=\"cq-demo-table\"" in page.content
         assert b"function demoSortRows" in page.content
         assert b"function loadDemoSortTable" in page.content
