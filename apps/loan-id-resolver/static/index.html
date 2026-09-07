@@ -3549,6 +3549,14 @@ function placePlayButton() {
 
 const completeCache = {schemas: {}, tables: {}, columns: {}};
 const cqComplete = {open: false, items: [], index: 0, ctx: null, req: 0};
+const CQ_COMPLETE_NAV_KEYS = {ArrowDown: 1, ArrowUp: 1, Enter: 1, Tab: 1, Escape: 1};
+function completeIndexForItems(items, prev) {
+  if (!items.length) return 0;
+  const key = prev && (prev.insert || prev.label);
+  if (!key) return 0;
+  const keep = items.findIndex((it) => (it.insert || it.label) === key);
+  return keep >= 0 ? keep : 0;
+}
 
 function readIdentBack(text, end) {
   if (end <= 0) return null;
@@ -3950,8 +3958,9 @@ async function openConsoleComplete(force) {
   try {
     const resolved = await resolveConsoleComplete(path);
     if (req !== cqComplete.req) return;
+    const prev = cqComplete.items[cqComplete.index];
     cqComplete.items = resolved.items;
-    cqComplete.index = 0;
+    cqComplete.index = completeIndexForItems(resolved.items, prev);
     cqComplete.open = true;
     cqComplete.ctx = Object.assign(path, {title: resolved.title});
     renderConsoleComplete();
@@ -4114,8 +4123,9 @@ async function lintQuery() {
 document.getElementById("cq-sql").addEventListener("input", scheduleLint);
 document.getElementById("cq-sql").addEventListener("scroll", () => scheduleConsoleChrome("scroll"));
 ["click", "keyup", "mouseup", "select", "focus"].forEach(ev => {
-  document.getElementById("cq-sql").addEventListener(ev, () => {
+  document.getElementById("cq-sql").addEventListener(ev, (e) => {
     scheduleConsoleChrome();
+    if (ev === "keyup" && CQ_COMPLETE_NAV_KEYS[e.key]) return;
     if (ev === "click" || ev === "keyup" || ev === "mouseup") scheduleConsoleComplete();
     else if (cqComplete.open) placeConsoleComplete();
   });

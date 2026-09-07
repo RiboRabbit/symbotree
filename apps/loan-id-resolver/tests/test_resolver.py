@@ -908,6 +908,8 @@ def test_health_and_meta_without_database() -> None:
         assert b"function clampConsoleZoom" in page.content
         assert b"function nextConsoleZoom" in page.content
         assert b"function bindConsoleZoom" in page.content
+        assert b"CQ_COMPLETE_NAV_KEYS" in page.content
+        assert b"function completeIndexForItems" in page.content
         assert b"--cq-font-size" in page.content
         assert b"id=\"cq-pop-layer\"" in page.content or b'id="cq-pop-layer"' in page.content
         assert b"result-wrap" in page.content
@@ -1848,6 +1850,23 @@ console.log("ok");
         raise AssertionError(proc.stderr or proc.stdout)
 
 
+def test_complete_index_keeps_selection_js() -> None:
+    html = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+    start = html.index("function completeIndexForItems")
+    end = html.index("function readIdentBack")
+    script = html[start:end] + r"""
+const items = [{insert: "cam"}, {insert: "xfer"}, {insert: "loan"}];
+if (completeIndexForItems(items, null) !== 0) throw new Error("empty prev");
+if (completeIndexForItems(items, {insert: "xfer"}) !== 1) throw new Error("keep xfer");
+if (completeIndexForItems(items, {insert: "gone"}) !== 0) throw new Error("missing");
+if (completeIndexForItems([], {insert: "cam"}) !== 0) throw new Error("empty list");
+console.log("ok");
+"""
+    proc = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr or proc.stdout)
+
+
 def main() -> int:
     tests = [
         test_group_candidates_collapses_columns_per_table,
@@ -1896,6 +1915,7 @@ def main() -> int:
         test_detect_single_table_js,
         test_console_zoom_js,
         test_copy_tick_js,
+        test_complete_index_keeps_selection_js,
     ]
     failed = 0
     for fn in tests:
